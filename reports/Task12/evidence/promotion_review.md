@@ -25,14 +25,14 @@ itself and no pairing was ever exercised — that is why the promotion count bel
 
 | semantic class | register | manifest_identity | manifest_backlog | captured_wire |
 |---|---|---|---|---|
-| NAME_MATCHED | 14 | 149 | 729 | 13 |
-| SOURCE_VERIFIED | 14 | 34 | 531 | 0 |
+| NAME_MATCHED | 10 | 153 | 729 | 13 |
+| SOURCE_VERIFIED | 18 | 30 | 531 | 0 |
 
 | numeric class | register | manifest_identity | manifest_backlog | captured_wire |
 |---|---|---|---|---|
 | CAPTURE_CONFIRMED | 10 | 0 | 1 | 2 |
-| SOURCE_VERIFIED | 2 | 6 | 6 | 11 |
-| UNKNOWN | 16 | 177 | 1253 | 0 |
+| SOURCE_VERIFIED | 6 | 2 | 6 | 11 |
+| UNKNOWN | 12 | 181 | 1253 | 0 |
 
 ### Why each promotion is blocked
 
@@ -60,23 +60,19 @@ Every claim the curated register makes, with the independent evidence the review
 | dir | raw → logical | name | numeric | semantic | source evidence | body | collisions | allowed | why not |
 |---|---|---|---|---|---|---|---|---|---|
 | C->S | 1 → 1 | eServer_LOGIN_REQ | CAPTURE_CONFIRMED | SOURCE_VERIFIED | dispatch_case | complete_bodies_present | - | no | identity pairing is name/spec-level only, no client opcode table confirms it |
-| C->S | 2 → 2 | eServer_LOGIN_OK_ACK | UNKNOWN | NAME_MATCHED | none_found | not_captured | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree ; no provably complete captured body |
 | C->S | 3 → 3 | eServer_LOGIN_FAILED_ACK | UNKNOWN | NAME_MATCHED | none_found | not_captured | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree ; no provably complete captured body |
 | C->S | 4 → 4 | eServer_LOGIN_FAILED_MISS_MATCH_PROTOCOL_VERSION_ACK | UNKNOWN | NAME_MATCHED | none_found | not_captured | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree ; no provably complete captured body |
 | C->S | 5 → 5 | eServer_ADD_HACKING_TOOL_HASH_ACK | UNKNOWN | NAME_MATCHED | none_found | not_captured | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree ; no provably complete captured body |
 | C->S | 6 → 6 | eServer_GET_PCROOMITEM_INFO | UNKNOWN | NAME_MATCHED | none_found | not_captured | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree ; no provably complete captured body |
 | C->S | 7 → 7 | eServer_GET_PCROOMUSER_LUCKY_BONUS | UNKNOWN | NAME_MATCHED | none_found | not_captured | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree ; no provably complete captured body |
 | C->S | 8 → 8 | eServer_NOTIFY_MY_UDP_REQ | CAPTURE_CONFIRMED | SOURCE_VERIFIED | dispatch_case | complete_bodies_present | - | no | identity pairing is name/spec-level only, no client opcode table confirms it |
-| C->S | 9 → 9 | eServer_NOTIFY_MY_UDP_ACK | UNKNOWN | NAME_MATCHED | none_found | not_captured | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree ; no provably complete captured body |
 | C->S | 10 → 10 | eServer_I_AM_COMPLETE_FULL_CONNECTION | CAPTURE_CONFIRMED | SOURCE_VERIFIED | dispatch_case | complete_bodies_present | - | no | identity pairing is name/spec-level only, no client opcode table confirms it |
 | C->S | 11 → 11 | eServer_DUMMY_11 | UNKNOWN | NAME_MATCHED | none_found | not_captured | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree ; no provably complete captured body |
 | C->S | 12 → 12 | eServer_CLIENT_HASH_CHECK_REQ | UNKNOWN | NAME_MATCHED | none_found | not_captured | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree ; no provably complete captured body |
 | C->S | 13 → 13 | eServer_CLIENT_HASH_CHECK_ACK | UNKNOWN | NAME_MATCHED | none_found | not_captured | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree ; no provably complete captured body |
 | C->S | 14 → 14 | eServer_USER_CONNECTION_POSSIBLE | UNKNOWN | NAME_MATCHED | none_found | not_captured | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree ; no provably complete captured body |
 | C->S | 15 → 15 | eServer_LOGIN_AUTH_REQ | CAPTURE_CONFIRMED | SOURCE_VERIFIED | dispatch_case | complete_bodies_present | - | no | identity pairing is name/spec-level only, no client opcode table confirms it |
-| C->S | 16 → 16 | eServer_LOGIN_AUTH_ACK | UNKNOWN | NAME_MATCHED | none_found | not_captured | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree ; no provably complete captured body |
 | C->S | 17 → 17 | eServer_ECC_SESSIONKEY_EXCHANGE_REQ | SOURCE_VERIFIED | SOURCE_VERIFIED | dispatch_case | all_captured_bodies_truncated | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; no provably complete captured body |
-| C->S | 18 → 18 | eServer_ECC_SESSIONKEY_EXCHANGE_ACK | UNKNOWN | NAME_MATCHED | none_found | not_captured | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree ; no provably complete captured body |
 | C->S | 217 → 716 | eServer_GET_SERVER_TIME_REQ | CAPTURE_CONFIRMED | SOURCE_VERIFIED | dispatch_case | complete_bodies_present | chain_risk | no | semantic mapping not capture-confirmed ; collision chain_risk |
 | C->S | 780 → 1764 | eServer_LOG_OUT_REQ | CAPTURE_CONFIRMED | SOURCE_VERIFIED | dispatch_case | complete_bodies_present | - | no | semantic mapping not capture-confirmed |
 | C->S | 858 → 653 | eServer_GetGameOption | CAPTURE_CONFIRMED | SOURCE_VERIFIED | dispatch_case | complete_bodies_present | chain_risk | no | semantic mapping not capture-confirmed ; collision chain_risk |
@@ -84,6 +80,10 @@ Every claim the curated register makes, with the independent evidence the review
 | C->S | 1761 → 1129 | eServer_LIVE_MSG | CAPTURE_CONFIRMED | SOURCE_VERIFIED | dispatch_case | complete_bodies_present | chain_risk | no | semantic mapping not capture-confirmed ; collision chain_risk |
 | C->S | 1800 → 1203 | eServer_GET_AVATAR_REQ | CAPTURE_CONFIRMED | SOURCE_VERIFIED | dispatch_case | complete_bodies_present | chain_risk | no | semantic mapping not capture-confirmed ; collision chain_risk |
 | C->S | 2306 → 2306 | eServer_UDP_STATISTICS_NOTIFY | CAPTURE_CONFIRMED | NAME_MATCHED | none_found | complete_bodies_present | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree |
+| S->C | 2 → 2 | eServer_LOGIN_OK_ACK | SOURCE_VERIFIED | SOURCE_VERIFIED | emitter AgentServer/AgentServer.Packet.Send/LoginUserInfo.cs:20 | all_captured_bodies_truncated | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; no provably complete captured body |
+| S->C | 9 → 9 | eServer_NOTIFY_MY_UDP_ACK | SOURCE_VERIFIED | SOURCE_VERIFIED | emitter AgentServer/AgentServer.Packet.Send/Login_NOTIFY_MY_UDP.cs:10 | complete_bodies_present | - | no | identity pairing is name/spec-level only, no client opcode table confirms it |
+| S->C | 16 → 16 | eServer_LOGIN_AUTH_ACK | SOURCE_VERIFIED | SOURCE_VERIFIED | emitter AgentServer/AgentServer.Packet.Send/LoginCheck.cs:10,AgentServer/AgentServer.Packet.Send/LOGIN_AUTH_ACK_THAI.cs:12 | complete_bodies_present | - | no | identity pairing is name/spec-level only, no client opcode table confirms it |
+| S->C | 18 → 18 | eServer_ECC_SESSIONKEY_EXCHANGE_ACK | SOURCE_VERIFIED | SOURCE_VERIFIED | emitter AgentServer/AgentServer.Packet.Send/LoginGenKey.cs:10 | all_captured_bodies_truncated | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; no provably complete captured body |
 | S->C | 71 → 1555 | eServer_GET_AVATAR_ACK | UNKNOWN | SOURCE_VERIFIED | emitter AgentServer/AgentServer.Packet.Send/GET_AVATAR_ACK.cs:15,AgentServer/AgentServer.Packet.Send/GET_AVATAR_FAIL_ACK.cs:10 | not_captured | chain_risk | no | semantic mapping not capture-confirmed ; no provably complete captured body ; collision chain_risk |
 | S->C | 377 → 815 | eServer_GAME_OPTION_GET_ACK | UNKNOWN | SOURCE_VERIFIED | emitter AgentServer/AgentServer.Packet.Send/GameOptionGetAck.cs:14 | not_captured | chain_risk | no | semantic mapping not capture-confirmed ; no provably complete captured body ; collision chain_risk |
 | S->C | 914 → 71 | eServer_Divination_CHECK_FREE_ASK | UNKNOWN | SOURCE_VERIFIED | emitter AgentServer/AgentServer.Packet.Send/CheckDivinationFree_ACK.cs:10 | not_captured | chain_risk | no | semantic mapping not capture-confirmed ; no provably complete captured body ; collision chain_risk |
@@ -100,18 +100,6 @@ Every claim the curated register makes, with the independent evidence the review
 - register asserts: CaptureConfirmed / body Partial / ref csv:3; Opcodes.cs(login family); capture opcodes_seen.tsv:8 C->S len80
 - missing: identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 1 (blocker E4)
 - blocked because: identity pairing is name/spec-level only, no client opcode table confirms it
-
-### C->S 2 → 2 — eServer_LOGIN_OK_ACK
-
-- mapping kind: identity; claim source: register
-- numeric: UNKNOWN from 0 capture row(s), refs none, pkt_len ?..? (0 distinct), body not_captured
-- semantic: NAME_MATCHED; server side: none_found
-- CSV name at raw 2: eServer_LOGIN_OK_ACK [CSV_UNIQUE]
-- enum: `eServer_LOGIN_OK_ACK` = 2, logical 2 is held by eServer_LOGIN_OK_ACK
-- register asserts: CaptureConfirmed / body Partial / ref csv:4; capture opcodes_seen.tsv:10 S->C len263
-- missing: identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 2 (blocker E4) ; an RX dispatch case for eServer_LOGIN_OK_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction ; a capture row on the C->S socket for wire 2 (the register declares this direction, the capture only shows the other one)
-- blocked because: identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree ; no provably complete captured body
-- notes: wire_observed_only_in_opposite_direction_S->C
 
 ### C->S 3 → 3 — eServer_LOGIN_FAILED_ACK
 
@@ -178,18 +166,6 @@ Every claim the curated register makes, with the independent evidence the review
 - register asserts: CaptureConfirmed / body Partial / ref csv:10; capture opcodes_seen.tsv:21 C->S len51
 - missing: identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 8 (blocker E4)
 - blocked because: identity pairing is name/spec-level only, no client opcode table confirms it
-
-### C->S 9 → 9 — eServer_NOTIFY_MY_UDP_ACK
-
-- mapping kind: identity; claim source: register
-- numeric: UNKNOWN from 0 capture row(s), refs none, pkt_len ?..? (0 distinct), body not_captured
-- semantic: NAME_MATCHED; server side: none_found
-- CSV name at raw 9: eServer_NOTIFY_MY_UDP_ACK [CSV_UNIQUE]
-- enum: `eServer_NOTIFY_MY_UDP_ACK` = 9, logical 9 is held by eServer_NOTIFY_MY_UDP_ACK
-- register asserts: CaptureConfirmed / body Partial / ref csv:11; capture opcodes_seen.tsv:22 S->C len2
-- missing: identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 9 (blocker E4) ; an RX dispatch case for eServer_NOTIFY_MY_UDP_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction ; a capture row on the C->S socket for wire 9 (the register declares this direction, the capture only shows the other one)
-- blocked because: identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree ; no provably complete captured body
-- notes: wire_observed_only_in_opposite_direction_S->C
 
 ### C->S 10 → 10 — eServer_I_AM_COMPLETE_FULL_CONNECTION
 
@@ -258,18 +234,6 @@ Every claim the curated register makes, with the independent evidence the review
 - missing: identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 15 (blocker E4)
 - blocked because: identity pairing is name/spec-level only, no client opcode table confirms it
 
-### C->S 16 → 16 — eServer_LOGIN_AUTH_ACK
-
-- mapping kind: identity; claim source: register
-- numeric: UNKNOWN from 0 capture row(s), refs none, pkt_len ?..? (0 distinct), body not_captured
-- semantic: NAME_MATCHED; server side: none_found
-- CSV name at raw 16: eServer_LOGIN_AUTH_ACK [CSV_UNIQUE]
-- enum: `eServer_LOGIN_AUTH_ACK` = 16, logical 16 is held by eServer_LOGIN_AUTH_ACK
-- register asserts: CaptureConfirmed / body Partial / ref csv:18; capture opcodes_seen.tsv:4 S->C len35
-- missing: identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 16 (blocker E4) ; an RX dispatch case for eServer_LOGIN_AUTH_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction ; a capture row on the C->S socket for wire 16 (the register declares this direction, the capture only shows the other one)
-- blocked because: identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree ; no provably complete captured body
-- notes: wire_observed_only_in_opposite_direction_S->C
-
 ### C->S 17 → 17 — eServer_ECC_SESSIONKEY_EXCHANGE_REQ
 
 - mapping kind: identity; claim source: register
@@ -280,18 +244,6 @@ Every claim the curated register makes, with the independent evidence the review
 - register asserts: CaptureConfirmed / body Partial / ref csv:19; capture opcodes_seen.tsv:6 C->S len257
 - missing: identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 17 (blocker E4) ; a full-length captured body for this wire (ProtocolCaptureFullBody)
 - blocked because: identity pairing is name/spec-level only, no client opcode table confirms it ; no provably complete captured body
-
-### C->S 18 → 18 — eServer_ECC_SESSIONKEY_EXCHANGE_ACK
-
-- mapping kind: identity; claim source: register
-- numeric: UNKNOWN from 0 capture row(s), refs none, pkt_len ?..? (0 distinct), body not_captured
-- semantic: NAME_MATCHED; server side: none_found
-- CSV name at raw 18: eServer_ECC_SESSIONKEY_EXCHANGE_ACK [CSV_UNIQUE]
-- enum: `eServer_ECC_SESSIONKEY_EXCHANGE_ACK` = 18, logical 18 is held by eServer_ECC_SESSIONKEY_EXCHANGE_ACK
-- register asserts: CaptureConfirmed / body Partial / ref csv:20; capture opcodes_seen.tsv:7 S->C len259
-- missing: identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 18 (blocker E4) ; an RX dispatch case for eServer_ECC_SESSIONKEY_EXCHANGE_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction ; a capture row on the C->S socket for wire 18 (the register declares this direction, the capture only shows the other one)
-- blocked because: identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree ; no provably complete captured body
-- notes: wire_observed_only_in_opposite_direction_S->C
 
 ### C->S 217 → 716 — eServer_GET_SERVER_TIME_REQ
 
@@ -373,6 +325,50 @@ Every claim the curated register makes, with the independent evidence the review
 - register asserts: Conflict / body Unknown / ref opcodes_seen.tsv:28 C->S len51; csv:2259; Opcodes.cs:618 (no dispatch case); ClientConnection.cs:1828-1833 (RX_1912=2045); Opcodes.cs:678
 - missing: identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 2306 (blocker E4) ; an RX dispatch case for eServer_UDP_STATISTICS_NOTIFY in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction
 - blocked because: identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree
+
+### S->C 2 → 2 — eServer_LOGIN_OK_ACK
+
+- mapping kind: identity; claim source: register
+- numeric: SOURCE_VERIFIED from 13 capture row(s), refs 56f65b1a16503612|af044c57559f6298|b7bb6797c5392295, pkt_len 263..263 (1 distinct), body all_captured_bodies_truncated
+- semantic: SOURCE_VERIFIED; server side: emitter AgentServer/AgentServer.Packet.Send/LoginUserInfo.cs:20
+- CSV name at raw 2: eServer_LOGIN_OK_ACK [CSV_UNIQUE]
+- enum: `eServer_LOGIN_OK_ACK` = 2, logical 2 is held by eServer_LOGIN_OK_ACK
+- register asserts: SourceVerified / body Partial / ref csv:4; capture 13/13 records S->C len263 (opcodes_seen.tsv:10); emitter Send/LoginUserInfo.cs:20 target=263; sent Holders/LoginTrafficManager.cs:141
+- missing: identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 2 (blocker E4) ; a full-length captured body for this wire (ProtocolCaptureFullBody)
+- blocked because: identity pairing is name/spec-level only, no client opcode table confirms it ; no provably complete captured body
+
+### S->C 9 → 9 — eServer_NOTIFY_MY_UDP_ACK
+
+- mapping kind: identity; claim source: register
+- numeric: SOURCE_VERIFIED from 13 capture row(s), refs e582302b8dd1375a|1324fdb9514ca4ba|0da65847d67fedbf, pkt_len 2..2 (1 distinct), body complete_bodies_present
+- semantic: SOURCE_VERIFIED; server side: emitter AgentServer/AgentServer.Packet.Send/Login_NOTIFY_MY_UDP.cs:10
+- CSV name at raw 9: eServer_NOTIFY_MY_UDP_ACK [CSV_UNIQUE]
+- enum: `eServer_NOTIFY_MY_UDP_ACK` = 9, logical 9 is held by eServer_NOTIFY_MY_UDP_ACK
+- register asserts: SourceVerified / body Partial / ref csv:11; capture 13/13 records S->C len2 (opcodes_seen.tsv:22); emitter Send/Login_NOTIFY_MY_UDP.cs:10 (opcode-only body); sent Packet/LoginHandle.cs:366
+- missing: identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 9 (blocker E4)
+- blocked because: identity pairing is name/spec-level only, no client opcode table confirms it
+
+### S->C 16 → 16 — eServer_LOGIN_AUTH_ACK
+
+- mapping kind: identity; claim source: register
+- numeric: SOURCE_VERIFIED from 13 capture row(s), refs e0454c90165ec724|de78a9299b8f987e|95545f5879384099, pkt_len 29..35 (2 distinct), body complete_bodies_present
+- semantic: SOURCE_VERIFIED; server side: emitter AgentServer/AgentServer.Packet.Send/LoginCheck.cs:10,AgentServer/AgentServer.Packet.Send/LOGIN_AUTH_ACK_THAI.cs:12
+- CSV name at raw 16: eServer_LOGIN_AUTH_ACK [CSV_UNIQUE]
+- enum: `eServer_LOGIN_AUTH_ACK` = 16, logical 16 is held by eServer_LOGIN_AUTH_ACK
+- register asserts: SourceVerified / body Partial / ref csv:18; capture 13/13 records S->C len29|35 (opcodes_seen.tsv:4); live emitter Send/LOGIN_AUTH_ACK_THAI.cs:12 (27+L); sent Packet/LoginHandle.cs:135; LoginCheck.cs:10 exists but is never constructed
+- missing: identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 16 (blocker E4)
+- blocked because: identity pairing is name/spec-level only, no client opcode table confirms it
+
+### S->C 18 → 18 — eServer_ECC_SESSIONKEY_EXCHANGE_ACK
+
+- mapping kind: identity; claim source: register
+- numeric: SOURCE_VERIFIED from 13 capture row(s), refs 47fcefd6531b2944|d68371412f1e46d2|a04358e38e1b32b1, pkt_len 259..259 (1 distinct), body all_captured_bodies_truncated
+- semantic: SOURCE_VERIFIED; server side: emitter AgentServer/AgentServer.Packet.Send/LoginGenKey.cs:10
+- CSV name at raw 18: eServer_ECC_SESSIONKEY_EXCHANGE_ACK [CSV_UNIQUE]
+- enum: `eServer_ECC_SESSIONKEY_EXCHANGE_ACK` = 18, logical 18 is held by eServer_ECC_SESSIONKEY_EXCHANGE_ACK
+- register asserts: SourceVerified / body Partial / ref csv:20; capture 13/13 records S->C len259 (opcodes_seen.tsv:7); emitter Send/LoginGenKey.cs:10 (2+256+1); sent Packet/LoginHandle.cs:294
+- missing: identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 18 (blocker E4) ; a full-length captured body for this wire (ProtocolCaptureFullBody)
+- blocked because: identity pairing is name/spec-level only, no client opcode table confirms it ; no provably complete captured body
 
 ### S->C 71 → 1555 — eServer_GET_AVATAR_ACK
 
@@ -526,20 +522,20 @@ None detected.
 
 | dir | raw → logical | name | source | numeric | body | what is missing |
 |---|---|---|---|---|---|---|
-| C->S | 2 → 2 | eServer_LOGIN_OK_ACK | register | UNKNOWN | not_captured | identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 2 (blocker E4) ; an RX dispatch case for eServer_LOGIN_OK_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction ; a capture row on the C->S socket for wire 2 (the register declares this direction, the capture only shows the other one) |
 | C->S | 3 → 3 | eServer_LOGIN_FAILED_ACK | register | UNKNOWN | not_captured | identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 3 (blocker E4) ; an RX dispatch case for eServer_LOGIN_FAILED_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction |
 | C->S | 4 → 4 | eServer_LOGIN_FAILED_MISS_MATCH_PROTOCOL_VERSION_ACK | register | UNKNOWN | not_captured | identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 4 (blocker E4) ; an RX dispatch case for eServer_LOGIN_FAILED_MISS_MATCH_PROTOCOL_VERSION_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction |
 | C->S | 5 → 5 | eServer_ADD_HACKING_TOOL_HASH_ACK | register | UNKNOWN | not_captured | identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 5 (blocker E4) ; an RX dispatch case for eServer_ADD_HACKING_TOOL_HASH_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction |
 | C->S | 6 → 6 | eServer_GET_PCROOMITEM_INFO | register | UNKNOWN | not_captured | identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 6 (blocker E4) ; an RX dispatch case for eServer_GET_PCROOMITEM_INFO in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction |
 | C->S | 7 → 7 | eServer_GET_PCROOMUSER_LUCKY_BONUS | register | UNKNOWN | not_captured | identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 7 (blocker E4) ; an RX dispatch case for eServer_GET_PCROOMUSER_LUCKY_BONUS in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction |
-| C->S | 9 → 9 | eServer_NOTIFY_MY_UDP_ACK | register | UNKNOWN | not_captured | identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 9 (blocker E4) ; an RX dispatch case for eServer_NOTIFY_MY_UDP_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction ; a capture row on the C->S socket for wire 9 (the register declares this direction, the capture only shows the other one) |
 | C->S | 11 → 11 | eServer_DUMMY_11 | register | UNKNOWN | not_captured | identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 11 (blocker E4) ; an RX dispatch case for eServer_DUMMY_11 in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction |
 | C->S | 12 → 12 | eServer_CLIENT_HASH_CHECK_REQ | register | UNKNOWN | not_captured | identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 12 (blocker E4) ; an RX dispatch case for eServer_CLIENT_HASH_CHECK_REQ in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction |
 | C->S | 13 → 13 | eServer_CLIENT_HASH_CHECK_ACK | register | UNKNOWN | not_captured | identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 13 (blocker E4) ; an RX dispatch case for eServer_CLIENT_HASH_CHECK_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction |
 | C->S | 14 → 14 | eServer_USER_CONNECTION_POSSIBLE | register | UNKNOWN | not_captured | identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 14 (blocker E4) ; an RX dispatch case for eServer_USER_CONNECTION_POSSIBLE in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction ; a capture row on the C->S socket for wire 14 (the register declares this direction, the capture only shows the other one) |
-| C->S | 16 → 16 | eServer_LOGIN_AUTH_ACK | register | UNKNOWN | not_captured | identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 16 (blocker E4) ; an RX dispatch case for eServer_LOGIN_AUTH_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction ; a capture row on the C->S socket for wire 16 (the register declares this direction, the capture only shows the other one) |
-| C->S | 18 → 18 | eServer_ECC_SESSIONKEY_EXCHANGE_ACK | register | UNKNOWN | not_captured | identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 18 (blocker E4) ; an RX dispatch case for eServer_ECC_SESSIONKEY_EXCHANGE_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction ; a capture row on the C->S socket for wire 18 (the register declares this direction, the capture only shows the other one) |
 | C->S | 2306 → 2306 | eServer_UDP_STATISTICS_NOTIFY | register | CAPTURE_CONFIRMED | complete_bodies_present | identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 2306 (blocker E4) ; an RX dispatch case for eServer_UDP_STATISTICS_NOTIFY in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction |
+| C->S | 2 → 2 | eServer_LOGIN_OK_ACK | manifest_identity | UNKNOWN | not_captured | identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 2 (blocker E4) ; an RX dispatch case for eServer_LOGIN_OK_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction ; a capture row on the C->S socket for wire 2 (the register declares this direction, the capture only shows the other one) |
+| C->S | 9 → 9 | eServer_NOTIFY_MY_UDP_ACK | manifest_identity | UNKNOWN | not_captured | identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 9 (blocker E4) ; an RX dispatch case for eServer_NOTIFY_MY_UDP_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction ; a capture row on the C->S socket for wire 9 (the register declares this direction, the capture only shows the other one) |
+| C->S | 16 → 16 | eServer_LOGIN_AUTH_ACK | manifest_identity | UNKNOWN | not_captured | identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 16 (blocker E4) ; an RX dispatch case for eServer_LOGIN_AUTH_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction ; a capture row on the C->S socket for wire 16 (the register declares this direction, the capture only shows the other one) |
+| C->S | 18 → 18 | eServer_ECC_SESSIONKEY_EXCHANGE_ACK | manifest_identity | UNKNOWN | not_captured | identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 18 (blocker E4) ; an RX dispatch case for eServer_ECC_SESSIONKEY_EXCHANGE_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction ; a capture row on the C->S socket for wire 18 (the register declares this direction, the capture only shows the other one) |
 | S->C | 1 → 1 | eServer_LOGIN_REQ | manifest_identity | UNKNOWN | not_captured | identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 1 (blocker E4) ; a TX emitter that writes eServer_LOGIN_REQ under AgentServer.Packet.Send ; a capture row on the S->C socket for wire 1 (the register declares this direction, the capture only shows the other one) |
 | S->C | 4 → 4 | eServer_LOGIN_FAILED_MISS_MATCH_PROTOCOL_VERSION_ACK | manifest_identity | UNKNOWN | not_captured | identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 4 (blocker E4) ; a TX emitter that writes eServer_LOGIN_FAILED_MISS_MATCH_PROTOCOL_VERSION_ACK under AgentServer.Packet.Send |
 | S->C | 5 → 5 | eServer_ADD_HACKING_TOOL_HASH_ACK | manifest_identity | UNKNOWN | not_captured | identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 5 (blocker E4) ; a TX emitter that writes eServer_ADD_HACKING_TOOL_HASH_ACK under AgentServer.Packet.Send |

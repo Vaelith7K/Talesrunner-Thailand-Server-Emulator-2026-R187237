@@ -32,23 +32,28 @@ namespace AgentServer.Structuring.Opcode
 		{
 			// --- Pre-login / login family 1-18: identity (raw == logical), no translation needed ---
 			Rx(1, 1, "eServer_LOGIN_REQ", "csv:3; Opcodes.cs(login family); capture opcodes_seen.tsv:8 C->S len80", EvidenceClass.CaptureConfirmed, BodyStatus.Partial, CollisionStatus.None),
-			Rx(2, 2, "eServer_LOGIN_OK_ACK", "csv:4; capture opcodes_seen.tsv:10 S->C len263", EvidenceClass.CaptureConfirmed, BodyStatus.Partial, CollisionStatus.None),
+			Tx(2, 2, "eServer_LOGIN_OK_ACK", "csv:4; capture 13/13 records S->C len263 (opcodes_seen.tsv:10); emitter Send/LoginUserInfo.cs:20 target=263; sent Holders/LoginTrafficManager.cs:141", EvidenceClass.SourceVerified, BodyStatus.Partial, CollisionStatus.None),
 			Rx(3, 3, "eServer_LOGIN_FAILED_ACK", "csv:5; Opcodes.cs:17; no capture this session", EvidenceClass.NameMatched, BodyStatus.Partial, CollisionStatus.None),
 			Rx(4, 4, "eServer_LOGIN_FAILED_MISS_MATCH_PROTOCOL_VERSION_ACK", "csv:6; manifest identity; no capture", EvidenceClass.NameMatched, BodyStatus.Partial, CollisionStatus.None),
 			Rx(5, 5, "eServer_ADD_HACKING_TOOL_HASH_ACK", "csv:7; Opcodes.cs:19; no capture", EvidenceClass.NameMatched, BodyStatus.Partial, CollisionStatus.None),
 			Rx(6, 6, "eServer_GET_PCROOMITEM_INFO", "csv:8; Opcodes.cs:20; no capture", EvidenceClass.NameMatched, BodyStatus.Partial, CollisionStatus.None),
 			Rx(7, 7, "eServer_GET_PCROOMUSER_LUCKY_BONUS", "csv:9; Opcodes.cs:21; no capture", EvidenceClass.NameMatched, BodyStatus.Partial, CollisionStatus.None),
 			Rx(8, 8, "eServer_NOTIFY_MY_UDP_REQ", "csv:10; capture opcodes_seen.tsv:21 C->S len51", EvidenceClass.CaptureConfirmed, BodyStatus.Partial, CollisionStatus.None),
-			Rx(9, 9, "eServer_NOTIFY_MY_UDP_ACK", "csv:11; capture opcodes_seen.tsv:22 S->C len2", EvidenceClass.CaptureConfirmed, BodyStatus.Partial, CollisionStatus.None),
+			Tx(9, 9, "eServer_NOTIFY_MY_UDP_ACK", "csv:11; capture 13/13 records S->C len2 (opcodes_seen.tsv:22); emitter Send/Login_NOTIFY_MY_UDP.cs:10 (opcode-only body); sent Packet/LoginHandle.cs:366", EvidenceClass.SourceVerified, BodyStatus.Partial, CollisionStatus.None),
 			Rx(10, 10, "eServer_I_AM_COMPLETE_FULL_CONNECTION", "csv:12; capture opcodes_seen.tsv:23 C->S len3", EvidenceClass.CaptureConfirmed, BodyStatus.Partial, CollisionStatus.None),
 			Rx(11, 11, "eServer_DUMMY_11", "csv:13; Opcodes.cs:25; no capture", EvidenceClass.NameMatched, BodyStatus.Partial, CollisionStatus.None),
 			Rx(12, 12, "eServer_CLIENT_HASH_CHECK_REQ", "csv:14; no capture this session", EvidenceClass.NameMatched, BodyStatus.Partial, CollisionStatus.None),
 			Rx(13, 13, "eServer_CLIENT_HASH_CHECK_ACK", "csv:15; no capture this session", EvidenceClass.NameMatched, BodyStatus.Partial, CollisionStatus.None),
+			// Wire 14 is left as declared Rx even though all 13 of its capture records are S->C
+			// (opcodes_seen.tsv:2, len4): no emitter, dispatch case or serializer for 14 exists in this
+			// tree, so its packet identity and the correct direction helper are both unresolved, and
+			// flipping the helper alone would replace one unproven claim with another
+			// (reports/Task12/Task12_Increment9A_Report.md section 2.5).
 			Rx(14, 14, "eServer_USER_CONNECTION_POSSIBLE", "csv:16; capture opcodes_seen.tsv:2 S->C len4", EvidenceClass.CaptureConfirmed, BodyStatus.Partial, CollisionStatus.None),
 			Rx(15, 15, "eServer_LOGIN_AUTH_REQ", "csv:17; capture opcodes_seen.tsv:3 C->S len66", EvidenceClass.CaptureConfirmed, BodyStatus.Partial, CollisionStatus.None),
-			Rx(16, 16, "eServer_LOGIN_AUTH_ACK", "csv:18; capture opcodes_seen.tsv:4 S->C len35", EvidenceClass.CaptureConfirmed, BodyStatus.Partial, CollisionStatus.None),
+			Tx(16, 16, "eServer_LOGIN_AUTH_ACK", "csv:18; capture 13/13 records S->C len29|35 (opcodes_seen.tsv:4); live emitter Send/LOGIN_AUTH_ACK_THAI.cs:12 (27+L); sent Packet/LoginHandle.cs:135; LoginCheck.cs:10 exists but is never constructed", EvidenceClass.SourceVerified, BodyStatus.Partial, CollisionStatus.None),
 			Rx(17, 17, "eServer_ECC_SESSIONKEY_EXCHANGE_REQ", "csv:19; capture opcodes_seen.tsv:6 C->S len257", EvidenceClass.CaptureConfirmed, BodyStatus.Partial, CollisionStatus.None),
-			Rx(18, 18, "eServer_ECC_SESSIONKEY_EXCHANGE_ACK", "csv:20; capture opcodes_seen.tsv:7 S->C len259", EvidenceClass.CaptureConfirmed, BodyStatus.Partial, CollisionStatus.None),
+			Tx(18, 18, "eServer_ECC_SESSIONKEY_EXCHANGE_ACK", "csv:20; capture 13/13 records S->C len259 (opcodes_seen.tsv:7); emitter Send/LoginGenKey.cs:10 (2+256+1); sent Packet/LoginHandle.cs:294", EvidenceClass.SourceVerified, BodyStatus.Partial, CollisionStatus.None),
 
 			// --- Lobby RX reshuffles ---
 			// GET_AVATAR_REQ: capture hex 08-07=1800; route case 1203 -> ItemHandle; body 1 defensive bool.

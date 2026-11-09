@@ -100,8 +100,12 @@ internal static class DescriptorAdmissionAcceptance
 		Check(Decision(rxReport, 780, 1764, ProtocolDirection.Rx).Status == AdmissionStatus.Admitted, "LOG_OUT_REQ admitted");
 		Check(Decision(rxReport, 1004, 429, ProtocolDirection.Rx).Status == AdmissionStatus.Candidate, "GAME_OPTION_SET_REQ candidate (body UNKNOWN)");
 		Check(Decision(rxReport, 2306, 2306, ProtocolDirection.Rx).Status == AdmissionStatus.Rejected, "UDP_STATISTICS rejected (CONFLICT: no case 2306)");
-		Check(rxReport.Decisions.Count == 25 && rxReport.AdmittedCount == 5 && rxReport.CandidateCount == 19 && rxReport.RejectedCount == 1,
-			"RX register totals: 25 decisions / 5 admitted / 19 candidate / 1 rejected");
+		// Increment 9B moved the four login ACKs (wires 2/9/16/18) into TX scope and left wire 14 in Rx,
+		// so RX lost four rows and TX gained four; neither direction yields any active pair.
+		Check(rxReport.Decisions.Count == 21 && rxReport.AdmittedCount == 5 && rxReport.CandidateCount == 15 && rxReport.RejectedCount == 1,
+			"RX register totals: 21 decisions / 5 admitted / 15 candidate / 1 rejected");
+		Check(txReport.Decisions.Count == 7 && txReport.AdmittedCount == 0 && txReport.CandidateCount == 6 && txReport.RejectedCount == 1,
+			"TX register totals: 7 decisions / 0 admitted / 6 candidate / 1 rejected");
 
 		// 9. Default-OFF: the whole register, gated, yields zero runtime pairs and resolver no-ops.
 		Check(rxReport.ActivePairs.Count == 0 && txReport.ActivePairs.Count == 0, "register (gated) => 0 active pairs on both directions");

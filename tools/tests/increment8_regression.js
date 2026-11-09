@@ -525,7 +525,10 @@ testCase('reversible offline classification', () => {
 	const s = stage('c11', [AVATAR_OK, LOGIN_OK_ID]);
 	const out = s.ev;
 	const D = require(path.join(TOOLS, 'promotion_decide.js'));
-	const target = reviewOf(s, 'S->C', 2, 2).find(r => r.claim_source === 'manifest_identity');
+	// Increment 9B moved the register's wire-2 row to TX, so this identity pairing is now cited by the
+	// register instead of the manifest. The case tests reversibility, not which source owns the claim.
+	const target = reviewOf(s, 'S->C', 2, 2).find(r => r.claim_source === 'register'
+		|| r.claim_source === 'manifest_identity');
 	assert.ok(target, 'the staged review made the identity claim the ledger can cite');
 	const key = D.targetKey(target);
 	const record = (actor, cls, reason) => run('promotion_decide.js', ['--out', out, '--record',

@@ -4,6 +4,13 @@ Audience: whoever operates the R187237 server and can run a client session.
 Purpose: produce protocol **evidence** that this workspace can classify offline.
 Applies to: the diagnostic capture path only.
 
+> **Amended by Increment 9B (2026-11-10).** §3.0, §3.1 rows 1a/1b/2a/2b, §3.4, §3.5 and §3.6 are new
+> or corrected following `Task12_Increment9A_Report.md` §6: the old checklist asked for `71` and `377`
+> from a gates-off session, which is not something this instrument can ever produce, and rows 9/10/11
+> asked for evidence that is not a capture at all. The rule below, the §1 switch map, the §3.3
+> prohibitions and the approval boundaries are unchanged — nothing here authorizes flipping a gate,
+> starting a client, or running a login experiment.
+
 > ## The one rule this runbook exists to enforce
 >
 > **Turning capture on is not turning translation on.** Everything below changes *what the server
@@ -164,32 +171,62 @@ A capture is only useful for the directions it actually contains. The corpus now
 C→S wires and 23 S→C wires out of 38 observed, and **0 rows** for several login-critical pairs —
 which is why the Part C review allows 0 promotions.
 
+### 3.0 Two capture classes — read this before you plan a session
+
+A gates-off session and a mapping-exercised session are different experiments with different
+approval, and one cannot substitute for the other. Increment 9A §6.2 (**D-1**) is the finding that
+they had been merged into one checklist.
+
+| Class | Configuration | What the rows can prove | Approval needed |
+|---|---|---|---|
+| **A — gates-off liveness capture** (the ordinary session, everything in §1) | `EnableRxTranslation=False`, `EnableTxTranslation=False`, `ProtocolCaptureFullBody=True` for the body rows | that a wire number is *used*, in which direction, with what body; identity pairs cap at `SOURCE_VERIFIED` | none beyond the §1 pre-flight |
+| **B — mapping-exercised capture** (E-8, E-9, N-1) | a mapping actually installed and running | `mapping_applied=yes` with `raw != logical`, which is the only thing that can reach `CAPTURE_CONFIRMED` for a non-identity pair | **compiled approval-list edit + rebuild + separate activation approval** — see §3.4 |
+
+Consequence of class A that operators keep getting wrong: with the TX gate off,
+`Profile.Tx.Resolve` returns its input unchanged, so the socket can only ever show the **logical**
+number the serializer wrote. Class A therefore cannot produce rows for `71` or `377` at all — it
+produces `1555` and `815`. Checklist rows #1/#2 are written in class A terms; the `71`/`377` pairing
+questions live in class B.
+
 ### 3.1 Per-session checklist
 
 For each session, tick both directions of what you intended to see. `dir` in the TSV is `C->S`
 (client→server) or `S->C` (server→client); if a required row is missing, the session did not
 produce it and must be repeated — nothing offline can substitute.
 
-| # | Required rows | Direction | How to make them appear | Status today |
-|---|---|---|---|---|
-| 1 | `71` | S→C | log in, reach the lobby (server answers avatar request `1800`) | **absent** (E-1) |
-| 2 | `377` | S→C | open the game-options panel (answers `858`) | **absent** (E-1) |
-| 3 | `1004` | C→S | save game options | present but truncated (E-3) |
-| 4 | `1200` | S→C | login → server settings blob | present but truncated (E-3) |
-| 5 | `1456` C→S, `190` S→C, `815` S→C | both | character select, server-time answer, forced disconnect | absent (E-2) |
-| 6 | `983` C→S + `653` S→C | both | DOM-info request/answer pair | absent (E-2) |
-| 7 | `2050` S→C | S→C | a kick | absent (E-2) |
-| 8 | `1761` C→S, `217` C→S | C→S | stay connected past one ping interval | present, complete (E-8 needs the mapping-exercised version) |
-| 9 | Room wrapper (`10017`) + inner Room opcodes | both, inside a Room | lobby → enter a room → play | absent (E-5, N-4) |
-| 10 | Community / LBS inner payloads | both | a Community session | absent (E-7) |
-| 11 | wire `363` C→S | C→S | already captured; needs a *name*, not a capture | present, complete, unnamed (N-5) |
+| # | Required rows | Direction | Class | How to make them appear | Status today |
+|---|---|---|---|---|---|
+| 1a | **`1555`** (logical written by `GET_AVATAR_ACK.cs:15`, 353-byte success body; `GET_AVATAR_FAIL_ACK` is 4 bytes and shares the same logical — B-12) | S→C | A | log in, reach the lobby, and have the client actually send avatar request `1800` (`case Opcodes.eServer_GET_AVATAR_REQ:` at `ClientConnection.cs:573`) | **absent** — never emitted in any captured session (E-1, liveness half) |
+| 1b | `71` (R187237 wire for the same answer) | S→C | **B** | only with an approved, compiled, rebuilt TX mapping | not collectable in class A (E-9) |
+| 2a | **`815`** (logical written by `GameOptionGetAck.cs:14-19`) | S→C | A | open the game-options panel — the route is live (`ClientConnection.cs:506` → `LobbyHandle.cs:192`), so its absence means the panel was never opened | **absent** (E-1/E-2, liveness half) |
+| 2b | `377` (R187237 wire for the same answer) | S→C | **B** | only with an approved, compiled, rebuilt TX mapping | not collectable in class A (E-9) |
+| 3 | `1004` | C→S | A, full body | save game options — 8 records at len 728..734 exist, all truncated by the old 256-byte window; `ProtocolCaptureFullBody=true` and cap 65536 record them whole | present but truncated (E-3) |
+| 4 | `1200` | S→C | A, full body | login → server settings blob — 10 records at len 23846, within the cap and within the 2 GiB budget of §2.2 | present but truncated (E-3) |
+| 5 | `1456` C→S, `190` S→C, `815` S→C | both | A | character select, server-time answer, forced disconnect | absent (E-2) |
+| 6 | `983` C→S + `653` S→C | both | A | DOM-info request/answer pair | absent (E-2) |
+| 7 | `2050` S→C | S→C | A | a kick | absent (E-2) |
+| 8 | `1761` C→S, `217` C→S | C→S | A present, B still open | stay connected past one ping interval | present, complete (E-8 needs the class-B version) |
+| 9 | Room wrapper (`10017`) + inner Room opcodes | both, inside a Room | **not collectable** | — see §3.5: the Agent↔Room path is Akka messaging with no `ProtocolDump` on it, and `10017` is above the client socket's `wire >= 8192` ceiling | absent, and no setting in this runbook can produce it (E-5, N-4) |
+| 10 | Community / LBS inner payloads | both | A for bytes, **not** for names | a Community session | inner envelopes are switched on unresolved numbers, so their opcode bytes are inside the body the dumper records — a class-A body *shows* those bytes but cannot *name* them (E-7, not a capture item) |
+| 11 | wire `363` C→S | C→S | already done | — | present, complete, unnamed: needs a *name*, not a capture (N-5, E-4) |
+
+Rows 3 and 4 are the two rows whose requirement is specifically a **complete body**; keeping
+`ProtocolCaptureFullBody=true` for them is what turns E-3 from open to closed. Read §3.6 before
+counting a complete body as a verified packet.
 
 ### 3.2 Direction is part of the evidence
 
 Intake keys every record by `dir / raw_opcode / logical_opcode / mapping_applied`, and the review
-refuses to let an S→C row support a C→S claim. Five register rows are already known to declare the
-wrong direction (Part D **N-3**), so do not "help" by labelling a row to match the register — label
-it as captured. If the register disagrees, that disagreement is itself a finding worth shipping.
+refuses to let an S→C row support a C→S claim. Do not "help" by labelling a row to match the
+register — label it as captured. If the register disagrees, that disagreement is itself a finding
+worth shipping.
+
+That rule did real work: five login register rows declared `Rx` while their own cited captures were
+100% S→C. Increment 9B corrected the four whose emitting source is proven (wires 2, 9, 16, 18) and
+deliberately left wire 14 as declared, because no emitter, dispatch case or serializer for 14 exists
+anywhere in the tree and its packet identity is unresolved
+(`LoginPathRegister.cs`, and Increment 9A §2.5). A sixth such row would be caught by the same
+reconciliation verdict, which is why the label stays as captured.
 
 ### 3.3 What a session must NOT include
 
@@ -197,6 +234,56 @@ No translation gates flipped (§header), no `Opcodes.cs` or manifest edit, no da
 third-party proxy that rewrites bytes. A capture whose provenance is unclear is worse than no
 capture, because the intake tool will still accept its rows and a reviewer must then re-derive the
 provenance by hand.
+
+A **class B** session (§3.0) is the one place where that boundary moves, and only by explicit
+approval: it is still no proxy and no hand-edited byte, and its bundle must say so in
+`SESSION.txt` (`translation:` copied from the boot log) so it can never be mixed into a class-A
+bundle — see §1.3's warning about `EnableRxTranslation=True` captures.
+
+### 3.4 What it actually takes to get `mapping_applied=yes`
+
+`mapping_applied` is a property of the *runtime decision*, not of the capture settings. Nothing in
+`[Server]` can raise it, and no `--` flag of `capture_intake.js` can infer it after the fact. On all
+411 existing records it reads `unknown`, because every one of them predates the v2 dump schema and
+was taken with the gates off (Increment 9A **D-2**). Producing class-B rows takes, in this order:
+
+1. an approved mapping entry compiled into
+   [`R187237OpcodeTable.ApprovedRxEntries` / `ApprovedTxEntries`](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs#L768)
+   — these are the *only* source the resolvers read
+   ([OpcodeRxResolver.cs:70-72](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Structuring.Opcode/OpcodeRxResolver.cs#L70));
+2. a rebuild, because the lists are compiled data and `settings.ini` cannot supply a mapping;
+3. `EnableRxTranslation` / `EnableTxTranslation` turned on for that run, which is an **activation
+   decision with its own approval** and is not granted by this runbook;
+4. traffic where the pair is actually exercised, so the row shows `raw != logical` with
+   `mapping_applied=yes`.
+
+Only a class-B row can lift a **non-identity** pairing to `CAPTURE_CONFIRMED`. Identity pairs
+(`raw == logical`) have no mapping to exercise, so no capture — class A or B — can take them past
+`SOURCE_VERIFIED`; that rung needs the E-4 client name table instead (§3.5).
+
+### 3.5 Evidence items that are not captures
+
+Scoring any of these against a session checklist is a way to fail a well-run capture:
+
+| Id | What is needed | Why a capture cannot give it |
+|---|---|---|
+| **E-4** | an authoritative R187237 client opcode name table | it is a *document/artifact of the client*, not traffic. `tools/trgame_client_opcodes.tsv` (2450 rows) is the working substitute for wire→name and makes v2 rows *named*, but it cannot confirm an outer pairing that its own namespace does not own |
+| **E-6** | binary identity of the deployed Room and LBS hosts | a property of the installed build; read from the hosts, not from the Agent's socket |
+| **E-7** | the client's Community (and LBS) inner payload opcode table | the inner numbers live *inside* the body bytes the dumper records; class A can show them, only the client's own table can name them |
+| **E-5** | Room wrapper `10017` + inner Room opcodes, both directions | **uncollectable with the current instrumentation.** `ProtocolDump` is wired only into the Agent client connection (`Tx` at `ClientConnection.cs:258`, `Rx` at `:426`); the Agent→Room path is Akka `Tell` (`NormalRoom.cs:81,89`, `ServerStatus.ToRoomServer(...)`) and `RoomServer/**` contains no `ProtocolDump` reference at all. Separately `10017` is above the client socket's `wire >= 8192` rejection (`ClientConnection.cs:440`), so it could never appear as a client wire. Closing E-5 needs a new RoomServer-side instrument (a code change with its own approval) or a client-side capture taken outside this workspace. |
+
+### 3.6 What a complete body does and does not prove
+
+A full-body row proves **length, bytes and direction** — nothing more.
+
+* It does **not** establish field-level types. A 734-byte `1004` body tells you the size; the field
+  layout comes from the serializer/decoder declarations, never from the size (E-2 stays open until
+  the declarations are read).
+* It does **not** establish packet identity. `1200` is the standing counter-example: a complete body
+  still cannot lift the block, because the only client name at that wire is a Room-surface name
+  (`eRoom_STEPPED_MY_BIRTHDAY_CAP_REQ`) while the outer table calls 1200 something else — the
+  review refuses semantic confirmation to inner-namespace names whatever the byte count (N-4).
+* It does **not** turn an identity row into a confirmed pairing (§3.4).
 
 ---
 
@@ -246,8 +333,21 @@ end_utc        : 2026-11-10T09:31:44Z
 account        : <test account name>  ; no password, no token, nothing secret
 actions        : login -> lobby -> options panel open -> options saved -> kicked
 translation    : EnableRxTranslation=False EnableTxTranslation=False   ; copy from the boot log
+surfaces_visited : login, lobby, in-game, room, community, lbs   ; which protocol surfaces this
+                   session actually reached
+emission_expected: 1555, 815, 1200   ; S->C packets the session was supposed to trigger
 notes          : anything unusual (proxy, reconnect, crash, second client on the same host)
 ```
+
+The last two fields are new, and both exist because time alone cannot attribute a record
+(Increment 9A **D-4**):
+
+* `surfaces_visited` — 17 of the 24 identity-observation clashes and the whole E-5 class are
+  room-or-later traffic, and 121 of 411 records already sit in a window shared by more than one
+  session (N-9). "lobby" and "inside a room" must be written down, not inferred from a timestamp.
+* `emission_expected` — turns an absent row into a finding instead of a hole in the checklist. If
+  `1555` was expected and is not in the dump, the session proves the packet was never sent; if it
+  was never expected, nobody needs to explain why it is missing.
 
 **Never** put credentials, session keys, or ECC-exchange bytes in the hand-back note — the dump
 already contains packet hex, so the note only needs identity and timing.
@@ -402,10 +502,17 @@ contradiction, and not promotable.
 The review never changes anything. A *person* records a classification, and every record is
 attributed and reversible:
 
+> **Point the ledger at a scratch directory, never at `reports/Task12/evidence`.** Ledger output is
+> written where `--out` says, and `--verify` writes `decision_history_verify.json` there too.
+> Regression case **T15** fails the build if any `decision_history*`, `decision_state*` or
+> `offline_decisions*` file appears in the real evidence tree — the fence is enforced by a test, not
+> by convention. (Increment 9B hit this for real: one `--verify` run without `--out` left a file in
+> the evidence tree, T15 failed, and the file had to be removed.)
+
 ```
-node tools/promotion_decide.js --list
-node tools/promotion_decide.js --history
-node tools/promotion_decide.js --verify
+node tools/promotion_decide.js --out "$TMP/decision_ledger" --list
+node tools/promotion_decide.js --out "$TMP/decision_ledger" --history
+node tools/promotion_decide.js --out "$TMP/decision_ledger" --verify
 
 node tools/promotion_decide.js --record \
   --actor "<who>" --reason "<why>" --evidence "<ref,ref>" \

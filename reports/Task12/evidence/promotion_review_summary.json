@@ -33,24 +33,24 @@
    "register": {
     "claims": 28,
     "semantic": {
-     "SOURCE_VERIFIED": 14,
-     "NAME_MATCHED": 14
+     "SOURCE_VERIFIED": 18,
+     "NAME_MATCHED": 10
     },
     "numeric": {
      "CAPTURE_CONFIRMED": 10,
-     "UNKNOWN": 16,
-     "SOURCE_VERIFIED": 2
+     "UNKNOWN": 12,
+     "SOURCE_VERIFIED": 6
     }
    },
    "manifest_identity": {
     "claims": 183,
     "semantic": {
-     "NAME_MATCHED": 149,
-     "SOURCE_VERIFIED": 34
+     "NAME_MATCHED": 153,
+     "SOURCE_VERIFIED": 30
     },
     "numeric": {
-     "UNKNOWN": 177,
-     "SOURCE_VERIFIED": 6
+     "UNKNOWN": 181,
+     "SOURCE_VERIFIED": 2
     }
    },
    "manifest_backlog": {
