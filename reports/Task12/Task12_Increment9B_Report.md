@@ -330,7 +330,7 @@ Pre-commit checks, all run and inspected before committing:
 | `git status` reviewed | 11 modified tracked files + 2 new files (the ADR and this report); nothing unrelated |
 | `database/` not tracked | `git ls-files database` → **0**; `git check-ignore -v database` confirms the `.gitignore` rule |
 | `md/15555.md` not tracked | → **0** matches |
-| credentials / secrets / build artifacts staged | none — no `.sql`, `.log`, `.exe`, `credentials.txt`, `.env`; `bin/settings.ini` and `bin/hash.ini` remain ignored |
+| credentials / secrets / build artifacts staged | none — no `.sql`, `.log`, `.exe`, `credentials.txt`, `.env`; `bin/settings.ini` and `bin/hash.ini` remain ignored. A pattern scan over the whole tree matches 41 files, all pre-existing vendored `packages/*.dll` recorded as D-8 below, none added by this increment |
 | `git diff --check` | 4 findings, all `trailing whitespace` on the four regenerated `promotion_review.tsv` register rows (23–26). It is a property of the generator, not of this patch: every data row ends with an empty final column, so the committed 9A baseline carries the same trailing tab on all 769 rows of that file (`promotion_review.tsv` HEAD=769 / WORK=769, `name_matched_entries.tsv` HEAD=489 / WORK=489). Rewriting generated evidence to silence a lint warning would move it away from the pipeline output, so it was left as produced |
 | Line endings | `LoginPathRegister.cs` is LF in the blob and on disk and **stays LF**, so the patch adds no conversion. The machine-level `core.autocrlf=true` still means `* text=auto` paths smudge to CRLF on a fresh checkout, and the user's `*.tsv/*.md text eol=lf` rules still rewrite the 14 CRLF generated artifacts to LF — unchanged from the Increment 9A hand-back note, still open for a decision, and deliberately not "fixed" by touching file contents in this increment |
 
@@ -352,9 +352,9 @@ excluded. Changed files:
 | `reports/Task12/evidence/promotion_review_summary.json` | per-source buckets shift, totals unchanged (§3.5) |
 | `reports/Task12/evidence/capture_records.json`, `intake_manifest.json` | `generated_at_utc` only |
 
-This report is delivered in the commit immediately following `__H1__` (a file cannot contain its own
-commit hash, and amending a published commit is not done); that second hash is given in the hand-back
-message.
+This report is delivered in the commit immediately following `2fd03a189f4442996df8feb48d94fe2696db3731`,
+plus one small accuracy amendment after that (a file cannot contain its own commit hash, and amending a
+published commit is not done); those hashes are given in the hand-back message.
 
 ---
 
@@ -388,6 +388,7 @@ message.
 | **DG-01 / DG-02 second half** | multi-unit position identity, `AuthorProcess`/`EmitProcess` | deferred behind ADR-12-4's three entry conditions |
 | **New — D-6** | the Increment 8 **Outstanding-Evidence inventory** still describes E-1 as a `71`/`377` capture, E-5 as "owner-side capture", and N-3 as "scheduled, not applied" | those rows now lag the corrected runbook and the shipped register. One-line updates proposed, **not applied** — the inventory was not in this increment's scope |
 | **New — D-7** | machine-level `core.autocrlf=true` plus the agreed `.gitattributes` will, on a fresh clone, smudge the `* text=auto` C# paths to CRLF and the `eol=lf` evidence artifacts to LF | reported, not "fixed"; the fix is an attribute decision for the user, not a content rewrite in this increment |
+| **New — D-8** | the tree still carries 41 vendored third-party binaries under `packages/` (`Akka*.dll`, `DotNetty*.dll`, `MySql.Data.dll`, `BouncyCastle.Crypto.dll`, …), all present in the initial commit | surfaced only by the post-commit scan for artifact patterns. Neither 9B commit added or touched them, and none is a credential or a local build output — they are NuGet restore sources. Left as found: removing them is a repository-policy decision, not part of this increment |
 
 ### 9.3 Exact next recommended increment
 
