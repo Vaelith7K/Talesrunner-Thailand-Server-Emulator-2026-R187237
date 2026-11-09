@@ -1,0 +1,18 @@
+# Increment 9A (2026-11-10): line-ending policy for this repository.
+#
+# Why this exists: the offline evidence chain (tools/capture_intake.js, tools/evidence_classify.js,
+# tools/promotion_review.js) computes content hashes and reports line numbers over
+# tools/*.js, tools/*.tsv, csv/*.csv and reports/Task12/evidence/*.tsv. Several serializers in
+# AgentServer.Packet.Send contain CRLF byte pairs, so a line-ending flip silently shifts reported
+# line numbers and changes sha1 comparisons. Autocrlf is machine-dependent; these rules are not.
+#
+# C# sources and project configuration are left to git's automatic text detection on purpose — no
+# forced conversion of existing source content.
+* text=auto
+
+*.js text eol=lf
+*.tsv text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf

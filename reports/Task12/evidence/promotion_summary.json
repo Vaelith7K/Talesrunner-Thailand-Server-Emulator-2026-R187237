@@ -1,0 +1,28 @@
+{
+ "source": "Part A intake inventory + manifest + CSV name table + client enum",
+ "runtime_modified": false,
+ "gates_touched": false,
+ "classes_assigned": {
+  "CAPTURE_CONFIRMED": 13,
+  "SOURCE_VERIFIED": 25
+ },
+ "admission_eligible_count": 0,
+ "admission_eligible": [],
+ "rules": [
+  "name agreement alone never exceeds NAME_MATCHED",
+  "CAPTURE_CONFIRMED needs the wire in a capture plus one provably complete body",
+  "tx captures taken while translation is off are capped at SOURCE_VERIFIED",
+  "contradicting sources are CONFLICT, not a higher rank",
+  "nothing here is written into the runtime approval lists"
+ ],
+ "reference_inputs": {
+  "manifest_entries": 735,
+  "name_table_wires": 2450,
+  "enum_values": 744,
+  "register_rows": 28
+ },
+ "outstanding_ledger": {
+  "login_surface_scope": 19,
+  "manifest_backlog": 1245
+ }
+}

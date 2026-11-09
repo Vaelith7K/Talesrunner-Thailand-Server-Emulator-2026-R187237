@@ -1,0 +1,165 @@
+{
+ "tool_version": "capture-intake/1",
+ "generated_at_utc": "2026-11-09T17:22:49.432Z",
+ "root": "TRTH_SERVER_20261028-main",
+ "read_only": true,
+ "read_only_check": {
+  "verified_files": 11,
+  "drifted_files": []
+ },
+ "inputs": [
+  {
+   "kind": "protocol_dump",
+   "file": "bin/Logs/Agent/protocol_dump.tsv",
+   "bytes": 46842,
+   "mtime": "2026-11-08T21:49:55.491Z",
+   "sha1": "68e6d6faa8be14d8e503fe9b5fca781689a7cff4",
+   "parser_result": {
+    "schema": "dump-v1",
+    "width": 11
+   },
+   "rows_accepted": 159,
+   "rows_rejected": 0
+  },
+  {
+   "kind": "opcodes_seen",
+   "file": "bin/Logs/Agent/opcodes_seen.tsv",
+   "bytes": 3407,
+   "mtime": "2026-11-08T21:49:55.491Z",
+   "sha1": "8b89c8ccb63d820b9c986c505007364b7f85c9ae",
+   "parser_result": {
+    "schema": "seen-v1",
+    "width": 8
+   },
+   "rows_accepted": 93,
+   "rows_rejected": 0
+  },
+  {
+   "kind": "intercept",
+   "file": "bin/Logs/Agent/intercept.txt",
+   "bytes": 52467,
+   "mtime": "2026-11-08T21:49:55.491Z",
+   "sha1": "93366388848b47c6ecc1609be5e61ca35380d26a",
+   "parser_result": {
+    "schema": "intercept-v1",
+    "width": 3
+   },
+   "rows_accepted": 159,
+   "rows_rejected": 0
+  },
+  {
+   "kind": "agent_info_log",
+   "file": "bin/Logs/Agent/Info/20261108_043841_Agent.log",
+   "bytes": 409,
+   "mtime": "2026-11-07T21:39:09.086Z",
+   "sha1": "eafc1de9899b671a84122dc22781bebc70afd95b"
+  },
+  {
+   "kind": "agent_info_log",
+   "file": "bin/Logs/Agent/Info/20261108_043932_Agent.log",
+   "bytes": 341,
+   "mtime": "2026-11-07T21:39:32.581Z",
+   "sha1": "cbb4af4ef75700cf7546aa249cdda4f10ce8adc6"
+  },
+  {
+   "kind": "agent_info_log",
+   "file": "bin/Logs/Agent/Info/20261108_043956_Agent.log",
+   "bytes": 341,
+   "mtime": "2026-11-07T21:39:56.559Z",
+   "sha1": "38c15a2b8d2e99d0914aa4f7ed0bda5b1d508576"
+  },
+  {
+   "kind": "agent_info_log",
+   "file": "bin/Logs/Agent/Info/20261108_044450_Agent.log",
+   "bytes": 1941,
+   "mtime": "2026-11-07T21:45:40.871Z",
+   "sha1": "a046cb24f54c260f504a9c76df6b1e74ffdc570f"
+  },
+  {
+   "kind": "agent_info_log",
+   "file": "bin/Logs/Agent/Info/20261108_052329_Agent.log",
+   "bytes": 5883,
+   "mtime": "2026-11-07T22:28:02.476Z",
+   "sha1": "6c40509f54a19b180e7b4b487181282c9db40532"
+  },
+  {
+   "kind": "agent_info_log",
+   "file": "bin/Logs/Agent/Info/20261108_053115_Agent.log",
+   "bytes": 9610,
+   "mtime": "2026-11-07T22:40:17.209Z",
+   "sha1": "4bed62ac4e5fe7c73e7820b32bc948101d0e4efd"
+  },
+  {
+   "kind": "agent_info_log",
+   "file": "bin/Logs/Agent/Info/20261109_025027_Agent.log",
+   "bytes": 6151,
+   "mtime": "2026-11-08T19:52:10.751Z",
+   "sha1": "c21bf4da04ff19772552eb379a44ef0d2cb937c1"
+  },
+  {
+   "kind": "agent_info_log",
+   "file": "bin/Logs/Agent/Info/20261109_044752_Agent.log",
+   "bytes": 6136,
+   "mtime": "2026-11-08T21:49:55.521Z",
+   "sha1": "a7a7e644490de46cb820bc550ea2c21e393ef0d5"
+  }
+ ],
+ "missing_inputs": [],
+ "schema_detection": {
+  "bin/Logs/Agent/protocol_dump.tsv": {
+   "schema": "dump-v1",
+   "accepted": 159,
+   "rejected": 0
+  },
+  "bin/Logs/Agent/opcodes_seen.tsv": {
+   "schema": "seen-v1",
+   "accepted": 93,
+   "rejected": 0
+  },
+  "bin/Logs/Agent/intercept.txt": {
+   "schema": "intercept-v1",
+   "accepted": 159,
+   "rejected": 0
+  }
+ },
+ "counts": {
+  "records": 411,
+  "rejected_rows": 0,
+  "intercept_sessions": 3,
+  "server_processes": 8,
+  "distinct_wires_observed": 38
+ },
+ "coverage": {
+  "records_by_date_basis": {
+   "ambiguous_multiple_session_windows": 121,
+   "intercept_session_window": 131,
+   "intercept_session_marker": 159
+  },
+  "records_by_body_status": {
+   "present": 318,
+   "not_recorded": 93
+  },
+  "wires_by_body_completeness": {
+   "complete_bodies_present": 29,
+   "all_captured_bodies_truncated": 8,
+   "mixed_complete_and_truncated": 1
+  },
+  "wires_by_schema": {
+   "dump-v1": 38,
+   "intercept-v1": 38,
+   "seen-v1": 38
+  },
+  "wires_by_namespace_basis": {
+   "not_recorded": 38
+  }
+ },
+ "contract": {
+  "discarded_rows": 0,
+  "inputs_modified": 0,
+  "evidence_classification": "not_computed_by_part_a",
+  "unknown_means": "not_recorded_by_the_source_artifact_not_absent",
+  "body_column_absent_is_not_body_absent": true,
+  "namespace_basis_means": "outer_states_AgentServer/OuterGameProtocol_other_states_a_different_namespace_not_recorded_has_no_scope_column",
+  "non_outer_namespace_records_are_not_outer_protocol_evidence": true
+ }
+}

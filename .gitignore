@@ -1,0 +1,77 @@
+# Build results
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+[Ll]og/
+[Ll]ogs/
+
+# Visual Studio
+.vs/
+*.csproj.user
+*.userosscache
+*.suo
+*.cache
+*.ilk
+*.meta
+*.obj
+*.pch
+*.pdb
+*.pgc
+*.pgd
+*.rsp
+*.sbr
+*.tlb
+*.tli
+*.tlh
+*.tmp
+*.tmp_proj
+*.log
+*.vspscc
+*.vssscc
+.builds
+*.pidb
+*.svclog
+*.scc
+
+# NuGet (root packages/ holds committed DLL references for this solution)
+*.nupkg
+*.nuget.props
+*.nuget.targets
+
+# ReSharper / Rider
+_ReSharper*/
+*.[Rr]e[Ss]harper
+*.DotSettings.user
+.idea/
+
+# OS
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
+
+# Local secrets and runtime config
+**/credentials.txt**/settings.ini**/hash.ini**/.env**/.env.*
+
+# Increment 9A commit hygiene (added 2026-11-10): the database starter dump is a
+# 104 MB install input with table data, not source, and is not committed.
+database/
+
+# The "Local secrets and runtime config" block above has all four patterns joined on one
+# line, so none of them match anything. Re-listed correctly here; the original line is
+# left untouched on purpose.
+**/credentials.txt
+**/settings.ini
+**/hash.ini
+**/.env
+**/.env.*
+
+# Exported analysis document (6.3 MB, 118,930 lines, 594 packet-hex excerpts) from 2026-11-08.
+# Kept on disk as local reference; deliberately not in history — owner decision, Increment 9A.
+md/15555.md

@@ -1,0 +1,109 @@
+{
+ "tool_version": "promotion-review/1",
+ "process": "AgentServer",
+ "namespace": "OuterGameProtocol",
+ "numeric_scale": {
+  "UNKNOWN": 0,
+  "NAME_MATCHED": 1,
+  "SOURCE_VERIFIED": 2,
+  "CAPTURE_CONFIRMED": 3,
+  "CONFLICT": 4
+ },
+ "runtime_modified": false,
+ "manifest_modified": false,
+ "automatic_promotions": 0,
+ "promotions_allowed": 0,
+ "tallies": {
+  "claims": {
+   "register": 28,
+   "manifest_identity": 183,
+   "manifest_backlog": 1260,
+   "captured_wire": 13
+  },
+  "semantic": {
+   "SOURCE_VERIFIED": 579,
+   "NAME_MATCHED": 905
+  },
+  "numeric": {
+   "CAPTURE_CONFIRMED": 13,
+   "UNKNOWN": 1446,
+   "SOURCE_VERIFIED": 25
+  },
+  "by_claim_source": {
+   "register": {
+    "claims": 28,
+    "semantic": {
+     "SOURCE_VERIFIED": 14,
+     "NAME_MATCHED": 14
+    },
+    "numeric": {
+     "CAPTURE_CONFIRMED": 10,
+     "UNKNOWN": 16,
+     "SOURCE_VERIFIED": 2
+    }
+   },
+   "manifest_identity": {
+    "claims": 183,
+    "semantic": {
+     "NAME_MATCHED": 149,
+     "SOURCE_VERIFIED": 34
+    },
+    "numeric": {
+     "UNKNOWN": 177,
+     "SOURCE_VERIFIED": 6
+    }
+   },
+   "manifest_backlog": {
+    "claims": 1260,
+    "semantic": {
+     "SOURCE_VERIFIED": 531,
+     "NAME_MATCHED": 729
+    },
+    "numeric": {
+     "UNKNOWN": 1253,
+     "CAPTURE_CONFIRMED": 1,
+     "SOURCE_VERIFIED": 6
+    }
+   },
+   "captured_wire": {
+    "claims": 13,
+    "semantic": {
+     "NAME_MATCHED": 13
+    },
+    "numeric": {
+     "CAPTURE_CONFIRMED": 2,
+     "SOURCE_VERIFIED": 11
+    }
+   }
+  },
+  "collisions_by_kind": {
+   "chain_risk": 393
+  },
+  "semantic_conflicts_by_kind": {},
+  "identity_observation_clashes": 24,
+  "name_matched_claims": 905,
+  "blocked_reasons": {
+   "identity pairing is name/spec-level only, no client opcode table confirms it": 215,
+   "only name-level sources agree": 905,
+   "no provably complete captured body": 1454,
+   "semantic mapping not capture-confirmed": 1269,
+   "collision chain_risk": 674,
+   "the only name at this wire is a Room-surface name, which does not confirm an outer mapping": 18,
+   "the claimed name is itself a Room-surface name, so the claim is not an outer-protocol mapping": 18,
+   "client spec does not name this wire as the claimed packet": 1
+  },
+  "allowed": 0
+ },
+ "reference_inputs": {
+  "manifest_entries": 735,
+  "register_claims": 28,
+  "csv_name_rows": 2450,
+  "agent_enum_members": 747,
+  "dispatch_cases": 283,
+  "emitter_names": 312
+ },
+ "axes": {
+  "numeric": "was the wire number seen, and with what body (Part B)",
+  "semantic": "is the Wire->Logical pairing established; a complete body cannot raise it"
+ }
+}

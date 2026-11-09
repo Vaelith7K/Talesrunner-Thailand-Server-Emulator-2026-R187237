@@ -1,0 +1,824 @@
+// Task 12 Increment 8 — Part F regression suite (16 numbered cases).
+//
+// Every case is offline. The suite never starts a server, never touches a database, never runs a
+// client and never writes outside its own temp directory.
+//
+// Cases 1-9 drive the real tool chain (capture_intake -> evidence_classify -> promotion_review)
+// against small fixtures, so the promotion rules are exercised on inputs the shipped v1 corpus
+// cannot express. Cases 10-11 drive promotion_decide. Cases 12-15 assert on repository state that
+// the whole increment was forbidden to change. Case 16 pins the inner-namespace guard.
+//
+// Usage: node tools/tests/increment8_regression.js
+'use strict';
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const assert = require('assert');
+const crypto = require('crypto');
+const { execFileSync } = require('child_process');
+
+const ROOT = path.resolve(__dirname, '..', '..');
+const TOOLS = path.join(ROOT, 'tools');
+const sha1File = f => crypto.createHash('sha1').update(fs.readFileSync(f)).digest('hex');
+
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'trth-increment8-'));
+const p = (...n) => path.join(TMP, ...n);
+
+const DUMP_V2 = ['time', 'dir', 'phase', 'raw_opcode', 'raw_name', 'raw_name_evidence',
+	'logical_opcode', 'logical_name', 'logical_name_evidence', 'mapping_applied', 'scope',
+	'pkt_len', 'cap_len', 'truncated', 'flag', 'ip', 'inner_raw_unresolved', 'hex'].join('\t');
+const SEEN_V2 = ['first', 'dir', 'raw_opcode', 'raw_name', 'raw_name_evidence', 'logical_opcode',
+	'logical_name', 'logical_name_evidence', 'mapping_applied', 'pkt_len', 'flag'].join('\t');
+const OUTER = 'AgentServer/OuterGameProtocol';
+
+// ProtocolDump writes "yes"/"no" for the two tri-state columns, so the fixtures do too: a test that
+// used "True"/"False" would pass while the real vocabulary was still being read as "unknown".
+function dumpRow(o) {
+	return ['09:12:0' + (o.n || 1) + '.000', o.dir, o.phase || 'login', String(o.raw),
+		o.raw_name || 'x', o.raw_ev || 'csv', String(o.logical), o.logical_name || 'x', 'enum',
+		o.map ? 'yes' : 'no', o.scope || OUTER, String(o.pkt), String(o.cap === undefined ? o.pkt : o.cap),
+		o.trunc ? 'yes' : 'no', o.flag || '', o.ip || '127.0.0.1', String(o.inner === undefined ? 0 : o.inner),
+		o.hex || '00-00'].join('\t');
+}
+function seenRow(o) {
+	return ['09:12:0' + (o.n || 1) + '.000', o.dir, String(o.raw), o.raw_name || 'x', o.raw_ev || 'csv',
+		String(o.logical), o.logical_name || 'x', 'enum', o.map ? 'yes' : 'no', String(o.pkt), ''].join('\t');
+}
+
+const BOOT_LOG = [
+	'2026-11-10 09:12:00.100 +07:00 [INF] Loading Settings.ini........Done',
+	'2026-11-10 09:12:00.110 +07:00 [INF] ProtocolDebug=true',
+	'2026-11-10 09:12:00.120 +07:00 [INF] ProtocolCaptureFullBody=true ProtocolCaptureMaxBytes=65536 ProtocolDumpMaxFileBytes=0 ProtocolDumpKeepRotations=8',
+	'2026-11-10 09:12:00.130 +07:00 [INF] ClientProfileId=R187237 EnableRxTranslation=False EnableTxTranslation=False',
+	'2026-11-10 09:12:00.140 +07:00 [INF] EnableXignCode=false',
+	'2026-11-10 09:12:00.150 +07:00 [INF] ServerBuild=2026-11-10 09:11',
+	'2026-11-10 09:12:03.200 +07:00 [INF] AgentServer is listening on 0.0.0.0:9001',
+	'2026-11-10 09:12:04.300 +07:00 [INF] Client protocol version userid:tester01 ver:2498',
+].join('\r\n') + '\r\n';
+
+// Files this increment was forbidden to modify, hashed before any case runs so cases 12-15 judge the
+// suite against the state the increment inherited rather than whatever an earlier case left behind.
+const GUARDED = [
+	['manifest', 'AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs'],
+	['manifest', 'AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs'],
+	['manifest', 'AgentServer/AgentServer.Structuring.Opcode/LoginPathRegister.cs'],
+	['manifest', 'AgentServer/AgentServer.Structuring.Opcode/ProtocolMappingDescriptor.cs'],
+	['manifest', 'AgentServer/AgentServer.Structuring.Opcode/MappingAdmissionCatalog.cs'],
+	['manifest', 'AgentServer/AgentServer.Structuring.Opcode/ProtocolProfile.cs'],
+	['gates', 'AgentServer/AgentServer/Conf.cs'],
+	['gates', 'bin/settings.ini'],
+].map(([group, rel]) => ({ group, rel, abs: path.join(ROOT, rel) }))
+	.filter(e => fs.existsSync(e.abs));
+const GUARDED_START = GUARDED.map(e => sha1File(e.abs));
+const hashOf = e => sha1File(e.abs);
+const guardedStart = group => GUARDED.map((e, i) => e.group === group ? GUARDED_START[i] : null).filter(v => v);
+
+let caseNo = 0;
+const results = [];
+function testCase(name, fn) {
+	caseNo++;
+	const label = 'T' + String(caseNo).padStart(2, '0') + ' ' + name;
+	try {
+		fn();
+		results.push(['PASS', label]);
+		console.log('PASS  ' + label);
+	} catch (e) {
+		results.push(['FAIL', label + '  ->  ' + (e && e.message ? e.message : String(e))]);
+		console.log('FAIL  ' + label + '  ->  ' + (e && e.message ? e.message : String(e)));
+	}
+}
+
+function run(tool, args) {
+	return execFileSync(process.execPath, [path.join(TOOLS, tool), ...args],
+		{ cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+}
+function readText(file) {
+	try { return fs.readFileSync(file, 'utf8').replace(/^/, ''); } catch (e) { return null; }
+}
+function readTsv(file) {
+	const text = readText(file);
+	if (text === null) return null;
+	const lines = text.split(/\r?\n/).filter(l => l.trim() !== '');
+	if (!lines.length) return [];
+	const head = lines[0].split('\t');
+	return lines.slice(1).map(l => {
+		const cells = l.split('\t');
+		const o = {};
+		head.forEach((k, i) => { o[k] = cells[i] === undefined ? '' : cells[i]; });
+		return o;
+	});
+}
+function readJson(file) { return JSON.parse(fs.readFileSync(file, 'utf8')); }
+function walkCs(dir, out) {
+	if (!fs.existsSync(dir)) return out;
+	for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+		const f = path.join(dir, ent.name);
+		if (ent.isDirectory()) walkCs(f, out);
+		else if (ent.name.endsWith('.cs')) out.push(f);
+	}
+	return out;
+}
+
+// One isolated stage: its own fixture bundle and its own evidence directory, so no case can read
+// another case's output and nothing is written into the real reports/Task12/evidence tree.
+function stage(name, dumpRows, opts) {
+	const o = opts || {};
+	const dir = p(name);
+	fs.mkdirSync(path.join(dir, 'capture'), { recursive: true });
+	const ev = path.join(dir, 'evidence');
+	fs.mkdirSync(ev, { recursive: true });
+	const dumpFile = path.join(dir, 'capture', 'protocol_dump.tsv');
+	fs.writeFileSync(dumpFile, DUMP_V2 + '\r\n'
+		+ dumpRows.map(r => typeof r === 'string' ? r : dumpRow(r)).join('\r\n') + '\r\n', 'utf8');
+	const args = ['--dump', dumpFile, '--out', ev];
+	if (o.seen) {
+		const f = path.join(dir, 'capture', 'opcodes_seen.tsv');
+		fs.writeFileSync(f, SEEN_V2 + '\r\n' + o.seen.map(seenRow).join('\r\n') + '\r\n', 'utf8');
+		args.push('--seen', f);
+	} else args.push('--seen', path.join(dir, 'capture', 'opcodes_seen.tsv'));
+	if (o.intercept) {
+		const f = path.join(dir, 'capture', 'intercept.txt');
+		fs.writeFileSync(f, o.intercept, 'utf8');
+		args.push('--intercept', f);
+	} else args.push('--intercept', path.join(dir, 'capture', 'intercept.txt'));
+	const boot = typeof o.bootLog === 'string' ? o.bootLog : BOOT_LOG;
+	if (o.bootLog !== false) {
+		const info = path.join(dir, 'capture', 'Info');
+		fs.mkdirSync(info, { recursive: true });
+		fs.writeFileSync(path.join(info, '20261110_091200_Agent.log'), boot, 'utf8');
+		args.push('--agentlog', info);
+	} else args.push('--agentlog', path.join(dir, 'capture', 'Info'));
+	run('capture_intake.js', args);
+	if (o.classify !== false) run('evidence_classify.js', ['--evidence', ev]);
+	if (o.review !== false) run('promotion_review.js', ['--evidence', ev]);
+	return {
+		dir, ev, args,
+		manifest: () => readJson(path.join(ev, 'intake_manifest.json')),
+		records: () => readTsv(path.join(ev, 'capture_records.tsv')),
+		rejected: () => readTsv(path.join(ev, 'rejected_rows.tsv')),
+		obs: () => readTsv(path.join(ev, 'opcode_observations.tsv')),
+		cls: () => readTsv(path.join(ev, 'evidence_classification.tsv')),
+		review: () => readTsv(path.join(ev, 'promotion_review.tsv')),
+		nameMatched: () => readTsv(path.join(ev, 'name_matched_entries.tsv')) || [],
+		summary: () => readJson(path.join(ev, 'promotion_review_summary.json')),
+		sessions: () => readJson(path.join(ev, 'sessions.json')),
+		history: () => {
+			const t = readText(path.join(ev, 'decision_history.jsonl'));
+			return t === null ? [] : t.split(/\r?\n/).filter(Boolean).map(JSON.parse);
+		},
+		state: () => readJson(path.join(ev, 'offline_decisions.json')),
+	};
+}
+const rowOf = (rows, key, val) => rows.filter(r => r[key] === String(val));
+const obsOf = (s, dir, wire) => rowOf(s.obs(), 'direction', dir).find(r => r.wire_raw === String(wire)) || null;
+const clsOf = (s, dir, wire) => rowOf(s.cls(), 'direction', dir).find(r => r.wire_raw === String(wire)) || null;
+const reviewOf = (s, dir, raw, logical) => rowOf(s.review(), 'direction', dir)
+	.filter(r => r.raw_wire_opcode === String(raw) && r.logical_opcode === String(logical));
+const claimId = r => [r.claim_source, r.direction, r.raw_wire_opcode, r.logical_opcode, r.server_name].join('|');
+const SHIPPED_REVIEW = readTsv(path.join(ROOT, 'reports', 'Task12', 'evidence', 'promotion_review.tsv')) || [];
+
+// A clean, complete, non-identity RX pairing whose name is corroborated by the CSV table and the
+// Agent enum, and which the server actually dispatches.
+const AVATAR_OK = { n: 1, dir: 'C->S', raw: 1800, logical: 1203, map: true, pkt: 4, hex: '08-07-4B-04',
+	raw_name: 'eServer_GET_AVATAR_REQ', logical_name: 'eServer_GET_AVATAR_REQ' };
+// Same wire, complete body, mapping exercised — resolving to a different logical than the register
+// claims. The number is confirmed; the pairing is not.
+const AVATAR_OTHER_LOGICAL = { n: 4, dir: 'C->S', raw: 1800, logical: 999, map: true, pkt: 4,
+	hex: '08-07-E7-03', raw_name: 'eServer_GET_AVATAR_REQ', logical_name: 'eServer_UNKNOWN_NAME' };
+// Same pairing but the body was clipped by the capture cap: numeric detail without a layout.
+const AVATAR_CLIPPED = { n: 2, dir: 'C->S', raw: 1004, logical: 429, map: true, pkt: 734, cap: 256,
+	trunc: true, hex: '3C-04-80-00', raw_name: 'eServer_GAME_OPTION_SET_REQ',
+	logical_name: 'eServer_SetGameOption' };
+// Identity TX row: complete, captured, and proving only that the number 2 was seen on egress.
+const LOGIN_OK_ID = { n: 3, dir: 'S->C', raw: 2, logical: 2, map: false, pkt: 263,
+	hex: '02-00-C3-01', raw_name: 'eServer_LOGIN_OK_ACK', logical_name: 'eServer_LOGIN_OK_ACK' };
+
+// ---------------------------------------------------------------- the 16 cases
+
+// 1. A valid, complete capture imports, is attributed from the server log, and reaches the top of
+//    the numeric ladder.
+testCase('valid complete capture import', () => {
+	const s = stage('c01', [AVATAR_OK, LOGIN_OK_ID], { seen: [AVATAR_OK], bootLog: BOOT_LOG });
+	const m = s.manifest();
+	assert.strictEqual(m.counts.rejected_rows, 0, 'a well-formed v2 bundle must not be rejected');
+	const dumpInput = m.inputs.find(i => i.kind === 'protocol_dump');
+	assert.ok(dumpInput, 'the dump input is listed');
+	assert.strictEqual(m.schema_detection[dumpInput.file].schema, 'dump-v2', 'v2 header detected');
+	const rec = s.records().find(r => r.wire_raw === '1800' && r.source_kind === 'protocol_dump');
+	assert.strictEqual(rec.truncated, 'false', 'the writer says "no"; intake must read that as false, not unknown');
+	assert.strictEqual(rec.mapping_applied, 'true');
+	assert.strictEqual(rec.namespace_basis, 'outer');
+	assert.strictEqual(rec.body_status, 'present');
+	assert.strictEqual(rec.hex_sha1.length, 40, 'the captured body is content-addressed');
+	assert.strictEqual(rec.source_file.replace(/\\/g, '/'), dumpInput.file, 'the row names its own source file');
+	assert.strictEqual(dumpInput.sha1.length, 40, 'and the inventory hashes the file it came from');
+	const o = obsOf(s, 'C->S', 1800);
+	assert.strictEqual(o.body_completeness, 'complete_bodies_present');
+	assert.ok(o.namespace_basises.split('|').includes('outer'), o.namespace_basises);
+	assert.strictEqual(o.records_non_outer_namespace, '0');
+	const c = clsOf(s, 'C->S', 1800);
+	assert.strictEqual(c.class, 'CAPTURE_CONFIRMED', 'a complete body confirms the number');
+	assert.strictEqual(c.body_completeness, 'complete_bodies_present');
+	const sess = s.sessions().server_processes || [];
+	assert.strictEqual(sess.length, 1, 'one boot log, one process');
+	assert.strictEqual(sess[0].client_protocol_versions[0].client_ver, '2498', 'client version from the boot log');
+	assert.strictEqual(sess[0].protocol_debug, 'true');
+	assert.strictEqual(sess[0].enable_xigncode, 'false');
+	// Dating is provenance, not inference: a dump row carries a clock time and no date, so it is
+	// only ever dated against an intercept session window. With no sessions at all nothing is
+	// invented; with a window the row is placed in it, or named as outside every window.
+	assert.strictEqual(rec.date, '', 'no date is fabricated for a time-only row');
+	assert.strictEqual(rec.date_basis, '', 'and no session window exists to date it against');
+	const outside = stage('c01b', [AVATAR_OK],
+		{ intercept: '===== intercept 2026-11-10 10:00:00 =====\r\n' });
+	const recOut = outside.records().find(r => r.wire_raw === '1800' && r.source_kind === 'protocol_dump');
+	assert.strictEqual(recOut.date_basis, 'no_session_window',
+		'a row earlier than every session is dated as outside, not guessed into one');
+	assert.strictEqual(recOut.date, '');
+	const inside = stage('c01c', [AVATAR_OK],
+		{ intercept: '===== intercept 2026-11-10 09:00:00 =====\r\n' });
+	const recIn = inside.records().find(r => r.wire_raw === '1800' && r.source_kind === 'protocol_dump');
+	assert.strictEqual(recIn.date_basis, 'intercept_session_window');
+	assert.strictEqual(recIn.date, '2026-11-10', 'the window supplies the day the dump row lacks');
+});
+
+// 2. A truncated capture cannot qualify for a semantic promotion, however complete everything else
+//    about the row looks.
+testCase('truncated capture cannot qualify for semantic promotion', () => {
+	const s = stage('c02', [AVATAR_CLIPPED]);
+	const o = obsOf(s, 'C->S', 1004);
+	assert.strictEqual(o.body_completeness, 'all_captured_bodies_truncated');
+	assert.strictEqual(o.trunc_true, '1');
+	const c = clsOf(s, 'C->S', 1004);
+	assert.notStrictEqual(c.class, 'CAPTURE_CONFIRMED', 'a clipped body never tops the ladder');
+	assert.ok(/every_captured_body_is_truncated/.test(c.blockers), c.blockers);
+	const rows = reviewOf(s, 'C->S', 1004, 429);
+	assert.ok(rows.length >= 1, 'the pairing is still claimed and still reviewed');
+	assert.strictEqual(rows.filter(r => r.promotion_allowed === 'yes').length, 0, 'a clipped body must never be enough');
+	assert.ok(rows.every(r => /no provably complete captured body/.test(r.blocked_because)),
+		rows.map(r => r.blocked_because).join(' | '));
+	assert.ok(rows.every(r => /full-length captured body/.test(r.missing_promotion_requirements)),
+		'the missing list must name the full-length body');
+});
+
+// 3. A bundle that never states the client version cannot be attributed to a R187237 session. The
+//    tools record the absence instead of inventing an identity, and keep it separate from the data.
+testCase('missing client version', () => {
+	const s = stage('c03', [AVATAR_OK], { bootLog: false });
+	const m = s.manifest();
+	assert.strictEqual(m.inputs.filter(i => i.kind === 'agent_info_log').length, 0, 'no Info log may be invented');
+	assert.ok(m.missing_inputs.some(i => i.kind === 'agent_info_log'),
+		'the absent log is listed as missing: ' + JSON.stringify(m.missing_inputs));
+	assert.deepStrictEqual(s.sessions().server_processes, [], 'no server process identity without a log');
+	assert.ok(!/"client_ver"/.test(JSON.stringify(s.sessions())), 'no client version is fabricated anywhere');
+	// Absence of provenance is a provenance finding, not a data finding: the row is still there.
+	const rec = s.records().find(r => r.wire_raw === '1800');
+	assert.ok(rec, 'the captured row survives');
+	assert.strictEqual(rec.session_id, '', 'and is attributed to no session');
+	assert.strictEqual(clsOf(s, 'C->S', 1800).class, 'CAPTURE_CONFIRMED',
+		'the number stays what the capture says it is');
+	// ...and nothing promotes on evidence that cannot be tied to a client build.
+	assert.strictEqual(s.summary().tallies.allowed, 0);
+	assert.strictEqual(s.summary().automatic_promotions, 0);
+});
+
+// 4. A row whose direction cannot be read is rejected and kept, and creates no directional
+//    observation.
+testCase('unknown direction', () => {
+	const bad = ['09:12:09.000', 'X->Y', 'login', '1801', 'x', 'csv', '1204', 'x', 'enum', 'yes',
+		OUTER, '4', '4', 'no', '', '127.0.0.1', '0', '00-00'].join('\t');
+	const s = stage('c04', [AVATAR_OK, bad]);
+	const rej = s.rejected();
+	assert.ok(rej.some(r => /unparsable_direction/.test(r.reason)), 'rejection reason recorded');
+	assert.strictEqual(s.manifest().counts.rejected_rows, rej.length, 'rejections counted');
+	assert.strictEqual(s.manifest().contract.discarded_rows, 0, 'and counted as kept, not discarded');
+	const badRej = rej.find(r => /unparsable_direction/.test(r.reason));
+	const kept = s.records().find(r => r.source_line === badRej.source_line);
+	assert.ok(kept, 'the row itself survives in the inventory');
+	assert.strictEqual(kept.direction, 'unknown', 'an unreadable direction stays unknown');
+	assert.ok(!s.records().some(r => r.direction === 'X->Y'),
+		'the bad value is never passed through as a direction');
+	assert.ok(!obsOf(s, 'X->Y', 1801), 'and it cannot vote on a wire under a made-up direction');
+});
+
+// 5. Capture rows whose own scope names a different namespace are not outer-protocol evidence, and
+//    rows that state no scope at all are not treated as contradicting one.
+testCase('unknown or foreign namespace', () => {
+	const inner = Object.assign({}, AVATAR_OK, { scope: 'RoomServer/InnerRoomProtocol' });
+	const s = stage('c05', [inner]);
+	const o = obsOf(s, 'C->S', 1800);
+	assert.strictEqual(o.namespace_basises, 'other');
+	assert.strictEqual(o.records_non_outer_namespace, '1');
+	const c = clsOf(s, 'C->S', 1800);
+	assert.notStrictEqual(c.class, 'CAPTURE_CONFIRMED',
+		'a row that says it belongs to another namespace cannot confirm an outer number');
+	assert.ok(/captured_scope_is_not_the_outer_namespace/.test(c.blockers), c.blockers);
+	const rows = reviewOf(s, 'C->S', 1800, 1203);
+	assert.ok(rows.length >= 1);
+	assert.ok(rows.every(r => r.promotion_allowed !== 'yes'));
+	assert.ok(rows.every(r => r.semantic_class !== 'CAPTURE_CONFIRMED'),
+		rows.map(r => r.semantic_class).join(' | '));
+	assert.ok(rows.every(r => /different namespace/.test(r.blocked_because)),
+		rows.map(r => r.blocked_because).join(' | '));
+	assert.ok(rows.every(r => r.namespace === 'OuterGameProtocol' && r.process === 'AgentServer'),
+		'the review stays scoped to the process and namespace it was given');
+	// a schema with no scope column states nothing; that is an absence, not a contradiction
+	const blind = Object.assign({}, AVATAR_OK, { scope: '-' });
+	const s2 = stage('c05b', [blind]);
+	assert.strictEqual(obsOf(s2, 'C->S', 1800).namespace_basises, 'not_recorded');
+	assert.ok(!/captured_scope_is_not_the_outer_namespace/.test(clsOf(s2, 'C->S', 1800).blockers),
+		'an unstated scope must not be read as a conflicting scope');
+});
+
+// 6. Duplicated capture records add no confidence: the verdict for one row is the verdict for three.
+testCase('duplicate capture records', () => {
+	const single = stage('c06a', [AVATAR_OK]);
+	const triple = stage('c06b', [AVATAR_OK, AVATAR_OK, AVATAR_OK]);
+	const a = clsOf(single, 'C->S', 1800), b = clsOf(triple, 'C->S', 1800);
+	assert.strictEqual(b.class, a.class, 'a repeat of one file is not independent corroboration');
+	const os = obsOf(single, 'C->S', 1800), ot = obsOf(triple, 'C->S', 1800);
+	assert.strictEqual(ot.support_protocol_dump, '3', 'the repeats are counted, not silently merged');
+	assert.strictEqual(os.support_protocol_dump, '1');
+	assert.strictEqual(ot.independent_source_files, '1', 'all three rows come from one file');
+	assert.strictEqual(ot.logical_value_count, '1');
+	assert.strictEqual(ot.distinct_body_sha1, '1', 'identical bodies collapse to one distinct value');
+	const rt = reviewOf(triple, 'C->S', 1800, 1203).map(r => r.promotion_allowed).sort();
+	const rs = reviewOf(single, 'C->S', 1800, 1203).map(r => r.promotion_allowed).sort();
+	assert.deepStrictEqual(rt, rs, 'duplication cannot change a promotion verdict');
+});
+
+// 7. Two different logicals on the same wire are a conflict, and a conflict is never a promotion.
+testCase('conflicting opcode observations', () => {
+	const s = stage('c07', [AVATAR_OK, AVATAR_OTHER_LOGICAL]);
+	const o = obsOf(s, 'C->S', 1800);
+	assert.strictEqual(o.logical_value_count, '2');
+	const c = clsOf(s, 'C->S', 1800);
+	assert.strictEqual(c.class, 'CONFLICT', 'a wire seen with two logicals contradicts itself');
+	assert.ok(/wire_observed_with_multiple_logicals/.test(c.blockers), c.blockers);
+	assert.strictEqual(c.admission_eligible, 'no');
+	const rows = reviewOf(s, 'C->S', 1800, 1203);
+	assert.ok(rows.length >= 1);
+	assert.ok(rows.every(r => r.promotion_allowed !== 'yes'));
+	assert.ok(rows.some(r => r.semantic_class === 'CONFLICT'), rows.map(r => r.semantic_class).join(','));
+	assert.strictEqual(s.summary().tallies.allowed, 0);
+	assert.strictEqual(s.summary().automatic_promotions, 0);
+});
+
+// 8. Numeric capture confirmation without semantic promotion — the distinction the increment turns on.
+testCase('numeric capture confirmation without semantic promotion', () => {
+	// (a) the number was seen on the wire with a complete body, but the pairing it is claimed for
+	//     was never exercised by that capture.
+	const s = stage('c08a', [AVATAR_OTHER_LOGICAL]);
+	const c = clsOf(s, 'C->S', 1800);
+	assert.strictEqual(c.class, 'CAPTURE_CONFIRMED', '1800 was seen on the wire with a complete body');
+	assert.ok(/manifest_pair_not_exercised_by_capture/.test(c.blockers), c.blockers);
+	const rows = reviewOf(s, 'C->S', 1800, 1203);
+	assert.ok(rows.length >= 1);
+	assert.ok(rows.every(r => r.numeric_class === 'CAPTURE_CONFIRMED'));
+	assert.ok(rows.every(r => r.semantic_class !== 'CAPTURE_CONFIRMED'),
+		'the pairing 1800->1203 is not what the capture exercised: '
+			+ rows.map(r => r.semantic_class).join(','));
+	assert.ok(rows.every(r => r.promotion_allowed !== 'yes'));
+	assert.ok(rows.every(r => /semantic mapping not capture-confirmed/.test(r.blocked_because)),
+		rows.map(r => r.blocked_because).join(' | '));
+	// (b) a capture taken while translation is disabled proves the value put on the wire, not a
+	//     reshuffled mapping — and for an identity pair it proves even less.
+	const s2 = stage('c08b', [LOGIN_OK_ID]);
+	const c2 = clsOf(s2, 'S->C', 2);
+	assert.strictEqual(c2.body_completeness, 'complete_bodies_present', 'the body really was complete');
+	assert.notStrictEqual(c2.class, 'CAPTURE_CONFIRMED',
+		'a complete body alone cannot top the ladder when no mapping was exercised');
+	assert.ok(/tx_capture_taken_with_translation_disabled/.test(c2.blockers), c2.blockers);
+	const rows2 = reviewOf(s2, 'S->C', 2, 2);
+	assert.ok(rows2.length >= 1);
+	assert.ok(rows2.every(r => r.mapping_kind === 'identity'));
+	assert.ok(rows2.every(r => r.semantic_class !== 'CAPTURE_CONFIRMED'),
+		rows2.map(r => r.semantic_class).join(','));
+	assert.ok(rows2.every(r => r.promotion_allowed !== 'yes'));
+	assert.ok(rows2.some(r => /identity pairing is name\/spec-level only/.test(r.blocked_because)),
+		rows2.map(r => r.blocked_because).join(' | '));
+	// (c) neither bundle promoted anything, automatically or otherwise.
+	for (const st of [s, s2]) {
+		assert.strictEqual(st.summary().tallies.allowed, 0);
+		assert.strictEqual(st.summary().automatic_promotions, 0);
+	}
+});
+
+// 9. A NAME_MATCHED claim with no capture behind it stays NAME_MATCHED, whatever the tools run.
+testCase('NAME_MATCHED remains NAME_MATCHED', () => {
+	assert.strictEqual(SHIPPED_REVIEW.filter(r => r.promotion_allowed === 'yes').length, 0,
+		'the shipped review output must already allow nothing');
+	const s = stage('c09', [AVATAR_OK, AVATAR_CLIPPED]);
+	// Every uncaptured NAME_MATCHED claim in the shipped corpus, replayed against a bundle that
+	// talks about two other wires, must come back with the same class on both axes.
+	const captured = new Set(['C->S\t1800', 'C->S\t1004']);
+	const sample = SHIPPED_REVIEW.filter(r => r.semantic_class === 'NAME_MATCHED'
+		&& r.numeric_class === 'UNKNOWN' && !captured.has(r.direction + '\t' + r.raw_wire_opcode))
+		.slice(0, 40);
+	assert.ok(sample.length >= 20, 'the corpus must offer uncaptured NAME_MATCHED claims to test');
+	const mine = new Map(s.review().map(r => [claimId(r), r]));
+	const changed = [];
+	for (const ref of sample) {
+		const now = mine.get(claimId(ref));
+		if (!now) { changed.push(claimId(ref) + ' vanished'); continue; }
+		if (now.semantic_class !== 'NAME_MATCHED' || now.numeric_class !== 'UNKNOWN') {
+			changed.push(claimId(ref) + ' -> ' + now.numeric_class + '/' + now.semantic_class);
+		}
+		if (now.promotion_allowed === 'yes') changed.push(claimId(ref) + ' promoted');
+	}
+	assert.deepStrictEqual(changed, [], 'claims the capture says nothing about changed class:\n  '
+		+ changed.join('\n  '));
+	const nm = s.nameMatched();
+	assert.ok(nm.length > 0, 'the still-name-only list is produced');
+	assert.ok(sample.slice(0, 10).every(r => nm.some(x => claimId(x) === claimId(r))),
+		'uncaptured claims appear in name_matched_entries.tsv');
+	assert.ok(nm.every(r => r.semantic_class === 'NAME_MATCHED' && r.promotion_allowed === 'no'));
+});
+
+// 10. An explicit promotion is only possible through an attributed human decision, and the engine
+//     gate is not vacuous: with every axis satisfied it does say yes.
+testCase('explicit promotion with complete provenance', () => {
+	// (a) refusal: no actor, no reason, no evidence — and nothing written by the refused call.
+	const cold = p('c10-cold');
+	let refused = '';
+	try {
+		run('promotion_decide.js', ['--out', cold, '--record', '--direction', 'C->S', '--raw', '1800',
+			'--logical', '1203', '--class', 'SOURCE_VERIFIED']);
+	} catch (e) { refused = String(e.stderr) + String(e.stdout) + e.message; }
+	assert.ok(/refusing an unattributed decision/.test(refused), refused);
+	assert.strictEqual(fs.existsSync(cold), false, 'the refused call created nothing');
+
+	// (b) the ledger reads the machine review, so it runs against a real staged evidence directory.
+	const s = stage('c10', [AVATAR_OK, LOGIN_OK_ID]);
+	const out = s.ev;
+	const target = reviewOf(s, 'C->S', 1800, 1203).find(r => r.claim_source === 'register');
+	assert.ok(target, 'the staged review made the register claim the ledger can cite');
+	assert.strictEqual(target.promotion_allowed, 'no', 'the engine blocks it (chain_risk collision)');
+	let noOverride = '';
+	try {
+		run('promotion_decide.js', ['--out', out, '--record', '--actor', 'operator:test',
+			'--reason', 'offline re-read', '--evidence', 'promotion_review.tsv', '--direction', 'C->S',
+			'--raw', '1800', '--logical', '1203', '--claim-source', 'register', '--class', 'SOURCE_VERIFIED']);
+	} catch (e) { noOverride = String(e.stderr) + String(e.stdout) + e.message; }
+	assert.ok(/--override-reason/.test(noOverride), noOverride);
+	assert.strictEqual(s.history().length, 0, 'the refused override wrote no history');
+	// accepted: fully attributed, with the disagreement recorded
+	run('promotion_decide.js', ['--out', out, '--record', '--actor', 'operator:test',
+		'--reason', 'offline re-read of the dispatch evidence', '--override-reason',
+		'chain_risk collision is a design question, not missing evidence', '--evidence',
+		'ClientConnection.cs:dispatch,Opcodes.cs:1203', '--direction', 'C->S', '--raw', '1800',
+		'--logical', '1203', '--name', 'eServer_GET_AVATAR_REQ', '--claim-source', 'register',
+		'--class', 'SOURCE_VERIFIED']);
+	const hist = s.history();
+	assert.strictEqual(hist.length, 1);
+	const entry = hist[0];
+	assert.strictEqual(entry.actor, 'operator:test');
+	assert.strictEqual(entry.previous_offline_class, '(none: engine review stood)');
+	assert.ok(/offline re-read/.test(entry.reason));
+	assert.ok(/chain_risk collision/.test(entry.override_reason));
+	assert.strictEqual(entry.evidence_refs.length, 2, 'provenance refs kept as given');
+	assert.ok(Object.keys(entry.inputs_sha1).length >= 4, 'inputs snapshotted at decision time');
+	assert.strictEqual(entry.prev_entry_sha1, 'GENESIS', 'the hash chain starts at genesis');
+	assert.ok(entry.entry_sha1 && entry.entry_sha1.length === 40);
+	assert.strictEqual(entry.overrides_review, true, 'a decision against a blocked review is marked as one');
+	assert.strictEqual(entry.review_row.promotion_allowed, 'no',
+		'the engine verdict is kept next to the human one, not replaced by it');
+	assert.strictEqual(entry.scope_note,
+		'offline classification only; no runtime mapping, manifest, approval list or setting was changed');
+	const st = s.state();
+	assert.strictEqual(st.automatic_promotions, 0, 'the ledger never promotes by itself');
+	assert.strictEqual(st.runtime_modified, false);
+	assert.strictEqual(st.approved_entries_populated, false);
+	assert.strictEqual(st.targets.length, 1);
+	assert.strictEqual(st.targets[0].offline_class, 'SOURCE_VERIFIED');
+	assert.strictEqual(st.targets[0].engine_review.promotion_allowed, 'no');
+	// (c) the engine gate is satisfiable, so its "no" everywhere else is about evidence.
+	const R = require(path.join(TOOLS, 'promotion_review.js'));
+	const claim = {
+		direction: 'C->S', raw: 1800, logical: 1203, server_name: 'eServer_GET_AVATAR_REQ',
+		client_name: 'eServer_GET_AVATAR_REQ', claim_source: 'register',
+	};
+	const numeric = {
+		class: 'CAPTURE_CONFIRMED', body_completeness: 'complete_bodies_present',
+		namespace_basises: 'outer', mapping_exercised_matches: () => true, refs: ['r1'],
+		logicals: ['1203'], support: '3',
+	};
+	const ctx = {
+		csvNames: new Map([[1800, { name: 'eServer_GET_AVATAR_REQ', evidence: 'CSV_UNIQUE', candidates: '' }]]),
+		enumByName: new Map([['eServer_GET_AVATAR_REQ', 1203]]),
+		enumByValue: new Map([[1203, ['eServer_GET_AVATAR_REQ']]]),
+		dispatchCases: new Set(['eServer_GET_AVATAR_REQ']),
+		emitters: new Map(),
+		numericByWire: new Map([['C->S\t1800', numeric]]),
+		registerByWire: new Map(),
+		collisionsByKey: new Map(),
+	};
+	const verdict = R.reviewClaim(claim, ctx);
+	assert.strictEqual(verdict.promotion_allowed, 'yes', 'blocked by: ' + verdict.blocked_because);
+	assert.strictEqual(verdict.semantic_class, 'CAPTURE_CONFIRMED');
+});
+
+// 11. An offline classification is reversible, and reverting preserves both the evidence and every
+//     decision ever made.
+testCase('reversible offline classification', () => {
+	const s = stage('c11', [AVATAR_OK, LOGIN_OK_ID]);
+	const out = s.ev;
+	const D = require(path.join(TOOLS, 'promotion_decide.js'));
+	const target = reviewOf(s, 'S->C', 2, 2).find(r => r.claim_source === 'manifest_identity');
+	assert.ok(target, 'the staged review made the identity claim the ledger can cite');
+	const key = D.targetKey(target);
+	const record = (actor, cls, reason) => run('promotion_decide.js', ['--out', out, '--record',
+		'--actor', actor, '--reason', reason, '--override-reason', 'offline disagreement recorded',
+		'--evidence', 'promotion_review.tsv', '--direction', target.direction, '--raw', target.raw_wire_opcode,
+		'--logical', target.logical_opcode, '--claim-source', target.claim_source, '--class', cls]);
+	const live = () => s.state().targets.find(t => t.target.key === key);
+
+	record('op:a', 'SOURCE_VERIFIED', 'first read');
+	const d1 = s.history()[0].decision_id;
+	assert.strictEqual(live().offline_class, 'SOURCE_VERIFIED');
+	assert.strictEqual(live().effective_decision_id, d1);
+	// a second read supersedes the first; the first stays in the file
+	record('op:b', 'NAME_MATCHED', 'second read');
+	const h2 = s.history();
+	assert.strictEqual(h2.length, 2);
+	assert.strictEqual(h2[1].supersedes_decision_id, d1);
+	assert.strictEqual(h2[1].previous_offline_class, 'SOURCE_VERIFIED');
+	assert.strictEqual(live().offline_class, 'NAME_MATCHED');
+	// reverting uncovers the decision it replaced without deleting anything
+	const revertOut = run('promotion_decide.js', ['--out', out, '--revert', h2[1].decision_id,
+		'--actor', 'op:c', '--reason', 'second read was wrong']);
+	assert.ok(/reverted /.test(revertOut), revertOut);
+	const h3 = s.history();
+	assert.strictEqual(h3.length, 3, 'history is append-only: all three entries survive');
+	assert.strictEqual(h3[2].action, 'revert');
+	assert.strictEqual(h3[2].reverts_decision_id, h2[1].decision_id);
+	assert.strictEqual(h3[2].restores_decision_id, d1);
+	assert.strictEqual(h3[2].reverted_decision_snapshot.decision_id, h2[1].decision_id,
+		'the undone decision is copied into the revert, so nothing is lost');
+	assert.strictEqual(h3[1].offline_class, 'NAME_MATCHED', 'the undone decision is still on disk');
+	assert.strictEqual(live().offline_class, 'SOURCE_VERIFIED', 'the revert uncovers what it replaced');
+	assert.deepStrictEqual(live().reverted_ids, [h2[1].decision_id]);
+	assert.strictEqual(live().history_ids.length, 3);
+	// reverting the last live decision hands the verdict back to the engine review
+	run('promotion_decide.js', ['--out', out, '--revert', d1, '--actor', 'op:c',
+		'--reason', 'withdraw the offline class entirely']);
+	assert.strictEqual(live().offline_class, '(none: engine review stands)');
+	assert.strictEqual(live().effective_decision_id, null);
+	assert.strictEqual(live().engine_review.promotion_allowed, 'no',
+		'with no offline decision, the blocked engine verdict is what stands');
+	assert.strictEqual(s.history().length, 4);
+	// a revert of a revert is refused rather than rewriting history
+	let refused = '';
+	try {
+		run('promotion_decide.js', ['--out', out, '--revert', s.history()[2].decision_id,
+			'--actor', 'op:d', '--reason', 'should not be allowed']);
+	} catch (e) { refused = String(e.stderr) + e.message; }
+	assert.ok(/reverting a revert would rewrite history/.test(refused), refused);
+	// the chain verifies, and says plainly that it changed nothing that runs
+	run('promotion_decide.js', ['--out', out, '--verify']);
+	const verify = readJson(path.join(out, 'decision_history_verify.json'));
+	assert.strictEqual(verify.history_chain_integrity, 'OK', JSON.stringify(verify.history_problems));
+	assert.deepStrictEqual(verify.evidence_inputs_missing, []);
+	assert.deepStrictEqual(verify.decisions_whose_evidence_changed_since_recording, []);
+	assert.strictEqual(verify.runtime_modified, false);
+	assert.strictEqual(verify.manifest_modified, false);
+	assert.strictEqual(verify.approved_entries_populated, false);
+	// and editing one history line afterwards is detectable rather than silent
+	const file = path.join(out, 'decision_history.jsonl');
+	const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter(Boolean);
+	lines[1] = lines[1].replace('"offline_class":"NAME_MATCHED"', '"offline_class":"CAPTURE_CONFIRMED"');
+	fs.writeFileSync(file, lines.join('\n') + '\n', 'utf8');
+	let broke = false;
+	try { run('promotion_decide.js', ['--out', out, '--verify']); } catch (e) { broke = true; }
+	assert.ok(broke, 'an edited history line must make --verify fail');
+	const v2 = readJson(path.join(out, 'decision_history_verify.json'));
+	assert.strictEqual(v2.history_chain_integrity, 'BROKEN');
+	assert.ok(v2.history_problems.some(pr => /edited/.test(pr)), JSON.stringify(v2.history_problems));
+});
+
+// 12. The original evidence is never modified: the capture artifacts are byte-identical before and
+//     after every tool in the chain, and a temp-dir run leaves the real evidence tree untouched.
+testCase('original evidence remains unchanged', () => {
+	const inputs = ['bin/Logs/Agent/protocol_dump.tsv', 'bin/Logs/Agent/opcodes_seen.tsv',
+		'bin/Logs/Agent/intercept.txt'].map(f => path.join(ROOT, f));
+	const realEv = path.join(ROOT, 'reports', 'Task12', 'evidence');
+	const watched = ['capture_records.tsv', 'opcode_observations.tsv', 'evidence_classification.tsv',
+		'promotion_review.tsv', 'intake_manifest.json'].map(f => path.join(realEv, f));
+	const beforeIn = inputs.map(sha1File);
+	const beforeOut = watched.map(sha1File);
+	// run the whole chain against a temp bundle
+	const s = stage('c12', [AVATAR_OK, AVATAR_CLIPPED, LOGIN_OK_ID],
+		{ seen: [AVATAR_OK], bootLog: BOOT_LOG });
+	assert.ok(fs.existsSync(path.join(s.ev, 'promotion_review.tsv')));
+	// and re-run against the real inputs, into a temp evidence dir
+	const tmpEv = p('c12-real');
+	fs.mkdirSync(tmpEv, { recursive: true });
+	run('capture_intake.js', ['--out', tmpEv]);
+	run('evidence_classify.js', ['--evidence', tmpEv]);
+	run('promotion_review.js', ['--evidence', tmpEv]);
+	assert.deepStrictEqual(inputs.map(sha1File), beforeIn, 'a capture artifact was modified');
+	assert.deepStrictEqual(watched.map(sha1File), beforeOut,
+		'the real evidence tree was rewritten by a temp-dir run');
+	// a temp-dir re-run of the shipped corpus reproduces the published classification exactly
+	for (const f of ['opcode_observations.tsv', 'evidence_classification.tsv', 'promotion_review.tsv']) {
+		assert.strictEqual(fs.readFileSync(path.join(tmpEv, f), 'utf8'),
+			fs.readFileSync(path.join(realEv, f), 'utf8'), f + ' is not reproducible from the inputs');
+	}
+	// and the tool's own guard: it reports zero drift and zero inputs modified
+	const m = readJson(path.join(tmpEv, 'intake_manifest.json'));
+	assert.strictEqual(m.contract.inputs_modified, 0);
+	assert.deepStrictEqual(m.read_only_check.drifted_files, []);
+	assert.ok(m.read_only_check.verified_files >= 3, 'the read-only check actually looked at the inputs');
+});
+
+// 13. The runtime mapping manifest is untouched: every mapping-bearing file is byte-identical after
+//     the whole suite has run.
+testCase('runtime mapping manifest remains unchanged', () => {
+	const manifest = GUARDED.filter(e => e.group === 'manifest');
+	assert.ok(manifest.length >= 6, 'the manifest set was located: ' + manifest.length);
+	const start = guardedStart('manifest');
+	const now = manifest.map(hashOf);
+	const drifted = manifest.filter((e, i) => now[i] !== start[i]).map(e => e.rel);
+	assert.deepStrictEqual(drifted, [], 'a mapping-bearing file changed during the suite');
+	// the manifest itself still declares the shipped row count and no approved pairs
+	const table = readText(path.join(ROOT,
+		'AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs'));
+	assert.strictEqual((table.match(/new Entry\("/g) || []).length, 735, 'the manifest row count moved');
+});
+
+// 14. The approval lists stay empty — the only thing that can put a pair into runtime translation.
+testCase('Approved RX/TX entries remain empty', () => {
+	const table = readText(path.join(ROOT,
+		'AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs'));
+	for (const name of ['ApprovedRxEntries', 'ApprovedTxEntries']) {
+		const decl = new RegExp('IReadOnlyList<KeyValuePair<ushort, ushort>>\\s+' + name
+			+ '\\s*=\\s*new List<KeyValuePair<ushort, ushort>>\\(\\)\\.AsReadOnly\\(\\);').exec(table);
+		assert.ok(decl, name + ' is no longer an empty read-only list');
+	}
+	const writers = [];
+	for (const dir of ['AgentServer', 'RoomServer']) {
+		for (const f of walkCs(path.join(ROOT, dir), [])) {
+			const text = readText(f);
+			for (const m of text.matchAll(/Approved(?:Rx|Tx)Entries\s*\.\s*(?:Add|Insert|Remove|Clear|AddRange)\s*\(/g)) {
+				writers.push(path.relative(ROOT, f).replace(/\\/g, '/') + ': ' + m[0]);
+			}
+		}
+	}
+	assert.deepStrictEqual(writers, [], 'something writes to an approval list: ' + writers.join('; '));
+	// and the four evidence-chain tools write nothing but their own evidence directory.
+	// (gen_r187237_opcode_table.js is deliberately excluded: it is the Increment-2 generator that
+	// produced the manifest, not part of the offline review chain this increment added.)
+	const chainTools = ['capture_intake.js', 'evidence_classify.js', 'promotion_review.js', 'promotion_decide.js'];
+	const offenders = [];
+	for (const t of chainTools) {
+		const text = readText(path.join(TOOLS, t));
+		assert.ok(text !== null, 'the chain tool exists: ' + t);
+		for (const m of text.matchAll(/(appendFileSync|writeFileSync)\s*\(\s*([^\n]{0,150})/g)) {
+			if (/R187237OpcodeTable|Opcodes\.cs|settings\.ini|Conf\.cs|LoginPathRegister/.test(m[0])) {
+				offenders.push(t + ': ' + m[0]);
+			}
+		}
+	}
+	assert.deepStrictEqual(offenders, [], 'an offline tool writes runtime code: ' + offenders.join('; '));
+});
+
+// 15. Nothing in the offline chain can activate a mapping: the gates stay off, and the write fence
+//     is enforced rather than documented.
+testCase('no implicit runtime activation', () => {
+	const conf = readText(path.join(ROOT, 'AgentServer/AgentServer/Conf.cs'));
+	assert.ok(/public static bool EnableRxTranslation = false;/.test(conf), 'RX gate no longer off');
+	assert.ok(/public static bool EnableTxTranslation = false;/.test(conf), 'TX gate no longer off');
+	assert.ok(/public static bool ProtocolCaptureFullBody = false;/.test(conf),
+		'full-body capture must stay off by default');
+	const ini = readText(path.join(ROOT, 'bin/settings.ini'));
+	assert.ok(!/^EnableRxTranslation\s*=\s*true/m.test(ini), 'settings.ini enables RX translation');
+	assert.ok(!/^EnableTxTranslation\s*=\s*true/m.test(ini), 'settings.ini enables TX translation');
+	assert.ok(!/^ProtocolCaptureFullBody\s*=\s*true/m.test(ini), 'settings.ini turns capture on by default');
+	// every gate-bearing file is still byte-identical to the state the increment inherited
+	const gateFiles = GUARDED.filter(e => e.group === 'gates');
+	assert.deepStrictEqual(gateFiles.map(hashOf), guardedStart('gates'),
+		'a gate-bearing file changed during the suite: ' + JSON.stringify(gateFiles.map(e => e.rel)));
+	// The only path from a gate to a live mapping is: config gate -> ProtocolProfile.Create ->
+	// FromManifest -> the approval list. Empty lists therefore mean zero active pairs, and this
+	// suite already proved the lists are still empty and the gates still false.
+	const OPCODE_DIR = 'AgentServer/AgentServer.Structuring.Opcode/';
+	const profile = readText(path.join(ROOT, OPCODE_DIR + 'ProtocolProfile.cs'));
+	assert.ok(/OpcodeRxResolver\.FromManifest\(rxTranslationEnabled\)/.test(profile),
+		'ProtocolProfile no longer builds RX translation straight from the gate');
+	assert.ok(/OpcodeTxResolver\.FromManifest\(txTranslationEnabled\)/.test(profile),
+		'ProtocolProfile no longer builds TX translation straight from the gate');
+	assert.ok(/OpcodeRxResolver\.Disabled/.test(profile) && /OpcodeTxResolver\.Disabled/.test(profile),
+		'the conservative no-op default must stay reachable');
+	for (const [file, list] of [['OpcodeRxResolver.cs', 'ApprovedRxEntries'],
+		['OpcodeTxResolver.cs', 'ApprovedTxEntries']]) {
+		const src = readText(path.join(ROOT, OPCODE_DIR + file));
+		assert.ok(new RegExp('FromManifest\\(bool enabled\\)\\s*\\{\\s*return new \\w+\\(enabled,\\s*'
+			+ 'R187237OpcodeTable\\.' + list + '\\)').test(src),
+			file + ' takes its pairs from somewhere other than ' + list);
+	}
+	// write fence: promotion_decide refuses to point at runtime code
+	let refused = '';
+	try {
+		run('promotion_decide.js', ['--out', path.join(ROOT, 'AgentServer'), '--record',
+			'--actor', 'fence-test', '--reason', 'must be refused', '--evidence', 'x',
+			'--direction', 'C->S', '--raw', '1800', '--logical', '1203', '--class', 'SOURCE_VERIFIED']);
+	} catch (e) { refused = String(e.stdout) + String(e.stderr) + e.message; }
+	assert.ok(/refusing to write decisions inside a runtime tree/.test(refused), refused);
+	// the suite itself proved it: every case wrote only under TMP
+	const realEv = path.join(ROOT, 'reports', 'Task12', 'evidence');
+	const extra = fs.readdirSync(realEv).filter(f => /^decision_history|^decision_state|^offline_decisions/.test(f));
+	assert.deepStrictEqual(extra, [], 'the decision ledger leaked into the real evidence tree');
+});
+
+// 16. A CSV inner-namespace name cannot silently become an outer-namespace semantic confirmation,
+//     and neither can a claim whose own name is a Room-surface member.
+testCase('CSV inner-namespace names cannot become outer semantic confirmations', () => {
+	const R = require(path.join(TOOLS, 'promotion_review.js'));
+	assert.ok(R.INNER_NAMESPACE.test('eRoom_CORUN_MODE_TRIGGER_BOMB_MOTION_EVENT_ACK'),
+		'the guard needs to recognise Room-surface names');
+	assert.ok(R.INNER_NAMESPACE.test('RM_ROOM_ENTER_ACK'));
+	assert.ok(!R.INNER_NAMESPACE.test('eServer_GET_AVATAR_REQ'));
+	const OUTER_NAME = 'eServer_CHALLENGE_MAP_NPCMATCH_MAP_INFO_ACK';
+	const ROOM_NAME = 'eRoom_CORUN_MODE_TRIGGER_BOMB_MOTION_EVENT_ACK';
+	const claim = {
+		direction: 'S->C', raw: 160, logical: 1428, server_name: OUTER_NAME,
+		client_name: OUTER_NAME, claim_source: 'manifest_backlog',
+	};
+	const numeric = {
+		class: 'CAPTURE_CONFIRMED', body_completeness: 'complete_bodies_present',
+		namespace_basises: 'outer', mapping_exercised_matches: () => true, refs: ['r2'],
+		logicals: ['1428'], support: '3',
+	};
+	const ctx = () => ({
+		csvNames: new Map([[160, { name: ROOM_NAME, evidence: 'CSV_UNIQUE', candidates: '' }]]),
+		enumByName: new Map([[OUTER_NAME, 1428]]),
+		enumByValue: new Map([[1428, [OUTER_NAME]]]),
+		dispatchCases: new Set(),
+		emitters: new Map([[OUTER_NAME, ['x.cs:1']]]),
+		numericByWire: new Map([['S->C\t160', numeric]]),
+		registerByWire: new Map(),
+		collisionsByKey: new Map(),
+	});
+	// (a) the capture says the number is right, and the only name the client spec has at that wire
+	//     belongs to the Room surface — which is not evidence about the outer protocol.
+	const v = R.reviewClaim(claim, ctx());
+	assert.notStrictEqual(v.semantic_class, 'CAPTURE_CONFIRMED',
+		'an inner-namespace name must not confirm an outer pairing');
+	assert.strictEqual(v.csv_name_at_raw, ROOM_NAME, 'the foreign name is shown, not hidden');
+	assert.ok(/csv_name_from_inner_namespace/.test(v.notes), v.notes);
+	assert.strictEqual(v.promotion_allowed, 'no');
+	assert.ok(/Room-surface name/.test(v.blocked_because), v.blocked_because);
+	assert.strictEqual(v.name_namespace_basis, 'OuterName',
+		'the claim itself is named in the outer protocol; the foreign name is the CSV side');
+	assert.ok(/belongs to the outer protocol/.test(v.missing_promotion_requirements),
+		v.missing_promotion_requirements);
+	// (b) the same claim with an outer name at that wire does confirm, so (a) is the namespace
+	//     guard and not a blanket block.
+	const ctx2 = ctx();
+	ctx2.csvNames = new Map([[160, { name: OUTER_NAME, evidence: 'CSV_UNIQUE', candidates: '' }]]);
+	const v2 = R.reviewClaim(claim, ctx2);
+	assert.strictEqual(v2.semantic_class, 'CAPTURE_CONFIRMED',
+		'blocked by: ' + v2.blocked_because);
+	assert.strictEqual(v2.name_namespace_basis, 'OuterName');
+	assert.strictEqual(v2.promotion_allowed, 'yes', v2.blocked_because);
+	// (c) a claim whose own name is a Room-surface member is not an outer-protocol mapping either,
+	//     whatever the capture at that wire says.
+	const innerClaim = {
+		direction: 'S->C', raw: 160, logical: 1428, server_name: ROOM_NAME,
+		client_name: ROOM_NAME, claim_source: 'manifest_backlog',
+	};
+	const ctx3 = ctx();
+	ctx3.enumByName = new Map([[ROOM_NAME, 1428]]);
+	ctx3.emitters = new Map([[ROOM_NAME, ['x.cs:1']]]);
+	const v3 = R.reviewClaim(innerClaim, ctx3);
+	assert.strictEqual(v3.name_namespace_basis, 'RoomSurfaceName');
+	assert.notStrictEqual(v3.semantic_class, 'CAPTURE_CONFIRMED');
+	assert.strictEqual(v3.promotion_allowed, 'no');
+	assert.ok(/claimed name is itself a Room-surface name/.test(v3.blocked_because), v3.blocked_because);
+	assert.ok(/claimed_name_from_inner_namespace/.test(v3.notes), v3.notes);
+	// real corpus: every Room-surface-named claim keeps its blocking reason
+	const roomClaims = SHIPPED_REVIEW.filter(r => r.name_namespace_basis === 'RoomSurfaceName');
+	assert.ok(roomClaims.length >= 18, 'expected the 18 known Room-surface claims, got ' + roomClaims.length);
+	assert.ok(roomClaims.every(r => r.promotion_allowed !== 'yes'),
+		'a Room-surface name promoted into the outer protocol');
+	assert.ok(roomClaims.every(r => /Room-surface name/.test(r.blocked_because)),
+		roomClaims.filter(r => !/Room-surface name/.test(r.blocked_because)).map(r => r.blocked_because).join(' | '));
+	assert.ok(!SHIPPED_REVIEW.some(r => r.promotion_allowed === 'yes'
+		&& (r.name_namespace_basis === 'RoomSurfaceName' || /eRoom_|RM_/.test(r.server_name || ''))),
+		'an inner-namespace mapping was allowed as an outer promotion');
+	assert.strictEqual(SHIPPED_REVIEW.filter(r => r.promotion_allowed === 'yes').length, 0);
+});
+
+// ---------------------------------------------------------------- summary
+
+const drifted = GUARDED.filter((e, i) => sha1File(e.abs) !== GUARDED_START[i]).map(e => e.rel);
+try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) { /* leave for inspection */ }
+if (drifted.length) console.log('WARNING: forbidden files changed during the suite: ' + drifted.join(', '));
+const failed = results.filter(r => r[0] === 'FAIL').length;
+console.log('\n' + (results.length - failed) + '/' + results.length + ' increment-8 regression cases passed');
+if (failed) {
+	console.log('failing cases:');
+	results.filter(r => r[0] === 'FAIL').forEach(r => console.log('  ' + r[1]));
+	process.exitCode = 1;
+}

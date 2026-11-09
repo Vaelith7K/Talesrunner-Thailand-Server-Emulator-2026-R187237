@@ -1,0 +1,29 @@
+{
+  "generatedFrom": "csv/trgame_unpacked_opcode.csv",
+  "generatedFromSha1": "2cbc2431d66f74cea9b71d796a1d2a7ebf41f3c1",
+  "generatedTo": "tools/trgame_client_opcodes.tsv",
+  "generatedAtUtc": "REDACTED",
+  "csvHeader": "Opcode,Name,Wire",
+  "columnSemantics": {
+    "col0_Opcode": "client wire opcode — the only column used as an opcode here",
+    "col1_Name": "server-side enum member name",
+    "col2_Wire": "TRUNCATED PAYLOAD SIGNATURE; never an opcode; never used by this generator"
+  },
+  "csvLines": 2452,
+  "rowsUsed": 2450,
+  "distinctWires": 2450,
+  "skippedNonNumericOpcode": 0,
+  "skippedEmptyName": 0,
+  "outOfRangeOpcode": 0,
+  "payloadSignatureCellsIgnored": 863,
+  "nameEvidenceCounts": {
+    "CSV_UNIQUE": 2450,
+    "CSV_CONFLICT_NAMES": 0
+  },
+  "evidenceCeiling": "CSV/name matching only. Not CAPTURE_CONFIRMED, not BodyVerified.",
+  "limitations": [
+    "A name in this table proves that THIS CSV maps that number to that name; it does not prove the R187237 client used it.",
+    "Conflicting wires are emitted as name=AMBIGUOUS with every candidate retained.",
+    "The CSV covers wire opcodes only; inner namespaces (RoomOpcodes, RMProtocol, eRoomAgentProtocol, Community/LBS inner) are out of scope."
+  ]
+}
