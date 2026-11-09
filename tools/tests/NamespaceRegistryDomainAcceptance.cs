@@ -78,6 +78,36 @@ internal static class NamespaceRegistryDomainAcceptance
 			.Select(e => e.Id + "=" + e.SourceArtifact).ToList();
 		Check(missingSource.Count == 0, "declared source paths resolve from the repo root: " + string.Join(" ; ", missingSource));
 
+		// A row that records duplicate declarations asserts the copies are one namespace, so the copies
+		// have to agree. Both RoomOpcodes enums are compiled into this module; the eRoomAgentProtocol
+		// pair is compared as bytes because only one copy enters the build.
+		var agentRoomCopy = typeof(AgentServer.Structuring.Opcode.RoomOpcodes).GetEnumNames()
+			.ToDictionary(n => n, n => Convert.ToInt64(Enum.Parse(typeof(AgentServer.Structuring.Opcode.RoomOpcodes), n)), StringComparer.Ordinal);
+		var roomRoomCopy = typeof(RoomServer.Structuring.Opcode.RoomOpcodes).GetEnumNames()
+			.ToDictionary(n => n, n => Convert.ToInt64(Enum.Parse(typeof(RoomServer.Structuring.Opcode.RoomOpcodes), n)), StringComparer.Ordinal);
+		var copyDiffs = agentRoomCopy.Where(kv => !roomRoomCopy.ContainsKey(kv.Key) || roomRoomCopy[kv.Key] != kv.Value)
+			.Select(kv => "value/absent " + kv.Key)
+			.Concat(roomRoomCopy.Keys.Where(n => !agentRoomCopy.ContainsKey(n)).Select(n => "extra " + n))
+			.Take(6).ToList();
+		Check(agentRoomCopy.Count == roomRoomCopy.Count && copyDiffs.Count == 0,
+			"the two RoomOpcodes.cs copies declare one namespace: same members, same values  [" + agentRoomCopy.Count + "/" + roomRoomCopy.Count + "]");
+
+		byte[] wrapAgent = File.ReadAllBytes(Path.Combine(root, "AgentServer/TRCommon.Protocol/eRoomAgentProtocol.cs"));
+		byte[] wrapRoom = File.ReadAllBytes(Path.Combine(root, "RoomServer/TRCommon.Protocol/eRoomAgentProtocol.cs"));
+		Check(wrapAgent.Length == wrapRoom.Length && wrapAgent.SequenceEqual(wrapRoom),
+			"the two eRoomAgentProtocol.cs copies are byte-identical  [" + wrapAgent.Length + " bytes]");
+
+		// The outer row's duplicate is the Room client-enum copy, which is a different member SET
+		// (588 vs 757); what the registry claims is that the shared names carry one value.
+		var outerAll = typeof(OuterOpcodes).GetEnumNames()
+			.ToDictionary(n => n, n => Convert.ToInt64(Enum.Parse(typeof(OuterOpcodes), n)), StringComparer.Ordinal);
+		var roomOuter = typeof(RoomServer.Structuring.Opcode.Opcodes).GetEnumNames()
+			.ToDictionary(n => n, n => Convert.ToInt64(Enum.Parse(typeof(RoomServer.Structuring.Opcode.Opcodes), n)), StringComparer.Ordinal);
+		var sharedNames = outerAll.Keys.Intersect(roomOuter.Keys).ToList();
+		var divergentNames = sharedNames.Where(n => outerAll[n] != roomOuter[n]).Take(6).ToList();
+		Check(sharedNames.Count > 0 && divergentNames.Count == 0,
+			"the outer Opcodes row's duplicate declaration shares one value per name  [shared=" + sharedNames.Count + " divergent=" + divergentNames.Count + "]");
+
 		// ------------------------------------------------------------------
 		// 2. Namespace equality is registered identity, not string equality
 	 // ------------------------------------------------------------------
