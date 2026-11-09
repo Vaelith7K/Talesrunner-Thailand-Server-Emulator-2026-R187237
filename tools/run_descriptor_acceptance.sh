@@ -11,6 +11,8 @@ OUT="${TEMP:-/tmp}/descriptor_acceptance.exe"
   AgentServer/AgentServer.Structuring.Opcode/MappingAdmissionCatalog.cs \
   AgentServer/AgentServer.Structuring.Opcode/ProtocolNamespaceRegistry.cs \
   AgentServer/AgentServer.Structuring.Opcode/ProtocolDomainValidator.cs \
+  AgentServer/AgentServer.Structuring.Opcode/ActivationCandidateSet.cs \
+  AgentServer/AgentServer.Structuring.Opcode/ActivationSetVeto.cs \
   AgentServer/AgentServer.Structuring.Opcode/LoginPathRegister.cs \
   AgentServer/AgentServer.Structuring.Opcode/OpcodeRxResolver.cs \
   AgentServer/AgentServer.Structuring.Opcode/OpcodeTxResolver.cs \

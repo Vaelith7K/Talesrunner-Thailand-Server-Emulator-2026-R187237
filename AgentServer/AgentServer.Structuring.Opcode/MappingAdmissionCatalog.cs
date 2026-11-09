@@ -14,15 +14,28 @@ namespace AgentServer.Structuring.Opcode
 		public bool RejectedByDomain { get; }
 		/// <summary>True when the scope named a namespace the registry never declared.</summary>
 		public bool RejectedByNamespace { get; }
+		/// <summary>
+		/// The member's own namespace/domain/evidence verdict, before the backlog's set-level collision
+		/// rules were applied. Increment 9D (DG-03): a proposal must be judged on its exact membership,
+		/// so the whole-set veto reads this instead of inheriting a chain found among all 735 rows.
+		/// </summary>
+		public AdmissionStatus EvidenceStatus { get; }
+		public string EvidenceReason { get; }
+		/// <summary>True when a set-level rule (ambiguous key / shared target / chain) overrode the member verdict.</summary>
+		public bool RejectedBySetRule { get; }
 
 		public AdmissionDecision(ProtocolMappingDescriptor descriptor, AdmissionStatus status, string reason,
-			bool rejectedByDomain = false, bool rejectedByNamespace = false)
+			bool rejectedByDomain = false, bool rejectedByNamespace = false,
+			AdmissionStatus? evidenceStatus = null, string evidenceReason = null, bool rejectedBySetRule = false)
 		{
 			Descriptor = descriptor;
 			Status = status;
 			Reason = reason ?? string.Empty;
 			RejectedByDomain = rejectedByDomain;
 			RejectedByNamespace = rejectedByNamespace;
+			EvidenceStatus = evidenceStatus ?? status;
+			EvidenceReason = evidenceReason ?? reason ?? string.Empty;
+			RejectedBySetRule = rejectedBySetRule;
 		}
 	}
 
@@ -81,6 +94,12 @@ namespace AgentServer.Structuring.Opcode
 	///   transport cannot carry, is rejected out-of-domain and counted separately from evidence.
 	/// The chain guard, the evidence rules and the population the collision sets run over are
 	/// untouched, so these layers cannot rewrite a verdict that already existed.
+	///
+	/// Increment 9D adds <see cref="ProposeActivation"/>. The backlog verdicts above are a per-row
+	/// ledger, not an activation decision: DG-03's whole-set veto runs on one exact proposal
+	/// (<see cref="ActivationCandidateSet"/>) through <see cref="ActivationSetVeto"/>, which recomputes
+	/// the set rules over that proposal alone and inherits only each member's own reason.
+	/// Validate()'s decisions, counts and ActivePairs are unchanged.
 	/// This catalog is inert: the runtime resolver still reads the (empty) approval lists.
 	/// Nothing here is wired into ClientConnection; it is offline-verifiable infrastructure.
 	/// </summary>
@@ -130,18 +149,31 @@ namespace AgentServer.Structuring.Opcode
 		/// Registry identity decides scope membership. When either side is unregistered there is no
 		/// identity to compare, so the strings are compared only to keep an unregistered descriptor
 		/// beside the equally unregistered scope it was written against - and Validate() then refuses
-		/// that whole scope rather than inventing it.
+		/// that whole scope rather than inventing it. The rule itself lives on
+		/// <see cref="ActivationCandidateSet"/> so an activation proposal and this catalog cannot
+		/// disagree about who is in scope (DG-03).
 		/// </summary>
 		private bool NamespaceMatches(string descriptorNamespace)
 		{
-			ProtocolNamespaceEntry entry;
-			if (ScopeNamespaceEntry != null && ProtocolNamespaceRegistry.TryResolve(descriptorNamespace, out entry))
-				return string.Equals(entry.Id, ScopeNamespaceEntry.Id, StringComparison.Ordinal);
-			return string.Equals(descriptorNamespace, Namespace, StringComparison.Ordinal);
+			return ActivationCandidateSet.ScopeMatches(Namespace, descriptorNamespace);
 		}
 
-		private ushort Key(ProtocolMappingDescriptor d) => Direction == ProtocolDirection.Rx ? d.RawWire : d.Logical;
-		private ushort Value(ProtocolMappingDescriptor d) => Direction == ProtocolDirection.Rx ? d.Logical : d.RawWire;
+		private ushort Key(ProtocolMappingDescriptor d) => ActivationCandidateSet.InputKey(Direction, d);
+		private ushort Value(ProtocolMappingDescriptor d) => ActivationCandidateSet.OutputValue(Direction, d);
+
+		/// <summary>
+		/// Task 12 Increment 9D (DG-03) — propose ONE exact activation set for this scope and judge it as
+		/// a whole. The proposal is snapshotted, not rebuilt from the manifest or from <see cref="AdmissionReport.ActivePairs"/>;
+		/// the admission ledger supplies each member's own namespace/domain/evidence reason verbatim,
+		/// while the set-level rules are recomputed over the proposal alone.
+		/// A returned acceptance is a validation result only: it activates nothing, opens no gate and
+		/// populates no approval list.
+		/// </summary>
+		public ActivationSetVerdict ProposeActivation(IEnumerable<ProtocolMappingDescriptor> proposed, string provenance)
+		{
+			var set = new ActivationCandidateSet(Process, Namespace, Direction, proposed, provenance);
+			return ActivationSetVeto.Evaluate(set, Validate().Decisions);
+		}
 
 		public AdmissionReport Validate()
 		{
@@ -213,21 +245,6 @@ namespace AgentServer.Structuring.Opcode
 					status = AdmissionStatus.Candidate;
 					reason = "identity: no translation needed";
 				}
-				else if (ambiguous.Contains(d))
-				{
-					status = AdmissionStatus.Rejected;
-					reason = "duplicate key ambiguity";
-				}
-				else if (shared.Contains(d))
-				{
-					status = AdmissionStatus.Rejected;
-					reason = "shared target collision";
-				}
-				else if (chain.Contains(d))
-				{
-					status = AdmissionStatus.Rejected;
-					reason = "chain risk: co-activation blocked";
-				}
 				else if (d.Evidence == EvidenceClass.NameMatched)
 				{
 					status = AdmissionStatus.Candidate;
@@ -248,7 +265,36 @@ namespace AgentServer.Structuring.Opcode
 					status = AdmissionStatus.Admitted;
 					reason = "evidence + body + collision gates passed";
 				}
-				decisions.Add(new AdmissionDecision(d, status, reason));
+
+				// The collision sets above are computed over the whole in-scope backlog. Applying them
+				// after the member's own verdict leaves every decision and reason exactly as it was,
+				// while EvidenceStatus keeps what this row would be on its own - which is what DG-03
+				// needs so an exact activation proposal cannot inherit a chain it is not part of.
+				AdmissionStatus memberStatus = status;
+				string memberReason = reason;
+				bool rejectedBySetRule = false;
+				if (memberStatus != AdmissionStatus.Rejected)
+				{
+					if (ambiguous.Contains(d))
+					{
+						status = AdmissionStatus.Rejected;
+						reason = "duplicate key ambiguity";
+						rejectedBySetRule = true;
+					}
+					else if (shared.Contains(d))
+					{
+						status = AdmissionStatus.Rejected;
+						reason = "shared target collision";
+						rejectedBySetRule = true;
+					}
+					else if (chain.Contains(d))
+					{
+						status = AdmissionStatus.Rejected;
+						reason = "chain risk: co-activation blocked";
+						rejectedBySetRule = true;
+					}
+				}
+				decisions.Add(new AdmissionDecision(d, status, reason, false, false, memberStatus, memberReason, rejectedBySetRule));
 			}
 			foreach (ProtocolMappingDescriptor d in _excluded)
 			{
