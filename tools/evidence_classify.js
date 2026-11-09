@@ -28,6 +28,9 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = process.cwd();
+// Increment 9C (DG-01 requirement 4): namespace identity and the inner-name rule are read from the
+// single registry definition instead of being restated per tool.
+const registry = require('./namespace_registry.js');
 
 function arg(name, dflt) {
 	const i = process.argv.indexOf('--' + name);
@@ -239,7 +242,9 @@ function classify(obs, refs) {
 
 	// A CSV name belonging to an inner namespace (eRoom_*, RMProtocol) landing on an outer wire is
 	// a name-collision signal, not corroboration: the number is shared by two protocol surfaces.
-	if (csv && /^(eRoom_|RM_|RMProtocol|eRoomAgentProtocol)/.test(csv.name)) {
+	// 9C: one rule, one place - tools/namespace_registry.js, the same module the catalog's registry
+	// rows are parsed from. Same alternatives as before, so no verdict here moves.
+	if (csv && registry.LEGACY_INNER_NAMESPACE.test(csv.name)) {
 		blockers.push('csv_name_from_inner_namespace_at_outer_wire');
 		needed.push('a source trace showing which surface actually emits this wire');
 	}

@@ -29,6 +29,9 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = process.cwd();
+// Increment 9C (DG-01 requirement 4): the namespace facts live in the C# registry declaration and are
+// read from there, so this tool and the admission catalog cannot disagree about what a scope is.
+const registry = require('./namespace_registry.js');
 
 function arg(name, dflt) {
 	const i = process.argv.indexOf('--' + name);
@@ -44,12 +47,17 @@ const NAME_TABLE = path.join('tools', 'trgame_client_opcodes.tsv');
 const DISPATCH_CS = path.join('AgentServer', 'AgentServer.Network.Connection', 'ClientConnection.cs');
 const PACKET_DIR = path.join('AgentServer', 'AgentServer.Packet.Send');
 
-const PROCESS = 'AgentServer';
-const NAMESPACE = 'OuterGameProtocol';
+const OUTER_NS = registry.requireOuter();
+const PROCESS = OUTER_NS.owner;
+const NAMESPACE = OUTER_NS.aliases[0];
 const NUMERIC = { UNKNOWN: 0, NAME_MATCHED: 1, SOURCE_VERIFIED: 2, CAPTURE_CONFIRMED: 3, CONFLICT: 4 };
 // Room-surface names found in the client CSV. They live in a different namespace, so a CSV row that
 // reads eRoom_* says nothing about what the outer protocol sends on that wire number.
-const INNER_NAMESPACE = /^(eRoom_|RM_|eRoomAgentProtocol)/;
+// 9C: this rule now comes from tools/namespace_registry.js, the one place it is written down; the
+// scope strings above come from the same registry row the admission catalog resolves. It is kept as
+// a name-shape rule because registry membership classification would move 18 corpus names and could
+// not decide 1448 more - see the 9C report, section "INNER_NAMESPACE compatibility rule".
+const INNER_NAMESPACE = registry.LEGACY_INNER_NAMESPACE;
 
 function read(rel) {
 	const file = path.resolve(ROOT, rel);

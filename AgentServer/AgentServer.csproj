@@ -951,6 +951,8 @@
     <Compile Include="AgentServer.Structuring.Opcode\ProtocolEvidence.cs" />
     <Compile Include="AgentServer.Structuring.Opcode\ProtocolMappingDescriptor.cs" />
     <Compile Include="AgentServer.Structuring.Opcode\MappingAdmissionCatalog.cs" />
+    <Compile Include="AgentServer.Structuring.Opcode\ProtocolNamespaceRegistry.cs" />
+    <Compile Include="AgentServer.Structuring.Opcode\ProtocolDomainValidator.cs" />
     <Compile Include="AgentServer.Structuring.Opcode\LoginPathRegister.cs" />
     <Compile Include="AgentServer.Structuring.Opcode\ProtocolProfile.cs" />
     <Compile Include="AgentServer.Structuring.Opcode\R187237OpcodeTable.cs" />

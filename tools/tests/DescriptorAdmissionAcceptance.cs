@@ -10,6 +10,11 @@ internal static class DescriptorAdmissionAcceptance
 {
 	private static int _failed;
 
+	// 9C: scope fixtures use registered namespace strings, because an unregistered string is now a
+	// named admission error rather than an implicit scope (DG-01 / ProtocolNamespaceRegistry).
+	private const string AG = "AgentServer";
+	private const string OUTER = "OuterGameProtocol";
+
 	private static void Check(bool cond, string label)
 	{
 		Console.WriteLine((cond ? "PASS " : "FAIL ") + label);
@@ -36,18 +41,21 @@ internal static class DescriptorAdmissionAcceptance
 		Check(threwProc && threwNs && threwEv, "descriptor rejects empty process/namespace/evidence reference");
 
 		// 2. Name match alone is NEVER admitted.
-		var nameOnly = new List<ProtocolMappingDescriptor> { D("P", "NS", ProtocolDirection.Rx, 100, 200, EvidenceClass.NameMatched, BodyStatus.BodyVerified, CollisionStatus.None) };
-		var nameOnlyReport = new MappingAdmissionCatalog("P", "NS", ProtocolDirection.Rx, nameOnly).Validate();
+		// (9C: the scope strings here were "P"/"NS", an invented namespace. DG-01 makes an unregistered
+		//  scope a named error that admits nothing, so the fixtures now use a registered scope. Every
+		//  assertion below is unchanged: these cases test the evidence bar, not namespace identity.)
+		var nameOnly = new List<ProtocolMappingDescriptor> { D(AG, OUTER, ProtocolDirection.Rx, 100, 200, EvidenceClass.NameMatched, BodyStatus.BodyVerified, CollisionStatus.None) };
+		var nameOnlyReport = new MappingAdmissionCatalog(AG, OUTER, ProtocolDirection.Rx, nameOnly).Validate();
 		Check(Decision(nameOnlyReport, 100, 200, ProtocolDirection.Rx).Status == AdmissionStatus.Candidate, "name-match-only stays Candidate (not admitted)");
 		Check(nameOnlyReport.ActivePairs.Count == 0, "name-match-only yields no active pairs");
 
 		// 3. SourceVerified + BodyVerified + CollisionNone is admitted, but only activates with permission.
-		var admitted = new List<ProtocolMappingDescriptor> { D("P", "NS", ProtocolDirection.Rx, 100, 200, EvidenceClass.SourceVerified, BodyStatus.BodyVerified, CollisionStatus.None) };
-		var admReport = new MappingAdmissionCatalog("P", "NS", ProtocolDirection.Rx, admitted).Validate();
+		var admitted = new List<ProtocolMappingDescriptor> { D(AG, OUTER, ProtocolDirection.Rx, 100, 200, EvidenceClass.SourceVerified, BodyStatus.BodyVerified, CollisionStatus.None) };
+		var admReport = new MappingAdmissionCatalog(AG, OUTER, ProtocolDirection.Rx, admitted).Validate();
 		Check(Decision(admReport, 100, 200, ProtocolDirection.Rx).Status == AdmissionStatus.Admitted, "evidence+body+collision gates => Admitted");
 		Check(admReport.ActivePairs.Count == 0, "Admitted but ActivationPermission=false => no active pairs (gated)");
-		var admittedAct = new List<ProtocolMappingDescriptor> { D("P", "NS", ProtocolDirection.Rx, 100, 200, EvidenceClass.SourceVerified, BodyStatus.BodyVerified, CollisionStatus.None, act: true) };
-		Check(new MappingAdmissionCatalog("P", "NS", ProtocolDirection.Rx, admittedAct).Validate().ActivePairs.Count == 1, "Admitted + ActivationPermission=true => active pair produced");
+		var admittedAct = new List<ProtocolMappingDescriptor> { D(AG, OUTER, ProtocolDirection.Rx, 100, 200, EvidenceClass.SourceVerified, BodyStatus.BodyVerified, CollisionStatus.None, act: true) };
+		Check(new MappingAdmissionCatalog(AG, OUTER, ProtocolDirection.Rx, admittedAct).Validate().ActivePairs.Count == 1, "Admitted + ActivationPermission=true => active pair produced");
 
 		// 4. Namespace + process + direction isolation.
 		var mixed = new List<ProtocolMappingDescriptor>
@@ -66,20 +74,20 @@ internal static class DescriptorAdmissionAcceptance
 		// 5. Duplicate raw -> different logical (ambiguous key) rejected.
 		var dup = new List<ProtocolMappingDescriptor>
 		{
-			D("P", "NS", ProtocolDirection.Rx, 100, 200, EvidenceClass.SourceVerified, BodyStatus.BodyVerified, CollisionStatus.None),
-			D("P", "NS", ProtocolDirection.Rx, 100, 250, EvidenceClass.SourceVerified, BodyStatus.BodyVerified, CollisionStatus.None),
+			D(AG, OUTER, ProtocolDirection.Rx, 100, 200, EvidenceClass.SourceVerified, BodyStatus.BodyVerified, CollisionStatus.None),
+			D(AG, OUTER, ProtocolDirection.Rx, 100, 250, EvidenceClass.SourceVerified, BodyStatus.BodyVerified, CollisionStatus.None),
 		};
-		var dupReport = new MappingAdmissionCatalog("P", "NS", ProtocolDirection.Rx, dup).Validate();
+		var dupReport = new MappingAdmissionCatalog(AG, OUTER, ProtocolDirection.Rx, dup).Validate();
 		Check(dupReport.Collisions.Any(c => c.Contains("ambiguous key 100")), "duplicate raw -> multiple logical detected");
 		Check(dupReport.Decisions.All(d => d.Status == AdmissionStatus.Rejected), "both ambiguous-key descriptors rejected");
 
 		// 6. Logical collision: two raw -> same logical (ambiguous target) rejected.
 		var logcol = new List<ProtocolMappingDescriptor>
 		{
-			D("P", "NS", ProtocolDirection.Rx, 111, 200, EvidenceClass.SourceVerified, BodyStatus.BodyVerified, CollisionStatus.None),
-			D("P", "NS", ProtocolDirection.Rx, 222, 200, EvidenceClass.SourceVerified, BodyStatus.BodyVerified, CollisionStatus.None),
+			D(AG, OUTER, ProtocolDirection.Rx, 111, 200, EvidenceClass.SourceVerified, BodyStatus.BodyVerified, CollisionStatus.None),
+			D(AG, OUTER, ProtocolDirection.Rx, 222, 200, EvidenceClass.SourceVerified, BodyStatus.BodyVerified, CollisionStatus.None),
 		};
-		var logcolReport = new MappingAdmissionCatalog("P", "NS", ProtocolDirection.Rx, logcol).Validate();
+		var logcolReport = new MappingAdmissionCatalog(AG, OUTER, ProtocolDirection.Rx, logcol).Validate();
 		Check(logcolReport.Collisions.Any(c => c.Contains("shared target 200")), "two raw -> one logical detected as shared target");
 		Check(logcolReport.AdmittedCount == 0, "logical collision => nothing admitted");
 

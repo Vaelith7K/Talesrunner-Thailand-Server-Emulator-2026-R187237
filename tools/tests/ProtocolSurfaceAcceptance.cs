@@ -109,7 +109,11 @@ internal static class ProtocolSurfaceAcceptance
 		// Same numbers, different namespace => each surface is admissible only in its own scope.
 		// (fixture pair, deliberately non-identity; it claims NO R187237 target, it only exercises
 		//  scope mechanics, because no Community target table exists in this workspace.)
-		var cmaScopeFixture = D("CommunityAgentServer", "eCommunityAgentOpcode", ProtocolDirection.Rx, 7, 770, "FORWARD_ONE_REQ fixture", "scope-mechanics fixture only - no target claim (CMA table absent)", EvidenceClass.SourceVerified, BodyStatus.BodyVerified, CollisionStatus.None, true);
+		// 9C/DG-04 fixture input: the logical side was 770, a number the CMA surface can encode but
+		// never declares (eCommunityAgentOpcode.cs:3-16 declares 0..18, PROFILE_ACK=15 at :14). The
+		// new domain layer rejects 770 as out-of-domain, so the input is now an in-domain number.
+		// The assertion below is unchanged in meaning: 7 is admissible in the CMA scope.
+		var cmaScopeFixture = D("CommunityAgentServer", "eCommunityAgentOpcode", ProtocolDirection.Rx, 7, 15, "FORWARD_ONE_REQ fixture", "scope-mechanics fixture only - no target claim (CMA table absent)", EvidenceClass.SourceVerified, BodyStatus.BodyVerified, CollisionStatus.None, true);
 		var cmaCatalog = new MappingAdmissionCatalog("CommunityAgentServer", "eCommunityAgentOpcode", ProtocolDirection.Rx, new[] { cmaScopeFixture, foreign.First(d => d.Namespace == "eCommunityAgentOpcode") });
 		AdmissionReport cmaReport = cmaCatalog.Validate();
 		Check(cmaReport.AdmittedCount == 1 && cmaReport.ScopeExcludedCount == 0 && cmaReport.ActivePairs.Count == 1,
