@@ -131,12 +131,16 @@ check('C3', csvBad.length === 0, csvBad.length ? csvBad.join('; ') : 'csv: line 
 section('D. the six corrected ClientConnection citations land on real dispatch cases and handler calls');
 const CC = 'AgentServer/AgentServer.Network.Connection/ClientConnection.cs';
 const REPAIRS = [
-  ['Rx 1800->1203', 573, 574, /case Opcodes\.eServer_GET_AVATAR_REQ:/, /ItemHandle\.Handle_GetCurrentAvatarInfo\(this, packetReader, b\);/],
-  ['Rx 858->653', 506, 507, /case Opcodes\.eServer_GetGameOption:/, /LobbyHandle\.Handle_GetGameOption\(this, b\);/],
-  ['Rx 1761->1129', 656, 661, /case Opcodes\.eServer_LIVE_MSG:/, /LastPingTime = Utility\.CurrentTimeMilliseconds\(\);/],
-  ['Rx 217->716', 653, 654, /case Opcodes\.eServer_GET_SERVER_TIME_REQ:/, /LobbyHandle\.HandlePingTime\(this, 1, b\);/],
-  ['Rx 1004->429', 509, 511, /case Opcodes\.eServer_GAME_OPTION_SET_REQ:/, /LobbyHandle\.Handle_SetGameOption\(this, packetReader, b\);/],
-  ['Rx 780->1764', 1829, 1831, /case Opcodes\.eServer_LOG_OUT_REQ:/, /PackedLogout\(b, "LOG_OUT_REQ"\);/],
+  // Coordinates are the post-Increment-9I positions: the RX/TX call-site edits add twelve lines above
+  // case 506 in ClientConnection.cs, so every cited range in that file moved by exactly +12. Each one
+  // is re-anchored on the content these checks demand (dispatch case + handler call), so the
+  // assertion keeps the same strength at the coordinates that are now true.
+  ['Rx 1800->1203', 585, 586, /case Opcodes\.eServer_GET_AVATAR_REQ:/, /ItemHandle\.Handle_GetCurrentAvatarInfo\(this, packetReader, b\);/],
+  ['Rx 858->653', 518, 519, /case Opcodes\.eServer_GetGameOption:/, /LobbyHandle\.Handle_GetGameOption\(this, b\);/],
+  ['Rx 1761->1129', 668, 673, /case Opcodes\.eServer_LIVE_MSG:/, /LastPingTime = Utility\.CurrentTimeMilliseconds\(\);/],
+  ['Rx 217->716', 665, 666, /case Opcodes\.eServer_GET_SERVER_TIME_REQ:/, /LobbyHandle\.HandlePingTime\(this, 1, b\);/],
+  ['Rx 1004->429', 521, 523, /case Opcodes\.eServer_GAME_OPTION_SET_REQ:/, /LobbyHandle\.Handle_SetGameOption\(this, packetReader, b\);/],
+  ['Rx 780->1764', 1841, 1843, /case Opcodes\.eServer_LOG_OUT_REQ:/, /PackedLogout\(b, "LOG_OUT_REQ"\);/],
 ];
 for (const [label, lo, hi, caseRe, callRe] of REPAIRS) {
   const raw = +label.match(/\d+/)[0];
@@ -154,6 +158,9 @@ for (const [label, lo, hi, caseRe, callRe] of REPAIRS) {
 }
 check('D4', !/(ClientConnection\.cs:568-569|501-502|651-655|648-649|1824-1826)|ClientConnection\.cs:504;/.test(text),
   'none of the six stale ranges survives anywhere in the register');
+// The coordinates that were correct until Increment 9I moved ClientConnection.cs are stale now.
+check('D4b', !/ClientConnection\.cs:(573-574|506-507|656-661|653-654|509-511|509\/511|1829-1831|1828-1833)\b/.test(text),
+  'none of the pre-9I coordinates survives anywhere in the register');
 // UDP_STATISTICS row must still cite a range that contains the RX_1912 case and must NOT claim a 2306 case exists
 const udp = rows.find(r => r.raw === 2306);
 const udpCc = csTokens(udp.ref).find(t => t.path === CC);
@@ -177,8 +184,8 @@ const commentBlock = (() => {
   for (let i = setRowIdx - 1; i >= 0 && /^\t*\/\//.test(textLines[i]); i--) o.unshift(textLines[i]);
   return o.join(' ');
 })();
-check('E4', /Handle_SetGameOption/.test(commentBlock) && /(509|511)/.test(commentBlock),
-  'comment states the case at 509 invokes Handle_SetGameOption at 511');
+check('E4', /Handle_SetGameOption/.test(commentBlock) && /(521|523)/.test(commentBlock),
+  'comment states the case at 521 invokes Handle_SetGameOption at 523');
 check('E5', /EnableRxTranslation=false/.test(commentBlock) && /not translated/.test(commentBlock),
   'comment attributes the miss to RX translation being disabled, not to a missing handler');
 check('E6', /body stays UNKNOWN/i.test(commentBlock) || /UNKNOWN until a full-body capture/i.test(commentBlock),

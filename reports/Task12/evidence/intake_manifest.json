@@ -1,6 +1,6 @@
 {
- "tool_version": "capture-intake/1",
- "generated_at_utc": "2026-11-09T18:50:32.912Z",
+ "tool_version": "capture-intake/2",
+ "generated_at_utc": "2026-11-10T17:07:09.941Z",
  "root": "TRTH_SERVER_20261028-main",
  "read_only": true,
  "read_only_check": {
@@ -127,7 +127,10 @@
   "rejected_rows": 0,
   "intercept_sessions": 3,
   "server_processes": 8,
-  "distinct_wires_observed": 38
+  "distinct_wires_observed": 38,
+  "records_with_recorded_utc_timestamp": 0,
+  "records_with_recorded_connection_id": 0,
+  "distinct_connection_ids": 0
  },
  "coverage": {
   "records_by_date_basis": {
@@ -139,6 +142,13 @@
    "present": 318,
    "not_recorded": 93
   },
+  "records_by_provenance_status": {
+   "not_recorded": 411
+  },
+  "records_by_metadata_status": {
+   "consistent": 411
+  },
+  "metadata_issue_codes": {},
   "wires_by_body_completeness": {
    "complete_bodies_present": 29,
    "all_captured_bodies_truncated": 8,
@@ -160,6 +170,10 @@
   "unknown_means": "not_recorded_by_the_source_artifact_not_absent",
   "body_column_absent_is_not_body_absent": true,
   "namespace_basis_means": "outer_states_AgentServer/OuterGameProtocol_other_states_a_different_namespace_not_recorded_has_no_scope_column",
-  "non_outer_namespace_records_are_not_outer_protocol_evidence": true
+  "non_outer_namespace_records_are_not_outer_protocol_evidence": true,
+  "provenance_is_read_not_inferred": "v1_v2_rows_keep_provenance_status_not_recorded",
+  "mapping_applied_is_never_recomputed_from_opcodes": true,
+  "inconsistent_rows_are_reported_and_left_as_recorded": true,
+  "timestamp_utc_is_never_a_deduplication_key": true
  }
 }

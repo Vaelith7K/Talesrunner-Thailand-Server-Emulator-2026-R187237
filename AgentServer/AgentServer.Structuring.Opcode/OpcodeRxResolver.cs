@@ -19,6 +19,13 @@ namespace AgentServer.Structuring.Opcode
 	{
 		private readonly Dictionary<ushort, ushort> _rawToLogical;
 
+		/// <summary>
+		/// Approved identity pairs (raw == logical). They stay out of the translate map, so Count
+		/// and every resolved value are exactly what they were before Increment 9I; the set exists
+		/// only so the resolver itself can state that an approved entry was used for a value.
+		/// </summary>
+		private readonly HashSet<ushort> _identityRawWires;
+
 		public bool Enabled { get; }
 
 		public int Count => _rawToLogical.Count;
@@ -27,6 +34,7 @@ namespace AgentServer.Structuring.Opcode
 		{
 			Enabled = enabled;
 			var map = new Dictionary<ushort, ushort>();
+			var identity = new HashSet<ushort>();
 			if (approvedPairs != null)
 			{
 				foreach (KeyValuePair<ushort, ushort> pair in approvedPairs)
@@ -35,6 +43,7 @@ namespace AgentServer.Structuring.Opcode
 					ushort logical = pair.Value;
 					if (raw == logical)
 					{
+						identity.Add(raw);
 						continue;
 					}
 					if (map.TryGetValue(raw, out ushort existing) && existing != logical)
@@ -54,16 +63,38 @@ namespace AgentServer.Structuring.Opcode
 				}
 			}
 			_rawToLogical = map;
+			_identityRawWires = identity;
 		}
 
 		/// <summary>Translate once. Unknown/disabled returns the raw value unchanged.</summary>
 		public ushort Resolve(ushort rawWire)
 		{
+			bool unused;
+			return Resolve(rawWire, out unused);
+		}
+
+		/// <summary>
+		/// Task 12 Increment 9I — translate once and report the resolver's own decision.
+		/// mappingApplied is true only when an approved entry was used for this value, which
+		/// includes an explicitly approved identity pair; a value that simply has no entry, and
+		/// every value seen while the gate is off, reports false. The returned opcode is identical
+		/// to Resolve(rawWire), so no dispatch or wire value changes.
+		/// </summary>
+		public ushort Resolve(ushort rawWire, out bool mappingApplied)
+		{
 			if (!Enabled)
 			{
+				mappingApplied = false;
 				return rawWire;
 			}
-			return _rawToLogical.TryGetValue(rawWire, out ushort logical) ? logical : rawWire;
+			ushort logical;
+			if (_rawToLogical.TryGetValue(rawWire, out logical))
+			{
+				mappingApplied = true;
+				return logical;
+			}
+			mappingApplied = _identityRawWires.Contains(rawWire);
+			return rawWire;
 		}
 
 		/// <summary>Production resolver built from the gated runtime approval list.</summary>

@@ -252,7 +252,7 @@ Every claim the curated register makes, with the independent evidence the review
 - semantic: SOURCE_VERIFIED; server side: dispatch_case
 - CSV name at raw 217: eServer_GET_SERVER_TIME_REQ [CSV_UNIQUE]
 - enum: `eServer_GET_SERVER_TIME_REQ` = 716, logical 716 is held by eServer_GET_SERVER_TIME_REQ
-- register asserts: CaptureConfirmed / body BodyVerified / ref opcodes_seen.tsv:30 C->S len3; csv:216; AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:53; AgentServer/AgentServer.Network.Connection/ClientConnection.cs:653-654; csv:711 (716=ITEM_ONOFF_ACK)
+- register asserts: CaptureConfirmed / body BodyVerified / ref opcodes_seen.tsv:30 C->S len3; csv:216; AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:53; AgentServer/AgentServer.Network.Connection/ClientConnection.cs:665-666; csv:711 (716=ITEM_ONOFF_ACK)
 - missing: a capture row with mapping_applied=true whose raw 217 resolves to logical 716
 - blocked because: semantic mapping not capture-confirmed ; collision chain_risk
 - notes: collisions: chain_risk
@@ -264,7 +264,7 @@ Every claim the curated register makes, with the independent evidence the review
 - semantic: SOURCE_VERIFIED; server side: dispatch_case
 - CSV name at raw 780: eServer_LOG_OUT_REQ [CSV_UNIQUE]
 - enum: `eServer_LOG_OUT_REQ` = 1764, logical 1764 is held by eServer_LOG_OUT_REQ
-- register asserts: CaptureConfirmed / body BodyVerified / ref opcodes_seen.tsv:29 C->S len3; csv:774; AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:303; AgentServer/AgentServer.Network.Connection/ClientConnection.cs:1829-1831; csv:1753 (1764=KICK_PLAYER_ACK_FAILED)
+- register asserts: CaptureConfirmed / body BodyVerified / ref opcodes_seen.tsv:29 C->S len3; csv:774; AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:303; AgentServer/AgentServer.Network.Connection/ClientConnection.cs:1841-1843; csv:1753 (1764=KICK_PLAYER_ACK_FAILED)
 - missing: a capture row with mapping_applied=true whose raw 780 resolves to logical 1764
 - blocked because: semantic mapping not capture-confirmed
 
@@ -275,7 +275,7 @@ Every claim the curated register makes, with the independent evidence the review
 - semantic: SOURCE_VERIFIED; server side: dispatch_case
 - CSV name at raw 858: eServer_GAME_OPTION_GET_REQ [CSV_UNIQUE]
 - enum: `eServer_GetGameOption` = 653, logical 653 is held by eServer_GetGameOption
-- register asserts: SourceVerified / body BodyVerified / ref protocol_dump.tsv:28 (5A-03-80 len3); csv:852; AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:661; AgentServer/AgentServer.Network.Connection/ClientConnection.cs:506-507; AgentServer/AgentServer.Packet/LobbyHandle.cs:168
+- register asserts: SourceVerified / body BodyVerified / ref protocol_dump.tsv:28 (5A-03-80 len3); csv:852; AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:661; AgentServer/AgentServer.Network.Connection/ClientConnection.cs:518-519; AgentServer/AgentServer.Packet/LobbyHandle.cs:168
 - missing: a capture row with mapping_applied=true whose raw 858 resolves to logical 653
 - blocked because: semantic mapping not capture-confirmed ; collision chain_risk
 - notes: cross_name_route: client name eServer_GAME_OPTION_GET_REQ vs server enum eServer_GetGameOption ; collisions: chain_risk
@@ -287,7 +287,7 @@ Every claim the curated register makes, with the independent evidence the review
 - semantic: SOURCE_VERIFIED; server side: dispatch_case
 - CSV name at raw 1004: eServer_GAME_OPTION_SET_REQ [CSV_UNIQUE]
 - enum: `eServer_GAME_OPTION_SET_REQ` = 429, logical 429 is held by eServer_GAME_OPTION_SET_REQ
-- register asserts: CaptureConfirmed / body Unknown / ref opcodes_seen.tsv:27 C->S len734; csv:996; AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:662; AgentServer/AgentServer.Network.Connection/ClientConnection.cs:509-511; csv:424 (429=ANUBIS_START_GAME_ACK)
+- register asserts: CaptureConfirmed / body Unknown / ref opcodes_seen.tsv:27 C->S len734; csv:996; AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:662; AgentServer/AgentServer.Network.Connection/ClientConnection.cs:521-523; csv:424 (429=ANUBIS_START_GAME_ACK)
 - missing: a capture row with mapping_applied=true whose raw 1004 resolves to logical 429 ; a full-length captured body for this wire (ProtocolCaptureFullBody)
 - blocked because: semantic mapping not capture-confirmed ; no provably complete captured body
 
@@ -298,7 +298,7 @@ Every claim the curated register makes, with the independent evidence the review
 - semantic: SOURCE_VERIFIED; server side: dispatch_case
 - CSV name at raw 1761: eServer_LIVE_MSG [CSV_UNIQUE]
 - enum: `eServer_LIVE_MSG` = 1129, logical 1129 is held by eServer_LIVE_MSG
-- register asserts: CaptureConfirmed / body BodyVerified / ref opcodes_seen.tsv:5 C->S len3; csv:1750; AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:80; AgentServer/AgentServer.Network.Connection/ClientConnection.cs:656-661; csv:1120 (1129=CHALLENGE_MAP_END_REQ)
+- register asserts: CaptureConfirmed / body BodyVerified / ref opcodes_seen.tsv:5 C->S len3; csv:1750; AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:80; AgentServer/AgentServer.Network.Connection/ClientConnection.cs:668-673; csv:1120 (1129=CHALLENGE_MAP_END_REQ)
 - missing: a capture row with mapping_applied=true whose raw 1761 resolves to logical 1129
 - blocked because: semantic mapping not capture-confirmed ; collision chain_risk
 - notes: collisions: chain_risk
@@ -310,7 +310,7 @@ Every claim the curated register makes, with the independent evidence the review
 - semantic: SOURCE_VERIFIED; server side: dispatch_case
 - CSV name at raw 1800: eServer_GET_AVATAR_REQ [CSV_UNIQUE]
 - enum: `eServer_GET_AVATAR_REQ` = 1203, logical 1203 is held by eServer_GET_AVATAR_REQ
-- register asserts: CaptureConfirmed / body BodyVerified / ref protocol_dump.tsv:27 (08-07-01-40 len4); csv:1789; AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:71; AgentServer/AgentServer.Network.Connection/ClientConnection.cs:573-574; AgentServer/AgentServer.Packet/ItemHandle.cs:23
+- register asserts: CaptureConfirmed / body BodyVerified / ref protocol_dump.tsv:27 (08-07-01-40 len4); csv:1789; AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:71; AgentServer/AgentServer.Network.Connection/ClientConnection.cs:585-586; AgentServer/AgentServer.Packet/ItemHandle.cs:23
 - missing: a capture row with mapping_applied=true whose raw 1800 resolves to logical 1203
 - blocked because: semantic mapping not capture-confirmed ; collision chain_risk
 - notes: collisions: chain_risk
@@ -322,7 +322,7 @@ Every claim the curated register makes, with the independent evidence the review
 - semantic: NAME_MATCHED; server side: none_found
 - CSV name at raw 2306: eServer_UDP_STATISTICS_NOTIFY [CSV_UNIQUE]
 - enum: `eServer_UDP_STATISTICS_NOTIFY` = 2306, logical 2306 is held by eServer_UDP_STATISTICS_NOTIFY
-- register asserts: Conflict / body Unknown / ref opcodes_seen.tsv:28 C->S len51; csv:2259; AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:618 (no dispatch case); AgentServer/AgentServer.Network.Connection/ClientConnection.cs:1828-1833 (RX_1912=2045); AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:678
+- register asserts: Conflict / body Unknown / ref opcodes_seen.tsv:28 C->S len51; csv:2259; AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:618 (no dispatch case); AgentServer/AgentServer.Network.Connection/ClientConnection.cs:1840-1845 (RX_1912=2045); AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:678
 - missing: identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 2306 (blocker E4) ; an RX dispatch case for eServer_UDP_STATISTICS_NOTIFY in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction
 - blocked because: identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree
 

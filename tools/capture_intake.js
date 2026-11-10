@@ -6,8 +6,9 @@
 // ledger with their source coordinates so a later increment can re-import them after repair.
 //
 // Accepted inputs (schema version auto-detected from the header, never assumed):
-//   * protocol_dump.tsv  v1 (11 cols, pre-Increment-7) and v2 (18 cols, Increment 7)
-//   * opcodes_seen.tsv   v1 (8 cols) and v2 (11 cols)
+//   * protocol_dump.tsv  v1 (11 cols, pre-Increment-7), v2 (18 cols, Increment 7) and
+//                        v3 (20 cols, Increment 9I: + timestamp_utc + connection_id)
+//   * opcodes_seen.tsv   v1 (8 cols), v2 (11 cols) and v3 (13 cols)
 //   * intercept.txt      session markers + per-session human rows (v1 wire=/map=, v2 raw=/logical=)
 //   * Agent Info logs    ServerBuild / ProtocolDebug / EnableXignCode / "Client protocol version … ver:"
 //
@@ -16,6 +17,11 @@
 //
 // This tool only records what the artifacts say. Evidence classification (NameMatched /
 // SourceVerified / CaptureConfirmed / Conflict) is Part B and is NOT computed here.
+//
+// Increment 9I adds two things and only two: it reads the per-row provenance columns a v3 writer
+// supplies, and it reports internal contradictions between the metadata columns instead of
+// repairing them. It never back-fills a timestamp, a connection id or a mapping_applied value for
+// a row whose schema does not carry one.
 //
 // Usage: node tools/capture_intake.js [--out reports/Task12/evidence]
 //                                         [--dump p] [--seen p] [--intercept p] [--agentlog dir]
@@ -26,7 +32,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 const ROOT = process.cwd();
-const TOOL_VERSION = 'capture-intake/1';
+const TOOL_VERSION = 'capture-intake/2';
 
 function arg(name, dflt) {
 	const i = process.argv.indexOf('--' + name);
@@ -96,6 +102,17 @@ function baseRecord(meta, lineNo, kind) {
 		time: null,
 		date: null,
 		date_basis: null,
+		// Provenance as RECORDED by the writer (v3 only). 'time'/'date' stay the local clock time
+		// and the inferred calendar date, so a recorded instant and an inferred one are never
+		// merged into a single field.
+		timestamp_utc: null,
+		timestamp_basis: null,
+		connection_id: null,
+		provenance_status: 'not_recorded',
+		// 'consistent' = no two recorded metadata fields contradict each other. This says nothing
+		// about whether a value is evidence, and 'inconsistent' never gets repaired by rewriting.
+		metadata_status: 'consistent',
+		metadata_issues: [],
 		direction: UNKNOWN,
 		phase: UNKNOWN,
 		wire_raw: null,
@@ -197,19 +214,74 @@ function setBody(rec, hexObj) {
 	}
 }
 
+// ---------------------------------------------------------------- provenance (v3) and consistency
+
+const ISO_UTC_STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
+// The token the v3 writer uses when a provenance column exists but this row has no value for it.
+// It means "not recorded", and it is never promoted into a fabricated timestamp or connection id.
+const NOT_RECORDED_TOKEN = /^(unknown|not_recorded|-)$/i;
+
+function issue(rec, code) {
+	if (!rec.metadata_issues.includes(code)) rec.metadata_issues.push(code);
+	rec.metadata_status = 'inconsistent';
+}
+
+// Read the two v3 columns. hasColumns is false for v1/v2 and for every intercept row, so an older
+// artifact keeps provenance_status='not_recorded' with no invented value and no complaint: the
+// intake is reporting what the file says, and the file says nothing here.
+function setProvenance(rec, rawTimestamp, rawConnection, hasColumns) {
+	if (!hasColumns) return;
+	const t = String(rawTimestamp === undefined || rawTimestamp === null ? '' : rawTimestamp).trim();
+	if (t === '') issue(rec, 'timestamp_utc_missing_v3');
+	else if (NOT_RECORDED_TOKEN.test(t)) issue(rec, 'timestamp_utc_not_recorded');
+	else if (!ISO_UTC_STAMP.test(t) || Number.isNaN(Date.parse(t))) issue(rec, 'timestamp_utc_unparsable');
+	else {
+		rec.timestamp_utc = t;
+		rec.timestamp_basis = 'recorded_utc';
+	}
+	const c = String(rawConnection === undefined || rawConnection === null ? '' : rawConnection).trim();
+	if (c === '' || NOT_RECORDED_TOKEN.test(c) || /[|\t]/.test(c)) issue(rec, 'connection_id_not_recorded_v3');
+	else rec.connection_id = c;
+	if (rec.timestamp_utc && rec.connection_id) rec.provenance_status = 'recorded';
+	else if (rec.timestamp_utc || rec.connection_id) rec.provenance_status = 'partial';
+}
+
+// Cross-field contradictions. The row keeps every as-recorded value — a repair would silently
+// turn an unprovable row into a clean one — and the contradiction travels with it.
+function validateMetadata(rec) {
+	if (Number.isFinite(rec.pkt_len) && Number.isFinite(rec.hex_bytes) && rec.hex_bytes > rec.pkt_len) {
+		issue(rec, 'hex_bytes_exceeds_pkt_len');
+	}
+	if (Number.isFinite(rec.cap_len) && rec.body_status !== 'not_recorded') {
+		if (rec.cap_len < rec.hex_bytes) issue(rec, 'cap_len_below_hex_bytes');
+		else if (rec.cap_len > rec.hex_bytes) issue(rec, 'cap_len_above_hex_bytes');
+	}
+	if (rec.truncated === 'false' && Number.isFinite(rec.pkt_len) && rec.hex_bytes !== rec.pkt_len) {
+		issue(rec, 'truncated_false_without_full_hex');
+	}
+	if (rec.mapping_applied !== UNKNOWN && rec.mapping_applied !== 'true' && rec.mapping_applied !== 'false') {
+		issue(rec, 'mapping_applied_value_unrecognized');
+	}
+}
+
 // ---------------------------------------------------------------- protocol_dump.tsv
 
 const DUMP_V1 = ['time', 'dir', 'phase', 'wire', 'server', 'name', 'len', 'ip', 'flag', 'inner', 'hex'];
 const DUMP_V2 = ['time', 'dir', 'phase', 'raw_opcode', 'raw_name', 'raw_name_evidence', 'logical_opcode',
 	'logical_name', 'logical_name_evidence', 'mapping_applied', 'scope', 'pkt_len', 'cap_len',
 	'truncated', 'flag', 'ip', 'inner_raw_unresolved', 'hex'];
+// v3 keeps every v2 column in place and appends the two provenance columns, so a v2-width row can
+// never be read as v3 and a v3 row is never mistaken for the older contract.
+const DUMP_V3 = DUMP_V2.concat(['timestamp_utc', 'connection_id']);
 
 function parseDump(meta, lines, records, rejected) {
 	const header = splitRow(lines[0]);
 	let schema = UNKNOWN;
 	let cols = null;
-	if (DUMP_V2.join('\t') === header.join('\t')) { schema = 'dump-v2'; cols = DUMP_V2; }
+	if (DUMP_V3.join('\t') === header.join('\t')) { schema = 'dump-v3'; cols = DUMP_V3; }
+	else if (DUMP_V2.join('\t') === header.join('\t')) { schema = 'dump-v2'; cols = DUMP_V2; }
 	else if (DUMP_V1.join('\t') === header.join('\t')) { schema = 'dump-v1'; cols = DUMP_V1; }
+	else if (header.includes('connection_id')) { schema = 'dump-v3?'; cols = header; }
 	else if (header.includes('raw_opcode')) { schema = 'dump-v2?'; cols = header; }
 	else if (header.includes('wire')) { schema = 'dump-v1?'; cols = header; }
 
@@ -221,6 +293,7 @@ function parseDump(meta, lines, records, rejected) {
 	const idx = {};
 	cols.forEach((c, i) => { idx[c] = i; });
 	const get = (f, c) => (idx[c] === undefined || idx[c] >= f.length ? '' : (f[idx[c]] || ''));
+	const has = c => idx[c] !== undefined;
 
 	for (let i = 1; i < lines.length; i++) {
 		if (lines[i].trim() === '') continue;
@@ -236,7 +309,7 @@ function parseDump(meta, lines, records, rejected) {
 		if (rec.direction === UNKNOWN) rejected.push(rejectRow(meta, i + 1, 'unparsable_direction', lines[i]));
 		rec.phase = get(f, 'phase').trim() || UNKNOWN;
 
-		if (schema.startsWith('dump-v2')) {
+		if (schema.startsWith('dump-v2') || schema.startsWith('dump-v3')) {
 			rec.wire_raw = normNum(get(f, 'raw_opcode'));
 			rec.raw_name = get(f, 'raw_name').trim() || UNKNOWN;
 			rec.raw_name_evidence = get(f, 'raw_name_evidence').trim() || UNKNOWN;
@@ -253,6 +326,8 @@ function parseDump(meta, lines, records, rejected) {
 			rec.ip = get(f, 'ip').trim();
 			rec.inner_raw_unresolved = get(f, 'inner_raw_unresolved').trim() || UNKNOWN;
 			setBody(rec, normHex(get(f, 'hex')));
+			setProvenance(rec, get(f, 'timestamp_utc'), get(f, 'connection_id'),
+				has('timestamp_utc') || has('connection_id'));
 		} else {
 			// v1 carries one name column and no length/cap/truncation columns. Its wire/server
 			// pair and its (always '?') name are recorded, but the name basis is not attributable.
@@ -274,6 +349,7 @@ function parseDump(meta, lines, records, rejected) {
 			rec.limitations.push('v1_no_cap_len_column');
 		}
 		if (rec.wire_raw === null) rejected.push(rejectRow(meta, i + 1, 'unparsable_wire_raw', lines[i]));
+		validateMetadata(rec);
 		records.push(rec);
 	}
 	return { schema, width: cols.length };
@@ -284,13 +360,16 @@ function parseDump(meta, lines, records, rejected) {
 const SEEN_V1 = ['first', 'dir', 'wire', 'server', 'name', 'inner', 'len', 'flag'];
 const SEEN_V2 = ['first', 'dir', 'raw_opcode', 'raw_name', 'raw_name_evidence', 'logical_opcode',
 	'logical_name', 'logical_name_evidence', 'mapping_applied', 'pkt_len', 'flag'];
+const SEEN_V3 = SEEN_V2.concat(['timestamp_utc', 'connection_id']);
 
 function parseSeen(meta, lines, records, rejected) {
 	const header = splitRow(lines[0]);
 	let schema = UNKNOWN;
 	let cols = null;
-	if (SEEN_V2.join('\t') === header.join('\t')) { schema = 'seen-v2'; cols = SEEN_V2; }
+	if (SEEN_V3.join('\t') === header.join('\t')) { schema = 'seen-v3'; cols = SEEN_V3; }
+	else if (SEEN_V2.join('\t') === header.join('\t')) { schema = 'seen-v2'; cols = SEEN_V2; }
 	else if (SEEN_V1.join('\t') === header.join('\t')) { schema = 'seen-v1'; cols = SEEN_V1; }
+	else if (header.includes('connection_id')) { schema = 'seen-v3?'; cols = header; }
 	else if (header.includes('raw_opcode')) { schema = 'seen-v2?'; cols = header; }
 	else if (header.includes('wire')) { schema = 'seen-v1?'; cols = header; }
 
@@ -301,6 +380,7 @@ function parseSeen(meta, lines, records, rejected) {
 	const idx = {};
 	cols.forEach((c, i) => { idx[c] = i; });
 	const get = (f, c) => (idx[c] === undefined || idx[c] >= f.length ? '' : (f[idx[c]] || ''));
+	const has = c => idx[c] !== undefined;
 
 	for (let i = 1; i < lines.length; i++) {
 		if (lines[i].trim() === '') continue;
@@ -314,7 +394,7 @@ function parseSeen(meta, lines, records, rejected) {
 		rec.time = get(f, 'first').trim();
 		rec.direction = normDir(get(f, 'dir')) || UNKNOWN;
 		rec.phase = UNKNOWN;
-		if (schema.startsWith('seen-v2')) {
+		if (schema.startsWith('seen-v2') || schema.startsWith('seen-v3')) {
 			rec.wire_raw = normNum(get(f, 'raw_opcode'));
 			rec.raw_name = get(f, 'raw_name').trim() || UNKNOWN;
 			rec.raw_name_evidence = get(f, 'raw_name_evidence').trim() || UNKNOWN;
@@ -326,6 +406,8 @@ function parseSeen(meta, lines, records, rejected) {
 			rec.truncated = UNKNOWN;
 			rec.flag = get(f, 'flag').trim();
 			rec.inner_raw_unresolved = UNKNOWN;
+			setProvenance(rec, get(f, 'timestamp_utc'), get(f, 'connection_id'),
+				has('timestamp_utc') || has('connection_id'));
 		} else {
 			rec.wire_raw = normNum(get(f, 'wire'));
 			rec.logical = normNum(get(f, 'server'));
@@ -342,6 +424,7 @@ function parseSeen(meta, lines, records, rejected) {
 		// The seen file has no body column at all: a seen-only wire has no capture evidence of
 		// its own body, and this must stay visible rather than defaulting to "empty body".
 		rec.limitations.push('seen_file_has_no_body_column');
+		validateMetadata(rec);
 		records.push(rec);
 	}
 	return { schema, width: cols.length };
@@ -379,6 +462,9 @@ function parseIntercept(meta, lines, records, rejected, sessions) {
 	const flush = () => {
 		if (!pending) return;
 		if (!pending.hasBody) pending.rec.limitations.push('no_body_line_present');
+		// intercept.txt has no provenance columns in any schema: its rows keep
+		// provenance_status='not_recorded' and are dated from the session marker, as before.
+		validateMetadata(pending.rec);
 		records.push(pending.rec);
 		if (pending.session) pending.session.record_count++;
 		pending = null;
@@ -583,10 +669,12 @@ function correlate(sessions, serverSessions) {
 
 // ---------------------------------------------------------------- date inference
 
-// protocol_dump / opcodes_seen rows carry only HH:MM:SS.mmm — no date — so a bare row time can
-// belong to any day the file covers. Each intercept session marker DOES carry a date, and its
-// window runs from that marker to the next one. A row is dated only when exactly one window
+// protocol_dump / opcodes_seen rows in v1 and v2 carry only HH:MM:SS.mmm — no date — so a bare row
+// time can belong to any day the file covers. Each intercept session marker DOES carry a date, and
+// its window runs from that marker to the next one. A row is dated only when exactly one window
 // accepts it; anything else stays undated and is labelled ambiguous rather than guessed.
+// A v3 row that recorded its own UTC instant is never routed through that inference: the join
+// exists for artifacts that could not state a date, and a recorded value outranks an inferred one.
 function assignInferredDates(records, sessions) {
 	const windows = [];
 	for (let i = 0; i < sessions.length; i++) {
@@ -600,6 +688,11 @@ function assignInferredDates(records, sessions) {
 	windows.sort((a, b) => a.t0 - b.t0);
 	const byId = new Map(sessions.map(s => [s.session_id, s]));
 	for (const r of records) {
+		if (r.timestamp_utc) {
+			r.date = r.timestamp_utc.slice(0, 10);
+			r.date_basis = 'row_timestamp_utc';
+			continue;
+		}
 		if (!r.time && !r.session_id) continue;
 		if (r.session_id) {
 			const s = byId.get(r.session_id);
@@ -791,6 +884,10 @@ const RECORD_COLUMNS = [
 	'logical_name_evidence', 'mapping_applied', 'scope', 'namespace_basis',
 	'pkt_len', 'cap_len', 'truncated', 'flag',
 	'ip', 'inner_raw_unresolved', 'hex_bytes', 'hex_sha1', 'body_status', 'limitations',
+	// Increment 9I: recorded provenance and self-contradiction findings, appended so every earlier
+	// column keeps its position. Empty for a schema that recorded no provenance at all.
+	'timestamp_utc', 'timestamp_basis', 'connection_id', 'provenance_status',
+	'metadata_status', 'metadata_issues',
 ];
 
 function main() {
@@ -882,10 +979,19 @@ function main() {
 			intercept_sessions: sessions.length,
 			server_processes: serverSessions.length,
 			distinct_wires_observed: observations.length,
+			records_with_recorded_utc_timestamp: records.filter(r => r.timestamp_utc).length,
+			records_with_recorded_connection_id: records.filter(r => r.connection_id).length,
+			distinct_connection_ids: new Set(records.map(r => r.connection_id).filter(Boolean)).size,
 		},
 		coverage: {
 			records_by_date_basis: tally(records, 'date_basis'),
 			records_by_body_status: tally(records, 'body_status'),
+			records_by_provenance_status: tally(records, 'provenance_status'),
+			records_by_metadata_status: tally(records, 'metadata_status'),
+			metadata_issue_codes: records.reduce((a, r) => {
+				r.metadata_issues.forEach(c => { a[c] = (a[c] || 0) + 1; });
+				return a;
+			}, {}),
 			wires_by_body_completeness: tally(observations, 'body_completeness'),
 			wires_by_schema: observations.reduce((a, o) => {
 				for (const s of String(o.schema_versions).split('|').filter(Boolean)) a[s] = (a[s] || 0) + 1;
@@ -904,6 +1010,12 @@ function main() {
 			body_column_absent_is_not_body_absent: true,
 			namespace_basis_means: 'outer_states_AgentServer/OuterGameProtocol_other_states_a_different_namespace_not_recorded_has_no_scope_column',
 			non_outer_namespace_records_are_not_outer_protocol_evidence: true,
+			// Increment 9I. A v1/v2 row has no recorded instant and no recorded connection, and the
+			// intake says so instead of manufacturing either from a session join or an opcode pair.
+			provenance_is_read_not_inferred: 'v1_v2_rows_keep_provenance_status_not_recorded',
+			mapping_applied_is_never_recomputed_from_opcodes: true,
+			inconsistent_rows_are_reported_and_left_as_recorded: true,
+			timestamp_utc_is_never_a_deduplication_key: true,
 		},
 	}, null, 1));
 
@@ -915,6 +1027,8 @@ function main() {
 	console.log(`rejected kept : ${rejected.length} (never discarded)`);
 	console.log(`wires observed: ${observations.length} (${Object.entries(byDir).map(([k, v]) => k + ':' + v).join(', ')})`);
 	console.log(`body evidence : ${JSON.stringify(observations.reduce((a, o) => { a[o.body_completeness] = (a[o.body_completeness] || 0) + 1; return a; }, {}))}`);
+	console.log(`provenance    : ${JSON.stringify(tally(records, 'provenance_status'))} recorded_utc=${records.filter(r => r.timestamp_utc).length} connection_ids=${new Set(records.map(r => r.connection_id).filter(Boolean)).size}`);
+	console.log(`consistency   : ${JSON.stringify(tally(records, 'metadata_status'))} issues=${JSON.stringify(records.reduce((a, r) => { r.metadata_issues.forEach(c => { a[c] = (a[c] || 0) + 1; }); return a; }, {}))}`);
 	console.log(`read-only     : ${sources.length - violations.length}/${sources.length} inputs unchanged${violations.length ? ' (DRIFT: ' + violations.join(',') + ')' : ''}`);
 	console.log(`sessions      : ${sessions.length} intercept / ${serverSessions.length} server process`);
 	console.log(`out           : ${path.relative(ROOT, OUT).replace(/\\/g, '/')}`);

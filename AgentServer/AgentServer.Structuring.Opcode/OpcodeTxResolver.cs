@@ -21,6 +21,13 @@ namespace AgentServer.Structuring.Opcode
 	{
 		private readonly Dictionary<ushort, ushort> _logicalToRaw;
 
+		/// <summary>
+		/// Approved identity pairs (logical == raw). They stay out of the translate map, so Count
+		/// and every resolved value are exactly what they were before Increment 9I; the set exists
+		/// only so the resolver itself can state that an approved entry was used for a value.
+		/// </summary>
+		private readonly HashSet<ushort> _identityLogicalOpcodes;
+
 		public bool Enabled { get; }
 
 		public int Count => _logicalToRaw.Count;
@@ -29,6 +36,7 @@ namespace AgentServer.Structuring.Opcode
 		{
 			Enabled = enabled;
 			var map = new Dictionary<ushort, ushort>();
+			var identity = new HashSet<ushort>();
 			if (approvedPairs != null)
 			{
 				foreach (KeyValuePair<ushort, ushort> pair in approvedPairs)
@@ -37,6 +45,7 @@ namespace AgentServer.Structuring.Opcode
 					ushort raw = pair.Value;
 					if (logical == raw)
 					{
+						identity.Add(logical);
 						continue;
 					}
 					if (map.TryGetValue(logical, out ushort existing) && existing != raw)
@@ -56,16 +65,37 @@ namespace AgentServer.Structuring.Opcode
 				}
 			}
 			_logicalToRaw = map;
+			_identityLogicalOpcodes = identity;
 		}
 
 		/// <summary>Translate once. Unknown/disabled returns the logical value unchanged.</summary>
 		public ushort Resolve(ushort logicalOp)
 		{
+			bool unused;
+			return Resolve(logicalOp, out unused);
+		}
+
+		/// <summary>
+		/// Task 12 Increment 9I — translate once and report the resolver's own decision, on the same
+		/// principle as the RX resolver: true only when an approved entry was used for this value
+		/// (including an explicitly approved identity pair), false when the gate is off or the value
+		/// has no entry. The returned opcode is identical to Resolve(logicalOp).
+		/// </summary>
+		public ushort Resolve(ushort logicalOp, out bool mappingApplied)
+		{
 			if (!Enabled)
 			{
+				mappingApplied = false;
 				return logicalOp;
 			}
-			return _logicalToRaw.TryGetValue(logicalOp, out ushort raw) ? raw : logicalOp;
+			ushort raw;
+			if (_logicalToRaw.TryGetValue(logicalOp, out raw))
+			{
+				mappingApplied = true;
+				return raw;
+			}
+			mappingApplied = _identityLogicalOpcodes.Contains(logicalOp);
+			return logicalOp;
 		}
 
 		/// <summary>Production resolver built from the gated runtime approval list.</summary>

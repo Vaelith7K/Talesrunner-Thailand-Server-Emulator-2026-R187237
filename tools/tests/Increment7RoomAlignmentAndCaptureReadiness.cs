@@ -50,7 +50,8 @@ internal static class Increment7RoomAlignmentAndCaptureReadiness
 		}
 	}
 
-	// protocol_dump.tsv v2 column indices.
+	// protocol_dump.tsv column indices. Increment 9I appends timestamp_utc + connection_id, so the
+	// v2 positions below keep pointing at the same field they always did.
 	private const int C_DIR = 1;
 	private const int C_RAW = 3;
 	private const int C_RAW_NAME = 4;
@@ -66,6 +67,8 @@ internal static class Increment7RoomAlignmentAndCaptureReadiness
 	private const int C_FLAG = 14;
 	private const int C_INNER = 16;
 	private const int C_HEX = 17;
+	private const int C_TS_UTC = 18;
+	private const int C_CONN = 19;
 
 	private static string DumpPath()
 	{
@@ -405,8 +408,8 @@ internal static class Increment7RoomAlignmentAndCaptureReadiness
 		Check(Directory.GetFiles(logDir, "protocol_dump.tsv.3").Length == 0,
 			"ProtocolDumpKeepRotations=2 is honoured (no .3 backup)");
 		string[] rotHeader = Rows(DumpPath());
-		Check(rotHeader.Length > 0 && rotHeader[0].Split('\t').Length == 18,
-			"each rotated file restarts with the full v2 header", rotHeader.Length > 0 ? rotHeader[0] : "-");
+		Check(rotHeader.Length > 0 && rotHeader[0].Split('\t').Length == 20,
+			"each rotated file restarts with the full current-schema header", rotHeader.Length > 0 ? rotHeader[0] : "-");
 		Conf.ProtocolDumpMaxFileBytes = 8388608;
 		Conf.ProtocolDumpKeepRotations = 4;
 	}
@@ -505,10 +508,14 @@ internal static class Increment7RoomAlignmentAndCaptureReadiness
 		Console.WriteLine("--- 4/5. Raw wire vs logical opcode are separate, basis-correct fields ---");
 		CaptureDir("bases");
 		Conf.ProtocolDebug = true;
+		// The instrument takes the resolver decision and the connection id from its caller; these
+		// rows supply them the way ClientConnection does, so map=yes/no below is an observation of
+		// what the writer recorded rather than what a reader could guess from the two numbers.
+		string conn = ProtocolDump.NewConnectionId();
 		byte[] b8 = Body(8, 1);
-		ProtocolDump.Rx(498, 498, b8, true, "127.0.0.9");
+		ProtocolDump.Rx(498, 498, b8, true, "127.0.0.9", conn, false);
 		string[] row = LastDumpCells();
-		Check(row != null && row.Length == 18, "rows carry the full 18-column v2 schema", row == null ? "no row" : "cols=" + (row == null ? 0 : row.Length));
+		Check(row != null && row.Length == 20, "rows carry the full 20-column v3 schema", row == null ? "no row" : "cols=" + (row == null ? 0 : row.Length));
 		Check(row != null && row[C_RAW] == "498" && row[C_LOGICAL] == "498" && row[C_MAP] == "no" && row[C_DIR] == "C->S",
 			"raw_opcode and logical_opcode are recorded separately; direction C->S",
 			row == null ? "no row" : "dir=" + row[C_DIR] + " raw=" + row[C_RAW] + " logical=" + row[C_LOGICAL] + " map=" + row[C_MAP]);
@@ -522,30 +529,30 @@ internal static class Increment7RoomAlignmentAndCaptureReadiness
 			"inner_raw_unresolved stays a labelled raw read (never presented as a decoded opcode)",
 			row == null ? "no row" : "actual=" + row[C_INNER] + " expected=" + ((ushort)(b8[2] | (b8[3] << 8))).ToString(CultureInfo.InvariantCulture));
 
-		ProtocolDump.Rx(1800, 1203, Body(4, 2), true, "127.0.0.9");
+		ProtocolDump.Rx(1800, 1203, Body(4, 2), true, "127.0.0.9", conn, true);
 		row = LastDumpCells();
 		Check(row != null && row[C_RAW] == "1800" && row[C_LOGICAL] == "1203" && row[C_MAP] == "yes" && row[C_FLAG].Contains("remap"),
 			"a mapped RX pair is labelled map=yes / flag=remap",
 			row == null ? "no row" : row[C_RAW] + "->" + row[C_LOGICAL] + " " + row[C_FLAG]);
-		ProtocolDump.Tx(498, 1478, Body(6, 3), true);
+		ProtocolDump.Tx(498, 1478, Body(6, 3), true, conn, true);
 		row = LastDumpCells();
 		Check(row != null && row[C_DIR] == "S->C" && row[C_RAW] == "1478" && row[C_LOGICAL] == "498" && row[C_MAP] == "yes",
 			"TX rows put the wire value in raw_opcode and the serializer value in logical_opcode (instrument fixture, not a runtime activation)",
 			row == null ? "no row" : row[C_DIR] + " raw=" + row[C_RAW] + " logical=" + row[C_LOGICAL]);
-		ProtocolDump.Unhandled(60000, 60000, Body(4, 4), "127.0.0.9");
+		ProtocolDump.Unhandled(60000, 60000, Body(4, 4), "127.0.0.9", conn, false);
 		row = LastDumpCells();
 		Check(row != null && row[C_FLAG] == "UNHANDLED" && row[C_RAW_NAME] == "?" && row[C_LOG_NAME] == "?",
 			"unhandled rows keep the UNHANDLED flag and UNKNOWN names",
 			row == null ? "no row" : row[C_FLAG] + " " + row[C_RAW_NAME]);
-		ProtocolDump.Rx(1077, 1077, Body(4, 5), true, "127.0.0.9");
+		ProtocolDump.Rx(1077, 1077, Body(4, 5), true, "127.0.0.9", conn, false);
 		row = LastDumpCells();
 		Check(row != null && row[C_RAW_NAME] == "eServer_MINIGAME_POINT_REQ" && row[C_FLAG].Contains("ALIAS_CLIENT_LOGIN_TIMEOUT_REPORT"),
 			"wire 1077 keeps its CSV name and the old literal is demoted to a labelled flag",
 			row == null ? "no row" : row[C_RAW_NAME] + " " + row[C_FLAG]);
 		string[] seen = Rows(SeenPath());
-		Check(seen.Length > 0 && seen[0].Split('\t').Length == 11
+		Check(seen.Length > 0 && seen[0].Split('\t').Length == 13
 			&& seen.Any(l => l.Split('\t')[1] == "C->S") && seen.Any(l => l.Split('\t')[1] == "S->C"),
-			"opcodes_seen keeps one row per direction+raw+logical, so S->C is no longer hidden by an earlier C->S row");
+			"opcodes_seen keeps one row per direction+raw+logical+connection, so S->C is no longer hidden by an earlier C->S row");
 
 		Console.WriteLine();
 		Console.WriteLine("--- 4b. Live-spam suppression is basis-correct and unchanged when unmapped ---");

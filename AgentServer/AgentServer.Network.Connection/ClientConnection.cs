@@ -67,6 +67,14 @@ namespace AgentServer.Network.Connections
 		/// </summary>
 		public ProtocolProfile Profile { get; }
 
+		/// <summary>
+		/// Task 12 Increment 9I — capture provenance id for this connection (H-2). Allocated once
+		/// here, not per row, so every RX and TX row of this connection carries the same value and
+		/// a later connection gets a different one. It is derived from a process-random tag and a
+		/// counter, never from the account, user id, session number or IP address.
+		/// </summary>
+		public string ConnectionId { get; }
+
 		public int session { get; set; }
 
 		public string authStatus { get; set; } = string.Empty;
@@ -88,6 +96,7 @@ namespace AgentServer.Network.Connections
 			DDOS_Filter(IP, 1);
 			session = Session.Generate(ServerStatus.MyAgentID);
 			Profile = ProtocolProfile.Create(Conf.ClientProfileId, Conf.EnableRxTranslation, Conf.EnableTxTranslation);
+			ConnectionId = ProtocolDump.NewConnectionId();
 			Account account2 = (CurrentAccount = new Account
 			{
 				Connection = this,
@@ -243,7 +252,8 @@ namespace AgentServer.Network.Connections
 			if (packet != null && packet.Length >= 2)
 			{
 				ushort logicalOp = (ushort)(packet[0] | (packet[1] << 8));
-				ushort wireOp = Profile.Tx.Resolve(logicalOp);
+				bool txMappingApplied;
+				ushort wireOp = Profile.Tx.Resolve(logicalOp, out txMappingApplied);
 				if (wireOp != logicalOp)
 				{
 					// Copy-before-mutate (TX-05 / ADR-6): SendAsync(byte[]) may pass a
@@ -255,7 +265,7 @@ namespace AgentServer.Network.Connections
 					copy[1] = (byte)((wireOp >> 8) & 0xFF);
 					packet = copy;
 				}
-				ProtocolDump.Tx(logicalOp, wireOp, packet, CurrentAccount != null && CurrentAccount.isLogin);
+				ProtocolDump.Tx(logicalOp, wireOp, packet, CurrentAccount != null && CurrentAccount.isLogin, ConnectionId, txMappingApplied);
 			}
 			bool encrypt = CurrentAccount.bLogin && CurrentAccount.EncryptKey != null;
 			if (encrypt)
@@ -422,14 +432,16 @@ namespace AgentServer.Network.Connections
 				}
 				num = packetReader.ReadLEUInt16();
 				ushort wire = num;
-				num = Profile.Rx.Resolve(wire);
-				ProtocolDump.Rx(wire, num, packetReader.Buffer, CurrentAccount.isLogin, IP);
+				bool rxMappingApplied;
+				num = Profile.Rx.Resolve(wire, out rxMappingApplied);
+				ProtocolDump.Rx(wire, num, packetReader.Buffer, CurrentAccount.isLogin, IP, ConnectionId, rxMappingApplied);
 				// Diagnostic-only (B-14): 322/1254 are client WIRE numbers (tools/trgame_client_opcodes.tsv
 				// rows 322/1254), so this spam filter stays on the raw basis; the line now prints both
-				// numeric bases and both name provenances instead of "wire / server".
+				// numeric bases and both name provenances instead of "wire / server". The map= field is
+				// the resolver's own answer (9I), not a comparison of the two numbers printed beside it.
 				if (Conf.ProtocolDebug && wire != 322 && wire != 1254)
 				{
-					Log.Warning("RX raw={0} logical={1} map={2} bytes={3} {4} login:{5} ip:{6}", wire, num, wire != num ? "yes" : "no", data.Length, ProtocolDump.Describe(wire, num), CurrentAccount.isLogin, IP);
+					Log.Warning("RX raw={0} logical={1} map={2} bytes={3} {4} login:{5} ip:{6}", wire, num, rxMappingApplied ? "yes" : "no", data.Length, ProtocolDump.Describe(wire, num), CurrentAccount.isLogin, IP);
 				}
 				// Both bases are 1 for LOGIN_REQ while translation is OFF; the condition is kept on
 				// either side so the hex line still appears if RX translation is ever activated.
@@ -1819,7 +1831,7 @@ namespace AgentServer.Network.Connections
 					if (Conf.ProtocolDebug)
 					{
 						Log.Warning("Unhandled opcode {0} wire-dump bytes {1} user:{2}", num, packetReader.Buffer.Length, CurrentAccount.UserID);
-						ProtocolDump.Unhandled(wire, num, packetReader.Buffer, IP);
+						ProtocolDump.Unhandled(wire, num, packetReader.Buffer, IP, ConnectionId, rxMappingApplied);
 					}
 					if (!CurrentAccount.isLogin)
 					{

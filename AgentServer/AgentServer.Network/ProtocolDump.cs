@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Threading;
 using AgentServer;
 using AgentServer.Structuring.Opcode;
 
@@ -23,6 +25,12 @@ namespace AgentServer.Network
 	///     cap (Conf.ProtocolCaptureMaxBytes) and per-file bounded rotation;
 	///   * every recorded row carries pkt_len / cap_len / truncated, so a short row can never be
 	///     mistaken for a full body.
+	///
+	/// Task 12 Increment 9I (H-2 / H-3) — schema v3 adds per-row provenance to both TSV logs:
+	///   * timestamp_utc: write-time UTC instant, so a row is dated without joining intercept.txt;
+	///   * connection_id: allocated once per client connection, shared by its RX and TX rows;
+	///   * mapping_applied: taken from the resolver decision handed in by the caller, never from
+	///     comparing the two opcode columns.
 	/// This class never reads or rewrites packet contents: it observes the buffers it is handed.
 	/// </summary>
 	public static class ProtocolDump
@@ -41,8 +49,18 @@ namespace AgentServer.Network
 		internal const int MinCaptureBytes = 256;
 		internal const int MaxCaptureBytes = 4 * 1024 * 1024;
 
-		private const string TsvHeader = "time\tdir\tphase\traw_opcode\traw_name\traw_name_evidence\tlogical_opcode\tlogical_name\tlogical_name_evidence\tmapping_applied\tscope\tpkt_len\tcap_len\ttruncated\tflag\tip\tinner_raw_unresolved\thex";
-		private const string SeenHeader = "first\tdir\traw_opcode\traw_name\traw_name_evidence\tlogical_opcode\tlogical_name\tlogical_name_evidence\tmapping_applied\tpkt_len\tflag";
+		/// <summary>
+		/// Written whenever a provenance column exists in the schema but this row has no value for
+		/// it. It is a statement that the instrument did not record the fact, never a substitute
+		/// value: the intake must read it as absent and must not infer one from the opcodes.
+		/// </summary>
+		private const string NotRecorded = "unknown";
+
+		// v3 (Task 12 Increment 9I) appends timestamp_utc + connection_id. The v2 columns keep their
+		// names, count and positions, so an existing reader that indexes the first 18 columns still
+		// lands on the same field; a pre-v3 file is moved aside by EnsureHeader instead of rewritten.
+		private const string TsvHeader = "time\tdir\tphase\traw_opcode\traw_name\traw_name_evidence\tlogical_opcode\tlogical_name\tlogical_name_evidence\tmapping_applied\tscope\tpkt_len\tcap_len\ttruncated\tflag\tip\tinner_raw_unresolved\thex\ttimestamp_utc\tconnection_id";
+		private const string SeenHeader = "first\tdir\traw_opcode\traw_name\traw_name_evidence\tlogical_opcode\tlogical_name\tlogical_name_evidence\tmapping_applied\tpkt_len\tflag\ttimestamp_utc\tconnection_id";
 
 		private struct OpcodeLabel
 		{
@@ -71,6 +89,13 @@ namespace AgentServer.Network
 		private static readonly Dictionary<string, long> SizeBudget = new Dictionary<string, long>();
 		private static bool _interceptStarted;
 
+		// Task 12 Increment 9I — per-connection capture provenance. The tag is drawn once per
+		// process and the sequence is bumped under Interlocked, so an id is unique among the
+		// connections of this process and new after each restart, while carrying no account id,
+		// user id, session number or IP address that a reader could tie back to a person.
+		private static readonly string ProcessTag = Guid.NewGuid().ToString("N").Substring(0, 8);
+		private static long _connectionSequence;
+
 		/// <summary>Path the wire-name table was loaded from, or "" when no table was found.</summary>
 		public static string NameTablePath
 		{
@@ -87,14 +112,42 @@ namespace AgentServer.Network
 			get { return WireNames.Count; }
 		}
 
-		public static void Rx(ushort wire, ushort logical, byte[] body, bool isLogin, string ip)
+		/// <summary>
+		/// Allocate the identifier for one client connection. Call it ONCE per connection lifecycle
+		/// and keep the value: RX and TX rows of the same connection share it, two connections never
+		/// get the same value, and a new connection after a close gets a new one.
+		/// </summary>
+		public static string NewConnectionId()
 		{
-			Write("C->S", wire, logical, body, isLogin, ip, unhandled: false);
+			long sequence = Interlocked.Increment(ref _connectionSequence);
+			return ProcessTag + "-" + sequence.ToString("D6", CultureInfo.InvariantCulture);
 		}
 
-		public static void Unhandled(ushort wire, ushort logical, byte[] body, string ip)
+		/// <summary>
+		/// The write-time clock for a row: ISO-8601 with millisecond precision and an explicit Z.
+		/// Taken from UTC inside the writer, so no row's timestamp depends on intercept.txt or on a
+		/// reader joining banners, and RX and TX are stamped by the same clock.
+		/// </summary>
+		internal static string TimestampUtc(DateTime utcNow)
 		{
-			Write("C->S", wire, logical, body, isLogin: true, ip, unhandled: true);
+			return utcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
+		}
+
+		/// <summary>
+		/// RX ingress. mappingApplied is the RX resolver's own decision for this packet; when a
+		/// caller cannot supply one the column records "unknown" rather than a value re-derived from
+		/// raw vs logical.
+		/// </summary>
+		public static void Rx(ushort wire, ushort logical, byte[] body, bool isLogin, string ip,
+			string connectionId = null, bool? mappingApplied = null)
+		{
+			Write("C->S", wire, logical, body, isLogin, ip, unhandled: false, connectionId: connectionId, mappingApplied: mappingApplied);
+		}
+
+		public static void Unhandled(ushort wire, ushort logical, byte[] body, string ip,
+			string connectionId = null, bool? mappingApplied = null)
+		{
+			Write("C->S", wire, logical, body, isLogin: true, ip, unhandled: true, connectionId: connectionId, mappingApplied: mappingApplied);
 		}
 
 		/// <summary>
@@ -102,9 +155,10 @@ namespace AgentServer.Network
 		/// (ClientConnection.EncryptPacket: ProtocolDump.Tx(logicalOp, wireOp, ...)): the logical
 		/// value the serializer emitted first, then the wire value after Profile.Tx.Resolve.
 		/// </summary>
-		public static void Tx(ushort logical, ushort wire, byte[] body, bool isLogin)
+		public static void Tx(ushort logical, ushort wire, byte[] body, bool isLogin,
+			string connectionId = null, bool? mappingApplied = null)
 		{
-			Write("S->C", wire, logical, body, isLogin, "", unhandled: false);
+			Write("S->C", wire, logical, body, isLogin, "", unhandled: false, connectionId: connectionId, mappingApplied: mappingApplied);
 		}
 
 		internal static bool IsLiveSpam(ushort rawWire, ushort logical)
@@ -171,7 +225,8 @@ namespace AgentServer.Network
 			return File.Exists(Full(VerboseMarkerRelative));
 		}
 
-		private static void Write(string dir, ushort wire, ushort logical, byte[] body, bool isLogin, string ip, bool unhandled)
+		private static void Write(string dir, ushort wire, ushort logical, byte[] body, bool isLogin, string ip, bool unhandled,
+			string connectionId, bool? mappingApplied)
 		{
 			if (!Conf.ProtocolDebug)
 			{
@@ -204,10 +259,16 @@ namespace AgentServer.Network
 					// their own bases and are not overridden by it.
 					flag = string.IsNullOrEmpty(flag) ? "ALIAS_CLIENT_LOGIN_TIMEOUT_REPORT" : flag + "+ALIAS_CLIENT_LOGIN_TIMEOUT_REPORT";
 				}
-				string mappingApplied = wire != logical ? "yes" : "no";
+				// The resolver's own decision, supplied by the caller. Deliberately never re-derived
+				// from wire vs logical: an approved identity pair changes no number yet is a mapping
+				// that was applied, and an unapproved pair can coincide by accident. A caller that
+				// cannot say leaves the column at the "not recorded" token.
+				string mapping = mappingApplied == null ? NotRecorded : (mappingApplied.Value ? "yes" : "no");
 				string now = DateTime.Now.ToString("HH:mm:ss.fff");
+				string nowUtc = TimestampUtc(DateTime.UtcNow);
+				string connection = string.IsNullOrEmpty(connectionId) ? NotRecorded : connectionId;
 				string tsv = string.Format(
-					"{0}\t{1}\t{2}\t{3}\t{4}\t{5}\t{6}\t{7}\t{8}\t{9}\t{10}\t{11}\t{12}\t{13}\t{14}\t{15}\t{16}\t{17}",
+					"{0}\t{1}\t{2}\t{3}\t{4}\t{5}\t{6}\t{7}\t{8}\t{9}\t{10}\t{11}\t{12}\t{13}\t{14}\t{15}\t{16}\t{17}\t{18}\t{19}",
 					now,
 					dir,
 					phase,
@@ -217,7 +278,7 @@ namespace AgentServer.Network
 					logical,
 					logicalName.Name,
 					logicalName.Evidence,
-					mappingApplied,
+					mapping,
 					Scope,
 					len,
 					captured,
@@ -225,9 +286,11 @@ namespace AgentServer.Network
 					flag,
 					ip,
 					inner,
-					hex);
+					hex,
+					nowUtc,
+					connection);
 				string seen = string.Format(
-					"{0}\t{1}\t{2}\t{3}\t{4}\t{5}\t{6}\t{7}\t{8}\t{9}\t{10}",
+					"{0}\t{1}\t{2}\t{3}\t{4}\t{5}\t{6}\t{7}\t{8}\t{9}\t{10}\t{11}\t{12}",
 					now,
 					dir,
 					wire,
@@ -236,16 +299,18 @@ namespace AgentServer.Network
 					logical,
 					logicalName.Name,
 					logicalName.Evidence,
-					mappingApplied,
+					mapping,
 					len,
-					flag);
+					flag,
+					nowUtc,
+					connection);
 				string human = string.Format(
 					"{0}  {1}  TCP  raw={2} (0x{2:X})  logical={3} (0x{3:X})  map={4}  scope={5}  {6}[{7}]  {8}[{9}]  pkt={10}  cap={11}  trunc={12}{13}{14}\r\n             inner_raw_unresolved={15}\r\n             {16}\r\n",
 					now,
 					dir,
 					wire,
 					logical,
-					mappingApplied,
+					mapping,
 					Scope,
 					rawName.Name,
 					rawName.Evidence,
@@ -264,9 +329,12 @@ namespace AgentServer.Network
 					string tsvPath = Full(TsvRelative);
 					AddBounded(tsvPath, TsvHeader, tsv);
 					string seenPath = Full(SeenRelative);
-					// Dedup key carries direction + both bases: the legacy raw-only key made the
-					// S->C row of a wire number already seen as C->S invisible (B-14).
-					bool newKey = SeenKeys.Add(dir + "\t" + wire + "\t" + logical);
+					// Dedup key carries direction + both bases + the connection, so a packet seen on a
+					// second connection is still recorded (the legacy raw-only key hid the S->C row of
+					// a wire first seen C->S, B-14; a connection-blind key would hide the same wire
+					// from every later client). The timestamp is deliberately NOT part of the key:
+					// it varies per row and would make dedup a no-op.
+					bool newKey = SeenKeys.Add(dir + "\t" + wire + "\t" + logical + "\t" + connection);
 					if (newKey)
 					{
 						AddBounded(seenPath, SeenHeader, seen);
@@ -286,9 +354,10 @@ namespace AgentServer.Network
 		}
 
 		/// <summary>
-		/// Append one line with bounded growth: the schema header is written (or a pre-v2 file is
-		/// rolled aside once), and every ~cap/8 bytes of appended text the file is size-checked and
-		/// rotated into numbered backups when it passes Conf.ProtocolDumpMaxFileBytes.
+		/// Append one line with bounded growth: the schema header is written (or a file whose header
+		/// is not the current schema is rolled aside once, never rewritten in place), and every
+		/// ~cap/8 bytes of appended text the file is size-checked and rotated into numbered backups
+		/// when it passes Conf.ProtocolDumpMaxFileBytes.
 		/// </summary>
 		private static void AddBounded(string path, string header, string line)
 		{
