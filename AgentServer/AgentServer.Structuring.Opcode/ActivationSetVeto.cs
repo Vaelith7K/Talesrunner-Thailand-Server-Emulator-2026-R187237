@@ -17,6 +17,12 @@ namespace AgentServer.Structuring.Opcode
 		SetIntegrity,
 		/// <summary>An output is also an input inside this exact proposal (ADR-12-1 chain rule).</summary>
 		ChainRisk,
+		/// <summary>9E: a member carries no explicit ActivationPermission. Never emitted by the veto.</summary>
+		Permission,
+		/// <summary>9E: operator authorization is missing or not bound to this exact snapshot. Never emitted by the veto.</summary>
+		Authorization,
+		/// <summary>9E: a constructed resolver's effective map is not the proposal's translations. Never emitted by the veto.</summary>
+		Construction,
 	}
 
 	/// <summary>One stable, categorized reason, with the exact pairs it is about.</summary>

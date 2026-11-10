@@ -955,6 +955,8 @@
     <Compile Include="AgentServer.Structuring.Opcode\ProtocolDomainValidator.cs" />
     <Compile Include="AgentServer.Structuring.Opcode\ActivationCandidateSet.cs" />
     <Compile Include="AgentServer.Structuring.Opcode\ActivationSetVeto.cs" />
+    <Compile Include="AgentServer.Structuring.Opcode\OperatorActivationAuthorization.cs" />
+    <Compile Include="AgentServer.Structuring.Opcode\ActivationFactory.cs" />
     <Compile Include="AgentServer.Structuring.Opcode\LoginPathRegister.cs" />
     <Compile Include="AgentServer.Structuring.Opcode\ProtocolProfile.cs" />
     <Compile Include="AgentServer.Structuring.Opcode\R187237OpcodeTable.cs" />
