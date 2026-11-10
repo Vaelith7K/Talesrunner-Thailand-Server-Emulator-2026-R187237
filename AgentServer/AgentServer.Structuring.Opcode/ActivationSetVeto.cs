@@ -271,10 +271,12 @@ namespace AgentServer.Structuring.Opcode
 				}
 
 				AdmissionDecision decision;
-				if (!byIdentity.TryGetValue(ActivationCandidateSet.MemberIdentity(d), out decision))
+				if (!byIdentity.TryGetValue(ActivationCandidateSet.MemberIdentity(d), out decision)
+					|| !ActivationCandidateSet.SameMember(d, decision.Descriptor))
 				{
 					findings.Add(new ActivationSetFinding(ActivationFindingCategory.Evidence, MemberNotAdmitted,
-						string.Format("{0}->{1} has no admission decision in the supplied ledger, so its evidence is unknown", pair.Key, pair.Value),
+						string.Format("{0}->{1} has no admission decision in the supplied ledger, so its evidence is unknown; member={2}",
+							pair.Key, pair.Value, ActivationCandidateSet.MemberIdentity(d)),
 						new[] { pair }));
 					continue;
 				}

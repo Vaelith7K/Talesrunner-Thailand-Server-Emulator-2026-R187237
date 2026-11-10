@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
@@ -126,27 +127,58 @@ namespace AgentServer.Structuring.Opcode
 		/// </summary>
 		public static string MemberIdentity(ProtocolMappingDescriptor d)
 		{
-			return string.Join("|", new[]
+			using (var bytes = new MemoryStream())
+			using (var writer = new BinaryWriter(bytes))
 			{
-				d.Process, d.Namespace, ((int)d.Direction).ToString(), d.RawWire.ToString(), d.Logical.ToString(),
-				d.PacketName, d.EvidenceRef, ((int)d.Evidence).ToString(), ((int)d.Body).ToString(),
-				((int)d.Collision).ToString(), d.ActivationPermission ? "1" : "0"
-			});
+				WriteText(writer, d.Process);
+				WriteText(writer, d.Namespace);
+				writer.Write((int)d.Direction);
+				writer.Write(d.RawWire);
+				writer.Write(d.Logical);
+				WriteText(writer, d.PacketName);
+				WriteText(writer, d.EvidenceRef);
+				writer.Write((int)d.Evidence);
+				writer.Write((int)d.Body);
+				writer.Write((int)d.Collision);
+				writer.Write(d.ActivationPermission);
+				return "descriptor-v2:" + Convert.ToBase64String(bytes.ToArray());
+			}
+		}
+
+		internal static bool SameMember(ProtocolMappingDescriptor a, ProtocolMappingDescriptor b)
+		{
+			return string.Equals(a.Process, b.Process, StringComparison.Ordinal)
+				&& string.Equals(a.Namespace, b.Namespace, StringComparison.Ordinal)
+				&& a.Direction == b.Direction && a.RawWire == b.RawWire && a.Logical == b.Logical
+				&& string.Equals(a.PacketName, b.PacketName, StringComparison.Ordinal)
+				&& string.Equals(a.EvidenceRef, b.EvidenceRef, StringComparison.Ordinal)
+				&& a.Evidence == b.Evidence && a.Body == b.Body && a.Collision == b.Collision
+				&& a.ActivationPermission == b.ActivationPermission;
+		}
+
+		private static void WriteText(BinaryWriter writer, string value)
+		{
+			writer.Write(value == null ? -1 : value.Length);
+			if (value == null) return;
+			// Raw UTF-16 code units preserve even unpaired surrogates without encoder replacement.
+			foreach (char c in value) writer.Write((ushort)c);
 		}
 
 		private static string ComputeDigest(ActivationCandidateSet set)
 		{
-			var text = new StringBuilder();
-			text.Append("scope=").Append(set.Process).Append('|').Append(set.Namespace).Append('|')
-				.Append((int)set.Direction).Append('|').Append(set.ScopeNamespaceId ?? "(unregistered)").Append('\n');
-			text.Append("provenance=").Append(set.Provenance).Append('\n');
-			for (int i = 0; i < set.Proposed.Count; i++)
-			{
-				text.Append("member[").Append(i).Append("]=").Append(MemberIdentity(set.Proposed[i])).Append('\n');
-			}
+			using (var bytes = new MemoryStream())
+			using (var writer = new BinaryWriter(bytes))
 			using (SHA256 sha = SHA256.Create())
 			{
-				byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(text.ToString()));
+				WriteText(writer, "activation-candidate-set-v2");
+				WriteText(writer, set.Process);
+				WriteText(writer, set.Namespace);
+				writer.Write((int)set.Direction);
+				WriteText(writer, set.ScopeNamespaceId);
+				WriteText(writer, set.Provenance);
+				writer.Write(set.Proposed.Count);
+				foreach (ProtocolMappingDescriptor d in set.Proposed) WriteText(writer, MemberIdentity(d));
+				byte[] hash = sha.ComputeHash(bytes.ToArray());
 				var hex = new StringBuilder(hash.Length * 2);
 				foreach (byte b in hash) hex.Append(b.ToString("x2"));
 				return hex.ToString();
