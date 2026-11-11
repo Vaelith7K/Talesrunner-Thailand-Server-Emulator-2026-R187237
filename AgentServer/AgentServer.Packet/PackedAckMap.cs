@@ -13,13 +13,15 @@ using Serilog;
 namespace AgentServer.Packet
 {
 	/// <summary>
-		/// Lobby REQs with no dedicated handler (empty ACK stubs).
-		/// Only _REQ→_ACK pairs that exist in tools/trgame_NATIVE_OPCODE_TABLE.csv.
-		/// Stub body is N ints + last; dbgtrace Remain/Overpop is the layout source.
+	/// Lobby REQs with no dedicated handler (empty ACK stubs).
+	/// Only _REQ→_ACK pairs that exist in tools/trgame_NATIVE_OPCODE_TABLE.csv.
+	/// Stub body is N ints + last; dbgtrace Remain/Overpop is the layout source.
+	/// Every key and every comparison here is a logical opcode ((ushort)Opcodes.*),
+	/// so callers must pass the value AFTER Profile.Rx.Resolve, never the client wire.
 	/// </summary>
 	public static class PackedAckMap
 	{
-		private static readonly Dictionary<ushort, ushort> ReqWireToAckWire = new Dictionary<ushort, ushort>
+		private static readonly Dictionary<ushort, ushort> ReqOpcodeToAckOpcode = new Dictionary<ushort, ushort>
 		{
 			{ (ushort)Opcodes.eServer_MESSAGE_GET_FRIEND_ADD_COUNT_REQ, (ushort)Opcodes.eServer_MESSAGE_GET_FRIEND_ADD_COUNT_ACK },
 			{ (ushort)Opcodes.eServer_FASHION_COORDI_KING_BOOKMARK_REQ, (ushort)Opcodes.eServer_FASHION_COORDI_KING_BOOKMARK_ACK },
@@ -35,7 +37,7 @@ namespace AgentServer.Packet
 			{ (ushort)Opcodes.eServer_SELECT_SHOP_TRADE_INFO_REQ, (ushort)Opcodes.eServer_SELECT_SHOP_TRADE_INFO_ACK },
 			{ (ushort)Opcodes.eServer_SELECT_SHOP_USER_INFO_REQ, (ushort)Opcodes.eServer_SELECT_SHOP_USER_INFO_ACK },
 			{ (ushort)Opcodes.eServer_STAT_SYSTEM_MYINFO_REQ, (ushort)Opcodes.eServer_STAT_SYSTEM_MYINFO_ACK },
-			// StatSystem save/set (native table wires).
+			// StatSystem save/set (native table pairs).
 			{ (ushort)Opcodes.eServer_STAT_SYSTEM_SAVE_PAGE_REQ, (ushort)Opcodes.eServer_STAT_SYSTEM_SAVE_PAGE_ACK },
 			{ (ushort)Opcodes.eServer_STAT_SYSTEM_SET_PAGENUM_REQ, (ushort)Opcodes.eServer_STAT_SYSTEM_SET_PAGENUM_ACK },
 			{ (ushort)Opcodes.eServer_STAT_SYSTEM_SAVE_TITLE_REQ, (ushort)Opcodes.eServer_STAT_SYSTEM_SAVE_TITLE_ACK },
@@ -50,7 +52,7 @@ namespace AgentServer.Packet
 
 		// Default stub is two ints (size 11 Remain 1). 19:23 dbgtrace:
 		// Overpop 10 11 4 = need a third int; Remain 5 size 11 = one int only.
-		private static readonly Dictionary<ushort, int> AckWireIntCount = new Dictionary<ushort, int>
+		private static readonly Dictionary<ushort, int> AckOpcodeIntCount = new Dictionary<ushort, int>
 		{
 			{ (ushort)Opcodes.eServer_FASHION_COORDI_KING_TOP3RANK_ACK, 3 },
 			{ (ushort)Opcodes.eServer_STORAGE_USER_COUNT_ACK, 3 },
@@ -69,15 +71,15 @@ namespace AgentServer.Packet
 			{ (ushort)Opcodes.eServer_CUSTOM_PACKAGE_DATA_ACK, 1 },
 		};
 
-		public static bool TrySendEmptyAck(ClientConnection client, ushort wire, PacketReader reader, byte last)
+		public static bool TrySendEmptyAck(ClientConnection client, ushort opcode, PacketReader reader, byte last)
 		{
-			if (wire == (ushort)Opcodes.eServer_STAT_SYSTEM_MYINFO_REQ)
+			if (opcode == (ushort)Opcodes.eServer_STAT_SYSTEM_MYINFO_REQ)
 			{
 				StatSystemSp.SendMyInfo(client, last);
 				return true;
 			}
 			// StatSystem SET_PAGENUM — third int is payPageResult (0=OK), NOT Hold SP.
-			if (wire == (ushort)Opcodes.eServer_STAT_SYSTEM_SET_PAGENUM_REQ)
+			if (opcode == (ushort)Opcodes.eServer_STAT_SYSTEM_SET_PAGENUM_REQ)
 			{
 				int page = 0;
 				if (reader.Remaining >= 4)
@@ -116,7 +118,7 @@ namespace AgentServer.Packet
 				return true;
 			}
 			// R186632 SAVE_PAGE: page, node count, (attribute id, level) pairs, remaining SP, selected flag.
-			if (wire == (ushort)Opcodes.eServer_STAT_SYSTEM_SAVE_PAGE_REQ)
+			if (opcode == (ushort)Opcodes.eServer_STAT_SYSTEM_SAVE_PAGE_REQ)
 			{
 				try
 				{
@@ -153,7 +155,7 @@ namespace AgentServer.Packet
 				return true;
 			}
 			// R186632 sends visible page ids 1..10; page 0 title rows from older packets remain readable.
-			if (wire == (ushort)Opcodes.eServer_STAT_SYSTEM_SAVE_TITLE_REQ)
+			if (opcode == (ushort)Opcodes.eServer_STAT_SYSTEM_SAVE_TITLE_REQ)
 			{
 				int page = 0;
 				string title = string.Empty;
@@ -200,24 +202,25 @@ namespace AgentServer.Packet
 				client.SendAsync(new StatSystemSaveTitleAck(page, title, last));
 				return true;
 			}
-			if (wire == (ushort)Opcodes.eServer_CASH_POINT_REQ && client.CurrentAccount != null)
+			if (opcode == (ushort)Opcodes.eServer_CASH_POINT_REQ && client.CurrentAccount != null)
 			{
 				client.SendAsync(new CashPointAck(client.CurrentAccount, last));
 				return true;
 			}
-			if (wire == (ushort)Opcodes.eServer_STORAGE_USER_COUNT_REQ)
+			if (opcode == (ushort)Opcodes.eServer_STORAGE_USER_COUNT_REQ)
 			{
 				// STORAGE_USER_COUNT_REQ → real keeping/max counts (not zero stub).
 				client.SendAsync(new StorageUserCountAck(client.CurrentAccount, last));
 				return true;
 			}
-			if (wire == (ushort)Opcodes.eServer_DOM_INFO_REQ)
+			if (opcode == (ushort)Opcodes.eServer_DOM_INFO_REQ)
 			{
-				// 885 = DOM_INFO_REQ → 1562. Live empty ACK was 48 bytes; size 6 Overpops +4.
+				// DOM_INFO_REQ is logical 915 (R187237 raw 983), its ACK logical 425.
+				// Live empty ACK was 48 bytes; size 6 Overpops +4.
 				client.SendAsync(new PackedEmptyAck((ushort)Opcodes.eServer_DOM_INFO_ACK, last, 11, writeLast: false, extraBytes: 2));
 				return true;
 			}
-			if (wire == (ushort)Opcodes.eServer_ENTRY_SYSTEM_PERIOD_SCHEDULE_REQ)
+			if (opcode == (ushort)Opcodes.eServer_ENTRY_SYSTEM_PERIOD_SCHEDULE_REQ)
 			{
 				int period = 0;
 				if (reader.Remaining >= 4)
@@ -237,7 +240,7 @@ namespace AgentServer.Packet
 				client.SendAsync(new PackedEntrySystemPeriodNotify(period, open, close, last));
 				return true;
 			}
-			if (wire == (ushort)Opcodes.eServer_ENTRY_SYSTEM_SHOP_SCHEDULE_REQ)
+			if (opcode == (ushort)Opcodes.eServer_ENTRY_SYSTEM_SHOP_SCHEDULE_REQ)
 			{
 				int shopNum = 0;
 				if (reader.Remaining >= 4)
@@ -248,13 +251,13 @@ namespace AgentServer.Packet
 				client.SendAsync(new Packed1481Ack(shopNum, last));
 				return true;
 			}
-			if (wire == (ushort)Opcodes.eServer_NEW_ATTENDANCE_RECV_REWARD_REQ)
+			if (opcode == (ushort)Opcodes.eServer_NEW_ATTENDANCE_RECV_REWARD_REQ)
 			{
 				// REQ CE-00-<reward type>-<last>; grant and persist before success ACK.
 				AttendanceHandle.Handle_NewAttendanceReward(client, reader, last);
 				return true;
 			}
-			if (!ReqWireToAckWire.TryGetValue(wire, out ushort ack))
+			if (!ReqOpcodeToAckOpcode.TryGetValue(opcode, out ushort ack))
 			{
 				return false;
 			}
@@ -264,7 +267,7 @@ namespace AgentServer.Packet
 				return true;
 			}
 			int ints = 2;
-			if (AckWireIntCount.TryGetValue(ack, out int n))
+			if (AckOpcodeIntCount.TryGetValue(ack, out int n))
 			{
 				ints = n;
 			}

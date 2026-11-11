@@ -506,10 +506,10 @@ internal static class LiveMsgActivationPacketAcceptance
 		string defaultBranch = defaultAt > 0 ? dispatch.Substring(defaultAt) : dispatch;
 		int logOutAt = defaultBranch.IndexOf("case Opcodes.eServer_LOG_OUT_REQ:", StringComparison.Ordinal);
 		defaultBranch = logOutAt > 0 ? defaultBranch.Substring(0, logOutAt) : defaultBranch;
-		Check(defaultBranch.Contains("PackedAckMap.TrySendEmptyAck(this, wire")
+		Check(defaultBranch.Contains("PackedAckMap.TrySendEmptyAck(this, num")
 			&& defaultBranch.Contains("LobbyUnhandledHandle.TryHandle(this, num")
 			&& defaultBranch.Contains("if (!CurrentAccount.isLogin)") && defaultBranch.Contains("DDOS_Filter(IP, 2)"),
-			"case 15 / 2.5 an admitted-but-unknown number lands in default: which mixes bases (empty-ACK on raw, lobby shim on logical) and charges the IP a DDOS strike");
+			"case 15 / 2.5 an admitted-but-unknown number lands in default:, where both catch-all shims now see the resolved opcode (basis fixed in Increment 11) and the dispatcher still charges the IP a DDOS strike pre-login");
 
 		// The guard's whole body is a log line and a return: a drop, not a delay, and not a ban either.
 		string[] lines = ConnLines();

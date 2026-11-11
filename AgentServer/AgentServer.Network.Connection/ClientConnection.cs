@@ -1820,7 +1820,7 @@ namespace AgentServer.Network.Connections
 					EACServer.OnReceivedEACMessage(this, packetReader);
 					break;
 				default:
-					if (PackedAckMap.TrySendEmptyAck(this, wire, packetReader, b))
+					if (PackedAckMap.TrySendEmptyAck(this, num, packetReader, b))
 					{
 						break;
 					}
