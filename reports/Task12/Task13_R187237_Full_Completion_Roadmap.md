@@ -104,7 +104,7 @@ Each row is one commit pair at most (implementation, then report), per PART 6/PA
 | Inc | Workstream | Objective | Depends on | Class | Exit test |
 |---|---|---|---|---|---|
 | **10** | W1 + W2 + W3 analysis | Trace 1761 end to end; build the dormancy-preserving acceptance suite for the LIVE_MSG candidate; produce the owner decision packet; settle BLK-2 and the filter-only alternative | — | READY (no production source change is in scope) | `bash tools/run_increment10_acceptance.sh` green; mutation controls red; 20 inherited runners green |
-| **11** | W4 | Make the `default:`-branch shims agree on one numeric basis without changing any observable behaviour while the gates are closed | 10 | READY | new basis suite green + mutation controls red; every shipped `PackedEmptyAck`/shim call site proven identical under `wire == num`; 21 runners green |
+| **11** | W4 | Make the `default:`-branch shims agree on one numeric basis without changing any observable behaviour while the gates are closed | 10 | READY — **delivered `424b4e5` + `bb8e045`** | new basis suite green + mutation controls red; every shipped `PackedEmptyAck`/shim call site proven identical under `wire == num`; 21 runners green — **met: 76 checks, 18 controls, Increment 10's 76+10 re-run, 20 inherited runners, Release 0 errors** |
 | **12** | W6 + W5 | Operator-facing surface truth: window title still says the wrong client build (`AgentServer/AgentServer/Form1.cs:614-615`), `SocketTimeoutCheck()` is an empty method that is still called (`:607`, `:695-697`); plus any stale R186632 comment that has been used as evidence (e.g. `AgentServer/AgentServer.Packet/LobbyHandle.cs:183-188`, BLK-6) | 11 | READY | build + suites green; no behavioural change provable by diff review; citation audit green |
 | **13** | W3 | Turn BLK-4's 82 misdispatch rows into a maintained hazard register (generated, not hand-typed) so an activation decision can be made per-number instead of globally | 10 | READY | generator + acceptance suite; census reproducible from `Opcodes.cs` and the manifest |
 | **14** | W7 | Close TX bodies for 1555→71, 71, 815→377 **when** runbook scenarios S1/S3 land | owner capture | EVIDENCE-BLOCKED | intake classifies at CaptureConfirmed with `mapping_applied` recorded, then per-mapping governance |
@@ -118,11 +118,21 @@ campaign keeps shipping real source improvements while W1, W7 and W9 wait.
 
 **Delivery status.** Increment 10 is delivered: implementation commit `36ead4f` (acceptance suite +
 runner + mutation controls, 76 checks green, 10/10 controls red-as-required, 20/20 inherited runners
-green), report commit next on `master`. Its exit test was met in full and nothing in it changed shipped
+green), report commit `ccbc80e`. Its exit test was met in full and nothing in it changed shipped
 behaviour, so W1/W2 remain exactly where they were and the LIVE_MSG decision is now a signed paper
-question rather than an open investigation. Increments 11 and 13 are both READY and unblocked; Increment
-11 is the next one executed because it removes a defect that would otherwise fire the instant D-1 is
-approved.
+question rather than an open investigation. Its implementation/test split across `36ead4f`/`ccbc80e` is
+recorded in `reports/Task12/Task13_R187237_Implementation_Log.md`.
+
+Increment 11 is delivered too, and it is the first production source change of this campaign:
+implementation commits `424b4e5` plus `bb8e045` (a one-line doc correction after the first verification
+pass) — `ClientConnection.cs:1823` now passes the **resolved** number into
+`PackedAckMap.TrySendEmptyAck`, so the two `default:` shims share one basis; the shim's own maps,
+parameter and two false class-doc comments now state that basis; 76 new checks plus 18 mutation
+controls green, the Increment 10 suite and its 10 controls re-run green against the changed branch, all
+20 inherited runners green, Release 0 errors. Behaviour today is unchanged and proven unchanged
+(gates closed ⇒ `wire == num`), which is exactly what the row's exit test asked for. Increments 12 and
+13 are both READY and unblocked; 12 is next (operator-facing surface truth, BLK-6 residue), 13 can run
+in parallel and now starts with five concrete hazard rows instead of an empty register.
 
 ---
 
@@ -193,6 +203,20 @@ Found while executing TASK 13 PART 2.1/2.4/2.5. They narrow claims; none of them
    client-side semantics have been established for. Cadence inside one attempt: `t`, `t+1.39 s`,
    `t+10 s`; `connection_id` is empty on all 159 v1 intercept rows, so these timestamps cannot be
    converted into a connection lifetime and no disconnect duration is claimed from them.
+6. **The Restoration Report's "mixed basis" suspicion was right, and it was worse than a stale
+   comment.** Found and repaired while executing Increment 11: `ClientConnection.cs:1823` handed the
+   **raw wire** to `PackedAckMap.TrySendEmptyAck` while `:1827` handed the **resolved** number to
+   `LobbyUnhandledHandle.TryHandle`, and every key of the former is a logical opcode (50/50 against the
+   manifest, 0/50 equal to their own raw column). Because both gates are closed the two numbers
+   coincide, so nothing observable changed today — but activating any RX pair would have silently
+   switched 20 lobby requests off the ACK path, 7 of them into a lobby stub that only logs "ignored".
+   The alternative reading of the defect — re-key the map onto raw numbers — is refused by the shipped
+   TX chain guard for exactly 5 of the 24 pairs. Recorded as **SOURCE_VERIFIED, fixed in `424b4e5`
+   (+ the doc correction `bb8e045`)**,
+   with those 5 pairs handed to BLK-4's hazard register and the two sites whose semantics no evidence
+   names preserved as **BLK-14** (the dead `wire == 690` fork at `ClientConnection.cs:1584`) and
+   **BLK-15** (12 of the 21 `LobbyUnhandledHandle` numeric labels name no opcode for this client).
+   Neither was guessed at; both are pinned by assertions, so a later "cleanup" has to be a decision.
 
 ---
 

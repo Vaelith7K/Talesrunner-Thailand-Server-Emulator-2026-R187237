@@ -158,3 +158,99 @@ keys are all `(ushort)Opcodes.*` logical values, while `:1827` passes `num` into
 this is real source work that needs no owner decision. It must not be done by adding raw-number `case`
 labels, and where a shim's packet semantics are unknown the existing behaviour is preserved and the
 blocker recorded.
+
+---
+
+## Increment 11 — numeric basis of the dispatcher's `default:` branch (W4)
+
+Full report: `reports/Task12/Task13/Task13_Increment11_Report.md`.
+
+**Objective.** PART 3.1 asked for the mixed raw/logical-basis functions to be proved, judged and — only
+where the evidence supports it — repaired, without blindly rewriting the shims and without inventing
+packet semantics. Concretely: make `PackedAckMap.TrySendEmptyAck` and `LobbyUnhandledHandle.TryHandle`
+see one basis, and prove which basis each is actually written against.
+
+**Verified source baseline.** `ccbc80e` (*Task 13: open the full-completion roadmap and deliver
+Increment 10*). Re-read before editing: the resolve-once boundary
+([:433-436](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Network.Connection/ClientConnection.cs#L433)),
+the guard on the resolved number
+([:460](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Network.Connection/ClientConnection.cs#L460)),
+the two dispatcher switches (`:482`, `:493`), the TX boundary
+(`:254`/`:256`), both gates `false` (`Conf.cs:210`, `:219`) and both approval lists empty
+(`R187237OpcodeTable.cs:768`, `:773`).
+
+**Root cause.** SOURCE_VERIFIED. `default:` passed the **raw** wire to the empty-ACK shim and the
+**resolved** number to the lobby shim one line apart (`ClientConnection.cs:1823` vs `:1827`). The
+shim's own domain decides which was intended: all 50 `Opcodes` members it cites resolve to the manifest
+**Logical** column (50/50) and none to their own **Raw** (0/50); its outputs are TX inputs, because
+`PackedEmptyAck.cs:22` stamps the selected number into the header and `EncryptPacket` resolves it.
+Re-keying the map onto raw values is refused by the shipped code itself: for 5 of the 24 pairs the ACK
+raw is another row's logical, which is precisely what the TX chain guard
+(`OpcodeTxResolver.cs:58-66`) throws on.
+
+**Actual implementation.** Three shipped files, no new type, no new gate.
+`:1823` argument `wire` → `num` (one token; the file stays 1940 lines);
+`ReqWireToAckWire`→`ReqOpcodeToAckOpcode`, `AckWireIntCount`→`AckOpcodeIntCount`, parameter
+`wire`→`opcode` and its 10 comparisons, the DOM_INFO comment corrected to the manifest's own numbers;
+the two false class-doc claims (PackedAckMap "wires", LobbyUnhandledHandle "Thai wire opcodes")
+replaced by the measurement. No `case` label was added, removed or renumbered in either shim, and the
+two defects whose semantics are unknown were preserved.
+
+**Exact files changed.** Modified: `ClientConnection.cs` (1 line), `PackedAckMap.cs`,
+`LobbyUnhandledHandle.cs` (doc only), `tools/tests/LiveMsgActivationPacketAcceptance.cs` (`case 15/2.5`
+expectation follows the fixed basis). Added: `tools/tests/DispatchBasisAcceptance.cs`,
+`tools/run_increment11_acceptance.sh`, `tools/run_increment11_mutation_controls.sh`.
+
+**Tests added.** 76 checks in sections A–H: the basis census inside `HandleReceived` (windowed to the
+traced path, so unrelated `int num` locals at `:118`/`:406` and a log string containing the word "wire"
+cannot be counted); the `default:` branch now agreeing, pinned as "the file contains exactly the 2
+pre-existing numeric case labels"; every surviving raw-basis line classified with the 8192 bound proven
+basis-indistinguishable; the shim's logical domain 50/50; the TX proof that rules out re-keying;
+neutrality today plus the quantified divergence after activation (20/20 miss→hit, 0 wrong-entry,
+7 swallowed, 6 identity no-ops); the 21 lobby labels bucketed 9/1/1/10 and preserved; dormancy.
+
+**Test results.** `bash tools/run_increment11_acceptance.sh` exit 0 (76/76);
+`bash tools/run_increment11_mutation_controls.sh` exit 0 (18/18 controls red-as-required, mirror
+baseline green, all shipped paths re-hashed unchanged); `bash tools/run_increment10_acceptance.sh`
+exit 0 (76/76) and `bash tools/run_increment10_mutation_controls.sh` exit 0 (10/10) — both re-run
+because they read the same branch; `bash tools/run_increment9j_regression_table.sh` exit 0, "all 20
+regression runners passed".
+
+**Build results.** `MSBuild.exe TR_SERVER.sln -p:Configuration=Release` exit 0, 0 errors, 45 pre-existing
+warning lines (`: error` matches: 0); `bin/AgentServer.exe` and the other five outputs rebuilt. Run
+twice — once after the basis fix, once after `bb8e045` — same result.
+
+**Commit hash.** Implementation `424b4e5` (7 files, +826/−26) and `bb8e045` (1 file, 1 line — the lobby
+shim's doc corrected from "9 labels shadowed" to the measured 7, written after the first verification
+pass and re-verified against); report commit follows, `reports/` only. Inline identity, exact paths
+staged, no push.
+
+**Remaining blockers.** New **BLK-14** (EVIDENCE-BLOCKED): the `wire == 690` capybara fork inside
+`case Opcodes.eServer_ARCHIVES_GET_USERINFO_REQ:` (`ClientConnection.cs:1584`, that case being raw 988 →
+logical 1182) is unreachable on either basis — 690 is not a manifest raw, not a manifest logical and
+not an enum value — and which R187237 request means "capybara shop user info" is established nowhere in
+this tree; preserved verbatim. New **BLK-15** (EVIDENCE-BLOCKED): 12 of the 21 `LobbyUnhandledHandle`
+numeric labels name no opcode for this client — 10 nothing on either basis (379, 1266, 1356, 2208,
+2209, 2228, 2285, 2486, 2488, 2490), `1368` is a manifest **raw** whose logical is 987 and goes dead
+when that pair activates, `2039` is `eServer_RX_1077` with no manifest row at all. BLK-1…BLK-13 keep
+their inherited ids and meanings; BLK-4 gains 5 concrete per-number entries from E04.
+
+**Claimed evidence classes for Increment 11.**
+
+* *Source implementation* — CONFIRMED: three shipped files changed, reviewed line by line, one
+  behavioural token.
+* *Synthetic test verification* — CONFIRMED: 76 checks green and 18 controls that each break exactly
+  one shipped fact and turn the suite red; the neutrality claim (F01–F06) is measured through the real
+  shipped resolver and the real profile factory, not asserted.
+* *Build verification* — CONFIRMED: Release, 0 errors.
+* *Actual Client runtime verification* — **NOT performed and NOT claimed.** No client, server, socket,
+  login or packet was involved. Nothing here demonstrates that an R187237 client is answered correctly;
+  it demonstrates which numeric basis the shipped code is written against, that the two shims now share
+  it, and that no behaviour observable today changed.
+
+**Next executable increment.** Increment 12 (READY, W6 + W5): the operator-facing surface — the window
+title still advertises `R186632` (`Form1.cs:614-615`), `SocketTimeoutCheck()` is an empty method that is
+still called (`:607`, `:695-697`), plus BLK-6's stale R186632 comment cited as evidence
+(`LobbyHandle.cs:183-188`). Increment 13 (READY, W3, the BLK-4 hazard register) may run in parallel and
+now has five concrete first rows. D-1 remains the owner's alone — this increment deliberately made
+activating it safer rather than activating it.
