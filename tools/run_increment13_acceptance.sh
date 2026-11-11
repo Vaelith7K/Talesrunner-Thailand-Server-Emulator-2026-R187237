@@ -35,7 +35,10 @@ REGEN2="${TEMP:-/tmp}/increment13_register_reproduced2.tsv"
 node tools/gen_misdispatch_hazard_register.js "$REGEN" >/dev/null
 node tools/gen_misdispatch_hazard_register.js "$REGEN2" >/dev/null
 if cmp -s "$REGEN" "$REGEN2" && cmp -s "$REGEN" "$TSV"; then
-  echo "reproducible: $(grep -c -v '^#' "$TSV") data rows in $(grep -ac '^' "$TSV") lines, identical across two runs and to the shipped register"
+  TOTAL=$(grep -ac '^' "$TSV")
+  NONCOMMENT=$(grep -c -v '^#' "$TSV")
+  # The first non-comment line is the column header, not a row; counting it as one overstates the register.
+  echo "reproducible: $((NONCOMMENT - 1)) data rows + 1 column header + $((TOTAL - NONCOMMENT)) comment lines = $TOTAL lines, identical across two runs and to the shipped register"
 else
   echo "NOT REPRODUCIBLE: the shipped register does not match a fresh run of the generator"
   diff <(cut -f1,5,8,24 "$TSV") <(cut -f1,5,8,24 "$REGEN") | head -20
