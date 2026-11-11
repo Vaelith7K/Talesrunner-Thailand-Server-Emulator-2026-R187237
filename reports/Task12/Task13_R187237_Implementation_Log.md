@@ -387,3 +387,160 @@ maintained hazard register, seeded with the 5 double-translation pairs from Incr
 than globally. D-1…D-4 and the capture-gated Increments 14–17 remain blocked on the owner and on evidence,
 not on implementation capacity. BLK-16 can be drained one row at a time alongside them, but only by
 producing the authority behind each claim — never by rewording it.
+
+---
+
+## Increment 13 — the BLK-4 misdispatch hazard register (W3)
+
+Full report: `reports/Task12/Task13/Task13_Increment13_Report.md`.
+
+**Objective.** Roadmap row 13: BLK-4 has been carried as a *count* — 82 R187237 client wires that, while the RX
+gate is closed, are also the numeric value of some unrelated cased `Opcodes` member, so a frame laid out for
+packet A runs packet B's handler. A count cannot be approved. The increment had to turn it into a maintained,
+generated register that answers, **per number**: which handler runs, where its case body sits, whether that body
+consumes the foreign frame, what happens to this number alone if RX were enabled, whether it is reachable before
+login today and after activation, whether `default:` would have answered it instead, and what evidence exists.
+Exit test — *generator + acceptance suite; census reproducible from `Opcodes.cs` and the manifest* — met in full.
+
+**Verified source baseline.** `add59c5` (*Task 13 Increment 12: deliver the operator-surface report…*). Re-read
+before writing a line: 757 named enum members / 754 distinct values, 735 manifest `Entry` rows = 101 identity +
+634 reshuffled, `ClientConnection.cs` 1940 lines with `switch ((Opcodes)num)` at `:482` and `:493` over 283 case
+labels and 283 distinct values, the pre-login guard at `:460` with 11 names, `PackedAckMap` 24 keys + 10 explicit
+tests = 26 distinct, `LobbyUnhandledHandle` 74 values from `switch (serverOp)`, `LoginPathRegister` 21 Rx
+descriptors — **none** for any of the 82. Gate state measured, not assumed: both gates `false` as compiled, both
+approval lists 0 entries, and `activationPermission: false` read from the shipped `Rx()`/`Tx()` helper bodies.
+The four untracked owner artifacts were untouched, as they still are.
+
+**Root cause.** SOURCE_VERIFIED, and unchanged in mechanism from BLK-4's original statement: one resolution site,
+`ClientConnection.cs:436` `num = Profile.Rx.Resolve(wire, out rxMappingApplied);`, runs before both switches, and
+with the gate closed the shipped resolver returns the wire unchanged, so `wire == num` and `:482` selects a
+handler by **numeric coincidence** rather than protocol identity. What is new is the precision around it: the
+pre-login guard at `:460` also tests `num`, i.e. the *unresolved* value while the gate is closed, so
+reachability is a property of the number **and of the gate state** — which is why the register carries
+`prelogin_off` and `prelogin_on` as two columns. And `default:` is not silence: 26 ack values + 74 lobby values
+are real behaviours, while `AckOpcodeIntCount` is keyed on ACK opcodes and must never be read as coverage.
+
+**Actual implementation.** No shipped source file changed — this increment is an instrument.
+`tools/gen_misdispatch_hazard_register.js` (390 lines) derives every cell from five read-only authorities in nine
+stages, including brace-balanced switch-region extraction, fall-through resolution to the body that actually
+executes, and the permission literal read from the shipped helpers; it emits 82 rows × 24 columns behind a 45-line
+self-documenting header carrying the inputs, the arithmetic (`735 = 101 + 634; 634 = 82 + 120 + 432`), the closed
+`reason_codes` vocabulary, the body-status census, the evidence-coverage line and an explicit Scope limit. There
+is no clock in the file. Verification regenerates into `$TEMP` twice and byte-compares — nothing writes into the
+tree, so a green run cannot quietly "fix" a stale artifact. `tools/tests/MisdispatchHazardAcceptance.cs` (1019
+lines, 115 checks) is a **second implementation**: it compiles `Conf`, `Opcodes`, both resolvers, the manifest and
+`ProtocolProfile`, walks the dispatcher with its own code, re-derives the classification and requires the two to
+agree row for row and column for column; section E constructs the real `OpcodeRxResolver` per row.
+
+**Exact files changed.** Added: `tools/gen_misdispatch_hazard_register.js`,
+`reports/Task12/Task13/Task13_Increment13_MisdispatchHazardRegister.tsv` (generated),
+`tools/tests/MisdispatchHazardAcceptance.cs`, `tools/run_increment13_acceptance.sh`,
+`tools/run_increment13_mutation_controls.sh` — commit `b5df8d7`, 5 files, +1822, no report prose and no shipped
+source. Modified: `tools/run_increment9i_mutation_controls.sh` (+24/−6, commit `46339ed`),
+`tools/run_increment13_acceptance.sh` (+4/−1, commit `cdf6c3f`). `.gitattributes` already pins `*.tsv text eol=lf`,
+which is what makes the register's byte-reproducibility survive a fresh checkout.
+
+**Tests added.** 115 checks in sections A–J + S: the artifact's shape (A12 — 45 header lines, exactly 24 columns,
+82 rows, no date anywhere, no `Date` in the generator); its header citations true of the *compiled* authorities
+(B14); a second implementation reaching the same census, with the header's arithmetic line parsed into 7 numbers
+that must all match a recomputation (C10 + 1 MEAS); every row naming a handler that really runs at the cited line
+(D10 + 1 MEAS); the shipped resolver performing the arithmetic and **the chain guard throwing for all 26
+chain-risk rows** (E7 + 1 MEAS); the body columns describing the cited body and nothing else — 61 PARSES / 0
+LENGTH_ONLY / 21 NO and 68 delegating / 12 inline / 2 swallowing, both partitioning 82, with the reason code and
+the column unable to disagree (F13); pre-login reachability re-derived for both bases (G10); what `default:`
+really covers, including the raw-48 case that proves `AckOpcodeIntCount` is not coverage (H11); the reason codes
+re-derivable and the tally a bidirectional recount (I11 + 1 MEAS); dormancy, line counts and the generator's own
+limits (J13 + 1 MEAS); output hygiene (S4). Plus 31 mutation controls in 7 groups — 24 must turn the suite red,
+7 must move the **regenerated** register — over a census, the dispatcher, the guard, the shims, the descriptors,
+the gates, permission, and eight ways a hand-edited TSV could pass as generated.
+
+**Test results.** `run_increment13_acceptance.sh` exit 0 (register byte-identical to two fresh regenerations;
+115/115, 0 FAIL, 5 MEAS). `run_increment13_mutation_controls.sh` exit 0 (baseline mirror green at 115, all 31
+controls behaved as required — 24 red-as-required and 7 register-moved — every mirrored path re-hashed
+**unchanged**). Every `tools/run_*.sh` was re-run against the delivered tree rather than assumed: 25 in total
+(23 inherited + this increment's 2). On the first pass 22 were green and `run_increment9i_mutation_controls.sh`
+was red for a real reason, repaired in `46339ed`; after that and `cdf6c3f` all 25 exit 0, including
+`run_increment9j_regression_table.sh` at 20/20, `citation_integrity_acceptance` at 69/69 and
+`run_increment9er_acceptance` at 523/523.
+
+**Build results.** `MSBuild.exe TR_SERVER.sln -t:Rebuild -p:Configuration=Release` exit 0, **0 errors**, 123
+warning lines (55 CS0169, 24 CS0414, 21 CS0649, 9 CS0219, 6 CS0618, 4 CS0661, 4 CS0660) — the identical class
+census to the Increment 12 baseline. The stronger statement holds here: no file the solution compiles was touched,
+so no warning could be new; the suite is compiled outside the solution by `csc.exe` and adds no project reference.
+
+**Commit hashes.** Implementation `b5df8d7`; instrument repair `46339ed`; measurement repair `cdf6c3f`; report
+commit: the one delivering this entry, the Increment 13 report and the roadmap updates, containing only
+`reports/…` paths. Exact paths staged; no `git add -A`, `.`, `clean`, `reset` or `stash`; inline identity
+`-c user.name='TRTH_SERVER'` `-c user.email='trth@localhost'`; no push, no history rewrite.
+
+**Findings that correct the inherited record.**
+
+1. **BLK-4 is now a per-number register, and the "corrupt session state" LIKELY has a measured answer at the
+   case-body layer.** `account_effect=WRITES` occurs **exactly once**: raw `1129` `eServer_CHALLENGE_MAP_END_REQ`,
+   whose hijacked body is `CurrentAccount.LastPingTime` at `ClientConnection.cs:668` — the D-1/D-2 subject itself,
+   reached today by the wrong packet. `716` (`ITEM_ONOFF_ACK` → `GET_SERVER_TIME_REQ`, `LobbyHandle.HandlePingTime`)
+   is the second state-adjacent row. Those are also the **only two** rows that lose pre-login reachability on
+   activation, and `PRELOGIN_GAINED_ON_ACTIVATION` fires on 0 rows. The Restoration Report's §LIKELY line ("no
+   body-offset trace was executed") is narrowed, not closed: 68 of 82 bodies delegate one frame deeper, so the
+   handler classes remain unread (see 4).
+2. **26 of the 82 cannot be activated alone.** Their true logical is itself another client's wire, and the shipped
+   resolver's chain guard throws on exactly that set — verified by constructing the real `OpcodeRxResolver` per
+   row, not by reading the guard's source. All 26 have a reshuffled co-approvable counterpart today, which turns
+   "who signs off 1761" from a single-pair question into a **set** question. This is the strongest argument yet
+   against any global activation decision.
+3. **None of the 82 has evidence on file.** `evidence_class`/`body_status`/`collision_status`/
+   `activation_permission` are dashes for every row: the campaign's 21 descriptors cover the *unhandled*
+   population. Earlier prose spoke of "the register has descriptors" and "BLK-4 needs descriptors" as though about
+   the same numbers — the two populations do not intersect at all.
+4. **A new, quantified evidence gap: delegation depth.** 68 of the 82 case bodies hand the frame to one of **29**
+   `Handle` classes (68 distinct `Class.Method` targets), which the generator does not follow. The register says so
+   in its Scope-limit line, in a reason code, and in two column docs rewritten to "the case body itself";
+   F10/F11/J14 pin the partition so the columns cannot drift into implying coverage. No BLK id was opened for it:
+   unlike BLK-16 it needs no external authority, only more source reading, so it became roadmap row 19 (W3
+   continued) rather than a blocker.
+5. **An inherited control had unlocked itself, and no table would have noticed.**
+   `run_increment9i_mutation_controls.sh` control `m6` used `git show HEAD:` as its "stale" register; once 9I's own
+   repair was committed, HEAD equalled the working copy, the file under test was no longer stale, and the control
+   reported OK forever while testing nothing. It now pins `3c5c542` and checks both premises it used to assume —
+   the shipped register must verify green, and the copy under test must actually differ from it — after which 21
+   citation checks go red. The blind spot existed because that runner is **not** one of the 20 cases in
+   `run_increment9j_regression_table.sh`; the table was deliberately left at 20 so every earlier "all 20 runners"
+   claim stays true, and this increment's verification instead runs every `tools/run_*.sh` it owns.
+6. **Ten instrument defects, each fixed in the instrument, none by relaxing an expectation.** The full list is
+   report §4; the four that would have produced a *false green* are worth repeating here: a hardcoded
+   `activation_permission` (so a future permission flip could not have turned anything red); counting
+   `AckOpcodeIntCount` keys as `default:` coverage; a `Regex.Matches` without `Multiline` against a `^`-anchored
+   pattern, which found 0 switch regions and therefore asserted nothing; and six mutation controls silently
+   mis-applied — tab-indented `[ ]+` patterns that never matched, plus a rejected `sed -E` program whose redirect
+   had truncated its own target to an *empty file*, which the old helper reported as a successful mutation. The
+   helper now lands every mutation through a side file and refuses anything `sed` rejects or that leaves the target
+   empty.
+7. **Two controls were wrong in a way worth naming.** `fallthrough-body-split` appended `break;` to the label line
+   and the suite stayed green — not a passing test but an instrument blind to same-line code, since both
+   implementations match the label by prefix and start the body on the next line. It was replaced by deleting a
+   fall-through partner on its own line, which keeps `ClientConnection.cs` at 1940 lines (so the line-count pin
+   cannot excuse it) and turns 4 assertions red. And this report's own §7 caught the runner printing "83 data rows"
+   for a register of 82 — the count had matched the column header too. Both were fixed in the instrument
+   (`46339ed`, `cdf6c3f`), not in the expectation.
+
+**Claimed evidence classes for Increment 13.**
+
+* *Source implementation* — CONFIRMED **for the instrument only**: 5 new/modified files under `tools/` and
+  `reports/`, reviewed line by line. **No shipped source file was modified by this increment.**
+* *Synthetic test verification* — CONFIRMED: 115 checks green with a second, independently written implementation
+  of the classification agreeing row for row and column for column; the register byte-identical to two fresh
+  regenerations; 31 controls that each break exactly one shipped fact and bite; the real compiled resolvers and
+  `Conf` exercised through their own APIs; dormancy re-proved rather than inherited.
+* *Build verification* — CONFIRMED: full Release rebuild, 0 errors, warning set unchanged. Since the solution
+  compiles none of what changed here, that result is a non-regression proof and not a correctness claim.
+* *Actual Client runtime verification* — **NOT performed and NOT claimed.** No process was started, no socket
+  opened, no packet sent, no capture read, no database touched, no gate opened, no approval entry added and no
+  permission granted. In particular this register does **not** show that any of the 82 hazards fires in a real
+  session — it shows which handler *would* run for a number the shipped code cases, and what would change per
+  number if that mapping were activated. `handler_replies=NO` for all 82 means "the case body sends nothing
+  itself", not "the client hears nothing".
+
+**Next executable increment.** Roadmap row 19 (W3 continued): close the delegation gap — follow the 68 delegating
+rows one call frame into their 29 handler classes and give the register depth-2 columns, so each of the 82 ends
+with either a stated effect or a stated reason it cannot have one. Rows 14–18 stay EVIDENCE-/OWNER-BLOCKED;
+BLK-16 is drained only by producing authorities, never by rewording a claim.

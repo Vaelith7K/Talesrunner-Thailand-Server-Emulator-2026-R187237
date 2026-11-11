@@ -106,15 +106,17 @@ Each row is one commit pair at most (implementation, then report), per PART 6/PA
 | **10** | W1 + W2 + W3 analysis | Trace 1761 end to end; build the dormancy-preserving acceptance suite for the LIVE_MSG candidate; produce the owner decision packet; settle BLK-2 and the filter-only alternative | — | READY (no production source change is in scope) | `bash tools/run_increment10_acceptance.sh` green; mutation controls red; 20 inherited runners green |
 | **11** | W4 | Make the `default:`-branch shims agree on one numeric basis without changing any observable behaviour while the gates are closed | 10 | READY — **delivered `424b4e5` + `bb8e045`** | new basis suite green + mutation controls red; every shipped `PackedEmptyAck`/shim call site proven identical under `wire == num`; 21 runners green — **met: 76 checks, 18 controls, Increment 10's 76+10 re-run, 20 inherited runners, Release 0 errors** |
 | **12** | W6 + W5 | Operator-facing surface truth: window title still says the wrong client build (`AgentServer/AgentServer/Form1.cs:614-615`), `SocketTimeoutCheck()` is an empty method that is still called (`:607`, `:695-697`); plus any stale R186632 comment that has been used as evidence (e.g. `AgentServer/AgentServer.Packet/LobbyHandle.cs:183-188`, BLK-6) | 11 | READY — **delivered `a3c44db`** | build + suites green; no behavioural change provable by diff review; citation audit green — **met: 118 checks, 31/31 controls, 20 inherited runners, Release `-t:Rebuild` 0 errors / 123 pre-existing warnings, none on a changed line; the register found 30 further unverified wire claims and they became BLK-16 rather than silent edits** |
-| **13** | W3 | Turn BLK-4's 82 misdispatch rows into a maintained hazard register (generated, not hand-typed) so an activation decision can be made per-number instead of globally | 10 | READY | generator + acceptance suite; census reproducible from `Opcodes.cs` and the manifest |
+| **13** | W3 | Turn BLK-4's 82 misdispatch rows into a maintained hazard register (generated, not hand-typed) so an activation decision can be made per-number instead of globally | 10 | READY — **delivered `b5df8d7` + `46339ed` + `cdf6c3f`** | generator + acceptance suite; census reproducible from `Opcodes.cs` and the manifest — **met: 82 rows × 24 columns byte-identical to two fresh regenerations, 115 checks green against a second independently written implementation of the same classification, 31/31 mutation controls, **all 25 `tools/run_*.sh` green** (23 inherited + its own 2) after repairing the 9I control that had unlocked itself, Release 0 errors / 123 unchanged warnings, no shipped source touched** |
 | **14** | W7 | Close TX bodies for 1555→71, 71, 815→377 **when** runbook scenarios S1/S3 land | owner capture | EVIDENCE-BLOCKED | intake classifies at CaptureConfirmed with `mapping_applied` recorded, then per-mapping governance |
 | **15** | W8 | Reconcile the 734-byte `GAME_OPTION_SET_REQ` body from a full-body capture | owner capture | EVIDENCE-BLOCKED | field-by-field arithmetic reconciliation; `BodyStatus.BodyVerified` |
 | **16** | W9 | Inner-namespace target tables (9 namespaces) and the Room envelope | owner-authorized extraction | EVIDENCE-BLOCKED | per-namespace tables with evidence refs; no speculative tables |
 | **17** | W10/W11 | UDP_STATISTICS direction/semantics and wire 14 reclassification | owner ruling | OWNER-BLOCKED | register row leaves `Conflict`/unresolved with a cited reason |
 | **18** | W1/W2 | Execute whichever way the owner decided LIVE_MSG, then measure the session-lifetime consequence | owner decision | OWNER-BLOCKED → RUNTIME-BLOCKED | authorized live client run; `LastPingTime` refresh observed in a v4 capture |
+| **19** | W3 continued | Close the delegation gap Increment 13 named: follow the 68 `BODY_DELEGATES_TO_HANDLER_CLASS` hazard rows one call frame into their **29** `Handle` classes (68 distinct `Class.Method` targets) and add depth-2 columns to the hazard register, so `handler_replies` / `account_effect` stop being case-body-only | 13 | READY (new — opened by Increment 13's own scope-limit line) | the register states, for each of the 82, either the handler's effect or a named reason it cannot be stated; `BODY_DELEGATES_TO_HANDLER_CLASS` population measured and falling; generator + suite still byte-reproducible |
 
 Increments 11, 12 and 13 are independent of each other and of any owner decision; they exist so the
-campaign keeps shipping real source improvements while W1, W7 and W9 wait.
+campaign keeps shipping real source improvements while W1, W7 and W9 wait. Row 19 was not in the original
+schedule: Increment 13 finished by measuring its own blind spot, and 19 is the work that closes it.
 
 **Delivery status.** Increment 10 is delivered: implementation commit `36ead4f` (acceptance suite +
 runner + mutation controls, 76 checks green, 10/10 controls red-as-required, 20/20 inherited runners
@@ -142,8 +144,23 @@ The `GAME_OPTION_GET_ACK` comment and its `ProtocolDebug` token moved off `wire 
 sentence now names BLK-6 instead of implying verification. No reaper behaviour, gate, approval list or
 permission moved. The increment also shipped the instrument that found the last defect in bulk:
 `tools/gen_wire_claim_census.js` plus its generated register, whose remaining 30 unverifiable claims are
-**BLK-16** (§6.7). Increment 13 (READY, W3) is now the only unblocked row; 12 and 13 remain independent
-of each other and of every owner decision.
+**BLK-16** (§6.7).
+
+Increment 13 is delivered, and it changed **no shipped source at all**: implementation `b5df8d7`, instrument
+repair `46339ed`, measurement repair `cdf6c3f`. BLK-4's 82 misdispatch rows are now
+`reports/Task12/Task13/Task13_Increment13_MisdispatchHazardRegister.tsv` — 82 rows × 24 columns, regenerated
+byte-identically from `Opcodes.cs`, `R187237OpcodeTable.cs`, `ClientConnection.cs` and the two shim files, and
+re-derived independently by a 115-check C# suite that constructs the real `OpcodeRxResolver` per row. Three
+decision-grade facts came out of it: exactly **one** hazard writes server state (raw `1129` → `LIVE_MSG`'s
+`CurrentAccount.LastPingTime`), exactly **two** lose pre-login reachability if their mapping is activated alone
+(`1129`, `716`), and **26** cannot be activated alone at all because the shipped chain guard throws on them — so
+activation is a per-number or per-*set* question, never a global one. None of the 82 has a descriptor, and 68 of
+the 82 bodies delegate one frame deeper, which the register states as a measured scope limit rather than a
+clean bill of health.
+
+Row 19 (W3 continued) is now the next unblocked increment, and it is the first row this campaign added to itself:
+close exactly that delegation gap. Rows 11–13 are independent of each other and of every owner decision; row 19
+depends only on row 13's register.
 
 ---
 
@@ -266,6 +283,34 @@ Found while executing TASK 13 PART 2.1/2.4/2.5. They narrow claims; none of them
    `checktimer` and `checktimer2` — never used — which is the fingerprint of the sweep that moved to the
    Akka actor, and is also why the empty `SocketTimeoutCheck()` this increment deleted had a real name at
    all (its twin in `CommunityAgentServer/Program.cs:101` still *is* a timer sweep).
+8. **BLK-4's hazard class was described in three ways that the register now contradicts.** Found while executing
+   Increment 13 (`b5df8d7`). (a) **No descriptor covers any of the 82.** The campaign's 21 `Rx` descriptors are
+   keyed on the *unhandled* population, so `evidence_class`, `body_status`, `collision_status` and
+   `activation_permission` are dashes on all 82 rows; prose that put "the register has descriptors" and "BLK-4
+   needs descriptors" in the same breath was describing two disjoint sets. (b) **Falling into `default:` is not
+   being unanswered.** `PackedAckMap` has 26 real values and `LobbyUnhandledHandle` 74, and they *are* behaviour —
+   but coverage of this hazard set is 1 ack row (`983`) and 5 lobby rows, and `AckOpcodeIntCount` must never be
+   counted as coverage at all because it is keyed on ACK opcodes and only sizes a reply body (raw `48` was the row
+   that made the difference visible). (c) **Pre-login reachability is a property of the number *and* of the gate
+   state**, because the guard at `ClientConnection.cs:460` tests `num` — the unresolved value while the gate is
+   closed. Two rows (`1129`, `716`) lose it on activation and none gains it, so the register carries `prelogin_off`
+   and `prelogin_on` separately instead of one boolean. (d) **26 of the 82 cannot be approved alone**: their true
+   logical is itself another client's wire, and the shipped resolver's chain guard throws for exactly that set —
+   measured by constructing the real `OpcodeRxResolver` per row, not by reading the guard. Any "activate RX"
+   decision is therefore a set question. The Restoration Report's §LIKELY line that BLK-4's misdispatches corrupt
+   session state is narrowed rather than closed: at the case-body layer exactly one row writes state (`1129` →
+   `CurrentAccount.LastPingTime`), and 68 rows delegate one frame deeper into 29 handler classes that no tool has
+   read yet — which is roadmap row **19**, deliberately *not* a BLK id, because closing it needs no external
+   authority, only more source reading.
+9. **A verification control had silently stopped verifying anything.** `run_increment9i_mutation_controls.sh`'s
+   control `m6` took its "stale" copy of the login-path register from `git show HEAD:`. Once 9I's own citation
+   repair was committed, HEAD equalled the working copy: the file under test was no longer stale, citation integrity
+   stayed green, and the control reported **OK forever while testing nothing**. It now pins `3c5c542` and checks
+   both premises it used to assume — the shipped register must verify green, and the copy under test must actually
+   differ from it — after which 21 citation checks go red (`46339ed`). The reason this survived is structural: that
+   runner is **not** one of the 20 cases in `run_increment9j_regression_table.sh`, so no inherited table re-ran it;
+   the table has been left at 20 so every earlier "all 20 runners" claim stays true, and increments now re-run every
+   `tools/run_*.sh` they own instead of trusting the table's coverage.
 
 ---
 
