@@ -79,7 +79,10 @@ namespace RelayServer.Network.Connections
 					IPEndPoint iPEndPoint = endPoint as IPEndPoint;
 					if (Conf.ProtocolDebug)
 					{
-						Log.Information("Unknown UDP Packet:{0}, ip:{1}", Utility.ByteArrayToString(data), iPEndPoint == null ? "?" : iPEndPoint.Address.ToString());
+						// H-5 (Task 12 Increment 9J): a datagram this parser cannot identify is exactly where a
+						// login-window client frame (client hash / UDP statistics) can land, so the bytes stay
+						// out of the log; the size and the source address are what identify the traffic.
+						Log.Information("Unknown UDP Packet: bytes={0}, ip:{1}, body=REDACTED, redacted=yes", data == null ? 0 : data.Length, iPEndPoint == null ? "?" : iPEndPoint.Address.ToString());
 					}
 					UdpIntercept.Client(data, endPoint, -1, "UNKNOWN parse");
 					return;

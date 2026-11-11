@@ -16,6 +16,7 @@ cp -f packages/NetMsg.dll "$(dirname "$OUT")/NetMsg.dll"
 "$CSC" -nologo -target:exe -out:"$OUT" \
   -r:packages/NetMsg.dll \
   AgentServer/AgentServer/Conf.cs \
+  AgentServer/AgentServer.Network/CaptureRedactionPolicy.cs \
   AgentServer/AgentServer.Network/ProtocolDump.cs \
   AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs \
   AgentServer/AgentServer.Structuring.Opcode/RoomOpcodes.cs \

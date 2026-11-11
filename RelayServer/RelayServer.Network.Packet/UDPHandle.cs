@@ -123,7 +123,9 @@ namespace RelayServer.Network.Packet
 			}
 			catch (Exception ex)
 			{
-				Log.Error("ConnectUser Error:{0}, buffer:{1}", ex.ToString(), Utility.ByteArrayToString(reader.Buffer));
+				// H-5 (Task 12 Increment 9J): the relayed blob is an opaque client UDP payload — during the
+			// login window that includes the client hash / UDP statistics frames — so only the size is logged.
+			Log.Error("ConnectUser Error:{0}, bytes={1}, body=REDACTED, redacted=yes", ex.ToString(), reader.Buffer.Length);
 			}
 		}
 	}

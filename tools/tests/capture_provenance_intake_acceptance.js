@@ -494,11 +494,12 @@ check('several sessions are still correlated per session, independent of v3 stam
 check('the observation contract is byte-compatible with the published artifacts', () => {
 	const published = fs.readFileSync(path.join(EVIDENCE, 'opcode_observations.tsv'), 'utf8').split('\r\n')[0];
 	assert.strictEqual(cleanAll.observations.head.join('\t'), published,
-		'9I must not change what the downstream classifier reads');
+		'the intake must not move a column the downstream classifier reads by index; 9J appends '
+		+ 'body_rows_redacted + redacted_states after example_record_ids and republishes the artifacts to match');
 });
 
-check('the tool identifies the version that understands v3', () => {
-	assert.strictEqual(cleanAll.toolVersion, 'capture-intake/2', cleanAll.toolVersion);
+check('the tool identifies the version that understands v4 redaction', () => {
+	assert.strictEqual(cleanAll.toolVersion, 'capture-intake/3', cleanAll.toolVersion);
 	assert.ok(/v3/.test(cleanAll.stdout), cleanAll.stdout);
 });
 

@@ -74,21 +74,16 @@ namespace LoadBalanceServer.Network.Connections
 		{
 			PacketReader packetReader = new PacketReader(data, 0);
 			packetReader.ReadLEUInt32();
-			if (packetReader.ReadLEInt16() == (short)LBSOpcodes.HASH_CHECK_REQ)
+			short opcode = packetReader.ReadLEInt16();
+			if (opcode == (short)LBSOpcodes.HASH_CHECK_REQ)
 			{
 				CommonHandle.Handle_0x01(this, packetReader);
 				return;
 			}
-			string text = Utility.ByteArrayToString(packetReader.Buffer);
-			if (text.Length > 128)
-			{
-				text = text.Substring(0, Math.Min(256, text.Length));
-				Log.Information("Unhandle opcode: {0}, ip:{1}", text, this);
-			}
-			else
-			{
-				Log.Information("Unhandle opcode: {0}", text);
-			}
+			// H-5 (Task 12 Increment 9J): this socket is the pre-login hash-check channel, so an unclassified
+			// frame here has to be assumed to carry the client hash. The opcode, the size and the peer stay in
+			// the log; the bytes do not.
+			Log.Information("Unhandle opcode: {0} bytes={1}, ip:{2} redacted=yes", opcode, packetReader.Buffer.Length, this);
 			DDOS_Filter(((IPEndPoint)IP).Address.ToString(), 2);
 		}
 

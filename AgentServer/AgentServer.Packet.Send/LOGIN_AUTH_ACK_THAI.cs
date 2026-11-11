@@ -1,4 +1,5 @@
 using AgentServer;
+using AgentServer.Network;
 using AgentServer.Structuring.Opcode;
 using LocalCommons.Network;
 using Serilog;
@@ -17,7 +18,10 @@ namespace AgentServer.Packet.Send
 			ns.Write(0);
 			if (Conf.ProtocolDebug)
 			{
-				Log.Information("LOGIN_AUTH_ACK ok:{0} user:{1} ns:{2}", LoginCheckOK, UserID, ns.Length);
+				// H-5: the body of this packet carries the account name in cleartext, so the log
+				// keeps the counter, the result and the frame size — never the name itself.
+				Log.Information("LOGIN_AUTH_ACK ok:{0} user:{1} ns:{2}", LoginCheckOK,
+					CaptureRedactionPolicy.RedactAccount(UserID), ns.Length);
 			}
 		}
 	}

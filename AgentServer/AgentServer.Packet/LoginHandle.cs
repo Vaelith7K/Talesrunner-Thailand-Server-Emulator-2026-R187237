@@ -10,6 +10,7 @@ using AgentServer;
 using AgentServer.Cryptography;
 using AgentServer.Database;
 using AgentServer.Holders;
+using AgentServer.Network;
 using AgentServer.Network.Connections;
 using AgentServer.Packet.Send;
 using AgentServer.Structuring;
@@ -33,7 +34,10 @@ namespace AgentServer.Packet
 				byte[] raw = reader.Buffer;
 				if (Conf.ProtocolDebug)
 				{
-					Log.Information("Login raw ({0}): {1}", raw.Length, Utility.ByteArrayToString(raw));
+					// H-5: this frame IS the credential payload (account name, then the encoded
+					// password, then the FlatBuffers login blob), so the diagnostic records that it
+					// arrived and how large it was — never its bytes.
+					Log.Information("Login frame bytes={0} redacted=yes", raw.Length);
 				}
 				int fixedLength = reader.ReadLEInt16();
 				string text = reader.ReadBig5StringSafe(fixedLength);
@@ -92,13 +96,19 @@ namespace AgentServer.Packet
 					if (!flag)
 					{
 						int exists = UserAccountExists(text) ? 1 : 0;
-						Log.Warning("Login auth failed user={0} accountExists={1} candidates={2} ip={3} decoded={4}",
-							text, exists, candidates.Count, Client.IP, PreviewCandidates(candidates));
+						// H-5: the account name identifies the credential being tried and the
+						// candidate list holds the decoded password attempts, so neither reaches the
+						// log. The counts keep the line diagnosable — an operator can still separate
+						// "no such account" from "account exists, password did not match".
+						Log.Warning("Login auth failed user={0} accountExists={1} candidates={2} ip={3}",
+							CaptureRedactionPolicy.RedactAccount(text), exists, candidates.Count, Client.IP);
 					}
 				}
 				if (Conf.ProtocolDebug)
 				{
-					Log.Information("LoginCheck user:{0} pwEnc:{1} candidates:{2} remain:{3} ok:{4}", text, length, candidates.Count, reader.Remaining, flag);
+					// H-5: the parsed field lengths are kept (they are what a framing bug shows up as)
+					// and the account name is not.
+					Log.Information("LoginCheck user:{0} pwEnc:{1} candidates:{2} remain:{3} ok:{4}", CaptureRedactionPolicy.RedactAccount(text), length, candidates.Count, reader.Remaining, flag);
 				}
 				if (flag)
 				{
@@ -130,7 +140,7 @@ namespace AgentServer.Packet
 						Client.CurrentAccount.LoginAuthPassed = false;
 						Client.CurrentAccount.UserID = text ?? string.Empty;
 					}
-					Log.Warning("{0} Login Fail! ip:{1}", text, Client.IP);
+					Log.Warning("{0} Login Fail! ip:{1}", CaptureRedactionPolicy.RedactAccount(text), Client.IP);
 				}
 				Client.SendAsync(new LOGIN_AUTH_ACK_THAI(text, flag));
 				ClientConnection.DDOS_IP.TryRemove(Client.IP, out var _);
@@ -235,39 +245,6 @@ namespace AgentServer.Packet
 			}
 		}
 
-		private static string PreviewCandidates(List<string> candidates)
-		{
-			if (candidates == null || candidates.Count == 0)
-			{
-				return "-";
-			}
-			StringBuilder stringBuilder = new StringBuilder();
-			for (int i = 0; i < candidates.Count && i < 4; i++)
-			{
-				if (i > 0)
-				{
-					stringBuilder.Append('|');
-				}
-				string text = candidates[i] ?? string.Empty;
-				int printable = 0;
-				for (int j = 0; j < text.Length && j < 16; j++)
-				{
-					char c = text[j];
-					if (c >= 32 && c < 127)
-					{
-						stringBuilder.Append(c);
-						printable++;
-					}
-					else
-					{
-						stringBuilder.Append('?');
-					}
-				}
-				stringBuilder.Append('#').Append(text.Length).Append('/').Append(printable);
-			}
-			return stringBuilder.ToString();
-		}
-
 		private static void AddPasswordCandidate(List<string> candidates, string password)
 		{
 			if (!string.IsNullOrEmpty(password) && !candidates.Contains(password))
@@ -318,19 +295,24 @@ namespace AgentServer.Packet
 			}
 			if (Conf.ProtocolDebug)
 			{
-				Log.Information("Client protocol version userid:{0} ver:{1}", currentAccount.UserID, num);
+				// H-5: the client protocol version is the fact this line exists for; the account name
+				// beside it is not. The literal prefix stays intact because the offline intake reads
+				// this line back out of the Agent Info logs.
+				Log.Information("Client protocol version userid:{0} ver:{1}", CaptureRedactionPolicy.RedactAccount(currentAccount.UserID), num);
 			}
 			if (num < 1)
 			{
 				currentAccount.isBlocked = true;
-				Log.Error("Incorrect Protocol version userid : {0}, server(4,{1}max), client(4,{2}max)", currentAccount.UserID, (short)Opcodes.eUDPProtocol_MAX, num);
+				Log.Error("Incorrect Protocol version userid : {0}, server(4,{1}max), client(4,{2}max)", CaptureRedactionPolicy.RedactAccount(currentAccount.UserID), (short)Opcodes.eUDPProtocol_MAX, num);
 				Client.SendAsync(new LoginError(5, last, 0));
 				return;
 			}
 			if (Conf.HashCheck && !ServerSettingHolder.HashList.Contains(text))
 			{
 				currentAccount.isBlocked = true;
-				Log.Error("InCorrect hash. {0} : {1}", currentAccount.UserID, text);
+				// The presented client hash stays: it is a build digest, not reversible credential
+				// material, and without it a rejected client build cannot be diagnosed.
+				Log.Error("InCorrect hash. {0} : {1}", CaptureRedactionPolicy.RedactAccount(currentAccount.UserID), text);
 				Client.SendAsync(new LoginError(8, last, 0));
 				return;
 			}
@@ -343,7 +325,7 @@ namespace AgentServer.Packet
 			if (ClientConnection.CurrentAccounts.Count((KeyValuePair<int, Account> c) => c.Value.isLogin) > Conf.MaxUserCount)
 			{
 				currentAccount.isBlocked = true;
-				Log.Error("User [{0}] can't login because server full!", currentAccount.UserID);
+				Log.Error("User [{0}] can't login because server full!", CaptureRedactionPolicy.RedactAccount(currentAccount.UserID));
 				Client.SendAsync(new LoginError(7, last, 0));
 			}
 			else
@@ -366,8 +348,10 @@ namespace AgentServer.Packet
 			Client.SendAsync(new Login_NOTIFY_MY_UDP(last));
 			if (Conf.ProtocolDebug)
 			{
-				Log.Information("NOTIFY_MY_UDP from {0} bytes {1} {2}", Client.CurrentAccount.UserID, n,
-					info != null ? BitConverter.ToString(info, 0, Math.Min(info.Length, 32)) : "");
+				// H-5: the 48-byte UDP blob is client-supplied connection material accepted before
+				// authentication and relayed to other clients as this player's UDP identity, so its
+				// bytes stay out of the log. The length is the part that diagnoses a framing problem.
+				Log.Information("NOTIFY_MY_UDP bytes={0} redacted=yes", n);
 			}
 		}
 

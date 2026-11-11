@@ -408,7 +408,7 @@ internal static class Increment7RoomAlignmentAndCaptureReadiness
 		Check(Directory.GetFiles(logDir, "protocol_dump.tsv.3").Length == 0,
 			"ProtocolDumpKeepRotations=2 is honoured (no .3 backup)");
 		string[] rotHeader = Rows(DumpPath());
-		Check(rotHeader.Length > 0 && rotHeader[0].Split('\t').Length == 20,
+		Check(rotHeader.Length > 0 && rotHeader[0].Split('\t').Length == 21,
 			"each rotated file restarts with the full current-schema header", rotHeader.Length > 0 ? rotHeader[0] : "-");
 		Conf.ProtocolDumpMaxFileBytes = 8388608;
 		Conf.ProtocolDumpKeepRotations = 4;
@@ -515,7 +515,7 @@ internal static class Increment7RoomAlignmentAndCaptureReadiness
 		byte[] b8 = Body(8, 1);
 		ProtocolDump.Rx(498, 498, b8, true, "127.0.0.9", conn, false);
 		string[] row = LastDumpCells();
-		Check(row != null && row.Length == 20, "rows carry the full 20-column v3 schema", row == null ? "no row" : "cols=" + (row == null ? 0 : row.Length));
+		Check(row != null && row.Length == 21, "rows carry the full 21-column v4 schema", row == null ? "no row" : "cols=" + (row == null ? 0 : row.Length));
 		Check(row != null && row[C_RAW] == "498" && row[C_LOGICAL] == "498" && row[C_MAP] == "no" && row[C_DIR] == "C->S",
 			"raw_opcode and logical_opcode are recorded separately; direction C->S",
 			row == null ? "no row" : "dir=" + row[C_DIR] + " raw=" + row[C_RAW] + " logical=" + row[C_LOGICAL] + " map=" + row[C_MAP]);
@@ -550,7 +550,7 @@ internal static class Increment7RoomAlignmentAndCaptureReadiness
 			"wire 1077 keeps its CSV name and the old literal is demoted to a labelled flag",
 			row == null ? "no row" : row[C_RAW_NAME] + " " + row[C_FLAG]);
 		string[] seen = Rows(SeenPath());
-		Check(seen.Length > 0 && seen[0].Split('\t').Length == 13
+		Check(seen.Length > 0 && seen[0].Split('\t').Length == 14
 			&& seen.Any(l => l.Split('\t')[1] == "C->S") && seen.Any(l => l.Split('\t')[1] == "S->C"),
 			"opcodes_seen keeps one row per direction+raw+logical+connection, so S->C is no longer hidden by an earlier C->S row");
 

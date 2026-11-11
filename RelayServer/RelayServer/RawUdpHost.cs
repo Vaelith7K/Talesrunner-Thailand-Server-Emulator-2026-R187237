@@ -425,8 +425,10 @@ namespace RelayServer
 
 					if (Conf.ProtocolDebug)
 					{
-						string hex = BitConverter.ToString(data, 0, Math.Min(data.Length, 32));
-						string line = DateTime.Now.ToString("HH:mm:ss.fff") + " UDP:" + port + " " + data.Length + " from " + from + " " + hex + Environment.NewLine;
+						// H-5 (Task 12 Increment 9J): this is the raw datagram socket, so the bytes it prints can
+						// be a login-window client frame. The timestamp, port, size and source stay — they are what
+						// a framing or routing fault shows up as — and the body is stated as withheld.
+						string line = DateTime.Now.ToString("HH:mm:ss.fff") + " UDP:" + port + " " + data.Length + " from " + from + " body=REDACTED redacted=yes" + Environment.NewLine;
 						try
 						{
 							Directory.CreateDirectory("Logs\\Relay");
@@ -435,7 +437,7 @@ namespace RelayServer
 						catch
 						{
 						}
-						Log.Information("UDP:{0} {1} bytes from {2} {3}", port, data.Length, from, hex);
+						Log.Information("UDP:{0} {1} bytes from {2} body=REDACTED redacted=yes", port, data.Length, from);
 					}
 
 					if (handle && data.Length >= 2)

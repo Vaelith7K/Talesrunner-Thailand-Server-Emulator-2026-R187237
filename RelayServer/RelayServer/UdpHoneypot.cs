@@ -52,11 +52,13 @@ namespace RelayServer
 				{
 					IPEndPoint from = new IPEndPoint(IPAddress.Any, 0);
 					byte[] data = client.Receive(ref from);
-					string hex = BitConverter.ToString(data, 0, Math.Min(data.Length, 48));
-					string line = DateTime.Now.ToString("HH:mm:ss.fff") + " HONEY:" + port + " " + data.Length + " from " + from + " " + hex + Environment.NewLine;
+					// H-5 (Task 12 Increment 9J): whatever lands here is handed to the same relay parser as the
+					// service port, so a datagram can be a login-window client frame. The hit, its size and its
+					// source are the diagnostic; the bytes stay withheld.
+					string line = DateTime.Now.ToString("HH:mm:ss.fff") + " HONEY:" + port + " " + data.Length + " from " + from + " body=REDACTED redacted=yes" + Environment.NewLine;
 					Directory.CreateDirectory("Logs\\Relay");
 					File.AppendAllText("Logs\\Relay\\udp.txt", line);
-					Log.Warning("HONEYPOT hit :{0} {1}B from {2} {3}", port, data.Length, from, hex);
+					Log.Warning("HONEYPOT hit :{0} {1}B from {2} body=REDACTED redacted=yes", port, data.Length, from);
 					if (data.Length >= 10)
 					{
 						ClientConnection.HandleReceived(data, from);

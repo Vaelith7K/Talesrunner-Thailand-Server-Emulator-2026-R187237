@@ -9,7 +9,7 @@
 //   A timestamp_utc        (spec 4, 9A)
 //   B connection_id        (spec 5, 9A)
 //   C mapping_applied      (spec 6, 9B)
-//   D schema v3 + rollover (spec 7, 9A)
+//   D schema v4 + rollover of v1/v2/v3 (spec 7, 9A; 9J widened it to v4)
 //   E unchanged contracts  (spec 7 caps/rotation, 9D regression)
 //   F source + dormancy     (spec 11)
 //
@@ -36,6 +36,7 @@ namespace TrthTools
 		private static string _repoRoot = "";
 
 		// protocol_dump.tsv v3: the v2 columns keep their positions and two are appended.
+		// v4 (Increment 9J) appends one more, redacted, and changes no position before it.
 		private const int C_TIME = 0;
 		private const int C_DIR = 1;
 		private const int C_RAW = 3;
@@ -47,15 +48,19 @@ namespace TrthTools
 		private const int C_HEX = 17;
 		private const int C_TS_UTC = 18;
 		private const int C_CONN = 19;
+		private const int C_REDACTED = 20;
 
 		private const int S_TS_UTC = 11;
 		private const int S_CONN = 12;
 		private const int S_RAW = 2;
 		private const int S_LOGICAL = 5;
+		private const int S_REDACTED = 13;
 
+		private const string V4_DUMP_HEADER = "time\tdir\tphase\traw_opcode\traw_name\traw_name_evidence\tlogical_opcode\tlogical_name\tlogical_name_evidence\tmapping_applied\tscope\tpkt_len\tcap_len\ttruncated\tflag\tip\tinner_raw_unresolved\thex\ttimestamp_utc\tconnection_id\tredacted";
 		private const string V3_DUMP_HEADER = "time\tdir\tphase\traw_opcode\traw_name\traw_name_evidence\tlogical_opcode\tlogical_name\tlogical_name_evidence\tmapping_applied\tscope\tpkt_len\tcap_len\ttruncated\tflag\tip\tinner_raw_unresolved\thex\ttimestamp_utc\tconnection_id";
 		private const string V2_DUMP_HEADER = "time\tdir\tphase\traw_opcode\traw_name\traw_name_evidence\tlogical_opcode\tlogical_name\tlogical_name_evidence\tmapping_applied\tscope\tpkt_len\tcap_len\ttruncated\tflag\tip\tinner_raw_unresolved\thex";
 		private const string V1_DUMP_HEADER = "time\tdir\tphase\twire\tserver\tname\tlen\tip\tflag\tinner\thex";
+		private const string V4_SEEN_HEADER = "first\tdir\traw_opcode\traw_name\traw_name_evidence\tlogical_opcode\tlogical_name\tlogical_name_evidence\tmapping_applied\tpkt_len\tflag\ttimestamp_utc\tconnection_id\tredacted";
 		private const string V3_SEEN_HEADER = "first\tdir\traw_opcode\traw_name\traw_name_evidence\tlogical_opcode\tlogical_name\tlogical_name_evidence\tmapping_applied\tpkt_len\tflag\ttimestamp_utc\tconnection_id";
 		private const string V2_SEEN_HEADER = "first\tdir\traw_opcode\traw_name\traw_name_evidence\tlogical_opcode\tlogical_name\tlogical_name_evidence\tmapping_applied\tpkt_len\tflag";
 		private const string V1_SEEN_HEADER = "first\tdir\twire\tserver\tname\tinner\tlen\tflag";
@@ -230,7 +235,7 @@ namespace TrthTools
 				"Write() opens no file for reading, so no timestamp can come from intercept.txt");
 			Check(dump.Contains("File.AppendAllText(interceptPath") || writeBody.Contains("AddBounded(interceptPath"),
 				"intercept.txt is still only appended to (the human log's role in dating did not grow)");
-			Check(File.Exists(InterceptPath()), "the human log is still produced alongside the v3 rows");
+			Check(File.Exists(InterceptPath()), "the human log is still produced alongside the v4 rows");
 
 			// A row is stamped even when the caller supplies no connection or decision: dating is not
 			// conditional on the other provenance columns.
@@ -544,47 +549,54 @@ namespace TrthTools
 		}
 
 		// --------------------------------------------------------------------------------------
-		// D. schema v3, header rollover, no loss (spec 7)
+		// D. schema v4, header rollover of v1/v2/v3, no loss (spec 7 + 9J)
 		// --------------------------------------------------------------------------------------
-		private static void SectionSchemaV3()
+		private static void SectionSchemaV4()
 		{
 			Console.WriteLine();
-			Console.WriteLine("--- D. v3 header, v1/v2 rollover, old files preserved byte-for-byte ---");
+			Console.WriteLine("--- D. v4 header, v1/v2/v3 rollover, old files preserved byte-for-byte ---");
 
-			CaptureDir("v3_header");
+			CaptureDir("v4_header");
 			Conf.ProtocolDebug = true;
 			string conn = ProtocolDump.NewConnectionId();
 			ProtocolDump.Rx(1004, 429, Body(4, 1), true, TestIp, conn, false);
 			string[] header = Rows(DumpPath())[0].Split('\t');
 			string[] seenHeader = Rows(SeenPath())[0].Split('\t');
-			Check(string.Join("\t", header) == V3_DUMP_HEADER, "protocol_dump.tsv header is exactly the declared v3 20-column row",
+			Check(string.Join("\t", header) == V4_DUMP_HEADER, "protocol_dump.tsv header is exactly the declared v4 21-column row",
 				"cols=" + header.Length);
-			Check(header.Length == 20 && seenHeader.Length == 13, "v3 widths: 20 dump columns, 13 seen columns");
+			Check(header.Length == 21 && seenHeader.Length == 14, "v4 widths: 21 dump columns, 14 seen columns");
 			Check(V2_DUMP_HEADER.Split('\t').Select((c, i) => header[i] == c).All(x => x),
-				"every v2 column keeps its v2 name and position; the two new ones are appended");
+				"every v2 column keeps its v2 name and position; the new ones are appended");
 			Check(V2_SEEN_HEADER.Split('\t').Select((c, i) => seenHeader[i] == c).All(x => x),
 				"the seen file keeps its v2 columns in place too");
 			Check(header[18] == "timestamp_utc" && header[19] == "connection_id"
 				&& seenHeader[11] == "timestamp_utc" && seenHeader[12] == "connection_id",
-				"the appended columns are named timestamp_utc then connection_id in both files");
+				"the 9I columns are still named timestamp_utc then connection_id at the same positions in both files");
+			Check(V3_DUMP_HEADER.Split('\t').Select((c, i) => header[i] == c).All(x => x)
+				&& V3_SEEN_HEADER.Split('\t').Select((c, i) => seenHeader[i] == c).All(x => x),
+				"every v3 column keeps its v3 name and position: v4 only appends redacted");
+			Check(header[20] == "redacted" && seenHeader[13] == "redacted",
+				"the appended column is named redacted in both files");
 			string[] row = LastDumpCells();
 			string[] seen = LastSeenCells();
-			Check(row != null && row.Length == 20 && seen != null && seen.Length == 13,
+			Check(row != null && row.Length == 21 && seen != null && seen.Length == 14,
 				"row cell count equals the header column count in both files",
 				"dump=" + (row == null ? 0 : row.Length) + " seen=" + (seen == null ? 0 : seen.Length));
 			Check(row[C_HEX].Split('-').Length == int.Parse(row[C_CAP_LEN], CultureInfo.InvariantCulture),
 				"the writer's own cap_len still equals the number of hex bytes it wrote (the intake's new consistency check)");
 
-			// v1 -> v3 and v2 -> v3: the old file is moved, never rewritten or overwritten.
+			// v1 -> v4, v2 -> v4 and v3 -> v4: the old file is moved, never rewritten or overwritten.
 			foreach (var legacy in new[] {
-				new Dictionary<string, string> { { "kind", "dump" }, { "header", V1_DUMP_HEADER }, { "row", "05:00:01.100\tC->S\tlogin\t1800\t1203\t?\t4\t127.0.0.9\t\t1\t08-07-01-40" } },
-				new Dictionary<string, string> { { "kind", "dump" }, { "header", V2_DUMP_HEADER }, { "row", "05:00:01.200\tC->S\tlogin\t1004\teX\tcsv\t429\teY\tenum\tyes\tAgentServer/OuterGameProtocol\t734\t16\tyes\tUNHANDLED\t127.0.0.9\t145\t3C-04-80-00" } },
-				new Dictionary<string, string> { { "kind", "seen" }, { "header", V1_SEEN_HEADER }, { "row", "05:00:01.300\tC->S\t1800\t1203\t?\t1\t4\t" } },
-				new Dictionary<string, string> { { "kind", "seen" }, { "header", V2_SEEN_HEADER }, { "row", "05:00:01.400\tC->S\t1004\teX\tcsv\t429\teY\tenum\tyes\t734\tUNHANDLED" } },
+				new Dictionary<string, string> { { "kind", "dump" }, { "tag", "v1" }, { "header", V1_DUMP_HEADER }, { "row", "05:00:01.100\tC->S\tlogin\t1800\t1203\t?\t4\t127.0.0.9\t\t1\t08-07-01-40" } },
+				new Dictionary<string, string> { { "kind", "dump" }, { "tag", "v2" }, { "header", V2_DUMP_HEADER }, { "row", "05:00:01.200\tC->S\tlogin\t1004\teX\tcsv\t429\teY\tenum\tyes\tAgentServer/OuterGameProtocol\t734\t16\tyes\tUNHANDLED\t127.0.0.9\t145\t3C-04-80-00" } },
+				new Dictionary<string, string> { { "kind", "dump" }, { "tag", "v3" }, { "header", V3_DUMP_HEADER }, { "row", "05:00:01.250\tC->S\tlogin\t1004\teX\tcsv\t429\teY\tenum\tyes\tAgentServer/OuterGameProtocol\t734\t16\tyes\tUNHANDLED\t127.0.0.9\t145\t3C-04-80-00\t2026-11-11T05:00:01.250Z\tabcdef01-000123" } },
+				new Dictionary<string, string> { { "kind", "seen" }, { "tag", "v1" }, { "header", V1_SEEN_HEADER }, { "row", "05:00:01.300\tC->S\t1800\t1203\t?\t1\t4\t" } },
+				new Dictionary<string, string> { { "kind", "seen" }, { "tag", "v2" }, { "header", V2_SEEN_HEADER }, { "row", "05:00:01.400\tC->S\t1004\teX\tcsv\t429\teY\tenum\tyes\t734\tUNHANDLED" } },
+				new Dictionary<string, string> { { "kind", "seen" }, { "tag", "v3" }, { "header", V3_SEEN_HEADER }, { "row", "05:00:01.450\tC->S\t1004\teX\tcsv\t429\teY\tenum\tyes\t734\tUNHANDLED\t2026-11-11T05:00:01.450Z\tabcdef01-000123" } },
 			})
 			{
 				bool isDump = legacy["kind"] == "dump";
-				CaptureDir("roll_" + legacy["kind"] + "_" + (isDump ? (legacy["header"] == V1_DUMP_HEADER ? "v1" : "v2") : (legacy["header"] == V1_SEEN_HEADER ? "v1" : "v2")));
+				CaptureDir("roll_" + legacy["kind"] + "_" + legacy["tag"]);
 				string legacyTarget = isDump ? DumpPath() : SeenPath();
 				File.WriteAllText(legacyTarget, legacy["header"] + "\r\n" + legacy["row"] + "\r\n", Encoding.UTF8);
 				string legacyBytes = File.ReadAllText(legacyTarget, Encoding.UTF8);
@@ -594,12 +606,12 @@ namespace TrthTools
 				ProtocolDump.Rx(1004, 429, Body(4, 2), true, TestIp, ProtocolDump.NewConnectionId(), false);
 				string[] newRows = Rows(legacyTarget);
 				string aside = legacyTarget + ".pre-current-schema";
-				Check(newRows.Length == 2 && newRows[0] == (isDump ? V3_DUMP_HEADER : V3_SEEN_HEADER),
-					"the " + legacy["kind"] + " file was re-created with the v3 header", "rows=" + newRows.Length);
+				Check(newRows.Length == 2 && newRows[0] == (isDump ? V4_DUMP_HEADER : V4_SEEN_HEADER),
+					"the " + legacy["kind"] + " file (" + legacy["tag"] + ") was re-created with the v4 header", "rows=" + newRows.Length);
 				Check(File.Exists(aside) && File.ReadAllText(aside, Encoding.UTF8) == legacyBytes,
-					"the old " + legacy["kind"] + " file was moved aside intact, byte-for-byte (no rewrite, no truncation)");
-				Check(newRows[1].Split('\t').Length == (isDump ? 20 : 13),
-					"the new " + legacy["kind"] + " row matches the v3 width, not the old one");
+					"the old " + legacy["kind"] + " file (" + legacy["tag"] + ") was moved aside intact, byte-for-byte (no rewrite, no truncation)");
+				Check(newRows[1].Split('\t').Length == (isDump ? 21 : 14),
+					"the new " + legacy["kind"] + " row (" + legacy["tag"] + ") matches the v4 width, not the old one");
 			}
 
 			// A second schema change must not clobber the first rolled-aside copy.
@@ -662,10 +674,10 @@ namespace TrthTools
 			ProtocolDump.Rx(1005, 430, Body(4, 13), true, TestIp, conn, false);
 			ProtocolDump.Tx(499, 499, Body(4, 14), true, conn, false);
 			ProtocolDump.Unhandled(1005, 430, Body(4, 15), TestIp, conn, false);
-			Check(Rows(DumpPath()).Length == rowsAfterCapture, "ProtocolDebug=false still records nothing at all in v3");
+			Check(Rows(DumpPath()).Length == rowsAfterCapture, "ProtocolDebug=false still records nothing at all in v4");
 			Conf.ProtocolDebug = true;
 
-			// Rotation still restarts every file with the v3 header and keeps only N backups.
+			// Rotation still restarts every file with the v4 header and keeps only N backups.
 			CaptureDir("rotate");
 			Conf.ProtocolDumpMaxFileBytes = 4096;
 			Conf.ProtocolDumpKeepRotations = 2;
@@ -677,8 +689,8 @@ namespace TrthTools
 			Check(File.Exists(DumpPath() + ".1") && File.Exists(DumpPath() + ".2")
 				&& Directory.GetFiles(dir, "protocol_dump.tsv.3").Length == 0,
 				"rotation still produces exactly ProtocolDumpKeepRotations numbered backups");
-			Check(Rows(DumpPath()).Length > 0 && Rows(DumpPath())[0] == V3_DUMP_HEADER,
-				"each rotated file restarts with the full v3 header");
+			Check(Rows(DumpPath()).Length > 0 && Rows(DumpPath())[0] == V4_DUMP_HEADER,
+				"each rotated file restarts with the full v4 header");
 			long total = Directory.GetFiles(dir, "protocol_dump.tsv*").Sum(f => new FileInfo(f).Length);
 			Check(total <= 48 * 1024, "bounded storage is unchanged by the two extra columns", "total=" + total);
 			Conf.ProtocolDumpMaxFileBytes = 8388608;
@@ -753,7 +765,7 @@ namespace TrthTools
 			Check(!ini.Contains("EnableRxTranslation=true") && !ini.Contains("EnableTxTranslation=true"),
 				"shipped bin/settings.ini opens neither translation gate");
 			Check(!dump.Contains("userid") && !dump.Contains("UserID") && !dump.Contains("AccountName"),
-				"the instrument records no account identity in v3 either");
+				"the instrument records no account identity in v4 either");
 		}
 
 		private static int Main()
@@ -766,7 +778,7 @@ namespace TrthTools
 				SectionTimestamp();
 				SectionConnectionId();
 				SectionMappingDecision();
-				SectionSchemaV3();
+				SectionSchemaV4();
 				SectionUnchangedContracts();
 				SectionDormancy();
 			}

@@ -82,7 +82,7 @@ Every claim the curated register makes, with the independent evidence the review
 | C->S | 2306 → 2306 | eServer_UDP_STATISTICS_NOTIFY | CAPTURE_CONFIRMED | NAME_MATCHED | none_found | complete_bodies_present | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree |
 | S->C | 2 → 2 | eServer_LOGIN_OK_ACK | SOURCE_VERIFIED | SOURCE_VERIFIED | emitter AgentServer/AgentServer.Packet.Send/LoginUserInfo.cs:20 | all_captured_bodies_truncated | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; no provably complete captured body |
 | S->C | 9 → 9 | eServer_NOTIFY_MY_UDP_ACK | SOURCE_VERIFIED | SOURCE_VERIFIED | emitter AgentServer/AgentServer.Packet.Send/Login_NOTIFY_MY_UDP.cs:10 | complete_bodies_present | - | no | identity pairing is name/spec-level only, no client opcode table confirms it |
-| S->C | 16 → 16 | eServer_LOGIN_AUTH_ACK | SOURCE_VERIFIED | SOURCE_VERIFIED | emitter AgentServer/AgentServer.Packet.Send/LoginCheck.cs:10,AgentServer/AgentServer.Packet.Send/LOGIN_AUTH_ACK_THAI.cs:12 | complete_bodies_present | - | no | identity pairing is name/spec-level only, no client opcode table confirms it |
+| S->C | 16 → 16 | eServer_LOGIN_AUTH_ACK | SOURCE_VERIFIED | SOURCE_VERIFIED | emitter AgentServer/AgentServer.Packet.Send/LoginCheck.cs:10,AgentServer/AgentServer.Packet.Send/LOGIN_AUTH_ACK_THAI.cs:13 | complete_bodies_present | - | no | identity pairing is name/spec-level only, no client opcode table confirms it |
 | S->C | 18 → 18 | eServer_ECC_SESSIONKEY_EXCHANGE_ACK | SOURCE_VERIFIED | SOURCE_VERIFIED | emitter AgentServer/AgentServer.Packet.Send/LoginGenKey.cs:10 | all_captured_bodies_truncated | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; no provably complete captured body |
 | S->C | 71 → 1555 | eServer_GET_AVATAR_ACK | UNKNOWN | SOURCE_VERIFIED | emitter AgentServer/AgentServer.Packet.Send/GET_AVATAR_ACK.cs:15,AgentServer/AgentServer.Packet.Send/GET_AVATAR_FAIL_ACK.cs:10 | not_captured | chain_risk | no | semantic mapping not capture-confirmed ; no provably complete captured body ; collision chain_risk |
 | S->C | 377 → 815 | eServer_GAME_OPTION_GET_ACK | UNKNOWN | SOURCE_VERIFIED | emitter AgentServer/AgentServer.Packet.Send/GameOptionGetAck.cs:14 | not_captured | chain_risk | no | semantic mapping not capture-confirmed ; no provably complete captured body ; collision chain_risk |
@@ -344,7 +344,7 @@ Every claim the curated register makes, with the independent evidence the review
 - semantic: SOURCE_VERIFIED; server side: emitter AgentServer/AgentServer.Packet.Send/Login_NOTIFY_MY_UDP.cs:10
 - CSV name at raw 9: eServer_NOTIFY_MY_UDP_ACK [CSV_UNIQUE]
 - enum: `eServer_NOTIFY_MY_UDP_ACK` = 9, logical 9 is held by eServer_NOTIFY_MY_UDP_ACK
-- register asserts: SourceVerified / body Partial / ref csv:11; capture 13/13 records S->C len2 (opcodes_seen.tsv:22); emitter AgentServer/AgentServer.Packet.Send/Login_NOTIFY_MY_UDP.cs:10 (opcode-only body); sent AgentServer/AgentServer.Packet/LoginHandle.cs:366
+- register asserts: SourceVerified / body Partial / ref csv:11; capture 13/13 records S->C len2 (opcodes_seen.tsv:22); emitter AgentServer/AgentServer.Packet.Send/Login_NOTIFY_MY_UDP.cs:10 (opcode-only body); sent AgentServer/AgentServer.Packet/LoginHandle.cs:348
 - missing: identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 9 (blocker E4)
 - blocked because: identity pairing is name/spec-level only, no client opcode table confirms it
 
@@ -352,10 +352,10 @@ Every claim the curated register makes, with the independent evidence the review
 
 - mapping kind: identity; claim source: register
 - numeric: SOURCE_VERIFIED from 13 capture row(s), refs e0454c90165ec724|de78a9299b8f987e|95545f5879384099, pkt_len 29..35 (2 distinct), body complete_bodies_present
-- semantic: SOURCE_VERIFIED; server side: emitter AgentServer/AgentServer.Packet.Send/LoginCheck.cs:10,AgentServer/AgentServer.Packet.Send/LOGIN_AUTH_ACK_THAI.cs:12
+- semantic: SOURCE_VERIFIED; server side: emitter AgentServer/AgentServer.Packet.Send/LoginCheck.cs:10,AgentServer/AgentServer.Packet.Send/LOGIN_AUTH_ACK_THAI.cs:13
 - CSV name at raw 16: eServer_LOGIN_AUTH_ACK [CSV_UNIQUE]
 - enum: `eServer_LOGIN_AUTH_ACK` = 16, logical 16 is held by eServer_LOGIN_AUTH_ACK
-- register asserts: SourceVerified / body Partial / ref csv:18; capture 13/13 records S->C len29|35 (opcodes_seen.tsv:4); live emitter AgentServer/AgentServer.Packet.Send/LOGIN_AUTH_ACK_THAI.cs:12 (27+L); sent AgentServer/AgentServer.Packet/LoginHandle.cs:135; AgentServer/AgentServer.Packet.Send/LoginCheck.cs:10 exists but is never constructed
+- register asserts: SourceVerified / body Partial / ref csv:18; capture 13/13 records S->C len29|35 (opcodes_seen.tsv:4); live emitter AgentServer/AgentServer.Packet.Send/LOGIN_AUTH_ACK_THAI.cs:13 (27+L); sent AgentServer/AgentServer.Packet/LoginHandle.cs:145; AgentServer/AgentServer.Packet.Send/LoginCheck.cs:10 exists but is never constructed
 - missing: identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 16 (blocker E4)
 - blocked because: identity pairing is name/spec-level only, no client opcode table confirms it
 
@@ -366,7 +366,7 @@ Every claim the curated register makes, with the independent evidence the review
 - semantic: SOURCE_VERIFIED; server side: emitter AgentServer/AgentServer.Packet.Send/LoginGenKey.cs:10
 - CSV name at raw 18: eServer_ECC_SESSIONKEY_EXCHANGE_ACK [CSV_UNIQUE]
 - enum: `eServer_ECC_SESSIONKEY_EXCHANGE_ACK` = 18, logical 18 is held by eServer_ECC_SESSIONKEY_EXCHANGE_ACK
-- register asserts: SourceVerified / body Partial / ref csv:20; capture 13/13 records S->C len259 (opcodes_seen.tsv:7); emitter AgentServer/AgentServer.Packet.Send/LoginGenKey.cs:10 (2+256+1); sent AgentServer/AgentServer.Packet/LoginHandle.cs:294
+- register asserts: SourceVerified / body Partial / ref csv:20; capture 13/13 records S->C len259 (opcodes_seen.tsv:7); emitter AgentServer/AgentServer.Packet.Send/LoginGenKey.cs:10 (2+256+1); sent AgentServer/AgentServer.Packet/LoginHandle.cs:271
 - missing: identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 18 (blocker E4) ; a full-length captured body for this wire (ProtocolCaptureFullBody)
 - blocked because: identity pairing is name/spec-level only, no client opcode table confirms it ; no provably complete captured body
 

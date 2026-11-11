@@ -14,6 +14,12 @@ namespace CommunityAgentServer.Network
 		private static readonly object Gate = new object();
 		private static bool _started;
 
+		// H-5 (Task 12 Increment 9J): this sink writes the community TCP stream, whose first frames are the
+		// community login (version + nickname) and whose LOGIN_REQ carries the credential, so no body bytes
+		// are written any more. Time, direction, opcode, length and note are kept; the marker replaces the
+		// whole hex field rather than sitting inside a hex run.
+		private const string RedactedBody = "REDACTED";
+
 		public static void Client(byte[] body, int opcode, string note)
 		{
 			Write("C->S", body, opcode, note);
@@ -31,9 +37,9 @@ namespace CommunityAgentServer.Network
 			{
 				n = Math.Min(64, Math.Max(0, buffer.Length - offset));
 			}
-			string hex = n > 0 ? BitConverter.ToString(buffer, offset, n) : "";
+			string hex = n > 0 ? RedactedBody : "-";
 			WriteLine(string.Format(
-				"{0}  RAW  claimedLen={1}  {2}\r\n             {3}\r\n",
+				"{0}  RAW  claimedLen={1}  redacted=yes  {2}\r\n             {3}\r\n",
 				DateTime.Now.ToString("HH:mm:ss.fff"),
 				claimedLen,
 				note,
@@ -43,25 +49,16 @@ namespace CommunityAgentServer.Network
 		private static void Write(string dir, byte[] data, int opcode, string note)
 		{
 			int len = data == null ? 0 : data.Length;
-			string hex = "";
-			if (data != null && len > 0)
-			{
-				int n = Math.Min(len, 96);
-				hex = BitConverter.ToString(data, 0, n);
-				if (len > n)
-				{
-					hex += "...";
-				}
-			}
+			string hex = len > 0 ? RedactedBody : "-";
 			string extra = string.IsNullOrEmpty(note) ? "" : "  " + note;
 			WriteLine(string.Format(
-				"{0}  {1}  CMA  op={2}  len={3}{4}\r\n             {5}\r\n",
+				"{0}  {1}  CMA  op={2}  len={3}  redacted=yes{4}\r\n             {5}\r\n",
 				DateTime.Now.ToString("HH:mm:ss.fff"),
 				dir,
 				opcode,
 				len,
 				extra,
-				string.IsNullOrEmpty(hex) ? "-" : hex));
+				hex));
 		}
 
 		private static void WriteLine(string line)

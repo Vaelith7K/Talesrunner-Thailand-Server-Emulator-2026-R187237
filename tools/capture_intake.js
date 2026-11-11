@@ -7,9 +7,11 @@
 //
 // Accepted inputs (schema version auto-detected from the header, never assumed):
 //   * protocol_dump.tsv  v1 (11 cols, pre-Increment-7), v2 (18 cols, Increment 7) and
-//                        v3 (20 cols, Increment 9I: + timestamp_utc + connection_id)
-//   * opcodes_seen.tsv   v1 (8 cols), v2 (11 cols) and v3 (13 cols)
-//   * intercept.txt      session markers + per-session human rows (v1 wire=/map=, v2 raw=/logical=)
+//                        v3 (20 cols, Increment 9I: + timestamp_utc + connection_id) and
+//                        v4 (21 cols, Increment 9J: + redacted)
+//   * opcodes_seen.tsv   v1 (8 cols), v2 (11 cols), v3 (13 cols) and v4 (14 cols)
+//   * intercept.txt      session markers + per-session human rows (v1 wire=/map=, v2 raw=/logical=,
+//                        v4 adds redacted= and puts the REDACTED token where the hex line was)
 //   * Agent Info logs    ServerBuild / ProtocolDebug / EnableXignCode / "Client protocol version … ver:"
 //
 // Rotated and rolled-aside siblings (protocol_dump.tsv.1, *.pre-current-schema) are discovered
@@ -23,6 +25,14 @@
 // repairing them. It never back-fills a timestamp, a connection id or a mapping_applied value for
 // a row whose schema does not carry one.
 //
+// Increment 9J (H-5) adds the body-withholding state and nothing else: a v4 row's `redacted` column
+// is read as recorded, the REDACTED token is recognised as a withheld body rather than unparsable
+// hex, and the account name the Info-log protocol-version line used to carry is no longer copied
+// into the inventory. A pre-v4 row gets NO substitution: its redacted field stays null and it gains
+// no limitation, because "this writer had no such column" is not a finding about the packet.
+// 9J also closes the intake's own copy of the same defect — the payload hex text and the per-row
+// body digest are no longer written into tracked artifacts (see publishRecord).
+//
 // Usage: node tools/capture_intake.js [--out reports/Task12/evidence]
 //                                         [--dump p] [--seen p] [--intercept p] [--agentlog dir]
 'use strict';
@@ -32,7 +42,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 const ROOT = process.cwd();
-const TOOL_VERSION = 'capture-intake/2';
+const TOOL_VERSION = 'capture-intake/3';
 
 function arg(name, dflt) {
 	const i = process.argv.indexOf('--' + name);
@@ -109,6 +119,10 @@ function baseRecord(meta, lineNo, kind) {
 		timestamp_basis: null,
 		connection_id: null,
 		provenance_status: 'not_recorded',
+		// 'redacted' as RECORDED by the writer (v4 only): true = the body was withheld by the
+		// capture-redaction policy, false = the body was eligible for recording. null means the
+		// schema carries no such column, which is a statement about the writer, not the packet.
+		redacted: null,
 		// 'consistent' = no two recorded metadata fields contradict each other. This says nothing
 		// about whether a value is evidence, and 'inconsistent' never gets repaired by rewriting.
 		metadata_status: 'consistent',
@@ -192,13 +206,27 @@ function normHex(value) {
 	};
 }
 
+// A v4 redacted row states the withheld body with a WORD, never with hex-shaped text, so the
+// difference between "the payload was empty" and "the payload exists but is not for here" is kept
+// as two distinct body states instead of collapsing both into unparsable hex.
+const REDACTED_HEX_TOKEN = /^REDACTED(\.\.\.)?$/i;
+function newRedactedBody() {
+	return { bytes: 0, sha1: '', text: '', absent: false, redacted: true };
+}
+function normBody(value) {
+	const v = String(value === undefined || value === null ? '' : value).trim();
+	return REDACTED_HEX_TOKEN.test(v) ? newRedactedBody() : normHex(v);
+}
+
 function setBody(rec, hexObj) {
 	rec.hex_bytes = hexObj.bytes;
 	rec.hex_sha1 = hexObj.sha1;
 	rec.hex_text = hexObj.text;
-	// 'absent' means the source wrote an explicit empty-body marker; 'not_recorded' means the
-	// source has no body column at all. They are not the same finding and must not be merged.
-	rec.body_status = hexObj.bytes > 0 ? 'present' : (hexObj.absent ? 'absent' : 'not_recorded');
+	// 'redacted' is a third state: the writer saw a body and withheld it. It is neither 'present'
+	// (bytes recorded) nor 'absent' (the source wrote an explicit empty-body marker) nor
+	// 'not_recorded' (the source has no body column at all). None of the four may be merged.
+	rec.body_status = hexObj.redacted ? 'redacted'
+		: (hexObj.bytes > 0 ? 'present' : (hexObj.absent ? 'absent' : 'not_recorded'));
 	if (hexObj.bad_tokens) rec.limitations.push('hex_tokens_unparsable');
 	if (hexObj.legacyTruncated && rec.truncated === UNKNOWN) {
 		rec.truncated = 'true';
@@ -220,6 +248,9 @@ const ISO_UTC_STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 // The token the v3 writer uses when a provenance column exists but this row has no value for it.
 // It means "not recorded", and it is never promoted into a fabricated timestamp or connection id.
 const NOT_RECORDED_TOKEN = /^(unknown|not_recorded|-)$/i;
+// The token CaptureRedactionPolicy writes where an account name used to be. The intake emits it
+// itself rather than copying whatever it found, so a pre-9J log line cannot smuggle a name onward.
+const REDACTED_ACCOUNT = '<redacted>';
 
 function issue(rec, code) {
 	if (!rec.metadata_issues.includes(code)) rec.metadata_issues.push(code);
@@ -246,6 +277,20 @@ function setProvenance(rec, rawTimestamp, rawConnection, hasColumns) {
 	else if (rec.timestamp_utc || rec.connection_id) rec.provenance_status = 'partial';
 }
 
+// Read the v4 body-withholding state. hasColumns is false for every pre-v4 artifact, and then this
+// returns without touching the record: no value, no limitation, no complaint. A v3 writer had no
+// such column, which says nothing about whether its packet was sensitive, so inventing 'no' there
+// would upgrade the evidence class of an old capture.
+function setRedacted(rec, rawState, hasColumns) {
+	if (!hasColumns) return;
+	const v = String(rawState === undefined || rawState === null ? '' : rawState).trim().toLowerCase();
+	if (v === 'yes' || v === 'true' || v === '1') rec.redacted = 'true';
+	else if (v === 'no' || v === 'false' || v === '0') rec.redacted = 'false';
+	else if (v === '') issue(rec, 'redacted_state_missing_v4');
+	else if (NOT_RECORDED_TOKEN.test(v)) issue(rec, 'redacted_state_not_recorded');
+	else issue(rec, 'redacted_state_unrecognized');
+}
+
 // Cross-field contradictions. The row keeps every as-recorded value — a repair would silently
 // turn an unprovable row into a clean one — and the contradiction travels with it.
 function validateMetadata(rec) {
@@ -262,6 +307,20 @@ function validateMetadata(rec) {
 	if (rec.mapping_applied !== UNKNOWN && rec.mapping_applied !== 'true' && rec.mapping_applied !== 'false') {
 		issue(rec, 'mapping_applied_value_unrecognized');
 	}
+	// v4 redaction state must agree with what the body columns actually carry. These are reported,
+	// never repaired: a row that claims to be withheld while still holding bytes is exactly the
+	// leak the increment was meant to close, and rewriting the claim would hide it.
+	if (rec.redacted === 'true') {
+		if (Number.isFinite(rec.cap_len) && rec.cap_len > 0) issue(rec, 'redacted_row_records_cap_len');
+		if (rec.hex_bytes > 0) issue(rec, 'redacted_row_records_hex');
+		if (rec.body_status !== 'redacted' && rec.source_kind === 'protocol_dump') {
+			issue(rec, 'redacted_row_without_redaction_marker');
+		}
+		if (/^\d+$/.test(rec.inner_raw_unresolved)) issue(rec, 'redacted_row_leaks_inner_bytes');
+	}
+	if (rec.redacted === 'false' && rec.body_status === 'redacted') {
+		issue(rec, 'redaction_marker_without_redacted_state');
+	}
 }
 
 // ---------------------------------------------------------------- protocol_dump.tsv
@@ -273,14 +332,18 @@ const DUMP_V2 = ['time', 'dir', 'phase', 'raw_opcode', 'raw_name', 'raw_name_evi
 // v3 keeps every v2 column in place and appends the two provenance columns, so a v2-width row can
 // never be read as v3 and a v3 row is never mistaken for the older contract.
 const DUMP_V3 = DUMP_V2.concat(['timestamp_utc', 'connection_id']);
+// v4 keeps every v3 column in place and appends the body-withholding state (Increment 9J).
+const DUMP_V4 = DUMP_V3.concat(['redacted']);
 
 function parseDump(meta, lines, records, rejected) {
 	const header = splitRow(lines[0]);
 	let schema = UNKNOWN;
 	let cols = null;
-	if (DUMP_V3.join('\t') === header.join('\t')) { schema = 'dump-v3'; cols = DUMP_V3; }
+	if (DUMP_V4.join('\t') === header.join('\t')) { schema = 'dump-v4'; cols = DUMP_V4; }
+	else if (DUMP_V3.join('\t') === header.join('\t')) { schema = 'dump-v3'; cols = DUMP_V3; }
 	else if (DUMP_V2.join('\t') === header.join('\t')) { schema = 'dump-v2'; cols = DUMP_V2; }
 	else if (DUMP_V1.join('\t') === header.join('\t')) { schema = 'dump-v1'; cols = DUMP_V1; }
+	else if (header.includes('redacted')) { schema = 'dump-v4?'; cols = header; }
 	else if (header.includes('connection_id')) { schema = 'dump-v3?'; cols = header; }
 	else if (header.includes('raw_opcode')) { schema = 'dump-v2?'; cols = header; }
 	else if (header.includes('wire')) { schema = 'dump-v1?'; cols = header; }
@@ -309,7 +372,7 @@ function parseDump(meta, lines, records, rejected) {
 		if (rec.direction === UNKNOWN) rejected.push(rejectRow(meta, i + 1, 'unparsable_direction', lines[i]));
 		rec.phase = get(f, 'phase').trim() || UNKNOWN;
 
-		if (schema.startsWith('dump-v2') || schema.startsWith('dump-v3')) {
+		if (schema.startsWith('dump-v2') || schema.startsWith('dump-v3') || schema.startsWith('dump-v4')) {
 			rec.wire_raw = normNum(get(f, 'raw_opcode'));
 			rec.raw_name = get(f, 'raw_name').trim() || UNKNOWN;
 			rec.raw_name_evidence = get(f, 'raw_name_evidence').trim() || UNKNOWN;
@@ -325,9 +388,10 @@ function parseDump(meta, lines, records, rejected) {
 			rec.flag = get(f, 'flag').trim();
 			rec.ip = get(f, 'ip').trim();
 			rec.inner_raw_unresolved = get(f, 'inner_raw_unresolved').trim() || UNKNOWN;
-			setBody(rec, normHex(get(f, 'hex')));
+			setBody(rec, normBody(get(f, 'hex')));
 			setProvenance(rec, get(f, 'timestamp_utc'), get(f, 'connection_id'),
 				has('timestamp_utc') || has('connection_id'));
+			setRedacted(rec, get(f, 'redacted'), has('redacted'));
 		} else {
 			// v1 carries one name column and no length/cap/truncation columns. Its wire/server
 			// pair and its (always '?') name are recorded, but the name basis is not attributable.
@@ -361,14 +425,17 @@ const SEEN_V1 = ['first', 'dir', 'wire', 'server', 'name', 'inner', 'len', 'flag
 const SEEN_V2 = ['first', 'dir', 'raw_opcode', 'raw_name', 'raw_name_evidence', 'logical_opcode',
 	'logical_name', 'logical_name_evidence', 'mapping_applied', 'pkt_len', 'flag'];
 const SEEN_V3 = SEEN_V2.concat(['timestamp_utc', 'connection_id']);
+const SEEN_V4 = SEEN_V3.concat(['redacted']);
 
 function parseSeen(meta, lines, records, rejected) {
 	const header = splitRow(lines[0]);
 	let schema = UNKNOWN;
 	let cols = null;
-	if (SEEN_V3.join('\t') === header.join('\t')) { schema = 'seen-v3'; cols = SEEN_V3; }
+	if (SEEN_V4.join('\t') === header.join('\t')) { schema = 'seen-v4'; cols = SEEN_V4; }
+	else if (SEEN_V3.join('\t') === header.join('\t')) { schema = 'seen-v3'; cols = SEEN_V3; }
 	else if (SEEN_V2.join('\t') === header.join('\t')) { schema = 'seen-v2'; cols = SEEN_V2; }
 	else if (SEEN_V1.join('\t') === header.join('\t')) { schema = 'seen-v1'; cols = SEEN_V1; }
+	else if (header.includes('redacted')) { schema = 'seen-v4?'; cols = header; }
 	else if (header.includes('connection_id')) { schema = 'seen-v3?'; cols = header; }
 	else if (header.includes('raw_opcode')) { schema = 'seen-v2?'; cols = header; }
 	else if (header.includes('wire')) { schema = 'seen-v1?'; cols = header; }
@@ -394,7 +461,7 @@ function parseSeen(meta, lines, records, rejected) {
 		rec.time = get(f, 'first').trim();
 		rec.direction = normDir(get(f, 'dir')) || UNKNOWN;
 		rec.phase = UNKNOWN;
-		if (schema.startsWith('seen-v2') || schema.startsWith('seen-v3')) {
+		if (schema.startsWith('seen-v2') || schema.startsWith('seen-v3') || schema.startsWith('seen-v4')) {
 			rec.wire_raw = normNum(get(f, 'raw_opcode'));
 			rec.raw_name = get(f, 'raw_name').trim() || UNKNOWN;
 			rec.raw_name_evidence = get(f, 'raw_name_evidence').trim() || UNKNOWN;
@@ -408,6 +475,7 @@ function parseSeen(meta, lines, records, rejected) {
 			rec.inner_raw_unresolved = UNKNOWN;
 			setProvenance(rec, get(f, 'timestamp_utc'), get(f, 'connection_id'),
 				has('timestamp_utc') || has('connection_id'));
+			setRedacted(rec, get(f, 'redacted'), has('redacted'));
 		} else {
 			rec.wire_raw = normNum(get(f, 'wire'));
 			rec.logical = normNum(get(f, 'server'));
@@ -434,14 +502,24 @@ function splitRow(line) {
 	return line.replace(/\r$/, '').split('\t');
 }
 
+// The rejected ledger keeps the offending line so a repaired row can be re-imported, but that line
+// ends with the payload columns, and the ledger is a tracked file. Three or more hyphen-joined hex
+// pairs can only be body text here, so they become a labelled word — never a placeholder that could
+// be read as captured bytes.
+const HEX_PAIR_RUN = /(?:[0-9A-Fa-f]{2}-){2,}[0-9A-Fa-f]{2}/g;
+function withholdPayloadRuns(line) {
+	return String(line).replace(HEX_PAIR_RUN, '[body-withheld-by-intake]');
+}
+
 function rejectRow(meta, lineNo, reason, raw) {
+	const shown = withholdPayloadRuns(raw);
 	return {
 		record_id: shortId('rej', meta.file, lineNo, meta.sha1),
 		source_file: meta.file,
 		source_sha1: meta.sha1,
 		source_line: lineNo,
 		reason,
-		raw: raw.length > 400 ? raw.slice(0, 400) + '…[truncated by intake]' : raw,
+		raw: shown.length > 400 ? shown.slice(0, 400) + '…[truncated by intake]' : shown,
 		disposition: 'retained_not_discarded',
 	};
 }
@@ -450,7 +528,7 @@ function rejectRow(meta, lineNo, reason, raw) {
 
 const INTERCEPT_SESSION = /^===== intercept (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) =====\s*$/;
 const INTERCEPT_V1 = /^(\d{2}:\d{2}:\d{2}\.\d{3})\s+(S->C|C->S)\s+(\S+)\s+wire=(\d+)\s+\(0x([0-9A-Fa-f]+)\)\s+map=(\d+)\s+(\S+)\s+len=(\d+)(.*)$/;
-const INTERCEPT_V2 = /^(\d{2}:\d{2}:\d{2}\.\d{3})\s+(S->C|C->S)\s+(\S+)\s+raw=(\d+)\s+\(0x([0-9A-Fa-f]+)\)\s+logical=(\d+)\s+\(0x([0-9A-Fa-f]+)\)\s+map=(\S+)\s+scope=(\S+)\s+(.*?)(?:\s+pkt=(\d+)\s+cap=(\d+)\s+trunc=(\S+))(.*)$/;
+const INTERCEPT_V2 = /^(\d{2}:\d{2}:\d{2}\.\d{3})\s+(S->C|C->S)\s+(\S+)\s+raw=(\d+)\s+\(0x([0-9A-Fa-f]+)\)\s+logical=(\d+)\s+\(0x([0-9A-Fa-f]+)\)\s+map=(\S+)\s+scope=(\S+)\s+(.*?)(?:\s+pkt=(\d+)\s+cap=(\d+)\s+trunc=(\S+))(?:\s+redacted=(\S+))?(.*)$/;
 
 function parseIntercept(meta, lines, records, rejected, sessions) {
 	let currentSession = null;
@@ -482,7 +560,9 @@ function parseIntercept(meta, lines, records, rejected, sessions) {
 			return;
 		}
 		if (pending.hasBody) { rejected.push(rejectRow(meta, i + 1, 'unexpected_continuation_line', line)); return; }
-		setBody(pending.rec, normHex(trimmed));
+		// normBody, not normHex: a v4 writer prints the word REDACTED in this position, and a
+		// withheld body is a recorded state, not unparsable hex.
+		setBody(pending.rec, normBody(trimmed));
 		pending.hasBody = true;
 	};
 
@@ -518,7 +598,9 @@ function parseIntercept(meta, lines, records, rejected, sessions) {
 		if (m) {
 			sawAny = true;
 			const rec = baseRecord(meta, i + 1, 'intercept');
-			rec.schema = 'intercept-v2';
+			// A v4 writer adds `redacted=` to the same line; the label records which contract the
+			// row actually follows rather than which file it came from.
+			rec.schema = m[14] === undefined ? 'intercept-v2' : 'intercept-v4';
 			schemas.add(rec.schema);
 			rec.session_id = currentSession ? currentSession.session_id : null;
 			rec.time = m[1];
@@ -537,7 +619,8 @@ function parseIntercept(meta, lines, records, rejected, sessions) {
 			rec.pkt_len = normNum(m[11], 0xffffffff);
 			rec.cap_len = normNum(m[12], 0xffffffff);
 			rec.truncated = normBoolTri(m[13]);
-			const rest = (m[14] || '');
+			setRedacted(rec, m[14], m[14] !== undefined);
+			const rest = (m[15] || '');
 			const ipm = /\bip=(\S+)/.exec(rest);
 			if (ipm) rec.ip = ipm[1];
 			rec.flag = rest.replace(/\s*ip=\S+/, '').trim();
@@ -621,7 +704,11 @@ function parseAgentLog(meta, lines, serverSessions) {
 		else if ((v = /^AgentServer is listening on (\S+)$/.exec(body))) ss.listening_on = v[1];
 		else if ((v = /^Relay advertise IP for LOGIN_OK:\s*(.*)$/.exec(body))) ss.relay_advertise_ip = v[1].trim();
 		else if ((v = /^Client protocol version userid:(\S*) ver:(\S+)$/.exec(body))) {
-			ss.client_protocol_versions.push({ userid: v[1], client_ver: v[2], at: m[1] });
+			// H-5: the account name is login credential material, and the pre-9J writer printed it in
+			// the clear here. The version is the fact this line is collected for, so it stays; the name
+			// becomes a constant token even when the log predates redaction, because re-running the
+			// intake must never copy a real account into a tracked artifact.
+			ss.client_protocol_versions.push({ userid: REDACTED_ACCOUNT, client_ver: v[2], at: m[1] });
 		}
 	}
 	// The log file name carries the process start stamp; prefer it when the first parsed line
@@ -748,6 +835,9 @@ function buildObservations(records) {
 				bodies_present: 0,
 				bodies_absent: 0,
 				bodies_column_not_recorded: 0,
+				// v4 only: rows whose body exists but was withheld by the capture-redaction policy.
+				bodies_redacted: 0,
+				redacted_states: new Set(),
 				bodies_truncated_true: 0,
 				bodies_truncated_false: 0,
 				bodies_truncated_unknown: 0,
@@ -779,11 +869,16 @@ function buildObservations(records) {
 			if (r.hex_sha1) o.distinct_bodies.add(r.hex_sha1);
 		} else if (r.body_status === 'absent') {
 			o.bodies_absent++;
+		} else if (r.body_status === 'redacted') {
+			o.bodies_redacted++;
 		} else {
 			o.bodies_column_not_recorded++;
 		}
-		// Truncation is a statement about a body column; a source without one cannot vote.
-		if (r.body_status !== 'not_recorded') {
+		if (r.redacted !== null) o.redacted_states.add(String(r.redacted));
+		// Truncation is a statement about a body column; a source without one cannot vote, and a
+		// body withheld by the redaction policy is not a truncated capture of a recorded body —
+		// letting it vote would read "we refused to look" as "the payload is only partly known".
+		if (r.body_status !== 'not_recorded' && r.body_status !== 'redacted') {
 			if (r.truncated === 'true') o.bodies_truncated_true++;
 			else if (r.truncated === 'false') o.bodies_truncated_false++;
 			else o.bodies_truncated_unknown++;
@@ -806,8 +901,15 @@ function buildObservations(records) {
 // A wire whose every captured body is truncated can never prove a full layout, and a source
 // without a body column cannot state anything about one. These two facts stay separate so a
 // later classification step cannot read "no truncation flag seen" as "body is complete".
+// Increment 9J adds a third, deliberately distinct fact: the writer knew the body and refused
+// to record it. That is a policy decision, not a gap in the instrument, so it must never be
+// counted as "no body recorded" and must never satisfy a completeness requirement.
 function bodyCompleteness(o) {
-	if (o.bodies_present === 0) return o.bodies_absent > 0 ? 'body_explicitly_absent' : 'no_body_recorded';
+	if (o.bodies_present === 0) {
+		if (o.bodies_redacted > 0) return 'all_captured_bodies_redacted';
+		return o.bodies_absent > 0 ? 'body_explicitly_absent' : 'no_body_recorded';
+	}
+	if (o.bodies_redacted > 0) return 'mixed_recorded_and_redacted';
 	if (o.bodies_truncated_true === 0 && o.bodies_truncated_false === 0) return 'truncation_unstated';
 	if (o.bodies_truncated_false === 0) return 'all_captured_bodies_truncated';
 	if (o.bodies_truncated_true === 0) return 'complete_bodies_present';
@@ -854,6 +956,8 @@ function flattenObservation(o) {
 		last_time: o.last_time || '',
 		limitations: set(o.limitations),
 		example_record_ids: o.example_record_ids.join('|'),
+		body_rows_redacted: o.bodies_redacted,
+		redacted_states: set(o.redacted_states),
 	};
 }
 
@@ -868,6 +972,9 @@ const OBS_COLUMNS = [
 	'body_column_not_recorded', 'body_bytes_max', 'distinct_body_sha1', 'body_bytes_observed',
 	'trunc_true', 'trunc_false', 'trunc_unknown', 'body_completeness', 'sessions', 'first_time', 'last_time',
 	'limitations', 'example_record_ids',
+	// Increment 9J: the redaction counters are appended so every earlier column keeps its index.
+	// A v1-v3 source recorded no redaction state at all, so both stay empty for the shipped corpus.
+	'body_rows_redacted', 'redacted_states',
 ];
 
 function tsv(rows, columns) {
@@ -877,17 +984,39 @@ function tsv(rows, columns) {
 	return lines.join('\r\n') + '\r\n';
 }
 
+// H-5 at the offline end (Increment 9J). The intake is itself one of the diagnostic sinks this
+// increment had to audit, and it had the same defect as the writer: it copied the hex text and a
+// SHA-1 of every captured body into reports/Task12/evidence/capture_records.*, which is tracked in
+// the repository. For the login-path rows already in the retained corpus that meant publishing the
+// account/password frame content outright, plus a digest of a low-entropy credential body that an
+// attacker can use to confirm a guess. Both fields are now withheld from every published row, in
+// memory only for the per-wire tallies. Withholding is uniform rather than limited to the sensitive
+// numbers on purpose: the intake holding its own copy of the sensitive opcode set would be a second
+// policy able to drift from CaptureRedactionPolicy, and rule 9 makes the unclassified case withhold.
+const PAYLOAD_FIELDS = ['hex_sha1', 'hex_text'];
+function publishRecord(r) {
+	const o = Object.assign({}, r);
+	for (const f of PAYLOAD_FIELDS) delete o[f];
+	return o;
+}
+
 const RECORD_COLUMNS = [
 	'record_id', 'source_kind', 'schema', 'source_file', 'source_line', 'session_id', 'time',
 	'date', 'date_basis',
 	'direction', 'phase', 'wire_raw', 'raw_name', 'raw_name_evidence', 'logical', 'logical_name',
 	'logical_name_evidence', 'mapping_applied', 'scope', 'namespace_basis',
 	'pkt_len', 'cap_len', 'truncated', 'flag',
-	'ip', 'inner_raw_unresolved', 'hex_bytes', 'hex_sha1', 'body_status', 'limitations',
+	// hex_bytes is a COUNT of captured bytes. The payload text and its digest are computed while
+	// parsing (the per-wire distinct-body tally needs them) and are never published — see
+	// publishRecord above for why a tracked artifact must not carry either.
+	'ip', 'inner_raw_unresolved', 'hex_bytes', 'body_status', 'limitations',
 	// Increment 9I: recorded provenance and self-contradiction findings, appended so every earlier
 	// column keeps its position. Empty for a schema that recorded no provenance at all.
 	'timestamp_utc', 'timestamp_basis', 'connection_id', 'provenance_status',
 	'metadata_status', 'metadata_issues',
+	// Increment 9J: the explicit redaction state as the source recorded it. Empty for a schema that
+	// had no such column — an absent statement, never read as "not redacted".
+	'redacted',
 ];
 
 function main() {
@@ -949,9 +1078,14 @@ function main() {
 		tool_version: TOOL_VERSION,
 		generated_at_utc: started,
 		read_only: true,
-		records,
+		// Increment 9J: this file is tracked, so it states in its own header what it deliberately
+		// does not carry.
+		body_payload_withheld: true,
+		body_payload_note: 'hex text and per-row body digests are computed for the tallies and '
+			+ 'removed before writing; see publishRecord in tools/capture_intake.js',
+		records: records.map(publishRecord),
 	}, null, 1));
-	write('capture_records.tsv', tsv(records, RECORD_COLUMNS));
+	write('capture_records.tsv', tsv(records.map(publishRecord), RECORD_COLUMNS));
 	write('opcode_observations.tsv', tsv(observations, OBS_COLUMNS));
 	write('rejected_rows.tsv', tsv(rejected, ['record_id', 'source_file', 'source_line', 'reason', 'raw', 'disposition']));
 	write('sessions.json', JSON.stringify({ intercept_sessions: sessions, server_processes: serverSessions }, null, 1));
@@ -982,10 +1116,14 @@ function main() {
 			records_with_recorded_utc_timestamp: records.filter(r => r.timestamp_utc).length,
 			records_with_recorded_connection_id: records.filter(r => r.connection_id).length,
 			distinct_connection_ids: new Set(records.map(r => r.connection_id).filter(Boolean)).size,
+			records_with_explicit_redacted_state: records.filter(r => r.redacted !== null).length,
+			records_redacted_yes: records.filter(r => r.redacted === 'true').length,
+			records_with_withheld_body: records.filter(r => r.body_status === 'redacted').length,
 		},
 		coverage: {
 			records_by_date_basis: tally(records, 'date_basis'),
 			records_by_body_status: tally(records, 'body_status'),
+			records_by_redacted_state: tally(records, 'redacted'),
 			records_by_provenance_status: tally(records, 'provenance_status'),
 			records_by_metadata_status: tally(records, 'metadata_status'),
 			metadata_issue_codes: records.reduce((a, r) => {
@@ -1016,6 +1154,15 @@ function main() {
 			mapping_applied_is_never_recomputed_from_opcodes: true,
 			inconsistent_rows_are_reported_and_left_as_recorded: true,
 			timestamp_utc_is_never_a_deduplication_key: true,
+			// Increment 9J (H-5). A withheld body is a decision the writer made, not a hole in the
+			// instrument: it is a fourth body state, it never votes on truncation, and it can never
+			// be read as proof that a layout was fully captured. Pre-v4 rows record no state at all,
+			// so they are left blank instead of being promoted to "not redacted".
+			redacted_body_is_a_fourth_state_not_absent_or_not_recorded: true,
+			redacted_rows_never_satisfy_body_completeness: true,
+			redaction_state_is_read_never_inferred: 'pre_v4_rows_leave_redacted_empty',
+			no_sensitive_payload_is_reproduced_by_the_intake: true,
+			body_payload_text_and_digest_are_not_published: true,
 		},
 	}, null, 1));
 
@@ -1029,6 +1176,7 @@ function main() {
 	console.log(`body evidence : ${JSON.stringify(observations.reduce((a, o) => { a[o.body_completeness] = (a[o.body_completeness] || 0) + 1; return a; }, {}))}`);
 	console.log(`provenance    : ${JSON.stringify(tally(records, 'provenance_status'))} recorded_utc=${records.filter(r => r.timestamp_utc).length} connection_ids=${new Set(records.map(r => r.connection_id).filter(Boolean)).size}`);
 	console.log(`consistency   : ${JSON.stringify(tally(records, 'metadata_status'))} issues=${JSON.stringify(records.reduce((a, r) => { r.metadata_issues.forEach(c => { a[c] = (a[c] || 0) + 1; }); return a; }, {}))}`);
+	console.log(`redaction     : ${JSON.stringify(tally(records, 'redacted'))} withheld_bodies=${records.filter(r => r.body_status === 'redacted').length}`);
 	console.log(`read-only     : ${sources.length - violations.length}/${sources.length} inputs unchanged${violations.length ? ' (DRIFT: ' + violations.join(',') + ')' : ''}`);
 	console.log(`sessions      : ${sessions.length} intercept / ${serverSessions.length} server process`);
 	console.log(`out           : ${path.relative(ROOT, OUT).replace(/\\/g, '/')}`);

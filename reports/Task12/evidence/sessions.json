@@ -292,17 +292,17 @@
    "relay_advertise_ip": "127.0.0.1:9155",
    "client_protocol_versions": [
     {
-     "userid": "sagex092",
+     "userid": "<redacted>",
      "client_ver": "2498",
      "at": "2026-11-08 05:32:04.383"
     },
     {
-     "userid": "sagex092",
+     "userid": "<redacted>",
      "client_ver": "2498",
      "at": "2026-11-08 05:39:11.470"
     },
     {
-     "userid": "sagex092",
+     "userid": "<redacted>",
      "client_ver": "2498",
      "at": "2026-11-08 05:40:12.665"
     }
@@ -321,7 +321,7 @@
    "relay_advertise_ip": "127.0.0.1:9155",
    "client_protocol_versions": [
     {
-     "userid": "sa",
+     "userid": "<redacted>",
      "client_ver": "2498",
      "at": "2026-11-09 02:51:50.982"
     }
@@ -340,7 +340,7 @@
    "relay_advertise_ip": "127.0.0.1:9155",
    "client_protocol_versions": [
     {
-     "userid": "sagex092",
+     "userid": "<redacted>",
      "client_ver": "2498",
      "at": "2026-11-09 04:49:50.312"
     }

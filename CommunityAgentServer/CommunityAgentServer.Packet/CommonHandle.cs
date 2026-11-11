@@ -67,8 +67,9 @@ namespace CommunityAgentServer.Packet
 			}
 			catch (Exception ex)
 			{
-				string text = Utility.ByteArrayToString(reader.Buffer);
-				Log.Error("Handle_0x06 Error:{0} packet:{1}", ex.Message, text.Substring(0, Math.Min(256, text.Length)));
+				// H-5 (Task 12 Increment 9J): the friend/note payload of this community frame is not classified
+				// as safe, so on a parse fault only the size of the buffer is stated.
+				Log.Error("Handle_0x06 Error:{0} bytes={1} redacted=yes", ex.Message, reader.Buffer.Length);
 			}
 		}
 

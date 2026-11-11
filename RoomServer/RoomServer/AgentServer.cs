@@ -409,7 +409,9 @@ namespace RoomServer
 				case RoomOpcodes.eServer_FARM_CRAFT_PROTOCOL:
 			{
 				int num2 = packetReader.ReadLEInt32();
-				Log.Information("farmcraft sub={0} raw={1}", num2, Utility.ByteArrayToString(packetReader.Buffer));
+				// H-5 (Task 12 Increment 9J): the sub-opcode and the frame size identify a farm-craft fault; the
+				// room buffer is client-supplied and is not classified as credential-free, so it stays withheld.
+				Log.Information("farmcraft sub={0} bytes={1} redacted=yes", num2, packetReader.Buffer.Length);
 				switch ((eFarmCraftProtocol)num2)
 				{
 				case eFarmCraftProtocol.ModifyFarmMapInfo_REQ:
@@ -428,7 +430,9 @@ namespace RoomServer
 					FarmRoomHandle.Handle_ChangeFarmTypeByItem_New(value, packetReader, last);
 					break;
 				default:
-					Log.Information("farm room opcode: {0}, {1}", num2, Utility.ByteArrayToString(packetReader.Buffer));
+				// H-5 (Task 12 Increment 9J): a sub-opcode this switch does not know is unclassified by
+				// definition, so the fail-closed rule applies and only the numbers are logged.
+				Log.Information("farm room opcode: {0} bytes={1} redacted=yes", num2, packetReader.Buffer.Length);
 					break;
 				}
 				break;

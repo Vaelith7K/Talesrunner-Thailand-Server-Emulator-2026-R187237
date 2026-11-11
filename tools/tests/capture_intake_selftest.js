@@ -200,7 +200,10 @@ function main() {
 
 	check('dump v2 empty-body marker distinguishes absent from not-recorded', () => {
 		const tx = r.records.find(x => x.source_kind === 'protocol_dump' && x.wire_raw === 9);
-		assert.strictEqual(tx.hex_text, '');
+		// Increment 9J: the inventory no longer carries payload text or a per-row body digest at all,
+		// so the four body states are separated by body_status alone — which is what this check needs.
+		assert.ok(!('hex_text' in tx), 'no payload text is published for any row');
+		assert.ok(!('hex_sha1' in tx), 'no per-row body digest is published for any row');
 		assert.strictEqual(tx.body_status, 'absent', 'body_status=' + tx.body_status);
 	});
 

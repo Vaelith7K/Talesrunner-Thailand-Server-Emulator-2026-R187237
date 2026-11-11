@@ -181,8 +181,10 @@ namespace LocalCommons.Network
 			{
 				if (num < 1 || num + num2 > size)
 				{
-					string text = Utility.ByteArrayToString(packetReader.Buffer);
-					Log.Error("Packet Length Error: offset: {0}, length: {1}, ip,:{2}, buffer:{3},", num2, num, m_Address, text.Substring(0, Math.Min(512, text.Length)));
+					// H-5 (9J): raw receive-buffer bytes, which for the first frame of a connection are
+					// an undecrypted login request. The framing numbers diagnose the fault; the payload
+					// stays withheld and only its size is stated.
+					Log.Error("Packet Length Error: offset: {0}, length: {1}, ip,:{2}, bytes={3} buffer={4}", num2, num, m_Address, packetReader.Buffer.Length, AgentServer.Network.CaptureRedactionPolicy.RedactedBodyMarker);
 					break;
 				}
 				byte[] array = new byte[num];
@@ -193,8 +195,7 @@ namespace LocalCommons.Network
 				}
 				catch (ArgumentException ex)
 				{
-					string text2 = Utility.ByteArrayToString(packetReader.Buffer);
-					Log.Error("[ArgumentException] packets: {0}\r\noffset: {1}, size: {2}, length: {3}, ip,:{4} buffer:{5}", ex.ToString(), num2, size, num, m_Address, text2.Substring(0, Math.Min(512, text2.Length)));
+					Log.Error("[ArgumentException] packets: {0}\r\noffset: {1}, size: {2}, length: {3}, ip,:{4} bytes={5} buffer={6}", ex.ToString(), num2, size, num, m_Address, packetReader.Buffer.Length, AgentServer.Network.CaptureRedactionPolicy.RedactedBodyMarker);
 					ErrorTime++;
 					if (ErrorTime > 10)
 					{

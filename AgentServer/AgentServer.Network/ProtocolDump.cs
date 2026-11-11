@@ -32,6 +32,13 @@ namespace AgentServer.Network
 	///   * mapping_applied: taken from the resolver decision handed in by the caller, never from
 	///     comparing the two opcode columns.
 	/// This class never reads or rewrites packet contents: it observes the buffers it is handed.
+	///
+	/// Task 12 Increment 9J (H-5) — schema v4 adds one column, redacted, and one rule: for a packet
+	/// the CaptureRedactionPolicy classifies as credential / authentication / key-exchange / session
+	/// material, no body bytes are written anywhere in this class's output. The metadata columns keep
+	/// their full meaning, cap_len goes to 0, and the hex column carries a word instead of hex so a
+	/// reader cannot mistake the placeholder for captured payload. Neither ProtocolCaptureFullBody nor
+	/// the verbose marker can raise the capture window past that decision.
 	/// </summary>
 	public static class ProtocolDump
 	{
@@ -56,11 +63,12 @@ namespace AgentServer.Network
 		/// </summary>
 		private const string NotRecorded = "unknown";
 
-		// v3 (Task 12 Increment 9I) appends timestamp_utc + connection_id. The v2 columns keep their
-		// names, count and positions, so an existing reader that indexes the first 18 columns still
-		// lands on the same field; a pre-v3 file is moved aside by EnsureHeader instead of rewritten.
-		private const string TsvHeader = "time\tdir\tphase\traw_opcode\traw_name\traw_name_evidence\tlogical_opcode\tlogical_name\tlogical_name_evidence\tmapping_applied\tscope\tpkt_len\tcap_len\ttruncated\tflag\tip\tinner_raw_unresolved\thex\ttimestamp_utc\tconnection_id";
-		private const string SeenHeader = "first\tdir\traw_opcode\traw_name\traw_name_evidence\tlogical_opcode\tlogical_name\tlogical_name_evidence\tmapping_applied\tpkt_len\tflag\ttimestamp_utc\tconnection_id";
+		// v3 (Task 12 Increment 9I) appended timestamp_utc + connection_id; v4 (9J) appends redacted.
+		// Every earlier column keeps its name, count and position, so a reader that indexes the first
+		// 20 columns still lands on the same field, and a pre-v4 file is moved aside by EnsureHeader
+		// instead of being rewritten.
+		private const string TsvHeader = "time\tdir\tphase\traw_opcode\traw_name\traw_name_evidence\tlogical_opcode\tlogical_name\tlogical_name_evidence\tmapping_applied\tscope\tpkt_len\tcap_len\ttruncated\tflag\tip\tinner_raw_unresolved\thex\ttimestamp_utc\tconnection_id\tredacted";
+		private const string SeenHeader = "first\tdir\traw_opcode\traw_name\traw_name_evidence\tlogical_opcode\tlogical_name\tlogical_name_evidence\tmapping_applied\tpkt_len\tflag\ttimestamp_utc\tconnection_id\tredacted";
 
 		private struct OpcodeLabel
 		{
@@ -188,6 +196,8 @@ namespace AgentServer.Network
 		/// How many body bytes to hex-encode. Order is unchanged from the legacy instrument
 		/// (live spam 16 B, then opt-in full body, then the verbose marker file, then 256 B), but
 		/// every branch is now clamped by Conf.ProtocolCaptureMaxBytes so no row is unbounded.
+		/// A redacted packet never reaches this decision: its window is 0 before the ladder runs,
+		/// so neither full-body capture nor the verbose marker can widen it back open.
 		/// </summary>
 		internal static int ResolveCaptureBytes(bool live, bool fullBody, bool verboseMarker, int configuredMaxBytes)
 		{
@@ -241,17 +251,26 @@ namespace AgentServer.Network
 			}
 			try
 			{
-				int cap = ResolveCaptureBytes(live && !unhandled, Conf.ProtocolCaptureFullBody, VerboseDump(), Conf.ProtocolCaptureMaxBytes);
-				int len = body == null ? 0 : body.Length;
-				int captured = Math.Min(len, cap);
-				string hex = Hex(body, cap);
-				string truncated = captured < len ? "yes" : "no";
-				// body[2..3] is a raw little-endian read with no resolver behind it: labelled
-				// unresolved so it is never mistaken for a decoded opcode.
-				string inner = body != null && body.Length >= 4 ? (body[2] | (body[3] << 8)).ToString() : "-";
-				string phase = isLogin ? "login" : "prelogin";
+				// H-5: the body decision is taken before the capture ladder, so no later branch
+				// (full-body opt-in, verbose marker, raised cap) can widen a redacted packet back
+				// into a body recording. Both numeric bases are consulted, and the second half is the
+				// fail-closed rule: a frame named by NEITHER the Agent enum nor the client wire-name
+				// table cannot be classified, so it is withheld rather than assumed harmless.
 				OpcodeLabel rawName = LookupWire(wire);
 				OpcodeLabel logicalName = LookupLogical(logical);
+				bool redact = CaptureRedactionPolicy.IsSensitive(wire, logical)
+					|| CaptureRedactionPolicy.IsUnclassifiable(rawName.Name != "?", logicalName.Name != "?");
+				int cap = redact ? 0 : ResolveCaptureBytes(live && !unhandled, Conf.ProtocolCaptureFullBody, VerboseDump(), Conf.ProtocolCaptureMaxBytes);
+				int len = body == null ? 0 : body.Length;
+				int captured = redact ? 0 : Math.Min(len, cap);
+				string hex = redact ? CaptureRedactionPolicy.RedactedBodyMarker : Hex(body, cap);
+				string truncated = captured < len ? "yes" : "no";
+				// body[2..3] is a raw little-endian read with no resolver behind it: labelled
+				// unresolved so it is never mistaken for a decoded opcode. On a redacted packet those
+				// two bytes are the first two bytes of the withheld credential payload, so the cell
+				// stays at its "not recorded" value rather than leaking them.
+				string inner = !redact && body != null && body.Length >= 4 ? (body[2] | (body[3] << 8)).ToString() : "-";
+				string phase = isLogin ? "login" : "prelogin";
 				string flag = unhandled ? "UNHANDLED" : (wire != logical ? "remap" : "");
 				if (wire == 1077 || logical == 1077)
 				{
@@ -264,11 +283,12 @@ namespace AgentServer.Network
 				// that was applied, and an unapproved pair can coincide by accident. A caller that
 				// cannot say leaves the column at the "not recorded" token.
 				string mapping = mappingApplied == null ? NotRecorded : (mappingApplied.Value ? "yes" : "no");
+				string redacted = redact ? "yes" : "no";
 				string now = DateTime.Now.ToString("HH:mm:ss.fff");
 				string nowUtc = TimestampUtc(DateTime.UtcNow);
 				string connection = string.IsNullOrEmpty(connectionId) ? NotRecorded : connectionId;
 				string tsv = string.Format(
-					"{0}\t{1}\t{2}\t{3}\t{4}\t{5}\t{6}\t{7}\t{8}\t{9}\t{10}\t{11}\t{12}\t{13}\t{14}\t{15}\t{16}\t{17}\t{18}\t{19}",
+					"{0}\t{1}\t{2}\t{3}\t{4}\t{5}\t{6}\t{7}\t{8}\t{9}\t{10}\t{11}\t{12}\t{13}\t{14}\t{15}\t{16}\t{17}\t{18}\t{19}\t{20}",
 					now,
 					dir,
 					phase,
@@ -288,9 +308,10 @@ namespace AgentServer.Network
 					inner,
 					hex,
 					nowUtc,
-					connection);
+					connection,
+					redacted);
 				string seen = string.Format(
-					"{0}\t{1}\t{2}\t{3}\t{4}\t{5}\t{6}\t{7}\t{8}\t{9}\t{10}\t{11}\t{12}",
+					"{0}\t{1}\t{2}\t{3}\t{4}\t{5}\t{6}\t{7}\t{8}\t{9}\t{10}\t{11}\t{12}\t{13}",
 					now,
 					dir,
 					wire,
@@ -303,9 +324,10 @@ namespace AgentServer.Network
 					len,
 					flag,
 					nowUtc,
-					connection);
+					connection,
+					redacted);
 				string human = string.Format(
-					"{0}  {1}  TCP  raw={2} (0x{2:X})  logical={3} (0x{3:X})  map={4}  scope={5}  {6}[{7}]  {8}[{9}]  pkt={10}  cap={11}  trunc={12}{13}{14}\r\n             inner_raw_unresolved={15}\r\n             {16}\r\n",
+					"{0}  {1}  TCP  raw={2} (0x{2:X})  logical={3} (0x{3:X})  map={4}  scope={5}  {6}[{7}]  {8}[{9}]  pkt={10}  cap={11}  trunc={12}  redacted={17}{13}{14}\r\n             inner_raw_unresolved={15}\r\n             {16}\r\n",
 					now,
 					dir,
 					wire,
@@ -322,7 +344,8 @@ namespace AgentServer.Network
 					string.IsNullOrEmpty(ip) ? "" : "  ip=" + ip,
 					string.IsNullOrEmpty(flag) ? "" : "  " + flag,
 					inner,
-					string.IsNullOrEmpty(hex) ? "-" : hex);
+					string.IsNullOrEmpty(hex) ? "-" : hex,
+					redacted);
 				lock (Gate)
 				{
 					Directory.CreateDirectory(LogDirectory);

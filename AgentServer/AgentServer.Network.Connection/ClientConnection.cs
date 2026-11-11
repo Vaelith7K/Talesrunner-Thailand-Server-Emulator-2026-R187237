@@ -443,11 +443,11 @@ namespace AgentServer.Network.Connections
 				{
 					Log.Warning("RX raw={0} logical={1} map={2} bytes={3} {4} login:{5} ip:{6}", wire, num, rxMappingApplied ? "yes" : "no", data.Length, ProtocolDump.Describe(wire, num), CurrentAccount.isLogin, IP);
 				}
-				// Both bases are 1 for LOGIN_REQ while translation is OFF; the condition is kept on
-				// either side so the hex line still appears if RX translation is ever activated.
-				if (Conf.ProtocolDebug && (wire == 1 || num == 1))
+				// H-5: this frame IS the credential payload, so the hex dump is gone and only the size
+				// stays. IsSensitive judges BOTH bases, so the gate holds if RX translation is activated.
+				if (Conf.ProtocolDebug && CaptureRedactionPolicy.IsSensitive(wire, num))
 				{
-					Log.Warning("LOGIN_REQ hex {0}", BitConverter.ToString(data, 0, Math.Min(data.Length, 96)));
+					Log.Warning("RX auth-frame raw={0} logical={1} bytes={2} redacted=yes", wire, num, data.Length);
 				}
 				if (wire >= 8192)
 				{
@@ -530,7 +530,7 @@ namespace AgentServer.Network.Connections
 					}
 					if (Conf.ProtocolDebug)
 					{
-						Log.Information("I_AM_COMPLETE_FULL_CONNECTION user={0}", CurrentAccount.UserID);
+						Log.Information("I_AM_COMPLETE_FULL_CONNECTION user={0} bytes={1} redacted=yes", CaptureRedactionPolicy.RedactAccount(CurrentAccount.UserID), packetReader.Buffer.Length); // H-5: debug line on the login window names the account
 					}
 					MissionHolder.optional_collectionMission_Load(CurrentAccount);
 					// LOGIN_OK TR is often ignored until HUD esc/shop — push CURRENT_TR at enter.
@@ -929,7 +929,7 @@ namespace AgentServer.Network.Connections
 						FarmHandle.Handle_ChangeFarmMapTypeBySlot(this, packetReader, b);
 						break;
 					default:
-						Log.Warning("Unhandled farm nested {0} remain={1} user:{2} raw={3}", packetReader.Offset > 2 ? (int)packetReader.Buffer[packetReader.Offset - 2] | (packetReader.Buffer[packetReader.Offset - 1] << 8) : -1, packetReader.Remaining, CurrentAccount != null ? CurrentAccount.UserID : "?", BitConverter.ToString(packetReader.Buffer, 0, Math.Min(packetReader.Buffer.Length, packetReader.Offset + packetReader.Remaining)).Replace("-", ""));
+						Log.Warning("Unhandled farm nested {0} remain={1} user={2} bytes={3} redacted=yes", packetReader.Offset > 2 ? (int)packetReader.Buffer[packetReader.Offset - 2] | (packetReader.Buffer[packetReader.Offset - 1] << 8) : -1, packetReader.Remaining, CurrentAccount != null ? CaptureRedactionPolicy.RedactAccount(CurrentAccount.UserID) : "-", packetReader.Buffer.Length);
 						break;
 					}
 					break;
@@ -1830,7 +1830,7 @@ namespace AgentServer.Network.Connections
 					}
 					if (Conf.ProtocolDebug)
 					{
-						Log.Warning("Unhandled opcode {0} wire-dump bytes {1} user:{2}", num, packetReader.Buffer.Length, CurrentAccount.UserID);
+						Log.Warning("Unhandled opcode {0} wire-dump bytes {1} user={2}", num, packetReader.Buffer.Length, CaptureRedactionPolicy.RedactAccount(CurrentAccount.UserID));
 						ProtocolDump.Unhandled(wire, num, packetReader.Buffer, IP, ConnectionId, rxMappingApplied);
 					}
 					if (!CurrentAccount.isLogin)
@@ -1865,8 +1865,14 @@ namespace AgentServer.Network.Connections
 				Log.Warning("HandleReceived exception opcode={0}: {1}", num, ex);
 				try
 				{
-					string propertyValue = Utility.ByteArrayToString(packetReader.Buffer.ToArray());
-					Log.Error("HandleReceived Error:{0} {1} {2}", ex.ToString(), num, propertyValue);
+					// H-5 / rule 9: this catch can fire inside the login path, and when the throw came
+					// from the opcode read itself `num` is still 0, so the buffer's role is unknown and
+					// stays withheld. Bytes are dumped only for a known, non-sensitive opcode; the
+					// length plus the explicit flag still diagnose a truncated or malformed frame.
+					bool dumpable = CaptureRedactionPolicy.IsSafeToDumpSingleBasis(num);
+					string propertyValue = dumpable ? Utility.ByteArrayToString(packetReader.Buffer.ToArray()) : CaptureRedactionPolicy.RedactedBodyMarker;
+					Log.Error("HandleReceived Error:{0} {1} bodyRedacted={2} bytes={3} body={4}", ex.ToString(), num,
+						dumpable ? "no" : "yes", packetReader.Buffer.Length, propertyValue);
 				}
 				catch (Exception logEx)
 				{

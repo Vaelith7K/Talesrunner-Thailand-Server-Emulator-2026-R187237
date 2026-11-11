@@ -87,7 +87,10 @@ namespace CommunityAgentServer.Network.Connections
 						}
 						catch (Exception ex)
 						{
-							Log.Error("Packet Receive Error:{0}, HeadLength:{1}, buffer:{2}", ex.ToString(), num2, Utility.ByteArrayToString(received.Data.ToArray()));
+							// H-5 (Task 12 Increment 9J): this datagram stream can carry the community
+							// LOGIN_REQ payload, so the bytes stay out of the log; length and head
+							// length are what diagnose a framing bug.
+							Log.Error("Packet Receive Error:{0}, HeadLength:{1}, bytes={2}, body=REDACTED, redacted=yes", ex.ToString(), num2, received.Data.Count);
 							return;
 						}
 					}
@@ -181,16 +184,10 @@ namespace CommunityAgentServer.Network.Connections
 					break;
 				default:
 				{
-					string text = Utility.ByteArrayToString(packetReader.Buffer);
-					if (text.Length > 128)
-					{
-						text = text.Substring(0, Math.Min(256, text.Length));
-						Log.Warning("Unhandle opcode: {0:X2} | {1}, ip:{2}", num, text, IP);
-					}
-					else
-					{
-						Log.Warning("Unhandle opcode: {0:X2} | {1}", num, text);
-					}
+					// H-5 (Task 12 Increment 9J): an opcode this switch does not know is exactly the case where a
+					// community login frame can arrive unclassified, so the buffer stays out of the log. The opcode,
+					// the size and the address still identify the traffic that triggered the filter.
+					Log.Warning("Unhandle opcode: {0:X2} | bytes={1}, ip:{2}, body=REDACTED, redacted=yes", num, packetReader.Buffer.Length, IP);
 					if (!string.IsNullOrEmpty(CurrentAccount.NickName))
 					{
 						DDOS_Filter(IP, 2);

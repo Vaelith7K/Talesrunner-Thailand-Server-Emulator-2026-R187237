@@ -14,6 +14,11 @@ namespace RelayServer.Network
 	{
 		private static readonly object Gate = new object();
 		private static bool _started;
+		// H-5 (Task 12 Increment 9J): this sink writes every client datagram seen on the relay port, and
+		// during the login window such a datagram can carry client hash / UDP statistics material. No body
+		// bytes are written any more; the marker states that the body exists but is withheld, and it never
+		// sits inside a hex run where a reader could take it for payload.
+		private const string RedactedBody = "REDACTED";
 		private static readonly Dictionary<int, string> Names = new Dictionary<int, string>
 		{
 			{ 21, "eRelayServer_REGIST_REQ" },
@@ -54,19 +59,10 @@ namespace RelayServer.Network
 					name = opcode > 0 ? "?" : "raw";
 				}
 				int len = data == null ? 0 : data.Length;
-				string hex = "";
-				if (data != null && len > 0)
-				{
-					int n = Math.Min(len, 64);
-					hex = BitConverter.ToString(data, 0, n);
-					if (len > n)
-					{
-						hex += "...";
-					}
-				}
+				string hex = len > 0 ? RedactedBody : "-";
 				string extra = string.IsNullOrEmpty(note) ? "" : "  " + note;
 				string line = string.Format(
-					"{0}  {1}  UDP  op={2}  {3}  len={4}  {5}{6}\r\n             {7}\r\n",
+					"{0}  {1}  UDP  op={2}  {3}  len={4}  {5}{6}  redacted=yes\r\n             {7}\r\n",
 					DateTime.Now.ToString("HH:mm:ss.fff"),
 					dir,
 					opcode,

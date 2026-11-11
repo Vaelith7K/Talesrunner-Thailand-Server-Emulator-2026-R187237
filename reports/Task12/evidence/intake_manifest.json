@@ -1,6 +1,6 @@
 {
- "tool_version": "capture-intake/2",
- "generated_at_utc": "2026-11-10T17:07:09.941Z",
+ "tool_version": "capture-intake/3",
+ "generated_at_utc": "2026-11-11T00:02:17.830Z",
  "root": "TRTH_SERVER_20261028-main",
  "read_only": true,
  "read_only_check": {
@@ -130,7 +130,10 @@
   "distinct_wires_observed": 38,
   "records_with_recorded_utc_timestamp": 0,
   "records_with_recorded_connection_id": 0,
-  "distinct_connection_ids": 0
+  "distinct_connection_ids": 0,
+  "records_with_explicit_redacted_state": 0,
+  "records_redacted_yes": 0,
+  "records_with_withheld_body": 0
  },
  "coverage": {
   "records_by_date_basis": {
@@ -141,6 +144,9 @@
   "records_by_body_status": {
    "present": 318,
    "not_recorded": 93
+  },
+  "records_by_redacted_state": {
+   "null": 411
   },
   "records_by_provenance_status": {
    "not_recorded": 411
@@ -174,6 +180,11 @@
   "provenance_is_read_not_inferred": "v1_v2_rows_keep_provenance_status_not_recorded",
   "mapping_applied_is_never_recomputed_from_opcodes": true,
   "inconsistent_rows_are_reported_and_left_as_recorded": true,
-  "timestamp_utc_is_never_a_deduplication_key": true
+  "timestamp_utc_is_never_a_deduplication_key": true,
+  "redacted_body_is_a_fourth_state_not_absent_or_not_recorded": true,
+  "redacted_rows_never_satisfy_body_completeness": true,
+  "redaction_state_is_read_never_inferred": "pre_v4_rows_leave_redacted_empty",
+  "no_sensitive_payload_is_reproduced_by_the_intake": true,
+  "body_payload_text_and_digest_are_not_published": true
  }
 }

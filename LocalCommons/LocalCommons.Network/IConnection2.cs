@@ -181,8 +181,10 @@ namespace LocalCommons.Network
 			{
 				if (num < 1 || num + num2 > size)
 				{
-					string text = Utility.ByteArrayToString(packetReader.Buffer);
-					Log.Error("Packet Length Error: offset: {0}, length: {1}, ip,:{2}, buffer:{3},", num2, num, m_Address, text.Substring(0, Math.Min(512, text.Length)));
+					// H-5 (Task 12 Increment 9J): a framing fault is diagnosed by the offset/length/ip numbers, and the
+					// receive buffer of the first frame of a connection is an undecrypted login request, so its bytes stay
+					// withheld here and only its size is stated.
+					Log.Error("Packet Length Error: offset: {0}, length: {1}, ip,:{2}, bytes={3} buffer={4} redacted=yes", num2, num, m_Address, packetReader.Buffer.Length, "REDACTED");
 					break;
 				}
 				byte[] array = new byte[num];
@@ -193,8 +195,9 @@ namespace LocalCommons.Network
 				}
 				catch (ArgumentException ex)
 				{
-					string text2 = Utility.ByteArrayToString(packetReader.Buffer);
-					Log.Error("[ArgumentException] packets: {0}\r\noffset: {1}, size: {2}, length: {3}, ip,:{4} buffer:{5}", ex.ToString(), num2, size, num, m_Address, text2.Substring(0, Math.Min(512, text2.Length)));
+					// H-5 (Task 12 Increment 9J): the exception text and the framing numbers are kept; the buffer they
+					// describe can be an undecrypted login frame, so only its size is stated.
+					Log.Error("[ArgumentException] packets: {0}\r\noffset: {1}, size: {2}, length: {3}, ip,:{4} bytes={5} buffer={6} redacted=yes", ex.ToString(), num2, size, num, m_Address, packetReader.Buffer.Length, "REDACTED");
 					ErrorTime++;
 					if (ErrorTime > 10)
 					{

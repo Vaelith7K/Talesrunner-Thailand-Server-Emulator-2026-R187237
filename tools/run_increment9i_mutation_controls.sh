@@ -31,6 +31,7 @@ BEFORE_REGISTER=$(sha "$REGISTER")
 prod_sources () {
   printf '%s\n' \
     AgentServer/AgentServer/Conf.cs \
+    AgentServer/AgentServer.Network/CaptureRedactionPolicy.cs \
     AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs \
     AgentServer/AgentServer.Structuring.Opcode/ProtocolEvidence.cs \
     AgentServer/AgentServer.Structuring.Opcode/ProtocolMappingDescriptor.cs \

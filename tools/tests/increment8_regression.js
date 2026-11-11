@@ -210,7 +210,13 @@ testCase('valid complete capture import', () => {
 	assert.strictEqual(rec.mapping_applied, 'true');
 	assert.strictEqual(rec.namespace_basis, 'outer');
 	assert.strictEqual(rec.body_status, 'present');
-	assert.strictEqual(rec.hex_sha1.length, 40, 'the captured body is content-addressed');
+	// Increment 9J changed this expectation on purpose. The published inventory used to carry a SHA-1
+	// of every captured body; for the login-path rows that is a guessable stand-in for the credential
+	// payload, so the digest is no longer a published field. The measurement that the evidence ladder
+	// consumes stays: the byte count, and the per-wire distinct-body tally.
+	assert.ok(!('hex_sha1' in rec), 'the body digest must not be published any more');
+	assert.ok(!('hex_text' in rec), 'the payload text must not be published any more');
+	assert.strictEqual(rec.hex_bytes, '4', 'the captured body is still measured');
 	assert.strictEqual(rec.source_file.replace(/\\/g, '/'), dumpInput.file, 'the row names its own source file');
 	assert.strictEqual(dumpInput.sha1.length, 40, 'and the inventory hashes the file it came from');
 	const o = obsOf(s, 'C->S', 1800);
