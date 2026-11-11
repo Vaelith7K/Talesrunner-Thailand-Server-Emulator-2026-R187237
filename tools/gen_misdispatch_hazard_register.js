@@ -293,17 +293,19 @@ function handlerFile(cls) {
       if (began && depth <= 0) break;
     }
     if (!defs.has(m[1])) defs.set(m[1], []);
-    defs.get(m[1]).push({ line: i + 1, sig: line, body: lines.slice(i, j + 1).join('\n').replace(/\/\/[^\n]*/g, '') });
+    defs.get(m[1]).push({ line: i + 1, name: m[1], sig: line, body: lines.slice(i, j + 1).join('\n').replace(/\/\/[^\n]*/g, '') });
   });
   const rec = { rel, defs };
   handlerFileCache.set(cls, rec);
   return rec;
 }
 // Ambiguity here is a blocker, not a guess: if a target has no body or two, the register cannot state one.
+// The resolver serves depth 2 and depth 3 alike, so the refusal names the target rather than a depth; saying
+// "depth-2 target" for a body reached one frame deeper would have been a wrong sentence inside a correct run.
 function handlerMethod(cls, name) {
   const list = handlerFile(cls).defs.get(name) || [];
   if (list.length !== 1) {
-    throw new Error(`depth-2 target ${cls}.${name} resolves to ${list.length} definitions in ${P_HANDLERS}/${cls}.cs; the register states exactly one body per target`);
+    throw new Error(`handler target ${cls}.${name} resolves to ${list.length} definitions in ${P_HANDLERS}/${cls}.cs; the register states exactly one body per target`);
   }
   return list[0];
 }
@@ -313,17 +315,17 @@ const bodyOfCall = fq => {
   return list && list.length === 1 ? list[0].body : '';
 };
 
-function depth2(target, callArgs) {
-  const m = DELEG_TARGET.exec(target);
-  if (!m) return null;                       // the case acts inline: depth 1 already sees its whole effect
-  const cls = m[1], name = m[2];
-  const d = handlerMethod(cls, name);
+// The effect vocabulary of one method body, shared by every depth so a frame three calls away is judged
+// by exactly the rule a frame one call away is judged by. The frame verdict reads the reader's DECLARED
+// PARAMETER TYPE, never an identifier named reader: three of the 54 depth-3 bodies hold a local
+// `MySqlDataReader reader`, and a name-keyed scan would report them as parsing the client frame when what
+// they actually do is run a query.
+function frameFacts(cls, d) {
   const body = d.body;
-  const readerParam = /[ \t(]PacketReader[ \t]+([A-Za-z_][A-Za-z0-9_]*)/.exec(d.sig.slice(d.sig.indexOf('(')));
-  const rn = readerParam ? readerParam[1] : null;
+  const rn = /[ \t(]PacketReader[ \t]+([A-Za-z_][A-Za-z0-9_]*)/.exec(d.sig.slice(d.sig.indexOf('(')));
   const reads = !rn ? 'NO_READER_PARAM'
-    : new RegExp(`\\b${rn}[ \\t]*\\.[ \\t]*Read[A-Za-z]`).test(body) ? 'PARSES'
-    : new RegExp(`\\b${rn}\\.`).test(body) ? 'LENGTH_ONLY' : 'NO';
+    : new RegExp(`\\b${rn[1]}[ \\t]*\\.[ \\t]*Read[A-Za-z]`).test(body) ? 'PARSES'
+    : new RegExp(`\\b${rn[1]}\\.`).test(body) ? 'LENGTH_ONLY' : 'NO';
   const packets = [...new Set([...body.matchAll(/\bSend(?:Async)?\([ \t]*new[ \t]+([A-Za-z0-9_]+)/g)].map(x => x[1]))].sort();
   const aliases = [...new Set([...body.matchAll(/\b([A-Za-z_][A-Za-z0-9_]*)[ \t]*=[ \t]*[A-Za-z_][A-Za-z0-9_]*\.CurrentAccount\b/g)].map(x => x[1]))];
   const accNames = ['CurrentAccount', ...aliases];
@@ -336,19 +338,88 @@ function depth2(target, callArgs) {
     if (handlerClasses.has(x[1]) && x[1] !== cls) further.add(`${x[1]}.${x[2]}`);
   }
   for (const x of body.matchAll(/\b([A-Za-z_][A-Za-z0-9_]{3,})[ \t]*\(/g)) {
-    if (x[1] !== name && handlerFile(cls).defs.has(x[1])) further.add(`${cls}.${x[1]}`);
+    if (x[1] !== d.name && handlerFile(cls).defs.has(x[1])) further.add(`${cls}.${x[1]}`);
   }
   const deep = [...further].sort();
   return {
-    site: `${handlerFile(cls).rel}:${d.line}`,
-    handedIn: /\bpacketReader\b/.test(callArgs) ? 'YES' : 'NO',
     reads,
     replies: /\bSend(?:Async)?\(/.test(body) ? 'YES' : 'NO',
-    packets: packets.length ? packets.join('|') : '-',
+    packets,
     account,
     db: DB_TOKEN.test(body) ? 'DIRECT'
       : deep.some(f => DB_TOKEN.test(bodyOfCall(f))) ? 'VIA_LOCAL_CALL' : 'NO',
-    further: deep.length ? deep.join('|') : '-',
+    further: deep,
+  };
+}
+
+function depth2(target, callArgs) {
+  const m = DELEG_TARGET.exec(target);
+  if (!m) return null;                       // the case acts inline: depth 1 already sees its whole effect
+  const cls = m[1], name = m[2];
+  const d = handlerMethod(cls, name);
+  const f = frameFacts(cls, d);
+  return {
+    site: `${handlerFile(cls).rel}:${d.line}`,
+    handedIn: /\bpacketReader\b/.test(callArgs) ? 'YES' : 'NO',
+    reads: f.reads,
+    replies: f.replies,
+    packets: f.packets.length ? f.packets.join('|') : '-',
+    account: f.account,
+    db: f.db,
+    further: f.further.length ? f.further.join('|') : '-',
+  };
+}
+
+/* -- 7c. a third call frame: the methods depth 2 named, read instead of asserted --
+ *
+ * Increment 19 closed depth 2 with a sentence it could not avoid: 36 rows "call further methods whose
+ * bodies this tool can read, so their effect continues past depth 2 and is named rather than asserted".
+ * Naming is a promise that the next increment can keep, so this section reads those 58 bodies. Each is
+ * resolved fail-closed through the same handlerMethod() that depth 2 uses: a target with no body or two
+ * stops the generator rather than becoming a guess. A method already read in this row is never named
+ * again, so the column cannot hide a cycle behind a fresh-looking cell. */
+
+const RANK_READS = ['NO_READER_PARAM', 'NO', 'LENGTH_ONLY', 'PARSES'];
+const RANK_ACCOUNT = ['NONE', 'READS', 'WRITES'];
+const RANK_DB = ['NO', 'VIA_LOCAL_CALL', 'DIRECT'];
+const rankMax = (rank, a, b) => rank[Math.max(rank.indexOf(a), rank.indexOf(b))];
+
+function depth3(row) {
+  if (row.d2Further === '-') return null;     // depth 2 named nothing to follow: the effect stopped there
+  const names = row.d2Further.split('|');
+  const already = new Set(names);
+  const d2target = DELEG_TARGET.exec(row.handler);
+  if (d2target) already.add(row.handler);
+  const sites = [];
+  let reads = 'NO_READER_PARAM', account = 'NONE', db = 'NO', replies = 'NO';
+  const packets = new Set(), further = new Set(), candidates = new Set();
+  for (const fq of names) {
+    const [cls, name] = fq.split('.');
+    const d = handlerMethod(cls, name);       // fail-closed: exactly one definition, at depth 3 too
+    sites.push(`${handlerFile(cls).rel}:${d.line}`);
+    const f = frameFacts(cls, d);
+    reads = rankMax(RANK_READS, reads, f.reads);
+    account = rankMax(RANK_ACCOUNT, account, f.account);
+    db = rankMax(RANK_DB, db, f.db);
+    if (f.replies === 'YES') replies = 'YES';
+    for (const p of f.packets) packets.add(p);
+    for (const x of f.further) { candidates.add(x); if (!already.has(x)) further.add(x); }
+  }
+  return {
+    sites: sites.join('|'),
+    count: names.length,
+    reads, replies,
+    packets: packets.size ? [...packets].sort().join('|') : '-',
+    account, db,
+    further: further.size ? [...further].sort().join('|') : '-',
+    // Counted as names, not as mentions: two bodies of one row can reach the same method, and the row
+    // still reads it once. The revisit figure has to be subtractable from the candidate figure, which is
+    // what makes the accounting line a check rather than a pair of unrelated tallies.
+    candidates: candidates.size,
+    revisited: candidates.size - further.size,
+    written: further.size,
+    cycleOnly: candidates.size > 0 && further.size === 0,
+    files: [...new Set(sites.map(s => s.split(':')[0]))].sort(),
   };
 }
 
@@ -392,7 +463,7 @@ for (const e of manifest) {
       if (two.db !== 'NO') reasons.push('DEPTH2_DATABASE_TEXT');
       if (two.further !== '-') reasons.push('DEPTH2_EFFECT_DELEGATES_FURTHER');
     }
-    rows.push({
+    const row = {
       raw: e.raw, clientName: e.name, manifestSite: `${P_MANIFEST}:${e.line}`, trueLogical: e.logical,
       hijackName: info.length ? [...new Set(hijacks.map(h => h.name))].join('|') : '-',
       hijackDeclared: [...new Set(hijacks.map(h => declaredAt(h.name)))].join('|'),
@@ -411,8 +482,29 @@ for (const e of manifest) {
       d2Site: two ? two.site : '-', d2Reader: two ? two.handedIn : '-', d2Reads: two ? two.reads : '-',
       d2Replies: two ? two.replies : '-', d2Packets: two ? two.packets : '-', d2Account: two ? two.account : '-',
       d2Db: two ? two.db : '-', d2Further: two ? two.further : '-',
-      reasons: reasons.length ? reasons.join('|') : 'NONE',
-    });
+    };
+    const three = depth3(row);
+    row.d3Sites = three ? three.sites : '-';
+    row.d3Count = three ? three.count : '-';
+    row.d3Reads = three ? three.reads : '-';
+    row.d3Replies = three ? three.replies : '-';
+    row.d3Packets = three ? three.packets : '-';
+    row.d3Account = three ? three.account : '-';
+    row.d3Db = three ? three.db : '-';
+    row.d3Further = three ? three.further : '-';
+    row.d3Revisited = three ? three.revisited : 0;
+    row.d3Candidates = three ? three.candidates : 0;
+    row.d3Written = three ? three.written : 0;
+    row.d3CycleOnly = three ? three.cycleOnly : false;
+    if (three) {
+      if (three.reads === 'NO_READER_PARAM') reasons.push('DEPTH3_FRAME_UNREACHED');
+      if (three.account !== 'NONE') reasons.push('DEPTH3_ACCOUNT_TRAFFIC');
+      if (three.db !== 'NO') reasons.push('DEPTH3_DATABASE_TEXT');
+      if (three.replies === 'YES') reasons.push('DEPTH3_REPLIES_TO_CLIENT');
+      if (three.further !== '-') reasons.push('DEPTH3_EFFECT_DELEGATES_FURTHER');
+    }
+    row.reasons = reasons.length ? reasons.join('|') : 'NONE';
+    rows.push(row);
   } else if (enumByValue.has(e.raw)) {
     counts[NN]++;
   } else {
@@ -431,6 +523,25 @@ for (const r of rows) {
 const reshuffled = counts[MIS] + counts[NN] + counts[NA];
 const tally = [...reasonTally.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
   .map(([k, v]) => `${k}=${v}`).join(' ');
+
+// Population facts the header states, computed once so a number appears in the file only because the rows
+// say it. d3visited is what the revisit filter is measured against: a method already read in this row is
+// named once, never re-expanded.
+const d2rows = rows.filter(r => r.d2Site !== '-');
+const d3rows = rows.filter(r => r.d3Sites !== '-');
+const d3names = rows.flatMap(r => r.d2Further === '-' ? [] : r.d2Further.split('|'));
+const d3targets = [...new Set(d3names)];
+const d3visited = new Set();
+for (const r of rows) {
+  if (r.d2Further !== '-') for (const n of r.d2Further.split('|')) d3visited.add(n);
+  if (DELEG_TARGET.test(r.handler)) d3visited.add(r.handler);
+}
+const d4names = rows.flatMap(r => r.d3Further === '-' ? [] : r.d3Further.split('|'));
+const d3revisited = rows.reduce((n, r) => n + (r.d3Revisited || 0), 0);
+const d3candidates = rows.reduce((n, r) => n + (r.d3Candidates || 0), 0);
+const d3written = rows.reduce((n, r) => n + (r.d3Written || 0), 0);
+const d3cycleOnly = rows.filter(r => r.d3CycleOnly).length;
+const d3maxBodies = d3rows.length ? Math.max(...d3rows.map(r => r.d3Count)) : 0;
 
 const COLS = [
   ['raw_wire', 'the number the R187237 client puts on the wire (manifest RawWire)'],
@@ -464,6 +575,14 @@ const COLS = [
   ['depth2_account_effect', 'NONE / READS / WRITES for the account inside the handler method body, following a local alias of CurrentAccount'],
   ['depth2_database_reached', 'DIRECT = a database call in that body, VIA_LOCAL_CALL = one in a method it calls that this tool can read, NO = neither; a text fact, no connection is opened'],
   ['depth2_further_effect_calls', 'calls that method makes whose body this tool can read (another *Handle class or a same-class helper); the effect may continue there, - when there is none'],
+  ['depth3_target_sites', 'the file:line of each method named by depth2_further_effect_calls, now read instead of asserted; - when depth 2 named none'],
+  ['depth3_targets_read', 'how many bodies that is, which equals the number of names depth 2 wrote: each resolves through the same fail-closed lookup depth 2 uses, so the generator refuses to write rather than guess one'],
+  ['depth3_frame_reachable', 'the strongest frame verdict across those bodies, ranked PARSES > LENGTH_ONLY > NO > NO_READER_PARAM; NO_READER_PARAM means no method at this frame is declared to take a PacketReader, so the foreign body cannot be parsed here. Taken from the declared parameter type, never from an identifier named reader'],
+  ['depth3_replies', 'does any of those bodies send anything back to the client'],
+  ['depth3_reply_packets', 'the packet classes a Send call in those bodies constructs, sorted and deduplicated; - when none sends'],
+  ['depth3_account_effect', 'WRITES when any of them assigns through CurrentAccount or a local alias of it, else READS when any reads it, else NONE'],
+  ['depth3_database_reached', 'DIRECT = a database call in one of those bodies, VIA_LOCAL_CALL = one in a method it calls that this tool can read, NO = neither; a text fact, no connection is opened'],
+  ['depth3_further_effect_calls', 'methods those bodies call whose bodies this tool can read and that this row has not already read at depth 2 or depth 3, so the effect continues past depth 3; - when it stops here. A method already read in this row is never named again, which is what keeps a call cycle from looking like new effect'],
   ['reason_codes', 'machine-derived facts a per-number decision must weigh; not a recommendation'],
 ];
 const REASON_VOCAB = [
@@ -474,10 +593,12 @@ const REASON_VOCAB = [
   'CASED_IN_BOTH_SWITCHES', 'BODY_NOT_CONSUMED',
   'DEPTH2_PARSES_FOREIGN_BODY', 'DEPTH2_READER_NOT_PASSED', 'DEPTH2_ACCOUNT_WRITES',
   'DEPTH2_DATABASE_TEXT', 'DEPTH2_EFFECT_DELEGATES_FURTHER',
+  'DEPTH3_FRAME_UNREACHED', 'DEPTH3_ACCOUNT_TRAFFIC', 'DEPTH3_DATABASE_TEXT',
+  'DEPTH3_REPLIES_TO_CLIENT', 'DEPTH3_EFFECT_DELEGATES_FURTHER',
 ];
 
 const out = [];
-out.push('# Task 13 Increment 13 - misdispatch hazard register (BLK-4), with Increment 19\'s depth-2 handler frame.');
+out.push('# Task 13 Increment 13 - misdispatch hazard register (BLK-4), with Increment 19\'s depth-2 handler frame and Increment 20\'s depth-3 frame.');
 out.push('# Generated by tools/gen_misdispatch_hazard_register.js; do not hand-edit. Regenerate: node tools/gen_misdispatch_hazard_register.js');
 out.push(`# Inputs: ${P_ENUM} (${enumByName.size} named members, ${enumByValue.size} distinct values);`);
 out.push(`#         ${P_MANIFEST} (${manifest.length} Entry rows: ${counts[ID]} identity + ${reshuffled} reshuffled);`);
@@ -485,6 +606,7 @@ out.push(`#         ${P_DISPATCH} (${dispatchSwitches.length} dispatch switches 
 out.push(`#         pre-login guard ${P_DISPATCH}:${guardLine + 1} (${preLoginNames.length} names, ${preLoginWhitelist.size} distinct values);`);
 out.push(`#         ${P_ACKSHIM} (${ackTableKeys.size} ReqOpcodeToAckOpcode keys + ${ackSpecialCases.size} opcode == tests = ${ackShimKeys.size} distinct), ${P_LOBBYSHIM} (${lobbyShimCases.size} distinct switch (serverOp) case values), ${P_LOGINREG} (${rxDescriptors.size} Rx descriptors).`);
 out.push(`#         depth-2: the ${handlerClasses.size} *Handle classes under ${P_HANDLERS}/ (AgentServer/AgentServer.Packet/*.cs), read as text for the method bodies one call frame below the dispatcher.`);
+out.push(`#         depth-3: the same classes again, for the ${d3targets.length} methods depth 2 named at depth2_further_effect_calls and did not expand; the lookup is the same fail-closed one, so a name that resolved to no body or to two would stop this file from being written at all.`);
 out.push(`#         descriptor permissions are not typed here: the shipped Rx() helper hardcodes activationPermission:${rxPermission} into every Rx row (Tx() uses ${txPermission}), so no row of this register is approved.`);
 out.push('# Category of every reshuffled manifest wire = what the shipped dispatcher does with it while EnableRxTranslation=false:');
 out.push(`#   ${MIS} raw_wire equals a cased enum value, so an unrelated handler runs on it (${counts[MIS]}, the rows below);`);
@@ -498,14 +620,25 @@ out.push(`# reason_codes tally over the ${rows.length} rows: ${tally || '(none)'
 for (const [name, doc] of COLS) out.push(`# column ${name}: ${doc}`);
 out.push('# Rows: one per MISDISPATCH wire, sorted by raw_wire ascending. Every field is read from the coordinate it names; nothing is hand-typed.');
 out.push('# An unrelated handler running is a hazard claim; the register states what the code that runs actually reads, replies and writes.');
-const d2rows = rows.filter(r => r.d2Site !== '-');
 out.push(`# Depth-2 coverage of the ${counts[MIS]} hazards: ${d2rows.length} hand the frame to a handler class and every one of those is followed one call frame into it (${[...new Set(d2rows.map(r => r.d2Site.split(':')[0]))].length} files in ${P_HANDLERS}); the other ${counts[MIS] - d2rows.length} act in the case body itself, whose whole effect depth 1 already sees.`);
 out.push(`# Depth-2 tallies over those ${d2rows.length} rows: the frame is PARSED by ${d2rows.filter(r => r.d2Reads === 'PARSES').length}, read only for length by ${d2rows.filter(r => r.d2Reads === 'LENGTH_ONLY').length}, left unread by ${d2rows.filter(r => r.d2Reads === 'NO').length}, and unreachable in ${d2rows.filter(r => r.d2Reads === 'NO_READER_PARAM').length} (the case passes no reader);`);
-out.push(`#                    ${d2rows.filter(r => r.d2Replies === 'YES').length} reply to the client from that method (${[...new Set(d2rows.flatMap(r => r.d2Packets === '-' ? [] : r.d2Packets.split('|')))].length} distinct packet classes named),`
+// Each tally block continues over several lines, and the two depths ask the same four questions, so every
+// continuation line names the depth it counts. An aligned column of blanks looks tidier and is worse: it
+// makes "a database call is DIRECT in 0" and "… in 34" differ only by which line the reader landed on.
+out.push(`#   depth 2: ${d2rows.filter(r => r.d2Replies === 'YES').length} reply to the client from that method (${[...new Set(d2rows.flatMap(r => r.d2Packets === '-' ? [] : r.d2Packets.split('|')))].length} distinct packet classes named),`
   + ` account effect WRITES in ${d2rows.filter(r => r.d2Account === 'WRITES').length}, READS in ${d2rows.filter(r => r.d2Account === 'READS').length}, NONE in ${d2rows.filter(r => r.d2Account === 'NONE').length};`);
-out.push(`#                    a database call is DIRECT in ${d2rows.filter(r => r.d2Db === 'DIRECT').length}, reached through a method this tool can read in ${d2rows.filter(r => r.d2Db === 'VIA_LOCAL_CALL').length}, absent in ${d2rows.filter(r => r.d2Db === 'NO').length} (text only: no connection is opened, no query run);`);
-out.push(`#                    ${d2rows.filter(r => r.d2Further !== '-').length} call further methods whose bodies this tool can read, so their effect continues past depth 2 and is named in depth2_further_effect_calls rather than asserted here.`);
+out.push(`#   depth 2: a database call is DIRECT in ${d2rows.filter(r => r.d2Db === 'DIRECT').length}, reached through a method this tool can read in ${d2rows.filter(r => r.d2Db === 'VIA_LOCAL_CALL').length}, absent in ${d2rows.filter(r => r.d2Db === 'NO').length} (text only: no connection is opened, no query run);`);
+out.push(`#   depth 2: ${d2rows.filter(r => r.d2Further !== '-').length} call further methods whose bodies this tool can read, so their effect continues past depth 2 and is named in depth2_further_effect_calls rather than asserted here.`);
 out.push('# Scope limit of the depth-2 claim: it reads the handler method body and the calls it makes that resolve to a shipped *Handle class or a same-class helper. BCL, collection and reader traffic is not an effect claim, and nothing beyond one further named call is expanded.');
+out.push(`# Depth-3 coverage: Increment 19 named ${d3names.length} further-effect calls across ${d3rows.length} rows and left them as names; every one of them is now a body that has been read (${d3targets.length} distinct methods in ${[...new Set(d3targets.map(t => t.split('.')[0] + '.cs'))].length} files), so the ${rows.length - d3rows.length} rows with a dash here are rows where depth 2 already reached the end of what this instrument can follow, not rows nobody looked at.`);
+out.push(`# Depth-3 tallies over those ${d3rows.length} rows: the foreign frame is reachable in ${d3rows.filter(r => r.d3Reads !== 'NO_READER_PARAM').length} of them and unreachable in ${d3rows.filter(r => r.d3Reads === 'NO_READER_PARAM').length} (no method at this frame is declared to take a PacketReader, so it cannot parse a body here);`);
+out.push(`#   depth 3: ${d3rows.filter(r => r.d3Replies === 'YES').length} reply to the client at this frame (${[...new Set(d3rows.flatMap(r => r.d3Packets === '-' ? [] : r.d3Packets.split('|')))].length} distinct packet classes named),`
+  + ` account effect WRITES in ${d3rows.filter(r => r.d3Account === 'WRITES').length}, READS in ${d3rows.filter(r => r.d3Account === 'READS').length}, NONE in ${d3rows.filter(r => r.d3Account === 'NONE').length};`);
+out.push(`#   depth 3: a database call is DIRECT in ${d3rows.filter(r => r.d3Db === 'DIRECT').length}, reached through a method this tool can read in ${d3rows.filter(r => r.d3Db === 'VIA_LOCAL_CALL').length}, absent in ${d3rows.filter(r => r.d3Db === 'NO').length} (text only: no connection is opened, no query run);`);
+out.push(`#   depth 3: ${d3rows.filter(r => r.d3Further !== '-').length} rows still continue past depth 3, naming ${d4names.length} further calls (${[...new Set(d4names)].length} distinct methods) rather than asserting them, which is the whole of the remaining gap: ${rows.filter(r => r.d2Further !== '-').length} rows at depth 2, ${d3rows.filter(r => r.d3Further !== '-').length} at depth 3.`);
+out.push(`# Depth-3 revisit accounting: the bodies depth 3 read produced ${d3candidates} further-effect names across these ${d3rows.length} rows; ${d3revisited} of them resolve back to a method this same row already read at depth 2 or depth 3, so ${d3written} are written into depth3_further_effect_calls and ${d3revisited} are not.`);
+out.push(`#                      Counted as names, not mentions: two bodies of one row can reach the same method and the row still reads it once, which is why ${d3candidates} = ${d3written} + ${d3revisited} and neither half of that sum is a guess. The ${d3revisited} suppressed names were still read as bodies; only the names are not repeated, and ${d3cycleOnly} row${d3cycleOnly === 1 ? '' : 's'} named nothing but revisits, so without the filter the continuing population would read ${d3rows.filter(r => r.d3Further !== '-').length + d3cycleOnly} instead of ${d3rows.filter(r => r.d3Further !== '-').length}. That difference is a call cycle, not new work.`);
+out.push('# Scope limit of the depth-3 claim: it reads only the methods depth 2 named, one frame, and never re-reads a method this row already read, so a call cycle cannot be mistaken for new effect. Values in these columns are aggregated over up to ' + d3maxBodies + ' bodies per row using the precedence each column documents.');
 out.push('# No gate, approval list, permission or descriptor was opened by generating this file; activation stays owner-gated (DG-01..DG-04).');
 out.push(COLS.map(c => c[0]).join('\t'));
 for (const r of rows) {
@@ -514,7 +647,8 @@ for (const r of rows) {
     r.handler, r.bodyClass, r.replies, r.account, r.nested, r.logicalCased, r.logicalCaseSite,
     r.hijackLegitRaw, r.preLoginOff, r.preLoginOn, r.ackShim, r.lobbyShim, r.evidence, r.bodyStatus,
     r.collision, r.permission, r.d2Site, r.d2Reader, r.d2Reads, r.d2Replies, r.d2Packets, r.d2Account,
-    r.d2Db, r.d2Further, r.reasons,
+    r.d2Db, r.d2Further, r.d3Sites, r.d3Count, r.d3Reads, r.d3Replies, r.d3Packets, r.d3Account,
+    r.d3Db, r.d3Further, r.reasons,
   ].join('\t'));
 }
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
@@ -529,4 +663,8 @@ console.log(`shims: ack ${ackShimKeys.size} lobby ${lobbyShimCases.size}; descri
 console.log(`depth-2: ${d2rows.length} delegation targets followed, ${d2rows.filter(r => r.d2Reads === 'PARSES').length} parse the foreign frame, `
   + `${d2rows.filter(r => r.d2Account === 'WRITES').length} write account state, ${d2rows.filter(r => r.d2Db !== 'NO').length} reach a database call by text, `
   + `${d2rows.filter(r => r.d2Further !== '-').length} delegate the effect further`);
+console.log(`depth-3: ${d3names.length} named calls read as ${d3targets.length} distinct method bodies over ${d3rows.length} rows, `
+  + `${d3rows.filter(r => r.d3Reads !== 'NO_READER_PARAM').length} can reach the foreign frame, `
+  + `${d3rows.filter(r => r.d3Replies === 'YES').length} reply, ${d3rows.filter(r => r.d3Db !== 'NO').length} reach a database call by text, `
+  + `${d3rows.filter(r => r.d3Further !== '-').length} still continue (depth 4: ${[...new Set(d4names)].length} distinct)`);
 console.log(`wrote ${path.relative(ROOT, OUT)}`);

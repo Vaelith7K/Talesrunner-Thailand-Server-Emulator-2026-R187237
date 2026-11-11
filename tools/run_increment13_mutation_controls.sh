@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Task 13 Increment 13 — mutation controls for the misdispatch hazard register, Increment 19's depth-2 frame included.
+# Task 13 Increment 13 — mutation controls for the misdispatch hazard register, with Increment 19's depth-2 frame and Increment 20's depth-3 frame.
 #
 # A green acceptance run only proves the suite agrees with the register. These controls prove the register
 # and the suite agree with the SHIPPED CODE: each control copies the compiled authorities, the text-only
@@ -11,9 +11,18 @@
 # The last group is the inverse: it mutates a shipped authority, re-runs the generator inside the mirror and
 # requires the register itself to move. That is what makes the TSV an instrument rather than a transcription,
 # including for the two columns a reader might otherwise believe were typed by hand. Increment 19 adds the
-# same pair of arguments for the eight depth-2 columns — a handler body mutation must move columns 24-32 and
+# same pair of arguments for the eight depth-2 columns — a handler body mutation must move columns 24-31 and
 # nothing less specific than that counts — plus the control that requires the generator to write NO register
 # when a delegation target stops resolving to exactly one method body.
+#
+# Increment 20 extends both halves to the eight depth-3 columns (32-39), and the depth-2 range narrows from
+# 24-32 to 24-31 to keep them separable: with reason_codes no longer the last column, a range that ran over
+# into depth 3 would let a depth-3 movement satisfy a depth-2 control. The depth-3 group asks one question the
+# depth-2 group could not: whether a column can be *pinned*, not just moved. One control adds a database
+# reader local named reader to a method three frames below the dispatcher and requires the database column to
+# move while the frame column does not, because the shipped frame rule reads the declared parameter type and
+# no parameter was added. That is the other half of Section L's L08: the suite proves the register is not
+# using the name-keyed rule, and this proves the rule really is what holds the column still.
 #
 # The repository is never modified: mutations land only in the mirror, every mutated file is restored from
 # its own pristine copy after its control, and all source files are re-hashed at the end; a drifted hash
@@ -36,6 +45,8 @@ ACKSHIM=AgentServer/AgentServer.Packet/PackedAckMap.cs
 LOBBYSHIM=AgentServer/AgentServer.Packet/LobbyUnhandledHandle.cs
 SHOPH=AgentServer/AgentServer.Packet/ShopHandle.cs
 CSHOPH=AgentServer/AgentServer.Packet/CombinationShopHandle.cs
+GROOMH=AgentServer/AgentServer.Packet/GameRoomHandle.cs
+COUPLEH=AgentServer/AgentServer.Packet/CoupleHandle.cs
 REGISTER="$OP/LoginPathRegister.cs"
 CONF=AgentServer/AgentServer/Conf.cs
 MANIFEST="$OP/R187237OpcodeTable.cs"
@@ -45,10 +56,11 @@ TSV=reports/Task12/Task13/Task13_Increment13_MisdispatchHazardRegister.tsv
 GEN=tools/gen_misdispatch_hazard_register.js
 
 # Compiled: the shipped code whose numbers the register's arithmetic rests on. Text-only: what only a live
-# connection can show, read as source by both the generator and the suite — including the two *Handle files
-# below, which are the depth-2 authorities, so their hashes are guarded against drift like every other input.
+# connection can show, read as source by both the generator and the suite — including the four *Handle files
+# below, which are the depth-2 and depth-3 authorities the controls mutate, so their hashes are guarded
+# against drift like every other input.
 COMPILED=("$CONF" "$ENUM" "$OP/OpcodeRxResolver.cs" "$OP/OpcodeTxResolver.cs" "$MANIFEST" "$OP/ProtocolProfile.cs")
-TEXT_ONLY=("$CONN" "$ACKSHIM" "$LOBBYSHIM" "$REGISTER" "$SHOPH" "$CSHOPH")
+TEXT_ONLY=("$CONN" "$ACKSHIM" "$LOBBYSHIM" "$REGISTER" "$SHOPH" "$CSHOPH" "$GROOMH" "$COUPLEH")
 ALL=("${COMPILED[@]}" "${TEXT_ONLY[@]}" "$SUITE" "$TSV" "$GEN")
 
 rm -rf "$WORK"
@@ -208,8 +220,21 @@ expect_generator_refuses () { # <label> <sed-program> <target-rel-path> <phrase 
   results+=("OK   $label: the generator refused to write (exit $code) and named \"$phrase\"")
 }
 
+# The column ranges of the generated register, named in one place: depth 1 owns 1-23, depth 2 owns 24-31,
+# depth 3 owns 32-39 and reason_codes is 40. Before Increment 20 the depth-2 control compared 24-32 because
+# reason_codes was then the last column; widening the register past 32 would otherwise have let a depth-3
+# cell satisfy a depth-2 control, which is a weaker claim wearing a stronger label.
+D1_RANGE=1-23
+D2_RANGE=24-31
+D3_RANGE=32-39
+LOW_RANGE=1-31
+
+cell_lines_differ () { # <column-range> <pristine-tsv> <regenerated-tsv> -> differing cell lines
+  diff <(grep -v '^#' "$2" | cut -f"$1") <(grep -v '^#' "$3" | cut -f"$1") | grep -ac '^[<>]'
+}
+
 # A mutation of a handler body has to move the DEPTH-2 columns specifically. Requiring only that some byte of
-# the register changed would let an unrelated tally carry the control, so this compares columns 24-32 of the
+# the register changed would let an unrelated tally carry the control, so this compares columns 24-31 of the
 # data rows and nothing else.
 expect_depth2_moved () { # <label> <sed-program> <target-rel-path>
   local label="$1" expr="$2" rel="$3"
@@ -228,12 +253,106 @@ expect_depth2_moved () { # <label> <sed-program> <target-rel-path>
   fi
   restore_mutation "$rel"
   local d
-  d=$(diff <(grep -v '^#' "$REPO/$TSV" | cut -f24-32) <(grep -v '^#' "$out" | cut -f24-32) | grep -ac '^[<>]')
+  d=$(cell_lines_differ "$D2_RANGE" "$REPO/$TSV" "$out")
   if [ "${d:-0}" -eq 0 ]; then
-    results+=("FAIL $label: columns 24-32 are byte-identical, so the depth-2 frame is not read from that file")
+    results+=("FAIL $label: columns $D2_RANGE are byte-identical, so the depth-2 frame is not read from that file")
     return
   fi
   results+=("OK   $label: the depth-2 columns moved on their own ($d cell lines differ)")
+}
+
+# The same argument one frame deeper: a mutation inside a method that only depth 3 reads has to move the
+# depth-3 columns, which are the eight the register gained in Increment 20.
+expect_depth3_moved () { # <label> <sed-program> <target-rel-path>
+  local label="$1" expr="$2" rel="$3"
+  local out="$WORK/$label.register.tsv"
+  apply_mutation "$label" "$expr" "$rel" || { restore_mutation "$rel"; return; }
+  if cmp -s "$REPO/$rel.orig" "$REPO/$rel"; then
+    results+=("FAIL $label: the mutation changed nothing, so it tested nothing")
+    restore_mutation "$rel"
+    return
+  fi
+  if ! "$NODE" "$REPO/$GEN" "$out" > "$WORK/$label.gen.log" 2>&1; then
+    results+=("FAIL $label: the generator did not run against the mirror")
+    tail -5 "$WORK/$label.gen.log"
+    restore_mutation "$rel"
+    return
+  fi
+  restore_mutation "$rel"
+  local d
+  d=$(cell_lines_differ "$D3_RANGE" "$REPO/$TSV" "$out")
+  if [ "${d:-0}" -eq 0 ]; then
+    results+=("FAIL $label: columns $D3_RANGE are byte-identical, so the depth-3 frame is not read from that file")
+    return
+  fi
+  results+=("OK   $label: the depth-3 columns moved on their own ($d cell lines differ)")
+}
+
+# The direction the depth-3 columns had to be proved in: reading one frame deeper must not give the generator
+# any power over the frames it already stated. A change that only depth 3 can see has to leave columns 1-31
+# byte-identical while moving 32-39, or the new columns are a re-description of the old ones.
+expect_depth3_only_moved () { # <label> <sed-program> <target-rel-path>
+  local label="$1" expr="$2" rel="$3"
+  local out="$WORK/$label.register.tsv"
+  apply_mutation "$label" "$expr" "$rel" || { restore_mutation "$rel"; return; }
+  if cmp -s "$REPO/$rel.orig" "$REPO/$rel"; then
+    results+=("FAIL $label: the mutation changed nothing, so it tested nothing")
+    restore_mutation "$rel"
+    return
+  fi
+  if ! "$NODE" "$REPO/$GEN" "$out" > "$WORK/$label.gen.log" 2>&1; then
+    results+=("FAIL $label: the generator did not run against the mirror")
+    tail -5 "$WORK/$label.gen.log"
+    restore_mutation "$rel"
+    return
+  fi
+  restore_mutation "$rel"
+  local d l
+  d=$(cell_lines_differ "$D3_RANGE" "$REPO/$TSV" "$out")
+  l=$(cell_lines_differ "$LOW_RANGE" "$REPO/$TSV" "$out")
+  if [ "${d:-0}" -eq 0 ]; then
+    results+=("FAIL $label: columns $D3_RANGE are byte-identical, so nothing at depth 3 was read")
+    return
+  fi
+  if [ "${l:-0}" -ne 0 ]; then
+    results+=("FAIL $label: columns $LOW_RANGE moved in $l cell(s), so depth 3 reached back into the frames below it")
+    return
+  fi
+  results+=("OK   $label: depth 3 moved its own columns ($d cell lines) and left $LOW_RANGE exactly as they were")
+}
+
+# One control asks for the opposite of a movement, which is the sharpest thing an instrument can be made to
+# promise: adding a database reader local *named* reader below the dispatcher must move the database column
+# and leave the frame column alone, because the shipped frame rule reads the declared parameter type. If the
+# generator were keying on the identifier, this control is where it would show.
+expect_moved_but_pinned () { # <label> <sed-program> <target-rel-path> <moved-range> <pinned-range> <why>
+  local label="$1" expr="$2" rel="$3" move="$4" pin="$5" why="$6"
+  local out="$WORK/$label.register.tsv"
+  apply_mutation "$label" "$expr" "$rel" || { restore_mutation "$rel"; return; }
+  if cmp -s "$REPO/$rel.orig" "$REPO/$rel"; then
+    results+=("FAIL $label: the mutation changed nothing, so it tested nothing")
+    restore_mutation "$rel"
+    return
+  fi
+  if ! "$NODE" "$REPO/$GEN" "$out" > "$WORK/$label.gen.log" 2>&1; then
+    results+=("FAIL $label: the generator did not run against the mirror")
+    tail -5 "$WORK/$label.gen.log"
+    restore_mutation "$rel"
+    return
+  fi
+  restore_mutation "$rel"
+  local d p
+  d=$(cell_lines_differ "$move" "$REPO/$TSV" "$out")
+  p=$(cell_lines_differ "$pin" "$REPO/$TSV" "$out")
+  if [ "${d:-0}" -eq 0 ]; then
+    results+=("FAIL $label: columns $move did not move, so the mutation reached nothing the register reads")
+    return
+  fi
+  if [ "${p:-0}" -ne 0 ]; then
+    results+=("FAIL $label: columns $pin moved in $p cell(s), so $why")
+    return
+  fi
+  results+=("OK   $label: columns $move moved ($d) while $pin stayed byte-identical, so $why")
 }
 
 echo
@@ -297,6 +416,20 @@ expect_red tsv-depth2-packet-renamed     's#COMBINATION_SHOP_GET_ITEM_DETAIL_INF
 expect_red tsv-depth2-reads-edited       's#ShopHandle\.cs:23\tYES\tPARSES#ShopHandle.cs:23\tYES\tNO#' "$TSV" I04
 
 echo
+# --- Increment 20's depth-3 frame: eight columns about code nobody runs ------------------------------
+# Each of these hand-edits one depth-3 cell or one depth-3 number in the header and names the Section L
+# check that has to notice. The anchors pair a cell with its neighbour (`:326\t1\tNO_READER_PARAM`) because
+# NO_READER_PARAM appears 57 times in this register and a bare substitution would edit the depth-2 column
+# with it, which tests depth 2 and not the claim being made.
+expect_red tsv-depth3-site-edited      's#CoupleHandle\.cs:665\t1\tNO_READER_PARAM#CoupleHandle.cs:666\t1\tNO_READER_PARAM#' "$TSV" L02
+expect_red tsv-depth3-frame-edited     's#GameRoomHandle\.cs:326\t1\tNO_READER_PARAM#GameRoomHandle.cs:326\t1\tPARSES#' "$TSV" L07
+expect_red tsv-depth3-packet-renamed   's#GET_AVATAR_ITEMS_ACK#MutatedAckNoWhereDeclared#' "$TSV" L10
+expect_red tsv-depth3-db-demoted       's#CoupleHandle\.cs:665\t1\tNO_READER_PARAM\tNO\t-\tNONE\tDIRECT#CoupleHandle.cs:665\t1\tNO_READER_PARAM\tNO\t-\tNONE\tNO#' "$TSV" L04
+expect_red tsv-depth3-revisit-sum      's#why 18 = 15 \+ 3#why 18 = 16 + 3#' "$TSV" L12
+expect_red tsv-depth3-counterfactual   's#would read 10 instead of 9#would read 10 instead of 11#' "$TSV" L12
+expect_red tsv-depth3-extra-cell       's#^(46\t.*)#\1\tSPURIOUS_CELL#' "$TSV" A04
+
+echo
 # --- and the register itself must move when an authority moves ---------------------------------------
 expect_register_moves new-colliding-manifest-entry  "s#[ \t]+new Entry\(\"eServer_MOTION_QUICKSLOT_UPDATE_REQ\", 46, 604\)#\t\t\tnew Entry(\"eServer_SYNTHETIC_HAZARD\", 429, 1801),\n\t\t\tnew Entry(\"eServer_MOTION_QUICKSLOT_UPDATE_REQ\", 46, 604)#" "$MANIFEST"
 expect_register_moves case-label-renamed            's#case Opcodes\.eServer_GET_AVATAR_ITEMS_REQ:#case Opcodes.eServer_GET_SERVERSETTING_INFO_ACK:#' "$CONN"
@@ -314,6 +447,29 @@ expect_depth2_moved d2-account-write-moves-register    's#(Client\.SendAsync\(ne
 expect_generator_refuses d2-ambiguous-target-refused   "$DUP_TARGET" "$CSHOPH" "resolves to 2 definitions"
 
 echo
+# --- Increment 20's depth-3 columns, read from the files only depth 3 opens ---------------------------
+# TryCreateRoomForQuickJoin (GameRoomHandle.cs:326) is the depth-3 body of row 63 and WeddingSuitForDivorce
+# (CoupleHandle.cs:665) is the depth-3 body of row 46; neither is a depth-2 target of any row, so a mutation
+# inside one of them is a change the register can only see by reading a frame deeper than Increment 19 did.
+# The edits that land on an existing line rather than adding one are deliberate: inserting a line shifts the
+# :NNN coordinates below it, and a control that passes because a citation moved is not measuring the rule.
+DUP3_TARGET='s#^\t\tprivate static bool TryCreateRoomForQuickJoin\(ClientConnection Client, int roomkindid, byte last\)$#\t\tprivate static bool TryCreateRoomForQuickJoin(ClientConnection Client, int roomkindid, byte last) { return false; }\n\t\tprivate static bool TryCreateRoomForQuickJoin(ClientConnection Client, int roomkindid, byte last)#'
+expect_depth3_only_moved d3-reply-added-only-depth3-sees-it \
+  's#^\t\t\t\t\tmySqlCommand\.CommandText = "usp_weddingSuitForDivorce";#\t\t\t\t\tClient.SendAsync(new CashPointAck());\n\t\t\t\t\tmySqlCommand.CommandText = "usp_weddingSuitForDivorce";#' "$COUPLEH"
+expect_depth3_moved d3-account-write-moves-register \
+  's#Log\.Error\("Invalid RoomKind ID:#currentAccount.InGame = true; Log.Error("Invalid RoomKind ID:#' "$GROOMH"
+expect_depth3_moved d3-further-call-moves-register \
+  's#Log\.Error\("Invalid RoomKind ID:#ItemHandle.getCurrentAvatarInfo(currentAccount, false, last); Log.Error("Invalid RoomKind ID:#' "$GROOMH"
+# The frame column is the one claim Increment 20 is actually made of, so it is pinned from both sides: a
+# declared PacketReader parameter has to move it, and a local *named* reader that is not a parameter has to
+# leave it exactly where it was.
+expect_depth3_moved d3-reader-param-added-moves-frame \
+  's#^\t\tprivate static bool TryCreateRoomForQuickJoin\(ClientConnection Client, int roomkindid, byte last\)#\t\tprivate static bool TryCreateRoomForQuickJoin(ClientConnection Client, PacketReader reader, int roomkindid, byte last)#' "$GROOMH"
+expect_moved_but_pinned d3-reader-named-local-does-not-reach-frame 's#Log\.Error\("Invalid RoomKind ID:#MySqlDataReader reader = new MySqlCommand().ExecuteReader(); reader.Read(); Log.Error("Invalid RoomKind ID:#' \
+  "$GROOMH" 38-38 34-34 "the frame rule reads the declared parameter type and not an identifier called reader"
+expect_generator_refuses d3-ambiguous-target-refused   "$DUP3_TARGET" "$GROOMH" "resolves to 2 definitions"
+
+echo
 echo "=== repository untouched by these controls"
 drift=0
 for pair in "${BEFORE[@]}"; do
@@ -326,4 +482,4 @@ done
 echo
 printf '%s\n' "${results[@]}"
 for r in "${results[@]}"; do case "$r" in FAIL*) exit 1;; esac; done
-echo "all ${#results[@]} increment-13 mutation controls behaved as expected"
+echo "all ${#results[@]} misdispatch-register mutation controls behaved as expected (increments 13, 19 and 20)"

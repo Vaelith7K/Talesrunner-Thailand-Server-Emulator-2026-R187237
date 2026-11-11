@@ -1,4 +1,5 @@
-// Task 13 Increment 13 - misdispatch hazard register acceptance (BLK-4), with Increment 19's depth-2 frame.
+// Task 13 Increment 13 - misdispatch hazard register acceptance (BLK-4), with Increment 19's depth-2
+// frame and Increment 20's depth-3 frame.
 //
 // What this suite protects is an *instrument*, not a behaviour: tools/gen_misdispatch_hazard_register.js
 // turns four shipped authorities (the Opcodes enum, the R187237 manifest, the dispatcher's own case
@@ -21,6 +22,9 @@
 //   I reason_codes are re-derivable from the row's own columns and from the header tally
 //   J dormancy: no gate, approval list, permission or shipped line moved to produce this register
 //   K depth-2: the eight handler-frame columns re-derived from AgentServer.Packet/*Handle.cs
+//   L depth-3: the eight columns over the methods depth 2 named, re-derived with a differently
+//     formulated aggregation - and proof that the frame column reads the declared parameter type, not
+//     an identifier named reader, which on this tree is the difference between 0 rows and 26
 //   S hygiene: the transcript carries no credential and no capture payload
 //
 // Offline only. No client, no server, no socket, no login, no packet placed on a wire, no database,
@@ -80,8 +84,8 @@ internal static class MisdispatchHazardAcceptance
 	private const int DelegatingRows = 68;
 	private const int InlineRows = 12;
 	private const int SwallowRows = 2;
-	private const int ReasonVocabulary = 17;
-	private const int RegisterColumns = 32;
+	private const int ReasonVocabulary = 22;
+	private const int RegisterColumns = 40;
 	private const int RowsNoReasonCode = 1;
 	private const int ChainRiskRows = 26;
 	private const int PreloginLossRows = 2;
@@ -107,6 +111,36 @@ internal static class MisdispatchHazardAcceptance
 	private const int Depth2DbViaCall = 34;
 	private const int Depth2DbNone = 34;
 	private const int Depth2FurtherRows = 36;
+
+	// Increment 20: the same measurement a third call frame down, over the 36 rows whose effect depth 2
+	// named and did not expand. The last three lines are not facts about the server: they are facts about
+	// a rule this suite must NOT use, and they are pinned so that a generator that ever switches to it
+	// fails here instead of quietly moving the frame claim onto 26 rows that only run a query.
+	private const int Depth3Rows = 36;
+	private const int Depth3RowsStopped = 46;
+	private const int Depth3NameOccurrences = 58;
+	private const int Depth3Bodies = 54;
+	private const int Depth3Files = 21;
+	private const int Depth3MaxBodiesPerRow = 8;
+	private const int Depth3FrameReachable = 0;
+	private const int Depth3Replies = 5;
+	private const int Depth3PacketClasses = 4;
+	private const int Depth3AccountWrites = 0;
+	private const int Depth3AccountReads = 1;
+	private const int Depth3AccountNone = 35;
+	private const int Depth3DbDirect = 34;
+	private const int Depth3DbViaCall = 2;
+	private const int Depth3DbNone = 0;
+	private const int Depth3FurtherRows = 9;
+	private const int Depth3FurtherNames = 15;
+	private const int Depth3FurtherDistinct = 12;
+	private const int Depth3Candidates = 18;
+	private const int Depth3Written = 15;
+	private const int Depth3Revisited = 3;
+	private const int Depth3CycleOnlyRows = 1;
+	private const int Depth3NaiveContactBodies = 34;
+	private const int Depth3NaiveContactRows = 26;
+	private const int Depth3NaiveParseRows = 25;
 
 	private static readonly Regex EnumMember = new Regex(@"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(\d+)\s*,?\s*$");
 	private static readonly Regex ManifestEntry = new Regex("new Entry\\(\"([^\"]+)\",\\s*(\\d+),\\s*(\\d+)\\)");
@@ -191,6 +225,27 @@ internal static class MisdispatchHazardAcceptance
 	private static string HeaderContaining(string needle)
 	{
 		return _header.FirstOrDefault(h => h.Contains(needle)) ?? "";
+	}
+
+	// Several header phrases repeat once per depth: "a database call is DIRECT in" is written by the
+	// depth-2 tally line and again by the depth-3 one. A check that reads one of them has to say which,
+	// so it names a second phrase only that line carries. Returning -1 unless exactly one line matches
+	// both is deliberate: an ambiguous needle is a broken instrument, and a broken instrument must FAIL
+	// rather than quietly read the shallower line's number for a deeper expectation.
+	private static int HeaderNumberAfterIn(string needle, string linePhrase)
+	{
+		List<string> hits = _header.Where(h => h.Contains(needle) && h.Contains(linePhrase)).ToList();
+		if (hits.Count != 1) return -1;
+		Match m = Regex.Match(hits[0], Regex.Escape(needle) + @"\s*(\d+)");
+		return m.Success ? int.Parse(m.Groups[1].Value) : -1;
+	}
+
+	private static int HeaderNumberBeforeIn(string needle, string linePhrase)
+	{
+		List<string> hits = _header.Where(h => h.Contains(needle) && h.Contains(linePhrase)).ToList();
+		if (hits.Count != 1) return -1;
+		Match m = Regex.Match(hits[0], @"(\d+)[^0-9\n]{0,40}" + Regex.Escape(needle));
+		return m.Success ? int.Parse(m.Groups[1].Value) : -1;
 	}
 
 	private static int HeaderNumberAfter(string needle)
@@ -434,13 +489,15 @@ internal static class MisdispatchHazardAcceptance
 			"A08 one row per client wire: " + _rows.Count + " rows, " + _rows.Select(r => r.Raw).Distinct().Count() + " distinct numbers");
 		Check(_rows.All(r => r.Raw != r.TrueLogical),
 			"A09 no row is an identity pair, so the register describes reshuffled traffic only");
-		// Three columns are lists by design: the codes a row carries, the packets one handler method can
-		// send, and the methods it calls. Everywhere else a `|` would mean one number reaching two handlers,
+		// Six columns are lists by design: the codes a row carries, and, once the register started following
+		// calls instead of asserting them, the packets a frame can send and the methods it hands the effect
+		// on to at each of two depths. Everywhere else a `|` would mean one number reaching two handlers,
 		// which the 283-distinct-value measurement rules out.
-		string[] joinable = { "reason_codes", "depth2_reply_packets", "depth2_further_effect_calls" };
+		string[] joinable = { "reason_codes", "depth2_reply_packets", "depth2_further_effect_calls",
+			"depth3_target_sites", "depth3_reply_packets", "depth3_further_effect_calls" };
 		Check(_rows.All(r => r.Cells.Where((c, i) => !joinable.Contains(Columns[i])).All(c => !c.Contains("|")))
 				&& Columns.Count(c => joinable.Contains(c)) == joinable.Length,
-			"A10 only the three list columns (" + string.Join(", ", joinable) + ") may join cells with |; every other cell is one fact");
+			"A10 only the " + joinable.Length + " list columns (" + string.Join(", ", joinable) + ") may join cells with |; every other cell is one fact");
 		Check(_rows.All(r => r.Get("activation_permission") != "true"),
 			"A11 nothing in the register is approved: no row carries activationPermission true");
 		Check(!Source(HazardTsv).Contains(DateTime.UtcNow.ToString("yyyy-MM-dd"))
@@ -902,6 +959,13 @@ internal static class MisdispatchHazardAcceptance
 				if (r.Get("depth2_database_reached") != "NO") expected.Add("DEPTH2_DATABASE_TEXT");
 				if (r.Get("depth2_further_effect_calls") != "-") expected.Add("DEPTH2_EFFECT_DELEGATES_FURTHER");
 			}
+			if (r.Get("depth3_target_sites") != "-") {
+				if (r.Get("depth3_frame_reachable") == "NO_READER_PARAM") expected.Add("DEPTH3_FRAME_UNREACHED");
+				if (r.Get("depth3_account_effect") != "NONE") expected.Add("DEPTH3_ACCOUNT_TRAFFIC");
+				if (r.Get("depth3_database_reached") != "NO") expected.Add("DEPTH3_DATABASE_TEXT");
+				if (r.Get("depth3_replies") == "YES") expected.Add("DEPTH3_REPLIES_TO_CLIENT");
+				if (r.Get("depth3_further_effect_calls") != "-") expected.Add("DEPTH3_EFFECT_DELEGATES_FURTHER");
+			}
 
 			var actual = r.Get("reason_codes") == "NONE" ? new List<string>() : r.Get("reason_codes").Split('|').ToList();
 			if (!actual.All(vocabulary.Contains)) unknownCode++;
@@ -986,12 +1050,21 @@ internal static class MisdispatchHazardAcceptance
 			"J12 the generator states its own limits in its header, so the next reader does not have to re-prove them");
 		Check(!Regex.IsMatch(generator, @"\bFile\.WriteAllText\([^)]*(Opcodes|ClientConnection|R187237OpcodeTable|LoginPathRegister|settings\.ini)"),
 			"J13 and the generator writes none of the files it reads");
-		Check(HeaderContaining("Scope limit").Contains("BCL")
+		Check(_header.Count(h => h.Contains("Scope limit")) == 2
+				&& _header.Count(h => h.Contains("Scope limit") && h.Contains("of the depth-2 claim")) == 1
+				&& _header.Count(h => h.Contains("Scope limit") && h.Contains("of the depth-3 claim")) == 1
+				&& HeaderContaining("Scope limit of the depth-2 claim").Contains("BCL")
+				&& HeaderContaining("Scope limit of the depth-2 claim").Contains("nothing beyond one further named call is expanded")
+				&& HeaderContaining("Scope limit of the depth-3 claim").Contains("never re-reads a method this row already read")
+				&& HeaderContaining("Scope limit of the depth-3 claim").Contains("aggregated over up to " + Depth3MaxBodiesPerRow + " bodies per row")
 				&& HeaderContaining("call further methods").Contains("depth2_further_effect_calls")
-				&& _rows.Count(r => r.Get("depth2_target_site") != "-") == DelegatingRows,
-			"J14 the register documents its own blind spot in its own header: what depth 2 reads, what it names instead of asserting, and which rows that applies to");
+				&& _rows.Count(r => r.Get("depth2_target_site") != "-") == DelegatingRows
+				&& _rows.Count(r => r.Get("depth3_target_sites") != "-") == Depth3Rows,
+			"J14 the register documents its own blind spot once per depth: what that depth reads, what it names instead of asserting, and which rows it applies to ("
+				+ _header.Count(h => h.Contains("Scope limit")) + " scope-limit lines, "
+				+ _rows.Count(r => r.Get("depth3_target_sites") != "-") + " rows now carry a depth-3 frame)");
 		Check(!Regex.IsMatch(generator, @"\bnew\s+MySql|\bExecuteNonQuery\s*\(|\bExecuteReader\s*\(|\bSqlConnection\b|ConnectionString"),
-			"J15 the depth-2 database column is a text read: the generator itself opens no connection, runs no command and names no connection string");
+			"J15 the database columns at both depths are text reads: the generator itself opens no connection, runs no command and names no connection string");
 	}
 
 	// ---------------------------------------------------------------- K: depth 2
@@ -1295,11 +1368,11 @@ internal static class MisdispatchHazardAcceptance
 
 		int dbRows = _rows.Count(r => r.Get("depth2_database_reached") == "VIA_LOCAL_CALL" || r.Get("depth2_database_reached") == "DIRECT");
 		Check(dbRows == Depth2DbViaCall + Depth2DbDirect
-				&& HeaderNumberAfter("a database call is DIRECT in ") == Depth2DbDirect
-				&& HeaderNumberAfter("reached through a method this tool can read in ") == Depth2DbViaCall,
+				&& HeaderNumberAfterIn("a database call is DIRECT in ", "depth 2:") == Depth2DbDirect
+				&& HeaderNumberAfterIn("reached through a method this tool can read in ", "depth 2:") == Depth2DbViaCall,
 			"K09 the database column is populated, not decorative: " + dbRows + " rows say the code a misdispatched frame reaches calls the database, "
-				+ "and the header's own numbers agree (" + HeaderNumberAfter("a database call is DIRECT in ") + " direct, "
-				+ HeaderNumberAfter("reached through a method this tool can read in ") + " through a named method)");
+				+ "and the header's own depth-2 numbers agree (" + HeaderNumberAfterIn("a database call is DIRECT in ", "depth 2:") + " direct, "
+				+ HeaderNumberAfterIn("reached through a method this tool can read in ", "depth 2:") + " through a named method)");
 		int methodsWithDbText = all.Values.SelectMany(l => l).Count(m => DatabaseToken.IsMatch(m.Body));
 		Measure("K10 the vocabulary that column tests is grounded in shipped method bodies (" + methodsWithDbText
 			+ " methods under " + HandlerDir + " contain one of its five tokens); the register reads the word, it never makes the call");
@@ -1316,6 +1389,277 @@ internal static class MisdispatchHazardAcceptance
 			+ _rows.Count(r => r.Get("depth2_body_reads") == "NO_READER_PARAM") + " cannot reach it, "
 			+ _rows.Count(r => r.Get("depth2_replies") == "YES") + " reply to the client, "
 			+ _rows.Count(r => r.Get("depth2_account_effect") == "WRITES") + " write account state");
+	}
+
+	// ---------------------------------------------------------------- L: depth 3
+
+	/*  Depth 3, in the words a reader has to be able to argue with.
+	 *
+	 *  Depth 2 read one handler method and, for the 36 rows whose handler calls further shipped methods,
+	 *  wrote their names down instead of claiming their effect. This section reads those 58 names as 54
+	 *  method bodies. Three sentences in the register change from "a method it calls mentions ..." to "the
+	 *  body that runs ...", and one question an activation decision cannot be left holding gets answered:
+	 *  is the foreign R187237 body still being parsed two frames past the dispatcher? The bodies say no -
+	 *  not one of them is declared to take a PacketReader.
+	 *
+	 *  That answer is only worth anything because of how it is decided. 34 of these 54 bodies keep a
+	 *  MySqlDataReader local named mySqlDataReader or reader. A scan that keyed the frame verdict on an
+	 *  identifier called reader would see a client packet reader in a method that is running a query and
+	 *  would report frame traffic on 26 of the 82 rows. So this suite carries the wrong rule on purpose,
+	 *  measures how far it would have reached, and requires the file to have followed the other rule on
+	 *  every row where the two disagree. That is the check; agreement on the other 10 rows is worthless. */
+
+	private static readonly Regex NaiveReaderTouch = new Regex(
+		@"(^|[^.\w])(reader|rd|[A-Za-z_][A-Za-z0-9_]*[Rr]eader)[ \t]*\.");
+	private static readonly Regex NaiveReaderParse = new Regex(
+		@"(^|[^.\w])(reader|rd|[A-Za-z_][A-Za-z0-9_]*[Rr]eader)[ \t]*\.[ \t]*Read");
+
+	private sealed class Depth3
+	{
+		public List<string> Names = new List<string>();
+		public List<HandlerMethod> Bodies = new List<HandlerMethod>();
+		public HashSet<string> AlreadyRead = new HashSet<string>(StringComparer.Ordinal);
+		public SortedSet<string> Candidates = new SortedSet<string>(StringComparer.Ordinal);
+		public SortedSet<string> Fresh = new SortedSet<string>(StringComparer.Ordinal);
+		public int Unresolved;
+		// Counted as names, not mentions: two bodies of one row can reach the same method and the row
+		// still reads it once, which keeps candidates = written + revisits subtractable.
+		public int Revisited { get { return Candidates.Count - Fresh.Count; } }
+		public bool OnlyRevisits { get { return Candidates.Count > 0 && Fresh.Count == 0; } }
+	}
+
+	// The names depth 3 follows come from this scan's own depth-2 result, not from the register's
+	// depth2_further_effect_calls cell. Reading one derived column against another derived column would
+	// only prove the generator agrees with itself; deriving the list a second time is what makes these
+	// cells a second opinion instead of a copy.
+	private static Depth3 Depth3FromScan(Row r, HandlerMethod depth2Target)
+	{
+		var d3 = new Depth3();
+		d3.Names = DerivedFurther(depth2Target);
+		foreach (string n in d3.Names) d3.AlreadyRead.Add(n);
+		d3.AlreadyRead.Add(r.Get("handler"));
+		Dictionary<string, List<HandlerMethod>> all = Methods.Value;
+		foreach (string n in d3.Names)
+		{
+			List<HandlerMethod> list;
+			if (!all.TryGetValue(n, out list) || list.Count != 1) { d3.Unresolved++; continue; }
+			d3.Bodies.Add(list[0]);
+			foreach (string x in DerivedFurther(list[0]))
+			{
+				d3.Candidates.Add(x);
+				if (!d3.AlreadyRead.Contains(x)) d3.Fresh.Add(x);
+			}
+		}
+		return d3;
+	}
+
+	// Aggregation over the bodies one row reaches, stated as existentials where the generator ranks the
+	// same four words through a precedence list. Same specification, different code path.
+	private static string AggregateReads(List<HandlerMethod> bodies)
+	{
+		if (bodies.Any(d => DerivedReads(d) == "PARSES")) return "PARSES";
+		if (bodies.Any(d => DerivedReads(d) == "LENGTH_ONLY")) return "LENGTH_ONLY";
+		return bodies.Any(d => DerivedReads(d) == "NO") ? "NO" : "NO_READER_PARAM";
+	}
+
+	private static string AggregateAccount(List<HandlerMethod> bodies)
+	{
+		if (bodies.Any(d => DerivedAccount(d) == "WRITES")) return "WRITES";
+		return bodies.Any(d => DerivedAccount(d) == "READS") ? "READS" : "NONE";
+	}
+
+	private static string AggregateDb(List<HandlerMethod> bodies)
+	{
+		if (bodies.Any(d => DerivedDb(d) == "DIRECT")) return "DIRECT";
+		return bodies.Any(d => DerivedDb(d) == "VIA_LOCAL_CALL") ? "VIA_LOCAL_CALL" : "NO";
+	}
+
+	private static string AggregateReplies(List<HandlerMethod> bodies)
+	{
+		return bodies.Any(d => Regex.IsMatch(d.Body, @"\bSend(?:Async)?\(")) ? "YES" : "NO";
+	}
+
+	private static List<string> AggregatePackets(List<HandlerMethod> bodies)
+	{
+		var set = new SortedSet<string>(StringComparer.Ordinal);
+		foreach (HandlerMethod d in bodies) foreach (string p in DerivedPackets(d)) set.Add(p);
+		return set.ToList();
+	}
+
+	private static readonly string[] Depth3Cells = { "depth3_target_sites", "depth3_targets_read",
+		"depth3_frame_reachable", "depth3_replies", "depth3_reply_packets", "depth3_account_effect",
+		"depth3_database_reached", "depth3_further_effect_calls" };
+
+	private static void SectionL()
+	{
+		Say("--- L: the depth-3 columns re-derive the 54 bodies depth 2 named, and state the frame verdict by parameter type");
+		LoadRegister();
+		Dictionary<string, List<HandlerMethod>> all = Methods.Value;
+		var d3byRow = new Dictionary<int, Depth3>();
+		var sites = new HashSet<string>(StringComparer.Ordinal);
+		int unresolved2 = 0, unresolved3 = 0, siteBad = 0, countBad = 0, readsBad = 0, repliesBad = 0,
+			packetsBad = 0, accountBad = 0, dbBad = 0, furtherBad = 0, dashBad = 0, nameReads = 0;
+		foreach (Row r in _rows)
+		{
+			string handler = r.Get("handler");
+			Depth3 d3 = null;
+			if (IsDelegation(handler))
+			{
+				List<HandlerMethod> list;
+				if (!all.TryGetValue(handler, out list) || list.Count != 1) unresolved2++;
+				else
+				{
+					d3 = Depth3FromScan(r, list[0]);
+					unresolved3 += d3.Unresolved;
+					if (d3.Names.Count > 0)
+					{
+						d3byRow[r.Raw] = d3;
+						nameReads += d3.Names.Count;
+						foreach (HandlerMethod d in d3.Bodies) sites.Add(d.Rel + ":" + d.Line);
+					}
+				}
+			}
+			bool continues = d3 != null && d3.Names.Count > 0;
+			if (continues != Depth3Cells.Any(c => r.Get(c) != "-")) { dashBad++; continue; }
+			if (!continues) continue;
+			if (r.Get("depth3_target_sites") != string.Join("|", d3.Bodies.Select(d => d.Rel + ":" + d.Line))) siteBad++;
+			if (r.Get("depth3_targets_read") != d3.Names.Count.ToString()) countBad++;
+			if (r.Get("depth3_frame_reachable") != AggregateReads(d3.Bodies)) readsBad++;
+			if (r.Get("depth3_replies") != AggregateReplies(d3.Bodies)) repliesBad++;
+			string packets = string.Join("|", AggregatePackets(d3.Bodies));
+			if (r.Get("depth3_reply_packets") != (packets.Length == 0 ? "-" : packets)) packetsBad++;
+			if (r.Get("depth3_account_effect") != AggregateAccount(d3.Bodies)) accountBad++;
+			if (r.Get("depth3_database_reached") != AggregateDb(d3.Bodies)) dbBad++;
+			string fresh = string.Join("|", d3.Fresh);
+			if (r.Get("depth3_further_effect_calls") != (fresh.Length == 0 ? "-" : fresh)) furtherBad++;
+		}
+
+		Check(unresolved2 == 0 && unresolved3 == 0,
+			"L01 the lookup is fail-closed at depth 3 as well: every name resolves to exactly one body here ("
+				+ unresolved2 + " depth-2 targets and " + unresolved3 + " depth-3 targets unresolved of " + nameReads + " name reads)");
+		Check(siteBad == 0 && countBad == 0,
+			"L02 each row's depth-3 sites and body count are the method bodies this scan finds at those names ("
+				+ siteBad + " sites, " + countBad + " counts disagree)");
+		Check(readsBad == 0 && repliesBad == 0 && packetsBad == 0,
+			"L03 the frame, reply and packet columns agree cell for cell across the aggregation ("
+				+ readsBad + " reads, " + repliesBad + " replies, " + packetsBad + " packet lists)");
+		Check(accountBad == 0 && dbBad == 0 && furtherBad == 0,
+			"L04 the account, database and further-effect columns agree cell for cell, the last of them through the revisit filter ("
+				+ accountBad + " account, " + dbBad + " database, " + furtherBad + " further calls)");
+
+		int stoppedRows = _rows.Count(r => r.Get("depth3_target_sites") == "-");
+		Check(dashBad == 0 && stoppedRows == Depth3RowsStopped && d3byRow.Count == Depth3Rows,
+			"L05 " + d3byRow.Count + " rows carry a depth-3 frame and " + stoppedRows
+				+ " state the whole set of dashes, so a dash means depth 2 reached the end of what can be followed and never means unread ("
+				+ dashBad + " rows break that, header says " + HeaderNumberBeforeIn("rows with a dash here", "Depth-3 coverage") + ")");
+
+		int files = sites.Select(s => s.Split(':')[0]).Distinct().Count();
+		int maxBodies = d3byRow.Values.Max(d => d.Bodies.Count);
+		Check(d3byRow.Count == Depth3Rows && sites.Count == Depth3Bodies && files == Depth3Files
+				&& nameReads == Depth3NameOccurrences && maxBodies == Depth3MaxBodiesPerRow
+				&& HeaderNumberBeforeIn("distinct methods in ", "Depth-3 coverage") == Depth3Bodies
+				&& HeaderNumberAfterIn("distinct methods in ", "Depth-3 coverage") == Depth3Files,
+			"L06 the population is the one Increment 19 left behind: " + nameReads + " named calls read as " + sites.Count
+				+ " distinct bodies in " + files + " files over " + d3byRow.Count + " rows, up to " + maxBodies
+				+ " bodies in one row, and the header states the same");
+
+		int readerParams = d3byRow.Values.SelectMany(d => d.Bodies).Distinct().Count(d => ReaderParamOf(d) != null);
+		Check(readerParams == Depth3FrameReachable
+				&& _rows.Count(r => r.Get("depth3_frame_reachable") != "-") == Depth3Rows
+				&& _rows.Count(r => r.Get("depth3_frame_reachable") == "PARSES") == 0
+				&& _rows.Count(r => r.Get("depth3_frame_reachable") == "NO_READER_PARAM") == Depth3Rows
+				&& HeaderNumberAfterIn("the foreign frame is reachable in ", "Depth-3 tallies") == Depth3FrameReachable
+				&& HeaderNumberAfterIn("of them and unreachable in ", "Depth-3 tallies") == Depth3Rows,
+			"L07 no method at this frame is declared to take a PacketReader (" + readerParams + " of " + sites.Count
+				+ " bodies are), so the foreign body cannot be parsed a third call away and the register says exactly that on all "
+				+ Depth3Rows + " rows");
+
+		int naiveBodies = d3byRow.Values.SelectMany(d => d.Bodies).Count(d => NaiveReaderTouch.IsMatch(d.Body));
+		int naiveRowsTouched = d3byRow.Count(kv => kv.Value.Bodies.Any(d => NaiveReaderTouch.IsMatch(d.Body)));
+		int naiveRowsParsed = d3byRow.Count(kv => kv.Value.Bodies.Any(d => NaiveReaderParse.IsMatch(d.Body)));
+		int naiveRowsStatingUnreached = d3byRow.Where(kv => kv.Value.Bodies.Any(d => NaiveReaderTouch.IsMatch(d.Body)))
+			.Count(kv => _rows.First(r => r.Raw == kv.Key).Get("depth3_frame_reachable") == "NO_READER_PARAM");
+		Check(naiveBodies == Depth3NaiveContactBodies && naiveRowsTouched == Depth3NaiveContactRows
+				&& naiveRowsParsed == Depth3NaiveParseRows && naiveRowsStatingUnreached == naiveRowsTouched,
+			"L08 the trap is real and the register avoids it: a name-keyed frame rule would fire on " + naiveBodies
+				+ " of these bodies and claim frame traffic on " + naiveRowsTouched + " rows (" + naiveRowsParsed
+				+ " of them as PARSES), and every one of those rows states NO_READER_PARAM, because the column reads the declared"
+				+ " parameter type and these bodies are running queries");
+
+		int promotedToDirect = _rows.Count(r => r.Get("depth2_database_reached") == "VIA_LOCAL_CALL"
+			&& r.Get("depth3_database_reached") == "DIRECT");
+		int promotedToViaCall = _rows.Count(r => r.Get("depth2_database_reached") == "NO"
+			&& r.Get("depth3_database_reached") == "VIA_LOCAL_CALL");
+		Check(promotedToDirect == Depth3DbDirect && promotedToViaCall == Depth3DbViaCall
+				&& _rows.Count(r => r.Get("depth3_database_reached") == "NO") == Depth3DbNone
+				&& _rows.Count(r => r.Get("depth3_database_reached") == "DIRECT") == Depth3DbDirect
+				&& HeaderNumberAfterIn("a database call is DIRECT in ", "depth 3:") == Depth3DbDirect
+				&& HeaderNumberAfterIn("reached through a method this tool can read in ", "depth 3:") == Depth3DbViaCall
+				&& HeaderNumberAfterIn("absent in ", "depth 3:") == Depth3DbNone,
+			"L09 the database claim is promoted, not repeated: " + promotedToDirect + " rows that depth 2 could only attribute to"
+				+ " a method its handler calls now say the body being read itself names the database, and " + promotedToViaCall
+				+ " that depth 2 said reached nothing now reach one call away (" + Depth3DbNone + " rows left saying NO)");
+
+		List<string> d3Packets = _rows.Where(r => r.Get("depth3_reply_packets") != "-")
+			.SelectMany(r => r.Get("depth3_reply_packets").Split('|')).Distinct().ToList();
+		HashSet<string> sendTypes = SendTypesLazy.Value;
+		string undeclared = string.Join(",", d3Packets.Where(p => !sendTypes.Contains(p)).Take(3));
+		int replyRows = _rows.Count(r => r.Get("depth3_replies") == "YES");
+		int writesRows = _rows.Count(r => r.Get("depth3_account_effect") == "WRITES");
+		int readsAccountRows = _rows.Count(r => r.Get("depth3_account_effect") == "READS");
+		Check(replyRows == Depth3Replies && d3Packets.Count == Depth3PacketClasses && undeclared.Length == 0
+				&& writesRows == Depth3AccountWrites && readsAccountRows == Depth3AccountReads
+				&& _rows.Count(r => r.Get("depth3_account_effect") == "NONE") == Depth3AccountNone
+				&& HeaderNumberBeforeIn("reply to the client at this frame", "depth 3:") == Depth3Replies
+				&& HeaderNumberBeforeIn("distinct packet classes named", "depth 3:") == Depth3PacketClasses,
+			"L10 " + replyRows + " rows send something back at this frame and name " + d3Packets.Count
+				+ " packet classes, every one a type actually declared in " + SendDir
+				+ (undeclared.Length == 0 ? "" : " (missing: " + undeclared + ")"));
+		Measure("L11 account state at this frame: " + writesRows + " rows write, " + readsAccountRows + " read and "
+			+ _rows.Count(r => r.Get("depth3_account_effect") == "NONE") + " touch neither; the reader is "
+			+ string.Join(", ", _rows.Where(r => r.Get("depth3_account_effect") == "READS").Select(r => "wire " + r.Raw))
+			+ ". Nothing here is a write of another player's state, which is the question an activation decision asks first");
+
+		int candidates = d3byRow.Values.Sum(d => d.Candidates.Count);
+		int revisited = d3byRow.Values.Sum(d => d.Revisited);
+		int written = d3byRow.Values.Sum(d => d.Fresh.Count);
+		int cycleOnly = d3byRow.Count(kv => kv.Value.OnlyRevisits);
+		int reReadCells = _rows.Count(r => r.Get("depth3_further_effect_calls") != "-"
+			&& r.Get("depth3_further_effect_calls").Split('|').Any(n => n == r.Get("handler")
+				|| (r.Get("depth2_further_effect_calls") != "-" && r.Get("depth2_further_effect_calls").Split('|').Contains(n))));
+		Check(candidates == Depth3Candidates && revisited == Depth3Revisited && written == Depth3Written
+				&& candidates == written + revisited && cycleOnly == Depth3CycleOnlyRows && reReadCells == 0
+				&& HeaderNumberAfterIn("the bodies depth 3 read produced ", "revisit accounting") == Depth3Candidates
+				&& HeaderNumberBeforeIn("of them resolve back", "revisit accounting") == Depth3Revisited
+				&& HeaderNumberBeforeIn("are written into depth3_further_effect_calls", "revisit accounting") == Depth3Written
+				&& HeaderNumberAfterIn("the continuing population would read ", "a call cycle, not new work") == Depth3FurtherRows + Depth3CycleOnlyRows
+				&& HeaderNumberAfterIn("instead of ", "a call cycle, not new work") == Depth3FurtherRows
+				// The identity sentence is where a reader checks the filter, so it is pinned as its own three
+				// numbers rather than assumed to be the same figures as the line above it. A control that
+				// hand-edits "18 = 15 + 3" has to meet a red here, not a green suite.
+				&& HeaderNumberAfterIn("which is why ", "names, not mentions") == Depth3Candidates
+				&& HeaderNumberAfterIn("= ", "names, not mentions") == Depth3Written
+				&& HeaderNumberAfterIn("+ ", "names, not mentions") == Depth3Revisited
+				&& HeaderNumberBeforeIn("row named nothing but revisits", "names, not mentions") == Depth3CycleOnlyRows,
+			"L12 the revisit filter is accounted for, not asserted: " + candidates + " candidate names = " + written
+				+ " written + " + revisited + " suppressed as already read in the same row, " + cycleOnly
+				+ " row stops only because of it, and no cell names a body that row already read (" + reReadCells
+				+ "); the header's own \"which is why " + candidates + " = " + written + " + " + revisited + "\" agrees");
+
+		int continueRows = _rows.Count(r => r.Get("depth3_further_effect_calls") != "-");
+		int d4Names = _rows.Where(r => r.Get("depth3_further_effect_calls") != "-")
+			.SelectMany(r => r.Get("depth3_further_effect_calls").Split('|')).Count();
+		int d4Distinct = _rows.Where(r => r.Get("depth3_further_effect_calls") != "-")
+			.SelectMany(r => r.Get("depth3_further_effect_calls").Split('|')).Distinct().Count();
+		Check(continueRows == Depth3FurtherRows && d4Names == Depth3FurtherNames && d4Distinct == Depth3FurtherDistinct
+				&& _rows.Count(r => r.Get("depth2_further_effect_calls") != "-") == Depth2FurtherRows
+				&& HeaderNumberBeforeIn("rows still continue past depth 3", "depth 3:") == Depth3FurtherRows
+				&& HeaderNumberAfterIn("naming ", "depth 3:") == Depth3FurtherNames
+				&& HeaderNumberBeforeIn("distinct methods)", "depth 3:") == Depth3FurtherDistinct,
+			"L13 the gap this increment was for falls to " + continueRows + " rows naming " + d4Names
+				+ " further calls (" + d4Distinct + " distinct methods): " + Depth2FurtherRows + " rows at depth 2, "
+				+ continueRows + " at depth 3, and the " + (Depth2FurtherRows - continueRows) + " that closed stopped because"
+				+ " their bodies state an effect rather than because nobody read them");
 	}
 
 	// ---------------------------------------------------------------- S: hygiene
@@ -1358,6 +1702,7 @@ internal static class MisdispatchHazardAcceptance
 			SectionI();
 			SectionJ();
 			SectionK();
+			SectionL();
 			SectionS();
 		}
 		catch (Exception ex)
@@ -1374,7 +1719,8 @@ internal static class MisdispatchHazardAcceptance
 			: string.Format("INCREMENT 13 MISDISPATCH HAZARD REGISTER ACCEPTANCE FAILED: {0} of {1} checks", _failed, _checks));
 		Console.WriteLine("NOTE: this proves the register is derived from the shipped enum, manifest, dispatcher, shims,");
 		Console.WriteLine("      descriptor file and " + HandlerDir + " handler bodies, and that a second implementation reaches");
-		Console.WriteLine("      the same " + HazardRows + " hazards and the same depth-2 facts for the " + DelegatingRows + " rows that delegate.");
+		Console.WriteLine("      the same " + HazardRows + " hazards, the same depth-2 facts for the " + DelegatingRows + " rows that");
+		Console.WriteLine("      delegate and the same depth-3 facts for the " + Depth3Rows + " rows whose effect continues past that.");
 		Console.WriteLine("      It does not approve any mapping, and it does not prove the wrong handler's game-state effect is benign.");
 		Environment.Exit(_failed == 0 ? 0 : 1);
 	}
