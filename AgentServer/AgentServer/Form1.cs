@@ -604,15 +604,15 @@ namespace AgentServer
 					x.WithIntervalInSeconds(60).RepeatForever();
 				}).Build()));
 			}
-			SocketTimeoutCheck();
+			ApplyServerTitle();
 		}
 
 		private bool Boot()
 		{
 			try
 			{
-				Text = "TR SERVER : AgentServer · R186632";
-				titleLabel.Text = "TR SERVER : AgentServer · R186632";
+				Text = "TR SERVER : AgentServer";
+				titleLabel.Text = "TR SERVER : AgentServer";
 				IniData iniData = new FileIniDataParser().ReadFile("settings.ini");
 				Conf.ServerIP = iniData["Server"]["AgentServerIP"].Replace(" ", "");
 				if (iniData["Server"].ContainsKey("RelayAdvertiseIP") && !string.IsNullOrWhiteSpace(iniData["Server"]["RelayAdvertiseIP"]))
@@ -668,7 +668,7 @@ namespace AgentServer
 				Log.Information("ProtocolCaptureFullBody={0} ProtocolCaptureMaxBytes={1} ProtocolDumpMaxFileBytes={2} ProtocolDumpKeepRotations={3}", Conf.ProtocolCaptureFullBody, Conf.ProtocolCaptureMaxBytes, Conf.ProtocolDumpMaxFileBytes, Conf.ProtocolDumpKeepRotations);
 				Log.Information("wireNameTable={0} rows={1}", global::AgentServer.Network.ProtocolDump.NameTablePath, global::AgentServer.Network.ProtocolDump.NameTableRowCount);
 				Log.Information("EnableXignCode={0}", Conf.EnableXignCode);
-				Log.Information("ClientProfileId={0} EnableRxTranslation={1} EnableTxTranslation={2}", Conf.ClientProfileId, Conf.EnableRxTranslation, Conf.EnableTxTranslation);
+				Log.Information("ClientProfileId={0} EnableRxTranslation={1} EnableTxTranslation={2} EnableTimedOutCheck={3} TimedOutCheckTime={4}", Conf.ClientProfileId, Conf.EnableRxTranslation, Conf.EnableTxTranslation, Conf.EnableTimedOutCheck, Conf.TimedOutCheckTime);
 				Log.Information("Relay advertise IP for LOGIN_OK: {0}:{1}", Conf.GetRelayAdvertiseIP(), Conf.RelayPort);
 				string buildStamp = GetAssemblyBuildStamp();
 				Log.Information("ServerBuild={0}", buildStamp);
@@ -692,9 +692,9 @@ namespace AgentServer
 			return false;
 		}
 
-		private void SocketTimeoutCheck()
-		{
-		}
+		// A hardcoded client build in the title cannot be true: the profile and both translation gates come
+		// from settings.ini, so the title is derived from them after Boot() has loaded them (Init, above).
+		private void ApplyServerTitle() { Text = titleLabel.Text = "TR SERVER : AgentServer · profile " + Conf.ClientProfileId + " · rx:" + (Conf.EnableRxTranslation ? "on" : "off") + " · tx:" + (Conf.EnableTxTranslation ? "on" : "off"); }
 
 		private void EACTimer()
 		{
@@ -1384,7 +1384,7 @@ namespace AgentServer
             this.titleLabel.Name = "titleLabel";
             this.titleLabel.Size = new System.Drawing.Size(314, 20);
             this.titleLabel.TabIndex = 50;
-            this.titleLabel.Text = "TR SERVER : AgentServer · R186632";
+            this.titleLabel.Text = "TR SERVER : AgentServer";
             this.titleLabel.Click += new System.EventHandler(this.titleLabel_Click);
             // 
             // btnClose
@@ -1447,7 +1447,7 @@ namespace AgentServer
             this.MaximizeBox = false;
             this.Name = "Form1";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            this.Text = "TR SERVER : AgentServer · R186632";
+            this.Text = "TR SERVER : AgentServer";
             this.Load += new System.EventHandler(this.Form1_Load);
             this.ResumeLayout(false);
             this.PerformLayout();

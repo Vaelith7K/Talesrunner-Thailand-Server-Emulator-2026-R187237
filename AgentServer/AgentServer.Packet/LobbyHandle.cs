@@ -180,15 +180,15 @@ namespace AgentServer.Packet
 					Log.Warning(ex, "GAME_OPTION_GET resolution load failed userNum={UserNum}", Client.CurrentAccount.UserNum);
 				}
 			}
-			// Packed GET_ACK (wire 780) is required to finish login. Skipping it on
-			// first-login made the client report "Login timeout with loginok" and
-			// never show character select. Pink LogoIntro is a side effect of this ACK.
+			// The GAME_OPTION GET_ACK (logical 815 = eServer_GAME_OPTION_GET_ACK; its R187237 raw wire is
+			// 377) is required to finish login. Skipping it on first-login made the client report
+			// "Login timeout with loginok" and never show character select. Pink LogoIntro is a side effect.
 			if (Conf.ProtocolDebug)
 			{
-				Log.Information("GAME_OPTION_GET_REQ user={0} option={1} last={2} resolutionBytes={3} ack=wire780 GET_ACK", Client.CurrentAccount != null ? Client.CurrentAccount.UserID : "?", Client.CurrentAccount != null ? Client.CurrentAccount.GameOption : 0, last, payload.Extra.Length);
+				Log.Information("GAME_OPTION_GET_REQ user={0} option={1} last={2} resolutionBytes={3} ack=logical815 GET_ACK", Client.CurrentAccount != null ? Client.CurrentAccount.UserID : "?", Client.CurrentAccount != null ? Client.CurrentAccount.GameOption : 0, last, payload.Extra.Length);
 			}
-			// Return the complete stored settings payload so R186632 restores the saved
-			// window mode, resolution, controls, and audio settings after login.
+			// The ACK carries the complete stored settings payload (window mode, resolution, controls, audio);
+			// that layout is R186632-era and unverified for R187237 (BLK-6), so it is not body evidence.
 			Client.SendAsync(new GameOptionGetAck(payload, last));
 		}
 
