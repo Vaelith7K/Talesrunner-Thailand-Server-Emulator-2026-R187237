@@ -10,7 +10,7 @@ namespace AgentServer.Packet
 	/// Catch-all lobby stubs ported from KR_TR_SRC.
 	/// serverOp is the value AFTER Profile.Rx.Resolve, so the numeric case labels
 	/// below are logical opcodes, not client wire numbers. PackedAckMap is consulted
-	/// first, so the 9 labels that are also its REQ keys are shadowed by it.
+	/// first, so the 7 REQ keys it also carries as labels are shadowed by it.
 	/// </summary>
 	public static class LobbyUnhandledHandle
 	{
