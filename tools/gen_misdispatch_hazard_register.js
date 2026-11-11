@@ -1,6 +1,7 @@
 'use strict';
 /*
- * Task 13 Increment 13 - misdispatch hazard register generator (BLK-4).
+ * Task 13 Increment 13 - misdispatch hazard register generator (BLK-4); Increment 19 adds the depth-2
+ * handler-frame columns.
  *
  * Read-only over the repository. For every reshuffled R187237 client wire it decides, from shipped
  * source alone, what the AgentServer dispatcher does with that number while the RX gate is closed,
@@ -21,9 +22,12 @@
  *                what `default:` answers with, i.e. the fallback an activated row falls into
  *   register   AgentServer/AgentServer.Structuring.Opcode/LoginPathRegister.cs
  *                the evidence class / body status / collision / permission already on file per pair
+ *   handlers   AgentServer/AgentServer.Packet/*Handle.cs
+ *                the method body one call frame below the dispatcher: what a delegating case really runs
  *
  * It never runs the server or the client, never sends a packet, never reads a capture, never opens a
- * gate, and never modifies a source file. It writes only the TSV it is asked for.
+ * gate, never connects to a database, and never modifies a source file. It writes only the TSV it is
+ * asked for. A database call it reports is a string read from a shipped source file, not an access.
  *
  * Usage: node tools/gen_misdispatch_hazard_register.js [outputTsv]
  */
@@ -221,7 +225,7 @@ function analyse(c, catching) {
   const target = c || catching;
   const code = target.body.replace(/\/\/[^\n]*/g, '');
   // A body that is only a delegation call answers nothing and writes nothing *here*: the reply and the
-  // account effect live inside the handler class, one call frame away. See BODY_DELEGATES_TO_HANDLER_CLASS.
+  // account effect live inside the handler class, one call frame away. See section 7b.
   const call = /\b([A-Z][A-Za-z0-9_]*(?:Handle|Holder|Manager|Checker|Controller))\.([A-Za-z0-9_]+)\(/.exec(code);
   const sendNew = /SendAsync\(\s*(?:new\s+)?([A-Za-z0-9_]+)/.exec(code);
   const handler = call ? `${call[1]}.${call[2]}`
@@ -239,6 +243,112 @@ function analyse(c, catching) {
     account: ASSIGN.test(code) ? 'WRITES' : (/\bCurrentAccount\./.test(code) ? 'READS' : 'NONE'),
     nested: /\bswitch[ \t]*\(/.test(code) ? 'YES' : 'NO',
     site: `${P_DISPATCH}:${(catching || c).line}`,
+    callArgs: call ? argsOfCall(code, call.index + call[0].length - 1) : '',
+  };
+}
+
+/* -- 7b. one call frame deeper: the handler method a delegating case hands the frame to --
+ *
+ * Increment 13 could only say what the *case body* does, and 68 of its 82 rows do their work inside a
+ * handler class. This section reads that second frame from the shipped source, so a row ends with either a
+ * stated effect (what it parses, replies, writes, whether it reaches a database call) or a stated reason it
+ * cannot have one. It is a text read of the same files the server ships: it runs nothing and opens no
+ * database connection. */
+
+const P_HANDLERS = 'AgentServer/AgentServer.Packet';
+const DELEG_TARGET = /^([A-Z][A-Za-z0-9_]*)\.([A-Za-z0-9_]+)$/;
+const DB_TOKEN = /\b(MySqlCommand|MySqlConnection|MySqlCommandHelper|ExecuteNonQuery|ExecuteReader)\b/;
+// A method head is the identifier the modifier line names, not the last call written on it: a one-line
+// method body would otherwise be keyed under a packet class constructed inside it, which hides a duplicate
+// definition instead of failing closed. `[^\n;{]*?` is what makes the scan say that.
+const METHOD_DEF = /^[ \t]*(?:public|private|internal|protected)\b[ \t][^\n;{]*?[ \t]([A-Za-z_][A-Za-z0-9_]*)[ \t]*\(/;
+const handlerClasses = new Set(fs.readdirSync(path.join(ROOT, P_HANDLERS)).sort()
+  .filter(f => f.endsWith('Handle.cs')).map(f => f.slice(0, -3)));
+
+function argsOfCall(code, openParen) {
+  let depth = 0;
+  for (let j = openParen; j < code.length; j++) {
+    if (code[j] === '(') depth++;
+    else if (code[j] === ')') { depth--; if (depth === 0) return code.slice(openParen + 1, j); }
+  }
+  return code.slice(openParen + 1);
+}
+
+const handlerFileCache = new Map();
+function handlerFile(cls) {
+  if (handlerFileCache.has(cls)) return handlerFileCache.get(cls);
+  const rel = `${P_HANDLERS}/${cls}.cs`;
+  if (!fs.existsSync(path.join(ROOT, rel))) throw new Error(`delegation target class ${cls} has no source file at ${rel}`);
+  const lines = readLines(rel);
+  const defs = new Map();
+  lines.forEach((line, i) => {
+    const m = METHOD_DEF.exec(line);
+    if (!m) return;
+    let depth = 0, began = false, j = i;
+    for (; j < lines.length; j++) {
+      for (const ch of lines[j]) {
+        if (ch === '{') { depth++; began = true; }
+        else if (ch === '}') depth--;
+      }
+      if (began && depth <= 0) break;
+    }
+    if (!defs.has(m[1])) defs.set(m[1], []);
+    defs.get(m[1]).push({ line: i + 1, sig: line, body: lines.slice(i, j + 1).join('\n').replace(/\/\/[^\n]*/g, '') });
+  });
+  const rec = { rel, defs };
+  handlerFileCache.set(cls, rec);
+  return rec;
+}
+// Ambiguity here is a blocker, not a guess: if a target has no body or two, the register cannot state one.
+function handlerMethod(cls, name) {
+  const list = handlerFile(cls).defs.get(name) || [];
+  if (list.length !== 1) {
+    throw new Error(`depth-2 target ${cls}.${name} resolves to ${list.length} definitions in ${P_HANDLERS}/${cls}.cs; the register states exactly one body per target`);
+  }
+  return list[0];
+}
+const bodyOfCall = fq => {
+  const [cls, name] = fq.split('.');
+  const list = handlerFile(cls).defs.get(name);
+  return list && list.length === 1 ? list[0].body : '';
+};
+
+function depth2(target, callArgs) {
+  const m = DELEG_TARGET.exec(target);
+  if (!m) return null;                       // the case acts inline: depth 1 already sees its whole effect
+  const cls = m[1], name = m[2];
+  const d = handlerMethod(cls, name);
+  const body = d.body;
+  const readerParam = /[ \t(]PacketReader[ \t]+([A-Za-z_][A-Za-z0-9_]*)/.exec(d.sig.slice(d.sig.indexOf('(')));
+  const rn = readerParam ? readerParam[1] : null;
+  const reads = !rn ? 'NO_READER_PARAM'
+    : new RegExp(`\\b${rn}[ \\t]*\\.[ \\t]*Read[A-Za-z]`).test(body) ? 'PARSES'
+    : new RegExp(`\\b${rn}\\.`).test(body) ? 'LENGTH_ONLY' : 'NO';
+  const packets = [...new Set([...body.matchAll(/\bSend(?:Async)?\([ \t]*new[ \t]+([A-Za-z0-9_]+)/g)].map(x => x[1]))].sort();
+  const aliases = [...new Set([...body.matchAll(/\b([A-Za-z_][A-Za-z0-9_]*)[ \t]*=[ \t]*[A-Za-z_][A-Za-z0-9_]*\.CurrentAccount\b/g)].map(x => x[1]))];
+  const accNames = ['CurrentAccount', ...aliases];
+  const account = accNames.some(a => new RegExp(`\\b${a}\\.[A-Za-z0-9_.()\\[\\] ]+[ \\t]*(?:[+\\-*/&|^]|<<|>>)?=[ \\t]*[^=]`).test(body)) ? 'WRITES'
+    : accNames.some(a => new RegExp(`\\b${a}\\.`).test(body)) ? 'READS' : 'NONE';
+  // Only calls whose body this instrument can actually read are claimed here: another *Handle class in the
+  // same project, or a private helper of the same class. BCL and collection traffic is not an effect claim.
+  const further = new Set();
+  for (const x of body.matchAll(/\b([A-Z][A-Za-z0-9_]*)\.([A-Za-z0-9_]+)[ \t]*\(/g)) {
+    if (handlerClasses.has(x[1]) && x[1] !== cls) further.add(`${x[1]}.${x[2]}`);
+  }
+  for (const x of body.matchAll(/\b([A-Za-z_][A-Za-z0-9_]{3,})[ \t]*\(/g)) {
+    if (x[1] !== name && handlerFile(cls).defs.has(x[1])) further.add(`${cls}.${x[1]}`);
+  }
+  const deep = [...further].sort();
+  return {
+    site: `${handlerFile(cls).rel}:${d.line}`,
+    handedIn: /\bpacketReader\b/.test(callArgs) ? 'YES' : 'NO',
+    reads,
+    replies: /\bSend(?:Async)?\(/.test(body) ? 'YES' : 'NO',
+    packets: packets.length ? packets.join('|') : '-',
+    account,
+    db: DB_TOKEN.test(body) ? 'DIRECT'
+      : deep.some(f => DB_TOKEN.test(bodyOfCall(f))) ? 'VIA_LOCAL_CALL' : 'NO',
+    further: deep.length ? deep.join('|') : '-',
   };
 }
 
@@ -274,6 +384,14 @@ for (const e of manifest) {
     if (bodyClass === 'NO') reasons.push('BODY_NOT_CONSUMED');
     if (info.some(x => /^[A-Z][A-Za-z0-9_]*\.[A-Za-z0-9_]+$/.test(x.handler))) reasons.push('BODY_DELEGATES_TO_HANDLER_CLASS');
     const d = rxDescriptors.get(e.raw + ':' + e.logical);
+    const two = depth2(info[0].handler, info[0].callArgs);
+    if (two) {
+      if (two.reads === 'PARSES') reasons.push('DEPTH2_PARSES_FOREIGN_BODY');
+      if (two.reads === 'NO_READER_PARAM') reasons.push('DEPTH2_READER_NOT_PASSED');
+      if (two.account === 'WRITES') reasons.push('DEPTH2_ACCOUNT_WRITES');
+      if (two.db !== 'NO') reasons.push('DEPTH2_DATABASE_TEXT');
+      if (two.further !== '-') reasons.push('DEPTH2_EFFECT_DELEGATES_FURTHER');
+    }
     rows.push({
       raw: e.raw, clientName: e.name, manifestSite: `${P_MANIFEST}:${e.line}`, trueLogical: e.logical,
       hijackName: info.length ? [...new Set(hijacks.map(h => h.name))].join('|') : '-',
@@ -290,6 +408,9 @@ for (const e of manifest) {
       lobbyShim: lobbyShimCases.has(e.logical) ? 'YES' : 'NO',
       evidence: d ? d.evidence : '-', bodyStatus: d ? d.body : '-', collision: d ? d.collision : '-',
       permission: d ? rxPermission : '-',
+      d2Site: two ? two.site : '-', d2Reader: two ? two.handedIn : '-', d2Reads: two ? two.reads : '-',
+      d2Replies: two ? two.replies : '-', d2Packets: two ? two.packets : '-', d2Account: two ? two.account : '-',
+      d2Db: two ? two.db : '-', d2Further: two ? two.further : '-',
       reasons: reasons.length ? reasons.join('|') : 'NONE',
     });
   } else if (enumByValue.has(e.raw)) {
@@ -335,6 +456,14 @@ const COLS = [
   ['body_status', 'that descriptor BodyStatus, or -'],
   ['collision_status', 'that descriptor CollisionStatus, or -'],
   ['activation_permission', 'the literal the shipped Rx() helper hardcodes into the descriptor for this pair, - when no descriptor exists'],
+  ['depth2_target_site', 'the handler method one call frame deeper that the case body invokes, or - when the case acts inline'],
+  ['depth2_reader_handed_in', 'does the delegation call pass the dispatcher packetReader into that method'],
+  ['depth2_body_reads', 'what the handler method itself does with the frame: PARSES / LENGTH_ONLY / NO / NO_READER_PARAM (it cannot be reached)'],
+  ['depth2_replies', 'does the handler method body send anything back to the client'],
+  ['depth2_reply_packets', 'the packet classes its own SendAsync(new ...) calls construct, sorted; - when it sends nothing directly'],
+  ['depth2_account_effect', 'NONE / READS / WRITES for the account inside the handler method body, following a local alias of CurrentAccount'],
+  ['depth2_database_reached', 'DIRECT = a database call in that body, VIA_LOCAL_CALL = one in a method it calls that this tool can read, NO = neither; a text fact, no connection is opened'],
+  ['depth2_further_effect_calls', 'calls that method makes whose body this tool can read (another *Handle class or a same-class helper); the effect may continue there, - when there is none'],
   ['reason_codes', 'machine-derived facts a per-number decision must weigh; not a recommendation'],
 ];
 const REASON_VOCAB = [
@@ -343,16 +472,19 @@ const REASON_VOCAB = [
   'ACK_SHIM_COVERS_TRUE_LOGICAL', 'LOBBY_SHIM_COVERS_TRUE_LOGICAL',
   'HANDLER_BRANCHES_AGAIN', 'HANDLER_BODY_FROM_FALLTHROUGH', 'BODY_DELEGATES_TO_HANDLER_CLASS',
   'CASED_IN_BOTH_SWITCHES', 'BODY_NOT_CONSUMED',
+  'DEPTH2_PARSES_FOREIGN_BODY', 'DEPTH2_READER_NOT_PASSED', 'DEPTH2_ACCOUNT_WRITES',
+  'DEPTH2_DATABASE_TEXT', 'DEPTH2_EFFECT_DELEGATES_FURTHER',
 ];
 
 const out = [];
-out.push('# Task 13 Increment 13 - misdispatch hazard register (BLK-4).');
+out.push('# Task 13 Increment 13 - misdispatch hazard register (BLK-4), with Increment 19\'s depth-2 handler frame.');
 out.push('# Generated by tools/gen_misdispatch_hazard_register.js; do not hand-edit. Regenerate: node tools/gen_misdispatch_hazard_register.js');
 out.push(`# Inputs: ${P_ENUM} (${enumByName.size} named members, ${enumByValue.size} distinct values);`);
 out.push(`#         ${P_MANIFEST} (${manifest.length} Entry rows: ${counts[ID]} identity + ${reshuffled} reshuffled);`);
 out.push(`#         ${P_DISPATCH} (${dispatchSwitches.length} dispatch switches at lines ${dispatchSwitches.map(s => s.headerLine).join('/')}; ${caseLabels.length} case Opcodes.* labels between them, ${casedByValue.size} distinct cased values, ${emptyBodyCases.length} fall-through labels);`);
 out.push(`#         pre-login guard ${P_DISPATCH}:${guardLine + 1} (${preLoginNames.length} names, ${preLoginWhitelist.size} distinct values);`);
 out.push(`#         ${P_ACKSHIM} (${ackTableKeys.size} ReqOpcodeToAckOpcode keys + ${ackSpecialCases.size} opcode == tests = ${ackShimKeys.size} distinct), ${P_LOBBYSHIM} (${lobbyShimCases.size} distinct switch (serverOp) case values), ${P_LOGINREG} (${rxDescriptors.size} Rx descriptors).`);
+out.push(`#         depth-2: the ${handlerClasses.size} *Handle classes under ${P_HANDLERS}/ (AgentServer/AgentServer.Packet/*.cs), read as text for the method bodies one call frame below the dispatcher.`);
 out.push(`#         descriptor permissions are not typed here: the shipped Rx() helper hardcodes activationPermission:${rxPermission} into every Rx row (Tx() uses ${txPermission}), so no row of this register is approved.`);
 out.push('# Category of every reshuffled manifest wire = what the shipped dispatcher does with it while EnableRxTranslation=false:');
 out.push(`#   ${MIS} raw_wire equals a cased enum value, so an unrelated handler runs on it (${counts[MIS]}, the rows below);`);
@@ -365,9 +497,15 @@ out.push(`# What the hijacked case body does with the foreign frame: ${rows.filt
 out.push(`# reason_codes tally over the ${rows.length} rows: ${tally || '(none)'}`);
 for (const [name, doc] of COLS) out.push(`# column ${name}: ${doc}`);
 out.push('# Rows: one per MISDISPATCH wire, sorted by raw_wire ascending. Every field is read from the coordinate it names; nothing is hand-typed.');
-out.push('# An unrelated handler running is a hazard claim; the register does not assert what the wrong handler does to game state, only what its body reads.');
-out.push(`# Scope limit of that claim: ${rows.filter(r => /^[A-Z][A-Za-z0-9_]*\.[A-Za-z0-9_]+$/.test(r.handler)).length} of the ${counts[MIS]} hazards hand the frame to a handler class whose own body is one call frame deeper in files this generator does not read;`
-  + ' those rows carry BODY_DELEGATES_TO_HANDLER_CLASS, which is a stated gap in the evidence, not a clean bill of health.');
+out.push('# An unrelated handler running is a hazard claim; the register states what the code that runs actually reads, replies and writes.');
+const d2rows = rows.filter(r => r.d2Site !== '-');
+out.push(`# Depth-2 coverage of the ${counts[MIS]} hazards: ${d2rows.length} hand the frame to a handler class and every one of those is followed one call frame into it (${[...new Set(d2rows.map(r => r.d2Site.split(':')[0]))].length} files in ${P_HANDLERS}); the other ${counts[MIS] - d2rows.length} act in the case body itself, whose whole effect depth 1 already sees.`);
+out.push(`# Depth-2 tallies over those ${d2rows.length} rows: the frame is PARSED by ${d2rows.filter(r => r.d2Reads === 'PARSES').length}, read only for length by ${d2rows.filter(r => r.d2Reads === 'LENGTH_ONLY').length}, left unread by ${d2rows.filter(r => r.d2Reads === 'NO').length}, and unreachable in ${d2rows.filter(r => r.d2Reads === 'NO_READER_PARAM').length} (the case passes no reader);`);
+out.push(`#                    ${d2rows.filter(r => r.d2Replies === 'YES').length} reply to the client from that method (${[...new Set(d2rows.flatMap(r => r.d2Packets === '-' ? [] : r.d2Packets.split('|')))].length} distinct packet classes named),`
+  + ` account effect WRITES in ${d2rows.filter(r => r.d2Account === 'WRITES').length}, READS in ${d2rows.filter(r => r.d2Account === 'READS').length}, NONE in ${d2rows.filter(r => r.d2Account === 'NONE').length};`);
+out.push(`#                    a database call is DIRECT in ${d2rows.filter(r => r.d2Db === 'DIRECT').length}, reached through a method this tool can read in ${d2rows.filter(r => r.d2Db === 'VIA_LOCAL_CALL').length}, absent in ${d2rows.filter(r => r.d2Db === 'NO').length} (text only: no connection is opened, no query run);`);
+out.push(`#                    ${d2rows.filter(r => r.d2Further !== '-').length} call further methods whose bodies this tool can read, so their effect continues past depth 2 and is named in depth2_further_effect_calls rather than asserted here.`);
+out.push('# Scope limit of the depth-2 claim: it reads the handler method body and the calls it makes that resolve to a shipped *Handle class or a same-class helper. BCL, collection and reader traffic is not an effect claim, and nothing beyond one further named call is expanded.');
 out.push('# No gate, approval list, permission or descriptor was opened by generating this file; activation stays owner-gated (DG-01..DG-04).');
 out.push(COLS.map(c => c[0]).join('\t'));
 for (const r of rows) {
@@ -375,7 +513,8 @@ for (const r of rows) {
     r.raw, r.clientName, r.manifestSite, r.trueLogical, r.hijackName, r.hijackDeclared, r.caseSite,
     r.handler, r.bodyClass, r.replies, r.account, r.nested, r.logicalCased, r.logicalCaseSite,
     r.hijackLegitRaw, r.preLoginOff, r.preLoginOn, r.ackShim, r.lobbyShim, r.evidence, r.bodyStatus,
-    r.collision, r.permission, r.reasons,
+    r.collision, r.permission, r.d2Site, r.d2Reader, r.d2Reads, r.d2Replies, r.d2Packets, r.d2Account,
+    r.d2Db, r.d2Further, r.reasons,
   ].join('\t'));
 }
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
@@ -387,4 +526,7 @@ console.log(`reason tally: ${tally || '(none)'}`);
 console.log(`cased labels ${caseLabels.length} / distinct cased values ${casedByValue.size} / fall-through ${emptyBodyCases.length}`);
 console.log(`pre-login: ${preLoginNames.length} names -> ${preLoginWhitelist.size} values`);
 console.log(`shims: ack ${ackShimKeys.size} lobby ${lobbyShimCases.size}; descriptors ${rxDescriptors.size}`);
+console.log(`depth-2: ${d2rows.length} delegation targets followed, ${d2rows.filter(r => r.d2Reads === 'PARSES').length} parse the foreign frame, `
+  + `${d2rows.filter(r => r.d2Account === 'WRITES').length} write account state, ${d2rows.filter(r => r.d2Db !== 'NO').length} reach a database call by text, `
+  + `${d2rows.filter(r => r.d2Further !== '-').length} delegate the effect further`);
 console.log(`wrote ${path.relative(ROOT, OUT)}`);

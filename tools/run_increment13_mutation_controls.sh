@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Task 13 Increment 13 — mutation controls for the misdispatch hazard register.
+# Task 13 Increment 13 — mutation controls for the misdispatch hazard register, Increment 19's depth-2 frame included.
 #
 # A green acceptance run only proves the suite agrees with the register. These controls prove the register
 # and the suite agree with the SHIPPED CODE: each control copies the compiled authorities, the text-only
@@ -10,7 +10,10 @@
 #
 # The last group is the inverse: it mutates a shipped authority, re-runs the generator inside the mirror and
 # requires the register itself to move. That is what makes the TSV an instrument rather than a transcription,
-# including for the two columns a reader might otherwise believe were typed by hand.
+# including for the two columns a reader might otherwise believe were typed by hand. Increment 19 adds the
+# same pair of arguments for the eight depth-2 columns — a handler body mutation must move columns 24-32 and
+# nothing less specific than that counts — plus the control that requires the generator to write NO register
+# when a delegation target stops resolving to exactly one method body.
 #
 # The repository is never modified: mutations land only in the mirror, every mutated file is restored from
 # its own pristine copy after its control, and all source files are re-hashed at the end; a drifted hash
@@ -25,12 +28,14 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 CSC="/c/Program Files (x86)/Microsoft Visual Studio/18/BuildTools/MSBuild/Current/Bin/Roslyn/csc.exe"
 NODE="${NODE:-node}"
-WORK="${TEMP:-/tmp}/trth13i13_mutations"
+WORK="${TEMP:-/tmp}/trth13i13_mutations.$$"
 REPO="$WORK/repo"
 OP=AgentServer/AgentServer.Structuring.Opcode
 CONN=AgentServer/AgentServer.Network.Connection/ClientConnection.cs
 ACKSHIM=AgentServer/AgentServer.Packet/PackedAckMap.cs
 LOBBYSHIM=AgentServer/AgentServer.Packet/LobbyUnhandledHandle.cs
+SHOPH=AgentServer/AgentServer.Packet/ShopHandle.cs
+CSHOPH=AgentServer/AgentServer.Packet/CombinationShopHandle.cs
 REGISTER="$OP/LoginPathRegister.cs"
 CONF=AgentServer/AgentServer/Conf.cs
 MANIFEST="$OP/R187237OpcodeTable.cs"
@@ -40,9 +45,10 @@ TSV=reports/Task12/Task13/Task13_Increment13_MisdispatchHazardRegister.tsv
 GEN=tools/gen_misdispatch_hazard_register.js
 
 # Compiled: the shipped code whose numbers the register's arithmetic rests on. Text-only: what only a live
-# connection can show, read as source by both the generator and the suite.
+# connection can show, read as source by both the generator and the suite — including the two *Handle files
+# below, which are the depth-2 authorities, so their hashes are guarded against drift like every other input.
 COMPILED=("$CONF" "$ENUM" "$OP/OpcodeRxResolver.cs" "$OP/OpcodeTxResolver.cs" "$MANIFEST" "$OP/ProtocolProfile.cs")
-TEXT_ONLY=("$CONN" "$ACKSHIM" "$LOBBYSHIM" "$REGISTER")
+TEXT_ONLY=("$CONN" "$ACKSHIM" "$LOBBYSHIM" "$REGISTER" "$SHOPH" "$CSHOPH")
 ALL=("${COMPILED[@]}" "${TEXT_ONLY[@]}" "$SUITE" "$TSV" "$GEN")
 
 rm -rf "$WORK"
@@ -54,6 +60,16 @@ cp -f "$TSV" "$REPO/$TSV"
 cp -f "$GEN" "$REPO/$GEN"
 cp -f "$SUITE" "$REPO/$SUITE"
 [ -f bin/settings.ini ] && cp -f bin/settings.ini "$REPO/bin/settings.ini"
+
+# The scratch directory is named after this process, and the mirror is still verified before it is trusted:
+# a tree left over from an interrupted or concurrent run would otherwise be mutated and read as if it were
+# the shipped code, and a baseline that goes green for the wrong reason is worse than one that fails.
+if ! cmp -s "$CONN" "$REPO/$CONN" || ! cmp -s "$SUITE" "$REPO/$SUITE" \
+   || ! cmp -s "$TSV" "$REPO/$TSV" || ! cmp -s "$GEN" "$REPO/$GEN" \
+   || ! cmp -s "$ENUM" "$REPO/$ENUM" || ! cmp -s "$MANIFEST" "$REPO/$MANIFEST"; then
+  echo "MIRROR REJECTED: $REPO is not an exact copy of this tree, so no control result read from it is evidence" >&2
+  exit 1
+fi
 
 BEFORE=()
 for f in "${ALL[@]}" bin/settings.ini; do
@@ -102,8 +118,8 @@ restore_mutation () { # <target-rel-path>
   cp -f "$REPO/$rel.orig" "$REPO/$rel"; rm -f "$REPO/$rel.orig"
 }
 
-expect_red () { # <label> <sed-program> <target-rel-path>
-  local label="$1" expr="$2" rel="$3"
+expect_red () { # <label> <sed-program> <target-rel-path> [id-of-the-assertion-that-must-go-red]
+  local label="$1" expr="$2" rel="$3" want="${4:-}"
   local log="$WORK/$label.run.log"
   apply_mutation "$label" "$expr" "$rel" || { restore_mutation "$rel"; return; }
   if cmp -s "$REPO/$rel.orig" "$REPO/$rel"; then
@@ -126,7 +142,13 @@ expect_red () { # <label> <sed-program> <target-rel-path>
     tail -4 "$log"
     return
   fi
-  results+=("OK   $label ($n assertion(s) red): $(grep -a '^FAIL' "$log" | head -1 | cut -c1-124)")
+  # A control that goes red for an unrelated reason proves nothing about the assertion it targets, so the
+  # depth-2 controls name the check they are meant to break.
+  if [ -n "$want" ] && ! grep -a "^FAIL $want" "$log" > /dev/null; then
+    results+=("FAIL $label: the suite went red, but never on $want: $(grep -a '^FAIL' "$log" | head -1 | cut -c1-100)")
+    return
+  fi
+  results+=("OK   $label ($n assertion(s) red${want:+, $want among them}): $(grep -a '^FAIL' "$log" | head -1 | cut -c1-118)")
 }
 
 expect_register_moves () { # <label> <sed-program> <target-rel-path>
@@ -153,6 +175,65 @@ expect_register_moves () { # <label> <sed-program> <target-rel-path>
   before=$(grep -c -v '^#' "$REPO/$TSV")
   after=$(grep -c -v '^#' "$out")
   results+=("OK   $label: the regenerated register moved (rows $before -> $after, $(cmp -l "$REPO/$TSV" "$out" | wc -l) bytes differ)")
+}
+
+# The depth-2 columns state one method body per delegating row, so the generator has to refuse rather than
+# pick one when a target stops resolving to exactly one definition. This is the inverse of the controls
+# above: a successful run here would be the bug.
+expect_generator_refuses () { # <label> <sed-program> <target-rel-path> <phrase the refusal must contain>
+  local label="$1" expr="$2" rel="$3" phrase="$4"
+  local out="$WORK/$label.register.tsv"
+  local log="$WORK/$label.gen.log"
+  apply_mutation "$label" "$expr" "$rel" || { restore_mutation "$rel"; return; }
+  if cmp -s "$REPO/$rel.orig" "$REPO/$rel"; then
+    results+=("FAIL $label: the mutation changed nothing, so it tested nothing")
+    restore_mutation "$rel"
+    return
+  fi
+  "$NODE" "$REPO/$GEN" "$out" > "$log" 2>&1
+  local code=$?
+  restore_mutation "$rel"
+  if [ "$code" -eq 0 ]; then
+    results+=("FAIL $label: the generator wrote a register although the shipped code no longer resolves one body per target")
+    return
+  fi
+  if [ -f "$out" ]; then
+    results+=("FAIL $label: the generator exited $code but still left a register behind")
+    return
+  fi
+  if ! grep -aq "$phrase" "$log"; then
+    results+=("FAIL $label: the generator failed (exit $code) without naming the reason: $(tr '\n' ' ' < "$log" | cut -c1-110)")
+    return
+  fi
+  results+=("OK   $label: the generator refused to write (exit $code) and named \"$phrase\"")
+}
+
+# A mutation of a handler body has to move the DEPTH-2 columns specifically. Requiring only that some byte of
+# the register changed would let an unrelated tally carry the control, so this compares columns 24-32 of the
+# data rows and nothing else.
+expect_depth2_moved () { # <label> <sed-program> <target-rel-path>
+  local label="$1" expr="$2" rel="$3"
+  local out="$WORK/$label.register.tsv"
+  apply_mutation "$label" "$expr" "$rel" || { restore_mutation "$rel"; return; }
+  if cmp -s "$REPO/$rel.orig" "$REPO/$rel"; then
+    results+=("FAIL $label: the mutation changed nothing, so it tested nothing")
+    restore_mutation "$rel"
+    return
+  fi
+  if ! "$NODE" "$REPO/$GEN" "$out" > "$WORK/$label.gen.log" 2>&1; then
+    results+=("FAIL $label: the generator did not run against the mirror")
+    tail -5 "$WORK/$label.gen.log"
+    restore_mutation "$rel"
+    return
+  fi
+  restore_mutation "$rel"
+  local d
+  d=$(diff <(grep -v '^#' "$REPO/$TSV" | cut -f24-32) <(grep -v '^#' "$out" | cut -f24-32) | grep -ac '^[<>]')
+  if [ "${d:-0}" -eq 0 ]; then
+    results+=("FAIL $label: columns 24-32 are byte-identical, so the depth-2 frame is not read from that file")
+    return
+  fi
+  results+=("OK   $label: the depth-2 columns moved on their own ($d cell lines differ)")
 }
 
 echo
@@ -201,6 +282,21 @@ expect_red tsv-header-coverage-edited 's#0 of them appear#12 of them appear#' "$
 expect_red tsv-column-header-removed  '/^raw_wire\t/d' "$TSV"
 
 echo
+# --- Increment 19's depth-2 frame: one call below the dispatcher, in the handler sources ---------------
+# The eight depth-2 columns are the register's claim about code it never runs, so each one is mutated where
+# it is read: the signature that names the frame reader, the body that consumes it, the reply it sends, the
+# account it touches and the database word it contains. Every control names the check that has to notice.
+DUP_TARGET='s#^\t\tpublic static void Handle_ItemDetailInfo\(ClientConnection Client, PacketReader reader, byte last\)$#\t\tpublic static void Handle_ItemDetailInfo(ClientConnection Client, PacketReader reader, byte last) { Client.SendAsync(new COMBINATION_SHOP_GET_ITEM_DETAIL_INFO_ACK(last)); }\n&#'
+expect_red d2-reader-param-renamed       's#Handle_BuyItem\(ClientConnection Client, PacketReader reader, byte last\)#Handle_BuyItem(ClientConnection Client, PacketReader frameBytes, byte last)#' "$SHOPH" K04
+expect_red d2-database-word-added        's#(Client\.SendAsync\(new COMBINATION_SHOP_GET_ITEM_DETAIL_INFO_ACK\(last\)\);)#\1\n\t\t\tMySqlCommand mutCmd = new MySqlCommand();#' "$CSHOPH" K05
+expect_red d2-account-write-added        's#(Client\.SendAsync\(new COMBINATION_SHOP_GET_ITEM_DETAIL_INFO_ACK\(last\)\);)#\1\n\t\t\tClient.CurrentAccount.LastPingTime = 1;#' "$CSHOPH" K05
+expect_red d2-reply-added                's#(Client\.SendAsync\(new COMBINATION_SHOP_GET_ITEM_DETAIL_INFO_ACK\(last\)\);)#\1\n\t\t\tClient.SendAsync(new ShopBuyItemFail_New(last));#' "$CSHOPH" K04
+expect_red d2-target-made-ambiguous      "$DUP_TARGET" "$CSHOPH" K01
+expect_red tsv-depth2-site-line-edited   's#ShopHandle\.cs:23#ShopHandle.cs:24#' "$TSV" K03
+expect_red tsv-depth2-packet-renamed     's#COMBINATION_SHOP_GET_ITEM_DETAIL_INFO_ACK#MutatedAckNoWhereDeclared#' "$TSV" K08
+expect_red tsv-depth2-reads-edited       's#ShopHandle\.cs:23\tYES\tPARSES#ShopHandle.cs:23\tYES\tNO#' "$TSV" I04
+
+echo
 # --- and the register itself must move when an authority moves ---------------------------------------
 expect_register_moves new-colliding-manifest-entry  "s#[ \t]+new Entry\(\"eServer_MOTION_QUICKSLOT_UPDATE_REQ\", 46, 604\)#\t\t\tnew Entry(\"eServer_SYNTHETIC_HAZARD\", 429, 1801),\n\t\t\tnew Entry(\"eServer_MOTION_QUICKSLOT_UPDATE_REQ\", 46, 604)#" "$MANIFEST"
 expect_register_moves case-label-renamed            's#case Opcodes\.eServer_GET_AVATAR_ITEMS_REQ:#case Opcodes.eServer_GET_SERVERSETTING_INFO_ACK:#' "$CONN"
@@ -209,6 +305,13 @@ expect_register_moves permission-flipped-register   's#activationPermission: fal
 expect_register_moves ack-key-added-register        "s#[ \t]+\{ \(ushort\)Opcodes\.eServer_MESSAGE_GET_FRIEND_ADD_COUNT_REQ,\s*\(ushort\)Opcodes\.eServer_MESSAGE_GET_FRIEND_ADD_COUNT_ACK \},#\t\t\t{ (ushort)Opcodes.eServer_GET_MEMBERSHIPITEM_INFO, (ushort)Opcodes.eServer_GET_MEMBERSHIPITEM_INFO },\n\t\t\t{ (ushort)Opcodes.eServer_MESSAGE_GET_FRIEND_ADD_COUNT_REQ, (ushort)Opcodes.eServer_MESSAGE_GET_FRIEND_ADD_COUNT_ACK },#" "$ACKSHIM"
 expect_register_moves body-delegation-removed       's#^\t\t\t\t\tItemHandle\.Handle_GetAvatarItems\(this, packetReader, b\);#\t\t\t\t\tbreak;#' "$CONN"
 expect_register_moves fallthrough-partner-removed-register 's#^\t\t\t\tcase Opcodes\.eServer_QUICK_JOIN_EX_REQ:#\t\t\t\t// mut: the fall-through partner is gone#' "$CONN"
+
+echo
+# --- the depth-2 columns specifically, and the one case where the generator must write nothing ---------
+expect_depth2_moved d2-signature-rename-moves-register 's#Handle_BuyItem\(ClientConnection Client, PacketReader reader, byte last\)#Handle_BuyItem(ClientConnection Client, PacketReader frameBytes, byte last)#' "$SHOPH"
+expect_depth2_moved d2-database-word-moves-register    's#(Client\.SendAsync\(new COMBINATION_SHOP_GET_ITEM_DETAIL_INFO_ACK\(last\)\);)#\1\n\t\t\tMySqlCommand mutCmd = new MySqlCommand();#' "$CSHOPH"
+expect_depth2_moved d2-account-write-moves-register    's#(Client\.SendAsync\(new COMBINATION_SHOP_GET_ITEM_DETAIL_INFO_ACK\(last\)\);)#\1\n\t\t\tClient.CurrentAccount.LastPingTime = 1;#' "$CSHOPH"
+expect_generator_refuses d2-ambiguous-target-refused   "$DUP_TARGET" "$CSHOPH" "resolves to 2 definitions"
 
 echo
 echo "=== repository untouched by these controls"
