@@ -118,13 +118,31 @@ fi
 
 echo
 echo "=== M6 the register still carrying the pre-9I citation coordinates"
-git show "HEAD:$REGISTER" > "$WORK/m6_register.cs"
-if CITATION_REGISTER="$WORK/m6_register.cs" node tools/tests/citation_integrity_acceptance.js \
-    > "$WORK/m6.run.log" 2>&1; then
-  results+=("FAIL m6: citation integrity stayed green against the pre-9I coordinates")
+# This control used to read `git show HEAD:$REGISTER` and assume HEAD was the pre-9I file. That premise died
+# the moment 9I's own citation repair was committed: the register at HEAD then equalled the working copy, so
+# the suite had nothing stale to find and the control turned green forever. It is pinned to the revision the
+# repair landed on instead (7ed05c6 moved the ClientConnection coordinates this register cites), and both
+# premises the old version assumed are now checked: the shipped register must be green first, and the copy
+# under test must actually differ from it.
+STALE_REV=3c5c542
+if ! git show "$STALE_REV:$REGISTER" > "$WORK/m6_register.cs" 2>"$WORK/m6.rev.log"; then
+  results+=("FAIL m6: revision $STALE_REV does not yield a register: $(tr '\n' ' ' < "$WORK/m6.rev.log")")
+elif cmp -s "$WORK/m6_register.cs" "$REGISTER"; then
+  results+=("FAIL m6: $STALE_REV's register equals the shipped one, so the pin tests nothing")
+elif node tools/tests/citation_integrity_acceptance.js > "$WORK/m6_shipped.log" 2>&1; then
+  CITATION_REGISTER="$WORK/m6_register.cs" node tools/tests/citation_integrity_acceptance.js \
+      > "$WORK/m6.run.log" 2>&1
+  m6n=$(grep -c '^  FAIL' "$WORK/m6.run.log")
+  if [ "${m6n:-0}" -eq 0 ]; then
+    results+=("FAIL m6: citation integrity stayed green against $STALE_REV's coordinates")
+    tail -4 "$WORK/m6.run.log"
+  else
+    results+=("OK   m6: $m6n citation checks went red on the stale coordinates (shipped register green first)")
+    grep '^  FAIL' "$WORK/m6.run.log" | head -3
+  fi
 else
-  results+=("OK   m6: $(grep -c '^  FAIL' "$WORK/m6.run.log") citation checks went red on the stale coordinates")
-  grep '^  FAIL' "$WORK/m6.run.log" | head -3
+  results+=("FAIL m6: citation integrity is red on the SHIPPED register, so a red stale run proves nothing")
+  grep '^  FAIL' "$WORK/m6_shipped.log" | head -3
 fi
 
 echo
