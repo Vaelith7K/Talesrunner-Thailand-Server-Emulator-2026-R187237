@@ -112,7 +112,7 @@ Each row is one commit pair at most (implementation, then report), per PART 6/PA
 | **16** | W9 | Inner-namespace target tables (9 namespaces) and the Room envelope | owner-authorized extraction | EVIDENCE-BLOCKED | per-namespace tables with evidence refs; no speculative tables |
 | **17** | W10/W11 | UDP_STATISTICS direction/semantics and wire 14 reclassification | owner ruling | OWNER-BLOCKED | register row leaves `Conflict`/unresolved with a cited reason |
 | **18** | W1/W2 | Execute whichever way the owner decided LIVE_MSG, then measure the session-lifetime consequence | owner decision | OWNER-BLOCKED → RUNTIME-BLOCKED | authorized live client run; `LastPingTime` refresh observed in a v4 capture |
-| **19** | W3 continued | Close the delegation gap Increment 13 named: follow the 68 `BODY_DELEGATES_TO_HANDLER_CLASS` hazard rows one call frame into their **29** `Handle` classes (68 distinct `Class.Method` targets) and add depth-2 columns to the hazard register, so `handler_replies` / `account_effect` stop being case-body-only | 13 | READY (new — opened by Increment 13's own scope-limit line) | the register states, for each of the 82, either the handler's effect or a named reason it cannot be stated; `BODY_DELEGATES_TO_HANDLER_CLASS` population measured and falling; generator + suite still byte-reproducible |
+| **19** | W3 continued | Close the delegation gap Increment 13 named: follow the 68 `BODY_DELEGATES_TO_HANDLER_CLASS` hazard rows one call frame into their **29** `Handle` classes (68 distinct `Class.Method` targets) and add depth-2 columns to the hazard register, so `handler_replies` / `account_effect` stop being case-body-only | 13 | READY (new — opened by Increment 13's own scope-limit line) — **delivered `bcb305e`** | the register states, for each of the 82, either the handler's effect or a named reason it cannot be stated; `BODY_DELEGATES_TO_HANDLER_CLASS` population measured and falling; generator + suite still byte-reproducible — **met, with the middle clause reported as measured: 82/82 rows now state an effect or a reason (68 gain eight depth-2 cells, 65 carry a `DEPTH2_*` code, the lone `NONE` row is inline), the population is measured and *unchanged at 68* because it counts shipped dispatcher behaviour this campaign may not alter, and the sub-population it was reaching for — delegating rows with no stated effect — fell to *0*; 126 checks green against a second implementation of the same depth-2 analysis, 43/43 controls, columns 1–23 byte-identical to Increment 13's file, two fresh regenerations identical to it, all 25 `tools/run_*.sh` green, Release 0 errors / 123 unchanged warnings, no shipped source touched, no database connected** |
 
 Increments 11, 12 and 13 are independent of each other and of any owner decision; they exist so the
 campaign keeps shipping real source improvements while W1, W7 and W9 wait. Row 19 was not in the original
@@ -158,9 +158,21 @@ activation is a per-number or per-*set* question, never a global one. None of th
 the 82 bodies delegate one frame deeper, which the register states as a measured scope limit rather than a
 clean bill of health.
 
-Row 19 (W3 continued) is now the next unblocked increment, and it is the first row this campaign added to itself:
-close exactly that delegation gap. Rows 11–13 are independent of each other and of every owner decision; row 19
-depends only on row 13's register.
+Row 19 (W3 continued) was the next unblocked increment after row 13, and the first row this campaign added to
+itself: close exactly that delegation gap. Rows 11–13 are independent of each other and of every owner decision;
+row 19 depends only on row 13's register.
+
+Increment 19 is delivered, and like row 13 it changed **no shipped source**: implementation `bcb305e`, this report
+as its own commit. The hazard register is now 82 rows × **32** columns, with eight depth-2 cells per delegating
+row derived by a tenth read-only authority — the 47 `*Handle.cs` files — and re-derived independently by a second
+implementation of the same analysis inside the C# suite, which now stands at 126 checks with 43 mutation controls
+(12 of them new, one requiring the generator to **refuse to write** when a target resolves to two definitions).
+Columns 1–23 are byte-identical to Increment 13's file, so the widening is additive and provably so. What it bought
+is recorded in §6.10: 61 of the 82 hazards answer the client, 6 write account state inside their handler, 34 reach
+database text, and 18 cannot parse the foreign frame because the method they hand it to takes no reader at all.
+Every unblocked row in this schedule (10, 11, 12, 13, 19) is now delivered; 14–18 remain EVIDENCE-/OWNER-BLOCKED,
+and the 82 rows' own evidence columns stay dashes until a capture supplies the authority — which BLK-16's rule
+forbids manufacturing by rewording.
 
 ---
 
@@ -299,9 +311,10 @@ Found while executing TASK 13 PART 2.1/2.4/2.5. They narrow claims; none of them
    measured by constructing the real `OpcodeRxResolver` per row, not by reading the guard. Any "activate RX"
    decision is therefore a set question. The Restoration Report's §LIKELY line that BLK-4's misdispatches corrupt
    session state is narrowed rather than closed: at the case-body layer exactly one row writes state (`1129` →
-   `CurrentAccount.LastPingTime`), and 68 rows delegate one frame deeper into 29 handler classes that no tool has
-   read yet — which is roadmap row **19**, deliberately *not* a BLK id, because closing it needs no external
-   authority, only more source reading.
+   `CurrentAccount.LastPingTime`), and 68 rows delegate one frame deeper into 29 handler classes that **no tool had
+   read when this correction was written** — row **19** closed exactly that clause, so read the sentence above as
+   depth-1-only and see item 10 for what one frame down actually says. It was deliberately *not* a BLK id, because
+   closing it needed no external authority, only more source reading.
 9. **A verification control had silently stopped verifying anything.** `run_increment9i_mutation_controls.sh`'s
    control `m6` took its "stale" copy of the login-path register from `git show HEAD:`. Once 9I's own citation
    repair was committed, HEAD equalled the working copy: the file under test was no longer stale, citation integrity
@@ -311,6 +324,18 @@ Found while executing TASK 13 PART 2.1/2.4/2.5. They narrow claims; none of them
    runner is **not** one of the 20 cases in `run_increment9j_regression_table.sh`, so no inherited table re-ran it;
    the table has been left at 20 so every earlier "all 20 runners" claim stays true, and increments now re-run every
    `tools/run_*.sh` they own instead of trusting the table's coverage.
+10. **Increment 19 corrected item 8 by reading the frame it stopped at.** The two columns an activation decision
+   leans on hardest were **near-vacuous**, not merely narrow: `handler_replies` read `NO` on 82 of 82 rows and
+   `account_effect` read `NONE` on 81 of 82, because a delegating case body neither replies nor writes — the
+   handler does. One frame down, the same 82 numbers now show **61** hazards answering the client with **87**
+   distinct packet classes, **6** writing account state (`142`, `307`, `644`, `1470`, `1706`, `1821`) plus 30
+   reading it, **34** reaching database *text* through a method the tool can read (DIRECT 0 — no connection is
+   opened by the instrument, ever), and **18** handing the frame to a method that takes no `PacketReader` at all,
+   which is positive evidence against the blanket "corrupt session state" phrasing rather than another narrowing of
+   it. `BODY_DELEGATES_TO_HANDLER_CLASS` stayed at 68 because it counts what the shipped dispatcher does, and this
+   campaign was not authorised to change that; the population that fell to **0** is delegating rows with no stated
+   effect. 36 rows still pass the effect a third time, and the register **names** those calls instead of expanding
+   them — a depth-3 pass is now precisely scoped, but it buys description, not the evidence the 82 rows lack.
 
 ---
 

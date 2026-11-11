@@ -544,3 +544,143 @@ commit: the one delivering this entry, the Increment 13 report and the roadmap u
 rows one call frame into their 29 handler classes and give the register depth-2 columns, so each of the 82 ends
 with either a stated effect or a stated reason it cannot have one. Rows 14–18 stay EVIDENCE-/OWNER-BLOCKED;
 BLK-16 is drained only by producing authorities, never by rewording a claim.
+
+---
+
+## Increment 19 — the depth-2 handler frame of the misdispatch hazard register (W3 continued)
+
+Full report: `reports/Task12/Task13/Task13_Increment19_Report.md`.
+
+**Objective.** Roadmap row 19, the row Increment 13 opened by measuring its own blind spot: follow the 68
+`BODY_DELEGATES_TO_HANDLER_CLASS` hazard rows one call frame into their handler classes and add depth-2 columns,
+so `handler_replies` and `account_effect` stop being case-body-only. Exit test — *the register states, for each of
+the 82, either the handler's effect or a named reason it cannot be stated; the delegating population measured and
+falling; generator + suite still byte-reproducible* — met, with one clause reported as it came out (§Findings 1).
+
+**Verified source baseline.** `24a8a6f` (*Task 13 Increment 13: deliver the BLK-4 misdispatch hazard register
+report…*). Re-measured before the first edit: the register as delivered (128 lines, 24 columns, 82 rows), the
+dispatcher (1940 lines, `packetReader` at `:425`, `Resolve` at `:436`, guard at `:460`, switches at `:482`/`:493`,
+283 labels over 283 distinct values), `AgentServer/AgentServer.Packet/` (62 `.cs` files, 47 of them `*Handle.cs`),
+`AgentServer/AgentServer.Packet.Send/` (548 files declaring 583 types). The 68 delegating rows resolve to 68
+distinct `Class.Method` bodies in **29** of those 47 files. Census authorities re-checked, not inherited: 757/754
+enum, 735 = 101 + 634 = 82 + 120 + 432, ack 26, lobby 74, 21 descriptors covering 0 of the 82. Gate state
+re-measured at delivery: both gates `false`, both approval lists empty, every descriptor
+`activationPermission: false`. The four untracked owner artifacts remain untouched.
+
+**Root cause of the gap.** Not a defect — a scope boundary Increment 13 drew deliberately and printed in its own
+header. Its consequence was a readable table that could be misread: `handler_replies` is `NO` for **82 of 82**
+rows and `account_effect` is `NONE` for 81 of them, because the case body only delegates. Both statements were
+true of the body they named and worthless as a description of what happens to the client. The fix is a wider
+instrument, not a changed behaviour, and no shipped source was touched to get it.
+
+**Actual implementation.** `tools/gen_misdispatch_hazard_register.js` (390 → 532 lines) gained a tenth authority
+set and stage 7b: parse the `*Handle.cs` bodies, take each row's target from **its own case label's** call rather
+than from anywhere in the file, resolve it, derive the cells, emit 8 columns before `reason_codes`, extend the
+vocabulary from 12 to 17. Two design properties, both later proven by controls: resolution is **fail-closed** —
+`handlerMethod` throws unless the target has exactly one definition ("Ambiguity here is a blocker, not a guess"),
+so the generator refuses to write rather than pick between two bodies; and every database verb is qualified as a
+**text read** of five tokens, asserted by `J15` rather than only disclaimed. `tools/tests/MisdispatchHazardAcceptance.cs`
+(1019 → 1381 lines) gained section K — a second, differently formulated implementation that re-derives all eight
+columns from the handler sources, binds the reader from the target's signature instead of assuming `reader`,
+pins the measured population 15 ways and requires cell-for-cell agreement. Checks 115 → 126 PASS (+7 MEAS);
+`A03`/`A04`/`A10`/`I02`/`I04`/`J14` widened in place, `J15` new. The register is 142 lines × 32 columns, of which
+columns 1–23 are **byte-identical** to the previous file (0-line diff).
+
+**Exact files changed.** Modified, all in commit `bcb305e`: `tools/gen_misdispatch_hazard_register.js`
+(+150/−8), `tools/tests/MisdispatchHazardAcceptance.cs` (+383/−21),
+`tools/run_increment13_mutation_controls.sh` (+111/−8, 226 → 329 lines) and the generated
+`reports/Task12/Task13/Task13_Increment13_MisdispatchHazardRegister.tsv` (+102/−88). No shipped source, no
+project file, no configuration. The register keeps its Increment 13 filename because it is the same artifact being
+widened; its header first line now names both increments.
+
+**Tests added.** 12 section-K checks (10 PASS + 2 MEAS) plus `J15` and 15 population pins, and **12 new mutation
+controls** over the three depth-2 surfaces: handler source (rename the reader parameter, add a `MySqlCommand`
+line, add an account write, add a reply, duplicate the target definition), the artifact (edit a site line number,
+rename a reply class, flip `PARSES` to `NO`) and the generator (three "the regenerated register's columns 24–32
+move and 1–23 must not", plus one that requires the generator to **exit 1, write nothing and say
+`resolves to 2 definitions`**). Controls 31 → 43, all behaving. The widened file could not have been accepted by
+the previous instrument: `24a8a6f`'s suite, compiled and run against it, fails **6 of its own 115** checks.
+
+**Test results.** `run_increment13_acceptance.sh` exit 0 — `reproducible: 82 data rows + 1 column header + 59
+comment lines = 142 lines, identical across two runs and to the shipped register`, 126/126 PASS, 0 FAIL, 7 MEAS.
+`run_increment13_mutation_controls.sh` exit 0 — baseline mirror green at 126, `all 43 increment-13 mutation
+controls behaved as expected`, every mirrored path re-hashed unchanged. All 25 `tools/run_*.sh` re-run against the
+delivered tree in one sweep: **25 exit 0** (Increment 10 76, 11 76, 12 118, 13 **126**, 7 80/80, 9I 111/111, 9J
+162/162, 9ER 523/523, `run_increment9j_regression_table` 20/20, 9C/9D/9E/9G/descriptor/RX/TX/protocol-surface all
+PASS). Depth-2 facts measured at delivery: 68 rows followed into 29 files; reader handed in 50, not 18; PARSES 42
+/ LENGTH_ONLY 2 / NO 6 / NO_READER_PARAM 18; replies 61 with 87 distinct packet classes, all declared; account
+WRITES 6, READS 30, NONE 32; database DIRECT 0, VIA_LOCAL_CALL 34, NO 34; effect continues in 36 rows; 14 inline
+rows state dashes; 65 of 82 rows carry a `DEPTH2_*` code; every row carries an effect or a reason.
+
+**Build results.** `MSBuild.exe TR_SERVER.sln -t:Rebuild -p:Configuration=Release -v:m -nologo` exit 0, **0
+errors** (the string `error` does not occur in the log at all), **123 warning lines** — the identical census to
+the Increment 12 and 13 baselines. This increment changed nothing the solution compiles, so no warning could be
+new and none was silenced; the build result is a non-regression proof, not a correctness claim about depth 2.
+
+**Commit hashes.** Implementation `bcb305e`; report commit: the one delivering this entry, the Increment 19
+report and the roadmap updates, containing only `reports/…` paths. Exact paths staged; no `git add -A`, `.`,
+`clean`, `reset` or `stash`; inline identity `-c user.name='TRTH_SERVER'` `-c user.email='trth@localhost'`; no
+push, no history rewrite.
+
+**Findings that correct the inherited record.**
+
+1. **A roadmap clause that measurement refused to satisfy, reported rather than reworded.** Row 19 asked for the
+   delegating population "measured and falling". It is measured and **unchanged at 68**, because it counts what
+   the shipped dispatcher does and shipped behaviour was out of scope. What fell to **0** is what the clause was
+   reaching for: delegating rows with no stated effect. Before, 68 rows carried a reason and nothing else; after,
+   all 68 carry eight depth-2 cells, 65 of the 82 carry a `DEPTH2_*` fact, and every row states an effect or a
+   reason. The single remaining `NONE` row is `1532`, inline, fully described at depth 1.
+2. **The register's two most decision-shaped columns were near-vacuous, and now are not.** `handler_replies` read
+   `NO` on **82 of 82** rows; depth 2 finds **61 handlers replying**, naming 87 packet classes. `account_effect`
+   read `NONE` on 81 and `WRITES` on 1; depth 2 finds **6 writers** — wires `142`, `307`, `644`, `1470`, `1706`,
+   `1821` — plus 30 readers. Increment 13's headline "the only hazard that writes server state is the LIVE_MSG
+   row" is therefore true **of case bodies** and false of effects: six handler bodies write account state, and
+   the 82-row table now says which.
+3. **18 of the 68 delegations cannot corrupt a body they never receive.** `depth2_body_reads=NO_READER_PARAM`: the
+   case hands the frame to a method that takes no `PacketReader` at all, corroborated by
+   `depth2_reader_handed_in=NO` on the same 18 rows (`K06` pins that the two cannot disagree). Six more reach a
+   reader and leave it unread (`557`, `1192`, `1347`, `1604`, `1706`, `1805`). This is direct evidence against the
+   Restoration Report's blanket "corrupt session state" LIKELY, which survives this increment narrowed to the 42
+   rows that do parse a foreign frame.
+4. **The depth-2 claim is bounded, and says so in the artifact.** 36 rows pass the effect a third time; the
+   register **names** those calls in `depth2_further_effect_calls` instead of expanding them, and the header's
+   scope line now carries that sentence with `J14` requiring it. `depth2_database_reached` counts source text,
+   never a connection — DIRECT is 0 by construction of the tool as well as of the code.
+5. **Six instrument defects, each fixed in the instrument, none by relaxing an expectation.** The two that would
+   have produced a false result: a `K08` probe that asked whether each reply class had a *file* of its own and so
+   failed on 6 real types (two of them sharing `CapybaraShopAcks.cs`, four in files whose names are truncated
+   below the type name) — now a type
+   declaration scan, with the count of 87 untouched; and a greedy method-head regex that keyed a one-line method
+   under a packet class constructed inside it, which made the duplicate-definition control resolve to **one**
+   definition and let the generator write a register instead of refusing — the fail-closed path was fail-open
+   until the control caught it. Also: two mutation controls sharing one scratch mirror, fixed with a per-PID path
+   plus a `cmp` guard that refuses to run against a tree that is not an exact copy, because a contaminated mirror
+   can produce a plausible green as easily as a bogus red; that guard's first version used an existence test on a
+   directory that has always existed, so it rejected every run for a fake reason; and one planned control
+   (`d2-body-parse-removed`) dropped before writing, since its regex hit a line outside the method under test and
+   it would have been flaky rather than load-bearing.
+
+**Claimed evidence classes for Increment 19.**
+
+* *Source implementation* — CONFIRMED **for the instrument only**: 3 files under `tools/` and 1 generated
+  artifact, reviewed line by line. **No shipped source file was modified.**
+* *Synthetic test verification* — CONFIRMED: 126 checks green against a second, independently written depth-2
+  implementation agreeing cell for cell; the register byte-identical to two fresh regenerations and its columns
+  1–23 byte-identical to the previous file; 43 controls, each naming the assertion it must break, including one
+  that requires the generator itself to refuse; the pre-Increment-19 suite red on the widened file, which is how
+  the widening is shown to be load-bearing rather than cosmetic.
+* *Build verification* — CONFIRMED: full Release rebuild, 0 errors, 123 warnings unchanged. Nothing the solution
+  compiles was touched, so this is a non-regression proof only.
+* *Actual Client runtime verification* — **NOT performed and NOT claimed.** No process started, no socket opened,
+  no packet sent, no capture read, no gate opened, no approval entry added, no permission granted, **no database
+  connected to and no path under `database/` entered**. Depth 2 describes what the shipped code *would* execute
+  for a number it cases today; it does not show any of the 82 firing in a real session.
+
+**Next executable increment.** Every unblocked roadmap row (10, 11, 12, 13, 19) is delivered. Rows 14–18 remain
+EVIDENCE-/OWNER-BLOCKED, and the 82 rows' `evidence_class`/`body_status`/`collision_status` stay dashes until a
+capture supplies the authority — which BLK-16's rule says cannot be manufactured by rewording. The one remaining
+unblocked, purely mechanical extension is a **depth-3 pass over the 36 rows whose effect continues past depth 2**;
+the register now names those targets, so its scope is exact. It widens description without producing any missing
+evidence, so the recommendation recorded in the report is to hold at Increment 19 and spend the next effort where
+an owner decision can use it, rather than to add a fourth frame for its own sake.
+
