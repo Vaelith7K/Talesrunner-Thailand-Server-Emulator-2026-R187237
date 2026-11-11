@@ -684,3 +684,118 @@ the register now names those targets, so its scope is exact. It widens descripti
 evidence, so the recommendation recorded in the report is to hold at Increment 19 and spend the next effort where
 an owner decision can use it, rather than to add a fourth frame for its own sake.
 
+## Increment 20 — the depth-3 frame of the misdispatch hazard register (W3 continued)
+
+**Objective.** Roadmap row 20, the row Increment 19 opened by naming its own remaining gap: read the 58
+further-effect calls that depth 2 listed but did not open, across the 36 hazard rows whose effect continues a
+third time. Increment 19 also recorded a prediction about that work — "a depth-3 pass is now precisely scoped,
+but it buys description, not the evidence the 82 rows lack"
+(`reports/Task12/Task13_R187237_Full_Completion_Roadmap.md:360`, §6 item 10) — and this increment exists to test
+the prediction rather than to act on it.
+
+**Verified source baseline.** `b5fa0fc` (*Task 13 Increment 19: deliver the depth-2 handler frame report, log
+entry and roadmap status*), working tree clean apart from this increment in progress. The register as it stood at
+that commit is 82 rows × 32 columns; it is now 82 rows × 40 columns and columns 1–31 are byte-identical to that
+file, verified by diffing the two rather than by asserting it.
+
+**Root cause of the gap.** The same scope boundary again, one frame out. Depth 2 states what a handler method
+body does; 36 of those bodies pass the effect on — `ItemHandle.ResolveInventoryItemDescNum`,
+`ShopHandle.TryCompleteCharacterBuyAfterDuplicate`, `RankHandle.EnsureFarmRank` and 51 more — and Increment 19
+deliberately wrote those names into `depth2_further_effect_calls` instead of pretending to have read them.
+
+**Actual implementation.** `tools/gen_misdispatch_hazard_register.js` (532 → 670 lines) gained a `depth3(row)`
+stage that consumes the names depth 2 wrote and resolves each through the same fail-closed handler resolver, so a
+target that stops resolving to exactly one body aborts the run instead of guessing. The eight new columns (32–39)
+are `depth3_target_sites`, `depth3_targets_read`, `depth3_frame_reachable`, `depth3_replies`,
+`depth3_reply_packets`, `depth3_account_effect`, `depth3_database_reached` and `depth3_further_effect_calls`;
+`reason_codes` moves to 40 and the vocabulary grows from 17 to 22 codes. The frame column is decided by the
+**declared parameter type** of the resolved method and never by an identifier named `reader` — which is the whole
+point of the increment, because 34 of the 54 bodies hold a database reader local with that name. The header
+gained eight lines, two of them an accounting identity (`18 = 15 + 3`) that the suite now pins.
+`tools/tests/MisdispatchHazardAcceptance.cs` (1381 → 1727 lines) gained section **L**, 13 checks, written as a
+second implementation of the same analysis rather than as a restatement: the generator counts braces on raw
+lines, L blanks comments and string literals first and matches braces on that, the generator reads its own
+`depth2_further_effect_calls` cell where L re-derives the names from its own depth-2 walk, and L08 carries the
+**wrong** rule (name-keyed) deliberately to prove the register does not use it.
+
+**Exact files changed.** Modified: `tools/gen_misdispatch_hazard_register.js`,
+`tools/tests/MisdispatchHazardAcceptance.cs`, `tools/run_increment13_mutation_controls.sh` (329 → 485 lines) and
+the generated `reports/Task12/Task13/Task13_Increment13_MisdispatchHazardRegister.tsv`. No shipped runtime
+source, no configuration, no database and no capture artifact was touched.
+
+**Tests added.** 13 section-L checks (12 asserted + 1 measured), 5 new `DEPTH3_*` reason codes asserted
+row-by-row in section I, J14 rewritten to require one scope-limit line per depth, K09 re-pointed at the depth-2
+tally line, and **13 new mutation controls** — 7 hand-edits of generated depth-3 cells and header numbers, 5
+source mutations read only at depth 3, and 1 requiring the generator to write no register at all. Two controls
+are shaped differently from everything inherited: `d3-reply-added-only-depth3-sees-it` requires columns 1–31 to
+stay byte-identical while 32–39 move, and `d3-reader-named-local-does-not-reach-frame` requires column 34 to stay
+byte-identical while column 38 moves. The existing `expect_depth2_moved` range was corrected from 24-32 to 24-31
+in the same change, because after the widening the old range would have let a depth-3 cell satisfy a depth-2
+control.
+
+**Test results.** `bash tools/run_increment13_acceptance.sh` exit 0 — `reproducible: 82 data rows + 1 column
+header + 76 comment lines = 159 lines, identical across two runs and to the shipped register` and `INCREMENT 13
+MISDISPATCH HAZARD REGISTER ACCEPTANCE PASSED (138 checks)` (138 asserted, 0 failed, 8 measured printouts).
+`bash tools/run_increment13_mutation_controls.sh` exit 0 — `baseline mirror: green (138 checks)` and `all 56
+misdispatch-register mutation controls behaved as expected (increments 13, 19 and 20)`, with all 18 mirrored
+paths re-hashed **unchanged** and `GameRoomHandle.cs` / `CoupleHandle.cs` now among them. The
+pre-Increment-20 suite (`b5fa0fc`, 1381 lines, 126 checks) run against the delivered register is **red as
+required**: `FAILED: 5 of 126 checks` — `A03` (found 40 columns), `A04`, `A10`, `I02` (vocabulary 22 against 17),
+`I04` (36 rows). All 25 `tools/run_*.sh` were then re-run against the delivered tree in one sweep: **25 pass / 0
+fail**, including Increment 10 76 checks, Increment 11 76, Increment 12 118, Increment 7 80/0, 9I 111/111, 9J
+162/162, 9ER 523/523 and the 9G citation-integrity suite 69/69.
+
+**Build results.** `MSBuild.exe TR_SERVER.sln -t:Rebuild -p:Configuration=Release -v:m -nologo` (MSBuild from
+Visual Studio Community 18): **exit 0, 0 errors, 123 warnings** — the same census Increments 12, 13 and 19
+recorded; the identical rebuild through the BuildTools toolchain reproduced it, so the number is not a toolchain
+artifact. No file the solution compiles was modified, so this is a non-regression proof rather than a
+correctness claim about depth 3.
+
+**Commit hashes.** Implementation `ccd2de3`; report commit: the one delivering this entry, the Increment 20
+report and the roadmap status.
+
+**Findings that correct the inherited record.**
+
+1. **Increment 19's prediction, half overturned.** A depth-3 pass does not manufacture evidence — the evidence
+   columns stay dashes and BLK-16 stands — but "description only" was wrong. It measured that the foreign frame
+   is unreachable in **0 of 36** rows, that the database claim is **promoted on 34 rows** from `VIA_LOCAL_CALL`
+   to `DIRECT`, and that the frame rule must be keyed on declared parameter types because a name-keyed rule would
+   have reported frame contact on **26** rows and `PARSES` on **25**. Recorded as roadmap §6 item 11.
+2. **One claim in my own new header was decorative, and a control found it.** `tsv-depth3-revisit-sum` first
+   reported that its mutation changed nothing (an unescaped `+` in a sed pattern), and after that was fixed it
+   reported that the suite stayed green although a shipped number was broken. Section L did not read the identity
+   sentence at all. L12 now pins 18, 15, 3 and the cycle-only row count out of that sentence, and the control
+   behaves.
+3. **Two header lines asking the same question make a needle ambiguous.** The depth-2 and depth-3 tally blocks
+   used identical wording, so a header-reading check could pass on the shallower line. Every continuation line now
+   names its depth, and the suite refuses an ambiguous needle by returning -1.
+4. **A fail-closed refusal that misnamed its own depth.** `handlerMethod()` serves depth 2 and depth 3 but threw
+   a message beginning "depth-2 target", so a depth-3 ambiguity would have printed a wrong sentence inside a
+   correct run. The message now names the target; both refusal controls still match it.
+
+**Claimed evidence classes for Increment 20.**
+
+* *Source implementation* — CONFIRMED **for the instrument only**: 3 files under `tools/` and 1 generated
+  artifact, reviewed line by line. **No shipped source file was modified.**
+* *Synthetic test verification* — CONFIRMED: 138 checks green against a second, independently written depth-3
+  implementation agreeing cell for cell; the register byte-identical to two fresh regenerations and its columns
+  1–31 byte-identical to the Increment 19 file; 56 controls, each naming the assertion it must break, including
+  one that requires the generator itself to refuse and one that requires a column **not** to move; the
+  pre-Increment-20 suite red on the widened file (5 of its 126 checks), which is how the widening is shown to be
+  load-bearing rather than cosmetic.
+* *Build verification* — CONFIRMED: full Release rebuild, 0 errors, 123 warnings unchanged. Nothing the solution
+  compiles was touched, so this is a non-regression proof only.
+* *Actual Client runtime verification* — **NOT performed and NOT claimed.** No process started, no socket opened,
+  no packet sent, no capture read, no gate opened, no approval entry added, no permission granted, **no database
+  connected to and no path under `database/` entered**. All 82 rows remain `NO_DESCRIPTIVE_EVIDENCE` on the
+  capture axis: what this increment produced is text-derived description at a third frame, re-derived by a second
+  implementation and falsified by controls. Depth 3 describes what the shipped code *would* execute for a number
+  it cases today; it does not show any of the 82 firing in a real session.
+
+**Next executable increment.** Every unblocked roadmap row (10, 11, 12, 13, 19, 20) is delivered; rows 14–18
+remain EVIDENCE-/OWNER-BLOCKED. Depth 4 is now precisely scoped — 9 rows, 15 names, 12 distinct bodies — and is a
+weaker buy than depth 3 was: the reachability question is already answered at 0, and the only new claim would be
+more `DIRECT` database citations. The next useful increment is owner-facing: rebuild the per-number activation
+decision packet from the 40 columns, because that is the artifact an activation decision consumes — and it waits
+on the owner, not on this campaign.
+

@@ -113,6 +113,7 @@ Each row is one commit pair at most (implementation, then report), per PART 6/PA
 | **17** | W10/W11 | UDP_STATISTICS direction/semantics and wire 14 reclassification | owner ruling | OWNER-BLOCKED | register row leaves `Conflict`/unresolved with a cited reason |
 | **18** | W1/W2 | Execute whichever way the owner decided LIVE_MSG, then measure the session-lifetime consequence | owner decision | OWNER-BLOCKED → RUNTIME-BLOCKED | authorized live client run; `LastPingTime` refresh observed in a v4 capture |
 | **19** | W3 continued | Close the delegation gap Increment 13 named: follow the 68 `BODY_DELEGATES_TO_HANDLER_CLASS` hazard rows one call frame into their **29** `Handle` classes (68 distinct `Class.Method` targets) and add depth-2 columns to the hazard register, so `handler_replies` / `account_effect` stop being case-body-only | 13 | READY (new — opened by Increment 13's own scope-limit line) — **delivered `bcb305e`** | the register states, for each of the 82, either the handler's effect or a named reason it cannot be stated; `BODY_DELEGATES_TO_HANDLER_CLASS` population measured and falling; generator + suite still byte-reproducible — **met, with the middle clause reported as measured: 82/82 rows now state an effect or a reason (68 gain eight depth-2 cells, 65 carry a `DEPTH2_*` code, the lone `NONE` row is inline), the population is measured and *unchanged at 68* because it counts shipped dispatcher behaviour this campaign may not alter, and the sub-population it was reaching for — delegating rows with no stated effect — fell to *0*; 126 checks green against a second implementation of the same depth-2 analysis, 43/43 controls, columns 1–23 byte-identical to Increment 13's file, two fresh regenerations identical to it, all 25 `tools/run_*.sh` green, Release 0 errors / 123 unchanged warnings, no shipped source touched, no database connected** |
+| **20** | W3 continued | Close the depth-2 gap Increment 19 named: read the **58** further-effect calls that depth 2 listed but did not open, across the **36** hazard rows whose effect continues a third time, and add depth-3 columns (8 more) to the hazard register | 19 | READY (new — opened by Increment 19's own `depth2_further_effect_calls` column) — **delivered `ccd2de3`** | the register states, for each of the 36 continuing rows, what the third frame reads, replies, writes and reaches, or names what continues past it; the columns are byte-reproducible and re-derived by a second implementation; the widening provably does not touch the columns below it — **met: 82 rows x 40 columns, columns 1–31 byte-identical to Increment 19's file, 159 lines identical across two fresh regenerations, 138 checks green (section L, 13 checks, is an independently written second implementation of the same depth-3 walk), 56/56 mutation controls (13 new, including one that requires the frame column NOT to move and one that requires the generator to write no register), Release 0 errors / 123 unchanged warnings, all 25 `tools/run_*.sh` green** |
 
 Increments 11, 12 and 13 are independent of each other and of any owner decision; they exist so the
 campaign keeps shipping real source improvements while W1, W7 and W9 wait. Row 19 was not in the original
@@ -173,6 +174,27 @@ database text, and 18 cannot parse the foreign frame because the method they han
 Every unblocked row in this schedule (10, 11, 12, 13, 19) is now delivered; 14–18 remain EVIDENCE-/OWNER-BLOCKED,
 and the 82 rows' own evidence columns stay dashes until a capture supplies the authority — which BLK-16's rule
 forbids manufacturing by rewording.
+
+Row 20 (W3 continued again) is the second row this campaign added to itself, and it was added on a prediction row
+19 had made about it. That prediction was wrong in the half a reader would act on, and §6.11 records what the
+measurement said instead.
+
+Increment 20 is delivered and, like rows 13 and 19, it changed **no shipped source**: implementation `ccd2de3`,
+this roadmap and its report in their own commit. **The hazard register is now 82 rows × 40 columns** — eight
+depth-3 columns added after the eight depth-2 ones, with `reason_codes` moved to 40 and the vocabulary at 22
+codes — and columns 1–31 are byte-identical to Increment 19's file, which is diffed rather than asserted. The
+suite stands at **138** checks (13 of them section L) and the controls at **56**, 13 of them new. What depth 3
+bought, as measured: the foreign frame is unreachable in **0 of the 36** continuing rows, the database claim is
+**promoted** on **34** rows from `VIA_LOCAL_CALL` to `DIRECT`, 5 rows reply to the client at that frame, account
+state there is read in 1 row and written in none, and 34 of the 54 bodies read at that frame hold a database
+reader local named `reader` — which is why the frame column keys on the declared parameter type, a claim the suite
+carries as a deliberate wrong rule (L08) and a control pins from the shipped side by requiring the frame column
+*not* to move.
+
+Every unblocked row in this schedule (10, 11, 12, 13, 19, 20) is now delivered; 14–18 remain
+EVIDENCE-/OWNER-BLOCKED, and the 82 rows' evidence columns stay dashes until a capture supplies the authority. The
+remaining mechanical scope is 12 distinct bodies across 9 rows, and `Task13_Increment20_Report.md` §11 explains
+why spending it would buy less than the depth-3 pass did, and why the next useful increment is owner-facing.
 
 ---
 
@@ -336,6 +358,23 @@ Found while executing TASK 13 PART 2.1/2.4/2.5. They narrow claims; none of them
    campaign was not authorised to change that; the population that fell to **0** is delegating rows with no stated
    effect. 36 rows still pass the effect a third time, and the register **names** those calls instead of expanding
    them — a depth-3 pass is now precisely scoped, but it buys description, not the evidence the 82 rows lack.
+11. **Increment 20 corrected item 10's last clause by running the pass it predicted.** That clause was right that
+   no evidence is manufactured — all 82 rows keep their dashes in `evidence_class`, `body_status` and
+   `collision_status`, and the 21 Rx descriptors still cover 0 of them — and wrong about what description buys.
+   Reading the 54 bodies (58 names over 36 rows, up to 8 bodies in one row, in 21 files) produced three claims the
+   register could not previously make: no method at that frame is declared to take a `PacketReader`, so the foreign
+   frame is unreachable in **0 of 36** rows; the database claim is **promoted** on **34** rows from depth 2's
+   `VIA_LOCAL_CALL` ("a method this tool can read mentions the database") to depth 3's `DIRECT` ("the body I am
+   reading names the database"), with 2 reached one call further and 0 rows left without database text; and 5 rows
+   answer the client there with 4 declared packet classes, while account state at that frame is 1 `READS` row
+   (`63`) and **0 writes**. The fourth result is a warning about the instrument rather than about the protocol: 34
+   of those 54 bodies hold a `MySqlDataReader` local named `reader`, so a frame rule keyed on that *identifier*
+   would have reported frame contact on **26** rows and `PARSES` on **25** of them. The register keys on the
+   declared parameter list; L08 carries the wrong rule on purpose to prove the difference, and
+   `d3-reader-named-local-does-not-reach-frame` pins it from the shipped side by requiring the frame column not to
+   move while the database column beside it does. Remaining scope after this: 9 rows, 15 names, 12 distinct bodies
+   — and a fourth frame would buy only more `DIRECT` citations, which is why the next useful increment is the
+   owner-facing decision packet rather than depth 4.
 
 ---
 
