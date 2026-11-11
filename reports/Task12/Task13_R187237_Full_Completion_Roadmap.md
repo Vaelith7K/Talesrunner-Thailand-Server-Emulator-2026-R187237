@@ -105,7 +105,7 @@ Each row is one commit pair at most (implementation, then report), per PART 6/PA
 |---|---|---|---|---|---|
 | **10** | W1 + W2 + W3 analysis | Trace 1761 end to end; build the dormancy-preserving acceptance suite for the LIVE_MSG candidate; produce the owner decision packet; settle BLK-2 and the filter-only alternative | — | READY (no production source change is in scope) | `bash tools/run_increment10_acceptance.sh` green; mutation controls red; 20 inherited runners green |
 | **11** | W4 | Make the `default:`-branch shims agree on one numeric basis without changing any observable behaviour while the gates are closed | 10 | READY — **delivered `424b4e5` + `bb8e045`** | new basis suite green + mutation controls red; every shipped `PackedEmptyAck`/shim call site proven identical under `wire == num`; 21 runners green — **met: 76 checks, 18 controls, Increment 10's 76+10 re-run, 20 inherited runners, Release 0 errors** |
-| **12** | W6 + W5 | Operator-facing surface truth: window title still says the wrong client build (`AgentServer/AgentServer/Form1.cs:614-615`), `SocketTimeoutCheck()` is an empty method that is still called (`:607`, `:695-697`); plus any stale R186632 comment that has been used as evidence (e.g. `AgentServer/AgentServer.Packet/LobbyHandle.cs:183-188`, BLK-6) | 11 | READY | build + suites green; no behavioural change provable by diff review; citation audit green |
+| **12** | W6 + W5 | Operator-facing surface truth: window title still says the wrong client build (`AgentServer/AgentServer/Form1.cs:614-615`), `SocketTimeoutCheck()` is an empty method that is still called (`:607`, `:695-697`); plus any stale R186632 comment that has been used as evidence (e.g. `AgentServer/AgentServer.Packet/LobbyHandle.cs:183-188`, BLK-6) | 11 | READY — **delivered `a3c44db`** | build + suites green; no behavioural change provable by diff review; citation audit green — **met: 118 checks, 31/31 controls, 20 inherited runners, Release `-t:Rebuild` 0 errors / 123 pre-existing warnings, none on a changed line; the register found 30 further unverified wire claims and they became BLK-16 rather than silent edits** |
 | **13** | W3 | Turn BLK-4's 82 misdispatch rows into a maintained hazard register (generated, not hand-typed) so an activation decision can be made per-number instead of globally | 10 | READY | generator + acceptance suite; census reproducible from `Opcodes.cs` and the manifest |
 | **14** | W7 | Close TX bodies for 1555→71, 71, 815→377 **when** runbook scenarios S1/S3 land | owner capture | EVIDENCE-BLOCKED | intake classifies at CaptureConfirmed with `mapping_applied` recorded, then per-mapping governance |
 | **15** | W8 | Reconcile the 734-byte `GAME_OPTION_SET_REQ` body from a full-body capture | owner capture | EVIDENCE-BLOCKED | field-by-field arithmetic reconciliation; `BodyStatus.BodyVerified` |
@@ -130,9 +130,20 @@ pass) — `ClientConnection.cs:1823` now passes the **resolved** number into
 parameter and two false class-doc comments now state that basis; 76 new checks plus 18 mutation
 controls green, the Increment 10 suite and its 10 controls re-run green against the changed branch, all
 20 inherited runners green, Release 0 errors. Behaviour today is unchanged and proven unchanged
-(gates closed ⇒ `wire == num`), which is exactly what the row's exit test asked for. Increments 12 and
-13 are both READY and unblocked; 12 is next (operator-facing surface truth, BLK-6 residue), 13 can run
-in parallel and now starts with five concrete hazard rows instead of an empty register.
+(gates closed ⇒ `wire == num`), which is exactly what the row's exit test asked for.
+
+Increment 12 is delivered as well, and it is the second production source change: implementation commit
+`a3c44db`. `Boot()` no longer stamps `· R186632` into the caption and label before it has read
+`settings.ini`; the two designer literals lost the suffix; the hollow `SocketTimeoutCheck()` is gone and
+its call site now applies a title **derived** from `Conf.ClientProfileId` and both gate values after the
+config has loaded; and both reaper facts are logged at startup so the title has a corroborating record.
+The `GAME_OPTION_GET_ACK` comment and its `ProtocolDebug` token moved off `wire 780` — which is
+`eServer_LOG_OUT_REQ`'s raw wire, not this ACK's — onto `logical 815` / raw `377`, and the payload
+sentence now names BLK-6 instead of implying verification. No reaper behaviour, gate, approval list or
+permission moved. The increment also shipped the instrument that found the last defect in bulk:
+`tools/gen_wire_claim_census.js` plus its generated register, whose remaining 30 unverifiable claims are
+**BLK-16** (§6.7). Increment 13 (READY, W3) is now the only unblocked row; 12 and 13 remain independent
+of each other and of every owner decision.
 
 ---
 
@@ -217,6 +228,44 @@ Found while executing TASK 13 PART 2.1/2.4/2.5. They narrow claims; none of them
    names preserved as **BLK-14** (the dead `wire == 690` fork at `ClientConnection.cs:1584`) and
    **BLK-15** (12 of the 21 `LobbyUnhandledHandle` numeric labels name no opcode for this client).
    Neither was guessed at; both are pinned by assertions, so a later "cleanup" has to be a decision.
+7. **The prose layer of the same defect class is now measured, and it is bigger than the code layer:
+   BLK-16.** Found while executing Increment 12. `tools/gen_wire_claim_census.js` reads every numeric
+   wire claim in `AgentServer` outside `*Structuring.Opcode` and tests it against three authorities
+   (`Opcodes.cs` = 757 members, `R187237OpcodeTable.cs` = 735 rows,
+   `csv/trgame_unpacked_opcode.csv` = 2450 rows). Of the **31** claims that survive: **4** are verified
+   logical values, **20** name a number no opcode tied to that sentence holds on *either* basis, **1**
+   names `eServer_GUILDMATCH_PROTOCOL`, which exists in the client CSV (`1297: 1306,eServer_GUILDMATCH_PROTOCOL,b8`)
+   but in neither this server's enum nor its manifest, while the claimed 1406 is in neither of those two
+   authorities either and is the CSV's `eRoom_SURVIVAL_CHECK_POINT_REQ` row — so neither the name nor the
+   number checks out, **5** cannot be attributed
+   to any opcode at all and **1** (`ClientConnection.cs:522`) has 287 candidates in scope, which makes
+   any verdict unsound. Repairing a row needs the authority behind it, so **BLK-16 is EVIDENCE-BLOCKED**,
+   and this increment repaired the single row three authorities directly contradicted
+   (`LobbyHandle.cs`'s `wire 780`, which is `eServer_LOG_OUT_REQ`'s raw at manifest `:284`) — the claim
+   count moved 32 → 31 as a result, and the register's own header records that. A MISMATCH verdict is
+   *not* proof a comment is false; several cite `debug_trgame` offsets or measurements taken against the
+   other client. It is proof the claim **cannot be used as evidence in this campaign**, which is BLK-6's
+   failure mode finally enumerated instead of hunted one file at a time.
+   Two sub-corrections come with it: (a) `a3c44db`'s message says the false title "was cited as evidence
+   in reports". Searched, **not supported for the title**: no file under `reports/` quotes the caption
+   string `TR SERVER : AgentServer` and no report cites `Form1.cs:61x` for anything (the only `:618-645`
+   citation in the tree is `reports/Task11_7/Task11_8_B06_Relay_Scope_Audit.md:18`, about relay
+   advertisement). The title was only ever *listed* as a defect (roadmap row 12, Increment 11 §11). The
+   defect stands — a literal at `:614` running before the `settings.ini` read at `:616` cannot state a
+   config-selected build — but it corrupted no prior conclusion, and that commit cannot be amended
+   (PART 7: no history rewrite), so the correction lives here instead. **The companion claim is true for
+   the other file**: `Task12_Increment9H_Capture_Readiness_Report.md:186` cites
+   `LobbyHandle.cs:183-185` as the record that "the client will not finish login without" the ACK, and
+   that citation still resolves after the repair, because the symptom sentence was kept (pinned by G12)
+   while only the *number's basis* and the payload claim changed. (b) what changed there is narrower than
+   "newly discovered": `Task12_Increment4_Report.md:68` and `Task12_Increment5_Report.md:201-204` had
+   already established 780 = `LOG_OUT_REQ` and written "it must not be used as evidence", and BLK-6's own
+   row in the Restoration Report carries that clause. This increment is where the source finally caught up
+   with a conclusion the campaign reached two Task-12 increments ago. (c) §6.1's BLK-2 finding is
+   independently corroborated by the compiler: `AgentServer/Form1.cs` emits CS0169 for `sockettimer`,
+   `checktimer` and `checktimer2` — never used — which is the fingerprint of the sweep that moved to the
+   Akka actor, and is also why the empty `SocketTimeoutCheck()` this increment deleted had a real name at
+   all (its twin in `CommunityAgentServer/Program.cs:101` still *is* a timer sweep).
 
 ---
 

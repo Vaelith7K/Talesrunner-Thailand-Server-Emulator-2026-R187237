@@ -254,3 +254,136 @@ still called (`:607`, `:695-697`), plus BLK-6's stale R186632 comment cited as e
 (`LobbyHandle.cs:183-188`). Increment 13 (READY, W3, the BLK-4 hazard register) may run in parallel and
 now has five concrete first rows. D-1 remains the owner's alone — this increment deliberately made
 activating it safer rather than activating it.
+
+---
+
+## Increment 12 — operator-facing surface truth, and the wire-claim register (W6 + W5)
+
+Full report: `reports/Task12/Task13/Task13_Increment12_Report.md`.
+
+**Objective.** Roadmap row 12: stop the shipped process from asserting things about itself that its own
+configuration contradicts, and build the instrument that finds the rest of them instead of repairing one
+file at a time. Three surfaces (the window title's client build, the empty `SocketTimeoutCheck()` that is
+still called, the `GAME_OPTION_GET_ACK` comment citing another opcode's raw wire) plus a generator that
+cross-checks *every* prose wire claim in `AgentServer` against three authorities.
+
+**Verified source baseline.** `3afeecb` (*Task 13 Increment 11: deliver the dispatch-basis report…*).
+Re-read before editing: the title literal at `Form1.cs:614-615` executes **before** the
+`ReadFile("settings.ini")` at `:616`, and twice more in the designer region (`:1387`, `:1450`); the build
+is config-selected (`ClientConnection.cs:98` → `ProtocolProfile.Create(Conf.ClientProfileId, …)`); the
+reaper is `if (Conf.EnableTimedOutCheck)` (`:599`) around the `SocketCheck` actor (`:601`, deciding at
+`SocketCheck.cs:17`, disconnecting at `:22`), compiled defaults `true`/`30000` (`Conf.cs:176`, `:174`)
+overwritten unconditionally at `Form1.cs:636-637`; AgentServer's `SocketTimeoutCheck()` had an empty body
+while the sibling's same-named method (`CommunityAgentServer/CommunityAgentServer/Program.cs:101-112`)
+is a real `Timer` sweep;
+and the ACK's numbers come from three authorities (`Opcodes.cs:737` = 815, `R187237OpcodeTable.cs:164` =
+377/815, `:284` = 780 → **1764** for `LOG_OUT_REQ`). The four untracked owner artifacts were untouched, as
+they still are.
+
+**Root cause.** SOURCE_VERIFIED — three causes and one enabler. (1) A build name written as a constant
+where the design (ADR-7/ADR-8) makes it an `ini` value, printed before that value is loaded. (2) A startup
+call whose name promises a sweep the file no longer contains. (3) A comment and a `ProtocolDebug` token
+that cited `wire 780`, which is LOG_OUT_REQ's R187237 raw, and asserted an R186632-era payload layout as
+though verified. The enabler: nothing machine-checked prose numbers, so each of these needed a human who
+happened to look at that line — which is also why every previous repair was one file wide.
+
+**Actual implementation.** Two shipped files, 15 lines rewritten in place, no new type and no new
+behaviour. `Boot()` now assigns the neutral base string at four sites; the hollow `SocketTimeoutCheck()`
+became `ApplyServerTitle()` (`:697`), called as the last act of `Init()` (`:607`) so it reads *loaded*
+configuration and composes `profile {id} · rx:{on|off} · tx:{on|off}` from `Conf.ClientProfileId` and both
+gates; the startup log gained `EnableTimedOutCheck={3} TimedOutCheckTime={4}` (`:671`); the GET_ACK
+comment and log token moved to `logical 815` / raw `377`, and the payload sentence now names BLK-6 instead
+of implying verification. Both files kept their exact line counts (1513 / 1236). Nothing was enabled,
+gated, retuned or activated: the reaper's gate, threshold source, actor registration and Quartz trigger
+are byte-identical, and so are both approval lists and every `activationPermission`.
+
+**Exact files changed.** Modified: `AgentServer/AgentServer/Form1.cs` (6 hunks, 9 +/−9),
+`AgentServer/AgentServer.Packet/LobbyHandle.cs` (3 hunks, 6 +/−6 — comments plus one log token).
+Added: `tools/gen_wire_claim_census.js`, `tools/tests/OperatorSurfaceAcceptance.cs`,
+`tools/run_increment12_acceptance.sh`, `tools/run_increment12_mutation_controls.sh`,
+`reports/Task12/Task13/Task13_Increment12_WireClaimCensus.tsv` (generated). Commit `a3c44db`, 7 files,
++1381/−15, containing no report file.
+
+**Tests added.** 118 checks in sections A–J + S: the title surface is closed (A8); the derived title is
+*lifted out of `Form1.cs:697` and evaluated* against the real compiled `Conf`, including a substituted
+config that it must follow (B17); the no-op reaper is gone and the sibling's real one is intact (C7); the
+reaper that does exist keeps its order, gate, defaults and unconditional ini reads, while the live
+`bin/settings.ini` is only measured and left byte-identical (D10 + 1 MEAS); the new log line's 5 labels
+must match its 5 arguments in order (E10); the GET_ACK facts come from the three live authorities and the
+**real TX/RX resolvers**, which are proven still disabled (F13); the handler states its basis, has lost
+780, and kept the login-timeout symptom that 9H cites (G14); the register is re-derivable — claims ==
+rows, verdict tally recounted, all three authority counts matched, no hand edit survives (H12); the
+citation contract holds (I14); dormancy and credential hygiene are re-proved (J9, S4). Plus 31 mutation
+controls in 6 groups, one per way each surface could silently go false again — including a control that
+injects a plausible-but-wrong wire claim and requires the **regenerated** register to gain it, which is
+what proves the census reads the tree rather than a snapshot of it.
+
+**Test results.** `run_increment12_acceptance.sh` exit 0 (118/118, register byte-identical to
+regeneration); `run_increment12_mutation_controls.sh` exit 0 (baseline mirror green at 118, all 31 controls
+behaved as required, every shipped path re-hashed **unchanged**); `run_increment11_acceptance.sh` exit 0
+(76/76) and its 18 controls exit 0 against the delivered tree; `run_increment10_acceptance.sh` exit 0
+(76/76) and its 10 controls exit 0; `run_increment9j_regression_table.sh` exit 0 — **all 20 inherited
+runners passed**, including 9G citation acceptance at 69/69 and 9E-R at 523/523.
+
+**Build results.** `MSBuild.exe TR_SERVER.sln -t:Rebuild -p:Configuration=Release` exit 0, **0 errors**,
+123 warning lines (55 CS0169, 24 CS0414, 21 CS0649, 9 CS0219, 6 CS0618, 4 CS0661, 4 CS0660), all
+pre-existing: `LobbyHandle.cs` emits none, and `AgentServer/Form1.cs`'s 9 are field declarations at
+`:51-143` — outside every hunk (`607`, `614-615`, `671`, `695-697`, `1387`, `1450`) and identical in the
+pre-edit commit. No warning was silenced. All 7 outputs rebuilt.
+
+**Commit hash.** Implementation `a3c44db` — *Task 13 Increment 12: make the AgentServer window title state
+what the deployment actually runs*. Report commit: the one delivering this entry, the Increment 12 report
+and the roadmap §4/§6 updates, containing only `reports/…` paths. Exact paths staged; no `git add -A`,
+`.`, `clean`, `reset` or `stash`; inline identity `-c user.name='TRTH_SERVER'`
+`-c user.email='trth@localhost'`; no push, no history rewrite.
+
+**Findings that correct the inherited record.** Full text in roadmap §6.7; the load-bearing ones:
+
+1. **BLK-16** — of the 31 prose wire claims the census can attribute, **4** are verified logical values,
+   **20** name a number no tied opcode holds on either basis, **1** names `eServer_GUILDMATCH_PROTOCOL`
+   (present in the client CSV at 1306, absent from this enum and this manifest) while claiming wire 1406
+   (absent from both of those too, and the CSV's 1406 is `eRoom_SURVIVAL_CHECK_POINT_REQ`), **5** are
+   unattributable and **1** has 287 candidates in scope. EVIDENCE-BLOCKED by design: a MISMATCH is not
+   proof a comment is false, it is proof the claim cannot be used here. The claim count moved 32 → 31 when
+   the one directly contradicted row was repaired.
+2. `a3c44db`'s message says the false title "was cited as evidence in reports". Searched and **not
+   supported**: no report quotes the caption string and none cites `Form1.cs:61x` for a protocol fact. The
+   title was only ever *listed* as a defect. The commit is published and PART 7 forbids rewriting history,
+   so the correction lives here.
+3. The GET_ACK comment **was** cited — `Task12_Increment9H_Capture_Readiness_Report.md:186` relies on
+   `LobbyHandle.cs:183-185` for "the client will not finish login without it" — and that citation still
+   resolves, because the repair kept the symptom sentence (pinned by G12) and changed only the number's
+   basis and the payload claim. It also narrows the novelty: `Task12_Increment4_Report.md:68` and
+   `Task12_Increment5_Report.md:201-204` had already established 780 = `LOG_OUT_REQ` and written "must not
+   be used as evidence". This increment is where the source caught up with a Task 12 conclusion.
+4. **BLK-6's primary meaning is the ACK body conflict** (CSV 12 × `b1` vs `GameOptionGetAck.cs:14-19`'s 3
+   length-prefixed fields + 2 flags), with this comment as its "also:" clause; roadmap row 12 and
+   Increment 11 §10 had been referring to the clause alone. The body conflict is untouched and still needs
+   a complete-body capture.
+5. The compiler corroborates §6.1 independently: CS0169 for `sockettimer`, `checktimer` and `checktimer2`
+   in `AgentServer/Form1.cs` — never used — is the fingerprint of the sweep that now lives in the Akka
+   actor.
+6. No historical claim is possible for any of this: the entire upstream tree arrives in one commit
+   (`1ee6667`), so every "why is it like this" above is a structural reading, not a date.
+
+**Claimed evidence classes for Increment 12.**
+
+* *Source implementation* — CONFIRMED: two shipped files, 15 lines, reviewed line by line; the only
+  runtime-visible changes are what the caption says, what one debug-gated log token says, and one extra
+  startup log line.
+* *Synthetic test verification* — CONFIRMED: 118 checks green, 31 controls that each break exactly one
+  shipped fact and turn the suite red, the register byte-compared against its own regeneration, and the
+  neutrality of the reaper and ACK paths proven through the **real compiled `Conf`, resolvers and
+  manifest**.
+* *Build verification* — CONFIRMED: full Release rebuild, 0 errors, warning set unchanged.
+* *Actual Client runtime verification* — **NOT performed and NOT claimed.** The window was never opened,
+  no server was started and no client connected. Nothing here shows what an operator sees; it shows that
+  what the shipped code composes cannot contradict the configuration it reads. In particular this
+  increment produces **no** evidence about session lifetime (BLK-2) or about the ACK body (BLK-6/BLK-7).
+
+**Next executable increment.** Increment 13 (READY, W3): generate BLK-4's 82 misdispatch rows into a
+maintained hazard register, seeded with the 5 double-translation pairs from Increment 11 and the
+`1368`-class raw-as-logical labels from BLK-15, so an activation decision can be taken per number rather
+than globally. D-1…D-4 and the capture-gated Increments 14–17 remain blocked on the owner and on evidence,
+not on implementation capacity. BLK-16 can be drained one row at a time alongside them, but only by
+producing the authority behind each claim — never by rewording it.
