@@ -1,0 +1,205 @@
+# Task 13 — R187237 Full Completion Roadmap
+
+**Active client:** R187237 only. **Deferred client:** R187506 — FROZEN, untouched by this campaign.
+**Task 13 starting baseline (given in the brief):** `b1555f1` — *Task 12 Increment 9K: R187506 intake verification and operator runbook*.
+**Baseline this roadmap actually starts from:** `8647d4d` — *Task 12: deliver the R187237 completion-track restoration report*, the one commit after `b1555f1`. `git log --oneline b1555f1..8647d4d` returns exactly that one commit, and no implementation exists between them, so nothing performed after the Restoration Report had to be preserved.
+**Reference report:** `reports/Task12/Task12_R187237_Completion_Restoration_Report.md` (its §6 blocker ids BLK-1…BLK-13 are reused verbatim below).
+**Companion:** `reports/Task12/Task13_R187237_Implementation_Log.md` (what was actually done, increment by increment).
+
+This document is a plan, not a status report. Status lives in the implementation log.
+
+---
+
+## 1. How to read this roadmap
+
+Two independent axes decide whether an increment can be executed. They are deliberately not merged,
+because conflating them is how this campaign previously spent increments re-auditing work it could
+have been shipping:
+
+| Class | Meaning | Who can unblock |
+|---|---|---|
+| **READY** | Every fact needed to write the code is already in this repository. An agent can implement, test and commit it now. | nobody — it is not blocked |
+| **EVIDENCE-BLOCKED** | The code is trivial; the *correct value* is not knowable from this tree. Needs a new capture, or a client-side extraction nobody has authorized. | capture owner (runbook scenarios exist) |
+| **OWNER-BLOCKED** | Both the code and the evidence exist; the decision is a policy choice with production consequences. | the owner, explicitly |
+| **RUNTIME-BLOCKED** | Cannot be settled without running the real client against the server. No offline work can substitute. | owner authorization for a live test |
+
+A mapping only leaves OWNER-BLOCKED when its 12-step governance record (TASK 13 PART 4) is complete,
+which in turn usually requires it to leave EVIDENCE-BLOCKED first.
+
+**Standing rule carried forward from Task 12:** when mapping approval is blocked, work moves to a
+READY item instead of stopping or re-auditing. That is what makes this a campaign and not a queue.
+
+---
+
+## 2. The gate chain (why "translation is off" is four separate facts)
+
+Nothing in this campaign activates a mapping by editing one place. An R187237 RX number reaches a
+handler only if **all** of these hold; each is measured, and the Increment 10 suite turns each into
+an assertion that goes red if any one drifts by accident:
+
+1. `R187237OpcodeTable.ApprovedRxEntries` contains the pair — shipped: **empty** (`AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs:768`).
+2. `Conf.EnableRxTranslation` is true — shipped default **false** (`AgentServer/AgentServer/Conf.cs:210`); `bin/settings.ini` carries no `EnableRxTranslation` key at all, so the compiled default stands.
+3. The descriptor carries `ActivationPermission` — shipped: **false on all 28 register rows** (`AgentServer/AgentServer.Structuring.Opcode/LoginPathRegister.cs:28`, `:33`).
+4. `ProtocolProfile.Create` is fed those flags and the resolver is built from the approval list
+   (`AgentServer/AgentServer.Structuring.Opcode/ProtocolProfile.cs:29-32` → `OpcodeRxResolver.FromManifest`), **and** `ActivationFactory` has a production call site — shipped: **it has none**.
+
+Steps 1–3 are owner/decision inputs. Step 4's factory is dormant infrastructure by design
+(`AgentServer/AgentServer.Structuring.Opcode/ActivationFactory.cs:83`). An increment that changes
+exactly one of the four does not enable anything; it also does not *disable* anything, which is why
+the pre-flight and post-flight dormancy checks matter more than the diff.
+
+---
+
+## 3. Workstreams and their dependency edges
+
+```
+                      ┌──────────────────────────────────────────────┐
+   OWNER-BLOCKED ─────│ W1  RX activation of LIVE_MSG 1761→1129      │──── EVIDENCE: none outstanding
+                      └───────────────┬──────────────────────────────┘
+                                      │ W1 decided (either way)
+                    ┌─────────────────┴──────────────────┐
+                    ▼                                    ▼
+   ┌────────────────────────────┐        ┌──────────────────────────────────┐
+   │ W2  session lifetime       │        │ W3  misdispatch hazard (BLK-4)   │
+   │     BLK-2 — depends on W1   │        │     82 raw wires over cased       │
+   └────────────────────────────┘        │     enums — depends on W1 for any │
+                                         │     runtime relief                │
+                                         └──────────────────────────────────┘
+
+   READY (no dependency on any owner decision):
+   ┌────────────────────────────────┐ ┌────────────────────────────────┐ ┌─────────────────────────────┐
+   │ W4  numeric-basis correctness  │ │ W5  evidence-quality / doc     │ │ W6  operator-facing surface │
+   │     of the dispatch shims      │ │     repair and citation hygiene│ │     titles, dead code, ini  │
+   └────────────────────────────────┘ └────────────────────────────────┘ └─────────────────────────────┘
+
+   EVIDENCE-BLOCKED (capture ladder, not code):
+   ┌────────────────────────────────┐ ┌────────────────────────────────┐ ┌─────────────────────────────┐
+   │ W7  TX ACK bodies (BLK-5/6)    │ │ W8  RX 1004→429 734 B body     │ │ W9  inner namespaces         │
+   │     1555 / 71 / 815            │ │     (BLK-7)                    │ │     (BLK-8) + Room (BLK-9)   │
+   └────────────────────────────────┘ └────────────────────────────────┘ └─────────────────────────────┘
+
+   OWNER-BLOCKED semantics (must NOT be guessed):
+   ┌────────────────────────────────┐ ┌────────────────────────────────┐
+   │ W10 UDP_STATISTICS 2306/2045   │ │ W11 wire 14 direction (BLK-11) │
+   │      (BLK-10, register Conflict)│ │                               │
+   └────────────────────────────────┘ └────────────────────────────────┘
+```
+
+**Why W4 is the first thing after Increment 10.** The shims in the dispatcher's `default:` branch are
+keyed on one numeric basis while being handed the other
+(`AgentServer/AgentServer.Network.Connection/ClientConnection.cs:1823` passes `wire` into
+`PackedAckMap.TrySendEmptyAck`, whose keys are all `(ushort)Opcodes.*` logical values;
+`:1827` passes `num` into `LobbyUnhandledHandle.TryHandle`). Today that is invisible because
+`wire == num` for every connection while `EnableRxTranslation=false`. It becomes a live defect the
+moment any W1 decision turns the gate on. Fixing the basis is therefore **not** an activation, is
+behaviour-neutral today and is a precondition for activating safely later — which is exactly the
+shape of work this roadmap should be consuming while W1 waits for a decision.
+
+---
+
+## 4. Increment schedule
+
+Each row is one commit pair at most (implementation, then report), per PART 6/PART 7.
+
+| Inc | Workstream | Objective | Depends on | Class | Exit test |
+|---|---|---|---|---|---|
+| **10** | W1 + W2 + W3 analysis | Trace 1761 end to end; build the dormancy-preserving acceptance suite for the LIVE_MSG candidate; produce the owner decision packet; settle BLK-2 and the filter-only alternative | — | READY (no production source change is in scope) | `bash tools/run_increment10_acceptance.sh` green; mutation controls red; 20 inherited runners green |
+| **11** | W4 | Make the `default:`-branch shims agree on one numeric basis without changing any observable behaviour while the gates are closed | 10 | READY | new basis suite green + mutation controls red; every shipped `PackedEmptyAck`/shim call site proven identical under `wire == num`; 21 runners green |
+| **12** | W6 + W5 | Operator-facing surface truth: window title still says the wrong client build (`AgentServer/AgentServer/Form1.cs:614-615`), `SocketTimeoutCheck()` is an empty method that is still called (`:607`, `:695-697`); plus any stale R186632 comment that has been used as evidence (e.g. `AgentServer/AgentServer.Packet/LobbyHandle.cs:183-188`, BLK-6) | 11 | READY | build + suites green; no behavioural change provable by diff review; citation audit green |
+| **13** | W3 | Turn BLK-4's 82 misdispatch rows into a maintained hazard register (generated, not hand-typed) so an activation decision can be made per-number instead of globally | 10 | READY | generator + acceptance suite; census reproducible from `Opcodes.cs` and the manifest |
+| **14** | W7 | Close TX bodies for 1555→71, 71, 815→377 **when** runbook scenarios S1/S3 land | owner capture | EVIDENCE-BLOCKED | intake classifies at CaptureConfirmed with `mapping_applied` recorded, then per-mapping governance |
+| **15** | W8 | Reconcile the 734-byte `GAME_OPTION_SET_REQ` body from a full-body capture | owner capture | EVIDENCE-BLOCKED | field-by-field arithmetic reconciliation; `BodyStatus.BodyVerified` |
+| **16** | W9 | Inner-namespace target tables (9 namespaces) and the Room envelope | owner-authorized extraction | EVIDENCE-BLOCKED | per-namespace tables with evidence refs; no speculative tables |
+| **17** | W10/W11 | UDP_STATISTICS direction/semantics and wire 14 reclassification | owner ruling | OWNER-BLOCKED | register row leaves `Conflict`/unresolved with a cited reason |
+| **18** | W1/W2 | Execute whichever way the owner decided LIVE_MSG, then measure the session-lifetime consequence | owner decision | OWNER-BLOCKED → RUNTIME-BLOCKED | authorized live client run; `LastPingTime` refresh observed in a v4 capture |
+
+Increments 11, 12 and 13 are independent of each other and of any owner decision; they exist so the
+campaign keeps shipping real source improvements while W1, W7 and W9 wait.
+
+**Delivery status.** Increment 10 is delivered: implementation commit `36ead4f` (acceptance suite +
+runner + mutation controls, 76 checks green, 10/10 controls red-as-required, 20/20 inherited runners
+green), report commit next on `master`. Its exit test was met in full and nothing in it changed shipped
+behaviour, so W1/W2 remain exactly where they were and the LIVE_MSG decision is now a signed paper
+question rather than an open investigation. Increments 11 and 13 are both READY and unblocked; Increment
+11 is the next one executed because it removes a defect that would otherwise fire the instant D-1 is
+approved.
+
+---
+
+## 5. Owner decision points (nothing else can move these)
+
+1. **D-1 — LIVE_MSG RX 1761→1129.** Approve, reject, or defer. Full packet with the exact diff, the
+   four gates it must pass and the rollback: `reports/Task12/Task13_Increment10_LIVE_MSG_Activation_Decision.md`.
+   This is the only decision that converts BLK-1 from *known* to *fixed*.
+2. **D-2 — session lifetime policy.** `bin/settings.ini:22` currently ships `EnableTimedOutCheck=false`,
+   which is what is masking BLK-2. Turning the sweep back on before D-1 lands disconnects every
+   R187237 client exactly `TimedOutCheckTime` after login, because nothing refreshes `LastPingTime`
+   for them. The safe order is D-1 then D-2, never the reverse.
+3. **D-3 — capture authorization** for runbook scenarios S1/S3 (TX bodies) and the full-body RX 1004
+   pass. Redaction was decided before this ladder was ever proposed (Task 12 §9J); the ladder is
+   otherwise ready to run.
+4. **D-4 — inner-namespace extraction** for the 9 non-outer namespaces, and the 734-byte body.
+   Without it, in-game and Room compatibility claims cannot be made at all, whatever else completes.
+
+---
+
+## 6. Corrections this roadmap makes to the Restoration Report
+
+Found while executing TASK 13 PART 2.1/2.4/2.5. They narrow claims; none of them reopens a decision.
+
+1. **BLK-2 is latent in the shipped deployment, not an active 30-second killer.** The report cites
+   `Conf.cs:174` (30 000 ms) and `Conf.cs:176` (`EnableTimedOutCheck = true`) — both are the
+   *compiled defaults*. The deployed file overrides them: `bin/settings.ini:22`
+   `EnableTimedOutCheck=false` and `:23` `TimedOutCheckTime=300000`. With that ini, the `SocketCheck`
+   actor is never created at all (`Form1.cs:599-606` guards the whole `ActorOf` + Quartz registration),
+   so no sweep runs. Consequence: BLK-2 cannot be observed in the current deployment, **and**
+   enabling the sweep without D-1 is a guaranteed mass disconnect. Recorded as
+   *mechanism CONFIRMED, active consequence CONFIRMED-BLOCKED-BY-CONFIG*.
+2. **The filter-only alternative's ban risk is smaller than stated, and its accounting risk is
+   different.** `DDOS_Filter` reaches a firewall ban only when a rule literally named `DDOS Block`
+   exists (`ClientConnection.cs:1898`), and nothing in this repository creates one; `Conf.BlockDDOS`
+   also ships `false` (`Conf.cs:188`), so with the compiled defaults `DDOS_Filter` returns at
+   `:1888-1891` and records nothing. The real, present consequence of admitting raw 1761 pre-login is
+   therefore *not* a self-inflicted ban — it is that an unauthenticated frame enters the dispatcher
+   and lands in `default:`, where `PackedAckMap.TrySendEmptyAck` is consulted on the raw basis, the
+   body is handed to handlers written for another packet's offsets, and (with `BlockDDOS=true`, which
+   the deployed ini does set) every **pre-login** keepalive becomes an `UnknownOpcodeTime` strike
+   (`:1836-1838`, `:1913`). Scope of that strike, measured in the shipped `default:` body: the charge
+   sits inside `if (!CurrentAccount.isLogin)`, so it fires only on the admitted-but-unhandled
+   pre-login path — 5 of the 13 captured 1761 rows are pre-login, and the 8 login-phase ones would
+   still reach `default:` uncharged. In the *current* tree, where the guard drops pre-login 1761
+   before the dispatcher, this opcode incurs **no** strike in either phase. The conclusion
+   "the filter-only edit is not a fix" is unchanged; the reason is corrected.
+3. **Wire 1761 is not a value of this server's `Opcodes` enum at all**, and appears exactly once in the
+   735-row manifest (`R187237OpcodeTable.cs:591`, as the wire of `eServer_LIVE_MSG`). So 1761 is *not*
+   one of BLK-4's 82 misdispatch numbers — admitting it pre-login cannot run a wrong handler by
+   number-matching; it reaches `default:`. This makes LIVE_MSG a cleaner activation candidate than the
+   BLK-4 average, and the fact is now asserted in the Increment 10 suite rather than argued.
+4. **`LoginPathRegister.cs:68`'s comment "case 1129 only updates LastPingTime (no body read)" is
+   confirmed and is not the only refresher.** `Account.checkActiveItem`
+   (`AgentServer/AgentServer.Structuring/Account.cs:706`) also writes `LastPingTime`, reached only via
+   `LobbyHandle.HandlePingTime` (`AgentServer/AgentServer.Packet/LobbyHandle.cs:57`), which the
+   dispatcher calls only for logical 716 (`ClientConnection.cs:665-666`) — i.e. it needs RX 217→716,
+   also inactive. There are exactly three writes and two reads of `LastPingTime` in the whole
+   `AgentServer` tree; the enumeration is in the decision packet.
+5. **A fourth capture fact sharpens BLK-1.** Re-reading the retained intake output for wire 1761
+   (`reports/Task12/evidence/capture_records.tsv`, columns `wire_raw`/`phase`/`pkt_len`/`truncated`)
+   gives 29 records across four sources, of which the 13 `protocol_dump` rows split **5 pre-login and
+   8 login-phase**, all `pkt_len=3`, `truncated=false`, `hex_bytes=3`. The 8 login-phase rows are new
+   to this roadmap: the client keeps sending the keepalive *after* login, where it is likewise
+   unhandled — which is why the session never refreshes its own timestamp even once authenticated.
+   The third byte is **not constant** (`E1-06-00` on all 5 pre-login rows; `01`/`08`/`10` across the 8
+   login-phase rows), which `BodyVerified` tolerates because the handler never reads it, but which no
+   client-side semantics have been established for. Cadence inside one attempt: `t`, `t+1.39 s`,
+   `t+10 s`; `connection_id` is empty on all 159 v1 intercept rows, so these timestamps cannot be
+   converted into a connection lifetime and no disconnect duration is claimed from them.
+
+---
+
+## 7. What completing this roadmap would and would not prove
+
+Completing W1–W11 offline still would **not** demonstrate that R187237 is playable. Synthetic suites
+prove the gates, the numbers and the dormancy invariants; only an authorized live client session
+proves compatibility, and several workstreams (W7, W8, W9) additionally need captures nobody has
+authorized yet. Any completion statement must therefore name the runtime evidence it is standing on,
+or say plainly that it has none.

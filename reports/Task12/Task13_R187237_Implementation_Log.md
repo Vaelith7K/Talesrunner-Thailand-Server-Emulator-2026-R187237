@@ -1,0 +1,160 @@
+# Task 13 — R187237 Implementation Log
+
+Running record of TASK 13. One entry per increment, each carrying the eleven items PART 8 requires.
+Plan and dependency classes: `reports/Task12/Task13_R187237_Full_Completion_Roadmap.md`.
+Inherited blocker ids (BLK-1…BLK-13) come from
+`reports/Task12/Task12_R187237_Completion_Restoration_Report.md` §6 and are never renumbered here.
+
+Evidence classes are reported as the task demands them — **source implementation** / **synthetic test
+verification** / **build verification** / **actual Client runtime verification** — and a lower class is
+never allowed to imply a higher one.
+
+---
+
+## Increment 10 — LIVE_MSG (R187237 wire 1761 → logical 1129)
+
+**Objective.** Stop auditing and settle the one candidate that decides whether an R187237 client can
+stay connected: trace wire 1761 through the real shipped path, prove with executable checks what is
+and is not active, hand the owner a complete activation decision, and close BLK-2 (session lifetime)
+and the filter-only alternative with measurements rather than inference.
+
+**Verified source baseline.** `8647d4d` (*Task 12: deliver the R187237 completion-track restoration
+report*), the single commit after the brief's stated starting baseline `b1555f1`
+(*Task 12 Increment 9K*). `git log --oneline b1555f1..8647d4d` → one commit; `git status` before the
+work showed only the four preserved untracked entries (`csv/R187506/`,
+`Task12_Increment9E_Report.md`, `Task12_Increment9F_Evidence_Readiness_Report.md`,
+`Task12_Increment9F_ReadinessMatrix.tsv`) and no implementation existed after the Restoration Report,
+so nothing had to be salvaged. No Task 13 roadmap or log existed either, so both were created.
+
+**Root cause.** `ClientConnection.HandleReceived` resolves the RX wire once
+([:433-436](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Network.Connection/ClientConnection.cs#L433))
+and then runs the pre-login allowlist and the dispatcher against the **resolved** number
+([:460](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Network.Connection/ClientConnection.cs#L460),
+[:493](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Network.Connection/ClientConnection.cs#L493)).
+While `EnableRxTranslation=false` the resolved number *is* the client's raw wire, so an R187237
+keepalive arrives as 1761 — a number that is not in the allowlist and not a value of this server's
+`Opcodes` enum — and is dropped pre-login or falls to `default:` post-login. The refresh of
+`LastPingTime` lives only on the resolved side of that boundary
+([:668-673](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Network.Connection/ClientConnection.cs#L668)).
+This is a numeric-basis gap, not a missing handler.
+
+**Actual implementation.** No production source was changed, and none of PART 2.3's prohibitions were
+touched: RX translation stays off, both approval lists stay empty, every
+`activationPermission` stays false. What was added is executable evidence:
+
+* `tools/tests/LiveMsgActivationPacketAcceptance.cs` — 76 checks in six sections, compiling the real
+  shipped resolver, candidate set, DG-03 veto, admission catalog, gated factory, register, manifest,
+  profile and `Conf`. Cases 01–15 of PART 2.2 are labelled by case number in the output.
+  `ClientConnection.cs` is deliberately **not** compiled: the suite lifts the live pre-login allowlist
+  out of the shipped guard expression by parsing it and resolving each name through the real
+  `Opcodes` enum, so a guard edit turns the check red instead of the suite asserting a remembered copy.
+* `tools/run_increment10_acceptance.sh` — builds and runs it from the repository root.
+* `tools/run_increment10_mutation_controls.sh` — mirrors the compiled set plus the two text-read files
+  into `$TEMP`, breaks one shipped fact per control, and requires red. Ten controls:
+  `approval-entry-added`, `rx-gate-opened`, `permission-granted`, `factory-wired-in`,
+  `live-msg-removed-from-guard`, `guard-moved-onto-raw-basis`, `live-msg-case-deleted`,
+  `name-matched-admitted`, `chain-guard-removed`, `chain-veto-bypassed`. The mirror's unmutated
+  baseline is verified green first (76 checks), so each control differs from production in exactly
+  one file.
+
+**Exact files changed.** Added: `tools/tests/LiveMsgActivationPacketAcceptance.cs`,
+`tools/run_increment10_acceptance.sh`, `tools/run_increment10_mutation_controls.sh`,
+`reports/Task12/Task13_R187237_Full_Completion_Roadmap.md`,
+`reports/Task12/Task13_R187237_Implementation_Log.md` (this file),
+`reports/Task12/Task13_Increment10_LIVE_MSG_Activation_Decision.md`,
+`reports/Task12/Task13/Task13_Increment10_Report.md`.
+Modified: nothing. Deleted: nothing. `database/` untouched; `csv/R187506/` untouched.
+
+**Tests added.** 76 assertions across the 15 required cases plus the PART 2.5 rejected-behaviour
+regression and the dormancy scan; 10 mutation controls.
+
+**Test results.** `bash tools/run_increment10_acceptance.sh` → **exit 0**, 76/76 PASS.
+`bash tools/run_increment10_mutation_controls.sh` → **exit 0**; baseline mirror green at 76 checks;
+all 10 controls went red (6, 3, 4, 5, 4, 1, 1, 3, 1, 1 assertions respectively) and the script's own
+SHA-256 re-hash of all 19 touched shipped paths reported every one `unchanged`, so the controls
+demonstrated bite without touching the tree.
+Inherited regression `bash tools/run_increment9j_regression_table.sh` → **exit 0**, `all 20 regression
+runners passed`, including 9J 162/162 + intake 39/39, 9I 111/111 + intake 29/29, intake 16/16,
+classify 18/18, increment8 16/16, citation 69/69 ×2, descriptor, rx, protocol-surface,
+tx-collision, increment7 80/80, 9C, 9D, 9E, 9E-R 523/523 and `namespace_registry.js --check`.
+
+**Build results.** No C# production source changed, so no solution rebuild was required and none was
+used as a claim. The only compilation performed is the Roslyn build of the acceptance suite and of
+each mutation mirror, all of which succeeded; compiler warnings: none reported.
+
+**Commit hash.** Implementation commit `36ead4f` — *Task 13 Increment 10: add the LIVE_MSG
+dormancy-preserving acceptance suite* (3 `tools/` files). The report commit carrying this entry
+(roadmap, log, decision packet, increment report) is the next commit on `master`, readable with
+`git log -1 --format=%H`; the two are deliberately separate per PART 6/PART 7. Full text of the
+increment's own record: `reports/Task12/Task13/Task13_Increment10_Report.md`.
+
+**Remaining blockers.** BLK-1 and BLK-2 are unchanged in status — they are **owner-blocked, not
+code-blocked**, and Increment 10 deliberately did not act on them. Concretely still open:
+D-1 the LIVE_MSG decision itself; D-2 the session-lifetime policy (see the correction below, the
+deployed ini is what is masking this); D-3 capture authorization for the TX bodies; D-4 inner
+namespaces. BLK-4, 5, 6, 7, 8, 9, 10, 11, 12, 13 all remain as recorded in Task 12 §6.
+
+**Findings that correct the inherited record.** (Full text in roadmap §6; the load-bearing ones:)
+
+1. `SocketCheck` is not running in the shipped deployment at all:
+   [Form1.cs:599-606](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer/Form1.cs#L599)
+   creates the actor and the 60-second Quartz job only `if (Conf.EnableTimedOutCheck)`, and
+   `bin/settings.ini:22` ships `EnableTimedOutCheck=false` with `:23` `TimedOutCheckTime=300000`.
+   The compiled defaults (`Conf.cs:174` 30 000 ms, `:176` true) are not what is deployed. BLK-2 is
+   therefore a latent defect plus a landmine: re-enabling the sweep before D-1 disconnects every
+   R187237 client `TimedOutCheckTime` after login.
+2. `LastPingTime` has exactly three writers and two readers in `AgentServer`: writers
+   [LoginHandle.cs:132](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Packet/LoginHandle.cs#L132)
+   (once, at login), `ClientConnection.cs:671` (LIVE_MSG, needs 1761→1129),
+   [Account.cs:706](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Structuring/Account.cs#L706)
+   (`checkActiveItem`, reached only through logical 716, so needs RX 217→716); readers
+   [SocketCheck.cs:17](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer/SocketCheck.cs#L17)
+   and `Account.cs:707` (its own 60 s throttle). No timer, no other opcode refreshes it.
+3. The filter-only alternative's danger was overstated in Task 12 and is corrected: `DDOS_Filter`
+   returns immediately unless `Conf.BlockDDOS`, and its ban branch needs a firewall rule literally
+   named `DDOS Block` (`ClientConnection.cs:1898`) that nothing in this repository creates. The
+   present consequence of admitting raw 1761 pre-login is unauthenticated entry into the dispatcher
+   plus, with the deployed `BlockDDOS=true`, one `UnknownOpcodeTime` strike per **pre-login**
+   keepalive — the charge sits inside `if (!CurrentAccount.isLogin)` at `:1836-1838`, so login-phase
+   frames reach `default:` uncharged and take only the `Conf.ProtocolDebug` branch (`:1831-1835`).
+   In today's tree this opcode incurs no strike at all, because the guard drops the pre-login ones
+   above the dispatcher. Login clears the counters (`LoginHandle.cs:146`), which further bounds the
+   blast radius. It is still not a fix — the *why* is now accurate.
+4. Wire 1761 is not an `Opcodes` value and occurs once in the manifest
+   ([R187237OpcodeTable.cs:591](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs#L591)),
+   so it is not one of BLK-4's 82 misdispatch numbers. Fewer hazards attach to this candidate than to
+   the BLK-4 average; the suite asserts it.
+5. Re-reading the retained intake output for wire 1761 gives 29 records over four sources, of which
+   the 13 `protocol_dump` rows split **5 pre-login / 8 login-phase**, all `pkt_len=3`,
+   `truncated=false`, `hex_bytes=3`, `mapping_applied=unknown` (v1 schema). The 8 login-phase rows are
+   new: the client keeps sending the keepalive while authenticated, where it is equally unhandled.
+6. `AgentServer/AgentServer/Form1.cs:695-697` — `SocketTimeoutCheck()` is an empty method that is
+   still called at `:607`. It contributes nothing to BLK-2; recorded so nobody re-reads it as a
+   second sweep.
+7. **The 1761 body is not a constant.** Reading the `hex` column of the 13 `protocol_dump` rows gives
+   `E1-06-<b>` with `b = 00` on all 5 pre-login frames and `b ∈ {01×3, 08×4, 10×1}` on the 8
+   login-phase ones. The handler never reads `b` (`ClientConnection.cs:668-673`, suite check `:484`),
+   so `BodyVerified` is correct *for this server*, but no client-side meaning for that byte has been
+   established and none is assumed. Observed cadence within one attempt: `t`, `t+1.39 s`, `t+10 s`.
+   The 13 `intercept.txt` rows all read `map=1761`, i.e. the instrument recorded a no-translation
+   decision, and `connection_id` is empty for all 159 intercept rows, so these timestamps cannot be
+   split into per-connection lifetimes — no disconnect duration is claimed from them.
+
+**Claimed evidence classes for Increment 10.**
+
+* *Source implementation* — the tests and runners only; no production behaviour was implemented.
+* *Synthetic test verification* — 76 checks green, 10 controls red-as-required. These prove the
+  shipped gates behave as specified and that nothing shipped is active.
+* *Build verification* — not claimed; no shipped source changed.
+* *Actual Client runtime verification* — **not performed and not claimed.** No client, server,
+  socket, login or packet was involved. Nothing in this increment demonstrates that R187237 stays
+  connected, and the 1761 corpus rows are historical observations from an unactivated server.
+
+**Next executable increment.** Increment 11 (roadmap W4): make the two dispatcher shims agree on one
+numeric basis — `ClientConnection.cs:1823` passes `wire` into `PackedAckMap.TrySendEmptyAck`, whose
+keys are all `(ushort)Opcodes.*` logical values, while `:1827` passes `num` into
+`LobbyUnhandledHandle.TryHandle`. Behaviour is provably identical today because the gates are closed
+(`wire == num` for every connection), and the defect becomes live the instant any activation lands, so
+this is real source work that needs no owner decision. It must not be done by adding raw-number `case`
+labels, and where a shim's packet semantics are unknown the existing behaviour is preserved and the
+blocker recorded.
