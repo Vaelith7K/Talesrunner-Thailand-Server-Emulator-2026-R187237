@@ -3,16 +3,17 @@
  * Task 12 Increment 9G — citation integrity acceptance suite.
  *
  * Reads only: AgentServer/AgentServer.Structuring.Opcode/LoginPathRegister.cs, the repository files its
- * EvidenceRef strings cite, the local capture logs under bin/Logs/Agent/, and the dormant-configuration
- * sources. It never runs the Client or Server, never logs in, never sends a packet, never generates a
- * capture, never touches the database and never writes into the repository.
+ * EvidenceRef strings cite, the local capture logs under bin/Logs/Agent/, and the shipped activation state
+ * (Conf.cs, R187237OpcodeTable.cs) as read through tools/approved_activation_set.js. It never runs the Client
+ * or Server, never logs in, never sends a packet, never generates a capture, never touches the database and
+ * never writes into the repository.
  *
  * Sections A-H map onto increment 9G section 6:
  *   A all 28 descriptors still exist           B every citation names an existing repository file
  *   C every cited line range is in bounds      D the six repaired citations land on real dispatch cases
  *   E the 1004->429 explanation is accurate    F the two narrative "no S->C capture" refs are intact
  *   G no basename-only ref can resolve to another project
- *   H dormancy and activation invariants unchanged
+ *   H the shipped state equals the owner's authorization, at the cited line coordinates
  */
 const fs = require('fs');
 const path = require('path');
@@ -222,24 +223,46 @@ for (const b of ['Opcodes.cs', 'ClientConnection.cs', 'ItemHandle.cs', 'LobbyHan
 const fakePrefix = /(?:^|[;(\s])(?:Send|Holders|Packet)\/[A-Za-z0-9_.\-]+\.cs/.test(text);
 check('G4', !fakePrefix, 'no bare Send/ , Holders/ or Packet/ module-label prefix survives');
 
-// ===================== H. dormancy and activation invariants =================
-section('H. activation and dormancy invariants unchanged');
+// ===================== H. the shipped state against the authorization ========
+section('H. the shipped activation state is the authorized state, at the cited coordinates');
+// Increment 9G wrote this section while the build was dormant, so emptiness was the proof. Since Increment 24
+// the same guard has to be read against the owner's decision, and the decision lives in exactly one file:
+// comparing the tree with a `true` typed in here would be a tautology, so the expected state is imported from
+// tools/approved_activation_set.js. The line coordinates stay pinned because the reports cite them.
+const authorization = require('../approved_activation_set.js');
+const shipped = authorization.readStateIn(ROOT);
 const conf = read('AgentServer/AgentServer/Conf.cs');
 const confRx = conf.findIndex(l => /public static bool EnableRxTranslation = (true|false);/.test(l));
 const confTx = conf.findIndex(l => /public static bool EnableTxTranslation = (true|false);/.test(l));
-check('H1', confRx >= 0 && /=\s*false/.test(conf[confRx]), 'Conf.cs:' + (confRx + 1) + ' ' + conf[confRx].trim());
-check('H2', confTx >= 0 && /=\s*false/.test(conf[confTx]), 'Conf.cs:' + (confTx + 1) + ' ' + conf[confTx].trim());
+check('H1', confRx === 211 && shipped.rxGate === authorization.GATES.rx,
+  'Conf.cs:' + (confRx + 1) + ' ' + (conf[confRx] || '').trim() + ' vs authorized rx gate ' + authorization.GATES.rx);
+check('H2', confTx === 222 && shipped.txGate === authorization.GATES.tx,
+  'Conf.cs:' + (confTx + 1) + ' ' + (conf[confTx] || '').trim() + ' vs authorized tx gate ' + authorization.GATES.tx);
 const tbl = read('AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs');
-const EMPTY_LIST = 'new List<KeyValuePair<ushort, ushort>>().AsReadOnly();';
 const appRx = tbl.findIndex(l => /ApprovedRxEntries/.test(l));
 const appTx = tbl.findIndex(l => /ApprovedTxEntries/.test(l));
-check('H3', appRx >= 0 && tbl[appRx].includes(EMPTY_LIST), 'ApprovedRxEntries is an empty list at line ' + (appRx + 1));
-check('H4', appTx >= 0 && tbl[appTx].includes(EMPTY_LIST), 'ApprovedTxEntries is an empty list at line ' + (appTx + 1));
+check('H3', appRx === 769 && authorization.sameSet(shipped.rxPairs, authorization.APPROVED_RX),
+  'ApprovedRxEntries at line ' + (appRx + 1) + ' is exactly the authorized RX set ['
+  + shipped.rxPairs.map(p => p.key + '->' + p.value).join(', ') + ']');
+check('H4', appTx === 776 && authorization.sameSet(shipped.txPairs, authorization.APPROVED_TX),
+  'ApprovedTxEntries at line ' + (appTx + 1) + ' is exactly the authorized TX set ['
+  + shipped.txPairs.map(p => p.key + '->' + p.value).join(', ') + ']');
 const entryCount = tbl.filter(l => /new Entry\(/.test(l)).length;
 check('H5', entryCount === 735, 'R187237OpcodeTable entries = ' + entryCount + ' (expect 735)');
-check('H6', (text.match(/activationPermission: false/g) || []).length === 2, 'helpers pass activationPermission: false in both Rx and Tx');
-check('H7', rows.every(r => true) && /activationPermission: false/.test(text) && !/activationPermission: true/.test(text),
-  'no descriptor requests activation permission');
+check('H6', (text.match(/activationPermission: IsOwnerApproved\(ProtocolDirection\.Rx/g) || []).length === 1
+    && (text.match(/activationPermission: IsOwnerApproved\(ProtocolDirection\.Tx/g) || []).length === 1
+    && !/activationPermission:\s*(?:true|false)/.test(text),
+  'both helpers derive permission from IsOwnerApproved and no descriptor states it by literal');
+const granted = authorization.descriptorRows(text)
+  .filter(r => (r.direction === 'Rx' ? shipped.permitted.rx : shipped.permitted.tx)
+    .some(p => p.raw === r.raw && p.logical === r.logical))
+  .map(d => d.direction + ':' + d.raw + ':' + d.logical).sort();
+const wantGranted = authorization.PERMITTED_DESCRIPTORS
+  .map(d => d.direction + ':' + d.raw + ':' + d.logical).sort();
+check('H7', shipped.permitted.present && granted.length === wantGranted.length
+    && granted.every((v, i) => v === wantGranted[i]),
+  'the descriptors holding activation permission are the authorized pairs: got [' + granted.join(', ')
+  + '] authorized [' + wantGranted.join(', ') + ']');
 const factoryUsers = repoCs.filter(f => /ActivationFactory/.test(fs.readFileSync(path.join(ROOT, f), 'latin1')));
 const productionCallSites = factoryUsers.filter(f =>
   !f.startsWith('tools/') && !f.startsWith('AgentServer/AgentServer.Structuring.Opcode/'));

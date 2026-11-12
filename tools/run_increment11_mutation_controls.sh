@@ -36,7 +36,7 @@ COMPILED=(
   "$OP/R187237OpcodeTable.cs" "$OP/ProtocolProfile.cs"
 )
 TEXT_ONLY=("$CONN" "$PAM" "$LOBBY" "$EMPTYACK" "$REGISTER")
-ALL=("${COMPILED[@]}" "${TEXT_ONLY[@]}" "$SUITE")
+ALL=("${COMPILED[@]}" "${TEXT_ONLY[@]}" "$SUITE" tools/tests/AuthorizationArgs.cs tools/approved_activation_set.js)
 
 rm -rf "$WORK"
 mkdir -p "$REPO/tools/tests"
@@ -56,19 +56,27 @@ BEFORE=()
 for f in "${ALL[@]}" bin/settings.ini; do
   [ -f "$f" ] && BEFORE+=("$(sha "$f")	$f")
 done
+# The flags are taken once, from the untouched mirror, and frozen for every control: a control is only
+# evidence if shipped behaviour diverges from the authorization the owner wrote down, so re-deriving the
+# flags from the mutated copy would move the yardstick along with the thing being measured.
+FLAGS="$(cd "$REPO" && node tools/approved_activation_set.js --flags)"
+if [ -z "$FLAGS" ]; then
+  echo "MIRROR REJECTED: the authorization module produced no flags inside the mirror, so every suite run would fail closed for the wrong reason" >&2
+  exit 1
+fi
 
 compile () { # <out-exe>
   local exe="$1" f
   local args=()
   for f in "${COMPILED[@]}"; do args+=("$REPO/$f"); done
-  args+=("$REPO/$SUITE")
+  args+=("$REPO/$SUITE" "$REPO/tools/tests/AuthorizationArgs.cs")
   "$CSC" -nologo -target:exe "-out:$exe" "${args[@]}" > "$exe.log" 2>&1
 }
 
 if ! compile "$WORK/base.exe"; then
   echo "BASE BUILD FAILED"; head -30 "$WORK/base.exe.log"; exit 1
 fi
-if ! (cd "$REPO" && "$WORK/base.exe") > "$WORK/base.run.log" 2>&1; then
+if ! (cd "$REPO" && "$WORK/base.exe" $FLAGS) > "$WORK/base.run.log" 2>&1; then
   echo "BASELINE (unmutated mirror) SHOULD HAVE PASSED"; tail -20 "$WORK/base.run.log"; exit 1
 fi
 echo "baseline mirror: green ($(grep -ac '^PASS' "$WORK/base.run.log") checks)"
@@ -90,7 +98,7 @@ expect_red () { # <label> <sed-expr> <target-rel-path>
     cp -f "$REPO/$rel.orig" "$REPO/$rel"; rm -f "$REPO/$rel.orig"
     return
   fi
-  (cd "$REPO" && "$WORK/$label.exe") > "$log" 2>&1
+  (cd "$REPO" && "$WORK/$label.exe" $FLAGS) > "$log" 2>&1
   cp -f "$REPO/$rel.orig" "$REPO/$rel"; rm -f "$REPO/$rel.orig"
   local n
   n=$(grep -ac '^FAIL' "$log")
@@ -130,10 +138,15 @@ expect_red dead-fork-basis-changed     's#\(wire == 690\)#(num == 690)#' "$CONN"
 expect_red tx-chain-guard-removed      's#if \(map\.ContainsKey\(pair\.Value\)\)#if (map.ContainsKey(ushort.MaxValue))#' "$OP/OpcodeTxResolver.cs"
 
 echo
-# --- dormancy: the gates and the approval lists this increment must not have opened ----------------
-expect_red rx-gate-opened       's#public static bool EnableRxTranslation = false;#public static bool EnableRxTranslation = true;#' AgentServer/AgentServer/Conf.cs
-expect_red approval-entry-added 's#ApprovedRxEntries = new List<KeyValuePair<ushort, ushort>>\(\)#ApprovedRxEntries = new List<KeyValuePair<ushort, ushort>> { new KeyValuePair<ushort, ushort>(561, 771) }#' "$OP/R187237OpcodeTable.cs"
-expect_red permission-granted   's#activationPermission: false#activationPermission: true#' "$REGISTER"
+# --- POST-ACTIVATION NOTE (Increment 24) ----------------------------------------------------------
+# These three controls were written when the gates were closed and both approval lists empty, so the
+# tree they mutated no longer contains that text. The defect class survives the arming unchanged —
+# a gate that disagrees with the lists it gates, a shipped list that is not the authorized one, a
+# permission claimed by rows the authorization does not name — so each program now breaks the armed
+# state instead, and each still has to make its own suite red.
+expect_red rx-gate-closed-over-armed-lists 's#public static bool EnableRxTranslation = true;#public static bool EnableRxTranslation = false;#' AgentServer/AgentServer/Conf.cs
+expect_red approval-entry-added 's#new KeyValuePair<ushort, ushort>\(217, 716\)#new KeyValuePair<ushort, ushort>(561, 771), new KeyValuePair<ushort, ushort>(217, 716)#' "$OP/R187237OpcodeTable.cs"
+expect_red permission-granted-to-every-rx-row 's#activationPermission: IsOwnerApproved\(ProtocolDirection\.Rx, raw, logical\)#activationPermission: true#' "$REGISTER"
 
 echo
 echo "=== repository untouched by these controls"

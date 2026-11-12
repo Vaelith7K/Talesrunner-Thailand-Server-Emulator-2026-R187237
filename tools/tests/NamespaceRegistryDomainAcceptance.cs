@@ -32,15 +32,26 @@ internal static class NamespaceRegistryDomainAcceptance
 		return reasons.Any(r => r.StartsWith(code, StringComparison.Ordinal));
 	}
 
-	private static int Main()
+	private static int Main(string[] args)
 	{
+		AuthorizationArgs.Parse(args);
+		if (!AuthorizationArgs.Present)
+		{
+			Check(false, AuthorizationArgs.AbsentReason());
+			Console.WriteLine(_failed + " 9C ACCEPTANCE CASE(S) FAILED");
+			return 1;
+		}
+
 		// ------------------------------------------------------------------
 		// 0. Baseline invariants the increment must not disturb (Part 0 / Part 5)
 		// ------------------------------------------------------------------
-		Check(AgentServer.Conf.EnableRxTranslation == false && AgentServer.Conf.EnableTxTranslation == false,
-			"gates still default OFF");
-		Check(R187237OpcodeTable.ApprovedRxEntries.Count == 0 && R187237OpcodeTable.ApprovedTxEntries.Count == 0,
-			"both approval lists still empty");
+		Check(AgentServer.Conf.EnableRxTranslation && AgentServer.Conf.EnableTxTranslation
+			&& AgentServer.Conf.EnableRxTranslation == AuthorizationArgs.RxGate
+			&& AgentServer.Conf.EnableTxTranslation == AuthorizationArgs.TxGate,
+			"the shipped translation gates are armed ON, exactly as the owner's authorization declares (rx=" + AuthorizationArgs.RxGate + " tx=" + AuthorizationArgs.TxGate + ")");
+		Check(AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedRxEntries, AuthorizationArgs.ApprovedRx)
+			&& AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedTxEntries, AuthorizationArgs.ApprovedTx),
+			"both approval lists are exactly the owner's authorized sets [rx=" + AuthorizationArgs.Text(R187237OpcodeTable.ApprovedRxEntries) + "] [tx=" + AuthorizationArgs.Text(R187237OpcodeTable.ApprovedTxEntries) + "]");
 		Check(R187237OpcodeTable.All.Count == 735,
 			"manifest still 735 rows (byte-identical input to the resolvers)");
 

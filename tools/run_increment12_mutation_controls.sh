@@ -42,7 +42,7 @@ CSV=csv/trgame_unpacked_opcode.csv
 # connection can only show as source.
 COMPILED=("$CONF" "$OP/Opcodes.cs" "$OP/OpcodeRxResolver.cs" "$OP/OpcodeTxResolver.cs" "$MANIFEST" "$OP/ProtocolProfile.cs")
 TEXT_ONLY=("$FORM" "$LOBBY" "$ACK" "$REAPER" "$REGISTER" "$COMMUNITY")
-ALL=("${COMPILED[@]}" "${TEXT_ONLY[@]}" "$SUITE" "$CSV" "$TSV" tools/gen_wire_claim_census.js)
+ALL=("${COMPILED[@]}" "${TEXT_ONLY[@]}" "$SUITE" "$CSV" "$TSV" tools/gen_wire_claim_census.js tools/tests/AuthorizationArgs.cs tools/approved_activation_set.js)
 
 rm -rf "$WORK"
 mkdir -p "$REPO/tools/tests" "$REPO/reports/Task12/Task13" "$REPO/csv" "$REPO/bin"
@@ -54,25 +54,37 @@ cp -f "$CSV" "$REPO/$CSV"
 cp -f "$TSV" "$REPO/$TSV"
 cp -f tools/gen_wire_claim_census.js "$REPO/tools/gen_wire_claim_census.js"
 cp -f "$SUITE" "$REPO/$SUITE"
+# Since Increment 24 the suite reads the authorization through the generated AuthorizationArgs header,
+# so the mirror has to carry and compile it — a controls run that cannot build proves nothing.
+cp -f tools/tests/AuthorizationArgs.cs "$REPO/tools/tests/AuthorizationArgs.cs"
+cp -f tools/approved_activation_set.js "$REPO/tools/approved_activation_set.js"
 [ -f bin/settings.ini ] && cp -f bin/settings.ini "$REPO/bin/settings.ini"
 
 BEFORE=()
 for f in "${ALL[@]}" bin/settings.ini; do
   [ -f "$f" ] && BEFORE+=("$(sha "$f")	$f")
 done
+# Taken once from the untouched mirror and then frozen: a control is evidence only if shipped behaviour
+# diverges from the authorization the owner wrote down, so re-deriving the flags from the mutated copy
+# would move the yardstick along with the thing being measured.
+FLAGS="$(cd "$REPO" && node tools/approved_activation_set.js --flags)"
+if [ -z "$FLAGS" ]; then
+  echo "MIRROR REJECTED: the authorization module produced no flags inside the mirror, so every suite run would fail closed for the wrong reason" >&2
+  exit 1
+fi
 
 compile () { # <out-exe>
   local exe="$1" f
   local args=()
   for f in "${COMPILED[@]}"; do args+=("$REPO/$f"); done
-  args+=("$REPO/$SUITE")
+  args+=("$REPO/$SUITE" "$REPO/tools/tests/AuthorizationArgs.cs")
   "$CSC" -nologo -target:exe "-out:$exe" "${args[@]}" > "$exe.log" 2>&1
 }
 
 if ! compile "$WORK/base.exe"; then
   echo "BASE BUILD FAILED"; head -30 "$WORK/base.exe.log"; exit 1
 fi
-if ! (cd "$REPO" && "$WORK/base.exe") > "$WORK/base.run.log" 2>&1; then
+if ! (cd "$REPO" && "$WORK/base.exe" $FLAGS) > "$WORK/base.run.log" 2>&1; then
   echo "BASELINE (unmutated mirror) SHOULD HAVE PASSED"; tail -20 "$WORK/base.run.log"; exit 1
 fi
 echo "baseline mirror: green ($(grep -ac '^PASS' "$WORK/base.run.log") checks)"
@@ -94,7 +106,7 @@ expect_red () { # <label> <sed-program> <target-rel-path>
     cp -f "$REPO/$rel.orig" "$REPO/$rel"; rm -f "$REPO/$rel.orig"
     return
   fi
-  (cd "$REPO" && "$WORK/$label.exe") > "$log" 2>&1
+  (cd "$REPO" && "$WORK/$label.exe" $FLAGS) > "$log" 2>&1
   cp -f "$REPO/$rel.orig" "$REPO/$rel"; rm -f "$REPO/$rel.orig"
   local n
   n=$(grep -ac '^FAIL' "$log")
@@ -171,13 +183,18 @@ expect_red getack-comment-loses-blk6  's#R186632-era and unverified for R187237 
 expect_red getack-stamps-the-raw-wire 's#ns\.WriteOP\(Opcodes\.eServer_GAME_OPTION_GET_ACK\);#ns.WriteOP((Opcodes)377);#' "$ACK"
 
 echo
+# --- POST-ACTIVATION NOTE (Increment 24) --------------------------------------------------------
+# The three controls above used to break dormancy ("gate closed", "TX list empty", "no permission").
+# That text no longer exists in an armed tree, so each one now breaks the armed state in the direction
+# the suite is supposed to notice instead: a gate disagreeing with the lists it gates, an approved pair
+# missing from the shipped list, permissions claimed by rows the authorization does not name.
 # --- the register must stay generated, and the dormancy must stay dormancy -------------------------
 expect_red census-claims-figure-hand-edited 's#claims=31#claims=99#' "$TSV"
 expect_red census-verdict-word-hand-edited  's#MISMATCH#HAND_EDITED#g' "$TSV"
 expect_census_moves new-false-wire-claim-added 's#^using LocalCommons.Network;#// Wire 1398 is the GAME_OPTION GET_ACK.\nusing LocalCommons.Network;#' "$ACK"
-expect_red rx-gate-opened       's#public static bool EnableRxTranslation = false;#public static bool EnableRxTranslation = true;#' "$CONF"
-expect_red approval-entry-added 's#ApprovedTxEntries = new List<KeyValuePair<ushort, ushort>>\(\)#ApprovedTxEntries = new List<KeyValuePair<ushort, ushort>> { new KeyValuePair<ushort, ushort>(815, 377) }#' "$MANIFEST"
-expect_red permission-granted   's#activationPermission: false#activationPermission: true#' "$REGISTER"
+expect_red rx-gate-closed-over-armed-lists 's#public static bool EnableRxTranslation = true;#public static bool EnableRxTranslation = false;#' "$CONF"
+expect_red approval-entry-dropped-from-tx-list 's#new KeyValuePair<ushort, ushort>\(815, 377\), ##' "$MANIFEST"
+expect_red permission-granted-to-every-tx-row 's#activationPermission: IsOwnerApproved\(ProtocolDirection\.Tx, raw, logical\)#activationPermission: true#' "$REGISTER"
 expect_red form-line-count-drifts 's#^\t\tprivate bool Boot[(]#\n\t\tprivate bool Boot(#' "$FORM"
 expect_red lobby-line-count-drifts '/new GameOptionPayload[(][)];/d' "$LOBBY"
 expect_red sibling-reaper-blinded 's#private static void SocketTimeoutCheck()#private static void SocketTimeoutCheckUnused()#' "$COMMUNITY"

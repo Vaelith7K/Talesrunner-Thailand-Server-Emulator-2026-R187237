@@ -1,6 +1,8 @@
 // Task 12 Increment 5 — headless TX collision proof (cases A/B/C) + evidence-crossing checks.
-// Offline only: builds resolvers from explicit pair sets. Never touches Conf, the production
-// approval lists, or any runtime gate. Compile with tools/run_tx_collision_proof.sh.
+// Offline only: builds resolvers from explicit pair sets and from the shipped approval lists, and
+// never opens a connection or reads bin/settings.ini. Since Task 13 Increment 24 the production
+// lists are no longer empty, so section 5 judges them against the owner's authorization, which
+// arrives as flags from tools/approved_activation_set.js. Compile with tools/run_tx_collision_proof.sh.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -31,8 +33,24 @@ internal static class TxCollisionProof
 		return new ProtocolMappingDescriptor("AgentServer", ns, dir, raw, logical, "fixture", "evidence:fixture-line", EvidenceClass.CaptureConfirmed, BodyStatus.BodyVerified, CollisionStatus.None, act);
 	}
 
-	private static int Main()
+	private static int Main(string[] args)
 	{
+		AuthorizationArgs.Parse(args);
+		if (!AuthorizationArgs.Present)
+		{
+			Check(false, AuthorizationArgs.AbsentReason());
+			Console.WriteLine("1 TX COLLISION PROOF CHECK(S) FAILED");
+			return 1;
+		}
+		Check(true, "authorization flags read: rx " + AuthorizationArgs.Text(AuthorizationArgs.ApprovedRx)
+			+ " / tx " + AuthorizationArgs.Text(AuthorizationArgs.ApprovedTx));
+		// The gate values were read out of AgentServer/AgentServer/Conf.cs by the module that built
+		// these flags, so this is a claim about the shipped tree. It also stops section 5 below from
+		// being satisfiable by a dormant input: with both gates closed, "nothing translates" needs no
+		// authorization at all.
+		Check(AuthorizationArgs.RxGate && AuthorizationArgs.TxGate,
+			"the shipped Conf gate defaults are on/on (rx=" + AuthorizationArgs.RxGate + " tx=" + AuthorizationArgs.TxGate + "); a running server re-reads them from settings.ini, which this probe never opens, so the armed claims below are about the shipped defaults and the shipped lists");
+
 		// ---- 0. The two instruments genuinely disagree on 71 and 1555 (computed, not asserted).
 		Check((ushort)Opcodes.eServer_GET_AVATAR_ACK == 1555, "R186632 enum: eServer_GET_AVATAR_ACK = 1555");
 		Check((ushort)Opcodes.eServer_Divination_CHECK_FREE_ASK == 71, "R186632 enum: eServer_Divination_CHECK_FREE_ASK = 71");
@@ -114,13 +132,54 @@ internal static class TxCollisionProof
 			new List<ProtocolMappingDescriptor> { Desc(ProtocolDirection.Tx, 71, 71, "eGuildProtocol", true) }).Validate();
 		Check(innerReport.ScopeExcludedCount == 1 && innerReport.ActivePairs.Count == 0, "inner-namespace value 71 excluded from the outer TX scope");
 
-		// ---- 5. Unknown passthrough + default-OFF + production lists unchanged.
+		// ---- 5. Unknown passthrough + the armed production lists.
+		// Increment 24 replaced "the production TX manifest is EMPTY" and "default-OFF RX unchanged
+		// alongside" — two dormancy claims — with the armed pair of claims: each shipped approval list is
+		// exactly the set the owner authorized, a resolver built from it with the gate closed still
+		// rewrites nothing, and with the gate open every authorized pair is live while every excluded
+		// pair is demonstrably not. That last half is what CASE A above predicted, now measured on the
+		// shipped lists rather than on a fixture.
 		OpcodeTxResolver production = OpcodeTxResolver.FromManifest(false);
-		Check(production.Count == 0, "production TX manifest is EMPTY");
+		Check(AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedTxEntries, AuthorizationArgs.ApprovedTx),
+			"the shipped TX approval list is exactly the authorized set [" + AuthorizationArgs.Text(R187237OpcodeTable.ApprovedTxEntries) + "]");
+		Check(production.Count == AuthorizationArgs.ApprovedTx.Count,
+			"a TX resolver built from the shipped list with the gate closed loads exactly the authorized pairs and nothing else [" + production.Count + "]");
 		Check(production.Resolve(1555) == 1555 && production.Resolve(71) == 71 && production.Resolve(914) == 914,
-			"default-OFF: 1555/71/914 pass through byte-identical (legacy behavior intact)");
+			"gate closed on the armed list: 1555/71/914 still pass through byte-identical (legacy behavior holds whenever the gate is closed)");
+		OpcodeTxResolver txArmed = OpcodeTxResolver.FromManifest(true);
+		Check(txArmed.Count == AuthorizationArgs.ApprovedTx.Count,
+			"TX gate open on the shipped list gives exactly as many live pairs as the owner approved [" + txArmed.Count + "]");
+		foreach (KeyValuePair<ushort, ushort> p in AuthorizationArgs.ApprovedTx)
+		{
+			Check(txArmed.Resolve(p.Key) == p.Value, "authorized TX logical " + p.Key + " -> wire " + p.Value + " is live on the egress path");
+		}
+		foreach (KeyValuePair<ushort, ushort> ex in AuthorizationArgs.ExcludedTx)
+		{
+			Check(txArmed.Resolve(ex.Key) == ex.Key,
+				"section 1/4 exclusion TX " + ex.Key + "->" + ex.Value + " is not live; logical " + ex.Key + " still leaves as " + ex.Key);
+		}
+		// The live form of CASE A: on the shipped armed list 1555 leaves on wire 71 and logical 71 is not
+		// rewritten, so two different packets share one wire exactly as the fixture predicted.
+		Check(txArmed.Resolve(1555) == caseA.Resolve(1555) && txArmed.Resolve(71) == caseA.Resolve(71) && txArmed.Resolve(1555) == txArmed.Resolve(71),
+			"armed production list behaves exactly like CASE A: GET_AVATAR_ACK and Divination's logical 71 share wire 71, so the wrong-dispatch risk is live, not hypothetical");
 		OpcodeRxResolver productionRx = OpcodeRxResolver.FromManifest(false);
-		Check(productionRx.Count == 0 && productionRx.Resolve(1800) == 1800, "default-OFF RX unchanged alongside");
+		Check(AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedRxEntries, AuthorizationArgs.ApprovedRx),
+			"the shipped RX approval list alongside is exactly the authorized set [" + AuthorizationArgs.Text(R187237OpcodeTable.ApprovedRxEntries) + "]");
+		Check(productionRx.Count == AuthorizationArgs.ApprovedRx.Count && productionRx.Resolve(1800) == 1800,
+			"RX gate closed on the armed list: " + productionRx.Count + " pairs loaded and 1800 still passes through (legacy behavior intact)");
+		OpcodeRxResolver rxArmed = OpcodeRxResolver.FromManifest(true);
+		Check(rxArmed.Count == AuthorizationArgs.ApprovedRx.Count,
+			"RX gate open on the shipped list gives exactly as many live pairs as the owner approved [" + rxArmed.Count + "]");
+		foreach (KeyValuePair<ushort, ushort> p in AuthorizationArgs.ApprovedRx)
+		{
+			Check(rxArmed.Resolve(p.Key) == p.Value, "authorized RX " + p.Key + "->" + p.Value + " is live on the dispatch path");
+		}
+		foreach (KeyValuePair<ushort, ushort> ex in AuthorizationArgs.ExcludedRx)
+		{
+			Check(rxArmed.Resolve(ex.Key) == ex.Key,
+				"section 4 exclusion RX " + ex.Key + (ex.Value == 0 ? "" : "->" + ex.Value) + " is not live; raw " + ex.Key
+				+ " still dispatches as " + ex.Key + (ex.Value == 0 ? " (the owner approved no logical side for it)" : " (not " + ex.Value + ")"));
+		}
 
 		// ---- 6. Translate-once: the boundary resolves the value read from bytes[0..1] exactly once,
 		// so a mapping output is never fed back as an input (call sites ClientConnection.cs:216/231).

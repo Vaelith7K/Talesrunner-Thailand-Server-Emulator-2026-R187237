@@ -1,18 +1,28 @@
-// Task 13 Increment 10 — dormancy-preserving acceptance for the proposed LIVE_MSG RX activation
-// (R187237 client wire 1761 -> the server's logical eServer_LIVE_MSG, 1129).
+// Task 13 Increment 10 — armed-tree acceptance for the LIVE_MSG RX mapping (R187237 client wire 1761
+// -> the server's logical eServer_LIVE_MSG, 1129).
+//
+// Increment 10 proposed that mapping while the shipped tree was dormant and its suite therefore proved
+// dormancy. Task 13 Increment 24's OWNER AUTHORIZATION lifted that state and approved this pair
+// alongside three other RX pairs and two TX pairs, so what has to be pinned now is not "nothing is
+// active" but "exactly the authorized set is active and nothing else is". Every dormancy assertion
+// below is therefore replaced by a set comparison against the authorization — handed in as flags by
+// tools/approved_activation_set.js --flags and never copied into this file — which is a narrower and
+// stronger claim, not a weaker one. Absent or malformed flags fail the run closed.
 //
 // Offline only. No client, no server, no socket, no login, no packet placed on a wire, no database,
-// no real capture, no gate opened. The suite compiles the REAL shipped resolver, candidate set,
-// whole-set veto, admission catalog, activation factory, register, manifest, profile and Conf, and
-// drives them with inputs built inside this file. Every translating resolver it produces is a local
-// object discarded when the assertion returns; it is not reachable from ClientConnection, is not
-// stored on a profile and cannot outlive the call.
+// no real capture. This suite opens no gate, adds no approval entry, grants no permission and writes
+// no file; the armed state it measures is the shipped tree's, not one it produced.
+// The suite compiles the REAL shipped resolver, candidate set, whole-set veto, admission catalog,
+// activation factory, register, manifest, profile and Conf, and drives them with inputs built inside
+// this file. Every translating resolver it produces is a local object discarded when the assertion
+// returns; it is not reachable from ClientConnection, is not stored on a profile and cannot outlive
+// the call.
 //
-// This suite deliberately never writes a production file. It reads shipped sources as TEXT and
-// asserts against what they literally say, so "the gate is still closed" is a measured fact rather
-// than an assumption restated from a report. If someone populates an approval list, opens a gate,
-// drops LIVE_MSG from the pre-login allowlist or wires the factory into the connection path, a
-// check here turns red.
+// This suite deliberately never writes a production file. It reads shipped sources as TEXT and asserts
+// against what they literally say, so "the armed set is exactly this" is a measured fact rather than an
+// assumption restated from a report. If someone widens or narrows an approval list, opens a gate the
+// owner did not authorize, permits a descriptor outside the six, drops LIVE_MSG from the pre-login
+// allowlist or wires the factory into the connection path, a check here turns red.
 //
 // Cases 01-15 are the fifteen behaviours required by TASK 13 PART 2.2; the labels name their case
 // numbers so the decision packet can cite them one-for-one.
@@ -65,6 +75,28 @@ internal static class LiveMsgActivationPacketAcceptance
 	private static string Text(IEnumerable<KeyValuePair<ushort, ushort>> pairs)
 	{
 		return string.Join(",", pairs.Select(p => p.Key + "->" + p.Value));
+	}
+
+	/// <summary>
+	/// The register rows that carry activation permission, in the flags' own direction:raw:logical shape.
+	/// Compared against AuthorizationArgs.PermittedText(), so "exactly the six the owner named and no
+	/// other" is measured from the shipped register rather than remembered here.
+	/// </summary>
+	private static string PermittedRegisterText()
+	{
+		List<string> items = LoginPathRegister.All.Where(d => d.ActivationPermission)
+			.Select(d => d.Direction + ":" + d.RawWire + ":" + d.Logical).ToList();
+		items.Sort(StringComparer.Ordinal);
+		return items.Count == 0 ? "(none)" : string.Join(" ", items.ToArray());
+	}
+
+	/// <summary>The KeyValuePair literals written on one source line, as sorted "raw->logical" text.</summary>
+	private static string PairLiteralText(string line)
+	{
+		List<string> items = Regex.Matches(line, @"new\s+KeyValuePair<\s*ushort\s*,\s*ushort\s*>\s*\(\s*(\d+)\s*,\s*(\d+)\s*\)")
+			.Cast<Match>().Select(m => m.Groups[1].Value + "->" + m.Groups[2].Value).ToList();
+		items.Sort(StringComparer.Ordinal);
+		return items.Count == 0 ? "(empty)" : string.Join(" ", items.ToArray());
 	}
 
 	/// <summary>A real descriptor copied out of the shipped register, not a paraphrase of it.</summary>
@@ -183,73 +215,111 @@ internal static class LiveMsgActivationPacketAcceptance
 			&& R187237OpcodeTable.All.First(e => e.RawWire == Logical).Name == "eServer_CHALLENGE_MAP_END_REQ",
 			"case 03 client wire 1129 belongs to eServer_CHALLENGE_MAP_END_REQ, so an RX map keyed on 1761 cannot be read as a TX claim about 1129");
 
-		Check(R187237OpcodeTable.ApprovedRxEntries.Count == 0, "case 04 the shipped runtime RX approval list ApprovedRxEntries is empty");
-		Check(R187237OpcodeTable.ApprovedTxEntries.Count == 0, "case 05 the shipped runtime TX approval list ApprovedTxEntries is empty");
-		Check(!R187237OpcodeTable.ApprovedRxEntries.Any(p => p.Key == Wire || p.Value == Logical),
-			"case 04 no shipped RX approval mentions 1761 or 1129");
+		Check(AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedRxEntries, AuthorizationArgs.ApprovedRx),
+			"case 04 the shipped runtime RX approval list ApprovedRxEntries is exactly the authorized set ["
+				+ AuthorizationArgs.Text(R187237OpcodeTable.ApprovedRxEntries) + "]");
+		Check(AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedTxEntries, AuthorizationArgs.ApprovedTx),
+			"case 05 the shipped runtime TX approval list ApprovedTxEntries is exactly the authorized set ["
+				+ AuthorizationArgs.Text(R187237OpcodeTable.ApprovedTxEntries) + "]");
+		// Increment 10 could only ask that NOTHING mention 1761/1129. The owner approved this pair, so the
+		// claim is now the one that always mattered: this pair IS on the list, and no excluded pair is.
+		Check(AuthorizationArgs.Contains(R187237OpcodeTable.ApprovedRxEntries, Wire, Logical),
+			"case 04 the shipped RX approval list carries the LIVE_MSG pair 1761->1129 that Increment 10 proposed");
+		Check(!AuthorizationArgs.ExcludedRx.Any(ex => AuthorizationArgs.ContainsKey(R187237OpcodeTable.ApprovedRxEntries, ex.Key)),
+			"case 04 no section 4 RX exclusion raw (" + string.Join(", ", AuthorizationArgs.ExcludedRx.Select(ex => ex.Key.ToString()).ToArray())
+				+ ") is a key on the shipped RX approval list at all");
+		Check(!AuthorizationArgs.ExcludedTx.Any(ex => AuthorizationArgs.ContainsKey(R187237OpcodeTable.ApprovedTxEntries, ex.Key)),
+			"case 05 no section 4 TX exclusion logical (" + AuthorizationArgs.Text(AuthorizationArgs.ExcludedTx)
+				+ ") is a key on the shipped TX approval list at all");
 		Check(!R187237OpcodeTable.ApprovedTxEntries.Any(p => p.Key == Wire || p.Value == Logical),
-			"case 05 no shipped TX approval mentions 1761 or 1129");
+			"case 05 no shipped TX approval mentions 1761 or 1129 — LIVE_MSG still has no TX half");
 
-		Check(Conf.EnableRxTranslation == false, "case 06 the compiled default of Conf.EnableRxTranslation is false");
-		Check(Conf.EnableTxTranslation == false, "case 07 the compiled default of Conf.EnableTxTranslation is false");
+		Check(Conf.EnableRxTranslation == AuthorizationArgs.RxGate,
+			"case 06 the compiled default of Conf.EnableRxTranslation is the authorized " + AuthorizationArgs.RxGate);
+		Check(Conf.EnableTxTranslation == AuthorizationArgs.TxGate,
+			"case 07 the compiled default of Conf.EnableTxTranslation is the authorized " + AuthorizationArgs.TxGate);
 		Check(Conf.ClientProfileId == "R187237", "case 06/07 the selected profile is still R187237, so the gates are being read for the right client");
 
-		// The deployed ini is untracked build output, so its absence is not a failure — but a true in it is.
+		// Form1.cs:646-649 re-reads both gates out of the deployed ini on every start and a missing key
+		// forces false, so this file — not the compiled default — decides what a running server does.
+		// Its absence stays legal (untracked build output); a gate key that contradicts the authorization
+		// is not. Only the two gate keys are ever opened, and only their names and bools are ever printed.
 		string ini = Path.Combine(_repoRoot, "bin" + Path.DirectorySeparatorChar + "settings.ini");
 		if (!File.Exists(ini))
 		{
-			Check(true, "case 06/07 no bin/settings.ini is present in this checkout, so the compiled Conf defaults stand");
+			Check(true, "case 06/07 no bin/settings.ini is present in this checkout, so the compiled defaults — which are the authorized ones — stand");
 		}
 		else
 		{
-			List<string> open = File.ReadAllLines(ini)
-				.Select(l => l.Trim())
-				.Where(l => l.Length > 0 && !l.StartsWith("#") && !l.StartsWith(";") && l.Contains("="))
-				.Where(l =>
-				{
-					string k = l.Substring(0, l.IndexOf('=')).Trim();
-					string v = l.Substring(l.IndexOf('=') + 1).Trim();
-					return (k.Equals("EnableRxTranslation", StringComparison.OrdinalIgnoreCase)
-						|| k.Equals("EnableTxTranslation", StringComparison.OrdinalIgnoreCase))
-						&& v.Equals("true", StringComparison.OrdinalIgnoreCase);
-				})
-				.Select(l => l.Trim())
-				.ToList();
-			Check(open.Count == 0,
-				"case 06/07 the deployed bin/settings.ini opens no translation gate" + (open.Count == 0 ? string.Empty : " (found: " + string.Join(", ", open) + ")"));
+			bool rxSeen = false, txSeen = false, rxVal = false, txVal = false;
+			foreach (string l in File.ReadAllLines(ini).Select(x => x.Trim())
+				.Where(x => x.Length > 0 && !x.StartsWith("#") && !x.StartsWith(";") && x.Contains("=")))
+			{
+				string k = l.Substring(0, l.IndexOf('=')).Trim();
+				string v = l.Substring(l.IndexOf('=') + 1).Trim();
+				if (k.Equals("EnableRxTranslation", StringComparison.OrdinalIgnoreCase)) { rxSeen = true; bool.TryParse(v, out rxVal); }
+				else if (k.Equals("EnableTxTranslation", StringComparison.OrdinalIgnoreCase)) { txSeen = true; bool.TryParse(v, out txVal); }
+			}
+			Check(rxSeen && txSeen && rxVal == AuthorizationArgs.RxGate && txVal == AuthorizationArgs.TxGate,
+				"case 06/07 the deployed bin/settings.ini carries both gate keys and opens exactly the authorized gates (rx:"
+					+ (rxSeen ? rxVal.ToString() : "key absent") + ", tx:" + (txSeen ? txVal.ToString() : "key absent")
+					+ "; the authorization says rx:" + AuthorizationArgs.RxGate + ", tx:" + AuthorizationArgs.TxGate + ")");
 		}
 
-		// Every register row is inert data by construction; one live permission would make the whole
-		// offline evidence story a runtime one.
+		// Every register row is inert data by construction; permission is now per-row and comes from the
+		// owner's predicate, so the honest claim is the membership of the permitted set, not its emptiness.
 		Check(LoginPathRegister.All.Count == 28
 			&& LoginPathRegister.All.Count(d => d.Direction == ProtocolDirection.Rx) == 21
 			&& LoginPathRegister.All.Count(d => d.Direction == ProtocolDirection.Tx) == 7,
 			"case 03 the evidence register still holds 28 rows (21 RX / 7 TX), i.e. nothing was quietly added to widen this increment");
-		Check(LoginPathRegister.All.All(d => !d.ActivationPermission),
-			"case 03 every register descriptor still has ActivationPermission=false");
+		Check(PermittedRegisterText() == AuthorizationArgs.PermittedText(),
+			"case 03 the register's permission set is exactly the authorized six [" + PermittedRegisterText() + "]");
+		Check(LoginPathRegister.All.Count(d => d.ActivationPermission) == AuthorizationArgs.Permitted.Count
+			&& LoginPathRegister.All.Count(d => !d.ActivationPermission) == LoginPathRegister.All.Count - AuthorizationArgs.Permitted.Count,
+			string.Format("case 03 {0} of the register's {1} descriptors carry permission and the other {2} still do not",
+				AuthorizationArgs.Permitted.Count, LoginPathRegister.All.Count, LoginPathRegister.All.Count - AuthorizationArgs.Permitted.Count));
+		List<ProtocolMappingDescriptor> excludedRows = LoginPathRegister.All
+			.Where(d => d.Direction == ProtocolDirection.Rx
+				&& AuthorizationArgs.ExcludedRx.Any(ex => ex.Key == d.RawWire && (ex.Value == 0 || ex.Value == d.Logical)))
+			.ToList();
+		Check(excludedRows.Count > 0 && excludedRows.All(d => !d.ActivationPermission),
+			"case 03 every register row naming a section 4 RX exclusion (" + excludedRows.Count
+				+ " of them: " + string.Join(", ", excludedRows.Select(d => d.RawWire + "->" + d.Logical).ToArray())
+				+ ") still carries no activation permission");
 		ProtocolMappingDescriptor live = Reg(ProtocolDirection.Rx, "eServer_LIVE_MSG");
 		Check(live.RawWire == Wire && live.Logical == Logical
 			&& live.Evidence == EvidenceClass.CaptureConfirmed && live.Body == BodyStatus.BodyVerified
-			&& live.Collision == CollisionStatus.WireCrossing && !live.ActivationPermission,
-			"case 03 the register's LIVE_MSG row is still CaptureConfirmed / BodyVerified / WireCrossing / unpermitted, exactly as inherited");
+			&& live.Collision == CollisionStatus.WireCrossing
+			&& live.ActivationPermission == AuthorizationArgs.Contains(AuthorizationArgs.ApprovedRx, Wire, Logical),
+			"case 03 the register's LIVE_MSG row is still CaptureConfirmed / BodyVerified / WireCrossing, and its permission flag equals the authorization [" + live.ActivationPermission + "]");
 	}
 
 	/// <summary>Cases 01, 02, 15: a temporary one-member resolver, and what production does instead.</summary>
 	private static void SectionB()
 	{
-		Console.WriteLine("--- B: the proposed mapping inside a throwaway resolver (cases 01, 02, 15) ---");
+		Console.WriteLine("--- B: the mapping inside a throwaway resolver, and the armed shipped construction (cases 01, 02, 15) ---");
 
 		bool applied;
 
-		// case 01 — the only place this mapping exists as an active resolver is this local variable.
+		// Snapshot the shipped lists first, so "this suite changed nothing" is a measured before/after
+		// rather than a remembered count.
+		string shippedRxBefore = AuthorizationArgs.Text(R187237OpcodeTable.ApprovedRxEntries);
+		string shippedTxBefore = AuthorizationArgs.Text(R187237OpcodeTable.ApprovedTxEntries);
+
+		// case 01 — the only place a ONE-member resolver exists is this local variable; the shipped list
+		// is the four-member authorized one, and building this must not touch it.
 		OpcodeRxResolver temp = new OpcodeRxResolver(true, new[] { P(Wire, Logical) });
 		ushort resolved = temp.Resolve(Wire, out applied);
 		Check(resolved == Logical && applied,
 			string.Format("case 01 a temporary enabled RX resolver holding only (1761,1129) resolves 1761 to {0} and reports mapping_applied=true", Logical));
 		Check(temp.Enabled && temp.Count == 1,
 			"case 01 that temporary resolver is enabled and holds exactly one translation (test-local object, no production call site)");
-		Check(R187237OpcodeTable.ApprovedRxEntries.Count == 0,
-			"case 01 building it left the shipped approval list untouched at 0 entries");
+		Check(AuthorizationArgs.Text(R187237OpcodeTable.ApprovedRxEntries) == shippedRxBefore
+			&& AuthorizationArgs.Text(R187237OpcodeTable.ApprovedTxEntries) == shippedTxBefore
+			&& AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedRxEntries, AuthorizationArgs.ApprovedRx)
+			&& AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedTxEntries, AuthorizationArgs.ApprovedTx),
+			"case 01 building it left both shipped approval lists byte-for-byte untouched (rx [" + shippedRxBefore
+				+ "] / tx [" + shippedTxBefore + "]), and they are still exactly the authorized sets");
 
 		// case 02 — everything else still resolves to itself, including the numbers the reshuffle touches.
 		ushort[] probe = { 1, 8, 10, 15, 17, 19, 217, 585, 685, 716, 780, 914, 1004, 1129, 1188, 1555, 1760, 1762, 2039, 2306, 4095 };
@@ -268,29 +338,50 @@ internal static class LiveMsgActivationPacketAcceptance
 		catch (ArgumentException) { threw = true; }
 		Check(threw, "case 02 the resolver constructor still refuses one raw wire with two different targets (DG-01 ambiguity)");
 
-		// case 15 — what a connection actually runs today: gate closed, raw values pass straight through.
+		// case 15 — what a connection actually runs. Since Increment 24 the shipped construction is armed,
+		// so the honest claim comes in two halves: the gate is what keeps the authorized lists inert, and
+		// with the gate as shipped the authorized pairs move and nothing else does.
 		OpcodeRxResolver off = new OpcodeRxResolver(false, new[] { P(Wire, Logical) });
 		Check(off.Resolve(Wire, out applied) == Wire && !applied,
 			"case 15 the same pair behind Enabled=false still returns raw 1761 and says mapping_applied=false");
-		OpcodeRxResolver shipped = OpcodeRxResolver.FromManifest(false);
-		Check(!shipped.Enabled && shipped.Count == 0 && shipped.Resolve(Wire, out applied) == Wire && !applied,
-			"case 15 FromManifest(false) — the shipped RX construction — passes 1761 through with mapping_applied=false");
+		OpcodeRxResolver gateClosed = OpcodeRxResolver.FromManifest(false);
+		Check(!gateClosed.Enabled && gateClosed.Count == AuthorizationArgs.ApprovedRx.Count
+			&& gateClosed.Resolve(Wire, out applied) == Wire && !applied,
+			"case 15 FromManifest(false) over the shipped lists passes 1761 through with mapping_applied=false even though it now holds "
+				+ gateClosed.Count + " pairs — the gate alone keeps an armed list inert");
+		OpcodeRxResolver shipped = OpcodeRxResolver.FromManifest(Conf.EnableRxTranslation);
+		Check(shipped.Enabled && shipped.Count == AuthorizationArgs.ApprovedRx.Count
+			&& shipped.Resolve(Wire, out applied) == Logical && applied,
+			"case 15 FromManifest(Conf.EnableRxTranslation) — the shipped RX construction — resolves 1761 to " + Logical
+				+ " with mapping_applied=true over exactly " + shipped.Count + " authorized pairs");
+		Check(AuthorizationArgs.ExcludedRx.All(ex => shipped.Resolve(ex.Key, out applied) == ex.Key && !applied),
+			"case 15 and the same shipped construction leaves every section 4 exclusion raw ("
+				+ string.Join(", ", AuthorizationArgs.ExcludedRx.Select(ex => ex.Key.ToString()).ToArray()) + ") the number it arrived with");
 		ProtocolProfile profile = ProtocolProfile.Create(Conf.ClientProfileId, Conf.EnableRxTranslation, Conf.EnableTxTranslation);
-		Check(profile.ProfileId == "R187237" && !profile.Rx.Enabled && !profile.Tx.Enabled
-			&& profile.Rx.Resolve(Wire, out applied) == Wire && !applied
-			&& profile.Tx.Resolve(Logical, out applied) == Logical && !applied,
-			"case 15 the per-connection ProtocolProfile a real client gets today is pure passthrough in both directions");
+		Check(profile.ProfileId == "R187237" && profile.Rx.Enabled && profile.Tx.Enabled
+			&& profile.Rx.Count == AuthorizationArgs.ApprovedRx.Count && profile.Tx.Count == AuthorizationArgs.ApprovedTx.Count
+			&& profile.Rx.Resolve(Wire, out applied) == Logical && applied
+			&& AuthorizationArgs.ApprovedTx.All(p => profile.Tx.Resolve(p.Key, out applied) == p.Value && applied),
+			"case 15 the per-connection ProtocolProfile a real client gets today is the authorized one: both gates open, "
+				+ profile.Rx.Count + " RX and " + profile.Tx.Count + " TX pairs, 1761->" + Logical + " inbound and every approved TX pair outbound");
+		Check(AuthorizationArgs.ExcludedRx.All(ex => profile.Rx.Resolve(ex.Key, out applied) == ex.Key && !applied)
+			&& AuthorizationArgs.ExcludedTx.All(ex => profile.Tx.Resolve(ex.Key, out applied) == ex.Key && !applied),
+			"case 15 that same profile translates nothing the owner excluded, in either direction");
 	}
 
 	/// <summary>Case 10: nothing here implies, requires or alters a TX mapping.</summary>
 	private static void SectionC()
 	{
-		Console.WriteLine("--- C: the proposal is RX-only (case 10) ---");
+		Console.WriteLine("--- C: the mapping is RX-only (case 10) ---");
 
 		bool applied;
+		string shippedTxBefore = AuthorizationArgs.Text(R187237OpcodeTable.ApprovedTxEntries);
+		bool txGateBefore = Conf.EnableTxTranslation;
 		OpcodeTxResolver tx = OpcodeTxResolver.FromManifest(Conf.EnableTxTranslation);
-		Check(tx.Count == 0 && !tx.Enabled && tx.Resolve(Logical, out applied) == Logical && !applied,
-			"case 10 the shipped TX resolver holds nothing and returns the server's own 1129 untouched");
+		Check(tx.Enabled && tx.Count == AuthorizationArgs.ApprovedTx.Count
+			&& tx.Resolve(Logical, out applied) == Logical && !applied
+			&& !AuthorizationArgs.ApprovedTx.Any(p => p.Key == Logical || p.Value == Wire),
+			"case 10 the shipped TX resolver holds exactly the authorized " + tx.Count + " pairs and still returns the server's own 1129 untouched");
 		Check(LoginPathRegister.All.Count(d => d.Direction == ProtocolDirection.Tx && (d.RawWire == Wire || d.Logical == Logical)) == 0,
 			"case 10 no register TX descriptor is about wire 1761 or logical 1129, so this proposal has no TX half to leak into");
 
@@ -302,8 +393,11 @@ internal static class LiveMsgActivationPacketAcceptance
 			&& r.Rx.Resolve(Wire, out applied) == Logical && applied,
 			"case 10 a fully-gated RX activation yields an RX resolver and no TX resolver at all");
 		Check(r.Verdict.Set.Direction == ProtocolDirection.Rx && r.Tx == null
-			&& R187237OpcodeTable.ApprovedTxEntries.Count == 0 && Conf.EnableTxTranslation == false,
-			"case 10 the shipped TX approval list and TX gate are unchanged by that construction");
+			&& AuthorizationArgs.Text(R187237OpcodeTable.ApprovedTxEntries) == shippedTxBefore
+			&& Conf.EnableTxTranslation == txGateBefore
+			&& AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedTxEntries, AuthorizationArgs.ApprovedTx),
+			"case 10 the shipped TX approval list [" + shippedTxBefore + "] and TX gate (" + txGateBefore
+				+ ") are unchanged by that construction, and still exactly the authorized set");
 	}
 
 	/// <summary>Cases 11, 12, 13, 14: evidence, whole-set veto, chain, and the name-match bar.</summary>
@@ -320,19 +414,22 @@ internal static class LiveMsgActivationPacketAcceptance
 		Check(liveDecision.Status == AdmissionStatus.Admitted && liveDecision.EvidenceStatus == AdmissionStatus.Admitted,
 			"case 11 the shipped LIVE_MSG descriptor is admitted by the catalog on its own evidence, body and collision facts");
 
-		// case 11a — admitted but unpermitted and unauthorized: exactly the state Increment 10 is in now.
+		// case 11a — admitted, and since Increment 24 permitted by the owner's predicate, but still not
+		// authorized by an operator bound to this snapshot: the permission gap is gone, the authorization
+		// gap was never the mapping's to close.
 		ActivationCandidateSet gatedSet = Set(ProtocolDirection.Rx, new[] { live });
 		ActivationFactoryResult gated = ActivationFactory.Activate(gatedSet, Ledger(ProtocolDirection.Rx, new[] { live }), null);
 		Check(!gated.ResolverConstructed && gated.Rx == null && gated.Tx == null,
 			"case 11 the real factory returns no resolver for the LIVE_MSG proposal (rejection cannot be partially applied)");
-		Check(gated.HasCategory(ActivationFindingCategory.Permission)
-			&& HasCode(gated.Findings, ActivationFactory.PermissionRequired),
-			"case 11 the factory reports the missing per-member ActivationPermission on LIVE_MSG");
+		Check(live.ActivationPermission == AuthorizationArgs.Contains(AuthorizationArgs.ApprovedRx, Wire, Logical)
+			&& !gated.HasCategory(ActivationFindingCategory.Permission)
+			&& !HasCode(gated.Findings, ActivationFactory.PermissionRequired),
+			"case 11 the factory reports no permission gap on LIVE_MSG, because the owner's authorization is what its descriptor's permission flag now reads [" + live.ActivationPermission + "]");
 		Check(gated.HasCategory(ActivationFindingCategory.Authorization)
 			&& HasCode(gated.Findings, ActivationFactory.AuthorizationRequired),
 			"case 11 the factory reports the missing operator authorization bound to this exact snapshot");
 		Check(!gated.HasCategory(ActivationFindingCategory.Evidence) && !gated.HasCategory(ActivationFindingCategory.Domain),
-			"case 11 nothing else is wrong with LIVE_MSG: evidence and domain pass, so permission and authorization are the only gaps");
+			"case 11 nothing else is wrong with LIVE_MSG: evidence and domain pass, so an operator authorization is the only gap left");
 		Check(gated.Verdict.Accepted && gated.Verdict.ApprovedPairs.SequenceEqual(gatedSet.ResolverPairs),
 			"case 11 the whole-set veto accepts this single-member proposal — acceptance alone activates nothing");
 
@@ -460,11 +557,18 @@ internal static class LiveMsgActivationPacketAcceptance
 		Check(clauses == named && clauses == 11 && Regex.Matches(guard, @"\bwire\s*!=").Count == 0,
 			string.Format("case 08 the guard is {0} clauses, every one of them on the resolved value and none on the raw wire", clauses));
 
-		// case 08 — with the proposed mapping active, the keepalive reaches the dispatcher.
+		// case 08 — with the mapping active, the keepalive reaches the dispatcher. First the throwaway
+		// one-member proof, then the claim Increment 24 made possible: the SHIPPED lists do it.
 		OpcodeRxResolver temp = new OpcodeRxResolver(true, new[] { P(Wire, Logical) });
 		ushort wouldBe = temp.Resolve(Wire, out applied);
 		Check(wouldBe == Logical && applied && allow.Contains(Logical),
-			string.Format("case 08 under the proposed one-member mapping, raw 1761 resolves to {0} and the shipped guard admits it pre-login", Logical));
+			string.Format("case 08 under a one-member mapping, raw 1761 resolves to {0} and the shipped guard admits it pre-login", Logical));
+		OpcodeRxResolver armed = OpcodeRxResolver.FromManifest(Conf.EnableRxTranslation);
+		ushort shippedBasis = armed.Resolve(Wire, out applied);
+		Check(shippedBasis == Logical && applied && allow.Contains(shippedBasis),
+			string.Format("case 08 on the shipped lists and the shipped gate, raw 1761 already resolves to {0} and the guard admits that value pre-login", Logical));
+		Check(Enum.IsDefined(typeof(Opcodes), (int)shippedBasis) && !Enum.IsDefined(typeof(Opcodes), (int)Wire),
+			"case 08 the value the guard sees is a member of this server's own enum while the raw wire is not, which is what makes the resolved basis the only one a dispatch case can be written against");
 		Check((ushort)Opcodes.eServer_LIVE_MSG == 1129,
 			"case 08 the admitted value is the enum the LIVE_MSG dispatch case is written against");
 		// Two sequential switches sit on the same value; only the second is the dispatcher. Indentation
@@ -496,12 +600,14 @@ internal static class LiveMsgActivationPacketAcceptance
 
 		// PART 2.5 — why "just add 1761 to the pre-login filter" is not a fix, stated as a regression.
 		Check(!allow.Contains(Wire),
-			"case 15 / 2.5 raw 1761 is NOT in the shipped guard, which is why today's R187237 keepalive is dropped before dispatch");
+			"case 15 / 2.5 raw 1761 is NOT in the shipped guard, which is why the keepalive is admitted only through translation and never by its raw number");
 		Check(Enum.IsDefined(typeof(Opcodes), (int)Wire) == false,
 			string.Format("case 15 / 2.5 {0} is not a value of this server's Opcodes enum at all, so admitting it pre-login feeds the dispatcher a number with no case", Wire));
-		OpcodeRxResolver shipped = OpcodeRxResolver.FromManifest(false);
-		Check(!allow.Contains(shipped.Resolve(Wire, out applied)),
-			"case 15 with the shipped gate closed the resolved value stays 1761 and the guard rejects it — the current defect, pinned so a silent change is visible");
+		OpcodeRxResolver gateClosed = OpcodeRxResolver.FromManifest(false);
+		OpcodeRxResolver gateOpen = OpcodeRxResolver.FromManifest(true);
+		Check(!allow.Contains(gateClosed.Resolve(Wire, out applied)) && allow.Contains(gateOpen.Resolve(Wire, out applied))
+			&& Conf.EnableRxTranslation == AuthorizationArgs.RxGate,
+			"case 15 the guard's verdict on 1761 turns on the gate alone: closed it stays 1761 and is rejected (the defect Increment 10 described), open — the authorized state — it becomes 1129 and is admitted");
 
 		string defaultBranch = defaultAt > 0 ? dispatch.Substring(defaultAt) : dispatch;
 		int logOutAt = defaultBranch.IndexOf("case Opcodes.eServer_LOG_OUT_REQ:", StringComparison.Ordinal);
@@ -520,13 +626,13 @@ internal static class LiveMsgActivationPacketAcceptance
 			&& !block.Contains("DDOS_Filter") && !block.Contains("Disconnect") && !block.Contains("SendAsync"),
 			"case 15 / 2.5 the guard's only action on a rejected pre-login frame is a warning naming the resolved value and a return");
 		Check(!block.Contains("ProtocolDump"),
-			"case 15 / 2.5 the rejection happens after the capture call, so the dropped keepalive is already recorded with mapping_applied=false");
+			"case 15 / 2.5 the rejection happens after the capture call, so any frame the guard does drop is already recorded, with mapping_applied=false only for a raw nothing translated");
 	}
 
-	/// <summary>Case 11/15 dormancy: the production tree still contains no path from a socket to these gates.</summary>
+	/// <summary>Case 11/15: what the shipped tree still does not do, and what the authorization armed.</summary>
 	private static void SectionF()
 	{
-		Console.WriteLine("--- F: dormancy of the shipped tree (no production call site, no opened gate) ---");
+		Console.WriteLine("--- F: the gated path is still unwired; the shipped lists and gates are the authorized ones ---");
 
 		List<string> callers = new List<string>();
 		foreach (string file in Directory.GetFiles(Path.Combine(_repoRoot, "AgentServer"), "*.cs", SearchOption.AllDirectories))
@@ -552,26 +658,54 @@ internal static class LiveMsgActivationPacketAcceptance
 		string manifest = Source(ManifestSource);
 		string rxLine = manifest.Split('\n').First(l => l.Contains("ApprovedRxEntries ="));
 		string txLine = manifest.Split('\n').First(l => l.Contains("ApprovedTxEntries ="));
-		Check(rxLine.Contains("new List<KeyValuePair<ushort, ushort>>().AsReadOnly()")
-			&& txLine.Contains("new List<KeyValuePair<ushort, ushort>>().AsReadOnly()"),
-			"dormancy: both shipped approval lists are still literal empty constructions in " + ManifestSource);
+		string rxLiterals = PairLiteralText(rxLine);
+		string txLiterals = PairLiteralText(txLine);
+		Check(string.Equals(rxLiterals, AuthorizationArgs.Text(AuthorizationArgs.ApprovedRx), StringComparison.Ordinal)
+			&& string.Equals(txLiterals, AuthorizationArgs.Text(AuthorizationArgs.ApprovedTx), StringComparison.Ordinal)
+			&& !rxLine.Contains("new List<KeyValuePair<ushort, ushort>>().AsReadOnly()")
+			&& !txLine.Contains("new List<KeyValuePair<ushort, ushort>>().AsReadOnly()"),
+			"armed: both shipped approval lists are literal constructions of exactly the authorized pairs in " + ManifestSource
+				+ " [rx: " + rxLiterals + "] [tx: " + txLiterals + "]");
+		Check(!rxLiterals.Split(' ').Any(s => AuthorizationArgs.ExcludedRx.Any(ex => s == ex.Key + "->" + ex.Value || s == ex.Key + "->"))
+			&& !txLiterals.Split(' ').Any(s => AuthorizationArgs.ExcludedTx.Any(ex => s == ex.Key + "->" + ex.Value)),
+			"armed: no section 4 exclusion is written into either shipped approval list as a literal");
 		string factory = Source(FactorySource);
 		Check(factory.Contains("Rx = resolverConstructed ? rx : null") && factory.Contains("Tx = resolverConstructed ? tx : null"),
 			"dormancy: ActivationFactoryResult still nulls both resolvers on rejection");
 
-		// The gates Increment 10 would need, stated as the four separate facts that are all still false.
-		Check(R187237OpcodeTable.ApprovedRxEntries.Count == 0 && Conf.EnableRxTranslation == false
-			&& LoginPathRegister.All.All(d => !d.ActivationPermission)
+		// Increment 10 needed four separate things to be missing before LIVE_MSG could move. Three of them
+		// are now present by the owner's decision; the fourth — a production call site for the gated
+		// factory — is still absent, and that is what keeps activation a shipped-lists decision rather
+		// than a per-connection proposal.
+		Check(AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedRxEntries, AuthorizationArgs.ApprovedRx)
+			&& AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedTxEntries, AuthorizationArgs.ApprovedTx)
+			&& Conf.EnableRxTranslation == AuthorizationArgs.RxGate && Conf.EnableTxTranslation == AuthorizationArgs.TxGate
+			&& Reg(ProtocolDirection.Rx, "eServer_LIVE_MSG").ActivationPermission
+				== AuthorizationArgs.Contains(AuthorizationArgs.ApprovedRx, Wire, Logical)
 			&& !conn.Contains("ActivationFactory"),
-			"dormancy: no approval entry, no open gate, no permission flag and no call site — all four are still missing, so nothing about LIVE_MSG is active");
+			"armed / dormant: the approvals, both gates and the LIVE_MSG permission stand exactly as authorized, and the only"
+				+ " thing still missing is a production call site — activation reaches the wire through Conf plus the shipped lists, never through ActivationFactory");
 	}
 
 	// ------------------------------------------------------------------------------- main
 
 	private static void Main(string[] args)
 	{
+		AuthorizationArgs.Parse(args);
+		if (!AuthorizationArgs.Present)
+		{
+			Console.WriteLine("Task 13 Increment 10 — LIVE_MSG (R187237 wire 1761 -> logical 1129) activation acceptance");
+			Check(false, AuthorizationArgs.AbsentReason());
+			Console.WriteLine("1 ACCEPTANCE CASE(S) FAILED");
+			Environment.Exit(1);
+			return;
+		}
 		Console.WriteLine("Task 13 Increment 10 — LIVE_MSG (R187237 wire 1761 -> logical 1129) activation acceptance");
-		Console.WriteLine("offline: no client, no server, no socket, no packet on a wire, no gate opened, no file written");
+		Console.WriteLine("offline: no client, no server, no socket, no packet on a wire, no gate opened by this suite, no file written");
+		Console.WriteLine("judged against the owner's authorization: rx " + AuthorizationArgs.Text(AuthorizationArgs.ApprovedRx)
+			+ " / tx " + AuthorizationArgs.Text(AuthorizationArgs.ApprovedTx)
+			+ " / gates rx:" + AuthorizationArgs.RxGate + " tx:" + AuthorizationArgs.TxGate
+			+ " / permitted " + AuthorizationArgs.PermittedText());
 		Console.WriteLine();
 		if (args != null && args.Length > 0 && args[0] == "--selfcheck-baseline")
 		{
@@ -597,8 +731,9 @@ internal static class LiveMsgActivationPacketAcceptance
 		Console.WriteLine(_failed == 0
 			? string.Format("INCREMENT 10 LIVE_MSG ACTIVATION ACCEPTANCE PASSED ({0} checks)", _checks)
 			: string.Format("INCREMENT 10 LIVE_MSG ACTIVATION ACCEPTANCE FAILED: {0} of {1} checks", _failed, _checks));
-		Console.WriteLine("NOTE: synthetic verification only. It proves the gates behave as specified and that nothing shipped is");
-		Console.WriteLine("      active; it does not prove R187237 client compatibility, which needs an authorized live client test.");
+		Console.WriteLine("NOTE: synthetic verification only. It proves the gates behave as specified and that the shipped tree is");
+		Console.WriteLine("      armed with exactly the authorized set and nothing else; it does not prove R187237 client");
+		Console.WriteLine("      compatibility, which needs an authorized live client test.");
 		Environment.Exit(_failed == 0 ? 0 : 1);
 	}
 }

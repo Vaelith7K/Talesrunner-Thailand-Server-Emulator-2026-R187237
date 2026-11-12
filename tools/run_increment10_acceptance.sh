@@ -12,11 +12,11 @@
 # enum. That is the only honest way to test a guard that lives behind a socket: the assertion fails
 # if the guard changes, and nothing here needs a listening port.
 #
-# The suite writes no file and changes no state. It builds translating resolvers as local objects to
-# prove the proposed mapping would work; none of them is stored on a profile or reachable from a
-# connection. No client is started, no server is started, no login is attempted, no packet is placed
-# on a wire, no real capture is read or produced, no translation gate is opened, no approval entry is
-# added and no activation permission is granted.
+# The suite writes no file and changes no state. Since Task 13 Increment 24 the shipped tree is ARMED
+# with the owner's authorized set, so the suite no longer proves dormancy: it proves the shipped state
+# equals that authorization and that nothing excluded by name moved. Translating resolvers are built as
+# local objects to show what a mapping would do; none of them is stored on a profile or reachable from a
+# connection, and the authorization itself is handed to the probe as flags rather than copied into it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 CSC="/c/Program Files (x86)/Microsoft Visual Studio/18/BuildTools/MSBuild/Current/Bin/Roslyn/csc.exe"
@@ -43,5 +43,8 @@ fi
   AgentServer/AgentServer.Structuring.Opcode/OpcodeTxResolver.cs \
   AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs \
   AgentServer/AgentServer.Structuring.Opcode/ProtocolProfile.cs \
+  tools/tests/AuthorizationArgs.cs \
   tools/tests/LiveMsgActivationPacketAcceptance.cs
-"$OUT"
+# Increment 24: the probe judges the shipped tree against the owner's authorization, and the
+# authorization is handed to it rather than copied into it. Absent flags fail the run closed.
+"$OUT" $(node tools/approved_activation_set.js --flags)

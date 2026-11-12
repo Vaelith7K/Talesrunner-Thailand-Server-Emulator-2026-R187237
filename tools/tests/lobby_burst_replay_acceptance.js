@@ -16,7 +16,9 @@
 //      the same six pairs the tool declares);
 //   C  every derived column — manifest join, enum aliases, case labels, outcomes, the pre-login
 //      chain, the handler names and the reply opcodes — is recomputed here and must match;
-//   D  the shipped tree is still dormant, and the tool only ever writes the path it is handed;
+//   D  the shipped tree is the tree the authorization says it is — both lists, both gates, the
+//      descriptor permissions, and the header restating what was measured — and the tool only ever
+//      writes the path it is handed;
 //   E  the artifact is reproducible, byte-identical to a fresh run, and the three instrument defects
 //      fixed in this increment stay fixed (fall-through attribution, per-class serializer opcode, and
 //      the carry-over claim about 858->653).
@@ -53,7 +55,6 @@ const ENUM_CS = 'AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs';
 const DISPATCH = 'AgentServer/AgentServer.Network.Connection/ClientConnection.cs';
 const REGISTER = 'AgentServer/AgentServer.Structuring.Opcode/LoginPathRegister.cs';
 const SEND_DIR = 'AgentServer/AgentServer.Packet.Send';
-const EMPTY_INITIALIZER = 'new List<KeyValuePair<ushort, ushort>>().AsReadOnly()';
 const REJECT_GE = 8192;
 
 const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8').replace(/\r\n/g, '\n');
@@ -220,11 +221,11 @@ const rows = dataLines.slice(1).map(l => {
 // =========================================================== A — the burst is the capture's
 
 console.log('--- A: the register is keyed to the committed capture, not to a remembered list');
-check('A01 15 rows x 22 columns with the documented header', () => {
-	assert.strictEqual(header.length, 22, `header has ${header.length} columns`);
+check('A01 15 rows x 23 columns with the documented header', () => {
+	assert.strictEqual(header.length, 23, `header has ${header.length} columns`);
 	assert.deepStrictEqual(header, ['raw_wire', 'capture_rows', 'distinct_src_bytes', 'capture_sources',
 		'client_csv_name', 'manifest_pair', 'manifest_name', 'prelogin_allow_today', 'today_enum_at_raw',
-		'today_cased', 'today_handler', 'today_outcome', 'candidate_rx', 'candidate_purpose',
+		'today_rx_basis', 'today_cased', 'today_handler', 'today_outcome', 'candidate_rx', 'candidate_purpose',
 		'after_rx_logical', 'after_rx_cased', 'after_rx_handler', 'prelogin_allow_after_rx',
 		'after_rx_outcome', 'reply_walk', 'reply_packets', 'reason_codes']);
 	assert.strictEqual(rows.length, sentByWire.size, 'row count must equal the distinct C->S wires');
@@ -305,13 +306,30 @@ check('C01 manifest_pair / manifest_name re-derived from the 735-entry table', (
 			`wire ${r.raw_wire} manifest name`);
 	}
 });
-check('C02 today_enum_at_raw / today_cased re-derived from the enum and the case labels', () => {
+// The number the shipped dispatcher really judges each observed wire on, derived here rather than read
+// back from the artifact: the gate and the approval list are two files, and a column that says "today"
+// has to follow whichever of them the shipped resolve consults.
+const shippedRxGate = (() => {
+	const m = /public static bool EnableRxTranslation = (true|false);/.exec(read('AgentServer/AgentServer/Conf.cs'));
+	assert.ok(m, 'no EnableRxTranslation declaration in Conf.cs, so no row can be judged on a basis');
+	return m[1] === 'true';
+})();
+const rxDeclaration = /ApprovedRxEntries = ([^;]*);/.exec(fs.readFileSync(TABLE, 'utf8').replace(/\r\n/g, '\n'));
+assert.ok(rxDeclaration, 'no ApprovedRxEntries declaration in the shipped table, so no row can be judged on a basis');
+const shippedRxByRaw = new Map([...rxDeclaration[1].matchAll(
+	/KeyValuePair<\s*ushort,\s*ushort\s*>\s*\(\s*(\d+)\s*,\s*(\d+)\s*\)/g)]
+	.map(m => [Number(m[1]), Number(m[2])]));
+const basisOf = w => (shippedRxGate && shippedRxByRaw.has(w) ? shippedRxByRaw.get(w) : w);
+
+check('C02 today_enum_at_raw / today_rx_basis / today_cased re-derived from the enum and the case labels', () => {
 	for (const r of rows) {
 		const w = Number(r.raw_wire);
 		const names = aliasesOf(w);
 		assert.strictEqual(r.today_enum_at_raw, names.length ? names.join('|') : 'NOT_AN_ENUM_VALUE',
 			`wire ${w} enum aliases`);
-		const cased = names.filter(n => casedNames.has(n));
+		assert.strictEqual(r.today_rx_basis, basisOf(w) === w ? 'RAW' : `APPROVED_RX(->${basisOf(w)})`,
+			`wire ${w} today_rx_basis`);
+		const cased = aliasesOf(basisOf(w)).filter(n => casedNames.has(n));
 		assert.strictEqual(r.today_cased, cased.length ? 'YES' : 'NO', `wire ${w} today_cased`);
 		assert.strictEqual(r.after_rx_logical, String(r.candidate_rx === 'NONE' ? w
 			: Number(r.candidate_rx.split('->')[1])), `wire ${w} after_rx_logical`);
@@ -321,16 +339,25 @@ check('C02 today_enum_at_raw / today_cased re-derived from the enum and the case
 	}
 });
 check('C03 today_outcome / after_rx_outcome follow from the manifest join and the labels', () => {
-	const count = { ANSWERED_TODAY_IDENTITY: 0, MISDISPATCH_TODAY: 0, IGNORED_TODAY: 0 };
+	const count = { ANSWERED_TODAY_IDENTITY: 0, APPROVED_RX_TODAY: 0, APPROVED_RX_NOT_CASED_TODAY: 0, MISDISPATCH_TODAY: 0, IGNORED_TODAY: 0 };
 	for (const r of rows) {
 		const w = Number(r.raw_wire);
-		const names = aliasesOf(w).filter(n => casedNames.has(n));
+		const approved = shippedRxGate && shippedRxByRaw.has(w);
+		const names = aliasesOf(basisOf(w)).filter(n => casedNames.has(n));
 		const e = manifestAtRaw.get(w) || [];
-		const today = names.length
-			? (e.length && e.every(x => x.raw === x.logical) ? 'ANSWERED_TODAY_IDENTITY' : 'MISDISPATCH_TODAY')
-			: 'IGNORED_TODAY';
+		const today = approved
+			? (names.length ? 'APPROVED_RX_TODAY' : 'APPROVED_RX_NOT_CASED_TODAY')
+			: names.length
+				? (e.length && e.every(x => x.raw === x.logical) ? 'ANSWERED_TODAY_IDENTITY' : 'MISDISPATCH_TODAY')
+				: 'IGNORED_TODAY';
 		assert.strictEqual(r.today_outcome, today, `wire ${w} today_outcome`);
 		count[today]++;
+		if (approved) {
+			assert.ok(r.reason_codes.includes('APPROVED_RX_TODAY') === (today === 'APPROVED_RX_TODAY'),
+				`wire ${w} approved row carries MISDISPATCH_TODAY, which is a claim about an unapproved arrival`);
+			assert.ok(!r.reason_codes.includes('MISDISPATCH_TODAY') || today !== 'APPROVED_RX_TODAY',
+				`wire ${w} reaches its approved handler yet is still called a misdispatch`);
+		}
 		const cand = r.candidate_rx !== 'NONE';
 		const after = !cand
 			? (today === 'MISDISPATCH_TODAY' ? 'UNCHANGED_MISDISPATCH_TODAY'
@@ -338,14 +365,20 @@ check('C03 today_outcome / after_rx_outcome follow from the manifest join and th
 			: (r.after_rx_cased === 'YES' ? 'REACHES_CASED_HANDLER' : 'STILL_IGNORED_AFTER_RX');
 		assert.strictEqual(r.after_rx_outcome, after, `wire ${w} after_rx_outcome`);
 	}
-	assert.deepStrictEqual(count, { ANSWERED_TODAY_IDENTITY: 5, MISDISPATCH_TODAY: 2, IGNORED_TODAY: 8 });
+	assert.deepStrictEqual(count, { ANSWERED_TODAY_IDENTITY: 5, APPROVED_RX_TODAY: 4, APPROVED_RX_NOT_CASED_TODAY: 0, MISDISPATCH_TODAY: 2, IGNORED_TODAY: 4 });
+	for (const [raw, logical] of shippedRxByRaw) {
+		if (!sentByWire.has(raw)) continue;
+		const r = rows.find(x => Number(x.raw_wire) === raw);
+		assert.strictEqual(r.today_rx_basis, `APPROVED_RX(->${logical})`,
+			`approved raw ${raw} is in the burst but its row is judged on the raw basis`);
+	}
 	const acct = commentLines.find(l => l.startsWith('# Accounting:'));
-	assert.ok(acct && acct.includes(`${count.ANSWERED_TODAY_IDENTITY} answered-today(identity) + ${count.MISDISPATCH_TODAY} misdispatch + ${count.IGNORED_TODAY} ignored = 15`),
+	assert.ok(acct && acct.includes(`${count.ANSWERED_TODAY_IDENTITY} answered-today(identity) + ${count.APPROVED_RX_TODAY} answered-through-an-approved-pair + ${count.MISDISPATCH_TODAY} misdispatch + ${count.IGNORED_TODAY} ignored = 15`),
 		`the header accounting line must restate these counts, found: ${acct}`);
 });
 check('C04 the pre-login chain is judged on the resolved number, alias-aware, both sides', () => {
 	for (const r of rows) {
-		for (const [col, value] of [['prelogin_allow_today', Number(r.raw_wire)], ['prelogin_allow_after_rx', Number(r.after_rx_logical)]]) {
+		for (const [col, value] of [['prelogin_allow_today', basisOf(Number(r.raw_wire))], ['prelogin_allow_after_rx', Number(r.after_rx_logical)]]) {
 			const allowed = aliasesOf(value).some(n => preloginAllowed.has(n));
 			assert.strictEqual(r[col], allowed ? 'YES' : 'NO', `wire ${r.raw_wire} ${col}`);
 		}
@@ -354,7 +387,7 @@ check('C04 the pre-login chain is judged on the resolved number, alias-aware, bo
 check('C05 every handler named by the register is a real method called from that case body', () => {
 	const claimed = [];
 	for (const r of rows) {
-		for (const [col, names] of [['today_handler', aliasesOf(Number(r.raw_wire)).filter(n => casedNames.has(n))],
+		for (const [col, names] of [['today_handler', aliasesOf(basisOf(Number(r.raw_wire))).filter(n => casedNames.has(n))],
 			['after_rx_handler', aliasesOf(Number(r.after_rx_logical)).filter(n => casedNames.has(n))]]) {
 			if (r[col] === 'none') { assert.strictEqual(names.length, 0, `wire ${r.raw_wire} ${col} names a handler for an uncased wire`); continue; }
 			const tokens = r[col].split('|');
@@ -467,26 +500,46 @@ check('C09 the candidate-vs-manifest reason codes agree with the manifest join',
 	assert.ok(unresolved.includes('858->653'), `the header must name the claim the manifest cannot produce, found: ${unresolved}`);
 });
 
-// =========================================================== D — dormancy
+// =========================================================== D — the shipped state
 
-console.log('--- D: the tree the register describes is still dormant, and the tool cannot change that');
-check('D01 both shipped approval lists are empty and the header says so', () => {
-	const table = read('AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs');
-	for (const name of ['ApprovedRxEntries', 'ApprovedTxEntries']) {
-		assert.ok(table.includes(`${name} = ${EMPTY_INITIALIZER};`), `${name} is no longer empty`);
+console.log('--- D: the tree the register describes is the tree the owner authorized, and the tool cannot change that');
+// Increment 22 wrote this section while the build was dormant, so emptiness was the proof. The same
+// guard now has to be read against the owner's decision, and that decision lives in exactly one file:
+// comparing the tree with numbers typed in here would be a tautology, so the expected state is imported.
+const authorization = require('../approved_activation_set.js');
+const shippedState = authorization.readStateIn(ROOT);
+check('D01 the shipped approval lists are the authorized sets and the header restates them', () => {
+	assert.ok(authorization.sameSet(shippedState.rxPairs, authorization.APPROVED_RX),
+		`ApprovedRxEntries is ${shippedState.rxPairs.map(p => `${p.key}->${p.value}`).join(' ')}, not the authorized set`);
+	assert.ok(authorization.sameSet(shippedState.txPairs, authorization.APPROVED_TX),
+		`ApprovedTxEntries is ${shippedState.txPairs.map(p => `${p.key}->${p.value}`).join(' ')}, not the authorized set`);
+	const stateLine = commentLines.filter(l => /Approved(Rx|Tx)Entries=/.test(l)).join(' ');
+	assert.ok(stateLine.includes(`ApprovedRxEntries=${authorization.APPROVED_RX.length} pair(s)`),
+		`the header must state the RX count it measured, found: ${stateLine}`);
+	assert.ok(stateLine.includes(`ApprovedTxEntries=${authorization.APPROVED_TX.length} pair(s)`),
+		'the header must state the TX count it measured');
+	// A bare count can be dressed up; the line has to name the pairs it counted.
+	for (const p of authorization.APPROVED_RX) {
+		assert.ok(stateLine.includes(`${p.key}->${p.value}`), `the header omits the approved pair ${p.key}->${p.value}`);
 	}
-	assert.ok(commentLines.some(l => l.includes('ApprovedRxEntries=0 pair(s), ApprovedTxEntries=0 pair(s)')),
-		'the header must state the shipped dormancy it measured');
 });
-check('D02 both translation gates are false and no descriptor asks for permission', () => {
+check('D02 both gates are the authorized way round, the permission set is the authorized one and the profile is R187237', () => {
 	const conf = read('AgentServer/AgentServer/Conf.cs');
-	assert.ok(/public static bool EnableRxTranslation = false;/.test(conf));
-	assert.ok(/public static bool EnableTxTranslation = false;/.test(conf));
+	assert.ok(conf.includes(`public static bool EnableRxTranslation = ${authorization.GATES.rx};`),
+		`Conf.EnableRxTranslation is not the authorized ${authorization.GATES.rx}`);
+	assert.ok(conf.includes(`public static bool EnableTxTranslation = ${authorization.GATES.tx};`),
+		`Conf.EnableTxTranslation is not the authorized ${authorization.GATES.tx}`);
 	const register = read(REGISTER);
-	const permissions = [...register.matchAll(/activationPermission:\s*(true|false)/g)].map(m => m[1]);
-	assert.ok(permissions.length >= 2, `the register hands activationPermission explicitly only ${permissions.length} time(s)`);
-	assert.ok(permissions.every(p => p === 'false'),
-		`a register descriptor asks for activation permission: ${permissions.filter(p => p === 'true').length} true(s)`);
+	const permitted = authorization.parsePermitted(register);
+	assert.ok(permitted.present, 'the register no longer derives activationPermission from IsOwnerApproved');
+	const want = authorization.PERMITTED_DESCRIPTORS.map(d => `${d.direction}:${d.raw}:${d.logical}`).sort();
+	const got = [...permitted.rx.map(p => `Rx:${p.raw}:${p.logical}`), ...permitted.tx.map(p => `Tx:${p.raw}:${p.logical}`)].sort();
+	assert.deepStrictEqual(got, want, `the descriptors holding activation permission are ${got.join(' ')}, not the authorized set`);
+	// The gate the register is judged on has to be the gate the header says it is, or today_rx_basis
+	// describes a build that is not the one this artifact was generated from.
+	const gateLine = commentLines.filter(l => /EnableRxTranslation=/.test(l)).join(' ');
+	assert.ok(gateLine.includes(`EnableRxTranslation=${String(authorization.GATES.rx).toLowerCase()}`),
+		`the header does not restate the RX gate it read, found: ${gateLine}`);
 	assert.ok(/ClientProfileId = "R187237"/.test(conf), 'the shipped profile is no longer R187237');
 });
 check('D03 the tool writes only the path it is handed', () => {
@@ -545,7 +598,7 @@ check('E06 the header keeps the caveats that stop this artifact being read as cl
 		'a real handler executed for a packet the client did not ask for']) {
 		assert.ok(prose.includes(claim), `the header no longer carries "${claim}"`);
 	}
-	assert.strictEqual(commentLines.length, 41, `the header has ${commentLines.length} comment lines`);
+	assert.strictEqual(commentLines.length, 43, `the header has ${commentLines.length} comment lines`);
 	measure(`E06 console of the run under test: ${run2.split('\n').slice(1).join(' / ').trim()}`);
 });
 

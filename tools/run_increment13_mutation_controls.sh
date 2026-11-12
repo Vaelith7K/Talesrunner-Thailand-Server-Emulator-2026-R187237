@@ -24,13 +24,21 @@
 # no parameter was added. That is the other half of Section L's L08: the suite proves the register is not
 # using the name-keyed rule, and this proves the rule really is what holds the column still.
 #
+# Increment 24 inserts shipped_rx_basis at column 24, between the permission column and the depth-2 frame, so
+# every range below shifts one column right; D-range comment names them in one place again. Its own control is
+# the inverse of the depth-3 pinning argument: widen the shipped approval list by one hazard wire and require
+# that single basis cell to move while the depth-2 columns byte for byte do not.
+#
 # The repository is never modified: mutations land only in the mirror, every mutated file is restored from
 # its own pristine copy after its control, and all source files are re-hashed at the end; a drifted hash
 # fails the run.
 #
 # Nothing here starts a client or a server, opens a socket, sends a packet, performs a login, reads or
-# produces a real capture, touches a database, opens a translation gate, adds an approval entry or grants an
-# activation permission. The mirror is throwaway text; the shipped tree stays exactly as it is.
+# produces a real capture, or touches a database. It does open gates, widen approval lists and grant
+# descriptor permissions - in the mirror and nowhere else. Since Increment 24 those are the mutations that
+# matter, because the shipped state is the authorized one and the only question left is whether the register
+# and the suite notice a pair that stepped outside it. The shipped tree stays exactly as it is, and the
+# hash guard below is what says so.
 #
 # Usage: bash tools/run_increment13_mutation_controls.sh   (from project root; Git Bash)
 set -uo pipefail
@@ -52,16 +60,20 @@ CONF=AgentServer/AgentServer/Conf.cs
 MANIFEST="$OP/R187237OpcodeTable.cs"
 ENUM="$OP/Opcodes.cs"
 SUITE=tools/tests/MisdispatchHazardAcceptance.cs
+AUTHOR=tools/approved_activation_set.js
+ARGFILE=tools/tests/AuthorizationArgs.cs
 TSV=reports/Task12/Task13/Task13_Increment13_MisdispatchHazardRegister.tsv
 GEN=tools/gen_misdispatch_hazard_register.js
 
 # Compiled: the shipped code whose numbers the register's arithmetic rests on. Text-only: what only a live
 # connection can show, read as source by both the generator and the suite — including the four *Handle files
 # below, which are the depth-2 and depth-3 authorities the controls mutate, so their hashes are guarded
-# against drift like every other input.
-COMPILED=("$CONF" "$ENUM" "$OP/OpcodeRxResolver.cs" "$OP/OpcodeTxResolver.cs" "$MANIFEST" "$OP/ProtocolProfile.cs")
+# against drift like every other input. Since Increment 24 the suite asks what the owner authorized, so the
+# flags it refuses to run without come from the one module that holds that decision, and the generator reads
+# the same module to fill shipped_rx_basis; both therefore have to exist inside the mirror.
+COMPILED=("$CONF" "$ENUM" "$OP/OpcodeRxResolver.cs" "$OP/OpcodeTxResolver.cs" "$MANIFEST" "$OP/ProtocolProfile.cs" "$ARGFILE")
 TEXT_ONLY=("$CONN" "$ACKSHIM" "$LOBBYSHIM" "$REGISTER" "$SHOPH" "$CSHOPH" "$GROOMH" "$COUPLEH")
-ALL=("${COMPILED[@]}" "${TEXT_ONLY[@]}" "$SUITE" "$TSV" "$GEN")
+ALL=("${COMPILED[@]}" "${TEXT_ONLY[@]}" "$SUITE" "$AUTHOR" "$TSV" "$GEN")
 
 rm -rf "$WORK"
 mkdir -p "$REPO/tools/tests" "$REPO/reports/Task12/Task13" "$REPO/bin"
@@ -70,14 +82,22 @@ sha() { sha256sum "$1" | cut -d' ' -f1; }
 cp -a AgentServer "$REPO/AgentServer"
 cp -f "$TSV" "$REPO/$TSV"
 cp -f "$GEN" "$REPO/$GEN"
+cp -f "$AUTHOR" "$REPO/$AUTHOR"
+cp -f "$ARGFILE" "$REPO/$ARGFILE"
 cp -f "$SUITE" "$REPO/$SUITE"
 [ -f bin/settings.ini ] && cp -f bin/settings.ini "$REPO/bin/settings.ini"
+FLAGS="$(cd "$REPO" && node "$AUTHOR" --flags)"
+if [ -z "$FLAGS" ]; then
+  echo "MIRROR REJECTED: the authorization module produced no flags inside the mirror, so every suite run would fail closed for the wrong reason" >&2
+  exit 1
+fi
 
 # The scratch directory is named after this process, and the mirror is still verified before it is trusted:
 # a tree left over from an interrupted or concurrent run would otherwise be mutated and read as if it were
 # the shipped code, and a baseline that goes green for the wrong reason is worse than one that fails.
 if ! cmp -s "$CONN" "$REPO/$CONN" || ! cmp -s "$SUITE" "$REPO/$SUITE" \
    || ! cmp -s "$TSV" "$REPO/$TSV" || ! cmp -s "$GEN" "$REPO/$GEN" \
+   || ! cmp -s "$AUTHOR" "$REPO/$AUTHOR" || ! cmp -s "$ARGFILE" "$REPO/$ARGFILE" \
    || ! cmp -s "$ENUM" "$REPO/$ENUM" || ! cmp -s "$MANIFEST" "$REPO/$MANIFEST"; then
   echo "MIRROR REJECTED: $REPO is not an exact copy of this tree, so no control result read from it is evidence" >&2
   exit 1
@@ -99,7 +119,7 @@ compile () { # <out-exe>
 if ! compile "$WORK/base.exe"; then
   echo "BASE BUILD FAILED"; head -30 "$WORK/base.exe.log"; exit 1
 fi
-if ! (cd "$REPO" && "$WORK/base.exe") > "$WORK/base.run.log" 2>&1; then
+if ! (cd "$REPO" && "$WORK/base.exe" $FLAGS) > "$WORK/base.run.log" 2>&1; then
   echo "BASELINE (unmutated mirror) SHOULD HAVE PASSED"; tail -20 "$WORK/base.run.log"; exit 1
 fi
 echo "baseline mirror: green ($(grep -ac '^PASS' "$WORK/base.run.log") checks)"
@@ -145,7 +165,7 @@ expect_red () { # <label> <sed-program> <target-rel-path> [id-of-the-assertion-t
     restore_mutation "$rel"
     return
   fi
-  (cd "$REPO" && "$WORK/$label.exe") > "$log" 2>&1
+  (cd "$REPO" && "$WORK/$label.exe" $FLAGS) > "$log" 2>&1
   restore_mutation "$rel"
   local n
   n=$(grep -ac '^FAIL' "$log")
@@ -220,14 +240,17 @@ expect_generator_refuses () { # <label> <sed-program> <target-rel-path> <phrase 
   results+=("OK   $label: the generator refused to write (exit $code) and named \"$phrase\"")
 }
 
-# The column ranges of the generated register, named in one place: depth 1 owns 1-23, depth 2 owns 24-31,
-# depth 3 owns 32-39 and reason_codes is 40. Before Increment 20 the depth-2 control compared 24-32 because
-# reason_codes was then the last column; widening the register past 32 would otherwise have let a depth-3
-# cell satisfy a depth-2 control, which is a weaker claim wearing a stronger label.
+# The column ranges of the generated register, named in one place: depth 1 owns 1-23, Increment 24's
+# shipped_rx_basis is 24, depth 2 owns 25-32, depth 3 owns 33-40 and reason_codes is 41. Before Increment 20
+# the depth-2 control compared 24-32 because reason_codes was then the last column, and Increment 24 pushed
+# every frame one column right by inserting its basis column after activation_permission. A range that ran
+# over into the next depth would let a deeper cell satisfy a shallower control, which is a weaker claim
+# wearing a stronger label - so the ranges move with the file, and only together with it.
 D1_RANGE=1-23
-D2_RANGE=24-31
-D3_RANGE=32-39
-LOW_RANGE=1-31
+BASIS_RANGE=24-24
+D2_RANGE=25-32
+D3_RANGE=33-40
+LOW_RANGE=1-32
 
 cell_lines_differ () { # <column-range> <pristine-tsv> <regenerated-tsv> -> differing cell lines
   diff <(grep -v '^#' "$2" | cut -f"$1") <(grep -v '^#' "$3" | cut -f"$1") | grep -ac '^[<>]'
@@ -383,11 +406,16 @@ expect_red lobby-case-added      's#case \(ushort\)Opcodes\.eServer_CHECK_JUDGEM
 expect_red shim-file-line-drifts '1i // mut: one line added at the top of the ack shim' "$ACKSHIM"
 
 echo
-# --- descriptors and permission: the register must read the shipped literals, not assume them -------
+# --- descriptors and permission: the register must read the shipped state, not assume it -------------
+# Increment 24 inverts three of these. The gate is now open and permission is a predicate rather than a
+# literal, so what a reader must not be able to do is move a pair OUTSIDE the authorization: close a gate the
+# owner opened, name a wire the owner did not approve, or widen the approval list past the four.
 expect_red descriptor-row-dropped  '/Rx\(4, 4, "eServer_LOGIN_FAILED_MISS_MATCH_PROTOCOL_VERSION_ACK"/d' "$REGISTER"
-expect_red permission-granted      's#activationPermission: false#activationPermission: true#' "$REGISTER"
-expect_red rx-gate-opened          's#public static bool EnableRxTranslation = false;#public static bool EnableRxTranslation = true;#' "$CONF"
-expect_red tx-gate-opened          's#public static bool EnableTxTranslation = false;#public static bool EnableTxTranslation = true;#' "$CONF"
+expect_red permission-granted-a-hazard 's#return \(raw == 377 && logical == 815\)#return (raw == 46 \&\& logical == 604) || (raw == 377 \&\& logical == 815)#' "$REGISTER" I09b
+expect_red rx-gate-closed          's#public static bool EnableRxTranslation = true;#public static bool EnableRxTranslation = false;#' "$CONF" J01
+expect_red tx-gate-closed          's#public static bool EnableTxTranslation = true;#public static bool EnableTxTranslation = false;#' "$CONF" J01
+expect_red approval-list-widened   's#new KeyValuePair<ushort, ushort>\(1800, 1203\)#new KeyValuePair<ushort, ushort>(1800, 1203), new KeyValuePair<ushort, ushort>(46, 604)#' "$MANIFEST" E07
+expect_red exclusion-authorized    's#new KeyValuePair<ushort, ushort>\(217, 716\)#new KeyValuePair<ushort, ushort>(1004, 429)#' "$MANIFEST" J03
 
 echo
 # --- a hand-edited register must not survive a run ---------------------------------------------------
@@ -398,6 +426,8 @@ expect_red tsv-header-tally-edited    's#TRUE_LOGICAL_NOT_CASED=53#TRUE_LOGICAL_
 expect_red tsv-header-bodystatus-edited 's#61 PARSES it#62 PARSES it#' "$TSV"
 expect_red tsv-header-arithmetic-edited 's#735 = 101 identity#735 = 102 identity#' "$TSV"
 expect_red tsv-header-coverage-edited 's#0 of them appear#12 of them appear#' "$TSV"
+expect_red tsv-header-basis-edited    's#hazard rows: 0 of them resolve#hazard rows: 7 of them resolve#' "$TSV" A14
+expect_red tsv-basis-cell-edited      's#\t-\tRAW_TO_SWITCH\t#\t-\tRESOLVED_BEFORE_SWITCH\t#' "$TSV" A13
 expect_red tsv-column-header-removed  '/^raw_wire\t/d' "$TSV"
 
 echo
@@ -434,10 +464,16 @@ echo
 expect_register_moves new-colliding-manifest-entry  "s#[ \t]+new Entry\(\"eServer_MOTION_QUICKSLOT_UPDATE_REQ\", 46, 604\)#\t\t\tnew Entry(\"eServer_SYNTHETIC_HAZARD\", 429, 1801),\n\t\t\tnew Entry(\"eServer_MOTION_QUICKSLOT_UPDATE_REQ\", 46, 604)#" "$MANIFEST"
 expect_register_moves case-label-renamed            's#case Opcodes\.eServer_GET_AVATAR_ITEMS_REQ:#case Opcodes.eServer_GET_SERVERSETTING_INFO_ACK:#' "$CONN"
 expect_register_moves guard-name-dropped-register   's# num != \(ushort\)Opcodes\.eServer_LIVE_MSG && ##' "$CONN"
-expect_register_moves permission-flipped-register   's#activationPermission: false#activationPermission: true#' "$REGISTER"
+expect_register_moves permission-widened-register   's#return \(raw == 377 && logical == 815\)#return (raw == 377 \&\& logical == 815) || (raw == 46 \&\& logical == 604)#' "$REGISTER"
 expect_register_moves ack-key-added-register        "s#[ \t]+\{ \(ushort\)Opcodes\.eServer_MESSAGE_GET_FRIEND_ADD_COUNT_REQ,\s*\(ushort\)Opcodes\.eServer_MESSAGE_GET_FRIEND_ADD_COUNT_ACK \},#\t\t\t{ (ushort)Opcodes.eServer_GET_MEMBERSHIPITEM_INFO, (ushort)Opcodes.eServer_GET_MEMBERSHIPITEM_INFO },\n\t\t\t{ (ushort)Opcodes.eServer_MESSAGE_GET_FRIEND_ADD_COUNT_REQ, (ushort)Opcodes.eServer_MESSAGE_GET_FRIEND_ADD_COUNT_ACK },#" "$ACKSHIM"
 expect_register_moves body-delegation-removed       's#^\t\t\t\t\tItemHandle\.Handle_GetAvatarItems\(this, packetReader, b\);#\t\t\t\t\tbreak;#' "$CONN"
 expect_register_moves fallthrough-partner-removed-register 's#^\t\t\t\tcase Opcodes\.eServer_QUICK_JOIN_EX_REQ:#\t\t\t\t// mut: the fall-through partner is gone#' "$CONN"
+# shipped_rx_basis has to be read, not remembered: approving a hazard wire for real must move that one cell
+# and nothing in the frames below it, which is the column's whole claim (the number reaches a handler that
+# was never meant to see it *unless* the shipped list resolves it first).
+expect_moved_but_pinned approval-list-moves-only-the-basis-column \
+  's#new KeyValuePair<ushort, ushort>\(1800, 1203\)#new KeyValuePair<ushort, ushort>(1800, 1203), new KeyValuePair<ushort, ushort>(46, 604)#' \
+  "$MANIFEST" "$BASIS_RANGE" "$D2_RANGE" "the basis column is read from the shipped approval list rather than carried over from the last run"
 
 echo
 # --- the depth-2 columns specifically, and the one case where the generator must write nothing ---------
@@ -466,7 +502,7 @@ expect_depth3_moved d3-further-call-moves-register \
 expect_depth3_moved d3-reader-param-added-moves-frame \
   's#^\t\tprivate static bool TryCreateRoomForQuickJoin\(ClientConnection Client, int roomkindid, byte last\)#\t\tprivate static bool TryCreateRoomForQuickJoin(ClientConnection Client, PacketReader reader, int roomkindid, byte last)#' "$GROOMH"
 expect_moved_but_pinned d3-reader-named-local-does-not-reach-frame 's#Log\.Error\("Invalid RoomKind ID:#MySqlDataReader reader = new MySqlCommand().ExecuteReader(); reader.Read(); Log.Error("Invalid RoomKind ID:#' \
-  "$GROOMH" 38-38 34-34 "the frame rule reads the declared parameter type and not an identifier called reader"
+  "$GROOMH" 39-39 35-35 "the frame rule reads the declared parameter type and not an identifier called reader"
 expect_generator_refuses d3-ambiguous-target-refused   "$DUP3_TARGET" "$GROOMH" "resolves to 2 definitions"
 
 echo
@@ -482,4 +518,4 @@ done
 echo
 printf '%s\n' "${results[@]}"
 for r in "${results[@]}"; do case "$r" in FAIL*) exit 1;; esac; done
-echo "all ${#results[@]} misdispatch-register mutation controls behaved as expected (increments 13, 19 and 20)"
+echo "all ${#results[@]} misdispatch-register mutation controls behaved as expected (increments 13, 19, 20 and 24)"

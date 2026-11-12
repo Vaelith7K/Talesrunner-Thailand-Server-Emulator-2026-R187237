@@ -34,5 +34,8 @@ cp -f packages/NetMsg.dll "$(dirname "$OUT")/NetMsg.dll"
   CommunityAgentServer/CommunityAgentServer.Structuring.Opcode/eCommunityAgentOpcode.cs \
   LoadBalanceServer/LoadBalanceServer.Structuring.Opcode/LBSOpcodes.cs \
   RelayServer/RelayServer.Structuring.Opcode/Opcodes.cs \
+  tools/tests/AuthorizationArgs.cs \
   tools/tests/ProtocolSurfaceAcceptance.cs
-"$OUT"
+# Increment 24: section 8 judges the shipped tree against the owner's authorization, and that
+# authorization is handed to the probe rather than copied into it. Absent flags fail the run closed.
+"$OUT" $(node tools/approved_activation_set.js --flags)

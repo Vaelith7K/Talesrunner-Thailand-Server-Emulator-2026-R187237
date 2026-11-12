@@ -5,10 +5,14 @@ namespace AgentServer.Structuring.Opcode
 	/// <summary>
 	/// Task 12-A.1 (Increment 4) — evidence-backed login/lobby protocol register expressed
 	/// as inert descriptors. Every entry carries an EvidenceRef (source path:line / capture),
-	/// an independently-assessed evidence class, body status and collision status. ALL
-	/// ActivationPermission flags are false: this data is NOT wired into the runtime resolver
-	/// and produces zero active pairs. It exists so the admission catalog can be verified
-	/// offline against real evidence. Classifications are not promoted: a name-only pair stays
+	/// an independently-assessed evidence class, body status and collision status. Since Task 13
+	/// Increment 24 the permission flag is not a constant: every row asks IsOwnerApproved, which
+	/// names exactly the four RX and two TX pairs the owner authorized and answers false for every
+	/// other row, so the unapproved RX 1004->429 and 780->1764, the conflicting RX 2306->2306 and
+	/// the excluded Divination TX 71->914 carry no permission. Permission is per descriptor, is one
+	/// of several conditions the admission catalog checks, and still grants nothing by itself: the
+	/// runtime resolver takes its pairs from R187237OpcodeTable.ApprovedRxEntries /
+	/// ApprovedTxEntries, not from this register. Classifications are not promoted: a name-only pair stays
 	/// NameMatched; the cross-name GAME_OPTION_GET route is SourceVerified (functional), not a
 	/// name match; UDP_STATISTICS is Conflict (no case 2306; functional logout sits at 2045).
 	/// See reports/Task12/Task12_Increment4_Report.md for the full register table.
@@ -23,14 +27,30 @@ namespace AgentServer.Structuring.Opcode
 		public const string Process = "AgentServer";
 		public const string OuterNamespace = "OuterGameProtocol";
 
+		/// <summary>
+		/// Task 13 Increment 24 — the owner's limited Lobby authorization, written as data rather
+		/// than as a flag. Each tuple is one approved pair in this register's own (raw, logical)
+		/// order, so the granted set is readable without executing anything, and any row outside it
+		/// stays unpermitted without anyone having to remember to exclude it. Nothing here is
+		/// derived from names, evidence class or collision status.
+		/// </summary>
+		private static bool IsOwnerApproved(ProtocolDirection direction, ushort raw, ushort logical)
+		{
+			if (direction == ProtocolDirection.Rx)
+			{
+				return (raw == 217 && logical == 716) || (raw == 858 && logical == 653) || (raw == 1761 && logical == 1129) || (raw == 1800 && logical == 1203);
+			}
+			return (raw == 377 && logical == 815) || (raw == 71 && logical == 1555);
+		}
+
 		private static ProtocolMappingDescriptor Rx(ushort raw, ushort logical, string name, string evidenceRef, EvidenceClass evidence, BodyStatus body, CollisionStatus collision)
 		{
-			return new ProtocolMappingDescriptor(Process, OuterNamespace, ProtocolDirection.Rx, raw, logical, name, evidenceRef, evidence, body, collision, activationPermission: false);
+			return new ProtocolMappingDescriptor(Process, OuterNamespace, ProtocolDirection.Rx, raw, logical, name, evidenceRef, evidence, body, collision, activationPermission: IsOwnerApproved(ProtocolDirection.Rx, raw, logical));
 		}
 
 		private static ProtocolMappingDescriptor Tx(ushort raw, ushort logical, string name, string evidenceRef, EvidenceClass evidence, BodyStatus body, CollisionStatus collision)
 		{
-			return new ProtocolMappingDescriptor(Process, OuterNamespace, ProtocolDirection.Tx, raw, logical, name, evidenceRef, evidence, body, collision, activationPermission: false);
+			return new ProtocolMappingDescriptor(Process, OuterNamespace, ProtocolDirection.Tx, raw, logical, name, evidenceRef, evidence, body, collision, activationPermission: IsOwnerApproved(ProtocolDirection.Tx, raw, logical));
 		}
 
 		public static readonly IReadOnlyList<ProtocolMappingDescriptor> All = new List<ProtocolMappingDescriptor>

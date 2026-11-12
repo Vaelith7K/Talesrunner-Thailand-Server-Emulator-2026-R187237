@@ -15,8 +15,18 @@ internal static class RxResolverAcceptance
 		if (!cond) _failed++;
 	}
 
-	private static int Main()
+	private static int Main(string[] args)
 	{
+		AuthorizationArgs.Parse(args);
+		if (!AuthorizationArgs.Present)
+		{
+			Check(false, AuthorizationArgs.AbsentReason());
+			Console.WriteLine("1 ACCEPTANCE CASE(S) FAILED");
+			return 1;
+		}
+		Check(true, "authorization flags read: rx " + AuthorizationArgs.Text(AuthorizationArgs.ApprovedRx)
+			+ " / tx " + AuthorizationArgs.Text(AuthorizationArgs.ApprovedTx));
+
 		// 1. Disabled resolver preserves legacy behavior (raw passthrough).
 		var off = new OpcodeRxResolver(false, new[] { new KeyValuePair<ushort, ushort>(1800, 1203) });
 		Check(off.Resolve(1800) == 1800, "disabled resolver returns raw unchanged");
@@ -51,7 +61,8 @@ internal static class RxResolverAcceptance
 		foreach (var e in R187237OpcodeTable.All) { if (e.Identity) identity++; else reshuffled++; }
 		Check(identity == 101, "manifest identity count == 101");
 		Check(reshuffled == 634, "manifest reshuffled count == 634");
-		Check(R187237OpcodeTable.ApprovedRxEntries.Count == 0, "0 runtime-approved mappings (gate closed)");
+		Check(AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedRxEntries, AuthorizationArgs.ApprovedRx),
+			"the shipped RX approval list is exactly the authorized set [" + AuthorizationArgs.Text(R187237OpcodeTable.ApprovedRxEntries) + "]");
 
 		// 7. Capture-confirmed login pairs present with correct raw/logical.
 		Check(Pair(1800, 1203, "eServer_GET_AVATAR_REQ"), "manifest GET_AVATAR_REQ 1800->1203");
@@ -60,12 +71,23 @@ internal static class RxResolverAcceptance
 		Check(Pair(780, 1764, "eServer_LOG_OUT_REQ"), "manifest LOG_OUT_REQ 780->1764");
 		Check(Pair(1004, 429, "eServer_GAME_OPTION_SET_REQ"), "manifest GAME_OPTION_SET_REQ 1004->429");
 
-		// 8. Production factory with gate closed is a no-op even though manifest is populated.
+		// 8. Increment 24 replaced "the production list is empty" with the boundary that always
+		// mattered: through the shipped lists an authorized raw becomes its logical, and a raw the
+		// owner did not approve — including every section 4 exclusion — stays the number it arrived with.
 		var prod = OpcodeRxResolver.FromManifest(false);
-		Check(prod.Resolve(1800) == 1800, "production gate closed preserves raw");
-		var prodOpenNoApprovals = OpcodeRxResolver.FromManifest(true);
-		Check(prodOpenNoApprovals.Count == 0, "gate open but 0 approvals => empty active map");
-		Check(prodOpenNoApprovals.Resolve(1800) == 1800, "gate open without approvals preserves raw");
+		Check(prod.Resolve(1800) == 1800, "a resolver built with the gate closed preserves raw, whatever the lists hold");
+		var prodOpen = OpcodeRxResolver.FromManifest(true);
+		Check(prodOpen.Count == AuthorizationArgs.ApprovedRx.Count,
+			"gate open on the shipped lists gives exactly as many active RX pairs as the owner approved [" + prodOpen.Count + "]");
+		foreach (var p in AuthorizationArgs.ApprovedRx)
+		{
+			Check(prodOpen.Resolve(p.Key) == p.Value, "authorized RX " + p.Key + "->" + p.Value + " is live on the wire path");
+		}
+		foreach (var ex in AuthorizationArgs.ExcludedRx)
+		{
+			Check(prodOpen.Resolve(ex.Key) == ex.Key,
+				"section 4 exclusion RX " + ex.Key + " is still not translated" + (ex.Value == 0 ? " (no approved logical side)" : " (not " + ex.Value + ")"));
+		}
 
 		// 9. Profile snapshot is immutable and conservative by default.
 		Check(ProtocolProfile.Disabled.Rx.Resolve(1800) == 1800, "disabled profile rx passthrough");
@@ -94,11 +116,23 @@ internal static class RxResolverAcceptance
 		catch (ArgumentException) { txAmbThrew = true; }
 		Check(txAmbThrew, "tx ambiguous logical mapping throws");
 
-		// 12. TX manifest gate closed: 0 approvals, production factory is a no-op.
-		Check(R187237OpcodeTable.ApprovedTxEntries.Count == 0, "0 runtime-approved TX mappings (gate closed)");
-		Check(OpcodeTxResolver.FromManifest(false).Resolve(1555) == 1555, "tx production gate closed preserves logical");
+		// 12. TX side of the same Increment 24 boundary: the two authorized logical opcodes reach
+		// their wires, and the wire-71 collision the owner excluded by name stays unreachable because
+		// nothing rewrites logical 71 (Divination) or logical 1746 (the third candidate) at all.
+		Check(AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedTxEntries, AuthorizationArgs.ApprovedTx),
+			"the shipped TX approval list is exactly the authorized set [" + AuthorizationArgs.Text(R187237OpcodeTable.ApprovedTxEntries) + "]");
+		Check(OpcodeTxResolver.FromManifest(false).Resolve(1555) == 1555, "a TX resolver built with the gate closed preserves logical");
 		var txProdOpen = OpcodeTxResolver.FromManifest(true);
-		Check(txProdOpen.Count == 0 && txProdOpen.Resolve(1555) == 1555, "tx gate open but 0 approvals => no-op");
+		Check(txProdOpen.Count == AuthorizationArgs.ApprovedTx.Count,
+			"TX gate open on the shipped lists gives exactly as many active pairs as the owner approved [" + txProdOpen.Count + "]");
+		foreach (var p in AuthorizationArgs.ApprovedTx)
+		{
+			Check(txProdOpen.Resolve(p.Key) == p.Value, "authorized TX logical " + p.Key + " -> wire " + p.Value + " is live on the egress path");
+		}
+		foreach (var ex in AuthorizationArgs.ExcludedTx)
+		{
+			Check(txProdOpen.Resolve(ex.Key) == ex.Key, "section 1/4 exclusion TX " + ex.Key + "->" + ex.Value + " is not live; logical " + ex.Key + " still leaves as " + ex.Key);
+		}
 
 		// 13. TX ACK pairs present in manifest with correct logical/raw (inverse of RX).
 		Check(TxPair(1555, 71, "eServer_GET_AVATAR_ACK"), "manifest GET_AVATAR_ACK logical 1555 -> wire 71");

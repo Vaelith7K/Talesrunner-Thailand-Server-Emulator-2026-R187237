@@ -762,14 +762,18 @@ namespace AgentServer.Structuring.Opcode
 			new Entry("eUDPProtocol_MAX", 2498, 2498),
 		}.AsReadOnly();
 
-		// Runtime-approved RX translations (raw -> logical). Empty until a mapping passes the
-		// body/route evidence gates (B-04/B-05). Identity pairs need no translation. Adding a pair
-		// here is an explicit activation decision; never populate from names alone.
-		public static readonly IReadOnlyList<KeyValuePair<ushort, ushort>> ApprovedRxEntries = new List<KeyValuePair<ushort, ushort>>().AsReadOnly();
+		// Runtime-approved RX translations (raw -> logical): the operator's activation decision,
+		// carried verbatim through regeneration by tools/gen_r187237_opcode_table.js. Identity
+		// pairs need no translation. A pair appears here only because the owner approved that
+		// exact pair, and it takes effect only while Conf.EnableRxTranslation is on; approval is
+		// recorded in reports/Task12/Task13/, never inferred from names.
+		public static readonly IReadOnlyList<KeyValuePair<ushort, ushort>> ApprovedRxEntries = new List<KeyValuePair<ushort, ushort>> { new KeyValuePair<ushort, ushort>(217, 716), new KeyValuePair<ushort, ushort>(858, 653), new KeyValuePair<ushort, ushort>(1761, 1129), new KeyValuePair<ushort, ushort>(1800, 1203) }.AsReadOnly();
 
-		// Runtime-approved TX translations (logical -> raw). Empty until a mapping passes the
-		// opcode + body evidence gates (B-05/B-06). Identity pairs need no translation. Adding a
-		// pair here is an explicit activation decision; never populate from names alone.
-		public static readonly IReadOnlyList<KeyValuePair<ushort, ushort>> ApprovedTxEntries = new List<KeyValuePair<ushort, ushort>>().AsReadOnly();
+		// Runtime-approved TX translations (logical -> raw): the operator's activation decision,
+		// carried verbatim through regeneration by tools/gen_r187237_opcode_table.js. Identity
+		// pairs need no translation. A pair appears here only because the owner approved that
+		// exact pair, and it takes effect only while Conf.EnableTxTranslation is on; approval is
+		// recorded in reports/Task12/Task13/, never inferred from names.
+		public static readonly IReadOnlyList<KeyValuePair<ushort, ushort>> ApprovedTxEntries = new List<KeyValuePair<ushort, ushort>> { new KeyValuePair<ushort, ushort>(815, 377), new KeyValuePair<ushort, ushort>(1555, 71) }.AsReadOnly();
 	}
 }

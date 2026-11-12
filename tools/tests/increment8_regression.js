@@ -5,8 +5,14 @@
 //
 // Cases 1-9 drive the real tool chain (capture_intake -> evidence_classify -> promotion_review)
 // against small fixtures, so the promotion rules are exercised on inputs the shipped v1 corpus
-// cannot express. Cases 10-11 drive promotion_decide. Cases 12-15 assert on repository state that
-// the whole increment was forbidden to change. Case 16 pins the inner-namespace guard.
+// cannot express. Cases 10-11 drive promotion_decide. Cases 12-13 assert on repository state that the
+// whole increment was forbidden to change. Cases 14-15 assert the shipped activation state: until
+// Task 13 Increment 24 that state was DORMANT (empty lists, gates off) and these cases proved it; the
+// owner lifted it for one bounded set, so they now prove the strictly stronger armed claim — live
+// membership equals the authorized set, every named exclusion is demonstrably not live, and the
+// offline chain still cannot activate anything by itself. The authorization is READ from
+// tools/approved_activation_set.js rather than copied here, so a change to the authorized set shows up
+// as a failing case instead of a silently green suite. Case 16 pins the inner-namespace guard.
 //
 // Usage: node tools/tests/increment8_regression.js
 'use strict';
@@ -17,6 +23,7 @@ const path = require('path');
 const assert = require('assert');
 const crypto = require('crypto');
 const { execFileSync } = require('child_process');
+const A = require('../approved_activation_set.js');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const TOOLS = path.join(ROOT, 'tools');
@@ -650,21 +657,59 @@ testCase('runtime mapping manifest remains unchanged', () => {
 	const now = manifest.map(hashOf);
 	const drifted = manifest.filter((e, i) => now[i] !== start[i]).map(e => e.rel);
 	assert.deepStrictEqual(drifted, [], 'a mapping-bearing file changed during the suite');
-	// the manifest itself still declares the shipped row count and no approved pairs
+	// the manifest itself still declares the shipped row count; case 14 judges its approval lists
 	const table = readText(path.join(ROOT,
 		'AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs'));
 	assert.strictEqual((table.match(/new Entry\("/g) || []).length, 735, 'the manifest row count moved');
 });
 
-// 14. The approval lists stay empty — the only thing that can put a pair into runtime translation.
-testCase('Approved RX/TX entries remain empty', () => {
+// 14. The approval lists hold exactly the owner's authorized set and no named exclusion — these lists,
+//     together with the case-15 gates, are the only thing that can put a pair into runtime
+//     translation. Pre-Increment 24 this case proved both lists empty; the armed replacement is the
+//     narrower, stronger claim: set equality with the authorization, the canonical declaration form,
+//     and no excluded pair present. Nothing may write to a list at runtime — that check is unchanged.
+testCase('Approved RX/TX entries are exactly the authorized set', () => {
 	const table = readText(path.join(ROOT,
 		'AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs'));
-	for (const name of ['ApprovedRxEntries', 'ApprovedTxEntries']) {
+	const state = A.readStateIn(A.ROOT);
+	const asText = list => list.map(p => p.key + '->' + p.value).join(' ') || '(empty)';
+	const squeeze = s => s.replace(/\s+/g, ' ').trim();
+	for (const [name, live, authorized, initializer] of [
+		['ApprovedRxEntries', state.rxPairs, A.APPROVED_RX, state.rxInitializer],
+		['ApprovedTxEntries', state.txPairs, A.APPROVED_TX, state.txInitializer],
+	]) {
 		const decl = new RegExp('IReadOnlyList<KeyValuePair<ushort, ushort>>\\s+' + name
-			+ '\\s*=\\s*new List<KeyValuePair<ushort, ushort>>\\(\\)\\.AsReadOnly\\(\\);').exec(table);
-		assert.ok(decl, name + ' is no longer an empty read-only list');
+			+ '\\s*=\\s*(new List<KeyValuePair<ushort, ushort>>.*\\.AsReadOnly\\(\\));').exec(table);
+		assert.ok(decl, name + ' is no longer a read-only KeyValuePair<ushort, ushort> list declaration');
+		assert.strictEqual(squeeze(decl[1]), squeeze(A.initializerFor(authorized)),
+			name + ' is not written in the canonical form of the authorized set: ' + squeeze(decl[1]));
+		assert.strictEqual(squeeze(initializer), squeeze(A.initializerFor(authorized)),
+			name + ': the initializer the reader parsed differs from the one written above');
+		assert.strictEqual(live.length, authorized.length,
+			name + ' holds ' + live.length + ' pairs, the authorization approves ' + authorized.length);
+		assert.ok(A.sameSet(live, authorized),
+			name + ' membership is not the authorized set: live ' + asText(live) + ' vs authorized ' + asText(authorized));
 	}
+	// A section 4 exclusion appearing in a shipped list is a finding, and an exclusion with no
+	// authorized logical side (RX 363) must not be an approval key at all.
+	for (const ex of A.EXCLUDED_RX) {
+		if (ex.value === null) {
+			assert.ok(!state.rxPairs.some(p => p.key === ex.key),
+				'excluded RX raw ' + ex.key + ' is an approval key with no authorization behind it');
+			continue;
+		}
+		assert.ok(!state.rxPairs.some(p => p.key === ex.key && p.value === ex.value),
+			'excluded RX ' + ex.key + '->' + ex.value + ' (' + ex.name + ') is in the shipped approval list');
+	}
+	for (const ex of A.EXCLUDED_TX) {
+		assert.ok(!state.txPairs.some(p => p.key === ex.key && p.value === ex.value),
+			'excluded TX ' + ex.key + '->' + ex.value + ' (' + ex.name + ') is in the shipped approval list');
+	}
+	// The whole shipped activation state, gates and register permission included, is the authorized
+	// armed state: ARMED_OTHER would mean somebody widened or narrowed it without an authorization.
+	const verdict = A.classify(state);
+	assert.strictEqual(verdict.verdict, 'ARMED_APPROVED',
+		verdict.verdict + ' — ' + verdict.summary + ' | ' + verdict.findings.join('; '));
 	const writers = [];
 	for (const dir of ['AgentServer', 'RoomServer']) {
 		for (const f of walkCs(path.join(ROOT, dir), [])) {
@@ -692,25 +737,41 @@ testCase('Approved RX/TX entries remain empty', () => {
 	assert.deepStrictEqual(offenders, [], 'an offline tool writes runtime code: ' + offenders.join('; '));
 });
 
-// 15. Nothing in the offline chain can activate a mapping: the gates stay off, and the write fence
-//     is enforced rather than documented.
-testCase('no implicit runtime activation', () => {
+// 15. Nothing in the offline chain can activate a mapping by itself. Before Increment 24 this case
+//     proved the gates were off; the armed tree's honest replacement is the narrower claim that the
+//     gates are exactly what the authorization says, that the deployed ini carries them (Form1.cs:646-649
+//     re-reads both from settings.ini on every start and a missing key means false), that descriptor
+//     activation permission extends to exactly the authorized six and to no exclusion, and that the
+//     write fence is still enforced rather than documented.
+testCase('activation is bounded by the authorization, not by the offline chain', () => {
 	const conf = readText(path.join(ROOT, 'AgentServer/AgentServer/Conf.cs'));
-	assert.ok(/public static bool EnableRxTranslation = false;/.test(conf), 'RX gate no longer off');
-	assert.ok(/public static bool EnableTxTranslation = false;/.test(conf), 'TX gate no longer off');
+	const state = A.readStateIn(A.ROOT);
+	for (const [gate, expected] of [['EnableRxTranslation', A.GATES.rx], ['EnableTxTranslation', A.GATES.tx]]) {
+		const m = new RegExp('public static bool ' + gate + ' = (true|false);').exec(conf);
+		assert.ok(m, gate + ' is no longer the plain bool declaration Form1.ReadSettings overwrites');
+		assert.strictEqual(m[1], String(expected),
+			gate + ' compiled default is ' + m[1] + '; the authorization says ' + expected);
+	}
 	assert.ok(/public static bool ProtocolCaptureFullBody = false;/.test(conf),
 		'full-body capture must stay off by default');
+	// The deployed ini is what a running server is gated by. Only the two gate keys are read out of it,
+	// and only their names and booleans are ever printed: the same file carries the database password.
 	const ini = readText(path.join(ROOT, 'bin/settings.ini'));
-	assert.ok(!/^EnableRxTranslation\s*=\s*true/m.test(ini), 'settings.ini enables RX translation');
-	assert.ok(!/^EnableTxTranslation\s*=\s*true/m.test(ini), 'settings.ini enables TX translation');
+	for (const [gate, expected] of [['EnableRxTranslation', A.GATES.rx], ['EnableTxTranslation', A.GATES.tx]]) {
+		const m = new RegExp('^' + gate + '\\s*=\\s*(\\S+)', 'm').exec(ini);
+		assert.ok(m, 'bin/settings.ini omits ' + gate + ', so Form1.ReadSettings would reset that gate to'
+			+ ' false at every start whatever Conf.cs declares');
+		assert.strictEqual(String(m[1]).toLowerCase(), String(expected).toLowerCase(),
+			'bin/settings.ini sets ' + gate + ' against the authorization');
+	}
 	assert.ok(!/^ProtocolCaptureFullBody\s*=\s*true/m.test(ini), 'settings.ini turns capture on by default');
 	// every gate-bearing file is still byte-identical to the state the increment inherited
 	const gateFiles = GUARDED.filter(e => e.group === 'gates');
 	assert.deepStrictEqual(gateFiles.map(hashOf), guardedStart('gates'),
 		'a gate-bearing file changed during the suite: ' + JSON.stringify(gateFiles.map(e => e.rel)));
 	// The only path from a gate to a live mapping is: config gate -> ProtocolProfile.Create ->
-	// FromManifest -> the approval list. Empty lists therefore mean zero active pairs, and this
-	// suite already proved the lists are still empty and the gates still false.
+	// FromManifest -> the approval list, so an armed gate translates exactly the case-14 set and
+	// nothing else; the offline chain reaches none of those three.
 	const OPCODE_DIR = 'AgentServer/AgentServer.Structuring.Opcode/';
 	const profile = readText(path.join(ROOT, OPCODE_DIR + 'ProtocolProfile.cs'));
 	assert.ok(/OpcodeRxResolver\.FromManifest\(rxTranslationEnabled\)/.test(profile),
@@ -725,6 +786,34 @@ testCase('no implicit runtime activation', () => {
 		assert.ok(new RegExp('FromManifest\\(bool enabled\\)\\s*\\{\\s*return new \\w+\\(enabled,\\s*'
 			+ 'R187237OpcodeTable\\.' + list + '\\)').test(src),
 			file + ' takes its pairs from somewhere other than ' + list);
+	}
+	// Descriptor activation permission is granted by one readable predicate. Increment 24 granted it to
+	// exactly the six authorized rows, so the granted set is compared with those six and every named
+	// exclusion that exists as a register row must be outside it.
+	const register = readText(path.join(ROOT, OPCODE_DIR + 'LoginPathRegister.cs'));
+	const permitted = A.parsePermitted(register);
+	assert.ok(permitted.present,
+		'the register grants activation permission some other way than IsOwnerApproved, so the granted set is not readable');
+	const gotRows = A.descriptorRows(register);
+	const granted = permitted.rx.map(t => 'Rx:' + t.raw + ':' + t.logical)
+		.concat(permitted.tx.map(t => 'Tx:' + t.raw + ':' + t.logical)).sort();
+	const want = A.PERMITTED_DESCRIPTORS.map(d => d.direction + ':' + d.raw + ':' + d.logical).sort();
+	assert.deepStrictEqual(granted, want,
+		'the register permits ' + granted.join(' ') + ', the authorization permits ' + want.join(' '));
+	const rowIsPermitted = (direction, raw, logical) =>
+		gotRows.some(r => r.direction === direction && r.raw === raw && r.logical === logical)
+			&& granted.indexOf(direction + ':' + raw + ':' + logical) >= 0;
+	for (const ex of A.EXCLUDED_RX) {
+		const row = gotRows.find(r => r.direction === 'Rx' && r.raw === ex.key);
+		const claim = 'excluded RX ' + ex.key + (row ? ' is permitted as register row '
+			+ row.raw + '->' + row.logical : ' has no RX register row');
+		assert.ok(!row || !rowIsPermitted('Rx', row.raw, row.logical), claim);
+	}
+	for (const ex of A.EXCLUDED_TX) {
+		const row = gotRows.find(r => r.direction === 'Tx' && r.logical === ex.key);
+		const claim = 'excluded TX logical ' + ex.key + (row ? ' is permitted as register row '
+			+ row.raw + '->' + row.logical : ' has no TX register row');
+		assert.ok(!row || !rowIsPermitted('Tx', row.raw, row.logical), claim);
 	}
 	// write fence: promotion_decide refuses to point at runtime code
 	let refused = '';

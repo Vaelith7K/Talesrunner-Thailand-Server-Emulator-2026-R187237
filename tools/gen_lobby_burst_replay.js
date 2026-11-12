@@ -6,10 +6,10 @@
  * ------------
  * The retained captures show what Client R187237 actually sent after login: one burst of distinct raw
  * wires. This tool takes exactly those wires — no others, none invented — and replays each one through
- * the shipped authorities twice: once as the server behaves TODAY (both translation gates off, so the
- * resolver is the identity and the dispatcher switches on the raw number), and once as it would behave
- * if the candidate activation set were approved. Every column is re-derived from source on each run, so
- * the artifact cannot drift from the tree it describes.
+ * the shipped authorities twice: once as the server behaves TODAY (on the number its own gate and
+ * approval list hand the dispatcher, which is the raw wire for everything the owner has not approved),
+ * and once as it would behave if the candidate activation set were approved. Every column is re-derived
+ * from source on each run, so the artifact cannot drift from the tree it describes.
  *
  * WHY THE OBSERVED WIRE SET IS THE KEY
  * ------------------------------------
@@ -33,8 +33,9 @@
  * It never runs the server or the client, opens no socket, sends no packet, reads no payload byte, and
  * writes nothing but the TSV it is asked for. It does not activate anything: the candidate set below is
  * a CLAIM UNDER REVIEW, and the tool's job is to test that claim against the authorities, including
- * reporting the pair the manifest cannot support. Production approval lists are only read, never
- * written, and are reported in the header so the dormancy of the shipped tree is visible in the output.
+ * reporting the pair the manifest cannot support. Production approval lists and both gates are only
+ * read, never written, and are reported in the header and in today_rx_basis so the shipped state every
+ * row is judged on is visible in the output.
  *
  * Usage: node tools/gen_lobby_burst_replay.js [outputTsv]
  */
@@ -123,18 +124,15 @@ for (const e of manifest) {
   if (!byLogical.has(e.logical)) byLogical.set(e.logical, []);
   byLogical.get(e.logical).push(e);
 }
-// The shipped runtime approval lists, read only, so the register states the tree's real dormancy.
-function approvalList(listName) {
-  const m = manifestSrc.match(new RegExp(`${listName} = (new List<KeyValuePair<ushort, ushort>>(?:[^;]*));`));
-  if (!m) throw new Error(`no ${listName} declaration found in ${MANIFEST}`);
-  const pairs = [];
-  for (const p of m[1].matchAll(/KeyValuePair<\s*ushort,\s*ushort\s*>\s*\(\s*(\d+)\s*,\s*(\d+)\s*\)/g)) {
-    pairs.push({ key: Number(p[1]), value: Number(p[2]) });
-  }
-  return pairs;
-}
-const liveRx = approvalList('ApprovedRxEntries');
-const liveTx = approvalList('ApprovedTxEntries');
+// The shipped runtime approval lists and both gates, read only, so the register states what the tree
+// does today rather than what it did when this tool was written. The reads come from
+// tools/approved_activation_set.js, which throws if a declaration it needs is missing: an absent list
+// must never be quietly read as an empty one, and a pair may not be typed a second time here.
+const authorization = require('./approved_activation_set.js');
+const shippedState = authorization.readStateIn(ROOT);
+const liveRx = shippedState.rxPairs;
+const liveTx = shippedState.txPairs;
+const shippedRxByRaw = new Map(liveRx.map(p => [p.key, p.value]));
 
 /* ---------- authority: the logical enum, alias-aware -------------------------------- */
 const enumSrc = read(ENUM_CS);
@@ -319,15 +317,23 @@ for (const wire of [...observed.keys()].sort((a, b) => a - b)) {
   const o = observed.get(wire);
   const mf = byRaw.get(wire) || [];
   const cand = candidateRx.get(wire);
-  const gateOffNames = enumNamesAtValue.get(wire) || [];
-  const gateOffCased = gateOffNames.filter(n => caseInfo.has(n));
+  const rawNames = enumNamesAtValue.get(wire) || [];
+  // Today: the switch runs on whatever the shipped profile hands it, which is the approved logical for a
+  // number the owner has approved and the raw for everything else. `today_rx_basis` records which of the
+  // two a row is judged on, so `today_cased` can never be re-derived from `today_enum_at_raw` by mistake.
+  const approvedTarget = shippedState.rxGate ? shippedRxByRaw.get(wire) : undefined;
+  const todayWire = approvedTarget === undefined ? wire : approvedTarget;
+  const todayBasis = approvedTarget === undefined ? 'RAW' : `APPROVED_RX(->${approvedTarget})`;
+  const todayNamesAtBasis = enumNamesAtValue.get(todayWire) || [];
+  const todayCased = todayNamesAtBasis.filter(n => caseInfo.has(n));
   const clientName = clientNameAtWire.get(wire) || 'NO_CLIENT_ROW';
-  // Today: the resolver is the identity, so the switch sees the raw number.
-  const todayNames = gateOffNames.length ? gateOffNames.join('|') : 'NOT_AN_ENUM_VALUE';
-  const todayHandler = gateOffCased.length ? gateOffCased.map(n => caseInfo.get(n).handler).join('|') : 'none';
-  const todayOutcome = gateOffCased.length
-    ? (mf.length && mf.every(e => e.raw === e.logical) ? 'ANSWERED_TODAY_IDENTITY' : 'MISDISPATCH_TODAY')
-    : 'IGNORED_TODAY';
+  const todayNames = rawNames.length ? rawNames.join('|') : 'NOT_AN_ENUM_VALUE';
+  const todayHandler = todayCased.length ? todayCased.map(n => caseInfo.get(n).handler).join('|') : 'none';
+  const todayOutcome = approvedTarget !== undefined
+    ? (todayCased.length ? 'APPROVED_RX_TODAY' : 'APPROVED_RX_NOT_CASED_TODAY')
+    : todayCased.length
+      ? (mf.length && mf.every(e => e.raw === e.logical) ? 'ANSWERED_TODAY_IDENTITY' : 'MISDISPATCH_TODAY')
+      : 'IGNORED_TODAY';
   // After the candidate set: only an approved pair changes anything.
   const logical = cand ? cand.logical : wire;
   const afterNames = enumNamesAtValue.get(logical) || [];
@@ -373,15 +379,17 @@ for (const wire of [...observed.keys()].sort((a, b) => a - b)) {
     : (afterCased.length ? 'REACHES_CASED_HANDLER' : 'STILL_IGNORED_AFTER_RX');
   // The pre-login chain only bites while isLogin is false, but the capture shows it did bite: LIVE_MSG
   // arrived once before login completed and was dropped, because the chain is judged on the RESOLVED
-  // number and today that number is the raw wire. Alias-aware: any name sharing the value passes.
-  const preToday = gateOffNames.some(n => preloginAllowed.has(n)) ? 'YES' : 'NO';
+  // number and today that number is 1761 only if the owner's approval says so. Alias-aware: any name
+  // sharing the value passes.
+  const preToday = todayNamesAtBasis.some(n => preloginAllowed.has(n)) ? 'YES' : 'NO';
   const preAfter = afterNames.some(n => preloginAllowed.has(n)) ? 'YES' : 'NO';
   const reasons = [];
   if (!cand) reasons.push('NOT_A_CANDIDATE');
   if (mf.length === 0) reasons.push('WIRE_NOT_IN_MANIFEST');
   if (mf.some(e => e.raw !== e.logical)) reasons.push('RESHUFFLED');
   else if (mf.length) reasons.push('IDENTITY');
-  if (gateOffCased.length && mf.some(e => e.raw !== e.logical)) reasons.push('MISDISPATCH_TODAY');
+  if (approvedTarget === undefined && todayCased.length && mf.some(e => e.raw !== e.logical)) reasons.push('MISDISPATCH_TODAY');
+  if (approvedTarget !== undefined && todayCased.length) reasons.push('APPROVED_RX_TODAY');
   if (cand && mf.length === 0) reasons.push('CANDIDATE_NOT_MANIFEST_DERIVABLE');
   if (cand && mf.length && !mf.some(e => e.logical === cand.logical)) reasons.push('CANDIDATE_LOGICAL_CONTRADICTS_MANIFEST');
   if (cand && mf.some(e => e.logical === cand.logical)) reasons.push('CANDIDATE_CONFIRMED_BY_MANIFEST');
@@ -405,7 +413,8 @@ for (const wire of [...observed.keys()].sort((a, b) => a - b)) {
     manifest_name: mf.length ? mf.map(e => e.name).join('|') : 'ABSENT',
     prelogin_allow_today: preToday,
     today_enum_at_raw: todayNames,
-    today_cased: gateOffCased.length ? 'YES' : 'NO',
+    today_rx_basis: todayBasis,
+    today_cased: todayCased.length ? 'YES' : 'NO',
     today_handler: todayHandler,
     today_outcome: todayOutcome,
     candidate_rx: cand ? `${cand.raw}->${cand.logical}` : 'NONE',
@@ -426,6 +435,7 @@ const totalWires = rows.length;
 const answeredToday = rows.filter(r => r.today_outcome === 'ANSWERED_TODAY_IDENTITY').length;
 const misToday = rows.filter(r => r.today_outcome === 'MISDISPATCH_TODAY').length;
 const ignoredToday = rows.filter(r => r.today_outcome === 'IGNORED_TODAY').length;
+const approvedToday = rows.filter(r => r.today_outcome === 'APPROVED_RX_TODAY').length;
 const reachAfter = rows.filter(r => r.after_rx_outcome === 'REACHES_CASED_HANDLER').length;
 const stillIgnored = rows.filter(r => r.after_rx_outcome === 'STILL_IGNORED_AFTER_RX' || r.after_rx_outcome === 'UNCHANGED_IGNORED').length;
 const stillMisdispatched = rows.filter(r => r.after_rx_outcome === 'UNCHANGED_MISDISPATCH_TODAY').length;
@@ -439,12 +449,14 @@ notes.push('# never sent is not this register\'s subject, and is covered by the 
 notes.push('# capture_rows counts capture ROWS, not packets: the corpus holds three sources that overlap (protocol_dump.tsv and');
 notes.push('# intercept.txt both log every frame, opcodes_seen.tsv logs each opcode once), so the number is an occurrence weight');
 notes.push('# for "the client really does send this", never a frame count. distinct_src_bytes is the set of observed pkt_len values.');
-notes.push(`# Shipped runtime state at generation time: ApprovedRxEntries=${liveRx.length} pair(s), ApprovedTxEntries=${liveTx.length} pair(s);`);
-notes.push('# both lists are read, never written, by this tool. Identity pairs need no translation and are answered today.');
-notes.push('# Today-gate: Profile.Rx.Resolve is the identity whenever Conf.EnableRxTranslation is false, so the dispatcher switches on the');
-notes.push('# RAW number. "MISDISPATCH_TODAY" therefore means a real handler executed for a packet the client did not ask for.');
+notes.push(`# Shipped runtime state at generation time: ApprovedRxEntries=${liveRx.length} pair(s) [${liveRx.slice().sort((a, b) => a.key - b.key).map(p => `${p.key}->${p.value}`).join(' ')}],`);
+notes.push(`# ApprovedTxEntries=${liveTx.length} pair(s), Conf.EnableRxTranslation=${String(shippedState.rxGate).toLowerCase()}, both read, never written, by this tool.`);
+notes.push('# Today-gate: the switch runs on the number Profile.Rx.Resolve hands it, so a row is judged on its raw wire unless');
+notes.push('# the shipped gate and list resolve that wire, which today_rx_basis says per row. A "MISDISPATCH_TODAY" row is');
+notes.push('# a real handler executed for a packet the client did not ask for; an "APPROVED_RX_TODAY" row means the resolve');
+notes.push('# put the frame on the handler its own descriptor names, which is the activation working rather than a hazard.');
 notes.push('# Candidate-gate: after_rx_* columns assume ONLY the pairs in CANDIDATE_RX are approved. Anything else keeps its today-value.');
-notes.push(`# Accounting: ${answeredToday} answered-today(identity) + ${misToday} misdispatch + ${ignoredToday} ignored = ${totalWires} observed wires;`);
+notes.push(`# Accounting: ${answeredToday} answered-today(identity) + ${approvedToday} answered-through-an-approved-pair + ${misToday} misdispatch + ${ignoredToday} ignored = ${totalWires} observed wires;`);
 notes.push(`# the candidate set moves ${reachAfter} wire(s) onto a cased handler, leaves ${stillIgnored} still ignored, and leaves`);
 notes.push(`# ${stillMisdispatched} misdispatching (${rows.filter(r => r.after_rx_outcome === 'UNCHANGED_MISDISPATCH_TODAY').map(r => r.raw_wire).join(', ')}).`);
 notes.push(`# Unresolved candidate claim(s): ${unresolvedCandidates.length ? unresolvedCandidates.join(', ') : 'none'}. A claim the 735-entry manifest cannot`);
@@ -469,7 +481,7 @@ notes.push('# prelogin_allow_today / prelogin_allow_after_rx judge the ClientCon
 notes.push('# RESOLVED number, alias-aware. A frame dropped there never reaches the dispatcher, which is why LIVE_MSG appears in the');
 notes.push('# capture with no reply and a "Pre-login opcode 1761" warning beside it.');
 notes.push('# Columns: reason_codes vocabulary is CANDIDATE_NOT_MANIFEST_DERIVABLE, CANDIDATE_CONFIRMED_BY_MANIFEST,');
-notes.push('# CANDIDATE_LOGICAL_CONTRADICTS_MANIFEST, WIRE_NOT_IN_MANIFEST, RESHUFFLED, IDENTITY, MISDISPATCH_TODAY, NOT_A_CANDIDATE,');
+notes.push('# CANDIDATE_LOGICAL_CONTRADICTS_MANIFEST, WIRE_NOT_IN_MANIFEST, RESHUFFLED, IDENTITY, MISDISPATCH_TODAY, APPROVED_RX_TODAY, NOT_A_CANDIDATE,');
 notes.push('# REJECTED_BY_8192_GUARD, LOGICAL_HAS_ENUM_ALIASES, STILL_IGNORED_AFTER_RX, REPLY_NOT_PROVEN_BY_WALK, REPLY_TX_UNAPPROVED,');
 notes.push('# REPLY_SERIALIZER_UNRESOLVED, CLEAN. Every one is emitted by the rules above, none is typed per row.');
 notes.push('#');
@@ -480,5 +492,5 @@ const out = notes.map(n => n + '\n').join('') + HEADERS.join('\t') + '\n'
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, out);
 console.log(`lobby-burst replay: ${totalWires} observed C->S wires x ${HEADERS.length} columns + ${notes.length} comment lines -> ${path.relative(ROOT, OUT)}`);
-console.log(`  today: ${answeredToday} identity-answered, ${misToday} misdispatch, ${ignoredToday} ignored`);
+console.log(`  today: ${answeredToday} identity-answered, ${approvedToday} answered on an approved pair, ${misToday} misdispatch, ${ignoredToday} ignored`);
 console.log(`  candidate set: ${reachAfter} reach a cased handler, ${stillIgnored} still ignored, ${stillMisdispatched} still misdispatching, unresolved claim(s): ${unresolvedCandidates.join(', ') || 'none'}`);

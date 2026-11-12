@@ -1,6 +1,12 @@
 // Task 12 Increment 6 — protocol-surface acceptance (Room / Akka / LBS / Community / Relay).
-// Offline only: no server, no login, no mapping activation. Compile with
+// Offline only: no server, no login, no packet sent, no runtime state changed. Compile with
 // tools/run_protocol_surface_acceptance.sh ; exit 0 = all pass.
+//
+// Section 8 used to prove the shipped tree DORMANT. Task 13 Increment 24 lifted that for the owner's
+// limited lobby authorization, so section 8 now judges the armed state, which is the harder claim: the
+// live membership equals the authorized set exactly, and every pair the owner excluded by name is
+// demonstrably not live in the permission layer, in the approval lists and on the wire. The
+// authorization itself arrives as flags (tools/tests/AuthorizationArgs.cs) and is not copied here.
 //
 // Provenance rule for every fixture below: the numbers come either from a source file
 // (cited in the EvidenceRef as SourcePath:Line) or from the shipped NetMsg.dll / CSV in
@@ -35,8 +41,19 @@ internal static class ProtocolSurfaceAcceptance
 	private const string AG = "AgentServer";
 	private const string RM_NS = "NetMsg.Room.RMProtocol";
 
-	private static int Main()
+	private static int Main(string[] args)
 	{
+		AuthorizationArgs.Parse(args);
+		if (!AuthorizationArgs.Present)
+		{
+			Check(false, AuthorizationArgs.AbsentReason());
+			Console.WriteLine("PROTOCOL SURFACE ACCEPTANCE FAILED: " + _failed);
+			return 1;
+		}
+		Check(true, "authorization flags read: rx " + AuthorizationArgs.Text(AuthorizationArgs.ApprovedRx)
+			+ " / tx " + AuthorizationArgs.Text(AuthorizationArgs.ApprovedTx)
+			+ " / gates rx=" + AuthorizationArgs.RxGate + " tx=" + AuthorizationArgs.TxGate);
+
 		// ---------------------------------------------------------------------
 		// 0. Surface inventory: every namespace that the audit found, from source.
 		// ---------------------------------------------------------------------
@@ -225,23 +242,85 @@ internal static class ProtocolSurfaceAcceptance
 			"identity rows never enter ActivePairs (no translation needed, and C-01 stays open)");
 
 		// ---------------------------------------------------------------------
-		// 8. Nothing in the register or the runtime lists is activatable
+		// 8. The register's permissions and the runtime lists hold the authorized set, and nothing else
 		// ---------------------------------------------------------------------
-		Check(LoginPathRegister.All.Count > 0 && LoginPathRegister.All.Count(d => d.ActivationPermission) == 0,
-			"login register is evidence only: " + LoginPathRegister.All.Count + " descriptors, 0 with ActivationPermission");
+		Check(LoginPathRegister.All.Count > 0 && RegisterPermitted() == AuthorizationArgs.PermittedText(),
+			"login register permission is exactly the authorized set: " + LoginPathRegister.All.Count
+				+ " descriptors, " + LoginPathRegister.All.Count(d => d.ActivationPermission)
+				+ " with ActivationPermission [" + RegisterPermitted() + "]");
+		foreach (KeyValuePair<ushort, ushort> ex in AuthorizationArgs.ExcludedRx)
+		{
+			ProtocolMappingDescriptor row = LoginPathRegister.All.FirstOrDefault(d =>
+				d.Direction == ProtocolDirection.Rx && d.RawWire == ex.Key);
+			if (row == null)
+			{
+				Check(true, "section 4 exclusion RX " + ex.Key + " is not a register row, so nothing can permit it");
+				continue;
+			}
+			Check(!row.ActivationPermission, "the register's " + row.PacketName + " row (RX " + ex.Key + "->" + row.Logical
+				+ ") carries no activation permission" + (ex.Value == 0 ? string.Empty : ", not the unapproved " + ex.Value));
+		}
+		foreach (KeyValuePair<ushort, ushort> ex in AuthorizationArgs.ExcludedTx)
+		{
+			ProtocolMappingDescriptor row = LoginPathRegister.All.FirstOrDefault(d =>
+				d.Direction == ProtocolDirection.Tx && d.Logical == ex.Key);
+			if (row == null)
+			{
+				Check(true, "section 1/4 exclusion TX logical " + ex.Key + " is not a register row, so nothing can permit it");
+				continue;
+			}
+			Check(!row.ActivationPermission, "the register's " + row.PacketName + " row (TX logical " + ex.Key
+				+ " on wire " + row.RawWire + ") carries no activation permission, so " + ex.Key + "->" + ex.Value + " is not live");
+		}
 		Check(LoginPathRegister.All.All(d => d.Process == AG && d.Namespace == OuterNs),
 			"DG-02 evidence: the register can express one process/namespace only (Process=\"" + LoginPathRegister.Process + "\", Namespace=\"" + OuterNs + "\")");
 		Check(LoginPathRegister.All.All(d => d.Evidence != EvidenceClass.CaptureConfirmed || d.Direction == ProtocolDirection.Rx),
 			"no TX descriptor in the register claims capture confirmation (all S->C wires are un-captured)");
-		Check(R187237OpcodeTable.ApprovedRxEntries.Count == 0 && R187237OpcodeTable.ApprovedTxEntries.Count == 0,
-			"both approval lists still empty");
-		OpcodeRxResolver rxOff = OpcodeRxResolver.FromManifest(true);
-		OpcodeTxResolver txOff = OpcodeTxResolver.FromManifest(true);
-		Check(rxOff.Count == 0 && txOff.Count == 0, "FromManifest(enabled) still yields empty maps while the lists are empty");
-		Check(rxOff.Resolve(1800) == 1800 && txOff.Resolve(1555) == 1555 && txOff.Resolve(71) == 71 && txOff.Resolve(914) == 914,
-			"even with the gate forced on, every audited number passes through byte-identical");
-		ProtocolProfile profile = ProtocolProfile.Create("R187237", false, false);
-		Check(profile.Tx.Count == 0 && profile.Rx.Count == 0, "per-connection profile carries zero pairs");
+		Check(AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedRxEntries, AuthorizationArgs.ApprovedRx),
+			"the shipped RX approval list is exactly the authorized set ["
+				+ AuthorizationArgs.Text(R187237OpcodeTable.ApprovedRxEntries) + "]");
+		Check(AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedTxEntries, AuthorizationArgs.ApprovedTx),
+			"the shipped TX approval list is exactly the authorized set ["
+				+ AuthorizationArgs.Text(R187237OpcodeTable.ApprovedTxEntries) + "]");
+		OpcodeRxResolver rxOn = OpcodeRxResolver.FromManifest(true);
+		OpcodeTxResolver txOn = OpcodeTxResolver.FromManifest(true);
+		Check(rxOn.Count == AuthorizationArgs.ApprovedRx.Count && txOn.Count == AuthorizationArgs.ApprovedTx.Count,
+			"FromManifest(enabled) yields exactly as many pairs as the owner approved [rx=" + rxOn.Count + " tx=" + txOn.Count + "]");
+		foreach (KeyValuePair<ushort, ushort> p in AuthorizationArgs.ApprovedRx)
+		{
+			Check(rxOn.Resolve(p.Key) == p.Value, "with the gate on, authorized RX " + p.Key + "->" + p.Value + " is live on the ingress path");
+		}
+		foreach (KeyValuePair<ushort, ushort> p in AuthorizationArgs.ApprovedTx)
+		{
+			Check(txOn.Resolve(p.Key) == p.Value, "with the gate on, authorized TX logical " + p.Key + " -> wire " + p.Value + " is live on the egress path");
+		}
+		foreach (KeyValuePair<ushort, ushort> ex in AuthorizationArgs.ExcludedRx)
+		{
+			Check(rxOn.Resolve(ex.Key) == ex.Key, "with the gate on, section 4 exclusion RX " + ex.Key
+				+ " still passes through byte-identical" + (ex.Value == 0 ? " (no approved logical side)" : " (not " + ex.Value + ")"));
+		}
+		foreach (KeyValuePair<ushort, ushort> ex in AuthorizationArgs.ExcludedTx)
+		{
+			Check(txOn.Resolve(ex.Key) == ex.Key, "with the gate on, section 1/4 exclusion TX " + ex.Key + "->"
+				+ ex.Value + " is not live; logical " + ex.Key + " still leaves as " + ex.Key);
+		}
+		Check(txOn.Resolve(914) == 914 && txOn.Resolve(498) == 498 && txOn.Resolve(2014) == 2014
+			&& rxOn.Resolve(2306) == 2306 && rxOn.Resolve(1004) == 1004,
+			"the remaining audited numbers (Divination wire 914, logicals 498/2014, conflicting RX 2306, unapproved RX 1004)"
+			+ " still pass through byte-identical");
+		ProtocolProfile gatesClosed = ProtocolProfile.Create("R187237", false, false);
+		Check(gatesClosed.Rx.Count == AuthorizationArgs.ApprovedRx.Count
+			&& gatesClosed.Tx.Count == AuthorizationArgs.ApprovedTx.Count
+			&& AuthorizationArgs.ApprovedRx.All(p => gatesClosed.Rx.Resolve(p.Key) == p.Key)
+			&& AuthorizationArgs.ApprovedTx.All(p => gatesClosed.Tx.Resolve(p.Key) == p.Key),
+			"a closed-gate per-connection profile loads the authorized map but translates nothing"
+			+ " (the gate, not the list, holds the wire) [rx=" + gatesClosed.Rx.Count + " tx=" + gatesClosed.Tx.Count + "]");
+		ProtocolProfile gatesOpen = ProtocolProfile.Create("R187237", true, true);
+		Check(AuthorizationArgs.ApprovedRx.All(p => gatesOpen.Rx.Resolve(p.Key) == p.Value)
+			&& AuthorizationArgs.ApprovedTx.All(p => gatesOpen.Tx.Resolve(p.Key) == p.Value)
+			&& AuthorizationArgs.ExcludedRx.All(ex => gatesOpen.Rx.Resolve(ex.Key) == ex.Key)
+			&& AuthorizationArgs.ExcludedTx.All(ex => gatesOpen.Tx.Resolve(ex.Key) == ex.Key),
+			"a profile built with both gates open translates exactly the authorized pairs and no excluded one");
 		Check(ProtocolProfile.Disabled.Tx.Resolve(1375) == 1375 && ProtocolProfile.Disabled.Tx.Resolve(1920) == 1920,
 			"the pre-alignment values 1375/1920 pass through the default profile untouched");
 
@@ -317,6 +396,23 @@ internal static class ProtocolSurfaceAcceptance
 		{
 			Check(false, "serializer probe failed: " + ex.Message);
 		}
+	}
+
+	// The register's own permission set, spelled the way tools/approved_activation_set.js spells it
+	// ("Direction:raw:logical", sorted), so membership can be compared without re-deriving it.
+	private static string RegisterPermitted()
+	{
+		List<string> rows = new List<string>();
+		foreach (ProtocolMappingDescriptor d in LoginPathRegister.All)
+		{
+			if (d.ActivationPermission)
+			{
+				string item = (d.Direction == ProtocolDirection.Rx ? "Rx" : "Tx") + ":" + d.RawWire + ":" + d.Logical;
+				if (!rows.Contains(item)) rows.Add(item);
+			}
+		}
+		rows.Sort(StringComparer.Ordinal);
+		return rows.Count == 0 ? "(none)" : string.Join(" ", rows.ToArray());
 	}
 
 	private static readonly Dictionary<int, string> _csv = LoadCsv();

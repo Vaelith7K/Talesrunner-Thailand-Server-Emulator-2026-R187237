@@ -442,13 +442,19 @@ internal static class ActivationFactoryAcceptance
 	// ----------------------------------------------------------------------
 	private static void SectionC()
 	{
-		ProtocolMappingDescriptor real = Reg(ProtocolDirection.Rx, "eServer_GET_AVATAR_REQ");
+		// Increment 24 lifted exactly six register rows out of the all-unpermitted state. To keep the
+		// "veto-accepted yet unpermitted" demonstration truthful for an armed tree, this case uses a real
+		// RX row that is evidence-admitted but that the owner EXCLUDED by name (LOG_OUT_REQ 780->1764):
+		// IsOwnerApproved is false for it, so the permission gate still rejects it.
+		ProtocolMappingDescriptor real = Reg(ProtocolDirection.Rx, "eServer_LOG_OUT_REQ");
+		Check(AuthorizationArgs.ContainsKey(AuthorizationArgs.ExcludedRx, real.RawWire),
+			"C: the row this permission case uses is one the owner excluded by name (RX " + real.RawWire + "->" + real.Logical + ")");
 		ActivationCandidateSet set = Snapshot(ProtocolDirection.Rx, new[] { real });
 		ActivationFactoryResult r = Attempt(set,
 			new MappingAdmissionCatalog(AG, OUTER, ProtocolDirection.Rx, LoginPathRegister.All).Validate().Decisions, AuthFor(set));
 		Check(r.Verdict.Accepted && !r.ResolverConstructed && r.HasCategory(ActivationFindingCategory.Permission)
 			&& HasCode(r.Findings, ActivationFactory.PermissionRequired),
-			"C: a veto-ACCEPTED real register row is still rejected because ActivationPermission is false");
+			"C: a veto-ACCEPTED real register row the owner excluded (RX 780->1764) is still rejected because its ActivationPermission is false - permission tracks the authorization, not the veto");
 		Check(!r.HasCategory(ActivationFindingCategory.Evidence) && !r.HasCategory(ActivationFindingCategory.Authorization)
 			&& r.OfCategory(ActivationFindingCategory.Permission).Count == 1,
 			"C: permission is its own category - evidence and authorization both passed and are not blamed");
@@ -467,8 +473,16 @@ internal static class ActivationFactoryAcceptance
 		Check(m.Rx == null && m.Tx == null && m.Verdict.ApprovedPairs.Count == 2,
 			"C: the permitted member does not inherit its permission to the other, and no partial resolver is returned");
 
-		Check(LoginPathRegister.All.Count == 28 && LoginPathRegister.All.All(d => !d.ActivationPermission),
-			"C: all 28 register rows still carry ActivationPermission=false - none was flipped to make a test pass");
+		// The armed claim replaces "all 28 unpermitted": permission is carried by EXACTLY the six
+		// owner-authorized rows (read from the flags, never copied) and by no other row.
+		List<string> granted = LoginPathRegister.All.Where(d => d.ActivationPermission)
+			.Select(d => d.Direction + ":" + d.RawWire + ":" + d.Logical).OrderBy(x => x, StringComparer.Ordinal).ToList();
+		List<string> authorized = AuthorizationArgs.Permitted.OrderBy(x => x, StringComparer.Ordinal).ToList();
+		Check(LoginPathRegister.All.Count == 28
+			&& granted.Count == AuthorizationArgs.Permitted.Count
+			&& string.Join(" ", granted.ToArray()) == string.Join(" ", authorized.ToArray()),
+			"C: exactly the " + AuthorizationArgs.Permitted.Count + " owner-authorized register rows carry ActivationPermission [" + string.Join(" ", granted.ToArray())
+			+ "] and the other " + (LoginPathRegister.All.Count - granted.Count) + " do not - none was flipped to make a test pass");
 	}
 
 	// ----------------------------------------------------------------------
@@ -945,25 +959,29 @@ internal static class ActivationFactoryAcceptance
 	}
 
 	// ----------------------------------------------------------------------
-	// F. Dormant production state
+	// F. Armed production state (the owner's Increment 24 authorization; the factory still has no live call site)
 	// ----------------------------------------------------------------------
 	private static void SectionF()
 	{
-		Check(!Conf.EnableRxTranslation && !Conf.EnableTxTranslation,
-			"F: both production translation gates are still false");
-		Check(R187237OpcodeTable.ApprovedRxEntries.Count == 0 && R187237OpcodeTable.ApprovedTxEntries.Count == 0,
-			"F: both runtime approval lists are still empty");
-		Check(OpcodeRxResolver.FromManifest(true).Count == 0 && OpcodeTxResolver.FromManifest(true).Count == 0
-			&& OpcodeRxResolver.FromManifest(true).Resolve(1800) == 1800 && OpcodeTxResolver.FromManifest(true).Resolve(815) == 815,
-			"F: FromManifest(true) is still empty in both directions and translates nothing");
+		Check(Conf.EnableRxTranslation == AuthorizationArgs.RxGate && Conf.EnableTxTranslation == AuthorizationArgs.TxGate,
+			"F: both production translation gates are armed, exactly as the owner's authorization declares (rx=" + AuthorizationArgs.RxGate + " tx=" + AuthorizationArgs.TxGate + ")");
+		Check(AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedRxEntries, AuthorizationArgs.ApprovedRx)
+			&& AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedTxEntries, AuthorizationArgs.ApprovedTx),
+			"F: both runtime approval lists are exactly the owner's authorized sets [" + AuthorizationArgs.Text(R187237OpcodeTable.ApprovedRxEntries) + "] / [" + AuthorizationArgs.Text(R187237OpcodeTable.ApprovedTxEntries) + "]");
+		Check(OpcodeRxResolver.FromManifest(true).Count == AuthorizationArgs.ApprovedRx.Count
+			&& AuthorizationArgs.ApprovedRx.All(p => OpcodeRxResolver.FromManifest(true).Resolve(p.Key) == p.Value)
+			&& OpcodeTxResolver.FromManifest(true).Count == AuthorizationArgs.ApprovedTx.Count
+			&& AuthorizationArgs.ApprovedTx.All(p => OpcodeTxResolver.FromManifest(true).Resolve(p.Key) == p.Value),
+			"F: FromManifest(true) is armed - each direction holds exactly the authorized pairs and translates every authorized one [" + AuthorizationArgs.Text(AuthorizationArgs.ApprovedRx) + " / " + AuthorizationArgs.Text(AuthorizationArgs.ApprovedTx) + "]");
 		Check(R187237OpcodeTable.All.Count == 735,
 			"F: the manifest is still 735 rows");
 
 		ProtocolProfile live = ProtocolProfile.Create(Conf.ClientProfileId, Conf.EnableRxTranslation, Conf.EnableTxTranslation);
 		ProtocolProfile forced = ProtocolProfile.Create(Conf.ClientProfileId, true, true);
-		Check(live.Rx.Count == 0 && live.Tx.Count == 0 && forced.Rx.Count == 0 && forced.Tx.Count == 0
+		Check(live.Rx.Count == AuthorizationArgs.ApprovedRx.Count && live.Tx.Count == AuthorizationArgs.ApprovedTx.Count
+			&& forced.Rx.Count == AuthorizationArgs.ApprovedRx.Count && forced.Tx.Count == AuthorizationArgs.ApprovedTx.Count
 			&& ProtocolProfile.Disabled.Rx.Count == 0 && ProtocolProfile.Disabled.Tx.Count == 0,
-			"F: ProtocolProfile.Create still yields empty resolvers - even with both flags forced true in a test-local call");
+			"F: ProtocolProfile.Create yields the owner's authorized RX/TX pairs when its gate flags are on (live and forced agree), while the Disabled profile still yields empty passthrough resolvers");
 
 		string profile = File.ReadAllText(Repo("AgentServer/AgentServer.Structuring.Opcode/ProtocolProfile.cs"));
 		Check(profile.Contains("OpcodeRxResolver.FromManifest(rxTranslationEnabled)")
@@ -975,8 +993,8 @@ internal static class ActivationFactoryAcceptance
 			&& !connection.Contains("ActivationFactory"),
 			"F: the live ClientConnection path is unchanged and never mentions the factory");
 		string conf = File.ReadAllText(Repo("AgentServer/AgentServer/Conf.cs"));
-		Check(conf.Contains("public static bool EnableRxTranslation = false;") && conf.Contains("public static bool EnableTxTranslation = false;"),
-			"F: Conf still declares both gates false in source");
+		Check(conf.Contains("public static bool EnableRxTranslation = true;") && conf.Contains("public static bool EnableTxTranslation = true;"),
+			"F: Conf still declares both gates true in source (Conf.cs:212/223), matching the owner's armed authorization");
 
 		Check(ProductionReferences("ActivationFactory") == 0 && ProductionReferences("OperatorActivationAuthorization") == 0,
 			"F: no production .cs file outside the two new declaring files references the factory or its authorization type");
@@ -1004,9 +1022,10 @@ internal static class ActivationFactoryAcceptance
 		Check(ActivationSetVeto.Evaluate(chain, Ledger(ProtocolDirection.Tx, chain.Proposed)).Findings.All(f => (int)f.Category <= 4),
 			"F: the 9D veto still emits only its own five categories - it never produces a 9E gate finding");
 
-		Check(!Conf.EnableRxTranslation && !Conf.EnableTxTranslation
-			&& R187237OpcodeTable.ApprovedRxEntries.Count == 0 && R187237OpcodeTable.ApprovedTxEntries.Count == 0,
-			"F: after every factory attempt above, the gates are still false and the lists still empty - no activation occurred");
+		Check(Conf.EnableRxTranslation == AuthorizationArgs.RxGate && Conf.EnableTxTranslation == AuthorizationArgs.TxGate
+			&& AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedRxEntries, AuthorizationArgs.ApprovedRx)
+			&& AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedTxEntries, AuthorizationArgs.ApprovedTx),
+			"F: after every factory attempt above, the gates and approval lists still equal the owner's armed authorization - this offline suite activated nothing beyond it");
 	}
 
 	// Every production project, excluding the two files that declare the new API. tools/ is test code.
@@ -1030,11 +1049,13 @@ internal static class ActivationFactoryAcceptance
 
 	private static void Main(string[] args)
 	{
-		bool constructionRejection = args.Length == 1 && string.Equals(args[0], "construction-rejection", StringComparison.Ordinal);
-		if (args.Length != 0 && !constructionRejection)
+		AuthorizationArgs.Parse(args);
+		bool constructionRejection = (args ?? new string[0]).Any(a => string.Equals(a, "construction-rejection", StringComparison.Ordinal));
+		if (!AuthorizationArgs.Present)
 		{
-			Console.Error.WriteLine("Usage: ActivationFactoryAcceptance [construction-rejection]");
-			Environment.Exit(2);
+			Check(false, AuthorizationArgs.AbsentReason());
+			Console.WriteLine("9E GATED ACTIVATION FACTORY ACCEPTANCE FAILED: " + _failed);
+			Environment.Exit(1);
 			return;
 		}
 		_repoRoot = Directory.GetCurrentDirectory();

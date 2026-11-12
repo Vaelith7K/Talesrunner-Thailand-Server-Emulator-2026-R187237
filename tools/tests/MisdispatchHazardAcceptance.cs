@@ -20,7 +20,7 @@
 //   G pre-login reachability, including the two numbers whose ping behaviour depends on the gate
 //   H the default: shims: what they really cover, and the table that must not be counted as coverage
 //   I reason_codes are re-derivable from the row's own columns and from the header tally
-//   J dormancy: no gate, approval list, permission or shipped line moved to produce this register
+//   J the state the register reports is the shipped state: authorized gates, authorized lists, no excluded pair live
 //   K depth-2: the eight handler-frame columns re-derived from AgentServer.Packet/*Handle.cs
 //   L depth-3: the eight columns over the methods depth 2 named, re-derived with a differently
 //     formulated aggregation - and proof that the frame column reads the declared parameter type, not
@@ -85,7 +85,7 @@ internal static class MisdispatchHazardAcceptance
 	private const int InlineRows = 12;
 	private const int SwallowRows = 2;
 	private const int ReasonVocabulary = 22;
-	private const int RegisterColumns = 40;
+	private const int RegisterColumns = 41;
 	private const int RowsNoReasonCode = 1;
 	private const int ChainRiskRows = 26;
 	private const int PreloginLossRows = 2;
@@ -282,6 +282,33 @@ internal static class MisdispatchHazardAcceptance
 	private static bool IsDelegation(string handler)
 	{
 		return Regex.IsMatch(handler, @"^[A-Z][A-Za-z0-9_]*\.[A-Za-z0-9_]+$");
+	}
+
+	// The tuples an authorization predicate is written as, read in the predicate's own (raw, logical) order.
+	private static List<KeyValuePair<ushort, ushort>> PairsNamedIn(string text)
+	{
+		var list = new List<KeyValuePair<ushort, ushort>>();
+		foreach (Match m in Regex.Matches(text, @"\(\s*raw\s*==\s*(\d+)\s*&&\s*logical\s*==\s*(\d+)\s*\)"))
+		{
+			ushort raw, logical;
+			if (ushort.TryParse(m.Groups[1].Value, out raw) && ushort.TryParse(m.Groups[2].Value, out logical))
+				list.Add(new KeyValuePair<ushort, ushort>(raw, logical));
+		}
+		return list;
+	}
+
+	// The same set as the runner passed it in --permitted, which is the one spelling of the grant a probe
+	// may read; "Tx:377:815" is already raw-first, the order the predicate itself uses.
+	private static List<KeyValuePair<ushort, ushort>> PermittedPairs(string direction)
+	{
+		var list = new List<KeyValuePair<ushort, ushort>>();
+		foreach (string item in AuthorizationArgs.Permitted)
+		{
+			string[] parts = item.Split(':');
+			if (parts[0] != direction) continue;
+			list.Add(new KeyValuePair<ushort, ushort>(ushort.Parse(parts[1]), ushort.Parse(parts[2])));
+		}
+		return list;
 	}
 
 	// ---------------------------------------------------------------- authorities, read twice
@@ -498,12 +525,40 @@ internal static class MisdispatchHazardAcceptance
 		Check(_rows.All(r => r.Cells.Where((c, i) => !joinable.Contains(Columns[i])).All(c => !c.Contains("|")))
 				&& Columns.Count(c => joinable.Contains(c)) == joinable.Length,
 			"A10 only the " + joinable.Length + " list columns (" + string.Join(", ", joinable) + ") may join cells with |; every other cell is one fact");
-		Check(_rows.All(r => r.Get("activation_permission") != "true"),
-			"A11 nothing in the register is approved: no row carries activationPermission true");
+		// Increment 24 replaced the hardcoded `activationPermission:false` with a predicate, so the honest
+		// claim here is no longer "nothing is approved" but "this column can only repeat what that
+		// predicate says": a three-word vocabulary, and a PERMITTED cell must name a pair the owner authorized.
+		string[] permissionVocabulary = { "PERMITTED", "no", "-" };
+		Check(_rows.All(r => permissionVocabulary.Contains(r.Get("activation_permission")))
+				&& _rows.All(r => r.Get("activation_permission") != "PERMITTED"
+					|| AuthorizationArgs.Contains(AuthorizationArgs.ApprovedRx, (ushort)r.Raw, (ushort)r.TrueLogical)),
+			"A11 activation_permission can say only PERMITTED / no / -, and every PERMITTED row is a pair the owner authorized ("
+				+ _rows.Count(r => r.Get("activation_permission") == "PERMITTED") + " of " + _rows.Count + " hazards)");
 		Check(!Source(HazardTsv).Contains(DateTime.UtcNow.ToString("yyyy-MM-dd"))
 				&& !Regex.IsMatch(Source(HazardTsv), @"\b\d{4}-\d{2}-\d{2}\b")
 				&& !Source(GeneratorTool).Contains("Date"),
 			"A12 the register carries no date and the generator reads no clock, so regenerating it tomorrow cannot produce a spurious diff");
+		// The one column that describes the build rather than the number is re-derived from the compiled
+		// resolver a live connection builds - shipped gate, shipped approval list - not read back from the
+		// file. A register that advertised a resolution the binary does not perform is worse than none.
+		var shippedRx = new Dictionary<ushort, ushort>();
+		foreach (KeyValuePair<ushort, ushort> p in R187237OpcodeTable.ApprovedRxEntries) shippedRx[p.Key] = p.Value;
+		var shipped = new OpcodeRxResolver(Conf.EnableRxTranslation, shippedRx);
+		int wrongBasis = 0, resolvedRows = 0;
+		foreach (Row r in _rows)
+		{
+			bool applied;
+			ushort resolved = shipped.Resolve((ushort)r.Raw, out applied);
+			string expected = applied && resolved == (ushort)r.TrueLogical ? "RESOLVED_BEFORE_SWITCH" : "RAW_TO_SWITCH";
+			if (r.Get("shipped_rx_basis") != expected) wrongBasis++;
+			if (expected == "RESOLVED_BEFORE_SWITCH") resolvedRows++;
+		}
+		Check(wrongBasis == 0,
+			"A13 shipped_rx_basis is what the shipped resolver does with this wire in the build as compiled, not a belief about the gate (" + wrongBasis + ")");
+		Check(HeaderNumberBefore("hazard rows") == _rows.Count && HeaderNumberAfter("hazard rows:") == resolvedRows
+				&& _rows.Count(r => r.Get("shipped_rx_basis") == "RAW_TO_SWITCH") == _rows.Count - resolvedRows,
+			"A14 the header recounts the basis column instead of copying it: " + resolvedRows + " of " + _rows.Count
+				+ " hazards are taken apart before the switch today, " + (_rows.Count - resolvedRows) + " are not");
 	}
 
 	// ---------------------------------------------------------------- B: authorities
@@ -727,8 +782,16 @@ internal static class MisdispatchHazardAcceptance
 		bool offApplied;
 		Check(off.Resolve(46, out offApplied) == 46 && !offApplied,
 			"E06 with the gate off the same resolver returns the raw wire unchanged and reports no mapping, which is why every row above is live today");
-		Check(R187237OpcodeTable.ApprovedRxEntries.Count == 0,
-			"E07 nothing is approved on either side today: ApprovedRxEntries holds " + R187237OpcodeTable.ApprovedRxEntries.Count + " entries");
+		// Until Increment 24 this read "the compiled list is empty", which proved nothing once the owner
+		// approved four pairs. The narrower question is the checkable one: the shipped lists are exactly
+		// the authorized set, and not one hazard wire of this register sits in them - which is why every
+		// row below stays a live description of what the dispatcher does today.
+		Check(AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedRxEntries, AuthorizationArgs.ApprovedRx)
+				&& AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedTxEntries, AuthorizationArgs.ApprovedTx)
+				&& _rows.All(r => !AuthorizationArgs.ContainsKey(R187237OpcodeTable.ApprovedRxEntries, (ushort)r.Raw)),
+			"E07 the compiled approval lists are exactly the authorized set and hold no hazard wire ["
+				+ AuthorizationArgs.Text(R187237OpcodeTable.ApprovedRxEntries) + " / "
+				+ AuthorizationArgs.Text(R187237OpcodeTable.ApprovedTxEntries) + "]");
 	}
 
 	// ---------------------------------------------------------------- F: case bodies
@@ -997,9 +1060,25 @@ internal static class MisdispatchHazardAcceptance
 				+ HeaderTallyToken("reason_codes tally", "TRUE_LOGICAL_NOT_CASED") + " named-not-cased by activation, which is the arithmetic the decision rests on");
 		Check(registerLines.Count(l => Regex.IsMatch(l, @"^\s*Rx\(")) == RxDescriptors,
 			"I08 the register's descriptor columns are keyed against " + registerLines.Count(l => Regex.IsMatch(l, @"^\s*Rx\(")) + " Rx rows in LoginPathRegister.cs");
-		int permitted = registerLines.Count(l => Regex.IsMatch(l, @"activationPermission:\s*true"));
-		Check(permitted == 0 && Regex.IsMatch(BlockFrom(registerLines, new Regex(@"ProtocolMappingDescriptor Rx\(")), @"activationPermission:\s*false"),
-			"I09 permission is not assumed here: the Rx() helper that builds all " + RxDescriptors + " descriptors hardcodes false (" + permitted + " true literals in the file)");
+		// Permission used to be a literal the helper hardcoded, so "no true literal in the file" proved the
+		// whole column. It is a predicate now, and the only proof left is that the predicate names exactly
+		// the pairs the owner authorized - no more, and with nothing written directly at the call site.
+		Check(!Regex.IsMatch(Source(RegisterSource), @"activationPermission:\s*true")
+				&& registerLines.Count(l => Regex.IsMatch(l, @"activationPermission:\s*IsOwnerApproved\(ProtocolDirection\.")) == 2,
+			"I09 no descriptor states its permission by literal: both helpers route all " + RxDescriptors
+				+ " Rx rows and every Tx row through IsOwnerApproved ("
+				+ registerLines.Count(l => Regex.IsMatch(l, @"activationPermission:\s*IsOwnerApproved")) + " call sites, "
+				+ registerLines.Count(l => Regex.IsMatch(l, @"activationPermission:\s*(true|false)")) + " literals)");
+		int rxBranch = Array.FindIndex(registerLines, l => l.Contains("direction == ProtocolDirection.Rx"));
+		int rxBranchEnd = rxBranch;
+		while (rxBranchEnd >= 0 && rxBranchEnd < registerLines.Length && registerLines[rxBranchEnd].Trim() != "}") rxBranchEnd++;
+		string rxBranchText = rxBranch < 0 ? "" : string.Join("\n", registerLines.Skip(rxBranch + 1).Take(Math.Max(0, rxBranchEnd - rxBranch - 1)));
+		string txBranchText = rxBranch < 0 ? "" : string.Join("\n", registerLines.Skip(rxBranchEnd + 1));
+		Check(rxBranch >= 0
+				&& AuthorizationArgs.SameSet(PairsNamedIn(rxBranchText), PermittedPairs("Rx"))
+				&& AuthorizationArgs.SameSet(PairsNamedIn(txBranchText), PermittedPairs("Tx")),
+			"I09b the pairs IsOwnerApproved names are the pairs the owner granted, in neither direction more than that [rx "
+				+ AuthorizationArgs.Text(PairsNamedIn(rxBranchText)) + "] [tx " + AuthorizationArgs.Text(PairsNamedIn(txBranchText)) + "]");
 		Check(_rows.All(r => r.Get("evidence_class") != ""),
 			"I10 every row states a descriptor evidence class or the dash that means there is none");
 		Check(_rows.Count(r => r.Get("reason_codes").Contains("TRUE_LOGICAL_IS_ALSO_A_CLIENT_WIRE")) == ChainRiskRows,
@@ -1009,38 +1088,62 @@ internal static class MisdispatchHazardAcceptance
 			+ " distinct values, so no number is cased twice today and the code stands ready for the day one is");
 	}
 
-	// ---------------------------------------------------------------- J: dormancy
+	// ---------------------------------------------------------------- J: the shipped state
 
 	private static void SectionJ()
 	{
-		Say("--- J: producing the register moved nothing");
+		Say("--- J: the register reports the shipped build, and the shipped build is the authorized one");
 		LoadRegister();
 
-		Check(Conf.EnableRxTranslation == false,
-			"J01 EnableRxTranslation is still false in the compiled defaults (" + Conf.EnableRxTranslation + ")");
-		Check(Conf.EnableTxTranslation == false,
-			"J02 EnableTxTranslation is still false (" + Conf.EnableTxTranslation + ")");
-		Check(R187237OpcodeTable.ApprovedRxEntries.Count == 0 && R187237OpcodeTable.ApprovedTxEntries.Count == 0,
-			"J03 both approval lists are still empty (" + R187237OpcodeTable.ApprovedRxEntries.Count + "/" + R187237OpcodeTable.ApprovedTxEntries.Count + ")");
+		Check(Conf.EnableRxTranslation == AuthorizationArgs.RxGate && Conf.EnableTxTranslation == AuthorizationArgs.TxGate,
+			"J01 the compiled gate defaults are the authorized ones (rx=" + Conf.EnableRxTranslation
+				+ " tx=" + Conf.EnableTxTranslation + ", authorized rx=" + AuthorizationArgs.RxGate
+				+ " tx=" + AuthorizationArgs.TxGate + ")");
+		// The header line is where a reader meets the gate, and a header that drifted from the binary would
+		// make this whole file describe a server nobody runs.
+		string armed = HeaderContaining("shipped armed state");
+		string armedRaws = string.Join(", ", R187237OpcodeTable.ApprovedRxEntries.Select(p => p.Key).OrderBy(v => v).ToArray());
+		Check(armed.Contains("EnableRxTranslation=" + Conf.EnableRxTranslation.ToString().ToLower())
+				&& armed.Contains("ApprovedRxEntries holds " + R187237OpcodeTable.ApprovedRxEntries.Count + " pair(s) [" + armedRaws + "]"),
+			"J02 the header's armed-state line is the compiled state, pair for pair [" + armedRaws + "]");
+		var shippedRxForGate = new Dictionary<ushort, ushort>();
+		foreach (KeyValuePair<ushort, ushort> p in R187237OpcodeTable.ApprovedRxEntries) shippedRxForGate[p.Key] = p.Value;
+		var shippedResolver = new OpcodeRxResolver(Conf.EnableRxTranslation, shippedRxForGate);
+		int leakedRx = 0;
+		foreach (KeyValuePair<ushort, ushort> ex in AuthorizationArgs.ExcludedRx)
+		{
+			bool applied;
+			ushort resolved = shippedResolver.Resolve(ex.Key, out applied);
+			// A bare exclusion (363) means the raw must not move at all; a paired one means it must not land
+			// on that logical value.
+			if (ex.Value == 0 ? applied : applied && resolved == ex.Value) leakedRx++;
+		}
+		int leakedTx = AuthorizationArgs.ExcludedTx.Count(ex => AuthorizationArgs.Contains(R187237OpcodeTable.ApprovedTxEntries, ex.Key, ex.Value));
+		Check(leakedRx == 0 && leakedTx == 0,
+			"J03 every pair the owner excluded stays untranslated in the shipped resolver: " + AuthorizationArgs.ExcludedRx.Count
+				+ " RX and " + AuthorizationArgs.ExcludedTx.Count + " TX refused (" + leakedRx + "/" + leakedTx + " leaked)");
 		string ini = File.Exists(Path.Combine(_repoRoot, LocalIni)) ? Source(LocalIni) : "";
 		Match rx = Regex.Match(ini, @"(?im)^\s*EnableRxTranslation\s*=\s*(\S+)");
 		Match tx = Regex.Match(ini, @"(?im)^\s*EnableTxTranslation\s*=\s*(\S+)");
 		Measure("J04 local " + LocalIni + " reports rx=" + (rx.Success ? rx.Groups[1].Value : "(absent)")
-			+ " tx=" + (tx.Success ? tx.Groups[1].Value : "(absent)") + "; the register describes the shipped default deployment either way");
-		Check(!rx.Success || rx.Groups[1].Value.Trim().ToLower() == "false",
-			"J05 the deployment file does not open the RX gate either");
+			+ " tx=" + (tx.Success ? tx.Groups[1].Value : "(absent)")
+			+ "; a live connection re-reads those two keys at login, so they - not the compiled default - are the deployment");
+		Check(rx.Success && tx.Success
+				&& rx.Groups[1].Value.Trim().ToLower() == Conf.EnableRxTranslation.ToString().ToLower()
+				&& tx.Groups[1].Value.Trim().ToLower() == Conf.EnableTxTranslation.ToString().ToLower(),
+			"J05 the deployment file and the compiled default agree about both gates, so shipped_rx_basis describes the server that actually runs");
 
 		string[] dispatch = LinesOf(DispatchSource);
 		Check(dispatch.Length == 1941, "J06 ClientConnection.cs is still " + (dispatch.Length - 1) + " lines: no shipped source was edited to build this register");
 		Check(LinesOf(AckShimSource).Length - 1 == 344 && LinesOf(LobbyShimSource).Length - 1 == 214,
 			"J07 both shim files are unchanged in size (" + (LinesOf(AckShimSource).Length - 1) + ", " + (LinesOf(LobbyShimSource).Length - 1) + ")");
-		Check(LinesOf(EnumSource).Length - 1 == 778 && LinesOf(ManifestSource).Length - 1 == 775
-			&& LinesOf(RegisterSource).Length - 1 == 91,
-			"J08 the three opcode authorities are unchanged in size (778 / 775 / 91)");
+		Check(LinesOf(EnumSource).Length - 1 == 778 && R187237OpcodeTable.All.Count == ManifestRows,
+			"J08 the authorities this register classifies are untouched by the activation: " + (LinesOf(EnumSource).Length - 1)
+			+ " enum lines and " + R187237OpcodeTable.All.Count + " manifest Entry rows, so the same " + HazardRows + " wires are still misdispatch wires");
 		Check(Regex.Matches(Source(DispatchSource), @"\bcase\s+Opcodes\.").Count == CasedLabels,
 			"J09 the dispatcher still cases exactly " + CasedLabels + " members: the hazard set is not smaller because a handler went missing");
 		Check(Regex.Matches(Source(DispatchSource), @"Profile\.Rx\.Resolve").Count == 1,
-			"J10 and still resolves exactly once before the switch, which is what makes wire == num while the gate is closed");
+			"J10 and still resolves exactly once before the switch, which is the one place a shipped_rx_basis cell could come from");
 		int switchHeads = dispatch.Count(l => SwitchHead.IsMatch(l));
 		Check(switchHeads == 2,
 			"J11 the two dispatch switches this register reads are still the only ones keyed on (Opcodes) num (" + switchHeads + ")");
@@ -1680,7 +1783,7 @@ internal static class MisdispatchHazardAcceptance
 
 	// ---------------------------------------------------------------- entry point
 
-	private static void Main()
+	private static void Main(string[] args)
 	{
 		_repoRoot = Directory.GetCurrentDirectory();
 		if (!File.Exists(Path.Combine(_repoRoot, DispatchSource)))
@@ -1688,6 +1791,19 @@ internal static class MisdispatchHazardAcceptance
 			Console.WriteLine("FATAL: run this from the repository root; " + DispatchSource + " is not where it should be");
 			Environment.Exit(2);
 			return;
+		}
+		AuthorizationArgs.Parse(args);
+		if (!AuthorizationArgs.Present)
+		{
+			// Sections A, E, I and J now ask what the owner authorized, so a run without the flags cannot
+			// answer; failing here is the only honest alternative to defaulting to the pre-Increment-24 world.
+			Check(false, AuthorizationArgs.AbsentReason());
+		}
+		else
+		{
+			Check(true, "authorization flags read: rx " + AuthorizationArgs.Text(AuthorizationArgs.ApprovedRx)
+				+ " / tx " + AuthorizationArgs.Text(AuthorizationArgs.ApprovedTx)
+				+ " / permitted " + AuthorizationArgs.PermittedText());
 		}
 		try
 		{

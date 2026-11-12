@@ -202,21 +202,25 @@ namespace AgentServer
 
 		/// <summary>
 		/// Task 12 — gate for the Agent outer RX opcode resolver (raw R187237 wire ->
-		/// logical enum). Off by default: behavior is identical to the legacy server
-		/// until runtime mappings pass the body/route evidence gates and are added to
-		/// R187237OpcodeTable.ApprovedRxEntries. Set EnableRxTranslation=true in
-		/// settings.ini [Server] only after activation is approved.
+		/// logical enum). TRUE from Task 13 Increment 24, where the owner authorized exactly
+		/// 217->716, 858->653, 1761->1129 and 1800->1203; those four are the whole content of
+		/// R187237OpcodeTable.ApprovedRxEntries, so opening this gate translates nothing else.
+		/// This declaration is only the shipped default: Form1.ReadSettings re-reads it from
+		/// settings.ini [Server] EnableRxTranslation on every start, and a missing key yields
+		/// false, so what a running server does is decided by that key, not by this line.
 		/// </summary>
-		public static bool EnableRxTranslation = false;
+		public static bool EnableRxTranslation = true;
 
 		/// <summary>
 		/// Task 12 — gate for the Agent outer TX opcode resolver (logical enum -> raw
-		/// R187237 wire) at egress. Off by default: serializers emit logical values
-		/// unchanged until runtime mappings pass the opcode + body evidence gates and
-		/// are added to R187237OpcodeTable.ApprovedTxEntries. Set EnableTxTranslation=true
-		/// in settings.ini [Server] only after activation is approved.
+		/// R187237 wire) at egress. TRUE from Task 13 Increment 24, where the owner authorized
+		/// exactly 815->377 and 1555->71; those two are the whole content of
+		/// R187237OpcodeTable.ApprovedTxEntries, so opening this gate rewrites nothing else.
+		/// As with RX, this declaration is only the shipped default: Form1.ReadSettings re-reads
+		/// it from settings.ini [Server] EnableTxTranslation on every start and a missing key
+		/// yields false, so a running server is gated by that key.
 		/// </summary>
-		public static bool EnableTxTranslation = false;
+		public static bool EnableTxTranslation = true;
 
 		/// <summary>
 		/// Task 12 Increment 7 (B-14) — opt-in full-body protocol capture. FALSE by default:

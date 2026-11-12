@@ -80,7 +80,7 @@ build_csc_args () { # <replacement-abs> <replaced-rel> <out-exe>
     [ "$f" = "$rel" ] && continue
     printf '%s ' "$f"
   done < <(prod_sources)
-  printf '%s' "tools/tests/CaptureRedactionAcceptance.cs"
+  printf '%s' "tools/tests/CaptureRedactionAcceptance.cs tools/tests/AuthorizationArgs.cs"
 }
 
 compile () { # <exe> [replacement-abs replaced-rel]
@@ -91,7 +91,7 @@ compile () { # <exe> [replacement-abs replaced-rel]
     [ "$f" = "$rel" ] && continue
     args+=("$f")
   done < <(prod_sources)
-  args+=(tools/tests/CaptureRedactionAcceptance.cs)
+  args+=(tools/tests/CaptureRedactionAcceptance.cs tools/tests/AuthorizationArgs.cs)
   "$CSC" -nologo -target:exe "-out:$exe" -r:packages/NetMsg.dll "${args[@]}" > "$exe.build.log" 2>&1
 }
 
@@ -120,6 +120,19 @@ expect_red () {
 if ! compile "$WORK/base.exe"; then
   echo "BASE BUILD FAILED"; head -20 "$WORK/base.exe.build.log"; exit 1
 fi
+# The suite asks the owner's authorization before it will judge anything, so the flags come from the one
+# module that holds that decision and are frozen for the whole run. Without them the suite refuses to
+# run, which makes every control look red — the worst possible outcome for a controls script, because it
+# reports 23 passing controls while proving nothing. So the unmutated suite has to be green first.
+FLAGS="$(node tools/approved_activation_set.js --flags)"
+if [ -z "$FLAGS" ]; then
+  echo "PREFLIGHT FAILED: the authorization module produced no flags, so every control below would go red for the wrong reason" >&2
+  exit 1
+fi
+if ! "$WORK/base.exe" $FLAGS > "$WORK/base.run.log" 2>&1; then
+  echo "BASELINE (unmutated shipped sources) SHOULD HAVE PASSED"; tail -20 "$WORK/base.run.log"; exit 1
+fi
+echo "baseline: the unmutated 9J suite is green ($(grep -ac '^PASS' "$WORK/base.run.log") PASS lines) with the authorization flags supplied"
 
 for id in fullbody_overrides_redaction verbose_overrides_redaction redaction_keyed_on_name_only \
           unclassifiable_dropped tx_skips_redaction single_basis_classification inner_bytes_leak \
@@ -150,9 +163,9 @@ for id in fullbody_overrides_redaction verbose_overrides_redaction redaction_key
       head -5 "$WORK/$id.exe.build.log"
       continue
     fi
-    expect_red "$id" "$WORK/$id.run.log" x "$WORK/$id.exe"
+    expect_red "$id" "$WORK/$id.run.log" x "$WORK/$id.exe" $FLAGS
   else
-    expect_red "$id" "$WORK/$id.run.log" x env "$envname=$out" "$WORK/base.exe"
+    expect_red "$id" "$WORK/$id.run.log" x env "$envname=$out" "$WORK/base.exe" $FLAGS
   fi
 done
 

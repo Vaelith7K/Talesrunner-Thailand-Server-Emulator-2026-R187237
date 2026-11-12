@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 # Task 13 Increment 22 — regenerate the scratch activation dry-run artifact end to end.
 #
+# SUPERSEDED by tools/run_increment24_scratch_dryrun.sh, and kept byte-stable because the artifact this
+# script generated (Task13_Increment22_ScratchActivationDryRun.md) cites it by name. Its step 0 preflight
+# demands the dormant state — two empty approval lists and both gates false — so once the owner's
+# Increment 24 activation lands it will refuse to run and say why. That refusal is the correct behaviour
+# of a historical reproduction instrument: the Increment 22 scenarios describe a proposal about a dormant
+# tree, and re-running them against an armed one would print numbers that no longer mean what §2 says.
+#
 # What the artifact has to carry, and why one tool cannot. MASTER TASK section 7 asks the consolidated
 # owner decision packet for the exact candidate mappings, source hashes, a digest and resolver
 # validation. Two different instruments own the two halves of that:

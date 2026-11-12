@@ -49,7 +49,7 @@ GEN=tools/gen_r187237_opcode_table.js
 COMPILED=("$CONF" "$ENUM" "$OP/ProtocolEvidence.cs" "$OP/ProtocolMappingDescriptor.cs" "$REGISTER"
 	"$OP/OpcodeRxResolver.cs" "$OP/OpcodeTxResolver.cs" "$MANIFEST" "$OP/ProtocolProfile.cs")
 TEXT_ONLY=("$CONN")
-ALL=("${COMPILED[@]}" "$TEXT_ONLY" "$CSUITE" "$CAPTURE" "$GEN" "$JSUITE")
+ALL=("${COMPILED[@]}" "$TEXT_ONLY" "$CSUITE" tools/tests/AuthorizationArgs.cs tools/approved_activation_set.js "$CAPTURE" "$GEN" "$JSUITE")
 
 sha() { sha256sum "$1" | cut -d' ' -f1; }
 
@@ -59,6 +59,11 @@ mkdir -p "$REPO/tools/tests" "$REPO/reports/Task12/evidence" "$REPO/bin" "$GENDI
 cp -a AgentServer "$REPO/AgentServer"
 cp -f "$CAPTURE" "$REPO/$CAPTURE"
 cp -f "$CSUITE" "$REPO/$CSUITE"
+# Since Increment 24 the rehearsal reads the authorization through the generated AuthorizationArgs header,
+# so the mirror has to compile that file too — a controls run that cannot build proves nothing about
+# whether its assertions bite.
+cp -f tools/tests/AuthorizationArgs.cs "$REPO/tools/tests/AuthorizationArgs.cs"
+cp -f tools/approved_activation_set.js "$REPO/tools/approved_activation_set.js"
 cp -f "$GEN" "$GENDIR/$GEN"
 cp -f "$CSV" "$GENDIR/$CSV"
 cp -f "$ENUM" "$GENDIR/$ENUM"
@@ -67,7 +72,9 @@ cp -f "$ENUM" "$GENDIR/$ENUM"
 # The scratch directory is named after this process, and both mirrors are verified before they are trusted:
 # a tree left over from an interrupted or concurrent run would otherwise be mutated and read as if it were
 # the shipped code, and a baseline that goes green for the wrong reason is worse than one that fails.
-for pair in "$CONN:$REPO/$CONN" "$CSUITE:$REPO/$CSUITE" "$CAPTURE:$REPO/$CAPTURE" "$ENUM:$REPO/$ENUM" \
+for pair in "$CONN:$REPO/$CONN" "$CSUITE:$REPO/$CSUITE" tools/tests/AuthorizationArgs.cs:"$REPO/tools/tests/AuthorizationArgs.cs" \
+	tools/approved_activation_set.js:"$REPO/tools/approved_activation_set.js" \
+	"$CAPTURE:$REPO/$CAPTURE" "$ENUM:$REPO/$ENUM" \
 	"$MANIFEST:$REPO/$MANIFEST" "$GEN:$GENDIR/$GEN" "$CSV:$GENDIR/$CSV" "$ENUM:$GENDIR/$ENUM"; do
 	src="${pair%%:*}"; dst="${pair#*:}"
 	if ! cmp -s "$src" "$dst"; then
@@ -80,6 +87,14 @@ BEFORE=()
 for f in "${ALL[@]}" "$CSV" bin/settings.ini; do
 	[ -f "$f" ] && BEFORE+=("$(sha "$f")	$f")
 done
+# Taken once from the untouched mirror and then frozen for every control: the rehearsal compares shipped
+# behaviour with the authorization, so re-deriving the flags from a mutated copy would move the yardstick
+# along with the thing being measured.
+FLAGS="$(cd "$REPO" && node tools/approved_activation_set.js --flags)"
+if [ -z "$FLAGS" ]; then
+	echo "MIRROR REJECTED: the authorization module produced no flags inside the mirror, so every suite run would fail closed for the wrong reason" >&2
+	exit 1
+fi
 
 results=()
 # A rejected sed program truncates its redirect target, which would read as a mutation that changed the file
@@ -118,19 +133,19 @@ BASE_EXE="$WORK/base.exe"
 run_baseline () { # build once, run once, from the mirror root
 	local args=() f
 	for f in "${COMPILED[@]}"; do args+=("$REPO/$f"); done
-	args+=("$REPO/$CSUITE")
+	args+=("$REPO/$CSUITE" "$REPO/tools/tests/AuthorizationArgs.cs")
 	"$CSC" -nologo -target:exe "-out:$BASE_EXE" "${args[@]}" > "$WORK/build.log" 2>&1 || return 3
-	(cd "$REPO" && "$BASE_EXE") > "$WORK/base.run.log" 2>&1
+	(cd "$REPO" && "$BASE_EXE" $FLAGS) > "$WORK/base.run.log" 2>&1
 }
 run_cs () { # <label> — rebuild the mirror suite, then run it from the mirror root
 	local label="$1" exe="$WORK/$label.exe" args=() f
 	for f in "${COMPILED[@]}"; do args+=("$REPO/$f"); done
-	args+=("$REPO/$CSUITE")
+	args+=("$REPO/$CSUITE" "$REPO/tools/tests/AuthorizationArgs.cs")
 	if ! "$CSC" -nologo -target:exe "-out:$exe" "${args[@]}" > "$WORK/$label.build.log" 2>&1; then
 		echo "  (the mirror did not compile: see $WORK/$label.build.log)" >&2
 		return 3
 	fi
-	(cd "$REPO" && "$exe") > "$WORK/$label.run.log" 2>&1
+	(cd "$REPO" && "$exe" $FLAGS) > "$WORK/$label.run.log" 2>&1
 }
 
 expect_red () { # <label> <sed-program> <target> <runner> [what-should-go-red]
@@ -155,9 +170,13 @@ if ! I21_GENERATOR="$GENDIR/$GEN" "$NODE" "$JSUITE" > "$WORK/js.base.log" 2>&1; 
 	echo "GENERATOR BASELINE SHOULD HAVE PASSED"; tail -25 "$WORK/js.base.log"; exit 1
 fi
 echo "carry-over suite against the mirrored generator: $(grep -a 'checks passed' "$WORK/js.base.log")"
-if ! run_baseline; then echo "MIRROR BUILD FAILED"; tail -25 "$WORK/build.log"; exit 1; fi
-if ! (cd "$REPO" && "$BASE_EXE") > "$WORK/base.run.log" 2>&1; then
-	echo "REHEARSAL BASELINE SHOULD HAVE PASSED"; tail -25 "$WORK/base.run.log"; exit 1
+if ! run_baseline; then
+	rc=$?
+	# Two different failures used to print the same sentence here, which sent a reader hunting for a
+	# compiler error that did not exist; the return code says which stage actually broke.
+	if [ "$rc" = 3 ]; then echo "MIRROR BUILD FAILED"; tail -25 "$WORK/build.log"; else
+		echo "REHEARSAL BASELINE SHOULD HAVE PASSED"; tail -25 "$WORK/base.run.log"; fi
+	exit 1
 fi
 echo "rehearsal mirror baseline: green ($(grep -ac '^PASS' "$WORK/base.run.log") PASS lines)"
 
@@ -195,6 +214,11 @@ expect_red "G10-read-the-manifest-in-one-orientation-only" \
 	"$GENDIR/$GEN" run_js "the TX direction of the manifest lookup"
 
 echo
+# R3, R6 and R7 originally broke dormancy text ("activationPermission: false", "the gate closed", "the
+# list empty") that the owner's Increment 24 authorization removed from the tree. Each keeps its defect
+# class and now breaks the armed state instead: a descriptor that claims permission without asking the
+# authorization, a gate closed over lists still armed with it, an approved pair missing from the shipped
+# list. A program that matches nothing is reported as a failed control, never as a passed one.
 echo "=== Part 2: the shipped facts the rehearsal reads, one at a time"
 expect_red "R1-register-858-target-moved" \
 	'/Rx\(858, 653,/s/653,/654,/' \
@@ -202,8 +226,8 @@ expect_red "R1-register-858-target-moved" \
 expect_red "R2-register-858-evidence-demoted-to-conflict" \
 	'/Rx\(858, 653,/s/EvidenceClass\.SourceVerified/EvidenceClass.Conflict/' \
 	"$REPO/$REGISTER" run_cs "C05, D01 and the TX rehearsal that depends on it"
-expect_red "R3-register-descriptor-asks-activation-permission" \
-	'/ProtocolDirection.Rx/s/activationPermission: false/activationPermission: true/' \
+expect_red "R3-register-descriptor-ignores-the-authorization" \
+	'/ProtocolDirection.Rx/s/activationPermission: IsOwnerApproved\(ProtocolDirection\.Rx, raw, logical\)/activationPermission: true/' \
 	"$REPO/$REGISTER" run_cs "C02 and the descriptor half of G05"
 expect_red "R4-capture-stall-shortened" \
 	's/05:32:14\.510/05:32:04.610/' \
@@ -211,11 +235,11 @@ expect_red "R4-capture-stall-shortened" \
 expect_red "R5-capture-request-renumbered" \
 	's/(^|\t)858(\t|$)/\1900\2/' \
 	"$REPO/$CAPTURE" run_cs "A02, A05 and A10"
-expect_red "R6-conf-rx-gate-opened" \
-	's/public static bool EnableRxTranslation = false;/public static bool EnableRxTranslation = true;/' \
+expect_red "R6-conf-rx-gate-closed-over-armed-lists" \
+	's/public static bool EnableRxTranslation = true;/public static bool EnableRxTranslation = false;/' \
 	"$REPO/$CONF" run_cs "B02"
-expect_red "R7-table-approval-list-populated" \
-	's/ApprovedRxEntries = new List<KeyValuePair<ushort, ushort>>\(\)\.AsReadOnly\(\);/ApprovedRxEntries = new List<KeyValuePair<ushort, ushort>> { new KeyValuePair<ushort, ushort>(858, 653) }.AsReadOnly();/' \
+expect_red "R7-table-approval-list-loses-an-approved-pair" \
+	's/new KeyValuePair<ushort, ushort>\(858, 653\), //' \
 	"$REPO/$MANIFEST" run_cs "B01, B03 and G01"
 expect_red "R8-dispatcher-label-deleted" \
 	'/case Opcodes\.eServer_GetGameOption:/d' \

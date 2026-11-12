@@ -4,10 +4,12 @@
  * handler-frame columns.
  *
  * Read-only over the repository. For every reshuffled R187237 client wire it decides, from shipped
- * source alone, what the AgentServer dispatcher does with that number while the RX gate is closed,
- * and - for the wires that collide with a cased enum value - which unrelated handler therefore runs
- * on a body laid out for a different packet. One TSV row per colliding wire, so an activation
- * decision can be made per number instead of globally.
+ * source alone, what the AgentServer dispatcher does with that number if it reaches the switch
+ * unresolved, and - for the wires that collide with a cased enum value - which unrelated handler
+ * therefore runs on a body laid out for a different packet. One TSV row per colliding wire, so an
+ * activation decision can be made per number instead of globally. Since Increment 24 the shipped
+ * resolver answers four of those numbers before the switch, so each row also says whether its own
+ * hazard is still reachable in the build as shipped (shipped_rx_basis).
  *
  * Authorities (the only inputs that decide a category):
  *   enum       AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs
@@ -33,6 +35,10 @@
  */
 const fs = require('fs');
 const path = require('path');
+// The owner's authorization, read from the one module that transcribes it. This generator must not
+// keep its own copy of which pairs are approved: a second copy is a second thing that can drift.
+const authorization = require('./approved_activation_set.js');
+const { parsePermitted } = authorization;
 
 const ROOT = path.resolve(__dirname, '..');
 const OUT = process.argv[2]
@@ -45,6 +51,9 @@ const P_DISPATCH = 'AgentServer/AgentServer.Network.Connection/ClientConnection.
 const P_ACKSHIM = 'AgentServer/AgentServer.Packet/PackedAckMap.cs';
 const P_LOBBYSHIM = 'AgentServer/AgentServer.Packet/LobbyUnhandledHandle.cs';
 const P_LOGINREG = 'AgentServer/AgentServer.Structuring.Opcode/LoginPathRegister.cs';
+// Not scanned directly: the two inputs that decide shipped_rx_basis come from the same reader the
+// activation validator uses, so this register cannot report a gate it read a different way.
+const P_CONF = authorization.CONF_REL;
 
 function readLines(rel) {
   return fs.readFileSync(path.join(ROOT, rel), 'utf8').replace(/\r\n/g, '\n').split('\n');
@@ -198,6 +207,7 @@ const lobbyShimCases = collect(
 
 const rxDescriptors = new Map();
 let rxPermission = null, txPermission = null;
+let permittedRx = new Set(), permittedTx = new Set();
 {
   const regLines = readLines(P_LOGINREG);
   const text = regLines.join('\n');
@@ -206,16 +216,41 @@ let rxPermission = null, txPermission = null;
   while ((m = re.exec(text)) !== null) {
     rxDescriptors.set(m[1] + ':' + m[2], { name: m[3], evidence: m[4], body: m[5], collision: m[6] });
   }
-  // The descriptors do not pass a permission themselves: Rx() and Tx() helpers build every one of them and
-  // hardcode it. Read the literal from the helper, so a shipped permission flip changes this register.
-  const permOf = startRe => {
-    const block = blockFrom(regLines, startRe);
-    const p = /activationPermission:\s*(true|false)/.exec(block);
-    if (!p) throw new Error('no activationPermission literal in ' + startRe);
-    return p[1];
-  };
-  rxPermission = permOf(/ProtocolMappingDescriptor Rx\(/);
-  txPermission = permOf(/ProtocolMappingDescriptor Tx\(/);
+  // Until Increment 24 the helpers hardcoded one literal permission for every row, so a single string
+  // answered for all of them. They now ask IsOwnerApproved(direction, raw, logical), which is the
+  // owner's authorization written as data, so the permission is per row and this register reads it from
+  // the same parser the rest of the campaign uses (tools/approved_activation_set.js) rather than from a
+  // second copy of the numbers.
+  const permitted = parsePermitted(text);
+  if (!permitted.present) throw new Error(`${P_LOGINREG} grants descriptor permission some other way than IsOwnerApproved; this register would be reporting a permission it cannot read`);
+  permittedRx = new Set(permitted.rx.map(t => t.raw + ':' + t.logical));
+  permittedTx = new Set(permitted.tx.map(t => t.raw + ':' + t.logical));
+  rxPermission = permitted.rx.length;
+  txPermission = permitted.tx.length;
+}
+
+/* -- 6b. what the shipped RX resolver actually holds ---------------------- */
+
+// The categories below are a property of the number the client sends: they answer "if this raw value
+// reaches `switch ((Opcodes)num)`, whose case body runs?". Since Increment 24 the shipped build can
+// keep four of those numbers from ever arriving unresolved, so the register has to say which rows the
+// armed resolver now removes from the dispatcher's view. Both facts come from shipped source, not from
+// the authorization module's proposal: a decision recorded in a report is not what the server does.
+let shippedRxGate = null;
+const shippedRxByRaw = new Map();
+{
+  const state = authorization.readStateIn(ROOT);
+  shippedRxGate = state.rxGate;
+  for (const p of state.rxPairs) shippedRxByRaw.set(p.key, p.value);
+}
+function liveRxBasis(raw, logical) {
+  if (!shippedRxGate) return 'RAW_TO_SWITCH';
+  if (!shippedRxByRaw.has(raw)) return 'RAW_TO_SWITCH';
+  const resolved = shippedRxByRaw.get(raw);
+  if (resolved !== logical) {
+    throw new Error(`ApprovedRxEntries resolves raw ${raw} to ${resolved}, but the manifest says that wire is logical ${logical}; the hazard register cannot label a row whose shipped resolution it does not understand`);
+  }
+  return 'RESOLVED_BEFORE_SWITCH';
 }
 
 /* -- 7. what a case body actually does ------------------------------------- */
@@ -427,11 +462,17 @@ function depth3(row) {
 
 const MIS = 'MISDISPATCH', NN = 'NAMED_NOT_CASED', NA = 'NOT_AN_ENUM_MEMBER', ID = 'IDENTITY';
 const counts = { [ID]: 0, [MIS]: 0, [NN]: 0, [NA]: 0 };
+// How many wires in each bucket the shipped RX resolver takes apart before the switch ever sees them.
+// This is the pairing that matters for an activation decision: a wire resolved out of the MIS bucket
+// had an unrelated handler removed, one resolved out of the NA/NN buckets only ever had a default: to
+// leave, and a wire left in MIS is still hijacked.
+const resolvedBy = { [ID]: 0, [MIS]: 0, [NN]: 0, [NA]: 0 };
+const isResolved = e => shippedRxGate && shippedRxByRaw.get(e.raw) === e.logical;
 const rows = [];
 for (const e of manifest) {
-  if (e.raw === e.logical) { counts[ID]++; continue; }
+  if (e.raw === e.logical) { counts[ID]++; if (isResolved(e)) resolvedBy[ID]++; continue; }
   if (casedByValue.has(e.raw)) {
-    counts[MIS]++;
+    counts[MIS]++; if (isResolved(e)) resolvedBy[MIS]++;
     const hijacks = casedByValue.get(e.raw);
     if (hijacks.length !== 1) throw new Error(`raw ${e.raw} is cased by ${hijacks.length} labels; the register assumes one handler per value`);
     const info = hijacks.map(h => analyse(h.effective, h));
@@ -478,7 +519,8 @@ for (const e of manifest) {
       ackShim: ackShimKeys.has(e.logical) ? 'YES' : 'NO',
       lobbyShim: lobbyShimCases.has(e.logical) ? 'YES' : 'NO',
       evidence: d ? d.evidence : '-', bodyStatus: d ? d.body : '-', collision: d ? d.collision : '-',
-      permission: d ? rxPermission : '-',
+      permission: d ? (permittedRx.has(e.raw + ':' + e.logical) ? 'PERMITTED' : 'no') : '-',
+      live: liveRxBasis(e.raw, e.logical),
       d2Site: two ? two.site : '-', d2Reader: two ? two.handedIn : '-', d2Reads: two ? two.reads : '-',
       d2Replies: two ? two.replies : '-', d2Packets: two ? two.packets : '-', d2Account: two ? two.account : '-',
       d2Db: two ? two.db : '-', d2Further: two ? two.further : '-',
@@ -506,9 +548,9 @@ for (const e of manifest) {
     row.reasons = reasons.length ? reasons.join('|') : 'NONE';
     rows.push(row);
   } else if (enumByValue.has(e.raw)) {
-    counts[NN]++;
+    counts[NN]++; if (isResolved(e)) resolvedBy[NN]++;
   } else {
-    counts[NA]++;
+    counts[NA]++; if (isResolved(e)) resolvedBy[NA]++;
   }
 }
 rows.sort((a, b) => a.raw - b.raw);
@@ -566,7 +608,8 @@ const COLS = [
   ['evidence_class', 'LoginPathRegister Rx descriptor evidence, or - when no descriptor exists'],
   ['body_status', 'that descriptor BodyStatus, or -'],
   ['collision_status', 'that descriptor CollisionStatus, or -'],
-  ['activation_permission', 'the literal the shipped Rx() helper hardcodes into the descriptor for this pair, - when no descriptor exists'],
+  ['activation_permission', "PERMITTED when LoginPathRegister.IsOwnerApproved(Rx, raw, logical) names this exact pair, no when a descriptor exists but the owner did not approve it, - when no descriptor exists"],
+  ['shipped_rx_basis', 'RESOLVED_BEFORE_SWITCH when the shipped ClientConnection resolves this raw into true_logical before the switch (Conf.EnableRxTranslation as compiled is true and R187237OpcodeTable.ApprovedRxEntries carries exactly this pair), so the hijack case below cannot be reached by this wire in the shipped build; RAW_TO_SWITCH when the case bodies described here do run on it'],
   ['depth2_target_site', 'the handler method one call frame deeper that the case body invokes, or - when the case acts inline'],
   ['depth2_reader_handed_in', 'does the delegation call pass the dispatcher packetReader into that method'],
   ['depth2_body_reads', 'what the handler method itself does with the frame: PARSES / LENGTH_ONLY / NO / NO_READER_PARAM (it cannot be reached)'],
@@ -607,12 +650,15 @@ out.push(`#         pre-login guard ${P_DISPATCH}:${guardLine + 1} (${preLoginNa
 out.push(`#         ${P_ACKSHIM} (${ackTableKeys.size} ReqOpcodeToAckOpcode keys + ${ackSpecialCases.size} opcode == tests = ${ackShimKeys.size} distinct), ${P_LOBBYSHIM} (${lobbyShimCases.size} distinct switch (serverOp) case values), ${P_LOGINREG} (${rxDescriptors.size} Rx descriptors).`);
 out.push(`#         depth-2: the ${handlerClasses.size} *Handle classes under ${P_HANDLERS}/ (AgentServer/AgentServer.Packet/*.cs), read as text for the method bodies one call frame below the dispatcher.`);
 out.push(`#         depth-3: the same classes again, for the ${d3targets.length} methods depth 2 named at depth2_further_effect_calls and did not expand; the lookup is the same fail-closed one, so a name that resolved to no body or to two would stop this file from being written at all.`);
-out.push(`#         descriptor permissions are not typed here: the shipped Rx() helper hardcodes activationPermission:${rxPermission} into every Rx row (Tx() uses ${txPermission}), so no row of this register is approved.`);
-out.push('# Category of every reshuffled manifest wire = what the shipped dispatcher does with it while EnableRxTranslation=false:');
+out.push(`#         shipped armed state (decides shipped_rx_basis, not the categories): ${P_CONF} EnableRxTranslation=${shippedRxGate} and ${P_MANIFEST} ApprovedRxEntries holds ${shippedRxByRaw.size} pair(s) [${[...shippedRxByRaw.keys()].sort((a, b) => a - b).join(', ')}]. Both are read through tools/approved_activation_set.js, so no number on this line is typed a second time.`);
+out.push(`#         descriptor permissions are not typed here either: they are read from ${P_LOGINREG} IsOwnerApproved, which names ${rxPermission} RX and ${txPermission} TX pair(s), so a row says PERMITTED only where that shipped predicate names this exact pair.`);
+out.push('# Category of every reshuffled manifest wire = what the shipped dispatcher does with raw_wire when that number reaches the switch unresolved:');
 out.push(`#   ${MIS} raw_wire equals a cased enum value, so an unrelated handler runs on it (${counts[MIS]}, the rows below);`);
 out.push(`#   ${NN} raw_wire is some Opcodes value that no case label reaches, so default: answers it (${counts[NN]});`);
 out.push(`#   ${NA} raw_wire is not an Opcodes value at all, so default: answers it (${counts[NA]}).`);
 out.push(`# Arithmetic: ${manifest.length} = ${counts[ID]} identity + ${reshuffled} reshuffled; ${reshuffled} = ${counts[MIS]} + ${counts[NN]} + ${counts[NA]}.`);
+out.push(`# What the shipped resolver takes apart before the switch ever sees the number: of the ${manifest.length} manifest wires, ${Object.values(resolvedBy).reduce((a, b) => a + b, 0)} are resolved by ApprovedRxEntries while EnableRxTranslation is ${shippedRxGate}, per bucket ${resolvedBy[MIS]} of ${counts[MIS]} ${MIS}, ${resolvedBy[NN]} of ${counts[NN]} ${NN}, ${resolvedBy[NA]} of ${counts[NA]} ${NA}, ${resolvedBy[ID]} of ${counts[ID]} ${ID}.`);
+out.push(`# Shipped_rx_basis over the ${counts[MIS]} hazard rows: ${rows.filter(r => r.live === 'RESOLVED_BEFORE_SWITCH').length} of them resolve to their true logical before the switch in the shipped build (${rows.filter(r => r.live === 'RESOLVED_BEFORE_SWITCH').map(r => r.raw).join(', ') || 'none'}), so the hijack named in those rows cannot run while that list and that gate stay as they are; ${rows.filter(r => r.live === 'RAW_TO_SWITCH').length} remain RAW_TO_SWITCH and every hazard row describes what runs today. A row's category and hazard text stay a description of what unresolved arrival would suffer either way.`);
 out.push(`# reason_codes vocabulary (${REASON_VOCAB.length}): ${REASON_VOCAB.join(', ')}.`);
 out.push(`# Evidence coverage of the ${counts[MIS]} hazards: ${rows.filter(r => r.evidence !== '-').length} of them appear in ${P_LOGINREG} as an Rx descriptor; ${rows.length - rows.filter(r => r.evidence !== '-').length} have no descriptor, and therefore no body status, no collision class and no permission on file for this direction.`);
 out.push(`# What the hijacked case body does with the foreign frame: ${rows.filter(r => r.bodyClass === 'PARSES').length} PARSES it (wrong offsets), ${rows.filter(r => r.bodyClass === 'LENGTH_ONLY').length} read only its length, ${rows.filter(r => r.bodyClass === 'NO').length} leave it untouched; ${rows.filter(r => r.handler === '(no action: break)').length} are an explicit swallow, ${rows.filter(r => /^[A-Z][A-Za-z0-9_]*\.[A-Za-z0-9_]+$/.test(r.handler)).length} delegate to a handler class and ${rows.filter(r => r.handler.startsWith('(inline')).length} act inline.`);
@@ -639,14 +685,14 @@ out.push(`#   depth 3: ${d3rows.filter(r => r.d3Further !== '-').length} rows st
 out.push(`# Depth-3 revisit accounting: the bodies depth 3 read produced ${d3candidates} further-effect names across these ${d3rows.length} rows; ${d3revisited} of them resolve back to a method this same row already read at depth 2 or depth 3, so ${d3written} are written into depth3_further_effect_calls and ${d3revisited} are not.`);
 out.push(`#                      Counted as names, not mentions: two bodies of one row can reach the same method and the row still reads it once, which is why ${d3candidates} = ${d3written} + ${d3revisited} and neither half of that sum is a guess. The ${d3revisited} suppressed names were still read as bodies; only the names are not repeated, and ${d3cycleOnly} row${d3cycleOnly === 1 ? '' : 's'} named nothing but revisits, so without the filter the continuing population would read ${d3rows.filter(r => r.d3Further !== '-').length + d3cycleOnly} instead of ${d3rows.filter(r => r.d3Further !== '-').length}. That difference is a call cycle, not new work.`);
 out.push('# Scope limit of the depth-3 claim: it reads only the methods depth 2 named, one frame, and never re-reads a method this row already read, so a call cycle cannot be mistaken for new effect. Values in these columns are aggregated over up to ' + d3maxBodies + ' bodies per row using the precedence each column documents.');
-out.push('# No gate, approval list, permission or descriptor was opened by generating this file; activation stays owner-gated (DG-01..DG-04).');
+out.push('# Generating this file opens, closes or changes no gate, approval list, permission or descriptor; shipped_rx_basis only reports what those inputs already are in shipped source (DG-01..DG-04).');
 out.push(COLS.map(c => c[0]).join('\t'));
 for (const r of rows) {
   out.push([
     r.raw, r.clientName, r.manifestSite, r.trueLogical, r.hijackName, r.hijackDeclared, r.caseSite,
     r.handler, r.bodyClass, r.replies, r.account, r.nested, r.logicalCased, r.logicalCaseSite,
     r.hijackLegitRaw, r.preLoginOff, r.preLoginOn, r.ackShim, r.lobbyShim, r.evidence, r.bodyStatus,
-    r.collision, r.permission, r.d2Site, r.d2Reader, r.d2Reads, r.d2Replies, r.d2Packets, r.d2Account,
+    r.collision, r.permission, r.live, r.d2Site, r.d2Reader, r.d2Reads, r.d2Replies, r.d2Packets, r.d2Account,
     r.d2Db, r.d2Further, r.d3Sites, r.d3Count, r.d3Reads, r.d3Replies, r.d3Packets, r.d3Account,
     r.d3Db, r.d3Further, r.reasons,
   ].join('\t'));

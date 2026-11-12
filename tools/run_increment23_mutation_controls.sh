@@ -127,7 +127,7 @@ expect_red "M2-row-set-drops-an-observed-wire" \
 	"$REPO/$GEN" A1 \
 	"a register that silently drops one observed reply wire"
 expect_red "M3-client-reading-uses-the-wrong-direction" \
-	's#readPairs = \(byRaw#readPairs = (byLogical#' \
+	's#const pairs = \(byRaw\.get\(raw\)#const pairs = (byLogical.get(raw)#' \
 	"$REPO/$GEN" B3 \
 	"the client resolves raw->logical; reading the table the other way round is the whole question"
 expect_red "M4-candidate-set-gains-a-claimed-pair" \
@@ -139,7 +139,7 @@ expect_red "M5-emitter-rule-never-fires" \
 	"$REPO/$GEN" G2 \
 	"the reason-code rules have to stay in step with the vocabulary the header declares"
 expect_red "M6-header-reports-a-state-it-did-not-read" \
-	's#profile \$\{profile\}, EnableRxTranslation#profile R187506, EnableRxTranslation#' \
+	's#profile \$\{profile\}#profile R187506#' \
 	"$REPO/$GEN" G3 \
 	"the header must report the shipped runtime state it actually read"
 

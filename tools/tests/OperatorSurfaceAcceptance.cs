@@ -3,7 +3,10 @@
 // The defects this suite pins are all claims the shipped server makes about itself, not packet bugs:
 //   1. The AgentServer window title and its label hardcoded "· R186632" at four sites while the profile
 //      actually in force comes from settings.ini and defaults to R187237, and while both translation
-//      gates ship closed. An operator reading the title was reading a false statement about the client.
+//      gates then shipped closed. An operator reading the title was reading a false statement about the
+//      client. Task 13 Increment 24 armed both gates with the owner's authorized set, so the same
+//      derived expression now has to state rx:on/tx:on — and this suite checks the title against the
+//      authorization rather than against a remembered "off".
 //   2. SocketTimeoutCheck() was an empty method that startup still called as its last act: a reaper an
 //      operator could see being "started" but which did nothing. The real reaper is the Akka SocketCheck
 //      actor, gated by Conf.EnableTimedOutCheck, which the local deployment sets to false.
@@ -147,6 +150,49 @@ internal static class OperatorSurfaceAcceptance
 	{
 		FieldInfo f = typeof(Conf).GetField(name, BindingFlags.Public | BindingFlags.Static);
 		return f == null ? null : f.GetValue(null);
+	}
+
+	/// <summary>Index of the '}' closing the '{' at <paramref name="open"/>, or -1.</summary>
+	private static int MatchingBrace(string text, int open)
+	{
+		int depth = 0;
+		for (int i = open; i < text.Length; i++)
+		{
+			if (text[i] == '{') depth++;
+			else if (text[i] == '}') { depth--; if (depth == 0) return i; }
+		}
+		return -1;
+	}
+
+	/// <summary>
+	/// The tuples the register's own permission predicate names, in the flags' direction:raw:logical
+	/// order. This suite does not compile the register, and since Increment 24 the granted set is written
+	/// literally inside IsOwnerApproved, so it is measurable from the shipped text — which is what makes
+	/// "exactly the six the owner named" a measurement instead of a restatement.
+	/// </summary>
+	private static List<string> OwnerApprovedTuples(string register)
+	{
+		List<string> items = new List<string>();
+		int at = register.IndexOf("private static bool IsOwnerApproved(", StringComparison.Ordinal);
+		if (at < 0) return items;
+		int open = register.IndexOf('{', at);
+		int close = open < 0 ? -1 : MatchingBrace(register, open);
+		if (close < 0) return items;
+		string body = register.Substring(open, close - open);
+		int rxTest = body.IndexOf("ProtocolDirection.Rx", StringComparison.Ordinal);
+		int rxOpen = rxTest < 0 ? -1 : body.IndexOf('{', rxTest);
+		int rxClose = rxOpen < 0 ? -1 : MatchingBrace(body, rxOpen);
+		if (rxClose < 0) return items;
+		foreach (Match m in Regex.Matches(body.Substring(rxOpen, rxClose - rxOpen), @"raw\s*==\s*(\d+)\s*&&\s*logical\s*==\s*(\d+)"))
+		{
+			items.Add("Rx:" + m.Groups[1].Value + ":" + m.Groups[2].Value);
+		}
+		foreach (Match m in Regex.Matches(body.Substring(rxClose + 1), @"raw\s*==\s*(\d+)\s*&&\s*logical\s*==\s*(\d+)"))
+		{
+			items.Add("Tx:" + m.Groups[1].Value + ":" + m.Groups[2].Value);
+		}
+		items.Sort(StringComparer.Ordinal);
+		return items;
 	}
 
 	private static int OccurrencesInTree(string relativeRoot, string needle)
@@ -347,8 +393,14 @@ internal static class OperatorSurfaceAcceptance
 			"B09 it states the profile actually in force (Conf.ClientProfileId = " + real["ClientProfileId"] + "), the same value ProtocolProfile.Create is handed");
 		Check(!derived.Contains("R186632"),
 			"B10 with the shipped default profile the false R186632 statement is not merely absent, it is not producible by this expression");
-		Check(derived.Contains("rx:off") && derived.Contains("tx:off"),
-			"B11 and it reports both translation gates as they truly are while they stay closed (rx:off, tx:off)");
+		string rxWord = AuthorizationArgs.RxGate ? "on" : "off";
+		string txWord = AuthorizationArgs.TxGate ? "on" : "off";
+		Check(Conf.EnableRxTranslation == AuthorizationArgs.RxGate && Conf.EnableTxTranslation == AuthorizationArgs.TxGate
+			&& derived.Contains("rx:" + rxWord) && derived.Contains("tx:" + txWord)
+			&& !derived.Contains("rx:" + (AuthorizationArgs.RxGate ? "off" : "on"))
+			&& !derived.Contains("tx:" + (AuthorizationArgs.TxGate ? "off" : "on")),
+			"B11 and it reports both translation gates as the shipped Conf and the owner's authorization actually have them ("
+				+ "rx:" + rxWord + ", tx:" + txWord + "), with the opposite word for neither gate anywhere in the title");
 
 		string rxPart = parts.FirstOrDefault(p => p.Contains("EnableRxTranslation"));
 		string txPart = parts.FirstOrDefault(p => p.Contains("EnableTxTranslation"));
@@ -536,9 +588,14 @@ internal static class OperatorSurfaceAcceptance
 		Check(applied && txOn == 377,
 			"F08 the real TX resolver turns 815 into 377 once that pair is activated — the number a client would see");
 		ProtocolProfile shipped = ProtocolProfile.Create(Conf.ClientProfileId, Conf.EnableRxTranslation, Conf.EnableTxTranslation);
-		ushort txOff = shipped.Tx.Resolve(ack.Logical, out applied);
-		Check(!applied && txOff == 815,
-			"F09 with the shipped gates the same call leaves 815 untouched, so nothing about this increment changed what goes on the wire");
+		ushort txLive = shipped.Tx.Resolve(ack.Logical, out applied);
+		Check(applied && txLive == ack.RawWire && shipped.Tx.Enabled && shipped.Tx.Count == AuthorizationArgs.ApprovedTx.Count,
+			"F09 with the shipped gates the same call now puts " + ack.RawWire + " on the wire over exactly the "
+				+ shipped.Tx.Count + " authorized TX pairs — the mapping this comment describes is live, so the operator-facing "
+				+ "basis words had to be corrected rather than merely recorded");
+		Check(AuthorizationArgs.ExcludedTx.All(p => shipped.Tx.Resolve(p.Key, out applied) == p.Key && !applied),
+			"F09b and the shipped TX resolver rewrites none of the TX logicals the owner excluded by name ("
+				+ string.Join(", ", AuthorizationArgs.ExcludedTx.Select(p => p.Key.ToString()).ToArray()) + ")");
 		ushort rxBack = new OpcodeRxResolver(true, new[] { new KeyValuePair<ushort, ushort>(ack.RawWire, ack.Logical) })
 			.Resolve(377, out applied);
 		Check(applied && rxBack == 815,
@@ -680,29 +737,40 @@ internal static class OperatorSurfaceAcceptance
 		Check(lobby[167].Contains("public static void Handle_GetGameOption("),
 			"I12 LobbyHandle.cs:168 is still the Handle_GetGameOption declaration");
 		string[] reg = LinesOf(RegisterSource);
-		Check(reg[66].Contains("AgentServer/AgentServer.Packet/LobbyHandle.cs:168"),
-			"I13 LoginPathRegister.cs:67 still cites LobbyHandle.cs:168 for GAME_OPTION_GET_REQ, and that coordinate is the handler again");
+		// Re-measured for Task 13 Increment 24: the register gained the IsOwnerApproved predicate above the
+		// Rx( helper, so every lobby row moved down. The citation itself is the thing under test.
+		Check(reg[86].Contains("AgentServer/AgentServer.Packet/LobbyHandle.cs:168"),
+			"I13 LoginPathRegister.cs:87 still cites LobbyHandle.cs:168 for GAME_OPTION_GET_REQ, and that coordinate is the handler again");
 		Check(Regex.Matches(Source(RegisterSource), @"LobbyHandle\.cs:168").Count >= 1,
 			"I14 the register's citation of this handler survives the edit instead of being renumbered");
 	}
 
-	// ================================================== J — nothing was activated or opened on the way
+	// ================================================== J — what the surface repair left alone
 
 	private static void SectionJ()
 	{
-		Say("--- J: dormancy preserved while the surface was repaired");
-		Check(Conf.EnableRxTranslation == false, "J01 Conf.EnableRxTranslation is still false as compiled");
-		Check(Conf.EnableTxTranslation == false, "J02 Conf.EnableTxTranslation is still false as compiled");
+		Say("--- J: the surface repair changed no mapping; the shipped state is the authorized one");
+		Check(Conf.EnableRxTranslation == AuthorizationArgs.RxGate,
+			"J01 Conf.EnableRxTranslation as compiled is the authorized " + AuthorizationArgs.RxGate
+				+ " (Form1.cs re-reads it from settings.ini, so this is the shipped default only)");
+		Check(Conf.EnableTxTranslation == AuthorizationArgs.TxGate,
+			"J02 Conf.EnableTxTranslation as compiled is the authorized " + AuthorizationArgs.TxGate);
 		Check(Conf.ClientProfileId == "R187237",
 			"J03 the shipped profile default is R187237, which is the build the title now states truthfully");
-		Check(R187237OpcodeTable.ApprovedRxEntries.Count == 0,
-			"J04 the RX approval list is still empty (" + R187237OpcodeTable.ApprovedRxEntries.Count + " entries)");
-		Check(R187237OpcodeTable.ApprovedTxEntries.Count == 0,
-			"J05 the TX approval list is still empty (" + R187237OpcodeTable.ApprovedTxEntries.Count + " entries)");
+		Check(AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedRxEntries, AuthorizationArgs.ApprovedRx),
+			"J04 the RX approval list is exactly the authorized set (" + R187237OpcodeTable.ApprovedRxEntries.Count
+				+ " entries: " + AuthorizationArgs.Text(R187237OpcodeTable.ApprovedRxEntries) + ")");
+		Check(AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedTxEntries, AuthorizationArgs.ApprovedTx),
+			"J05 the TX approval list is exactly the authorized set (" + R187237OpcodeTable.ApprovedTxEntries.Count
+				+ " entries: " + AuthorizationArgs.Text(R187237OpcodeTable.ApprovedTxEntries) + ")");
 
 		string reg = Source(RegisterSource);
-		Check(reg.Contains("activationPermission: false") && !reg.Contains("activationPermission: true"),
-			"J06 every descriptor the login register builds still refuses activation permission");
+		List<string> granted = OwnerApprovedTuples(reg);
+		Check(!reg.Contains("activationPermission: true") && !reg.Contains("activationPermission: false")
+			&& Regex.Matches(reg, @"activationPermission: IsOwnerApproved\(ProtocolDirection\.(?:Rx|Tx), raw, logical\)").Count == 2
+			&& string.Join(" ", granted.ToArray()) == AuthorizationArgs.PermittedText(),
+			"J06 the register grants activation permission through no literal at all: both helpers ask IsOwnerApproved, whose"
+				+ " tuples are exactly the authorized six [" + string.Join(" ", granted.ToArray()) + "]");
 		string form = Source(FormSource);
 		Check(Regex.Matches(form, @"Conf\.Enable(Rx|Tx)Translation\s*=(?!=)").Count == 2,
 			"J07 Form1.cs assigns each gate exactly once and only from settings.ini; the increment added no new writer");
@@ -774,8 +842,17 @@ internal static class OperatorSurfaceAcceptance
 
 	// ---------------------------------------------------------------- entry point
 
-	private static void Main()
+	private static void Main(string[] args)
 	{
+		AuthorizationArgs.Parse(args);
+		if (!AuthorizationArgs.Present)
+		{
+			Check(false, AuthorizationArgs.AbsentReason());
+			Console.WriteLine();
+			Console.WriteLine("INCREMENT 12 OPERATOR-SURFACE ACCEPTANCE FAILED: 1 of 1 checks");
+			Environment.Exit(1);
+			return;
+		}
 		_repoRoot = Directory.GetCurrentDirectory();
 		if (!File.Exists(Path.Combine(_repoRoot, FormSource)))
 		{

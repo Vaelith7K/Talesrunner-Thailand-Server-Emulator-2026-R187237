@@ -2,16 +2,18 @@
 //
 // Compiles and runs the REAL shipped instrument (ProtocolDump), the REAL RX/TX resolvers and the
 // REAL Conf defaults, in a temp working directory, and asserts on the files the instrument writes.
-// No client, no server, no login, no real capture, and no translation gate is opened: the only
-// resolvers with entries here are objects built inside this test process from hard-coded pairs.
+// No client, no server, no login, no real capture. Since Task 13 Increment 24 the shipped tree this
+// suite compiles is ARMED — both gates true and the approval lists carrying the owner's six
+// authorized pairs — and this suite opens nothing of its own: it judges the capture layer under the
+// armed defaults, next to the resolvers it builds inside this process from hard-coded pairs.
 //
 // Sections:
 //   A timestamp_utc        (spec 4, 9A)
 //   B connection_id        (spec 5, 9A)
-//   C mapping_applied      (spec 6, 9B)
+//   C mapping_applied      (spec 6, 9B + the Increment 24 authorized per-opcode answer)
 //   D schema v4 + rollover of v1/v2/v3 (spec 7, 9A; 9J widened it to v4)
 //   E unchanged contracts  (spec 7 caps/rotation, 9D regression)
-//   F source + dormancy     (spec 11)
+//   F activation boundary + scope guards (spec 11)
 //
 // Usage: bash tools/run_increment9i_acceptance.sh   (from the project root)
 using System;
@@ -370,8 +372,9 @@ namespace TrthTools
 			Console.WriteLine();
 			Console.WriteLine("--- C. mapping_applied: the resolver's own answer, both directions ---");
 
-			// The five spec rows, RX. Pairs are hard-coded fixtures inside this process: the shipped
-			// approval lists are untouched and no gate is opened.
+			// The five spec rows, RX. These pairs are hard-coded fixtures inside this process and judge
+			// the resolver's decision rule, which is the same rule in an armed and a dormant tree; the
+			// block further down is what pins that rule to the owner's authorization specifically.
 			OpcodeRxResolver off = new OpcodeRxResolver(false, new[] { Pair(1800, 1203), Pair(15, 15) });
 			OpcodeRxResolver on = new OpcodeRxResolver(true, new[] { Pair(1800, 1203), Pair(15, 15) });
 			bool applied;
@@ -501,18 +504,76 @@ namespace TrthTools
 				"adding an explicit identity pair neither trips the chain guard nor changes Count",
 				"count=1, 71=>true, 1555=>true");
 
-			// The shipped lists are still empty, so with today's configuration the honest answer for
-			// every opcode is "no" — and it is now the resolver's answer, not an arithmetic guess.
-			Check(R187237OpcodeTable.ApprovedRxEntries.Count == 0 && R187237OpcodeTable.ApprovedTxEntries.Count == 0,
-				"ApprovedRxEntries / ApprovedTxEntries are still empty");
+			// The shipped lists now carry the owner's Increment 24 authorization, so "they are empty and
+			// therefore every answer is no" is no longer the truth worth checking. What replaces it is
+			// stronger and per-opcode: through the shipped lists and shipped gates, an authorized opcode
+			// must answer mapping_applied=TRUE together with its authorized translation, and every other
+			// number — each section 4 exclusion included — must answer FALSE and leave the value it
+			// arrived with. Both halves are read from the authorization flags, never copied here.
+			Check(AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedRxEntries, AuthorizationArgs.ApprovedRx)
+				&& AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedTxEntries, AuthorizationArgs.ApprovedTx),
+				"ApprovedRxEntries / ApprovedTxEntries are exactly the authorized sets",
+				"rx=" + AuthorizationArgs.Text(R187237OpcodeTable.ApprovedRxEntries)
+					+ " tx=" + AuthorizationArgs.Text(R187237OpcodeTable.ApprovedTxEntries));
 			OpcodeRxResolver prodRx = OpcodeRxResolver.FromManifest(true);
 			OpcodeTxResolver prodTx = OpcodeTxResolver.FromManifest(true);
-			Check(new ushort[] { 1800, 1004, 1555, 815, 71, 498, 2 }.All(v =>
+			foreach (KeyValuePair<ushort, ushort> p in AuthorizationArgs.ApprovedRx)
+			{
+				bool rxUsed;
+				ushort rxValue = prodRx.Resolve(p.Key, out rxUsed);
+				Check(rxUsed && rxValue == p.Value,
+					"an enabled production RX resolver reports mapping_applied=true WITH the authorized translation for " + p.Key + "->" + p.Value,
+					"value=" + rxValue + " applied=" + rxUsed);
+			}
+			foreach (KeyValuePair<ushort, ushort> p in AuthorizationArgs.ApprovedTx)
+			{
+				bool txUsed;
+				ushort txValue = prodTx.Resolve(p.Key, out txUsed);
+				Check(txUsed && txValue == p.Value,
+					"an enabled production TX resolver reports mapping_applied=true WITH the authorized translation for " + p.Key + "->" + p.Value,
+					"value=" + txValue + " applied=" + txUsed);
+			}
+			foreach (KeyValuePair<ushort, ushort> ex in AuthorizationArgs.ExcludedRx)
+			{
+				bool rxUsed;
+				ushort rxValue = prodRx.Resolve(ex.Key, out rxUsed);
+				Check(!rxUsed && rxValue == ex.Key,
+					"section 4 exclusion RX " + ex.Key + " reports mapping_applied=false and stays untranslated"
+						+ (ex.Value == 0 ? "" : " (never " + ex.Value + ")"),
+					"value=" + rxValue + " applied=" + rxUsed);
+			}
+			foreach (KeyValuePair<ushort, ushort> ex in AuthorizationArgs.ExcludedTx)
+			{
+				bool txUsed;
+				ushort txValue = prodTx.Resolve(ex.Key, out txUsed);
+				Check(!txUsed && txValue == ex.Key,
+					"section 1/4 exclusion TX " + ex.Key + " reports mapping_applied=false and leaves as " + ex.Key
+						+ " (never " + ex.Value + ")",
+					"value=" + txValue + " applied=" + txUsed);
+			}
+			// The rest of the opcode space: a number that is neither approved nor named by section 4 is a
+			// plain miss, and a miss is still false on both bases. This is the row that used to carry the
+			// whole weight of "nothing is mapped" and now carries only its own honest share of it.
+			var missed = new ushort[] { 1800, 1004, 1555, 815, 71, 498, 2, 0, 65535, 429, 1203, 377 }
+				.Where(v => !AuthorizationArgs.ContainsKey(AuthorizationArgs.ApprovedRx, v)
+					&& !AuthorizationArgs.ContainsKey(AuthorizationArgs.ApprovedTx, v)).ToArray();
+			bool missDetail = true; string firstMiss = "";
+			foreach (ushort v in missed)
 			{
 				bool a;
 				bool b;
-				return prodRx.Resolve(v, out a) == v && !a && prodTx.Resolve(v, out b) == v && !b;
-			}), "an enabled production resolver reports mapping_applied=false for every probed opcode");
+				ushort rxValue = prodRx.Resolve(v, out a);
+				ushort txValue = prodTx.Resolve(v, out b);
+				if (a || b || rxValue != v || txValue != v)
+				{
+					missDetail = false;
+					firstMiss = "opcode=" + v + " rx=" + rxValue + "/" + a + " tx=" + txValue + "/" + b;
+					break;
+				}
+			}
+			Check(missDetail,
+				"an opcode that is neither authorized nor excluded reports mapping_applied=false on both bases and keeps its number",
+				firstMiss == "" ? missed.Length + " opcodes swept" : firstMiss);
 
 			// Writer side: the recorded column follows the caller's decision, never the numbers.
 			CaptureDir("map_writer");
@@ -641,9 +702,12 @@ namespace TrthTools
 			Console.WriteLine();
 			Console.WriteLine("--- E. size caps, rotation, gates and packet bytes are untouched ---");
 
-			Check(Conf.EnableRxTranslation == false && Conf.EnableTxTranslation == false,
-				"the translation gates still default OFF",
-				"rx=" + Conf.EnableRxTranslation + " tx=" + Conf.EnableTxTranslation);
+			Check(Conf.EnableRxTranslation == AuthorizationArgs.RxGate
+				&& Conf.EnableTxTranslation == AuthorizationArgs.TxGate
+				&& AuthorizationArgs.RxGate && AuthorizationArgs.TxGate,
+				"the translation gates are ON, which is what the authorization says and what this suite's rows are recorded under",
+				"rx=" + Conf.EnableRxTranslation + " tx=" + Conf.EnableTxTranslation
+					+ " authorized=rx=" + AuthorizationArgs.RxGate + "/tx=" + AuthorizationArgs.TxGate);
 			Check(Conf.ProtocolCaptureFullBody == false, "ProtocolCaptureFullBody still defaults OFF");
 			Check(Conf.ProtocolCaptureMaxBytes == 65536 && Conf.ProtocolDumpMaxFileBytes == 8388608L
 				&& Conf.ProtocolDumpKeepRotations == 4,
@@ -718,16 +782,24 @@ namespace TrthTools
 		}
 
 		// --------------------------------------------------------------------------------------
-		// F. dormancy + scope guards (spec 1 + spec 11)
+		// F. the authorized activation boundary + scope guards (spec 1 + spec 11)
 		// --------------------------------------------------------------------------------------
 		private static void SectionDormancy()
 		{
 			Console.WriteLine();
-			Console.WriteLine("--- F. nothing was activated, nothing else was touched ---");
+			Console.WriteLine("--- F. nothing beyond the authorized set was activated, nothing else was touched ---");
 
-			Check(LoginPathRegister.All.Count == 28 && LoginPathRegister.All.All(d => !d.ActivationPermission),
-				"the register still holds 28 descriptors with 0 activation permissions",
-				"count=" + LoginPathRegister.All.Count);
+			// Increment 24: descriptor activation permission is the owner's authorized set, granted by
+			// LoginPathRegister.IsOwnerApproved (LoginPathRegister.cs:37-44) instead of a constant. The
+			// capture increments may not widen it, so the armed count is compared to the authorization
+			// row by row and the remaining 22 descriptors must still carry none.
+			List<string> permittedRows = LoginPathRegister.All.Where(d => d.ActivationPermission)
+				.Select(d => d.Direction + ":" + d.RawWire + ":" + d.Logical).ToList();
+			permittedRows.Sort(StringComparer.Ordinal);
+			Check(LoginPathRegister.All.Count == 28 && permittedRows.Count == AuthorizationArgs.Permitted.Count
+				&& string.Join(" ", permittedRows.ToArray()) == AuthorizationArgs.PermittedText(),
+				"the register still holds 28 descriptors, with activation permission on the authorized rows only",
+				"count=" + LoginPathRegister.All.Count + " permitted=" + string.Join(" ", permittedRows.ToArray()));
 			string table = Read("AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs");
 			Check((Regex.Matches(table, "new Entry\\(\"").Count) == 735, "the runtime manifest is still 735 rows");
 			foreach (string f in new[]
@@ -761,15 +833,36 @@ namespace TrthTools
 				"both resolvers keep an identity-key set, which is what makes the identity=true row expressible");
 			Check(!Regex.IsMatch(rx, "ApprovedRxEntries\\.(Add|Insert|Clear)") && !Regex.IsMatch(tx, "ApprovedTxEntries\\.(Add|Insert|Clear)"),
 				"the resolvers still only read the approval lists");
+			// The ini file holds credentials, so nothing here echoes its contents: only the counts of the
+			// two gate keys are printed. Form1.ReadSettings (Form1.cs:646-649) re-reads both gates from
+			// settings.ini [Server] on every start and a missing key yields false, so a deployed server
+			// is gated by these keys, not by the compiled defaults the rest of this suite reads. The
+			// armed tree therefore has to carry both keys set to true, and must not carry a false one.
 			string ini = File.Exists(Repo("bin/settings.ini")) ? Read("bin/settings.ini") : "";
-			Check(!ini.Contains("EnableRxTranslation=true") && !ini.Contains("EnableTxTranslation=true"),
-				"shipped bin/settings.ini opens neither translation gate");
+			int rxTrue = Regex.Matches(ini, @"(?m)^\s*EnableRxTranslation\s*=\s*true\s*$").Count;
+			int txTrue = Regex.Matches(ini, @"(?m)^\s*EnableTxTranslation\s*=\s*true\s*$").Count;
+			int gateFalse = Regex.Matches(ini, @"(?m)^\s*Enable(?:Rx|Tx)Translation\s*=\s*false\s*$").Count;
+			Check(AuthorizationArgs.RxGate && AuthorizationArgs.TxGate
+				&& rxTrue == 1 && txTrue == 1 && gateFalse == 0,
+				"shipped bin/settings.ini opens both translation gates, so a running server agrees with the armed defaults",
+				"rx=true keys=" + rxTrue + " tx=true keys=" + txTrue + " false keys=" + gateFalse + " present=" + File.Exists(Repo("bin/settings.ini")));
 			Check(!dump.Contains("userid") && !dump.Contains("UserID") && !dump.Contains("AccountName"),
 				"the instrument records no account identity in v4 either");
 		}
 
-		private static int Main()
+		private static int Main(string[] args)
 		{
+			// Increment 24: this suite judges the capture layer against the owner's authorization, and
+			// the authorization is passed in rather than copied in. Absent or malformed flags fail the
+			// run closed — a suite that fell back to "nothing is approved" would be green in precisely
+			// the tree where six pairs are, which is the drift this file exists to notice.
+			AuthorizationArgs.Parse(args);
+			if (!AuthorizationArgs.Present)
+			{
+				Console.WriteLine("FAIL " + AuthorizationArgs.AbsentReason());
+				Console.WriteLine("0/1 increment-9I capture-provenance checks passed");
+				return 1;
+			}
 			_repoRoot = Directory.GetCurrentDirectory();
 			Console.WriteLine("Task 12 Increment 9I — capture provenance acceptance");
 			Console.WriteLine("repo root: " + _repoRoot);

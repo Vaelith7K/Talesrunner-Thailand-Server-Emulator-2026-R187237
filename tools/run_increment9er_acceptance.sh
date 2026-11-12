@@ -21,6 +21,7 @@ SOURCES=(
   AgentServer/AgentServer.Structuring.Opcode/OpcodeTxResolver.cs
   AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs
   AgentServer/AgentServer.Structuring.Opcode/ProtocolProfile.cs
+  tools/tests/AuthorizationArgs.cs
 )
 case "$MODE" in
   core)
@@ -41,4 +42,6 @@ case "$MODE" in
 esac
 OUT="${TEMP:-/tmp}/increment9er_${MODE}.exe"
 "$CSC" -nologo -target:exe -out:"$OUT" "${SOURCES[@]}"
-"$OUT"
+# Increment 24: the probes judge the armed tree against the owner's authorization, and the
+# authorization is handed to them rather than copied in. Absent flags fail the run closed.
+"$OUT" $(node tools/approved_activation_set.js --flags)

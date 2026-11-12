@@ -15,7 +15,9 @@
 # The suite writes no file and changes no state. Translating resolvers are built as local objects inside
 # single assertions; none is stored on a profile or reachable from a connection. No client is started, no
 # server is started, no login is attempted, no packet is placed on a wire, no real capture is read or
-# produced, no translation gate is opened, no approval entry is added and no activation permission granted.
+# produced. Since Task 13 Increment 24 the shipped tree is ARMED with the owner's authorized set, so the
+# suite no longer assumes both gates are closed: it compares the shipped gates, approval lists and
+# register permission against that authorization, which it is handed as flags rather than copied into.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 CSC="/c/Program Files (x86)/Microsoft Visual Studio/18/BuildTools/MSBuild/Current/Bin/Roslyn/csc.exe"
@@ -32,5 +34,8 @@ fi
   AgentServer/AgentServer.Structuring.Opcode/OpcodeTxResolver.cs \
   AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs \
   AgentServer/AgentServer.Structuring.Opcode/ProtocolProfile.cs \
+  tools/tests/AuthorizationArgs.cs \
   tools/tests/DispatchBasisAcceptance.cs
-"$OUT"
+# Increment 24: the probe judges the shipped tree against the owner's authorization, and the
+# authorization is handed to it rather than copied into it. Absent flags fail the run closed.
+"$OUT" $(node tools/approved_activation_set.js --flags)

@@ -9,6 +9,7 @@
 # register and the Increment 22 artifact with its own parsers, so a green run means the committed file
 # still follows from the tree. This runner adds what a suite cannot assert about itself:
 #
+#   step 0  the shipped state is the one the authorization names, before anything is believed;
 #   step 1  the artifact regenerates byte-identically, twice, into temp paths and equals the committed copy;
 #   step 3  the request-side register this one joins against is still green and unchanged, because a
 #           reply-side claim keyed to it is only as good as it;
@@ -33,18 +34,24 @@ trap 'rm -rf "$TMP"' EXIT
 
 sha() { sha256sum "$1" | cut -d' ' -f1; }
 
-echo "=== step 0: preflight — the tree this register describes is still the dormant one"
+echo "=== step 0: preflight — the tree this register describes is the tree the owner authorized"
+# This step used to assert dormancy (both gates false, both approval lists empty), because the register
+# it guards read the TX resolver as the identity for every wire in the corpus. The owner's Increment 24
+# decision ended that, and the honest boundary now is ARMED_APPROVED: this register may only be trusted
+# while the shipped state is exactly the authorized set, since its whole subject is which reply wires
+# the live resolver moves and which it leaves alone.
 BEFORE_TABLE="$(sha "$TABLE")"
 BEFORE_PRIOR="$(sha "$PRIOR")"
 echo "shipped table sha256 $BEFORE_TABLE"
-if [ "$(grep -c "= new List<KeyValuePair<ushort, ushort>>().AsReadOnly();" "$TABLE")" != "2" ]; then
-  echo "PREFLIGHT FAILED: an approval list is populated in the shipped tree; this register is stale." >&2
-  exit 1
-fi
-grep -q 'public static bool EnableRxTranslation = false;' AgentServer/AgentServer/Conf.cs
-grep -q 'public static bool EnableTxTranslation = false;' AgentServer/AgentServer/Conf.cs
+BEFORE_STATE="$(node tools/approved_activation_set.js || true)"
+echo "$BEFORE_STATE"
+case "$BEFORE_STATE" in
+  *ARMED_APPROVED*) ;;
+  *) echo "PREFLIGHT FAILED: the shipped state is not ARMED_APPROVED, so this register describes a tree the authorization does not name." >&2
+     exit 1 ;;
+esac
 grep -q 'ClientProfileId = "R187237"' AgentServer/AgentServer/Conf.cs
-echo "both approval lists empty, both gates false, profile R187237"
+echo "state is ARMED_APPROVED, profile R187237"
 
 echo
 echo "=== step 1: the reply-side register regenerates byte-identically, twice, into temp paths"
@@ -84,8 +91,11 @@ if [ "$BEFORE_TABLE" != "$AFTER_TABLE" ]; then
   echo "SAFETY VIOLATION: $TABLE changed during this run ($BEFORE_TABLE -> $AFTER_TABLE)" >&2
   exit 1
 fi
-if [ "$(grep -c "= new List<KeyValuePair<ushort, ushort>>().AsReadOnly();" "$TABLE")" != "2" ]; then
-  echo "SAFETY VIOLATION: an approval list changed during this run" >&2
+AFTER_STATE="$(node tools/approved_activation_set.js || true)"
+if [ "$BEFORE_STATE" != "$AFTER_STATE" ]; then
+  echo "SAFETY VIOLATION: the armed state changed during this run" >&2
+  echo "before: $BEFORE_STATE" >&2
+  echo "after:  $AFTER_STATE" >&2
   exit 1
 fi
-echo "shipped table byte-unchanged (sha256 $AFTER_TABLE), both lists still empty"
+echo "shipped table byte-unchanged (sha256 $AFTER_TABLE), state still $(echo "$AFTER_STATE" | head -1)"

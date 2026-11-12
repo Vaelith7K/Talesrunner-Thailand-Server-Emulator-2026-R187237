@@ -20,8 +20,11 @@
 //   * it proves, by constructing the real OpcodeRxResolver / OpcodeTxResolver, that the critical-path
 //     set does NOT trip either chain guard, and that adding the Divination TX row to the same proposal
 //     DOES — which is the constraint the operator's activation decision has to respect;
-//   * and it re-proves dormancy: shipped approval lists empty, both gates false, every observed wire
-//     unchanged through the production profile, so nothing here can reach a connection.
+//   * and it re-proves the authorization boundary rather than a remembered state: the shipped lists hold
+//     exactly the pairs the owner approved, both gates are the authorized way round, the production
+//     profile moves only numbers it is authorized to move, and every other observed wire still reaches
+//     the switch unchanged. The expected sets arrive as flags from tools/approved_activation_set.js, so
+//     this file states no activation number of its own.
 //
 // Offline only. No client, no server, no socket, no login attempt, no packet placed on a wire, no
 // database, no new capture, no gate opened, no approval entry added, no activation permission
@@ -51,7 +54,6 @@ internal static class LoginLobbyActivationRehearsal
 	private const string CaptureSource = "reports/Task12/evidence/capture_records.tsv";
 	private const string ConnSource = "AgentServer/AgentServer.Network.Connection/ClientConnection.cs";
 	private const string TableSource = "AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs";
-	private const string EmptyInitializer = "new List<KeyValuePair<ushort, ushort>>().AsReadOnly()";
 	private static readonly Regex CaseLabel = new Regex(@"\bcase\s+Opcodes\.([A-Za-z_][A-Za-z0-9_]*)\s*:");
 
 	// One client frame lifted out of the committed capture artifact.
@@ -268,15 +270,28 @@ internal static class LoginLobbyActivationRehearsal
 	private static void SectionB()
 	{
 		Console.WriteLine("--- B: each observed request against the shipped dispatcher with the gates as they are");
-		Check(R187237OpcodeTable.ApprovedRxEntries.Count == 0 && R187237OpcodeTable.ApprovedTxEntries.Count == 0,
-			string.Format("B01 the shipped approval lists are still empty (rx={0} tx={1})",
-				R187237OpcodeTable.ApprovedRxEntries.Count, R187237OpcodeTable.ApprovedTxEntries.Count));
-		Check(!Conf.EnableRxTranslation && !Conf.EnableTxTranslation,
-			string.Format("B02 Conf.EnableRxTranslation={0} and Conf.EnableTxTranslation={1} as shipped",
+		Check(AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedRxEntries, AuthorizationArgs.ApprovedRx)
+			&& AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedTxEntries, AuthorizationArgs.ApprovedTx),
+			string.Format("B01 the shipped approval lists are exactly the authorized sets: rx [{0}] where authorized is [{1}]; tx [{2}] where authorized is [{3}]",
+				AuthorizationArgs.Text(R187237OpcodeTable.ApprovedRxEntries), AuthorizationArgs.Text(AuthorizationArgs.ApprovedRx),
+				AuthorizationArgs.Text(R187237OpcodeTable.ApprovedTxEntries), AuthorizationArgs.Text(AuthorizationArgs.ApprovedTx)));
+		Check(Conf.EnableRxTranslation == AuthorizationArgs.RxGate && Conf.EnableTxTranslation == AuthorizationArgs.TxGate,
+			string.Format("B02 Conf.EnableRxTranslation={0} and Conf.EnableTxTranslation={1} as shipped, which is the authorized way round",
 				Conf.EnableRxTranslation, Conf.EnableTxTranslation));
 		OpcodeRxResolver shipped = OpcodeRxResolver.FromManifest(Conf.EnableRxTranslation);
-		Check(_observedRx.All(w => shipped.Resolve(w) == w),
-			"B03 the production profile leaves every observed client number unchanged, so this rehearsal cannot change a dispatch");
+		List<ushort> moved = _observedRx.Where(w => shipped.Resolve(w) != w).ToList();
+		List<string> unapproved = moved
+			.Where(w => !AuthorizationArgs.Contains(AuthorizationArgs.ApprovedRx, w, shipped.Resolve(w)))
+			.Select(w => w + "->" + shipped.Resolve(w)).ToList();
+		List<string> stillStuck = AuthorizationArgs.ApprovedRx
+			.Where(p => _observedRx.Contains(p.Key) && !moved.Contains(p.Key))
+			.Select(p => p.Key + "->" + p.Value).ToList();
+		Check(unapproved.Count == 0 && stillStuck.Count == 0,
+			string.Format("B03 the production profile moves {0} of the {1} observed client numbers and every move is an authorized pair (moved [{2}]); {3}; {4}",
+				moved.Count, _observedRx.Count,
+				string.Join(" ", moved.Select(w => w + "->" + shipped.Resolve(w)).ToArray()),
+				unapproved.Count == 0 ? "nothing it moves is unapproved" : "UNAPPROVED MOVES " + string.Join(" ", unapproved.ToArray()),
+				stillStuck.Count == 0 ? "every authorized number in the capture does move" : "AUTHORIZED BUT NOT MOVED " + string.Join(" ", stillStuck.ToArray())));
 		string[] lines = LinesOf(ConnSource);
 		HashSet<string> cased = new HashSet<string>(Regex.Matches(Source(ConnSource), CaseLabel.ToString())
 			.Cast<Match>().Select(m => m.Groups[1].Value));
@@ -298,12 +313,39 @@ internal static class LoginLobbyActivationRehearsal
 			&& identityCased.Contains((ushort)Opcodes.eServer_I_AM_COMPLETE_FULL_CONNECTION),
 			"B10 connection, authentication and login complete on identity numbers, so the milestone is not blocked by login itself");
 		Check(!isCased(858) && !isCased(1800) && !isCased(1004),
-			"B11 the three requests the client is waiting on (858 / 1800 / 1004) reach no handler while the RX gate is closed — the blocker is the translation, not a missing handler");
+			"B11 858 / 1800 / 1004 are not dispatcher labels at all, so only the resolve step can carry them to a handler — which is why 1004, the one pair the owner left out, still reaches nothing");
 	}
 
 	private static string Join(List<ushort> values)
 	{
 		return string.Join(", ", values.Select(w => string.Format(CultureInfo.InvariantCulture, "{0}({1})", w, NameOfMember(w))));
+	}
+
+	/// <summary>
+	/// The descriptors holding activation permission, spelled the way the authorization module spells them
+	/// ("Rx:217:716"), so one comparison covers direction, raw and logical at once.
+	/// </summary>
+	private static string PermittedText(IEnumerable<ProtocolMappingDescriptor> descriptors)
+	{
+		List<string> items = descriptors.Where(d => d.ActivationPermission)
+			.Select(d => (d.Direction == ProtocolDirection.Rx ? "Rx:" : "Tx:") + d.RawWire + ":" + d.Logical).ToList();
+		items.Sort(StringComparer.Ordinal);
+		return items.Count == 0 ? "(none)" : string.Join(" ", items.ToArray());
+	}
+
+	/// <summary>The pairs declared on one approval-list line of the table source, read as text.</summary>
+	private static List<KeyValuePair<ushort, ushort>> DeclaredPairs(string[] table, string listName)
+	{
+		List<KeyValuePair<ushort, ushort>> into = new List<KeyValuePair<ushort, ushort>>();
+		int at = LineWith(table, listName + " = ");
+		if (at < 0) return into;
+		foreach (Match m in Regex.Matches(table[at], @"KeyValuePair<ushort,\s*ushort>\(\s*(\d+),\s*(\d+)\s*\)"))
+		{
+			into.Add(new KeyValuePair<ushort, ushort>(
+				ushort.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture),
+				ushort.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture)));
+		}
+		return into;
 	}
 
 	/// <summary>
@@ -337,8 +379,9 @@ internal static class LoginLobbyActivationRehearsal
 		Console.WriteLine("--- C: every pair the rehearsal uses is a cited row of LoginPathRegister");
 		List<ProtocolMappingDescriptor> rx = LoginPathRegister.All.Where(d => d.Direction == ProtocolDirection.Rx).ToList();
 		Check(rx.Count == 21, string.Format("C01 the register declares {0} Rx descriptors", rx.Count));
-		Check(LoginPathRegister.All.All(d => !d.ActivationPermission),
-			"C02 no descriptor in the register asks for activation permission");
+		Check(PermittedText(LoginPathRegister.All) == AuthorizationArgs.PermittedText(),
+			string.Format("C02 the descriptors asking for activation permission are exactly the authorized pairs: [{0}] vs authorized [{1}]",
+				PermittedText(LoginPathRegister.All), AuthorizationArgs.PermittedText()));
 		List<ushort> observedWithoutDescriptor = _observedRx.Where(w => !rx.Any(d => d.RawWire == w)).ToList();
 		Measure(string.Format("C03 {0} of the {1} observed client numbers have no Rx descriptor at all: {2}",
 			observedWithoutDescriptor.Count, _observedRx.Count, string.Join(",", observedWithoutDescriptor.Select(w => w.ToString(CultureInfo.InvariantCulture)))));
@@ -478,16 +521,22 @@ internal static class LoginLobbyActivationRehearsal
 			replies.First(d => d.Logical == 815).Body + " and GET_AVATAR_ACK is " + replies.First(d => d.Logical == 1555).Body);
 	}
 
-	// ============================================================ G — dormancy after Increment 21
+	// ============================================================ G — the shipped state after Increment 24
 
 	private static void SectionG()
 	{
-		Console.WriteLine("--- G: the approval lists still have no home but a durable one");
+		Console.WriteLine("--- G: the approval lists live in the shipped table, and hold the authorized pairs and no others");
 		string[] table = LinesOf(TableSource);
 		int rx = LineWith(table, "ApprovedRxEntries = ");
 		int tx = LineWith(table, "ApprovedTxEntries = ");
-		Check(rx >= 0 && table[rx].Contains(EmptyInitializer), string.Format("G01 ApprovedRxEntries is an empty list at {0}:{1}", TableSource, rx + 1));
-		Check(tx >= 0 && table[tx].Contains(EmptyInitializer), string.Format("G02 ApprovedTxEntries is an empty list at {0}:{1}", TableSource, tx + 1));
+		List<KeyValuePair<ushort, ushort>> declaredRx = DeclaredPairs(table, "ApprovedRxEntries");
+		List<KeyValuePair<ushort, ushort>> declaredTx = DeclaredPairs(table, "ApprovedTxEntries");
+		Check(rx >= 0 && AuthorizationArgs.SameSet(declaredRx, AuthorizationArgs.ApprovedRx),
+			string.Format("G01 the durable home of the RX approval is {0}:{1}, declaring [{2}] where the authorization is [{3}]",
+				TableSource, rx + 1, AuthorizationArgs.Text(declaredRx), AuthorizationArgs.Text(AuthorizationArgs.ApprovedRx)));
+		Check(tx >= 0 && AuthorizationArgs.SameSet(declaredTx, AuthorizationArgs.ApprovedTx),
+			string.Format("G02 the durable home of the TX approval is {0}:{1}, declaring [{2}] where the authorization is [{3}]",
+				TableSource, tx + 1, AuthorizationArgs.Text(declaredTx), AuthorizationArgs.Text(AuthorizationArgs.ApprovedTx)));
 		int entries = table.Count(l => l.Contains("new Entry("));
 		int identity = table.Count(l => Regex.IsMatch(l, @"new Entry\(""[^""]+"", (\d+), \1\)"));
 		Check(entries == 735 && identity == 101, string.Format("G03 the manifest the regenerate reproduces is still 735 rows / 101 identity (measured {0} / {1})", entries, identity));
@@ -509,19 +558,28 @@ internal static class LoginLobbyActivationRehearsal
 		List<string> authorizers = production
 			.Where(f => Regex.IsMatch(Source(f), @"new OperatorActivationAuthorization\s*\(|OperatorActivationAuthorization\.ForCandidateSet\s*\("))
 			.ToList();
-		Check(LoginPathRegister.All.All(d => !d.ActivationPermission) && authorizers.Count == 0,
-			string.Format("G05 no descriptor asks for activation permission and {0} production files create an operator activation authorization, so nothing is activated", authorizers.Count));
+		Check(PermittedText(LoginPathRegister.All) == AuthorizationArgs.PermittedText() && authorizers.Count == 0,
+			string.Format("G05 the descriptors holding activation permission are the authorized pairs [{0}] and {1} production file creates an operator activation authorization, so activation reaches the wire only through Conf plus the two shipped lists",
+				PermittedText(LoginPathRegister.All), authorizers.Count));
 	}
 
 	// ---------------------------------------------------------------- main
 
-	private static int Main()
+	private static int Main(string[] args)
 	{
+		AuthorizationArgs.Parse(args);
 		_repoRoot = Directory.GetCurrentDirectory();
 		if (!File.Exists(Path.Combine(_repoRoot, ConnSource)))
 		{
 			Console.WriteLine("Run this suite from the repository root.");
 			return 2;
+		}
+		if (!AuthorizationArgs.Present)
+		{
+			// Fail closed. Every "is this the authorized set" check below would otherwise compare the
+			// shipped tree against empty lists, which is the pre-Increment-24 claim wearing new words.
+			Console.WriteLine("FAIL " + AuthorizationArgs.AbsentReason());
+			return 1;
 		}
 		try
 		{
@@ -546,8 +604,9 @@ internal static class LoginLobbyActivationRehearsal
 			? string.Format("INCREMENT 21 LOGIN-TO-LOBBY ACTIVATION REHEARSAL PASSED ({0} checks)", _checks)
 			: string.Format("INCREMENT 21 LOGIN-TO-LOBBY ACTIVATION REHEARSAL FAILED: {0} of {1} checks", _failed, _checks));
 		Console.WriteLine("NOTE: this proves which client numbers the shipped dispatcher can and cannot reach, and that the critical-path");
-		Console.WriteLine("      activation set is boot-safe in the real resolvers. It does not prove R187237 reaches the Lobby: the gates");
-		Console.WriteLine("      are closed, and the two reply bodies the client waits on are still unverified.");
+		Console.WriteLine("      activation set is boot-safe in the real resolvers. It does not prove R187237 reaches the Lobby: the");
+		Console.WriteLine("      authorized set is live, but the two reply bodies the client waits on are still unverified, which only a");
+		Console.WriteLine("      live session can settle.");
 		Environment.Exit(_failed == 0 ? 0 : 1);
 		return 0;
 	}

@@ -58,5 +58,9 @@ echo "=== step 2: compile and run the acceptance suite"
   AgentServer/AgentServer.Structuring.Opcode/OpcodeTxResolver.cs \
   AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs \
   AgentServer/AgentServer.Structuring.Opcode/ProtocolProfile.cs \
+  tools/tests/AuthorizationArgs.cs \
   tools/tests/MisdispatchHazardAcceptance.cs
-"$OUT"
+# The suite no longer asserts "nothing is approved": it asserts that the live set is exactly the owner's
+# authorized set and that everything excluded is still dead. That question needs the authorization, so the
+# authorization is handed to it from tools/approved_activation_set.js rather than copied into the suite.
+"$OUT" $(node tools/approved_activation_set.js --flags)

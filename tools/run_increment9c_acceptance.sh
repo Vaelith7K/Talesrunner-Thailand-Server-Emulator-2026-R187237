@@ -39,5 +39,8 @@ cp -f packages/NetMsg.dll "$(dirname "$OUT")/NetMsg.dll"
   RoomServer/LocalCommons.Network/PacketWriter.cs \
   CommunityAgentServer/CommunityAgentServer.Structuring.Opcode/eCommunityAgentOpcode.cs \
   LoadBalanceServer/LoadBalanceServer.Structuring.Opcode/LBSOpcodes.cs \
+  tools/tests/AuthorizationArgs.cs \
   tools/tests/NamespaceRegistryDomainAcceptance.cs
-"$OUT"
+# Increment 24: the suite judges the armed tree against the owner's authorization, and the
+# authorization is handed to it rather than copied into it. Absent flags fail the run closed.
+"$OUT" $(node tools/approved_activation_set.js --flags)

@@ -17,8 +17,10 @@
 # The suite writes no file and changes no state. Translating resolvers are built as local objects inside
 # single assertions; none is stored on a profile or reachable from a connection. No client or server is
 # started, no login is attempted, no packet is placed on a wire, no real capture is read or produced, no
-# translation gate is opened, no approval entry is added, no activation permission is granted and no
-# credential from the operator's live settings file is printed.
+# gate is opened by this suite, no approval entry is added, no activation permission is granted and no
+# credential from the operator's live settings file is printed. Since Task 13 Increment 24 the shipped
+# tree is ARMED with the owner's authorized set, so the title, the gate values and the approval lists are
+# compared against that authorization — handed to the probe as flags, never copied into it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 CSC="/c/Program Files (x86)/Microsoft Visual Studio/18/BuildTools/MSBuild/Current/Bin/Roslyn/csc.exe"
@@ -53,5 +55,8 @@ echo "=== step 2: compile and run the acceptance suite"
   AgentServer/AgentServer.Structuring.Opcode/OpcodeTxResolver.cs \
   AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs \
   AgentServer/AgentServer.Structuring.Opcode/ProtocolProfile.cs \
+  tools/tests/AuthorizationArgs.cs \
   tools/tests/OperatorSurfaceAcceptance.cs
-"$OUT"
+# Increment 24: the probe judges the shipped tree against the owner's authorization, and the
+# authorization is handed to it rather than copied into it. Absent flags fail the run closed.
+"$OUT" $(node tools/approved_activation_set.js --flags)

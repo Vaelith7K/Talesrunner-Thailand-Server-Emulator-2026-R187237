@@ -39,5 +39,8 @@ OUT="${TEMP:-/tmp}/increment9e_acceptance.exe"
   AgentServer/AgentServer.Structuring.Opcode/OpcodeTxResolver.cs \
   AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs \
   AgentServer/AgentServer.Structuring.Opcode/ProtocolProfile.cs \
+  tools/tests/AuthorizationArgs.cs \
   tools/tests/ActivationFactoryAcceptance.cs
-"$OUT"
+# Increment 24: the suite judges the armed tree against the owner's authorization, and the
+# authorization is handed to it rather than copied into it. Absent flags fail the run closed.
+"$OUT" $(node tools/approved_activation_set.js --flags)

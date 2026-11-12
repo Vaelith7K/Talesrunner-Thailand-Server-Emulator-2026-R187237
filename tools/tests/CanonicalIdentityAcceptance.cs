@@ -454,11 +454,48 @@ internal static class CanonicalIdentityAcceptance
 		return LoginPathRegister.All.FirstOrDefault(d => d != null && d.Direction == direction && d.RawWire == raw && d.Logical == logical);
 	}
 
+	private static bool Granted(ProtocolDirection direction, ushort raw, ushort logical)
+	{
+		ProtocolMappingDescriptor d = Register(direction, raw, logical);
+		return d != null && d.ActivationPermission;
+	}
+
+	/// <summary>
+	/// The register's own spelling of the rows it grants activation permission to, as
+	/// "Direction:raw:logical" — the same shape AuthorizationArgs.PermittedText() sorts and joins, so
+	/// the granted set and the authorized set are compared as data instead of re-derived here.
+	/// </summary>
+	private static string PermittedRegisterRows()
+	{
+		List<string> rows = LoginPathRegister.All
+			.Where(d => d != null && d.ActivationPermission)
+			.Select(d => d.Direction + ":" + d.RawWire + ":" + d.Logical)
+			.ToList();
+		rows.Sort(StringComparer.Ordinal);
+		return string.Join(" ", rows.ToArray());
+	}
+
 	private static void RegisterRegression()
 	{
 		Check(R187237OpcodeTable.All.Count == 735 && R187237OpcodeTable.All.Count(e => e.RawWire == e.Logical) == 101,
 			"Manifest unchanged: 735 rows, 101 identity and 634 translation pairs");
-		Check(LoginPathRegister.All.Count == 28 && LoginPathRegister.All.All(d => !d.ActivationPermission), "Register unchanged: 28 rows, all permissions false");
+		Check(LoginPathRegister.All.Count == 28
+			&& LoginPathRegister.All.Count(d => d.ActivationPermission) == AuthorizationArgs.Permitted.Count
+			&& PermittedRegisterRows() == AuthorizationArgs.PermittedText(),
+			"Register unchanged: 28 rows, activation permission on exactly the authorized set [" + PermittedRegisterRows() + "]");
+		// Increment 24 moved permission from a constant into LoginPathRegister.IsOwnerApproved
+		// (LoginPathRegister.cs:37-44), which matches (direction, raw, logical) tuples and nothing else.
+		// The rows the owner excluded by name therefore stay unpermitted even though their evidence class
+		// and body status are as strong as an approved row's: permission is granted by the authorization,
+		// never earned by evidence. RX 1004->429 and RX 780->1764 are both CaptureConfirmed and 780->1764
+		// is also BodyVerified, exactly like the approved lobby rows; RX 2306->2306 is the Conflict row
+		// and TX 914->71 is SourceVerified.
+		Check(LoginPathRegister.All.Count(d => !d.ActivationPermission) == 28 - AuthorizationArgs.Permitted.Count
+			&& !Granted(ProtocolDirection.Rx, 1004, 429) && !Granted(ProtocolDirection.Rx, 780, 1764)
+			&& !Granted(ProtocolDirection.Rx, 2306, 2306) && !Granted(ProtocolDirection.Tx, 914, 71)
+			&& Register(ProtocolDirection.Rx, 1004, 429).Evidence == EvidenceClass.CaptureConfirmed
+			&& Register(ProtocolDirection.Rx, 780, 1764).Body == BodyStatus.BodyVerified,
+			"Register: the named exclusions keep CaptureConfirmed/BodyVerified evidence and still carry no activation permission");
 		foreach (ProtocolDirection direction in new[] { ProtocolDirection.Rx, ProtocolDirection.Tx })
 		{
 			ProtocolMappingDescriptor[] members = LoginPathRegister.All.Where(d => d.Direction == direction).ToArray();
@@ -468,8 +505,18 @@ internal static class CanonicalIdentityAcceptance
 			Check(report.Decisions.Count == (rx ? 21 : 7) && report.AdmittedCount == (rx ? 5 : 0)
 				&& report.CandidateCount == (rx ? 15 : 6) && report.RejectedCount == 1,
 				direction + " register: committed admission totals unchanged");
+			// Increment 24: ActivePairs is no longer empty on the RX side — the ledger admits every
+			// approved lobby row and those rows now carry permission. What must not drift is its
+			// MEMBERSHIP: an active pair on either side is only ever an authorized pair of that very
+			// direction, the RX side is exactly the authorized four (the register's five admitted rows
+			// minus the excluded 780->1764 and the identity/conflict rows), and the TX side stays empty
+			// because this register admits no TX row at all.
+			List<KeyValuePair<ushort, ushort>> authorizedHere = rx ? AuthorizationArgs.ApprovedRx : AuthorizationArgs.ApprovedTx;
 			Check(report.ScopeExcludedCount == 0 && report.DomainRejectedCount == 0 && report.NamespaceRejectedCount == 0
-				&& report.ValidationErrors.Count == 0 && report.ActivePairs.Count == 0, direction + " register: no new domain/scope rejections or active pairs");
+				&& report.ValidationErrors.Count == 0
+				&& report.ActivePairs.All(p => AuthorizationArgs.Contains(authorizedHere, p.Key, p.Value))
+				&& (rx ? AuthorizationArgs.SameSet(report.ActivePairs, authorizedHere) : report.ActivePairs.Count == 0),
+				direction + " register: no new domain/scope rejections, and the live pairs are the authorized set for this direction and nothing else [" + AuthorizationArgs.Text(report.ActivePairs) + "]");
 			Check(members.All(RoundTrips), direction + " register: every real descriptor decodes losslessly");
 			foreach (AdmissionDecision decision in report.Decisions)
 			{
@@ -527,7 +574,18 @@ internal static class CanonicalIdentityAcceptance
 		var rxCatalog = new MappingAdmissionCatalog(Process, Outer, ProtocolDirection.Rx, LoginPathRegister.All);
 		ActivationSetVerdict rx = rxCatalog.ProposeActivation(new[] { Copy(avatar), Copy(options) }, Provenance);
 		Sweep(rx, ProtocolDirection.Rx, new[] { Pair(1800, 1203), Pair(858, 653) });
-		Check(rx != null && rx.PermittedPairs.Count == 0, "RX register acceptance does not invent activation permission");
+		// Increment 24: these two register rows ARE owner-approved, so PermittedPairs is no longer empty
+		// and asserting emptiness would only measure the old dormant tree. The property that always
+		// mattered is that the acceptance path grants nothing on its own: every permitted pair must be
+		// an authorized pair AND a pair this proposal actually put forward, so a pair invented by the
+		// identity work — or an approved pair smuggled in without being proposed — is still a FAIL.
+		KeyValuePair<ushort, ushort>[] proposed = { Pair(avatar.RawWire, avatar.Logical), Pair(options.RawWire, options.Logical) };
+		KeyValuePair<ushort, ushort>[] authorizedProposal = proposed
+			.Where(p => AuthorizationArgs.Contains(AuthorizationArgs.ApprovedRx, p.Key, p.Value)).ToArray();
+		Check(rx != null && AuthorizationArgs.SameSet(rx.PermittedPairs, authorizedProposal)
+			&& rx.PermittedPairs.All(p => AuthorizationArgs.Contains(AuthorizationArgs.ApprovedRx, p.Key, p.Value))
+			&& rx.PermittedPairs.Count == authorizedProposal.Length,
+			"RX register acceptance grants permission to exactly the proposed rows the owner approved [" + AuthorizationArgs.Text(rx.PermittedPairs) + "]");
 		ProtocolMappingDescriptor[] txMembers = { D(direction: ProtocolDirection.Tx, raw: 71, logical: 1555),
 			D(direction: ProtocolDirection.Tx, raw: 377, logical: 815) };
 		var txCatalog = new MappingAdmissionCatalog(Process, Outer, ProtocolDirection.Tx, txMembers);
@@ -601,17 +659,53 @@ internal static class CanonicalIdentityAcceptance
 
 	private static void Safety()
 	{
-		Check(!Conf.EnableRxTranslation && !Conf.EnableTxTranslation, "Safety: real Conf translation gates remain OFF");
-		Check(R187237OpcodeTable.ApprovedRxEntries.Count == 0 && R187237OpcodeTable.ApprovedTxEntries.Count == 0,
-			"Safety: both real runtime approval lists remain empty");
-		Check(OpcodeRxResolver.FromManifest(true).Count == 0 && OpcodeTxResolver.FromManifest(true).Count == 0,
-			"Safety: enabled test-local manifest resolvers still contain no mappings");
+		// Increment 24 lifted the dormancy these three checks used to assert, so they now measure the
+		// narrower, stronger boundary: the shipped tree is armed with EXACTLY the owner's set. Each half
+		// is read from the authorization flags instead of copied here, and a closed gate over populated
+		// lists must still translate nothing — the canonical-identity repair may not have turned the
+		// shipped approval lists into a second, ungated source of translation.
+		Check(Conf.EnableRxTranslation == AuthorizationArgs.RxGate && Conf.EnableTxTranslation == AuthorizationArgs.TxGate
+			&& AuthorizationArgs.RxGate && AuthorizationArgs.TxGate,
+			"Safety: real Conf translation gates are ON, as the authorization sets them [rx=" + Conf.EnableRxTranslation
+				+ " tx=" + Conf.EnableTxTranslation + "]");
+		Check(AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedRxEntries, AuthorizationArgs.ApprovedRx)
+			&& AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedTxEntries, AuthorizationArgs.ApprovedTx)
+			&& R187237OpcodeTable.ApprovedRxEntries.Count == AuthorizationArgs.ApprovedRx.Count
+			&& R187237OpcodeTable.ApprovedTxEntries.Count == AuthorizationArgs.ApprovedTx.Count,
+			"Safety: both real runtime approval lists are exactly the authorized set [rx="
+				+ AuthorizationArgs.Text(R187237OpcodeTable.ApprovedRxEntries) + " tx="
+				+ AuthorizationArgs.Text(R187237OpcodeTable.ApprovedTxEntries) + "]");
+		var openRx = OpcodeRxResolver.FromManifest(true);
+		var openTx = OpcodeTxResolver.FromManifest(true);
+		var closedRx = OpcodeRxResolver.FromManifest(false);
+		var closedTx = OpcodeTxResolver.FromManifest(false);
+		Check(openRx.Count == AuthorizationArgs.ApprovedRx.Count && openTx.Count == AuthorizationArgs.ApprovedTx.Count
+			&& AuthorizationArgs.ApprovedRx.All(p => closedRx.Resolve(p.Key) == p.Key)
+			&& AuthorizationArgs.ApprovedTx.All(p => closedTx.Resolve(p.Key) == p.Key)
+			&& AuthorizationArgs.ExcludedRx.All(ex => openRx.Resolve(ex.Key) == ex.Key)
+			&& AuthorizationArgs.ExcludedTx.All(ex => openTx.Resolve(ex.Key) == ex.Key),
+			"Safety: the enabled manifest resolvers carry exactly the authorized pairs, the closed ones translate nothing, and no section 4 exclusion translates either [rx="
+				+ openRx.Count + " tx=" + openTx.Count + "]");
 		Check(ProtocolNamespaceRegistry.Count == 11 && ProtocolNamespaceRegistry.Outer.Id == ProtocolNamespaceRegistry.OuterId,
 			"Safety: registry count and outer identity unchanged");
 	}
 
-	private static int Main()
+	private static int Main(string[] args)
 	{
+		// Increment 24: this probe judges the armed tree against the owner's authorization, and the
+		// authorization is handed to it rather than copied into it. Without the flags there is nothing
+		// honest to compare against, so the run fails closed instead of falling back to "no pair is
+		// approved" — the expectation that would pass in exactly the tree where six are.
+		AuthorizationArgs.Parse(args);
+		if (!AuthorizationArgs.Present)
+		{
+			Check(false, "authorization flags absent: " + AuthorizationArgs.AbsentReason());
+			Console.WriteLine("Canonical identity acceptance: " + _passed + " PASS, " + _failed + " FAIL, " + (_passed + _failed) + " checks");
+			return 1;
+		}
+		Check(true, "authorization flags read: rx " + AuthorizationArgs.Text(AuthorizationArgs.ApprovedRx)
+			+ " / tx " + AuthorizationArgs.Text(AuthorizationArgs.ApprovedTx)
+			+ " / permitted " + AuthorizationArgs.PermittedText());
 		Run("Initial safety", Safety);
 		Run("Scope ID isolation", ScopeIdentityOnly);
 		Run("Exact delimiter counterexample", DelimiterCounterexample);

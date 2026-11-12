@@ -19,6 +19,19 @@
 #   Part 4  break one claim in a committed Increment 22 artifact, including a claim that agrees with the
 #           other instrument, and require the suite that cross-checks it to go red.
 #
+# SUPERSEDED FOR PART 4 (Increment 24). tools/tests/scratch_activation_dryrun_acceptance.js now reviews
+# the INCREMENT 24 artifact and the four-RX/two-TX authorization. Most Part-3 controls (X1-X8) still
+# bite, because they mutate the generator and the dry-run tool, which are live instruments; and Y1-Y2
+# still bite, because the Increment 24 suite still cross-checks the replay register (C01) and the replay
+# tool's TX reply set (C02). What no longer bites is X9, whose anchor text was the preflight's empty-list
+# sentence that Increment 24 replaced with an authorization question, and the four controls that mutate
+# the Increment 22 dry-run markdown itself (Y3 digest, Y4 source hash, Y5 probe count, Y6 §2 heading):
+# that artifact is frozen evidence, not a live authority, so those controls now report "the suite stayed
+# GREEN" or "changed nothing" — a true statement about a stale coupling rather than a false one about a
+# decorative check. Their replacements, against the Increment 24 artifact and the authorization module,
+# are in tools/run_increment24_mutation_controls.sh. Parts 1 and 2 here stay live: the replay register's
+# own rules are controlled nowhere else.
+#
 # The repository is never modified: every mutation lands inside a mirror at $TEMP, every mutated file is
 # restored from its own pristine copy after its control, and the real inputs are re-hashed at the end — a
 # drifted hash fails the run and invalidates the results above it. The mirror itself is byte-verified

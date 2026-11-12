@@ -109,8 +109,16 @@ internal static class ActivationSetVetoAcceptance
 			label + ": across all 65536 inputs the boundary translates exactly the proposal's own " + expectedMap.Count + " non-identity pair(s) and nothing else");
 	}
 
-	private static int Main()
+	private static int Main(string[] args)
 	{
+		AuthorizationArgs.Parse(args);
+		if (!AuthorizationArgs.Present)
+		{
+			Check(false, AuthorizationArgs.AbsentReason());
+			Console.WriteLine("DG-03 ACCEPTANCE FAILED: " + _failed);
+			return 1;
+		}
+
 		// ------------------------------------------------------------------
 		// Fixtures: the real register rows behind the ADR-12-1 chain example.
 		// The TX register stores Tx(raw, logical), so these activate as 1555->71 and 71->914.
@@ -167,12 +175,20 @@ internal static class ActivationSetVetoAcceptance
 		Check(backlogAvatar.EvidenceStatus == AdmissionStatus.Candidate && backlogAvatar.EvidenceReason == "name match alone is insufficient",
 			"B: the member's own verdict is preserved separately from the backlog's set rule");
 		Check(b.ApprovedPairs.Count == 0 && b.PermittedPairs.Count == 0
-			&& R187237OpcodeTable.ApprovedTxEntries.Count == 0 && !Conf.EnableTxTranslation,
-			"B: a non-chain verdict is NOT an activation approval - approval list empty, gate still false");
+			&& AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedTxEntries, AuthorizationArgs.ApprovedTx)
+			&& Conf.EnableTxTranslation == AuthorizationArgs.TxGate,
+			"B: a non-chain verdict is NOT an activation approval - this rejected proposal yields no pair, while the shipped TX list stays exactly the owner's authorization (a separate decision) [" + AuthorizationArgs.Text(R187237OpcodeTable.ApprovedTxEntries) + "]");
 		ActivationSetVerdict bAccepted = rxCatalog.ProposeActivation(new[] { avatarReq }, "9D/B: an admitted row proposed alone");
 		Check(bAccepted.Accepted && bAccepted.ApprovedPairs.Count == 1 && bAccepted.ApprovedPairs[0].Equals(P(1800, 1203))
-			&& bAccepted.PermittedPairs.Count == 0,
-			"B: an evidence-clean single row is accepted as a set while still carrying no activation permission");
+			&& bAccepted.PermittedPairs.SequenceEqual(new[] { P(1800, 1203) }),
+			"B: an evidence-clean single row the owner authorized (RX 1800->1203) is accepted as a set AND carries exactly its own activation permission");
+		ProtocolMappingDescriptor bExcluded = Reg(ProtocolDirection.Rx, "eServer_LOG_OUT_REQ");
+		ActivationSetVerdict bUnauthorised = rxCatalog.ProposeActivation(new[] { bExcluded }, "9D/B: an accepted but unauthorised row");
+		Check(AuthorizationArgs.ContainsKey(AuthorizationArgs.ExcludedRx, bExcluded.RawWire)
+			&& bUnauthorised.Accepted && bUnauthorised.ApprovedPairs.Count == 1
+			&& bUnauthorised.ApprovedPairs[0].Equals(P(bExcluded.RawWire, bExcluded.Logical))
+			&& bUnauthorised.PermittedPairs.Count == 0,
+			"B: an evidence-clean row the owner excluded (RX " + bExcluded.RawWire + "->" + bExcluded.Logical + ") is accepted as a set yet still carries no activation permission - permission tracks the authorization, not the verdict");
 		Check(ActivationSetVeto.Chains(R187237OpcodeTable.All.Where(e => e.RawWire != e.Logical)
 				.Select(e => P(e.Logical, e.RawWire))).Count > 0,
 			"B: the offline manifest really does contain chains, so the acceptance above is not an empty-manifest artifact");
@@ -208,8 +224,8 @@ internal static class ActivationSetVetoAcceptance
 			&& cBroad.EvaluatedPairs.SequenceEqual(cBase.EvaluatedPairs)
 			&& cBroad.ApprovedPairs.SequenceEqual(cBase.ApprovedPairs),
 			"C: adding unrelated offline rows leaves the unchanged proposal's verdict, reasons, digest and pairs identical");
-		Check(cBroad.ApprovedPairs.Count == 2 && cBroad.PermittedPairs.Count == 0,
-			"C: acceptance still grants no permission - the operator gate is a separate decision");
+		Check(cBroad.ApprovedPairs.Count == 2 && cBroad.PermittedPairs.SequenceEqual(new[] { P(1800, 1203), P(858, 653) }),
+			"C: acceptance carries permission for exactly the two members the owner authorized (RX 1800->1203 and 858->653); these offline verdict pairs come from the descriptors' authorization, and the offline verdict still populates nothing in the runtime (see E and the safety block)");
 
 		Console.WriteLine();
 		Console.WriteLine("=== D. Whole-set rejection keeps the exact input identity ===");
@@ -292,12 +308,15 @@ internal static class ActivationSetVetoAcceptance
 		Check(!boundarySide.Accepted && HasCode(boundarySide, ActivationSetVeto.EvidenceUnavailable),
 			"E: INTEGRATION GAP - the pair-only boundary form can never accept, because a resolver-shaped boundary has no evidence ledger");
 		ProtocolProfile liveProfile = ProtocolProfile.Create(Conf.ClientProfileId, Conf.EnableRxTranslation, Conf.EnableTxTranslation);
-		Check(liveProfile.Rx.Count == 0 && liveProfile.Tx.Count == 0 && !liveProfile.Rx.Enabled && !liveProfile.Tx.Enabled,
-			"E: INTEGRATION GAP - production still flows ProtocolProfile.Create -> FromManifest -> empty approval lists; no descriptor-carrying activation path was invented");
+		Check(liveProfile.Rx.Count == AuthorizationArgs.ApprovedRx.Count && liveProfile.Tx.Count == AuthorizationArgs.ApprovedTx.Count
+			&& liveProfile.Rx.Enabled == Conf.EnableRxTranslation && liveProfile.Tx.Enabled == Conf.EnableTxTranslation,
+			"E: INTEGRATION GAP unchanged - production still flows ProtocolProfile.Create -> FromManifest -> the owner's authorized approval lists (rx=" + liveProfile.Rx.Count + " tx=" + liveProfile.Tx.Count + "), never the descriptor ledger; no descriptor-carrying activation path was invented");
 		AdmissionReport withPermission = new MappingAdmissionCatalog(AG, OUTER, ProtocolDirection.Rx,
 			LoginPathRegister.All.Concat(new[] { D(AG, OUTER, ProtocolDirection.Rx, 1478, 498, EvidenceClass.CaptureConfirmed, BodyStatus.BodyVerified, CollisionStatus.None, true) })).Validate();
-		Check(withPermission.ActivePairs.Count > 0 && liveProfile.Rx.Count == 0,
-			"E: ActivePairs is an offline ledger product, NOT the runtime activation set (" + withPermission.ActivePairs.Count + " offline vs " + liveProfile.Rx.Count + " live)");
+		Check(withPermission.ActivePairs.Count > liveProfile.Rx.Count
+			&& withPermission.ActivePairs.Any(p => p.Key == 1478 && p.Value == 498)
+			&& liveProfile.Rx.Resolve(1478) == 1478,
+			"E: ActivePairs is an offline ledger product, NOT the runtime activation set (" + withPermission.ActivePairs.Count + " offline vs " + liveProfile.Rx.Count + " live; the offline-only permitted RX 1478->498 never reaches the runtime resolver)");
 
 		Console.WriteLine();
 		Console.WriteLine("=== F. Existing chain-risk and collision behaviour is preserved ===");
@@ -311,8 +330,9 @@ internal static class ActivationSetVetoAcceptance
 		Check(txCatalog.Validate().Decisions.First(x => x.Descriptor == avatarAck).Reason == "chain risk: co-activation blocked"
 			&& txCatalog.Validate().Decisions.First(x => x.Descriptor == divination).Status != AdmissionStatus.Admitted,
 			"F: the catalog's per-row backlog reasons are unchanged (no assertion was weakened to fit the new veto)");
-		Check(txCatalog.Validate().ActivePairs.Count == 0 && rxCatalog.Validate().ActivePairs.Count == 0,
-			"F: the register is still fully gated - Validate produces zero active pairs on both directions");
+		Check(AuthorizationArgs.SameSet(rxCatalog.Validate().ActivePairs, AuthorizationArgs.ApprovedRx)
+			&& txCatalog.Validate().ActivePairs.Count == 0,
+			"F: the armed register's offline RX ActivePairs is exactly the authorized RX set [" + AuthorizationArgs.Text(rxCatalog.Validate().ActivePairs) + "]; no TX register row is evidence-admitted (both authorized TX rows are name matches only), so TX offline ActivePairs stays empty (offline ledger, not the runtime path)");
 
 		// The known DG-01 defect: two descriptors that differ only outside the pair identity.
 		ProtocolMappingDescriptor dg01A = D(AG, OUTER, ProtocolDirection.Rx, 1478, 498, EvidenceClass.CaptureConfirmed, BodyStatus.BodyVerified, CollisionStatus.None, true, "9D DG-01 copy A", "evidence:9d-a");
@@ -422,13 +442,16 @@ internal static class ActivationSetVetoAcceptance
 
 		Console.WriteLine();
 		Console.WriteLine("=== Safety: nothing was activated, nothing was rewritten ===");
-		Check(!Conf.EnableRxTranslation && !Conf.EnableTxTranslation, "safety: both translation gates are still false");
-		Check(R187237OpcodeTable.ApprovedRxEntries.Count == 0 && R187237OpcodeTable.ApprovedTxEntries.Count == 0,
-			"safety: both runtime approval lists are still empty");
+		Check(Conf.EnableRxTranslation == AuthorizationArgs.RxGate && Conf.EnableTxTranslation == AuthorizationArgs.TxGate,
+			"safety: the shipped translation gates are exactly what the owner's authorization declares (rx=" + AuthorizationArgs.RxGate + " tx=" + AuthorizationArgs.TxGate + "), not something this offline suite flipped");
+		Check(AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedRxEntries, AuthorizationArgs.ApprovedRx)
+			&& AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedTxEntries, AuthorizationArgs.ApprovedTx),
+			"safety: both runtime approval lists are exactly the owner's authorized sets [" + AuthorizationArgs.Text(R187237OpcodeTable.ApprovedRxEntries) + "] / [" + AuthorizationArgs.Text(R187237OpcodeTable.ApprovedTxEntries) + "], not something this suite populated");
 		Check(R187237OpcodeTable.All.Count == 735 && R187237OpcodeTable.All.Count(e => e.RawWire == e.Logical) == 101,
 			"safety: the manifest is still 735 rows (101 identity / 634 translation)");
-		Check(OpcodeRxResolver.FromManifest(true).Count == 0 && OpcodeTxResolver.FromManifest(true).Count == 0,
-			"safety: even a test-local enabled manifest resolver has zero mappings, because the approval lists are empty");
+		Check(OpcodeRxResolver.FromManifest(true).Count == AuthorizationArgs.ApprovedRx.Count
+			&& OpcodeTxResolver.FromManifest(true).Count == AuthorizationArgs.ApprovedTx.Count,
+			"safety: a test-local enabled manifest resolver holds exactly the owner's authorized RX/TX pairs and nothing else (rx=" + OpcodeRxResolver.FromManifest(true).Count + " tx=" + OpcodeTxResolver.FromManifest(true).Count + ")");
 		Check(ProtocolNamespaceRegistry.Count == 11 && ProtocolNamespaceRegistry.Outer.Id == ProtocolNamespaceRegistry.OuterId,
 			"safety: the 9C namespace registry is present and unchanged (" + ProtocolNamespaceRegistry.Count + " rows)");
 		Check(a.Set.Proposed.SequenceEqual(chainProposal) && dVerdict.Set.Proposed.SequenceEqual(wholeProposal),

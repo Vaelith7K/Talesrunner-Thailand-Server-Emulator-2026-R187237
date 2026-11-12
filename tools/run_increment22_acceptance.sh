@@ -11,8 +11,15 @@
 # adds the two things a suite cannot assert about itself:
 #
 #   step 1  the replay artifact regenerates byte-identically, twice, into temp paths;
-#   step 4  nothing in the shipped tree moved while any of the above ran, which is the whole point of a
-#           dormancy-preserving increment.
+#   step 4  nothing in the shipped tree moved while any of the above ran, which is the whole point of an
+#           instrument run: a register that describes the authorized set must not be the thing that
+#           changes it.
+#
+# Step 0 used to assert dormancy (both gates false, both approval lists empty). The owner's Increment 24
+# authorization ended that state, so the preflight now asserts the boundary that replaced it: the tree
+# reads back as ARMED_APPROVED against tools/approved_activation_set.js, i.e. armed with exactly the
+# authorized RX/TX pairs, gates and descriptor permissions and nothing else. Anything other than
+# ARMED_APPROVED - dormant, or armed with a pair the authorization does not name - fails here.
 #
 # Nothing here starts a client or a server, opens a socket, sends a packet, performs a login, reads or
 # produces a real capture, touches a database, opens a translation gate, adds an approval entry to the
@@ -32,17 +39,18 @@ trap 'rm -rf "$TMP"' EXIT
 
 sha() { sha256sum "$1" | cut -d' ' -f1; }
 
-echo "=== step 0: preflight — the tree the two registers describe is still the dormant one"
+echo "=== step 0: preflight — the tree the two registers describe is the tree the owner authorized"
 BEFORE_TABLE="$(sha "$TABLE")"
 echo "shipped table sha256 $BEFORE_TABLE"
-if [ "$(grep -c "= new List<KeyValuePair<ushort, ushort>>().AsReadOnly();" "$TABLE")" != "2" ]; then
-  echo "PREFLIGHT FAILED: an approval list is populated in the shipped tree; these scenarios are stale." >&2
-  exit 1
-fi
-grep -q 'public static bool EnableRxTranslation = false;' AgentServer/AgentServer/Conf.cs
-grep -q 'public static bool EnableTxTranslation = false;' AgentServer/AgentServer/Conf.cs
+BEFORE_STATE="$(node tools/approved_activation_set.js || true)"
+echo "$BEFORE_STATE"
+case "$BEFORE_STATE" in
+  *ARMED_APPROVED*) ;;
+  *) echo "PREFLIGHT FAILED: the shipped state is not ARMED_APPROVED, so these registers describe a tree the authorization does not name." >&2
+     exit 1 ;;
+esac
 grep -q 'ClientProfileId = "R187237"' AgentServer/AgentServer/Conf.cs
-echo "both approval lists empty, both gates false, profile R187237"
+echo "state equals the authorized set (no unapproved pair, no excluded pair, gates and permissions as authorized), profile R187237"
 
 echo
 echo "=== step 1: the lobby-burst replay regenerates byte-identically, twice, into temp paths"
@@ -77,8 +85,10 @@ if [ "$BEFORE_TABLE" != "$AFTER_TABLE" ]; then
   echo "SAFETY VIOLATION: $TABLE changed during this run ($BEFORE_TABLE -> $AFTER_TABLE)" >&2
   exit 1
 fi
-if [ "$(grep -c "= new List<KeyValuePair<ushort, ushort>>().AsReadOnly();" "$TABLE")" != "2" ]; then
-  echo "SAFETY VIOLATION: an approval list changed during this run" >&2
+AFTER_STATE="$(node tools/approved_activation_set.js || true)"
+if [ "$BEFORE_STATE" != "$AFTER_STATE" ]; then
+  echo "SAFETY VIOLATION: the shipped activation state changed during this run" >&2
+  printf 'before: %s\nafter:  %s\n' "$BEFORE_STATE" "$AFTER_STATE" >&2
   exit 1
 fi
-echo "shipped table byte-unchanged (sha256 $AFTER_TABLE), both lists still empty"
+echo "shipped table byte-unchanged (sha256 $AFTER_TABLE) and activation state byte-unchanged"

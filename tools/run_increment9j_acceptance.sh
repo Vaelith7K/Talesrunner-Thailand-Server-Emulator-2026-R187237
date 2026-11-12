@@ -8,8 +8,10 @@
 # are the rows ProtocolDump itself writes into a temp working directory.
 #
 # Everything it feeds the instrument is synthetic credential-shaped data. No client is started, no
-# server is started, no login is attempted, no real capture is read or produced, no translation gate
-# is opened and no activation permission is granted.
+# server is started, no login is attempted and no real capture is read or produced. The suite opens no
+# gate and grants no permission of its own; since Task 13 Increment 24 the shipped tree it compiles is
+# already armed with the owner's authorized set, and section D2 is what proves the withheld decision
+# does not depend on that state.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 CSC="/c/Program Files (x86)/Microsoft Visual Studio/18/BuildTools/MSBuild/Current/Bin/Roslyn/csc.exe"
@@ -33,5 +35,8 @@ cp -f packages/NetMsg.dll "$(dirname "$OUT")/NetMsg.dll"
   AgentServer/AgentServer.Structuring.Opcode/OpcodeTxResolver.cs \
   AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs \
   AgentServer/AgentServer.Structuring.Opcode/ProtocolProfile.cs \
+  tools/tests/AuthorizationArgs.cs \
   tools/tests/CaptureRedactionAcceptance.cs
-"$OUT"
+# Increment 24: the suite judges the redaction layer against the owner's authorization, and the
+# authorization is handed to it rather than copied into it. Absent flags fail the run closed.
+"$OUT" $(node tools/approved_activation_set.js --flags)

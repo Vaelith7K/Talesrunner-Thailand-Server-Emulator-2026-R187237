@@ -6,9 +6,10 @@
 # Conf defaults, the R187237 manifest and the offline register into one test module, so every
 # assertion runs against production code paths rather than a copy of them. The rows it judges are
 # the rows ProtocolDump itself writes into a temp working directory.
-# No client is started, no server is started, no login is attempted, no real capture is produced and
-# no translation gate is opened: the only resolvers holding entries are built inside this test
-# process from hard-coded pairs.
+# No client is started, no server is started, no login is attempted and no real capture is produced.
+# The suite opens no gate of its own: since Task 13 Increment 24 the shipped tree it compiles is
+# already armed with the owner's authorized set, and section C judges the capture layer against that
+# set while also covering the gate-closed behavior through resolvers built in-process from pairs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 CSC="/c/Program Files (x86)/Microsoft Visual Studio/18/BuildTools/MSBuild/Current/Bin/Roslyn/csc.exe"
@@ -32,5 +33,8 @@ cp -f packages/NetMsg.dll "$(dirname "$OUT")/NetMsg.dll"
   AgentServer/AgentServer.Structuring.Opcode/OpcodeTxResolver.cs \
   AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs \
   AgentServer/AgentServer.Structuring.Opcode/ProtocolProfile.cs \
+  tools/tests/AuthorizationArgs.cs \
   tools/tests/CaptureProvenanceAcceptance.cs
-"$OUT"
+# Increment 24: the suite judges the capture layer against the owner's authorization, and the
+# authorization is handed to it rather than copied into it. Absent flags fail the run closed.
+"$OUT" $(node tools/approved_activation_set.js --flags)

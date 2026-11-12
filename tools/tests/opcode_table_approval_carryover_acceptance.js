@@ -21,6 +21,15 @@
 //   E  dormancy guards on the shipped tree, plus a pin that the generator no longer hard-emits an
 //      empty initializer (if that regresses, section B goes red and this check says why).
 //
+// Increment 24 re-point (NOT a loosening). The owner authorized a limited activation, so "the shipped
+// lists are empty and both gates are false" stopped being a fact about the tree and became a fact about
+// one of its possible states. Sections A, B, D and E now ask tools/approved_activation_set.js which
+// state this tree is in and assert the generator carries THAT, verbatim: a dormant tree must round-trip
+// empty lists, an armed tree must round-trip exactly the approved six pairs, and a tree armed with any
+// other set is a failure this suite reports rather than a state it silently tolerates. The seed fixtures
+// are unchanged in kind — they always replaced whole declarations, which is why they never depended on
+// the shipped lists being empty; only the assertions about the SHIPPED file did.
+//
 // Every target is a file under os.tmpdir(). The shipped table is only ever READ; it is never passed
 // as the output argument, and its bytes are compared before and after the whole run. Nothing here
 // opens a translation gate, grants an activation permission, adds an approval entry to the shipped
@@ -45,15 +54,29 @@ const GEN = process.env.I21_GENERATOR
 	? path.resolve(process.env.I21_GENERATOR)
 	: path.join(ROOT, 'tools', 'gen_r187237_opcode_table.js');
 const SHIPPED = path.join(ROOT, 'AgentServer', 'AgentServer.Structuring.Opcode', 'R187237OpcodeTable.cs');
+// The single authorization registry the whole campaign reads: which pairs are approved, which are
+// excluded by name, and what state the shipped tree is allowed to be in.
+const approval = require(path.join(ROOT, 'tools', 'approved_activation_set.js'));
 
 const LIST_TYPE = 'IReadOnlyList<KeyValuePair<ushort, ushort>>';
 const EMPTY_INITIALIZER = 'new List<KeyValuePair<ushort, ushort>>().AsReadOnly()';
 const declPrefix = name => `public static readonly ${LIST_TYPE} ${name} = `;
-const DECL = {
-	ApprovedRxEntries: declPrefix('ApprovedRxEntries') + EMPTY_INITIALIZER + ';',
-	ApprovedTxEntries: declPrefix('ApprovedTxEntries') + EMPTY_INITIALIZER + ';',
-};
 const LITERAL = /new KeyValuePair<ushort, ushort>\(\s*(\d+)\s*,\s*(\d+)\s*\)/g;
+// The declaration locator, by span rather than by remembered text: before the activation the shipped
+// declarations were the empty ones and could be matched literally; now that the same file may hold the
+// approved pairs, only "from this marker to its own semicolon" identifies a declaration in both states.
+function declRange(source, name) {
+	const marker = declPrefix(name);
+	const at = source.indexOf(marker);
+	assert.ok(at >= 0, `build: no "${marker}" declaration in the shipped table`);
+	const end = source.indexOf(';', at + marker.length);
+	assert.ok(end > at, `build: ${name} has no terminating semicolon in the shipped table`);
+	return { at, end: end + 1 };
+}
+function declText(source, name) {
+	const { at, end } = declRange(source, name);
+	return source.slice(at, end);
+}
 
 // The critical path the captured client is actually waiting on, taken from LoginPathRegister's cited
 // rows: RX is raw -> logical, TX is logical -> raw. These numbers are seeded into TEMPORARY files
@@ -93,11 +116,11 @@ function listBody(pairs) {
 		+ '\n\t\t}';
 }
 
-// Replaces one whole declaration line of `source`. The shipped file holds both markers exactly once,
-// asserted below, so a fixture that fails to match is a broken fixture rather than a silent no-op.
+// Replaces one whole declaration of `source`, found by its marker and its own semicolon. A fixture
+// whose marker is missing is a broken fixture, so declRange asserts rather than returning a no-op.
 function repl(source, name, text) {
-	assert.ok(source.includes(DECL[name]), 'fixture build: declaration line not found for ' + name);
-	return source.replace(DECL[name], () => text);
+	const { at, end } = declRange(source, name);
+	return source.slice(0, at) + text + source.slice(end);
 }
 function seed(source, name, pairs) {
 	return repl(source, name, declPrefix(name) + listBody(pairs) + '.AsReadOnly();');
@@ -111,8 +134,16 @@ function seededBoth(pairs, txPairs) {
 
 const shippedBefore = fs.readFileSync(SHIPPED);
 const pristine = shippedBefore.toString('utf8');
-assert.ok(pristine.includes(DECL.ApprovedRxEntries) && pristine.includes(DECL.ApprovedTxEntries),
-	'the shipped table no longer holds both empty approval declarations; update this suite');
+// The state this tree is in, read from the shipped sources rather than assumed. Every assertion below
+// that used to say "empty lists / false gates" is now a statement about THIS state and the
+// authorization's description of it.
+const state = approval.readStateIn(ROOT);
+const verdict = approval.classify(state);
+const ARMED = verdict.verdict === 'ARMED_APPROVED';
+const CARRIED = `approval lists carried: rx=${state.rxPairs.length} tx=${state.txPairs.length}`;
+assert.ok(declText(pristine, 'ApprovedRxEntries').includes(state.rxInitializer)
+	&& declText(pristine, 'ApprovedTxEntries').includes(state.txInitializer),
+	'the shipped table does not hold the approval declarations this suite reads; update this suite');
 
 // ------------------------------------------------------------- generator driver
 
@@ -159,9 +190,9 @@ fs.writeFileSync(a2, pristine);
 const ra = runGen(a1);
 const ra2 = runGen(a2);
 
-check('A01 a regenerate carrying nothing exits 0 and says rx=0 tx=0', () => {
+check('A01 a regenerate carrying the shipped lists exits 0 and reports exactly what it carried', () => {
 	assert.strictEqual(ra.code, 0, 'stdout:\n' + ra.stdout + 'stderr:\n' + ra.stderr);
-	assert.ok(ra.stdout.includes('approval lists carried: rx=0 tx=0'), ra.stdout);
+	assert.ok(ra.stdout.includes(CARRIED), `expected "${CARRIED}" in:\n` + ra.stdout);
 });
 check('A02 the regenerate is byte-identical to the shipped table', () => {
 	assert.ok(Buffer.compare(fs.readFileSync(a1), shippedBefore) === 0,
@@ -173,8 +204,9 @@ check('A03 the generator is deterministic across two runs', () => {
 check('A04 the manifest arithmetic the citation suites pin is still 735 rows / 101 identity / 634 reshuffled', () => {
 	assert.ok(/Wrote R187237OpcodeTable\.cs: 735 entries; 101 identity, 634 reshuffled/.test(ra.stdout), ra.stdout);
 });
-check('A05 with nothing carried, both declarations are emitted as the documented empty lists', () => {
-	assert.ok(ra.out.includes(DECL.ApprovedRxEntries) && ra.out.includes(DECL.ApprovedTxEntries));
+check('A05 carrying the shipped lists emits the shipped declarations, in the shipped formatting', () => {
+	assert.ok(ra.out.includes(declText(pristine, 'ApprovedRxEntries')), 'the RX declaration is not the one it read');
+	assert.ok(ra.out.includes(declText(pristine, 'ApprovedTxEntries')), 'the TX declaration is not the one it read');
 });
 
 // ================================================================= B — seeded activation
@@ -234,12 +266,12 @@ check('B11 an exact duplicate pair is accepted, because assigning it twice is id
 	assert.strictEqual(r.code, 0, 'stderr:\n' + r.stderr);
 	assert.ok(Buffer.compare(fs.readFileSync(f), Buffer.from(text)) === 0);
 });
-check('B12 a TX-only activation still carries the RX list as empty, and vice versa', () => {
+check('B12 a TX-only activation still carries the untouched RX list, and vice versa', () => {
 	const f = p('b_tx_only.cs');
 	fs.writeFileSync(f, seed(pristine, 'ApprovedTxEntries', REPLY_TX));
 	const r = runGen(f);
 	assert.strictEqual(r.code, 0, 'stderr:\n' + r.stderr);
-	assert.ok(r.out.includes(DECL.ApprovedRxEntries), 'the untouched RX list was altered');
+	assert.ok(r.out.includes(declText(pristine, 'ApprovedRxEntries')), 'the untouched RX list was altered');
 	assert.deepStrictEqual(pairsOf(r.out, 'ApprovedTxEntries'), REPLY_TX);
 });
 
@@ -308,9 +340,23 @@ check('D02 two WARNING lines say the approval lists are being emitted empty', ()
 	assert.ok(warnings[0].includes('the approval lists are being emitted EMPTY'), warnings[0]);
 	assert.ok(warnings[1].includes('An activation lives in this file'), warnings[1]);
 });
-check('D03 the fresh file reproduces the checked-in evidence state byte for byte', () => {
-	assert.ok(Buffer.compare(fs.readFileSync(d1), shippedBefore) === 0,
-		'a fresh generation is not the same as the shipped table');
+check('D03 a fresh generation moves nothing but the two approval declarations, and is the dormancy baseline', () => {
+	// Before the activation this check could say "byte-identical to the shipped table". Armed, the
+	// honest claim is narrower and stronger: everything OUTSIDE the two approval lists — the 735-entry
+	// manifest above all — is unchanged, and the lists come back empty, which is exactly what the
+	// WARNING lines exist to tell an operator who runs the generator where no table was.
+	const fresh = fs.readFileSync(d1, 'utf8');
+	const strip = s => repl(repl(s, 'ApprovedRxEntries', '<RX>'), 'ApprovedTxEntries', '<TX>');
+	assert.strictEqual(strip(fresh), strip(pristine),
+		'a fresh generation changed more than the two approval declarations');
+	if (ARMED) {
+		assert.deepStrictEqual([pairsOf(fresh, 'ApprovedRxEntries'), pairsOf(fresh, 'ApprovedTxEntries')], [[], []],
+			'an armed tree regenerated from nothing still emitted approved pairs, so D02 would be a lie');
+		measure('D03 armed: the fresh file is the dormant shape, which is what D02 warns about');
+	} else {
+		assert.ok(Buffer.compare(fs.readFileSync(d1), shippedBefore) === 0,
+			'dormant: a fresh generation is not the same as the shipped table');
+	}
 });
 check('D04 stdout records that nothing was carried, so a log line cannot be read as an activation', () => {
 	assert.ok(rd.stdout.includes('approval lists carried: rx=0 tx=0 (no existing file)'), rd.stdout);
@@ -318,10 +364,24 @@ check('D04 stdout records that nothing was carried, so a log line cannot be read
 
 // ================================================================= E — dormancy + pins
 
-console.log('--- E: the shipped tree is still dormant, and the defect stays fixed');
+console.log('--- E: the shipped tree is in a state the authorization describes, and the defect stays fixed');
 const genSrc = fs.readFileSync(GEN, 'utf8');
-check('E01 the shipped approval declarations are still both empty lists', () => {
-	assert.ok(pristine.includes(DECL.ApprovedRxEntries) && pristine.includes(DECL.ApprovedTxEntries));
+check('E01 the shipped approval lists are exactly what this tree state says they are', () => {
+	// DORMANT (both lists empty) and ARMED_APPROVED (both lists == the authorized set) are the only two
+	// states the campaign will call legal. ARMED_OTHER — a widened or narrowed list, an excluded pair, a
+	// foreign count — is what this check is for, so it is reported as a finding rather than tolerated.
+	assert.ok(['DORMANT', 'ARMED_APPROVED'].includes(verdict.verdict),
+		`the shipped tree is ${verdict.verdict}: ${verdict.findings.join(' | ')}`);
+	if (ARMED) {
+		assert.ok(approval.sameSet(state.rxPairs, approval.APPROVED_RX), 'the armed RX list is not the authorized set');
+		assert.ok(approval.sameSet(state.txPairs, approval.APPROVED_TX), 'the armed TX list is not the authorized set');
+		assert.ok(declText(pristine, 'ApprovedRxEntries').includes(approval.initializerFor(approval.APPROVED_RX)),
+			'the armed RX initializer is not the canonical shape the generator emits');
+	} else {
+		assert.ok(declText(pristine, 'ApprovedRxEntries').includes(EMPTY_INITIALIZER)
+			&& declText(pristine, 'ApprovedTxEntries').includes(EMPTY_INITIALIZER), 'a dormant tree has a non-empty list');
+	}
+	measure(`E01 shipped approval state: ${verdict.verdict} — ${verdict.summary}`);
 });
 check('E02 the generator no longer hard-emits an empty approval list (the Increment 21 defect)', () => {
 	assert.ok(genSrc.includes('ApprovedRxEntries = ${rx.initializer};'), 'the RX declaration is not templated on the carried value');
@@ -335,9 +395,22 @@ check('E03 every refusal path is taken before fs.writeFileSync opens the target'
 	assert.ok(write > 0 && throws.every(t => t >= 0 && t < write), 'a refusal message appears after the write');
 });
 const confSrc = fs.readFileSync(path.join(ROOT, 'AgentServer', 'AgentServer', 'Conf.cs'), 'utf8');
-check('E04 both translation gates are still false in the shipped configuration', () => {
-	assert.ok(/public static bool EnableRxTranslation = false;/.test(confSrc));
-	assert.ok(/public static bool EnableTxTranslation = false;/.test(confSrc));
+const gate = name => new RegExp(`public static bool ${name} = (true|false);`).exec(confSrc);
+check('E04 the translation gates are exactly what this tree state says they are', () => {
+	// The pairing that matters is gate-vs-list: an open gate over an empty list means the resolver is
+	// translating with no approved mapping, and a closed gate over a populated one means an operator's
+	// activation is silently inert. Both are findings, in either direction.
+	const rx = gate('EnableRxTranslation'), tx = gate('EnableTxTranslation');
+	assert.ok(rx && tx, 'a translation gate declaration was not found in Conf.cs');
+	const open = { rx: rx[1] === 'true', tx: tx[1] === 'true' };
+	const populated = { rx: state.rxPairs.length > 0, tx: state.txPairs.length > 0 };
+	assert.strictEqual(open.rx, populated.rx, `EnableRxTranslation=${open.rx} over ${state.rxPairs.length} approved RX pairs`);
+	assert.strictEqual(open.tx, populated.tx, `EnableTxTranslation=${open.tx} over ${state.txPairs.length} approved TX pairs`);
+	if (ARMED) {
+		assert.strictEqual(open.rx, approval.GATES.rx, 'the RX gate disagrees with the authorization');
+		assert.strictEqual(open.tx, approval.GATES.tx, 'the TX gate disagrees with the authorization');
+	}
+	measure(`E04 gates rx=${open.rx} tx=${open.tx}, lists rx=${state.rxPairs.length} tx=${state.txPairs.length}`);
 });
 check('E05 the shipped manifest is still 735 rows with 101 identity', () => {
 	const rows = pristine.split('\n').filter(l => l.includes('new Entry('));
@@ -349,5 +422,6 @@ check('E05 the shipped manifest is still 735 rows with 101 identity', () => {
 fs.rmSync(tmp, { recursive: true, force: true });
 for (const [status, name] of checks) console.log(`${status}  ${name}`);
 console.log(`\n${checks.length - FAILED}/${checks.length} approval-list carry-over checks passed`
-	+ (process.env.I21_GENERATOR ? ` (generator: ${process.env.I21_GENERATOR})` : ' (generator: shipped)'));
+	+ (process.env.I21_GENERATOR ? ` (generator: ${process.env.I21_GENERATOR})` : ' (generator: shipped)')
+	+ ` — tree state ${verdict.verdict}`);
 if (FAILED) process.exitCode = 1;

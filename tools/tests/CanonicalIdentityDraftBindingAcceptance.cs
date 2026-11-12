@@ -170,15 +170,48 @@ internal static class CanonicalIdentityDraftBindingAcceptance
 			"binding compatibility: exact equal-value reconstruction remains authorized");
 	}
 
-	private static int Main()
+	private static string PermittedRegisterRows()
 	{
+		var rows = LoginPathRegister.All.Where(d => d != null && d.ActivationPermission)
+			.Select(d => d.Direction + ":" + d.RawWire + ":" + d.Logical).ToList();
+		rows.Sort(StringComparer.Ordinal);
+		return string.Join(" ", rows.ToArray());
+	}
+
+	private static int Main(string[] args)
+	{
+		// Increment 24: the shipped tree is armed with the owner's authorized set, so the binding probe
+		// judges the draft work against THAT boundary — the gates and lists are exactly the authorized
+		// ones and the draft binding added nothing. It cannot judge it against dormancy any more, and it
+		// cannot judge it without the authorization reaching it, so absent flags fail the run closed.
+		AuthorizationArgs.Parse(args);
+		if (!AuthorizationArgs.Present)
+		{
+			Check(false, "authorization flags absent: " + AuthorizationArgs.AbsentReason());
+			Console.WriteLine("CANONICAL DRAFT BINDING: " + _passed + " PASS / " + _failed + " FAIL");
+			return 1;
+		}
+		Check(true, "authorization flags read: rx " + AuthorizationArgs.Text(AuthorizationArgs.ApprovedRx)
+			+ " / tx " + AuthorizationArgs.Text(AuthorizationArgs.ApprovedTx));
 		Counterexample();
 		ChangedFields();
-		Check(!AgentServer.Conf.EnableRxTranslation && !AgentServer.Conf.EnableTxTranslation
-			&& R187237OpcodeTable.ApprovedRxEntries.Count == 0 && R187237OpcodeTable.ApprovedTxEntries.Count == 0
-			&& R187237OpcodeTable.All.Count == 735 && LoginPathRegister.All.All(d => !d.ActivationPermission)
-			&& OpcodeRxResolver.FromManifest(true).Count == 0 && OpcodeTxResolver.FromManifest(true).Count == 0,
-			"dormancy: production gates/lists/manifest/register/resolvers remain unchanged");
+		var openRx = OpcodeRxResolver.FromManifest(true);
+		var openTx = OpcodeTxResolver.FromManifest(true);
+		var closedRx = OpcodeRxResolver.FromManifest(false);
+		var closedTx = OpcodeTxResolver.FromManifest(false);
+		Check(AgentServer.Conf.EnableRxTranslation == AuthorizationArgs.RxGate
+			&& AgentServer.Conf.EnableTxTranslation == AuthorizationArgs.TxGate
+			&& AuthorizationArgs.RxGate && AuthorizationArgs.TxGate
+			&& AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedRxEntries, AuthorizationArgs.ApprovedRx)
+			&& AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedTxEntries, AuthorizationArgs.ApprovedTx)
+			&& R187237OpcodeTable.All.Count == 735
+			&& LoginPathRegister.All.Count == 28 && PermittedRegisterRows() == AuthorizationArgs.PermittedText()
+			&& openRx.Count == AuthorizationArgs.ApprovedRx.Count && openTx.Count == AuthorizationArgs.ApprovedTx.Count
+			&& AuthorizationArgs.ApprovedRx.All(p => closedRx.Resolve(p.Key) == p.Key)
+			&& AuthorizationArgs.ApprovedTx.All(p => closedTx.Resolve(p.Key) == p.Key),
+			"activation boundary: shipped gates/lists/manifest/register/resolvers are the authorized set and nothing the draft binding touched changed it [rx="
+				+ AuthorizationArgs.Text(R187237OpcodeTable.ApprovedRxEntries) + " tx="
+				+ AuthorizationArgs.Text(R187237OpcodeTable.ApprovedTxEntries) + " permitted=" + PermittedRegisterRows() + "]");
 		Console.WriteLine("CANONICAL DRAFT BINDING: " + _passed + " PASS / " + _failed + " FAIL");
 		return _failed == 0 ? 0 : 1;
 	}

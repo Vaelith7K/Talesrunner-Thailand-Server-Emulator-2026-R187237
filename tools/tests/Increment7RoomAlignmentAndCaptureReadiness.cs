@@ -1,17 +1,23 @@
 // Task 12 Increment 7 — Room opcode alignment + evidence-capture readiness acceptance.
 //
-// Offline only: no server, no client, no login, no mapping activation, no translation gate opened.
-// Compile and run with tools/run_increment7_acceptance.sh ; exit 0 = every case passed.
+// Offline only: no server, no client, no login, no packet sent, no runtime state changed. Compile and
+// run with tools/run_increment7_acceptance.sh ; exit 0 = every case passed.
 //
 // What may be claimed here and what may not:
 //   * §1-§3 prove canonical-logical alignment of the Room copy of the client opcode enum and that
 //     the Room -> Agent -> Client byte path hands the TX hook that same logical value. They do NOT
-//     prove R187237 client acceptance: while TX translation is OFF the emitted wire number IS the
-//     logical number, which R187237 interprets per its own table (see the report, B-13).
+//     prove R187237 client acceptance. Since Task 13 Increment 24 TX translation is ON with exactly
+//     the two authorized logical->wire pairs live, so the statement that holds for an unapproved
+//     logical such as 498 is "the authorized set does not mention it", not "translation is off".
 //   * §4-§9 exercise the diagnostic instrument only: they prove what a capture FILE would contain,
 //     not what any client sent.
 //   * §10-§11 prove name provenance: CSV/name matching stays labelled as such and unknown numbers
 //     stay "?"; nothing here promotes an evidence class.
+//   * §12 used to prove the tree DORMANT (gates false, lists empty, register unpermitted). The owner
+//     lifted that for a specific set, so §12 now proves the armed state, which is the harder claim:
+//     the live set equals the authorized set, every excluded pair is demonstrably not live, and the
+//     register permits exactly the six authorized descriptors. The authorization arrives as flags
+//     (tools/tests/AuthorizationArgs.cs) and is not copied into this file.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -178,11 +184,25 @@ internal static class Increment7RoomAlignmentAndCaptureReadiness
 	}
 
 	// =====================================================================================
-	private static int Main()
+	private static int Main(string[] args)
 	{
 		_repoRoot = Directory.GetCurrentDirectory();
 		Console.WriteLine("=== Task 12 Increment 7 acceptance (Room alignment + capture readiness) ===");
 		Console.WriteLine("repoRoot=" + _repoRoot);
+
+		// Everything §12 says about the live set is a comparison against the owner's authorization, so
+		// the authorization has to have reached this process. Absent or malformed flags fail the run.
+		AuthorizationArgs.Parse(args);
+		if (!AuthorizationArgs.Present)
+		{
+			Check(false, "no authorization reached the probe: " + AuthorizationArgs.AbsentReason());
+			Console.WriteLine();
+			Console.WriteLine("RESULT: " + _passed + " PASS / " + _failed + " FAIL");
+			return 1;
+		}
+		Check(true, "authorization flags read: rx " + AuthorizationArgs.Text(AuthorizationArgs.ApprovedRx)
+			+ " / tx " + AuthorizationArgs.Text(AuthorizationArgs.ApprovedTx)
+			+ " / gates rx=" + AuthorizationArgs.RxGate + " tx=" + AuthorizationArgs.TxGate);
 
 		// Touch ProtocolDump while the CWD is still the repo root so the wire-name table loads from
 		// tools/trgame_client_opcodes.tsv (the subject of section 10).
@@ -298,13 +318,30 @@ internal static class Increment7RoomAlignmentAndCaptureReadiness
 			"Room-serialized header decodes to logical 498 at the TX hook (ClientConnection.cs:245 expression)",
 			"header=" + roomPacket[0] + "-" + roomPacket[1] + " decoded=" + atTxHook);
 		ProtocolProfile profile = ProtocolProfile.Create(Conf.ClientProfileId, Conf.EnableRxTranslation, Conf.EnableTxTranslation);
-		Check(profile.Tx.Resolve(atTxHook) == atTxHook,
-			"with TX translation OFF the hook output equals the logical value (nothing activated)",
-			"resolved=" + profile.Tx.Resolve(atTxHook));
+		Check(Conf.EnableRxTranslation == AuthorizationArgs.RxGate && Conf.EnableTxTranslation == AuthorizationArgs.TxGate
+			&& profile.Tx.Count == AuthorizationArgs.ApprovedTx.Count && profile.Rx.Count == AuthorizationArgs.ApprovedRx.Count,
+			"the profile a connection would get is built from the shipped gates and carries exactly the authorized map",
+			"gates rx=" + Conf.EnableRxTranslation + " tx=" + Conf.EnableTxTranslation
+				+ " (authorized rx=" + AuthorizationArgs.RxGate + " tx=" + AuthorizationArgs.TxGate + ")"
+				+ " pairs rx=" + profile.Rx.Count + " tx=" + profile.Tx.Count);
+		Check(profile.Tx.Resolve(atTxHook) == atTxHook
+			&& !AuthorizationArgs.ContainsKey(AuthorizationArgs.ApprovedTx, atTxHook),
+			"logical 498 is not in the authorized TX set, so the shipped gates leave the Room hook output equal to the logical value",
+			"resolved=" + profile.Tx.Resolve(atTxHook) + " authorizedTx=" + AuthorizationArgs.Text(AuthorizationArgs.ApprovedTx));
+		Check(AuthorizationArgs.ApprovedTx.All(p => profile.Tx.Resolve(p.Key) == p.Value)
+			&& AuthorizationArgs.ApprovedRx.All(p => profile.Rx.Resolve(p.Key) == p.Value),
+			"on that same shipped-gate profile every authorized pair is live, which is why 498's pass-through is a scope result and not a dormant one");
 		ProtocolProfile enabled = ProtocolProfile.Create("R187237", false, true);
-		Check(enabled.Tx.Count == 0 && enabled.Tx.Resolve(498) == 498,
-			"even an enabled TX resolver built from the shipped approval list stays identity: ApprovedTxEntries is empty",
-			"count=" + enabled.Tx.Count);
+		Check(enabled.Tx.Count == AuthorizationArgs.ApprovedTx.Count
+			&& AuthorizationArgs.ApprovedTx.All(p => enabled.Tx.Resolve(p.Key) == p.Value)
+			&& AuthorizationArgs.ExcludedTx.All(ex => enabled.Tx.Resolve(ex.Key) == ex.Key)
+			&& enabled.Tx.Resolve(498) == 498,
+			"a TX resolver built gate-open from the shipped approval list translates exactly the authorized logicals and no exclusion",
+			"count=" + enabled.Tx.Count + " live=" + AuthorizationArgs.Text(AuthorizationArgs.ApprovedTx)
+				+ " untouched498=" + enabled.Tx.Resolve(498));
+		Check(enabled.Rx.Resolve(1800) == 1800 && enabled.Rx.Count == AuthorizationArgs.ApprovedRx.Count,
+			"the same profile with the RX gate closed leaves an authorized RX raw untranslated: the gate decides, not the list",
+			"rxCount=" + enabled.Rx.Count + " resolved1800=" + enabled.Rx.Resolve(1800));
 	}
 
 	// -------------------------------------------------------------------------------------
@@ -318,8 +355,24 @@ internal static class Increment7RoomAlignmentAndCaptureReadiness
 		Check(Conf.ProtocolCaptureMaxBytes == 65536, "compiled default: 64 KiB configurable cap", "value=" + Conf.ProtocolCaptureMaxBytes);
 		string shipped = File.Exists(Repo("bin/settings.ini")) ? File.ReadAllText(Repo("bin/settings.ini")) : "";
 		Check(shipped.Contains("ProtocolCaptureFullBody=false"), "shipped bin/settings.ini keeps the capture OFF");
-		Check(!shipped.Contains("EnableRxTranslation") && !shipped.Contains("EnableTxTranslation"),
-			"shipped bin/settings.ini sets neither translation gate, so their false defaults hold");
+		// Increment 24 replaced "the ini names neither gate, so the false defaults hold" with the claim
+		// that actually protects the deployment: Form1.ReadSettings (AgentServer/Form1.cs:646-649)
+		// re-reads BOTH gates from settings.ini on every start and a missing key means false, so the
+		// authorization is only in force while both keys are present and equal to it — and no third
+		// translation key exists. The file also holds the database connection string, so only the two
+		// gate keys are ever read out of it and only their names and boolean values are printed.
+		bool iniRx, iniTx;
+		bool hasRx = TryIniBool(shipped, "EnableRxTranslation", out iniRx);
+		bool hasTx = TryIniBool(shipped, "EnableTxTranslation", out iniTx);
+		Check(hasRx && iniRx == AuthorizationArgs.RxGate && hasTx && iniTx == AuthorizationArgs.TxGate,
+			"deployed bin/settings.ini carries both translation gate keys, set exactly as the authorization says"
+			+ " (a missing key would silently mean false under Form1.ReadSettings)",
+			"ini rx=" + (hasRx ? iniRx.ToString() : "MISSING-KEY") + " tx=" + (hasTx ? iniTx.ToString() : "MISSING-KEY")
+			+ " | authorized rx=" + AuthorizationArgs.RxGate + " tx=" + AuthorizationArgs.TxGate);
+		List<string> translationKeys = IniKeysContaining(shipped, "Translation");
+		Check(translationKeys.Count == 2,
+			"no third translation-bearing key exists in the deployed ini beyond the two gated resolvers",
+			string.Join(" ", translationKeys));
 		Check(ProtocolDump.ResolveCaptureBytes(false, false, false, 65536) == 256,
 			"capture OFF keeps the legacy 256-byte window: no additional packet bodies stored");
 
@@ -585,21 +638,39 @@ internal static class Increment7RoomAlignmentAndCaptureReadiness
 	private static void SectionResolvers()
 	{
 		Console.WriteLine();
-		Console.WriteLine("--- 12. RX/TX resolver behaviour unchanged ---");
-		Check(Conf.EnableRxTranslation == false && Conf.EnableTxTranslation == false,
-			"runtime gates still default OFF", "rx=" + Conf.EnableRxTranslation + " tx=" + Conf.EnableTxTranslation);
-		Check(R187237OpcodeTable.ApprovedRxEntries.Count == 0 && R187237OpcodeTable.ApprovedTxEntries.Count == 0,
-			"approval lists still empty", "rx=" + R187237OpcodeTable.ApprovedRxEntries.Count + " tx=" + R187237OpcodeTable.ApprovedTxEntries.Count);
+		Console.WriteLine("--- 12. resolver mechanics unchanged; the live set is exactly the authorized set ---");
+		Check(Conf.EnableRxTranslation == AuthorizationArgs.RxGate && Conf.EnableTxTranslation == AuthorizationArgs.TxGate,
+			"the compiled gate declarations carry the authorized value (Increment 24 opened both gates)",
+			"rx=" + Conf.EnableRxTranslation + " tx=" + Conf.EnableTxTranslation
+				+ " | authorized rx=" + AuthorizationArgs.RxGate + " tx=" + AuthorizationArgs.TxGate);
+		Check(AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedRxEntries, AuthorizationArgs.ApprovedRx)
+			&& AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedTxEntries, AuthorizationArgs.ApprovedTx),
+			"approval lists are exactly the authorized sets: no pair missing, no pair added",
+			"rx=" + AuthorizationArgs.Text(R187237OpcodeTable.ApprovedRxEntries)
+				+ " tx=" + AuthorizationArgs.Text(R187237OpcodeTable.ApprovedTxEntries));
 		ProtocolProfile p = ProtocolProfile.Create("R187237", false, false);
 		ushort[] probes = { 1800, 858, 1761, 217, 1004, 780, 2306, 71, 914, 1555, 815, 498, 140, 1375, 1920, 2014 };
-		Check(probes.All(v => p.Rx.Resolve(v) == v && p.Tx.Resolve(v) == v),
-			"16 probe values resolve to identity with the gates OFF",
-			string.Join(",", probes.Where(v => p.Rx.Resolve(v) != v || p.Tx.Resolve(v) != v)));
-		Check(OpcodeRxResolver.FromManifest(true).Count == 0 && OpcodeTxResolver.FromManifest(true).Count == 0,
-			"even enabled-from-manifest resolvers hold 0 pairs");
-		Check(LoginPathRegister.All.Count == 28 && LoginPathRegister.All.All(d => !d.ActivationPermission),
-			"the offline register still has 28 descriptors and 0 activation permissions",
-			"count=" + LoginPathRegister.All.Count);
+		Check(p.Rx.Count == AuthorizationArgs.ApprovedRx.Count && p.Tx.Count == AuthorizationArgs.ApprovedTx.Count
+			&& probes.All(v => p.Rx.Resolve(v) == v && p.Tx.Resolve(v) == v),
+			"16 probe values resolve to identity while this profile's gates are closed, even though it loads the authorized map",
+			string.Join(",", probes.Where(v => p.Rx.Resolve(v) != v || p.Tx.Resolve(v) != v))
+				+ " | loaded rx=" + p.Rx.Count + " tx=" + p.Tx.Count);
+		OpcodeRxResolver rxLive = OpcodeRxResolver.FromManifest(true);
+		OpcodeTxResolver txLive = OpcodeTxResolver.FromManifest(true);
+		Check(rxLive.Count == AuthorizationArgs.ApprovedRx.Count && txLive.Count == AuthorizationArgs.ApprovedTx.Count,
+			"enabled-from-manifest resolvers hold exactly as many pairs as the owner approved",
+			"rx=" + rxLive.Count + " tx=" + txLive.Count);
+		Check(AuthorizationArgs.ApprovedRx.All(q => rxLive.Resolve(q.Key) == q.Value)
+			&& AuthorizationArgs.ApprovedTx.All(q => txLive.Resolve(q.Key) == q.Value),
+			"every authorized pair is live on the production resolvers",
+			"rx=" + AuthorizationArgs.Text(AuthorizationArgs.ApprovedRx) + " tx=" + AuthorizationArgs.Text(AuthorizationArgs.ApprovedTx));
+		Check(AuthorizationArgs.ExcludedRx.All(ex => rxLive.Resolve(ex.Key) == ex.Key)
+			&& AuthorizationArgs.ExcludedTx.All(ex => txLive.Resolve(ex.Key) == ex.Key),
+			"no excluded pair is live: each excluded raw/logical still resolves to itself",
+			"rx=" + AuthorizationArgs.Text(AuthorizationArgs.ExcludedRx) + " tx=" + AuthorizationArgs.Text(AuthorizationArgs.ExcludedTx));
+		Check(LoginPathRegister.All.Count == 28 && RegisterPermitted() == AuthorizationArgs.PermittedText(),
+			"the offline register still has 28 descriptors (activation added no row) and permits exactly the authorized six",
+			"count=" + LoginPathRegister.All.Count + " permitted=" + RegisterPermitted());
 
 		Console.WriteLine();
 		Console.WriteLine("--- 13. TX collision + chain-guard protections intact ---");
@@ -644,5 +715,73 @@ internal static class Increment7RoomAlignmentAndCaptureReadiness
 	private static KeyValuePair<ushort, ushort> TxPair(ushort logical, ushort raw)
 	{
 		return new KeyValuePair<ushort, ushort>(logical, raw);
+	}
+
+	// The register's permission set spelled the way tools/approved_activation_set.js spells it
+	// ("Direction:raw:logical", sorted), so §12 can compare membership without re-deriving the order.
+	private static string RegisterPermitted()
+	{
+		List<string> rows = new List<string>();
+		foreach (ProtocolMappingDescriptor d in LoginPathRegister.All)
+		{
+			if (!d.ActivationPermission)
+			{
+				continue;
+			}
+			string item = (d.Direction == ProtocolDirection.Rx ? "Rx" : "Tx") + ":" + d.RawWire + ":" + d.Logical;
+			if (!rows.Contains(item))
+			{
+				rows.Add(item);
+			}
+		}
+		rows.Sort(StringComparer.Ordinal);
+		return rows.Count == 0 ? "(none)" : string.Join(" ", rows.ToArray());
+	}
+
+	// Reads one boolean key out of the settings.ini text. Only the key asked for is ever inspected, and
+	// callers print names and booleans rather than lines, because the same file carries the database
+	// connection string.
+	private static bool TryIniBool(string text, string key, out bool value)
+	{
+		value = false;
+		foreach (string raw in text.Split('\n'))
+		{
+			string[] kv = IniPair(raw);
+			if (kv == null || !string.Equals(kv[0], key, StringComparison.OrdinalIgnoreCase))
+			{
+				continue;
+			}
+			return bool.TryParse(kv[1], out value);
+		}
+		return false;
+	}
+
+	private static List<string> IniKeysContaining(string text, string fragment)
+	{
+		List<string> found = new List<string>();
+		foreach (string raw in text.Split('\n'))
+		{
+			string[] kv = IniPair(raw);
+			if (kv != null && kv[0].IndexOf(fragment, StringComparison.OrdinalIgnoreCase) >= 0)
+			{
+				found.Add(kv[0] + "=" + kv[1]);
+			}
+		}
+		return found;
+	}
+
+	private static string[] IniPair(string rawLine)
+	{
+		string line = rawLine.Trim();
+		if (line.Length == 0 || line.StartsWith("#") || line.StartsWith(";") || line.StartsWith("["))
+		{
+			return null;
+		}
+		int eq = line.IndexOf('=');
+		if (eq <= 0)
+		{
+			return null;
+		}
+		return new string[] { line.Substring(0, eq).Trim(), line.Substring(eq + 1).Trim() };
 	}
 }

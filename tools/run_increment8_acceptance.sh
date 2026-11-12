@@ -8,9 +8,10 @@
 # per-tool contracts the increment must not break.
 #
 # Nothing here starts a server, opens a client, touches a database or writes outside the
-# reports/Task12/evidence tree and the OS temp directory. The C# side of the verification — gates
-# still off, approval lists still empty, resolvers still identity — belongs to the Release build and
-# tools/post_build_gate_probe.ps1, and is asserted on by cases 13-15 regardless.
+# reports/Task12/evidence tree and the OS temp directory. Since Task 13 Increment 24 the shipped C#
+# side is ARMED with the owner's limited lobby set, and cases 14-15 read that set from
+# tools/approved_activation_set.js and prove it is exactly the authorized one; tools/
+# post_build_gate_probe.ps1 remains the Release-build side of the same verification.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 for suite in \

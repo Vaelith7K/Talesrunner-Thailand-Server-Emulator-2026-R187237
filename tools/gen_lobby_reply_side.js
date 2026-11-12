@@ -13,13 +13,17 @@
  *
  * WHY THIS IS THE OTHER HALF OF THE DECISION
  * ------------------------------------------
- * TX translation is off, so PacketWriter.WriteOP writes the LOGICAL number of the enum member it is
- * handed (AgentServer/LocalCommons.Network/PacketWriter.cs:144 -> Convert.ToInt16 -> Write(short), two
- * bytes). The client's own table reads an incoming number as a RAW key and resolves it to a logical.
- * Those two numbers coincide for only part of the observed replies; for the rest the server is naming
- * the frame with a number R187237 assigns to a different semantic. A candidate TX pair changes exactly
- * the replies whose intent it covers — so the register has to say, per reply, whether the proposed pair
- * touches it at all.
+ * PacketWriter.WriteOP writes the LOGICAL number of the enum member it is handed
+ * (AgentServer/LocalCommons.Network/PacketWriter.cs:144 -> Convert.ToInt16 -> Write(short), two bytes),
+ * and the egress resolver then turns that logical into the raw wire. Until Increment 24 that second
+ * step was the identity for every frame, so the captured numbers are logicals wearing a wire's clothes.
+ * The client's own table reads an incoming number as a RAW key and resolves it to a logical. Those two
+ * numbers coincide for only part of the observed replies; for the rest the server named the frame with a
+ * number R187237 assigns to a different semantic. A TX pair changes exactly the replies whose intent it
+ * covers — so the register has to say, per reply, whether the pair touches it at all, and since
+ * Increment 24 it also has to say whether that pair is LIVE now or still only proposed. The capture is
+ * TX-off history: what it shows on the socket is what the server sent before activation, and
+ * today_tx_outcome is what the same packet does now.
  *
  * AUTHORITIES (read-only, never re-implemented here)
  * --------------------------------------------------
@@ -39,11 +43,12 @@
  * WHAT IT DELIBERATELY DOES NOT DO
  * --------------------------------
  * It never runs the server or the client, opens no socket, sends no packet, reads no payload byte and
- * writes nothing but the TSV it is asked for. The candidate TX set below is a CLAIM UNDER REVIEW, read
- * from the same two pairs the mission brief lists; nothing is activated, no approval list is populated,
- * no gate is opened. It does not decide what the real client does with a number its table does not list:
- * that is a client-side fact no amount of server source can settle, so such rows are reported as
- * UNDECIDED_BY_EVIDENCE rather than guessed either way.
+ * writes nothing but the TSV it is asked for. The TX pairs below are the set the owner authorized in
+ * Increment 24, transcribed into tools/approved_activation_set.js; this tool neither activates nor
+ * widens it — it reads the shipped approval lists and gates through that module and refuses to describe
+ * a tree armed with a set the authorization does not name. It does not decide what the real client does
+ * with a number its table does not list: that is a client-side fact no amount of server source can
+ * settle, so such rows are reported as UNDECIDED_BY_EVIDENCE rather than guessed either way.
  *
  * Usage: node tools/gen_lobby_reply_side.js [outputTsv]
  */
@@ -59,7 +64,6 @@ const CAPTURE = 'reports/Task12/evidence/capture_records.tsv';
 const CLIENT_CSV = 'csv/trgame_unpacked_opcode.csv';
 const MANIFEST = 'AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs';
 const ENUM_CS = 'AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs';
-const TABLE_CS = 'AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs';
 const CONF_CS = 'AgentServer/AgentServer/Conf.cs';
 const REGISTER = 'AgentServer/AgentServer.Structuring.Opcode/LoginPathRegister.cs';
 const WRITER_CS = 'AgentServer/LocalCommons.Network/PacketWriter.cs';
@@ -67,11 +71,14 @@ const PRIOR = 'reports/Task12/Task13/Task13_Increment22_LobbyBurstReplay.tsv';
 
 function read(rel) { return fs.readFileSync(path.join(ROOT, rel), 'utf8').replace(/\r\n/g, '\n'); }
 
-/* ---------- the candidate TX set under review --------------------------------------
- * The two pairs the mission brief's Lobby-blocker table lists for the send direction, keyed by the
- * LOGICAL number the server today writes. Divination 71 -> 914 is excluded because the brief says its
- * chain collides; that exclusion is asserted below rather than assumed, and the register reports it in
- * the header so a reader can see the set is exactly two rows.
+/* ---------- the TX set this register reviews -----------------------------------------
+ * The two pairs the mission brief's Lobby-blocker table listed for the send direction, keyed by the
+ * LOGICAL number the server writes and the wire it must arrive as. Since the owner's Increment 24
+ * authorization these are also the approved TX pairs, so the header states — measured, not assumed —
+ * whether the reviewed set still equals the live one. Divination 71 -> 914 is excluded because the
+ * chain guard refuses it (a raw output that is itself a logical key); that exclusion is asserted below
+ * rather than assumed, and the register reports it in the header so a reader can see the set is two
+ * rows.
  */
 const CANDIDATE_TX = [
   { logical: 815, raw: 377, name: 'eServer_GAME_OPTION_GET_ACK' },
@@ -145,21 +152,31 @@ for (const [name, value] of enumValue) {
   enumNamesAt.get(value).push(name);
 }
 
-/* ---------- shipped dormancy state, read and reported, never written ---------------- */
-const tableSrc = read(TABLE_CS);
-function approvalList(listName) {
-  const m = tableSrc.match(new RegExp(`${listName} = (new List<KeyValuePair<ushort, ushort>>(?:[^;]*));`));
-  if (!m) throw new Error(`no ${listName} declaration found in ${TABLE_CS}`);
-  return [...m[1].matchAll(/KeyValuePair<\s*ushort,\s*ushort\s*>\s*\(\s*(\d+)\s*,\s*(\d+)\s*\)/g)]
-    .map(p => ({ key: Number(p[1]), value: Number(p[2]) }));
+/* ---------- shipped activation state, read and reported, never written -------------- */
+/* tools/approved_activation_set.js is the single transcription of the owner's Increment 24
+ * authorization; parseGate/parseList in it THROW on a missing declaration, so a tree this tool cannot
+ * read is a tree that stops the run rather than a tree silently described wrong. A tree armed with a set
+ * the authorization does not name is refused for the same reason the gates being false used to be: this
+ * register's wire-vs-logical claims are only meaningful against a state somebody approved. */
+const authorization = require('./approved_activation_set.js');
+const shippedState = authorization.readStateIn(ROOT);
+const verdict = authorization.classify(shippedState);
+if (verdict.verdict === 'ARMED_OTHER') {
+  throw new Error(`refusing to describe this tree: ${verdict.summary} — ${verdict.findings.join('; ')}`);
 }
-const liveRxCount = approvalList('ApprovedRxEntries').length;
-const liveTxCount = approvalList('ApprovedTxEntries').length;
-const confSrc = read(CONF_CS);
-const gateRx = (confSrc.match(/public static bool EnableRxTranslation = (\w+);/) || [])[1];
-const gateTx = (confSrc.match(/public static bool EnableTxTranslation = (\w+);/) || [])[1];
-const profile = (confSrc.match(/ClientProfileId = "([^"]+)"/) || [])[1];
-if (gateTx !== 'false') throw new Error(`EnableTxTranslation is ${gateTx}; this register's "wire == logical" basis only holds while it is false`);
+const liveRx = shippedState.rxPairs;
+const liveTx = shippedState.txPairs;
+const gateRx = String(shippedState.rxGate).toLowerCase();
+const gateTx = String(shippedState.txGate).toLowerCase();
+const profile = (read(CONF_CS).match(/ClientProfileId = "([^"]+)"/) || [])[1];
+// logical -> raw for the TX pairs that are live right now, i.e. exactly what the egress resolver does
+// with a number WriteOP was handed. Gate off, or no pair for that logical, means the resolver is the
+// identity for that frame and the wire keeps the logical it was written with.
+const liveTxByLogical = shippedState.txGate
+  ? new Map(liveTx.map(p => [p.key, p.value]))
+  : new Map();
+const liveTxPairText = liveTx.slice().sort((a, b) => a.key - b.key)
+  .map(p => `${p.key}->${p.value}`).join(' ');
 
 /* ---------- emitters: who puts a number on the client wire, anywhere in the product - * A reply opcode is stamped by WriteOP(Opcodes.X). Packet.Send is not the only stamper —
  * AgentServer.Database/DBInit.cs and AgentServer.Holders/ServerSettingHolder.cs stamp client-facing
@@ -256,11 +273,20 @@ for (const list of stampers.values()) {
 }
 
 /* ---------- the shipped register's own descriptors, both directions ---------------- */
-const registerTx = new Map(); // logical -> { raw, name, evidence }
+const registerTx = new Map(); // logical -> { raw, name, evidence, permitted }
 const registerRx = new Map();
+// Permission is not a literal on the descriptor row: LoginPathRegister grants it through one predicate,
+// IsOwnerApproved, whose approved tuples tools/approved_activation_set.js reads. So "is this row
+// permitted" is answered from that set rather than from a string match on the row.
+const permittedTuples = shippedState.permitted;
+const isPermitted = (direction, raw, logical) => permittedTuples.present
+  && (direction === 'Tx' ? permittedTuples.tx : permittedTuples.rx)
+    .some(t => t.raw === raw && t.logical === logical);
 for (const m of read(REGISTER).matchAll(/\b([RT]x)\(\s*(\d+)\s*,\s*(\d+)\s*,\s*"([^"]+)"[^\r\n]*/g)) {
   const ev = (m[0].match(/EvidenceClass\.(\w+)/) || [])[1] || 'UNCLASSIFIED';
-  const rec = { raw: Number(m[2]), logical: Number(m[3]), name: m[4], evidence: ev };
+  const raw = Number(m[2]);
+  const logical = Number(m[3]);
+  const rec = { raw, logical, name: m[4], evidence: ev, permitted: isPermitted(m[1], raw, logical) };
   (m[1] === 'Tx' ? registerTx : registerRx).set(rec.logical, rec);
 }
 
@@ -293,44 +319,59 @@ for (const line of priorLines.slice(1)) {
 /* Reply coverage: the walk predicts a reply for a request it can see; the capture is the record of what
  * actually arrived on the socket. A predicted reply that was never observed is not automatically a missing
  * feature — for each one this names the request that should have caused it and what the dispatcher does
- * with that request TODAY, which is the difference between "not implemented" and "unreachable while the RX
- * gate is off". */
+ * with that request TODAY, which is the difference between "not implemented" and "the request never
+ * reaches a handler". ANSWERED_TODAY is read out of the Increment 22 register's own outcome column, so
+ * this cannot drift from it: an identity answer and an answer that arrived through an approved RX pair
+ * are the same thing for reachability, and since Increment 24 both are live. */
+const ANSWERED_TODAY = new Set(['ANSWERED_TODAY_IDENTITY', 'APPROVED_RX_TODAY']);
 const predictedNums = [...predictedBy.keys()].sort((a, b) => a - b);
 const predictedSeen = predictedNums.filter(n => observed.has(n));
 const predictedMissing = predictedNums.filter(n => !observed.has(n));
 const missingRows = predictedMissing.map(n => {
   const reqs = [...new Set(predictedBy.get(n))].sort((a, b) => a - b);
   const outs = [...new Set(reqs.map(r => priorOutcome.get(r)))].sort();
-  return { n, reqs, outs, reachable: reqs.some(r => priorOutcome.get(r) === 'ANSWERED_TODAY_IDENTITY') };
+  return { n, reqs, outs, reachable: reqs.some(r => ANSWERED_TODAY.has(priorOutcome.get(r))) };
 });
 const missingGated = missingRows.filter(r => !r.reachable);
 const missingMixed = missingRows.filter(r => r.reachable);
 
 /* ---------- rows ------------------------------------------------------------------- */
+function clientReadOf(raw, intent) {
+  const pairs = (byRaw.get(raw) || []).slice().sort((a, b) => a.logical - b.logical);
+  if (!pairs.length) return ['NO_EVIDENCE_FOR_THIS_RAW', 'UNDECIDED_BY_EVIDENCE'];
+  if (pairs.length > 1) {
+    return [`AMBIGUOUS(${pairs.map(e => `${e.raw}->${e.logical}`).join('|')})`, 'CLIENT_READ_AMBIGUOUS'];
+  }
+  return pairs[0].logical === intent
+    ? [`AS_INTENT(${pairs[0].name})`, 'CLIENT_READS_AS_INTENDED']
+    : [`AS_${pairs[0].logical}(${pairs[0].name})`, 'CLIENT_SEMANTIC_COLLISION'];
+}
 const rows = [];
 for (const wire of [...observed.keys()].sort((a, b) => a - b)) {
   const o = observed.get(wire);
   const names = (enumNamesAt.get(wire) || []).slice().sort();
   const intentPairs = (byLogical.get(wire) || []).slice().sort((a, b) => a.raw - b.raw);
-  const readPairs = (byRaw.get(wire) || []).slice().sort((a, b) => a.logical - b.logical);
   const csv = clientName.has(wire) ? clientName.get(wire) : 'NO_CSV_ROW';
-  // What the client's table resolves THIS number to. An identity pair means the client reads the frame
-  // as the semantic the server intended; a pair to another logical means it routes it elsewhere; no pair
-  // at all means this repository's evidence does not say what the client does with it.
-  let clientRead;
-  let todayOutcome;
-  if (!readPairs.length) {
-    clientRead = 'NO_EVIDENCE_FOR_THIS_RAW';
-    todayOutcome = 'UNDECIDED_BY_EVIDENCE';
-  } else if (readPairs.length > 1) {
-    clientRead = `AMBIGUOUS(${readPairs.map(e => `${e.raw}->${e.logical}`).join('|')})`;
-    todayOutcome = 'CLIENT_READ_AMBIGUOUS';
-  } else if (readPairs[0].logical === wire) {
-    clientRead = `AS_INTENT(${readPairs[0].name})`;
-    todayOutcome = 'CLIENT_READS_AS_INTENDED';
-  } else {
-    clientRead = `AS_${readPairs[0].logical}(${readPairs[0].name})`;
-    todayOutcome = 'CLIENT_SEMANTIC_COLLISION';
+  // What the client's table resolves a number to, given the semantic the server meant — read as a
+  // function because the same question has to be asked twice: of the number the capture saw, and of the
+  // number the LIVE resolver would put on the socket today. An identity pair means the client reads the
+  // frame as the server intended; a pair to another logical means it routes it elsewhere; no pair at all
+  // means this repository's evidence does not say what the client does with it.
+  const [clientRead, todayOutcome] = clientReadOf(wire, wire);
+  // The egress decision for THIS frame today: the capture saw the logical written straight onto the wire
+  // (TX was off when this corpus was taken), so the live resolver is asked what it does with that
+  // logical now. Nothing here is assumed about the gate — an off gate and a missing pair are reported
+  // as different bases, because they are different decisions by the owner.
+  const liveRaw = gateTx === 'true' ? liveTxByLogical.get(wire) : undefined;
+  const todayTxBasis = gateTx !== 'true'
+    ? 'TX_GATE_OFF'
+    : (liveRaw === undefined ? 'TX_IDENTITY(no approved pair for this logical)' : `APPROVED_TX(->${liveRaw})`);
+  let todayTxOutcome = 'SENT_AS_OBSERVED_TODAY';
+  let liveRawClientRead = 'NONE';
+  if (liveRaw !== undefined && liveRaw !== wire) {
+    const [read2, outcome2] = clientReadOf(liveRaw, wire);
+    todayTxOutcome = `MOVED_TO_${liveRaw}_${outcome2}`;
+    liveRawClientRead = read2;
   }
   const txBasis = !intentPairs.length
     ? 'NO_PAIR_FOR_THIS_INTENT'
@@ -385,7 +426,14 @@ for (const wire of [...observed.keys()].sort((a, b) => a - b)) {
   if (!stamps.length) reasons.push('NO_EMITTER_IN_TREE');
   if (projects.length && !projects.includes('AgentServer.Packet.Send')) reasons.push('EMITTER_OUTSIDE_PACKET_SEND');
   if (dupRaw || dupLogical) reasons.push('MANIFEST_NOT_BIJECTIVE');
+  // The capture-only hazard code has to speak for itself: the reading in today_client_outcome is what
+  // R187237 made of the number the OLD server sent, and it stays on the record even when the live
+  // resolver no longer sends that number at all.
+  if (todayOutcome === 'CLIENT_SEMANTIC_COLLISION' && liveRaw !== undefined && liveRaw !== wire) {
+    reasons.push('CAPTURED_COLLISION_SUPERSEDED_BY_LIVE_TX');
+  }
   reasons.push(touches ? 'TX_CANDIDATE_TOUCHES' : 'TX_CANDIDATE_DOES_NOT_TOUCH');
+  reasons.push(liveRaw === undefined || liveRaw === wire ? 'LIVE_TX_IDENTITY_TODAY' : 'LIVE_TX_MOVES_THIS_WIRE');
   if (pred.length) reasons.push('PREDICTED_BY_OBSERVED_REQUEST');
   else reasons.push('NOT_PREDICTED_BY_OBSERVED_REQUEST');
   if (reg) reasons.push('REGISTER_TX_DESCRIPTOR');
@@ -407,6 +455,9 @@ for (const wire of [...observed.keys()].sort((a, b) => a - b)) {
     wire_client_expects_for_this_intent: expectedRaw,
     client_read_of_this_raw: clientRead,
     today_client_outcome: todayOutcome,
+    today_tx_basis: todayTxBasis,
+    today_tx_outcome: todayTxOutcome,
+    live_tx_wire_client_read: liveRawClientRead,
     tx_candidate_touches: touches ? `YES(${cand.map(c => `${c.logical}->${c.raw}`).join('|')})` : 'NO',
     after_tx_candidate_outcome: afterTx,
     full_tx_activation_changes_wire: fullTx,
@@ -445,6 +496,21 @@ const unpredFromHandle = rows.filter(r => r.predicted_by_observed_request === 'N
   && r.emission_path === 'PRODUCED_IN_A_HANDLE_METHOD').map(r => r.raw_wire);
 const unpredOutside = rows.filter(r => r.predicted_by_observed_request === 'NONE'
   && r.emission_path !== 'PRODUCED_IN_A_HANDLE_METHOD').map(r => r.raw_wire);
+// The live TX decision, measured rather than asserted: which observed replies does the shipped resolver
+// still put on the socket unchanged, and which ones does an approved pair move? A move is only worth
+// reporting if the number it moves TO is the one the client's own table reads back as this intent, so
+// the three outcome strings are counted separately.
+const movedToday = rows.filter(r => r.today_tx_outcome !== 'SENT_AS_OBSERVED_TODAY');
+const movedAsIntended = movedToday.filter(r => r.today_tx_outcome.endsWith('CLIENT_READS_AS_INTENDED'));
+const movedStillBad = movedToday.filter(r => !r.today_tx_outcome.endsWith('CLIENT_READS_AS_INTENDED'));
+const stillColliding = rows.filter(r => r.today_tx_outcome === 'SENT_AS_OBSERVED_TODAY'
+  && r.today_client_outcome === 'CLIENT_SEMANTIC_COLLISION').map(r => r.raw_wire);
+// Does the set this register was written to review still equal the set the owner authorized? Stated as
+// a measurement so a later widening shows up here instead of quietly making the header wrong.
+const candidateTxIsLive = gateTx === 'true'
+  && authorization.sameSet(liveTx, CANDIDATE_TX.map(c => ({ key: c.logical, value: c.raw })));
+const allDescriptors = [...registerTx.values(), ...registerRx.values()];
+const permittedRows = allDescriptors.filter(d => d.permitted);
 
 const notes = [];
 notes.push('# Task 13 Increment 23 — lobby reply-side register (generated by tools/gen_lobby_reply_side.js; do not hand-edit).');
@@ -454,11 +520,17 @@ notes.push('# capture_rows counts capture ROWS, not packets: three sources overl
 notes.push('# frame, opcodes_seen logs each opcode once), so the number is an occurrence weight for "the server really does send this".');
 notes.push('# rows_with_body_bytes is the subset whose hex_bytes column is non-zero — the capture stores a byte COUNT (0 or 256), never');
 notes.push('# hex text — so a wire with rows_with_body_bytes=0 was seen as an opcode only. distinct_pkt_len is the set of observed lengths.');
-notes.push(`# Shipped runtime state at generation time: profile ${profile}, EnableRxTranslation=${gateRx}, EnableTxTranslation=${gateTx},`);
-notes.push(`# ApprovedRxEntries=${liveRxCount}, ApprovedTxEntries=${liveTxCount}. All four are read, never written, by this tool.`);
-notes.push(`# Why the wire number is the logical number today: WriteOP writes Convert.ToInt16 of what it is given (${WRITER_CS}), two`);
-notes.push('# bytes, and with the TX gate off the resolver is the identity. So "raw_wire" here doubles as "the semantic the server meant"');
-notes.push('# and as "the number the client received"; the two only diverge once a mapping is activated.');
+notes.push(`# Shipped runtime state at generation time: profile ${profile}, Conf.EnableRxTranslation=${gateRx}, Conf.EnableTxTranslation=${gateTx},`);
+notes.push(`# ApprovedRxEntries=${liveRx.length} pair(s), ApprovedTxEntries=${liveTx.length} pair(s) [${liveTxPairText}], all read through`);
+notes.push('# tools/approved_activation_set.js and never written by this tool. The run refuses outright if that module classifies');
+notes.push(`# this tree as ARMED_OTHER, i.e. armed with a set the authorization does not name; this tree reads ${verdict.verdict}.`);
+notes.push('# Why the captured wire number IS the logical number: WriteOP writes Convert.ToInt16 of what it is given '
+  + `(${WRITER_CS}), two`);
+notes.push('# bytes, and the corpus was taken while the TX gate was off, so the resolver was the identity for every frame in it. That');
+notes.push('# makes "raw_wire" here double as "the semantic the server meant" and "the number the client received" FOR THE CAPTURE. The');
+notes.push(`# two diverge wherever an approved TX pair is live: EnableTxTranslation=${gateTx} with ${liveTx.length} approved pair(s), so the`);
+notes.push('# same frame sent today goes out under the pair\'s wire number. today_tx_basis says per row whether an approved pair covers');
+notes.push('# this logical at all, and today_tx_outcome says whether the live resolver moves it and how the client would then read it.');
 notes.push(`# Manifest shape, measured this run: ${manifest.length} entries, ${byRaw.size} distinct raw keys, ${byLogical.size} distinct`);
 notes.push(`# logicals, duplicate raw keys ${dupRaw}, duplicate logicals ${dupLogical} — the table is a bijection over the pairs it holds,`);
 notes.push('# so "raw w -> logical w" is the only way a client reading of w can agree with a server intent of w.');
@@ -470,10 +542,15 @@ notes.push('# table does not list, and only an authorized client-side observatio
 notes.push(`# Accounting: ${identity} identity pair(s) + ${reshuffled} reshuffled intent pair(s) + ${noIntent} intent absent from the table`);
 notes.push(`# = ${total}. Read as the client would: ${readOk} read as intended, ${collision} collide with another semantic,`);
 notes.push(`# ${undecided} undecided by this evidence.`);
-notes.push(`# The TX claim under review is exactly [${CANDIDATE_TX.map(c => `${c.logical}->${c.raw}`).join(', ')}] (Divination`);
+notes.push('# The TX set this register was written to review is exactly '
+  + `[${CANDIDATE_TX.map(c => `${c.logical}->${c.raw}`).join(', ')}] (Divination`);
 notes.push(`# ${EXCLUDED_TX.map(e => `${e.logical}->${e.raw} excluded for its chain collision`).join(', ')}) and it touches ${touched} of the`);
-notes.push(`# ${total} observed replies. full_tx_activation_changes_wire is the other question: activating the whole table would move`);
-notes.push(`# ${fullFixes} of these replies onto the number their own intent maps to; the two-pair set moves ${touched}.`);
+notes.push(`# ${total} observed replies. Measured against the shipped approval lists, that set ${candidateTxIsLive ? 'IS the set now live in the tree' : 'is NOT the set live in the tree'};`);
+notes.push(`# live today it moves ${movedToday.length} of these wires (${movedToday.map(r => `${r.raw_wire}->${r.today_tx_outcome.replace(/^MOVED_TO_/, '')}`).join(', ') || 'none'}), of which`);
+notes.push(`# ${movedAsIntended.length} then land on a number the client's own table reads back as the intent, ${movedStillBad.length} do not, and ${stillColliding.length}`);
+notes.push(`# reply row(s) still go out under a colliding number because no approved pair covers them: ${stillColliding.join(', ') || 'none'}.`);
+notes.push('# full_tx_activation_changes_wire is the other question, and it is still hypothetical: activating the WHOLE table would');
+notes.push(`# move ${fullFixes} of these replies onto the number their own intent maps to. Nothing in this run activates anything.`);
 notes.push(`# emitter_* indexes every WriteOP(Opcodes.X) under AgentServer/: ${writeOpQualified} qualified stamps in ${writeOpTotal}`);
 notes.push('# WriteOP calls. Per-CLASS attribution, because one packet file holds several classes (the Shu and Farm families).');
 notes.push(`# ${outsideSend} observed reply row(s) are stamped outside AgentServer.Packet.Send — AgentServer.Database/DBInit.cs,`);
@@ -484,8 +561,10 @@ notes.push(`# ${shimClasses.size} class(es) in the tree write a CALLER-SUPPLIED 
 notes.push('# PACKED(n)/TX-BYPASS shape), and a frame produced that way carries no Opcodes member to index by. The register reports the');
 notes.push('# missing stamp rather than guessing which shim made it.');
 notes.push('# shipped_register_descriptor joins the LoginPathRegister descriptors (the register declares');
-notes.push(`# ${registerTx.size} Tx and ${registerRx.size} Rx rows, all with activationPermission:false; ${registerRows} of this register's`);
-notes.push(`# ${total} reply rows carry one). LoginPathRegister.cs declares Rx = client->server and Tx = server->client, so a reply row`);
+notes.push(`# ${registerTx.size} Tx and ${registerRx.size} Rx rows. Permission is one predicate over them — IsOwnerApproved — and`);
+notes.push(`# measured against the shipped state it names ${permittedRows.length} of those rows, so the rest still resolve to false;`);
+notes.push(`# ${registerRows} of this register's ${total} reply rows carry a descriptor at all). LoginPathRegister.cs declares`);
+notes.push('# Rx = client->server and Tx = server->client, so a reply row');
 notes.push(`# whose only descriptor is an Rx one is a direction the shipped register has not settled: ${registerRxRows.length ? registerRxRows.join(', ') : 'none'}.`);
 notes.push('# That is the register\'s own documented position, not this tool\'s inference — see the comment above its Rx(14,14) row.');
 notes.push(`# predicted_by_observed_request is the two-way calibration against Increment 22: that register's reply walk predicted`);
@@ -507,19 +586,24 @@ notes.push(`# ${predictedNums.length} distinct reply numbers the request-side wa
 notes.push(`# observed on the socket (${predictedSeen.join(', ')}) and ${predictedMissing.length} never were`);
 notes.push(`# (${predictedMissing.join(', ')}). For ${missingGated.length} of those ${predictedMissing.length}, every request that should have`);
 notes.push('# caused it is one the shipped dispatcher does NOT reach today (IGNORED_TODAY or MISDISPATCH_TODAY in the');
-notes.push(`# Increment 22 register), so the handler exists and is simply unreachable while EnableRxTranslation=${gateRx}: ${missingGated.map(r => `${r.n}<-${r.reqs.join('/')}`).join(', ')}.`);
+notes.push('# Increment 22 register), so the handler exists and the request simply never arrives at it. Reachability there counts both');
+notes.push('# an identity answer and an answer through an approved RX pair, which is what the RX half of this decision changed:');
+notes.push(`# EnableRxTranslation=${gateRx} with ${liveRx.length} approved RX pair(s). The gated-away replies are ${missingGated.map(r => `${r.n}<-${r.reqs.join('/')}`).join(', ') || 'none'}.`);
 notes.push(`# ${missingMixed.length} reply(s) also hang off a request that IS answered today (${missingMixed.map(r => `${r.n}<-${r.reqs.join('/')}`).join(', ') || 'none'}),`);
 notes.push('# so their absence is a capture-coverage or conditional-branch question, not a gate question — this artifact cannot');
 notes.push('# separate those two and says so rather than guessing.');
 notes.push('# Columns: reason_codes vocabulary is WIRE_NOT_AN_OPCODE_VALUE, ENUM_ALIAS_AT_WIRE, IDENTITY, RESHUFFLED,');
 notes.push('# INTENT_NOT_IN_MANIFEST, CLIENT_SEMANTIC_COLLISION, CLIENT_READ_UNDECIDED, CLIENT_READ_AMBIGUOUS, CSV_ROW_ABSENT,');
 notes.push('# CSV_DISAGREES_WITH_SERVER_ENUM, NO_EMITTER_IN_TREE, EMITTER_OUTSIDE_PACKET_SEND, MANIFEST_NOT_BIJECTIVE,');
-notes.push('# TX_CANDIDATE_TOUCHES, TX_CANDIDATE_DOES_NOT_TOUCH, PREDICTED_BY_OBSERVED_REQUEST, NOT_PREDICTED_BY_OBSERVED_REQUEST,');
+notes.push('# TX_CANDIDATE_TOUCHES, TX_CANDIDATE_DOES_NOT_TOUCH, LIVE_TX_MOVES_THIS_WIRE, LIVE_TX_IDENTITY_TODAY,');
+notes.push('# CAPTURED_COLLISION_SUPERSEDED_BY_LIVE_TX, PREDICTED_BY_OBSERVED_REQUEST, NOT_PREDICTED_BY_OBSERVED_REQUEST,');
 notes.push('# REGISTER_TX_DESCRIPTOR, REGISTER_DECLARES_RX_FOR_AN_S_TO_C_WIRE, REGISTER_AGREES. Every one is emitted by the rules above;');
 notes.push('# none is typed per row.');
 notes.push('#');
 notes.push('# This artifact is text-and-capture derived. It proves no Client behaviour; it states what the shipped code sends and what');
-notes.push('# this repository\'s own tables say R187237 would read it as.');
+notes.push('# this repository\'s own tables say R187237 would read it as. The capture half is history: it was taken with both gates off,');
+notes.push('# so a wire in this file is what the server sent THEN, and a reply the live resolver now moves is not evidence that the');
+notes.push('# client ever saw the new number. Only an authorized live session can settle that.');
 
 const out = notes.map(n => n + '\n').join('') + HEADERS.join('\t') + '\n'
   + rows.map(r => HEADERS.map(h => String(r[h])).join('\t')).join('\n') + '\n';
@@ -529,5 +613,7 @@ console.log(`lobby reply side: ${total} observed S->C wires x ${HEADERS.length} 
 console.log(`  server intent: ${identity} identity, ${reshuffled} reshuffled, ${noIntent} not in the manifest table`);
 console.log(`  client reading: ${readOk} as intended, ${collision} semantic collision, ${undecided} undecided by evidence`);
 console.log(`  TX candidate set [${CANDIDATE_TX.map(c => `${c.logical}->${c.raw}`).join(', ')}] touches ${touched}; full-table activation would move ${fullFixes}`);
+console.log(`  TX live today: gate ${gateTx}, ${liveTx.length} approved pair(s), candidate set ${candidateTxIsLive ? 'IS' : 'is NOT'} the live set; ${movedToday.length} wire(s) moved (${movedAsIntended.length} read as intended, ${movedStillBad.length} not), ${stillColliding.length} still colliding (${stillColliding.join(', ') || 'none'})`);
+console.log(`  register: ${permittedRows.length} descriptor row(s) permitted by IsOwnerApproved of ${allDescriptors.length}`);
 console.log(`  emitters: ${noEmitter} with no stamp in tree, ${outsideSend} stamped outside Packet.Send; ${inHandle.length}/${total} produced in a Handle_* method; register descriptors on ${registerRows} rows; ${predicted} predicted by the Increment 22 walk`);
-console.log(`  reply coverage: ${predictedSeen.length}/${predictedNums.length} predicted replies seen on the socket; ${missingGated.length} never seen and gated by the RX switch, ${missingMixed.length} never seen behind an answered request`);
+console.log(`  reply coverage: ${predictedSeen.length}/${predictedNums.length} predicted replies seen on the socket; ${missingGated.length} never seen and sent by a request the dispatcher does not reach today, ${missingMixed.length} never seen behind an answered request`);

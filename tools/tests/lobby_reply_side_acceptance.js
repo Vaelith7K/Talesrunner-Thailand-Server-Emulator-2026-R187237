@@ -19,13 +19,18 @@
 //      in both directions, and the four-way reading classification;
 //   C  the TX claim set equals the shipped register's own Tx descriptors minus the excluded Divination
 //      pair, the candidate touches 0 observed replies, and full-table activation moves exactly the
-//      reshuffled rows and none of the identity rows;
+//      reshuffled rows and none of the identity rows; the live-TX columns are re-derived from the
+//      shipped approval list and gate parsed HERE, not from the authorization module the tool uses, so
+//      a disagreement between the two ways of reading the same two lines is a failure, not a rounding;
 //   D  the producer attribution is re-derived independently and agrees for every row, and the
 //      constructor-stamp defect that this increment fixed stays fixed (a class the tree constructs must
 //      never be attributed to its own constructor);
 //   E  the reply-coverage numbers in the header are recomputed from the Increment 22 artifact and the
-//      capture, and each missing reply is really explained by a request the dispatcher does not reach;
-//   F  the shipped tree is still dormant and the tool only ever writes the path it is handed;
+//      capture, and each missing reply is really explained by a request the dispatcher does not reach —
+//      where "reach" now includes an answer that goes through an approved RX pair, because since the
+//      owner's decision that is the half of the state that changed;
+//   F  the shipped tree is armed with exactly the set the authorization names — nothing more, nothing
+//      else — and the tool only ever writes the path it is handed;
 //   G  the artifact is reproducible byte-for-byte and every cell is derived (no reason code appears
 //      without the rule that emits it, and none the rules require is missing).
 //
@@ -132,6 +137,20 @@ for (const e of entries) {
 	if (!atLogical.has(e.logical)) atLogical.set(e.logical, []);
 	atLogical.get(e.logical).push(e);
 }
+// How R187237's own table reads a number, given the semantic the server meant. Asked twice per row: of
+// the number the capture saw, and of the number the live resolver would put on the socket today. Stated
+// once here so the two questions cannot drift apart inside this suite; still derived from the manifest
+// rather than copied from the tool.
+function readOf(raw, intent) {
+	const pairs = (atRaw.get(raw) || []).slice().sort((a, b) => a.logical - b.logical);
+	if (!pairs.length) return ['NO_EVIDENCE_FOR_THIS_RAW', 'UNDECIDED_BY_EVIDENCE'];
+	if (pairs.length > 1) {
+		return [`AMBIGUOUS(${pairs.map(e => `${e.raw}->${e.logical}`).join('|')})`, 'CLIENT_READ_AMBIGUOUS'];
+	}
+	return pairs[0].logical === intent
+		? [`AS_INTENT(${pairs[0].name})`, 'CLIENT_READS_AS_INTENDED']
+		: [`AS_${pairs[0].logical}(${pairs[0].name})`, 'CLIENT_SEMANTIC_COLLISION'];
+}
 const enumText = read(ENUM_CS);
 const enumOf = new Map();
 for (const m of enumText.matchAll(/^\s*([A-Za-z0-9_]+)\s*=\s*(\d+)\s*,?\s*$/gm)) {
@@ -224,6 +243,37 @@ const gate = n => {
 	const m = new RegExp(`public static bool ${n} = (true|false);`).exec(confText);
 	assert.ok(m, `Conf.cs declares no assignable ${n}`);
 	return m[1];
+};
+// The shipped approval lists, parsed HERE rather than imported. The generator reads the same two lines
+// through tools/approved_activation_set.js; if this suite imported that module too, a bug in its parser
+// would agree with itself and the artifact would pass while describing nothing. An RX entry is stored
+// (raw, logical) and a TX entry (logical, raw) — OpcodeTxResolver treats pair.Key as the logical and
+// pair.Value as the wire number — so the two lists are not read the same way round, and the shape the
+// live TX resolver applies is logical -> raw.
+const approved = (() => {
+	const src = read(TABLE);
+	const take = name => {
+		const at = src.indexOf(`${name} = `);
+		assert.ok(at >= 0, `R187237OpcodeTable.cs declares no ${name}`);
+		const end = src.indexOf(';', at);
+		assert.ok(end > at, `${name} initializer is never terminated`);
+		return [...src.slice(at, end).matchAll(
+			/KeyValuePair<\s*ushort,\s*ushort\s*>\s*\(\s*(\d+)\s*,\s*(\d+)\s*\)/g
+		)].map(m => ({ key: Number(m[1]), value: Number(m[2]) }));
+	};
+	return {
+		rxGate: gate('EnableRxTranslation'),
+		txGate: gate('EnableTxTranslation'),
+		rx: take('ApprovedRxEntries').map(p => ({ raw: p.key, logical: p.value })),
+		tx: take('ApprovedTxEntries').map(p => ({ logical: p.key, raw: p.value })),
+	};
+})();
+// What the shipped TX list itself says about a logical. undefined means the list does not name that
+// logical at all, which is a different fact from "the gate is off" and the artifact keeps them apart.
+const approvedTxRaw = logical => {
+	const hits = approved.tx.filter(p => p.logical === logical).map(p => p.raw);
+	assert.ok(hits.length <= 1, `the shipped TX list maps logical ${logical} to ${hits.join('/')}`);
+	return hits.length ? hits[0] : undefined;
 };
 const priorLines = read(PRIOR).split('\n').filter(l => l && !l.startsWith('#'));
 const priorHead = priorLines[0].split('\t');
@@ -318,12 +368,11 @@ check('B3 client_read_of_this_raw applies the table in the RAW->logical directio
 	let intended = 0, collision = 0, undecided = 0, ambiguous = 0;
 	for (const r of F.rows) {
 		const w = Number(r.raw_wire);
-		const pairs = (atRaw.get(w) || []).slice().sort((a, b) => a.logical - b.logical);
-		let read2, outcome;
-		if (!pairs.length) { read2 = 'NO_EVIDENCE_FOR_THIS_RAW'; outcome = 'UNDECIDED_BY_EVIDENCE'; undecided++; }
-		else if (pairs.length > 1) { read2 = `AMBIGUOUS(${pairs.map(e => `${e.raw}->${e.logical}`).join('|')})`; outcome = 'CLIENT_READ_AMBIGUOUS'; ambiguous++; }
-		else if (pairs[0].logical === w) { read2 = `AS_INTENT(${pairs[0].name})`; outcome = 'CLIENT_READS_AS_INTENDED'; intended++; }
-		else { read2 = `AS_${pairs[0].logical}(${pairs[0].name})`; outcome = 'CLIENT_SEMANTIC_COLLISION'; collision++; }
+		const [read2, outcome] = readOf(w, w);
+		if (!atRaw.get(w)) undecided++;
+		else if (atRaw.get(w).length > 1) ambiguous++;
+		else if (outcome === 'CLIENT_READS_AS_INTENDED') intended++;
+		else collision++;
 		assert.strictEqual(r.client_read_of_this_raw, read2, `client read at ${w}`);
 		assert.strictEqual(r.today_client_outcome, outcome, `outcome at ${w}`);
 	}
@@ -349,7 +398,7 @@ check('C1 the candidate TX set is the register\'s non-identity Tx claims minus t
 	const claims = [...declaredTx.entries()].filter(([, d]) => d.raw !== d.logical).map(([l]) => l).sort((a, b) => a - b);
 	assert.ok(claims.includes(71), 'the register must still carry the Divination Tx claim that the brief excludes');
 	const want = claims.filter(l => l !== 71);
-	const note = /claim under review is exactly \[([^\]]+)\]/.exec(F.notes.join('\n'));
+	const note = /review is exactly \[([^\]]+)\]/.exec(F.notes.join('\n'));
 	assert.ok(note, 'the header must state the claim set it evaluated');
 	assert.deepStrictEqual(note[1].split(',').map(s => Number(s.split('->')[0])).sort((a, b) => a - b), want,
 		'header claim set differs from the register\'s own Tx descriptors');
@@ -373,7 +422,62 @@ check('C2 full-table activation moves the reshuffled rows and leaves the identit
 	measure(`C: full-table activation would move ${moved} replies, ${already} already correct, ${none} with no target`);
 	assert.strictEqual(already, F.rows.filter(r => r.tx_basis === 'IDENTITY').length);
 });
-check('C3 shipped_register_descriptor reports the register\'s own row for that intent', () => {
+check('C3 today_tx_* re-derived from the shipped gate and TX list with this suite\'s own parser', () => {
+	let moved = 0, identity = 0, covered = 0;
+	for (const r of F.rows) {
+		const w = Number(r.raw_wire);
+		const liveRaw = approved.txGate === 'true' ? approvedTxRaw(w) : undefined;
+		if (liveRaw !== undefined) covered++;
+		const wantBasis = approved.txGate !== 'true'
+			? 'TX_GATE_OFF'
+			: (liveRaw === undefined ? 'TX_IDENTITY(no approved pair for this logical)' : `APPROVED_TX(->${liveRaw})`);
+		let wantOutcome = 'SENT_AS_OBSERVED_TODAY', wantRead = 'NONE';
+		if (liveRaw !== undefined && liveRaw !== w) {
+			wantOutcome = `MOVED_TO_${liveRaw}_${readOf(liveRaw, w)[1]}`;
+			wantRead = readOf(liveRaw, w)[0];
+			moved++;
+		} else identity++;
+		assert.strictEqual(r.today_tx_basis, wantBasis, `today_tx_basis at ${w}`);
+		assert.strictEqual(r.today_tx_outcome, wantOutcome, `today_tx_outcome at ${w}`);
+		assert.strictEqual(r.live_tx_wire_client_read, wantRead, `live client read at ${w}`);
+		const codes = r.reason_codes.split('|');
+		assert.strictEqual(codes.includes('LIVE_TX_MOVES_THIS_WIRE'), liveRaw !== undefined && liveRaw !== w,
+			`LIVE_TX_MOVES_THIS_WIRE at ${w}`);
+		assert.strictEqual(codes.includes('LIVE_TX_IDENTITY_TODAY'), liveRaw === undefined || liveRaw === w,
+			`LIVE_TX_IDENTITY_TODAY at ${w}`);
+		assert.strictEqual(codes.includes('CAPTURED_COLLISION_SUPERSEDED_BY_LIVE_TX'),
+			r.today_client_outcome === 'CLIENT_SEMANTIC_COLLISION' && liveRaw !== undefined && liveRaw !== w,
+			`superseded code at ${w}`);
+	}
+	// A row the live resolver leaves alone keeps whatever hazard the capture recorded; a collision that
+	// survives today is the finding the owner's TX decision has NOT closed, so it must be listed.
+	const unresolved = F.rows.filter(r => r.today_tx_outcome === 'SENT_AS_OBSERVED_TODAY'
+		&& r.today_client_outcome === 'CLIENT_SEMANTIC_COLLISION').map(r => Number(r.raw_wire)).sort((a, b) => a - b);
+	measure(`C: live TX gate ${approved.txGate} with ${approved.tx.length} pair(s); ${covered} logical(s) covered, ${moved} wire(s) moved, ${identity} left as sent, ${unresolved.length} collision(s) no approved pair covers (${unresolved.join(',') || 'none'})`);
+	const note = F.notes.join('\n');
+	for (const n of [approved.tx.length, moved, unresolved.length]) {
+		assert.ok(note.includes(String(n)), `header does not state live-TX count ${n}`);
+	}
+	for (const w of unresolved) assert.ok(note.includes(String(w)), `header does not name unresolved collision ${w}`);
+});
+check('C4 the candidate TX set this register reviews IS the set the shipped list carries, and the excluded pair is not', () => {
+	const candidate = new Map();
+	const m = /written to review is exactly \[([^\]]+)\]/.exec(F.notes.join('\n'));
+	assert.ok(m, 'the header states no claim set');
+	for (const part of m[1].split(',')) {
+		const mm = /^\s*(\d+)->(\d+)\s*$/.exec(part);
+		assert.ok(mm, `claim part "${part}" is not a logical->raw pair`);
+		candidate.set(Number(mm[1]), Number(mm[2]));
+	}
+	assert.ok(candidate.size, 'the header states no claim set');
+	const live = new Map(approved.tx.map(p => [p.logical, p.raw]));
+	assert.deepStrictEqual([...candidate.entries()].sort(), [...live.entries()].sort(),
+		'the set under review and the set the shipped resolver applies are different populations');
+	assert.ok(!live.has(71) || live.get(71) !== 914, 'the excluded Divination TX pair is in the shipped list');
+	assert.strictEqual(approved.txGate, 'true',
+		'the TX gate is off, so the header may not describe an approved pair as live');
+});
+check('C5 shipped_register_descriptor reports the register\'s own row, and the header counts the permitted rows from IsOwnerApproved', () => {
 	const withDesc = F.rows.filter(r => r.shipped_register_descriptor !== 'ABSENT');
 	for (const r of withDesc) {
 		const w = Number(r.raw_wire);
@@ -384,6 +488,56 @@ check('C3 shipped_register_descriptor reports the register\'s own row for that i
 	const rxRows = withDesc.filter(r => hasCode(r, 'REGISTER_DECLARES_RX_FOR_AN_S_TO_C_WIRE'));
 	measure(`C: ${withDesc.length} reply rows carry a shipped descriptor, ${rxRows.length} of them declared as Rx: ${rxRows.map(r => r.raw_wire).join(',') || 'none'}`);
 	for (const r of rxRows) assert.ok(!declaredTx.has(Number(r.raw_wire)) && declaredRx.has(Number(r.raw_wire)), 'Rx code without an Rx-only descriptor');
+	// Permission is not a flag anyone can read off a name: LoginPathRegister.cs answers it with one
+	// predicate over literal tuples, so the granted set is re-derived here by brace-matching that method
+	// and split on the ProtocolDirection.Rx branch — the same shape the descriptor rows were built with.
+	const perm = (() => {
+		const at = registerText.indexOf('private static bool IsOwnerApproved(');
+		assert.ok(at >= 0, 'the register has no IsOwnerApproved predicate, so permission is not readable as data');
+		const bodyStart = registerText.indexOf('{', at);
+		let depth = 0, end = -1;
+		for (let i = bodyStart; i < registerText.length; i++) {
+			if (registerText[i] === '{') depth++;
+			else if (registerText[i] === '}') { depth--; if (depth === 0) { end = i; break; } }
+		}
+		assert.ok(end > 0, 'IsOwnerApproved is never closed');
+		const body = registerText.slice(bodyStart, end);
+		const rxTest = body.indexOf('ProtocolDirection.Rx');
+		assert.ok(rxTest >= 0, 'IsOwnerApproved has no Rx branch, so the two directions are not separable');
+		const rxOpen = body.indexOf('{', rxTest);
+		let rxDepth = 0, rxEnd = -1;
+		for (let i = rxOpen; i < body.length; i++) {
+			if (body[i] === '{') rxDepth++;
+			else if (body[i] === '}') { rxDepth--; if (rxDepth === 0) { rxEnd = i; break; } }
+		}
+		assert.ok(rxEnd > 0, 'the Rx branch of IsOwnerApproved is never closed');
+		const tuples = t => [...t.matchAll(/raw\s*==\s*(\d+)\s*&&\s*logical\s*==\s*(\d+)/g)]
+			.map(m => ({ raw: Number(m[1]), logical: Number(m[2]) }));
+		return { rx: tuples(body.slice(rxOpen, rxEnd)), tx: tuples(body.slice(rxEnd + 1)) };
+	})();
+	// the tuples are in the register's (raw, logical) order, so the TX ones name a wire and a logical and
+	// must match the shipped approval list read the other way round
+	assert.deepStrictEqual(perm.rx.slice().sort((a, b) => a.raw - b.raw),
+		approved.rx.slice().sort((a, b) => a.raw - b.raw),
+		'IsOwnerApproved\'s RX tuples and the shipped RX approval list are different sets');
+	assert.deepStrictEqual(perm.tx.slice().sort((a, b) => a.raw - b.raw),
+		approved.tx.slice().sort((a, b) => a.raw - b.raw).map(p => ({ raw: p.raw, logical: p.logical })),
+		'IsOwnerApproved\'s TX tuples and the shipped TX approval list are different sets');
+	const permittedCount = [...declaredTx.values(), ...declaredRx.values()]
+		.filter(d => perm.rx.some(p => p.raw === d.raw && p.logical === d.logical)
+			|| perm.tx.some(p => p.raw === d.raw && p.logical === d.logical)).length;
+	const allDesc = F.notes.join('\n').match(/it names (\d+) of those rows/);
+	assert.ok(allDesc, 'the header must state how many register rows the permission predicate names');
+	assert.strictEqual(Number(allDesc[1]), permittedCount,
+		`header says ${allDesc[1]} descriptor rows are permitted, the predicate names ${permittedCount}`);
+	const txClaims = [...declaredTx.values()].filter(d => d.raw !== d.logical);
+	for (const d of txClaims) {
+		if (d.raw === 914 && d.logical === 71) {
+			assert.ok(!perm.tx.some(p => p.raw === d.raw && p.logical === d.logical),
+				'the excluded Divination TX claim carries permission');
+		}
+	}
+	measure(`C: permission names ${perm.rx.length}rx/${perm.tx.length}tx tuples = the shipped lists, ${permittedCount} of ${declaredTx.size + declaredRx.size} descriptor rows`);
 });
 
 check('D1 emission_path, producer_sites and producer_files re-derived independently', () => {
@@ -447,19 +601,43 @@ check('E1 reply coverage: predicted vs observed, recomputed from the Increment 2
 	}
 	const seen = [...predicted.keys()].filter(n => sentByWire.has(n)).sort((a, b) => a - b);
 	const missing = [...predicted.keys()].filter(n => !sentByWire.has(n)).sort((a, b) => a - b);
-	const gated = missing.filter(n => predicted.get(n).every(r => /IGNORED_TODAY|MISDISPATCH_TODAY/.test(prior.get(r).outcome)));
-	const answered = missing.filter(n => predicted.get(n).some(r => /ANSWERED/.test(prior.get(r).outcome)));
+	// "Does the dispatcher reach this request today?" is the one question Increment 24 changed the
+	// answer to, so the set is spelled out rather than pattern-matched: an identity answer and an answer
+	// that goes through an approved RX pair both put the frame in front of a real handler, and anything
+	// else in the vocabulary means the request never arrives. A new outcome class has to be decided here,
+	// not absorbed by whichever regex happens to be nearest.
+	const REACHED = new Set(['ANSWERED_TODAY_IDENTITY', 'APPROVED_RX_TODAY']);
+	const unseen = new Set(['IGNORED_TODAY', 'MISDISPATCH_TODAY']);
+	const vocabulary = new Set([...prior.values()].map(p => p.outcome));
+	for (const o of vocabulary) {
+		assert.ok(REACHED.has(o) || unseen.has(o),
+			`the Increment 22 register now reports outcome ${o}, which this suite has no rule for`);
+	}
+	const gated = missing.filter(n => predicted.get(n).every(r => unseen.has(prior.get(r).outcome)));
+	const answered = missing.filter(n => predicted.get(n).some(r => REACHED.has(prior.get(r).outcome)));
 	measure(`E: ${predicted.size} predicted replies, ${seen.length} seen (${seen.join(',')}), ${missing.length} never seen; ${gated.length} unreachable today, ${answered.length} behind an answered request`);
 	assert.strictEqual(predicted.size, 13, 'the request-side walk predicts 13 distinct replies for the observed burst');
 	assert.deepStrictEqual(seen, [9, 16, 18, 557]);
 	assert.deepStrictEqual(missing, [3, 318, 815, 1287, 1377, 1555, 1746, 1816, 1960]);
-	assert.strictEqual(gated.length, 8, '8 missing replies come only from requests the dispatcher does not reach today');
-	assert.strictEqual(answered.length, 1);
+	assert.strictEqual(gated.length, 2, 'after RX activation only two replies come solely from unreachable requests');
+	assert.strictEqual(answered.length, 7);
+	assert.deepStrictEqual(gated.slice().sort((a, b) => a - b), [1377, 1816]);
 	// the header must state these, not a stale copy of them
 	const note = F.notes.join('\n');
 	for (const n of [predicted.size, seen.length, missing.length, gated.length, answered.length]) {
 		assert.ok(note.includes(String(n)), `header does not state ${n}`);
 	}
+	for (const n of gated) {
+		const reqs = [...new Set(predicted.get(n))].sort((a, b) => a - b);
+		for (const r of reqs) {
+			assert.ok(note.includes(`${n}<-${r}`), `header does not name the gated reply ${n}<-${r}`);
+		}
+	}
+	// and the reachability basis the header claims must be the state the tree is actually in
+	assert.ok(/EnableRxTranslation=true/.test(note), 'header must report the RX gate it read');
+	assert.ok(/([0-9]+) approved RX pair\(s\)/.exec(note), 'header must state how many RX pairs are live');
+	assert.strictEqual(Number(/([0-9]+) approved RX pair\(s\)/.exec(note)[1]), approved.rx.length,
+		'header RX pair count differs from the shipped approval list');
 });
 check('E2 predicted_by_observed_request is the same join read from the reply side', () => {
 	const byReply = new Map();
@@ -478,16 +656,36 @@ check('E2 predicted_by_observed_request is the same join read from the reply sid
 	}
 });
 
-check('F1 the shipped tree is still dormant', () => {
-	assert.strictEqual(gate('EnableRxTranslation'), 'false', 'RX gate must be off for wire==logical to hold');
-	assert.strictEqual(gate('EnableTxTranslation'), 'false', 'TX gate must be off');
-	const lists = [...read(TABLE).matchAll(/Approved(Rx|Tx)Entries = (new List<KeyValuePair<ushort, ushort>>(?:[^;]*));/g)];
-	assert.strictEqual(lists.length, 2, 'both approval list declarations must be present');
-	for (const m of lists) {
-		const pairs = [...m[2].matchAll(/KeyValuePair<\s*ushort,\s*ushort\s*>\s*\(\s*(\d+)\s*,\s*(\d+)\s*\)/g)];
-		assert.strictEqual(pairs.length, 0, `Approved${m[1]}Entries is populated`);
+check('F1 the shipped tree is armed with exactly the authorized set, and this register is stale otherwise', () => {
+	// This used to be a dormancy pin. The owner's Increment 24 decision changed the state the tool
+	// describes, so the pin has to move with it — but not loosen: what makes a reply-side register
+	// trustworthy is no longer "nothing is translated", it is "the translation that is on is the set the
+	// authorization names, and nothing else has crept in". Anything else makes every wire-level claim in
+	// this artifact a statement about a tree nobody approved.
+	const AUTH = require('../approved_activation_set.js');
+	// Both sides describe the same two shipped lists. The authorization module keeps each entry in its
+	// resolver's own order (RX key = raw, TX key = logical) and this parser keeps the numbers under the
+	// names the resolvers use, so the normaliser is per direction — a shared one would silently compare
+	// TX 1555->71 against the excluded Divination 71->914 and call the collision agreement.
+	const srx = p => `${p.raw ?? p.key}->${p.logical ?? p.value}`;
+	const stx = p => `${p.logical ?? p.key}->${p.raw ?? p.value}`;
+	assert.strictEqual(approved.rxGate, 'true', 'the RX gate must be on, or today_rx_basis is identity for every row');
+	assert.strictEqual(approved.txGate, 'true', 'the TX gate must be on, or today_tx_basis is TX_GATE_OFF for every row');
+	assert.deepStrictEqual(approved.rx.map(srx).sort(), AUTH.APPROVED_RX.map(srx).sort(),
+		'shipped ApprovedRxEntries differs from the authorized RX set');
+	assert.deepStrictEqual(approved.tx.map(stx).sort(), AUTH.APPROVED_TX.map(stx).sort(),
+		'shipped ApprovedTxEntries differs from the authorized TX set');
+	for (const p of AUTH.EXCLUDED_RX) {
+		assert.ok(!approved.rx.some(q => srx(q) === srx(p)), `the excluded RX mapping ${srx(p)} is in a shipped approval list`);
+	}
+	for (const p of AUTH.EXCLUDED_TX) {
+		assert.ok(!approved.tx.some(q => stx(q) === stx(p)), `the excluded TX mapping ${stx(p)} is in a shipped approval list`);
 	}
 	assert.ok(/ClientProfileId\s*=\s*"R187237"/.test(confText), 'profile must still be R187237');
+	const verdict = AUTH.classify(AUTH.readStateIn(AUTH.ROOT));
+	assert.strictEqual(verdict.verdict, 'ARMED_APPROVED',
+		`the register describes a tree classified ${verdict.verdict}: ${verdict.findings.join('; ')}`);
+	measure(`F: shipped state ${verdict.verdict} rx=${approved.rx.length} tx=${approved.tx.length} gates=${approved.rxGate}/${approved.txGate}`);
 });
 check('F2 the tool writes only the path it is handed', () => {
 	const out = fs.readFileSync(REPLY, 'utf8').replace(/\r\n/g, '\n');
@@ -531,18 +729,43 @@ check('G2 every reason code is one the declared vocabulary produces, and each ru
 		assert.strictEqual(codes.includes('NO_EMITTER_IN_TREE'), r.emitter_classes === 'NONE', `no-emitter at ${w}`);
 		assert.strictEqual(codes.includes('TX_CANDIDATE_TOUCHES'), r.tx_candidate_touches !== 'NO', `touch at ${w}`);
 		assert.strictEqual(codes.includes('TX_CANDIDATE_DOES_NOT_TOUCH'), r.tx_candidate_touches === 'NO', `no-touch at ${w}`);
+		// the live-egress question has exactly one answer per row, and it is not the candidate question
+		assert.strictEqual(codes.includes('LIVE_TX_MOVES_THIS_WIRE') !== codes.includes('LIVE_TX_IDENTITY_TODAY'), true,
+			`live TX codes are not exclusive at ${w}`);
+		assert.strictEqual(codes.includes('LIVE_TX_MOVES_THIS_WIRE'), r.today_tx_outcome !== 'SENT_AS_OBSERVED_TODAY',
+			`live TX code without a moved wire at ${w}`);
 	}
 	measure(`G: ${seen.size} distinct reason codes emitted, vocabulary ${allowed.size}`);
 });
-check('G3 the header states the dormancy it read, not a constant', () => {
+check('G3 the header states the armed state it read, not a constant', () => {
 	const note = F.notes.join('\n');
-	assert.ok(note.includes('EnableRxTranslation=false'), 'header must report the RX gate as read');
-	assert.ok(note.includes('EnableTxTranslation=false'), 'header must report the TX gate as read');
-	assert.ok(/ApprovedTxEntries=0/.test(note), 'header must report the empty TX approval list');
+	// A dormancy-era header would still print and still be false: the strings below are the ones that
+	// could only have come from reading Conf.cs and the two approval lists in this tree.
 	assert.ok(/profile R187237/.test(note), 'header must report the profile');
+	assert.ok(/Conf\.EnableRxTranslation=true/.test(note), 'header must report the RX gate as read');
+	assert.ok(/Conf\.EnableTxTranslation=true/.test(note), 'header must report the TX gate as read');
+	const rxCount = /ApprovedRxEntries=(\d+) pair\(s\)/.exec(note);
+	const txCount = /ApprovedTxEntries=(\d+) pair\(s\)/.exec(note);
+	assert.ok(rxCount && txCount, 'header must report both approval lists as counts, not as empty');
+	assert.strictEqual(Number(rxCount[1]), approved.rx.length, 'header RX count differs from the shipped list');
+	assert.strictEqual(Number(txCount[1]), approved.tx.length, 'header TX count differs from the shipped list');
+	const listed = [...note.matchAll(/KeyValuePair/g)].length;
+	assert.strictEqual(listed, 0, 'header must quote the state, not the C# initializer it came from');
+	assert.ok(/read through[\s\n#]*tools\/approved_activation_set\.js/.test(note),
+		'header must name the single authority it read the state from');
+	assert.ok(/ARMED_OTHER/.test(note) && /ARMED_APPROVED/.test(note),
+		'header must state that the tool refuses a tree the authorization does not name');
+	// This register reviews the TX half, so the TX pairs have to be named literally; the RX half is only
+	// quoted as a count here, and the Increment 22 register is where the RX pairs are enumerated.
+	for (const p of approved.tx) {
+		assert.ok(note.includes(`${p.logical}->${p.raw}`), `header does not name the live TX pair ${p.logical}->${p.raw}`);
+	}
 });
-check('G4 column set is the 26 declared and no cell is empty', () => {
-	assert.strictEqual(F.head.length, 26, `expected 26 columns, got ${F.head.length}`);
+check('G4 column set is the 29 declared and no cell is empty', () => {
+	assert.strictEqual(F.head.length, 29, `expected 29 columns, got ${F.head.length}`);
+	assert.deepStrictEqual(F.head.slice(12, 17),
+		['client_read_of_this_raw', 'today_client_outcome', 'today_tx_basis', 'today_tx_outcome', 'live_tx_wire_client_read'],
+		'the capture reading and the live egress reading must sit side by side, in that order');
 	assert.deepStrictEqual(F.head, C.head, 'committed and fresh headers differ');
 	for (const r of F.rows) for (const h of F.head) {
 		assert.ok(r[h] !== undefined && r[h] !== '', `empty cell at ${r.raw_wire}/${h}`);
@@ -550,9 +773,20 @@ check('G4 column set is the 26 declared and no cell is empty', () => {
 });
 check('G5 the generator runs without a stray stderr line and reports its own counts', () => {
 	const lines = run.trim().split('\n');
-	assert.ok(/^lobby reply side: 23 observed S->C wires x 26 columns/.test(lines[0]), lines[0]);
+	assert.ok(/^lobby reply side: 23 observed S->C wires x 29 columns/.test(lines[0]), lines[0]);
 	assert.ok(lines.some(l => /reply coverage: 4\/13 predicted replies seen/.test(l)), 'console must state coverage');
 	assert.ok(lines.some(l => /TX candidate set \[815->377, 1555->71\] touches 0/.test(l)), 'console must state the touch count');
+	const live = /TX live today: gate (\w+), (\d+) approved pair\(s\), candidate set (IS|is NOT) the live set; (\d+) wire\(s\) moved/.exec(
+		lines.join('\n'));
+	assert.ok(live, 'console must state what the LIVE resolver does, not only what the candidate would');
+	assert.strictEqual(live[1], approved.txGate, 'console TX gate differs from Conf.cs');
+	assert.strictEqual(Number(live[2]), approved.tx.length, 'console approved-pair count differs from the shipped list');
+	assert.strictEqual(live[3], 'IS', 'the set under review is no longer the set in the tree');
+	measure(`G: console ${live[1]} gate, ${live[2]} pair(s), ${live[4]} moved`);
+	const perm = /register: (\d+) descriptor row\(s\) permitted by IsOwnerApproved of (\d+)/.exec(lines.join('\n'));
+	assert.ok(perm, 'console must state how many register rows the permission predicate names');
+	assert.strictEqual(Number(perm[2]), declaredTx.size + declaredRx.size,
+		`console counts ${perm[2]} descriptor rows, the register declares ${declaredTx.size + declaredRx.size}`);
 });
 
 assert.strictEqual(sha(TABLE), tableHashBefore, 'R187237OpcodeTable.cs moved during the run');

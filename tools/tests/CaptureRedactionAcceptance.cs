@@ -3,19 +3,22 @@
 // Compiles and runs the REAL shipped instrument (ProtocolDump), the REAL redaction policy, the REAL
 // RX/TX resolvers and the REAL Conf defaults in a temp working directory, and asserts on the files
 // the instrument writes. Every payload in here is SYNTHETIC: no client is started, no server is
-// started, no login is attempted, no real capture is read or produced and no translation gate is
-// opened. The synthetic credential bytes below exist only to prove they cannot reach a log.
+// started, no login is attempted and no real capture is read or produced. This suite opens nothing
+// itself; since Task 13 Increment 24 the shipped tree it compiles is already armed with the owner's
+// authorized set, and section D2 is what shows the withheld decision does not depend on that. The
+// synthetic credential bytes below exist only to prove they cannot reach a log.
 //
 // Sections:
 //   A sensitive RX rows withhold the body, keep metadata (spec B5 sensitive 1/5, rules 1-4)
 //   B sensitive TX rows withhold the body (spec B5 sensitive 2, rule 2)
 //   C no opt-in reopens the window: full body / verbose marker / raised cap / unhandled (rules 6-8)
 //   D classification cannot be escaped: name-table miss, remap on either basis, unnamed frame (rule 9)
+//   D2 redaction is independent of the armed translation state: both mapping states, every member
 //   E non-sensitive diagnostics are unchanged (spec B5 non-sensitive set)
 //   F secret scan: account, password, key material, token absent from every sink
 //   G policy unit checks (enum-derived set, both bases, truth tables, marker shape)
 //   H source-level sink scan of the login log paths (spec B2/B4)
-//   I schema v4 + 9I provenance fields + dormancy (spec B7)
+//   I schema v4 + 9I provenance fields + the authorized activation boundary (spec B7)
 //
 // Usage: bash tools/run_increment9j_acceptance.sh   (from the project root)
 using System;
@@ -652,6 +655,78 @@ namespace TrthTools
 		}
 
 		// --------------------------------------------------------------------------------------
+		// D2. the withheld decision does not depend on the armed translation state
+		// --------------------------------------------------------------------------------------
+		private static void SectionRedactionUnderTranslation()
+		{
+			Console.WriteLine();
+			Console.WriteLine("--- D2. with the Increment 24 gates open, redaction still fires in both mapping states ---");
+
+			ResetConf();
+			CaptureDir("d2_both_states");
+			OpcodeRxResolver prodRx = OpcodeRxResolver.FromManifest(true);
+			OpcodeTxResolver prodTx = OpcodeTxResolver.FromManifest(true);
+			string conn = ProtocolDump.NewConnectionId();
+			List<ushort> withheld = CaptureRedactionPolicy.SensitiveOpcodes.OrderBy(v => v).ToList();
+
+			// The capture layer now sees the shipped, authorized translations, so "redaction still works"
+			// can no longer be shown on a dormant tree only. Each credential-bearing opcode is recorded
+			// twice per direction: once with the answer the shipped resolver really gives for it, and once
+			// with a translation asserted on the row. The withheld decision must not move between them.
+			foreach (ushort op in withheld)
+			{
+				bool rxUsed;
+				ushort logical = prodRx.Resolve(op, out rxUsed);
+				ProtocolDump.Rx(op, logical, CredentialBody(op, (byte)op), true, TestIp, conn, rxUsed);
+				ProtocolDump.Rx(op, logical, CredentialBody(op, (byte)op), true, TestIp, conn, true);
+				bool txUsed;
+				ushort wire = prodTx.Resolve(op, out txUsed);
+				ProtocolDump.Tx(op, wire, CredentialBody(op, (byte)(op + 40)), true, conn, txUsed);
+				ProtocolDump.Tx(op, wire, CredentialBody(op, (byte)(op + 40)), true, conn, true);
+			}
+
+			string[] rows = Rows(DumpPath());
+			Check(rows.Length == withheld.Count * 4 + 1,
+				"every credential-bearing opcode was recorded in both mapping states, RX and TX",
+				"rows=" + (rows.Length - 1) + " expected=" + (withheld.Count * 4));
+			bool allWithheld = true;
+			HashSet<string> states = new HashSet<string>();
+			foreach (string line in rows.Skip(1))
+			{
+				string[] c = line.Split('\t');
+				if (c.Length != 21 || c[C_REDACTED] != "yes" || c[C_CAP_LEN] != "0"
+					|| c[C_HEX] != CaptureRedactionPolicy.RedactedBodyMarker)
+				{
+					allWithheld = false;
+					continue;
+				}
+				states.Add(c[C_MAP]);
+			}
+			Check(allWithheld,
+				"redaction fires on every one of those rows — redacted=yes, cap_len=0 and the hex cell is the marker — whatever mapping_applied says");
+			Check(states.Contains("no") && states.Contains("yes") && states.Count == 2,
+				"the two mapping states really were both recorded, so the check above is not one state in disguise",
+				string.Join(",", states.OrderBy(s => s, StringComparer.Ordinal)));
+
+			List<string> leaks = new List<string>();
+			string sinks = SinkText();
+			foreach (string secret in new[] { SecretAccount, SecretPassword, SecretKeyMaterial, SecretSessionToken })
+			{
+				leaks.AddRange(SecretForms(secret).Where(form => Has(sinks, form)));
+			}
+			ReportViolations("no account, password, key material or session token reaches any sink while the gates are open and translations are being asserted", leaks);
+
+			// Why the states above come out the way they do: the owner's six pairs sit entirely outside the
+			// audited credential set, so activation moves no login frame into or out of redaction. Read
+			// from the flags, this stops being true the moment a future authorization names one.
+			Check(withheld.All(op => !AuthorizationArgs.ContainsKey(AuthorizationArgs.ApprovedRx, op)
+					&& !AuthorizationArgs.ContainsKey(AuthorizationArgs.ApprovedTx, op))
+				&& AuthorizationArgs.ApprovedRx.Concat(AuthorizationArgs.ApprovedTx)
+					.All(p => !CaptureRedactionPolicy.IsSensitive(p.Key, p.Value)),
+				"the authorized pairs name no credential-bearing opcode, and no authorized pair is itself withheld by the policy");
+		}
+
+		// --------------------------------------------------------------------------------------
 		// E. non-sensitive diagnostics are unchanged
 		// --------------------------------------------------------------------------------------
 		private static void SectionNonSensitiveUnchanged()
@@ -1190,7 +1265,7 @@ namespace TrthTools
 		}
 
 		// --------------------------------------------------------------------------------------
-		// I. schema v4, 9I fields, dormancy
+		// I. schema v4, 9I fields, the authorized activation boundary
 		// --------------------------------------------------------------------------------------
 		private static void SectionSchemaAndDormancy()
 		{
@@ -1218,17 +1293,30 @@ namespace TrthTools
 				&& rec[C_REDACTED] == "no",
 				"a recorded row still carries the full 9I provenance triple");
 
-			// Dormancy: the redaction increment is a logging change only.
-			Check(Conf.EnableRxTranslation == false && Conf.EnableTxTranslation == false,
-				"EnableRxTranslation / EnableTxTranslation are still false",
+			// The activation state is Increment 24's, not 9J's: the redaction work is a logging change
+			// only, so what this suite insists on is that the shipped state is still EXACTLY the
+			// authorized one — gates as the authorization sets them, the approval lists equal to the
+			// authorized pairs, and descriptor permission on the authorized rows and no others. "All
+			// empty and off" was the dormant tree's shape and would now pass a widened set.
+			Check(Conf.EnableRxTranslation == AuthorizationArgs.RxGate
+				&& Conf.EnableTxTranslation == AuthorizationArgs.TxGate
+				&& AuthorizationArgs.RxGate && AuthorizationArgs.TxGate,
+				"EnableRxTranslation / EnableTxTranslation are ON, as the authorization sets them",
 				"rx=" + Conf.EnableRxTranslation + " tx=" + Conf.EnableTxTranslation);
 			Check(Conf.ProtocolCaptureFullBody == false, "ProtocolCaptureFullBody is still off by default");
 			Check(Conf.ProtocolCaptureMaxBytes == 65536, "the capture cap default is unchanged at 65536");
-			Check(R187237OpcodeTable.ApprovedRxEntries.Count == 0 && R187237OpcodeTable.ApprovedTxEntries.Count == 0,
-				"no RX or TX entry was approved while fixing the logging defect");
-			Check(LoginPathRegister.All.Count == 28 && LoginPathRegister.All.All(d => !d.ActivationPermission),
-				"the register still holds 28 descriptors with 0 activation permissions",
-				"count=" + LoginPathRegister.All.Count);
+			Check(AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedRxEntries, AuthorizationArgs.ApprovedRx)
+				&& AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedTxEntries, AuthorizationArgs.ApprovedTx),
+				"the shipped approval lists are exactly the pairs the owner authorized, and nothing was approved while fixing the logging defect",
+				"rx=" + AuthorizationArgs.Text(R187237OpcodeTable.ApprovedRxEntries)
+					+ " tx=" + AuthorizationArgs.Text(R187237OpcodeTable.ApprovedTxEntries));
+			List<string> permittedRows = LoginPathRegister.All.Where(d => d.ActivationPermission)
+				.Select(d => d.Direction + ":" + d.RawWire + ":" + d.Logical).ToList();
+			permittedRows.Sort(StringComparer.Ordinal);
+			Check(LoginPathRegister.All.Count == 28 && permittedRows.Count == AuthorizationArgs.Permitted.Count
+				&& string.Join(" ", permittedRows.ToArray()) == AuthorizationArgs.PermittedText(),
+				"the register still holds 28 descriptors, with activation permission on the authorized rows only",
+				"count=" + LoginPathRegister.All.Count + " permitted=" + string.Join(" ", permittedRows.ToArray()));
 			string table = Read("AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs");
 			Check(Regex.Matches(table, "new Entry\\(\"").Count == 735, "the runtime manifest is still 735 rows");
 
@@ -1285,8 +1373,19 @@ namespace TrthTools
 				"the withheld set is derived from the enum, not hard-coded as a copied number array");
 		}
 
-		private static int Main()
+		private static int Main(string[] args)
 		{
+			// Increment 24: this suite judges the redaction layer against the owner's authorization, and
+			// the authorization is handed to it rather than copied into it. Absent or malformed flags
+			// fail the run closed instead of falling back to the old "nothing is approved, both gates
+			// off" expectation the armed tree has stopped matching.
+			AuthorizationArgs.Parse(args);
+			if (!AuthorizationArgs.Present)
+			{
+				Console.WriteLine("FAIL " + AuthorizationArgs.AbsentReason());
+				Console.WriteLine("0/1 increment-9J redaction checks passed");
+				return 1;
+			}
 			_repoRoot = Directory.GetCurrentDirectory();
 			Console.WriteLine("Task 12 Increment 9J — sensitive capture redaction acceptance");
 			Console.WriteLine("repo root: " + _repoRoot);
@@ -1299,6 +1398,7 @@ namespace TrthTools
 				SectionSensitiveTx();
 				SectionOptInsCannotOverride();
 				SectionClassificationRobustness();
+				SectionRedactionUnderTranslation();
 				SectionNonSensitiveUnchanged();
 				SectionSecretScan();
 				SectionPolicyUnits();

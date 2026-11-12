@@ -1,33 +1,52 @@
-// Task 13 Increment 22 — acceptance suite for tools/scratch_activation_dryrun.js.
+// Task 13 Increment 24 — acceptance suite for tools/scratch_activation_dryrun.js.
 //
-// WHY THIS SUITE EXISTS. The dry-run artifact is the half of the owner's decision packet that answers
+// WHY THIS SUITE EXISTS. The dry-run artifact is the half of the owner's activation packet that answers
 // "can this set actually be shipped with the toolchain the project documents?", and the digest and
-// source-hash half that says "this is exactly the proposal you are approving". Both are generated. A
-// generated artifact is evidence only while somebody re-derives it, so this suite re-runs the tool,
-// re-parses every pair the record claims was carried, re-computes the published source hashes from the
-// live tree, and cross-checks the proposal against the OTHER Increment 22 instrument (the lobby-burst
-// replay register) so the two cannot quietly drift apart.
+// source-hash half that says "this is exactly the set being activated". Both are generated. A generated
+// artifact is evidence only while somebody re-derives it, so this suite re-runs the tool, re-parses
+// every pair the record claims was carried, re-computes the published source hashes from the live tree,
+// and cross-checks the authorized set against the authorization module AND the other instrument in the
+// campaign (the lobby-burst replay register) so none of the three can quietly drift apart.
+//
+// WHY IT CHANGED SHAPE RATHER THAN BEING RELAXED. This file used to be the Increment 22 suite: nine
+// scenarios, four digests, and assertions that the shipped approval lists are EMPTY and both gates are
+// false. Section 3 of the Increment 24 authorization makes those premises false on purpose — the tree is
+// supposed to end this increment carrying four RX pairs, two TX pairs and two open gates. A suite that
+// pins "empty" after an activation is not a safety check, it is a stale snapshot, and the only way to
+// keep it green would be to delete it. So every dormancy pin became a membership test against
+// tools/approved_activation_set.js, which is the file the owner's message is transcribed into:
+//   - "both lists are empty"              -> "the lists are DORMANT or exactly the authorized set";
+//   - "the gate is closed"                -> "no gate is open over an empty list" + the state did not move;
+//   - "six RX + two TX is the proposal"   -> kept as the INHERITED S1 proposal, plus S9 = the authorized
+//     four (the set being shipped), plus S10 = the authorized set with one section-4 exclusion added,
+//     whose measured verdict (it CARRIES) is the finding this increment had to record.
+// Coverage went from 9 scenarios to 12 and from 4 digests to 7; nothing was dropped. §6 of the MASTER
+// TASK forbids silently weakening a test to obtain green, so the diff between the two generations of
+// this file is a re-point to a new authority rather than a loosening: a third, unauthorized set now
+// fails A07/C04/B04/D03, where previously it could not even be expressed.
 //
 // WHAT IS ASSERTED, IN ORDER OF THE FAILURE IT CLOSES:
-//   A  the scenario record is whole and internally honest — nine scenarios, every one matched, no
-//      partial write, the manifest block never rewritten, note counts as predicted, no temp path leaked;
+//   A  the scenario record is whole and internally honest — twelve scenarios, every one matched, no
+//      partial write, the manifest block never rewritten, the NOTE counts re-derived here from the
+//      shipped 735 rows and the generator's own read order, no temp path leaked;
 //   B  the pairs the generator "carried" are re-parsed here out of the emitted C# initialiser and equal
-//      the seeded pairs, so a carry-over that silently dropped or re-ordered a pair cannot pass;
-//   C  the proposal is the same proposal in both instruments and its four digests are distinct,
-//      member-sensitive and mode-independent, and the source hashes in the artifact are the live files;
-//   D  the shipped tree stayed dormant and the tool is structurally incapable of touching it;
-//   E  the committed markdown is a byte-prefix of a fresh render, the appended probe transcripts are
-//      both green, and §3/§5/§6 still restate what was measured.
+//      the seeded pairs, so a carry-over that silently dropped, added or re-ordered a pair cannot pass;
+//   C  the authorized set is the same set in all three instruments, its seven digests are distinct,
+//      member-sensitive, mode-independent and still the measured ones, and the source hashes are live;
+//   D  the tool is structurally incapable of touching the shipped tree, refuses a tree armed with a
+//      foreign set for real, and the shipped tree did not move during this run;
+//   E  the committed markdown is a byte-prefix of a fresh render, both appended probe transcripts are
+//      green with the check counts this increment measured, and every table and claim still holds.
 //
-// SAFETY. The tool under test writes only inside os.tmpdir(); this suite writes only inside its own
-// temp directory and never passes a repository path as --out except a temp one. The shipped table is
-// hashed before and after the run. Nothing here activates a mapping, populates a production approval
-// list, opens a translation gate, grants an activation permission, starts a client or a server, opens
-// a socket, sends a packet, reads a database or touches Anti-Cheat.
+// SAFETY. The tool under test writes only inside os.tmpdir(); this suite writes only inside its own temp
+// directory and its mirror. The shipped table and Conf.cs are hashed before and after the run. Nothing
+// here activates a mapping, populates a production approval list, opens a translation gate, grants an
+// activation permission, starts a client or a server, opens a socket, sends a packet, reads a database
+// or touches Anti-Cheat.
 //
-// Mutation-control hooks, used by tools/run_increment22_mutation_controls.sh:
-//   INC22_DRYRUN=<path>     run a scratch copy of this tool (must sit at <mirror>/tools/);
-//   INC22_GENERATOR=<path>  inherited by the tool, so the table generator can be mutated instead.
+// Mutation-control hooks, used by tools/run_increment22_mutation_controls.sh (Parts 3 and 4):
+//   INC24_DRYRUN=<path>       run a scratch copy of this tool (must sit at <mirror>/tools/);
+//   INC_DRYRUN_GENERATOR=<p>  inherited by the tool, so the table generator can be mutated instead.
 // With neither set, the shipped instruments are exercised.
 //
 // Usage: node tools/tests/scratch_activation_dryrun_acceptance.js
@@ -41,17 +60,28 @@ const assert = require('assert');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const DRYRUN = process.env.INC22_DRYRUN
-	? path.resolve(process.env.INC22_DRYRUN)
+const DRYRUN = process.env.INC24_DRYRUN
+	? path.resolve(process.env.INC24_DRYRUN)
 	: path.join(ROOT, 'tools', 'scratch_activation_dryrun.js');
-const COMMITTED = path.join(ROOT, 'reports', 'Task12', 'Task13', 'Task13_Increment22_ScratchActivationDryRun.md');
+const COMMITTED = path.join(ROOT, 'reports', 'Task12', 'Task13', 'Task13_Increment24_ScratchActivationDryRun.md');
 const REPLAY_TSV = path.join(ROOT, 'reports', 'Task12', 'Task13', 'Task13_Increment22_LobbyBurstReplay.tsv');
 const SHIPPED_TABLE = path.join(ROOT, 'AgentServer', 'AgentServer.Structuring.Opcode', 'R187237OpcodeTable.cs');
-const EMPTY_INITIALIZER = 'new List<KeyValuePair<ushort, ushort>>().AsReadOnly()';
+const CONF_SOURCE = path.join(ROOT, 'AgentServer', 'AgentServer', 'Conf.cs');
 const PAIR_LITERAL = /new KeyValuePair<ushort, ushort>\(\s*(\d+)\s*,\s*(\d+)\s*\)/g;
+const ENTRY_LITERAL = /new Entry\(\s*"[^"]*"\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/g;
 
+// The authorization is the authority this suite checks membership against. It is the transcription of
+// sections 1 and 4 of the owner's message, and the tool under test reads the same file — so the checks
+// below compare the RECORDED behaviour with the STATED authorization rather than with a copy of either
+// kept here.
+const approval = require(path.join(ROOT, 'tools', 'approved_activation_set.js'));
+
+const AUTHORIZED_RX = approval.APPROVED_RX.map(p => `${p.key}->${p.value}`);
+const AUTHORIZED_TX = approval.APPROVED_TX.map(p => `${p.key}->${p.value}`);
 const sha = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const tableHashBefore = sha(SHIPPED_TABLE);
+const confHashBefore = sha(CONF_SOURCE);
+const stateBefore = approval.classify(approval.readStateIn(ROOT));
 
 let FAILED = 0;
 const checks = [];
@@ -72,19 +102,21 @@ function measure(text) {
 
 // ---------------------------------------------------------------- run the tool under test
 
-function run(args) {
-	const r = spawnSync(process.execPath, [DRYRUN, ...args], { encoding: 'utf8', cwd: ROOT, maxBuffer: 64 << 20 });
+function spawn(file, args, opts) {
+	const r = spawnSync(process.execPath, [file, ...args],
+		Object.assign({ encoding: 'utf8', cwd: ROOT, maxBuffer: 64 << 20 }, opts || {}));
 	if (r.error) throw r.error;
 	return r;
 }
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'inc22-dryrun-accept-'));
-const first = run(['--json', '--out', path.join(tmp, 'fresh1.md')]);
-const second = run(['--json', '--out', path.join(tmp, 'fresh2.md')]);
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'inc24-dryrun-accept-'));
+const first = spawn(DRYRUN, ['--json', '--out', path.join(tmp, 'fresh1.md')]);
+const second = spawn(DRYRUN, ['--json', '--out', path.join(tmp, 'fresh2.md')]);
 // The tool is fail-closed: it prints its record and only then exits non-zero when a verdict disagrees
-// with its own model of the generator's guards. So a refusal is read as both a finding (A00) and a
-// record: the substantive checks still judge what the guard actually did. A suite that crashed instead
-// would hide the difference between "the guard changed" and "the harness broke".
-let record = { scenarios: [], artifact: '', generator: '' };
+// with its own model of the generator's guards, and it refuses outright on a tree armed with a set the
+// authorization does not describe. So a refusal is read as both a finding (A00) and a record: the
+// substantive checks still judge what the guard actually did. A suite that crashed instead would hide
+// the difference between "the guard changed" and "the harness broke".
+let record = { scenarios: [], artifact: '', generator: '', baseline: {} };
 let renderFailure = null;
 if (first.status !== 0) {
 	const lastLine = (first.stderr || '').split('\n').filter(l => l.length).slice(-1)[0] || 'no output';
@@ -99,6 +131,10 @@ try {
 }
 const scenarios = record.scenarios || [];
 const byId = new Map(scenarios.map(s => [s.id, s]));
+const splitPair = p => {
+	const [key, value] = p.split('->').map(Number);
+	return { key, value };
+};
 
 // ---------------------------------------------------------------- authorities, read here
 
@@ -136,6 +172,23 @@ const manifestBlock = source => {
 	const end = source.indexOf('.AsReadOnly();', start);
 	return start < 0 || end < 0 ? null : source.slice(start, end);
 };
+// The 735 rows, re-read here instead of trusted from the tool: the NOTE model below is only an
+// independent check of the generator if it is derived from the evidence and not from the code that
+// produces it.
+const manifestRows = new Set([...(manifestBlock(shippedTable) || '').matchAll(ENTRY_LITERAL)].map(m => `${m[1]}|${m[2]}`));
+function manifestHas(pair, direction) {
+	const [key, value] = pair.split('->').map(Number);
+	// RX pairs are (raw, logical); TX pairs are (logical, raw). Reading the manifest one way for both
+	// would report every approved TX pair as unmanifested.
+	return direction === 'RX' ? manifestRows.has(`${key}|${value}`) : manifestRows.has(`${value}|${key}`);
+}
+function splitProbeTranscripts(committed) {
+	const at = committed.indexOf('## 7. Part B');
+	assert.ok(at >= 0, 'the committed artifact has no probe section');
+	const blocks = committed.slice(at).split('```text').slice(1).map(b => b.split('```')[0]);
+	assert.strictEqual(blocks.length, 2, `${blocks.length} probe transcripts, expected one per mode`);
+	return blocks;
+}
 
 // =========================================================== A — the scenario record
 
@@ -143,19 +196,21 @@ console.log('--- A: the record says what the guard did, in its own words');
 check('A00 the dry-run tool publishes a record on this tree rather than refusing to', () => {
 	assert.strictEqual(renderFailure, null, renderFailure || '');
 });
-check('A01 nine scenarios, S0..S8, each with the fields the artifact prints', () => {
-	assert.strictEqual(scenarios.length, 9, `${scenarios.length} scenarios`);
-	assert.deepStrictEqual(scenarios.map(s => s.id), ['S0', 'S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8']);
+check('A01 twelve scenarios, S0..S11, each with the fields the artifact prints', () => {
+	const ids = ['S0', 'S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9', 'S10', 'S11'];
+	assert.strictEqual(scenarios.length, 12, `${scenarios.length} scenarios`);
+	assert.deepStrictEqual(scenarios.map(s => s.id), ids);
 	for (const s of scenarios) {
-		for (const field of ['title', 'why', 'verdict', 'expect', 'carried_rx', 'carried_tx']) {
+		for (const field of ['title', 'why', 'verdict', 'expect', 'carried_rx', 'carried_tx', 'seeded_rx',
+			'seeded_tx', 'owner_approval_match', 'note_count', 'expect_notes', 'survived', 'matched']) {
 			assert.ok(field in s, `${s.id} has no "${field}" field`);
 		}
 		assert.ok(s.title.length > 10 && s.why.length > 10, `${s.id} has a stub title or rationale`);
 		assert.ok(['carry', 'refuse'].includes(s.verdict), `${s.id} verdict "${s.verdict}"`);
 	}
 	// The scenario list is a constant in the tool; the ids have to still be the ones it declares.
-	const ids = [...fs.readFileSync(DRYRUN, 'utf8').matchAll(/^\s*id:\s*"(S\d)"/gm)].map(m => m[1]);
-	assert.deepStrictEqual(ids, scenarios.map(s => s.id), 'the record and the tool disagree about which scenarios ran');
+	const declared = [...fs.readFileSync(DRYRUN, 'utf8').matchAll(/^\s*id:\s*"(S\d+)"/gm)].map(m => m[1]);
+	assert.deepStrictEqual(declared, scenarios.map(s => s.id), 'the record and the tool disagree about which scenarios ran');
 });
 check('A02 every scenario matched, wrote nothing it should not, and left the manifest alone', () => {
 	for (const s of scenarios) {
@@ -167,19 +222,34 @@ check('A02 every scenario matched, wrote nothing it should not, and left the man
 			`${s.id}: the 735-entry manifest block moved, so this run edited evidence and not just the lists`);
 	}
 });
-check('A03 the verdict split is four carries and five refusals, and exit codes agree', () => {
+check('A03 the verdict split is seven carries and five refusals, and exit codes agree', () => {
 	const carried = scenarios.filter(s => s.verdict === 'carry').map(s => s.id);
-	assert.deepStrictEqual(carried, ['S0', 'S1', 'S3', 'S4'], `carried: ${carried.join(',')}`);
+	assert.deepStrictEqual(carried, ['S0', 'S1', 'S3', 'S4', 'S9', 'S10', 'S11'], `carried: ${carried.join(',')}`);
 	for (const s of scenarios) {
 		assert.strictEqual(s.exit === 0, s.verdict === 'carry', `${s.id} exit ${s.exit} vs ${s.verdict}`);
 		assert.ok(s.mutated === (s.id === 'S7' || s.id === 'S8'), `${s.id} mutated flag`);
 	}
 	const tail = (first.stderr || '').split('\n').filter(l => l.includes('scenarios:'));
-	assert.ok(tail.some(l => l.includes('4 carried, 5 refused')), `console summary: ${tail.join(' ')}`);
+	assert.ok(tail.some(l => l.includes('7 carried, 5 refused')), `console summary: ${tail.join(' ')}`);
 });
-check('A04 note counts are predicted per scenario, and the note names only 858 -> 653', () => {
-	assert.deepStrictEqual(scenarios.map(s => [s.id, s.note_count]),
-		[['S0', 0], ['S1', 1], ['S2', 1], ['S3', 0], ['S4', 1], ['S5', 0], ['S6', 0], ['S7', 0], ['S8', 0]]);
+// The NOTE model, derived here: a list whose read THREW prints nothing (the generator collects problems
+// and throws before it flushes notes), the RX list is read before the TX list, and a note means the pair
+// is not one of the 735 name-matched rows. So the expected count for a refusal that names
+// ApprovedTxEntries is the RX-side count only — exactly the asymmetry S2 shows.
+function expectedNoteCount(s) {
+	const threw = (/CarryOverError: (ApprovedRxEntries|ApprovedTxEntries)/.exec(s.stdout.join('\n')) || [])[1] || null;
+	if (threw === 'ApprovedRxEntries') return 0;
+	const rx = s.seeded_rx.filter(p => !manifestHas(p, 'RX')).length;
+	return threw === 'ApprovedTxEntries' ? rx : rx + s.seeded_tx.filter(p => !manifestHas(p, 'TX')).length;
+}
+check('A04 every NOTE count is re-derived here from the manifest and the read order, not remembered', () => {
+	const modelled = scenarios.map(s => [s.id, s.note_count, expectedNoteCount(s)]);
+	for (const [id, actual, want] of modelled) {
+		assert.strictEqual(actual, want, `${id} printed ${actual} note(s); the model derived here says ${want}`);
+		assert.strictEqual(byId.get(id).expect_notes, want, `${id}: the tool expected ${byId.get(id).expect_notes}, this suite says ${want}`);
+	}
+	// 858 -> 653 is the only off-manifest pair in every seeded set, so a note about anything else would
+	// mean the warning's scope widened — the one thing the owner's acceptance of the NOTE was conditioned on.
 	for (const s of scenarios) {
 		for (const note of s.notes) {
 			assert.ok(/\(858, 653\)/.test(note), `${s.id} printed a note nobody predicted the content of: ${note}`);
@@ -190,12 +260,17 @@ check('A04 note counts are predicted per scenario, and the note names only 858 -
 	}
 	// S3 is the isolation run: without 858 -> 653 the note must vanish, which is what localises it.
 	assert.ok(!byId.get('S3').seeded_rx.includes('858->653'), 'S3 was supposed to drop the un-derivable pair');
+	// The pair the NOTE is about is one the owner named, and it is the only such pair in the set.
+	assert.ok(AUTHORIZED_RX.includes('858->653'), 'the NOTE pair is not in the authorized set');
+	assert.strictEqual(approval.NOTE_PAIR_RX.key, 858);
+	assert.strictEqual(approval.NOTE_PAIR_RX.value, 653);
+	measure(`A04 NOTE counts re-derived: ${modelled.map(r => `${r[0]}=${r[1]}`).join(' ')}`);
 });
 check('A05 the refusals are the guards firing, not the tool crashing for another reason', () => {
 	const text = id => scenarios.find(s => s.id === id).stdout.join('\n');
 	assert.ok(/chains, because 71 is itself an approved key/.test(text('S2')), `S2: ${text('S2')}`);
 	assert.ok(/CarryOverError/.test(text('S2')), 'S2 must be a deliberate carry-over refusal, not an unrelated throw');
-	assert.ok(/858/.test(text('S5')) && /already approved|duplicate|twice/i.test(text('S5')), `S5: ${text('S5')}`);
+	assert.ok(/858/.test(text('S5')) && /approved twice|already approved|duplicate|twice/i.test(text('S5')), `S5: ${text('S5')}`);
 	assert.ok(/ushort|65535|range|domain/i.test(text('S6')), `S6: ${text('S6')}`);
 	assert.ok(/ApprovedRxEntries/.test(text('S7')), `S7 must name the declaration it could not read: ${text('S7')}`);
 	assert.ok(/ApprovedRxEntries|initializer|cannot|parse/i.test(text('S8')), `S8: ${text('S8')}`);
@@ -207,7 +282,7 @@ check('A06 no line of the record is machine-relative, so the artifact reproduces
 	let quoted = 0;
 	for (const s of scenarios) {
 		for (const line of s.stdout) {
-			assert.ok(!/inc22-dryrun-[A-Za-z0-9]{6}/.test(line), `${s.id} printed an unscrubbed temp directory: ${line}`);
+			assert.ok(!/inc2[24]-(dryrun|mirror)-[A-Za-z0-9]{6}/.test(line), `${s.id} printed an unscrubbed temp directory: ${line}`);
 			assert.ok(!/[A-Za-z]:[\\/]/.test(line), `${s.id} printed this checkout's absolute path: ${line}`);
 			assert.ok(!/^Node\.js v\d/.test(line), `${s.id} pinned the Node version of one machine: ${line}`);
 			if (line.includes('<repo>')) quoted++;
@@ -216,9 +291,39 @@ check('A06 no line of the record is machine-relative, so the artifact reproduces
 	// A refusal quotes the generator's own file and line; that is the citation the packet rests on, so
 	// the placeholder has to be present rather than the path silently dropped.
 	assert.ok(quoted >= 4, `only ${quoted} refusal lines kept their <repo>-relative generator citation`);
-	// The scratch table the generator wrote is named in every carrying run's "Wrote" line.
-	assert.ok(scenarios.some(s => s.stdout.some(l => l.includes('<scratch>\\S1_table.cs') || l.includes('<scratch>/S1_table.cs'))),
-		'the carry-over line no longer names the scratch file it wrote');
+	// S9 is the run whose output file the runner compiles the probe against, so its scratch path has to
+	// be named in its own carry-over line — otherwise section 7 would describe a file nobody printed.
+	const s9 = byId.get('S9');
+	assert.ok(s9.stdout.some(l => new RegExp(`approval lists carried: rx=${AUTHORIZED_RX.length} tx=${AUTHORIZED_TX.length}`).test(l)),
+		`S9 did not report carrying the authorized set: ${s9.stdout.join(' / ')}`);
+	assert.ok(s9.stdout.some(l => /<scratch>[\\/]S9_table\.cs/.test(l)), 'the S9 carry-over line no longer names the scratch file it wrote');
+});
+check('A07 exactly one scenario seeds the authorized set, and the authorization itself says so', () => {
+	// S0 is the unseeded control: its "seeded" pairs ARE the shipped tree's live pairs, so on an armed
+	// tree it reports owner_approval_match too. That column answers two different questions depending on
+	// the row, and conflating them would let a second scenario claim to be the authorized set unnoticed.
+	// So the seeding claim is tested only over scenarios that seed, and S0's match is tested as what it
+	// actually is — a restatement of the tree state, which the clause at the bottom re-derives here.
+	const seeded = scenarios.filter(s => !s.baseline);
+	const matching = seeded.filter(s => s.owner_approval_match).map(s => s.id);
+	assert.deepStrictEqual(matching, ['S9'], `${matching.join(', ')} claim to seed the authorized set`);
+	const unmatching = seeded.filter(s => !s.owner_approval_match).map(s => s.id);
+	assert.strictEqual(unmatching.length, seeded.length - 1, `${unmatching.join(', ')} unexpectedly matches`);
+	const baseline = scenarios.filter(s => s.baseline);
+	assert.strictEqual(baseline.length, 1, `${baseline.map(s => s.id).join(', ')} are marked as controls`);
+	// owner_approval_match is the tool's own comparison; redo it here from the module so a bug in the
+	// tool cannot make a wrong set look authorized.
+	const s9 = byId.get('S9');
+	assert.ok(approval.sameSet(s9.seeded_rx.map(splitPair), approval.APPROVED_RX), 'S9 RX is not the authorized set');
+	assert.ok(approval.sameSet(s9.seeded_tx.map(splitPair), approval.APPROVED_TX), 'S9 TX is not the authorized set');
+	// The control's match has to follow the tree, not lead it: it is yes exactly when the shipped state
+	// is the authorized one, which is the same question the preflight asks independently.
+	const armedApproved = record.baseline.verdict === 'ARMED_APPROVED';
+	assert.strictEqual(baseline[0].owner_approval_match, armedApproved,
+		`the control reports owner_approval_match=${baseline[0].owner_approval_match} against a ${record.baseline.verdict} tree`);
+	// And the baseline is a state this tool is allowed to describe, which is the preflight's whole job.
+	assert.ok(['DORMANT', 'ARMED_APPROVED'].includes(record.baseline.verdict),
+		`the tool ran against ${record.baseline.verdict}: ${(record.baseline.findings || []).join('; ')}`);
 });
 
 // =========================================================== B — carried pairs re-parsed
@@ -228,14 +333,20 @@ check('B01 every carrying run re-emits exactly the pairs it was seeded, in seede
 	for (const s of scenarios.filter(x => x.verdict === 'carry')) {
 		assert.deepStrictEqual(pairsOf(s.carried_rx), s.seeded_rx, `${s.id} RX carried != seeded`);
 		assert.deepStrictEqual(pairsOf(s.carried_tx), s.seeded_tx, `${s.id} TX carried != seeded`);
+		assert.strictEqual(s.survived, true, `${s.id} reports the initializer text did not survive`);
 	}
 });
-check('B02 the control carries the empty initializer, so carrying is not the same as writing', () => {
+check('B02 the control carries the shipped file\'s own initializer, whatever state it is in', () => {
+	// Before Increment 24 this compared S0 against the empty initializer, which silently meant "the only
+	// tree this tool may describe is a dormant one". The honest invariant is that an unmodified copy
+	// round-trips byte-for-byte, so the comparison is against the live initializer text.
 	const s0 = byId.get('S0');
-	assert.strictEqual(s0.carried_rx, EMPTY_INITIALIZER, 'S0 must round-trip an un-activated list unchanged');
-	assert.strictEqual(s0.carried_tx, EMPTY_INITIALIZER, 'S0 must round-trip an un-activated list unchanged');
+	const live = parseLists(shippedTable);
+	assert.strictEqual(s0.carried_rx, live.ApprovedRxEntries, 'S0 did not round-trip the shipped RX initializer');
+	assert.strictEqual(s0.carried_tx, live.ApprovedTxEntries, 'S0 did not round-trip the shipped TX initializer');
+	assert.strictEqual(s0.baseline, true, 'S0 must be the unseeded control');
 });
-check('B03 S1 is the MASTER TASK section 1 set and nothing else; S3/S4 are its documented variants', () => {
+check('B03 S1 is the inherited six-RX proposal; S3/S4 are its documented variants', () => {
 	const s1 = byId.get('S1');
 	assert.deepStrictEqual(s1.seeded_rx, ['858->653', '1800->1203', '1761->1129', '217->716', '1004->429', '780->1764']);
 	assert.deepStrictEqual(s1.seeded_tx, ['815->377', '1555->71']);
@@ -245,14 +356,43 @@ check('B03 S1 is the MASTER TASK section 1 set and nothing else; S3/S4 are its d
 	assert.deepStrictEqual(byId.get('S3').seeded_rx, s1.seeded_rx.filter(p => p !== '858->653'));
 	assert.deepStrictEqual(byId.get('S4').seeded_rx, [...s1.seeded_rx, '111->720']);
 });
-check('B04 a refusal carries nothing: the scratch file still holds exactly what was seeded', () => {
+check('B04 S9 carries the authorized set verbatim, and the chain guard still bites behind it', () => {
+	const s9 = byId.get('S9');
+	assert.deepStrictEqual(s9.seeded_rx, AUTHORIZED_RX, 'S9 is not seeded from the authorization module');
+	assert.deepStrictEqual(s9.seeded_tx, AUTHORIZED_TX, 'S9 TX is not seeded from the authorization module');
+	assert.deepStrictEqual(pairsOf(s9.carried_rx), AUTHORIZED_RX, 'the authorized RX pairs did not survive the regeneration');
+	assert.deepStrictEqual(pairsOf(s9.carried_tx), AUTHORIZED_TX, 'the authorized TX pairs did not survive the regeneration');
+	// The set the owner approved is only boot-safe while 71 -> 914 stays out; S2 is that guard, run one
+	// scenario earlier with the same six RX pairs plus the Divination row.
+	assert.strictEqual(byId.get('S2').verdict, 'refuse', 'the TX chain guard no longer refuses 71->914 alongside 1555->71');
+	assert.ok(!AUTHORIZED_TX.includes('71->914'), 'the authorization itself contains the pair section 4 excludes');
+	for (const ex of approval.EXCLUDED_RX.concat(approval.EXCLUDED_TX)) {
+		const label = `${ex.key}->${ex.value}`;
+		assert.ok(!AUTHORIZED_RX.includes(label) && !AUTHORIZED_TX.includes(label),
+			`the authorized set contains the section-4 exclusion ${label}`);
+	}
+});
+check('B05 S10 CARRIES a widening and S11 carries the rollback — both are findings, not passes', () => {
+	// The generator is a carry-over tool, not an authorization tool. Recording that here means the suite
+	// goes red if somebody later claims the toolchain protects the approved set, or if that changes.
+	const s10 = byId.get('S10');
+	assert.strictEqual(s10.verdict, 'carry', 'S10 no longer demonstrates that an unapproved pair rides along');
+	assert.strictEqual(s10.owner_approval_match, false, 'S10 must not look like the authorized set');
+	assert.deepStrictEqual(s10.seeded_rx, [...AUTHORIZED_RX, '1004->429']);
+	const s11 = byId.get('S11');
+	assert.strictEqual(s11.verdict, 'carry', 'an emptied pair of lists must stay a generator-stable state (the rollback shape)');
+	assert.deepStrictEqual(pairsOf(s11.carried_rx), [], 'S11 did not carry an empty RX list');
+	assert.deepStrictEqual(pairsOf(s11.carried_tx), [], 'S11 did not carry an empty TX list');
+});
+check('B06 a refusal carries nothing: the scratch file still holds exactly what was seeded', () => {
 	// A refusal has to leave the file alone, so the lists read back after the throw are the seeded ones.
 	// If the generator ever wrote a partial activation this comparison is what catches it.
 	for (const s of scenarios.filter(x => x.verdict === 'refuse' && !x.mutated)) {
 		assert.deepStrictEqual(pairsOf(s.carried_rx), s.seeded_rx, `${s.id}: the RX list moved on a refusal`);
 		assert.deepStrictEqual(pairsOf(s.carried_tx), s.seeded_tx, `${s.id}: the TX list moved on a refusal`);
-		assert.ok(!s.carried_rx.includes(EMPTY_INITIALIZER) && !s.carried_tx.includes(EMPTY_INITIALIZER),
-			`${s.id}: a refusal cleared the seeded list, which is a partial write`);
+		assert.ok(!/KeyValuePair<ushort, ushort>>\(\)\.AsReadOnly/.test(s.carried_rx)
+			&& !/KeyValuePair<ushort, ushort>>\(\)\.AsReadOnly/.test(s.carried_tx),
+		`${s.id}: a refusal cleared the seeded list, which is a partial write`);
 	}
 	// The mutated refusals have no seeded pairs to compare against; their guard is target_untouched (A02)
 	// plus the reader's own inability to find a list, which the record shows as a null.
@@ -261,60 +401,175 @@ check('B04 a refusal carries nothing: the scratch file still holds exactly what 
 		'S8 seeds an array the reader is supposed to reject as unreadable');
 });
 
-// =========================================================== C — one proposal, two instruments
+// =========================================================== C — one authorization, three instruments
 
-console.log('--- C: the proposal is the same proposal, and its fingerprints hold');
-check('C01 the RX set S1 seeds is the RX set the lobby-burst register replays', () => {
+console.log('--- C: the authorized set is the same set everywhere, and its fingerprints hold');
+check('C01 the inherited S1 RX set is the RX set the lobby-burst register replays', () => {
 	assert.deepStrictEqual([...byId.get('S1').seeded_rx].sort(), [...replayCandidateRx].sort(),
 		'the dry-run and the replay instrument are reviewing different candidate sets');
 });
-check('C02 the TX set S1 seeds is the reply set the replay tool resolves against', () => {
+check('C02 the inherited S1 TX set is the reply set the replay tool resolves against', () => {
 	assert.deepStrictEqual([...byId.get('S1').seeded_tx].sort(), [...replayCandidateTx].sort(),
 		'the two instruments disagree about which TX replies are proposed');
 });
-check('C03 both approval lists in the shipped tree are still the empty initializer', () => {
-	const lists = parseLists(shippedTable);
-	assert.strictEqual(lists.ApprovedRxEntries, EMPTY_INITIALIZER, 'a production RX approval exists');
-	assert.strictEqual(lists.ApprovedTxEntries, EMPTY_INITIALIZER, 'a production TX approval exists');
+check('C03 the authorized set is the replayed proposal MINUS exactly the two section-4 exclusions', () => {
+	// Validation 2.7 ("no unapproved mapping is included"), stated as the difference between the packet
+	// the owner was asked to approve and the set the owner approved. Anything else in this diff means the
+	// activation widened or narrowed the authorization silently.
+	const proposed = byId.get('S1').seeded_rx;
+	const dropped = proposed.filter(p => !AUTHORIZED_RX.includes(p)).sort();
+	const added = AUTHORIZED_RX.filter(p => !proposed.includes(p));
+	assert.deepStrictEqual(dropped, ['1004->429', '780->1764'], `RX dropped: ${dropped.join(', ')}`);
+	assert.deepStrictEqual(added, [], 'the authorized set contains an RX pair the replay register never proposed');
+	assert.deepStrictEqual(AUTHORIZED_TX, byId.get('S1').seeded_tx, 'the TX side changed');
+	for (const p of dropped) {
+		assert.ok(approval.EXCLUDED_RX.some(e => `${e.key}->${e.value}` === p), `${p} is neither authorized nor excluded`);
+	}
+	measure(`C03 authorized ${AUTHORIZED_RX.length} RX + ${AUTHORIZED_TX.length} TX; dropped from the proposal: ${dropped.join(', ')}`);
 });
-check('C04 the four published digests are distinct, member-sensitive and mode-independent', () => {
+check('C04 the shipped tree is in a state the authorization describes', () => {
+	const state = approval.readStateIn(ROOT);
+	const verdict = approval.classify(state);
+	assert.ok(['DORMANT', 'ARMED_APPROVED'].includes(verdict.verdict),
+		`the shipped tree is ${verdict.verdict}: ${verdict.findings.join('; ')}`);
+	const lists = parseLists(shippedTable);
+	const rx = pairsOf(lists.ApprovedRxEntries);
+	const tx = pairsOf(lists.ApprovedTxEntries);
+	assert.ok(rx !== null && tx !== null, 'an approval list declaration vanished from the shipped table');
+	for (const p of rx) assert.ok(AUTHORIZED_RX.includes(p), `a production RX approval ${p} is not in the authorized set`);
+	for (const p of tx) assert.ok(AUTHORIZED_TX.includes(p), `a production TX approval ${p} is not in the authorized set`);
+	if (verdict.verdict === 'ARMED_APPROVED') {
+		assert.deepStrictEqual(rx.slice().sort(), AUTHORIZED_RX.slice().sort(), 'armed, but the RX list is not the authorized set');
+		assert.deepStrictEqual(tx.slice().sort(), AUTHORIZED_TX.slice().sort(), 'armed, but the TX list is not the authorized set');
+	}
+	// No state may carry a pair the owner named as unapproved, in either direction.
+	for (const ex of approval.EXCLUDED_RX) {
+		if (ex.value === null) continue;
+		assert.ok(!rx.includes(`${ex.key}->${ex.value}`), `excluded RX ${ex.key}->${ex.value} is live in the shipped table`);
+	}
+	for (const ex of approval.EXCLUDED_TX) {
+		assert.ok(!tx.includes(`${ex.key}->${ex.value}`), `excluded TX ${ex.key}->${ex.value} is live in the shipped table`);
+	}
+	measure(`C04 shipped tree state: ${verdict.verdict} (${verdict.summary})`);
+});
+// These seven digests were measured off the compiled canonical serializer on 2026-11-13 by
+// tools/run_increment24_scratch_dryrun.sh, in the ARMED_APPROVED tree the owner's Increment 24
+// authorization produced. They are regression pins, and this list is the SECOND one: the first was
+// taken in a dormant tree, and five of the seven moved when activation flipped activationPermission —
+// which is a member field, so a population containing that descriptor fingerprints differently. The
+// two that did NOT move are the excluded sets, whose populations contain no authorized descriptor:
+// that split is the pin's own explanation, and it is why a re-baseline has to RE-MEASURE rather than
+// trust the list below. A digest moving now means a member, its evidence or its permission changed.
+const DIGEST_PINS = [
+	['Task13-Increment24-owner-approved-rx4', 'c00bdbacb922bfdbb8cad8d6d03cdd403588a15b1f250bc2665b6da92ce27aab'],
+	['Task13-Increment24-owner-approved-tx2', 'd9b00eddaceee0394f6f40859c80f7e2a79e680565979589e53f097288b0961d'],
+	['Task13-Increment24-owner-excluded-rx2-unapproved', '724312763a1de9dfdae5bcb469443117cfef2b6ec6da8a80b0138261dba372e4'],
+	['Task13-Increment22-owner-decision-excluded-divination-tx1', '0481f8355ac73644e908218519bb9d47147386d8dc5c6405b8039d9da3993ff0'],
+	['Task13-Increment22-owner-decision-lobby-critical-rx6', 'e331ff9ab87b0eebe3fb0469da45e7d3887d88f06f9ff116cb3431031118d947'],
+	['Task13-Increment22-owner-decision-lobby-critical-tx2', '0660eb5124ea7d18a78679b7fb1bd998213a4697817f360a0de24857230b87a5'],
+	['Task13-Increment22-owner-decision-lobby-critical-rx7-with-111', 'a91118554a293bc9e530fdf50d358b8c0fd0c51b1fe28c70e650fb05e8654c85'],
+];
+// The same seven labels as they measured in the DORMANT tree on 2026-11-12, kept so that the
+// authorization's section 2.2 instruction "Do not reuse the old six-RX/two-TX digests" is a claim this
+// suite can falsify instead of a sentence in a report. Five moved when activation flipped
+// activationPermission; the two excluded populations did not, because no member of them is a
+// descriptor the authorization grants.
+const DORMANT_BASELINE_DIGESTS = [
+	['Task13-Increment24-owner-approved-rx4', '28cca84bc5d26234bce1135dd656c1762159f1ea05ea73101e38c2bd14def7bc'],
+	['Task13-Increment24-owner-approved-tx2', '0ec031ef48bdef3771f541390b2ed883a65d8bd7117b4f716eff182ac8cecb33'],
+	['Task13-Increment24-owner-excluded-rx2-unapproved', '724312763a1de9dfdae5bcb469443117cfef2b6ec6da8a80b0138261dba372e4'],
+	['Task13-Increment22-owner-decision-excluded-divination-tx1', '0481f8355ac73644e908218519bb9d47147386d8dc5c6405b8039d9da3993ff0'],
+	['Task13-Increment22-owner-decision-lobby-critical-rx6', '2e7cb3af49f979c1372b0ef8a719e1c4eeca517c399a3f40ae0857c6fc3db606'],
+	['Task13-Increment22-owner-decision-lobby-critical-tx2', 'd11adacf0e1d249d4ffa1bdc0660e893e3d65d9415a3b196b009f2b600be293b'],
+	['Task13-Increment22-owner-decision-lobby-critical-rx7-with-111', '511a837d2f8e65d9136b15590be3a483f9eeaf57f96c2b38d8ada56b616d4702'],
+];
+check('C05 the seven digests are distinct, member-sensitive, mode-independent and still the measured ones', () => {
 	const committed = fs.readFileSync(COMMITTED, 'utf8').replace(/\r\n/g, '\n');
 	const [probeShipped, probeScratch] = splitProbeTranscripts(committed);
 	const digests = t => [...t.matchAll(/DIGEST=([0-9a-f]{64})/g)].map(m => m[1]);
 	const d1 = digests(probeShipped);
 	const d2 = digests(probeScratch);
-	assert.strictEqual(d1.length, 4, `${d1.length} digests in the shipped transcript`);
-	assert.deepStrictEqual(d1, d2, 'a digest moved between the dormant and the armed build, so it is not a function of the proposal');
-	assert.strictEqual(new Set(d1).size, 4, 'two different proposals share a fingerprint');
-	const labelled = [...probeShipped.matchAll(/D01 (\S+)\n[\s\S]*?DIGEST=([0-9a-f]{64})/g)]
-		.map(m => [m[1], m[2]]);
-	assert.strictEqual(labelled.length, 4, `only ${labelled.length} digest blocks were labelled`);
+	assert.strictEqual(d1.length, 7, `${d1.length} digests in the shipped transcript`);
+	assert.deepStrictEqual(d1, d2, 'a digest moved between the shipped and the scratch build, so it is not a function of the proposal');
+	assert.strictEqual(new Set(d1).size, 7, 'two different proposals share a fingerprint');
+	const labelled = [...probeShipped.matchAll(/D01 (\S+)\n[\s\S]*?DIGEST=([0-9a-f]{64})/g)].map(m => [m[1], m[2]]);
+	assert.strictEqual(labelled.length, 7, `only ${labelled.length} digest blocks were labelled`);
 	const map = new Map(labelled);
+	assert.deepStrictEqual([...map], DIGEST_PINS, 'a published digest moved, or the population list changed shape');
+	// Section 2.2: the published digests must be the freshly measured ones, not the dormant tree's.
+	const dormantMap = new Map(DORMANT_BASELINE_DIGESTS);
+	assert.strictEqual(dormantMap.size, 7, 'the dormant baseline lost a label');
+	const moved = DIGEST_PINS.filter(([label, d]) => dormantMap.get(label) !== d).map(([label]) => label);
+	const held = DIGEST_PINS.filter(([label, d]) => dormantMap.get(label) === d).map(([label]) => label);
+	assert.strictEqual(moved.length, 5, `expected exactly the five authorized-descriptor digests to move, got ${moved.join(', ')}`);
+	for (const label of ['Task13-Increment24-owner-approved-rx4', 'Task13-Increment24-owner-approved-tx2',
+		'Task13-Increment22-owner-decision-lobby-critical-rx6', 'Task13-Increment22-owner-decision-lobby-critical-tx2',
+		'Task13-Increment22-owner-decision-lobby-critical-rx7-with-111']) {
+		assert.ok(moved.includes(label), `${label} did not move, so the activation did not change what it fingerprints`);
+	}
+	for (const label of held) {
+		assert.ok(/excluded/.test(label), `${label} is not an excluded population, yet its digest survived activation`);
+	}
+	measure(`C05 ${moved.length} of 7 digests changed against the dormant baseline; ${held.join(', ')} did not (no authorized member)`);
+	const rx4 = map.get('Task13-Increment24-owner-approved-rx4');
 	const rx6 = map.get('Task13-Increment22-owner-decision-lobby-critical-rx6');
 	const rx7 = map.get('Task13-Increment22-owner-decision-lobby-critical-rx7-with-111');
-	assert.ok(rx6 && rx7 && rx6 !== rx7, 'adding one member must change the fingerprint, or it is not a fingerprint');
-	// Regression pins: these are the values the owner packet quotes. They are measured by the compiled
-	// canonical serializer, so this suite can only require that they did not move.
-	assert.deepStrictEqual([...map], [
-		['Task13-Increment22-owner-decision-lobby-critical-rx6', '2e7cb3af49f979c1372b0ef8a719e1c4eeca517c399a3f40ae0857c6fc3db606'],
-		['Task13-Increment22-owner-decision-lobby-critical-tx2', 'd11adacf0e1d249d4ffa1bdc0660e893e3d65d9415a3b196b009f2b600be293b'],
-		['Task13-Increment22-owner-decision-lobby-critical-rx7-with-111', '511a837d2f8e65d9136b15590be3a483f9eeaf57f96c2b38d8ada56b616d4702'],
-		['Task13-Increment22-owner-decision-excluded-divination-tx1', '0481f8355ac73644e908218519bb9d47147386d8dc5c6405b8039d9da3993ff0'],
+	const txAuth = map.get('Task13-Increment24-owner-approved-tx2');
+	const txCand = map.get('Task13-Increment22-owner-decision-lobby-critical-tx2');
+	assert.ok(rx4 !== rx6 && rx6 !== rx7 && rx4 !== rx7, 'one more RX member did not change the fingerprint');
+	// Validation 2.3 forbids reusing the old six/two digests for the new subset.
+	assert.notStrictEqual(rx4, rx6, 'the RX4 digest IS the inherited six-member digest');
+	assert.notStrictEqual(txAuth, txCand, 'the TX2 digest IS the inherited candidate digest');
+	// Each digest block names its members and its permission state; check both against this suite.
+	const blocks = [...probeShipped.matchAll(/D01 (\S+)\n((?:MEAS {5}.*(?:\n|$))+)/g)].map(m => [m[1], m[2]]);
+	assert.strictEqual(blocks.length, 7, `${blocks.length} digest blocks were parseable`);
+	// The probe prints each set in raw-wire order, which is the KEY for RX and the VALUE for TX, so the
+	// presentation cannot be compared as one sorted string for both directions. What the digest section
+	// claims is MEMBERSHIP, and that is what is re-derived here.
+	const asSet = text => text.split(',').map(s => s.trim()).filter(s => s.length).sort().join(', ');
+	const expectedMembers = new Map([
+		['Task13-Increment24-owner-approved-rx4', AUTHORIZED_RX],
+		['Task13-Increment24-owner-approved-tx2', AUTHORIZED_TX],
+		['Task13-Increment24-owner-excluded-rx2-unapproved', ['1004->429', '780->1764']],
+		['Task13-Increment22-owner-decision-excluded-divination-tx1', ['71->914']],
+		['Task13-Increment22-owner-decision-lobby-critical-rx6', byId.get('S1').seeded_rx],
+		['Task13-Increment22-owner-decision-lobby-critical-tx2', byId.get('S1').seeded_tx],
+		['Task13-Increment22-owner-decision-lobby-critical-rx7-with-111', byId.get('S4').seeded_rx],
 	]);
-	const pairsLines = [...probeShipped.matchAll(/pairs=(.+)$/gm)].map(m => m[1].trim());
-	const byKey = list => list.slice().sort((a, b) => Number(a.split('->')[0]) - Number(b.split('->')[0])).join(', ');
-	assert.strictEqual(pairsLines[0], byKey(byId.get('S1').seeded_rx),
-		`the digest section's rx6 member list is not the proposal: ${pairsLines[0]}`);
-	assert.strictEqual(pairsLines[1], byKey(byId.get('S1').seeded_tx),
-		`the tx2 digest is not over the two proposed reply pairs: ${pairsLines[1]}`);
-	assert.strictEqual(pairsLines[2], byKey(byId.get('S4').seeded_rx),
-		`the rx7 digest is not over the S4 set: ${pairsLines[2]}`);
-	assert.strictEqual(pairsLines[3], '71->914', 'the excluded pair must still be fingerprinted so the packet can name it');
+	const permitted = approval.readStateIn(ROOT).permitted;
+	for (const [label, body] of blocks) {
+		const members = expectedMembers.get(label);
+		assert.ok(members, `${label} is not one of the digest populations this suite knows, so its fingerprint is unsourced`);
+		const pairsLine = /pairs=(.+)$/m.exec(body);
+		assert.ok(pairsLine, `${label} has no pairs= line`);
+		assert.strictEqual(asSet(pairsLine[1]), asSet(members.join(', ')), `${label}'s member list is not the set this suite computes for it`);
+		const permLine = /permitted=(\d+)\/(\d+)/.exec(body);
+		assert.ok(permLine, `${label} has no permitted=k/n line, so its digest cannot be quoted honestly`);
+		const k = Number(permLine[1]);
+		const n = Number(permLine[2]);
+		assert.strictEqual(n, members.length, `${label} fingerprints ${n} members, expected ${members.length}`);
+		assert.ok(k <= n, `${label}: permitted=${k}/${n} is not a subset`);
+		// k is a property of the MEMBERS, not of the label: permission is granted per descriptor and the
+		// authorization names exactly these mappings, so the honest expectation is "k counts the members
+		// this owner named". In the dormant tree k was 0 for all seven blocks, and the only assertion
+		// available there — "a label that is not the authorized set cannot be fully permitted" — is now
+		// broken by an inherited candidate whose TX half happens to be the same two mappings, which is
+		// not a violation but the truth. So the claim is re-derived from membership instead.
+		const direction = /-tx\d/.test(label) ? AUTHORIZED_TX : AUTHORIZED_RX;
+		const named = members.filter(m => direction.includes(m)).length;
+		assert.strictEqual(k, named,
+			`${label} reports permitted=${k}/${n} but only ${named} of its members are mappings the authorization names`);
+		if (k === n) assert.ok(members.every(m => direction.includes(m)),
+			`${label} is fully permitted without being fully named by the authorization`);
+		if (label.endsWith('approved-rx4')) assert.strictEqual(k, permitted.rx.length, 'the rx4 block disagrees with the register');
+		if (label.endsWith('approved-tx2')) assert.strictEqual(k, permitted.tx.length, 'the tx2 block disagrees with the register');
+	}
+	measure(`C05 re-derived 7 digests; rx4=${rx4.slice(0, 12)}… tx2=${txAuth.slice(0, 12)}… register permitted=${permitted.rx.length}rx/${permitted.tx.length}tx`);
 });
-check('C05 every E01 source hash in the artifact still matches the file on disk', () => {
+check('C06 every E01 source hash in the artifact still matches the file on disk', () => {
 	const committed = fs.readFileSync(COMMITTED, 'utf8').replace(/\r\n/g, '\n');
 	const lines = [...committed.matchAll(/^MEAS E01 sha256 ([0-9a-f]{64}) {2}(\S+)$/gm)];
-	assert.ok(lines.length >= 10, `only ${lines.length} source hashes were published`);
+	assert.ok(lines.length >= 14, `only ${lines.length} source hashes were published`);
 	const seen = new Set();
 	for (const [, want, rel] of lines) {
 		const file = path.join(ROOT, rel.split('/').join(path.sep));
@@ -322,21 +577,16 @@ check('C05 every E01 source hash in the artifact still matches the file on disk'
 		assert.strictEqual(sha(file), want, `${rel} changed after this artifact was generated`);
 		seen.add(rel);
 	}
-	assert.ok([...seen].some(r => r.endsWith('R187237OpcodeTable.cs')), 'the decision packet must hash the table it would edit');
-	assert.strictEqual(new Set([...committed.matchAll(/^MEAS E01 sha256 ([0-9a-f]{64}) {2}AgentServer\/AgentServer\.Structuring\.Opcode\/R187237OpcodeTable\.cs$/gm)].map(m => m[1])).size, 1,
+	// The packet is an activation packet: it must fingerprint the files the activation edits.
+	for (const must of ['R187237OpcodeTable.cs', 'LoginPathRegister.cs', 'Conf.cs']) {
+		assert.ok([...seen].some(r => r.endsWith(must)), `the artifact does not hash ${must}`);
+	}
+	assert.strictEqual(new Set(lines.filter(([, , r]) => r.endsWith('R187237OpcodeTable.cs')).map(m => m[1])).size, 1,
 		'the shipped table is published with two different hashes');
-	measure(`C05 re-hashed ${seen.size} cited source files against the live tree`);
+	measure(`C06 re-hashed ${seen.size} cited source files against the live tree`);
 });
 
-function splitProbeTranscripts(committed) {
-	const at = committed.indexOf('## 7. Part B');
-	assert.ok(at >= 0, 'the committed artifact has no probe section');
-	const blocks = committed.slice(at).split('```text').slice(1).map(b => b.split('```')[0]);
-	assert.strictEqual(blocks.length, 2, `${blocks.length} probe transcripts, expected one per mode`);
-	return blocks;
-}
-
-// =========================================================== D — dormancy and containment
+// =========================================================== D — containment
 
 console.log('--- D: the tool cannot reach the tree it is describing');
 const toolSrc = fs.readFileSync(DRYRUN, 'utf8');
@@ -363,17 +613,71 @@ check('D02 the generator is spawned only over a temp file, with the shipped tabl
 	assert.ok(!writes.includes('SHIPPED_TABLE'), 'the tool writes the shipped table');
 	assert.ok(/mkdtempSync\(path\.join\(os\.tmpdir\(\)/.test(toolSrc), 'the scratch files are not under os.tmpdir()');
 });
-check('D03 the tool aborts its own scenarios if the shipped tree ever stops being dormant', () => {
-	assert.ok(/is not empty in[\s\S]{0,120}re-read the scenarios/.test(toolSrc),
-		'the preflight that pins the scenarios to an empty shipped list is gone');
+check('D03 the preflight asks the authorization, and refuses a tree armed with a foreign set for real', () => {
+	// The preflight is the only thing that stops this tool describing an armed tree with scenarios written
+	// for a different one, so its replacement has to stay as sharp as the empty-list check it replaced.
+	assert.ok(/require\("\.\/approved_activation_set\.js"\)/.test(toolSrc), 'the tool no longer reads the authorization module');
+	assert.ok(/ARMED_OTHER/.test(toolSrc) && /armed with a set the authorization does not describe/.test(toolSrc),
+		'the preflight no longer refuses a tree armed with an unauthorized set');
+	assert.ok(/expectNotes === "baseline"/.test(toolSrc),
+		"S0's expected NOTE count is no longer resolved against the live tree, so a carrying baseline cannot disagree");
 	assert.ok(/the mutate hook changed nothing/.test(toolSrc),
 		'a mutated scenario could silently become a duplicate of the control');
 	assert.ok(toolSrc.includes('const shapeOk'), 'the shape check that makes "matched" mean more than the verdict is gone');
+	const armed = runAgainstArmedMirror();
+	assert.ok(armed.refused, `the tool accepted a tree armed with 999->998: ${armed.output}`);
+	assert.ok(/does not describe|ARMED_OTHER/i.test(armed.output), `the refusal said something else: ${armed.output}`);
 });
-check('D04 gates closed, permissions false, and the shipped table did not move during this run', () => {
-	const conf = fs.readFileSync(path.join(ROOT, 'AgentServer', 'AgentServer', 'Conf.cs'), 'utf8');
-	assert.ok(/EnableRxTranslation = false/.test(conf) && /EnableTxTranslation = false/.test(conf), 'a translation gate is open');
+function runAgainstArmedMirror() {
+	// Copy the three tools into a throwaway mirror whose copy of the shipped table approves one pair
+	// nobody authorized, and run the tool with ROOT pointing at the mirror. The foreign pair is ADDED to
+	// whatever the live lists hold, so the control arms a mirror in either tree state — a dormant one
+	// and, after the activation, an armed one. Everything stays inside os.tmpdir().
+	const mirror = fs.mkdtempSync(path.join(os.tmpdir(), 'inc24-mirror-'));
+	const into = rel => path.join(mirror, rel.split('/').join(path.sep));
+	try {
+		const live = parseLists(shippedTable).ApprovedRxEntries;
+		const livePairs = (pairsOf(live) || []).map(p => {
+			const [key, value] = p.split('->').map(Number);
+			return { key, value };
+		});
+		assert.ok(!livePairs.some(p => p.key === 999), 'the shipped RX list already approves the control pair 999->998');
+		const armedSource = shippedTable.replace(live,
+			() => approval.initializerFor(livePairs.concat([{ key: 999, value: 998 }])));
+		assert.ok(armedSource !== shippedTable, 'the arming substitution matched nothing, so this control ran on a dormant mirror');
+		fs.mkdirSync(path.dirname(into(approval.TABLE_REL)), { recursive: true });
+		fs.writeFileSync(into(approval.TABLE_REL), armedSource);
+		for (const rel of [approval.CONF_REL, approval.REGISTER_REL]) {
+			fs.mkdirSync(path.dirname(into(rel)), { recursive: true });
+			fs.copyFileSync(path.join(ROOT, rel.split('/').join(path.sep)), into(rel));
+		}
+		fs.mkdirSync(path.join(mirror, 'tools'), { recursive: true });
+		for (const f of ['scratch_activation_dryrun.js', 'approved_activation_set.js', 'gen_r187237_opcode_table.js']) {
+			fs.copyFileSync(path.join(ROOT, 'tools', f), path.join(mirror, 'tools', f));
+		}
+		const r = spawn(path.join('tools', 'scratch_activation_dryrun.js'), [], { cwd: mirror, maxBuffer: 8 << 20 });
+		return {
+			refused: r.status !== 0,
+			output: `${r.stdout || ''}\n${r.stderr || ''}`.split('\n').filter(l => l.length).slice(0, 8).join(' / '),
+		};
+	} finally {
+		fs.rmSync(mirror, { recursive: true, force: true });
+	}
+}
+check('D04 no gate is open over an empty list, and the shipped files did not move during this run', () => {
+	const conf = fs.readFileSync(CONF_SOURCE, 'utf8');
+	// An open gate over an EMPTY approval list is the one configuration that would mean this suite's own
+	// tool ran outside its sandbox; a gate open over the authorized set is what the owner asked for.
+	const state = approval.readStateIn(ROOT);
+	if ((state.rxGate || state.txGate) && !state.rxPairs.length && !state.txPairs.length) {
+		assert.fail(`a translation gate is open (${state.rxGate ? 'rx' : ''} ${state.txGate ? 'tx' : ''}) over two empty approval lists`);
+	}
+	assert.match(conf, /public static bool EnableRxTranslation = (true|false);/,
+		'Conf.cs no longer declares the RX gate where the runtime and the authorization reader both look');
 	assert.strictEqual(sha(SHIPPED_TABLE), tableHashBefore, 'R187237OpcodeTable.cs changed during the run');
+	assert.strictEqual(sha(CONF_SOURCE), confHashBefore, 'Conf.cs changed during the run');
+	const after = approval.classify(approval.readStateIn(ROOT));
+	assert.strictEqual(after.verdict, stateBefore.verdict, `the tree's activation state moved during the run: ${stateBefore.verdict} -> ${after.verdict}`);
 });
 
 // =========================================================== E — the committed artifact
@@ -387,18 +691,18 @@ check('E02 the committed artifact is that render, with only section 7 appended',
 	const fresh = fs.readFileSync(path.join(tmp, 'fresh1.md'), 'utf8');
 	const committed = fs.readFileSync(COMMITTED, 'utf8').replace(/\r\n/g, '\n');
 	assert.ok(committed.startsWith(fresh),
-		'the committed artifact is stale or hand-edited — regenerate with tools/run_increment22_scratch_dryrun.sh');
+		'the committed artifact is stale or hand-edited — regenerate with tools/run_increment24_scratch_dryrun.sh');
 	const appendix = committed.slice(fresh.length);
 	assert.ok(appendix.startsWith('\n---\n\n## 7. Part B'), `unexpected appendix: ${appendix.slice(0, 60)}`);
 	assert.ok(!/#\s[1-6]\./.test(appendix), 'the appendix repeats a numbered section the tool already renders');
 });
 check('E03 the committed section 3 table restates this run, cell by cell', () => {
 	const committed = fs.readFileSync(COMMITTED, 'utf8').replace(/\r\n/g, '\n');
-	const rows = [...committed.matchAll(/^\| (S\d) \| (.*) \| (.*) \| (\d+) \| (carry|refuse) \| (carry|refuse) \| (yes|no) \| (no|\*\*yes\*\*) \| (\d+) \|$/gm)];
-	assert.strictEqual(rows.length, 9, `${rows.length} scenario rows in section 3`);
+	const rows = [...committed.matchAll(/^\| (S\d+) \| (.*) \| (.*) \| (\d+) \| (carry|refuse) \| (carry|refuse) \| (yes|no) \| (no|\*\*yes\*\*) \| (\d+) \| (\*\*yes\*\*|no) \|$/gm)];
+	assert.strictEqual(rows.length, 12, `${rows.length} scenario rows in section 3`);
 	for (const m of rows) {
 		const s = byId.get(m[1]);
-		const seed = list => (s.mutated ? '(mutated)' : (list.length ? list.join(', ') : 'empty'));
+		const seed = list => (s.mutated ? '(mutated)' : (list.length ? list.join(', ') : 'empty')) + (s.baseline ? ' *(shipped, unseeded)*' : '');
 		assert.strictEqual(m[2], seed(s.seeded_rx), `${s.id} seeded RX column`);
 		assert.strictEqual(m[3], seed(s.seeded_tx), `${s.id} seeded TX column`);
 		assert.strictEqual(Number(m[4]), s.exit, `${s.id} exit column`);
@@ -407,41 +711,123 @@ check('E03 the committed section 3 table restates this run, cell by cell', () =>
 		assert.strictEqual(m[7], s.target_untouched ? 'yes' : 'no', `${s.id} untouched column`);
 		assert.strictEqual(m[8], s.manifest_untouched ? 'no' : '**yes**', `${s.id} manifest column`);
 		assert.strictEqual(Number(m[9]), s.note_count, `${s.id} note column`);
+		assert.strictEqual(m[10], s.owner_approval_match ? '**yes**' : 'no', `${s.id} authorization column`);
 	}
 });
-check('E04 both probe transcripts passed, and the counts are the ones this increment measured', () => {
+check('E04 every markdown table row in the artifact is closed and agrees with its own header', () => {
+	// A row missing its trailing pipe renders as prose, so the packet silently loses a column — which is
+	// how the section 2 "in the owner's authorized set" column first shipped. Re-checking every table
+	// means the next unterminated or wrong-width row cannot reach a report either.
+	const committed = fs.readFileSync(COMMITTED, 'utf8').replace(/\r\n/g, '\n');
+	let inFence = false;
+	let headerCells = null;
+	const tables = [];
+	let rows = 0;
+	for (const line of committed.split('\n')) {
+		if (line.startsWith('```')) { inFence = !inFence; headerCells = null; continue; }
+		if (inFence || !line.startsWith('|')) { headerCells = null; continue; }
+		assert.ok(line.endsWith('|'), `unterminated table row: ${line.slice(0, 96)}`);
+		const cells = line.split('|').length - 2;
+		if (headerCells === null) { headerCells = cells; tables.push({ header: line, body: [] }); }
+		else {
+			assert.strictEqual(cells, headerCells, `a row has ${cells} cells but its header has ${headerCells}: ${line.slice(0, 96)}`);
+			if (!/^[\s|:-]+$/.test(line)) tables[tables.length - 1].body.push(line);
+		}
+		rows++;
+	}
+	// The artifact's own tables, named rather than counted: a third table would mean the render changed
+	// shape without this suite being re-pointed, and a missing one would mean the packet lost a section.
+	assert.deepStrictEqual(tables.map(t => t.header.split('|')[1].trim()), ['pair', 'id'],
+		`the artifact's markdown tables are ${JSON.stringify(tables.map(t => t.header.slice(0, 40)))}`);
+	// Section 3's rows are the scenarios, and section 2 has to show every mapping the authorization
+	// names as approved — the table a reader actually scans before deciding.
+	assert.strictEqual(tables[1].body.length, scenarios.length, `section 3 has ${tables[1].body.length} rows for ${scenarios.length} scenarios`);
+	for (const list of [AUTHORIZED_RX, AUTHORIZED_TX]) {
+		for (const pair of list) {
+			const [key, value] = pair.split('->');
+			assert.ok(tables[0].body.some(l => l.includes(`${key} -> ${value}`) && l.trim().endsWith('yes |')),
+				`the authorized mapping ${key} -> ${value} is not an authorized-looking row of section 2`);
+		}
+	}
+	measure(`E04 checked ${rows} markdown table rows across ${tables.length} tables (${tables.map(t => t.body.length).join('/')})`);
+});
+check('E05 both probe transcripts passed, and the counts are the ones this increment measured', () => {
 	const committed = fs.readFileSync(COMMITTED, 'utf8').replace(/\r\n/g, '\n');
 	const [shipped, scratch] = splitProbeTranscripts(committed);
-	for (const [label, body, count] of [['shipped', shipped, 61], ['scratch', scratch, 56]]) {
+	const state = approval.readStateIn(ROOT);
+	// Measured 2026-11-13 by tools/run_increment24_scratch_dryrun.sh. A probe check appearing or
+	// disappearing re-points this line; it is never relaxed to keep a run green. The shipped half went
+	// from 105 to 111 because B05 and B06 emit one line per authorized pair — four RX plus two TX — and
+	// a dormant tree printed none of them; the scratch half is unchanged at 98 because it always saw
+	// the seeded authorized set. Both counts are re-derived from the transcript below, not trusted.
+	const pins = { shipped: 111, scratch: 98 };
+	for (const [label, body] of [['shipped', shipped], ['scratch', scratch]]) {
 		assert.ok(!/^FAIL/m.test(body), `${label} transcript has FAIL lines`);
-		assert.ok(body.includes(`INCREMENT 22 ACTIVATION PROBE (${label}) PASSED (${count} checks)`),
-			`the ${label} probe no longer reports ${count} checks: ${body.split('\n').filter(l => l.includes('PASSED')).join(' / ')}`);
+		const banner = /INCREMENT 24 ACTIVATION PROBE \((\w+)\) PASSED \((\d+) checks\)/.exec(body);
+		assert.ok(banner, `the ${label} probe transcript has no green INCREMENT 24 banner`);
+		assert.strictEqual(banner[1], label, `the ${label} block was produced in ${banner[1]} mode`);
+		assert.strictEqual(Number(banner[2]), pins[label],
+			`the ${label} probe now reports ${banner[2]} checks, not the ${pins[label]} this artifact pinned`);
+		// The shipped/split is explained by its own transcript: B05/B06 print one line per authorized
+		// pair, so the delta against the dormant 105 is exactly the size of the authorized set. If a
+		// check had gone quiet for another reason, the number here would not close.
+		if (label === 'shipped') {
+			const perPair = [...body.matchAll(/^PASS B0[56] (?:rx|tx) \d+ ->/gm)].length;
+			assert.strictEqual(perPair, AUTHORIZED_RX.length + AUTHORIZED_TX.length,
+				`the shipped transcript printed ${perPair} per-pair lines, not one per authorized pair`);
+			assert.strictEqual(pins.shipped - 105, perPair,
+				`the shipped count moved by ${pins.shipped - 105}, which the per-pair lines (${perPair}) do not account for`);
+		} else {
+			assert.strictEqual(pins.scratch, 98, 'the scratch count is not the one the seeded authorized set produced before');
+		}
 		assert.ok(new RegExp(`=== scratch activation probe \\(${label}\\) ===`).test(body), `${label} transcript lost its banner`);
 	}
-	// The armed half is the one that proves the carried set is boot-safe.
-	assert.ok(/A01 ApprovedRxEntries has 6 entries/.test(scratch), 'the armed probe does not see the six carried pairs');
-	assert.ok(/A02 ApprovedTxEntries has 2 entries/.test(scratch), 'the armed probe does not see the two carried replies');
-	assert.ok(/A01 ApprovedRxEntries has 0 entries/.test(shipped), 'the dormant probe is not describing the shipped tree');
-	assert.ok(/the real TX guard/.test(shipped) && /Ambiguous RX mapping for raw 858/.test(shipped),
-		'the guard measurements that justify excluding 71->914 are gone from the transcript');
+	// The scratch half proves the DOCUMENTED toolchain reproduces the authorized set, so what it must see
+	// is the authorization — not a remembered six.
+	const seen = body => {
+		const rx = /A01 ApprovedRxEntries has (\d+) entries/.exec(body);
+		const tx = /A02 ApprovedTxEntries has (\d+) entries/.exec(body);
+		assert.ok(rx && tx, 'the probe no longer reports the compiled list sizes');
+		return [Number(rx[1]), Number(tx[1])];
+	};
+	assert.deepStrictEqual(seen(scratch), [AUTHORIZED_RX.length, AUTHORIZED_TX.length],
+		'the armed probe does not see exactly the authorized pairs carried through the generator');
+	assert.deepStrictEqual(seen(shipped), [state.rxPairs.length, state.txPairs.length],
+		'the shipped probe is not describing the tree this suite is standing in');
+	// The guard measurements the owner's section 1 condition rests on, quoted from the program itself.
+	assert.ok(/TX mapping chain detected/.test(shipped) && /1555 -> raw 71 is itself a logical key/.test(shipped),
+		'the TX chain-guard measurement that justifies excluding 71->914 is gone from the transcript');
+	assert.ok(/Ambiguous RX mapping for raw 858/.test(shipped), 'the RX ambiguity guard measurement is gone from the transcript');
+	assert.ok(/is 111->720/.test(shipped), 'the check that the candidate set did not widen to the replay\'s 7th pair is gone');
 });
-check('E05 the artifact still bounds its own claims', () => {
+check('E06 the artifact still bounds its own claims', () => {
 	const committed = fs.readFileSync(COMMITTED, 'utf8').replace(/\r\n/g, '\n');
 	// Markdown wraps at ~78 columns, so a claim has to be matched on flowed text rather than a line.
 	const flowed = committed.replace(/\s+/g, ' ');
-	for (const claim of ['**generation-time** evidence', 'is not an activation, not a runtime test and not client behaviour',
-		'Both lists stay empty in the shipped tree', 'not level 6', 'no client ran',
-		'shipped table is never a target', 'It proves', 'not that R187237 enters the Lobby']) {
+	for (const claim of ['**generation-time** evidence about the toolchain an operator has to use',
+		'It is not a runtime test and not client behaviour', 'The shipped table is never a target',
+		'not level 5', 'not level 6', 'no client ran', 'It proves',
+		'not that R187237 enters the Lobby']) {
 		assert.ok(flowed.includes(claim), `the artifact no longer says "${claim}"`);
 	}
-	assert.ok(/S1 carries, and the only thing it produces is a note/.test(committed),
-		'section 5 lost the finding that this increment exists to make');
-	assert.ok(!/would then be rejected by the table/.test(committed),
-		'the disproved claim about 858->653 came back');
+	for (const claim of ['**S9 is the set being shipped, and it carries.**',
+		'**`858 -> 653` is activatable and durable, but it is not derivable from the manifest',
+		'**S10 is the finding an operator needs to know: the generator CARRIES a widening.**',
+		'**S11 proves the rollback shape carries too**',
+		'**S4 carries and is still not shipped.**',
+		'but section 4 of the authorization names it unapproved',
+		'**S7 and S8 stay fail-closed.**']) {
+		assert.ok(flowed.includes(claim), `section 5 no longer makes the finding "${claim}"`);
+	}
+	// The stale dormancy sentence must not come back: it is false in an armed tree, and an artifact that
+	// contradicts the tree it ships in is worse than one that measures it.
+	assert.ok(!/Both lists stay empty in the shipped tree/.test(flowed), 'the stale dormancy claim came back');
+	assert.ok(!/would then be rejected by the table/.test(committed), 'the disproved claim about 858->653 came back');
 });
 
 fs.rmSync(tmp, { recursive: true, force: true });
 for (const [status, name] of checks) console.log(`${status}  ${name}`);
 console.log(`\n${checks.length - FAILED}/${checks.length} scratch dry-run checks passed`
-	+ (process.env.INC22_DRYRUN ? ` (tool: ${process.env.INC22_DRYRUN})` : ' (tool: shipped)'));
+	+ (process.env.INC24_DRYRUN ? ` (tool: ${process.env.INC24_DRYRUN})` : ' (tool: shipped)')
+	+ ` — tree state ${stateBefore.verdict}`);
 if (FAILED) process.exitCode = 1;

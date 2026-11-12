@@ -48,17 +48,42 @@ prod_sources () {
 }
 
 results=()
+# The suite asks the owner's authorization before it will judge anything, so the flags come from the one
+# module that holds that decision and are frozen for the whole run: a control is evidence only if shipped
+# behaviour diverges from the authorization, and re-deriving the flags from a mutated copy would move the
+# yardstick along with the thing being measured.
+FLAGS="$(node tools/approved_activation_set.js --flags)"
+if [ -z "$FLAGS" ]; then
+  echo "PREFLIGHT FAILED: the authorization module produced no flags, so every control below would go red for the wrong reason" >&2
+  exit 1
+fi
+# control_csharp <label> <dump copy> — the copy is either shipped or mutated; both need the same build
+compile_csharp () { # <out-exe> <dump copy>
+  local exe="$1" src="$2"
+  local args=(-nologo -target:exe "-out:$exe" -r:packages/NetMsg.dll "$src"
+    tools/tests/CaptureProvenanceAcceptance.cs tools/tests/AuthorizationArgs.cs)
+  while read -r f; do args+=("$f"); done < <(prod_sources | grep -v "ProtocolDump.cs")
+  "$CSC" "${args[@]}" > "$exe.build.log" 2>&1
+}
+# A controls run is only evidence if the very same suite is green with nothing mutated; otherwise every
+# control "goes red" for a reason that has nothing to do with the mutation, and the run proves nothing.
+if ! compile_csharp "$WORK/base.exe" "$DUMP"; then
+  echo "BASE BUILD FAILED"; head -20 "$WORK/base.exe.build.log"; exit 1
+fi
+if ! "$WORK/base.exe" $FLAGS > "$WORK/base.run.log" 2>&1; then
+  echo "BASELINE (unmutated shipped sources) SHOULD HAVE PASSED"; tail -20 "$WORK/base.run.log"; exit 1
+fi
+echo "baseline: the unmutated 9I suite is green ($(grep -ac '^PASS' "$WORK/base.run.log") PASS lines) with the authorization flags supplied"
+
 # control_csharp <label> <mutated dump copy> <expect>
 control_csharp() {
   local label="$1" src="$2" exe="$WORK/$1.exe"
-  local args=(-nologo -target:exe "-out:$exe" -r:packages/NetMsg.dll "$src" tools/tests/CaptureProvenanceAcceptance.cs)
-  while read -r f; do args+=("$f"); done < <(prod_sources | grep -v "ProtocolDump.cs")
-  if ! "$CSC" "${args[@]}" > "$exe.build.log" 2>&1; then
+  if ! compile_csharp "$exe" "$src"; then
     results+=("FAIL $label: the mutated source did not compile")
     head -3 "$exe.build.log"
     return
   fi
-  if "$exe" > "$exe.run.log" 2>&1; then
+  if "$exe" $FLAGS > "$exe.run.log" 2>&1; then
     results+=("FAIL $label: the suite stayed green although the instrument was broken")
     return
   fi

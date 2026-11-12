@@ -4,11 +4,17 @@
 // but the default: branch then called its two catch-all shims on DIFFERENT bases —
 // PackedAckMap.TrySendEmptyAck received the raw wire while LobbyUnhandledHandle.TryHandle received the
 // resolved value, even though every key and every comparison inside PackedAckMap is a logical opcode
-// ((ushort)Opcodes.*). While both translation gates stay closed the two numbers coincide, so the branch
-// behaved. The moment any RX pair is activated it silently stops answering 20 lobby REQs.
+// ((ushort)Opcodes.*). While both translation gates stayed closed the two numbers coincided, so the
+// branch behaved. Task 13 Increment 24 opened both gates and armed the shipped lists with the owner's
+// authorized set, so the coincidence is over and the basis is now a live decision the server makes on
+// every frame: this suite therefore measures the invariant itself — the switch and both shims are
+// handed the RESOLVED number — against the armed shipped resolver, instead of resting on the two bases
+// happening to agree.
 //
 // Offline only. No client, no server, no socket, no login, no packet placed on a wire, no database,
-// no real capture, no gate opened, no approval entry added, no activation permission granted.
+// no real capture. This suite opens no gate, adds no approval entry and grants no permission; the armed
+// state it measures is the shipped tree's, handed to it as flags by tools/approved_activation_set.js
+// and never copied into this file. Absent or malformed flags fail the run closed.
 //
 // Compiled in is the real shipped code that stands alone: the RX and TX resolvers, the R187237 manifest,
 // the protocol profile and Conf. ClientConnection.cs, PackedAckMap.cs, LobbyUnhandledHandle.cs and
@@ -379,32 +385,50 @@ internal static class DispatchBasisAcceptance
 			string.Format("E07 every reshuffled pair in the map round-trips raw->logical->wire through the real resolvers ({0} failures), so the fixed basis is the one the resolvers already agree with", badEmitted));
 	}
 
-	// ============================================================ F — neutral today, correct after activation
+	// ============================================================ F — what the armed tree hands the shims
 
 	private static void SectionF()
 	{
-		Console.WriteLine("--- F: neutral while the gates stay closed, and what it fixes when they open");
-		OpcodeRxResolver shipped = OpcodeRxResolver.FromManifest(false);
+		Console.WriteLine("--- F: the shipped resolver is armed, so the basis below the switch is now a live decision");
+		OpcodeRxResolver shipped = OpcodeRxResolver.FromManifest(Conf.EnableRxTranslation);
 		List<KeyValuePair<ushort, ushort>> reqNumbers = ReqSideNumbers();
 		HashSet<ushort> reqKeys = new HashSet<ushort>(reqNumbers.Select(p => p.Value));
 
-		Check(shipped.Count == 0 && !shipped.Enabled,
-			string.Format("F01 the shipped RX resolver is disabled and holds no approved pair (Count={0}), which is what makes the two bases coincide today", shipped.Count));
-		Check(Conf.EnableRxTranslation == false && Conf.EnableTxTranslation == false,
-			string.Format("F02 both shipped gates are still closed in Conf ({0}/{1})", Conf.EnableRxTranslation, Conf.EnableTxTranslation));
-		Check(R187237OpcodeTable.ApprovedRxEntries.Count == 0 && R187237OpcodeTable.ApprovedTxEntries.Count == 0,
-			string.Format("F03 and both shipped approval lists are still empty ({0}/{1})",
-				R187237OpcodeTable.ApprovedRxEntries.Count, R187237OpcodeTable.ApprovedTxEntries.Count));
+		Check(shipped.Enabled && shipped.Count == AuthorizationArgs.ApprovedRx.Count,
+			string.Format("F01 the shipped RX resolver is the armed one: enabled through the authorized gate and holding exactly the {0} approved pairs (Enabled={1}, Count={2}) — it is no longer empty, so which number reaches a shim is a decision rather than a coincidence",
+				AuthorizationArgs.ApprovedRx.Count, shipped.Enabled, shipped.Count));
+		Check(Conf.EnableRxTranslation == AuthorizationArgs.RxGate && Conf.EnableTxTranslation == AuthorizationArgs.TxGate,
+			string.Format("F02 both shipped gates are exactly what the owner authorized in Conf ({0}/{1}, the authorization says {2}/{3})",
+				Conf.EnableRxTranslation, Conf.EnableTxTranslation, AuthorizationArgs.RxGate, AuthorizationArgs.TxGate));
+		Check(AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedRxEntries, AuthorizationArgs.ApprovedRx)
+			&& AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedTxEntries, AuthorizationArgs.ApprovedTx),
+			string.Format("F03 and both shipped approval lists are exactly the authorized sets ([{0}] / [{1}])",
+				AuthorizationArgs.Text(R187237OpcodeTable.ApprovedRxEntries), AuthorizationArgs.Text(R187237OpcodeTable.ApprovedTxEntries)));
 
-		bool passthrough = R187237OpcodeTable.All.All(e => { bool a; return shipped.Resolve(e.RawWire, out a) == e.RawWire && !a; });
-		Check(passthrough,
-			"F04 with the shipped resolver every manifest raw resolves to itself AND reports mappingApplied=false, so wire == num for every frame a client can send");
+		// What a frame the owner named does, and what every other frame does — measured row by row through
+		// the shipped lists rather than asserted from the old "nothing moves" position.
+		int authorizedRawRows = R187237OpcodeTable.All.Count(e => AuthorizationArgs.ContainsKey(AuthorizationArgs.ApprovedRx, e.RawWire));
+		int moved = R187237OpcodeTable.All.Count(e => shipped.Resolve(e.RawWire) != e.RawWire);
+		bool authorizedMove = R187237OpcodeTable.All.All(e =>
+		{
+			ushort target;
+			if (!AuthorizedTarget(e.RawWire, out target)) return shipped.Resolve(e.RawWire) == e.RawWire;
+			return shipped.Resolve(e.RawWire) == target;
+		});
+		Check(moved == authorizedRawRows && authorizedMove
+			&& R187237OpcodeTable.All.Count(e => !AuthorizationArgs.ContainsKey(AuthorizationArgs.ApprovedRx, e.RawWire)
+				&& shipped.Resolve(e.RawWire) == e.RawWire) == R187237OpcodeTable.All.Count - authorizedRawRows,
+			string.Format("F04 exactly {0} of the {1} manifest raws move under the shipped resolver, every one of them an authorized pair, while the other {2} resolve to themselves — so wire == num still holds for every frame the owner did not approve",
+				moved, R187237OpcodeTable.All.Count, R187237OpcodeTable.All.Count - moved));
 		Check(reqNumbers.All(p => shipped.Resolve(p.Key) == p.Key) && reqNumbers.All(p => shipped.Resolve(p.Value) == p.Value),
-			"F05 including every number either shim can be asked about on either basis, so this increment cannot change any behaviour that exists today");
+			string.Format("F05 neither basis of the {0} numbers either shim can be asked about is a key in the authorized RX set, so the armed set moves none of them and both shims still see exactly the numbers they saw before Increment 24 — measured, not assumed", reqNumbers.Count));
 
 		ProtocolProfile profile = ProtocolProfile.Create(Conf.ClientProfileId, Conf.EnableRxTranslation, Conf.EnableTxTranslation);
-		Check(profile != null && profile.Rx != null && !profile.Rx.Enabled && profile.Tx != null && !profile.Tx.Enabled,
-			string.Format("F06 the profile a live connection builds from the shipped Conf ({0}) is that same disabled pair — this is the exact factory call ClientConnection.cs makes", Conf.ClientProfileId));
+		Check(profile != null && profile.Rx != null && profile.Tx != null
+			&& profile.Rx.Enabled == AuthorizationArgs.RxGate && profile.Tx.Enabled == AuthorizationArgs.TxGate
+			&& profile.Rx.Count == AuthorizationArgs.ApprovedRx.Count && profile.Tx.Count == AuthorizationArgs.ApprovedTx.Count,
+			string.Format("F06 the profile a live connection builds from the shipped Conf ({0}) is the authorized pair — rx enabled over {1} pairs, tx enabled over {2}. This is the exact factory call ClientConnection.cs makes, and it is what A02/B01/B03 pin the basis of",
+				Conf.ClientProfileId, profile.Rx.Count, profile.Tx.Count));
 
 		int reshuffled = reqNumbers.Count(p => p.Key != p.Value);
 		int oldMisses = 0, newHits = 0, oldLandsElsewhere = 0;
@@ -443,6 +467,47 @@ internal static class DispatchBasisAcceptance
 		Check(attendance != null && attendance.RawWire == 561 && attendance.Logical == 771,
 			string.Format("F12 the sharpest of them: attendance reward claim raw {0} -> logical {1}; on the raw basis the branch that GRANTS the reward never ran and the lobby stub swallowed the claim",
 				attendance == null ? -1 : (int)attendance.RawWire, attendance == null ? -1 : (int)attendance.Logical));
+
+		// The invariant Increment 11 pins, stated on the armed tree rather than on the coincidence that
+		// used to hide it: for an approved pair the dispatcher and both shims are handed the resolved
+		// number — which is the only number a case label can be written against — and for every frame the
+		// owner did not approve they are handed the number it arrived with.
+		string conn = Source(ConnSource);
+		List<string> armedCases = new List<string>();
+		bool allApprovedResolve = true;
+		bool anyApprovedRawIsAnEnumValue = false;
+		foreach (KeyValuePair<ushort, ushort> p in AuthorizationArgs.ApprovedRx)
+		{
+			if (shipped.Resolve(p.Key) != p.Value) { allApprovedResolve = false; continue; }
+			if (Enum.IsDefined(typeof(Opcodes), (int)p.Key)) anyApprovedRawIsAnEnumValue = true;
+			string name = Enum.GetName(typeof(Opcodes), (int)p.Value);
+			if (name != null && conn.Contains("case Opcodes." + name + ":")) armedCases.Add(p.Key + "->" + p.Value + ":" + name);
+		}
+		Check(allApprovedResolve && armedCases.Count == AuthorizationArgs.ApprovedRx.Count && !anyApprovedRawIsAnEnumValue,
+			string.Format("F13 RESOLVED BASIS, PROVEN FOR AN APPROVED PAIR: all {0} authorized RX raws resolve through the shipped lists to a logical that has its own dispatcher case label ({1}), while none of those raws is an Opcodes value at all — the switch could not have dispatched them even if a shim were re-based onto the raw",
+				AuthorizationArgs.ApprovedRx.Count, string.Join(", ", armedCases.ToArray())));
+		List<string> heldFirm = AuthorizationArgs.ExcludedRx
+			.Where(ex => shipped.Resolve(ex.Key) == ex.Key)
+			.Select(ex => ex.Key.ToString()).ToList();
+		Entry unapprovedReq = R187237OpcodeTable.All.FirstOrDefault(e => !e.Identity
+			&& !AuthorizationArgs.ContainsKey(AuthorizationArgs.ApprovedRx, e.RawWire) && reqKeys.Contains(e.Logical));
+		Check(heldFirm.Count == AuthorizationArgs.ExcludedRx.Count
+			&& unapprovedReq != null && shipped.Resolve(unapprovedReq.RawWire) == unapprovedReq.RawWire,
+			string.Format("F14 AN UNAPPROVED RAW STILL DISPATCHES AS IT ARRIVED: all {0} section 4 exclusion raws ({1}) and {2} manifest rows in total resolve to themselves, e.g. {3} raw {4} reaches the dispatcher as {4} and not as its logical {5}",
+				AuthorizationArgs.ExcludedRx.Count, string.Join(", ", heldFirm.ToArray()),
+				R187237OpcodeTable.All.Count - moved, unapprovedReq == null ? "-" : unapprovedReq.Name,
+				unapprovedReq == null ? 0 : (int)unapprovedReq.RawWire, unapprovedReq == null ? 0 : (int)unapprovedReq.Logical));
+	}
+
+	/// <summary>The authorized logical this manifest raw is approved to translate to, if the owner approved it.</summary>
+	private static bool AuthorizedTarget(ushort raw, out ushort logical)
+	{
+		logical = 0;
+		foreach (KeyValuePair<ushort, ushort> p in AuthorizationArgs.ApprovedRx)
+		{
+			if (p.Key == raw) { logical = p.Value; return true; }
+		}
+		return false;
 	}
 
 	// ============================================================ G — the lobby shim's own labels
@@ -483,11 +548,11 @@ internal static class DispatchBasisAcceptance
 			"G08 PRESERVED, NOT REWRITTEN: G04 and G05 ship unchanged. Their packet semantics come from another client profile and no R187237 evidence names them, so the honest action is the blocker, not an edit");
 	}
 
-	// ============================================================ H — dormancy still holds
+	// ============================================================ H — the basis fix changed no mapping
 
 	private static void SectionH()
 	{
-		Console.WriteLine("--- H: nothing was activated to make this suite pass");
+		Console.WriteLine("--- H: the repair moved no number — manifest, permission source and factory as they stand");
 		int rows = R187237OpcodeTable.All.Count;
 		Check(rows == 735, string.Format("H01 the manifest is still 735 rows — measured {0}", rows));
 		Check(R187237OpcodeTable.All.Count(e => e.Identity) == 101 && R187237OpcodeTable.All.Count(e => !e.Identity) == 634,
@@ -495,8 +560,13 @@ internal static class DispatchBasisAcceptance
 				R187237OpcodeTable.All.Count(e => e.Identity), R187237OpcodeTable.All.Count(e => !e.Identity)));
 		Check(Conf.ClientProfileId == "R187237",
 			string.Format("H03 the active profile is still {0}", Conf.ClientProfileId));
-		Check(Regex.Matches(Source(RegisterSource), "activationPermission: true").Count == 0,
-			"H04 the evidence register still grants no activation permission to any descriptor");
+		string register = Source(RegisterSource);
+		List<string> granted = OwnerApprovedTuples(register);
+		Check(!register.Contains("activationPermission: true") && !register.Contains("activationPermission: false")
+			&& Regex.Matches(register, @"activationPermission: IsOwnerApproved\(ProtocolDirection\.(?:Rx|Tx), raw, logical\)").Count == 2
+			&& string.Join(" ", granted.ToArray()) == AuthorizationArgs.PermittedText(),
+			string.Format("H04 the register grants activation permission through no literal and no constant: both helpers ask IsOwnerApproved, whose tuples are exactly the authorized six [{0}]",
+				string.Join(" ", granted.ToArray())));
 		int factoryCallers = Directory.GetFiles(Path.Combine(_repoRoot, "AgentServer"), "*.cs", SearchOption.AllDirectories)
 			.Where(f => !Path.GetFileName(f).Equals("ActivationFactory.cs"))
 			.Count(f => File.ReadAllText(f).Contains("ActivationFactory.Build"));
@@ -567,10 +637,62 @@ internal static class DispatchBasisAcceptance
 		return outPairs;
 	}
 
+	/// <summary>Index of the '}' closing the '{' at <paramref name="open"/>, or -1.</summary>
+	private static int MatchingBrace(string text, int open)
+	{
+		int depth = 0;
+		for (int i = open; i < text.Length; i++)
+		{
+			if (text[i] == '{') depth++;
+			else if (text[i] == '}') { depth--; if (depth == 0) return i; }
+		}
+		return -1;
+	}
+
+	/// <summary>
+	/// The tuples the register's own permission predicate names, spelled in the flags' order
+	/// (direction, raw, logical). Read as text because this suite does not compile the register; the
+	/// predicate is written literally in it, so the granted set is measurable without executing it.
+	/// </summary>
+	private static List<string> OwnerApprovedTuples(string register)
+	{
+		List<string> items = new List<string>();
+		int at = register.IndexOf("private static bool IsOwnerApproved(", StringComparison.Ordinal);
+		if (at < 0) return items;
+		int open = register.IndexOf('{', at);
+		int close = open < 0 ? -1 : MatchingBrace(register, open);
+		if (close < 0) return items;
+		string body = register.Substring(open, close - open);
+		int rxTest = body.IndexOf("ProtocolDirection.Rx", StringComparison.Ordinal);
+		int rxOpen = rxTest < 0 ? -1 : body.IndexOf('{', rxTest);
+		int rxClose = rxOpen < 0 ? -1 : MatchingBrace(body, rxOpen);
+		if (rxClose < 0) return items;
+		string rx = body.Substring(rxOpen, rxClose - rxOpen);
+		foreach (Match m in Regex.Matches(rx, @"raw\s*==\s*(\d+)\s*&&\s*logical\s*==\s*(\d+)"))
+		{
+			items.Add("Rx:" + m.Groups[1].Value + ":" + m.Groups[2].Value);
+		}
+		foreach (Match m in Regex.Matches(body.Substring(rxClose + 1), @"raw\s*==\s*(\d+)\s*&&\s*logical\s*==\s*(\d+)"))
+		{
+			items.Add("Tx:" + m.Groups[1].Value + ":" + m.Groups[2].Value);
+		}
+		items.Sort(StringComparer.Ordinal);
+		return items;
+	}
+
 	// ---------------------------------------------------------------- entry point
 
-	private static void Main()
+	private static void Main(string[] args)
 	{
+		AuthorizationArgs.Parse(args);
+		if (!AuthorizationArgs.Present)
+		{
+			Check(false, AuthorizationArgs.AbsentReason());
+			Console.WriteLine();
+			Console.WriteLine("INCREMENT 11 DISPATCH-BASIS ACCEPTANCE FAILED: 1 of 1 checks");
+			Environment.Exit(1);
+			return;
+		}
 		_repoRoot = Directory.GetCurrentDirectory();
 		if (!File.Exists(Path.Combine(_repoRoot, ConnSource)))
 		{
@@ -601,9 +723,10 @@ internal static class DispatchBasisAcceptance
 		Console.WriteLine(_failed == 0
 			? string.Format("INCREMENT 11 DISPATCH-BASIS ACCEPTANCE PASSED ({0} checks)", _checks)
 			: string.Format("INCREMENT 11 DISPATCH-BASIS ACCEPTANCE FAILED: {0} of {1} checks", _failed, _checks));
-		Console.WriteLine("NOTE: synthetic verification only. It proves which numeric basis each shim is written against, that the");
-		Console.WriteLine("      two now agree, and that the change is neutral while both gates stay closed. It does not prove");
-		Console.WriteLine("      R187237 client compatibility, which needs an authorized live client test.");
+		Console.WriteLine("NOTE: synthetic verification only. It proves which numeric basis each shim is written against, that both");
+		Console.WriteLine("      now take the resolved one, and that on the armed shipped tree an authorized pair is dispatched under");
+		Console.WriteLine("      its logical while every unapproved raw is dispatched under the number it arrived with. It does not");
+		Console.WriteLine("      prove R187237 client compatibility, which needs an authorized live client test.");
 		Environment.Exit(_failed == 0 ? 0 : 1);
 	}
 }

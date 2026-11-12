@@ -1,0 +1,174 @@
+// Task 13 Increment 24 — the one reading of the owner's authorization that the compiled probes share.
+//
+// Before Increment 24 these probes asserted dormancy ("the shipped RX approval list is empty", "both
+// gates false"). The owner lifted that state for a specific set, so the honest replacement is not a
+// smaller claim but a narrower, stronger one: the live set equals the authorized set, and every pair
+// the owner excluded still does not translate. Neither half is checkable without knowing the
+// authorization, so it arrives as flags from tools/approved_activation_set.js (--flags), which is the
+// only copy of those numbers a probe may read. A probe that hard-coded 217->716 in twelve files would
+// still be green after a change it was supposed to notice.
+//
+// Fail-closed by design: absent or malformed flags are a FAIL, never a fallback to the old
+// "empty means dormant" expectation.
+using System;
+using System.Collections.Generic;
+
+internal static class AuthorizationArgs
+{
+	private static readonly string[] RequiredFlags =
+	{
+		"--approved-rx", "--approved-tx", "--excluded-rx", "--excluded-tx", "--gates", "--permitted"
+	};
+
+	public static readonly List<KeyValuePair<ushort, ushort>> ApprovedRx = new List<KeyValuePair<ushort, ushort>>();
+	public static readonly List<KeyValuePair<ushort, ushort>> ApprovedTx = new List<KeyValuePair<ushort, ushort>>();
+	// An excluded RX printed bare (363) arrives with Value == 0 and means "this raw must not translate".
+	public static readonly List<KeyValuePair<ushort, ushort>> ExcludedRx = new List<KeyValuePair<ushort, ushort>>();
+	public static readonly List<KeyValuePair<ushort, ushort>> ExcludedTx = new List<KeyValuePair<ushort, ushort>>();
+	public static readonly List<string> Permitted = new List<string>(); // "Rx:217:716", the register's own order
+	public static bool RxGate;
+	public static bool TxGate;
+	public static bool Present;
+	public static readonly List<string> Missing = new List<string>();
+
+	public static void Parse(string[] args)
+	{
+		Present = false;
+		Missing.Clear();
+		ApprovedRx.Clear(); ApprovedTx.Clear(); ExcludedRx.Clear(); ExcludedTx.Clear(); Permitted.Clear();
+		RxGate = false; TxGate = false;
+		var seen = new Dictionary<string, string>();
+		foreach (var raw in args ?? new string[0])
+		{
+			if (raw == null) continue;
+			int eq = raw.IndexOf('=');
+			if (eq > 0) seen[raw.Substring(0, eq)] = raw.Substring(eq + 1);
+		}
+		foreach (var flag in RequiredFlags) if (!seen.ContainsKey(flag)) Missing.Add(flag);
+		if (Missing.Count > 0) return;
+		if (!Pairs(seen["--approved-rx"], ApprovedRx) || !Pairs(seen["--approved-tx"], ApprovedTx)
+			|| !Excluded(seen["--excluded-rx"], ExcludedRx) || !Pairs(seen["--excluded-tx"], ExcludedTx)
+			|| !Gates(seen["--gates"]) || !PermittedRows(seen["--permitted"])) return;
+		Present = true;
+	}
+
+	private static bool Pairs(string text, List<KeyValuePair<ushort, ushort>> into)
+	{
+		into.Clear();
+		if (text == null) return false;
+		if (text.Length == 0) return true;
+		foreach (var item in text.Split(','))
+		{
+			ushort key, value;
+			if (!Pair(item, out key, out value)) return false;
+			into.Add(new KeyValuePair<ushort, ushort>(key, value));
+		}
+		return true;
+	}
+
+	private static bool Excluded(string text, List<KeyValuePair<ushort, ushort>> into)
+	{
+		into.Clear();
+		if (text == null) return false;
+		if (text.Length == 0) return true;
+		foreach (var item in text.Split(','))
+		{
+			ushort key, value;
+			if (item.IndexOf(':') < 0)
+			{
+				if (!ushort.TryParse(item, out key)) return false;
+				value = 0;
+			}
+			else if (!Pair(item, out key, out value)) return false;
+			into.Add(new KeyValuePair<ushort, ushort>(key, value));
+		}
+		return true;
+	}
+
+	private static bool Pair(string item, out ushort key, out ushort value)
+	{
+		key = 0; value = 0;
+		int colon = item.IndexOf(':');
+		if (colon < 0) return false;
+		return ushort.TryParse(item.Substring(0, colon), out key) && ushort.TryParse(item.Substring(colon + 1), out value);
+	}
+
+	private static bool Gates(string text)
+	{
+		if (text == null) return false;
+		foreach (var item in text.Split(','))
+		{
+			int eq = item.IndexOf('=');
+			bool parsed;
+			if (eq < 0 || !bool.TryParse(item.Substring(eq + 1), out parsed)) return false;
+			string name = item.Substring(0, eq);
+			if (name == "rx") RxGate = parsed;
+			else if (name == "tx") TxGate = parsed;
+			else return false;
+		}
+		return true;
+	}
+
+	private static bool PermittedRows(string text)
+	{
+		Permitted.Clear();
+		if (string.IsNullOrEmpty(text)) return false;
+		foreach (var item in text.Split(','))
+		{
+			string[] parts = item.Split(':');
+			ushort raw, logical;
+			if (parts.Length != 3 || (parts[0] != "Rx" && parts[0] != "Tx")) return false;
+			if (!ushort.TryParse(parts[1], out raw) || !ushort.TryParse(parts[2], out logical)) return false;
+			Permitted.Add(parts[0] + ":" + raw + ":" + logical);
+		}
+		return true;
+	}
+
+	/// <summary>Same membership, order-insensitive; a duplicate on either side counts as a difference.</summary>
+	public static bool SameSet(IEnumerable<KeyValuePair<ushort, ushort>> live, IEnumerable<KeyValuePair<ushort, ushort>> authorized)
+	{
+		return string.Equals(Text(live), Text(authorized), StringComparison.Ordinal);
+	}
+
+	public static bool Contains(IEnumerable<KeyValuePair<ushort, ushort>> set, ushort key, ushort value)
+	{
+		foreach (var p in set) if (p.Key == key && p.Value == value) return true;
+		return false;
+	}
+
+	public static bool ContainsKey(IEnumerable<KeyValuePair<ushort, ushort>> set, ushort key)
+	{
+		foreach (var p in set) if (p.Key == key) return true;
+		return false;
+	}
+
+	/// <summary>Sorted, deduplicated "key->value" text, so one spelling of a set comparison is enough.</summary>
+	public static string Text(IEnumerable<KeyValuePair<ushort, ushort>> set)
+	{
+		var items = new List<string>();
+		if (set != null) foreach (var p in set)
+		{
+			string s = p.Key + "->" + p.Value;
+			if (!items.Contains(s)) items.Add(s);
+		}
+		items.Sort(StringComparer.Ordinal);
+		return items.Count == 0 ? "(empty)" : string.Join(" ", items.ToArray());
+	}
+
+	public static string PermittedText()
+	{
+		var items = new List<string>(Permitted);
+		items.Sort(StringComparer.Ordinal);
+		return items.Count == 0 ? "(none)" : string.Join(" ", items.ToArray());
+	}
+
+	/// <summary>
+	/// The refusal a probe prints when the authorization did not reach it. A suite that quietly falls
+	/// back to "no pair is approved" would pass in exactly the tree where the owner has approved four.
+	/// </summary>
+	public static string AbsentReason()
+	{
+		return "no authorization flags (" + string.Join(", ", Missing.ToArray())
+			+ "); run the probe with $(node tools/approved_activation_set.js --flags)";
+	}
+}

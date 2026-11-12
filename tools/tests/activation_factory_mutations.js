@@ -27,12 +27,28 @@ const sources = [
   'AgentServer/AgentServer.Structuring.Opcode/OpcodeTxResolver.cs',
   'AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs',
   'AgentServer/AgentServer.Structuring.Opcode/ProtocolProfile.cs',
+  'tools/tests/AuthorizationArgs.cs',
   testPath,
 ];
 const originals = new Map(sources.map(file => [file, fs.readFileSync(path.join(root, file))]));
 const factory = originals.get(factoryPath).toString('utf8');
 const candidate = originals.get(candidatePath).toString('utf8');
 const results = [];
+
+// Increment 24: the compiled test now judges the armed tree against the owner's authorization, and that
+// authorization arrives as flags rather than being copied into the source. Every mutation run must hand
+// them over, exactly as run_increment9e_acceptance.sh does, or the probe fails closed on absent flags.
+function authorizationFlags() {
+  const res = spawnSync('node', ['tools/approved_activation_set.js', '--flags'], { cwd: root, encoding: 'utf8' });
+  if (res.error) throw res.error;
+  if (res.status !== 0) throw new Error('tools/approved_activation_set.js --flags exited ' + res.status);
+  const flags = res.stdout.split(/\s+/).filter(Boolean);
+  if (!flags.some(f => f.startsWith('--approved-rx=')) || !flags.some(f => f.startsWith('--permitted='))) {
+    throw new Error('tools/approved_activation_set.js --flags did not yield the authorization flags');
+  }
+  return flags;
+}
+const flags = authorizationFlags();
 
 function replaceOnce(text, oldText, newText) {
   if (oldText.length === 0 || text.split(oldText).length !== 2) {
@@ -64,7 +80,7 @@ function run(name, replacements, expectedExit, args = []) {
   const compileArgs = ['-nologo', '-target:exe', '-out:' + exe, ...inputs];
   const buildExit = execute(compiler, compileArgs, name + '.build.log');
   if (buildExit !== 0) throw new Error(name + ': compilation failed; not mutation detection');
-  const exit = execute(exe, args, name + '.log');
+  const exit = execute(exe, flags.concat(args), name + '.log');
   const text = fs.readFileSync(path.join(output, name + '.log'), 'utf8');
   const passed = (text.match(/^PASS\b/gm) || []).length;
   const failed = (text.match(/^FAIL\b/gm) || []).length;
