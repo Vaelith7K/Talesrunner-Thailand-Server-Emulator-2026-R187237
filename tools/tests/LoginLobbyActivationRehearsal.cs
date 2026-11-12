@@ -1,0 +1,554 @@
+// Task 13 Increment 21 — Login -> Lobby activation rehearsal against the shipped capture and the
+// real gated resolvers.
+//
+// Why this suite exists. The playable-first brief names one milestone: the R187237 client connects,
+// completes login and reaches the Lobby. The evidence already in the tree says exactly where that
+// stops: reports/Task12/evidence/capture_records.tsv carries the client's own frames, and in every
+// captured window the client logs itself out ~10 s after sending GAME_OPTION_GET_REQ on wire 858.
+// Everything before it — 15 LOGIN_AUTH_REQ, 17 ECC_SESSIONKEY_EXCHANGE_REQ, 1 LOGIN_REQ, 8
+// NOTIFY_MY_UDP_REQ, 10 I_AM_COMPLETE_FULL_CONNECTION — is identity (raw == logical) and is answered
+// today. The requests that are NOT identity are not enum members of this server at all, so
+// switch ((Opcodes)num) cannot reach a handler for them while the gates stay closed.
+//
+// That is the boundary this suite draws, in Executable form rather than in prose:
+//   * it reads the client's real request set out of the committed capture artifact instead of a list
+//     remembered in a report, so a new capture changes the rehearsal input;
+//   * it classifies each observed number against the shipped Opcodes enum and the shipped dispatcher
+//     text (identity-cased / member-not-cased / not-a-member);
+//   * it builds the boot-safe critical-path RX and TX sets out of LoginPathRegister's own
+//     descriptors — every pair it hands a resolver is a row someone cited, never a pair invented here;
+//   * it proves, by constructing the real OpcodeRxResolver / OpcodeTxResolver, that the critical-path
+//     set does NOT trip either chain guard, and that adding the Divination TX row to the same proposal
+//     DOES — which is the constraint the operator's activation decision has to respect;
+//   * and it re-proves dormancy: shipped approval lists empty, both gates false, every observed wire
+//     unchanged through the production profile, so nothing here can reach a connection.
+//
+// Offline only. No client, no server, no socket, no login attempt, no packet placed on a wire, no
+// database, no new capture, no gate opened, no approval entry added, no activation permission
+// granted. The two resolvers this suite translates through are locals inside single assertions —
+// they are never stored on a profile and nothing in AgentServer references them.
+//
+// A resolved logical value reaching a `case` label proves a handler is dispatched. It does NOT prove
+// the response body is what R187237 parses: that evidence is still owed (section F measures which
+// rows are owed it), and no check here claims otherwise.
+//
+// Compile and run with tools/run_increment21_acceptance.sh; exit 0 means all checks passed.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using AgentServer.Structuring.Opcode;
+using Conf = AgentServer.Conf;
+
+internal static class LoginLobbyActivationRehearsal
+{
+	private static int _failed;
+	private static int _checks;
+	private static string _repoRoot;
+
+	private const string CaptureSource = "reports/Task12/evidence/capture_records.tsv";
+	private const string ConnSource = "AgentServer/AgentServer.Network.Connection/ClientConnection.cs";
+	private const string TableSource = "AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs";
+	private const string EmptyInitializer = "new List<KeyValuePair<ushort, ushort>>().AsReadOnly()";
+	private static readonly Regex CaseLabel = new Regex(@"\bcase\s+Opcodes\.([A-Za-z_][A-Za-z0-9_]*)\s*:");
+
+	// One client frame lifted out of the committed capture artifact.
+	private sealed class Frame
+	{
+		public int Row;          // position in capture_records.tsv, which is the artifact's own chronology
+		public int SourceLine;   // line inside the file the frame was read out of
+		public string SourceFile = string.Empty;
+		public string Direction = string.Empty;
+		public string Time = string.Empty;
+		public ushort Wire;
+	}
+
+	private static List<Frame> _frames = new List<Frame>();
+	private static List<Frame> _dump = new List<Frame>();
+	private static List<ushort> _observedRx = new List<ushort>();
+
+	// ---------------------------------------------------------------- harness
+
+	private static void Check(bool cond, string label)
+	{
+		_checks++;
+		Console.WriteLine((cond ? "PASS " : "FAIL ") + label);
+		if (!cond) _failed++;
+	}
+
+	private static void Measure(string label)
+	{
+		_checks++;
+		Console.WriteLine("MEAS " + label);
+	}
+
+	private static KeyValuePair<ushort, ushort> P(ProtocolMappingDescriptor d, ProtocolDirection direction)
+	{
+		// The resolvers take (input, output): RX is raw -> logical, TX is logical -> raw.
+		return direction == ProtocolDirection.Rx
+			? new KeyValuePair<ushort, ushort>(d.RawWire, d.Logical)
+			: new KeyValuePair<ushort, ushort>(d.Logical, d.RawWire);
+	}
+
+	private static string Source(string relative)
+	{
+		return File.ReadAllText(Path.Combine(_repoRoot, relative.Replace('/', Path.DirectorySeparatorChar)));
+	}
+
+	private static string[] LinesOf(string relative)
+	{
+		return Source(relative).Replace("\r\n", "\n").Split('\n');
+	}
+
+	private static int LineWith(string[] lines, string needle, int from = 0)
+	{
+		for (int i = from < 0 ? 0 : from; i < lines.Length; i++)
+		{
+			if (lines[i].Contains(needle)) return i;
+		}
+		return -1;
+	}
+
+	private static bool IsEnumMember(ushort value)
+	{
+		return NamesOf(value).Count > 0;
+	}
+
+	/// <summary>
+	/// Every enum name declared with this value. Opcodes has aliases, so a single "the" name would
+	/// make the dispatcher-label lookup depend on which alias happens to be declared first.
+	/// </summary>
+	private static List<string> NamesOf(ushort value)
+	{
+		List<string> names;
+		return _namesByValue.TryGetValue(value, out names) ? names : new List<string>();
+	}
+
+	private static Dictionary<ushort, List<string>> _namesByValue = BuildNameMap();
+
+	private static Dictionary<ushort, List<string>> BuildNameMap()
+	{
+		var map = new Dictionary<ushort, List<string>>();
+		foreach (string name in Enum.GetNames(typeof(Opcodes)))
+		{
+			int value = (int)Enum.Parse(typeof(Opcodes), name, true);
+			if (value < 0 || value > 65535)
+			{
+				continue;
+			}
+			List<string> names;
+			if (!map.TryGetValue((ushort)value, out names))
+			{
+				names = new List<string>();
+				map[(ushort)value] = names;
+			}
+			names.Add(name);
+		}
+		return map;
+	}
+
+	// ============================================================ A — the capture is the authority
+
+	private static void LoadCapture()
+	{
+		string[] lines = LinesOf(CaptureSource);
+		Dictionary<string, int> col = new Dictionary<string, int>();
+		string[] header = lines[0].Split('\t');
+		for (int i = 0; i < header.Length; i++) col[header[i]] = i;
+		int row = 0;
+		foreach (string raw in lines.Skip(1))
+		{
+			row++;
+			if (raw.Length == 0 || raw.StartsWith("#")) continue;
+			string[] c = raw.Split('\t');
+			if (c.Length <= col["wire_raw"]) continue;
+			ushort wire;
+			if (!ushort.TryParse(c[col["wire_raw"]], NumberStyles.Integer, CultureInfo.InvariantCulture, out wire)) continue;
+			_frames.Add(new Frame
+			{
+				Row = row,
+				SourceLine = ParseInt(c[col["source_line"]]),
+				SourceFile = c[col["source_file"]],
+				Direction = c[col["direction"]],
+				Time = c[col["time"]],
+				Wire = wire,
+			});
+		}
+		_observedRx = _frames.Where(f => f.Direction == "C->S").Select(f => f.Wire).Distinct().OrderBy(w => w).ToList();
+		// The artifact holds three source groups (protocol_dump.tsv, opcodes_seen.tsv, intercept.txt),
+		// each chronological inside itself but concatenated after one another, so a timeline claim has to
+		// stay inside one group. protocol_dump.tsv is the per-frame one: it has the request and the
+		// answer rows in the order the socket saw them.
+		_dump = _frames.Where(f => f.SourceFile.EndsWith("protocol_dump.tsv", StringComparison.Ordinal))
+			.OrderBy(f => f.Row).ToList();
+	}
+
+	private static int ParseInt(string text)
+	{
+		int value;
+		return int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out value) ? value : -1;
+	}
+
+	private static void SectionA()
+	{
+		Console.WriteLine("--- A: the rehearsal follows the committed capture, not a remembered list");
+		Check(_frames.Count > 0, string.Format("A01 {0} parsed to {1} frames", CaptureSource, _frames.Count));
+		Check(_observedRx.Count == 15,
+			string.Format("A02 the captured client sends {0} distinct C->S wire numbers (expected the 15 the login windows show): {1}",
+				_observedRx.Count, string.Join(",", _observedRx.Select(w => w.ToString(CultureInfo.InvariantCulture)))));
+		Check(_observedRx.All(w => w < 8192),
+			"A03 every observed client number is below the dispatcher's `wire >= 8192` reject ceiling, so no frame is lost to it");
+		foreach (ushort w in new ushort[] { 15, 17, 1, 8, 10 })
+		{
+			Check(_observedRx.Contains(w), string.Format("A04 wire {0} ({1}) is in the captured sequence — login itself is exercised",
+				w, NameOfMember(w)));
+		}
+		Frame stall = _dump.FirstOrDefault(f => f.Direction == "C->S" && f.Wire == 858);
+		Check(stall != null, "A05 the frame-level capture contains the client's GAME_OPTION_GET_REQ on wire 858");
+		if (stall == null) return;
+		List<Frame> dumpClient = _dump.Where(f => f.Direction == "C->S").ToList();
+		Frame next = dumpClient.FirstOrDefault(f => f.Row > stall.Row);
+		double gap = SecondsBetween(stall.Time, next == null ? null : next.Time);
+		int answered = _dump.Count(f => f.Direction == "S->C" && f.Row > stall.Row && (next == null || f.Row < next.Row));
+		Measure(string.Format("A06 after wire 858 the client sent nothing for {0:0.000} s and the Server sent {1} frame(s) in that window; the next client frame is wire {2}",
+			gap, answered, next == null ? 0 : next.Wire));
+		Check(gap >= 9.0, string.Format("A07 the wait the client pays for the missing answer is {0:0.000} s (>= 9 s), which is the 11 s logout timer running out", gap));
+		Check(answered == 0, "A07b the Server sends literally nothing between the request and the client's next attempt, so this is no answer with a bad body — it is no answer");
+		List<ushort> after = dumpClient.Where(f => f.Row > stall.Row).Select(f => f.Wire).Take(4).ToList();
+		Check(after.Count == 4 && after[0] == 1761 && after[1] == 1004 && after[2] == 2306 && after[3] == 780,
+			string.Format("A08 the client then sends LIVE_MSG(1761), GAME_OPTION_SET_REQ(1004), UDP_STATISTICS_NOTIFY(2306) and its own LOG_OUT_REQ(780) — it logs itself out: {0}",
+				string.Join(",", after.Select(w => w.ToString(CultureInfo.InvariantCulture)))));
+		// One bad session is an anecdote. The same shape has to hold wherever 858 was captured.
+		List<string> outliers = new List<string>();
+		int occurrences = 0;
+		double minGap = double.MaxValue;
+		foreach (IGrouping<string, Frame> group in _frames.GroupBy(f => f.SourceFile))
+		{
+			List<Frame> client = group.Where(f => f.Direction == "C->S").OrderBy(f => f.Row).ToList();
+			foreach (Frame f in client.Where(f => f.Wire == 858))
+			{
+				occurrences++;
+				Frame n = client.FirstOrDefault(x => x.Row > f.Row);
+				if (n == null) { outliers.Add(group.Key + ": 858 with no following client frame"); continue; }
+				double g = SecondsBetween(f.Time, n.Time);
+				int sent = group.Count(x => x.Direction == "S->C" && x.Row > f.Row && x.Row < n.Row);
+				if (sent != 0) outliers.Add(group.Key + ": " + sent + " server frame(s) after 858");
+				if (n.Wire != 1761 && n.Wire != 1004) outliers.Add(group.Key + ": next client wire is " + n.Wire);
+				if (g < 4.0) outliers.Add(group.Key + ": gap " + g.ToString("0.000", CultureInfo.InvariantCulture) + " s");
+				if (g < minGap) minGap = g;
+			}
+		}
+		Measure(string.Format("A09 {0} captured 858 requests across {1} source files; shortest silence afterwards {2:0.000} s",
+			occurrences, _frames.Select(f => f.SourceFile).Distinct().Count(), minGap == double.MaxValue ? 0 : minGap));
+		Check(occurrences >= 9 && outliers.Count == 0,
+			string.Format("A10 in every one of the {0} captured GAME_OPTION_GET_REQs the Server answered none and the client fell back to the same give-up sequence: {1}",
+				occurrences, outliers.Count == 0 ? "no outliers" : string.Join(" | ", outliers)));
+	}
+
+	private static double SecondsBetween(string from, string to)
+	{
+		DateTime a, b;
+		if (from == null || to == null) return -1;
+		if (!DateTime.TryParseExact(from, "HH:mm:ss.fff", CultureInfo.InvariantCulture, DateTimeStyles.None, out a)) return -1;
+		if (!DateTime.TryParseExact(to, "HH:mm:ss.fff", CultureInfo.InvariantCulture, DateTimeStyles.None, out b)) return -1;
+		double seconds = (b - a).TotalSeconds;
+		return seconds < 0 ? seconds + 86400 : seconds;
+	}
+
+	private static string NameOfMember(ushort value)
+	{
+		List<string> names = NamesOf(value);
+		return names.Count == 0 ? "no Opcodes member" : names[0];
+	}
+
+	// ============================================================ B — what the shipped runtime does today
+
+	private static void SectionB()
+	{
+		Console.WriteLine("--- B: each observed request against the shipped dispatcher with the gates as they are");
+		Check(R187237OpcodeTable.ApprovedRxEntries.Count == 0 && R187237OpcodeTable.ApprovedTxEntries.Count == 0,
+			string.Format("B01 the shipped approval lists are still empty (rx={0} tx={1})",
+				R187237OpcodeTable.ApprovedRxEntries.Count, R187237OpcodeTable.ApprovedTxEntries.Count));
+		Check(!Conf.EnableRxTranslation && !Conf.EnableTxTranslation,
+			string.Format("B02 Conf.EnableRxTranslation={0} and Conf.EnableTxTranslation={1} as shipped",
+				Conf.EnableRxTranslation, Conf.EnableTxTranslation));
+		OpcodeRxResolver shipped = OpcodeRxResolver.FromManifest(Conf.EnableRxTranslation);
+		Check(_observedRx.All(w => shipped.Resolve(w) == w),
+			"B03 the production profile leaves every observed client number unchanged, so this rehearsal cannot change a dispatch");
+		string[] lines = LinesOf(ConnSource);
+		HashSet<string> cased = new HashSet<string>(Regex.Matches(Source(ConnSource), CaseLabel.ToString())
+			.Cast<Match>().Select(m => m.Groups[1].Value));
+		Check(cased.Count == 283, string.Format("B04 the outer dispatcher carries {0} `case Opcodes.` labels as the certified census records", cased.Count));
+		Func<ushort, bool> isCased = w => NamesOf(w).Any(n => cased.Contains(n));
+		List<ushort> identityCased = _observedRx.Where(w => isCased(w) && !IsReshuffled(w)).ToList();
+		List<ushort> reshuffledCased = _observedRx.Where(w => isCased(w) && IsReshuffled(w)).ToList();
+		List<ushort> memberNotCased = _observedRx.Where(w => IsEnumMember(w) && !isCased(w)).ToList();
+		List<ushort> notMember = _observedRx.Where(w => !IsEnumMember(w)).ToList();
+		Measure(string.Format("B05 classification of the 15 observed numbers: {0} identity-cased (answered today), {1} reshuffled-and-cased (misdispatch), {2} member-not-cased, {3} not an enum member at all",
+			identityCased.Count, reshuffledCased.Count, memberNotCased.Count, notMember.Count));
+		Measure("B06   identity-cased : " + Join(identityCased));
+		Measure("B07   misdispatched  : " + Join(reshuffledCased));
+		Measure("B08   not-cased      : " + Join(memberNotCased));
+		Measure("B09   not a member   : " + Join(notMember));
+		Check(identityCased.Contains((ushort)Opcodes.eServer_LOGIN_REQ) && identityCased.Contains((ushort)Opcodes.eServer_LOGIN_AUTH_REQ)
+			&& identityCased.Contains((ushort)Opcodes.eServer_ECC_SESSIONKEY_EXCHANGE_REQ)
+			&& identityCased.Contains((ushort)Opcodes.eServer_NOTIFY_MY_UDP_REQ)
+			&& identityCased.Contains((ushort)Opcodes.eServer_I_AM_COMPLETE_FULL_CONNECTION),
+			"B10 connection, authentication and login complete on identity numbers, so the milestone is not blocked by login itself");
+		Check(!isCased(858) && !isCased(1800) && !isCased(1004),
+			"B11 the three requests the client is waiting on (858 / 1800 / 1004) reach no handler while the RX gate is closed — the blocker is the translation, not a missing handler");
+	}
+
+	private static string Join(List<ushort> values)
+	{
+		return string.Join(", ", values.Select(w => string.Format(CultureInfo.InvariantCulture, "{0}({1})", w, NameOfMember(w))));
+	}
+
+	/// <summary>
+	/// Line of the outer dispatcher where any name of this logical value is used as a `case` label,
+	/// or -1. Searching every alias keeps the result independent of which alias is declared first.
+	/// </summary>
+	private static int CaseLabelLine(string[] lines, ushort logical)
+	{
+		foreach (string name in NamesOf(logical))
+		{
+			int at = LineWith(lines, "case Opcodes." + name + ":");
+			if (at >= 0)
+			{
+				return at;
+			}
+		}
+		return -1;
+	}
+
+	/// <summary>True when the name-matched manifest says this wire belongs to a different logical value.</summary>
+	private static bool IsReshuffled(ushort wire)
+	{
+		R187237OpcodeTable.Entry row = R187237OpcodeTable.All.FirstOrDefault(e => e.RawWire == wire);
+		return row != null && row.Logical != wire;
+	}
+
+	// ============================================================ C — the register is the only governed route
+
+	private static void SectionC()
+	{
+		Console.WriteLine("--- C: every pair the rehearsal uses is a cited row of LoginPathRegister");
+		List<ProtocolMappingDescriptor> rx = LoginPathRegister.All.Where(d => d.Direction == ProtocolDirection.Rx).ToList();
+		Check(rx.Count == 21, string.Format("C01 the register declares {0} Rx descriptors", rx.Count));
+		Check(LoginPathRegister.All.All(d => !d.ActivationPermission),
+			"C02 no descriptor in the register asks for activation permission");
+		List<ushort> observedWithoutDescriptor = _observedRx.Where(w => !rx.Any(d => d.RawWire == w)).ToList();
+		Measure(string.Format("C03 {0} of the {1} observed client numbers have no Rx descriptor at all: {2}",
+			observedWithoutDescriptor.Count, _observedRx.Count, string.Join(",", observedWithoutDescriptor.Select(w => w.ToString(CultureInfo.InvariantCulture)))));
+		Check(observedWithoutDescriptor.Count == 3 && observedWithoutDescriptor.Contains((ushort)111)
+			&& observedWithoutDescriptor.Contains((ushort)363) && observedWithoutDescriptor.Contains((ushort)1599),
+			"C04 the three gaps are 111 (manifest row 111->720 exists, nobody wrote a descriptor), 363 (no CSV row) and 1599 (eServer_AUCTION_SCHEDULE, a name this server enum does not define)");
+		CriticalRx = rx.Where(d => _observedRx.Contains(d.RawWire) && !d.IsIdentity && d.Evidence != EvidenceClass.Conflict).ToList();
+		Check(CriticalRx.Count == 6, string.Format("C05 the boot-safe critical-path RX set is {0} descriptors, one per blocking request", CriticalRx.Count));
+		Check(CriticalRx.All(d => IsEnumMember(d.Logical)),
+			"C06 every critical-path RX target is a real member of this server's Opcodes enum");
+		ProtocolMappingDescriptor options = CriticalRx.FirstOrDefault(d => d.RawWire == 858);
+		Check(options != null && options.Logical == (ushort)Opcodes.eServer_GetGameOption,
+			"C07 the 858 descriptor targets logical 653, which is eServer_GetGameOption — a cross-name route the name-matched manifest cannot carry");
+		Check(R187237OpcodeTable.All.All(e => !(e.RawWire == 858 || e.Logical == 653)),
+			"C08 the manifest really has no row for 858 or 653, so the activation decision for the lobby blocker cannot be taken from All alone");
+		string[] lines = LinesOf(ConnSource);
+		int label = LineWith(lines, "case Opcodes.eServer_GetGameOption:");
+		Check(label >= 0 && lines.Skip(label).Take(3).Any(l => l.Contains("LobbyHandle.Handle_GetGameOption")),
+			string.Format("C09 logical 653 is dispatched at ClientConnection.cs:{0} into LobbyHandle.Handle_GetGameOption", label + 1));
+	}
+
+	private static List<ProtocolMappingDescriptor> CriticalRx = new List<ProtocolMappingDescriptor>();
+
+	// ============================================================ D — the RX half actually reaches handlers
+
+	private static void SectionD()
+	{
+		Console.WriteLine("--- D: rehearsing the operator's RX decision through the production resolver");
+		List<KeyValuePair<ushort, ushort>> pairs = CriticalRx.Select(d => P(d, ProtocolDirection.Rx)).ToList();
+		OpcodeRxResolver armed = null;
+		string throwText = null;
+		try
+		{
+			armed = new OpcodeRxResolver(true, pairs);
+		}
+		catch (Exception ex)
+		{
+			throwText = ex.GetType().Name + ": " + ex.Message;
+		}
+		Check(armed != null, "D01 constructing the real RX resolver over the critical-path set does not throw — the chain guard is clear, so the server would start: " + (throwText ?? "no exception"));
+		if (armed == null) return;
+		Check(armed.Count == 6, string.Format("D02 the resolver translates {0} pairs and keeps identity pairs out of the map", armed.Count));
+		string[] lines = LinesOf(ConnSource);
+		foreach (ProtocolMappingDescriptor d in CriticalRx)
+		{
+			ushort resolved = armed.Resolve(d.RawWire);
+			int label = CaseLabelLine(lines, d.Logical);
+			Check(resolved == d.Logical && label >= 0,
+				string.Format("D03 wire {0} resolves to logical {1} ({2}) and that logical is a dispatcher case at ClientConnection.cs:{3}",
+					d.RawWire, d.Logical, NameOfMember(d.Logical), label + 1));
+		}
+		Check(CriticalRx.All(d => !pairs.Any(p => p.Key == d.Logical)),
+			"D04 no resolved logical is itself an approved raw, so a single resolve cannot be re-resolved into a third value");
+		OpcodeRxResolver disarmed = new OpcodeRxResolver(false, pairs);
+		Check(CriticalRx.All(d => disarmed.Resolve(d.RawWire) == d.RawWire),
+			"D05 the same set under EnableRxTranslation=false translates nothing — the guard is the gate, not the list");
+		bool applied;
+		Check(disarmed.Resolve(858, out applied) == 858 && !applied,
+			"D06 with the gate closed the resolver also reports mapping_applied=false, so a capture taken now can never be read as evidence of a mapping");
+	}
+
+	// ============================================================ E — the TX half, and the one co-activation that breaks it
+
+	private static void SectionE()
+	{
+		Console.WriteLine("--- E: rehearsing the TX decision the client's wait actually needs");
+		List<ProtocolMappingDescriptor> tx = LoginPathRegister.All.Where(d => d.Direction == ProtocolDirection.Tx && !d.IsIdentity).ToList();
+		Check(tx.Count == 3, string.Format("E01 the register carries {0} non-identity Tx descriptors: {1}", tx.Count,
+			string.Join(", ", tx.Select(d => string.Format("{0}->{1}", d.Logical, d.RawWire)))));
+		// The replies the captured client is waiting for are the ACKs of the requests it sent itself.
+		List<ProtocolMappingDescriptor> wanted = tx.Where(d => CriticalRx.Any(r => SameFamily(r.PacketName, d.PacketName))).ToList();
+		Check(wanted.Count == 2 && wanted.Any(d => d.Logical == 815) && wanted.Any(d => d.Logical == 1555),
+			string.Format("E02 {0} of them answer a request observed in the capture: GAME_OPTION_GET_ACK (815->377) and GET_AVATAR_ACK (1555->71)", wanted.Count));
+		OpcodeTxResolver armed = null;
+		try
+		{
+			armed = new OpcodeTxResolver(true, wanted.Select(d => P(d, ProtocolDirection.Tx)).ToList());
+		}
+		catch (Exception ex)
+		{
+			Console.WriteLine("FAIL E03 constructing the real TX resolver over the two needed replies threw: " + ex.Message);
+			_checks++;
+			_failed++;
+			return;
+		}
+		Check(armed != null && armed.Resolve(815) == 377 && armed.Resolve(1555) == 71,
+			"E03 logical 815 leaves on the client's GAME_OPTION_GET_ACK wire 377 and logical 1555 on its GET_AVATAR_ACK wire 71");
+		Check(armed.Resolve(2) == 2 && armed.Resolve(9) == 9 && armed.Resolve(16) == 16 && armed.Resolve(18) == 18,
+			"E04 the login ACK family 2/9/16/18 needs no TX pair at all — identity, which is why login works today");
+		List<KeyValuePair<ushort, ushort>> withDivination = wanted
+			.Select(d => P(d, ProtocolDirection.Tx))
+			.Concat(tx.Where(d => d.PacketName.Contains("Divination")).Select(d => P(d, ProtocolDirection.Tx)))
+			.ToList();
+		Check(withDivination.Count == 3, "E05 the Divination row 71->914 is the third TX descriptor, and logical 71 is GET_AVATAR_ACK's target wire");
+		bool threw = false;
+		string message = string.Empty;
+		try
+		{
+			new OpcodeTxResolver(true, withDivination);
+		}
+		catch (ArgumentException ex)
+		{
+			threw = true;
+			message = ex.Message;
+		}
+		Check(threw && message.Contains("chain"),
+			"E06 approving all three TX rows together throws the chain guard at construction, so the server would not boot — the activation packet must carry the two critical-path replies WITHOUT Divination: " + message);
+		OpcodeTxResolver disarmed = new OpcodeTxResolver(false, wanted.Select(d => P(d, ProtocolDirection.Tx)).ToList());
+		Check(disarmed.Resolve(815) == 815 && disarmed.Resolve(1555) == 1555,
+			"E07 with EnableTxTranslation=false the same two pairs emit nothing different, so rehearsal and runtime stay separate");
+	}
+
+	/// <summary>GAME_OPTION_GET_REQ and GAME_OPTION_GET_ACK are one family; GET_AVATAR_REQ and GET_AVATAR_ACK too.</summary>
+	private static bool SameFamily(string requestName, string replyName)
+	{
+		string stem = requestName.Replace("_REQ", string.Empty).Replace("=>eServer_GetGameOption", string.Empty);
+		if (requestName.Contains("GAME_OPTION_GET")) stem = "eServer_GAME_OPTION_GET";
+		if (requestName.Contains("GET_AVATAR")) stem = "eServer_GET_AVATAR";
+		return replyName.StartsWith(stem, StringComparison.Ordinal) && replyName.EndsWith("_ACK", StringComparison.Ordinal);
+	}
+
+	// ============================================================ F — the evidence still owed
+
+	private static void SectionF()
+	{
+		Console.WriteLine("--- F: what the rehearsal cannot prove, measured rather than assumed");
+		foreach (ProtocolMappingDescriptor d in CriticalRx.OrderBy(x => x.RawWire))
+		{
+			Measure(string.Format("F01 rx {0}->{1} {2}: evidence={3} body={4} collision={5}",
+				d.RawWire, d.Logical, d.PacketName, d.Evidence, d.Body, d.Collision));
+		}
+		List<ProtocolMappingDescriptor> replies = LoginPathRegister.All
+			.Where(d => d.Direction == ProtocolDirection.Tx && (d.Logical == 815 || d.Logical == 1555)).ToList();
+		Check(replies.All(d => d.Body != BodyStatus.BodyVerified),
+			"F02 neither reply the client is waiting on has a verified body, so activation alone cannot be reported as client compatibility");
+		Measure("F03 the two reply bodies are the outstanding evidence: GAME_OPTION_GET_ACK is " +
+			replies.First(d => d.Logical == 815).Body + " and GET_AVATAR_ACK is " + replies.First(d => d.Logical == 1555).Body);
+	}
+
+	// ============================================================ G — dormancy after Increment 21
+
+	private static void SectionG()
+	{
+		Console.WriteLine("--- G: the approval lists still have no home but a durable one");
+		string[] table = LinesOf(TableSource);
+		int rx = LineWith(table, "ApprovedRxEntries = ");
+		int tx = LineWith(table, "ApprovedTxEntries = ");
+		Check(rx >= 0 && table[rx].Contains(EmptyInitializer), string.Format("G01 ApprovedRxEntries is an empty list at {0}:{1}", TableSource, rx + 1));
+		Check(tx >= 0 && table[tx].Contains(EmptyInitializer), string.Format("G02 ApprovedTxEntries is an empty list at {0}:{1}", TableSource, tx + 1));
+		int entries = table.Count(l => l.Contains("new Entry("));
+		int identity = table.Count(l => Regex.IsMatch(l, @"new Entry\(""[^""]+"", (\d+), \1\)"));
+		Check(entries == 735 && identity == 101, string.Format("G03 the manifest the regenerate reproduces is still 735 rows / 101 identity (measured {0} / {1})", entries, identity));
+		string agent = Path.Combine(_repoRoot, "AgentServer");
+		List<string> production = Directory.GetFiles(agent, "*.cs", SearchOption.AllDirectories)
+			.Where(f => !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar)
+				&& !f.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar))
+			.Where(f => !f.Contains(Path.DirectorySeparatorChar + "AgentServer.Structuring.Opcode" + Path.DirectorySeparatorChar))
+			.Select(f => f.Substring(_repoRoot.Length + 1)).ToList();
+		List<string> translators = production
+			.Where(f => Regex.IsMatch(Source(f), @"new Opcode(Rx|Tx)Resolver\s*\("))
+			.ToList();
+		Check(translators.Count == 0,
+			string.Format("G04 no file outside the opcode infrastructure constructs a resolver directly ({0} found), so the rehearsal sets cannot be reached from a connection", translators.Count));
+		// An activation needs a signature the runtime cannot fake: an OperatorActivationAuthorization
+		// bound by value to one exact candidate-set fingerprint. The only construction site of that
+		// type in this tree is its own operator-side factory, which production never calls, so nobody
+		// in the shipped server holds an authorization for anything.
+		List<string> authorizers = production
+			.Where(f => Regex.IsMatch(Source(f), @"new OperatorActivationAuthorization\s*\(|OperatorActivationAuthorization\.ForCandidateSet\s*\("))
+			.ToList();
+		Check(LoginPathRegister.All.All(d => !d.ActivationPermission) && authorizers.Count == 0,
+			string.Format("G05 no descriptor asks for activation permission and {0} production files create an operator activation authorization, so nothing is activated", authorizers.Count));
+	}
+
+	// ---------------------------------------------------------------- main
+
+	private static int Main()
+	{
+		_repoRoot = Directory.GetCurrentDirectory();
+		if (!File.Exists(Path.Combine(_repoRoot, ConnSource)))
+		{
+			Console.WriteLine("Run this suite from the repository root.");
+			return 2;
+		}
+		try
+		{
+			LoadCapture();
+			SectionA();
+			SectionB();
+			SectionC();
+			SectionD();
+			SectionE();
+			SectionF();
+			SectionG();
+		}
+		catch (Exception ex)
+		{
+			// A suite that dies is never a suite that passed.
+			Console.WriteLine("FAIL -- the suite threw before finishing: " + ex.GetType().Name + ": " + ex.Message);
+			_failed++;
+			_checks++;
+		}
+		Console.WriteLine();
+		Console.WriteLine(_failed == 0
+			? string.Format("INCREMENT 21 LOGIN-TO-LOBBY ACTIVATION REHEARSAL PASSED ({0} checks)", _checks)
+			: string.Format("INCREMENT 21 LOGIN-TO-LOBBY ACTIVATION REHEARSAL FAILED: {0} of {1} checks", _failed, _checks));
+		Console.WriteLine("NOTE: this proves which client numbers the shipped dispatcher can and cannot reach, and that the critical-path");
+		Console.WriteLine("      activation set is boot-safe in the real resolvers. It does not prove R187237 reaches the Lobby: the gates");
+		Console.WriteLine("      are closed, and the two reply bodies the client waits on are still unverified.");
+		Environment.Exit(_failed == 0 ? 0 : 1);
+		return 0;
+	}
+}
