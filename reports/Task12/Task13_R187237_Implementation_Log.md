@@ -1025,3 +1025,111 @@ and `2306` and the misdispatched `111`/`363`, so the next honest step is a depth
 side of the same burst; if that keeps producing unknowns, the campaign asks for the capture session rather
 than manufacturing a body for it.
 
+## Increment 23 — the replies the client actually received, and what the TX set does to them (playable-first P1, W1 + W7)
+
+**Objective.** Increment 22 walked the observed burst request→reply. This increment walks it reply→client:
+it registers the **23 distinct S→C raw wires the shipped server put on the captured socket** (229 rows in
+`reports/Task12/evidence/capture_records.tsv`) and asks, per wire, what the server meant, what the client's
+own authorities would make of it, whether the TX set under review moves it, and whether the request-side
+walk predicted it. Nothing was activated and no process was started; the shipped tree is byte-identical at
+the end of this increment.
+
+**Verified source baseline.** `e2306d5` (*Task 13 Increment 22: deliver the consolidated Lobby activation
+packet, roadmap row 22, log entry and report*). Dormancy re-read on every run, not remembered: table sha256
+`c2d2db0b…478cf` identical at entry, after the acceptance runner and after the 9-control run; `Conf.cs:201`
+`R187237`, `:210`/`:219` both `false`; `R187237OpcodeTable.cs:768`/`:773` both empty initializers;
+`LoginPathRegister.cs:28`/`:33` every descriptor `activationPermission: false`; the manifest re-measured as
+a bijection (735 entries / 735 distinct raw / 735 distinct logical); `database/` untouched.
+
+**What was implemented.** No shipped runtime source changed — the diff is `tools/` plus `reports/`.
+
+1. `tools/gen_lobby_reply_side.js` (533 lines) → `Task13_Increment23_LobbyReplySide.tsv` (73 note lines +
+   header + **23 rows × 26 columns**). Seven authorities re-read on every run: the capture, the client CSV,
+   the manifest, the alias-aware enum, the whole-`AgentServer/` emitter tree (574 qualified stamps inside
+   775 `WriteOP` calls), `LoginPathRegister.cs`, `Conf.cs`, plus Increment 22's artifact for the coverage
+   join.
+2. `tools/tests/lobby_reply_side_acceptance.js` (566 lines, **24 checks** A1–G5) — an independently written
+   second reading of the same authorities, not a re-run of the generator.
+3. `tools/run_increment23_acceptance.sh` (91 lines) — dormancy preflight, two regenerations into temp paths
+   with byte equality against the committed artifact, this suite **plus Increment 22's 31 checks with their
+   own artifact hash guard**, then the postflight re-hash. `tools/run_increment23_mutation_controls.sh`
+   (182 lines) — **9 controls** in a byte-verified `$TEMP` mirror (6 instrument rules, 2 shipped authorities,
+   1 hand-edited cell), with 10 files re-hashed afterwards.
+
+**Findings, each measured rather than reasoned.**
+
+* **The TX two touch 0 of the 23 observed replies**, so approving them disturbs nothing the client was seen
+  to receive. Full-table activation is the other question and is published separately: **17** of the 23
+  would move, 6 already correct. Neither number argues for the set on its own, because both replies the set
+  creates (`815`, `1555`) were never sent at all.
+* **Where they would land unapproved is decided by the manifest itself**: raw **815** is
+  `eServer_DISCONNECT_FROM_SERVER_ACK`'s wire (`R187237OpcodeTable.cs:297`) and raw **1555** is no entry's
+  raw wire at all. Approving RX alone therefore produces a disconnect reading and a silence, so the packet
+  asks for RX six and TX two as one set.
+* **Reply coverage points at RX, not TX**: of 13 predicted replies, 4 were seen (`9, 16, 18, 557`) and 9
+  never (`3, 318, 815, 1287, 1377, 1555, 1746, 1816, 1960`); for **8 of those 9**, every request that should
+  have caused one is `IGNORED_TODAY` or `MISDISPATCH_TODAY` in Increment 22's register — the handler exists
+  and is unreachable while `EnableRxTranslation=false`. The ninth, `3←1/217`, hangs off a request that *is*
+  answered today, so its absence is capture coverage or a conditional branch, and the artifact says it
+  cannot tell the two apart rather than guessing.
+* **The observed surface of the client's own reading**: 6 identity / 17 reshuffled; 6 read as intended, 6
+  collide (`557→1095`, `672→1370`, `850→717`, `896→1909`, `967→569`, `984→1188`), 11 undecided because this
+  manifest holds no raw key for them (`160, 358, 1001, 1010, 1091, 1200, 1385, 1420, 1465, 1624, 1958`), 0
+  ambiguous.
+* **A stamp is not a producer.** Packet classes stamp their opcode inside their own constructors, so the
+  first version classified 22 of 23 rows as "outside a handler" — a tautology that looked like a finding.
+  Attribution is now the `new <Class>(` call site, with the stamp's own method used only for the inline
+  stampers that build no class: **13 in a `Handle_*` method, 9 outside one, 1 with no producer anywhere**.
+  That one is wire **14**, which is exactly `LoginPathRegister.cs:52–57`'s documented position, and the
+  earlier "5 wires have no emitter" gap closes to 1 (the other 4 are `DBInit.cs` / `ServerSettingHolder.cs`
+  pushes with no request behind them).
+* **The shipped register disagrees with the socket on one row's direction**: 5 observed replies carry a
+  descriptor — `Tx(2,2)`, `Tx(9,9)`, `Tx(16,16)`, `Tx(18,18)` agree with the capture, and the fifth is
+  `Rx(14,14)`, declared Rx for a wire this corpus only ever sees as S→C. Reported with its own reason code,
+  not reconciled silently.
+
+**Instrument defects found and fixed in the instrument (eight).** The constructor-as-producer rule above
+(control **M1** reproduces it); a suite `read()` that joined the repo root to already-absolute constants,
+plus a `CONF_CS` pointing at the wrong project; a `time_span` first built on `timestamp_utc`, which is not
+the clock this capture carries (A2/A3 now use the `time` column and keep non-numeric `pkt_len` values exactly
+as the generator does); a gate check that matched `Conf.cs:207`'s **doc comment** "Set
+EnableRxTranslation=true in" instead of the declaration — the stale-in-source-comment trap, now caught in
+the instrument; substring reason codes, where `NOT_PREDICTED_…` satisfied a check written for
+`PREDICTED_…` (whole-token `hasCode()` at all five call sites); a wrong C1 premise that treated the
+identity `Tx(n,n)` descriptors as claims; two controls that were not controls (one behaviourally
+equivalent, one expecting a derivation mismatch where the honest failure is the committed artifact going
+**stale**, which is how tampering a shipped authority must present); and nine `sed -E` programs that either
+mutated nothing or destroyed their target's syntax, each now verified by running it and `node --check`-ing
+the result before it is wired in, with `bash -n` gating the runner. No expectation was relaxed to reach
+green: the controls that first reported `harness broke` were fixed in the harness and the sed programs.
+
+**Claimed evidence classes, at the seven levels.** *1 Source implementation* — CONFIRMED: one generator and
+one suite reviewed line by line, no shipped runtime source touched. *2 Synthetic/unit* — CONFIRMED: **24/24**
+reply-side checks. *3 Regression* — CONFIRMED: Increment 22's **31/31** re-run inside this increment's
+runner with its artifact hash guard, **9/9** mutation controls red-as-required with the real tree re-hashed
+identically, and **all 32 `tools/run_*.sh` green** (0 red). *4 Release build* —
+**not required by this increment**: no C# file changed; the shipped table hash is identical before and after
+every run, both lists still the empty initializer and both gates still `false` when re-checked straight after
+the sweep. *5 Authorized runtime* — **NOT PERFORMED**: no process started, no socket opened. *6 Actual
+client behaviour* — **NOT OBSERVED**. *7 Full playable session* — **NOT ACHIEVED AND NOT CLAIMED: R187237
+DOES NOT REACH THE LOBBY.**
+
+**One finding about the previous increment's artifact, found by the sweep rather than by reading.**
+`run_increment22_scratch_dryrun.sh` rewrites `Task13_Increment22_ScratchActivationDryRun.md` with CR bytes in
+different places than the committed file: the two are identical after CR stripping (393 CR-bearing lines in
+each), so no number moved, but that artifact is **not byte-stable across regeneration** the way the two TSV
+registers are — their runners require byte equality, this one is not covered by such a guard. The working
+copy was restored to the committed bytes instead of being committed as line-ending churn, and the gap is
+reported, not absorbed: no assertion was relaxed, and the fix belongs in that runner's transcript append if
+the owner ever asks for it.
+
+**Next executable increment.** None that reaches Lobby without authority. The single consolidated request is
+`Task13_Increment23_Lobby_Activation_and_LiveTest_Decision.md`: RX six + TX two by digest, why the TX half
+matters even though it touches 0 observed replies, the two reply-path facts no mapping fixes (`1816`
+bypasses TX entirely; `1746` belongs on raw `815`), `111→720` / `363` / `71→914` on their own lines, the
+bounds of one live Client session with capture, and a table of what each possible answer buys. Under the
+Scope Correction the campaign stops generating registers here: the reply-side read has stopped producing new
+static unknowns about the Lobby path, and the remaining ones are owner-gated. The no-gate alternative —
+renumbering `Opcodes.cs` to the R187237 wire values so identity dispatch lines up with both gates off — was
+considered and rejected as an activation bypass, and report §11 records why.
+
