@@ -115,6 +115,7 @@ Each row is one commit pair at most (implementation, then report), per PART 6/PA
 | **19** | W3 continued | Close the delegation gap Increment 13 named: follow the 68 `BODY_DELEGATES_TO_HANDLER_CLASS` hazard rows one call frame into their **29** `Handle` classes (68 distinct `Class.Method` targets) and add depth-2 columns to the hazard register, so `handler_replies` / `account_effect` stop being case-body-only | 13 | READY (new — opened by Increment 13's own scope-limit line) — **delivered `bcb305e`** | the register states, for each of the 82, either the handler's effect or a named reason it cannot be stated; `BODY_DELEGATES_TO_HANDLER_CLASS` population measured and falling; generator + suite still byte-reproducible — **met, with the middle clause reported as measured: 82/82 rows now state an effect or a reason (68 gain eight depth-2 cells, 65 carry a `DEPTH2_*` code, the lone `NONE` row is inline), the population is measured and *unchanged at 68* because it counts shipped dispatcher behaviour this campaign may not alter, and the sub-population it was reaching for — delegating rows with no stated effect — fell to *0*; 126 checks green against a second implementation of the same depth-2 analysis, 43/43 controls, columns 1–23 byte-identical to Increment 13's file, two fresh regenerations identical to it, all 25 `tools/run_*.sh` green, Release 0 errors / 123 unchanged warnings, no shipped source touched, no database connected** |
 | **20** | W3 continued | Close the depth-2 gap Increment 19 named: read the **58** further-effect calls that depth 2 listed but did not open, across the **36** hazard rows whose effect continues a third time, and add depth-3 columns (8 more) to the hazard register | 19 | READY (new — opened by Increment 19's own `depth2_further_effect_calls` column) — **delivered `ccd2de3`** | the register states, for each of the 36 continuing rows, what the third frame reads, replies, writes and reaches, or names what continues past it; the columns are byte-reproducible and re-derived by a second implementation; the widening provably does not touch the columns below it — **met: 82 rows x 40 columns, columns 1–31 byte-identical to Increment 19's file, 159 lines identical across two fresh regenerations, 138 checks green (section L, 13 checks, is an independently written second implementation of the same depth-3 walk), 56/56 mutation controls (13 new, including one that requires the frame column NOT to move and one that requires the generator to write no register), Release 0 errors / 123 unchanged warnings, all 25 `tools/run_*.sh` green** |
 | **21** | W1 + W7 (playable-first **P1: Login → Lobby**) | Stop widening W3 and trace the real client sequence instead: find the actual blocking request/response pair for the Lobby milestone, and implement whatever of that path is buildable with the gates closed | 13, 19, 20 (dependency only in the sense that its census is re-measured, not re-used) | **READY for everything this campaign is allowed to do; the milestone itself stays OWNER-BLOCKED (activation) + EVIDENCE-BLOCKED (two reply bodies)** — **delivered `cb23bd6`** | the blocker is named from the capture rather than from a remembered list, the fix on that path is proven by a suite that goes red when it is undone, and nothing is activated — **met: 411 capture frames parsed to 15 distinct C->S wires and classified 6 identity-cased / 1 misdispatch / 1 member-not-cased / 7 not-a-member; login proven *not* the blocker (B10); the blocker measured as 0 server frames in a 9.912 s window after wire 858, repeated in **13 of 13** captured 858s, ending in the client's own `LOG_OUT_REQ`; the verified defect on that path — the generator hard-emitting both approval lists empty, i.e. silently deleting the activation the owner has not yet granted — fixed, and pinned by 36 carry-over checks + 66 rehearsal checks + **18/18 mutation controls**, control G1 being the pre-Increment-21 defect itself; all **27** `tools/run_*.sh` green, Release rebuild 0 errors / 123 unchanged warnings, shipped table hash-identical before and after, both gates still false and both lists still empty** |
+| **22** | W1 + W7 (playable-first **P1: Login → Lobby**) | Stop reasoning from the 735-row manifest, which describes what *could* fire, and make the **observed burst** the basis: replay the 15 distinct C→S raw wires the client was captured sending through the shipped authorities twice — today's basis and the candidate basis — and dry-run the candidate set against the documented generator in scratch copies only | 21 (13, 19, 20 dependency only in that their census is re-measured) | **READY for everything this campaign is allowed to do; the milestone itself stays OWNER-BLOCKED (activation) + EVIDENCE-BLOCKED (two reply bodies)** — **delivered `3b94e82`** | every published column re-derived from the authorities on each run, byte-reproducible, and no mapping activated — **met: 15 rows × 22 columns (5 answered-today identity + 2 misdispatch + 8 ignored = 15; the candidate set moves 6 onto a cased handler, leaves 2 ignored and 2 misdispatching), 31 replay checks + 26 dry-run checks green, nine scenarios S0–S8 with 4 carried and 5 refused exactly as predicted and the probe re-compiled against both the shipped table (61 checks) and the S1-carried table (56), **28/28 mutation controls** red-as-required with 13 guarded hashes identical, all **30** `tools/run_*.sh` green, Release rebuild 0 errors / 123 unchanged warnings, shipped table hash-identical before and after, both gates `false`, both lists empty, every descriptor `activationPermission: false`, `database/` untouched, no process started** |
 
 Increments 11, 12 and 13 are independent of each other and of any owner decision; they exist so the
 campaign keeps shipping real source improvements while W1, W7 and W9 wait. Row 19 was not in the original
@@ -192,18 +193,28 @@ reader local named `reader` — which is why the frame column keys on the declar
 carries as a deliberate wrong rule (L08) and a control pins from the shipped side by requiring the frame column
 *not* to move.
 
-Every unblocked row in this schedule (10, 11, 12, 13, 19, 20) is now delivered; 14–18 remain
+Every unblocked row in this schedule (10, 11, 12, 13, 19, 20, 21, 22) is now delivered; 14–18 remain
 EVIDENCE-/OWNER-BLOCKED, and the 82 rows' evidence columns stay dashes until a capture supplies the authority. The
-remaining mechanical scope is 12 distinct bodies across 9 rows, and `Task13_Increment20_Report.md` §11 explains
-why spending it would buy less than the depth-3 pass did, and why the next useful increment is owner-facing.
+remaining mechanical scope of the W3 ladder is 12 distinct bodies across 9 rows, and `Task13_Increment20_Report.md`
+§11 explains why spending it would buy less than the depth-3 pass did, and why the next useful increment is
+owner-facing. Rows 21 and 22 were added by the campaign to itself on that reasoning, and both landed on the same
+fact from opposite directions: the blocker is measured silence, and the toolchain the activation lands in is now
+provably durable. `Task13_Increment22_Report.md` §11 names the one dependency-ready read that still needs no
+authority — the reply side of the same observed burst — and says plainly that if it keeps producing unknowns, the
+campaign asks for the capture session instead of manufacturing bodies for it.
 
 ---
 
 ## 5. Owner decision points (nothing else can move these)
 
-1. **D-1 — LIVE_MSG RX 1761→1129.** Approve, reject, or defer. Full packet with the exact diff, the
-   four gates it must pass and the rollback: `reports/Task12/Task13_Increment10_LIVE_MSG_Activation_Decision.md`.
-   This is the only decision that converts BLK-1 from *known* to *fixed*.
+1. **D-1 — the Lobby activation set.** Since Increment 22 this is **one packet, not one number**:
+   `reports/Task12/Task13/Task13_Increment22_Lobby_Critical_Path_Activation_Decision.md` carries RX six
+   (`858→653`, `1800→1203`, `1761→1129`, `217→716`, `1004→429`, `780→1764`) and TX two (`815→377`,
+   `1555→71`) by measured digest, with `71→914` excluded and shown to be excluded, the separate `111→720`
+   yes/no, the `858→653` NOTE accepted or declined, and the `363` gate-or-leave decision. The per-number
+   packet that started this ladder remains the record for LIVE_MSG alone:
+   `reports/Task12/Task13_Increment10_LIVE_MSG_Activation_Decision.md`. This is the only decision that
+   converts BLK-1 from *known* to *fixed*.
 2. **D-2 — session lifetime policy.** `bin/settings.ini:22` currently ships `EnableTimedOutCheck=false`,
    which is what is masking BLK-2. Turning the sweep back on before D-1 lands disconnects every
    R187237 client exactly `TimedOutCheckTime` after login, because nothing refreshes `LastPingTime`
@@ -393,6 +404,24 @@ Found while executing TASK 13 PART 2.1/2.4/2.5. They narrow claims; none of them
    858s the client received no answer and then sent its own `LOG_OUT_REQ`. Login itself works on identity numbers.
    That is why item 11's recommendation stands, redirected: the useful next artifact is the digest-bound decision
    packet, because the place it lands is now durable.
+13. **Increment 22 corrected this roadmap's own sentence about what happens when `858 → 653` is approved.** A
+   draft of the new register claimed the table generator would *refuse* that pair on a later regeneration, which
+   would have made the single most important activation on the Lobby path undeliverable by design. It does not:
+   `carryOverProblems()` refuses only an out-of-`ushort` pair, one key approved twice with different targets, or a
+   mapping chain, and manifest membership is a `NOTE`. Measured in scratch copies only — S1 (RX six + TX two)
+   carries all eight pairs and prints one note about `(858, 653)`, and S3, the same set minus that pair, carries
+   with **0** notes, so the note belongs to that one pair and nothing is deleted. Two further results change how an
+   activation should be described to the owner rather than only how it is worded. (a) **Approving the TX set is not
+   the same as giving the client a mapped reply wire**: `1004 → 429` answers through `PackedEmptyAck`, which writes
+   the caller-supplied **1816** straight into the opcode slot (`REPLY_WIRE_BYPASSES_TX`), while `780 → 1764` replies
+   with `PackedDisconnectFromServerAck` on wire **1746**, a *third* TX candidate this proposal deliberately does not
+   sweep into the two rows it signs. (b) **The pre-login chain is judged on the resolved number**, so `1761` and
+   `217` are dropped today and become reachable exactly when their own mapping is approved — the ordering of the two
+   halves is therefore a client-visible question, not an implementation detail. The instrument that found all of
+   this also found a hazard no mapping can fix: `363` is absent from the manifest and the client CSV, and today it
+   runs `GameRoomHandle.Handle_KickPlayer`, whose first two statements read an unbounded `Int16` length and ask for
+   that many Big5 bytes from a 35-byte payload; it is reported, not edited, and the retained capture cannot say what
+   the length value was.
 
 ---
 

@@ -937,3 +937,91 @@ decision is to rebuild that set as the digest-bound decision packet Increment 20
 an owner signs now finally has a durable place to land; the depth-3/depth-4 description track stays closed on
 purpose, per §5.
 
+## Increment 22 — the burst the client actually sent, and what the guard really does with it (playable-first P1, W1 + W7)
+
+**Objective.** Increment 21 named the blocker from the capture. This increment makes the capture the
+*basis* of the instrument: instead of enumerating what could fire (the 735-row manifest, the misdispatch
+register, the hazard register at depth 3), it replays the **15 distinct C→S raw wires Client R187237 was
+observed sending**, twice — once as the server behaves today, once as it would behave if the candidate set
+were approved — and re-derives every published column from the authorities on each run. Nothing was
+activated; the shipped runtime tree is not a single byte different at the end of this increment.
+
+**Verified source baseline.** `aff6bf8` (*Task 13 Increment 21: deliver the Login → Lobby critical-path
+report, log entry and roadmap status*). The dormancy facts were re-read on every run rather than
+remembered: table sha256 `c2d2db0b…478cf` identical at entry, after the 30-runner sweep and after the
+Release rebuild; `Conf.cs:201` `R187237`, `:210`/`:219` both `false`;
+`R187237OpcodeTable.cs:768`/`:773` both empty initializers; `LoginPathRegister.cs:28`/`:33`
+`activationPermission: false`; `database/` untouched. The dry-run artifact publishes **14** live source
+hashes and its suite re-computes every one of them from the tree it is standing in, and the control run
+re-hashes **13** guarded files and invalidates itself if any of them moved.
+
+**What was implemented.**
+
+1. `tools/gen_lobby_burst_replay.js` → `Task13_Increment22_LobbyBurstReplay.tsv`: 22 columns × 15 rows,
+   four today-basis columns, five candidate-basis columns, a bounded depth-3 request→handler→reply walk,
+   and reply opcodes taken from **inside the resolved reply class** (packet files hold several classes).
+   Accounting measured by the artifact itself: **5 answered-today(identity) + 2 misdispatch + 8 ignored =
+   15**; the candidate set moves **6** wires onto a cased handler, leaves **2** ignored and **2**
+   misdispatching (`111`, `363`).
+2. `tools/scratch_activation_dryrun.js` + `tools/tests/ScratchActivationProbe.cs` →
+   `Task13_Increment22_ScratchActivationDryRun.md`: nine scenarios S0–S8 against the *documented*
+   generator in scratch copies only, then the same probe compiled twice — **61 checks** against the shipped
+   table, **56** against the table the generator carried in S1. Console: **9 scenarios: 4 carried, 5
+   refused, every verdict as expected; shipped table byte-unchanged**.
+3. Two suites and two runners: `lobby_burst_replay_acceptance.js` (**31 checks**),
+   `scratch_activation_dryrun_acceptance.js` (**26 checks**), `run_increment22_acceptance.sh` (double
+   regeneration + byte equality + dormancy pre/postflight), `run_increment22_scratch_dryrun.sh` (the
+   documented artifact path), `run_increment22_mutation_controls.sh` (**28 controls, 28 ok**).
+
+**Findings, each measured rather than reasoned.**
+
+* **`858 → 653` is activatable and durable; it costs a permanent generator NOTE, not a refusal.** The
+  earlier draft claim — that the generator would reject the pair on regeneration — was wrong.
+  `carryOverProblems()` refuses only out-of-`ushort`, duplicate-key and chain sets; manifest membership is
+  a `NOTE`. S1 — the RX six + TX two as proposed — carries all eight pairs and prints one note about
+  `(858, 653)`; S3 — the manifest-derivable five + TX two, i.e. the same set minus that pair — carries
+  with **0** notes, which localises the note to that one pair.
+* **Divination `71 → 914` cannot ride with `1555 → 71`, and the toolchain says so before boot.** S2 seeds
+  seven TX rows; the generator refuses with the rule the real `OpcodeTxResolver` constructor throws
+  (`OpcodeTxResolver.cs:64`).
+* **`1004 → 429` answers with a wire no TX table can change.** `Handle_SetGameOption` → `PackedEmptyAck`
+  writes caller-supplied **1816** into the opcode slot: `PACKED(1816)/TX-BYPASS` +
+  `REPLY_WIRE_BYPASSES_TX`.
+* **`780 → 1764` has a provable reply**: `PackedDisconnectFromServerAck`, wire **1746**, `TX_NOT_APPROVED`
+  today — a third TX candidate this family needs, deliberately not swept into the proposal.
+* **`363` has no candidate and a live hazard**: absent from the manifest, no client CSV row, and today it
+  runs `GameRoomHandle.Handle_KickPlayer` (`GameRoomHandle.cs:264`), whose first two statements read an
+  unbounded `Int16` length and then request that many Big5 bytes from a 35-byte payload. No mapping fixes
+  it. The retained v1 rows carry no hex body for `363`, so the length value is **not stated anywhere**.
+* **The pre-login chain is judged on the resolved number**: `1761` and `217` are dropped today and allowed
+  after approval; the other four candidates are post-login requests, so the burst is unaffected.
+* `111 → 720` is structurally free (S4 carries) and is not on the Lobby path — offered as its own yes/no.
+
+**Instrument defects found and fixed in the instrument (five).** A reason code the header promised but no
+rule produced (fixed in the generator; the artifact regenerated byte-identically because no row on today's
+burst fires it — control **P7** proves it); fall-through `case` groups credited nothing to their shared
+body (**P1**); a packed-ack shim credited with a neighbour class's opcode (**P2**); the dry-run artifact
+was machine-relative, because the generator prints the target as `path.relative(root, target)` and a deeper
+checkout turned `<scratch>` into `..\<scratch>` — caught by the **mirror baseline, not by reasoning**, and a
+root-level render and a nested-mirror render are now byte-identical (**X7**); and the dry-run suite
+*crashed* instead of reporting a refusing tool, which is now a named **A00** finding so "the guard changed"
+and "the harness broke" stay distinguishable. No expectation was relaxed to reach green: the two controls
+that first reported `harness broke` were fixed in the suite and in twelve sed programs, not in assertions.
+
+**Claimed evidence classes, at the seven levels.** *1 Source implementation* — CONFIRMED: two generators
+and one probe, reviewed line by line, no shipped runtime source touched. *2 Synthetic/unit* — CONFIRMED:
+31 + 26 checks and 61/56 probe runs. *3 Regression* — CONFIRMED: **30/30** `tools/run_*.sh` green and
+**28/28** mutation controls red-as-required, 13 guarded hashes identical after the run. *4 Release build* —
+CONFIRMED: **0 errors / 123 warnings**, the inherited baseline, none introduced. *5 Authorized runtime* —
+**NOT PERFORMED**: no process was started. *6 Actual client behaviour* — **NOT OBSERVED**. *7 Full playable
+session* — **NOT ACHIEVED AND NOT CLAIMED: R187237 DOES NOT REACH THE LOBBY.**
+
+**Next executable increment.** The consolidated packet the brief asks for is now one document:
+`Task13_Increment22_Lobby_Critical_Path_Activation_Decision.md` — RX six + TX two by digest, the separate
+`111 → 720` yes/no, `71 → 914` excluded with its collision shown, the `858 → 653` NOTE accepted or declined,
+`363` gated or left, and the capture session that closes the two unknown bodies. Dependency-ready work that
+needs no authority: with the burst keyed, the only observed wires still unexplained are the ignored `1599`
+and `2306` and the misdispatched `111`/`363`, so the next honest step is a depth-1 read of the **reply**
+side of the same burst; if that keeps producing unknowns, the campaign asks for the capture session rather
+than manufacturing a body for it.
+
