@@ -799,3 +799,141 @@ more `DIRECT` database citations. The next useful increment is owner-facing: reb
 decision packet from the 40 columns, because that is the artifact an activation decision consumes — and it waits
 on the owner, not on this campaign.
 
+## Increment 21 — the Login → Lobby critical path, and the toolchain that would have eaten its activation (playable-first P1, W1 + W7)
+
+**Objective.** The brief for this increment changed the ordering question: not "how much more can be described
+without a decision", but **how fast can R187237 reach the Lobby, and what is actually standing in the way**.
+Priority 1 is connect → supported login → Lobby. This increment therefore stops widening the hazard register
+(depth 4 was already recommended against) and instead traces the real client request sequence end to end, names
+the exact blocking request/response pair, and ships whatever part of that path is implementable inside the
+standing safety envelope (§6: gates closed, approval lists empty, permissions false, no guessed semantics).
+
+**Verified source baseline.** `ffe3d7c` (*Task 13 Increment 20: deliver the depth-3 handler frame report, log
+entry and roadmap status*), working tree clean apart from this increment. No shipped runtime source file was
+modified by this increment, so the census carried forward from Increment 20 — 735 manifest rows / 101 identity /
+634 reshuffled, 283 dispatcher case labels, 21 Rx descriptors — is re-used only after being re-measured by the
+new suite (G03, B04, C01), not because it was remembered.
+
+**What the client actually does, read from the committed capture.** `reports/Task12/evidence/capture_records.tsv`
+is 411 frames; the client sends **15** distinct C->S wire numbers (`1, 8, 10, 15, 17, 111, 217, 363, 780, 858,
+1004, 1599, 1761, 1800, 2306`), all below the dispatcher's `wire >= 8192` reject ceiling, so nothing is lost to
+it (A01–A04). Against the shipped dispatcher with the gates as they are: **6 are identity numbers that are cased
+and answered today** (1, 8, 10, 15, 17 and 363 = `eServer_KICK_PLAYER_REQ`), **1 is reshuffled onto a cased enum
+member and misdispatches** (111 → `FamilyGetFamilyInfoReq`), **1 is a member nobody cases** (2306
+`eServer_UDP_STATISTICS_NOTIFY`) and **7 are not enum members at all** (217, 780, 858, 1004, 1599, 1761, 1800) —
+B05–B09. Login, ECC session-key exchange and `I_AM_COMPLETE` all run on identity numbers, so **login is not the
+blocker** (B10).
+
+**The blocking sequence, measured rather than asserted.** After the client's `GAME_OPTION_GET_REQ` on wire **858**
+it sends nothing for **9.912 s and receives 0 frames in that window** — not a late answer, not an answer with a
+bad body, literally no egress (A06, A07b). It then emits `LIVE_MSG` (1761), `GAME_OPTION_SET_REQ` (1004),
+`UDP_STATISTICS_NOTIFY` (2306) and **its own `LOG_OUT_REQ` (780)**: the client logs itself out (A08). This is not
+one bad session — the capture holds **13** such 858 requests across its three source groups, the shortest silence
+after them is **4.423 s**, and in **13 of 13** the server answered none and the client fell back to the same
+give-up sequence with no outliers (A09, A10). Cause: 858 has no `Opcodes` member, so with RX translation off it
+cannot reach `eServer_GetGameOption`, and the two replies it waits on — `GAME_OPTION_GET_ACK` and
+`GET_AVATAR_ACK` — have **no verified body** in the register (F02, F03). The four-step gate chain (roadmap §2) and
+the 12-step governance record mean the next authority is the owner's activation decision plus a capture; neither
+is this campaign's to manufacture.
+
+**Actual implementation.** One verified, activation-free, source-level defect sat on that path, and it was fixed:
+`tools/gen_r187237_opcode_table.js` (50 → 205 lines). The two runtime approval lists are the *only* home of the
+operator's activation decision (`OpcodeRxResolver.FromManifest` / `OpcodeTxResolver.FromManifest` read nothing
+else) and they live inside a generated file whose own header line tells a reader to regenerate it. Before this
+increment the generator hard-emitted both lists empty (`HEAD:tools/gen_r187237_opcode_table.js:44`, `:48`) and
+`fs.writeFileSync` truncated the target (`:50`), so the documented command silently destroyed the decision the
+whole campaign is waiting for and printed a success line — an approved `858→653` / `1800→1203` / `815→377` set
+would have existed until the next regenerate, which makes the unblock undocumentable. Now the initializer present
+in the target is read back and re-emitted **verbatim** (`:172`–`:173`, `:197`, `:201`), an approval that cannot be
+proved safe is refused before the file is opened (`CarryOverError`, `:58`, `:111`–`:164`), and generating over an
+absent target is a loud two-line WARNING instead of a silent empty list (`:175`–`:176`). The structural refusals
+mirror only what the two resolver constructors already throw on — ambiguity, chain, ushort domain — so a set that
+would stop the server at boot is reported at generation time; semantic authority stays with the resolvers.
+The tool also gained an optional `outPath` argument (`:36`), which is what lets the acceptance runner regenerate
+into scratch instead of over the shipped table.
+
+**Exact files changed.** Modified: `tools/gen_r187237_opcode_table.js` only. Added:
+`tools/tests/opcode_table_approval_carryover_acceptance.js` (353 lines),
+`tools/tests/LoginLobbyActivationRehearsal.cs` (554 lines), `tools/run_increment21_acceptance.sh` (74 lines),
+`tools/run_increment21_mutation_controls.sh` (244 lines). **No shipped runtime source, no configuration, no
+`database/` path, no capture artifact and no generated table was modified** — the shipped
+`AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs` is byte-identical before and after this
+increment (`c2d2db0b…13478cf` measured at the start and at the end of the run).
+
+**Tests added.** 36 carry-over checks (35 asserted + 1 measured) over tmpdir fixtures: a pristine regenerate is
+byte-identical to the shipped table and deterministic; a seeded 7-RX/3-TX activation survives **verbatim,
+formatting included**, in order, with direction preserved and exactly three NOTEs; nine damaged or unsafe targets
+are each refused with a non-zero exit **and the target left byte-unchanged**; an absent target exits 0 with
+exactly two WARNING lines. 66 rehearsal checks (51 asserted + 15 measured) re-derive the whole classification in
+C# from the compiled enum, manifest and register plus its own text walk of the dispatcher, and read the frames
+from the committed capture rather than from a remembered list — the section it must agree with is generated by a
+differently written implementation. 18 mutation controls (10 generator, 8 rehearsal), where control **G1 is the
+pre-Increment-21 defect itself**.
+
+**Test results.** `bash tools/run_increment21_acceptance.sh` exit 0 — `reproducible: a fresh generation equals the
+shipped …R187237OpcodeTable.cs byte for byte`, `36/36 approval-list carry-over checks passed (generator: shipped)`
+and `INCREMENT 21 LOGIN-TO-LOBBY ACTIVATION REHEARSAL PASSED (66 checks)`.
+`bash tools/run_increment21_mutation_controls.sh` exit 0 — `MUTATION CONTROLS PASSED: 18 controls, every one of
+them able to make its suite red`, with `repository unchanged: 16 tracked input hashes identical after the run`.
+All **27** `tools/run_*.sh` were then re-run in one sweep against the delivered tree: **27 pass / 0 fail**,
+including the two new harnesses, Increment 13's 138 checks and 56 controls, 9I 111/111, 9J 162/162, 9ER 523/523
+and the 9G citation-integrity suite.
+
+**Build results.** `MSBuild.exe TR_SERVER.sln -t:Rebuild -p:Configuration=Release -v:m -nologo`: **exit 0,
+0 errors, 123 warnings** — the same census as Increments 12, 13, 19 and 20. Nothing the solution compiles was
+modified (the changed file is a Node tool), so this is a non-regression proof, not a claim about behaviour.
+
+**Commit hashes.** Implementation `cb23bd6`; report commit: the one
+delivering this entry, the Increment 21 report and the roadmap status.
+
+**Findings that correct the inherited record.**
+
+1. **The campaign's own documented unblock path was destructive.** The owner decision packet written in
+   Increment 10 tells the owner where an activation lives; it did not say that regenerating the table deleted it.
+   From now on the tool carries the list, refuses to guess, and the suite pins all three behaviours.
+2. **An activation decision is a *set* question on the TX side too, and that is now measured.** The two
+   critical-path reply pairs (`815→377`, `1555→71`) construct cleanly in the real `OpcodeTxResolver`; adding the
+   third register row — Divination `71→914`, whose key is the other pair's target wire — throws
+   `TX mapping chain detected: logical 1555 -> raw 71 is itself a logical key` (E03, E05, E06). Increment 13
+   proved the same for RX on 26 of 82 rows; this is the TX half, on the exact packet a Lobby unblock needs.
+3. **Two of my own first-pass claims were instrument bugs, found before they were shipped.** (a) Sorting the
+   capture by its `source_line` column produced an 86,399.999 s "silence": `capture_records.tsv` is three
+   concatenated per-source chronological groups with empty `session_id` / `connection_id` / `date`, so that column
+   is not a global clock and every timeline claim must stay inside one `source_file` group. (b) The rehearsal
+   originally expected the give-up tail to be `1761, 1004, 780`; the capture says `1761, 1004, 2306, 780`, and the
+   remembered list had dropped `UDP_STATISTICS_NOTIFY`. Both were corrected to the **measured** value, and A07b
+   (`0 frames answered`) and A10 (all 13 occurrences) were added as strictly stronger assertions than the ones
+   they replaced — no expectation was relaxed to reach green.
+4. **`Enum.IsDefined(typeof(Opcodes), (ushort) 858)` is not a usable instrument here.** The enum's underlying type
+   is Int32 and it carries aliases, so a boxed `ushort` throws `ArgumentException` ("Enum underlying type and the
+   object must be same type") and "the" name of a value is declaration-order dependent. The classification now
+   builds an alias-aware name map and treats *any* alias as a possible case label; that is also how wire 363 was
+   found to be cased (`eServer_KICK_PLAYER_REQ`), which the remembered list had left in the not-a-member bucket.
+
+**Claimed evidence classes for Increment 21**, at the seven levels the brief asks for.
+
+* *1 — Source implementation* — CONFIRMED: one Node tool changed, reviewed line by line, cited against `HEAD` for
+  the defect it replaces. No shipped runtime source touched.
+* *2 — Synthetic / unit tests* — CONFIRMED: 36 + 66 checks green, including the rehearsal's second independent
+  implementation of the classification and a real resolver construction that throws the real chain-guard message.
+* *3 — Regression tests* — CONFIRMED: all 27 `tools/run_*.sh` green, 18/18 mutation controls behaving, shipped
+  table and all 16 mirrored inputs hash-identical after the run.
+* *4 — Release build* — CONFIRMED: full solution rebuild, 0 errors / 123 pre-existing warnings, none introduced.
+* *5 — Authorized runtime verification* — **NOT PERFORMED.** No server or client process was started.
+* *6 — Actual Client behaviour* — **NOT OBSERVED IN THIS INCREMENT.** Everything asserted about what the client
+  does is read from the committed capture artifact of an earlier authorized session, and the capture's own blind
+  spots (truncated hex, no full bodies, empty session columns) still apply.
+* *7 — Full playable session* — **NOT ACHIEVED AND NOT CLAIMED. R187237 does not reach the Lobby.** Compiling a
+  rehearsal is not entering the game; §2's Priority 1 milestone is still open, blocked on the owner's activation
+  decision for the 6-RX/2-TX critical-path set (now durable and digest-rehearsable) and on the two reply bodies
+  (`GAME_OPTION_GET_ACK`, `GET_AVATAR_ACK`) that only a capture can supply.
+
+**Next executable increment.** The Lobby path cannot be advanced further by this campaign without authority it
+does not have, and inventing a body or opening a gate to appear to progress is exactly what §6/§7 forbid. The
+highest-priority blocker is therefore unchanged and now precisely packaged: the owner decision on `858→653`,
+`1800→1203`, `1761→1129`, `217→716`, `1004→429`, `780→1764` (RX) and `815→377`, `1555→71` (TX) — reproducible,
+boot-safe and regeneration-survivable as of this increment. The next READY implementation work that needs no
+decision is to rebuild that set as the digest-bound decision packet Increment 20 recommended, because the artifact
+an owner signs now finally has a durable place to land; the depth-3/depth-4 description track stays closed on
+purpose, per §5.
+
