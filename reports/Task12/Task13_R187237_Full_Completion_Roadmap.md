@@ -35,18 +35,38 @@ READY item instead of stopping or re-auditing. That is what makes this a campaig
 
 Nothing in this campaign activates a mapping by editing one place. An R187237 RX number reaches a
 handler only if **all** of these hold; each is measured, and the Increment 10 suite turns each into
-an assertion that goes red if any one drifts by accident:
+an assertion that goes red if any one drifts by accident.
 
-1. `R187237OpcodeTable.ApprovedRxEntries` contains the pair — shipped: **empty** (`AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs:768`).
-2. `Conf.EnableRxTranslation` is true — shipped default **false** (`AgentServer/AgentServer/Conf.cs:210`); `bin/settings.ini` carries no `EnableRxTranslation` key at all, so the compiled default stands.
-3. The descriptor carries `ActivationPermission` — shipped: **false on all 28 register rows** (`AgentServer/AgentServer.Structuring.Opcode/LoginPathRegister.cs:28`, `:33`).
-4. `ProtocolProfile.Create` is fed those flags and the resolver is built from the approval list
-   (`AgentServer/AgentServer.Structuring.Opcode/ProtocolProfile.cs:29-32` → `OpcodeRxResolver.FromManifest`), **and** `ActivationFactory` has a production call site — shipped: **it has none**.
+**Increment 24 armed this chain under the owner's limited Lobby authorization, so the four `shipped:`
+claims this section carried through Increments 10–23 are now the pre-activation state. The armed reading
+is below, and two of the four sentences were wrong even while they were true in practice.**
 
-Steps 1–3 are owner/decision inputs. Step 4's factory is dormant infrastructure by design
-(`AgentServer/AgentServer.Structuring.Opcode/ActivationFactory.cs:83`). An increment that changes
-exactly one of the four does not enable anything; it also does not *disable* anything, which is why
-the pre-flight and post-flight dormancy checks matter more than the diff.
+1. `R187237OpcodeTable.ApprovedRxEntries` / `ApprovedTxEntries` contain the pair — **armed: RX 4 pairs
+   (`AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs:770`) and TX 2 pairs (`:777`)**;
+   dormant it was two empty initializers.
+2. `Conf.EnableRxTranslation` / `EnableTxTranslation` are true — **armed: both `true`
+   (`AgentServer/AgentServer/Conf.cs:212`, `:223`)**, and the runtime ini that actually decides a boot
+   carries `EnableRxTranslation=true` / `EnableTxTranslation=true` (`bin/settings.ini:40`, `:41`).
+   The sentence this replaces — "a settings.ini with no key means the compiled default stands" — **is
+   the wrong way round**: `AgentServer/AgentServer/Form1.cs:646-649` assigns
+   `ContainsKey(key) && Convert.ToBoolean(value)`, so an absent key *forces false*. While the source
+   default was also false the error was harmless; post-activation it would have let the campaign report
+   an armed boot that the ini did not deliver. `bin/settings.ini` is gitignored, so nothing in Git
+   reproduces the agreement — pre-flight item 7 of `Task13_Increment24_LiveSession_Runbook.md` measures it.
+3. The descriptor carries `ActivationPermission` — **armed: it is no longer a constant**, it is
+   `IsOwnerApproved(direction, raw, logical)` (`AgentServer/AgentServer.Structuring.Opcode/LoginPathRegister.cs:37`)
+   applied by both helpers (`:48`, `:53`), which names exactly the 4 RX and 2 TX pairs and grants the other
+   22 rows nothing. Dormant it was `false` on all 28 rows.
+4. `ProtocolProfile.Create` is fed those flags and the resolver is built from the approval lists
+   (`AgentServer/AgentServer.Structuring.Opcode/ProtocolProfile.cs:31-33` → `OpcodeRxResolver.FromManifest`),
+   and it is reached from production (`AgentServer/AgentServer.Network.Connection/ClientConnection.cs:98`).
+   **The `ActivationFactory` call-site clause in the previous version of this list was a category error:
+   the factory is a separate dormant mechanism (`ActivationFactory.cs:83`), not a link in the chain that
+   Increment 24 armed.** Steps 1–3 are the owner/decision inputs; step 4 is code that already shipped.
+
+An increment that changes exactly one of the four does not enable anything; it also does not *disable*
+anything, which is why the pre-flight and post-flight checks matter more than the diff — which is what
+`tools/approved_activation_set.js` now measures on every run.
 
 ---
 
@@ -117,6 +137,11 @@ Each row is one commit pair at most (implementation, then report), per PART 6/PA
 | **21** | W1 + W7 (playable-first **P1: Login → Lobby**) | Stop widening W3 and trace the real client sequence instead: find the actual blocking request/response pair for the Lobby milestone, and implement whatever of that path is buildable with the gates closed | 13, 19, 20 (dependency only in the sense that its census is re-measured, not re-used) | **READY for everything this campaign is allowed to do; the milestone itself stays OWNER-BLOCKED (activation) + EVIDENCE-BLOCKED (two reply bodies)** — **delivered `cb23bd6`** | the blocker is named from the capture rather than from a remembered list, the fix on that path is proven by a suite that goes red when it is undone, and nothing is activated — **met: 411 capture frames parsed to 15 distinct C->S wires and classified 6 identity-cased / 1 misdispatch / 1 member-not-cased / 7 not-a-member; login proven *not* the blocker (B10); the blocker measured as 0 server frames in a 9.912 s window after wire 858, repeated in **13 of 13** captured 858s, ending in the client's own `LOG_OUT_REQ`; the verified defect on that path — the generator hard-emitting both approval lists empty, i.e. silently deleting the activation the owner has not yet granted — fixed, and pinned by 36 carry-over checks + 66 rehearsal checks + **18/18 mutation controls**, control G1 being the pre-Increment-21 defect itself; all **27** `tools/run_*.sh` green, Release rebuild 0 errors / 123 unchanged warnings, shipped table hash-identical before and after, both gates still false and both lists still empty** |
 | **22** | W1 + W7 (playable-first **P1: Login → Lobby**) | Stop reasoning from the 735-row manifest, which describes what *could* fire, and make the **observed burst** the basis: replay the 15 distinct C→S raw wires the client was captured sending through the shipped authorities twice — today's basis and the candidate basis — and dry-run the candidate set against the documented generator in scratch copies only | 21 (13, 19, 20 dependency only in that their census is re-measured) | **READY for everything this campaign is allowed to do; the milestone itself stays OWNER-BLOCKED (activation) + EVIDENCE-BLOCKED (two reply bodies)** — **delivered `3b94e82`** | every published column re-derived from the authorities on each run, byte-reproducible, and no mapping activated — **met: 15 rows × 22 columns (5 answered-today identity + 2 misdispatch + 8 ignored = 15; the candidate set moves 6 onto a cased handler, leaves 2 ignored and 2 misdispatching), 31 replay checks + 26 dry-run checks green, nine scenarios S0–S8 with 4 carried and 5 refused exactly as predicted and the probe re-compiled against both the shipped table (61 checks) and the S1-carried table (56), **28/28 mutation controls** red-as-required with 13 guarded hashes identical, all **30** `tools/run_*.sh` green, Release rebuild 0 errors / 123 unchanged warnings, shipped table hash-identical before and after, both gates `false`, both lists empty, every descriptor `activationPermission: false`, `database/` untouched, no process started** |
 | **23** | W1 + W7 (playable-first **P1: Login → Lobby**) | Walk the observed burst the other way: register the **23 distinct S→C raw wires the shipped server actually put on the captured socket**, and ask per wire what the server meant, what the client's own authorities read it as, whether the TX set moves it, and whether the request-side walk predicted it — the read the Lobby activation decision has to stand on | 22 (21 for the burst itself) | **READY for everything this campaign is allowed to do; the milestone itself stays OWNER-BLOCKED (activation + an authorized live session)** — **delivered `57613a6`** | every published cell re-derived from the authorities on each run, byte-reproducible, and nothing activated — **met: 23 rows × 26 columns byte-identical to two fresh regenerations, 24/24 reply-side checks green against an independently written second reading, 9/9 mutation controls red-as-required (M1 pins the constructor-as-producer defect this increment found and fixed in itself), all **32** `tools/run_*.sh` green with 0 red, shipped table hash `c2d2db0b…478cf` identical at entry, after the acceptance runner, after the controls and after the sweep, both gates `false`, both lists empty, every descriptor `activationPermission: false`, `database/` untouched, no process started; decision-grade numbers: the TX two touch **0 of 23** observed replies while full-table activation would move **17**, the client's own reading authorities settle 6 / collide 6 / leave 11 undecided, and **8 of the 9** predicted-but-never-sent lobby replies are unreachable solely because `EnableRxTranslation=false`** |
+| **24** | W1 + W7 (playable-first **P1: Login → Lobby**) — the activation itself, not another read of the path | Execute the owner's Increment 24 authorization: run the ten mandatory pre-activation validations, activate **exactly** RX 4 + TX 2 with both translation gates true and permission confined to the six descriptors, then re-run the validations, the suites and the build against the armed tree and re-derive the three registers so they describe it | 23 (the consolidated packet the owner answered) | **DELIVERED — implementation commit `ad1243f`. This row is what "OWNER-BLOCKED" was waiting for: the blocker on the mapping decision is closed, and the milestone is now RUNTIME-BLOCKED only, because what remains unknown is the Lobby screen in the real Client, not a number in this repository** | the activated set matches the authorized set pair for pair, nothing outside it moved, the post-activation state is reproducible rather than merely asserted, and no session was started without the owner — **met: all ten validations return 9 PASS / 1 FINDING / 0 FAIL both before and after activation, and re-rendering that record **on the implementation commit itself** reproduces it byte-for-byte except two
+tree-metadata lines — `- Tree: `master@ad1243f`, 6 `git status --porcelain` line(s)` replacing
+`master@48aaa88`, 81 and the matching V01 line — so every verdict, digest, suite footer and file hash in it is
+reproducible rather than merely asserted (an earlier pair of renders had differed the same way by 81 vs 72
+porcelain lines, but that console record no longer survives, so the pair above is the claim); fresh digests computed by the compiled probe — RX four `c00bdbac…27aab`, TX two `d9b00edd…961d` — with the inherited six-RX `e331ff9a…` and two-TX `0660eb51…` fingerprints recorded as must-not-reuse and proven different, and the scratch-mode compile reproducing both new digests, so a digest fingerprints the proposal and not the table; armed numbers measured from the re-derived registers rather than predicted: **4 of the 15** observed C→S wires now reach a cased handler through approved translation (`217→716` `HandlePingTime`, `858→653` `Handle_GetGameOption`, `1761→1129` LIVE_MSG inline, `1800→1203` `Handle_GetCurrentAvatarInfo`) while 5 stay identity-answered, 2 misdispatch and 4 stay ignored, and **23 of 23** observed S→C replies still read `TX_IDENTITY(no approved pair for this logical)` — the TX two translate nothing in the retained corpus, which is exactly why the session is load-bearing rather than confirmatory; **32 of 33** runners green, the one red being `run_increment22_scratch_dryrun`'s own fail-closed preflight refusing to replay dormancy scenarios against an armed tree (superseded by `run_increment24_scratch_dryrun`, green), and `run_increment22_mutation_controls` not run at the owner's instruction; 28/28 Increment-24 controls plus the inherited 10/18/31/18/9 sets re-pointed to the armed facts **without relaxing one assertion**, after this increment found the C# controls runners were failing closed on missing authorization flags and reporting controls as red-as-required while proving nothing — 9I and 9J additionally gained the green unmutated baseline they never had; Release rebuild exit 0 / 0 errors / 123 unchanged warnings; guarded hashes `Conf.cs 1da58f34…`, `R187237OpcodeTable.cs 1baddaa2…`, `LoginPathRegister.cs 75c2d16c…` identical across the sweep, and `ClientConnection.cs 3ae068b1…` + `Opcodes.cs 21fde35c…` byte-unchanged, so no dispatch code was edited to answer validation 2.8; `database/` untouched, no Anti-Cheat touched, no credential read, written or recorded, **no live client session started** — the runbook is prepared and its item 7 was executed read-only (authority `gates=on/on`, `bin/settings.ini:40-41` both `true`) |
 
 Increments 11, 12 and 13 are independent of each other and of any owner decision; they exist so the
 campaign keeps shipping real source improvements while W1, W7 and W9 wait. Row 19 was not in the original
@@ -194,7 +219,9 @@ reader local named `reader` — which is why the frame column keys on the declar
 carries as a deliberate wrong rule (L08) and a control pins from the shipped side by requiring the frame column
 *not* to move.
 
-Every unblocked row in this schedule (10, 11, 12, 13, 19, 20, 21, 22, 23) is now delivered; 14–18 remain
+Every unblocked row in this schedule (10, 11, 12, 13, 19, 20, 21, 22, 23) is now delivered, and row 24 — the
+activation those rows were building the decision for — is delivered too, so the OWNER-BLOCKED that ran through
+W1 for fourteen increments is closed as of `ad1243f`. 14–18 remain
 EVIDENCE-/OWNER-BLOCKED, and the 82 rows' evidence columns stay dashes until a capture supplies the authority. The
 remaining mechanical scope of the W3 ladder is 12 distinct bodies across 9 rows, and `Task13_Increment20_Report.md`
 §11 explains why spending it would buy less than the depth-3 pass did, and why the next useful increment is

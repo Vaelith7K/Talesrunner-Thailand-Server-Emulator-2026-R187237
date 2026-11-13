@@ -1133,3 +1133,140 @@ static unknowns about the Lobby path, and the remaining ones are owner-gated. Th
 renumbering `Opcodes.cs` to the R187237 wire values so identity dispatch lines up with both gates off — was
 considered and rejected as an activation bypass, and report §11 records why.
 
+---
+
+## Increment 24 — the activation itself: RX four and TX two armed, both gates open, six descriptors permitted (playable-first P1, W1 + W7)
+
+**Objective.** Rows 10–23 of this campaign existed to make one decision makeable. Increment 24 makes it, in
+the only direction that counts: it runs the owner's ten mandatory pre-activation validations, activates
+**exactly** the authorized set — RX `217→716`, `858→653`, `1761→1129`, `1800→1203` and TX `815→377`,
+`1555→71` — with both translation gates `true` and permission confined to the six matching descriptors, then
+re-runs the validations, the suites and the build against the armed tree and re-derives the three registers so
+they describe what is now shipped rather than what used to be dormant. **No live Client session was started**:
+section 5 conditions it on the owner being ready to drive the Client, so this increment delivers the armed
+server and the session procedure, not the session.
+
+**Verified source baseline.** `48aaa88` (*Task 13 Increment 23: deliver the reply-side report…*). State re-read
+on every run rather than remembered: `Conf.cs:210`/`:219` both `false`, `R187237OpcodeTable.cs:768`/`:773` both
+empty initializers, `LoginPathRegister.cs` every descriptor `activationPermission: false`, digests
+`937e6415…` / `c2d2db0b…` / `565fa98b…` — the whole dormant picture recorded in the Pre-validation artifact
+before a line of production code moved.
+
+**What was implemented — three production files, and only the three section 3 named.**
+
+| file | change |
+|---|---|
+| `AgentServer/AgentServer/Conf.cs:212`, `:223` | both gates `false` → `true`; both doc comments rewritten to say that a declaration is only the **shipped default** and `settings.ini` decides what a running server does |
+| `R187237OpcodeTable.cs:770`, `:777` | RX four / TX two written into the two approval lists; "empty until a gate passes" removed from comments that now misdescribe a file carrying an operator decision |
+| `LoginPathRegister.cs:37`, applied `:48`/`:53` | `activationPermission: false` → `IsOwnerApproved(direction, raw, logical)` — the authorization written as six literal `(raw, logical)` comparisons, **data rather than a flag**, derived from nothing but the owner's message |
+
+Tooling added: `tools/approved_activation_set.js` (the single authorization authority — reader only, prints
+`ARMED_APPROVED — armed rx=4 tx=2 gates=on/on permitted=6`, and `--flags` as the CLI contract every probe
+inherits), `tools/activation_validate.js` (the ten validations, each row citing a machine line, verdicts
+PASS / FINDING / FAIL), `tools/run_increment24_validation.sh` (owns the evidence-producing steps, re-hashes the
+must-not-change files after writing the table, refuses to overwrite a record of a different state),
+`run_increment24_scratch_dryrun.{sh,js}`, `run_increment24_mutation_controls.sh`,
+`tools/tests/ScratchActivationProbe.cs`, `tools/tests/AuthorizationArgs.cs`.
+
+**Findings, each measured rather than reasoned.**
+
+* **Both validation runs returned 9 PASS / 1 FINDING / 0 FAIL** — dormant and armed — so section 2's condition
+  was met and nothing was activated over a red row. The armed render, re-run on the implementation commit
+  itself, reproduces the committed record byte-for-byte except two tree-metadata lines (HEAD and the porcelain
+  count), which is what makes the post-activation state reproducible instead of merely asserted.
+* **The fresh digests are `c00bdbac…` (RX four) and `d9b00edd…` (TX two)**, computed by the compiled probe and
+  read out of its transcript — never re-implemented in JavaScript, because a second implementation would be a
+  second authority. The scratch-mode compile reproduces both, so a digest fingerprints the proposal rather than
+  the table it sits in. **And they are not portable across an activation**: `MemberIdentity` hashes
+  `d.ActivationPermission` (`ActivationCandidateSet.cs:143`), which is why the same four RX pairs were
+  `28cca84b…` while dormant. The records stay self-consistent — each must-not-reuse comparison was recomputed
+  in its own state — but a pre/post digest difference is a **permission** difference, not a set difference.
+* **V08 is a FINDING the owner has to rule on, not a green row.** Validation 2.8 asks that the `363` hazardous
+  dispatch "remains gated out". Measured: `363` is in no list, is no approved pair, grants no descriptor, and
+  this activation neither adds nor enables it — but the `case eServer_KICK_PLAYER_REQ` label at
+  `ClientConnection.cs:1096` is unconditional, so the property the wording wants preserved is one the source
+  never had. The approval lists gate *translation*, which happens before the dispatch; they cannot gate a case
+  label. Closing it means editing dispatch code, which section 3 does not require and section 4 does not
+  approve — so the two files that would have to change are hash-guarded in the record and came out
+  byte-unchanged (`3ae068b1…`, `21fde35c…`). Reported, not fixed silently, not counted as green.
+* **The generator NOTE does not do the job the authorization assumed it did.** `858→653` carries exactly the
+  one NOTE the owner accepted, and the generator stays fail-closed (`throw new CarryOverError` on any
+  *problem*; absence is a *note*, `gen_r187237_opcode_table.js:161`/`:162`). But scenario S10 — the authorized
+  set **plus** the excluded `1004→429` — also carried with **one** NOTE. So the NOTE is information, not the
+  guard against widening; the guard is membership comparison, present in four independent places (validator
+  V07, dry-run C04, probe F04/F05, and the 39/39 carry-over suite). Recorded because a future reader will
+  otherwise inherit the same wrong premise about the safety property.
+* **Armed numbers read off the re-derived registers, not predicted: 4 of the 15 observed C→S wires** now reach a
+  cased handler through approved translation (`217→716` `LobbyHandle.HandlePingTime`, `858→653`
+  `LobbyHandle.Handle_GetGameOption`, `1761→1129` inline, `1800→1203`
+  `ItemHandle.Handle_GetCurrentAvatarInfo`), while 5 stay identity-answered, 2 misdispatch (`111` →
+  `Handle_GetFamilyInfo`, `363` → `Handle_KickPlayer`) and 4 stay ignored (`780`, `1004`, `1599`, `2306`).
+* **23 of 23 observed S→C replies still read `TX_IDENTITY(no approved pair for this logical)`** — the TX two
+  translate nothing in the retained corpus. This is the most load-bearing number in the increment: the TX half
+  stands on structural authority alone, which is exactly why the live session is *load-bearing* rather than
+  *confirmatory*, and why "the mapping decision is closed" is not the same sentence as "the Lobby is reachable".
+* **A compiled default is not the runtime truth, and the roadmap had it backwards.**
+  `Form1.cs:646-649` assigns both gates from `settings.ini [Server]` with
+  `ContainsKey(key) && Convert.ToBoolean(value)`, so an **absent key forces `false`** regardless of what
+  `Conf.cs` declares. Two sentences already published in roadmap §2 were therefore false — the missing-key
+  clause, and one that made an `ActivationFactory` call site a precondition of activation when that factory
+  "has no production call site" (a category error). Both corrected in place with the error named, not silently
+  rewritten, and runbook item 7 was rewritten from prose into an executed two-part machine check: the authority
+  prints `gates=on/on` **and** `bin/settings.ini:40-41` both read `true`. Rollback grew from three files to
+  four places for the same reason — source-only rollback leaves a running server armed.
+* **The armed runtime does not come from a clone.** `bin/settings.ini` is gitignored, so a fresh clone of this
+  commit boots **dormant**. Measured `mtime 2026-11-13 04:09:44`; the campaign cannot attribute who set those
+  two keys and will not guess. What was done instead of explaining it away: make the agreement a pre-flight
+  **measurement** every session starts from, so the attribution gap cannot produce a wrong experiment.
+
+**Instrument defects found and fixed in the instrument.** The worst was silent and green: **the C# controls
+runners were failing closed on missing authorization flags** (`CS0103 AuthorizationArgs` in six of them) and
+reporting mutation controls as "red as required" while testing a build that could not have seen the
+authorization at all — 9J was printing 23 passing controls while proving nothing. Fixed repo-wide by deriving
+`$FLAGS` once from the untouched mirror (`node tools/approved_activation_set.js --flags`), freezing it,
+refusing to run at all if it is empty, passing it to every `exe`, and requiring a **green unmutated baseline**
+before any control counts; 9I and 9J gained the baseline they never had, and runner 21's misleading
+`MIRROR BUILD FAILED` label now names what actually failed. Also: ten stale dormancy assumptions in runners 10,
+11, 12, 21 and 23 (sed programs pinning `false` gates and empty lists, which would have "fixed" the tree back
+to dormant to make themselves pass) re-pointed to the armed facts, two of those corrections themselves wrong
+on the first attempt (a comma position that would have corrupted runner 12's TX list; unescaped parentheses
+under `sed -E` in 23) and each now verified by running the program and `node --check`-ing the result before it
+is wired in. And the validation runner's own data-loss bug: it wrote its artifact to the shipped **Pre** path
+unconditionally, and an armed run at 05:20 overwrote the dormant record. The 03:57 render survived as a
+byte-identical copy in temp and was restored **without hand edits**; the root cause was fixed in the tool as a
+step-0 state-mismatch refusal, which has since fired correctly. A full dormant run at 03:59 invalidated itself
+on its own drift check and was **not** reconstructed or published. No expectation was relaxed anywhere to
+reach green — where a runner went red because the world had genuinely changed
+(`run_increment22_scratch_dryrun`: "An activation exists in the shipped tree; these scratch scenarios would no
+longer describe it."), the red was kept, its message quoted, and its supersession named
+(`run_increment24_scratch_dryrun`, green).
+
+**Claimed evidence classes, at the seven levels.** *1 Source implementation* — CONFIRMED: three production
+files, diff-reviewed before staging, six authorized pairs as the entire content of both lists.
+*2 Synthetic/unit* — CONFIRMED: 40 authorization-module, 37 dry-run-instrument, 39 approval-carry-over,
+31 lobby-burst-replay, 26 lobby-reply-side checks, 28/28 Increment-24 controls plus the inherited 10/18/31/18/9
+sets. *3 Regression* — CONFIRMED: **32 of 33 `tools/run_*.sh` green**, one expected-red fail-closed preflight,
+citation-integrity green, and `run_increment22_mutation_controls` **not run at the owner's instruction** (recorded
+as skipped, not as passing). *4 Release build* — CONFIRMED: `-t:Rebuild` exit 0, **0 errors**, 123 pre-existing
+warnings none introduced on a changed line, and `bin/AgentServer.exe` newer than all three armed sources, so the
+binary that exists was compiled from the armed tree. *5 Authorized runtime* — **NOT PERFORMED**: no server
+started, no socket opened. *6 Actual Client behaviour* — **NOT OBSERVED**: zero screenshots, zero new capture
+rows. *7 Full playable session to Lobby* — **NOT ACHIEVED AND NOT CLAIMED: R187237 DOES NOT REACH THE LOBBY AS
+FAR AS THIS REPOSITORY CAN PROVE.** Level 4 is the highest this increment reaches.
+
+**Safety clauses, each with its evidence.** `database/` untouched; no Anti-Cheat file read or modified; no
+credential read, written, hashed or recorded anywhere (the `settings.ini` password was filtered before
+printing, and the file is gitignored and unstaged); `csv/R187506/` never staged; no `md/15555.md` touched; the
+section 4 exclusions verified live-free by V07 and the loudest of them enforced by code, not prose — adding
+`71→914` makes the shipped chain guard throw `TX mapping chain detected: logical 1555 -> raw 71 is itself a
+logical key`. Nothing beyond Lobby: no Room handler, no Room envelope, no `Opcodes.cs` renumbering.
+
+**Next executable increment.** One, and it is not a code increment. **The live session.** The server is armed,
+the build is current, runbook §3 is ticked, and section 5 forbids starting it alone — so the request to the
+owner is: say when, and drive the Client yourself, with Qoder reading the capture afterwards. Under the Scope
+Correction this campaign stops generating static registers about the Lobby path: the four RX pairs were the
+last mapping decision the corpus could justify without a live run, the TX two were the last the code's own
+guards could justify, and every remaining unknown about the Lobby **screen** is a behaviour question only the
+socket can answer. Owner-facing items that do not gate the session but do want a ruling: `363` (V08), and the
+gitignored-ini durability gap.
+
