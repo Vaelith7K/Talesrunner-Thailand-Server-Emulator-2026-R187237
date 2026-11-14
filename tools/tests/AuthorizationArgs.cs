@@ -17,7 +17,8 @@ internal static class AuthorizationArgs
 {
 	private static readonly string[] RequiredFlags =
 	{
-		"--approved-rx", "--approved-tx", "--excluded-rx", "--excluded-tx", "--gates", "--permitted"
+		"--approved-rx", "--approved-tx", "--excluded-rx", "--excluded-tx", "--gates", "--permitted",
+		"--additions-rx", "--additions-tx"
 	};
 
 	public static readonly List<KeyValuePair<ushort, ushort>> ApprovedRx = new List<KeyValuePair<ushort, ushort>>();
@@ -25,6 +26,13 @@ internal static class AuthorizationArgs
 	// An excluded RX printed bare (363) arrives with Value == 0 and means "this raw must not translate".
 	public static readonly List<KeyValuePair<ushort, ushort>> ExcludedRx = new List<KeyValuePair<ushort, ushort>>();
 	public static readonly List<KeyValuePair<ushort, ushort>> ExcludedTx = new List<KeyValuePair<ushort, ushort>>();
+	// The authorized pairs that did not come from the earlier proposal packet, each one justified in the
+	// authority by a `from` evidence line. Required rather than optional because a probe that pins a
+	// register population as "what the proposal enumerated, plus these" cannot answer "plus what?" when
+	// the list is missing: an absent list would silently mean "nothing was added", which is the exact
+	// false negative a widening would produce.
+	public static readonly List<KeyValuePair<ushort, ushort>> AdditionsRx = new List<KeyValuePair<ushort, ushort>>();
+	public static readonly List<KeyValuePair<ushort, ushort>> AdditionsTx = new List<KeyValuePair<ushort, ushort>>();
 	public static readonly List<string> Permitted = new List<string>(); // "Rx:217:716", the register's own order
 	public static bool RxGate;
 	public static bool TxGate;
@@ -36,6 +44,7 @@ internal static class AuthorizationArgs
 		Present = false;
 		Missing.Clear();
 		ApprovedRx.Clear(); ApprovedTx.Clear(); ExcludedRx.Clear(); ExcludedTx.Clear(); Permitted.Clear();
+		AdditionsRx.Clear(); AdditionsTx.Clear();
 		RxGate = false; TxGate = false;
 		var seen = new Dictionary<string, string>();
 		foreach (var raw in args ?? new string[0])
@@ -48,6 +57,7 @@ internal static class AuthorizationArgs
 		if (Missing.Count > 0) return;
 		if (!Pairs(seen["--approved-rx"], ApprovedRx) || !Pairs(seen["--approved-tx"], ApprovedTx)
 			|| !Excluded(seen["--excluded-rx"], ExcludedRx) || !Pairs(seen["--excluded-tx"], ExcludedTx)
+			|| !Pairs(seen["--additions-rx"], AdditionsRx) || !Pairs(seen["--additions-tx"], AdditionsTx)
 			|| !Gates(seen["--gates"]) || !PermittedRows(seen["--permitted"])) return;
 		Present = true;
 	}
@@ -122,6 +132,33 @@ internal static class AuthorizationArgs
 			Permitted.Add(parts[0] + ":" + raw + ":" + logical);
 		}
 		return true;
+	}
+
+	/// <summary>
+	/// Bucket the rows the authorization names as additions by the verdict a probe reports for each one,
+	/// so an instrument can pin an offline census as "the population this increment started from, plus
+	/// what the rows it added actually became" instead of a typed total that goes red the moment the
+	/// owner authorizes another pair. The delegate receives each pair in the flag's own order — RX as
+	/// (raw, logical), TX as (logical, raw), the convention ApprovedRx/ApprovedTx use — and returns the
+	/// verdict text. Anything the delegate cannot resolve lands in its own bucket, because an addition
+	/// the register does not carry is evidence of a different widening than one it carries, and a census
+	/// that counted it as nothing would be green either way.
+	/// </summary>
+	public static void AdditionBuckets(IEnumerable<KeyValuePair<ushort, ushort>> additions,
+		Func<ushort, ushort, string> verdict, out int total, out int admitted, out int candidate,
+		out int rejected, out int missing)
+	{
+		total = 0; admitted = 0; candidate = 0; rejected = 0; missing = 0;
+		if (additions == null) return;
+		foreach (var p in additions)
+		{
+			total++;
+			string v = verdict == null ? null : verdict(p.Key, p.Value);
+			if (v == "Admitted") admitted++;
+			else if (v == "Candidate") candidate++;
+			else if (v == "Rejected") rejected++;
+			else missing++;
+		}
 	}
 
 	/// <summary>Same membership, order-insensitive; a duplicate on either side counts as a difference.</summary>

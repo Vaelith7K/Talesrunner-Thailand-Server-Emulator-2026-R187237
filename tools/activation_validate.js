@@ -1,5 +1,12 @@
-// Task 13 Increment 24 — the ten mandatory pre-activation validations of the owner's authorization
-// (sections 1-4 of "OWNER AUTHORIZATION — LIMITED LOBBY MAPPING / INCREMENT 24").
+// Task 13 Increment 25 — the ten activation validations, run over the set the owner's live-session
+// authorization expanded. The validations themselves are the mechanism introduced under sections 1-4 of
+// "OWNER AUTHORIZATION — LIMITED LOBBY MAPPING / INCREMENT 24".
+//
+// INCREMENT 25 REUSES THIS TOOL. The owner's live-session message authorizes expanding the activated set
+// as far as Character Creation -> Lobby needs, on condition that every added mapping is verified first and
+// that the existing gates and safeguards stay in force. That is the same ten validations over a bigger set,
+// so they run here rather than in a second tool with a second, weaker opinion: what changed is the expected
+// membership in V02 and the two population labels in V03, both read from tools/approved_activation_set.js.
 //
 // WHY THIS EXISTS SEPARATELY. Section 2 lists ten validations and makes the activation conditional on
 // all of them ("If any validation fails, DO NOT activate"). They are not ten assertions about one file:
@@ -12,7 +19,7 @@
 //
 // WHAT THIS TOOL NEVER DOES. It does not activate: it opens no gate, populates no approval list, grants
 // no permission, writes no shipped file, compiles nothing and runs nothing that touches a socket. The
-// heavy evidence is produced by tools/run_increment24_validation.sh, which hands this tool the probe
+// heavy evidence is produced by tools/run_increment25_validation.sh, which hands this tool the probe
 // transcripts, the suite results and the dry-run record as files. Digests are the special case: they are
 // SHA-256 fingerprints computed by ActivationCandidateSet.cs, so this tool READS them out of the probe
 // transcript and refuses to re-implement them in JavaScript — a JS digest would be a second authority,
@@ -47,7 +54,11 @@ const GENERATOR_REL = 'tools/gen_r187237_opcode_table.js';
 // which set a reader is looking at instead of trusting a sentence.
 const ACTIVATION_TARGETS = [CONF_REL, TABLE_REL, REGISTER_REL];
 const NOT_TOUCHED = [CONN_REL, OPCODES_REL];
-const ARTIFACT_REL = 'reports/Task12/Task13/Task13_Increment24_ScratchActivationDryRun.md';
+// The published dry-run artifact V3 compares its fresh digests against. Each increment publishes its own
+// file and none of them is ever rewritten: Task13_Increment24_ScratchActivationDryRun.md still carries the
+// four/two labels and digests that were true the day it was written, which is why the pointer moves rather
+// than the historical file.
+const ARTIFACT_REL = 'reports/Task12/Task13/Task13_Increment25_ScratchActivationDryRun.md';
 
 const sha = rel => crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, rel))).digest('hex');
 const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -126,12 +137,13 @@ validate('V01', 're-read the current source and repository state',
 
 const audit = approval.candidateSetAudit(registerSource);
 validate('V02', 'build the exact candidate set, pair by pair, out of the authorization and the register',
-	audit.findings.length === 0 && approval.APPROVED_RX.length === 4 && approval.APPROVED_TX.length === 2
-	&& approval.PERMITTED_DESCRIPTORS.length === 6,
+	audit.findings.length === 0 && approval.APPROVED_RX.length === 5 && approval.APPROVED_TX.length === 3
+	&& approval.PERMITTED_DESCRIPTORS.length === 8,
 	[
 		`approved RX: ${approval.APPROVED_RX.map(p => `${p.key}->${p.value} (${p.name})`).join(', ')}`,
 		`approved TX: ${approval.APPROVED_TX.map(p => `${p.key}->${p.value} (${p.name})`).join(', ')}`,
 		`descriptors section 3 permits: ${approval.PERMITTED_DESCRIPTORS.map(d => `${d.direction} ${d.raw}->${d.logical}`).join(', ')}`,
+		`where each pair came from: Increment 24 section 1 approved ${approval.APPROVED_RX.length - approval.ADDITIONS_RX.length} of the lobby-burst packet's six RX plus its two TX; the Increment 25 live-session authorization added ${[...approval.ADDITIONS_RX, ...approval.ADDITIONS_TX].map(p => `${p.key}->${p.value} (${p.from})`).join(', ')}`,
 		`register audit findings: ${audit.findings.length ? audit.findings.join('; ') : 'none — every approved pair resolves to a descriptor row of the same direction'}`,
 	]);
 
@@ -161,42 +173,48 @@ function digestBlocks(log) {
 	return out;
 }
 const blocks = digestBlocks(probeLog);
-const rx4 = blocks.get('Task13-Increment24-owner-approved-rx4');
-const tx2 = blocks.get('Task13-Increment24-owner-approved-tx2');
+// The probe labels the two authorized populations without a count in them (see
+// tools/tests/ScratchActivationProbe.cs Populations()): the set grows only when the owner authorizes
+// another mapping, and a label naming four would make the fifth a lie. The identity of the set is its
+// digest, which does move when membership moves — that is what validation 2.3 asks to see.
+const AUTHORIZED_RX_LABEL = 'Task13-owner-approved-rx-set';
+const AUTHORIZED_TX_LABEL = 'Task13-owner-approved-tx-set';
+const authorizedRx = blocks.get(AUTHORIZED_RX_LABEL);
+const authorizedTx = blocks.get(AUTHORIZED_TX_LABEL);
 const rx6 = blocks.get('Task13-Increment22-owner-decision-lobby-critical-rx6');
 const tx2Candidate = blocks.get('Task13-Increment22-owner-decision-lobby-critical-tx2');
 const publishedArtifact = path.join(ROOT, ARTIFACT_REL);
 const publishedBlocks = fs.existsSync(publishedArtifact)
 	? digestBlocks(fs.readFileSync(publishedArtifact, 'utf8').replace(/\r\n/g, '\n')) : new Map();
-const publishedRx4 = publishedBlocks.get('Task13-Increment24-owner-approved-rx4');
-const publishedTx2 = publishedBlocks.get('Task13-Increment24-owner-approved-tx2');
+const publishedAuthorizedRx = publishedBlocks.get(AUTHORIZED_RX_LABEL);
+const publishedAuthorizedTx = publishedBlocks.get(AUTHORIZED_TX_LABEL);
 const scratchBlocks = digestBlocks(probeScratchLog);
-const scratchRx4 = scratchBlocks.get('Task13-Increment24-owner-approved-rx4');
-const scratchTx2 = scratchBlocks.get('Task13-Increment24-owner-approved-tx2');
+const scratchAuthorizedRx = scratchBlocks.get(AUTHORIZED_RX_LABEL);
+const scratchAuthorizedTx = scratchBlocks.get(AUTHORIZED_TX_LABEL);
 // A digest fingerprints the PROPOSAL (scope + provenance + every member field), and the members come from
 // the register, which is the shipped file in both compiles — so the scratch run, which translates the
 // generator's own carried output, has to print the same two numbers. If it does not, one of the two
 // tables describes a different set than the owner approved.
-const scratchAgrees = !probeScratchLog || (!!rx4 && !!tx2 && !!scratchRx4 && !!scratchTx2
-	&& scratchRx4.digest === rx4.digest && scratchTx2.digest === tx2.digest);
+const scratchAgrees = !probeScratchLog || (!!authorizedRx && !!authorizedTx && !!scratchAuthorizedRx && !!scratchAuthorizedTx
+	&& scratchAuthorizedRx.digest === authorizedRx.digest && scratchAuthorizedTx.digest === authorizedTx.digest);
 // Same argument across time: the committed dry-run artifact carries these labels from its own probe run,
 // so a fresh run that disagrees means either the set moved or the artifact is stale and is about to be
 // quoted as current. Failing here is what forces a regeneration instead of a silent drift.
-const publishedAgrees = !publishedBlocks.size || !rx4 || !tx2 || !publishedRx4
-	? true : (publishedRx4.digest === rx4.digest && !!publishedTx2 && publishedTx2.digest === tx2.digest);
-validate('V03', 'calculate fresh RX and TX digests, and prove they are not the old six/two fingerprints',
-	!!PROBE && !!rx4 && !!tx2 && !!rx6 && !!tx2Candidate
-	&& rx4.digest !== rx6.digest && tx2.digest !== tx2Candidate.digest
-	&& /^[0-9a-f]{64}$/.test(rx4.digest) && /^[0-9a-f]{64}$/.test(tx2.digest)
+const publishedAgrees = !publishedBlocks.size || !authorizedRx || !authorizedTx || !publishedAuthorizedRx
+	? true : (publishedAuthorizedRx.digest === authorizedRx.digest && !!publishedAuthorizedTx && publishedAuthorizedTx.digest === authorizedTx.digest);
+validate('V03', 'calculate fresh RX and TX digests, and prove they are not the inherited proposal fingerprints',
+	!!PROBE && !!authorizedRx && !!authorizedTx && !!rx6 && !!tx2Candidate
+	&& authorizedRx.digest !== rx6.digest && authorizedTx.digest !== tx2Candidate.digest
+	&& /^[0-9a-f]{64}$/.test(authorizedRx.digest) && /^[0-9a-f]{64}$/.test(authorizedTx.digest)
 	&& scratchAgrees && publishedAgrees,
 	[
-		PROBE ? `probe transcript: <temp>/${path.basename(PROBE)} (produced by tools/run_increment24_validation.sh step 3a)` : 'NO --probe TRANSCRIPT: a digest must come out of ActivationCandidateSet.cs, not out of this tool',
-		rx4 && `RX4 ${rx4.digest}  [${rx4.pairs}]  ${rx4.scope}  permitted=${rx4.permitted}`,
-		tx2 && `TX2 ${tx2.digest}  [${tx2.pairs}]  ${tx2.scope}  permitted=${tx2.permitted}`,
+		PROBE ? `probe transcript: <temp>/${path.basename(PROBE)} (produced by tools/run_increment25_validation.sh step 3a)` : 'NO --probe TRANSCRIPT: a digest must come out of ActivationCandidateSet.cs, not out of this tool',
+		authorizedRx && `authorized RX (${authorizedRx.pairs && authorizedRx.pairs.split(',').length} pairs) ${authorizedRx.digest}  [${authorizedRx.pairs}]  ${authorizedRx.scope}  permitted=${authorizedRx.permitted}`,
+		authorizedTx && `authorized TX (${authorizedTx.pairs && authorizedTx.pairs.split(',').length} pairs) ${authorizedTx.digest}  [${authorizedTx.pairs}]  ${authorizedTx.scope}  permitted=${authorizedTx.permitted}`,
 		rx6 && `inherited six-RX digest (must NOT be reused) ${rx6.digest}`,
 		tx2Candidate && `inherited two-TX candidate digest (must NOT be reused) ${tx2Candidate.digest}`,
-		probeScratchLog ? `scratch-mode compile (the generator's own carried output): rx4 ${scratchRx4 ? scratchRx4.digest : 'MISSING'} tx2 ${scratchTx2 ? scratchTx2.digest : 'MISSING'} — ${scratchAgrees ? 'identical to the shipped compile, so a digest fingerprints the proposal and not the table' : 'DIFFERENT — one of the two files is not the authorized set'}` : null,
-		publishedRx4 && rx4 && tx2 ? `the same labels in ${ARTIFACT_REL}: rx4 ${publishedRx4.digest === rx4.digest ? 'reproduced' : 'MOVED'} tx2 ${publishedTx2 && publishedTx2.digest === tx2.digest ? 'reproduced' : 'MOVED'}${publishedAgrees ? '' : ' — regenerate the dry-run artifact before quoting either'}` : null,
+		probeScratchLog ? `scratch-mode compile (the generator's own carried output): rx ${scratchAuthorizedRx ? scratchAuthorizedRx.digest : 'MISSING'} tx ${scratchAuthorizedTx ? scratchAuthorizedTx.digest : 'MISSING'} — ${scratchAgrees ? 'identical to the shipped compile, so a digest fingerprints the proposal and not the table' : 'DIFFERENT — one of the two files is not the authorized set'}` : null,
+		publishedAuthorizedRx && authorizedRx && authorizedTx ? `the same labels in ${ARTIFACT_REL}: rx ${publishedAuthorizedRx.digest === authorizedRx.digest ? 'reproduced' : 'MOVED'} tx ${publishedAuthorizedTx && publishedAuthorizedTx.digest === authorizedTx.digest ? 'reproduced' : 'MOVED'}${publishedAgrees ? '' : ' — regenerate the dry-run artifact before quoting either'}` : null,
 	].filter(Boolean));
 
 // ---------------------------------------------------------------- V4 — the suites and the scenarios
@@ -222,7 +240,7 @@ function probeLine(pattern) {
 const c04 = probeLine(/^PASS C04 .*$/m);
 const c02 = probeLine(/^PASS C02 .*$/m);
 const c03 = probeLine(/^PASS C03 .*$/m);
-validate('V05', 'the TX chain guard accepts the exact two-entry TX set',
+validate('V05', 'the TX chain guard accepts the authorized TX set',
 	!!c04 && !!c02,
 	[
 		c04 || 'the probe never reported building the authorized TX map',
@@ -349,12 +367,12 @@ validate('V09', 'the permanent generator NOTE for 858 -> 653 does not silently w
 const priorRows = rows.slice();
 const blockers = priorRows.filter(r => r.verdict !== 'PASS').map(r => `${r.id} ${r.verdict}: ${r.summary}`);
 validate('V10', 'record the exact candidate files, digests, test results and source state',
-	priorRows.length === 9 && priorRows.every(r => r.evidence.length > 0) && suites.length >= 5 && !!rx4 && !!tx2,
+	priorRows.length === 9 && priorRows.every(r => r.evidence.length > 0) && suites.length >= 5 && !!authorizedRx && !!authorizedTx,
 	[
 		`${priorRows.length} validations evidenced before this one, every one carrying at least one machine-produced line (minimum ${Math.min(...priorRows.map(r => r.evidence.length))} lines, total ${priorRows.reduce((n, r) => n + r.evidence.length, 0)})`,
 		`files this activation edits: ${ACTIVATION_TARGETS.join(', ')}`,
-		`files it must not edit (run_increment24_validation.sh step 5 re-hashes all of them after this table is written): ${NOT_TOUCHED.map(rel => `${rel} (${rel === CONN_REL && dispatchLines.length ? `carries the ${kickName} case at line ${dispatchLines.join('/')}` : 'read-only here'})`).join(', ')}`,
-		`digests recorded: rx4 ${rx4 ? rx4.digest : 'MISSING'} tx2 ${tx2 ? tx2.digest : 'MISSING'}`,
+		`files it must not edit (run_increment25_validation.sh step 5 re-hashes all of them after this table is written): ${NOT_TOUCHED.map(rel => `${rel} (${rel === CONN_REL && dispatchLines.length ? `carries the ${kickName} case at line ${dispatchLines.join('/')}` : 'read-only here'})`).join(', ')}`,
+		`digests recorded: authorized-rx ${authorizedRx ? authorizedRx.digest : 'MISSING'} authorized-tx ${authorizedTx ? authorizedTx.digest : 'MISSING'}`,
 		`suites recorded: ${suites.length}`,
 		`open findings: ${blockers.length ? blockers.join(' | ') : 'none'}`,
 	]);
@@ -378,16 +396,16 @@ const payload = {
 		excludedRx: approval.EXCLUDED_RX.map(e => `${e.key}->${e.value}`),
 		excludedTx: approval.EXCLUDED_TX.map(e => `${e.key}->${e.value}`),
 	},
-	digests: { rx4: rx4 || null, tx2: tx2 || null, rx6Inherited: rx6 ? rx6.digest : null, tx2Inherited: tx2Candidate ? tx2Candidate.digest : null },
+	digests: { authorizedRx: authorizedRx || null, authorizedTx: authorizedTx || null, rx6Inherited: rx6 ? rx6.digest : null, tx2Inherited: tx2Candidate ? tx2Candidate.digest : null },
 	hashes: Object.fromEntries(ACTIVATION_TARGETS.concat(NOT_TOUCHED).map(rel => [rel, sha(rel)])),
 	suites, validations: rows,
 };
 if (AS_JSON) {
 	console.log(JSON.stringify(payload, null, '\t'));
 } else {
-	console.log(`Task 13 Increment 24 — the ten mandatory pre-activation validations`);
+	console.log(`Task 13 Increment 25 — the ten activation validations`);
 	console.log(`tree ${branch}@${head} — ${verdict.verdict} (${verdict.summary}) — ${porcelain.length} status line(s)`);
-	if (rx4 && tx2) console.log(`fresh digests: rx4=${rx4.digest} (${rx4.permitted}) tx2=${tx2.digest} (${tx2.permitted})`);
+	if (authorizedRx && authorizedTx) console.log(`fresh digests: authorized-rx=${authorizedRx.digest} (${authorizedRx.permitted}) authorized-tx=${authorizedTx.digest} (${authorizedTx.permitted})`);
 	console.log('');
 	for (const r of rows) {
 		console.log(`${r.id} ${r.verdict.padEnd(7)} ${r.title}`);
@@ -400,15 +418,15 @@ if (AS_JSON) {
 		for (const r of findings) console.log(`  ${r.id}: ${r.summary}`);
 	}
 	if (failing.length) {
-		console.log('FAILURES — section 2 of the authorization says DO NOT ACTIVATE:');
+		console.log('FAILURES — the activation conditions say DO NOT ACTIVATE:');
 		for (const r of failing) console.log(`  ${r.id}: ${r.summary}`);
 	}
 }
 if (OUT) {
 	const md = [];
-	md.push('# Task 13 Increment 24 — the ten mandatory pre-activation validations');
+	md.push('# Task 13 Increment 25 — the ten activation validations');
 	md.push('');
-	md.push(`Generated by \`tools/activation_validate.js\` inside \`tools/run_increment24_validation.sh\`; the`);
+	md.push(`Generated by \`tools/activation_validate.js\` inside \`tools/run_increment25_validation.sh\`; the`);
 	md.push('runner owns the steps that produce the evidence this table cites. Machine output only — every');
 	md.push('evidence line below is a line a tool printed, not a sentence added afterwards.');
 	md.push('');
@@ -448,8 +466,8 @@ if (OUT) {
 		md.push(`| \`${rel}\` | \`${sha(rel)}\` | ${ACTIVATION_TARGETS.includes(rel) ? 'the activation edits this' : 'must not change; cited because V8 reads it'} |`);
 	}
 	md.push('');
-	md.push(`- RX4 digest \`${rx4 ? rx4.digest : 'missing'}\` with \`${rx4 ? rx4.permitted : '?'}\``);
-	md.push(`- TX2 digest \`${tx2 ? tx2.digest : 'missing'}\` with \`${tx2 ? tx2.permitted : '?'}\``);
+	md.push(`- Authorized RX digest \`${authorizedRx ? authorizedRx.digest : 'missing'}\` with \`${authorizedRx ? authorizedRx.permitted : '?'}\``);
+	md.push(`- Authorized TX digest \`${authorizedTx ? authorizedTx.digest : 'missing'}\` with \`${authorizedTx ? authorizedTx.permitted : '?'}\``);
 	fs.writeFileSync(path.resolve(ROOT, OUT), md.join('\n') + '\n');
 }
 process.exitCode = failing.length ? 1 : 0;

@@ -313,10 +313,21 @@ internal static class ActivationSetVetoAcceptance
 			"E: INTEGRATION GAP unchanged - production still flows ProtocolProfile.Create -> FromManifest -> the owner's authorized approval lists (rx=" + liveProfile.Rx.Count + " tx=" + liveProfile.Tx.Count + "), never the descriptor ledger; no descriptor-carrying activation path was invented");
 		AdmissionReport withPermission = new MappingAdmissionCatalog(AG, OUTER, ProtocolDirection.Rx,
 			LoginPathRegister.All.Concat(new[] { D(AG, OUTER, ProtocolDirection.Rx, 1478, 498, EvidenceClass.CaptureConfirmed, BodyStatus.BodyVerified, CollisionStatus.None, true) })).Validate();
-		Check(withPermission.ActivePairs.Count > liveProfile.Rx.Count
-			&& withPermission.ActivePairs.Any(p => p.Key == 1478 && p.Value == 498)
-			&& liveProfile.Rx.Resolve(1478) == 1478,
-			"E: ActivePairs is an offline ledger product, NOT the runtime activation set (" + withPermission.ActivePairs.Count + " offline vs " + liveProfile.Rx.Count + " live; the offline-only permitted RX 1478->498 never reaches the runtime resolver)");
+		// The discrimination here was a count comparison ("offline yields more pairs than the runtime"),
+		// which silently assumed the authorized set and the evidence-admitted set are the same size.
+		// Since Increment 25 they are not: RX 1456->345 is armed in the shipped list while the ledger
+		// keeps it out as a Candidate. The property the case exists for is about membership, so it is
+		// stated as membership plus the exact delta the synthetic row has to make.
+		AdmissionReport registerOnly = rxCatalog.Validate();
+		Check(withPermission.ActivePairs.Any(p => p.Key == 1478 && p.Value == 498)
+			&& withPermission.ActivePairs.Count == registerOnly.ActivePairs.Count + 1
+			&& liveProfile.Rx.Resolve(1478) == 1478
+			&& !R187237OpcodeTable.ApprovedRxEntries.Any(p => p.Key == 1478 && p.Value == 498)
+			&& liveProfile.Rx.Count == AuthorizationArgs.ApprovedRx.Count,
+			"E: ActivePairs is an offline ledger product, NOT the runtime activation set (the synthetic permitted RX 1478->498 joins the ledger, "
+			+ registerOnly.ActivePairs.Count + " -> " + withPermission.ActivePairs.Count
+			+ ", while the runtime still holds exactly the authorized " + liveProfile.Rx.Count
+			+ " pairs and leaves 1478 untranslated)");
 
 		Console.WriteLine();
 		Console.WriteLine("=== F. Existing chain-risk and collision behaviour is preserved ===");
@@ -330,9 +341,30 @@ internal static class ActivationSetVetoAcceptance
 		Check(txCatalog.Validate().Decisions.First(x => x.Descriptor == avatarAck).Reason == "chain risk: co-activation blocked"
 			&& txCatalog.Validate().Decisions.First(x => x.Descriptor == divination).Status != AdmissionStatus.Admitted,
 			"F: the catalog's per-row backlog reasons are unchanged (no assertion was weakened to fit the new veto)");
-		Check(AuthorizationArgs.SameSet(rxCatalog.Validate().ActivePairs, AuthorizationArgs.ApprovedRx)
+		// The offline RX ledger and the authorized set are no longer expected to be one set. What is
+		// asserted is the rule that separates them: nothing the evidence does not admit may appear, and
+		// nothing the evidence does admit may be missing - so the ledger is the authorized set filtered
+		// by the catalog's own verdict, row by row. TX keeps its older shape for a different reason: no
+		// register TX row is evidence-admitted at all, so the offline TX ledger stays empty while the
+		// shipped list carries every authorized pair.
+		Func<KeyValuePair<ushort, ushort>, string> rxVerdict = p =>
+		{
+			var d = registerOnly.Decisions.FirstOrDefault(x => x.Descriptor.Direction == ProtocolDirection.Rx
+				&& x.Descriptor.RawWire == p.Key && x.Descriptor.Logical == p.Value);
+			return d == null ? "Missing" : d.Status.ToString();
+		};
+		string ledgerGap = "";
+		foreach (var p in AuthorizationArgs.ApprovedRx)
+			if (!registerOnly.ActivePairs.Any(q => q.Key == p.Key && q.Value == p.Value))
+				ledgerGap += " " + p.Key + "->" + p.Value + "(" + rxVerdict(p) + ")";
+		Check(registerOnly.ActivePairs.All(p => AuthorizationArgs.Contains(AuthorizationArgs.ApprovedRx, p.Key, p.Value))
+			&& AuthorizationArgs.ApprovedRx.All(p => (rxVerdict(p) == "Admitted")
+				== registerOnly.ActivePairs.Any(q => q.Key == p.Key && q.Value == p.Value))
 			&& txCatalog.Validate().ActivePairs.Count == 0,
-			"F: the armed register's offline RX ActivePairs is exactly the authorized RX set [" + AuthorizationArgs.Text(rxCatalog.Validate().ActivePairs) + "]; no TX register row is evidence-admitted (both authorized TX rows are name matches only), so TX offline ActivePairs stays empty (offline ledger, not the runtime path)");
+			"F: the armed register's offline RX ActivePairs is the authorized RX set filtered by the catalog's admission rule ["
+			+ AuthorizationArgs.Text(registerOnly.ActivePairs) + " of " + AuthorizationArgs.ApprovedRx.Count
+			+ "; held out:" + (ledgerGap.Length == 0 ? " none" : ledgerGap) + "]; no TX register row is evidence-admitted"
+			+ " (the authorized TX rows are name matches only), so TX offline ActivePairs stays empty (offline ledger, not the runtime path)");
 
 		// The known DG-01 defect: two descriptors that differ only outside the pair identity.
 		ProtocolMappingDescriptor dg01A = D(AG, OUTER, ProtocolDirection.Rx, 1478, 498, EvidenceClass.CaptureConfirmed, BodyStatus.BodyVerified, CollisionStatus.None, true, "9D DG-01 copy A", "evidence:9d-a");

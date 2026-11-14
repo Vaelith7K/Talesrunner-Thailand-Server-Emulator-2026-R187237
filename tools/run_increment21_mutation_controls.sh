@@ -47,7 +47,7 @@ GEN=tools/gen_r187237_opcode_table.js
 # Compiled: the shipped code the rehearsal's arithmetic rests on. Text-only: what only a live connection can
 # show, read as source by the suite — the dispatcher, whose case labels and handler lines it cites.
 COMPILED=("$CONF" "$ENUM" "$OP/ProtocolEvidence.cs" "$OP/ProtocolMappingDescriptor.cs" "$REGISTER"
-	"$OP/OpcodeRxResolver.cs" "$OP/OpcodeTxResolver.cs" "$MANIFEST" "$OP/ProtocolProfile.cs")
+	"$OP/OpcodeRxResolver.cs" "$OP/OpcodeTxResolver.cs" "$MANIFEST" "$OP/ProtocolProfile.cs" "$OP/BroadTestMappingSet.cs")
 TEXT_ONLY=("$CONN")
 ALL=("${COMPILED[@]}" "$TEXT_ONLY" "$CSUITE" tools/tests/AuthorizationArgs.cs tools/approved_activation_set.js "$CAPTURE" "$GEN" "$JSUITE")
 

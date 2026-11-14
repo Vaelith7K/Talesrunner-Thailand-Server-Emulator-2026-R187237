@@ -337,17 +337,49 @@ internal static class NamespaceRegistryDomainAcceptance
 			&& evidenceReport.Decisions.Count(d => d.Status == AdmissionStatus.Candidate) == 3,
 			"the pre-9C evidence verdicts are unchanged (2 rejected / 3 candidate)");
 
-		// The login register: the exact totals the 9B suites record, with zero new rejections.
 		var rxAll = LoginPathRegister.All.Where(d => d.Direction == ProtocolDirection.Rx).ToList();
 		var txAll = LoginPathRegister.All.Where(d => d.Direction == ProtocolDirection.Tx).ToList();
 		var rxRegCatalog = new MappingAdmissionCatalog(LoginPathRegister.Process, LoginPathRegister.OuterNamespace, ProtocolDirection.Rx, rxAll);
 		var txRegCatalog = new MappingAdmissionCatalog(LoginPathRegister.Process, LoginPathRegister.OuterNamespace, ProtocolDirection.Tx, txAll);
 		var rxReg = rxRegCatalog.Validate();
 		var txReg = txRegCatalog.Validate();
-		Check(rxReg.Decisions.Count == 21 && rxReg.AdmittedCount == 5 && rxReg.CandidateCount == 15 && rxReg.RejectedCount == 1,
-			"RX register totals unchanged: 21 / 5 admitted / 15 candidate / 1 rejected");
-		Check(txReg.Decisions.Count == 7 && txReg.AdmittedCount == 0 && txReg.CandidateCount == 6 && txReg.RejectedCount == 1,
-			"TX register totals unchanged: 7 / 0 admitted / 6 candidate / 1 rejected");
+		// The login register: the totals the 9B suites recorded, with zero new rejections. Since
+		// Increment 25 those totals are a baseline rather than the whole answer: an authorized pair whose
+		// evidence needed a new descriptor legitimately moves the census, so the pin is the recorded
+		// population plus each authorized-addition row counted in the bucket the catalog's own rules put
+		// it in. An addition the register does not carry arrives in the "missing" bucket and fails.
+		int rxAddTotal, rxAddAdmitted, rxAddCandidate, rxAddRejected, rxAddMissing;
+		AuthorizationArgs.AdditionBuckets(AuthorizationArgs.AdditionsRx,
+			(raw, logical) =>
+			{
+				var d = rxReg.Decisions.FirstOrDefault(x => x.Descriptor.Direction == ProtocolDirection.Rx
+					&& x.Descriptor.RawWire == raw && x.Descriptor.Logical == logical);
+				return d == null ? "Missing" : d.Status.ToString();
+			},
+			out rxAddTotal, out rxAddAdmitted, out rxAddCandidate, out rxAddRejected, out rxAddMissing);
+		int txAddTotal, txAddAdmitted, txAddCandidate, txAddRejected, txAddMissing;
+		AuthorizationArgs.AdditionBuckets(AuthorizationArgs.AdditionsTx,
+			(logical, raw) =>
+			{
+				var d = txReg.Decisions.FirstOrDefault(x => x.Descriptor.Direction == ProtocolDirection.Tx
+					&& x.Descriptor.RawWire == raw && x.Descriptor.Logical == logical);
+				return d == null ? "Missing" : d.Status.ToString();
+			},
+			out txAddTotal, out txAddAdmitted, out txAddCandidate, out txAddRejected, out txAddMissing);
+		Check(rxAddMissing == 0 && rxAddRejected == 0 && rxReg.Decisions.Count == 21 + rxAddTotal && rxReg.AdmittedCount == 5 + rxAddAdmitted
+			&& rxReg.CandidateCount == 15 + rxAddCandidate && rxReg.RejectedCount == 1 + rxAddRejected,
+			"RX register totals: 21 / 5 admitted / 15 candidate / 1 rejected, plus " + rxAddTotal
+			+ " authorized-addition row(s) [" + rxAddAdmitted + " admitted, " + rxAddCandidate
+			+ " candidate, " + rxAddRejected + " rejected, " + rxAddMissing + " missing] [live: "
+			+ rxReg.Decisions.Count + " / " + rxReg.AdmittedCount + " / " + rxReg.CandidateCount
+			+ " / " + rxReg.RejectedCount + "]");
+		Check(txAddMissing == 0 && txAddRejected == 0 && txReg.Decisions.Count == 7 + txAddTotal && txReg.AdmittedCount == 0 + txAddAdmitted
+			&& txReg.CandidateCount == 6 + txAddCandidate && txReg.RejectedCount == 1 + txAddRejected,
+			"TX register totals: 7 / 0 admitted / 6 candidate / 1 rejected, plus " + txAddTotal
+			+ " authorized-addition row(s) [" + txAddAdmitted + " admitted, " + txAddCandidate
+			+ " candidate, " + txAddRejected + " rejected, " + txAddMissing + " missing] [live: "
+			+ txReg.Decisions.Count + " / " + txReg.AdmittedCount + " / " + txReg.CandidateCount
+			+ " / " + txReg.RejectedCount + "]");
 		Check(rxReg.DomainRejectedCount == 0 && txReg.DomainRejectedCount == 0
 			&& rxReg.NamespaceRejectedCount == 0 && txReg.NamespaceRejectedCount == 0,
 			"the two new layers add no rejection to the register: every register number is in its own domain");

@@ -77,19 +77,24 @@ const spawn = (file, args, opts) => spawnSync(process.execPath, [file, ...args],
 // ================================================================= A — the transcription
 
 console.log('--- A: what the owner approved, checked against the owner\'s message');
-check('A01 APPROVED_RX is exactly the four RX mappings of section 1, in raw-wire order', () => {
-	assert.deepStrictEqual(approval.APPROVED_RX.map(pair), ['217->716', '858->653', '1761->1129', '1800->1203']);
+check('A01 APPROVED_RX is the four RX mappings of section 1 plus the one the live session captured, in raw-wire order', () => {
+	assert.deepStrictEqual(approval.APPROVED_RX.map(pair), ['217->716', '858->653', '1456->345', '1761->1129', '1800->1203']);
 	const names = approval.APPROVED_RX.map(p => p.name).join(' ');
 	for (const enumName of ['GET_SERVER_TIME_REQ', 'GAME_OPTION_GET_REQ', 'LIVE_MSG', 'GET_AVATAR_REQ']) {
 		assert.ok(names.includes(enumName), `section 1 names ${enumName}; the module does not`);
 	}
-	assert.strictEqual(approval.APPROVED_RX.length, 4, 'section 1 approves four RX entries');
+	// 1456->345 is the expansion the second owner message authorizes ("expanding the currently activated
+	// opcode set as necessary to make Character Creation → Lobby work"), and it is the only RX pair added:
+	// it is the one C->S request the 2026-11-13 session captured (protocol_dump.tsv:68, mapping_applied=no).
+	assert.ok(names.includes('SELECT_START_CHARACTER_REQ'), 'the captured Create Character request is missing');
+	assert.strictEqual(approval.APPROVED_RX.length, 5, 'the authorized RX set is the four of section 1 plus one captured pair');
 });
-check('A02 APPROVED_TX is exactly the two TX mappings of section 1, keyed by logical opcode', () => {
-	assert.deepStrictEqual(approval.APPROVED_TX.map(pair), ['815->377', '1555->71']);
+check('A02 APPROVED_TX is the two TX mappings of section 1 plus the reply to that request, keyed by logical opcode', () => {
+	assert.deepStrictEqual(approval.APPROVED_TX.map(pair), ['815->377', '1071->1544', '1555->71']);
 	assert.ok(approval.APPROVED_TX.every(p => p.key !== p.value), 'an identity TX mapping would be a no-op, not an activation');
 	const names = approval.APPROVED_TX.map(p => p.name).join(' ');
 	assert.ok(names.includes('GAME_OPTION_GET_ACK') && names.includes('GET_AVATAR_ACK'), names);
+	assert.ok(names.includes('SELECT_START_CHARACTER_ACK'), 'the request was activated without the reply its handler emits');
 });
 check('A03 both translation gates are authorized true, and the accepted cost is the one NOTE pair', () => {
 	assert.deepStrictEqual(approval.GATES, { rx: true, tx: true });
@@ -114,7 +119,7 @@ check('A06 PERMITTED_DESCRIPTORS applies the raw/logical convention per directio
 	// MASTER TASK §4: raw wire values are not logical enum values. An RX pair is (raw, logical); a TX
 	// pair is written by the emitter as (logical, raw). Reading the same two numbers as one convention
 	// would grant permission to a mapping that does not exist.
-	assert.strictEqual(approval.PERMITTED_DESCRIPTORS.length, 6, 'section 3 permits exactly six descriptors');
+	assert.strictEqual(approval.PERMITTED_DESCRIPTORS.length, 8, 'every approved mapping is permitted and nothing else is');
 	for (const d of approval.PERMITTED_DESCRIPTORS) {
 		const src = d.direction === 'Rx' ? approval.APPROVED_RX : approval.APPROVED_TX;
 		const p = src.find(a => a.name === d.name);
@@ -123,7 +128,8 @@ check('A06 PERMITTED_DESCRIPTORS applies the raw/logical convention per directio
 		else assert.deepStrictEqual([d.raw, d.logical], [p.value, p.key]);
 	}
 	assert.deepStrictEqual(approval.PERMITTED_DESCRIPTORS.map(d => `${d.direction} ${wire(d)}`).sort(),
-		['Rx 217->716', 'Rx 858->653', 'Rx 1761->1129', 'Rx 1800->1203', 'Tx 377->815', 'Tx 71->1555'].sort());
+		['Rx 217->716', 'Rx 858->653', 'Rx 1456->345', 'Rx 1761->1129', 'Rx 1800->1203',
+			'Tx 377->815', 'Tx 1544->1071', 'Tx 71->1555'].sort());
 });
 check('A07 no approved mapping is also an excluded one, in either direction', () => {
 	for (const ex of approval.EXCLUDED_RX) {
@@ -164,8 +170,8 @@ check('B02 an armed initializer is one line, in the order given, with no trailin
 	const text = approval.initializerFor(approval.APPROVED_RX);
 	assert.ok(!text.includes('\n'), 'the canonical shape is a single line');
 	assert.strictEqual(text, 'new List<KeyValuePair<ushort, ushort>> { new KeyValuePair<ushort, ushort>(217, 716), '
-		+ 'new KeyValuePair<ushort, ushort>(858, 653), new KeyValuePair<ushort, ushort>(1761, 1129), '
-		+ 'new KeyValuePair<ushort, ushort>(1800, 1203) }.AsReadOnly()');
+		+ 'new KeyValuePair<ushort, ushort>(858, 653), new KeyValuePair<ushort, ushort>(1456, 345), '
+		+ 'new KeyValuePair<ushort, ushort>(1761, 1129), new KeyValuePair<ushort, ushort>(1800, 1203) }.AsReadOnly()');
 });
 check('B03 round trip: parseList reads back exactly what initializerFor wrote, in order', () => {
 	for (const list of [approval.APPROVED_RX, approval.APPROVED_TX]) {
@@ -312,7 +318,7 @@ check('D02 the fully armed state is ARMED_APPROVED with zero findings', () => {
 	const v = approval.classify(state(armed));
 	assert.strictEqual(v.verdict, 'ARMED_APPROVED', `findings: ${v.findings.join('; ')}`);
 	assert.deepStrictEqual(v.findings, []);
-	assert.ok(v.summary.includes('permitted=6'), v.summary);
+	assert.ok(v.summary.includes('permitted=8'), v.summary);
 });
 check('D03 one gate left closed is ARMED_OTHER, and the finding names that gate', () => {
 	for (const key of ['rxGate', 'txGate']) {

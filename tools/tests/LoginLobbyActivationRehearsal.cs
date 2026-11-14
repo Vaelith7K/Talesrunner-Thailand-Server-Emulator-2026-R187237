@@ -3,12 +3,20 @@
 //
 // Why this suite exists. The playable-first brief names one milestone: the R187237 client connects,
 // completes login and reaches the Lobby. The evidence already in the tree says exactly where that
-// stops: reports/Task12/evidence/capture_records.tsv carries the client's own frames, and in every
-// captured window the client logs itself out ~10 s after sending GAME_OPTION_GET_REQ on wire 858.
+// stopped while the gates were closed: reports/Task12/evidence/capture_records.tsv carries the
+// client's own frames, and in every window captured by a server that resolved nothing the client logs
+// itself out ~10 s after sending GAME_OPTION_GET_REQ on wire 858.
 // Everything before it — 15 LOGIN_AUTH_REQ, 17 ECC_SESSIONKEY_EXCHANGE_REQ, 1 LOGIN_REQ, 8
 // NOTIFY_MY_UDP_REQ, 10 I_AM_COMPLETE_FULL_CONNECTION — is identity (raw == logical) and is answered
 // today. The requests that are NOT identity are not enum members of this server at all, so
 // switch ((Opcodes)num) cannot reach a handler for them while the gates stay closed.
+//
+// Since the authorized activation the artifact holds both kinds of window, and the suite decides
+// which is which from the capture rather than from a date written here: a window whose own rows record
+// mapping_applied=true was written by a server that moved at least one wire, which cannot happen with
+// the gates closed. Section A then asserts the give-up shape over the windows that resolved nothing and
+// asserts, over the ones that did, that 858 is now answered — one instrument reporting both halves of
+// the change instead of only the half it was originally written for.
 //
 // That is the boundary this suite draws, in Executable form rather than in prose:
 //   * it reads the client's real request set out of the committed capture artifact instead of a list
@@ -62,14 +70,23 @@ internal static class LoginLobbyActivationRehearsal
 		public int Row;          // position in capture_records.tsv, which is the artifact's own chronology
 		public int SourceLine;   // line inside the file the frame was read out of
 		public string SourceFile = string.Empty;
+		public string Group = string.Empty;   // source file minus its .pre-current-schema suffix
+		public string Window = string.Empty;  // group + date + session id: one capture session, one gate state
+		public bool Resolved;                 // this frame's window contains a row the server recorded as mapping_applied=true
 		public string Direction = string.Empty;
 		public string Time = string.Empty;
+		public string MappingApplied = string.Empty;
+		public int Logical;                   // -1 when the artifact does not name one
 		public ushort Wire;
 	}
 
 	private static List<Frame> _frames = new List<Frame>();
 	private static List<Frame> _dump = new List<Frame>();
+	private static List<Frame> _dumpClosed = new List<Frame>();
+	private static List<Frame> _dumpResolved = new List<Frame>();
 	private static List<ushort> _observedRx = new List<ushort>();
+	private static List<ushort> _closedRx = new List<ushort>();
+	private static List<ushort> _resolvedOnlyRx = new List<ushort>();
 
 	// ---------------------------------------------------------------- harness
 
@@ -168,23 +185,44 @@ internal static class LoginLobbyActivationRehearsal
 			if (c.Length <= col["wire_raw"]) continue;
 			ushort wire;
 			if (!ushort.TryParse(c[col["wire_raw"]], NumberStyles.Integer, CultureInfo.InvariantCulture, out wire)) continue;
-			_frames.Add(new Frame
+			Frame f = new Frame
 			{
 				Row = row,
 				SourceLine = ParseInt(c[col["source_line"]]),
 				SourceFile = c[col["source_file"]],
 				Direction = c[col["direction"]],
 				Time = c[col["time"]],
+				MappingApplied = c[col["mapping_applied"]],
+				Logical = ParseInt(c[col["logical"]]),
 				Wire = wire,
-			});
+			};
+			// The intake tool keeps an older-schema copy of a source beside the current one under a
+			// .pre-current-schema suffix; both are the same logical capture stream.
+			f.Group = f.SourceFile.Replace(".pre-current-schema", string.Empty);
+			f.Window = string.Format("{0}|{1}|{2}", f.Group, c[col["date"]], c[col["session_id"]]);
+			_frames.Add(f);
 		}
-		_observedRx = _frames.Where(f => f.Direction == "C->S").Select(f => f.Wire).Distinct().OrderBy(w => w).ToList();
-		// The artifact holds three source groups (protocol_dump.tsv, opcodes_seen.tsv, intercept.txt),
-		// each chronological inside itself but concatenated after one another, so a timeline claim has to
-		// stay inside one group. protocol_dump.tsv is the per-frame one: it has the request and the
-		// answer rows in the order the socket saw them.
-		_dump = _frames.Where(f => f.SourceFile.EndsWith("protocol_dump.tsv", StringComparison.Ordinal))
-			.OrderBy(f => f.Row).ToList();
+		// A window is one capture session, and one capture session ran under one gate state. The artifact
+		// says which state in its own column: mapping_applied is written by the server that produced the
+		// row and is never recomputed from the current opcode table (tools/capture_intake.js:1154), so a
+		// window holding a true row is a window whose server resolved at least one wire.
+		HashSet<string> resolving = new HashSet<string>(_frames.Where(x => x.MappingApplied == "true").Select(x => x.Window));
+		foreach (Frame x in _frames) x.Resolved = resolving.Contains(x.Window);
+		_observedRx = DistinctRx(_frames);
+		_closedRx = DistinctRx(_frames.Where(x => !x.Resolved));
+		_resolvedOnlyRx = DistinctRx(_frames.Where(x => x.Resolved)).Where(w => !_closedRx.Contains(w)).ToList();
+		// The artifact holds several source groups, each chronological inside itself but concatenated after
+		// one another, so a timeline claim has to stay inside one window. protocol_dump is the per-frame
+		// group: it has the request and the answer rows in the order the socket saw them.
+		_dump = _frames.Where(x => x.Group.EndsWith("protocol_dump.tsv", StringComparison.Ordinal))
+			.OrderBy(x => x.Row).ToList();
+		_dumpClosed = _dump.Where(x => !x.Resolved).ToList();
+		_dumpResolved = _dump.Where(x => x.Resolved).ToList();
+	}
+
+	private static List<ushort> DistinctRx(IEnumerable<Frame> frames)
+	{
+		return frames.Where(f => f.Direction == "C->S").Select(f => f.Wire).Distinct().OrderBy(w => w).ToList();
 	}
 
 	private static int ParseInt(string text)
@@ -197,9 +235,27 @@ internal static class LoginLobbyActivationRehearsal
 	{
 		Console.WriteLine("--- A: the rehearsal follows the committed capture, not a remembered list");
 		Check(_frames.Count > 0, string.Format("A01 {0} parsed to {1} frames", CaptureSource, _frames.Count));
-		Check(_observedRx.Count == 15,
-			string.Format("A02 the captured client sends {0} distinct C->S wire numbers (expected the 15 the login windows show): {1}",
-				_observedRx.Count, string.Join(",", _observedRx.Select(w => w.ToString(CultureInfo.InvariantCulture)))));
+		Check(_closedRx.Count == 15,
+			string.Format("A02 the windows whose server resolved nothing show {0} distinct C->S wire numbers (expected the 15 the login windows show): {1}",
+				_closedRx.Count, string.Join(",", _closedRx.Select(w => w.ToString(CultureInfo.InvariantCulture)))));
+		Measure(string.Format("A02b the windows that record mappings add {0} further C->S numbers, which a new capture is allowed to do: {1}",
+			_resolvedOnlyRx.Count, string.Join(",", _resolvedOnlyRx.Select(w => string.Format("{0}({1})", w, NameOfMember(w))))));
+		// The safety direction, and the only one this artifact can carry: every frame the capture itself
+		// records as resolved is a pair the owner approved. The reverse question — does the capture show
+		// every approved pair moving — is A02d, and a capture taken before an authorization cannot answer it.
+		List<string> movedUnapproved = _frames.Where(f => f.MappingApplied == "true")
+			.Where(f => f.Logical >= 0 && !(f.Direction == "C->S"
+				? AuthorizationArgs.Contains(AuthorizationArgs.ApprovedRx, f.Wire, (ushort)f.Logical)
+				: AuthorizationArgs.Contains(AuthorizationArgs.ApprovedTx, (ushort)f.Logical, f.Wire)))
+			.Select(f => f.Window + ": " + f.Direction + " " + f.Wire + "->" + f.Logical).ToList();
+		Check(movedUnapproved.Count == 0,
+			string.Format("A02c all {0} frames the capture records as mapping_applied=true are authorized pairs; the artifact never shows an unapproved wire moving: {1}",
+				_frames.Count(f => f.MappingApplied == "true"), movedUnapproved.Count == 0 ? "none unapproved" : string.Join(" | ", movedUnapproved.ToArray())));
+		List<string> authorizedNeverMoved = AuthorizationArgs.ApprovedRx
+			.Where(p => _observedRx.Contains(p.Key) && !_frames.Any(f => f.Direction == "C->S" && f.MappingApplied == "true" && f.Wire == p.Key))
+			.Select(p => "rx " + p.Key + "->" + p.Value).ToList();
+		Measure(string.Format("A02d authorized RX numbers present in the capture that no captured frame shows moving: {0} — the capture predates that authorization rather than refuting it",
+			authorizedNeverMoved.Count == 0 ? "(none)" : string.Join(" ", authorizedNeverMoved.ToArray())));
 		Check(_observedRx.All(w => w < 8192),
 			"A03 every observed client number is below the dispatcher's `wire >= 8192` reject ceiling, so no frame is lost to it");
 		foreach (ushort w in new ushort[] { 15, 17, 1, 8, 10 })
@@ -207,13 +263,13 @@ internal static class LoginLobbyActivationRehearsal
 			Check(_observedRx.Contains(w), string.Format("A04 wire {0} ({1}) is in the captured sequence — login itself is exercised",
 				w, NameOfMember(w)));
 		}
-		Frame stall = _dump.FirstOrDefault(f => f.Direction == "C->S" && f.Wire == 858);
-		Check(stall != null, "A05 the frame-level capture contains the client's GAME_OPTION_GET_REQ on wire 858");
+		Frame stall = _dumpClosed.FirstOrDefault(f => f.Direction == "C->S" && f.Wire == 858);
+		Check(stall != null, "A05 the frame-level capture contains the client's GAME_OPTION_GET_REQ on wire 858 in a window whose server resolved nothing");
 		if (stall == null) return;
-		List<Frame> dumpClient = _dump.Where(f => f.Direction == "C->S").ToList();
+		List<Frame> dumpClient = _dumpClosed.Where(f => f.Direction == "C->S" && f.Window == stall.Window).ToList();
 		Frame next = dumpClient.FirstOrDefault(f => f.Row > stall.Row);
 		double gap = SecondsBetween(stall.Time, next == null ? null : next.Time);
-		int answered = _dump.Count(f => f.Direction == "S->C" && f.Row > stall.Row && (next == null || f.Row < next.Row));
+		int answered = _dumpClosed.Count(f => f.Window == stall.Window && f.Direction == "S->C" && f.Row > stall.Row && (next == null || f.Row < next.Row));
 		Measure(string.Format("A06 after wire 858 the client sent nothing for {0:0.000} s and the Server sent {1} frame(s) in that window; the next client frame is wire {2}",
 			gap, answered, next == null ? 0 : next.Wire));
 		Check(gap >= 9.0, string.Format("A07 the wait the client pays for the missing answer is {0:0.000} s (>= 9 s), which is the 11 s logout timer running out", gap));
@@ -222,14 +278,15 @@ internal static class LoginLobbyActivationRehearsal
 		Check(after.Count == 4 && after[0] == 1761 && after[1] == 1004 && after[2] == 2306 && after[3] == 780,
 			string.Format("A08 the client then sends LIVE_MSG(1761), GAME_OPTION_SET_REQ(1004), UDP_STATISTICS_NOTIFY(2306) and its own LOG_OUT_REQ(780) — it logs itself out: {0}",
 				string.Join(",", after.Select(w => w.ToString(CultureInfo.InvariantCulture)))));
-		// One bad session is an anecdote. The same shape has to hold wherever 858 was captured.
+		// One bad session is an anecdote. The same shape has to hold wherever 858 was captured by a server
+		// that resolved nothing — which is every window in the artifact until the authorized set went in.
 		List<string> outliers = new List<string>();
 		int occurrences = 0;
 		double minGap = double.MaxValue;
-		foreach (IGrouping<string, Frame> group in _frames.GroupBy(f => f.SourceFile))
+		foreach (IGrouping<string, Frame> group in _frames.Where(f => !f.Resolved).GroupBy(f => f.Window))
 		{
 			List<Frame> client = group.Where(f => f.Direction == "C->S").OrderBy(f => f.Row).ToList();
-			foreach (Frame f in client.Where(f => f.Wire == 858))
+			foreach (Frame f in client.Where(x => x.Wire == 858))
 			{
 				occurrences++;
 				Frame n = client.FirstOrDefault(x => x.Row > f.Row);
@@ -242,11 +299,40 @@ internal static class LoginLobbyActivationRehearsal
 				if (g < minGap) minGap = g;
 			}
 		}
-		Measure(string.Format("A09 {0} captured 858 requests across {1} source files; shortest silence afterwards {2:0.000} s",
-			occurrences, _frames.Select(f => f.SourceFile).Distinct().Count(), minGap == double.MaxValue ? 0 : minGap));
+		Measure(string.Format("A09 {0} captured 858 requests across {1} windows whose server resolved nothing; shortest silence afterwards {2:0.000} s",
+			occurrences, _frames.Where(f => !f.Resolved).Select(f => f.Window).Distinct().Count(), minGap == double.MaxValue ? 0 : minGap));
 		Check(occurrences >= 9 && outliers.Count == 0,
-			string.Format("A10 in every one of the {0} captured GAME_OPTION_GET_REQs the Server answered none and the client fell back to the same give-up sequence: {1}",
-				occurrences, outliers.Count == 0 ? "no outliers" : string.Join(" | ", outliers)));
+			string.Format("A10 in every one of the {0} GAME_OPTION_GET_REQs captured by a server that resolved nothing the Server answered none and the client fell back to the same give-up sequence: {1}",
+				occurrences, outliers.Count == 0 ? "no outliers" : string.Join(" | ", outliers.ToArray())));
+		// The other half of the same instrument: in the windows that do record mappings, 858 is answered, and
+		// the answer is the authorized TX pair for logical 815 rather than the silence A10 measures.
+		ushort optionsAck = LoginPathRegister.All.First(d => d.Direction == ProtocolDirection.Tx && d.Logical == 815).RawWire;
+		List<string> unanswered = new List<string>();
+		int armedOccurrences = 0;
+		double maxArmedGap = 0;
+		foreach (IGrouping<string, Frame> group in _frames.Where(f => f.Resolved).GroupBy(f => f.Window))
+		{
+			List<Frame> client = group.Where(f => f.Direction == "C->S").OrderBy(f => f.Row).ToList();
+			foreach (Frame f in client.Where(x => x.Wire == 858))
+			{
+				armedOccurrences++;
+				Frame n = client.FirstOrDefault(x => x.Row > f.Row);
+				List<Frame> sent = group.Where(x => x.Direction == "S->C" && x.Row > f.Row && (n == null || x.Row < n.Row)).ToList();
+				if (!sent.Any(x => x.Wire == optionsAck))
+				{
+					unanswered.Add(group.Key + ": no wire " + optionsAck + " answer (server sent " + sent.Count + ")");
+					continue;
+				}
+				if (n != null && n.Wire == 1004) unanswered.Add(group.Key + ": answered, then the give-up GAME_OPTION_SET_REQ follows");
+				double g = SecondsBetween(f.Time, sent.First(x => x.Wire == optionsAck).Time);
+				if (g > maxArmedGap) maxArmedGap = g;
+			}
+		}
+		Measure(string.Format("A11 {0} captured 858 requests in {1} windows that record mappings; longest wait for the answer {2:0.000} s",
+			armedOccurrences, _frames.Where(f => f.Resolved).Select(f => f.Window).Distinct().Count(), maxArmedGap));
+		Check(armedOccurrences >= 3 && unanswered.Count == 0,
+			string.Format("A12 every one of the {0} GAME_OPTION_GET_REQs captured under a resolving server is answered on wire {1}, the authorized TX pair for logical 815, and the client does not fall back to the give-up sequence: {2}",
+				armedOccurrences, optionsAck, unanswered.Count == 0 ? "no outliers" : string.Join(" | ", unanswered.ToArray())));
 	}
 
 	private static double SecondsBetween(string from, string to)
@@ -301,8 +387,8 @@ internal static class LoginLobbyActivationRehearsal
 		List<ushort> reshuffledCased = _observedRx.Where(w => isCased(w) && IsReshuffled(w)).ToList();
 		List<ushort> memberNotCased = _observedRx.Where(w => IsEnumMember(w) && !isCased(w)).ToList();
 		List<ushort> notMember = _observedRx.Where(w => !IsEnumMember(w)).ToList();
-		Measure(string.Format("B05 classification of the 15 observed numbers: {0} identity-cased (answered today), {1} reshuffled-and-cased (misdispatch), {2} member-not-cased, {3} not an enum member at all",
-			identityCased.Count, reshuffledCased.Count, memberNotCased.Count, notMember.Count));
+		Measure(string.Format("B05 classification of the {0} observed numbers: {1} identity-cased (answered today), {2} reshuffled-and-cased (misdispatch), {3} member-not-cased, {4} not an enum member at all",
+			_observedRx.Count, identityCased.Count, reshuffledCased.Count, memberNotCased.Count, notMember.Count));
 		Measure("B06   identity-cased : " + Join(identityCased));
 		Measure("B07   misdispatched  : " + Join(reshuffledCased));
 		Measure("B08   not-cased      : " + Join(memberNotCased));
@@ -378,18 +464,37 @@ internal static class LoginLobbyActivationRehearsal
 	{
 		Console.WriteLine("--- C: every pair the rehearsal uses is a cited row of LoginPathRegister");
 		List<ProtocolMappingDescriptor> rx = LoginPathRegister.All.Where(d => d.Direction == ProtocolDirection.Rx).ToList();
-		Check(rx.Count == 21, string.Format("C01 the register declares {0} Rx descriptors", rx.Count));
+		// A baseline plus the authorized additions, so a pair the owner grants moves this number through the
+		// flags instead of turning a green row red: the census is derived, not remembered.
+		Check(rx.Count == 21 + AuthorizationArgs.AdditionsRx.Count,
+			string.Format("C01 the register declares {0} Rx descriptors, the 21 the login path needed plus the {1} row(s) the authorization adds [{2}]",
+				rx.Count, AuthorizationArgs.AdditionsRx.Count, AuthorizationArgs.Text(AuthorizationArgs.AdditionsRx)));
 		Check(PermittedText(LoginPathRegister.All) == AuthorizationArgs.PermittedText(),
 			string.Format("C02 the descriptors asking for activation permission are exactly the authorized pairs: [{0}] vs authorized [{1}]",
 				PermittedText(LoginPathRegister.All), AuthorizationArgs.PermittedText()));
 		List<ushort> observedWithoutDescriptor = _observedRx.Where(w => !rx.Any(d => d.RawWire == w)).ToList();
 		Measure(string.Format("C03 {0} of the {1} observed client numbers have no Rx descriptor at all: {2}",
 			observedWithoutDescriptor.Count, _observedRx.Count, string.Join(",", observedWithoutDescriptor.Select(w => w.ToString(CultureInfo.InvariantCulture)))));
-		Check(observedWithoutDescriptor.Count == 3 && observedWithoutDescriptor.Contains((ushort)111)
-			&& observedWithoutDescriptor.Contains((ushort)363) && observedWithoutDescriptor.Contains((ushort)1599),
-			"C04 the three gaps are 111 (manifest row 111->720 exists, nobody wrote a descriptor), 363 (no CSV row) and 1599 (eServer_AUCTION_SCHEDULE, a name this server enum does not define)");
+		// The three gaps below are measured over the windows whose server resolved nothing — that capture
+		// does not change when the tree does, so its gap set stays a pin. A number a later capture is the
+		// first to show is a finding for C03 to print, not a regression: the register cannot be expected to
+		// hold a row for a request nobody had yet observed.
+		List<ushort> closedGaps = _closedRx.Where(w => !rx.Any(d => d.RawWire == w)).ToList();
+		Check(closedGaps.Count == 3 && closedGaps.Contains((ushort)111)
+			&& closedGaps.Contains((ushort)363) && closedGaps.Contains((ushort)1599),
+			"C04 the three gaps in the windows captured before any activation are still 111 (manifest row 111->720 exists, nobody wrote a descriptor), 363 (no CSV row) and 1599 (eServer_AUCTION_SCHEDULE, a name this server enum does not define)");
+		// The hole that would matter is an approved pair with no descriptor: it could never reach the
+		// resolver, so the shipped activation would not be the authorized one.
+		List<string> approvedWithoutDescriptor = AuthorizationArgs.ApprovedRx
+			.Where(p => !rx.Any(d => d.RawWire == p.Key && d.Logical == p.Value))
+			.Select(p => p.Key + "->" + p.Value).ToList();
+		Check(approvedWithoutDescriptor.Count == 0,
+			string.Format("C04b every authorized RX pair has a register row of its own ({0} of {0} present){1}",
+				AuthorizationArgs.ApprovedRx.Count, approvedWithoutDescriptor.Count == 0 ? "" : "; missing " + string.Join(" ", approvedWithoutDescriptor.ToArray())));
 		CriticalRx = rx.Where(d => _observedRx.Contains(d.RawWire) && !d.IsIdentity && d.Evidence != EvidenceClass.Conflict).ToList();
-		Check(CriticalRx.Count == 6, string.Format("C05 the boot-safe critical-path RX set is {0} descriptors, one per blocking request", CriticalRx.Count));
+		Check(CriticalRx.Count == 6 + AuthorizationArgs.AdditionsRx.Count,
+			string.Format("C05 the boot-safe critical-path RX set is {0} descriptors, one per blocking request (the 6 the give-up sequence showed plus the {1} authorized addition(s) the live capture observes)",
+				CriticalRx.Count, AuthorizationArgs.AdditionsRx.Count));
 		Check(CriticalRx.All(d => IsEnumMember(d.Logical)),
 			"C06 every critical-path RX target is a real member of this server's Opcodes enum");
 		ProtocolMappingDescriptor options = CriticalRx.FirstOrDefault(d => d.RawWire == 858);
@@ -423,7 +528,8 @@ internal static class LoginLobbyActivationRehearsal
 		}
 		Check(armed != null, "D01 constructing the real RX resolver over the critical-path set does not throw — the chain guard is clear, so the server would start: " + (throwText ?? "no exception"));
 		if (armed == null) return;
-		Check(armed.Count == 6, string.Format("D02 the resolver translates {0} pairs and keeps identity pairs out of the map", armed.Count));
+		Check(armed.Count == CriticalRx.Count,
+			string.Format("D02 the resolver translates {0} pairs — one per critical-path descriptor, and identity pairs stay out of the map", armed.Count));
 		string[] lines = LinesOf(ConnSource);
 		foreach (ProtocolMappingDescriptor d in CriticalRx)
 		{
@@ -449,12 +555,16 @@ internal static class LoginLobbyActivationRehearsal
 	{
 		Console.WriteLine("--- E: rehearsing the TX decision the client's wait actually needs");
 		List<ProtocolMappingDescriptor> tx = LoginPathRegister.All.Where(d => d.Direction == ProtocolDirection.Tx && !d.IsIdentity).ToList();
-		Check(tx.Count == 3, string.Format("E01 the register carries {0} non-identity Tx descriptors: {1}", tx.Count,
-			string.Join(", ", tx.Select(d => string.Format("{0}->{1}", d.Logical, d.RawWire)))));
+		Check(tx.Count == 3 + AuthorizationArgs.AdditionsTx.Count,
+			string.Format("E01 the register carries {0} non-identity Tx descriptors: the 3 the lobby blocker named plus the {1} authorized addition(s) [{2}] — {3}",
+				tx.Count, AuthorizationArgs.AdditionsTx.Count, AuthorizationArgs.Text(AuthorizationArgs.AdditionsTx),
+				string.Join(", ", tx.Select(d => string.Format("{0}->{1}", d.Logical, d.RawWire)))));
 		// The replies the captured client is waiting for are the ACKs of the requests it sent itself.
 		List<ProtocolMappingDescriptor> wanted = tx.Where(d => CriticalRx.Any(r => SameFamily(r.PacketName, d.PacketName))).ToList();
-		Check(wanted.Count == 2 && wanted.Any(d => d.Logical == 815) && wanted.Any(d => d.Logical == 1555),
-			string.Format("E02 {0} of them answer a request observed in the capture: GAME_OPTION_GET_ACK (815->377) and GET_AVATAR_ACK (1555->71)", wanted.Count));
+		Check(wanted.Count == 2 + AuthorizationArgs.AdditionsTx.Count
+			&& wanted.Any(d => d.Logical == 815) && wanted.Any(d => d.Logical == 1555),
+			string.Format("E02 {0} of them answer a request observed in the capture: {1}", wanted.Count,
+				string.Join(", ", wanted.Select(d => string.Format("{0} ({1}->{2})", d.PacketName, d.Logical, d.RawWire)))));
 		OpcodeTxResolver armed = null;
 		try
 		{
@@ -467,15 +577,17 @@ internal static class LoginLobbyActivationRehearsal
 			_failed++;
 			return;
 		}
-		Check(armed != null && armed.Resolve(815) == 377 && armed.Resolve(1555) == 71,
-			"E03 logical 815 leaves on the client's GAME_OPTION_GET_ACK wire 377 and logical 1555 on its GET_AVATAR_ACK wire 71");
+		Check(armed != null && wanted.All(d => armed.Resolve(d.Logical) == d.RawWire),
+			string.Format("E03 each reply the client waits on leaves on its own wire through the real resolver: {0}",
+				string.Join(", ", wanted.Select(d => string.Format("logical {0} -> wire {1}", d.Logical, d.RawWire)))));
 		Check(armed.Resolve(2) == 2 && armed.Resolve(9) == 9 && armed.Resolve(16) == 16 && armed.Resolve(18) == 18,
 			"E04 the login ACK family 2/9/16/18 needs no TX pair at all — identity, which is why login works today");
 		List<KeyValuePair<ushort, ushort>> withDivination = wanted
 			.Select(d => P(d, ProtocolDirection.Tx))
 			.Concat(tx.Where(d => d.PacketName.Contains("Divination")).Select(d => P(d, ProtocolDirection.Tx)))
 			.ToList();
-		Check(withDivination.Count == 3, "E05 the Divination row 71->914 is the third TX descriptor, and logical 71 is GET_AVATAR_ACK's target wire");
+		Check(withDivination.Count == wanted.Count + 1,
+			string.Format("E05 the Divination row 71->914 is the one TX descriptor outside the {0} critical-path replies, and logical 71 is GET_AVATAR_ACK's target wire", wanted.Count));
 		bool threw = false;
 		string message = string.Empty;
 		try

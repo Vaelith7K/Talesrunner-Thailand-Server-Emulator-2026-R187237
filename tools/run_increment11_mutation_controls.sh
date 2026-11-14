@@ -33,7 +33,7 @@ SUITE=tools/tests/DispatchBasisAcceptance.cs
 COMPILED=(
   AgentServer/AgentServer/Conf.cs
   "$OP/Opcodes.cs" "$OP/OpcodeRxResolver.cs" "$OP/OpcodeTxResolver.cs"
-  "$OP/R187237OpcodeTable.cs" "$OP/ProtocolProfile.cs"
+  "$OP/R187237OpcodeTable.cs" "$OP/ProtocolProfile.cs" "$OP/BroadTestMappingSet.cs"
 )
 TEXT_ONLY=("$CONN" "$PAM" "$LOBBY" "$EMPTYACK" "$REGISTER")
 ALL=("${COMPILED[@]}" "${TEXT_ONLY[@]}" "$SUITE" tools/tests/AuthorizationArgs.cs tools/approved_activation_set.js)

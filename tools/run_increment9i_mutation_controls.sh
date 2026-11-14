@@ -44,7 +44,8 @@ prod_sources () {
     AgentServer/AgentServer.Structuring.Opcode/OpcodeRxResolver.cs \
     AgentServer/AgentServer.Structuring.Opcode/OpcodeTxResolver.cs \
     AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs \
-    AgentServer/AgentServer.Structuring.Opcode/ProtocolProfile.cs
+    AgentServer/AgentServer.Structuring.Opcode/ProtocolProfile.cs \
+    AgentServer/AgentServer.Structuring.Opcode/BroadTestMappingSet.cs
 }
 
 results=()

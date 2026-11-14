@@ -25,6 +25,7 @@ const sources = [
   'AgentServer/AgentServer.Structuring.Opcode/LoginPathRegister.cs',
   'AgentServer/AgentServer.Structuring.Opcode/OpcodeRxResolver.cs',
   'AgentServer/AgentServer.Structuring.Opcode/OpcodeTxResolver.cs',
+  'AgentServer/AgentServer.Structuring.Opcode/BroadTestMappingSet.cs',
   'AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs',
   'AgentServer/AgentServer.Structuring.Opcode/ProtocolProfile.cs',
   'tools/tests/AuthorizationArgs.cs',

@@ -21,8 +21,8 @@
 // This suite deliberately never writes a production file. It reads shipped sources as TEXT and asserts
 // against what they literally say, so "the armed set is exactly this" is a measured fact rather than an
 // assumption restated from a report. If someone widens or narrows an approval list, opens a gate the
-// owner did not authorize, permits a descriptor outside the six, drops LIVE_MSG from the pre-login
-// allowlist or wires the factory into the connection path, a check here turns red.
+// owner did not authorize, permits a descriptor outside the authorized set, drops LIVE_MSG from the
+// pre-login allowlist or wires the factory into the connection path, a check here turns red.
 //
 // Cases 01-15 are the fifteen behaviours required by TASK 13 PART 2.2; the labels name their case
 // numbers so the decision packet can cite them one-for-one.
@@ -79,7 +79,7 @@ internal static class LiveMsgActivationPacketAcceptance
 
 	/// <summary>
 	/// The register rows that carry activation permission, in the flags' own direction:raw:logical shape.
-	/// Compared against AuthorizationArgs.PermittedText(), so "exactly the six the owner named and no
+	/// Compared against AuthorizationArgs.PermittedText(), so "exactly the rows the owner named and no
 	/// other" is measured from the shipped register rather than remembered here.
 	/// </summary>
 	private static string PermittedRegisterText()
@@ -268,12 +268,19 @@ internal static class LiveMsgActivationPacketAcceptance
 
 		// Every register row is inert data by construction; permission is now per-row and comes from the
 		// owner's predicate, so the honest claim is the membership of the permitted set, not its emptiness.
-		Check(LoginPathRegister.All.Count == 28
-			&& LoginPathRegister.All.Count(d => d.Direction == ProtocolDirection.Rx) == 21
-			&& LoginPathRegister.All.Count(d => d.Direction == ProtocolDirection.Tx) == 7,
-			"case 03 the evidence register still holds 28 rows (21 RX / 7 TX), i.e. nothing was quietly added to widen this increment");
+		// The population is the register as Increment 10 found it plus exactly the pairs each later
+		// authorization named, carried by --additions-rx / --additions-tx; a descriptor added for anything
+		// else has to make this row red.
+		Check(LoginPathRegister.All.Count == 28 + AuthorizationArgs.AdditionsRx.Count + AuthorizationArgs.AdditionsTx.Count
+			&& LoginPathRegister.All.Count(d => d.Direction == ProtocolDirection.Rx) == 21 + AuthorizationArgs.AdditionsRx.Count
+			&& LoginPathRegister.All.Count(d => d.Direction == ProtocolDirection.Tx) == 7 + AuthorizationArgs.AdditionsTx.Count,
+			string.Format("case 03 the evidence register holds its Increment-10 population plus exactly the authorized additions ({0} rows = {1} RX / {2} TX, additions {3} / {4})",
+				LoginPathRegister.All.Count, LoginPathRegister.All.Count(d => d.Direction == ProtocolDirection.Rx),
+				LoginPathRegister.All.Count(d => d.Direction == ProtocolDirection.Tx),
+				AuthorizationArgs.Text(AuthorizationArgs.AdditionsRx), AuthorizationArgs.Text(AuthorizationArgs.AdditionsTx)));
 		Check(PermittedRegisterText() == AuthorizationArgs.PermittedText(),
-			"case 03 the register's permission set is exactly the authorized six [" + PermittedRegisterText() + "]");
+			string.Format("case 03 the register's permission set is exactly the authorized {0} [{1}]",
+				AuthorizationArgs.Permitted.Count, PermittedRegisterText()));
 		Check(LoginPathRegister.All.Count(d => d.ActivationPermission) == AuthorizationArgs.Permitted.Count
 			&& LoginPathRegister.All.Count(d => !d.ActivationPermission) == LoginPathRegister.All.Count - AuthorizationArgs.Permitted.Count,
 			string.Format("case 03 {0} of the register's {1} descriptors carry permission and the other {2} still do not",

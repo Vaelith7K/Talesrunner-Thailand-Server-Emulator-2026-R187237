@@ -77,6 +77,7 @@ echo "=== step 3: compile and run the login->lobby activation rehearsal"
   AgentServer/AgentServer.Structuring.Opcode/OpcodeTxResolver.cs \
   AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs \
   AgentServer/AgentServer.Structuring.Opcode/ProtocolProfile.cs \
+  AgentServer/AgentServer.Structuring.Opcode/BroadTestMappingSet.cs \
   tools/tests/AuthorizationArgs.cs \
   tools/tests/LoginLobbyActivationRehearsal.cs
 # Since Increment 24 the rehearsal asks what the owner authorized, not whether the tree was dormant, and

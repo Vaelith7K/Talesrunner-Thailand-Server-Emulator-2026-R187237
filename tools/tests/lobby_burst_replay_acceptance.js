@@ -221,7 +221,7 @@ const rows = dataLines.slice(1).map(l => {
 // =========================================================== A — the burst is the capture's
 
 console.log('--- A: the register is keyed to the committed capture, not to a remembered list');
-check('A01 15 rows x 23 columns with the documented header', () => {
+check('A01 the burst rows x 23 columns with the documented header', () => {
 	assert.strictEqual(header.length, 23, `header has ${header.length} columns`);
 	assert.deepStrictEqual(header, ['raw_wire', 'capture_rows', 'distinct_src_bytes', 'capture_sources',
 		'client_csv_name', 'manifest_pair', 'manifest_name', 'prelogin_allow_today', 'today_enum_at_raw',
@@ -229,7 +229,13 @@ check('A01 15 rows x 23 columns with the documented header', () => {
 		'after_rx_logical', 'after_rx_cased', 'after_rx_handler', 'prelogin_allow_after_rx',
 		'after_rx_outcome', 'reply_walk', 'reply_packets', 'reason_codes']);
 	assert.strictEqual(rows.length, sentByWire.size, 'row count must equal the distinct C->S wires');
-	assert.strictEqual(rows.length, 15);
+	// The 15 wires the owner read in the Increment 22 packet stay a floor: a capture refresh may add a
+	// wire, and A02 then demands the register follow it, but it may never silently drop one. The count is
+	// not pinned to 15 because the live session added traffic the register must show.
+	const increment22Wires = [1, 8, 10, 15, 17, 111, 217, 363, 780, 858, 1004, 1599, 1761, 1800, 2306];
+	for (const w of increment22Wires)
+		assert.ok(rows.some(r => Number(r.raw_wire) === w), `wire ${w} of the Increment 22 burst is gone`);
+	assert.ok(rows.length >= increment22Wires.length, 'the register cannot hold fewer wires than the burst it started from');
 });
 check('A02 the wire set equals the capture exactly (nothing inferred, nothing dropped)', () => {
 	assert.deepStrictEqual(rows.map(r => Number(r.raw_wire)),
@@ -339,8 +345,7 @@ check('C02 today_enum_at_raw / today_rx_basis / today_cased re-derived from the 
 	}
 });
 check('C03 today_outcome / after_rx_outcome follow from the manifest join and the labels', () => {
-	const count = { ANSWERED_TODAY_IDENTITY: 0, APPROVED_RX_TODAY: 0, APPROVED_RX_NOT_CASED_TODAY: 0, MISDISPATCH_TODAY: 0, IGNORED_TODAY: 0 };
-	for (const r of rows) {
+	const count = { ANSWERED_TODAY_IDENTITY: 0, APPROVED_RX_TODAY: 0, APPROVED_RX_NOT_CASED_TODAY: 0, MISDISPATCH_TODAY: 0, IGNORED_TODAY: 0 };	for (const r of rows) {
 		const w = Number(r.raw_wire);
 		const approved = shippedRxGate && shippedRxByRaw.has(w);
 		const names = aliasesOf(basisOf(w)).filter(n => casedNames.has(n));
@@ -365,7 +370,18 @@ check('C03 today_outcome / after_rx_outcome follow from the manifest join and th
 			: (r.after_rx_cased === 'YES' ? 'REACHES_CASED_HANDLER' : 'STILL_IGNORED_AFTER_RX');
 		assert.strictEqual(r.after_rx_outcome, after, `wire ${w} after_rx_outcome`);
 	}
-	assert.deepStrictEqual(count, { ANSWERED_TODAY_IDENTITY: 5, APPROVED_RX_TODAY: 4, APPROVED_RX_NOT_CASED_TODAY: 0, MISDISPATCH_TODAY: 2, IGNORED_TODAY: 4 });
+	// The approved bucket follows the shipped approval state and the capture; only the buckets that are
+	// findings about the shipped dispatcher stay typed. A capture refresh that adds a misdispatching wire
+	// therefore turns this row red instead of quietly restating a new number, which is the point.
+	const approvedInBurst = shippedRxGate ? [...shippedRxByRaw.keys()].filter(w => sentByWire.has(w)).length : 0;
+	assert.strictEqual(count.APPROVED_RX_TODAY + count.APPROVED_RX_NOT_CASED_TODAY, approvedInBurst,
+		`the approved buckets hold ${count.APPROVED_RX_TODAY + count.APPROVED_RX_NOT_CASED_TODAY} wire(s), the shipped pairs seen in the burst number ${approvedInBurst}`);
+	assert.strictEqual(count.ANSWERED_TODAY_IDENTITY, 5, 'identity-answered wires');
+	assert.strictEqual(count.APPROVED_RX_NOT_CASED_TODAY, 0, 'approved pair arriving on an uncased logical');
+	assert.strictEqual(count.MISDISPATCH_TODAY, 2, 'misdispatching wires');
+	assert.strictEqual(count.ANSWERED_TODAY_IDENTITY + count.APPROVED_RX_TODAY + count.APPROVED_RX_NOT_CASED_TODAY
+		+ count.MISDISPATCH_TODAY + count.IGNORED_TODAY, rows.length,
+		'every observed wire lands in exactly one today_outcome bucket');
 	for (const [raw, logical] of shippedRxByRaw) {
 		if (!sentByWire.has(raw)) continue;
 		const r = rows.find(x => Number(x.raw_wire) === raw);
@@ -373,7 +389,7 @@ check('C03 today_outcome / after_rx_outcome follow from the manifest join and th
 			`approved raw ${raw} is in the burst but its row is judged on the raw basis`);
 	}
 	const acct = commentLines.find(l => l.startsWith('# Accounting:'));
-	assert.ok(acct && acct.includes(`${count.ANSWERED_TODAY_IDENTITY} answered-today(identity) + ${count.APPROVED_RX_TODAY} answered-through-an-approved-pair + ${count.MISDISPATCH_TODAY} misdispatch + ${count.IGNORED_TODAY} ignored = 15`),
+	assert.ok(acct && acct.includes(`${count.ANSWERED_TODAY_IDENTITY} answered-today(identity) + ${count.APPROVED_RX_TODAY} answered-through-an-approved-pair + ${count.MISDISPATCH_TODAY} misdispatch + ${count.IGNORED_TODAY} ignored = ${rows.length}`),
 		`the header accounting line must restate these counts, found: ${acct}`);
 });
 check('C04 the pre-login chain is judged on the resolved number, alias-aware, both sides', () => {
@@ -562,7 +578,14 @@ check('E01 two runs are byte-identical', () => {
 });
 check('E02 the committed artifact equals a fresh run byte for byte', () => {
 	const committed = fs.readFileSync(COMMITTED, 'utf8').replace(/\r\n/g, '\n');
-	assert.strictEqual(committed, fs.readFileSync(path.join(tmp, 'r1.tsv'), 'utf8').replace(/\r\n/g, '\n'),
+	// Strict, with no allowance for a "state stamp that is allowed to drift". An earlier draft of this
+	// check excused exactly the header lines that carry the shipped approval state, to keep the file the
+	// owner read at Increment 22. That was the wrong instrument to protect: this TSV is a register
+	// re-derived from the shipped tree and the committed capture on every run - which is what section A
+	// of this suite exists to prove - and the runner that invokes this suite already refuses a stale
+	// artifact. The record the owner read is the Increment 22 report, not this file, and the previous
+	// render survives in Git history. Increment 24 regenerated it on the same reasoning.
+	assert.strictEqual(committed, text,
 		'reports/.../Task13_Increment22_LobbyBurstReplay.tsv is stale — regenerate it');
 });
 check('E03 case groups share their body, so LOG_OUT_REQ keeps its PackedLogout reply', () => {

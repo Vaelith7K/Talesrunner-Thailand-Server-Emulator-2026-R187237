@@ -223,6 +223,17 @@ namespace AgentServer
 		public static bool EnableTxTranslation = true;
 
 		/// <summary>
+		/// Test configuration for the owner's broad-enablement pass: which mapping table the two
+		/// resolvers are fed. False (the shipped default) resolves only the owner's authorized pairs.
+		/// True resolves the part of the R187237 manifest that the resolvers' own chain guards accept,
+		/// so the legacy systems beyond Login and Lobby dispatch on their real opcodes. It selects a
+		/// table, not a decision to translate: EnableRxTranslation / EnableTxTranslation still gate both
+		/// directions, and the authorized pairs are a subset of what this mode adds.
+		/// settings.ini [Server] EnableBroadSystemMappings; a missing key yields false.
+		/// </summary>
+		public static bool EnableBroadSystemMappings = false;
+
+		/// <summary>
 		/// Task 12 Increment 7 (B-14) — opt-in full-body protocol capture. FALSE by default:
 		/// ProtocolDump keeps its legacy 256-byte hex window and stores no additional bodies.
 		/// When true, each row hex-encodes up to ProtocolCaptureMaxBytes and always records

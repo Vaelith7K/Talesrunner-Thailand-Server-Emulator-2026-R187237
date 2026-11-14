@@ -71,7 +71,7 @@ GEN=tools/gen_misdispatch_hazard_register.js
 # against drift like every other input. Since Increment 24 the suite asks what the owner authorized, so the
 # flags it refuses to run without come from the one module that holds that decision, and the generator reads
 # the same module to fill shipped_rx_basis; both therefore have to exist inside the mirror.
-COMPILED=("$CONF" "$ENUM" "$OP/OpcodeRxResolver.cs" "$OP/OpcodeTxResolver.cs" "$MANIFEST" "$OP/ProtocolProfile.cs" "$ARGFILE")
+COMPILED=("$CONF" "$ENUM" "$OP/OpcodeRxResolver.cs" "$OP/OpcodeTxResolver.cs" "$MANIFEST" "$OP/ProtocolProfile.cs" "$OP/BroadTestMappingSet.cs" "$ARGFILE")
 TEXT_ONLY=("$CONN" "$ACKSHIM" "$LOBBYSHIM" "$REGISTER" "$SHOPH" "$CSHOPH" "$GROOMH" "$COUPLEH")
 ALL=("${COMPILED[@]}" "${TEXT_ONLY[@]}" "$SUITE" "$AUTHOR" "$TSV" "$GEN")
 

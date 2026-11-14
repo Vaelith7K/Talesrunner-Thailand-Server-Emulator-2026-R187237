@@ -1,9 +1,17 @@
-// Task 13 Increment 24 — the offline view of the ONE owner authorization.
+// Task 13 Increments 24-25 — the offline view of the owner's activation authorizations.
 //
 // Owner message "OWNER AUTHORIZATION — LIMITED LOBBY MAPPING / INCREMENT 24", section 1, dated
 // 2026-11-12, approves exactly four RX mappings and exactly two TX mappings, opens both translation
 // gates, and grants descriptor activation permission only to those six. Sections 2 and 3 make the
 // activation conditional on validating that set first; section 4 excludes every other mapping by name.
+//
+// Owner message "Task 13 — Live Session Investigation & Controlled Activation Expansion", dated
+// 2026-11-13, extends that set: "The owner authorizes expanding the currently activated opcode set as
+// necessary to make Character Creation → Lobby work", with the limits that it is not authorization for
+// the whole table, not for Room/Gameplay, and that each added mapping must be verified against the
+// R187237 opcode source AND the captured packet evidence before it goes in. The one pair the live
+// capture actually shows (raw 1456 observed at protocol_dump.tsv:68, C->S, 5 bytes) and the response
+// serializer its handler calls (logical 1071, whose R187237 wire is 1544) are added here; nothing else.
 //
 // Until this increment the campaign's instruments proved one invariant: the shipped tree is DORMANT
 // (both gates false, both approval lists empty, no descriptor permitted). That invariant is now false
@@ -31,17 +39,21 @@ const REGISTER_REL = 'AgentServer/AgentServer.Structuring.Opcode/LoginPathRegist
 
 // ---------------------------------------------------------------- the authorization
 
-// Section 1, "RX approved entries (4)". Ordered by raw wire so the shipped initializer, this array
-// and the register agree on one canonical order.
+// Section 1, "RX approved entries (4)", plus the one RX pair the Increment-25 live capture shows.
+// Ordered by raw wire so the shipped initializer, this array and the register agree on one canonical
+// order.
 const APPROVED_RX = [
 	{ key: 217, value: 716, name: 'eServer_GET_SERVER_TIME_REQ', inManifest: true },
 	{ key: 858, value: 653, name: 'eServer_GAME_OPTION_GET_REQ=>eServer_GetGameOption', inManifest: false },
+	{ key: 1456, value: 345, name: 'eServer_SELECT_START_CHARACTER_REQ', inManifest: true },
 	{ key: 1761, value: 1129, name: 'eServer_LIVE_MSG', inManifest: true },
 	{ key: 1800, value: 1203, name: 'eServer_GET_AVATAR_REQ', inManifest: true },
 ];
-// Section 1, "TX approved entries (2)". Key = the logical opcode the emitter writes, value = the wire.
+// Section 1, "TX approved entries (2)", plus the response of the pair above. Key = the logical opcode
+// the emitter writes, value = the wire.
 const APPROVED_TX = [
 	{ key: 815, value: 377, name: 'eServer_GAME_OPTION_GET_ACK', inManifest: true },
+	{ key: 1071, value: 1544, name: 'eServer_SELECT_START_CHARACTER_ACK', inManifest: true },
 	{ key: 1555, value: 71, name: 'eServer_GET_AVATAR_ACK', inManifest: true },
 ];
 // Section 4, named exclusions. Recorded here so "no unapproved mapping is included" is a set
@@ -61,7 +73,19 @@ const EXCLUDED_TX = [
 const GATES = { rx: true, tx: true };
 const NOTE_PAIR_RX = { key: 858, value: 653 };
 
-// The six descriptors section 3 permits, in the register's own (direction, raw, logical) shape.
+// The pairs the Increment 22 lobby-burst packet did NOT propose, listed separately so an instrument can
+// answer "where did this member come from?" without re-deriving it from a capture. Increment 24's section
+// 1 approved four of that packet's six RX rows; the two pairs below entered the set under the later
+// live-session authorization, and the `from` field is the evidence line that justified each one. An
+// authorized pair that is neither in the proposal nor in these two is a widening nobody named.
+const ADDITIONS_RX = [
+	{ key: 1456, value: 345, name: 'eServer_SELECT_START_CHARACTER_REQ', from: 'protocol_dump.tsv:68, C->S, len 5' },
+];
+const ADDITIONS_TX = [
+	{ key: 1071, value: 1544, name: 'eServer_SELECT_START_CHARACTER_ACK', from: 'no S->C capture; the serializer FirstLoginHandle calls (SourceVerified)' },
+];
+
+// The descriptors the two authorizations permit, in the register's own (direction, raw, logical) shape.
 const PERMITTED_DESCRIPTORS = APPROVED_RX
 	.map(p => ({ direction: 'Rx', raw: p.key, logical: p.value, name: p.name }))
 	.concat(APPROVED_TX.map(p => ({ direction: 'Tx', raw: p.value, logical: p.key, name: p.name })));
@@ -247,6 +271,11 @@ function flagsFor() {
 		`--excluded-tx=${EXCLUDED_TX.map(pair).join(',')}`,
 		`--gates=rx=${GATES.rx},tx=${GATES.tx}`,
 		`--permitted=${PERMITTED_DESCRIPTORS.map(d => `${d.direction}:${d.raw}:${d.logical}`).join(',')}`,
+		// The two additions carried separately so a compiled instrument can pin a register population
+		// as "the size the proposal had, plus exactly the pairs this increment named" instead of a
+		// typed number that goes stale the moment the set moves. An empty list prints as an empty value.
+		`--additions-rx=${ADDITIONS_RX.map(pair).join(',')}`,
+		`--additions-tx=${ADDITIONS_TX.map(pair).join(',')}`,
 	].join(' ');
 }
 
@@ -270,6 +299,7 @@ function main(argv) {
 module.exports = {
 	ROOT, CONF_REL, TABLE_REL, REGISTER_REL, DECLARATION, EMPTY_INITIALIZER,
 	APPROVED_RX, APPROVED_TX, EXCLUDED_RX, EXCLUDED_TX, GATES, NOTE_PAIR_RX, PERMITTED_DESCRIPTORS,
+	ADDITIONS_RX, ADDITIONS_TX,
 	initializerFor, parseList, parseGate, parsePermitted, descriptorRows, candidateSetAudit,
 	readStateIn, classify, describe, sameSet, flagsFor,
 };

@@ -33,6 +33,7 @@ cp -f packages/NetMsg.dll "$(dirname "$OUT")/NetMsg.dll"
   AgentServer/AgentServer.Structuring.Opcode/OpcodeTxResolver.cs \
   AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs \
   AgentServer/AgentServer.Structuring.Opcode/ProtocolProfile.cs \
+  AgentServer/AgentServer.Structuring.Opcode/BroadTestMappingSet.cs \
   tools/tests/AuthorizationArgs.cs \
   tools/tests/CaptureProvenanceAcceptance.cs
 # Increment 24: the suite judges the capture layer against the owner's authorization, and the

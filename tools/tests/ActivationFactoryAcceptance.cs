@@ -473,12 +473,15 @@ internal static class ActivationFactoryAcceptance
 		Check(m.Rx == null && m.Tx == null && m.Verdict.ApprovedPairs.Count == 2,
 			"C: the permitted member does not inherit its permission to the other, and no partial resolver is returned");
 
-		// The armed claim replaces "all 28 unpermitted": permission is carried by EXACTLY the six
-		// owner-authorized rows (read from the flags, never copied) and by no other row.
+		// The armed claim replaces "all 28 unpermitted": permission is carried by EXACTLY the
+		// owner-authorized rows (read from the flags, never copied) and by no other row. The population
+		// itself is the 28 the register held when this suite was written plus the rows the authority
+		// names as authorized additions - each of which is, by that same authority, a row the owner
+		// permitted. A descriptor armed without being authorized therefore fails on both halves at once.
 		List<string> granted = LoginPathRegister.All.Where(d => d.ActivationPermission)
 			.Select(d => d.Direction + ":" + d.RawWire + ":" + d.Logical).OrderBy(x => x, StringComparer.Ordinal).ToList();
 		List<string> authorized = AuthorizationArgs.Permitted.OrderBy(x => x, StringComparer.Ordinal).ToList();
-		Check(LoginPathRegister.All.Count == 28
+		Check(LoginPathRegister.All.Count == 28 + AuthorizationArgs.AdditionsRx.Count + AuthorizationArgs.AdditionsTx.Count
 			&& granted.Count == AuthorizationArgs.Permitted.Count
 			&& string.Join(" ", granted.ToArray()) == string.Join(" ", authorized.ToArray()),
 			"C: exactly the " + AuthorizationArgs.Permitted.Count + " owner-authorized register rows carry ActivationPermission [" + string.Join(" ", granted.ToArray())
@@ -989,9 +992,19 @@ internal static class ActivationFactoryAcceptance
 			&& !profile.Contains("ActivationFactory"),
 			"F: ProtocolProfile.Create is unchanged - it still calls FromManifest and never mentions the factory");
 		string connection = File.ReadAllText(Repo("AgentServer/AgentServer.Network.Connection/ClientConnection.cs"));
-		Check(connection.Contains("ProtocolProfile.Create(Conf.ClientProfileId, Conf.EnableRxTranslation, Conf.EnableTxTranslation)")
+		// The claim this check exists to keep is that the live connection path is not driven by the offline
+		// activation factory. The broad-enablement work added a fourth argument to the same
+		// ProtocolProfile.Create call — the configuration-selected mapping table — so the exact 3-argument
+		// text is no longer the right needle. Pinning the call as it now stands, factory-free, keeps the
+		// original guarantee and still trips on any future edit of the live path.
+		Check(connection.Contains("ProtocolProfile.Create(Conf.ClientProfileId, Conf.EnableRxTranslation, Conf.EnableTxTranslation, Conf.EnableBroadSystemMappings)")
 			&& !connection.Contains("ActivationFactory"),
-			"F: the live ClientConnection path is unchanged and never mentions the factory");
+			"F: the live ClientConnection path still builds its profile through ProtocolProfile.Create from the two gate flags plus the mapping-table switch, and never mentions the factory");
+		Check(ProtocolProfile.Create(Conf.ClientProfileId, Conf.EnableRxTranslation, Conf.EnableTxTranslation, false).Rx.Count
+			== AuthorizationArgs.ApprovedRx.Count
+			&& ProtocolProfile.Create(Conf.ClientProfileId, Conf.EnableRxTranslation, Conf.EnableTxTranslation, false).Tx.Count
+			== AuthorizationArgs.ApprovedTx.Count,
+			"F: with the mapping-table switch off — the state the owner authorized — the per-connection profile still holds exactly the authorized pairs, so the fourth argument cannot widen the activation record");
 		string conf = File.ReadAllText(Repo("AgentServer/AgentServer/Conf.cs"));
 		Check(conf.Contains("public static bool EnableRxTranslation = true;") && conf.Contains("public static bool EnableTxTranslation = true;"),
 			"F: Conf still declares both gates true in source (Conf.cs:212/223), matching the owner's armed authorization");

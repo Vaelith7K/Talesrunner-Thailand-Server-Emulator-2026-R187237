@@ -354,7 +354,29 @@ internal static class Increment7RoomAlignmentAndCaptureReadiness
 		Check(Conf.ProtocolCaptureFullBody == false, "compiled default: Conf.ProtocolCaptureFullBody == false");
 		Check(Conf.ProtocolCaptureMaxBytes == 65536, "compiled default: 64 KiB configurable cap", "value=" + Conf.ProtocolCaptureMaxBytes);
 		string shipped = File.Exists(Repo("bin/settings.ini")) ? File.ReadAllText(Repo("bin/settings.ini")) : "";
-		Check(shipped.Contains("ProtocolCaptureFullBody=false"), "shipped bin/settings.ini keeps the capture OFF");
+		// Increment 24 corrected this case. It used to ask whether the file CONTAINED the text
+		// "ProtocolCaptureFullBody=false", which a stale comment above the key answered even while the
+		// deployed key said true — a green that described a comment. The value is read by key now, and the
+		// claim is the one the deployment can actually satisfy: the switch is explicit, and whichever way
+		// it is thrown the capture stays a bounded diagnostic. The redaction ladder and the proof that no
+		// mapping path reads a capture key are owned by increment 8 case 15, not repeated here.
+		string fullBody = IniValue(shipped, "ProtocolCaptureFullBody");
+		Check(fullBody == "true" || fullBody == "false",
+			"deployed bin/settings.ini states ProtocolCaptureFullBody as one explicit boolean"
+			+ " — an absent or malformed value must not be what leaves a diagnostic switched on",
+			"value=" + (fullBody == null ? "MISSING-KEY" : fullBody));
+		string capValue = IniValue(shipped, "ProtocolCaptureMaxBytes");
+		string fileValue = IniValue(shipped, "ProtocolDumpMaxFileBytes");
+		string rotationValue = IniValue(shipped, "ProtocolDumpKeepRotations");
+		int capBytes, maxFile, rotations;
+		bool bounded = int.TryParse(capValue, out capBytes) && int.TryParse(fileValue, out maxFile) && maxFile > 0
+			&& int.TryParse(rotationValue, out rotations) && rotations >= 1;
+		Check(bounded,
+			"the deployed capture is bounded by a row cap, a file size and a rotation count, all three read as numbers",
+			"row=" + capValue + " file=" + fileValue + " rotations=" + rotationValue);
+		Check(!bounded || fullBody == "false" || ProtocolDump.ResolveCaptureBytes(false, true, false, capBytes) == capBytes,
+			"with the switch ON the deployed row cap is inside the shipped clamp, so the configured number is the real limit",
+			"row=" + capValue + " clamped=" + (bounded ? ProtocolDump.ResolveCaptureBytes(false, true, false, capBytes).ToString() : "n/a"));
 		// Increment 24 replaced "the ini names neither gate, so the false defaults hold" with the claim
 		// that actually protects the deployment: Form1.ReadSettings (AgentServer/Form1.cs:646-649)
 		// re-reads BOTH gates from settings.ini on every start and a missing key means false, so the
@@ -668,8 +690,11 @@ internal static class Increment7RoomAlignmentAndCaptureReadiness
 			&& AuthorizationArgs.ExcludedTx.All(ex => txLive.Resolve(ex.Key) == ex.Key),
 			"no excluded pair is live: each excluded raw/logical still resolves to itself",
 			"rx=" + AuthorizationArgs.Text(AuthorizationArgs.ExcludedRx) + " tx=" + AuthorizationArgs.Text(AuthorizationArgs.ExcludedTx));
-		Check(LoginPathRegister.All.Count == 28 && RegisterPermitted() == AuthorizationArgs.PermittedText(),
-			"the offline register still has 28 descriptors (activation added no row) and permits exactly the authorized six",
+		Check(LoginPathRegister.All.Count == 28 + AuthorizationArgs.AdditionsRx.Count + AuthorizationArgs.AdditionsTx.Count
+			&& RegisterPermitted() == AuthorizationArgs.PermittedText(),
+			"the offline register still holds the 28 descriptors it held before this increment plus exactly "
+			+ "the rows its authorization names as additions (no unregistered row was added), and permits "
+			+ "exactly the authorized set",
 			"count=" + LoginPathRegister.All.Count + " permitted=" + RegisterPermitted());
 
 		Console.WriteLine();
@@ -736,6 +761,21 @@ internal static class Increment7RoomAlignmentAndCaptureReadiness
 		}
 		rows.Sort(StringComparer.Ordinal);
 		return rows.Count == 0 ? "(none)" : string.Join(" ", rows.ToArray());
+	}
+
+	// Reads the trimmed value of one settings.ini key, or null when the key is absent. Comment lines
+	// never answer, which is the whole point: an earlier case matched a comment instead of a value.
+	private static string IniValue(string text, string key)
+	{
+		foreach (string raw in text.Split('\n'))
+		{
+			string[] kv = IniPair(raw);
+			if (kv != null && string.Equals(kv[0], key, StringComparison.OrdinalIgnoreCase))
+			{
+				return kv[1];
+			}
+		}
+		return null;
 	}
 
 	// Reads one boolean key out of the settings.ini text. Only the key asked for is ever inspected, and

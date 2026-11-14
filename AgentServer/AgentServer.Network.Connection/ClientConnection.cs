@@ -95,7 +95,7 @@ namespace AgentServer.Network.Connections
 			Log.Information("Client: {0} connected", IP);
 			DDOS_Filter(IP, 1);
 			session = Session.Generate(ServerStatus.MyAgentID);
-			Profile = ProtocolProfile.Create(Conf.ClientProfileId, Conf.EnableRxTranslation, Conf.EnableTxTranslation);
+			Profile = ProtocolProfile.Create(Conf.ClientProfileId, Conf.EnableRxTranslation, Conf.EnableTxTranslation, Conf.EnableBroadSystemMappings);
 			ConnectionId = ProtocolDump.NewConnectionId();
 			Account account2 = (CurrentAccount = new Account
 			{

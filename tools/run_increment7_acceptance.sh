@@ -34,6 +34,7 @@ cp -f packages/NetMsg.dll "$(dirname "$OUT")/NetMsg.dll"
   AgentServer/AgentServer.Structuring.Opcode/OpcodeTxResolver.cs \
   AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs \
   AgentServer/AgentServer.Structuring.Opcode/ProtocolProfile.cs \
+  AgentServer/AgentServer.Structuring.Opcode/BroadTestMappingSet.cs \
   AgentServer/TRCommon.Protocol/eRoomAgentProtocol.cs \
   RoomServer/RoomServer.Structuring.Opcode/Opcodes.cs \
   RoomServer/RoomServer.Structuring.Opcode/RoomOpcodes.cs \

@@ -65,6 +65,7 @@ PROBE_SOURCES=(
   AgentServer/AgentServer.Structuring.Opcode/ProtocolDomainValidator.cs
   AgentServer/AgentServer.Structuring.Opcode/ProtocolNamespaceRegistry.cs
   AgentServer/AgentServer.Structuring.Opcode/ActivationCandidateSet.cs
+  AgentServer/AgentServer.Structuring.Opcode/BroadTestMappingSet.cs
   tools/tests/ScratchActivationProbe.cs
 )
 
@@ -86,6 +87,25 @@ echo "shipped table sha256 $BEFORE"
 # A transcript left over from an earlier run would otherwise be appended as if it were this one.
 rm -f "$PROBE_LOG_SHIPPED" "$PROBE_LOG_SCRATCH" "$SCRATCH"
 
+# The artifact declares the activation state it was generated in, because the same 12 scenarios mean
+# different things in a dormant tree and an armed one. If the tree has moved on since — Increment 25
+# armed two more pairs — re-rendering here would replace the record of the Increment-24 decision with a
+# record of a later one under the old filename. MASTER TASK section 10 forbids that, so refuse and let
+# the current state be rendered by the newer runner instead.
+NOW_STATE="$(node tools/approved_activation_set.js | head -1 | sed 's/^approved_activation_set: //')"
+if [ -f "$ARTIFACT" ]; then
+	OUT_STATE="$(sed -nE 's/^\*\*Baseline this run started from: (.+)\.\*\*$/\1/p' "$ARTIFACT" | head -1)"
+	if [ -n "$OUT_STATE" ] && [ "$OUT_STATE" != "$NOW_STATE" ]; then
+		echo "REFUSING to re-render $ARTIFACT: that record describes the state" >&2
+		echo "  \"$OUT_STATE\"" >&2
+		echo "but this tree is in the state" >&2
+		echo "  \"$NOW_STATE\"" >&2
+		echo "The older record is evidence of the decision it was generated under. To capture the current" >&2
+		echo "state, run the runner belonging to this increment (tools/run_increment25_scratch_dryrun.sh)." >&2
+		exit 1
+	fi
+fi
+
 echo
 echo "=== step 1: generator scenarios (scratch copies only) -> $ARTIFACT"
 node tools/scratch_activation_dryrun.js --out "$ARTIFACT" --emit-scratch "$SCRATCH" >/dev/null
@@ -96,6 +116,10 @@ run_probe() {
   # $1 = table to compile in, $2 = exe path, $3 = mode, $4 = transcript path
   local table="$1" exe="$2" mode="$3" log="$4"
   local compile
+  # A failed compile writes no exe, and the binary left behind by an earlier run would then be executed
+  # and reported as if this run had produced it. It is removed first, so "did not compile" is the only
+  # way a broken probe can reach the checks below.
+  rm -f "$exe"
   compile="$("$CSC" -nologo -target:exe -out:"$exe" "${PROBE_SOURCES[@]}" "$table" 2>&1 | grep -v '^[[:space:]]*$' || true)"
   if [ -n "$compile" ]; then echo "COMPILE OUTPUT ($mode):"; echo "$compile"; fi
   if [ ! -x "$exe" ]; then echo "probe did not compile in $mode mode" >&2; return 1; fi

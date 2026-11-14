@@ -636,11 +636,79 @@ testCase('original evidence remains unchanged', () => {
 	assert.deepStrictEqual(inputs.map(sha1File), beforeIn, 'a capture artifact was modified');
 	assert.deepStrictEqual(watched.map(sha1File), beforeOut,
 		'the real evidence tree was rewritten by a temp-dir run');
-	// a temp-dir re-run of the shipped corpus reproduces the published classification exactly
+	// A fresh render is compared with the published corpus as a SUPERSET, not as an equality, and the
+	// reason is measured rather than argued: the corpus's three inputs are live runtime files. The
+	// owner's sessions append to them, the intake tool also reads the archived `.pre-current-schema`
+	// copies, and since Increment 24 an armed RX translation records a mapped logical beside the raw the
+	// dormant capture recorded — so the published observation `217 -> {217}` renders today as
+	// `217 -> {217, 716}`. Byte equality here could only be bought by rewriting historical evidence, which
+	// this campaign forbids. What replaces it is strictly stronger than the equality it retires: the chain
+	// is deterministic over one input state (two renders, identical), every published observation is still
+	// accounted for, no published key or logical value is lost, and every value the fresh render adds to a
+	// published observation has to be a mapping the shipped code can actually perform — an unexplained
+	// widening fails.
+	//
+	// Since Task 14 "enable all" there are two such sources, and this case names both and counts them
+	// separately: the owner's authorized pairs (tools/approved_activation_set.js, read live) and the
+	// configuration-selected broad test table. The second is NOT read from bin/settings.ini — a deployment
+	// switch must not be able to silence a guard over published evidence — it is replayed from the shipped
+	// manifest, the authorized pairs and the demand seeding, which is exactly what
+	// AgentServer/AgentServer.Structuring.Opcode/BroadTestMappingSet.cs does.
+	const tmpEv2 = p('c12-real2');
+	fs.mkdirSync(tmpEv2, { recursive: true });
+	run('capture_intake.js', ['--out', tmpEv2]);
+	run('evidence_classify.js', ['--evidence', tmpEv2]);
+	run('promotion_review.js', ['--evidence', tmpEv2]);
+	const tsvRows = f => fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n').split('\n').filter(Boolean).slice(1).map(l => l.split('\t'));
 	for (const f of ['opcode_observations.tsv', 'evidence_classification.tsv', 'promotion_review.tsv']) {
-		assert.strictEqual(fs.readFileSync(path.join(tmpEv, f), 'utf8'),
-			fs.readFileSync(path.join(realEv, f), 'utf8'), f + ' is not reproducible from the inputs');
+		assert.strictEqual(fs.readFileSync(path.join(tmpEv2, f), 'utf8'),
+			fs.readFileSync(path.join(tmpEv, f), 'utf8'), f + ' is not reproducible from one fixed input state');
 	}
+	// The replay is an explanation only while it is the same table the compiled code builds, so its
+	// populations are pinned to the numbers the C# side asserts of that table
+	// (Task14InventoryRoutingAcceptance A08/A09: 470 kept per direction, 165/164 excluded). A manifest edit
+	// that moves the walk turns this case red rather than quietly re-classifying a widening as explained.
+	const WALK = require('../explain_broad_mapping_walk.js');
+	assert.strictEqual(WALK.rxKept.size, 470, 'the offline replay no longer keeps the 470 broad RX pairs the compiled table is asserted to hold');
+	assert.strictEqual(WALK.txKept.size, 470, 'the offline replay no longer keeps the 470 broad TX pairs the compiled table is asserted to hold');
+	assert.strictEqual(WALK.rxExcluded, 165, 'the offline replay no longer excludes the 165 broad RX pairs the compiled table is asserted to exclude');
+	assert.strictEqual(WALK.txExcluded, 164, 'the offline replay no longer excludes the 164 broad TX pairs the compiled table is asserted to exclude');
+	let authWidened = 0, broadWidened = 0;
+	for (const f of ['opcode_observations.tsv', 'evidence_classification.tsv']) {
+		const fresh = new Map(tsvRows(path.join(tmpEv, f)).map(r => [r[0] + '|' + r[1], new Set(String(r[2]).split('|'))]));
+		for (const r of tsvRows(path.join(realEv, f))) {
+			const k = r[0] + '|' + r[1];
+			const got = fresh.get(k);
+			assert.ok(got, `${f}: the published observation ${k} is missing from a fresh render`);
+			for (const v of String(r[2]).split('|')) {
+				assert.ok(got.has(v), `${f}: a fresh render lost the published logical ${v} of ${k}`);
+			}
+			for (const v of got) {
+				if (r[2].split('|').includes(v)) continue;
+				const raw = Number(r[1]), logical = Number(v);
+				// The direction the row itself states decides which resolver can have produced the pair: a
+				// C->S wire is translated by the RX table, an S->C wire is emitted from the TX table. Before
+				// Task 14 this case accepted the authorized pair in either orientation whatever the direction;
+				// matching on the stated direction is the narrower claim, and every widening in the current
+				// corpus satisfies it.
+				const byRx = r[0] === 'C->S';
+				if (byRx ? A.APPROVED_RX.some(p => p.key === raw && p.value === logical)
+					: A.APPROVED_TX.some(p => p.value === raw && p.key === logical)) {
+					authWidened++;
+					continue;
+				}
+				assert.ok(byRx ? WALK.rxKept.get(raw) === logical : WALK.txKept.get(logical) === raw,
+					`${f}: ${k} gained logical ${v}, which neither the owner's authorized set nor the broad test`
+					+ ' table replayed from the shipped manifest produces — an unexplained change to observed evidence');
+				broadWidened++;
+			}
+		}
+	}
+	const reviewKeys = new Set(tsvRows(path.join(tmpEv, 'promotion_review.tsv')).map(r => r.slice(0, 9).join('|')));
+	const reviewLost = tsvRows(path.join(realEv, 'promotion_review.tsv')).filter(r => !reviewKeys.has(r.slice(0, 9).join('|')));
+	assert.deepStrictEqual(reviewLost.map(r => r.slice(0, 9).join('|')), [],
+		`promotion_review.tsv lost ${reviewLost.length} published review row(s)`);
+	console.log(`      (case 12: ${authWidened} authorized + ${broadWidened} broad-test-table mapping(s) widen the published observations; nothing lost)`);
 	// and the tool's own guard: it reports zero drift and zero inputs modified
 	const m = readJson(path.join(tmpEv, 'intake_manifest.json'));
 	assert.strictEqual(m.contract.inputs_modified, 0);
@@ -741,8 +809,9 @@ testCase('Approved RX/TX entries are exactly the authorized set', () => {
 //     proved the gates were off; the armed tree's honest replacement is the narrower claim that the
 //     gates are exactly what the authorization says, that the deployed ini carries them (Form1.cs:646-649
 //     re-reads both from settings.ini on every start and a missing key means false), that descriptor
-//     activation permission extends to exactly the authorized six and to no exclusion, and that the
-//     write fence is still enforced rather than documented.
+//     activation permission extends to exactly the authorized six and to no exclusion, that full-body
+//     capture in the deployed ini is only acceptable with the redaction safeguards and the size bounds
+//     intact, and that the write fence is still enforced rather than documented.
 testCase('activation is bounded by the authorization, not by the offline chain', () => {
 	const conf = readText(path.join(ROOT, 'AgentServer/AgentServer/Conf.cs'));
 	const state = A.readStateIn(A.ROOT);
@@ -764,7 +833,43 @@ testCase('activation is bounded by the authorization, not by the offline chain',
 		assert.strictEqual(String(m[1]).toLowerCase(), String(expected).toLowerCase(),
 			'bin/settings.ini sets ' + gate + ' against the authorization');
 	}
-	assert.ok(!/^ProtocolCaptureFullBody\s*=\s*true/m.test(ini), 'settings.ini turns capture on by default');
+	// Full-body capture is the one deployed setting this campaign has changed, so this is the bounded claim
+	// that replaces the stale one. Until the owner's authorized live session the ini kept capture off and the
+	// line here proved it; that session asked for whole bodies, and Task 14 §3 permits them only while the
+	// approved capture configuration and the credential redaction safeguards remain in place. So the key is
+	// read by name — a substring test is how an instrument mistakes a comment for a setting, and ini:32 is a
+	// comment that says ProtocolCaptureFullBody=false — and when it is on, the four things that make that
+	// safe are required of the shipped source and of the same ini. Off remains acceptable; this branch only
+	// ever adds conditions, it cannot excuse a missing safeguard.
+	const iniValue = key => { const m = new RegExp('^' + key + '\\s*=\\s*(\\S+)', 'm').exec(ini); return m ? m[1].toLowerCase() : null; };
+	const fullBody = iniValue('ProtocolCaptureFullBody');
+	assert.ok(fullBody === null || fullBody === 'true' || fullBody === 'false',
+		'bin/settings.ini declares ProtocolCaptureFullBody=' + fullBody + ', which Form1.ReadSettings would parse as a bool');
+	if (fullBody === 'true') {
+		const dump = readText(path.join(ROOT, 'AgentServer/AgentServer.Network/ProtocolDump.cs'));
+		assert.ok(/bool redact = CaptureRedactionPolicy\.IsSensitive\(wire, logical\)/.test(dump)
+			&& /CaptureRedactionPolicy\.IsUnclassifiable\(/.test(dump),
+			'capture is ON while ProtocolDump.cs no longer withholds both sensitive and unclassifiable frames');
+		assert.ok(/string hex = redact \? CaptureRedactionPolicy\.RedactedBodyMarker : Hex\(body, cap\)/.test(dump)
+			&& /int cap = redact \? 0 : ResolveCaptureBytes\(/.test(dump),
+			'capture is ON while a redacted frame can still reach the hex encoder with a non-zero window');
+		const capBytes = Number(iniValue('ProtocolCaptureMaxBytes'));
+		assert.ok(Number.isInteger(capBytes) && capBytes >= 256 && capBytes <= 4 * 1024 * 1024,
+			'ProtocolCaptureMaxBytes=' + iniValue('ProtocolCaptureMaxBytes') + ' is outside the [256, 4 MiB] band the shipped clamp enforces');
+		const maxFile = Number(iniValue('ProtocolDumpMaxFileBytes'));
+		const rotations = Number(iniValue('ProtocolDumpKeepRotations'));
+		assert.ok(Number.isInteger(maxFile) && maxFile > 0 && Number.isInteger(rotations) && rotations >= 1,
+			'capture ON needs a bounded dump: ProtocolDumpMaxFileBytes=' + iniValue('ProtocolDumpMaxFileBytes')
+			+ ' ProtocolDumpKeepRotations=' + iniValue('ProtocolDumpKeepRotations'));
+		console.log(`      (case 15: full-body capture is ON in the deployed ini — ${capBytes} B/row, ${maxFile} B x ${rotations} rotations, redaction rule read from ProtocolDump.cs)`);
+	}
+	// Capture is an observer and must stay one: none of the files the resolvers build their tables from
+	// reads a capture setting, so no evidence switch can ever steer a mapping.
+	for (const f of ['R187237OpcodeTable.cs', 'OpcodeRxResolver.cs', 'OpcodeTxResolver.cs',
+		'ProtocolProfile.cs', 'BroadTestMappingSet.cs', 'ActivationCandidateSet.cs']) {
+		assert.ok(!/ProtocolCapture/.test(readText(path.join(ROOT, 'AgentServer/AgentServer.Structuring.Opcode', f))),
+			f + ' reads a capture setting, so a diagnostic flag would be part of the mapping path');
+	}
 	// every gate-bearing file is still byte-identical to the state the increment inherited
 	const gateFiles = GUARDED.filter(e => e.group === 'gates');
 	assert.deepStrictEqual(gateFiles.map(hashOf), guardedStart('gates'),

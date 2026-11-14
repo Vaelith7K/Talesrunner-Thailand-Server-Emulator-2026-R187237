@@ -479,18 +479,18 @@ internal static class CanonicalIdentityAcceptance
 	{
 		Check(R187237OpcodeTable.All.Count == 735 && R187237OpcodeTable.All.Count(e => e.RawWire == e.Logical) == 101,
 			"Manifest unchanged: 735 rows, 101 identity and 634 translation pairs");
-		Check(LoginPathRegister.All.Count == 28
+		Check(LoginPathRegister.All.Count == 30
 			&& LoginPathRegister.All.Count(d => d.ActivationPermission) == AuthorizationArgs.Permitted.Count
 			&& PermittedRegisterRows() == AuthorizationArgs.PermittedText(),
-			"Register unchanged: 28 rows, activation permission on exactly the authorized set [" + PermittedRegisterRows() + "]");
+			"Register unchanged: 30 rows, activation permission on exactly the authorized set [" + PermittedRegisterRows() + "]");
 		// Increment 24 moved permission from a constant into LoginPathRegister.IsOwnerApproved
-		// (LoginPathRegister.cs:37-44), which matches (direction, raw, logical) tuples and nothing else.
+		// (LoginPathRegister.cs:38-45), which matches (direction, raw, logical) tuples and nothing else.
 		// The rows the owner excluded by name therefore stay unpermitted even though their evidence class
 		// and body status are as strong as an approved row's: permission is granted by the authorization,
 		// never earned by evidence. RX 1004->429 and RX 780->1764 are both CaptureConfirmed and 780->1764
 		// is also BodyVerified, exactly like the approved lobby rows; RX 2306->2306 is the Conflict row
 		// and TX 914->71 is SourceVerified.
-		Check(LoginPathRegister.All.Count(d => !d.ActivationPermission) == 28 - AuthorizationArgs.Permitted.Count
+		Check(LoginPathRegister.All.Count(d => !d.ActivationPermission) == 30 - AuthorizationArgs.Permitted.Count
 			&& !Granted(ProtocolDirection.Rx, 1004, 429) && !Granted(ProtocolDirection.Rx, 780, 1764)
 			&& !Granted(ProtocolDirection.Rx, 2306, 2306) && !Granted(ProtocolDirection.Tx, 914, 71)
 			&& Register(ProtocolDirection.Rx, 1004, 429).Evidence == EvidenceClass.CaptureConfirmed
@@ -502,21 +502,41 @@ internal static class CanonicalIdentityAcceptance
 			var catalog = new MappingAdmissionCatalog(Process, Outer, direction, members);
 			AdmissionReport report = catalog.Validate();
 			bool rx = direction == ProtocolDirection.Rx;
-			Check(report.Decisions.Count == (rx ? 21 : 7) && report.AdmittedCount == (rx ? 5 : 0)
-				&& report.CandidateCount == (rx ? 15 : 6) && report.RejectedCount == 1,
+			Check(report.Decisions.Count == (rx ? 22 : 8) && report.AdmittedCount == (rx ? 5 : 0)
+				&& report.CandidateCount == (rx ? 16 : 7) && report.RejectedCount == 1,
 				direction + " register: committed admission totals unchanged");
-			// Increment 24: ActivePairs is no longer empty on the RX side — the ledger admits every
-			// approved lobby row and those rows now carry permission. What must not drift is its
-			// MEMBERSHIP: an active pair on either side is only ever an authorized pair of that very
-			// direction, the RX side is exactly the authorized four (the register's five admitted rows
-			// minus the excluded 780->1764 and the identity/conflict rows), and the TX side stays empty
-			// because this register admits no TX row at all.
-			List<KeyValuePair<ushort, ushort>> authorizedHere = rx ? AuthorizationArgs.ApprovedRx : AuthorizationArgs.ApprovedTx;
+			// Increment 24: ActivePairs is no longer empty on the RX side — the ledger admits approved
+			// lobby rows and those rows now carry permission. What must not drift is its MEMBERSHIP: an
+			// active pair on either side is only ever an authorized pair of that very direction.
+			// Increment 25 adds a second condition, because the new Rx 1456->345 is authorized while its
+			// body is only Partial: the catalog keeps it a Candidate, so ActivePairs is now the authorized
+			// RX set MINUS that row. Saying "minus" is only honest if the ledger itself states the reason
+			// for every missing row and never Rejected one — an authorized pair the catalog rejects would
+			// mean the authorization granted a mapping the evidence rules refuse, which is the case this
+			// check exists to catch. The TX side stays empty because this register admits no TX row at all
+			// (name match, partial body, and the whole-backlog chain risk against 914->71).
+			List<KeyValuePair<ushort, ushort>> authorizedHere = (rx ? AuthorizationArgs.ApprovedRx : AuthorizationArgs.ApprovedTx)
+				// The authorization writes a TX pair as (logical, wire) because that is the order the
+				// runtime approval list uses; the register writes the same mapping as (wire, logical).
+				// Flipping once here keeps one comparison honest in both directions.
+				.Select(p => rx ? p : new KeyValuePair<ushort, ushort>(p.Value, p.Key))
+				.ToList();
+			List<AdmissionDecision> authorizedNotActive = report.Decisions
+				.Where(d => AuthorizationArgs.Contains(authorizedHere, d.Descriptor.RawWire, d.Descriptor.Logical)
+					&& !AuthorizationArgs.Contains(report.ActivePairs, d.Descriptor.RawWire, d.Descriptor.Logical))
+				.ToList();
+			List<KeyValuePair<ushort, ushort>> activePlusExplained = report.ActivePairs
+				.Concat(authorizedNotActive.Select(d => new KeyValuePair<ushort, ushort>(d.Descriptor.RawWire, d.Descriptor.Logical)))
+				.ToList();
 			Check(report.ScopeExcludedCount == 0 && report.DomainRejectedCount == 0 && report.NamespaceRejectedCount == 0
 				&& report.ValidationErrors.Count == 0
 				&& report.ActivePairs.All(p => AuthorizationArgs.Contains(authorizedHere, p.Key, p.Value))
-				&& (rx ? AuthorizationArgs.SameSet(report.ActivePairs, authorizedHere) : report.ActivePairs.Count == 0),
-				direction + " register: no new domain/scope rejections, and the live pairs are the authorized set for this direction and nothing else [" + AuthorizationArgs.Text(report.ActivePairs) + "]");
+				&& (rx ? !authorizedNotActive.Any(d => d.Status == AdmissionStatus.Rejected)
+						&& AuthorizationArgs.SameSet(activePlusExplained, authorizedHere)
+					: report.ActivePairs.Count == 0),
+				direction + " register: no new domain/scope rejections, and the live pairs are the authorized set for this direction and nothing else [" + AuthorizationArgs.Text(report.ActivePairs) + "]"
+				+ " | authorized but not active: " + (authorizedNotActive.Count == 0 ? "none"
+					: string.Join(", ", authorizedNotActive.Select(d => d.Descriptor.RawWire + "->" + d.Descriptor.Logical + " " + d.Status + " (" + d.Reason + ")"))));
 			Check(members.All(RoundTrips), direction + " register: every real descriptor decodes losslessly");
 			foreach (AdmissionDecision decision in report.Decisions)
 			{

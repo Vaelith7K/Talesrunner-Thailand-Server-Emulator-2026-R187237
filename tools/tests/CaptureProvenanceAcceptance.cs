@@ -792,13 +792,17 @@ namespace TrthTools
 			// Increment 24: descriptor activation permission is the owner's authorized set, granted by
 			// LoginPathRegister.IsOwnerApproved (LoginPathRegister.cs:37-44) instead of a constant. The
 			// capture increments may not widen it, so the armed count is compared to the authorization
-			// row by row and the remaining 22 descriptors must still carry none.
+			// row by row, and every descriptor outside the authorized set must still carry none. The
+			// population itself is the register as later increments left it plus only the rows the
+			// authority names as authorized additions: a descriptor that arrived without being authorized
+			// changes the count without changing that list, and fails here.
 			List<string> permittedRows = LoginPathRegister.All.Where(d => d.ActivationPermission)
 				.Select(d => d.Direction + ":" + d.RawWire + ":" + d.Logical).ToList();
 			permittedRows.Sort(StringComparer.Ordinal);
-			Check(LoginPathRegister.All.Count == 28 && permittedRows.Count == AuthorizationArgs.Permitted.Count
+			Check(LoginPathRegister.All.Count == 28 + AuthorizationArgs.AdditionsRx.Count + AuthorizationArgs.AdditionsTx.Count
+				&& permittedRows.Count == AuthorizationArgs.Permitted.Count
 				&& string.Join(" ", permittedRows.ToArray()) == AuthorizationArgs.PermittedText(),
-				"the register still holds 28 descriptors, with activation permission on the authorized rows only",
+				"the register holds its baseline population plus exactly the authorized additions, with activation permission on the authorized rows only",
 				"count=" + LoginPathRegister.All.Count + " permitted=" + string.Join(" ", permittedRows.ToArray()));
 			string table = Read("AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs");
 			Check((Regex.Matches(table, "new Entry\\(\"").Count) == 735, "the runtime manifest is still 735 rows");

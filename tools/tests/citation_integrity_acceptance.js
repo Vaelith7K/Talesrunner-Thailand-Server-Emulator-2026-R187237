@@ -11,7 +11,7 @@
  * Sections A-H map onto increment 9G section 6:
  *   A all 28 descriptors still exist           B every citation names an existing repository file
  *   C every cited line range is in bounds      D the six repaired citations land on real dispatch cases
- *   E the 1004->429 explanation is accurate    F the two narrative "no S->C capture" refs are intact
+ *   E the 1004->429 explanation is accurate    F every "no S->C capture" row stays uncapture-claimed
  *   G no basename-only ref can resolve to another project
  *   H the shipped state equals the owner's authorization, at the cited line coordinates
  */
@@ -67,20 +67,24 @@ for (const f of repoCs) {
 }
 
 // ===================== A. descriptor population ==============================
-section('A. all 28 register descriptors still exist');
+// 28 rows through Increment 24; Increment 25 registered the one request the first live session captured
+// (Rx 1456->345) and the reply its handler emits (Tx 1544->1071), so the population is 30. The count is
+// asserted because every other section walks this list: a row silently lost would shrink it.
+section('A. all 30 register descriptors still exist');
 const RX = rows.filter(r => r.hook === 'Rx'), TX = rows.filter(r => r.hook === 'Tx');
-check('A1', rows.length === 28, 'descriptors = ' + rows.length + ' (expect 28)');
-check('A2', RX.length === 21 && TX.length === 7, 'Rx=' + RX.length + ' Tx=' + TX.length + ' (expect 21/7)');
+check('A1', rows.length === 30, 'descriptors = ' + rows.length + ' (expect 30)');
+check('A2', RX.length === 22 && TX.length === 8, 'Rx=' + RX.length + ' Tx=' + TX.length + ' (expect 22/8)');
 const keys = rows.map(r => r.hook + '|' + r.raw);
 check('A3', new Set(keys).size === keys.length, 'descriptor keys (hook,raw) unique: ' + keys.length);
 for (const [raw, logical, name] of [[1800, 1203, 'eServer_GET_AVATAR_REQ'], [858, 653, 'eServer_GAME_OPTION_GET_REQ=>eServer_GetGameOption'],
   [1761, 1129, 'eServer_LIVE_MSG'], [217, 716, 'eServer_GET_SERVER_TIME_REQ'], [1004, 429, 'eServer_GAME_OPTION_SET_REQ'],
-  [780, 1764, 'eServer_LOG_OUT_REQ'], [2306, 2306, 'eServer_UDP_STATISTICS_NOTIFY']]) {
+  [780, 1764, 'eServer_LOG_OUT_REQ'], [2306, 2306, 'eServer_UDP_STATISTICS_NOTIFY'],
+  [1456, 345, 'eServer_SELECT_START_CHARACTER_REQ']]) {
   const r = rows.find(x => x.raw === raw && x.logical === logical && x.name === name);
   check('A4 ' + raw + '->' + logical, !!r, r ? 'present' : 'missing descriptor');
 }
 for (const [raw, logical, name] of [[71, 1555, 'eServer_GET_AVATAR_ACK'], [914, 71, 'eServer_Divination_CHECK_FREE_ASK'],
-  [377, 815, 'eServer_GAME_OPTION_GET_ACK']]) {
+  [377, 815, 'eServer_GAME_OPTION_GET_ACK'], [1544, 1071, 'eServer_SELECT_START_CHARACTER_ACK']]) {
   const r = TX.find(x => x.raw === raw && x.logical === logical && x.name === name);
   check('A5 Tx ' + raw + '->' + logical, !!r, r ? 'present' : 'missing descriptor');
 }
@@ -195,11 +199,23 @@ check('E7', /Opcodes\.cs:662/.test(setRow.ref) && /eServer_GAME_OPTION_SET_REQ =
   'Opcodes.cs:662 still declares logical 429 for that name');
 
 // ===================== F. narrative refs preserved ===========================
-section('F. the two narrative "no S->C capture" references are intact');
+// A row whose citation says "no S->C capture" is claiming that nothing was ever observed on the wire.
+// Such a row may be SourceVerified (the emitter, the enum and the manifest all agree, which is what the
+// Increment-25 SELECT_START_CHARACTER_ACK row has) but it may never carry a capture-derived class or a
+// verified body, because there is no capture to verify it against. Both halves are asserted: the two
+// rows this section was written for keep the exact classification they had, and the rule below is what
+// stops a future row from sliding the claim.
+section('F. the narrative "no S->C capture" references are intact');
 const narr = rows.filter(r => /no S->C capture/.test(r.ref));
-check('F1', narr.length === 2, 'rows carrying the narrative fragment = ' + narr.length + ' (expect 2)');
-check('F2', narr.every(r => r.hook === 'Tx' && r.ev === 'NameMatched' && r.body === 'Unknown'),
-  narr.map(r => r.raw + '->' + r.logical).join(', ') + ' still NameMatched/Unknown');
+check('F1', narr.length === 3, 'rows carrying the narrative fragment = ' + narr.length + ' (expect 3)');
+check('F2', narr.every(r => r.ev !== 'CaptureConfirmed' && r.body !== 'BodyVerified'),
+  narr.map(r => r.raw + '->' + r.logical + '(' + r.ev + '/' + r.body + ')').join(', ')
+  + ' — none claims a capture or a verified body');
+const pinned = [['71|1555', 'NameMatched|Unknown'], ['377|815', 'NameMatched|Unknown']];
+for (const [k, v] of pinned) {
+  const r = narr.find(x => x.raw + '|' + x.logical === k);
+  check('F2b ' + k, !!r && r.ev + '|' + r.body === v, r ? r.ev + '/' + r.body + ' (expect NameMatched/Unknown)' : 'row lost');
+}
 check('F3', narr.every(r => r.ref.split('no S->C capture')[1].match(/\.cs|\.tsv|csv:\d/) === null),
   'the narrative clause ends the ref and cites no file, so it was not turned into a fabricated citation');
 

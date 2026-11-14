@@ -104,6 +104,15 @@ namespace AgentServer.Structuring.Opcode
 			return new OpcodeTxResolver(enabled, R187237OpcodeTable.ApprovedTxEntries);
 		}
 
+		/// <summary>
+		/// The broadly enabled test resolver, the inverse of FromBroadTestManifest's RX map, so a request
+		/// that arrived on a client wire number and the reply to it are translated by the same table.
+		/// </summary>
+		public static OpcodeTxResolver FromBroadTestManifest(bool enabled)
+		{
+			return new OpcodeTxResolver(enabled, BroadTestMappingSet.TxEntries);
+		}
+
 		/// <summary>Conservative no-op resolver used when no profile is selected.</summary>
 		public static readonly OpcodeTxResolver Disabled = new OpcodeTxResolver(false, null);
 	}

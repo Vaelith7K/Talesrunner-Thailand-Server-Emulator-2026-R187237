@@ -58,6 +58,7 @@ echo "=== step 2: compile and run the acceptance suite"
   AgentServer/AgentServer.Structuring.Opcode/OpcodeTxResolver.cs \
   AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs \
   AgentServer/AgentServer.Structuring.Opcode/ProtocolProfile.cs \
+  AgentServer/AgentServer.Structuring.Opcode/BroadTestMappingSet.cs \
   tools/tests/AuthorizationArgs.cs \
   tools/tests/MisdispatchHazardAcceptance.cs
 # The suite no longer asserts "nothing is approved": it asserts that the live set is exactly the owner's

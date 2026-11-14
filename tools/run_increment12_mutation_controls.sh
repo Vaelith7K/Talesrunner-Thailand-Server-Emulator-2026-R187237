@@ -40,7 +40,7 @@ CSV=csv/trgame_unpacked_opcode.csv
 
 # Compiled: the shipped code that decides a basis or holds a setting. Text-only: what a form or a live
 # connection can only show as source.
-COMPILED=("$CONF" "$OP/Opcodes.cs" "$OP/OpcodeRxResolver.cs" "$OP/OpcodeTxResolver.cs" "$MANIFEST" "$OP/ProtocolProfile.cs")
+COMPILED=("$CONF" "$OP/Opcodes.cs" "$OP/OpcodeRxResolver.cs" "$OP/OpcodeTxResolver.cs" "$MANIFEST" "$OP/ProtocolProfile.cs" "$OP/BroadTestMappingSet.cs")
 TEXT_ONLY=("$FORM" "$LOBBY" "$ACK" "$REAPER" "$REGISTER" "$COMMUNITY")
 ALL=("${COMPILED[@]}" "${TEXT_ONLY[@]}" "$SUITE" "$CSV" "$TSV" tools/gen_wire_claim_census.js tools/tests/AuthorizationArgs.cs tools/approved_activation_set.js)
 

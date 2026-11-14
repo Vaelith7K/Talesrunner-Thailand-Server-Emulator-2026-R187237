@@ -1,5 +1,5 @@
-// Task 13 Increment 22 (built) / Increment 24 (owner-approved set) — scratch activation dry-run of the
-// Lobby candidate set.
+// Task 13 Increment 22 (built) / Increment 24 (owner-approved set) / Increment 25 (the set re-measured
+// after the owner's live session) — scratch activation dry-run of the authorized Lobby candidate set.
 //
 // WHY THIS EXISTS. The owner has to decide one thing: which raw->logical pairs to approve so the
 // R187237 client stops stalling after login. MASTER TASK section 7 says that decision packet must
@@ -11,7 +11,9 @@
 // 21 made the lists carry over — but "it carries over" was asserted by a suite that seeded its own
 // fixtures, never by seeding the actual Lobby candidate set and reading the result back.
 //
-// Increment 24 changed what this instrument is for. The owner authorized a set (four RX + two TX), so
+// Increment 24 changed what this instrument is for. The owner authorized a set (four RX + two TX, which
+// Increment 25 grew to five RX + three TX when the live session showed the Create Character request
+// arriving untranslated), so
 // the scenarios now split into three kinds: the inherited six-RX proposal (S1-S6), which stays in the
 // record because the packet the owner read was written against it; the AUTHORIZED set (S9), which is
 // the set being shipped and is now the baseline S0 regenerates; and the two states the authorization
@@ -35,7 +37,7 @@
 // Run: node tools/scratch_activation_dryrun.js [--json] [--out <path>]
 //   --json  emit the machine-readable scenario record instead of markdown
 //   --out   write the rendered document to a caller-chosen path (default: stdout only)
-// The documented full regeneration (scenarios + compiled probe) is tools/run_increment24_scratch_dryrun.sh.
+// The documented full regeneration (scenarios + compiled probe) is tools/run_increment25_scratch_dryrun.sh.
 // Mutation-control hook: INC_DRYRUN_GENERATOR=<path> drives a scratch copy of the table generator, so
 // tools/run_increment22_mutation_controls.sh and tools/run_increment24_mutation_controls.sh can prove
 // the scenarios test its real guard rules.
@@ -54,7 +56,7 @@ const SHIPPED_TABLE = "AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeT
 const GENERATOR = process.env.INC_DRYRUN_GENERATOR
   ? path.resolve(process.env.INC_DRYRUN_GENERATOR)
   : path.join(ROOT, "tools/gen_r187237_opcode_table.js");
-const ARTIFACT = "reports/Task12/Task13/Task13_Increment24_ScratchActivationDryRun.md";
+const ARTIFACT = "reports/Task12/Task13/Task13_Increment25_ScratchActivationDryRun.md";
 const EMPTY_INITIALIZER = "new List<KeyValuePair<ushort, ushort>>().AsReadOnly()";
 
 // The pairs under review, read out of the shipped register's own rows. Each one is cited there;
@@ -112,7 +114,7 @@ const SCENARIOS = [
     expect: "carry", expectNotes: "baseline",
     why: "The candidate scenarios are only meaningful if seeding is the ONE thing that changes. This "
       + "runs the generator over an unmodified copy of the shipped file: whatever the two approval lists "
-      + "hold right now — empty, or the authorized six — has to come back out byte for byte. Since "
+      + "hold right now — empty, or the authorized set — has to come back out byte for byte. Since "
       + "Increment 24 this is also the proof that a regeneration cannot widen the approved set, because "
       + "it cannot even re-encode it.",
   },
@@ -122,8 +124,10 @@ const SCENARIOS = [
     expect: "carry", expectNotes: 1,
     why: "This is the set MASTER TASK section 1 asks the owner to approve. It has to survive a "
       + "regeneration, otherwise the activation is unshippable by the documented toolchain. The owner "
-      + "approved four of its six RX rows, not six — S9 is the authorized set; S1 is kept because the "
-      + "packet that was read and answered was written against these six.",
+      + "approved four of its six RX rows, not six; Increment 25 then added one RX row this packet never "
+      + "proposed (1456 -> 345, the Create Character request the live session captured). S9 is the "
+      + "authorized set; S1 is kept because the packet that was read and answered was written against "
+      + "these six.",
   },
   {
     id: "S2", title: "the same set PLUS the Divination TX row 71->914",
@@ -189,12 +193,13 @@ const SCENARIOS = [
       + "reader would parse differently than the compiler does.",
   },
   {
-    id: "S9", title: "THE AUTHORIZED SET: 4 RX + 2 TX, exactly the owner's section 1",
+    id: "S9", title: "THE AUTHORIZED SET: 5 RX + 3 TX, the owner's two authorizations",
     rx: AUTHORIZED_RX, tx: AUTHORIZED_TX,
     expect: "carry", expectNotes: 1,
-    why: "This is the set Increment 24 ships. It has to carry through the documented generator with "
+    why: "This is the set the tree ships. It has to carry through the documented generator with "
       + "one and only one NOTE — the one the owner accepted for 858 -> 653 — and it must carry with the "
-      + "chain rule still intact, because 1555 -> 71 is only safe while 71 -> 914 stays out.",
+      + "chain rule still intact, because 1555 -> 71 is only safe while 71 -> 914 stays out, and the new "
+      + "1071 -> 1544 reply is only safe while 1544 is nobody's logical.",
   },
   {
     id: "S10", title: "the authorized set PLUS one pair section 4 excludes (1004 -> 429)",
@@ -387,10 +392,10 @@ function main() {
 function render(results, baseline) {
   const L = [];
   const push = s => L.push(s);
-  push("# Task 13 Increment 24 — scratch activation dry-run of the owner-authorized Lobby set");
+  push("# Task 13 Increment 25 — scratch activation dry-run of the owner-authorized Character-Flow + Lobby set");
   push("");
   push(`Generated by \`tools/scratch_activation_dryrun.js\` (do not hand-edit).`);
-  push("Regenerate with `bash tools/run_increment24_scratch_dryrun.sh`, which also compiles and runs");
+  push("Regenerate with `bash tools/run_increment25_scratch_dryrun.sh`, which also compiles and runs");
   push("the resolver probe whose output is appended below.");
   push("");
   push("## 1. What this measured, and what it is not");
@@ -419,9 +424,29 @@ function render(results, baseline) {
   const inAuthored = (dir, p) => (dir === "RX" ? approval.APPROVED_RX : approval.APPROVED_TX).some(a => a.key === p.key && a.value === p.value);
   for (const p of CANDIDATE_RX) push(`| ${p.key} -> ${p.value} | RX (raw -> logical) | \`${p.name}\` | ${p.manifest ? "yes" : "**no**"} | ${inAuthored("RX", p) ? "yes" : "no — section 4 excludes it"} |`);
   for (const p of CANDIDATE_TX) push(`| ${p.key} -> ${p.value} | TX (logical -> raw) | \`${p.name}\` | ${p.manifest ? "yes" : "**no**"} | ${inAuthored("TX", p) ? "yes" : "no — not in the authorized set"} |`);
+  // Section 2 has to carry the WHOLE authorized set, so the pairs a later authorization added beyond the
+  // lobby-burst proposal are rendered from the authorization itself rather than appended to the constant
+  // lists above. A missing row is a FAIL in the acceptance suite; a hard-coded row would be a stale
+  // sentence the day the set changes again.
+  for (const [dir, label, list, candidates] of [
+    ["RX", "RX (raw -> logical)", AUTHORIZED_RX, CANDIDATE_RX],
+    ["TX", "TX (logical -> raw)", AUTHORIZED_TX, CANDIDATE_TX],
+  ]) {
+    for (const p of list.filter(p => !candidates.some(c => c.key === p.key && c.value === p.value))) {
+      push(`| ${p.key} -> ${p.value} | ${label} | \`${p.name}\` | ${p.manifest ? "yes" : "**no**"} | yes |`);
+    }
+  }
   push(`| ${DIVINATION_TX.key} -> ${DIVINATION_TX.value} | TX | \`${DIVINATION_TX.name}\` | yes | no — **excluded from the proposal**, see S2 |`);
   push(`| ${EXTRA_111_RX.key} -> ${EXTRA_111_RX.value} | RX | \`${EXTRA_111_RX.name}\` | yes | no — section 4 names it unapproved |`);
   push("");
+  // Where the added rows come from, because "it is authorized" is not the same claim as "a capture shows
+  // it" — and the two are different for exactly these pairs.
+  for (const [dir, list] of [["RX", approval.ADDITIONS_RX], ["TX", approval.ADDITIONS_TX]]) {
+    for (const p of list) {
+      push(`* **${p.key} -> ${p.value}** (${dir}, \`${p.name}\`) is not a pair the lobby-burst proposal `
+        + `enumerated. It is in the authorized set because of: ${p.from}.`);
+    }
+  }
   push("## 3. Scenarios and outcomes");
   push("");
   push("| id | seeded RX | seeded TX | generator exit | verdict | expected | target bytes identical to seeded | manifest touched | `NOTE` lines | seeded set == the authorization |");
@@ -467,7 +492,7 @@ function render(results, baseline) {
     push(`- **S9 is the set being shipped, and it carries.** ${s9.notes.length === 1 ? `The generator prints exactly one NOTE: "${s9.notes[0]}"` : `Notes: ${JSON.stringify(s9.notes)}`} Its carried lists match the authorization${s9.survived ? " verbatim" : " — **but not verbatim, which is a defect**"}.`);
   }
   if (s1 && s3) {
-    push(`- **The NOTE is narrow, not a general warning about the set.** S1 (the inherited six-RX proposal) and S9 (the authorized four) both print ${s1.note_count} and ${s9 ? s9.note_count : "?"} note line(s), and S3 — the proposal minus \`858 -> 653\` — prints ${s3.note_count}. One pair accounts for all of them, which is the condition the owner attached to accepting it: fail-closed, narrowly scoped to that mapping.`);
+    push(`- **The NOTE is narrow, not a general warning about the set.** S1 (the inherited six-RX proposal) and S9 (the authorized set) both print ${s1.note_count} and ${s9 ? s9.note_count : "?"} note line(s), and S3 — the proposal minus \`858 -> 653\` — prints ${s3.note_count}. One pair accounts for all of them, which is the condition the owner attached to accepting it: fail-closed, narrowly scoped to that mapping.`);
     push("- So the honest statement is: **`858 -> 653` is activatable and durable, but it is not derivable from the manifest and the toolchain will keep printing a warning about it.** It rests on the cross-name route evidence in `LoginPathRegister` (dispatch `ClientConnection.cs` case 653 -> `LobbyHandle.Handle_GetGameOption`), not on the name-join.");
     push("- **S2 refuses.** The Divination TX row cannot ride with `1555 -> 71`; the generator's chain rule mirrors the guard the real `OpcodeTxResolver` constructor already throws on, so the operator is told at edit time instead of at boot. Section 1 of the authorization keeps `71 -> 914` out for exactly this reason.");
     push("- **S4 carries and is still not shipped.** `111 -> 720` co-activates cleanly, but section 4 of the authorization names it unapproved, so it stays out of the lists and out of the digests.");
@@ -476,7 +501,7 @@ function render(results, baseline) {
     push(`- **S0 is the no-widening proof (${approval.classify(baseline).verdict} baseline).** An unmodified copy regenerates byte-identically${s0.target_untouched ? "" : " — **it did not**"}, so the carry-over reader cannot add, drop or re-encode an approved pair, and the evidence manifest no report cites stays as it is.`);
   }
   if (s10) {
-    push(`- **S10 is the finding an operator needs to know: the generator CARRIES a widening.** Seeding the authorized set plus section 4's \`1004 -> 429\` exits ${s10.exit} with ${s10.note_count} note(s) and carries all five RX pairs through. The toolchain is a carry-over tool, not an authorization tool. Membership is guarded by \`tools/approved_activation_set.js\`, which classifies this tree as \`ARMED_OTHER\`, and by the suites that compare the two lists to the authorized set instead of counting them.`);
+    push(`- **S10 is the finding an operator needs to know: the generator CARRIES a widening.** Seeding the authorized set plus section 4's \`1004 -> 429\` exits ${s10.exit} with ${s10.note_count} note(s) and carries all ${s10.seeded_rx.length} RX pairs through. The toolchain is a carry-over tool, not an authorization tool. Membership is guarded by \`tools/approved_activation_set.js\`, which classifies this tree as \`ARMED_OTHER\`, and by the suites that compare the two lists to the authorized set instead of counting them.`);
   }
   if (s11) {
     push(`- **S11 proves the rollback shape carries too** (${s11.verdict}, ${s11.note_count} note(s)): emptying both lists is a legal, generator-stable state, which is what makes the documented rollback two list edits and two gate edits rather than a rebuild.`);

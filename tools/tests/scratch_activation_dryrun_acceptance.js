@@ -63,7 +63,7 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const DRYRUN = process.env.INC24_DRYRUN
 	? path.resolve(process.env.INC24_DRYRUN)
 	: path.join(ROOT, 'tools', 'scratch_activation_dryrun.js');
-const COMMITTED = path.join(ROOT, 'reports', 'Task12', 'Task13', 'Task13_Increment24_ScratchActivationDryRun.md');
+const COMMITTED = path.join(ROOT, 'reports', 'Task12', 'Task13', 'Task13_Increment25_ScratchActivationDryRun.md');
 const REPLAY_TSV = path.join(ROOT, 'reports', 'Task12', 'Task13', 'Task13_Increment22_LobbyBurstReplay.tsv');
 const SHIPPED_TABLE = path.join(ROOT, 'AgentServer', 'AgentServer.Structuring.Opcode', 'R187237OpcodeTable.cs');
 const CONF_SOURCE = path.join(ROOT, 'AgentServer', 'AgentServer', 'Conf.cs');
@@ -412,20 +412,33 @@ check('C02 the inherited S1 TX set is the reply set the replay tool resolves aga
 	assert.deepStrictEqual([...byId.get('S1').seeded_tx].sort(), [...replayCandidateTx].sort(),
 		'the two instruments disagree about which TX replies are proposed');
 });
-check('C03 the authorized set is the replayed proposal MINUS exactly the two section-4 exclusions', () => {
+check('C03 the authorized set is the replayed proposal MINUS the two section-4 exclusions PLUS the named live-session additions', () => {
 	// Validation 2.7 ("no unapproved mapping is included"), stated as the difference between the packet
 	// the owner was asked to approve and the set the owner approved. Anything else in this diff means the
-	// activation widened or narrowed the authorization silently.
+	// activation widened or narrowed the authorization silently. Increment 25 widened it on purpose, once,
+	// under a second authorization, so the additions half of the diff is now compared against the module's
+	// own list of what that authorization named rather than against an empty expectation.
 	const proposed = byId.get('S1').seeded_rx;
 	const dropped = proposed.filter(p => !AUTHORIZED_RX.includes(p)).sort();
 	const added = AUTHORIZED_RX.filter(p => !proposed.includes(p));
+	const additionPairs = approval.ADDITIONS_RX.map(p => `${p.key}->${p.value}`);
 	assert.deepStrictEqual(dropped, ['1004->429', '780->1764'], `RX dropped: ${dropped.join(', ')}`);
-	assert.deepStrictEqual(added, [], 'the authorized set contains an RX pair the replay register never proposed');
-	assert.deepStrictEqual(AUTHORIZED_TX, byId.get('S1').seeded_tx, 'the TX side changed');
+	assert.deepStrictEqual(added.slice().sort(), additionPairs.slice().sort(),
+		`RX added beyond the replay proposal: ${added.join(', ')} (the authorizations name ${additionPairs.join(', ')})`);
+	for (const p of added) {
+		assert.ok(!proposed.includes(p), `${p} is both a proposal row and a named addition, so the two halves overlap`);
+		assert.ok(!dropped.includes(p), `${p} is named as both dropped and added`);
+	}
+	// The TX side never overlapped the proposal in membership terms: the proposal's two rows are still
+	// authorized, and only the named TX addition is new.
+	const txProposed = byId.get('S1').seeded_tx;
+	const txAdded = AUTHORIZED_TX.filter(p => !txProposed.includes(p));
+	assert.deepStrictEqual(txAdded, approval.ADDITIONS_TX.map(p => `${p.key}->${p.value}`), `TX added: ${txAdded.join(', ')}`);
+	assert.deepStrictEqual(txProposed.filter(p => !AUTHORIZED_TX.includes(p)), [], 'a proposed TX row stopped being authorized');
 	for (const p of dropped) {
 		assert.ok(approval.EXCLUDED_RX.some(e => `${e.key}->${e.value}` === p), `${p} is neither authorized nor excluded`);
 	}
-	measure(`C03 authorized ${AUTHORIZED_RX.length} RX + ${AUTHORIZED_TX.length} TX; dropped from the proposal: ${dropped.join(', ')}`);
+	measure(`C03 authorized ${AUTHORIZED_RX.length} RX + ${AUTHORIZED_TX.length} TX; dropped from the proposal: ${dropped.join(', ')}; added beyond it: ${added.concat(txAdded).join(', ')}`);
 });
 check('C04 the shipped tree is in a state the authorization describes', () => {
 	const state = approval.readStateIn(ROOT);
@@ -452,37 +465,84 @@ check('C04 the shipped tree is in a state the authorization describes', () => {
 	}
 	measure(`C04 shipped tree state: ${verdict.verdict} (${verdict.summary})`);
 });
-// These seven digests were measured off the compiled canonical serializer on 2026-11-13 by
-// tools/run_increment24_scratch_dryrun.sh, in the ARMED_APPROVED tree the owner's Increment 24
-// authorization produced. They are regression pins, and this list is the SECOND one: the first was
-// taken in a dormant tree, and five of the seven moved when activation flipped activationPermission —
-// which is a member field, so a population containing that descriptor fingerprints differently. The
-// two that did NOT move are the excluded sets, whose populations contain no authorized descriptor:
-// that split is the pin's own explanation, and it is why a re-baseline has to RE-MEASURE rather than
-// trust the list below. A digest moving now means a member, its evidence or its permission changed.
-const DIGEST_PINS = [
-	['Task13-Increment24-owner-approved-rx4', 'c00bdbacb922bfdbb8cad8d6d03cdd403588a15b1f250bc2665b6da92ce27aab'],
-	['Task13-Increment24-owner-approved-tx2', 'd9b00eddaceee0394f6f40859c80f7e2a79e680565979589e53f097288b0961d'],
-	['Task13-Increment24-owner-excluded-rx2-unapproved', '724312763a1de9dfdae5bcb469443117cfef2b6ec6da8a80b0138261dba372e4'],
-	['Task13-Increment22-owner-decision-excluded-divination-tx1', '0481f8355ac73644e908218519bb9d47147386d8dc5c6405b8039d9da3993ff0'],
-	['Task13-Increment22-owner-decision-lobby-critical-rx6', 'e331ff9ab87b0eebe3fb0469da45e7d3887d88f06f9ff116cb3431031118d947'],
-	['Task13-Increment22-owner-decision-lobby-critical-tx2', '0660eb5124ea7d18a78679b7fb1bd998213a4697817f360a0de24857230b87a5'],
-	['Task13-Increment22-owner-decision-lobby-critical-rx7-with-111', 'a91118554a293bc9e530fdf50d358b8c0fd0c51b1fe28c70e650fb05e8654c85'],
+// The seven digest populations the probe fingerprints, keyed by a slug that names the POPULATION rather
+// than the label it was published under. The labels name the increment that decided the set and, for five
+// of them, a member count. Increment 25 renamed the two authorized populations (…approved-rx4 / -tx2 →
+// Task13-owner-approved-rx-set / -tx-set) for exactly the reason this table exists: a label that names a
+// count goes stale the moment the owner authorizes one more mapping, while the digest — which hashes scope
+// + label + every member field including activationPermission — is free to be the identity it always was.
+// Keying by slug lets one check assert both halves of the claim at once ("the authorized set grew" AND
+// "nothing else moved") instead of trading them for a blanket re-baseline.
+//
+// Every digest below was MEASURED off the compiled canonical serializer, never typed, and each state is
+// re-read from a committed artifact rather than trusted from here:
+//   today   — this tree (Increment 24's set plus the character-creation pair), in the artifact named by
+//             COMMITTED above;
+//   armed24 — the tree the owner's Increment 24 authorization produced, read out of that packet's own
+//             transcript from the same run script;
+//   dormant — the same populations before any activation flipped activationPermission (2026-11-12), which
+//             is where the member-sensitivity half of this check gets proved: the label is identical
+//             across the two rows, so a digest that moved between them moved because a MEMBER changed.
+const DIGEST_POPULATIONS = [
+	{
+		slug: 'authorized-rx', direction: 'rx', members: () => AUTHORIZED_RX, register: 'rx',
+		today: ['Task13-owner-approved-rx-set', '78b40acde514d3127d7b1ba1b04f2414db435d14f5446a10a358fc1dc8c68348'],
+		armed24: ['Task13-Increment24-owner-approved-rx4', 'c00bdbacb922bfdbb8cad8d6d03cdd403588a15b1f250bc2665b6da92ce27aab'],
+		dormant: ['Task13-Increment24-owner-approved-rx4', '28cca84bc5d26234bce1135dd656c1762159f1ea05ea73101e38c2bd14def7bc'],
+	},
+	{
+		slug: 'authorized-tx', direction: 'tx', members: () => AUTHORIZED_TX, register: 'tx',
+		today: ['Task13-owner-approved-tx-set', '5023ed3b9f58280435ff260affe16bcacdc7c483b6f679e1ce3263acf579bef6'],
+		armed24: ['Task13-Increment24-owner-approved-tx2', 'd9b00eddaceee0394f6f40859c80f7e2a79e680565979589e53f097288b0961d'],
+		dormant: ['Task13-Increment24-owner-approved-tx2', '0ec031ef48bdef3771f541390b2ed883a65d8bd7117b4f716eff182ac8cecb33'],
+	},
+	{
+		slug: 'refused-rx2', direction: 'rx', members: () => ['1004->429', '780->1764'],
+		today: ['Task13-Increment24-owner-excluded-rx2-unapproved', '724312763a1de9dfdae5bcb469443117cfef2b6ec6da8a80b0138261dba372e4'],
+		armed24: ['Task13-Increment24-owner-excluded-rx2-unapproved', '724312763a1de9dfdae5bcb469443117cfef2b6ec6da8a80b0138261dba372e4'],
+		dormant: ['Task13-Increment24-owner-excluded-rx2-unapproved', '724312763a1de9dfdae5bcb469443117cfef2b6ec6da8a80b0138261dba372e4'],
+	},
+	{
+		slug: 'refused-divination-tx1', direction: 'tx', members: () => ['71->914'],
+		today: ['Task13-Increment22-owner-decision-excluded-divination-tx1', '0481f8355ac73644e908218519bb9d47147386d8dc5c6405b8039d9da3993ff0'],
+		armed24: ['Task13-Increment22-owner-decision-excluded-divination-tx1', '0481f8355ac73644e908218519bb9d47147386d8dc5c6405b8039d9da3993ff0'],
+		dormant: ['Task13-Increment22-owner-decision-excluded-divination-tx1', '0481f8355ac73644e908218519bb9d47147386d8dc5c6405b8039d9da3993ff0'],
+	},
+	{
+		// The six RX wires the Increment 22 lobby-burst packet enumerated, pinned to those six and not to
+		// whatever the register's RX candidate population is today — the register has since gained
+		// Rx 1456->345, and a label naming six must keep fingerprinting six or the old-versus-new
+		// comparison the packet promises becomes a comparison of two different sizes.
+		slug: 'lobby-rx6', direction: 'rx', members: () => byId.get('S1').seeded_rx,
+		today: ['Task13-Increment22-owner-decision-lobby-critical-rx6', 'e331ff9ab87b0eebe3fb0469da45e7d3887d88f06f9ff116cb3431031118d947'],
+		armed24: ['Task13-Increment22-owner-decision-lobby-critical-rx6', 'e331ff9ab87b0eebe3fb0469da45e7d3887d88f06f9ff116cb3431031118d947'],
+		dormant: ['Task13-Increment22-owner-decision-lobby-critical-rx6', '2e7cb3af49f979c1372b0ef8a719e1c4eeca517c399a3f40ae0857c6fc3db606'],
+	},
+	{
+		slug: 'lobby-tx2', direction: 'tx', members: () => byId.get('S1').seeded_tx,
+		today: ['Task13-Increment22-owner-decision-lobby-critical-tx2', '0660eb5124ea7d18a78679b7fb1bd998213a4697817f360a0de24857230b87a5'],
+		armed24: ['Task13-Increment22-owner-decision-lobby-critical-tx2', '0660eb5124ea7d18a78679b7fb1bd998213a4697817f360a0de24857230b87a5'],
+		dormant: ['Task13-Increment22-owner-decision-lobby-critical-tx2', 'd11adacf0e1d249d4ffa1bdc0660e893e3d65d9415a3b196b009f2b600be293b'],
+	},
+	{
+		slug: 'lobby-rx7', direction: 'rx', members: () => byId.get('S4').seeded_rx,
+		today: ['Task13-Increment22-owner-decision-lobby-critical-rx7-with-111', 'a91118554a293bc9e530fdf50d358b8c0fd0c51b1fe28c70e650fb05e8654c85'],
+		armed24: ['Task13-Increment22-owner-decision-lobby-critical-rx7-with-111', 'a91118554a293bc9e530fdf50d358b8c0fd0c51b1fe28c70e650fb05e8654c85'],
+		dormant: ['Task13-Increment22-owner-decision-lobby-critical-rx7-with-111', '511a837d2f8e65d9136b15590be3a483f9eeaf57f96c2b38d8ada56b616d4702'],
+	},
 ];
-// The same seven labels as they measured in the DORMANT tree on 2026-11-12, kept so that the
-// authorization's section 2.2 instruction "Do not reuse the old six-RX/two-TX digests" is a claim this
-// suite can falsify instead of a sentence in a report. Five moved when activation flipped
-// activationPermission; the two excluded populations did not, because no member of them is a
-// descriptor the authorization grants.
-const DORMANT_BASELINE_DIGESTS = [
-	['Task13-Increment24-owner-approved-rx4', '28cca84bc5d26234bce1135dd656c1762159f1ea05ea73101e38c2bd14def7bc'],
-	['Task13-Increment24-owner-approved-tx2', '0ec031ef48bdef3771f541390b2ed883a65d8bd7117b4f716eff182ac8cecb33'],
-	['Task13-Increment24-owner-excluded-rx2-unapproved', '724312763a1de9dfdae5bcb469443117cfef2b6ec6da8a80b0138261dba372e4'],
-	['Task13-Increment22-owner-decision-excluded-divination-tx1', '0481f8355ac73644e908218519bb9d47147386d8dc5c6405b8039d9da3993ff0'],
-	['Task13-Increment22-owner-decision-lobby-critical-rx6', '2e7cb3af49f979c1372b0ef8a719e1c4eeca517c399a3f40ae0857c6fc3db606'],
-	['Task13-Increment22-owner-decision-lobby-critical-tx2', 'd11adacf0e1d249d4ffa1bdc0660e893e3d65d9415a3b196b009f2b600be293b'],
-	['Task13-Increment22-owner-decision-lobby-critical-rx7-with-111', '511a837d2f8e65d9136b15590be3a483f9eeaf57f96c2b38d8ada56b616d4702'],
-];
+const digestTranscript = file => {
+	const [shipped] = splitProbeTranscripts(fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'));
+	const out = new Map();
+	for (const m of shipped.matchAll(/D01 (\S+)\n[\s\S]*?DIGEST=([0-9a-f]{64})/g)) out.set(m[1], m[2]);
+	return out;
+};
+// Increment 24's packet is the record of the tree this increment started from. It is historical evidence,
+// so this suite reads it and never writes it; if it ever stops being readable, the claim below that only
+// the two authorized populations moved stops being checkable, which is the failure mode worth having.
+const ARMED24_ARTIFACT = path.join(ROOT, 'reports', 'Task12', 'Task13', 'Task13_Increment24_ScratchActivationDryRun.md');
+const namedByAuthorization = (slug, pair) =>
+	(slug === 'rx' ? AUTHORIZED_RX : AUTHORIZED_TX).includes(pair);
 check('C05 the seven digests are distinct, member-sensitive, mode-independent and still the measured ones', () => {
 	const committed = fs.readFileSync(COMMITTED, 'utf8').replace(/\r\n/g, '\n');
 	const [probeShipped, probeScratch] = splitProbeTranscripts(committed);
@@ -495,51 +555,23 @@ check('C05 the seven digests are distinct, member-sensitive, mode-independent an
 	const labelled = [...probeShipped.matchAll(/D01 (\S+)\n[\s\S]*?DIGEST=([0-9a-f]{64})/g)].map(m => [m[1], m[2]]);
 	assert.strictEqual(labelled.length, 7, `only ${labelled.length} digest blocks were labelled`);
 	const map = new Map(labelled);
-	assert.deepStrictEqual([...map], DIGEST_PINS, 'a published digest moved, or the population list changed shape');
-	// Section 2.2: the published digests must be the freshly measured ones, not the dormant tree's.
-	const dormantMap = new Map(DORMANT_BASELINE_DIGESTS);
-	assert.strictEqual(dormantMap.size, 7, 'the dormant baseline lost a label');
-	const moved = DIGEST_PINS.filter(([label, d]) => dormantMap.get(label) !== d).map(([label]) => label);
-	const held = DIGEST_PINS.filter(([label, d]) => dormantMap.get(label) === d).map(([label]) => label);
-	assert.strictEqual(moved.length, 5, `expected exactly the five authorized-descriptor digests to move, got ${moved.join(', ')}`);
-	for (const label of ['Task13-Increment24-owner-approved-rx4', 'Task13-Increment24-owner-approved-tx2',
-		'Task13-Increment22-owner-decision-lobby-critical-rx6', 'Task13-Increment22-owner-decision-lobby-critical-tx2',
-		'Task13-Increment22-owner-decision-lobby-critical-rx7-with-111']) {
-		assert.ok(moved.includes(label), `${label} did not move, so the activation did not change what it fingerprints`);
-	}
-	for (const label of held) {
-		assert.ok(/excluded/.test(label), `${label} is not an excluded population, yet its digest survived activation`);
-	}
-	measure(`C05 ${moved.length} of 7 digests changed against the dormant baseline; ${held.join(', ')} did not (no authorized member)`);
-	const rx4 = map.get('Task13-Increment24-owner-approved-rx4');
-	const rx6 = map.get('Task13-Increment22-owner-decision-lobby-critical-rx6');
-	const rx7 = map.get('Task13-Increment22-owner-decision-lobby-critical-rx7-with-111');
-	const txAuth = map.get('Task13-Increment24-owner-approved-tx2');
-	const txCand = map.get('Task13-Increment22-owner-decision-lobby-critical-tx2');
-	assert.ok(rx4 !== rx6 && rx6 !== rx7 && rx4 !== rx7, 'one more RX member did not change the fingerprint');
-	// Validation 2.3 forbids reusing the old six/two digests for the new subset.
-	assert.notStrictEqual(rx4, rx6, 'the RX4 digest IS the inherited six-member digest');
-	assert.notStrictEqual(txAuth, txCand, 'the TX2 digest IS the inherited candidate digest');
-	// Each digest block names its members and its permission state; check both against this suite.
+	assert.deepStrictEqual(labelled, DIGEST_POPULATIONS.map(p => p.today),
+		'a published digest or population label moved, so this artifact does not fingerprint the tree it claims to');
+	// Each digest block names its members and its permission state; both are re-derived here, from this
+	// suite's own authorization and the tool's own scenario records, not from a copy of the transcript.
 	const blocks = [...probeShipped.matchAll(/D01 (\S+)\n((?:MEAS {5}.*(?:\n|$))+)/g)].map(m => [m[1], m[2]]);
 	assert.strictEqual(blocks.length, 7, `${blocks.length} digest blocks were parseable`);
+	const bodyOf = new Map(blocks);
 	// The probe prints each set in raw-wire order, which is the KEY for RX and the VALUE for TX, so the
 	// presentation cannot be compared as one sorted string for both directions. What the digest section
 	// claims is MEMBERSHIP, and that is what is re-derived here.
 	const asSet = text => text.split(',').map(s => s.trim()).filter(s => s.length).sort().join(', ');
-	const expectedMembers = new Map([
-		['Task13-Increment24-owner-approved-rx4', AUTHORIZED_RX],
-		['Task13-Increment24-owner-approved-tx2', AUTHORIZED_TX],
-		['Task13-Increment24-owner-excluded-rx2-unapproved', ['1004->429', '780->1764']],
-		['Task13-Increment22-owner-decision-excluded-divination-tx1', ['71->914']],
-		['Task13-Increment22-owner-decision-lobby-critical-rx6', byId.get('S1').seeded_rx],
-		['Task13-Increment22-owner-decision-lobby-critical-tx2', byId.get('S1').seeded_tx],
-		['Task13-Increment22-owner-decision-lobby-critical-rx7-with-111', byId.get('S4').seeded_rx],
-	]);
 	const permitted = approval.readStateIn(ROOT).permitted;
-	for (const [label, body] of blocks) {
-		const members = expectedMembers.get(label);
-		assert.ok(members, `${label} is not one of the digest populations this suite knows, so its fingerprint is unsourced`);
+	for (const population of DIGEST_POPULATIONS) {
+		const [label] = population.today;
+		const members = population.members();
+		const body = bodyOf.get(label);
+		assert.ok(body, `${population.slug} (${label}) has no parseable digest block`);
 		const pairsLine = /pairs=(.+)$/m.exec(body);
 		assert.ok(pairsLine, `${label} has no pairs= line`);
 		assert.strictEqual(asSet(pairsLine[1]), asSet(members.join(', ')), `${label}'s member list is not the set this suite computes for it`);
@@ -549,22 +581,66 @@ check('C05 the seven digests are distinct, member-sensitive, mode-independent an
 		const n = Number(permLine[2]);
 		assert.strictEqual(n, members.length, `${label} fingerprints ${n} members, expected ${members.length}`);
 		assert.ok(k <= n, `${label}: permitted=${k}/${n} is not a subset`);
-		// k is a property of the MEMBERS, not of the label: permission is granted per descriptor and the
-		// authorization names exactly these mappings, so the honest expectation is "k counts the members
-		// this owner named". In the dormant tree k was 0 for all seven blocks, and the only assertion
-		// available there — "a label that is not the authorized set cannot be fully permitted" — is now
-		// broken by an inherited candidate whose TX half happens to be the same two mappings, which is
-		// not a violation but the truth. So the claim is re-derived from membership instead.
-		const direction = /-tx\d/.test(label) ? AUTHORIZED_TX : AUTHORIZED_RX;
-		const named = members.filter(m => direction.includes(m)).length;
+		// A label that names a member count must fingerprint exactly that many. This is the constraint that
+		// made the count-bearing authorized labels wrong to keep once a fifth RX row joined the set — the
+		// two count-free labels are skipped here by design, and the count-free-ness itself is checked below.
+		const counted = /(?:rx|tx)(\d)/.exec(label);
+		if (counted) assert.strictEqual(n, Number(counted[1]), `${label} names ${counted[1]} members in its label but fingerprints ${n}`);
+		// k is a property of the MEMBERS, not of the label: permission is granted per descriptor and the two
+		// authorizations name exactly the mappings they name, so the honest expectation is "k counts the
+		// members an owner named in this direction" — never "nothing is permitted", which activation broke,
+		// and never "everything matching the label is permitted", which a name-based check would allow.
+		const named = members.filter(m => namedByAuthorization(population.direction, m)).length;
 		assert.strictEqual(k, named,
-			`${label} reports permitted=${k}/${n} but only ${named} of its members are mappings the authorization names`);
-		if (k === n) assert.ok(members.every(m => direction.includes(m)),
-			`${label} is fully permitted without being fully named by the authorization`);
-		if (label.endsWith('approved-rx4')) assert.strictEqual(k, permitted.rx.length, 'the rx4 block disagrees with the register');
-		if (label.endsWith('approved-tx2')) assert.strictEqual(k, permitted.tx.length, 'the tx2 block disagrees with the register');
+			`${label} reports permitted=${k}/${n} but only ${named} of its members are mappings the authorizations name`);
+		if (k === n) assert.ok(members.every(m => namedByAuthorization(population.direction, m)),
+			`${label} is fully permitted without being fully named by the authorizations`);
+		if (population.register === 'rx') assert.strictEqual(k, permitted.rx.length, 'the authorized RX block disagrees with the register');
+		if (population.register === 'tx') assert.strictEqual(k, permitted.tx.length, 'the authorized TX block disagrees with the register');
 	}
-	measure(`C05 re-derived 7 digests; rx4=${rx4.slice(0, 12)}… tx2=${txAuth.slice(0, 12)}… register permitted=${permitted.rx.length}rx/${permitted.tx.length}tx`);
+	// The labels the two authorizations put in force carry no member count: the set is whatever the
+	// approval lists hold, and the digest is what pins it.
+	for (const population of DIGEST_POPULATIONS.filter(p => p.register)) {
+		assert.ok(!/(?:rx|tx)\d/.test(population.today[0]),
+			`${population.slug} is named after a count again, so it will go stale on the next authorization`);
+		assert.strictEqual(population.today[0], population.slug === 'authorized-rx'
+			? 'Task13-owner-approved-rx-set' : 'Task13-owner-approved-tx-set', `${population.slug} changed its published label`);
+	}
+	// Against the Increment 24 tree: the authorized populations grew by one member each and everything
+	// else reproduced byte-for-byte. That is the whole content of "add only the verified pairs required by
+	// the observed flow", stated as a fingerprint rather than as a sentence.
+	const armed24 = digestTranscript(ARMED24_ARTIFACT);
+	for (const population of DIGEST_POPULATIONS) {
+		const want = armed24.get(population.armed24[0]);
+		assert.ok(want, `${population.armed24[0]} is absent from the Increment 24 packet, so nothing can be compared against it`);
+		assert.strictEqual(want, population.armed24[1], `the Increment 24 packet no longer fingerprints ${population.slug} as it was measured`);
+	}
+	const movedVsArmed24 = DIGEST_POPULATIONS
+		.filter(p => p.today[1] !== armed24.get(p.armed24[0])).map(p => p.slug);
+	assert.deepStrictEqual(movedVsArmed24, ['authorized-rx', 'authorized-tx'],
+		`Increment 25 changed the fingerprint of ${movedVsArmed24.join(', ')}, which is wider than the two authorized sets`);
+	// Against the dormant tree: the five populations containing a descriptor the authorizations grant moved
+	// when activation flipped activationPermission, and the two refused populations did not — activation
+	// is member-sensitive, and the digest of a set nobody was granted permission for is not an approval.
+	const movedVsDormant = DIGEST_POPULATIONS.filter(p => p.dormant[1] !== p.today[1]);
+	assert.deepStrictEqual(movedVsDormant.map(p => p.slug), ['authorized-rx', 'authorized-tx', 'lobby-rx6', 'lobby-tx2', 'lobby-rx7'],
+		`the digests that moved against the dormant baseline are ${movedVsDormant.map(p => p.slug).join(', ')}`);
+	for (const population of DIGEST_POPULATIONS) {
+		const hasAuthorizedMember = population.members().some(m => namedByAuthorization(population.direction, m));
+		const moved = population.dormant[1] !== population.today[1];
+		assert.strictEqual(moved, hasAuthorizedMember,
+			`${population.slug} ${moved ? 'moved' : 'held'} against the dormant baseline but ${hasAuthorizedMember ? 'has' : 'has no'} authorized member`);
+	}
+	measure(`C05 7 digests re-derived from membership; ${movedVsArmed24.join(', ')} moved against Increment 24 and nothing else did; ${movedVsDormant.length} of 7 moved against the dormant baseline`);
+	// Section 2.3 forbids reusing the old six/two digests for the authorized set. The hash covers the
+	// label, so distinctness alone is cheap; the load-bearing half is that each of these identities is
+	// quoted in exactly one place in the packet, which the digest-block loop above pins membership for.
+	const digestOf = slug => map.get(DIGEST_POPULATIONS.find(p => p.slug === slug).today[0]);
+	assert.ok(new Set(['authorized-rx', 'lobby-rx6', 'lobby-rx7'].map(digestOf)).size === 3,
+		'two RX populations share an identity, so the packet cannot tell the authorized set from a proposal');
+	assert.ok(new Set(['authorized-tx', 'lobby-tx2', 'refused-divination-tx1'].map(digestOf)).size === 3,
+		'two TX populations share an identity, so the packet cannot tell the authorized set from a proposal');
+	measure(`C05 authorized-rx=${digestOf('authorized-rx').slice(0, 12)}… authorized-tx=${digestOf('authorized-tx').slice(0, 12)}… register permitted=${permitted.rx.length}rx/${permitted.tx.length}tx`);
 });
 check('C06 every E01 source hash in the artifact still matches the file on disk', () => {
 	const committed = fs.readFileSync(COMMITTED, 'utf8').replace(/\r\n/g, '\n');
@@ -755,33 +831,50 @@ check('E05 both probe transcripts passed, and the counts are the ones this incre
 	const committed = fs.readFileSync(COMMITTED, 'utf8').replace(/\r\n/g, '\n');
 	const [shipped, scratch] = splitProbeTranscripts(committed);
 	const state = approval.readStateIn(ROOT);
-	// Measured 2026-11-13 by tools/run_increment24_scratch_dryrun.sh. A probe check appearing or
-	// disappearing re-points this line; it is never relaxed to keep a run green. The shipped half went
-	// from 105 to 111 because B05 and B06 emit one line per authorized pair — four RX plus two TX — and
-	// a dormant tree printed none of them; the scratch half is unchanged at 98 because it always saw
-	// the seeded authorized set. Both counts are re-derived from the transcript below, not trusted.
-	const pins = { shipped: 111, scratch: 98 };
+	// Measured 2026-11-13 by tools/run_increment25_scratch_dryrun.sh. A probe check appearing or
+	// disappearing re-points this line; it is never relaxed to keep a run green.
+	//
+	// The two numbers are not free, and the closure below says so without a typed constant: the count is
+	// whatever the Increment 24 packet measured, plus one B05/B06 line for each pair the authorized set
+	// gained, plus one line for each inherited-population pin the probe grew. Both halves move by the
+	// same amount, which is the property being asserted — every check Increment 25 added reads the
+	// authorization and the register, none of them reads the shipped table's bytes, so an armed tree and a
+	// carried scratch tree gain the same coverage.
+	const pins = { shipped: 116, scratch: 103 };
+	const bannerChecks = body => {
+		const b = /ACTIVATION PROBE \((\w+)\) PASSED \((\d+) checks\)/.exec(body);
+		assert.ok(b, 'the probe transcript has no green TASK 13 ACTIVATION PROBE banner');
+		return [b[1], Number(b[2])];
+	};
+	const perPair = body => [...body.matchAll(/^PASS B0[56] (?:rx|tx) \d+ ->/gm)].length;
+	const inheritedPins = body => [...body.matchAll(/^PASS\s+the six wires the Increment 22 packet enumerated/gm)].length;
+	const [priorShipped, priorScratch] = splitProbeTranscripts(
+		fs.readFileSync(ARMED24_ARTIFACT, 'utf8').replace(/\r\n/g, '\n'));
+	const growth = (perPair(shipped) + inheritedPins(shipped)) - (perPair(priorShipped) + inheritedPins(priorShipped));
+	assert.ok(growth > 0, `Increment 25 added no probe coverage (${growth}), which cannot be true of a tree with a new pair`);
+	const priorCounts = { shipped: bannerChecks(priorShipped)[1], scratch: bannerChecks(priorScratch)[1] };
 	for (const [label, body] of [['shipped', shipped], ['scratch', scratch]]) {
 		assert.ok(!/^FAIL/m.test(body), `${label} transcript has FAIL lines`);
-		const banner = /INCREMENT 24 ACTIVATION PROBE \((\w+)\) PASSED \((\d+) checks\)/.exec(body);
-		assert.ok(banner, `the ${label} probe transcript has no green INCREMENT 24 banner`);
-		assert.strictEqual(banner[1], label, `the ${label} block was produced in ${banner[1]} mode`);
-		assert.strictEqual(Number(banner[2]), pins[label],
-			`the ${label} probe now reports ${banner[2]} checks, not the ${pins[label]} this artifact pinned`);
-		// The shipped/split is explained by its own transcript: B05/B06 print one line per authorized
-		// pair, so the delta against the dormant 105 is exactly the size of the authorized set. If a
-		// check had gone quiet for another reason, the number here would not close.
-		if (label === 'shipped') {
-			const perPair = [...body.matchAll(/^PASS B0[56] (?:rx|tx) \d+ ->/gm)].length;
-			assert.strictEqual(perPair, AUTHORIZED_RX.length + AUTHORIZED_TX.length,
-				`the shipped transcript printed ${perPair} per-pair lines, not one per authorized pair`);
-			assert.strictEqual(pins.shipped - 105, perPair,
-				`the shipped count moved by ${pins.shipped - 105}, which the per-pair lines (${perPair}) do not account for`);
-		} else {
-			assert.strictEqual(pins.scratch, 98, 'the scratch count is not the one the seeded authorized set produced before');
+		const [mode, count] = bannerChecks(body);
+		assert.strictEqual(new RegExp(`TASK 13 ACTIVATION PROBE \\(${label}\\) PASSED`).test(body), true,
+			`the ${label} probe banner does not name this campaign's instrument`);
+		assert.strictEqual(mode, label, `the ${label} block was produced in ${mode} mode`);
+		assert.strictEqual(count, pins[label],
+			`the ${label} probe now reports ${count} checks, not the ${pins[label]} this artifact pinned`);
+		assert.strictEqual(count, priorCounts[label] + growth,
+			`the ${label} count moved by ${count - priorCounts[label]}, which the per-pair and inherited-pin lines (${growth}) do not account for`);
+		// The per-pair lines are the authorization's own size, in both modes, and they are what makes the
+		// closure above a measurement rather than an arithmetic trick.
+		assert.strictEqual(perPair(body), AUTHORIZED_RX.length + AUTHORIZED_TX.length,
+			`the ${label} transcript printed ${perPair(body)} per-pair lines, not one per authorized pair`);
+		if (label === 'scratch') {
+			assert.strictEqual(inheritedPins(body), 3,
+				'the scratch run does not pin all three inherited populations, so register growth can go unnoticed');
 		}
 		assert.ok(new RegExp(`=== scratch activation probe \\(${label}\\) ===`).test(body), `${label} transcript lost its banner`);
 	}
+	assert.strictEqual(inheritedPins(shipped), inheritedPins(scratch),
+		'the two modes pin different numbers of inherited populations, so the closure above is not one growth term');
 	// The scratch half proves the DOCUMENTED toolchain reproduces the authorized set, so what it must see
 	// is the authorization — not a remembered six.
 	const seen = body => {

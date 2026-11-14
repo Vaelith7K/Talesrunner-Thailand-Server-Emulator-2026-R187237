@@ -96,6 +96,7 @@ PROBE_SOURCES=(
 	AgentServer/AgentServer.Structuring.Opcode/ProtocolDomainValidator.cs
 	AgentServer/AgentServer.Structuring.Opcode/ProtocolNamespaceRegistry.cs
 	AgentServer/AgentServer.Structuring.Opcode/ActivationCandidateSet.cs
+	AgentServer/AgentServer.Structuring.Opcode/BroadTestMappingSet.cs
 	tools/tests/ScratchActivationProbe.cs
 )
 
@@ -118,9 +119,9 @@ echo "$STATE_LINE"
 # same ten validations. A record sitting at that path that describes a different activation state from
 # this tree is the before-half of that pair — the one thing a re-run cannot reproduce, because the dormant
 # bytes are gone. So the run stops here instead of destroying it.
-NOW_STATE="$(printf '%s' "$STATE_LINE" | sed -E 's/^approved_activation_set: ([A-Z_]+).*/\1/')"
+NOW_STATE="$(printf '%s\n' "$STATE_LINE" | head -1 | sed -E 's/^approved_activation_set: //')"
 if [ -f "$OUT" ]; then
-	OUT_STATE="$(sed -nE 's/^- Authorization state read from the shipped bytes: \*\*([A-Z_]+)\*\*.*/\1/p' "$OUT" | head -1)"
+	OUT_STATE="$(sed -nE 's/^- Authorization state read from the shipped bytes: \*\*([A-Z_]+)\*\*(.*)/\1\2/p' "$OUT" | head -1)"
 	if [ -n "$OUT_STATE" ] && [ "$OUT_STATE" != "$NOW_STATE" ]; then
 		echo "PREFLIGHT FAILED: $OUT is the record of a $OUT_STATE tree and this tree is $NOW_STATE." >&2
 		echo "That file is evidence of section 2 and regenerating it here would overwrite it. Re-run pointed at" >&2

@@ -30,7 +30,21 @@ namespace AgentServer.Structuring.Opcode
 		/// </summary>
 		public static ProtocolProfile Create(string profileId, bool rxTranslationEnabled, bool txTranslationEnabled)
 		{
-			return new ProtocolProfile(profileId, OpcodeRxResolver.FromManifest(rxTranslationEnabled), OpcodeTxResolver.FromManifest(txTranslationEnabled));
+			return Create(profileId, rxTranslationEnabled, txTranslationEnabled, false);
+		}
+
+		/// <summary>
+		/// Same snapshot, with the mapping source selected by <paramref name="broadSystemMappings" />:
+		/// false keeps the owner's authorized pairs, true feeds both boundaries the broadly enabled test
+		/// set. The gate flags still decide whether anything translates at all, in both modes.
+		/// </summary>
+		public static ProtocolProfile Create(string profileId, bool rxTranslationEnabled, bool txTranslationEnabled, bool broadSystemMappings)
+		{
+			if (!broadSystemMappings)
+			{
+				return new ProtocolProfile(profileId, OpcodeRxResolver.FromManifest(rxTranslationEnabled), OpcodeTxResolver.FromManifest(txTranslationEnabled));
+			}
+			return new ProtocolProfile(profileId, OpcodeRxResolver.FromBroadTestManifest(rxTranslationEnabled), OpcodeTxResolver.FromBroadTestManifest(txTranslationEnabled));
 		}
 
 		/// <summary>Conservative default: no translation, legacy behavior preserved.</summary>

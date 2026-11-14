@@ -20,13 +20,16 @@
 #           An instrument that stays green after its authority moved is not derived from that authority.
 #           A6 runs the Increment 22 replay suite for that one fact, because the register's rows are
 #           re-derived there (B01); the dry-run suite only proves the artifact fingerprints the file.
-#   Part 4  one claim per committed Increment 24 artifact — a digest, a source hash, a probe count, a
-#           table cell, a §5/§6 sentence — plus the two claims the dry-run suite borrows from the
+#   Part 4  one claim per committed Increment 24 artifact that this increment's checks still read — the
+#           rx4 digest and the armed-probe count — plus the two claims the dry-run suite borrows from the
 #           Increment 22 replay instrument (C01/C02), so the cross-instrument checks are shown to bite.
 #
 # PRESERVED, NOT REPEATED. tools/run_increment22_mutation_controls.sh keeps the 9 replay-instrument
 # rules (P1-P9) and its replay-side authority controls; Parts 3/4 of that script name the Increment 22
-# artifact and are marked superseded there. Together the two scripts cover both instruments.
+# artifact and are marked superseded there. Together the two scripts cover both instruments. Since
+# Increment 25 the same holds one level down: the five controls that compared the committed dry-run
+# markdown against its own render (C06/E02/E03/E04/E06) live in
+# tools/run_increment25_mutation_controls.sh, because that is the artifact the suite compares now.
 #
 # POST-ACTIVATION (task #170, done): the tree is armed, so four controls had to move with it.
 #   A4 flipped polarity — an open gate over the authorized set is now correct, so the control closes a
@@ -272,30 +275,19 @@ expect_red "Y1-published-digest-moved-by-one-nibble" \
 	's/DIGEST=c00bdbac/DIGEST=100bdbac/' \
 	"$REPO/$DRYRUN_MD" C05 \
 	"the rx4 fingerprint the activation packet quotes — the armed one, which is what section 2.2 required be measured fresh"
-expect_red "Y2-published-source-hash-moved" \
-	's/^MEAS E01 sha256 1baddaa2/^MEAS E01 sha256 0baddaa2/' \
-	"$REPO/$DRYRUN_MD" C06 \
-	"the live tree the decision applies to"
 expect_red "Y3-probe-check-count-inflated" \
 	's/PROBE \(scratch\) PASSED \(98 checks\)/PROBE (scratch) PASSED (99 checks)/' \
 	"$REPO/$DRYRUN_MD" E05 \
 	"the armed scratch run the packet calls boot-safe"
-expect_red "Y4-section-2-heading-hand-edited" \
-	's/## 2\. The pairs under review/## 2. The pairs under review (touched by hand)/' \
-	"$REPO/$DRYRUN_MD" E02 \
-	"the committed markdown being the tool's own render"
-expect_red "Y5-section-2-row-left-unterminated" \
-	's/^(\| 858 -> 653 .*) \|$/\1/' \
-	"$REPO/$DRYRUN_MD" E04 \
-	"the defect class that made section 2 ship a column readers could not see"
-expect_red "Y6-section-3-s9-authorization-cell-flipped" \
-	'/^\| S9 /s/\*\*yes\*\*/yes/' \
-	"$REPO/$DRYRUN_MD" E03 \
-	"section 3 restating this run cell by cell, including which set is the authorized one"
-expect_red "Y7-verification-level-claim-softened" \
-	's/not that R187237 enters the Lobby/not that R187237 reaches the Hall/' \
-	"$REPO/$DRYRUN_MD" E06 \
-	"the artifact bounding its own claims"
+# Y2, Y4, Y5, Y6 and Y7 moved to tools/run_increment25_mutation_controls.sh; they were not deleted.
+# They mutated THIS increment's dry-run artifact and required C06 / E02 / E03 / E04 / E06 to go red on it,
+# but the suite's COMMITTED pointer (tools/tests/scratch_activation_dryrun_acceptance.js:66) names the
+# Increment 25 artifact now, so a hand-edit of the superseded Increment 24 file is invisible to those five
+# checks. Each reported "the suite stayed GREEN, so Cxx is decorative" while the instrument that had
+# drifted was the control, not the check. The same five claims are exercised there against the file the
+# checks actually read, and all five bite. Y1 and Y3 stay because C05 and E05 deliberately re-derive the
+# rx4 digests and the armed-probe transcript from ARMED24_ARTIFACT (:543 and :852 of the same suite),
+# which is this increment's own record and still load-bearing.
 expect_red "Y8-replay-register-claims-a-different-rx-pair" \
 	's|1004->429\tGAME_OPTION_SET_REQ\t429\tYES|1004->430\tGAME_OPTION_SET_REQ\t429\tYES|' \
 	"$REPO/$REPLAY_TSV" C01 \

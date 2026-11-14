@@ -7,7 +7,8 @@ namespace AgentServer.Structuring.Opcode
 	/// as inert descriptors. Every entry carries an EvidenceRef (source path:line / capture),
 	/// an independently-assessed evidence class, body status and collision status. Since Task 13
 	/// Increment 24 the permission flag is not a constant: every row asks IsOwnerApproved, which
-	/// names exactly the four RX and two TX pairs the owner authorized and answers false for every
+	/// names exactly the pairs the owner authorized — the four RX and two TX of Increment 24 plus
+	/// the character-creation RX/TX pair of Increment 25 — and answers false for every
 	/// other row, so the unapproved RX 1004->429 and 780->1764, the conflicting RX 2306->2306 and
 	/// the excluded Divination TX 71->914 carry no permission. Permission is per descriptor, is one
 	/// of several conditions the admission catalog checks, and still grants nothing by itself: the
@@ -38,9 +39,9 @@ namespace AgentServer.Structuring.Opcode
 		{
 			if (direction == ProtocolDirection.Rx)
 			{
-				return (raw == 217 && logical == 716) || (raw == 858 && logical == 653) || (raw == 1761 && logical == 1129) || (raw == 1800 && logical == 1203);
+				return (raw == 217 && logical == 716) || (raw == 858 && logical == 653) || (raw == 1456 && logical == 345) || (raw == 1761 && logical == 1129) || (raw == 1800 && logical == 1203);
 			}
-			return (raw == 377 && logical == 815) || (raw == 71 && logical == 1555);
+			return (raw == 377 && logical == 815) || (raw == 1544 && logical == 1071) || (raw == 71 && logical == 1555);
 		}
 
 		private static ProtocolMappingDescriptor Rx(ushort raw, ushort logical, string name, string evidenceRef, EvidenceClass evidence, BodyStatus body, CollisionStatus collision)
@@ -98,6 +99,12 @@ namespace AgentServer.Structuring.Opcode
 			Rx(780, 1764, "eServer_LOG_OUT_REQ", "opcodes_seen.tsv:29 C->S len3; csv:774; AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:303; AgentServer/AgentServer.Network.Connection/ClientConnection.cs:1841-1843; csv:1753 (1764=KICK_PLAYER_ACK_FAILED)", EvidenceClass.CaptureConfirmed, BodyStatus.BodyVerified, CollisionStatus.WireCrossing),
 			// UDP_STATISTICS_NOTIFY: identity by name (2306) but NO case 2306; functional UDP-statistics logout sits at case 2045 (RX_1912). No evidence links raw 2306 -> 2045. CONFLICT.
 			Rx(2306, 2306, "eServer_UDP_STATISTICS_NOTIFY", "opcodes_seen.tsv:28 C->S len51; csv:2259; AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:618 (no dispatch case); AgentServer/AgentServer.Network.Connection/ClientConnection.cs:1840-1845 (RX_1912=2045); AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:678", EvidenceClass.Conflict, BodyStatus.Unknown, CollisionStatus.None),
+			// SELECT_START_CHARACTER_REQ: the client's Create Character click, captured C->S on wire 1456 with
+			// mapping_applied=no while this pair was unactivated (protocol_dump.tsv:68, pkt_len 5 = cap_len 5,
+			// truncated=no, hex B0-05-0A-00-04). The trailing byte is the sequence byte ClientConnection reads at
+			// :465; the two before it are the int16 charKind this handler reads at FirstLoginHandle.cs:24.
+			// Partial rather than BodyVerified: one sample, and what charKind=10 means to the client is unproven.
+			Rx(1456, 345, "eServer_SELECT_START_CHARACTER_REQ", "protocol_dump.tsv:68 C->S len5; csv:1447; AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs:485 (raw 1456 logical 345); AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:75; AgentServer/AgentServer.Network.Connection/ClientConnection.cs:591-592; AgentServer/AgentServer.Packet/FirstLoginHandle.cs:21-36", EvidenceClass.CaptureConfirmed, BodyStatus.Partial, CollisionStatus.None),
 
 			// --- TX ACKs (egress logical -> wire) ---
 			// GET_AVATAR_ACK: emitter writes logical 1555; target wire 71. No emission capture; body UNKNOWN.
@@ -107,6 +114,11 @@ namespace AgentServer.Structuring.Opcode
 			Tx(914, 71, "eServer_Divination_CHECK_FREE_ASK", "AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:239; AgentServer/AgentServer.Packet.Send/CheckDivinationFree_ACK.cs:10; AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs:327 (raw914 logical71)", EvidenceClass.SourceVerified, BodyStatus.Unknown, CollisionStatus.ChainRisk),
 			// GAME_OPTION_GET_ACK: emitter writes logical 815; target wire 377. Body UNKNOWN (2 flags vs CSV 12 b1). wire 815 == DISCONNECT_FROM_SERVER_ACK (structural).
 			Tx(377, 815, "eServer_GAME_OPTION_GET_ACK", "csv:373; AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:737; AgentServer/AgentServer.Packet.Send/GameOptionGetAck.cs:14-19; csv:809 (815=DISCONNECT_FROM_SERVER_ACK); no S->C capture", EvidenceClass.NameMatched, BodyStatus.Unknown, CollisionStatus.None),
+			// SELECT_START_CHARACTER_ACK: both branches of the handler above emit this (OK writes result 0, the
+			// failure writes 64). No S->C capture exists and none could: the request was untranslated, so the
+			// handler never ran. Wire 1544's CSV body spec is b4, which is the 4-byte int the serializers write
+			// after the 2-byte opcode; neither the client's reading of result 0 nor the b4 field layout is proven.
+			Tx(1544, 1071, "eServer_SELECT_START_CHARACTER_ACK", "csv:1534 (b4); AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs:515 (raw 1544 logical 1071); AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:76; AgentServer/AgentServer.Packet.Send/FirstLoginMakeStartCharacterOK.cs:9-11; AgentServer/AgentServer.Packet.Send/FirstLoginMakeStartCharacterFa.cs:9-11; AgentServer/AgentServer/eServerResult.cs:68-69; no S->C capture", EvidenceClass.SourceVerified, BodyStatus.Partial, CollisionStatus.None),
 		}.AsReadOnly();
 	}
 }

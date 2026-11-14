@@ -76,7 +76,9 @@ internal static class MisdispatchHazardAcceptance
 	private const int AckSpecialCases = 10;
 	private const int AckShimUnion = 26;
 	private const int LobbyCaseValueCount = 74;
-	private const int RxDescriptors = 21;
+	// A baseline, not the census: an authorized pair added to the register moves this suite's expectation
+	// through --additions-rx, so the number cannot silently drift out of date behind a green row.
+	private const int RxDescriptorBaseline = 21;
 	private const int EnumMembers = 757;
 	private const int EnumDistinctValues = 754;
 	private const int BodyParses = 61;
@@ -1058,14 +1060,16 @@ internal static class MisdispatchHazardAcceptance
 				&& _rows.Count(r => r.Get("true_logical_cased") == "YES") + HeaderTallyToken("reason_codes tally", "TRUE_LOGICAL_NOT_CASED") == _rows.Count,
 			"I07 " + _rows.Count(r => r.Get("true_logical_cased") == "YES") + " hazards have a real handler waiting for the translated value; the rest are "
 				+ HeaderTallyToken("reason_codes tally", "TRUE_LOGICAL_NOT_CASED") + " named-not-cased by activation, which is the arithmetic the decision rests on");
-		Check(registerLines.Count(l => Regex.IsMatch(l, @"^\s*Rx\(")) == RxDescriptors,
-			"I08 the register's descriptor columns are keyed against " + registerLines.Count(l => Regex.IsMatch(l, @"^\s*Rx\(")) + " Rx rows in LoginPathRegister.cs");
+		int rxRowsExpected = RxDescriptorBaseline + AuthorizationArgs.AdditionsRx.Count;
+		Check(registerLines.Count(l => Regex.IsMatch(l, @"^\s*Rx\(")) == rxRowsExpected,
+			"I08 the register's descriptor columns are keyed against " + registerLines.Count(l => Regex.IsMatch(l, @"^\s*Rx\("))
+				+ " Rx rows in LoginPathRegister.cs, the baseline plus exactly the authorized additions [" + AuthorizationArgs.Text(AuthorizationArgs.AdditionsRx) + "]");
 		// Permission used to be a literal the helper hardcoded, so "no true literal in the file" proved the
 		// whole column. It is a predicate now, and the only proof left is that the predicate names exactly
 		// the pairs the owner authorized - no more, and with nothing written directly at the call site.
 		Check(!Regex.IsMatch(Source(RegisterSource), @"activationPermission:\s*true")
 				&& registerLines.Count(l => Regex.IsMatch(l, @"activationPermission:\s*IsOwnerApproved\(ProtocolDirection\.")) == 2,
-			"I09 no descriptor states its permission by literal: both helpers route all " + RxDescriptors
+			"I09 no descriptor states its permission by literal: both helpers route all " + rxRowsExpected
 				+ " Rx rows and every Tx row through IsOwnerApproved ("
 				+ registerLines.Count(l => Regex.IsMatch(l, @"activationPermission:\s*IsOwnerApproved")) + " call sites, "
 				+ registerLines.Count(l => Regex.IsMatch(l, @"activationPermission:\s*(true|false)")) + " literals)");

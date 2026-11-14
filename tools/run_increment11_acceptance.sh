@@ -34,6 +34,7 @@ fi
   AgentServer/AgentServer.Structuring.Opcode/OpcodeTxResolver.cs \
   AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs \
   AgentServer/AgentServer.Structuring.Opcode/ProtocolProfile.cs \
+  AgentServer/AgentServer.Structuring.Opcode/BroadTestMappingSet.cs \
   tools/tests/AuthorizationArgs.cs \
   tools/tests/DispatchBasisAcceptance.cs
 # Increment 24: the probe judges the shipped tree against the owner's authorization, and the

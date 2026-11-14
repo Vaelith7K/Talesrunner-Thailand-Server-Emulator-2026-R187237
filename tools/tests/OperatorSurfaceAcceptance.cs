@@ -67,7 +67,11 @@ internal static class OperatorSurfaceAcceptance
 	private static readonly string LocalIni = "bin/settings.ini";
 
 	private const string NeutralBase = "TR SERVER : AgentServer";
-	private const int FormLinesExpected = 1513;
+	// Task 14 (enable-all) put 17 lines into Form1.cs — the two missing ini reads at :650-657 and the
+	// mapping-state startup log at :680-688 — so the guard below counts 1530, not the 1513 the
+	// operator-surface repair shipped with. It is a change detector, and a change detector that cannot
+	// move is just a failing test; every coordinate in Section I still asserts the same construct.
+	private const int FormLinesExpected = 1530;
 	private const int LobbyLinesExpected = 1236;
 
 	private static readonly Regex BuildToken = new Regex(@"R1\d{5,6}");
@@ -727,20 +731,26 @@ internal static class OperatorSurfaceAcceptance
 		Check(form[609].Contains("private bool Boot()"), "I07 Form1.cs:610 is still Boot()");
 		Check(form[635].Contains("Conf.TimedOutCheckTime =") && form[636].Contains("Conf.EnableTimedOutCheck ="),
 			"I08 Form1.cs:636-637 are still the two reaper ini reads");
-		Check(form[670].Contains("ClientProfileId={0}") && form[670].Contains("EnableTimedOutCheck"),
-			"I09 Form1.cs:671 is the extended startup log");
-		Check(form[696].Contains("private void ApplyServerTitle()"), "I10 Form1.cs:697 is the derived title helper");
-		Check(form[1386].Trim() == "this.titleLabel.Text = \"" + NeutralBase + "\";"
-			&& form[1449].Trim() == "this.Text = \"" + NeutralBase + "\";",
-			"I11 Form1.cs:1387 and :1450 are the two designer title sites, both neutral now");
+		// I09-I11 sit below the 17 lines the enable-all increment added, so their coordinates moved by
+		// +8 (startup log) and +17 (title helper, the two designer sites). The constructs are the same.
+		Check(form[678].Contains("ClientProfileId={0}") && form[678].Contains("EnableTimedOutCheck"),
+			"I09 Form1.cs:679 is the extended startup log");
+		Check(form[713].Contains("private void ApplyServerTitle()"), "I10 Form1.cs:714 is the derived title helper");
+		Check(form[1403].Trim() == "this.titleLabel.Text = \"" + NeutralBase + "\";"
+			&& form[1466].Trim() == "this.Text = \"" + NeutralBase + "\";",
+			"I11 Form1.cs:1404 and :1467 are the two designer title sites, both neutral now");
 
 		Check(lobby[167].Contains("public static void Handle_GetGameOption("),
 			"I12 LobbyHandle.cs:168 is still the Handle_GetGameOption declaration");
 		string[] reg = LinesOf(RegisterSource);
 		// Re-measured for Task 13 Increment 24: the register gained the IsOwnerApproved predicate above the
-		// Rx( helper, so every lobby row moved down. The citation itself is the thing under test.
-		Check(reg[86].Contains("AgentServer/AgentServer.Packet/LobbyHandle.cs:168"),
-			"I13 LoginPathRegister.cs:87 still cites LobbyHandle.cs:168 for GAME_OPTION_GET_REQ, and that coordinate is the handler again");
+		// Rx( helper, so every lobby row moved down. The citation itself is the thing under test, so the row
+		// is found by the descriptor it carries rather than by a line number that any later descriptor
+		// insertion invalidates.
+		int citeLine = Array.FindIndex(reg, l => l.Contains("Rx(858, 653,"));
+		Check(citeLine >= 0 && reg[citeLine].Contains("AgentServer/AgentServer.Packet/LobbyHandle.cs:168"),
+			string.Format("I13 LoginPathRegister.cs:{0} is the GAME_OPTION_GET_REQ descriptor and still cites LobbyHandle.cs:168, which I12 measures to be the handler again",
+				citeLine + 1));
 		Check(Regex.Matches(Source(RegisterSource), @"LobbyHandle\.cs:168").Count >= 1,
 			"I14 the register's citation of this handler survives the edit instead of being renumbered");
 	}

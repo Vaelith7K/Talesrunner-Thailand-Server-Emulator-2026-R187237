@@ -62,6 +62,7 @@ PROBE_SOURCES=(
   AgentServer/AgentServer.Structuring.Opcode/ProtocolDomainValidator.cs
   AgentServer/AgentServer.Structuring.Opcode/ProtocolNamespaceRegistry.cs
   AgentServer/AgentServer.Structuring.Opcode/ActivationCandidateSet.cs
+  AgentServer/AgentServer.Structuring.Opcode/BroadTestMappingSet.cs
   tools/tests/ScratchActivationProbe.cs
 )
 
@@ -95,6 +96,10 @@ run_probe() {
   # $1 = table to compile in, $2 = exe path, $3 = mode, $4 = transcript path
   local table="$1" exe="$2" mode="$3" log="$4"
   local compile
+  # A failed compile writes no exe, and the binary left behind by an earlier run would then be executed
+  # and reported as if this run had produced it. It is removed first, so "did not compile" is the only
+  # way a broken probe can reach the checks below.
+  rm -f "$exe"
   compile="$("$CSC" -nologo -target:exe -out:"$exe" "${PROBE_SOURCES[@]}" "$table" 2>&1 | grep -v '^[[:space:]]*$' || true)"
   if [ -n "$compile" ]; then echo "COMPILE OUTPUT ($mode):"; echo "$compile"; fi
   if [ ! -x "$exe" ]; then echo "probe did not compile in $mode mode" >&2; return 1; fi

@@ -12,7 +12,8 @@
 // THE SAME PROBE RUNS TWICE AGAINST TWO DIFFERENT TABLES. That is the point of the mode argument.
 //   shipped — compiled against AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs as
 //             it lives in the tree. Before Increment 24 that meant two empty approval lists; after it,
-//             the authorized four RX and two TX pairs.
+//             the authorized five RX and three TX pairs (Increment 24's four and two, plus the
+//             character-creation pair authorized for Increment 25).
 //   scratch — compiled against the scratch table that tools/scratch_activation_dryrun.js seeded with
 //             scenario S9 (the authorized set) and then regenerated, i.e. the file the generator
 //             itself produced. So the numbers below come from a carried-over activation, not from a
@@ -193,8 +194,27 @@ internal static class ScratchActivationProbe
 			.ToList();
 	}
 
+	// The six RX wires the Increment 22 lobby-critical packet enumerated (reports/Task12/Task13/
+	// Task13_Increment22_Lobby_Critical_Path_Activation_Decision.md): every non-identity, non-conflict RX
+	// descriptor the register held when that packet was published. Named here rather than recomputed from
+	// the register so that the label "-rx6" keeps meaning the six it was measured over, whatever the
+	// register gains later. A wire in this list that leaves the register is a hard failure below, not a
+	// silent shrink.
+	private static readonly ushort[] INCREMENT22_RX_RAW = { 217, 858, 780, 1004, 1761, 1800 };
+
+	private static List<ProtocolMappingDescriptor> Increment22RxCandidates()
+	{
+		List<ProtocolMappingDescriptor> found = RxCandidates().Where(d => INCREMENT22_RX_RAW.Contains(d.RawWire)).ToList();
+		Check(found.Count == INCREMENT22_RX_RAW.Length,
+			string.Format("    the six wires the Increment 22 packet enumerated are all still in the register ({0} of {1})", found.Count, INCREMENT22_RX_RAW.Length));
+		return found;
+	}
+
 	private static List<ProtocolMappingDescriptor> TxCandidates()
 	{
+		// 815 and 1555 are the two TX candidates that packet put to the owner. Increment 25's
+		// SELECT_START_CHARACTER_ACK (1071) is not one of them and must not join this population: it would
+		// silently renumber the "-tx2" label the Increment 22 artifact quotes.
 		return LoginPathRegister.All
 			.Where(d => d.Direction == ProtocolDirection.Tx && (d.Logical == 815 || d.Logical == 1555))
 			.OrderBy(d => d.Logical)
@@ -253,8 +273,10 @@ internal static class ScratchActivationProbe
 			AuthorizationSource, ListPairs(_authRx), ListPairs(_authTx), ListPairs(_excludedRx), _excludedRxWithoutTarget, ListPairs(_excludedTx), _authGateRx, _authGateTx));
 		// A read that silently produced empty arrays would make every subset check below pass by
 		// construction, so the parse itself is pinned to the owner's text and to the register.
-		Check(_authorizationProblems.Count == 0 && _authRx.Count == 4 && _authTx.Count == 2 && _excludedRx.Count + _excludedRxWithoutTarget == 4 && _excludedTx.Count == 2,
-			string.Format("A06 the authorization parsed whole: 4 RX, 2 TX, 4 RX exclusions, 2 TX exclusions ({0})", _authorizationProblems.Count == 0 ? "no parse problem" : string.Join(" | ", _authorizationProblems)));
+		// The counts are the two authorizations summed: Increment 24's 4 RX + 2 TX, and the one
+		// character-creation RX/TX pair Increment 25 adds; the refusals are unchanged at 4 RX + 2 TX.
+		Check(_authorizationProblems.Count == 0 && _authRx.Count == 5 && _authTx.Count == 3 && _excludedRx.Count + _excludedRxWithoutTarget == 4 && _excludedTx.Count == 2,
+			string.Format("A06 the authorization parsed whole: 5 RX, 3 TX, 4 RX exclusions, 2 TX exclusions ({0})", _authorizationProblems.Count == 0 ? "no parse problem" : string.Join(" | ", _authorizationProblems)));
 		// A gate open over an empty list is the half-state this campaign must never ship: the operator
 		// surface would read "translation on" while the resolver translates nothing. It is satisfied by
 		// a dormant tree (gates closed) and by an activated one (lists non-empty), so it is an invariant
@@ -376,16 +398,21 @@ internal static class ScratchActivationProbe
 		Console.WriteLine("--- C: the chain and ambiguity guards, measured on the authorized set and on the register's candidates");
 		List<ProtocolMappingDescriptor> rx = RxCandidates();
 		List<ProtocolMappingDescriptor> tx = TxCandidates();
+		// C01 is an inherited Increment 22 check, so it is measured on the six wires that packet put to the
+		// owner rather than on RxCandidates() as a whole: the register has since gained Rx 1456->345, and a
+		// check that names six but counts seven would be reporting a different proposal than the one the
+		// artifact it feeds quotes. C10 below is the check that watches the whole candidate population.
+		List<ProtocolMappingDescriptor> rx22 = Increment22RxCandidates();
 		bool rxOk = true;
 		try
 		{
-			new OpcodeRxResolver(true, rx.Select(Pair));
+			new OpcodeRxResolver(true, rx22.Select(Pair));
 		}
 		catch (ArgumentException)
 		{
 			rxOk = false;
 		}
-		Check(rxOk && rx.Count == 6, string.Format("C01 the register's {0}-member RX candidate set passes the real chain guard (inherited from Increment 22)", rx.Count));
+		Check(rxOk && rx22.Count == INCREMENT22_RX_RAW.Length, string.Format("C01 the {0} RX candidates the Increment 22 packet enumerated still pass the real chain guard (the register now carries {1} RX candidates in total)", rx22.Count, rx.Count));
 		bool txOk = true;
 		try
 		{
@@ -492,8 +519,8 @@ internal static class ScratchActivationProbe
 	private static void SectionD()
 	{
 		Console.WriteLine("--- D: canonical digests (ActivationCandidateSet over the authorized set and the inherited proposals)");
-		string rx4 = null;
-		string tx2 = null;
+		string authRx = null;
+		string authTx = null;
 		string rx6 = null;
 		string txCandidate = null;
 		foreach (ActivationCandidateSet s in Populations())
@@ -515,8 +542,8 @@ internal static class ScratchActivationProbe
 			Check(s.Proposed.Count > 0 && s.Proposed.All(d => !d.ActivationPermission || IsAuthorized(d)),
 				string.Format("    {0}: every member is either unpermitted or a mapping the owner named (permitted {1} of {2})", s.Provenance, permitted, s.Proposed.Count));
 			Check(s.Digest.Length == 64 && s.Digest.All(Uri.IsHexDigit), string.Format("    {0}: the digest is a SHA-256 hex fingerprint over scope + provenance + every member field", s.Provenance));
-			if (s.Provenance == "Task13-Increment24-owner-approved-rx4") rx4 = s.Digest;
-			if (s.Provenance == "Task13-Increment24-owner-approved-tx2") tx2 = s.Digest;
+			if (s.Provenance == "Task13-owner-approved-rx-set") authRx = s.Digest;
+			if (s.Provenance == "Task13-owner-approved-tx-set") authTx = s.Digest;
 			if (s.Provenance == "Task13-Increment22-owner-decision-lobby-critical-rx6") rx6 = s.Digest;
 			if (s.Provenance == "Task13-Increment22-owner-decision-lobby-critical-tx2") txCandidate = s.Digest;
 		}
@@ -530,32 +557,38 @@ internal static class ScratchActivationProbe
 		Check(forward == sameAgain, "D04 the digest is a function of the proposal alone (repeatable across constructions)");
 		Check(forward != reversed, "D05 the digest is order-sensitive, so it identifies the exact proposal the owner approved rather than any set with the same members");
 		// Section 2.3's "do not reuse the old digests" is only a rule if something can catch breaking it.
-		// The authorized four are the candidate six minus two named exclusions, so their fingerprint MUST
-		// differ from the six-member one the owner was originally shown; equality would mean the subset was
-		// never actually built, and the packet would be quoting the old identity for the new set.
-		Check(rx4 != null && tx2 != null && rx4 != rx6 && tx2 != txCandidate,
-			string.Format("D06 the RX4/TX2 digests above are freshly computed identities, not the Increment 22 six/two proposal's: rx4!=rx6 ({0}) and tx2 authorized != tx2 candidate ({1})",
-				rx4 != rx6, tx2 != txCandidate));
+		// The authorized set is the candidate six minus named exclusions plus the pairs later authorizations
+		// added, so its fingerprint MUST differ from the six-member one the owner was originally shown;
+		// equality would mean the subset was never actually built, and the packet would be quoting the old
+		// identity for the new set.
+		Check(authRx != null && authTx != null && authRx != rx6 && authTx != txCandidate,
+			string.Format("D06 the authorized RX/TX digests above are freshly computed identities, not the Increment 22 six/two proposal's: authorized-rx != rx6 ({0}) and authorized-tx != tx2 candidate ({1})",
+				authRx != rx6, authTx != txCandidate));
 	}
 
 	private static IEnumerable<ActivationCandidateSet> Populations()
 	{
 		List<ProtocolMappingDescriptor> rx = RxCandidates();
-		// Increment 24's own two populations. These are the digests section 2.3 of the authorization asks
-		// for, computed by the shipped ActivationCandidateSet over register descriptors, and written as
-		// literals nowhere in this repository.
-		yield return Set("Task13-Increment24-owner-approved-rx4", ProtocolDirection.Rx, AuthorizedRxRows());
-		yield return Set("Task13-Increment24-owner-approved-tx2", ProtocolDirection.Tx, AuthorizedTxRows());
+		// The owner's authorized set, as one population per direction. The labels carry no count and no
+		// increment number on purpose: this set grows only when the owner authorizes another mapping, and a
+		// label like "…-rx4" would make the next authorized addition a lie rather than a change. The identity
+		// of the set is its digest, which does move when membership moves — that is the property validation
+		// 2.3 asks for. Computed by the shipped ActivationCandidateSet over register descriptors, and written
+		// as a literal nowhere in this repository.
+		yield return Set("Task13-owner-approved-rx-set", ProtocolDirection.Rx, AuthorizedRxRows());
+		yield return Set("Task13-owner-approved-tx-set", ProtocolDirection.Tx, AuthorizedTxRows());
 		// What the authorization refuses, kept as its own population so the packet can show a refusal has
 		// an identity too (and so an exclusion that later appears in an approval list is a set change, not
 		// a prose change).
 		yield return Set("Task13-Increment24-owner-excluded-rx2-unapproved", ProtocolDirection.Rx, rx.Where(d => !IsAuthorized(d)).ToList());
 		yield return Set("Task13-Increment22-owner-decision-excluded-divination-tx1", ProtocolDirection.Tx, new[] { DivinationTx() });
-		// Inherited from Increment 22, unchanged in membership, so a reader can diff the old proposal
-		// against the authorized subset mechanically rather than by eye.
-		yield return Set("Task13-Increment22-owner-decision-lobby-critical-rx6", ProtocolDirection.Rx, rx);
+		// Inherited from Increment 22, pinned to the six wires that packet enumerated rather than to whatever
+		// RxCandidates() returns today: the register has gained a row since (Rx 1456->345, authorized in
+		// Increment 25), and a label that names six must keep fingerprinting those six, or the old-versus-new
+		// comparison the packet promises becomes a comparison of two different sizes.
+		yield return Set("Task13-Increment22-owner-decision-lobby-critical-rx6", ProtocolDirection.Rx, Increment22RxCandidates());
 		yield return Set("Task13-Increment22-owner-decision-lobby-critical-tx2", ProtocolDirection.Tx, TxCandidates());
-		yield return Set("Task13-Increment22-owner-decision-lobby-critical-rx7-with-111", ProtocolDirection.Rx, rx.Concat(new[] { CashCheckRx() }).OrderBy(d => d.RawWire));
+		yield return Set("Task13-Increment22-owner-decision-lobby-critical-rx7-with-111", ProtocolDirection.Rx, Increment22RxCandidates().Concat(new[] { CashCheckRx() }).OrderBy(d => d.RawWire));
 	}
 
 	private static void SectionE()
@@ -766,9 +799,12 @@ internal static class ScratchActivationProbe
 			_checks++;
 		}
 		Console.WriteLine();
+		// The banner names the campaign, not an increment: this probe outlived the authorization that
+		// introduced it, and a transcript reading "INCREMENT 24" inside a later packet would say that
+		// packet was generated from a stale instrument.
 		Console.WriteLine(_failed == 0
-			? string.Format("INCREMENT 24 ACTIVATION PROBE ({0}) PASSED ({1} checks)", _mode, _checks)
-			: string.Format("INCREMENT 24 ACTIVATION PROBE ({0}) FAILED: {1} of {2} checks", _mode, _failed, _checks));
+			? string.Format("TASK 13 ACTIVATION PROBE ({0}) PASSED ({1} checks)", _mode, _checks)
+			: string.Format("TASK 13 ACTIVATION PROBE ({0}) FAILED: {1} of {2} checks", _mode, _failed, _checks));
 		Console.WriteLine("NOTE: digests identify the exact proposal; resolver construction proves the proposal is boot-safe in the");
 		Console.WriteLine("      shipped code. Neither is client evidence, and neither needed a server, a client or a socket.");
 		Environment.Exit(_failed == 0 ? 0 : 1);

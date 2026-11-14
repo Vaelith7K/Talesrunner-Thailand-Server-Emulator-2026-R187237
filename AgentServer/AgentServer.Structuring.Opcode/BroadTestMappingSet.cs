@@ -1,0 +1,186 @@
+using System.Collections.Generic;
+using System.Linq;
+
+namespace AgentServer.Structuring.Opcode
+{
+	/// <summary>
+	/// The broadly enabled test mapping set: every non-identity pair the R187237 manifest already
+	/// names, so requests of the legacy systems beyond Login and Lobby reach their existing handlers
+	/// and the replies leave on the client's own wire numbers.
+	///
+	/// Nothing here is a new mapping: each pair is a row of R187237OpcodeTable.All, projected the same
+	/// way ActivationCandidateSet projects a descriptor (RX raw-&gt;logical, TX logical-&gt;raw). Identity
+	/// manifest rows are skipped because a resolver would only record them as approved identity, and the
+	/// authorized pairs are inserted first so they can never be displaced.
+	///
+	/// The set is NOT the whole manifest, and the reason is the resolvers' own chain guard: a map whose
+	/// output is also one of its inputs makes OpcodeRxResolver / OpcodeTxResolver throw at connection
+	/// construction, which would stop every client from connecting at all. Of the 634 non-identity
+	/// manifest rows, 336 share a number with another row in the direction being built, so no walk can
+	/// keep them all under that guard; keeping every pair it can while never letting an input or an
+	/// output collide with what is already kept yields 470 pairs per direction and excludes 165 RX /
+	/// 164 TX. A skipped pair keeps exactly the behaviour it has today (it passes through untranslated),
+	/// except where DemandedRxPairs / DemandedTxPairs below took the number first — see their comments
+	/// for the capture that decided each one and the rival it displaced.
+	///
+	/// Selecting this set is a configuration decision (Conf.EnableBroadSystemMappings), not an
+	/// authorization: ApprovedRxEntries / ApprovedTxEntries stay the owner's activation record and stay
+	/// what the shipped tree resolves while the flag is off.
+	/// </summary>
+	public static class BroadTestMappingSet
+	{
+		public static IReadOnlyList<KeyValuePair<ushort, ushort>> RxEntries { get; }
+		public static IReadOnlyList<KeyValuePair<ushort, ushort>> TxEntries { get; }
+
+		/// <summary>Non-identity manifest rows this walk could not keep, per direction.</summary>
+		public static int ExcludedRxCount { get; }
+		public static int ExcludedTxCount { get; }
+
+		/// <summary>
+		/// Pairs taken before the manifest walk because the R187237 client is captured asking for them.
+		/// Manifest order alone cannot decide a chain conflict: whichever pair is reached first owns the
+		/// number, and the loser is silently dropped. Where the client has been observed sending one side
+		/// and never sending the other, the observed side must win, because dropping it costs a feature
+		/// the owner has reported broken while dropping the rival costs nothing measurable.
+		///
+		/// This is not a new mapping and not an authorization. Each row is a name-matched manifest pair
+		/// that the walk already contained, only taken earlier, and its citation names the capture that
+		/// shows the client sends the number plus the rival it displaces.
+		/// </summary>
+		internal static readonly IReadOnlyList<KeyValuePair<ushort, ushort>> DemandedRxPairs = new List<KeyValuePair<ushort, ushort>>
+		{
+			// Task 14.1: bin/Logs/Agent/opcodes_seen.tsv records C->S raw 810, named
+			// eServer_GET_AVATAR_ITEMS_REQ by the R187237 CSV, in 21 of the 29 captured connections with
+			// mapping_applied=no; it displaced eServer_PIERO_OLYMPIC_GET_TOTAL_GROWTHPOINT_REQ (raw 685 ->
+			// logical 810) and, because 80 is one of its own numbers, eServer_GUILDMATCH_GET_PARTY_ID_REQ
+			// (raw 80 -> logical 798). Task 14.2 measured both rivals' key sides at 0 rows in the same
+			// 4031-row corpus (C->S 685 and C->S 80, and 0 on the 798 and 1435 they would have emitted), so
+			// neither pair could fire. One rival number is not empty and is recorded rather than glossed:
+			// Piero's logical 810 is the wire the bag request itself arrives on, so the 21 rows on C->S 810
+			// belong to eServer_GET_AVATAR_ITEMS_REQ, not to a Piero packet.
+			new KeyValuePair<ushort, ushort>(810, 80),
+
+			// Task 14.2: the purchase request itself. bin/Logs/Agent/Warning/20261113_155312_Agent.log records the
+			// server's own reading of six frames on C->S raw 1789 — "RX raw=1789 logical=1789 map=no bytes=71 ...
+			// logical_name=?[NOT_IN_AGENT_OPCODES_ENUM]" — each followed at the same millisecond, in the Info log
+			// of the same boot, by "Lobby opcode 1789 ignored remain=69" (LobbyUnhandledHandle.cs:205, Information
+			// level), so every purchase the owner attempted was swallowed by the dispatcher's catch-all without
+			// reaching ShopHandle.Handle_BuyItem. The same three of the 29 captured connections those six frames
+			// belong to are the 3 deduplicated rows opcodes_seen.tsv holds for raw 1789, all with
+			// mapping_applied=no. The CSV names raw 1789 eServer_SHOP_BUY_PRODUCTS_TOGETHER_REQ, whose logical is
+			// 142 (Opcodes.cs:187, cased at ClientConnection.cs:1108). It displaces the manifest pair
+			// eServer_COUPLE_CREATE_COUPLE_INFO_ACK (raw 142 -> logical 428, R187237OpcodeTable.cs:86), whose key
+			// side is empty in the 4031 retained rows — 0 rows on C->S 142 and 0 on S->C 142, so the couple ACK
+			// could never have been reaching this client through that pair. Its number 428 is not empty and is
+			// deliberately not mapped: 21 connections send C->S raw 428, unnamed in the client CSV, with no
+			// manifest row whose raw is 428 (Task 14.2 blocker 428-1).
+			new KeyValuePair<ushort, ushort>(1789, 142),
+		}.AsReadOnly();
+
+		internal static readonly IReadOnlyList<KeyValuePair<ushort, ushort>> DemandedTxPairs = new List<KeyValuePair<ushort, ushort>>
+		{
+			// Task 14.1: the reply the handler above emits. The stamp at
+			// AgentServer.Packet.Send/GET_AVATAR_ITEMS_ACK.cs:12 names eServer_GET_AVATAR_ITEMS_ACK, which
+			// is logical 1435, and the R187237 CSV names wire 1438 for that name; without this pair the bag
+			// reply leaves on a wire the client reads as eServer_STRENGTHEN_PURIFY_ITEM_OK_ACK
+			// (logical 565 -> raw 1435), a reply the retained captures never show.
+			new KeyValuePair<ushort, ushort>(1435, 1438),
+
+			// Task 14.2: the four shop replies the owner's session proved are leaving on the wrong wire. Each
+			// row is what the server emitted (its own logical number) and what the R187237 client calls that
+			// number; opcodes_seen.tsv shows the reply arriving with mapping_applied=no on a wire the CSV
+			// names as some other system's packet, which is the client reading a shop answer as, e.g., a
+			// couple-info change. Displaced rivals are named per row, and each has 0 rows on its key side in
+			// the 4031-row retained corpus, so none of them could fire. Two rivals' emitted numbers do carry
+			// traffic (S->C 971 = 21 rows, S->C 1335 = 3) and that traffic is the shop reply itself leaving
+			// un-translated, not the rival packet; the row-level comments state which is which.
+
+			// eServer_SHOP_CATEGORY_ACK (Opcodes.cs:204, written by GetShopCategoryList.cs:14) is wire 1913.
+			// Observed: 21 of the 29 captured connections received the 5612-byte category list on raw 971, which the CSV
+			// names eServer_COUPLE_MODIFY_COUPLE_INFO_ACK. Displaces TX 1132 -> 971 (same CSV name,
+			// R187237OpcodeTable.cs:350); logical 1132 appears 0 times.
+			new KeyValuePair<ushort, ushort>(971, 1913),
+
+			// eServer_SHOP_REQUEST_CHECK_CASH_ACK (Opcodes.cs:199, written by LoginGetUserCash.cs:11) is wire
+			// 1623. Observed: 21 of the 29 captured connections received the 14-byte cash check on raw 778, named
+			// eServer_QUIZQUIZ_ANSWER_REQ by the CSV. Displaces TX 1623 -> 1570
+			// eServer_STRENGTHEN_PURIFY_ITEM_FAILED_ACK (R187237OpcodeTable.cs:527); logical 1623 appears 0 times.
+			new KeyValuePair<ushort, ushort>(778, 1623),
+
+			// eServer_SHOP_USER_WISH_LIST_ACK (Opcodes.cs:223, written by UnknownPacket3.cs:10) is wire 1937.
+			// Observed: 21 of the 29 captured connections received the 10-byte reply on raw 171, named
+			// eRoom_CHANGE_USER_ASSIST_ITEMS by the CSV, answering the wish-list request (raw 1219 -> logical 1767,
+			// Opcodes.cs:222) that the broad table already translates.
+			// Displaces TX 1937 -> 754 eServer_DRAGON_ALCHEMIST_UNIT_BONUS_NOTIFY; logical 1937 appears 0 times.
+			new KeyValuePair<ushort, ushort>(171, 1937),
+
+			// eServer_COMBINATION_SHOP_GET_USE_INFO_ACK (Opcodes.cs:386, written by
+			// COMBINATION_SHOP_GET_USE_INFO_.cs:10) is wire 1727. Observed: 3 of 3 connections that asked
+			// (raw 1810 -> logical 2008, already translated) got the reply on raw 1335, named
+			// eServer_CLIENT_WEB_PAGE_URL_REQ. Displaces TX 1585 -> 1335 (same CSV name); logical 1585 appears
+			// 0 times, so the web-page reply keeps its own request path and only loses a number it never used.
+			new KeyValuePair<ushort, ushort>(1335, 1727),
+		}.AsReadOnly();
+
+		static BroadTestMappingSet()
+		{
+			int excluded;
+			RxEntries = Build(true, out excluded);
+			ExcludedRxCount = excluded;
+			TxEntries = Build(false, out excluded);
+			ExcludedTxCount = excluded;
+		}
+
+		private static IReadOnlyList<KeyValuePair<ushort, ushort>> Build(bool rx, out int excludedManifestRows)
+		{
+			var kept = new Dictionary<ushort, ushort>();
+			var outputs = new HashSet<ushort>();
+			foreach (KeyValuePair<ushort, ushort> pair in rx
+				? R187237OpcodeTable.ApprovedRxEntries
+				: R187237OpcodeTable.ApprovedTxEntries)
+			{
+				TryAdd(kept, outputs, pair.Key, pair.Value);
+			}
+			foreach (KeyValuePair<ushort, ushort> pair in rx ? DemandedRxPairs : DemandedTxPairs)
+			{
+				TryAdd(kept, outputs, pair.Key, pair.Value);
+			}
+			// Seeded pairs are never counted as exclusions: they were chosen on evidence, not walked over.
+			// This snapshot is taken after both seeds, so it covers the authorized record and the demand rows.
+			HashSet<ushort> seededInputs = new HashSet<ushort>(kept.Keys);
+			int dropped = 0;
+			foreach (R187237OpcodeTable.Entry entry in R187237OpcodeTable.All)
+			{
+				if (entry.Identity)
+				{
+					continue;
+				}
+				ushort key = rx ? entry.RawWire : entry.Logical;
+				ushort value = rx ? entry.Logical : entry.RawWire;
+				if (!TryAdd(kept, outputs, key, value) && !seededInputs.Contains(key))
+				{
+					dropped++;
+				}
+			}
+			excludedManifestRows = dropped;
+			return kept.OrderBy(pair => pair.Key).Select(pair => new KeyValuePair<ushort, ushort>(pair.Key, pair.Value)).ToList().AsReadOnly();
+		}
+
+		private static bool TryAdd(Dictionary<ushort, ushort> kept, HashSet<ushort> outputs, ushort key, ushort value)
+		{
+			if (kept.ContainsKey(key))
+			{
+				return false;
+			}
+			// key as an output means an already kept pair produces this pair's input, so keeping this
+			// one would make that pair chain; key or value as a kept input is the guard's own condition.
+			if (outputs.Contains(key) || kept.ContainsKey(value))
+			{
+				return false;
+			}
+			kept.Add(key, value);
+			outputs.Add(value);
+			return true;
+		}
+	}
+}

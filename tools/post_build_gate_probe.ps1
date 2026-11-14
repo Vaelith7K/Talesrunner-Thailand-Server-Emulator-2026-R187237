@@ -19,11 +19,34 @@ function T($n){ $tbl.GetField($n,'Static,Public').GetValue($null) }
 "ApprovedTxEntries     = " + (T 'ApprovedTxEntries').Count
 
 $prof = $asm.GetType('AgentServer.Structuring.Opcode.ProtocolProfile')
-$create = $prof.GetMethod('Create')
+# Create gained a fourth parameter when the broad test table arrived, so the three-argument
+# overload now has to be named or GetMethod reports an ambiguous match.
+$create = $prof.GetMethod('Create', [Type[]]@([string], [bool], [bool]))
 $snap = $create.Invoke($null, @([string](F $conf 'ClientProfileId'), $false, $false))
 "profile.Create(..,false,false).Rx.Count = " + $snap.Rx.Count
 "profile.Create(..,false,false).Tx.Count = " + $snap.Tx.Count
 "profile.Disabled.Tx.Count = " + $prof.GetField('Disabled','Static,Public').GetValue($null).Tx.Count
+
+"EnableBroadSystemMappings (compiled default) = " + (F $conf 'EnableBroadSystemMappings')
+$broad = $asm.GetType('AgentServer.Structuring.Opcode.BroadTestMappingSet')
+function B($n){ $broad.GetProperty($n).GetValue($null) }
+$rxBroad = B 'RxEntries'; $txBroad = B 'TxEntries'
+"BroadTestMappingSet.RxEntries       = " + $rxBroad.Count
+"BroadTestMappingSet.TxEntries       = " + $txBroad.Count
+"BroadTestMappingSet.ExcludedRxCount = " + (B 'ExcludedRxCount')
+"BroadTestMappingSet.ExcludedTxCount = " + (B 'ExcludedTxCount')
+# Constructing the broad profile is itself the guard test: the resolvers throw on an ambiguous or
+# chained map, and that construction happens per connection at ClientConnection.cs:98.
+$create4 = $prof.GetMethod('Create', [Type[]]@([string], [bool], [bool], [bool]))
+$bsnap = $create4.Invoke($null, @([string](F $conf 'ClientProfileId'), $true, $true, $true))
+"broad profile Rx.Resolve(1456) = " + $bsnap.Rx.Resolve([uint16]1456)
+"broad profile Tx.Resolve(1071) = " + $bsnap.Tx.Resolve([uint16]1071)
+"broad profile Rx.Resolve(217)  = " + $bsnap.Rx.Resolve([uint16]217)
+function Has($list,$k,$v){ $hit = $false; foreach ($e in $list) { if ($e.Key -eq $k -and $e.Value -eq $v) { $hit = $true } }; $hit }
+$rxLost = @((T 'ApprovedRxEntries') | Where-Object { -not (Has $rxBroad $_.Key $_.Value) })
+$txLost = @((T 'ApprovedTxEntries') | Where-Object { -not (Has $txBroad $_.Key $_.Value) })
+"approved RX displaced by broad = " + $rxLost.Count
+"approved TX displaced by broad = " + $txLost.Count
 
 $op = $asm.GetType('AgentServer.Structuring.Opcode.Opcodes')
 $vals = [Enum]::GetValues($op) | ForEach-Object { [int]$_ } | Sort-Object -Unique

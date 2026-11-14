@@ -44,6 +44,18 @@ internal static class DescriptorAdmissionAcceptance
 	}
 
 	/// <summary>
+	/// The catalog's verdict for a pair the authorization names, or "Missing" when the register never
+	/// carried that descriptor. "Missing" is a verdict of its own because a pair armed in the shipped
+	/// table with no register row is a widening this suite must be able to see; Decision() would throw
+	/// and the run would report a crash instead of a finding.
+	/// </summary>
+	private static string StatusOf(AdmissionReport r, ProtocolDirection dir, ushort raw, ushort logical)
+	{
+		if (RegisterRow(dir, raw, logical) == null) return "Missing";
+		return Decision(r, raw, logical, dir).Status.ToString();
+	}
+
+	/// <summary>
 	/// Sort the live permission rows into the same shape AuthorizationArgs.PermittedText() prints, so
 	/// the granted set and the authorized set can be compared as text. Local on purpose: the shared
 	/// parser's set helpers are KeyValuePair-shaped, and AuthorizationArgs is not edited by a probe.
@@ -169,26 +181,62 @@ internal static class DescriptorAdmissionAcceptance
 		// Increment 9B moved the four login ACKs (wires 2/9/16/18) into TX scope and left wire 14 in Rx,
 		// so RX lost four rows and TX gained four. These two lines are the admission census of the armed
 		// register; sections 7 and 9 say what each direction contributes to the runtime pair list.
-		Check(rxReport.Decisions.Count == 21 && rxReport.AdmittedCount == 5 && rxReport.CandidateCount == 15 && rxReport.RejectedCount == 1,
-			"RX register totals: 21 decisions / 5 admitted / 15 candidate / 1 rejected");
-		Check(txReport.Decisions.Count == 7 && txReport.AdmittedCount == 0 && txReport.CandidateCount == 6 && txReport.RejectedCount == 1,
-			"TX register totals: 7 decisions / 0 admitted / 6 candidate / 1 rejected");
+		// Increment 25 makes the census a derived quantity rather than a copied one: the numbers below
+		// the plus sign are what the register measured the last time this suite was green, and each
+		// authorized-addition row is counted in whichever bucket the catalog's own evidence rules put it.
+		// A typed total would have turned a legitimately added, evidence-cited descriptor into a failure.
+		int rxAddTotal, rxAddAdmitted, rxAddCandidate, rxAddRejected, rxAddMissing;
+		AuthorizationArgs.AdditionBuckets(AuthorizationArgs.AdditionsRx,
+			(raw, logical) => StatusOf(rxReport, ProtocolDirection.Rx, raw, logical),
+			out rxAddTotal, out rxAddAdmitted, out rxAddCandidate, out rxAddRejected, out rxAddMissing);
+		int txAddTotal, txAddAdmitted, txAddCandidate, txAddRejected, txAddMissing;
+		AuthorizationArgs.AdditionBuckets(AuthorizationArgs.AdditionsTx,
+			(logical, raw) => StatusOf(txReport, ProtocolDirection.Tx, raw, logical),
+			out txAddTotal, out txAddAdmitted, out txAddCandidate, out txAddRejected, out txAddMissing);
+		Check(rxAddMissing == 0 && rxReport.Decisions.Count == 21 + rxAddTotal
+			&& rxReport.AdmittedCount == 5 + rxAddAdmitted && rxReport.CandidateCount == 15 + rxAddCandidate
+			&& rxReport.RejectedCount == 1 + rxAddRejected,
+			"RX register totals: 21 / 5 admitted / 15 candidate / 1 rejected as measured before this "
+			+ "increment's additions, plus " + rxAddTotal + " authorized-addition row(s) landing "
+			+ rxAddAdmitted + "/ admitted, " + rxAddCandidate + "/ candidate, " + rxAddRejected
+			+ "/ rejected, " + rxAddMissing + "/ missing [live: " + rxReport.Decisions.Count + " / "
+			+ rxReport.AdmittedCount + " / " + rxReport.CandidateCount + " / " + rxReport.RejectedCount + "]");
+		Check(txAddMissing == 0 && txReport.Decisions.Count == 7 + txAddTotal
+			&& txReport.AdmittedCount == 0 + txAddAdmitted && txReport.CandidateCount == 6 + txAddCandidate
+			&& txReport.RejectedCount == 1 + txAddRejected,
+			"TX register totals: 7 / 0 admitted / 6 candidate / 1 rejected as measured before this "
+			+ "increment's additions, plus " + txAddTotal + " authorized-addition row(s) landing "
+			+ txAddAdmitted + "/ admitted, " + txAddCandidate + "/ candidate, " + txAddRejected
+			+ "/ rejected, " + txAddMissing + "/ missing [live: " + txReport.Decisions.Count + " / "
+			+ txReport.AdmittedCount + " / " + txReport.CandidateCount + " / " + txReport.RejectedCount + "]");
 
-		// 9. Increment 24 replaced "the whole register, gated, yields zero runtime pairs" with the armed
-		// boundary, which is the same question with an answer instead of an absence: the descriptor
-		// activation permission is granted to exactly the six authorized rows, the RX catalog's
-		// runtime-usable pairs are exactly the four authorized RX pairs, and every pair the owner
-		// excluded by name is demonstrably not among them. A closed-gate resolver built from those
-		// armed lists still no-ops, which is what keeps the gate meaningful.
+		// 9. The armed boundary, stated as three relations instead of one equality, because Increment 25
+		// is the first increment in which they are not the same set: descriptor activation permission is
+		// granted to exactly the authorized rows; the catalog's runtime-usable RX pairs are the
+		// authorized rows its evidence rules admit — RX 1456->345 is permitted and live on the resolver,
+		// but its body is graded Partial, so the offline ledger declines to call it Admitted; and the
+		// shipped approval list, which is what a running server reads, holds the authorized set in full.
+		// Asserting the second relation as an equality would have been the same error as inflating the
+		// body status to obtain a green row.
 		Check(SortedPermittedRows() == AuthorizationArgs.PermittedText()
 			&& LoginPathRegister.All.Count(d => d.ActivationPermission) == AuthorizationArgs.Permitted.Count,
 			"descriptor activation permission is granted to exactly the authorized rows and to no other row [live: " + SortedPermittedRows() + "]");
-		Check(AuthorizationArgs.SameSet(rxReport.ActivePairs, AuthorizationArgs.ApprovedRx),
-			"register RX active pairs are exactly the authorized set [" + AuthorizationArgs.Text(rxReport.ActivePairs) + "]");
+		int unauthorizedActive = 0;
+		foreach (var p in rxReport.ActivePairs)
+			if (!AuthorizationArgs.Contains(AuthorizationArgs.ApprovedRx, p.Key, p.Value)) unauthorizedActive++;
+		Check(unauthorizedActive == 0,
+			"no RX pair outside the authorized set reaches the offline runtime pair list [" + AuthorizationArgs.Text(rxReport.ActivePairs) + "]");
+		int rxNotAdmitted = 0;
 		foreach (var p in AuthorizationArgs.ApprovedRx)
 		{
-			Check(AuthorizationArgs.Contains(rxReport.ActivePairs, p.Key, p.Value),
-				"authorized RX " + p.Key + "->" + p.Value + " is admitted AND permitted, so it reaches the runtime pair list");
+			string status = StatusOf(rxReport, ProtocolDirection.Rx, p.Key, p.Value);
+			bool isAdmitted = status == "Admitted";
+			if (!isAdmitted) rxNotAdmitted++;
+			Check(isAdmitted == AuthorizationArgs.Contains(rxReport.ActivePairs, p.Key, p.Value),
+				"authorized RX " + p.Key + "->" + p.Value + " has catalog status " + status
+				+ (isAdmitted ? ", so being permitted it does reach the offline runtime pair list"
+					: ", so being permitted is not enough to reach it")
+				+ " - permission is one admission condition, never the whole test");
 		}
 		foreach (var ex in AuthorizationArgs.ExcludedRx)
 		{
@@ -198,10 +246,28 @@ internal static class DescriptorAdmissionAcceptance
 				+ (exRow == null ? "the register never carried such a descriptor"
 					: "descriptor present: permission=" + exRow.ActivationPermission + ", status=" + Decision(rxReport, ex.Key, ex.Value, ProtocolDirection.Rx).Status) + ")");
 		}
-		// The catalog is not the runtime: what it would hand a resolver must be what the shipped
-		// approval lists actually hold, or the two instruments would describe different trees.
-		Check(AuthorizationArgs.SameSet(rxReport.ActivePairs, R187237OpcodeTable.ApprovedRxEntries),
-			"the register's RX active pairs and the shipped runtime approval list name the same set [" + AuthorizationArgs.Text(R187237OpcodeTable.ApprovedRxEntries) + "]");
+		// The catalog is not the runtime, and the two instruments now answer different questions. What
+		// they must still agree about is containment: nothing the offline ledger admits may be absent
+		// from the list the server reads, and the rows the list carries beyond the ledger have to be
+		// exactly the authorized rows the ledger refuses to admit — counted the same way twice, so a
+		// divergence that came from anywhere else is a failure.
+		Check(AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedRxEntries, AuthorizationArgs.ApprovedRx),
+			"the shipped RX approval list, which is what the runtime reads, is exactly the authorized set [" + AuthorizationArgs.Text(R187237OpcodeTable.ApprovedRxEntries) + "]");
+		int offlineOnly = 0;
+		foreach (var p in rxReport.ActivePairs)
+			if (!AuthorizationArgs.Contains(R187237OpcodeTable.ApprovedRxEntries, p.Key, p.Value)) offlineOnly++;
+		string runtimeOnly = "";
+		int runtimeOnlyCount = 0;
+		foreach (var p in R187237OpcodeTable.ApprovedRxEntries)
+		{
+			if (AuthorizationArgs.Contains(rxReport.ActivePairs, p.Key, p.Value)) continue;
+			runtimeOnlyCount++;
+			runtimeOnly += " " + p.Key + "->" + p.Value + "(" + StatusOf(rxReport, ProtocolDirection.Rx, p.Key, p.Value) + ")";
+		}
+		Check(offlineOnly == 0 && runtimeOnlyCount == rxNotAdmitted,
+			"the offline ledger lags the shipped RX runtime list by exactly the authorized rows it does not"
+			+ " admit - " + runtimeOnlyCount + " row(s) [" + runtimeOnly.Trim() + "] against " + rxNotAdmitted
+			+ " non-Admitted authorized row(s), and 0 row(s) the ledger admits that the runtime lacks");
 		Check(OpcodeRxResolver.FromManifest(false).Resolve(1800) == 1800, "RX resolver built with the gate closed (the shipped Conf gate is on) => passthrough unaffected");
 		Check(OpcodeTxResolver.FromManifest(false).Resolve(1555) == 1555, "TX resolver built with the gate closed (the shipped Conf gate is on) => passthrough unaffected");
 		// The contrast has to be printed, not implied: the TX catalog yielding nothing is NOT the same

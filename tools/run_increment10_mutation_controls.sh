@@ -40,7 +40,7 @@ COMPILED=(
   "$OP/OperatorActivationAuthorization.cs" "$OP/ActivationFactory.cs"
   "$OP/MappingAdmissionCatalog.cs" "$OP/LoginPathRegister.cs"
   "$OP/OpcodeRxResolver.cs" "$OP/OpcodeTxResolver.cs"
-  "$OP/R187237OpcodeTable.cs" "$OP/ProtocolProfile.cs"
+  "$OP/R187237OpcodeTable.cs" "$OP/ProtocolProfile.cs" "$OP/BroadTestMappingSet.cs"
 )
 TEXT_ONLY=("$CONN")
 

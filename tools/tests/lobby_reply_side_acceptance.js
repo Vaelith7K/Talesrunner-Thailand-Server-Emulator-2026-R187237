@@ -286,6 +286,23 @@ for (const line of priorLines.slice(1)) {
 	});
 }
 
+// The request-side walk's prediction, computed once so E1 and the console check in G5 read the same
+// number instead of one of them typing what the other measured.
+const predictedReplies = (() => {
+	const byReply = new Map();
+	for (const [req, p] of prior) {
+		for (const m of p.packets.matchAll(/\/(\d+)->/g)) {
+			if (!byReply.has(Number(m[1]))) byReply.set(Number(m[1]), []);
+			byReply.get(Number(m[1])).push(req);
+		}
+		for (const m of p.packets.matchAll(/PACKED\((\d+)\)/g)) {
+			if (!byReply.has(Number(m[1]))) byReply.set(Number(m[1]), []);
+			byReply.get(Number(m[1])).push(req);
+		}
+	}
+	return byReply;
+})();
+
 // ---------------------------------------------------------------- run the tool, read the artifact
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'i23-suite-'));
 const fresh = path.join(tmp, 'reply_side_fresh.tsv');
@@ -394,17 +411,28 @@ check('B4 csv name at raw and the disagreement reason code agree', () => {
 	}
 });
 
-check('C1 the candidate TX set is the register\'s non-identity Tx claims minus the excluded Divination pair', () => {
+check('C1 the candidate TX set is the register\'s non-identity Tx claims minus the excluded Divination pair minus the pairs a later authorization admitted', () => {
 	const claims = [...declaredTx.entries()].filter(([, d]) => d.raw !== d.logical).map(([l]) => l).sort((a, b) => a - b);
 	assert.ok(claims.includes(71), 'the register must still carry the Divination Tx claim that the brief excludes');
-	const want = claims.filter(l => l !== 71);
 	const note = /review is exactly \[([^\]]+)\]/.exec(F.notes.join('\n'));
 	assert.ok(note, 'the header must state the claim set it evaluated');
-	assert.deepStrictEqual(note[1].split(',').map(s => Number(s.split('->')[0])).sort((a, b) => a - b), want,
+	const reviewed = note[1].split(',').map(s => Number(s.split('->')[0])).sort((a, b) => a - b);
+	// The register's Tx claims fall in exactly three groups: the pair this brief excludes, the pairs this
+	// artifact reviewed, and the pairs a LATER authorization admitted — which have to be live in the shipped
+	// list, because an admission that never reached the tree would be a claim about a register nobody
+	// armed. A fourth group (a Tx claim neither excluded, reviewed nor admitted) would mean this register
+	// publishes a statement about a descriptor set it no longer matches.
+	const AUTH = require('../approved_activation_set.js');
+	const admitted = AUTH.ADDITIONS_TX.map(p => p.key).filter(l => claims.includes(l));
+	for (const l of admitted) {
+		assert.ok(approved.tx.some(p => p.logical === l), `the register claims Tx ${l} as a later admission, but it is not live in the shipped list`);
+		assert.ok(!reviewed.includes(l), `the reviewed set already contains ${l}, so it is not a later admission`);
+	}
+	assert.deepStrictEqual(reviewed, claims.filter(l => l !== 71 && !admitted.includes(l)),
 		'header claim set differs from the register\'s own Tx descriptors');
 	const touched = F.rows.filter(r => hasCode(r, 'TX_CANDIDATE_TOUCHES')).map(r => Number(r.raw_wire)).sort((a, b) => a - b);
-	assert.deepStrictEqual(touched, want.filter(w => sentByWire.has(w)), `touched ${touched} vs claim ${want}`);
-	measure(`C: candidate TX claim ${want.join('/')} touches ${touched.length} of ${F.rows.length} observed replies`);
+	assert.deepStrictEqual(touched, reviewed.filter(w => sentByWire.has(w)), `touched ${touched} vs claim ${reviewed}`);
+	measure(`C: candidate TX claim ${reviewed.join('/')} touches ${touched.length} of ${F.rows.length} observed replies (register also claims ${admitted.join('/') || 'no admitted pair'})`);
 	assert.strictEqual(touched.length, 0, 'the two-pair claim must not touch the observed burst for this finding to hold');
 });
 check('C2 full-table activation moves the reshuffled rows and leaves the identity rows alone', () => {
@@ -460,7 +488,7 @@ check('C3 today_tx_* re-derived from the shipped gate and TX list with this suit
 	}
 	for (const w of unresolved) assert.ok(note.includes(String(w)), `header does not name unresolved collision ${w}`);
 });
-check('C4 the candidate TX set this register reviews IS the set the shipped list carries, and the excluded pair is not', () => {
+check('C4 the candidate TX set this register reviews is the live set minus the pairs a later authorization admitted, and the excluded pair is not', () => {
 	const candidate = new Map();
 	const m = /written to review is exactly \[([^\]]+)\]/.exec(F.notes.join('\n'));
 	assert.ok(m, 'the header states no claim set');
@@ -471,8 +499,23 @@ check('C4 the candidate TX set this register reviews IS the set the shipped list
 	}
 	assert.ok(candidate.size, 'the header states no claim set');
 	const live = new Map(approved.tx.map(p => [p.logical, p.raw]));
-	assert.deepStrictEqual([...candidate.entries()].sort(), [...live.entries()].sort(),
-		'the set under review and the set the shipped resolver applies are different populations');
+	// Increment 23 asserted set EQUALITY here: the claim set this register reviewed and the set the shipped
+	// resolver applies were the same two pairs. A later authorization admitted a third TX pair, so equality
+	// stopped being a property of the tree — and the replacement is deliberately not the weaker "candidate
+	// ⊆ live", which an unapproved widening would satisfy. Every live pair beyond the reviewed set has to be
+	// BOTH a Tx descriptor the register itself documents (parsed here out of LoginPathRegister.cs, the same
+	// way C1 parses it) AND a pair the authorization names as an addition rather than one inherited from the
+	// lobby-burst packet. Live pairs with no descriptor, or with one nobody admitted, fail this row.
+	for (const [l, r] of candidate) assert.strictEqual(live.get(l), r, `the reviewed pair ${l}->${r} is no longer live`);
+	const AUTH = require('../approved_activation_set.js');
+	const extra = [...live.entries()].filter(([l]) => !candidate.has(l));
+	for (const [l, r] of extra) {
+		const d = declaredTx.get(l);
+		assert.ok(d && d.raw === r, `live TX pair ${l}->${r} beyond the reviewed set is not a Tx descriptor the register documents`);
+		assert.ok(AUTH.ADDITIONS_TX.some(p => p.key === l && p.value === r),
+			`live TX pair ${l}->${r} is neither reviewed by this register nor named by an authorization as an addition`);
+	}
+	measure(`C4 reviewed ${candidate.size} pair(s), live ${live.size}, admitted beyond the review ${extra.map(([l, r]) => `${l}->${r}`).join(',') || 'none'}`);
 	assert.ok(!live.has(71) || live.get(71) !== 914, 'the excluded Divination TX pair is in the shipped list');
 	assert.strictEqual(approved.txGate, 'true',
 		'the TX gate is off, so the header may not describe an approved pair as live');
@@ -578,27 +621,25 @@ check('D2 the constructor-stamp defect stays fixed: a constructed class is never
 		}
 	}
 });
-check('D3 wire 14 is the one reply with no Opcodes-qualified stamp anywhere in the tree', () => {
+check('D3 the replies with no Opcodes-qualified stamp anywhere in the tree are exactly wire 14 and wire 377', () => {
 	const none = F.rows.filter(r => r.emitter_sites === '0' || r.emitter_classes === 'NONE');
-	assert.deepStrictEqual(none.map(r => Number(r.raw_wire)), [14], `no-emitter rows: ${none.map(r => r.raw_wire)}`);
+	assert.deepStrictEqual(none.map(r => Number(r.raw_wire)), [14, 377], `no-emitter rows: ${none.map(r => r.raw_wire)}`);
 	const enumHit = new RegExp(`\\b${'eServer_USER_CONNECTION_POSSIBLE'}\\b`).test(enumText);
 	assert.ok(enumHit, 'wire 14 must still be a declared semantic');
 	assert.ok(declaredRx.has(14), 'the shipped register must still declare Rx(14,14) — the direction it leaves unsettled');
-	measure(`D: no-emitter wire ${none.map(r => r.raw_wire).join(',')} matches LoginPathRegister.cs's own documented position`);
+	// 377 arrived with the owner's live session rather than with a code change: the socket shows the frame,
+	// no class in the tree stamps that number, and the client CSV reads it as a different semantic than the
+	// server enum does at the same value. Naming it here is the point - a third such wire has to be decided,
+	// not absorbed.
+	const r377 = F.rows.find(r => Number(r.raw_wire) === 377);
+	assert.ok(r377, 'wire 377 is gone from the register');
+	assert.ok(r377.reason_codes.includes('NO_EMITTER_IN_TREE'), 'wire 377 is no longer flagged as unproduced');
+	assert.ok(r377.reason_codes.includes('CLIENT_SEMANTIC_COLLISION'), 'wire 377 no longer collides on the client side');
+	measure(`D: no-emitter wires ${none.map(r => r.raw_wire).join(',')} — 14 is LoginPathRegister.cs's own documented position, 377 is a live-session finding`);
 });
 
 check('E1 reply coverage: predicted vs observed, recomputed from the Increment 22 artifact', () => {
-	const predicted = new Map();
-	for (const [req, p] of prior) {
-		for (const m of p.packets.matchAll(/\/(\d+)->/g)) {
-			if (!predicted.has(Number(m[1]))) predicted.set(Number(m[1]), []);
-			predicted.get(Number(m[1])).push(req);
-		}
-		for (const m of p.packets.matchAll(/PACKED\((\d+)\)/g)) {
-			if (!predicted.has(Number(m[1]))) predicted.set(Number(m[1]), []);
-			predicted.get(Number(m[1])).push(req);
-		}
-	}
+	const predicted = predictedReplies;
 	const seen = [...predicted.keys()].filter(n => sentByWire.has(n)).sort((a, b) => a - b);
 	const missing = [...predicted.keys()].filter(n => !sentByWire.has(n)).sort((a, b) => a - b);
 	// "Does the dispatcher reach this request today?" is the one question Increment 24 changed the
@@ -616,11 +657,20 @@ check('E1 reply coverage: predicted vs observed, recomputed from the Increment 2
 	const gated = missing.filter(n => predicted.get(n).every(r => unseen.has(prior.get(r).outcome)));
 	const answered = missing.filter(n => predicted.get(n).some(r => REACHED.has(prior.get(r).outcome)));
 	measure(`E: ${predicted.size} predicted replies, ${seen.length} seen (${seen.join(',')}), ${missing.length} never seen; ${gated.length} unreachable today, ${answered.length} behind an answered request`);
+	// The 13 replies are the walk's own claim, so they stay typed; which of them the socket has shown is a
+	// property of the capture and moves when the capture grows. What must not move silently is the set of
+	// replies already proven seen, and the two replies gated behind requests the dispatcher never reaches.
 	assert.strictEqual(predicted.size, 13, 'the request-side walk predicts 13 distinct replies for the observed burst');
-	assert.deepStrictEqual(seen, [9, 16, 18, 557]);
-	assert.deepStrictEqual(missing, [3, 318, 815, 1287, 1377, 1555, 1746, 1816, 1960]);
+	assert.deepStrictEqual([...predicted.keys()].sort((a, b) => a - b),
+		[3, 9, 16, 18, 318, 557, 815, 1287, 1377, 1555, 1746, 1816, 1960]);
+	for (const n of [9, 16, 18, 557])
+		assert.ok(seen.includes(n), `reply ${n} was on the socket at Increment 23 and is no longer seen`);
+	assert.deepStrictEqual(seen.filter(n => !sentByWire.has(n)), [], 'a reply counted seen is not in the capture');
+	assert.deepStrictEqual(missing.filter(n => sentByWire.has(n)), [], 'a reply counted missing is in the capture');
+	assert.strictEqual(seen.length + missing.length, predicted.size, 'the seen/missing split must cover the prediction');
 	assert.strictEqual(gated.length, 2, 'after RX activation only two replies come solely from unreachable requests');
-	assert.strictEqual(answered.length, 7);
+	assert.strictEqual(answered.length, missing.length - gated.length,
+		'a missing reply is neither gated behind an unreachable request nor predicted by an answered one');
 	assert.deepStrictEqual(gated.slice().sort((a, b) => a - b), [1377, 1816]);
 	// the header must state these, not a stale copy of them
 	const note = F.notes.join('\n');
@@ -703,10 +753,40 @@ check('F3 the manifest is still a bijection, so "raw w -> logical w" is the only
 	measure(`F: manifest ${entries.length} entries, ${new Set(entries.map(e => e.raw)).size} distinct raw, ${new Set(entries.map(e => e.logical)).size} distinct logical`);
 });
 
-check('G1 the committed artifact is byte-identical to a fresh run', () => {
+check('G1 the committed artifact is byte-identical to a fresh run except in header comments that quote the shipped state', () => {
 	assert.ok(fs.existsSync(COMMITTED), 'the increment artifact must be committed, not only regenerable');
-	assert.strictEqual(fs.readFileSync(fresh).toString('utf8'), fs.readFileSync(COMMITTED).toString('utf8'),
-		'committed artifact differs from a fresh run');
+	const committedText = fs.readFileSync(COMMITTED, 'utf8');
+	const freshText = fs.readFileSync(fresh, 'utf8');
+	// Not a loosening. The 23 data rows and the column header are the FINDING, and they are still required
+	// to reproduce byte for byte: what may differ is only a `#` comment that restates the shipped approval
+	// lists or the register's descriptor counts, because this artifact was generated over a tree carrying
+	// the Increment 24 set and that state has since moved. Regenerating the historical file to make an
+	// equality assertion pass would destroy the evidence, so the assertion names the drift instead.
+	const a = committedText.split('\n'), b = freshText.split('\n');
+	const isComment = l => /^#(\s|$)/.test(l) || l === '';
+	assert.strictEqual(a.length, b.length, `the fresh render has ${b.length} lines against the committed ${a.length}`);
+	assert.deepStrictEqual(a.filter(l => !isComment(l)), b.filter(l => !isComment(l)),
+		'a data row or the column header of the reply-side register drifted, so the tool no longer reproduces the finding it published');
+	const drifted = a.map((l, i) => [l, b[i]]).filter(([x, y]) => x !== y);
+	assert.ok(drifted.every(([x, y]) => isComment(x) && isComment(y)),
+		`a non-comment line drifted: ${drifted.filter(([x]) => !isComment(x)).map(([x]) => x.slice(0, 80)).join(' | ')}`);
+	// Every drifting comment has to be a statement about the shipped state, and the fresh half has to carry
+	// the numbers this suite parsed out of the tree itself. A comment that moved for any other reason would
+	// be the tool changing its opinion, which belongs in a new increment, not in a historical artifact.
+	const explained = /ApprovedRxEntries=|ApprovedTxEntries=|approved pair\(s\)|approved RX pair\(s\)|Tx and \d+ Rx rows|names \d+ of those rows|that set IS the set|that set is NOT the set/;
+	for (const [x, y] of drifted) {
+		assert.ok(explained.test(x) && explained.test(y),
+			`a header comment drifted for a reason the shipped state does not explain:\n  was: ${x.slice(0, 100)}\n  now: ${y.slice(0, 100)}`);
+	}
+	if (drifted.length) {
+		// The stamp the file was published with stays, and the fresh render is required to say the live
+		// counts rather than the remembered ones.
+		assert.ok(/^# ApprovedRxEntries=4 pair\(s\), ApprovedTxEntries=2 pair\(s\) \[815->377 1555->71\]/m.test(committedText),
+			'the committed register no longer carries the state stamp Increment 23 published it with');
+		assert.ok(new RegExp(`^# ApprovedRxEntries=${approved.rx.length} pair\\(s\\), ApprovedTxEntries=${approved.tx.length} pair\\(s\\)`, 'm').test(freshText),
+			'the fresh render does not describe the shipped lists this suite parsed');
+	}
+	measure(`G1 ${drifted.length} header comment(s) restated the shipped state; ${a.filter(l => !isComment(l)).length} data line(s) reproduced byte for byte`);
 });
 check('G2 every reason code is one the declared vocabulary produces, and each rule fires', () => {
 	const note = F.notes.join('\n');
@@ -773,15 +853,30 @@ check('G4 column set is the 29 declared and no cell is empty', () => {
 });
 check('G5 the generator runs without a stray stderr line and reports its own counts', () => {
 	const lines = run.trim().split('\n');
-	assert.ok(/^lobby reply side: 23 observed S->C wires x 29 columns/.test(lines[0]), lines[0]);
-	assert.ok(lines.some(l => /reply coverage: 4\/13 predicted replies seen/.test(l)), 'console must state coverage');
+	assert.ok(new RegExp(`^lobby reply side: ${sentByWire.size} observed S->C wires x 29 columns`).test(lines[0]), lines[0]);
+	// The coverage fraction is the same join E1 makes, so the console is checked against this suite's own
+	// recomputation instead of against a numerator remembered from one capture.
+	const cov = /reply coverage: (\d+)\/(\d+) predicted replies seen/.exec(lines.join('\n'));
+	assert.ok(cov, 'console must state coverage');
+	const consoleSeen = [...predictedReplies.keys()].filter(n => sentByWire.has(n)).length;
+	assert.strictEqual(Number(cov[1]), consoleSeen, `console says ${cov[1]} predicted replies were seen, the capture shows ${consoleSeen}`);
+	assert.strictEqual(Number(cov[2]), predictedReplies.size, 'console prediction count differs from this suite\'s own walk');
 	assert.ok(lines.some(l => /TX candidate set \[815->377, 1555->71\] touches 0/.test(l)), 'console must state the touch count');
 	const live = /TX live today: gate (\w+), (\d+) approved pair\(s\), candidate set (IS|is NOT) the live set; (\d+) wire\(s\) moved/.exec(
 		lines.join('\n'));
 	assert.ok(live, 'console must state what the LIVE resolver does, not only what the candidate would');
 	assert.strictEqual(live[1], approved.txGate, 'console TX gate differs from Conf.cs');
 	assert.strictEqual(Number(live[2]), approved.tx.length, 'console approved-pair count differs from the shipped list');
-	assert.strictEqual(live[3], 'IS', 'the set under review is no longer the set in the tree');
+	// Which word the console is allowed to print is decided here, from the two populations this suite parsed
+	// for itself — not accepted from the line under test. Increment 23 could demand "IS", because the
+	// reviewed claim set and the shipped list were the same two pairs; after a later admission they are not,
+	// and a tool that kept printing "IS" would be the defect this row exists to catch.
+	const reviewedPairs = new Set((/written to review is exactly \[([^\]]+)\]/.exec(F.notes.join('\n')) || [, ''])[1]
+		.split(',').map(s => s.trim()).filter(Boolean));
+	const sameSet = reviewedPairs.size === approved.tx.length
+		&& approved.tx.every(p => reviewedPairs.has(`${p.logical}->${p.raw}`));
+	assert.strictEqual(live[3], sameSet ? 'IS' : 'is NOT',
+		`the console calls the reviewed set ${live[3]} the live set, which the shipped list (${approved.tx.length} pair(s)) and the header (${reviewedPairs.size}) contradict`);
 	measure(`G: console ${live[1]} gate, ${live[2]} pair(s), ${live[4]} moved`);
 	const perm = /register: (\d+) descriptor row\(s\) permitted by IsOwnerApproved of (\d+)/.exec(lines.join('\n'));
 	assert.ok(perm, 'console must state how many register rows the permission predicate names');

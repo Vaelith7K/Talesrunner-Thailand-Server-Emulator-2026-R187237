@@ -103,6 +103,15 @@ namespace AgentServer.Structuring.Opcode
 			return new OpcodeRxResolver(enabled, R187237OpcodeTable.ApprovedRxEntries);
 		}
 
+		/// <summary>
+		/// The broadly enabled test resolver: the same single boundary resolve, fed with every manifest
+		/// mapping the guards accept instead of only the authorized pairs.
+		/// </summary>
+		public static OpcodeRxResolver FromBroadTestManifest(bool enabled)
+		{
+			return new OpcodeRxResolver(enabled, BroadTestMappingSet.RxEntries);
+		}
+
 		/// <summary>Conservative no-op resolver used when no profile is selected.</summary>
 		public static readonly OpcodeRxResolver Disabled = new OpcodeRxResolver(false, null);
 	}
