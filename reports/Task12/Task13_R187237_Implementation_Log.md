@@ -1270,3 +1270,274 @@ guards could justify, and every remaining unknown about the Lobby **screen** is 
 socket can answer. Owner-facing items that do not gate the session but do want a ruling: `363` (V08), and the
 gitignored-ini durability gap.
 
+## Increment 25 — the owner's live session ran, the character flow was read out of it, and two pairs were armed (playable-first P1, W1 + W7)
+
+**Objective.** Execute the owner's "Unblock P4B and P5" instruction as an investigation of a session that had
+already happened: read the capture the owner's own Client produced, classify the Create Character failure at the
+level the evidence supports, activate the two pairs that session justified through the mechanisms Increment 24
+already shipped, and say what the session proved without promoting it into a Lobby proof. Qoder automated no
+Client, entered no account, handled no credential and started no server.
+
+**Verified source baseline.** `abc7e2b` (Increment 24's report commit, on top of the `ad1243f` activation):
+`node tools/approved_activation_set.js --flags` → `ARMED_APPROVED — armed rx=4 tx=2 gates=on/on permitted=6`,
+both approval lists holding exactly six pairs and six descriptors permitted.
+
+**What the session was, measured afterwards.** From the shipped v4 per-connection census
+`bin/Logs/Agent/opcodes_seen.tsv`: **4031 rows across 29 connections, 133 distinct C→S and 131 distinct S→C
+wires, `2026-11-13T04:51:05Z … 13:20:17Z`**, and **269 rows recorded `redacted=yes`** — the fail-closed redaction
+rule fired on real traffic rather than only inside a suite. Body-level evidence survives in the preserved snapshot
+`bin/Logs/Agent/snapshots/20261113_live1/` (taken 11:53 local, with `MANIFEST.sha256`); the rotating live path has
+already overwritten the segment that held the 08:02Z character flow.
+
+**The Create Character classification, and what it was not.** The request reaches the server and is not answered
+by a handler, and the reason is measured rather than assumed: raw 1456 appears in the preserved snapshot at line 68
+as `C->S … raw 1456 / eServer_SELECT_START_CHARACTER_REQ (CSV_UNIQUE) → logical 1456 / "?"
+(NOT_IN_AGENT_OPCODES_ENUM), mapping_applied=no, pkt_len 5`. That is an **approval gap in the resolver table** —
+not a missing body, not a handler defect, not a database problem — so the pair belonged to the existing
+authorization mechanism and nothing else was changed to answer it.
+
+**What was implemented — two lines in two production files, no new mechanism.**
+`AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs:770` gains RX `1456→345` and `:777` gains TX
+`1071→1544`; `LoginPathRegister.cs` permits exactly those two additional descriptors through the same
+`IsOwnerApproved` literal comparisons. The authorization record becomes
+`ARMED_APPROVED — armed rx=5 tx=3 gates=on/on permitted=8`, i.e. the owner's list and nothing beside it. Both
+`Conf.cs` gates were already `true`; no dispatch code, handler or serializer was edited.
+
+**Findings, each measured.**
+
+* **The ten validations re-run against the 5+3 tree return ACTIVABLE-WITH-FINDINGS — 9 PASS, 1 FINDING, 0 FAIL**
+  (`reports/Task12/Task13/Task13_Increment25_Validation.md`). Fresh digests: authorized RX five
+  `78b40acd…c68348` and authorized TX three `5023ed3b…579bef6`, each reproduced by the scratch-mode compile, with
+  Increment 24's RX-four `c00bdbac…` / TX-two `d9b00edd…` and the inherited six-RX `e331ff9a…` / two-TX
+  `0660eb51…` recorded as must-not-reuse and proven different.
+* **V08 is a FINDING because the validation cannot be satisfied as worded**: 2.8 asks that wire `363` "remains
+  gated out", but `363` is dispatched post-login and was never gated by anything this authorization controls. The
+  tool reports the true state and leaves the ruling to the owner instead of marking it PASS.
+* **The session moved the TX number, which is why it was load-bearing.** In the inherited corpus this campaign
+  published "23 of 23 observed replies are `TX_IDENTITY`". Re-measured per regime inside this session's own census,
+  the authorized-only window (08:02Z–08:53Z, 77 rows, 3 connections) shows **6 S→C rows translated, and the three
+  distinct pairs doing it are exactly the authorized TX three** — `377→815`, `71→1555`, `1544→1071` — while 5 of
+  the 17 distinct C→S pairs in that window translate through the authorized RX list. The TX half of the activation
+  is no longer a structural argument only; it fired on a live socket.
+* **`1456` before-and-after is the cleanest single proof the campaign has**: one row `mapping_applied=no` at
+  04:52:16Z (dormant for that pair) and two rows `mapping_applied=yes → 345` at 08:02:56Z (after activation), with
+  the reply leaving as wire 1544 57 ms later. Same client, same census, one changed line of source.
+
+**Instrument work this increment had to do first.** Three runners pinned the RX-4/TX-2 coordinates and would have
+silently disagreed with a 5+3 tree, so they were re-pointed rather than disabled:
+`tools/activation_validate.js` now derives "how many pairs came from Increment 24" as
+`APPROVED_RX.length − ADDITIONS_RX.length` instead of a literal four; the Increment-22 population pins moved to the
+armed-5+3 coordinates; and `run_increment22_scratch_dryrun.sh`, `run_increment24_scratch_dryrun.sh` and
+`run_increment24_validation.sh` were left **red on purpose** — their step-0 state-mismatch guards refuse to render
+an artifact of the RX-4/TX-2 state while the tree is 5+3, which is precisely the behaviour that saved the dormant
+record from being overwritten. Their supersession is named (`run_increment25_*`, green), and their refusal messages
+are quoted in `reports/Task14/Task14_1_Wardrobe_Recovery.md` §11 rather than paraphrased.
+
+**Claimed evidence classes, at the seven levels.** *1 Source implementation* — CONFIRMED: two production files,
+diff-reviewed before staging. *2 Synthetic/unit* — CONFIRMED: 39 approval-carry-over checks, 12 scratch dry-run
+scenarios, the re-pointed 28/28 Increment-24 controls plus the inherited sets. *3 Regression* — CONFIRMED. *4
+Release build* — CONFIRMED: exit 0, 0 errors, 123 pre-existing warnings. ***5 Authorized runtime*** — **CONFIRMED
+FOR THE FIRST TIME IN THIS CAMPAIGN**: a real Client connected to the armed server and the shipped resolvers ran on
+its traffic, recorded by the shipped capture. *6 Actual Client behaviour* — **PARTIAL, AND ONLY FOR THESE PAIRS**:
+what the client *did* with wire 1544 is not observed; no screenshot, no in-app verification, and the owner has not
+reported character-select success. *7 Full playable session to Lobby* — **NOT CLAIMED**. Lobby is a level-6/7
+question and this increment reaches level 5.
+
+**Safety clauses.** `database/` untouched; no Anti-Cheat file read or modified; no credential or account name read,
+hashed or recorded anywhere in this increment (the census's `redacted=yes` rows are counted, never printed);
+`csv/R187506/` never staged; `md/15555.md` untouched; `bin/settings.ini` changed only by the owner's own deployment
+decision and never staged; no second server instance started; no opcode outside the owner's two activated.
+
+**Next executable increment.** The owner's own "Enable ALL existing legacy server systems" instruction, recorded as
+its own entry below — not a Lobby-scoped authorization, and executed with the standing "do not randomly activate all
+opcodes" rule honoured by making the broad set *derivable from the shipped guard* rather than typed by hand, and by
+keeping the authorized 5+3 as the compiled default.
+
+## Enable-all — the broad test mapping table, and the 165 + 164 rows the shipped guard refuses (Task — Enable ALL Existing Legacy Server Systems)
+
+**Objective.** The owner asked for every existing legacy system to be switched on, not only Login and Lobby. The
+deliverable is a configuration-selected second mapping table, the switches no config could reach, an honest
+NOT-IMPLEMENTED list, and one boot of one instance per role — with the owner's authorized 5+3 set preserved as the
+compiled default, so the narrow configuration stays one ini key away.
+
+**What shipped — one new production file and six touched lines.**
+
+| layer | change |
+|---|---|
+| `AgentServer.Structuring.Opcode/BroadTestMappingSet.cs` | new: walks `R187237OpcodeTable.All` (735 rows, 635 non-identity per direction) through the resolvers' own chain guard and keeps the largest pair set that construction can hold; the authorized 5+3 are inserted **first** so they can never be displaced |
+| `OpcodeRxResolver.cs:110`, `OpcodeTxResolver.cs:111` | `FromBroadTestManifest(bool)` added; `FromManifest` and the guard untouched |
+| `ProtocolProfile.cs:41` | 4-arg `Create`; the 3-arg overload at `:31` still selects the authorized table, so every existing instrument call site is unchanged |
+| `Conf.cs:234` | `EnableBroadSystemMappings`, **compiled default `false`** |
+| `Form1.cs:652`, `:656`, `:680` | reads the key (absent-means-false), wires the previously decorative `useLoginTrafficManager`, and logs mode + both table populations + both exclusion counts at startup |
+| `ClientConnection.cs:98` | passes the flag, same line number as before |
+| deployment `bin/settings.ini` | `:48` `EnableBroadSystemMappings=true`; `:22` `EnableTimedOutCheck` false→true; `ProtocolCaptureFullBody=true` for the authorized session, with the rollback recorded in the comment above the key |
+
+**Measured result.** `tools/post_build_gate_probe.ps1` against the rebuilt binary: **RX 470 / TX 470 pairs
+active**, `ExcludedRxCount=165`, `ExcludedTxCount=164`, **approved RX/TX displaced by broad = 0**, and constructing
+the broad profile with both gates `true` does not throw — that construction *is* the guard test.
+`Rx.Resolve(1456)=345`, `Tx.Resolve(1071)=1544`, `Rx.Resolve(217)=716`.
+
+**The exclusions are a constraint, not a shortcut.** 165 RX / 164 TX manifest rows stay untranslated because the
+shipped resolvers throw `ArgumentException` when a map's output is also one of its inputs, and that construction
+happens per connection at `ClientConnection.cs:98` — a chained set would stop every client from connecting at all.
+Split, recomputed from the same walk by `tools/explain_broad_mapping_walk.js`: RX 88 output-collision + 77
+input-collision; TX 93 + 71; duplicate-key ambiguity 0 both ways. **The guard was not relaxed.** Relaxing it is
+exactly the false-positive mis-translation this campaign already proved (`1555→71` + `71→914`).
+
+**What the owner's session later proved about the broad table — a number that was not available when the
+enable-all report shipped.** `Task13_BroadEnablement_Report.md` §5 says "No Client was connected", and that was
+true of the 15:53 boot-verification. The same day's census continues past it: from 08:59Z the owner's Client did
+connect to that enabled server, and the broad regime measures **3852 rows / 23 connections / 135 distinct
+translated pairs — 71 of 132 distinct C→S pairs and 67 of 115 distinct S→C pairs actually translating** (highest
+counts `238→1464` ×42, `319→557` ×28, `1761→1129` ×23, then 21 connections each for `111→720`, `1800→1203`,
+`858→653`, `377→815`, `136→801`, `1888→800`, `217→716`). The report's own sentence was therefore kept and corrected
+rather than quietly re-edited, and this traffic is the evidence base Task 14.1 was built from.
+
+**Could not be enabled, with the reason.** (a) the 165 / 164 chain-guard rows above; (b) the Anti-Cheat / hash
+family — `HashCheck=false` (`bin/settings.ini:15`), `EnableXignCode` absent, and
+`ServerSettingHolder.cs:31-35` forcing `EnableAgentHashCheck`, `useAgentHashCheck`, `useHackingScreenShot` to
+`false` in code: owner rule "Do not touch Anti-Cheat", so left as shipped; (c) the systems recorded **NOT
+IMPLEMENTED** rather than pretended enabled — `Task13_BroadEnablement_Report.md` §3, whose clause is that no
+handler, body or mapping was invented to fill them.
+
+**Build, validation, one boot.** `-t:Rebuild` exit 0, all five `bin/*.exe` rebuilt, no new warnings; the essential
+suites green (`run_rx_acceptance`, `run_descriptor_acceptance`, `run_tx_collision_proof`,
+`run_protocol_surface_acceptance`, `run_increment9j_acceptance` 167/167 redaction checks,
+`run_increment9g_citation_acceptance` 73 passed / 0 failed). Startup proof read back out of
+`bin/Logs/Agent/Info/20261113_155312_Agent.log`: the gates line, then
+`EnableBroadSystemMappings=true useLoginTrafficManager=false mappingPairsAuthorized=rx:5/tx:3
+mappingPairsBroad=rx:470/tx:470 manifestRowsExcludedByChainGuard=rx:165/tx:164`, then listening on 127.0.0.1:9153,
+`Load ServerSetting Count: 1497`, `Set CanShopOperation : true` → `Set Server Ready : true`,
+`Connected to RoomServer My ID:1`. One process per role; nothing duplicated.
+
+**Durability gap, recorded as a blocker rather than fixed silently.** `bin/settings.ini` is gitignored, so this
+configuration exists only on this machine: a fresh clone of any of these commits boots **narrow** (compiled
+default `false`) and a re-clone loses the enable-all decision. The campaign cannot attribute the ini's edits and
+will not guess; what shipped instead of an explanation is that every session starts from a *measurement*
+(`node tools/approved_activation_set.js --flags` plus the startup log line) rather than from a remembered state.
+
+**Levels.** *1* CONFIRMED (seven production files, diff-reviewed); *2* CONFIRMED; *3* CONFIRMED; *4* CONFIRMED; *5*
+**CONFIRMED — 23 connections served through the broad table**; *6* **NOT CLAIMED**: a translated pair is the
+server's own record of its decision, not the client's; whether the Client was satisfied by any of them is the
+owner's observation, and the five bugs Task 14 lists are precisely the places where it was not; *7* NOT CLAIMED.
+
+**Safety.** `database/` untouched, no schema touched, no SQL executed; no Anti-Cheat change; no credential read,
+written, hashed or recorded; no Client automated; no duplicate server instance; the authorized 5+3 list unchanged
+and provably undisplaced; every exclusion above re-verifiable by re-running the shipped walk.
+
+
+---
+
+## Task 14 P1 + P2 — the bag and the shop, both dead for the same reason: a wire number nobody translated
+
+**Objective.** Task 14 §6 orders the owner's five tested bugs 14.1 bag → 14.2 shop → 14.3 farm → 14.4 check-in →
+14.5 events. The instructions that governed this pair of increments: *"This is an implementation task, not a
+report-only task"*, *"Do not randomly activate all opcodes"*, *"Do not invent missing protocol mappings"*, *"Do not
+assume the purchase problem is caused by opcodes alone"*, and §4's database rules (read the dump, execute nothing).
+
+**What changed — one production file, seven demand rows, zero new gates.** In
+`AgentServer/AgentServer.Structuring.Opcode/BroadTestMappingSet.cs`, taken before the manifest walk so they win the
+number, each with the capture observation that justifies it written beside it:
+
+| increment | demanded | displaced (measured cost) | traffic the displaced rivals carried in the 4,031-row register |
+|---|---|---|---|
+| 14.1 | RX `810→80`, TX `1435→1438` | RX `685→810` + `80→798` (cost 2), TX `565→1435` (cost 1) | 0 rows on every side |
+| 14.2 | RX `1789→142`, TX `971→1913`, `778→1623`, `171→1937`, `1335→1727` | RX `142→428`, TX `1132→971`, `1623→1570`, `1937→754`, `1585→1335` (cost 1 each) | 0 rows on every side |
+
+Populations stayed **RX 470 / TX 470 kept, 165 / 164 excluded** — a demand converts one refusal into a keep and
+pushes the row that held the number into the refusal set, so the totals are unchanged while the membership is not.
+The owner's authorized **RX 5 + TX 3** is byte-for-byte unchanged and provably undisplaced (`approved_activation_set.js
+--flags`, `activation_validate.js`, checks A16/A17 in both suites). No handler, serializer, `Opcodes` member,
+descriptor, gate or database object was edited, and `bin/settings.ini` was not touched.
+
+**The 14.2 evidence chain.** Four instruments agree on the owner's own retained captures: the server's warning line
+`RX raw=1789 logical=1789 map=no bytes=71 … logical_name=?[NOT_IN_AGENT_OPCODES_ENUM]` six times
+(`Warning/20261113_155312_Agent.log`, lines 10864 / 14253 / 343965 / 344229 / 367239 / 395505); no `Opcodes` member
+equals 1789, so the `switch` at `ClientConnection.cs:482` could not match; each frame matched to the millisecond by
+`Lobby opcode 1789 ignored remain=69` at *Information* level (`LobbyUnhandledHandle.cs:205`), which consumes the body
+and returns `true`; and **0 rows on S→C 157 and 0 on 656** — the player received neither success nor failure. Four
+shop replies that did leave went out on wires the R187237 CSV names as other systems' packets (971 → couple ACK,
+778 → quiz answer, 171 → room assist items, 1335 → web-page URL), with their requests already translated in the other
+direction. Causes ruled **out** with evidence rather than assumed: catalog load (a 5,612-byte category payload
+reached 21 of 29 connections), the reply TX path (`Tx.Resolve(656)=157`, kept by the walk with `isDemand: false`), a
+missing handler, and the procedure signature (four `Int32` parameters at `ShopHandle.cs:432-435` against
+`PROCEDURE usp_shopBuyProductItemDescNum_New(IN usernum INT, IN itemdescnum INT, IN SellItemNum INT, IN shopKind INT)`
+at line 49535 of the owner's dump, sha256 `aec309aa…`).
+
+**A verification pass on the numbers this window published — six of them were wrong.** Re-measuring the report's
+citations instead of trusting them produced: dump window **13:01:01.175Z → 13:20:17.968Z = 19 min 17 s**, 132,864
+data rows (132,869 physical lines: 5 are headers), 38,183,266 file bytes across the five current-schema
+rotations; the two attendance opcodes take **99.6 % of the rows (132,327 of 132,864) and 98.9 % of the bytes
+(37.78 MB of 38.18 MB)**, i.e. **1.96 MB/min** from those two alone, not "~2.5"; the attendance storm is **57.2
+requests/s from one connection** (`89811caa-000001`, a process-random tag that carries no account field) over
+1,157 s, not "~73 packets/second of session time"; the unmasked-identifier surface is
+**51 lines in 18 files** by the stated grep, 7 already routed through `RedactAccount` and **44 not**, not "47";
+and §10's per-section check counts are **A 23 / B 16 / C 10 / D 14 / E 27 / F 11 = 101**, read off the printed labels
+rather than tallied by hand. Three citations were off by a line or landed on the wrong landmark — `CanShopOperation`
+484→**485**, the procedure's parameter block 431-435→**432-435**, and an in-source comment citing
+`LobbyUnhandledHandle.cs:204`→**205** (corrected in the source). **A third pass over the same dump figures found the
+unit mixing that produced the 99.7 %/35.90-of-38.05 pair:** that version had summed row text *without* the CRLF
+terminator (so 35.90 MiB of 36.41 MiB) and then labelled the result MB, while the percentage beside it came from a
+terminator-inclusive count. One method now covers both — every line counted with its terminator, headers and the
+`pre-current-schema` file excluded — which is what §13/1 now states. No conclusion changed; the lesson is recorded in
+the report's own words: a remembered number is not a measurement, and every figure in these reports now names the
+command that produced it.
+
+**A fourth pass caught an overstated justification, not a wrong sum.** The demand rule was written three times as
+"the displaced rival was **never observed**, in either direction", and re-measuring every rival wire per direction
+against the register showed that holds for the *key* side of all eight rivals and fails for four of the eight
+*value* sides: C->S 810 carries 21 rows (that is the bag request itself, untranslated, which the RX `810→80`
+demand exists to serve), C->S 428 carries 21 (the unnamed request behind blocker `428-1`), S->C 971 carries 21 and
+S->C 1335 carries 3 (both shop replies leaving on the wrong wire — the defect, not the rival). The claim as written
+was therefore true of the thing that matters — a pair cannot fire unless its key number appears — but was phrased as
+a stronger statement about traffic that the register contradicts. Corrected in four places: the rule sentence in
+§6 of the 14.2 report, whose rival table now splits key-side from value-side, the three citation blocks of
+[BroadTestMappingSet.cs](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Structuring.Opcode/BroadTestMappingSet.cs)
+(including one that said "0 rows on C->S raw 142 **or S->C 428**", where the traffic is on C->S 428), the §5 point
+of the 14.1 report, and the header/NOTE prose of both Task 14 suites and of
+[tools/explain_broad_mapping_walk.js](file:///D:/TRTH_SERVER_20261028-main/tools/explain_broad_mapping_walk.js).
+No assertion changed, no pair changed, and `--displaced` still reports the same eight rivals with the same costs;
+the Release build was run again (exit 0) and the whole sweep re-executed so the published tables describe the
+shipped source rather than the source as first described.
+
+**And it caught a second error of mine, of the "instrument, not code" kind.** The first 14.3 reading of this
+window said "the 4,031-row register contains no farm traffic at all", and that sentence went into
+`Task14_Overall_Progress.md` §1 and §3 before it was tested. It came from a census script that asked
+`tools/explain_broad_mapping_walk.js` for its default nine probe names and read the empty result as an empty
+population — the tool prints the pairs it was *given*, not every manifest row, and its `module.exports` does
+not expose the kept sets. Measured directly against the register and re-checked through the shipped replay
+with the farm names passed explicitly, farm traffic is not absent: `eServer_FARM_REQ` (1192→1122) was sent by
+**21 connections with 0 mapped**, `eServer_FARM_ACK` (1211→1958) is emitted **mapped on 21**, and
+`eServer_FISHING_FARM_MASTER_REWARD_REQ` (1852→1031) on **21 mapped**; the other eight `FARM` rows are silent
+on both sides. Both documents now carry the measured version, the walk's own refusal strings for the farm
+request (`RX 1192 DROPPED(output-is-kept-input(chain))`, `TX 1122 DROPPED(input-is-kept-output(chain))`), and
+the explanation the register alone could not give — the mapped ACK comes from
+`LoginTrafficManager.cs:163` pushing `LoginFarm_GetMyFarmInfo` during login, not from the unrouted request.
+The lesson is the same one recorded above in a different costume: an empty query result is not a measurement
+of absence, and a tool's default arguments are not the question.
+
+**Instrument lesson, stated once.** The register deduplicates per (direction, raw, logical, mapping_applied) per
+connection, so for a single-valued tuple a "rows" figure *is* a connection count; an ad-hoc census that treats raw
+and logical as separate populations double-counts identity rows (it reported "42 rows / 21 connections" where the
+shipped generator says 21 / 21). `tools/gen_task14_2_shop_census.js` is the authority, and step 0 of its runner
+re-`cmp`s the artifact so a citation whose measurement moved fails at once instead of ageing quietly.
+
+**Levels.** 14.1: **4 + 5** for the table (one authorized boot read the populations back out of the log), **6 NOT
+CLAIMED** — no client has asked for its bag since. 14.2: **4** (source proof, 101 synthetic checks, regression sweep,
+Release rebuild); **5 not reached**, because the rebuilt binary has not been booted with a purchase attempted; 6-7 NOT
+CLAIMED. The honest sentence about the shop is that the purchase request is now *routed* to the handler that could
+satisfy it — not that purchasing works.
+
+**Safety.** `database/` untouched and no statement executed (procedure text read as text from the owner's dump); no
+credential or account name read, computed, hashed or recorded, and the account names present in the owner's own
+`Info/` log are elided in every artifact written here — verified by `grep -rl` over `reports/Task14` and `tools`;
+no Client automated; no server instance started (`tasklist` shows no AgentServer / RoomServer / LoadBalanceServer
+running); no Anti-Cheat change; `tools/run_increment22_mutation_controls.sh` not run, at the owner's standing
+instruction.
+
+**Next executable increment.** Task 14.3 — Farm / Public Park (P3), which Task 14 §6 orders next and which needs no
+owner input to start: the same read-the-captures-then-route method, beginning from the farm/place request numbers in
+the retained register. The two things that genuinely need the owner stay on the owner's side of the line: the live
+session (`LIVE-1`, whose §12 procedures are written for 14.1 and 14.2) and the capture-preservation decision
+(task #201), because without bodies surviving a session the 69-byte purchase payload stays UNKNOWN and 14.2 cannot
+rise above level 4.

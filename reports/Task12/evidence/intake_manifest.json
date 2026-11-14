@@ -1,16 +1,29 @@
 {
  "tool_version": "capture-intake/3",
- "generated_at_utc": "2026-11-11T00:02:17.830Z",
+ "generated_at_utc": "2026-11-13T07:18:32.449Z",
  "root": "TRTH_SERVER_20261028-main",
  "read_only": true,
  "read_only_check": {
-  "verified_files": 11,
+  "verified_files": 14,
   "drifted_files": []
  },
  "inputs": [
   {
    "kind": "protocol_dump",
    "file": "bin/Logs/Agent/protocol_dump.tsv",
+   "bytes": 42038,
+   "mtime": "2026-11-13T04:53:35.319Z",
+   "sha1": "a640f4e5349ae3fc2fc6e2ffef87d3b82be15161",
+   "parser_result": {
+    "schema": "dump-v4",
+    "width": 21
+   },
+   "rows_accepted": 111,
+   "rows_rejected": 0
+  },
+  {
+   "kind": "protocol_dump",
+   "file": "bin/Logs/Agent/protocol_dump.tsv.pre-current-schema",
    "bytes": 46842,
    "mtime": "2026-11-08T21:49:55.491Z",
    "sha1": "68e6d6faa8be14d8e503fe9b5fca781689a7cff4",
@@ -24,6 +37,19 @@
   {
    "kind": "opcodes_seen",
    "file": "bin/Logs/Agent/opcodes_seen.tsv",
+   "bytes": 17506,
+   "mtime": "2026-11-13T04:53:35.319Z",
+   "sha1": "d8b249b3be2788891fa8ef1b44dadd8afb9ca594",
+   "parser_result": {
+    "schema": "seen-v4",
+    "width": 14
+   },
+   "rows_accepted": 102,
+   "rows_rejected": 0
+  },
+  {
+   "kind": "opcodes_seen",
+   "file": "bin/Logs/Agent/opcodes_seen.tsv.pre-current-schema",
    "bytes": 3407,
    "mtime": "2026-11-08T21:49:55.491Z",
    "sha1": "8b89c8ccb63d820b9c986c505007364b7f85c9ae",
@@ -37,14 +63,14 @@
   {
    "kind": "intercept",
    "file": "bin/Logs/Agent/intercept.txt",
-   "bytes": 52467,
-   "mtime": "2026-11-08T21:49:55.491Z",
-   "sha1": "93366388848b47c6ecc1609be5e61ca35380d26a",
+   "bytes": 103415,
+   "mtime": "2026-11-13T04:53:35.319Z",
+   "sha1": "4284bf01135a47f71df0c10dc4dd5a19752c3b1c",
    "parser_result": {
-    "schema": "intercept-v1",
-    "width": 3
+    "schema": "intercept-v1|intercept-v4",
+    "width": 4
    },
-   "rows_accepted": 159,
+   "rows_accepted": 270,
    "rows_rejected": 0
   },
   {
@@ -102,71 +128,98 @@
    "bytes": 6136,
    "mtime": "2026-11-08T21:49:55.521Z",
    "sha1": "a7a7e644490de46cb820bc550ea2c21e393ef0d5"
+  },
+  {
+   "kind": "agent_info_log",
+   "file": "bin/Logs/Agent/Info/20261113_114901_Agent.log",
+   "bytes": 9677,
+   "mtime": "2026-11-13T04:53:35.432Z",
+   "sha1": "4bed15345f15823e075c0d68d1d4c32995b77112"
   }
  ],
  "missing_inputs": [],
  "schema_detection": {
   "bin/Logs/Agent/protocol_dump.tsv": {
+   "schema": "dump-v4",
+   "accepted": 111,
+   "rejected": 0
+  },
+  "bin/Logs/Agent/protocol_dump.tsv.pre-current-schema": {
    "schema": "dump-v1",
    "accepted": 159,
    "rejected": 0
   },
   "bin/Logs/Agent/opcodes_seen.tsv": {
+   "schema": "seen-v4",
+   "accepted": 102,
+   "rejected": 0
+  },
+  "bin/Logs/Agent/opcodes_seen.tsv.pre-current-schema": {
    "schema": "seen-v1",
    "accepted": 93,
    "rejected": 0
   },
   "bin/Logs/Agent/intercept.txt": {
-   "schema": "intercept-v1",
-   "accepted": 159,
+   "schema": "intercept-v1|intercept-v4",
+   "accepted": 270,
    "rejected": 0
   }
  },
  "counts": {
-  "records": 411,
+  "records": 735,
   "rejected_rows": 0,
-  "intercept_sessions": 3,
-  "server_processes": 8,
-  "distinct_wires_observed": 38,
-  "records_with_recorded_utc_timestamp": 0,
-  "records_with_recorded_connection_id": 0,
-  "distinct_connection_ids": 0,
-  "records_with_explicit_redacted_state": 0,
-  "records_redacted_yes": 0,
-  "records_with_withheld_body": 0
+  "intercept_sessions": 4,
+  "server_processes": 9,
+  "distinct_wires_observed": 43,
+  "records_with_recorded_utc_timestamp": 213,
+  "records_with_recorded_connection_id": 213,
+  "distinct_connection_ids": 3,
+  "records_with_explicit_redacted_state": 324,
+  "records_redacted_yes": 90,
+  "records_with_withheld_body": 60
  },
  "coverage": {
   "records_by_date_basis": {
+   "row_timestamp_utc": 213,
    "ambiguous_multiple_session_windows": 121,
    "intercept_session_window": 131,
-   "intercept_session_marker": 159
+   "intercept_session_marker": 270
   },
   "records_by_body_status": {
-   "present": 318,
-   "not_recorded": 93
+   "redacted": 60,
+   "present": 480,
+   "not_recorded": 195
   },
   "records_by_redacted_state": {
+   "true": 90,
+   "false": 234,
    "null": 411
   },
   "records_by_provenance_status": {
-   "not_recorded": 411
+   "recorded": 213,
+   "not_recorded": 522
   },
   "records_by_metadata_status": {
-   "consistent": 411
+   "consistent": 735
   },
   "metadata_issue_codes": {},
   "wires_by_body_completeness": {
-   "complete_bodies_present": 29,
-   "all_captured_bodies_truncated": 8,
-   "mixed_complete_and_truncated": 1
+   "mixed_recorded_and_redacted": 10,
+   "complete_bodies_present": 26,
+   "all_captured_bodies_truncated": 5,
+   "mixed_complete_and_truncated": 2
   },
   "wires_by_schema": {
    "dump-v1": 38,
+   "dump-v4": 42,
    "intercept-v1": 38,
-   "seen-v1": 38
+   "intercept-v4": 42,
+   "seen-v1": 38,
+   "seen-v4": 42
   },
   "wires_by_namespace_basis": {
-   "not_recorded": 38
+   "not_recorded": 43,
+   "outer": 42
   }
  },
  "contract": {

@@ -1,19 +1,21 @@
 priority	scope	item	kind	why_it_matters
 login_surface_scope	C->S	71 -> 1555 (eServer_GET_AVATAR_ACK)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
-login_surface_scope	S->C	71 -> 1555 (eServer_GET_AVATAR_ACK)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
 login_surface_scope	S->C	217 -> 716 (eServer_GET_SERVER_TIME_REQ)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
 login_surface_scope	C->S	377 -> 815 (eServer_GAME_OPTION_GET_ACK)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
-login_surface_scope	S->C	377 -> 815 (eServer_GAME_OPTION_GET_ACK)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
 login_surface_scope	S->C	780 -> 1764 (eServer_LOG_OUT_REQ)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
 login_surface_scope	C->S	914 -> 71 (eServer_Divination_CHECK_FREE_ASK)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
 login_surface_scope	S->C	914 -> 71 (eServer_Divination_CHECK_FREE_ASK)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
 login_surface_scope	S->C	1004 -> 429 (eServer_GAME_OPTION_SET_REQ)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
+login_surface_scope	S->C	1456 -> 345 (eServer_SELECT_START_CHARACTER_REQ)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
+login_surface_scope	C->S	1544 -> 1071 (eServer_SELECT_START_CHARACTER_ACK)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
+login_surface_scope	S->C	1544 -> 1071 (eServer_SELECT_START_CHARACTER_ACK)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
 login_surface_scope	S->C	1761 -> 1129 (eServer_LIVE_MSG)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
 login_surface_scope	S->C	1800 -> 1203 (eServer_GET_AVATAR_REQ)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
-login_surface_scope	C->S	17 eServer_ECC_SESSIONKEY_EXCHANGE_REQ	captured_body_always_clipped	a clipped body cannot prove a layout, so BodyVerified is unreachable
+login_surface_scope	C->S	217 [wire_observed_with_multiple_logicals|logical_value_count_2|manifest_pair_not_exercised_by_capture]	contradiction_to_resolve	contradicting sources must be settled before anything is admitted
+login_surface_scope	C->S	858 [wire_observed_with_multiple_logicals|logical_value_count_2]	contradiction_to_resolve	contradicting sources must be settled before anything is admitted
 login_surface_scope	C->S	1004 eServer_GAME_OPTION_SET_REQ	captured_body_always_clipped	a clipped body cannot prove a layout, so BodyVerified is unreachable
-login_surface_scope	S->C	2 eServer_LOGIN_OK_ACK	captured_body_always_clipped	a clipped body cannot prove a layout, so BodyVerified is unreachable
-login_surface_scope	S->C	18 eServer_ECC_SESSIONKEY_EXCHANGE_ACK	captured_body_always_clipped	a clipped body cannot prove a layout, so BodyVerified is unreachable
+login_surface_scope	C->S	1761 [wire_observed_with_multiple_logicals|logical_value_count_2|manifest_pair_not_exercised_by_capture]	contradiction_to_resolve	contradicting sources must be settled before anything is admitted
+login_surface_scope	C->S	1800 [wire_observed_with_multiple_logicals|logical_value_count_2|manifest_pair_not_exercised_by_capture]	contradiction_to_resolve	contradicting sources must be settled before anything is admitted
 login_surface_scope	S->C	160 eRoom_CORUN_MODE_TRIGGER_BOMB_MOTION_EVENT_ACK	captured_body_always_clipped	a clipped body cannot prove a layout, so BodyVerified is unreachable
 login_surface_scope	S->C	984 eServer_ANUBIS_EXPEDITION_GET_INFO_ACK	captured_body_always_clipped	a clipped body cannot prove a layout, so BodyVerified is unreachable
 login_surface_scope	S->C	1200 eRoom_STEPPED_MY_BIRTHDAY_CAP_REQ	captured_body_always_clipped	a clipped body cannot prove a layout, so BodyVerified is unreachable
@@ -89,7 +91,6 @@ manifest_backlog	C->S	133 -> 60 (eServer_COMPETITION_EVENT_PARTY_INFO_ACK)	manif
 manifest_backlog	S->C	133 -> 60 (eServer_COMPETITION_EVENT_PARTY_INFO_ACK)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
 manifest_backlog	C->S	135 -> 1055 (eServer_QUEST_INTERROGATION_CONSUME_REQ)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
 manifest_backlog	S->C	135 -> 1055 (eServer_QUEST_INTERROGATION_CONSUME_REQ)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
-manifest_backlog	C->S	136 -> 801 (eServer_CHECK_JUDGEMENT_REQ)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
 manifest_backlog	S->C	136 -> 801 (eServer_CHECK_JUDGEMENT_REQ)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
 manifest_backlog	C->S	137 -> 572 (eServer_WEDDING_INIT_DIVORCE_REQUEST_INFO_REQ)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
 manifest_backlog	S->C	137 -> 572 (eServer_WEDDING_INIT_DIVORCE_REQUEST_INFO_REQ)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
@@ -875,8 +876,6 @@ manifest_backlog	C->S	1451 -> 529 (eServer_FAMILY_CHECK_PROPOSE_CONDITION_ACK)	m
 manifest_backlog	S->C	1451 -> 529 (eServer_FAMILY_CHECK_PROPOSE_CONDITION_ACK)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
 manifest_backlog	C->S	1453 -> 783 (eServer_PRIVATE_PUZZLE2_GET_MYINFO_ACK)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
 manifest_backlog	S->C	1453 -> 783 (eServer_PRIVATE_PUZZLE2_GET_MYINFO_ACK)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
-manifest_backlog	C->S	1456 -> 345 (eServer_SELECT_START_CHARACTER_REQ)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
-manifest_backlog	S->C	1456 -> 345 (eServer_SELECT_START_CHARACTER_REQ)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
 manifest_backlog	C->S	1459 -> 1216 (eServer_GUILDMATCH_SEARCHING_PARTY_START_REQ)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
 manifest_backlog	S->C	1459 -> 1216 (eServer_GUILDMATCH_SEARCHING_PARTY_START_REQ)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
 manifest_backlog	C->S	1462 -> 1258 (eServer_KICK_PLAYER_ACK)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
@@ -935,8 +934,6 @@ manifest_backlog	C->S	1542 -> 1890 (eServer_PARTY_SYSTEM_PROTOCOL)	manifest_pair
 manifest_backlog	S->C	1542 -> 1890 (eServer_PARTY_SYSTEM_PROTOCOL)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
 manifest_backlog	C->S	1543 -> 185 (eServer_RANK_BY_NUM_REQ)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
 manifest_backlog	S->C	1543 -> 185 (eServer_RANK_BY_NUM_REQ)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
-manifest_backlog	C->S	1544 -> 1071 (eServer_SELECT_START_CHARACTER_ACK)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
-manifest_backlog	S->C	1544 -> 1071 (eServer_SELECT_START_CHARACTER_ACK)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
 manifest_backlog	C->S	1547 -> 744 (eServer_PIERO_OLYMPIC_SHOP_BUY_ITEM_REQ)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
 manifest_backlog	S->C	1547 -> 744 (eServer_PIERO_OLYMPIC_SHOP_BUY_ITEM_REQ)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
 manifest_backlog	C->S	1549 -> 940 (eServer_MESSAGE_SEND_REQ)	manifest_pair_never_captured	the translation cannot be admitted without seeing this pair on the wire
