@@ -416,3 +416,58 @@ nothing and handles no credentials):
    is getting, and that answer is leaving on a wire the client reads as another system's packet — the same
    defect shape as P1 and P2. Not acted on here (different priority, and Task 14 §6 orders the work);
    recorded so 14.4 starts from a measurement instead of a hypothesis.
+
+---
+
+## 14. Addendum — the owner's 02:15:20 session judged these demands, and they fired
+
+Written in the 14.3/14.4 follow-on increment, not by editing the sections above: everything in §1–§13 stays as
+it was delivered, because it was true of the 4,031-row / 29-connection corpus it cites. The retained register has
+since grown to **4,226 rows / 31 connections** (`bin/Logs/Agent/opcodes_seen.tsv`, sha256 `8d55d572aca4…`, span
+`2026-11-13T04:51:05.489Z … 2026-11-14T19:23:11.600Z`), and its last hour is a session the owner ran **with the
+binaries this report §9 built** — that is, containing the seven demands, but before 14.3/14.4 wrote any. So the
+corpus now answers the §12 question that §13 item 7 said was unmeasurable, and the answer is in
+`reports/Task14/evidence/Task14_2_shop_wire_census_post_activation.tsv` (same generator, second output file, so
+the frozen census above is untouched).
+
+**What was observed, at the wire level.** `19:17:41.853Z → 19:17:57.545Z` (`2026-11-15` local **02:17:41 →
+02:17:57**, Thailand is UTC+7), one connection:
+
+| register row | frames | mapping_applied | body |
+|---|---|---|---|
+| C->S 810 (bag request) | 1 new row, `yes` | translated to logical 80 by the 14.1 demand | 9 B |
+| S->C 1438 (bag reply) | 1 row, `yes` | emitted on the wire the CSV names `GET_AVATAR_ITEMS_ACK` | 1129 B |
+| C->S 1789 (purchase request) | 1 new row, `yes` | translated to logical 142 by the 14.2 demand | 71 B |
+| S->C 157 (purchase answer) | **1 row, `yes`, 87 B** | the reply the frozen corpus had **0** of | 87 B |
+| S->C 1913 / 1623 / 1937 (shop replies) | 1 row each, `yes` | the three demanded reply wires | 5612 / 14 / 10 B |
+| S->C 1727 (combination-shop use reply) | **0 rows** | this one demanded wire was never exercised in the session | — |
+
+The displaced rivals are still empty in the newer corpus (`S->C 1132 / 1570 / 754 / 1585` and
+`C->S 685 / 798 / 1793` all 0 rows), and `C->S 428` is still sent untranslated by 22 connections — blocker
+`428-1` is unchanged by any of this. Every line above is pinned as **section G of
+`tools/tests/Task14ShopPurchaseAcceptance.cs`** (G01–G09, 16 checks; the suite went 101 → **117**), so the
+census cannot quietly age.
+
+**The 87-byte frame says more than "a reply left", and the arithmetic is worth showing rather than asserting.**
+Two shipped packet classes stamp logical 656: `ShopBuyItemFail_New` writes opcode + one `int` = **6 B** total,
+and `ShopBuyItem_ACK` writes, for *n* items and `isFarmOrShuItem=false`,
+`2 + 4 + 4 + 56n + 4 + 1 + 4 + 8n + 4` = **`23 + 64n`** bytes (every term is `PacketWriter`'s documented width —
+`Write(int)` 4 B at [PacketWriter.cs:156](file:///D:/TRTH_SERVER_20261028-main/AgentServer/LocalCommons.Network/PacketWriter.cs#L156),
+`Write(long)` 8 B at [:226](file:///D:/TRTH_SERVER_20261028-main/AgentServer/LocalCommons.Network/PacketWriter.cs#L226),
+`Write(byte)` 1 B at [:102](file:///D:/TRTH_SERVER_20261028-main/AgentServer/LocalCommons.Network/PacketWriter.cs#L102),
+`Fill(20)` 20 B at [:493](file:///D:/TRTH_SERVER_20261028-main/AgentServer/LocalCommons.Network/PacketWriter.cs#L493)).
+87 is that series at **n = 1**; the `isFarmOrShuItem=true` branch is `27 + 72n` (n=1 → 99 B), and n=2 on either
+branch is 151 / 171 B. So the observed frame is the success serializer with exactly one item in the OK list,
+which is what [ShopHandle.cs:103-105](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Packet/ShopHandle.cs#L103)
+emits only when `list.All(a => a.BuySuccess)` — and it left 60 ms after the mapped purchase request.
+
+**What that does and does not license.** It is a **level-5 observation** (runtime capture of the shipped table
+translating, the handler answering, and the answer arriving on the client's own wire): the routing repair this
+report claims is now seen working on a real socket, which §12 could only predict. It is **not** level 6 or 7.
+The body was not captured (`CAPTURE-1`), so the frame's item number, price and currency effect are unknown; the
+success serializer is also reachable from `MyRoomHandle.cs:1598`, so the length alone does not name the call
+site — the 60 ms adjacency to C->S 1789 does, and only weakly. **No statement is made here that the purchase
+succeeded from the player's point of view, no currency figure and no item identity; whether the client showed
+the item belongs to the owner's own observation of that session.** §13 item 7's "steps 7–11 and 13 unmeasured"
+therefore stands in its substance (what the procedures did, and what the client rendered) even though its
+"0 rows on S->C 157" premise has been overtaken by the capture.

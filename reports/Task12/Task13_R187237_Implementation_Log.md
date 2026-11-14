@@ -1541,3 +1541,123 @@ the retained register. The two things that genuinely need the owner stay on the 
 session (`LIVE-1`, whose §12 procedures are written for 14.1 and 14.2) and the capture-preservation decision
 (task #201), because without bodies surviving a session the 69-byte purchase payload stays UNKNOWN and 14.2 cannot
 rise above level 4.
+
+## Task 14 P3 + P4 — one priority closed by refusing, one by re-addressing, and the reward data that is not ours to write
+
+**Objective.** Task 14 §6 orders the owner's tested bugs 14.1 → 14.5, so after P1 + P2 came **P3 Farm / Public
+Park** and **P4 Daily Check-in** ("*Daily Check-in still uses an older version*"), with P5 Events explicitly
+gated behind "the four issues above are resolved and tested". The sentences that decided both outcomes:
+§1 *"Do not invent missing protocol mappings"* and *"Do not replace existing systems with simplified mock
+implementations"*; §2 P4 *"Do not guess the newer reward schedule or invent reward values"* and *"If newer
+reward definitions are unavailable, implement only the verified compatible system and document the missing
+configuration rather than inventing rewards"*; §3 *"Do not report success based only on compilation"*; §4 —
+no statement executed, no schema touched, no table or column name invented.
+
+**What changed — two demand rows, one of which repaired a live system and one priority that changed nothing.**
+In `AgentServer/AgentServer.Structuring.Opcode/BroadTestMappingSet.cs`, ahead of the manifest walk, each with
+its register evidence, its displaced rival and its measurements written beside it. One lobby-systems increment
+wrote both rows — `DemandedRxPairs` 2 → 3, `DemandedTxPairs` 5 → 6 — and neither of them is a farm row:
+
+| system | demanded | displaced (measured cost) |
+|---|---|---|
+| per-item attributes (census subject, both reports) | RX `1967→1955` | RX `1793→1967` — 0 rows / 0 conns on C->S 1793 |
+| daily check-in reply (**14.4**) | TX `197→1731` | TX `2021→197` — 0 rows / 0 conns on S->C 2021 |
+| farm / public park (**14.3**) | **no row added** | — ; the farm pair was tried and the resolver threw (below) |
+
+Populations stayed **RX 470 / TX 470 kept, 165 / 164 excluded** (`tools/explain_broad_mapping_walk.js` on the
+new source: `RX kept=470 excluded=165 (dupKey=7 chain=165) demanded-seeded=3`,
+`TX kept=470 excluded=164 (dupKey=9 chain=164) demanded-seeded=6`), **0 approved pairs displaced**, and the
+owner's authorized **RX 5 + TX 3** byte-for-byte unchanged — the same net-zero arithmetic as 14.1/14.2: one
+refusal becomes a keep, the row that held the number becomes a refusal. No handler, dispatcher, packet class,
+resolver, `Opcodes` member, descriptor, gate, SQL string, configuration file or database object was modified,
+and `bin/settings.ini` was not touched. New instruments: `tools/gen_task14_3_4_census.js` (42 subjects, rivals
+derived by replaying the shipped walk rather than copied from a list),
+`reports/Task14/evidence/Task14_3_4_lobby_systems_census.tsv`, `tools/tests/Task14LobbySystemsAcceptance.cs`
+(**105 checks**, A 16 / B 14 / C 24 / D 22 / E 21 / F 8) and `tools/run_task14_3_4_acceptance.sh`, whose step
+0b re-measures the farm refusal and fails with `REFUSAL UNSUPPORTED` if the cost ever stops matching the
+report — a refusal has to be re-proved, not inherited.
+
+**P3 is a measured refusal, and the resolver says so in its own words.** The farm request is a real pair the
+manifest already carries — `eServer_FARM_REQ (1192, 1122)` — so it could have been demanded, and demanding it
+would have thrown: seeding `RX 1192→1122` into the shipped table makes `OpcodeRxResolver` raise
+`RX mapping chain detected: raw 1614 -> logical 1192 is itself a raw key`, while the shipped 470-entry set
+constructs cleanly in both directions (D07/D08/D09) — the indictment is of the pair, not of the table. Three
+systems claim the same number: 1192 is farm's raw, it is what `eServer_COMBINATION_SHOP_GET_ITEM_DETAIL_INFO_REQ`
+(1614) is *already translated into* in 22 connections, and its wanted output 1122 is itself the inbound key of
+`eServer_COMPETITION_EVENT_PLAYERCOUNT_LIST_REQ` (D14/D15/D16). Accepting the farm pair costs **two live rivals
+per direction and a shrink, 470 → 469** — the refusal in one number. So `Rx.Resolve(1192)=1192` and an
+untranslated inbound 1192 lands two lines from where it wants: `ClientConnection.cs:1175`, the combination-shop
+case, instead of the `eServer_FARM_REQ` switch at `:817`/`:829` whose sub-commands `0x16`/`0x26`/`0x2D` are all
+cased at `:833`/`:851`/`:857` — nothing but the inbound number stands between this client and `FarmHandle.Handle_EnterFarm`.
+The **park** is a different kind of gap: the R187237 CSV calls 1222 `PARK_ROOM_LIST_REQ`, on the server 1222 is
+`WEDDING_SUIT_FOR_DIVORCE_ACK`, no enum member names a park, neither park name is a manifest row and no row
+carries 1455 in either position (D20/D21/D22) — so there is **no pair to demand**, and §1 forbids inventing one.
+`SearchFarm_REQ (0x43)` has no case at all and falls to log-and-drop (D19), recorded as a second gap that a
+mapping cannot close. `Task14_3_Farm_Recovery.md` §8 is **None** and the systems are reported NOT IMPLEMENTED.
+
+**P4 needed one row, and everything else P4 asked about was already implemented.** The check-in *request* side
+was already routed (`C->S 1615`, 22 rows / 22 conns, `map=yes`, len 3 — E14); the answer left on wire **197**,
+which the client's own CSV names `GET_SERVERSETTING_INFO_CHANGED_ACK`, where its CSV names 1731
+`NEW_ATTENDANCE_GET_USER_INFO_ACK` — 22 rows / 22 conns of `map=no` ten-byte frames, i.e. result + count with
+an empty claim list (E11), and **0 rows ever on 1731** (E12). The claim path is reachable — through
+`PackedAckMap`, not a `switch` case; an earlier draft of this increment said it was dead, and check **C16 now
+pins the correction**. "Cannot claim twice for the same day" is the `PRIMARY KEY` of `usernewattendanceclaim`
+plus MySQL 1062 → `return false` → failure ack (C22); the claim row and its item grants share one transaction
+that rolls back when `usp_giveItemByDescNum` returns non-zero (C23); the reset is `DateTime.Today` with the
+month window `[first day, AddMonths(1))` and **no `TimeZone` or `UtcNow` token anywhere in
+`AttendanceHandle.cs`** (C24) — the panel resets at the *server's* local midnight, and choosing a timezone for
+the owner would have been a guess. What is genuinely missing is **owner data, not code**: the schedule file
+`AttendanceHandle.cs:83-89` reads (`bin/Logs/script/attendancerenewal/essennewattendancereward.txt`) does not
+exist in this deployment and nothing in the tree produces it, so the handler logs
+`NewAttendance schedule missing` and refuses; and the starter configuration shipped in `database/` (read as
+text, executed never) spans **2026-03-01 … 2026-10-31** with its first ten days zeroed, so today's date yields
+no group id and `groupId <= 0` returns false. That is `ATT-1` / `ATT-2`, and it is exactly the case §2 P4
+describes — implement the verified compatible system, document the missing configuration, invent nothing.
+
+**Levels, kept separate.** 14.3: **4** — source proof, the resolver's own throw, 22 D-section checks,
+regression sweep, Release rebuild. **Not 5, not 6, not 7**: farm and park remain unreachable and are recorded
+as NOT IMPLEMENTED rather than as fixed. 14.4: **4 + compiled-code + register-derived measurement**, and
+**explicitly not 5** — both rows shipped *after* the owner's 02:15:20 boot, and the register's newest row
+(`2026-11-14T19:23:11.600Z`) predates these binaries, so `C->S 1955` and `S->C 1731` are still 0 rows; **not
+6** — whether the panel renders, shows the right day, or can claim anything is the owner's to observe, and may
+legitimately answer "empty list" until `ATT-1`/`ATT-2` are supplied.
+
+**Verification of this window's own numbers.** The Release rebuild is **2026-11-15 03:43**, exit 0, 0 errors,
+123 pre-existing warnings (CS0169 55 / CS0414 24 / CS0649 21 / CS0219 9 / CS0618 6 / CS0661 4 / CS0660 4,
+counted from the full transcript), all six `bin/*.exe` at that timestamp, `tasklist` shows no server process
+and **no boot of these binaries has happened**. The delivery sweep ran to **42 runner verdicts — 37 PASS, 3
+FAIL, 2 SKIPPED, 0 unexpected reds**, with the three reds red-by-design (the two pre-Increment-25 scratch
+dry-runs and `run_increment24_validation.sh`, each quoted) and the two SKIPPED being the owner-excluded
+`run_increment22_mutation_controls.sh` and the sweep refusing to recurse into itself; all three Task 14 suites
+pass against the 03:43 binaries — **69 / 117 / 105**. Two counting mistakes of mine were found and fixed rather
+than published: the tally had been taken with `grep '^RESULT'`, which also matches a child suite's own
+`RESULT: 89 PASS / 0 FAIL` line and over-counts verdicts by one, so the published tally names the narrower
+pattern; and four rival value-side figures still read **21 rows** where the grown register now says **22**
+(C->S 810, C->S 428, S->C 971; S->C 1335 stays 3). `tools/run_increment25_validation.sh` re-rendered
+`Task13_Increment25_Validation.md` as it always does (self-deleting artifact, verdict unchanged) — reported,
+not smoothed over.
+
+**Instrument lesson.** A census that asks the walk for its default probe names measures the names, not the
+population — the same trap as the "no farm traffic at all" sentence recorded in the entry above, and why the
+generator now derives rivals by replaying the walk and pins its own input (`E01`–`E03`: `rows=4226
+connections=31 sha256=8d55d572aca4…`, with `rows ≥ 4226` and `conns ≥ 31` so a stale artifact goes red instead
+of ageing quietly). The register only grows, so every "0 rows" claim in this increment is re-measured against
+the current corpus rather than reused.
+
+**Safety.** `database/` untouched, no `INSERT`/`UPDATE`/`DELETE`/`ALTER`/migration executed or proposed, every
+table and column name read from the shipped SQL text or the owner's dump; no reward value, group id, schedule
+date or table invented. No credential or account identifier was read, computed, hashed or recorded — checks
+F05/F06 verify 0 fields carry the catch-all's `user:` marker across all 42 subjects and that every
+`csv_name_at_wire` is an opcode name or `?`, never free text; log reads were piped through the redaction
+filter. No client automated, no account entered, no server instance started, `ProtocolCaptureFullBody` left
+false and redaction left fail-closed (schema v4 unchanged). No runtime setting changed, so there is nothing to
+roll back. `tools/run_increment22_mutation_controls.sh` not run, at the owner's standing instruction.
+
+**Next executable increment.** The independent, permission-free work left is **`CAPTURE-1`** (task #201): a
+per-(direction, opcode) row budget in the dump instrument so bodies survive a session — the only change that
+can retire `BODY-1`, and therefore the only one that can move 14.2 above level 4 without an owner session.
+Task 14.5 (Events) is *next in order* but §2 gates it on the four above being "resolved **and tested**", and
+none of the four has level-6 evidence, so 14.5 starts with source investigation only. On the owner's side of
+the line: `LIVE-1` — four written procedures (§12 of each of 14.1, 14.2, 14.4 and the Lobby walk), all needing
+a boot of the 03:43 binaries; `ATT-1` / `ATT-2` — the reward schedule file and current-dated rows; `REDACT-1`;
+`T13-22`; and `INI-1`.
