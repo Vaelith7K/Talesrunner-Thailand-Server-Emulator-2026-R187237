@@ -75,6 +75,23 @@ namespace AgentServer.Structuring.Opcode
 			// deliberately not mapped: 21 connections send C->S raw 428, unnamed in the client CSV, with no
 			// manifest row whose raw is 428 (Task 14.2 blocker 428-1).
 			new KeyValuePair<ushort, ushort>(1789, 142),
+
+			// Task 14 (item attributes): the client asks and the dispatcher swallows. opcodes_seen.tsv records
+			// C->S raw 1967, named eServer_GET_USER_ITEM_ATTR_REQ by the R187237 CSV, with mapping_applied=no and
+			// pkt_len=4 in 18 of the 31 captured connections; the owner's 02:15:20 boot answers each one with
+			// "Lobby opcode 1967 ignored remain=2" (Info/20261115_021520_Agent.log, 24 times in that session).
+			// Unmapped, 1967 passes through as its own identity, and identity 1967 IS a defined logical number —
+			// eServer_ONEDAY_MISSION_GET_USER_MISSION_FINISH_COUNT_ACK (Opcodes.cs:279) — which no dispatch case
+			// handles, so the request reaches neither system. Its logical 1955 (Opcodes.cs:67) is cased at
+			// ClientConnection.cs:1132 and runs MyRoomHandle.Handle_MyroomGetUserItemAttr (MyRoomHandle.cs:1217).
+			// No TX row is needed for the answer: the handler emits logical 1697 and the walk already keeps
+			// TX 1697 -> 1675, the wire the CSV names eServer_GET_USER_ITEM_ATTR_ACK.
+			// Displaces the RX projection of eServer_ONEDAY_MISSION_GET_USER_MISSION_FINISH_COUNT_ACK
+			// (raw 1793 -> logical 1967, R187237OpcodeTable.cs:602), whose key side is empty in the 4,226
+			// retained rows — 0 connections send raw 1793 — and which projects an outbound ACK number inbound,
+			// so nothing could have used it. The daily-mission reply itself travels on the TX side
+			// (logical 1967 -> raw 1793), which this row does not touch.
+			new KeyValuePair<ushort, ushort>(1967, 1955),
 		}.AsReadOnly();
 
 		internal static readonly IReadOnlyList<KeyValuePair<ushort, ushort>> DemandedTxPairs = new List<KeyValuePair<ushort, ushort>>
@@ -120,6 +137,23 @@ namespace AgentServer.Structuring.Opcode
 			// eServer_CLIENT_WEB_PAGE_URL_REQ. Displaces TX 1585 -> 1335 (same CSV name); logical 1585 appears
 			// 0 times, so the web-page reply keeps its own request path and only loses a number it never used.
 			new KeyValuePair<ushort, ushort>(1335, 1727),
+
+			// Task 14.4 (daily check-in): the attendance answer. The request side already works — the walk keeps
+			// RX 1615 -> 273 (eServer_NEW_ATTENDANCE_GET_USER_INFO_REQ, R187237OpcodeTable.cs:542), so 22 of the 31
+			// captured connections reach AttendanceHandle.Handle_NewAttendanceGetUserInfo (AttendanceHandle.cs:25,
+			// cased at ClientConnection.cs:1810) and the handler replies. What leaves is the legacy number:
+			// opcodes_seen.tsv records every one of those answers as S->C raw 197 logical 197 mapping_applied=no
+			// pkt_len=10, in the same 22 connections, while the R187237 CSV calls wire 197
+			// eServer_GET_SERVERSETTING_INFO_CHANGED_ACK and calls 1731 the attendance ACK
+			// (R187237OpcodeTable.cs:581, logical 197 at Opcodes.cs:739). The client never sees its answer, and the
+			// owner's 02:15:20 boot records the consequence at Warning level: 21,553 lines of
+			// "RX raw=1615 logical=273 map=yes bytes=3" in six minutes — the client re-asking until the session
+			// closed.
+			// Displaces TX 2021 -> 197 (eServer_GET_SERVERSETTING_INFO_CHANGED_ACK, R187237OpcodeTable.cs:104).
+			// That pair could never have fired in this assembly: logical 2021 appears 0 times and wire 2021 0 times
+			// in the 4,226 retained rows, and ServerSettingChange.cs:10 — the only writer of logical 2021 — is
+			// constructed solely as an actor message in LBServer.cs:402-423, never sent to a connection.
+			new KeyValuePair<ushort, ushort>(197, 1731),
 		}.AsReadOnly();
 
 		static BroadTestMappingSet()

@@ -54,6 +54,7 @@ internal static class Task14ShopPurchaseAcceptance
 	private const string PackedAckSource = "AgentServer/AgentServer.Packet/PackedAckMap.cs";
 	private const string PackedSendSource = "AgentServer/AgentServer.Packet.Send/PackedEmptyAck.cs";
 	private const string Census = "reports/Task14/evidence/Task14_2_shop_wire_census.tsv";
+	private const string CensusPost = "reports/Task14/evidence/Task14_2_shop_wire_census_post_activation.tsv";
 	private const string CensusTool = "tools/gen_task14_2_shop_census.js";
 	private const string SchemaDump = "database/tr_game_db_starter_20261012/tr_game_db_starter_20261012.sql";
 
@@ -166,31 +167,48 @@ internal static class Task14ShopPurchaseAcceptance
 
 	private static List<CensusRow> _census;
 	private static Dictionary<string, string> _meta;
+	private static List<CensusRow> _censusPost;
+	private static Dictionary<string, string> _metaPost;
 
 	private static void ReadCensus()
 	{
-		_census = new List<CensusRow>();
-		_meta = new Dictionary<string, string>();
-		foreach (string line in LinesOf(Census))
+		_census = ReadCensusFile(Census);
+		_meta = ReadMetaFile(Census);
+		_censusPost = ReadCensusFile(CensusPost);
+		_metaPost = ReadMetaFile(CensusPost);
+	}
+
+	private static List<CensusRow> ReadCensusFile(string path)
+	{
+		List<CensusRow> rows = new List<CensusRow>();
+		foreach (string line in LinesOf(path))
 		{
-			if (line.StartsWith("#", StringComparison.Ordinal))
-			{
-				// Only the machine-readable provenance keys are parsed; the prose comments are for readers.
-				string body = line.TrimStart('#', ' ');
-				int colon = body.IndexOf(':');
-				if (colon <= 0) continue;
-				string key = body.Substring(0, colon).Trim();
-				if (RegexKey(key)) _meta[key] = body.Substring(colon + 1).Trim();
-				continue;
-			}
+			if (line.StartsWith("#", StringComparison.Ordinal)) continue;
 			string[] f = line.Split('\t');
 			if (f.Length < 11 || f[0] == "subject") continue;
-			_census.Add(new CensusRow
+			rows.Add(new CensusRow
 			{
 				Subject = f[0], Kind = f[1], Direction = f[2], Wire = int.Parse(f[3]), CsvName = f[4],
 				Rows = int.Parse(f[5]), Connections = int.Parse(f[6]), Mapping = f[7], Lengths = f[8]
 			});
 		}
+		return rows;
+	}
+
+	private static Dictionary<string, string> ReadMetaFile(string path)
+	{
+		Dictionary<string, string> meta = new Dictionary<string, string>();
+		foreach (string line in LinesOf(path))
+		{
+			if (!line.StartsWith("#", StringComparison.Ordinal)) continue;
+			// Only the machine-readable provenance keys are parsed; the prose comments are for readers.
+			string body = line.TrimStart('#', ' ');
+			int colon = body.IndexOf(':');
+			if (colon <= 0) continue;
+			string key = body.Substring(0, colon).Trim();
+			if (RegexKey(key)) meta[key] = body.Substring(colon + 1).Trim();
+		}
+		return meta;
 	}
 
 	private static bool RegexKey(string key)
@@ -219,6 +237,17 @@ internal static class Task14ShopPurchaseAcceptance
 		{
 		string value;
 		return _meta.TryGetValue(key, out value) ? value : "?";
+	}
+
+	private static CensusRow CensusAtPost(string direction, int wire)
+	{
+		return _censusPost.FirstOrDefault(c => c.Direction == direction && c.Wire == wire);
+	}
+
+	private static string MetaPost(string key)
+	{
+		string value;
+		return _metaPost.TryGetValue(key, out value) ? value : "?";
 	}
 
 	// ============================================ A — the demanded pairs and what each one cost
@@ -258,8 +287,9 @@ internal static class Task14ShopPurchaseAcceptance
 			"A11 displaced rival out of TX: " + WebPageReqName + " logical " + Row(WebPageReqName).Logical + " is not a key — a request number is");
 		Console.WriteLine("     never emitted by the server, so its TX pair was dead weight; the traffic check is E07 and the request keeps its RX pair.");
 
-		Check(drx.Count == 2 && dtx.Count == 5,
-			"A12 exactly two RX and five TX demands: the 14.1 bag pair plus this increment's five (got " + drx.Count + "/" + dtx.Count + ")");
+		Check(drx.Count == 3 && dtx.Count == 6,
+			"A12 three RX and six TX demands: the 14.1 bag pair, this increment's five, and the two pairs a later "
+				+ "increment added from the owner's live session (got " + drx.Count + "/" + dtx.Count + ")");
 		Check(!drx.Any(p => Has(rx, p.Value, p.Key)) && !dtx.Any(p => Has(tx, p.Value, p.Key)),
 			"A13 no demand was inverted — each keeps the direction the manifest gives it");
 
@@ -598,6 +628,70 @@ internal static class Task14ShopPurchaseAcceptance
 		Console.WriteLine("     redaction change to a handler every shared system uses, and it does not belong inside a shop-routing increment.");
 	}
 
+	// ============ G — the same demands judged against the register as it stands after the owner's session
+
+	private static void SectionG()
+	{
+		Console.WriteLine("--- G: the post-activation census — did the routed traffic actually appear?");
+		int frozenRows = int.Parse(Meta("input_rows"));
+		int liveRows = int.Parse(MetaPost("input_rows"));
+		int liveConns = int.Parse(MetaPost("input_connections"));
+		Check(liveRows > frozenRows && liveConns > int.Parse(Meta("input_connections"))
+			&& MetaPost("input_sha256") != Meta("input_sha256"),
+			"G01 the live census measures a strictly newer corpus than the frozen one: rows " + frozenRows + " -> "
+				+ liveRows + ", connections " + Meta("input_connections") + " -> " + liveConns
+				+ " (so section G is a second measurement, not a restatement of section E)");
+
+		CensusRow buyLive = CensusAtPost("C->S", 1789);
+		Check(buyLive != null && buyLive.Lengths == "71" && buyLive.Mapping == "no|yes",
+			"G02 the purchase request is now seen MAPPED in the same corpus: C->S 1789 carries "
+				+ Traffic(buyLive) + " — 'no' is the pre-activation capture section E describes, 'yes' is a frame the"
+				+ " shipped table translated after the demand shipped");
+
+		foreach (KeyValuePair<int, string> wire in new[] {
+			new KeyValuePair<int, string>(1913, "5612"), new KeyValuePair<int, string>(1623, "14"),
+			new KeyValuePair<int, string>(1937, "10") })
+		{
+			CensusRow reply = CensusAtPost("S->C", wire.Key);
+			Check(reply != null && reply.Mapping == "yes" && reply.Lengths == wire.Value,
+				"G03 a shop reply actually left on the client's own wire " + wire.Key + " with the expected length: "
+					+ Traffic(reply));
+		}
+
+		CensusRow bagReply = CensusAtPost("S->C", 1438);
+		Check(bagReply != null && bagReply.Mapping == "yes" && bagReply.Lengths == "1129",
+			"G04 the 14.1 bag reply left on 1438 live, the same length section E measured on the wrong wire: "
+				+ Traffic(bagReply));
+
+		CensusRow comboUseReply = CensusAtPost("S->C", 1727);
+		Check(comboUseReply != null && comboUseReply.Rows == 0,
+			"G05 the combination-shop-use reply is the one demanded wire this session did not exercise, and G says so"
+				+ " instead of claiming it: S->C 1727 carries " + Traffic(comboUseReply));
+
+		foreach (int rival in new[] { 1132, 1570, 754, 1585 })
+		{
+			CensusRow r = CensusAtPost("S->C", rival);
+			Check(r != null && r.Rows == 0,
+				"G06 the TX rival the demand displaced is still empty in the live corpus: S->C " + rival + " " + Traffic(r));
+		}
+		foreach (int rival in new[] { 685, 798, 1793 })
+		{
+			CensusRow r = CensusAtPost("C->S", rival);
+			Check(r != null && r.Rows == 0,
+				"G07 the RX rival the demand displaced is still empty in the live corpus: C->S " + rival + " " + Traffic(r));
+		}
+
+		CensusRow number428 = CensusAtPost("C->S", 428);
+		Check(number428 != null && number428.Rows >= 21 && number428.Mapping == "no",
+			"G08 blocker 428-1 is unchanged by any of this: 428 is still sent untranslated and unnamed, " + Traffic(number428));
+
+		int fieldsPost = _censusPost.Sum(c => new[] { c.Subject, c.Kind, c.Direction, c.CsvName, c.Mapping, c.Lengths }
+			.Count(f => f.Contains("user:")));
+		Check(fieldsPost == 0,
+			"G09 the live census carries no account identifier: " + fieldsPost + " field(s) contain the catch-all's"
+				+ " \"user:\" marker across " + _censusPost.Count + " subjects");
+	}
+
 	private static void Main(string[] args)
 	{
 		AuthorizationArgs.Parse(args);
@@ -623,6 +717,15 @@ internal static class Task14ShopPurchaseAcceptance
 			Environment.Exit(2);
 			return;
 		}
+		if (!File.Exists(Path.Combine(_repoRoot, CensusPost)))
+		{
+			// Section G is the only part of this suite that measures the routed traffic, so a missing live
+			// census must stop the run rather than let G pass on absent data.
+			Console.WriteLine("FATAL: " + CensusPost + " is missing; section G has nothing to measure.");
+			Console.WriteLine("       regenerate with: node " + CensusTool + " bin/Logs/Agent/opcodes_seen.tsv " + CensusPost);
+			Environment.Exit(2);
+			return;
+		}
 		try
 		{
 			ReadCensus();
@@ -632,6 +735,7 @@ internal static class Task14ShopPurchaseAcceptance
 			SectionD();
 			SectionE();
 			SectionF();
+			SectionG();
 		}
 		catch (Exception ex)
 		{

@@ -23,6 +23,8 @@
 // Usage: node tools/explain_broad_mapping_walk.js                      (the bag-path pairs)
 //        node tools/explain_broad_mapping_walk.js eServer_SHOP_REQ ...  (any manifest names)
 //        node tools/explain_broad_mapping_walk.js --displaced           (what the demand seeding cost)
+//        node tools/explain_broad_mapping_walk.js --candidate RX:1192:1122,TX:1122:1192
+//                       (what a pair that is NOT YET demanded would cost, before anything is written into the table)
 const fs = require('fs');
 const path = require('path');
 
@@ -75,11 +77,14 @@ assertManifestRows(demandTx, false, 'DemandedTxPairs');
 // The same walk the C# runs: authorized pairs first, then the pairs the client is captured demanding,
 // then the manifest in declaration order, keeping a row only when neither its key nor its value
 // collides with what is already kept.
-function build(rx, withDemands) {
+function build(rx, withDemands, extra) {
   const kept = new Map(), outputs = new Set();
   const seed = (arr) => { for (const [k, v] of arr) { if (kept.has(k) || outputs.has(k) || kept.has(v)) continue; kept.set(k, v); outputs.add(v); } };
   seed(rx ? appRx : appTx);
   if (withDemands !== false) seed(rx ? demandRx : demandTx);
+  // A candidate pair seeds exactly like a demand does, because that is what it is asking to become: the
+  // question this mode answers is what the walk would look like after the shipped table gained it.
+  if (extra && extra.length) seed(extra);
   const authInputs = new Set(kept.keys());
   const drops = new Map(), reasons = [];
   for (const e of all) {
@@ -138,6 +143,51 @@ function report() {
 		return;
 	}
 
+	const candArg = process.argv.map((a, i) => (a === '--candidate' || a === '--candidates') ? process.argv[i + 1] : null)
+		.filter(Boolean).join(',').split(',').map(s => s.trim()).filter(Boolean);
+	if (candArg.length) {
+		// Measure a pair that is NOT in the shipped table yet, exactly the way --displaced measured the
+		// nine that are: replay the walk with the candidate seeded, then report only the manifest rows
+		// whose kept-state differs. Populations are printed on both sides so a "cost of zero" cannot be
+		// read as a free win when it is really the candidate being refused.
+		const byKey = new Map();
+		for (const spec of candArg) {
+			const m = /^(RX|TX):(\d+):(\d+)$/i.exec(spec);
+			if (!m) { console.log(`CANDIDATE ${spec}: MALFORMED (expected RX:key:value or TX:key:value)`); continue; }
+			const dir = m[1].toUpperCase();
+			const key = Number(m[2]), val = Number(m[3]);
+			const row = all.find(e => dir === 'RX' ? (e.raw === key && e.logical === val) : (e.logical === key && e.raw === val));
+			if (!row) { console.log(`CANDIDATE ${dir} ${key}->${val}: NOT A MANIFEST ROW in the ${dir} orientation — refused, nothing measured`); continue; }
+			byKey.set(dir, Object.assign(byKey.get(dir) || { pairs: [], rows: [] }, {}));
+			byKey.get(dir).pairs.push([key, val]);
+			byKey.get(dir).rows.push(row.name);
+		}
+		for (const [dir, c] of byKey) {
+			const base = dir === 'RX' ? rx : tx;
+			const after = build(dir === 'RX', true, c.pairs);
+			const kv = e => [dir === 'RX' ? e.raw : e.logical, dir === 'RX' ? e.logical : e.raw];
+			const numbers = new Set();
+			for (const [k, v] of c.pairs) { numbers.add(k); numbers.add(v); }
+			const touched = after.nonIdentity.filter(e => {
+				const [k, v] = kv(e);
+				return (numbers.has(k) || numbers.has(v)) && !(numbers.has(k) && numbers.has(v))
+					&& base.kept.has(k) !== after.kept.has(k);
+			});
+			console.log(`CANDIDATE ${dir} ${c.pairs.map(p => p[0] + '->' + p[1]).join(', ')} (${c.rows.join(', ')})`);
+			for (const [k, v] of c.pairs) {
+				console.log(`  today : ${dir} ${k} ${base.kept.has(k) ? 'already kept->' + base.kept.get(k) : (base.drops.get(k) ? 'DROPPED(' + base.drops.get(k) + ')' : 'no-row')} (would emit ${v})`);
+				console.log(`  seeded: ${dir} ${k} ${after.kept.has(k) ? 'kept->' + after.kept.get(k) : (after.drops.get(k) ? 'STILL DROPPED(' + after.drops.get(k) + ')' : 'no-row')}`);
+			}
+			console.log(`  populations kept=${base.kept.size}->${after.kept.size} excluded=${base.excluded}->${after.excluded} (dupKey=${after.dup} chain=${after.chain})`);
+			console.log(`  cost: ${touched.length} manifest row(s) change kept-state`);
+			for (const e of touched) {
+				const [k, v] = kv(e);
+				console.log(`    ${base.kept.has(k) ? 'LOST ' : 'GAINED'}${dir} ${e.name}(${k}->${v}${base.kept.has(k) ? ' now ' + (after.drops.get(k) || 'dropped') : ''})`);
+			}
+		}
+		return;
+	}
+
 	const probe = process.argv.slice(2).filter(a => !a.startsWith('--'));
 	const names = probe.length ? probe : ['eServer_GET_AVATAR_ITEMS_REQ', 'eServer_GET_AVATAR_ITEMS_ACK',
 		'eServer_GET_ACTIVE_FUNC_ITEM_REQ', 'eServer_GET_ACTIVE_FUNC_ITEM_ACK', 'eServer_GET_AVATAR_ITEM_LIST_REQ',
@@ -159,4 +209,5 @@ module.exports = {
 	rxKept: rx.kept, txKept: tx.kept,
 	rxExcluded: rx.excluded, txExcluded: tx.excluded,
 	rxDrops: rx.drops, txDrops: tx.drops,
+	build,
 };

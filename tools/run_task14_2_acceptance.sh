@@ -10,10 +10,12 @@
 # rather than copied into the test.
 #
 # The second claim is about traffic, and traffic is measurement, not source. That is the census
-# (reports/Task14/evidence/Task14_2_shop_wire_census.tsv), which sections D and E read as data. Step 0
-# therefore re-runs the generator and demands a byte-identical file, the way Increment 13 and Task 14.1
-# proved their registers are instruments rather than transcriptions. A demand comment that no longer
-# matches its own measurements fails here instead of aging quietly.
+# (reports/Task14/evidence/Task14_2_shop_wire_census.tsv for the corpus that justified the demands, frozen,
+# and ..._post_activation.tsv for the register as it stands now), which sections D, E and G read as data.
+# Step 0 therefore re-runs the generator and demands a byte-identical live file, the way Increment 13 and
+# Task 14.1 proved their registers are instruments rather than transcriptions, and step 0b demands that the
+# frozen one still names the corpus it was measured from. A demand comment that no longer matches its own
+# measurements fails here instead of aging quietly.
 #
 # Sections C and F read the code that only runs inside a live connection as TEXT (ClientConnection,
 # ShopHandle, LobbyUnhandledHandle) and the shipped starter schema's procedure signature as text, because
@@ -29,7 +31,8 @@ cd "$(dirname "$0")/.."
 CSC="/c/Program Files (x86)/Microsoft Visual Studio/18/BuildTools/MSBuild/Current/Bin/Roslyn/csc.exe"
 OUT="${TEMP:-/tmp}/task14_2_acceptance.exe"
 REGEN="${TEMP:-/tmp}/task14_2_census_reproduced.tsv"
-ARTIFACT="reports/Task14/evidence/Task14_2_shop_wire_census.tsv"
+ARTIFACT="reports/Task14/evidence/Task14_2_shop_wire_census_post_activation.tsv"
+PRE_ARTIFACT="reports/Task14/evidence/Task14_2_shop_wire_census.tsv"
 REGISTER="bin/Logs/Agent/opcodes_seen.tsv"
 
 if [ ! -x "$CSC" ]; then
@@ -38,7 +41,7 @@ if [ ! -x "$CSC" ]; then
   exit 127
 fi
 
-echo "=== step 0: the shop-wire census must regenerate byte-identically from the retained register"
+echo "=== step 0: the post-activation census must regenerate byte-identically from the retained register"
 if [ -f "$REGISTER" ]; then
   node tools/gen_task14_2_shop_census.js "$REGISTER" "$REGEN" >/dev/null
   if cmp -s "$REGEN" "$ARTIFACT"; then
@@ -53,6 +56,24 @@ if [ -f "$REGISTER" ]; then
   fi
 else
   echo "SKIP: $REGISTER is not in the tree; the census in $ARTIFACT is judged as shipped"
+fi
+
+# The corpus that justified the seven demands is a second, frozen artifact. It cannot be regenerated from
+# today's register — the register only grows — so its identity is pinned by the header the generator
+# stamped when it was made. Re-rendering it in place would quietly rewrite the evidence the demand
+# comments cite, which is exactly what this block refuses to allow.
+echo
+echo "=== step 0b: the pre-activation census must still describe the corpus it was generated from"
+pre_rows=$(grep -m1 '^# input_rows:' "$PRE_ARTIFACT" | tr -dc '0-9')
+pre_conns=$(grep -m1 '^# input_connections:' "$PRE_ARTIFACT" | tr -dc '0-9')
+pre_sha=$(grep -m1 '^# input_sha256:' "$PRE_ARTIFACT" | cut -d' ' -f3)
+if [ "$pre_rows" = "4031" ] && [ "$pre_conns" = "29" ] && [ "$pre_sha" = "f866aaa7573a64e347b029f5fced7fe7484f2846f50836da96863ec38a1a1d57" ]; then
+  echo "frozen: $PRE_ARTIFACT still pins rows=4031 connections=29 sha256=${pre_sha:0:12}..."
+else
+  echo "PRESERVATION VIOLATION: $PRE_ARTIFACT no longer pins the corpus the demand comments cite."
+  echo "expected rows=4031 connections=29 sha256=f866aaa7...; got rows=$pre_rows connections=$pre_conns sha256=${pre_sha:0:12}..."
+  echo "It was re-rendered from a newer register. Restore it: git show HEAD:$PRE_ARTIFACT"
+  exit 1
 fi
 
 echo
