@@ -77,17 +77,17 @@ assertManifestRows(demandTx, false, 'DemandedTxPairs');
 // The same walk the C# runs: authorized pairs first, then the pairs the client is captured demanding,
 // then the manifest in declaration order, keeping a row only when neither its key nor its value
 // collides with what is already kept.
-function build(rx, withDemands, extra) {
+function walkWith(rx, entries, app, dem, extra) {
   const kept = new Map(), outputs = new Set();
   const seed = (arr) => { for (const [k, v] of arr) { if (kept.has(k) || outputs.has(k) || kept.has(v)) continue; kept.set(k, v); outputs.add(v); } };
-  seed(rx ? appRx : appTx);
-  if (withDemands !== false) seed(rx ? demandRx : demandTx);
+  seed(app);
+  if (dem !== false) seed(dem);
   // A candidate pair seeds exactly like a demand does, because that is what it is asking to become: the
   // question this mode answers is what the walk would look like after the shipped table gained it.
   if (extra && extra.length) seed(extra);
   const authInputs = new Set(kept.keys());
   const drops = new Map(), reasons = [];
-  for (const e of all) {
+  for (const e of entries) {
     if (e.raw === e.logical) continue;
     const key = rx ? e.raw : e.logical;
     const val = rx ? e.logical : e.raw;
@@ -104,8 +104,14 @@ function build(rx, withDemands, extra) {
   }
   let dup = 0, chain = 0, counted = 0;
   for (const r of reasons) { if (r.reason === 'duplicate-key') dup++; else chain++; if (r.counted) counted++; }
-  const nonIdentity = all.filter(e => e.raw !== e.logical);
+  const nonIdentity = entries.filter(e => e.raw !== e.logical);
   return { kept, drops, reasons, excluded: counted, dup, chain, nonIdentity };
+}
+
+// entries/app/dem are the shipped populations by default; a caller that wants to ask what the table would look
+// like after a source change passes patched copies, so the rules themselves stay in one place.
+function build(rx, withDemands, extra) {
+  return walkWith(rx, all, rx ? appRx : appTx, withDemands === false ? false : (rx ? demandRx : demandTx), extra);
 }
 
 const rx = build(true), tx = build(false);
@@ -209,5 +215,5 @@ module.exports = {
 	rxKept: rx.kept, txKept: tx.kept,
 	rxExcluded: rx.excluded, txExcluded: tx.excluded,
 	rxDrops: rx.drops, txDrops: tx.drops,
-	build,
+	build, walkWith,
 };

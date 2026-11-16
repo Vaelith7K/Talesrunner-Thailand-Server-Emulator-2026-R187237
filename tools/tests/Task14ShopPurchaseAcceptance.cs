@@ -287,9 +287,10 @@ internal static class Task14ShopPurchaseAcceptance
 			"A11 displaced rival out of TX: " + WebPageReqName + " logical " + Row(WebPageReqName).Logical + " is not a key — a request number is");
 		Console.WriteLine("     never emitted by the server, so its TX pair was dead weight; the traffic check is E07 and the request keeps its RX pair.");
 
-		Check(drx.Count == 3 && dtx.Count == 6,
-			"A12 three RX and six TX demands: the 14.1 bag pair, this increment's five, and the two pairs a later "
-				+ "increment added from the owner's live session (got " + drx.Count + "/" + dtx.Count + ")");
+		Check(drx.Count == 3 && dtx.Count == 7,
+			"A12 three RX and seven TX demands: the 14.1 bag pair, this increment's five, the two pairs a later "
+				+ "increment added from the owner's live session, and the 14.1 wardrobe answer (logical 1408 -> wire 716) (got "
+				+ drx.Count + "/" + dtx.Count + ")");
 		Check(!drx.Any(p => Has(rx, p.Value, p.Key)) && !dtx.Any(p => Has(tx, p.Value, p.Key)),
 			"A13 no demand was inverted — each keeps the direction the manifest gives it");
 

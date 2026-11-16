@@ -303,7 +303,7 @@ internal static class Task14LobbySystemsAcceptance
 		Check(R187237OpcodeTable.ApprovedRxEntries.Count == 5 && R187237OpcodeTable.ApprovedTxEntries.Count == 3,
 			"A12 the authorized record is still five RX and three TX pairs (got " + R187237OpcodeTable.ApprovedRxEntries.Count
 			+ "/" + R187237OpcodeTable.ApprovedTxEntries.Count + ")");
-		Check(drx.Count == 3 && dtx.Count == 6, "A13 three RX and six TX demands are seeded (got " + drx.Count + "/" + dtx.Count + ")");
+		Check(drx.Count == 3 && dtx.Count == 7, "A13 three RX and seven TX demands are seeded (got " + drx.Count + "/" + dtx.Count + ")");
 
 		// Net-zero is the whole argument for taking a number early: one pair gained, one lost, never a shrink.
 		Check(BroadTestMappingSet.RxEntries.Count == 470 && BroadTestMappingSet.TxEntries.Count == 470,
@@ -789,7 +789,10 @@ internal static class Task14LobbySystemsAcceptance
 		int demandRows = Source(BroadSource).Replace("\r\n", "\n").Split('\n')
 			.Count(l => !l.TrimStart().StartsWith("//", StringComparison.Ordinal)
 				&& System.Text.RegularExpressions.Regex.IsMatch(l, @"new KeyValuePair<ushort, ushort>\(\s*\d+\s*,\s*\d+\s*\)"));
-		Check(demandRows == 9, "F07 " + BroadSource + " declares nine literal demand rows (3 RX + 6 TX) and no more (" + demandRows + ")");
+		// Re-pinned at the Task 14 live-findings delivery: the shipped table carries a 7th TX demand
+		// (logical 1408 -> wire 716, eServer_ITEM_ONOFF_ACK, reports/Task14/Task14_Live_Findings_Stabilization.md
+		// §5). The point of the count is "and no more", so it moves only when a demand is actually shipped.
+		Check(demandRows == 10, "F07 " + BroadSource + " declares ten literal demand rows (3 RX + 7 TX) and no more (" + demandRows + ")");
 
 		if (File.Exists(Path.Combine(_repoRoot, Register)))
 		{

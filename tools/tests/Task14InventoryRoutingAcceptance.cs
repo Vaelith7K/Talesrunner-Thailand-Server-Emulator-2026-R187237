@@ -307,6 +307,17 @@ internal static class Task14InventoryRoutingAcceptance
 		{
 			Check(Has(tx, p.Key, p.Value), "A11 the owner's approved TX " + p.Key + "->" + p.Value + " is still in the broad table");
 		}
+
+		// Task 14.6: the answer half of the same conversation. The request already arrives (RX 118 -> 1956) and
+		// ItemOnOff replies (MyRoomHandle.cs:2119), but the capture shows the answer leaving unmapped on the legacy
+		// number: 6 register rows and 12 dump frames of S->C raw 1408 logical 1408 mapping_applied=no, and 0 on wire
+		// 716 — the number the R187237 CSV names eServer_ITEM_ONOFF_ACK (csv/trgame_unpacked_opcode.csv:711).
+		Check(Has(tx, 1408, 716),
+			"A12 the broad TX table emits the wardrobe answer as logical 1408 -> raw 716, the wire the client names for it");
+		Check(!HasKey(tx, 716),
+			"A13 the displaced rival is out of TX: logical 716, eServer_GET_SERVER_TIME_REQ's number, is not a key — 0 S->C rows and 0 S->C frames carry it");
+		Check(Has(rx, 118, 1956),
+			"A14 the request side is untouched: raw 118 -> logical 1956 still arrives at Handle_ItemOnOff");
 	}
 
 	// ============================================ B — the shipped resolvers, with the chain guard intact

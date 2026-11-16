@@ -154,6 +154,22 @@ namespace AgentServer.Structuring.Opcode
 			// in the 4,226 retained rows, and ServerSettingChange.cs:10 — the only writer of logical 2021 — is
 			// constructed solely as an actor message in LBServer.cs:402-423, never sent to a connection.
 			new KeyValuePair<ushort, ushort>(197, 1731),
+
+			// Task 14.1 (equip/unequip answer): the request side already works — the walk keeps RX 118 -> 1956, so
+			// MyRoomHandle.Handle_ItemOnOff (MyRoomHandle.cs:1283) runs and ItemOnOff sends its answer
+			// (MyRoomHandle.cs:2119). What leaves is the legacy number. The 4,804-row register holds 6 rows and the
+			// 106,196-frame dump 12 frames of S->C raw 1408 logical 1408 mapping_applied=no pkt_len=19, and 0 of
+			// either on wire 716. The R187237 CSV names wire 716 eServer_ITEM_ONOFF_ACK (csv/trgame_unpacked_opcode.csv:711,
+			// manifest row R187237OpcodeTable.cs:267, logical 1408 at Opcodes.cs:52) and names the number actually on
+			// the wire, 1408, something else entirely (csv/trgame_unpacked_opcode.csv:1399,
+			// eServer_RAINBOWLEAGUE_DISPOSITION_REWARD_FAILED_ACK). So the client is handed a number it does not
+			// associate with the wardrobe answer, which is the reply half of the owner's "unequipped gear reappears".
+			// Displaces TX 716 -> 217 (eServer_GET_SERVER_TIME_REQ, R187237OpcodeTable.cs:114).
+			// That pair could never have fired: logical 716 appears 0 times in S->C register rows and 0 times in S->C
+			// dump frames, and 217 appears 0 times as an outbound wire number in either corpus (its 28 rows are all
+			// C->S — the request side, a different map, untouched by this set). One-for-one: the TX walk still keeps
+			// 470 pairs and excludes 164.
+			new KeyValuePair<ushort, ushort>(1408, 716),
 		}.AsReadOnly();
 
 		static BroadTestMappingSet()
