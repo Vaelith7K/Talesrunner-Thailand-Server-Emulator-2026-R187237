@@ -1661,3 +1661,96 @@ none of the four has level-6 evidence, so 14.5 starts with source investigation 
 the line: `LIVE-1` — four written procedures (§12 of each of 14.1, 14.2, 14.4 and the Lobby walk), all needing
 a boot of the 03:43 binaries; `ATT-1` / `ATT-2` — the reward schedule file and current-dated rows; `REDACT-1`;
 `T13-22`; and `INI-1`.
+
+## Task 14.6 — live-findings stabilization, wardrobe reply routing, and Shu diagnosis (2026-11-15–16)
+
+**Objective and governing instruction.** Reconcile the owner's live findings with the retained source and
+captures, repair only evidence-backed independent defects, and investigate Shu without bypassing collisions.
+This increment follows the 2026-11-15 *FULL LEGACY SYSTEM RECOVERY* document (`b0f36895261f0bbb`), whose
+section numbers differ from the 2026-11-14 instruction (`ab98c45b1d6e7dc9`). The older entries above remain
+historical records, not descriptions of today's deployment. Task 14.5 Events remains **NOT STARTED — BLOCKED**;
+a Shu routing decision alone cannot satisfy all prerequisites or substitute for testing.
+
+**Production change — commit `5a8bc0d`.** `BroadTestMappingSet.DemandedTxPairs` gains exactly one existing manifest pair:
+logical **1408 → client wire 716**, `eServer_ITEM_ONOFF_ACK`. Six register rows and twelve retained frames
+show the reply leaving untranslated on 1408; none arrived on the client-named wire 716. The demand displaces
+`TX 716→217` (`eServer_GET_SERVER_TIME_REQ`), whose outbound logical and wire sides have zero observations
+in the measured register/dump. That is a measured absence, not proof that the rival can never be used.
+The table remains **RX 470 / TX 470**, exclusions **165 / 164**; demands move from RX 3 / TX 6 to **RX 3 / TX 7**.
+The owner's authorization record stays **RX 5 / TX 3**, and the request side `RX 118→1956` is unchanged.
+No handler, serializer, opcode constant, database procedure, or runtime setting changes in this increment.
+
+**Instrument and measurements.** `tools/gen_task14_live_findings_census.js` adds a separate 158-row evidence
+snapshot, `reports/Task14/evidence/Task14_live_findings_census.tsv` (`a886173f7cd1`), over **4,804 register rows /
+34 connections / 106,196 retained frames**. Demand rows come from the shipped walk rather than a copied list;
+TX lookups use the raw wire side of the register. `tools/explain_broad_mapping_walk.js` exposes `walkWith()`
+for source-change mirrors without changing the production resolver. The register is first-seen, not a traffic
+counter: its newest tuple is not the end of the session. Of the retained frames, 43 are body-less truncated
+login/handshake rows; the other 106,153 contain complete bodies.
+
+- **A1 shop enforcement:** 55 replies comprise **50 successes and 5 refusals** — 3 reason 37 on sell number
+  40644, 2 reason 4 on 40673/40674. Of the 55 requests, 54 have shopKind 4020 and one has 4012 (sell number 0);
+  the latter is not evidence about the renewal-shop limit. The handler remaps the item identifier for 4020,
+  not the shop kind itself. Enforcement runs; missing live limit rows remain **LIKELY**, not proved by
+  the starter dump (`SHOP-LIMIT-1`). The earlier draft's 52-success count incorrectly included two refusals.
+- **A2 counter:** 53 buy-count replies carry the same zero payload. The serializer discards loaded counts;
+  the R187237 record layout is unknown, so no layout was invented (`SHOP-LIMIT-2`).
+- **B1 unequip / C2 repair:** the stored text writes `tblAvatarUser` only while inventory reads that table
+  and `tblAvatarUserCharacter`. The scope mismatch is confirmed in source; per-item table provenance is not
+  present on the wire. A repair needs an evidence-backed database proposal and owner approval (`DB-1`).
+- **B2 reply routing:** repaired by the single demand above, without claiming that persistence is fixed.
+- **C1 unusable equipment:** all 24 measured `usp_item_On` failures temporally match item 58018; the branch
+  predicts 28 requests minus 4 first-per-connection swallows = 24 failures. The other three toggled items
+  have no matched failures. Two decoded item grants have future expiry, which does not disprove the owner's
+  report for other items or establish what the UI drew.
+- **F1 check-in:** the two retained pre-repair sessions asked 22,377 and 21,553 times on 1615, answered on 197.
+  The three sessions on the 03:43 build each asked once and received one mapped answer on 1731. The retry
+  storm is absent in those later sessions; reward correctness and client rendering remain unverified, with
+  `ATT-1`/`ATT-2` still open. The missing-schedule refusal is observed in the retained error log.
+
+**Shu result.** Both manifest projections exist but are excluded. Three register connections carry inbound
+1979 untranslated; thirty carry outbound 850 untranslated. Only two inbound bodies survive (inner 15 on one
+connection); they are followed by channel-info answers, not Shu answers. Renumbering the channel-info logical
+1979 to a free internal value 1961 in the mirror yields **471 / 471** kept pairs with Shu retained and no new
+demand; control 815 exposes a collision. **Not applied.** Thirteen inbound inner cases, eighteen serializers,
+twenty-five stored procedures and fourteen tables were inspected as source/text. The fourteen criteria remain
+5 UNKNOWN / 4 BLOCKED / 1 FAIL / 2 limited PASS / 1 SOURCE-ONLY / 1 CONFIRMED-as-not-satisfied. Three existing
+fake-success sites and write-on-login behavior remain documented hazards. No Shu-specific behavior suite or
+live verification exists; Shu is **BLOCKED — Owner Decision**, not recovered.
+
+**Tests and build.** The historical 2026-11-15 22:45 sweep records **42 runners: 35 PASS / 5 FAIL / 2 SKIPPED**.
+Three failures protect dormant/pre-Increment-25 evidence; two are the shop/lobby step-0 corpus guards, because
+their pinned 4,226-row evidence differs from the 4,804-row register. Those guards remain red; old evidence is
+not re-pinned to obtain green. Inventory passes **72 checks** end to end; the direct compiled-source shop and
+lobby suites pass **117 / 105**, separately from their failing full runners. Three existing demand-count
+assertions change and three inventory assertions are added (pair present, rival absent, request unchanged).
+`run_increment22_mutation_controls.sh` is **SKIPPED at the owner's standing instruction**, never re-run for
+this delivery. The historical Release build log records **0 errors / 123 warnings**, AgentServer output at
+2026-11-15 **22:18:55 Thailand**. The new B2 pair stops at §11 **rung 4**, not 5 or 6; the older 03:43 boots do
+not verify a pair they did not contain. Nothing is claimed Live Client Verified. The 2026-11-16 delivery
+recheck reproduced **72 / 117 / 105 PASS**, with logs under `%TEMP%/task14_6_delivery_tIBpaI/`; the census
+regenerated there matches after ignoring only `generated=`. Its preserved SHA-256 is
+`a886173f7cd1eaaa3dd3e252c8ebc644167781e6597c89054f786689700d3f4d`.
+
+**Citation retraction.** Stabilization §1 items 5–6 withdraw this increment's first citation correction:
+three older citations were valid in the 2026-11-14 task, but were incorrectly checked against the differently
+numbered 2026-11-15 task. Both instructions are now identified by date and digest. The earlier committed
+recovery reports were not rewritten. The progress document also distinguishes compiled defaults
+(`ProtocolCaptureFullBody=false`) from the deployed override (`true`); this increment did not enable it.
+
+**Delivery and safety.** Production/tools/tests and reports/new evidence are separate commits, with no push.
+The sweep-regenerated `reports/Task12/Task13/Task13_Increment25_Validation.md` differs only in its tree/status
+provenance and is left unstaged rather than rewriting earlier evidence. Pre-existing untracked Task12 reports,
+`csv/R187506/`, and `md/` remain excluded, as do binaries, raw captures, settings and database files. The starter
+SQL was read as text only; no database connection or mutating statement was executed. No client was automated,
+no account entered, no server started, and no redaction or capture setting changed. The delivery review finds
+three `trailing whitespace` diagnostics: generator line 17 and generated census lines 119–120. They are
+reported, not hand-edited out of the evidence. Git also warns on four C# files: `LF will be replaced by CRLF
+the next time Git touches it`; no mass conversion was performed. Thus `git diff --check` is not claimed clean.
+All 77 checked absolute report links resolve within their target files; a heuristic scan of the ten
+production/test/report/evidence candidates found no account markers, private keys, or credential assignments.
+
+**Next executable increment.** `CAPTURE-1` (#201) remains independent instrumentation work; the separate
+corpus-refresh task must preserve the pinned historical artifacts. `LIVE-1`, `SHOP-LIMIT-1/2`, `DB-1`, `SHU-1`,
+`ATT-1/2`, `REDACT-1`, and `INI-1` retain their owner/data gates. Events does not begin while those required
+system prerequisites remain unresolved or untested.
