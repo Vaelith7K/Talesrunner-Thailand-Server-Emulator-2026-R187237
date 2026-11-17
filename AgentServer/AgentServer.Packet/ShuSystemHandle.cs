@@ -34,6 +34,10 @@ namespace AgentServer.Packet
 			reader.Offset += 8;
 			reader.ReadLEInt32();
 			int num = reader.ReadLEInt32();
+			if (num < 0 || num > reader.Remaining / 4)
+			{
+				return;
+			}
 			string text = string.Empty;
 			for (int i = 0; i < num; i++)
 			{
@@ -51,6 +55,11 @@ namespace AgentServer.Packet
 			long num = reader.ReadLEInt64();
 			int eggItemNum = reader.ReadLEInt32();
 			int num2 = reader.ReadLEInt32();
+			// Reject impossible counts to avoid zeroed-read loops.
+			if (num2 < 0 || num2 > reader.Remaining / 8)
+			{
+				return;
+			}
 			string text = string.Empty;
 			string text2 = string.Empty;
 			for (int i = 0; i < num2; i++)
@@ -60,8 +69,10 @@ namespace AgentServer.Packet
 				text += $"{num3},";
 				text2 += $"{num4},";
 			}
-			Shu_Hatch(currentAccount, num, eggItemNum, text, text2, out var infos);
-			Client.SendAsync(new Shu_HatchOK(num, eggItemNum, infos, last));
+			if (Shu_Hatch(currentAccount, num, eggItemNum, text, text2, out var infos))
+			{
+				Client.SendAsync(new Shu_HatchOK(num, eggItemNum, infos, last));
+			}
 		}
 
 		public static void Handle_Shu_ChangeCurrentShu(ClientConnection Client, PacketReader reader, byte last)
@@ -72,16 +83,18 @@ namespace AgentServer.Packet
 			// Match TEST123/official: only CHANGE_CURRENT ACK — never push an unsolicited
 			// character list here. A state=0 list on unequip left the client stuck on
 			// loading (lodingefimg) when openShuRoomUI ran again.
-			ChangeCurrentShu(currentAccount, num, out var beforeCharacterItemID, out var infos);
+			if (!ChangeCurrentShu(currentAccount, num, out var beforeCharacterItemID, out var infos))
+			{
+				// No confirmation row must not produce a success ACK.
+				return;
+			}
 			if (num < 0)
 			{
 				currentAccount.CurrentShuID = -1L;
 				UpdateUserShuInfo(currentAccount, -1L, null, null, null);
-				Client.SendAsync(new Shu_ChangeCurrentShu(beforeCharacterItemID, -1L, infos ?? new DBShuInfo(), last));
+				Client.SendAsync(new Shu_ChangeCurrentShu(beforeCharacterItemID, -1L, infos, last));
 				return;
 			}
-			ClampShuStatusValues(infos);
-			EnsureCurrentShuSelected(currentAccount, infos);
 			infos.shuavatars.TryGetValue(num, out var value);
 			infos.shuchars.TryGetValue(num, out var value2);
 			infos.shustatus.TryGetValue(num, out var value3);
@@ -125,14 +138,6 @@ namespace AgentServer.Packet
 				}
 				Client.SendAsync(new Shu_ManagerAction(actionType, num, infos, last));
 			}
-			else
-			{
-				// SP early-leave (no MP / invalid action) — still ACK with current MP so UI
-				// does not show 0 / negative from a missing response.
-				var stub = new DBShuActionInfo();
-				stub.remainMP = ReadShuRemainMp(currentAccount.UserNum);
-				Client.SendAsync(new Shu_ManagerAction(actionType, num, stub, last));
-			}
 		}
 
 		public static void Handle_Shu_ChangeAvatarInfo(ClientConnection Client, PacketReader reader, byte last)
@@ -156,15 +161,21 @@ namespace AgentServer.Packet
 			}
 			try
 			{
-				ChangeAvatarInfo(currentAccount, num, text, text2, out var infos);
+				if (!ChangeAvatarInfo(currentAccount, num, text, text2, out var infos))
+				{
+					// No confirmation row must not produce a success ACK.
+					return;
+				}
 				infos.shuavatars.TryGetValue(num, out var value);
-				UpdateUserShuInfo(currentAccount, num, value, null, null);
-				Client.SendAsync(new Shu_ChangeAvatarInfo(currentAccount.CurrentShuID, infos, last));
+				if (value != null && currentAccount.CurrentShuID == num)
+				{
+					currentAccount.UserShuInfo.updateavatar(value);
+				}
+				Client.SendAsync(new Shu_ChangeAvatarInfo(num, infos, last));
 			}
 			catch (Exception ex)
 			{
 				Log.Error("Handle_Shu_ChangeAvatarInfo: {0}", ex.Message);
-				Client.SendAsync(new Shu_ChangeAvatarInfo(currentAccount.CurrentShuID, new DBShuChangeAVInfo(), last));
 			}
 		}
 
@@ -180,11 +191,11 @@ namespace AgentServer.Packet
 				empty = reader.ReadBig5StringSafe(num2);
 				if (ChangeName(currentAccount, num, empty, out var outname))
 				{
+					if (currentAccount.CurrentShuID == num)
+					{
+						currentAccount.UserShuInfo.ShuName = outname;
+					}
 					Client.SendAsync(new Shu_ChangeNameOK(num, outname, last));
-				}
-				if (currentAccount.CurrentShuID == num)
-				{
-					currentAccount.UserShuInfo.ShuName = outname;
 				}
 			}
 		}
@@ -261,6 +272,18 @@ namespace AgentServer.Packet
 			long num = reader.ReadLEInt64();
 			if (GetGift(currentAccount, num, out var exp, out var infos))
 			{
+				// Keep room status broadcasts in sync with the gift reply.
+				if (exp >= 0 && currentAccount.CurrentShuID == num)
+				{
+					currentAccount.UserShuInfo.UpdateEachstatusinfo(new List<ShuStatusInfo>
+					{
+						new ShuStatusInfo
+						{
+							statustype = 3,
+							value = exp
+						}
+					});
+				}
 				Client.SendAsync(new Shu_GetGiftOK(num, exp, infos, last));
 			}
 		}
@@ -287,7 +310,11 @@ namespace AgentServer.Packet
 						Client.SendAsync(new Shu_LevelUP(num, infos.beforeLevel, infos.afterLevel, last));
 					}
 					infos.shustatus.TryGetValue(num, out var value);
-					UpdateUserShuInfo(currentAccount, num, null, null, value);
+					if (value != null && currentAccount.CurrentShuID == num)
+					{
+						// Refreshing statuses must not re-derive selection.
+						currentAccount.UserShuInfo.updatestatusinfo(value);
+					}
 				}
 				Client.SendAsync(new Shu_UseItem(shuItemPosition, num, num2, num3, num4, infos, last));
 			}
@@ -297,7 +324,7 @@ namespace AgentServer.Packet
 			}
 		}
 
-		public static void Shu_GetUserCharacterItemList(Account User, out DBShuInfo infos, bool ensureSelected = true)
+		public static void Shu_GetUserCharacterItemList(Account User, out DBShuInfo infos)
 		{
 			infos = new DBShuInfo();
 			using MySqlConnection mySqlConnection = new MySqlConnection(Conf.Connstr);
@@ -311,24 +338,11 @@ namespace AgentServer.Packet
 				{
 					infos.remainMP = Convert.ToInt32(mpObj);
 				}
-				infos.maxMP = 20;
-				SettingInfo shuDef = ServerSettingHolder.ServerSettingList.FirstOrDefault(
-					(SettingInfo s) => s.Key.Equals("shuDefaultMP", StringComparison.OrdinalIgnoreCase));
-				if (shuDef != null && int.TryParse(shuDef.Value, out int parsed) && parsed > 0)
-				{
-					infos.maxMP = parsed;
-				}
-				if (infos.remainMP < 0)
-				{
-					infos.remainMP = 0;
-				}
-				if (infos.remainMP > infos.maxMP)
-				{
-					infos.remainMP = infos.maxMP;
-				}
-				// Do NOT auto-refill remain→max on every list load — that made MP jump
-				// around (and ManagerAction then subtract from a moving baseline).
-				// Official regenerates over time via fdCheckMinute / fdLastCheckTime.
+				infos.maxMP = ShuMpRefillTarget();
+				ClampShuMp(ref infos.remainMP);
+				// No auto-refill here: the official SPs regenerate MP over time via
+				// fdCheckMinute / fdLastCheckTime, and refilling made ManagerAction subtract
+				// from a moving baseline.
 			}
 			using MySqlCommand mySqlCommand = new MySqlCommand(string.Empty, mySqlConnection);
 			mySqlCommand.Parameters.Clear();
@@ -412,229 +426,24 @@ namespace AgentServer.Packet
 				});
 			}
 			afterShuListLoad:
-			// SP only returns items currently in UserShuAvatarInfo and zeroes the rest.
-			// Client insertShuCharInfo needs the character body item in the list first.
-			ClampShuStatusValues(infos);
-			if (ensureSelected)
-			{
-				EnsureCurrentShuSelected(User, infos);
-			}
+			// List hydration must preserve database selection and status.
+			long selectedId = -1L;
 			if (infos != null)
 			{
-				infos.currentCharacterItemID = User.CurrentShuID > 0 ? User.CurrentShuID : 0L;
-			}
-		}
-
-		/// <summary>
-		/// Status0 (satiety) 0 blocks changeCurrent and draws empty/negative bars.
-		/// Clamp to EssenShuStatusInfo defaults/max and persist repairs.
-		/// </summary>
-		private static void ClampShuStatusValues(DBShuInfo infos)
-		{
-			if (infos == null || infos.shustatus == null || infos.shustatus.IsEmpty)
-			{
-				return;
-			}
-			Dictionary<int, int[]> limits = LoadShuStatusLimits();
-			List<string> fixes = new List<string>();
-			foreach (KeyValuePair<long, List<ShuStatusInfo>> pair in infos.shustatus)
-			{
-				if (pair.Value == null)
+				foreach (long id in infos.characterItemID)
 				{
-					continue;
-				}
-				int avatar = 0;
-				if (infos.shuchars != null && infos.shuchars.TryGetValue(pair.Key, out ShuCharInfo ch) && ch != null)
-				{
-					avatar = ch.avatarItemNum;
-				}
-				if (!limits.TryGetValue(avatar, out int[] lim) && !limits.TryGetValue(43578, out lim))
-				{
-					lim = new[] { 240, 100, 1000, 412799 };
-				}
-				foreach (ShuStatusInfo st in pair.Value)
-				{
-					if (st == null || st.statustype < 0 || st.statustype > 3)
+					if (infos.shuchars.TryGetValue(id, out ShuCharInfo ch) && ch != null && ch.state == 1)
 					{
-						continue;
-					}
-					int max = lim[st.statustype];
-					int def = (st.statustype == 3) ? 0 : max;
-					int before = st.value;
-					if (st.statustype == 0 && st.value <= 0)
-					{
-						st.value = def;
-					}
-					else if (st.value < 0)
-					{
-						st.value = def;
-					}
-					else if (st.value > max)
-					{
-						st.value = max;
-					}
-					if (st.value != before)
-					{
-						fixes.Add($"{pair.Key}:{st.statustype}:{before}->{st.value}");
+						selectedId = id;
+						break;
 					}
 				}
 			}
-			if (fixes.Count == 0 || infos.characterItemID == null || infos.characterItemID.Count == 0)
+			User.CurrentShuID = selectedId;
+			if (infos != null)
 			{
-				return;
+				infos.currentCharacterItemID = (selectedId > 0 ? selectedId : 0L);
 			}
-			try
-			{
-				using MySqlConnection conn = new MySqlConnection(Conf.Connstr);
-				conn.Open();
-				foreach (KeyValuePair<long, List<ShuStatusInfo>> pair in infos.shustatus)
-				{
-					if (pair.Value == null)
-					{
-						continue;
-					}
-					foreach (ShuStatusInfo st in pair.Value)
-					{
-						using MySqlCommand cmd = new MySqlCommand(
-							"UPDATE UserShuStatus SET fdValue=@v WHERE fdCharacterItemID=@id AND fdStatusType=@t",
-							conn);
-						cmd.Parameters.AddWithValue("@v", st.value);
-						cmd.Parameters.AddWithValue("@id", pair.Key);
-						cmd.Parameters.AddWithValue("@t", st.statustype);
-						cmd.ExecuteNonQuery();
-					}
-				}
-				Log.Information("ClampShuStatusValues fixed {0}", string.Join(",", fixes));
-			}
-			catch (Exception ex)
-			{
-				Log.Warning("ClampShuStatusValues: {0}", ex.Message);
-			}
-		}
-
-		private static Dictionary<int, int[]> _shuStatusLimits;
-		private static Dictionary<int, int[]> LoadShuStatusLimits()
-		{
-			if (_shuStatusLimits != null)
-			{
-				return _shuStatusLimits;
-			}
-			_shuStatusLimits = new Dictionary<int, int[]>();
-			try
-			{
-				using MySqlConnection conn = new MySqlConnection(Conf.Connstr);
-				conn.Open();
-				using MySqlCommand cmd = new MySqlCommand(
-					"SELECT fdAvatarItemNum, fdStatusType, fdDefaultValue, fdMaxValue FROM EssenShuStatusInfo",
-					conn);
-				using MySqlDataReader reader = cmd.ExecuteReader();
-				while (reader.Read())
-				{
-					int av = Convert.ToInt32(reader["fdAvatarItemNum"]);
-					int t = Convert.ToInt32(reader["fdStatusType"]);
-					int max = Convert.ToInt32(reader["fdMaxValue"]);
-					if (!_shuStatusLimits.TryGetValue(av, out int[] arr))
-					{
-						arr = new[] { 240, 100, 1000, 412799 };
-						_shuStatusLimits[av] = arr;
-					}
-					if (t >= 0 && t < 4)
-					{
-						arr[t] = max > 0 ? max : arr[t];
-					}
-				}
-			}
-			catch (Exception ex)
-			{
-				Log.Warning("LoadShuStatusLimits: {0}", ex.Message);
-			}
-			return _shuStatusLimits;
-		}
-
-		/// <summary>
-		/// Client closes Shu UI when no character has state=1 (no current Shu).
-		/// After unequip every fdState is 0 — re-select first owned on list/ExploreCheck open.
-		/// </summary>
-		private static void EnsureCurrentShuSelected(Account User, DBShuInfo infos)
-		{
-			if (infos == null || infos.characterItemID == null || infos.characterItemID.Count == 0)
-			{
-				return;
-			}
-			long currentId = -1L;
-			foreach (long id in infos.characterItemID)
-			{
-				if (infos.shuchars.TryGetValue(id, out ShuCharInfo ch) && ch != null && ch.state == 1)
-				{
-					currentId = id;
-					break;
-				}
-			}
-			if (currentId >= 0)
-			{
-				User.CurrentShuID = currentId;
-				return;
-			}
-			// Unequip ACK uses ensureSelected:false so it never reaches here.
-			currentId = User.CurrentShuID > 0 && infos.characterItemID.Contains(User.CurrentShuID)
-				? User.CurrentShuID
-				: infos.characterItemID[0];
-			try
-			{
-				using MySqlConnection conn = new MySqlConnection(Conf.Connstr);
-				conn.Open();
-				using MySqlCommand cmd = new MySqlCommand(
-					"UPDATE UserShuCharacterInfo SET fdState = CASE WHEN fdCharacterItemID=@id THEN 1 ELSE 0 END WHERE fdUserNum=@u",
-					conn);
-				cmd.Parameters.AddWithValue("@u", User.UserNum);
-				cmd.Parameters.AddWithValue("@id", currentId);
-				cmd.ExecuteNonQuery();
-				using MySqlCommand itemCmd = new MySqlCommand(
-					"UPDATE UserShuItemInfo SET fdState=1 WHERE fdUserNum=@u AND fdShuItemID=@id",
-					conn);
-				itemCmd.Parameters.AddWithValue("@u", User.UserNum);
-				itemCmd.Parameters.AddWithValue("@id", currentId);
-				itemCmd.ExecuteNonQuery();
-			}
-			catch (Exception ex)
-			{
-				Log.Warning("EnsureCurrentShuSelected user={0}: {1}", User.UserID, ex.Message);
-				return;
-			}
-			foreach (long id in infos.characterItemID)
-			{
-				if (infos.shuchars.TryGetValue(id, out ShuCharInfo ch) && ch != null)
-				{
-					ch.state = (id == currentId) ? 1 : 0;
-				}
-			}
-			if (infos.shuitems != null)
-			{
-				foreach (List<ShuItemInfo> bag in infos.shuitems.Values)
-				{
-					if (bag == null)
-					{
-						continue;
-					}
-					foreach (ShuItemInfo it in bag)
-					{
-						if (it == null)
-						{
-							continue;
-						}
-						if (it.itemID == currentId)
-						{
-							it.state = 1;
-						}
-						else if (infos.characterItemID.Contains(it.itemID))
-						{
-							it.state = 0;
-						}
-					}
-				}
-			}
-			User.CurrentShuID = currentId;
-			Log.Warning("EnsureCurrentShuSelected user={0} set current={1}", User.UserID, currentId);
 		}
 
 		public static void Shu_UserStatusInfo(Account User, out ConcurrentDictionary<long, List<int>> shustatus)
@@ -649,19 +458,18 @@ namespace AgentServer.Packet
 			mySqlCommand.Parameters.Add("userNum", MySqlDbType.Int32).Value = User.UserNum;
 			mySqlCommand.Parameters.Add("characterItemID", MySqlDbType.Int64).Value = 0;
 			using MySqlDataReader mySqlDataReader = mySqlCommand.ExecuteReader();
-			if (!mySqlDataReader.HasRows)
-			{
-				return;
-			}
 			while (mySqlDataReader.Read())
 			{
 				long key = Convert.ToInt64(mySqlDataReader["characterItemID"]);
+				int statusType = Convert.ToInt32(mySqlDataReader["statusType"]);
 				int value = Convert.ToInt32(mySqlDataReader["value"]);
-				shustatus.AddOrUpdate(key, new List<int> { value }, delegate(long k, List<int> v)
+				if (statusType < 0 || statusType > 3)
 				{
-					v.Add(value);
-					return v;
-				});
+					continue;
+				}
+				// Status result rows have no guaranteed order.
+				List<int> values = shustatus.GetOrAdd(key, (long k) => new List<int>(4) { 0, 0, 0, 0 });
+				values[statusType] = value < 0 ? 0 : value;
 			}
 		}
 
@@ -703,47 +511,31 @@ namespace AgentServer.Packet
 			}
 		}
 
-		private static void ClampShuMp(ref int remainMP)
+		public static void ClampShuMp(ref int remainMP)
 		{
 			if (remainMP < 0)
 			{
 				remainMP = 0;
 			}
-			if (remainMP > 20)
-			{
-				remainMP = 20;
-			}
+			// Item refills can exceed the default MP target.
 		}
 
-		private static int ReadShuRemainMp(int userNum)
+		/// <summary>
+		/// MP pool the Shu events refill toward. usp_mission_GiveReward declares
+		/// DECLARE defaultMP INT DEFAULT 10 and only overwrites it from
+		/// tblServerSettingInfo.shuDefaultMP, so 10 is what the procedures fall back
+		/// to when the setting row is absent.
+		/// </summary>
+		public static int ShuMpRefillTarget()
 		{
-			try
+			int target = 10;
+			SettingInfo shuDef = ServerSettingHolder.ServerSettingList.FirstOrDefault(
+				(SettingInfo s) => s.Key.Equals("shuDefaultMP", StringComparison.OrdinalIgnoreCase));
+			if (shuDef != null && int.TryParse(shuDef.Value, out var parsed) && parsed > 0)
 			{
-				using MySqlConnection conn = new MySqlConnection(Conf.Connstr);
-				conn.Open();
-				using MySqlCommand cmd = new MySqlCommand(
-					"SELECT fdMP FROM UserShuInfo WHERE fdUserNum=@u LIMIT 1", conn);
-				cmd.Parameters.AddWithValue("@u", userNum);
-				object o = cmd.ExecuteScalar();
-				if (o == null || o == DBNull.Value)
-				{
-					return 20;
-				}
-				int mp = Convert.ToInt32(o);
-				if (mp < 0)
-				{
-					return 0;
-				}
-				if (mp > 20)
-				{
-					return 20;
-				}
-				return mp;
+				target = parsed;
 			}
-			catch
-			{
-				return 20;
-			}
+			return target;
 		}
 
 		public static void Shu_GetUserItemInfo(Account User, string strItemID, string strItemNums, out List<ShuItemInfo> iteminfos)
@@ -819,7 +611,7 @@ namespace AgentServer.Packet
 			}
 		}
 
-		private static void Shu_Hatch(Account User, long eggItemID, int eggItemNum, string strPosition, string strItemNum, out DBShuInfo infos)
+		private static bool Shu_Hatch(Account User, long eggItemID, int eggItemNum, string strPosition, string strItemNum, out DBShuInfo infos)
 		{
 			infos = new DBShuInfo();
 			using MySqlConnection mySqlConnection = new MySqlConnection(Conf.Connstr);
@@ -842,9 +634,9 @@ namespace AgentServer.Packet
 					itemdescnum = eggItemNum,
 					itemID = eggItemID,
 					gotDateTime = (Convert.IsDBNull(mySqlDataReader["gotDateTime"])
-						? Utility.ConvertToTimestamp(DateTime.Now)
+						? 0L
 						: Utility.ConvertToTimestamp(Convert.ToDateTime(mySqlDataReader["gotDateTime"]))),
-					count = ((!Convert.IsDBNull(mySqlDataReader["count"])) ? Convert.ToInt32(mySqlDataReader["count"]) : 1),
+					count = (Convert.IsDBNull(mySqlDataReader["count"]) ? 0 : Convert.ToInt32(mySqlDataReader["count"])),
 					state = ((!Convert.IsDBNull(mySqlDataReader["state"])) ? Convert.ToInt32(mySqlDataReader["state"]) : 0)
 				};
 				long key = 0L;
@@ -918,9 +710,12 @@ namespace AgentServer.Packet
 					return v;
 				});
 			}
+			// Every hatch refusal leaves proc1 before START TRANSACTION, so an empty character
+			// list means the SP wrote nothing; it cannot prove the same after that transaction.
+			return infos.characterItemID.Count > 0;
 		}
 
-		private static void ChangeCurrentShu(Account User, long characterItemID, out long beforeCharacterItemID, out DBShuInfo infos)
+		private static bool ChangeCurrentShu(Account User, long characterItemID, out long beforeCharacterItemID, out DBShuInfo infos)
 		{
 			infos = new DBShuInfo();
 			beforeCharacterItemID = -1L;
@@ -933,13 +728,15 @@ namespace AgentServer.Packet
 			mySqlCommand.Parameters.Add("userNum", MySqlDbType.Int32).Value = User.UserNum;
 			mySqlCommand.Parameters.Add("characterItemID", MySqlDbType.Int64).Value = characterItemID;
 			using MySqlDataReader mySqlDataReader = mySqlCommand.ExecuteReader();
-			if (!mySqlDataReader.HasRows)
-			{
-				return;
-			}
+			bool confirmed = false;
 			while (mySqlDataReader.Read())
 			{
 				beforeCharacterItemID = Convert.ToInt64(mySqlDataReader["beforeCharacterItemID"]);
+				confirmed = true;
+			}
+			if (!confirmed)
+			{
+				return false;
 			}
 			mySqlDataReader.NextResult();
 			while (mySqlDataReader.Read())
@@ -987,6 +784,11 @@ namespace AgentServer.Packet
 					return v;
 				});
 			}
+			// Unequip (-1) legitimately leaves the later sets empty: the SP calls
+			// usp_shu_getUserCharacterInfo(userNum, -1), which matches no row. A positive
+			// selection must come back with its own character row, because the SP only
+			// reaches this point after fdState = 1 updated exactly that row.
+			return characterItemID < 0 || infos.characterItemID.Count > 0;
 		}
 
 		private static bool ManagerAction(Account User, long characterItemID, int actionType, out DBShuActionInfo infos)
@@ -1043,7 +845,7 @@ namespace AgentServer.Packet
 			return false;
 		}
 
-		private static void ChangeAvatarInfo(Account User, long characterItemID, string strPosition, string strItemID, out DBShuChangeAVInfo infos)
+		private static bool ChangeAvatarInfo(Account User, long characterItemID, string strPosition, string strItemID, out DBShuChangeAVInfo infos)
 		{
 			infos = new DBShuChangeAVInfo();
 			using MySqlConnection mySqlConnection = new MySqlConnection(Conf.Connstr);
@@ -1057,10 +859,8 @@ namespace AgentServer.Packet
 			mySqlCommand.Parameters.Add("strPosition", MySqlDbType.VarString).Value = strPosition;
 			mySqlCommand.Parameters.Add("strItemID", MySqlDbType.VarString).Value = strItemID;
 			using MySqlDataReader mySqlDataReader = mySqlCommand.ExecuteReader();
-			if (!mySqlDataReader.HasRows)
-			{
-				return;
-			}
+			// Set 1 is the item-state delta list and is legitimately empty when no held
+			// item changed visibility, so it cannot be the success proof.
 			while (mySqlDataReader.Read())
 			{
 				ShuAvatarState item2 = new ShuAvatarState
@@ -1070,7 +870,10 @@ namespace AgentServer.Packet
 				};
 				infos.AvatarState.Add(item2);
 			}
-			mySqlDataReader.NextResult();
+			if (!mySqlDataReader.NextResult())
+			{
+				return false;
+			}
 			while (mySqlDataReader.Read())
 			{
 				long itemid = Convert.ToInt64(mySqlDataReader["itemID"]);
@@ -1088,6 +891,9 @@ namespace AgentServer.Packet
 					return v;
 				});
 			}
+			// Set 2 is usp_shu_getUserAvatarInfo for the target character: the snapshot the
+			// SP only emits after its COMMIT.
+			return true;
 		}
 
 		private static bool ChangeName(Account User, long characterItemID, string name, out string outname)

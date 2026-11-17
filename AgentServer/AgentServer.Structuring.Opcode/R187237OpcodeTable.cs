@@ -605,7 +605,7 @@ namespace AgentServer.Structuring.Opcode
 			new Entry("eServer_PIERO_OLYMPIC_GET_TOTAL_GROWTHPOINT_ACK", 1805, 1701),
 			new Entry("eServer_TALESKNIGHT_MYGROUPINFO_ACK_NAME", 1808, 1790),
 			new Entry("eServer_COMBINATION_SHOP_GET_USE_INFO_REQ", 1810, 2008),
-			new Entry("eServer_CHANNEL_INFO_REQ", 1811, 1979),
+			new Entry("eServer_CHANNEL_INFO_REQ", 1811, 1811),
 			new Entry("eServer_TALESKNIGHT_ADVENTURE_RESULT_ACK", 1813, 1227),
 			new Entry("eServer_EMBLEM_EVENT_LIST_REQ", 1814, 1615),
 			new Entry("eServer_ITEMCUBE_ACCEPT_ACK", 1815, 522),

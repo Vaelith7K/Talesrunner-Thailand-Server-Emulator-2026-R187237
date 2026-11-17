@@ -413,7 +413,7 @@ namespace RoomServer.Structuring.Opcode
 		eServer_EVENT_PICK_BOARD_GIVE_ACK = 1909,
 		eServer_PARTY_SYSTEM_PROTOCOL = 1890,
 		eServer_SHU_PROTOCOL = 850,
-		eServer_CHANNEL_INFO_REQ = 1979,
+		eServer_CHANNEL_INFO_REQ = 1811,
 		eServer_CHANNEL_INFO_ACK = 2055,
 		eServer_USERPOINT_VER2_REQ = 1924,
 		eServer_USERPOINT_VER2_ACK = 1010,

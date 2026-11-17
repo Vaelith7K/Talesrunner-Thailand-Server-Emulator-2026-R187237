@@ -54,7 +54,7 @@ internal static class Task14ShopPurchaseAcceptance
 	private const string PackedAckSource = "AgentServer/AgentServer.Packet/PackedAckMap.cs";
 	private const string PackedSendSource = "AgentServer/AgentServer.Packet.Send/PackedEmptyAck.cs";
 	private const string Census = "reports/Task14/evidence/Task14_2_shop_wire_census.tsv";
-	private const string CensusPost = "reports/Task14/evidence/Task14_2_shop_wire_census_post_activation.tsv";
+	private const string CensusPost = "reports/Task14/evidence/Task14_2_shop_wire_census_post_task14_8.tsv";
 	private const string CensusTool = "tools/gen_task14_2_shop_census.js";
 	private const string SchemaDump = "database/tr_game_db_starter_20261012/tr_game_db_starter_20261012.sql";
 
@@ -287,16 +287,18 @@ internal static class Task14ShopPurchaseAcceptance
 			"A11 displaced rival out of TX: " + WebPageReqName + " logical " + Row(WebPageReqName).Logical + " is not a key — a request number is");
 		Console.WriteLine("     never emitted by the server, so its TX pair was dead weight; the traffic check is E07 and the request keeps its RX pair.");
 
-		Check(drx.Count == 3 && dtx.Count == 7,
-			"A12 three RX and seven TX demands: the 14.1 bag pair, this increment's five, the two pairs a later "
-				+ "increment added from the owner's live session, and the 14.1 wardrobe answer (logical 1408 -> wire 716) (got "
+		Check(drx.Count == 4 && dtx.Count == 10,
+			"A12 four RX and ten TX demands: the 14.1 bag pair, this increment's five, the two pairs a later "
+				+ "increment added from the owner's live session, the 14.1 wardrobe answer (logical 1408 -> wire 716), "
+				+ "the item-attribute request (C->S 1967 -> 1955) and the 14.8 demands (cube 676 -> 1685, "
+				+ "bookmark 221 -> 737, exp 140 -> 1332, trade request 1648 -> 351) (got "
 				+ drx.Count + "/" + dtx.Count + ")");
 		Check(!drx.Any(p => Has(rx, p.Value, p.Key)) && !dtx.Any(p => Has(tx, p.Value, p.Key)),
 			"A13 no demand was inverted — each keeps the direction the manifest gives it");
 
-		Check(rx.Count == 470 && tx.Count == 470,
-			"A14 populations stay net-zero: rx:" + rx.Count + " tx:" + tx.Count + " — every demand gains one pair and displaces exactly one");
-		Check(BroadTestMappingSet.ExcludedRxCount == 165 && BroadTestMappingSet.ExcludedTxCount == 164,
+		Check(rx.Count == 470 && tx.Count == 471,
+			"A14 populations: rx:" + rx.Count + " tx:" + tx.Count + " — the 14.8 TX demands gain three, displace three rivals and re-admit one chain-vetoed row");
+		Check(BroadTestMappingSet.ExcludedRxCount == 164 && BroadTestMappingSet.ExcludedTxCount == 162,
 			"A15 exclusions net-zero too: rx:" + BroadTestMappingSet.ExcludedRxCount + " tx:" + BroadTestMappingSet.ExcludedTxCount);
 
 		foreach (KeyValuePair<ushort, ushort> p in AuthorizationArgs.ApprovedRx)
@@ -323,7 +325,7 @@ internal static class Task14ShopPurchaseAcceptance
 		bool applied;
 		ushort logical = broad.Rx.Resolve(1789, out applied);
 		Check(logical == 142 && applied,
-			"B02 Rx.Resolve(1789) = " + logical + " mappingApplied=" + applied + " — the purchase reaches case 142 at ClientConnection.cs:1108");
+			"B02 Rx.Resolve(1789) = " + logical + " mappingApplied=" + applied + " — the purchase reaches case 142 at ClientConnection.cs:1112");
 		ushort answer = broad.Tx.Resolve((ushort)EnumValue(BuyAckName), out applied);
 		Check(answer == Row(BuyAckName).RawWire && applied,
 			"B03 Tx.Resolve(" + EnumValue(BuyAckName) + ") = " + answer + " — the answer the handler emits leaves on "
@@ -372,7 +374,7 @@ internal static class Task14ShopPurchaseAcceptance
 		Check(!enumHolds1789,
 			"C01 no member of the shipped Opcodes enum is 1789, so before this increment switch ((Opcodes)num) could not match it");
 		Console.WriteLine("     That is what the capture's logical_name=?[NOT_IN_AGENT_OPCODES_ENUM] means, and why a mapping — not a new");
-		Console.WriteLine("     dispatch case — was the fix: the case for this request already exists at ClientConnection.cs:1108.");
+		Console.WriteLine("     dispatch case — was the fix: the case for this request already exists at ClientConnection.cs:1112.");
 
 		string[] conn = LinesOf(ConnSource);
 		int resolve = LineWith(conn, "num = Profile.Rx.Resolve(wire, out rxMappingApplied);");
@@ -660,14 +662,23 @@ internal static class Task14ShopPurchaseAcceptance
 		}
 
 		CensusRow bagReply = CensusAtPost("S->C", 1438);
-		Check(bagReply != null && bagReply.Mapping == "yes" && bagReply.Lengths == "1129",
-			"G04 the 14.1 bag reply left on 1438 live, the same length section E measured on the wrong wire: "
-				+ Traffic(bagReply));
+		// Section E measured a 1129-byte avatar/bag list leaving on the WRONG wire. The live corpus now shows that
+		// same 1129-byte body on 1438, and one larger 1633-byte body from a later session: a bag list's length is
+		// the item count, so a second distinct length on the same wire is more items, not a second protocol.
+		// The pin is "the length section E measured is present on the demanded wire", not "1129 is the only length".
+		Check(bagReply != null && bagReply.Mapping == "yes" && bagReply.Lengths.Split('|').Contains("1129"),
+			"G04 the 14.1 bag reply left on 1438 live, and 1129 — the length section E measured on the wrong wire — is"
+				+ " among the bodies it carried: " + Traffic(bagReply));
 
 		CensusRow comboUseReply = CensusAtPost("S->C", 1727);
-		Check(comboUseReply != null && comboUseReply.Rows == 0,
-			"G05 the combination-shop-use reply is the one demanded wire this session did not exercise, and G says so"
-				+ " instead of claiming it: S->C 1727 carries " + Traffic(comboUseReply));
+		// The session that justified this census never opened the combination-shop-use panel, so G reported the
+		// demand unexercised. Later captures did open it three times: three frames on three connections, on 1727,
+		// mapping_applied=yes, 10 bytes. That is the demand firing on the wire, and it is three observations —
+		// they do not promote to Live Client Verified, and the check says so by pinning the rows it counted.
+		Check(comboUseReply != null && comboUseReply.Rows == 3 && comboUseReply.Mapping == "yes"
+			&& comboUseReply.Lengths == "10",
+			"G05 the combination-shop-use reply has now been exercised three times, on the demanded wire: S->C 1727"
+				+ " carries " + Traffic(comboUseReply));
 
 		foreach (int rival in new[] { 1132, 1570, 754, 1585 })
 		{

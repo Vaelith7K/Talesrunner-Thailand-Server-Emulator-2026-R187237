@@ -189,13 +189,17 @@ function memberAt(spans, at) {
 	return best ? best.name : '(constructor or top level)';
 }
 const stampHere = new Map();   // Opcodes member -> [{cls, file, method}]
+// The second way a reply can be stamped: a bare number in the opcode slot of a NetPacket class that
+// declares no named stamp. Derived here independently of the generator, because a register that indexes
+// only WriteOP(Opcodes.X) answers "no emitter in the tree" about wires the tree really does send.
+const stampedLiteral = new Map(); // wire number -> [{cls, file, method}]
 const constructed = new Map(); // class name -> Set of "File.cs:Method"
 const textOf = f => fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
 for (const file of csFiles) {
 	const src = textOf(file);
 	const rel = path.relative(ROOT, file).replace(/\\/g, '/');
 	const members = [];
-	for (const m of src.matchAll(/(public|private|internal|protected)[\w\s]*?([A-Za-z_]\w*)\s*\([^\r\n)]*\)\s*\{/g)) {
+	for (const m of src.matchAll(/(public|private|internal|protected)[\w\s<>\[\],.]*?([A-Za-z_]\w*)\s*\([^\r\n)]*\)\s*\{/g)) {
 		const open = m.index + m[0].length - 1;
 		const s = spanOf(src, open);
 		members.push({ name: m[2], start: s.start, end: s.end });
@@ -212,6 +216,14 @@ for (const file of csFiles) {
 		for (const [op, method] of ops) {
 			if (!stampHere.has(op)) stampHere.set(op, []);
 			stampHere.get(op).push({ cls: m[1], file: rel, method });
+		}
+		if (!ops.size && /:\s*NetPacket\b/.test(m[0])) {
+			const lit = body.match(/\bWrite\(\s*\(ushort\)\s*(\d+)\s*\)/);
+			if (lit) {
+				const n = Number(lit[1]);
+				if (!stampedLiteral.has(n)) stampedLiteral.set(n, []);
+				stampedLiteral.get(n).push({ cls: m[1], file: rel, method: memberAt(members, s.start + lit.index) });
+			}
 		}
 	}
 	for (const n of src.matchAll(/\bnew\s+([A-Za-z0-9_]+)\s*\(/g)) {
@@ -583,59 +595,134 @@ check('C5 shipped_register_descriptor reports the register\'s own row, and the h
 	measure(`C: permission names ${perm.rx.length}rx/${perm.tx.length}tx tuples = the shipped lists, ${permittedCount} of ${declaredTx.size + declaredRx.size} descriptor rows`);
 });
 
-check('D1 emission_path, producer_sites and producer_files re-derived independently', () => {
+// The emitter tree read per reply row, derived once so D1 and D2 cannot disagree with each other about
+// what the register is supposed to say. `stampedLiteral` and `constructed` come from this walk's own
+// scans of AgentServer/, so nothing here is borrowed from the tool under test.
+const derived = new Map(); // raw_wire -> { stamps, sites, pathKind, files, classes }
+for (const r of F.rows) {
+	const w = Number(r.raw_wire);
+	const names = r.server_intent_enum === 'NONE' ? [] : r.server_intent_enum.split('|');
+	const stamps = names.map(n => stampHere.get(n) || []).flat().concat(stampedLiteral.get(w) || []);
+	const sites = new Set();
+	for (const s of stamps) {
+		const made = constructed.get(s.cls);
+		if (made && made.size) for (const m of made) sites.add(m);
+		// A stamp in the constructor of a class the tree never builds is not a producer: nothing calls it.
+		// A stamp in a real method (DBInit.cs, ServerSettingHolder.cs) is, and that is the only fallback left.
+		else if (s.method !== s.cls) sites.add(`${path.basename(s.file)}:${s.method}`);
+	}
+	derived.set(w, {
+		stamps,
+		sites,
+		pathKind: !sites.size ? 'NOT_PRODUCED_ANYWHERE_IN_TREE'
+			: ([...sites].some(s => /^Handle/.test(s.split(':')[1]))
+				? 'PRODUCED_IN_A_HANDLE_METHOD' : 'PRODUCED_OUTSIDE_HANDLE_METHODS'),
+		files: [...new Set([...sites].map(s => s.split(':')[0]))].sort().join('+') || 'NONE',
+		classes: [...new Set(stamps.map(s => s.cls))].sort().join('|') || 'NONE',
+	});
+}
+
+check('D1 emission_path, emitter_classes and producer_files re-derived independently', () => {
 	let inHandle = 0, outside = 0, absent = 0;
 	for (const r of F.rows) {
-		const w = Number(r.raw_wire);
-		const names = r.server_intent_enum === 'NONE' ? [] : r.server_intent_enum.split('|');
-		const stamps = names.map(n => stampHere.get(n) || []).flat();
-		const sites = new Set();
-		for (const s of stamps) {
-			const made = constructed.get(s.cls);
-			if (made && made.size) for (const m of made) sites.add(m);
-			else sites.add(`${path.basename(s.file)}:${s.method}`);
-		}
-		const wantPath = !sites.size ? 'NOT_PRODUCED_ANYWHERE_IN_TREE'
-			: ([...sites].some(s => /^Handle/.test(s.split(':')[1]))
-				? 'PRODUCED_IN_A_HANDLE_METHOD' : 'PRODUCED_OUTSIDE_HANDLE_METHODS');
-		assert.strictEqual(r.emission_path, wantPath, `emission_path at ${w}: derived sites ${[...sites].join(',') || 'none'} stamps=${stamps.length}`);
-		if (wantPath === 'PRODUCED_IN_A_HANDLE_METHOD') inHandle++;
-		else if (wantPath === 'PRODUCED_OUTSIDE_HANDLE_METHODS') outside++;
+		const d = derived.get(Number(r.raw_wire));
+		assert.strictEqual(r.emitter_classes, d.classes, `emitter_classes at ${r.raw_wire}: derived ${d.classes}`);
+		assert.strictEqual(r.emission_path, d.pathKind,
+			`emission_path at ${r.raw_wire}: derived sites ${[...d.sites].join(',') || 'none'} stamps=${d.stamps.length}`);
+		if (d.pathKind === 'PRODUCED_IN_A_HANDLE_METHOD') inHandle++;
+		else if (d.pathKind === 'PRODUCED_OUTSIDE_HANDLE_METHODS') outside++;
 		else absent++;
-		const files = [...new Set([...sites].map(s => s.split(':')[0]))].sort().join('+') || 'NONE';
-		assert.strictEqual(r.producer_files, files, `producer_files at ${w}`);
+		assert.strictEqual(r.producer_files, d.files, `producer_files at ${r.raw_wire}`);
 	}
 	measure(`D: producers ${inHandle} inside a Handle_* method, ${outside} outside one, ${absent} with no producer in the tree`);
 });
-check('D2 the constructor-stamp defect stays fixed: a constructed class is never attributed to its own constructor', () => {
+check('D2 the constructor-stamp defect stays fixed: every producer site is a call site the walk can see', () => {
+	let agreed = 0, unattributed = 0;
 	for (const r of F.rows) {
 		if (r.producer_sites === 'NONE') continue;
-		const sites = r.producer_sites.replace(/\+\(\+\d+\)$/, '').split('+');
-		const ctorOnly = sites.every(s => /\(constructor or top level\)$/.test(s));
-		if (!ctorOnly) continue;
-		// every site is a constructor, so the class must genuinely never be constructed
+		const cap = /\+\(\+(\d+)\)$/.exec(r.producer_sites);
+		const listed = r.producer_sites.replace(/\+\(\+\d+\)$/, '').split('+');
 		const classes = r.emitter_classes === 'NONE' ? [] : r.emitter_classes.split('|');
-		for (const cls of classes) {
-			assert.ok(!constructed.has(cls) || !constructed.get(cls).size,
-				`${r.raw_wire}: ${cls} is constructed at ${[...constructed.get(cls)].join(',')} yet attributed to a constructor`);
+		for (const s of listed) {
+			const member = s.split(':')[1];
+			// The defect this check exists for: a reply credited to the constructor of the class that stamps
+			// it. A constructor runs only because something called it, so it can never be the producer.
+			assert.ok(!classes.includes(member), `${r.raw_wire}: producer site ${s} is the constructor of an emitter class`);
+			if (/\(constructor or top level\)$/.test(member)) unattributed++;
+		}
+		// and the site the tool printed has to be the site this walk finds, member name and all — that is
+		// what caught the register labelling a ClientConnection constructor as an unattributable region.
+		const want = [...derived.get(Number(r.raw_wire)).sites].sort();
+		assert.strictEqual(listed.length + (cap ? Number(cap[1]) : 0), want.length,
+			`${r.raw_wire}: the register lists ${listed.length}+${cap ? cap[1] : 0} producer site(s), the walk finds ${want.length}`);
+		assert.deepStrictEqual(listed, want.slice(0, listed.length), `${r.raw_wire}: producer_sites differs from the independent walk`);
+		agreed += listed.length;
+	}
+	measure(`D2: ${agreed} producer site(s) agreed name-for-name between the tool and this walk; ${unattributed} the tool could not place inside a declared member`);
+});
+check('D3 no reply is called unproduced while a class in the tree stamps its number', () => {
+	const none = F.rows.filter(r => r.emitter_classes === 'NONE');
+	// Split by the one thing that makes an unproduced reply a finding: the server declares a semantic for
+	// the wire, so a reply the client receives under it exists and nothing in the tree writes it. Before
+	// this split the same list carried wires the Opcodes enum does not name at all, which is a different
+	// question (what sent the frame is unknown, not missing).
+	const named = none.filter(r => enumNamesAt.has(Number(r.raw_wire)));
+	const unnamed = none.filter(r => !enumNamesAt.has(Number(r.raw_wire)));
+	// Re-pinned by Task 14.7, which re-rendered this register over the capture the intake rebuilt from the
+	// rotated live dumps: the burst is 147 C->S wires (139 at this file's first 14.7 re-pin), not the 61 the list
+	// above was read from. The two wires the increment found by name, 14 and 377, are still the leading members.
+	assert.deepStrictEqual(named.map(r => Number(r.raw_wire)).sort((a, b) => a - b),
+		[14, 48, 52, 81, 221, 301, 377, 539, 716, 1115, 1146, 1211, 1486, 1701, 2174, 2344, 2346, 2358],
+		`named-but-unproduced wires: ${named.map(r => r.raw_wire).join(',')}`);
+	// 716 is the newest member and it is a decided one, not an absorbed one. The register indexes a reply by the
+	// raw number on the socket, and no class in the tree stamps 716 — the two below write their logical 1408 and
+	// the shipped egress pair re-addresses the frame onto 716, which is where the client's own table says the
+	// wardrobe answer belongs. Proving that here is what keeps the row from being read as a reply nothing makes.
+	const r716 = F.rows.find(r => Number(r.raw_wire) === 716);
+	assert.ok(r716, 'wire 716 is gone from the register, so its attribution has nothing to prove any more');
+	assert.ok(/KeyValuePair<ushort, ushort>\(1408, 716\)/.test(
+		read('AgentServer/AgentServer.Structuring.Opcode/BroadTestMappingSet.cs')),
+		'716 is filed as unproduced while the shipped table no longer demands TX 1408->716');
+	assert.ok((stampHere.get('eServer_ITEM_ONOFF_ACK') || []).length >= 1,
+		'nothing in the tree stamps logical 1408, so raw 716 really is unexplained rather than re-addressed');
+	assert.strictEqual((read(ENUM_CS).match(/eServer_ITEM_ONOFF_ACK\s*=\s*(\d+)/) || [])[1], '1408',
+		'eServer_ITEM_ONOFF_ACK no longer carries the logical the 1408->716 pair is keyed on');
+	assert.deepStrictEqual(unnamed.map(r => Number(r.raw_wire)).sort((a, b) => a - b),
+		none.filter(r => r.server_intent_enum === 'NONE').map(r => Number(r.raw_wire)).sort((a, b) => a - b),
+		'a wire with no Opcodes member at its value is filed as if the enum named it');
+	for (const r of none) {
+		assert.ok(r.reason_codes.includes('NO_EMITTER_IN_TREE'), `${r.raw_wire}: NO_EMITTER_IN_TREE missing`);
+		assert.strictEqual(r.emission_path, 'NOT_PRODUCED_ANYWHERE_IN_TREE', `${r.raw_wire}: no emitter but a producer path`);
+	}
+	// The two wires this check used to over-claim about, pinned from the other direction: the tree DOES
+	// write these numbers, as a bare literal in the opcode slot, so they must not be filed as unproduced.
+	for (const [w, cls] of [[2177, 'PackedItemCollection'], [2382, 'CashPointAck']]) {
+		const r = F.rows.find(x => Number(x.raw_wire) === w);
+		assert.ok(r, `wire ${w} is gone from the register`);
+		assert.ok(!r.reason_codes.includes('NO_EMITTER_IN_TREE'), `wire ${w} is called unproduced again`);
+		assert.ok(r.emitter_classes.includes(cls), `wire ${w} is not credited to ${cls}`);
+		assert.ok(r.reason_codes.includes('EMITTER_STAMPS_BARE_LITERAL'), `wire ${w} does not say its stamp is a bare literal`);
+	}
+	// A declared emitter the tree never builds has to stay visible as such, not quietly become a producer.
+	const dead = F.rows.filter(r => r.reason_codes.includes('EMITTER_CLASS_NEVER_CONSTRUCTED'));
+	for (const r of dead) {
+		for (const s of (r.producer_sites === 'NONE' ? [] : r.producer_sites.replace(/\+\(\+\d+\)$/, '').split('+'))) {
+			assert.ok(!r.emitter_classes.split('|').includes(s.split(':')[1]), `${r.raw_wire}: ${s} is a never-built constructor`);
 		}
 	}
-});
-check('D3 the replies with no Opcodes-qualified stamp anywhere in the tree are exactly wire 14 and wire 377', () => {
-	const none = F.rows.filter(r => r.emitter_sites === '0' || r.emitter_classes === 'NONE');
-	assert.deepStrictEqual(none.map(r => Number(r.raw_wire)), [14, 377], `no-emitter rows: ${none.map(r => r.raw_wire)}`);
 	const enumHit = new RegExp(`\\b${'eServer_USER_CONNECTION_POSSIBLE'}\\b`).test(enumText);
 	assert.ok(enumHit, 'wire 14 must still be a declared semantic');
 	assert.ok(declaredRx.has(14), 'the shipped register must still declare Rx(14,14) — the direction it leaves unsettled');
 	// 377 arrived with the owner's live session rather than with a code change: the socket shows the frame,
 	// no class in the tree stamps that number, and the client CSV reads it as a different semantic than the
-	// server enum does at the same value. Naming it here is the point - a third such wire has to be decided,
-	// not absorbed.
+	// server enum does at the same value. Naming it here is the point - a new member of the list above has
+	// to be decided, not absorbed.
 	const r377 = F.rows.find(r => Number(r.raw_wire) === 377);
 	assert.ok(r377, 'wire 377 is gone from the register');
 	assert.ok(r377.reason_codes.includes('NO_EMITTER_IN_TREE'), 'wire 377 is no longer flagged as unproduced');
 	assert.ok(r377.reason_codes.includes('CLIENT_SEMANTIC_COLLISION'), 'wire 377 no longer collides on the client side');
-	measure(`D: no-emitter wires ${none.map(r => r.raw_wire).join(',')} — 14 is LoginPathRegister.cs's own documented position, 377 is a live-session finding`);
+	measure(`D3: ${named.length} named-but-unproduced (${named.map(r => r.raw_wire).join(',')}), ${unnamed.length} the enum does not name, `
+		+ `${dead.length} row(s) with a declared but never-built emitter class (${dead.map(r => r.raw_wire).join(',')})`);
 });
 
 check('E1 reply coverage: predicted vs observed, recomputed from the Increment 22 artifact', () => {
@@ -657,21 +744,29 @@ check('E1 reply coverage: predicted vs observed, recomputed from the Increment 2
 	const gated = missing.filter(n => predicted.get(n).every(r => unseen.has(prior.get(r).outcome)));
 	const answered = missing.filter(n => predicted.get(n).some(r => REACHED.has(prior.get(r).outcome)));
 	measure(`E: ${predicted.size} predicted replies, ${seen.length} seen (${seen.join(',')}), ${missing.length} never seen; ${gated.length} unreachable today, ${answered.length} behind an answered request`);
-	// The 13 replies are the walk's own claim, so they stay typed; which of them the socket has shown is a
-	// property of the capture and moves when the capture grows. What must not move silently is the set of
-	// replies already proven seen, and the two replies gated behind requests the dispatcher never reaches.
-	assert.strictEqual(predicted.size, 13, 'the request-side walk predicts 13 distinct replies for the observed burst');
+	// The predicted set is the request-side walk's own claim, so it stays typed. It grew from 13 to 40
+	// when Task 14.7 re-rendered the Increment 22 register over the capture the intake rebuilt from the
+	// rotated live dumps (139 observed C->S wires, not 61), and the 13 wires the increment calibrated
+	// against are pinned below as a floor so a later shrink cannot pass as a re-render.
+	const INHERITED_PREDICTED = [3, 9, 16, 18, 318, 557, 815, 1287, 1377, 1555, 1746, 1816, 1960];
+	assert.strictEqual(predicted.size, 40, 'the request-side walk predicts 40 distinct replies for the observed burst');
 	assert.deepStrictEqual([...predicted.keys()].sort((a, b) => a - b),
-		[3, 9, 16, 18, 318, 557, 815, 1287, 1377, 1555, 1746, 1816, 1960]);
+		[3, 9, 16, 18, 119, 249, 256, 266, 318, 391, 406, 557, 567, 571, 681, 713, 800, 815, 1064, 1232,
+			1244, 1253, 1287, 1376, 1377, 1525, 1555, 1641, 1746, 1780, 1790, 1816, 1958, 1960, 1985, 2055,
+			2169, 2170, 2299, 2301]);
+	for (const n of INHERITED_PREDICTED)
+		assert.ok(predicted.has(n), `the walk no longer predicts reply ${n}, which Increment 23 calibrated against`);
 	for (const n of [9, 16, 18, 557])
 		assert.ok(seen.includes(n), `reply ${n} was on the socket at Increment 23 and is no longer seen`);
 	assert.deepStrictEqual(seen.filter(n => !sentByWire.has(n)), [], 'a reply counted seen is not in the capture');
 	assert.deepStrictEqual(missing.filter(n => sentByWire.has(n)), [], 'a reply counted missing is in the capture');
 	assert.strictEqual(seen.length + missing.length, predicted.size, 'the seen/missing split must cover the prediction');
-	assert.strictEqual(gated.length, 2, 'after RX activation only two replies come solely from unreachable requests');
+	assert.strictEqual(gated.length, 19, 'only these replies come solely from requests the shipped dispatcher does not reach');
 	assert.strictEqual(answered.length, missing.length - gated.length,
 		'a missing reply is neither gated behind an unreachable request nor predicted by an answered one');
-	assert.deepStrictEqual(gated.slice().sort((a, b) => a - b), [1377, 1816]);
+	assert.deepStrictEqual(gated.slice().sort((a, b) => a - b),
+		[119, 249, 391, 406, 567, 571, 681, 713, 800, 1064, 1232, 1244, 1376, 1377, 1525, 1641, 1780, 1790, 1985]);
+	assert.deepStrictEqual(answered.slice().sort((a, b) => a - b), [3, 318, 815, 1555, 2055]);
 	// the header must state these, not a stale copy of them
 	const note = F.notes.join('\n');
 	for (const n of [predicted.size, seen.length, missing.length, gated.length, answered.length]) {

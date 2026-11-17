@@ -120,29 +120,15 @@ namespace AgentServer.Packet.Send
 					}
 				}
 			}
-			// Fill missing status slots with safe defaults (satiety/max bars).
-			if (vals[0] <= 0)
-			{
-				vals[0] = 240;
-			}
-			if (vals[1] <= 0)
-			{
-				vals[1] = 100;
-			}
-			if (vals[2] <= 0)
-			{
-				vals[2] = 1000;
-			}
+			// Zero is a real status, not a missing default.
 			for (int i = 0; i < 4; i++)
 			{
 				ns.Write(vals[i]);
 			}
 			ns.Write(value.MotionList < 0 ? 0L : value.MotionList);
 			ns.Write(value.PurchaseMotionList < 0 ? 0L : value.PurchaseMotionList);
-			// Keep wire names ASCII. Thai/UTF-8 DB names vs Encoding.Default desync
-			// the short-length string and leave the Shu list looking empty.
-			string name = "Shu" + characterItemID;
-			ns.WriteAnsiFixed_intSize(name);
+			// Names are length-prefixed in CP874.
+			ns.WriteAnsiFixed_intSize(value.Name);
 			ns.Write(value.state);
 		}
 	}

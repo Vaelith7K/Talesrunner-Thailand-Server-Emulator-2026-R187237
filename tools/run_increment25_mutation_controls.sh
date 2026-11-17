@@ -49,8 +49,9 @@
 #      is dead code and a mutation there is invisible to the live tree. It is judged by the authorization
 #      module's own suite, whose D-series classifies synthetic states, because that is the only place
 #      this branch is still reachable.
-#   Y1/Y2 quote the digests and source hashes this artifact actually publishes now; the dormancy-era
-#      literals they used to move are gone from it.
+#   Y1 quotes the digest this artifact publishes now (the dormancy-era literal it used to move is gone
+#      from it); Y2 matches the source-hash LINE instead of the hash, because this campaign edits the
+#      file whose hash that row carries.
 # Everything else in this script is state-agnostic by construction.
 #
 # The repository is never modified: every mutation lands inside a mirror at $TEMP, every mutated file is
@@ -283,8 +284,13 @@ expect_red "Y1-published-digest-moved-by-one-nibble" \
 	's/DIGEST=78b40acd/DIGEST=100bdbac/' \
 	"$REPO/$DRYRUN_MD" C05 \
 	"the authorized RX-set fingerprint this packet quotes — the armed one, which is what section 2.2 required be measured fresh"
+# Y2 moves the published hash of LoginPathRegister.cs matched on its LABEL, not on its digest. The first
+# version of this control quoted the eight hex characters the hash began with, and died the moment the
+# campaign honestly re-rendered the artifact after editing that file — a stale needle mutates nothing,
+# and a sed round-trip over this mixed-CRLF transcript still rewrites bytes, so apply_mutation's "changed
+# nothing" guard could not see the decay. The all-zero constant cannot be any file's real hash.
 expect_red "Y2-published-source-hash-moved" \
-	's/^MEAS E01 sha256 3ee70f1e/^MEAS E01 sha256 0ee70f1e/' \
+	"s/(MEAS E01 sha256 )[0-9a-f]{64}( +[^ ]*LoginPathRegister\\.cs)/\\1$(printf '0%.0s' {1..64})\\2/" \
 	"$REPO/$DRYRUN_MD" C06 \
 	"the live tree the decision applies to"
 expect_red "Y3-probe-check-count-inflated" \

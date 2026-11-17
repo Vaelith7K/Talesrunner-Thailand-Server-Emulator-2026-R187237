@@ -11,10 +11,15 @@
 #
 # The second claim is about traffic, and traffic is measurement, not source. That is the census
 # (reports/Task14/evidence/Task14_2_shop_wire_census.tsv for the corpus that justified the demands, frozen,
-# and ..._post_activation.tsv for the register as it stands now), which sections D, E and G read as data.
-# Step 0 therefore re-runs the generator and demands a byte-identical live file, the way Increment 13 and
-# Task 14.1 proved their registers are instruments rather than transcriptions, and step 0b demands that the
-# frozen one still names the corpus it was measured from. A demand comment that no longer matches its own
+# and ..._post_task14_8.tsv for the register as it stands now), which sections D, E and G read as data.
+# Step 0 re-runs the generator and hands both files to tools/check_census_reproduction.js, which compares the
+# census as claims: subject/kind/direction/wire/client-name must match exactly and in order, so a hand-edited
+# row, a deleted subject or a demand that left the table all fail; measured counts may only grow, since the
+# register is append-only; and a subject the census recorded as ZERO rows must still be zero, because that
+# silence is the evidence that authorized taking the number. What it no longer compares byte-for-byte are the
+# rows/connections/timestamp columns, which moved the first time the Owner opened a client after this pin was
+# written — a byte compare there reported a live session as if it were an edited claim. Step 0b demands that
+# the frozen one still names the corpus it was measured from. A demand comment that no longer matches its own
 # measurements fails here instead of aging quietly.
 #
 # Sections C and F read the code that only runs inside a live connection as TEXT (ClientConnection,
@@ -31,9 +36,13 @@ cd "$(dirname "$0")/.."
 CSC="/c/Program Files (x86)/Microsoft Visual Studio/18/BuildTools/MSBuild/Current/Bin/Roslyn/csc.exe"
 OUT="${TEMP:-/tmp}/task14_2_acceptance.exe"
 REGEN="${TEMP:-/tmp}/task14_2_census_reproduced.tsv"
-ARTIFACT="reports/Task14/evidence/Task14_2_shop_wire_census_post_activation.tsv"
+ARTIFACT="reports/Task14/evidence/Task14_2_shop_wire_census_post_task14_8.tsv"
 PRE_ARTIFACT="reports/Task14/evidence/Task14_2_shop_wire_census.tsv"
 REGISTER="bin/Logs/Agent/opcodes_seen.tsv"
+# The post-activation census the 14.2 report cites is kept in the tree untouched; it is what the seven shop
+# demands were measured against, and it no longer covers the four 14.8 subjects, which is a coverage fact
+# rather than a contradiction. $ARTIFACT is the same generator over the register as it stands now.
+PRIOR_ARTIFACT="reports/Task14/evidence/Task14_2_shop_wire_census_post_activation.tsv"
 
 if [ ! -x "$CSC" ]; then
   echo "csc.exe not found at: $CSC" >&2
@@ -41,19 +50,15 @@ if [ ! -x "$CSC" ]; then
   exit 127
 fi
 
-echo "=== step 0: the post-activation census must regenerate byte-identically from the retained register"
+echo "=== step 0: the live census must still reproduce as claims from the retained register"
 if [ -f "$REGISTER" ]; then
   node tools/gen_task14_2_shop_census.js "$REGISTER" "$REGEN" >/dev/null
-  if cmp -s "$REGEN" "$ARTIFACT"; then
-    echo "reproducible: $ARTIFACT equals a fresh run of tools/gen_task14_2_shop_census.js"
-  else
-    echo "NOT REPRODUCIBLE: the shipped census does not match a fresh run of the generator."
-    echo "Either $REGISTER changed under the artifact, or a demand was edited without re-measuring it."
-    diff <(grep '^#' "$ARTIFACT") <(grep '^#' "$REGEN") || true
-    diff "$ARTIFACT" "$REGEN" | head -30 || true
-    echo "Re-run: node tools/gen_task14_2_shop_census.js   then re-read every demand comment against it."
-    exit 1
-  fi
+  node tools/check_census_reproduction.js "$ARTIFACT" "$REGEN"
+  # The 14.2-era census is judged against the same fresh render with the same rules, in --subset mode: it is
+  # allowed to lack subjects that later increments introduced, and nothing else. Every claim it does make must
+  # still reproduce, no count may go backwards, and its zero-row rivals must still be silent.
+  echo "--- the 14.2-era census, as a subset of the same fresh render"
+  node tools/check_census_reproduction.js "$PRIOR_ARTIFACT" "$REGEN" --subset || exit 1
 else
   echo "SKIP: $REGISTER is not in the tree; the census in $ARTIFACT is judged as shipped"
 fi

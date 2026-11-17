@@ -119,9 +119,9 @@ echo "suite in the mirror: $(grep -a 'checks passed' "$WORK/base.log")"
 echo
 echo "=== Part 1: the reply-side instrument's own rules, one at a time"
 expect_red "M1-producer-fallback-site-never-added" \
-	's#if \(!\(constructSites\.get\(s\.cls\) \|\| new Set\(\)\)\.size\) made\.add#if (false) made.add#' \
+	's#^    made\.add\(#    if (false) made.add(#' \
 	"$REPO/$GEN" D1 \
-	"the defect this increment found and fixed: a never-constructed stamper losing its only producer site"
+	"the inline-stamper fallback: a stamp held in a real method of a class nobody constructs is still the producer"
 expect_red "M2-row-set-drops-an-observed-wire" \
 	's#\[...observed\.keys\(\)\]\.sort#[...observed.keys()].slice(1).sort#' \
 	"$REPO/$GEN" A1 \
@@ -142,6 +142,14 @@ expect_red "M6-header-reports-a-state-it-did-not-read" \
 	's#profile \$\{profile\}#profile R187506#' \
 	"$REPO/$GEN" G3 \
 	"the header must report the shipped runtime state it actually read"
+expect_red "M7-never-built-constructor-counted-as-a-producer-again" \
+	's#^    if \(s\.method === s\.cls\) \{ dead\.push#    if (false) { dead.push#' \
+	"$REPO/$GEN" D2 \
+	"a stamp inside the constructor of a class the tree never builds is a stamp, not a producer site"
+expect_red "M8-bare-literal-stampers-not-indexed" \
+	's#^    if \(!ops\.size && /:\\s\*NetPacket\\b/\.test\(m\[0\]\)\) \{#    if (!ops.size \&\& false) {#' \
+	"$REPO/$GEN" D1 \
+	"CashPointAck and the PackedItemCollection family put the number in the opcode slot as a literal; a register that cannot see them calls those wires unproduced"
 
 echo
 echo "=== Part 2: one shipped authority at a time — the committed register must go stale, not quietly re-derive"

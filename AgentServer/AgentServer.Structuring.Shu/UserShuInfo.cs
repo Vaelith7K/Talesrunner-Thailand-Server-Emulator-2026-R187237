@@ -18,8 +18,17 @@ namespace AgentServer.Structuring.Shu
 
 		public void updateavatar(List<ShuAvatarInfo> avatarinfos)
 		{
+			// Missing snapshot slots must clear previously worn kinds.
+			for (int i = 0; i < ShuAvatarKind.Count; i++)
+			{
+				ShuAvatarKind[i] = 0;
+			}
 			foreach (ShuAvatarInfo item in avatarinfos.OrderBy((ShuAvatarInfo o) => o.Position))
 			{
+				if (item.Position < 0 || item.Position >= ShuAvatarKind.Count)
+				{
+					continue;
+				}
 				if (ShopItemTable.isShuItem(item.avatarItemNum))
 				{
 					cpk_type shuItemKind = ShopItemTable.getShuItemKind(item.avatarItemNum);

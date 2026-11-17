@@ -479,8 +479,8 @@ internal static class ActivationSetVetoAcceptance
 		Check(AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedRxEntries, AuthorizationArgs.ApprovedRx)
 			&& AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedTxEntries, AuthorizationArgs.ApprovedTx),
 			"safety: both runtime approval lists are exactly the owner's authorized sets [" + AuthorizationArgs.Text(R187237OpcodeTable.ApprovedRxEntries) + "] / [" + AuthorizationArgs.Text(R187237OpcodeTable.ApprovedTxEntries) + "], not something this suite populated");
-		Check(R187237OpcodeTable.All.Count == 735 && R187237OpcodeTable.All.Count(e => e.RawWire == e.Logical) == 101,
-			"safety: the manifest is still 735 rows (101 identity / 634 translation)");
+		Check(R187237OpcodeTable.All.Count == 735 && R187237OpcodeTable.All.Count(e => e.RawWire == e.Logical) == 102,
+			"safety: the manifest is still 735 rows (102 identity / 633 translation)");
 		Check(OpcodeRxResolver.FromManifest(true).Count == AuthorizationArgs.ApprovedRx.Count
 			&& OpcodeTxResolver.FromManifest(true).Count == AuthorizationArgs.ApprovedTx.Count,
 			"safety: a test-local enabled manifest resolver holds exactly the owner's authorized RX/TX pairs and nothing else (rx=" + OpcodeRxResolver.FromManifest(true).Count + " tx=" + OpcodeTxResolver.FromManifest(true).Count + ")");

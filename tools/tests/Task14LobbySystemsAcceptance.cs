@@ -303,17 +303,19 @@ internal static class Task14LobbySystemsAcceptance
 		Check(R187237OpcodeTable.ApprovedRxEntries.Count == 5 && R187237OpcodeTable.ApprovedTxEntries.Count == 3,
 			"A12 the authorized record is still five RX and three TX pairs (got " + R187237OpcodeTable.ApprovedRxEntries.Count
 			+ "/" + R187237OpcodeTable.ApprovedTxEntries.Count + ")");
-		Check(drx.Count == 3 && dtx.Count == 7, "A13 three RX and seven TX demands are seeded (got " + drx.Count + "/" + dtx.Count + ")");
+		Check(drx.Count == 4 && dtx.Count == 10, "A13 four RX and ten TX demands are seeded (got " + drx.Count + "/" + dtx.Count + ")");
 
-		// Net-zero is the whole argument for taking a number early: one pair gained, one lost, never a shrink.
-		Check(BroadTestMappingSet.RxEntries.Count == 470 && BroadTestMappingSet.TxEntries.Count == 470,
-			"A14 the broad table still holds 470 pairs per direction (got " + BroadTestMappingSet.RxEntries.Count
+		// The 14.8 demands are not net-zero on the TX side: three gained, three rivals displaced, one row the
+		// displaced chain had vetoed re-admitted. 471 + 162 is what the walk measures; the reconciliation below
+		// is what proves nothing was double-counted.
+		Check(BroadTestMappingSet.RxEntries.Count == 470 && BroadTestMappingSet.TxEntries.Count == 471,
+			"A14 the broad table holds 470 RX / 471 TX pairs (got " + BroadTestMappingSet.RxEntries.Count
 			+ "/" + BroadTestMappingSet.TxEntries.Count + ")");
-		Check(BroadTestMappingSet.ExcludedRxCount == 165 && BroadTestMappingSet.ExcludedTxCount == 164,
-			"A15 and still excludes 165 RX / 164 TX manifest rows (got " + BroadTestMappingSet.ExcludedRxCount
+		Check(BroadTestMappingSet.ExcludedRxCount == 164 && BroadTestMappingSet.ExcludedTxCount == 162,
+			"A15 and excludes 164 RX / 162 TX manifest rows (got " + BroadTestMappingSet.ExcludedRxCount
 			+ "/" + BroadTestMappingSet.ExcludedTxCount + ")");
-		Check(BroadTestMappingSet.RxEntries.Count + BroadTestMappingSet.ExcludedRxCount == 635
-			&& BroadTestMappingSet.TxEntries.Count + BroadTestMappingSet.ExcludedTxCount == 634,
+		Check(BroadTestMappingSet.RxEntries.Count + BroadTestMappingSet.ExcludedRxCount == 634
+			&& BroadTestMappingSet.TxEntries.Count + BroadTestMappingSet.ExcludedTxCount == 633,
 			"A16 kept+excluded reconciles with the walk's own accounting in each direction");
 	}
 
@@ -681,24 +683,40 @@ internal static class Task14LobbySystemsAcceptance
 			+ KindCount(kinds, "refused-rival-side") + " refused-rival-side, " + KindCount(kinds, "context") + " context");
 
 		CensusRow attr = At("C->S", ItemAttrRxKey);
-		Check(attr != null && attr.Kind == "demand-side" && attr.Mapping == "no" && attr.Connections == 18 && attr.Lengths == "4"
-			&& attr.CsvName == ItemAttrReqName,
+		// Re-measured 2026-11-17 against the register the Task 14.7 intake produced (6,617 rows / 44 connections).
+		// The census now carries BOTH sides of this demand: the earlier captures left 1967 untranslated (18 rows
+		// still resolving to 1967, which is the defect), and a later capture has 11 rows where the shipped table
+		// translated 1967 into 1955. map=no|yes is that split, not noise — pinning map=no would mean pinning the
+		// older corpus and throwing away the only observation that the repair fired on real traffic.
+		Check(attr != null && attr.Kind == "demand-side" && attr.Mapping == "no|yes" && attr.RowsAtRaw == 29
+			&& attr.RowsAtLogical == 18 && attr.Lengths == "4" && attr.CsvName == ItemAttrReqName,
 			"E08 the item-attribute request: " + Traffic(attr) + ", named " + (attr == null ? "?" : attr.CsvName)
-			+ ", untranslated in every connection that sent it — the defect the demand repairs");
-		Check(At("C->S", ItemAttrRxValue) != null && At("C->S", ItemAttrRxValue).Rows == 0,
+			+ " — 29 register rows all arrive on 1967, 18 of them still untranslated (the defect the demand repairs)"
+			+ " and 29-18=11 translated by the shipped table");
+		Check(At("C->S", ItemAttrRxValue) != null && At("C->S", ItemAttrRxValue).RowsAtRaw == 0
+			&& At("C->S", ItemAttrRxValue).Rows == attr.RowsAtRaw - attr.RowsAtLogical,
 			"E09 nothing arrives on C->S " + ItemAttrRxValue + " (" + (At("C->S", ItemAttrRxValue) == null ? "?" : At("C->S", ItemAttrRxValue).CsvName)
-			+ "), so taking that number as this pair's output moves no existing inbound traffic");
+			+ ") as its own raw number, and every row measured there is one of the frames 1967 just lost: "
+			+ Traffic(At("C->S", ItemAttrRxValue)) + " — so taking that number as this pair's output moves no"
+			+ " pre-existing inbound traffic and accounts for the translated frames exactly");
 		Check(At("C->S", 1793) != null && At("C->S", 1793).Rows == 0,
 			"E10 the displaced rival's key side (C->S 1793, " + OneDayAckName + ") has never been seen: " + Traffic(At("C->S", 1793)));
 
 		CensusRow attend = At("S->C", AttendanceTxKey);
-		Check(attend != null && attend.Kind == "demand-side" && attend.Mapping == "no" && attend.Connections == 22 && attend.Lengths == "10"
-			&& attend.CsvName == ServerSettingAckName,
-			"E11 the check-in reply left on wire 197 as " + (attend == null ? "?" : attend.CsvName) + ": " + Traffic(attend)
-			+ " — a 10-byte frame, which is result + count with an empty claim list");
-		Check(At("S->C", AttendanceTxValue) != null && At("S->C", AttendanceTxValue).Rows == 0,
-			"E12 wire " + AttendanceTxValue + " carried nothing in the corpus, so this demand moves a reply rather than colliding with one: "
-			+ Traffic(At("S->C", AttendanceTxValue)));
+		// Same re-measurement as E08: 22 register rows still show the check-in reply leaving on 197 untranslated
+		// (the corpus from before the demand shipped) while 34 rows intend logical 197 in total — the extra 12 are
+		// the frames the shipped table moved to 1731. Length 10 is the body in both states, which is what makes
+		// this pair a routing fact rather than a protocol change.
+		Check(attend != null && attend.Kind == "demand-side" && attend.Mapping == "no|yes" && attend.RowsAtRaw == 22
+			&& attend.RowsAtLogical == 34 && attend.Lengths == "10" && attend.CsvName == ServerSettingAckName,
+			"E11 the check-in reply still leaves on wire 197 in " + (attend == null ? "?" : attend.RowsAtRaw) + " of the "
+				+ (attend == null ? "?" : attend.RowsAtLogical) + " rows that intend it as " + (attend == null ? "?" : attend.CsvName)
+				+ ": " + Traffic(attend) + " — a 10-byte frame either way, which is result + count with an empty claim list");
+		Check(attend != null && At("S->C", AttendanceTxValue) != null && At("S->C", AttendanceTxValue).RowsAtLogical == 0
+			&& At("S->C", AttendanceTxValue).Rows == attend.RowsAtLogical - attend.RowsAtRaw,
+			"E12 wire " + AttendanceTxValue + " is not a number any frame intends natively (rows_at_logical=0), so this"
+				+ " demand moves a reply rather than colliding with one — and the rows it does carry are exactly the "
+				+ (attend.RowsAtLogical - attend.RowsAtRaw) + " that left 197: " + Traffic(At("S->C", AttendanceTxValue)));
 		CensusRow settingLost = At("S->C", 2021);
 		CensusRow settingKeptSide = At("C->S", AttendanceTxKey);
 		CensusRow settingInbound = At("C->S", 2021);
@@ -709,27 +727,35 @@ internal static class Task14LobbySystemsAcceptance
 			+ "->2021, A05) and " + Traffic(settingInbound) + " inbound — the displacement moved no observed frame");
 		CensusRow attendReq = At("C->S", 1615);
 		CensusRow attendLogical = At("C->S", EnumValue(AttendanceReqName));
-		Check(attendReq != null && attendReq.Mapping == "yes" && attendReq.Connections == 22 && attendReq.RowsAtRaw == 22
-			&& attendLogical != null && attendLogical.Rows == 22,
+		// 22 connections when this section was first pinned; the Task 14.7 intake read the later live dumps and the
+		// register now measures 34 on this wire. Re-derived, not widened to an inequality: every count in E14-E19 is
+		// read back out of the census rows the suite is handed, so a corpus that grows again fails here until it is
+		// measured.
+		Check(attendReq != null && attendReq.Mapping == "yes" && attendReq.Connections == 34 && attendReq.RowsAtRaw == 34
+			&& attendLogical != null && attendLogical.Rows == 34 && attendLogical.RowsAtRaw == 0,
 			"E14 the request side was already routed before this increment: " + Traffic(attendReq) + " on raw 1615, and the "
 			+ attendLogical.Rows + " rows measured at its logical " + EnumValue(AttendanceReqName) + " are those same frames "
-			+ "already resolved — which is why the fix is on the reply");
+			+ "already resolved (none arrives on " + EnumValue(AttendanceReqName) + " natively) — which is why the fix is on the reply");
 
 		CensusRow farm = At("C->S", FarmRxKey);
-		Check(farm != null && farm.Kind == "refused-candidate-side" && farm.RowsAtRaw == 22 && farm.RowsAtLogical == 44
-			&& farm.Mapping == "no|yes",
-			"E15 farm: " + Traffic(farm) + " — 22 raw-1192 frames pass through untranslated while 22 raw-1614 frames are translated INTO 1192, "
-			+ "two meanings on one number (" + (farm == null ? "?" : farm.CsvName) + ")");
 		CensusRow farmRivalA = At("C->S", 1614);
+		Check(farm != null && farm.Kind == "refused-candidate-side" && farm.RowsAtRaw == 34
+			&& farm.RowsAtLogical == 68 && farm.Mapping == "no|yes" && farmRivalA != null
+			&& farm.RowsAtLogical - farm.RowsAtRaw == farmRivalA.Rows,
+			"E15 farm: " + Traffic(farm) + " — " + farm.RowsAtRaw + " raw-1192 frames pass through untranslated while "
+			+ farmRivalA.Rows + " raw-1614 frames are translated INTO 1192, two meanings on one number ("
+			+ (farm == null ? "?" : farm.CsvName) + ")");
 		CensusRow farmRivalB = At("C->S", FarmRxValue);
-		Check(farmRivalA != null && farmRivalA.Kind == "refused-rival-side" && farmRivalA.Mapping == "yes" && farmRivalA.Connections == 22,
-			"E16 rival A " + ComboDetailReqName + " is translating in 22 connections today: " + Traffic(farmRivalA));
-		Check(farmRivalB != null && farmRivalB.Mapping == "yes" && farmRivalB.Connections == 22,
-			"E17 rival B " + CompetitionReqName + " is translating in 22 connections today: " + Traffic(farmRivalB));
+		Check(farmRivalA != null && farmRivalA.Kind == "refused-rival-side" && farmRivalA.Mapping == "yes" && farmRivalA.Connections == 34,
+			"E16 rival A " + ComboDetailReqName + " is translating in " + (farmRivalA == null ? "?" : farmRivalA.Connections)
+			+ " connections today: " + Traffic(farmRivalA));
+		Check(farmRivalB != null && farmRivalB.Mapping == "yes" && farmRivalB.Connections == 34,
+			"E17 rival B " + CompetitionReqName + " is translating in " + (farmRivalB == null ? "?" : farmRivalB.Connections)
+			+ " connections today: " + Traffic(farmRivalB));
 		CensusRow misdispatch = At("S->C", 595);
-		Check(misdispatch != null && misdispatch.Mapping == "yes" && misdispatch.Lengths == "24966" && misdispatch.Connections == 22,
+		Check(misdispatch != null && misdispatch.Mapping == "yes" && misdispatch.Lengths == "24966" && misdispatch.Connections == 34,
 			"E18 and the answer those frames drew was " + ComboDetailAckName + " on wire 595: " + Traffic(misdispatch));
-		Check(At("S->C", 1211) != null && At("S->C", 1211).Mapping == "yes" && At("S->C", 1211).Connections == 22,
+		Check(At("S->C", 1211) != null && At("S->C", 1211).Mapping == "yes" && At("S->C", 1211).Connections == 34,
 			"E19 the farm REPLY half already works (S->C 1211, " + FarmAckName + "): " + Traffic(At("S->C", 1211))
 			+ " — the refusal is about the request half only");
 		CensusRow parkIn = At("C->S", 1222);
@@ -743,12 +769,20 @@ internal static class Task14LobbySystemsAcceptance
 		CensusRow claimReqLogical = At("C->S", ClaimReqLogical);
 		CensusRow claimAck = At("S->C", ClaimAckLogical);
 		CensusRow claimAckWire = At("S->C", ClaimAckRaw);
-		Check(claimReq != null && claimReq.Rows == 0 && claimReqLogical != null && claimReqLogical.Rows == 0
-			&& claimAck != null && claimAck.Rows == 0 && claimAckWire != null && claimAckWire.Rows == 0,
-			"E21 the claim round trip is empty on all four of its numbers: " + Traffic(claimReq) + " on the request wire, "
-			+ Traffic(claimReqLogical) + " on the logical it resolves to, " + Traffic(claimAck) + " on the reply's key side and "
-			+ Traffic(claimAckWire) + " on the wire it would answer on — the client never got far enough to claim, which is what C19's "
-			+ "\"no demand needed\" looks like in traffic rather than in the table");
+		// This section was written when the corpus had never seen a claim: E21 reported four empty numbers, which
+		// is what C19's "no demand needed" looked like in traffic. The Task 14.7 intake read the later live dumps
+		// and two round trips are now in the register — request raw 561 resolved to logical 771, reply intended as
+		// logical 579 and emitted on raw 207. Both pairs are native (walk_state kept, no demand row claims them),
+		// so the observation supports C19 rather than replacing it: the claim path routed correctly with no help.
+		Check(claimReq != null && claimReq.Rows == 2 && claimReq.RowsAtRaw == 2 && claimReq.Mapping == "yes"
+			&& claimReqLogical != null && claimReqLogical.Rows == 2 && claimReqLogical.RowsAtRaw == 0
+			&& claimAck != null && claimAck.Rows == 2 && claimAck.RowsAtLogical == 2
+			&& claimAckWire != null && claimAckWire.Rows == 2 && claimAckWire.RowsAtLogical == 0 && claimAckWire.Mapping == "yes",
+			"E21 the claim round trip now appears twice, and on pairs this increment did not add: "
+			+ Traffic(claimReq) + " on the request wire, " + Traffic(claimReqLogical) + " on the logical it resolves to, "
+			+ Traffic(claimAck) + " on the reply's key side and " + Traffic(claimAckWire) + " on the wire it answered on ("
+			+ (claimAckWire == null ? "?" : claimAckWire.CsvName) + ") — two connections got that far, which is C19's \"no demand"
+			+ " needed\" measured in traffic; two observations are not a rendered panel");
 	}
 
 	// ====================================== F — what this increment did NOT do
@@ -791,8 +825,11 @@ internal static class Task14LobbySystemsAcceptance
 				&& System.Text.RegularExpressions.Regex.IsMatch(l, @"new KeyValuePair<ushort, ushort>\(\s*\d+\s*,\s*\d+\s*\)"));
 		// Re-pinned at the Task 14 live-findings delivery: the shipped table carries a 7th TX demand
 		// (logical 1408 -> wire 716, eServer_ITEM_ONOFF_ACK, reports/Task14/Task14_Live_Findings_Stabilization.md
-		// §5). The point of the count is "and no more", so it moves only when a demand is actually shipped.
-		Check(demandRows == 10, "F07 " + BroadSource + " declares ten literal demand rows (3 RX + 7 TX) and no more (" + demandRows + ")");
+		// §5). Task 14.8 then shipped three item answers on their client numbers (cube 676 -> 1685, costume
+		// bookmark 221 -> 737, experience 140 -> 1332) and the trade-window request (C->S 1648 -> logical 351,
+		// eServer_EXCHANGE_SYSTEM_EXCHANGE_REQ). The point of the count is "and no more", so it moves
+		// only when a demand is actually shipped.
+		Check(demandRows == 14, "F07 " + BroadSource + " declares fourteen literal demand rows (4 RX + 10 TX) and no more (" + demandRows + ")");
 
 		if (File.Exists(Path.Combine(_repoRoot, Register)))
 		{

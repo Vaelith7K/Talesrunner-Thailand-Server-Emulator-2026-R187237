@@ -555,8 +555,8 @@ internal static class DispatchBasisAcceptance
 		Console.WriteLine("--- H: the repair moved no number — manifest, permission source and factory as they stand");
 		int rows = R187237OpcodeTable.All.Count;
 		Check(rows == 735, string.Format("H01 the manifest is still 735 rows — measured {0}", rows));
-		Check(R187237OpcodeTable.All.Count(e => e.Identity) == 101 && R187237OpcodeTable.All.Count(e => !e.Identity) == 634,
-			string.Format("H02 still 101 identity and 634 reshuffled — measured {0}/{1}",
+		Check(R187237OpcodeTable.All.Count(e => e.Identity) == 102 && R187237OpcodeTable.All.Count(e => !e.Identity) == 633,
+			string.Format("H02 still 102 identity and 633 reshuffled — measured {0}/{1}",
 				R187237OpcodeTable.All.Count(e => e.Identity), R187237OpcodeTable.All.Count(e => !e.Identity)));
 		Check(Conf.ClientProfileId == "R187237",
 			string.Format("H03 the active profile is still {0}", Conf.ClientProfileId));

@@ -185,14 +185,7 @@ namespace AgentServer.Holders
 			ShuSystemHandle.UpdateUserShuInfo(currentAccount, currentAccount.CurrentShuID, shuAvatars, shuChar, shuStat);
 			// debug_trgame "%d Shu MP" = point type 2100. Push so HUD is not left at -1.
 			int shuMpHud = shuInfos.remainMP;
-			if (shuMpHud < 0)
-			{
-				shuMpHud = 0;
-			}
-			if (shuMpHud > 20)
-			{
-				shuMpHud = 20;
-			}
+			ShuSystemHandle.ClampShuMp(ref shuMpHud);
 			Client.SendAsync(new GetUserPoint(2100, shuMpHud, shuMpHud, last));
 			// The client never asks for its own guild, so push it here. Without
 			// this every guild button says the character has no guild, even with

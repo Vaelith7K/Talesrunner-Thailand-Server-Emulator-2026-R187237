@@ -58,14 +58,21 @@ DRYRUNTOOL=tools/scratch_activation_dryrun.js
 REPLAYSUITE=tools/tests/lobby_burst_replay_acceptance.js
 DRYRUNSUITE=tools/tests/scratch_activation_dryrun_acceptance.js
 REPLAY_TSV=reports/Task12/Task13/Task13_Increment22_LobbyBurstReplay.tsv
-DRYRUN_MD=reports/Task12/Task13/Task13_Increment22_ScratchActivationDryRun.md
+# Task 14.7 re-point: the scratch dry-run packet moved from the Increment 22 filename to Increment 24 and
+# then to Increment 25, and the suite (tools/tests/scratch_activation_dryrun_acceptance.js, COMMITTED) has
+# read the Increment 25 file all along. The four Part 4 controls below still mutated the 22-named file, so
+# they mutated an artifact no check reads — which is exactly why they read GREEN against C04/C05/E04/E02 and
+# proved nothing. The path now names the file the suite actually opens, and the read-only prior packet the
+# same suite re-derives its growth term from is guarded too.
+DRYRUN_MD=reports/Task12/Task13/Task13_Increment25_ScratchActivationDryRun.md
+DRYRUN_PRIOR=reports/Task12/Task13/Task13_Increment24_ScratchActivationDryRun.md
 CAPTURE=reports/Task12/evidence/capture_records.tsv
 
 # Everything both suites read, and every instrument they drive.
-MIRRORED=("$REPLAYGEN" "$DRYRUNTOOL" "$TABLEGEN" "$REPLAYSUITE" "$DRYRUNSUITE" "$REPLAY_TSV" "$DRYRUN_MD")
+MIRRORED=("$REPLAYGEN" "$DRYRUNTOOL" "$TABLEGEN" "$REPLAYSUITE" "$DRYRUNSUITE" "$REPLAY_TSV" "$DRYRUN_MD" "$DRYRUN_PRIOR")
 # The real files the run must leave untouched.
 GUARDED=("$MANIFEST" "$OP/LoginPathRegister.cs" "$OP/Opcodes.cs" "$CONN" "$CONF"
-	"$REPLAYGEN" "$DRYRUNTOOL" "$TABLEGEN" "$REPLAYSUITE" "$DRYRUNSUITE" "$REPLAY_TSV" "$DRYRUN_MD" "$CAPTURE")
+	"$REPLAYGEN" "$DRYRUNTOOL" "$TABLEGEN" "$REPLAYSUITE" "$DRYRUNSUITE" "$REPLAY_TSV" "$DRYRUN_MD" "$DRYRUN_PRIOR" "$CAPTURE")
 
 sha() { sha256sum "$1" | cut -d' ' -f1; }
 
@@ -172,10 +179,10 @@ expect_red "P5-count-every-direction-not-just-client-to-server" \
 	"s/!== 'C->S'/=== 'C->S'/" \
 	"$REPO/$REPLAYGEN" run_replay A02 \
 	"the register's basis: the wires the client actually sent"
-expect_red "P6-judge-the-pre-login-chain-on-the-raw-basis-again" \
-	's/const preAfter = afterNames/const preAfter = gateOffNames/' \
-	"$REPO/$REPLAYGEN" run_replay C04 \
-	"the after-RX side of the pre-login allowlist"
+expect_red "P6-judge-today-on-the-raw-basis-ignoring-the-approvals" \
+	's/const todayWire = approvedTarget === undefined \? wire : approvedTarget;/const todayWire = wire;/' \
+	"$REPO/$REPLAYGEN" run_replay C02 \
+	"the basis each row is judged on, which is the whole point of an armed tree"
 expect_red "P7-drop-a-reason-code-push" \
 	"/reasons\\.push\\('REPLY_TX_UNAPPROVED'\\)/d" \
 	"$REPO/$REPLAYGEN" run_replay C08 \
@@ -195,14 +202,14 @@ expect_red "A1-dispatcher-label-deleted" \
 	'/case Opcodes\.eServer_GAME_OPTION_SET_REQ:/d' \
 	"$REPO/$CONN" run_replay E02 \
 	"the artifact is stale the moment the dispatcher it describes moves"
-expect_red "A2-production-rx-approval-list-populated" \
-	's/ApprovedRxEntries = new List<KeyValuePair<ushort, ushort>>\(\)\.AsReadOnly\(\);/ApprovedRxEntries = new List<KeyValuePair<ushort, ushort>> { new KeyValuePair<ushort, ushort>(858, 653) }.AsReadOnly();/' \
+expect_red "A2-production-rx-approval-list-drifted-from-the-authorized-set" \
+	's/new KeyValuePair<ushort, ushort>\(217, 716\)/new KeyValuePair<ushort, ushort>(217, 717)/' \
 	"$REPO/$MANIFEST" run_replay D01 \
-	"the dormancy the register states in its own header"
-expect_red "A3-rx-translation-gate-opened" \
-	's/public static bool EnableRxTranslation = false;/public static bool EnableRxTranslation = true;/' \
+	"the approval state the register states in its own header"
+expect_red "A3-rx-translation-gate-closed-against-the-authorization" \
+	's/public static bool EnableRxTranslation = true;/public static bool EnableRxTranslation = false;/' \
 	"$REPO/$CONF" run_replay D02 \
-	"the closed-gate invariant every after_rx_* column assumes"
+	"the gate state every after_rx_* column assumes"
 expect_red "A4-reply-serializer-stamps-another-opcode" \
 	's/WriteOP\(Opcodes\.eServer_GET_AVATAR_ACK\)/WriteOP(Opcodes.eServer_GET_AVATAR_FAIL_ACK)/' \
 	"$REPO/AgentServer/AgentServer.Packet.Send/GET_AVATAR_ACK.cs" run_replay E02 \
@@ -242,10 +249,10 @@ expect_red "X8-dry-run-loses-the-shipped-path-guard" \
 	'/refusing to run the generator over the shipped table/d' \
 	"$REPO/$DRYRUNTOOL" run_dryrun D01 \
 	"the refusal that keeps a scratch scenario off the production table"
-expect_red "X9-dry-run-preflight-stops-trusting-an-armed-tree" \
-	's/ is not empty in / WAS empty in /' \
+expect_red "X9-dry-run-preflight-stops-refusing-a-foreign-armed-tree" \
+	'/armed with a set the authorization does not describe/d' \
 	"$REPO/$DRYRUNTOOL" run_dryrun D03 \
-	"the preflight that pins every scenario to an empty shipped list"
+	"the preflight that refuses a tree armed with a set the authorization does not describe"
 
 echo
 echo "=== Part 4: one claim per committed artifact, including the claims that cross instruments"
@@ -258,16 +265,16 @@ expect_red "Y2-the-register-claims-a-different-rx-pair" \
 	"$REPO/$REPLAY_TSV" run_dryrun C01 \
 	"the six pairs the dry-run seeds being the six the register replays"
 expect_red "Y3-a-published-digest-moved-by-one-nibble" \
-	's/DIGEST=2e7cb3af/DIGEST=1e7cb3af/' \
-	"$REPO/$DRYRUN_MD" run_dryrun C04 \
+	's/DIGEST=78b40acde514/DIGEST=18b40acde514/' \
+	"$REPO/$DRYRUN_MD" run_dryrun C05 \
 	"the fingerprint the owner packet would quote"
 expect_red "Y4-a-published-source-hash-moved" \
-	's/^MEAS E01 sha256 c2d2db0b/^MEAS E01 sha256 02d2db0b/' \
-	"$REPO/$DRYRUN_MD" run_dryrun C05 \
+	's/^MEAS E01 sha256 3b1bd028/^MEAS E01 sha256 2b1bd028/' \
+	"$REPO/$DRYRUN_MD" run_dryrun C06 \
 	"the live tree the decision applies to"
 expect_red "Y5-a-probe-check-count-inflated" \
-	's/PROBE \(scratch\) PASSED \(56 checks\)/PROBE (scratch) PASSED (57 checks)/' \
-	"$REPO/$DRYRUN_MD" run_dryrun E04 \
+	's/PROBE \(shipped\) PASSED \(116 checks\)/PROBE (shipped) PASSED (117 checks)/' \
+	"$REPO/$DRYRUN_MD" run_dryrun E05 \
 	"the armed run the packet calls boot-safe"
 expect_red "Y6-section-2-hand-edited" \
 	's/## 2\. The pairs under review/## 2. The pairs under review (touched by hand)/' \

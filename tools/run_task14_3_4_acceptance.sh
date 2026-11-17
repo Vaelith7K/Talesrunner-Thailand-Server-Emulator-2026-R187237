@@ -16,9 +16,10 @@
 # which is the failure that would stop every client from connecting. Only the compiled guard can answer that.
 #
 # The remaining claims are measurements, and measurements go stale. Step 0 re-runs the census generator against
-# the retained register and demands a byte-identical artifact, the way Increment 13, Task 14.1 and 14.2 proved
-# their registers are instruments rather than transcriptions. A demand comment or a refusal cost that no longer
-# matches its own measurements fails here instead of aging quietly.
+# the retained register and demands that the artifact still reproduce as claims — the way Increment 13, Task 14.1
+# and 14.2 proved their registers are instruments rather than transcriptions, but keyed by what each row asserts
+# rather than by bytes, because the Owner opens a client and the register grows. A demand comment or a refusal
+# cost that no longer matches its own measurements fails here instead of aging quietly.
 #
 # Nothing here starts a client or a server, opens a socket, sends a packet, performs a login, writes a capture,
 # changes a gate, or touches the owner's authorization record. The database is never connected to: the shipped
@@ -38,19 +39,13 @@ if [ ! -x "$CSC" ]; then
   exit 127
 fi
 
-echo "=== step 0: the lobby-systems census must regenerate byte-identically from the retained register"
+echo "=== step 0: the lobby-systems census must still reproduce as claims from the retained register"
 if [ -f "$REGISTER" ]; then
   node tools/gen_task14_3_4_census.js "$REGISTER" "$REGEN" >/dev/null
-  if cmp -s "$REGEN" "$ARTIFACT"; then
-    echo "reproducible: $ARTIFACT equals a fresh run of tools/gen_task14_3_4_census.js"
-  else
-    echo "NOT REPRODUCIBLE: the shipped census does not match a fresh run of the generator."
-    echo "Either $REGISTER changed under the artifact, or a demand/refusal was edited without re-measuring it."
-    diff <(grep '^#' "$ARTIFACT") <(grep '^#' "$REGEN") || true
-    diff "$ARTIFACT" "$REGEN" | head -30 || true
-    echo "Re-run: node tools/gen_task14_3_4_census.js   then re-read every demand comment and the farm refusal against it."
-    exit 1
-  fi
+  # Compared as claims, not bytes: subject/kind/direction/wire/client-name/walk_state must be exactly what the
+  # generator produces now, measured rows may only grow, and every 0-row claim — including the farm rivals'
+  # silence — must still be 0. The rows, connections and timestamps are the register moving, not the census.
+  node tools/check_census_reproduction.js "$ARTIFACT" "$REGEN" || exit 1
 else
   echo "SKIP: $REGISTER is not in the tree; the census in $ARTIFACT is judged as shipped"
 fi

@@ -52,12 +52,18 @@ namespace AgentServer.Packet.Send
 			// R186632 reads this marker as UInt16. Writing it as Int32 shifted
 			// following fields by two and made storage limits overlap a date.
 			ns.Write((ushort)601);
-			// Always re-read fdMP — login SP sometimes returns stale/5 while UserShuInfo is 20.
+			// Always re-read fdMP — the login SP can return a stale value while
+			// UserShuInfo already holds the current pool.
 			// The client reads remainMP and maxMP after the UInt16 marker.
 			int shuMp = ReadShuMpForLogin(User.UserNum, logininfo.shuMP);
 			logininfo.shuMP = shuMp;
+			int shuMaxMp = ShuSystemHandle.ShuMpRefillTarget();
+			if (shuMp > shuMaxMp)
+			{
+				shuMaxMp = shuMp;
+			}
 			ns.Write(shuMp); // remainMP
-			ns.Write(20); // maxMP
+			ns.Write(shuMaxMp); // maxMP
 			using (MySqlConnection mySqlConnection = new MySqlConnection(Conf.Connstr))
 			{
 				mySqlConnection.Open();
@@ -211,14 +217,7 @@ namespace AgentServer.Packet.Send
 			catch
 			{
 			}
-			if (fallback < 0)
-			{
-				return 0;
-			}
-			if (fallback > 20)
-			{
-				return 20;
-			}
+			ShuSystemHandle.ClampShuMp(ref fallback);
 			return fallback;
 		}
 	}

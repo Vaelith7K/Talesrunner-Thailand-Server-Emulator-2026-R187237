@@ -423,8 +423,8 @@ expect_red tsv-hijack-cell-edited     's#eServer_GET_AVATAR_ITEMS_REQ#eServer_GE
 expect_red tsv-reason-code-added      's#\tNONE$#\tTRUE_LOGICAL_NOT_CASED#' "$TSV"
 expect_red tsv-row-deleted            '/^46/ { /^46\t/d }' "$TSV"
 expect_red tsv-header-tally-edited    's#TRUE_LOGICAL_NOT_CASED=53#TRUE_LOGICAL_NOT_CASED=54#' "$TSV"
-expect_red tsv-header-bodystatus-edited 's#61 PARSES it#62 PARSES it#' "$TSV"
-expect_red tsv-header-arithmetic-edited 's#735 = 101 identity#735 = 102 identity#' "$TSV"
+expect_red tsv-header-bodystatus-edited 's#60 PARSES it#61 PARSES it#' "$TSV"
+expect_red tsv-header-arithmetic-edited 's#735 = 102 identity#735 = 103 identity#' "$TSV"
 expect_red tsv-header-coverage-edited 's#0 of them appear#12 of them appear#' "$TSV"
 expect_red tsv-header-basis-edited    's#hazard rows: 0 of them resolve#hazard rows: 7 of them resolve#' "$TSV" A14
 expect_red tsv-basis-cell-edited      's#\t-\tRAW_TO_SWITCH\t#\t-\tRESOLVED_BEFORE_SWITCH\t#' "$TSV" A13

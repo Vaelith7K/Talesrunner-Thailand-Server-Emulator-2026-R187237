@@ -477,8 +477,8 @@ internal static class CanonicalIdentityAcceptance
 
 	private static void RegisterRegression()
 	{
-		Check(R187237OpcodeTable.All.Count == 735 && R187237OpcodeTable.All.Count(e => e.RawWire == e.Logical) == 101,
-			"Manifest unchanged: 735 rows, 101 identity and 634 translation pairs");
+		Check(R187237OpcodeTable.All.Count == 735 && R187237OpcodeTable.All.Count(e => e.RawWire == e.Logical) == 102,
+			"Manifest unchanged: 735 rows, 102 identity and 633 translation pairs");
 		Check(LoginPathRegister.All.Count == 30
 			&& LoginPathRegister.All.Count(d => d.ActivationPermission) == AuthorizationArgs.Permitted.Count
 			&& PermittedRegisterRows() == AuthorizationArgs.PermittedText(),

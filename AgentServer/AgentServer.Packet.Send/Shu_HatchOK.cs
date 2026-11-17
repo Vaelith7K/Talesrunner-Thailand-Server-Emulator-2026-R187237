@@ -3,7 +3,6 @@ using System.Linq;
 using AgentServer.Structuring.Opcode;
 using AgentServer.Structuring.Shu;
 using LocalCommons.Network;
-using LocalCommons.Utilities;
 
 namespace AgentServer.Packet.Send
 {
@@ -18,36 +17,18 @@ namespace AgentServer.Packet.Send
 			long newCharId = infos.characterItemID.Count > 0 ? infos.characterItemID[0] : 0L;
 			ns.Write(newCharId);
 			int num = infos.shuitems.Values.Sum((List<ShuItemInfo> s) => s.Count);
-			bool flag = false;
+			ns.Write(num);
+			// Missing egg rows must not recreate consumed inventory.
 			if (infos.shuitems.TryGetValue(0L, out var value))
 			{
-				flag = true;
-			}
-			else
-			{
-				num++;
-			}
-			ns.Write(num);
-			if (flag)
-			{
-				int desc = value[0].itemdescnum != 0 ? value[0].itemdescnum : eggItemNum;
-				long got = value[0].gotDateTime > 0
-					? value[0].gotDateTime
-					: Utility.ConvertToTimestamp(System.DateTime.Now);
-				int cnt = value[0].count > 0 ? value[0].count : 1;
-				ns.Write(desc);
-				ns.Write(eggitemid);
-				ns.Write(got);
-				ns.Write(cnt);
-				ns.Write(value[0].state);
-			}
-			else
-			{
-				ns.Write(eggItemNum);
-				ns.Write(eggitemid);
-				ns.Write(Utility.ConvertToTimestamp(System.DateTime.Now));
-				ns.Write(1);
-				ns.Write(0);
+				foreach (ShuItemInfo egg in value)
+				{
+					ns.Write(egg.itemdescnum != 0 ? egg.itemdescnum : eggItemNum);
+					ns.Write(egg.itemID);
+					ns.Write(egg.gotDateTime);
+					ns.Write(egg.count < 0 ? 0 : egg.count);
+					ns.Write(egg.state);
+				}
 			}
 			foreach (KeyValuePair<long, List<ShuItemInfo>> item in infos.shuitems.Where((KeyValuePair<long, List<ShuItemInfo>> w) => w.Key != 0))
 			{

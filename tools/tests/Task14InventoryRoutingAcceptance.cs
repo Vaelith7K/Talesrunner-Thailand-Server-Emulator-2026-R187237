@@ -295,10 +295,11 @@ internal static class Task14InventoryRoutingAcceptance
 		Check(!BroadTestMappingSet.DemandedRxPairs.Any(p => Has(rx, p.Value, p.Key))
 			&& !BroadTestMappingSet.DemandedTxPairs.Any(p => Has(tx, p.Value, p.Key)),
 			"A07 no demand pair was inverted — a demanded pair keeps the direction the manifest gives it");
-		Check(rx.Count == 470 && tx.Count == 470,
-			"A08 populations are net-zero: rx:" + rx.Count + " tx:" + tx.Count + " (one pair gained, one displaced, per direction)");
-		Check(BroadTestMappingSet.ExcludedRxCount == 165 && BroadTestMappingSet.ExcludedTxCount == 164,
-			"A09 exclusions are net-zero too: rx:" + BroadTestMappingSet.ExcludedRxCount + " tx:" + BroadTestMappingSet.ExcludedTxCount);
+		Check(rx.Count == 470 && tx.Count == 471,
+			"A08 populations: rx:" + rx.Count + " tx:" + tx.Count
+				+ " (14.8 moves TX to 471: the three new demands displace three rivals and re-admit one row the displaced chain had vetoed)");
+		Check(BroadTestMappingSet.ExcludedRxCount == 164 && BroadTestMappingSet.ExcludedTxCount == 162,
+			"A09 exclusions: rx:" + BroadTestMappingSet.ExcludedRxCount + " tx:" + BroadTestMappingSet.ExcludedTxCount);
 		foreach (KeyValuePair<ushort, ushort> p in AuthorizationArgs.ApprovedRx)
 		{
 			Check(Has(rx, p.Key, p.Value), "A10 the owner's approved RX " + p.Key + "->" + p.Value + " is still in the broad table");

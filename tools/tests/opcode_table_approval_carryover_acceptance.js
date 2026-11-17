@@ -10,7 +10,7 @@
 //
 // What is asserted here, in order of the failure it closes:
 //   A  a regenerate of the pristine shipped table is byte-identical and deterministic, so the
-//      carry-over reader did not disturb the evidence manifest (735 rows / 101 identity);
+//      carry-over reader did not disturb the evidence manifest (735 rows / 102 identity);
 //   B  a seeded activation — the critical-path RX set plus the two reply TX pairs — survives a
 //      regenerate VERBATIM, in its own formatting, with the exact counts on stdout and the NOTE
 //      kinds (identity pair, cross-name pair) reported in the right direction;
@@ -201,8 +201,8 @@ check('A02 the regenerate is byte-identical to the shipped table', () => {
 check('A03 the generator is deterministic across two runs', () => {
 	assert.ok(Buffer.compare(fs.readFileSync(a1), fs.readFileSync(a2)) === 0);
 });
-check('A04 the manifest arithmetic the citation suites pin is still 735 rows / 101 identity / 634 reshuffled', () => {
-	assert.ok(/Wrote R187237OpcodeTable\.cs: 735 entries; 101 identity, 634 reshuffled/.test(ra.stdout), ra.stdout);
+check('A04 the manifest arithmetic the citation suites pin is still 735 rows / 102 identity / 633 reshuffled', () => {
+	assert.ok(/Wrote R187237OpcodeTable\.cs: 735 entries; 102 identity, 633 reshuffled/.test(ra.stdout), ra.stdout);
 });
 check('A05 carrying the shipped lists emits the shipped declarations, in the shipped formatting', () => {
 	assert.ok(ra.out.includes(declText(pristine, 'ApprovedRxEntries')), 'the RX declaration is not the one it read');
@@ -412,11 +412,11 @@ check('E04 the translation gates are exactly what this tree state says they are'
 	}
 	measure(`E04 gates rx=${open.rx} tx=${open.tx}, lists rx=${state.rxPairs.length} tx=${state.txPairs.length}`);
 });
-check('E05 the shipped manifest is still 735 rows with 101 identity', () => {
+check('E05 the shipped manifest is still 735 rows with 102 identity', () => {
 	const rows = pristine.split('\n').filter(l => l.includes('new Entry('));
 	const identity = pristine.split('\n').filter(l => /new Entry\("[^"]+", (\d+), \1\)/.test(l));
 	assert.strictEqual(rows.length, 735);
-	assert.strictEqual(identity.length, 101);
+	assert.strictEqual(identity.length, 102);
 });
 
 fs.rmSync(tmp, { recursive: true, force: true });

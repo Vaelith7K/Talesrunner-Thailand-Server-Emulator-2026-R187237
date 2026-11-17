@@ -68,7 +68,7 @@ namespace AgentServer.Structuring.Opcode
 			// reaching ShopHandle.Handle_BuyItem. The same three of the 29 captured connections those six frames
 			// belong to are the 3 deduplicated rows opcodes_seen.tsv holds for raw 1789, all with
 			// mapping_applied=no. The CSV names raw 1789 eServer_SHOP_BUY_PRODUCTS_TOGETHER_REQ, whose logical is
-			// 142 (Opcodes.cs:187, cased at ClientConnection.cs:1108). It displaces the manifest pair
+			// 142 (Opcodes.cs:187, cased at ClientConnection.cs:1112). It displaces the manifest pair
 			// eServer_COUPLE_CREATE_COUPLE_INFO_ACK (raw 142 -> logical 428, R187237OpcodeTable.cs:86), whose key
 			// side is empty in the 4031 retained rows — 0 rows on C->S 142 and 0 on S->C 142, so the couple ACK
 			// could never have been reaching this client through that pair. Its number 428 is not empty and is
@@ -83,7 +83,7 @@ namespace AgentServer.Structuring.Opcode
 			// Unmapped, 1967 passes through as its own identity, and identity 1967 IS a defined logical number —
 			// eServer_ONEDAY_MISSION_GET_USER_MISSION_FINISH_COUNT_ACK (Opcodes.cs:279) — which no dispatch case
 			// handles, so the request reaches neither system. Its logical 1955 (Opcodes.cs:67) is cased at
-			// ClientConnection.cs:1132 and runs MyRoomHandle.Handle_MyroomGetUserItemAttr (MyRoomHandle.cs:1217).
+			// ClientConnection.cs:1136 and runs MyRoomHandle.Handle_MyroomGetUserItemAttr (MyRoomHandle.cs:1217).
 			// No TX row is needed for the answer: the handler emits logical 1697 and the walk already keeps
 			// TX 1697 -> 1675, the wire the CSV names eServer_GET_USER_ITEM_ATTR_ACK.
 			// Displaces the RX projection of eServer_ONEDAY_MISSION_GET_USER_MISSION_FINISH_COUNT_ACK
@@ -92,6 +92,27 @@ namespace AgentServer.Structuring.Opcode
 			// so nothing could have used it. The daily-mission reply itself travels on the TX side
 			// (logical 1967 -> raw 1793), which this row does not touch.
 			new KeyValuePair<ushort, ushort>(1967, 1955),
+
+			// Task 14.8 (player-to-player exchange request): the trade window never opens because the request is
+			// never translated. opcodes_seen.tsv records C->S raw 1648 with mapping_applied=no and pkt_len=15 in 7
+			// of the 45 retained connections (first seen 2026-11-13T12:55:29.447Z, last 2026-11-17T07:12:53.239Z).
+			// The CSV names raw 1648 eServer_EXCHANGE_SYSTEM_EXCHANGE_REQ (csv/trgame_unpacked_opcode.csv:1637),
+			// but 1648 unmodified IS a defined logical number — eServer_STORAGE_GIFT_ITEM_ACK (Opcodes.cs:449) —
+			// so the dispatcher reads a warehouse-gift reply number out of a trade request and
+			// ExchangeHandle.Handle_ExchangeItem never runs, even though its case exists
+			// (eServer_EXCHANGE_SYSTEM_EXCHANGE_REQ = 351, Opcodes.cs:383, cased at ClientConnection.cs:1167).
+			// The manifest already names that logical: (1648, 351) at R187237OpcodeTable.cs:554. The RX walk could
+			// not keep it: 1648 is the emitted number of the kept pair eServer_STORAGE_GIFT_ITEM_ACK
+			// (raw 1080 -> logical 1648, R187237OpcodeTable.cs:374), so the chain guard dropped this row.
+			// No TX row is needed for the answer: ExchangeItem.cs:13 emits logical 526
+			// (eServer_EXCHANGE_SYSTEM_EXCHANGE_ACK) and the walk already keeps TX 526 -> 1702
+			// (R187237OpcodeTable.cs:572; csv:1691 names 1702 that ACK, b4) — which is why the reply half was
+			// never the problem and only the request half needed taking early.
+			// Displaces RX 1080 -> 1648. That pair could never have fired: 0 rows on C->S 1080 and 0 on S->C 1080
+			// in the register, and 0 rows on either side of the 1648 it emits, so it translates a frame the client
+			// has never sent. One-for-one: the RX walk keeps 470 pairs and excludes 164 (dupKey 7 -> 8, chain 164);
+			// the gift-item row moves kept -> excluded.
+			new KeyValuePair<ushort, ushort>(1648, 351),
 		}.AsReadOnly();
 
 		internal static readonly IReadOnlyList<KeyValuePair<ushort, ushort>> DemandedTxPairs = new List<KeyValuePair<ushort, ushort>>
@@ -141,7 +162,7 @@ namespace AgentServer.Structuring.Opcode
 			// Task 14.4 (daily check-in): the attendance answer. The request side already works — the walk keeps
 			// RX 1615 -> 273 (eServer_NEW_ATTENDANCE_GET_USER_INFO_REQ, R187237OpcodeTable.cs:542), so 22 of the 31
 			// captured connections reach AttendanceHandle.Handle_NewAttendanceGetUserInfo (AttendanceHandle.cs:25,
-			// cased at ClientConnection.cs:1810) and the handler replies. What leaves is the legacy number:
+			// cased at ClientConnection.cs:1814) and the handler replies. What leaves is the legacy number:
 			// opcodes_seen.tsv records every one of those answers as S->C raw 197 logical 197 mapping_applied=no
 			// pkt_len=10, in the same 22 connections, while the R187237 CSV calls wire 197
 			// eServer_GET_SERVERSETTING_INFO_CHANGED_ACK and calls 1731 the attendance ACK
@@ -170,6 +191,58 @@ namespace AgentServer.Structuring.Opcode
 			// C->S — the request side, a different map, untouched by this set). One-for-one: the TX walk still keeps
 			// 470 pairs and excludes 164.
 			new KeyValuePair<ushort, ushort>(1408, 716),
+
+			// Task 14.8 (item-cube answer): the request side already works — the walk keeps
+			// RX 958 -> 1470 (eServer_ITEMCUBE_CUBEOPEN_REQ, R187237OpcodeTable.cs:343), so
+			// CubeHandle.Handle_CubeOpen (ClientConnection.cs:1276) runs and both CubeOpen ctors emit their
+			// answer (CubeOpen.cs:12 and :38). What leaves is the legacy number (Opcodes.cs:494
+			// eServer_ITEMCUBE_CUBEOPEN_ACK = 676): opcodes_seen.tsv holds
+			// S->C raw 676 logical 676 mapping_applied=no pkt_len=101 (2026-11-16T11:42:56.742Z), and the
+			// R187237 CSV calls wire 676 eServer_RESET_NOTIFY (csv/trgame_unpacked_opcode.csv:671) — the client
+			// is handed a 101-byte cube result under the number it reserves for a reset. The manifest already
+			// names the right wire: (1685, 676) at R187237OpcodeTable.cs:569, and csv:1674 calls 1685
+			// eServer_ITEMCUBE_CUBEOPEN_ACK. The TX walk could not keep it: logical 676 arrives as the
+			// *value* side of nothing, but 1685 is already a kept TX input, so the chain guard dropped the pair.
+			// Displaces TX 1685 -> 1345 (eServer_COUPLE_CHECK_PROPOSE_INFO_ACK, R187237OpcodeTable.cs:454).
+			// That pair could never have fired: measured over the whole retained corpus (6,805 register rows /
+			// 45 connections / 18,476 dump frames, read 2026-11-18T02:12+07 while the Owner's session was still
+			// open), logical 1685 has 0 S->C rows and wire 1345 has 0, and wire 1685 has 0 rows and 0 frames — the
+			// cube answer has never once reached the number the client reserves for it. One-for-one: the TX walk
+			// keeps 470 pairs and excludes 163 (dupKey 10 -> 11); the couple-check row moves kept -> excluded.
+			new KeyValuePair<ushort, ushort>(676, 1685),
+
+			// Task 14.8 (costume-bookmark answer): the request side already works — the walk keeps
+			// RX 1018 -> 1274 (eServer_FASHION_COORDI_KING_BOOKMARK_REQ, R187237OpcodeTable.cs:363), so
+			// the reply is produced from the request key itself (PackedAckMap.cs:27 pairs REQ 1274 -> ACK 221) and
+			// what leaves is the legacy number (Opcodes.cs:651 eServer_FASHION_COORDI_KING_BOOKMARK_ACK = 221).
+			// Observed in the Owner's live session on the running build: C->S raw 1018 logical 1274 map=yes at
+			// 2026-11-17T18:43:42.931Z answered 0 ms later by S->C raw 221 logical 221 mapping_applied=no
+			// pkt_len=10, and the R187237 CSV calls wire 221 eRoom_ASSAULT_MODE_EAT_ITEM_ACK
+			// (csv/trgame_unpacked_opcode.csv:220) — the wardrobe/coordi client is handed its bookmark answer under
+			// a Room eat-item number. This is not a one-off: S->C logical 221 map=no has 35 register rows over 35
+			// of the 45 retained connections (first seen 2026-11-13T09:00:07.006Z) and 0 rows on the client's own
+			// number 737 ((737, 221) at R187237OpcodeTable.cs:273; csv:732 calls 737 the bookmark ACK, b4).
+			// Displaces TX 737 -> 619 (eServer_COUPLE_UPDATE_USER_COUPLE_INFO_ACK). That pair could never have
+			// fired: logical 737 has 0 S->C rows and 0 dump frames, and wire 619 has 0 map=yes S->C rows.
+			// One-for-one in the sense the guard allows: the demand buys a route with 35 live failures and gives
+			// up a route with 35 live absences.
+			new KeyValuePair<ushort, ushort>(221, 737),
+
+			// Task 14.8 (experience answer): the request side already works — RX 78 -> 865 is kept, so
+			// eServer_GET_EXP_REQ.cs:10 runs and writes Opcodes.eServer_GET_EXP_ACK, whose shipped value is the
+			// legacy 140 (Opcodes.cs:42). The Owner's live session shows the consequence directly: C->S raw 78
+			// logical 865 map=yes at 2026-11-17T18:43:43.100Z answered 2 ms later by S->C raw 140 logical 140
+			// mapping_applied=no pkt_len=16, and the CSV calls wire 140 eServer_TALESKNIGHT_REINFORCE_UNIT_ACK
+			// (csv/trgame_unpacked_opcode.csv:139) — every EXP read in the client is answered under a TalesKnight
+			// unit number. Corpus-wide: S->C logical 140 map=no has 35 rows over 35 of the 45 connections (first
+			// seen 2026-11-13T09:00:07.225Z) and 7 dump frames, while the client's own number for it, 1332
+			// ((1332, 140) at R187237OpcodeTable.cs:449; csv:1323, b4), has 0 rows and 0 frames.
+			// Displaces TX 1393 -> 140 (eServer_TALESKNIGHT_REINFORCE_UNIT_ACK). That pair could never have fired
+			// and its collision is visible in the same row: logical 1393 has 0 S->C rows/frames, and the only
+			// traffic ever recorded on wire 140 is the unmapped EXP answer that passed straight through it.
+			// The chain guard accepts only one of the two because 140 is already an emitted number, so this
+			// demand trades a mapping that has produced 0 observations for one that fixes 35.
+			new KeyValuePair<ushort, ushort>(140, 1332),
 		}.AsReadOnly();
 
 		static BroadTestMappingSet()

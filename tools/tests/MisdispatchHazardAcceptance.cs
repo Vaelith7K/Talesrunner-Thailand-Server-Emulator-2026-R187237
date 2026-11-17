@@ -65,9 +65,9 @@ internal static class MisdispatchHazardAcceptance
 	// and each count a header line also states is checked against that line rather than believed twice.
 	// A change therefore shows up as a FAIL line carrying the new value, not as a silent move.
 	private const int ManifestRows = 735;
-	private const int IdentityRows = 101;
-	private const int ReshuffledRows = 634;
-	private const int HazardRows = 82;
+	private const int IdentityRows = 102;
+	private const int ReshuffledRows = 633;
+	private const int HazardRows = 81;
 	private const int NamedNotCased = 120;
 	private const int NotAnEnumMember = 432;
 	private const int CasedLabels = 283;
@@ -81,45 +81,45 @@ internal static class MisdispatchHazardAcceptance
 	private const int RxDescriptorBaseline = 21;
 	private const int EnumMembers = 757;
 	private const int EnumDistinctValues = 754;
-	private const int BodyParses = 61;
+	private const int BodyParses = 60;
 	private const int BodyUntouched = 21;
-	private const int DelegatingRows = 68;
+	private const int DelegatingRows = 67;
 	private const int InlineRows = 12;
 	private const int SwallowRows = 2;
 	private const int ReasonVocabulary = 22;
 	private const int RegisterColumns = 41;
 	private const int RowsNoReasonCode = 1;
-	private const int ChainRiskRows = 26;
+	private const int ChainRiskRows = 25;
 	private const int PreloginLossRows = 2;
 	private const int HandlerlessRows = 5;
 	private const int AccountWriteRows = 1;
 	private const int AckShimRows = 1;
 	private const int LobbyShimRows = 5;
-	private const int TrueLogicalCasedRows = 29;
+	private const int TrueLogicalCasedRows = 28;
 
-	// Increment 19: the same measurement taken one call frame deeper, over the 68 delegating rows.
-	private const int Depth2Rows = 68;
+	// Increment 19: the same measurement taken one call frame deeper, over the 67 delegating rows.
+	private const int Depth2Rows = 67;
 	private const int Depth2Files = 29;
-	private const int Depth2Parses = 42;
+	private const int Depth2Parses = 41;
 	private const int Depth2LengthOnly = 2;
 	private const int Depth2Unread = 6;
 	private const int Depth2NoReader = 18;
-	private const int Depth2Replies = 61;
-	private const int Depth2PacketClasses = 87;
+	private const int Depth2Replies = 60;
+	private const int Depth2PacketClasses = 86;
 	private const int Depth2Writes = 6;
 	private const int Depth2Reads = 30;
-	private const int Depth2AccountNone = 32;
+	private const int Depth2AccountNone = 31;
 	private const int Depth2DbDirect = 0;
 	private const int Depth2DbViaCall = 34;
-	private const int Depth2DbNone = 34;
+	private const int Depth2DbNone = 33;
 	private const int Depth2FurtherRows = 36;
 
 	// Increment 20: the same measurement a third call frame down, over the 36 rows whose effect depth 2
 	// named and did not expand. The last three lines are not facts about the server: they are facts about
 	// a rule this suite must NOT use, and they are pinned so that a generator that ever switches to it
-	// fails here instead of quietly moving the frame claim onto 26 rows that only run a query.
+	// fails here instead of quietly moving the frame claim onto 25 rows that only run a query.
 	private const int Depth3Rows = 36;
-	private const int Depth3RowsStopped = 46;
+	private const int Depth3RowsStopped = 45;
 	private const int Depth3NameOccurrences = 58;
 	private const int Depth3Bodies = 54;
 	private const int Depth3Files = 21;
@@ -1138,7 +1138,16 @@ internal static class MisdispatchHazardAcceptance
 			"J05 the deployment file and the compiled default agree about both gates, so shipped_rx_basis describes the server that actually runs");
 
 		string[] dispatch = LinesOf(DispatchSource);
-		Check(dispatch.Length == 1941, "J06 ClientConnection.cs is still " + (dispatch.Length - 1) + " lines: no shipped source was edited to build this register");
+		// The size pin is anchored on content: Task 14.7 added the four-byte Shu guard and the three-line
+		// default arm inside the Shu nested switch, both below every coordinate this register reads, so
+		// the file is longer than the pre-14.7 pin while the register's own coordinates still hold.
+		Check(dispatch.Length == 1945
+				&& Regex.IsMatch(dispatch[1006], @"if \(packetReader\.Remaining < sizeof\(int\)\) break;")
+				&& Regex.IsMatch(dispatch[1050], @"^\s*default:\s*$")
+				&& dispatch[1051].Contains("Unhandled shu nested"),
+			"J06 ClientConnection.cs is at the size the register was built against: "
+			+ (dispatch.Length - 1) + " lines, the Task 14.7 Shu guard at 1007-1009 and its default arm at 1051-1053 "
+			+ "being the lines below every coordinate the register reads");
 		Check(LinesOf(AckShimSource).Length - 1 == 344 && LinesOf(LobbyShimSource).Length - 1 == 214,
 			"J07 both shim files are unchanged in size (" + (LinesOf(AckShimSource).Length - 1) + ", " + (LinesOf(LobbyShimSource).Length - 1) + ")");
 		Check(LinesOf(EnumSource).Length - 1 == 778 && R187237OpcodeTable.All.Count == ManifestRows,

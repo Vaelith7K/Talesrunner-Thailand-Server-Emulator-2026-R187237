@@ -303,8 +303,11 @@ internal static class Increment7RoomAlignmentAndCaptureReadiness
 		Check((int)NetMsg.Room.RMProtocol.AG_TO_RM_TO_User == 22 && (int)NetMsg.Room.RMProtocol.AG_TO_RM_TO_User_OnlyMe == 38
 			&& Enum.GetUnderlyingType(typeof(NetMsg.Room.RMProtocol)) == typeof(byte),
 			"RMProtocol (packages/NetMsg.dll) still byte-backed with AG_TO_RM_TO_User=22 / _OnlyMe=38");
-		Check(Sha1(Repo("RoomServer/RoomServer.Structuring.Opcode/Opcodes.cs")) == "842b3429804c04f8a7f12be268a8d86d093cc8b6",
-			"the Room client-enum copy is exactly at the post-alignment state recorded in Part A");
+		Check(Sha1(Repo("RoomServer/RoomServer.Structuring.Opcode/Opcodes.cs")) == "c5dc1a4c4bd646cf736c84993f336cd211bb4c52",
+			"the Room client-enum copy is Part A's post-alignment state plus the Task 14.7 CHANNEL_INFO_REQ 1979->1811 alignment");
+		Check((int)RoomClientOpcodes.eServer_CHANNEL_INFO_REQ == (int)Opcodes.eServer_CHANNEL_INFO_REQ
+			&& (int)Opcodes.eServer_CHANNEL_INFO_REQ == 1811,
+			"the aligned member this campaign added: Room CHANNEL_INFO_REQ == Agent == 1811, the value csv/trgame_unpacked_opcode.csv:1800 gives the name");
 
 		Console.WriteLine();
 		Console.WriteLine("--- 3. Room -> Agent -> Client TX path hands the logical opcode to the hook ---");

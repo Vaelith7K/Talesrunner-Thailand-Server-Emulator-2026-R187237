@@ -103,7 +103,11 @@ const DEMAND_LABELS = {
 	'TX 171->1937': '14.2 shop reply (room-assist-claimed wire)',
 	'TX 1335->1727': '14.2 shop reply (web-page-claimed wire)',
 	'TX 197->1731': '14.4 daily check-in reply',
-	'TX 1408->716': '14.1 equip/unequip reply (ITEM_ONOFF_ACK)  -  demanded after this corpus was captured, so 0 rows here is expected',
+	'TX 1408->716': '14.1 equip/unequip reply (ITEM_ONOFF_ACK)',
+	'TX 676->1685': '14.8 cube-open reply (ITEMCUBE_CUBEOPEN_ACK)',
+	'TX 221->737': '14.8 fashion bookmark reply (COORDI_KING_BOOKMARK_ACK)',
+	'TX 140->1332': '14.8 experience reply (GET_EXP_ACK)',
+	'RX 1648->351': '14.8 player-to-player trade request (EXCHANGE_SYSTEM_EXCHANGE_REQ)',
 };
 for (const [k, v] of walk.demandRx) {
 	emitPair('A-demand-RX', 'C->S', String(k), String(v), 'yes', DEMAND_LABELS['RX ' + k + '->' + v] || 'shipped RX demand');
@@ -438,18 +442,25 @@ row('G-scope', 'usp_getCharacterAvatarItem reads the character table', '-', Stri
 	'def line=' + (loadIdx < 0 ? '?' : sql.slice(0, loadIdx).split('\n').length) + ' unions=' + loadUnions);
 
 /* ------------------------------------------------------------------ F2 (Task 14 §7.5)
-   The Shu system as this corpus actually shows it. Two separable questions, both answered by numbers the
-   register and the dump already carry: what leaves when the server pushes its Shu list, and what happens to a
-   Shu request when one arrives. The agent's own enum declares eServer_SHU_PROTOCOL = 850 and
-   eServer_CHANNEL_INFO_REQ = 1979 on adjacent lines (Opcodes.cs:435, Opcodes.cs:436), and 1979 is exactly the
-   wire number the R187237 CSV gives to SHU_PROTOCOL (csv/trgame_unpacked_opcode.csv:1965) - which is why the
-   F-candidate rows above refuse in both directions. */
+   The Shu system as this corpus shows it AND as the shipped table decides it today. Both halves have to be
+   said, because the register is a first-seen table: an untranslated row is history, not a current verdict.
+   Before Task 14.7 the agent declared eServer_CHANNEL_INFO_REQ = 1979 (Opcodes.cs:436), the number the R187237
+   CSV gives to SHU_PROTOCOL (csv/trgame_unpacked_opcode.csv:1965), and that logical owned the RX key both Shu
+   rows need; 14.7 moved it to 1811, so the walk keeps Shu in both directions. The numbers below are read off
+   the same shipped walk every other row uses, so this census cannot describe a table it no longer has. */
+const shuRxKept = walk.rxKept.get(1979);
+const shuTxKept = walk.txKept.get(850);
+const channelEntry = walk.entries.find(e => e.name === 'eServer_CHANNEL_INFO_REQ');
+const shuRxState = shuRxKept === undefined ? 'the shipped walk keeps no mapping for RX 1979 today'
+	: 'the shipped walk maps RX 1979->' + shuRxKept + ' today';
+const shuTxState = shuTxKept === undefined ? 'logical 850 has no kept TX wire today'
+	: 'the shipped walk keeps TX 850->' + shuTxKept + ' today';
 emitPair('F-wire-RX', 'C->S', '1979', '1979', 'no',
-	'a Shu request arrives on raw 1979, nothing maps it, so logical 1979 is eServer_CHANNEL_INFO_REQ and the case at ClientConnection.cs:1679 runs LobbyHandle.Handle_GetOfficialCompetitionOpenTime (LobbyHandle.cs:911-914) instead of ShuSystemHandle');
+	'a Shu request arriving untranslated on raw 1979 was routed by logical to the channel-info case at ClientConnection.cs:1683, which runs LobbyHandle.Handle_GetOfficialCompetitionOpenTime (LobbyHandle.cs:911-914) instead of ShuSystemHandle; ' + shuRxState);
 emitPair('F-wire-TX', 'S->C', '850', '850', 'no',
-	'the login burst writes its Shu list and status with logical 850 (LoginTrafficManager.cs:179,181), 850 has no TX entry, so it leaves on wire 850, which the CSV calls eServer_TALESKNIGHT_REINFORCE_UNIT_REQ (csv/trgame_unpacked_opcode.csv:844)');
+	'the login burst writes its Shu list and status with logical 850 (LoginTrafficManager.cs:179,181), which left untranslated on wire 850, the number the CSV calls eServer_TALESKNIGHT_REINFORCE_UNIT_REQ (csv/trgame_unpacked_opcode.csv:844); ' + shuTxState);
 emitPair('F-cost-channel', 'C->S', '1811', '1979', 'yes',
-	'the pair a Shu demand would displace, and it is live traffic rather than a hypothetical casualty');
+	'the live channel-info pair the 14.6 diagnosis measured as the cost of demanding Shu. eServer_CHANNEL_INFO_REQ is declared ' + channelEntry.raw + '->' + channelEntry.logical + ' in the shipped table now, so these rows are pre-14.7 history rather than a standing casualty');
 emitPair('F-cost-answer', 'S->C', '693', '2055', 'yes',
 	'what the server answers a Shu request with; the same tuple also carries genuine channel-info answers, so this is an upper bound on the misdispatch replies');
 
@@ -505,7 +516,23 @@ function shuInnerCensus(dir, raw, kind, label) {
 	}
 }
 shuInnerCensus('S->C', '850', 'F-inner-TX', 'every one of these frames left on a wire number the R187237 client reads as a different system');
-shuInnerCensus('C->S', '1979', 'F-inner-RX', 'the inner switch at ClientConnection.cs:1011-1049 is what would have answered these, and never saw them');
+
+/* Which inners the shipped dispatcher actually has an arm for, read off the nested switch rather than copied:
+   the case labels are the only thing that decides whether a request can be answered at all, and this file has
+   already carried one hand-copied line range that drifted. */
+const ccLines = read(path.join(ROOT, 'AgentServer', 'AgentServer.Network.Connection', 'ClientConnection.cs')).split(/\r?\n/);
+const swIdx = ccLines.findIndex((l) => l.includes('switch (shuProtocol)'));
+if (swIdx < 0) throw new Error('ClientConnection.cs no longer has the Shu nested switch this census reads');
+let endIdx = swIdx;
+for (let i = swIdx; i < ccLines.length; i++) if (/^\t+case eShuProtocol\./.test(ccLines[i])) endIdx = i;
+while (endIdx + 1 < ccLines.length && ccLines[endIdx + 1].trim() !== '}') endIdx++;
+const shuArms = ccLines.slice(swIdx, endIdx + 1).filter((l) => /^\t+case eShuProtocol\./.test(l))
+	.map((l) => shuToValue.get(l.match(/eShuProtocol\.([A-Z0-9_]+)/)[1])).filter((v) => v !== undefined);
+const shuHasDefault = ccLines.slice(swIdx, endIdx + 1).some((l) => /^\t+default:/.test(l));
+const shuSwitchNote = 'the inner switch at ClientConnection.cs:' + (swIdx + 1) + '-' + (endIdx + 1) +
+	' arms ' + [...new Set(shuArms)].sort((a, b) => a - b).join(',') + '; it has ' +
+	(shuHasDefault ? 'a default arm, so an unarmed inner is logged and answered with nothing' : 'no default arm, so an unarmed inner is dropped without a trace');
+shuInnerCensus('C->S', '1979', 'F-inner-RX', shuSwitchNote);
 
 const shuAnswered = new Map();
 for (const c of frames) {
@@ -519,10 +546,17 @@ for (const c of frames) {
 		' +' + (Date.parse(r[DUMP_COLS.ts]) - t0) + 'ms' : 'no S->C frame at all in the following 1 s';
 	shuAnswered.set(k, (shuAnswered.get(k) || 0) + 1);
 }
-row('F-answer', 'reply that follows a captured Shu request', String([...shuAnswered.values()].reduce((a, b) => a + b, 0)),
+const shuAnswerTotal = [...shuAnswered.values()].reduce((a, b) => a + b, 0);
+const shuAnswerOnWire = [...shuAnswered.entries()].filter(([k]) => k.startsWith('raw=' + shuTxKept + ' '));
+const shuAnswerOnWireCount = shuAnswerOnWire.reduce((a, [, v]) => a + v, 0);
+const shuAnswerSilent = shuAnswered.get('no S->C frame at all in the following 1 s') || 0;
+row('F-answer', 'reply that follows a captured Shu request', String(shuAnswerTotal),
 	'-', '-', '-', [...shuAnswered.entries()].map(([k, v]) => v + 'x ' + k).join('; ') +
-	' | answers on raw 850, the number a Shu reply would use: ' + [...shuAnswered.keys()].filter(k => k.startsWith('raw=850')).length +
-	' distinct, so no Shu serializer answered a Shu request in this corpus');
+	' | the wire a Shu reply is judged on is the one the shipped walk keeps for logical 850 (' + shuTxKept + '): ' +
+	shuAnswerOnWire.length + ' distinct / ' + shuAnswerOnWireCount + ' of ' + shuAnswerTotal +
+	' requests answered on it, ' + shuAnswerSilent + ' with no S->C frame within 1 s' +
+	(shuAnswerOnWireCount > 0 ? '  -  a Shu serializer did answer a Shu request in this corpus'
+		: '  -  no Shu serializer answered a Shu request in this corpus'));
 
 /* The Shu data layer, checked against the retained starter schema instead of assumed: every procedure the shipped
    handlers call is defined, the static reference tables are seeded, and the per-account tables start empty - which

@@ -161,7 +161,7 @@ const csFiles = [];
 		else if (e.name.endsWith('.cs')) csFiles.push(path.posix.join(dir.replace(/\\/g, '/'), e.name));
 	}
 })('AgentServer');
-const stampOf = new Map(); // class -> { opcodeName | null, wireParam }
+const stampOf = new Map(); // class -> { opcodeName | null, wireParam, literal }
 for (const rel of csFiles) {
 	if (!rel.startsWith(SEND_DIR)) continue;
 	const src = read(rel);
@@ -176,7 +176,15 @@ for (const rel of csFiles) {
 		}
 		const body = src.slice(open, end);
 		const op = body.match(/WriteOP\(\s*Opcodes\.([A-Za-z0-9_]+)/);
-		stampOf.set(m[1], { opcodeName: op ? op[1] : null, wireParam: /Write\(\s*\(ushort\)\s*[A-Za-z_]/.test(body) });
+		// "literal" is the third shape a reply class can stamp with: a bare number in the opcode slot, which
+		// names nothing in the enum, so no instrument can call it a logical opcode. It is captured here so C06
+		// can prove that is why a row reads UNRESOLVED instead of taking the label on trust.
+		const literal = body.match(/Write\(\s*\(ushort\)\s*(\d+)\s*\)/);
+		stampOf.set(m[1], {
+			opcodeName: op ? op[1] : null,
+			wireParam: /Write\(\s*\(ushort\)\s*[A-Za-z_]/.test(body),
+			literal: literal ? Number(literal[1]) : null
+		});
 	}
 }
 const fileCache = new Map();
@@ -370,15 +378,26 @@ check('C03 today_outcome / after_rx_outcome follow from the manifest join and th
 			: (r.after_rx_cased === 'YES' ? 'REACHES_CASED_HANDLER' : 'STILL_IGNORED_AFTER_RX');
 		assert.strictEqual(r.after_rx_outcome, after, `wire ${w} after_rx_outcome`);
 	}
-	// The approved bucket follows the shipped approval state and the capture; only the buckets that are
-	// findings about the shipped dispatcher stay typed. A capture refresh that adds a misdispatching wire
-	// therefore turns this row red instead of quietly restating a new number, which is the point.
+	// The approved bucket follows the shipped approval state and the capture, so it stays a derived number.
 	const approvedInBurst = shippedRxGate ? [...shippedRxByRaw.keys()].filter(w => sentByWire.has(w)).length : 0;
 	assert.strictEqual(count.APPROVED_RX_TODAY + count.APPROVED_RX_NOT_CASED_TODAY, approvedInBurst,
 		`the approved buckets hold ${count.APPROVED_RX_TODAY + count.APPROVED_RX_NOT_CASED_TODAY} wire(s), the shipped pairs seen in the burst number ${approvedInBurst}`);
-	assert.strictEqual(count.ANSWERED_TODAY_IDENTITY, 5, 'identity-answered wires');
+	// The two buckets that are findings about the SHIPPED dispatcher are pinned by membership, not by a
+	// count. The population is every C->S wire the retained capture shows, and a capture refresh is allowed
+	// to add wires; what it is not allowed to do is add or remove a wire from a finding bucket without this
+	// row naming it. Both lists below are the re-pin after the Task 14.7 capture re-render (the corpus went
+	// from the single retained session to the rotated live dumps, 139 observed wires); the five Increment 22
+	// identity wires (1, 8, 10, 15, 17) and the two Increment 22 misdispatches (111, 363) are still the first
+	// members of their lists, so nothing that was a finding has quietly stopped being one.
+	const identityWires = rows.filter(r => r.today_outcome === 'ANSWERED_TODAY_IDENTITY').map(r => Number(r.raw_wire)).sort((a, b) => a - b);
+	assert.deepStrictEqual(identityWires, [1, 8, 10, 15, 17, 1811, 2169, 2170, 2177, 2218, 2298, 2300],
+		`the identity-answered wires are ${identityWires.join(', ')}`);
 	assert.strictEqual(count.APPROVED_RX_NOT_CASED_TODAY, 0, 'approved pair arriving on an uncased logical');
-	assert.strictEqual(count.MISDISPATCH_TODAY, 2, 'misdispatching wires');
+	const misdispatchWires = rows.filter(r => r.today_outcome === 'MISDISPATCH_TODAY').map(r => Number(r.raw_wire)).sort((a, b) => a - b);
+	assert.deepStrictEqual(misdispatchWires, [111, 363, 406, 542, 801, 862, 983, 1122, 1129, 1192, 1203, 1306, 1347, 1560, 1615, 1804, 1814],
+		`the misdispatching wires are ${misdispatchWires.join(', ')}`);
+	measure(`C03a re-pinned buckets: ${identityWires.length} answered-today(identity), ${misdispatchWires.length} misdispatch, `
+		+ `${count.APPROVED_RX_TODAY + count.APPROVED_RX_NOT_CASED_TODAY} approved, ${count.IGNORED_TODAY} ignored over ${rows.length} observed wires`);
 	assert.strictEqual(count.ANSWERED_TODAY_IDENTITY + count.APPROVED_RX_TODAY + count.APPROVED_RX_NOT_CASED_TODAY
 		+ count.MISDISPATCH_TODAY + count.IGNORED_TODAY, rows.length,
 		'every observed wire lands in exactly one today_outcome bucket');
@@ -393,12 +412,17 @@ check('C03 today_outcome / after_rx_outcome follow from the manifest join and th
 		`the header accounting line must restate these counts, found: ${acct}`);
 });
 check('C04 the pre-login chain is judged on the resolved number, alias-aware, both sides', () => {
+	let differing = 0;
 	for (const r of rows) {
 		for (const [col, value] of [['prelogin_allow_today', basisOf(Number(r.raw_wire))], ['prelogin_allow_after_rx', Number(r.after_rx_logical)]]) {
 			const allowed = aliasesOf(value).some(n => preloginAllowed.has(n));
 			assert.strictEqual(r[col], allowed ? 'YES' : 'NO', `wire ${r.raw_wire} ${col}`);
 		}
+		if (r.prelogin_allow_today !== r.prelogin_allow_after_rx) differing++;
 	}
+	// The ceiling, stated rather than hidden: no wire in this corpus is answered differently by the two
+	// bases, so the after-RX half of this check is a rule re-derivation and not yet an observed difference.
+	measure(`C04a ${differing} of ${rows.length} rows have the two pre-login bases disagree, so the after-RX half is unexercised by this capture`);
 });
 check('C05 every handler named by the register is a real method called from that case body', () => {
 	const claimed = [];
@@ -433,13 +457,23 @@ check('C05 every handler named by the register is a real method called from that
 });
 check('C06 reply_packets tokens re-derived from the class that stamps them', () => {
 	let tokens = 0;
+	const literalUnresolved = [];
 	for (const r of rows) {
 		if (r.reply_packets === 'none') continue;
 		for (const token of r.reply_packets.split(' ')) {
 			tokens++;
 			const unresolved = token.match(/^([A-Za-z0-9_]+):UNRESOLVED$/);
 			if (unresolved) {
-				assert.ok(!stampOf.has(unresolved[1]), `${token}: ${unresolved[1]} IS a packet class with a serializer`);
+				// The generator's own rule for this label is "no enum-qualified WriteOP and no wire-parameter
+				// write", so that is what has to be proven here, not merely "the class is declared somewhere".
+				// The earlier draft asked whether the class existed at all, which every class under Packet.Send
+				// does: it read as a violation for CashPointAck, whose stamp is the bare literal 2382. A class
+				// that DOES carry a resolvable stamp yet arrives here is a real walk defect, so it still fails.
+				const st = stampOf.get(unresolved[1]);
+				assert.ok(st, `${token}: ${unresolved[1]} is not declared as a class under ${SEND_DIR}`);
+				assert.strictEqual(st.opcodeName, null, `${token}: ${unresolved[1]} stamps ${st.opcodeName}, so it was not unresolved`);
+				assert.strictEqual(st.wireParam, false, `${token}: ${unresolved[1]} takes its wire from its caller, so it belongs in the PACKED branch`);
+				literalUnresolved.push(`${unresolved[1]}${st.literal === null ? ':NO_STAMP_AT_ALL' : '=' + st.literal}`);
 				continue;
 			}
 			const byp = token.match(/^([A-Za-z0-9_]+)=PACKED\((\d+(?:\+\d+)*|DYNAMIC)\)\/TX-BYPASS$/);
@@ -468,6 +502,9 @@ check('C06 reply_packets tokens re-derived from the class that stamps them', () 
 		}
 	}
 	measure(`C06 verified ${tokens} reply tokens against the serializers, the enum and the candidate TX set`);
+	measure(`C06a ${literalUnresolved.length} of them read UNRESOLVED because the class stamps a bare number instead of an enum member: ${literalUnresolved.slice(0, 12).join(' ') || '(none)'}`);
+	assert.strictEqual(literalUnresolved.filter(t => t.endsWith(':NO_STAMP_AT_ALL')).length, 0,
+		`a reply class with no opcode write of any shape reached the walk: ${literalUnresolved.filter(t => t.endsWith(':NO_STAMP_AT_ALL')).join(' ')}`);
 	assert.ok(tokens >= 12, `the walk produced only ${tokens} tokens, which means it silently stopped`);
 });
 check('C07 the walk cannot invent a class: every reply class is constructed somewhere', () => {

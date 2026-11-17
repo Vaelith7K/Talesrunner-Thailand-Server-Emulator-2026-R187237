@@ -483,6 +483,16 @@ check('C04 the shipped tree is in a state the authorization describes', () => {
 //   dormant — the same populations before any activation flipped activationPermission (2026-11-12), which
 //             is where the member-sensitivity half of this check gets proved: the label is identical
 //             across the two rows, so a digest that moved between them moved because a MEMBER changed.
+//
+// Task 14.7 re-measured three of the seven today-values. The cause is one string: the Shu dispatch guard
+// at ClientConnection.cs:1004-1010 is exactly one line long, so every cited range below it moved by one
+// and the EvidenceRef of Rx 780->1764 went 1841-1843 -> 1842-1845 (LoginPathRegister.cs:99, corrected
+// rather than left stale — tools/tests/citation_integrity_acceptance.js D4/D4c now pins the new
+// coordinates). EvidenceRef is a hashed member field (ActivationCandidateSet.MemberIdentity), so the
+// three populations carrying that row re-fingerprinted while their membership, permissions and
+// classifications were untouched. The revert experiment measured this: restoring only that coordinate on
+// a tree that still carried the whole Shu change reproduced all seven digests byte-for-byte, which is the
+// evidence that the eServer_CHANNEL_INFO_REQ identity change moved no hashed field of any population.
 const DIGEST_POPULATIONS = [
 	{
 		slug: 'authorized-rx', direction: 'rx', members: () => AUTHORIZED_RX, register: 'rx',
@@ -498,7 +508,7 @@ const DIGEST_POPULATIONS = [
 	},
 	{
 		slug: 'refused-rx2', direction: 'rx', members: () => ['1004->429', '780->1764'],
-		today: ['Task13-Increment24-owner-excluded-rx2-unapproved', '724312763a1de9dfdae5bcb469443117cfef2b6ec6da8a80b0138261dba372e4'],
+		today: ['Task13-Increment24-owner-excluded-rx2-unapproved', '52f843deb7126f6fda09a86ed3fdcc65440edc5d886bca8f43b81e970c95a114'],
 		armed24: ['Task13-Increment24-owner-excluded-rx2-unapproved', '724312763a1de9dfdae5bcb469443117cfef2b6ec6da8a80b0138261dba372e4'],
 		dormant: ['Task13-Increment24-owner-excluded-rx2-unapproved', '724312763a1de9dfdae5bcb469443117cfef2b6ec6da8a80b0138261dba372e4'],
 	},
@@ -514,7 +524,7 @@ const DIGEST_POPULATIONS = [
 		// Rx 1456->345, and a label naming six must keep fingerprinting six or the old-versus-new
 		// comparison the packet promises becomes a comparison of two different sizes.
 		slug: 'lobby-rx6', direction: 'rx', members: () => byId.get('S1').seeded_rx,
-		today: ['Task13-Increment22-owner-decision-lobby-critical-rx6', 'e331ff9ab87b0eebe3fb0469da45e7d3887d88f06f9ff116cb3431031118d947'],
+		today: ['Task13-Increment22-owner-decision-lobby-critical-rx6', '0c71970274237192babbff849ed146790e0a16a2f4ac7ef478ce225a79b6807e'],
 		armed24: ['Task13-Increment22-owner-decision-lobby-critical-rx6', 'e331ff9ab87b0eebe3fb0469da45e7d3887d88f06f9ff116cb3431031118d947'],
 		dormant: ['Task13-Increment22-owner-decision-lobby-critical-rx6', '2e7cb3af49f979c1372b0ef8a719e1c4eeca517c399a3f40ae0857c6fc3db606'],
 	},
@@ -526,7 +536,7 @@ const DIGEST_POPULATIONS = [
 	},
 	{
 		slug: 'lobby-rx7', direction: 'rx', members: () => byId.get('S4').seeded_rx,
-		today: ['Task13-Increment22-owner-decision-lobby-critical-rx7-with-111', 'a91118554a293bc9e530fdf50d358b8c0fd0c51b1fe28c70e650fb05e8654c85'],
+		today: ['Task13-Increment22-owner-decision-lobby-critical-rx7-with-111', 'd0d664a9a5f81b1ea90fa4d317f8232dd8a1f3b44d25c04b4a6488a69bfec458'],
 		armed24: ['Task13-Increment22-owner-decision-lobby-critical-rx7-with-111', 'a91118554a293bc9e530fdf50d358b8c0fd0c51b1fe28c70e650fb05e8654c85'],
 		dormant: ['Task13-Increment22-owner-decision-lobby-critical-rx7-with-111', '511a837d2f8e65d9136b15590be3a483f9eeaf57f96c2b38d8ada56b616d4702'],
 	},
@@ -537,9 +547,32 @@ const digestTranscript = file => {
 	for (const m of shipped.matchAll(/D01 (\S+)\n[\s\S]*?DIGEST=([0-9a-f]{64})/g)) out.set(m[1], m[2]);
 	return out;
 };
+// The same transcript read for MEMBERSHIP instead of fingerprints. The pairs= line each digest block
+// prints is what lets this suite tell "this population grew" apart from "this population re-fingerprinted
+// while carrying the same members" — the two look identical from the digest alone.
+const pairsTranscript = file => {
+	const [shipped] = splitProbeTranscripts(fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'));
+	const out = new Map();
+	for (const m of shipped.matchAll(/D01 (\S+)\n([\s\S]*?)DIGEST=[0-9a-f]{64}/g)) {
+		const line = /pairs=(.+)$/m.exec(m[2]);
+		if (line) out.set(m[1], line[1].split(',').map(s => s.trim()).filter(s => s.length));
+	}
+	return out;
+};
+// The RX rows whose hashed EvidenceRef this campaign re-pointed after editing the Shu dispatch case at
+// ClientConnection.cs:1004-1010: the Task 14.7 guard added one line and its `default:` arm three more, so
+// every cited range below them moved, and LoginPathRegister.cs:99's Rx 780->1764 citation went
+// 1841-1843 -> 1842-1845 -> 1845-1848. EvidenceRef is a member field of
+// ActivationCandidateSet.MemberIdentity, so any population carrying such a row has to
+// re-fingerprint even when nothing about the proposal changed. What re-checks that attribution on every run
+// is the assertion below that a digest may move only for a named reason (a member the authorizations gained,
+// or this re-pointed citation): the three RX populations carrying row 99 are exactly the ones whose
+// fingerprints moved, which is also why the eServer_CHANNEL_INFO_REQ identity change (1979 -> 1811) is
+// provably not a fourth cause - it moves no hashed field of any population in this table.
+const CITATION_REPOINTED_RX = ['780->1764'];
 // Increment 24's packet is the record of the tree this increment started from. It is historical evidence,
-// so this suite reads it and never writes it; if it ever stops being readable, the claim below that only
-// the two authorized populations moved stops being checkable, which is the failure mode worth having.
+// so this suite reads it and never writes it; if it ever stops being readable, the claims below about
+// which populations were allowed to move stop being checkable, which is the failure mode worth having.
 const ARMED24_ARTIFACT = path.join(ROOT, 'reports', 'Task12', 'Task13', 'Task13_Increment24_ScratchActivationDryRun.md');
 const namedByAuthorization = (slug, pair) =>
 	(slug === 'rx' ? AUTHORIZED_RX : AUTHORIZED_TX).includes(pair);
@@ -606,32 +639,47 @@ check('C05 the seven digests are distinct, member-sensitive, mode-independent an
 		assert.strictEqual(population.today[0], population.slug === 'authorized-rx'
 			? 'Task13-owner-approved-rx-set' : 'Task13-owner-approved-tx-set', `${population.slug} changed its published label`);
 	}
-	// Against the Increment 24 tree: the authorized populations grew by one member each and everything
-	// else reproduced byte-for-byte. That is the whole content of "add only the verified pairs required by
-	// the observed flow", stated as a fingerprint rather than as a sentence.
+	// Against the Increment 24 tree: the two authorized populations grew by one member each, the three
+	// populations carrying the re-pointed Rx 780->1764 citation re-fingerprinted with their membership
+	// unchanged, and everything else reproduced byte-for-byte. That is the whole content of "add only the
+	// verified pairs required by the observed flow" plus "change nothing else", stated as fingerprints
+	// rather than as sentences.
 	const armed24 = digestTranscript(ARMED24_ARTIFACT);
+	const armed24Pairs = pairsTranscript(ARMED24_ARTIFACT);
 	for (const population of DIGEST_POPULATIONS) {
 		const want = armed24.get(population.armed24[0]);
 		assert.ok(want, `${population.armed24[0]} is absent from the Increment 24 packet, so nothing can be compared against it`);
 		assert.strictEqual(want, population.armed24[1], `the Increment 24 packet no longer fingerprints ${population.slug} as it was measured`);
 	}
+	const widenedVsArmed24 = p => {
+		const before = armed24Pairs.get(p.armed24[0]);
+		assert.ok(before, `${p.armed24[0]} prints no pairs= line in the Increment 24 packet, so this suite cannot tell a widening from a drift`);
+		return p.members().some(m => !before.includes(m));
+	};
+	const carriesRepointedRow = p => p.direction === 'rx' && p.members().some(m => CITATION_REPOINTED_RX.includes(m));
+	const explainableVsArmed24 = DIGEST_POPULATIONS
+		.filter(p => widenedVsArmed24(p) || carriesRepointedRow(p)).map(p => p.slug);
 	const movedVsArmed24 = DIGEST_POPULATIONS
 		.filter(p => p.today[1] !== armed24.get(p.armed24[0])).map(p => p.slug);
-	assert.deepStrictEqual(movedVsArmed24, ['authorized-rx', 'authorized-tx'],
-		`Increment 25 changed the fingerprint of ${movedVsArmed24.join(', ')}, which is wider than the two authorized sets`);
+	assert.deepStrictEqual(movedVsArmed24, ['authorized-rx', 'authorized-tx', 'refused-rx2', 'lobby-rx6', 'lobby-rx7'],
+		`the fingerprints that moved against Increment 24 are ${movedVsArmed24.join(', ')}, which is not what this campaign measured`);
+	assert.deepStrictEqual(movedVsArmed24, explainableVsArmed24,
+		`the digests that moved (${movedVsArmed24.join(', ')}) are not exactly the populations that gained a member or carry the re-pointed ${CITATION_REPOINTED_RX.join('/')} citation (${explainableVsArmed24.join(', ')}); a digest that moves for a third reason has to be explained, not re-pinned`);
 	// Against the dormant tree: the five populations containing a descriptor the authorizations grant moved
-	// when activation flipped activationPermission, and the two refused populations did not — activation
-	// is member-sensitive, and the digest of a set nobody was granted permission for is not an approval.
+	// when activation flipped activationPermission, the divination refusal held, and the other refusal
+	// population moved only through the citation above — activation is member-sensitive, and the digest of
+	// a set nobody was granted permission for is not an approval.
 	const movedVsDormant = DIGEST_POPULATIONS.filter(p => p.dormant[1] !== p.today[1]);
-	assert.deepStrictEqual(movedVsDormant.map(p => p.slug), ['authorized-rx', 'authorized-tx', 'lobby-rx6', 'lobby-tx2', 'lobby-rx7'],
+	assert.deepStrictEqual(movedVsDormant.map(p => p.slug),
+		['authorized-rx', 'authorized-tx', 'refused-rx2', 'lobby-rx6', 'lobby-tx2', 'lobby-rx7'],
 		`the digests that moved against the dormant baseline are ${movedVsDormant.map(p => p.slug).join(', ')}`);
 	for (const population of DIGEST_POPULATIONS) {
 		const hasAuthorizedMember = population.members().some(m => namedByAuthorization(population.direction, m));
 		const moved = population.dormant[1] !== population.today[1];
-		assert.strictEqual(moved, hasAuthorizedMember,
-			`${population.slug} ${moved ? 'moved' : 'held'} against the dormant baseline but ${hasAuthorizedMember ? 'has' : 'has no'} authorized member`);
+		assert.strictEqual(moved, hasAuthorizedMember || carriesRepointedRow(population),
+			`${population.slug} ${moved ? 'moved' : 'held'} against the dormant baseline but has ${hasAuthorizedMember ? 'an' : 'no'} authorized member and ${carriesRepointedRow(population) ? 'carries' : 'does not carry'} the re-pointed citation`);
 	}
-	measure(`C05 7 digests re-derived from membership; ${movedVsArmed24.join(', ')} moved against Increment 24 and nothing else did; ${movedVsDormant.length} of 7 moved against the dormant baseline`);
+	measure(`C05 7 digests re-derived from membership; against Increment 24 ${movedVsArmed24.join(', ')} moved and nothing else did; against the dormant baseline ${movedVsDormant.length} of 7 moved`);
 	// Section 2.3 forbids reusing the old six/two digests for the authorized set. The hash covers the
 	// label, so distinctness alone is cheap; the load-bearing half is that each of these identities is
 	// quoted in exactly one place in the packet, which the digest-block loop above pins membership for.

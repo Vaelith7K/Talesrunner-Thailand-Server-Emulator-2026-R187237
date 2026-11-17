@@ -140,12 +140,17 @@ const REPAIRS = [
   // case 506 in ClientConnection.cs, so every cited range in that file moved by exactly +12. Each one
   // is re-anchored on the content these checks demand (dispatch case + handler call), so the
   // assertion keeps the same strength at the coordinates that are now true.
+  // Task 14.7 moved two of them again, twice: first the Shu dispatch case at
+  // ClientConnection.cs:1004-1010 gained one line, then the same switch gained the three-line
+  // default arm that logs an unarmed inner protocol. Everything cited below it — the LOG_OUT_REQ
+  // range and the RX_1912 case the UDP_STATISTICS row cites — therefore sits four lines further
+  // down than Increment 9I left it, while the five above stay where 9I put them.
   ['Rx 1800->1203', 585, 586, /case Opcodes\.eServer_GET_AVATAR_REQ:/, /ItemHandle\.Handle_GetCurrentAvatarInfo\(this, packetReader, b\);/],
   ['Rx 858->653', 518, 519, /case Opcodes\.eServer_GetGameOption:/, /LobbyHandle\.Handle_GetGameOption\(this, b\);/],
   ['Rx 1761->1129', 668, 673, /case Opcodes\.eServer_LIVE_MSG:/, /LastPingTime = Utility\.CurrentTimeMilliseconds\(\);/],
   ['Rx 217->716', 665, 666, /case Opcodes\.eServer_GET_SERVER_TIME_REQ:/, /LobbyHandle\.HandlePingTime\(this, 1, b\);/],
   ['Rx 1004->429', 521, 523, /case Opcodes\.eServer_GAME_OPTION_SET_REQ:/, /LobbyHandle\.Handle_SetGameOption\(this, packetReader, b\);/],
-  ['Rx 780->1764', 1841, 1843, /case Opcodes\.eServer_LOG_OUT_REQ:/, /PackedLogout\(b, "LOG_OUT_REQ"\);/],
+  ['Rx 780->1764', 1845, 1848, /case Opcodes\.eServer_LOG_OUT_REQ:/, /PackedLogout\(b, "LOG_OUT_REQ"\);/],
 ];
 for (const [label, lo, hi, caseRe, callRe] of REPAIRS) {
   const raw = +label.match(/\d+/)[0];
@@ -166,6 +171,8 @@ check('D4', !/(ClientConnection\.cs:568-569|501-502|651-655|648-649|1824-1826)|C
 // The coordinates that were correct until Increment 9I moved ClientConnection.cs are stale now.
 check('D4b', !/ClientConnection\.cs:(573-574|506-507|656-661|653-654|509-511|509\/511|1829-1831|1828-1833)\b/.test(text),
   'none of the pre-9I coordinates survives anywhere in the register');
+check('D4c', !/ClientConnection\.cs:(1841-1843|1840-1845|1842-1845|1846-1852)\b/.test(text),
+  'none of the pre-Task-14.7 coordinates survives anywhere in the register');
 // UDP_STATISTICS row must still cite a range that contains the RX_1912 case and must NOT claim a 2306 case exists
 const udp = rows.find(r => r.raw === 2306);
 const udpCc = csTokens(udp.ref).find(t => t.path === CC);

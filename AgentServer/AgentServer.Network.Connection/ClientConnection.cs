@@ -1004,9 +1004,10 @@ namespace AgentServer.Network.Connections
 					break;
 				case Opcodes.eServer_SHU_PROTOCOL:
 				{
-					byte b3 = packetReader.ReadByte();
-					packetReader.Offset--;
-					switch ((eShuProtocol)b3)
+					if (packetReader.Remaining < sizeof(int)) break;
+					eShuProtocol shuProtocol = (eShuProtocol)packetReader.ReadLEInt32();
+					packetReader.Offset -= sizeof(int);
+					switch (shuProtocol)
 					{
 					case eShuProtocol.HATCH_REQ:
 						ShuSystemHandle.Handle_Shu_Hatch(this, packetReader, b);
@@ -1046,6 +1047,9 @@ namespace AgentServer.Network.Connections
 						break;
 					case eShuProtocol.EXPLORE_REWARD_REQ:
 						ShuSystemHandle.Handle_Shu_ExploreReward(this, packetReader, b);
+						break;
+					default:
+						Log.Warning("Unhandled shu nested {0} remain={1} user={2} bytes={3} redacted=yes", (int)shuProtocol, packetReader.Remaining, CurrentAccount != null ? CaptureRedactionPolicy.RedactAccount(CurrentAccount.UserID) : "-", packetReader.Buffer.Length);
 						break;
 					}
 					break;

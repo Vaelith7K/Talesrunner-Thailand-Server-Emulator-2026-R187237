@@ -163,7 +163,7 @@ namespace AgentServer.Structuring.Opcode
 					null, "AgentServer",
 					ProtocolTransport.WrappedPayloadSelector, "System.Int32", -2147483648L, 2147483647L, 0L, 573L, 53,
 					-1L, -1L, "^[A-Z][A-Z0-9_]*$",
-					"eGuildProtocol.cs:3-56 (53 members, 0..573); body Int16 cast at AgentServer Network Connection/ClientConnection.cs:1470"),
+					"eGuildProtocol.cs:3-56 (53 members, 0..573); body Int16 read at AgentServer Network Connection/ClientConnection.cs:1485 and cast at :1486, unknown values reaching the default arm at :1551-1553"),
 				Ns("AgentServer.Structuring.Opcode.eMyRoomProtocol", "eMyRoomProtocol|MyRoom", "AgentServer/AgentServer.Structuring.Opcode/eMyRoomProtocol.cs:3",
 					null, "AgentServer",
 					ProtocolTransport.WrappedPayloadSelector, "System.Int32", -2147483648L, 2147483647L, 0L, 244L, 81,

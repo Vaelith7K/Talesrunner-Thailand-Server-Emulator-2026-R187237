@@ -59,8 +59,8 @@ internal static class RxResolverAcceptance
 		Check(R187237OpcodeTable.All.Count == 735, "manifest has 735 name-matched entries");
 		int identity = 0, reshuffled = 0;
 		foreach (var e in R187237OpcodeTable.All) { if (e.Identity) identity++; else reshuffled++; }
-		Check(identity == 101, "manifest identity count == 101");
-		Check(reshuffled == 634, "manifest reshuffled count == 634");
+		Check(identity == 102, "manifest identity count == 102");
+		Check(reshuffled == 633, "manifest reshuffled count == 633");
 		Check(AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedRxEntries, AuthorizationArgs.ApprovedRx),
 			"the shipped RX approval list is exactly the authorized set [" + AuthorizationArgs.Text(R187237OpcodeTable.ApprovedRxEntries) + "]");
 

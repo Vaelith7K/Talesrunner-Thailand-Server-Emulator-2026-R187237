@@ -14,6 +14,11 @@
 // tools/approved_activation_set.js rather than copied here, so a change to the authorized set shows up
 // as a failing case instead of a silently green suite. Case 16 pins the inner-namespace guard.
 //
+// Case 9 carried the same dormant-era literal as cases 14-15 did ("the shipped review allows nothing")
+// and was re-stated the same way: the rule is untouched, the baseline is now derived from what the rule
+// forbids — a promotion needs CAPTURE_CONFIRMED on both axes and a pair the shipped resolvers translate
+// — because the owner's armed live sessions have put translated traffic into the corpus.
+//
 // Usage: node tools/tests/increment8_regression.js
 'use strict';
 
@@ -184,6 +189,24 @@ const reviewOf = (s, dir, raw, logical) => rowOf(s.review(), 'direction', dir)
 	.filter(r => r.raw_wire_opcode === String(raw) && r.logical_opcode === String(logical));
 const claimId = r => [r.claim_source, r.direction, r.raw_wire_opcode, r.logical_opcode, r.server_name].join('|');
 const SHIPPED_REVIEW = readTsv(path.join(ROOT, 'reports', 'Task12', 'evidence', 'promotion_review.tsv')) || [];
+
+// The pairs the shipped resolvers can translate today, read through the one offline replay of
+// BroadTestMappingSet.Build() (tools/explain_broad_mapping_walk.js), which seeds the owner's approved
+// lists first. Keyed per direction the way each resolver is keyed: RX by the wire it receives, TX by
+// the logical the emitter writes. The review table stores both directions as (raw wire, logical), so
+// the TX side has to flip before the lookup means anything.
+const shippedTranslation = (() => {
+	const w = require(path.join(TOOLS, 'explain_broad_mapping_walk.js'));
+	const rx = new Set([...w.rxKept].map(([k, v]) => `${k}->${v}`));
+	const tx = new Set([...w.txKept].map(([k, v]) => `${k}->${v}`));
+	return {
+		rx, tx,
+		// The review stores every row as (wire, logical); an RX resolver is keyed by the wire and a TX
+		// resolver by the logical it is handed, so the TX lookup has to flip the pair first.
+		performs: (dir, raw, logical) => (dir === 'C->S' ? rx : tx).has(
+			dir === 'C->S' ? `${raw}->${logical}` : `${logical}->${raw}`),
+	};
+})();
 
 // A clean, complete, non-identity RX pairing whose name is corroborated by the CSV table and the
 // Agent enum, and which the server actually dispatches.
@@ -420,8 +443,26 @@ testCase('numeric capture confirmation without semantic promotion', () => {
 
 // 9. A NAME_MATCHED claim with no capture behind it stays NAME_MATCHED, whatever the tools run.
 testCase('NAME_MATCHED remains NAME_MATCHED', () => {
-	assert.strictEqual(SHIPPED_REVIEW.filter(r => r.promotion_allowed === 'yes').length, 0,
-		'the shipped review output must already allow nothing');
+	// The rule this case pins has not moved; the baseline it was stated against has. It opened with
+	// "the shipped review allows nothing", which was only true while both translation gates were false:
+	// no capture could then show a resolved logical, so no claim could reach CAPTURE_CONFIRMED. Since
+	// Increments 24-25 the owner's armed sessions have put translated, complete-body traffic into the
+	// corpus, and the shipped review now allows a bounded population. Dropping the baseline would be
+	// relaxing the expectation, so it is re-stated as what the rule actually forbids: a promotion is
+	// granted only to a claim the capture confirmed on BOTH axes (never a name agreement), and only for
+	// a pair the shipped resolvers translate. The chain still writes nothing into the runtime — that
+	// half is cases 13-15, which are unchanged.
+	const allowed = SHIPPED_REVIEW.filter(r => r.promotion_allowed === 'yes');
+	const what = r => `${r.direction} ${r.raw_wire_opcode}->${r.logical_opcode} ${r.server_name}`;
+	assert.deepStrictEqual(allowed.filter(r => r.semantic_class !== 'CAPTURE_CONFIRMED'
+		|| r.numeric_class !== 'CAPTURE_CONFIRMED').map(what), [],
+		'a claim was promoted without CAPTURE_CONFIRMED on both axes');
+	assert.deepStrictEqual(allowed.filter(r => r.name_namespace_basis !== 'OuterName').map(what), [],
+		'a claim whose own name is not outer-protocol was promoted');
+	assert.deepStrictEqual(allowed.filter(r => !shippedTranslation.performs(r.direction,
+		r.raw_wire_opcode, r.logical_opcode)).map(what), [],
+		'a promotion was allowed for a pair no shipped resolver translates');
+	console.log(`      (case 9: shipped review allows ${allowed.length} promotion(s), all confirmed on both axes and all inside the shipped translation set)`);
 	const s = stage('c09', [AVATAR_OK, AVATAR_CLIPPED]);
 	// Every uncaptured NAME_MATCHED claim in the shipped corpus, replayed against a bundle that
 	// talks about two other wires, must come back with the same class on both axes.
@@ -648,9 +689,11 @@ testCase('original evidence remains unchanged', () => {
 	// published observation has to be a mapping the shipped code can actually perform — an unexplained
 	// widening fails.
 	//
-	// Since Task 14 "enable all" there are two such sources, and this case names both and counts them
-	// separately: the owner's authorized pairs (tools/approved_activation_set.js, read live) and the
-	// configuration-selected broad test table. The second is NOT read from bin/settings.ini — a deployment
+	// Since Task 14 "enable all" there are three such sources, and this case names all three and counts
+	// them separately: the owner's authorized pairs (tools/approved_activation_set.js, read live), the
+	// configuration-selected broad test table, and — since Task 14.7 — the shipped manifest's own identity
+	// rows, where a wire needs no translation because its logical is its number. The second is NOT read
+	// from bin/settings.ini — a deployment
 	// switch must not be able to silence a guard over published evidence — it is replayed from the shipped
 	// manifest, the authorized pairs and the demand seeding, which is exactly what
 	// AgentServer/AgentServer.Structuring.Opcode/BroadTestMappingSet.cs does.
@@ -666,16 +709,50 @@ testCase('original evidence remains unchanged', () => {
 	}
 	// The replay is an explanation only while it is the same table the compiled code builds, so its
 	// populations are pinned to the numbers the C# side asserts of that table
-	// (Task14InventoryRoutingAcceptance A08/A09: 470 kept per direction, 165/164 excluded). A manifest edit
-	// that moves the walk turns this case red rather than quietly re-classifying a widening as explained.
+	// (Task14InventoryRoutingAcceptance A08/A09: 470 RX / 471 TX kept, 164/162 excluded — TX moved there when
+	// Task 14.8's three item-answer demands displaced three rivals and re-admitted one chain-vetoed row).
+	// A manifest edit that moves the walk turns this case red rather than quietly re-classifying a widening
+	// as explained.
 	const WALK = require('../explain_broad_mapping_walk.js');
 	assert.strictEqual(WALK.rxKept.size, 470, 'the offline replay no longer keeps the 470 broad RX pairs the compiled table is asserted to hold');
-	assert.strictEqual(WALK.txKept.size, 470, 'the offline replay no longer keeps the 470 broad TX pairs the compiled table is asserted to hold');
-	assert.strictEqual(WALK.rxExcluded, 165, 'the offline replay no longer excludes the 165 broad RX pairs the compiled table is asserted to exclude');
-	assert.strictEqual(WALK.txExcluded, 164, 'the offline replay no longer excludes the 164 broad TX pairs the compiled table is asserted to exclude');
-	let authWidened = 0, broadWidened = 0;
+	assert.strictEqual(WALK.txKept.size, 471, 'the offline replay no longer keeps the 471 broad TX pairs the compiled table is asserted to hold');
+	assert.strictEqual(WALK.rxExcluded, 164, 'the offline replay no longer excludes the 164 broad RX pairs the compiled table is asserted to exclude');
+	assert.strictEqual(WALK.txExcluded, 162, 'the offline replay no longer excludes the 162 broad TX pairs the compiled table is asserted to exclude');
+	let authWidened = 0, broadWidened = 0, identityWidened = 0, passThroughWidened = 0;
+	// A third explanation the walk replay cannot give: the shipped manifest declares a wire whose logical
+	// IS its own number (102 of the 735 entries, Channel Info's 1811 among them since Task 14.7 moved that
+	// logical to Shu). Such a frame needs no table pair — the resolver leaves it alone and records
+	// mapping_applied=false — so an observation widening to the raw itself is not a mapping at all. It is
+	// accepted only on those three conditions together: value equals the wire, exactly one manifest entry
+	// declares that number as both sides, and the fresh render's own mapping_applied column says false.
+	// Anything else stays a failure, so this does not soften the guard; it names a second real source.
+	const identityCount = new Map();
+	for (const e of WALK.entries) if (e.raw === e.logical) identityCount.set(e.raw, (identityCount.get(e.raw) || 0) + 1);
+	// Prove the third explanation is a live path, not a dead branch: raw 1811 is the pair Task 14.7 made
+	// identity, the register holds frames of it recorded untranslated, and that is exactly what the
+	// branch below accepts. Before Task 14.7 the manifest gave 1811 logical 1979, so this fails red.
+	assert.strictEqual(identityCount.get(1811), 1,
+		'1811 is no longer declared exactly once as raw == logical, so the identity attribution explains nothing');
+	assert.ok(fs.readFileSync(path.join(tmpEv, 'opcode_observations.tsv'), 'utf8')
+		.split(/\r?\n/).some(l => l.startsWith('C->S\t1811\t') && l.split('\t')[13].includes('false')),
+		'no fresh render records an untranslated 1811 frame, so the identity attribution explains nothing');
+	// A fourth source, and the owner's newest session is the row that needs it: a frame the shipped table
+	// CANNOT translate. `S->C 256 -> {256}` beside mapping_applied=false is
+	// eServer_STAT_SYSTEM_PAY_PAGE_RESULT_ACK (Opcodes.cs:742 is 256) leaving with no pair to move it: the TX
+	// walk has no key 256, because the manifest declares that answer at (794, 256)
+	// (R187237OpcodeTable.cs:288) and the client's own CSV puts it on wire 794 (csv:788, evidence b4).
+	// Pass-through is therefore the ONLY thing the compiled resolver can do with that number, which is what
+	// makes this an explanation rather than an amnesty: the branch below demands the row's own
+	// mapping_applied=false AND that the direction the row states has no kept pair for the number. A frame
+	// the table COULD have translated and did not still fails, and NOTICE_MSG_ACK is the control — logical
+	// 1035 IS a kept TX key (1035 -> 256), so a widening to it cannot be attributed here. The defect this
+	// branch describes is real and is registered as DW-024 / PAYPAGE-1, not smoothed: demanding
+	// TX 256 -> 794 was measured to evict that live notice route (2 rows, 2 connections, map=yes).
+	const metaCol = { 'opcode_observations.tsv': 13, 'evidence_classification.tsv': 14 };
 	for (const f of ['opcode_observations.tsv', 'evidence_classification.tsv']) {
 		const fresh = new Map(tsvRows(path.join(tmpEv, f)).map(r => [r[0] + '|' + r[1], new Set(String(r[2]).split('|'))]));
+		const freshMap = new Map(tsvRows(path.join(tmpEv, f))
+			.map(r => [r[0] + '|' + r[1], new Set(String(r[metaCol[f]]).split('|'))]));
 		for (const r of tsvRows(path.join(realEv, f))) {
 			const k = r[0] + '|' + r[1];
 			const got = fresh.get(k);
@@ -692,6 +769,19 @@ testCase('original evidence remains unchanged', () => {
 				// matching on the stated direction is the narrower claim, and every widening in the current
 				// corpus satisfies it.
 				const byRx = r[0] === 'C->S';
+				if (logical === raw && identityCount.get(raw) === 1 && freshMap.get(k).has('false')) {
+					identityWidened++;
+					continue;
+				}
+				// The fourth attribution: no mapping was possible in this direction for this number, so the
+				// fresh render records the raw itself and mapping_applied=false. Narrower than identity's
+				// condition in one respect (it asks the walk, not the manifest) and it never accepts a value
+				// that differs from the wire.
+				if (logical === raw && freshMap.get(k).has('false')
+					&& (byRx ? !WALK.rxKept.has(raw) : !WALK.txKept.has(logical))) {
+					passThroughWidened++;
+					continue;
+				}
 				if (byRx ? A.APPROVED_RX.some(p => p.key === raw && p.value === logical)
 					: A.APPROVED_TX.some(p => p.value === raw && p.key === logical)) {
 					authWidened++;
@@ -704,11 +794,21 @@ testCase('original evidence remains unchanged', () => {
 			}
 		}
 	}
+	// Prove the fourth attribution is a live path with a real control, the way 1811 is proved above: TX key
+	// 256 must not exist in the kept table (else the pass-through claim is false), TX key 1035 must (else the
+	// notice route this attribution refuses to excuse has gone away), and at least one widening must actually
+	// have been attributed this way (else the branch is dead code and the S->C 256 row is still unexplained).
+	assert.strictEqual(WALK.txKept.get(256), undefined,
+		'TX logical 256 is now translatable, so the pay-page pass-through this case attributes needs re-arguing');
+	assert.strictEqual(WALK.txKept.get(1035), 256,
+		'NOTICE_MSG_ACK no longer keeps 1035 -> 256, so the fourth attribution has lost its negative control');
+	assert.ok(passThroughWidened >= 1,
+		'nothing was attributed to pass-through while S->C 256 still widens to {1035, 256} — the branch is dead');
 	const reviewKeys = new Set(tsvRows(path.join(tmpEv, 'promotion_review.tsv')).map(r => r.slice(0, 9).join('|')));
 	const reviewLost = tsvRows(path.join(realEv, 'promotion_review.tsv')).filter(r => !reviewKeys.has(r.slice(0, 9).join('|')));
 	assert.deepStrictEqual(reviewLost.map(r => r.slice(0, 9).join('|')), [],
 		`promotion_review.tsv lost ${reviewLost.length} published review row(s)`);
-	console.log(`      (case 12: ${authWidened} authorized + ${broadWidened} broad-test-table mapping(s) widen the published observations; nothing lost)`);
+	console.log(`      (case 12: ${authWidened} authorized + ${broadWidened} broad-test-table mapping(s) + ${identityWidened} shipped-manifest identity(ies) + ${passThroughWidened} unmappable pass-through(s) widen the published observations; nothing lost)`);
 	// and the tool's own guard: it reports zero drift and zero inputs modified
 	const m = readJson(path.join(tmpEv, 'intake_manifest.json'));
 	assert.strictEqual(m.contract.inputs_modified, 0);
@@ -1007,10 +1107,21 @@ testCase('CSV inner-namespace names cannot become outer semantic confirmations',
 		'a Room-surface name promoted into the outer protocol');
 	assert.ok(roomClaims.every(r => /Room-surface name/.test(r.blocked_because)),
 		roomClaims.filter(r => !/Room-surface name/.test(r.blocked_because)).map(r => r.blocked_because).join(' | '));
+	// The name test is the tool's own anchored INNER_NAMESPACE, not a substring scan. The `/eRoom_|RM_/`
+	// this line used to carry had never been exercised against a promoted row while the corpus was
+	// dormant, and it matches "FARM_" and "MYROOM_" as inner names — it would have failed the armed
+	// corpus on two legitimate outer rows (eServer_FISHING_FARM_MASTER_REWARD_REQ, eServer_FARM_ACK).
+	// The population it guards is unchanged: 0 inner-named rows are promoted.
 	assert.ok(!SHIPPED_REVIEW.some(r => r.promotion_allowed === 'yes'
-		&& (r.name_namespace_basis === 'RoomSurfaceName' || /eRoom_|RM_/.test(r.server_name || ''))),
+		&& (r.name_namespace_basis === 'RoomSurfaceName'
+			|| ['server_name', 'client_name', 'csv_name_at_raw'].some(k => R.INNER_NAMESPACE.test(r[k] || '')))),
 		'an inner-namespace mapping was allowed as an outer promotion');
-	assert.strictEqual(SHIPPED_REVIEW.filter(r => r.promotion_allowed === 'yes').length, 0);
+	// And the same conclusion through the basis column, which is what the review actually decides on:
+	// every promotion the armed corpus now earns is claimed in the outer protocol's own names.
+	assert.deepStrictEqual(SHIPPED_REVIEW.filter(r => r.promotion_allowed === 'yes'
+		&& r.name_namespace_basis !== 'OuterName')
+		.map(r => `${r.direction} ${r.raw_wire_opcode}->${r.logical_opcode} ${r.server_name} [${r.name_namespace_basis}]`), [],
+		'a promotion was allowed for a claim not named in the outer protocol');
 });
 
 // ---------------------------------------------------------------- summary

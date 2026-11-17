@@ -9,6 +9,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 const assert = require('assert');
 const { execFileSync } = require('child_process');
 
@@ -35,6 +36,8 @@ const checks = [];
 const check = (name, fn) => {
 	try { fn(); checks.push(['PASS', name]); } catch (e) { checks.push(['FAIL', name + ' -> ' + e.message]); }
 };
+// A fact the run measured, reported alongside the verdicts so the acceptance log carries the number.
+const measure = text => checks.push(['MEAS', text]);
 
 check('rule 1: name agreement without capture never exceeds NAME_MATCHED', () => {
 	const c = classify(obs({ support_protocol_dump: '0', support_opcodes_seen: '0', support_intercept: '0' }), refs());
@@ -159,6 +162,17 @@ check('reconcile flags a register claim that no capture row supports', () => {
 // End-to-end, only when a Part A inventory is present: the unit checks above already pin the
 // rules, and this confirms the wiring still produces files instead of throwing.
 const evidenceDir = path.join(ROOT, 'reports', 'Task12', 'evidence');
+const readClassification = () => {
+	const lines = fs.readFileSync(path.join(evidenceDir, 'evidence_classification.tsv'), 'utf8')
+		.replace(/\r/g, '').split('\n').filter(l => l !== '');
+	const head = lines[0].split('\t');
+	return lines.slice(1).map(l => {
+		const c = l.split('\t');
+		const o = {};
+		head.forEach((h, i) => { o[h] = c[i] === undefined ? '' : c[i]; });
+		return o;
+	});
+};
 if (fs.existsSync(path.join(evidenceDir, 'opcode_observations.tsv'))) {
 	check('end-to-end run writes classification, reconciliation and ledger', () => {
 		execFileSync(process.execPath, [path.join(ROOT, 'tools', 'evidence_classify.js')], { cwd: ROOT, stdio: 'pipe' });
@@ -171,10 +185,78 @@ if (fs.existsSync(path.join(evidenceDir, 'opcode_observations.tsv'))) {
 		assert.ok(summary.rules.length >= 4);
 	});
 
-	check('the engine promotes nothing while the gates stay off', () => {
+	// This check used to read `admission_eligible_count === 0` off the live corpus, and the reason it
+	// could was a premise about the tree, not a rule of the engine: while both translation gates were
+	// false every captured row resolved to its own wire, so no capture could confirm a pair. Since
+	// Increments 24-25 the tree is ARMED_APPROVED and the owner's live sessions have put translated
+	// traffic into the capture files, so the corpus now does carry eligible pairs and the old literal
+	// is simply false — see the counts in the check below. Deleting the rule with the premise would be
+	// the relaxed-to-pass move this campaign forbids, so the premise is reconstructed instead of the
+	// expectation: the same observations, projected back into the shape a dormant capture has (each row
+	// resolved to its own wire, mapping_applied=false), must still promote nothing. That is a strictly
+	// stronger statement than the one it replaces, because it holds for whatever the corpus grows next
+	// rather than only while nobody has run an armed client.
+	check('the engine promotes nothing from a capture made with translation disabled', () => {
+		const live = fs.readFileSync(path.join(evidenceDir, 'opcode_observations.tsv'), 'utf8');
+		const lines = live.split(/\r?\n/).filter(l => l !== '');
+		const head = lines[0].split('\t');
+		const col = name => {
+			const i = head.indexOf(name);
+			assert.ok(i >= 0, `opcode_observations.tsv has no ${name} column, so a dormant capture cannot be projected`);
+			return i;
+		};
+		const wire = col('wire_raw'), logical = col('logical_values'), count = col('logical_value_count'), applied = col('mapping_applied');
+		const dormant = lines.slice(1).map(l => {
+			const c = l.split('\t');
+			c[logical] = c[wire];
+			c[count] = '1';
+			c[applied] = 'false';
+			return c.join('\t');
+		});
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'inc8-dormant-'));
+		try {
+			fs.writeFileSync(path.join(dir, 'opcode_observations.tsv'), [head.join('\t'), ...dormant].join('\r\n') + '\r\n', 'utf8');
+			execFileSync(process.execPath, [path.join(ROOT, 'tools', 'evidence_classify.js'), '--evidence', dir],
+				{ cwd: ROOT, stdio: 'pipe' });
+			const summary = JSON.parse(fs.readFileSync(path.join(dir, 'promotion_summary.json'), 'utf8'));
+			assert.strictEqual(summary.admission_eligible_count, 0,
+				'a capture taken with translation disabled cannot prove a mapping');
+			// The projection has to be a real capture corpus, not a vacuous one: if translating the
+			// rows also emptied them, zero eligible would prove nothing. These two are the classes the
+			// un-projected rules reach for the same wires, so the run is a like-for-like comparison.
+			assert.ok(Object.keys(summary.classes_assigned).length > 0, 'the dormant projection classified nothing');
+			assert.strictEqual(dormant.length, lines.length - 1, 'the projection dropped observation rows');
+		} finally {
+			fs.rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	// What the armed corpus DOES admit, checked against the code rather than against a number: an
+	// eligible row must be a pair the shipped RX resolver can actually perform, and it must carry the
+	// capture-side proof the rule claims. tools/explain_broad_mapping_walk.js replays the walk the C#
+	// runs — the owner's authorized list seeded first, then the demand rows, then the manifest with the
+	// chain guard — so `rxKept` is the offline read of BroadTestMappingSet.RxEntries, and the seeds make
+	// it the full set of RX pairs the runtime translates today.
+	check('what the armed corpus admits is a pair the shipped resolvers perform', () => {
+	const classified = readClassification();
 		const summary = JSON.parse(fs.readFileSync(path.join(evidenceDir, 'promotion_summary.json'), 'utf8'));
-		assert.strictEqual(summary.admission_eligible_count, 0,
-			'a capture taken with translation disabled cannot prove a mapping');
+		const eligible = classified.filter(r => r.admission_eligible === 'yes');
+		assert.strictEqual(eligible.length, summary.admission_eligible_count,
+			'promotion_summary.json and evidence_classification.tsv disagree about how much is admitted');
+		const walk = require(path.join(ROOT, 'tools', 'explain_broad_mapping_walk.js'));
+		const performed = new Set([...walk.rxKept].map(([k, v]) => `${k}->${v}`));
+		assert.ok(eligible.length > 0, 'the armed tree admits nothing, which means the capture has no translated row');
+		for (const r of eligible) {
+			const what = `${r.direction} ${r.wire_raw}->${r.logical_values_observed} ${r.manifest_names || r.csv_name}`;
+			assert.strictEqual(r.direction, 'C->S', `${what}: only an RX capture can confirm a pair (rule 3 caps TX)`);
+			assert.strictEqual(r.rx_pair_confirmed_by_capture, 'yes', `${what}: eligible without the pair being exercised`);
+			assert.strictEqual(r.pair_source, 'manifest_non_identity', `${what}: an identity pair needs no admission`);
+			assert.ok(r.mapping_applied.split('|').includes('true'),
+				`${what}: eligible on a capture that never applied a mapping — the dormant rule leaked`);
+			assert.ok(performed.has(`${r.wire_raw}->${r.logical_values_observed}`),
+				`${what}: admitted from evidence, but no shipped RX resolver translates this pair`);
+		}
+		measure(`admitted ${eligible.length} RX pair(s), every one of them in the shipped broad/authorized walk`);
 	});
 } else {
 	console.log('note: no Part A inventory found; end-to-end checks skipped (run tools/capture_intake.js)');

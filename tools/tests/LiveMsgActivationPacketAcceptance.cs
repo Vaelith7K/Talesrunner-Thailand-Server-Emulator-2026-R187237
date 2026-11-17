@@ -201,8 +201,8 @@ internal static class LiveMsgActivationPacketAcceptance
 
 		int total = R187237OpcodeTable.All.Count;
 		int identity = R187237OpcodeTable.All.Count(e => e.Identity);
-		Check(total == 735 && identity == 101 && total - identity == 634,
-			string.Format("case 03 the name-keyed manifest is still 735 rows = 101 identity + 634 reshuffled (actual {0} = {1} + {2})",
+		Check(total == 735 && identity == 102 && total - identity == 633,
+			string.Format("case 03 the name-keyed manifest is still 735 rows = 102 identity + 633 reshuffled (actual {0} = {1} + {2})",
 				total, identity, total - identity));
 		Check(R187237OpcodeTable.All.Count(e => e.RawWire == Wire) == 1
 			&& R187237OpcodeTable.All.First(e => e.RawWire == Wire).Logical == Logical

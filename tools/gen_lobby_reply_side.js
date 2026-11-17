@@ -210,7 +210,11 @@ const projectOf = rel => rel.split('/')[1] || rel;
 // stamp their opcode inside the CONSTRUCTOR, so a stamp offset is not the producer; the `new Cls(` call
 // is. Inline stampers (DBInit.cs, ServerSettingHolder.cs) have no packet class at all, so their own
 // enclosing method is the producer.
-const METHOD_DECL = /^[ \t]+(?:(?:public|private|internal|protected|static|sealed|partial|override|virtual|async|unsafe|extern)\s+)+[A-Za-z_][\w<>\[\],.\s]*?\s+([A-Za-z_]\w*)\s*\([^\r\n]*\)\s*\r?\n?[ \t]*\{/gm;
+// The return type is optional because a constructor has none: without this, a `new Packet(...)` written
+// inside `public ClientConnection(...)` was reported as the ambiguous "(constructor or top level)" even
+// though the generator could see the member, and a wire whose only producer sits in a constructor lost
+// the very detail that says so.
+const METHOD_DECL = /^[ \t]+(?:(?:public|private|internal|protected|static|sealed|partial|override|virtual|async|unsafe|extern)\s+)+(?:[A-Za-z_][\w<>\[\],.\s]*?\s+)?([A-Za-z_]\w*)\s*\([^\r\n]*\)\s*\r?\n?[ \t]*\{/gm;
 const methodRange = new Map(); // file -> [{ name, start, end }]
 for (const rel of csFiles) {
   const src = textOf(rel);
@@ -230,6 +234,12 @@ function enclosingMethod(rel, at) {
   return best ? best.name : '(constructor or top level)';
 }
 const stampers = new Map();       // opcode member -> [{ cls, file, project, method }]
+// The third shape a reply can be stamped with, after `WriteOP(Opcodes.X)` and a caller-supplied wire: a
+// bare number in the opcode slot (`ns.Write((ushort)2382)` in CashPointAck.cs). Keyed by that number,
+// because no enum member names it. Restricted to NetPacket subclasses that declare no named stamp, so a
+// helper writing a ushort body field is never mistaken for a producer of the wire that field happens to
+// hold. Without this the register answers "no emitter in the tree" about a number the tree does send.
+const literalStampers = new Map(); // wire number -> [{ cls, file, project, method }]
 const shimClasses = new Set();    // classes that write a caller-supplied number, stamping no Opcodes member
 const constructSites = new Map(); // class -> Set of "File.cs:Method" where it is built
 let writeOpTotal = 0;
@@ -255,6 +265,14 @@ for (const rel of csFiles) {
       && (/WriteOP\(\s*(?!Opcodes\.)[A-Za-z_]/.test(body) || /Write\(\s*\(ushort\)\s*[A-Za-z_]/.test(body))) {
       shimClasses.add(m[1]);
     }
+    if (!ops.size && /:\s*NetPacket\b/.test(m[0])) {
+      const lit = body.match(/\bWrite\(\s*\(ushort\)\s*(\d+)\s*\)/);
+      if (lit) {
+        const n = Number(lit[1]);
+        if (!literalStampers.has(n)) literalStampers.set(n, []);
+        literalStampers.get(n).push({ cls: m[1], file: rel, project: projectOf(rel), method: enclosingMethod(rel, open + lit.index) });
+      }
+    }
   }
   for (const m of src.matchAll(/\bnew\s+([A-Za-z0-9_]+)\s*\(/g)) {
     if (!constructSites.has(m[1])) constructSites.set(m[1], new Set());
@@ -263,7 +281,7 @@ for (const rel of csFiles) {
 }
 // A class declaration nested inside another inherits the outer body, so the same (class, file) pair can
 // be reached twice; keep one site per pair.
-for (const list of stampers.values()) {
+for (const list of [...stampers.values(), ...literalStampers.values()]) {
   const seen = new Set();
   for (let i = list.length - 1; i >= 0; i--) {
     const k = `${list[i].cls}@${list[i].file}`;
@@ -387,16 +405,26 @@ for (const wire of [...observed.keys()].sort((a, b) => a - b)) {
   const fullTx = !intentPairs.length
     ? 'NO_TARGET_IN_TABLE'
     : (intentPairs.every(e => e.raw === wire) ? 'ALREADY_CORRECT' : `MOVES_TO_${intentPairs.map(e => e.raw).join('+')}`);
-  const stamps = names.map(n => stampers.get(n) || []).flat();
+  // A reply can reach this wire two ways the tree names differently: a class that stamps the enum member
+  // (`WriteOP(Opcodes.X)`), or a class that stamps this number as a bare literal. The second is invisible
+  // to a name lookup, so it has to be joined on the number, or the register claims no emitter exists.
+  const namedStamps = names.map(n => stampers.get(n) || []).flat();
+  const literalStamps = literalStampers.get(wire) || [];
+  const stamps = namedStamps.concat(literalStamps);
   const cls = [...new Set(stamps.map(s => s.cls))].sort();
   const projects = [...new Set(stamps.map(s => s.project))].sort();
   // A reply is MADE either by a `new <PacketClass>(` call or, for the inline stampers that build no
   // packet class (DBInit.cs, ServerSettingHolder.cs), by the method holding the stamp itself. A stamp
   // inside a constructor is not a producer site: the constructor runs only because something called it.
+  // Naming a constructor is therefore only honest once the generator can tell one from a method, which is
+  // why METHOD_DECL matches the type-less declaration; `s.method === s.cls` is the constructor case.
   const made = new Set();
+  const dead = [];
   for (const c of cls) for (const s of constructSites.get(c) || []) made.add(s);
   for (const s of stamps) {
-    if (!(constructSites.get(s.cls) || new Set()).size) made.add(`${path.basename(s.file)}:${s.method}`);
+    if ((constructSites.get(s.cls) || new Set()).size) continue;
+    if (s.method === s.cls) { dead.push(s.cls); continue; }
+    made.add(`${path.basename(s.file)}:${s.method}`);
   }
   const producerSites = [...made].sort();
   const producerMethods = [...new Set(producerSites.map(s => s.split(':')[1]))].sort();
@@ -424,6 +452,10 @@ for (const wire of [...observed.keys()].sort((a, b) => a - b)) {
   if (csv === 'NO_CSV_ROW') reasons.push('CSV_ROW_ABSENT');
   else if (!names.includes(csv)) reasons.push('CSV_DISAGREES_WITH_SERVER_ENUM');
   if (!stamps.length) reasons.push('NO_EMITTER_IN_TREE');
+  else if (!namedStamps.length) reasons.push('EMITTER_STAMPS_BARE_LITERAL');
+  // The class that stamps this wire is declared and never built, so it contributes a stamp but no reply.
+  // Naming it separately keeps "which rows are produced" and "which classes exist" from being conflated.
+  if (dead.length) reasons.push('EMITTER_CLASS_NEVER_CONSTRUCTED');
   if (projects.length && !projects.includes('AgentServer.Packet.Send')) reasons.push('EMITTER_OUTSIDE_PACKET_SEND');
   if (dupRaw || dupLogical) reasons.push('MANIFEST_NOT_BIJECTIVE');
   // The capture-only hazard code has to speak for itself: the reading in today_client_outcome is what
@@ -485,6 +517,8 @@ const readOk = rows.filter(r => r.today_client_outcome === 'CLIENT_READS_AS_INTE
 const touched = rows.filter(r => r.tx_candidate_touches !== 'NO').length;
 const fullFixes = rows.filter(r => r.full_tx_activation_changes_wire.startsWith('MOVES_TO')).length;
 const noEmitter = rows.filter(r => r.emitter_projects === 'NONE').length;
+const literalOnly = rows.filter(r => r.reason_codes.includes('EMITTER_STAMPS_BARE_LITERAL'));
+const neverBuilt = rows.filter(r => r.reason_codes.includes('EMITTER_CLASS_NEVER_CONSTRUCTED'));
 const outsideSend = rows.filter(r => r.reason_codes.includes('EMITTER_OUTSIDE_PACKET_SEND')).length;
 const predicted = rows.filter(r => r.predicted_by_observed_request !== 'NONE').length;
 const registerRows = rows.filter(r => r.shipped_register_descriptor !== 'ABSENT').length;
@@ -551,10 +585,18 @@ notes.push(`# ${movedAsIntended.length} then land on a number the client's own t
 notes.push(`# reply row(s) still go out under a colliding number because no approved pair covers them: ${stillColliding.join(', ') || 'none'}.`);
 notes.push('# full_tx_activation_changes_wire is the other question, and it is still hypothetical: activating the WHOLE table would');
 notes.push(`# move ${fullFixes} of these replies onto the number their own intent maps to. Nothing in this run activates anything.`);
-notes.push(`# emitter_* indexes every WriteOP(Opcodes.X) under AgentServer/: ${writeOpQualified} qualified stamps in ${writeOpTotal}`);
-notes.push('# WriteOP calls. Per-CLASS attribution, because one packet file holds several classes (the Shu and Farm families).');
+notes.push(`# emitter_* indexes every WriteOP(Opcodes.X) under AgentServer/, and every bare Write((ushort)N) opcode slot of a`);
+notes.push(`# NetPacket class that declares no named stamp: ${writeOpQualified} qualified stamps in ${writeOpTotal} WriteOP calls,`);
+notes.push(`# ${literalStampers.size} number(s) carried only by a literal. Per-CLASS attribution, because one packet file holds several`);
+notes.push('# classes (the Shu and Farm families).');
 notes.push(`# ${outsideSend} observed reply row(s) are stamped outside AgentServer.Packet.Send — AgentServer.Database/DBInit.cs,`);
-notes.push(`# AgentServer.Holders/, AgentServer.Packet/ handle files — and ${noEmitter} row(s) have no Opcodes.-qualified stamp anywhere.`);
+notes.push(`# AgentServer.Holders/, AgentServer.Packet/ handle files — and ${noEmitter} row(s) have no emitter of any kind in the tree.`);
+notes.push(`# ${literalOnly.length} row(s) (${literalOnly.map(r => `${r.raw_wire} via ${r.emitter_classes}`).join(', ')}) ARE produced, but`);
+notes.push('# only by a class that puts the number in the opcode slot as a bare literal, so no Opcodes member names that stamp and a');
+notes.push('# lookup by name alone reports the emitter as absent. EMITTER_STAMPS_BARE_LITERAL marks every one of them.');
+notes.push(`# ${neverBuilt.length} row(s) (${neverBuilt.map(r => r.raw_wire).join(', ') || 'none'}) declare an emitter class the tree never`);
+notes.push('# constructs, so that class contributes a stamp and no reply; EMITTER_CLASS_NEVER_CONSTRUCTED marks them, and the row\'s');
+notes.push('# producer_sites list stays the set of `new <Class>(` call sites that do exist.');
 notes.push('# RoomOpcodes./RMProtocol./eRoomAgentProtocol. stamps are excluded deliberately: those numbers travel to the room server, not');
 notes.push('# to this client, so counting them would overstate the client-facing surface. No emitter is the same thing as "never sent":');
 notes.push(`# ${shimClasses.size} class(es) in the tree write a CALLER-SUPPLIED number into the opcode slot (Increment 22's`);
@@ -594,7 +636,8 @@ notes.push('# so their absence is a capture-coverage or conditional-branch quest
 notes.push('# separate those two and says so rather than guessing.');
 notes.push('# Columns: reason_codes vocabulary is WIRE_NOT_AN_OPCODE_VALUE, ENUM_ALIAS_AT_WIRE, IDENTITY, RESHUFFLED,');
 notes.push('# INTENT_NOT_IN_MANIFEST, CLIENT_SEMANTIC_COLLISION, CLIENT_READ_UNDECIDED, CLIENT_READ_AMBIGUOUS, CSV_ROW_ABSENT,');
-notes.push('# CSV_DISAGREES_WITH_SERVER_ENUM, NO_EMITTER_IN_TREE, EMITTER_OUTSIDE_PACKET_SEND, MANIFEST_NOT_BIJECTIVE,');
+notes.push('# CSV_DISAGREES_WITH_SERVER_ENUM, NO_EMITTER_IN_TREE, EMITTER_STAMPS_BARE_LITERAL,');
+notes.push('# EMITTER_CLASS_NEVER_CONSTRUCTED, EMITTER_OUTSIDE_PACKET_SEND, MANIFEST_NOT_BIJECTIVE,');
 notes.push('# TX_CANDIDATE_TOUCHES, TX_CANDIDATE_DOES_NOT_TOUCH, LIVE_TX_MOVES_THIS_WIRE, LIVE_TX_IDENTITY_TODAY,');
 notes.push('# CAPTURED_COLLISION_SUPERSEDED_BY_LIVE_TX, PREDICTED_BY_OBSERVED_REQUEST, NOT_PREDICTED_BY_OBSERVED_REQUEST,');
 notes.push('# REGISTER_TX_DESCRIPTOR, REGISTER_DECLARES_RX_FOR_AN_S_TO_C_WIRE, REGISTER_AGREES. Every one is emitted by the rules above;');
@@ -615,5 +658,5 @@ console.log(`  client reading: ${readOk} as intended, ${collision} semantic coll
 console.log(`  TX candidate set [${CANDIDATE_TX.map(c => `${c.logical}->${c.raw}`).join(', ')}] touches ${touched}; full-table activation would move ${fullFixes}`);
 console.log(`  TX live today: gate ${gateTx}, ${liveTx.length} approved pair(s), candidate set ${candidateTxIsLive ? 'IS' : 'is NOT'} the live set; ${movedToday.length} wire(s) moved (${movedAsIntended.length} read as intended, ${movedStillBad.length} not), ${stillColliding.length} still colliding (${stillColliding.join(', ') || 'none'})`);
 console.log(`  register: ${permittedRows.length} descriptor row(s) permitted by IsOwnerApproved of ${allDescriptors.length}`);
-console.log(`  emitters: ${noEmitter} with no stamp in tree, ${outsideSend} stamped outside Packet.Send; ${inHandle.length}/${total} produced in a Handle_* method; register descriptors on ${registerRows} rows; ${predicted} predicted by the Increment 22 walk`);
+console.log(`  emitters: ${noEmitter} with no stamp in tree, ${literalOnly.length} literal-stamp only, ${outsideSend} stamped outside Packet.Send; ${inHandle.length}/${total} produced in a Handle_* method; register descriptors on ${registerRows} rows; ${predicted} predicted by the Increment 22 walk`);
 console.log(`  reply coverage: ${predictedSeen.length}/${predictedNums.length} predicted replies seen on the socket; ${missingGated.length} never seen and sent by a request the dispatcher does not reach today, ${missingMixed.length} never seen behind an answered request`);
