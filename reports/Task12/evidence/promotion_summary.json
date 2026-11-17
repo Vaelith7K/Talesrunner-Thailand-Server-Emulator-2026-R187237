@@ -3,12 +3,409 @@
  "runtime_modified": false,
  "gates_touched": false,
  "classes_assigned": {
-  "SOURCE_VERIFIED": 30,
-  "CAPTURE_CONFIRMED": 9,
-  "CONFLICT": 4
+  "SOURCE_VERIFIED": 86,
+  "CAPTURE_CONFIRMED": 200,
+  "CONFLICT": 18
  },
- "admission_eligible_count": 0,
- "admission_eligible": [],
+ "admission_eligible_count": 66,
+ "admission_eligible": [
+  {
+   "direction": "C->S",
+   "wire_raw": 61,
+   "logical": "1995",
+   "name": "eServer_EXTRA_ABILITY_LIST_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 78,
+   "logical": "865",
+   "name": "eServer_GET_EXP_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 102,
+   "logical": "663",
+   "name": "eServer_GET_USER_ALARM_LIST_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 118,
+   "logical": "1956",
+   "name": "eServer_ITEM_ONOFF_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 159,
+   "logical": "130",
+   "name": "eServer_ENCHANT_SYSTEM_GET_MY_ITEM_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 202,
+   "logical": "1548",
+   "name": "eServer_SHOP_GIFT_ACCEPT_WAIT_LIST_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 210,
+   "logical": "1828",
+   "name": "eServer_SHOP_RANK_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 233,
+   "logical": "127",
+   "name": "eServer_SHOP_GIFT_PRODUCTS_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 238,
+   "logical": "1464",
+   "name": "eServer_COMMUNITY_SERVER_PROTOCOL"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 251,
+   "logical": "288",
+   "name": "eServer_GET_ACTIVE_FUNC_ITEM_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 254,
+   "logical": "178",
+   "name": "eServer_MESSAGE_GET_FRIEND_ADD_COUNT_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 319,
+   "logical": "557",
+   "name": "eServer_SHOP_CURRENT_TR"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 320,
+   "logical": "555",
+   "name": "eServer_PRIVATE_PUZZLE_GET_TRY_REWARD_LIST_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 331,
+   "logical": "1164",
+   "name": "eServer_LENS_GET_USER_INFO_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 342,
+   "logical": "1292",
+   "name": "eServer_SHOP_CATEGORY_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 404,
+   "logical": "1510",
+   "name": "eServer_DUNGEON_RAID_GET_MY_POINT_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 407,
+   "logical": "186",
+   "name": "eServer_STAT_SYSTEM_MYINFO_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 448,
+   "logical": "775",
+   "name": "eServer_MAKE_ROOM_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 451,
+   "logical": "628",
+   "name": "eServer_PRIVATE_PUZZLE_GET_MYINFO_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 561,
+   "logical": "771",
+   "name": "eServer_NEW_ATTENDANCE_RECV_REWARD_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 590,
+   "logical": "799",
+   "name": "eServer_GET_AVATAR_ITEM_LIST_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 607,
+   "logical": "1560",
+   "name": "eServer_SHOP_DISPLAY_LIST_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 654,
+   "logical": "1964",
+   "name": "eServer_QUEST_INTERROGATION_SCHEDULE_INFO_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 692,
+   "logical": "1814",
+   "name": "eServer_GET_ACTIVE_FUNC_ITEM_IN_POSITION_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 698,
+   "logical": "154",
+   "name": "eServer_PERMANENCE_ITEM_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 740,
+   "logical": "1422",
+   "name": "eServer_EXCHANGE_SYSTEM_GET_USE_INFO_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 841,
+   "logical": "406",
+   "name": "eServer_ITEM_TRADING_CHECK"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 869,
+   "logical": "988",
+   "name": "eServer_STORAGE_ITEM_LIST_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 891,
+   "logical": "1233",
+   "name": "eServer_FASHION_COORDI_KING_TOP3RANK_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 908,
+   "logical": "1703",
+   "name": "eServer_GET_USER_INFO_REQ__CHALLENGE_FULLRECORD"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 913,
+   "logical": "630",
+   "name": "eServer_SHOP_ACCEPT_GIFT_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 927,
+   "logical": "1736",
+   "name": "eServer_DUNGEON_RAID_SCHEDULE_INFO_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 941,
+   "logical": "767",
+   "name": "eServer_AVATAR_LOCK_LOAD_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 958,
+   "logical": "1470",
+   "name": "eServer_ITEMCUBE_CUBEOPEN_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1012,
+   "logical": "872",
+   "name": "eServer_ENTRY_SYSTEM_PERIOD_SCHEDULE_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1018,
+   "logical": "1274",
+   "name": "eServer_FASHION_COORDI_KING_BOOKMARK_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1044,
+   "logical": "1324",
+   "name": "eServer_GET_AVATAR_ITEM_ONE_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1067,
+   "logical": "1601",
+   "name": "eServer_FISHING_MY_KEEP_NET_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1113,
+   "logical": "1513",
+   "name": "eServer_ROOM_LIST_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1122,
+   "logical": "455",
+   "name": "eServer_COMPETITION_EVENT_PLAYERCOUNT_LIST_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1134,
+   "logical": "1813",
+   "name": "eServer_GET_ACTIVE_FUNC_ITEM_LIST_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1153,
+   "logical": "1858",
+   "name": "eServer_ANUBIS_EXPEDITION_GET_USER_INFO_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1186,
+   "logical": "1743",
+   "name": "eServer_STANDBY_PURCHASE_DICISION_GET_LIST_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1206,
+   "logical": "1696",
+   "name": "eServer_STORAGE_USER_COUNT_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1207,
+   "logical": "759",
+   "name": "eServer_MOTION_QUICKSLOT_INFO_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1219,
+   "logical": "1767",
+   "name": "eServer_SHOP_USER_WISH_LIST_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1226,
+   "logical": "1432",
+   "name": "eServer_CHALLENGE_MAP_SUMMARY_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1253,
+   "logical": "610",
+   "name": "eServer_ITEMCUBE_CUBEINFO_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1299,
+   "logical": "2071",
+   "name": "eServer_MYROOM_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1335,
+   "logical": "1585",
+   "name": "eServer_CLIENT_WEB_PAGE_URL_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1347,
+   "logical": "306",
+   "name": "eServer_FISHING_MY_ASYNC_FISHING_POINT_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1400,
+   "logical": "374",
+   "name": "eServer_GET_ITEMMSG_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1446,
+   "logical": "75",
+   "name": "eServer_SHOP_USER_BUY_COUNT_LIST_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1463,
+   "logical": "592",
+   "name": "eServer_AVATAR_LOCK_SAVE_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1482,
+   "logical": "1924",
+   "name": "eServer_USERPOINT_VER2_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1542,
+   "logical": "1890",
+   "name": "eServer_PARTY_SYSTEM_PROTOCOL"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1614,
+   "logical": "1192",
+   "name": "eServer_COMBINATION_SHOP_GET_ITEM_DETAIL_INFO_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1615,
+   "logical": "273",
+   "name": "eServer_NEW_ATTENDANCE_GET_USER_INFO_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1635,
+   "logical": "1364",
+   "name": "eServer_MAP_BOOKMARK_GET_USER_INFO_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1657,
+   "logical": "700",
+   "name": "eServer_COMBINATION_SHOP_GET_LIMIT_COUNT_INFO_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1680,
+   "logical": "1562",
+   "name": "eServer_COMBINATION_SHOP_GET_SCHEDULE_INFO_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1698,
+   "logical": "482",
+   "name": "eServer_GET_HOTTIME_INFO_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1769,
+   "logical": "457",
+   "name": "eServer_FISHING_MY_PICTURE_BOOK_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1810,
+   "logical": "2008",
+   "name": "eServer_COMBINATION_SHOP_GET_USE_INFO_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1852,
+   "logical": "1031",
+   "name": "eServer_FISHING_FARM_MASTER_REWARD_REQ"
+  },
+  {
+   "direction": "C->S",
+   "wire_raw": 1948,
+   "logical": "1575",
+   "name": "eServer_ALONERUN_START_GAME_REQ"
+  }
+ ],
  "rules": [
   "name agreement alone never exceeds NAME_MATCHED",
   "CAPTURE_CONFIRMED needs the wire in a capture plus one provably complete body",
@@ -23,7 +420,7 @@
   "register_rows": 30
  },
  "outstanding_ledger": {
-  "login_surface_scope": 21,
-  "manifest_backlog": 1240
+  "login_surface_scope": 33,
+  "manifest_backlog": 1043
  }
 }

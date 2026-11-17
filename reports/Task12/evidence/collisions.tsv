@@ -352,7 +352,6 @@ chain_risk	C->S	142	2	142->428 eServer_COUPLE_CREATE_COUPLE_INFO_ACK | 1789->142
 chain_risk	C->S	1967	2	1793->1967 eServer_ONEDAY_MISSION_GET_USER_MISSION_FINISH_COUNT_ACK | 1967->1955 eServer_GET_USER_ITEM_ATTR_REQ	this value is both an output and somebody's input; translating twice would corrupt it
 chain_risk	S->C	1804	2	1349->1804 eServer_COMPETITION_EVENT_POINT_REWARD_REQ | 1804->287 eServer_ONEDAY_BUFF_LOAD_MY_DATA_REQ	this value is both an output and somebody's input; translating twice would corrupt it
 chain_risk	S->C	1805	2	1805->1701 eServer_PIERO_OLYMPIC_GET_TOTAL_GROWTHPOINT_ACK | 960->1805 eServer_NEW_SEASON_PASS_USER_INFO_REQ	this value is both an output and somebody's input; translating twice would corrupt it
-chain_risk	C->S	1979	2	1811->1979 eServer_CHANNEL_INFO_REQ | 1979->850 eServer_SHU_PROTOCOL	this value is both an output and somebody's input; translating twice would corrupt it
 chain_risk	C->S	1227	2	1227->474 eServer_HOTTIME_EVENT_APPLY_ACK | 1813->1227 eServer_TALESKNIGHT_ADVENTURE_RESULT_ACK	this value is both an output and somebody's input; translating twice would corrupt it
 chain_risk	S->C	1813	2	1134->1813 eServer_GET_ACTIVE_FUNC_ITEM_LIST_REQ | 1813->1227 eServer_TALESKNIGHT_ADVENTURE_RESULT_ACK	this value is both an output and somebody's input; translating twice would corrupt it
 chain_risk	C->S	1615	2	1615->273 eServer_NEW_ATTENDANCE_GET_USER_INFO_REQ | 1814->1615 eServer_EMBLEM_EVENT_LIST_REQ	this value is both an output and somebody's input; translating twice would corrupt it
@@ -380,7 +379,6 @@ chain_risk	S->C	1967	2	1793->1967 eServer_ONEDAY_MISSION_GET_USER_MISSION_FINISH
 chain_risk	C->S	308	2	1975->308 eServer_DOLIMPAN_USE_CHARGE_COUPON_REQ | 308->1166 eServer_ITEM_DYEING_DYE_ITEM_ACK	this value is both an output and somebody's input; translating twice would corrupt it
 chain_risk	S->C	1976	2	1976->646 eServer_LOBBY_QUEST_ADD_REQ | 742->1976 eServer_COLLECTION_HELPER_MISSION_GET_USER_MISSION_ACK	this value is both an output and somebody's input; translating twice would corrupt it
 chain_risk	C->S	850	2	1979->850 eServer_SHU_PROTOCOL | 850->717 eServer_TALESKNIGHT_REINFORCE_UNIT_REQ	this value is both an output and somebody's input; translating twice would corrupt it
-chain_risk	S->C	1979	2	1811->1979 eServer_CHANNEL_INFO_REQ | 1979->850 eServer_SHU_PROTOCOL	this value is both an output and somebody's input; translating twice would corrupt it
 chain_risk	S->C	1985	2	1634->1985 eServer_SHOP_DISPLAY_DATE_LIST_ACK | 1985->376 eServer_ANUBIS_EXPEDITION_GET_USER_INFO_ACK	this value is both an output and somebody's input; translating twice would corrupt it
 chain_risk	C->S	731	2	1987->731 eServer_TALESKNIGNT_MYGROUP_NAME_UPDATE_ACK | 731->447 eServer_SPECIAL_ASSIST_ITEM_REQ	this value is both an output and somebody's input; translating twice would corrupt it
 chain_risk	C->S	772	2	1992->772 eServer_SHOP_BALANCE_CASH_AFTER_CANCELLATION_ACK | 772->1425 eServer_POINT_GATHERING_MY_INFO_REQ	this value is both an output and somebody's input; translating twice would corrupt it

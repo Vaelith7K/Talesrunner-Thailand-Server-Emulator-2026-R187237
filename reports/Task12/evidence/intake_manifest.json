@@ -1,24 +1,76 @@
 {
  "tool_version": "capture-intake/3",
- "generated_at_utc": "2026-11-13T07:18:32.449Z",
+ "generated_at_utc": "2026-11-17T15:52:02.535Z",
  "root": "TRTH_SERVER_20261028-main",
  "read_only": true,
  "read_only_check": {
-  "verified_files": 14,
+  "verified_files": 33,
   "drifted_files": []
  },
  "inputs": [
   {
    "kind": "protocol_dump",
    "file": "bin/Logs/Agent/protocol_dump.tsv",
-   "bytes": 42038,
-   "mtime": "2026-11-13T04:53:35.319Z",
-   "sha1": "a640f4e5349ae3fc2fc6e2ffef87d3b82be15161",
+   "bytes": 7527253,
+   "mtime": "2026-11-17T07:30:49.574Z",
+   "sha1": "e368a969a4e7498154280709e0cf8e873749a424",
    "parser_result": {
     "schema": "dump-v4",
     "width": 21
    },
-   "rows_accepted": 111,
+   "rows_accepted": 14140,
+   "rows_rejected": 0
+  },
+  {
+   "kind": "protocol_dump",
+   "file": "bin/Logs/Agent/protocol_dump.tsv.1",
+   "bytes": 8453350,
+   "mtime": "2026-11-16T16:52:12.210Z",
+   "sha1": "4de138d60b95fd204f2a6e3e7656056d9d76fb15",
+   "parser_result": {
+    "schema": "dump-v4",
+    "width": 21
+   },
+   "rows_accepted": 247,
+   "rows_rejected": 0
+  },
+  {
+   "kind": "protocol_dump",
+   "file": "bin/Logs/Agent/protocol_dump.tsv.2",
+   "bytes": 8453139,
+   "mtime": "2026-11-16T16:48:27.003Z",
+   "sha1": "99f2bdf9991adb36a524bbfbc5a7493f10669552",
+   "parser_result": {
+    "schema": "dump-v4",
+    "width": 21
+   },
+   "rows_accepted": 246,
+   "rows_rejected": 0
+  },
+  {
+   "kind": "protocol_dump",
+   "file": "bin/Logs/Agent/protocol_dump.tsv.3",
+   "bytes": 8445425,
+   "mtime": "2026-11-16T16:44:41.653Z",
+   "sha1": "facecc3171a3b31024802220e7a22698d2ca183c",
+   "parser_result": {
+    "schema": "dump-v4",
+    "width": 21
+   },
+   "rows_accepted": 1834,
+   "rows_rejected": 0
+  },
+  {
+   "kind": "protocol_dump",
+   "file": "bin/Logs/Agent/protocol_dump.tsv.4",
+   "bytes": 9300394,
+   "mtime": "2026-11-16T15:36:16.179Z",
+   "sha1": "8f74044b85171acded1648ebe73d0c92e9ef5609",
+   "parser_result": {
+    "schema": "dump-v4",
+    "width": 21
+   },
+   "rows_accepted": 8935,
    "rows_rejected": 0
   },
   {
@@ -37,14 +89,14 @@
   {
    "kind": "opcodes_seen",
    "file": "bin/Logs/Agent/opcodes_seen.tsv",
-   "bytes": 17506,
-   "mtime": "2026-11-13T04:53:35.319Z",
-   "sha1": "d8b249b3be2788891fa8ef1b44dadd8afb9ca594",
+   "bytes": 1178618,
+   "mtime": "2026-11-17T07:30:49.574Z",
+   "sha1": "fe2b2a3589b0a673462a494d1cf1e2e4dcaeb267",
    "parser_result": {
     "schema": "seen-v4",
     "width": 14
    },
-   "rows_accepted": 102,
+   "rows_accepted": 6617,
    "rows_rejected": 0
   },
   {
@@ -63,14 +115,66 @@
   {
    "kind": "intercept",
    "file": "bin/Logs/Agent/intercept.txt",
-   "bytes": 103415,
-   "mtime": "2026-11-13T04:53:35.319Z",
-   "sha1": "4284bf01135a47f71df0c10dc4dd5a19752c3b1c",
+   "bytes": 1511500,
+   "mtime": "2026-11-17T07:30:49.574Z",
+   "sha1": "a2b61f18f1f277ba594e14a648a91af64efe6aac",
    "parser_result": {
-    "schema": "intercept-v1|intercept-v4",
-    "width": 4
+    "schema": "intercept-v4",
+    "width": 0
    },
-   "rows_accepted": 270,
+   "rows_accepted": 3022,
+   "rows_rejected": 0
+  },
+  {
+   "kind": "intercept",
+   "file": "bin/Logs/Agent/intercept.txt.1",
+   "bytes": 8592188,
+   "mtime": "2026-11-17T05:45:29.229Z",
+   "sha1": "4cfa56d354f08da7a3dae6125e2131a5c8abf443",
+   "parser_result": {
+    "schema": "intercept-v4",
+    "width": 0
+   },
+   "rows_accepted": 11158,
+   "rows_rejected": 0
+  },
+  {
+   "kind": "intercept",
+   "file": "bin/Logs/Agent/intercept.txt.2",
+   "bytes": 8473783,
+   "mtime": "2026-11-16T16:51:35.996Z",
+   "sha1": "f1149275f6e6d042e8ef038a7bb96e129cbb4ee7",
+   "parser_result": {
+    "schema": "intercept-v4",
+    "width": 0
+   },
+   "rows_accepted": 246,
+   "rows_rejected": 0
+  },
+  {
+   "kind": "intercept",
+   "file": "bin/Logs/Agent/intercept.txt.3",
+   "bytes": 8474082,
+   "mtime": "2026-11-16T16:47:50.765Z",
+   "sha1": "5bf4442a5c23232e37ed2b22efe0f134a900717d",
+   "parser_result": {
+    "schema": "intercept-v4",
+    "width": 0
+   },
+   "rows_accepted": 247,
+   "rows_rejected": 0
+  },
+  {
+   "kind": "intercept",
+   "file": "bin/Logs/Agent/intercept.txt.4",
+   "bytes": 8436561,
+   "mtime": "2026-11-16T16:44:05.477Z",
+   "sha1": "f3184c89be12d8af60b6390dd2dc8d42af0f4eea",
+   "parser_result": {
+    "schema": "intercept-v4",
+    "width": 0
+   },
+   "rows_accepted": 2245,
    "rows_rejected": 0
   },
   {
@@ -135,13 +239,110 @@
    "bytes": 9677,
    "mtime": "2026-11-13T04:53:35.432Z",
    "sha1": "4bed15345f15823e075c0d68d1d4c32995b77112"
+  },
+  {
+   "kind": "agent_info_log",
+   "file": "bin/Logs/Agent/Info/20261113_145938_Agent.log",
+   "bytes": 9393,
+   "mtime": "2026-11-13T08:06:22.893Z",
+   "sha1": "79b822fc7452caa4045c4ba3ffeee97e9c7c058f"
+  },
+  {
+   "kind": "agent_info_log",
+   "file": "bin/Logs/Agent/Info/20261113_155312_Agent.log",
+   "bytes": 107991,
+   "mtime": "2026-11-13T12:55:46.002Z",
+   "sha1": "a66755a200140f84c44f9458edb118dc44cdcfbc"
+  },
+  {
+   "kind": "agent_info_log",
+   "file": "bin/Logs/Agent/Info/20261113_195732_Agent.log",
+   "bytes": 13064,
+   "mtime": "2026-11-13T13:20:18.032Z",
+   "sha1": "48d5a5525e642a9350a39c3ff41b452b784a3cab"
+  },
+  {
+   "kind": "agent_info_log",
+   "file": "bin/Logs/Agent/Info/20261115_021520_Agent.log",
+   "bytes": 18418,
+   "mtime": "2026-11-14T19:23:47.015Z",
+   "sha1": "7e3f48cc46c799a24e3aa70670fad7df6e8a68e7"
+  },
+  {
+   "kind": "agent_info_log",
+   "file": "bin/Logs/Agent/Info/20261115_083013_Agent.log",
+   "bytes": 13578,
+   "mtime": "2026-11-15T05:00:12.625Z",
+   "sha1": "d37179262f2b1af3d13436620c90aeec122f2cd2"
+  },
+  {
+   "kind": "agent_info_log",
+   "file": "bin/Logs/Agent/Info/20261115_122736_Agent.log",
+   "bytes": 12976,
+   "mtime": "2026-11-15T07:30:33.719Z",
+   "sha1": "52096a4a80362d7b0a763d60b8793afdfadc70ad"
+  },
+  {
+   "kind": "agent_info_log",
+   "file": "bin/Logs/Agent/Info/20261116_164623_Agent.log",
+   "bytes": 19759,
+   "mtime": "2026-11-16T10:15:34.463Z",
+   "sha1": "5a41305b9a9bc6d78bd97f7cc225466eb4c96678"
+  },
+  {
+   "kind": "agent_info_log",
+   "file": "bin/Logs/Agent/Info/20261116_172857_Agent.log",
+   "bytes": 13531,
+   "mtime": "2026-11-16T10:37:19.184Z",
+   "sha1": "ef477649d3abbcf9dacfb97623a0880a0c009306"
+  },
+  {
+   "kind": "agent_info_log",
+   "file": "bin/Logs/Agent/Info/20261116_173725_Agent.log",
+   "bytes": 11577,
+   "mtime": "2026-11-16T11:00:53.747Z",
+   "sha1": "91ccffbdbd252a812367292f920476fde3a36794"
+  },
+  {
+   "kind": "agent_info_log",
+   "file": "bin/Logs/Agent/Info/20261116_180101_Agent.log",
+   "bytes": 12147,
+   "mtime": "2026-11-16T12:05:30.121Z",
+   "sha1": "2a1c75f81edd94a72909303338969b0d64bfe70b"
+  },
+  {
+   "kind": "agent_info_log",
+   "file": "bin/Logs/Agent/Info/20261116_222409_Agent.log",
+   "bytes": 41158,
+   "mtime": "2026-11-17T07:30:49.623Z",
+   "sha1": "34614e85d9bd30c4b0fa890b4f4a8704ebeaf52f"
   }
  ],
  "missing_inputs": [],
  "schema_detection": {
   "bin/Logs/Agent/protocol_dump.tsv": {
    "schema": "dump-v4",
-   "accepted": 111,
+   "accepted": 14140,
+   "rejected": 0
+  },
+  "bin/Logs/Agent/protocol_dump.tsv.1": {
+   "schema": "dump-v4",
+   "accepted": 247,
+   "rejected": 0
+  },
+  "bin/Logs/Agent/protocol_dump.tsv.2": {
+   "schema": "dump-v4",
+   "accepted": 246,
+   "rejected": 0
+  },
+  "bin/Logs/Agent/protocol_dump.tsv.3": {
+   "schema": "dump-v4",
+   "accepted": 1834,
+   "rejected": 0
+  },
+  "bin/Logs/Agent/protocol_dump.tsv.4": {
+   "schema": "dump-v4",
+   "accepted": 8935,
    "rejected": 0
   },
   "bin/Logs/Agent/protocol_dump.tsv.pre-current-schema": {
@@ -151,7 +352,7 @@
   },
   "bin/Logs/Agent/opcodes_seen.tsv": {
    "schema": "seen-v4",
-   "accepted": 102,
+   "accepted": 6617,
    "rejected": 0
   },
   "bin/Logs/Agent/opcodes_seen.tsv.pre-current-schema": {
@@ -160,66 +361,84 @@
    "rejected": 0
   },
   "bin/Logs/Agent/intercept.txt": {
-   "schema": "intercept-v1|intercept-v4",
-   "accepted": 270,
+   "schema": "intercept-v4",
+   "accepted": 3022,
+   "rejected": 0
+  },
+  "bin/Logs/Agent/intercept.txt.1": {
+   "schema": "intercept-v4",
+   "accepted": 11158,
+   "rejected": 0
+  },
+  "bin/Logs/Agent/intercept.txt.2": {
+   "schema": "intercept-v4",
+   "accepted": 246,
+   "rejected": 0
+  },
+  "bin/Logs/Agent/intercept.txt.3": {
+   "schema": "intercept-v4",
+   "accepted": 247,
+   "rejected": 0
+  },
+  "bin/Logs/Agent/intercept.txt.4": {
+   "schema": "intercept-v4",
+   "accepted": 2245,
    "rejected": 0
   }
  },
  "counts": {
-  "records": 735,
+  "records": 49189,
   "rejected_rows": 0,
-  "intercept_sessions": 4,
-  "server_processes": 9,
-  "distinct_wires_observed": 43,
-  "records_with_recorded_utc_timestamp": 213,
-  "records_with_recorded_connection_id": 213,
-  "distinct_connection_ids": 3,
-  "records_with_explicit_redacted_state": 324,
-  "records_redacted_yes": 90,
-  "records_with_withheld_body": 60
+  "intercept_sessions": 0,
+  "server_processes": 20,
+  "distinct_wires_observed": 304,
+  "records_with_recorded_utc_timestamp": 32019,
+  "records_with_recorded_connection_id": 32019,
+  "distinct_connection_ids": 44,
+  "records_with_explicit_redacted_state": 48937,
+  "records_redacted_yes": 504,
+  "records_with_withheld_body": 99
  },
  "coverage": {
   "records_by_date_basis": {
-   "row_timestamp_utc": 213,
-   "ambiguous_multiple_session_windows": 121,
-   "intercept_session_window": 131,
-   "intercept_session_marker": 270
+   "row_timestamp_utc": 32019,
+   "null": 17170
   },
   "records_by_body_status": {
-   "redacted": 60,
-   "present": 480,
-   "not_recorded": 195
+   "present": 42380,
+   "redacted": 99,
+   "not_recorded": 6710
   },
   "records_by_redacted_state": {
-   "true": 90,
-   "false": 234,
-   "null": 411
+   "false": 48433,
+   "true": 504,
+   "null": 252
   },
   "records_by_provenance_status": {
-   "recorded": 213,
-   "not_recorded": 522
+   "recorded": 32019,
+   "not_recorded": 17170
   },
   "records_by_metadata_status": {
-   "consistent": 735
+   "consistent": 49189
   },
   "metadata_issue_codes": {},
   "wires_by_body_completeness": {
    "mixed_recorded_and_redacted": 10,
-   "complete_bodies_present": 26,
-   "all_captured_bodies_truncated": 5,
-   "mixed_complete_and_truncated": 2
+   "complete_bodies_present": 266,
+   "no_body_recorded": 22,
+   "mixed_complete_and_truncated": 2,
+   "all_captured_bodies_truncated": 4
   },
   "wires_by_schema": {
    "dump-v1": 38,
-   "dump-v4": 42,
-   "intercept-v1": 38,
-   "intercept-v4": 42,
+   "dump-v4": 266,
+   "intercept-v4": 239,
    "seen-v1": 38,
-   "seen-v4": 42
+   "seen-v4": 303
   },
   "wires_by_namespace_basis": {
-   "not_recorded": 43,
-   "outer": 42
+   "not_recorded": 304,
+   "outer": 266
   }
  },
  "contract": {

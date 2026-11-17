@@ -12,91 +12,103 @@
  "runtime_modified": false,
  "manifest_modified": false,
  "automatic_promotions": 0,
- "promotions_allowed": 0,
+ "promotions_allowed": 84,
  "tallies": {
   "claims": {
-   "register": 28,
-   "manifest_identity": 183,
-   "manifest_backlog": 1260,
-   "captured_wire": 13
+   "register": 30,
+   "manifest_identity": 185,
+   "manifest_backlog": 1256,
+   "captured_wire": 52
   },
   "semantic": {
-   "SOURCE_VERIFIED": 579,
-   "NAME_MATCHED": 905
+   "SOURCE_VERIFIED": 435,
+   "NAME_MATCHED": 915,
+   "CONFLICT": 18,
+   "CAPTURE_CONFIRMED": 155
   },
   "numeric": {
-   "CAPTURE_CONFIRMED": 13,
-   "UNKNOWN": 1446,
-   "SOURCE_VERIFIED": 25
+   "SOURCE_VERIFIED": 86,
+   "UNKNOWN": 1219,
+   "CONFLICT": 18,
+   "CAPTURE_CONFIRMED": 200
   },
   "by_claim_source": {
    "register": {
-    "claims": 28,
+    "claims": 30,
     "semantic": {
-     "SOURCE_VERIFIED": 18,
-     "NAME_MATCHED": 10
+     "SOURCE_VERIFIED": 10,
+     "NAME_MATCHED": 10,
+     "CONFLICT": 7,
+     "CAPTURE_CONFIRMED": 3
     },
     "numeric": {
-     "CAPTURE_CONFIRMED": 10,
-     "UNKNOWN": 12,
-     "SOURCE_VERIFIED": 6
+     "SOURCE_VERIFIED": 9,
+     "UNKNOWN": 10,
+     "CONFLICT": 7,
+     "CAPTURE_CONFIRMED": 4
     }
    },
    "manifest_identity": {
-    "claims": 183,
+    "claims": 185,
     "semantic": {
-     "NAME_MATCHED": 153,
-     "SOURCE_VERIFIED": 30
+     "NAME_MATCHED": 154,
+     "SOURCE_VERIFIED": 30,
+     "CONFLICT": 1
     },
     "numeric": {
-     "UNKNOWN": 181,
-     "SOURCE_VERIFIED": 2
+     "UNKNOWN": 156,
+     "SOURCE_VERIFIED": 15,
+     "CONFLICT": 1,
+     "CAPTURE_CONFIRMED": 13
     }
    },
    "manifest_backlog": {
-    "claims": 1260,
+    "claims": 1256,
     "semantic": {
-     "SOURCE_VERIFIED": 531,
-     "NAME_MATCHED": 729
+     "SOURCE_VERIFIED": 395,
+     "NAME_MATCHED": 699,
+     "CAPTURE_CONFIRMED": 152,
+     "CONFLICT": 10
     },
     "numeric": {
-     "UNKNOWN": 1253,
-     "CAPTURE_CONFIRMED": 1,
-     "SOURCE_VERIFIED": 6
+     "UNKNOWN": 1053,
+     "CAPTURE_CONFIRMED": 164,
+     "CONFLICT": 10,
+     "SOURCE_VERIFIED": 29
     }
    },
    "captured_wire": {
-    "claims": 13,
+    "claims": 52,
     "semantic": {
-     "NAME_MATCHED": 13
+     "NAME_MATCHED": 52
     },
     "numeric": {
-     "CAPTURE_CONFIRMED": 2,
-     "SOURCE_VERIFIED": 11
+     "CAPTURE_CONFIRMED": 19,
+     "SOURCE_VERIFIED": 33
     }
    }
   },
   "collisions_by_kind": {
-   "chain_risk": 393
+   "chain_risk": 391
   },
   "semantic_conflicts_by_kind": {},
-  "identity_observation_clashes": 24,
-  "name_matched_claims": 905,
+  "identity_observation_clashes": 62,
+  "name_matched_claims": 915,
   "blocked_reasons": {
-   "identity pairing is name/spec-level only, no client opcode table confirms it": 215,
-   "only name-level sources agree": 905,
-   "no provably complete captured body": 1454,
-   "semantic mapping not capture-confirmed": 1269,
-   "collision chain_risk": 674,
-   "the only name at this wire is a Room-surface name, which does not confirm an outer mapping": 18,
-   "the claimed name is itself a Room-surface name, so the claim is not an outer-protocol mapping": 18,
-   "client spec does not name this wire as the claimed packet": 1
+   "identity pairing is name/spec-level only, no client opcode table confirms it": 256,
+   "no provably complete captured body": 1255,
+   "only name-level sources agree": 915,
+   "semantic mapping not capture-confirmed": 1112,
+   "collision chain_risk": 672,
+   "the only name at this wire is a Room-surface name, which does not confirm an outer mapping": 24,
+   "the claimed name is itself a Room-surface name, so the claim is not an outer-protocol mapping": 24,
+   "client spec does not name this wire as the claimed packet": 3
   },
-  "allowed": 0
+  "allowed": 84
  },
  "reference_inputs": {
   "manifest_entries": 735,
-  "register_claims": 28,
+  "register_claims": 30,
   "csv_name_rows": 2450,
   "agent_enum_members": 747,
   "dispatch_cases": 283,

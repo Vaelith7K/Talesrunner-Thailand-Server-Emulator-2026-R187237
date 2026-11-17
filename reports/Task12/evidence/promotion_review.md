@@ -18,40 +18,43 @@ itself and no pairing was ever exercised — that is why the promotion count bel
 
 | claim set | count |
 |---|---|
-| register | 28 |
-| manifest_identity | 183 |
-| manifest_backlog | 1260 |
-| captured_wire | 13 |
+| register | 30 |
+| manifest_identity | 185 |
+| manifest_backlog | 1256 |
+| captured_wire | 52 |
 
 | semantic class | register | manifest_identity | manifest_backlog | captured_wire |
 |---|---|---|---|---|
-| NAME_MATCHED | 10 | 153 | 729 | 13 |
-| SOURCE_VERIFIED | 18 | 30 | 531 | 0 |
+| CAPTURE_CONFIRMED | 3 | 0 | 152 | 0 |
+| CONFLICT | 7 | 1 | 10 | 0 |
+| NAME_MATCHED | 10 | 154 | 699 | 52 |
+| SOURCE_VERIFIED | 10 | 30 | 395 | 0 |
 
 | numeric class | register | manifest_identity | manifest_backlog | captured_wire |
 |---|---|---|---|---|
-| CAPTURE_CONFIRMED | 10 | 0 | 1 | 2 |
-| SOURCE_VERIFIED | 6 | 2 | 6 | 11 |
-| UNKNOWN | 12 | 181 | 1253 | 0 |
+| CAPTURE_CONFIRMED | 4 | 13 | 164 | 19 |
+| CONFLICT | 7 | 1 | 10 | 0 |
+| SOURCE_VERIFIED | 9 | 15 | 29 | 33 |
+| UNKNOWN | 10 | 156 | 1053 | 0 |
 
 ### Why each promotion is blocked
 
 | blocking reason | claims affected |
 |---|---|
-| identity pairing is name/spec-level only, no client opcode table confirms it | 215 |
-| only name-level sources agree | 905 |
-| no provably complete captured body | 1454 |
-| semantic mapping not capture-confirmed | 1269 |
-| collision chain_risk | 674 |
-| the only name at this wire is a Room-surface name, which does not confirm an outer mapping | 18 |
-| the claimed name is itself a Room-surface name, so the claim is not an outer-protocol mapping | 18 |
-| client spec does not name this wire as the claimed packet | 1 |
+| identity pairing is name/spec-level only, no client opcode table confirms it | 256 |
+| no provably complete captured body | 1255 |
+| only name-level sources agree | 915 |
+| semantic mapping not capture-confirmed | 1112 |
+| collision chain_risk | 672 |
+| the only name at this wire is a Room-surface name, which does not confirm an outer mapping | 24 |
+| the claimed name is itself a Room-surface name, so the claim is not an outer-protocol mapping | 24 |
+| client spec does not name this wire as the claimed packet | 3 |
 
 | collision kind | findings |
 |---|---|
-| chain_risk | 393 |
+| chain_risk | 391 |
 
-Collisions detected: 393. Claims with promotion allowed: 0 (automatic promotions: 0 — this tool never promotes).
+Collisions detected: 391. Claims with promotion allowed: 84 (automatic promotions: 0 — this tool never promotes).
 
 ## Register-scope claims (login/lobby surface)
 
@@ -59,47 +62,49 @@ Every claim the curated register makes, with the independent evidence the review
 
 | dir | raw → logical | name | numeric | semantic | source evidence | body | collisions | allowed | why not |
 |---|---|---|---|---|---|---|---|---|---|
-| C->S | 1 → 1 | eServer_LOGIN_REQ | CAPTURE_CONFIRMED | SOURCE_VERIFIED | dispatch_case | complete_bodies_present | - | no | identity pairing is name/spec-level only, no client opcode table confirms it |
+| C->S | 1 → 1 | eServer_LOGIN_REQ | SOURCE_VERIFIED | SOURCE_VERIFIED | dispatch_case | mixed_recorded_and_redacted | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; no provably complete captured body |
 | C->S | 3 → 3 | eServer_LOGIN_FAILED_ACK | UNKNOWN | NAME_MATCHED | none_found | not_captured | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree ; no provably complete captured body |
 | C->S | 4 → 4 | eServer_LOGIN_FAILED_MISS_MATCH_PROTOCOL_VERSION_ACK | UNKNOWN | NAME_MATCHED | none_found | not_captured | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree ; no provably complete captured body |
 | C->S | 5 → 5 | eServer_ADD_HACKING_TOOL_HASH_ACK | UNKNOWN | NAME_MATCHED | none_found | not_captured | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree ; no provably complete captured body |
 | C->S | 6 → 6 | eServer_GET_PCROOMITEM_INFO | UNKNOWN | NAME_MATCHED | none_found | not_captured | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree ; no provably complete captured body |
 | C->S | 7 → 7 | eServer_GET_PCROOMUSER_LUCKY_BONUS | UNKNOWN | NAME_MATCHED | none_found | not_captured | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree ; no provably complete captured body |
-| C->S | 8 → 8 | eServer_NOTIFY_MY_UDP_REQ | CAPTURE_CONFIRMED | SOURCE_VERIFIED | dispatch_case | complete_bodies_present | - | no | identity pairing is name/spec-level only, no client opcode table confirms it |
-| C->S | 10 → 10 | eServer_I_AM_COMPLETE_FULL_CONNECTION | CAPTURE_CONFIRMED | SOURCE_VERIFIED | dispatch_case | complete_bodies_present | - | no | identity pairing is name/spec-level only, no client opcode table confirms it |
+| C->S | 8 → 8 | eServer_NOTIFY_MY_UDP_REQ | SOURCE_VERIFIED | SOURCE_VERIFIED | dispatch_case | mixed_recorded_and_redacted | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; no provably complete captured body |
+| C->S | 10 → 10 | eServer_I_AM_COMPLETE_FULL_CONNECTION | SOURCE_VERIFIED | SOURCE_VERIFIED | dispatch_case | mixed_recorded_and_redacted | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; no provably complete captured body |
 | C->S | 11 → 11 | eServer_DUMMY_11 | UNKNOWN | NAME_MATCHED | none_found | not_captured | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree ; no provably complete captured body |
 | C->S | 12 → 12 | eServer_CLIENT_HASH_CHECK_REQ | UNKNOWN | NAME_MATCHED | none_found | not_captured | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree ; no provably complete captured body |
 | C->S | 13 → 13 | eServer_CLIENT_HASH_CHECK_ACK | UNKNOWN | NAME_MATCHED | none_found | not_captured | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree ; no provably complete captured body |
 | C->S | 14 → 14 | eServer_USER_CONNECTION_POSSIBLE | UNKNOWN | NAME_MATCHED | none_found | not_captured | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree ; no provably complete captured body |
-| C->S | 15 → 15 | eServer_LOGIN_AUTH_REQ | CAPTURE_CONFIRMED | SOURCE_VERIFIED | dispatch_case | complete_bodies_present | - | no | identity pairing is name/spec-level only, no client opcode table confirms it |
-| C->S | 17 → 17 | eServer_ECC_SESSIONKEY_EXCHANGE_REQ | SOURCE_VERIFIED | SOURCE_VERIFIED | dispatch_case | all_captured_bodies_truncated | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; no provably complete captured body |
-| C->S | 217 → 716 | eServer_GET_SERVER_TIME_REQ | CAPTURE_CONFIRMED | SOURCE_VERIFIED | dispatch_case | complete_bodies_present | chain_risk | no | semantic mapping not capture-confirmed ; collision chain_risk |
-| C->S | 780 → 1764 | eServer_LOG_OUT_REQ | CAPTURE_CONFIRMED | SOURCE_VERIFIED | dispatch_case | complete_bodies_present | - | no | semantic mapping not capture-confirmed |
-| C->S | 858 → 653 | eServer_GetGameOption | CAPTURE_CONFIRMED | SOURCE_VERIFIED | dispatch_case | complete_bodies_present | chain_risk | no | semantic mapping not capture-confirmed ; collision chain_risk |
-| C->S | 1004 → 429 | eServer_GAME_OPTION_SET_REQ | SOURCE_VERIFIED | SOURCE_VERIFIED | dispatch_case | all_captured_bodies_truncated | - | no | semantic mapping not capture-confirmed ; no provably complete captured body |
-| C->S | 1761 → 1129 | eServer_LIVE_MSG | CAPTURE_CONFIRMED | SOURCE_VERIFIED | dispatch_case | complete_bodies_present | chain_risk | no | semantic mapping not capture-confirmed ; collision chain_risk |
-| C->S | 1800 → 1203 | eServer_GET_AVATAR_REQ | CAPTURE_CONFIRMED | SOURCE_VERIFIED | dispatch_case | complete_bodies_present | chain_risk | no | semantic mapping not capture-confirmed ; collision chain_risk |
+| C->S | 15 → 15 | eServer_LOGIN_AUTH_REQ | SOURCE_VERIFIED | SOURCE_VERIFIED | dispatch_case | mixed_recorded_and_redacted | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; no provably complete captured body |
+| C->S | 17 → 17 | eServer_ECC_SESSIONKEY_EXCHANGE_REQ | SOURCE_VERIFIED | SOURCE_VERIFIED | dispatch_case | mixed_recorded_and_redacted | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; no provably complete captured body |
+| C->S | 217 → 716 | eServer_GET_SERVER_TIME_REQ | CONFLICT | CONFLICT | dispatch_case | complete_bodies_present | chain_risk | no | semantic mapping not capture-confirmed ; collision chain_risk |
+| C->S | 780 → 1764 | eServer_LOG_OUT_REQ | CONFLICT | CONFLICT | dispatch_case | complete_bodies_present | - | no | semantic mapping not capture-confirmed |
+| C->S | 858 → 653 | eServer_GetGameOption | CONFLICT | CONFLICT | dispatch_case | complete_bodies_present | chain_risk | no | semantic mapping not capture-confirmed ; collision chain_risk |
+| C->S | 1004 → 429 | eServer_GAME_OPTION_SET_REQ | CONFLICT | CONFLICT | dispatch_case | mixed_complete_and_truncated | - | no | semantic mapping not capture-confirmed |
+| C->S | 1456 → 345 | eServer_SELECT_START_CHARACTER_REQ | CONFLICT | CONFLICT | dispatch_case | complete_bodies_present | - | no | semantic mapping not capture-confirmed |
+| C->S | 1761 → 1129 | eServer_LIVE_MSG | CONFLICT | CONFLICT | dispatch_case | complete_bodies_present | chain_risk | no | semantic mapping not capture-confirmed ; collision chain_risk |
+| C->S | 1800 → 1203 | eServer_GET_AVATAR_REQ | CONFLICT | CONFLICT | dispatch_case | complete_bodies_present | chain_risk | no | semantic mapping not capture-confirmed ; collision chain_risk |
 | C->S | 2306 → 2306 | eServer_UDP_STATISTICS_NOTIFY | CAPTURE_CONFIRMED | NAME_MATCHED | none_found | complete_bodies_present | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree |
-| S->C | 2 → 2 | eServer_LOGIN_OK_ACK | SOURCE_VERIFIED | SOURCE_VERIFIED | emitter AgentServer/AgentServer.Packet.Send/LoginUserInfo.cs:20 | all_captured_bodies_truncated | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; no provably complete captured body |
-| S->C | 9 → 9 | eServer_NOTIFY_MY_UDP_ACK | SOURCE_VERIFIED | SOURCE_VERIFIED | emitter AgentServer/AgentServer.Packet.Send/Login_NOTIFY_MY_UDP.cs:10 | complete_bodies_present | - | no | identity pairing is name/spec-level only, no client opcode table confirms it |
-| S->C | 16 → 16 | eServer_LOGIN_AUTH_ACK | SOURCE_VERIFIED | SOURCE_VERIFIED | emitter AgentServer/AgentServer.Packet.Send/LoginCheck.cs:10,AgentServer/AgentServer.Packet.Send/LOGIN_AUTH_ACK_THAI.cs:13 | complete_bodies_present | - | no | identity pairing is name/spec-level only, no client opcode table confirms it |
-| S->C | 18 → 18 | eServer_ECC_SESSIONKEY_EXCHANGE_ACK | SOURCE_VERIFIED | SOURCE_VERIFIED | emitter AgentServer/AgentServer.Packet.Send/LoginGenKey.cs:10 | all_captured_bodies_truncated | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; no provably complete captured body |
-| S->C | 71 → 1555 | eServer_GET_AVATAR_ACK | UNKNOWN | SOURCE_VERIFIED | emitter AgentServer/AgentServer.Packet.Send/GET_AVATAR_ACK.cs:15,AgentServer/AgentServer.Packet.Send/GET_AVATAR_FAIL_ACK.cs:10 | not_captured | chain_risk | no | semantic mapping not capture-confirmed ; no provably complete captured body ; collision chain_risk |
-| S->C | 377 → 815 | eServer_GAME_OPTION_GET_ACK | UNKNOWN | SOURCE_VERIFIED | emitter AgentServer/AgentServer.Packet.Send/GameOptionGetAck.cs:14 | not_captured | chain_risk | no | semantic mapping not capture-confirmed ; no provably complete captured body ; collision chain_risk |
+| S->C | 2 → 2 | eServer_LOGIN_OK_ACK | SOURCE_VERIFIED | SOURCE_VERIFIED | emitter AgentServer/AgentServer.Packet.Send/LoginUserInfo.cs:20 | mixed_recorded_and_redacted | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; no provably complete captured body |
+| S->C | 9 → 9 | eServer_NOTIFY_MY_UDP_ACK | SOURCE_VERIFIED | SOURCE_VERIFIED | emitter AgentServer/AgentServer.Packet.Send/Login_NOTIFY_MY_UDP.cs:10 | mixed_recorded_and_redacted | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; no provably complete captured body |
+| S->C | 16 → 16 | eServer_LOGIN_AUTH_ACK | SOURCE_VERIFIED | SOURCE_VERIFIED | emitter AgentServer/AgentServer.Packet.Send/LoginCheck.cs:10,AgentServer/AgentServer.Packet.Send/LOGIN_AUTH_ACK_THAI.cs:13 | mixed_recorded_and_redacted | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; no provably complete captured body |
+| S->C | 18 → 18 | eServer_ECC_SESSIONKEY_EXCHANGE_ACK | SOURCE_VERIFIED | SOURCE_VERIFIED | emitter AgentServer/AgentServer.Packet.Send/LoginGenKey.cs:10 | mixed_recorded_and_redacted | - | no | identity pairing is name/spec-level only, no client opcode table confirms it ; no provably complete captured body |
+| S->C | 71 → 1555 | eServer_GET_AVATAR_ACK | CAPTURE_CONFIRMED | CAPTURE_CONFIRMED | emitter AgentServer/AgentServer.Packet.Send/GET_AVATAR_ACK.cs:15,AgentServer/AgentServer.Packet.Send/GET_AVATAR_FAIL_ACK.cs:10 | complete_bodies_present | chain_risk | no | collision chain_risk |
+| S->C | 377 → 815 | eServer_GAME_OPTION_GET_ACK | CAPTURE_CONFIRMED | CAPTURE_CONFIRMED | emitter AgentServer/AgentServer.Packet.Send/GameOptionGetAck.cs:14 | complete_bodies_present | chain_risk | no | collision chain_risk |
 | S->C | 914 → 71 | eServer_Divination_CHECK_FREE_ASK | UNKNOWN | SOURCE_VERIFIED | emitter AgentServer/AgentServer.Packet.Send/CheckDivinationFree_ACK.cs:10 | not_captured | chain_risk | no | semantic mapping not capture-confirmed ; no provably complete captured body ; collision chain_risk |
+| S->C | 1544 → 1071 | eServer_SELECT_START_CHARACTER_ACK | CAPTURE_CONFIRMED | CAPTURE_CONFIRMED | emitter AgentServer/AgentServer.Packet.Send/FirstLoginMakeStartCharacterFa.cs:10,AgentServer/AgentServer.Packet.Send/FirstLoginMakeStartCharacterOK.cs:10 | complete_bodies_present | - | yes | - |
 
 ## Per-claim missing requirements (register scope)
 
 ### C->S 1 → 1 — eServer_LOGIN_REQ
 
 - mapping kind: identity; claim source: register
-- numeric: CAPTURE_CONFIRMED from 13 capture row(s), refs 12e8403219a6d960|f8cadcafba9a9017|96d826af7c390621, pkt_len 80..80 (1 distinct), body complete_bodies_present
+- numeric: SOURCE_VERIFIED from 56 capture row(s), refs 3636032d9c098ffb|35947d8290f8362f|58a8493ea60778c7, pkt_len 80..80 (1 distinct), body mixed_recorded_and_redacted
 - semantic: SOURCE_VERIFIED; server side: dispatch_case
 - CSV name at raw 1: eServer_LOGIN_REQ [CSV_UNIQUE]
 - enum: `eServer_LOGIN_REQ` = 1, logical 1 is held by eServer_LOGIN_REQ
 - register asserts: CaptureConfirmed / body Partial / ref csv:3; AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs(login family); capture opcodes_seen.tsv:8 C->S len80
-- missing: identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 1 (blocker E4)
-- blocked because: identity pairing is name/spec-level only, no client opcode table confirms it
+- missing: identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 1 (blocker E4) ; a full-length captured body for this wire (ProtocolCaptureFullBody)
+- blocked because: identity pairing is name/spec-level only, no client opcode table confirms it ; no provably complete captured body
 
 ### C->S 3 → 3 — eServer_LOGIN_FAILED_ACK
 
@@ -159,24 +164,24 @@ Every claim the curated register makes, with the independent evidence the review
 ### C->S 8 → 8 — eServer_NOTIFY_MY_UDP_REQ
 
 - mapping kind: identity; claim source: register
-- numeric: CAPTURE_CONFIRMED from 13 capture row(s), refs 4c15e7d15fb370d6|a67bd5083bc9aa0f|3af7a9be81ce5505, pkt_len 51..51 (1 distinct), body complete_bodies_present
+- numeric: SOURCE_VERIFIED from 58 capture row(s), refs 3f84065b458d6097|80f9c2e70074d33f|6a7521a762c054f5, pkt_len 51..51 (1 distinct), body mixed_recorded_and_redacted
 - semantic: SOURCE_VERIFIED; server side: dispatch_case
 - CSV name at raw 8: eServer_NOTIFY_MY_UDP_REQ [CSV_UNIQUE]
 - enum: `eServer_NOTIFY_MY_UDP_REQ` = 8, logical 8 is held by eServer_NOTIFY_MY_UDP_REQ
 - register asserts: CaptureConfirmed / body Partial / ref csv:10; capture opcodes_seen.tsv:21 C->S len51
-- missing: identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 8 (blocker E4)
-- blocked because: identity pairing is name/spec-level only, no client opcode table confirms it
+- missing: identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 8 (blocker E4) ; a full-length captured body for this wire (ProtocolCaptureFullBody)
+- blocked because: identity pairing is name/spec-level only, no client opcode table confirms it ; no provably complete captured body
 
 ### C->S 10 → 10 — eServer_I_AM_COMPLETE_FULL_CONNECTION
 
 - mapping kind: identity; claim source: register
-- numeric: CAPTURE_CONFIRMED from 13 capture row(s), refs 6f51507acf66171c|6a8ca536deb8330f|40b35ff9ebb2fbd6, pkt_len 3..3 (1 distinct), body complete_bodies_present
+- numeric: SOURCE_VERIFIED from 58 capture row(s), refs 1fb35493ae6b7cf7|084de803d61259d7|0ea421bb6aab4458, pkt_len 3..3 (1 distinct), body mixed_recorded_and_redacted
 - semantic: SOURCE_VERIFIED; server side: dispatch_case
 - CSV name at raw 10: eServer_I_AM_COMPLETE_FULL_CONNECTION [CSV_UNIQUE]
 - enum: `eServer_I_AM_COMPLETE_FULL_CONNECTION` = 10, logical 10 is held by eServer_I_AM_COMPLETE_FULL_CONNECTION
 - register asserts: CaptureConfirmed / body Partial / ref csv:12; capture opcodes_seen.tsv:23 C->S len3
-- missing: identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 10 (blocker E4)
-- blocked because: identity pairing is name/spec-level only, no client opcode table confirms it
+- missing: identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 10 (blocker E4) ; a full-length captured body for this wire (ProtocolCaptureFullBody)
+- blocked because: identity pairing is name/spec-level only, no client opcode table confirms it ; no provably complete captured body
 
 ### C->S 11 → 11 — eServer_DUMMY_11
 
@@ -226,18 +231,18 @@ Every claim the curated register makes, with the independent evidence the review
 ### C->S 15 → 15 — eServer_LOGIN_AUTH_REQ
 
 - mapping kind: identity; claim source: register
-- numeric: CAPTURE_CONFIRMED from 13 capture row(s), refs 0a990e616b5467bc|fa1fdbc12dc50c94|21e5fabcc1ebb46c, pkt_len 60..66 (2 distinct), body complete_bodies_present
+- numeric: SOURCE_VERIFIED from 62 capture row(s), refs 8ef823d6a9815b09|7334f57f45c87050|87fcf65d235362e0, pkt_len 60..66 (3 distinct), body mixed_recorded_and_redacted
 - semantic: SOURCE_VERIFIED; server side: dispatch_case
 - CSV name at raw 15: eServer_LOGIN_AUTH_REQ [CSV_UNIQUE]
 - enum: `eServer_LOGIN_AUTH_REQ` = 15, logical 15 is held by eServer_LOGIN_AUTH_REQ
 - register asserts: CaptureConfirmed / body Partial / ref csv:17; capture opcodes_seen.tsv:3 C->S len66
-- missing: identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 15 (blocker E4)
-- blocked because: identity pairing is name/spec-level only, no client opcode table confirms it
+- missing: identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 15 (blocker E4) ; a full-length captured body for this wire (ProtocolCaptureFullBody)
+- blocked because: identity pairing is name/spec-level only, no client opcode table confirms it ; no provably complete captured body
 
 ### C->S 17 → 17 — eServer_ECC_SESSIONKEY_EXCHANGE_REQ
 
 - mapping kind: identity; claim source: register
-- numeric: SOURCE_VERIFIED from 13 capture row(s), refs f404dec6f6c65725|0c738cf5985b6776|7b0ac9be062fd863, pkt_len 257..257 (1 distinct), body all_captured_bodies_truncated
+- numeric: SOURCE_VERIFIED from 56 capture row(s), refs 410c8da6fd616218|27978cf789e5d4b2|8c1c0924cec1d186, pkt_len 257..257 (1 distinct), body mixed_recorded_and_redacted
 - semantic: SOURCE_VERIFIED; server side: dispatch_case
 - CSV name at raw 17: eServer_ECC_SESSIONKEY_EXCHANGE_REQ [CSV_UNIQUE]
 - enum: `eServer_ECC_SESSIONKEY_EXCHANGE_REQ` = 17, logical 17 is held by eServer_ECC_SESSIONKEY_EXCHANGE_REQ
@@ -248,8 +253,8 @@ Every claim the curated register makes, with the independent evidence the review
 ### C->S 217 → 716 — eServer_GET_SERVER_TIME_REQ
 
 - mapping kind: reshuffled; claim source: register
-- numeric: CAPTURE_CONFIRMED from 5 capture row(s), refs 826d44d61066a0e6|7ef6e272bfa8968a|362f0b872d8d585f, pkt_len 3..3 (1 distinct), body complete_bodies_present
-- semantic: SOURCE_VERIFIED; server side: dispatch_case
+- numeric: CONFLICT from 888 capture row(s), refs 06f85940d278f6f1|9aa2a88e16e80e1e|3046fc7222f8ee5a, pkt_len 3..3 (1 distinct), body complete_bodies_present
+- semantic: CONFLICT; server side: dispatch_case
 - CSV name at raw 217: eServer_GET_SERVER_TIME_REQ [CSV_UNIQUE]
 - enum: `eServer_GET_SERVER_TIME_REQ` = 716, logical 716 is held by eServer_GET_SERVER_TIME_REQ
 - register asserts: CaptureConfirmed / body BodyVerified / ref opcodes_seen.tsv:30 C->S len3; csv:216; AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:53; AgentServer/AgentServer.Network.Connection/ClientConnection.cs:665-666; csv:711 (716=ITEM_ONOFF_ACK)
@@ -260,19 +265,19 @@ Every claim the curated register makes, with the independent evidence the review
 ### C->S 780 → 1764 — eServer_LOG_OUT_REQ
 
 - mapping kind: reshuffled; claim source: register
-- numeric: CAPTURE_CONFIRMED from 6 capture row(s), refs 5af1f8e877835233|edf6c90dd8db263b|f413fe058dd77612, pkt_len 3..3 (1 distinct), body complete_bodies_present
-- semantic: SOURCE_VERIFIED; server side: dispatch_case
+- numeric: CONFLICT from 14 capture row(s), refs 5ec4e7e1e7d5d465|917a0d4849a5c0ff|f9f27e20de9ab49e, pkt_len 3..3 (1 distinct), body complete_bodies_present
+- semantic: CONFLICT; server side: dispatch_case
 - CSV name at raw 780: eServer_LOG_OUT_REQ [CSV_UNIQUE]
 - enum: `eServer_LOG_OUT_REQ` = 1764, logical 1764 is held by eServer_LOG_OUT_REQ
-- register asserts: CaptureConfirmed / body BodyVerified / ref opcodes_seen.tsv:29 C->S len3; csv:774; AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:303; AgentServer/AgentServer.Network.Connection/ClientConnection.cs:1841-1843; csv:1753 (1764=KICK_PLAYER_ACK_FAILED)
+- register asserts: CaptureConfirmed / body BodyVerified / ref opcodes_seen.tsv:29 C->S len3; csv:774; AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:303; AgentServer/AgentServer.Network.Connection/ClientConnection.cs:1845-1848; csv:1753 (1764=KICK_PLAYER_ACK_FAILED)
 - missing: a capture row with mapping_applied=true whose raw 780 resolves to logical 1764
 - blocked because: semantic mapping not capture-confirmed
 
 ### C->S 858 → 653 — eServer_GAME_OPTION_GET_REQ=>eServer_GetGameOption
 
 - mapping kind: reshuffled_cross_name; claim source: register
-- numeric: CAPTURE_CONFIRMED from 13 capture row(s), refs 1dba2bf69aab5fd2|1febd351a65489a1|98747a2af71a6f09, pkt_len 3..3 (1 distinct), body complete_bodies_present
-- semantic: SOURCE_VERIFIED; server side: dispatch_case
+- numeric: CONFLICT from 58 capture row(s), refs 8e015045df2b782f|16c341e911bc39a4|710d332c27fc122c, pkt_len 3..3 (1 distinct), body complete_bodies_present
+- semantic: CONFLICT; server side: dispatch_case
 - CSV name at raw 858: eServer_GAME_OPTION_GET_REQ [CSV_UNIQUE]
 - enum: `eServer_GetGameOption` = 653, logical 653 is held by eServer_GetGameOption
 - register asserts: SourceVerified / body BodyVerified / ref protocol_dump.tsv:28 (5A-03-80 len3); csv:852; AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:661; AgentServer/AgentServer.Network.Connection/ClientConnection.cs:518-519; AgentServer/AgentServer.Packet/LobbyHandle.cs:168
@@ -283,19 +288,30 @@ Every claim the curated register makes, with the independent evidence the review
 ### C->S 1004 → 429 — eServer_GAME_OPTION_SET_REQ
 
 - mapping kind: reshuffled; claim source: register
-- numeric: SOURCE_VERIFIED from 11 capture row(s), refs 43640f5288a6d99e|9ce59786143ae02a|b921a843aeab5f89, pkt_len 728..734 (2 distinct), body all_captured_bodies_truncated
-- semantic: SOURCE_VERIFIED; server side: dispatch_case
+- numeric: CONFLICT from 249 capture row(s), refs 63567b912902f17c|4f619e85d3895b8e|086d62499512988a, pkt_len 658..734 (10 distinct), body mixed_complete_and_truncated
+- semantic: CONFLICT; server side: dispatch_case
 - CSV name at raw 1004: eServer_GAME_OPTION_SET_REQ [CSV_UNIQUE]
 - enum: `eServer_GAME_OPTION_SET_REQ` = 429, logical 429 is held by eServer_GAME_OPTION_SET_REQ
 - register asserts: CaptureConfirmed / body Unknown / ref opcodes_seen.tsv:27 C->S len734; csv:996; AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:662; AgentServer/AgentServer.Network.Connection/ClientConnection.cs:521-523; csv:424 (429=ANUBIS_START_GAME_ACK)
-- missing: a capture row with mapping_applied=true whose raw 1004 resolves to logical 429 ; a full-length captured body for this wire (ProtocolCaptureFullBody)
-- blocked because: semantic mapping not capture-confirmed ; no provably complete captured body
+- missing: a capture row with mapping_applied=true whose raw 1004 resolves to logical 429
+- blocked because: semantic mapping not capture-confirmed
+
+### C->S 1456 → 345 — eServer_SELECT_START_CHARACTER_REQ
+
+- mapping kind: reshuffled; claim source: register
+- numeric: CONFLICT from 5 capture row(s), refs 7d045f7187e3c0e8|fe4d04c164e487ed|9edb40bd13385ef5, pkt_len 5..5 (1 distinct), body complete_bodies_present
+- semantic: CONFLICT; server side: dispatch_case
+- CSV name at raw 1456: eServer_SELECT_START_CHARACTER_REQ [CSV_UNIQUE]
+- enum: `eServer_SELECT_START_CHARACTER_REQ` = 345, logical 345 is held by eServer_SELECT_START_CHARACTER_REQ
+- register asserts: CaptureConfirmed / body Partial / ref protocol_dump.tsv:68 C->S len5; csv:1447; AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs:485 (raw 1456 logical 345); AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:75; AgentServer/AgentServer.Network.Connection/ClientConnection.cs:591-592; AgentServer/AgentServer.Packet/FirstLoginHandle.cs:21-36
+- missing: a capture row with mapping_applied=true whose raw 1456 resolves to logical 345
+- blocked because: semantic mapping not capture-confirmed
 
 ### C->S 1761 → 1129 — eServer_LIVE_MSG
 
 - mapping kind: reshuffled; claim source: register
-- numeric: CAPTURE_CONFIRMED from 29 capture row(s), refs 58165b49b04bf645|c367bdf0db2f9cdd|4caa95e42f8cf62c, pkt_len 3..3 (1 distinct), body complete_bodies_present
-- semantic: SOURCE_VERIFIED; server side: dispatch_case
+- numeric: CONFLICT from 12086 capture row(s), refs c0d71ed329008006|ecfe4a318e85865e|5096b2f502abd582, pkt_len 3..3 (1 distinct), body complete_bodies_present
+- semantic: CONFLICT; server side: dispatch_case
 - CSV name at raw 1761: eServer_LIVE_MSG [CSV_UNIQUE]
 - enum: `eServer_LIVE_MSG` = 1129, logical 1129 is held by eServer_LIVE_MSG
 - register asserts: CaptureConfirmed / body BodyVerified / ref opcodes_seen.tsv:5 C->S len3; csv:1750; AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:80; AgentServer/AgentServer.Network.Connection/ClientConnection.cs:668-673; csv:1120 (1129=CHALLENGE_MAP_END_REQ)
@@ -306,8 +322,8 @@ Every claim the curated register makes, with the independent evidence the review
 ### C->S 1800 → 1203 — eServer_GET_AVATAR_REQ
 
 - mapping kind: reshuffled; claim source: register
-- numeric: CAPTURE_CONFIRMED from 13 capture row(s), refs 64edfe825916eafb|81cdc7780929b0f2|e44c155ec003c213, pkt_len 4..4 (1 distinct), body complete_bodies_present
-- semantic: SOURCE_VERIFIED; server side: dispatch_case
+- numeric: CONFLICT from 58 capture row(s), refs 460312705bcef1f5|351ecb8d777e4688|c4b1fec1d91b091b, pkt_len 4..4 (1 distinct), body complete_bodies_present
+- semantic: CONFLICT; server side: dispatch_case
 - CSV name at raw 1800: eServer_GET_AVATAR_REQ [CSV_UNIQUE]
 - enum: `eServer_GET_AVATAR_REQ` = 1203, logical 1203 is held by eServer_GET_AVATAR_REQ
 - register asserts: CaptureConfirmed / body BodyVerified / ref protocol_dump.tsv:27 (08-07-01-40 len4); csv:1789; AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:71; AgentServer/AgentServer.Network.Connection/ClientConnection.cs:585-586; AgentServer/AgentServer.Packet/ItemHandle.cs:23
@@ -318,18 +334,18 @@ Every claim the curated register makes, with the independent evidence the review
 ### C->S 2306 → 2306 — eServer_UDP_STATISTICS_NOTIFY
 
 - mapping kind: identity; claim source: register
-- numeric: CAPTURE_CONFIRMED from 11 capture row(s), refs f14a5faca1ca321c|f6db83399dccf1bf|72f17bed2522eba4, pkt_len 51..51 (1 distinct), body complete_bodies_present
+- numeric: CAPTURE_CONFIRMED from 41 capture row(s), refs 68ac806c13fefced|fd54c5dc64e8ed90|ea3d615bcafe100b, pkt_len 51..51 (1 distinct), body complete_bodies_present
 - semantic: NAME_MATCHED; server side: none_found
 - CSV name at raw 2306: eServer_UDP_STATISTICS_NOTIFY [CSV_UNIQUE]
 - enum: `eServer_UDP_STATISTICS_NOTIFY` = 2306, logical 2306 is held by eServer_UDP_STATISTICS_NOTIFY
-- register asserts: Conflict / body Unknown / ref opcodes_seen.tsv:28 C->S len51; csv:2259; AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:618 (no dispatch case); AgentServer/AgentServer.Network.Connection/ClientConnection.cs:1840-1845 (RX_1912=2045); AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:678
+- register asserts: Conflict / body Unknown / ref opcodes_seen.tsv:28 C->S len51; csv:2259; AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:618 (no dispatch case); AgentServer/AgentServer.Network.Connection/ClientConnection.cs:1849-1855 (RX_1912=2045); AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:678
 - missing: identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 2306 (blocker E4) ; an RX dispatch case for eServer_UDP_STATISTICS_NOTIFY in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction
 - blocked because: identity pairing is name/spec-level only, no client opcode table confirms it ; only name-level sources agree
 
 ### S->C 2 → 2 — eServer_LOGIN_OK_ACK
 
 - mapping kind: identity; claim source: register
-- numeric: SOURCE_VERIFIED from 13 capture row(s), refs 56f65b1a16503612|af044c57559f6298|b7bb6797c5392295, pkt_len 263..263 (1 distinct), body all_captured_bodies_truncated
+- numeric: SOURCE_VERIFIED from 56 capture row(s), refs f78f67a1e8254465|c5a1f4fa1faa9d63|7aa2b739d9d86fd6, pkt_len 263..263 (1 distinct), body mixed_recorded_and_redacted
 - semantic: SOURCE_VERIFIED; server side: emitter AgentServer/AgentServer.Packet.Send/LoginUserInfo.cs:20
 - CSV name at raw 2: eServer_LOGIN_OK_ACK [CSV_UNIQUE]
 - enum: `eServer_LOGIN_OK_ACK` = 2, logical 2 is held by eServer_LOGIN_OK_ACK
@@ -340,29 +356,29 @@ Every claim the curated register makes, with the independent evidence the review
 ### S->C 9 → 9 — eServer_NOTIFY_MY_UDP_ACK
 
 - mapping kind: identity; claim source: register
-- numeric: SOURCE_VERIFIED from 13 capture row(s), refs e582302b8dd1375a|1324fdb9514ca4ba|0da65847d67fedbf, pkt_len 2..2 (1 distinct), body complete_bodies_present
+- numeric: SOURCE_VERIFIED from 58 capture row(s), refs e7d732672d5901aa|f4b7e4ba3253ba73|192b72d0bdc54139, pkt_len 2..2 (1 distinct), body mixed_recorded_and_redacted
 - semantic: SOURCE_VERIFIED; server side: emitter AgentServer/AgentServer.Packet.Send/Login_NOTIFY_MY_UDP.cs:10
 - CSV name at raw 9: eServer_NOTIFY_MY_UDP_ACK [CSV_UNIQUE]
 - enum: `eServer_NOTIFY_MY_UDP_ACK` = 9, logical 9 is held by eServer_NOTIFY_MY_UDP_ACK
 - register asserts: SourceVerified / body Partial / ref csv:11; capture 13/13 records S->C len2 (opcodes_seen.tsv:22); emitter AgentServer/AgentServer.Packet.Send/Login_NOTIFY_MY_UDP.cs:10 (opcode-only body); sent AgentServer/AgentServer.Packet/LoginHandle.cs:348
-- missing: identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 9 (blocker E4)
-- blocked because: identity pairing is name/spec-level only, no client opcode table confirms it
+- missing: identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 9 (blocker E4) ; a full-length captured body for this wire (ProtocolCaptureFullBody)
+- blocked because: identity pairing is name/spec-level only, no client opcode table confirms it ; no provably complete captured body
 
 ### S->C 16 → 16 — eServer_LOGIN_AUTH_ACK
 
 - mapping kind: identity; claim source: register
-- numeric: SOURCE_VERIFIED from 13 capture row(s), refs e0454c90165ec724|de78a9299b8f987e|95545f5879384099, pkt_len 29..35 (2 distinct), body complete_bodies_present
+- numeric: SOURCE_VERIFIED from 62 capture row(s), refs f62a2fe1d3380b48|7e276b580e11eb74|b2f02dc2113be7e6, pkt_len 29..35 (3 distinct), body mixed_recorded_and_redacted
 - semantic: SOURCE_VERIFIED; server side: emitter AgentServer/AgentServer.Packet.Send/LoginCheck.cs:10,AgentServer/AgentServer.Packet.Send/LOGIN_AUTH_ACK_THAI.cs:13
 - CSV name at raw 16: eServer_LOGIN_AUTH_ACK [CSV_UNIQUE]
 - enum: `eServer_LOGIN_AUTH_ACK` = 16, logical 16 is held by eServer_LOGIN_AUTH_ACK
 - register asserts: SourceVerified / body Partial / ref csv:18; capture 13/13 records S->C len29|35 (opcodes_seen.tsv:4); live emitter AgentServer/AgentServer.Packet.Send/LOGIN_AUTH_ACK_THAI.cs:13 (27+L); sent AgentServer/AgentServer.Packet/LoginHandle.cs:145; AgentServer/AgentServer.Packet.Send/LoginCheck.cs:10 exists but is never constructed
-- missing: identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 16 (blocker E4)
-- blocked because: identity pairing is name/spec-level only, no client opcode table confirms it
+- missing: identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 16 (blocker E4) ; a full-length captured body for this wire (ProtocolCaptureFullBody)
+- blocked because: identity pairing is name/spec-level only, no client opcode table confirms it ; no provably complete captured body
 
 ### S->C 18 → 18 — eServer_ECC_SESSIONKEY_EXCHANGE_ACK
 
 - mapping kind: identity; claim source: register
-- numeric: SOURCE_VERIFIED from 13 capture row(s), refs 47fcefd6531b2944|d68371412f1e46d2|a04358e38e1b32b1, pkt_len 259..259 (1 distinct), body all_captured_bodies_truncated
+- numeric: SOURCE_VERIFIED from 56 capture row(s), refs b8a196b515ae9963|e75cfd558fbbaeca|3ae998a5fecbc1fa, pkt_len 259..259 (1 distinct), body mixed_recorded_and_redacted
 - semantic: SOURCE_VERIFIED; server side: emitter AgentServer/AgentServer.Packet.Send/LoginGenKey.cs:10
 - CSV name at raw 18: eServer_ECC_SESSIONKEY_EXCHANGE_ACK [CSV_UNIQUE]
 - enum: `eServer_ECC_SESSIONKEY_EXCHANGE_ACK` = 18, logical 18 is held by eServer_ECC_SESSIONKEY_EXCHANGE_ACK
@@ -373,25 +389,25 @@ Every claim the curated register makes, with the independent evidence the review
 ### S->C 71 → 1555 — eServer_GET_AVATAR_ACK
 
 - mapping kind: reshuffled; claim source: register
-- numeric: UNKNOWN from 0 capture row(s), refs none, pkt_len ?..? (0 distinct), body not_captured
-- semantic: SOURCE_VERIFIED; server side: emitter AgentServer/AgentServer.Packet.Send/GET_AVATAR_ACK.cs:15,AgentServer/AgentServer.Packet.Send/GET_AVATAR_FAIL_ACK.cs:10
+- numeric: CAPTURE_CONFIRMED from 202 capture row(s), refs 226ba88598301a7c|21601505b59b0981|41500152af3f4903, pkt_len 6..360 (2 distinct), body complete_bodies_present
+- semantic: CAPTURE_CONFIRMED; server side: emitter AgentServer/AgentServer.Packet.Send/GET_AVATAR_ACK.cs:15,AgentServer/AgentServer.Packet.Send/GET_AVATAR_FAIL_ACK.cs:10
 - CSV name at raw 71: eServer_GET_AVATAR_ACK [CSV_UNIQUE]
 - enum: `eServer_GET_AVATAR_ACK` = 1555, logical 1555 is held by eServer_GET_AVATAR_ACK
 - register asserts: NameMatched / body Unknown / ref csv:70; AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:72; AgentServer/AgentServer.Packet.Send/GET_AVATAR_ACK.cs:15; AgentServer/AgentServer.Packet.Send/GET_AVATAR_FAIL_ACK.cs:10; no S->C capture
-- missing: a capture row with mapping_applied=true whose raw 71 resolves to logical 1555
-- blocked because: semantic mapping not capture-confirmed ; no provably complete captured body ; collision chain_risk
+- missing: (nothing)
+- blocked because: collision chain_risk
 - notes: collisions: chain_risk
 
 ### S->C 377 → 815 — eServer_GAME_OPTION_GET_ACK
 
 - mapping kind: reshuffled; claim source: register
-- numeric: UNKNOWN from 0 capture row(s), refs none, pkt_len ?..? (0 distinct), body not_captured
-- semantic: SOURCE_VERIFIED; server side: emitter AgentServer/AgentServer.Packet.Send/GameOptionGetAck.cs:14
+- numeric: CAPTURE_CONFIRMED from 50 capture row(s), refs 84332b2e9332741b|46684e967f1a3187|53b49a0cfb030eae, pkt_len 16..677 (9 distinct), body complete_bodies_present
+- semantic: CAPTURE_CONFIRMED; server side: emitter AgentServer/AgentServer.Packet.Send/GameOptionGetAck.cs:14
 - CSV name at raw 377: eServer_GAME_OPTION_GET_ACK [CSV_UNIQUE]
 - enum: `eServer_GAME_OPTION_GET_ACK` = 815, logical 815 is held by eServer_GAME_OPTION_GET_ACK
 - register asserts: NameMatched / body Unknown / ref csv:373; AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:737; AgentServer/AgentServer.Packet.Send/GameOptionGetAck.cs:14-19; csv:809 (815=DISCONNECT_FROM_SERVER_ACK); no S->C capture
-- missing: a capture row with mapping_applied=true whose raw 377 resolves to logical 815
-- blocked because: semantic mapping not capture-confirmed ; no provably complete captured body ; collision chain_risk
+- missing: (nothing)
+- blocked because: collision chain_risk
 - notes: collisions: chain_risk
 
 ### S->C 914 → 71 — eServer_Divination_CHECK_FREE_ASK
@@ -406,6 +422,17 @@ Every claim the curated register makes, with the independent evidence the review
 - blocked because: semantic mapping not capture-confirmed ; no provably complete captured body ; collision chain_risk
 - notes: collisions: chain_risk
 
+### S->C 1544 → 1071 — eServer_SELECT_START_CHARACTER_ACK
+
+- mapping kind: reshuffled; claim source: register
+- numeric: CAPTURE_CONFIRMED from 4 capture row(s), refs 99e8ffa74719fa53|b7f556c860ef31d3|62d9a10e6814e190, pkt_len 6..6 (1 distinct), body complete_bodies_present
+- semantic: CAPTURE_CONFIRMED; server side: emitter AgentServer/AgentServer.Packet.Send/FirstLoginMakeStartCharacterFa.cs:10,AgentServer/AgentServer.Packet.Send/FirstLoginMakeStartCharacterOK.cs:10
+- CSV name at raw 1544: eServer_SELECT_START_CHARACTER_ACK [CSV_UNIQUE]
+- enum: `eServer_SELECT_START_CHARACTER_ACK` = 1071, logical 1071 is held by eServer_SELECT_START_CHARACTER_ACK
+- register asserts: SourceVerified / body Partial / ref csv:1534 (b4); AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs:515 (raw 1544 logical 1071); AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:76; AgentServer/AgentServer.Packet.Send/FirstLoginMakeStartCharacterOK.cs:9-11; AgentServer/AgentServer.Packet.Send/FirstLoginMakeStartCharacterFa.cs:9-11; AgentServer/AgentServer/eServerResult.cs:68-69; no S->C capture
+- missing: (nothing)
+- blocked because: (not blocked)
+
 ## Captures that show a pairing was never exercised
 
 With both gates off, every row carries its own number: `wire 1800` arrives and is read as
@@ -416,30 +443,47 @@ been sent through it. These are the rows that a post-activation capture has to t
 
 | dir | wire seen | read as | body | mapping claims for that value | what it means |
 |---|---|---|---|---|---|
-| C->S | 111 | 111 | complete_bodies_present | eServer_SHOP_REQUEST_CHECK_CASH_REQ 111->720 | capture carries 111 as itself; the mapping says this value should travel as wire 720, which is what a pairing that has never been exercised looks like |
-| C->S | 217 | 217 | complete_bodies_present | eServer_GET_SERVER_TIME_REQ 217->716 | capture carries 217 as itself; the mapping says this value should travel as wire 716, which is what a pairing that has never been exercised looks like |
-| C->S | 780 | 780 | complete_bodies_present | eServer_LOG_OUT_REQ 780->1764 | capture carries 780 as itself; the mapping says this value should travel as wire 1764, which is what a pairing that has never been exercised looks like |
-| C->S | 858 | 858 | complete_bodies_present | eServer_GetGameOption 858->653 | capture carries 858 as itself; the mapping says this value should travel as wire 653, which is what a pairing that has never been exercised looks like |
-| C->S | 1004 | 1004 | all_captured_bodies_truncated | eServer_GAME_OPTION_SET_REQ 1004->429 | capture carries 1004 as itself; the mapping says this value should travel as wire 429, which is what a pairing that has never been exercised looks like |
-| C->S | 1761 | 1761 | complete_bodies_present | eServer_LIVE_MSG 1761->1129 | capture carries 1761 as itself; the mapping says this value should travel as wire 1129, which is what a pairing that has never been exercised looks like |
-| C->S | 1800 | 1800 | complete_bodies_present | eServer_GET_AVATAR_REQ 1800->1203 | capture carries 1800 as itself; the mapping says this value should travel as wire 1203, which is what a pairing that has never been exercised looks like |
+| C->S | 326 | 326 | complete_bodies_present | eServer_QUICK_JOIN_REQ 326->63 | capture carries 326 as itself; the mapping says this value should travel as wire 63, which is what a pairing that has never been exercised looks like |
+| C->S | 406 | 406 | complete_bodies_present | eServer_QUEST_INTERROGATION_INFO_REQ 406->55 | capture carries 406 as itself; the mapping says this value should travel as wire 55, which is what a pairing that has never been exercised looks like |
+| C->S | 424 | 424 | complete_bodies_present | eServer_ANUBIS_EXPEDITION_GET_INFO_REQ 424->87 | capture carries 424 as itself; the mapping says this value should travel as wire 87, which is what a pairing that has never been exercised looks like |
+| C->S | 678 | 678 | complete_bodies_present | eServer_ALONERUN_GOAL_IN_REQ 678->73 | capture carries 678 as itself; the mapping says this value should travel as wire 73, which is what a pairing that has never been exercised looks like |
+| C->S | 752 | 752 | complete_bodies_present | eServer_ONEDAY_MISSION_GET_EVENT_MISSION_STATUS_REQ 752->205 | capture carries 752 as itself; the mapping says this value should travel as wire 205, which is what a pairing that has never been exercised looks like |
+| C->S | 801 | 801 | complete_bodies_present | eServer_ALCHEMIST_HISTORY_REQ 801->748 | capture carries 801 as itself; the mapping says this value should travel as wire 748, which is what a pairing that has never been exercised looks like |
+| C->S | 862 | 862 | complete_bodies_present | eServer_FAMILY_GET_FAMILY_INFO_REQ 862->111 | capture carries 862 as itself; the mapping says this value should travel as wire 111, which is what a pairing that has never been exercised looks like |
+| C->S | 983 | 983 | complete_bodies_present | eServer_DOM_INFO_REQ 983->915 | capture carries 983 as itself; the mapping says this value should travel as wire 915, which is what a pairing that has never been exercised looks like |
+| C->S | 1117 | 1117 | complete_bodies_present | eServer_ENTRY_SYSTEM_SHOP_SCHEDULE_REQ 1117->1099 | capture carries 1117 as itself; the mapping says this value should travel as wire 1099, which is what a pairing that has never been exercised looks like |
+| C->S | 1129 | 1129 | no_body_recorded | eServer_CHALLENGE_MAP_END_REQ 1129->585 | capture carries 1129 as itself; the mapping says this value should travel as wire 585, which is what a pairing that has never been exercised looks like |
+| C->S | 1192 | 1192 | complete_bodies_present | eServer_FARM_REQ 1192->1122 | capture carries 1192 as itself; the mapping says this value should travel as wire 1122, which is what a pairing that has never been exercised looks like |
+| C->S | 1203 | 1203 | complete_bodies_present | eServer_ROOMKIND_ENTRY_CONDITION_REQ 1203->819 | capture carries 1203 as itself; the mapping says this value should travel as wire 819, which is what a pairing that has never been exercised looks like |
+| C->S | 1500 | 1500 | complete_bodies_present | eServer_GET_USER_INFO_REQ 1500->1382 | capture carries 1500 as itself; the mapping says this value should travel as wire 1382, which is what a pairing that has never been exercised looks like |
+| C->S | 1543 | 1543 | complete_bodies_present | eServer_RANK_BY_NUM_REQ 1543->185 | capture carries 1543 as itself; the mapping says this value should travel as wire 185, which is what a pairing that has never been exercised looks like |
+| C->S | 1560 | 1560 | complete_bodies_present | eServer_EMBLEM_USER_INFO_LIST_REQ 1560->110 | capture carries 1560 as itself; the mapping says this value should travel as wire 110, which is what a pairing that has never been exercised looks like |
+| C->S | 1648 | 1648 | complete_bodies_present | eServer_EXCHANGE_SYSTEM_EXCHANGE_REQ 1648->351 | capture carries 1648 as itself; the mapping says this value should travel as wire 351, which is what a pairing that has never been exercised looks like |
+| C->S | 1718 | 1718 | complete_bodies_present | eServer_COUPLE_GET_USER_COUPLE_INFO_REQ 1718->837 | capture carries 1718 as itself; the mapping says this value should travel as wire 837, which is what a pairing that has never been exercised looks like |
+| C->S | 1804 | 1804 | complete_bodies_present | eServer_ONEDAY_BUFF_LOAD_MY_DATA_REQ 1804->287 | capture carries 1804 as itself; the mapping says this value should travel as wire 287, which is what a pairing that has never been exercised looks like |
+| C->S | 1814 | 1814 | complete_bodies_present | eServer_EMBLEM_EVENT_LIST_REQ 1814->1615 | capture carries 1814 as itself; the mapping says this value should travel as wire 1615, which is what a pairing that has never been exercised looks like |
+| C->S | 1886 | 1886 | complete_bodies_present | eServer_MISSION_USER_MISSION_LIST_REQ 1886->1115 | capture carries 1886 as itself; the mapping says this value should travel as wire 1115, which is what a pairing that has never been exercised looks like |
+| C->S | 1905 | 1905 | complete_bodies_present | eServer_STAT_SYSTEM_SET_PAGENUM_REQ 1905->81 | capture carries 1905 as itself; the mapping says this value should travel as wire 81, which is what a pairing that has never been exercised looks like |
+| S->C | 91 | 91 | complete_bodies_present | eServer_ENTER_ROOM_ACK 1409->91 | capture carries 91 as itself; the mapping says this value should travel as wire 1409, which is what a pairing that has never been exercised looks like |
+| S->C | 140 | 140 | complete_bodies_present | eServer_GET_EXP_ACK 1332->140 | capture carries 140 as itself; the mapping says this value should travel as wire 1332, which is what a pairing that has never been exercised looks like |
+| S->C | 146 | 146 | complete_bodies_present | eServer_SHOP_USER_BUY_COUNT_RESET_NOTIFY 894->146 | capture carries 146 as itself; the mapping says this value should travel as wire 894, which is what a pairing that has never been exercised looks like |
 | S->C | 160 | 160 | all_captured_bodies_truncated | eServer_CHALLENGE_MAP_NPCMATCH_MAP_INFO_ACK 1428->160 | capture carries 160 as itself; the mapping says this value should travel as wire 1428, which is what a pairing that has never been exercised looks like |
+| S->C | 171 | 171 | no_body_recorded | eServer_SHOP_USER_WISH_LIST_ACK 1937->171 | capture carries 171 as itself; the mapping says this value should travel as wire 1937, which is what a pairing that has never been exercised looks like |
+| S->C | 197 | 197 | no_body_recorded | eServer_NEW_ATTENDANCE_GET_USER_INFO_ACK 1731->197 | capture carries 197 as itself; the mapping says this value should travel as wire 1731, which is what a pairing that has never been exercised looks like |
+| S->C | 221 | 221 | complete_bodies_present | eServer_FASHION_COORDI_KING_BOOKMARK_ACK 737->221 | capture carries 221 as itself; the mapping says this value should travel as wire 737, which is what a pairing that has never been exercised looks like |
+| S->C | 266 | 266 | complete_bodies_present | eServer_TALESKNIGHT_DUELINFO_PVP_ACK 1240->266 | capture carries 266 as itself; the mapping says this value should travel as wire 1240, which is what a pairing that has never been exercised looks like |
 | S->C | 358 | 358 | complete_bodies_present | eServer_COMPETITION_EVENT_PARTY_USER_INFO_ACK 1100->358 | capture carries 358 as itself; the mapping says this value should travel as wire 1100, which is what a pairing that has never been exercised looks like |
+| S->C | 376 | 376 | complete_bodies_present | eServer_ANUBIS_EXPEDITION_GET_USER_INFO_ACK 1985->376 | capture carries 376 as itself; the mapping says this value should travel as wire 1985, which is what a pairing that has never been exercised looks like |
+| S->C | 436 | 436 | complete_bodies_present | eServer_ROOM_LIST_ACK 732->436 | capture carries 436 as itself; the mapping says this value should travel as wire 732, which is what a pairing that has never been exercised looks like |
 | S->C | 557 | 557 | complete_bodies_present | eServer_SHOP_CURRENT_TR 319->557 | capture carries 557 as itself; the mapping says this value should travel as wire 319, which is what a pairing that has never been exercised looks like |
-| S->C | 672 | 672 | complete_bodies_present | eServer_QUEST_EVENT_INFO_NOTIFY 725->672 | capture carries 672 as itself; the mapping says this value should travel as wire 725, which is what a pairing that has never been exercised looks like |
+| S->C | 676 | 676 | complete_bodies_present | eServer_ITEMCUBE_CUBEOPEN_ACK 1685->676 | capture carries 676 as itself; the mapping says this value should travel as wire 1685, which is what a pairing that has never been exercised looks like |
+| S->C | 778 | 778 | no_body_recorded | eServer_SHOP_REQUEST_CHECK_CASH_ACK 1623->778 | capture carries 778 as itself; the mapping says this value should travel as wire 1623, which is what a pairing that has never been exercised looks like |
 | S->C | 850 | 850 | mixed_complete_and_truncated | eServer_SHU_PROTOCOL 1979->850 | capture carries 850 as itself; the mapping says this value should travel as wire 1979, which is what a pairing that has never been exercised looks like |
 | S->C | 896 | 896 | complete_bodies_present | eServer_ROOMKIND_PENALTY_INFO 1716->896 | capture carries 896 as itself; the mapping says this value should travel as wire 1716, which is what a pairing that has never been exercised looks like |
 | S->C | 967 | 967 | complete_bodies_present | eServer_LOBBY_QUEST_USER_INFO 524->967 | capture carries 967 as itself; the mapping says this value should travel as wire 524, which is what a pairing that has never been exercised looks like |
+| S->C | 971 | 971 | no_body_recorded | eServer_SHOP_CATEGORY_ACK 1913->971 | capture carries 971 as itself; the mapping says this value should travel as wire 1913, which is what a pairing that has never been exercised looks like |
 | S->C | 984 | 984 | all_captured_bodies_truncated | eServer_SMART_CHANNEL_MODE_INFO 709->984 | capture carries 984 as itself; the mapping says this value should travel as wire 709, which is what a pairing that has never been exercised looks like |
-| S->C | 1001 | 1001 | complete_bodies_present | eServer_LOBBY_QUEST_EVENT_INFO_NOTIFY 1601->1001 | capture carries 1001 as itself; the mapping says this value should travel as wire 1601, which is what a pairing that has never been exercised looks like |
-| S->C | 1010 | 1010 | complete_bodies_present | eServer_USERPOINT_VER2_ACK 1750->1010 | capture carries 1010 as itself; the mapping says this value should travel as wire 1750, which is what a pairing that has never been exercised looks like |
-| S->C | 1091 | 1091 | complete_bodies_present | eServer_GET_USER_CHARACTER_ATTR_ACK 1146->1091 | capture carries 1091 as itself; the mapping says this value should travel as wire 1146, which is what a pairing that has never been exercised looks like |
-| S->C | 1200 | 1200 | all_captured_bodies_truncated | eServer_GET_SERVERSETTING_INFO_ACK 76->1200 | capture carries 1200 as itself; the mapping says this value should travel as wire 76, which is what a pairing that has never been exercised looks like |
-| S->C | 1385 | 1385 | complete_bodies_present | eServer_QUEST_USER_INFO 1394->1385 | capture carries 1385 as itself; the mapping says this value should travel as wire 1394, which is what a pairing that has never been exercised looks like |
-| S->C | 1420 | 1420 | complete_bodies_present | eServer_GET_NICKNAME_ACK 2015->1420 | capture carries 1420 as itself; the mapping says this value should travel as wire 2015, which is what a pairing that has never been exercised looks like |
-| S->C | 1465 | 1465 | complete_bodies_present | eServer_SMART_CHANNEL_SCHEDULE_INFO 1101->1465 | capture carries 1465 as itself; the mapping says this value should travel as wire 1101, which is what a pairing that has never been exercised looks like |
-| S->C | 1624 | 1624 | all_captured_bodies_truncated | eServer_COMPETITION_EVENT_PLAYERCOUNT_LIST_ACK 481->1624 | capture carries 1624 as itself; the mapping says this value should travel as wire 481, which is what a pairing that has never been exercised looks like |
-| S->C | 1958 | 1958 | complete_bodies_present | eServer_FARM_ACK 1211->1958 | capture carries 1958 as itself; the mapping says this value should travel as wire 1211, which is what a pairing that has never been exercised looks like |
+| _(truncated: 22 more, all in `capture_vs_mapping.tsv`)_ | | | | | |
 
 ## Collisions
 
@@ -505,7 +549,7 @@ been sent through it. These are the rows that a post-activation capture has to t
 | chain_risk | C->S | 469 | 282->469 eServer_STORAGE_SAVE_ITEM_ACK | 469->528 eServer_ANNIVERSARY_OBJECT_ACTION_REQ | this value is both an output and somebody's input; translating twice would corrupt it |
 | chain_risk | S->C | 301 | 1725->301 eServer_COMPETITION_EVENT_TODAY_GAME_REQ | 301->1780 eServer_SHOP_ITEL_SELL_LIST_ACK | this value is both an output and somebody's input; translating twice would corrupt it |
 | chain_risk | S->C | 307 | 1890->307 eServer_ITEM_TRADING_COMPLETE | 307->162 eServer_ONEDAY_MISSION_USER_MISSION_DELETE_NOTIFY | this value is both an output and somebody's input; translating twice would corrupt it |
-| _(truncated: 333 more findings, all of them in `collisions.tsv`)_ | | | | |
+| _(truncated: 331 more findings, all of them in `collisions.tsv`)_ | | | | |
 
 ## Semantic conflicts between the name-level sources
 
@@ -518,7 +562,7 @@ None detected.
 
 ## Entries that still sit at NAME_MATCHED
 
-905 of 1484 reviewed claims are still name-level only, i.e. nothing on the server side proves which packet lives at that wire. The full list is written to `name_matched_entries.tsv` (same columns as `promotion_review.tsv`) so the set can be filtered, counted and re-checked without re-running the review.
+915 of 1523 reviewed claims are still name-level only, i.e. nothing on the server side proves which packet lives at that wire. The full list is written to `name_matched_entries.tsv` (same columns as `promotion_review.tsv`) so the set can be filtered, counted and re-checked without re-running the review.
 
 | dir | raw → logical | name | source | numeric | body | what is missing |
 |---|---|---|---|---|---|---|
@@ -544,25 +588,25 @@ None detected.
 | S->C | 11 → 11 | eServer_DUMMY_11 | manifest_identity | UNKNOWN | not_captured | identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 11 (blocker E4) ; a TX emitter that writes eServer_DUMMY_11 under AgentServer.Packet.Send |
 | S->C | 12 → 12 | eServer_CLIENT_HASH_CHECK_REQ | manifest_identity | UNKNOWN | not_captured | identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 12 (blocker E4) ; a TX emitter that writes eServer_CLIENT_HASH_CHECK_REQ under AgentServer.Packet.Send |
 | S->C | 13 → 13 | eServer_CLIENT_HASH_CHECK_ACK | manifest_identity | UNKNOWN | not_captured | identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 13 (blocker E4) ; a TX emitter that writes eServer_CLIENT_HASH_CHECK_ACK under AgentServer.Packet.Send |
-| S->C | 14 → 14 | eServer_USER_CONNECTION_POSSIBLE | manifest_identity | SOURCE_VERIFIED | complete_bodies_present | identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 14 (blocker E4) ; a TX emitter that writes eServer_USER_CONNECTION_POSSIBLE under AgentServer.Packet.Send |
+| S->C | 14 → 14 | eServer_USER_CONNECTION_POSSIBLE | manifest_identity | SOURCE_VERIFIED | mixed_recorded_and_redacted | identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 14 (blocker E4) ; a TX emitter that writes eServer_USER_CONNECTION_POSSIBLE under AgentServer.Packet.Send ; a full-length captured body for this wire (ProtocolCaptureFullBody) |
 | S->C | 15 → 15 | eServer_LOGIN_AUTH_REQ | manifest_identity | UNKNOWN | not_captured | identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 15 (blocker E4) ; a TX emitter that writes eServer_LOGIN_AUTH_REQ under AgentServer.Packet.Send ; a capture row on the S->C socket for wire 15 (the register declares this direction, the capture only shows the other one) |
 | S->C | 17 → 17 | eServer_ECC_SESSIONKEY_EXCHANGE_REQ | manifest_identity | UNKNOWN | not_captured | identity pair has no Wire->Logical mapping to confirm; the semantic claim needs an authoritative R187237 client opcode name table for wire 17 (blocker E4) ; a TX emitter that writes eServer_ECC_SESSIONKEY_EXCHANGE_REQ under AgentServer.Packet.Send ; a capture row on the S->C socket for wire 17 (the register declares this direction, the capture only shows the other one) |
-| C->S | 48 → 1490 | eServer_STAT_SYSTEM_MYINFO_ACK | manifest_backlog | UNKNOWN | not_captured | a capture row with mapping_applied=true whose raw 48 resolves to logical 1490 ; an RX dispatch case for eServer_STAT_SYSTEM_MYINFO_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction |
-| C->S | 52 → 1960 | eServer_GET_ACTIVE_FUNC_ITEM_ACK | manifest_backlog | UNKNOWN | not_captured | a capture row with mapping_applied=true whose raw 52 resolves to logical 1960 ; an RX dispatch case for eServer_GET_ACTIVE_FUNC_ITEM_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction |
+| C->S | 48 → 1490 | eServer_STAT_SYSTEM_MYINFO_ACK | manifest_backlog | UNKNOWN | not_captured | a capture row with mapping_applied=true whose raw 48 resolves to logical 1490 ; an RX dispatch case for eServer_STAT_SYSTEM_MYINFO_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction ; a capture row on the C->S socket for wire 48 (the register declares this direction, the capture only shows the other one) |
+| C->S | 52 → 1960 | eServer_GET_ACTIVE_FUNC_ITEM_ACK | manifest_backlog | UNKNOWN | not_captured | a capture row with mapping_applied=true whose raw 52 resolves to logical 1960 ; an RX dispatch case for eServer_GET_ACTIVE_FUNC_ITEM_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction ; a capture row on the C->S socket for wire 52 (the register declares this direction, the capture only shows the other one) |
 | C->S | 53 → 1503 | eServer_COUPLE_REMOVE_COUPLE_INFO_ACK | manifest_backlog | UNKNOWN | not_captured | a capture row with mapping_applied=true whose raw 53 resolves to logical 1503 ; an RX dispatch case for eServer_COUPLE_REMOVE_COUPLE_INFO_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction |
-| C->S | 59 → 1110 | eServer_FISHING_MY_PICTURE_BOOK_ACK | manifest_backlog | UNKNOWN | not_captured | a capture row with mapping_applied=true whose raw 59 resolves to logical 1110 ; an RX dispatch case for eServer_FISHING_MY_PICTURE_BOOK_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction |
-| C->S | 71 → 1555 | eServer_GET_AVATAR_ACK | manifest_backlog | UNKNOWN | not_captured | a capture row with mapping_applied=true whose raw 71 resolves to logical 1555 ; an RX dispatch case for eServer_GET_AVATAR_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction |
-| C->S | 76 → 1200 | eServer_GET_SERVERSETTING_INFO_ACK | manifest_backlog | UNKNOWN | not_captured | a capture row with mapping_applied=true whose raw 76 resolves to logical 1200 ; an RX dispatch case for eServer_GET_SERVERSETTING_INFO_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction |
-| C->S | 81 → 1276 | eServer_EXTRA_ABILITY_LIST_ASK | manifest_backlog | UNKNOWN | not_captured | a capture row with mapping_applied=true whose raw 81 resolves to logical 1276 ; an RX dispatch case for eServer_EXTRA_ABILITY_LIST_ASK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction |
+| C->S | 59 → 1110 | eServer_FISHING_MY_PICTURE_BOOK_ACK | manifest_backlog | UNKNOWN | not_captured | a capture row with mapping_applied=true whose raw 59 resolves to logical 1110 ; an RX dispatch case for eServer_FISHING_MY_PICTURE_BOOK_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction ; a capture row on the C->S socket for wire 59 (the register declares this direction, the capture only shows the other one) |
+| C->S | 71 → 1555 | eServer_GET_AVATAR_ACK | manifest_backlog | UNKNOWN | not_captured | a capture row with mapping_applied=true whose raw 71 resolves to logical 1555 ; an RX dispatch case for eServer_GET_AVATAR_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction ; a capture row on the C->S socket for wire 71 (the register declares this direction, the capture only shows the other one) |
+| C->S | 76 → 1200 | eServer_GET_SERVERSETTING_INFO_ACK | manifest_backlog | UNKNOWN | not_captured | a capture row with mapping_applied=true whose raw 76 resolves to logical 1200 ; an RX dispatch case for eServer_GET_SERVERSETTING_INFO_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction ; a capture row on the C->S socket for wire 76 (the register declares this direction, the capture only shows the other one) |
+| C->S | 81 → 1276 | eServer_EXTRA_ABILITY_LIST_ASK | manifest_backlog | UNKNOWN | not_captured | a capture row with mapping_applied=true whose raw 81 resolves to logical 1276 ; an RX dispatch case for eServer_EXTRA_ABILITY_LIST_ASK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction ; a capture row on the C->S socket for wire 81 (the register declares this direction, the capture only shows the other one) |
 | C->S | 87 → 365 | eServer_COLLECTION_MISSION_GET_USER_MISSION_ACK | manifest_backlog | UNKNOWN | not_captured | a capture row with mapping_applied=true whose raw 87 resolves to logical 365 ; an RX dispatch case for eServer_COLLECTION_MISSION_GET_USER_MISSION_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction |
 | C->S | 92 → 1367 | eServer_Divination_UPDATE_COUPLE_EXTRA_ABILITY_REQ | manifest_backlog | UNKNOWN | not_captured | a capture row with mapping_applied=true whose raw 92 resolves to logical 1367 ; an RX dispatch case for eServer_Divination_UPDATE_COUPLE_EXTRA_ABILITY_REQ in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction |
-| C->S | 101 → 900 | eServer_AVATAR_LOCK_LOAD_ACK | manifest_backlog | UNKNOWN | not_captured | a capture row with mapping_applied=true whose raw 101 resolves to logical 900 ; an RX dispatch case for eServer_AVATAR_LOCK_LOAD_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction |
+| C->S | 101 → 900 | eServer_AVATAR_LOCK_LOAD_ACK | manifest_backlog | UNKNOWN | not_captured | a capture row with mapping_applied=true whose raw 101 resolves to logical 900 ; an RX dispatch case for eServer_AVATAR_LOCK_LOAD_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction ; a capture row on the C->S socket for wire 101 (the register declares this direction, the capture only shows the other one) |
 | C->S | 105 → 1075 | eServer_STRENGTHEN_REINFORCE_ITEM_FAILED_ACK | manifest_backlog | UNKNOWN | not_captured | a capture row with mapping_applied=true whose raw 105 resolves to logical 1075 ; an RX dispatch case for eServer_STRENGTHEN_REINFORCE_ITEM_FAILED_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction |
 | C->S | 109 → 1250 | eServer_COMBINATION_SHOP_NOTIFY | manifest_backlog | UNKNOWN | not_captured | a capture row with mapping_applied=true whose raw 109 resolves to logical 1250 ; an RX dispatch case for eServer_COMBINATION_SHOP_NOTIFY in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction |
 | C->S | 115 → 68 | eServer_MOTION_QUICKSLOT_UPDATE_ACK | manifest_backlog | UNKNOWN | not_captured | a capture row with mapping_applied=true whose raw 115 resolves to logical 68 ; an RX dispatch case for eServer_MOTION_QUICKSLOT_UPDATE_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction |
-| C->S | 131 → 1246 | eServer_FISHING_MY_KEEP_NET_ACK | manifest_backlog | UNKNOWN | not_captured | a capture row with mapping_applied=true whose raw 131 resolves to logical 1246 ; an RX dispatch case for eServer_FISHING_MY_KEEP_NET_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction |
+| C->S | 131 → 1246 | eServer_FISHING_MY_KEEP_NET_ACK | manifest_backlog | UNKNOWN | not_captured | a capture row with mapping_applied=true whose raw 131 resolves to logical 1246 ; an RX dispatch case for eServer_FISHING_MY_KEEP_NET_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction ; a capture row on the C->S socket for wire 131 (the register declares this direction, the capture only shows the other one) |
 | C->S | 133 → 60 | eServer_COMPETITION_EVENT_PARTY_INFO_ACK | manifest_backlog | UNKNOWN | not_captured | a capture row with mapping_applied=true whose raw 133 resolves to logical 60 ; an RX dispatch case for eServer_COMPETITION_EVENT_PARTY_INFO_ACK in ClientConnection.cs; none exists, so either the server does not handle this name on the client socket or the register declares the wrong direction |
-| _(truncated: 865 more, all in `name_matched_entries.tsv`)_ | | | | | | |
+| _(truncated: 875 more, all in `name_matched_entries.tsv`)_ | | | | | | |
 
 ## The rest of the claim set
 

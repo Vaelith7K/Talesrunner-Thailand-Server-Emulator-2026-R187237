@@ -1,348 +1,5 @@
 {
- "intercept_sessions": [
-  {
-   "session_id": "bddc35116d397e1f",
-   "source_file": "bin/Logs/Agent/intercept.txt",
-   "source_line": 2,
-   "start_date": "2026-11-08",
-   "start_time": "05:32:01",
-   "record_count": 91,
-   "record_ids": [
-    "60963e7415482409",
-    "51350a3748d6761d",
-    "f66d9c06e018e3d9",
-    "52bcb4ff36125c23",
-    "b058c4f06702e77b",
-    "33a5f586d5ff1cea",
-    "945f035b30e3b130",
-    "bac50ddf69dd1fbc",
-    "e937c46ae7897ae4",
-    "179ae8c0ec82bbbe",
-    "e0da87b18bf292c8",
-    "195b4a19a9bb7e1c",
-    "9e1dfc18bbd81305",
-    "7d8fa54dbf522f6e",
-    "78d65423000b0be8",
-    "2e35b88e2f1b7c0f",
-    "69a7e4e245619624",
-    "971c8bba59d72550",
-    "be49e10c3f7afd30",
-    "de5cac68735aefb7",
-    "b1ec99f082804fc9",
-    "9c60904691dd9941",
-    "d6fb6be1f36dd385",
-    "08f8f2ed8523d111",
-    "023e059ee24ac5d7",
-    "3ce257b569987f67",
-    "e33fef49eee2f478",
-    "200ee0a4ccc6b57c",
-    "1e173947f60ca849",
-    "1cdd31f17b801664",
-    "3464c97dd34a00f2",
-    "a072f483f37ca7e6",
-    "6195a3ff2e45aab7",
-    "1966e2e9ae5b9b72",
-    "91479bcb31317707",
-    "3f6ce16214f822a9",
-    "d3060362035e93bc",
-    "7694b5b00a87922c",
-    "216c3157907c25d0",
-    "bd33d329c35f9376",
-    "41b2c309a3aa73cd",
-    "db606b127af34d0e",
-    "5676d36bf873bfdb",
-    "ab2a64175934faa7",
-    "5c63e8bc46517810",
-    "3f87716c9904eea4",
-    "7b00d262a461cbac",
-    "4e07741c77010c11",
-    "6c1710e5dc512547",
-    "f0c6dc76cf0c8221",
-    "8f731a604166ce03",
-    "1c45a3127c336023",
-    "24644b39d2230c18",
-    "c836e5573ecfb901",
-    "667f0152e1f74543",
-    "f9e62b732350398d",
-    "b6e421890b0d0ab9",
-    "9162dacc4ccc1f7f",
-    "647695b6e6edc14a",
-    "a2150b3aab44a85d",
-    "9df89c1ddf1419c5",
-    "d772c78b7944b695",
-    "eeb3fe9843ceb9d7",
-    "cec79dc99a82d392",
-    "12e3095248634dab",
-    "3938310e0d5fd6e6",
-    "6adf29e4c108c05a",
-    "2cdcd35eb544380e",
-    "38549d370ab37bc8",
-    "37d13e339cc26897",
-    "0d6c92ab358c063e",
-    "e7f539bdb60091b0",
-    "f70df7486970bec8",
-    "ea94e47b2ec6004d",
-    "fadc2c50339c9d2c",
-    "c1423453eb4f0fbf",
-    "467b1ca51682ad6e",
-    "876714e5d47cb221",
-    "c76f4fde92ae9bb1",
-    "c265f620b2d1aef9",
-    "87dcbf3f527d498e",
-    "f3f10effd517de7c",
-    "9588b8370dd5af3c",
-    "761187de33b778b9",
-    "68bb3a1cc46d46af",
-    "8201037e849c47d3",
-    "1398d0f1be3774df",
-    "549f76aa19c99327",
-    "a61e9173b7603402",
-    "160f4deb7c2c1a42",
-    "b634e5e851efae8b"
-   ],
-   "server_process": {
-    "match": "ok",
-    "log_file": "bin/Logs/Agent/Info/20261108_053115_Agent.log",
-    "started_at": "2026-11-08 05:31:15",
-    "server_build": "2026-11-08 04:42",
-    "protocol_debug": "true",
-    "enable_xigncode": "false"
-   }
-  },
-  {
-   "session_id": "6b50683c762149a2",
-   "source_file": "bin/Logs/Agent/intercept.txt",
-   "source_line": 186,
-   "start_date": "2026-11-09",
-   "start_time": "02:51:47",
-   "record_count": 38,
-   "record_ids": [
-    "7b3f6fb5472f6ab3",
-    "4ee30a7fdca3460f",
-    "adea06ca42a114eb",
-    "c4516b4569f37d1f",
-    "12e3a6117c9b3764",
-    "5a6de27d7863db91",
-    "4edff00c57841fc8",
-    "9e192916004622fe",
-    "6e3371506b26c5d2",
-    "24e9f17c22540519",
-    "f95ab1c225a85d4e",
-    "6172ff4427a6dbeb",
-    "0aa3256c43128446",
-    "362e583be78445e7",
-    "94f1615ec697f7db",
-    "8949b3ff574688e2",
-    "16056e4cdf9c2ff3",
-    "93a4bc23baf32d41",
-    "f940e894ff155ef7",
-    "6b7b194abf7be792",
-    "89445b0135857c57",
-    "47e31d68ab30e4d8",
-    "eec34025d282ed3b",
-    "7df89e8751ae1d75",
-    "945170c98fc2aa31",
-    "4ce5e806aa548835",
-    "f667d2e436ad68e8",
-    "0f4cd8d1ed099cd8",
-    "edd7311bcf65612a",
-    "c100e72211ed08cf",
-    "bebb4cdae537145d",
-    "7d932e23f6fb2d41",
-    "e58020b5b684302d",
-    "a440fdfef8df594b",
-    "8e38feac13d2e8e1",
-    "87e85dc61af67bba",
-    "562fa83ccea3ee3b",
-    "85faad6537e4e08a"
-   ],
-   "server_process": {
-    "match": "ok",
-    "log_file": "bin/Logs/Agent/Info/20261109_025027_Agent.log",
-    "started_at": "2026-11-09 02:50:27",
-    "server_build": "2026-11-08 04:42",
-    "protocol_debug": "true",
-    "enable_xigncode": "false"
-   }
-  },
-  {
-   "session_id": "ed410048bbcf9819",
-   "source_file": "bin/Logs/Agent/intercept.txt",
-   "source_line": 264,
-   "start_date": "2026-11-09",
-   "start_time": "04:49:46",
-   "record_count": 30,
-   "record_ids": [
-    "af5ebeaade1cf3ec",
-    "a70ae30415bb4908",
-    "4b6664b0cc40807d",
-    "489f27bf1fdb9052",
-    "6c16356137ddd45a",
-    "874a56f3e440bbb4",
-    "c8e7ca293bcc034e",
-    "fdc9388d18b62e59",
-    "84bc3735f220cc15",
-    "b0bc9764fbbf286a",
-    "36ca76c504a3c381",
-    "a1053ac15eb944b8",
-    "44937806d84267a9",
-    "2793984679b7a872",
-    "c05769c24dc8ab0a",
-    "514040fd9a08d9d3",
-    "2226b0699608ad5f",
-    "a7a555bc14526014",
-    "4909b7a4949172aa",
-    "32b46f8548132882",
-    "970ad6e578e56809",
-    "c60fb638f4a6c31e",
-    "9df5b4f15f2cdbb6",
-    "3e4fc6bbb1f77065",
-    "b6e3a0f2e44fdb0a",
-    "07727bbdfa105e7d",
-    "732a0b31e0c9665d",
-    "9793edb60ec2172b",
-    "ed8a416de727941b",
-    "b84e16e3cacbb8e8"
-   ],
-   "server_process": {
-    "match": "ok",
-    "log_file": "bin/Logs/Agent/Info/20261109_044752_Agent.log",
-    "started_at": "2026-11-09 04:47:52",
-    "server_build": "2026-11-09 04:47",
-    "protocol_debug": "true",
-    "enable_xigncode": "false"
-   }
-  },
-  {
-   "session_id": "1d6aa53f8135694a",
-   "source_file": "bin/Logs/Agent/intercept.txt",
-   "source_line": 326,
-   "start_date": "2026-11-13",
-   "start_time": "11:51:05",
-   "record_count": 111,
-   "record_ids": [
-    "940564d184033cab",
-    "19cea9716602f479",
-    "e8e54ac39aa60e50",
-    "63fb1a97aef1bd19",
-    "ec8cb637d92fc902",
-    "4201c78f28fb5b45",
-    "3de412ea150a6fb1",
-    "1a8fa1485bd8ff50",
-    "ba90cb204e3367a2",
-    "9fa77daa76ee51db",
-    "34ed8dd5f3b7f90d",
-    "9e7706f7fce744f6",
-    "804ca1d63e05334b",
-    "c33054b28e62b098",
-    "f3050d5b5fa2b922",
-    "bf3be8fd14448048",
-    "12de5326ec6140bf",
-    "aab3639302e1795d",
-    "a9c91101431df899",
-    "5ed020d74daecd41",
-    "9d7b896fbc38ce95",
-    "18272dd8ce5e2a70",
-    "1a30461e4b999ea1",
-    "2d0e075d5656d4de",
-    "44b804bda2f27f33",
-    "7b93c12bdab5bc35",
-    "4d0ca15006208e07",
-    "50becddf250370d5",
-    "604c121e3a411e04",
-    "a08194c36639b52b",
-    "9de948b33151eae7",
-    "79914d0d05de258d",
-    "cc18f21781003da9",
-    "08c56aa8e0b81d73",
-    "9d3a6b3d0e27ad53",
-    "e84c0ed52d7c722c",
-    "137c01fac193ffa6",
-    "95c74ce28430c563",
-    "c026bf353d6658ce",
-    "46558d02095af164",
-    "87ec0a4836a6cb7c",
-    "23437a51edf362cf",
-    "f710ad821d38e10b",
-    "a58ede9b8b80a854",
-    "7f6cde631ad9534f",
-    "1a5d80a6234ad87a",
-    "e0de9bd4556b8e5e",
-    "d1f89734ee9af62e",
-    "6e2cc118bd93cdc8",
-    "eafc037f414f3ff6",
-    "05a0abf756968c8d",
-    "29a9e2b141fffdcd",
-    "c15f9dec68f2a589",
-    "974bea4ef79833f1",
-    "179b22995ebddaed",
-    "4dac7dc30085f815",
-    "afb432d52d496425",
-    "732dce703313d566",
-    "ac3f2917090dde62",
-    "ccf525a36b9d517e",
-    "4d2dc5a303858fe8",
-    "8b7f01b78cf38d5a",
-    "f9557f6188b3defb",
-    "106eb12576f8389d",
-    "9fe3167e7d604025",
-    "2a0185da11dd0f63",
-    "5e4fee8a8fc52356",
-    "8013f57e04b41993",
-    "74c993fc999829c3",
-    "c9b05cb2d93722b5",
-    "2de5f4cc86b06298",
-    "ed722052f48067bc",
-    "08c72b69529b5b3a",
-    "c925f8fe2618418f",
-    "7897d82948842386",
-    "e206eb845a123ed5",
-    "cc2c3645ca66dd03",
-    "3974a37e2be31df4",
-    "42aff7f5a721349f",
-    "8fe8d00c04058e77",
-    "28fb26e42f7775e2",
-    "0465ec743c23ca86",
-    "87fed736d0dcc3db",
-    "dcffe201d66e44ce",
-    "3ad511d9afb0d778",
-    "9a54a10d97e4d053",
-    "b6da72815ee536bb",
-    "20184df898a03a3c",
-    "343d8fdf620f7be8",
-    "0f77d21916344f36",
-    "1529432d665bcc88",
-    "6f922a8551e27a6f",
-    "64b20a9e9e8dad70",
-    "543ea8a4e5bd19a6",
-    "ad1dd4bdad0af5d7",
-    "4f09d46dabe13f63",
-    "14ac793fc902da68",
-    "f3ff548663e98e32",
-    "7c5eee09ae72e17d",
-    "a0fcbe1756596374",
-    "e7e074caa2957b44",
-    "85cbd302a91114e8",
-    "ef0722eaae93661a",
-    "f306728847d1a919",
-    "891e3db9b48f5e5a",
-    "9a110a653207e107",
-    "4561b1c6bb922a33",
-    "c4649ba642cc95fb",
-    "b75fc08a0781364e",
-    "96de95a0b297895a",
-    "5d3c19b69d4d2330"
-   ],
-   "server_process": {
-    "match": "ok",
-    "log_file": "bin/Logs/Agent/Info/20261113_114901_Agent.log",
-    "started_at": "2026-11-13 11:49:01",
-    "server_build": "2026-11-13 06:26",
-    "protocol_debug": "true",
-    "enable_xigncode": "false"
-   }
-  }
- ],
+ "intercept_sessions": [],
  "server_processes": [
   {
    "source_file": "bin/Logs/Agent/Info/20261108_043841_Agent.log",
@@ -504,6 +161,340 @@
     }
    ],
    "start_stamp_from_filename": "2026-11-13 11:49:01"
+  },
+  {
+   "source_file": "bin/Logs/Agent/Info/20261113_145938_Agent.log",
+   "source_sha1": "79b822fc7452caa4045c4ba3ffeee97e9c7c058f",
+   "lines": 120,
+   "started_at": "2026-11-13 14:59:38.360",
+   "server_build": "2026-11-13 13:35",
+   "protocol_debug": "true",
+   "enable_xigncode": "false",
+   "listening_on": "127.0.0.1:9153",
+   "relay_advertise_ip": "127.0.0.1:9155",
+   "client_protocol_versions": [
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-13 15:02:45.130"
+    },
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-13 15:05:03.532"
+    }
+   ],
+   "start_stamp_from_filename": "2026-11-13 14:59:38"
+  },
+  {
+   "source_file": "bin/Logs/Agent/Info/20261113_155312_Agent.log",
+   "source_sha1": "a66755a200140f84c44f9458edb118dc44cdcfbc",
+   "lines": 1086,
+   "started_at": "2026-11-13 15:53:12.943",
+   "server_build": "2026-11-13 15:44",
+   "protocol_debug": "true",
+   "enable_xigncode": "false",
+   "listening_on": "127.0.0.1:9153",
+   "relay_advertise_ip": "127.0.0.1:9155",
+   "client_protocol_versions": [
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-13 15:59:13.968"
+    },
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-13 16:07:13.525"
+    },
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-13 16:13:07.921"
+    },
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-13 16:54:29.230"
+    },
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-13 17:08:15.940"
+    },
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-13 17:10:12.964"
+    },
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-13 17:13:21.783"
+    },
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-13 17:14:31.033"
+    },
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-13 17:25:51.719"
+    },
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-13 17:50:20.453"
+    },
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-13 18:01:13.203"
+    },
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-13 18:13:30.356"
+    },
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-13 18:21:57.126"
+    },
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-13 18:44:13.779"
+    },
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-13 18:54:53.921"
+    },
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-13 18:58:44.024"
+    },
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-13 19:11:55.860"
+    },
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-13 19:18:50.026"
+    },
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-13 19:21:26.819"
+    },
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-13 19:53:31.698"
+    }
+   ],
+   "start_stamp_from_filename": "2026-11-13 15:53:12"
+  },
+  {
+   "source_file": "bin/Logs/Agent/Info/20261113_195732_Agent.log",
+   "source_sha1": "48d5a5525e642a9350a39c3ff41b452b784a3cab",
+   "lines": 157,
+   "started_at": "2026-11-13 19:57:32.621",
+   "server_build": "2026-11-13 15:44",
+   "protocol_debug": "true",
+   "enable_xigncode": "false",
+   "listening_on": "127.0.0.1:9153",
+   "relay_advertise_ip": "127.0.0.1:9155",
+   "client_protocol_versions": [
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-13 19:59:20.985"
+    }
+   ],
+   "start_stamp_from_filename": "2026-11-13 19:57:32"
+  },
+  {
+   "source_file": "bin/Logs/Agent/Info/20261115_021520_Agent.log",
+   "source_sha1": "7e3f48cc46c799a24e3aa70670fad7df6e8a68e7",
+   "lines": 188,
+   "started_at": "2026-11-15 02:15:20.757",
+   "server_build": "2026-11-15 01:46",
+   "protocol_debug": "true",
+   "enable_xigncode": "false",
+   "listening_on": "127.0.0.1:9153",
+   "relay_advertise_ip": "127.0.0.1:9155",
+   "client_protocol_versions": [
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-15 02:17:39.517"
+    }
+   ],
+   "start_stamp_from_filename": "2026-11-15 02:15:20"
+  },
+  {
+   "source_file": "bin/Logs/Agent/Info/20261115_083013_Agent.log",
+   "source_sha1": "d37179262f2b1af3d13436620c90aeec122f2cd2",
+   "lines": 151,
+   "started_at": "2026-11-15 08:30:13.770",
+   "server_build": "2026-11-15 03:43",
+   "protocol_debug": "true",
+   "enable_xigncode": "false",
+   "listening_on": "127.0.0.1:9153",
+   "relay_advertise_ip": "127.0.0.1:9155",
+   "client_protocol_versions": [
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-15 08:31:04.888"
+    },
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-15 08:33:15.136"
+    }
+   ],
+   "start_stamp_from_filename": "2026-11-15 08:30:13"
+  },
+  {
+   "source_file": "bin/Logs/Agent/Info/20261115_122736_Agent.log",
+   "source_sha1": "52096a4a80362d7b0a763d60b8793afdfadc70ad",
+   "lines": 136,
+   "started_at": "2026-11-15 12:27:36.909",
+   "server_build": "2026-11-15 03:43",
+   "protocol_debug": "true",
+   "enable_xigncode": "false",
+   "listening_on": "127.0.0.1:9153",
+   "relay_advertise_ip": "127.0.0.1:9155",
+   "client_protocol_versions": [
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-15 12:28:36.839"
+    }
+   ],
+   "start_stamp_from_filename": "2026-11-15 12:27:36"
+  },
+  {
+   "source_file": "bin/Logs/Agent/Info/20261116_164623_Agent.log",
+   "source_sha1": "5a41305b9a9bc6d78bd97f7cc225466eb4c96678",
+   "lines": 202,
+   "started_at": "2026-11-16 16:46:23.657",
+   "server_build": "2026-11-16 15:08",
+   "protocol_debug": "true",
+   "enable_xigncode": "false",
+   "listening_on": "127.0.0.1:9153",
+   "relay_advertise_ip": "127.0.0.1:9155",
+   "client_protocol_versions": [
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-16 16:47:16.331"
+    },
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-16 16:52:40.213"
+    }
+   ],
+   "start_stamp_from_filename": "2026-11-16 16:46:23"
+  },
+  {
+   "source_file": "bin/Logs/Agent/Info/20261116_172857_Agent.log",
+   "source_sha1": "ef477649d3abbcf9dacfb97623a0880a0c009306",
+   "lines": 150,
+   "started_at": "2026-11-16 17:28:57.832",
+   "server_build": "2026-11-16 15:08",
+   "protocol_debug": "true",
+   "enable_xigncode": "false",
+   "listening_on": "127.0.0.1:9153",
+   "relay_advertise_ip": "127.0.0.1:9155",
+   "client_protocol_versions": [
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-16 17:29:36.410"
+    },
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-16 17:33:09.706"
+    }
+   ],
+   "start_stamp_from_filename": "2026-11-16 17:28:57"
+  },
+  {
+   "source_file": "bin/Logs/Agent/Info/20261116_173725_Agent.log",
+   "source_sha1": "91ccffbdbd252a812367292f920476fde3a36794",
+   "lines": 128,
+   "started_at": "2026-11-16 17:37:25.621",
+   "server_build": "2026-11-16 15:08",
+   "protocol_debug": "true",
+   "enable_xigncode": "false",
+   "listening_on": "127.0.0.1:9153",
+   "relay_advertise_ip": "127.0.0.1:9155",
+   "client_protocol_versions": [
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-16 17:38:12.699"
+    }
+   ],
+   "start_stamp_from_filename": "2026-11-16 17:37:25"
+  },
+  {
+   "source_file": "bin/Logs/Agent/Info/20261116_180101_Agent.log",
+   "source_sha1": "2a1c75f81edd94a72909303338969b0d64bfe70b",
+   "lines": 137,
+   "started_at": "2026-11-16 18:01:01.298",
+   "server_build": "2026-11-16 15:08",
+   "protocol_debug": "true",
+   "enable_xigncode": "false",
+   "listening_on": "127.0.0.1:9153",
+   "relay_advertise_ip": "127.0.0.1:9155",
+   "client_protocol_versions": [
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-16 18:01:36.109"
+    }
+   ],
+   "start_stamp_from_filename": "2026-11-16 18:01:01"
+  },
+  {
+   "source_file": "bin/Logs/Agent/Info/20261116_222409_Agent.log",
+   "source_sha1": "34614e85d9bd30c4b0fa890b4f4a8704ebeaf52f",
+   "lines": 425,
+   "started_at": "2026-11-16 22:24:09.692",
+   "server_build": "2026-11-16 15:08",
+   "protocol_debug": "true",
+   "enable_xigncode": "false",
+   "listening_on": "127.0.0.1:9153",
+   "relay_advertise_ip": "127.0.0.1:9155",
+   "client_protocol_versions": [
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-16 22:25:37.758"
+    },
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-16 22:28:44.724"
+    },
+    {
+     "userid": "<redacted>",
+     "client_ver": "2498",
+     "at": "2026-11-17 02:43:03.861"
+    }
+   ],
+   "start_stamp_from_filename": "2026-11-16 22:24:09"
   }
  ]
 }

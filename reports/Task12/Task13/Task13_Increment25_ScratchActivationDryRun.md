@@ -71,7 +71,7 @@ The candidate scenarios are only meaningful if seeding is the ONE thing that cha
 
 ```
 NOTE  ApprovedRxEntries: (858, 653) is not a row of the name-matched manifest (a cross-name route such as GAME_OPTION_GET_REQ=>GetGameOption is expected to be absent from All)
-Wrote R187237OpcodeTable.cs: 735 entries; 101 identity, 634 reshuffled; approval lists carried: rx=5 tx=3 from <scratch>\S0_table.cs ; target: <scratch>\S0_table.cs
+Wrote R187237OpcodeTable.cs: 735 entries; 102 identity, 633 reshuffled; approval lists carried: rx=5 tx=3 from <scratch>\S0_table.cs ; target: <scratch>\S0_table.cs
 ```
 
 Carried `ApprovedRxEntries`:
@@ -92,7 +92,7 @@ This is the set MASTER TASK section 1 asks the owner to approve. It has to survi
 
 ```
 NOTE  ApprovedRxEntries: (858, 653) is not a row of the name-matched manifest (a cross-name route such as GAME_OPTION_GET_REQ=>GetGameOption is expected to be absent from All)
-Wrote R187237OpcodeTable.cs: 735 entries; 101 identity, 634 reshuffled; approval lists carried: rx=6 tx=2 from <scratch>\S1_table.cs ; target: <scratch>\S1_table.cs
+Wrote R187237OpcodeTable.cs: 735 entries; 102 identity, 633 reshuffled; approval lists carried: rx=6 tx=2 from <scratch>\S1_table.cs ; target: <scratch>\S1_table.cs
 ```
 
 Carried `ApprovedRxEntries`:
@@ -128,7 +128,7 @@ seeded — a refusal cannot partially rewrite an approval list.
 Isolates the single note S1 produces. If S3 is clean, the note belongs to 858->653 and to nothing else, which is what the decision packet has to say about that pair.
 
 ```
-Wrote R187237OpcodeTable.cs: 735 entries; 101 identity, 634 reshuffled; approval lists carried: rx=5 tx=2 from <scratch>\S3_table.cs ; target: <scratch>\S3_table.cs
+Wrote R187237OpcodeTable.cs: 735 entries; 102 identity, 633 reshuffled; approval lists carried: rx=5 tx=2 from <scratch>\S3_table.cs ; target: <scratch>\S3_table.cs
 ```
 
 Carried `ApprovedRxEntries`:
@@ -149,7 +149,7 @@ Tests whether the recommended 7th RX pair can ride along with the critical six. 
 
 ```
 NOTE  ApprovedRxEntries: (858, 653) is not a row of the name-matched manifest (a cross-name route such as GAME_OPTION_GET_REQ=>GetGameOption is expected to be absent from All)
-Wrote R187237OpcodeTable.cs: 735 entries; 101 identity, 634 reshuffled; approval lists carried: rx=7 tx=2 from <scratch>\S4_table.cs ; target: <scratch>\S4_table.cs
+Wrote R187237OpcodeTable.cs: 735 entries; 102 identity, 633 reshuffled; approval lists carried: rx=7 tx=2 from <scratch>\S4_table.cs ; target: <scratch>\S4_table.cs
 ```
 
 Carried `ApprovedRxEntries`:
@@ -230,7 +230,7 @@ This is the set the tree ships. It has to carry through the documented generator
 
 ```
 NOTE  ApprovedRxEntries: (858, 653) is not a row of the name-matched manifest (a cross-name route such as GAME_OPTION_GET_REQ=>GetGameOption is expected to be absent from All)
-Wrote R187237OpcodeTable.cs: 735 entries; 101 identity, 634 reshuffled; approval lists carried: rx=5 tx=3 from <scratch>\S9_table.cs ; target: <scratch>\S9_table.cs
+Wrote R187237OpcodeTable.cs: 735 entries; 102 identity, 633 reshuffled; approval lists carried: rx=5 tx=3 from <scratch>\S9_table.cs ; target: <scratch>\S9_table.cs
 ```
 
 Carried `ApprovedRxEntries`:
@@ -251,7 +251,7 @@ The finding this scenario exists to make: the generator is a carry-over tool, no
 
 ```
 NOTE  ApprovedRxEntries: (858, 653) is not a row of the name-matched manifest (a cross-name route such as GAME_OPTION_GET_REQ=>GetGameOption is expected to be absent from All)
-Wrote R187237OpcodeTable.cs: 735 entries; 101 identity, 634 reshuffled; approval lists carried: rx=6 tx=3 from <scratch>\S10_table.cs ; target: <scratch>\S10_table.cs
+Wrote R187237OpcodeTable.cs: 735 entries; 102 identity, 633 reshuffled; approval lists carried: rx=6 tx=3 from <scratch>\S10_table.cs ; target: <scratch>\S10_table.cs
 ```
 
 Carried `ApprovedRxEntries`:
@@ -271,7 +271,7 @@ new List<KeyValuePair<ushort, ushort>> { new KeyValuePair<ushort, ushort>(815, 3
 Section 8 of the decision packet promises that rollback is two list edits and two gate edits. Rollback has to survive a regeneration too, or the empty state an operator writes during an incident could come back as something else.
 
 ```
-Wrote R187237OpcodeTable.cs: 735 entries; 101 identity, 634 reshuffled; approval lists carried: rx=0 tx=0 from <scratch>\S11_table.cs ; target: <scratch>\S11_table.cs
+Wrote R187237OpcodeTable.cs: 735 entries; 102 identity, 633 reshuffled; approval lists carried: rx=0 tx=0 from <scratch>\S11_table.cs ; target: <scratch>\S11_table.cs
 ```
 
 Carried `ApprovedRxEntries`:
@@ -331,7 +331,7 @@ PASS A07 no gate is open over an empty approval list (rx gate=True with 5 approv
 PASS A08 every pair the compiled table approves is in the authorized set -- nothing is approved that tools/approved_activation_set.js does not name
 PASS A09 shipped tree: the compiled table is the authorized set (match=True) or is still empty (dormant=False); a third set means someone widened or narrowed the authorization without an owner message
 --- B: the real resolvers over whatever the compiled table approves
-PASS B01 each of the 17 observed client numbers arrives at the dispatcher either unchanged or at a logical value the owner approved (5 translated in this build, gate rx=True)
+PASS B01 each of the 147 observed client numbers arrives at the dispatcher either unchanged or at a logical value the owner approved (5 translated in this build, gate rx=True)
 PASS B02 the same holds on the egress side, so this probe runs the same resolver the shipped server uses (0 of the same numbers moved on the way out)
 PASS B03 constructing the shipped resolvers over the compiled approval lists does not throw (rx=ok tx=ok) -- the set would boot
 PASS B04 the resolvers hold 5 RX and 3 TX translate entries; identity pairs stay out of the map
@@ -382,7 +382,7 @@ MEAS D01 Task13-Increment24-owner-excluded-rx2-unapproved
 MEAS     scope=AgentServer/OuterGameProtocol id=AgentServer.Structuring.Opcode.Opcodes registered=True direction=Rx members=2 translate=2
 MEAS     pairs=780->1764, 1004->429
 MEAS     permitted=0/2
-MEAS     DIGEST=724312763a1de9dfdae5bcb469443117cfef2b6ec6da8a80b0138261dba372e4
+MEAS     DIGEST=52f843deb7126f6fda09a86ed3fdcc65440edc5d886bca8f43b81e970c95a114
 PASS     Task13-Increment24-owner-excluded-rx2-unapproved: every member is either unpermitted or a mapping the owner named (permitted 0 of 2)
 PASS     Task13-Increment24-owner-excluded-rx2-unapproved: the digest is a SHA-256 hex fingerprint over scope + provenance + every member field
 MEAS D01 Task13-Increment22-owner-decision-excluded-divination-tx1
@@ -397,7 +397,7 @@ MEAS D01 Task13-Increment22-owner-decision-lobby-critical-rx6
 MEAS     scope=AgentServer/OuterGameProtocol id=AgentServer.Structuring.Opcode.Opcodes registered=True direction=Rx members=6 translate=6
 MEAS     pairs=217->716, 780->1764, 858->653, 1004->429, 1761->1129, 1800->1203
 MEAS     permitted=4/6
-MEAS     DIGEST=e331ff9ab87b0eebe3fb0469da45e7d3887d88f06f9ff116cb3431031118d947
+MEAS     DIGEST=0c71970274237192babbff849ed146790e0a16a2f4ac7ef478ce225a79b6807e
 PASS     Task13-Increment22-owner-decision-lobby-critical-rx6: every member is either unpermitted or a mapping the owner named (permitted 4 of 6)
 PASS     Task13-Increment22-owner-decision-lobby-critical-rx6: the digest is a SHA-256 hex fingerprint over scope + provenance + every member field
 MEAS D01 Task13-Increment22-owner-decision-lobby-critical-tx2
@@ -412,7 +412,7 @@ MEAS D01 Task13-Increment22-owner-decision-lobby-critical-rx7-with-111
 MEAS     scope=AgentServer/OuterGameProtocol id=AgentServer.Structuring.Opcode.Opcodes registered=True direction=Rx members=7 translate=7
 MEAS     pairs=111->720, 217->716, 780->1764, 858->653, 1004->429, 1761->1129, 1800->1203
 MEAS     permitted=4/7
-MEAS     DIGEST=a91118554a293bc9e530fdf50d358b8c0fd0c51b1fe28c70e650fb05e8654c85
+MEAS     DIGEST=d0d664a9a5f81b1ea90fa4d317f8232dd8a1f3b44d25c04b4a6488a69bfec458
 PASS     Task13-Increment22-owner-decision-lobby-critical-rx7-with-111: every member is either unpermitted or a mapping the owner named (permitted 4 of 7)
 PASS     Task13-Increment22-owner-decision-lobby-critical-rx7-with-111: the digest is a SHA-256 hex fingerprint over scope + provenance + every member field
 MEAS D02 same proposal twice -> identical digest
@@ -421,15 +421,15 @@ PASS D04 the digest is a function of the proposal alone (repeatable across const
 PASS D05 the digest is order-sensitive, so it identifies the exact proposal the owner approved rather than any set with the same members
 PASS D06 the authorized RX/TX digests above are freshly computed identities, not the Increment 22 six/two proposal's: authorized-rx != rx6 (True) and authorized-tx != tx2 candidate (True)
 --- E: source hashes the decision applies to
-MEAS E01 sha256 891f48f51815433205a23521198a9aff11f4e6318c847a2268e4376c63991862  AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs
-MEAS E01 sha256 3ee70f1e0ab2943c1fc670c9cf2a92e5ffc185cf221d27820219056ef92b8821  AgentServer/AgentServer.Structuring.Opcode/LoginPathRegister.cs
-MEAS E01 sha256 21fde35ca1acea9fb987717b368bbd77c380c59d6f398b6e1d0132d0a3090d62  AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs
+MEAS E01 sha256 3b1bd028a522f9e0e0c3f6141a541947ea71962dbb2f621428b81c51fd87f1b6  AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs
+MEAS E01 sha256 c20ab62418373242e245133971a0a5482a3676273ac018ee6d37552c9824273a  AgentServer/AgentServer.Structuring.Opcode/LoginPathRegister.cs
+MEAS E01 sha256 4b2e061f069f65e73ff81f90f40c06f82c6685cf984e01036e7d81d29be3d1c4  AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs
 MEAS E01 sha256 277970060241eb598c386add80eecb6343fbd30547182d25a9c64701e273d705  AgentServer/AgentServer.Structuring.Opcode/OpcodeRxResolver.cs
 MEAS E01 sha256 0aa7ee712c0df014c61682666e90e1ef67a873be33bc47853ef8f632c7652b6c  AgentServer/AgentServer.Structuring.Opcode/OpcodeTxResolver.cs
 MEAS E01 sha256 201a5f5491c0683b9e45b1b4d99451bda79078cd5201a3326a58eeaec512d871  AgentServer/AgentServer.Structuring.Opcode/ActivationCandidateSet.cs
 MEAS E01 sha256 5467246c4acc57e3ca876aec2e1b95b3e10af5236da87554b000f1d0ec752083  AgentServer/AgentServer.Structuring.Opcode/ProtocolProfile.cs
 MEAS E01 sha256 f639f4563418af9d8ab5fcb9f400edb2d3f0c753303d709affcd7330926230fa  AgentServer/AgentServer/Conf.cs
-MEAS E01 sha256 eb96196ece390db8555b1df44f836c9ea07e9507b8318d176b4806dbe4fd54dd  AgentServer/AgentServer.Network.Connection/ClientConnection.cs
+MEAS E01 sha256 337d70fea06b129924c38cfdf5d258e18b1a4c061309eb14d921c503cf010328  AgentServer/AgentServer.Network.Connection/ClientConnection.cs
 MEAS E01 sha256 58c35739c4ce8bbfbb6d5976ffe755b8a2902430f02774473177655674e5d302  AgentServer/AgentServer.Packet/LobbyHandle.cs
 MEAS E01 sha256 398995bfc3bdc9a69025d45aa8a312b82a02a4362047a73b3bed98e97262b988  AgentServer/AgentServer.Packet/ItemHandle.cs
 MEAS E01 sha256 53a5b7f85569f8b97192380998d605acf027d14a944ad9e64a898616663f0b1b  AgentServer/AgentServer.Packet.Send/GameOptionGetAck.cs
@@ -465,7 +465,7 @@ PASS A07 no gate is open over an empty approval list (rx gate=True with 5 approv
 PASS A08 every pair the compiled table approves is in the authorized set -- nothing is approved that tools/approved_activation_set.js does not name
 PASS A09 scratch tree: the generator's own regenerated output for the authorized seed carries exactly 5 RX and 3 TX pairs, so the documented toolchain reproduces the authorization rather than merely tolerating it
 --- B: the real resolvers over whatever the compiled table approves
-PASS B01 each of the 17 observed client numbers arrives at the dispatcher either unchanged or at a logical value the owner approved (5 translated in this build, gate rx=True)
+PASS B01 each of the 147 observed client numbers arrives at the dispatcher either unchanged or at a logical value the owner approved (5 translated in this build, gate rx=True)
 PASS B02 the same holds on the egress side, so this probe runs the same resolver the shipped server uses (0 of the same numbers moved on the way out)
 PASS B03 constructing the shipped resolvers over the compiled approval lists does not throw (rx=ok tx=ok) -- the set would boot
 PASS B04 the resolvers hold 5 RX and 3 TX translate entries; identity pairs stay out of the map
@@ -516,7 +516,7 @@ MEAS D01 Task13-Increment24-owner-excluded-rx2-unapproved
 MEAS     scope=AgentServer/OuterGameProtocol id=AgentServer.Structuring.Opcode.Opcodes registered=True direction=Rx members=2 translate=2
 MEAS     pairs=780->1764, 1004->429
 MEAS     permitted=0/2
-MEAS     DIGEST=724312763a1de9dfdae5bcb469443117cfef2b6ec6da8a80b0138261dba372e4
+MEAS     DIGEST=52f843deb7126f6fda09a86ed3fdcc65440edc5d886bca8f43b81e970c95a114
 PASS     Task13-Increment24-owner-excluded-rx2-unapproved: every member is either unpermitted or a mapping the owner named (permitted 0 of 2)
 PASS     Task13-Increment24-owner-excluded-rx2-unapproved: the digest is a SHA-256 hex fingerprint over scope + provenance + every member field
 MEAS D01 Task13-Increment22-owner-decision-excluded-divination-tx1
@@ -531,7 +531,7 @@ MEAS D01 Task13-Increment22-owner-decision-lobby-critical-rx6
 MEAS     scope=AgentServer/OuterGameProtocol id=AgentServer.Structuring.Opcode.Opcodes registered=True direction=Rx members=6 translate=6
 MEAS     pairs=217->716, 780->1764, 858->653, 1004->429, 1761->1129, 1800->1203
 MEAS     permitted=4/6
-MEAS     DIGEST=e331ff9ab87b0eebe3fb0469da45e7d3887d88f06f9ff116cb3431031118d947
+MEAS     DIGEST=0c71970274237192babbff849ed146790e0a16a2f4ac7ef478ce225a79b6807e
 PASS     Task13-Increment22-owner-decision-lobby-critical-rx6: every member is either unpermitted or a mapping the owner named (permitted 4 of 6)
 PASS     Task13-Increment22-owner-decision-lobby-critical-rx6: the digest is a SHA-256 hex fingerprint over scope + provenance + every member field
 MEAS D01 Task13-Increment22-owner-decision-lobby-critical-tx2
@@ -546,7 +546,7 @@ MEAS D01 Task13-Increment22-owner-decision-lobby-critical-rx7-with-111
 MEAS     scope=AgentServer/OuterGameProtocol id=AgentServer.Structuring.Opcode.Opcodes registered=True direction=Rx members=7 translate=7
 MEAS     pairs=111->720, 217->716, 780->1764, 858->653, 1004->429, 1761->1129, 1800->1203
 MEAS     permitted=4/7
-MEAS     DIGEST=a91118554a293bc9e530fdf50d358b8c0fd0c51b1fe28c70e650fb05e8654c85
+MEAS     DIGEST=d0d664a9a5f81b1ea90fa4d317f8232dd8a1f3b44d25c04b4a6488a69bfec458
 PASS     Task13-Increment22-owner-decision-lobby-critical-rx7-with-111: every member is either unpermitted or a mapping the owner named (permitted 4 of 7)
 PASS     Task13-Increment22-owner-decision-lobby-critical-rx7-with-111: the digest is a SHA-256 hex fingerprint over scope + provenance + every member field
 MEAS D02 same proposal twice -> identical digest

@@ -1,2 +1,2 @@
-Symbol
-
+Symbol	RoomValue	AgentValue	RoomEnumLine	AgentEnumLine	LiveProducer	ReadUse	TargetTakenBy	Manifest	CsvAtRoom	CsvAtAgent	Verdict
+eServer_CHANNEL_INFO_REQ	1979	1811	416	436	none	none		1811->1811	eServer_SHU_PROTOCOL@csv:1965	eServer_CHANNEL_INFO_REQ@csv:1800	ALIGN_CANDIDATE_DECLARED_ONLY

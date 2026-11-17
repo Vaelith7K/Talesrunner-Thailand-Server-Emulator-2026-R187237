@@ -1,0 +1,206 @@
+# corpus	opcodes_seen.tsv	sha256=0e313e1390e1	registerRows=6805	generated=2026-11-17T19:45:14.808Z	source=tools/gen_task14_live_findings_census.js
+# dump	protocol_dump.tsv,protocol_dump.tsv.1,protocol_dump.tsv.2,protocol_dump.tsv.3,protocol_dump.tsv.4,protocol_dump.tsv.pre-current-schema	dumpCorpusDirs=D:\TRTH_SERVER_20261028-main\bin\Logs\Agent
+kind	subject	rows	connections	first_utc	last_utc	note
+A-demand-RX	C->S|810->80|map=yes	14	14	2026-11-14T19:17:41.853Z	2026-11-17T18:43:42.670Z	eServer_GET_AVATAR_ITEMS_REQ/eServer_GET_AVATAR_ITEMS_REQ/CSV_UNIQUE/AGENT_OPCODES_ENUM | 14.1 bag request
+A-demand-RX	C->S|1789->142|map=yes	9	9	2026-11-14T19:17:57.485Z	2026-11-17T18:43:58.287Z	eServer_SHOP_BUY_PRODUCTS_TOGETHER_REQ/eServer_SHOP_BUY_PRODUCTS_TOGETHER_REQ/CSV_UNIQUE/AGENT_OPCODES_ENUM | 14.2 purchase request
+A-demand-RX	C->S|1967->1955|map=yes	12	12	2026-11-15T01:31:31.490Z	2026-11-17T18:44:56.204Z	eServer_GET_USER_ITEM_ATTR_REQ/eServer_GET_USER_ITEM_ATTR_REQ/CSV_UNIQUE/AGENT_OPCODES_ENUM | 14.1 per-item attribute request
+A-demand-RX	C->S|1648->351|map=yes	0	0	-	-	14.8 player-to-player trade request (EXCHANGE_SYSTEM_EXCHANGE_REQ) | no register row for this tuple
+A-demand-TX	S->C|1438->1435|map=yes	14	14	2026-11-14T19:17:41.879Z	2026-11-17T18:43:42.712Z	eServer_GET_AVATAR_ITEMS_ACK/eServer_GET_AVATAR_ITEMS_ACK/CSV_UNIQUE/AGENT_OPCODES_ENUM | 14.1 bag reply
+A-demand-TX	S->C|1913->971|map=yes	14	14	2026-11-14T19:17:42.066Z	2026-11-17T18:43:42.989Z	eServer_SHOP_CATEGORY_ACK/eServer_SHOP_CATEGORY_ACK/CSV_UNIQUE/AGENT_OPCODES_ENUM | 14.2 shop reply (couple-claimed wire)
+A-demand-TX	S->C|1623->778|map=yes	14	14	2026-11-14T19:17:39.726Z	2026-11-17T18:43:41.110Z	eServer_SHOP_REQUEST_CHECK_CASH_ACK/eServer_SHOP_REQUEST_CHECK_CASH_ACK/CSV_UNIQUE/AGENT_OPCODES_ENUM | 14.2 shop reply (quiz-claimed wire)
+A-demand-TX	S->C|1937->171|map=yes	14	14	2026-11-14T19:17:42.084Z	2026-11-17T18:43:43.021Z	eServer_SHOP_USER_WISH_LIST_ACK/eServer_SHOP_USER_WISH_LIST_ACK/CSV_UNIQUE/AGENT_OPCODES_ENUM | 14.2 shop reply (room-assist-claimed wire)
+A-demand-TX	S->C|1727->1335|map=yes	3	3	2026-11-15T01:32:19.071Z	2026-11-16T20:57:09.516Z	eServer_COMBINATION_SHOP_GET_USE_INFO_ACK/eServer_COMBINATION_SHOP_GET_USE_INFO_ACK/CSV_UNIQUE/AGENT_OPCODES_ENUM | 14.2 shop reply (web-page-claimed wire)
+A-demand-TX	S->C|1731->197|map=yes	13	13	2026-11-15T01:31:12.071Z	2026-11-17T18:43:43.391Z	eServer_NEW_ATTENDANCE_GET_USER_INFO_ACK/eServer_NEW_ATTENDANCE_GET_USER_INFO_ACK/CSV_UNIQUE/AGENT_OPCODES_ENUM | 14.4 daily check-in reply
+A-demand-TX	S->C|716->1408|map=yes	5	5	2026-11-16T09:55:03.985Z	2026-11-16T15:40:45.688Z	eServer_ITEM_ONOFF_ACK/eServer_ITEM_ONOFF_ACK/CSV_UNIQUE/AGENT_OPCODES_ENUM | 14.1 equip/unequip reply (ITEM_ONOFF_ACK)
+A-demand-TX	S->C|1685->676|map=yes	0	0	-	-	14.8 cube-open reply (ITEMCUBE_CUBEOPEN_ACK) | no register row for this tuple
+A-demand-TX	S->C|737->221|map=yes	0	0	-	-	14.8 fashion bookmark reply (COORDI_KING_BOOKMARK_ACK) | no register row for this tuple
+A-demand-TX	S->C|1332->140|map=yes	0	0	-	-	14.8 experience reply (GET_EXP_ACK) | no register row for this tuple
+A-kept-TX	S->C|157->656|map=yes	9	9	2026-11-14T19:17:57.545Z	2026-11-17T18:43:58.317Z	eServer_SHOP_BUY_PRODUCTS_TOGETHER_ACK/eServer_SHOP_BUY_PRODUCTS_TOGETHER_ACK/CSV_UNIQUE/AGENT_OPCODES_ENUM
+A-wardrobe-RX	C->S|118->1956|map=yes	18	18	2026-11-13T11:49:03.246Z	2026-11-17T18:43:43.483Z	eServer_ITEM_ONOFF_REQ/eServer_ITEM_ONOFF_REQ/CSV_UNIQUE/AGENT_OPCODES_ENUM | 14.1 equip/unequip request (ITEM_ONOFF_REQ)
+A-wardrobe-TX-unmapped	S->C|1408->1408|map=no	6	6	2026-11-13T11:49:03.266Z	2026-11-15T05:29:48.235Z	eServer_RAINBOWLEAGUE_DISPOSITION_REWARD_FAILED_ACK/eServer_ITEM_ONOFF_ACK/CSV_UNIQUE/AGENT_OPCODES_ENUM | what the corpus shows instead: the answer leaving on the legacy number, which the CSV names eServer_RAINBOWLEAGUE_DISPOSITION_REWARD_FAILED_ACK (csv/trgame_unpacked_opcode.csv:1399)
+B-identity	C->S|810->810|map=no	21	21	2026-11-13T09:00:06.657Z	2026-11-13T12:59:23.558Z	eServer_GET_AVATAR_ITEMS_REQ/eServer_PIERO_OLYMPIC_GET_TOTAL_GROWTHPOINT_REQ/CSV_UNIQUE/AGENT_OPCODES_ENUM
+B-identity	C->S|1967->1967|map=no	18	18	2026-11-13T09:00:19.567Z	2026-11-14T19:18:10.759Z	eServer_GET_USER_ITEM_ATTR_REQ/eServer_ONEDAY_MISSION_GET_USER_MISSION_FINISH_COUNT_ACK/CSV_UNIQUE/AGENT_OPCODES_ENUM
+B-identity	C->S|1789->1789|map=no	3	3	2026-11-13T09:14:05.451Z	2026-11-13T12:55:03.653Z	eServer_SHOP_BUY_PRODUCTS_TOGETHER_REQ/?/CSV_UNIQUE/NOT_IN_AGENT_OPCODES_ENUM
+B-identity	S->C|197->197|map=no	22	22	2026-11-13T09:00:07.559Z	2026-11-14T19:17:42.323Z	eServer_GET_SERVERSETTING_INFO_CHANGED_ACK/eServer_NEW_ATTENDANCE_GET_USER_INFO_ACK/CSV_UNIQUE/AGENT_OPCODES_ENUM
+B-identity	C->S|1979->1979|map=no	3	3	2026-11-13T12:28:07.842Z	2026-11-15T01:33:36.431Z	eServer_SHU_PROTOCOL/eServer_CHANNEL_INFO_REQ/CSV_UNIQUE/AGENT_OPCODES_ENUM
+B-identity	S->C|850->850|map=no	30	30	2026-11-13T04:51:09.035Z	2026-11-15T05:28:37.101Z	eServer_TALESKNIGHT_REINFORCE_UNIT_REQ/eServer_SHU_PROTOCOL/CSV_UNIQUE/AGENT_OPCODES_ENUM
+F-note	shu-manifest-rows	1	-	-	-	eServer_TALESKNIGHT_REINFORCE_UNIT_REQ(850->717),eServer_CHANNEL_INFO_REQ(1811->1811),eServer_SHU_PROTOCOL(1979->850)
+F-candidate	RX 1979->850 eServer_SHU_PROTOCOL	1	-	-	-	seeded-kept=true cost=
+F-candidate	TX 850->1979 eServer_SHU_PROTOCOL	1	-	-	-	seeded-kept=true cost=
+F-today	RX 1979 today	1	-	-	-	drop=kept today TX850drop=kept
+C-note	dump-frames-parsed	20514	-	-	-	files=5
+C-body	shop-purchase-request	67	-	-	-	C->S|raw=1789|log=142|len=71|cap=71|trunc=no
+C-body	shop-purchase-ack	50	-	-	-	S->C|raw=157|log=656|len=87|cap=87|trunc=no
+C-body	shop-purchase-ack	12	-	-	-	S->C|raw=157|log=656|len=99|cap=99|trunc=no
+C-body	shop-purchase-ack	12	-	-	-	S->C|raw=157|log=656|len=6|cap=6|trunc=no
+C-body	shop-user-buy-count-request	52	-	-	-	C->S|raw=1446|log=75|len=3|cap=3|trunc=no
+C-body	shop-user-buy-count-ack	52	-	-	-	S->C|raw=1681|log=880|len=18|cap=18|trunc=no
+C-body	bag-request	2	-	-	-	C->S|raw=810|log=80|len=9|cap=9|trunc=no
+C-body	bag-ack	6	-	-	-	S->C|raw=1438|log=1435|len=49|cap=49|trunc=no
+C-body	bag-ack	2	-	-	-	S->C|raw=1438|log=1435|len=121|cap=121|trunc=no
+C-body	bag-ack	2	-	-	-	S->C|raw=1438|log=1435|len=229|cap=229|trunc=no
+C-body	bag-ack	2	-	-	-	S->C|raw=1438|log=1435|len=157|cap=157|trunc=no
+C-body	bag-ack	1	-	-	-	S->C|raw=1438|log=1435|len=4549|cap=4549|trunc=no
+C-body	bag-ack	1	-	-	-	S->C|raw=1438|log=1435|len=5017|cap=5017|trunc=no
+C-body	per-item-attribute-request raw=1955	0	-	-	-	no frames retained
+C-body	daily-checkin-ack	2	-	-	-	S->C|raw=1731|log=197|len=10|cap=10|trunc=no
+C-body	shu-push raw=850	0	-	-	-	no frames retained
+C-body	shu-request	22	-	-	-	C->S|raw=1979|log=850|len=12|cap=12|trunc=no
+C-body	shu-request	15	-	-	-	C->S|raw=1979|log=850|len=11|cap=11|trunc=no
+C-body	shu-request	12	-	-	-	S->C|raw=1979|log=850|len=42|cap=42|trunc=no
+C-body	shu-request	12	-	-	-	C->S|raw=1979|log=850|len=19|cap=19|trunc=no
+C-body	shu-request	11	-	-	-	S->C|raw=1979|log=850|len=14|cap=14|trunc=no
+C-body	shu-request	10	-	-	-	S->C|raw=1979|log=850|len=155|cap=155|trunc=no
+C-body	shu-request	6	-	-	-	C->S|raw=1979|log=850|len=69|cap=69|trunc=no
+C-body	shu-request	4	-	-	-	S->C|raw=1979|log=850|len=468|cap=468|trunc=no
+C-body	shu-request	3	-	-	-	S->C|raw=1979|log=850|len=440|cap=440|trunc=no
+C-body	shu-request	3	-	-	-	C->S|raw=1979|log=850|len=15|cap=15|trunc=no
+C-body	shu-request	3	-	-	-	S->C|raw=1979|log=850|len=496|cap=496|trunc=no
+C-body	shu-request	2	-	-	-	S->C|raw=1979|log=850|len=108|cap=108|trunc=no
+C-body	shu-request	2	-	-	-	S->C|raw=1979|log=850|len=120|cap=120|trunc=no
+C-body	shu-request	2	-	-	-	C->S|raw=1979|log=850|len=51|cap=51|trunc=no
+C-body	shu-request	2	-	-	-	S->C|raw=1979|log=850|len=243|cap=243|trunc=no
+C-body	shu-request	2	-	-	-	S->C|raw=1979|log=850|len=66|cap=66|trunc=no
+C-body	shu-request	2	-	-	-	S->C|raw=1979|log=850|len=494|cap=494|trunc=no
+C-body	shu-request	2	-	-	-	S->C|raw=1979|log=850|len=96|cap=96|trunc=no
+C-body	shu-request	2	-	-	-	S->C|raw=1979|log=850|len=34|cap=34|trunc=no
+C-body	shu-request	1	-	-	-	S->C|raw=1979|log=850|len=580|cap=580|trunc=no
+C-body	shu-request	1	-	-	-	C->S|raw=1979|log=850|len=35|cap=35|trunc=no
+C-body	shu-request	1	-	-	-	S->C|raw=1979|log=850|len=26|cap=26|trunc=no
+C-body	shu-request	1	-	-	-	S->C|raw=1979|log=850|len=100|cap=100|trunc=no
+C-body	shu-request	1	-	-	-	S->C|raw=1979|log=850|len=869|cap=869|trunc=no
+C-body	shu-request	1	-	-	-	S->C|raw=1979|log=850|len=1074|cap=1074|trunc=no
+C-body	shu-request	1	-	-	-	S->C|raw=1979|log=850|len=354|cap=354|trunc=no
+D-note	decoded-purchase-frames	67	-	-	-	distinct item keys=36
+D-buy	kind=4020 itemDescNum=101181 sellItemNum=25047	13	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=4020 itemDescNum=117179 sellItemNum=40666	5	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=4020 itemDescNum=130209 sellItemNum=42484	4	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=1 itemDescNum=43587 sellItemNum=0	3	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=4012 itemDescNum=43583 sellItemNum=0	3	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=4020 itemDescNum=128029 sellItemNum=42270	3	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=1 itemDescNum=43583 sellItemNum=0	2	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=1 itemDescNum=44188 sellItemNum=0	2	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=4012 itemDescNum=44364 sellItemNum=0	2	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=4012 itemDescNum=44365 sellItemNum=0	2	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=4020 itemDescNum=121683 sellItemNum=43039	2	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=4020 itemDescNum=56643 sellItemNum=1128	2	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=1 itemDescNum=43584 sellItemNum=0	1	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=4012 itemDescNum=43584 sellItemNum=0	1	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=4012 itemDescNum=43587 sellItemNum=0	1	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=4012 itemDescNum=43588 sellItemNum=0	1	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=4012 itemDescNum=44190 sellItemNum=0	1	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=4012 itemDescNum=44347 sellItemNum=0	1	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=4020 itemDescNum=106647 sellItemNum=28661	1	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=4020 itemDescNum=106649 sellItemNum=28639	1	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=4020 itemDescNum=112718 sellItemNum=43040	1	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=4020 itemDescNum=124287 sellItemNum=40644	1	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=4020 itemDescNum=127600 sellItemNum=42268	1	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=4020 itemDescNum=127677 sellItemNum=42078	1	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=4020 itemDescNum=127932 sellItemNum=43037	1	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=4020 itemDescNum=127938 sellItemNum=42518	1	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=4020 itemDescNum=127938 sellItemNum=43036	1	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=4020 itemDescNum=128016 sellItemNum=43035	1	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=4020 itemDescNum=128027 sellItemNum=42517	1	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=4020 itemDescNum=130328 sellItemNum=43048	1	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=4020 itemDescNum=25761 sellItemNum=400	1	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=4020 itemDescNum=56765 sellItemNum=42418	1	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=4020 itemDescNum=56766 sellItemNum=42417	1	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=4020 itemDescNum=7585 sellItemNum=27645	1	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=4020 itemDescNum=87653 sellItemNum=27639	1	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D-buy	kind=4020 itemDescNum=9651 sellItemNum=2403	1	-	-	-	decoded at body offset 10+i*56 (record) / +52 (sellItemNum), ShopHandle.cs:30-39
+D2-note	purchase-request/shop-ACK pairing	25	-	-	-	ACK=SHOP_BUY_PRODUCTS_TOGETHER_ACK raw157; result Int32 at body offset 2; enumMembers=41 parsed from eShopFailed_REASON.cs
+D2-outcome	sellItemNum=0	20	-	2026-11-17T18:43:58.287Z	2026-11-17T18:48:41.742Z	result=0 (no failure) x12, eShopFailed_REASON_GAME_SERVER_PROBLEM(3) x8
+D2-outcome	sellItemNum=25047	13	-	2026-11-17T07:12:16.330Z	2026-11-17T07:12:36.478Z	result=0 (no failure) x13
+D2-outcome	sellItemNum=40666	5	-	2026-11-17T07:14:12.949Z	2026-11-17T07:14:23.498Z	result=0 (no failure) x4, eShopFailed_REASON_NO_RENWAL_SHOP_ITEM_INVALID_COUNT(37) x1
+D2-outcome	sellItemNum=42484	4	-	2026-11-17T18:44:59.824Z	2026-11-17T18:46:36.838Z	result=0 (no failure) x4
+D2-outcome	sellItemNum=42270	3	-	2026-11-16T15:45:48.942Z	2026-11-16T15:45:54.679Z	result=0 (no failure) x3
+D2-outcome	sellItemNum=43039	2	-	2026-11-16T15:45:31.260Z	2026-11-16T15:45:33.675Z	result=0 (no failure) x1, eShopFailed_REASON_NO_RENWAL_SHOP_ITEM_INVALID_COUNT(37) x1
+D2-outcome	sellItemNum=1128	2	-	2026-11-17T07:13:31.816Z	2026-11-17T18:45:21.696Z	result=0 (no failure) x1, eShopFailed_REASON_NO_RENWAL_SHOP_ITEM_INVALID_COUNT(37) x1
+D2-outcome	sellItemNum=27645	1	-	2026-11-16T15:45:01.719Z	2026-11-16T15:45:01.719Z	result=0 (no failure) x1
+D2-outcome	sellItemNum=27639	1	-	2026-11-16T15:45:06.665Z	2026-11-16T15:45:06.665Z	result=0 (no failure) x1
+D2-outcome	sellItemNum=43035	1	-	2026-11-16T15:45:24.327Z	2026-11-16T15:45:24.327Z	result=0 (no failure) x1
+D2-outcome	sellItemNum=43036	1	-	2026-11-16T15:45:26.783Z	2026-11-16T15:45:26.783Z	result=0 (no failure) x1
+D2-outcome	sellItemNum=43037	1	-	2026-11-16T15:45:28.353Z	2026-11-16T15:45:28.353Z	result=0 (no failure) x1
+D2-outcome	sellItemNum=43040	1	-	2026-11-16T15:45:29.729Z	2026-11-16T15:45:29.729Z	result=0 (no failure) x1
+D2-outcome	sellItemNum=43048	1	-	2026-11-16T15:45:39.805Z	2026-11-16T15:45:39.805Z	result=0 (no failure) x1
+D2-outcome	sellItemNum=42268	1	-	2026-11-16T15:45:43.470Z	2026-11-16T15:45:43.470Z	result=0 (no failure) x1
+D2-outcome	sellItemNum=42417	1	-	2026-11-16T15:46:02.090Z	2026-11-16T15:46:02.090Z	result=0 (no failure) x1
+D2-outcome	sellItemNum=42418	1	-	2026-11-16T15:46:05.022Z	2026-11-16T15:46:05.022Z	result=0 (no failure) x1
+D2-outcome	sellItemNum=42517	1	-	2026-11-16T15:46:13.292Z	2026-11-16T15:46:13.292Z	result=0 (no failure) x1
+D2-outcome	sellItemNum=42518	1	-	2026-11-16T15:46:17.103Z	2026-11-16T15:46:17.103Z	result=0 (no failure) x1
+D2-outcome	sellItemNum=40644	1	-	2026-11-16T15:46:22.023Z	2026-11-16T15:46:22.023Z	eShopFailed_REASON_NO_RENWAL_SHOP_ITEM_INVALID_COUNT(37) x1
+D2-outcome	sellItemNum=2403	1	-	2026-11-16T15:50:03.500Z	2026-11-16T15:50:03.500Z	result=0 (no failure) x1
+D2-outcome	sellItemNum=28661	1	-	2026-11-16T15:50:10.505Z	2026-11-16T15:50:10.505Z	result=0 (no failure) x1
+D2-outcome	sellItemNum=28639	1	-	2026-11-16T15:50:14.036Z	2026-11-16T15:50:14.036Z	result=0 (no failure) x1
+D2-outcome	sellItemNum=400	1	-	2026-11-16T15:50:41.436Z	2026-11-16T15:50:41.436Z	result=0 (no failure) x1
+D2-outcome	sellItemNum=42078	1	-	2026-11-16T20:57:56.208Z	2026-11-16T20:57:56.208Z	result=0 (no failure) x1
+D3-buycount	ACK payload shapes (after the 2-byte opcode)	52	1	-	-	payloads=00000000000000000000000000000000
+D3-buycount	request payload bytes (after the 2-byte opcode)	52	8	-	-	samples=40,10,02,08,20,01,80,04
+D4-onoff	decoded ITEM_ONOFF_REQ frames raw=118	27	6	-	-	body=Int32 itemDescNum + Boolean on/off (MyRoomHandle.cs:1283-1296); unread trailing bytes=1,2,4,8,16,32,64,128
+D4-onoff	itemDescNum=58018 on=1	14	-	2026-11-16T19:43:07.618Z	2026-11-17T18:43:43.577Z	usp_item_On when on=1, usp_item_Off when on=0 (MyRoomHandle.cs:2097)
+D4-onoff	itemDescNum=85853 on=0	5	-	2026-11-16T15:47:23.560Z	2026-11-16T15:47:30.011Z	usp_item_On when on=1, usp_item_Off when on=0 (MyRoomHandle.cs:2097)
+D4-onoff	itemDescNum=85853 on=1	5	-	2026-11-16T15:47:22.741Z	2026-11-16T15:47:29.741Z	usp_item_On when on=1, usp_item_Off when on=0 (MyRoomHandle.cs:2097)
+D4-onoff	itemDescNum=105207 on=0	1	-	2026-11-16T15:47:29.492Z	2026-11-16T15:47:29.492Z	usp_item_On when on=1, usp_item_Off when on=0 (MyRoomHandle.cs:2097)
+D4-onoff	itemDescNum=105207 on=1	1	-	2026-11-16T15:47:28.720Z	2026-11-16T15:47:28.720Z	usp_item_On when on=1, usp_item_Off when on=0 (MyRoomHandle.cs:2097)
+D4-onoff	itemDescNum=148362 on=1	1	-	2026-11-16T15:40:45.651Z	2026-11-16T15:40:45.651Z	usp_item_On when on=1, usp_item_Off when on=0 (MyRoomHandle.cs:2097)
+D6-errorlines	Agent Error log lines matched (fixed substrings only, no log text published)	91	-	-	-	usp_item_On=78 usp_item_Off=0 not-enough-limit-count=13
+D6-attribution	itemDescNum=58018 equip requests	14	2	-	-	usp_item_On failures within 800 ms=12; TalesBook branch prediction: frames - connections = 12 failures expected, 12 measured (MyRoomHandle.cs:1288-1291)
+D6-attribution	itemDescNum=85853 equip requests	5	1	-	-	usp_item_On failures within 800 ms=0
+D6-attribution	itemDescNum=148362 equip requests	1	1	-	-	usp_item_On failures within 800 ms=0
+D6-attribution	itemDescNum=105207 equip requests	1	1	-	-	usp_item_On failures within 800 ms=0
+D6-closure	ITEM_ONOFF_REQ frames that should be answered	-53	27	-	-	=27 decoded requests - 2 TalesBook-swallowed (first 58018 on=1 per connection) - 78 procedure failures = predicted agent replies; measured S->C raw 1408 frames=0 (the unmapped number the agent used before this increment demanded wire 716)
+D5-bagack	GET_AVATAR_ITEMS_ACK frames matching 13+36n exactly	14	14	-	-	layout from GET_AVATAR_ITEMS_ACK.cs:12-30; duplicate descNums inside one frame=0; position/character labels come from EssenAvatarItemCPKRef (SQL:30758-30820), so the reply carries no table provenance
+D5-bagstate	itemDescNum=105207 using=0 hasExpireTime=1	2	-	2026-11-16T19:43:06.897Z	2026-11-17T18:43:42.712Z	items the owner toggled, as the server last reported them (position=242 character=0; m_expireTime=2026-11-22T05:38:08.000Z - the field this codebase uses for durability - m_tGot=2026-11-15T05:38:08.000Z; both decode as epoch-milliseconds, which is the check that the two Int64 widths are right)
+D5-bagstate	itemDescNum=148362 using=1 hasExpireTime=0	2	-	2026-11-16T19:43:06.897Z	2026-11-17T18:43:42.712Z	items the owner toggled, as the server last reported them (position=241 character=0; m_expireTime=1970-01-01T00:00:00.000Z - the field this codebase uses for durability - m_tGot=2026-11-13T12:40:37.000Z; both decode as epoch-milliseconds, which is the check that the two Int64 widths are right)
+D5-bagstate	itemDescNum=85853 using=0 hasExpireTime=1	2	-	2026-11-16T19:43:06.897Z	2026-11-17T18:43:42.712Z	items the owner toggled, as the server last reported them (position=242 character=0; m_expireTime=2027-07-11T11:48:22.000Z - the field this codebase uses for durability - m_tGot=2026-11-13T12:38:38.000Z; both decode as epoch-milliseconds, which is the check that the two Int64 widths are right)
+G-note	starter-dump-identity	-	-	-	-	file=tr_game_db_starter_20261012.sql sha256=aec309aad702
+G-sell	essenshopitemselllist fdSellItemNum range	15540	-	-	-	min=22 max=17103
+G-sell	live purchase sellItemNums present in starter dump	3	33	-	-	present=3 absent=33 absentSample=0,0,0,0,0,0,42078,25047,40666,0,0,0
+G-limit	essenshopbuylimitcount rows	31322	9463	-	-	displayNums in sell list=11873 of which have a limit row=9463
+G-limit	month-limit configuration exists in starter data	24021	2468	-	-	rows with fdMonthPurchasingLimit>0 / =3
+G-expire	tblavataritemdescex fdHasExpireTime=1	36538	22754	-	-	rows total / flagged; of the flagged, fdExpireMinute<=0 = 3 -> 36751,36752,36753
+G-scope	usp_item_Off	1	0	-	-	def line=40440 updates=UPDATE tblAvatarUser SET fdUsing = 0 WHERE fdUserNum = UserNum AND fdItemDescNum = ItemDescNum
+G-scope	usp_item_On	4	0	-	-	def line=40487 updates=UPDATE tblAvatarUser SET fdUsing = 1 WHERE fdUserNum = UserNum AND fdItemDescNum = ItemDescNum /// UPDATE tblAvatarUser SET fdUsing = 0 WHERE fdUserNum = UserNum 
+G-scope	usp_alchemist_repairItem	3	0	-	-	def line=15172 updates=UPDATE tblAvatarUser SET fdExpireDateTime = toDateTime  /// UPDATE tblAvatarUser 
+G-scope	usp_getCharacterAvatarItem reads the character table	-	3	-	-	def line=30758 unions=3
+F-wire-RX	C->S|1979->1979|map=no	3	3	2026-11-13T12:28:07.842Z	2026-11-15T01:33:36.431Z	eServer_SHU_PROTOCOL/eServer_CHANNEL_INFO_REQ/CSV_UNIQUE/AGENT_OPCODES_ENUM | a Shu request arriving untranslated on raw 1979 was routed by logical to the channel-info case at ClientConnection.cs:1683, which runs LobbyHandle.Handle_GetOfficialCompetitionOpenTime (LobbyHandle.cs:911-914) instead of ShuSystemHandle; the shipped walk maps RX 1979->850 today
+F-wire-TX	S->C|850->850|map=no	30	30	2026-11-13T04:51:09.035Z	2026-11-15T05:28:37.101Z	eServer_TALESKNIGHT_REINFORCE_UNIT_REQ/eServer_SHU_PROTOCOL/CSV_UNIQUE/AGENT_OPCODES_ENUM | the login burst writes its Shu list and status with logical 850 (LoginTrafficManager.cs:179,181), which left untranslated on wire 850, the number the CSV calls eServer_TALESKNIGHT_REINFORCE_UNIT_REQ (csv/trgame_unpacked_opcode.csv:844); the shipped walk keeps TX 850->1979 today
+F-cost-channel	C->S|1811->1979|map=yes	2	2	2026-11-13T10:22:44.382Z	2026-11-13T10:28:20.201Z	eServer_CHANNEL_INFO_REQ/eServer_CHANNEL_INFO_REQ/CSV_UNIQUE/AGENT_OPCODES_ENUM | the live channel-info pair the 14.6 diagnosis measured as the cost of demanding Shu. eServer_CHANNEL_INFO_REQ is declared 1811->1811 in the shipped table now, so these rows are pre-14.7 history rather than a standing casualty
+F-cost-answer	S->C|693->2055|map=yes	8	8	2026-11-13T10:22:44.383Z	2026-11-17T05:56:33.978Z	eServer_CHANNEL_INFO_ACK/eServer_CHANNEL_INFO_ACK/CSV_UNIQUE/AGENT_OPCODES_ENUM | what the server answers a Shu request with; the same tuple also carries genuine channel-info answers, so this is an upper bound on the misdispatch replies
+F-note	eShuProtocol values declared more than once	2	-	-	-	3=GET_ITEM_INFO_BY_STR_REQ/BUY_ITEM_ACK 20=EXPLORE_REWARD_REQ/LEVEL_UP_ACK | an incoming frame carrying one of these numbers cannot be classified by value alone
+F-inner-RX	C->S raw=1979 inner=22	15	2	2026-11-16T16:31:03.765Z	2026-11-17T05:50:22.326Z	eShuProtocol value 22 = ? | lengths=11 | writer(s): no shipped Packet.Send class writes this value | the inner switch at ClientConnection.cs:1010-1053 arms 1,3,5,9,10,11,12,13,14,15,16,19,20; it has a default arm, so an unarmed inner is logged and answered with nothing
+F-inner-RX	C->S raw=1979 inner=12	12	1	2026-11-17T18:44:09.367Z	2026-11-17T18:48:37.748Z	eShuProtocol value 12 = CHANGE_CURRENT_SHU_REQ | lengths=19 | writer(s): Shu_ChangeCurrentShu.cs:11 | the inner switch at ClientConnection.cs:1010-1053 arms 1,3,5,9,10,11,12,13,14,15,16,19,20; it has a default arm, so an unarmed inner is logged and answered with nothing
+F-inner-RX	C->S raw=1979 inner=15	11	1	2026-11-17T18:43:50.190Z	2026-11-17T18:49:36.306Z	eShuProtocol value 15 = EXPLORE_CHECK_REQ | lengths=12 | writer(s): Shu_ExploreCheck.cs:12 | the inner switch at ClientConnection.cs:1010-1053 arms 1,3,5,9,10,11,12,13,14,15,16,19,20; it has a default arm, so an unarmed inner is logged and answered with nothing
+F-inner-RX	C->S raw=1979 inner=23	11	1	2026-11-16T20:23:44.714Z	2026-11-17T05:50:25.126Z	eShuProtocol value 23 = ? | lengths=12 | writer(s): no shipped Packet.Send class writes this value | the inner switch at ClientConnection.cs:1010-1053 arms 1,3,5,9,10,11,12,13,14,15,16,19,20; it has a default arm, so an unarmed inner is logged and answered with nothing
+F-inner-RX	C->S raw=1979 inner=11	6	1	2026-11-17T18:44:03.368Z	2026-11-17T18:49:17.709Z	eShuProtocol value 11 = CHANGE_AVATAR_INFO_REQ | lengths=69 | writer(s): Shu_ChangeAvatarInfo.cs:12 | the inner switch at ClientConnection.cs:1010-1053 arms 1,3,5,9,10,11,12,13,14,15,16,19,20; it has a default arm, so an unarmed inner is logged and answered with nothing
+F-inner-RX	C->S raw=1979 inner=5	3	2	2026-11-16T19:43:04.232Z	2026-11-17T18:43:50.182Z	eShuProtocol value 5 = GET_USER_ITEM_INFO_REQ | lengths=15 | writer(s): Shu_GetUserItemInfo.cs:12 | the inner switch at ClientConnection.cs:1010-1053 arms 1,3,5,9,10,11,12,13,14,15,16,19,20; it has a default arm, so an unarmed inner is logged and answered with nothing
+F-inner-RX	C->S raw=1979 inner=1	2	1	2026-11-17T18:48:37.106Z	2026-11-17T18:49:32.535Z	eShuProtocol value 1 = HATCH_REQ | lengths=51 | writer(s): Shu_HatchOK.cs:13 | the inner switch at ClientConnection.cs:1010-1053 arms 1,3,5,9,10,11,12,13,14,15,16,19,20; it has a default arm, so an unarmed inner is logged and answered with nothing
+F-inner-RX	C->S raw=1979 inner=13	1	1	2026-11-17T18:48:52.624Z	2026-11-17T18:48:52.624Z	eShuProtocol value 13 = USE_ITEM_REQ | lengths=35 | writer(s): Shu_UseItem.cs:12, Shu_UseItemFail.cs:10 | the inner switch at ClientConnection.cs:1010-1053 arms 1,3,5,9,10,11,12,13,14,15,16,19,20; it has a default arm, so an unarmed inner is logged and answered with nothing
+F-answer	reply that follows a captured Shu request	61	-	-	-	1x raw=1979 eServer_SHU_PROTOCOL len=108 +41ms; 2x raw=1979 eServer_SHU_PROTOCOL len=155 +10ms; 1x raw=1979 eServer_SHU_PROTOCOL len=120 +16ms; 3x raw=1979 eServer_SHU_PROTOCOL len=155 +7ms; 1x raw=1979 eServer_SHU_PROTOCOL len=580 +30ms; 1x raw=1979 eServer_SHU_PROTOCOL len=243 +37ms; 2x raw=1979 eServer_SHU_PROTOCOL len=155 +9ms; 1x raw=1979 eServer_SHU_PROTOCOL len=26 +48ms; 1x raw=1979 eServer_SHU_PROTOCOL len=120 +23ms; 1x raw=1979 eServer_SHU_PROTOCOL len=869 +8ms; 1x raw=1979 eServer_SHU_PROTOCOL len=243 +22ms; 1x raw=1979 eServer_SHU_PROTOCOL len=1074 +7ms; 1x raw=1979 eServer_SHU_PROTOCOL len=494 +11ms; 26x no S->C frame at all in the following 1 s; 1x raw=1979 eServer_SHU_PROTOCOL len=494 +8ms; 1x raw=1979 eServer_SHU_PROTOCOL len=354 +6ms; 1x raw=1979 eServer_SHU_PROTOCOL len=440 +15ms; 1x raw=1979 eServer_SHU_PROTOCOL len=96 +33ms; 3x raw=1979 eServer_SHU_PROTOCOL len=468 +7ms; 1x raw=1979 eServer_SHU_PROTOCOL len=34 +17ms; 1x raw=1979 eServer_SHU_PROTOCOL len=468 +6ms; 1x raw=1979 eServer_SHU_PROTOCOL len=96 +17ms; 1x raw=1979 eServer_SHU_PROTOCOL len=108 +12ms; 2x raw=1979 eServer_SHU_PROTOCOL len=155 +8ms; 1x raw=1979 eServer_SHU_PROTOCOL len=155 +13ms; 1x raw=1979 eServer_SHU_PROTOCOL len=496 +8ms; 2x raw=1979 eServer_SHU_PROTOCOL len=496 +6ms; 1x raw=1979 eServer_SHU_PROTOCOL len=34 +11ms | the wire a Shu reply is judged on is the one the shipped walk keeps for logical 850 (1979): 27 distinct / 35 of 61 requests answered on it, 26 with no S->C frame within 1 s  -  a Shu serializer did answer a Shu request in this corpus
+F-data-proc	usp_shu_getUserCharacterItemList	1	-	-	-	def line=51917
+F-data-proc	usp_shu_getUserStatusInfo	1	-	-	-	def line=52075
+F-data-proc	usp_shu_changeCurrentShu	1	-	-	-	def line=51373
+F-data-proc	usp_shu_exploreCheck	1	-	-	-	def line=51627
+F-data-proc	usp_shu_hatch	1	-	-	-	def line=52219
+F-data-proc	usp_shu_managerAction	1	-	-	-	def line=52353
+F-data-proc	usp_shu_useItem	1	-	-	-	def line=52450
+F-data-proc	usp_shu_checkSatiety	1	-	-	-	def line=51537
+F-data-table	usershuinfo	1	0	-	-	schema line=12908 | per-account state, so zero seeded rows is the expected shape
+F-data-table	usershuiteminfo	1	0	-	-	schema line=12924 | per-account state, so zero seeded rows is the expected shape
+F-data-table	usershuavatarinfo	1	0	-	-	schema line=12856 | per-account state, so zero seeded rows is the expected shape
+F-data-table	usershucharacterinfo	1	0	-	-	schema line=12872 | per-account state, so zero seeded rows is the expected shape
+F-data-table	usershustatus	1	0	-	-	schema line=12944 | per-account state, so zero seeded rows is the expected shape
+F-data-table	usershuexploreinfo	1	0	-	-	schema line=12892 | per-account state, so zero seeded rows is the expected shape
+F-data-table	essenshuiteminfo	1	1	-	-	schema line=6185 | static reference data
+F-data-table	essenshuegginfo	1	1	-	-	schema line=6153 | static reference data
+F-data-table	essenshuexploremapinfo	1	1	-	-	schema line=6167 | static reference data
+F-data-table	essenshustatusinfo	1	1	-	-	schema line=6248 | static reference data
+F-data-setting	shuSystemStatusCheckPeriod	1	-	-	-	seeded value=60 minutes | usp_shu_changeCurrentShu line=51415, usp_shu_checkFriendship line=51469, usp_shu_checkSatiety line=51545, seeded in the tblserversettinginfo INSERT | the three reads are what turns fdEquipMinute into a next-check time
+F-surface	eServer_CHANNEL_INFO_REQ	3	3	-	-	3 file(s) under AgentServer name this identifier 3 time(s)
+F-surface	eServer_SHU_PROTOCOL	21	21	-	-	21 file(s) under AgentServer name this identifier 21 time(s)
+F-surface	Shu_CheckSatiety	1	1	-	-	1 file(s) under AgentServer name this identifier 1 time(s) | declared and never called, so usp_shu_checkSatiety is unreachable from the shipped agent
+F-option2	renumber to the derived free number and seed both Shu pairs	471	472	-	-	candidate logical=1961 (free in Opcodes.cs, in the manifest and as a CSV wire number; first CSV-held number skipped was 1900) | RX kept 470->471, TX kept 471->472 | shipped pairs no longer kept: RX=none, TX=none | newly kept: RX=eServer_CHANNEL_INFO_REQ(1811->1961), TX=eServer_CHANNEL_INFO_REQ(1961->1811) | Shu: RX 1979->850, TX 850->1979 | channel-info: RX 1811->1961 (want 1961), TX 1961->1811 (want 1811) | (the TX pair keyed 1979 did not vanish, it is the renumbered channel-info row: 1961->1811) | MEASURED IN THE WALK MIRROR ONLY: no shipped file was changed, nothing was activated, and this row is not an approval
+F-option2	control: renumber to a number the shipped TX table already keeps	471	471	-	-	candidate logical=815 (deliberately taken from the shipped TX table) | RX kept 470->471, TX kept 471->471 | shipped pairs no longer kept: RX=none, TX=none | newly kept: RX=eServer_CHANNEL_INFO_REQ(1811->815), TX=none | Shu: RX 1979->850, TX 850->1979 | channel-info: RX 1811->815 (want 815), TX 815->377 (want 1811) | MEASURED IN THE WALK MIRROR ONLY: no shipped file was changed, nothing was activated, and this row is not an approval
+F-option2	control: same free number, Shu pairs NOT seeded by this instrument	471	472	-	-	candidate logical=1961 (free in Opcodes.cs, in the manifest and as a CSV wire number; first CSV-held number skipped was 1900) | RX kept 470->471, TX kept 471->472 | shipped pairs no longer kept: RX=none, TX=none | newly kept: RX=eServer_CHANNEL_INFO_REQ(1811->1961), TX=eServer_CHANNEL_INFO_REQ(1961->1811) | Shu: RX 1979->850, TX 850->1979 | channel-info: RX 1811->1961 (want 1961), TX 1961->1811 (want 1811) | (the TX pair keyed 1979 did not vanish, it is the renumbered channel-info row: 1961->1811) | MEASURED IN THE WALK MIRROR ONLY: no shipped file was changed, nothing was activated, and this row is not an approval
+F-option2-verdict	does freeing 1979 need a new demand at all	471	472	-	-	the manifest already carries both eServer_SHU_PROTOCOL rows (RX 1979->850, TX 850->1979), they are only excluded by the chain guard; with the renumber and no seeded demand the walk keeps RX 1979->850 and TX 850->1979 and the channel-info row keeps working as 1811->1961 / 1961->1811 | so the blocker is the agent-side logical 1979, not a missing mapping | MEASURED IN THE WALK MIRROR ONLY and NOT APPLIED: changing Opcodes.cs:436 is a production edit that needs the owner's approval first
+# populations	RX kept=470 excluded=164	TX kept=471 excluded=162	manifest=735	demandedRx=4	demandedTx=10

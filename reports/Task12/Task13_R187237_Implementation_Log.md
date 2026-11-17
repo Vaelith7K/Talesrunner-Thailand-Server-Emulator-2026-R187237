@@ -1754,3 +1754,169 @@ production/test/report/evidence candidates found no account markers, private key
 corpus-refresh task must preserve the pinned historical artifacts. `LIVE-1`, `SHOP-LIMIT-1/2`, `DB-1`, `SHU-1`,
 `ATT-1/2`, `REDACT-1`, and `INI-1` retain their owner/data gates. Events does not begin while those required
 system prerequisites remain unresolved or untested.
+
+## Task 14.7 — Shu recovery implementation, the 1811 re-anchor, and runtime measurement (2026-11-16–18)
+
+**Objective and governing instruction.** The owner asked for implementation, not another source audit:
+"ไม่ใช่เพียงตรวจสอบ Source หรือจัดทำรายงาน แต่ต้องพยายามหาวิธีแก้ไขและ Implement ให้ครบทุกส่วนที่มีหลักฐานรองรับ".
+Every inherited 14.6 number was re-measured against the current register and dump before use, and no option was
+chosen because it made a resolver count look better. Task 14.5 Events remains **NOT STARTED — BLOCKED**.
+**Commit state.** This entry's production and instrument files are delivered by **`f928261`** (the Task 14.7/14.8
+production-and-tools commit, whose parent is `3e50f1c`); its reports and new evidence are delivered by the reports
+commit that follows it. Nothing was pushed, and no earlier commit was amended.
+
+**Production change 1 — the collision, resolved by re-anchoring rather than by demanding.** The client assigns
+**1811** to CHANNEL_INFO_REQ ([csv/trgame_unpacked_opcode.csv:1800](file:///D:/TRTH_SERVER_20261028-main/csv/trgame_unpacked_opcode.csv#L1800))
+and **1979** to SHU_PROTOCOL (csv:1965). It was the *agent-side* Channel Info logical 1979 that made the two paths
+collide, so that row was re-anchored to its native number:
+[R187237OpcodeTable.cs:608](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs#L608)
+is now `Entry("eServer_CHANNEL_INFO_REQ", 1811, 1811)` — an identity, which the walk skips — and that frees RX key
+1979 for the existing Shu row `(1979, 850)` at
+[R187237OpcodeTable.cs:656](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs#L656).
+Constants moved with it in [Opcodes.cs:435-436](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs#L435)
+and the matching RoomServer enum copy. The shipped walk now keeps `RX 1979→850` and `TX 850→1979`: **RX 470 kept /
+164 excluded, TX 470 kept / 163 excluded**. Four rival choices were compiled and compared, not argued — legacy 1979
+(reproduces both refusals), a free internal 1961 (same reachability, 471/471, but an unnecessary alias), collision
+control 815 (loses Channel Info TX), and demand-and-evict (displaces a live pair). **The 471/471 route was rejected
+because it privileges the count over the actual paths**, which is the owner's standing prohibition. No Shu demand
+was seeded, no guard bypassed. **Authorization is untouched**: `ARMED_APPROVED` remains RX 5 / TX 3 / permitted 8,
+gates on/on; broad demands remain RX 3 / TX 7; Shu is reachable only while the existing broad-table and direction
+gates enable it.
+
+**Production change 2 — fake-success and fake-selection sites repaired where evidence fixed the truth.** Nine
+production files changed: character blocks no longer depend on a non-empty item list and the serializer no longer
+rewrites a character to state 1; the stored name goes through the existing CP874 length-prefixed writer
+([ShuWire.cs](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Packet.Send/ShuWire.cs)); zero statuses
+stay zero instead of a fabricated `{240,100,1000}`; MP uses a non-negative clamp shared by
+[ShuSystemHandle.cs](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Packet/ShuSystemHandle.cs),
+[LoginUserInfo.cs](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Packet.Send/LoginUserInfo.cs) and
+[LoginTrafficManager.cs](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Holders/LoginTrafficManager.cs)
+rather than a 20 ceiling the shipped SQL position 2002 never supported; list-triggered and forced-selection UPDATEs
+and the fallback-to-first-owned selection are gone; hatch grants no success-shaped reply after an absent character
+row and recreates no egg; the empty manager-action and exception-path avatar stubs are gone; status arrays index by
+`statusType` not reader order
+([UserShuInfo.cs](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Structuring.Shu/UserShuInfo.cs));
+descriptor and hatch pair counts are bounded by remaining bytes. Measure of the write removal: `git show HEAD` on
+`ShuSystemHandle.cs` has **3** UPDATE statements, the working file **0**, and `412799` goes from 2 occurrences to 0.
+
+**Production change 3 — one defect the live data proved.** The Shu nested switch had no `default:` arm, so an
+unarmed inner number was read, rewound and dropped silently — which is why the server log showed nothing while the
+client waited. A `default:` arm now logs the inner number, remaining byte count, redacted account and buffer length
+and **constructs no reply** ([ClientConnection.cs:1051-1053](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Network.Connection/ClientConnection.cs#L1051));
+the house precedent is the farm and guild nested switches. Deleting that arm from a scratch copy fails the suite
+(exit 5), so the new checks are proven to bite.
+
+**Runtime measurement on the owner's 11-16/11-17 sessions.** The register is now **6,617 rows / 44 connections**
+(sha256 prefix `7d01cd4be531`) over **25,402 retained dump frames**, of which only 10 connections keep bodies.
+`C->S 1979→850 map=yes` and `S->C 1979→850 map=yes` are each recorded on **9 connections**, 09:47:16Z → 19:43:04Z —
+the level 14.6 never reached, and now the routing's verdict. Against the same corpus **37 of 49** captured Shu
+requests are followed by no S->C frame on that wire within one second (12 are). Channel Info is not collateral:
+`S->C 693→2055 map=yes` survives with **8 rows corpus-wide, 3 of them after the change**. The wardrobe reply demand
+is likewise observed — `TX 1408→716` on **5 connections**, all of them the demand's own answer. **Inner 22 and 23
+cannot be named** (24 frames / 4 connections at 11 bytes; 13 / 3 at 12 bytes): `eShuProtocol.cs` declares 1..20,
+neither CSV carries a Shu sub-opcode table, the 44 MB reference dump has no Shu inner above 20, and no packet class
+writes 22 or 23. They are left UNKNOWN. **Shu's routing is closed; Shu is not** — criteria 1–11 still carry a
+`LIVE UNKNOWN`, `SOURCE-ONLY` or `NOT SATISFIED` verdict, and criterion 11 fails because the DB side is untouched:
+[Task14_7_Shu_Database_Proposal.md](file:///D:/TRTH_SERVER_20261028-main/reports/Task14/Task14_7_Shu_Database_Proposal.md)
+carries **P1–P10, NOT EXECUTED — awaiting Owner Approval**, headed by `buyItem` ignoring
+`usp_subtractByType`'s insufficient-funds return before `giveItem`. No DB connection was opened and no statement
+executed.
+
+**Reassessed sibling tracks.** Shop: the census re-rendered to **77 paired request/ACK exchanges over 43 sell
+numbers — 63 with no failure code, 9 refused reason 37, 5 reason 4**; enforcement runs and the missing live monthly
+limit rows stay `SHOP-LIMIT-1`. Wardrobe persistence stays `DB-1`. Farm: the measured collision refusal is
+unchanged — 14.7 moved keys 1979 and 1811, neither of which is 1192, 1614 or 1122 — and 34 of the 44 connections
+still translate today's pairs; the client's two park numbers have no server-side counterpart. Daily: shipped to the
+limit the data allows, `ATT-1`/`ATT-2` still owner-supplied.
+
+**Tests, sweep and build.** New suite [tools/run_task14_7_acceptance.js](file:///D:/TRTH_SERVER_20261028-main/tools/run_task14_7_acceptance.js)
+plus a `.sh` runner so it joins the sweep glob instead of being disclosed in prose: **252 stage checks** — five
+scenarios × 30 routing checks, extracted dispatch 29, data truth 23, fabrication/source gates 37, census instrument
+13 — exit 0. Delivery sweep finished 2026-11-18 **00:26 Thailand**, **43 runner verdicts: 38 PASS / 3 FAIL /
+2 SKIPPED** (the three reds are historical guards that refuse to re-pin dormant/armed-state records; one skipped is
+`run_increment22_mutation_controls.sh`, **SKIPPED at the owner's standing instruction, never re-run, never reported
+PASS**; the other is the sweep's self-recursion guard). Pins were re-derived to current source, never widened: the
+two corpus-guard failures from 14.6 are green after generator-based current-corpus regeneration, and the committed
+158-row 14.6 census is preserved unmodified — the post-14.7 census is a **new** file. Release rebuilt 2026-11-17
+**22:54:26 Thailand**, exit 0, 0 errors / 123 legacy warnings, AgentServer **1,680,896** bytes
+([transcript](file:///C:/Users/PC/AppData/Local/Temp/release_rebuild_147b.log)); `tasklist` shows no server process,
+so **the 22:54 binaries have never been booted** and the runtime facts above are observations of the 15:08:55 set.
+An earlier 22:10 attempt failed with four MSB3822 resource errors on RoomServer.csproj and is reported, not hidden.
+No commit, push, production database write or client automation was performed, and no old report or evidence file was
+edited to obtain green.
+
+**Next executable increment.** `SHU-DB` (the P1–P10 approval, with migration order and rollback),
+`SHU-INNER-22-23` (one reference-client capture or the client's own enum — not a guess), the owner's first boot of
+the 22:54 binaries, and `CAPTURE-1` (#201) can proceed independently, but clearing one does not open 14.5: all
+required prerequisites must be resolved **and** tested.
+
+## Task 14.8 — the Inventory / Item / Equipment / Avatar checkpoint: four answer routes, four measured refusals, one new defect (2026-11-18)
+
+**Objective and governing instruction.** The Owner's 2026-11-18 directive reorganized the priorities and told the
+team to keep developing: "Create the register and proceed with actual development of the next eligible system",
+and "Do not mark any system complete based only on source inspection or a successful build." PART 1 is
+[`Deferred_Work_Register.md`](file:///D:/TRTH_SERVER_20261028-main/reports/Development_Priority/Deferred_Work_Register.md)
+(DW-001…DW-024, statuses only `DEFERRED / SKIPPED / PERMANENTLY EXCLUDED / BLOCKED / COMPLETED`, entries never
+deleted) and [`Development_Priority_Roadmap.md`](file:///D:/TRTH_SERVER_20261028-main/reports/Development_Priority/Development_Priority_Roadmap.md);
+PART 2 put the active system at step 2, Inventory / Item / Equipment / Avatar, because it had never passed an
+Owner Checkpoint (Shop is step 4 and Shu step 3, deferred). Shu was deferred, **not deleted**: its 14.7 behavior is untouched by this increment, and the
+Shop intermittent-purchase report stays DW-009 for step 4 rather than being guessed at here.
+
+**Production change — commit `f928261`, one file.** `DemandedRxPairs` gains `1648 → 351`
+([BroadTestMappingSet.cs:115](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Structuring.Opcode/BroadTestMappingSet.cs#L115))
+and `DemandedTxPairs` gains `676 → 1685`
+([:212](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Structuring.Opcode/BroadTestMappingSet.cs#L212)),
+`221 → 737` ([:229](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Structuring.Opcode/BroadTestMappingSet.cs#L229))
+and `140 → 1332` ([:245](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Structuring.Opcode/BroadTestMappingSet.cs#L245)).
+Each is an existing manifest pair that the shipped walk had been *excluding*, taken the way 14.1/14.2/14.6 took
+theirs: the register shows the answer leaving on a number this client names for another system (cube-open as
+`eServer_RESET_NOTIFY` on 676, bookmark as a Room eat-item on 221 across **35** connections, EXP as a TalesKnight
+unit on 140 across **35**, and the trade request arriving as `STORAGE_GIFT_ITEM_ACK` on 7 connections), and the
+rival it evicts has **0** observations on the side that would let it fire. Nothing else moved: no handler, no
+serializer, no packet layout, no opcode constant, no stored procedure, no table, no row, no reward, and the
+Owner's authorization record is still exactly **RX 5 / TX 3 / permitted 8** with `approved RX/TX displaced by
+broad = 0` measured out of the built binary by `tools/post_build_gate_probe.ps1`. The walk's populations after the
+four: `RX kept=470 excluded=164 (dupKey=8 chain=164) demanded-seeded=4`, `TX kept=471 excluded=162 (dupKey=13
+chain=162) demanded-seeded=10` — TX keeps one more pair than it drops, because three of its rivals were already
+chain-vetoed shapes rather than live keeps.
+
+**What was refused, and refused by measurement.** `DW-019` warehouse list: the client's own wire is 2040, but
+`TX 993 → 2040` evicts `TX 200 → 993`, a notify pair with a live mapped observation — replayed, not argued.
+`DW-020` durability: `C->S 166` is traffic on **35** connections and has **no** manifest row, no `eServer` value
+and no handler, so there is nothing to demand. `DW-021` `USE_ITEM_EX` / `STORAGE_USER_INFO` name no opcode here
+and have 0 rows ever. `F6` item move / sort / expand closes as **measured absence**. `DW-022` trade *completion* is
+routed but its write path runs through `usp_exchangeSystem_Exchange` with the database READ-ONLY. Each refusal is
+re-measured by step 0b of `tools/run_task14_8_acceptance.sh`, so a refusal cannot quietly become a claim.
+
+**One new defect, found by the sweep and not by the Owner.** increment-8 **T12** went red on
+`S->C|256 gained logical 256`: `eServer_STAT_SYSTEM_PAY_PAGE_RESULT_ACK` passes through untranslated onto the
+notice wire, and demanding its own wire (`TX 256 → 794`) evicts the **live** `TX 1035 → 256` `NOTICE_MSG_ACK`
+route (2 rows / 2 connections `map=yes`). It is Shop's scope, so it was registered as **DW-024** with its measured
+eviction cost rather than fixed here, and T12 gained a fourth, provably narrower attribution — a frame the shipped
+table cannot translate at all — instead of a relaxed expectation. `Tx.Resolve(256)=256` and `Tx.Resolve(1035)=256`
+are pinned in the case so the attribution dies if the underlying defect is ever repaired without re-arguing it.
+
+**Instrument repairs this increment owed.** Three runners compared censuses **byte-for-byte** against a register
+that is a live corpus, which is impossible while the Owner tests: `tools/check_census_reproduction.js` now compares
+them **as claims** (every row's kind / subject / note exact, measured counts append-only, a subject recorded at
+zero still zero). And two concurrent sweep instances wrote the same `${TEMP}/task14_1_final_sweep.log`, producing
+a contaminated 54/9/3 tally — the sweep is now run as one serial instance and the clean 39/3/2 was re-measured
+that way, with the suspect runners re-run individually.
+
+**Verification.** Sweep: **39 PASS / 3 FAIL / 2 SKIPPED** — the three FAILs are DW-016's historical corpus guards
+(`inc22` scratch dry-run, `inc24` scratch dry-run, `inc24` validation), disclosed and explained, not re-pinned or
+silenced; the two SKIPPED are `run_increment22_mutation_controls.sh` (never run, at the Owner's standing
+instruction) and the sweep's own recursion guard. This system's suites: 14.8 **71 checks**, 14.1 **72**, 14.2
+**117**, 14.3/4 **105**, 14.7 **252**, increment-8 regression **16/16**, all exit 0. Release rebuild 2026-11-18
+**03:29 Thailand** ([transcript](file:///C:/Users/PC/AppData/Local/Temp/build_148.log)), 0 `: error` / 123 `:
+warning`, `bin/AgentServer.exe` 1,680,896 B and `bin/RoomServer.exe` 764,928 B, `bin/settings.ini` untouched at
+2,654 B / 2026-11-14 22:26. **No server was started and these binaries have never run.** The register now measures
+**6,818 rows / 45 connections**, newest frame 2026-11-17T20:01:45.209Z — before the build — and the four new
+routes have **0 rows anywhere**: no `S->C` row on 1685, 737 or 1332, no `C->S` row with logical 351. So the
+evidence level is **4 (Release build) + Resolver-Verified + compile-proved routing**, and Level 5 is *not* claimed
+for these four pairs; the deliverable is §5 of the priority roadmap, the 10-item Owner Checkpoint, and a
+non-response is never read as `PASS` ("ห้ามตีความการไม่ตอบกลับว่าเป็น PASS").
+
+**Next executable increment.** The Owner's answer to the checkpoint (`PASS` / `BUG` / `WAIT` / `SKIP`) and the boot
+of the 03:29 binaries; then roadmap step 4 (Shop) with **DW-008**, **DW-009** and **DW-024** attached. Task 14.5
+Events stays NOT STARTED — BLOCKED behind `SHU-DB`, and `CAPTURE-1` (#201) still limits capture bodies to 256 bytes.
