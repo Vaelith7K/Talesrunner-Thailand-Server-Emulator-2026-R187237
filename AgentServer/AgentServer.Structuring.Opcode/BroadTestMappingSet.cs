@@ -15,11 +15,12 @@ namespace AgentServer.Structuring.Opcode
 	///
 	/// The set is NOT the whole manifest, and the reason is the resolvers' own chain guard: a map whose
 	/// output is also one of its inputs makes OpcodeRxResolver / OpcodeTxResolver throw at connection
-	/// construction, which would stop every client from connecting at all. Of the 634 non-identity
-	/// manifest rows, 336 share a number with another row in the direction being built, so no walk can
-	/// keep them all under that guard; keeping every pair it can while never letting an input or an
-	/// output collide with what is already kept yields 470 pairs per direction and excludes 165 RX /
-	/// 164 TX. A skipped pair keeps exactly the behaviour it has today (it passes through untranslated),
+	/// construction, which would stop every client from connecting at all. Of the 633 non-identity rows of
+	/// the 735-row manifest, many share a number with another row in the direction being built, so no walk
+	/// can keep them all under that guard; keeping every pair it can while never letting an input or an
+	/// output collide with what is already kept yields 470 kept RX pairs and 471 kept TX pairs and excludes
+	/// 164 RX / 162 TX manifest rows (tools/explain_broad_mapping_walk.js, re-measured 2026-11-18T05:14+07).
+	/// A skipped pair keeps exactly the behaviour it has today (it passes through untranslated),
 	/// except where DemandedRxPairs / DemandedTxPairs below took the number first — see their comments
 	/// for the capture that decided each one and the rival it displaced.
 	///
@@ -243,6 +244,37 @@ namespace AgentServer.Structuring.Opcode
 			// The chain guard accepts only one of the two because 140 is already an emitted number, so this
 			// demand trades a mapping that has produced 0 observations for one that fixes 35.
 			new KeyValuePair<ushort, ushort>(140, 1332),
+
+			// Task 14.8 (BUG-1 storage-list answer): the request side already works — the walk keeps
+			// RX 869 -> 988 (eServer_STORAGE_ITEM_LIST_REQ), so MyRoomHandle.Handle_GetStorageItemList
+			// (MyRoomHandle.cs:1224) runs for both warehouse kinds and ShopHandle's two loaders produce rows,
+			// and the two answer packets write Opcodes.eServer_STORAGE_ITEM_LIST_ACK, whose shipped value is the
+			// legacy 993 (Opcodes.cs:447, Myroom_GetStorageKeepingList.cs:12 and Myroom_GetStorageGiftList.cs:12).
+			// Measured over the retained corpus (7,017 register rows / 46 connections / 5 dump files, read
+			// 2026-11-18T05:05+07): S->C raw 993 logical 993 mapping_applied=no has 36 register rows and they sit
+			// in all 36 of the 46 connections that ever sent the request (first seen
+			// 2026-11-13T09:00:07.207Z, last 2026-11-17T21:20:56.343Z) and 13,222 dump frames, while wire 2040 —
+			// the number the R187237 client calls eServer_STORAGE_ITEM_LIST_ACK ((2040, 993) at
+			// R187237OpcodeTable.cs:672; csv/trgame_unpacked_opcode.csv:2025, b4 b4 b4) — has 0 rows in either
+			// direction and 0 frames. The CSV names the wire actually used, 993, eServer_FREE_PASS_INSPIRE_NOTIFY,
+			// so every storage read is handed to the client under a free-pass notify. The Owner's live boot
+			// shows the consequence: connection 34e75466-000001 asked 13,115 times in 6 min 38 s
+			// (2026-11-17T21:20:56.322Z -> 21:27:34.217Z) and every answer went unread, which is the "กดเก็บแล้ว
+			// ไอเทมหาย ไม่เข้า Storage" half of BUG-1 — the stored rows were there all along (the same frames
+			// carry count 1, 2, 3 and 4 as items were stored, and the 4 rows are still in
+			// UserStorageKeepingItem). The manifest could not keep this pair on its own: logical 993 is the
+			// emitted number of the kept pair TX 200 -> 993, so the chain guard dropped the row.
+			// Displaces TX 200 -> 993 (eServer_FREE_PASS_INSPIRE_NOTIFY, R187237OpcodeTable.cs:358). Unlike the
+			// other displaced rivals in this list that one IS live, but only once: 1 map=yes S->C register row
+			// in 7,017 (2026-11-15T05:39:46.234Z, connection c6666f68-000001, 14 bytes) and 0 frames in the
+			// retained dump; its only writer is ShopBuyFreePassUpdate.cs:15, sent only from ShopHandle.cs:149
+			// inside the ItemPosition 115/116 guard at ShopHandle.cs:147-151. Without the pair that notify
+			// reverts to leaving raw on wire 200, which is how it travelled in every boot before this demand.
+			// The trade is therefore 1 live observation against 36 live failures / 13,222 frames, and it is
+			// disclosed at the Owner checkpoint rather than buried. Walk cost measured with
+			// tools/explain_broad_mapping_walk.js --candidate "TX:993:2040": kept=471->471 excluded=162->162
+			// (dupKey 13 -> 14, chain 162 -> 162), 1 manifest row changes kept-state.
+			new KeyValuePair<ushort, ushort>(993, 2040),
 		}.AsReadOnly();
 
 		static BroadTestMappingSet()

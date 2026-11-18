@@ -98,6 +98,23 @@ namespace AgentServer.Packet
 				Client.SendAsync(new CubeItemAccept(eCUBE_ACCEPT_RESULT.eCUBE_ACCEPT_RESULT_STATE_ERROR, num, last));
 				return;
 			}
+			ITEM_OPEN_INFO selected = currentAccount.CubeProcess.result.items_open.FirstOrDefault((ITEM_OPEN_INFO f) => f.index == itemindex);
+			if (num2 == 0 && selected.count != 1)
+			{
+				// Task 14.8 BUG-1: storing is the accept1 = 0 branch of usp_itemcube_accept, and that branch
+				// SIGNALs 'Invalid count' for anything but exactly one item (starter SQL:38419-38423) after
+				// already deleting the cube row at starter SQL:38412, with no transaction around the two. Asking
+				// the procedure is therefore not free: the item is gone from the cube and never reaches
+				// UserStorageKeepingItem, which is the "กดเก็บแล้วไอเทมหาย" loss with no storage row to show for it.
+				// Refusing here answers the same eCUBE_ACCEPT_RESULT_DB_ERROR the caller would have got from the
+				// MySqlException, and leaves the cube row intact for a later accept. No live instance in the
+				// retained corpus (0 usp_itemcube_accept errors in the 14 retained Error logs, read
+				// 2026-11-18T05:14+07); this is the SP's own text, and it can only change an attempt that
+				// provably already failed.
+				Client.SendAsync(new CubeItemAccept(eCUBE_ACCEPT_RESULT.eCUBE_ACCEPT_RESULT_DB_ERROR, num, last));
+				Log.Error("Cube store refused: index {0} carries count {1}, usp_itemcube_accept stores one item at a time.", itemindex, selected.count);
+				return;
+			}
 			itemcube_accept(currentAccount, num, itemindex, num2);
 			if (currentAccount.CubeProcess.acception_result == eCUBE_ACCEPT_RESULT.eCUBE_ACCEPT_RESULT_OK)
 			{

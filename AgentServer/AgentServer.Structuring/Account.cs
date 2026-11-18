@@ -188,8 +188,6 @@ namespace AgentServer.Structuring
 
 		public bool isDisconnected { get; set; }
 
-		public bool ChangedTalesBook { get; set; }
-
 		public bool TRNeedUpdateFromDB { get; set; }
 
 		public bool EXPNeedUpdateFromDB { get; set; }

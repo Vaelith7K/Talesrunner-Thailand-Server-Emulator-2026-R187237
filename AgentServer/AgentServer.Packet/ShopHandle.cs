@@ -948,13 +948,19 @@ namespace AgentServer.Packet
 				using MySqlDataReader mySqlDataReader = mySqlCommand.ExecuteReader();
 				while (mySqlDataReader.Read())
 				{
+					// Task 14.8 BUG-1: usp_storage_getGiftList (starter SQL:53289-53295) IFNULLs only fdMemo, while
+					// the table (starter SQL:13047-13052) leaves fdItemNum, fdDateTime and fdSendNickname NULL-able,
+					// and one unguarded typed read used to throw and drop every gift the account has. Measured
+					// 2026-11-18T05:02+07: the one live row (UserStorageGiftItem fdUniqueNum=1, fdUserNum=4,
+					// fdItemNum=22119) has fdDateTime NULL, and the boot paired 9,262 "Data is Null." errors with
+					// 9,262 type=1 storage reads and 9,262 count=0 answers.
 					UserStorageItemInfo item = new UserStorageItemInfo
 					{
 						uniqueNum = mySqlDataReader.GetInt64("uniqueNum"),
-						itemNum = mySqlDataReader.GetInt32("itemNum"),
-						dateTime = Utility.ConvertToTimestamp(mySqlDataReader.GetDateTime("dateTime")),
-						sendNickname = mySqlDataReader.GetString("sendNickname"),
-						memo = mySqlDataReader.GetString("memo")
+						itemNum = (mySqlDataReader.IsDBNull(mySqlDataReader.GetOrdinal("itemNum")) ? 0 : mySqlDataReader.GetInt32("itemNum")),
+						dateTime = (mySqlDataReader.IsDBNull(mySqlDataReader.GetOrdinal("dateTime")) ? 0 : Utility.ConvertToTimestamp(mySqlDataReader.GetDateTime("dateTime"))),
+						sendNickname = (mySqlDataReader.IsDBNull(mySqlDataReader.GetOrdinal("sendNickname")) ? string.Empty : mySqlDataReader.GetString("sendNickname")),
+						memo = (mySqlDataReader.IsDBNull(mySqlDataReader.GetOrdinal("memo")) ? string.Empty : mySqlDataReader.GetString("memo"))
 					};
 					GiftList.Add(item);
 				}
