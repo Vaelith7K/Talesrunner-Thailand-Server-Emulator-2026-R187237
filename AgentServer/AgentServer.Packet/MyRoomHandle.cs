@@ -1284,17 +1284,12 @@ namespace AgentServer.Packet
 		{
 			int num = reader.ReadLEInt32();
 			bool flag = reader.ReadBoolean();
-			// Task 14.8 BUG-2: this method used to swallow the first equip request for item 58018 of every
-			// session and answer nothing, because the branch it sets Account.ChangedTalesBook returned without
-			// calling anything. ChangedTalesBook is read nowhere in the tree (AgentServer.Structuring/Account.cs
-			// is its only other mention), so the branch had no effect except the suppression. The Owner's boot
-			// measured it: protocol_dump.tsv.1 connection 34e75466-000001 holds 7 C->S 118 equip requests for
-			// 58018 between 04:20:56.876 and 04:20:56.987 with 0 S->C 716 answers, and
-			// Error/20261118_041952_Agent.log holds 6 usp_item_On refusals for the same burst
-			// ('item on failed - invalid itemnum!!', 04:20:56.969-.989) — 7 requests minus 6 refusals is the
-			// swallowed one. Every other item in the same handler already reached ItemOnOff, so this only stops
-			// one item number from being treated differently, and the client now learns the state instead of
-			// re-asking.
+			// Task 14.8-B removed the inherited branch here that swallowed the first equip request for item 58018
+			// of every session behind Account.ChangedTalesBook, a flag the tree never reads: protocol_dump.tsv.2
+			// connection 34e75466-000001 holds 7 C->S 118 requests from 21:20:56.876Z while that boot's server log
+			// records 6 usp_item_On refusals, so one of them never reached the procedure. Task 14.8-C then found
+			// that answering a refusal is what stops this client from ever giving up - see ItemOnOff - so every item
+			// number now takes this one path, and an equip the database refuses sends nothing back.
 			ItemOnOff(Client.CurrentAccount, num, flag, last);
 		}
 
@@ -2122,22 +2117,12 @@ namespace AgentServer.Packet
 					User.Connection.SendAsync(new ITEM_ONOFF_ACK(itemnum, itemData.m_iOnOffType, itemData.m_iPosition, bOnOff, last));
 				}
 			}
-			else if (ShopItemTable.getItemDataFromItemDescNum(itemnum, out var refusedItemData) && !User.isInRoom(out _))
-			{
-				// Task 14.8 BUG-2: the two procedures answer a refusal by SIGNAL, and every SIGNAL in both of
-				// them sits before the first write (usp_item_On starter SQL:40500/40521/40526 vs its transaction
-				// at 40530; usp_item_Off starter SQL:40452/40460/40465 vs its UPDATE at 40469), so an exception
-				// here proves the equipped state is still what it was. Returning silence hides that fact from
-				// the only party that has to stop asking: the Owner's boot shows item 58018 refused 6 times in
-				// 20 ms (Error/20261118_041952_Agent.log, 'item on failed - invalid itemnum!!' — the account
-				// holds no row for 58018 in tblAvatarUser or tblAvatarUserCharacter, read 2026-11-18T05:09+07)
-				// with the client re-sending the request while its sequence byte doubled, and 0 S->C answers.
-				// The reply repeats the state the item is really in: !bOnOff, never the requested one, so the
-				// client can never be told a refusal was a success. The in-room half keeps today's behaviour
-				// because nothing in the retained corpus shows this client taking an ITEM_ONOFF_ACK while in a
-				// Room; that route needs a capture before it can be answered.
-				User.Connection.SendAsync(new ITEM_ONOFF_ACK(itemnum, refusedItemData.m_iOnOffType, refusedItemData.m_iPosition, !bOnOff, last));
-			}
+			// Task 14.8-C: a refusal sends nothing back, which is what the inherited source did and the only
+			// behaviour the Owner's own sessions measure as terminating. Answering it - the arm that stood here
+			// from 14.8-B - re-armed the client's equip retransmit: 23,481 C->S 118 requests against 23,481
+			// isOn=0 answers over four boots with no end, versus 7 requests and 0 answers that stopped in 111 ms.
+			// Echoing isOn = bOnOff would end it too, by telling the client an item the database refused is
+			// equipped, so the terminating fix here is the missing tblAvatarUser row: DW-028 and its proposal.
 			return flag;
 		}
 
