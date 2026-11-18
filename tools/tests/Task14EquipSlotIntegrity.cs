@@ -769,7 +769,7 @@ internal static class Task14EquipSlotIntegrity
 	private static void SectionD()
 	{
 		Console.WriteLine();
-		Console.WriteLine("D. what the shipped database does with the two stores (starter dump, read as text)");
+		Console.WriteLine("D. what the schema text does with the two stores (starter dump, read as text)");
 		string dump = Read(SqlDump);
 		string cosTable = Table(dump, "usercostumecharactersetting");
 		string avaTable = Table(dump, "tblavatarcharactersetting");
@@ -787,12 +787,22 @@ internal static class Task14EquipSlotIntegrity
 		Check("D3", cosProc.Contains("IF ROW_COUNT() <= 0 THEN") && cosProc.Contains("INSERT INTO UserCostumeCharacterSetting"),
 			"the costume procedure inserts when its UPDATE matched no row, and the table keys fdUserNum alone -- the row a costume"
 			+ " save writes is created or replaced, never added beside a row another character setting is using");
+		// D4 pins a state that Task 14.8-E changed on purpose. It was written against the schema as installed,
+		// where the costume store alone refused the 0 a client sends for an unequip; the repair removed that
+		// clause from the repository's starter text (tools/task14_8e_costume_zero_repair.js), so the assertion now
+		// pins the symmetry the repair creates, with every count measured here rather than remembered. The
+		// untouched shipped copy stays inside database/tr_game_db_starter_20261012.zip, which is what a database
+		// that has not had the proposal applied is still running.
 		int cosKeep = Regex.Matches(cosProc, "<> 65535 AND [A-Za-z]+ <> 0 THEN").Count;
 		int avaKeep = Regex.Matches(avaProc, "<> 65535 AND [A-Za-z]+ <> 0 THEN").Count;
-		Check("D4", cosKeep == 14 && avaKeep == 0,
-			"the two procedures read the same wire value differently: the costume store treats 0 as keep (" + cosKeep
-			+ " slots, so a zero can never clear a costume slot) while the avatar store treats 0 as a value to write (" + avaKeep
-			+ " keep-guards) -- an unequip clears an avatar slot and leaves a costume slot holding the item it was meant to drop");
+		int cosBare = Regex.Matches(cosProc, "ELSEIF [A-Za-z]+ <> 65535 THEN SET costume[A-Za-z]+ = [A-Za-z]+; END IF;").Count;
+		int avaBare = Regex.Matches(avaProc, "WHEN [A-Za-z]+ <> 65535 THEN [A-Za-z]+").Count;
+		Check("D4", cosKeep == 0 && avaKeep == 0 && cosBare == 14 && avaBare == 14,
+			"the two procedures treat the same wire value the same way: each writes its 14 bare part parameters whenever"
+			+ " they are not the 65535 keep marker (costume " + cosBare + ", avatar " + avaBare + ") and neither refuses a"
+			+ " 0 (" + cosKeep + " zero-guards left in the costume store, " + avaKeep + " in the avatar one). As installed"
+			+ " the costume store carried 14 of those guards and the avatar store none, which is why an unequip cleared an"
+			+ " avatar slot and left a costume slot holding the item it was meant to drop");
 		Check("D5", avaProc.Contains("WHEN transAcWrist > 20000 AND transExpansion < 30000 AND transAcWrist <> 65535 THEN transAcWrist"),
 			"the avatar procedure's fdACWrist branch bounds-checks transExpansion instead of transAcWrist -- a shipped copy/paste in"
 			+ " the avatar store that lets a wrist transform be written, or withheld, on a condition about a different slot");

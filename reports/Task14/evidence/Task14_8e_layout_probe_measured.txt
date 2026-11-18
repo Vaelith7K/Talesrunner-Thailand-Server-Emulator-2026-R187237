@@ -1,0 +1,60 @@
+# Task 14.8-E - the part-list tail of the Owner s own SaveCharSetting requests, scored against candidate decodings.
+# Frames: 94 rows C->S raw_opcode 1299 inner 11 from bin/Logs/Agent/protocol_dump.tsv*, read as text.
+# Geometry replayed from the handler: reader start 4, half 176 bytes (dye pad 130), avatar count field 369, costume count field 373.
+
+## the shipped decoder, over the same bytes
+costume_count_reads_as_int32_le_that_fits=3  does_not_fit=91
+distinct_le_shapes=19 167772160 x18, 318767104 x11, 33554432 x9, 134217728 x9, 419430400 x8, 16777216 x7, 184549376 x6, 50331648 x4, 150994944 x4, 301989888 x4, 0 x3, 201326592 x3, 100663296 x2, 83886080 x1, 218103808 x1, 268435456 x1, 285212672 x1, 369098752 x1, 402653184 x1
+avatar_count_int32_le=0   avatar_count_int32_be=0
+
+## stride of the repeating character-id byte inside the tail (measured per frame, no field named)
+strides_seen=8 x84, none x10
+frames_whose_id_byte_has_one_stride_of_8_over_the_whole_tail=51 of 94
+
+## candidate decodings scored on exact fit (count x width + filler == bytes after the count field)
+candidate	frames_exact_fit	frames	counts_seen	filler_zero_in_every_frame
+shipped_int32le_count_4byte_records	0	94		n/a
+int32le_count_8byte_records	0	94		n/a
+int32be_count_4byte_records	0	94		n/a
+int32be_count_8byte_records_no_filler	0	94		n/a
+int32be_count_8byte_records_4byte_filler	94	94	0x3 1x7 2x9 3x4 5x1 6x2 8x9 9x4 10x18 11x6 12x3 13x1 16x1 17x1 18x4 19x11 22x1 24x1 25x8	60/94
+int32be_count_8byte_records_8byte_filler	0	94		0/0
+
+## the only candidate that fits every frame: int32be_count_8byte_records_4byte_filler
+frames_scored=94/94  records=1017  id_byte_equals_the_frames_own_character=1017/1017
+slot_in_1..14=1017/1017  slots_outside=0
+record_item_equals_wear[slot]_of_the_real_half=294/1017  of_the_costume_half=2/1017  of_either=296/1017
+filler_not_zero=34/94
+
+## sample records (flag:char:slot:item:trail)
+  frame len=461 count=10 a=0 b=0 records flag:char:slot:item:trail = 1:10:2:2927:0  1:10:3:2046:1  0:10:4:3480:0  1:10:4:2010:0  1:10:5:2050:0  0:10:8:2436:0  1:10:8:5054:0  1:10:10:18073:0  1:10:11:1206:0  1:10:12:2211:64
+  frame len=397 count=2 a=0 b=0 records flag:char:slot:item:trail = 0:10:4:3480:1  0:10:8:5054:8
+  frame len=461 count=10 a=0 b=0 records flag:char:slot:item:trail = 1:10:2:2927:0  1:10:3:2046:1  0:10:4:3480:0  1:10:4:2010:0  1:10:5:2050:0  0:10:8:5054:0  1:10:8:5054:0  1:10:10:18073:0  1:10:11:1206:0  1:10:12:2211:2
+  frame len=397 count=2 a=0 b=0 records flag:char:slot:item:trail = 0:10:4:3480:1  0:10:8:5054:1
+  frame len=461 count=10 a=0 b=0 records flag:char:slot:item:trail = 1:10:2:2927:0  1:10:3:2046:1  0:10:4:3480:0  1:10:4:2010:0  1:10:5:2050:0  0:10:8:5054:0  1:10:8:5054:0  1:10:10:18073:0  1:10:11:1206:0  1:10:12:2211:64
+  frame len=397 count=2 a=0 b=0 records flag:char:slot:item:trail = 0:10:4:3480:1  0:10:8:5054:128
+  frame len=461 count=10 a=0 b=0 records flag:char:slot:item:trail = 1:10:2:2927:0  1:10:3:2046:1  0:10:4:3480:0  1:10:4:2010:0  1:10:5:2050:0  0:10:8:5054:0  1:10:8:5054:0  1:10:10:18073:0  1:10:11:1206:0  1:10:12:2211:32
+  frame len=461 count=10 a=0 b=0 records flag:char:slot:item:trail = 1:10:2:2927:0  1:10:3:2046:0  0:10:4:3480:0  1:10:4:2010:0  1:10:5:2050:1  0:10:8:5054:0  1:10:8:5054:0  1:10:10:18073:0  1:10:11:1206:0  1:10:12:2211:4
+
+## what the same frames hand the shipped 4-byte reader
+records_the_baseline_clamp_would_walk=2125  whose first Int16 is not a slot at all (greater than 14)=1406
+
+## agreement, restricted to the records whose slot the same frame asserts (wear slot not 65535 and not 0)
+records_whose_slot_the_frame_asserts=463  item_equals_that_slots_real_value=294  its_costume_value=2  either=296  neither=167
+record_item_appears_somewhere_in_the_same_frames_wear_arrays=296/1017  appears_nowhere=721
+
+## the 4 bytes between the count field and record 0 (their meaning is not established here)
+  nonzero len=381 count=0 filler_bytes=00 00 00 10 next8=
+  nonzero len=381 count=0 filler_bytes=00 00 00 80 next8=
+  nonzero len=469 count=11 filler_bytes=00 00 00 01 00 0a 00 02 next8=00 0a 00 02 00 76 0e 00
+  nonzero len=469 count=11 filler_bytes=00 00 00 01 00 0a 00 02 next8=00 0a 00 02 00 76 0e 00
+  nonzero len=469 count=11 filler_bytes=00 00 00 01 00 0a 00 02 next8=00 0a 00 02 00 76 0e 00
+  nonzero len=469 count=11 filler_bytes=00 00 00 01 00 0a 00 02 next8=00 0a 00 02 00 76 0e 00
+filler_as_int32_be=0 x60, 1 x32, 16 x1, 128 x1
+filler_as_int32_le=0 x60, 16777216 x32, 268435456 x1, -2147483648 x1
+
+## limits of this measurement
+- it names no field: +1 matched the frames own character in every record, +3 is a number in 1..14, +5..6
+  a 16-bit value; +0, +2, +4 and +7 and the 4-byte region before record 0 are unexplained.
+- the frame end fixes the total, so a decoding that fits is constrained, but a fitting decoding is not
+  yet proof of what the client meant; the Owner checkpoint has to confirm the behaviour on a live client.

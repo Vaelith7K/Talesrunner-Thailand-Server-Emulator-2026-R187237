@@ -1,0 +1,80 @@
+# Task 14.8-E — the two save procedures read out of two schema texts, run against the logged requests.
+# Texts:  pre  = database/tr_game_db_starter_20261012.zip entry, inflated and CRC-checked (the shipped install input)
+#         post = database/tr_game_db_starter_20261012/tr_game_db_starter_20261012.sql as it stands in the working tree.
+#         database/ is gitignored (.gitignore line 64), so Git holds no baseline for this text; the archive is
+#         the only untouched copy of what the running database was created from.
+# Read-only: no database was contacted, no statement executed, nothing in the repository changed by this tool.
+# Input:  bin/Logs/Agent/Warning/*_Agent.log as text — SaveCharSetting RAW is the wire as the handler parsed
+#         it, SaveCharSetting OK is the account memory after its merge, GET_AVATAR usp is a stored row the
+#         server read back through its own query at ItemHandle.cs:281-298.
+# Binding: origin is a copy of the wire (MyRoomHandle.cs:141), so for one part slot the bare parameter
+#         and the trans parameter arrive as the same logged number, except where the origin rewrite of
+#         ItemHandle.cs:161-165 could have reached that slot.
+
+8E-SPMODEL texts: pre=as_installed_pre_repair sha256=aec309aad702 bytes=109478322  |  post=working_tree_repaired sha256=c902991ea894 bytes=109478095
+8E-SPMODEL repair_state=APPLIED - the working tree text and the archived install input are different bytes
+8E-SPMODEL parsed_part_rules text=pre avatar=14 costume=14 (every part column: slot 0 of the wire array is the character, not a part)
+8E-SPMODEL parsed_part_rules text=post avatar=14 costume=14 (every part column: slot 0 of the wire array is the character, not a part)
+8E-SPMODEL slot_2_rules_as_written:
+  text=pre (as_installed_pre_repair)
+    avatar  fdtopBody  usp_myRoomSetCharacterSetting, schema line 44497
+      WHEN transTopBody > 20000 AND transTopBody < 30000 AND transTopBody <> 65535 THEN transTopBody
+      WHEN topbody <> 65535 THEN topbody
+      ELSE fdtopBody  (the row keeps itself)
+    costume fdTopBody  usp_myRoomSetCostumeCharacterSetting, schema line 44637
+      WHEN transTopBody > 20000 AND transTopBody < 30000 AND transTopBody <> 65535 THEN transTopBody
+      WHEN topbody <> 65535 AND topbody <> 0 THEN topbody
+      ELSE no SET runs, the local stays NULL and IFNULL(costumeTopBody, fdTopBody)  (the row keeps itself)
+  text=post (working_tree_repaired)
+    avatar  fdtopBody  usp_myRoomSetCharacterSetting, schema line 44497
+      WHEN transTopBody > 20000 AND transTopBody < 30000 AND transTopBody <> 65535 THEN transTopBody
+      WHEN topbody <> 65535 THEN topbody
+      ELSE fdtopBody  (the row keeps itself)
+    costume fdTopBody  usp_myRoomSetCostumeCharacterSetting, schema line 44637
+      WHEN transTopBody > 20000 AND transTopBody < 30000 AND transTopBody <> 65535 THEN transTopBody
+      WHEN topbody <> 65535 THEN topbody
+      ELSE no SET runs, the local stays NULL and IFNULL(costumeTopBody, fdTopBody)  (the row keeps itself)
+  the two texts differ by one clause per costume part column, and by nothing the parser can see:
+    avatar bare branch (both texts): topbody <> 65535
+    costume bare branch, pre :       topbody <> 65535 AND topbody <> 0
+    costume bare branch, post:       topbody <> 65535
+    the same comparison for the wire branch, the values written and the schema line is the
+    texts_differ_by_the_atom_only line below, which is a check and not a claim.
+
+8E-SPMODEL bare_branch_refuses_a_zero   text=pre   avatar=0/14   costume=14/14
+8E-SPMODEL wire_branch_requires_transform_band  text=pre   avatar=14/14   costume=14/14
+8E-SPMODEL bare_branch_refuses_a_zero   text=post   avatar=0/14   costume=0/14
+8E-SPMODEL wire_branch_requires_transform_band  text=post   avatar=14/14   costume=14/14
+# The costume column of each line is the difference between the two procedures, and it is not a one-column
+# accident: every one of the fourteen costume part columns refuses a 0 in its bare-parameter branch while
+# none of the fourteen avatar ones does. A 0 is what the wire carries for a slot the player took something
+# out of, so the two stores answer the same unequip in opposite ways for all fourteen parts, not for slot 2
+# only. A second line, if there is one, is the same census measured out of the repaired text.
+8E-SPMODEL texts_differ_by_the_atom_only=yes  costume_zero_atoms_in_pre=14  columns_checked=28  differences_beyond_the_atom=0  schema_lines_moved=0
+
+8E-SPMODEL merge_rule (MyRoomHandle.cs:227-249: memory := wire for every slot the wire did not keep):
+8E-SPMODEL merge_slots_predicted=231 agrees=231 differs=0 slots_sent_as_the_keep_marker=215
+
+8E-SPMODEL replay boots=29 paired_requests=223 requests_carrying_transform_pairs=184 row_reads=94
+
+8E-SPMODEL per_half:
+model	half	writes_modelled	writes_slot_unobservable	clears_handed_to_the_procedure	clears_the_procedure_stores	clears_the_procedure_refuses	clears_on_a_row_not_observed	row_reads_compared	agrees_with_the_row_read	differs	reads_that_handed_back_a_cleared_item
+as_installed_pre_repair	real(avatar)	223	0	32	32	0	0	70	70	0	0
+as_installed_pre_repair	cos(costume)	221	2	99	0	96	3	57	57	0	3
+working_tree_repaired	real(avatar)	223	0	32	32	0	0	70	70	0	0
+working_tree_repaired	cos(costume)	221	2	99	99	0	0	57	53	4	3
+
+8E-SPMODEL cleared_item_came_back_from_the_row (text=pre, i.e. the rule the running database has):
+boot	read_timestamp	user	half	row_character	slot_2_before_the_clear	what_the_read_returned	what_the_rule_predicted
+20261116_164623_Agent.log	2026-11-16 16:52:41	sagex092	cos(costume)	10	2927	2927	2927
+20261116_222409_Agent.log	2026-11-17 02:43:05	sagex092	cos(costume)	17	2927	2927	2927
+20261116_222409_Agent.log	2026-11-17 14:15:00	sagex092	cos(costume)	17	2927	2927	2927
+
+8E-SPMODEL rows_the_text_did_not_predict (text=post / working_tree_repaired):
+boot	timestamp	user	half	row_character	read_returned	model_predicted	note
+20261116_164623_Agent.log	2026-11-16 16:52:41	sagex092	cos(costume)	10	2927	0	the read returned an item the model had put away
+20261116_222409_Agent.log	2026-11-16 23:27:50	sagex092	cos(costume)	10	2927	0	the read returned an item the model had put away
+20261116_222409_Agent.log	2026-11-17 02:43:05	sagex092	cos(costume)	17	2927	0	the read returned an item the model had put away
+20261116_222409_Agent.log	2026-11-17 14:15:00	sagex092	cos(costume)	17	2927	0	the read returned an item the model had put away
+
+8E-SPMODEL verdict=the schema as installed predicted all 127 slot 2 values the booted server read back (70 avatar, 57 costume), which is what makes those logs evidence about these two procedures. Of the 99 times a client cleared the costume slot the installed procedure stored that clear 0 times and refused it 96 times, while the avatar procedure refused 0 of 32. The repaired text disagrees with 4 of those historical reads (0 avatar, 4 costume) and every one of them is a clear the installed clause threw away: a repair that predicted the old logs perfectly would not have changed anything. That disagreement at exactly the bug is the measurement which puts the cause in this clause and not in the C#.
