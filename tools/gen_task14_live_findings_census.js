@@ -33,8 +33,17 @@
  *
  * Rows vs frames: bin/Logs/Agent/opcodes_seen.tsv dedups per (direction, raw, logical, mapping_applied) per
  * connection, so register rows are a connection-count proxy; the dump counts real frames. Both are labelled.
- * The register and the dump only grow, so this artifact is a snapshot of a named corpus and the runner re-renders
- * it to check the citations rather than pretending it is permanent.
+ * The two corpora do NOT behave the same way, and this tool now says so instead of assuming it: the register only
+ * grows, but bin/Logs/Agent/protocol_dump.tsv is rotated by the capture writer (protocol_dump.tsv -> .1 -> .2 ->
+ * .3 -> .4, oldest dropped) and the Error logs are one file per boot, so a subject rendered yesterday can lose
+ * frames or disappear entirely without anyone editing anything. Task 14.8 hit exactly that: the render the
+ * artifact carries (generated=2026-11-17T19:45:14Z, registerRows=6,805) measured 20,514 dump frames and the render
+ * at 2026-11-17T22:20:31Z measured 50,327 while the D-buy subject set went 36 -> 20 distinct keys, because the
+ * session that produced those frames rotated out of the retained files.
+ * Every kind is therefore classified below as append-only, rotating or static (ROTATING_KINDS and friends,
+ * published in the artifact itself), and tools/check_census_reproduction.js only tolerates a shrunken or missing
+ * count for a rotating kind, and only when the # corpus_identity header proves the corpus changed. DW-013 /
+ * CAPTURE-1 carries the underlying gap: the bodies do not survive a session.
  *
  * Usage: node tools/gen_task14_live_findings_census.js [registerTsv] [outputTsv]
  */
@@ -162,8 +171,14 @@ function measure([dir, key, value]) {
 const DUMP_COLS = { time: 0, dir: 1, phase: 2, raw: 3, rawName: 4, log: 6, logName: 7, map: 9, scope: 10, len: 11, cap: 12, trunc: 13, ip: 15, inner: 16, hex: 17, ts: 18, conn: 19 };
 const dumpFiles = fs.readdirSync(DUMP_DIR).filter(f => /^protocol_dump\.tsv(\.\d+)?$/.test(f)).map(f => path.join(DUMP_DIR, f));
 const frames = [];
+// What the corpus behind this render actually is, file by file. tools/check_census_reproduction.js compares this
+// string between a shipped artifact and a fresh render to decide whether a smaller dump-derived count is
+// rotation (true of the writer) or an edited claim (a failure), so it has to name the bytes, not the file list.
+const corpusStats = [];
 for (const f of dumpFiles) {
-	for (const l of read(f).split('\n').slice(1)) {
+	const text = read(f);
+	corpusStats.push(path.basename(f) + ':lines=' + text.split('\n').length + ':sha=' + sha(f));
+	for (const l of text.split('\n').slice(1)) {
 		const c = l.split('\t');
 		if (c.length < 18) continue;
 		frames.push(c);
@@ -297,7 +312,8 @@ const ERR_LINES = { on: 0, off: 0, limit: 0, stamps: [] };
 {
 	const errDir = path.join(DUMP_DIR, 'Error');
 	if (fs.existsSync(errDir)) {
-		for (const f of fs.readdirSync(errDir)) {
+		for (const f of fs.readdirSync(errDir).sort()) {
+			corpusStats.push('Error/' + f + ':sha=' + sha(path.join(errDir, f)));
 			for (const l of read(path.join(errDir, f)).split('\n')) {
 				const m = l.match(/^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}) \+07:00 \[ERR\] (usp_item_On Error|usp_item_Off Error|.*not enough limit count)/);
 				if (!m) continue;
@@ -688,6 +704,59 @@ row('F-option2-verdict', 'does freeing 1979 need a new demand at all', String(no
 	' and the channel-info row keeps working as 1811->' + noSeed.chanRx + ' / ' + shuOpts[2].newLog + '->' + noSeed.chanTx +
 	' | so the blocker is the agent-side logical 1979, not a missing mapping' +
 	' | MEASURED IN THE WALK MIRROR ONLY and NOT APPLIED: changing Opcodes.cs:436 is a production edit that needs the owner\'s approval first');
+
+/* ------------------------------------------------- which kinds measure what
+   The reproduction check in tools/check_census_reproduction.js only tolerates a shrunken or vanished count for a
+   kind whose evidence the server itself throws away, so the classification has to live here, next to the code
+   that reads each corpus, and has to cover every kind this tool emits. A kind that appears in a row and in none
+   of the three sets makes this generator fail rather than let the row be silently tolerated (or silently pinned)
+   by the comparator. */
+const APPEND_ONLY_KINDS = [
+	// opcodes_seen.tsv: one deduped row per (direction, raw, logical, mapping, connection), never truncated.
+	'A-demand-RX', 'A-demand-TX', 'A-kept-TX', 'A-wardrobe-RX', 'A-wardrobe-TX-unmapped', 'B-identity',
+	'F-cost-answer', 'F-cost-channel', 'F-wire-RX', 'F-wire-TX',
+];
+const ROTATING_KINDS = [
+	// protocol_dump.tsv* (shifted out at ProtocolDumpMaxFiles) and bin/Logs/Agent/Error/*.log (pruned by hand).
+	'C-body', 'C-note', 'D-note', 'D-buy', 'D2-note', 'D2-outcome', 'D3-buycount', 'D4-onoff',
+	'D5-bagack', 'D5-bagstate', 'D6-attribution', 'D6-closure', 'D6-errorlines', 'F-answer',
+	'F-inner-RX', 'F-inner-TX',
+];
+const STATIC_KINDS = [
+	// Read from files this workspace owns and never rotates: the shipped walk/manifest/source and the starter SQL.
+	'F-candidate', 'F-data-proc', 'F-data-setting', 'F-data-table', 'F-note', 'F-option2', 'F-option2-verdict',
+	'F-surface', 'F-today', 'G-expire', 'G-limit', 'G-note', 'G-scope', 'G-sell',
+];
+{
+	const classified = new Set([].concat(APPEND_ONLY_KINDS, ROTATING_KINDS, STATIC_KINDS));
+	const emitted = new Set();
+	for (const line of out) {
+		if (line.startsWith('#') || line === HDR.join('\t')) continue;
+		emitted.add(line.split('\t')[0]);
+	}
+	const unknown = [...emitted].filter(k => !classified.has(k));
+	const unused = [...classified].filter(k => !emitted.has(k));
+	if (unknown.length) {
+		console.error('CENSUS KIND CLASSIFICATION IS OUT OF DATE.');
+		console.error('  unclassified kinds emitted: ' + unknown.join(', '));
+		console.error('  every kind must be named in exactly one of APPEND_ONLY_KINDS / ROTATING_KINDS / STATIC_KINDS,');
+		console.error('  because that list is what the reproduction check uses to decide what may legitimately shrink.');
+		process.exit(1);
+	}
+	// A classified kind that emits nothing this time is not an error: several subjects only exist while the
+	// corpus holds the frames behind them (F-inner-TX has no S->C raw=850 frame in the retained dump today).
+	// It is printed, because a kind nobody renders is a kind whose classification no test covers.
+	if (unused.length) console.error('note: classified but not emitted this render: ' + unused.join(', '));
+}
+out.push('# rotating_kinds: ' + ROTATING_KINDS.join(','));
+out.push('# append_only_kinds: ' + APPEND_ONLY_KINDS.join(','));
+out.push('# static_kinds: ' + STATIC_KINDS.join(','));
+out.push('# corpus_identity: ' + corpusStats.join(','));
+// The register in colon-keyed form, because that is the key tools/check_census_reproduction.js enforces as
+// monotone: opcodes_seen.tsv is append-only, so a render that sees fewer rows than the artifact pinned is the
+// register having lost rows, and the check says so instead of relying on this comment.
+out.push('# input_rows: ' + reg.length);
+out.push('# input_sha256: ' + sha(REG));
 
 out.push('# populations\tRX kept=' + walk.rxKept.size + ' excluded=' + walk.rxExcluded +
 	'\tTX kept=' + walk.txKept.size + ' excluded=' + walk.txExcluded +

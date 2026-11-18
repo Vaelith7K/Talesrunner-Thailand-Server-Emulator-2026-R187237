@@ -25,7 +25,11 @@
 // broad test mapping table the deployed ini selects. Both come out of the code, never out of this file.
 // A frame neither can produce is only accepted when the shipped table today declares that wire identity
 // for the very name the frame recorded, which is the signature of a mapping this tree has already
-// corrected away — counted and named, never waived by a rule that would also waive a real leak.
+// corrected away — counted and named, never waived by a rule that would also waive a real leak. A second
+// shape needs the same treatment: a manifest pair the walk kept until a recorded demand took the number it
+// collides with, which an older boot therefore still moved. It is accepted only while the frame's two
+// numbers are that name's manifest row and a shipped demand owns the number today, and it is named in
+// A02c3 as the disclosed cost of that demand.
 //
 // That is the boundary this suite draws, in Executable form rather than in prose:
 //   * it reads the client's real request set out of the committed capture artifact instead of a list
@@ -305,6 +309,7 @@ internal static class LoginLobbyActivationRehearsal
 		HashSet<string> broadTx = new HashSet<string>(BroadTestMappingSet.TxEntries.Select(e => e.Key + "->" + e.Value));
 		List<string> movedUnapproved = new List<string>();
 		List<string> supersededRows = new List<string>();
+		List<string> displacedRows = new List<string>();
 		int onApproval = 0;
 		int onBroad = 0;
 		foreach (Frame f in _frames.Where(x => x.MappingApplied == "true" && x.Logical >= 0))
@@ -336,16 +341,39 @@ internal static class LoginLobbyActivationRehearsal
 				if (!supersededRows.Contains(row)) supersededRows.Add(row);
 				continue;
 			}
+			// A second historical shape exists, and Task 14.8's BUG-1 trace is the reason it is written down: the
+			// walk kept a manifest pair, and a later recorded demand took the number that pair collides with, so
+			// the shipped table no longer keeps it while an older boot still moved it. The waiver is as narrow as
+			// A02c2's and is measured rather than asserted: the frame's two numbers must be the manifest row of
+			// the very name the register recorded, the number the frame moved to must be a key one of the shipped
+			// demands owns today, and the row is named in A02c3 instead of being counted as approved. A pair that
+			// is nobody's manifest row, or whose number no demand owns, still falls through to movedUnapproved.
+			ushort colliding = output;
+			IReadOnlyList<KeyValuePair<ushort, ushort>> demands = rx
+				? BroadTestMappingSet.DemandedRxPairs : BroadTestMappingSet.DemandedTxPairs;
+			bool displacedByDemand = R187237OpcodeTable.All.Any(e => e.Name == f.LogicalName
+				&& e.RawWire == (rx ? input : output) && (ushort)e.Logical == (rx ? output : input))
+				&& demands.Any(d => d.Key == colliding && (rx ? broadRx : broadTx).Contains(d.Key + "->" + d.Value));
+			if (broadSelected && displacedByDemand)
+			{
+				string row = f.Direction + " " + f.Wire + "->" + f.Logical + " (" + f.LogicalName + ", number "
+					+ colliding + " now owned by demand " + colliding + "->"
+					+ demands.First(d => d.Key == colliding).Value + ")";
+				if (!displacedRows.Contains(row)) displacedRows.Add(row);
+				continue;
+			}
 			movedUnapproved.Add(f.Window + ": " + f.Direction + " " + f.Wire + "->" + f.Logical);
 		}
 		Check(movedUnapproved.Count == 0,
-			string.Format("A02c all {0} frames the capture records as mapping_applied=true are pairs a shipped authority produces (activation list, plus the broad table which bin/settings.ini has EnableBroadSystemMappings={1}); no wire in the artifact moved on any other authority: {2}",
+			string.Format("A02c all {0} frames the capture records as mapping_applied=true are pairs a shipped authority produces (activation list, plus the broad table which bin/settings.ini has EnableBroadSystemMappings={1}) or one of the two named historical classes A02c2/A02c3 reports; no wire in the artifact moved on any other authority: {2}",
 				_frames.Count(f => f.MappingApplied == "true"), broadSelected ? "true" : "false",
 				movedUnapproved.Count == 0 ? "none unapproved" : string.Join(" | ", movedUnapproved.Distinct().Take(12).ToArray())));
 		Measure(string.Format("A02c1 of those frames {0} are on the owner's activation list and {1} on the ini-selected broad table",
 			onApproval, onBroad));
 		Measure(string.Format("A02c2 {0} distinct frame shape(s) show a number moved to a value the shipped table has since corrected to identity — the capture is the recorded footprint of that correction: {1}",
 			supersededRows.Count, supersededRows.Count == 0 ? "(none)" : string.Join(" | ", supersededRows.Take(8).ToArray())));
+		Measure(string.Format("A02c3 {0} distinct frame shape(s) are a manifest pair a later shipped demand took the number of, so the current table no longer reproduces what an older boot moved — this is the disclosed cost of that demand, named rather than waived: {1}",
+			displacedRows.Count, displacedRows.Count == 0 ? "(none)" : string.Join(" | ", displacedRows.Take(8).ToArray())));
 		List<string> authorizedNeverMoved = AuthorizationArgs.ApprovedRx
 			.Where(p => _observedRx.Contains(p.Key) && !_frames.Any(f => f.Direction == "C->S" && f.MappingApplied == "true" && f.Wire == p.Key))
 			.Select(p => "rx " + p.Key + "->" + p.Value).ToList();

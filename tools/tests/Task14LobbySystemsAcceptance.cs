@@ -303,7 +303,7 @@ internal static class Task14LobbySystemsAcceptance
 		Check(R187237OpcodeTable.ApprovedRxEntries.Count == 5 && R187237OpcodeTable.ApprovedTxEntries.Count == 3,
 			"A12 the authorized record is still five RX and three TX pairs (got " + R187237OpcodeTable.ApprovedRxEntries.Count
 			+ "/" + R187237OpcodeTable.ApprovedTxEntries.Count + ")");
-		Check(drx.Count == 4 && dtx.Count == 10, "A13 four RX and ten TX demands are seeded (got " + drx.Count + "/" + dtx.Count + ")");
+		Check(drx.Count == 4 && dtx.Count == 11, "A13 four RX and eleven TX demands are seeded (got " + drx.Count + "/" + dtx.Count + ")");
 
 		// The 14.8 demands are not net-zero on the TX side: three gained, three rivals displaced, one row the
 		// displaced chain had vetoed re-admitted. 471 + 162 is what the walk measures; the reconciliation below
@@ -826,10 +826,11 @@ internal static class Task14LobbySystemsAcceptance
 		// Re-pinned at the Task 14 live-findings delivery: the shipped table carries a 7th TX demand
 		// (logical 1408 -> wire 716, eServer_ITEM_ONOFF_ACK, reports/Task14/Task14_Live_Findings_Stabilization.md
 		// §5). Task 14.8 then shipped three item answers on their client numbers (cube 676 -> 1685, costume
-		// bookmark 221 -> 737, experience 140 -> 1332) and the trade-window request (C->S 1648 -> logical 351,
-		// eServer_EXCHANGE_SYSTEM_EXCHANGE_REQ). The point of the count is "and no more", so it moves
+		// bookmark 221 -> 737, experience 140 -> 1332), the trade-window request (C->S 1648 -> logical 351,
+		// eServer_EXCHANGE_SYSTEM_EXCHANGE_REQ) and, at its BUG-1 trace, the warehouse list answer
+		// (logical 993 -> wire 2040). The point of the count is "and no more", so it moves
 		// only when a demand is actually shipped.
-		Check(demandRows == 14, "F07 " + BroadSource + " declares fourteen literal demand rows (4 RX + 10 TX) and no more (" + demandRows + ")");
+		Check(demandRows == 15, "F07 " + BroadSource + " declares fifteen literal demand rows (4 RX + 11 TX) and no more (" + demandRows + ")");
 
 		if (File.Exists(Path.Combine(_repoRoot, Register)))
 		{

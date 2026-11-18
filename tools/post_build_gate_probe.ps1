@@ -42,6 +42,17 @@ $bsnap = $create4.Invoke($null, @([string](F $conf 'ClientProfileId'), $true, $t
 "broad profile Rx.Resolve(1456) = " + $bsnap.Rx.Resolve([uint16]1456)
 "broad profile Tx.Resolve(1071) = " + $bsnap.Tx.Resolve([uint16]1071)
 "broad profile Rx.Resolve(217)  = " + $bsnap.Rx.Resolve([uint16]217)
+# Every demanded pair has to survive into the compiled resolver, so each one is read back here rather
+# than asserted from the source file. The lists are internal and are fetched by reflection on purpose:
+# a hardcoded copy in this script would only prove the script agrees with itself.
+$demandRx = F 'AgentServer.Structuring.Opcode.BroadTestMappingSet' 'DemandedRxPairs'
+$demandTx = F 'AgentServer.Structuring.Opcode.BroadTestMappingSet' 'DemandedTxPairs'
+"demanded pairs compiled in     = RX " + $demandRx.Count + " / TX " + $demandTx.Count
+$holdRx = 0; foreach ($e in $demandRx) { if ($bsnap.Rx.Resolve([uint16]$e.Key) -eq [uint16]$e.Value) { $holdRx++ } }
+$holdTx = 0; foreach ($e in $demandTx) { if ($bsnap.Tx.Resolve([uint16]$e.Key) -eq [uint16]$e.Value) { $holdTx++ } }
+"demands resolving as shipped   = RX " + $holdRx + "/" + $demandRx.Count + " / TX " + $holdTx + "/" + $demandTx.Count
+foreach ($e in $demandRx) { "  Rx.Resolve(" + $e.Key + ") = " + $bsnap.Rx.Resolve([uint16]$e.Key) }
+foreach ($e in $demandTx) { "  Tx.Resolve(" + $e.Key + ") = " + $bsnap.Tx.Resolve([uint16]$e.Key) }
 function Has($list,$k,$v){ $hit = $false; foreach ($e in $list) { if ($e.Key -eq $k -and $e.Value -eq $v) { $hit = $true } }; $hit }
 $rxLost = @((T 'ApprovedRxEntries') | Where-Object { -not (Has $rxBroad $_.Key $_.Value) })
 $txLost = @((T 'ApprovedTxEntries') | Where-Object { -not (Has $txBroad $_.Key $_.Value) })

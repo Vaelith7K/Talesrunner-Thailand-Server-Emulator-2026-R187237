@@ -1863,11 +1863,11 @@ Owner Checkpoint (Shop is step 4 and Shu step 3, deferred). Shu was deferred, **
 Shop intermittent-purchase report stays DW-009 for step 4 rather than being guessed at here.
 
 **Production change — commit `f928261`, one file.** `DemandedRxPairs` gains `1648 → 351`
-([BroadTestMappingSet.cs:115](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Structuring.Opcode/BroadTestMappingSet.cs#L115))
+([BroadTestMappingSet.cs:116](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Structuring.Opcode/BroadTestMappingSet.cs#L116))
 and `DemandedTxPairs` gains `676 → 1685`
-([:212](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Structuring.Opcode/BroadTestMappingSet.cs#L212)),
-`221 → 737` ([:229](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Structuring.Opcode/BroadTestMappingSet.cs#L229))
-and `140 → 1332` ([:245](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Structuring.Opcode/BroadTestMappingSet.cs#L245)).
+([:213](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Structuring.Opcode/BroadTestMappingSet.cs#L213)),
+`221 → 737` ([:230](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Structuring.Opcode/BroadTestMappingSet.cs#L230))
+and `140 → 1332` ([:246](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Structuring.Opcode/BroadTestMappingSet.cs#L246)).
 Each is an existing manifest pair that the shipped walk had been *excluding*, taken the way 14.1/14.2/14.6 took
 theirs: the register shows the answer leaving on a number this client names for another system (cube-open as
 `eServer_RESET_NOTIFY` on 676, bookmark as a Room eat-item on 221 across **35** connections, EXP as a TalesKnight
@@ -1917,6 +1917,161 @@ evidence level is **4 (Release build) + Resolver-Verified + compile-proved routi
 for these four pairs; the deliverable is §5 of the priority roadmap, the 10-item Owner Checkpoint, and a
 non-response is never read as `PASS` ("ห้ามตีความการไม่ตอบกลับว่าเป็น PASS").
 
+**Superseded an hour later, by the Owner's own hand, and kept here as written.** Every sentence above about "these
+binaries" describes the **03:29** build at the moment it was delivered. The Owner then booted exactly that build at
+04:19:52 (connection `34e75466-000001`), which makes the Level 5 denial above false and the four-route 0-row claim
+true only for `RX 1648 → 351` — the frames, counts and what each route now reads back are in the 14.8-B entry's
+"Boot 1", and the register has since grown to 7,205 rows / 47 connections.
+
 **Next executable increment.** The Owner's answer to the checkpoint (`PASS` / `BUG` / `WAIT` / `SKIP`) and the boot
 of the 03:29 binaries; then roadmap step 4 (Shop) with **DW-008**, **DW-009** and **DW-024** attached. Task 14.5
 Events stays NOT STARTED — BLOCKED behind `SHU-DB`, and `CAPTURE-1` (#201) still limits capture bodies to 256 bytes.
+
+## Task 14.8-B — the Owner's live answer: two BUGs, five source files, one fifth demand (2026-11-18)
+
+**Objective and governing instruction.** The Owner booted the checkpoint above and came back with measured results
+for all eleven scoped functions: **6 `PASS`** (cube **Receive**, costume bookmark, experience/level, bag, item
+detail, avatar appearance), **2 `BUG`** — cube **Store** ("กดเก็บแล้วไอเทมหาย ไม่เข้า Storage และไม่เข้า Inventory")
+and **Equip/Unequip** ("ปัญหาเดิมในหมวด Avatar ตัวละครและ Costume") — and Trade **NOT APPLICABLE**. The directive's
+governing rules for this round were explicit: the `PASS` list keeps its behaviour and must not be touched for
+convenience ("ห้ามทำ Regression เพื่อแก้ BUG อีกสองรายการ"), no second server instance while one runs, no client
+edit, the database stays READ-ONLY, the resolver guard stays unbypassed, no fail-closed weakening, no displaced
+active mapping without evidence, and no acceptance standard lowered to manufacture a `PASS`. PART 2 also corrected a
+premise this log and the register had carried: **this product has no player-to-player trade at all** — the only
+trade is Random Trade with the Server, which the Owner classifies as Database-related work — so no P2P system was
+built, no second player was waited on, and no trade response is a condition of closing 14.8.
+
+**Production change — five files, 92 insertions / 20 deletions.** BUG-1 had two independent halves. *Routing*:
+the storage list the client polls after every store left on wire 993 with `map=no` on **36 rows across 36 of the 46
+connections** (13,222 dump frames) while the client's own number **2040** had **0 rows in either direction**, so
+`TX 993 → 2040` was demanded
+([BroadTestMappingSet.cs:277](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Structuring.Opcode/BroadTestMappingSet.cs#L277))
+— the fifth demand, and the first in this campaign whose displaced rival is **live** rather than silent: `TX 200 →
+993` has 1 `map=yes` row in 7,017. That cost is measured by `tools/explain_broad_mapping_walk.js` (kept 471→471,
+excluded 162→162, dupKey 13→14), named at the checkpoint by `LoginLobbyActivationRehearsal` **A02c3**, and
+disclosed rather than buried; the section of §5 that refused it is left standing as what was believed when it was
+written, and §6 records the measurement that reversed it. *Loss*: the store branch of `usp_itemcube_accept` calls
+the cube-row delete (starter SQL:38412) and only then `SIGNAL`s `Invalid count` for a stack of anything but one
+(38419-38423), with the delete's final `COMMIT` permanent at 21880 and no transaction around the two — so asking
+the procedure costs the item and stores nothing. The handler now refuses that attempt *before* the call and answers
+the identical `DB_ERROR` with the cube row intact
+([CubeHandle.cs:102](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Packet/CubeHandle.cs#L102));
+the guard is **preventive** — none of the four store attempts the Owner's booted binary recorded was stacked, and all
+four were answered OK by the procedure — so it is not this BUG's cause;
+the procedure itself is **DW-025, a proposal with impact and rollback that was NOT executed**. The third file for
+this bug is `ShopHandle.cs`, whose warehouse gift reader produced **10,069 `Data is Null` lines** in the retained
+Error logs; four `IsDBNull(GetOrdinal(...))` guards now read `itemNum` / `dateTime` / `sendNickname` / `memo` the
+way the writer writes them ([ShopHandle.cs:960-963](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Packet/ShopHandle.cs#L960)),
+which is `userstoragegiftitem`'s own NULL-ability at starter SQL:13046-13055, not a guessed default.
+
+BUG-2 was two silence sites, both in source, neither an invented rule. (i)
+`Handle_ItemOnOff` threw away the **first** equip request of every session for item 58018 behind a
+`ChangedTalesBook` flag that no code in the tree ever read — the Owner's own burst proves it: 7 `C->S 118` requests
+for 58018 in
+[protocol_dump.tsv.1](file:///D:/TRTH_SERVER_20261028-main/bin/Logs/Agent/protocol_dump.tsv.1)
+between 04:20:56.876 and 04:20:56.987 against 6 `usp_item_On` refusals in `Error/20261118_041952_Agent.log`. The
+branch and the dead field are gone ([MyRoomHandle.cs:1298](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Packet/MyRoomHandle.cs#L1298),
+`Account.cs` −2). (ii) A procedure refusal answered **nothing**, so a refusal was indistinguishable from a lost
+packet and the client re-sent forever; it now answers `!bOnOff` — the state the item is really in, never the state
+that was asked for
+([:2139](file:///D:/TRTH_SERVER_20261028-main/AgentServer/AgentServer.Packet/MyRoomHandle.cs#L2139)) —
+and that is licensed only because every `SIGNAL` in `usp_item_On` (40500/40521/40526, transaction 40530, first
+`tblAvatarUser` write 40532) and `usp_item_Off` (40452/40460/40465, only UPDATE 40469) sits **before** its
+procedure's first write, so a refusal is a proven no-op. What was *not* claimed: that 58018 should equip. The
+account holds no row for it in `tblAvatarUser` or `tblAvatarUserCharacter`, so the refusal is data (C1 / **DW-012**)
+and unequip persistence stays DB-1 / **DW-007**. The in-room half of the refusal path stayed silent on purpose —
+0 rows in the corpus show this client accepting an `ITEM_ONOFF_ACK` inside a Room — and that gap is **DW-026**
+rather than a packet invented without evidence.
+
+**What was refused this round.** Any DB mutation (DW-025): the database was never connected to, the starter SQL and
+the logs were read as text only, so no `INSERT`/`UPDATE`/`DELETE`, no DDL and no procedure executed. Any new equip
+or unequip rule (PART 4's "ยังไม่อนุญาตให้เดากติกา"). Any change to the six `PASS` functions: their routes and packets
+were not re-routed, and **H05** pins that the in-room notify (:2118) and the lobby ACK (:2122) still carry `bOnOff`
+with exactly 2 `eServer_ITEM_ONOFF_ACK` construction sites tree-wide. The DW-019 refusal in §5 was reversed only by
+re-measurement, and the two refusals that did *not* change (F4 `USE_ITEM_EX` 0 rows, F8 durability `C->S 166` with
+no manifest row / no `eServer` value / no handler) were re-measured and re-registered as DW-021 / DW-020.
+
+**Documentation corrected against the Owner's facts, not rewritten.** `DW-022` changed status `BLOCKED` →
+`DEFERRED` and was re-scoped to Random Trade with the Server; `DW-019` stopped being a refusal and became the
+shipped route with its measured cost; `DW-012` gained the two removed code causes beside its remaining data fact;
+**DW-025** and **DW-026** were opened as new rows; `DW-023` was re-pointed to this round's build and then narrowed
+again by its own boot; the register populations moved from the stale 6,818 rows / 45 connections to **7,017 / 46**
+and, after the Owner booted the checkpoint binary, to the measured **7,205 / 47** (newest frame
+`2026-11-18T00:04:17.049Z`); **DW-027** was opened from that boot alone — it is invisible to every instrument this
+increment owns, because it is the client's reaction to a correct answer; roadmap §1 rows 1 and 2
+and §3 rows F3/F7/F9/F10/F11 were re-measured; roadmap §6 and §7 record the bug round and its ten-item checkpoint and
+**§8 records both of the Owner's boots against it**, while §5 keeps the text it shipped.
+
+**Verification.** `tools/run_task14_8_acceptance.sh` grew from 71 to **98 checks** and passes, its two new sections
+being **G** (G01-G09: the guard's reachability, the same `DB_ERROR` the caller would have caught, 0 OK-literal
+construction sites, the procedure's own line numbers, the non-atomicity, the storage table the client reads back,
+the gift reader's 10,069 measured lines) and **H** (H01-H10: both silence sites, the refusal's proven no-op in each
+procedure, `Rx.Resolve(118)=1956` / `Tx.Resolve(1408)=716` both `applied=True`, and the register's own silence — re-run
+after the Owner's second boot it reads **20** connections sent `C->S 118` and **7 of them never received an
+`ITEM_ONOFF_ACK` on either wire**, all seven being pre-fix sessions, while the retained error logs now hold
+**16,385** `usp_item_On` refusals (84 before the Owner's 07:01 session, 16,301 inside it) and **0** from `usp_item_Off`). Full sweep, one serial instance finished **2026-11-18 08:08 Thailand** ([transcript](file:///C:/Users/PC/AppData/Local/Temp/task14_1_final_sweep_post_14_8B_20261118T080822.log), 487,406 B), 44 verdicts: **39 PASS /
+3 FAIL / 2 SKIPPED** — the FAILs are DW-016's historical corpus guards, disclosed and not relaxed; the SKIPPED are
+`run_increment22_mutation_controls.sh`, never run at the Owner's standing instruction, and the sweep's own recursion
+guard. Two instances of the sweep had again been writing the same `${TEMP}/task14_1_final_sweep.log`, and because
+`tools/run_tx_collision_proof.sh` compiles to the fixed path `${TEMP}/tx_collision_proof.exe`, one instance replaced
+that file while the other was exec-ing it: the runner returned **exit 127** — an un-startable process, not a failed
+check — inside a transcript carrying 69 `RESULT` lines for 44 runners. That transcript was discarded rather than
+tallied, and the same runner is `RESULT PASS` in the serial instance cited above; the instrument lesson is the one
+the 14.8-A entry already recorded, learned a second time — this sweep runs one instance at a time, and its
+transcript is now preserved under its own filename. Other suites re-measured in the same sweep: 14.1 **72**, 14.2 **117**, 14.3/4 **105**, 14.7 **252**,
+increment-11 **78**, increment-12 **119**, increment-13 **142**, increment-21 **78**, the TX collision proof **90/0**,
+all exit 0. Release rebuild **2026-11-18 06:47 Thailand** ([transcript](file:///C:/Users/PC/AppData/Local/Temp/build_148b.log),
+30,674 B): **0 `: error`**, **123 `: warning`** in the pre-existing categories, `bin/AgentServer.exe` 1,681,408 B
+@ 06:47:11 and `bin/RoomServer.exe` 764,928 B @ 06:47:14, `bin/settings.ini` bit-identical at 2,654 B /
+2026-11-14 22:26:56 / md5 `be50525094aa0923ebce33d1772905e8`. `tools/post_build_gate_probe.ps1` was extended so the
+demand read-back is reproducible from the binary instead of a one-off transcript, and re-run against these
+binaries: `RX 5 / TX 3` approvals intact, manifest 735 rows, broad 470 / 471 kept with 164 / 162 excluded,
+**demands compiled in RX 4 / TX 11 and resolving as shipped RX 4/4 / TX 11/11** including `Tx.Resolve(993)=2040`,
+`approved RX/TX displaced by broad = 0`, and over 754 distinct enum values **0 identity violations in both
+directions**. `EnableBroadSystemMappings` still defaults to `False` in compiled state. **This increment started no
+server** — `tasklist` shows no `AgentServer.exe` / `RoomServer.exe`, and none is running as this entry is written.
+What *did* run is the Owner's own two boots, and they are the difference between this round being compile-verified
+and being measured.
+
+**Boot 1 — the 03:29 binary** (the previous build of this round, before the fifth demand): [Error/20261118_041952_Agent.log](file:///D:/TRTH_SERVER_20261028-main/bin/Logs/Agent/Error/20261118_041952_Agent.log),
+connection `34e75466-000001`, 199 register rows between 21:20:50.197Z and 21:31:32.732Z (= 04:20:50 → 04:31:32
+Thailand). In it
+`S->C 676→1685`, `737→221` and `1332→140` are each **1 row / 1 connection `map=yes`**, the equip answer
+`S->C 1408→716` is `map=yes` on **6** connections, and the store chain `C->S 271→890` / `S->C 1815→522` is
+`map=yes` **4 / 4** with all three store attempts (cube indexes 21, 21, 22 with `accept1 = 0`) answered result `0` =
+`eCUBE_ACCEPT_RESULT_OK`, each followed within ~20 ms by a storage-list frame one 24-byte row longer
+(38 → 62 → 86 → 110 B, count field 1 → 2 → 3 → 4). `TX 993 → 2040` and `RX 1648 → 351` carry **0** rows in this
+session because neither shipped in the binary that was booted. That measurement is why BUG-1's root cause is stated
+as routing rather than loss, and why the `CubeHandle` guard and **DW-025** are recorded as **preventive**.
+
+**Boot 2 — the 06:47 checkpoint binary itself**, 07:00:10 Thailand
+([Error/20261118_070010_Agent.log](file:///D:/TRTH_SERVER_20261028-main/bin/Logs/Agent/Error/20261118_070010_Agent.log)),
+connection `676cbb79-000001`, 188 rows from 07:01:44.428 to 07:04:17.049; the register stands at
+**7,205 rows / 47 connections**, newest frame `2026-11-18T00:04:17.049Z`. Three of this round's repairs answer in
+it, and one of them answers too well:
+
+- **The routed list is live.** 6 storage-list requests, **6** answers on `S->C raw 2040 logical 993 map=yes`
+  (110 B = 4 rows, 07:01:54.449), and **0** frames left on `993 map=no` — where boot 1 put **all 13,115** of its
+  answers. The 4 rows stored the night before are still there and now readable.
+- **The gift reader is fixed.** `usp_storage_getGiftList … Data is Null` went **9,262 lines → 0** between the two
+  logs, and the gift page returns a real 48-byte row.
+- **The equip silence is dead, and DW-027 takes its place.** **16,301 `C->S 118→1956` requests for item 58018
+  and 16,301 `S->C 716` answers, 0 unanswered**, in 142 s, every one refused by `usp_item_On`. Boot 1, same account
+  and the same item (`A2-E2-00-00` in all 16,301 bodies of boot 2), sent **7 requests for 58018 and got 0 answers**,
+  then stopped; the single answer that session recorded belongs to item 61231, which the procedure accepted.
+  Silence ended the conversation, a truthful refusal makes it unbounded. Each loop iteration costs a
+  stored-procedure call and an error-log line (14,279,676 B of log in 2.5 min). Nothing was throttled — a
+  repeat-suppression rule is exactly the invented equip rule PART 4 forbids — so **DW-027 is registered as an Owner
+  decision with three options**, not as a fix.
+- Not exercised on this binary: a **store** (the four cube frames above belong to boot 1), the in-room equip path
+  (**DW-026**), and the six `PASS` screens, which is what §7 item 9 asks the Owner to re-check.
+
+The evidence level is therefore **4 (Release build) + Resolver-Verified + Offline-Automated, with Level 5 (Server
+Startup) frames for *both* of this round's builds** — and Level 5 is a measurement of what the server sent, never a
+verdict on what the client showed. Level 6 (`Live Client Verified`) belongs to the Owner alone.
+
+**Next executable increment.** Roadmap **§7** is the ten-item checkpoint for this round; it stops there and waits
+for `PASS` (→ roadmap step 4, Shop, with DW-008 / DW-009 / DW-024 attached), `BUG` (→ stay in 14.8), `WAIT` or an
+explicit `SKIP`. Shop is not started before that answer ("ห้ามเริ่ม Shop จนกว่า Task 14.8 จะผ่าน Owner Checkpoint
+หรือได้รับคำสั่ง SKIP"), a non-response is not read as `PASS`, and Task 14.5 Events stays NOT STARTED behind
+`SHU-DB` while `CAPTURE-1` (#201) still caps capture bodies at 256 bytes.
