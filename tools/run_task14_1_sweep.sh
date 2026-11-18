@@ -37,5 +37,8 @@ for r in tools/run_*.sh; do
 	fi
 done
 echo "=== summary" | tee -a "$LOG"
-grep -aE "^RESULT (PASS|FAIL|SKIPPED)" "$LOG" | awk '{print $2}' | sort | uniq -c
-grep -aE "^RESULT (FAIL|SKIPPED)" "$LOG" | sed 's/RESULT //'
+# A verdict line names the runner it belongs to, so the count keys on that path. Two runners also print their
+# own closing banner ("RESULT PASS task14_8_c equip refusal silence", and 14.8-D's equivalent), which an
+# unqualified grep counted a second time: the 2026-11-19 sweep therefore printed 35 PASS over 33 real ones.
+grep -aE "^RESULT (PASS|FAIL|SKIPPED) tools/" "$LOG" | awk '{print $2}' | sort | uniq -c
+grep -aE "^RESULT (FAIL|SKIPPED) tools/" "$LOG" | sed 's/RESULT //'
