@@ -256,13 +256,18 @@ namespace AgentServer.Packet
 			}
 			int count = reader.ReadLEInt32();
 			int maxPairs = reader.Remaining / 4;
-			if (count < 0)
+			if (count < 0 || count > maxPairs)
 			{
-				count = 0;
-			}
-			if (count > maxPairs)
-			{
-				count = maxPairs;
+				// The declared count does not fit the bytes left, so the stream is not this layout
+				// at this offset. Reading anyway would hand checkInvalidItemDescNum (slot, kind)
+				// pairs cut across record boundaries, and it writes each accepted pair into the slot
+				// it was told about — an item value landing in an unrelated slot of this half.
+				// Fail closed on numbers only: a handler that converts a client buffer to text is the
+				// sink the 9J redaction audit exists to keep out of the tree, and the frame's bytes
+				// are already retained by the capture instrument that gates on that policy.
+				Log.Warning("SaveCharSetting part-list layout not understood declared={0} bytesLeft={1} capacity={2} body=not-logged",
+					count, reader.Remaining, maxPairs);
+				return;
 			}
 			for (int i = 0; i < count; i++)
 			{
