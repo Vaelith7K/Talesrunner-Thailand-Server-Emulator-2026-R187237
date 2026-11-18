@@ -247,14 +247,26 @@ A note kept because it is a rule, not a footnote: those logs rotate and the olde
 the artifact above is the surviving record, and the population floor has to be re-pointed **deliberately** — never
 loosened to buy a green (C2).
 
-Re-measured tonight from the same dumps, the Owner's newest session (`5fc78be1-000001`) shows the equip path in
-two regimes at once: item **58018 — 7 requests, 0 answers**, sequence bytes 1, 2, 4, 8, 16, 32, 128 (the
-refusal-silence regime 14.8-C left as the shipped behaviour), and items **58027 — 3 requests / 3 answers** and
-**58029 — 4 requests / 4 answers**, every one `result 0, OnOffType 2, Position 126, isOn 1`. Those two succeed
-and report position **126** (`eFuncItemPosition_SKIN`), which is not a wear slot — further confirmation that the
-equip ACK is not the route a costume value travels into an avatar slot. `tools/check_equip_burst_reproduction.js`
-still reports **OK** against the frozen 14.8-C artifact (8 shipped bursts, 11 re-measured, 3 NOTEs that are
-corpus growth, 0 rotated away).
+Re-measured tonight from the same dumps, the Owner's newest session (`5fc78be1-000001`, 1,218 frames from
+2026-11-18T15:50:21.566Z to 16:08:06.386Z) shows the equip path in two regimes at once. The refused one:
+item **58018 — 7 requests, 0 answers**, sequence bytes (in time order) `128, 1, 2, 4, 8, 16, 32`, and the burst stops
+there — the same connection then carried on for **986** more frames and, at 16:02, ran the succeeding regime:
+items **58027 — 3 requests / 3 answers** and **58029 — 4 requests / 4 answers**, every one `result 0, OnOffType 2,
+Position 126, isOn 1`. Those two succeed and report position **126** (`eFuncItemPosition_SKIN`), which is not a wear
+slot — further confirmation that the equip ACK is not the route a costume value travels into an avatar slot.
+
+That boot is also a **discriminator, and it identifies the binary the Owner ran at 22:49:27**. Its Error log holds
+exactly **7** `item on failed - invalid itemnum!!` lines against those 7 requests, and the capture holds **0** answers
+to them. A pre-14.8-B build would have logged **6** of the 7, because `ChangedTalesBook` swallowed the session's first
+58018; a 14.8-B build would have answered all 7 with `isOn = 0` and the client would not have stopped — those four
+boots sum to 16,301 + 3,998 + 777 + 2,405 = **23,481** refusals, exactly the 23,481 requests the burst artifact decodes.
+Only the 22:16 / 22:17 binaries produce "7 logged, 0 answered, session continues". So 14.8-C's own §6 falsifiable
+prediction — silence ends the loop, seven refusals instead of six — is **measured, not predicted**, and 14.8-C is at
+Level 5 for the loop. None of that touches 14.8-D's level: no binary carrying the *guard* has been booted, which is the
+`guard_refusal_lines = 0` in the table above.
+
+`tools/check_equip_burst_reproduction.js` still reports **OK** against the frozen 14.8-C artifact (8 shipped bursts,
+11 re-measured, 3 NOTEs that are corpus growth, 0 rotated away).
 
 ---
 
