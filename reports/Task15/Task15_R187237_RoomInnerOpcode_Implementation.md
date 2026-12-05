@@ -1,4 +1,4 @@
-# R187237 Room Inner Opcode Compatibility — Implementation Pass 1
+# R187237 Room Inner and Outer Opcode Compatibility — Implementation Pass 2
 
 **Branch:** `work/r187237-room-inner-opcode-compat`  
 **Base:** `main` at `5aae05f89df7f282dc05bdb132904bc7de225a94`  
@@ -43,4 +43,4 @@ All three overloads of `GameRoom_RoomOptionAck` now mark their leading dynamic o
 
 ## Remaining acceptance checks
 
-Before merging to `main`, build the full solution on the Windows build host, then test a two-client session through create room, enter room, room info/player info, Ready/Unready, room option changes, map change, start-loading, and leave room. Capture both raw client wire values and translated legacy values. If any room serializer outside the currently updated paths is found still emitting a legacy inner opcode, convert that serializer to `WriteRoomOpcode` before merge.
+Before merging to `main`, build the full solution on the Windows build host, then test a two-client session through create room, enter room, room info/player info, Ready/Unready, room option changes, map change, start-loading, and leave room. Capture both raw client wire values and translated legacy values. Capture the actual R187237 C→S outer opcode/body used to carry room-inner packets; do not guess an alias for legacy `eServer_PackedRoomWrap` or `eServer_RoomControl`. Resolve the withheld create-room failure and kick-request TX pairs only after their exact direction/body is proven. The serializer audit currently covers direct room-opcode writes in `RoomServer/RoomServer.Packet.Send`; other packet directories still need a targeted check.
