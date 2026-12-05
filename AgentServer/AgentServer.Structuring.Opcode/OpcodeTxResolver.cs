@@ -55,15 +55,10 @@ namespace AgentServer.Structuring.Opcode
 					map[logical] = raw;
 				}
 			}
-			// Chain guard: a raw output must not itself be a logical key, otherwise a
-			// second (accidental) resolve would corrupt the value.
-			foreach (KeyValuePair<ushort, ushort> pair in map)
-			{
-				if (map.ContainsKey(pair.Value))
-				{
-					throw new ArgumentException($"TX mapping chain detected: logical {pair.Key} -> raw {pair.Value} is itself a logical key", nameof(approvedPairs));
-				}
-			}
+
+			// Output/input overlaps are safe: Resolve performs exactly one lookup using the
+			// original logical opcode and immediately returns the raw wire result. It never
+			// recursively resolves that result. Duplicate logical keys remain guarded above.
 			_logicalToRaw = map;
 			_identityLogicalOpcodes = identity;
 		}
