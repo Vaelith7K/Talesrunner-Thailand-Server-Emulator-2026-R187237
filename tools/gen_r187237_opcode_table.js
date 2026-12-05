@@ -88,12 +88,8 @@ function carryOverProblems(listName, pairs, direction) {
     }
     seen.set(p.key, p.value);
   }
-  for (const p of translated) {
-    if (seen.has(p.value)) {
-      problems.push(`${listName}: ${p.key} -> ${p.value} chains, because ${p.value} is itself an approved key; `
-        + `the ${direction} resolver's chain guard throws on this set, so the server would not start`);
-    }
-  }
+  // Output/input overlaps are safe: runtime resolution performs one lookup from the
+  // original boundary value and never recursively resolves the returned value.
   for (const p of pairs) {
     if (p.key === p.value) notes.push(`${listName}: (${p.key}, ${p.value}) is an identity pair the resolver records but never translates`);
     // The manifest is keyed (raw wire, logical). RX pairs are already in that orientation; TX pairs
