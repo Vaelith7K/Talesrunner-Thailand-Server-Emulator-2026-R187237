@@ -237,7 +237,7 @@ namespace RoomServer.Structuring
 			return false;
 		}
 
-		private static byte[] TranslateRoomInnerTx(byte[] packet)
+		private byte[] TranslateRoomInnerTx(byte[] packet)
 		{
 			if (packet == null || packet.Length < 2)
 			{
