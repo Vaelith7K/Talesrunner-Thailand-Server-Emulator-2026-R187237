@@ -20,7 +20,7 @@ The generated translator contains separate directions:
 4. AgentServer's `ClientConnection` recognizes `RMI1`, removes the envelope, and sends the payload through the normal encryption/framing path while bypassing the outer eServer TX resolver. This prevents an inner room opcode from being accidentally translated as an outer opcode.
 5. RoomServer's project file explicitly includes the generated translator source.
 
-Core room responses and the room/game-mode serializers reached by `RoomServerHandle`, `NormalRoom`, and `GameModeHandle` were updated to call `WriteRoomOpcode`. Outer eServer packets such as enter-room and new-room-user packets remain on the existing outer TX path.
+The primary room-control response serializers and a reviewed subset of room/game-mode serializers were updated to call `WriteRoomOpcode`, including room ready, room option ACKs, room state/chat, map and item actions, loading/start/game-state responses, guild-match responses, and several game-mode notifications. This is not yet a claim that every serializer in the full RoomServer project has been converted. Outer eServer packets such as enter-room and new-room-user packets remain on the existing outer TX path. The separate outer eServer room-entry opcode/body compatibility questions are not solved by this inner-opcode change.
 
 ## Verification status
 
