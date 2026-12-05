@@ -259,7 +259,7 @@ namespace RoomServer.Structuring
 			if (packet.IsRoomOpcodePacket && bytes.Length >= 2)
 			{
 				ushort logicalOpcode = BitConverter.ToUInt16(bytes, 0);
-				if (RoomServer.Structuring.Opcode.R187237RoomOpcodeTranslator.TryTranslateTx(logicalOpcode, out ushort wireOpcode))
+				if (global::RoomServer.Structuring.Opcode.R187237RoomOpcodeTranslator.TryTranslateTx(logicalOpcode, out ushort wireOpcode))
 				{
 					bytes[0] = (byte)(wireOpcode & 0xFF);
 					bytes[1] = (byte)(wireOpcode >> 8);
