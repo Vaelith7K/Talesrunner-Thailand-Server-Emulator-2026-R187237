@@ -246,6 +246,7 @@ namespace RoomServer.Structuring
 			ushort logicalOpcode = BitConverter.ToUInt16(packet, 0);
 			if (!global::RoomServer.Structuring.Opcode.R187237RoomOpcodeTranslator.TryTranslateTx(logicalOpcode, out ushort wireOpcode))
 			{
+				Serilog.Log.Warning("Unmapped legacy room TX opcode passed through logical={0} user={1} session={2}", logicalOpcode, UserNum, Session);
 				return packet;
 			}
 			byte[] translated = new byte[packet.Length];
