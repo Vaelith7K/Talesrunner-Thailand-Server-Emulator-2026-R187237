@@ -643,10 +643,15 @@ namespace AgentServer
 				{
 					Conf.ClientProfileId = iniData["Server"]["ClientProfileId"].Replace(" ", "");
 				}
-				Conf.EnableRxTranslation = iniData["Server"].ContainsKey("EnableRxTranslation")
-					&& Convert.ToBoolean(iniData["Server"]["EnableRxTranslation"].Replace(" ", ""));
-				Conf.EnableTxTranslation = iniData["Server"].ContainsKey("EnableTxTranslation")
-					&& Convert.ToBoolean(iniData["Server"]["EnableTxTranslation"].Replace(" ", ""));
+				// Preserve the full-compatibility defaults when a key is absent; explicit false remains supported.
+				if (iniData["Server"].ContainsKey("EnableRxTranslation"))
+				{
+					Conf.EnableRxTranslation = Convert.ToBoolean(iniData["Server"]["EnableRxTranslation"].Replace(" ", ""));
+				}
+				if (iniData["Server"].ContainsKey("EnableTxTranslation"))
+				{
+					Conf.EnableTxTranslation = Convert.ToBoolean(iniData["Server"]["EnableTxTranslation"].Replace(" ", ""));
+				}
 
 				// Full-manifest compatibility testing is the default. An explicit false in settings.ini
 				// restores the narrow approval lists; an absent key keeps the source default (true).
