@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_StartLoading(int mapid, int randseed, byte loadingFlag)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_START_LOADING_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_START_LOADING_ACK);
 			ns.Write(mapid);
 			ns.Write(randseed);
 			ns.Write((byte)(loadingFlag == 1 ? 1 : 0));
