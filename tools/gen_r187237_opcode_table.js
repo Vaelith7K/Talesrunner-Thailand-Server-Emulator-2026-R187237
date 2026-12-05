@@ -73,7 +73,7 @@ function carryOverProblems(listName, pairs, direction) {
   const notes = [];
   const seen = new Map();
   // Both resolvers take key === value out of the translate map and put it in an identity set
-  // before either guard runs, so an identity pair is neither an ambiguity nor a chain.
+  // before duplicate-key validation, so an identity pair is never an ambiguity.
   const translated = pairs.filter(p => p.key !== p.value);
   for (const p of pairs) {
     if (p.key > 65535 || p.value > 65535) {
