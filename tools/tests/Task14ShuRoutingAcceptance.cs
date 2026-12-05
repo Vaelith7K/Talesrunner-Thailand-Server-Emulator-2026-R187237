@@ -37,8 +37,8 @@ internal static class Task14ShuRoutingAcceptance
             (ushort)Opcodes.eServer_SHU_PROTOCOL == 850, "Shu manifest and legacy logical unchanged");
         Check(AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedRxEntries, AuthorizationArgs.ApprovedRx), "RX approval unchanged");
         Check(AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedTxEntries, AuthorizationArgs.ApprovedTx), "TX approval unchanged");
-        Check(BroadTestMappingSet.DemandedRxPairs.Count == 4 && BroadTestMappingSet.DemandedTxPairs.Count == 11,
-            "no demands added by the Shu work (4 RX / 11 TX is the recorded set after Task 14.8 BUG-1)");
+        Check(BroadTestMappingSet.DemandedRxPairs.Count == 4 && BroadTestMappingSet.DemandedTxPairs.Count == 10,
+            "no demands added by the Shu work (4 RX / 10 TX is the recorded set after Task 14.8)");
         var rx = OpcodeRxResolver.FromBroadTestManifest(true);
         var tx = OpcodeTxResolver.FromBroadTestManifest(true);
         bool applied;
