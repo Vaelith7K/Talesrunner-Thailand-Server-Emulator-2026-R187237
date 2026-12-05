@@ -173,12 +173,16 @@ namespace RoomServer
 			}
 			ushort wireOpcode = (ushort)(data[0] | (data[1] << 8));
 			ushort translatedOpcode;
-			if (R187237RoomOpcodeTranslator.TryTranslateRx(wireOpcode, out translatedOpcode))
+			if (!R187237RoomOpcodeTranslator.TryTranslateRx(wireOpcode, out translatedOpcode))
 			{
-				data = (byte[])data.Clone();
-				data[0] = (byte)(translatedOpcode & 0xFF);
-				data[1] = (byte)(translatedOpcode >> 8);
+				// Unknown R187237 inner opcodes must not fall through as legacy values:
+				// 20 client-only eRoom_* symbols share numbers with unrelated legacy handlers.
+				Log.Warning("Unmapped R187237 room opcode ignored raw={0} session={1} bytes={2}", wireOpcode, Session, data.Length);
+				return;
 			}
+			data = (byte[])data.Clone();
+			data[0] = (byte)(translatedOpcode & 0xFF);
+			data[1] = (byte)(translatedOpcode >> 8);
 			PacketReader packetReader = new PacketReader(data, 0);
 			short num = packetReader.ReadLEInt16();
 			byte last = packetReader.Buffer.LastOrDefault();
