@@ -43,11 +43,10 @@ internal static class RxResolverAcceptance
 		Check(ident.Count == 0, "identity pair skipped");
 		Check(ident.Resolve(15) == 15, "identity value unchanged");
 
-		// 4. Chain guard rejects a logical output that is itself a raw key.
-		bool chainThrew = false;
-		try { _ = new OpcodeRxResolver(true, new[] { new KeyValuePair<ushort, ushort>(896, 1716), new KeyValuePair<ushort, ushort>(1716, 1105) }); }
-		catch (ArgumentException) { chainThrew = true; }
-		Check(chainThrew, "chain guard throws on 896->1716->1105");
+		// 4. Output/input overlap is safe because Resolve performs one lookup only.
+		var rxOneShot = new OpcodeRxResolver(true, new[] { new KeyValuePair<ushort, ushort>(896, 1716), new KeyValuePair<ushort, ushort>(1716, 1105) });
+		Check(rxOneShot.Resolve(896) == 1716 && rxOneShot.Resolve(1716) == 1105,
+			"RX one-shot mappings allow output/input overlap without recursive translation");
 
 		// 5. Ambiguous raw key throws.
 		bool ambThrew = false;
@@ -63,6 +62,23 @@ internal static class RxResolverAcceptance
 		Check(reshuffled == 633, "manifest reshuffled count == 633");
 		Check(AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedRxEntries, AuthorizationArgs.ApprovedRx),
 			"the shipped RX approval list is exactly the authorized set [" + AuthorizationArgs.Text(R187237OpcodeTable.ApprovedRxEntries) + "]");
+
+		// 6b. Full compatibility-test set: every one of the 633 reshuffled manifest rows
+		// is active in both directions, including mappings whose output is another input.
+		var fullRx = OpcodeRxResolver.FromBroadTestManifest(true);
+		var fullTx = OpcodeTxResolver.FromBroadTestManifest(true);
+		Check(fullRx.Count == 633 && fullTx.Count == 633, "full manifest exposes all 633 non-identity pairs in RX and TX");
+		bool fullRxCorrect = true, fullTxCorrect = true;
+		foreach (var entry in R187237OpcodeTable.All)
+		{
+			if (entry.Identity) continue;
+			if (fullRx.Resolve(entry.RawWire) != entry.Logical) fullRxCorrect = false;
+			if (fullTx.Resolve(entry.Logical) != entry.RawWire) fullTxCorrect = false;
+		}
+		Check(fullRxCorrect, "all 633 RX manifest pairs resolve raw wire -> legacy logical");
+		Check(fullTxCorrect, "all 633 TX manifest pairs resolve legacy logical -> raw wire");
+		Check(fullRx.Resolve(1470) == 2042 && fullRx.Resolve(958) == 1470,
+			"room leave 1470->2042 coexists with itemcube 958->1470");
 
 		// 7. Capture-confirmed login pairs present with correct raw/logical.
 		Check(Pair(1800, 1203, "eServer_GET_AVATAR_REQ"), "manifest GET_AVATAR_REQ 1800->1203");
@@ -107,10 +123,9 @@ internal static class RxResolverAcceptance
 		// 11. TX identity skip, chain guard, ambiguity guard.
 		var txIdent = new OpcodeTxResolver(true, new[] { new KeyValuePair<ushort, ushort>(16, 16) });
 		Check(txIdent.Count == 0 && txIdent.Resolve(16) == 16, "tx identity pair skipped");
-		bool txChainThrew = false;
-		try { _ = new OpcodeTxResolver(true, new[] { new KeyValuePair<ushort, ushort>(1555, 71), new KeyValuePair<ushort, ushort>(71, 12) }); }
-		catch (ArgumentException) { txChainThrew = true; }
-		Check(txChainThrew, "tx chain guard throws on 1555->71->12");
+		var txOneShot = new OpcodeTxResolver(true, new[] { new KeyValuePair<ushort, ushort>(1555, 71), new KeyValuePair<ushort, ushort>(71, 12) });
+		Check(txOneShot.Resolve(1555) == 71 && txOneShot.Resolve(71) == 12,
+			"TX one-shot mappings allow output/input overlap without recursive translation");
 		bool txAmbThrew = false;
 		try { _ = new OpcodeTxResolver(true, new[] { new KeyValuePair<ushort, ushort>(1555, 71), new KeyValuePair<ushort, ushort>(1555, 72) }); }
 		catch (ArgumentException) { txAmbThrew = true; }
@@ -170,10 +185,9 @@ internal static class RxResolverAcceptance
 		// Under translate-once this pair set is actually safe (output 71 is never re-resolved),
 		// but the guard treats wire-target 71 == logical-key 71 as a chain and throws. This is
 		// a guard false-positive that must be adjudicated before GET_AVATAR_ACK TX activation.
-		bool txCoActivateThrew = false;
-		try { _ = new OpcodeTxResolver(true, new[] { new KeyValuePair<ushort, ushort>(1555, 71), new KeyValuePair<ushort, ushort>(71, 914) }); }
-		catch (ArgumentException) { txCoActivateThrew = true; }
-		Check(txCoActivateThrew, "chain guard rejects co-activation 1555->71 + 71->914 (false-positive under translate-once)");
+		var txCoActivate = new OpcodeTxResolver(true, new[] { new KeyValuePair<ushort, ushort>(1555, 71), new KeyValuePair<ushort, ushort>(71, 914) });
+		Check(txCoActivate.Resolve(1555) == 71 && txCoActivate.Resolve(71) == 914,
+			"co-activation 1555->71 + 71->914 is valid under translate-once");
 
 		// 18. Increment 3 — RX target collision + chain guard (offline fixtures from manifest).
 		// GET_AVATAR_REQ 1800->1203; logical 1203 is unique in the enum, but raw 1203 is the
@@ -181,10 +195,9 @@ internal static class RxResolverAcceptance
 		// the chain guard on co-activation mirror the TX case.
 		var rxCollision = new OpcodeRxResolver(true, new[] { new KeyValuePair<ushort, ushort>(1800, 1203) });
 		Check(rxCollision.Resolve(1203) == 1203, "rx fixture: logical 1203 passes through (no re-resolve)");
-		bool rxCoActivateThrew = false;
-		try { _ = new OpcodeRxResolver(true, new[] { new KeyValuePair<ushort, ushort>(1800, 1203), new KeyValuePair<ushort, ushort>(1203, 819) }); }
-		catch (ArgumentException) { rxCoActivateThrew = true; }
-		Check(rxCoActivateThrew, "rx chain guard rejects co-activation 1800->1203 + 1203->819");
+		var rxCoActivate = new OpcodeRxResolver(true, new[] { new KeyValuePair<ushort, ushort>(1800, 1203), new KeyValuePair<ushort, ushort>(1203, 819) });
+		Check(rxCoActivate.Resolve(1800) == 1203 && rxCoActivate.Resolve(1203) == 819,
+			"co-activation 1800->1203 + 1203->819 is valid under translate-once");
 
 		// 19. Increment 3 — default-OFF TX hook makes NO copy and leaves the buffer reference
 		// intact (byte-identical to legacy). Mirrors EncryptPacket when Resolve returns input.
