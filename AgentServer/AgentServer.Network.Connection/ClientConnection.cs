@@ -510,7 +510,7 @@ namespace AgentServer.Network.Connections
 				// Dispatch only for an account already in a room; RoomServer remains fail-closed
 				// through R187237RoomOpcodeTranslator.TryTranslateRx.
 				if (wire == 1885 && CurrentAccount != null && CurrentAccount.isLogin
-					&& CurrentAccount.InGame && CurrentAccount.CurrentRoomId > 0)
+					&& CurrentAccount.InGame)
 				{
 					GameRoomHandle.Handle_PackedRoomWrap(this, packetReader, b);
 					return;
