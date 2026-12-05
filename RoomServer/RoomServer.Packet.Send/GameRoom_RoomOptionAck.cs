@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_RoomOptionAck(ushort ackOp, string name, byte last)
 		{
-			ns.WriteOP(ackOp);
+			WriteRoomOpcode(ackOp);
 			ns.WriteAnsiFixed_intSize(name ?? string.Empty);
 			_ = last;
 		}
