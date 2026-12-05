@@ -237,6 +237,24 @@ namespace RoomServer.Structuring
 			return false;
 		}
 
+		private static byte[] TranslateRoomInnerTx(byte[] packet)
+		{
+			if (packet == null || packet.Length < 2)
+			{
+				return packet;
+			}
+			ushort logicalOpcode = BitConverter.ToUInt16(packet, 0);
+			if (!global::RoomServer.Structuring.Opcode.R187237RoomOpcodeTranslator.TryTranslateTx(logicalOpcode, out ushort wireOpcode))
+			{
+				return packet;
+			}
+			byte[] translated = new byte[packet.Length];
+			Buffer.BlockCopy(packet, 0, translated, 0, packet.Length);
+			translated[0] = (byte)(wireOpcode & 0xFF);
+			translated[1] = (byte)(wireOpcode >> 8);
+			return translated;
+		}
+
 		private static byte[] WrapRoomInnerPacket(byte[] packet)
 		{
 			if (packet == null || packet.Length < 2)
@@ -256,17 +274,12 @@ namespace RoomServer.Structuring
 		{
 			if (packet == null) return;
 			byte[] bytes = packet.ToArray();
-			if (packet.IsRoomOpcodePacket && bytes.Length >= 2)
+			bool isStartLoadingAck = bytes.Length >= 2 && BitConverter.ToUInt16(bytes, 0) == 1359;
+			if (packet.IsRoomOpcodePacket)
 			{
-				ushort logicalOpcode = BitConverter.ToUInt16(bytes, 0);
-				if (global::RoomServer.Structuring.Opcode.R187237RoomOpcodeTranslator.TryTranslateTx(logicalOpcode, out ushort wireOpcode))
-				{
-					bytes[0] = (byte)(wireOpcode & 0xFF);
-					bytes[1] = (byte)(wireOpcode >> 8);
-				}
-				bytes = WrapRoomInnerPacket(bytes);
+				bytes = WrapRoomInnerPacket(TranslateRoomInnerTx(bytes));
 			}
-			if (bytes.Length >= 2 && BitConverter.ToUInt16(bytes, 0) == 1359)
+			if (isStartLoadingAck)
 			{
 				Serilog.Log.Information("Room TX start-loading ACK user={0} session={1} bytes={2} actor={3}",
 					UserNum, Session, bytes.Length, AgentConnect?.Path?.ToString() ?? "<null>");
@@ -274,10 +287,10 @@ namespace RoomServer.Structuring
 			AgentConnect.Tell(bytes);
 		}
 
-		// Byte-array sends from the RoomServer are forwarded client room-inner packets.
+		// Byte-array sends from the RoomServer are client room-inner packets forwarded by Agent.
 		public void SendAsync(byte[] msg)
 		{
-			AgentConnect.Tell(WrapRoomInnerPacket(msg));
+			AgentConnect.Tell(WrapRoomInnerPacket(TranslateRoomInnerTx(msg)));
 		}
 
 		public void SelectRelayTeam(byte relayteampos)
