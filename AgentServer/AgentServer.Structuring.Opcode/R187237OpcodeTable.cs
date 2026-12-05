@@ -774,6 +774,6 @@ namespace AgentServer.Structuring.Opcode
 		// pairs need no translation. A pair appears here only because the owner approved that
 		// exact pair, and it takes effect only while Conf.EnableTxTranslation is on; approval is
 		// recorded in reports/Task12/Task13/, never inferred from names.
-		public static readonly IReadOnlyList<KeyValuePair<ushort, ushort>> ApprovedTxEntries = new List<KeyValuePair<ushort, ushort>> { new KeyValuePair<ushort, ushort>(815, 377), new KeyValuePair<ushort, ushort>(1071, 1544), new KeyValuePair<ushort, ushort>(1555, 71), new KeyValuePair<ushort, ushort>(732, 694), new KeyValuePair<ushort, ushort>(436, 732), new KeyValuePair<ushort, ushort>(91, 1409), new KeyValuePair<ushort, ushort>(1968, 1567), new KeyValuePair<ushort, ushort>(1936, 605), new KeyValuePair<ushort, ushort>(1870, 1553), new KeyValuePair<ushort, ushort>(1258, 1462) }.AsReadOnly();
+		public static readonly IReadOnlyList<KeyValuePair<ushort, ushort>> ApprovedTxEntries = new List<KeyValuePair<ushort, ushort>> { new KeyValuePair<ushort, ushort>(815, 377), new KeyValuePair<ushort, ushort>(1071, 1544), new KeyValuePair<ushort, ushort>(1555, 71), new KeyValuePair<ushort, ushort>(436, 732), new KeyValuePair<ushort, ushort>(91, 1409), new KeyValuePair<ushort, ushort>(1968, 1567), new KeyValuePair<ushort, ushort>(1936, 605), new KeyValuePair<ushort, ushort>(1870, 1553), new KeyValuePair<ushort, ushort>(1258, 1462) }.AsReadOnly();
 	}
 }
