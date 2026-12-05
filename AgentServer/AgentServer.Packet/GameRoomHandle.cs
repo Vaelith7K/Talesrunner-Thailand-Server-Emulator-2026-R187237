@@ -111,9 +111,17 @@ namespace AgentServer.Packet
 			int kind = reader.ReadLEInt32();
 			reader.ReadLEInt32();
 			int team = reader.ReadLEInt32();
-			reader.Offset += 2;
+			int optionsStart = reader.Offset;
+			byte option0 = reader.ReadByte();
+			byte option1 = reader.ReadByte();
+			int itemOffset = reader.Offset;
 			int item = reader.ReadByte();
+			int stepOffset = reader.Offset;
 			bool step = reader.ReadBoolean();
+			string optionTail = BitConverter.ToString(reader.Buffer, optionsStart,
+				Math.Max(0, reader.Size - optionsStart));
+			Log.Information("MAKE_ROOM option bytes offset={0} tail={1} skipped={2},{3} item@{4}={5} step@{6}={7}",
+				optionsStart, optionTail, option0, option1, itemOffset, item, stepOffset, step);
 			return new RoomSettings { Name = name, Password = password, MapNum = map,
 				RoomKindID = kind, IsTeamPlay = team, ItemType = item, IsStepOn = step };
 		}
