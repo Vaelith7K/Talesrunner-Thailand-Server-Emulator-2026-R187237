@@ -50,6 +50,6 @@ The source defaults now use these values when the keys are absent. Explicit `fal
 - One-shot boundary architecture: source-verified; ClientConnection invokes RX once before dispatch and TX once at egress.
 - Acceptance coverage: updated for all 633 pairs, output/input overlap, and the 958/1470 room example.
 - Generator acceptance suite: wired into the Windows PR build workflow.
-- **Build:** pending Windows CI result; no successful build is claimed yet.
+- **Build:** Windows PR workflow was queued and retried, but both attempts failed before a runner executed any step (no job steps or logs were produced). This is an Actions runner/infrastructure failure, not a compiler result; no successful build is claimed.
 - **Live R187237 client test:** pending. Test create room, enter room, list/ready/control, change map, and leave room; inspect both AgentServer and RoomServer logs. Farm/Public Park remain separate follow-up work.
 - **main:** unchanged; changes remain on the work branch and draft PR #1. Do not merge until build and live tests pass.
