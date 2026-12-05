@@ -237,9 +237,35 @@ namespace RoomServer.Structuring
 			return false;
 		}
 
+		private static byte[] WrapRoomInnerPacket(byte[] packet)
+		{
+			if (packet == null || packet.Length < 2)
+			{
+				return packet;
+			}
+			byte[] wrapped = new byte[packet.Length + 4];
+			wrapped[0] = 0x52; // 'R'
+			wrapped[1] = 0x4D; // 'M'
+			wrapped[2] = 0x49; // 'I'
+			wrapped[3] = 0x31; // version 1
+			Buffer.BlockCopy(packet, 0, wrapped, 4, packet.Length);
+			return wrapped;
+		}
+
 		public void SendAsync(NetPacket packet)
 		{
+			if (packet == null) return;
 			byte[] bytes = packet.ToArray();
+			if (packet.IsRoomOpcodePacket && bytes.Length >= 2)
+			{
+				ushort logicalOpcode = BitConverter.ToUInt16(bytes, 0);
+				if (RoomServer.Structuring.Opcode.R187237RoomOpcodeTranslator.TryTranslateTx(logicalOpcode, out ushort wireOpcode))
+				{
+					bytes[0] = (byte)(wireOpcode & 0xFF);
+					bytes[1] = (byte)(wireOpcode >> 8);
+				}
+				bytes = WrapRoomInnerPacket(bytes);
+			}
 			if (bytes.Length >= 2 && BitConverter.ToUInt16(bytes, 0) == 1359)
 			{
 				Serilog.Log.Information("Room TX start-loading ACK user={0} session={1} bytes={2} actor={3}",
@@ -248,9 +274,10 @@ namespace RoomServer.Structuring
 			AgentConnect.Tell(bytes);
 		}
 
+		// Byte-array sends from the RoomServer are forwarded client room-inner packets.
 		public void SendAsync(byte[] msg)
 		{
-			AgentConnect.Tell(msg);
+			AgentConnect.Tell(WrapRoomInnerPacket(msg));
 		}
 
 		public void SelectRelayTeam(byte relayteampos)
