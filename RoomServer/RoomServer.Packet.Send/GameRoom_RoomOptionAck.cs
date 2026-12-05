@@ -14,7 +14,7 @@ namespace RoomServer.Packet.Send
 
 		public GameRoom_RoomOptionAck(ushort ackOp, int itemType, byte last)
 		{
-			ns.WriteOP(ackOp);
+			WriteRoomOpcode(ackOp);
 			ns.Write(itemType);
 			_ = last;
 		}
