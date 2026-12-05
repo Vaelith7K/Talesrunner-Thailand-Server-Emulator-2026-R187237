@@ -1,0 +1,34 @@
+# R187237 Room Inner Opcode Compatibility — Implementation Pass 1
+
+**Branch:** `work/r187237-room-inner-opcode-compat`  
+**Base:** `main` at `5aae05f89df7f282dc05bdb132904bc7de225a94`  
+**Profile:** R187237 only; the legacy RoomServer handlers and body serializers remain in place.
+
+## Evidence and mapping census
+
+The source `RoomServer/RoomServer.Structuring.Opcode/RoomOpcodes.cs` contains 264 declared `eRoom_*` members. Exact symbol matching against `tools/trgame_client_opcodes.tsv` found 257 unique name/value pairs. The matched set has no duplicate legacy values and no duplicate R187237 wire values in either direction. Seven legacy members have no exact symbol in the client TSV and are intentionally passed through unchanged; no guessed aliases were added.
+
+The generated translator contains separate directions:
+- RX: R187237 client wire opcode → legacy RoomOpcodes value.
+- TX: legacy RoomOpcodes value → R187237 client wire opcode.
+
+## Runtime integration
+
+1. `RoomServer.AgentServer.Handle_RoomPacket` translates only the leading inner-room ushort before legacy handler dispatch. The packet body and all following fields remain byte-for-byte unchanged.
+2. `NetPacket.WriteRoomOpcode` marks a serializer output as an inner-room packet. The RoomServer translates the leading opcode and tags the inter-process byte array with the private `RMI1` envelope.
+3. Raw byte-array room broadcasts forwarded through `Account.SendAsync(byte[])` also receive TX translation and the same envelope.
+4. AgentServer's `ClientConnection` recognizes `RMI1`, removes the envelope, and sends the payload through the normal encryption/framing path while bypassing the outer eServer TX resolver. This prevents an inner room opcode from being accidentally translated as an outer opcode.
+5. RoomServer's project file explicitly includes the generated translator source.
+
+Core room responses and the room/game-mode serializers reached by `RoomServerHandle`, `NormalRoom`, and `GameModeHandle` were updated to call `WriteRoomOpcode`. Outer eServer packets such as enter-room and new-room-user packets remain on the existing outer TX path.
+
+## Verification status
+
+- Mapping census: **passed** — 257 exact unique pairs, zero directional collisions.
+- Integration source review: **completed** for the RX dispatch boundary, TX send boundary, marker bypass, and project inclusion.
+- Build: **not run**. The repository has no GitHub Actions workflow configured, and the project targets Windows .NET Framework 4.8 with a legacy MSBuild project file. No claim of build success is made.
+- Runtime: **not yet tested** against the R187237 client.
+
+## Remaining acceptance checks
+
+Before merging to `main`, build the full solution on the Windows build host, then test a two-client session through create room, enter room, room info/player info, Ready/Unready, room option changes, map change, start-loading, and leave room. Capture both raw client wire values and translated legacy values. If any room serializer outside the currently updated paths is found still emitting a legacy inner opcode, convert that serializer to `WriteRoomOpcode` before merge.
