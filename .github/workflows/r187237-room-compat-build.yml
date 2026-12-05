@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - work/r187237-room-inner-opcode-compat
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 jobs:
