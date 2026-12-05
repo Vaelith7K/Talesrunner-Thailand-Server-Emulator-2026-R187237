@@ -11,7 +11,7 @@ namespace RoomServer.Packet.Send
 	{
 		public ItemRacing_GetAbilityAck(Account User, int area, int group, int unk, byte[] buffer, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_INGAME_SPECIAL_ABILITY_ACQUIRE_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_INGAME_SPECIAL_ABILITY_ACQUIRE_ACK);
 			ns.Write(area);
 			ns.Write((int)User.RoomPos);
 			ns.Write(0);
