@@ -504,6 +504,17 @@ namespace AgentServer.Network.Connections
 						CurrentAccount.SequenceNum = (byte)((b > 128) ? 1 : (b = (byte)(b * 2)));
 					}
 				}
+				// R187237 room traffic uses raw outer opcode 1885 as a packed room envelope.
+				// It is intentionally not part of the ordinary outer RX opcode map: the first
+				// two body bytes are the R187237 room-inner wire opcode, translated by RoomServer.
+				// Dispatch only for an account already in a room; RoomServer remains fail-closed
+				// through R187237RoomOpcodeTranslator.TryTranslateRx.
+				if (wire == 1885 && CurrentAccount != null && CurrentAccount.isLogin
+					&& CurrentAccount.InGame && CurrentAccount.CurrentRoomId > 0)
+				{
+					GameRoomHandle.Handle_PackedRoomWrap(this, packetReader, b);
+					return;
+				}
 				switch ((Opcodes)num)
 			{
 				case Opcodes.eServer_CLIENT_WEB_PAGE_URL_ACK:
