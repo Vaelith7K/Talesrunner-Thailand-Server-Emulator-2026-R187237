@@ -43,6 +43,8 @@ namespace AgentServer.Packet
 			int isTeamPlay = requested.IsTeamPlay;
 			int itemType = requested.ItemType;
 			bool isStepOn = requested.IsStepOn;
+			Log.Information("MAKE_ROOM parsed userNum={0} roomKind={1} map={2} team={3} itemType={4} stepOn={5} passwordSet={6}",
+				currentAccount.UserNum, num3, num, isTeamPlay, itemType, isStepOn, !string.IsNullOrEmpty(password));
 			if (num3 == 79 && (currentAccount.GuildNum <= 0 || currentAccount.GuildInfo == null))
 			{
 				Client.SendAsync(new GameRoom_CreateRoomError(9, last));
