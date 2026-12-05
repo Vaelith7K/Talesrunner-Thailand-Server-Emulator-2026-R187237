@@ -11,3 +11,5 @@ TX	1462	1258	eServer_KICK_PLAYER_ACK	approved	Exact R187237 TSV symbol match
 TX	1715	723	eServer_LEAVE_ROOM_TO_ME_ACK	approved	Exact R187237 TSV symbol match; used by leave-room-to-self serializer
 TX	694	732	eServer_MAKE_ROOM_FAILED_ACK	withheld	Wire output 732 collides with logical key 732 of ROOM_LIST_ACK; flat resolver chain guard rejects this pair
 TX	2050	363	eServer_KICK_PLAYER_REQ	withheld	Direction/body pairing not approved; captured raw 363 evidence conflicts with presumed kick-request interpretation
+RX	970	939	eServer_QUEST_REMOVE_REQ	approved	Exact R187237 TSV symbol match; prevents raw 970 from falling into legacy PackedRoomWrap handler
+TX	1211	1958	eServer_FARM_ACK	approved	Server-to-client capture observation confirms wire 1211 maps to logical 1958
