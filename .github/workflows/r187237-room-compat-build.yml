@@ -16,6 +16,9 @@ jobs:
       - name: Configure MSBuild
         uses: microsoft/setup-msbuild@v2
 
+      - name: Validate opcode generator carry-over and one-shot overlap cases
+        run: node tools/tests/opcode_table_approval_carryover_acceptance.js
+
       - name: Build RoomServer
         run: msbuild RoomServer\RoomServer.csproj /t:Build /p:Configuration=Release /p:Platform=AnyCPU /m /verbosity:minimal
 
