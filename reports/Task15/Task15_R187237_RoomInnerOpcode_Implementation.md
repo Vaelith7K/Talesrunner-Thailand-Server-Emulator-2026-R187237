@@ -20,7 +20,16 @@ The generated translator contains separate directions:
 4. AgentServer's `ClientConnection` recognizes `RMI1`, removes the envelope, and sends the payload through the normal encryption/framing path while bypassing the outer eServer TX resolver. This prevents an inner room opcode from being accidentally translated as an outer opcode.
 5. RoomServer's project file explicitly includes the generated translator source.
 
-The primary room-control response serializers and a reviewed subset of room/game-mode serializers were updated to call `WriteRoomOpcode`, including room ready, room option ACKs, room state/chat, map and item actions, loading/start/game-state responses, guild-match responses, and several game-mode notifications. This is not yet a claim that every serializer in the full RoomServer project has been converted. Outer eServer packets such as enter-room and new-room-user packets remain on the existing outer TX path. The separate outer eServer room-entry opcode/body compatibility questions are not solved by this inner-opcode change.
+The primary room-control response serializers and a reviewed subset of room/game-mode serializers were updated to call `WriteRoomOpcode`, including room ready, room option ACKs, room state/chat, map and item actions, loading/start/game-state responses, guild-match responses, and several game-mode notifications. This is not yet a claim that every serializer in the full RoomServer project has been converted. Outer eServer packets such as enter-room and new-room-user packets remain on the existing outer TX path. The outer room-control opcode layer was then audited against the same R187237 opcode table. The following exact-name pairs were added to the existing gated approval manifest (RX values are raw → logical; TX values are logical → raw):
+- RX: MAKE_ROOM_REQ 448 → 775; ENTER_ROOM_REQ 963 → 1869; ROOM_LIST_REQ 1113 → 1513.
+- TX: ROOM_LIST_ACK 436 → 732; ENTER_ROOM_ACK 91 → 1409; ENTER_ROOM_DATA_RECV_BEGIN_ACK 1968 → 1567; NEW_ROOM_USER_ACK 1936 → 605; LEAVE_ROOM_ACK 1870 → 1553; KICK_PLAYER_ACK 1258 → 1462.
+
+These values were cross-checked against the named entries in `R187237OpcodeTable.cs`. The TX resolver has a deliberate chain guard. `MAKE_ROOM_FAILED_ACK` (logical 732 → wire 694) is therefore intentionally not enabled together with `ROOM_LIST_ACK` (logical 436 → wire 732): the latter wire value is also the former logical key, which the flat resolver rejects as a possible double-translation chain. This error-response path remains unresolved pending a context-aware TX design; no chain guard was removed.
+
+All three overloads of `GameRoom_RoomOptionAck` now mark their leading dynamic opcode with `WriteRoomOpcode`; no overload writes the inner opcode directly with `ns.WriteOP`.
+
+**Runtime configuration:** `Form1.ReadSettings` sets RX/TX translation to false when the corresponding key is absent. The active AgentServer `settings.ini` must contain `EnableRxTranslation = true` and `EnableTxTranslation = true` under `[Server]` for these approved pairs to take effect. Do not enable `EnableBroadSystemMappings` as a workaround.
+
 
 ## Verification status
 
