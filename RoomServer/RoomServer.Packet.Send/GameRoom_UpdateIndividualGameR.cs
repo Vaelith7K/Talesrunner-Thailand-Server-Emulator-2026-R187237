@@ -50,7 +50,7 @@ namespace RoomServer.Packet.Send
 				value5 = Convert.ToInt32(mySqlDataReader["secondCount"]);
 				value6 = Convert.ToInt32(mySqlDataReader["thirdCount"]);
 			}
-			ns.WriteOP(RoomOpcodes.eRoom_INDIVIDUAL_GAME_RECORD_NOTIFY);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_INDIVIDUAL_GAME_RECORD_NOTIFY);
 			ns.Write(value);
 			ns.Write(value2);
 			ns.Write(value3);
