@@ -186,7 +186,16 @@ namespace AgentServer.Network.Connections
 			});
 			Receive(delegate(byte[] packet)
 			{
-				clientConnection.SendAsync(packet);
+				if (packet != null && packet.Length >= 6 && packet[0] == 0x52 && packet[1] == 0x4D && packet[2] == 0x49 && packet[3] == 0x31)
+				{
+					byte[] roomInner = new byte[packet.Length - 4];
+					Buffer.BlockCopy(packet, 4, roomInner, 0, roomInner.Length);
+					clientConnection.SendAsyncRoomInner(roomInner);
+				}
+				else
+				{
+					clientConnection.SendAsync(packet);
+				}
 			});
 			Receive<Tcp.ConnectionClosed>(delegate
 			{
@@ -231,13 +240,29 @@ namespace AgentServer.Network.Connections
 			}
 		}
 
+		private void SendAsyncRoomInner(byte[] packet)
+		{
+			try
+			{
+				if (packet != null && packet.Length >= 2 && !CurrentAccount.isDisconnected)
+				{
+					byte[] array = EncryptPacket(packet, false);
+					_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(array)));
+				}
+			}
+			catch (Exception ex)
+			{
+				Log.Error("ClientConnection SendAsyncRoomInner Error:{0} isLogin:{1}", ex.ToString(), CurrentAccount.isLogin);
+			}
+		}
+
 		public void SendAsync(byte[] packet)
 		{
 			try
 			{
 				if (packet != null && packet.Length >= 2 && !CurrentAccount.isDisconnected)
 				{
-					byte[] array = EncryptPacket(packet);
+					byte[] array = EncryptPacket(packet, true);
 					_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(array)));
 				}
 			}
@@ -247,9 +272,9 @@ namespace AgentServer.Network.Connections
 			}
 		}
 
-		private byte[] EncryptPacket(byte[] packet)
+		private byte[] EncryptPacket(byte[] packet, bool applyOuterOpcodeTranslation = true)
 		{
-			if (packet != null && packet.Length >= 2)
+			if (applyOuterOpcodeTranslation && packet != null && packet.Length >= 2)
 			{
 				ushort logicalOp = (ushort)(packet[0] | (packet[1] << 8));
 				bool txMappingApplied;
