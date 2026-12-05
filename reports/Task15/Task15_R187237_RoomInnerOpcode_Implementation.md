@@ -6,7 +6,7 @@
 
 ## Evidence and mapping census
 
-The source `RoomServer/RoomServer.Structuring.Opcode/RoomOpcodes.cs` contains 264 declared `eRoom_*` members. Exact symbol matching against `tools/trgame_client_opcodes.tsv` found 257 unique name/value pairs. The matched set has no duplicate legacy values and no duplicate R187237 wire values in either direction. Seven legacy members have no exact symbol in the client TSV and are intentionally passed through unchanged; no guessed aliases were added.
+The source `RoomServer/RoomServer.Structuring.Opcode/RoomOpcodes.cs` contains 264 declared `eRoom_*` members. Exact symbol matching against `tools/trgame_client_opcodes.tsv` found 257 unique name/value pairs. The matched set has no duplicate legacy values and no duplicate R187237 wire values in either direction. Seven legacy members have no exact symbol in the client TSV and are intentionally passed through unchanged; no guessed aliases were added. They are `eRoom_SURVIVAL_RANDOM_GAMEOVER_NOTIFY`, `eRoom_EnterEvent`, `eRoom_GetBox`, `eRoom_GetBox2`, `eRoom_GiveUP`, `eRoom_UserGetItemInfo`, and `eRoom_RX_1824`.
 
 The generated translator contains separate directions:
 - RX: R187237 client wire opcode → legacy RoomOpcodes value.
