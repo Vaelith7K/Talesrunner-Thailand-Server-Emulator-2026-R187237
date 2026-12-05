@@ -26,7 +26,7 @@ The primary room-control response serializers and a reviewed subset of room/game
 
 - Mapping census: **passed** — 257 exact unique pairs, zero directional collisions.
 - Integration source review: **completed** for the RX dispatch boundary, TX send boundary, marker bypass, and project inclusion.
-- Build: **not yet verified**. A Windows GitHub Actions workflow was added for the modified RoomServer and AgentServer projects, targeting the repository's .NET Framework 4.8/MSBuild setup. No workflow run is currently associated with the latest connector-created branch commit, so there is no build result to report. No claim of build success is made.
+- Build: **not verified**. A Windows GitHub Actions workflow was added for the modified RoomServer and AgentServer projects. The workflow run was created and retried, but GitHub marked the job failed before assigning a runner (`runner_id=0`, no steps executed, no job logs). This is an infrastructure/runner-start failure, not a compiler result; the source has not yet been built. No claim of build success is made.
 - Runtime: **not yet tested** against the R187237 client.
 
 ## Remaining acceptance checks
