@@ -120,7 +120,7 @@ internal static class RxResolverAcceptance
 		Check(txOn.Resolve(71) == 71, "tx output wire is not re-resolved (translate once)");
 		Check(txOn.Resolve(9999) == 9999, "tx unknown logical returns unchanged (no guessing)");
 
-		// 11. TX identity skip, chain guard, ambiguity guard.
+		// 11. TX identity skip, one-shot overlap, ambiguity guard.
 		var txIdent = new OpcodeTxResolver(true, new[] { new KeyValuePair<ushort, ushort>(16, 16) });
 		Check(txIdent.Count == 0 && txIdent.Resolve(16) == 16, "tx identity pair skipped");
 		var txOneShot = new OpcodeTxResolver(true, new[] { new KeyValuePair<ushort, ushort>(1555, 71), new KeyValuePair<ushort, ushort>(71, 12) });
@@ -181,25 +181,20 @@ internal static class RxResolverAcceptance
 		var txSharedTarget = new OpcodeTxResolver(true, new[] { new KeyValuePair<ushort, ushort>(1555, 71), new KeyValuePair<ushort, ushort>(999, 71) });
 		Check(txSharedTarget.Count == 2 && txSharedTarget.Resolve(999) == 71, "shared wire target allowed (no ambiguity throw on distinct keys)");
 
-		// 17. Increment 3 — chain guard blocks the safe co-activation {1555->71, 71->914}.
-		// Under translate-once this pair set is actually safe (output 71 is never re-resolved),
-		// but the guard treats wire-target 71 == logical-key 71 as a chain and throws. This is
-		// a guard false-positive that must be adjudicated before GET_AVATAR_ACK TX activation.
+		// 17. Increment 3 — output/input overlap is safe under one-shot translation; both rows can coexist.
 		var txCoActivate = new OpcodeTxResolver(true, new[] { new KeyValuePair<ushort, ushort>(1555, 71), new KeyValuePair<ushort, ushort>(71, 914) });
 		Check(txCoActivate.Resolve(1555) == 71 && txCoActivate.Resolve(71) == 914,
 			"co-activation 1555->71 + 71->914 is valid under translate-once");
 
-		// 18. Increment 3 — RX target collision + chain guard (offline fixtures from manifest).
-		// GET_AVATAR_REQ 1800->1203; logical 1203 is unique in the enum, but raw 1203 is the
-		// manifest key for ROOMKIND_ENTRY_CONDITION_REQ (1203->819). Passthrough of 1203 and
-		// the chain guard on co-activation mirror the TX case.
+		// 18. Increment 3 — RX output/input overlap fixture. Raw 1203 is independently a valid
+		// client input, so the map must translate each original wire value exactly once.
 		var rxCollision = new OpcodeRxResolver(true, new[] { new KeyValuePair<ushort, ushort>(1800, 1203) });
 		Check(rxCollision.Resolve(1203) == 1203, "rx fixture: logical 1203 passes through (no re-resolve)");
 		var rxCoActivate = new OpcodeRxResolver(true, new[] { new KeyValuePair<ushort, ushort>(1800, 1203), new KeyValuePair<ushort, ushort>(1203, 819) });
 		Check(rxCoActivate.Resolve(1800) == 1203 && rxCoActivate.Resolve(1203) == 819,
 			"co-activation 1800->1203 + 1203->819 is valid under translate-once");
 
-		// 19. Increment 3 — default-OFF TX hook makes NO copy and leaves the buffer reference
+		// 19. Explicitly disabled TX resolver makes NO copy and leaves the buffer reference
 		// intact (byte-identical to legacy). Mirrors EncryptPacket when Resolve returns input.
 		byte[] legacyBuf = new byte[] { 0x13, 0x06, 0xAA };
 		ushort offLogical = (ushort)(legacyBuf[0] | (legacyBuf[1] << 8));
