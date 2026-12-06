@@ -90,13 +90,15 @@ namespace AgentServer.Packet
 
 		private static int GetBodyLength(byte[] packet)
 		{
-			return packet == null || packet.Length < 3 ? 0 : packet.Length - 3;
+			// A valid decrypted outer frame has a 2-byte opcode and a trailing sequence byte.
+			// Return -1 for a truncated frame so it cannot be mistaken for a valid empty body.
+			return packet == null || packet.Length < 3 ? -1 : packet.Length - 3;
 		}
 
 		private static string GetBodyHex(byte[] packet)
 		{
 			int length = GetBodyLength(packet);
-			return length == 0 ? "<empty>" : BitConverter.ToString(packet, 2, length);
+			return length <= 0 ? (length == 0 ? "<empty>" : "<invalid-frame>") : BitConverter.ToString(packet, 2, length);
 		}
 
 		// CSV descriptor b8 defines one 8-byte value. User-confirmed values:
