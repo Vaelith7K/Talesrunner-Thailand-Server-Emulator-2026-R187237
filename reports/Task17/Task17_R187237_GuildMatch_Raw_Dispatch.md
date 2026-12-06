@@ -10,7 +10,8 @@ This increment isolates two R187237 GuildMatch outer wires from the legacy R1866
 - Raw wire **1306** (eServer_GUILDMATCH_PROTOCOL) is intercepted before legacy dispatch, only for authenticated sessions. This prevents collision with the legacy eServer_TALESKNIGHT_ENTER_ADVENTURE_REQ logical opcode.
 - The standalone handler is compiled by AgentServer.csproj.
 - The 1642 request is validated as a zero-body frame (two-byte opcode plus trailing sequence byte).
-- The 1306 request records the eight-byte body as hex and as four unsigned little-endian 16-bit diagnostic words. The words are deliberately not assigned semantic names.
+- The 1306 request records the eight-byte body as hex and as four unsigned little-endian 16-bit words.
+- The first LE16 word is user-confirmed: **9 = Friendly War (วอร์กระชับมิตร)** and **4 = Warzone (สงครามกิลด์)**. The handler now labels only this first word; the remaining three words remain diagnostic-only.
 - A static regression test checks interception order, authenticated-session guards, project inclusion, and frame slicing.
 
 ## Evidence boundary
@@ -20,14 +21,15 @@ This increment isolates two R187237 GuildMatch outer wires from the legacy R1866
 | Client → Server | 1642 | eServer_GUILDMATCH_GET_GUILD_INFO_REQ | No body; captured frame is opcode + sequence |
 | Server → Client | 646 | eServer_GUILDMATCH_GET_GUILD_INFO_ACK | Signature b4 b4; no response capture to establish field meanings |
 | Server → Client | 1518 | eServer_GUILDMATCH_GET_GUILD_INFO_FAILED_ACK | Signature b2 b2; no response capture to establish field meanings |
-| Client → Server | 1306 | eServer_GUILDMATCH_PROTOCOL | Eight-byte body; observed inner values 4 and 9 are not yet semantically established |
+| Client → Server | 1306 | eServer_GUILDMATCH_PROTOCOL | Eight-byte body; first LE16 value: 9 = Friendly War, 4 = Warzone (user-confirmed); remaining six bytes are not semantically established |
 
 The existing GuildInFoACK serializer is the legacy nested GUILD_OPERATION response and is not wire-compatible evidence for standalone R187237 opcode 646.
 
 ## Intentionally not implemented
 
 - No 646 or 1518 response is emitted. Their signatures alone do not establish field order, field meanings, result codes, or required values.
-- No semantic dispatch is assigned to inner values 4 and 9.
+- No business-logic dispatch is assigned to modes 4 and 9 yet; they are decoded for diagnostics only.
+- The remaining three LE16 words in the 8-byte body have no confirmed meanings.
 - No legacy serializer is reused as a substitute for the new standalone response.
 
 Sending a guessed ACK would turn an unknown protocol into an apparently successful but potentially malformed response and could destabilize the client session.
@@ -36,6 +38,19 @@ Sending a guessed ACK would turn an unknown protocol into an apparently successf
 
 - Static regression test added at tools/tests/guildmatch_r187237_raw_dispatch_acceptance.js and wired into .github/workflows/r187237-room-compat-build.yml.
 - GitHub Actions run 62 was triggered on this branch and ended in failure. The available GitHub integration returned no job steps and the job-log download returned 404, so the failing step could not be identified. **Build status is unverified; this report does not claim a successful build.**
+
+## CSV cross-check
+
+The branch CSV `csv/trgame_unpacked_opcode.csv` (blob SHA `65fb0403bf35b642ee45479a554cf74d84c9b9dd`) confirms these exact entries:
+
+| Wire | CSV name | CSV signature |
+|---:|---|---|
+| 1306 | eServer_GUILDMATCH_PROTOCOL | b8 |
+| 1642 | eServer_GUILDMATCH_GET_GUILD_INFO_REQ | (empty) |
+| 646 | eServer_GUILDMATCH_GET_GUILD_INFO_ACK | b4 b4 |
+| 1518 | eServer_GUILDMATCH_GET_GUILD_INFO_FAILED_ACK | b2 b2 |
+
+The CSV confirms the declared widths only: two 32-bit fields for ACK 646 and two 16-bit fields for failed ACK 1518. It does **not** identify field meanings, ordering, values, or whether either reply is required for every request.
 
 ## Exact evidence needed to complete the response serializers
 
