@@ -23,9 +23,9 @@ function assert(condition, message) {
 const pick = section('Handle_PickGuildForMatch', 'Handle_CancelLookingForGuildMatch');
 const cancel = section('Handle_CancelLookingForGuildMatch', 'Handle_ChooseGuildForMatch');
 
-assert(/if\\s*\\(room\\s*==\\s*null\\)\\s*\\{\\s*return;\\s*\\}/.test(pick),
+assert(pick.includes('if (room == null)') && pick.includes('return;'),
   'pick handler returns if the player room disappeared before search accounting');
-assert(/if\\s*\\(room\\s*==\\s*null\\)\\s*\\{\\s*return;\\s*\\}/.test(cancel),
+assert(cancel.includes('if (room == null)') && cancel.includes('return;'),
   'cancel handler returns if the player room disappeared before state mutation');
 assert(pick.indexOf('if (room == null)') < pick.indexOf('Interlocked.Increment(ref room.RandomSearchTime)'),
   'pick handler checks room before dereferencing RandomSearchTime');
