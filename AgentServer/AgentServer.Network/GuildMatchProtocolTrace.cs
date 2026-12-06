@@ -37,7 +37,7 @@ namespace AgentServer.Network
 
 
 		private const string EventFilePath = "Logs\\Agent\\guildmatch_r187237_events.tsv";
-		private const string EventHeader = "timestamp_utc\\tconnection_id\\tevent\\traw_opcode\\tbody_len\\tdetail";
+		private const string EventHeader = "timestamp_utc\tconnection_id\tevent\traw_opcode\tbody_len\tdetail";
 
 		// Handler milestones are separate from packet frames. Details are fixed labels or numeric
 		// mode values only; never pass account data, names, identifiers, or arbitrary packet text.
@@ -48,9 +48,9 @@ namespace AgentServer.Network
 			{
 				return;
 			}
-			string safeEvent = string.IsNullOrEmpty(eventName) ? "unknown" : eventName.Replace("\\t", "_").Replace("\\r", "_").Replace("\\n", "_");
-			string safeDetail = string.IsNullOrEmpty(detail) ? "-" : detail.Replace("\\t", "_").Replace("\\r", "_").Replace("\\n", "_");
-			string row = string.Join("\\t", new string[] {
+			string safeEvent = string.IsNullOrEmpty(eventName) ? "unknown" : eventName.Replace("\t", "_").Replace("\r", "_").Replace("\n", "_");
+			string safeDetail = string.IsNullOrEmpty(detail) ? "-" : detail.Replace("\t", "_").Replace("\r", "_").Replace("\n", "_");
+			string row = string.Join("\t", new string[] {
 				DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture),
 				string.IsNullOrEmpty(connectionId) ? "unknown" : connectionId,
 				safeEvent,
