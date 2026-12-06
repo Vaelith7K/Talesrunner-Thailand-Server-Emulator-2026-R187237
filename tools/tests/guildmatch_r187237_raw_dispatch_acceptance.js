@@ -69,6 +69,14 @@ assert(trace.includes('CaptureRedactionPolicy.IsSensitive(rawOpcode, logicalOpco
   'trace retains the shared fail-closed sensitive-opcode guard');
 assert(trace.includes('MaxFrameBytes = 4096') && trace.includes('truncated ? "yes" : "no"'),
   'trace has a bounded frame capture and explicit truncation marker');
+assert(trace.includes('guildmatch_r187237_events.tsv') && trace.includes('EventHeader'),
+  'handler milestones are written to a separate event trace with a stable schema');
+assert(trace.includes('public static void Event(') && trace.includes('CaptureRedactionPolicy.IsSensitive(rawOpcode, rawOpcode)'),
+  'handler event trace is ProtocolDebug-gated and applies sensitive-opcode redaction');
+assert(handler.includes('1642_HANDLER_REACHED') && handler.includes('ack_suppressed_unverified_646_1518_contract'),
+  '1642 handler records that it was reached and why no ACK was emitted');
+assert(handler.includes('1306_HANDLER_REACHED') && handler.includes('dispatch=diagnostic_only'),
+  '1306 handler records the decoded mode without claiming a gameplay action was performed');
 
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 GuildMatch raw-dispatch regression checks');
