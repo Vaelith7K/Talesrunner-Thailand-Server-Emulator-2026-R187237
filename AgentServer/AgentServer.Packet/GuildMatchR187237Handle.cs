@@ -18,9 +18,8 @@ namespace AgentServer.Packet
 			if (bodyBytes != 0)
 			{
 				Log.Warning(
-					"R187237 GuildMatch GET_GUILD_INFO_REQ raw=1642 malformedBodyBytes={0} body={1} user={2} guild={3}",
+					"R187237 GuildMatch GET_GUILD_INFO_REQ raw=1642 malformedBodyBytes={0} body=redacted user={1} guild={2}",
 					bodyBytes,
-					GetBodyHex(packet),
 					GetUserNum(client),
 					GetGuildNum(client));
 				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "1642_MALFORMED_BODY", 1642, bodyBytes, "request_rejected");
