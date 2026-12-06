@@ -291,6 +291,7 @@ namespace AgentServer.Network.Connections
 					packet = copy;
 				}
 				ProtocolDump.Tx(logicalOp, wireOp, packet, CurrentAccount != null && CurrentAccount.isLogin, ConnectionId, txMappingApplied);
+				GuildMatchProtocolTrace.Tx(logicalOp, wireOp, packet, ConnectionId);
 			}
 			bool encrypt = CurrentAccount.bLogin && CurrentAccount.EncryptKey != null;
 			if (encrypt)
@@ -460,6 +461,7 @@ namespace AgentServer.Network.Connections
 				bool rxMappingApplied;
 				num = Profile.Rx.Resolve(wire, out rxMappingApplied);
 				ProtocolDump.Rx(wire, num, packetReader.Buffer, CurrentAccount.isLogin, IP, ConnectionId, rxMappingApplied);
+				GuildMatchProtocolTrace.Rx(wire, num, packetReader.Buffer, ConnectionId);
 				// Diagnostic-only (B-14): 322/1254 are client WIRE numbers (tools/trgame_client_opcodes.tsv
 				// rows 322/1254), so this spam filter stays on the raw basis; the line now prints both
 				// numeric bases and both name provenances instead of "wire / server". The map= field is
