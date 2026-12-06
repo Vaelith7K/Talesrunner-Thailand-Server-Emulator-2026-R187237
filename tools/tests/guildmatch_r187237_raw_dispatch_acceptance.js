@@ -9,6 +9,7 @@ const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 const connection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
 const handler = read('AgentServer/AgentServer.Packet/GuildMatchR187237Handle.cs');
 const project = read('AgentServer/AgentServer.csproj');
+const trace = read('AgentServer/AgentServer.Network/GuildMatchProtocolTrace.cs');
 
 function assert(condition, message) {
   if (!condition) {
@@ -37,6 +38,20 @@ assert(handler.includes('BitConverter.ToString(packet, 2, length)'),
   'body capture excludes the opcode and trailing sequence byte');
 assert(handler.includes('no ACK sent because the 646/1518 payload contract is not yet verified'),
   'unknown ACK layouts are not guessed or emitted');
+assert(connection.includes('GuildMatchProtocolTrace.Rx(wire, num, packetReader.Buffer, ConnectionId)'),
+  'decrypted RX frame is traced before dispatch');
+assert(connection.includes('GuildMatchProtocolTrace.Tx(logicalOp, wireOp, packet, ConnectionId)'),
+  'plaintext TX frame is traced before encryption');
+assert(project.includes('AgentServer.Network\\GuildMatchProtocolTrace.cs'),
+  'GuildMatch trace source is compiled');
+assert(trace.includes('rawOpcode == 1642 || rawOpcode == 1306'),
+  'trace captures only the two GuildMatch client request wires');
+assert(trace.includes('rawOpcode == 646 || rawOpcode == 1518'),
+  'trace captures GuildMatch ACK wires when emitted');
+assert(trace.includes('sequence_byte') && trace.includes('body_len') && trace.includes('body_hex'),
+  'trace records sequence byte and separates body from frame');
+assert(!trace.includes('UserNum') && !trace.includes('GuildNum') && !trace.includes('EncryptKey'),
+  'trace does not record account identifiers or cryptographic keys');
 
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 GuildMatch raw-dispatch regression checks');
