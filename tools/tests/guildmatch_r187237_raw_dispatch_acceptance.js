@@ -25,7 +25,7 @@ const dispatchStage = connection.indexOf('if ((wire == 1459 || wire == 1469 || w
 
 assert(dispatch1642 >= 0, 'raw 1642 GET_GUILD_INFO_REQ is intercepted');
 assert(dispatch1306 >= 0, 'raw 1306 GUILDMATCH_PROTOCOL is intercepted');
-assert(dispatchStage >= 0, 'raw 1459/1469/295 GuildMatch stage requests are intercepted before legacy dispatch');
+assert(dispatchStage >= 0 && dispatchStage < legacySwitch, 'raw 1459/1469/295 GuildMatch stage requests are intercepted before legacy dispatch');
 assert(legacySwitch > dispatch1642 && legacySwitch > dispatch1306,
   'both raw GuildMatch routes run before the legacy logical opcode switch');
 assert(connection.indexOf('eServer_TALESKNIGHT_ENTER_ADVENTURE_REQ') >= 0,
@@ -38,6 +38,13 @@ assert(handler.includes('Handle_UnmappedStageRequest') &&
   handler.includes('295_ENTER_ROOM_GUILDMATCH_REQ_REACHED') &&
   handler.includes('body=redacted'),
   'unmapped GuildMatch stage requests fail closed and room-entry body remains redacted');
+const stageHandlerStart = handler.indexOf('public static void Handle_UnmappedStageRequest(');
+const stageHandlerEnd = handler.indexOf('public static void Handle_Protocol(', stageHandlerStart);
+const stageHandler = handler.slice(stageHandlerStart, stageHandlerEnd);
+assert(stageHandler.includes('GetBodyLength(packet)') &&
+  !stageHandler.includes('GetBodyHex(packet)') &&
+  !stageHandler.includes('BitConverter.ToString'),
+  'stage milestone handler records only body length and never reads/logs packet contents');
 assert(trace.includes('rawOpcode != 1459 && rawOpcode != 1469 && rawOpcode != 295'),
   'stage request milestones are accepted by the event trace allowlist');
 assert(handler.includes('GetProtocolModeValue') && handler.includes('ulong value = 0;') &&
