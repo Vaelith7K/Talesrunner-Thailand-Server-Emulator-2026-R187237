@@ -52,6 +52,16 @@ assert(trace.includes('sequence_byte') && trace.includes('body_len') && trace.in
   'trace records sequence byte and separates body from frame');
 assert(!trace.includes('UserNum') && !trace.includes('GuildNum') && !trace.includes('EncryptKey'),
   'trace does not record account identifiers or cryptographic keys');
+assert(connection.indexOf('packetReader.Decrypt(CurrentAccount.EncryptKey, CurrentAccount.XorKey);') <
+  connection.indexOf('GuildMatchProtocolTrace.Rx(wire, num, packetReader.Buffer, ConnectionId)'),
+  'RX trace runs after client-frame decryption');
+assert(connection.indexOf('GuildMatchProtocolTrace.Tx(logicalOp, wireOp, packet, ConnectionId)') <
+  connection.indexOf('Encrypt.EncryptServerPayload(CurrentAccount.EncryptKey, CurrentAccount.XorKey, packet)'),
+  'TX trace runs before server-frame encryption');
+assert(trace.includes('if (!Conf.ProtocolDebug || frame == null || frame.Length < 3)'),
+  'trace is gated by ProtocolDebug and rejects incomplete frames');
+assert(trace.includes('MaxFrameBytes = 4096') && trace.includes('truncated ? "yes" : "no"'),
+  'trace has a bounded frame capture and explicit truncation marker');
 
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 GuildMatch raw-dispatch regression checks');
