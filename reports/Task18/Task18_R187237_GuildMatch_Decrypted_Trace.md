@@ -35,7 +35,7 @@ Columns:
 | body_hex | Body only, excluding opcode and sequence |
 | truncated | Whether the frame exceeded the 4096-byte capture cap |
 
-The trace does not record account names, user IDs, guild IDs, IP addresses, passwords, encryption keys, or session keys. It is gated by `Conf.ProtocolDebug`; logging errors are swallowed so diagnostics cannot disrupt packet processing.
+The trace does not record account names, user IDs, guild IDs, IP addresses, passwords, encryption keys, or session keys. It is gated by `Conf.ProtocolDebug` and also consults the shared `CaptureRedactionPolicy.IsSensitive(rawOpcode, logicalOpcode)` guard before writing any bytes; logging errors are swallowed so diagnostics cannot disrupt packet processing.
 
 ## User-side capture procedure
 
