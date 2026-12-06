@@ -27,6 +27,8 @@ jobs:
 
       - name: Validate legacy GuildMatch room lifecycle safety
         run: node tools/tests/guildmatch_legacy_room_safety_acceptance.js
+      - name: Validate GuildMatch room packet safety
+        run: node tools/tests/guildmatch_room_packet_safety_acceptance.js
 
       - name: Build RoomServer
         run: msbuild RoomServer\RoomServer.csproj /t:Build /p:Configuration=Release /p:Platform=AnyCPU /m /verbosity:minimal
