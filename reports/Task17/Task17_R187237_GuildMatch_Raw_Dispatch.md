@@ -11,7 +11,7 @@ This increment isolates two R187237 GuildMatch outer wires from the legacy R1866
 - The standalone handler is compiled by AgentServer.csproj.
 - The 1642 request is validated as a zero-body frame (two-byte opcode plus trailing sequence byte).
 - The 1306 request records the eight-byte body as hex and as four unsigned little-endian 16-bit words.
-- The first LE16 word is user-confirmed: **9 = Friendly War (วอร์กระชับมิตร)** and **4 = Warzone (สงครามกิลด์)**. The handler now labels only this first word; the remaining three words remain diagnostic-only.
+- The CSV descriptor for opcode 1306 is **b8**, so the eight-byte body is one 64-bit value, not four independent protocol fields. The observed little-endian values are user-confirmed: **9 = Friendly War (วอร์กระชับมิตร)** and **4 = Warzone (สงครามกิลด์)**. The handler now decodes the complete LE64 value and labels only these two known values.
 - A static regression test checks interception order, authenticated-session guards, project inclusion, and frame slicing.
 
 ## Evidence boundary
@@ -21,7 +21,7 @@ This increment isolates two R187237 GuildMatch outer wires from the legacy R1866
 | Client → Server | 1642 | eServer_GUILDMATCH_GET_GUILD_INFO_REQ | No body; captured frame is opcode + sequence |
 | Server → Client | 646 | eServer_GUILDMATCH_GET_GUILD_INFO_ACK | Signature b4 b4; no response capture to establish field meanings |
 | Server → Client | 1518 | eServer_GUILDMATCH_GET_GUILD_INFO_FAILED_ACK | Signature b2 b2; no response capture to establish field meanings |
-| Client → Server | 1306 | eServer_GUILDMATCH_PROTOCOL | Eight-byte body; first LE16 value: 9 = Friendly War, 4 = Warzone (user-confirmed); remaining six bytes are not semantically established |
+| Client → Server | 1306 | eServer_GUILDMATCH_PROTOCOL | One b8 (8-byte) body value; observed LE64 values: 9 = Friendly War, 4 = Warzone (user-confirmed) |
 
 The existing GuildInFoACK serializer is the legacy nested GUILD_OPERATION response and is not wire-compatible evidence for standalone R187237 opcode 646.
 
@@ -29,7 +29,7 @@ The existing GuildInFoACK serializer is the legacy nested GUILD_OPERATION respon
 
 - No 646 or 1518 response is emitted. Their signatures alone do not establish field order, field meanings, result codes, or required values.
 - No business-logic dispatch is assigned to modes 4 and 9 yet; they are decoded for diagnostics only.
-- The remaining three LE16 words in the 8-byte body have no confirmed meanings.
+- Other 64-bit values have no confirmed meanings; no behavior is assigned to them.
 - No legacy serializer is reused as a substitute for the new standalone response.
 
 Sending a guessed ACK would turn an unknown protocol into an apparently successful but potentially malformed response and could destabilize the client session.
