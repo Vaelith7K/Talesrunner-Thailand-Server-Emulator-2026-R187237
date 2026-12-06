@@ -30,6 +30,10 @@ assert(choose.includes('ReferenceEquals(callerGuildRoom, room)'),
   'caller CurrentGuildMatchRoomId must resolve to the actual current room');
 assert(choose.includes('CanSerializeGuildMatchRoom(roomForGuild)'),
   'rival room metadata is validated before serializers are constructed');
+assert(choose.includes('ReferenceEquals(room, roomForGuild)'),
+  'a room cannot be selected as its own GuildMatch rival');
+assert(choose.includes('room.GuildInfo.guildNum == roomForGuild.GuildInfo.guildNum'),
+  'two different rooms belonging to the same guild cannot be matched against each other');
 
 const guardStart = handle.indexOf('private static bool CanSerializeGuildMatchRoom');
 const guardEnd = handle.indexOf('private static void guildMatchGetLatestMatch', guardStart);
