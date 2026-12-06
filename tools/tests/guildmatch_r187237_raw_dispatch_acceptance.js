@@ -61,6 +61,9 @@ assert(handler.includes('GetProtocolModeValue') && handler.includes('ulong value
   'CSV b8 GuildMatch protocol value is decoded as LE64 with user-confirmed mode labels');
 assert(handler.includes('packet.Length - 3'),
   'body sizing excludes the 2-byte opcode and trailing sequence byte');
+assert(handler.includes('packet == null || packet.Length < 3 ? -1 : packet.Length - 3') &&
+  handler.includes('length <= 0 ? (length == 0 ? "<empty>" : "<invalid-frame>")'),
+  'truncated outer frames are distinguished from valid empty GuildMatch request bodies');
 assert(handler.includes('BitConverter.ToString(packet, 2, length)'),
   'body capture excludes the opcode and trailing sequence byte');
 assert(handler.includes('no ACK sent because the 646/1518 payload contract is not yet verified'),
