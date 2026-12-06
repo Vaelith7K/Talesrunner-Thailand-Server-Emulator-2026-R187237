@@ -82,6 +82,24 @@ namespace RoomServer.Packet
 			{
 				return;
 			}
+
+			// All GuildMatch serializers below dereference GuildInfo and the room master.
+			// Validate both sides (and the caller's GuildMatchRoomID lookup) before any
+			// state mutation so stale room/member state cannot crash the RoomServer or
+			// leave only one side marked as matching.
+			NormalRoom callerGuildRoom = Rooms.GetRoomForGuild(value.CurrentGuildMatchRoomId);
+			if (!ReferenceEquals(callerGuildRoom, room) ||
+				!CanSerializeGuildMatchRoom(room) ||
+				!CanSerializeGuildMatchRoom(roomForGuild))
+			{
+				Log.Warning(
+					"GuildMatch choose rejected: room metadata incomplete callerRoom={0} rivalRoom={1} guildMatchRoom={2}",
+					room.ID,
+					roomForGuild.ID,
+					value.CurrentGuildMatchRoomId);
+				return;
+			}
+
 			if (num == 1)
 			{
 				foreach (Account item in room.PlayerList())
@@ -106,6 +124,18 @@ namespace RoomServer.Packet
 				room.BroadcastToAll(new InvitingForGuildMatch(roomForGuild, num, master: true, last));
 				roomForGuild.BroadcastToAll(new InvitingForGuildMatch(room, num, master: false, last));
 			}
+		}
+
+		private static bool CanSerializeGuildMatchRoom(NormalRoom room)
+		{
+			if (room == null || room.GuildInfo == null || string.IsNullOrEmpty(room.Name) ||
+				string.IsNullOrEmpty(room.GuildInfo.guildName))
+			{
+				return false;
+			}
+
+			Account master = room.PlayerList().Find((Account player) => player.RoomPos == room.RoomMasterIndex);
+			return master != null && !string.IsNullOrEmpty(master.NickName);
 		}
 
 		private static void guildMatchGetLatestMatch(int GuildNum, short matchType, out List<GuildLastMatchInfo> GuildLastMatchList)
