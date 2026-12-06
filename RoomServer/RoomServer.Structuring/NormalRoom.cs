@@ -365,7 +365,25 @@ namespace RoomServer.Structuring
 				User.CurrentGuildMatchRoomId = Rooms.GuildMatchRoomID;
 				GuildMatchRoomID = Rooms.GuildMatchRoomID;
 				Interlocked.Increment(ref Rooms.GuildMatchRoomID);
-				User.SendAsync(new GameRoom_GuildMatchRoomInfo(User, last));
+
+				// GameRoom_GuildMatchRoomInfo dereferences this room, its GuildInfo,
+				// and the room master. Do not let incomplete account/guild state throw
+				// during room creation; keep the room alive and leave a clear diagnostic.
+				if (GuildInfo != null && !string.IsNullOrEmpty(GuildInfo.guildName) &&
+					!string.IsNullOrEmpty(Name) && !string.IsNullOrEmpty(User.NickName) &&
+					Rooms.GetRoomForGuild(User.CurrentGuildMatchRoomId) == this)
+				{
+					User.SendAsync(new GameRoom_GuildMatchRoomInfo(User, last));
+				}
+				else
+				{
+					Log.Warning(
+						"GuildMatch room created without initial party-info ACK: room={0} guildMatchRoom={1} user={2} guildInfoPresent={3}",
+						ID,
+						GuildMatchRoomID,
+						User.UserNum,
+						GuildInfo != null);
+				}
 			}
 			User.AgentConnect.Tell(new UserEnterRoomOK
 			{
