@@ -60,6 +60,8 @@ assert(connection.indexOf('GuildMatchProtocolTrace.Tx(logicalOp, wireOp, packet,
   'TX trace runs before server-frame encryption');
 assert(trace.includes('if (!Conf.ProtocolDebug || frame == null || frame.Length < 3)'),
   'trace is gated by ProtocolDebug and rejects incomplete frames');
+assert(trace.includes('CaptureRedactionPolicy.IsSensitive(rawOpcode, logicalOpcode)'),
+  'trace retains the shared fail-closed sensitive-opcode guard');
 assert(trace.includes('MaxFrameBytes = 4096') && trace.includes('truncated ? "yes" : "no"'),
   'trace has a bounded frame capture and explicit truncation marker');
 
