@@ -89,11 +89,13 @@ namespace RoomServer.Packet
 			// leave only one side marked as matching.
 			NormalRoom callerGuildRoom = Rooms.GetRoomForGuild(value.CurrentGuildMatchRoomId);
 			if (!ReferenceEquals(callerGuildRoom, room) ||
+				ReferenceEquals(room, roomForGuild) ||
 				!CanSerializeGuildMatchRoom(room) ||
-				!CanSerializeGuildMatchRoom(roomForGuild))
+				!CanSerializeGuildMatchRoom(roomForGuild) ||
+				room.GuildInfo.guildNum == roomForGuild.GuildInfo.guildNum)
 			{
 				Log.Warning(
-					"GuildMatch choose rejected: room metadata incomplete callerRoom={0} rivalRoom={1} guildMatchRoom={2}",
+					"GuildMatch choose rejected: stale, incomplete, or self-match room state callerRoom={0} rivalRoom={1} guildMatchRoom={2}",
 					room.ID,
 					roomForGuild.ID,
 					value.CurrentGuildMatchRoomId);
