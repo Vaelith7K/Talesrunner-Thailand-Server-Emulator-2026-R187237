@@ -67,11 +67,21 @@ namespace AgentServer.Packet
 			return length == 0 ? "<empty>" : BitConverter.ToString(packet, 2, length);
 		}
 
-		// The first LE16 value is user-confirmed: 4 = Warzone, 9 = Friendly War.
-		// Remaining words are retained as diagnostics; their meanings are unknown.
+		// CSV descriptor b8 defines one 8-byte value. User-confirmed values:
+		// 4 = Warzone, 9 = Friendly War. Decode the complete LE64 scalar.
+		private static ulong GetProtocolModeValue(byte[] packet)
+		{
+			ulong value = 0;
+			for (int i = 0; i < 8; i++)
+			{
+				value |= (ulong)packet[2 + i] << (8 * i);
+			}
+			return value;
+		}
+
 		private static string GetProtocolModeName(byte[] packet)
 		{
-			int mode = packet[2] | (packet[3] << 8);
+			ulong mode = GetProtocolModeValue(packet);
 			switch (mode)
 			{
 				case 4:
@@ -83,8 +93,8 @@ namespace AgentServer.Packet
 			}
 		}
 
-		// Diagnostic decoding only: the four words are not assigned protocol meanings
-		// except for the first LE16 mode value documented above.
+		// Diagnostic-only grouping of the single b8 body into four LE16 chunks;
+		// these chunks are not separate CSV fields.
 		private static string GetBodyWordsLE16(byte[] packet)
 		{
 			return string.Format(
