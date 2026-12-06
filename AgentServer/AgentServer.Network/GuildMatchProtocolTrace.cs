@@ -35,6 +35,41 @@ namespace AgentServer.Network
 			}
 		}
 
+
+		private const string EventFilePath = "Logs\\Agent\\guildmatch_r187237_events.tsv";
+		private const string EventHeader = "timestamp_utc\\tconnection_id\\tevent\\traw_opcode\\tbody_len\\tdetail";
+
+		// Handler milestones are separate from packet frames. Details are fixed labels or numeric
+		// mode values only; never pass account data, names, identifiers, or arbitrary packet text.
+		public static void Event(string connectionId, string eventName, ushort rawOpcode, int bodyLength, string detail)
+		{
+			if (!Conf.ProtocolDebug || (rawOpcode != 1642 && rawOpcode != 1306)
+				|| CaptureRedactionPolicy.IsSensitive(rawOpcode, rawOpcode))
+			{
+				return;
+			}
+			string safeEvent = string.IsNullOrEmpty(eventName) ? "unknown" : eventName.Replace("\\t", "_").Replace("\\r", "_").Replace("\\n", "_");
+			string safeDetail = string.IsNullOrEmpty(detail) ? "-" : detail.Replace("\\t", "_").Replace("\\r", "_").Replace("\\n", "_");
+			string row = string.Join("\\t", new string[] {
+				DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture),
+				string.IsNullOrEmpty(connectionId) ? "unknown" : connectionId,
+				safeEvent,
+				rawOpcode.ToString(CultureInfo.InvariantCulture),
+				Math.Max(0, bodyLength).ToString(CultureInfo.InvariantCulture),
+				safeDetail
+			});
+			try
+			{
+				lock (Gate)
+				{
+					Directory.CreateDirectory(DirectoryPath);
+					if (!File.Exists(EventFilePath)) File.WriteAllText(EventFilePath, EventHeader + Environment.NewLine, Encoding.UTF8);
+					File.AppendAllText(EventFilePath, row + Environment.NewLine, Encoding.UTF8);
+				}
+			}
+			catch { /* diagnostics must never affect packet processing */ }
+		}
+
 		private static void Write(string direction, ushort rawOpcode, ushort logicalOpcode, byte[] frame, string connectionId)
 		{
 			if (!Conf.ProtocolDebug || frame == null || frame.Length < 3 || CaptureRedactionPolicy.IsSensitive(rawOpcode, logicalOpcode))
