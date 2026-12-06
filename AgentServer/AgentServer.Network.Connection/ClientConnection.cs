@@ -515,6 +515,19 @@ namespace AgentServer.Network.Connections
 					GameRoomHandle.Handle_PackedRoomWrap(this, packetReader, b);
 					return;
 				}
+				// R187237 GuildMatch packets use a distinct raw-wire namespace.
+				// Intercept before the legacy logical switch: raw 1306 collides with
+				// eServer_TALESKNIGHT_ENTER_ADVENTURE_REQ in the R186632 enum.
+				if (wire == 1642)
+				{
+					GuildMatchR187237Handle.Handle_GetGuildInfoRequest(this, packetReader.Buffer);
+					return;
+				}
+				if (wire == 1306)
+				{
+					GuildMatchR187237Handle.Handle_Protocol(this, packetReader.Buffer);
+					return;
+				}
 				switch ((Opcodes)num)
 			{
 				case Opcodes.eServer_CLIENT_WEB_PAGE_URL_ACK:
