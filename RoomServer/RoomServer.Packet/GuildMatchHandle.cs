@@ -34,6 +34,10 @@ namespace RoomServer.Packet
 			{
 				NormalRoom room = Rooms.GetRoom(value.CurrentRoomId);
 				reader.ReadLEInt16();
+				if (room == null)
+				{
+					return;
+				}
 				Interlocked.Increment(ref room.RandomSearchTime);
 				value.SendAsync(new CannotFindGuildForMatch(last));
 				if (room.RandomSearchTime >= 7)
@@ -52,6 +56,10 @@ namespace RoomServer.Packet
 			if (AgentServer.CurrentAccounts.TryGetValue(key, out var value))
 			{
 				NormalRoom room = Rooms.GetRoom(value.CurrentRoomId);
+				if (room == null)
+				{
+					return;
+				}
 				room.IsSearchGuildMatch = false;
 				room.RandomSearchTime = 0;
 				room.BroadcastToAll(new GameRoom_CancelGuildMatching(last));
