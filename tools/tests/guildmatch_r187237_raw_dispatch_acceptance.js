@@ -32,9 +32,11 @@ assert(project.includes('AgentServer.Packet\\GuildMatchR187237Handle.cs'),
   'new handler is included in the AgentServer project');
 assert(handler.includes('Handle_GetGuildInfoRequest') && handler.includes('Handle_Protocol'),
   'both raw-wire handlers exist');
-assert(handler.includes('case 4:') && handler.includes('return "Warzone"') &&
+assert(handler.includes('GetProtocolModeValue') && handler.includes('ulong value = 0;') &&
+  handler.includes('value |= (ulong)packet[2 + i] << (8 * i)') &&
+  handler.includes('case 4:') && handler.includes('return "Warzone"') &&
   handler.includes('case 9:') && handler.includes('return "FriendlyWar"'),
-  'user-confirmed GuildMatch protocol modes 4 and 9 are decoded for diagnostics');
+  'CSV b8 GuildMatch protocol value is decoded as LE64 with user-confirmed mode labels');
 assert(handler.includes('packet.Length - 3'),
   'body sizing excludes the 2-byte opcode and trailing sequence byte');
 assert(handler.includes('BitConverter.ToString(packet, 2, length)'),
