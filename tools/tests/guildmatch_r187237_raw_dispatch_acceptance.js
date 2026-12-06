@@ -32,6 +32,9 @@ assert(project.includes('AgentServer.Packet\\GuildMatchR187237Handle.cs'),
   'new handler is included in the AgentServer project');
 assert(handler.includes('Handle_GetGuildInfoRequest') && handler.includes('Handle_Protocol'),
   'both raw-wire handlers exist');
+assert(handler.includes('case 4:') && handler.includes('return "Warzone"') &&
+  handler.includes('case 9:') && handler.includes('return "FriendlyWar"'),
+  'user-confirmed GuildMatch protocol modes 4 and 9 are decoded for diagnostics');
 assert(handler.includes('packet.Length - 3'),
   'body sizing excludes the 2-byte opcode and trailing sequence byte');
 assert(handler.includes('BitConverter.ToString(packet, 2, length)'),
