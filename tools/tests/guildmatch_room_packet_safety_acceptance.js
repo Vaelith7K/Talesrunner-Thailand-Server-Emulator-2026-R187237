@@ -1,0 +1,64 @@
+'use strict';
+
+// Static regression checks for null/stale-state safety in GuildMatch room packet construction.
+const fs = require('fs');
+const path = require('path');
+const root = path.resolve(__dirname, '../..');
+const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+const handle = read('RoomServer/RoomServer.Packet/GuildMatchHandle.cs');
+const room = read('RoomServer/RoomServer.Structuring/NormalRoom.cs');
+const info = read('RoomServer/RoomServer.Packet.Send/GameRoom_GuildMatchRoomInfo.cs');
+const update = read('RoomServer/RoomServer.Packet.Send/GameRoom_UpdateGuildMatchRoomI.cs');
+const rival = read('RoomServer/RoomServer.Packet.Send/GetRivalGuildInfo.cs');
+const invite = read('RoomServer/RoomServer.Packet.Send/InvitingForGuildMatch.cs');
+
+function assert(condition, message) {
+  if (!condition) {
+    console.error('FAIL: ' + message);
+    process.exitCode = 1;
+  }
+}
+
+const chooseStart = handle.indexOf('public static void Handle_ChooseGuildForMatch');
+const chooseEnd = handle.indexOf('private static bool CanSerializeGuildMatchRoom', chooseStart);
+const choose = handle.slice(chooseStart, chooseEnd);
+const validation = choose.indexOf('CanSerializeGuildMatchRoom(room)');
+const stateMutation = choose.indexOf('item.IsGuildMatching = true');
+assert(validation >= 0 && stateMutation > validation,
+  'both GuildMatch rooms are validated before any IsGuildMatching mutation');
+assert(choose.includes('ReferenceEquals(callerGuildRoom, room)'),
+  'caller CurrentGuildMatchRoomId must resolve to the actual current room');
+assert(choose.includes('CanSerializeGuildMatchRoom(roomForGuild)'),
+  'rival room metadata is validated before serializers are constructed');
+
+const guardStart = handle.indexOf('private static bool CanSerializeGuildMatchRoom');
+const guardEnd = handle.indexOf('private static void guildMatchGetLatestMatch', guardStart);
+const guard = handle.slice(guardStart, guardEnd);
+assert(guard.includes('room.GuildInfo == null') &&
+  guard.includes('room.GuildInfo.guildName') &&
+  guard.includes('room.PlayerList().Find') &&
+  guard.includes('master != null') &&
+  guard.includes('master.NickName'),
+  'room serializer guard covers GuildInfo, guild name, room master, and master nickname');
+
+const kind79 = room.indexOf('else if (RoomKindID == 79)');
+const kind79End = room.indexOf('User.AgentConnect.Tell(new UserEnterRoomOK', kind79);
+const createGuildRoom = room.slice(kind79, kind79End);
+assert(createGuildRoom.includes('GuildInfo != null') &&
+  createGuildRoom.includes('GuildInfo.guildName') &&
+  createGuildRoom.includes('Rooms.GetRoomForGuild(User.CurrentGuildMatchRoomId) == this'),
+  'initial GuildMatch party-info ACK is gated on complete room/guild identity');
+assert(createGuildRoom.includes('else') && createGuildRoom.includes('Log.Warning'),
+  'incomplete initial GuildMatch metadata is diagnosed instead of throwing');
+assert(createGuildRoom.indexOf('User.SendAsync(new GameRoom_GuildMatchRoomInfo') >
+  createGuildRoom.indexOf('Rooms.GetRoomForGuild(User.CurrentGuildMatchRoomId) == this'),
+  'initial party-info serializer is invoked only after its room lookup guard');
+
+for (const [name, source] of [['initial party-info', info], ['updated party-info', update],
+  ['rival guild info', rival], ['invite guild info', invite]]) {
+  assert(source.includes('GuildInfo.guildName') && source.includes('RoomMasterIndex'),
+    name + ' serializer assumptions are covered by the shared caller validation');
+}
+
+if (process.exitCode) process.exit(process.exitCode);
+console.log('PASS: GuildMatch room packet safety checks');
