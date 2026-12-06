@@ -518,12 +518,12 @@ namespace AgentServer.Network.Connections
 				// R187237 GuildMatch packets use a distinct raw-wire namespace.
 				// Intercept before the legacy logical switch: raw 1306 collides with
 				// eServer_TALESKNIGHT_ENTER_ADVENTURE_REQ in the R186632 enum.
-				if (wire == 1642)
+				if (wire == 1642 && CurrentAccount.isLogin)
 				{
 					GuildMatchR187237Handle.Handle_GetGuildInfoRequest(this, packetReader.Buffer);
 					return;
 				}
-				if (wire == 1306)
+				if (wire == 1306 && CurrentAccount.isLogin)
 				{
 					GuildMatchR187237Handle.Handle_Protocol(this, packetReader.Buffer);
 					return;
