@@ -21,9 +21,11 @@ namespace AgentServer.Network
 
 		public static void Rx(ushort rawOpcode, ushort logicalOpcode, byte[] decryptedFrame, string connectionId)
 		{
-			if (rawOpcode == 1642 || rawOpcode == 1306)
+			if (rawOpcode == 1642 || rawOpcode == 1306 || rawOpcode == 1459 || rawOpcode == 1469 || rawOpcode == 295)
 			{
-				Write("C->S", rawOpcode, logicalOpcode, decryptedFrame, connectionId);
+				// 295 is ENTER_ROOM_GUILDMATCH_REQ and its legacy body includes a room
+				// password. Record frame metadata only for this opcode; never write its bytes.
+				Write("C->S", rawOpcode, logicalOpcode, decryptedFrame, connectionId, rawOpcode != 295);
 			}
 		}
 
@@ -70,7 +72,7 @@ namespace AgentServer.Network
 			catch { /* diagnostics must never affect packet processing */ }
 		}
 
-		private static void Write(string direction, ushort rawOpcode, ushort logicalOpcode, byte[] frame, string connectionId)
+		private static void Write(string direction, ushort rawOpcode, ushort logicalOpcode, byte[] frame, string connectionId, bool captureBody = true)
 		{
 			if (!Conf.ProtocolDebug || frame == null || frame.Length < 3 || CaptureRedactionPolicy.IsSensitive(rawOpcode, logicalOpcode))
 			{
@@ -82,8 +84,12 @@ namespace AgentServer.Network
 			int bodyLength = frame.Length - 3;
 			byte sequence = frame[frame.Length - 1];
 			int capturedLength = Math.Min(frame.Length, MaxFrameBytes);
-			string frameHex = BitConverter.ToString(frame, 0, capturedLength);
-			string bodyHex = bodyLength == 0 ? "" : BitConverter.ToString(frame, 2, Math.Min(bodyLength, Math.Max(0, capturedLength - 3)));
+			string frameHex = captureBody
+				? BitConverter.ToString(frame, 0, capturedLength)
+				: "REDACTED_GUILDMATCH_ENTER_ROOM_BODY";
+			string bodyHex = !captureBody
+				? "REDACTED_GUILDMATCH_ENTER_ROOM_BODY"
+				: (bodyLength == 0 ? "" : BitConverter.ToString(frame, 2, Math.Min(bodyLength, Math.Max(0, capturedLength - 3))));
 			bool truncated = frame.Length > MaxFrameBytes;
 			string row = string.Join("\t", new string[]
 			{
