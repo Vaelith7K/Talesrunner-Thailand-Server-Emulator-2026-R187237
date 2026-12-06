@@ -21,9 +21,11 @@ function assert(condition, message) {
 const dispatch1642 = connection.indexOf('if (wire == 1642 && CurrentAccount.isLogin)');
 const dispatch1306 = connection.indexOf('if (wire == 1306 && CurrentAccount.isLogin)');
 const legacySwitch = connection.indexOf('switch ((Opcodes)num)', dispatch1642);
+const dispatchStage = connection.indexOf('if ((wire == 1459 || wire == 1469 || wire == 295) && CurrentAccount.isLogin)');
 
 assert(dispatch1642 >= 0, 'raw 1642 GET_GUILD_INFO_REQ is intercepted');
 assert(dispatch1306 >= 0, 'raw 1306 GUILDMATCH_PROTOCOL is intercepted');
+assert(dispatchStage >= 0, 'raw 1459/1469/295 GuildMatch stage requests are intercepted before legacy dispatch');
 assert(legacySwitch > dispatch1642 && legacySwitch > dispatch1306,
   'both raw GuildMatch routes run before the legacy logical opcode switch');
 assert(connection.indexOf('eServer_TALESKNIGHT_ENTER_ADVENTURE_REQ') >= 0,
@@ -32,6 +34,12 @@ assert(project.includes('AgentServer.Packet\\GuildMatchR187237Handle.cs'),
   'new handler is included in the AgentServer project');
 assert(handler.includes('Handle_GetGuildInfoRequest') && handler.includes('Handle_Protocol'),
   'both raw-wire handlers exist');
+assert(handler.includes('Handle_UnmappedStageRequest') &&
+  handler.includes('295_ENTER_ROOM_GUILDMATCH_REQ_REACHED') &&
+  handler.includes('body=redacted'),
+  'unmapped GuildMatch stage requests fail closed and room-entry body remains redacted');
+assert(trace.includes('rawOpcode != 1459 && rawOpcode != 1469 && rawOpcode != 295'),
+  'stage request milestones are accepted by the event trace allowlist');
 assert(handler.includes('GetProtocolModeValue') && handler.includes('ulong value = 0;') &&
   handler.includes('value |= (ulong)packet[2 + i] << (8 * i)') &&
   handler.includes('case 4:') && handler.includes('return "Warzone"') &&
