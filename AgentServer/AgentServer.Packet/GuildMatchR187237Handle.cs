@@ -1,4 +1,5 @@
 using System;
+using AgentServer.Network;
 using AgentServer.Network.Connections;
 using Serilog;
 
@@ -22,6 +23,7 @@ namespace AgentServer.Packet
 					GetBodyHex(packet),
 					GetUserNum(client),
 					GetGuildNum(client));
+				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "1642_MALFORMED_BODY", 1642, bodyBytes, "request_rejected");
 				return;
 			}
 
@@ -29,6 +31,7 @@ namespace AgentServer.Packet
 				"R187237 GuildMatch GET_GUILD_INFO_REQ raw=1642 user={0} guild={1} bodyBytes=0; no ACK sent because the 646/1518 payload contract is not yet verified",
 				GetUserNum(client),
 				GetGuildNum(client));
+			GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "1642_HANDLER_REACHED", 1642, bodyBytes, "ack_suppressed_unverified_646_1518_contract");
 		}
 
 		public static void Handle_Protocol(ClientConnection client, byte[] packet)
@@ -44,6 +47,8 @@ namespace AgentServer.Packet
 				mode,
 				bodyWords,
 				GetBodyHex(packet));
+			string modeValue = bodyBytes == 8 ? GetProtocolModeValue(packet).ToString(System.Globalization.CultureInfo.InvariantCulture) : "invalid";
+			GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "1306_HANDLER_REACHED", 1306, bodyBytes, "mode=" + modeValue + ";dispatch=diagnostic_only");
 		}
 
 		private static int GetUserNum(ClientConnection client)
