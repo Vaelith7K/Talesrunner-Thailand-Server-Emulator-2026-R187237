@@ -530,6 +530,11 @@ namespace AgentServer.Network.Connections
 					GuildMatchR187237Handle.Handle_Protocol(this, packetReader.Buffer);
 					return;
 				}
+				if ((wire == 1459 || wire == 1469 || wire == 295) && CurrentAccount.isLogin)
+				{
+					GuildMatchR187237Handle.Handle_UnmappedStageRequest(this, packetReader.Buffer, wire);
+					return;
+				}
 				switch ((Opcodes)num)
 			{
 				case Opcodes.eServer_CLIENT_WEB_PAGE_URL_ACK:
