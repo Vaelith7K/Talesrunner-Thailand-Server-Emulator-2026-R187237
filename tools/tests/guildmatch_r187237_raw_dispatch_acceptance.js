@@ -49,8 +49,12 @@ assert(connection.includes('GuildMatchProtocolTrace.Tx(logicalOp, wireOp, packet
   'plaintext TX frame is traced before encryption');
 assert(project.includes('AgentServer.Network\\GuildMatchProtocolTrace.cs'),
   'GuildMatch trace source is compiled');
-assert(trace.includes('rawOpcode == 1642 || rawOpcode == 1306'),
-  'trace captures only the two GuildMatch client request wires');
+assert(trace.includes('rawOpcode == 1642 || rawOpcode == 1306 || rawOpcode == 1459 || rawOpcode == 1469 || rawOpcode == 295'),
+  'trace captures GuildMatch protocol and preparation-room request wires');
+assert(trace.includes('rawOpcode != 295') && trace.includes('REDACTED_GUILDMATCH_ENTER_ROOM_BODY'),
+  'GuildMatch room-entry trace records metadata but never captures the body that contains a password');
+assert(trace.includes('captureBody ?') && trace.includes('bool captureBody = true'),
+  'body capture can be explicitly disabled for password-bearing GuildMatch entry frames');
 assert(trace.includes('rawOpcode == 646 || rawOpcode == 1518'),
   'trace captures GuildMatch ACK wires when emitted');
 assert(trace.includes('sequence_byte') && trace.includes('body_len') && trace.includes('body_hex'),
