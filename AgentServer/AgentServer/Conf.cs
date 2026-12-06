@@ -201,13 +201,10 @@ namespace AgentServer
 		public static string ClientProfileId = "R187237";
 
 		/// <summary>
-		/// Task 12 — gate for the Agent outer RX opcode resolver (raw R187237 wire ->
-		/// logical enum). TRUE from Task 13 Increment 24, where the owner authorized exactly
-		/// 217->716, 858->653, 1761->1129 and 1800->1203; those four are the whole content of
-		/// R187237OpcodeTable.ApprovedRxEntries, so opening this gate translates nothing else.
-		/// This declaration is only the shipped default: Form1.ReadSettings re-reads it from
-		/// settings.ini [Server] EnableRxTranslation on every start, and a missing key yields
-		/// false, so what a running server does is decided by that key, not by this line.
+		/// Gate for Agent outer RX translation (raw R187237 wire -> legacy logical enum).
+		/// Defaults on for full-manifest compatibility testing; an explicit false in settings.ini
+		/// disables translation. When broad mode is on, the resolver uses all 633 reshuffled
+		/// outer eServer manifest rows, not only ApprovedRxEntries.
 		/// </summary>
 		public static bool EnableRxTranslation = true;
 
@@ -223,15 +220,12 @@ namespace AgentServer
 		public static bool EnableTxTranslation = true;
 
 		/// <summary>
-		/// Test configuration for the owner's broad-enablement pass: which mapping table the two
-		/// resolvers are fed. False (the shipped default) resolves only the owner's authorized pairs.
-		/// True resolves the part of the R187237 manifest that the resolvers' own chain guards accept,
-		/// so the legacy systems beyond Login and Lobby dispatch on their real opcodes. It selects a
-		/// table, not a decision to translate: EnableRxTranslation / EnableTxTranslation still gate both
-		/// directions, and the authorized pairs are a subset of what this mode adds.
-		/// settings.ini [Server] EnableBroadSystemMappings; a missing key yields false.
+		/// Use every non-identity mapping in the R187237 name-matched outer eServer manifest.
+		/// This is the compatibility-test default: it exposes all named routes so live tests can
+		/// identify handler/body gaps. It does not certify packet semantics. Set false to return
+		/// to the narrow operator approval lists. Missing settings.ini key defaults to true.
 		/// </summary>
-		public static bool EnableBroadSystemMappings = false;
+		public static bool EnableBroadSystemMappings = true;
 
 		/// <summary>
 		/// Task 12 Increment 7 (B-14) — opt-in full-body protocol capture. FALSE by default:

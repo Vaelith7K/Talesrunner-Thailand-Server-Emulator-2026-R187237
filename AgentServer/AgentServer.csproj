@@ -112,10 +112,16 @@
     <Reference Include="System.Data" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.IO.Compression.FileSystem" />
-    <Reference Include="System.Memory, Version=4.0.1.1, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL" />
+    <Reference Include="System.Memory, Version=4.0.1.1, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>..\packages\System.Memory.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
     <Reference Include="System.Numerics" />
     <Reference Include="System.Runtime.Serialization" />
-    <Reference Include="System.ValueTuple, Version=4.0.3.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL" />
+    <Reference Include="System.ValueTuple, Version=4.0.3.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>..\packages\System.ValueTuple.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Xml" />
     <Reference Include="System.Xml.Linq" />
@@ -191,6 +197,7 @@
     <Compile Include="AgentServer.Network.Connection\ClientConnection.cs" />
     <Compile Include="AgentServer.Network\CaptureRedactionPolicy.cs" />
     <Compile Include="AgentServer.Network\ProtocolDump.cs" />
+    <Compile Include="AgentServer.Network\GuildMatchProtocolTrace.cs" />
     <Compile Include="AgentServer.Packet.RelayServer\NET_RelayRegistrationResult.cs" />
     <Compile Include="AgentServer.Packet.RelayServer\NET_RemoveClient.cs" />
     <Compile Include="AgentServer.Packet.RoomServer\AG_TO_RM_TO_User.cs" />
@@ -804,6 +811,7 @@
     <Compile Include="AgentServer.Packet\GuildFarmHandle.cs" />
     <Compile Include="AgentServer.Packet\GuildHandle.cs" />
     <Compile Include="AgentServer.Packet\GuildMatchHandle.cs" />
+    <Compile Include="AgentServer.Packet\GuildMatchR187237Handle.cs" />
     <Compile Include="AgentServer.Packet\GuildPlantHandle.cs" />
     <Compile Include="AgentServer.Packet\HotTimeHandle.cs" />
     <Compile Include="AgentServer.Packet\ItemHandle.cs" />

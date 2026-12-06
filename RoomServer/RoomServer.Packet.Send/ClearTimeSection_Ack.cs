@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public ClearTimeSection_Ack(byte area, int ClearTime, int sec, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_CORUN_MODE_CLEAR_TIME_SECTION_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_CORUN_MODE_CLEAR_TIME_SECTION_ACK);
 			ns.Write(area);
 			ns.Write(ClearTime);
 			ns.Write(sec);

@@ -9,7 +9,7 @@ namespace RoomServer.Packet.Send
 	{
 		public BonusStage_RankList(NormalRoom room, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_BONUS_STAGE_USER_RANK_LIST_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_BONUS_STAGE_USER_RANK_LIST_ACK);
 			IOrderedEnumerable<Account> orderedEnumerable = from p in room.PlayerList()
 				where p.Attribute != 3
 				select p into o

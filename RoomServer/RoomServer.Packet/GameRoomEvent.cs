@@ -332,7 +332,9 @@ namespace RoomServer.Packet
 					Account winplayer = (from p in room.PlayerList()
 						orderby p.Rank, p.RaceDistance descending
 						select p).FirstOrDefault();
-					Account account = room.PlayerList().FirstOrDefault((Account f) => f.GuildNum != winplayer.GuildNum);
+					Account account = winplayer == null
+						? null
+						: room.PlayerList().FirstOrDefault((Account f) => f.GuildNum != winplayer.GuildNum);
 					if (winplayer != null && account != null)
 					{
 						guildMatchRecord(winplayer.GuildNum, winplayer.GuildInfo.guildName, 0, 0, account.GuildNum, account.GuildInfo.guildName, 0, 0);

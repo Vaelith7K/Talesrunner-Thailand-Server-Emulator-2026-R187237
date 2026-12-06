@@ -186,7 +186,16 @@ namespace AgentServer.Network.Connections
 			});
 			Receive(delegate(byte[] packet)
 			{
-				clientConnection.SendAsync(packet);
+				if (packet != null && packet.Length >= 6 && packet[0] == 0x52 && packet[1] == 0x4D && packet[2] == 0x49 && packet[3] == 0x31)
+				{
+					byte[] roomInner = new byte[packet.Length - 4];
+					Buffer.BlockCopy(packet, 4, roomInner, 0, roomInner.Length);
+					clientConnection.SendAsyncRoomInner(roomInner);
+				}
+				else
+				{
+					clientConnection.SendAsync(packet);
+				}
 			});
 			Receive<Tcp.ConnectionClosed>(delegate
 			{
@@ -231,13 +240,29 @@ namespace AgentServer.Network.Connections
 			}
 		}
 
+		private void SendAsyncRoomInner(byte[] packet)
+		{
+			try
+			{
+				if (packet != null && packet.Length >= 2 && !CurrentAccount.isDisconnected)
+				{
+					byte[] array = EncryptPacket(packet, false);
+					_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(array)));
+				}
+			}
+			catch (Exception ex)
+			{
+				Log.Error("ClientConnection SendAsyncRoomInner Error:{0} isLogin:{1}", ex.ToString(), CurrentAccount.isLogin);
+			}
+		}
+
 		public void SendAsync(byte[] packet)
 		{
 			try
 			{
 				if (packet != null && packet.Length >= 2 && !CurrentAccount.isDisconnected)
 				{
-					byte[] array = EncryptPacket(packet);
+					byte[] array = EncryptPacket(packet, true);
 					_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(array)));
 				}
 			}
@@ -247,9 +272,9 @@ namespace AgentServer.Network.Connections
 			}
 		}
 
-		private byte[] EncryptPacket(byte[] packet)
+		private byte[] EncryptPacket(byte[] packet, bool applyOuterOpcodeTranslation = true)
 		{
-			if (packet != null && packet.Length >= 2)
+			if (applyOuterOpcodeTranslation && packet != null && packet.Length >= 2)
 			{
 				ushort logicalOp = (ushort)(packet[0] | (packet[1] << 8));
 				bool txMappingApplied;
@@ -266,6 +291,7 @@ namespace AgentServer.Network.Connections
 					packet = copy;
 				}
 				ProtocolDump.Tx(logicalOp, wireOp, packet, CurrentAccount != null && CurrentAccount.isLogin, ConnectionId, txMappingApplied);
+				GuildMatchProtocolTrace.Tx(logicalOp, wireOp, packet, ConnectionId);
 			}
 			bool encrypt = CurrentAccount.bLogin && CurrentAccount.EncryptKey != null;
 			if (encrypt)
@@ -435,6 +461,7 @@ namespace AgentServer.Network.Connections
 				bool rxMappingApplied;
 				num = Profile.Rx.Resolve(wire, out rxMappingApplied);
 				ProtocolDump.Rx(wire, num, packetReader.Buffer, CurrentAccount.isLogin, IP, ConnectionId, rxMappingApplied);
+				GuildMatchProtocolTrace.Rx(wire, num, packetReader.Buffer, ConnectionId);
 				// Diagnostic-only (B-14): 322/1254 are client WIRE numbers (tools/trgame_client_opcodes.tsv
 				// rows 322/1254), so this spam filter stays on the raw basis; the line now prints both
 				// numeric bases and both name provenances instead of "wire / server". The map= field is
@@ -478,6 +505,30 @@ namespace AgentServer.Network.Connections
 						}
 						CurrentAccount.SequenceNum = (byte)((b > 128) ? 1 : (b = (byte)(b * 2)));
 					}
+				}
+				// R187237 room traffic uses raw outer opcode 1885 as a packed room envelope.
+				// It is intentionally not part of the ordinary outer RX opcode map: the first
+				// two body bytes are the R187237 room-inner wire opcode, translated by RoomServer.
+				// Dispatch only for an account already in a room; RoomServer remains fail-closed
+				// through R187237RoomOpcodeTranslator.TryTranslateRx.
+				if (wire == 1885 && CurrentAccount != null && CurrentAccount.isLogin
+					&& CurrentAccount.InGame)
+				{
+					GameRoomHandle.Handle_PackedRoomWrap(this, packetReader, b);
+					return;
+				}
+				// R187237 GuildMatch packets use a distinct raw-wire namespace.
+				// Intercept before the legacy logical switch: raw 1306 collides with
+				// eServer_TALESKNIGHT_ENTER_ADVENTURE_REQ in the R186632 enum.
+				if (wire == 1642 && CurrentAccount.isLogin)
+				{
+					GuildMatchR187237Handle.Handle_GetGuildInfoRequest(this, packetReader.Buffer);
+					return;
+				}
+				if (wire == 1306 && CurrentAccount.isLogin)
+				{
+					GuildMatchR187237Handle.Handle_Protocol(this, packetReader.Buffer);
+					return;
 				}
 				switch ((Opcodes)num)
 			{

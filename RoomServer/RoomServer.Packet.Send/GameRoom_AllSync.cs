@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_AllSync(byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_ALL_LOADING_END_ALL_ROOM_USER_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_ALL_LOADING_END_ALL_ROOM_USER_ACK);
 			_ = last;
 		}
 	}

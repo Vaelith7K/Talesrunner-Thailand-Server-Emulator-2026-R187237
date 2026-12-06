@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public FarmAction_Ack(byte pos, long FarmItemID, long unk1, long unk2, bool isOn, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_FARM_MODIFY_OBJECT_LOCK_INFO_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_FARM_MODIFY_OBJECT_LOCK_INFO_ACK);
 			ns.Write(0);
 			ns.Write(FarmItemID);
 			ns.Write(unk1);

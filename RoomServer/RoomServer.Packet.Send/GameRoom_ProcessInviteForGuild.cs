@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_ProcessInviteForGuildMatch(short status, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_GUILDMATCH_MATCH_ACTION_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_GUILDMATCH_MATCH_ACTION_ACK);
 			ns.Write(status);
 			_ = last;
 		}

@@ -1,0 +1,32 @@
+name: R187237 Room Compatibility Build
+
+on:
+  push:
+    branches:
+      - work/r187237-room-inner-opcode-compat
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Validate opcode generator carry-over and one-shot overlap cases
+        run: node tools/tests/opcode_table_approval_carryover_acceptance.js
+
+      - name: Validate R187237 GuildMatch raw dispatch
+        run: node tools/tests/guildmatch_r187237_raw_dispatch_acceptance.js
+
+      - name: Build RoomServer
+        run: msbuild RoomServer\RoomServer.csproj /t:Build /p:Configuration=Release /p:Platform=AnyCPU /m /verbosity:minimal
+
+      - name: Build AgentServer
+        run: msbuild AgentServer\AgentServer.csproj /t:Build /p:Configuration=Release /p:Platform=AnyCPU /m /verbosity:minimal

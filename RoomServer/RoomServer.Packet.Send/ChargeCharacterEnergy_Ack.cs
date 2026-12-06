@@ -8,7 +8,7 @@ namespace RoomServer.Packet.Send
 	{
 		public ChargeCharacterEnergy_Ack(Account User, bool isFullAlready, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_ASSAULT_MODE_CHARGE_CHARACTER_ENERGY_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_ASSAULT_MODE_CHARGE_CHARACTER_ENERGY_ACK);
 			ns.Write((int)User.RoomPos);
 			ns.Write((!isFullAlready) ? 1 : 0);
 			ns.Write(User.HP);

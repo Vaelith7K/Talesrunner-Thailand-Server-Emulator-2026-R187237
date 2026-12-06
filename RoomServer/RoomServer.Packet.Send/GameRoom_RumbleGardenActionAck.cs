@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_RumbleGardenActionAck(byte[] payload, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_RUMBLE_GARDEN_ACTION_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_RUMBLE_GARDEN_ACTION_ACK);
 			if (payload != null && payload.Length > 0)
 			{
 				ns.Write(payload, 0, payload.Length);
@@ -20,7 +20,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_RumbleGardenGoalInAck(byte roomPos, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_RUMBLE_GARDEN_GOALIN_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_RUMBLE_GARDEN_GOALIN_ACK);
 			ns.Write(roomPos);
 			_ = last;
 		}

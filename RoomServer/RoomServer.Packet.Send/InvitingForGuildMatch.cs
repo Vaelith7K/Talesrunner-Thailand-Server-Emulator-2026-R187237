@@ -8,7 +8,7 @@ namespace RoomServer.Packet.Send
 	{
 		public InvitingForGuildMatch(NormalRoom room, short status, bool master, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_GUILDMATCH_MATCH_ACTION_NOTIFY);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_GUILDMATCH_MATCH_ACTION_NOTIFY);
 			ns.Write(status);
 			ns.Write(2);
 			ns.WriteAnsiFixed_intSize(room.PlayerList().Find((Account f) => f.RoomPos == room.RoomMasterIndex).NickName);

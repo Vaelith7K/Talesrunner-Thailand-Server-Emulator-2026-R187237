@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public FootStep_GoalIn(byte pos, int unk, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_STEPPED_GOAL_BOARD_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_STEPPED_GOAL_BOARD_ACK);
 			ns.Write(pos);
 			ns.Write(unk);
 			_ = last;

@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_GetRoomMaster(byte roompos, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_MASTER_PLAYER_INDEX_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_MASTER_PLAYER_INDEX_ACK);
 			ns.Write(roompos);
 			_ = last;
 		}

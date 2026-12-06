@@ -9,7 +9,7 @@ namespace RoomServer.Packet.Send
 		public GameRoom_GuildMatchRoomInfo(Account User, byte last)
 		{
 			NormalRoom room = Rooms.GetRoomForGuild(User.CurrentGuildMatchRoomId);
-			ns.WriteOP(RoomOpcodes.eRoom_GUILDMATCH_MY_PARTYINFO_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_GUILDMATCH_MY_PARTYINFO_ACK);
 			ns.Write((byte)1);
 			ns.Write(2);
 			ns.WriteAnsiFixed_intSize(room.PlayerList().Find((Account f) => f.RoomPos == room.RoomMasterIndex).NickName);

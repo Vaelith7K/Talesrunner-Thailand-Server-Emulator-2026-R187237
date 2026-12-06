@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public MoveToGameRoom(byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_MOVE_TO_WAIT_ROOM);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_MOVE_TO_WAIT_ROOM);
 			_ = last;
 		}
 	}

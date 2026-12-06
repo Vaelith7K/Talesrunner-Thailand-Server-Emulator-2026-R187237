@@ -43,6 +43,8 @@ namespace AgentServer.Packet
 			int isTeamPlay = requested.IsTeamPlay;
 			int itemType = requested.ItemType;
 			bool isStepOn = requested.IsStepOn;
+			Log.Information("MAKE_ROOM parsed userNum={0} roomKind={1} map={2} team={3} itemType={4} stepOn={5} passwordSet={6}",
+				currentAccount.UserNum, num3, num, isTeamPlay, itemType, isStepOn, !string.IsNullOrEmpty(password));
 			if (num3 == 79 && (currentAccount.GuildNum <= 0 || currentAccount.GuildInfo == null))
 			{
 				Client.SendAsync(new GameRoom_CreateRoomError(9, last));
@@ -109,9 +111,17 @@ namespace AgentServer.Packet
 			int kind = reader.ReadLEInt32();
 			reader.ReadLEInt32();
 			int team = reader.ReadLEInt32();
-			reader.Offset += 2;
+			int optionsStart = reader.Offset;
+			int itemOffset = reader.Offset;
 			int item = reader.ReadByte();
+			byte option1 = reader.ReadByte();
+			byte option2 = reader.ReadByte();
+			int stepOffset = reader.Offset;
 			bool step = reader.ReadBoolean();
+			string optionTail = BitConverter.ToString(reader.Buffer, optionsStart,
+				Math.Max(0, reader.Size - optionsStart));
+			Log.Information("MAKE_ROOM option bytes offset={0} tail={1} item@{2}={3} reserved={4},{5} step@{6}={7}",
+				optionsStart, optionTail, itemOffset, item, option1, option2, stepOffset, step);
 			return new RoomSettings { Name = name, Password = password, MapNum = map,
 				RoomKindID = kind, IsTeamPlay = team, ItemType = item, IsStepOn = step };
 		}

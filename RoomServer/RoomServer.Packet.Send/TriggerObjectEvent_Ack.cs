@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public TriggerObjectEvent_Ack(int unk, byte isLeave, int unk3, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_CORUN_MODE_TRIGGER_OBJECT_EVENT_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_CORUN_MODE_TRIGGER_OBJECT_EVENT_ACK);
 			ns.Write(unk);
 			ns.Write(isLeave);
 			ns.Write(unk3);

@@ -1,0 +1,82 @@
+'use strict';
+
+// Static regression checks for the isolated R187237 GuildMatch raw-wire dispatch.
+// These checks do not claim to validate unknown ACK payload layouts.
+const fs = require('fs');
+const path = require('path');
+const root = path.resolve(__dirname, '../..');
+const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+const connection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
+const handler = read('AgentServer/AgentServer.Packet/GuildMatchR187237Handle.cs');
+const project = read('AgentServer/AgentServer.csproj');
+const trace = read('AgentServer/AgentServer.Network/GuildMatchProtocolTrace.cs');
+
+function assert(condition, message) {
+  if (!condition) {
+    console.error('FAIL: ' + message);
+    process.exitCode = 1;
+  }
+}
+
+const dispatch1642 = connection.indexOf('if (wire == 1642 && CurrentAccount.isLogin)');
+const dispatch1306 = connection.indexOf('if (wire == 1306 && CurrentAccount.isLogin)');
+const legacySwitch = connection.indexOf('switch ((Opcodes)num)', dispatch1642);
+
+assert(dispatch1642 >= 0, 'raw 1642 GET_GUILD_INFO_REQ is intercepted');
+assert(dispatch1306 >= 0, 'raw 1306 GUILDMATCH_PROTOCOL is intercepted');
+assert(legacySwitch > dispatch1642 && legacySwitch > dispatch1306,
+  'both raw GuildMatch routes run before the legacy logical opcode switch');
+assert(connection.indexOf('eServer_TALESKNIGHT_ENTER_ADVENTURE_REQ') >= 0,
+  'legacy collision remains documented in the connection dispatcher');
+assert(project.includes('AgentServer.Packet\\GuildMatchR187237Handle.cs'),
+  'new handler is included in the AgentServer project');
+assert(handler.includes('Handle_GetGuildInfoRequest') && handler.includes('Handle_Protocol'),
+  'both raw-wire handlers exist');
+assert(handler.includes('GetProtocolModeValue') && handler.includes('ulong value = 0;') &&
+  handler.includes('value |= (ulong)packet[2 + i] << (8 * i)') &&
+  handler.includes('case 4:') && handler.includes('return "Warzone"') &&
+  handler.includes('case 9:') && handler.includes('return "FriendlyWar"'),
+  'CSV b8 GuildMatch protocol value is decoded as LE64 with user-confirmed mode labels');
+assert(handler.includes('packet.Length - 3'),
+  'body sizing excludes the 2-byte opcode and trailing sequence byte');
+assert(handler.includes('BitConverter.ToString(packet, 2, length)'),
+  'body capture excludes the opcode and trailing sequence byte');
+assert(handler.includes('no ACK sent because the 646/1518 payload contract is not yet verified'),
+  'unknown ACK layouts are not guessed or emitted');
+assert(connection.includes('GuildMatchProtocolTrace.Rx(wire, num, packetReader.Buffer, ConnectionId)'),
+  'decrypted RX frame is traced before dispatch');
+assert(connection.includes('GuildMatchProtocolTrace.Tx(logicalOp, wireOp, packet, ConnectionId)'),
+  'plaintext TX frame is traced before encryption');
+assert(project.includes('AgentServer.Network\\GuildMatchProtocolTrace.cs'),
+  'GuildMatch trace source is compiled');
+assert(trace.includes('rawOpcode == 1642 || rawOpcode == 1306'),
+  'trace captures only the two GuildMatch client request wires');
+assert(trace.includes('rawOpcode == 646 || rawOpcode == 1518'),
+  'trace captures GuildMatch ACK wires when emitted');
+assert(trace.includes('sequence_byte') && trace.includes('body_len') && trace.includes('body_hex'),
+  'trace records sequence byte and separates body from frame');
+assert(!trace.includes('UserNum') && !trace.includes('GuildNum') && !trace.includes('EncryptKey'),
+  'trace does not record account identifiers or cryptographic keys');
+assert(connection.indexOf('packetReader.Decrypt(CurrentAccount.EncryptKey, CurrentAccount.XorKey);') <
+  connection.indexOf('GuildMatchProtocolTrace.Rx(wire, num, packetReader.Buffer, ConnectionId)'),
+  'RX trace runs after client-frame decryption');
+assert(connection.indexOf('GuildMatchProtocolTrace.Tx(logicalOp, wireOp, packet, ConnectionId)') <
+  connection.indexOf('Encrypt.EncryptServerPayload(CurrentAccount.EncryptKey, CurrentAccount.XorKey, packet)'),
+  'TX trace runs before server-frame encryption');
+assert(trace.includes('if (!Conf.ProtocolDebug || frame == null || frame.Length < 3 || CaptureRedactionPolicy.IsSensitive(rawOpcode, logicalOpcode))'),
+  'trace is gated by ProtocolDebug, rejects incomplete frames, and applies sensitive-opcode redaction');
+assert(trace.includes('CaptureRedactionPolicy.IsSensitive(rawOpcode, logicalOpcode)'),
+  'trace retains the shared fail-closed sensitive-opcode guard');
+assert(trace.includes('MaxFrameBytes = 4096') && trace.includes('truncated ? "yes" : "no"'),
+  'trace has a bounded frame capture and explicit truncation marker');
+assert(trace.includes('guildmatch_r187237_events.tsv') && trace.includes('EventHeader'),
+  'handler milestones are written to a separate event trace with a stable schema');
+assert(trace.includes('public static void Event(') && trace.includes('CaptureRedactionPolicy.IsSensitive(rawOpcode, rawOpcode)'),
+  'handler event trace is ProtocolDebug-gated and applies sensitive-opcode redaction');
+assert(handler.includes('1642_HANDLER_REACHED') && handler.includes('ack_suppressed_unverified_646_1518_contract'),
+  '1642 handler records that it was reached and why no ACK was emitted');
+assert(handler.includes('1306_HANDLER_REACHED') && handler.includes('dispatch=diagnostic_only'),
+  '1306 handler records the decoded mode without claiming a gameplay action was performed');
+
+if (process.exitCode) process.exit(process.exitCode);
+console.log('PASS: R187237 GuildMatch raw-dispatch regression checks');

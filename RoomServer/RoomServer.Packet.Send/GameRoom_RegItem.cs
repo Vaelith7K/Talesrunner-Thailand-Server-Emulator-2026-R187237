@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_RegItem(int time, int itemid, int CapsuleNum, byte[] bytes, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_MAKE_ITEM_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_MAKE_ITEM_ACK);
 			ns.Write(time);
 			ns.Write(itemid);
 			ns.Write(CapsuleNum);

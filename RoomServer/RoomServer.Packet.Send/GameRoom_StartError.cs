@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_StartError(int error, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_REUQEST_CANT_START_COUNTING_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_REUQEST_CANT_START_COUNTING_ACK);
 			ns.Write(error);
 			_ = last;
 		}
