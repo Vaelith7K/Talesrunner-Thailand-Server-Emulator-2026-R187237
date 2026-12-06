@@ -810,6 +810,7 @@
     <Compile Include="AgentServer.Packet\GuildFarmHandle.cs" />
     <Compile Include="AgentServer.Packet\GuildHandle.cs" />
     <Compile Include="AgentServer.Packet\GuildMatchHandle.cs" />
+    <Compile Include="AgentServer.Packet\\GuildMatchR187237Handle.cs" />
     <Compile Include="AgentServer.Packet\GuildPlantHandle.cs" />
     <Compile Include="AgentServer.Packet\HotTimeHandle.cs" />
     <Compile Include="AgentServer.Packet\ItemHandle.cs" />
