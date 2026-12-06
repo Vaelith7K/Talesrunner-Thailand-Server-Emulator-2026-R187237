@@ -34,6 +34,34 @@ namespace AgentServer.Packet
 			GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "1642_HANDLER_REACHED", 1642, bodyBytes, "ack_suppressed_unverified_646_1518_contract");
 		}
 
+		// These R187237 requests have confirmed client-side names but no approved
+		// body-to-legacy mapping yet. Consume them at the raw boundary so they cannot
+		// fall through into an unrelated R186632 logical opcode with the same number.
+		// 295 is password-bearing: record metadata only and never inspect/log its body.
+		public static void Handle_UnmappedStageRequest(ClientConnection client, byte[] packet, ushort rawOpcode)
+		{
+			int bodyBytes = GetBodyLength(packet);
+			string eventName;
+			switch (rawOpcode)
+			{
+				case 1459: eventName = "1459_SEARCHING_PARTY_START_REQ_REACHED"; break;
+				case 1469: eventName = "1469_MATCH_ACTION_REQ_REACHED"; break;
+				case 295: eventName = "295_ENTER_ROOM_GUILDMATCH_REQ_REACHED"; break;
+				default: return;
+			}
+
+			Log.Warning(
+				"R187237 GuildMatch request raw={0} bodyBytes={1}; legacy mapping withheld pending body contract",
+				rawOpcode,
+				bodyBytes);
+			GuildMatchProtocolTrace.Event(
+				client != null ? client.ConnectionId : null,
+				eventName,
+				rawOpcode,
+				bodyBytes,
+				rawOpcode == 295 ? "dispatch=withheld;body=redacted" : "dispatch=withheld;body=not_captured");
+		}
+
 		public static void Handle_Protocol(ClientConnection client, byte[] packet)
 		{
 			int bodyBytes = GetBodyLength(packet);
