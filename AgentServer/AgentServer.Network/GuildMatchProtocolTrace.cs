@@ -37,11 +37,12 @@ namespace AgentServer.Network
 
 		private static void Write(string direction, ushort rawOpcode, ushort logicalOpcode, byte[] frame, string connectionId)
 		{
-			if (!Conf.ProtocolDebug || frame == null || frame.Length < 3)
+			if (!Conf.ProtocolDebug || frame == null || frame.Length < 3 || CaptureRedactionPolicy.IsSensitive(rawOpcode, logicalOpcode))
 			{
 				return;
 			}
 
+			// The explicit GuildMatch wire allowlist is non-auth protocol; still fail closed if either numeric basis collides with a sensitive legacy opcode.
 			// Frame layout at this call site: 2-byte little-endian opcode, payload, trailing sequence byte.
 			int bodyLength = frame.Length - 3;
 			byte sequence = frame[frame.Length - 1];
