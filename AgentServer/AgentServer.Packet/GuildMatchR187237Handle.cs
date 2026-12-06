@@ -35,11 +35,13 @@ namespace AgentServer.Packet
 		{
 			int bodyBytes = GetBodyLength(packet);
 			string bodyWords = bodyBytes == 8 ? GetBodyWordsLE16(packet) : "unavailable";
+			string mode = bodyBytes == 8 ? GetProtocolModeName(packet) : "unavailable";
 			Log.Warning(
-				"R187237 GuildMatch PROTOCOL raw=1306 user={0} guild={1} bodyBytes={2} expectedBodyBytes=8 bodyWordsLE16={3} body={4}; legacy TalesKnight dispatch bypassed",
+				"R187237 GuildMatch PROTOCOL raw=1306 user={0} guild={1} bodyBytes={2} expectedBodyBytes=8 mode={3} bodyWordsLE16={4} body={5}; legacy TalesKnight dispatch bypassed",
 				GetUserNum(client),
 				GetGuildNum(client),
 				bodyBytes,
+				mode,
 				bodyWords,
 				GetBodyHex(packet));
 		}
@@ -65,7 +67,24 @@ namespace AgentServer.Packet
 			return length == 0 ? "<empty>" : BitConverter.ToString(packet, 2, length);
 		}
 
-		// Diagnostic decoding only: the four words are not assigned protocol meanings.
+		// The first LE16 value is user-confirmed: 4 = Warzone, 9 = Friendly War.
+		// Remaining words are retained as diagnostics; their meanings are unknown.
+		private static string GetProtocolModeName(byte[] packet)
+		{
+			int mode = packet[2] | (packet[3] << 8);
+			switch (mode)
+			{
+				case 4:
+					return "Warzone";
+				case 9:
+					return "FriendlyWar";
+				default:
+					return string.Format("Unknown({0})", mode);
+			}
+		}
+
+		// Diagnostic decoding only: the four words are not assigned protocol meanings
+		// except for the first LE16 mode value documented above.
 		private static string GetBodyWordsLE16(byte[] packet)
 		{
 			return string.Format(
