@@ -1,0 +1,42 @@
+'use strict';
+
+// Static regression checks for the isolated R187237 GuildMatch raw-wire dispatch.
+// These checks do not claim to validate unknown ACK payload layouts.
+const fs = require('fs');
+const path = require('path');
+const root = path.resolve(__dirname, '../..');
+const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+const connection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
+const handler = read('AgentServer/AgentServer.Packet/GuildMatchR187237Handle.cs');
+const project = read('AgentServer/AgentServer.csproj');
+
+function assert(condition, message) {
+  if (!condition) {
+    console.error('FAIL: ' + message);
+    process.exitCode = 1;
+  }
+}
+
+const dispatch1642 = connection.indexOf('if (wire == 1642 && CurrentAccount.isLogin)');
+const dispatch1306 = connection.indexOf('if (wire == 1306 && CurrentAccount.isLogin)');
+const legacySwitch = connection.indexOf('switch ((Opcodes)num)', dispatch1642);
+
+assert(dispatch1642 >= 0, 'raw 1642 GET_GUILD_INFO_REQ is intercepted');
+assert(dispatch1306 >= 0, 'raw 1306 GUILDMATCH_PROTOCOL is intercepted');
+assert(legacySwitch > dispatch1642 && legacySwitch > dispatch1306,
+  'both raw GuildMatch routes run before the legacy logical opcode switch');
+assert(connection.indexOf('eServer_TALESKNIGHT_ENTER_ADVENTURE_REQ') >= 0,
+  'legacy collision remains documented in the connection dispatcher');
+assert(project.includes('AgentServer.Packet\\GuildMatchR187237Handle.cs'),
+  'new handler is included in the AgentServer project');
+assert(handler.includes('Handle_GetGuildInfoRequest') && handler.includes('Handle_Protocol'),
+  'both raw-wire handlers exist');
+assert(handler.includes('packet.Length - 3'),
+  'body sizing excludes the 2-byte opcode and trailing sequence byte');
+assert(handler.includes('BitConverter.ToString(packet, 2, length)'),
+  'body capture excludes the opcode and trailing sequence byte');
+assert(handler.includes('no ACK sent because the 646/1518 payload contract is not yet verified'),
+  'unknown ACK layouts are not guessed or emitted');
+
+if (process.exitCode) process.exit(process.exitCode);
+console.log('PASS: R187237 GuildMatch raw-dispatch regression checks');
