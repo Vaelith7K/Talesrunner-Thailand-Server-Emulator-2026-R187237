@@ -37,7 +37,7 @@ assert(handler.includes('Handle_GetGuildInfoRequest') && handler.includes('Handl
 const getInfoStart = handler.indexOf('public static void Handle_GetGuildInfoRequest(');
 const getInfoEnd = handler.indexOf('public static void Handle_UnmappedStageRequest(', getInfoStart);
 const getInfoHandler = handler.slice(getInfoStart, getInfoEnd);
-assert(getInfoHandler.includes('malformedBodyBytes={0} body=redacted') &&
+assert(getInfoHandler.includes('invalidFrameOrBodyLength={0} body=redacted') &&
   !getInfoHandler.includes('GetBodyHex(packet)') &&
   !getInfoHandler.includes('BitConverter.ToString'),
   'malformed lobby Get Guild Info requests log metadata only and never dump body bytes');
