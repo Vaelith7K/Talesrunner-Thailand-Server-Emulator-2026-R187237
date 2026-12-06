@@ -34,6 +34,13 @@ assert(project.includes('AgentServer.Packet\\GuildMatchR187237Handle.cs'),
   'new handler is included in the AgentServer project');
 assert(handler.includes('Handle_GetGuildInfoRequest') && handler.includes('Handle_Protocol'),
   'both raw-wire handlers exist');
+const getInfoStart = handler.indexOf('public static void Handle_GetGuildInfoRequest(');
+const getInfoEnd = handler.indexOf('public static void Handle_UnmappedStageRequest(', getInfoStart);
+const getInfoHandler = handler.slice(getInfoStart, getInfoEnd);
+assert(getInfoHandler.includes('malformedBodyBytes={0} body=redacted') &&
+  !getInfoHandler.includes('GetBodyHex(packet)') &&
+  !getInfoHandler.includes('BitConverter.ToString'),
+  'malformed lobby Get Guild Info requests log metadata only and never dump body bytes');
 assert(handler.includes('Handle_UnmappedStageRequest') &&
   handler.includes('295_ENTER_ROOM_GUILDMATCH_REQ_REACHED') &&
   handler.includes('body=redacted'),
