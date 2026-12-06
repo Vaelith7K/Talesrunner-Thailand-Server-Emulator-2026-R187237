@@ -22,6 +22,9 @@ jobs:
       - name: Validate opcode generator carry-over and one-shot overlap cases
         run: node tools/tests/opcode_table_approval_carryover_acceptance.js
 
+      - name: Validate R187237 GuildMatch raw dispatch
+        run: node tools/tests/guildmatch_r187237_raw_dispatch_acceptance.js
+
       - name: Build RoomServer
         run: msbuild RoomServer\RoomServer.csproj /t:Build /p:Configuration=Release /p:Platform=AnyCPU /m /verbosity:minimal
 
