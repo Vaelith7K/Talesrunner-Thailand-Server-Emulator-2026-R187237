@@ -25,6 +25,9 @@ jobs:
       - name: Validate R187237 GuildMatch raw dispatch
         run: node tools/tests/guildmatch_r187237_raw_dispatch_acceptance.js
 
+      - name: Validate legacy GuildMatch room lifecycle safety
+        run: node tools/tests/guildmatch_legacy_room_safety_acceptance.js
+
       - name: Build RoomServer
         run: msbuild RoomServer\RoomServer.csproj /t:Build /p:Configuration=Release /p:Platform=AnyCPU /m /verbosity:minimal
 
