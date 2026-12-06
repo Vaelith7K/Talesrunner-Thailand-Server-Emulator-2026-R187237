@@ -197,6 +197,7 @@
     <Compile Include="AgentServer.Network.Connection\ClientConnection.cs" />
     <Compile Include="AgentServer.Network\CaptureRedactionPolicy.cs" />
     <Compile Include="AgentServer.Network\ProtocolDump.cs" />
+    <Compile Include="AgentServer.Network\GuildMatchProtocolTrace.cs" />
     <Compile Include="AgentServer.Packet.RelayServer\NET_RelayRegistrationResult.cs" />
     <Compile Include="AgentServer.Packet.RelayServer\NET_RemoveClient.cs" />
     <Compile Include="AgentServer.Packet.RoomServer\AG_TO_RM_TO_User.cs" />
