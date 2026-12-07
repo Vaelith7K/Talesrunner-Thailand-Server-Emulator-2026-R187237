@@ -4,10 +4,10 @@
 
 Analyze the user-provided `R188181_test_click(1).pcapng` together with the supplied R188181 `trgame.exe` and the active R187237 server's checked-in transport implementation.
 
-Capture SHA-256: `a2b5f8d9c4f2d66d9e6d9a7a4c0c6b8b0d9f8f4c7a0f1d2e3b4c5d6e7f8091a2` (placeholder not to be used)
+Capture SHA-256: `7b43747bb52ae0f1e29e515fcf3515f08e09754adcb34b4baab8a286985236df`
 Executable SHA-256: `7aa13e0a74141e64b2316e9a41e1f3d8189ccf8082816db94154ef122f71dc54`
 
-The capture contains 5,119 captured frames in one Ethernet interface. Parsed network frames include 4,678 UDP datagrams and 268 TCP segments (other frames include non-IPv4/unsupported traffic). Capture duration is approximately 22 seconds.
+The capture contains 5,119 captured frames in one Ethernet interface. Parsed network frames include 4,678 UDP datagrams and 268 TCP segments (other frames include non-IPv4/unsupported traffic). Capture duration is 22.763 seconds (2026-12-07 09:34:30.314–09:34:53.077 UTC).
 
 This is transport analysis only. The file contains the user's test activity for both Friendly Match and Guild War, but it does not contain an external timestamp annotation identifying which individual click/action belongs to which mode. Do not label packets as Friendly Match or Guild War based only on timing/port.
 
@@ -17,7 +17,7 @@ This is transport analysis only. The file contains the user's test activity for 
 |---|---:|---:|
 | 192.168.1.44:58351 ↔ 103.70.7.200:9153 | 68 | 13,327 |
 | 192.168.1.44:58353 ↔ 103.70.7.200:9000 | 4 | 20 |
-| Other TCP flows | 196 | 32,? |
+| Other TCP flows | 196 | 33,012 |
 
 The 9153 flow contains 15 client-to-server payload segments and 35 server-to-client payload segments. It is the strongest candidate for the game's Agent TCP channel in this capture, but the application-level command identities remain encrypted/unresolved.
 
