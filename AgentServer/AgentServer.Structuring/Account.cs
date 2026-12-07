@@ -225,6 +225,10 @@ namespace AgentServer.Structuring
 
 		public int CurrentRoomId { get; set; }
 
+		/// <summary>Serializes the one-time automatic Guild Match waiting-room request per room visit.</summary>
+		public readonly object GuildMatchWaitingRoomLock = new object();
+		public bool GuildMatchWaitingRoomCreatePending { get; set; }
+
 		public byte RoomPos { get; set; }
 
 		public bool EndLoading { get; set; }
@@ -442,6 +446,10 @@ namespace AgentServer.Structuring
 
 		public void LeaveRoomReset()
 		{
+			lock (GuildMatchWaitingRoomLock)
+			{
+				GuildMatchWaitingRoomCreatePending = false;
+			}
 			InGame = false;
 			IsReady = false;
 			RoomPos = 0;
