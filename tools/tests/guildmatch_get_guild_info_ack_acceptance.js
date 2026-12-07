@@ -36,9 +36,9 @@ assert(ack.includes('ns.WriteOP((short)646);') &&
   ack.includes('ns.Write(failedReason);') &&
   ack.includes('ns.Write(last);'),
   'ACK serializes raw opcode 646, two 4-byte fields, and sequence byte');
-assert(csv.split(/\\r?\\n/).some(line => line === '646,eServer_GUILDMATCH_GET_GUILD_INFO_ACK,b4 b4'),
+assert(csv.split(/\r?\n/).some(line => line === '646,eServer_GUILDMATCH_GET_GUILD_INFO_ACK,b4 b4'),
   'client opcode manifest confirms ACK body descriptor b4 b4');
-assert(csv.split(/\\r?\\n/).some(line => line === '1518,eServer_GUILDMATCH_GET_GUILD_INFO_FAILED_ACK,b2 b2'),
+assert(csv.split(/\r?\n/).some(line => line === '1518,eServer_GUILDMATCH_GET_GUILD_INFO_FAILED_ACK,b2 b2'),
   'client opcode manifest confirms a distinct failure ACK descriptor b2 b2');
 
 if (process.exitCode) process.exit(process.exitCode);
