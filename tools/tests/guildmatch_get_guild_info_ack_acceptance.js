@@ -39,8 +39,8 @@ assert(connection.includes('if (!applyOuterOpcodeTranslation && packet != null &
 assert(connection.includes('public bool SendAsyncRaw(NetPacket packet)') &&
   connection.includes('return true;') && connection.includes('return false;'),
   'raw send reports whether a packet was accepted into the connection write queue');
-assert(handler.includes('1642_ACK_WRITE_QUEUED') &&
-  handler.includes('1642_ACK_WRITE_NOT_QUEUED') &&
+assert(handler.includes('1642_ACK_WRITE_SUBMITTED') &&
+  handler.includes('1642_ACK_WRITE_NOT_SUBMITTED') &&
   handler.includes('1642_ACK_REJECTED'),
   'Guild Match ACK diagnostics distinguish validation rejection and write queue outcome');
 assert(ack.includes('ns.WriteOP((short)646);') &&
