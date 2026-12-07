@@ -34,10 +34,11 @@ namespace AgentServer.Packet
 			}
 
 			int matchType = account.GuildMatchType;
+			int protocolRevisionAtAck = account.GuildMatchProtocolRevision;
 			if (matchType != 4 && matchType != 9)
 			{
-				Log.Warning("R188181 GuildMatch GET_GUILD_INFO_REQ has no preceding valid mode user={0} guild={1} mode={2}", account.UserNum, account.GuildNum, matchType);
-				GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_MODE_MISSING", 1642, bodyBytes, "mode=" + matchType + ";ack_not_sent");
+				Log.Warning("R187237 GuildMatch GET_GUILD_INFO_REQ has no cached protocol mode user={0} guild={1} mode={2} protocolRevision={3}", account.UserNum, account.GuildNum, matchType, protocolRevisionAtAck);
+				GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_MODE_MISSING", 1642, bodyBytes, "mode=" + matchType + ";protocolRevision=" + protocolRevisionAtAck + ";ack_not_sent");
 				return;
 			}
 
@@ -56,8 +57,8 @@ namespace AgentServer.Packet
 			// CSV: success ACK 646 has b4,b4; client callback identifies the values as match type and failed reason.
 			// 646 is a raw R188181 wire opcode and must bypass the legacy TX map.
 			client.SendAsyncRaw(new GuildMatchGetGuildInfoAck(matchType, 0, last));
-			Log.Information("R188181 GuildMatch GET_GUILD_INFO_ACK sent user={0} guild={1} mode={2} guildNameLength={3}", account.UserNum, account.GuildNum, matchType, guildInfo.guildName.Length);
-			GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_ACK_SENT", 646, 8, "mode=" + matchType + ";failedReason=0;guild=" + account.GuildNum);
+			Log.Information("R187237 GuildMatch GET_GUILD_INFO_ACK sent user={0} guild={1} ackMode={2} protocolRevisionAtAck={3} guildNameLength={4}; ACK mode is the last cached 1306 value, not proof of the mode for this click", account.UserNum, account.GuildNum, matchType, protocolRevisionAtAck, guildInfo.guildName.Length);
+			GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_ACK_SENT", 646, 8, "ackMode=" + matchType + ";protocolRevisionAtAck=" + protocolRevisionAtAck + ";failedReason=0;guild=" + account.GuildNum);
 		}
 
 		// These R187237 requests have confirmed client-side names but no approved
@@ -103,12 +104,17 @@ namespace AgentServer.Packet
 				GetBodyHex(packet));
 			string modeValue = bodyBytes == 8 ? GetProtocolModeValue(packet).ToString(System.Globalization.CultureInfo.InvariantCulture) : "invalid";
 			Account account = client != null ? client.CurrentAccount : null;
+			int protocolRevision = 0;
+			int previousMode = 0;
 			if (account != null)
 			{
+				previousMode = account.GuildMatchType;
 				ulong value = bodyBytes == 8 ? GetProtocolModeValue(packet) : 0;
 				account.GuildMatchType = value == 4 || value == 9 ? (int)value : 0;
+				protocolRevision = ++account.GuildMatchProtocolRevision;
 			}
-			GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "1306_HANDLER_REACHED", 1306, bodyBytes, "mode=" + modeValue + ";dispatch=mode_cached");
+			Log.Information("R187237 GuildMatch PROTOCOL cached user={0} previousMode={1} newMode={2} protocolRevision={3}", GetUserNum(client), previousMode, modeValue, protocolRevision);
+			GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "1306_HANDLER_REACHED", 1306, bodyBytes, "mode=" + modeValue + ";previousMode=" + previousMode + ";protocolRevision=" + protocolRevision + ";dispatch=mode_cached");
 		}
 
 		private static int GetUserNum(ClientConnection client)
