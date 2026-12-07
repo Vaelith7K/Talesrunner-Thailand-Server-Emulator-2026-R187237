@@ -1,0 +1,51 @@
+'use strict';
+
+// Verify observability for each GuildMatch zone click and the first room-create request.
+// This test intentionally does not infer retries: each 217 row is an independent click request.
+const fs = require('fs');
+const path = require('path');
+const root = path.resolve(__dirname, '../..');
+const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+const connection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
+const lobby = read('AgentServer/AgentServer.Packet/LobbyHandle.cs');
+const ping = read('AgentServer/AgentServer.Packet.Send/PingTime.cs');
+const trace = read('AgentServer/AgentServer.Network/GuildMatchProtocolTrace.cs');
+const room = read('AgentServer/AgentServer.Packet/GameRoomHandle.cs');
+const csv = read('csv/trgame_unpacked_opcode.csv');
+const wireTable = read('AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs');
+
+function assert(condition, message) {
+  if (!condition) {
+    console.error('FAIL: ' + message);
+    process.exitCode = 1;
+  }
+}
+
+assert(connection.includes('case Opcodes.eServer_GET_SERVER_TIME_REQ:\n\t\t\t\t\tGuildMatchProtocolTrace.Event(ConnectionId, "217_SERVER_TIME_HANDLER_REACHED"') &&
+  connection.includes('LobbyHandle.HandlePingTime(this, 1, b);'),
+  'each logical 716 server-time request reaches the existing PingTime handler');
+assert(lobby.includes('Client.SendAsync(new PingTime(User.bLogin, time, last));'),
+  'normal server-time handling emits one PingTime response for the request');
+assert(ping.includes('ns.WriteOP(Opcodes.eServer_GET_SERVER_TIME_ACK);') &&
+  ping.includes('ns.Write(time);'),
+  'server-time response body is the 64-bit timestamp required by the client');
+assert(csv.split(/\r?\n/).includes('217,eServer_GET_SERVER_TIME_REQ,') &&
+  csv.split(/\r?\n/).includes('190,eServer_GET_SERVER_TIME_ACK,b8') &&
+  wireTable.includes('new Entry("eServer_GET_SERVER_TIME_REQ", 217, 716)') &&
+  wireTable.includes('new Entry("eServer_GET_SERVER_TIME_ACK", 190, 1287)'),
+  'raw request 217 and raw ACK 190 are paired by the R187237 opcode manifest');
+assert(trace.includes('rawOpcode == 646 || rawOpcode == 1518 || rawOpcode == 190') &&
+  trace.includes('rawOpcode != 190'),
+  'S->C trace records ACK 190 as an 8-byte body without inventing a sequence byte');
+assert(trace.includes('rawOpcode == 217 || rawOpcode == 448') &&
+  trace.includes('rawOpcode != 295 && rawOpcode != 448'),
+  'trace records each time request and room-create metadata while redacting room-create bytes');
+assert(trace.includes('hasSequenceByte ? 3 : 2'),
+  'trace computes the server-time ACK body boundary without a trailing sequence byte');
+assert(room.includes('448_GUILDMATCH_MAKE_ROOM_REACHED') &&
+  room.includes('448_GUILDMATCH_CREATE_REJECTED') &&
+  room.includes('448_GUILDMATCH_CREATE_FORWARDED'),
+  'GuildMatch MAKE_ROOM handler records entry, rejection, and RoomServer-forwarding milestones');
+
+if (process.exitCode) process.exit(process.exitCode);
+console.log('PASS: R187237 GuildMatch time/room response trace checks');
