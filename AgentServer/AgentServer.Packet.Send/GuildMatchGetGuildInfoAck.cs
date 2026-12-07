@@ -3,7 +3,7 @@ using LocalCommons.Network;
 namespace AgentServer.Packet.Send
 {
 	/// <summary>
-	/// R188181 raw-wire GUILDMATCH_GET_GUILD_INFO_ACK.
+	/// R187237 raw-wire GUILDMATCH_GET_GUILD_INFO_ACK. Field semantics remain provisional.
 	/// CSV body descriptor is b4 b4: match type followed by failed reason.
 	/// </summary>
 	public sealed class GuildMatchGetGuildInfoAck : NetPacket
