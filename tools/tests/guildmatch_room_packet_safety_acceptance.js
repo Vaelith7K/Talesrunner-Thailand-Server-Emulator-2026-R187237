@@ -8,7 +8,7 @@ const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 const handle = read('RoomServer/RoomServer.Packet/GuildMatchHandle.cs');
 const room = read('RoomServer/RoomServer.Structuring/NormalRoom.cs');
 const info = read('RoomServer/RoomServer.Packet.Send/GameRoom_GuildMatchRoomInfo.cs');
-const partyId = read('RoomServer/RoomServer.Packet.Send/GameRoom_JoinGuildMatch.cs');
+const partyId = read('AgentServer/AgentServer.Packet.Send/GameRoom_JoinGuildMatch.cs');
 const update = read('RoomServer/RoomServer.Packet.Send/GameRoom_UpdateGuildMatchRoomI.cs');
 const rival = read('RoomServer/RoomServer.Packet.Send/GetRivalGuildInfo.cs');
 const invite = read('RoomServer/RoomServer.Packet.Send/InvitingForGuildMatch.cs');
