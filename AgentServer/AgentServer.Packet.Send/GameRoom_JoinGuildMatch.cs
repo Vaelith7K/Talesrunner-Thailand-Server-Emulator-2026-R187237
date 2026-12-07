@@ -10,7 +10,6 @@ namespace AgentServer.Packet.Send
 		{
 			ns.WriteOP(Opcodes.eServer_GUILDMATCH_GET_PARTY_ID_ACK);
 			ns.Write(Rooms.GuildMatchRoomID);
-			ns.Write(1);
 			ns.Write(last);
 		}
 	}
