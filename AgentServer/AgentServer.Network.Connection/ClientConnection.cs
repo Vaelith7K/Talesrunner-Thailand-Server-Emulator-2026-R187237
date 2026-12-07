@@ -752,6 +752,7 @@ namespace AgentServer.Network.Connections
 					break;
 				}
 				case Opcodes.eServer_GET_SERVER_TIME_REQ:
+					GuildMatchProtocolTrace.Event(ConnectionId, "217_SERVER_TIME_HANDLER_REACHED", 217, packetReader.Buffer.Length - 3, "response=raw190;bodyBytes=8");
 					LobbyHandle.HandlePingTime(this, 1, b);
 					break;
 				case Opcodes.eServer_LIVE_MSG:
