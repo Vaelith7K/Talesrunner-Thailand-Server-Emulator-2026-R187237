@@ -1,6 +1,9 @@
 using System;
 using AgentServer.Network;
 using AgentServer.Network.Connections;
+using AgentServer.Packet.Send;
+using AgentServer.Structuring;
+using AgentServer.Structuring.Guild;
 using Serilog;
 
 namespace AgentServer.Packet
@@ -12,25 +15,49 @@ namespace AgentServer.Packet
 	/// </summary>
 	public static class GuildMatchR187237Handle
 	{
-		public static void Handle_GetGuildInfoRequest(ClientConnection client, byte[] packet)
+		public static void Handle_GetGuildInfoRequest(ClientConnection client, byte[] packet, byte last)
 		{
 			int bodyBytes = GetBodyLength(packet);
 			if (bodyBytes != 0)
 			{
-				Log.Warning(
-					"R187237 GuildMatch GET_GUILD_INFO_REQ raw=1642 invalidFrameOrBodyLength={0} body=redacted user={1} guild={2}",
-					bodyBytes,
-					GetUserNum(client),
-					GetGuildNum(client));
+				Log.Warning("R188181 GuildMatch GET_GUILD_INFO_REQ raw=1642 invalidFrameOrBodyLength={0} user={1} guild={2}", bodyBytes, GetUserNum(client), GetGuildNum(client));
 				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "1642_MALFORMED_BODY", 1642, bodyBytes, "request_rejected");
 				return;
 			}
 
-			Log.Warning(
-				"R187237 GuildMatch GET_GUILD_INFO_REQ raw=1642 user={0} guild={1} bodyBytes=0; no ACK sent because the 646/1518 payload contract is not yet verified",
-				GetUserNum(client),
-				GetGuildNum(client));
-			GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "1642_HANDLER_REACHED", 1642, bodyBytes, "ack_suppressed_unverified_646_1518_contract");
+			Account account = client != null ? client.CurrentAccount : null;
+			if (account == null || account.GuildNum <= 0)
+			{
+				Log.Warning("R188181 GuildMatch GET_GUILD_INFO_REQ rejected: no guild user={0}", GetUserNum(client));
+				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "1642_NO_GUILD", 1642, bodyBytes, "ack_not_sent");
+				return;
+			}
+
+			int matchType = account.GuildMatchType;
+			if (matchType != 4 && matchType != 9)
+			{
+				Log.Warning("R188181 GuildMatch GET_GUILD_INFO_REQ has no preceding valid mode user={0} guild={1} mode={2}", account.UserNum, account.GuildNum, matchType);
+				GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_MODE_MISSING", 1642, bodyBytes, "mode=" + matchType + ";ack_not_sent");
+				return;
+			}
+
+			GuildInfo guildInfo = account.GuildInfo;
+			if (guildInfo == null || guildInfo.guildNum != account.GuildNum || string.IsNullOrWhiteSpace(guildInfo.guildName))
+			{
+				if (!GuildHandle.GetGuildInfo(account.NickName, out guildInfo) || guildInfo.guildNum != account.GuildNum || string.IsNullOrWhiteSpace(guildInfo.guildName))
+				{
+					Log.Warning("R188181 GuildMatch GET_GUILD_INFO_REQ could not load guild name user={0} guild={1}", account.UserNum, account.GuildNum);
+					GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_GUILD_DATA_MISSING", 1642, bodyBytes, "ack_not_sent");
+					return;
+				}
+				account.GuildInfo = guildInfo;
+			}
+
+			// CSV: success ACK 646 has b4,b4; client callback identifies the values as match type and failed reason.
+			// 646 is a raw R188181 wire opcode and must bypass the legacy TX map.
+			client.SendAsyncRaw(new GuildMatchGetGuildInfoAck(matchType, 0, last));
+			Log.Information("R188181 GuildMatch GET_GUILD_INFO_ACK sent user={0} guild={1} mode={2} guildNameLength={3}", account.UserNum, account.GuildNum, matchType, guildInfo.guildName.Length);
+			GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_ACK_SENT", 646, 8, "mode=" + matchType + ";failedReason=0;guild=" + account.GuildNum);
 		}
 
 		// These R187237 requests have confirmed client-side names but no approved
@@ -75,7 +102,13 @@ namespace AgentServer.Packet
 				bodyWords,
 				GetBodyHex(packet));
 			string modeValue = bodyBytes == 8 ? GetProtocolModeValue(packet).ToString(System.Globalization.CultureInfo.InvariantCulture) : "invalid";
-			GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "1306_HANDLER_REACHED", 1306, bodyBytes, "mode=" + modeValue + ";dispatch=diagnostic_only");
+			Account account = client != null ? client.CurrentAccount : null;
+			if (account != null)
+			{
+				ulong value = bodyBytes == 8 ? GetProtocolModeValue(packet) : 0;
+				account.GuildMatchType = value == 4 || value == 9 ? (int)value : 0;
+			}
+			GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "1306_HANDLER_REACHED", 1306, bodyBytes, "mode=" + modeValue + ";dispatch=mode_cached");
 		}
 
 		private static int GetUserNum(ClientConnection client)
