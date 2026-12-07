@@ -25,6 +25,9 @@ jobs:
       - name: Validate R187237 GuildMatch raw dispatch
         run: node tools/tests/guildmatch_r187237_raw_dispatch_acceptance.js
 
+      - name: Validate R188181 GuildMatch guild-info ACK handshake
+        run: node tools/tests/guildmatch_get_guild_info_ack_acceptance.js
+
       - name: Validate legacy GuildMatch room lifecycle safety
         run: node tools/tests/guildmatch_legacy_room_safety_acceptance.js
       - name: Validate GuildMatch room packet safety
