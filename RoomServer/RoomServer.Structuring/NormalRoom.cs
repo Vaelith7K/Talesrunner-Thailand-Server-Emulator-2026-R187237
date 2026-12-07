@@ -362,9 +362,11 @@ namespace RoomServer.Structuring
 			else if (RoomKindID == 79)
 			{
 				GuildInfo = User.GuildInfo;
-				User.CurrentGuildMatchRoomId = Rooms.GuildMatchRoomID;
-				GuildMatchRoomID = Rooms.GuildMatchRoomID;
-				Interlocked.Increment(ref Rooms.GuildMatchRoomID);
+				// Allocate each waiting-room ID atomically. Reading the shared counter
+				// and incrementing it in separate operations could assign the same
+				// GuildMatchRoomID to two rooms created concurrently by guild members.
+				GuildMatchRoomID = Interlocked.Increment(ref Rooms.GuildMatchRoomID) - 1;
+				User.CurrentGuildMatchRoomId = GuildMatchRoomID;
 
 				// GameRoom_GuildMatchRoomInfo dereferences this room, its GuildInfo,
 				// and the room master. Do not let incomplete account/guild state throw
