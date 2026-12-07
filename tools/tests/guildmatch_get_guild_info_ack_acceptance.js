@@ -1,0 +1,45 @@
+'use strict';
+
+// Static acceptance checks for the R188181 Guild Match guild-info handshake.
+const fs = require('fs');
+const path = require('path');
+const root = path.resolve(__dirname, '../..');
+const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+const account = read('AgentServer/AgentServer.Structuring/Account.cs');
+const connection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
+const handler = read('AgentServer/AgentServer.Packet/GuildMatchR187237Handle.cs');
+const ack = read('AgentServer/AgentServer.Packet.Send/GuildMatchGetGuildInfoAck.cs');
+const csv = read('csv/trgame_unpacked_opcode.csv');
+
+function assert(condition, message) {
+  if (!condition) {
+    console.error('FAIL: ' + message);
+    process.exitCode = 1;
+  }
+}
+
+assert(account.includes('public int GuildMatchType { get; set; }'),
+  'per-account Guild Match mode state exists');
+assert(handler.includes('account.GuildMatchType = value == 4 || value == 9 ? (int)value : 0;'),
+  'protocol values 4 and 9 are cached as the selected Guild Match type');
+assert(connection.includes('Handle_GetGuildInfoRequest(this, packetReader.Buffer, b);'),
+  'GET_GUILD_INFO request passes the packet sequence byte to its handler');
+assert(handler.includes('GuildHandle.GetGuildInfo(account.NickName, out guildInfo)') &&
+  handler.includes('account.GuildInfo = guildInfo;'),
+  'guild data and guild name are loaded into the account before ACK');
+assert(handler.includes('client.SendAsyncRaw(new GuildMatchGetGuildInfoAck(matchType, 0, last));'),
+  'success ACK sends selected mode and zero failure reason');
+assert(connection.includes('EncryptPacket(payload, false)'),
+  'raw ACK bypasses the legacy TX opcode translation');
+assert(ack.includes('ns.WriteOP((short)646);') &&
+  ack.includes('ns.Write(matchType);') &&
+  ack.includes('ns.Write(failedReason);') &&
+  ack.includes('ns.Write(last);'),
+  'ACK serializes raw opcode 646, two 4-byte fields, and sequence byte');
+assert(csv.split(/\\r?\\n/).some(line => line === '646,eServer_GUILDMATCH_GET_GUILD_INFO_ACK,b4 b4'),
+  'client opcode manifest confirms ACK body descriptor b4 b4');
+assert(csv.split(/\\r?\\n/).some(line => line === '1518,eServer_GUILDMATCH_GET_GUILD_INFO_FAILED_ACK,b2 b2'),
+  'client opcode manifest confirms a distinct failure ACK descriptor b2 b2');
+
+if (process.exitCode) process.exit(process.exitCode);
+console.log('PASS: R188181 Guild Match guild-info ACK handshake checks');
