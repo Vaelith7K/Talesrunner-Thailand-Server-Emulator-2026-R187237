@@ -10,6 +10,7 @@ const connection = read('AgentServer/AgentServer.Network.Connection/ClientConnec
 const handler = read('AgentServer/AgentServer.Packet/GuildMatchR187237Handle.cs');
 const ack = read('AgentServer/AgentServer.Packet.Send/GuildMatchGetGuildInfoAck.cs');
 const csv = read('csv/trgame_unpacked_opcode.csv');
+const roomCreate = read('AgentServer/AgentServer.Packet/GameRoomHandle.cs');
 
 function assert(condition, message) {
   if (!condition) {
@@ -40,6 +41,9 @@ assert(csv.split(/\r?\n/).some(line => line === '646,eServer_GUILDMATCH_GET_GUIL
   'client opcode manifest confirms ACK body descriptor b4 b4');
 assert(csv.split(/\r?\n/).some(line => line === '1518,eServer_GUILDMATCH_GET_GUILD_INFO_FAILED_ACK,b2 b2'),
   'client opcode manifest confirms a distinct failure ACK descriptor b2 b2');
+assert(roomCreate.includes('name = currentAccount.GuildInfo.guildName;') &&
+  roomCreate.includes('password = string.Empty;'),
+  'Guild Match waiting rooms are named after the guild and cannot carry a room password');
 
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R188181 Guild Match guild-info ACK handshake checks');
