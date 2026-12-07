@@ -56,8 +56,8 @@ namespace AgentServer.Packet
 
 			// CSV: success ACK 646 has b4,b4; client callback identifies the values as match type and failed reason.
 			// 646 is a raw R188181 wire opcode and must bypass the legacy TX map.
-			bool queued = client.SendAsyncRaw(new GuildMatchGetGuildInfoAck(matchType, 0, last));
-			if (queued)
+			bool submitted = client.SendAsyncRaw(new GuildMatchGetGuildInfoAck(matchType, 0, last));
+			if (submitted)
 			{
 				Log.Information("R187237 GuildMatch GET_GUILD_INFO_ACK write submitted to connection actor user={0} guild={1} ackMode={2} protocolRevisionAtAck={3} guildNameLength={4}", account.UserNum, account.GuildNum, matchType, protocolRevisionAtAck, guildInfo.guildName.Length);
 				GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_ACK_WRITE_SUBMITTED", 1642, bodyBytes, "ackOpcode=646;ackBodyBytes=8;ackMode=" + matchType + ";failedReason=0;protocolRevision=" + protocolRevisionAtAck);
