@@ -326,7 +326,7 @@ namespace AgentServer.Structuring
 
 		public int GuildNum { get; set; } = -1;
 
-		/// <summary>Last mode value received from GUILDMATCH_PROTOCOL (4=Warzone, 9=Friendly War).</summary>
+		/// <summary>Last observed selector value from the R187237 GUILDMATCH_PROTOCOL packet; semantic meaning is not yet verified.</summary>
 		public int GuildMatchType { get; set; }
 
 		/// <summary>Monotonic per-account count of raw Guild Match Protocol packets received; diagnostic only.</summary>
