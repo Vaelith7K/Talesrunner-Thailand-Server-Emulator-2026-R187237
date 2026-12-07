@@ -45,10 +45,20 @@ namespace AgentServer.Packet
 			bool isStepOn = requested.IsStepOn;
 			Log.Information("MAKE_ROOM parsed userNum={0} roomKind={1} map={2} team={3} itemType={4} stepOn={5} passwordSet={6}",
 				currentAccount.UserNum, num3, num, isTeamPlay, itemType, isStepOn, !string.IsNullOrEmpty(password));
-			if (num3 == 79 && (currentAccount.GuildNum <= 0 || currentAccount.GuildInfo == null))
+			if (num3 == 79)
 			{
-				Client.SendAsync(new GameRoom_CreateRoomError(9, last));
-				return;
+				if (currentAccount.GuildNum <= 0 || currentAccount.GuildInfo == null ||
+					currentAccount.GuildInfo.guildNum != currentAccount.GuildNum ||
+					string.IsNullOrWhiteSpace(currentAccount.GuildInfo.guildName))
+				{
+					Client.SendAsync(new GameRoom_CreateRoomError(9, last));
+					Log.Warning("GuildMatch waiting-room create rejected: missing guild identity userNum={0} guild={1}", currentAccount.UserNum, currentAccount.GuildNum);
+					return;
+				}
+
+				// Guild Match waiting rooms are named after the creator's guild and never use a room password.
+				name = currentAccount.GuildInfo.guildName;
+				password = string.Empty;
 			}
 			if (!RoomHolder.RoomKindInfos.TryGetValue(num3, out var value))
 			{
