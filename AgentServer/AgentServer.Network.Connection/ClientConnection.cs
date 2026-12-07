@@ -240,7 +240,7 @@ namespace AgentServer.Network.Connections
 			}
 		}
 
-		/// <summary>Send an already-resolved client wire opcode without applying the legacy TX map.</summary>
+		/// <summary>Submit an already-resolved client wire opcode without applying the legacy TX map.</summary>
 		public bool SendAsyncRaw(NetPacket packet)
 		{
 			try
