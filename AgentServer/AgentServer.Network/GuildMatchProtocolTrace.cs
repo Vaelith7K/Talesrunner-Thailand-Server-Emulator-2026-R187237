@@ -86,7 +86,7 @@ namespace AgentServer.Network
 			int capturedLength = Math.Min(frame.Length, MaxFrameBytes);
 			string frameHex = captureBody
 				? BitConverter.ToString(frame, 0, capturedLength)
-				: "REDACTED_GUILDMATCH_ENTER_ROOM_BODY";
+				: "REDACTED_ROOM_PASSWORD_OR_CREATE_BODY";
 			string bodyHex = !captureBody
 				? "REDACTED_ROOM_PASSWORD_OR_CREATE_BODY"
 				: (bodyLength == 0 ? "" : BitConverter.ToString(frame, 2, Math.Min(bodyLength, Math.Max(0, capturedLength - (hasSequenceByte ? 3 : 2)))));
