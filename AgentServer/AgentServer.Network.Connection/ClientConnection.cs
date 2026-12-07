@@ -317,13 +317,14 @@ namespace AgentServer.Network.Connections
 					packet = copy;
 				}
 				ProtocolDump.Tx(logicalOp, wireOp, packet, CurrentAccount != null && CurrentAccount.isLogin, ConnectionId, txMappingApplied);
+				GuildMatchProtocolTrace.Tx(logicalOp, wireOp, packet, ConnectionId);
 			}
-			// Trace Guild Match raw-wire replies too. SendAsyncRaw deliberately skips
-			// the outer TX map, but its packets still need to appear in S->C captures.
-			if (packet != null && packet.Length >= 2)
+			// SendAsyncRaw skips the outer TX-map block above. Trace its final raw
+			// wire opcode separately so Guild Match replies still appear in S->C.
+			if (!applyOuterOpcodeTranslation && packet != null && packet.Length >= 2)
 			{
-				ushort finalWireOp = (ushort)(packet[0] | (packet[1] << 8));
-				GuildMatchProtocolTrace.Tx(finalWireOp, finalWireOp, packet, ConnectionId);
+				ushort rawWireOp = (ushort)(packet[0] | (packet[1] << 8));
+				GuildMatchProtocolTrace.Tx(rawWireOp, rawWireOp, packet, ConnectionId);
 			}
 			bool encrypt = CurrentAccount.bLogin && CurrentAccount.EncryptKey != null;
 			if (encrypt)
