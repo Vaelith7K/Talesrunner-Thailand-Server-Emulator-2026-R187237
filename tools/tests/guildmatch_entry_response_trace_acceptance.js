@@ -44,7 +44,7 @@ assert(trace.includes('hasSequenceByte ? 3 : 2'),
   'trace computes the server-time ACK body boundary without a trailing sequence byte');
 assert(room.includes('448_GUILDMATCH_MAKE_ROOM_REACHED') &&
   room.includes('448_GUILDMATCH_CREATE_REJECTED') &&
-  room.includes('448_GUILDMATCH_CREATE_FORWARDED'),
+  room.includes('448_GUILDMATCH_ROOMSERVER_FORWARD_CALL_RETURNED'),
   'GuildMatch MAKE_ROOM handler records entry, rejection, and RoomServer-forwarding milestones');
 
 if (process.exitCode) process.exit(process.exitCode);
