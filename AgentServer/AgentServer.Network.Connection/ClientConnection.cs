@@ -240,6 +240,26 @@ namespace AgentServer.Network.Connections
 			}
 		}
 
+		/// <summary>Send an already-resolved client wire opcode without applying the legacy TX map.</summary>
+		public void SendAsyncRaw(NetPacket packet)
+		{
+			try
+			{
+				if (packet != null && CurrentAccount != null && !CurrentAccount.isDisconnected)
+				{
+					byte[] payload = packet.ToArray();
+					if (payload.Length >= 2)
+					{
+						_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(EncryptPacket(payload, false))));
+					}
+				}
+			}
+			catch (Exception ex)
+			{
+				Log.Error("ClientConnection SendAsyncRaw Error:{0} isLogin:{1}", ex.ToString(), CurrentAccount != null && CurrentAccount.isLogin);
+			}
+		}
+
 		private void SendAsyncRoomInner(byte[] packet)
 		{
 			try
@@ -522,7 +542,7 @@ namespace AgentServer.Network.Connections
 				// eServer_TALESKNIGHT_ENTER_ADVENTURE_REQ in the R186632 enum.
 				if (wire == 1642 && CurrentAccount.isLogin)
 				{
-					GuildMatchR187237Handle.Handle_GetGuildInfoRequest(this, packetReader.Buffer);
+					GuildMatchR187237Handle.Handle_GetGuildInfoRequest(this, packetReader.Buffer, b);
 					return;
 				}
 				if (wire == 1306 && CurrentAccount.isLogin)
