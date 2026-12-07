@@ -1,9 +1,12 @@
 using System;
 using AgentServer.Network;
 using AgentServer.Network.Connections;
+using AgentServer.Holders;
+using AgentServer.Packet.RoomServer;
 using AgentServer.Packet.Send;
 using AgentServer.Structuring;
 using AgentServer.Structuring.Guild;
+using AgentServer.Structuring.Room;
 using Serilog;
 
 namespace AgentServer.Packet
@@ -66,6 +69,81 @@ namespace AgentServer.Packet
 			{
 				Log.Warning("R187237 GuildMatch GET_GUILD_INFO_ACK was not queued user={0} guild={1} ackMode={2}", account.UserNum, account.GuildNum, matchType);
 				GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_ACK_WRITE_NOT_SUBMITTED", 1642, bodyBytes, "ackOpcode=646;reason=send_rejected_or_exception");
+				return;
+			}
+
+			// R187237 enters Guild Match without sending the legacy MAKE_ROOM (448)
+			// request. Once mode + guild identity are known, create the standard
+			// RoomKind 79 lobby through the existing Agent -> RoomServer pipeline.
+			TryCreateWaitingRoom(client, account, matchType, last);
+		}
+
+		private static void TryCreateWaitingRoom(ClientConnection client, Account account, int matchType, byte last)
+		{
+			if (client == null || account == null || (matchType != 4 && matchType != 9))
+			{
+				return;
+			}
+			if (account.GuildNum <= 0 || account.GuildInfo == null ||
+				account.GuildInfo.guildNum != account.GuildNum ||
+				string.IsNullOrWhiteSpace(account.GuildInfo.guildName))
+			{
+				GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_ROOM_CREATE_REJECTED", 1642, 0, "reason=guild_identity_missing_or_mismatched");
+				return;
+			}
+			if (account.InGame || account.CurrentRoomId != 0)
+			{
+				GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_ROOM_CREATE_SKIPPED", 1642, 0, "reason=account_already_in_room;room=" + account.CurrentRoomId);
+				return;
+			}
+			if (!RoomHolder.RoomKindInfos.TryGetValue(79, out RoomKindInfo roomKindInfo))
+			{
+				GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_ROOM_CREATE_REJECTED", 1642, 0, "reason=room_kind_79_not_registered");
+				return;
+			}
+			if (!Rooms.CheckRoomServer())
+			{
+				GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_ROOM_CREATE_REJECTED", 1642, 0, "reason=no_room_server");
+				return;
+			}
+
+			lock (account.GuildMatchWaitingRoomLock)
+			{
+				if (account.GuildMatchWaitingRoomCreatePending || account.InGame || account.CurrentRoomId != 0)
+				{
+					GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_ROOM_CREATE_SKIPPED", 1642, 0, "reason=already_pending_or_in_room");
+					return;
+				}
+				account.GuildMatchWaitingRoomCreatePending = true;
+			}
+
+			RoomSettings settings = new RoomSettings
+			{
+				Name = account.GuildInfo.guildName,
+				Password = string.Empty,
+				IsTeamPlay = 0,
+				ItemType = 0,
+				IsStepOn = false,
+				MapNum = 1,
+				RoomKindID = 79,
+				roomkindinfo = roomKindInfo
+			};
+			try
+			{
+				ServerStatus.ToRoomServer(new RM_SendPlayerInfo(account, settings, 0, last), 0);
+				Log.Information("R187237 GuildMatch waiting-room create request submitted user={0} guild={1} mode={2} roomKind=79 nameLength={3} passwordLength=0",
+					account.UserNum, account.GuildNum, matchType, settings.Name.Length);
+				GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_ROOM_CREATE_REQUEST_SUBMITTED", 1642, 0,
+					"roomKind=79;mode=" + matchType + ";nameSource=guildName;password=empty;pipeline=RM_CreateRoom_REQ");
+			}
+			catch (Exception ex)
+			{
+				lock (account.GuildMatchWaitingRoomLock)
+				{
+					account.GuildMatchWaitingRoomCreatePending = false;
+				}
+				Log.Error(ex, "R187237 GuildMatch waiting-room create request failed user={0} guild={1}", account.UserNum, account.GuildNum);
+				GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_ROOM_CREATE_NOT_SUBMITTED", 1642, 0, "reason=roomserver_forward_exception");
 			}
 		}
 
