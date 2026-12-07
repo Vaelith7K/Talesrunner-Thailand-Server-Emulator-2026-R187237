@@ -22,7 +22,13 @@ namespace RoomServer.Packet
 			{
 				NormalRoom room = Rooms.GetRoom(value.CurrentRoomId);
 				short mode = reader.ReadLEInt16();
-				room?.BroadcastToAll(new LookingForGuildMatch(mode, last));
+				if (room == null || room.RoomKindID != 79)
+				{
+					Log.Warning("GuildMatch search-start ignored outside a GuildMatch lobby: user={0} room={1} roomKind={2}",
+						value.UserNum, value.CurrentRoomId, room == null ? -1 : room.RoomKindID);
+					return;
+				}
+				room.BroadcastToAll(new LookingForGuildMatch(mode, last));
 			}
 		}
 
@@ -34,8 +40,10 @@ namespace RoomServer.Packet
 			{
 				NormalRoom room = Rooms.GetRoom(value.CurrentRoomId);
 				reader.ReadLEInt16();
-				if (room == null)
+				if (room == null || room.RoomKindID != 79)
 				{
+					Log.Warning("GuildMatch search-pick ignored outside a GuildMatch lobby: user={0} room={1} roomKind={2}",
+						value.UserNum, value.CurrentRoomId, room == null ? -1 : room.RoomKindID);
 					return;
 				}
 				Interlocked.Increment(ref room.RandomSearchTime);
@@ -56,8 +64,10 @@ namespace RoomServer.Packet
 			if (AgentServer.CurrentAccounts.TryGetValue(key, out var value))
 			{
 				NormalRoom room = Rooms.GetRoom(value.CurrentRoomId);
-				if (room == null)
+				if (room == null || room.RoomKindID != 79)
 				{
+					Log.Warning("GuildMatch search-cancel ignored outside a GuildMatch lobby: user={0} room={1} roomKind={2}",
+						value.UserNum, value.CurrentRoomId, room == null ? -1 : room.RoomKindID);
 					return;
 				}
 				room.IsSearchGuildMatch = false;
@@ -78,8 +88,13 @@ namespace RoomServer.Packet
 			NormalRoom room = Rooms.GetRoom(value.CurrentRoomId);
 			short num = reader.ReadLEInt16();
 			NormalRoom roomForGuild = Rooms.GetRoomForGuild(reader.ReadLEInt32());
-			if (room == null || roomForGuild == null)
+			if (room == null || roomForGuild == null || room.RoomKindID != 79 || roomForGuild.RoomKindID != 79)
 			{
+				Log.Warning("GuildMatch choose rejected: caller or rival is not in a waiting lobby callerRoom={0} rivalRoom={1} callerKind={2} rivalKind={3}",
+					room == null ? 0 : room.ID,
+					roomForGuild == null ? 0 : roomForGuild.ID,
+					room == null ? -1 : room.RoomKindID,
+					roomForGuild == null ? -1 : roomForGuild.RoomKindID);
 				return;
 			}
 
