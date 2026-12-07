@@ -322,6 +322,9 @@ namespace AgentServer.Structuring
 
 		public int GuildNum { get; set; } = -1;
 
+		/// <summary>R188181 Guild Match mode supplied by GUILDMATCH_PROTOCOL (4=Warzone, 9=Friendly War).</summary>
+		public int GuildMatchType { get; set; }
+
 
 		public GuildInfo GuildInfo { get; set; }
 
