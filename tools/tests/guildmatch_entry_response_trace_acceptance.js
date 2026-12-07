@@ -34,6 +34,8 @@ assert(csv.split(/\r?\n/).includes('217,eServer_GET_SERVER_TIME_REQ,') &&
   wireTable.includes('new Entry("eServer_GET_SERVER_TIME_REQ", 217, 716)') &&
   wireTable.includes('new Entry("eServer_GET_SERVER_TIME_ACK", 190, 1287)'),
   'raw request 217 and raw ACK 190 are paired by the R187237 opcode manifest');
+assert(wireTable.includes('new Entry("eServer_MAKE_ROOM_REQ", 448, 775)'),
+  'raw MAKE_ROOM 448 reaches the existing logical room-creation handler');
 assert(trace.includes('rawOpcode == 646 || rawOpcode == 1518 || rawOpcode == 190') &&
   trace.includes('rawOpcode != 190'),
   'S->C trace records ACK 190 as an 8-byte body without inventing a sequence byte');
