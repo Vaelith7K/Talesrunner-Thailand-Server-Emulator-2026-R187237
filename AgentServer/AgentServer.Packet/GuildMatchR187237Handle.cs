@@ -59,13 +59,13 @@ namespace AgentServer.Packet
 			bool queued = client.SendAsyncRaw(new GuildMatchGetGuildInfoAck(matchType, 0, last));
 			if (queued)
 			{
-				Log.Information("R187237 GuildMatch GET_GUILD_INFO_ACK write queued user={0} guild={1} ackMode={2} protocolRevisionAtAck={3} guildNameLength={4}", account.UserNum, account.GuildNum, matchType, protocolRevisionAtAck, guildInfo.guildName.Length);
-				GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_ACK_WRITE_QUEUED", 1642, bodyBytes, "ackOpcode=646;ackBodyBytes=8;ackMode=" + matchType + ";failedReason=0;protocolRevision=" + protocolRevisionAtAck);
+				Log.Information("R187237 GuildMatch GET_GUILD_INFO_ACK write submitted to connection actor user={0} guild={1} ackMode={2} protocolRevisionAtAck={3} guildNameLength={4}", account.UserNum, account.GuildNum, matchType, protocolRevisionAtAck, guildInfo.guildName.Length);
+				GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_ACK_WRITE_SUBMITTED", 1642, bodyBytes, "ackOpcode=646;ackBodyBytes=8;ackMode=" + matchType + ";failedReason=0;protocolRevision=" + protocolRevisionAtAck);
 			}
 			else
 			{
 				Log.Warning("R187237 GuildMatch GET_GUILD_INFO_ACK was not queued user={0} guild={1} ackMode={2}", account.UserNum, account.GuildNum, matchType);
-				GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_ACK_WRITE_NOT_QUEUED", 1642, bodyBytes, "ackOpcode=646;reason=send_rejected_or_exception");
+				GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_ACK_WRITE_NOT_SUBMITTED", 1642, bodyBytes, "ackOpcode=646;reason=send_rejected_or_exception");
 			}
 		}
 
