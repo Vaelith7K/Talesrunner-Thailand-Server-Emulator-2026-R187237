@@ -28,11 +28,13 @@ assert(connection.includes('Handle_GetGuildInfoRequest(this, packetReader.Buffer
 assert(handler.includes('GuildHandle.GetGuildInfo(account.NickName, out guildInfo)') &&
   handler.includes('account.GuildInfo = guildInfo;'),
   'guild data and guild name are loaded into the account before ACK');
-assert(handler.includes('client.SendAsyncRaw(new GuildMatchGetGuildInfoAck(matchType, 0, last));'),
-  'success ACK sends selected mode and zero failure reason');
+assert(handler.includes('client.SendAsyncRaw(new GuildMatchGetGuildInfoAck(matchType, 0, last))') &&
+  handler.includes('bool queued ='),
+  'success ACK sends selected mode and zero failure reason and captures queue outcome');
 assert(connection.includes('EncryptPacket(payload, false)'),
   'raw ACK bypasses the legacy TX opcode translation');
-assert(connection.includes('GuildMatchProtocolTrace.Tx(finalWireOp, finalWireOp, packet, ConnectionId);'),
+assert(connection.includes('if (!applyOuterOpcodeTranslation && packet != null && packet.Length >= 2)') &&
+  connection.includes('GuildMatchProtocolTrace.Tx(rawWireOp, rawWireOp, packet, ConnectionId);'),
   'raw-wire TX packets are traced even when outer opcode translation is bypassed');
 assert(connection.includes('public bool SendAsyncRaw(NetPacket packet)') &&
   connection.includes('return true;') && connection.includes('return false;'),
