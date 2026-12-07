@@ -27,7 +27,7 @@ namespace RoomServer.Packet.Send
 			ns.Write((short)room.GuildInfo.level);
 			ns.Write(0);
 			ns.Write(-1);
-			_ = last;
+			ns.Write(last);
 		}
 	}
 }
