@@ -116,15 +116,27 @@ namespace AgentServer.Packet
 			Account account = client != null ? client.CurrentAccount : null;
 			int protocolRevision = 0;
 			int previousProtocolValue = 0;
+			bool modeCached = false;
 			if (account != null)
 			{
 				previousProtocolValue = account.GuildMatchType;
-				ulong value = bodyBytes == 8 ? GetProtocolModeValue(packet) : 0;
-				account.GuildMatchType = value == 4 || value == 9 ? (int)value : 0;
-				protocolRevision = ++account.GuildMatchProtocolRevision;
+				if (bodyBytes == 8)
+				{
+					ulong value = GetProtocolModeValue(packet);
+					// MatchType 0 is the normal-room type. Never use it as a fallback
+					// for an unknown/malformed GuildMatch protocol value: doing so would
+					// silently turn the account back into the normal-room path.
+					if ((value == 4 || value == 9) && value <= int.MaxValue)
+					{
+						account.GuildMatchType = (int)value;
+						protocolRevision = ++account.GuildMatchProtocolRevision;
+						modeCached = true;
+					}
+				}
 			}
-			Log.Information("R187237 GuildMatch PROTOCOL cached user={0} previousProtocolValue={1} newProtocolValue={2} protocolRevision={3}", GetUserNum(client), previousProtocolValue, protocolValue, protocolRevision);
-			GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "1306_HANDLER_REACHED", 1306, bodyBytes, "protocolValue=" + protocolValue + ";previousProtocolValue=" + previousProtocolValue + ";protocolRevision=" + protocolRevision + ";dispatch=mode_cached");
+			string dispatch = modeCached ? "mode_cached" : "mode_ignored_previous_preserved";
+			Log.Information("R187237 GuildMatch PROTOCOL user={0} previousProtocolValue={1} receivedProtocolValue={2} resultingProtocolValue={3} protocolRevision={4} dispatch={5}", GetUserNum(client), previousProtocolValue, protocolValue, account != null ? account.GuildMatchType : 0, protocolRevision, dispatch);
+			GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "1306_HANDLER_REACHED", 1306, bodyBytes, "protocolValue=" + protocolValue + ";previousProtocolValue=" + previousProtocolValue + ";resultingProtocolValue=" + (account != null ? account.GuildMatchType : 0) + ";protocolRevision=" + protocolRevision + ";dispatch=" + dispatch);
 		}
 
 		private static int GetUserNum(ClientConnection client)
