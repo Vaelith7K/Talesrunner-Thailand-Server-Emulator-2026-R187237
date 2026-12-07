@@ -60,7 +60,7 @@ The following source-level assertions were checked against the current branch co
 
 **Result: 10/10 source assertions passed.** This is source-level validation only, not proof that the R188181 client has accepted the packet at runtime.
 
-GitHub Actions run 234 (PR event) and run 233 (push event) both ended in failure before any job steps were reported. The jobs endpoint returned an empty step list and the log download was unavailable, so these runs do not establish a compiler error or a successful build. No runtime acceptance result is claimed.
+GitHub Actions runs 235 (push event), 234 (PR event), and 233 (push event) ended in failure before any job steps were reported. The jobs endpoint returned an empty step list and the log download was unavailable, so these runs do not establish a compiler error or a successful build. No runtime acceptance result is claimed.
 
 ## 4. Remaining runtime gate
 
