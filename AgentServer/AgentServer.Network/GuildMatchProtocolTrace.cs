@@ -89,7 +89,7 @@ namespace AgentServer.Network
 				: "REDACTED_GUILDMATCH_ENTER_ROOM_BODY";
 			string bodyHex = !captureBody
 				? "REDACTED_ROOM_PASSWORD_OR_CREATE_BODY"
-				: (bodyLength == 0 ? "" : BitConverter.ToString(frame, 2, Math.Min(bodyLength, Math.Max(0, capturedLength - 3))));
+				: (bodyLength == 0 ? "" : BitConverter.ToString(frame, 2, Math.Min(bodyLength, Math.Max(0, capturedLength - (hasSequenceByte ? 3 : 2)))));
 			bool truncated = frame.Length > MaxFrameBytes;
 			string row = string.Join("\t", new string[]
 			{
