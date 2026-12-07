@@ -8,6 +8,7 @@ const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 const handle = read('RoomServer/RoomServer.Packet/GuildMatchHandle.cs');
 const room = read('RoomServer/RoomServer.Structuring/NormalRoom.cs');
 const info = read('RoomServer/RoomServer.Packet.Send/GameRoom_GuildMatchRoomInfo.cs');
+const partyId = read('RoomServer/RoomServer.Packet.Send/GameRoom_JoinGuildMatch.cs');
 const update = read('RoomServer/RoomServer.Packet.Send/GameRoom_UpdateGuildMatchRoomI.cs');
 const rival = read('RoomServer/RoomServer.Packet.Send/GetRivalGuildInfo.cs');
 const invite = read('RoomServer/RoomServer.Packet.Send/InvitingForGuildMatch.cs');
@@ -40,6 +41,11 @@ assert(choose.includes('room.GuildInfo.guildNum == roomForGuild.GuildInfo.guildN
 const guardStart = handle.indexOf('private static bool CanSerializeGuildMatchRoom');
 const guardEnd = handle.indexOf('private static void guildMatchGetLatestMatch', guardStart);
 const guard = handle.slice(guardStart, guardEnd);
+assert(info.includes('ns.Write(last);') && !info.includes('_ = last;'),
+  'initial GuildMatch party-info ACK preserves the trailing sequence byte');
+assert(partyId.includes('ns.Write(last);') && !partyId.includes('_ = last;'),
+  'GuildMatch party-ID ACK preserves the trailing sequence byte');
+
 assert(guard.includes('room.GuildInfo == null') &&
   guard.includes('room.GuildInfo.guildName') &&
   guard.includes('room.PlayerList().Find') &&
