@@ -70,6 +70,10 @@ namespace AgentServer.Packet
 			{
 				Client.SendAsync(new GameRoom_CreateRoomError(9, last));
 				Log.Warning("Invalid RoomKind ID:{0} userNum: {1}", num3, currentAccount.UserNum);
+				if (num3 == 79)
+				{
+					GuildMatchProtocolTrace.Event(Client.ConnectionId, "448_GUILDMATCH_CREATE_REJECTED", 448, reader.Size - 3, "reason=room_kind_79_not_registered");
+				}
 				return;
 			}
 
@@ -113,11 +117,11 @@ namespace AgentServer.Packet
 				RoomKindID = num3,
 				roomkindinfo = value
 			};
+			ServerStatus.ToRoomServer(new RM_SendPlayerInfo(currentAccount, roomsetting, 0, last), 0);
             if (num3 == 79)
             {
-                GuildMatchProtocolTrace.Event(Client.ConnectionId, "448_GUILDMATCH_CREATE_FORWARDED", 448, reader.Size - 3, "roomKind=79;guildNameApplied=true;passwordCleared=true");
+                GuildMatchProtocolTrace.Event(Client.ConnectionId, "448_GUILDMATCH_ROOMSERVER_FORWARD_CALL_RETURNED", 448, reader.Size - 3, "roomKind=79;guildNameApplied=true;passwordCleared=true");
             }
-			ServerStatus.ToRoomServer(new RM_SendPlayerInfo(currentAccount, roomsetting, 0, last), 0);
 		}
 
 		// Current client writer 0x14189b430: four int32s, THREE ushort-length
