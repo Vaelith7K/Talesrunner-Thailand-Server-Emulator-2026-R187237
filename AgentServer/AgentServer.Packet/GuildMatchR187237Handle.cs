@@ -21,7 +21,7 @@ namespace AgentServer.Packet
 			if (bodyBytes != 0)
 			{
 				Log.Warning("R188181 GuildMatch GET_GUILD_INFO_REQ raw=1642 invalidFrameOrBodyLength={0} user={1} guild={2}", bodyBytes, GetUserNum(client), GetGuildNum(client));
-				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "1642_MALFORMED_BODY", 1642, bodyBytes, "request_rejected");
+				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "1642_ACK_REJECTED", 1642, bodyBytes, "reason=malformed_request_body");
 				return;
 			}
 
@@ -29,7 +29,7 @@ namespace AgentServer.Packet
 			if (account == null || account.GuildNum <= 0)
 			{
 				Log.Warning("R188181 GuildMatch GET_GUILD_INFO_REQ rejected: no guild user={0}", GetUserNum(client));
-				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "1642_NO_GUILD", 1642, bodyBytes, "ack_not_sent");
+				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "1642_ACK_REJECTED", 1642, bodyBytes, "reason=account_has_no_guild");
 				return;
 			}
 
@@ -38,7 +38,7 @@ namespace AgentServer.Packet
 			if (matchType != 4 && matchType != 9)
 			{
 				Log.Warning("R187237 GuildMatch GET_GUILD_INFO_REQ has no cached protocol mode user={0} guild={1} mode={2} protocolRevision={3}", account.UserNum, account.GuildNum, matchType, protocolRevisionAtAck);
-				GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_MODE_MISSING", 1642, bodyBytes, "mode=" + matchType + ";protocolRevision=" + protocolRevisionAtAck + ";ack_not_sent");
+				GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_ACK_REJECTED", 1642, bodyBytes, "reason=mode_missing;mode=" + matchType + ";protocolRevision=" + protocolRevisionAtAck);
 				return;
 			}
 
@@ -48,7 +48,7 @@ namespace AgentServer.Packet
 				if (!GuildHandle.GetGuildInfo(account.NickName, out guildInfo) || guildInfo.guildNum != account.GuildNum || string.IsNullOrWhiteSpace(guildInfo.guildName))
 				{
 					Log.Warning("R188181 GuildMatch GET_GUILD_INFO_REQ could not load guild name user={0} guild={1}", account.UserNum, account.GuildNum);
-					GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_GUILD_DATA_MISSING", 1642, bodyBytes, "ack_not_sent");
+					GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_ACK_REJECTED", 1642, bodyBytes, "reason=guild_data_missing_or_mismatched");
 					return;
 				}
 				account.GuildInfo = guildInfo;
@@ -56,9 +56,17 @@ namespace AgentServer.Packet
 
 			// CSV: success ACK 646 has b4,b4; client callback identifies the values as match type and failed reason.
 			// 646 is a raw R188181 wire opcode and must bypass the legacy TX map.
-			client.SendAsyncRaw(new GuildMatchGetGuildInfoAck(matchType, 0, last));
-			Log.Information("R187237 GuildMatch GET_GUILD_INFO_ACK sent user={0} guild={1} ackMode={2} protocolRevisionAtAck={3} guildNameLength={4}; ACK mode is the last cached 1306 value, not proof of the mode for this click", account.UserNum, account.GuildNum, matchType, protocolRevisionAtAck, guildInfo.guildName.Length);
-			GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_ACK_SENT", 646, 8, "ackMode=" + matchType + ";protocolRevisionAtAck=" + protocolRevisionAtAck + ";failedReason=0;guild=" + account.GuildNum);
+			bool queued = client.SendAsyncRaw(new GuildMatchGetGuildInfoAck(matchType, 0, last));
+			if (queued)
+			{
+				Log.Information("R187237 GuildMatch GET_GUILD_INFO_ACK write queued user={0} guild={1} ackMode={2} protocolRevisionAtAck={3} guildNameLength={4}", account.UserNum, account.GuildNum, matchType, protocolRevisionAtAck, guildInfo.guildName.Length);
+				GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_ACK_WRITE_QUEUED", 1642, bodyBytes, "ackOpcode=646;ackBodyBytes=8;ackMode=" + matchType + ";failedReason=0;protocolRevision=" + protocolRevisionAtAck);
+			}
+			else
+			{
+				Log.Warning("R187237 GuildMatch GET_GUILD_INFO_ACK was not queued user={0} guild={1} ackMode={2}", account.UserNum, account.GuildNum, matchType);
+				GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_ACK_WRITE_NOT_QUEUED", 1642, bodyBytes, "ackOpcode=646;reason=send_rejected_or_exception");
+			}
 		}
 
 		// These R187237 requests have confirmed client-side names but no approved
