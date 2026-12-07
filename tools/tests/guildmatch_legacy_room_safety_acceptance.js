@@ -20,17 +20,20 @@ function assert(condition, message) {
   }
 }
 
+const searchStart = section('Handle_LookingForGuildMatch', 'Handle_PickGuildForMatch');
 const pick = section('Handle_PickGuildForMatch', 'Handle_CancelLookingForGuildMatch');
 const cancel = section('Handle_CancelLookingForGuildMatch', 'Handle_ChooseGuildForMatch');
 
-assert(pick.includes('if (room == null)') && pick.includes('return;'),
-  'pick handler returns if the player room disappeared before search accounting');
-assert(cancel.includes('if (room == null)') && cancel.includes('return;'),
-  'cancel handler returns if the player room disappeared before state mutation');
+assert(searchStart.includes('room == null || room.RoomKindID != 79'),
+  'search-start is accepted only from a GuildMatch waiting lobby');
+assert(pick.includes('room == null || room.RoomKindID != 79') && pick.includes('return;'),
+  'pick handler returns if the room disappeared or is no longer a GuildMatch waiting lobby');
+assert(cancel.includes('room == null || room.RoomKindID != 79') && cancel.includes('return;'),
+  'cancel handler returns if the room disappeared or is no longer a GuildMatch waiting lobby');
 assert(pick.indexOf('if (room == null)') < pick.indexOf('Interlocked.Increment(ref room.RandomSearchTime)'),
-  'pick handler checks room before dereferencing RandomSearchTime');
+  'pick handler checks waiting-room kind before dereferencing RandomSearchTime');
 assert(cancel.indexOf('if (room == null)') < cancel.indexOf('room.IsSearchGuildMatch = false'),
-  'cancel handler checks room before changing search state');
+  'cancel handler checks waiting-room kind before changing search state');
 
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: legacy GuildMatch room-lifecycle safety checks');
