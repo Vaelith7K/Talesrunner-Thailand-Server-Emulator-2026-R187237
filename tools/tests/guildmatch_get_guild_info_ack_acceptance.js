@@ -29,7 +29,7 @@ assert(handler.includes('GuildHandle.GetGuildInfo(account.NickName, out guildInf
   handler.includes('account.GuildInfo = guildInfo;'),
   'guild data and guild name are loaded into the account before ACK');
 assert(handler.includes('client.SendAsyncRaw(new GuildMatchGetGuildInfoAck(matchType, 0, last))') &&
-  handler.includes('bool queued ='),
+  handler.includes('bool submitted ='),
   'success ACK sends selected mode and zero failure reason and captures queue outcome');
 assert(connection.includes('EncryptPacket(payload, false)'),
   'raw ACK bypasses the legacy TX opcode translation');
@@ -38,7 +38,7 @@ assert(connection.includes('if (!applyOuterOpcodeTranslation && packet != null &
   'raw-wire TX packets are traced even when outer opcode translation is bypassed');
 assert(connection.includes('public bool SendAsyncRaw(NetPacket packet)') &&
   connection.includes('return true;') && connection.includes('return false;'),
-  'raw send reports whether a packet was accepted into the connection write queue');
+  'raw send reports whether a write command was submitted to the connection actor');
 assert(handler.includes('1642_ACK_WRITE_SUBMITTED') &&
   handler.includes('1642_ACK_WRITE_NOT_SUBMITTED') &&
   handler.includes('1642_ACK_REJECTED'),
