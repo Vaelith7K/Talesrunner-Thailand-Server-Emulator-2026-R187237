@@ -7,7 +7,7 @@ using AgentServer;
 namespace AgentServer.Network
 {
 	/// <summary>
-	/// Narrow, diagnostic-only trace for the R187237 standalone GuildMatch outer packets.
+	/// Narrow diagnostic trace for R187237 GuildMatch entry and its server-time prerequisite packets.
 	/// RX is called after ClientConnection decrypts the frame; TX is called before encryption.
 	/// The trace intentionally records no account name, user id, guild id, IP address, or keys.
 	/// </summary>
@@ -21,19 +21,19 @@ namespace AgentServer.Network
 
 		public static void Rx(ushort rawOpcode, ushort logicalOpcode, byte[] decryptedFrame, string connectionId)
 		{
-			if (rawOpcode == 1642 || rawOpcode == 1306 || rawOpcode == 1459 || rawOpcode == 1469 || rawOpcode == 295)
+			if (rawOpcode == 1642 || rawOpcode == 1306 || rawOpcode == 1459 || rawOpcode == 1469 || rawOpcode == 295 || rawOpcode == 217 || rawOpcode == 448)
 			{
-				// 295 is ENTER_ROOM_GUILDMATCH_REQ and its legacy body includes a room
-				// password. Record frame metadata only for this opcode; never write its bytes.
-				Write("C->S", rawOpcode, logicalOpcode, decryptedFrame, connectionId, rawOpcode != 295);
+				// 295 and MAKE_ROOM 448 may carry room passwords. Capture metadata only.
+				Write("C->S", rawOpcode, logicalOpcode, decryptedFrame, connectionId, rawOpcode != 295 && rawOpcode != 448, true);
 			}
 		}
 
 		public static void Tx(ushort logicalOpcode, ushort rawOpcode, byte[] plaintextFrame, string connectionId)
 		{
-			if (rawOpcode == 646 || rawOpcode == 1518)
+			if (rawOpcode == 646 || rawOpcode == 1518 || rawOpcode == 190)
 			{
-				Write("S->C", rawOpcode, logicalOpcode, plaintextFrame, connectionId);
+				// Server-time ACK 190 has an exact b8 body and no trailing sequence byte.
+				Write("S->C", rawOpcode, logicalOpcode, plaintextFrame, connectionId, true, rawOpcode != 190);
 			}
 		}
 
@@ -45,7 +45,7 @@ namespace AgentServer.Network
 		// mode values only; never pass account data, names, identifiers, or arbitrary packet text.
 		public static void Event(string connectionId, string eventName, ushort rawOpcode, int bodyLength, string detail)
 		{
-			if (!Conf.ProtocolDebug || (rawOpcode != 1642 && rawOpcode != 1306 && rawOpcode != 1459 && rawOpcode != 1469 && rawOpcode != 295)
+			if (!Conf.ProtocolDebug || (rawOpcode != 1642 && rawOpcode != 1306 && rawOpcode != 1459 && rawOpcode != 1469 && rawOpcode != 295 && rawOpcode != 217 && rawOpcode != 448)
 				|| CaptureRedactionPolicy.IsSensitive(rawOpcode, rawOpcode))
 			{
 				return;
@@ -72,7 +72,7 @@ namespace AgentServer.Network
 			catch { /* diagnostics must never affect packet processing */ }
 		}
 
-		private static void Write(string direction, ushort rawOpcode, ushort logicalOpcode, byte[] frame, string connectionId, bool captureBody = true)
+		private static void Write(string direction, ushort rawOpcode, ushort logicalOpcode, byte[] frame, string connectionId, bool captureBody = true, bool hasSequenceByte = true)
 		{
 			if (!Conf.ProtocolDebug || frame == null || frame.Length < 3 || CaptureRedactionPolicy.IsSensitive(rawOpcode, logicalOpcode))
 			{
@@ -81,14 +81,14 @@ namespace AgentServer.Network
 
 			// The explicit GuildMatch wire allowlist is non-auth protocol; still fail closed if either numeric basis collides with a sensitive legacy opcode.
 			// Frame layout at this call site: 2-byte little-endian opcode, payload, trailing sequence byte.
-			int bodyLength = frame.Length - 3;
-			byte sequence = frame[frame.Length - 1];
+			int bodyLength = frame.Length - 2 - (hasSequenceByte ? 1 : 0);
+			string sequence = hasSequenceByte ? frame[frame.Length - 1].ToString(CultureInfo.InvariantCulture) : "-";
 			int capturedLength = Math.Min(frame.Length, MaxFrameBytes);
 			string frameHex = captureBody
 				? BitConverter.ToString(frame, 0, capturedLength)
 				: "REDACTED_GUILDMATCH_ENTER_ROOM_BODY";
 			string bodyHex = !captureBody
-				? "REDACTED_GUILDMATCH_ENTER_ROOM_BODY"
+				? "REDACTED_ROOM_PASSWORD_OR_CREATE_BODY"
 				: (bodyLength == 0 ? "" : BitConverter.ToString(frame, 2, Math.Min(bodyLength, Math.Max(0, capturedLength - 3))));
 			bool truncated = frame.Length > MaxFrameBytes;
 			string row = string.Join("\t", new string[]
