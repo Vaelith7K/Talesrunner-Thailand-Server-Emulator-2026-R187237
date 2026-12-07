@@ -28,7 +28,7 @@ jobs:
       - name: Validate GuildMatch zone-time response and room-entry trace
         run: node tools/tests/guildmatch_entry_response_trace_acceptance.js
 
-      - name: Validate R188181 GuildMatch guild-info ACK handshake
+      - name: Validate R187237 GuildMatch guild-info ACK handshake
         run: node tools/tests/guildmatch_get_guild_info_ack_acceptance.js
 
       - name: Validate legacy GuildMatch room lifecycle safety
