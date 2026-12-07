@@ -241,22 +241,28 @@ namespace AgentServer.Network.Connections
 		}
 
 		/// <summary>Send an already-resolved client wire opcode without applying the legacy TX map.</summary>
-		public void SendAsyncRaw(NetPacket packet)
+		public bool SendAsyncRaw(NetPacket packet)
 		{
 			try
 			{
-				if (packet != null && CurrentAccount != null && !CurrentAccount.isDisconnected)
+				if (packet == null || CurrentAccount == null || CurrentAccount.isDisconnected)
 				{
-					byte[] payload = packet.ToArray();
-					if (payload.Length >= 2)
-					{
-						_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(EncryptPacket(payload, false))));
-					}
+					return false;
 				}
+
+				byte[] payload = packet.ToArray();
+				if (payload.Length < 2)
+				{
+					return false;
+				}
+
+				_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(EncryptPacket(payload, false))));
+				return true;
 			}
 			catch (Exception ex)
 			{
 				Log.Error("ClientConnection SendAsyncRaw Error:{0} isLogin:{1}", ex.ToString(), CurrentAccount != null && CurrentAccount.isLogin);
+				return false;
 			}
 		}
 
@@ -311,7 +317,13 @@ namespace AgentServer.Network.Connections
 					packet = copy;
 				}
 				ProtocolDump.Tx(logicalOp, wireOp, packet, CurrentAccount != null && CurrentAccount.isLogin, ConnectionId, txMappingApplied);
-				GuildMatchProtocolTrace.Tx(logicalOp, wireOp, packet, ConnectionId);
+			}
+			// Trace Guild Match raw-wire replies too. SendAsyncRaw deliberately skips
+			// the outer TX map, but its packets still need to appear in S->C captures.
+			if (packet != null && packet.Length >= 2)
+			{
+				ushort finalWireOp = (ushort)(packet[0] | (packet[1] << 8));
+				GuildMatchProtocolTrace.Tx(finalWireOp, finalWireOp, packet, ConnectionId);
 			}
 			bool encrypt = CurrentAccount.bLogin && CurrentAccount.EncryptKey != null;
 			if (encrypt)
