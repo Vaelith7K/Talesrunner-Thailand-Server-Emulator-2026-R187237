@@ -32,6 +32,15 @@ assert(handler.includes('client.SendAsyncRaw(new GuildMatchGetGuildInfoAck(match
   'success ACK sends selected mode and zero failure reason');
 assert(connection.includes('EncryptPacket(payload, false)'),
   'raw ACK bypasses the legacy TX opcode translation');
+assert(connection.includes('GuildMatchProtocolTrace.Tx(finalWireOp, finalWireOp, packet, ConnectionId);'),
+  'raw-wire TX packets are traced even when outer opcode translation is bypassed');
+assert(connection.includes('public bool SendAsyncRaw(NetPacket packet)') &&
+  connection.includes('return true;') && connection.includes('return false;'),
+  'raw send reports whether a packet was accepted into the connection write queue');
+assert(handler.includes('1642_ACK_WRITE_QUEUED') &&
+  handler.includes('1642_ACK_WRITE_NOT_QUEUED') &&
+  handler.includes('1642_ACK_REJECTED'),
+  'Guild Match ACK diagnostics distinguish validation rejection and write queue outcome');
 assert(ack.includes('ns.WriteOP((short)646);') &&
   ack.includes('ns.Write(matchType);') &&
   ack.includes('ns.Write(failedReason);') &&
