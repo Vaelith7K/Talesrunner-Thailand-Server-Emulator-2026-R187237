@@ -30,6 +30,8 @@ assert(choose.includes('ReferenceEquals(callerGuildRoom, room)'),
   'caller CurrentGuildMatchRoomId must resolve to the actual current room');
 assert(choose.includes('CanSerializeGuildMatchRoom(roomForGuild)'),
   'rival room metadata is validated before serializers are constructed');
+assert(choose.includes('room.RoomKindID != 79') && choose.includes('roomForGuild.RoomKindID != 79'),
+  'pairing accepts only two GuildMatch waiting rooms before changing either room');
 assert(choose.includes('ReferenceEquals(room, roomForGuild)'),
   'a room cannot be selected as its own GuildMatch rival');
 assert(choose.includes('room.GuildInfo.guildNum == roomForGuild.GuildInfo.guildNum'),
