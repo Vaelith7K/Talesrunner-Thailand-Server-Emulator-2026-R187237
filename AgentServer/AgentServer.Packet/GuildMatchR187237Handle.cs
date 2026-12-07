@@ -10,8 +10,8 @@ namespace AgentServer.Packet
 {
 	/// <summary>
 	/// Raw-wire entry points for R187237 GuildMatch packets that do not share
-	/// the legacy outer-opcode namespace. ACK payloads are intentionally not
-	/// synthesized until their field meanings and client expectations are verified.
+	/// the legacy outer-opcode namespace. The 646 success ACK is provisional:
+	/// its exact client-side field reads and accepted semantics remain unverified.
 	/// </summary>
 	public static class GuildMatchR187237Handle
 	{
@@ -103,7 +103,7 @@ namespace AgentServer.Packet
 		{
 			int bodyBytes = GetBodyLength(packet);
 			string bodyWords = bodyBytes == 8 ? GetBodyWordsLE16(packet) : "unavailable";
-			string protocolValueLabel = bodyBytes == 8 ? GetProtocolModeName(packet) : "unavailable";
+			string protocolValueLabel = bodyBytes == 8 ? GetProtocolValueLabel(packet) : "unavailable";
 			Log.Warning(
 				"R187237 GuildMatch PROTOCOL raw=1306 user={0} guild={1} bodyBytes={2} expectedBodyBytes=8 protocolValue={3} bodyWordsLE16={4} body={5}; legacy TalesKnight dispatch bypassed",
 				GetUserNum(client),
@@ -115,16 +115,16 @@ namespace AgentServer.Packet
 			string protocolValue = bodyBytes == 8 ? GetProtocolModeValue(packet).ToString(System.Globalization.CultureInfo.InvariantCulture) : "invalid";
 			Account account = client != null ? client.CurrentAccount : null;
 			int protocolRevision = 0;
-			int previousMode = 0;
+			int previousProtocolValue = 0;
 			if (account != null)
 			{
-				previousMode = account.GuildMatchType;
+				previousProtocolValue = account.GuildMatchType;
 				ulong value = bodyBytes == 8 ? GetProtocolModeValue(packet) : 0;
 				account.GuildMatchType = value == 4 || value == 9 ? (int)value : 0;
 				protocolRevision = ++account.GuildMatchProtocolRevision;
 			}
-			Log.Information("R187237 GuildMatch PROTOCOL cached user={0} previousMode={1} newProtocolValue={2} protocolRevision={3}", GetUserNum(client), previousMode, protocolValue, protocolRevision);
-			GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "1306_HANDLER_REACHED", 1306, bodyBytes, "protocolValue=" + protocolValue + ";previousProtocolValue=" + previousMode + ";protocolRevision=" + protocolRevision + ";dispatch=mode_cached");
+			Log.Information("R187237 GuildMatch PROTOCOL cached user={0} previousProtocolValue={1} newProtocolValue={2} protocolRevision={3}", GetUserNum(client), previousProtocolValue, protocolValue, protocolRevision);
+			GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "1306_HANDLER_REACHED", 1306, bodyBytes, "protocolValue=" + protocolValue + ";previousProtocolValue=" + previousProtocolValue + ";protocolRevision=" + protocolRevision + ";dispatch=mode_cached");
 		}
 
 		private static int GetUserNum(ClientConnection client)
@@ -162,7 +162,7 @@ namespace AgentServer.Packet
 			return value;
 		}
 
-		private static string GetProtocolModeName(byte[] packet)
+		private static string GetProtocolValueLabel(byte[] packet)
 		{
 			ulong mode = GetProtocolModeValue(packet);
 			switch (mode)
