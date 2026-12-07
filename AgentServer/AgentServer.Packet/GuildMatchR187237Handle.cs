@@ -20,7 +20,7 @@ namespace AgentServer.Packet
 			int bodyBytes = GetBodyLength(packet);
 			if (bodyBytes != 0)
 			{
-				Log.Warning("R188181 GuildMatch GET_GUILD_INFO_REQ raw=1642 invalidFrameOrBodyLength={0} user={1} guild={2}", bodyBytes, GetUserNum(client), GetGuildNum(client));
+				Log.Warning("R187237 GuildMatch GET_GUILD_INFO_REQ raw=1642 invalidFrameOrBodyLength={0} user={1} guild={2}", bodyBytes, GetUserNum(client), GetGuildNum(client));
 				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "1642_ACK_REJECTED", 1642, bodyBytes, "reason=malformed_request_body");
 				return;
 			}
@@ -28,7 +28,7 @@ namespace AgentServer.Packet
 			Account account = client != null ? client.CurrentAccount : null;
 			if (account == null || account.GuildNum <= 0)
 			{
-				Log.Warning("R188181 GuildMatch GET_GUILD_INFO_REQ rejected: no guild user={0}", GetUserNum(client));
+				Log.Warning("R187237 GuildMatch GET_GUILD_INFO_REQ rejected: no guild user={0}", GetUserNum(client));
 				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "1642_ACK_REJECTED", 1642, bodyBytes, "reason=account_has_no_guild");
 				return;
 			}
@@ -47,15 +47,16 @@ namespace AgentServer.Packet
 			{
 				if (!GuildHandle.GetGuildInfo(account.NickName, out guildInfo) || guildInfo.guildNum != account.GuildNum || string.IsNullOrWhiteSpace(guildInfo.guildName))
 				{
-					Log.Warning("R188181 GuildMatch GET_GUILD_INFO_REQ could not load guild name user={0} guild={1}", account.UserNum, account.GuildNum);
+					Log.Warning("R187237 GuildMatch GET_GUILD_INFO_REQ could not load guild name user={0} guild={1}", account.UserNum, account.GuildNum);
 					GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_ACK_REJECTED", 1642, bodyBytes, "reason=guild_data_missing_or_mismatched");
 					return;
 				}
 				account.GuildInfo = guildInfo;
 			}
 
-			// CSV: success ACK 646 has b4,b4; client callback identifies the values as match type and failed reason.
-			// 646 is a raw R188181 wire opcode and must bypass the legacy TX map.
+			// R187237 CSV: success ACK 646 has two 4-byte fields. The exact callback reads and
+			// accepted field semantics have not been recovered; this remains a provisional response.
+			// 646 is a raw R187237 wire opcode and must bypass the legacy TX map.
 			bool submitted = client.SendAsyncRaw(new GuildMatchGetGuildInfoAck(matchType, 0, last));
 			if (submitted)
 			{
@@ -102,16 +103,16 @@ namespace AgentServer.Packet
 		{
 			int bodyBytes = GetBodyLength(packet);
 			string bodyWords = bodyBytes == 8 ? GetBodyWordsLE16(packet) : "unavailable";
-			string mode = bodyBytes == 8 ? GetProtocolModeName(packet) : "unavailable";
+			string protocolValueLabel = bodyBytes == 8 ? GetProtocolModeName(packet) : "unavailable";
 			Log.Warning(
-				"R187237 GuildMatch PROTOCOL raw=1306 user={0} guild={1} bodyBytes={2} expectedBodyBytes=8 mode={3} bodyWordsLE16={4} body={5}; legacy TalesKnight dispatch bypassed",
+				"R187237 GuildMatch PROTOCOL raw=1306 user={0} guild={1} bodyBytes={2} expectedBodyBytes=8 protocolValue={3} bodyWordsLE16={4} body={5}; legacy TalesKnight dispatch bypassed",
 				GetUserNum(client),
 				GetGuildNum(client),
 				bodyBytes,
-				mode,
+				protocolValueLabel,
 				bodyWords,
 				GetBodyHex(packet));
-			string modeValue = bodyBytes == 8 ? GetProtocolModeValue(packet).ToString(System.Globalization.CultureInfo.InvariantCulture) : "invalid";
+			string protocolValue = bodyBytes == 8 ? GetProtocolModeValue(packet).ToString(System.Globalization.CultureInfo.InvariantCulture) : "invalid";
 			Account account = client != null ? client.CurrentAccount : null;
 			int protocolRevision = 0;
 			int previousMode = 0;
@@ -122,8 +123,8 @@ namespace AgentServer.Packet
 				account.GuildMatchType = value == 4 || value == 9 ? (int)value : 0;
 				protocolRevision = ++account.GuildMatchProtocolRevision;
 			}
-			Log.Information("R187237 GuildMatch PROTOCOL cached user={0} previousMode={1} newMode={2} protocolRevision={3}", GetUserNum(client), previousMode, modeValue, protocolRevision);
-			GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "1306_HANDLER_REACHED", 1306, bodyBytes, "mode=" + modeValue + ";previousMode=" + previousMode + ";protocolRevision=" + protocolRevision + ";dispatch=mode_cached");
+			Log.Information("R187237 GuildMatch PROTOCOL cached user={0} previousMode={1} newProtocolValue={2} protocolRevision={3}", GetUserNum(client), previousMode, protocolValue, protocolRevision);
+			GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "1306_HANDLER_REACHED", 1306, bodyBytes, "protocolValue=" + protocolValue + ";previousProtocolValue=" + previousMode + ";protocolRevision=" + protocolRevision + ";dispatch=mode_cached");
 		}
 
 		private static int GetUserNum(ClientConnection client)
@@ -149,8 +150,8 @@ namespace AgentServer.Packet
 			return length <= 0 ? (length == 0 ? "<empty>" : "<invalid-frame>") : BitConverter.ToString(packet, 2, length);
 		}
 
-		// CSV descriptor b8 defines one 8-byte value. User-confirmed values:
-		// 4 = Warzone, 9 = Friendly War. Decode the complete LE64 scalar.
+		// CSV descriptor b8 defines one 8-byte value. Decode the complete LE64 scalar;
+		// observed values 4 and 9 are retained without assigning UI-mode semantics.
 		private static ulong GetProtocolModeValue(byte[] packet)
 		{
 			ulong value = 0;
@@ -167,9 +168,9 @@ namespace AgentServer.Packet
 			switch (mode)
 			{
 				case 4:
-					return "Warzone";
+					return "ProtocolValue(4)";
 				case 9:
-					return "FriendlyWar";
+					return "ProtocolValue(9)";
 				default:
 					return string.Format("Unknown({0})", mode);
 			}
