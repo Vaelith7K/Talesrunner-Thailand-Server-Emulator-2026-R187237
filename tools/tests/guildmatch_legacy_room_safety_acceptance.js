@@ -30,9 +30,9 @@ assert(pick.includes('room == null || room.RoomKindID != 79') && pick.includes('
   'pick handler returns if the room disappeared or is no longer a GuildMatch waiting lobby');
 assert(cancel.includes('room == null || room.RoomKindID != 79') && cancel.includes('return;'),
   'cancel handler returns if the room disappeared or is no longer a GuildMatch waiting lobby');
-assert(pick.indexOf('if (room == null)') < pick.indexOf('Interlocked.Increment(ref room.RandomSearchTime)'),
+assert(pick.indexOf('room == null || room.RoomKindID != 79') < pick.indexOf('Interlocked.Increment(ref room.RandomSearchTime)'),
   'pick handler checks waiting-room kind before dereferencing RandomSearchTime');
-assert(cancel.indexOf('if (room == null)') < cancel.indexOf('room.IsSearchGuildMatch = false'),
+assert(cancel.indexOf('room == null || room.RoomKindID != 79') < cancel.indexOf('room.IsSearchGuildMatch = false'),
   'cancel handler checks waiting-room kind before changing search state');
 
 if (process.exitCode) process.exit(process.exitCode);
