@@ -45,7 +45,7 @@ Correction to the earlier comparison summary: `MY_PARTYINFO_REQ` is **920 in R18
 2. The R187237 first blocking request remains raw 1642. Its R188181 counterpart is raw 374, but that name match does not establish the ACK body or accepted result values.
 3. The current R187237 raw handler explicitly consumes 1642 and sends no ACK. It also treats raw 1306 as diagnostic-only. The user trace showed 1642 and 1306 but no later room-create request.
 4. R187237 already has the raw `448 → logical 775` approved mapping for `MAKE_ROOM_REQ`. R188181's corresponding wire is 2002; this is comparison evidence only.
-5. The legacy server has a `GET_PARTY_ID_REQ` route that replies with the GuildMatch room ID, plus a separate `MAKE_ROOM_REQ` path for RoomKindID 79. R187237's name-matched raw `80 → logical 798` exists in the opcode table but is not currently in `ApprovedRxEntries`. Do not activate it until the client flow proves when it is sent and what its role is.
+5. The legacy server has a `GET_PARTY_ID_REQ` route that replies with the GuildMatch room ID, plus a separate `MAKE_ROOM_REQ` path for RoomKindID 79. R187237's name-matched raw `80 → logical 798` exists in the opcode table but is not currently in `ApprovedRxEntries`. The legacy response serializer emits logical ACK 706 with an 8-byte body (two 32-bit writes); R187237 names raw 1991 as `GET_PARTY_ID_ACK` with descriptor `b8`. However, TX pair `706 → 1991` is also absent from `ApprovedTxEntries`. This is a strong width/name compatibility candidate, not a runtime-confirmed exchange. Do not activate either direction until the client flow proves when raw 80 is sent and the response is expected.
 
 ## Body/ACK evidence boundary
 
