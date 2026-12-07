@@ -56,5 +56,25 @@ assert(roomCreate.includes('name = currentAccount.GuildInfo.guildName;') &&
   roomCreate.includes('password = string.Empty;'),
   'Guild Match waiting rooms are named after the guild and cannot carry a room password');
 
+const roomSettings = read('AgentServer/AgentServer.Structuring.Room/RoomSettings.cs');
+assert(handler.includes('TryCreateWaitingRoom(client, account, matchType, last);'),
+  'successful Guild Info handshake starts the automatic waiting-room creation path');
+assert(handler.includes('new RM_SendPlayerInfo(account, settings, 0, last)') &&
+  handler.includes('RoomKindID = 79') && handler.includes('pipeline=RM_CreateRoom_REQ'),
+  'automatic Guild Match creation reuses the existing RoomServer room-creation pipeline');
+assert(handler.includes('Name = account.GuildInfo.guildName') &&
+  handler.includes('Password = string.Empty') && handler.includes('MapNum = 1'),
+  'automatic waiting-room settings use guild name, empty password, and the established default map');
+assert(handler.includes('RoomHolder.RoomKindInfos.TryGetValue(79') &&
+  handler.includes('Rooms.CheckRoomServer()'),
+  'automatic creation validates the registered room kind and connected RoomServer');
+assert(handler.includes('GuildMatchWaitingRoomCreatePending') &&
+  account.includes('GuildMatchWaitingRoomLock') &&
+  account.includes('GuildMatchWaitingRoomCreatePending = false;'),
+  'automatic creation is guarded against duplicate requests and resets on room leave');
+assert(roomSettings.includes('public int RoomKindID;') &&
+  roomSettings.includes('public RoomKindInfo roomkindinfo;'),
+  'Guild Match room uses the existing RoomSettings contract');
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R188181 Guild Match guild-info ACK handshake checks');
