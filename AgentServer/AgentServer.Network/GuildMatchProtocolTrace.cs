@@ -21,7 +21,7 @@ namespace AgentServer.Network
 
 		public static void Rx(ushort rawOpcode, ushort logicalOpcode, byte[] decryptedFrame, string connectionId)
 		{
-			if (rawOpcode == 1642 || rawOpcode == 1306 || rawOpcode == 1459 || rawOpcode == 1469 || rawOpcode == 295 || rawOpcode == 217 || rawOpcode == 448)
+			if (rawOpcode == 80 || rawOpcode == 1642 || rawOpcode == 1306 || rawOpcode == 1459 || rawOpcode == 1469 || rawOpcode == 295 || rawOpcode == 217 || rawOpcode == 448 || rawOpcode == 920 || rawOpcode == 1151)
 			{
 				// 295 and MAKE_ROOM 448 may carry room passwords. Capture metadata only.
 				Write("C->S", rawOpcode, logicalOpcode, decryptedFrame, connectionId, rawOpcode != 295 && rawOpcode != 448, true);
@@ -30,7 +30,7 @@ namespace AgentServer.Network
 
 		public static void Tx(ushort logicalOpcode, ushort rawOpcode, byte[] plaintextFrame, string connectionId)
 		{
-			if (rawOpcode == 646 || rawOpcode == 1518 || rawOpcode == 190)
+			if (rawOpcode == 646 || rawOpcode == 1518 || rawOpcode == 190 || rawOpcode == 1991 || rawOpcode == 1694)
 			{
 				// Server-time and GuildInfo ACK bodies are already part of the narrow diagnostic allowlist.
 				Write("S->C", rawOpcode, logicalOpcode, plaintextFrame, connectionId, true, rawOpcode != 190);
