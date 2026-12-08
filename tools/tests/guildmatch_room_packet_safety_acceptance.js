@@ -41,8 +41,11 @@ assert(choose.includes('room.GuildInfo.guildNum == roomForGuild.GuildInfo.guildN
 const guardStart = handle.indexOf('private static bool CanSerializeGuildMatchRoom');
 const guardEnd = handle.indexOf('private static void guildMatchGetLatestMatch', guardStart);
 const guard = handle.slice(guardStart, guardEnd);
-assert(info.includes('ns.Write(last);') && !info.includes('_ = last;'),
-  'initial GuildMatch party-info ACK preserves the trailing sequence byte');
+assert(info.includes('WriteRoomOpcode((ushort)RoomOpcodes.eRoom_GUILDMATCH_MY_PARTYINFO_ACK);') &&
+  info.includes('ns.Write((byte)1);') &&
+  (info.match(/ns\\.Write\\(/g) || []).length === 1 &&
+  !info.includes('ns.Write(last);'),
+  'R187237 wire 669 party-info ACK contains exactly the single b1 payload byte');
 assert(partyId.includes('ns.Write(last);') && !partyId.includes('_ = last;'),
   'GuildMatch party-ID ACK preserves the trailing sequence byte');
 
@@ -66,7 +69,7 @@ assert(createGuildRoom.indexOf('User.SendAsync(new GameRoom_GuildMatchRoomInfo')
   createGuildRoom.indexOf('Rooms.GetRoomForGuild(User.CurrentGuildMatchRoomId) == this'),
   'initial party-info serializer is invoked only after its room lookup guard');
 
-for (const [name, source] of [['initial party-info', info], ['updated party-info', update],
+for (const [name, source] of [['updated party-info', update],
   ['rival guild info', rival], ['invite guild info', invite]]) {
   assert(source.includes('GuildInfo.guildName') && source.includes('RoomMasterIndex'),
     name + ' serializer assumptions are covered by the shared caller validation');
