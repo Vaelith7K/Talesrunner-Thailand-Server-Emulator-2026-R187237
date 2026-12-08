@@ -40,9 +40,10 @@ assert(trace.includes('rawOpcode == 646 || rawOpcode == 1518 || rawOpcode == 190
   trace.includes('rawOpcode != 190'),
   'S->C trace records ACK 190 as an 8-byte body without inventing a sequence byte');
 assert(trace.includes('rawOpcode == 669 || rawOpcode == 785 || rawOpcode == 823 || rawOpcode == 395') &&
-  trace.includes('rawOpcode == 1567 || rawOpcode == 1409 || rawOpcode == 605 || rawOpcode == 1272') &&
-  trace.includes('connectionId, false, rawOpcode != 1567'),
-  'S->C trace records final R187237 waiting-room wire opcodes without exposing player/guild/room payloads');
+  trace.includes('connectionId, false, false') &&
+  trace.includes('rawOpcode == 1567') &&
+  trace.includes('rawOpcode == 1409 || rawOpcode == 605 || rawOpcode == 1272'),
+  'S->C trace records room-inner frames without subtracting a nonexistent outer sequence byte and keeps bodies redacted');
 assert(trace.includes('frame.Length < (hasSequenceByte ? 3 : 2)'),
   'trace accepts the opcode-only 1567 room-entry begin ACK');
 assert(trace.includes('rawOpcode == 217 || rawOpcode == 448') &&
