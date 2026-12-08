@@ -19,7 +19,7 @@ namespace AgentServer.Network
 		private const int MaxFrameBytes = 4096;
 		private static readonly object Gate = new object();
 		private const string BurstFilePath = "Logs\\Agent\\guildmatch_r187237_burst.tsv";
-		private const string BurstHeader = "timestamp_utc\\tdir\\tconnection_id\\traw_opcode\\tlogical_opcode\\tframe_len";
+		private const string BurstHeader = "timestamp_utc\tdir\tconnection_id\traw_opcode\tlogical_opcode\tframe_len";
 		private static readonly System.Collections.Generic.Dictionary<string, Tuple<DateTime, int>> BurstWindows =
 			new System.Collections.Generic.Dictionary<string, Tuple<DateTime, int>>(StringComparer.Ordinal);
 
@@ -95,7 +95,7 @@ namespace AgentServer.Network
 				include = true;
 			}
 			if (!include) return;
-			string row = string.Join("\\t", new string[] {
+			string row = string.Join("\t", new string[] {
 				now.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture),
 				direction,
 				connectionId,
