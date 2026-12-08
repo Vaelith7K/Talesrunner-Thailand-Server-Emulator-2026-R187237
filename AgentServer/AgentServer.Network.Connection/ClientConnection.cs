@@ -186,7 +186,19 @@ namespace AgentServer.Network.Connections
 			});
 			Receive(delegate(byte[] packet)
 			{
-				if (packet != null && packet.Length >= 6 && packet[0] == 0x52 && packet[1] == 0x4D && packet[2] == 0x49 && packet[3] == 0x31)
+				bool isRoomInnerEnvelope = packet != null && packet.Length >= 6 &&
+					packet[0] == 0x52 && packet[1] == 0x4D && packet[2] == 0x49 && packet[3] == 0x31;
+				if (CurrentAccount != null && CurrentAccount.GuildNum > 0 && packet != null && packet.Length >= 2)
+				{
+					ushort receivedOpcode = isRoomInnerEnvelope
+						? (ushort)(packet[4] | (packet[5] << 8))
+						: (ushort)(packet[0] | (packet[1] << 8));
+					Log.Information(
+						"R187237 GuildMatch ROOM_FORWARD_RECEIVED user={0} connection={1} packetKind={2} opcode={3} bytes={4} room={5} inGame={6}",
+						CurrentAccount.UserNum, ConnectionId, isRoomInnerEnvelope ? "inner" : "outer",
+						receivedOpcode, packet.Length, CurrentAccount.CurrentRoomId, CurrentAccount.InGame);
+				}
+				if (isRoomInnerEnvelope)
 				{
 					byte[] roomInner = new byte[packet.Length - 4];
 					Buffer.BlockCopy(packet, 4, roomInner, 0, roomInner.Length);
@@ -272,8 +284,14 @@ namespace AgentServer.Network.Connections
 			{
 				if (packet != null && packet.Length >= 2 && !CurrentAccount.isDisconnected)
 				{
+					ushort opcode = (ushort)(packet[0] | (packet[1] << 8));
 					byte[] array = EncryptPacket(packet, false);
 					_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(array)));
+					if (CurrentAccount.GuildNum > 0)
+					{
+						Log.Information("R187237 GuildMatch ROOM_SOCKET_WRITE_SUBMITTED user={0} connection={1} packetKind=inner opcode={2} bytes={3}",
+							CurrentAccount.UserNum, ConnectionId, opcode, packet.Length);
+					}
 				}
 			}
 			catch (Exception ex)
