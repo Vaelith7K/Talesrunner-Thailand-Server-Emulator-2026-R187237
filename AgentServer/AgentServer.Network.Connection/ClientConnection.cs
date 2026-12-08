@@ -563,7 +563,14 @@ namespace AgentServer.Network.Connections
 					GuildMatchR187237Handle.Handle_Protocol(this, packetReader.Buffer);
 					return;
 				}
-				if ((wire == 1459 || wire == 1469 || wire == 295) && CurrentAccount.isLogin)
+				if (wire == 295 && CurrentAccount.isLogin)
+				{
+					// R187237 ENTER_ROOM_GUILDMATCH_REQ: dispatch to the existing
+					// guild-room entry handler instead of consuming it as unmapped.
+					GameRoomHandle.Handle_EnterRoomForGuild(this, packetReader, b);
+					return;
+				}
+				if ((wire == 1459 || wire == 1469) && CurrentAccount.isLogin)
 				{
 					GuildMatchR187237Handle.Handle_UnmappedStageRequest(this, packetReader.Buffer, wire);
 					return;
