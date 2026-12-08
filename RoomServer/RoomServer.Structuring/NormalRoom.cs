@@ -379,26 +379,10 @@ namespace RoomServer.Structuring
 				Pos = User.RoomPos,
 				RoomServerID = ServerStatus.MyRoomServerID
 			});
-			if (RoomKindID == 79)
-			{
-				// GameRoom_GuildMatchRoomInfo dereferences this room, its GuildInfo,
-				// and the room master. Keep the existing validation and b1 serializer.
-				if (GuildInfo != null && !string.IsNullOrEmpty(GuildInfo.guildName) &&
-					!string.IsNullOrEmpty(Name) && !string.IsNullOrEmpty(User.NickName) &&
-					Rooms.GetRoomForGuild(User.CurrentGuildMatchRoomId) == this)
-				{
-					User.SendAsync(new GameRoom_GuildMatchRoomInfo(User, last));
-				}
-				else
-				{
-					Log.Warning(
-						"GuildMatch room created without initial party-info ACK: room={0} guildMatchRoom={1} user={2} guildInfoPresent={3}",
-						ID,
-						GuildMatchRoomID,
-						User.UserNum,
-						GuildInfo != null);
-				}
-			}
+			// The Guild Match party-info ACK is deliberately sent by
+			// GameRoomHandle after the complete standard room-entry response chain.
+			// Sending it here would put wire 669 before ENTER_ROOM_DATA_RECV_BEGIN_ACK
+			// and the room/player initialization packets.
 			BroadcastToAgent(new RM_To_AG_CreateRoom_AddList_ACK(this));
 			if (RoomKindID == 75 && FarmRoomInfo.isPublic)
 			{
