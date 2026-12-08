@@ -24,6 +24,9 @@ function assert(condition, message) {
   }
 }
 
+assert(connection.includes('(wire == 920 || wire == 1459 || wire == 1469)') &&
+  read('AgentServer/AgentServer.Packet/GuildMatchR187237Handle.cs').includes('case 920: eventName = "920_MY_PARTYINFO_REQ_REACHED"; break;'),
+  'raw GuildMatch MY_PARTYINFO request 920 is intercepted before legacy logical opcode 920 (Item Trading) dispatch');
 assert(connection.includes('case Opcodes.eServer_GET_SERVER_TIME_REQ:\n\t\t\t\t\tGuildMatchProtocolTrace.Event(ConnectionId, "217_SERVER_TIME_HANDLER_REACHED"') &&
   connection.includes('LobbyHandle.HandlePingTime(this, 1, b);'),
   'each logical 716 server-time request reaches the existing PingTime handler');
