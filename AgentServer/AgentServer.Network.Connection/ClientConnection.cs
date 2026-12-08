@@ -574,6 +574,13 @@ namespace AgentServer.Network.Connections
 					GameRoomHandle.Handle_PackedRoomWrap(this, packetReader, b);
 					return;
 				}
+				// Raw 80 is R187237 GUILDMATCH_GET_PARTY_ID_REQ. It collides with
+				// no approved logical mapping, so dispatch it explicitly before the legacy enum switch.
+				if (wire == 80 && CurrentAccount.isLogin)
+				{
+					GuildMatchR187237Handle.Handle_GetPartyIdRequest(this, packetReader.Buffer, b);
+					return;
+				}
 				// R187237 GuildMatch packets use a distinct raw-wire namespace.
 				// Intercept before the legacy logical switch: raw 1306 collides with
 				// eServer_TALESKNIGHT_ENTER_ADVENTURE_REQ in the R186632 enum.
