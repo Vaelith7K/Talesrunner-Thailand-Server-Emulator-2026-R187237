@@ -306,8 +306,14 @@ namespace AgentServer.Network.Connections
 			{
 				if (packet != null && packet.Length >= 2 && !CurrentAccount.isDisconnected)
 				{
+					ushort opcode = (ushort)(packet[0] | (packet[1] << 8));
 					byte[] array = EncryptPacket(packet, true);
 					_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(array)));
+					if (CurrentAccount.GuildNum > 0)
+					{
+						Log.Information("R187237 GuildMatch ROOM_SOCKET_WRITE_SUBMITTED user={0} connection={1} packetKind=outer opcode={2} bytes={3}",
+							CurrentAccount.UserNum, ConnectionId, opcode, packet.Length);
+					}
 				}
 			}
 			catch (Exception ex)
