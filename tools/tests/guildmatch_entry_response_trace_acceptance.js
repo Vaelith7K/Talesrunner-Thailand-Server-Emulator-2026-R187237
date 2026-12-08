@@ -54,6 +54,12 @@ assert(trace.includes('rawOpcode == 80 || rawOpcode == 1642') &&
   'trace captures the GuildMatch party-ID request and success/failure ACK wire opcodes');
 assert(trace.includes('hasSequenceByte ? 3 : 2'),
   'trace computes the server-time ACK body boundary without a trailing sequence byte');
+assert(trace.includes('guildmatch_r187237_burst.tsv') &&
+  trace.includes('WriteBurst("C->S", rawOpcode, logicalOpcode, decryptedFrame, connectionId, rawOpcode == 1642)') &&
+  trace.includes('WriteBurst("S->C", rawOpcode, logicalOpcode, plaintextFrame, connectionId, false)') &&
+  trace.includes('state.Item2 >= 64') && trace.includes('TotalSeconds > 8') &&
+  trace.includes('frame.Length.ToString(CultureInfo.InvariantCulture)'),
+  'metadata-only burst trace captures all client/server opcodes for 8 seconds after guild-info request, bounded to 64 frames');
 assert(room.includes('448_GUILDMATCH_MAKE_ROOM_REACHED') &&
   room.includes('448_GUILDMATCH_CREATE_REJECTED') &&
   room.includes('448_GUILDMATCH_ROOMSERVER_FORWARD_CALL_RETURNED'),
