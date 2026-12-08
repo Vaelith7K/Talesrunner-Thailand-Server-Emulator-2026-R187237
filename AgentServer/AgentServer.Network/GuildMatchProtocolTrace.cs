@@ -18,9 +18,14 @@ namespace AgentServer.Network
 		private const string Header = "timestamp_utc\tdir\tconnection_id\traw_opcode\tlogical_opcode\tframe_len\tbody_len\tsequence_byte\tframe_hex\tbody_hex\ttruncated";
 		private const int MaxFrameBytes = 4096;
 		private static readonly object Gate = new object();
+		private const string BurstFilePath = "Logs\\Agent\\guildmatch_r187237_burst.tsv";
+		private const string BurstHeader = "timestamp_utc\\tdir\\tconnection_id\\traw_opcode\\tlogical_opcode\\tframe_len";
+		private static readonly System.Collections.Generic.Dictionary<string, Tuple<DateTime, int>> BurstWindows =
+			new System.Collections.Generic.Dictionary<string, Tuple<DateTime, int>>(StringComparer.Ordinal);
 
 		public static void Rx(ushort rawOpcode, ushort logicalOpcode, byte[] decryptedFrame, string connectionId)
 		{
+			WriteBurst("C->S", rawOpcode, logicalOpcode, decryptedFrame, connectionId, rawOpcode == 1642);
 			if (rawOpcode == 80 || rawOpcode == 1642 || rawOpcode == 1306 || rawOpcode == 1459 || rawOpcode == 1469 || rawOpcode == 295 || rawOpcode == 217 || rawOpcode == 448 || rawOpcode == 920 || rawOpcode == 1151)
 			{
 				// 295 and MAKE_ROOM 448 may carry room passwords. Capture metadata only.
@@ -30,6 +35,7 @@ namespace AgentServer.Network
 
 		public static void Tx(ushort logicalOpcode, ushort rawOpcode, byte[] plaintextFrame, string connectionId)
 		{
+			WriteBurst("S->C", rawOpcode, logicalOpcode, plaintextFrame, connectionId, false);
 			if (rawOpcode == 646 || rawOpcode == 1518 || rawOpcode == 190 || rawOpcode == 1991 || rawOpcode == 1694)
 			{
 				// Server-time and GuildInfo ACK bodies are already part of the narrow diagnostic allowlist.
@@ -56,6 +62,60 @@ namespace AgentServer.Network
 			{
 				Write("S->C", rawOpcode, logicalOpcode, plaintextFrame, connectionId, false, true);
 			}
+		}
+
+
+		// Capture a short metadata-only window after GET_GUILD_INFO_REQ. This exposes
+		// missing/unexpected packet order without recording any packet payload.
+		private static void WriteBurst(string direction, ushort rawOpcode, ushort logicalOpcode,
+			byte[] frame, string connectionId, bool beginWindow)
+		{
+			if (!Conf.ProtocolDebug || string.IsNullOrEmpty(connectionId) || frame == null || frame.Length < 2)
+			{
+				return;
+			}
+			DateTime now = DateTime.UtcNow;
+			bool include;
+			lock (Gate)
+			{
+				if (beginWindow)
+				{
+					BurstWindows[connectionId] = Tuple.Create(now, 0);
+				}
+				if (!BurstWindows.TryGetValue(connectionId, out Tuple<DateTime, int> state))
+				{
+					return;
+				}
+				if ((now - state.Item1).TotalSeconds > 8 || state.Item2 >= 64)
+				{
+					BurstWindows.Remove(connectionId);
+					return;
+				}
+				BurstWindows[connectionId] = Tuple.Create(state.Item1, state.Item2 + 1);
+				include = true;
+			}
+			if (!include) return;
+			string row = string.Join("\\t", new string[] {
+				now.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture),
+				direction,
+				connectionId,
+				rawOpcode.ToString(CultureInfo.InvariantCulture),
+				logicalOpcode.ToString(CultureInfo.InvariantCulture),
+				frame.Length.ToString(CultureInfo.InvariantCulture)
+			});
+			try
+			{
+				lock (Gate)
+				{
+					Directory.CreateDirectory(DirectoryPath);
+					if (!File.Exists(BurstFilePath))
+					{
+						File.WriteAllText(BurstFilePath, BurstHeader + Environment.NewLine, Encoding.UTF8);
+					}
+					File.AppendAllText(BurstFilePath, row + Environment.NewLine, Encoding.UTF8);
+				}
+			}
+			catch { /* diagnostics must never affect packet processing */ }
 		}
 
 
