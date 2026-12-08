@@ -1,5 +1,4 @@
 using LocalCommons.Network;
-using RoomServer.Structuring;
 using RoomServer.Structuring.Opcode;
 
 namespace RoomServer.Packet.Send
@@ -8,26 +7,12 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_GuildMatchRoomInfo(Account User, byte last)
 		{
-			NormalRoom room = Rooms.GetRoomForGuild(User.CurrentGuildMatchRoomId);
+			// R187237 CSV contract for eRoom_GUILDMATCH_MY_PARTYINFO_ACK (wire 669)
+			// is exactly b1. The former R186632 multi-field body is not valid here.
 			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_GUILDMATCH_MY_PARTYINFO_ACK);
 			ns.Write((byte)1);
-			ns.Write(2);
-			ns.WriteAnsiFixed_intSize(room.PlayerList().Find((Account f) => f.RoomPos == room.RoomMasterIndex).NickName);
-			ns.Write(room.GuildMatchRoomID);
-			ns.Write(1);
-			ns.WriteAnsiFixed_intSize(room.Name);
-			ns.Write(room.GuildInfo.guildNum);
-			ns.WriteAnsiFixed_intSize(room.GuildInfo.guildName);
-			ns.Write(0);
-			ns.Write(room.ID);
-			ns.Write(1);
-			ns.Write(0);
-			ns.Write((short)(-1));
-			ns.Write((short)0);
-			ns.Write((short)room.GuildInfo.level);
-			ns.Write(0);
-			ns.Write(-1);
-			ns.Write(last);
+			_ = User;
+			_ = last;
 		}
 	}
 }
