@@ -119,6 +119,26 @@ namespace RoomServer.Packet
 					normalRoom.GetSortedHeroClassGameIndices();
 					User.SendAsync(new GameRoom_UnknownResponse(last));
 					User.SendAsync(new GameRoom_ChangeMap_FF0906(normalRoom.MapNum, last));
+					if (normalRoom.RoomKindID == 79)
+					{
+						// Send Guild Match party data only after the standard room-entry
+						// chain has initialized the client's room and player state.
+						if (normalRoom.GuildInfo != null && !string.IsNullOrEmpty(normalRoom.GuildInfo.guildName) &&
+							!string.IsNullOrEmpty(normalRoom.Name) && !string.IsNullOrEmpty(User.NickName) &&
+							Rooms.GetRoomForGuild(User.CurrentGuildMatchRoomId) == normalRoom)
+						{
+							User.SendAsync(new GameRoom_GuildMatchRoomInfo(User, last));
+						}
+						else
+						{
+							Log.Warning(
+								"GuildMatch room created without initial party-info ACK: room={0} guildMatchRoom={1} user={2} guildInfoPresent={3}",
+								normalRoom.ID,
+								normalRoom.GuildMatchRoomID,
+								User.UserNum,
+								normalRoom.GuildInfo != null);
+						}
+					}
 				}
 			}
 		}
