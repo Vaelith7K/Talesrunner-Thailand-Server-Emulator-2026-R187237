@@ -32,8 +32,19 @@ namespace AgentServer.Network
 		{
 			if (rawOpcode == 646 || rawOpcode == 1518 || rawOpcode == 190)
 			{
-				// Server-time ACK 190 has an exact b8 body and no trailing sequence byte.
+				// Server-time and GuildInfo ACK bodies are already part of the narrow diagnostic allowlist.
 				Write("S->C", rawOpcode, logicalOpcode, plaintextFrame, connectionId, true, rawOpcode != 190);
+				return;
+			}
+
+			// First waiting-room burst after RoomServer -> Agent forwarding.
+			// Record only opcode/length metadata here: these bodies can contain player names,
+			// guild names, room labels, or other account-facing data.
+			if (rawOpcode == 669 || rawOpcode == 785 || rawOpcode == 823 || rawOpcode == 395 ||
+				rawOpcode == 1567 || rawOpcode == 1409 || rawOpcode == 605 || rawOpcode == 1272)
+			{
+				// 1567 (ENTER_ROOM_DATA_RECV_BEGIN_ACK) is a 2-byte opcode-only packet.
+				Write("S->C", rawOpcode, logicalOpcode, plaintextFrame, connectionId, false, rawOpcode != 1567);
 			}
 		}
 
@@ -74,7 +85,7 @@ namespace AgentServer.Network
 
 		private static void Write(string direction, ushort rawOpcode, ushort logicalOpcode, byte[] frame, string connectionId, bool captureBody = true, bool hasSequenceByte = true)
 		{
-			if (!Conf.ProtocolDebug || frame == null || frame.Length < 3 || CaptureRedactionPolicy.IsSensitive(rawOpcode, logicalOpcode))
+			if (!Conf.ProtocolDebug || frame == null || frame.Length < (hasSequenceByte ? 3 : 2) || CaptureRedactionPolicy.IsSensitive(rawOpcode, logicalOpcode))
 			{
 				return;
 			}
