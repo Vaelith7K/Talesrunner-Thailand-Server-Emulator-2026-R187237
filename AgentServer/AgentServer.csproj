@@ -464,6 +464,7 @@
     <Compile Include="AgentServer.Packet.Send\GuildInFoACK.cs" />
     <Compile Include="AgentServer.Packet.Send\GuildJoinRequestListACK.cs" />
     <Compile Include="AgentServer.Packet.Send\GuildMatchGetGuildInfoAck.cs" />
+    <Compile Include="AgentServer.Packet.Send\GuildMatchGetPartyIdAck.cs" />
     <Compile Include="AgentServer.Packet.Send\GuildMatch_GetRankMyGuild.cs" />
     <Compile Include="AgentServer.Packet.Send\GuildMatch_GetRankRange.cs" />
     <Compile Include="AgentServer.Packet.Send\GuildMemberUpdateACK.cs" />
