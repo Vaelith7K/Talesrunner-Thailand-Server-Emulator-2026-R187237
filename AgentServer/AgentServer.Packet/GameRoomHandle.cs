@@ -281,10 +281,29 @@ namespace AgentServer.Packet
 		public static void Handle_EnterRoomForGuild(ClientConnection Client, PacketReader reader, byte last)
 		{
 			Account currentAccount = Client.CurrentAccount;
+			// PacketReader.Size includes the final sequence byte. Validate the
+			// 3 x int32 fields, int16 password length, password bytes and trailer
+			// before consuming anything; ReadBig5StringSafe otherwise truncates
+			// malformed input silently.
+			if (reader.Remaining < 15)
+			{
+				Log.Warning("Malformed ENTER_ROOM_GUILDMATCH userNum={0} bytesRemaining={1}",
+					currentAccount.UserNum, reader.Remaining);
+				Client.SendAsync(new GameRoom_EnterRoomError(1, 155, last));
+				return;
+			}
+			int fixedLength = BitConverter.ToInt16(reader.Buffer, reader.Offset + 12);
+			if (fixedLength < 0 || fixedLength > reader.Remaining - 15)
+			{
+				Log.Warning("Malformed ENTER_ROOM_GUILDMATCH password length userNum={0} length={1} bytesRemaining={2}",
+					currentAccount.UserNum, fixedLength, reader.Remaining);
+				Client.SendAsync(new GameRoom_EnterRoomError(1, 155, last));
+				return;
+			}
 			int guildmatchroomid = reader.ReadLEInt32();
 			int roomsession = reader.ReadLEInt32();
 			reader.ReadLEInt32();
-			int fixedLength = reader.ReadLEInt16();
+			reader.ReadLEInt16();
 			string pw = reader.ReadBig5StringSafe(fixedLength);
 			NormalRoom room = Rooms.GetRoom(roomsession);
 			if (room != null)
