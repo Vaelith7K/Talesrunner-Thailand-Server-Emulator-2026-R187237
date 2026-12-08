@@ -594,7 +594,7 @@ namespace AgentServer.Network.Connections
 					GameRoomHandle.Handle_EnterRoomForGuild(this, packetReader, b);
 					return;
 				}
-				if ((wire == 1459 || wire == 1469) && CurrentAccount.isLogin)
+				if ((wire == 920 || wire == 1459 || wire == 1469) && CurrentAccount.isLogin)
 				{
 					GuildMatchR187237Handle.Handle_UnmappedStageRequest(this, packetReader.Buffer, wire);
 					return;
