@@ -152,6 +152,7 @@ namespace AgentServer.Packet
 			string eventName;
 			switch (rawOpcode)
 			{
+				case 920: eventName = "920_MY_PARTYINFO_REQ_REACHED"; break;
 				case 1459: eventName = "1459_SEARCHING_PARTY_START_REQ_REACHED"; break;
 				case 1469: eventName = "1469_MATCH_ACTION_REQ_REACHED"; break;
 				case 295: eventName = "295_ENTER_ROOM_GUILDMATCH_REQ_REACHED"; break;
