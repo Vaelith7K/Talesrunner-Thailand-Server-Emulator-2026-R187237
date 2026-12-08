@@ -37,14 +37,24 @@ namespace AgentServer.Network
 				return;
 			}
 
-			// First waiting-room burst after RoomServer -> Agent forwarding.
-			// Record only opcode/length metadata here: these bodies can contain player names,
-			// guild names, room labels, or other account-facing data.
-			if (rawOpcode == 669 || rawOpcode == 785 || rawOpcode == 823 || rawOpcode == 395 ||
-				rawOpcode == 1567 || rawOpcode == 1409 || rawOpcode == 605 || rawOpcode == 1272)
+			// Room-inner RMI1 payloads contain opcode + their declared body only;
+			// they do not carry the outer packet sequence byte.
+			if (rawOpcode == 669 || rawOpcode == 785 || rawOpcode == 823 || rawOpcode == 395)
 			{
-				// 1567 (ENTER_ROOM_DATA_RECV_BEGIN_ACK) is a 2-byte opcode-only packet.
-				Write("S->C", rawOpcode, logicalOpcode, plaintextFrame, connectionId, false, rawOpcode != 1567);
+				Write("S->C", rawOpcode, logicalOpcode, plaintextFrame, connectionId, false, false);
+				return;
+			}
+
+			// Outer room-entry packets retain the outer sequence byte, except the
+			// opcode-only DATA_RECV_BEGIN_ACK (1567).
+			if (rawOpcode == 1567)
+			{
+				Write("S->C", rawOpcode, logicalOpcode, plaintextFrame, connectionId, false, false);
+				return;
+			}
+			if (rawOpcode == 1409 || rawOpcode == 605 || rawOpcode == 1272)
+			{
+				Write("S->C", rawOpcode, logicalOpcode, plaintextFrame, connectionId, false, true);
 			}
 		}
 
