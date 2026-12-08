@@ -11,6 +11,7 @@ const lobby = read('AgentServer/AgentServer.Packet/LobbyHandle.cs');
 const ping = read('AgentServer/AgentServer.Packet.Send/PingTime.cs');
 const trace = read('AgentServer/AgentServer.Network/GuildMatchProtocolTrace.cs');
 const room = read('AgentServer/AgentServer.Packet/GameRoomHandle.cs');
+const normalRoom = read('RoomServer/RoomServer.Structuring/NormalRoom.cs');
 const csv = read('csv/trgame_unpacked_opcode.csv');
 const wireTable = read('AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs');
 
@@ -60,6 +61,13 @@ assert(trace.includes('guildmatch_r187237_burst.tsv') &&
   trace.includes('state.Item2 >= 64') && trace.includes('TotalSeconds > 8') &&
   trace.includes('frame.Length.ToString(CultureInfo.InvariantCulture)'),
   'metadata-only burst trace captures all client/server opcodes for 8 seconds after guild-info request, bounded to 64 frames');
+const entryStateIndex = normalRoom.indexOf('User.AgentConnect.Tell(new UserEnterRoomOK');
+const partyInfoIndex = normalRoom.indexOf('User.SendAsync(new GameRoom_GuildMatchRoomInfo(User, last));');
+assert(entryStateIndex >= 0 && partyInfoIndex > entryStateIndex,
+  'RoomKind79 queues UserEnterRoomOK before its first Guild Match party-info packet');
+assert(normalRoom.includes('RoomKindID == 79') &&
+  normalRoom.includes('GameRoom_GuildMatchRoomInfo(User, last)'),
+  'deferred party-info send remains specific to Guild Match RoomKind79');
 assert(room.includes('448_GUILDMATCH_MAKE_ROOM_REACHED') &&
   room.includes('448_GUILDMATCH_CREATE_REJECTED') &&
   room.includes('448_GUILDMATCH_ROOMSERVER_FORWARD_CALL_RETURNED'),
