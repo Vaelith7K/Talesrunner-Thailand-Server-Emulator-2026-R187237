@@ -1,4 +1,5 @@
 using LocalCommons.Network;
+using RoomServer.Structuring;
 using RoomServer.Structuring.Opcode;
 
 namespace RoomServer.Packet.Send
