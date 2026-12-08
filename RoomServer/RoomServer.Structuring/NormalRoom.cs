@@ -367,10 +367,22 @@ namespace RoomServer.Structuring
 				// GuildMatchRoomID to two rooms created concurrently by guild members.
 				GuildMatchRoomID = Interlocked.Increment(ref Rooms.GuildMatchRoomID) - 1;
 				User.CurrentGuildMatchRoomId = GuildMatchRoomID;
-
+			}
+			// Queue the room-entry state update before any Guild Match room-inner
+			// packet to the same ClientConnection actor. Its mailbox preserves this
+			// sender's message order, so the client connection is marked InGame and
+			// has CurrentRoomId before it forwards the first Guild Match packet.
+			User.AgentConnect.Tell(new UserEnterRoomOK
+			{
+				Session = User.Session,
+				RoomID = User.CurrentRoomId,
+				Pos = User.RoomPos,
+				RoomServerID = ServerStatus.MyRoomServerID
+			});
+			if (RoomKindID == 79)
+			{
 				// GameRoom_GuildMatchRoomInfo dereferences this room, its GuildInfo,
-				// and the room master. Do not let incomplete account/guild state throw
-				// during room creation; keep the room alive and leave a clear diagnostic.
+				// and the room master. Keep the existing validation and b1 serializer.
 				if (GuildInfo != null && !string.IsNullOrEmpty(GuildInfo.guildName) &&
 					!string.IsNullOrEmpty(Name) && !string.IsNullOrEmpty(User.NickName) &&
 					Rooms.GetRoomForGuild(User.CurrentGuildMatchRoomId) == this)
@@ -387,13 +399,6 @@ namespace RoomServer.Structuring
 						GuildInfo != null);
 				}
 			}
-			User.AgentConnect.Tell(new UserEnterRoomOK
-			{
-				Session = User.Session,
-				RoomID = User.CurrentRoomId,
-				Pos = User.RoomPos,
-				RoomServerID = ServerStatus.MyRoomServerID
-			});
 			BroadcastToAgent(new RM_To_AG_CreateRoom_AddList_ACK(this));
 			if (RoomKindID == 75 && FarmRoomInfo.isPublic)
 			{
