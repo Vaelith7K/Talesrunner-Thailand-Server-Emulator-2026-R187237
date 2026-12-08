@@ -275,7 +275,10 @@ namespace RoomServer.Structuring
 		{
 			if (packet == null) return;
 			byte[] bytes = packet.ToArray();
-			bool isStartLoadingAck = bytes.Length >= 2 && BitConverter.ToUInt16(bytes, 0) == 1359;
+			ushort logicalOpcode = bytes.Length >= 2 ? BitConverter.ToUInt16(bytes, 0) : (ushort)0;
+			bool isStartLoadingAck = logicalOpcode == 1359;
+			NormalRoom currentRoom = Rooms.GetRoom(CurrentRoomId);
+			bool isGuildMatchRoom = currentRoom != null && currentRoom.RoomKindID == 79;
 			if (packet.IsRoomOpcodePacket)
 			{
 				bytes = WrapRoomInnerPacket(TranslateRoomInnerTx(bytes));
@@ -284,6 +287,16 @@ namespace RoomServer.Structuring
 			{
 				Serilog.Log.Information("Room TX start-loading ACK user={0} session={1} bytes={2} actor={3}",
 					UserNum, Session, bytes.Length, AgentConnect?.Path?.ToString() ?? "<null>");
+			}
+			if (isGuildMatchRoom)
+			{
+				ushort outputOpcode = packet.IsRoomOpcodePacket && bytes.Length >= 6
+					? BitConverter.ToUInt16(bytes, 4)
+					: logicalOpcode;
+				Serilog.Log.Information(
+					"R187237 GuildMatch ROOM_TX_QUEUED user={0} session={1} room={2} roomKind=79 packetKind={3} logicalOpcode={4} outputOpcode={5} bytes={6}",
+					UserNum, Session, CurrentRoomId, packet.IsRoomOpcodePacket ? "inner" : "outer",
+					logicalOpcode, outputOpcode, bytes.Length);
 			}
 			AgentConnect.Tell(bytes);
 		}
