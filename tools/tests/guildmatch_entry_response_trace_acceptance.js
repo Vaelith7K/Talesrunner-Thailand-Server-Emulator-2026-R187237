@@ -48,6 +48,9 @@ assert(trace.includes('frame.Length < (hasSequenceByte ? 3 : 2)'),
 assert(trace.includes('rawOpcode == 217 || rawOpcode == 448') &&
   trace.includes('rawOpcode != 295 && rawOpcode != 448'),
   'trace records each time request and room-create metadata while redacting room-create bytes');
+assert(trace.includes('rawOpcode == 80 || rawOpcode == 1642') &&
+  trace.includes('rawOpcode == 1991 || rawOpcode == 1694'),
+  'trace captures the GuildMatch party-ID request and success/failure ACK wire opcodes');
 assert(trace.includes('hasSequenceByte ? 3 : 2'),
   'trace computes the server-time ACK body boundary without a trailing sequence byte');
 assert(room.includes('448_GUILDMATCH_MAKE_ROOM_REACHED') &&
