@@ -5,7 +5,8 @@
 const fs = require('fs');
 const path = require('path');
 const root = path.resolve(__dirname, '../..');
-const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+// Normalize checkout line endings so source assertions behave identically on CRLF and LF worktrees.
+const read = (p) => fs.readFileSync(path.join(root, p), 'utf8').replace(/\r\n/g, '\n');
 const connection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
 const lobby = read('AgentServer/AgentServer.Packet/LobbyHandle.cs');
 const ping = read('AgentServer/AgentServer.Packet.Send/PingTime.cs');
