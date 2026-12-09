@@ -24,6 +24,9 @@ assert(connection.includes('if (wire == 80 && CurrentAccount.isLogin)') &&
 assert(handler.includes('int bodyBytes = GetBodyLength(packet);') &&
   handler.includes('if (bodyBytes != 0)'),
   'GET_PARTY_ID request enforces the empty-body contract');
+assert(handler.includes('NormalRoom room = roomId != 0 ? Rooms.GetRoom(roomId) : null;') &&
+  handler.includes('only 0 means no room'),
+  'GuildMatch room lookup accepts negative signed room IDs and treats only zero as no room');
 assert(handler.includes('Rooms.GetRoom(roomId)') &&
   handler.includes('room.RoomKindID != 79') &&
   handler.includes('room.GuildMatchRoomID <= 0'),
