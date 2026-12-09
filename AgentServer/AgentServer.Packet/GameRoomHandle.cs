@@ -205,12 +205,15 @@ namespace AgentServer.Packet
 			byte[] array = new byte[num];
 			Buffer.BlockCopy(reader.Buffer, reader.Offset, array, 0, num);
 			ushort innerWire = (ushort)(array[0] | (array[1] << 8));
-			// Metadata-only milestone for the GuildMatch registration request. The packed
-			// inner body is not copied into the event trace; its layout is still being verified.
+			// Metadata-only receipt marker for every R187237 packed room envelope.
+			// This distinguishes "client sent no room packet" from "client sent a different
+			// inner opcode"; no packet body or account data is recorded.
+			GuildMatchProtocolTrace.Event(Client.ConnectionId, "ROOM_PACKED_ENVELOPE_REACHED",
+				1885, Math.Max(0, num - 3), "innerWire=" + innerWire + ";dispatch=RoomServer");
 			if (innerWire == 1348)
 			{
 				GuildMatchProtocolTrace.Event(Client.ConnectionId, "ROOM_INNER_REGIST_MATCH_REQ_REACHED",
-					innerWire, Math.Max(0, num - 3), "outerWire=1885;dispatch=RoomServer");
+					1348, Math.Max(0, num - 3), "outerWire=1885;dispatch=RoomServer");
 			}
 			if (Conf.ProtocolDebug)
 			{
