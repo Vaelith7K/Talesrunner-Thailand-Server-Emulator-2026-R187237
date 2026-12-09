@@ -7,8 +7,9 @@ namespace AgentServer.Structuring.Opcode
 	/// as inert descriptors. Every entry carries an EvidenceRef (source path:line / capture),
 	/// an independently-assessed evidence class, body status and collision status. Since Task 13
 	/// Increment 24 the permission flag is not a constant: every row asks IsOwnerApproved, which
-	/// names exactly the pairs the owner authorized — the four RX and two TX of Increment 24 plus
-	/// the character-creation RX/TX pair of Increment 25 — and answers false for every
+	/// names exactly the descriptor pairs explicitly authorized so far — the limited lobby RX/TX
+	/// mappings, the character-creation RX/TX pair, and the two GuildMatch mappings authorized in Task54 —
+	/// and answers false for every
 	/// other row, so the unapproved RX 1004->429 and 780->1764, the conflicting RX 2306->2306 and
 	/// the excluded Divination TX 71->914 carry no permission. Permission is per descriptor, is one
 	/// of several conditions the admission catalog checks, and still grants nothing by itself: the
@@ -29,11 +30,10 @@ namespace AgentServer.Structuring.Opcode
 		public const string OuterNamespace = "OuterGameProtocol";
 
 		/// <summary>
-		/// Task 13 Increment 24 — the owner's limited Lobby authorization, written as data rather
-		/// than as a flag. Each tuple is one approved pair in this register's own (raw, logical)
-		/// order, so the granted set is readable without executing anything, and any row outside it
-		/// stays unpermitted without anyone having to remember to exclude it. Nothing here is
-		/// derived from names, evidence class or collision status.
+		/// Owner-authorized mappings, written as data rather than as a flag. Each tuple is one approved pair
+		/// in this register's own (raw, logical) order, so the granted set is readable without executing
+		/// anything, and any row outside it stays unpermitted. Nothing here is derived from names,
+		/// evidence class or collision status. GuildMatch additions are documented in Task54.
 		/// </summary>
 		private static bool IsOwnerApproved(ProtocolDirection direction, ushort raw, ushort logical)
 		{
