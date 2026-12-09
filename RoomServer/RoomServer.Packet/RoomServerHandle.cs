@@ -669,7 +669,11 @@ namespace RoomServer.Packet
 			NormalRoom room = Rooms.GetRoom(User.CurrentRoomId);
 			short num = reader.ReadLEInt16();
 			reader.ReadLEInt32();
-			bool flag = room.Players.Values.Count((Account p) => p.IsReady && p.RoomPos != room.RoomMasterIndex && p.Attribute != 3) + 1 == ServerSettingHolder.ServerSettings.GuildMatchPartyMemberCount;
+			int readyNonMasterCount = room.Players.Values.Count((Account p) => p.IsReady && p.RoomPos != room.RoomMasterIndex && p.Attribute != 3);
+			int requiredPartyMembers = ServerSettingHolder.ServerSettings.GuildMatchPartyMemberCount;
+			bool flag = readyNonMasterCount + 1 == requiredPartyMembers;
+			Log.Information("GuildMatch REGIST_MATCH_REQ handled room={0} roomKind={1} mode={2} readyNonMaster={3} requiredPartyMembers={4} canStart={5}",
+				room.ID, room.RoomKindID, num, readyNonMasterCount, requiredPartyMembers, flag);
 			room.BroadcastToAll(new GameRoom_StartGuildMatching(num, flag, last));
 			if (flag)
 			{
