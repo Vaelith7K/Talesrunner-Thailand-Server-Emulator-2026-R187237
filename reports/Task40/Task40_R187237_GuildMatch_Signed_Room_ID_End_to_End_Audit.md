@@ -46,7 +46,9 @@ Extended `tools/tests/guildmatch_party_id_raw_dispatch_acceptance.js` with sourc
 - RoomServer signed Int32 room creation and indexing;
 - AgentServer Int32 room-list parsing and indexing;
 - exact-key dictionary lookup;
-- direct propagation of `UserEnterRoomOK.RoomID` into the AgentServer account.
+- direct propagation of `UserEnterRoomOK.RoomID` into the AgentServer account;
+- matching 2-byte guild-name length prefix and the GuildMatch room-list metadata field order;
+- the four R187237 inner-wire mappings observed during room entry: 785, 823, 395, and 669, including the one-byte GuildMatch party-info body.
 
 These assertions complement Task39's test that raw-80 lookup treats only room ID zero as “not in a room”.
 
@@ -56,4 +58,4 @@ No wire opcode, packet body, ACK 1991 serializer, GuildMatch state transition, o
 
 ## Validation boundary
 
-This is a source-level audit and acceptance-test update. It does not claim that the C# projects compile or that the static Node test has run. The latest GitHub Actions job still needs a runner with actual steps before build validation can be reported.
+A separate source-contract review checked the same 17 conditions represented by the updated acceptance test against the current branch; all 17 passed. This is not a claim that Node executed the test file or that the C# projects compile. GitHub Actions still exits before runner steps start (`runner_id=0`, `steps=[]`), so build validation remains unavailable.
