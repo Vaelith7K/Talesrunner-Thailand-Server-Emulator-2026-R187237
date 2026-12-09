@@ -9,9 +9,9 @@
 The supplied 2026-12-08 capture establishes this order on one connection:
 
 1. C->S raw 1642, empty body: `GUILDMATCH_GET_GUILD_INFO_REQ`.
-2. S->C raw 646, body `09-00-00-00-00-00-00-00`, submitted through the raw-send path.
-3. C->S raw 1306, 8-byte value 4: `GUILDMATCH_PROTOCOL`.
-4. AgentServer submits the automatic RoomKind 79 room-create request.
+2. S->C raw 646, body `09-00-00-00-00-00-00-00`, submitted through the raw-send path (event timestamp 17:35:23.224Z).
+3. AgentServer submits the automatic RoomKind 79 room-create request (event timestamp 17:35:23.248Z).
+4. C->S raw 1306, 8-byte value 4: `GUILDMATCH_PROTOCOL` (protocol dump timestamp 00:35:23.250 local).
 5. RoomServer/AgentServer submit the standard room-entry response chain, including room-inner 669.
 6. No subsequent raw 80, 1459, 1469, 295, or 448 request is present in the supplied time window.
 7. The client remains at the visible “กำลังเตรียม” state.
