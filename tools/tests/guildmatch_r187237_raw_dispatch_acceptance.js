@@ -36,11 +36,16 @@ function assert(condition, message) {
 const dispatch1642 = connection.indexOf('if (wire == 1642 && CurrentAccount.isLogin)');
 const dispatch1306 = connection.indexOf('if (wire == 1306 && CurrentAccount.isLogin)');
 const legacySwitch = connection.indexOf('switch ((Opcodes)num)', dispatch1642);
-const dispatchStage = connection.indexOf('if ((wire == 1459 || wire == 1469 || wire == 295) && CurrentAccount.isLogin)');
+const dispatchStage = connection.indexOf('if ((wire == 920 || wire == 1469) && CurrentAccount.isLogin)');
 
 assert(dispatch1642 >= 0, 'raw 1642 GET_GUILD_INFO_REQ is intercepted');
 assert(dispatch1306 >= 0, 'raw 1306 GUILDMATCH_PROTOCOL is intercepted');
-assert(dispatchStage >= 0 && dispatchStage < legacySwitch, 'raw 1459/1469/295 GuildMatch stage requests are intercepted before legacy dispatch');
+assert(dispatchStage >= 0 && dispatchStage < legacySwitch, 'unverified raw 920/1469 GuildMatch stage requests remain intercepted before legacy dispatch');
+assert(!connection.includes('wire == 1459 || wire == 1469') && !connection.includes('wire == 920 || wire == 1459'),
+  'approved raw 1459 is no longer consumed by the unmapped-stage gate');
+assert(connection.includes('raw 1459 is now an approved R187237 RX mapping') &&
+  connection.includes('eServer_GUILDMATCH_SEARCHING_PARTY_START_REQ'),
+  'raw 1459 reaches the existing logical dispatch after the resolver');
 assert(legacySwitch > dispatch1642 && legacySwitch > dispatch1306,
   'both raw GuildMatch routes run before the legacy logical opcode switch');
 assert(connection.indexOf('eServer_TALESKNIGHT_ENTER_ADVENTURE_REQ') >= 0,
