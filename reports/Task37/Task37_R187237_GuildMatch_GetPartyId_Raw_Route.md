@@ -56,3 +56,17 @@ The previously supplied runtime capture did **not** contain raw 80. Therefore th
 3. Client proceeds beyond the waiting-room preparation state.
 
 Do not add 80→798 to the general approved RX map or 706→1991 to the general approved TX map: the dedicated raw handler deliberately isolates this GuildMatch-specific route.
+
+
+## Correction — fail-closed follow-up
+
+The initial Task 37 implementation treated the `b8` descriptor as two `int32` fields based on the legacy serializer. That inference was not justified: `b8` establishes an 8-byte width, not two field boundaries or semantic values. The legacy serializer is not proof of the R187237 client reader.
+
+A follow-up correction therefore:
+- retains the explicit raw-80 interception so the request cannot fall through to an unrelated legacy opcode;
+- validates and diagnoses the empty request/current RoomKind 79 room;
+- withholds ACK 1991 until the R187237 receive parser or authoritative response capture establishes its field layout;
+- removes the speculative `GuildMatchGetPartyIdAck` serializer and its project compile entry;
+- changes the acceptance test to require fail-closed behavior.
+
+**The original implementation section above is historical; the current branch state is fail-closed and does not emit ACK 1991.** Task 37 must not be cited as evidence that the GET_PARTY_ID response is implemented or runtime-correct.
