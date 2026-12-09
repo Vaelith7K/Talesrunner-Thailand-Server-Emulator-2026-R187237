@@ -86,3 +86,8 @@ Keep ACK646 serialization unchanged, raw80 fail-closed, and ACK1991 withheld. Do
 ## Validation limits
 
 Static PE RTTI parsing, IAT import-name resolution, function-pointer inspection, .pdata function-boundary checks, and disassembly/string cross-references only. No server source changed. No C# build, automated test, packet capture, or live client acceptance test is claimed.
+
+
+## Callback gate follow-up (Task51)
+
+Task51 disassembles the three callback bodies and records their shared RoomKind allowlist (79, 80, 143, 144, 185, 186), the required state DWORD at +0xD4 equal to 10, and the state writes performed by slots 12, 22, and 23. RoomKind 79 is explicitly accepted. This still does not prove that any of these callbacks was dispatched in the user's runtime trace or identify the wire opcode/body. See [Task51](../Task51/Task51_R187237_GuildMatch_Callback_UI_State_Gates.md).
