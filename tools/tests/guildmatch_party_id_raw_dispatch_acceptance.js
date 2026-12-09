@@ -14,6 +14,9 @@ const roomServerRoom = read('RoomServer/RoomServer.Structuring/NormalRoom.cs');
 const roomServerRooms = read('RoomServer/RoomServer.Structuring/Rooms.cs');
 const agentRoomServerHandle = read('AgentServer/AgentServer.Packet.RoomServer/RoomServerHandle.cs');
 const agentRooms = read('AgentServer/AgentServer.Structuring/Rooms.cs');
+const roomListAck = read('RoomServer/RoomServer.Packet.RoomServer/RM_To_AG_CreateRoom_AddList_AC.cs');
+const roomPacketWriter = read('RoomServer/LocalCommons.Network/PacketWriter.cs');
+const agentRoomListParser = read('AgentServer/AgentServer.Packet.RoomServer/RoomServerHandle.cs');
 
 function assert(condition, message) {
   if (!condition) {
@@ -62,6 +65,22 @@ assert(agentRooms.includes('public static NormalRoom GetRoom(int roomsession)') 
   'AgentServer room lookup uses the complete signed Int32 dictionary key');
 assert(connection.includes('clientConnection.CurrentAccount.CurrentRoomId = rsp.RoomID;'),
   'ClientConnection stores the exact room ID returned by RoomServer without sign normalization');
+
+
+assert(roomPacketWriter.includes('public void WriteAnsiFixed_intSize(string value)') &&
+  roomPacketWriter.includes('short num = (short)TRAnsi.Encoding.GetBytes(value).Length;') &&
+  roomPacketWriter.includes('Write(num);'),
+  'room-list guild-name length prefix is a 2-byte short, matching the AgentServer parser');
+assert(roomListAck.includes('ns.WriteAnsiFixed_intSize(room.GuildInfo.guildName);') &&
+  roomListAck.includes('ns.Write(0);') &&
+  roomListAck.includes('ns.Write(room.GuildMatchRoomID);') &&
+  roomListAck.includes('ns.Write(1);'),
+  'RoomServer room-list ACK emits guild name, reserved Int32, GuildMatchRoomID Int32, and trailing reserved Int32');
+assert(agentRoomListParser.includes('int fixedLength2 = reader.ReadLEInt16();') &&
+  agentRoomListParser.includes('guildName = reader.ReadBig5StringSafe(fixedLength2);') &&
+  agentRoomListParser.includes('reader.Offset += 4;') &&
+  agentRoomListParser.includes('guildMatchRoomID = reader.ReadLEInt32();'),
+  'AgentServer room-list parser consumes the same GuildMatch metadata field widths and order');
 
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 GuildMatch raw 80 fail-closed checks');
