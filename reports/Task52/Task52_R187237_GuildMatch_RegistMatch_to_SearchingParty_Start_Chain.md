@@ -130,3 +130,8 @@ Do not emit ACK1150 under an unapproved mapping and do not bypass the resolver g
 ## Validation limits
 
 Static client disassembly, source inspection, opcode manifest inspection, and metadata-only instrumentation changes. No C# build, automated test execution, packet capture, or live client acceptance is claimed.
+
+
+## Follow-up diagnostics committed (Task53)
+
+Task53 adds metadata-only AgentServer tracing for packed-room inner wire 1348 and a RoomServer readiness log showing readyNonMasterCount, requiredPartyMembers, mode, and canStart. It does not capture the request body or change dispatch/translation behavior. See [Task53](../Task53/Task53_R187237_GuildMatch_RegistMatch_Trace_Instrumentation.md).
