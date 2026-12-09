@@ -17,6 +17,16 @@ The negative RoomKind 79 room ID observed in the supplied trace (`-931162258`) i
 
 No positive-only validation is present in these ID transfer/storage steps. Task39 fixed the only positive-only guard found in the raw-80 diagnostic lookup.
 
+## GuildMatch room-list metadata alignment
+
+The audit also checked the room-list notification that supplies AgentServer with the GuildMatch room ID:
+
+- `WriteAnsiFixed_intSize` writes a 2-byte `short` byte-length prefix (confirmed in `PacketWriter.cs`), so the AgentServer parser's `ReadLEInt16` is correct.
+- RoomServer emits: guild-name length + guild-name bytes, reserved Int32, GuildMatchRoomID Int32, trailing reserved Int32.
+- AgentServer consumes: 2-byte length + name bytes, skips the reserved Int32, reads GuildMatchRoomID as Int32, then skips the trailing reserved Int32.
+
+The sender and receiver layouts therefore align. This does **not** identify a room-list metadata parsing defect in the inspected GuildMatch fields.
+
 ## Change
 
 Extended `tools/tests/guildmatch_party_id_raw_dispatch_acceptance.js` with source-contract assertions covering:
