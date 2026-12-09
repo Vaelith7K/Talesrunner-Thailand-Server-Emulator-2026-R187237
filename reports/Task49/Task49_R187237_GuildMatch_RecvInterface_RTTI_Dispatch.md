@@ -73,3 +73,8 @@ Do not map callback slots to network opcodes. Keep ACK646 unchanged, raw80 fail-
 ## Validation limits
 
 Static PE disassembly, RTTI TypeDescriptor inspection, and string cross-references only. No server source was changed. No C# build, automated test, runtime capture, or live client acceptance test is claimed.
+
+
+## Concrete implementers (Task50)
+
+Task50 resolves two concrete RTTI classes containing both CTRGameRoomUIBase and CGuildMatchRecvInterface: CTRGameRoomUIGuildMatchParty and CTRGameRoomUIOccupationGuildMatchParty. In both, the interface subobject is at displacement 0x3930. Their interface vftables confirm the callback targets at +0x18, +0x20, and +0x28. Notably, +0x20 has different concrete behavior in the two UI classes (SearchingPartyRetry diagnostic versus GuildMatchArea Point Info diagnostic), so slot 22 remains semantically unresolved at the network layer. See [Task50](../Task50/Task50_R187237_GuildMatch_Concrete_RecvInterface_Implementers.md).
