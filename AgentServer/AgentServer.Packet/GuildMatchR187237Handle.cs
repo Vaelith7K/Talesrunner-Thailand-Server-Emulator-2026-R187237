@@ -187,7 +187,8 @@ namespace AgentServer.Packet
 
 			Account account = client != null ? client.CurrentAccount : null;
 			int roomId = account != null ? account.CurrentRoomId : 0;
-			NormalRoom room = roomId > 0 ? Rooms.GetRoom(roomId) : null;
+			// RoomServer room IDs are signed Int32 values and may be negative; only 0 means no room.
+			NormalRoom room = roomId != 0 ? Rooms.GetRoom(roomId) : null;
 			string reason = account == null || !account.InGame
 				? "account_not_in_room"
 				: room == null || room.RoomKindID != 79 || room.GuildMatchRoomID <= 0
