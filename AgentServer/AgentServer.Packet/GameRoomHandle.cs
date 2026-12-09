@@ -205,9 +205,16 @@ namespace AgentServer.Packet
 			byte[] array = new byte[num];
 			Buffer.BlockCopy(reader.Buffer, reader.Offset, array, 0, num);
 			ushort innerWire = (ushort)(array[0] | (array[1] << 8));
+			// Metadata-only milestone for the GuildMatch registration request. The packed
+			// inner body is not copied into the event trace; its layout is still being verified.
+			if (innerWire == 1348)
+			{
+				GuildMatchProtocolTrace.Event(Client.ConnectionId, "ROOM_INNER_REGIST_MATCH_REQ_REACHED",
+					innerWire, Math.Max(0, num - 3), "outerWire=1885;dispatch=RoomServer");
+			}
 			if (Conf.ProtocolDebug)
 			{
-				Log.Information("Packed room wrap 1040 wire={0} bytes={1} user={2}", innerWire, num, currentAccount.UserID);
+				Log.Information("Packed room wrap 1040 wire={0} bytes={1}", innerWire, num);
 			}
 			ServerStatus.ToRoomServer(new RM_Packet
 			{
