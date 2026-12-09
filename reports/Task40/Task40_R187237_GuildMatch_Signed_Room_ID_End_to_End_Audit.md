@@ -27,6 +27,19 @@ The audit also checked the room-list notification that supplies AgentServer with
 
 The sender and receiver layouts therefore align. This does **not** identify a room-list metadata parsing defect in the inspected GuildMatch fields.
 
+## Room-entry inner-response mapping cross-check
+
+The RoomKind 79 entry sequence's inner packets were also reconciled against the R187237 translator:
+
+| Existing serializer | Legacy room opcode | R187237 wire opcode | Observed in supplied trace |
+|---|---:|---:|---|
+| `GameRoom_GoodsInfo` | 66 | 785 | Yes |
+| `GameRoom_GetRoomMaster` | 277 | 823 | Yes |
+| `GameRoom_ChangeMap_FF0906` | 104 | 395 | Yes |
+| `GameRoom_GuildMatchRoomInfo` | 323 | 669 | Yes |
+
+The source translator contains these exact pairs, and the supplied RoomServer-forward trace contains each corresponding raw inner opcode. The GuildMatch party-info serializer writes the one-byte value required by the R187237 CSV descriptor `b1`. This confirms the identified inner-opcode translation path and body width; it does not prove that the Client accepts the semantic value `1` or that the callback completes the UI transition.
+
 ## Change
 
 Extended `tools/tests/guildmatch_party_id_raw_dispatch_acceptance.js` with source-contract assertions covering:
