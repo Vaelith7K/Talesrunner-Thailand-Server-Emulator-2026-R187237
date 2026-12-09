@@ -135,3 +135,18 @@ Static client disassembly, source inspection, opcode manifest inspection, and me
 ## Follow-up diagnostics committed (Task53)
 
 Task53 adds metadata-only AgentServer tracing for packed-room inner wire 1348 and a RoomServer readiness log showing readyNonMasterCount, requiredPartyMembers, mode, and canStart. It does not capture the request body or change dispatch/translation behavior. See [Task53](../Task53/Task53_R187237_GuildMatch_RegistMatch_Trace_Instrumentation.md).
+
+
+## Correction after implementation review (Task54)
+
+The earlier statement in section 4 that raw 1459 should reach `Handle_LookingForGuildMatch` was incorrect. The R187237 raw/logical route was rechecked against the actual AgentServer switch and both GuildMatch handler implementations:
+
+- raw 1459 resolves to logical 1216 (`eServer_GUILDMATCH_SEARCHING_PARTY_START_REQ`);
+- the existing ClientConnection logical 1216 case calls `GuildMatchHandle.Handle_PickGuildForMatch`;
+- that handler reads Int16 mode and forwards `RM_PickGuildForMatch`;
+- RoomServer's `Handle_PickGuildForMatch` increments `RandomSearchTime`, sends `CannotFindGuildForMatch` (logical retry opcode 411), and cancels the search after seven attempts;
+- it does **not** send logical 620.
+
+The distinct `Handle_LookingForGuildMatch` route belongs to logical `eServer_GUILDMATCH_OBSERVER_ENTER_ROOM_RESERVATION_REQ` (1733). Its RoomServer emitter writes logical 620 with Int16 mode + one-byte status; TX mapping 620 → 1150 translates that ACK at the AgentServer egress boundary. Therefore TX 620 → 1150 is a separate ACK mapping and must not be described as the direct response to raw 1459.
+
+Task54 authorizes and activates RX 1459 → 1216 and TX 620 → 1150, and removes raw 1459 from the withhold gate. The actual 1459 route now follows the existing logical 1216 handler. See [Task54](../Task54/Task54_R187237_GuildMatch_SearchingParty_Start_Activation.md) for the exact change and remaining boundaries.
