@@ -47,6 +47,22 @@ Therefore the earlier tentative interpretation that the log proves an ACK contai
 
 A nearby separate string at file offset `0x1DD6940` reads `eGuildMatchType = %d eFailedReason: %d`, but this inspection did not find a direct RIP-relative reference to it in `.text`. It is not yet established whether/how that separate diagnostic is related to this callback.
 
+## Adjacent failure callback — important distinction
+
+The next function begins at VA `0x141522E10` (runtime-function range RVA `0x1522E10–0x1522E3A`). It references the adjacent strings:
+
+- `CTRNetEventHandler::onRecvGuildMatchGetGuildInfoFailed` at file offset `0x1DD68F0`
+- `%s(line: %d) eGuildMatchType = %d eFailedReason: %d` at file offset `0x1DD6928`
+
+Its prologue preserves the incoming `R8D` at `[RSP+0x20]`, then prepares the logging call with the method name, source line `0x42BC`, `EDX`, and the preserved original `R8D`. This is consistent with the *failure callback* receiving two scalar integer arguments: guild-match type and failure reason.
+
+This separates two paths that must not be conflated:
+
+- **GetGuildInfo success callback candidate** at `0x141522CD0`: `EDX` plus a vector-like argument in `R8`; the second logged number is the vector count.
+- **GetGuildInfo failed callback** at `0x141522E10`: two scalar integer arguments are logged as `eGuildMatchType` and `eFailedReason`.
+
+The failed callback's signature does not establish that the success ACK body is two adjacent integers. The success callback's vector argument remains the stronger evidence for the successful response shape.
+
 ## Callback body observations
 
 After logging, the function checks client/UI state and obtains a manager/object through calls. It iterates the vector records:
@@ -58,6 +74,10 @@ After logging, the function checks client/UI state and obtains a manager/object 
 
 This is evidence that the callback consumes a collection of structured records and performs per-record UI/application handling. It does not, by itself, reveal the network serializer's field order or the exact meaning of every record field.
 
+## Function-pointer table observation
+
+The success callback function address `0x141522CD0` also appears as a 64-bit pointer at file offset `0x1DC8E88`, followed immediately by pointers to `0x141522E10`, `0x141522E40`, `0x141522FB0`, and further nearby functions. This is consistent with a contiguous callback/handler function-pointer table. The table's owning type and registration path have not yet been identified, so it is not labelled as a specific C++ vtable.
+
 ## What this proves / does not prove
 
 ### Proven by this static disassembly
@@ -66,7 +86,7 @@ This is evidence that the callback consumes a collection of structured records a
 2. The unique GetGuildInfo ACK callback log string is referenced from a function at VA `0x141522CD0`.
 3. That function receives one integer in `EDX` and a vector-like object in `R8`.
 4. The vector element size is `0x48` bytes.
-5. The second integer printed by the callback's `(%d)(%d)` log is the vector element count, not a second scalar argument read from the packet in this function.
+5. The second integer printed by the success callback's `(%d)(%d)` log is the vector element count, not a second scalar argument read from the packet in this function.\n6. A distinct adjacent failure callback logs two scalar values as `eGuildMatchType` and `eFailedReason`; that failure-path signature must not be projected onto the success callback.
 
 ### Not yet proven
 
