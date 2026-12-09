@@ -123,8 +123,10 @@ namespace RoomServer.Packet
 					{
 						// Send Guild Match party data only after the standard room-entry
 						// chain has initialized the client's room and player state.
+						Account roomMaster = normalRoom.PlayerList().Find((Account player) => player.RoomPos == normalRoom.RoomMasterIndex);
 						if (normalRoom.GuildInfo != null && !string.IsNullOrEmpty(normalRoom.GuildInfo.guildName) &&
 							!string.IsNullOrEmpty(normalRoom.Name) && !string.IsNullOrEmpty(User.NickName) &&
+							roomMaster != null && !string.IsNullOrEmpty(roomMaster.NickName) &&
 							Rooms.GetRoomForGuild(User.CurrentGuildMatchRoomId) == normalRoom)
 						{
 							User.SendAsync(new GameRoom_GuildMatchRoomInfo(normalRoom, last));
