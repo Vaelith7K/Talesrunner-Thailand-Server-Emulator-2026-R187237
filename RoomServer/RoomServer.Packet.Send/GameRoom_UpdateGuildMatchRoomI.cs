@@ -10,6 +10,7 @@ namespace RoomServer.Packet.Send
 		{
 			// Outer eServer_GUILDMATCH_MY_PARTYINFO_ACK (logical 952 / raw 1233).
 			ns.WriteOP(Opcodes.eServer_GUILDMATCH_MY_PARTYINFO_ACK);
+			ns.Write((byte)1);
 			R187237GuildMatchPartyInfoBodySerializer.WriteBody(ns, room);
 			_ = last;
 		}
