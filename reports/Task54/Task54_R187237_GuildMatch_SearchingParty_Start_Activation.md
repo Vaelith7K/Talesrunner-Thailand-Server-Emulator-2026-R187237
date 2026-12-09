@@ -102,3 +102,14 @@ A successful runtime test must still confirm the actual branch, RoomKind 79 look
 - `tools/tests/guildmatch_r187237_raw_dispatch_acceptance.js`
 - `tools/tests/guildmatch_searching_party_start_activation_acceptance.js`
 - `reports/Task52/Task52_R187237_GuildMatch_RegistMatch_to_SearchingParty_Start_Chain.md` (correction addendum)
+
+
+## Narrow-profile dependency note
+
+The separate `LookingForGuildMatch` → logical 620 emitter is reached through logical `eServer_GUILDMATCH_OBSERVER_ENTER_ROOM_RESERVATION_REQ` (1733), whose R187237 manifest pair is raw 97 → logical 1733. Raw 97 was **not** included in this authorization's ApprovedRxEntries. Therefore:
+
+- in broad-manifest mode, raw 97 can still resolve through the broad manifest if that setting is enabled;
+- in narrow approved mode, raw 97 remains untranslated unless separately authorized in a future evidence-backed decision;
+- TX 620 → 1150 is active for any legitimate logical-620 emission, but this task does not authorize the raw97 RX pair or claim the logical620 ACK is the response to raw1459.
+
+The previous runtime trace showed raw 1004 translating to logical 429, which was evidence that broad mapping was active for that earlier run. The current `settings.ini` selection must be checked on the next launch rather than assumed.
