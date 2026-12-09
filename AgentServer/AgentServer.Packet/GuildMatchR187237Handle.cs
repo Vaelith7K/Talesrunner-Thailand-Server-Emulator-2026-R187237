@@ -171,8 +171,10 @@ namespace AgentServer.Packet
 				rawOpcode == 295 ? "dispatch=withheld;body=redacted" : "dispatch=withheld;body=not_captured");
 		}
 
-		// R187237 CSV: raw 80 GET_PARTY_ID_REQ has an empty body; raw 1991 ACK has b8.
-		// Resolve the party ID from the caller's current RoomKind 79 room, never the global counter.
+		// R187237 raw 80 is identified as GET_PARTY_ID_REQ, but its matching
+		// raw 1991 ACK is only described as b8 in the CSV. That width does not
+		// prove the two-field legacy layout or its values. Keep this boundary
+		// fail-closed until the R187237 client reader is recovered.
 		public static void Handle_GetPartyIdRequest(ClientConnection client, byte[] packet, byte last)
 		{
 			int bodyBytes = GetBodyLength(packet);
@@ -184,36 +186,17 @@ namespace AgentServer.Packet
 			}
 
 			Account account = client != null ? client.CurrentAccount : null;
-			if (account == null || account.GuildNum <= 0 || !account.InGame || account.CurrentRoomId <= 0)
-			{
-				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "80_PARTY_ID_REQ_REJECTED", 80, bodyBytes, "reason=account_not_in_room");
-				return;
-			}
-
-			NormalRoom room = Rooms.GetRoom(account.CurrentRoomId);
-			if (room == null || room.RoomKindID != 79 || room.GuildMatchRoomID <= 0 || string.IsNullOrWhiteSpace(room.guildName))
-			{
-				Log.Warning("R187237 GuildMatch GET_PARTY_ID_REQ rejected: current room is not a valid GuildMatch waiting room user={0} room={1} roomKind={2} guildMatchRoom={3}",
-					account.UserNum, account.CurrentRoomId, room == null ? -1 : room.RoomKindID, room == null ? 0 : room.GuildMatchRoomID);
-				GuildMatchProtocolTrace.Event(client.ConnectionId, "80_PARTY_ID_REQ_REJECTED", 80, bodyBytes, "reason=current_room_not_valid_guildmatch_room");
-				return;
-			}
-
-			bool submitted = client.SendAsyncRaw(new GuildMatchGetPartyIdAck(room.GuildMatchRoomID, 1, last));
-			if (submitted)
-			{
-				Log.Information("R187237 GuildMatch GET_PARTY_ID_ACK write submitted user={0} room={1} guildMatchRoom={2} ackOpcode=1991 bodyBytes=8",
-					account.UserNum, account.CurrentRoomId, room.GuildMatchRoomID);
-				GuildMatchProtocolTrace.Event(client.ConnectionId, "80_PARTY_ID_ACK_WRITE_SUBMITTED", 80, bodyBytes,
-					"ackOpcode=1991;ackBodyBytes=8;guildMatchRoom=" + room.GuildMatchRoomID);
-			}
-			else
-			{
-				Log.Warning("R187237 GuildMatch GET_PARTY_ID_ACK was not queued user={0} room={1} guildMatchRoom={2}",
-					account.UserNum, account.CurrentRoomId, room.GuildMatchRoomID);
-				GuildMatchProtocolTrace.Event(client.ConnectionId, "80_PARTY_ID_ACK_WRITE_NOT_SUBMITTED", 80, bodyBytes,
-					"ackOpcode=1991;reason=send_rejected_or_exception");
-			}
+			int roomId = account != null ? account.CurrentRoomId : 0;
+			NormalRoom room = roomId > 0 ? Rooms.GetRoom(roomId) : null;
+			string reason = account == null || !account.InGame
+				? "account_not_in_room"
+				: room == null || room.RoomKindID != 79 || room.GuildMatchRoomID <= 0
+					? "current_room_not_valid_guildmatch_room"
+					: "ack_1991_body_semantics_unverified";
+			Log.Warning("R187237 GuildMatch GET_PARTY_ID_REQ raw=80 observed but ACK withheld user={0} room={1} guildMatchRoom={2} reason={3}",
+				account != null ? account.UserNum : 0, roomId, room != null ? room.GuildMatchRoomID : 0, reason);
+			GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "80_PARTY_ID_ACK_WITHHELD", 80, bodyBytes,
+				"reason=" + reason + ";ackOpcode=1991;descriptor=b8;field_semantics=unverified");
 		}
 
 		public static void Handle_Protocol(ClientConnection client, byte[] packet)
