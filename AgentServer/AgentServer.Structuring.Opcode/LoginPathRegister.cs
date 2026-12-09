@@ -39,9 +39,9 @@ namespace AgentServer.Structuring.Opcode
 		{
 			if (direction == ProtocolDirection.Rx)
 			{
-				return (raw == 217 && logical == 716) || (raw == 858 && logical == 653) || (raw == 1456 && logical == 345) || (raw == 1761 && logical == 1129) || (raw == 1800 && logical == 1203);
+				return (raw == 217 && logical == 716) || (raw == 858 && logical == 653) || (raw == 1456 && logical == 345) || (raw == 1761 && logical == 1129) || (raw == 1800 && logical == 1203) || (raw == 1459 && logical == 1216);
 			}
-			return (raw == 377 && logical == 815) || (raw == 1544 && logical == 1071) || (raw == 71 && logical == 1555);
+			return (raw == 377 && logical == 815) || (raw == 1544 && logical == 1071) || (raw == 71 && logical == 1555) || (raw == 1150 && logical == 620);
 		}
 
 		private static ProtocolMappingDescriptor Rx(ushort raw, ushort logical, string name, string evidenceRef, EvidenceClass evidence, BodyStatus body, CollisionStatus collision)
@@ -119,6 +119,14 @@ namespace AgentServer.Structuring.Opcode
 			// handler never ran. Wire 1544's CSV body spec is b4, which is the 4-byte int the serializers write
 			// after the 2-byte opcode; neither the client's reading of result 0 nor the b4 field layout is proven.
 			Tx(1544, 1071, "eServer_SELECT_START_CHARACTER_ACK", "csv:1534 (b4); AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs:515 (raw 1544 logical 1071); AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs:76; AgentServer/AgentServer.Packet.Send/FirstLoginMakeStartCharacterOK.cs:9-11; AgentServer/AgentServer.Packet.Send/FirstLoginMakeStartCharacterFa.cs:9-11; AgentServer/AgentServer/eServerResult.cs:68-69; no S->C capture", EvidenceClass.SourceVerified, BodyStatus.Partial, CollisionStatus.None),
+
+			// GuildMatch searching-party start: client function 0x14068E910 sends raw 1459 with an Int16 mode;
+			// the R187237 resolver maps it to logical 1216 before the existing ClientConnection switch.
+			// That legacy switch dispatches logical 1216 to Handle_PickGuildForMatch (not Handle_LookingForGuildMatch).
+			Rx(1459, 1216, "eServer_GUILDMATCH_SEARCHING_PARTY_START_REQ", "reports/Task52/Task52_R187237_GuildMatch_RegistMatch_to_SearchingParty_Start_Chain.md; client disassembly 0x14068E910 (Int16 mode); AgentServer/AgentServer.Network.Connection/ClientConnection.cs logical 1216 switch; AgentServer/AgentServer.Packet/GuildMatchHandle.cs Handle_PickGuildForMatch", EvidenceClass.SourceVerified, BodyStatus.BodyVerified, CollisionStatus.None),
+			// The RoomServer LookingForGuildMatch emitter writes logical 620 + Int16 mode + byte 1;
+			// client callback 0x141523420 and callback slot 12 establish the expected mode/bool ACK contract.
+			Tx(1150, 620, "eServer_GUILDMATCH_SEARCHING_PARTY_START_ACK", "reports/Task52/Task52_R187237_GuildMatch_RegistMatch_to_SearchingParty_Start_Chain.md; RoomServer/RoomServer.Packet.Send/LookingForGuildMatch.cs; client disassembly 0x141523420 and callback slot 12", EvidenceClass.SourceVerified, BodyStatus.BodyVerified, CollisionStatus.None),
 		}.AsReadOnly();
 	}
 }
