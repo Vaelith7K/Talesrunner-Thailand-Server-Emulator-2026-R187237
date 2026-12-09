@@ -10,6 +10,10 @@ const connection = read('AgentServer/AgentServer.Network.Connection/ClientConnec
 const handler = read('AgentServer/AgentServer.Packet/GuildMatchR187237Handle.cs');
 const project = read('AgentServer/AgentServer.csproj');
 const csv = read('csv/trgame_unpacked_opcode.csv');
+const roomServerRoom = read('RoomServer/RoomServer.Structuring/NormalRoom.cs');
+const roomServerRooms = read('RoomServer/RoomServer.Structuring/Rooms.cs');
+const agentRoomServerHandle = read('AgentServer/AgentServer.Packet.RoomServer/RoomServerHandle.cs');
+const agentRooms = read('AgentServer/AgentServer.Structuring/Rooms.cs');
 
 function assert(condition, message) {
   if (!condition) {
@@ -44,6 +48,20 @@ assert(csv.split(/\r?\n/).some(line => line.startsWith('1991,eServer_GUILDMATCH_
   'R187237 manifest confirms ACK 1991 width only');
 assert(!project.includes('GuildMatchGetPartyIdAck.cs'),
   'unverified ACK serializer is not compiled into AgentServer');
+
+
+assert(roomServerRoom.includes('public int ID;') &&
+  roomServerRoom.includes('User.CurrentRoomId = num;') &&
+  roomServerRoom.includes('Rooms.AddRoom(ID, this);'),
+  'RoomServer creates and indexes room sessions as signed Int32 values without a positive-only restriction');
+assert(agentRoomServerHandle.includes('int iD = reader.ReadLEInt32();') &&
+  agentRoomServerHandle.includes('Rooms.AddOrUpdateRoom(normalRoom.ID, normalRoom);'),
+  'AgentServer receives the room session as Int32 and indexes the exact signed ID');
+assert(agentRooms.includes('public static NormalRoom GetRoom(int roomsession)') &&
+  agentRooms.includes('RoomList.TryGetValue(roomsession, out var value)'),
+  'AgentServer room lookup uses the complete signed Int32 dictionary key');
+assert(connection.includes('clientConnection.CurrentAccount.CurrentRoomId = rsp.RoomID;'),
+  'ClientConnection stores the exact room ID returned by RoomServer without sign normalization');
 
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 GuildMatch raw 80 fail-closed checks');
