@@ -82,3 +82,8 @@ Keep ACK646 serialization unchanged. Keep raw80 fail-closed and ACK1991 withheld
 ## Validation limits
 
 Static PE metadata parsing, disassembly, and string cross-references only. No server source changed. No C# build, automated test, packet capture, or live client acceptance test is claimed.
+
+
+## Follow-up interface evidence (Task49)
+
+Task49 subsequently showed that slots 12, 22, and 23 all perform an RTTI-based cast from `CTRGameRoomUIBase` to `CGuildMatchRecvInterface` and then call interface vtable byte offsets `+0x18`, `+0x20`, and `+0x28`, respectively. This does not change the corrected slot labels above. Slot 22 remains semantically unnamed because no diagnostic string or registration mapping identifies its event name. See [Task49](../Task49/Task49_R187237_GuildMatch_RecvInterface_RTTI_Dispatch.md).
