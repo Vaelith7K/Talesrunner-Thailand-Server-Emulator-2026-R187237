@@ -63,3 +63,13 @@ These facts reaffirm the Task43 correction: the success callback consumes a coll
 Do not edit ACK646. The next static-analysis step is to identify the callback table's owning object and the network-event dispatch path that indexes it. Then follow the matching receive handler backward to the routine that constructs the vector. If table ownership cannot be recovered from static references alone, use runtime tracing/breakpoints on `0x141522CD0` and its caller/dispatch site with a GuildMatch GetGuildInfo response.
 
 No server serializer, opcode mapping, or room-entry behavior was changed in this task. No client runtime test or server build is claimed.
+
+
+## Additional neighboring-handler identification
+
+A focused disassembly of the adjacent function entries found two more GuildMatch failure-handler identities from their referenced diagnostic strings:
+
+- Function VA `0x141522FB0` references `CTRNetEventHandler::onRecvGuildMatchGetLatestInfoFailed`.
+- Function VA `0x1415231B0` references `CTRNetEventHandler::onRecvGuildMatchMyGuildRankInfoFailed`.
+
+This makes the surrounding function-pointer cluster more strongly consistent with a GuildMatch network-event callback family, rather than an unrelated generic function list. It still does not establish the table's owning object, slot-to-wire-opcode mapping, or the success-response decoder. No ACK646 layout conclusion follows from these neighboring failure handlers.
