@@ -126,7 +126,7 @@ namespace AgentServer.Network
 		// mode values only; never pass account data, names, identifiers, or arbitrary packet text.
 		public static void Event(string connectionId, string eventName, ushort rawOpcode, int bodyLength, string detail)
 		{
-			if (!Conf.ProtocolDebug || (rawOpcode != 1642 && rawOpcode != 1306 && rawOpcode != 1348 && rawOpcode != 1459 && rawOpcode != 1469 && rawOpcode != 295 && rawOpcode != 217 && rawOpcode != 448)
+			if (!Conf.ProtocolDebug || (rawOpcode != 1642 && rawOpcode != 1306 && rawOpcode != 1348 && rawOpcode != 1459 && rawOpcode != 1885 && rawOpcode != 1469 && rawOpcode != 295 && rawOpcode != 217 && rawOpcode != 448)
 				|| CaptureRedactionPolicy.IsSensitive(rawOpcode, rawOpcode))
 			{
 				return;
