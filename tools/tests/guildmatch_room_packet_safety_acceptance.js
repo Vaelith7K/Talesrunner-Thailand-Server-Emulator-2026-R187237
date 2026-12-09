@@ -7,6 +7,7 @@ const root = path.resolve(__dirname, '../..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 const handle = read('RoomServer/RoomServer.Packet/GuildMatchHandle.cs');
 const room = read('RoomServer/RoomServer.Structuring/NormalRoom.cs');
+const createRoom = read('RoomServer/RoomServer.Packet/GameRoomHandle.cs');
 const info = read('RoomServer/RoomServer.Packet.Send/GameRoom_GuildMatchRoomInfo.cs');
 const partyId = read('AgentServer/AgentServer.Packet.Send/GameRoom_JoinGuildMatch.cs');
 const update = read('RoomServer/RoomServer.Packet.Send/GameRoom_UpdateGuildMatchRoomI.cs');
@@ -70,15 +71,24 @@ assert(guard.includes('room.GuildInfo == null') &&
 const kind79 = room.indexOf('else if (RoomKindID == 79)');
 const kind79End = room.indexOf('User.AgentConnect.Tell(new UserEnterRoomOK', kind79);
 const createGuildRoom = room.slice(kind79, kind79End);
-assert(createGuildRoom.includes('GuildInfo != null') &&
-  createGuildRoom.includes('GuildInfo.guildName') &&
-  createGuildRoom.includes('Rooms.GetRoomForGuild(User.CurrentGuildMatchRoomId) == this'),
-  'initial GuildMatch party-info ACK is gated on complete room/guild identity');
-assert(createGuildRoom.includes('else') && createGuildRoom.includes('Log.Warning'),
-  'incomplete initial GuildMatch metadata is diagnosed instead of throwing');
-assert(createGuildRoom.indexOf('User.SendAsync(new GameRoom_GuildMatchRoomInfo') >
-  createGuildRoom.indexOf('Rooms.GetRoomForGuild(User.CurrentGuildMatchRoomId) == this'),
-  'initial party-info serializer is invoked only after its room lookup guard');
+assert(createGuildRoom.includes('GuildInfo = User.GuildInfo;') &&
+  createGuildRoom.includes('GuildMatchRoomID = Interlocked.Increment') &&
+  createGuildRoom.includes('User.CurrentGuildMatchRoomId = GuildMatchRoomID'),
+  'NormalRoom initializes GuildMatch identity before notifying AgentServer of room entry');
+assert(!createGuildRoom.includes('GameRoom_GuildMatchRoomInfo'),
+  'NormalRoom constructor does not send party-info before the standard room-entry sequence');
+assert(createRoom.includes('Account roomMaster = normalRoom.PlayerList().Find') &&
+  createRoom.includes('normalRoom.GuildInfo != null') &&
+  createRoom.includes('!string.IsNullOrEmpty(normalRoom.GuildInfo.guildName)') &&
+  createRoom.includes('roomMaster != null') &&
+  createRoom.includes('!string.IsNullOrEmpty(roomMaster.NickName)') &&
+  createRoom.includes('Rooms.GetRoomForGuild(User.CurrentGuildMatchRoomId) == normalRoom') &&
+  createRoom.includes('Log.Warning'),
+  'initial party-info sender validates GuildInfo, room master, nickname, and current GuildMatch room');
+const standardEntryEndIndex = createRoom.indexOf('User.SendAsync(new GameRoom_ChangeMap_FF0906(normalRoom.MapNum, last));');
+const partyInfoAfterEntryIndex = createRoom.indexOf('User.SendAsync(new GameRoom_GuildMatchRoomInfo(normalRoom, last));');
+assert(standardEntryEndIndex >= 0 && partyInfoAfterEntryIndex > standardEntryEndIndex,
+  'initial party-info ACK is sent after the standard room-entry response chain');
 
 for (const [name, source] of [['updated party-info', update],
   ['rival guild info', rival], ['invite guild info', invite]]) {
