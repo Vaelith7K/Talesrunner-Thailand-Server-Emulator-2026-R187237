@@ -17,6 +17,12 @@ const agentRooms = read('AgentServer/AgentServer.Structuring/Rooms.cs');
 const roomListAck = read('RoomServer/RoomServer.Packet.RoomServer/RM_To_AG_CreateRoom_AddList_AC.cs');
 const roomPacketWriter = read('RoomServer/LocalCommons.Network/PacketWriter.cs');
 const agentRoomListParser = read('AgentServer/AgentServer.Packet.RoomServer/RoomServerHandle.cs');
+const roomOpcodeTranslator = read('RoomServer/RoomServer.Structuring.Opcode/R187237RoomOpcodeTranslator.cs');
+const goodsInfoPacket = read('RoomServer/RoomServer.Packet.Send/GameRoom_GoodsInfo.cs');
+const roomMasterPacket = read('RoomServer/RoomServer.Packet.Send/GameRoom_GetRoomMaster.cs');
+const setMedalPacket = read('RoomServer/RoomServer.Packet.Send/GameRoom_ChangeMap_FF0906.cs');
+const guildPartyInfoPacket = read('RoomServer/RoomServer.Packet.Send/GameRoom_GuildMatchRoomInfo.cs');
+const roomOpcodes = read('RoomServer/RoomServer.Structuring.Opcode/RoomOpcodes.cs');
 
 function assert(condition, message) {
   if (!condition) {
@@ -81,6 +87,22 @@ assert(agentRoomListParser.includes('int fixedLength2 = reader.ReadLEInt16();') 
   agentRoomListParser.includes('reader.Offset += 4;') &&
   agentRoomListParser.includes('guildMatchRoomID = reader.ReadLEInt32();'),
   'AgentServer room-list parser consumes the same GuildMatch metadata field widths and order');
+
+
+assert(goodsInfoPacket.includes('RoomOpcodes.eRoom_REGISTER_REWARD_NOTIFY') &&
+  roomOpcodeTranslator.includes('{ 785, 66 }, // eRoom_REGISTER_REWARD_NOTIFY'),
+  'GuildMatch room-entry reward notification is translated to observed R187237 inner wire opcode 785');
+assert(roomMasterPacket.includes('RoomOpcodes.eRoom_MASTER_PLAYER_INDEX_ACK') &&
+  roomOpcodeTranslator.includes('{ 823, 277 }, // eRoom_MASTER_PLAYER_INDEX_ACK'),
+  'room-master response is translated to observed R187237 inner wire opcode 823');
+assert(setMedalPacket.includes('RoomOpcodes.eRoom_SET_MEDAL') &&
+  roomOpcodeTranslator.includes('{ 395, 104 }, // eRoom_SET_MEDAL'),
+  'map/medal response is translated to observed R187237 inner wire opcode 395');
+assert(guildPartyInfoPacket.includes('RoomOpcodes.eRoom_GUILDMATCH_MY_PARTYINFO_ACK') &&
+  roomOpcodes.includes('eRoom_GUILDMATCH_MY_PARTYINFO_ACK = 323') &&
+  roomOpcodeTranslator.includes('{ 669, 323 }, // eRoom_GUILDMATCH_MY_PARTYINFO_ACK') &&
+  guildPartyInfoPacket.includes('ns.Write((byte)1);'),
+  'GuildMatch party-info response is translated to raw inner opcode 669 with its one-byte body');
 
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 GuildMatch raw 80 fail-closed checks');
