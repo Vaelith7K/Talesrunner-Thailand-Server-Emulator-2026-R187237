@@ -54,6 +54,12 @@ check(searchAck.includes('eServer_GUILDMATCH_SEARCHING_PARTY_START_ACK') &&
       searchAck.includes('ns.Write(mode)') &&
       searchAck.includes('ns.Write((byte)1)'),
   'logical 620 SearchingPartyStart ACK serializer carries Int16 mode + one-byte status');
+check(table.includes('new Entry("eServer_GUILDMATCH_OBSERVER_ENTER_ROOM_RESERVATION_REQ", 97, 1733)') &&
+      connection.includes('case Opcodes.eServer_GUILDMATCH_OBSERVER_ENTER_ROOM_RESERVATION_REQ:') &&
+      connection.includes('GuildMatchHandle.Handle_LookingForGuildMatch(this, packetReader, b);'),
+  'the separate logical 1733 LookingForGuildMatch request is the source path that emits logical 620');
+check(!table.includes('new KeyValuePair<ushort, ushort>(97, 1733)'),
+  'raw 97 -> logical 1733 is not added to the narrow approved RX set by this authorization');
 
 check(connection.includes('Profile.Tx.Resolve(logicalOp, out txMappingApplied)') ||
       connection.includes('Profile.Tx.Resolve(logicalOp, out txMappingApplied)') ||
