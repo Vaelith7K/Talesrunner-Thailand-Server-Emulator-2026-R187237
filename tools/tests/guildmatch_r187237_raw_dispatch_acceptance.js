@@ -9,6 +9,21 @@ const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 const connection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
 const handler = read('AgentServer/AgentServer.Packet/GuildMatchR187237Handle.cs');
 const project = read('AgentServer/AgentServer.csproj');
+const packedRoomHandler = read('AgentServer/AgentServer.Packet/GameRoomHandle.cs');
+const roomServerHandler = read('RoomServer/RoomServer.Packet/RoomServerHandle.cs');
+assert(packedRoomHandler.includes('if (innerWire == 1348)') &&
+  packedRoomHandler.includes('ROOM_INNER_REGIST_MATCH_REQ_REACHED') &&
+  packedRoomHandler.includes('Math.Max(0, num - 3)') &&
+  packedRoomHandler.includes('dispatch=RoomServer'),
+  'packed-room wire 1885 records inner GuildMatch request 1348 as metadata only before forwarding');
+assert(!packedRoomHandler.includes('GuildMatchProtocolTrace.Event(Client.ConnectionId, "ROOM_INNER_REGIST_MATCH_REQ_REACHED", innerWire, Math.Max(0, num - 3), BitConverter.ToString'),
+  'inner registration request body is not copied into diagnostic event data');
+assert(roomServerHandler.includes('GuildMatch REGIST_MATCH_REQ handled') &&
+  roomServerHandler.includes('readyNonMasterCount') &&
+  roomServerHandler.includes('requiredPartyMembers') &&
+  roomServerHandler.includes('canStart={5}'),
+  'RoomServer records the readiness decision that controls the RegistMatch ACK boolean');
+
 const trace = read('AgentServer/AgentServer.Network/GuildMatchProtocolTrace.cs');
 
 function assert(condition, message) {
@@ -74,8 +89,8 @@ assert(connection.includes('GuildMatchProtocolTrace.Tx(logicalOp, wireOp, packet
   'plaintext TX frame is traced before encryption');
 assert(project.includes('AgentServer.Network\\GuildMatchProtocolTrace.cs'),
   'GuildMatch trace source is compiled');
-assert(trace.includes('rawOpcode == 1642 || rawOpcode == 1306 || rawOpcode == 1459 || rawOpcode == 1469 || rawOpcode == 295'),
-  'trace captures GuildMatch protocol and preparation-room request wires');
+assert(trace.includes('rawOpcode != 1642 && rawOpcode != 1306 && rawOpcode != 1348 && rawOpcode != 1459 && rawOpcode != 1469 && rawOpcode != 295'),
+  'metadata event trace allowlist includes packed-room registration request 1348 while preserving fail-closed event filtering');
 assert(trace.includes('rawOpcode != 295') && trace.includes('REDACTED_GUILDMATCH_ENTER_ROOM_BODY'),
   'GuildMatch room-entry trace records metadata but never captures the body that contains a password');
 assert(trace.includes('captureBody ?') && trace.includes('bool captureBody = true'),
