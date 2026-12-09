@@ -92,3 +92,8 @@ No server source was changed. No C# build or live client acceptance test is clai
 ## Correction note (Task46)
 
 The original slot/diagnostic mapping had three errors: ChangeRoomKind belongs to slot 20 / function `0x141523DD0` (slot 24 / `0x1415240D0` remains unidentified); slot 22 / `0x141524260` is SearchingPartyStartACK; slot 23 / `0x141524320` is SearchingMatchStop. Slots 12 and 13 were also omitted from the early pointer list. See [Task46](Task46_R187237_GuildMatch_Callback_Pointer_Slot_Corrections.md) for the full corrected sequence and disassembly basis.
+
+
+## Superseding correction (Task48)
+
+Task46's correction still contained misassigned labels. The PE `.pdata`-verified map in [Task48](../Task48/Task48_R187237_GuildMatch_Callback_Slot_Reconciliation.md) supersedes both the original labels and Task46's labels. In particular: slot 12 = SearchingPartyStartACK; slot 17 = ChangePartyMaster; slot 18 = ChangeRoomKind; slot 19 = UnRegistPartyACK; slot 20 = RemakeParty; slot 21 = SearchingPartyFailed; slot 22 unresolved; slot 23 = SearchingMatchStop; slot 29 = GetPartyIDFailed. Do not use the earlier Task45/Task46 assignments for these entries.
