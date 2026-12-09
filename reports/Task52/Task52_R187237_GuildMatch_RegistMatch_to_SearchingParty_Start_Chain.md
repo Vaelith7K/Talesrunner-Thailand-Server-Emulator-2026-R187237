@@ -109,7 +109,7 @@ Task53 adds metadata-only inbound tracing for inner 1348 and logs the exact Room
 8. RoomServer sends logical outer ACK 620 with mode + byte 1.
 9. The R187237 client must receive wire 1150 to enter the SearchingPartyStartACK callback.
 
-Steps 1–6 are supported by client disassembly and existing source; steps 7–9 expose two current runtime gates (raw 1459 withheld; TX 620→1150 not approved). The actual live traversal of the chain is not yet observed.
+The client sender at 0x14068E910, callback body at 0x141523420, RoomServer handler, and serializers independently support the sequence and field contracts. However, the exact receive-dispatch edge that invokes callback slot 15 from inner wire 300 has not yet been recovered; the semantic connection is strongly indicated by the callback diagnostic and matching mode/canStart fields, but is not claimed as a proven dispatcher xref. Steps 7–9 expose two current runtime gates (raw 1459 withheld; TX 620→1150 not approved). The actual live traversal of the chain is not yet observed.
 
 ## 8. Safe changes made in this investigation
 
