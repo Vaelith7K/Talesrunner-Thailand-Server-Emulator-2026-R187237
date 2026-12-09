@@ -90,3 +90,8 @@ A search for direct references to the sequence start did not identify its regist
 ## Validation limits
 
 This report is based on static disassembly and pointer/string cross-references of the identified unpacked binary. No C# build, automated test, network capture, or live client acceptance test is claimed. No server source was modified.
+
+
+## Superseded by Task48
+
+Important: this report's slot labels for slots 12 and 17–20 and slot 22 were subsequently found to be incorrect. The authoritative reconciliation is [Task48](../Task48/Task48_R187237_GuildMatch_Callback_Slot_Reconciliation.md), which matches pointer targets against PE `.pdata` runtime-function boundaries and resolves strings inside those ranges. Correct labels: slot 12 SearchingPartyStartACK; slot 17 ChangePartyMaster; slot 18 ChangeRoomKind; slot 19 UnRegistPartyACK; slot 20 RemakeParty; slot 21 SearchingPartyFailed; slot 22 unresolved; slot 23 SearchingMatchStop; slot 29 GetPartyIDFailed. Retain Task46's callback record-consumer boundary only where it is independently supported; do not rely on its superseded slot labels.
