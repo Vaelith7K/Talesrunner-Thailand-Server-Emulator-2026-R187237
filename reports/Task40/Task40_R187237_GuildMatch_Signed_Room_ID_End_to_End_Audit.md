@@ -1,0 +1,36 @@
+# Task 40 — R187237 GuildMatch Signed Room-ID End-to-End Audit
+
+**Repository:** `Vaelith7K/Talesrunner-Thailand-Server-Emulator-2026-R187237`  
+**Branch:** `work/r187237-room-inner-opcode-compat`  
+**Parent correction:** Task39  
+**Scope:** Verify the room-session ID representation from RoomServer creation through AgentServer storage and lookup.
+
+## Findings
+
+The negative RoomKind 79 room ID observed in the supplied trace (`-931162258`) is valid under the current implementation:
+
+1. RoomServer declares `NormalRoom.ID` as `int`, generates a 32-bit room ID, assigns it directly to `User.CurrentRoomId`, and indexes the room with `Rooms.AddRoom(ID, this)`.
+2. RoomServer returns `UserEnterRoomOK.RoomID = User.CurrentRoomId` to the AgentServer actor.
+3. AgentServer's `ClientConnection` stores `rsp.RoomID` directly in `Account.CurrentRoomId`.
+4. The RoomServer room-list notification is parsed by AgentServer as `int iD = reader.ReadLEInt32()` and indexed with `Rooms.AddOrUpdateRoom(normalRoom.ID, normalRoom)`.
+5. AgentServer's `Rooms.GetRoom(int)` uses `ConcurrentDictionary<int, NormalRoom>.TryGetValue` with the exact key.
+
+No positive-only validation is present in these ID transfer/storage steps. Task39 fixed the only positive-only guard found in the raw-80 diagnostic lookup.
+
+## Change
+
+Extended `tools/tests/guildmatch_party_id_raw_dispatch_acceptance.js` with source-contract assertions covering:
+- RoomServer signed Int32 room creation and indexing;
+- AgentServer Int32 room-list parsing and indexing;
+- exact-key dictionary lookup;
+- direct propagation of `UserEnterRoomOK.RoomID` into the AgentServer account.
+
+These assertions complement Task39's test that raw-80 lookup treats only room ID zero as “not in a room”.
+
+## Protocol safety
+
+No wire opcode, packet body, ACK 1991 serializer, GuildMatch state transition, or room creation behavior was changed. Raw 80 remains fail-closed until the R187237 client parser for ACK 1991 is recovered.
+
+## Validation boundary
+
+This is a source-level audit and acceptance-test update. It does not claim that the C# projects compile or that the static Node test has run. The latest GitHub Actions job still needs a runner with actual steps before build validation can be reported.
