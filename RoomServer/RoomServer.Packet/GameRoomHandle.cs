@@ -127,7 +127,7 @@ namespace RoomServer.Packet
 							!string.IsNullOrEmpty(normalRoom.Name) && !string.IsNullOrEmpty(User.NickName) &&
 							Rooms.GetRoomForGuild(User.CurrentGuildMatchRoomId) == normalRoom)
 						{
-							User.SendAsync(new GameRoom_GuildMatchRoomInfo(User, last));
+							User.SendAsync(new GameRoom_GuildMatchRoomInfo(normalRoom, last));
 						}
 						else
 						{

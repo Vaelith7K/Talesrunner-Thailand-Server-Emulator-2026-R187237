@@ -22,6 +22,7 @@ const goodsInfoPacket = read('RoomServer/RoomServer.Packet.Send/GameRoom_GoodsIn
 const roomMasterPacket = read('RoomServer/RoomServer.Packet.Send/GameRoom_GetRoomMaster.cs');
 const setMedalPacket = read('RoomServer/RoomServer.Packet.Send/GameRoom_ChangeMap_FF0906.cs');
 const guildPartyInfoPacket = read('RoomServer/RoomServer.Packet.Send/GameRoom_GuildMatchRoomInfo.cs');
+const guildPartyInfoBody = read('RoomServer/RoomServer.Packet.Send/GameRoom_UpdateGuildMatchRoomI.cs');
 const roomOpcodes = read('RoomServer/RoomServer.Structuring.Opcode/RoomOpcodes.cs');
 
 function assert(condition, message) {
@@ -101,8 +102,10 @@ assert(setMedalPacket.includes('RoomOpcodes.eRoom_SET_MEDAL') &&
 assert(guildPartyInfoPacket.includes('RoomOpcodes.eRoom_GUILDMATCH_MY_PARTYINFO_ACK') &&
   roomOpcodes.includes('eRoom_GUILDMATCH_MY_PARTYINFO_ACK = 323') &&
   roomOpcodeTranslator.includes('{ 669, 323 }, // eRoom_GUILDMATCH_MY_PARTYINFO_ACK') &&
-  guildPartyInfoPacket.includes('ns.Write((byte)1);'),
-  'GuildMatch party-info response is translated to raw inner opcode 669 with its one-byte body');
+  guildPartyInfoPacket.includes('ns.Write((byte)1);') &&
+  guildPartyInfoPacket.includes('R187237GuildMatchPartyInfoBodySerializer.WriteBody(ns, room);') &&
+  guildPartyInfoBody.includes('internal static class R187237GuildMatchPartyInfoBodySerializer'),
+  'GuildMatch inner opcode 669 keeps its namespace and emits the complete conditional party-info body');
 
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 GuildMatch raw 80 fail-closed checks');

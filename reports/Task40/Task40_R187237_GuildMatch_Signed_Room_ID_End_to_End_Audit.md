@@ -59,3 +59,12 @@ No wire opcode, packet body, ACK 1991 serializer, GuildMatch state transition, o
 ## Validation boundary
 
 A separate source-contract review checked the same 17 conditions represented by the updated acceptance test against the current branch; all 17 passed. This is not a claim that Node executed the test file or that the C# projects compile. GitHub Actions still exits before runner steps start (`runner_id=0`, `steps=[]`), so build validation remains unavailable.
+
+
+## Superseding correction — Task55
+
+The earlier statement above that raw inner opcode 669 has an exactly one-byte complete body was based on the CSV descriptor b1 alone. That conclusion is superseded by the R187237 client disassembly in Task55 (reports/Task55/Task55_R187237_GuildMatch_MyPartyInfo_Conditional_Body_Reverse_Engineering.md).
+
+The client opcode dispatcher routes both raw 669 (eRoom_GUILDMATCH_MY_PARTYINFO_ACK) and raw 1233 (eServer_GUILDMATCH_MY_PARTYINFO_ACK) to the same parser. That parser reads a one-byte success flag and, when it equals 1, reads the complete party-info structure. The CSV b1 descriptor therefore under-describes this conditional response and must not be treated as the complete success-body contract.
+
+Task55 records the disassembly evidence and the corresponding server correction. The room-inner opcode mapping 669 -> 323 remains unchanged.

@@ -43,9 +43,19 @@ const guardEnd = handle.indexOf('private static void guildMatchGetLatestMatch', 
 const guard = handle.slice(guardStart, guardEnd);
 assert(info.includes('WriteRoomOpcode((ushort)RoomOpcodes.eRoom_GUILDMATCH_MY_PARTYINFO_ACK);') &&
   info.includes('ns.Write((byte)1);') &&
-  (info.split('ns.Write(').length - 1) === 1 &&
+  info.includes('R187237GuildMatchPartyInfoBodySerializer.WriteBody(ns, room);') &&
+  update.includes('ns.WriteOP(Opcodes.eServer_GUILDMATCH_MY_PARTYINFO_ACK);') &&
+  update.includes('R187237GuildMatchPartyInfoBodySerializer.WriteBody(ns, room);'),
+  'inner wire 669 and outer logical 952 use separate opcodes but the same conditional party-info body');
+assert(update.includes('writer.Write(2);') &&
+  update.includes('writer.WriteAnsiFixed_intSize(master.NickName);') &&
+  update.includes('writer.Write(room.GuildMatchRoomID);') &&
+  update.includes('writer.WriteAnsiFixed_intSize(room.Name);') &&
+  update.includes('writer.Write(room.GuildInfo.guildNum);') &&
+  update.includes('writer.WriteAnsiFixed_intSize(room.GuildInfo.guildName);') &&
+  update.includes('writer.Write((short)room.GuildInfo.level);') &&
   !info.includes('ns.Write(last);'),
-  'R187237 wire 669 party-info ACK contains exactly the single b1 payload byte');
+  'shared party-info body contains the conditional client fields and uses 2-byte length-prefixed strings');
 assert(partyId.includes('ns.Write(last);') && !partyId.includes('_ = last;'),
   'GuildMatch party-ID ACK preserves the trailing sequence byte');
 

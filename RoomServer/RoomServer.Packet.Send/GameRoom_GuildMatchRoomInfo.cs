@@ -6,13 +6,13 @@ namespace RoomServer.Packet.Send
 {
 	public sealed class GameRoom_GuildMatchRoomInfo : NetPacket
 	{
-		public GameRoom_GuildMatchRoomInfo(Account User, byte last)
+		public GameRoom_GuildMatchRoomInfo(NormalRoom room, byte last)
 		{
-			// R187237 CSV contract for eRoom_GUILDMATCH_MY_PARTYINFO_ACK (wire 669)
-			// is exactly b1. The former R186632 multi-field body is not valid here.
+			// R187237 raw inner 669 and outer 1233 share the same conditional
+			// client parser: b1 success, followed by the complete party-info body.
 			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_GUILDMATCH_MY_PARTYINFO_ACK);
 			ns.Write((byte)1);
-			_ = User;
+			R187237GuildMatchPartyInfoBodySerializer.WriteBody(ns, room);
 			_ = last;
 		}
 	}

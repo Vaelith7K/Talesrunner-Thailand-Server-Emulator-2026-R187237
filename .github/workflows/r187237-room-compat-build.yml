@@ -38,6 +38,9 @@ jobs:
         run: node tools/tests/guildmatch_legacy_room_safety_acceptance.js
       - name: Validate GuildMatch room packet safety
         run: node tools/tests/guildmatch_room_packet_safety_acceptance.js
+
+      - name: Validate GuildMatch dual-namespace party-info body
+        run: node tools/tests/guildmatch_my_partyinfo_dual_opcode_acceptance.js
       - name: Validate independent GuildMatch waiting-room creation
         run: node tools/tests/guildmatch_independent_room_creation_acceptance.js
 

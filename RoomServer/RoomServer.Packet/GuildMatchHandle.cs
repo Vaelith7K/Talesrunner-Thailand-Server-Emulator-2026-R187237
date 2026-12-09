@@ -131,7 +131,7 @@ namespace RoomServer.Packet
 				roomForGuild.RivalGuildMatchRoomID = room.GuildMatchRoomID;
 				roomForGuild.IsSearchGuildMatch = false;
 				roomForGuild.BroadcastToAll(new GameRoom_CancelGuildMatching(last));
-				room.BroadcastToAll(new GameRoom_GuildMatchRoomInfo(value, last));
+				room.BroadcastToAll(new GameRoom_GuildMatchRoomInfo(room, last));
 				room.BroadcastToAll(new GetRivalGuildInfo(roomForGuild, num, master: true, last));
 				roomForGuild.BroadcastToAll(new GetRivalGuildInfo(room, num, master: false, last));
 				roomForGuild.BroadcastToAll(new GameRoom_UpdateGuildMatchRoomInfo(roomForGuild, last));

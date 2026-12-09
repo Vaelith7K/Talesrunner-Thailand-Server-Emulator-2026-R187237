@@ -67,16 +67,16 @@ assert(trace.includes('guildmatch_r187237_burst.tsv') &&
   trace.includes('frame.Length.ToString(CultureInfo.InvariantCulture)'),
   'metadata-only burst trace captures all client/server opcodes for 8 seconds after guild-info request, bounded to 64 frames');
 const entryStateIndex = normalRoom.indexOf('User.AgentConnect.Tell(new UserEnterRoomOK');
-const partyInfoInConstructor = normalRoom.indexOf('User.SendAsync(new GameRoom_GuildMatchRoomInfo(User, last));');
+const partyInfoInConstructor = normalRoom.indexOf('new GameRoom_GuildMatchRoomInfo(');
 const standardEntryEndIndex = createRoom.indexOf('User.SendAsync(new GameRoom_ChangeMap_FF0906(normalRoom.MapNum, last));');
-const partyInfoAfterEntryIndex = createRoom.indexOf('User.SendAsync(new GameRoom_GuildMatchRoomInfo(User, last));');
+const partyInfoAfterEntryIndex = createRoom.indexOf('User.SendAsync(new GameRoom_GuildMatchRoomInfo(normalRoom, last));');
 assert(entryStateIndex >= 0 && partyInfoInConstructor < 0,
   'NormalRoom constructor updates AgentServer room state but does not send client Guild Match data early');
 assert(standardEntryEndIndex >= 0 && partyInfoAfterEntryIndex > standardEntryEndIndex,
   'RoomKind79 party-info ACK is sent only after the complete standard room-entry response chain');
 assert(createRoom.includes('normalRoom.RoomKindID == 79') &&
   createRoom.includes('normalRoom.GuildInfo != null') &&
-  createRoom.includes('GameRoom_GuildMatchRoomInfo(User, last)'),
+  createRoom.includes('GameRoom_GuildMatchRoomInfo(normalRoom, last)'),
   'deferred party-info send remains guarded and specific to Guild Match RoomKind79');
 assert(room.includes('448_GUILDMATCH_MAKE_ROOM_REACHED') &&
   room.includes('448_GUILDMATCH_CREATE_REJECTED') &&
