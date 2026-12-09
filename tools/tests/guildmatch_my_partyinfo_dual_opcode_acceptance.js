@@ -35,6 +35,7 @@ check(inner.includes('WriteRoomOpcode((ushort)RoomOpcodes.eRoom_GUILDMATCH_MY_PA
   inner.includes('R187237GuildMatchPartyInfoBodySerializer.WriteBody(ns, room);'),
   'inner response retains the room opcode namespace, success flag, and shared conditional body');
 check(outer.includes('ns.WriteOP(Opcodes.eServer_GUILDMATCH_MY_PARTYINFO_ACK);') &&
+  outer.includes('ns.Write((byte)1);') &&
   outer.includes('R187237GuildMatchPartyInfoBodySerializer.WriteBody(ns, room);'),
   'outer response retains its separate eServer opcode and uses the same body serializer');
 
