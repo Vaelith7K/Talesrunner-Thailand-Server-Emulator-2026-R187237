@@ -45,6 +45,7 @@ assert(info.includes('WriteRoomOpcode((ushort)RoomOpcodes.eRoom_GUILDMATCH_MY_PA
   info.includes('ns.Write((byte)1);') &&
   info.includes('R187237GuildMatchPartyInfoBodySerializer.WriteBody(ns, room);') &&
   update.includes('ns.WriteOP(Opcodes.eServer_GUILDMATCH_MY_PARTYINFO_ACK);') &&
+  update.includes('ns.Write((byte)1);') &&
   update.includes('R187237GuildMatchPartyInfoBodySerializer.WriteBody(ns, room);'),
   'inner wire 669 and outer logical 952 use separate opcodes but the same conditional party-info body');
 assert(update.includes('writer.Write(2);') &&
