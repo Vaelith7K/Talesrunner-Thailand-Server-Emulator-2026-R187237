@@ -108,7 +108,7 @@ The two server serializers therefore disagreed even though the client routes bot
 The server now has one shared R187237GuildMatchPartyInfoBodySerializer.WriteBody(PacketWriter, NormalRoom) implementation.
 
 - GameRoom_GuildMatchRoomInfo retains WriteRoomOpcode(eRoom_GUILDMATCH_MY_PARTYINFO_ACK), writes success byte 1, then writes the shared body.
-- GameRoom_UpdateGuildMatchRoomInfo retains outer WriteOP(eServer_GUILDMATCH_MY_PARTYINFO_ACK) and writes the same shared body.
+- GameRoom_UpdateGuildMatchRoomInfo retains outer WriteOP(eServer_GUILDMATCH_MY_PARTYINFO_ACK), writes the leading success byte 1, then writes the same shared body.
 - Initial RoomKind 79 entry passes the newly created NormalRoom.
 - Successful match acceptance passes the caller's NormalRoom.
 - No opcode mapping, packet framing, unrelated GuildMatch handler, or room-state transition was changed.
