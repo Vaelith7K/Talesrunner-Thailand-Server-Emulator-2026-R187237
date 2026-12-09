@@ -601,7 +601,11 @@ namespace AgentServer.Network.Connections
 					GameRoomHandle.Handle_EnterRoomForGuild(this, packetReader, b);
 					return;
 				}
-				if ((wire == 920 || wire == 1459 || wire == 1469) && CurrentAccount.isLogin)
+				// Raw 1459 is now an approved R187237 RX mapping (1459 -> logical 1216).
+				// Let the single boundary resolver feed the existing logical switch, whose
+				// eServer_GUILDMATCH_SEARCHING_PARTY_START_REQ case calls Handle_PickGuildForMatch.
+				// Keep the other unverified GuildMatch stage requests fail-closed.
+				if ((wire == 920 || wire == 1469) && CurrentAccount.isLogin)
 				{
 					GuildMatchR187237Handle.Handle_UnmappedStageRequest(this, packetReader.Buffer, wire);
 					return;
