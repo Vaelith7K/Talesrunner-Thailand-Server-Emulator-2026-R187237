@@ -45,10 +45,11 @@ namespace RoomServer.Packet
 			{
 				NormalRoom room = Rooms.GetRoom(value.CurrentRoomId);
 				reader.ReadLEInt16();
-				if (!IsWaitingRoomMember(value, room))
+				if (!IsWaitingRoomMember(value, room) || !room.IsSearchGuildMatch)
 				{
-					Log.Warning("GuildMatch search-pick ignored outside caller's GuildMatch lobby: user={0} room={1} roomKind={2}",
-						value.UserNum, value.CurrentRoomId, room == null ? -1 : room.RoomKindID);
+					Log.Warning("GuildMatch search-pick ignored outside an active caller search: user={0} room={1} roomKind={2} searching={3}",
+						value.UserNum, value.CurrentRoomId, room == null ? -1 : room.RoomKindID,
+						room != null && room.IsSearchGuildMatch);
 					return;
 				}
 				Interlocked.Increment(ref room.RandomSearchTime);
