@@ -84,7 +84,16 @@ After parsing and adding the room mirror:
 
 This avoids requiring either actor to synchronously wait for the other.
 
-## 5. PartyID candidate boundary
+## 5. Raw80 diagnostic comparison
+
+The Raw80 observation now records both:
+
+- GuildMatchRoomID from the current AgentServer room mirror;
+- Account.CurrentGuildMatchRoomId from the account-level mirror added in this task.
+
+This lets the next trace distinguish an absent room mirror, an account field that has not yet synchronized, and a stable matching value. The field remains diagnostic; no ACK1991 response is emitted.
+
+## 6. PartyID candidate boundary
 
 The account now has a populated GuildMatchRoomID source after the two notifications converge. The existing MyPartyInfo serializer writes the room GuildMatchRoomID and high DWORD 1, yielding the candidate:
 
@@ -94,14 +103,14 @@ However, this task does not approve this value as the ACK1991 response. Task70/7
 
 The value is now available for the next response-binding task without repurposing Account.CurrentPartyID.
 
-## 6. Remaining limitations
+## 7. Remaining limitations
 
 - RoomServer-local GuildMatchRoomID allocation is atomic only within one RoomServer process. Multiple RoomServers may still allocate duplicate IDs.
 - AgentServer Rooms.RoomList is keyed by room session ID alone; the account synchronization filters RoomServerID, but the dictionary itself does not solve cross-server duplicate room-session collisions.
 - If the RoomServer room-list ACK is lost or never processed, CurrentGuildMatchRoomId may remain zero until another update path occurs.
 - ACK1991 remains withheld pending proof of the exact response value and handling of a Raw80 request received while room creation is still pending.
 
-## 7. Verification and limits
+## 8. Verification and limits
 
 - Re-read RoomServer NormalRoom, RoomServer room-list serializer, AgentServer RoomServerHandle, AgentServer ClientConnection, and AgentServer Account.
 - Added both actor-order synchronization paths.
