@@ -53,11 +53,11 @@ The inner request is forwarded unchanged only after those checks pass. This prev
 
 ### 5. RoomServer route and disconnect safety
 
+- AgentServer now watches each connected RoomServer actor. On actor termination it removes the dead RoomServer route and purges all room mirrors belonging to that RoomServer.
 - Raw80 now withholds ACK1991 when no RoomServer actor is connected.
 - Raw1469 verifies the caller's exact RoomServer actor still exists before forwarding the selected PartyID.
 - Packed inner 1266 verifies the same route before forwarding the current PartyID.
 - Client disconnect clears the pending reservation, create-pending flag, and lobby-handshake state under the account lock before the account is removed from the active session table.
-
 ### 6. Atomic RoomServer pair acceptance
 
 RoomServer can receive GuildMatch actions from multiple AgentServer actors. The previous status-1 path validated both waiting rooms and then changed the target room from kind 79 to kind 81 without a shared lock. Two simultaneous accepts could therefore race and both attempt to claim the same rival room.
@@ -84,6 +84,7 @@ A RoomServer-wide `GuildMatchPairingLock` now serializes the complete ChooseGuil
 - `AgentServer/AgentServer.Packet/GuildMatchR187237Handle.cs`
 - `AgentServer/AgentServer.Network.Connection/ClientConnection.cs`
 - `AgentServer/AgentServer.Structuring/Account.cs`
+- `AgentServer/AgentServer/RoomServer.cs`
 - `AgentServer/AgentServer.Packet/GameRoomHandle.cs`
 - `AgentServer/AgentServer.Network/GuildMatchProtocolTrace.cs`
 - `tools/tests/guildmatch_match_action_request_body_acceptance.js`
