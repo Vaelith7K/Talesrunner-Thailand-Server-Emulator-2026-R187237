@@ -172,3 +172,29 @@ Reviewed the complete post-pairing path from the AgentServer Raw295 handler thro
 No evidence-backed code change was made in this pass. RoomKind81 uses the normal room capacity/password/admission path; no new special bypass was added. Runtime confirmation is still required to establish whether the current Client's RoomKind81 entry and subsequent in-room interactions complete successfully.
 
 Validation remains source-only. No C# build, executable acceptance run, or live Client test is claimed.
+
+
+## 13. Follow-up source review: RoomKind81 member initialization, team assignment, and match start
+
+Reviewed the RoomServer-side NormalRoom constructor, EnterRoom, LeaveRoom/room-state update call sites, PressStartGame, the player serializers, and the GuildMatch pair transition.
+
+### Confirmed behavior
+
+- Pair acceptance changes the selected rival room from RoomKind79 to RoomKind81 in place. It does not construct a new room, so the existing room ID, original guild identity, original GuildMatchRoomID, GuildInfo, players, room master, map, and room settings remain attached to the same object. The new reciprocal source identity is stored in RivalGuildMatchRoomID and RivalGuildNum.
+- RoomKind81 does not have a separate member-entry serializer. Its entrants use the normal EnterRoom sequence: UserEnterRoomOK, ENTER_ROOM_ACK, NEW_ROOM_USER_ACK for the entrant and existing players, room-master update, sorted hero-class indices, and room-list mirror refresh.
+- The normal player serializer includes each account's GuildInfo/guild number, Team, ready state, and room position. The standard room-info serializer includes the actual RoomKindID and IsTeamPlay values. No GuildMatch-specific player-body layout was found or introduced.
+- EnterRoom updates AgentServer's room mirror after adding the player. The current RM_To_AG_UpdateTeamInfo packet is only emitted for isCompetitionEventMode() RoomKindIDs; GuildMatch kinds 79/81 are not in that competition-event list. No evidence was found that the GuildMatch client depends on this competition-only team-count packet.
+- PressStartGame is generic for RoomKind81: it uses CheckReadyPlayerNum, CheckCanStart, the configured GameMode/RoomKindPlayerNum constraints, and then broadcasts GameRoom_StartGame2 and the normal RM_StartGame_REQ room-mirror update. There is no explicit RoomKind81 branch that checks both guild identities, RivalGuildNum, IsGuildMatching, or a GuildMatch-specific minimum from code. The actual min/max/game mode values are loaded from database procedure usp_getRoomKindID and optional EssenCompetitionEvent_PlayerCount, so source alone cannot establish the live RoomKind81 start requirements.
+- IsGuildMatching is set for all members of both rooms at pair acceptance. The reviewed NormalRoom entry/start code does not consult this flag; it remains a state marker for other consumers, not a start gate in this path.
+
+### Important unresolved team assignment condition
+
+For IsTeamPlay == 2, ordinary non-competition rooms assign a joining player's Team by current team counts. RoomKind79 has an explicit special case assigning its creator/entrants to Team 1. RoomKind81 has no special case: the existing target-room members keep their current Team values, and new entrants are assigned to whichever team currently has fewer members.
+
+This means the server does not explicitly bind a joining account's Team to GuildNum versus RivalGuildNum. Depending on the actual RoomKind81 IsTeamPlay setting and the two guilds' member counts/entry order, count-balancing can theoretically split members of one guild across both teams. The RoomKindID/GameMode/IsTeamPlay configuration and expected GuildMatch team composition must be confirmed from the live database/client behavior before changing this logic. No speculative team reassignment was made.
+
+### Start-gating conclusion
+
+The generic start path is structurally functional, but code does not guarantee that both guilds have entered or that teams are guild-homogeneous before the room master starts. This may be intentional if the Client/DB configuration enforces the required roster, but that constraint is not visible in this repository's source. It is a concrete item for the consolidated live test rather than a reason to invent new server rules.
+
+No source change was made in this pass. Build, executable acceptance, and live Client tests remain intentionally deferred.
