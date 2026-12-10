@@ -36,11 +36,15 @@ function assert(condition, message) {
 const dispatch1642 = connection.indexOf('if (wire == 1642 && CurrentAccount.isLogin)');
 const dispatch1306 = connection.indexOf('if (wire == 1306 && CurrentAccount.isLogin)');
 const legacySwitch = connection.indexOf('switch ((Opcodes)num)', dispatch1642);
-const dispatchStage = connection.indexOf('if ((wire == 920 || wire == 1469) && CurrentAccount.isLogin)');
+const dispatchMatchAction = connection.indexOf('if (wire == 1469 && CurrentAccount.isLogin)');
+const dispatchStage = connection.indexOf('if (wire == 920 && CurrentAccount.isLogin)');
 
 assert(dispatch1642 >= 0, 'raw 1642 GET_GUILD_INFO_REQ is intercepted');
 assert(dispatch1306 >= 0, 'raw 1306 GUILDMATCH_PROTOCOL is intercepted');
-assert(dispatchStage >= 0 && dispatchStage < legacySwitch, 'unverified raw 920/1469 GuildMatch stage requests remain intercepted before legacy dispatch');
+assert(dispatchMatchAction >= 0 && dispatchMatchAction < legacySwitch &&
+  connection.includes('Handle_MatchActionRequest(this, packetReader.Buffer, b)'),
+  'raw 1469 reaches the dedicated validated Int16+Int64 PartyID handler before legacy dispatch');
+assert(dispatchStage >= 0 && dispatchStage < legacySwitch, 'unverified raw 920 remains intercepted before legacy dispatch');
 assert(!connection.includes('wire == 1459 || wire == 1469') && !connection.includes('wire == 920 || wire == 1459'),
   'approved raw 1459 is no longer consumed by the unmapped-stage gate');
 assert(connection.includes('raw 1459 is now an approved R187237 RX mapping') &&
@@ -72,8 +76,8 @@ assert(stageHandler.includes('GetBodyLength(packet)') &&
   !stageHandler.includes('GetBodyHex(packet)') &&
   !stageHandler.includes('BitConverter.ToString'),
   'stage milestone handler records only body length and never reads/logs packet contents');
-assert(trace.includes('rawOpcode != 1459 && rawOpcode != 1469 && rawOpcode != 295'),
-  'stage request milestones are accepted by the event trace allowlist');
+assert(trace.includes('rawOpcode != 1642 && rawOpcode != 1306 && rawOpcode != 1348 && rawOpcode != 1459 && rawOpcode != 1469 && rawOpcode != 295'),
+  'validated Match Action milestones remain accepted by the metadata-only event trace allowlist');
 assert(handler.includes('GetProtocolModeValue') && handler.includes('ulong value = 0;') &&
   handler.includes('value |= (ulong)packet[2 + i] << (8 * i)') &&
   handler.includes('case 4:') && handler.includes('return "Warzone"') &&
@@ -95,7 +99,7 @@ assert(connection.includes('GuildMatchProtocolTrace.Tx(logicalOp, wireOp, packet
 assert(project.includes('AgentServer.Network\\GuildMatchProtocolTrace.cs'),
   'GuildMatch trace source is compiled');
 assert(trace.includes('rawOpcode != 1642 && rawOpcode != 1306 && rawOpcode != 1348 && rawOpcode != 1459 && rawOpcode != 1469 && rawOpcode != 295'),
-  'metadata event trace allowlist includes packed-room registration request 1348 while preserving fail-closed event filtering');
+  'metadata event trace allowlist includes packed-room registration and Match Action milestones with sensitive-opcode filtering');
 assert(trace.includes('rawOpcode != 295') && trace.includes('REDACTED_GUILDMATCH_ENTER_ROOM_BODY'),
   'GuildMatch room-entry trace records metadata but never captures the body that contains a password');
 assert(trace.includes('captureBody ?') && trace.includes('bool captureBody = true'),
