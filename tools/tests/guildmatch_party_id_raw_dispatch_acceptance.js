@@ -36,6 +36,7 @@ const raw295Field2AuditReport = read('reports/Task92/Task92_R187237_Raw295_Secon
 const raw295SentinelReport = read('reports/Task93/Task93_R187237_Raw295_Field2_Sentinel_and_Stack_Lifetime.md');
 const raw295CorrelationReport = read('reports/Task94/Task94_R187237_Raw295_PartyID_Session_Correlation_and_Password_Policy.md');
 const raw295ThirdInt32Report = read('reports/Task95/Task95_R187237_Raw295_Third_Int32_Client_Discriminator.md');
+const raw295IdentityCorrelationReport = read('reports/Task96/Task96_R187237_Raw295_PartyID_MyPartyInfo_Room_Identity_Correlation.md');
 const raw295TxReport = read('reports/Task90/Task90_R187237_Raw295_Room_Entry_Response_TX_Mapping_Audit.md');
 const roomEnterOkPacket = read('RoomServer/RoomServer.Packet.Send/GameRoom_EnterRoomOK.cs');
 const roomEnterErrorPacket = read('RoomServer/RoomServer.Packet.Send/GameRoom_EnterRoomError.cs');
@@ -429,6 +430,17 @@ assert(raw295ThirdInt32Report.includes('Client network-manager object at offset 
   raw295ThirdInt32Report.includes('not proof that the target Server room has the same') &&
   agentGameRoomHandle.includes('int clientRoomKindHint = reader.ReadLEInt32();'),
   'Task95 proves Raw295 field 3 is a transformed Client state discriminator, not an authoritative destination RoomKindID');
+
+assert(raw295IdentityCorrelationReport.includes('Client callback `0x141562410`') &&
+  raw295IdentityCorrelationReport.includes('UI model at `+0x20`') &&
+  raw295IdentityCorrelationReport.includes('Field 2 is not loaded from UI model `+0x20`') &&
+  raw295IdentityCorrelationReport.includes('source/current room') &&
+  agentGameRoomHandle.includes('partyIdMatchesAccountGuildMatchRoom') &&
+  agentGameRoomHandle.includes('partyRoomIsAccountCurrentRoom') &&
+  agentGameRoomHandle.includes('sessionRoomIsAccountCurrentRoom') &&
+  agentGameRoomHandle.includes('";accountCurrentRoom=" + currentAccount.CurrentRoomId') &&
+  agentGameRoomHandle.includes('";partyRoomId=" + (partyRoom != null ? partyRoom.ID : 0)'),
+  'Task96 pairs MyPartyInfo PartyID and room session, keeps Raw295 field2 untrusted, and logs source-vs-destination account-room correlations');
 
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 GuildMatch raw 80 fail-closed checks');
