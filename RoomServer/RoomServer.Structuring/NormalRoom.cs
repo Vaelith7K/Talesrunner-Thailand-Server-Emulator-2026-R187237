@@ -984,7 +984,10 @@ namespace RoomServer.Structuring
 				ErrorCode = 23;
 				return false;
 			}
-			if (PlayerCount() < SlotCount || User.Attribute == 3)
+			bool hasAvailableSlot = (RoomKindID == 79 || RoomKindID == 81)
+				? Players.Count < SlotCount
+				: PlayerCount() < SlotCount;
+			if (hasAvailableSlot || User.Attribute == 3)
 			{
 				if (KickedList.TryGetValue(User.UserNum, out var value))
 				{
