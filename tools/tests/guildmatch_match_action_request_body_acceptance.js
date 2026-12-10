@@ -56,6 +56,12 @@ check(packedRoomHandler.includes('if (innerWire == 1266)') &&
   packedRoomHandler.includes('ROOM_INNER_MATCH_ACTION_VALIDATED'),
   'packed inner 1266 validates the complete canonical PartyID against the caller current GuildMatch room before forwarding');
 
+check(packedRoomHandler.includes('AgentServer.RoomServer.RoomServerList.ContainsKey(currentAccount.RoomServerID)') &&
+  gate.includes('AgentServer.RoomServer.RoomServerList.ContainsKey(account.RoomServerID)') &&
+  gate.includes('bool roomServerAvailable = Rooms.CheckRoomServer();') &&
+  gate.includes('!roomServerAvailable ? "roomserver_not_connected"'),
+  'Raw1469, packed inner 1266, and Raw80 all fail closed when their required RoomServer route is unavailable');
+
 check(trace.includes('rawOpcode != 1306 && rawOpcode != 1266') &&
   trace.includes('ROOM_INNER_MATCH_ACTION_VALIDATED'),
   'inner 1266 validation milestones are enabled only in the metadata event allowlist');
