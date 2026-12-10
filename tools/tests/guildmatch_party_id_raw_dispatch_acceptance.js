@@ -59,7 +59,7 @@ assert(connection.includes('if (wire == 80 && CurrentAccount.isLogin)') &&
   'raw 80 is intercepted before the legacy logical opcode switch');
 assert(partyIdSourceReport.includes('(1UL << 32) | (uint)room.GuildMatchRoomID') &&
   handler.includes('server_value_source=my_partyinfo_room_candidate;request_binding=unverified'),
-  'MyPartyInfo provides a concrete 64-bit PartyID candidate while the raw-80-to-ACK1991 binding remains unverified');
+  'MyPartyInfo provides a later room-derived qword, but Task82 proves it cannot be assumed as the pre-MAKE_ROOM ACK1991 value');
 assert(lifecycleReport.includes('Status 3 is the cancel operation') &&
   lifecycleReport.includes('0x1410990DD') &&
   lifecycleReport.includes('CurrentPartyID') &&
@@ -196,6 +196,10 @@ assert(roomIdentityMirrorReport.includes('two separate actor destinations') &&
   connection.includes('CurrentGuildMatchRoomId = 0;') &&
   agentRoomServerHandle.includes('account.CurrentGuildMatchRoomId = roomKindId == 79 ? guildMatchRoomID : 0;'),
   'Task81 keeps the AgentServer account GuildMatchRoomID mirror synchronized across either room-entry/room-list actor ordering and clears it on leave');
+assert(ack1991MakeRoomReport.includes('newly requested room has been created') &&
+  ack1991MakeRoomReport.includes('cannot be the ACK1991 value') &&
+  ack1991MakeRoomReport.includes('MyPartyInfo room-derived value'),
+  'the RoomKind79 GuildMatchRoomID is allocated after ACK1991 and remains a later MyPartyInfo value, not an approved ACK source');
 assert(ack1991MakeRoomReport.includes('0x141866F10') &&
   ack1991MakeRoomReport.includes('0x141867AD0') &&
   ack1991MakeRoomReport.includes('eServer_MAKE_ROOM_REQ') &&
