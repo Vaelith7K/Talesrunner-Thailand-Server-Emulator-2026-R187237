@@ -32,7 +32,18 @@ A dedicated `Handle_MatchActionRequest` now:
 
 The resolver does not assume the selected PartyID is the caller's own ACK1991 PartyID. It resolves the exact PartyID supplied by the Client against live room mirrors.
 
-### 3. Raw dispatch and diagnostics
+### 3. Packed inner Match Action request 1266
+
+The Client also sends packed outer 1885 / inner 1266 for nonzero Match Action statuses. Its body is Int16 status + Int64 PartyID from Network Manager +0x9450. AgentServer now validates this packet before forwarding:
+
+- Exact 10-byte body and status 1–3.
+- Canonical PartyID high DWORD 1 and positive low DWORD.
+- Low DWORD must match both the current RoomKind79 room mirror and Account.CurrentGuildMatchRoomId.
+- Current room and account must belong to the same RoomServer.
+
+The inner request is forwarded unchanged only after those checks pass. This prevents RoomServer's legacy Int32 read from receiving an arbitrary or stale qword. Status 0 does not use this inner request path.
+
+### 4. Raw dispatch and diagnostics
 
 - ClientConnection intercepts raw 1469 before the legacy logical-opcode switch and routes it to the dedicated parser.
 - Raw 920 remains in the generic withheld-stage path.
@@ -40,7 +51,7 @@ The resolver does not assume the selected PartyID is the caller's own ACK1991 Pa
 - Updated the dedicated Raw1469 source-contract test and raw-dispatch regression assertions.
 - Updated Task57 and Task59 to mark the earlier fail-closed decision as superseded by the constrained resolver.
 
-### 4. Existing ACK1991 room identity lifecycle retained
+### 5. Existing ACK1991 room identity lifecycle retained
 
 - AgentServer reserves the GuildMatchRoomID before ACK1991.
 - The same ID is appended to the internal AgentServer-to-RoomServer create message.
@@ -53,6 +64,7 @@ The resolver does not assume the selected PartyID is the caller's own ACK1991 Pa
 - `AgentServer/AgentServer.Network.Connection/ClientConnection.cs`
 - `AgentServer/AgentServer.Structuring/Account.cs`
 - `AgentServer/AgentServer.Packet/GameRoomHandle.cs`
+- `AgentServer/AgentServer.Network/GuildMatchProtocolTrace.cs`
 - `tools/tests/guildmatch_match_action_request_body_acceptance.js`
 - `tools/tests/guildmatch_r187237_raw_dispatch_acceptance.js`
 - `tools/tests/guildmatch_party_id_raw_dispatch_acceptance.js`
