@@ -118,11 +118,46 @@ namespace AgentServer.Packet
 				RoomKindID = num3,
 				roomkindinfo = value
 			};
-			ServerStatus.ToRoomServer(new RM_SendPlayerInfo(currentAccount, roomsetting, 0, last), 0);
-            if (num3 == 79)
-            {
-                GuildMatchProtocolTrace.Event(Client.ConnectionId, "448_GUILDMATCH_ROOMSERVER_FORWARD_CALL_RETURNED", 448, reader.Size - 3, "roomKind=79;guildNameApplied=true;passwordCleared=true");
-            }
+			bool guildMatchCreatePending = false;
+			if (num3 == 79)
+			{
+				lock (currentAccount.GuildMatchWaitingRoomLock)
+				{
+					if (currentAccount.GuildMatchWaitingRoomCreatePending)
+					{
+						Log.Warning("GuildMatch MAKE_ROOM duplicate ignored while create is pending userNum={0}", currentAccount.UserNum);
+						GuildMatchProtocolTrace.Event(Client.ConnectionId, "448_GUILDMATCH_CREATE_SKIPPED", 448, reader.Size - 3, "reason=create_already_pending");
+						return;
+					}
+					currentAccount.GuildMatchWaitingRoomCreatePending = true;
+					guildMatchCreatePending = true;
+				}
+			}
+
+			try
+			{
+				ServerStatus.ToRoomServer(new RM_SendPlayerInfo(currentAccount, roomsetting, 0, last), 0);
+				if (num3 == 79)
+				{
+					GuildMatchProtocolTrace.Event(Client.ConnectionId, "448_GUILDMATCH_ROOMSERVER_FORWARD_CALL_RETURNED", 448, reader.Size - 3, "roomKind=79;guildNameApplied=true;passwordCleared=true;createPending=true");
+				}
+			}
+			catch (Exception ex)
+			{
+				if (guildMatchCreatePending)
+				{
+					lock (currentAccount.GuildMatchWaitingRoomLock)
+					{
+						currentAccount.GuildMatchWaitingRoomCreatePending = false;
+					}
+				}
+				Client.SendAsync(new GameRoom_CreateRoomError(9, last));
+				Log.Error(ex, "MAKE_ROOM RoomServer forward failed userNum={0} roomKind={1}", currentAccount.UserNum, num3);
+				if (num3 == 79)
+				{
+					GuildMatchProtocolTrace.Event(Client.ConnectionId, "448_GUILDMATCH_CREATE_REJECTED", 448, reader.Size - 3, "reason=roomserver_forward_exception");
+				}
+			}
 		}
 
 		// Current client writer 0x14189b430: four int32s, THREE ushort-length
