@@ -458,3 +458,10 @@ The source guild must leave its RoomKind79 waiting room before Raw295 can enter 
 ### Paired-room re-entry
 
 A non-GM account that leaves RoomKind81 has its participation marker cleared. If it later rejoins the same valid paired room through the normal admission path, EnterRoom restores IsGuildMatching=true. GM/spectator accounts remain excluded. This closes the full marker lifecycle without clearing the flag during the initial RoomKind79 → RoomKind81 transfer.
+
+
+## 34. Paired-room capacity inherits the waiting-room allocation
+
+The RoomKind79 NormalRoom constructor initializes MaxPlayersCount, SlotCount, and PosList from the RoomKindInfo.MaxUser loaded through usp_getRoomKindID. Pair acceptance changes RoomKindID to 81 in-place and does not reload RoomKind81's MaxUser or expand the slot list.
+
+Because the paired start gate now requires GuildMatchPartyMemberCount members from each guild, the host room must have capacity for at least 2 × GuildMatchPartyMemberCount players and at least GuildMatchPartyMemberCount free slots when the rival party enters. The source tree does not contain the live RoomKind79/81 database rows or the usp_getRoomKindID body, so the actual MaxUser/SlotCount values cannot be confirmed here. No speculative slot expansion was added; the consolidated database/config check must verify the RoomKind79-created room already has enough slots for both full parties. If not, the pairing transition needs an evidence-backed capacity conversion using the RoomKind81 configuration.
