@@ -317,3 +317,10 @@ The RoomServer's RM protocol handlers were rechecked after the ordinary room-ent
 - The REGIST_MATCH/UNREGIST_MATCH room-inner handlers have their separate membership checks from section 18. Their existing ready-count and ACK behavior was not rewritten.
 
 The GuildMatch acceptance script now asserts this caller-to-room binding helper and its use by the action handlers. No status semantics were changed.
+
+
+## 21. Pair-state publication order
+
+The paired-room transition now writes RivalGuildMatchRoomID, RivalGuildNum, and the search-state reset before publishing RoomKindID=81. EnterRoomCheck uses RoomKindID as the admission discriminator, so publishing 81 last avoids exposing a transient paired state before its reciprocal identity fields are populated. The AgentServer mirror and client notifications are still emitted only after all state fields are set.
+
+Added a source assertion that both reciprocal fields precede the RoomKindID=81 assignment. No wire body or action semantics changed.
