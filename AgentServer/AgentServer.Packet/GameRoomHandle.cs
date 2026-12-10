@@ -347,8 +347,9 @@ namespace AgentServer.Packet
 				return;
 			}
 			int guildmatchroomid = reader.ReadLEInt32();
-			// Task92: Client disassembly traces field 2 only to caller stack [rbp-0x50];
-			// its room-session meaning is not proven. Keep this legacy lookup provisional.
+			// Task92: In the Raw295 Client branch (r15d=30), [rbp-0x50] has no reaching
+			// definition in this function; its only store belongs to the separate r15d=14 case.
+			// Do not treat this value as a Client-proven room-session ID; legacy lookup remains provisional.
 			int roomsession = reader.ReadLEInt32();
 			reader.ReadLEInt32();
 			reader.ReadLEInt16();
