@@ -39,7 +39,7 @@ function assert(condition, message) {
 assert(connection.includes('if (wire == 80 && CurrentAccount.isLogin)') &&
   connection.includes('Handle_GetPartyIdRequest(this, packetReader.Buffer, b);'),
   'raw 80 is intercepted before the legacy logical opcode switch');
-assert(handler.includes('authoritative 64-bit PartyID allocation/lookup source') &&
+assert(handler.includes('no authoritative server-side value source exists') &&
   handler.includes('never synthesize it from the legacy Int32 room ID'),
   'raw 80 ACK remains withheld because no authoritative server-side Int64 PartyID source exists');
 assert(lifecycleReport.includes('Status 3 is the cancel operation') &&
