@@ -5,6 +5,7 @@ using System.Threading;
 using LocalCommons.Network;
 using LocalCommons.Utilities;
 using MySql.Data.MySqlClient;
+using RoomServer.Holders;
 using RoomServer.Packet.Send;
 using RoomServer.Packet.RoomServer;
 using RoomServer.Structuring;
@@ -129,7 +130,7 @@ namespace RoomServer.Packet
 				{
 					if (!CanHostPairedGuildMatch(roomForGuild))
 					{
-						Log.Warning("GuildMatch pair rejected: target waiting room lacks capacity for both full parties room={0} maxPlayers={1} freeSlots={2} partySize={3}",
+						Log.Warning("GuildMatch pair rejected: target waiting room is incompatible or lacks capacity for both full parties room={0} maxPlayers={1} freeSlots={2} partySize={3}",
 							roomForGuild.ID, roomForGuild.MaxPlayersCount, roomForGuild.SlotCount,
 							ServerSettingHolder.ServerSettings.GuildMatchPartyMemberCount);
 						return;
@@ -169,6 +170,20 @@ namespace RoomServer.Packet
 		{
 			if (room == null)
 			{
+				return false;
+			}
+			if (!RoomHolder.RoomKindInfos.TryGetValue(81, out var pairedRoomKindInfo))
+			{
+				Log.Warning("GuildMatch pair rejected: RoomKind81 configuration is missing");
+				return false;
+			}
+			if (pairedRoomKindInfo.GameMode != room.GameMode ||
+				pairedRoomKindInfo.Channel != room.Channel ||
+				pairedRoomKindInfo.PlayMode != room.PlayMode)
+			{
+				Log.Warning("GuildMatch pair rejected: RoomKind79/81 configuration mismatch room={0} gameMode={1}/{2} channel={3}/{4} playMode={5}/{6}",
+					room.ID, room.GameMode, pairedRoomKindInfo.GameMode,
+					room.Channel, pairedRoomKindInfo.Channel, room.PlayMode, pairedRoomKindInfo.PlayMode);
 				return false;
 			}
 			int partySize = ServerSettingHolder.ServerSettings.GuildMatchPartyMemberCount;
