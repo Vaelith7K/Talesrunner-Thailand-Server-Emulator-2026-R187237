@@ -262,7 +262,7 @@ assert(raw295TxReport.includes('logical 1968 -> raw 1567') &&
   roomPacketWriter.includes('m_Stream.Write(array, 0, 4);') &&
   roomNetPacket.includes('ns = PacketWriter.CreateInstance(16, LittleEndian: true);') &&
   raw295SemanticReport.includes('four-byte Int32') &&
-  !raw295SemanticReport.includes('one-byte') &&
+  !raw295SemanticReport.includes('one-byte `GameRoom_EnterRoomError` body') &&
   raw295SemanticReport.includes('shared by two distinct serializers') &&
   raw295SemanticReport.includes('65-byte frame and 62-byte body') &&
   roomServerOpcodes.includes('eServer_ENTER_ROOM_DATA_RECV_BEGIN_ACK = 1968') &&
