@@ -221,8 +221,9 @@ assert(roomCreateRaceReport.includes('separate actor path') &&
   agentGameRoomHandle.includes('create_already_pending'),
   'Task80 race is handled by an account-locked PartyID reservation before MAKE_ROOM and retained room-pending diagnostics');
 assert(connection.includes('var roomMirror = Rooms.GetRoom(rsp.RoomID);') &&
-  connection.includes('CurrentGuildMatchRoomId = roomMirror != null') &&
-  connection.includes('CurrentGuildMatchRoomId = 0;') &&
+  connection.includes('roomMirrorIsGuildMatch') &&
+  connection.includes('enteredGuildMatchRoomID = roomMirrorIsGuildMatch') &&
+  connection.includes('CurrentGuildMatchRoomId = enteredGuildMatchRoomID;') &&
   agentRoomServerHandle.includes('foreach (Account account in ClientConnection.CurrentAccounts.Values)') &&
   agentRoomServerHandle.includes('account.CurrentRoomId == iD && account.RoomServerID == roomServerID') &&
   agentRoomServerHandle.includes('account.CurrentGuildMatchRoomId = roomKindId == 79 ? guildMatchRoomID : 0;'),
@@ -460,10 +461,10 @@ assert(roomListAck.includes('if (room.RoomKindID == 79 || room.RoomKindID == 81)
   agentAccount.includes('public int LastGuildMatchRoomServerID { get; set; }') &&
   connection.includes('LastGuildMatchRoomId = clientConnection.CurrentAccount.CurrentGuildMatchRoomId;') &&
   connection.includes('LastGuildMatchRoomServerID = clientConnection.CurrentAccount.RoomServerID;') &&
-  connection.includes('clientConnection.CurrentAccount.LastGuildMatchRoomId = 0;') &&
-  connection.includes('clientConnection.CurrentAccount.LastGuildMatchRoomServerID = 0;') &&
-  connection.includes('LastGuildMatchRoomId = roomMirror.RoomKindID == 79 ? roomMirror.GuildMatchRoomID : 0;') &&
-  connection.includes('LastGuildMatchRoomServerID = roomMirror.RoomKindID == 79 ? rsp.RoomServerID : 0;') &&
+  connection.includes('guildMatchCreatePending = clientConnection.CurrentAccount.GuildMatchWaitingRoomCreatePending;') &&
+  connection.includes('pendingGuildMatchRoomID = clientConnection.CurrentAccount.PendingGuildMatchRoomID;') &&
+  connection.includes('LastGuildMatchRoomId = enteredGuildMatchRoomID;') &&
+  connection.includes('LastGuildMatchRoomServerID =\n\t\t\t\t\tenteredGuildMatchRoomID > 0 ? rsp.RoomServerID : 0;') &&
   agentRoomListParser.includes('account.LastGuildMatchRoomId = roomKindId == 79 ? guildMatchRoomID : 0;') &&
   agentRoomListParser.includes('account.LastGuildMatchRoomServerID = roomKindId == 79 ? roomServerID : 0;') &&
   roomGuildMatchHandle.includes('roomForGuild.BroadcastToAgent(new RM_To_AG_CreateRoom_AddList_ACK(roomForGuild));'),
