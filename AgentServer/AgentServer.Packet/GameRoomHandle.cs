@@ -369,27 +369,30 @@ namespace AgentServer.Packet
 			uint partyIdHigh = (uint)(partyId >> 32);
 			int sourceGuildMatchRoomId = unchecked((int)partyIdLow);
 
-			// MyPartyInfo PartyID carries the source waiting-room GuildMatchRoomID.
-			// The selected rival room is changed to kind 81 and stores both the
-			// source GuildMatchRoomID and source GuildNum. Resolve from that target
-			// link directly: the source room may be removed after its last member leaves.
-			List<NormalRoom> sourceCandidates = partyIdHigh == 1 && partyIdLow != 0 &&
-				currentAccount.GuildNum > 0
+			// UserLeaveRoomOK clears CurrentGuildMatchRoomId and RoomServerID. The
+			// Agent therefore preserves the last RoomKind79 identity before clearing
+			// current-room state. Bind PartyID to that account-scoped server identity;
+			// never guess across RoomServers when the source room mirror disappears.
+			bool accountSourceIdentityMatches = partyIdHigh == 1 && partyIdLow != 0 &&
+				currentAccount.GuildNum > 0 &&
+				currentAccount.LastGuildMatchRoomId == sourceGuildMatchRoomId &&
+				currentAccount.LastGuildMatchRoomServerID > 0;
+			List<NormalRoom> sourceCandidates = accountSourceIdentityMatches
 				? Rooms.RoomList.Values.Where(candidate =>
 					candidate.RoomKindID == 79 &&
 					candidate.GuildMatchRoomID == sourceGuildMatchRoomId &&
-					candidate.GuildNum == currentAccount.GuildNum).ToList()
+					candidate.GuildNum == currentAccount.GuildNum &&
+					candidate.RoomServerID == currentAccount.LastGuildMatchRoomServerID).ToList()
 				: new List<NormalRoom>();
 			NormalRoom sourceRoom = sourceCandidates.Count == 1 ? sourceCandidates[0] : null;
-			List<NormalRoom> targetCandidates = partyIdHigh == 1 && partyIdLow != 0 &&
-				currentAccount.GuildNum > 0
+			List<NormalRoom> targetCandidates = accountSourceIdentityMatches
 				? Rooms.RoomList.Values.Where(candidate =>
 					candidate.RoomKindID == 81 &&
 					candidate.RivalGuildMatchRoomID == sourceGuildMatchRoomId &&
 					candidate.RivalGuildNum == currentAccount.GuildNum &&
 					candidate.GuildNum > 0 &&
 					candidate.GuildNum != currentAccount.GuildNum &&
-					(sourceRoom == null || candidate.RoomServerID == sourceRoom.RoomServerID)).ToList()
+					candidate.RoomServerID == currentAccount.LastGuildMatchRoomServerID).ToList()
 				: new List<NormalRoom>();
 			NormalRoom targetRoom = targetCandidates.Count == 1 ? targetCandidates[0] : null;
 
@@ -437,8 +440,9 @@ namespace AgentServer.Packet
 				";passwordPlaceholderNormalized=" + targetPasswordPlaceholderNormalized +
 				";targetPasswordWouldReject=" + targetPasswordWouldReject);
 
-			if (targetRoom != null &&
-				(sourceRoom == null || targetRoom.RoomServerID == sourceRoom.RoomServerID))
+			if (accountSourceIdentityMatches && targetRoom != null &&
+				targetRoom.RoomServerID == currentAccount.LastGuildMatchRoomServerID &&
+				(sourceRoomCandidatesAreConsistent(sourceCandidates, sourceRoom)))
 			{
 				ServerStatus.ToRoomServer(new RM_PlayerEnterRoom(currentAccount, forwardedPassword,
 					targetRoom.ID, targetRoom.RoomKindID, 0, sourceGuildMatchRoomId, last),
