@@ -196,6 +196,18 @@ namespace AgentServer.Network.Connections
 			});
 			Receive(delegate(NetPacket packet)
 			{
+				if (packet != null && clientConnection.CurrentAccount != null)
+				{
+					byte[] packetBytes = packet.ToArray();
+					if (packetBytes.Length >= 2 &&
+						(ushort)(packetBytes[0] | (packetBytes[1] << 8)) == (ushort)Opcodes.eServer_MAKE_ROOM_FAILED_ACK)
+					{
+						lock (clientConnection.CurrentAccount.GuildMatchWaitingRoomLock)
+						{
+							clientConnection.CurrentAccount.GuildMatchWaitingRoomCreatePending = false;
+						}
+					}
+				}
 				clientConnection.SendAsync(packet);
 			});
 			Receive(delegate(byte[] packet)
