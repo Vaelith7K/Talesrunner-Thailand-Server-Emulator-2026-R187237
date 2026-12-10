@@ -9,7 +9,7 @@ Image base: `0x140000000`
 
 ## Executive findings
 
-1. A full `.text` disassembly scan found 14 instruction references containing displacement `0x9450`: 13 memory reads/writes/comparisons plus one address formation.
+1. A full `.text` disassembly scan found 14 instruction references containing displacement `0x9450`: 13 memory reads/writes/comparisons plus one address formation. The adjacent `+0x9451` byte write is a separate instruction in the same BillingError sequence and is listed for context, not counted among the 14 exact `+0x9450` references.
 2. The two established GuildMatch parsers still prove:
    - MyPartyInfo parser `0x140723F50` writes an 8-byte qword to manager `+0x9450` at `0x140723FB0`.
    - ACK1991 parser `0x1407240B0` reads exactly 8 bytes into manager `+0x9450` and then reads the qword for its success callback.
@@ -40,7 +40,7 @@ Command basis: disassemble the complete PE `.text` section with Intel syntax and
 | `0x141523AF1` | qword read | ACK1991 success callback validates the current value against sentinel and positive-value checks |
 | `0x141523CC5` | qword compare | GuildMatch UI member/Party map compares the current manager value against a map key |
 
-The inventory includes one address-formation instruction at `0x1407240C0`; it is counted as a reference but is not itself a memory read or write.
+The inventory includes one address-formation instruction at `0x1407240C0`; it is counted as a reference but is not itself a memory read or write. The `0x14065EABB` row is the adjacent `+0x9451` write, not an additional `+0x9450` reference.
 
 ## 2. BillingError write path
 
