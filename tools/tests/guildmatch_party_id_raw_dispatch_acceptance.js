@@ -61,7 +61,7 @@ assert(dualSourceReport.includes('Network Manager `+0x9450`') &&
   dualSourceReport.includes('Total body length: **10 bytes**') &&
   dualSourceReport.includes('0x14102183F') &&
   dualSourceReport.includes('Status 0 remains unresolved') &&
-  dualSourceReport.includes('Yes-path Status 1') === false,
+  dualSourceReport.includes('Status 1 is the Accept dialog Yes-path action'),
   'Task65 records raw-1469 Int16+Int64 body and separate manager/caller PartyID sources');
 assert(statusBranchReport.includes('literal `"Yes"`') &&
   statusBranchReport.includes('literal `"No"`') &&
