@@ -23,6 +23,7 @@ The request boundary is now sufficiently identified: Task79 binds JoinBtn1 to Ra
 2. A valid Raw80 JoinBtn1 request (body Int32=79) reserves one positive Int32 in `Account.PendingGuildMatchRoomID`.
 3. The existing logical opcode 706 serializer emits ACK1991 with two Int32 values: the reserved low DWORD and high DWORD 1. The existing TX table maps logical 706 to raw 1991.
 4. Duplicate Raw80 requests reuse the account's existing reservation instead of allocating a second ID.
+   - Reservation and handshake consumption are now protected by `GuildMatchWaitingRoomLock`, so concurrent Raw80 callbacks for one account cannot allocate competing IDs.
 5. The Client's subsequent MAKE_ROOM_REQ is accepted for RoomKind79 only if the account has a positive reservation.
 6. AgentServer appends the reserved Int32 to its internal RM_CreateRoom_REQ message, immediately before the sequence byte. This is an AgentServer-to-RoomServer protocol extension; it does not alter the Client's MAKE_ROOM_REQ body.
 7. RoomServer reads the reservation, stores it in RoomSettings, and assigns it directly to `NormalRoom.GuildMatchRoomID`. RoomServer rejects a RoomKind79 create message with no positive reservation rather than silently allocating an unrelated ID.
