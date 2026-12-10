@@ -619,5 +619,9 @@ assert((roomServerRoom.match(/if \(RoomKindID == 81\)\s*\{\s*User\.IsGuildMatchi
   roomServerRoom.includes('KickedPlayer.IsGuildMatching = false;'),
   'IsGuildMatching remains true while the source guild leaves RoomKind79 for Raw295, but is cleared when a member leaves or is kicked from paired RoomKind81');
 
+assert(roomServerRoom.includes('if (RoomKindID == 81 && Client.Attribute != 3)') &&
+  roomServerRoom.includes('Client.IsGuildMatching = true;'),
+  'non-GM members entering or re-entering a valid paired RoomKind81 room regain the GuildMatch participation marker');
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 GuildMatch Raw80 and Raw295 compatibility checks');
