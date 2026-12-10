@@ -160,9 +160,9 @@ namespace AgentServer.Packet
 			}
 		}
 
-		// Current client writer 0x14189b430: four int32s, THREE ushort-length
-		// strings (name, auxiliary, password), then kind/options. The auxiliary
-		// string is separate even when empty; it is not part of password length.
+		// Current Client MAKE_ROOM_REQ writer 0x141866f10 (body helper 0x141867ad0):
+		// four int32s, THREE ushort-length strings (name, auxiliary, password),
+		// then kind/options. The auxiliary string is separate even when empty.
 		internal static RoomSettings ReadCreateRoomRequest(PacketReader reader)
 		{
 			if (reader.Remaining < 16) throw new FormatException("MAKE_ROOM header");
