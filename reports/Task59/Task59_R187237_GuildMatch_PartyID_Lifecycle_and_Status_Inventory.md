@@ -115,7 +115,7 @@ Task64 disassembled helper `0x14068F2D0` beyond the raw-1469 construction:
 - It then reads a server-setting value with default `"true"`. If the setting is exactly `"false"`, it skips the direct raw-1469 send; otherwise it submits raw 1469 with Int16 Status and the caller's Int64 PartyID.
 - Status 0 skips the packed 1885/1266 part but still reaches the setting-gated raw-1469 path.
 
-The original status table remains valid: Status 3 is explicitly labelled `CANCEL : PartyID`; Status 0 remains unresolved, while Task66 narrows Status 1 to the Accept dialog Yes path and Status 2 to its No path plus collection operations. The helper therefore emits more than one protocol message for some statuses, and the direct raw-1469 path is configuration-gated.
+The original status table remains valid: Status 3 is explicitly labelled `CANCEL : PartyID`; Status 0 is now identified as the ApplyBtn/TeamList path (Task67), though its backend transition remains unknown; Task66 narrows Status 1 to the Accept dialog Yes path and Status 2 to its No path plus collection operations. The helper therefore emits more than one protocol message for some statuses, and the direct raw-1469 path is configuration-gated.
 
 
 ## 8. Task65 UI-context refinement for Status 0, 1, and 2
@@ -127,7 +127,7 @@ Additional caller inspection recovered UI contexts, but it does not yet assign a
 - **Status 2** call at `0x14102183F` is inside function `0x141021730–0x1410218D4`, whose diagnostic string is `GUILD_MATCH_UI::CGuildMatchAcceptDlg::onButtonEventNotify`. This places one Status 2 invocation in the GuildMatch Accept dialog's button-event path. The binary evidence does not distinguish whether the button event means accept, decline, or another action.
 - Other Status 2 callsites are in collection/update loops and continue to pass qword PartyID values from objects at `+0x30`.
 
-Task66 subsequently resolved the button branch: the Yes label invokes the Status 1 path; the No label directly invokes Status 2 for the selected Party. Status 2 also appears in collection operations, so this is a dialog-specific mapping rather than a universal enum definition. Status 0 remains unresolved.
+Task66 subsequently resolved the button branch: the Yes label invokes the Status 1 path; the No label directly invokes Status 2 for the selected Party. Status 2 also appears in collection operations, so this is a dialog-specific mapping rather than a universal enum definition. Task67 later identifies the Status 0 ApplyBtn/TeamList caller; its backend transition remains unknown.
 
 
 ## 9. Task65 — Raw 1469 body and dual PartyID source confirmation
