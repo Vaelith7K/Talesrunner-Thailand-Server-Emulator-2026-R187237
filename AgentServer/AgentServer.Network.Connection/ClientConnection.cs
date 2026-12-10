@@ -163,7 +163,7 @@ namespace AgentServer.Network.Connections
 					roomMirror.RoomServerID == rsp.RoomServerID && roomMirror.RoomKindID == 79;
 				int enteredGuildMatchRoomID = roomMirrorIsGuildMatch
 					? roomMirror.GuildMatchRoomID
-					: (roomMirror == null && guildMatchCreatePending ? pendingGuildMatchRoomID : 0);
+					: (guildMatchCreatePending && pendingGuildMatchRoomID > 0 ? pendingGuildMatchRoomID : 0);
 				clientConnection.CurrentAccount.CurrentGuildMatchRoomId = enteredGuildMatchRoomID;
 				clientConnection.CurrentAccount.LastGuildMatchRoomId = enteredGuildMatchRoomID;
 				clientConnection.CurrentAccount.LastGuildMatchRoomServerID =
