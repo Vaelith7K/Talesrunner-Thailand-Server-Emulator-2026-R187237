@@ -291,7 +291,7 @@ namespace AgentServer.Packet
 			if (innerWire == 1266)
 			{
 				if (currentAccount.RoomServerID <= 0 ||
-					!AgentServer.RoomServer.RoomServerList.ContainsKey(currentAccount.RoomServerID))
+					!global::AgentServer.RoomServer.RoomServerList.ContainsKey(currentAccount.RoomServerID))
 				{
 					GuildMatchProtocolTrace.Event(Client.ConnectionId, "ROOM_INNER_MATCH_ACTION_REJECTED",
 						1266, Math.Max(0, num - 3), "reason=roomserver_not_connected");
