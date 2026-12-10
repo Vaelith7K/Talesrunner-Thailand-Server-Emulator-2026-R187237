@@ -62,13 +62,27 @@ A separate block at `0x141513B72–0x141513BAD`:
 
 The helper can assign status values 3, 4, or 5 based on its own lookup/threshold checks. But this block is a distinct branch that terminates the function. It is not evidence that the Raw295 branch's earlier read receives one of those values. Do not transfer the helper's status semantics to Raw295.
 
-## 4. Server-side consequence
+## 4. Stronger stack-lifetime finding
+
+A second disassembly pass recovered the complete PE runtime-function range containing the Raw295 caller:
+
+- Runtime function: `0x141511680–0x14151508C`.
+- Prologue sets `RBP = entry_RSP - 0x1C8`, then allocates the frame; `[rbp-0x50]` is a local stack location, not a positive-offset caller argument.
+- Across the complete function body, the only explicit store to `[rbp-0x50]` is at `0x141513B74`.
+- The same block is reached through the function's indirect switch table. The table index for `0x141513B72` is 13, corresponding to `r15d = 14`.
+- The Raw295 path checks `r15d == 0x1E` at `0x14151234E`, reads `[rbp-0x50]` at `0x14151236A/0x141512374`, sends Raw295, and then jumps to the common epilogue at `0x141514F24`.
+- The Raw295 path does not fall through to the switch dispatcher at `0x14151351A`; it exits before that dispatcher. There is no direct branch from the Raw295 block to the `r15d=14` case.
+- No address of `[rbp-0x50]` is passed to a helper on the Raw295 path. The one `lea r8,[rbp-0x50]` occurs only in the separate `r15d=14` case.
+
+Therefore the Raw295 path has **no reaching definition for this local slot within the current invocation** in the disassembled function. Its value is consistent with an uninitialized/stale stack read, not a demonstrated object property or session ID. This is a stronger conclusion than merely "semantic source unknown". It is a binary-level control-flow/data-flow finding; confirm against a live capture before attributing intent or deciding whether this is a Client defect.
+
+## 5. Server-side consequence
 
 Current AgentServer code in `AgentServer/AgentServer.Packet/GameRoomHandle.cs` reads field 2 into `roomsession` and calls `Rooms.GetRoom(roomsession)`. If a room is found, it forwards the room ID and other fields to RoomServer; otherwise it sends the generic enter-room error.
 
 That server behavior is real, but its premise is not yet proven by the Client binary. A field that happens to be an Int32 is not automatically a room session. No production change is made in this task because the correct field-2 meaning and replacement route are not established.
 
-## 5. Corrected interpretation of Task87
+## 6. Corrected interpretation of Task87
 
 Task87 remains valid for:
 - the Raw295 packet's field widths and ordering;
@@ -81,11 +95,11 @@ The following Task87 statement is superseded:
 - Previous label: field 2 is a caller-provided room-session candidate.
 - Correct label: field 2 is copied from caller stack slot `[rbp-0x50]`; its semantic source and meaning are UNKNOWN.
 
-## 6. Next proof required
+## 7. Next proof required
 
-1. Recover the reaching definition of `[rbp-0x50]` on the exact Raw295 branch, including any aliased stack writes or control-flow entry.
-2. Identify the owning object/field or upstream helper that supplies the value.
-3. Compare a decrypted capture of an actual Client-originated Raw295 request with the Server's room-session table at that moment.
+1. Obtain a decrypted capture of repeated Client-originated Raw295 requests and compare field 2 across attempts and room states.
+2. Check whether field 2 tracks stack residue, a stable sentinel, or any server-side room/session identifier.
+3. Inspect the caller's event construction and any cross-invocation stack reuse that could explain the value.
 4. Only then decide whether `Rooms.GetRoom(field2)` is correct or whether Raw295 needs a different lookup/dispatch path.
 
 Do not add a PartyID equality check, do not relabel field 2 as a room ID, and do not change the Server route based on a guess.
