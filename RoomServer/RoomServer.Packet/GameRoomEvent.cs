@@ -327,21 +327,28 @@ namespace RoomServer.Packet
 					await Task.Delay(delay);
 				}
 				room.CouplePointUpdate();
-				if ((room.RoomKindID == 81 || room.RoomKindID == 82 || room.RoomKindID == 83) && !room.PlayerList().All((Account a) => a.Rank >= 98))
+				List<Account> guildMatchPlayers = room.PlayerList()
+					.Where((Account player) => player.Attribute != 3 && player.GuildNum > 0 && player.GuildInfo != null)
+					.ToList();
+				if ((room.RoomKindID == 81 || room.RoomKindID == 82 || room.RoomKindID == 83) &&
+					guildMatchPlayers.Count > 0 && !guildMatchPlayers.All((Account player) => player.Rank >= 98))
 				{
-					Account winplayer = (from p in room.PlayerList()
+					Account winplayer = (from p in guildMatchPlayers
 						orderby p.Rank, p.RaceDistance descending
 						select p).FirstOrDefault();
 					Account account = winplayer == null
 						? null
-						: room.PlayerList().FirstOrDefault((Account f) => f.GuildNum != winplayer.GuildNum);
-					if (winplayer != null && account != null)
+						: guildMatchPlayers.FirstOrDefault((Account player) => player.GuildNum != winplayer.GuildNum);
+					if (winplayer != null && account != null &&
+						winplayer.GuildNum != account.GuildNum &&
+						winplayer.GuildInfo != null && account.GuildInfo != null)
 					{
 						guildMatchRecord(winplayer.GuildNum, winplayer.GuildInfo.guildName, 0, 0, account.GuildNum, account.GuildInfo.guildName, 0, 0);
 					}
 					else
 					{
-						Log.Error("winplayer is null:{0}, loseplayer is null:{1}", winplayer == null, account == null);
+						Log.Error("GuildMatch result has no valid opposing guild pair room={0} players={1} winnerGuild={2} opponentGuild={3}",
+							room.ID, guildMatchPlayers.Count, winplayer != null ? winplayer.GuildNum : 0, account != null ? account.GuildNum : 0);
 					}
 				}
 				await Task.Delay(1000);
