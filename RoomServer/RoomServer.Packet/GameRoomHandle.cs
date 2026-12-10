@@ -41,6 +41,13 @@ namespace RoomServer.Packet
 			bool isStepOn = reader.ReadBoolean();
 			int itemType = reader.ReadLEInt32();
 			int num3 = reader.ReadLEInt32();
+			int reservedGuildMatchRoomID = num == 79 ? reader.ReadLEInt32() : 0;
+			if (num == 79 && reservedGuildMatchRoomID <= 0)
+			{
+				User.SendAsync(new GameRoom_CreateRoomError(9, last));
+				Log.Error("GuildMatch MAKE_ROOM missing AgentServer PartyID reservation userNum={0}", User.UserNum);
+				return;
+			}
 			if (num == 79 && (User.GuildNum <= 0 || User.GuildInfo == null))
 			{
 				User.SendAsync(new GameRoom_CreateRoomError(9, last));
@@ -92,6 +99,7 @@ namespace RoomServer.Packet
 				IsStepOn = isStepOn,
 				MapNum = mapNum,
 				RoomKindID = num,
+				GuildMatchRoomID = reservedGuildMatchRoomID,
 				roomkindinfo = value3
 			};
 			lock (User.CreateRoomLock)
