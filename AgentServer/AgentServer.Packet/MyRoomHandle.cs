@@ -121,6 +121,38 @@ namespace AgentServer.Packet
 				ReadCharSettingPartPairs(reader,
 					advancedAvatarInfo2.m_realAvatarInfo, dictionary,
 					advancedAvatarInfo2.m_costumeAvatarInfo, dictionary2);
+
+				// In Costume mode the Thai client can put the selected Costume outfit
+				// in the Character half and leave the Costume half at 65535 (KEEP).
+				// Sanitize the two wear halves and move the matching transform map together.
+				bool routeRealPartsToCostume = ShouldRouteRealPartsToCostume(advancedAvatarInfo2);
+				if (currentAccount.advancedAvatarInfo is null)
+				{
+					currentAccount.advancedAvatarInfo = new AdvancedAvatarInfo();
+				}
+				if (routeRealPartsToCostume)
+				{
+					SanitizeSuitApply(currentAccount, advancedAvatarInfo2,
+						ref bChangeRealAvatar, ref bChangeCostumeAvatar, ref bChangeAvatarMode);
+					if (!bChangeRealAvatar)
+					{
+						foreach (KeyValuePair<cpk_type, cpk_type> pair in dictionary)
+						{
+							if (dictionary2.TryGetValue(pair.Key, out cpk_type existing) && existing != pair.Value)
+							{
+								Log.Warning("SaveCharSetting costume-route conflicting pair slot={0} realKind={1} costumeKind={2} user={3}",
+									(int)pair.Key, (int)pair.Value, (int)existing, currentAccount.UserID);
+								Client.SendAsync(new MyroomSetCharSettingFail(last));
+								return;
+							}
+							dictionary2[pair.Key] = pair.Value;
+						}
+						int movedPairs = dictionary.Count;
+						dictionary.Clear();
+						Log.Warning("SaveCharSetting costume-route real→costume user={0} movedPairs={1} cosTop={2}",
+							currentAccount.UserID, movedPairs, (int)advancedAvatarInfo2.m_costumeAvatarInfo.m_topBody);
+					}
+				}
 				if (Conf.ProtocolDebug)
 				{
 					Log.Warning("SaveCharSetting RAW user={0} real={1} cos={2} mode={3} pairs={4}/{5}",
@@ -131,8 +163,8 @@ namespace AgentServer.Packet
 					dictionary.Count,
 					dictionary2.Count);
 				}
-				// TRTHOLD: no SanitizeSuitApply / KeepWorn. usp_myRoomSetCharacterSetting
-				// already treats 65535 as KEEP and 0 as clear — C# must not invert that.
+				// Preserve 65535 as KEEP and 0 as the client's existing clear/keep marker
+				// after the Costume-mode route has normalized the two equipment layers.
 				if (!advancedAvatarInfo2.isValidCharacter)
 				{
 					Log.Warning("{0} - Not Invalid AdvancedAvatar Character Setting!!.", currentAccount.UserID);
@@ -140,10 +172,6 @@ namespace AgentServer.Packet
 					return;
 				}
 				advancedAvatarInfo = advancedAvatarInfo2.ShallowCopy();
-				if (currentAccount.advancedAvatarInfo is null)
-				{
-					currentAccount.advancedAvatarInfo = new AdvancedAvatarInfo();
-				}
 				if (ItemHandle.checkInvalidItemDescNum(currentAccount, currentAccount.advancedAvatarInfo.m_realAvatarInfo, ref advancedAvatarInfo.m_realAvatarInfo, ref advancedAvatarInfo2.m_realAvatarInfo, dictionary, ref bWrongData) && ItemHandle.checkInvalidItemDescNum(currentAccount, currentAccount.advancedAvatarInfo.m_costumeAvatarInfo, ref advancedAvatarInfo.m_costumeAvatarInfo, ref advancedAvatarInfo2.m_costumeAvatarInfo, dictionary2, ref bWrongData))
 				{
 					if (MyRoomSetCharacterSetting(currentAccount.UserNum, advancedAvatarInfo, advancedAvatarInfo2, bChangeRealAvatar, bChangeCostumeAvatar, bChangeAvatarMode))
@@ -208,6 +236,21 @@ namespace AgentServer.Packet
 		/// <summary>
 		/// Apply wire into account memory: 65535 = keep previous (matches SP + TRTHOLD).
 		/// </summary>
+		private static bool ShouldRouteRealPartsToCostume(AdvancedAvatarInfo incoming)
+		{
+			if (incoming is null || !incoming.m_bIsUseCostume)
+			{
+				return false;
+			}
+			AvatarInfo real = incoming.m_realAvatarInfo;
+			AvatarInfo costume = incoming.m_costumeAvatarInfo;
+			bool costumeKeepEmpty = !HasVisibleBody(costume)
+				&& !HasWornParts(costume)
+				&& !HasExplicitClearMarkers(costume);
+			return HasVisibleBody(real)
+				&& (costumeKeepEmpty || CountWornParts(real) > CountWornParts(costume));
+		}
+
 		private static void MergeWireKeepMaxIntoAccount(Account user, AdvancedAvatarInfo wire)
 		{
 			if (user?.advancedAvatarInfo is null || wire is null)
