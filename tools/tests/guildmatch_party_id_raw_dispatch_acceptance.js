@@ -183,7 +183,10 @@ assert(raw80LobbyLifecycleReport.includes('lobby\\\\Lobby_GuildJoinGuide.gui') &
   handler.includes('requestValue != 79') &&
   handler.includes('inGame || roomId != 0 || waitingRoomPending') &&
   handler.includes('guildIdentityValid') &&
-  handler.includes('protocolModeValid'),
+  handler.includes('protocolModeValid') &&
+  handler.includes('lobbyHandshakeReady') &&
+  handler.includes('account.GuildMatchLobbyHandshakeReady = true;') &&
+  handler.includes('account.GuildMatchLobbyHandshakeReady = false;'),
   'Task77/79/85 context is now combined with explicit GuildMatch lobby and pre-room gates for the JoinBtn1 ACK');
 assert(lobbyRaw80LifecycleReport.includes('CTRGuildMatchLobbyUI::showDialog requestGuildMatchGetGuildInfo') &&
   lobbyRaw80LifecycleReport.includes('JoinBtn1') &&

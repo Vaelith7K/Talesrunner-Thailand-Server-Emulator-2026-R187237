@@ -332,6 +332,8 @@ namespace AgentServer.Structuring
 		/// <summary>Monotonic per-account count of raw Guild Match Protocol packets received; diagnostic only.</summary>
 		public int GuildMatchProtocolRevision { get; set; }
 
+		public bool GuildMatchLobbyHandshakeReady { get; set; }
+
 
 		public GuildInfo GuildInfo { get; set; }
 
