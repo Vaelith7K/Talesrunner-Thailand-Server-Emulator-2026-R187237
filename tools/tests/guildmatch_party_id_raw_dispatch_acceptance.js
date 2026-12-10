@@ -232,8 +232,11 @@ assert(roomIdentityMirrorReport.includes('two separate actor destinations') &&
   roomIdentityMirrorReport.includes('CurrentGuildMatchRoomId') &&
   roomIdentityMirrorReport.includes('RoomServerID matches') &&
   roomIdentityMirrorReport.includes('UserLeaveRoomOK clears CurrentGuildMatchRoomId') &&
-  connection.includes('CurrentGuildMatchRoomId = roomMirror != null') &&
-  connection.includes('CurrentGuildMatchRoomId = 0;') &&
+  connection.includes('roomMirrorIsGuildMatch') &&
+  connection.includes('enteredGuildMatchRoomID = roomMirrorIsGuildMatch') &&
+  connection.includes('guildMatchCreatePending && pendingGuildMatchRoomID > 0') &&
+  connection.includes('CurrentGuildMatchRoomId = enteredGuildMatchRoomID;') &&
+  connection.includes('clientConnection.CurrentAccount.CurrentGuildMatchRoomId = 0;') &&
   agentRoomServerHandle.includes('account.CurrentGuildMatchRoomId = roomKindId == 79 ? guildMatchRoomID : 0;'),
   'Task81 keeps the AgentServer account GuildMatchRoomID mirror synchronized across either room-entry/room-list actor ordering and clears it on leave');
 assert(preRoomPartyIdBoundaryReport.includes('before the Client sends MAKE_ROOM_REQ') &&
