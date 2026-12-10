@@ -201,11 +201,11 @@ namespace AgentServer.Packet
 				? "account_not_in_room"
 				: room == null || room.RoomKindID != 79 || room.GuildMatchRoomID <= 0
 					? "current_room_not_valid_guildmatch_room"
-					: "ack_1991_body_semantics_unverified";
+					: "ack_1991_int64_partyid_source_unverified";
 			Log.Warning("R187237 GuildMatch GET_PARTY_ID_REQ raw=80 observed but ACK withheld user={0} room={1} guildMatchRoom={2} reason={3}",
 				account != null ? account.UserNum : 0, roomId, room != null ? room.GuildMatchRoomID : 0, reason);
 			GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "80_PARTY_ID_ACK_WITHHELD", 80, bodyBytes,
-				"reason=" + reason + ";ackOpcode=1991;descriptor=b8;field_semantics=unverified");
+				"reason=" + reason + ";ackOpcode=1991;body=Int64_PartyID;server_value_source=unverified");
 		}
 
 		public static void Handle_Protocol(ClientConnection client, byte[] packet)
