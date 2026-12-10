@@ -157,6 +157,12 @@ assert(lobbyRaw80LifecycleReport.includes('CTRGuildMatchLobbyUI::showDialog requ
   lobbyRaw80LifecycleReport.includes('72-byte record stride') &&
   lobbyRaw80LifecycleReport.includes('does not establish whether the server's ACK646 has arrived by then'),
   'Task79 links raw1642 Lobby setup to JoinBtn1 Raw80 callback and documents the variable ACK646 list without inventing timing');
+assert((connection.match(/GuildMatchWaitingRoomCreatePending = false/g) || []).length === 2 &&
+  connection.includes('lock (clientConnection.CurrentAccount.GuildMatchWaitingRoomLock)') &&
+  handler.includes('bool waitingRoomPending = account != null && account.GuildMatchWaitingRoomCreatePending;') &&
+  handler.includes('waitingRoomPending=') &&
+  handler.includes('waitingRoomPending={4}'),
+  'waiting-room pending guard is cleared on successful room entry and leave, and Raw80 diagnostics capture the in-flight state');
 assert(partyIdSlotAuditReport.includes('14 instruction references containing displacement') &&
   partyIdSlotAuditReport.includes('raw opcode is `700 + 2 = 702`') &&
   partyIdSlotAuditReport.includes('eServer_BILLING_ERROR_NOTIFY') &&
