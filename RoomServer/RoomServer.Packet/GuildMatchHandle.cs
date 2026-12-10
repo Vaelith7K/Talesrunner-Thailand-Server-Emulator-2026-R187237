@@ -131,7 +131,8 @@ namespace RoomServer.Packet
 					if (!CanHostPairedGuildMatch(roomForGuild))
 					{
 						Log.Warning("GuildMatch pair rejected: target waiting room is incompatible or lacks capacity for both full parties room={0} maxPlayers={1} freeSlots={2} partySize={3}",
-							roomForGuild.ID, roomForGuild.MaxPlayersCount, roomForGuild.SlotCount,
+							roomForGuild.ID, roomForGuild.MaxPlayersCount,
+							roomForGuild.SlotCount - roomForGuild.Players.Count,
 							ServerSettingHolder.ServerSettings.GuildMatchPartyMemberCount);
 						return;
 					}
