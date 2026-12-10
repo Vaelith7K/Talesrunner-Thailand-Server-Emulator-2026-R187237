@@ -30,6 +30,7 @@ const preRoomPartyIdBoundaryReport = read('reports/Task83/Task83_R187237_ACK1991
 const raw80ToMakeRoomKindReport = read('reports/Task85/Task85_R187237_Raw80_RequestValue_to_MAKE_ROOM_RoomKindID_Dataflow.md');
 const partyIdLowDwordConsumerReport = read('reports/Task86/Task86_R187237_PartyID_Wrapper_Opcode_and_Server_LowDWORD_Consumption.md');
 const raw295PartyIdReport = read('reports/Task87/Task87_R187237_Raw295_EnterRoom_PartyID_Trailing_Field_and_Server_Consumption.md');
+const raw295LifecycleReport = read('reports/Task88/Task88_R187237_Raw295_Room_Entry_State_and_Response_Chain_Audit.md');
 const agentGameRoomHandle = read('AgentServer/AgentServer.Packet/GameRoomHandle.cs');
 const crossUseReport = read('reports/Task64/Task64_R187237_PartyID_CrossUse_and_Raw80_Caller_Classification.md');
 const dualSourceReport = read('reports/Task65/Task65_R187237_PartyID_DualSource_Helper_and_Status_Dataflow.md');
@@ -224,6 +225,16 @@ assert(raw295PartyIdReport.includes('0x1406C31F0') &&
   raw295PartyIdReport.includes('does not read the eight-byte PartyID after the password') &&
   raw295PartyIdReport.includes('downstream of MyPartyInfo state population'),
   'Task87 records the standalone Raw295 trailing PartyID field and the current Server parser omission without guessing its authorization semantics');
+assert(raw295LifecycleReport.includes('CurrentGuildMatchRoomId') &&
+  raw295LifecycleReport.includes('GameRoom_EnterRoomOK') &&
+  raw295LifecycleReport.includes('does not enforce a PartyID check') &&
+  raw295LifecycleReport.includes('second Raw295 Int32'),
+  'Task88 records the generic room-entry response chain and keeps PartyID identity semantics unproven');
+assert(agentGameRoomHandle.includes('const int fixedHeaderAndTrailerBytes = 12 + 2 + 8 + 1;') &&
+  agentGameRoomHandle.includes('if (reader.Remaining < fixedHeaderAndTrailerBytes)') &&
+  agentGameRoomHandle.includes('fixedLength > reader.Remaining - fixedHeaderAndTrailerBytes') &&
+  !agentGameRoomHandle.includes('ReadLEInt64()'),
+  'Raw295 validates three Int32 fields, length prefix, password, opaque eight-byte PartyID trailer, and sequence byte without interpreting PartyID');
 assert(ack1991MakeRoomReport.includes('newly requested room has been created') &&
   ack1991MakeRoomReport.includes('cannot be the ACK1991 value') &&
   ack1991MakeRoomReport.includes('MyPartyInfo room-derived value'),
