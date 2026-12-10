@@ -10,6 +10,7 @@ const connection = read('AgentServer/AgentServer.Network.Connection/ClientConnec
 const handler = read('AgentServer/AgentServer.Packet/GuildMatchR187237Handle.cs');
 const project = read('AgentServer/AgentServer.csproj');
 const csv = read('csv/trgame_unpacked_opcode.csv');
+const parserReport = read('reports/Task58/Task58_R187237_GuildMatch_GetPartyID_ACK_Int64_Client_Parser.md');
 const roomServerRoom = read('RoomServer/RoomServer.Structuring/NormalRoom.cs');
 const roomServerRooms = read('RoomServer/RoomServer.Structuring/Rooms.cs');
 const agentRoomServerHandle = read('AgentServer/AgentServer.Packet.RoomServer/RoomServerHandle.cs');
@@ -46,9 +47,10 @@ assert(handler.includes('Rooms.GetRoom(roomId)') &&
   handler.includes('room.GuildMatchRoomID <= 0'),
   'request diagnostics validate the current RoomKind 79 room');
 assert(handler.includes('80_PARTY_ID_ACK_WITHHELD') &&
-  handler.includes('field_semantics=unverified') &&
-  handler.includes('ack_1991_body_semantics_unverified'),
-  'ACK 1991 remains withheld because b8 does not prove field semantics');
+  handler.includes('body=Int64_PartyID') &&
+  handler.includes('ack_1991_int64_partyid_source_unverified') &&
+  handler.includes('server_value_source=unverified'),
+  'ACK 1991 has a verified Int64 PartyID body, but the server-side value source remains withheld');
 assert(!handler.includes('new GuildMatchGetPartyIdAck') &&
   !handler.includes('SendAsyncRaw(new GuildMatchGetPartyIdAck'),
   'no speculative ACK 1991 is emitted');
@@ -56,6 +58,10 @@ assert(csv.split(/\r?\n/).some(line => line.startsWith('80,eServer_GUILDMATCH_GE
   'R187237 manifest confirms raw 80 request name');
 assert(csv.split(/\r?\n/).some(line => line.startsWith('1991,eServer_GUILDMATCH_GET_PARTY_ID_ACK,b8')),
   'R187237 manifest confirms ACK 1991 width only');
+assert(parserReport.includes('0x1407240B0') &&
+  parserReport.includes('Int64 PartyID') &&
+  parserReport.includes('manager + `0x9450`'),
+  'Task58 records the client ACK parser and the shared 64-bit PartyID state field');
 assert(!project.includes('GuildMatchGetPartyIdAck.cs'),
   'unverified ACK serializer is not compiled into AgentServer');
 
