@@ -21,6 +21,7 @@ const raw80ConditionReport = read('reports/Task74/Task74_R187237_Raw80_Request_V
 const partyIdScopeReport = read('reports/Task75/Task75_R187237_GuildMatchRoomID_Scope_and_AgentServer_Mirror.md');
 const raw80FalsePositiveReport = read('reports/Task76/Task76_R187237_Raw80_Immediate_Store_False_Positive_Audit.md');
 const raw80LobbyLifecycleReport = read('reports/Task77/Task77_R187237_Raw80_Lobby_GuildJoinGuide_PreRoom_Lifecycle.md');
+const partyIdSlotAuditReport = read('reports/Task78/Task78_R187237_NetworkManager_9450_FullUse_and_BillingError_Overlap.md');
 const crossUseReport = read('reports/Task64/Task64_R187237_PartyID_CrossUse_and_Raw80_Caller_Classification.md');
 const dualSourceReport = read('reports/Task65/Task65_R187237_PartyID_DualSource_Helper_and_Status_Dataflow.md');
 const statusBranchReport = read('reports/Task66/Task66_R187237_GuildMatch_Accept_Dialog_YesNo_Status_Branches.md');
@@ -147,6 +148,15 @@ assert(raw80LobbyLifecycleReport.includes('lobby\\\\Lobby_GuildJoinGuide.gui') &
   !handler.includes('account_not_in_room') &&
   !handler.includes('room_mirror_missing'),
   'Task77 confirms a Lobby GuildJoinGuide Raw80 sender and keeps room state diagnostic-only, not a request gate');
+assert(partyIdSlotAuditReport.includes('14 instruction references containing displacement') &&
+  partyIdSlotAuditReport.includes('CTRNetEventHandler::onRecvBillingError') &&
+  partyIdSlotAuditReport.includes('0x14065EAB4') &&
+  partyIdSlotAuditReport.includes('0x14065EABB') &&
+  partyIdSlotAuditReport.includes('low 16 bits are') &&
+  partyIdSlotAuditReport.includes('No ACK1991 value is approved') &&
+  handler.includes('80_PARTY_ID_REQ_OBSERVED_ACK_WITHHELD') &&
+  !handler.includes('SendAsyncRaw(new GuildMatchGetPartyIdAck'),
+  'Task78 records the BillingError byte-overwrite path and keeps ACK1991 fail-closed pending PartyID slot lifecycle proof');
 assert(handler.includes('80_PARTY_ID_REQ_OBSERVED_ACK_WITHHELD') &&
   handler.includes('requestValue=') &&
   handler.includes('body=Int64_PartyID') &&
