@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -16,7 +17,7 @@ namespace AgentServer
 {
 	public class RoomServer : ReceiveActor
 	{
-		public static Dictionary<int, IActorRef> RoomServerList = new Dictionary<int, IActorRef>();
+		public static ConcurrentDictionary<int, IActorRef> RoomServerList = new ConcurrentDictionary<int, IActorRef>();
 
 		private static int ID = 1;
 
@@ -71,7 +72,7 @@ namespace AgentServer
 					if (RoomServerList.TryGetValue(roomServerID, out var current) &&
 						current.Equals(terminated.ActorRef))
 					{
-						RoomServerList.Remove(roomServerID);
+						RoomServerList.TryRemove(roomServerID, out var _);
 						Rooms.RemoveRoomFromServer(roomServerID);
 					}
 				}
