@@ -364,10 +364,12 @@ namespace RoomServer.Structuring
 			else if (RoomKindID == 79)
 			{
 				GuildInfo = User.GuildInfo;
-				// Allocate each waiting-room ID atomically. Reading the shared counter
-				// and incrementing it in separate operations could assign the same
-				// GuildMatchRoomID to two rooms created concurrently by guild members.
-				GuildMatchRoomID = Interlocked.Increment(ref Rooms.GuildMatchRoomID) - 1;
+				if (settings.GuildMatchRoomID <= 0)
+				{
+					throw new InvalidOperationException("RoomKind79 requires an AgentServer-reserved GuildMatchRoomID.");
+				}
+				GuildMatchRoomID = settings.GuildMatchRoomID;
+				Rooms.ObserveGuildMatchRoomID(GuildMatchRoomID);
 				User.CurrentGuildMatchRoomId = GuildMatchRoomID;
 			}
 			// Queue the room-entry state update before any Guild Match room-inner
