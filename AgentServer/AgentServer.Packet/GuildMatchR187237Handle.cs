@@ -106,6 +106,7 @@ namespace AgentServer.Packet
 
 			if (status < 0 || status > 3 || partyIdHigh != 1 || partyIdLow == 0 || partyIdLow > int.MaxValue ||
 				account == null || account.GuildNum <= 0 || account.RoomServerID <= 0 ||
+				(account != null && !AgentServer.RoomServer.RoomServerList.ContainsKey(account.RoomServerID)) ||
 				callerRoom == null || callerRoom.RoomKindID != 79 ||
 				callerRoom.RoomServerID != account.RoomServerID ||
 				callerRoom.GuildNum != account.GuildNum)
@@ -132,6 +133,12 @@ namespace AgentServer.Packet
 				return;
 			}
 
+			if (!AgentServer.RoomServer.RoomServerList.ContainsKey(account.RoomServerID))
+			{
+				GuildMatchProtocolTrace.Event(client.ConnectionId, "1469_MATCH_ACTION_REJECTED", 1469, bodyBytes,
+					"status=" + status + ";targetGuildMatchRoomId=" + guildMatchRoomId + ";reason=roomserver_not_connected");
+				return;
+			}
 			ServerStatus.ToRoomServer(
 				new RM_ChooseGuildForMatch(account, status, guildMatchRoomId, last),
 				account.RoomServerID);
@@ -208,6 +215,7 @@ namespace AgentServer.Packet
 				account.GuildInfo != null && account.GuildInfo.guildNum == account.GuildNum &&
 				!string.IsNullOrWhiteSpace(account.GuildInfo.guildName);
 			bool protocolModeValid = account != null && (account.GuildMatchType == 4 || account.GuildMatchType == 9);
+			bool roomServerAvailable = Rooms.CheckRoomServer();
 			int reservedGuildMatchRoomId = 0;
 			bool reservationAlreadyExists = false;
 			string rejectionReason = null;
@@ -221,12 +229,13 @@ namespace AgentServer.Packet
 				reservationAlreadyExists = reservedGuildMatchRoomId > 0;
 				bool lobbyHandshakeReady = account != null && account.GuildMatchLobbyHandshakeReady;
 
-				if (requestValue != 79 || !guildIdentityValid || !protocolModeValid ||
+				if (requestValue != 79 || !guildIdentityValid || !protocolModeValid || !roomServerAvailable ||
 					(account != null && reservedGuildMatchRoomId <= 0 && !lobbyHandshakeReady))
 				{
 					rejectionReason = requestValue != 79 ? "request_value_not_joinbtn1_79" :
 						!guildIdentityValid ? "guild_identity_missing_or_mismatched" :
 						!protocolModeValid ? "guildmatch_protocol_mode_missing" :
+						!roomServerAvailable ? "roomserver_not_connected" :
 						"guildmatch_lobby_handshake_missing";
 				}
 				else if (account != null && reservedGuildMatchRoomId <= 0)
