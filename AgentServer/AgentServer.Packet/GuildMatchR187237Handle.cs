@@ -106,7 +106,7 @@ namespace AgentServer.Packet
 
 			if (status < 0 || status > 3 || partyIdHigh != 1 || partyIdLow == 0 || partyIdLow > int.MaxValue ||
 				account == null || account.GuildNum <= 0 || account.RoomServerID <= 0 ||
-				(account != null && !AgentServer.RoomServer.RoomServerList.ContainsKey(account.RoomServerID)) ||
+				(account != null && !global::AgentServer.RoomServer.RoomServerList.ContainsKey(account.RoomServerID)) ||
 				callerRoom == null || callerRoom.RoomKindID != 79 ||
 				callerRoom.RoomServerID != account.RoomServerID ||
 				callerRoom.GuildNum != account.GuildNum)
@@ -133,7 +133,7 @@ namespace AgentServer.Packet
 				return;
 			}
 
-			if (!AgentServer.RoomServer.RoomServerList.ContainsKey(account.RoomServerID))
+			if (!global::AgentServer.RoomServer.RoomServerList.ContainsKey(account.RoomServerID))
 			{
 				GuildMatchProtocolTrace.Event(client.ConnectionId, "1469_MATCH_ACTION_REJECTED", 1469, bodyBytes,
 					"status=" + status + ";targetGuildMatchRoomId=" + guildMatchRoomId + ";reason=roomserver_not_connected");
