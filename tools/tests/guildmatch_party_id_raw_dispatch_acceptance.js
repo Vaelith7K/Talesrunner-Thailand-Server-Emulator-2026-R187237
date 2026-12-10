@@ -247,12 +247,12 @@ assert(raw295BoundsReport.includes('23 bytes remaining after the opcode') &&
   raw295BoundsReport.includes('password lengths 0, 1, 4, and 12') &&
   raw295BoundsReport.includes('one-byte-short frame rejects'),
   'Task89 records the corrected minimum Raw295 frame size and boundary arithmetic');
-assert(raw295TxReport.includes('logical 1567 -> raw 1968') &&
-  raw295TxReport.includes('logical 1409 -> raw 91') &&
+assert(raw295TxReport.includes('logical 1968 -> raw 1567') &&
+  raw295TxReport.includes('logical 91 -> raw 1409') &&
   roomEnterOkPacket.includes('eServer_ENTER_ROOM_DATA_RECV_BEGIN_ACK') &&
   roomEnterErrorPacket.includes('eServer_ENTER_ROOM_ACK') &&
-  roomServerOpcodes.includes('eServer_ENTER_ROOM_DATA_RECV_BEGIN_ACK = 1567') &&
-  roomServerOpcodes.includes('eServer_ENTER_ROOM_ACK = 1409') &&
+  roomServerOpcodes.includes('eServer_ENTER_ROOM_DATA_RECV_BEGIN_ACK = 1968') &&
+  roomServerOpcodes.includes('eServer_ENTER_ROOM_ACK = 91') &&
   txOpcodeTable.includes('new KeyValuePair<ushort, ushort>(91, 1409)') &&
   txOpcodeTable.includes('new KeyValuePair<ushort, ushort>(1968, 1567)') &&
   txResolver.includes('ushort raw = pair.Value;') &&
