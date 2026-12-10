@@ -257,3 +257,16 @@ The result path was reviewed from Execute_GameEnd through rank ordering, GenResu
 - A guild-level forfeit/no-opponent case is logged and does not call usp_guildMatchRecord. No forfeiture policy was invented.
 - Database procedure bodies and live RoomKind81 values are external to this source tree and remain part of the single consolidated environment check.
 - No Build, executable acceptance run, or live Client test was performed.
+
+
+## 17. Configuration cross-check: waiting-room TeamPlay default
+
+Cross-checked Task34's recorded RoomKind79 creation contract after the RoomKind81 admission/team hardening:
+
+- The established automatic waiting-room settings are explicitly IsTeamPlay=0, item mode 0, step-on disabled.
+- The status-1 pairing transition changes RoomKindID from 79 to 81 and sets reciprocal guild identities; it does not currently change IsTeamPlay.
+- Therefore the deterministic Team 1 / Team 2 assignment added in section 15 is deliberately conditional on IsTeamPlay==2 and must not be interpreted as proof that the current GuildMatch default uses conventional team-play mode.
+- For the documented default IsTeamPlay=0, GuildMatch outcome persistence is driven by the GuildNum/rank path in Execute_GameEnd and guildMatchRecord, not by GenResult's optional Team summary. GenResult writes its Team winner block only when IsTeamPlay is nonzero.
+- No automatic IsTeamPlay mutation was introduced. Changing the waiting-room setting or pairing transition without R187237 client evidence could alter the Client's GuildMatch room UI or result parser.
+
+This correction narrows the claim in sections 15–16: guild-identity admission and spectator-safe guild result selection are active safeguards; guild-to-Team mapping is a defensive compatibility path only for configurations that actually use IsTeamPlay=2. Confirm the live RoomKind81 IsTeamPlay value during the consolidated validation.
