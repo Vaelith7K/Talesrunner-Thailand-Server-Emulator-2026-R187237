@@ -200,7 +200,7 @@ assert((connection.match(/GuildMatchWaitingRoomCreatePending = false/g) || []).l
   connection.includes('lock (clientConnection.CurrentAccount.GuildMatchWaitingRoomLock)') &&
   handler.includes('bool waitingRoomPending = account != null && account.GuildMatchWaitingRoomCreatePending;') &&
   handler.includes('waitingRoomPending=') &&
-  handler.includes('roomCreationAlreadyPending'),
+  handler.includes('room_creation_already_pending'),
   'waiting-room pending guard is cleared on successful room entry and leave, and the JoinBtn1 ACK path blocks duplicate room creation');
 assert(roomCreateRaceReport.includes('separate actor path') &&
   roomCreateRaceReport.includes('UserEnterRoomOK') &&
