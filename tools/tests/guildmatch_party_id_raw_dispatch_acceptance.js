@@ -561,8 +561,8 @@ assert(read('RoomServer/RoomServer.Packet/GameRoomEvent.cs').includes('player.At
   'GuildMatch result recording excludes spectators and requires two valid opposing guild identities');
 
 assert(read('RoomServer/RoomServer.Structuring/Account.cs').includes('CurrentGuildMatchRoomId = 0;') &&
-  read('RoomServer/RoomServer.Structuring/Account.cs').includes('IsGuildMatching = false;'),
-  'RoomServer account-scoped GuildMatch identity and matching flag are cleared during room-leave reset');
+  !read('RoomServer/RoomServer.Structuring/Account.cs').includes('IsGuildMatching = false;'),
+  'RoomServer clears the waiting-room identity on leave but preserves the paired-match participation marker during Raw295 room transfer');
 
 assert(read('RoomServer/RoomServer.Packet/RoomServerHandle.cs').includes('room.RoomKindID != 79') &&
   read('RoomServer/RoomServer.Packet/RoomServerHandle.cs').includes('GuildMatch register rejected outside caller waiting room') &&
