@@ -208,21 +208,18 @@ namespace AgentServer.Packet
 			int roomId = account != null ? account.CurrentRoomId : 0;
 			// RoomServer room IDs are signed Int32 values and may be negative; only 0 means no room.
 			NormalRoom room = roomId != 0 ? Rooms.GetRoom(roomId) : null;
-			string reason = account == null || !account.InGame
-				? "account_not_in_room"
-				: room == null
-					? "room_mirror_missing"
-					: room.GuildMatchRoomID <= 0
-						? "guildmatch_room_id_missing"
-						: "request_value_semantics_and_ack_1991_binding_unverified";
+			// Task77: at least one direct sender is the Lobby_GuildJoinGuide UI path.
+			// A request can therefore arrive before this account has entered a RoomServer room.
+			// Room state is context-only diagnostics; it is not a Raw80 validity/ACK precondition.
 			int roomKind = room != null ? room.RoomKindID : 0;
 			int roomServerId = room != null ? room.RoomServerID : 0;
 			int guildMatchRoomId = room != null ? room.GuildMatchRoomID : 0;
-			Log.Warning("R187237 raw 80 request parsed requestValue={0} bodyBytes={1}; ACK withheld user={2} room={3} roomServer={4} roomKind={5} guildMatchRoom={6} reason={7}",
-				requestValue, bodyBytes, account != null ? account.UserNum : 0, roomId, roomServerId, roomKind, guildMatchRoomId, reason);
+			bool inGame = account != null && account.InGame;
+			Log.Warning("R187237 raw 80 request parsed requestValue={0} bodyBytes={1}; ACK withheld user={2} inGame={3} room={4} roomServer={5} roomKind={6} guildMatchRoom={7} reason=request_binding_unverified",
+				requestValue, bodyBytes, account != null ? account.UserNum : 0, inGame, roomId, roomServerId, roomKind, guildMatchRoomId);
 			GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "80_PARTY_ID_REQ_OBSERVED_ACK_WITHHELD", 80, bodyBytes,
-				"requestValue=" + requestValue + ";roomServer=" + roomServerId + ";roomKind=" + roomKind + ";guildMatchRoom=" + guildMatchRoomId +
-				";reason=" + reason + ";ackOpcode=1991;body=Int64_PartyID;server_value_source=my_partyinfo_candidate;request_binding=unverified");
+				"requestValue=" + requestValue + ";inGame=" + inGame + ";roomServer=" + roomServerId + ";roomKind=" + roomKind + ";guildMatchRoom=" + guildMatchRoomId +
+				";reason=request_binding_unverified;ackOpcode=1991;body=Int64_PartyID;server_value_source=my_partyinfo_candidate;request_binding=unverified");
 		}
 
 		public static void Handle_Protocol(ClientConnection client, byte[] packet)
