@@ -89,3 +89,14 @@ This avoids falsely classifying a potentially valid raw-80 variant as malformed 
 ## Validation
 
 Static disassembly and caller inspection only. No live Client test, C# build, Node test execution, or GitHub Actions success is claimed.
+
+
+## 6. Caller-context classification update
+
+Caller inspection narrows the three constructions:
+
+- The caller of `0x1406B4890` is inside function `0x1411A6140–0x1411A66E9`, which references diagnostics `FAILED_BUY_FARM_POINT_CREATE_FARM` and `FAILED_BUY_FARM_POINT`. The constructor writes `FARM_REQ` (1192) before raw 80 in the same submitted buffer. This is a Farm Point context, not proof of GuildMatch GetPartyID.
+- The caller of `0x1406C1600` is inside `0x1411B1F70–0x1411B21E4`; its diagnostic string is `CTRMyroomDlg::close`. It sends the UInt16-length-prefixed string body. This is a Myroom dialog close context, not proof of GuildMatch GetPartyID.
+- `0x14141B4D0` includes `MSG_ENTER_GUILD_FARM_NEED_CONDITION` and `MSG_NOT_USE_CHARACTER_ROOMKIND`, narrowing it to a Guild Farm entry path.
+
+Therefore none of these three paths is positively identified as the GuildMatch GetPartyID request. The first is a compound Farm request, the second is a Myroom close operation, and the third is Guild Farm entry. Keep the Server raw-80 boundary opaque; the actual GuildMatch-specific sender remains unidentified.
