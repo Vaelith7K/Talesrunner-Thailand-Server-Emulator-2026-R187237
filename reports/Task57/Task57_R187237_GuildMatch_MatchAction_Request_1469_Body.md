@@ -121,3 +121,27 @@ No RoomServer serializer, database schema, party model, or room state transition
 This finding is based on direct disassembly of the attached client binary, the sender's register/field-width writes, the RoomKind 79 caller, and the PartyID diagnostic string. It is not a live Client test.
 
 The source change and report were committed to the working branch. No C# build, Node test execution, GitHub Actions success, or live client acceptance is claimed.
+
+
+## 12. Server implementation update — validated PartyID resolution
+
+The later ACK1991 lifecycle work provides a constrained server-side identity source for GuildMatch rooms created by this AgentServer:
+
+- ACK1991 serializes the canonical PartyID as high DWORD 1 plus the reserved GuildMatchRoomID low DWORD.
+- MyPartyInfo uses the same high-DWORD/low-DWORD composition.
+- The AgentServer room mirror retains GuildMatchRoomID, RoomKindID, and RoomServerID.
+
+Raw 1469 is now routed to a dedicated R187237 handler. It does **not** reuse the legacy 2+4-byte client parser and does not blindly truncate an arbitrary Int64. The handler:
+
+1. Requires exactly 10 body bytes (Int16 status + Int64 PartyID).
+2. Accepts only the observed status range 0–3.
+3. Requires PartyID high DWORD 1 and a positive low DWORD that fits the server room-key range.
+4. Requires the caller to be in its own valid RoomKind79 mirror and to have a valid guild and RoomServer identity.
+5. Resolves the low DWORD to exactly one RoomKind79 mirror on the same RoomServer, and rejects self-targets and same-guild targets.
+6. Forwards the validated low-DWORD room key through the existing internal RM_ChooseGuildForMatch 2+4-byte contract. RoomServer retains its existing status==1 acceptance behavior and non-1 notification behavior.
+
+This mapping is deliberately bounded to PartyIDs that resolve to a currently mirrored waiting room on the caller's RoomServer. It does not assert that every client-supplied PartyID equals the caller's ACK1991 PartyID; selected TeamList entries may refer to a different GuildMatch room. Unknown, stale, cross-RoomServer, ambiguous, malformed, or non-canonical IDs remain rejected.
+
+The raw 1469 receive path no longer enters the generic unmapped-stage gate. The dedicated source-contract test now checks the exact body parser, canonical PartyID guard, unique same-RoomServer resolution, and internal forwarding boundary.
+
+**Validation boundary:** source inspection and JavaScript syntax validation only. No C# build, full acceptance execution, or live Client test is claimed.
