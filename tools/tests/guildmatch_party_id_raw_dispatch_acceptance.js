@@ -24,6 +24,7 @@ const raw80LobbyLifecycleReport = read('reports/Task77/Task77_R187237_Raw80_Lobb
 const partyIdSlotAuditReport = read('reports/Task78/Task78_R187237_NetworkManager_9450_FullUse_and_BillingError_Overlap.md');
 const lobbyRaw80LifecycleReport = read('reports/Task79/Task79_R187237_GuildMatch_Lobby_1642_ACK646_JoinBtn1_Raw80_Lifecycle.md');
 const roomCreateRaceReport = read('reports/Task80/Task80_R187237_Raw80_RoomCreation_Async_Race_and_Pending_State_Repair.md');
+const roomIdentityMirrorReport = read('reports/Task81/Task81_R187237_AgentServer_CurrentGuildMatchRoomId_Mirror_Synchronization.md');
 const crossUseReport = read('reports/Task64/Task64_R187237_PartyID_CrossUse_and_Raw80_Caller_Classification.md');
 const dualSourceReport = read('reports/Task65/Task65_R187237_PartyID_DualSource_Helper_and_Status_Dataflow.md');
 const statusBranchReport = read('reports/Task66/Task66_R187237_GuildMatch_Accept_Dialog_YesNo_Status_Branches.md');
@@ -181,6 +182,14 @@ assert(connection.includes('var roomMirror = Rooms.GetRoom(rsp.RoomID);') &&
   agentRoomServerHandle.includes('account.CurrentRoomId == iD && account.RoomServerID == roomServerID') &&
   agentRoomServerHandle.includes('account.CurrentGuildMatchRoomId = roomKindId == 79 ? guildMatchRoomID : 0;'),
   'AgentServer mirrors RoomKind79 GuildMatchRoomID onto the account regardless of whether UserEnterRoomOK or the room-list update arrives first');
+assert(roomIdentityMirrorReport.includes('two separate actor destinations') &&
+  roomIdentityMirrorReport.includes('CurrentGuildMatchRoomId') &&
+  roomIdentityMirrorReport.includes('RoomServerID matches') &&
+  roomIdentityMirrorReport.includes('UserLeaveRoomOK clears CurrentGuildMatchRoomId') &&
+  connection.includes('CurrentGuildMatchRoomId = roomMirror != null') &&
+  connection.includes('CurrentGuildMatchRoomId = 0;') &&
+  agentRoomServerHandle.includes('account.CurrentGuildMatchRoomId = roomKindId == 79 ? guildMatchRoomID : 0;'),
+  'Task81 keeps the AgentServer account GuildMatchRoomID mirror synchronized across either room-entry/room-list actor ordering and clears it on leave');
 assert(partyIdSlotAuditReport.includes('14 instruction references containing displacement') &&
   partyIdSlotAuditReport.includes('raw opcode is `700 + 2 = 702`') &&
   partyIdSlotAuditReport.includes('eServer_BILLING_ERROR_NOTIFY') &&
