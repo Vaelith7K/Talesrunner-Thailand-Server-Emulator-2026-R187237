@@ -269,8 +269,8 @@ assert(raw295Field2AuditReport.includes('field 2 is copied from caller stack slo
   raw295Field2AuditReport.includes('no reaching definition for this local slot within the current invocation') &&
   raw295Field2AuditReport.includes('r15d = 14') &&
   raw295Field2AuditReport.includes('r15d == 0x1E') &&
-  agentGameRoomHandle.includes('no reaching') &&
-  agentGameRoomHandle.includes('Do not treat this value as a Client-proven room-session ID'),
+  agentGameRoomHandle.includes('legacyRoomSessionCandidate = reader.ReadLEInt32();') &&
+  agentGameRoomHandle.includes('never use it as a room key'),
   'Task92 prevents Raw295 field 2 from being mistaken for a proven room-session ID');
 assert(raw295BoundsReport.includes('23 bytes remaining after the opcode') &&
   raw295BoundsReport.includes('password lengths 0, 1, 4, and 12') &&
@@ -454,7 +454,7 @@ assert(raw295IdentityCorrelationReport.includes('Client callback `0x141562410`')
   agentGameRoomHandle.includes('targetCandidates.Count == 1') &&
   agentGameRoomHandle.includes('sourceRoom.GuildMatchRoomID') &&
   agentGameRoomHandle.includes('targetRoom.RivalGuildMatchRoomID') &&
-  agentGameRoomHandle.includes('passwordPlaceholderNormalized') &&
+  agentGameRoomHandle.includes('targetPasswordPlaceholderNormalized') &&
   agentGameRoomHandle.includes('legacySessionMatchesTarget'),
   'Task96 paired identity evidence now drives a unique, fail-closed source-to-rival target resolution');
 
