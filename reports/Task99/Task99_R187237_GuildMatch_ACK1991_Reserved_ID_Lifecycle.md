@@ -67,3 +67,16 @@ This does not claim durable uniqueness across an AgentServer restart while RoomS
 - Updated static acceptance assertions for the reservation path and all pending-state cleanup routes.
 - The GitHub Actions runner has repeatedly failed to provision (runner_id=0, no steps); no build or test result is inferred from those runs.
 - No live Client test is claimed.
+
+
+## 10. Internal packet framing hardening
+
+A follow-up source review tightened the AgentServer→RoomServer reservation transfer:
+
+- `RM_SendPlayerInfo` now accepts the captured `reservedGuildMatchRoomID` as an explicit constructor argument. It no longer rereads the mutable Account field while serializing.
+- The normal MAKE_ROOM path snapshots the pending ID under `GuildMatchWaitingRoomLock`, then rechecks that the same reservation is still present while atomically setting `GuildMatchWaitingRoomCreatePending`.
+- The quick-join path passes zero explicitly; its supported room kinds are Park/Event kinds and do not use RoomKind79.
+- RoomServer requires exactly five bytes after the RoomKind79 map field: the four-byte reserved ID plus the one-byte sequence. Old/misaligned internal RoomKind79 packets are rejected before the ID is read.
+- An attempted RoomKind79 MAKE_ROOM while the account is already in a room now returns the normal create-failure ACK when a pending reservation exists, allowing AgentServer's existing failure callback to clear the reservation.
+
+This makes the internal packet's extra field explicit at the constructor and parser boundaries. It does not change the Client-facing MAKE_ROOM body.
