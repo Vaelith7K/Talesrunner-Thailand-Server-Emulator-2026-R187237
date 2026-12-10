@@ -10,6 +10,7 @@ const rooms = read('RoomServer/RoomServer.Structuring/Rooms.cs');
 const create = read('AgentServer/AgentServer.Packet/GameRoomHandle.cs');
 const table = read('AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs');
 const connection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
+const guildMatchHandler = read('AgentServer/AgentServer.Packet/GuildMatchR187237Handle.cs');
 
 function assert(condition, message) {
   if (!condition) {
@@ -47,5 +48,16 @@ assert(!kind79.includes('Rooms.GetRoomForGuild(User.CurrentGuildMatchRoomId)') |
 assert(rooms.includes('public static int GuildMatchRoomID = 1;'),
   'GuildMatch room ID sequence retains its existing initial value');
 
+assert(create.includes('lock (currentAccount.GuildMatchWaitingRoomLock)') &&
+  create.includes('currentAccount.GuildMatchWaitingRoomCreatePending = true;') &&
+  create.includes('reason=create_already_pending'),
+  'RoomKind79 pending guard is set only on Client MAKE_ROOM_REQ and suppresses duplicate in-flight creation');
+assert(connection.includes('Opcodes.eServer_MAKE_ROOM_FAILED_ACK') &&
+  connection.includes('CurrentAccount.GuildMatchWaitingRoomCreatePending = false;') &&
+  connection.includes('UserEnterRoomOK') && connection.includes('UserLeaveRoomOK'),
+  'RoomKind79 pending state is cleared on failure, successful entry, and leave');
+assert(!guildMatchHandler.includes('TryCreateWaitingRoom') &&
+  guildMatchHandler.includes('1642_INFO_ACK_ONLY'),
+  'GET_GUILD_INFO does not create a room before the Client sends MAKE_ROOM_REQ');
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: independent GuildMatch waiting-room creation checks');
