@@ -52,14 +52,14 @@ Not established:
 
 - A universal meaning for Status 2 outside this dialog.
 - The exact server-side state transition associated with each packet.
-- The meaning of Status 0.
+- The backend transition associated with Status 0 (Task67 identifies its ApplyBtn/TeamList UI path).
 - Whether the caller-supplied PartyID and manager-held PartyID are equal.
 
 The safest interpretation is to name these as **Yes-path Status 1** and **No-path Status 2** in the protocol model, rather than globally renaming the numeric statuses to ACCEPT/REJECT.
 
 ## 4. Server decision
 
-Do not enable raw 1469 yet. The body is confirmed as Int16 Status + Int64 caller-supplied PartyID for this helper, but the Server still needs to model the selected Party and manager Party as distinct ID sources and implement the matching state transitions. Status 0 remains unresolved.
+Do not enable raw 1469 yet. The body is confirmed as Int16 Status + Int64 caller-supplied PartyID for this helper, but the Server still needs to model the selected Party and manager Party as distinct ID sources and implement the matching state transitions. Status 0's UI path is identified by Task67 as ApplyBtn/TeamList; its backend transition remains unresolved.
 
 ## Validation
 
