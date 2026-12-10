@@ -371,6 +371,14 @@ namespace AgentServer.Packet
 				: null;
 			NormalRoom room = Rooms.GetRoom(roomsession);
 			bool partyRoomMatchesSession = room != null && ReferenceEquals(room, partyRoom);
+			// Task96: correlate the PartyID-derived room with the sender's current room state.
+			// This distinguishes a source-lobby PartyID from a selected destination-room PartyID.
+			bool partyIdMatchesAccountGuildMatchRoom = partyIdHigh == 1 &&
+				partyIdLow == unchecked((uint)currentAccount.CurrentGuildMatchRoomId);
+			bool partyRoomIsAccountCurrentRoom = partyRoom != null &&
+				partyRoom.ID == currentAccount.CurrentRoomId;
+			bool sessionRoomIsAccountCurrentRoom = room != null &&
+				room.ID == currentAccount.CurrentRoomId;
 			bool guildMatchPasswordWouldReject = room != null && room.RoomKindID == 79 &&
 				currentAccount.Attribute == 0 && room.Password != pw;
 			GuildMatchProtocolTrace.Event(Client.ConnectionId, "295_RESOLUTION_DIAGNOSTIC", 295,
@@ -381,8 +389,14 @@ namespace AgentServer.Packet
 				";partyIdHigh=" + partyIdHigh +
 				";partyIdLow=" + partyIdLow +
 				";accountGuildMatchRoom=" + currentAccount.CurrentGuildMatchRoomId +
+				";accountCurrentRoom=" + currentAccount.CurrentRoomId +
+				";accountRoomServer=" + currentAccount.RoomServerID +
+				";partyIdMatchesAccountGuildMatchRoom=" + partyIdMatchesAccountGuildMatchRoom +
 				";sessionRoomFound=" + (room != null) +
 				";partyRoomFound=" + (partyRoom != null) +
+				";partyRoomId=" + (partyRoom != null ? partyRoom.ID : 0) +
+				";partyRoomIsAccountCurrentRoom=" + partyRoomIsAccountCurrentRoom +
+				";sessionRoomIsAccountCurrentRoom=" + sessionRoomIsAccountCurrentRoom +
 				";partyRoomSessionSame=" + partyRoomMatchesSession +
 				";sessionRoomKind=" + (room != null ? room.RoomKindID : 0) +
 				";sessionRoomHasPassword=" + (room != null && room.HasPassword) +
