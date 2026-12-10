@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using AgentServer.Structuring;
+using AgentServer.Network.Connections;
 using LocalCommons.Network;
 
 namespace AgentServer.Packet.RoomServer
@@ -66,6 +67,15 @@ namespace AgentServer.Packet.RoomServer
 				FarmIndex = farmIndex
 			};
 			Rooms.AddOrUpdateRoom(normalRoom.ID, normalRoom);
+			// Keep the AgentServer account's GuildMatch room identity synchronized whether
+			// UserEnterRoomOK or this room-list mirror update reaches its actor first.
+			foreach (Account account in ClientConnection.CurrentAccounts.Values)
+			{
+				if (account.CurrentRoomId == iD && account.RoomServerID == roomServerID)
+				{
+					account.CurrentGuildMatchRoomId = roomKindId == 79 ? guildMatchRoomID : 0;
+				}
+			}
 		}
 
 		public static void GamerRoom_PlayingUpdate(PacketReader reader)
