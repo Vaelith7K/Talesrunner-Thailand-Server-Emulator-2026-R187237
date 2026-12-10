@@ -199,7 +199,7 @@ assert(roomIdentityMirrorReport.includes('two separate actor destinations') &&
 assert(ack1991MakeRoomReport.includes('0x141866F10') &&
   ack1991MakeRoomReport.includes('0x141867AD0') &&
   ack1991MakeRoomReport.includes('eServer_MAKE_ROOM_REQ') &&
-  ack1991MakeRoomReport.includes('removed the TryCreateWaitingRoom side effect') &&
+  ack1991MakeRoomReport.includes('Removed the TryCreateWaitingRoom side effect') &&
   !handler.includes('TryCreateWaitingRoom') &&
   handler.includes('1642_INFO_ACK_ONLY') &&
   handler.includes('roomCreation=deferred_to_client_make_room_req_after_ack1991'),
