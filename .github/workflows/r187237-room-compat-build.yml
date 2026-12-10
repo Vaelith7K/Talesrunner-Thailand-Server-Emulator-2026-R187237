@@ -67,7 +67,7 @@ jobs:
         uses: microsoft/setup-msbuild@v2
 
       - name: Build RoomServer
-        run: msbuild RoomServer\\RoomServer.csproj /t:Build /p:Configuration=Release /p:Platform=AnyCPU /m /verbosity:minimal
+        run: msbuild RoomServer\RoomServer.csproj /t:Build /p:Configuration=Release /p:Platform=AnyCPU /m /verbosity:minimal
 
       - name: Build AgentServer
-        run: msbuild AgentServer\\AgentServer.csproj /t:Build /p:Configuration=Release /p:Platform=AnyCPU /m /verbosity:minimal
+        run: msbuild AgentServer\AgentServer.csproj /t:Build /p:Configuration=Release /p:Platform=AnyCPU /m /verbosity:minimal
