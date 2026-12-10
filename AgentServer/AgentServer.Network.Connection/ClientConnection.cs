@@ -145,6 +145,10 @@ namespace AgentServer.Network.Connections
 				clientConnection.CurrentAccount.InGame = true;
 				clientConnection.CurrentAccount.RoomPos = rsp.Pos;
 				clientConnection.CurrentAccount.RoomServerID = rsp.RoomServerID;
+				// A new room entry invalidates any previously remembered GuildMatch source.
+				// The matching RoomKind79 mirror below (or its later mirror update) rebinds it.
+				clientConnection.CurrentAccount.LastGuildMatchRoomId = 0;
+				clientConnection.CurrentAccount.LastGuildMatchRoomServerID = 0;
 				var roomMirror = Rooms.GetRoom(rsp.RoomID);
 				clientConnection.CurrentAccount.CurrentGuildMatchRoomId =
 					roomMirror != null && roomMirror.RoomServerID == rsp.RoomServerID && roomMirror.RoomKindID == 79
