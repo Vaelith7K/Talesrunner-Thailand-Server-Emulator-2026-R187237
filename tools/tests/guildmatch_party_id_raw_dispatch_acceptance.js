@@ -12,6 +12,7 @@ const project = read('AgentServer/AgentServer.csproj');
 const csv = read('csv/trgame_unpacked_opcode.csv');
 const parserReport = read('reports/Task58/Task58_R187237_GuildMatch_GetPartyID_ACK_Int64_Client_Parser.md');
 const lifecycleReport = read('reports/Task59/Task59_R187237_GuildMatch_PartyID_Lifecycle_and_Status_Inventory.md');
+const callbackReport = read('reports/Task61/Task61_R187237_GetPartyID_ACK_Success_Callback.md');
 const roomServerRoom = read('RoomServer/RoomServer.Structuring/NormalRoom.cs');
 const roomServerRooms = read('RoomServer/RoomServer.Structuring/Rooms.cs');
 const agentRoomServerHandle = read('AgentServer/AgentServer.Packet.RoomServer/RoomServerHandle.cs');
@@ -71,6 +72,11 @@ assert(parserReport.includes('0x1407240B0') &&
   parserReport.includes('Int64 PartyID') &&
   parserReport.includes('manager + `0x9450`'),
   'Task58 records the client ACK parser and the shared 64-bit PartyID state field');
+assert(callbackReport.includes('0x141523A70') &&
+  callbackReport.includes('0x141523BC0') &&
+  callbackReport.includes('onRecvGuildMatchGetPartyIDFailed') &&
+  callbackReport.includes('positive'),
+  'Task61 records the ACK success callback, adjacent failure callback, and positive Int64 validation');
 assert(!project.includes('GuildMatchGetPartyIdAck.cs'),
   'unverified ACK serializer is not compiled into AgentServer');
 
