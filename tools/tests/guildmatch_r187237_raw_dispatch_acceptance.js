@@ -76,7 +76,7 @@ assert(stageHandler.includes('GetBodyLength(packet)') &&
   !stageHandler.includes('GetBodyHex(packet)') &&
   !stageHandler.includes('BitConverter.ToString'),
   'stage milestone handler records only body length and never reads/logs packet contents');
-assert(trace.includes('rawOpcode != 1642 && rawOpcode != 1306 && rawOpcode != 1348 && rawOpcode != 1459 && rawOpcode != 1469 && rawOpcode != 295'),
+assert(trace.includes('rawOpcode != 1642 && rawOpcode != 1306 && rawOpcode != 1266 && rawOpcode != 1348 && rawOpcode != 1459 && rawOpcode != 1469 && rawOpcode != 295'),
   'validated Match Action milestones remain accepted by the metadata-only event trace allowlist');
 assert(handler.includes('GetProtocolModeValue') && handler.includes('ulong value = 0;') &&
   handler.includes('value |= (ulong)packet[2 + i] << (8 * i)') &&
