@@ -38,8 +38,8 @@ The Client also sends packed outer 1885 / inner 1266 for nonzero Match Action st
 
 - Exact 10-byte body and status 1–3.
 - Canonical PartyID high DWORD 1 and positive low DWORD.
-- Low DWORD must match both the current RoomKind79 room mirror and Account.CurrentGuildMatchRoomId.
-- Current room and account must belong to the same RoomServer.
+- Low DWORD must match the current RoomKind79 room mirror, whose guild must match the account.
+- The current room mirror and account must belong to the same RoomServer. The room mirror is authoritative; the asynchronously updated account-side GuildMatch ID is not an extra gate.
 
 The inner request is forwarded unchanged only after those checks pass. This prevents RoomServer's legacy Int32 read from receiving an arbitrary or stale qword. Status 0 does not use this inner request path.
 
