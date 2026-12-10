@@ -17,6 +17,7 @@ const raw80Report = read('reports/Task62/Task62_R187237_Raw80_GetPartyID_Request
 const myPartyIdReport = read('reports/Task63/Task63_R187237_MyPartyInfo_Int64_ID_MapKey.md');
 const crossUseReport = read('reports/Task64/Task64_R187237_PartyID_CrossUse_and_Raw80_Caller_Classification.md');
 const dualSourceReport = read('reports/Task65/Task65_R187237_PartyID_DualSource_Helper_and_Status_Dataflow.md');
+const statusBranchReport = read('reports/Task66/Task66_R187237_GuildMatch_Accept_Dialog_YesNo_Status_Branches.md');
 const roomServerRoom = read('RoomServer/RoomServer.Structuring/NormalRoom.cs');
 const roomServerRooms = read('RoomServer/RoomServer.Structuring/Rooms.cs');
 const agentRoomServerHandle = read('AgentServer/AgentServer.Packet.RoomServer/RoomServerHandle.cs');
@@ -59,8 +60,15 @@ assert(dualSourceReport.includes('Network Manager `+0x9450`') &&
   dualSourceReport.includes('caller-supplied `r8`') &&
   dualSourceReport.includes('Total body length: **10 bytes**') &&
   dualSourceReport.includes('0x14102183F') &&
-  dualSourceReport.includes('Status 0, 1, and 2 still lack definitive business semantics'),
+  dualSourceReport.includes('Status 0 remains unresolved') &&
+  dualSourceReport.includes('Yes-path Status 1') === false,
   'Task65 records raw-1469 Int16+Int64 body and separate manager/caller PartyID sources');
+assert(statusBranchReport.includes('literal `"Yes"`') &&
+  statusBranchReport.includes('literal `"No"`') &&
+  statusBranchReport.includes('Status 1 at `0x141021451`') &&
+  statusBranchReport.includes('Status 2') &&
+  statusBranchReport.includes('Status 0'),
+  'Task66 records the Accept dialog Yes/No branch evidence while preserving unresolved Status 0');
 assert(handler.includes('int bodyBytes = GetBodyLength(packet);') &&
   handler.includes('if (bodyBytes < 0)') &&
   handler.includes('requestBody=opaque;') &&
