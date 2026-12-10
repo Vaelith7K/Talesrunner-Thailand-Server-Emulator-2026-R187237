@@ -352,3 +352,20 @@ The handler now:
 - leaves the room-list wire serializer and page layout unchanged.
 
 This matches the intended GuildMatch browser behavior: rival waiting rooms are visible as candidates, but membership is enforced separately by RoomKind79 EnterRoomCheck. Added a source assertion for the canonical GuildNum filter.
+
+
+## 25. GuildMatch RX/TX opcode boundary cross-check
+
+Cross-checked the packet classes exercised by the waiting-room, pairing, and result paths against the active R187237 opcode tables:
+
+- Room-inner RegistMatch request/ACK: client wire 1348 → legacy 996; legacy ACK 1613 → client wire 300.
+- Room-inner UnregistMatch request/ACK: client wire 1703 → legacy 1673; legacy ACK 1186 → client wire 1744.
+- Room-inner MatchAction request/ACK/notify: client wire 1266 → legacy 109; legacy ACK 275 → client wire 1688; legacy notify 190 → client wire 848.
+- Room-inner MyPartyInfo ACK: legacy 323 → client wire 669.
+- Room-inner change-room-kind notify: legacy 1564 → client wire 186.
+- Outer search/retry path: raw 1459 → logical 1216; logical retry 1232 → raw 411.
+- Separate outer observer-reservation response: logical 620 → raw 1150; raw 97 → logical 1733 is not part of the 1459 route.
+- Outer rival action notify and MyPartyInfo ACK: logical 1208 → raw 1511; logical 952 → raw 1233.
+- Raw 80 / ACK1991 and Raw295 continue to use their separately guarded raw-boundary routes; they are not routed through an unapproved legacy mapping.
+
+No additional opcode changes were necessary in this pass. The source-level packet classes inspected resolve to existing R187237 mappings; the active acceptance scripts include the exact mappings for the principal room-inner and outer-game paths. No Build or live packet validation was performed.
