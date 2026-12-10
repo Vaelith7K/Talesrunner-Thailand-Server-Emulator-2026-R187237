@@ -623,5 +623,11 @@ assert(roomServerRoom.includes('if (RoomKindID == 81 && Client.Attribute != 3)')
   roomServerRoom.includes('Client.IsGuildMatching = true;'),
   'non-GM members entering or re-entering a valid paired RoomKind81 room regain the GuildMatch participation marker');
 
+assert(roomGuildMatchHandle.includes('private static bool CanHostPairedGuildMatch(NormalRoom room)') &&
+  roomGuildMatchHandle.includes('room.MaxPlayersCount >= partySize * 2') &&
+  roomGuildMatchHandle.includes('room.SlotCount >= partySize') &&
+  roomGuildMatchHandle.includes('if (!CanHostPairedGuildMatch(roomForGuild))'),
+  'status-1 pairing is rejected unless the target RoomKind79 instance has capacity for the full rival party and total paired-room population');
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 GuildMatch Raw80 and Raw295 compatibility checks');
