@@ -49,10 +49,17 @@ namespace AgentServer.Packet
 			if (num3 == 79)
 			{
 				GuildMatchProtocolTrace.Event(Client.ConnectionId, "448_GUILDMATCH_MAKE_ROOM_REACHED", 448, reader.Size - 3,
-					"roomKind=79;map=" + num + ";team=" + isTeamPlay + ";itemType=" + itemType + ";passwordWillBeCleared=true");
+					"roomKind=79;map=" + num + ";team=" + isTeamPlay + ";itemType=" + itemType + ";reservedGuildMatchRoomId=" + currentAccount.PendingGuildMatchRoomID + ";passwordWillBeCleared=true");
 			}
 			if (num3 == 79)
 			{
+				if (currentAccount.PendingGuildMatchRoomID <= 0)
+				{
+					Client.SendAsync(new GameRoom_CreateRoomError(9, last));
+					Log.Warning("GuildMatch MAKE_ROOM rejected without ACK1991 reservation userNum={0}", currentAccount.UserNum);
+					GuildMatchProtocolTrace.Event(Client.ConnectionId, "448_GUILDMATCH_CREATE_REJECTED", 448, reader.Size - 3, "reason=partyid_reservation_missing");
+					return;
+				}
 				if (currentAccount.GuildNum <= 0 || currentAccount.GuildInfo == null ||
 					currentAccount.GuildInfo.guildNum != currentAccount.GuildNum ||
 					string.IsNullOrWhiteSpace(currentAccount.GuildInfo.guildName))
@@ -150,6 +157,7 @@ namespace AgentServer.Packet
 					{
 						currentAccount.GuildMatchWaitingRoomCreatePending = false;
 					}
+					currentAccount.PendingGuildMatchRoomID = 0;
 				}
 				Client.SendAsync(new GameRoom_CreateRoomError(9, last));
 				Log.Error(ex, "MAKE_ROOM RoomServer forward failed userNum={0} roomKind={1}", currentAccount.UserNum, num3);
