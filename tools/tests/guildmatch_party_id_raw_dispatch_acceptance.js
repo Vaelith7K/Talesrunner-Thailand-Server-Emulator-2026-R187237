@@ -72,6 +72,8 @@ const guildPartyInfoPacket = read('RoomServer/RoomServer.Packet.Send/GameRoom_Gu
 const guildPartyInfoBody = read('RoomServer/RoomServer.Packet.Send/GameRoom_UpdateGuildMatchRoomI.cs');
 const roomOpcodes = read('RoomServer/RoomServer.Structuring.Opcode/RoomOpcodes.cs');
 
+const leavePreserveIndex = connection.indexOf('LastGuildMatchRoomId = clientConnection.CurrentAccount.CurrentGuildMatchRoomId;');
+const leaveClearIndex = connection.indexOf('clientConnection.CurrentAccount.CurrentGuildMatchRoomId = 0;');
 function assert(condition, message) {
   if (!condition) {
     console.error('FAIL: ' + message);
@@ -393,6 +395,11 @@ assert(roomPacketWriter.includes('public void WriteAnsiFixed_intSize(string valu
   roomPacketWriter.includes('short num = (short)TRAnsi.Encoding.GetBytes(value).Length;') &&
   roomPacketWriter.includes('Write(num);'),
   'room-list guild-name length prefix is a 2-byte short, matching the AgentServer parser');
+assert(leavePreserveIndex >= 0 && leaveClearIndex > leavePreserveIndex &&
+  connection.includes('clientConnection.CurrentAccount.RoomServerID = 0;') &&
+  agentAccount.includes('public int LastGuildMatchRoomServerID { get; set; }'),
+  'UserLeaveRoomOK preserves source GuildMatch identity before clearing current room state');
+
 assert(roomListAck.includes('if (room.RoomKindID == 79 || room.RoomKindID == 81)') &&
   roomListAck.includes('ns.WriteAnsiFixed_intSize(room.GuildInfo.guildName);') &&
   roomListAck.includes('ns.Write(room.GuildMatchRoomID);') &&
