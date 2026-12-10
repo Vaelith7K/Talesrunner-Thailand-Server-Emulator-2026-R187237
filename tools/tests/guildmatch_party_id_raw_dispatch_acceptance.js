@@ -1,6 +1,6 @@
 'use strict';
 
-// Fail-closed acceptance checks for R187237 raw 80.
+// Acceptance checks for fail-closed Raw80 handling and PartyID-based Raw295 paired-room entry.
 // Task73/74 prove the standalone GuildMatch Raw80 Int32 body and separate condition lookup; ACK1991 lifecycle remains gated.
 const fs = require('fs');
 const path = require('path');
@@ -460,4 +460,4 @@ assert(raw295IdentityCorrelationReport.includes('Client callback `0x141562410`')
 
 
 if (process.exitCode) process.exit(process.exitCode);
-console.log('PASS: R187237 GuildMatch raw 80 fail-closed checks');
+console.log('PASS: R187237 GuildMatch Raw80 and Raw295 compatibility checks');
