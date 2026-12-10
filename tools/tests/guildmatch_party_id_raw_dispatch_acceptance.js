@@ -575,5 +575,11 @@ assert(read('RoomServer/RoomServer.Packet/GuildMatchHandle.cs').includes('privat
   read('RoomServer/RoomServer.Packet/GuildMatchHandle.cs').includes('if (!IsWaitingRoomMember(value, room))'),
   'search, cancel, and pairing requests are bound to an authenticated member of the caller guild waiting room');
 
+assert(roomGuildMatchHandle.indexOf('roomForGuild.RivalGuildMatchRoomID = room.GuildMatchRoomID;') <
+  roomGuildMatchHandle.indexOf('roomForGuild.RoomKindID = 81;') &&
+  roomGuildMatchHandle.indexOf('roomForGuild.RivalGuildNum = room.GuildInfo.guildNum;') <
+  roomGuildMatchHandle.indexOf('roomForGuild.RoomKindID = 81;'),
+  'paired RoomKind81 state is published only after reciprocal source PartyID and guild identity are populated');
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 GuildMatch Raw80 and Raw295 compatibility checks');
