@@ -149,6 +149,9 @@ assert(raw80LobbyLifecycleReport.includes('lobby\\\\Lobby_GuildJoinGuide.gui') &
   !handler.includes('room_mirror_missing'),
   'Task77 confirms a Lobby GuildJoinGuide Raw80 sender and keeps room state diagnostic-only, not a request gate');
 assert(partyIdSlotAuditReport.includes('14 instruction references containing displacement') &&
+  partyIdSlotAuditReport.includes('702 + 2 = 702') === false &&
+  partyIdSlotAuditReport.includes('raw opcode is `700 + 2 = 702`') &&
+  partyIdSlotAuditReport.includes('eServer_BILLING_ERROR_NOTIFY') &&
   partyIdSlotAuditReport.includes('CTRNetEventHandler::onRecvBillingError') &&
   partyIdSlotAuditReport.includes('0x14065EAB4') &&
   partyIdSlotAuditReport.includes('0x14065EABB') &&
@@ -156,7 +159,7 @@ assert(partyIdSlotAuditReport.includes('14 instruction references containing dis
   partyIdSlotAuditReport.includes('No ACK1991 value is approved') &&
   handler.includes('80_PARTY_ID_REQ_OBSERVED_ACK_WITHHELD') &&
   !handler.includes('SendAsyncRaw(new GuildMatchGetPartyIdAck'),
-  'Task78 records the BillingError byte-overwrite path and keeps ACK1991 fail-closed pending PartyID slot lifecycle proof');
+  'Task78 identifies raw 702 BillingError overwriting the low bytes of the PartyID slot and keeps ACK1991 fail-closed');
 assert(handler.includes('80_PARTY_ID_REQ_OBSERVED_ACK_WITHHELD') &&
   handler.includes('requestValue=') &&
   handler.includes('body=Int64_PartyID') &&
