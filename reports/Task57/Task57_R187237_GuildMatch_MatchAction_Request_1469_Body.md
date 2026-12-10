@@ -19,7 +19,7 @@ The client writes exactly **10 body bytes** before the frame's trailing sequence
 
 The 64-bit value is explicitly labelled `PartyID` at the relevant caller's diagnostic string (`CANCEL : PartyID[%ld]`). This establishes the field's client-side identity label, but it does not yet prove how PartyID maps to the server's `GuildMatchRoomID`, room ID, party object, or any database key.
 
-**Safety decision:** raw 1469 remains fail-closed. Do not route it to `GuildMatchHandle.Handle_ChooseGuildForMatch`, which currently reads Int16 + Int32.
+**Safety decision at the time of Task57:** raw 1469 remained fail-closed because the PartyID-to-server-entity mapping had not yet been implemented. Section 12 records the later constrained resolver; the legacy client parser is still not used.
 
 ## 1. Binary identity and address conversion
 
@@ -101,20 +101,15 @@ No such truncation or semantic alias is accepted.
 
 Updated `AgentServer/AgentServer.Packet/GuildMatchR187237Handle.cs`:
 
-- The raw 1469 gate remains in `Handle_UnmappedStageRequest`.
-- Its source comment now records the verified Int16 + Int64 PartyID body and explicitly states why the legacy Int32 mapping is not approved.
-- The warning and protocol trace now report the recovered body shape and the remaining PartyID-to-server-entity mapping blocker.
-- No request body is logged, and no raw 1469 handler or opcode mapping was enabled.
+- At the time of Task57, raw 1469 remained in `Handle_UnmappedStageRequest`.
+- Its source comment recorded the verified Int16 + Int64 PartyID body and prohibited blind legacy Int32 parsing.
+- Section 12 supersedes that temporary gate with an exact-width parser and validated PartyID-to-room resolution.
 
 No RoomServer serializer, database schema, party model, or room state transition was changed.
 
-## 7. Remaining work before enabling 1469
+## 7. Remaining work identified at the time of Task57
 
-1. Trace where the 64-bit PartyID at `[rbx+0x30]` is created, assigned, and consumed in the client.
-2. Determine whether it identifies a GuildMatch party, a party record, or another client-side object; do not assume it is a room ID.
-3. Recover the status enum meanings for all reachable caller values (the identified GuildMatch callsite passes 3).
-4. Inspect the server's GuildMatch party/room creation model and decide whether an explicit 64-bit PartyID model or lookup is required.
-5. Only after that, implement a dedicated R187237 parser/handler and a verified mapping to the RoomServer state transition.
+The original open questions were subsequently narrowed by Tasks59, 65–68, and the ACK1991 reservation lifecycle. Section 12 documents the resulting bounded implementation. Runtime validation remains outstanding.
 
 ## 8. Validation boundary
 
