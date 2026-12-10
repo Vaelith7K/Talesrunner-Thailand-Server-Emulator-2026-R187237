@@ -85,7 +85,8 @@ namespace RoomServer.Packet
 		public static void Handle_ChooseGuildForMatch(PacketReader reader, byte last)
 		{
 			lock (GuildMatchPairingLock)
-			{				int key = reader.ReadLEInt32();
+			{
+				int key = reader.ReadLEInt32();
 				reader.ReadLEInt32();
 				if (!AgentServer.CurrentAccounts.TryGetValue(key, out var value))
 				{
@@ -153,6 +154,7 @@ namespace RoomServer.Packet
 				}
 			}
 		}
+
 		private static bool CanSerializeGuildMatchRoom(NormalRoom room)
 		{
 			if (room == null || room.GuildInfo == null || string.IsNullOrEmpty(room.Name) ||
