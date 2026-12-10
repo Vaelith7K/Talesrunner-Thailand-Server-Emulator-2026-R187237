@@ -136,3 +136,20 @@ Still outstanding:
 ## 8. Validation boundary
 
 This report is based on direct PE inspection and bounded x64 disassembly of the dispatcher, parser, shared body reader, and consumer. It is not a live Client test and is not a Windows Server Build result.
+
+
+## 9. Additional distinction — inner Match Action request wire 1266
+
+The client sender for room-inner request wire 1266 was also inspected to avoid conflating it with outer request wire 1469.
+
+- Sender helper VA: `0x14068F2D0`
+- It writes outer packed-room wire opcode `1885`
+- It writes inner wire opcode `1266`
+- It writes a 16-bit status value
+- It writes one 64-bit value from its `r8` argument
+
+Callsite VA `0x141099090` invokes this helper with status `3` and the 64-bit value loaded from `[rbx+0x30]`.
+
+The current RoomServer handler `Handle_ProcessInviteForGuildMatch` reads the Int16 status and then reads only the low Int32 before looking up a GuildMatch room. The high Int32 of the client-written 64-bit value is not semantically identified by the current evidence. It is not safe to assume it is padding or zero.
+
+This does **not** establish the body of outer request wire 1469. That request remains a separate fail-closed gate. No change was made to the 1266 handler because the meaning of the upper 32 bits has not been established.
