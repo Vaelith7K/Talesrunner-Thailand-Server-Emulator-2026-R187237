@@ -1073,6 +1073,10 @@ namespace RoomServer.Structuring
 						Client.CurrentGuildMatchRoomId = GuildMatchRoomID;
 					}
 					bool num = GameMode == 3;
+					if (RoomKindID == 81 && Client.Attribute != 3)
+					{
+						Client.IsGuildMatching = true;
+					}
 					if (IsTeamPlay == 2)
 					{
 						if (!isCompetitionEventMode())
