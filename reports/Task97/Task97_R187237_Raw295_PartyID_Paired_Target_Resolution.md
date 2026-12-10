@@ -57,7 +57,7 @@ After a room is paired and changed to RoomKind81, RoomServer immediately sends a
 
 ### 2. Resolve Raw295 using PartyID
 
-Updated `AgentServer.GameRoomHandle.Handle_EnterRoomForGuild`:
+Updated `AgentServer.GameRoomHandle.Handle_EnterRoomForGuild` (further hardened by Task98):
 
 - Keeps the Raw295 frame and password-length bounds checks.
 - Names field 1 `partyInfoState`; it is no longer mislabeled as GuildMatchRoomID.
@@ -66,7 +66,7 @@ Updated `AgentServer.GameRoomHandle.Handle_EnterRoomForGuild`:
 - Validates PartyID high DWORD == 1 and nonzero low DWORD.
 - Uses the source RoomKind79 mirror when it is still present, matching PartyID low DWORD and the account's GuildNum.
 - Resolves the target from RoomKind81 + RivalGuildMatchRoomID + RivalGuildNum. The target must match the account's GuildNum as RivalGuildNum and have a different target GuildNum.
-- If exactly one source mirror exists, the target must be on the same RoomServer. The source mirror is optional because RoomServer's generic EnterRoomCheck rejects users who are still in a room, and LeaveRoom removes the source room when its final member leaves. If the source mirror is missing or ambiguous, the target must be unique across all mirrored RoomServers and its RivalGuildNum must match the account; ambiguous target candidates fail closed.
+- If exactly one source mirror exists, the target must be on the same RoomServer. The source mirror may be removed after its final member leaves. Task98 adds an account-scoped remembered source RoomServer ID before UserLeaveRoomOK clears the current-room fields; Raw295 must match that remembered ID and route only within that RoomServer. If the source mirror is missing, the remembered identity still binds the target; if the source mirror is present, it is checked for consistency.
 - Routes the standard `RM_PlayerEnterRoom` to the resolved RoomKind81 target, not the untrusted field-2 lookup.
 - Fails closed with the existing room-entry error if no unique target can be resolved. A missing or ambiguous source mirror removes the same-Server constraint and requires a globally unique target.
 
@@ -87,15 +87,15 @@ All other password values and all other room kinds retain their existing behavio
 - No fallback to the uninitialized Raw295 field 2.
 - No use of field 3 as RoomKindID.
 - No global bypass of room passwords.
-- No routing when target resolution is ambiguous.
-- When exactly one source mirror exists, target and source must share the same RoomServerID. When the source mirror is missing or ambiguous, the target must be globally unique and its mirrored RivalGuildNum must match the authenticated account's GuildNum.
+- No routing when target resolution is ambiguous or the PartyID does not match the account's remembered source identity.
+- Target RoomServerID must match the account's remembered source RoomServerID, regardless of whether the source room mirror still exists.
 - Source-room candidates, when present, are matched by the authenticated account's GuildNum to avoid selecting another guild's room with a duplicate process-local GuildMatchRoomID.
 
 ## Important remaining qualification
 
 Static evidence proves the PartyID is MyPartyInfo room identity and proves the RoomServer's one-way pairing link from the selected RoomKind81 target back to the source room. The exact Client UI state that chooses which MyPartyInfo model is used by every Raw295 sender variant has not been fully named from RTTI/call-site analysis. This implementation intentionally accepts only the source-room-to-paired-target relationship established by the current Server pairing code; requests that do not fit it fail closed. A live decrypted Raw295 capture is still needed to confirm that the active Client path presents the source PartyID in this request.
 
-The GuildMatchRoomID allocator is RoomServer-process-local. The new lookup rejects multiple target candidates instead of taking the first match. If the source room has been removed, the retained RivalGuildNum plus uniqueness check prevents a duplicate local ID from silently selecting an arbitrary target.
+The GuildMatchRoomID allocator is RoomServer-process-local. Task98's remembered RoomServerID prevents equal GuildMatchRoomID values on different RoomServers from selecting the wrong paired target. The lookup rejects multiple target candidates within that source RoomServer instead of taking the first match.
 
 ## Validation status
 
