@@ -199,12 +199,12 @@ assert(lobbyRaw80LifecycleReport.includes('CTRGuildMatchLobbyUI::showDialog requ
   lobbyRaw80LifecycleReport.includes('72-byte record stride') &&
   lobbyRaw80LifecycleReport.includes("does not establish whether the server's ACK646 has arrived by then"),
   'Task79 links raw1642 Lobby setup to JoinBtn1 Raw80 callback and documents the variable ACK646 list without inventing timing');
-assert((connection.match(/GuildMatchWaitingRoomCreatePending = false/g) || []).length === 2 &&
+assert((connection.match(/GuildMatchWaitingRoomCreatePending = false/g) || []).length >= 4 &&
   connection.includes('lock (clientConnection.CurrentAccount.GuildMatchWaitingRoomLock)') &&
   handler.includes('bool waitingRoomPending = account != null && account.GuildMatchWaitingRoomCreatePending;') &&
   handler.includes('waitingRoomPending=') &&
   agentGameRoomHandle.includes('create_already_pending'),
-  'waiting-room pending guard is cleared on successful room entry and leave, and the JoinBtn1 ACK path blocks duplicate room creation');
+  'waiting-room pending guard is cleared on entry, leave, and failure; duplicate MAKE_ROOM requests are suppressed at the room-create boundary');
 assert(roomCreateRaceReport.includes('separate actor path') &&
   roomCreateRaceReport.includes('UserEnterRoomOK') &&
   roomCreateRaceReport.includes('ACK646 write submission occurs before the RoomServer create request is forwarded') &&
