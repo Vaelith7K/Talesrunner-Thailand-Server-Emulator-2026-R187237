@@ -645,5 +645,11 @@ assert(roomGuildMatchHandle.includes('room.PlayerList().Where((Account player) =
   roomGuildMatchHandle.includes('roomForGuild.PlayerList().Where((Account player) => player.Attribute != 3)'),
   'pair transition marks only real guild members as GuildMatch participants, not GM/spectators');
 
+assert(roomGuildMatchHandle.includes('roomForGuild.IsSearchGuildMatch = false;') &&
+  roomGuildMatchHandle.includes('room.IsSearchGuildMatch = false;') &&
+  roomGuildMatchHandle.includes('roomForGuild.RandomSearchTime = 0;') &&
+  roomGuildMatchHandle.includes('room.RandomSearchTime = 0;'),
+  'successful pairing stops both source and target waiting-room search states and clears retry counters');
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 GuildMatch Raw80 and Raw295 compatibility checks');
