@@ -476,3 +476,10 @@ Section 34 identified that the target room's MaxPlayersCount/SlotCount are inher
 This prevents the server from publishing a paired RoomKind81 state that cannot admit the full opposing party. The check uses the existing room capacity fields and existing server setting; it does not resize slots or alter the room's map/mode. A capacity failure is logged and leaves both waiting rooms unchanged. Added a source assertion for the precondition.
 
 The live RoomKind79 MaxUser value must still be confirmed: if it is below the required paired population, the server will now reject pairing rather than enter a dead-end state. In that case the correct follow-up is to inspect and use the actual RoomKind81 database configuration, not to guess a slot count.
+
+
+## 36. RoomKind79 → RoomKind81 configuration compatibility
+
+CanHostPairedGuildMatch now also requires RoomHolder.RoomKindInfos to contain RoomKind81 and requires its GameMode, Channel, and PlayMode to match the live RoomKind79 instance's already-initialized values. Pair acceptance rejects and logs a missing or mismatched RoomKind81 configuration before changing room state. This prevents the in-place RoomKindID=81 transition from retaining incompatible GameMode/Channel/PlayMode settings from the waiting room. Capacity checks from section 35 still apply afterward. Added a source assertion for the config compatibility check.
+
+The actual database values are not available in this source repository; the consolidated environment check must confirm RoomKind79 and RoomKind81 share the expected configuration. The server now fails closed if they do not.
