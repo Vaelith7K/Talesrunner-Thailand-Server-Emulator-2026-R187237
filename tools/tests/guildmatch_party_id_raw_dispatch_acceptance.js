@@ -546,7 +546,7 @@ assert(raw295IdentityCorrelationReport.includes('Client callback `0x141562410`')
 
 
 assert(roomServerRoom.includes('(RoomKindID == 79 || RoomKindID == 81) && User.Attribute != 3') &&
-  roomServerRoom.includes('User.GuildNum != GuildInfo.guildNum && User.GuildNum != RivalGuildNum') &&
+  roomServerRoom.includes('User.GuildNum == RivalGuildNum') &&
   roomServerRoom.includes('GuildMatch room entry rejected') &&
   roomServerRoom.includes('User.GuildNum == GuildInfo.guildNum') &&
   roomServerRoom.includes('Client.GuildNum == GuildInfo.guildNum') &&
