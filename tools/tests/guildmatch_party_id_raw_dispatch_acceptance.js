@@ -263,7 +263,8 @@ assert(agentGameRoomHandle.includes('const int fixedHeaderAndTrailerBytes = 12 +
   agentGameRoomHandle.includes('targetRoom.RoomKindID == 81') &&
   agentGameRoomHandle.includes('targetCandidates.Count == 1') &&
   agentGameRoomHandle.includes('new RM_PlayerEnterRoom(currentAccount, forwardedPassword,') &&
-  agentGameRoomHandle.includes('targetRoom.ID, targetRoom.RoomKindID, 0, sourceGuildMatchRoomId, last)'),
+  agentGameRoomHandle.includes('targetRoom.ID, targetRoom.RoomKindID, 0, sourceGuildMatchRoomId, last)') &&
+  agentGameRoomHandle.includes('ServerStatus.ToRoomServer(new RM_PlayerEnterRoom(currentAccount, forwardedPassword,') &&
   'Raw295 resolves the unique RoomKind81 rival through the PartyID source room; undefined field 2 is diagnostic-only');
 
 
