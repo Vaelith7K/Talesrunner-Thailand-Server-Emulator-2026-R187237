@@ -65,13 +65,39 @@ This is an internal client state/configuration registry update, not a packet sen
 
 Other appearances of `0x50` in stack arguments and allocation calls were excluded as sizes or offsets, not opcode stores.
 
-## 4. Dispatch conclusion
+## 4. Send-helper cross-check for non-store encodings
+
+A bounded scan of 907 direct calls to the generic send helper `0x1406705A0` looked back 100 disassembly lines for a literal immediate `0x50` in a move/push/LEA instruction. Five callsites matched:
+
+- Three are the already-known direct Raw80 stores at `0x1406B4B43`, `0x1406C1A63`, and `0x14141B90F`.
+- Two are false positives where 0x50 is a memory-management value, not a packet opcode.
+
+### 4.1 Callsite 0x1403283C6
+
+- The nearby `mov ecx,0x50` at `0x140328268` is passed to allocator `0x1419ECE30` to allocate an 80-byte temporary object.
+- The actual packet builder is called with `EDX=0x658` at `0x1403283AD`.
+- Builder `0x140641100` writes the UInt16 value `0x0658` to the packet buffer at `0x1406411CA`.
+- The buffer is then submitted at `0x1403283C6`.
+
+This is a real send-helper call, but its top-level opcode is `0x0658`, not Raw80.
+
+### 4.2 Callsite 0x140E12C46
+
+- The nearby `mov edx,0x50` at `0x140E12A41` is passed to a memory deallocation helper for a 0x50-sized object.
+- The packet body is built later at `0x140E12C29`, where the code writes UInt16 `0x0156`.
+- The completed buffer is submitted at `0x140E12C46`.
+
+This is also a real send-helper call, but its top-level opcode is `0x0156`, not Raw80.
+
+These two callsites close the most relevant false-positive gap from the immediate-argument scan: a nearby literal 0x50 can be an allocation/deallocation size even when the function eventually sends a packet.
+
+## 5. Dispatch conclusion
 
 The expanded scan does not reveal a new standalone Raw80 request sender beyond the GuildMatch helper. The two other direct UInt16 Raw80 stores remain nested behind their parent opcodes 1192 and 1299.
 
 This supports keeping the AgentServer's top-level raw-80 interception focused on the standalone GuildMatch request. It does not authorize treating inner Raw80 values inside parent packets as top-level requests.
 
-## 5. Limits
+## 6. Limits
 
 This scan covers immediate constant forms in the executable `.text` section and manually classifies the relevant DWORD candidates. It does not prove the absence of:
 - a Raw80 value loaded from a register or lookup table,
@@ -81,10 +107,11 @@ This scan covers immediate constant forms in the executable `.text` section and 
 
 The next protocol-level confirmation should still come from the captured R187237 Client traffic or the complete dynamic sender/call graph, not from the numeric constant alone.
 
-## Verification
+## 7. Verification
 
 - Disassembled the complete `.text` section (VMA `0x140001000`, size `0x01B08000`).
 - Filtered immediate DWORD/WORD stores and register-immediate loads involving `0x50`.
+- Examined 907 direct send-helper callsites and the five with a nearby literal 0x50; the two additional senders were identified as opcode 0x0658 and opcode 0x0156.
 - Re-disassembled the candidate functions listed above.
 - Confirmed the GuildMatch-adjacent `0x50` DWORD record is inserted into an internal ordered tree, not submitted as a network packet.
 - No server source behavior changed in this task.
