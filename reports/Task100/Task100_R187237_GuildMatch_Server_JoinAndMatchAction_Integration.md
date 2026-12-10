@@ -13,7 +13,15 @@
 - Entry success, leave, room-create failure, synchronous forward failure, and account room reset now clear the pending reservation and handshake state under the same account lock, avoiding races with a retry.
 - Updated the Task99 acceptance source assertion and Task99 report.
 
-### 2. Raw1469 Match Action route
+### 2. GuildMatchRoomID namespace across AgentServer processes
+
+A review found that a plain per-process counter starting at 1 could collide when more than one AgentServer connects to the same RoomServer. The allocator now uses the RoomServer-assigned AgentID as an 11-bit namespace and a local atomic 20-bit sequence:
+
+`GuildMatchRoomID = (AgentID << 20) | sequence`
+
+This remains a positive Int32, is carried as the low DWORD under the existing PartyID high DWORD 1, and gives each AgentServer connected to the same live RoomServer a separate ID range. Invalid AgentID or sequence exhaustion fails closed. The scheme relies on RoomServer's existing monotonic AgentID assignment while its active room set exists; it is not a durable database sequence.
+
+### 3. Raw1469 Match Action route
 
 Client evidence in Task57 establishes an exact 10-byte body: Int16 status + Int64 PartyID. Status values 0–3 are documented by the caller/status inventory; status 3 is the RoomKind79 PartyID cancel path, status 0 is the ApplyBtn/TeamList path, and status 1/2 are the Accept dialog Yes/No paths.
 
@@ -32,7 +40,7 @@ A dedicated `Handle_MatchActionRequest` now:
 
 The resolver does not assume the selected PartyID is the caller's own ACK1991 PartyID. It resolves the exact PartyID supplied by the Client against live room mirrors.
 
-### 3. Packed inner Match Action request 1266
+### 4. Packed inner Match Action request 1266
 
 The Client also sends packed outer 1885 / inner 1266 for nonzero Match Action statuses. Its body is Int16 status + Int64 PartyID from Network Manager +0x9450. AgentServer now validates this packet before forwarding:
 
@@ -43,7 +51,7 @@ The Client also sends packed outer 1885 / inner 1266 for nonzero Match Action st
 
 The inner request is forwarded unchanged only after those checks pass. This prevents RoomServer's legacy Int32 read from receiving an arbitrary or stale qword. Status 0 does not use this inner request path.
 
-### 4. Raw dispatch and diagnostics
+### 5. Raw dispatch and diagnostics
 
 - ClientConnection intercepts raw 1469 before the legacy logical-opcode switch and routes it to the dedicated parser.
 - Raw 920 remains in the generic withheld-stage path.
@@ -51,7 +59,7 @@ The inner request is forwarded unchanged only after those checks pass. This prev
 - Updated the dedicated Raw1469 source-contract test and raw-dispatch regression assertions.
 - Updated Task57 and Task59 to mark the earlier fail-closed decision as superseded by the constrained resolver.
 
-### 5. Existing ACK1991 room identity lifecycle retained
+### 6. Existing ACK1991 room identity lifecycle retained
 
 - AgentServer reserves the GuildMatchRoomID before ACK1991.
 - The same ID is appended to the internal AgentServer-to-RoomServer create message.
