@@ -15,6 +15,7 @@ const clientConnection = read('AgentServer/AgentServer.Network.Connection/Client
 const roomForward = read('AgentServer/AgentServer.Packet.RoomServer/RM_ChooseGuildForMatch.cs');
 const packedRoomHandler = read('AgentServer/AgentServer.Packet/GameRoomHandle.cs');
 const trace = read('AgentServer/AgentServer.Network/GuildMatchProtocolTrace.cs');
+const roomMatchHandler = read('RoomServer/RoomServer.Packet/GuildMatchHandle.cs');
 
 function check(ok, message) {
   if (!ok) {
@@ -61,6 +62,11 @@ check(packedRoomHandler.includes('AgentServer.RoomServer.RoomServerList.Contains
   gate.includes('bool roomServerAvailable = Rooms.CheckRoomServer();') &&
   gate.includes('!roomServerAvailable ? "roomserver_not_connected"'),
   'Raw1469, packed inner 1266, and Raw80 all fail closed when their required RoomServer route is unavailable');
+
+check(roomMatchHandler.includes('private static readonly object GuildMatchPairingLock') &&
+  roomMatchHandler.includes('lock (GuildMatchPairingLock)') &&
+  roomMatchHandler.includes('roomForGuild.RoomKindID = 81'),
+  'RoomServer serializes pair acceptance so simultaneous AgentServer actors cannot claim the same rival room twice');
 
 check(trace.includes('rawOpcode != 1306 && rawOpcode != 1266') &&
   trace.includes('ROOM_INNER_MATCH_ACTION_VALIDATED'),
