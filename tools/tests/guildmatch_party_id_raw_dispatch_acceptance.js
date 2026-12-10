@@ -554,5 +554,10 @@ assert(roomServerRoom.includes('RoomKindID == 81 && User.Attribute != 3') &&
   roomServerCreateHandle.includes('Rejected direct RoomKind81 creation'),
   'paired RoomKind81 admits only its two authenticated guilds, assigns deterministic guild teams, and cannot be client-created directly');
 
+assert(read('RoomServer/RoomServer.Packet/GameRoomEvent.cs').includes('player.Attribute != 3 && player.GuildNum > 0 && player.GuildInfo != null') &&
+  read('RoomServer/RoomServer.Packet/GameRoomEvent.cs').includes('guildMatchPlayers.FirstOrDefault') &&
+  read('RoomServer/RoomServer.Packet/GameRoomEvent.cs').includes('winplayer.GuildInfo != null && account.GuildInfo != null'),
+  'GuildMatch result recording excludes spectators and requires two valid opposing guild identities');
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 GuildMatch Raw80 and Raw295 compatibility checks');
