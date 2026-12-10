@@ -438,8 +438,7 @@ namespace AgentServer.Packet
 				";targetPasswordWouldReject=" + targetPasswordWouldReject);
 
 			if (targetRoom != null &&
-				(sourceRoom == null || targetRoom.RoomServerID == sourceRoom.RoomServerID) &&
-				!targetPasswordWouldReject)
+				(sourceRoom == null || targetRoom.RoomServerID == sourceRoom.RoomServerID))
 			{
 				ServerStatus.ToRoomServer(new RM_PlayerEnterRoom(currentAccount, forwardedPassword,
 					targetRoom.ID, targetRoom.RoomKindID, 0, sourceGuildMatchRoomId, last),
