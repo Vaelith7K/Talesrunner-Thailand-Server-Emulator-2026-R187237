@@ -179,10 +179,10 @@ namespace AgentServer.Packet
 					: rawOpcode == 295 ? "dispatch=withheld;body=redacted" : "dispatch=withheld;body=not_captured");
 		}
 
-		// R187237 raw 80 is identified as GET_PARTY_ID_REQ, but its matching
-		// raw 1991 ACK is only described as b8 in the CSV. That width does not
-		// prove the two-field legacy layout or its values. Keep this boundary
-		// fail-closed until the R187237 client reader is recovered.
+		// R187237 raw 80 is identified as GET_PARTY_ID_REQ. The Client parser for
+		// raw 1991 is now confirmed to read one Int64 PartyID, but this Server has
+		// not established an authoritative 64-bit PartyID allocation/lookup source.
+		// Keep the ACK withheld; never synthesize it from the legacy Int32 room ID.
 		public static void Handle_GetPartyIdRequest(ClientConnection client, byte[] packet, byte last)
 		{
 			int bodyBytes = GetBodyLength(packet);
