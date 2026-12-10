@@ -127,6 +127,13 @@ namespace RoomServer.Packet
 
 				if (num == 1)
 				{
+					if (!CanHostPairedGuildMatch(roomForGuild))
+					{
+						Log.Warning("GuildMatch pair rejected: target waiting room lacks capacity for both full parties room={0} maxPlayers={1} freeSlots={2} partySize={3}",
+							roomForGuild.ID, roomForGuild.MaxPlayersCount, roomForGuild.SlotCount,
+							ServerSettingHolder.ServerSettings.GuildMatchPartyMemberCount);
+						return;
+					}
 					foreach (Account item in room.PlayerList())
 					{
 						item.IsGuildMatching = true;
@@ -156,6 +163,18 @@ namespace RoomServer.Packet
 					roomForGuild.BroadcastToAll(new InvitingForGuildMatch(room, num, master: false, last));
 				}
 			}
+		}
+
+		private static bool CanHostPairedGuildMatch(NormalRoom room)
+		{
+			if (room == null)
+			{
+				return false;
+			}
+			int partySize = ServerSettingHolder.ServerSettings.GuildMatchPartyMemberCount;
+			return partySize > 0 &&
+				room.MaxPlayersCount >= partySize * 2 &&
+				room.SlotCount >= partySize;
 		}
 
 		private static bool IsWaitingRoomMember(Account user, NormalRoom room)
