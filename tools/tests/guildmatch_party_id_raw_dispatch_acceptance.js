@@ -39,6 +39,7 @@ const raw295CorrelationReport = read('reports/Task94/Task94_R187237_Raw295_Party
 const raw295ThirdInt32Report = read('reports/Task95/Task95_R187237_Raw295_Third_Int32_Client_Discriminator.md');
 const raw295IdentityCorrelationReport = read('reports/Task96/Task96_R187237_Raw295_PartyID_MyPartyInfo_Room_Identity_Correlation.md');
 const raw295TxReport = read('reports/Task90/Task90_R187237_Raw295_Room_Entry_Response_TX_Mapping_Audit.md');
+const partyIdReservationReport = read('reports/Task99/Task99_R187237_GuildMatch_ACK1991_Reserved_ID_Lifecycle.md');
 const roomEnterOkPacket = read('RoomServer/RoomServer.Packet.Send/GameRoom_EnterRoomOK.cs');
 const partyIdAckSerializer = read('AgentServer/AgentServer.Packet.Send/GameRoom_JoinGuildMatch.cs');
 const roomEnterErrorPacket = read('RoomServer/RoomServer.Packet.Send/GameRoom_EnterRoomError.cs');
@@ -374,6 +375,17 @@ assert(!handler.includes('new GuildMatchGetPartyIdAck') &&
   txOpcodeTable.includes('new Entry("eServer_GUILDMATCH_GET_PARTY_ID_ACK", 1991, 706)') &&
   project.includes('GameRoom_JoinGuildMatch.cs'),
   'ACK1991 uses the legacy logical-706 serializer with the same centrally reserved ID later written by MyPartyInfo');
+assert(partyIdReservationReport.includes('AgentServer owns a central atomic GuildMatchRoomID sequence') &&
+  agentRooms.includes('AllocateGuildMatchRoomID()') &&
+  agentRooms.includes('ObserveGuildMatchRoomID(int id)') &&
+  agentAccount.includes('PendingGuildMatchRoomID') &&
+  agentSendPlayerInfo.includes('ns.Write(User.PendingGuildMatchRoomID);') &&
+  roomServerSettings.includes('public int GuildMatchRoomID;') &&
+  roomServerCreateHandle.includes('int reservedGuildMatchRoomID = num == 79 ? reader.ReadLEInt32() : 0;') &&
+  roomServerRoom.includes('GuildMatchRoomID = settings.GuildMatchRoomID;') &&
+  roomServerRoom.includes('Rooms.ObserveGuildMatchRoomID(GuildMatchRoomID);') &&
+  connection.includes('PendingGuildMatchRoomID = 0;'),
+  'Task99 reservation is carried end-to-end and becomes the exact MyPartyInfo room identity');
 assert(csv.split(/\r?\n/).some(line => line.startsWith('80,eServer_GUILDMATCH_GET_PARTY_ID_REQ,')),
   'R187237 manifest confirms raw 80 request name');
 assert(csv.split(/\r?\n/).some(line => line.startsWith('1991,eServer_GUILDMATCH_GET_PARTY_ID_ACK,b8')),
