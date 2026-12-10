@@ -158,3 +158,17 @@ A further source-only review traced the current R187237 Match Action request acr
 This review found no evidence-backed source change to make in the current status/action handlers. The remaining work is now concentrated on the consolidated build, executable acceptance checks, and live Client observation—not another speculative rewrite of the status protocol.
 
 Validation remains source-only: no C# build, acceptance execution, or live Client test is claimed.
+
+## 12. Follow-up source review: RoomKind81 entry and reciprocal room mirror
+
+Reviewed the complete post-pairing path from the AgentServer Raw295 handler through the internal room-entry packet and RoomServer entry handler:
+
+- The RoomServer RM_CreateRoom_ACK serializer emits the GuildMatch fields for both RoomKind79 and RoomKind81: guild name, reserved fields, canonical GuildMatchRoomID, GuildNum, RivalGuildMatchRoomID, and RivalGuildNum.
+- The AgentServer mirror parser reads those fields into the matching NormalRoom mirror. This supplies the reciprocal relation required by the Raw295 resolver; the target must be RoomKind81, point back to the caller's source GuildMatchRoomID, and identify the caller's authenticated GuildNum.
+- Raw295 forwards the resolved target room's own session ID and RoomKindID, plus the source GuildMatchRoomID, in RM_PlayerEnterRoom. The RoomServer parser consumes the three trailing Int32 fields in the same order (RoomKindID, FarmUniqueNum, GuildMatchRoomID) and resolves entry by the target session ID. It does not mistake the source PartyID for the destination room session.
+- NormalRoom.EnterRoom then applies the ordinary room admission checks, sets the entering account's current room/session state, sends the standard room-entry packets, and broadcasts a fresh room mirror. The account's GuildMatch source identity is retained separately on the AgentServer side as LastGuildMatchRoomId / LastGuildMatchRoomServerID for the guarded Raw295 resolution.
+- The reciprocal mirror is therefore present before the AgentServer is allowed to forward Raw295, and the internal packet's destination/source identifiers are not swapped.
+
+No evidence-backed code change was made in this pass. RoomKind81 uses the normal room capacity/password/admission path; no new special bypass was added. Runtime confirmation is still required to establish whether the current Client's RoomKind81 entry and subsequent in-room interactions complete successfully.
+
+Validation remains source-only. No C# build, executable acceptance run, or live Client test is claimed.
