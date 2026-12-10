@@ -1,7 +1,7 @@
 'use strict';
 
-// Acceptance checks for fail-closed Raw80 handling and PartyID-based Raw295 paired-room entry.
-// Task73/74 prove the standalone GuildMatch Raw80 Int32 body and separate condition lookup; ACK1991 lifecycle remains gated.
+// Acceptance checks for the JoinBtn1 Raw80 -> legacy-compatible ACK1991 path and PartyID-based Raw295 paired-room entry.
+// Task79/85 bind Raw80 Int32=79 to JoinBtn1 and MAKE_ROOM RoomKindID=79; unrelated Raw80 contexts remain fail-closed.
 const fs = require('fs');
 const path = require('path');
 const root = path.resolve(__dirname, '../..');
@@ -40,6 +40,7 @@ const raw295ThirdInt32Report = read('reports/Task95/Task95_R187237_Raw295_Third_
 const raw295IdentityCorrelationReport = read('reports/Task96/Task96_R187237_Raw295_PartyID_MyPartyInfo_Room_Identity_Correlation.md');
 const raw295TxReport = read('reports/Task90/Task90_R187237_Raw295_Room_Entry_Response_TX_Mapping_Audit.md');
 const roomEnterOkPacket = read('RoomServer/RoomServer.Packet.Send/GameRoom_EnterRoomOK.cs');
+const partyIdAckSerializer = read('AgentServer/AgentServer.Packet.Send/GameRoom_JoinGuildMatch.cs');
 const roomEnterErrorPacket = read('RoomServer/RoomServer.Packet.Send/GameRoom_EnterRoomError.cs');
 const roomSendInfoPacket = read('RoomServer/RoomServer.Packet.Send/GameRoom_SendRoomInfo.cs');
 const raw295SemanticReport = read('reports/Task91/Task91_R187237_Raw295_Opcode1409_Shared_Success_Error_ACK.md');
@@ -85,8 +86,12 @@ assert(connection.includes('if (wire == 80 && CurrentAccount.isLogin)') &&
   connection.includes('Handle_GetPartyIdRequest(this, packetReader.Buffer, b);'),
   'raw 80 is intercepted before the legacy logical opcode switch');
 assert(partyIdSourceReport.includes('(1UL << 32) | (uint)room.GuildMatchRoomID') &&
-  handler.includes('ack1991_source=unresolved;my_partyinfo_room_candidate_only=true;request_binding=unverified'),
-  'MyPartyInfo provides a later room-derived qword, but Task82 proves it cannot be assumed as the pre-MAKE_ROOM ACK1991 value');
+  handler.includes('GameRoomHandle.Handle_JoinGuildMatch(client, last);') &&
+  handler.includes('requestValue != 79') &&
+  partyIdAckSerializer.includes('ns.WriteOP(Opcodes.eServer_GUILDMATCH_GET_PARTY_ID_ACK);') &&
+  partyIdAckSerializer.includes('ns.Write(Rooms.GuildMatchRoomID);') &&
+  partyIdAckSerializer.includes('ns.Write(1);'),
+  'JoinBtn1 Raw80=79 reuses the existing ACK serializer; unrelated Raw80 contexts remain gated and the later MyPartyInfo value is not fabricated');
 assert(lifecycleReport.includes('Status 3 is the cancel operation') &&
   lifecycleReport.includes('0x1410990DD') &&
   lifecycleReport.includes('CurrentPartyID') &&
@@ -345,16 +350,20 @@ assert(partyIdSlotAuditReport.includes('14 instruction references containing dis
   !handler.includes('SendAsyncRaw(new GuildMatchGetPartyIdAck'),
   'Task78 identifies raw 702 BillingError overwriting the low bytes of the PartyID slot and keeps ACK1991 fail-closed');
 assert(handler.includes('80_PARTY_ID_REQ_OBSERVED_ACK_WITHHELD') &&
-  handler.includes('requestValue=') &&
-  handler.includes('body=Int64_PartyID') &&
-  handler.includes('server_value_source=my_partyinfo_room_candidate;request_binding=unverified') &&
+  handler.includes('80_PARTY_ID_ACK_SEND_INVOKED') &&
+  handler.includes('requestValue != 79') &&
+  handler.includes('ackWireOpcode=1991') &&
   raw80BindingReport.includes('Raw80 frame body:') &&
   raw80ConditionReport.includes('81 is a condition-table lookup key') &&
   raw80ConditionReport.includes('79 is the four-byte Raw80 body value'),
-  'ACK 1991 remains withheld while the parsed request value, separate condition gate, and response binding are documented');
+  'only the proven JoinBtn1 request value 79 reaches ACK1991; other Raw80 variants remain withheld');
 assert(!handler.includes('new GuildMatchGetPartyIdAck') &&
-  !handler.includes('SendAsyncRaw(new GuildMatchGetPartyIdAck'),
-  'no speculative ACK 1991 is emitted');
+  !handler.includes('SendAsyncRaw(new GuildMatchGetPartyIdAck') &&
+  partyIdAckSerializer.includes('ns.Write(Rooms.GuildMatchRoomID);') &&
+  partyIdAckSerializer.includes('ns.Write(1);') &&
+  txOpcodeTable.includes('new Entry("eServer_GUILDMATCH_GET_PARTY_ID_ACK", 1991, 706)') &&
+  project.includes('GameRoom_JoinGuildMatch.cs'),
+  'ACK1991 uses the already-compiled legacy logical-706 serializer and verified TX mapping, not a speculative new serializer');
 assert(csv.split(/\r?\n/).some(line => line.startsWith('80,eServer_GUILDMATCH_GET_PARTY_ID_REQ,')),
   'R187237 manifest confirms raw 80 request name');
 assert(csv.split(/\r?\n/).some(line => line.startsWith('1991,eServer_GUILDMATCH_GET_PARTY_ID_ACK,b8')),

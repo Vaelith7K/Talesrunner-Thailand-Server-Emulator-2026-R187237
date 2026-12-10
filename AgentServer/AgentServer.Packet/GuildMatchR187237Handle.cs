@@ -133,20 +133,16 @@ namespace AgentServer.Packet
 			}
 			if (bodyBytes != 4)
 			{
-				Log.Warning("R187237 raw 80 request rejected bodyBytes={0} expectedBodyBytes=4 user={1}", bodyBytes, GetUserNum(client));
-				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "80_PARTY_ID_REQ_REJECTED", 80, bodyBytes, "reason=invalid_request_body_length;expected=4");
+				Log.Warning("R187237 raw 80 request withheld bodyBytes={0}; JoinBtn1 GuildMatch requires 4 bytes user={1}", bodyBytes, GetUserNum(client));
+				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "80_PARTY_ID_REQ_OBSERVED_ACK_WITHHELD", 80, bodyBytes,
+					"reason=body_variant_not_joinbtn1_int32;ackOpcode=1991;body=Int64_PartyID");
 				return;
 			}
 
 			int requestValue = ReadInt32LE(packet, 2);
 			Account account = client != null ? client.CurrentAccount : null;
 			int roomId = account != null ? account.CurrentRoomId : 0;
-			// RoomServer room IDs are signed Int32 values and may be negative; only 0 means no room.
 			NormalRoom room = roomId != 0 ? Rooms.GetRoom(roomId) : null;
-			// Task77: at least one direct sender is the Lobby_GuildJoinGuide UI path.
-			// Room creation and the UserEnterRoomOK mirror update are asynchronous; Raw80 may
-			// arrive while GuildMatchWaitingRoomCreatePending is true and InGame is still false.
-			// Room state is context-only diagnostics, not a Raw80 validity/ACK precondition.
 			int roomKind = room != null ? room.RoomKindID : 0;
 			int roomServerId = room != null ? room.RoomServerID : 0;
 			int guildMatchRoomId = room != null ? room.GuildMatchRoomID : 0;
@@ -154,11 +150,43 @@ namespace AgentServer.Packet
 			ulong myPartyInfoRoomIdCandidate = accountGuildMatchRoomId > 0 ? (1UL << 32) | (uint)accountGuildMatchRoomId : 0UL;
 			bool inGame = account != null && account.InGame;
 			bool waitingRoomPending = account != null && account.GuildMatchWaitingRoomCreatePending;
-			Log.Warning("R187237 raw 80 request parsed requestValue={0} bodyBytes={1}; ACK withheld user={2} inGame={3} waitingRoomPending={4} room={5} roomServer={6} roomKind={7} guildMatchRoom={8} accountGuildMatchRoom={9} myPartyInfoRoomIdCandidate={10} reason=request_binding_unverified",
-				requestValue, bodyBytes, account != null ? account.UserNum : 0, inGame, waitingRoomPending, roomId, roomServerId, roomKind, guildMatchRoomId, accountGuildMatchRoomId, myPartyInfoRoomIdCandidate);
-			GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "80_PARTY_ID_REQ_OBSERVED_ACK_WITHHELD", 80, bodyBytes,
-				"requestValue=" + requestValue + ";inGame=" + inGame + ";waitingRoomPending=" + waitingRoomPending + ";roomServer=" + roomServerId + ";roomKind=" + roomKind + ";guildMatchRoom=" + guildMatchRoomId + ";accountGuildMatchRoom=" + accountGuildMatchRoomId + ";myPartyInfoRoomIdCandidate=" + myPartyInfoRoomIdCandidate +
-				";reason=request_binding_unverified;ackOpcode=1991;body=Int64_PartyID;ack1991_source=unresolved;my_partyinfo_room_candidate_only=true;request_binding=unverified");
+			bool guildIdentityValid = account != null && account.GuildNum > 0 &&
+				account.GuildInfo != null && account.GuildInfo.guildNum == account.GuildNum &&
+				!string.IsNullOrWhiteSpace(account.GuildInfo.guildName);
+			bool protocolModeValid = account != null && (account.GuildMatchType == 4 || account.GuildMatchType == 9);
+
+			// Task79/85 identify this exact JoinBtn1 caller: Raw80 Int32=79 becomes
+			// MAKE_ROOM_REQ RoomKindID=79. Other Raw80 constructions (Farm Point,
+			// Myroom, Guild Farm) remain fail-closed unless they match this lobby context.
+			if (requestValue != 79 || !guildIdentityValid || !protocolModeValid ||
+				inGame || roomId != 0 || waitingRoomPending)
+			{
+				string reason = requestValue != 79 ? "request_value_not_joinbtn1_79" :
+					!guildIdentityValid ? "guild_identity_missing_or_mismatched" :
+					!protocolModeValid ? "guildmatch_protocol_mode_missing" :
+					inGame || roomId != 0 ? "account_already_in_room" : "room_creation_already_pending";
+				Log.Warning("R187237 raw 80 withheld requestValue={0} user={1} guild={2} inGame={3} pending={4} room={5} roomServer={6} roomKind={7} reason={8}",
+					requestValue, account != null ? account.UserNum : 0, account != null ? account.GuildNum : 0,
+					inGame, waitingRoomPending, roomId, roomServerId, roomKind, reason);
+				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null,
+					"80_PARTY_ID_REQ_OBSERVED_ACK_WITHHELD", 80, bodyBytes,
+					"requestValue=" + requestValue + ";inGame=" + inGame + ";waitingRoomPending=" + waitingRoomPending +
+					";roomServer=" + roomServerId + ";roomKind=" + roomKind + ";guildMatchRoom=" + guildMatchRoomId +
+					";accountGuildMatchRoom=" + accountGuildMatchRoomId + ";myPartyInfoRoomIdCandidate=" + myPartyInfoRoomIdCandidate +
+					";reason=" + reason + ";ackOpcode=1991;body=Int64_PartyID;non_joinbtn1_context=true");
+				return;
+			}
+
+			// Reuse the existing R186632 ACK serializer rather than inventing a new
+			// PartyID. Its logical opcode 706 is TX-mapped to R187237 raw 1991 and
+			// writes the established two-Int32 qword shape followed by the sequence byte.
+			ulong legacyAckPartyId = (1UL << 32) | unchecked((uint)Rooms.GuildMatchRoomID);
+			Log.Information("R187237 raw 80 JoinBtn1 accepted requestValue={0} user={1} guild={2} ackPartyId={3} ackSource=GameRoom_JoinGuildMatch",
+				requestValue, account.UserNum, account.GuildNum, legacyAckPartyId);
+			GameRoomHandle.Handle_JoinGuildMatch(client, last);
+			GuildMatchProtocolTrace.Event(client.ConnectionId, "80_PARTY_ID_ACK_SEND_INVOKED", 80, bodyBytes,
+				"requestValue=79;ackLogicalOpcode=706;ackWireOpcode=1991;ackBodyBytes=8;partyIdLow=" +
+				Rooms.GuildMatchRoomID + ";partyIdHigh=1;serializer=GameRoom_JoinGuildMatch;txTranslationRequired=true");
 		}
 
 		public static void Handle_Protocol(ClientConnection client, byte[] packet)
