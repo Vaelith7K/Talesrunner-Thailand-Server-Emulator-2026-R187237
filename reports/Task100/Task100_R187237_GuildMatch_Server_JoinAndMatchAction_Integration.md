@@ -471,7 +471,7 @@ Because the paired start gate now requires GuildMatchPartyMemberCount members fr
 
 Section 34 identified that the target room's MaxPlayersCount/SlotCount are inherited from the RoomKind79 instance. Pair acceptance now fails closed before setting RoomKindID=81 unless:
 - MaxPlayersCount is at least 2 × GuildMatchPartyMemberCount; and
-- SlotCount has at least GuildMatchPartyMemberCount free positions for the rival party.
+- SlotCount (the number of enabled slots) minus the current PlayerCount is at least GuildMatchPartyMemberCount, leaving enough genuinely free enabled positions for the rival party.
 
 This prevents the server from publishing a paired RoomKind81 state that cannot admit the full opposing party. The check uses the existing room capacity fields and existing server setting; it does not resize slots or alter the room's map/mode. A capacity failure is logged and leaves both waiting rooms unchanged. Added a source assertion for the precondition.
 
