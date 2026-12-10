@@ -152,3 +152,10 @@ The Client function `GUILD_MATCH_UI::CGuildMatchAcceptDlg::onButtonEventNotify` 
 - The No branch (`esi == 2`, text `"No"`) resolves the selected item, loads `[selectedItem+0x30]`, sets Status 2, and calls `0x14068F2D0` at `0x14102183F`.
 
 This supports naming these as **Yes-path Status 1** and **No-path Status 2** for this dialog only. It does not establish a universal meaning for Status 2 because that status is also used by collection loops. Status 0 remains unresolved; server-side state transitions remain unproven.
+
+
+## 11. Task67 — Status 0 is the ApplyBtn TeamList path
+
+The caller at `0x141020286` is reached from the `ApplyBtn` label branch in `0x14101FD70–0x14102043A`. That branch parses `TeamList`, indexes a record using stride `0xB0`, loads qword `[record-0x30]`, sets Status 0, and calls `0x14068F2D0`.
+
+This identifies Status 0 as the **ApplyBtn / selected TeamList entry** path. It does not establish the backend state transition beyond that UI label. The separate CancelBtn branch invokes `0x14101FBC0`, not the raw-1469 helper.
