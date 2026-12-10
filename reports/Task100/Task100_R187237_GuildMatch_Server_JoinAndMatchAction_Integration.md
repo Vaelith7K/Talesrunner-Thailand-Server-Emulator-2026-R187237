@@ -1,0 +1,76 @@
+# Task100 — R187237 GuildMatch Server Join and Match Action Integration
+
+**Branch:** `work/r187237-room-inner-opcode-compat`  
+**Scope:** Continue server-side GuildMatch work after the ACK1991 reserved-ID lifecycle. Build and live testing are intentionally deferred until the server changes are consolidated, per user direction.
+
+## Implemented in this pass
+
+### 1. Raw80 reservation concurrency
+
+- Raw80 JoinBtn1 reservation and lobby-handshake consumption now execute under `Account.GuildMatchWaitingRoomLock`.
+- Concurrent Raw80 callbacks for the same account cannot allocate competing GuildMatchRoomIDs.
+- Duplicate Raw80 requests reuse the existing reservation.
+- Updated the Task99 acceptance source assertion and Task99 report.
+
+### 2. Raw1469 Match Action route
+
+Client evidence in Task57 establishes an exact 10-byte body: Int16 status + Int64 PartyID. Status values 0–3 are documented by the caller/status inventory; status 3 is the RoomKind79 PartyID cancel path, status 0 is the ApplyBtn/TeamList path, and status 1/2 are the Accept dialog Yes/No paths.
+
+The old AgentServer parser reads only Int16 + Int32 and is not used for the R187237 client packet.
+
+A dedicated `Handle_MatchActionRequest` now:
+
+1. Requires exactly 10 body bytes.
+2. Reads the complete Int16 status and Int64 PartyID.
+3. Accepts only the observed status range 0–3.
+4. Requires canonical PartyID high DWORD 1 and a positive low DWORD in the supported Int32 room-key range.
+5. Requires the caller to be in a valid RoomKind79 room mirror with matching guild and RoomServer identity.
+6. Resolves the low DWORD to exactly one RoomKind79 room mirror on the same RoomServer.
+7. Rejects unknown, stale, ambiguous, cross-RoomServer, self, and same-guild targets.
+8. Forwards the validated target key through the existing internal `RM_ChooseGuildForMatch` message. The legacy RoomServer status handling and serializers remain unchanged.
+
+The resolver does not assume the selected PartyID is the caller's own ACK1991 PartyID. It resolves the exact PartyID supplied by the Client against live room mirrors.
+
+### 3. Raw dispatch and diagnostics
+
+- ClientConnection intercepts raw 1469 before the legacy logical-opcode switch and routes it to the dedicated parser.
+- Raw 920 remains in the generic withheld-stage path.
+- Raw 1469 handler milestones remain in the metadata-only trace allowlist; no packet body is added to event details.
+- Updated the dedicated Raw1469 source-contract test and raw-dispatch regression assertions.
+- Updated Task57 and Task59 to mark the earlier fail-closed decision as superseded by the constrained resolver.
+
+### 4. Existing ACK1991 room identity lifecycle retained
+
+- AgentServer reserves the GuildMatchRoomID before ACK1991.
+- The same ID is appended to the internal AgentServer-to-RoomServer create message.
+- RoomServer materializes that exact ID on the RoomKind79 room.
+- MyPartyInfo publishes the same high-DWORD/low-DWORD PartyID.
+
+## Files changed in this pass
+
+- `AgentServer/AgentServer.Packet/GuildMatchR187237Handle.cs`
+- `AgentServer/AgentServer.Network.Connection/ClientConnection.cs`
+- `tools/tests/guildmatch_match_action_request_body_acceptance.js`
+- `tools/tests/guildmatch_r187237_raw_dispatch_acceptance.js`
+- `tools/tests/guildmatch_party_id_raw_dispatch_acceptance.js`
+- `reports/Task57/Task57_R187237_GuildMatch_MatchAction_Request_1469_Body.md`
+- `reports/Task59/Task59_R187237_GuildMatch_PartyID_Lifecycle_and_Status_Inventory.md`
+- `reports/Task99/Task99_R187237_GuildMatch_ACK1991_Reserved_ID_Lifecycle.md`
+
+## Validation status
+
+- JavaScript syntax parsing: PASS for the updated acceptance scripts.
+- Source-contract inspection: completed for the Raw80 lock, Raw1469 exact body, canonical PartyID guard, same-RoomServer unique mirror lookup, and internal forwarding.
+- C# Build: **not run**, intentionally deferred until the server-side change set is consolidated.
+- Full acceptance execution: **not run**.
+- Live Client test: **not run**.
+
+## Remaining server-side review before the single build/test pass
+
+1. Review all GuildMatch room creation and removal paths for stale mirror cleanup and ensure allocator observation is performed for every mirrored RoomKind79 room.
+2. Review RoomServer status 0/1/2/3 behavior against the client callback paths; no RoomServer business logic was changed in this pass.
+3. Verify internal RM_CreateRoom_REQ framing and parser alignment for the appended reservation field.
+4. Review reservation cleanup for disconnect/timeout paths that occur before MAKE_ROOM.
+5. Then run one consolidated AgentServer + RoomServer build, fix all compile issues together, run the acceptance suite, and only then begin live Client testing.
+
+No successful build or runtime behavior is claimed by this report.
