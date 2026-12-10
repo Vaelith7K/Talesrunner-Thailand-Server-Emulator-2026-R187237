@@ -33,7 +33,7 @@ This is a multi-field room-state packet.
 
 The serializer writes:
 - the same logical opcode `eServer_ENTER_ROOM_ACK` (91);
-- one byte with constant value 67.
+- four-byte Int32 constant 67.
 
 The constructor's `errorid`, `roomkindid`, `last`, and optional `value` do not alter the serialized body in the current source. It is therefore not valid to classify every packet with logical 91 as an error.
 
@@ -73,7 +73,7 @@ Task90's TX-direction conclusion and pair direction remain valid:
 
 The following Task90 label is superseded:
 - Incorrect: logical 91 / raw 1409 is the room-entry error response.
-- Correct: logical 91 / raw 1409 is the shared `ENTER_ROOM_ACK` opcode. On success it carries `GameRoom_SendRoomInfo`; on failure it carries the short `GameRoom_EnterRoomError` body.
+- Correct: logical 91 / raw 1409 is the shared `ENTER_ROOM_ACK` opcode. On success it carries `GameRoom_SendRoomInfo`; on failure it carries the four-byte Int32 status body from `GameRoom_EnterRoomError`.
 
 Do not rename the enum or split the opcode mapping. The wire opcode is shared by the two body variants.
 
