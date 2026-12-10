@@ -12,6 +12,7 @@ const gate = read('AgentServer/AgentServer.Packet/GuildMatchR187237Handle.cs');
 const legacy = read('AgentServer/AgentServer.Packet/GuildMatchHandle.cs');
 const report = read('reports/Task57/Task57_R187237_GuildMatch_MatchAction_Request_1469_Body.md');
 const clientConnection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
+const agentRoomServer = read('AgentServer/AgentServer/RoomServer.cs');
 const roomForward = read('AgentServer/AgentServer.Packet.RoomServer/RM_ChooseGuildForMatch.cs');
 const packedRoomHandler = read('AgentServer/AgentServer.Packet/GameRoomHandle.cs');
 const trace = read('AgentServer/AgentServer.Network/GuildMatchProtocolTrace.cs');
@@ -67,6 +68,12 @@ check(roomMatchHandler.includes('private static readonly object GuildMatchPairin
   roomMatchHandler.includes('lock (GuildMatchPairingLock)') &&
   roomMatchHandler.includes('roomForGuild.RoomKindID = 81'),
   'RoomServer serializes pair acceptance so simultaneous AgentServer actors cannot claim the same rival room twice');
+
+check(agentRoomServer.includes('Context.Watch(base.Sender);') &&
+  agentRoomServer.includes('Receive<Terminated>') &&
+  agentRoomServer.includes('Rooms.RemoveRoomFromServer(roomServerID);') &&
+  agentRoomServer.includes('ServerStatus.RoomServerConnected = RoomServerList.Count > 0;'),
+  'RoomServer actor disconnects remove its stale AgentServer route and room mirrors, so GuildMatch cannot route to a dead server');
 
 check(trace.includes('rawOpcode != 1306 && rawOpcode != 1266') &&
   trace.includes('ROOM_INNER_MATCH_ACTION_VALIDATED'),
