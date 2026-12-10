@@ -26,6 +26,7 @@ const lobbyRaw80LifecycleReport = read('reports/Task79/Task79_R187237_GuildMatch
 const roomCreateRaceReport = read('reports/Task80/Task80_R187237_Raw80_RoomCreation_Async_Race_and_Pending_State_Repair.md');
 const roomIdentityMirrorReport = read('reports/Task81/Task81_R187237_AgentServer_CurrentGuildMatchRoomId_Mirror_Synchronization.md');
 const ack1991MakeRoomReport = read('reports/Task82/Task82_R187237_ACK1991_Success_MAKE_ROOM_REQ_and_Remove_1642_AutoCreate.md');
+const preRoomPartyIdBoundaryReport = read('reports/Task83/Task83_R187237_ACK1991_PreRoom_PartyID_vs_MyPartyInfo_RoomID.md');
 const agentGameRoomHandle = read('AgentServer/AgentServer.Packet/GameRoomHandle.cs');
 const crossUseReport = read('reports/Task64/Task64_R187237_PartyID_CrossUse_and_Raw80_Caller_Classification.md');
 const dualSourceReport = read('reports/Task65/Task65_R187237_PartyID_DualSource_Helper_and_Status_Dataflow.md');
@@ -196,6 +197,11 @@ assert(roomIdentityMirrorReport.includes('two separate actor destinations') &&
   connection.includes('CurrentGuildMatchRoomId = 0;') &&
   agentRoomServerHandle.includes('account.CurrentGuildMatchRoomId = roomKindId == 79 ? guildMatchRoomID : 0;'),
   'Task81 keeps the AgentServer account GuildMatchRoomID mirror synchronized across either room-entry/room-list actor ordering and clears it on leave');
+assert(preRoomPartyIdBoundaryReport.includes('before the Client sends MAKE_ROOM_REQ') &&
+  preRoomPartyIdBoundaryReport.includes('same Network Manager +0x9450 slot') &&
+  preRoomPartyIdBoundaryReport.includes('shared current-identity storage, not identical identity values') &&
+  preRoomPartyIdBoundaryReport.includes('Do not widen CurrentPartyID'),
+  'Task83 keeps the pre-room ACK1991 identity separate from the later MyPartyInfo room identity and legacy Party field');
 assert(ack1991MakeRoomReport.includes('newly requested room has been created') &&
   ack1991MakeRoomReport.includes('cannot be the ACK1991 value') &&
   ack1991MakeRoomReport.includes('MyPartyInfo room-derived value'),
