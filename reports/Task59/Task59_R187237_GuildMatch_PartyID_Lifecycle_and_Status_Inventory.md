@@ -116,3 +116,15 @@ Task64 disassembled helper `0x14068F2D0` beyond the raw-1469 construction:
 - Status 0 skips the packed 1885/1266 part but still reaches the setting-gated raw-1469 path.
 
 The original status table remains valid: Status 3 is explicitly labelled `CANCEL : PartyID`; the meanings of Status 0, 1, and 2 remain unresolved. The helper therefore emits more than one protocol message for some statuses, and the direct raw-1469 path is configuration-gated.
+
+
+## 8. Task65 UI-context refinement for Status 0, 1, and 2
+
+Additional caller inspection recovered UI contexts, but it does not yet assign a definitive protocol action name to Status 0, 1, or 2:
+
+- **Status 0** call at `0x141020286` is inside function `0x14101FD70–0x14102043A`. That function references GuildMatch UI controls `CancelBtn`, `GuildSearchBtn`, `AllViewBtn`, `NextBtn`, `PrevBtn`, `Search`, and `ApplyBtn`, and obtains a 64-bit value from an indexed collection entry. The exact button/action branch responsible for Status 0 is not yet isolated.
+- **Status 1** call at `0x141021451` is inside `0x141021410–0x1410215C7`. The same function subsequently iterates party/list entries and invokes Status 2 at `0x14102159C` for their qword `+0x30` values. This establishes a Status 1 action followed by Status 2 operations over a collection, but not the business meaning of either status.
+- **Status 2** call at `0x14102183F` is inside function `0x141021730–0x1410218D4`, whose diagnostic string is `GUILD_MATCH_UI::CGuildMatchAcceptDlg::onButtonEventNotify`. This places one Status 2 invocation in the GuildMatch Accept dialog's button-event path. The binary evidence does not distinguish whether the button event means accept, decline, or another action.
+- Other Status 2 callsites are in collection/update loops and continue to pass qword PartyID values from objects at `+0x30`.
+
+Therefore Status 2 now has a confirmed UI callback context, but not a confirmed accept/reject meaning. Keep all Status 0/1/2 semantic labels unresolved until the event IDs and branch conditions are traced further.
