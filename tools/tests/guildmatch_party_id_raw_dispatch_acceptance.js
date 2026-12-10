@@ -18,6 +18,7 @@ const myPartyIdReport = read('reports/Task63/Task63_R187237_MyPartyInfo_Int64_ID
 const partyIdSourceReport = read('reports/Task71/Task71_R187237_PartyID_Source_and_Legacy_Party_Field_Separation.md');
 const raw80BindingReport = read('reports/Task73/Task73_R187237_Raw80_GuildMatch_Caller_Binding_and_Int32_Request_Body.md');
 const raw80ConditionReport = read('reports/Task74/Task74_R187237_Raw80_Request_Value_Condition_Gate_and_Compound_Namespace.md');
+const partyIdScopeReport = read('reports/Task75/Task75_R187237_GuildMatchRoomID_Scope_and_AgentServer_Mirror.md');
 const crossUseReport = read('reports/Task64/Task64_R187237_PartyID_CrossUse_and_Raw80_Caller_Classification.md');
 const dualSourceReport = read('reports/Task65/Task65_R187237_PartyID_DualSource_Helper_and_Status_Dataflow.md');
 const statusBranchReport = read('reports/Task66/Task66_R187237_GuildMatch_Accept_Dialog_YesNo_Status_Branches.md');
@@ -121,6 +122,12 @@ assert(handler.includes('Rooms.GetRoom(roomId)') &&
   handler.includes('int roomServerId = room != null ? room.RoomServerID : 0;') &&
   !handler.includes('room.RoomKindID != 79'),
   'request diagnostics record actual room-server and room-kind scope without assuming Raw80 value 79 is RoomKind 79');
+
+assert(partyIdScopeReport.includes('RoomServer-local counter') &&
+  partyIdScopeReport.includes('ConnectedRoomID') &&
+  partyIdScopeReport.includes('AgentServer room mirror receives GuildMatchRoomID') &&
+  handler.includes('"roomServer=" + roomServerId'),
+  'Task75 proves the candidate ID scope and requires RoomServerID in Raw80 diagnostics');
 assert(handler.includes('80_PARTY_ID_REQ_OBSERVED_ACK_WITHHELD') &&
   handler.includes('requestValue=') &&
   handler.includes('body=Int64_PartyID') &&
