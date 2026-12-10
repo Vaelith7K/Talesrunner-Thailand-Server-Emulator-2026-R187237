@@ -20,6 +20,7 @@ const raw80BindingReport = read('reports/Task73/Task73_R187237_Raw80_GuildMatch_
 const raw80ConditionReport = read('reports/Task74/Task74_R187237_Raw80_Request_Value_Condition_Gate_and_Compound_Namespace.md');
 const partyIdScopeReport = read('reports/Task75/Task75_R187237_GuildMatchRoomID_Scope_and_AgentServer_Mirror.md');
 const raw80FalsePositiveReport = read('reports/Task76/Task76_R187237_Raw80_Immediate_Store_False_Positive_Audit.md');
+const raw80LobbyLifecycleReport = read('reports/Task77/Task77_R187237_Raw80_Lobby_GuildJoinGuide_PreRoom_Lifecycle.md');
 const crossUseReport = read('reports/Task64/Task64_R187237_PartyID_CrossUse_and_Raw80_Caller_Classification.md');
 const dualSourceReport = read('reports/Task65/Task65_R187237_PartyID_DualSource_Helper_and_Status_Dataflow.md');
 const statusBranchReport = read('reports/Task66/Task66_R187237_GuildMatch_Accept_Dialog_YesNo_Status_Branches.md');
@@ -138,6 +139,14 @@ assert(raw80FalsePositiveReport.includes('0x141560EC2') &&
   raw80FalsePositiveReport.includes('0x0658') &&
   raw80FalsePositiveReport.includes('0x0156'),
   'Task76 excludes the GuildMatch-adjacent state-map record and two send-helper false positives from Raw80 sender classification');
+assert(raw80LobbyLifecycleReport.includes('lobby\\\\Lobby_GuildJoinGuide.gui') &&
+  raw80LobbyLifecycleReport.includes('0x14102BD4E') &&
+  raw80LobbyLifecycleReport.includes('before the account enters a new RoomServer room') &&
+  handler.includes('bool inGame = account != null && account.InGame;') &&
+  handler.includes('reason=request_binding_unverified') &&
+  !handler.includes('account_not_in_room') &&
+  !handler.includes('room_mirror_missing'),
+  'Task77 confirms a Lobby GuildJoinGuide Raw80 sender and keeps room state diagnostic-only, not a request gate');
 assert(handler.includes('80_PARTY_ID_REQ_OBSERVED_ACK_WITHHELD') &&
   handler.includes('requestValue=') &&
   handler.includes('body=Int64_PartyID') &&
