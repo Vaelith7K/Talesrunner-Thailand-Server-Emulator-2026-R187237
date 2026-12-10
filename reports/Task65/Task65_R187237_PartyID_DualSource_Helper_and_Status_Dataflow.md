@@ -119,3 +119,8 @@ Keep current fail-closed behavior until status semantics and server state transi
 ## Validation
 
 Static disassembly of the uploaded R187237 Client binary. No live Client test, C# build, Node test execution, or successful GitHub Actions run is claimed.
+
+
+## 6. Task67 — Status 0 caller refinement
+
+Status 0 callsite `0x141020286` is under the UI `ApplyBtn` label branch, not the CancelBtn branch. The ApplyBtn path parses `TeamList`, indexes a record with stride `0xB0`, and passes qword `[record-0x30]` to the raw-1469 helper with Status 0. Backend semantics remain unproven.
