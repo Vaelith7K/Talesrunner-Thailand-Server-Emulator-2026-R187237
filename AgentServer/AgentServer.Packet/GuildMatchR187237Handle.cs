@@ -145,6 +145,8 @@ namespace AgentServer.Packet
 		// These R187237 requests have confirmed client-side names but no approved
 		// body-to-legacy mapping yet. Consume them at the raw boundary so they cannot
 		// fall through into an unrelated R186632 logical opcode with the same number.
+		// Raw 1469 is now known to be Int16 status + Int64 PartyID; its relationship
+		// to the legacy Int32 GuildMatchRoomID is not established, so it stays withheld.
 		// 295 is password-bearing: record metadata only and never inspect/log its body.
 		public static void Handle_UnmappedStageRequest(ClientConnection client, byte[] packet, ushort rawOpcode)
 		{
@@ -159,16 +161,22 @@ namespace AgentServer.Packet
 				default: return;
 			}
 
+			string withholdingReason = rawOpcode == 1469
+				? "body=Int16_status+Int64_PartyID;reason=PartyID_to_server_entity_mapping_unverified"
+				: rawOpcode == 295 ? "body=redacted" : "reason=body_contract_unverified";
 			Log.Warning(
-				"R187237 GuildMatch request raw={0} bodyBytes={1}; legacy mapping withheld pending body contract",
+				"R187237 GuildMatch request raw={0} bodyBytes={1}; dispatch withheld: {2}",
 				rawOpcode,
-				bodyBytes);
+				bodyBytes,
+				withholdingReason);
 			GuildMatchProtocolTrace.Event(
 				client != null ? client.ConnectionId : null,
 				eventName,
 				rawOpcode,
 				bodyBytes,
-				rawOpcode == 295 ? "dispatch=withheld;body=redacted" : "dispatch=withheld;body=not_captured");
+				rawOpcode == 1469
+					? "dispatch=withheld;body=Int16_status+Int64_PartyID;reason=PartyID_mapping_unverified"
+					: rawOpcode == 295 ? "dispatch=withheld;body=redacted" : "dispatch=withheld;body=not_captured");
 		}
 
 		// R187237 raw 80 is identified as GET_PARTY_ID_REQ, but its matching
