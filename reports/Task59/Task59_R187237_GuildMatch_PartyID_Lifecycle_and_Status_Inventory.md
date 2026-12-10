@@ -142,3 +142,13 @@ Task65 disassembled the Client packet helper `0x14068F2D0` and confirms:
 - Status 2 in the GuildMatch Accept dialog at `0x14102183F` supplies `[selectedItem+0x30]`; collection loops at `0x141021B92` and `0x141021BD3` also supply qwords at entry `+0x30`.
 
 This strengthens the distinction between manager-held PartyID and caller-selected/list PartyID. Their equality and exact semantics remain unproven. Keep raw 1469 fail-closed until Status 0/1/2 actions and server state transitions are understood.
+
+
+## 10. Task66 — Accept dialog button labels narrow Status 1/2 semantics
+
+The Client function `GUILD_MATCH_UI::CGuildMatchAcceptDlg::onButtonEventNotify` at `0x141021730` compares the dialog button text against literal `"Yes"` and `"No"`:
+
+- The Yes branch (`esi == 3`, text `"Yes"`) invokes `0x141021410`; that helper sends Status 1 at `0x141021451`, then iterates Party/list entries and sends Status 2 for their `+0x30` qwords.
+- The No branch (`esi == 2`, text `"No"`) resolves the selected item, loads `[selectedItem+0x30]`, sets Status 2, and calls `0x14068F2D0` at `0x14102183F`.
+
+This supports naming these as **Yes-path Status 1** and **No-path Status 2** for this dialog only. It does not establish a universal meaning for Status 2 because that status is also used by collection loops. Status 0 remains unresolved; server-side state transitions remain unproven.
