@@ -163,4 +163,4 @@ This identifies Status 0 as the **ApplyBtn / selected TeamList entry** path. It 
 
 ## 12. Task68 — enableMakeGuildParty setting gate
 
-The Client helper `0x14068F2D0` resolves ServerSetting key `enableMakeGuildParty` (literal at VA `0x141B8E170`) with default `"true"`. If the resolved value equals literal `"false"` (VA `0x141B52568`), the helper skips the direct raw-1469 send. This is strong feature-context evidence for the Make Guild Party family, but not a definition of its backend status transitions.
+The Client helper `0x14068F2D0` resolves ServerSetting key `enableMakeGuildParty` (assembled from the 16-byte block at VA `0x141B8E170` plus its four-byte tail at `0x141B8E180`) with default `"true"` constructed on the stack. If the resolved value equals literal `"false"` (VA `0x141B52568`), the helper skips the direct raw-1469 send. This is strong feature-context evidence for the Make Guild Party family, but not a definition of its backend status transitions.
