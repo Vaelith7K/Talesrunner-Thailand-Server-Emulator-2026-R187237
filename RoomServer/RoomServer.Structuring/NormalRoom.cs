@@ -621,6 +621,32 @@ namespace RoomServer.Structuring
 		public bool CheckCanStart(Account User, out int ErrorCode)
 		{
 			ErrorCode = 0;
+			if (RoomKindID == 81)
+			{
+				int requiredGuildPartyMembers = ServerSettingHolder.ServerSettings.GuildMatchPartyMemberCount;
+				if (GuildMatchRoomID <= 0 || RivalGuildMatchRoomID <= 0 ||
+					GuildInfo == null || GuildInfo.guildNum <= 0 ||
+					RivalGuildNum <= 0 || GuildInfo.guildNum == RivalGuildNum ||
+					requiredGuildPartyMembers <= 0)
+				{
+					ErrorCode = 3;
+					Log.Warning("GuildMatch start blocked by invalid paired-room identity room={0} party={1} rivalParty={2} guild={3} rivalGuild={4} required={5}",
+						ID, GuildMatchRoomID, RivalGuildMatchRoomID,
+						GuildInfo != null ? GuildInfo.guildNum : 0, RivalGuildNum, requiredGuildPartyMembers);
+					return false;
+				}
+				int ownerGuildPlayers = Players.Values.Count((Account player) =>
+					player.Attribute != 3 && player.GuildNum == GuildInfo.guildNum);
+				int rivalGuildPlayers = Players.Values.Count((Account player) =>
+					player.Attribute != 3 && player.GuildNum == RivalGuildNum);
+				if (ownerGuildPlayers != requiredGuildPartyMembers || rivalGuildPlayers != requiredGuildPartyMembers)
+				{
+					ErrorCode = 3;
+					Log.Information("GuildMatch start waiting for both full parties room={0} owner={1}/{2} rival={3}/{2}",
+						ID, ownerGuildPlayers, requiredGuildPartyMembers, rivalGuildPlayers);
+					return false;
+				}
+			}
 			if (DateTime.Compare(DateTime.Now, ChangeMapTime.AddSeconds(3.0)) < 0)
 			{
 				ErrorCode = 9;
