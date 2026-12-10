@@ -159,3 +159,8 @@ This supports naming these as **Yes-path Status 1** and **No-path Status 2** for
 The caller at `0x141020286` is reached from the `ApplyBtn` label branch in `0x14101FD70–0x14102043A`. That branch parses `TeamList`, indexes a record using stride `0xB0`, loads qword `[record-0x30]`, sets Status 0, and calls `0x14068F2D0`.
 
 This identifies Status 0 as the **ApplyBtn / selected TeamList entry** path. It does not establish the backend state transition beyond that UI label. The separate CancelBtn branch invokes `0x14101FBC0`, not the raw-1469 helper.
+
+
+## 12. Task68 — enableMakeGuildParty setting gate
+
+The Client helper `0x14068F2D0` resolves ServerSetting key `enableMakeGuildParty` (literal at VA `0x141B8E170`) with default `"true"`. If the resolved value equals literal `"false"` (VA `0x141B52568`), the helper skips the direct raw-1469 send. This is strong feature-context evidence for the Make Guild Party family, but not a definition of its backend status transitions.
