@@ -58,6 +58,6 @@ Updated `tools/tests/guildmatch_party_id_raw_dispatch_acceptance.js` to assert:
 - A manual source-contract review checked 18 critical conditions across the modified Account, ClientConnection, Agent mirror parser, RoomServer pair serializer, and Raw295 handler; all 18 were present. This is not a substitute for executing the Node acceptance suite or compiling C#.
 - Static source assertions have been updated but have not yet been executed in a successful CI run.
 - Split CI into an Ubuntu Node validation job and a Windows 2022 MSBuild job to isolate environment provisioning. Both jobs in run `48568924239` failed before starting: `runner_id=0`, empty runner names, and `steps=[]` for both `ubuntu-latest` and `windows-2022`.
-- Retried the failed jobs; the retry again returned `runner_id=0` for both jobs with no steps. The newest run `48569401605` repeated the same failure for both `ubuntu-latest` and `windows-2022`. This is GitHub hosted-runner provisioning failure, not a C# compile or JavaScript test failure.
+- Retried the failed jobs; the retry again returned `runner_id=0` for both jobs with no steps. The newest push run `48569709251` and PR run `48569729019` repeated the same failure for both `ubuntu-latest` and `windows-2022`. This is GitHub hosted-runner provisioning failure, not a C# compile or JavaScript test failure.
 - No successful RoomServer/AgentServer build or live Client test is claimed.
 - PR #1 remains Draft. Do not test the Client until a successful build is available.
