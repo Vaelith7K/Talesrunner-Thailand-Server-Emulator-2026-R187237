@@ -19,6 +19,7 @@ const crossUseReport = read('reports/Task64/Task64_R187237_PartyID_CrossUse_and_
 const dualSourceReport = read('reports/Task65/Task65_R187237_PartyID_DualSource_Helper_and_Status_Dataflow.md');
 const statusBranchReport = read('reports/Task66/Task66_R187237_GuildMatch_Accept_Dialog_YesNo_Status_Branches.md');
 const applyStatusReport = read('reports/Task67/Task67_R187237_Status0_ApplyBtn_TeamList_Caller.md');
+const settingGateReport = read('reports/Task68/Task68_R187237_Raw1469_enableMakeGuildParty_Setting_Gate.md');
 const roomServerRoom = read('RoomServer/RoomServer.Structuring/NormalRoom.cs');
 const roomServerRooms = read('RoomServer/RoomServer.Structuring/Rooms.cs');
 const agentRoomServerHandle = read('AgentServer/AgentServer.Packet.RoomServer/RoomServerHandle.cs');
@@ -76,6 +77,11 @@ assert(applyStatusReport.includes('ApplyBtn') &&
   applyStatusReport.includes('CancelBtn branch') &&
   applyStatusReport.includes('backend meaning'),
   'Task67 identifies Status 0 as ApplyBtn over a selected TeamList record without overclaiming backend semantics');
+assert(settingGateReport.includes('enableMakeGuildParty') &&
+  settingGateReport.includes('default `"true"`') &&
+  settingGateReport.includes('literal `"false"`') &&
+  settingGateReport.includes('Int16 Status + Int64 caller-supplied PartyID'),
+  'Task68 identifies the exact enableMakeGuildParty setting gate around raw 1469');
 assert(handler.includes('int bodyBytes = GetBodyLength(packet);') &&
   handler.includes('if (bodyBytes < 0)') &&
   handler.includes('requestBody=opaque;') &&
