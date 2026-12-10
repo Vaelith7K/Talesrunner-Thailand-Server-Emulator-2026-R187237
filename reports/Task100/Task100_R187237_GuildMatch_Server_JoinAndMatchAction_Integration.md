@@ -86,10 +86,15 @@ A RoomServer-wide `GuildMatchPairingLock` now serializes the complete ChooseGuil
 - `AgentServer/AgentServer.Structuring/Account.cs`
 - `AgentServer/AgentServer/RoomServer.cs`
 - `AgentServer/AgentServer.Packet/GameRoomHandle.cs`
+- `AgentServer/AgentServer.Packet.RoomServer/RM_SendPlayerInfo.cs`
+- `AgentServer/AgentServer.Structuring/Rooms.cs`
 - `AgentServer/AgentServer.Network/GuildMatchProtocolTrace.cs`
+- `RoomServer/RoomServer.Packet/GameRoomHandle.cs`
+- `RoomServer/RoomServer.Packet/GuildMatchHandle.cs`
 - `tools/tests/guildmatch_match_action_request_body_acceptance.js`
 - `tools/tests/guildmatch_r187237_raw_dispatch_acceptance.js`
 - `tools/tests/guildmatch_party_id_raw_dispatch_acceptance.js`
+- `reports/Task56/Task56_R187237_GuildMatch_ActionNotify_Conditional_Body.md`
 - `reports/Task57/Task57_R187237_GuildMatch_MatchAction_Request_1469_Body.md`
 - `reports/Task59/Task59_R187237_GuildMatch_PartyID_Lifecycle_and_Status_Inventory.md`
 - `reports/Task99/Task99_R187237_GuildMatch_ACK1991_Reserved_ID_Lifecycle.md`
