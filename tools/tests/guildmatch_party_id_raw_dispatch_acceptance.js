@@ -381,7 +381,9 @@ assert(!handler.includes('new GuildMatchGetPartyIdAck') &&
   txOpcodeTable.includes('new Entry("eServer_GUILDMATCH_GET_PARTY_ID_ACK", 1991, 706)') &&
   project.includes('GameRoom_JoinGuildMatch.cs'),
   'ACK1991 uses the legacy logical-706 serializer with the same centrally reserved ID later written by MyPartyInfo');
-assert(partyIdReservationReport.includes('AgentServer owns a central atomic GuildMatchRoomID sequence') &&
+assert(partyIdReservationReport.includes('GuildMatchRoomID = (AgentID << 20) | sequence') &&
+  agentRooms.includes('GuildMatchSequenceBits = 20') &&
+  agentRooms.includes('ServerStatus.MyAgentID') &&
   agentRooms.includes('AllocateGuildMatchRoomID()') &&
   agentRooms.includes('ObserveGuildMatchRoomID(int id)') &&
   agentAccount.includes('PendingGuildMatchRoomID') &&
