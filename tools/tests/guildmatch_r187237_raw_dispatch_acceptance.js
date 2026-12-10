@@ -65,10 +65,11 @@ assert(getInfoHandler.includes('invalidFrameOrBodyLength={0} body=redacted') &&
   !getInfoHandler.includes('GetBodyHex(packet)') &&
   !getInfoHandler.includes('BitConverter.ToString'),
   'malformed lobby Get Guild Info requests log metadata only and never dump body bytes');
-assert(handler.includes('Handle_UnmappedStageRequest') &&
-  handler.includes('295_ENTER_ROOM_GUILDMATCH_REQ_REACHED') &&
-  handler.includes('body=redacted'),
-  'unmapped GuildMatch stage requests fail closed and room-entry body remains redacted');
+assert(connection.includes('if (wire == 295 && CurrentAccount.isLogin)') &&
+  connection.includes('GameRoomHandle.Handle_EnterRoomForGuild(this, packetReader, b);') &&
+  packedRoomHandler.includes('partyIdHigh == 1') &&
+  packedRoomHandler.includes('currentAccount.LastGuildMatchRoomId == sourceGuildMatchRoomId'),
+  'raw 295 is routed to the guarded paired-room resolver; the old generic withheld branch is no longer used');
 const stageHandlerStart = handler.indexOf('public static void Handle_UnmappedStageRequest(');
 const stageHandlerEnd = handler.indexOf('public static void Handle_Protocol(', stageHandlerStart);
 const stageHandler = handler.slice(stageHandlerStart, stageHandlerEnd);
