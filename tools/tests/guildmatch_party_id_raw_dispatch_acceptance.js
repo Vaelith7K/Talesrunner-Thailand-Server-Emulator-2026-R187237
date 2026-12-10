@@ -27,6 +27,7 @@ const roomCreateRaceReport = read('reports/Task80/Task80_R187237_Raw80_RoomCreat
 const roomIdentityMirrorReport = read('reports/Task81/Task81_R187237_AgentServer_CurrentGuildMatchRoomId_Mirror_Synchronization.md');
 const ack1991MakeRoomReport = read('reports/Task82/Task82_R187237_ACK1991_Success_MAKE_ROOM_REQ_and_Remove_1642_AutoCreate.md');
 const preRoomPartyIdBoundaryReport = read('reports/Task83/Task83_R187237_ACK1991_PreRoom_PartyID_vs_MyPartyInfo_RoomID.md');
+const raw80ToMakeRoomKindReport = read('reports/Task85/Task85_R187237_Raw80_RequestValue_to_MAKE_ROOM_RoomKindID_Dataflow.md');
 const agentGameRoomHandle = read('AgentServer/AgentServer.Packet/GameRoomHandle.cs');
 const crossUseReport = read('reports/Task64/Task64_R187237_PartyID_CrossUse_and_Raw80_Caller_Classification.md');
 const dualSourceReport = read('reports/Task65/Task65_R187237_PartyID_DualSource_Helper_and_Status_Dataflow.md');
@@ -202,6 +203,12 @@ assert(preRoomPartyIdBoundaryReport.includes('before the Client sends MAKE_ROOM_
   preRoomPartyIdBoundaryReport.includes('shared current-identity storage, not identical identity values') &&
   preRoomPartyIdBoundaryReport.includes('Do not widen CurrentPartyID'),
   'Task83 keeps the pre-room ACK1991 identity separate from the later MyPartyInfo room identity and legacy Party field');
+assert(raw80ToMakeRoomKindReport.includes('saved Raw80 request value') &&
+  raw80ToMakeRoomKindReport.includes('descriptor DWORD[0]') &&
+  raw80ToMakeRoomKindReport.includes('body-object DWORD[+0x58]') &&
+  raw80ToMakeRoomKindReport.includes('RoomKindID = 79') &&
+  raw80ToMakeRoomKindReport.includes('0x141867BF1'),
+  'Task85 proves the JoinBtn1 Raw80 request value 79 flows through the MakeRoom descriptor into the serialized RoomKindID field');
 assert(ack1991MakeRoomReport.includes('newly requested room has been created') &&
   ack1991MakeRoomReport.includes('cannot be the ACK1991 value') &&
   ack1991MakeRoomReport.includes('MyPartyInfo room-derived value'),
