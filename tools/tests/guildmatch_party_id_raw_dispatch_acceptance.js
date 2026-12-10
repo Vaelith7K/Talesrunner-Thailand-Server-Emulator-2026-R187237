@@ -1,7 +1,7 @@
 'use strict';
 
 // Fail-closed acceptance checks for R187237 raw 80.
-// ACK 1991 is Int64 PartyID, but raw-80 sender contexts/body shapes and the Server value source remain unresolved.
+// Task73 proves the GuildMatch helper sends an Int32 request field; its semantic binding and ACK1991 lifecycle remain gated.
 const fs = require('fs');
 const path = require('path');
 const root = path.resolve(__dirname, '../..');
@@ -15,6 +15,8 @@ const lifecycleReport = read('reports/Task59/Task59_R187237_GuildMatch_PartyID_L
 const callbackReport = read('reports/Task61/Task61_R187237_GetPartyID_ACK_Success_Callback.md');
 const raw80Report = read('reports/Task62/Task62_R187237_Raw80_GetPartyID_Request_Sender_Variants.md');
 const myPartyIdReport = read('reports/Task63/Task63_R187237_MyPartyInfo_Int64_ID_MapKey.md');
+const partyIdSourceReport = read('reports/Task71/Task71_R187237_PartyID_Source_and_Legacy_Party_Field_Separation.md');
+const raw80BindingReport = read('reports/Task73/Task73_R187237_Raw80_GuildMatch_Caller_Binding_and_Int32_Request_Body.md');
 const crossUseReport = read('reports/Task64/Task64_R187237_PartyID_CrossUse_and_Raw80_Caller_Classification.md');
 const dualSourceReport = read('reports/Task65/Task65_R187237_PartyID_DualSource_Helper_and_Status_Dataflow.md');
 const statusBranchReport = read('reports/Task66/Task66_R187237_GuildMatch_Accept_Dialog_YesNo_Status_Branches.md');
@@ -45,9 +47,9 @@ function assert(condition, message) {
 assert(connection.includes('if (wire == 80 && CurrentAccount.isLogin)') &&
   connection.includes('Handle_GetPartyIdRequest(this, packetReader.Buffer, b);'),
   'raw 80 is intercepted before the legacy logical opcode switch');
-assert(handler.includes('no authoritative server-side value source exists') &&
-  handler.includes('never synthesize it from the legacy Int32 room ID'),
-  'raw 80 ACK remains withheld because no authoritative server-side Int64 PartyID source exists');
+assert(partyIdSourceReport.includes('(1UL << 32) | (uint)room.GuildMatchRoomID') &&
+  handler.includes('server_value_source=my_partyinfo_candidate;request_binding=unverified'),
+  'MyPartyInfo provides a concrete 64-bit PartyID candidate while the raw-80-to-ACK1991 binding remains unverified');
 assert(lifecycleReport.includes('Status 3 is the cancel operation') &&
   lifecycleReport.includes('0x1410990DD') &&
   lifecycleReport.includes('CurrentPartyID') &&
@@ -95,8 +97,10 @@ assert(raw80Report.includes('0x1406B4890') &&
   'Task62 records the distinct raw-80 sender body variants and unresolved contexts');
 assert(raw80Report.includes('CTRMyroomDlg::close') &&
   raw80Report.includes('FAILED_BUY_FARM_POINT') &&
-  raw80Report.includes('none of these three paths is positively identified'),
-  'Task62 caller-context update separates Farm Point, Myroom close, and Guild Farm raw-80 variants');
+  raw80Report.includes('none of these three paths is positively identified') &&
+  raw80BindingReport.includes('all four known direct callers') &&
+  raw80BindingReport.includes('Int32 request_value = incoming EDX'),
+  'Task73 refines Task62: all four direct helper callers share the GuildMatch subobject and the request carries Int32 EDX');
 assert(crossUseReport.includes('0x14141BD20') &&
   crossUseReport.includes('UI model `+0x88`') &&
   crossUseReport.includes('ordered Party map') &&
@@ -114,9 +118,11 @@ assert(handler.includes('Rooms.GetRoom(roomId)') &&
   'request diagnostics validate the current RoomKind 79 room');
 assert(handler.includes('80_PARTY_ID_REQ_OBSERVED_ACK_WITHHELD') &&
   handler.includes('body=Int64_PartyID') &&
-  handler.includes('request_body_contract_and_ack_1991_partyid_source_unverified') &&
-  handler.includes('server_value_source=unverified'),
-  'ACK 1991 is verified Int64 PartyID, but raw-80 body contract and server value source remain withheld');
+  handler.includes('request_body_contract_and_ack_1991_binding_unverified') &&
+  handler.includes('server_value_source=my_partyinfo_candidate;request_binding=unverified') &&
+  raw80BindingReport.includes('Raw80 frame body:') &&
+  raw80BindingReport.includes('the exact semantic role of the two Int32 values'),
+  'ACK 1991 remains withheld: request Int32 is known, but its semantic binding and response lifecycle are not fully proven');
 assert(!handler.includes('new GuildMatchGetPartyIdAck') &&
   !handler.includes('SendAsyncRaw(new GuildMatchGetPartyIdAck'),
   'no speculative ACK 1991 is emitted');
