@@ -19,7 +19,7 @@ The request boundary is now sufficiently identified: Task79 binds JoinBtn1 to Ra
 
 ## Implemented lifecycle
 
-1. AgentServer owns a central atomic GuildMatchRoomID sequence. It advances the sequence when reserving an ID and observes IDs from room-list mirrors so the next reservation is above the highest mirrored ID.
+1. AgentServer allocates the low DWORD from a namespace partitioned by the RoomServer-assigned AgentID, plus a process-local atomic 20-bit sequence. Room-list mirrors are still observed for diagnostics and consistency checks.
 2. A valid Raw80 JoinBtn1 request (body Int32=79) reserves one positive Int32 in `Account.PendingGuildMatchRoomID`.
 3. The existing logical opcode 706 serializer emits ACK1991 with two Int32 values: the reserved low DWORD and high DWORD 1. The existing TX table maps logical 706 to raw 1991.
 4. Duplicate Raw80 requests reuse the account's existing reservation instead of allocating a second ID.
@@ -38,7 +38,7 @@ The separate MAKE_ROOM handler retains its own in-flight duplicate guard. That g
 
 ## Scope and uniqueness
 
-The AgentServer allocator centralizes IDs across the RoomServers connected to that AgentServer, avoiding independent per-RoomServer counters issuing the same low DWORD during the normal process lifetime. Room-list mirror observations advance the allocator past IDs already visible to AgentServer. The high DWORD remains 1 to match the existing MyPartyInfo wire composition and Client parser.
+The low DWORD is now `(RoomServerAssignedAgentID << 20) | localSequence`, with an 11-bit positive AgentID namespace and a 20-bit per-AgentID sequence. RoomServer assigns a distinct AgentID to each connected AgentServer process, so two AgentServers connected to the same RoomServer no longer begin from the same low DWORD. A new AgentServer process receives a new AgentID while the RoomServer remains alive; if the RoomServer itself restarts, its active rooms are also lost and its AgentID sequence restarts with them. The high DWORD remains 1 to match the existing MyPartyInfo wire composition and Client parser. The scheme supports AgentIDs 1–2047 and up to 1,048,575 reservations per AgentID; exhaustion fails closed.
 
 This does not claim durable uniqueness across an AgentServer restart while RoomServers remain alive without replaying their active room mirrors. The current RoomServer identity configuration is single-instance by default; multi-process deployment/restart durability remains a separate operational concern.
 
@@ -80,3 +80,18 @@ A follow-up source review tightened the AgentServer→RoomServer reservation tra
 - An attempted RoomKind79 MAKE_ROOM while the account is already in a room now returns the normal create-failure ACK when a pending reservation exists, allowing AgentServer's existing failure callback to clear the reservation.
 
 This makes the internal packet's extra field explicit at the constructor and parser boundaries. It does not change the Client-facing MAKE_ROOM body.
+
+
+## 11. AgentServer namespace partition
+
+A final allocator review found that a process-local counter starting at 1 could collide if multiple AgentServer processes connected to the same RoomServer. The allocator now partitions the low DWORD by the AgentID assigned by RoomServer:
+
+`GuildMatchRoomID = (AgentID << 20) | sequence`
+
+- 11 bits are reserved for positive RoomServer-assigned AgentID (1–2047).
+- 20 bits are reserved for the per-AgentID atomic sequence (1–1,048,575).
+- The resulting ID remains a positive Int32 and is still serialized into the Client PartyID as high DWORD 1 + low DWORD GuildMatchRoomID.
+- A new AgentServer process connected to the same live RoomServer receives a new AgentID namespace, preventing collisions with rooms created by the previous AgentServer process.
+- Exhaustion or missing/invalid AgentID fails closed rather than issuing a potentially colliding value.
+
+This is an in-memory allocation namespace, not a durable database sequence. It assumes RoomServer's AgentID assignment remains unique for the lifetime of its active room set, which is how the current RoomServer actor increments AgentID on each AgentConnectRequest.
