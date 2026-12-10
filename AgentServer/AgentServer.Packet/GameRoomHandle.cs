@@ -259,6 +259,42 @@ namespace AgentServer.Packet
 				GuildMatchProtocolTrace.Event(Client.ConnectionId, "ROOM_INNER_REGIST_MATCH_REQ_REACHED",
 					1348, Math.Max(0, num - 3), "outerWire=1885;dispatch=RoomServer");
 			}
+			if (innerWire == 1266)
+			{
+				int bodyBytes = Math.Max(0, num - 3);
+				if (bodyBytes != 10)
+				{
+					GuildMatchProtocolTrace.Event(Client.ConnectionId, "ROOM_INNER_MATCH_ACTION_REJECTED",
+						1266, bodyBytes, "reason=expected_int16_status_plus_int64_partyid");
+					return;
+				}
+				short status = unchecked((short)(array[2] | (array[3] << 8)));
+				ulong partyId = 0;
+				for (int i = 0; i < 8; i++)
+				{
+					partyId |= (ulong)array[4 + i] << (8 * i);
+				}
+				uint partyIdLow = (uint)partyId;
+				uint partyIdHigh = (uint)(partyId >> 32);
+				NormalRoom currentGuildRoom = Rooms.GetRoom(currentAccount.CurrentRoomId);
+				if (status < 1 || status > 3 || partyIdHigh != 1 || partyIdLow == 0 ||
+					partyIdLow > int.MaxValue || currentGuildRoom == null ||
+					currentGuildRoom.RoomKindID != 79 ||
+					currentGuildRoom.RoomServerID != currentAccount.RoomServerID ||
+					currentGuildRoom.GuildMatchRoomID != (int)partyIdLow ||
+					currentAccount.CurrentGuildMatchRoomId != (int)partyIdLow)
+				{
+					GuildMatchProtocolTrace.Event(Client.ConnectionId, "ROOM_INNER_MATCH_ACTION_REJECTED",
+						1266, bodyBytes, "status=" + status + ";partyIdHigh=" + partyIdHigh +
+						";partyIdLow=" + partyIdLow + ";currentRoom=" + currentAccount.CurrentRoomId +
+						";currentGuildMatchRoom=" + currentAccount.CurrentGuildMatchRoomId +
+						";reason=partyid_not_current_canonical_room_identity");
+					return;
+				}
+				GuildMatchProtocolTrace.Event(Client.ConnectionId, "ROOM_INNER_MATCH_ACTION_VALIDATED",
+					1266, bodyBytes, "status=" + status + ";partyIdHigh=1;partyIdLow=" + partyIdLow +
+					";currentRoom=" + currentAccount.CurrentRoomId + ";dispatch=RoomServer");
+			}
 			if (Conf.ProtocolDebug)
 			{
 				Log.Information("Packed room wrap 1040 wire={0} bytes={1}", innerWire, num);
