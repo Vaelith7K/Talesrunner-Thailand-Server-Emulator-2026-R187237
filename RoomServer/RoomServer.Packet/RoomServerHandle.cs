@@ -669,6 +669,13 @@ namespace RoomServer.Packet
 			NormalRoom room = Rooms.GetRoom(User.CurrentRoomId);
 			short num = reader.ReadLEInt16();
 			reader.ReadLEInt32();
+			if (room == null || room.RoomKindID != 79 ||
+				!room.Players.Values.Any((Account player) => player.UserNum == User.UserNum))
+			{
+				Log.Warning("GuildMatch register rejected outside caller waiting room user={0} room={1} kind={2}",
+					User.UserNum, User.CurrentRoomId, room != null ? room.RoomKindID : -1);
+				return;
+			}
 			int readyNonMasterCount = room.Players.Values.Count((Account p) => p.IsReady && p.RoomPos != room.RoomMasterIndex && p.Attribute != 3);
 			int requiredPartyMembers = ServerSettingHolder.ServerSettings.GuildMatchPartyMemberCount;
 			bool flag = readyNonMasterCount + 1 == requiredPartyMembers;
@@ -688,6 +695,13 @@ namespace RoomServer.Packet
 			NormalRoom room = Rooms.GetRoom(User.CurrentRoomId);
 			reader.ReadLEInt16();
 			reader.ReadLEInt32();
+			if (room == null || room.RoomKindID != 79 ||
+				!room.Players.Values.Any((Account player) => player.UserNum == User.UserNum))
+			{
+				Log.Warning("GuildMatch cancel rejected outside caller waiting room user={0} room={1} kind={2}",
+					User.UserNum, User.CurrentRoomId, room != null ? room.RoomKindID : -1);
+				return;
+			}
 			room.IsSearchGuildMatch = false;
 			room.BroadcastToAll(new GameRoom_CancelGuildMatching(last));
 		}
