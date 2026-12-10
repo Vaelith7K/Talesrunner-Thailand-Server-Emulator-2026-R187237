@@ -87,8 +87,8 @@ assert(room.includes('448_GUILDMATCH_MAKE_ROOM_REACHED') &&
   'GuildMatch MAKE_ROOM handler records entry, rejection, and RoomServer-forwarding milestones');
 
 
-assert(csv.split(/\\r?\\n/).includes('1409,eServer_ENTER_ROOM_ACK,') &&
-  csv.split(/\\r?\\n/).includes('1567,eServer_ENTER_ROOM_DATA_RECV_BEGIN_ACK,'),
+assert(csv.split(/\r?\n/).includes('1409,eServer_ENTER_ROOM_ACK,') &&
+  csv.split(/\r?\n/).includes('1567,eServer_ENTER_ROOM_DATA_RECV_BEGIN_ACK,'),
   'R187237 manifest identifies raw 1409 result ACK and raw 1567 bodyless begin ACK');
 assert(agentEnterRoomError.includes('ns.WriteOP(Opcodes.eServer_ENTER_ROOM_ACK);') &&
   agentEnterRoomError.includes('ns.Write(67);') &&
