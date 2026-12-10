@@ -91,7 +91,7 @@ The Raw80 observation now records both:
 - GuildMatchRoomID from the current AgentServer room mirror;
 - Account.CurrentGuildMatchRoomId from the account-level mirror added in this task.
 
-This lets the next trace distinguish an absent room mirror, an account field that has not yet synchronized, and a stable matching value. The handler also logs the unapproved candidate qword `(1UL << 32) | (uint)account.CurrentGuildMatchRoomId` when the account field is positive. This is diagnostic only; no ACK1991 response is emitted.
+This lets the next trace distinguish an absent room mirror, an account field that has not yet synchronized, and a stable matching value. The handler also logs the unapproved candidate qword `(1UL << 32) | (uint)account.CurrentGuildMatchRoomId` when the account field is positive. This is diagnostic only; Task82 shows the new room's GuildMatchRoomID is allocated after the ACK1991 success continuation sends MAKE_ROOM_REQ, so this room-derived candidate must not be assumed as the ACK1991 value.
 
 ## 6. PartyID candidate boundary
 
