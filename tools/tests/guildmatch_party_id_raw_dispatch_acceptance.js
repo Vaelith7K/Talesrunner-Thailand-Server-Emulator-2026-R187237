@@ -602,5 +602,9 @@ const registerAckIndex = roomServerHandle.indexOf('room.BroadcastToAll(new GameR
 assert(registerStartIndex >= 0 && registerStateIndex > registerStartIndex && registerAckIndex > registerStateIndex,
   'GuildMatch active search state and retry counter are initialized before the REGIST_MATCH ACK is broadcast');
 
+assert(roomServerRoom.includes('bool roomGuildIdentityValid = GuildMatchRoomID > 0 && GuildInfo != null') &&
+  roomServerRoom.includes('RivalGuildMatchRoomID > 0 && RivalGuildNum > 0'),
+  'GuildMatch waiting/paired room admission requires the canonical reserved room identity and reciprocal source identity');
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 GuildMatch Raw80 and Raw295 compatibility checks');
