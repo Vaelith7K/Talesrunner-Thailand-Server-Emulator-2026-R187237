@@ -949,6 +949,19 @@ namespace RoomServer.Structuring
 						GuildInfo != null ? GuildInfo.guildNum : 0, RivalGuildNum);
 					return false;
 				}
+				if (RoomKindID == 81)
+				{
+					int partyLimit = ServerSettingHolder.ServerSettings.GuildMatchPartyMemberCount;
+					int existingGuildMembers = Players.Values.Count((Account player) =>
+						player.Attribute != 3 && player.GuildNum == User.GuildNum);
+					if (partyLimit <= 0 || existingGuildMembers >= partyLimit)
+					{
+						ErrorCode = 23;
+						Log.Warning("GuildMatch paired-room side capacity reached: user={0} guild={1} room={2} current={3} limit={4}",
+							User.UserNum, User.GuildNum, ID, existingGuildMembers, partyLimit);
+						return false;
+					}
+				}
 			}
 			if (isPlaying)
 			{
