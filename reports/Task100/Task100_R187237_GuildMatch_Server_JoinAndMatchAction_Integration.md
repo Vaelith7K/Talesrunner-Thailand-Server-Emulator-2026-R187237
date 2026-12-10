@@ -233,3 +233,27 @@ The deeper post-pairing review found two concrete gaps in the ordinary RoomServe
 - The team binding applies only when IsTeamPlay == 2. Actual RoomKind81 GameMode, IsTeamPlay, MinUser, and MaxUser values still come from the live usp_getRoomKindID / room-kind configuration and must be checked during the consolidated environment validation.
 - No third-party account can now use the normal room-entry path to join a paired room; the Raw295 path remains additionally bound to the caller's saved source PartyID, source guild, RoomServer, and unique reciprocal target.
 - No Build, executable acceptance run, or live Client test was performed. This remains source-level implementation only.
+
+
+## 16. GuildMatch result-recording and spectator isolation
+
+The result path was reviewed from Execute_GameEnd through rank ordering, GenResult, per-player usp_gameresultPlayer, and the guild-level usp_guildMatchRecord call.
+
+### Confirmed result behavior
+
+- RoomKind81/82/83 use the existing GuildMatch reward calculation in Calc_DropItem. It calculates guildMatchPoint and guildPoint per player's rank and passes them to usp_gameresultPlayer together with the actual RoomKindID.
+- GenResult serializes the team-play flag, the winning Team derived from the highest-ranked result row, each player's GuildInfo guild number, rank, and Team. The earlier RoomKind81 guild-to-team binding therefore aligns the serialized team winner with the owning/rival guild identity.
+- The guild-level record is written through usp_guildMatchRecord after rank calculation. The current call supplies successiveWin=0, winTeamLadderPoint=0, loseTeamLadderPoint=0, matchType=0. Stored procedure implementation is not present in this repository, so the meaning/default behavior of those zero values cannot be validated from source alone.
+
+### Fix made
+
+- The previous guild-level result selection used room.PlayerList() without excluding Attribute==3 spectators. A GM/spectator could therefore be selected as the highest-ranked player (and have GuildNum 0 or missing GuildInfo), potentially suppressing or corrupting the guild result.
+- The result path now builds a guildMatchPlayers list containing only non-GM players with positive GuildNum and non-null GuildInfo, selects the winner and opposing guild from that list, and verifies both guild records before calling usp_guildMatchRecord.
+- Added a source assertion to the GuildMatch acceptance script for spectator exclusion and valid opposing guild identities.
+
+### Remaining source/configuration boundary
+
+- The winner is the guild of the highest-ranked eligible player. This is consistent with the current GenResult team winner only when all members of each guild remain on their assigned Team; section 15 now enforces that for new RoomKind81 entrants.
+- A guild-level forfeit/no-opponent case is logged and does not call usp_guildMatchRecord. No forfeiture policy was invented.
+- Database procedure bodies and live RoomKind81 values are external to this source tree and remain part of the single consolidated environment check.
+- No Build, executable acceptance run, or live Client test was performed.
