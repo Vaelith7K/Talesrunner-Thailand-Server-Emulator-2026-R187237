@@ -57,6 +57,8 @@ const roomServerRoom = read('RoomServer/RoomServer.Structuring/NormalRoom.cs');
 const roomServerRooms = read('RoomServer/RoomServer.Structuring/Rooms.cs');
 const agentRoomServerHandle = read('AgentServer/AgentServer.Packet.RoomServer/RoomServerHandle.cs');
 const agentRooms = read('AgentServer/AgentServer.Structuring/Rooms.cs');
+const agentRoomMirror = read('AgentServer/AgentServer.Structuring/NormalRoom.cs');
+const roomGuildMatchHandle = read('RoomServer/RoomServer.Packet/GuildMatchHandle.cs');
 const roomListAck = read('RoomServer/RoomServer.Packet.RoomServer/RM_To_AG_CreateRoom_AddList_AC.cs');
 const roomPacketWriter = read('RoomServer/LocalCommons.Network/PacketWriter.cs');
 const roomNetPacket = read('RoomServer/LocalCommons.Network/NetPacket.cs');
@@ -251,11 +253,18 @@ assert(agentGameRoomHandle.includes('const int fixedHeaderAndTrailerBytes = 12 +
   agentGameRoomHandle.includes('if (reader.Remaining < fixedHeaderAndTrailerBytes)') &&
   agentGameRoomHandle.includes('fixedLength > reader.Remaining - fixedHeaderAndTrailerBytes') &&
   agentGameRoomHandle.includes('reader.ReadLEInt64()') &&
-  agentGameRoomHandle.includes('Rooms.GetRoomForGuild(unchecked((int)partyIdLow))') &&
-  agentGameRoomHandle.includes('partyRoomMatchesSession') &&
-  agentGameRoomHandle.includes('guildMatchPasswordWouldReject') &&
-  agentGameRoomHandle.includes('new RM_PlayerEnterRoom(currentAccount, pw, room.ID, room.RoomKindID, 0, guildmatchroomid, last)'),
-  'Raw295 consumes the bounded PartyID trailer for diagnostics, compares its GuildMatch-room candidate with the legacy session lookup, and preserves current routing');
+  agentGameRoomHandle.includes('int partyInfoState = reader.ReadLEInt32();') &&
+  agentGameRoomHandle.includes('legacyRoomSessionCandidate = reader.ReadLEInt32();') &&
+  agentGameRoomHandle.includes('candidate.GuildMatchRoomID == sourceGuildMatchRoomId') &&
+  agentGameRoomHandle.includes('candidate.RivalGuildMatchRoomID == sourceGuildMatchRoomId') &&
+  agentGameRoomHandle.includes('candidate.GuildNum == currentAccount.GuildNum') &&
+  agentGameRoomHandle.includes('targetRoom.RoomKindID == 81') &&
+  agentGameRoomHandle.includes('targetCandidates.Count == 1') &&
+  agentGameRoomHandle.includes('new RM_PlayerEnterRoom(currentAccount, forwardedPassword,') &&
+  agentGameRoomHandle.includes('targetRoom.ID, targetRoom.RoomKindID, 0, sourceGuildMatchRoomId, last)'),
+  'Raw295 resolves the unique RoomKind81 rival through the PartyID source room; undefined field 2 is diagnostic-only');
+
+
 assert(raw295Field2AuditReport.includes('field 2 is copied from caller stack slot') &&
   raw295Field2AuditReport.includes('no reaching definition for this local slot within the current invocation') &&
   raw295Field2AuditReport.includes('r15d = 14') &&
@@ -377,16 +386,18 @@ assert(roomPacketWriter.includes('public void WriteAnsiFixed_intSize(string valu
   roomPacketWriter.includes('short num = (short)TRAnsi.Encoding.GetBytes(value).Length;') &&
   roomPacketWriter.includes('Write(num);'),
   'room-list guild-name length prefix is a 2-byte short, matching the AgentServer parser');
-assert(roomListAck.includes('ns.WriteAnsiFixed_intSize(room.GuildInfo.guildName);') &&
-  roomListAck.includes('ns.Write(0);') &&
+assert(roomListAck.includes('if (room.RoomKindID == 79 || room.RoomKindID == 81)') &&
+  roomListAck.includes('ns.WriteAnsiFixed_intSize(room.GuildInfo.guildName);') &&
   roomListAck.includes('ns.Write(room.GuildMatchRoomID);') &&
-  roomListAck.includes('ns.Write(1);'),
-  'RoomServer room-list ACK emits guild name, reserved Int32, GuildMatchRoomID Int32, and trailing reserved Int32');
-assert(agentRoomListParser.includes('int fixedLength2 = reader.ReadLEInt16();') &&
-  agentRoomListParser.includes('guildName = reader.ReadBig5StringSafe(fixedLength2);') &&
-  agentRoomListParser.includes('reader.Offset += 4;') &&
-  agentRoomListParser.includes('guildMatchRoomID = reader.ReadLEInt32();'),
-  'AgentServer room-list parser consumes the same GuildMatch metadata field widths and order');
+  roomListAck.includes('ns.Write(room.GuildInfo.guildNum);') &&
+  roomListAck.includes('ns.Write(room.RivalGuildMatchRoomID);') &&
+  agentRoomListParser.includes('roomKindId == 79 || roomKindId == 81') &&
+  agentRoomListParser.includes('guildNum = reader.ReadLEInt32();') &&
+  agentRoomListParser.includes('rivalGuildMatchRoomID = reader.ReadLEInt32();') &&
+  agentRoomMirror.includes('public int GuildNum;') &&
+  agentRoomMirror.includes('public int RivalGuildMatchRoomID;') &&
+  roomGuildMatchHandle.includes('roomForGuild.BroadcastToAgent(new RM_To_AG_CreateRoom_AddList_ACK(roomForGuild));'),
+  'RoomServer mirrors the paired RoomKind81 target identity to AgentServer, including guild and rival IDs');
 
 
 assert(goodsInfoPacket.includes('RoomOpcodes.eRoom_REGISTER_REWARD_NOTIFY') &&
@@ -409,18 +420,22 @@ assert(guildPartyInfoPacket.includes('RoomOpcodes.eRoom_GUILDMATCH_MY_PARTYINFO_
 assert(raw295SentinelReport.includes('r14d = -1') &&
   raw295SentinelReport.includes('cmp dword ptr [rbp - 0x50], r14d') &&
   raw295SentinelReport.includes('same non--1 sentinel requirement') &&
-  agentGameRoomHandle.includes('Task92/93: The Client\'s second Int32') &&
-  agentGameRoomHandle.includes('Do not treat this value as a Client-proven room-session ID'),
-  'Task93 records the Raw295 field-2 non--1 sentinel gate and preserves its unresolved semantic source');
+  agentGameRoomHandle.includes('Task92/93: field 2 is read from an uninitialized Client stack slot') &&
+  agentGameRoomHandle.includes('never use it as a room key'),
+  'Task93 field-2 stack/sentinel evidence is enforced: the value cannot select a room');
+
 
 assert(raw295CorrelationReport.includes('Raw295 sender') &&
   raw295CorrelationReport.includes('literal `"4321"`') &&
   raw295CorrelationReport.includes('ErrorCode=7') &&
   agentGameRoomHandle.includes('password = string.Empty;') &&
+  agentGameRoomHandle.includes('string.Equals(pw, "4321", StringComparison.Ordinal)') &&
+  agentGameRoomHandle.includes('targetRoom.Password != forwardedPassword') &&
   roomServerRoom.includes('Password = settings.Password;') &&
   roomServerRoom.includes('HasPassword = !string.IsNullOrEmpty(Password);') &&
   roomServerRoom.includes('Password != pw && User.Attribute == 0 && RoomKindID != 75'),
-  'Task94 documents the conditional RoomKind79 password mismatch between the Client Raw295 string and the Server passwordless-room policy');
+  'Raw295 normalizes only the observed 4321 placeholder for a passwordless paired RoomKind81 target');
+
 
 assert(raw295ThirdInt32Report.includes('Client network-manager object at offset `+0x9860`') &&
   raw295ThirdInt32Report.includes('default: `79`') &&
@@ -435,12 +450,14 @@ assert(raw295IdentityCorrelationReport.includes('Client callback `0x141562410`')
   raw295IdentityCorrelationReport.includes('UI model at `+0x20`') &&
   raw295IdentityCorrelationReport.includes('Raw295 field 2 is not loaded from UI model `+0x20`') &&
   raw295IdentityCorrelationReport.includes('source/current room') &&
-  agentGameRoomHandle.includes('partyIdMatchesAccountGuildMatchRoom') &&
-  agentGameRoomHandle.includes('partyRoomIsAccountCurrentRoom') &&
-  agentGameRoomHandle.includes('sessionRoomIsAccountCurrentRoom') &&
-  agentGameRoomHandle.includes('";accountCurrentRoom=" + currentAccount.CurrentRoomId') &&
-  agentGameRoomHandle.includes('";partyRoomId=" + (partyRoom != null ? partyRoom.ID : 0)'),
-  'Task96 pairs MyPartyInfo PartyID and room session, keeps Raw295 field2 untrusted, and logs source-vs-destination account-room correlations');
+  agentGameRoomHandle.includes('sourceCandidates.Count == 1') &&
+  agentGameRoomHandle.includes('targetCandidates.Count == 1') &&
+  agentGameRoomHandle.includes('sourceRoom.GuildMatchRoomID') &&
+  agentGameRoomHandle.includes('targetRoom.RivalGuildMatchRoomID') &&
+  agentGameRoomHandle.includes('passwordPlaceholderNormalized') &&
+  agentGameRoomHandle.includes('legacySessionMatchesTarget'),
+  'Task96 paired identity evidence now drives a unique, fail-closed source-to-rival target resolution');
+
 
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 GuildMatch raw 80 fail-closed checks');
