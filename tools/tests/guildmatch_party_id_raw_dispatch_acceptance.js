@@ -247,8 +247,12 @@ assert(raw295LifecycleReport.includes('CurrentGuildMatchRoomId') &&
 assert(agentGameRoomHandle.includes('const int fixedHeaderAndTrailerBytes = 12 + 2 + 8 + 1;') &&
   agentGameRoomHandle.includes('if (reader.Remaining < fixedHeaderAndTrailerBytes)') &&
   agentGameRoomHandle.includes('fixedLength > reader.Remaining - fixedHeaderAndTrailerBytes') &&
-  !agentGameRoomHandle.includes('ReadLEInt64()'),
-  'Raw295 validates three Int32 fields, length prefix, password, opaque eight-byte PartyID trailer, and sequence byte without interpreting PartyID');
+  agentGameRoomHandle.includes('reader.ReadLEInt64()') &&
+  agentGameRoomHandle.includes('Rooms.GetRoomForGuild(unchecked((int)partyIdLow))') &&
+  agentGameRoomHandle.includes('partyRoomMatchesSession') &&
+  agentGameRoomHandle.includes('guildMatchPasswordWouldReject') &&
+  agentGameRoomHandle.includes('new RM_PlayerEnterRoom(currentAccount, pw, room.ID, room.RoomKindID, 0, guildmatchroomid, last)'),
+  'Raw295 consumes the bounded PartyID trailer for diagnostics, compares its GuildMatch-room candidate with the legacy session lookup, and preserves current routing');
 assert(raw295Field2AuditReport.includes('field 2 is copied from caller stack slot') &&
   raw295Field2AuditReport.includes('no reaching definition for this local slot within the current invocation') &&
   raw295Field2AuditReport.includes('r15d = 14') &&
