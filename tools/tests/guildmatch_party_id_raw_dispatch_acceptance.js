@@ -545,5 +545,14 @@ assert(raw295IdentityCorrelationReport.includes('Client callback `0x141562410`')
   'Task96 paired identity evidence now drives a unique, fail-closed source-to-rival target resolution');
 
 
+assert(roomServerRoom.includes('RoomKindID == 81 && User.Attribute != 3') &&
+  roomServerRoom.includes('User.GuildNum != GuildInfo.guildNum && User.GuildNum != RivalGuildNum') &&
+  roomServerRoom.includes('GuildMatch RoomKind81 entry rejected') &&
+  roomServerRoom.includes('Client.GuildNum == GuildInfo.guildNum') &&
+  roomServerRoom.includes('Client.Team = (byte)((Client.GuildNum == GuildInfo.guildNum) ? 1u : 2u)') &&
+  roomServerCreateHandle.includes('if (num == 81)') &&
+  roomServerCreateHandle.includes('Rejected direct RoomKind81 creation'),
+  'paired RoomKind81 admits only its two authenticated guilds, assigns deterministic guild teams, and cannot be client-created directly');
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 GuildMatch Raw80 and Raw295 compatibility checks');
