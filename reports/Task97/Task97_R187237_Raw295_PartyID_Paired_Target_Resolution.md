@@ -51,7 +51,7 @@ Updated RoomServer `RM_To_AG_CreateRoom_AddList_ACK` to include GuildMatch metad
 - RivalGuildMatchRoomID;
 - RivalGuildNum (the source guild's ID stored on the selected target).
 
-The existing reserved Int32 remains in place. The two new Int32 fields are appended after it.
+The existing reserved Int32 remains in place. Three new Int32 fields are appended after it.
 
 Updated AgentServer `RoomServerHandle.CreateRoom_AddList` and its `NormalRoom` mirror model to retain GuildNum and RivalGuildMatchRoomID. The parser reads the new fields when present.
 
@@ -68,9 +68,9 @@ Updated `AgentServer.GameRoomHandle.Handle_EnterRoomForGuild`:
 - Validates PartyID high DWORD == 1 and nonzero low DWORD.
 - Uses the source RoomKind79 mirror when it is still present, matching PartyID low DWORD and the account's GuildNum.
 - Resolves the target from RoomKind81 + RivalGuildMatchRoomID + RivalGuildNum. The target must match the account's GuildNum as RivalGuildNum and have a different target GuildNum.
-- If the source mirror still exists, the target must be on the same RoomServer. The source mirror is optional because RoomServer's generic EnterRoomCheck rejects users who are still in a room, and LeaveRoom removes the source room when its final member leaves. When the source mirror is gone, the target must be unique across all mirrored RoomServers and its RivalGuildNum must match the account; ambiguous candidates fail closed.
+- If exactly one source mirror exists, the target must be on the same RoomServer. The source mirror is optional because RoomServer's generic EnterRoomCheck rejects users who are still in a room, and LeaveRoom removes the source room when its final member leaves. If the source mirror is missing or ambiguous, the target must be unique across all mirrored RoomServers and its RivalGuildNum must match the account; ambiguous target candidates fail closed.
 - Routes the standard `RM_PlayerEnterRoom` to the resolved RoomKind81 target, not the untrusted field-2 lookup.
-- Fails closed with the existing room-entry error if the source or target is missing or ambiguous.
+- Fails closed with the existing room-entry error if no unique target can be resolved. A missing or ambiguous source mirror removes the same-Server constraint and requires a globally unique target.
 
 The old field-2 lookup remains in the trace so a future decrypted capture can compare it against the resolved target. It no longer selects the room.
 
@@ -89,8 +89,8 @@ All other password values and all other room kinds retain their existing behavio
 - No fallback to the uninitialized Raw295 field 2.
 - No use of field 3 as RoomKindID.
 - No global bypass of room passwords.
-- No routing when source or target resolution is ambiguous.
-- When the source mirror exists, target and source must share the same RoomServerID. When it has been removed, the target must be globally unique and its mirrored RivalGuildNum must match the authenticated account's GuildNum.
+- No routing when target resolution is ambiguous.
+- When exactly one source mirror exists, target and source must share the same RoomServerID. When the source mirror is missing or ambiguous, the target must be globally unique and its mirrored RivalGuildNum must match the authenticated account's GuildNum.
 - Source-room candidates, when present, are matched by the authenticated account's GuildNum to avoid selecting another guild's room with a duplicate process-local GuildMatchRoomID.
 
 ## Important remaining qualification
