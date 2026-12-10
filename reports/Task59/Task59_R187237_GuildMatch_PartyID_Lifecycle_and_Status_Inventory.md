@@ -164,3 +164,12 @@ This identifies Status 0 as the **ApplyBtn / selected TeamList entry** path. It 
 ## 12. Task68 — enableMakeGuildParty setting gate
 
 The Client helper `0x14068F2D0` resolves ServerSetting key `enableMakeGuildParty` (assembled from the 16-byte block at VA `0x141B8E170` plus its four-byte tail at `0x141B8E180`) with default `"true"` constructed on the stack. If the resolved value equals literal `"false"` (VA `0x141B52568`), the helper skips the direct raw-1469 send. This is strong feature-context evidence for the Make Guild Party family, but not a definition of its backend status transitions.
+
+
+## 14. Server-side follow-up — constrained Raw1469 routing
+
+The earlier decision in this inventory to keep Raw1469 fail-closed is superseded by the later implementation recorded in Task57 Section 12. The server now preserves the full Int64 PartyID at the R187237 boundary, validates the canonical high DWORD and positive low DWORD, resolves exactly one live RoomKind79 mirror on the caller's RoomServer, and only then forwards the low room key through the existing internal RoomServer message.
+
+This does not treat all PartyIDs as aliases for the caller's ACK1991 value. The request may carry a selected TeamList party ID; the resolver must find that exact target among the current room mirrors. Malformed, unknown, ambiguous, cross-RoomServer, self, and same-guild targets remain rejected.
+
+Status values 0–3 are admitted because the client callsite inventory and UI-path investigations identify those as the observed set. The legacy RoomServer behavior remains unchanged: status 1 follows its acceptance branch; non-1 values follow its existing notification branch. Runtime verification is still required before claiming the full GuildMatch interaction works.
