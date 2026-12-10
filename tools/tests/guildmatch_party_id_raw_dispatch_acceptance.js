@@ -15,6 +15,7 @@ const lifecycleReport = read('reports/Task59/Task59_R187237_GuildMatch_PartyID_L
 const callbackReport = read('reports/Task61/Task61_R187237_GetPartyID_ACK_Success_Callback.md');
 const raw80Report = read('reports/Task62/Task62_R187237_Raw80_GetPartyID_Request_Sender_Variants.md');
 const myPartyIdReport = read('reports/Task63/Task63_R187237_MyPartyInfo_Int64_ID_MapKey.md');
+const crossUseReport = read('reports/Task64/Task64_R187237_PartyID_CrossUse_and_Raw80_Caller_Classification.md');
 const roomServerRoom = read('RoomServer/RoomServer.Structuring/NormalRoom.cs');
 const roomServerRooms = read('RoomServer/RoomServer.Structuring/Rooms.cs');
 const agentRoomServerHandle = read('AgentServer/AgentServer.Packet.RoomServer/RoomServerHandle.cs');
@@ -59,6 +60,19 @@ assert(raw80Report.includes('0x1406B4890') &&
   raw80Report.includes('Int32 value') &&
   raw80Report.includes('string bytes'),
   'Task62 records the distinct raw-80 sender body variants and unresolved contexts');
+assert(raw80Report.includes('CTRMyroomDlg::close') &&
+  raw80Report.includes('FAILED_BUY_FARM_POINT') &&
+  raw80Report.includes('no dedicated GuildMatch GetPartyID sender') === false &&
+  raw80Report.includes('none of these three paths is positively identified'),
+  'Task62 caller-context update separates Farm Point, Myroom close, and Guild Farm raw-80 variants');
+assert(crossUseReport.includes('0x14141BD20') &&
+  crossUseReport.includes('UI model `+0x88`') &&
+  crossUseReport.includes('ordered Party map') &&
+  crossUseReport.includes('No direct assignment, equality comparison') &&
+  crossUseReport.includes('0x14068F2D0') &&
+  crossUseReport.includes('exactly `"false"`'),
+  'Task64 records the MyPartyInfo map-key lookup, unresolved ACK1991 identity link, and setting-gated raw-1469 path');
+
 assert(handler.includes('NormalRoom room = roomId != 0 ? Rooms.GetRoom(roomId) : null;') &&
   handler.includes('only 0 means no room'),
   'GuildMatch room lookup accepts negative signed room IDs and treats only zero as no room');
