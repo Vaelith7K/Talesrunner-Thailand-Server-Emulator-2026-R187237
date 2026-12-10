@@ -1,8 +1,8 @@
 'use strict';
 
 // Source-contract regression for the recovered R187237 outer GuildMatch request 1469.
-// The client body is Int16 status + Int64 PartyID; server dispatch must remain withheld
-// until PartyID is mapped to a verified server-side entity.
+// The client body is Int16 status + Int64 PartyID; dispatch is allowed only after
+// the complete canonical PartyID resolves to one same-RoomServer GuildMatch room.
 const fs = require('fs');
 const path = require('path');
 const root = path.resolve(__dirname, '../..');
@@ -12,6 +12,7 @@ const gate = read('AgentServer/AgentServer.Packet/GuildMatchR187237Handle.cs');
 const legacy = read('AgentServer/AgentServer.Packet/GuildMatchHandle.cs');
 const report = read('reports/Task57/Task57_R187237_GuildMatch_MatchAction_Request_1469_Body.md');
 const clientConnection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
+const roomForward = read('AgentServer/AgentServer.Packet.RoomServer/RM_ChooseGuildForMatch.cs');
 
 function check(ok, message) {
   if (!ok) {
@@ -25,18 +26,25 @@ check(report.includes('Int16 status') && report.includes('Int64 PartyID') &&
   report.includes('0x14068F65F') && report.includes('CANCEL : PartyID[%ld]'),
   'Task57 records the sender, exact 2+8-byte body writes, and PartyID label');
 
-check(gate.includes('case 1469: eventName = "1469_MATCH_ACTION_REQ_REACHED";') &&
-  gate.includes('body=Int16_status+Int64_PartyID') &&
-  gate.includes('PartyID_to_server_entity_mapping_unverified'),
-  'raw 1469 remains fail-closed with the recovered body contract in diagnostics');
+check(gate.includes('public static void Handle_MatchActionRequest') &&
+  gate.includes('if (bodyBytes != 10)') &&
+  gate.includes('short status = unchecked((short)(packet[2] | (packet[3] << 8)));') &&
+  gate.includes('ulong partyId = ReadUInt64LE(packet, 4);') &&
+  gate.includes('partyIdHigh != 1') &&
+  gate.includes('candidate.RoomServerID == account.RoomServerID') &&
+  gate.includes('candidates.Count == 1') &&
+  gate.includes('new RM_ChooseGuildForMatch(account, status, guildMatchRoomId, last)'),
+  'raw 1469 validates the complete 2+8-byte PartyID and resolves exactly one rival room on the caller RoomServer');
 
 check(legacy.includes('short status = reader.ReadLEInt16();') &&
   legacy.includes('int guildmatchroomid = reader.ReadLEInt32();'),
   'legacy ChooseGuildForMatch remains the incompatible 2+4-byte parser');
 
-check(clientConnection.includes('Handle_UnmappedStageRequest') &&
-  clientConnection.includes('1469'),
-  'raw 1469 remains intercepted at the raw-wire boundary');
+check(clientConnection.includes('wire == 1469') &&
+  clientConnection.includes('Handle_MatchActionRequest(this, packetReader.Buffer, b)') &&
+  roomForward.includes('ns.Write(status);') &&
+  roomForward.includes('ns.Write(guildmatchroomid);'),
+  'raw 1469 is intercepted and only the validated room key is forwarded using the legacy internal 2+4-byte contract');
 
 if (process.exitCode) process.exit(process.exitCode);
-console.log('PASS: GuildMatch Match Action request 1469 body gate');
+console.log('PASS: GuildMatch Match Action request 1469 validated PartyID resolver');
