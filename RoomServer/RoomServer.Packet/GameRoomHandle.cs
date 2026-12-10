@@ -41,12 +41,24 @@ namespace RoomServer.Packet
 			bool isStepOn = reader.ReadBoolean();
 			int itemType = reader.ReadLEInt32();
 			int num3 = reader.ReadLEInt32();
-			int reservedGuildMatchRoomID = num == 79 ? reader.ReadLEInt32() : 0;
-			if (num == 79 && reservedGuildMatchRoomID <= 0)
+			int reservedGuildMatchRoomID = 0;
+			if (num == 79)
 			{
-				User.SendAsync(new GameRoom_CreateRoomError(9, last));
-				Log.Error("GuildMatch MAKE_ROOM missing AgentServer PartyID reservation userNum={0}", User.UserNum);
-				return;
+				// RM_SendPlayerInfo ends RoomKind79 with the reserved Int32 followed by
+				// exactly one sequence byte. Reject old/misaligned internal frames.
+				if (reader.Remaining != 5)
+				{
+					User.SendAsync(new GameRoom_CreateRoomError(9, last));
+					Log.Error("GuildMatch MAKE_ROOM internal tail mismatch userNum={0} remaining={1}", User.UserNum, reader.Remaining);
+					return;
+				}
+				reservedGuildMatchRoomID = reader.ReadLEInt32();
+				if (reservedGuildMatchRoomID <= 0)
+				{
+					User.SendAsync(new GameRoom_CreateRoomError(9, last));
+					Log.Error("GuildMatch MAKE_ROOM missing AgentServer PartyID reservation userNum={0}", User.UserNum);
+					return;
+				}
 			}
 			if (num == 79 && (User.GuildNum <= 0 || User.GuildInfo == null))
 			{
