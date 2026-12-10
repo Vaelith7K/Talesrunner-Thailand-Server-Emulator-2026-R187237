@@ -126,8 +126,10 @@ assert(handler.includes('Rooms.GetRoom(roomId)') &&
 assert(partyIdScopeReport.includes('RoomServer-local counter') &&
   partyIdScopeReport.includes('ConnectedRoomID') &&
   partyIdScopeReport.includes('AgentServer room mirror receives GuildMatchRoomID') &&
+  partyIdScopeReport.includes('GetRoomForGuild(int guildmatchroomid)') &&
+  agentRooms.includes('FirstOrDefault((NormalRoom f) => f.GuildMatchRoomID == guildmatchroomid)') &&
   handler.includes('";roomServer=" + roomServerId'),
-  'Task75 proves the candidate ID scope and requires RoomServerID in Raw80 diagnostics');
+  'Task75 proves the candidate ID scope, unscoped GuildMatch lookup, and RoomServerID diagnostics');
 assert(handler.includes('80_PARTY_ID_REQ_OBSERVED_ACK_WITHHELD') &&
   handler.includes('requestValue=') &&
   handler.includes('body=Int64_PartyID') &&
