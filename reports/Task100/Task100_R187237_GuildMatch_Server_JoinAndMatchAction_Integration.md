@@ -411,3 +411,8 @@ This makes raw154 a low-confidence cross-mode compatibility route, not a confirm
 ## 28. Build trigger held until owner-authorized consolidated run
 
 The PR's compatibility workflow previously ran on every branch push and pull request, which could start a build before the agreed source-review checkpoint. Its trigger is now workflow_dispatch only. The workflow still contains the existing static-validation and Windows Release build jobs, but neither is automatically started by subsequent source commits or PR updates. The one consolidated validation/build remains deferred until the source audit is complete and explicitly authorized.
+
+
+### CI event audit
+
+The automatic push/pull_request runs that occurred before the trigger change all completed with runner_id=0 and zero job steps (latest inspected run 48625060157). Neither static-validation nor build reached a runner, so these failures are infrastructure provisioning failures, not source/test/build results. After commit e1d4876 the workflow is workflow_dispatch-only; no run has been started for the later commits.
