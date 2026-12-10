@@ -51,8 +51,8 @@ check(clientConnection.includes('wire == 1469') &&
 check(packedRoomHandler.includes('if (innerWire == 1266)') &&
   packedRoomHandler.includes('if (bodyBytes != 10)') &&
   packedRoomHandler.includes('partyIdHigh != 1') &&
+  packedRoomHandler.includes('currentGuildRoom.GuildNum != currentAccount.GuildNum') &&
   packedRoomHandler.includes('currentGuildRoom.GuildMatchRoomID != (int)partyIdLow') &&
-  packedRoomHandler.includes('currentAccount.CurrentGuildMatchRoomId != (int)partyIdLow') &&
   packedRoomHandler.includes('ROOM_INNER_MATCH_ACTION_VALIDATED'),
   'packed inner 1266 validates the complete canonical PartyID against the caller current GuildMatch room before forwarding');
 
