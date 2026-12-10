@@ -25,6 +25,8 @@ const partyIdSlotAuditReport = read('reports/Task78/Task78_R187237_NetworkManage
 const lobbyRaw80LifecycleReport = read('reports/Task79/Task79_R187237_GuildMatch_Lobby_1642_ACK646_JoinBtn1_Raw80_Lifecycle.md');
 const roomCreateRaceReport = read('reports/Task80/Task80_R187237_Raw80_RoomCreation_Async_Race_and_Pending_State_Repair.md');
 const roomIdentityMirrorReport = read('reports/Task81/Task81_R187237_AgentServer_CurrentGuildMatchRoomId_Mirror_Synchronization.md');
+const ack1991MakeRoomReport = read('reports/Task82/Task82_R187237_ACK1991_Success_MAKE_ROOM_REQ_and_Remove_1642_AutoCreate.md');
+const agentGameRoomHandle = read('AgentServer/AgentServer.Packet/GameRoomHandle.cs');
 const crossUseReport = read('reports/Task64/Task64_R187237_PartyID_CrossUse_and_Raw80_Caller_Classification.md');
 const dualSourceReport = read('reports/Task65/Task65_R187237_PartyID_DualSource_Helper_and_Status_Dataflow.md');
 const statusBranchReport = read('reports/Task66/Task66_R187237_GuildMatch_Accept_Dialog_YesNo_Status_Branches.md');
@@ -194,6 +196,20 @@ assert(roomIdentityMirrorReport.includes('two separate actor destinations') &&
   connection.includes('CurrentGuildMatchRoomId = 0;') &&
   agentRoomServerHandle.includes('account.CurrentGuildMatchRoomId = roomKindId == 79 ? guildMatchRoomID : 0;'),
   'Task81 keeps the AgentServer account GuildMatchRoomID mirror synchronized across either room-entry/room-list actor ordering and clears it on leave');
+assert(ack1991MakeRoomReport.includes('0x141866F10') &&
+  ack1991MakeRoomReport.includes('0x141867AD0') &&
+  ack1991MakeRoomReport.includes('eServer_MAKE_ROOM_REQ') &&
+  ack1991MakeRoomReport.includes('removed the TryCreateWaitingRoom side effect') &&
+  !handler.includes('TryCreateWaitingRoom') &&
+  handler.includes('1642_INFO_ACK_ONLY') &&
+  handler.includes('roomCreation=deferred_to_client_make_room_req_after_ack1991'),
+  'Task82 confirms ACK1991 success leads to raw448 MAKE_ROOM_REQ and GET_GUILD_INFO no longer pre-creates the room');
+assert(connection.includes('case Opcodes.eServer_MAKE_ROOM_REQ:') &&
+  connection.includes('case Opcodes.eServer_MAKE_ROOM_REQ:') &&
+  agentGameRoomHandle.includes('currentAccount.GuildMatchWaitingRoomCreatePending = true;') &&
+  agentGameRoomHandle.includes('new RM_SendPlayerInfo(currentAccount, roomsetting, 0, last)') &&
+  agentGameRoomHandle.includes('GuildMatch MAKE_ROOM duplicate ignored while create is pending'),
+  'the actual RoomKind79 MAKE_ROOM_REQ path owns pending state and forwards to RoomServer with duplicate protection');
 assert(partyIdSlotAuditReport.includes('14 instruction references containing displacement') &&
   partyIdSlotAuditReport.includes('raw opcode is `700 + 2 = 702`') &&
   partyIdSlotAuditReport.includes('eServer_BILLING_ERROR_NOTIFY') &&
