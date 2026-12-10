@@ -168,7 +168,7 @@ assert(roomCreateRaceReport.includes('separate actor path') &&
   roomCreateRaceReport.includes('UserEnterRoomOK') &&
   roomCreateRaceReport.includes('ACK646 write submission occurs before the RoomServer create request is forwarded') &&
   roomCreateRaceReport.includes('pending flag now clears on successful entry and leave') &&
-  connection.includes('GuildMatchWaitingRoomCreatePending = false') &&
+  (connection.match(/GuildMatchWaitingRoomCreatePending = false/g) || []).length === 2 &&
   handler.includes('bool waitingRoomPending = account != null && account.GuildMatchWaitingRoomCreatePending;') &&
   handler.includes('waitingRoomPending={4}'),
   'Task80 records the asynchronous RoomServer creation race, pending-state reset on both transitions, and Raw80 pending diagnostics');
