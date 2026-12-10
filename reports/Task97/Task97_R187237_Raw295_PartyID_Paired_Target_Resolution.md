@@ -100,6 +100,6 @@ The GuildMatchRoomID allocator is RoomServer-process-local. The new lookup rejec
 ## Validation status
 
 - Updated static acceptance coverage in `tools/tests/guildmatch_party_id_raw_dispatch_acceptance.js` for the source/target mirror, unique target resolution, field-2 non-use, and narrow password normalization.
-- GitHub Actions run `48564736930` failed before any step started: job reported `runner_id=0`, empty runner name, and `steps=[]`. This is runner provisioning failure, not a source compile/test result.
+- GitHub Actions runs `48564736930` and `48566429744` failed before any step started: jobs reported `runner_id=0`, empty runner name, and `steps=[]`. Re-running the latter produced the same no-runner result. This is runner provisioning failure, not a source compile/test result.
 - No successful C# build, acceptance-suite execution, or live Client test is claimed.
 - Keep PR #1 draft and do not ask the user to test the Client until a successful build is available.
