@@ -108,7 +108,7 @@ The value is now available for the next response-binding task without repurposin
 - RoomServer-local GuildMatchRoomID allocation is atomic only within one RoomServer process. Multiple RoomServers may still allocate duplicate IDs.
 - AgentServer Rooms.RoomList is keyed by room session ID alone; the account synchronization filters RoomServerID, but the dictionary itself does not solve cross-server duplicate room-session collisions.
 - If the RoomServer room-list ACK is lost or never processed, CurrentGuildMatchRoomId may remain zero until another update path occurs.
-- ACK1991 remains withheld pending proof of the exact response value and handling of a Raw80 request received while room creation is still pending.
+- ACK1991 remains withheld pending proof of the independent pre-MAKE_ROOM PartyID source; the later RoomKind79 GuildMatchRoomID is allocated only after the Client's MAKE_ROOM_REQ.
 
 ## 8. Verification and limits
 
