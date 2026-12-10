@@ -86,6 +86,8 @@ namespace AgentServer.Packet.RoomServer
 				if (account.CurrentRoomId == iD && account.RoomServerID == roomServerID)
 				{
 					account.CurrentGuildMatchRoomId = roomKindId == 79 ? guildMatchRoomID : 0;
+					account.LastGuildMatchRoomId = roomKindId == 79 ? guildMatchRoomID : 0;
+					account.LastGuildMatchRoomServerID = roomKindId == 79 ? roomServerID : 0;
 				}
 			}
 		}
