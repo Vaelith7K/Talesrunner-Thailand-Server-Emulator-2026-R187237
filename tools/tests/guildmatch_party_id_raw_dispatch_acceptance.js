@@ -155,7 +155,7 @@ assert(lobbyRaw80LifecycleReport.includes('CTRGuildMatchLobbyUI::showDialog requ
   lobbyRaw80LifecycleReport.includes('0x14068E200') &&
   lobbyRaw80LifecycleReport.includes('recordCount=0') &&
   lobbyRaw80LifecycleReport.includes('72-byte record stride') &&
-  lobbyRaw80LifecycleReport.includes('does not prove whether the server's ACK646 has arrived by then'),
+  lobbyRaw80LifecycleReport.includes('does not establish whether the server's ACK646 has arrived by then'),
   'Task79 links raw1642 Lobby setup to JoinBtn1 Raw80 callback and documents the variable ACK646 list without inventing timing');
 assert(partyIdSlotAuditReport.includes('14 instruction references containing displacement') &&
   partyIdSlotAuditReport.includes('raw opcode is `700 + 2 = 702`') &&
