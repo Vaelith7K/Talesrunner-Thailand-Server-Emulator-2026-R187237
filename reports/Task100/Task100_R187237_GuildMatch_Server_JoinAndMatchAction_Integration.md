@@ -109,19 +109,21 @@ The UserEnterRoomOK callback now captures the pending reservation before clearin
 - `reports/Task56/Task56_R187237_GuildMatch_ActionNotify_Conditional_Body.md`
 - `reports/Task57/Task57_R187237_GuildMatch_MatchAction_Request_1469_Body.md`
 - `reports/Task59/Task59_R187237_GuildMatch_PartyID_Lifecycle_and_Status_Inventory.md`
+- `reports/Task98/Task98_R187237_Raw295_Account_Scoped_Source_RoomServer_Binding.md`
 - `reports/Task99/Task99_R187237_GuildMatch_ACK1991_Reserved_ID_Lifecycle.md`
 
 ## Validation status
 
 - JavaScript syntax parsing: PASS for the updated acceptance scripts.
-- Source-contract inspection: completed for the Raw80 lock, Raw1469 exact body, canonical PartyID guard, same-RoomServer unique mirror lookup, and internal forwarding.
+- Source-contract inspection: completed for the Raw80 lock, AgentID-partitioned PartyID namespace, Raw1266/Raw1469 exact bodies, canonical PartyID guards, unique same-RoomServer resolution, Raw295 paired-target resolution, and internal RM_CreateRoom_REQ framing.
+- Actor lifecycle review: RoomServer routes are death-watched; termination removes the route and stale room mirrors. Pair acceptance is serialized across AgentServer actors.
 - C# Build: **not run**, intentionally deferred until the server-side change set is consolidated.
 - Full acceptance execution: **not run**.
 - Live Client test: **not run**.
 
 ## Remaining server-side review before the single build/test pass
 
-1. Source review confirmed RoomServer emits `RemoveRoom` and AgentServer removes the corresponding room mirror; the exact RM_CreateRoom_REQ tail is now guarded at five bytes (reserved Int32 + sequence byte).
+1. Source review confirmed normal `RemoveRoom` messages and RoomServer actor termination both remove AgentServer room mirrors; the exact RM_CreateRoom_REQ tail is guarded at five bytes (reserved Int32 + sequence byte).
 2. Keep the legacy RoomServer status 0/1/2/3 notification behavior unchanged until the Client action callback and real state transitions are validated together; the new Raw1469 route validates IDs and the pairing lock prevents double-claim races, but neither rewrites those business semantics.
 3. The reservation remains reusable if the Client retries Raw80 before creating a room; create failures, leave, entry, reset, and disconnect clear it. A lost RoomServer response after a one-way internal forward still requires runtime observation; no speculative timer/retry was added.
 4. Then run one consolidated AgentServer + RoomServer build, fix all compile issues together, run the acceptance suite, and only then begin live Client testing.
