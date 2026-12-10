@@ -15,7 +15,7 @@ The ACK1991 continuation separately passes the saved Raw80 request value 79 into
 5. This makes room creation a Client-originated step after ACK1991 success. The earlier Server behavior that created RoomKind79 immediately after GET_GUILD_INFO raw1642 was premature and conflicted with the Client sequence: the later MAKE_ROOM_REQ would reach GameRoomHandle after the account was already InGame, and the handler's existing guard would return without creating the requested room.
 6. Removed the TryCreateWaitingRoom side effect from Handle_GetGuildInfoRequest. Raw1642 now performs the guild-info handshake and sends ACK646 only.
 7. Moved GuildMatchWaitingRoomCreatePending to the actual RoomKind79 MAKE_ROOM_REQ path, immediately before forwarding RM_SendPlayerInfo to RoomServer. Duplicate in-flight RoomKind79 MAKE_ROOM requests are suppressed.
-8. Pending state is cleared on UserEnterRoomOK, UserLeaveRoomOK, synchronous RoomServer-forward exception, and RoomServer MAKE_ROOM_FAILED_ACK.
+8. Pending state is cleared on UserEnterRoomOK, UserLeaveRoomOK, synchronous RoomServer-forward exception, and the RoomServer MAKE_ROOM_FAILED_ACK.
 9. ACK1991 remains withheld. This task proves the post-ACK room-create request, but it does not prove the exact 64-bit ACK1991 value. The composite (1UL << 32) | GuildMatchRoomID remains a candidate, not an approved response.
 
 ## 1. Client ACK1991 success continuation
@@ -117,7 +117,7 @@ This is a concrete conflict between the speculative 1642 side effect and the Cli
 ### ClientConnection.cs
 
 - Clears pending on UserEnterRoomOK and UserLeaveRoomOK.
-- Clears pending when a RoomServer MAKE_ROOM_FAILED_ACK NetPacket arrives.
+- Clears pending when the RoomServer MAKE_ROOM_FAILED_ACK arrives as a byte[] actor message (RoomServer Account.SendAsync forwards packet bytes to the ClientConnection actor); a NetPacket receive fallback also clears it.
 - Mirrors CurrentGuildMatchRoomId from the room mirror on UserEnterRoomOK when available.
 
 ### RoomServerHandle.cs
@@ -151,5 +151,5 @@ The Client success callback's use of +0x9450 as a validity gate does not by itse
 - Cross-checked raw448 name against the R187237 opcode manifest and RX profile mapping to logical 775.
 - Re-read ClientConnection dispatch and GameRoomHandle's MAKE_ROOM parser/forwarding path.
 - Updated the guild-info handshake acceptance test to assert no room creation on raw1642 and actual RoomKind79 creation on raw448.
-- Added pending-state guards and failure/entry/leave cleanup.
+- Added pending-state guards and failure/entry/leave cleanup. The asynchronous RoomServer error path is checked before outer TX translation in ClientConnection's byte[] receive handler.
 - Static source consistency checks are performed separately. No C# build, full Node acceptance suite, live Client test, or successful GitHub Actions run is claimed.
