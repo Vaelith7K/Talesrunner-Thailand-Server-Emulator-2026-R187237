@@ -258,6 +258,7 @@ assert(agentGameRoomHandle.includes('const int fixedHeaderAndTrailerBytes = 12 +
   agentGameRoomHandle.includes('candidate.GuildMatchRoomID == sourceGuildMatchRoomId') &&
   agentGameRoomHandle.includes('candidate.RivalGuildMatchRoomID == sourceGuildMatchRoomId') &&
   agentGameRoomHandle.includes('candidate.RivalGuildNum == currentAccount.GuildNum') &&
+  agentGameRoomHandle.includes('sourceRoom == null || candidate.RoomServerID == sourceRoom.RoomServerID') &&
   agentGameRoomHandle.includes('candidate.GuildNum == currentAccount.GuildNum') &&
   agentGameRoomHandle.includes('targetRoom.RoomKindID == 81') &&
   agentGameRoomHandle.includes('targetCandidates.Count == 1') &&
@@ -393,9 +394,12 @@ assert(roomListAck.includes('if (room.RoomKindID == 79 || room.RoomKindID == 81)
   roomListAck.includes('ns.Write(room.GuildInfo.guildNum);') &&
   roomListAck.includes('ns.Write(room.RivalGuildMatchRoomID);') &&
   roomListAck.includes('ns.Write(room.RivalGuildNum);') &&
+  roomServerRoom.includes('public int RivalGuildNum;') &&
+  roomGuildMatchHandle.includes('roomForGuild.RivalGuildNum = room.GuildInfo.guildNum;') &&
   agentRoomListParser.includes('roomKindId == 79 || roomKindId == 81') &&
   agentRoomListParser.includes('guildNum = reader.ReadLEInt32();') &&
   agentRoomListParser.includes('rivalGuildMatchRoomID = reader.ReadLEInt32();') &&
+  agentRoomListParser.includes('reader.Remaining >= 12') &&
   agentRoomListParser.includes('rivalGuildNum = reader.ReadLEInt32();') &&
   agentRoomMirror.includes('public int GuildNum;') &&
   agentRoomMirror.includes('public int RivalGuildMatchRoomID;') &&
