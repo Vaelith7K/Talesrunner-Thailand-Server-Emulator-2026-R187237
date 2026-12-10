@@ -406,3 +406,8 @@ A second pass through the client function containing the send site narrows the i
 - The existing no-op dispatch is retained. The outbound serializer's existence is not enough to justify changing paired-room lifecycle semantics.
 
 This makes raw154 a low-confidence cross-mode compatibility route, not a confirmed blocker in the RoomKind81 pair/enter/start/result flow. Its behavior should be revisited only with a capture showing raw154 while in a specific GuildMatch room state.
+
+
+## 28. Build trigger held until owner-authorized consolidated run
+
+The PR's compatibility workflow previously ran on every branch push and pull request, which could start a build before the agreed source-review checkpoint. Its trigger is now workflow_dispatch only. The workflow still contains the existing static-validation and Windows Release build jobs, but neither is automatically started by subsequent source commits or PR updates. The one consolidated validation/build remains deferred until the source audit is complete and explicitly authorized.
