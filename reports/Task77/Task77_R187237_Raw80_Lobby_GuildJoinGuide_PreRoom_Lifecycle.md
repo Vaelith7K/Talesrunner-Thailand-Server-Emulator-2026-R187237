@@ -1,8 +1,8 @@
-# Task77 — Raw80 sender lifecycle: Lobby GuildJoinGuide path and pre-room timing
+# Task77 — Raw80 sender lifecycle: Lobby GuildJoinGuide path and room-timing boundary
 
 ## Scope
 
-Trace the four direct callers of the standalone Raw80 helper `0x14141B4D0`, with emphasis on caller `0x14102BD4E`, which was previously associated with `lobby\\Lobby_GuildJoinGuide.gui`. Determine whether Raw80 is necessarily sent while the account is already inside a RoomServer room, and reassess the Server handler's room-state assumptions.
+Trace the four direct callers of the standalone Raw80 helper `0x14141B4D0`, with emphasis on caller `0x14102BD4E`, which was previously associated with `lobby\\Lobby_GuildJoinGuide.gui`. Determine the UI context of Raw80 and reassess whether the binary proves its timing relative to RoomServer room entry.
 
 Client binary: `/mnt/data/trgame_unpacked.exe`  
 SHA-256: `caa4328d361ede1756525f198a17c5834a78d0f9ae6354213b96580fc1f95922`  
@@ -12,7 +12,7 @@ Image base: `0x140000000`
 
 1. The direct caller at `0x14102BD4E` is inside a UI function that constructs/loads the exact asset `lobby\\Lobby_GuildJoinGuide.gui` at VA `0x141D4F6E0`. It then calls the standalone Raw80 helper with `EDX=79`, `R8D=81`, and `R9B=1`.
 2. A second caller at `0x141028FF9` also references the same `Lobby_GuildJoinGuide.gui` asset and calls the same helper with runtime values from an object at `[r14+0x58]` and `[r14+0x5C]`.
-3. Therefore Raw80 is not exclusively a request emitted from an already-entered GuildMatch room. At least one confirmed sender path belongs to the Lobby GuildJoinGuide UI. The Server must not require `InGame`, a current room mirror, or a current `GuildMatchRoomID` merely to accept/parse this request.
+3. Therefore Raw80 is not exclusively a request emitted from an already-entered GuildMatch room. At least one confirmed sender path belongs to the Lobby GuildJoinGuide UI. This identifies the UI context, but does not by itself prove whether the account has already entered a RoomServer room when the user activates the control. The Server must not impose a room-state precondition until that temporal relationship is proven.
 4. This does **not** prove the exact PartyID value for ACK1991. Task70's shared manager slot proof remains valid, but the Lobby sender may run before a new MyPartyInfo response for the room being requested. The existing MyPartyInfo-derived qword remains only a candidate until its lifecycle is linked to this Lobby request.
 5. The Server Raw80 handler has been adjusted so room state is diagnostic context only. It still validates the exact four-byte body and withholds ACK1991.
 
@@ -83,13 +83,13 @@ At `0x14141B4D0`, the helper:
 
 The helper does not read a current RoomServer room ID or require the MyPartyInfo manager qword `+0x9450` to be populated before sending. ACK1991's success callback separately validates that manager qword as non-sentinel and positive.
 
-This separates the request precondition from the response-success precondition: the Client can send Raw80 from the Lobby UI, while the success continuation later requires a usable PartyID state.
+This separates the request precondition from the response-success precondition: the Client can send Raw80 through a Lobby UI callback, while the success continuation later requires a usable PartyID state. The precise room-entry timing is not established by this helper.
 
 ## 5. Consequence for Server identity/lifecycle
 
 The earlier Server-side diagnostic classified `account_not_in_room`, `room_mirror_missing`, or `guildmatch_room_id_missing` as the apparent reason for withholding ACK. The new caller evidence shows that these are not valid Raw80 request rejection reasons.
 
-A Lobby request may legitimately occur before the account enters a new RoomServer room. Therefore:
+A Lobby UI callback sends Raw80, but the current disassembly does not prove whether that callback fires before or after the server has moved the account into a RoomServer room. Therefore:
 
 - Do not reject Raw80 because `Account.InGame == false`.
 - Do not require `CurrentRoomId` or a RoomServer room mirror to parse the request.
@@ -112,15 +112,15 @@ No speculative PartyID source or RoomKind semantics were introduced.
 
 ## 7. Remaining work
 
-1. Identify the object owning the Lobby GuildJoinGuide's runtime fields and determine when the Client populates them.
-2. Trace the manager `+0x9450` value across Lobby entry, GuildMatch UI opening, room creation, MyPartyInfo receive, and room leave.
-3. Establish whether the Raw80/ACK1991 exchange returns a pre-existing GuildMatch party identity, allocates a new identity, or retrieves a room/session identity.
-4. Trace the ACK1991 success continuation's pending object fields `+0x24`, `+0x28`, and `+0xA8` against the Lobby caller object.
+1. Trace the parent `CTRGuildMatchLobbyUI::showDialog` and determine the exact event sequence between GET_GUILD_INFO_REQ/ACK and the JoinBtn1 Raw80 callback (Task79 continues this).
+2. Identify the object owning the Lobby GuildJoinGuide's runtime fields and determine when the Client populates them.
+3. Trace the manager `+0x9450` value across Lobby entry, GuildMatch UI opening, room creation, MyPartyInfo receive, and room leave.
+4. Establish whether the Raw80/ACK1991 exchange returns a pre-existing GuildMatch party identity, allocates a new identity, or retrieves a room/session identity.
 5. Only then implement the ACK value and Raw1469 server-side ownership/status transitions.
 
 ## Verification and limits
 
-- Re-disassembled caller `0x14102BB10–0x14102BF61`.
+- Re-disassembled caller `0x14102BB10–0x14102BF78`.
 - Re-disassembled caller `0x141028EAC–0x141029022`.
 - Re-disassembled helper `0x14141B4D0` and confirmed the request body write remains UInt16 Raw80 + Int32 EDX.
 - Verified the GUI asset string in the binary string table and its VA mapping.
