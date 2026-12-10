@@ -19,6 +19,7 @@ const partyIdSourceReport = read('reports/Task71/Task71_R187237_PartyID_Source_a
 const raw80BindingReport = read('reports/Task73/Task73_R187237_Raw80_GuildMatch_Caller_Binding_and_Int32_Request_Body.md');
 const raw80ConditionReport = read('reports/Task74/Task74_R187237_Raw80_Request_Value_Condition_Gate_and_Compound_Namespace.md');
 const partyIdScopeReport = read('reports/Task75/Task75_R187237_GuildMatchRoomID_Scope_and_AgentServer_Mirror.md');
+const raw80FalsePositiveReport = read('reports/Task76/Task76_R187237_Raw80_Immediate_Store_False_Positive_Audit.md');
 const crossUseReport = read('reports/Task64/Task64_R187237_PartyID_CrossUse_and_Raw80_Caller_Classification.md');
 const dualSourceReport = read('reports/Task65/Task65_R187237_PartyID_DualSource_Helper_and_Status_Dataflow.md');
 const statusBranchReport = read('reports/Task66/Task66_R187237_GuildMatch_Accept_Dialog_YesNo_Status_Branches.md');
@@ -130,6 +131,11 @@ assert(partyIdScopeReport.includes('RoomServer-local counter') &&
   agentRooms.includes('FirstOrDefault((NormalRoom f) => f.GuildMatchRoomID == guildmatchroomid)') &&
   handler.includes('";roomServer=" + roomServerId'),
   'Task75 proves the candidate ID scope, unscoped GuildMatch lookup, and RoomServerID diagnostics');
+
+assert(raw80FalsePositiveReport.includes('0x141560EC2') &&
+  raw80FalsePositiveReport.includes('not a packet send') &&
+  raw80FalsePositiveReport.includes('No fourth standalone top-level Raw80 packet builder'),
+  'Task76 excludes the GuildMatch-adjacent 0x50 state-map record from top-level Raw80 sender classification');
 assert(handler.includes('80_PARTY_ID_REQ_OBSERVED_ACK_WITHHELD') &&
   handler.includes('requestValue=') &&
   handler.includes('body=Int64_PartyID') &&
