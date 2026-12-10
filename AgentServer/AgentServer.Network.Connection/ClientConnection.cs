@@ -145,6 +145,10 @@ namespace AgentServer.Network.Connections
 				clientConnection.CurrentAccount.InGame = true;
 				clientConnection.CurrentAccount.RoomPos = rsp.Pos;
 				clientConnection.CurrentAccount.RoomServerID = rsp.RoomServerID;
+				lock (clientConnection.CurrentAccount.GuildMatchWaitingRoomLock)
+				{
+					clientConnection.CurrentAccount.GuildMatchWaitingRoomCreatePending = false;
+				}
 			});
 			Receive<UserLeaveRoomOK>(delegate
 			{
@@ -152,6 +156,10 @@ namespace AgentServer.Network.Connections
 				clientConnection.CurrentAccount.InGame = false;
 				clientConnection.CurrentAccount.RoomPos = 0;
 				clientConnection.CurrentAccount.RoomServerID = 0;
+				lock (clientConnection.CurrentAccount.GuildMatchWaitingRoomLock)
+				{
+					clientConnection.CurrentAccount.GuildMatchWaitingRoomCreatePending = false;
+				}
 			});
 			Receive(delegate(UpdateItemInfo rsp)
 			{
