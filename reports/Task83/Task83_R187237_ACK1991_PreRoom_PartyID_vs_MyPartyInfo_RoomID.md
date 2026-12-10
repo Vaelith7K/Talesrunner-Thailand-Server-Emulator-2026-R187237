@@ -33,7 +33,7 @@ This value must exist before the MakeRoom request is sent. It is not a response 
 
 The callback calls 0x140697620. That helper calls 0x141866F10, which writes raw opcode 448 (eServer_MAKE_ROOM_REQ) and serializes a separate room-settings descriptor through 0x141867AD0.
 
-The MakeRoom helper receives the descriptor at manager subobject +0x5608 and uses its room-setting fields and strings. In the observed callback path, the +0x9450 qword is checked as a success precondition but is not passed directly into the MakeRoom serializer.
+The MakeRoom helper receives the descriptor at manager subobject +0x5608 and uses its room-setting fields and strings. In the observed callback path, the +0x9450 qword is checked as a success precondition but is not passed directly into the MakeRoom serializer. The saved Raw80 value 79 is separately passed to a configuration lookup before this call; it is not passed directly as the serialized RoomKindID argument.
 
 This is consistent with a two-phase sequence:
 
