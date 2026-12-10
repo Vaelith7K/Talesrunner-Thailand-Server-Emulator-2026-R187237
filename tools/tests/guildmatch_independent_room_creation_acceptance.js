@@ -53,6 +53,8 @@ assert(create.includes('lock (currentAccount.GuildMatchWaitingRoomLock)') &&
   create.includes('reason=create_already_pending'),
   'RoomKind79 pending guard is set only on Client MAKE_ROOM_REQ and suppresses duplicate in-flight creation');
 assert(connection.includes('Opcodes.eServer_MAKE_ROOM_FAILED_ACK') &&
+  connection.includes('448_GUILDMATCH_CREATE_FAILED_ACK') &&
+  connection.includes('packet[0] | (packet[1] << 8)') &&
   connection.includes('CurrentAccount.GuildMatchWaitingRoomCreatePending = false;') &&
   connection.includes('UserEnterRoomOK') && connection.includes('UserLeaveRoomOK'),
   'RoomKind79 pending state is cleared on failure, successful entry, and leave');
