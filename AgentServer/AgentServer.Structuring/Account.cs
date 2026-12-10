@@ -459,9 +459,9 @@ namespace AgentServer.Structuring
 			lock (GuildMatchWaitingRoomLock)
 			{
 				GuildMatchWaitingRoomCreatePending = false;
+				PendingGuildMatchRoomID = 0;
+				GuildMatchLobbyHandshakeReady = false;
 			}
-			PendingGuildMatchRoomID = 0;
-			GuildMatchLobbyHandshakeReady = false;
 			InGame = false;
 			IsReady = false;
 			RoomPos = 0;
