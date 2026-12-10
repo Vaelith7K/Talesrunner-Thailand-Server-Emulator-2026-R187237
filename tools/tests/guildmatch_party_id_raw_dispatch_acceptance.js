@@ -39,6 +39,7 @@ const roomServerOpcodes = read('RoomServer/RoomServer.Structuring.Opcode/Opcodes
 const txOpcodeTable = read('AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs');
 const txResolver = read('AgentServer/AgentServer.Structuring.Opcode/OpcodeTxResolver.cs');
 const txConnection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
+const agentConf = read('AgentServer/AgentServer/Conf.cs');
 const agentGameRoomHandle = read('AgentServer/AgentServer.Packet/GameRoomHandle.cs');
 const crossUseReport = read('reports/Task64/Task64_R187237_PartyID_CrossUse_and_Raw80_Caller_Classification.md');
 const dualSourceReport = read('reports/Task65/Task65_R187237_PartyID_DualSource_Helper_and_Status_Dataflow.md');
@@ -253,11 +254,15 @@ assert(raw295TxReport.includes('logical 1968 -> raw 1567') &&
   roomEnterErrorPacket.includes('eServer_ENTER_ROOM_ACK') &&
   roomServerOpcodes.includes('eServer_ENTER_ROOM_DATA_RECV_BEGIN_ACK = 1968') &&
   roomServerOpcodes.includes('eServer_ENTER_ROOM_ACK = 91') &&
+  txOpcodeTable.includes('new Entry("eServer_ENTER_ROOM_DATA_RECV_BEGIN_ACK", 1567, 1968)') &&
+  txOpcodeTable.includes('new Entry("eServer_ENTER_ROOM_ACK", 1409, 91)') &&
   txOpcodeTable.includes('new KeyValuePair<ushort, ushort>(91, 1409)') &&
   txOpcodeTable.includes('new KeyValuePair<ushort, ushort>(1968, 1567)') &&
+  txResolver.includes('ushort logical = pair.Key;') &&
   txResolver.includes('ushort raw = pair.Value;') &&
-  txConnection.includes('Profile.Tx.Resolve(logicalOp, out txMappingApplied)'),
-  'Raw295 generic room-entry success/error serializers use the approved single TX boundary: 1567->1968 and 1409->91');
+  txConnection.includes('Profile.Tx.Resolve(logicalOp, out txMappingApplied)') &&
+  agentConf.includes('public static bool EnableTxTranslation = true;'),
+  'Raw295 generic room-entry serializers map legacy logical 1968->R187237 wire 1567 and logical 91->wire 1409 through the enabled single TX boundary');
 assert(ack1991MakeRoomReport.includes('newly requested room has been created') &&
   ack1991MakeRoomReport.includes('cannot be the ACK1991 value') &&
   ack1991MakeRoomReport.includes('MyPartyInfo room-derived value'),
