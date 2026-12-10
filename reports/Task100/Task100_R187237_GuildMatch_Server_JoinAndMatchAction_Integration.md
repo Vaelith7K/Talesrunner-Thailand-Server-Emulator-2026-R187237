@@ -324,3 +324,10 @@ The GuildMatch acceptance script now asserts this caller-to-room binding helper 
 The paired-room transition now writes RivalGuildMatchRoomID, RivalGuildNum, and the search-state reset before publishing RoomKindID=81. EnterRoomCheck uses RoomKindID as the admission discriminator, so publishing 81 last avoids exposing a transient paired state before its reciprocal identity fields are populated. The AgentServer mirror and client notifications are still emitted only after all state fields are set.
 
 Added a source assertion that both reciprocal fields precede the RoomKindID=81 assignment. No wire body or action semantics changed.
+
+
+## 22. Room-transfer participation marker correction
+
+Raw295 is issued after the source RoomKind79 leave has completed. RoomServer therefore clears CurrentGuildMatchRoomId during LeaveRoomReset, while AgentServer preserves the source identity separately as LastGuildMatchRoomId/LastGuildMatchRoomServerID for the Raw295 resolver.
+
+The pairing transition sets IsGuildMatching=true for members of both rooms before the source guild moves. Clearing IsGuildMatching during the source-room leave would make the moving guild's marker differ from the target guild's marker. Since the current source does not establish that this marker should be reset during the transfer, the leave reset clears only CurrentGuildMatchRoomId and deliberately preserves IsGuildMatching. The acceptance assertion was corrected to protect this distinction.
