@@ -369,10 +369,10 @@ namespace AgentServer.Packet
 			uint partyIdHigh = (uint)(partyId >> 32);
 			int sourceGuildMatchRoomId = unchecked((int)partyIdLow);
 
-			// MyPartyInfo PartyID identifies the sender's source waiting room.
-			// When the guilds are paired, RoomServer marks the selected rival room
-			// as kind 81 and stores sourceGuildMatchRoomId in its RivalGuildMatchRoomID.
-			// AgentServer mirrors that paired metadata and resolves the unique target.
+			// MyPartyInfo PartyID carries the source waiting-room GuildMatchRoomID.
+			// The selected rival room is changed to kind 81 and stores both the
+			// source GuildMatchRoomID and source GuildNum. Resolve from that target
+			// link directly: the source room may be removed after its last member leaves.
 			List<NormalRoom> sourceCandidates = partyIdHigh == 1 && partyIdLow != 0 &&
 				currentAccount.GuildNum > 0
 				? Rooms.RoomList.Values.Where(candidate =>
@@ -381,13 +381,15 @@ namespace AgentServer.Packet
 					candidate.GuildNum == currentAccount.GuildNum).ToList()
 				: new List<NormalRoom>();
 			NormalRoom sourceRoom = sourceCandidates.Count == 1 ? sourceCandidates[0] : null;
-			List<NormalRoom> targetCandidates = sourceRoom != null
+			List<NormalRoom> targetCandidates = partyIdHigh == 1 && partyIdLow != 0 &&
+				currentAccount.GuildNum > 0
 				? Rooms.RoomList.Values.Where(candidate =>
 					candidate.RoomKindID == 81 &&
 					candidate.RivalGuildMatchRoomID == sourceGuildMatchRoomId &&
-					candidate.RoomServerID == sourceRoom.RoomServerID &&
+					candidate.RivalGuildNum == currentAccount.GuildNum &&
 					candidate.GuildNum > 0 &&
-					candidate.GuildNum != currentAccount.GuildNum).ToList()
+					candidate.GuildNum != currentAccount.GuildNum &&
+					(sourceRoom == null || candidate.RoomServerID == sourceRoom.RoomServerID)).ToList()
 				: new List<NormalRoom>();
 			NormalRoom targetRoom = targetCandidates.Count == 1 ? targetCandidates[0] : null;
 
@@ -422,6 +424,7 @@ namespace AgentServer.Packet
 				";targetRoomKind=" + (targetRoom != null ? targetRoom.RoomKindID : 0) +
 				";targetRoomGuild=" + (targetRoom != null ? targetRoom.GuildNum : 0) +
 				";targetRivalGuildMatchRoomId=" + (targetRoom != null ? targetRoom.RivalGuildMatchRoomID : 0) +
+				";targetRivalGuild=" + (targetRoom != null ? targetRoom.RivalGuildNum : 0) +
 				";legacyRoomFound=" + (legacyRoom != null) +
 				";legacyRoomId=" + (legacyRoom != null ? legacyRoom.ID : 0) +
 				";legacyRoomKind=" + (legacyRoom != null ? legacyRoom.RoomKindID : 0) +
@@ -434,8 +437,8 @@ namespace AgentServer.Packet
 				";passwordPlaceholderNormalized=" + targetPasswordPlaceholderNormalized +
 				";targetPasswordWouldReject=" + targetPasswordWouldReject);
 
-			if (targetRoom != null && sourceRoom != null &&
-				targetRoom.RoomServerID == sourceRoom.RoomServerID &&
+			if (targetRoom != null &&
+				(sourceRoom == null || targetRoom.RoomServerID == sourceRoom.RoomServerID) &&
 				!targetPasswordWouldReject)
 			{
 				ServerStatus.ToRoomServer(new RM_PlayerEnterRoom(currentAccount, forwardedPassword,
