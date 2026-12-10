@@ -902,6 +902,21 @@ namespace RoomServer.Structuring
 				ErrorCode = 7;
 				return false;
 			}
+			// A paired GuildMatch room is private to the two guilds recorded at
+			// pair acceptance. Raw295 already validates the rival-side identity;
+			// enforce the same rule for ordinary room-entry routes as well.
+			if (RoomKindID == 81 && User.Attribute != 3 &&
+				(GuildInfo == null || GuildInfo.guildNum <= 0 || RivalGuildNum <= 0 ||
+				 GuildInfo.guildNum == RivalGuildNum || User.GuildNum <= 0 ||
+				 User.GuildInfo == null || User.GuildInfo.guildNum != User.GuildNum ||
+				 (User.GuildNum != GuildInfo.guildNum && User.GuildNum != RivalGuildNum)))
+			{
+				ErrorCode = 9;
+				Log.Warning("GuildMatch RoomKind81 entry rejected: user={0} guild={1} room={2} hostGuild={3} rivalGuild={4}",
+					User.UserNum, User.GuildNum, ID,
+					GuildInfo != null ? GuildInfo.guildNum : 0, RivalGuildNum);
+				return false;
+			}
 			if (isPlaying)
 			{
 				ErrorCode = 5;
@@ -1029,9 +1044,18 @@ namespace RoomServer.Structuring
 					{
 						if (!isCompetitionEventMode())
 						{
-							int num2 = Players.Values.Count((Account p) => p.Team == 1);
-							int num3 = Players.Values.Count((Account p) => p.Team == 2);
-							Client.Team = (byte)((RoomKindID == 79) ? 1u : ((num2 <= num3) ? 1u : 2u));
+							if (RoomKindID == 81 && Client.Attribute != 3)
+							{
+								// Team 1 is the paired room's owning guild; Team 2 is
+								// the rival guild. Do not rebalance guild members by count.
+								Client.Team = (byte)((Client.GuildNum == GuildInfo.guildNum) ? 1u : 2u);
+							}
+							else
+							{
+								int num2 = Players.Values.Count((Account p) => p.Team == 1);
+								int num3 = Players.Values.Count((Account p) => p.Team == 2);
+								Client.Team = (byte)((RoomKindID == 79) ? 1u : ((num2 <= num3) ? 1u : 2u));
+							}
 						}
 						else if (Client.PartyType % 2 == 0)
 						{
