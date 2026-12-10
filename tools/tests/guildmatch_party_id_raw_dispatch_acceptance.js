@@ -18,6 +18,7 @@ const myPartyIdReport = read('reports/Task63/Task63_R187237_MyPartyInfo_Int64_ID
 const crossUseReport = read('reports/Task64/Task64_R187237_PartyID_CrossUse_and_Raw80_Caller_Classification.md');
 const dualSourceReport = read('reports/Task65/Task65_R187237_PartyID_DualSource_Helper_and_Status_Dataflow.md');
 const statusBranchReport = read('reports/Task66/Task66_R187237_GuildMatch_Accept_Dialog_YesNo_Status_Branches.md');
+const applyStatusReport = read('reports/Task67/Task67_R187237_Status0_ApplyBtn_TeamList_Caller.md');
 const roomServerRoom = read('RoomServer/RoomServer.Structuring/NormalRoom.cs');
 const roomServerRooms = read('RoomServer/RoomServer.Structuring/Rooms.cs');
 const agentRoomServerHandle = read('AgentServer/AgentServer.Packet.RoomServer/RoomServerHandle.cs');
@@ -69,6 +70,12 @@ assert(statusBranchReport.includes('literal `"Yes"`') &&
   statusBranchReport.includes('Status 2') &&
   statusBranchReport.includes('Status 0'),
   'Task66 records the Accept dialog Yes/No branch evidence while preserving unresolved Status 0');
+assert(applyStatusReport.includes('ApplyBtn') &&
+  applyStatusReport.includes('TeamList') &&
+  applyStatusReport.includes('0x141020286') &&
+  applyStatusReport.includes('CancelBtn branch') &&
+  applyStatusReport.includes('backend meaning'),
+  'Task67 identifies Status 0 as ApplyBtn over a selected TeamList record without overclaiming backend semantics');
 assert(handler.includes('int bodyBytes = GetBodyLength(packet);') &&
   handler.includes('if (bodyBytes < 0)') &&
   handler.includes('requestBody=opaque;') &&
