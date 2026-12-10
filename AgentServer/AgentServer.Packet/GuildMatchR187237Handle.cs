@@ -65,7 +65,10 @@ namespace AgentServer.Packet
 			bool submitted = client.SendAsyncRaw(new GuildMatchGetGuildInfoAck(matchType, 0, last));
 			if (submitted)
 			{
-				account.GuildMatchLobbyHandshakeReady = true;
+				lock (account.GuildMatchWaitingRoomLock)
+				{
+					account.GuildMatchLobbyHandshakeReady = true;
+				}
 				Log.Information("R187237 GuildMatch GET_GUILD_INFO_ACK write submitted to connection actor user={0} guild={1} ackMode={2} protocolRevisionAtAck={3} guildNameLength={4}", account.UserNum, account.GuildNum, matchType, protocolRevisionAtAck, guildInfo.guildName.Length);
 				GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_ACK_WRITE_SUBMITTED", 1642, bodyBytes, "ackOpcode=646;ackBodyBytes=8;ackMode=" + matchType + ";failedReason=0;protocolRevision=" + protocolRevisionAtAck);
 				GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_INFO_ACK_ONLY", 1642, bodyBytes,
