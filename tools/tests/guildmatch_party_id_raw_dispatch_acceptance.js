@@ -585,5 +585,11 @@ assert(read('RoomServer/RoomServer.Packet/GuildMatchHandle.cs').includes('!IsWai
   read('RoomServer/RoomServer.Packet/GuildMatchHandle.cs').includes('search-pick ignored outside an active caller search'),
   'raw 1459 retry-pick route cannot mutate retry/cancel state unless the caller is in an active GuildMatch search');
 
+assert(agentGameRoomHandle.includes('User.GuildNum > 0 && User.GuildInfo != null') &&
+  agentGameRoomHandle.includes('User.GuildInfo.guildNum == User.GuildNum') &&
+  agentGameRoomHandle.includes('room.GuildNum > 0 && room.GuildNum != User.GuildNum') &&
+  agentGameRoomHandle.includes(': new List<NormalRoom>()'),
+  'RoomKind79 rival room-list responses fail closed without a matching account guild identity and exclude the caller guild by GuildNum');
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 GuildMatch Raw80 and Raw295 compatibility checks');
