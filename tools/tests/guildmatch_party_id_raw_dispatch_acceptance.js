@@ -420,6 +420,8 @@ assert(roomListAck.includes('if (room.RoomKindID == 79 || room.RoomKindID == 81)
   agentAccount.includes('public int LastGuildMatchRoomServerID { get; set; }') &&
   connection.includes('LastGuildMatchRoomId = clientConnection.CurrentAccount.CurrentGuildMatchRoomId;') &&
   connection.includes('LastGuildMatchRoomServerID = clientConnection.CurrentAccount.RoomServerID;') &&
+  connection.includes('clientConnection.CurrentAccount.LastGuildMatchRoomId = 0;') &&
+  connection.includes('clientConnection.CurrentAccount.LastGuildMatchRoomServerID = 0;') &&
   connection.includes('LastGuildMatchRoomId = roomMirror.RoomKindID == 79 ? roomMirror.GuildMatchRoomID : 0;') &&
   connection.includes('LastGuildMatchRoomServerID = roomMirror.RoomKindID == 79 ? rsp.RoomServerID : 0;') &&
   agentRoomListParser.includes('account.LastGuildMatchRoomId = roomKindId == 79 ? guildMatchRoomID : 0;') &&
