@@ -35,6 +35,8 @@ const raw295BoundsReport = read('reports/Task89/Task89_R187237_Raw295_Minimum_Fr
 const raw295TxReport = read('reports/Task90/Task90_R187237_Raw295_Room_Entry_Response_TX_Mapping_Audit.md');
 const roomEnterOkPacket = read('RoomServer/RoomServer.Packet.Send/GameRoom_EnterRoomOK.cs');
 const roomEnterErrorPacket = read('RoomServer/RoomServer.Packet.Send/GameRoom_EnterRoomError.cs');
+const roomSendInfoPacket = read('RoomServer/RoomServer.Packet.Send/GameRoom_SendRoomInfo.cs');
+const raw295SemanticReport = read('reports/Task91/Task91_R187237_Raw295_Opcode1409_Shared_Success_Error_ACK.md');
 const roomServerOpcodes = read('RoomServer/RoomServer.Structuring.Opcode/Opcodes.cs');
 const txOpcodeTable = read('AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs');
 const txResolver = read('AgentServer/AgentServer.Structuring.Opcode/OpcodeTxResolver.cs');
@@ -252,6 +254,11 @@ assert(raw295TxReport.includes('logical 1968 -> raw 1567') &&
   raw295TxReport.includes('logical 91 -> raw 1409') &&
   roomEnterOkPacket.includes('eServer_ENTER_ROOM_DATA_RECV_BEGIN_ACK') &&
   roomEnterErrorPacket.includes('eServer_ENTER_ROOM_ACK') &&
+  roomSendInfoPacket.includes('ns.WriteOP(Opcodes.eServer_ENTER_ROOM_ACK)') &&
+  roomSendInfoPacket.includes('ns.Write(roomKindID);') &&
+  roomEnterErrorPacket.includes('ns.Write(67);') &&
+  raw295SemanticReport.includes('shared by two distinct serializers') &&
+  raw295SemanticReport.includes('65-byte frame and 62-byte body') &&
   roomServerOpcodes.includes('eServer_ENTER_ROOM_DATA_RECV_BEGIN_ACK = 1968') &&
   roomServerOpcodes.includes('eServer_ENTER_ROOM_ACK = 91') &&
   txOpcodeTable.includes('new Entry("eServer_ENTER_ROOM_DATA_RECV_BEGIN_ACK", 1567, 1968)') &&
@@ -262,7 +269,7 @@ assert(raw295TxReport.includes('logical 1968 -> raw 1567') &&
   txResolver.includes('ushort raw = pair.Value;') &&
   txConnection.includes('Profile.Tx.Resolve(logicalOp, out txMappingApplied)') &&
   agentConf.includes('public static bool EnableTxTranslation = true;'),
-  'Raw295 generic room-entry serializers map legacy logical 1968->R187237 wire 1567 and logical 91->wire 1409 through the enabled single TX boundary');
+  'Raw295 room-entry TX mappings are correct; logical 91/raw 1409 is a shared success room-info/error ACK with distinct bodies');
 assert(ack1991MakeRoomReport.includes('newly requested room has been created') &&
   ack1991MakeRoomReport.includes('cannot be the ACK1991 value') &&
   ack1991MakeRoomReport.includes('MyPartyInfo room-derived value'),
