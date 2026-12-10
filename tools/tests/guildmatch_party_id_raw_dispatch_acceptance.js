@@ -581,5 +581,9 @@ assert(roomGuildMatchHandle.indexOf('roomForGuild.RivalGuildMatchRoomID = room.G
   roomGuildMatchHandle.indexOf('roomForGuild.RoomKindID = 81;'),
   'paired RoomKind81 state is published only after reciprocal source PartyID and guild identity are populated');
 
+assert(read('RoomServer/RoomServer.Packet/GuildMatchHandle.cs').includes('!IsWaitingRoomMember(value, room) || !room.IsSearchGuildMatch') &&
+  read('RoomServer/RoomServer.Packet/GuildMatchHandle.cs').includes('search-pick ignored outside an active caller search'),
+  'raw 1459 retry-pick route cannot mutate retry/cancel state unless the caller is in an active GuildMatch search');
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 GuildMatch Raw80 and Raw295 compatibility checks');
