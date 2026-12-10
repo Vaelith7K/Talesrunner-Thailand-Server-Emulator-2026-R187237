@@ -162,6 +162,8 @@ namespace RoomServer.Packet
 		{
 			return user != null && room != null && room.RoomKindID == 79 &&
 				room.GuildInfo != null && room.GuildInfo.guildNum > 0 &&
+				user.GuildNum > 0 && user.GuildInfo != null &&
+				user.GuildInfo.guildNum == user.GuildNum &&
 				user.GuildNum == room.GuildInfo.guildNum &&
 				room.PlayerList().Any((Account player) => player.UserNum == user.UserNum);
 		}
