@@ -209,6 +209,8 @@ namespace RoomServer.Structuring
 
 		public int RivalGuildMatchRoomID;
 
+		public int RivalGuildNum;
+
 		public ConcurrentDictionary<int, short> MapItem = new ConcurrentDictionary<int, short>();
 
 		public bool RealItemAppear;
