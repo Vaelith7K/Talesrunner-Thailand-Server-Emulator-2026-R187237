@@ -37,6 +37,7 @@ namespace AgentServer.Packet.RoomServer
 			int guildMatchRoomID = 0;
 			int guildNum = 0;
 			int rivalGuildMatchRoomID = 0;
+			int rivalGuildNum = 0;
 			if (roomKindId == 79 || roomKindId == 81)
 			{
 				int fixedLength2 = reader.ReadLEInt16();
@@ -44,10 +45,11 @@ namespace AgentServer.Packet.RoomServer
 				reader.Offset += 4;
 				guildMatchRoomID = reader.ReadLEInt32();
 				reader.Offset += 4;
-				if (reader.Remaining >= 8)
+				if (reader.Remaining >= 12)
 				{
 					guildNum = reader.ReadLEInt32();
 					rivalGuildMatchRoomID = reader.ReadLEInt32();
+					rivalGuildNum = reader.ReadLEInt32();
 				}
 			}
 			NormalRoom normalRoom = new NormalRoom
@@ -73,6 +75,7 @@ namespace AgentServer.Packet.RoomServer
 				GuildMatchRoomID = guildMatchRoomID,
 				GuildNum = guildNum,
 				RivalGuildMatchRoomID = rivalGuildMatchRoomID,
+				RivalGuildNum = rivalGuildNum,
 				FarmIndex = farmIndex
 			};
 			Rooms.AddOrUpdateRoom(normalRoom.ID, normalRoom);
