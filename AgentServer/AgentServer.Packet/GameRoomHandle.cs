@@ -417,6 +417,9 @@ namespace AgentServer.Packet
 				";field3ClientKindHint=" + clientRoomKindHint +
 				";partyIdHigh=" + partyIdHigh +
 				";partyIdLow=" + partyIdLow +
+				";accountLastGuildMatchRoomId=" + currentAccount.LastGuildMatchRoomId +
+				";accountLastGuildMatchRoomServer=" + currentAccount.LastGuildMatchRoomServerID +
+				";accountSourceIdentityMatches=" + accountSourceIdentityMatches +
 				";sourceCandidateCount=" + sourceCandidates.Count +
 				";sourceRoomId=" + (sourceRoom != null ? sourceRoom.ID : 0) +
 				";sourceRoomServer=" + (sourceRoom != null ? sourceRoom.RoomServerID : 0) +
@@ -442,7 +445,7 @@ namespace AgentServer.Packet
 
 			if (accountSourceIdentityMatches && targetRoom != null &&
 				targetRoom.RoomServerID == currentAccount.LastGuildMatchRoomServerID &&
-				(sourceRoomCandidatesAreConsistent(sourceCandidates, sourceRoom)))
+				sourceCandidates.Count <= 1)
 			{
 				ServerStatus.ToRoomServer(new RM_PlayerEnterRoom(currentAccount, forwardedPassword,
 					targetRoom.ID, targetRoom.RoomKindID, 0, sourceGuildMatchRoomId, last),
