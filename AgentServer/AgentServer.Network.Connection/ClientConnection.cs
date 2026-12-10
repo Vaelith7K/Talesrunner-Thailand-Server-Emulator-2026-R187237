@@ -1871,7 +1871,7 @@ namespace AgentServer.Network.Connections
 					GuildMatchHandle.Handle_GuildMatch_GetRankMyGuild(this, packetReader, b);
 					break;
 				case Opcodes.eServer_GUILDMATCH_GET_PARTY_ID_REQ:
-					GameRoomHandle.Handle_JoinGuildMatch(this, b);
+					GameRoomHandle.Handle_JoinGuildMatch(this, CurrentAccount != null ? CurrentAccount.PendingGuildMatchRoomID : 0, b);
 					break;
 				case Opcodes.eServer_GUILDMATCH_OBSERVER_ENTER_ROOM_RESERVATION_REQ:
 					GuildMatchHandle.Handle_LookingForGuildMatch(this, packetReader, b);
