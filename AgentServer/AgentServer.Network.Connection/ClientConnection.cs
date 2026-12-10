@@ -443,6 +443,12 @@ namespace AgentServer.Network.Connections
 				EACServer.OnLeaveGame(session);
 				LoginTrafficManager.Logout(session, CurrentAccount.UserID, bSendToAllAgentServer: true);
 				CurrentAccount.isDisconnected = true;
+				lock (CurrentAccount.GuildMatchWaitingRoomLock)
+				{
+					CurrentAccount.GuildMatchWaitingRoomCreatePending = false;
+					CurrentAccount.PendingGuildMatchRoomID = 0;
+					CurrentAccount.GuildMatchLobbyHandshakeReady = false;
+				}
 				CurrentAccounts.TryRemove(session, out var _);
 				ServerStatus.LBServerActor.Tell(new OnlineUserUpdate
 				{
