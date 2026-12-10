@@ -181,8 +181,8 @@ After the ACK1991 reservation lifecycle was implemented, the server has a canoni
 - Exact body width must be 10 bytes.
 - Status must be 1–3 (status 0 does not use this inner packet path).
 - PartyID high DWORD must be 1 and low DWORD positive/in range.
-- The low DWORD must match both the current RoomKind79 room mirror's GuildMatchRoomID and the account's CurrentGuildMatchRoomId.
-- The current room mirror must belong to the account's current RoomServer.
+- The low DWORD must match the current RoomKind79 room mirror's GuildMatchRoomID, and the mirror's GuildNum must match the account's guild.
+- The current room mirror must belong to the account's current RoomServer. The mirror is authoritative; the asynchronous account mirror field is not an additional gate.
 
 Invalid or stale PartyIDs are withheld. Valid requests are forwarded unchanged to the existing RoomServer handler, which retains its legacy status response behavior. The handler milestone is metadata-only; no PartyID body bytes are copied into the event detail.
 
