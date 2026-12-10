@@ -174,6 +174,13 @@ assert(roomCreateRaceReport.includes('separate actor path') &&
   handler.includes('bool waitingRoomPending = account != null && account.GuildMatchWaitingRoomCreatePending;') &&
   handler.includes('waitingRoomPending={4}'),
   'Task80 records the asynchronous RoomServer creation race, pending-state reset on both transitions, and Raw80 pending diagnostics');
+assert(connection.includes('var roomMirror = Rooms.GetRoom(rsp.RoomID);') &&
+  connection.includes('CurrentGuildMatchRoomId = roomMirror != null') &&
+  connection.includes('CurrentGuildMatchRoomId = 0;') &&
+  agentRoomServerHandle.includes('foreach (Account account in ClientConnection.CurrentAccounts.Values)') &&
+  agentRoomServerHandle.includes('account.CurrentRoomId == iD && account.RoomServerID == roomServerID') &&
+  agentRoomServerHandle.includes('account.CurrentGuildMatchRoomId = roomKindId == 79 ? guildMatchRoomID : 0;'),
+  'AgentServer mirrors RoomKind79 GuildMatchRoomID onto the account regardless of whether UserEnterRoomOK or the room-list update arrives first');
 assert(partyIdSlotAuditReport.includes('14 instruction references containing displacement') &&
   partyIdSlotAuditReport.includes('raw opcode is `700 + 2 = 702`') &&
   partyIdSlotAuditReport.includes('eServer_BILLING_ERROR_NOTIFY') &&
