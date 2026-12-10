@@ -60,6 +60,14 @@ namespace RoomServer.Packet
 					return;
 				}
 			}
+			if (num == 81)
+			{
+				// RoomKind81 is created only by atomically pairing an existing
+				// RoomKind79 lobby; a client must never create an unpaired instance.
+				User.SendAsync(new GameRoom_CreateRoomError(9, last));
+				Log.Warning("Rejected direct RoomKind81 creation userNum={0}", User.UserNum);
+				return;
+			}
 			if (num == 79 && (User.GuildNum <= 0 || User.GuildInfo == null))
 			{
 				User.SendAsync(new GameRoom_CreateRoomError(9, last));
