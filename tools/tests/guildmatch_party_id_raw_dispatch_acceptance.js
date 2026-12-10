@@ -329,8 +329,10 @@ assert(ack1991MakeRoomReport.includes('0x141866F10') &&
   ack1991MakeRoomReport.includes('eServer_MAKE_ROOM_REQ') &&
   ack1991MakeRoomReport.includes('Removed the TryCreateWaitingRoom side effect') &&
   handler.includes('Rooms.AllocateGuildMatchRoomID()') &&
-  agentSendPlayerInfo.includes('ns.Write(User.PendingGuildMatchRoomID);') &&
-  roomServerCreateHandle.includes('int reservedGuildMatchRoomID = num == 79 ? reader.ReadLEInt32() : 0;') &&
+  agentSendPlayerInfo.includes('int reservedGuildMatchRoomID, byte last)') &&
+  agentSendPlayerInfo.includes('ns.Write(reservedGuildMatchRoomID);') &&
+  roomServerCreateHandle.includes('if (reader.Remaining != 5)') &&
+  roomServerCreateHandle.includes('reservedGuildMatchRoomID = reader.ReadLEInt32();') &&
   roomServerCreateHandle.includes('GuildMatchRoomID = reservedGuildMatchRoomID,'),
   'ACK1991 reservation is propagated through the internal create message and materialized as the actual RoomKind79 identity');
 assert(ack1991MakeRoomReport.includes('0x141866F10') &&
@@ -344,7 +346,10 @@ assert(ack1991MakeRoomReport.includes('0x141866F10') &&
 assert(connection.includes('case Opcodes.eServer_MAKE_ROOM_REQ:') &&
   connection.includes('GameRoomHandle.Handle_CreateGameRoom(this, packetReader, b);') &&
   agentGameRoomHandle.includes('currentAccount.GuildMatchWaitingRoomCreatePending = true;') &&
-  agentGameRoomHandle.includes('new RM_SendPlayerInfo(currentAccount, roomsetting, 0, last)') &&
+  agentGameRoomHandle.includes('reservedGuildMatchRoomID = currentAccount.PendingGuildMatchRoomID;') &&
+  agentGameRoomHandle.includes('currentAccount.PendingGuildMatchRoomID == reservedGuildMatchRoomID') &&
+  agentGameRoomHandle.includes('new RM_SendPlayerInfo(currentAccount, roomsetting, 0, reservedGuildMatchRoomID, last)') &&
+  agentGameRoomHandle.includes('new RM_SendPlayerInfo(currentAccount, roomsetting, 0, 0, last)') &&
   agentGameRoomHandle.includes('GuildMatch MAKE_ROOM duplicate ignored while create is pending'),
   'the actual RoomKind79 MAKE_ROOM_REQ path owns pending state and forwards to RoomServer with duplicate protection');
 assert(partyIdSlotAuditReport.includes('14 instruction references containing displacement') &&
@@ -380,9 +385,10 @@ assert(partyIdReservationReport.includes('AgentServer owns a central atomic Guil
   agentRooms.includes('AllocateGuildMatchRoomID()') &&
   agentRooms.includes('ObserveGuildMatchRoomID(int id)') &&
   agentAccount.includes('PendingGuildMatchRoomID') &&
-  agentSendPlayerInfo.includes('ns.Write(User.PendingGuildMatchRoomID);') &&
+  agentSendPlayerInfo.includes('ns.Write(reservedGuildMatchRoomID);') &&
   roomServerSettings.includes('public int GuildMatchRoomID;') &&
-  roomServerCreateHandle.includes('int reservedGuildMatchRoomID = num == 79 ? reader.ReadLEInt32() : 0;') &&
+  roomServerCreateHandle.includes('if (reader.Remaining != 5)') &&
+  roomServerCreateHandle.includes('reservedGuildMatchRoomID = reader.ReadLEInt32();') &&
   roomServerRoom.includes('GuildMatchRoomID = settings.GuildMatchRoomID;') &&
   roomServerRoom.includes('Rooms.ObserveGuildMatchRoomID(GuildMatchRoomID);') &&
   connection.includes('PendingGuildMatchRoomID = 0;'),
