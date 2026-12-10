@@ -78,12 +78,70 @@ namespace AgentServer.Packet
 		}
 
 
-		// These R187237 requests have confirmed client-side names but no approved
-		// body-to-legacy mapping yet. Consume them at the raw boundary so they cannot
-		// fall through into an unrelated R186632 logical opcode with the same number.
-		// Raw 1469 is now known to be Int16 status + Int64 PartyID; its relationship
-		// to the legacy Int32 GuildMatchRoomID is not established, so it stays withheld.
-		// 295 is password-bearing: record metadata only and never inspect/log its body.
+		// R187237 outer Match Action uses Int16 status + Int64 PartyID. Resolve the
+		// complete canonical PartyID against an AgentServer room mirror before forwarding
+		// the legacy RoomServer status + Int32 room-key message. Never truncate an
+		// arbitrary qword or route a PartyID from another RoomServer.
+		public static void Handle_MatchActionRequest(ClientConnection client, byte[] packet, byte last)
+		{
+			int bodyBytes = GetBodyLength(packet);
+			if (bodyBytes != 10)
+			{
+				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null,
+					"1469_MATCH_ACTION_REJECTED", 1469, bodyBytes, "reason=expected_int16_status_plus_int64_partyid");
+				return;
+			}
+
+			short status = unchecked((short)(packet[2] | (packet[3] << 8)));
+			ulong partyId = ReadUInt64LE(packet, 4);
+			uint partyIdLow = (uint)partyId;
+			uint partyIdHigh = (uint)(partyId >> 32);
+			Account account = client != null ? client.CurrentAccount : null;
+			NormalRoom callerRoom = account != null ? Rooms.GetRoom(account.CurrentRoomId) : null;
+
+			if (status < 0 || status > 3 || partyIdHigh != 1 || partyIdLow == 0 || partyIdLow > int.MaxValue ||
+				account == null || account.GuildNum <= 0 || account.RoomServerID <= 0 ||
+				callerRoom == null || callerRoom.RoomKindID != 79 ||
+				callerRoom.RoomServerID != account.RoomServerID ||
+				callerRoom.GuildNum != account.GuildNum)
+			{
+				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null,
+					"1469_MATCH_ACTION_REJECTED", 1469, bodyBytes,
+					"status=" + status + ";partyIdHigh=" + partyIdHigh + ";partyIdLow=" + partyIdLow +
+					";reason=invalid_status_partyid_or_caller_room");
+				return;
+			}
+
+			int guildMatchRoomId = (int)partyIdLow;
+			List<NormalRoom> candidates = Rooms.RoomList.Values.Where(candidate =>
+				candidate.RoomKindID == 79 &&
+				candidate.GuildMatchRoomID == guildMatchRoomId &&
+				candidate.RoomServerID == account.RoomServerID).ToList();
+			NormalRoom targetRoom = candidates.Count == 1 ? candidates[0] : null;
+			if (targetRoom == null || ReferenceEquals(targetRoom, callerRoom) ||
+				targetRoom.GuildNum <= 0 || targetRoom.GuildNum == account.GuildNum)
+			{
+				GuildMatchProtocolTrace.Event(client.ConnectionId, "1469_MATCH_ACTION_REJECTED", 1469, bodyBytes,
+					"status=" + status + ";partyId=" + partyId + ";candidateCount=" + candidates.Count +
+					";callerRoom=" + callerRoom.ID + ";reason=partyid_not_a_unique_rival_waiting_room");
+				return;
+			}
+
+			ServerStatus.ToRoomServer(
+				new RM_ChooseGuildForMatch(account, status, guildMatchRoomId, last),
+				account.RoomServerID);
+			Log.Information("R187237 GuildMatch Match Action forwarded status={0} partyId={1} callerRoom={2} targetRoom={3} roomServer={4}",
+				status, partyId, callerRoom.ID, targetRoom.ID, account.RoomServerID);
+			GuildMatchProtocolTrace.Event(client.ConnectionId, "1469_MATCH_ACTION_FORWARD_INVOKED", 1469, bodyBytes,
+				"status=" + status + ";partyId=" + partyId + ";targetGuildMatchRoomId=" + guildMatchRoomId +
+				";callerRoom=" + callerRoom.ID + ";targetRoom=" + targetRoom.ID +
+				";roomServer=" + account.RoomServerID + ";mapping=canonical_high1_lowDWORD_to_unique_room_mirror");
+		}
+
+		// These R187237 requests have confirmed names but remain without an approved
+		// legacy body mapping. Consume them at the raw boundary so they cannot fall
+		// through into an unrelated R186632 logical opcode with the same number.
+		// Raw 295 is password-bearing: record metadata only and never inspect/log its body.
 		public static void Handle_UnmappedStageRequest(ClientConnection client, byte[] packet, ushort rawOpcode)
 		{
 			int bodyBytes = GetBodyLength(packet);
@@ -92,14 +150,11 @@ namespace AgentServer.Packet
 			{
 				case 920: eventName = "920_MY_PARTYINFO_REQ_REACHED"; break;
 				case 1459: eventName = "1459_SEARCHING_PARTY_START_REQ_REACHED"; break;
-				case 1469: eventName = "1469_MATCH_ACTION_REQ_REACHED"; break;
 				case 295: eventName = "295_ENTER_ROOM_GUILDMATCH_REQ_REACHED"; break;
 				default: return;
 			}
 
-			string withholdingReason = rawOpcode == 1469
-				? "body=Int16_status+Int64_PartyID;reason=PartyID_to_server_entity_mapping_unverified"
-				: rawOpcode == 295 ? "body=redacted" : "reason=body_contract_unverified";
+			string withholdingReason = rawOpcode == 295 ? "body=redacted" : "reason=body_contract_unverified";
 			Log.Warning(
 				"R187237 GuildMatch request raw={0} bodyBytes={1}; dispatch withheld: {2}",
 				rawOpcode,
@@ -110,9 +165,7 @@ namespace AgentServer.Packet
 				eventName,
 				rawOpcode,
 				bodyBytes,
-				rawOpcode == 1469
-					? "dispatch=withheld;body=Int16_status+Int64_PartyID;reason=PartyID_mapping_unverified"
-					: rawOpcode == 295 ? "dispatch=withheld;body=redacted" : "dispatch=withheld;body=not_captured");
+				rawOpcode == 295 ? "dispatch=withheld;body=redacted" : "dispatch=withheld;body=not_captured");
 		}
 
 		// R187237 Raw80 is the GuildMatch Lobby JoinBtn1 request (Int32 value 79).
@@ -272,6 +325,16 @@ namespace AgentServer.Packet
 				| ((uint)packet[offset + 2] << 16)
 				| ((uint)packet[offset + 3] << 24);
 			return unchecked((int)value);
+		}
+
+		private static ulong ReadUInt64LE(byte[] packet, int offset)
+		{
+			ulong value = 0;
+			for (int i = 0; i < 8; i++)
+			{
+				value |= (ulong)packet[offset + i] << (8 * i);
+			}
+			return value;
 		}
 
 		private static int GetBodyLength(byte[] packet)
