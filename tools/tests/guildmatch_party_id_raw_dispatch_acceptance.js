@@ -156,6 +156,9 @@ assert(partyIdSlotAuditReport.includes('14 instruction references containing dis
   partyIdSlotAuditReport.includes('0x14065EABB') &&
   partyIdSlotAuditReport.includes('low 16 bits are') &&
   partyIdSlotAuditReport.includes('No ACK1991 value is approved') &&
+  partyIdSlotAuditReport.includes('send/reentrancy guard') &&
+  partyIdSlotAuditReport.includes('0x140699C40') &&
+  partyIdSlotAuditReport.includes('0x1411571B7') &&
   handler.includes('80_PARTY_ID_REQ_OBSERVED_ACK_WITHHELD') &&
   !handler.includes('SendAsyncRaw(new GuildMatchGetPartyIdAck'),
   'Task78 identifies raw 702 BillingError overwriting the low bytes of the PartyID slot and keeps ACK1991 fail-closed');
