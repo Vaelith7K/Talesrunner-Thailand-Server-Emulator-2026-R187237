@@ -51,7 +51,14 @@ The Client also sends packed outer 1885 / inner 1266 for nonzero Match Action st
 
 The inner request is forwarded unchanged only after those checks pass. This prevents RoomServer's legacy Int32 read from receiving an arbitrary or stale qword. Status 0 does not use this inner request path.
 
-### 5. Raw dispatch and diagnostics
+### 5. RoomServer route and disconnect safety
+
+- Raw80 now withholds ACK1991 when no RoomServer actor is connected.
+- Raw1469 verifies the caller's exact RoomServer actor still exists before forwarding the selected PartyID.
+- Packed inner 1266 verifies the same route before forwarding the current PartyID.
+- Client disconnect clears the pending reservation, create-pending flag, and lobby-handshake state under the account lock before the account is removed from the active session table.
+
+### 6. Raw dispatch and diagnostics
 
 - ClientConnection intercepts raw 1469 before the legacy logical-opcode switch and routes it to the dedicated parser.
 - Raw 920 remains in the generic withheld-stage path.
@@ -59,7 +66,7 @@ The inner request is forwarded unchanged only after those checks pass. This prev
 - Updated the dedicated Raw1469 source-contract test and raw-dispatch regression assertions.
 - Updated Task57 and Task59 to mark the earlier fail-closed decision as superseded by the constrained resolver.
 
-### 6. Existing ACK1991 room identity lifecycle retained
+### 7. Existing ACK1991 room identity lifecycle retained
 
 - AgentServer reserves the GuildMatchRoomID before ACK1991.
 - The same ID is appended to the internal AgentServer-to-RoomServer create message.
@@ -90,10 +97,9 @@ The inner request is forwarded unchanged only after those checks pass. This prev
 
 ## Remaining server-side review before the single build/test pass
 
-1. Review all GuildMatch room creation and removal paths for stale mirror cleanup and ensure allocator observation is performed for every mirrored RoomKind79 room.
-2. Review RoomServer status 0/1/2/3 behavior against the client callback paths; no RoomServer business logic was changed in this pass.
-3. Verify internal RM_CreateRoom_REQ framing and parser alignment for the appended reservation field.
-4. Review reservation cleanup for disconnect/timeout paths that occur before MAKE_ROOM.
-5. Then run one consolidated AgentServer + RoomServer build, fix all compile issues together, run the acceptance suite, and only then begin live Client testing.
+1. Source review confirmed RoomServer emits `RemoveRoom` and AgentServer removes the corresponding room mirror; the exact RM_CreateRoom_REQ tail is now guarded at five bytes (reserved Int32 + sequence byte).
+2. Keep the legacy RoomServer status 0/1/2/3 notification behavior unchanged until the Client action callback and real state transitions are validated together; the new Raw1469 route validates IDs but does not rewrite these business semantics.
+3. The reservation remains reusable if the Client retries Raw80 before creating a room; create failures, leave, entry, reset, and disconnect clear it. A lost RoomServer response after a one-way internal forward still requires runtime observation; no speculative timer/retry was added.
+4. Then run one consolidated AgentServer + RoomServer build, fix all compile issues together, run the acceptance suite, and only then begin live Client testing.
 
 No successful build or runtime behavior is claimed by this report.
