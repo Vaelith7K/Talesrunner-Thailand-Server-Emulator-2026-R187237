@@ -16,7 +16,7 @@ The ACK1991 continuation separately passes the saved Raw80 request value 79 into
 6. Removed the TryCreateWaitingRoom side effect from Handle_GetGuildInfoRequest. Raw1642 now performs the guild-info handshake and sends ACK646 only.
 7. Moved GuildMatchWaitingRoomCreatePending to the actual RoomKind79 MAKE_ROOM_REQ path, immediately before forwarding RM_SendPlayerInfo to RoomServer. Duplicate in-flight RoomKind79 MAKE_ROOM requests are suppressed.
 8. Pending state is cleared on UserEnterRoomOK, UserLeaveRoomOK, synchronous RoomServer-forward exception, and the RoomServer MAKE_ROOM_FAILED_ACK.
-9. ACK1991 remains withheld. This task proves the post-ACK room-create request, but it does not prove the exact 64-bit ACK1991 value. The composite (1UL << 32) | GuildMatchRoomID remains a candidate, not an approved response.
+9. ACK1991 remains withheld. This task proves the post-ACK room-create request and shows the new room's GuildMatchRoomID is allocated too late to assume it is the pre-room ACK1991 value.
 
 ## 1. Client ACK1991 success continuation
 
