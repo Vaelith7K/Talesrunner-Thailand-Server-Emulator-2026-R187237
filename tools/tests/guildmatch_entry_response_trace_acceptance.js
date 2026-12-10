@@ -16,6 +16,9 @@ const normalRoom = read('RoomServer/RoomServer.Structuring/NormalRoom.cs');
 const createRoom = read('RoomServer/RoomServer.Packet/GameRoomHandle.cs');
 const csv = read('csv/trgame_unpacked_opcode.csv');
 const wireTable = read('AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs');
+const agentEnterRoomError = read('AgentServer/AgentServer.Packet.Send/GameRoom_EnterRoomError.cs');
+const roomEnterRoomError = read('RoomServer/RoomServer.Packet.Send/GameRoom_EnterRoomError.cs');
+const enterRoomAckReport = read('reports/Task90/Task90_R187237_Client_EnterRoom_ACK_Result_Parser_and_Server_Error_Code.md');
 
 function assert(condition, message) {
   if (!condition) {
@@ -82,6 +85,21 @@ assert(room.includes('448_GUILDMATCH_MAKE_ROOM_REACHED') &&
   room.includes('448_GUILDMATCH_CREATE_REJECTED') &&
   room.includes('448_GUILDMATCH_ROOMSERVER_FORWARD_CALL_RETURNED'),
   'GuildMatch MAKE_ROOM handler records entry, rejection, and RoomServer-forwarding milestones');
+
+
+assert(csv.split(/\\r?\\n/).includes('1409,eServer_ENTER_ROOM_ACK,') &&
+  csv.split(/\\r?\\n/).includes('1567,eServer_ENTER_ROOM_DATA_RECV_BEGIN_ACK,'),
+  'R187237 manifest identifies raw 1409 result ACK and raw 1567 bodyless begin ACK');
+assert(agentEnterRoomError.includes('ns.WriteOP(Opcodes.eServer_ENTER_ROOM_ACK);') &&
+  agentEnterRoomError.includes('ns.Write(67);') &&
+  roomEnterRoomError.includes('ns.WriteOP(Opcodes.eServer_ENTER_ROOM_ACK);') &&
+  roomEnterRoomError.includes('ns.Write(67);'),
+  'both Server enter-room error serializers currently emit the same Int32 status 67');
+assert(enterRoomAckReport.includes('Status 66') &&
+  enterRoomAckReport.includes('four additional Int32 values') &&
+  enterRoomAckReport.includes('status 67 response takes the Client\'s generic nonzero logging branch') &&
+  enterRoomAckReport.includes('Raw 1567 is a bodyless room-entry begin/state notification'),
+  'Task90 records the Client 1409 result discriminator, status-66 payload size, generic status-67 path, and bodyless 1567 behavior');
 
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 GuildMatch time/room response trace checks');
