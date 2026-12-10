@@ -48,7 +48,8 @@ Updated RoomServer `RM_To_AG_CreateRoom_AddList_ACK` to include GuildMatch metad
 - guild name;
 - GuildMatchRoomID;
 - GuildNum;
-- RivalGuildMatchRoomID.
+- RivalGuildMatchRoomID;
+- RivalGuildNum (the source guild's ID stored on the selected target).
 
 The existing reserved Int32 remains in place. The two new Int32 fields are appended after it.
 
@@ -65,8 +66,9 @@ Updated `AgentServer.GameRoomHandle.Handle_EnterRoomForGuild`:
 - Keeps field 2 as `legacyRoomSessionCandidate` for diagnostics only.
 - Keeps field 3 diagnostic-only.
 - Validates PartyID high DWORD == 1 and nonzero low DWORD.
-- Requires exactly one source RoomKind79 mirror matching PartyID low DWORD and the account's GuildNum.
-- Requires exactly one target RoomKind81 mirror whose RivalGuildMatchRoomID points back to that source and whose RoomServerID matches.
+- Uses the source RoomKind79 mirror when it is still present, matching PartyID low DWORD and the account's GuildNum.
+- Resolves the target from RoomKind81 + RivalGuildMatchRoomID + RivalGuildNum. The target must match the account's GuildNum as the rival/source guild and have a different target GuildNum.
+- If the source mirror still exists, the target must be on the same RoomServer. If the source room has already been removed after its last member leaves, the target must be unique across all mirrored RoomServers; ambiguous candidates fail closed.
 - Routes the standard `RM_PlayerEnterRoom` to the resolved RoomKind81 target, not the untrusted field-2 lookup.
 - Fails closed with the existing room-entry error if the source or target is missing or ambiguous.
 
@@ -88,14 +90,14 @@ All other password values and all other room kinds retain their existing behavio
 - No use of field 3 as RoomKindID.
 - No global bypass of room passwords.
 - No routing when source or target resolution is ambiguous.
-- No cross-RoomServer pairing lookup: target and source must share the same RoomServerID.
-- Source lookup also matches the authenticated account's GuildNum to avoid selecting another guild's room with a duplicate process-local GuildMatchRoomID.
+- When the source mirror exists, target and source must share the same RoomServerID. When it has been removed, the target must be globally unique and its mirrored RivalGuildNum must match the authenticated account's GuildNum.
+- Source-room candidates, when present, are matched by the authenticated account's GuildNum to avoid selecting another guild's room with a duplicate process-local GuildMatchRoomID.
 
 ## Important remaining qualification
 
 Static evidence proves the PartyID is MyPartyInfo room identity and proves the RoomServer's one-way pairing link from the selected RoomKind81 target back to the source room. The exact Client UI state that chooses which MyPartyInfo model is used by every Raw295 sender variant has not been fully named from RTTI/call-site analysis. This implementation intentionally accepts only the source-room-to-paired-target relationship established by the current Server pairing code; requests that do not fit it fail closed. A live decrypted Raw295 capture is still needed to confirm that the active Client path presents the source PartyID in this request.
 
-The GuildMatchRoomID allocator is RoomServer-process-local. The new lookup rejects multiple source candidates instead of taking the first match, so duplicate IDs across RoomServers cannot silently select an arbitrary room.
+The GuildMatchRoomID allocator is RoomServer-process-local. The new lookup rejects multiple target candidates instead of taking the first match. If the source room has been removed, the retained RivalGuildNum plus uniqueness check prevents a duplicate local ID from silently selecting an arbitrary target.
 
 ## Validation status
 
