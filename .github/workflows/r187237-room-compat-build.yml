@@ -1,12 +1,8 @@
 name: R187237 Room Compatibility Build
 
 on:
-  push:
-    branches:
-      - work/r187237-room-inner-opcode-compat
-  pull_request:
-    branches:
-      - main
+  # Build and acceptance validation are deliberately manual until the source
+  # audit is complete and the owner authorizes the single consolidated run.
   workflow_dispatch:
 
 jobs:
