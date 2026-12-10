@@ -114,7 +114,7 @@ R187237 opcode manifest:
 
 The two `b4` entries match the two leading 4-byte fields. The parser then conditionally reads the count-dependent records. A zero count consumes no record payload.
 
-## 4. Current Server behavior vs recovered Client contract
+## 4. Server behavior at this Task79 snapshot (superseded by Task82)
 
 Current Server implementation in `GuildMatchR187237Handle.Handle_GetGuildInfoRequest`:
 
@@ -134,6 +134,8 @@ The two-Int32 ACK body is a structurally valid zero-record response according to
 - Whether JoinBtn1 Raw80 fires before or after the server's room-creation operation is not established.
 
 Do not change the Server's room-creation behavior solely from this evidence. Keep it marked as a Server policy that requires separate validation.
+
+Task82 subsequently traced ACK1991 success to the Client's raw448 MAKE_ROOM_REQ and removed the server-side TryCreateWaitingRoom side effect from raw1642. The behavior described in this section is historical, not the current branch behavior.
 
 ## 5. Corrected room-timing conclusion
 
