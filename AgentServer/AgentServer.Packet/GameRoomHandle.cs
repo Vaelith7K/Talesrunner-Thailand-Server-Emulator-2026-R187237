@@ -326,10 +326,8 @@ namespace AgentServer.Packet
 		public static void Handle_EnterRoomForGuild(ClientConnection Client, PacketReader reader, byte last)
 		{
 			Account currentAccount = Client.CurrentAccount;
-			// PacketReader starts immediately after the 2-byte opcode. The R187237
-			// Raw295 sender writes 3 x int32, int16 password length, password bytes,
-			// an 8-byte PartyID trailer, and the final sequence byte. Require the
-			// complete frame; the trailer is consumed below for correlation diagnostics only.
+			// R187237 Raw295 carries three Int32s, a length-prefixed string, and
+			// an eight-byte PartyID trailer. The final byte is the outer sequence.
 			const int fixedHeaderAndTrailerBytes = 12 + 2 + 8 + 1;
 			if (reader.Remaining < fixedHeaderAndTrailerBytes)
 			{
@@ -346,13 +344,16 @@ namespace AgentServer.Packet
 				Client.SendAsync(new GameRoom_EnterRoomError(1, 155, last));
 				return;
 			}
-			int guildmatchroomid = reader.ReadLEInt32();
-			// Task92/93: The Client's second Int32 is copied from a caller stack slot with
-			// no reaching definition on the Raw295 path. Preserve the legacy lookup for now,
-			// but compare it with the independent PartyID-derived GuildMatch room candidate.
-			int roomsession = reader.ReadLEInt32();
-			// Task95: Client field 3 is a transformed discriminator from network-manager +0x9860 (79/80/143/144),
-			// not an authoritative destination RoomKindID. Keep it diagnostic-only.
+
+			// Task87: field 1 is MyPartyInfo model +0x1C (body +0x88), which the
+			// current serializer sets to 1. It is a Client party-info state value,
+			// not GuildMatchRoomID. RoomServer historically discards this RM field.
+			int partyInfoState = reader.ReadLEInt32();
+			// Task92/93: field 2 is read from an uninitialized Client stack slot on
+			// this path. Keep it for diagnostics only; never use it as a room key.
+			int legacyRoomSessionCandidate = reader.ReadLEInt32();
+			// Task95: field 3 is a Client state discriminator (79/80/143/144), not
+			// the destination room's authoritative RoomKindID.
 			int clientRoomKindHint = reader.ReadLEInt32();
 			reader.ReadLEInt16();
 			string pw = reader.ReadBig5StringSafe(fixedLength);
@@ -366,53 +367,86 @@ namespace AgentServer.Packet
 			ulong partyId = unchecked((ulong)reader.ReadLEInt64());
 			uint partyIdLow = (uint)partyId;
 			uint partyIdHigh = (uint)(partyId >> 32);
-			NormalRoom partyRoom = partyIdHigh == 1 && partyIdLow != 0
-				? Rooms.GetRoomForGuild(unchecked((int)partyIdLow))
-				: null;
-			NormalRoom room = Rooms.GetRoom(roomsession);
-			bool partyRoomMatchesSession = room != null && ReferenceEquals(room, partyRoom);
-			// Task96: correlate the PartyID-derived room with the sender's current room state.
-			// This distinguishes a source-lobby PartyID from a selected destination-room PartyID.
-			bool partyIdMatchesAccountGuildMatchRoom = partyIdHigh == 1 &&
-				partyIdLow == unchecked((uint)currentAccount.CurrentGuildMatchRoomId);
-			bool partyRoomIsAccountCurrentRoom = partyRoom != null &&
-				partyRoom.ID == currentAccount.CurrentRoomId;
-			bool sessionRoomIsAccountCurrentRoom = room != null &&
-				room.ID == currentAccount.CurrentRoomId;
-			bool guildMatchPasswordWouldReject = room != null && room.RoomKindID == 79 &&
-				currentAccount.Attribute == 0 && room.Password != pw;
+			int sourceGuildMatchRoomId = unchecked((int)partyIdLow);
+
+			// MyPartyInfo PartyID identifies the sender's source waiting room.
+			// When the guilds are paired, RoomServer marks the selected rival room
+			// as kind 81 and stores sourceGuildMatchRoomId in its RivalGuildMatchRoomID.
+			// AgentServer mirrors that paired metadata and resolves the unique target.
+			List<NormalRoom> sourceCandidates = partyIdHigh == 1 && partyIdLow != 0 &&
+				currentAccount.GuildNum > 0
+				? Rooms.RoomList.Values.Where(candidate =>
+					candidate.RoomKindID == 79 &&
+					candidate.GuildMatchRoomID == sourceGuildMatchRoomId &&
+					candidate.GuildNum == currentAccount.GuildNum).ToList()
+				: new List<NormalRoom>();
+			NormalRoom sourceRoom = sourceCandidates.Count == 1 ? sourceCandidates[0] : null;
+			List<NormalRoom> targetCandidates = sourceRoom != null
+				? Rooms.RoomList.Values.Where(candidate =>
+					candidate.RoomKindID == 81 &&
+					candidate.RivalGuildMatchRoomID == sourceGuildMatchRoomId &&
+					candidate.RoomServerID == sourceRoom.RoomServerID &&
+					candidate.GuildNum > 0 &&
+					candidate.GuildNum != currentAccount.GuildNum).ToList()
+				: new List<NormalRoom>();
+			NormalRoom targetRoom = targetCandidates.Count == 1 ? targetCandidates[0] : null;
+
+			// Retain the old field-2 lookup as a diagnostic comparison only.
+			NormalRoom legacyRoom = Rooms.GetRoom(legacyRoomSessionCandidate);
+			bool legacySessionMatchesTarget = targetRoom != null &&
+				ReferenceEquals(legacyRoom, targetRoom);
+			bool sourceRoomIsAccountCurrentRoom = sourceRoom != null &&
+				sourceRoom.ID == currentAccount.CurrentRoomId;
+			bool targetPasswordPlaceholderNormalized = targetRoom != null &&
+				targetRoom.RoomKindID == 81 &&
+				string.IsNullOrEmpty(targetRoom.Password) &&
+				string.Equals(pw, "4321", StringComparison.Ordinal);
+			string forwardedPassword = targetPasswordPlaceholderNormalized ? string.Empty : pw;
+			bool targetPasswordWouldReject = targetRoom != null &&
+				currentAccount.Attribute == 0 && targetRoom.Password != forwardedPassword;
+
 			GuildMatchProtocolTrace.Event(Client.ConnectionId, "295_RESOLUTION_DIAGNOSTIC", 295,
 				reader.Size - 3,
-				"field1=" + guildmatchroomid +
-				";field2RoomSessionCandidate=" + roomsession +
+				"partyInfoState=" + partyInfoState +
+				";field2RoomSessionCandidate=" + legacyRoomSessionCandidate +
 				";field3ClientKindHint=" + clientRoomKindHint +
 				";partyIdHigh=" + partyIdHigh +
 				";partyIdLow=" + partyIdLow +
-				";accountGuildMatchRoom=" + currentAccount.CurrentGuildMatchRoomId +
+				";sourceCandidateCount=" + sourceCandidates.Count +
+				";sourceRoomId=" + (sourceRoom != null ? sourceRoom.ID : 0) +
+				";sourceRoomServer=" + (sourceRoom != null ? sourceRoom.RoomServerID : 0) +
+				";sourceRoomGuild=" + (sourceRoom != null ? sourceRoom.GuildNum : 0) +
+				";targetCandidateCount=" + targetCandidates.Count +
+				";targetRoomId=" + (targetRoom != null ? targetRoom.ID : 0) +
+				";targetRoomServer=" + (targetRoom != null ? targetRoom.RoomServerID : 0) +
+				";targetRoomKind=" + (targetRoom != null ? targetRoom.RoomKindID : 0) +
+				";targetRoomGuild=" + (targetRoom != null ? targetRoom.GuildNum : 0) +
+				";targetRivalGuildMatchRoomId=" + (targetRoom != null ? targetRoom.RivalGuildMatchRoomID : 0) +
+				";legacyRoomFound=" + (legacyRoom != null) +
+				";legacyRoomId=" + (legacyRoom != null ? legacyRoom.ID : 0) +
+				";legacyRoomKind=" + (legacyRoom != null ? legacyRoom.RoomKindID : 0) +
+				";legacySessionMatchesTarget=" + legacySessionMatchesTarget +
+				";accountGuild=" + currentAccount.GuildNum +
 				";accountCurrentRoom=" + currentAccount.CurrentRoomId +
-				";accountRoomServer=" + currentAccount.RoomServerID +
-				";partyIdMatchesAccountGuildMatchRoom=" + partyIdMatchesAccountGuildMatchRoom +
-				";sessionRoomFound=" + (room != null) +
-				";partyRoomFound=" + (partyRoom != null) +
-				";partyRoomId=" + (partyRoom != null ? partyRoom.ID : 0) +
-				";partyRoomIsAccountCurrentRoom=" + partyRoomIsAccountCurrentRoom +
-				";sessionRoomIsAccountCurrentRoom=" + sessionRoomIsAccountCurrentRoom +
-				";partyRoomSessionSame=" + partyRoomMatchesSession +
-				";sessionRoomKind=" + (room != null ? room.RoomKindID : 0) +
-				";sessionRoomHasPassword=" + (room != null && room.HasPassword) +
+				";sourceRoomIsAccountCurrentRoom=" + sourceRoomIsAccountCurrentRoom +
 				";passwordLength=" + pw.Length +
-				";guildMatchPasswordWouldReject=" + guildMatchPasswordWouldReject);
-			if (room != null)
+				";forwardedPasswordLength=" + forwardedPassword.Length +
+				";passwordPlaceholderNormalized=" + targetPasswordPlaceholderNormalized +
+				";targetPasswordWouldReject=" + targetPasswordWouldReject);
+
+			if (targetRoom != null && sourceRoom != null &&
+				targetRoom.RoomServerID == sourceRoom.RoomServerID &&
+				!targetPasswordWouldReject)
 			{
-				if (guildMatchPasswordWouldReject)
-				{
-					Log.Warning("Raw295 GuildMatch password policy mismatch userNum={0} room={1} clientPasswordLength={2} serverPasswordLength={3}",
-						currentAccount.UserNum, room.ID, pw.Length, room.Password.Length);
-				}
-				ServerStatus.ToRoomServer(new RM_PlayerEnterRoom(currentAccount, pw, room.ID, room.RoomKindID, 0, guildmatchroomid, last), room.RoomServerID);
+				ServerStatus.ToRoomServer(new RM_PlayerEnterRoom(currentAccount, forwardedPassword,
+					targetRoom.ID, targetRoom.RoomKindID, 0, sourceGuildMatchRoomId, last),
+					targetRoom.RoomServerID);
 			}
 			else
 			{
+				Log.Warning("Raw295 GuildMatch target resolution rejected userNum={0} partyId={1} sourceCandidates={2} targetCandidates={3} legacyRoom={4}",
+					currentAccount.UserNum, partyId, sourceCandidates.Count, targetCandidates.Count,
+					legacyRoom != null ? legacyRoom.ID : 0);
 				Client.SendAsync(new GameRoom_EnterRoomError(1, 155, last));
 			}
 		}
