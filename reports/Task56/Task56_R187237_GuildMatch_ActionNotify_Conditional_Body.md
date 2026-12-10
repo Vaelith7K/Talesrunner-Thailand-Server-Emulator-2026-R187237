@@ -170,3 +170,20 @@ Neither logical-to-wire pair is present in `ApprovedTxEntries`:
 The normal compatibility-test configuration has broad system mappings enabled by default, so both outer notifications can be translated in that mode. In narrow approved mode, these two packets remain untranslated unless their pairs are explicitly approved. This is a deployment gate, not evidence that either body serializer is wrong.
 
 The inner room notifications (848 and 669) use `R187237RoomOpcodeTranslator` and do not depend on the outer TX approval list.
+
+
+## 11. Server-side follow-up — validate inner Match Action request 1266
+
+The client helper emits packed outer 1885 / inner 1266 for nonzero statuses before the separate raw 1469 request. The inner request body is Int16 status + Int64 PartyID sourced from Network Manager +0x9450.
+
+After the ACK1991 reservation lifecycle was implemented, the server has a canonical PartyID format for its RoomKind79 rooms: high DWORD 1 and low DWORD equal to the reserved GuildMatchRoomID. AgentServer now validates inner 1266 before forwarding it to RoomServer:
+
+- Exact body width must be 10 bytes.
+- Status must be 1–3 (status 0 does not use this inner packet path).
+- PartyID high DWORD must be 1 and low DWORD positive/in range.
+- The low DWORD must match both the current RoomKind79 room mirror's GuildMatchRoomID and the account's CurrentGuildMatchRoomId.
+- The current room mirror must belong to the account's current RoomServer.
+
+Invalid or stale PartyIDs are withheld. Valid requests are forwarded unchanged to the existing RoomServer handler, which retains its legacy status response behavior. The handler milestone is metadata-only; no PartyID body bytes are copied into the event detail.
+
+This validation uses the newly established server-issued PartyID lifecycle; it does not reinterpret the unrelated caller-supplied PartyID in outer Raw1469.
