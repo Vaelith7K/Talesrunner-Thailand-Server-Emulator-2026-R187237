@@ -428,3 +428,8 @@ The handler now initializes mode, retry counter, and active-search flag before b
 ## 30. Canonical room identity required at GuildMatch admission
 
 The RoomKind79/81 membership gate now also requires the reserved GuildMatchRoomID to be positive. For RoomKind81 it additionally requires a positive RivalGuildMatchRoomID as well as a positive, distinct RivalGuildNum. This prevents a room with valid-looking guild numbers but missing/zero canonical PartyID linkage from accepting players. The check is consistent with the Task99 reserved-ID lifecycle and the Raw295 reciprocal source-room resolver. Added source assertions for both canonical identity requirements.
+
+
+## 31. Account GuildInfo consistency on match actions
+
+IsWaitingRoomMember now requires the caller's positive GuildNum, non-null GuildInfo, GuildInfo.guildNum matching GuildNum, room GuildInfo matching the same GuildNum, and actual player-list membership. This makes the search/retry/cancel/pair action guard consistent with the ordinary room-entry gate and prevents a stale account guild profile from authorizing actions against a room. Added a corresponding source assertion.
