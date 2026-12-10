@@ -149,6 +149,9 @@ namespace RoomServer.Packet
 					roomForGuild.RivalGuildMatchRoomID = room.GuildMatchRoomID;
 					roomForGuild.RivalGuildNum = room.GuildInfo.guildNum;
 					roomForGuild.IsSearchGuildMatch = false;
+					roomForGuild.RandomSearchTime = 0;
+					room.IsSearchGuildMatch = false;
+					room.RandomSearchTime = 0;
 					roomForGuild.RoomKindID = 81;
 					// The target has changed from a waiting room (79) to a paired room (81).
 					// Refresh AgentServer's mirror before the Client can issue Raw295.
