@@ -563,5 +563,10 @@ assert(read('RoomServer/RoomServer.Structuring/Account.cs').includes('CurrentGui
   read('RoomServer/RoomServer.Structuring/Account.cs').includes('IsGuildMatching = false;'),
   'RoomServer account-scoped GuildMatch identity and matching flag are cleared during room-leave reset');
 
+assert(read('RoomServer/RoomServer.Packet/RoomServerHandle.cs').includes('room.RoomKindID != 79') &&
+  read('RoomServer/RoomServer.Packet/RoomServerHandle.cs').includes('GuildMatch register rejected outside caller waiting room') &&
+  read('RoomServer/RoomServer.Packet/RoomServerHandle.cs').includes('GuildMatch cancel rejected outside caller waiting room'),
+  'GuildMatch register/cancel handlers fail closed for missing rooms, non-waiting room kinds, and non-members');
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 GuildMatch Raw80 and Raw295 compatibility checks');
