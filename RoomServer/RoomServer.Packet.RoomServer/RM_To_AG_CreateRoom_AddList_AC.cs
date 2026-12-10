@@ -43,12 +43,16 @@ namespace RoomServer.Packet.RoomServer
 			ns.Write(room.ItemNum);
 			ns.Write(0);
 			ns.Write(room.FarmIndex);
-			if (room.RoomKindID == 79)
+			if (room.RoomKindID == 79 || room.RoomKindID == 81)
 			{
+				// RoomKind81 is the selected rival room. Mirror both sides of the
+				// pairing so AgentServer can resolve Raw295 from the source PartyID.
 				ns.WriteAnsiFixed_intSize(room.GuildInfo.guildName);
 				ns.Write(0);
 				ns.Write(room.GuildMatchRoomID);
-				ns.Write(1);
+				ns.Write(1); // Existing reserved field; retained for wire compatibility.
+				ns.Write(room.GuildInfo.guildNum);
+				ns.Write(room.RivalGuildMatchRoomID);
 			}
 		}
 	}
