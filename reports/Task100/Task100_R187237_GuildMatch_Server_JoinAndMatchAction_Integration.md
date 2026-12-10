@@ -340,3 +340,15 @@ Task52/54 establishes that the client sends raw1459 only after receiving the Roo
 RoomServer Handle_PickGuildForMatch now additionally requires IsSearchGuildMatch=true, alongside the caller's validated RoomKind79 membership. A stale or forged retry-pick request can no longer increment RandomSearchTime or trigger the seven-attempt cancellation path when the party never entered active search. The separate Handle_LookingForGuildMatch/observer-reservation behavior and its logical620 ACK remain unchanged.
 
 Added a source assertion for the active-search gate. No RX/TX opcode mapping or packet body was changed.
+
+
+## 24. Guild-scoped rival room-list filtering
+
+AgentServer's RoomKind79 room-list path previously dereferenced User.GuildInfo.guildName without first proving that the requesting account had a valid GuildInfo matching GuildNum. A malformed/no-guild request could throw, and the filter used display name rather than the canonical guild identity.
+
+The handler now:
+- returns an empty RoomKind79 list unless User.GuildNum is positive and User.GuildInfo.guildNum matches it;
+- lists only rooms with a positive GuildNum different from the caller's GuildNum;
+- leaves the room-list wire serializer and page layout unchanged.
+
+This matches the intended GuildMatch browser behavior: rival waiting rooms are visible as candidates, but membership is enforced separately by RoomKind79 EnterRoomCheck. Added a source assertion for the canonical GuildNum filter.
