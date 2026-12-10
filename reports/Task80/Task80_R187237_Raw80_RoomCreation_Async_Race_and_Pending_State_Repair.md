@@ -31,7 +31,21 @@ TryCreateWaitingRoom separately calls ServerStatus.ToRoomServer(new RM_SendPlaye
 
 ServerStatus.ToRoomServer(NetPacket, 0) chooses a connected RoomServer actor and calls Tell(np.ToArray()). This is not a synchronous room-creation call and does not wait for the RoomServer to finish before the ACK write proceeds.
 
-## 2. RoomServer create pipeline
+## 2. Client-to-Server packet ordering
+
+Task79 established that the same showDialog function registers the JoinBtn1 callback first and then queues raw1642. The JoinBtn1 callback is user-activated after the UI setup returns; when it sends Raw80, both requests travel over the same Client TCP connection.
+
+TCP preserves the byte-stream order of those sends. Under the normal UI event path, AgentServer therefore receives raw1642 before the later JoinBtn1 Raw80 request. The raw1642 handler processes synchronously in the ClientConnection actor: it queues ACK646, sets the waiting-room pending flag, and forwards RM_CreateRoom_REQ before returning to process the next inbound frame.
+
+The remaining race is between the later Raw80 packet and the RoomServer's asynchronous completion message:
+
+- If Raw80 is processed first, AgentServer can still see waitingRoomPending=true and InGame=false.
+- If UserEnterRoomOK is processed first, AgentServer sees InGame=true and pending=false.
+- Even after UserEnterRoomOK, the separate AgentServer RoomServer actor may not yet have processed the RoomKind79 room-list ACK, so the room mirror can temporarily be absent.
+
+This narrows the expected Raw80 state to an in-flight create or a completed AgentServer entry, while preserving the fact that room-mirror availability is a separate asynchronous event. No live capture was used; the ordering conclusion follows from the static send/callback order, TCP stream semantics, and actor message paths.
+
+## 3. RoomServer create pipeline
 
 RM_SendPlayerInfo writes RMProtocol.RM_CreateRoom_REQ, then includes the session, AgentServer ID, user identity, guild metadata, avatar/state, and RoomSettings.
 
@@ -53,7 +67,7 @@ NormalRoom constructor:
 - sends UserEnterRoomOK to the AgentServer connection actor;
 - then broadcasts the RoomServer room-list ACK.
 
-## 3. AgentServer state becomes authoritative only on UserEnterRoomOK
+## 4. AgentServer state becomes authoritative only on UserEnterRoomOK
 
 The AgentServer ClientConnection actor receives UserEnterRoomOK and sets:
 
@@ -66,7 +80,7 @@ Before that actor message is processed, the AgentServer-side account can still a
 
 This is the exact reason an InGame or room-mirror gate in the Raw80 handler would be unsafe. The Lobby callback and RoomServer creation pipeline are independent asynchronous actors.
 
-## 4. Pending-state bug and repair
+## 5. Pending-state bug and repair
 
 Before this task, TryCreateWaitingRoom set:
 
@@ -85,7 +99,7 @@ AgentServer/AgentServer.Structuring/Account.cs summary now describes the field a
 
 This preserves the intended guard while the request is pending, but allows a later GuildMatch waiting-room creation after the previous room visit ends.
 
-## 5. Raw80 diagnostics
+## 6. Raw80 diagnostics
 
 GuildMatchR187237Handle.Handle_GetPartyIdRequest now records:
 
@@ -103,7 +117,7 @@ These are observations only. The handler still:
 - does not require a current room;
 - does not send ACK1991.
 
-## 6. What this establishes and what it does not
+## 7. What this establishes and what it does not
 
 ### Established
 
@@ -122,7 +136,7 @@ These are observations only. The handler still:
 
 Do not implement ACK1991 from the RoomKind79 ID until the response binding is proven.
 
-## 7. Verification and limits
+## 8. Verification and limits
 
 - Re-read current AgentServer handler, ClientConnection, ServerStatus, RM_SendPlayerInfo, RoomServer AgentServer, GameRoomHandle, and NormalRoom.
 - Confirmed the separate actor submission points and the UserEnterRoomOK state transition.
