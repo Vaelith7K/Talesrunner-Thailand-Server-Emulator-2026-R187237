@@ -462,7 +462,7 @@ A non-GM account that leaves RoomKind81 has its participation marker cleared. If
 
 ## 34. Paired-room capacity inherits the waiting-room allocation
 
-The RoomKind79 NormalRoom constructor initializes MaxPlayersCount, SlotCount, and PosList from the RoomKindInfo.MaxUser loaded through usp_getRoomKindID. Pair acceptance changes RoomKindID to 81 in-place and does not reload RoomKind81's MaxUser or expand the slot list.
+The RoomKind79 NormalRoom constructor calls setGameMode with RoomKindInfo loaded through usp_getRoomKindID. RoomKindInfo contains GameMode, Channel, and PlayMode (not MaxUser); setGameMode derives MaxPlayersCount from GameMode (for example, GameMode 1/5/14 use 8, GameMode 3 uses 20, and GameMode 2 uses SurvivalMaxUserNum or GMRoomMaxUserNum), then initializes SlotCount and PosList from that capacity. Pair acceptance changes RoomKindID to 81 in-place and does not rerun setGameMode from RoomKind81's RoomKindInfo.
 
 Because the paired start gate now requires GuildMatchPartyMemberCount members from each guild, the host room must have capacity for at least 2 × GuildMatchPartyMemberCount players and at least GuildMatchPartyMemberCount free slots when the rival party enters. The source tree does not contain the live RoomKind79/81 database rows or the usp_getRoomKindID body, so the actual MaxUser/SlotCount values cannot be confirmed here. No speculative slot expansion was added; the consolidated database/config check must verify the RoomKind79-created room already has enough slots for both full parties. If not, the pairing transition needs an evidence-backed capacity conversion using the RoomKind81 configuration.
 
