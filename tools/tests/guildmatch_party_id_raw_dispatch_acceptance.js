@@ -7,6 +7,7 @@ const path = require('path');
 const root = path.resolve(__dirname, '../..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8').replace(/\r\n/g, '\n');
 const connection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
+const agentAccount = read('AgentServer/AgentServer.Structuring/Account.cs');
 const handler = read('AgentServer/AgentServer.Packet/GuildMatchR187237Handle.cs');
 const project = read('AgentServer/AgentServer.csproj');
 const csv = read('csv/trgame_unpacked_opcode.csv');
@@ -258,7 +259,10 @@ assert(agentGameRoomHandle.includes('const int fixedHeaderAndTrailerBytes = 12 +
   agentGameRoomHandle.includes('candidate.GuildMatchRoomID == sourceGuildMatchRoomId') &&
   agentGameRoomHandle.includes('candidate.RivalGuildMatchRoomID == sourceGuildMatchRoomId') &&
   agentGameRoomHandle.includes('candidate.RivalGuildNum == currentAccount.GuildNum') &&
-  agentGameRoomHandle.includes('sourceRoom == null || candidate.RoomServerID == sourceRoom.RoomServerID') &&
+  agentGameRoomHandle.includes('currentAccount.LastGuildMatchRoomId == sourceGuildMatchRoomId') &&
+  agentGameRoomHandle.includes('candidate.RoomServerID == currentAccount.LastGuildMatchRoomServerID') &&
+  agentGameRoomHandle.includes('accountSourceIdentityMatches') &&
+  agentGameRoomHandle.includes('sourceCandidates.Count <= 1') &&
   agentGameRoomHandle.includes('candidate.GuildNum == currentAccount.GuildNum') &&
   agentGameRoomHandle.includes('targetRoom.RoomKindID == 81') &&
   agentGameRoomHandle.includes('targetCandidates.Count == 1') &&
@@ -405,6 +409,12 @@ assert(roomListAck.includes('if (room.RoomKindID == 79 || room.RoomKindID == 81)
   agentRoomMirror.includes('public int GuildNum;') &&
   agentRoomMirror.includes('public int RivalGuildMatchRoomID;') &&
   agentRoomMirror.includes('public int RivalGuildNum;') &&
+  agentAccount.includes('public int LastGuildMatchRoomId { get; set; }') &&
+  agentAccount.includes('public int LastGuildMatchRoomServerID { get; set; }') &&
+  connection.includes('LastGuildMatchRoomId = clientConnection.CurrentAccount.CurrentGuildMatchRoomId;') &&
+  connection.includes('LastGuildMatchRoomServerID = clientConnection.CurrentAccount.RoomServerID;') &&
+  agentRoomListParser.includes('account.LastGuildMatchRoomId = roomKindId == 79 ? guildMatchRoomID : 0;') &&
+  agentRoomListParser.includes('account.LastGuildMatchRoomServerID = roomKindId == 79 ? roomServerID : 0;') &&
   roomGuildMatchHandle.includes('roomForGuild.BroadcastToAgent(new RM_To_AG_CreateRoom_AddList_ACK(roomForGuild));'),
   'RoomServer mirrors the paired RoomKind81 target identity to AgentServer, including guild and rival IDs');
 
@@ -460,9 +470,10 @@ assert(raw295IdentityCorrelationReport.includes('Client callback `0x141562410`')
   raw295IdentityCorrelationReport.includes('Raw295 field 2 is not loaded from UI model `+0x20`') &&
   raw295IdentityCorrelationReport.includes('source/current room') &&
   agentGameRoomHandle.includes('sourceCandidates.Count == 1') &&
+  agentGameRoomHandle.includes('currentAccount.LastGuildMatchRoomServerID > 0') &&
   agentGameRoomHandle.includes('targetCandidates.Count == 1') &&
   agentGameRoomHandle.includes('sourceRoom.GuildMatchRoomID') &&
-  agentGameRoomHandle.includes('sourceRoom == null || candidate.RoomServerID == sourceRoom.RoomServerID') &&
+  agentGameRoomHandle.includes('targetRoom.RoomServerID == currentAccount.LastGuildMatchRoomServerID') &&
   agentGameRoomHandle.includes('targetRoom.RivalGuildMatchRoomID') &&
   agentGameRoomHandle.includes('targetPasswordPlaceholderNormalized') &&
   agentGameRoomHandle.includes('legacySessionMatchesTarget'),
