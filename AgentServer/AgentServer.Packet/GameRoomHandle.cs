@@ -326,11 +326,12 @@ namespace AgentServer.Packet
 		public static void Handle_EnterRoomForGuild(ClientConnection Client, PacketReader reader, byte last)
 		{
 			Account currentAccount = Client.CurrentAccount;
-			// PacketReader.Size includes the final sequence byte. Validate the
-			// 3 x int32 fields, int16 password length, password bytes and trailer
-			// before consuming anything; ReadBig5StringSafe otherwise truncates
-			// malformed input silently.
-			if (reader.Remaining < 15)
+			// PacketReader starts immediately after the 2-byte opcode. The R187237
+			// Raw295 sender writes 3 x int32, int16 password length, password bytes,
+			// an 8-byte PartyID trailer, and the final sequence byte. Keep the trailer
+			// opaque for now, but require the complete frame before accepting entry.
+			const int fixedHeaderAndTrailerBytes = 12 + 2 + 8 + 1;
+			if (reader.Remaining < fixedHeaderAndTrailerBytes)
 			{
 				Log.Warning("Malformed ENTER_ROOM_GUILDMATCH userNum={0} bytesRemaining={1}",
 					currentAccount.UserNum, reader.Remaining);
@@ -338,7 +339,7 @@ namespace AgentServer.Packet
 				return;
 			}
 			int fixedLength = BitConverter.ToInt16(reader.Buffer, reader.Offset + 12);
-			if (fixedLength < 0 || fixedLength > reader.Remaining - 15)
+			if (fixedLength < 0 || fixedLength > reader.Remaining - fixedHeaderAndTrailerBytes)
 			{
 				Log.Warning("Malformed ENTER_ROOM_GUILDMATCH password length userNum={0} length={1} bytesRemaining={2}",
 					currentAccount.UserNum, fixedLength, reader.Remaining);
