@@ -257,6 +257,7 @@ assert(agentGameRoomHandle.includes('const int fixedHeaderAndTrailerBytes = 12 +
   agentGameRoomHandle.includes('legacyRoomSessionCandidate = reader.ReadLEInt32();') &&
   agentGameRoomHandle.includes('candidate.GuildMatchRoomID == sourceGuildMatchRoomId') &&
   agentGameRoomHandle.includes('candidate.RivalGuildMatchRoomID == sourceGuildMatchRoomId') &&
+  agentGameRoomHandle.includes('candidate.RivalGuildNum == currentAccount.GuildNum') &&
   agentGameRoomHandle.includes('candidate.GuildNum == currentAccount.GuildNum') &&
   agentGameRoomHandle.includes('targetRoom.RoomKindID == 81') &&
   agentGameRoomHandle.includes('targetCandidates.Count == 1') &&
@@ -391,11 +392,14 @@ assert(roomListAck.includes('if (room.RoomKindID == 79 || room.RoomKindID == 81)
   roomListAck.includes('ns.Write(room.GuildMatchRoomID);') &&
   roomListAck.includes('ns.Write(room.GuildInfo.guildNum);') &&
   roomListAck.includes('ns.Write(room.RivalGuildMatchRoomID);') &&
+  roomListAck.includes('ns.Write(room.RivalGuildNum);') &&
   agentRoomListParser.includes('roomKindId == 79 || roomKindId == 81') &&
   agentRoomListParser.includes('guildNum = reader.ReadLEInt32();') &&
   agentRoomListParser.includes('rivalGuildMatchRoomID = reader.ReadLEInt32();') &&
+  agentRoomListParser.includes('rivalGuildNum = reader.ReadLEInt32();') &&
   agentRoomMirror.includes('public int GuildNum;') &&
   agentRoomMirror.includes('public int RivalGuildMatchRoomID;') &&
+  agentRoomMirror.includes('public int RivalGuildNum;') &&
   roomGuildMatchHandle.includes('roomForGuild.BroadcastToAgent(new RM_To_AG_CreateRoom_AddList_ACK(roomForGuild));'),
   'RoomServer mirrors the paired RoomKind81 target identity to AgentServer, including guild and rival IDs');
 
@@ -453,6 +457,7 @@ assert(raw295IdentityCorrelationReport.includes('Client callback `0x141562410`')
   agentGameRoomHandle.includes('sourceCandidates.Count == 1') &&
   agentGameRoomHandle.includes('targetCandidates.Count == 1') &&
   agentGameRoomHandle.includes('sourceRoom.GuildMatchRoomID') &&
+  agentGameRoomHandle.includes('sourceRoom == null || candidate.RoomServerID == sourceRoom.RoomServerID') &&
   agentGameRoomHandle.includes('targetRoom.RivalGuildMatchRoomID') &&
   agentGameRoomHandle.includes('targetPasswordPlaceholderNormalized') &&
   agentGameRoomHandle.includes('legacySessionMatchesTarget'),
