@@ -13,6 +13,8 @@ const legacy = read('AgentServer/AgentServer.Packet/GuildMatchHandle.cs');
 const report = read('reports/Task57/Task57_R187237_GuildMatch_MatchAction_Request_1469_Body.md');
 const clientConnection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
 const roomForward = read('AgentServer/AgentServer.Packet.RoomServer/RM_ChooseGuildForMatch.cs');
+const packedRoomHandler = read('AgentServer/AgentServer.Packet/GameRoomHandle.cs');
+const trace = read('AgentServer/AgentServer.Network/GuildMatchProtocolTrace.cs');
 
 function check(ok, message) {
   if (!ok) {
@@ -45,6 +47,18 @@ check(clientConnection.includes('wire == 1469') &&
   roomForward.includes('ns.Write(status);') &&
   roomForward.includes('ns.Write(guildmatchroomid);'),
   'raw 1469 is intercepted and only the validated room key is forwarded using the legacy internal 2+4-byte contract');
+
+check(packedRoomHandler.includes('if (innerWire == 1266)') &&
+  packedRoomHandler.includes('if (bodyBytes != 10)') &&
+  packedRoomHandler.includes('partyIdHigh != 1') &&
+  packedRoomHandler.includes('currentGuildRoom.GuildMatchRoomID != (int)partyIdLow') &&
+  packedRoomHandler.includes('currentAccount.CurrentGuildMatchRoomId != (int)partyIdLow') &&
+  packedRoomHandler.includes('ROOM_INNER_MATCH_ACTION_VALIDATED'),
+  'packed inner 1266 validates the complete canonical PartyID against the caller current GuildMatch room before forwarding');
+
+check(trace.includes('rawOpcode != 1306 && rawOpcode != 1266') &&
+  trace.includes('ROOM_INNER_MATCH_ACTION_VALIDATED'),
+  'inner 1266 validation milestones are enabled only in the metadata event allowlist');
 
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: GuildMatch Match Action request 1469 validated PartyID resolver');
