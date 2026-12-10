@@ -145,6 +145,11 @@ namespace AgentServer.Network.Connections
 				clientConnection.CurrentAccount.InGame = true;
 				clientConnection.CurrentAccount.RoomPos = rsp.Pos;
 				clientConnection.CurrentAccount.RoomServerID = rsp.RoomServerID;
+				var roomMirror = Rooms.GetRoom(rsp.RoomID);
+				clientConnection.CurrentAccount.CurrentGuildMatchRoomId =
+					roomMirror != null && roomMirror.RoomServerID == rsp.RoomServerID && roomMirror.RoomKindID == 79
+						? roomMirror.GuildMatchRoomID
+						: 0;
 				lock (clientConnection.CurrentAccount.GuildMatchWaitingRoomLock)
 				{
 					clientConnection.CurrentAccount.GuildMatchWaitingRoomCreatePending = false;
@@ -156,6 +161,7 @@ namespace AgentServer.Network.Connections
 				clientConnection.CurrentAccount.InGame = false;
 				clientConnection.CurrentAccount.RoomPos = 0;
 				clientConnection.CurrentAccount.RoomServerID = 0;
+				clientConnection.CurrentAccount.CurrentGuildMatchRoomId = 0;
 				lock (clientConnection.CurrentAccount.GuildMatchWaitingRoomLock)
 				{
 					clientConnection.CurrentAccount.GuildMatchWaitingRoomCreatePending = false;
