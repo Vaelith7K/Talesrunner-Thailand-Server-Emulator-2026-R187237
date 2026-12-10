@@ -131,8 +131,10 @@ assert(handler.includes('int bodyBytes = GetBodyLength(packet);') &&
   handler.includes('if (bodyBytes != 4)') &&
   handler.includes('int requestValue = ReadInt32LE(packet, 2);') &&
   handler.includes('private static int ReadInt32LE(byte[] packet, int offset)') &&
-  handler.includes('80_PARTY_ID_REQ_OBSERVED_ACK_WITHHELD'),
-  'raw 80 enforces the verified 4-byte body and parses its LE Int32 without enabling an unverified ACK');
+  handler.includes('requestValue != 79') &&
+  handler.includes('GameRoomHandle.Handle_JoinGuildMatch(client, last);') &&
+  handler.includes('80_PARTY_ID_ACK_SEND_INVOKED'),
+  'Raw80 validates its Int32 frame and routes only the proven JoinBtn1 value 79 to the existing ACK1991 serializer');
 assert(raw80Report.includes('0x1406B4890') &&
   raw80Report.includes('0x1406C1600') &&
   raw80Report.includes('0x14141B4D0') &&
@@ -153,15 +155,12 @@ assert(crossUseReport.includes('0x14141BD20') &&
   crossUseReport.includes('exactly `"false"`'),
   'Task64 records the MyPartyInfo map-key lookup, unresolved ACK1991 identity link, and setting-gated raw-1469 path');
 
-assert(handler.includes('NormalRoom room = roomId != 0 ? Rooms.GetRoom(roomId) : null;') &&
-  handler.includes('only 0 means no room'),
-  'GuildMatch room lookup accepts negative signed room IDs and treats only zero as no room');
-assert(handler.includes('Rooms.GetRoom(roomId)') &&
-  handler.includes('room.GuildMatchRoomID <= 0') &&
+assert(handler.includes('// RoomServer room IDs are signed Int32 values; only 0 means no room.') &&
+  handler.includes('NormalRoom room = roomId != 0 ? Rooms.GetRoom(roomId) : null;') &&
+  handler.includes('int guildMatchRoomId = room != null ? room.GuildMatchRoomID : 0;') &&
   handler.includes('int roomKind = room != null ? room.RoomKindID : 0;') &&
-  handler.includes('int roomServerId = room != null ? room.RoomServerID : 0;') &&
-  !handler.includes('room.RoomKindID != 79'),
-  'request diagnostics record actual room-server and room-kind scope without assuming Raw80 value 79 is RoomKind 79');
+  handler.includes('int roomServerId = room != null ? room.RoomServerID : 0;'),
+  'Raw80 retains signed room-ID and room-mirror diagnostics without treating them as PartyID sources');
 
 assert(partyIdScopeReport.includes('RoomServer-local counter') &&
   partyIdScopeReport.includes('ConnectedRoomID') &&
@@ -181,10 +180,11 @@ assert(raw80LobbyLifecycleReport.includes('lobby\\\\Lobby_GuildJoinGuide.gui') &
   raw80LobbyLifecycleReport.includes('0x14102BD4E') &&
   raw80LobbyLifecycleReport.includes('does not by itself prove whether the account has already entered a RoomServer room') &&
   handler.includes('bool inGame = account != null && account.InGame;') &&
-  handler.includes('reason=request_binding_unverified') &&
-  !handler.includes('account_not_in_room') &&
-  !handler.includes('room_mirror_missing'),
-  'Task77 confirms a Lobby GuildJoinGuide Raw80 sender and keeps room state diagnostic-only, not a request gate');
+  handler.includes('requestValue != 79') &&
+  handler.includes('inGame || roomId != 0 || waitingRoomPending') &&
+  handler.includes('guildIdentityValid') &&
+  handler.includes('protocolModeValid'),
+  'Task77/79/85 context is now combined with explicit GuildMatch lobby and pre-room gates for the JoinBtn1 ACK');
 assert(lobbyRaw80LifecycleReport.includes('CTRGuildMatchLobbyUI::showDialog requestGuildMatchGetGuildInfo') &&
   lobbyRaw80LifecycleReport.includes('JoinBtn1') &&
   lobbyRaw80LifecycleReport.includes('0x14102BB10') &&
@@ -197,8 +197,8 @@ assert((connection.match(/GuildMatchWaitingRoomCreatePending = false/g) || []).l
   connection.includes('lock (clientConnection.CurrentAccount.GuildMatchWaitingRoomLock)') &&
   handler.includes('bool waitingRoomPending = account != null && account.GuildMatchWaitingRoomCreatePending;') &&
   handler.includes('waitingRoomPending=') &&
-  handler.includes('waitingRoomPending={4}'),
-  'waiting-room pending guard is cleared on successful room entry and leave, and Raw80 diagnostics capture the in-flight state');
+  handler.includes('roomCreationAlreadyPending'),
+  'waiting-room pending guard is cleared on successful room entry and leave, and the JoinBtn1 ACK path blocks duplicate room creation');
 assert(roomCreateRaceReport.includes('separate actor path') &&
   roomCreateRaceReport.includes('UserEnterRoomOK') &&
   roomCreateRaceReport.includes('ACK646 write submission occurs before the RoomServer create request is forwarded') &&
@@ -209,10 +209,10 @@ assert(roomCreateRaceReport.includes('separate actor path') &&
   handler.includes('bool waitingRoomPending = account != null && account.GuildMatchWaitingRoomCreatePending;') &&
   handler.includes('int accountGuildMatchRoomId = account != null ? account.CurrentGuildMatchRoomId : 0;') &&
   handler.includes('ulong myPartyInfoRoomIdCandidate = accountGuildMatchRoomId > 0 ? (1UL << 32) | (uint)accountGuildMatchRoomId : 0UL;') &&
-  handler.includes('myPartyInfoRoomIdCandidate={10}') &&
-  handler.includes('accountGuildMatchRoom={9}') &&
-  handler.includes('waitingRoomPending={4}'),
-  'Task80 records the asynchronous RoomServer creation race, pending-state reset on both transitions, and Raw80 pending diagnostics');
+  handler.includes('myPartyInfoRoomIdCandidate') &&
+  handler.includes('accountGuildMatchRoomId') &&
+  handler.includes('roomCreationAlreadyPending'),
+  'Task80 records the asynchronous RoomServer creation race, pending-state reset on both transitions, and Raw80 diagnostics retained for rejected variants');
 assert(connection.includes('var roomMirror = Rooms.GetRoom(rsp.RoomID);') &&
   connection.includes('CurrentGuildMatchRoomId = roomMirror != null') &&
   connection.includes('CurrentGuildMatchRoomId = 0;') &&
@@ -348,7 +348,7 @@ assert(partyIdSlotAuditReport.includes('14 instruction references containing dis
   partyIdSlotAuditReport.includes('0x1411571B7') &&
   handler.includes('80_PARTY_ID_REQ_OBSERVED_ACK_WITHHELD') &&
   !handler.includes('SendAsyncRaw(new GuildMatchGetPartyIdAck'),
-  'Task78 identifies raw 702 BillingError overwriting the low bytes of the PartyID slot and keeps ACK1991 fail-closed');
+  'Task78 identifies raw 702 BillingError overwriting the low bytes of the PartyID slot; the JoinBtn1 ACK path reuses the existing serializer');
 assert(handler.includes('80_PARTY_ID_REQ_OBSERVED_ACK_WITHHELD') &&
   handler.includes('80_PARTY_ID_ACK_SEND_INVOKED') &&
   handler.includes('requestValue != 79') &&
