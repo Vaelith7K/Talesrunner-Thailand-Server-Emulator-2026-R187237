@@ -483,3 +483,10 @@ The live RoomKind79 MaxUser value must still be confirmed: if it is below the re
 CanHostPairedGuildMatch now also requires RoomHolder.RoomKindInfos to contain RoomKind81 and requires its GameMode, Channel, and PlayMode to match the live RoomKind79 instance's already-initialized values. Pair acceptance rejects and logs a missing or mismatched RoomKind81 configuration before changing room state. This prevents the in-place RoomKindID=81 transition from retaining incompatible GameMode/Channel/PlayMode settings from the waiting room. Capacity checks from section 35 still apply afterward. Added a source assertion for the config compatibility check.
 
 The actual database values are not available in this source repository; the consolidated environment check must confirm RoomKind79 and RoomKind81 share the expected configuration. The server now fails closed if they do not.
+
+
+## 37. Physical slot admission for GuildMatch rooms
+
+NormalRoom.PlayerCount intentionally excludes Attribute==3 staff/spectator accounts, but SlotCount is the number of enabled room positions and Players.Count includes every occupied position. Using PlayerCount for GuildMatch room admission could therefore let a non-GM pass the capacity check even when staff accounts already occupy the remaining enabled positions.
+
+RoomKind79/81 now use Players.Count < SlotCount for physical slot admission. Other room kinds retain the existing PlayerCount-based rule, and Attribute==3 retains the existing privileged-entry bypass. The pairing capacity precondition likewise uses SlotCount - Players.Count to calculate truly free positions. Added a source assertion for the GuildMatch-only capacity branch.
