@@ -24,6 +24,15 @@ namespace AgentServer.Packet
 			Account currentAccount = Client.CurrentAccount;
 			if (currentAccount.InGame)
 			{
+				bool hasPendingGuildMatchReservation;
+				lock (currentAccount.GuildMatchWaitingRoomLock)
+				{
+					hasPendingGuildMatchReservation = currentAccount.PendingGuildMatchRoomID > 0;
+				}
+				if (hasPendingGuildMatchReservation)
+				{
+					Client.SendAsync(new GameRoom_CreateRoomError(9, last));
+				}
 				return;
 			}
 			RoomSettings requested;
@@ -41,6 +50,7 @@ namespace AgentServer.Packet
 			string password = requested.Password;
 			int num = requested.MapNum;
 			int num3 = requested.RoomKindID;
+			int reservedGuildMatchRoomID = 0;
 			int isTeamPlay = requested.IsTeamPlay;
 			int itemType = requested.ItemType;
 			bool isStepOn = requested.IsStepOn;
@@ -53,7 +63,11 @@ namespace AgentServer.Packet
 			}
 			if (num3 == 79)
 			{
-				if (currentAccount.PendingGuildMatchRoomID <= 0)
+				lock (currentAccount.GuildMatchWaitingRoomLock)
+				{
+					reservedGuildMatchRoomID = currentAccount.PendingGuildMatchRoomID;
+				}
+				if (reservedGuildMatchRoomID <= 0)
 				{
 					Client.SendAsync(new GameRoom_CreateRoomError(9, last));
 					Log.Warning("GuildMatch MAKE_ROOM rejected without ACK1991 reservation userNum={0}", currentAccount.UserNum);
@@ -128,22 +142,37 @@ namespace AgentServer.Packet
 			bool guildMatchCreatePending = false;
 			if (num3 == 79)
 			{
+				bool duplicateCreatePending = false;
 				lock (currentAccount.GuildMatchWaitingRoomLock)
 				{
 					if (currentAccount.GuildMatchWaitingRoomCreatePending)
 					{
-						Log.Warning("GuildMatch MAKE_ROOM duplicate ignored while create is pending userNum={0}", currentAccount.UserNum);
-						GuildMatchProtocolTrace.Event(Client.ConnectionId, "448_GUILDMATCH_CREATE_SKIPPED", 448, reader.Size - 3, "reason=create_already_pending");
-						return;
+						duplicateCreatePending = true;
 					}
-					currentAccount.GuildMatchWaitingRoomCreatePending = true;
-					guildMatchCreatePending = true;
+					else if (currentAccount.PendingGuildMatchRoomID == reservedGuildMatchRoomID &&
+						reservedGuildMatchRoomID > 0)
+					{
+						currentAccount.GuildMatchWaitingRoomCreatePending = true;
+						guildMatchCreatePending = true;
+					}
+				}
+				if (duplicateCreatePending)
+				{
+					Log.Warning("GuildMatch MAKE_ROOM duplicate ignored while create is pending userNum={0}", currentAccount.UserNum);
+					GuildMatchProtocolTrace.Event(Client.ConnectionId, "448_GUILDMATCH_CREATE_SKIPPED", 448, reader.Size - 3, "reason=create_already_pending");
+					return;
+				}
+				if (!guildMatchCreatePending)
+				{
+					Client.SendAsync(new GameRoom_CreateRoomError(9, last));
+					GuildMatchProtocolTrace.Event(Client.ConnectionId, "448_GUILDMATCH_CREATE_REJECTED", 448, reader.Size - 3, "reason=reservation_changed_before_forward");
+					return;
 				}
 			}
 
 			try
 			{
-				ServerStatus.ToRoomServer(new RM_SendPlayerInfo(currentAccount, roomsetting, 0, last), 0);
+				ServerStatus.ToRoomServer(new RM_SendPlayerInfo(currentAccount, roomsetting, 0, reservedGuildMatchRoomID, last), 0);
 				if (num3 == 79)
 				{
 					GuildMatchProtocolTrace.Event(Client.ConnectionId, "448_GUILDMATCH_ROOMSERVER_FORWARD_CALL_RETURNED", 448, reader.Size - 3, "roomKind=79;guildNameApplied=true;passwordCleared=true;createPending=true");
@@ -617,7 +646,7 @@ namespace AgentServer.Packet
 				roomkindid, mapNum, currentAccount.UserNum);
 			try
 			{
-				ServerStatus.ToRoomServer(new RM_SendPlayerInfo(currentAccount, roomsetting, 0, last), 0);
+				ServerStatus.ToRoomServer(new RM_SendPlayerInfo(currentAccount, roomsetting, 0, 0, last), 0);
 				return true;
 			}
 			catch (Exception ex)
