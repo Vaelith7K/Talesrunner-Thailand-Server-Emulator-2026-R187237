@@ -59,7 +59,7 @@ assert(connection.includes('if (wire == 80 && CurrentAccount.isLogin)') &&
   connection.includes('Handle_GetPartyIdRequest(this, packetReader.Buffer, b);'),
   'raw 80 is intercepted before the legacy logical opcode switch');
 assert(partyIdSourceReport.includes('(1UL << 32) | (uint)room.GuildMatchRoomID') &&
-  handler.includes('server_value_source=my_partyinfo_room_candidate;request_binding=unverified'),
+  handler.includes('ack1991_source=unresolved;my_partyinfo_room_candidate_only=true;request_binding=unverified'),
   'MyPartyInfo provides a later room-derived qword, but Task82 proves it cannot be assumed as the pre-MAKE_ROOM ACK1991 value');
 assert(lifecycleReport.includes('Status 3 is the cancel operation') &&
   lifecycleReport.includes('0x1410990DD') &&
