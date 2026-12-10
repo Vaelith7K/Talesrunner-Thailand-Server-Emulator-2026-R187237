@@ -1,7 +1,7 @@
 'use strict';
 
 // Fail-closed acceptance checks for the R187237 GuildMatch raw 80 boundary.
-// The CSV b8 descriptor does not establish the semantic layout of ACK 1991.
+// ACK 1991 is now confirmed as Int64 PartyID by Client disassembly; the Server-side value source remains unverified.
 const fs = require('fs');
 const path = require('path');
 const root = path.resolve(__dirname, '../..');
@@ -11,6 +11,7 @@ const handler = read('AgentServer/AgentServer.Packet/GuildMatchR187237Handle.cs'
 const project = read('AgentServer/AgentServer.csproj');
 const csv = read('csv/trgame_unpacked_opcode.csv');
 const parserReport = read('reports/Task58/Task58_R187237_GuildMatch_GetPartyID_ACK_Int64_Client_Parser.md');
+const lifecycleReport = read('reports/Task59/Task59_R187237_GuildMatch_PartyID_Lifecycle_and_Status_Inventory.md');
 const roomServerRoom = read('RoomServer/RoomServer.Structuring/NormalRoom.cs');
 const roomServerRooms = read('RoomServer/RoomServer.Structuring/Rooms.cs');
 const agentRoomServerHandle = read('AgentServer/AgentServer.Packet.RoomServer/RoomServerHandle.cs');
@@ -36,7 +37,15 @@ function assert(condition, message) {
 assert(connection.includes('if (wire == 80 && CurrentAccount.isLogin)') &&
   connection.includes('Handle_GetPartyIdRequest(this, packetReader.Buffer, b);'),
   'raw 80 is intercepted before the legacy logical opcode switch');
-assert(handler.includes('int bodyBytes = GetBodyLength(packet);') &&
+assert(handler.includes('authoritative 64-bit PartyID allocation/lookup source') &&
+  handler.includes('never synthesize it from the legacy Int32 room ID'),
+  'raw 80 ACK remains withheld because no authoritative server-side Int64 PartyID source exists');
+assert(lifecycleReport.includes('Status 3 is the cancel operation') &&
+  lifecycleReport.includes('0x1410990DD') &&
+  lifecycleReport.includes('CurrentPartyID') &&
+  lifecycleReport.includes('Int32'),
+  'Task59 records observed status call sites and the existing Int32-only server ID model');
+assert(handler.includes('int bodyBytes = GetBodyLength(packet);')
   handler.includes('if (bodyBytes != 0)'),
   'GET_PARTY_ID request enforces the empty-body contract');
 assert(handler.includes('NormalRoom room = roomId != 0 ? Rooms.GetRoom(roomId) : null;') &&
