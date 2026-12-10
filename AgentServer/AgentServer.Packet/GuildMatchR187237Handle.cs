@@ -179,13 +179,14 @@ namespace AgentServer.Packet
 					: rawOpcode == 295 ? "dispatch=withheld;body=redacted" : "dispatch=withheld;body=not_captured");
 		}
 
-		// R187237 raw 80 is named GET_PARTY_ID_REQ in the Client CSV. Client disassembly
-		// found multiple raw-80 sender paths with differing body shapes, so this boundary
-		// records only frame metadata until the GuildMatch sender/context is identified.
-		// MyPartyInfo already exposes a candidate 64-bit client PartyID key composed from
-		// GuildMatchRoomID + a high DWORD of 1. The raw-80 request-to-ACK1991 binding and
-		// lifecycle are not yet proven; keep the ACK withheld rather than guessing from
-		// the legacy Int32 CurrentPartyID or a room ID without the verified composition.
+		// R187237 raw 80 is named GET_PARTY_ID_REQ in the Client CSV. Task73/74
+		// disassembly binds the standalone GuildMatch helper to an exact Int32 body.
+		// Other Raw80 byte sequences found in Farm Point/MyRoom are nested after their
+		// parent opcode in compound buffers; they are not standalone top-level requests.
+		// The request Int32's semantic meaning and the ACK1991 response binding remain
+		// unverified. MyPartyInfo exposes a candidate Int64 key composed from
+		// GuildMatchRoomID + high DWORD 1, but do not emit it until lifecycle binding
+		// is proven. Keep legacy Account.CurrentPartyID (Int32) separate.
 		public static void Handle_GetPartyIdRequest(ClientConnection client, byte[] packet, byte last)
 		{
 			int bodyBytes = GetBodyLength(packet);
@@ -195,20 +196,32 @@ namespace AgentServer.Packet
 				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "80_PARTY_ID_REQ_REJECTED", 80, bodyBytes, "reason=invalid_outer_frame");
 				return;
 			}
+			if (bodyBytes != 4)
+			{
+				Log.Warning("R187237 raw 80 request rejected bodyBytes={0} expectedBodyBytes=4 user={1}", bodyBytes, GetUserNum(client));
+				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "80_PARTY_ID_REQ_REJECTED", 80, bodyBytes, "reason=invalid_request_body_length;expected=4");
+				return;
+			}
 
+			int requestValue = ReadInt32LE(packet, 2);
 			Account account = client != null ? client.CurrentAccount : null;
 			int roomId = account != null ? account.CurrentRoomId : 0;
 			// RoomServer room IDs are signed Int32 values and may be negative; only 0 means no room.
 			NormalRoom room = roomId != 0 ? Rooms.GetRoom(roomId) : null;
 			string reason = account == null || !account.InGame
 				? "account_not_in_room"
-				: room == null || room.RoomKindID != 79 || room.GuildMatchRoomID <= 0
-					? "current_room_not_valid_guildmatch_room"
-					: "request_body_contract_and_ack_1991_binding_unverified";
-			Log.Warning("R187237 raw 80 request observed bodyBytes={0}; ACK withheld user={1} room={2} guildMatchRoom={3} reason={4}",
-				bodyBytes, account != null ? account.UserNum : 0, roomId, room != null ? room.GuildMatchRoomID : 0, reason);
+				: room == null
+					? "room_mirror_missing"
+					: room.GuildMatchRoomID <= 0
+						? "guildmatch_room_id_missing"
+						: "request_value_semantics_and_ack_1991_binding_unverified";
+			int roomKind = room != null ? room.RoomKindID : 0;
+			int guildMatchRoomId = room != null ? room.GuildMatchRoomID : 0;
+			Log.Warning("R187237 raw 80 request parsed requestValue={0} bodyBytes={1}; ACK withheld user={2} room={3} roomKind={4} guildMatchRoom={5} reason={6}",
+				requestValue, bodyBytes, account != null ? account.UserNum : 0, roomId, roomKind, guildMatchRoomId, reason);
 			GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "80_PARTY_ID_REQ_OBSERVED_ACK_WITHHELD", 80, bodyBytes,
-				"requestBody=opaque;reason=" + reason + ";ackOpcode=1991;body=Int64_PartyID;server_value_source=my_partyinfo_candidate;request_binding=unverified");
+				"requestValue=" + requestValue + ";roomKind=" + roomKind + ";guildMatchRoom=" + guildMatchRoomId +
+				";reason=" + reason + ";ackOpcode=1991;body=Int64_PartyID;server_value_source=my_partyinfo_candidate;request_binding=unverified");
 		}
 
 		public static void Handle_Protocol(ClientConnection client, byte[] packet)
@@ -259,6 +272,15 @@ namespace AgentServer.Packet
 		private static int GetGuildNum(ClientConnection client)
 		{
 			return client != null && client.CurrentAccount != null ? client.CurrentAccount.GuildNum : 0;
+		}
+
+		private static int ReadInt32LE(byte[] packet, int offset)
+		{
+			uint value = (uint)packet[offset]
+				| ((uint)packet[offset + 1] << 8)
+				| ((uint)packet[offset + 2] << 16)
+				| ((uint)packet[offset + 3] << 24);
+			return unchecked((int)value);
 		}
 
 		private static int GetBodyLength(byte[] packet)
