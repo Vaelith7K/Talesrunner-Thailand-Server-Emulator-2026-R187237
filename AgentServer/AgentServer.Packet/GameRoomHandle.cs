@@ -281,13 +281,13 @@ namespace AgentServer.Packet
 					partyIdLow > int.MaxValue || currentGuildRoom == null ||
 					currentGuildRoom.RoomKindID != 79 ||
 					currentGuildRoom.RoomServerID != currentAccount.RoomServerID ||
-					currentGuildRoom.GuildMatchRoomID != (int)partyIdLow ||
-					currentAccount.CurrentGuildMatchRoomId != (int)partyIdLow)
+					currentGuildRoom.GuildNum != currentAccount.GuildNum ||
+					currentGuildRoom.GuildMatchRoomID != (int)partyIdLow)
 				{
 					GuildMatchProtocolTrace.Event(Client.ConnectionId, "ROOM_INNER_MATCH_ACTION_REJECTED",
 						1266, bodyBytes, "status=" + status + ";partyIdHigh=" + partyIdHigh +
 						";partyIdLow=" + partyIdLow + ";currentRoom=" + currentAccount.CurrentRoomId +
-						";currentGuildMatchRoom=" + currentAccount.CurrentGuildMatchRoomId +
+						";currentGuildMatchRoom=" + (currentGuildRoom != null ? currentGuildRoom.GuildMatchRoomID : 0) +
 						";reason=partyid_not_current_canonical_room_identity");
 					return;
 				}
