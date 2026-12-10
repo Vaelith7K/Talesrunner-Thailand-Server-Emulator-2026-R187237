@@ -118,8 +118,9 @@ assert(handler.includes('NormalRoom room = roomId != 0 ? Rooms.GetRoom(roomId) :
 assert(handler.includes('Rooms.GetRoom(roomId)') &&
   handler.includes('room.GuildMatchRoomID <= 0') &&
   handler.includes('int roomKind = room != null ? room.RoomKindID : 0;') &&
+  handler.includes('int roomServerId = room != null ? room.RoomServerID : 0;') &&
   !handler.includes('room.RoomKindID != 79'),
-  'request diagnostics record the actual room kind without assuming Raw80 value 79 is RoomKind 79');
+  'request diagnostics record actual room-server and room-kind scope without assuming Raw80 value 79 is RoomKind 79');
 assert(handler.includes('80_PARTY_ID_REQ_OBSERVED_ACK_WITHHELD') &&
   handler.includes('requestValue=') &&
   handler.includes('body=Int64_PartyID') &&
