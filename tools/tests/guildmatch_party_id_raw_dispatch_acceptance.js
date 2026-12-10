@@ -35,6 +35,7 @@ const raw295BoundsReport = read('reports/Task89/Task89_R187237_Raw295_Minimum_Fr
 const raw295Field2AuditReport = read('reports/Task92/Task92_R187237_Raw295_Second_Int32_Provenance_Reaudit.md');
 const raw295SentinelReport = read('reports/Task93/Task93_R187237_Raw295_Field2_Sentinel_and_Stack_Lifetime.md');
 const raw295CorrelationReport = read('reports/Task94/Task94_R187237_Raw295_PartyID_Session_Correlation_and_Password_Policy.md');
+const raw295ThirdInt32Report = read('reports/Task95/Task95_R187237_Raw295_Third_Int32_Client_Discriminator.md');
 const raw295TxReport = read('reports/Task90/Task90_R187237_Raw295_Room_Entry_Response_TX_Mapping_Audit.md');
 const roomEnterOkPacket = read('RoomServer/RoomServer.Packet.Send/GameRoom_EnterRoomOK.cs');
 const roomEnterErrorPacket = read('RoomServer/RoomServer.Packet.Send/GameRoom_EnterRoomError.cs');
@@ -419,6 +420,15 @@ assert(raw295CorrelationReport.includes('Raw295 sender') &&
   roomServerRoom.includes('HasPassword = !string.IsNullOrEmpty(Password);') &&
   roomServerRoom.includes('Password != pw && User.Attribute == 0 && RoomKindID != 75'),
   'Task94 documents the conditional RoomKind79 password mismatch between the Client Raw295 string and the Server passwordless-room policy');
+
+assert(raw295ThirdInt32Report.includes('Client network-manager object at offset `+0x9860`') &&
+  raw295ThirdInt32Report.includes('default: `79`') &&
+  raw295ThirdInt32Report.includes('equals `83`') &&
+  raw295ThirdInt32Report.includes('helper `0x141844D00(r13d)`') &&
+  raw295ThirdInt32Report.includes('helper `0x141844D40(r13d)`') &&
+  raw295ThirdInt32Report.includes('not proof that the target Server room has the same') &&
+  agentGameRoomHandle.includes('int clientRoomKindHint = reader.ReadLEInt32();'),
+  'Task95 proves Raw295 field 3 is a transformed Client state discriminator, not an authoritative destination RoomKindID');
 
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 GuildMatch raw 80 fail-closed checks');
