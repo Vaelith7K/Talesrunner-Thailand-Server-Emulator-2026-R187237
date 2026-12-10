@@ -48,6 +48,8 @@ jobs:
         run: node tools/tests/guildmatch_action_notify_conditional_body_acceptance.js
       - name: Validate GuildMatch Match Action request 1469 body gate
         run: node tools/tests/guildmatch_match_action_request_body_acceptance.js
+      - name: Validate GuildMatch Searching Party Start 1459 body
+        run: node tools/tests/guildmatch_searching_party_start_1459_body_acceptance.js
 
       - name: Build RoomServer
         run: msbuild RoomServer\RoomServer.csproj /t:Build /p:Configuration=Release /p:Platform=AnyCPU /m /verbosity:minimal
