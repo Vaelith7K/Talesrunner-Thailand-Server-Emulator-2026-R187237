@@ -6,6 +6,7 @@ using LocalCommons.Network;
 using LocalCommons.Utilities;
 using MySql.Data.MySqlClient;
 using RoomServer.Packet.Send;
+using RoomServer.Packet.RoomServer;
 using RoomServer.Structuring;
 using RoomServer.Structuring.Guild;
 using Serilog;
@@ -130,6 +131,9 @@ namespace RoomServer.Packet
 				roomForGuild.RoomKindID = 81;
 				roomForGuild.RivalGuildMatchRoomID = room.GuildMatchRoomID;
 				roomForGuild.IsSearchGuildMatch = false;
+				// The target has changed from a waiting room (79) to a paired room (81).
+				// Refresh AgentServer's mirror before the Client can issue Raw295.
+				roomForGuild.BroadcastToAgent(new RM_To_AG_CreateRoom_AddList_ACK(roomForGuild));
 				roomForGuild.BroadcastToAll(new GameRoom_CancelGuildMatching(last));
 				room.BroadcastToAll(new GameRoom_GuildMatchRoomInfo(room, last));
 				room.BroadcastToAll(new GetRivalGuildInfo(roomForGuild, num, master: true, last));
