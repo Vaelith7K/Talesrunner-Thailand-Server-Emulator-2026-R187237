@@ -82,4 +82,4 @@ assert(connection.includes('Opcodes.eServer_MAKE_ROOM_FAILED_ACK') &&
   'pending room-create state is cleared on RoomServer failure, room entry, and room leave');
 
 if (process.exitCode) process.exit(process.exitCode);
-console.log('PASS: R187237 Guild Match guild-info handshake and automatic waiting-room checks');
+console.log('PASS: R187237 Guild Match guild-info handshake and Client-originated waiting-room checks');
