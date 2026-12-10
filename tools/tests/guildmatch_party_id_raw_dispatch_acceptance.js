@@ -58,7 +58,7 @@ assert(connection.includes('if (wire == 80 && CurrentAccount.isLogin)') &&
   connection.includes('Handle_GetPartyIdRequest(this, packetReader.Buffer, b);'),
   'raw 80 is intercepted before the legacy logical opcode switch');
 assert(partyIdSourceReport.includes('(1UL << 32) | (uint)room.GuildMatchRoomID') &&
-  handler.includes('server_value_source=my_partyinfo_candidate;request_binding=unverified'),
+  handler.includes('server_value_source=my_partyinfo_room_candidate;request_binding=unverified'),
   'MyPartyInfo provides a concrete 64-bit PartyID candidate while the raw-80-to-ACK1991 binding remains unverified');
 assert(lifecycleReport.includes('Status 3 is the cancel operation') &&
   lifecycleReport.includes('0x1410990DD') &&
@@ -176,8 +176,8 @@ assert(roomCreateRaceReport.includes('separate actor path') &&
   (connection.match(/GuildMatchWaitingRoomCreatePending = false/g) || []).length === 2 &&
   handler.includes('bool waitingRoomPending = account != null && account.GuildMatchWaitingRoomCreatePending;') &&
   handler.includes('int accountGuildMatchRoomId = account != null ? account.CurrentGuildMatchRoomId : 0;') &&
-  handler.includes('ulong candidatePartyId = accountGuildMatchRoomId > 0 ? (1UL << 32) | (uint)accountGuildMatchRoomId : 0UL;') &&
-  handler.includes('candidatePartyId={10}') &&
+  handler.includes('ulong myPartyInfoRoomIdCandidate = accountGuildMatchRoomId > 0 ? (1UL << 32) | (uint)accountGuildMatchRoomId : 0UL;') &&
+  handler.includes('myPartyInfoRoomIdCandidate={10}') &&
   handler.includes('accountGuildMatchRoom={9}') &&
   handler.includes('waitingRoomPending={4}'),
   'Task80 records the asynchronous RoomServer creation race, pending-state reset on both transitions, and Raw80 pending diagnostics');
