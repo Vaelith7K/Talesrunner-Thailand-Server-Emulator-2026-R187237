@@ -35,7 +35,7 @@ The serializer's `ns.WriteOP` value is the logical opcode. The approved TX manif
 
 The room-entry response mapping itself is already represented in the approved TX boundary. `Conf.EnableTxTranslation` defaults to true, and each ClientConnection snapshots that setting in `ProtocolProfile.Create`. Do not add a second translation, rewrite these serializers to raw values, or route them through `SendAsyncRaw`; doing so would bypass or double-apply the existing boundary policy.
 
-Task41's historical trace summary lists 1968 and 91 as observed outer response values. Those are the legacy logical serializer opcodes, not the R187237 CSV wire values. A later user-provided December 9 capture, reconciled in Task91, records raw 1567/logical 1968 and raw 1409/logical 91 after TX. The 1409 packet has a 62-byte body and is the successful `GameRoom_SendRoomInfo` shape, not the one-byte error shape.
+Task41's historical trace summary lists 1968 and 91 as observed outer response values. Those are the legacy logical serializer opcodes, not the R187237 CSV wire values. A later user-provided December 9 capture, reconciled in Task91, records raw 1567/logical 1968 and raw 1409/logical 91 after TX. The 1409 packet has a 62-byte body and is the successful `GameRoom_SendRoomInfo` shape, not the four-byte Int32 error shape.
 
 ## Combined Raw295 request/response path
 
