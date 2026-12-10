@@ -328,8 +328,8 @@ namespace AgentServer.Packet
 			Account currentAccount = Client.CurrentAccount;
 			// PacketReader starts immediately after the 2-byte opcode. The R187237
 			// Raw295 sender writes 3 x int32, int16 password length, password bytes,
-			// an 8-byte PartyID trailer, and the final sequence byte. Keep the trailer
-			// opaque for now, but require the complete frame before accepting entry.
+			// an 8-byte PartyID trailer, and the final sequence byte. Require the
+			// complete frame; the trailer is consumed below for correlation diagnostics only.
 			const int fixedHeaderAndTrailerBytes = 12 + 2 + 8 + 1;
 			if (reader.Remaining < fixedHeaderAndTrailerBytes)
 			{
