@@ -34,6 +34,7 @@ const raw295LifecycleReport = read('reports/Task88/Task88_R187237_Raw295_Room_En
 const raw295BoundsReport = read('reports/Task89/Task89_R187237_Raw295_Minimum_Frame_and_Password_Bounds.md');
 const raw295Field2AuditReport = read('reports/Task92/Task92_R187237_Raw295_Second_Int32_Provenance_Reaudit.md');
 const raw295SentinelReport = read('reports/Task93/Task93_R187237_Raw295_Field2_Sentinel_and_Stack_Lifetime.md');
+const raw295CorrelationReport = read('reports/Task94/Task94_R187237_Raw295_PartyID_Session_Correlation_and_Password_Policy.md');
 const raw295TxReport = read('reports/Task90/Task90_R187237_Raw295_Room_Entry_Response_TX_Mapping_Audit.md');
 const roomEnterOkPacket = read('RoomServer/RoomServer.Packet.Send/GameRoom_EnterRoomOK.cs');
 const roomEnterErrorPacket = read('RoomServer/RoomServer.Packet.Send/GameRoom_EnterRoomError.cs');
@@ -409,6 +410,15 @@ assert(raw295SentinelReport.includes('r14d = -1') &&
   agentGameRoomHandle.includes('Task92: In the Raw295 Client branch') &&
   agentGameRoomHandle.includes('Do not treat this value as a Client-proven room-session ID'),
   'Task93 records the Raw295 field-2 non--1 sentinel gate and preserves its unresolved semantic source');
+
+assert(raw295CorrelationReport.includes('Raw295 sender') &&
+  raw295CorrelationReport.includes('literal `"4321"`') &&
+  raw295CorrelationReport.includes('ErrorCode=7') &&
+  agentGameRoomHandle.includes('password = string.Empty;') &&
+  roomServerRoom.includes('Password = settings.Password;') &&
+  roomServerRoom.includes('HasPassword = !string.IsNullOrEmpty(Password);') &&
+  roomServerRoom.includes('Password != pw && User.Attribute == 0 && RoomKindID != 75'),
+  'Task94 documents the conditional RoomKind79 password mismatch between the Client Raw295 string and the Server passwordless-room policy');
 
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 GuildMatch raw 80 fail-closed checks');
