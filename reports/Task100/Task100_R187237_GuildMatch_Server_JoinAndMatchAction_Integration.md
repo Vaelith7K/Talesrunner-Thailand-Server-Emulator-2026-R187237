@@ -72,7 +72,19 @@ A RoomServer-wide `GuildMatchPairingLock` now serializes the complete ChooseGuil
 - Updated the dedicated Raw1469 source-contract test and raw-dispatch regression assertions.
 - Updated Task57 and Task59 to mark the earlier fail-closed decision as superseded by the constrained resolver.
 
-### 8. Existing ACK1991 room identity lifecycle retained
+### 8. Raw295 paired-room entry path
+
+Raw295 is already intercepted at the raw-wire boundary and routed to `GameRoomHandle.Handle_EnterRoomForGuild`. The handler uses the proven three-Int32 + length-prefixed string + Int64 PartyID body:
+
+- Field 2 remains diagnostic-only; it is never used as a room-session routing key.
+- PartyID must match the account's remembered source GuildMatchRoomID and source RoomServer.
+- The target must be the unique RoomKind81 mirror whose `RivalGuildMatchRoomID` points back to that source and whose `RivalGuildNum` matches the authenticated account's guild.
+- The request is forwarded through the ordinary `RM_PlayerEnterRoom` path to the resolved target.
+- The Client's observed `4321` placeholder is normalized to empty only for a passwordless RoomKind81 target; all other password checks remain unchanged.
+
+The UserEnterRoomOK callback now captures the pending reservation before clearing it. If the room mirror has not yet arrived on its separate actor path, that reservation supplies the source identity and RoomServerID. This closes the immediate-leave race that could otherwise leave Raw295 without a remembered source identity.
+
+### 9. Existing ACK1991 room identity lifecycle retained
 
 - AgentServer reserves the GuildMatchRoomID before ACK1991.
 - The same ID is appended to the internal AgentServer-to-RoomServer create message.
