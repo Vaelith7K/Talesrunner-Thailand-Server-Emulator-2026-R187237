@@ -159,13 +159,13 @@ namespace AgentServer.Network.Connections
 					clientConnection.CurrentAccount.LastGuildMatchRoomId = roomMirror.RoomKindID == 79 ? roomMirror.GuildMatchRoomID : 0;
 					clientConnection.CurrentAccount.LastGuildMatchRoomServerID = roomMirror.RoomKindID == 79 ? rsp.RoomServerID : 0;
 				}
+				// RoomServer has consumed the reservation before it emits UserEnterRoomOK.
 				lock (clientConnection.CurrentAccount.GuildMatchWaitingRoomLock)
 				{
 					clientConnection.CurrentAccount.GuildMatchWaitingRoomCreatePending = false;
+					clientConnection.CurrentAccount.PendingGuildMatchRoomID = 0;
+					clientConnection.CurrentAccount.GuildMatchLobbyHandshakeReady = false;
 				}
-				// RoomServer has consumed the reservation before it emits UserEnterRoomOK.
-				clientConnection.CurrentAccount.PendingGuildMatchRoomID = 0;
-				clientConnection.CurrentAccount.GuildMatchLobbyHandshakeReady = false;
 			});
 			Receive<UserLeaveRoomOK>(delegate
 			{
@@ -180,10 +180,10 @@ namespace AgentServer.Network.Connections
 				clientConnection.CurrentAccount.RoomPos = 0;
 				clientConnection.CurrentAccount.RoomServerID = 0;
 				clientConnection.CurrentAccount.CurrentGuildMatchRoomId = 0;
-				clientConnection.CurrentAccount.PendingGuildMatchRoomID = 0;
-				clientConnection.CurrentAccount.GuildMatchLobbyHandshakeReady = false;
 				lock (clientConnection.CurrentAccount.GuildMatchWaitingRoomLock)
 				{
+					clientConnection.CurrentAccount.PendingGuildMatchRoomID = 0;
+					clientConnection.CurrentAccount.GuildMatchLobbyHandshakeReady = false;
 					clientConnection.CurrentAccount.GuildMatchWaitingRoomCreatePending = false;
 				}
 			});
@@ -225,8 +225,9 @@ namespace AgentServer.Network.Connections
 						lock (clientConnection.CurrentAccount.GuildMatchWaitingRoomLock)
 						{
 							clientConnection.CurrentAccount.GuildMatchWaitingRoomCreatePending = false;
+							clientConnection.CurrentAccount.PendingGuildMatchRoomID = 0;
+							clientConnection.CurrentAccount.GuildMatchLobbyHandshakeReady = false;
 						}
-						clientConnection.CurrentAccount.PendingGuildMatchRoomID = 0;
 					}
 				}
 				clientConnection.SendAsync(packet);
@@ -242,8 +243,9 @@ namespace AgentServer.Network.Connections
 					lock (CurrentAccount.GuildMatchWaitingRoomLock)
 					{
 						CurrentAccount.GuildMatchWaitingRoomCreatePending = false;
+						CurrentAccount.PendingGuildMatchRoomID = 0;
+						CurrentAccount.GuildMatchLobbyHandshakeReady = false;
 					}
-					CurrentAccount.PendingGuildMatchRoomID = 0;
 					GuildMatchProtocolTrace.Event(ConnectionId, "448_GUILDMATCH_CREATE_FAILED_ACK", 448, packet.Length - 2,
 						"errorOpcode=MAKE_ROOM_FAILED_ACK;pendingCleared=true");
 				}
