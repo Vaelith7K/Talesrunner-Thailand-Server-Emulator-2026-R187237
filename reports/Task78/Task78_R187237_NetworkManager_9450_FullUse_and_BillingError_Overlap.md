@@ -13,7 +13,7 @@ Image base: `0x140000000`
 2. The two established GuildMatch parsers still prove:
    - MyPartyInfo parser `0x140723F50` writes an 8-byte qword to manager `+0x9450` at `0x140723FB0`.
    - ACK1991 parser `0x1407240B0` reads exactly 8 bytes into manager `+0x9450` and then reads the qword for its success callback.
-3. New finding: the Client's BillingError packet path writes byte value `1` to manager offsets `+0x9450` and `+0x9451` at `0x14065EAB4` and `0x14065EABB`, before invoking the virtual callback at event-handler vtable slot `+0xDD8`.
+3. New finding: the Client's raw opcode `702` (`eServer_BILLING_ERROR_NOTIFY`, CSV body width `b4`) packet path writes byte value `1` to manager offsets `+0x9450` and `+0x9451` at `0x14065EAB4` and `0x14065EABB`, before invoking the virtual callback at event-handler vtable slot `+0xDD8`. The dispatch table uses `rawOpcode - 2`; table index `700` routes to this branch.
 4. The vtable resolves that callback to `0x1414E39B0`, whose function explicitly logs `CTRNetEventHandler::onRecvBillingError` and maps billing error codes to billing-error UI messages. This identifies the write path as BillingError handling, not a GuildMatch PartyID parser.
 5. Therefore `+0x9450` is not safe to model as an always-stable, GuildMatch-only qword without lifecycle qualification. The billing path overwrites the low two bytes of the same manager offset with `0x01,0x01` (the resulting low 16 bits are `0x0101`). The exact business meaning of those two bytes is not established; do not call them PartyID or reset flags without further proof.
 6. No ACK1991 value is approved by this task. No source behavior was changed.
@@ -43,6 +43,10 @@ Command basis: disassemble the complete PE `.text` section with Intel syntax and
 The inventory includes one address-formation instruction at `0x1407240C0`; it is counted as a reference but is not itself a memory read or write. The `0x14065EABB` row is the adjacent `+0x9451` write, not an additional `+0x9450` reference.
 
 ## 2. BillingError write path
+
+### Incoming opcode identification
+
+The dispatcher at `0x14064D43D` reads the 16-bit incoming opcode, subtracts 2, and indexes the relative jump table at `0x14066D164`. The table entry at index `700` targets `0x14065EAAC`, so the incoming raw opcode is `700 + 2 = 702`. The R187237 opcode manifest independently names raw `702` as `eServer_BILLING_ERROR_NOTIFY` with a four-byte body (`b4`).
 
 ### Packet-dispatch writes
 
@@ -123,6 +127,7 @@ No Server ACK implementation is justified yet.
 
 - Full `.text` disassembly scan found the 14 direct references listed above.
 - Resolved `CTRNetEventHandler` vtable base/slots from the binary's read-only data and confirmed the `+0xDD8` target.
+- Recovered the dispatch-table index for `0x14065EAAC` and cross-checked raw opcode `702` / `eServer_BILLING_ERROR_NOTIFY` / four-byte body against the Client opcode manifest.
 - Confirmed callback identity from the literal string reference in `0x1414E39B0`.
 - Inspected all three packet-builder qword consumers listed above.
 - No C# build, full Node acceptance run, live Client test, or successful GitHub Actions run is claimed.
