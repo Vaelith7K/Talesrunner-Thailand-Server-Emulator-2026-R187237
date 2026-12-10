@@ -380,3 +380,17 @@ The REGIST_MATCH and UNREGIST_MATCH guards were tightened to require more than a
 - The sender must still appear in the room player list.
 
 This prevents a stale account or a guild identity changed after room entry from controlling the old guild's search state. Readiness counting and all valid request/ACK layouts remain unchanged.
+
+
+## 27. Client return-to-prepare request: confirmed wire, unresolved state transition
+
+The client binary and opcode CSV were checked for eRoom_GUILDMATCH_LEAVE_MATCH_ROOM_BRING_MYPARTY_REQ:
+
+- The R187237 CSV identifies room-inner wire 154 and has no body descriptor.
+- Static disassembly of trgame_unpacked.exe shows the client building the packed room envelope (outer 1885) followed by inner opcode 154, with no additional body fields before send.
+- RoomServer/RoomServer/AgentServer.cs currently groups this opcode with the no-op cases. RoomServerHandle.Handle_BackPrepareGuildMatch is empty.
+- The server does have GameRoom_BackPrepareGuildMatch, which sends eRoom_GUILDMATCH_CHANGE_ROOMKIND_NOTIFY with RoomKindID=79 (wire 186).
+
+This is a real unsupported post-match/return-to-prepare action, not an RX mapping omission. It is intentionally not implemented in this pass: the request carries no party ID or destination, and the current pairing flow moves the source guild's members into the target RoomKind81 room while the original RoomKind79 source room may be deleted when empty. A safe implementation must establish how the two guilds are split or returned, what happens if the source room no longer exists, which side owns the new GuildMatchRoomID, and how both AgentServer mirrors and each client's party-info state are restored. Simply changing the shared RoomKind81 room to 79 would mix two guilds in a single-party waiting-room state and conflict with the new RoomKind79 membership/search invariants.
+
+No speculative response or RoomKind mutation was added. This remains a documented feature gap for a later evidence-backed implementation or an explicit scope decision; it is not included in the initial pair/enter/start/result source path.
