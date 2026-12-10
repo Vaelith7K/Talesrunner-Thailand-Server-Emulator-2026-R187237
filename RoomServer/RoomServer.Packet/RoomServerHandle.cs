@@ -683,13 +683,15 @@ namespace RoomServer.Packet
 			bool flag = readyNonMasterCount + 1 == requiredPartyMembers;
 			Log.Information("GuildMatch REGIST_MATCH_REQ handled room={0} roomKind={1} mode={2} readyNonMaster={3} requiredPartyMembers={4} canStart={5}",
 				room.ID, room.RoomKindID, num, readyNonMasterCount, requiredPartyMembers, flag);
-			room.BroadcastToAll(new GameRoom_StartGuildMatching(num, flag, last));
 			if (flag)
 			{
+				// Publish active search state before the ACK can reach the Client;
+				// the next raw1459 retry-pick must observe this state.
 				room.GuildMatchMode = num;
-				room.IsSearchGuildMatch = true;
 				room.RandomSearchTime = 0;
+				room.IsSearchGuildMatch = true;
 			}
+			room.BroadcastToAll(new GameRoom_StartGuildMatching(num, flag, last));
 		}
 
 		public static void Handle_CancelGuildMatching(Account User, PacketReader reader, byte last)
