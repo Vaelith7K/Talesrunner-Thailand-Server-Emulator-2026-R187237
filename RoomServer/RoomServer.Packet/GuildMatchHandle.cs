@@ -15,6 +15,10 @@ namespace RoomServer.Packet
 {
 	public static class GuildMatchHandle
 	{
+		// Multiple AgentServer actors may submit match actions to the same RoomServer.
+		// Serialize pair acceptance so one rival room cannot be accepted by two guilds.
+		private static readonly object GuildMatchPairingLock = new object();
+
 		public static void Handle_LookingForGuildMatch(PacketReader reader, byte last)
 		{
 			int key = reader.ReadLEInt32();
@@ -80,74 +84,75 @@ namespace RoomServer.Packet
 
 		public static void Handle_ChooseGuildForMatch(PacketReader reader, byte last)
 		{
-			int key = reader.ReadLEInt32();
-			reader.ReadLEInt32();
-			if (!AgentServer.CurrentAccounts.TryGetValue(key, out var value))
-			{
-				return;
-			}
-			NormalRoom room = Rooms.GetRoom(value.CurrentRoomId);
-			short num = reader.ReadLEInt16();
-			NormalRoom roomForGuild = Rooms.GetRoomForGuild(reader.ReadLEInt32());
-			if (room == null || roomForGuild == null || room.RoomKindID != 79 || roomForGuild.RoomKindID != 79)
-			{
-				Log.Warning("GuildMatch choose rejected: caller or rival is not in a waiting lobby callerRoom={0} rivalRoom={1} callerKind={2} rivalKind={3}",
-					room == null ? 0 : room.ID,
-					roomForGuild == null ? 0 : roomForGuild.ID,
-					room == null ? -1 : room.RoomKindID,
-					roomForGuild == null ? -1 : roomForGuild.RoomKindID);
-				return;
-			}
-
-			// All GuildMatch serializers below dereference GuildInfo and the room master.
-			// Validate both sides (and the caller's GuildMatchRoomID lookup) before any
-			// state mutation so stale room/member state cannot crash the RoomServer or
-			// leave only one side marked as matching.
-			NormalRoom callerGuildRoom = Rooms.GetRoomForGuild(value.CurrentGuildMatchRoomId);
-			if (!ReferenceEquals(callerGuildRoom, room) ||
-				ReferenceEquals(room, roomForGuild) ||
-				!CanSerializeGuildMatchRoom(room) ||
-				!CanSerializeGuildMatchRoom(roomForGuild) ||
-				room.GuildInfo.guildNum == roomForGuild.GuildInfo.guildNum)
-			{
-				Log.Warning(
-					"GuildMatch choose rejected: stale, incomplete, or self-match room state callerRoom={0} rivalRoom={1} guildMatchRoom={2}",
-					room.ID,
-					roomForGuild.ID,
-					value.CurrentGuildMatchRoomId);
-				return;
-			}
-
-			if (num == 1)
-			{
-				foreach (Account item in room.PlayerList())
+			lock (GuildMatchPairingLock)
+			{				int key = reader.ReadLEInt32();
+				reader.ReadLEInt32();
+				if (!AgentServer.CurrentAccounts.TryGetValue(key, out var value))
 				{
-					item.IsGuildMatching = true;
+					return;
 				}
-				foreach (Account item2 in roomForGuild.PlayerList())
+				NormalRoom room = Rooms.GetRoom(value.CurrentRoomId);
+				short num = reader.ReadLEInt16();
+				NormalRoom roomForGuild = Rooms.GetRoomForGuild(reader.ReadLEInt32());
+				if (room == null || roomForGuild == null || room.RoomKindID != 79 || roomForGuild.RoomKindID != 79)
 				{
-					item2.IsGuildMatching = true;
+					Log.Warning("GuildMatch choose rejected: caller or rival is not in a waiting lobby callerRoom={0} rivalRoom={1} callerKind={2} rivalKind={3}",
+						room == null ? 0 : room.ID,
+						roomForGuild == null ? 0 : roomForGuild.ID,
+						room == null ? -1 : room.RoomKindID,
+						roomForGuild == null ? -1 : roomForGuild.RoomKindID);
+					return;
 				}
-				roomForGuild.RoomKindID = 81;
-				roomForGuild.RivalGuildMatchRoomID = room.GuildMatchRoomID;
-				roomForGuild.RivalGuildNum = room.GuildInfo.guildNum;
-				roomForGuild.IsSearchGuildMatch = false;
-				// The target has changed from a waiting room (79) to a paired room (81).
-				// Refresh AgentServer's mirror before the Client can issue Raw295.
-				roomForGuild.BroadcastToAgent(new RM_To_AG_CreateRoom_AddList_ACK(roomForGuild));
-				roomForGuild.BroadcastToAll(new GameRoom_CancelGuildMatching(last));
-				room.BroadcastToAll(new GameRoom_GuildMatchRoomInfo(room, last));
-				room.BroadcastToAll(new GetRivalGuildInfo(roomForGuild, num, master: true, last));
-				roomForGuild.BroadcastToAll(new GetRivalGuildInfo(room, num, master: false, last));
-				roomForGuild.BroadcastToAll(new GameRoom_UpdateGuildMatchRoomInfo(roomForGuild, last));
-			}
-			else
-			{
-				room.BroadcastToAll(new InvitingForGuildMatch(roomForGuild, num, master: true, last));
-				roomForGuild.BroadcastToAll(new InvitingForGuildMatch(room, num, master: false, last));
+
+				// All GuildMatch serializers below dereference GuildInfo and the room master.
+				// Validate both sides (and the caller's GuildMatchRoomID lookup) before any
+				// state mutation so stale room/member state cannot crash the RoomServer or
+				// leave only one side marked as matching.
+				NormalRoom callerGuildRoom = Rooms.GetRoomForGuild(value.CurrentGuildMatchRoomId);
+				if (!ReferenceEquals(callerGuildRoom, room) ||
+					ReferenceEquals(room, roomForGuild) ||
+					!CanSerializeGuildMatchRoom(room) ||
+					!CanSerializeGuildMatchRoom(roomForGuild) ||
+					room.GuildInfo.guildNum == roomForGuild.GuildInfo.guildNum)
+				{
+					Log.Warning(
+						"GuildMatch choose rejected: stale, incomplete, or self-match room state callerRoom={0} rivalRoom={1} guildMatchRoom={2}",
+						room.ID,
+						roomForGuild.ID,
+						value.CurrentGuildMatchRoomId);
+					return;
+				}
+
+				if (num == 1)
+				{
+					foreach (Account item in room.PlayerList())
+					{
+						item.IsGuildMatching = true;
+					}
+					foreach (Account item2 in roomForGuild.PlayerList())
+					{
+						item2.IsGuildMatching = true;
+					}
+					roomForGuild.RoomKindID = 81;
+					roomForGuild.RivalGuildMatchRoomID = room.GuildMatchRoomID;
+					roomForGuild.RivalGuildNum = room.GuildInfo.guildNum;
+					roomForGuild.IsSearchGuildMatch = false;
+					// The target has changed from a waiting room (79) to a paired room (81).
+					// Refresh AgentServer's mirror before the Client can issue Raw295.
+					roomForGuild.BroadcastToAgent(new RM_To_AG_CreateRoom_AddList_ACK(roomForGuild));
+					roomForGuild.BroadcastToAll(new GameRoom_CancelGuildMatching(last));
+					room.BroadcastToAll(new GameRoom_GuildMatchRoomInfo(room, last));
+					room.BroadcastToAll(new GetRivalGuildInfo(roomForGuild, num, master: true, last));
+					roomForGuild.BroadcastToAll(new GetRivalGuildInfo(room, num, master: false, last));
+					roomForGuild.BroadcastToAll(new GameRoom_UpdateGuildMatchRoomInfo(roomForGuild, last));
+				}
+				else
+				{
+					room.BroadcastToAll(new InvitingForGuildMatch(roomForGuild, num, master: true, last));
+					roomForGuild.BroadcastToAll(new InvitingForGuildMatch(room, num, master: false, last));
+				}
 			}
 		}
-
 		private static bool CanSerializeGuildMatchRoom(NormalRoom room)
 		{
 			if (room == null || room.GuildInfo == null || string.IsNullOrEmpty(room.Name) ||
