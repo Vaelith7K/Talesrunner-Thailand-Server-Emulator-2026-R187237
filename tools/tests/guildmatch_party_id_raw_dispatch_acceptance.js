@@ -559,5 +559,9 @@ assert(read('RoomServer/RoomServer.Packet/GameRoomEvent.cs').includes('player.At
   read('RoomServer/RoomServer.Packet/GameRoomEvent.cs').includes('winplayer.GuildInfo != null && account.GuildInfo != null'),
   'GuildMatch result recording excludes spectators and requires two valid opposing guild identities');
 
+assert(read('RoomServer/RoomServer.Structuring/Account.cs').includes('CurrentGuildMatchRoomId = 0;') &&
+  read('RoomServer/RoomServer.Structuring/Account.cs').includes('IsGuildMatching = false;'),
+  'RoomServer account-scoped GuildMatch identity and matching flag are cleared during room-leave reset');
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 GuildMatch Raw80 and Raw295 compatibility checks');
