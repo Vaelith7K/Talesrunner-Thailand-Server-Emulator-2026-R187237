@@ -133,7 +133,9 @@ Task70 and Task73 still establish:
 
 Task81 now ensures AgentServer Account.CurrentGuildMatchRoomId can be populated regardless of whether UserEnterRoomOK or the room-list mirror is processed first.
 
-However, the Client success callback's use of +0x9450 as a validity gate does not by itself prove that ACK1991 must return the later MyPartyInfo room-derived value. The composite candidate remains diagnostic only. No ACK1991 serializer or response was added.
+The RoomServer allocates GuildMatchRoomID in the NormalRoom constructor only after it receives the subsequent MAKE_ROOM_REQ. The ACK1991 success callback therefore needs a positive +0x9450 value before this newly requested room has been created. Unless a separate preallocation path exists, the new room's GuildMatchRoomID cannot be the ACK1991 value. No such preallocation path was found in the current Server pipeline.
+
+The Client success callback's use of +0x9450 as a validity gate does not by itself prove that ACK1991 must return the later MyPartyInfo room-derived value. The composite candidate is therefore MyPartyInfo-only and remains diagnostic; it is not an approved ACK1991 source. No ACK1991 serializer or response was added.
 
 ## 7. Superseded reports
 
