@@ -497,3 +497,29 @@ RoomKind79/81 now use Players.Count < SlotCount for physical slot admission. Oth
 The full-party start gate requires exactly GuildMatchPartyMemberCount members from each guild. Without a matching entry cap, either side could admit extra same-guild accounts into the paired room, leaving the room permanently above the exact start count.
 
 NormalRoom.EnterRoomCheck now counts existing non-GM members of the joining account's authenticated GuildNum for RoomKind81 and rejects the next entrant with the existing GuildMatch party-cap error 23 once that side reaches GuildMatchPartyMemberCount. The two guilds are counted independently; the combined room can therefore hold up to twice the configured party size, subject to physical SlotCount/MaxPlayersCount. RoomKind79's existing single-guild cap remains unchanged. Added a source assertion for the per-guild cap.
+
+
+## 39. Source-audit closeout and consolidated validation boundary
+
+The source-level GuildMatch pass now covers:
+- R187237 raw/inner/outer opcode routing, reserved PartyID lifecycle, AgentID partitioning, and AgentServer↔RoomServer route/mirror lifecycle;
+- RoomKind79 creation, rival-list filtering, guild-only admission, register/cancel/search caller binding, active retry state, and pairing race/order;
+- RoomKind81 reciprocal identity, config compatibility, full-party capacity, per-guild admission caps, paired-room re-entry, full-party start gating, and spectator-safe result selection;
+- Raw295 source-to-target entry and preservation of source PartyID on the AgentServer side;
+- RoomKind81 result persistence call path and post-game room reset behavior.
+
+Static-only checks at this checkpoint:
+- Five relevant JavaScript acceptance files parse successfully.
+- Seven modified C# files have balanced braces and parentheses.
+- The consolidated source assertions pass for guild admission, canonical IDs, per-side party caps, paired-room config/capacity, full-party start, spectator-safe results, search-state publication order, retry guard, and rival-list filtering.
+- These are source/structure checks only. The acceptance scripts have not been executed, and no C# compilation has been performed.
+
+### External validation still required
+
+1. Verify live RoomKind79 and RoomKind81 GameMode/Channel/PlayMode match, and that the inherited GameMode-derived capacity can hold two full GuildMatch parties. Pairing now rejects a missing/mismatched RoomKind81 config or insufficient capacity.
+2. Verify the live GuildMatchPartyMemberCount setting and that the RoomKind79/81 configuration supports exactly that many members per guild.
+3. Inspect/confirm external stored procedure behavior for usp_getRoomKindID, usp_gameresultPlayer, and usp_guildMatchRecord; their definitions are not in this repository.
+4. Client/runtime confirmation remains for action statuses 0/2/3, post-match/re-entry UI behavior, and the cross-mode bodyless raw154 request. Raw154 is not proven to be a RoomKind81 post-match action.
+5. The final live test should exercise both complete parties entering the same RoomKind81 room, both sides reaching ready, start rejection before both sides are full, successful start after both sides are full, and the guild result update.
+
+No Build or executable acceptance test was run. The GitHub Actions workflow is now manual-only so future source commits cannot accidentally start a build; the consolidated validation/build remains a separate authorized step.
