@@ -1,7 +1,7 @@
 'use strict';
 
 // Fail-closed acceptance checks for R187237 raw 80.
-// Task73 proves the GuildMatch helper sends an Int32 request field; its semantic binding and ACK1991 lifecycle remain gated.
+// Task73/74 prove the standalone GuildMatch Raw80 Int32 body and separate condition lookup; ACK1991 lifecycle remains gated.
 const fs = require('fs');
 const path = require('path');
 const root = path.resolve(__dirname, '../..');
@@ -17,6 +17,7 @@ const raw80Report = read('reports/Task62/Task62_R187237_Raw80_GetPartyID_Request
 const myPartyIdReport = read('reports/Task63/Task63_R187237_MyPartyInfo_Int64_ID_MapKey.md');
 const partyIdSourceReport = read('reports/Task71/Task71_R187237_PartyID_Source_and_Legacy_Party_Field_Separation.md');
 const raw80BindingReport = read('reports/Task73/Task73_R187237_Raw80_GuildMatch_Caller_Binding_and_Int32_Request_Body.md');
+const raw80ConditionReport = read('reports/Task74/Task74_R187237_Raw80_Request_Value_Condition_Gate_and_Compound_Namespace.md');
 const crossUseReport = read('reports/Task64/Task64_R187237_PartyID_CrossUse_and_Raw80_Caller_Classification.md');
 const dualSourceReport = read('reports/Task65/Task65_R187237_PartyID_DualSource_Helper_and_Status_Dataflow.md');
 const statusBranchReport = read('reports/Task66/Task66_R187237_GuildMatch_Accept_Dialog_YesNo_Status_Branches.md');
@@ -86,9 +87,11 @@ assert(settingGateReport.includes('enableMakeGuildParty') &&
   'Task68 identifies the exact enableMakeGuildParty setting gate around raw 1469');
 assert(handler.includes('int bodyBytes = GetBodyLength(packet);') &&
   handler.includes('if (bodyBytes < 0)') &&
-  handler.includes('requestBody=opaque;') &&
+  handler.includes('if (bodyBytes != 4)') &&
+  handler.includes('int requestValue = ReadInt32LE(packet, 2);') &&
+  handler.includes('private static int ReadInt32LE(byte[] packet, int offset)') &&
   handler.includes('80_PARTY_ID_REQ_OBSERVED_ACK_WITHHELD'),
-  'raw 80 validates only the frame and keeps unresolved request bodies opaque');
+  'raw 80 enforces the verified 4-byte body and parses its LE Int32 without enabling an unverified ACK');
 assert(raw80Report.includes('0x1406B4890') &&
   raw80Report.includes('0x1406C1600') &&
   raw80Report.includes('0x14141B4D0') &&
@@ -113,16 +116,18 @@ assert(handler.includes('NormalRoom room = roomId != 0 ? Rooms.GetRoom(roomId) :
   handler.includes('only 0 means no room'),
   'GuildMatch room lookup accepts negative signed room IDs and treats only zero as no room');
 assert(handler.includes('Rooms.GetRoom(roomId)') &&
-  handler.includes('room.RoomKindID != 79') &&
-  handler.includes('room.GuildMatchRoomID <= 0'),
-  'request diagnostics validate the current RoomKind 79 room');
+  handler.includes('room.GuildMatchRoomID <= 0') &&
+  handler.includes('int roomKind = room != null ? room.RoomKindID : 0;') &&
+  !handler.includes('room.RoomKindID != 79'),
+  'request diagnostics record the actual room kind without assuming Raw80 value 79 is RoomKind 79');
 assert(handler.includes('80_PARTY_ID_REQ_OBSERVED_ACK_WITHHELD') &&
+  handler.includes('requestValue=') &&
   handler.includes('body=Int64_PartyID') &&
-  handler.includes('request_body_contract_and_ack_1991_binding_unverified') &&
   handler.includes('server_value_source=my_partyinfo_candidate;request_binding=unverified') &&
   raw80BindingReport.includes('Raw80 frame body:') &&
-  raw80BindingReport.includes('the exact semantic role of the two Int32 values'),
-  'ACK 1991 remains withheld: request Int32 is known, but its semantic binding and response lifecycle are not fully proven');
+  raw80ConditionReport.includes('81 is a condition-table lookup key') &&
+  raw80ConditionReport.includes('79 is the four-byte Raw80 body value'),
+  'ACK 1991 remains withheld while the parsed request value, separate condition gate, and response binding are documented');
 assert(!handler.includes('new GuildMatchGetPartyIdAck') &&
   !handler.includes('SendAsyncRaw(new GuildMatchGetPartyIdAck'),
   'no speculative ACK 1991 is emitted');
