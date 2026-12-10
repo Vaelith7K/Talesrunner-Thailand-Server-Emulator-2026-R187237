@@ -15,7 +15,7 @@ Added to AgentServer Account:
 - `LastGuildMatchRoomId`
 - `LastGuildMatchRoomServerID`
 
-The values are initialized from the RoomKind79 room mirror when the account enters the waiting room. They are also initialized by the UserEnterRoomOK handler when the matching room mirror is already present.
+The values are cleared on every new room entry, then initialized from the RoomKind79 room mirror when the account enters a waiting room. They are also initialized by the UserEnterRoomOK handler when the matching room mirror is already present. If the room mirror arrives afterward, the room-list parser initializes them when it sees the account's current room and matching RoomServer.
 
 Before `UserLeaveRoomOK` clears:
 - `CurrentRoomId`
@@ -24,7 +24,7 @@ Before `UserLeaveRoomOK` clears:
 
 the ClientConnection actor copies the current GuildMatchRoomID and RoomServerID into the Last* fields. The remembered identity survives removal of the source room mirror and the account's current-room reset.
 
-When the account enters a non-GuildMatch room and its room mirror is received, the Last* identity is cleared. This prevents a later Raw295 request from reusing an unrelated old waiting-room identity.
+When the account enters any new room, the Last* identity is cleared first. A RoomKind79 mirror then binds the new source identity; a non-GuildMatch mirror leaves it cleared. This prevents a later Raw295 request from reusing an unrelated old waiting-room identity.
 
 ## Raw295 resolution changes
 
