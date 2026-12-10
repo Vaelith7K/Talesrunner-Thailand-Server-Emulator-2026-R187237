@@ -669,7 +669,9 @@ namespace RoomServer.Packet
 			NormalRoom room = Rooms.GetRoom(User.CurrentRoomId);
 			short num = reader.ReadLEInt16();
 			reader.ReadLEInt32();
-			if (room == null || room.RoomKindID != 79 ||
+			if (room == null || room.RoomKindID != 79 || room.GuildInfo == null ||
+				User.GuildNum <= 0 || User.GuildInfo == null ||
+				room.GuildInfo.guildNum != User.GuildNum || User.GuildInfo.guildNum != User.GuildNum ||
 				!room.Players.Values.Any((Account player) => player.UserNum == User.UserNum))
 			{
 				Log.Warning("GuildMatch register rejected outside caller waiting room user={0} room={1} kind={2}",
@@ -695,7 +697,9 @@ namespace RoomServer.Packet
 			NormalRoom room = Rooms.GetRoom(User.CurrentRoomId);
 			reader.ReadLEInt16();
 			reader.ReadLEInt32();
-			if (room == null || room.RoomKindID != 79 ||
+			if (room == null || room.RoomKindID != 79 || room.GuildInfo == null ||
+				User.GuildNum <= 0 || User.GuildInfo == null ||
+				room.GuildInfo.guildNum != User.GuildNum || User.GuildInfo.guildNum != User.GuildNum ||
 				!room.Players.Values.Any((Account player) => player.UserNum == User.UserNum))
 			{
 				Log.Warning("GuildMatch cancel rejected outside caller waiting room user={0} room={1} kind={2}",
