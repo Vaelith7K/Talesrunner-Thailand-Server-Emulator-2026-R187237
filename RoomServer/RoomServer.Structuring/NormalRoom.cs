@@ -902,20 +902,26 @@ namespace RoomServer.Structuring
 				ErrorCode = 7;
 				return false;
 			}
-			// A paired GuildMatch room is private to the two guilds recorded at
-			// pair acceptance. Raw295 already validates the rival-side identity;
-			// enforce the same rule for ordinary room-entry routes as well.
-			if (RoomKindID == 81 && User.Attribute != 3 &&
-				(GuildInfo == null || GuildInfo.guildNum <= 0 || RivalGuildNum <= 0 ||
-				 GuildInfo.guildNum == RivalGuildNum || User.GuildNum <= 0 ||
-				 User.GuildInfo == null || User.GuildInfo.guildNum != User.GuildNum ||
-				 (User.GuildNum != GuildInfo.guildNum && User.GuildNum != RivalGuildNum)))
+			// GuildMatch waiting rooms are listed as rival candidates, not as
+			// public rooms to join. A paired room admits only its two recorded guilds.
+			if ((RoomKindID == 79 || RoomKindID == 81) && User.Attribute != 3)
 			{
-				ErrorCode = 9;
-				Log.Warning("GuildMatch RoomKind81 entry rejected: user={0} guild={1} room={2} hostGuild={3} rivalGuild={4}",
-					User.UserNum, User.GuildNum, ID,
-					GuildInfo != null ? GuildInfo.guildNum : 0, RivalGuildNum);
-				return false;
+				bool roomGuildIdentityValid = GuildInfo != null && GuildInfo.guildNum > 0 &&
+					User.GuildNum > 0 && User.GuildInfo != null &&
+					User.GuildInfo.guildNum == User.GuildNum;
+				bool guildAllowed = roomGuildIdentityValid &&
+					(RoomKindID == 79
+						? User.GuildNum == GuildInfo.guildNum
+						: RivalGuildNum > 0 && GuildInfo.guildNum != RivalGuildNum &&
+						  (User.GuildNum == GuildInfo.guildNum || User.GuildNum == RivalGuildNum));
+				if (!guildAllowed)
+				{
+					ErrorCode = 9;
+					Log.Warning("GuildMatch room entry rejected: user={0} guild={1} room={2} kind={3} hostGuild={4} rivalGuild={5}",
+						User.UserNum, User.GuildNum, ID, RoomKindID,
+						GuildInfo != null ? GuildInfo.guildNum : 0, RivalGuildNum);
+					return false;
+				}
 			}
 			if (isPlaying)
 			{
