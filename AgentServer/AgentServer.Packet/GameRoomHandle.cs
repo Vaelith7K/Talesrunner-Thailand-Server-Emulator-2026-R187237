@@ -347,6 +347,8 @@ namespace AgentServer.Packet
 				return;
 			}
 			int guildmatchroomid = reader.ReadLEInt32();
+			// Task92: Client disassembly traces field 2 only to caller stack [rbp-0x50];
+			// its room-session meaning is not proven. Keep this legacy lookup provisional.
 			int roomsession = reader.ReadLEInt32();
 			reader.ReadLEInt32();
 			reader.ReadLEInt16();
