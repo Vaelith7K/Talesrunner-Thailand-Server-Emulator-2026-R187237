@@ -569,5 +569,11 @@ assert(read('RoomServer/RoomServer.Packet/RoomServerHandle.cs').includes('room.R
   read('RoomServer/RoomServer.Packet/RoomServerHandle.cs').includes('GuildMatch cancel rejected outside caller waiting room'),
   'GuildMatch register/cancel handlers fail closed for missing rooms, non-waiting room kinds, and non-members');
 
+assert(read('RoomServer/RoomServer.Packet/GuildMatchHandle.cs').includes('private static bool IsWaitingRoomMember(Account user, NormalRoom room)') &&
+  read('RoomServer/RoomServer.Packet/GuildMatchHandle.cs').includes('user.GuildNum == room.GuildInfo.guildNum') &&
+  read('RoomServer/RoomServer.Packet/GuildMatchHandle.cs').includes('room.PlayerList().Any((Account player) => player.UserNum == user.UserNum)') &&
+  read('RoomServer/RoomServer.Packet/GuildMatchHandle.cs').includes('if (!IsWaitingRoomMember(value, room))'),
+  'search, cancel, and pairing requests are bound to an authenticated member of the caller guild waiting room');
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 GuildMatch Raw80 and Raw295 compatibility checks');
