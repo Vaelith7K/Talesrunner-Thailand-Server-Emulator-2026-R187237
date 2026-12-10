@@ -214,6 +214,17 @@ namespace AgentServer.Network.Connections
 			{
 				bool isRoomInnerEnvelope = packet != null && packet.Length >= 6 &&
 					packet[0] == 0x52 && packet[1] == 0x4D && packet[2] == 0x49 && packet[3] == 0x31;
+				if (!isRoomInnerEnvelope && packet != null && packet.Length >= 2 &&
+					(ushort)(packet[0] | (packet[1] << 8)) == (ushort)Opcodes.eServer_MAKE_ROOM_FAILED_ACK &&
+					CurrentAccount != null)
+				{
+					lock (CurrentAccount.GuildMatchWaitingRoomLock)
+					{
+						CurrentAccount.GuildMatchWaitingRoomCreatePending = false;
+					}
+					GuildMatchProtocolTrace.Event(ConnectionId, "448_GUILDMATCH_CREATE_FAILED_ACK", 448, packet.Length - 2,
+						"errorOpcode=MAKE_ROOM_FAILED_ACK;pendingCleared=true");
+				}
 				if (CurrentAccount != null && CurrentAccount.GuildNum > 0 && packet != null && packet.Length >= 2)
 				{
 					ushort receivedOpcode = isRoomInnerEnvelope
