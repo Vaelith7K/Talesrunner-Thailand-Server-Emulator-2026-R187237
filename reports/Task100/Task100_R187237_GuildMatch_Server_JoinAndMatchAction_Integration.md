@@ -423,3 +423,8 @@ The automatic push/pull_request runs that occurred before the trigger change all
 The retry-pick route now requires IsSearchGuildMatch=true. The REGIST_MATCH handler previously broadcast the successful ACK before setting GuildMatchMode, RandomSearchTime=0, and IsSearchGuildMatch=true. Because the client can react immediately to that ACK with raw1459, this ordering exposed a small cross-actor/network race where the retry could arrive before the active-search state was published.
 
 The handler now initializes mode, retry counter, and active-search flag before broadcasting the successful ACK. The ACK body and readiness condition are unchanged. Added a source assertion that state publication precedes the ACK broadcast.
+
+
+## 30. Canonical room identity required at GuildMatch admission
+
+The RoomKind79/81 membership gate now also requires the reserved GuildMatchRoomID to be positive. For RoomKind81 it additionally requires a positive RivalGuildMatchRoomID as well as a positive, distinct RivalGuildNum. This prevents a room with valid-looking guild numbers but missing/zero canonical PartyID linkage from accepting players. The check is consistent with the Task99 reserved-ID lifecycle and the Raw295 reciprocal source-room resolver. Added source assertions for both canonical identity requirements.
