@@ -53,6 +53,7 @@ const agentConf = read('AgentServer/AgentServer/Conf.cs');
 const agentGameRoomHandle = read('AgentServer/AgentServer.Packet/GameRoomHandle.cs');
 const agentSendPlayerInfo = read('AgentServer/AgentServer.Packet.RoomServer/RM_SendPlayerInfo.cs');
 const roomServerCreateHandle = read('RoomServer/RoomServer.Packet/GameRoomHandle.cs');
+const roomServerHandle = read('RoomServer/RoomServer.Packet/RoomServerHandle.cs');
 const roomServerSettings = read('RoomServer/RoomServer.Structuring.Room/RoomSettings.cs');
 const crossUseReport = read('reports/Task64/Task64_R187237_PartyID_CrossUse_and_Raw80_Caller_Classification.md');
 const dualSourceReport = read('reports/Task65/Task65_R187237_PartyID_DualSource_Helper_and_Status_Dataflow.md');
@@ -594,6 +595,12 @@ assert(agentGameRoomHandle.includes('User.GuildNum > 0 && User.GuildInfo != null
 assert(read('RoomServer/RoomServer.Packet/RoomServerHandle.cs').includes('room.GuildInfo.guildNum != User.GuildNum') &&
   read('RoomServer/RoomServer.Packet/RoomServerHandle.cs').includes('User.GuildInfo.guildNum != User.GuildNum'),
   'room-inner register/cancel requests also require the sender account guild to match the waiting-room guild');
+
+const registerStartIndex = roomServerHandle.indexOf('public static void Handle_StartGuildMatching');
+const registerStateIndex = roomServerHandle.indexOf('room.IsSearchGuildMatch = true;', registerStartIndex);
+const registerAckIndex = roomServerHandle.indexOf('room.BroadcastToAll(new GameRoom_StartGuildMatching', registerStartIndex);
+assert(registerStartIndex >= 0 && registerStateIndex > registerStartIndex && registerAckIndex > registerStateIndex,
+  'GuildMatch active search state and retry counter are initialized before the REGIST_MATCH ACK is broadcast');
 
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 GuildMatch Raw80 and Raw295 compatibility checks');
