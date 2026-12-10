@@ -174,6 +174,8 @@ assert(roomCreateRaceReport.includes('separate actor path') &&
   (connection.match(/GuildMatchWaitingRoomCreatePending = false/g) || []).length === 2 &&
   handler.includes('bool waitingRoomPending = account != null && account.GuildMatchWaitingRoomCreatePending;') &&
   handler.includes('int accountGuildMatchRoomId = account != null ? account.CurrentGuildMatchRoomId : 0;') &&
+  handler.includes('ulong candidatePartyId = accountGuildMatchRoomId > 0 ? (1UL << 32) | (uint)accountGuildMatchRoomId : 0UL;') &&
+  handler.includes('candidatePartyId={10}') &&
   handler.includes('accountGuildMatchRoom={9}') &&
   handler.includes('waitingRoomPending={4}'),
   'Task80 records the asynchronous RoomServer creation race, pending-state reset on both transitions, and Raw80 pending diagnostics');
