@@ -1,0 +1,60 @@
+# Task98 — R187237 Raw295 account-scoped source RoomServer binding
+
+## Reason for the additional hardening
+
+Task97 resolved the paired RoomKind81 target from:
+- PartyID low DWORD = source GuildMatchRoomID;
+- target.RivalGuildMatchRoomID = source GuildMatchRoomID;
+- target.RivalGuildNum = authenticated account GuildNum.
+
+A cross-RoomServer ambiguity remained. GuildMatchRoomID is allocated by a static counter inside each RoomServer process, so the same GuildMatchRoomID can exist on different RoomServers. A globally unique target candidate is not sufficient proof that it belongs to the account's original source room if that source mirror has already been removed.
+
+## New account-scoped identity
+
+Added to AgentServer Account:
+- `LastGuildMatchRoomId`
+- `LastGuildMatchRoomServerID`
+
+The values are initialized from the RoomKind79 room mirror when the account enters the waiting room. They are also initialized by the UserEnterRoomOK handler when the matching room mirror is already present.
+
+Before `UserLeaveRoomOK` clears:
+- `CurrentRoomId`
+- `RoomServerID`
+- `CurrentGuildMatchRoomId`
+
+the ClientConnection actor copies the current GuildMatchRoomID and RoomServerID into the Last* fields. The remembered identity survives removal of the source room mirror and the account's current-room reset.
+
+When the account enters a non-GuildMatch room and its room mirror is received, the Last* identity is cleared. This prevents a later Raw295 request from reusing an unrelated old waiting-room identity.
+
+## Raw295 resolution changes
+
+Raw295 now requires all of the following before resolving a target:
+1. PartyID high DWORD is 1 and low DWORD is nonzero.
+2. Authenticated account GuildNum is positive.
+3. PartyID low DWORD equals `LastGuildMatchRoomId`.
+4. `LastGuildMatchRoomServerID` is positive.
+5. The source mirror, if present, matches the same GuildMatchRoomID, GuildNum, and remembered RoomServerID; more than one candidate fails closed.
+6. Exactly one target mirror exists on the remembered RoomServer with:
+   - RoomKindID 81;
+   - RivalGuildMatchRoomID equal to PartyID low DWORD;
+   - RivalGuildNum equal to the authenticated account GuildNum;
+   - a positive target GuildNum different from the authenticated account's GuildNum.
+
+The route is sent only to the target on the remembered source RoomServer. There is no cross-RoomServer fallback. The uninitialized Raw295 field 2 remains diagnostic-only.
+
+## Regression coverage
+
+Updated `tools/tests/guildmatch_party_id_raw_dispatch_acceptance.js` to assert:
+- Account Last* identity fields exist;
+- UserLeaveRoomOK copies current source identity before clearing current room state;
+- room mirror updates initialize or clear the remembered identity;
+- Raw295 validates PartyID against the remembered identity;
+- target lookup is constrained to the remembered RoomServer;
+- ambiguous source mirror candidates fail closed.
+
+## Validation status
+
+- Static source assertions have been updated but have not yet been executed in a successful CI run.
+- Latest GitHub Actions run `48566748641` failed before starting its only job: `runner_id=0`, empty runner name, and no steps. This is runner provisioning failure, not a C# compile or test failure.
+- No successful RoomServer/AgentServer build or live Client test is claimed.
+- PR #1 remains Draft. Do not test the Client until a successful build is available.
