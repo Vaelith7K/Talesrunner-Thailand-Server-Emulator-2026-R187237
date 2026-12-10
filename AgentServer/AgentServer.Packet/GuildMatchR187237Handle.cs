@@ -181,9 +181,11 @@ namespace AgentServer.Packet
 
 		// R187237 raw 80 is named GET_PARTY_ID_REQ in the Client CSV. Client disassembly
 		// found multiple raw-80 sender paths with differing body shapes, so this boundary
-		// records only frame metadata until the correct sender/context is identified.
-		// ACK 1991 is confirmed Int64 PartyID, but no authoritative server-side value source
-		// exists. Keep the ACK withheld; never synthesize it from the legacy Int32 room ID.
+		// records only frame metadata until the GuildMatch sender/context is identified.
+		// MyPartyInfo already exposes a candidate 64-bit client PartyID key composed from
+		// GuildMatchRoomID + a high DWORD of 1. The raw-80 request-to-ACK1991 binding and
+		// lifecycle are not yet proven; keep the ACK withheld rather than guessing from
+		// the legacy Int32 CurrentPartyID or a room ID without the verified composition.
 		public static void Handle_GetPartyIdRequest(ClientConnection client, byte[] packet, byte last)
 		{
 			int bodyBytes = GetBodyLength(packet);
@@ -202,11 +204,11 @@ namespace AgentServer.Packet
 				? "account_not_in_room"
 				: room == null || room.RoomKindID != 79 || room.GuildMatchRoomID <= 0
 					? "current_room_not_valid_guildmatch_room"
-					: "request_body_contract_and_ack_1991_partyid_source_unverified";
+					: "request_body_contract_and_ack_1991_binding_unverified";
 			Log.Warning("R187237 raw 80 request observed bodyBytes={0}; ACK withheld user={1} room={2} guildMatchRoom={3} reason={4}",
 				bodyBytes, account != null ? account.UserNum : 0, roomId, room != null ? room.GuildMatchRoomID : 0, reason);
 			GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "80_PARTY_ID_REQ_OBSERVED_ACK_WITHHELD", 80, bodyBytes,
-				"requestBody=opaque;reason=" + reason + ";ackOpcode=1991;body=Int64_PartyID;server_value_source=unverified");
+				"requestBody=opaque;reason=" + reason + ";ackOpcode=1991;body=Int64_PartyID;server_value_source=my_partyinfo_candidate;request_binding=unverified");
 		}
 
 		public static void Handle_Protocol(ClientConnection client, byte[] packet)
