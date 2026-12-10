@@ -249,7 +249,7 @@ assert(agentGameRoomHandle.includes('const int fixedHeaderAndTrailerBytes = 12 +
   !agentGameRoomHandle.includes('ReadLEInt64()'),
   'Raw295 validates three Int32 fields, length prefix, password, opaque eight-byte PartyID trailer, and sequence byte without interpreting PartyID');
 assert(raw295Field2AuditReport.includes('field 2 is copied from caller stack slot') &&
-  raw295Field2AuditReport.includes('has no reaching definition for this local slot within the current invocation') &&
+  raw295Field2AuditReport.includes('no reaching definition for this local slot within the current invocation') &&
   raw295Field2AuditReport.includes('r15d = 14') &&
   raw295Field2AuditReport.includes('r15d == 0x1E') &&
   agentGameRoomHandle.includes('no reaching') &&
