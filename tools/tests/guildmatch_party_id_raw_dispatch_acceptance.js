@@ -249,10 +249,11 @@ assert(agentGameRoomHandle.includes('const int fixedHeaderAndTrailerBytes = 12 +
   !agentGameRoomHandle.includes('ReadLEInt64()'),
   'Raw295 validates three Int32 fields, length prefix, password, opaque eight-byte PartyID trailer, and sequence byte without interpreting PartyID');
 assert(raw295Field2AuditReport.includes('field 2 is copied from caller stack slot') &&
-  raw295Field2AuditReport.includes('its semantic source and meaning are UNKNOWN') &&
-  raw295Field2AuditReport.includes('not a reaching definition for the Raw295 send path') &&
-  agentGameRoomHandle.includes('Task92: Client disassembly traces field 2 only to caller stack [rbp-0x50]') &&
-  agentGameRoomHandle.includes('Keep this legacy lookup provisional.'),
+  raw295Field2AuditReport.includes('has no reaching definition for this local slot within the current invocation') &&
+  raw295Field2AuditReport.includes('r15d = 14') &&
+  raw295Field2AuditReport.includes('r15d == 0x1E') &&
+  agentGameRoomHandle.includes('no reaching') &&
+  agentGameRoomHandle.includes('Do not treat this value as a Client-proven room-session ID'),
   'Task92 prevents Raw295 field 2 from being mistaken for a proven room-session ID');
 assert(raw295BoundsReport.includes('23 bytes remaining after the opcode') &&
   raw295BoundsReport.includes('password lengths 0, 1, 4, and 12') &&
