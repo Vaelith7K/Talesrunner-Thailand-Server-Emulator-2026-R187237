@@ -33,7 +33,7 @@ From `RoomServer/RoomServer.Structuring.Opcode/RoomOpcodes.cs`, the logical enum
 
 ## 2. Client request body layouts
 
-From Task84's disassembly of the Client builders:
+From Task78's full +0x9450 audit and the Client builder disassembly:
 
 - Builder `0x14068E910`: outer 1885, inner 1348, status Int16, PartyID Int64; status 3 adds an Int32 zero tail.
 - Builder `0x14068EBD0`: outer 1885, inner 1703, status Int16, PartyID Int64; status 3 adds an Int32 zero tail.
