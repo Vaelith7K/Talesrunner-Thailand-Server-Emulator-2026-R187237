@@ -106,7 +106,30 @@ The current manager qword is therefore reused by more than ACK1991: it participa
 
 Shared storage is proven; exact identity equality, freshness, and overwrite ordering are not.
 
-## 5. Server consequence
+## 5. Adjacent manager-state region
+
+A bounded scan of direct displacements around `+0x9440–+0x9460` shows that this is a structured manager-state region, not an isolated scalar:
+
+| Offset | Observed operations | Safe interpretation |
+|---|---|---|
+| `+0x9448` | Constructor at `0x14064C2FF` writes zero DWORD | Initialized manager field; purpose unknown |
+| `+0x944C` | Constructor clears it; packet helpers check/set it; `0x14064A200` clears it | Strongly consistent with a send/reentrancy guard |
+| `+0x9450` | MyPartyInfo/ACK1991 qword storage and reads; BillingError writes byte 1 | Shared/overlaid 8-byte storage; GuildMatch identity is one proven use, not its only observed use |
+| `+0x9458` | DWORD write from a parsed 16-bit value at `0x14064D485`; other branches set byte 1 at `0x14069F23B` and `0x14069F266` | State/result field; exact semantic owner unresolved |
+| `+0x9459` | Two branches set byte 1 at `0x1406A2303` and `0x1406A232F` | State flag; exact semantic owner unresolved |
+| `+0x945C` | Constructor clears it; packet parser writes a DWORD; timer path compares elapsed time and updates it | Tick/time or counter-like field is plausible; exact unit/owner not fully proven |
+| `+0x9460` | Constructor clears a qword; a later state gate compares its low DWORD to 1 or 2 | State value with at least two recognized cases |
+
+Additional details:
+
+- `0x14064C2FF` initializes `+0x9448`, `+0x944C`, `+0x945C`, and `+0x9460`; it does not explicitly initialize `+0x9450` in the observed constructor block.
+- `0x1406C2ED0` checks `+0x944C`, sets it before constructing/submitting a packet, and the manager exposes a clear operation at `0x14064A200`. This supports interpreting `+0x944C` as a send/reentrancy guard.
+- `0x140699C40` compares the current tick against `+0x945C`; when the difference exceeds `0x2710` (10,000 decimal), it updates the field and submits a packet through the generic send helper. The exact timer unit is not independently established here.
+- `0x1411571B7` and `0x1411571D7` branch on `+0x9460 == 1` or `== 2`, confirming a small state machine but not its business label.
+
+This adjacent-field audit does not resolve whether the BillingError byte writes are an intentional union overlay, a sentinel/state marker, or an unintended clobber of the GuildMatch qword. It strengthens the reason to avoid assuming that `+0x9450` is a durable PartyID across unrelated Client event paths.
+
+## 6. Server consequence
 
 No Server ACK implementation is justified yet.
 
@@ -116,14 +139,14 @@ No Server ACK implementation is justified yet.
 - Do not add a Server-side `+0x9450`-equivalent field based on the offset alone.
 - Future lifecycle work must account for BillingError and other non-GuildMatch writes/overlays before treating the Client slot as a durable PartyID.
 
-## 6. Remaining work
+## 7. Remaining work
 
 1. Recover the object/class layout around manager offsets `+0x944C` through `+0x9458` to determine whether the byte writes are an intentional union/overlay.
 2. Identify the incoming packet opcode that selects the BillingError branch and determine whether this path can occur during GuildMatch UI/request processing.
 3. Trace all known GuildMatch writes to `+0x9450`, including initialization and any clear/reset paths that use non-literal or wider stores not caught by the direct-displacement scan.
 4. Correlate the manager qword with the Lobby GuildJoinGuide object fields and ACK1991 success continuation fields before selecting the Server response source.
 
-## Verification and limits
+## 8. Verification and limits
 
 - Full `.text` disassembly scan found the 14 direct references listed above.
 - Resolved `CTRNetEventHandler` vtable base/slots from the binary's read-only data and confirmed the `+0xDD8` target.
