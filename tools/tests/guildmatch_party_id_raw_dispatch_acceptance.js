@@ -49,6 +49,11 @@ assert(lifecycleReport.includes('Status 3 is the cancel operation') &&
   lifecycleReport.includes('CurrentPartyID') &&
   lifecycleReport.includes('Int32'),
   'Task59 records observed status call sites and the existing Int32-only server ID model');
+assert(lifecycleReport.includes('GUILD_MATCH_UI::CGuildMatchAcceptDlg::onButtonEventNotify') &&
+  lifecycleReport.includes('0x141020286') &&
+  lifecycleReport.includes('0x141021451') &&
+  lifecycleReport.includes('Status 2 invocation in the GuildMatch Accept dialog'),
+  'Task59 records the newly recovered Status 0/1/2 UI contexts without inventing action semantics');
 assert(handler.includes('int bodyBytes = GetBodyLength(packet);') &&
   handler.includes('if (bodyBytes < 0)') &&
   handler.includes('requestBody=opaque;') &&
