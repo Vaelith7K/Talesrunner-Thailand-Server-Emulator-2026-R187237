@@ -5,11 +5,12 @@
 
 ## Implemented in this pass
 
-### 1. Raw80 reservation concurrency
+### 1. Raw80 reservation concurrency and cleanup
 
 - Raw80 JoinBtn1 reservation and lobby-handshake consumption now execute under `Account.GuildMatchWaitingRoomLock`.
 - Concurrent Raw80 callbacks for the same account cannot allocate competing GuildMatchRoomIDs.
 - Duplicate Raw80 requests reuse the existing reservation.
+- Entry success, leave, room-create failure, synchronous forward failure, and account room reset now clear the pending reservation and handshake state under the same account lock, avoiding races with a retry.
 - Updated the Task99 acceptance source assertion and Task99 report.
 
 ### 2. Raw1469 Match Action route
@@ -50,6 +51,8 @@ The resolver does not assume the selected PartyID is the caller's own ACK1991 Pa
 
 - `AgentServer/AgentServer.Packet/GuildMatchR187237Handle.cs`
 - `AgentServer/AgentServer.Network.Connection/ClientConnection.cs`
+- `AgentServer/AgentServer.Structuring/Account.cs`
+- `AgentServer/AgentServer.Packet/GameRoomHandle.cs`
 - `tools/tests/guildmatch_match_action_request_body_acceptance.js`
 - `tools/tests/guildmatch_r187237_raw_dispatch_acceptance.js`
 - `tools/tests/guildmatch_party_id_raw_dispatch_acceptance.js`
