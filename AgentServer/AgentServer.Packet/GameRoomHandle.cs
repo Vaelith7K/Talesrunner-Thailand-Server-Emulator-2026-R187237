@@ -682,10 +682,10 @@ namespace AgentServer.Packet
 			ServerStatus.ToRoomServer(new RM_PassVertification(currentAccount, code, last), currentAccount.RoomServerID);
 		}
 
-		public static void Handle_JoinGuildMatch(ClientConnection Client, byte last)
+		public static void Handle_JoinGuildMatch(ClientConnection Client, int guildMatchRoomID, byte last)
 		{
-			_ = Client.CurrentAccount;
-			Client.SendAsync(new GameRoom_JoinGuildMatch(last));
+			if (guildMatchRoomID <= 0) return;
+			Client.SendAsync(new GameRoom_JoinGuildMatch(guildMatchRoomID, last));
 		}
 	}
 }
