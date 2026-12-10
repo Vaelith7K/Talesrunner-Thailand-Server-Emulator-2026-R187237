@@ -153,3 +153,20 @@ Callsite VA `0x141099090` invokes this helper with status `3` and the 64-bit val
 The current RoomServer handler `Handle_ProcessInviteForGuildMatch` reads the Int16 status and then reads only the low Int32 before looking up a GuildMatch room. The high Int32 of the client-written 64-bit value is not semantically identified by the current evidence. It is not safe to assume it is padding or zero.
 
 This does **not** establish the body of outer request wire 1469. That request remains a separate fail-closed gate. No change was made to the 1266 handler because the meaning of the upper 32 bits has not been established.
+
+
+## 10. Outer TX mapping gate
+
+The name-matched outer manifest identifies:
+
+- `eServer_GUILDMATCH_ACTION_NOTIFY`: raw wire 1208, legacy logical 1511
+- `eServer_GUILDMATCH_MY_PARTYINFO_ACK`: raw wire 1233, legacy logical 952
+
+Neither logical-to-wire pair is present in `ApprovedTxEntries`:
+
+- `1511 -> 1208`
+- `952 -> 1233`
+
+The normal compatibility-test configuration has broad system mappings enabled by default, so both outer notifications can be translated in that mode. In narrow approved mode, these two packets remain untranslated unless their pairs are explicitly approved. This is a deployment gate, not evidence that either body serializer is wrong.
+
+The inner room notifications (848 and 669) use `R187237RoomOpcodeTranslator` and do not depend on the outer TX approval list.
