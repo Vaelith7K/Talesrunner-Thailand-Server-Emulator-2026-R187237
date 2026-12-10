@@ -22,7 +22,7 @@ Therefore the existing EnterRoomOK serializer is wired to emit R187237 raw outer
 - The legacy AgentServer/RoomServer enum defines `eServer_ENTER_ROOM_ACK` as logical 91.
 - The R187237 CSV declares raw wire opcode 1409 for this symbol, and the approved TX table contains logical 91 -> raw 1409.
 - On successful room entry, `RoomServer/RoomServer.Packet.Send/GameRoom_SendRoomInfo.cs` writes this opcode and then a multi-field room-information body. `NormalRoom.EnterRoom` queues it after `GameRoom_EnterRoomOK`.
-- On an entry failure, `RoomServer/RoomServer.Packet.Send/GameRoom_EnterRoomError.cs` writes the same opcode followed by the one-byte constant 67.
+- On an entry failure, `RoomServer/RoomServer.Packet.Send/GameRoom_EnterRoomError.cs` writes the same opcode followed by the four-byte Int32 constant 67.
 - The same AgentServer TX boundary performs the single translation before encryption/framing for either serializer.
 
 Therefore raw 1409 is not an error-only response. It is the shared R187237 outer wire opcode for `ENTER_ROOM_ACK`; the body and send context distinguish the successful room-info packet from the short error packet. Task91 adds the source/capture reconciliation.
@@ -43,7 +43,7 @@ Task41's historical trace summary lists 1968 and 91 as observed outer response v
 2. AgentServer validates the minimum frame and password boundary, resolves the second Int32 as a room session, and forwards the request to RoomServer.
 3. RoomServer executes the ordinary `NormalRoom.EnterRoom` validation and state transition.
 4. Success submits `GameRoom_EnterRoomOK` (logical 1968 -> raw 1567), followed by room/player information.
-5. Failure submits `GameRoom_EnterRoomError` (logical 91 -> raw 1409, one-byte body 67). On success, `GameRoom_SendRoomInfo` also uses logical 91 -> raw 1409, with the room-information body.
+5. Failure submits `GameRoom_EnterRoomError` (logical 91 -> raw 1409, four-byte Int32 body 67). On success, `GameRoom_SendRoomInfo` also uses logical 91 -> raw 1409, with the room-information body.
 
 The request's trailing PartyID remains unconsumed and its semantics remain unknown. The response-chain source mapping does not prove that the Client accepts the body or that PartyID validation is unnecessary.
 
