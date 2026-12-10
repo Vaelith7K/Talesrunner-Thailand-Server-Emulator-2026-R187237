@@ -61,3 +61,16 @@ Updated `tools/tests/guildmatch_party_id_raw_dispatch_acceptance.js` to assert:
 - Retried the failed jobs; the retry again returned `runner_id=0` for both jobs with no steps. The newest push run `48569838986` and PR run `48569854204` repeated the same failure for both `ubuntu-latest` and `windows-2022`. Retrying run `48569838986` again produced `runner_id=0` and no steps for both jobs. This is GitHub hosted-runner provisioning failure, not a C# compile or JavaScript test failure.
 - No successful RoomServer/AgentServer build or live Client test is claimed.
 - PR #1 remains Draft. Do not test the Client until a successful build is available.
+
+
+## 7. UserEnterRoomOK / room-mirror ordering hardening
+
+A final ordering review found that the ClientConnection receives UserEnterRoomOK and the AgentServer room-list mirror through separate actor paths. If UserEnterRoomOK is processed first, the room mirror may not yet exist when the account's GuildMatch identity is initialized. If the user leaves quickly, relying only on the later mirror could lose the source identity.
+
+The UserEnterRoomOK callback now snapshots `PendingGuildMatchRoomID` and `GuildMatchWaitingRoomCreatePending` under the account lock before clearing them. It then:
+- prefers the authoritative RoomKind79 mirror when it is already present for the same RoomServer;
+- otherwise uses the captured reservation when the current entry was the in-flight GuildMatch MAKE_ROOM;
+- binds both `CurrentGuildMatchRoomId` and `LastGuildMatchRoomId` to that ID and records the response RoomServerID;
+- sets the identity to zero for normal-room entries with no GuildMatch reservation.
+
+This ensures the source PartyID identity survives an immediate leave even if the asynchronous room mirror has not yet arrived. A later matching room mirror remains authoritative and refreshes the account state.
