@@ -26,8 +26,8 @@ Runtime-function range: `0x1406B4890–0x1406B4C5C`.
 At:
 
 - `0x1406B4AFB`: writes UInt16 opcode `0x04A8` (1192, `eServer_FARM_REQ`).
-- `0x1406B26`: writes UInt16 opcode `0x0050` (80).
-- `0x1406B439`: advances packet cursor by the 2-byte opcode only.
+- `0x1406B4B26`: writes UInt16 opcode `0x0050` (80).
+- `0x1406B4B39`: advances packet cursor by the 2-byte opcode only.
 - `0x1406B443`: submits the packet through `0x1406705A0`.
 
 No body field is written after raw 80 in this construction block. The caller at `0x1411A63ED` invokes this function after a string/length comparison. This is one concrete empty-body raw-80 sender, not proof that every raw-80 sender is empty.
