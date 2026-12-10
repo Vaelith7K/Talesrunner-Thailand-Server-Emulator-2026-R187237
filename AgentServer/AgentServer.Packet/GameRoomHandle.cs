@@ -156,8 +156,9 @@ namespace AgentServer.Packet
 					lock (currentAccount.GuildMatchWaitingRoomLock)
 					{
 						currentAccount.GuildMatchWaitingRoomCreatePending = false;
+						currentAccount.PendingGuildMatchRoomID = 0;
+						currentAccount.GuildMatchLobbyHandshakeReady = false;
 					}
-					currentAccount.PendingGuildMatchRoomID = 0;
 				}
 				Client.SendAsync(new GameRoom_CreateRoomError(9, last));
 				Log.Error(ex, "MAKE_ROOM RoomServer forward failed userNum={0} roomKind={1}", currentAccount.UserNum, num3);
