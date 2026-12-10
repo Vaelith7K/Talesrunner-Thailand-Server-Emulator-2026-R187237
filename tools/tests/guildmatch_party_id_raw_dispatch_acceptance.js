@@ -134,8 +134,10 @@ assert(partyIdScopeReport.includes('RoomServer-local counter') &&
 
 assert(raw80FalsePositiveReport.includes('0x141560EC2') &&
   raw80FalsePositiveReport.includes('not a packet send') &&
-  raw80FalsePositiveReport.includes('No fourth standalone top-level Raw80 packet builder'),
-  'Task76 excludes the GuildMatch-adjacent 0x50 state-map record from top-level Raw80 sender classification');
+  raw80FalsePositiveReport.includes('No fourth standalone top-level Raw80 packet builder') &&
+  raw80FalsePositiveReport.includes('0x0658') &&
+  raw80FalsePositiveReport.includes('0x0156'),
+  'Task76 excludes the GuildMatch-adjacent state-map record and two send-helper false positives from Raw80 sender classification');
 assert(handler.includes('80_PARTY_ID_REQ_OBSERVED_ACK_WITHHELD') &&
   handler.includes('requestValue=') &&
   handler.includes('body=Int64_PartyID') &&
