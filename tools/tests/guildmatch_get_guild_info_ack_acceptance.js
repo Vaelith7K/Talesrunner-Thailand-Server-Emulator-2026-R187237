@@ -77,6 +77,8 @@ assert(roomCreate.includes('GuildMatch MAKE_ROOM duplicate ignored while create 
   roomCreate.includes('reason=create_already_pending'),
   'duplicate RoomKind79 MAKE_ROOM requests are suppressed while the first create is in flight');
 assert(connection.includes('Opcodes.eServer_MAKE_ROOM_FAILED_ACK') &&
+  connection.includes('448_GUILDMATCH_CREATE_FAILED_ACK') &&
+  connection.includes('packet[0] | (packet[1] << 8)') &&
   connection.includes('CurrentAccount.GuildMatchWaitingRoomCreatePending = false;') &&
   connection.includes('UserEnterRoomOK') && connection.includes('UserLeaveRoomOK'),
   'pending room-create state is cleared on RoomServer failure, room entry, and room leave');
