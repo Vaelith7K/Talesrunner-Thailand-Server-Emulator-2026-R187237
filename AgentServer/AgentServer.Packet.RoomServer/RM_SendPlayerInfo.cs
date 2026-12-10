@@ -162,6 +162,12 @@ namespace AgentServer.Packet.RoomServer
 			ns.Write(roomsetting.IsStepOn);
 			ns.Write(roomsetting.ItemType);
 			ns.Write(roomsetting.MapNum);
+			// Internal Agent->RoomServer extension: carry the ACK1991 reservation into
+			// NormalRoom so later MyPartyInfo publishes the exact same 64-bit PartyID.
+			if (roomsetting.RoomKindID == 79)
+			{
+				ns.Write(User.PendingGuildMatchRoomID);
+			}
 			ns.Write(last);
 		}
 	}
