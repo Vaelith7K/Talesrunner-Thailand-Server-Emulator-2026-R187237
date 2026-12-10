@@ -142,6 +142,7 @@ namespace AgentServer.Packet
 			int requestValue = ReadInt32LE(packet, 2);
 			Account account = client != null ? client.CurrentAccount : null;
 			int roomId = account != null ? account.CurrentRoomId : 0;
+			// RoomServer room IDs are signed Int32 values; only 0 means no room.
 			NormalRoom room = roomId != 0 ? Rooms.GetRoom(roomId) : null;
 			int roomKind = room != null ? room.RoomKindID : 0;
 			int roomServerId = room != null ? room.RoomServerID : 0;
