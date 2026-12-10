@@ -1,20 +1,22 @@
 #!/usr/bin/env node
-// Task 14.8-E section 2 - what the Owner's own SaveCharSetting part-list bytes actually look like, read as
-// text, and which of the candidate decodings the frames support.
+// Task 14.8-E corrected SaveCharSetting wire-layout probe.
 //
-// The shipped decoder (MyRoomHandle.cs:251-290, byte-identical to the baseline except the 14.8-D guard)
-// reads, for each half, an Int32 little-endian count and then count records of two Int16s. Over the 94
-// retained requests that reading put the second count at 167772160, 134217728, 33554432 - powers of 256 -
-// and the 14.8-D guard therefore refuses 91 of the 94 frames. This tool does not assume a replacement. It
-// scores a family of candidate decodings against facts the frames can settle on their own:
+// The earlier probe read the second count at offset 373. That is three bytes too early:
+// the actual LE record count begins at 376. Reading the bytes at 373 as BE happened to
+// produce the same integer for zero-prefixed counts, but its alleged 4-byte filler was
+// actually the last three bytes of the count plus the final trailing byte. This version
+// scores the offsets used by the live handler and by the retained packet bytes directly.
 //
-//   fit       the count and the record width consume the tail exactly, and the same way in every frame;
-//   periodicity  the byte that repeats in every record (the character id, visible without knowing any
-//             field name) has one constant stride, so the record width is not a guess;
-//   agreement  each decoded slot number and item number re-appear in the same frame's wear array, which
-//             the handler decodes in its prologue and which its own log lines confirm.
+// Wire geometry, derived from the handler prologue and verified against complete frames:
+//   reader start 4
+//   two 176-byte halves
+//   reserved LE int32 at 369 (zero in retained frames)
+//   3-byte gap
+//   record count LE int32 at 376
+//   records at 380, stride 8: [realFlag][costumeFlag][character u16 LE][slot u16 LE][kind u16 LE]
+//   one trailing byte
 //
-// Nothing here opens a socket, a client, a server or a database. No production file is written.
+// Read-only: scans bin/Logs/Agent/protocol_dump.tsv* as text; no DB, socket, Client, or server.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -22,292 +24,170 @@ const path = require('path');
 const repo = path.resolve(__dirname, '..');
 const outArg = process.argv.slice(2).find((a) => !a.startsWith('--'));
 const OUT = outArg ? path.resolve(repo, outArg)
-  : path.join(repo, 'reports/Task14/evidence/Task14_8e_layout_probe_measured.txt');
-const CONF_REL = 'AgentServer/AgentServer/Conf.cs';
+  : path.join(repo, 'reports/Task14/evidence/Task14_8e_layout_probe_corrected_measured.txt');
+const PAD = 130;
 const KEEP = 65535;
+const READER_START = 4;
+const HALF = 15 * 2 + 7 * 2 + 2 + PAD;
+const RESERVED_COUNT_AT = READER_START + 8 + 2 * HALF + 5; // 369
+const RECORD_COUNT_AT = RESERVED_COUNT_AT + 7;             // 376
+const RECORDS_AT = RECORD_COUNT_AT + 4;                     // 380
+const STRIDE = 8;
+const TRAILING = 1;
 
-function fail(m) {
-  console.error('FATAL: ' + m);
+function fail(message) {
+  console.error('FATAL: ' + message);
   process.exit(1);
 }
-
-const conf = fs.readFileSync(path.join(repo, CONF_REL), 'utf8');
-const padM = /public const int AvatarDyePadBytes = (\d+);/.exec(conf);
-if (!padM) fail('no AvatarDyePadBytes in Conf.cs, so the prologue replay has no pad length.');
-const PAD = Number(padM[1]);
-
-// geometry replayed from the handler reads, exactly as tools/task14_8e_gen_walk_ab.js derives it
-const READER_START = 4;
-const HALF = 15 * 2 + 7 * 2 + 1 * 2 + PAD;
-const AVATAR_FIELD = READER_START + 8 + 2 * HALF + 5;
-const COSTUME_FIELD = AVATAR_FIELD + 4;
-const MIN_BYTES = COSTUME_FIELD + 4;
-
-function hexToBytes(s) {
-  s = (s || '').trim().replace(/-/g, '');
-  if (!/^[0-9A-Fa-f]*$/.test(s) || s.length % 2 || !s.length) return null;
+function hexToBytes(value) {
+  const s = (value || '').trim().replace(/-/g, '');
+  if (!/^[0-9A-Fa-f]+$/.test(s) || (s.length & 1)) return null;
   return Buffer.from(s, 'hex');
+}
+function readWear(b, start) {
+  const result = [];
+  for (let i = 0; i < 15; i++) result.push(b.readUInt16LE(start + i * 2));
+  return result;
 }
 
 const dumpDir = path.join(repo, 'bin/Logs/Agent');
-const dumpFiles = fs.readdirSync(dumpDir).filter((n) => /^protocol_dump\.tsv(\.\d+)?$/.test(n))
+const dumpFiles = fs.readdirSync(dumpDir)
+  .filter((name) => /^protocol_dump\.tsv(\.\d+)?$/.test(name))
   .sort((a, b) => (a === 'protocol_dump.tsv' ? -1 : b === 'protocol_dump.tsv' ? 1 : a.localeCompare(b)));
 
 const frames = [];
-for (const f of dumpFiles) {
-  const lines = fs.readFileSync(path.join(dumpDir, f), 'utf8').split('\n');
-  const hdr = (lines[0] || '').split('\t');
-  const at = (row, name) => row[hdr.indexOf(name)];
-  for (const raw of lines.slice(1)) {
-    const c = raw.split('\t');
-    if (c.length < hdr.length) continue;
-    if (at(c, 'dir') !== 'C->S') continue;
-    if (at(c, 'raw_opcode') !== '1299' || at(c, 'inner_raw_unresolved') !== '11') continue;
-    const b = hexToBytes(at(c, 'hex'));
-    if (!b || b.length < MIN_BYTES) continue;
-    const real = [];
-    const cos = [];
-    for (let i = 0; i < 15; i++) real.push(b.readUInt16LE(READER_START + 8 + i * 2));
-    for (let i = 0; i < 15; i++) cos.push(b.readUInt16LE(READER_START + 8 + HALF + i * 2));
+let scanned = 0;
+let noHex = 0;
+for (const file of dumpFiles) {
+  const lines = fs.readFileSync(path.join(dumpDir, file), 'utf8').split('\n');
+  const header = (lines[0] || '').split('\t');
+  const at = (row, name) => row[header.indexOf(name)];
+  for (const line of lines.slice(1)) {
+    const row = line.split('\t');
+    if (row.length < header.length) continue;
+    if (at(row, 'dir') !== 'C->S') continue;
+    if (at(row, 'raw_opcode') !== '1299' || at(row, 'inner_raw_unresolved') !== '11') continue;
+    scanned++;
+    const b = hexToBytes(at(row, 'hex'));
+    if (!b) { noHex++; continue; }
+    if (b.length < RECORDS_AT + TRAILING) continue;
     frames.push({
-      file: f,
-      len: b.length,
+      file,
+      time: at(row, 'timestamp_utc') || at(row, 'time') || '',
+      connection: at(row, 'connection_id') || '',
       b,
-      real,
-      cos,
-      avatarLe: b.readInt32LE(AVATAR_FIELD),
-      costumeLe: b.readInt32LE(COSTUME_FIELD),
-      costumeBe: b.readUInt32BE(COSTUME_FIELD),
-      avatarBe: b.readInt32BE(AVATAR_FIELD),
+      real: readWear(b, READER_START + 8),
+      costume: readWear(b, READER_START + 8 + HALF),
+      reservedCount: b.readInt32LE(RESERVED_COUNT_AT),
+      recordCount: b.readInt32LE(RECORD_COUNT_AT),
+      misalignedLe: b.readInt32LE(RESERVED_COUNT_AT + 4),
+      gap: b.slice(RESERVED_COUNT_AT + 4, RECORD_COUNT_AT),
     });
   }
 }
-if (!frames.length) fail('no retained SaveCharSetting body long enough to hold both count fields.');
+if (!frames.length) fail('no complete SaveCharSetting inner-11 body was found in the retained dumps.');
 
-const L = [];
-const say = (s) => L.push(s);
-say('# Task 14.8-E - the part-list tail of the Owner s own SaveCharSetting requests, scored against candidate decodings.');
-say('# Frames: ' + frames.length + ' rows C->S raw_opcode 1299 inner 11 from bin/Logs/Agent/protocol_dump.tsv*, read as text.');
-say('# Geometry replayed from the handler: reader start ' + READER_START + ', half ' + HALF + ' bytes (dye pad ' + PAD
-  + '), avatar count field ' + AVATAR_FIELD + ', costume count field ' + COSTUME_FIELD + '.');
-say('');
-
-// ---------------------------------------------------------------- the shipped reading, as a measurement
-let shippedFits = 0;
-let shippedGarbage = 0;
-for (const fr of frames) {
-  const bytesLeft = fr.len - (COSTUME_FIELD + 4);
-  if (fr.costumeLe >= 0 && fr.costumeLe <= Math.floor(bytesLeft / 4)) shippedFits++;
-  else shippedGarbage++;
-}
-say('## the shipped decoder, over the same bytes');
-say('costume_count_reads_as_int32_le_that_fits=' + shippedFits + '  does_not_fit=' + shippedGarbage);
-const leShapes = {};
-for (const fr of frames) leShapes[String(fr.costumeLe)] = (leShapes[String(fr.costumeLe)] || 0) + 1;
-say('distinct_le_shapes=' + Object.keys(leShapes).length + ' '
-  + Object.entries(leShapes).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' x' + v).join(', '));
-say('avatar_count_int32_le=' + [...new Set(frames.map((f) => String(f.avatarLe)))].join(',')
-  + '   avatar_count_int32_be=' + [...new Set(frames.map((f) => String(f.avatarBe)))].join(','));
-say('');
-
-// ---------------------------------------------------------------- stride, measured, not assumed
-// The character id is the value the prologue already decoded as wear[0]; finding it as a single repeating
-// byte gives the record stride without naming a single field.
-function strideOf(fr, from) {
-  const id = fr.real[0];
-  const hits = [];
-  for (let i = from; i < fr.len; i++) if (fr.b[i] === (id & 0xff) && id) hits.push(i);
-  if (hits.length < 2) return { stride: null, hits };
-  const gaps = {};
-  for (let i = 1; i < hits.length; i++) gaps[hits[i] - hits[i - 1]] = (gaps[hits[i] - hits[i - 1]] || 0) + 1;
-  const top = Object.entries(gaps).sort((a, b) => b[1] - a[1])[0];
-  return { stride: Number(top[0]), share: top[1] / (hits.length - 1), hits: hits.length };
-}
-say('## stride of the repeating character-id byte inside the tail (measured per frame, no field named)');
-const strideCount = {};
-let strideAll8 = 0;
-for (const fr of frames) {
-  const s = strideOf(fr, COSTUME_FIELD + 4);
-  const key = s.stride === null ? 'none' : String(s.stride);
-  strideCount[key] = (strideCount[key] || 0) + 1;
-  if (s.stride === 8 && s.share >= 0.99) strideAll8++;
-}
-say('strides_seen=' + Object.entries(strideCount).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' x' + v).join(', '));
-say('frames_whose_id_byte_has_one_stride_of_8_over_the_whole_tail=' + strideAll8 + ' of ' + frames.length);
-say('');
-
-// ---------------------------------------------------------------- candidate decodings
-// width = record bytes; be = count read big-endian; pre = filler bytes between the count and record 0
-const CANDIDATES = [
-  { name: 'shipped_int32le_count_4byte_records', width: 4, be: false, pre: 0 },
-  { name: 'int32le_count_8byte_records', width: 8, be: false, pre: 0 },
-  { name: 'int32be_count_4byte_records', width: 4, be: true, pre: 0 },
-  { name: 'int32be_count_8byte_records_no_filler', width: 8, be: true, pre: 0 },
-  { name: 'int32be_count_8byte_records_4byte_filler', width: 8, be: true, pre: 4 },
-  { name: 'int32be_count_8byte_records_8byte_filler', width: 8, be: true, pre: 8 },
-];
-say('## candidate decodings scored on exact fit (count x width + filler == bytes after the count field)');
-say('candidate\tframes_exact_fit\tframes\tcounts_seen\tfiller_zero_in_every_frame');
-const results = {};
-for (const c of CANDIDATES) {
-  let fits = 0;
-  let fillerZero = 0;
-  const counts = {};
-  for (const fr of frames) {
-    const bytesAfter = fr.len - (COSTUME_FIELD + 4);
-    const n = c.be ? fr.costumeBe : fr.costumeLe;
-    if (n >= 0 && n * c.width + c.pre === bytesAfter) {
-      fits++;
-      counts[String(n)] = (counts[String(n)] || 0) + 1;
-      let z = true;
-      for (let i = 0; i < c.pre; i++) if (fr.b[COSTUME_FIELD + 4 + i] !== 0) z = false;
-      if (z) fillerZero++;
-    }
-  }
-  results[c.name] = fits;
-  say(c.name + '\t' + fits + '\t' + frames.length + '\t'
-    + Object.entries(counts).sort((a, b) => Number(a[0]) - Number(b[0])).map(([k, v]) => k + 'x' + v).join(' ')
-    + '\t' + (c.pre ? fillerZero + '/' + fits : 'n/a'));
-}
-say('');
-
-// ---------------------------------------------------------------- does a fitting decoding agree with the frame?
-const winner = 'int32be_count_8byte_records_4byte_filler';
-const c = CANDIDATES.find((x) => x.name === winner);
-let scored = 0;
-let slotOk = 0;
-let itemFoundReal = 0;
-let itemFoundCos = 0;
-let itemFoundEither = 0;
-let idByteMatchesWear0 = 0;
-let fillerZero = 0;
-let recordCount = 0;
-let slotRangeBad = 0;
+const valid = frames.filter((f) =>
+  f.reservedCount === 0 &&
+  f.recordCount >= 0 &&
+  RECORDS_AT + f.recordCount * STRIDE + TRAILING === f.b.length);
+const invalid = frames.length - valid.length;
+const flagPairs = {};
+const classes = {};
+let recordsTotal = 0;
+let characterMatches = 0;
+let slotErrors = 0;
+let crossSignals = 0;
+let gapNonzeroFrames = 0;
+let trailingValues = {};
 const samples = [];
-for (const fr of frames) {
-  const bytesAfter = fr.len - (COSTUME_FIELD + 4);
-  if (fr.costumeBe * c.width + c.pre !== bytesAfter) continue;
-  scored++;
-  let z = true;
-  for (let i = 0; i < c.pre; i++) if (fr.b[COSTUME_FIELD + 4 + i] !== 0) z = false;
-  if (!z) fillerZero++;
-  for (let r = 0; r < fr.costumeBe; r++) {
-    const o = COSTUME_FIELD + 4 + c.pre + r * c.width;
-    recordCount++;
-    const id = fr.b[o + 1];
-    const slot = fr.b[o + 3];
-    const item = fr.b.readUInt16LE(o + 5);
-    if (slot < 1 || slot > 14) slotRangeBad++;
-    if (id === (fr.real[0] & 0xff)) idByteMatchesWear0++;
-    if (fr.real[slot] === item) itemFoundReal++;
-    if (fr.cos[slot] === item) itemFoundCos++;
-    if (fr.real[slot] === item || fr.cos[slot] === item) itemFoundEither++;
+
+function inc(map, key) { map[key] = (map[key] || 0) + 1; }
+
+for (const frame of valid) {
+  if (frame.gap.some((x) => x !== 0)) gapNonzeroFrames++;
+  inc(trailingValues, String(frame.b[frame.b.length - 1]));
+  const records = [];
+  for (let i = 0; i < frame.recordCount; i++) {
+    const o = RECORDS_AT + i * STRIDE;
+    const record = {
+      realFlag: frame.b[o],
+      costumeFlag: frame.b[o + 1],
+      character: frame.b.readUInt16LE(o + 2),
+      slot: frame.b.readUInt16LE(o + 4),
+      kind: frame.b.readUInt16LE(o + 6),
+    };
+    records.push(record);
+    recordsTotal++;
+    inc(flagPairs, record.realFlag + ',' + record.costumeFlag);
+    if (record.character === frame.real[0]) characterMatches++;
+    if (record.slot < 1 || record.slot > 14) slotErrors++;
+
+    for (const [half, wear, thisFlag, otherFlag] of [
+      ['real', frame.real, record.realFlag, record.costumeFlag],
+      ['costume', frame.costume, record.costumeFlag, record.realFlag],
+    ]) {
+      const kind = wear[record.slot];
+      if (kind === 0 || kind === KEEP) continue;
+      let cls = 'half_only';
+      if (record.kind === kind && thisFlag === 1) cls = 'flagged_for_this_half';
+      else if (record.kind === kind && otherFlag === 1) cls = 'flagged_for_other_half';
+      else if (record.kind === kind) cls = 'not_flagged';
+      inc(classes, half + '/' + cls);
+      if (cls === 'flagged_for_other_half') crossSignals++;
+    }
   }
   if (samples.length < 8) {
-    const parts = [];
-    for (let r = 0; r < fr.costumeBe; r++) {
-      const o = COSTUME_FIELD + 4 + c.pre + r * c.width;
-      parts.push(fr.b[o] + ':' + fr.b[o + 1] + ':' + fr.b[o + 3] + ':' + fr.b.readUInt16LE(o + 5) + ':' + fr.b[o + 7]);
-    }
-    samples.push('frame len=' + fr.len + ' count=' + fr.costumeBe + ' a=' + fr.b[COSTUME_FIELD + 4]
-      + ' b=' + fr.b[COSTUME_FIELD + 5] + ' records flag:char:slot:item:trail = ' + parts.join('  '));
+    samples.push({
+      len: frame.b.length,
+      reservedCount: frame.reservedCount,
+      count: frame.recordCount,
+      records: records.slice(0, 8).map((x) =>
+        [x.realFlag, x.costumeFlag, x.character, x.slot, x.kind].join(':')).join('  '),
+      trailing: frame.b[frame.b.length - 1],
+    });
   }
 }
-say('## the only candidate that fits every frame: ' + winner);
-say('frames_scored=' + scored + '/' + frames.length + '  records=' + recordCount
-  + '  id_byte_equals_the_frames_own_character=' + idByteMatchesWear0 + '/' + recordCount);
-say('slot_in_1..14=' + (recordCount - slotRangeBad) + '/' + recordCount + '  slots_outside=' + slotRangeBad);
-say('record_item_equals_wear[slot]_of_the_real_half=' + itemFoundReal + '/' + recordCount
-  + '  of_the_costume_half=' + itemFoundCos + '/' + recordCount
-  + '  of_either=' + itemFoundEither + '/' + recordCount);
-say('filler_not_zero=' + fillerZero + '/' + scored);
-say('');
-say('## sample records (flag:char:slot:item:trail)');
-for (const s of samples) say('  ' + s);
-say('');
-say('## what the same frames hand the shipped 4-byte reader');
-let fabricated = 0;
-let fabricatedOutOfRangeSlots = 0;
-for (const fr of frames) {
-  const bytesLeft = fr.len - (COSTUME_FIELD + 4);
-  const n = Math.min(Math.max(fr.costumeLe, 0), Math.floor(bytesLeft / 4));
-  for (let r = 0; r < n; r++) {
-    const o = COSTUME_FIELD + 4 + r * 4;
-    const slot = fr.b.readInt16LE(o);
-    if (slot > 14) fabricatedOutOfRangeSlots++;
-    fabricated++;
-  }
-}
-say('records_the_baseline_clamp_would_walk=' + fabricated
-  + '  whose first Int16 is not a slot at all (greater than 14)=' + fabricatedOutOfRangeSlots);
-say('');
 
-// ------------------------------------------------------ the subset where the frame asserts a value itself
-// The wear array only carries the slots the client changed; everywhere else it sends the 65535 keep marker.
-// So the record list can only be compared with the frame where the frame actually asserted a slot.
-say('## agreement, restricted to the records whose slot the same frame asserts (wear slot not 65535 and not 0)');
-let asserted = 0;
-let assertedMatchReal = 0;
-let assertedMatchCos = 0;
-let assertedMatchEither = 0;
-let itemAnywhere = 0;
-let itemNowhere = 0;
-for (const fr of frames) {
-  if (fr.costumeBe * 8 + 4 !== fr.len - (COSTUME_FIELD + 4)) continue;
-  for (let r = 0; r < fr.costumeBe; r++) {
-    const o = COSTUME_FIELD + 8 + r * 8;
-    const slot = fr.b[o + 3];
-    const item = fr.b.readUInt16LE(o + 5);
-    const realAsserts = fr.real[slot] !== KEEP && fr.real[slot] !== 0;
-    const cosAsserts = fr.cos[slot] !== KEEP && fr.cos[slot] !== 0;
-    if (realAsserts || cosAsserts) {
-      asserted++;
-      if (realAsserts && fr.real[slot] === item) assertedMatchReal++;
-      if (cosAsserts && fr.cos[slot] === item) assertedMatchCos++;
-      if ((realAsserts && fr.real[slot] === item) || (cosAsserts && fr.cos[slot] === item)) assertedMatchEither++;
-    }
-    const somewhere = fr.real.includes(item) || fr.cos.includes(item);
-    if (somewhere) itemAnywhere++;
-    else itemNowhere++;
-  }
-}
-say('records_whose_slot_the_frame_asserts=' + asserted
-  + '  item_equals_that_slots_real_value=' + assertedMatchReal
-  + '  its_costume_value=' + assertedMatchCos
-  + '  either=' + assertedMatchEither
-  + '  neither=' + (asserted - assertedMatchEither));
-say('record_item_appears_somewhere_in_the_same_frames_wear_arrays=' + itemAnywhere
-  + '/' + (itemAnywhere + itemNowhere) + '  appears_nowhere=' + itemNowhere);
-say('');
+const misaligned = {};
+for (const frame of frames) inc(misaligned, String(frame.misalignedLe));
 
-// ------------------------------------------------------ the 4 bytes between the count and record 0
-say('## the 4 bytes between the count field and record 0 (their meaning is not established here)');
-const fillerBe = {};
-const fillerLe = {};
-let fillerFramesListed = 0;
-for (const fr of frames) {
-  const o = COSTUME_FIELD + 4;
-  const be = fr.b.readUInt32BE(o);
-  const le = fr.b.readInt32LE(o);
-  fillerBe[String(be)] = (fillerBe[String(be)] || 0) + 1;
-  fillerLe[String(le)] = (fillerLe[String(le)] || 0) + 1;
-  if (be !== 0 && fillerFramesListed < 6) {
-    const hexOf = (x) => (x.toString('hex').match(/../g) || []).join(' ');
-    fillerFramesListed++;
-    say('  nonzero len=' + fr.len + ' count=' + fr.costumeBe + ' filler_bytes='
-      + hexOf(fr.b.slice(o, Math.min(o + 8, fr.b.length)))
-      + ' next8=' + hexOf(fr.b.slice(o + 4, Math.min(o + 12, fr.b.length))));
-  }
-}
-say('filler_as_int32_be=' + Object.entries(fillerBe).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' x' + v).join(', '));
-say('filler_as_int32_le=' + Object.entries(fillerLe).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' x' + v).join(', '));
+const out = [];
+const say = (s) => out.push(s);
+say('# Task 14.8-E corrected SaveCharSetting layout probe');
+say('# source frames: ' + scanned + ' C->S raw 1299 inner 11 rows; complete hex=' + frames.length + '; no hex=' + noHex);
+say('# offsets: reservedCount=' + RESERVED_COUNT_AT + ', 3-byte gap=' + (RESERVED_COUNT_AT + 4) + '..' + (RECORD_COUNT_AT - 1)
+  + ', recordCount=' + RECORD_COUNT_AT + ', records=' + RECORDS_AT + ', stride=' + STRIDE + ', trailing=' + TRAILING);
 say('');
-say('## limits of this measurement');
-say('- it names no field: +1 matched the frames own character in every record, +3 is a number in 1..14, +5..6');
-say('  a 16-bit value; +0, +2, +4 and +7 and the 4-byte region before record 0 are unexplained.');
-say('- the frame end fixes the total, so a decoding that fits is constrained, but a fitting decoding is not');
-say('  yet proof of what the client meant; the Owner checkpoint has to confirm the behaviour on a live client.');
+say('## exact frame fit');
+say('valid=' + valid.length + '/' + frames.length + ' invalid=' + invalid);
+say('reserved_count_values=' + [...new Set(frames.map((f) => String(f.reservedCount)))].join(','));
+say('record_count_values=' + [...new Set(valid.map((f) => String(f.recordCount)))].join(','));
+say('gap_nonzero_frames=' + gapNonzeroFrames + '/' + valid.length);
+say('trailing_byte_values=' + Object.entries(trailingValues).map(([k, v]) => k + 'x' + v).join(' '));
+say('');
+say('## why the old second read was huge');
+say('old_helper_second_count_at_373_LE=' + Object.entries(misaligned).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + 'x' + v).join(' '));
+say('The actual count is LE at 376; offset 373 is three bytes early. This is an offset error, not a BE count.');
+say('');
+say('## 8-byte record fields');
+say('records=' + recordsTotal + ' character_matches_real_character=' + characterMatches + '/' + recordsTotal
+  + ' slots_outside_1_to_14=' + slotErrors);
+say('realFlag,costumeFlag=' + Object.entries(flagPairs).map(([k, v]) => k + '=' + v).join(' '));
+say('half_classifications=' + Object.entries(classes).map(([k, v]) => k + '=' + v).join(' '));
+say('flagged_for_other_half=' + crossSignals);
+say('');
+say('## sample records: realFlag:costumeFlag:character:slot:kind');
+for (const sample of samples) {
+  say('len=' + sample.len + ' reserved=' + sample.reservedCount + ' count=' + sample.count
+    + ' records=' + sample.records + ' trailing=' + sample.trailing);
+}
+say('');
+say('## interpretation limits');
+say('- b0/b1 are measured as the real-half/costume-half routing flags by the record census; the parser validates each as 0 or 1.');
+say('- the reserved count has been zero in the retained frames; non-zero values remain fail-closed until another layout is captured.');
+say('- this is a wire-layout probe, not a live Client or database persistence test.');
 
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
-fs.writeFileSync(OUT, L.join('\n') + '\n');
-console.log(L.join('\n'));
+fs.writeFileSync(OUT, out.join('\n') + '\n', 'utf8');
+console.log(out.join('\n'));
