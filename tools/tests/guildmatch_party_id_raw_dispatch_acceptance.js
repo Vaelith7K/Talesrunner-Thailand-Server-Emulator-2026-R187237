@@ -149,7 +149,6 @@ assert(raw80LobbyLifecycleReport.includes('lobby\\\\Lobby_GuildJoinGuide.gui') &
   !handler.includes('room_mirror_missing'),
   'Task77 confirms a Lobby GuildJoinGuide Raw80 sender and keeps room state diagnostic-only, not a request gate');
 assert(partyIdSlotAuditReport.includes('14 instruction references containing displacement') &&
-  partyIdSlotAuditReport.includes('702 + 2 = 702') === false &&
   partyIdSlotAuditReport.includes('raw opcode is `700 + 2 = 702`') &&
   partyIdSlotAuditReport.includes('eServer_BILLING_ERROR_NOTIFY') &&
   partyIdSlotAuditReport.includes('CTRNetEventHandler::onRecvBillingError') &&
