@@ -347,16 +347,52 @@ namespace AgentServer.Packet
 				return;
 			}
 			int guildmatchroomid = reader.ReadLEInt32();
-			// Task92: In the Raw295 Client branch (r15d=30), [rbp-0x50] has no reaching
-			// definition in this function; its only store belongs to the separate r15d=14 case.
-			// Do not treat this value as a Client-proven room-session ID; legacy lookup remains provisional.
+			// Task92/93: The Client's second Int32 is copied from a caller stack slot with
+			// no reaching definition on the Raw295 path. Preserve the legacy lookup for now,
+			// but compare it with the independent PartyID-derived GuildMatch room candidate.
 			int roomsession = reader.ReadLEInt32();
-			reader.ReadLEInt32();
+			int clientRoomKindHint = reader.ReadLEInt32();
 			reader.ReadLEInt16();
 			string pw = reader.ReadBig5StringSafe(fixedLength);
+			if (reader.Remaining < 9)
+			{
+				Log.Warning("Malformed ENTER_ROOM_GUILDMATCH PartyID trailer userNum={0} bytesRemaining={1}",
+					currentAccount.UserNum, reader.Remaining);
+				Client.SendAsync(new GameRoom_EnterRoomError(1, 155, last));
+				return;
+			}
+			ulong partyId = unchecked((ulong)reader.ReadLEInt64());
+			uint partyIdLow = (uint)partyId;
+			uint partyIdHigh = (uint)(partyId >> 32);
+			NormalRoom partyRoom = partyIdHigh == 1 && partyIdLow != 0
+				? Rooms.GetRoomForGuild(unchecked((int)partyIdLow))
+				: null;
 			NormalRoom room = Rooms.GetRoom(roomsession);
+			bool partyRoomMatchesSession = room != null && ReferenceEquals(room, partyRoom);
+			bool guildMatchPasswordWouldReject = room != null && room.RoomKindID == 79 &&
+				currentAccount.Attribute == 0 && room.Password != pw;
+			GuildMatchProtocolTrace.Event(Client.ConnectionId, "295_RESOLUTION_DIAGNOSTIC", 295,
+				reader.Size - 3,
+				"field1=" + guildmatchroomid +
+				";field2RoomSessionCandidate=" + roomsession +
+				";field3ClientKindHint=" + clientRoomKindHint +
+				";partyIdHigh=" + partyIdHigh +
+				";partyIdLow=" + partyIdLow +
+				";accountGuildMatchRoom=" + currentAccount.CurrentGuildMatchRoomId +
+				";sessionRoomFound=" + (room != null) +
+				";partyRoomFound=" + (partyRoom != null) +
+				";partyRoomSessionSame=" + partyRoomMatchesSession +
+				";sessionRoomKind=" + (room != null ? room.RoomKindID : 0) +
+				";sessionRoomHasPassword=" + (room != null && room.HasPassword) +
+				";passwordLength=" + pw.Length +
+				";guildMatchPasswordWouldReject=" + guildMatchPasswordWouldReject);
 			if (room != null)
 			{
+				if (guildMatchPasswordWouldReject)
+				{
+					Log.Warning("Raw295 GuildMatch password policy mismatch userNum={0} room={1} clientPasswordLength={2} serverPasswordLength={3}",
+						currentAccount.UserNum, room.ID, pw.Length, room.Password.Length);
+				}
 				ServerStatus.ToRoomServer(new RM_PlayerEnterRoom(currentAccount, pw, room.ID, room.RoomKindID, 0, guildmatchroomid, last), room.RoomServerID);
 			}
 			else
