@@ -69,8 +69,10 @@ check(roomMatchHandler.includes('private static readonly object GuildMatchPairin
   roomMatchHandler.includes('roomForGuild.RoomKindID = 81'),
   'RoomServer serializes pair acceptance so simultaneous AgentServer actors cannot claim the same rival room twice');
 
-check(agentRoomServer.includes('Context.Watch(base.Sender);') &&
+check(agentRoomServer.includes('ConcurrentDictionary<int, IActorRef> RoomServerList') &&
+  agentRoomServer.includes('Context.Watch(base.Sender);') &&
   agentRoomServer.includes('Receive<Terminated>') &&
+  agentRoomServer.includes('RoomServerList.TryRemove(roomServerID, out var _)') &&
   agentRoomServer.includes('Rooms.RemoveRoomFromServer(roomServerID);') &&
   agentRoomServer.includes('ServerStatus.RoomServerConnected = RoomServerList.Count > 0;'),
   'RoomServer actor disconnects remove its stale AgentServer route and room mirrors, so GuildMatch cannot route to a dead server');
