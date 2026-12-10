@@ -340,6 +340,11 @@ namespace AgentServer.Structuring
 
 		public int CurrentGuildMatchRoomId { get; set; }
 
+		// Preserve the source GuildMatch room identity after UserLeaveRoomOK clears current room state.
+		public int LastGuildMatchRoomId { get; set; }
+
+		public int LastGuildMatchRoomServerID { get; set; }
+
 		public bool RealItem { get; set; }
 
 		public int EventPickBoardStatus { get; set; }
