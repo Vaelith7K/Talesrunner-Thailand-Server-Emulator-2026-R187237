@@ -416,3 +416,10 @@ The PR's compatibility workflow previously ran on every branch push and pull req
 ### CI event audit
 
 The automatic push/pull_request runs that occurred before the trigger change all completed with runner_id=0 and zero job steps (latest inspected run 48625060157). Neither static-validation nor build reached a runner, so these failures are infrastructure provisioning failures, not source/test/build results. After commit e1d4876 the workflow is workflow_dispatch-only; no run has been started for the later commits.
+
+
+## 29. REGIST_MATCH active-search publication order
+
+The retry-pick route now requires IsSearchGuildMatch=true. The REGIST_MATCH handler previously broadcast the successful ACK before setting GuildMatchMode, RandomSearchTime=0, and IsSearchGuildMatch=true. Because the client can react immediately to that ACK with raw1459, this ordering exposed a small cross-actor/network race where the retry could arrive before the active-search state was published.
+
+The handler now initializes mode, retry counter, and active-search flag before broadcasting the successful ACK. The ACK body and readiness condition are unchanged. Added a source assertion that state publication precedes the ACK broadcast.
