@@ -23,6 +23,7 @@ const raw80FalsePositiveReport = read('reports/Task76/Task76_R187237_Raw80_Immed
 const raw80LobbyLifecycleReport = read('reports/Task77/Task77_R187237_Raw80_Lobby_GuildJoinGuide_PreRoom_Lifecycle.md');
 const partyIdSlotAuditReport = read('reports/Task78/Task78_R187237_NetworkManager_9450_FullUse_and_BillingError_Overlap.md');
 const lobbyRaw80LifecycleReport = read('reports/Task79/Task79_R187237_GuildMatch_Lobby_1642_ACK646_JoinBtn1_Raw80_Lifecycle.md');
+const roomCreateRaceReport = read('reports/Task80/Task80_R187237_Raw80_RoomCreation_Async_Race_and_Pending_State_Repair.md');
 const crossUseReport = read('reports/Task64/Task64_R187237_PartyID_CrossUse_and_Raw80_Caller_Classification.md');
 const dualSourceReport = read('reports/Task65/Task65_R187237_PartyID_DualSource_Helper_and_Status_Dataflow.md');
 const statusBranchReport = read('reports/Task66/Task66_R187237_GuildMatch_Accept_Dialog_YesNo_Status_Branches.md');
@@ -163,6 +164,14 @@ assert((connection.match(/GuildMatchWaitingRoomCreatePending = false/g) || []).l
   handler.includes('waitingRoomPending=') &&
   handler.includes('waitingRoomPending={4}'),
   'waiting-room pending guard is cleared on successful room entry and leave, and Raw80 diagnostics capture the in-flight state');
+assert(roomCreateRaceReport.includes('separate actor path') &&
+  roomCreateRaceReport.includes('UserEnterRoomOK') &&
+  roomCreateRaceReport.includes('ACK646 write submission occurs before the RoomServer create request is forwarded') &&
+  roomCreateRaceReport.includes('pending flag now clears on successful entry and leave') &&
+  connection.includes('GuildMatchWaitingRoomCreatePending = false') &&
+  handler.includes('bool waitingRoomPending = account != null && account.GuildMatchWaitingRoomCreatePending;') &&
+  handler.includes('waitingRoomPending={4}'),
+  'Task80 records the asynchronous RoomServer creation race, pending-state reset on both transitions, and Raw80 pending diagnostics');
 assert(partyIdSlotAuditReport.includes('14 instruction references containing displacement') &&
   partyIdSlotAuditReport.includes('raw opcode is `700 + 2 = 702`') &&
   partyIdSlotAuditReport.includes('eServer_BILLING_ERROR_NOTIFY') &&
