@@ -50,6 +50,10 @@ namespace AgentServer.Structuring
 
 		public int GuildMatchRoomID;
 
+		public int GuildNum;
+
+		public int RivalGuildMatchRoomID;
+
 		public int FarmIndex;
 
 		public int FarmTypeNum;
