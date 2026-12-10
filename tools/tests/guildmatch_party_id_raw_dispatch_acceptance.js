@@ -624,6 +624,8 @@ assert(roomServerRoom.includes('if (RoomKindID == 81 && Client.Attribute != 3)')
   'non-GM members entering or re-entering a valid paired RoomKind81 room regain the GuildMatch participation marker');
 
 assert(roomGuildMatchHandle.includes('private static bool CanHostPairedGuildMatch(NormalRoom room)') &&
+  roomGuildMatchHandle.includes('RoomHolder.RoomKindInfos.TryGetValue(81, out var pairedRoomKindInfo)') &&
+  roomGuildMatchHandle.includes('pairedRoomKindInfo.GameMode != room.GameMode') &&
   roomGuildMatchHandle.includes('room.MaxPlayersCount >= partySize * 2') &&
   roomGuildMatchHandle.includes('room.SlotCount >= partySize') &&
   roomGuildMatchHandle.includes('if (!CanHostPairedGuildMatch(roomForGuild))'),
