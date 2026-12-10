@@ -1,5 +1,7 @@
 # Task59 — GuildMatch PartyID Lifecycle Inventory and Match Action Status Call Sites
 
+> **Update:** The raw-80 empty-body assumption described in this historical inventory was superseded by Task62, which found multiple Client sender constructions with different body shapes. The current Server boundary keeps raw-80 bodies opaque and withholds ACK 1991.
+
 **Client:** R187237 unpacked binary  
 **SHA-256:** `caa4328d361ede1756525f198a17c5834a78d0f9ae6354213b96580fc1f95922`  
 **Branch:** `work/r187237-room-inner-opcode-compat`
