@@ -29,6 +29,7 @@ const ack1991MakeRoomReport = read('reports/Task82/Task82_R187237_ACK1991_Succes
 const preRoomPartyIdBoundaryReport = read('reports/Task83/Task83_R187237_ACK1991_PreRoom_PartyID_vs_MyPartyInfo_RoomID.md');
 const raw80ToMakeRoomKindReport = read('reports/Task85/Task85_R187237_Raw80_RequestValue_to_MAKE_ROOM_RoomKindID_Dataflow.md');
 const partyIdLowDwordConsumerReport = read('reports/Task86/Task86_R187237_PartyID_Wrapper_Opcode_and_Server_LowDWORD_Consumption.md');
+const raw295PartyIdReport = read('reports/Task87/Task87_R187237_Raw295_EnterRoom_PartyID_Trailing_Field_and_Server_Consumption.md');
 const agentGameRoomHandle = read('AgentServer/AgentServer.Packet/GameRoomHandle.cs');
 const crossUseReport = read('reports/Task64/Task64_R187237_PartyID_CrossUse_and_Raw80_Caller_Classification.md');
 const dualSourceReport = read('reports/Task65/Task65_R187237_PartyID_DualSource_Helper_and_Status_Dataflow.md');
@@ -216,6 +217,13 @@ assert(partyIdLowDwordConsumerReport.includes('eRoom_GUILDMATCH_REGIST_MATCH_REQ
   partyIdLowDwordConsumerReport.includes('Rooms.GetRoomForGuild(reader.ReadLEInt32())') &&
   partyIdLowDwordConsumerReport.includes('only four bytes of the Client\'s eight-byte PartyID field'),
   'Task86 maps all three PartyID wrappers to GuildMatch Room handlers and proves the Match Action handler uses the low DWORD as GuildMatchRoomID lookup');
+assert(raw295PartyIdReport.includes('0x1406C31F0') &&
+  raw295PartyIdReport.includes('trailing Int64 PartyID') &&
+  raw295PartyIdReport.includes('manager +0x9450') &&
+  raw295PartyIdReport.includes('Handle_EnterRoomForGuild') &&
+  raw295PartyIdReport.includes('does not read the eight-byte PartyID after the password') &&
+  raw295PartyIdReport.includes('downstream of MyPartyInfo state population'),
+  'Task87 records the standalone Raw295 trailing PartyID field and the current Server parser omission without guessing its authorization semantics');
 assert(ack1991MakeRoomReport.includes('newly requested room has been created') &&
   ack1991MakeRoomReport.includes('cannot be the ACK1991 value') &&
   ack1991MakeRoomReport.includes('MyPartyInfo room-derived value'),
