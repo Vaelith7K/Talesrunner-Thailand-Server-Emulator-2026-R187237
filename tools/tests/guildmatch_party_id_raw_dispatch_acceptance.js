@@ -142,7 +142,7 @@ assert(raw80FalsePositiveReport.includes('0x141560EC2') &&
   'Task76 excludes the GuildMatch-adjacent state-map record and two send-helper false positives from Raw80 sender classification');
 assert(raw80LobbyLifecycleReport.includes('lobby\\\\Lobby_GuildJoinGuide.gui') &&
   raw80LobbyLifecycleReport.includes('0x14102BD4E') &&
-  raw80LobbyLifecycleReport.includes('before the account enters a new RoomServer room') &&
+  raw80LobbyLifecycleReport.includes('does not by itself prove whether the account has already entered a RoomServer room') &&
   handler.includes('bool inGame = account != null && account.InGame;') &&
   handler.includes('reason=request_binding_unverified') &&
   !handler.includes('account_not_in_room') &&
