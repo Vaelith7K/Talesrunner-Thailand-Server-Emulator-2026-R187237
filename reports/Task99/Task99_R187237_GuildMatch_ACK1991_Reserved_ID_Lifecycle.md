@@ -1,0 +1,68 @@
+# Task99 — R187237 GuildMatch ACK1991 reserved-ID lifecycle
+
+**Branch:** `work/r187237-room-inner-opcode-compat`  
+**Scope:** Implement a pre-room GuildMatch PartyID reservation that is reused by the later RoomKind79 waiting room.  
+**Client evidence:** Tasks70, 77, 79, 82, 83, 85, and 86.  
+**Validation:** Source-contract review only; no successful C# build, Node acceptance execution, or live Client test is claimed.
+
+## Why this change was needed
+
+The Client's ACK1991 parser and MyPartyInfo parser both write an Int64 to Network Manager `+0x9450` (Task70). The MyPartyInfo serializer later publishes:
+
+```
+(1UL << 32) | (uint)room.GuildMatchRoomID
+```
+
+However, Task82 proves that ACK1991 success precedes the Client's raw448 MAKE_ROOM_REQ, and Task83 establishes that the new RoomKind79 room does not yet exist when ACK1991 is needed. Returning the AgentServer's old static `Rooms.GuildMatchRoomID = 1` was therefore not a valid lifecycle: it was neither a per-request reservation nor guaranteed to equal the room ID allocated later by RoomServer.
+
+The request boundary is now sufficiently identified: Task79 binds JoinBtn1 to Raw80, Task77/74 establish its Int32 body, and Task85 traces request value 79 into the serialized RoomKind79 field of MAKE_ROOM_REQ.
+
+## Implemented lifecycle
+
+1. AgentServer owns a central atomic GuildMatchRoomID sequence. It advances the sequence when reserving an ID and observes IDs from room-list mirrors so the next reservation is above the highest mirrored ID.
+2. A valid Raw80 JoinBtn1 request (body Int32=79) reserves one positive Int32 in `Account.PendingGuildMatchRoomID`.
+3. The existing logical opcode 706 serializer emits ACK1991 with two Int32 values: the reserved low DWORD and high DWORD 1. The existing TX table maps logical 706 to raw 1991.
+4. Duplicate Raw80 requests reuse the account's existing reservation instead of allocating a second ID.
+5. The Client's subsequent MAKE_ROOM_REQ is accepted for RoomKind79 only if the account has a positive reservation.
+6. AgentServer appends the reserved Int32 to its internal RM_CreateRoom_REQ message, immediately before the sequence byte. This is an AgentServer-to-RoomServer protocol extension; it does not alter the Client's MAKE_ROOM_REQ body.
+7. RoomServer reads the reservation, stores it in RoomSettings, and assigns it directly to `NormalRoom.GuildMatchRoomID`. RoomServer rejects a RoomKind79 create message with no positive reservation rather than silently allocating an unrelated ID.
+8. The existing MyPartyInfo serializer then writes that same room GuildMatchRoomID followed by Int32 1. Therefore its Int64 value is numerically identical to the earlier ACK1991 PartyID.
+9. AgentServer clears the pending reservation after UserEnterRoomOK, on room-create failure, on leave, or on synchronous forward failure.
+
+## Raw80 room-state correction
+
+Raw80 is a Lobby JoinBtn1 callback. The request may race the asynchronous room-state transition, so `InGame`, CurrentRoomId, RoomServerID, room mirror, and GuildMatchWaitingRoomCreatePending are now diagnostic context only. They no longer reject the valid JoinBtn1 request. Guild identity, cached protocol mode, exact request value, and the completed 1642 lobby handshake remain validation gates.
+
+The separate MAKE_ROOM handler retains its own in-flight duplicate guard. That guard belongs at the actual RoomKind79 create boundary, not at Raw80.
+
+## Scope and uniqueness
+
+The AgentServer allocator centralizes IDs across the RoomServers connected to that AgentServer, avoiding independent per-RoomServer counters issuing the same low DWORD during the normal process lifetime. Room-list mirror observations advance the allocator past IDs already visible to AgentServer. The high DWORD remains 1 to match the existing MyPartyInfo wire composition and Client parser.
+
+This does not claim durable uniqueness across an AgentServer restart while RoomServers remain alive without replaying their active room mirrors. The current RoomServer identity configuration is single-instance by default; multi-process deployment/restart durability remains a separate operational concern.
+
+## Files changed
+
+- `AgentServer/AgentServer.Structuring/Rooms.cs`
+- `AgentServer/AgentServer.Structuring/Account.cs`
+- `AgentServer/AgentServer.Packet/GuildMatchR187237Handle.cs`
+- `AgentServer/AgentServer.Packet/GameRoomHandle.cs`
+- `AgentServer/AgentServer.Packet.Send/GameRoom_JoinGuildMatch.cs`
+- `AgentServer/AgentServer.Packet.RoomServer/RM_SendPlayerInfo.cs`
+- `AgentServer/AgentServer.Packet.RoomServer/RoomServerHandle.cs`
+- `AgentServer/AgentServer.Network.Connection/ClientConnection.cs`
+- `RoomServer/RoomServer.Structuring.Room/RoomSettings.cs`
+- `RoomServer/RoomServer.Structuring/Rooms.cs`
+- `RoomServer/RoomServer.Structuring/NormalRoom.cs`
+- `RoomServer/RoomServer.Packet/GameRoomHandle.cs`
+- `tools/tests/guildmatch_party_id_raw_dispatch_acceptance.js`
+
+## Verification status
+
+- Reviewed the Raw80 body and JoinBtn1 binding against Tasks74, 77, 79, and 85.
+- Reviewed the ACK1991 → MAKE_ROOM ordering against Task82.
+- Reviewed the shared Client PartyID slot and MyPartyInfo wire composition against Task70.
+- Checked the source-level reservation handoff from AgentServer ACK1991 through RM_CreateRoom_REQ to RoomServer NormalRoom.
+- Updated static acceptance assertions for the reservation path and all pending-state cleanup routes.
+- The GitHub Actions runner has repeatedly failed to provision (runner_id=0, no steps); no build or test result is inferred from those runs.
+- No live Client test is claimed.
