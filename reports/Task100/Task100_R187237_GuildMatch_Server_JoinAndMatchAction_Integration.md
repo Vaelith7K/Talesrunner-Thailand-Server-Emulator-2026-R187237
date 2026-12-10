@@ -448,3 +448,8 @@ CheckCanStart now applies a GuildMatch-specific precondition for RoomKind81:
 If any condition fails, the start is rejected with the existing cannot-start error code 3 and a diagnostic stating the two side counts. Ordinary room kinds and the generic ready/minimum rules are unchanged. This uses the same server setting already used to cap RoomKind79 waiting-party membership and to decide whether REGIST_MATCH is ready, so it enforces the established full-party contract rather than inventing a new size.
 
 Added a source assertion for the paired-room start gate. Build and live behavior remain deferred.
+
+
+## 33. GuildMatch participation marker lifecycle on paired-room exit
+
+The source guild must leave its RoomKind79 waiting room before Raw295 can enter the paired RoomKind81 room. Therefore LeaveRoomReset deliberately does not clear IsGuildMatching unconditionally; that would erase the marker during the source-to-target transfer. The marker is now cleared specifically when a player leaves or is kicked from RoomKind81. This preserves the paired state while transferring into the match room and avoids carrying the marker into unrelated rooms after leaving the paired room. CurrentGuildMatchRoomId continues to clear on every room leave. Added source assertions for both normal leave and kick paths.
