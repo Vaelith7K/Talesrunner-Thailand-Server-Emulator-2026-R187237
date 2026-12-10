@@ -50,6 +50,9 @@ const txResolver = read('AgentServer/AgentServer.Structuring.Opcode/OpcodeTxReso
 const txConnection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
 const agentConf = read('AgentServer/AgentServer/Conf.cs');
 const agentGameRoomHandle = read('AgentServer/AgentServer.Packet/GameRoomHandle.cs');
+const agentSendPlayerInfo = read('AgentServer/AgentServer.Packet.RoomServer/RM_SendPlayerInfo.cs');
+const roomServerCreateHandle = read('RoomServer/RoomServer.Packet/GameRoomHandle.cs');
+const roomServerSettings = read('RoomServer/RoomServer.Structuring.Room/RoomSettings.cs');
 const crossUseReport = read('reports/Task64/Task64_R187237_PartyID_CrossUse_and_Raw80_Caller_Classification.md');
 const dualSourceReport = read('reports/Task65/Task65_R187237_PartyID_DualSource_Helper_and_Status_Dataflow.md');
 const statusBranchReport = read('reports/Task66/Task66_R187237_GuildMatch_Accept_Dialog_YesNo_Status_Branches.md');
@@ -86,12 +89,12 @@ assert(connection.includes('if (wire == 80 && CurrentAccount.isLogin)') &&
   connection.includes('Handle_GetPartyIdRequest(this, packetReader.Buffer, b);'),
   'raw 80 is intercepted before the legacy logical opcode switch');
 assert(partyIdSourceReport.includes('(1UL << 32) | (uint)room.GuildMatchRoomID') &&
-  handler.includes('GameRoomHandle.Handle_JoinGuildMatch(client, last);') &&
+  handler.includes('GameRoomHandle.Handle_JoinGuildMatch(client, reservedGuildMatchRoomId, last);') &&
   handler.includes('requestValue != 79') &&
   partyIdAckSerializer.includes('ns.WriteOP(Opcodes.eServer_GUILDMATCH_GET_PARTY_ID_ACK);') &&
-  partyIdAckSerializer.includes('ns.Write(Rooms.GuildMatchRoomID);') &&
+  partyIdAckSerializer.includes('ns.Write(guildMatchRoomID);') &&
   partyIdAckSerializer.includes('ns.Write(1);'),
-  'JoinBtn1 Raw80=79 reuses the existing ACK serializer; unrelated Raw80 contexts remain gated and the later MyPartyInfo value is not fabricated');
+  'JoinBtn1 Raw80=79 returns a centrally reserved ID through the existing logical-706 ACK serializer');
 assert(lifecycleReport.includes('Status 3 is the cancel operation') &&
   lifecycleReport.includes('0x1410990DD') &&
   lifecycleReport.includes('CurrentPartyID') &&
@@ -132,9 +135,9 @@ assert(handler.includes('int bodyBytes = GetBodyLength(packet);') &&
   handler.includes('int requestValue = ReadInt32LE(packet, 2);') &&
   handler.includes('private static int ReadInt32LE(byte[] packet, int offset)') &&
   handler.includes('requestValue != 79') &&
-  handler.includes('GameRoomHandle.Handle_JoinGuildMatch(client, last);') &&
+  handler.includes('GameRoomHandle.Handle_JoinGuildMatch(client, reservedGuildMatchRoomId, last);') &&
   handler.includes('80_PARTY_ID_ACK_SEND_INVOKED'),
-  'Raw80 validates its Int32 frame and routes only the proven JoinBtn1 value 79 to the existing ACK1991 serializer');
+  'Raw80 validates the exact JoinBtn1 Int32 frame and routes value 79 to ACK1991 with its reserved ID');
 assert(raw80Report.includes('0x1406B4890') &&
   raw80Report.includes('0x1406C1600') &&
   raw80Report.includes('0x14141B4D0') &&
@@ -155,12 +158,12 @@ assert(crossUseReport.includes('0x14141BD20') &&
   crossUseReport.includes('exactly `"false"`'),
   'Task64 records the MyPartyInfo map-key lookup, unresolved ACK1991 identity link, and setting-gated raw-1469 path');
 
-assert(handler.includes('// RoomServer room IDs are signed Int32 values; only 0 means no room.') &&
-  handler.includes('NormalRoom room = roomId != 0 ? Rooms.GetRoom(roomId) : null;') &&
-  handler.includes('int guildMatchRoomId = room != null ? room.GuildMatchRoomID : 0;') &&
+assert(handler.includes('NormalRoom room = roomId != 0 ? Rooms.GetRoom(roomId) : null;') &&
+  handler.includes('int guildMatchRoomId = room != null ? room.GuildMatchRoomID : (account != null ? account.CurrentGuildMatchRoomId : 0);') &&
   handler.includes('int roomKind = room != null ? room.RoomKindID : 0;') &&
-  handler.includes('int roomServerId = room != null ? room.RoomServerID : 0;'),
-  'Raw80 retains signed room-ID and room-mirror diagnostics without treating them as PartyID sources');
+  handler.includes('roomStateIsDiagnosticOnly=true') &&
+  !handler.includes('inGame || roomId != 0 || waitingRoomPending'),
+  'Raw80 retains room diagnostics but does not reject the Lobby callback based on asynchronous room state');
 
 assert(partyIdScopeReport.includes('RoomServer-local counter') &&
   partyIdScopeReport.includes('ConnectedRoomID') &&
@@ -181,13 +184,13 @@ assert(raw80LobbyLifecycleReport.includes('lobby\\\\Lobby_GuildJoinGuide.gui') &
   raw80LobbyLifecycleReport.includes('does not by itself prove whether the account has already entered a RoomServer room') &&
   handler.includes('bool inGame = account != null && account.InGame;') &&
   handler.includes('requestValue != 79') &&
-  handler.includes('inGame || roomId != 0 || waitingRoomPending') &&
+  handler.includes('roomStateIsDiagnosticOnly=true') &&
   handler.includes('guildIdentityValid') &&
   handler.includes('protocolModeValid') &&
   handler.includes('lobbyHandshakeReady') &&
   handler.includes('account.GuildMatchLobbyHandshakeReady = true;') &&
   handler.includes('account.GuildMatchLobbyHandshakeReady = false;'),
-  'Task77/79/85 context is now combined with explicit GuildMatch lobby and pre-room gates for the JoinBtn1 ACK');
+  'Task77/79/85 context is combined with lobby identity checks while asynchronous room state remains diagnostic-only');
 assert(lobbyRaw80LifecycleReport.includes('CTRGuildMatchLobbyUI::showDialog requestGuildMatchGetGuildInfo') &&
   lobbyRaw80LifecycleReport.includes('JoinBtn1') &&
   lobbyRaw80LifecycleReport.includes('0x14102BB10') &&
@@ -200,7 +203,7 @@ assert((connection.match(/GuildMatchWaitingRoomCreatePending = false/g) || []).l
   connection.includes('lock (clientConnection.CurrentAccount.GuildMatchWaitingRoomLock)') &&
   handler.includes('bool waitingRoomPending = account != null && account.GuildMatchWaitingRoomCreatePending;') &&
   handler.includes('waitingRoomPending=') &&
-  handler.includes('room_creation_already_pending'),
+  agentGameRoomHandle.includes('create_already_pending'),
   'waiting-room pending guard is cleared on successful room entry and leave, and the JoinBtn1 ACK path blocks duplicate room creation');
 assert(roomCreateRaceReport.includes('separate actor path') &&
   roomCreateRaceReport.includes('UserEnterRoomOK') &&
@@ -210,12 +213,11 @@ assert(roomCreateRaceReport.includes('separate actor path') &&
   roomCreateRaceReport.includes('pending flag now clears on successful entry and leave') &&
   (connection.match(/GuildMatchWaitingRoomCreatePending = false/g) || []).length === 2 &&
   handler.includes('bool waitingRoomPending = account != null && account.GuildMatchWaitingRoomCreatePending;') &&
-  handler.includes('int accountGuildMatchRoomId = account != null ? account.CurrentGuildMatchRoomId : 0;') &&
-  handler.includes('ulong myPartyInfoRoomIdCandidate = accountGuildMatchRoomId > 0 ? (1UL << 32) | (uint)accountGuildMatchRoomId : 0UL;') &&
-  handler.includes('myPartyInfoRoomIdCandidate') &&
-  handler.includes('accountGuildMatchRoomId') &&
-  handler.includes('room_creation_already_pending'),
-  'Task80 records the asynchronous RoomServer creation race, pending-state reset on both transitions, and Raw80 diagnostics retained for rejected variants');
+  handler.includes('int reservedGuildMatchRoomId = account != null ? account.PendingGuildMatchRoomID : 0;') &&
+  handler.includes('Rooms.AllocateGuildMatchRoomID()') &&
+  handler.includes('reservationAlreadyExists') &&
+  agentGameRoomHandle.includes('create_already_pending'),
+  'Task80 race is handled by reserving the PartyID before MAKE_ROOM and retaining room-pending diagnostics');
 assert(connection.includes('var roomMirror = Rooms.GetRoom(rsp.RoomID);') &&
   connection.includes('CurrentGuildMatchRoomId = roomMirror != null') &&
   connection.includes('CurrentGuildMatchRoomId = 0;') &&
@@ -320,10 +322,15 @@ assert(raw295TxReport.includes('logical 1968 -> raw 1567') &&
   txConnection.includes('Profile.Tx.Resolve(logicalOp, out txMappingApplied)') &&
   agentConf.includes('public static bool EnableTxTranslation = true;'),
   'Raw295 room-entry TX mappings are correct; logical 91/raw 1409 is a shared success room-info/error ACK with distinct bodies');
-assert(ack1991MakeRoomReport.includes('newly requested room has been created') &&
-  ack1991MakeRoomReport.includes('cannot be the ACK1991 value') &&
-  ack1991MakeRoomReport.includes('MyPartyInfo room-derived value'),
-  'the RoomKind79 GuildMatchRoomID is allocated after ACK1991 and remains a later MyPartyInfo value, not an approved ACK source');
+assert(ack1991MakeRoomReport.includes('0x141866F10') &&
+  ack1991MakeRoomReport.includes('0x141867AD0') &&
+  ack1991MakeRoomReport.includes('eServer_MAKE_ROOM_REQ') &&
+  ack1991MakeRoomReport.includes('Removed the TryCreateWaitingRoom side effect') &&
+  handler.includes('Rooms.AllocateGuildMatchRoomID()') &&
+  agentSendPlayerInfo.includes('ns.Write(User.PendingGuildMatchRoomID);') &&
+  roomServerCreateHandle.includes('int reservedGuildMatchRoomID = num == 79 ? reader.ReadLEInt32() : 0;') &&
+  roomServerCreateHandle.includes('GuildMatchRoomID = reservedGuildMatchRoomID,'),
+  'ACK1991 reservation is propagated through the internal create message and materialized as the actual RoomKind79 identity');
 assert(ack1991MakeRoomReport.includes('0x141866F10') &&
   ack1991MakeRoomReport.includes('0x141867AD0') &&
   ack1991MakeRoomReport.includes('eServer_MAKE_ROOM_REQ') &&
@@ -362,11 +369,11 @@ assert(handler.includes('80_PARTY_ID_REQ_OBSERVED_ACK_WITHHELD') &&
   'only the proven JoinBtn1 request value 79 reaches ACK1991; other Raw80 variants remain withheld');
 assert(!handler.includes('new GuildMatchGetPartyIdAck') &&
   !handler.includes('SendAsyncRaw(new GuildMatchGetPartyIdAck') &&
-  partyIdAckSerializer.includes('ns.Write(Rooms.GuildMatchRoomID);') &&
+  partyIdAckSerializer.includes('ns.Write(guildMatchRoomID);') &&
   partyIdAckSerializer.includes('ns.Write(1);') &&
   txOpcodeTable.includes('new Entry("eServer_GUILDMATCH_GET_PARTY_ID_ACK", 1991, 706)') &&
   project.includes('GameRoom_JoinGuildMatch.cs'),
-  'ACK1991 uses the already-compiled legacy logical-706 serializer and verified TX mapping, not a speculative new serializer');
+  'ACK1991 uses the legacy logical-706 serializer with the same centrally reserved ID later written by MyPartyInfo');
 assert(csv.split(/\r?\n/).some(line => line.startsWith('80,eServer_GUILDMATCH_GET_PARTY_ID_REQ,')),
   'R187237 manifest confirms raw 80 request name');
 assert(csv.split(/\r?\n/).some(line => line.startsWith('1991,eServer_GUILDMATCH_GET_PARTY_ID_ACK,b8')),
