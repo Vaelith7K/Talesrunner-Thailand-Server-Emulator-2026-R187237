@@ -331,3 +331,12 @@ Added a source assertion that both reciprocal fields precede the RoomKindID=81 a
 Raw295 is issued after the source RoomKind79 leave has completed. RoomServer therefore clears CurrentGuildMatchRoomId during LeaveRoomReset, while AgentServer preserves the source identity separately as LastGuildMatchRoomId/LastGuildMatchRoomServerID for the Raw295 resolver.
 
 The pairing transition sets IsGuildMatching=true for members of both rooms before the source guild moves. Clearing IsGuildMatching during the source-room leave would make the moving guild's marker differ from the target guild's marker. Since the current source does not establish that this marker should be reset during the transfer, the leave reset clears only CurrentGuildMatchRoomId and deliberately preserves IsGuildMatching. The acceptance assertion was corrected to protect this distinction.
+
+
+## 23. Raw1459 retry-pick state guard
+
+Task52/54 establishes that the client sends raw1459 only after receiving the RoomKind79 REGIST_MATCH ACK with canStart=true. The existing route is raw1459 → logical1216 → AgentServer PickGuildForMatch → RoomServer RM_PickGuildForMatch; it is a retry/pick operation, not the separate logical1733 observer-reservation route that emits logical620.
+
+RoomServer Handle_PickGuildForMatch now additionally requires IsSearchGuildMatch=true, alongside the caller's validated RoomKind79 membership. A stale or forged retry-pick request can no longer increment RandomSearchTime or trigger the seven-attempt cancellation path when the party never entered active search. The separate Handle_LookingForGuildMatch/observer-reservation behavior and its logical620 ACK remain unchanged.
+
+Added a source assertion for the active-search gate. No RX/TX opcode mapping or packet body was changed.
