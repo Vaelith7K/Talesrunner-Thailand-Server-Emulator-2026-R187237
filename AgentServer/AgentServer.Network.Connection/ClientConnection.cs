@@ -150,6 +150,11 @@ namespace AgentServer.Network.Connections
 					roomMirror != null && roomMirror.RoomServerID == rsp.RoomServerID && roomMirror.RoomKindID == 79
 						? roomMirror.GuildMatchRoomID
 						: 0;
+				if (roomMirror != null && roomMirror.RoomServerID == rsp.RoomServerID)
+				{
+					clientConnection.CurrentAccount.LastGuildMatchRoomId = roomMirror.RoomKindID == 79 ? roomMirror.GuildMatchRoomID : 0;
+					clientConnection.CurrentAccount.LastGuildMatchRoomServerID = roomMirror.RoomKindID == 79 ? rsp.RoomServerID : 0;
+				}
 				lock (clientConnection.CurrentAccount.GuildMatchWaitingRoomLock)
 				{
 					clientConnection.CurrentAccount.GuildMatchWaitingRoomCreatePending = false;
