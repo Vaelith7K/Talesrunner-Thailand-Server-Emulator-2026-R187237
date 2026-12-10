@@ -229,6 +229,9 @@ namespace AgentServer.Structuring
 		public readonly object GuildMatchWaitingRoomLock = new object();
 		public bool GuildMatchWaitingRoomCreatePending { get; set; }
 
+		/// <summary>Agent-reserved GuildMatchRoomID returned in ACK1991 and consumed by the subsequent RoomKind79 MAKE_ROOM.</summary>
+		public int PendingGuildMatchRoomID { get; set; }
+
 		public byte RoomPos { get; set; }
 
 		public bool EndLoading { get; set; }
@@ -457,6 +460,8 @@ namespace AgentServer.Structuring
 			{
 				GuildMatchWaitingRoomCreatePending = false;
 			}
+			PendingGuildMatchRoomID = 0;
+			GuildMatchLobbyHandshakeReady = false;
 			InGame = false;
 			IsReady = false;
 			RoomPos = 0;
