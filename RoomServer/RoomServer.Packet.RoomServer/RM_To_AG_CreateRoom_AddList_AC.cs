@@ -53,6 +53,7 @@ namespace RoomServer.Packet.RoomServer
 				ns.Write(1); // Existing reserved field; retained for wire compatibility.
 				ns.Write(room.GuildInfo.guildNum);
 				ns.Write(room.RivalGuildMatchRoomID);
+				ns.Write(room.RivalGuildNum);
 			}
 		}
 	}
