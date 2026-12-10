@@ -143,3 +143,18 @@ A follow-up review of the current branch confirmed:
 - The RoomServer create request is a one-way actor message. The current code can detect a synchronous serialization/forward exception, but cannot distinguish a lost request or lost response after `Tell` returns. No timeout/retry is added without a correlated ACK protocol, because a blind retry could create a duplicate room.
 
 No source changes were needed from this review. These are integration constraints to carry into the consolidated build and live test, not claims of runtime verification.
+
+## 11. Follow-up source review: Raw1469 through paired-room transition
+
+A further source-only review traced the current R187237 Match Action request across both server boundaries:
+
+- AgentServer requires the exact 10-byte body (Int16 status + Int64 PartyID), validates status 0–3, PartyID high DWORD 1 and positive signed low DWORD, and binds the caller to its current RoomKind79 mirror, guild identity, and RoomServer route.
+- The PartyID low DWORD must resolve to exactly one different RoomKind79 mirror on the caller's RoomServer, with a nonzero, different GuildNum. Ambiguous, stale, self, cross-server, or non-waiting candidates fail closed.
+- The internal RM_ChooseGuildForMatch message carries the already-resolved low DWORD. RoomServer independently resolves it through its own room mirror and revalidates both waiting-room states, the caller's GuildMatchRoomID binding, distinct room identity, complete guild/master serializer prerequisites, and distinct guild numbers before changing state.
+- Status 1 performs the 79→81 transition under the RoomServer-wide pairing lock, records the reciprocal source GuildMatchRoomID and RivalGuildNum, clears search state, and broadcasts the updated target-room mirror before the paired-room notifications.
+- Status 0/2/3 retain the existing invitation notification path. Their exact Client-side business meaning remains unverified, so no semantics were changed.
+- The lock prevents simultaneous status-1 requests from claiming the same target room, but does not create a durable transaction or delivery acknowledgement. If a process stops between state mutation and notification delivery, recovery remains a runtime/architecture concern; no speculative retry was introduced.
+
+This review found no evidence-backed source change to make in the current status/action handlers. The remaining work is now concentrated on the consolidated build, executable acceptance checks, and live Client observation—not another speculative rewrite of the status protocol.
+
+Validation remains source-only: no C# build, acceptance execution, or live Client test is claimed.
