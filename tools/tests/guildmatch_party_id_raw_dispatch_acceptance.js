@@ -571,6 +571,7 @@ assert(read('RoomServer/RoomServer.Packet/RoomServerHandle.cs').includes('room.R
   'GuildMatch register/cancel handlers fail closed for missing rooms, non-waiting room kinds, and non-members');
 
 assert(read('RoomServer/RoomServer.Packet/GuildMatchHandle.cs').includes('private static bool IsWaitingRoomMember(Account user, NormalRoom room)') &&
+  read('RoomServer/RoomServer.Packet/GuildMatchHandle.cs').includes('user.GuildInfo.guildNum == user.GuildNum') &&
   read('RoomServer/RoomServer.Packet/GuildMatchHandle.cs').includes('user.GuildNum == room.GuildInfo.guildNum') &&
   read('RoomServer/RoomServer.Packet/GuildMatchHandle.cs').includes('room.PlayerList().Any((Account player) => player.UserNum == user.UserNum)') &&
   read('RoomServer/RoomServer.Packet/GuildMatchHandle.cs').includes('if (!IsWaitingRoomMember(value, room))'),
