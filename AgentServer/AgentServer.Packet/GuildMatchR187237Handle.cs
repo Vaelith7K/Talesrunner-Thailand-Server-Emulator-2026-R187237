@@ -150,17 +150,50 @@ namespace AgentServer.Packet
 				account.GuildInfo != null && account.GuildInfo.guildNum == account.GuildNum &&
 				!string.IsNullOrWhiteSpace(account.GuildInfo.guildName);
 			bool protocolModeValid = account != null && (account.GuildMatchType == 4 || account.GuildMatchType == 9);
-			bool lobbyHandshakeReady = account != null && account.GuildMatchLobbyHandshakeReady;
-			int reservedGuildMatchRoomId = account != null ? account.PendingGuildMatchRoomID : 0;
-			bool reservationAlreadyExists = reservedGuildMatchRoomId > 0;
+			int reservedGuildMatchRoomId = 0;
+			bool reservationAlreadyExists = false;
+			string rejectionReason = null;
 
-			if (requestValue != 79 || !guildIdentityValid || !protocolModeValid ||
-				(reservedGuildMatchRoomId <= 0 && !lobbyHandshakeReady))
+			// Serialize JoinBtn1 retries against one another and against MAKE_ROOM's
+			// create-pending transition. Without this lock two simultaneous Raw80
+			// callbacks could reserve different IDs for the same account.
+			lock (account != null ? account.GuildMatchWaitingRoomLock : new object())
 			{
-				string reason = requestValue != 79 ? "request_value_not_joinbtn1_79" :
-					!guildIdentityValid ? "guild_identity_missing_or_mismatched" :
-					!protocolModeValid ? "guildmatch_protocol_mode_missing" :
-					"guildmatch_lobby_handshake_missing";
+				reservedGuildMatchRoomId = account != null ? account.PendingGuildMatchRoomID : 0;
+				reservationAlreadyExists = reservedGuildMatchRoomId > 0;
+				bool lobbyHandshakeReady = account != null && account.GuildMatchLobbyHandshakeReady;
+
+				if (requestValue != 79 || !guildIdentityValid || !protocolModeValid ||
+					(account != null && reservedGuildMatchRoomId <= 0 && !lobbyHandshakeReady))
+				{
+					rejectionReason = requestValue != 79 ? "request_value_not_joinbtn1_79" :
+						!guildIdentityValid ? "guild_identity_missing_or_mismatched" :
+						!protocolModeValid ? "guildmatch_protocol_mode_missing" :
+						"guildmatch_lobby_handshake_missing";
+				}
+				else if (account != null && reservedGuildMatchRoomId <= 0)
+				{
+					try
+					{
+						reservedGuildMatchRoomId = Rooms.AllocateGuildMatchRoomID();
+						account.PendingGuildMatchRoomID = reservedGuildMatchRoomId;
+					}
+					catch (Exception ex)
+					{
+						Log.Error(ex, "R187237 GuildMatch PartyID reservation failed user={0} guild={1}", account.UserNum, account.GuildNum);
+						rejectionReason = "allocator_failure";
+					}
+				}
+				if (account != null && rejectionReason == null)
+				{
+					// Retain one reservation until RoomKind79 MAKE_ROOM consumes it.
+					account.GuildMatchLobbyHandshakeReady = false;
+				}
+			}
+
+			if (rejectionReason != null || account == null)
+			{
+				string reason = rejectionReason ?? "account_missing";
 				Log.Warning("R187237 raw 80 withheld requestValue={0} user={1} guild={2} inGame={3} pending={4} room={5} roomServer={6} roomKind={7} reason={8}",
 					requestValue, account != null ? account.UserNum : 0, account != null ? account.GuildNum : 0,
 					inGame, waitingRoomPending, roomId, roomServerId, roomKind, reason);
@@ -171,25 +204,6 @@ namespace AgentServer.Packet
 					";reason=" + reason + ";ackOpcode=1991;body=Int64_PartyID");
 				return;
 			}
-
-			if (reservedGuildMatchRoomId <= 0)
-			{
-				try
-				{
-					reservedGuildMatchRoomId = Rooms.AllocateGuildMatchRoomID();
-					account.PendingGuildMatchRoomID = reservedGuildMatchRoomId;
-				}
-				catch (Exception ex)
-				{
-					Log.Error(ex, "R187237 GuildMatch PartyID reservation failed user={0} guild={1}", account.UserNum, account.GuildNum);
-					GuildMatchProtocolTrace.Event(client.ConnectionId, "80_PARTY_ID_RESERVATION_FAILED", 80, bodyBytes, "reason=allocator_failure");
-					return;
-				}
-			}
-
-			// Keep the reservation on Account until RoomKind79 MAKE_ROOM has consumed it.
-			// Duplicate JoinBtn1 requests reuse the same value; they never allocate a second ID.
-			account.GuildMatchLobbyHandshakeReady = false;
 			ulong partyId = (1UL << 32) | (uint)reservedGuildMatchRoomId;
 			Log.Information("R187237 raw 80 JoinBtn1 accepted requestValue={0} user={1} guild={2} partyId={3} reservation={4} duplicateReuse={5}",
 				requestValue, account.UserNum, account.GuildNum, partyId, reservedGuildMatchRoomId,
