@@ -214,7 +214,7 @@ assert(roomCreateRaceReport.includes('separate actor path') &&
   handler.includes('ulong myPartyInfoRoomIdCandidate = accountGuildMatchRoomId > 0 ? (1UL << 32) | (uint)accountGuildMatchRoomId : 0UL;') &&
   handler.includes('myPartyInfoRoomIdCandidate') &&
   handler.includes('accountGuildMatchRoomId') &&
-  handler.includes('roomCreationAlreadyPending'),
+  handler.includes('room_creation_already_pending'),
   'Task80 records the asynchronous RoomServer creation race, pending-state reset on both transitions, and Raw80 diagnostics retained for rejected variants');
 assert(connection.includes('var roomMirror = Rooms.GetRoom(rsp.RoomID);') &&
   connection.includes('CurrentGuildMatchRoomId = roomMirror != null') &&
