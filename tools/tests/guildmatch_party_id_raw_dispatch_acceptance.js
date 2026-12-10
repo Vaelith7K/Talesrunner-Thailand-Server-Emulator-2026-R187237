@@ -1,7 +1,7 @@
 'use strict';
 
-// Fail-closed acceptance checks for the R187237 GuildMatch raw 80 boundary.
-// ACK 1991 is now confirmed as Int64 PartyID by Client disassembly; the Server-side value source remains unverified.
+// Fail-closed acceptance checks for R187237 raw 80.
+// ACK 1991 is Int64 PartyID, but raw-80 sender contexts/body shapes and the Server value source remain unresolved.
 const fs = require('fs');
 const path = require('path');
 const root = path.resolve(__dirname, '../..');
@@ -13,6 +13,7 @@ const csv = read('csv/trgame_unpacked_opcode.csv');
 const parserReport = read('reports/Task58/Task58_R187237_GuildMatch_GetPartyID_ACK_Int64_Client_Parser.md');
 const lifecycleReport = read('reports/Task59/Task59_R187237_GuildMatch_PartyID_Lifecycle_and_Status_Inventory.md');
 const callbackReport = read('reports/Task61/Task61_R187237_GetPartyID_ACK_Success_Callback.md');
+const raw80Report = read('reports/Task62/Task62_R187237_Raw80_GetPartyID_Request_Sender_Variants.md');
 const roomServerRoom = read('RoomServer/RoomServer.Structuring/NormalRoom.cs');
 const roomServerRooms = read('RoomServer/RoomServer.Structuring/Rooms.cs');
 const agentRoomServerHandle = read('AgentServer/AgentServer.Packet.RoomServer/RoomServerHandle.cs');
@@ -46,9 +47,17 @@ assert(lifecycleReport.includes('Status 3 is the cancel operation') &&
   lifecycleReport.includes('CurrentPartyID') &&
   lifecycleReport.includes('Int32'),
   'Task59 records observed status call sites and the existing Int32-only server ID model');
-assert(handler.includes('int bodyBytes = GetBodyLength(packet);')
-  handler.includes('if (bodyBytes != 0)'),
-  'GET_PARTY_ID request enforces the empty-body contract');
+assert(handler.includes('int bodyBytes = GetBodyLength(packet);') &&
+  handler.includes('if (bodyBytes < 0)') &&
+  handler.includes('requestBody=opaque;') &&
+  handler.includes('80_PARTY_ID_REQ_OBSERVED_ACK_WITHHELD'),
+  'raw 80 validates only the frame and keeps unresolved request bodies opaque');
+assert(raw80Report.includes('0x1406B4890') &&
+  raw80Report.includes('0x1406C1600') &&
+  raw80Report.includes('0x14141B4D0') &&
+  raw80Report.includes('Int32 value') &&
+  raw80Report.includes('string bytes'),
+  'Task62 records the distinct raw-80 sender body variants and unresolved contexts');
 assert(handler.includes('NormalRoom room = roomId != 0 ? Rooms.GetRoom(roomId) : null;') &&
   handler.includes('only 0 means no room'),
   'GuildMatch room lookup accepts negative signed room IDs and treats only zero as no room');
@@ -56,11 +65,11 @@ assert(handler.includes('Rooms.GetRoom(roomId)') &&
   handler.includes('room.RoomKindID != 79') &&
   handler.includes('room.GuildMatchRoomID <= 0'),
   'request diagnostics validate the current RoomKind 79 room');
-assert(handler.includes('80_PARTY_ID_ACK_WITHHELD') &&
+assert(handler.includes('80_PARTY_ID_REQ_OBSERVED_ACK_WITHHELD') &&
   handler.includes('body=Int64_PartyID') &&
-  handler.includes('ack_1991_int64_partyid_source_unverified') &&
+  handler.includes('request_body_contract_and_ack_1991_partyid_source_unverified') &&
   handler.includes('server_value_source=unverified'),
-  'ACK 1991 has a verified Int64 PartyID body, but the server-side value source remains withheld');
+  'ACK 1991 is verified Int64 PartyID, but raw-80 body contract and server value source remain withheld');
 assert(!handler.includes('new GuildMatchGetPartyIdAck') &&
   !handler.includes('SendAsyncRaw(new GuildMatchGetPartyIdAck'),
   'no speculative ACK 1991 is emitted');
