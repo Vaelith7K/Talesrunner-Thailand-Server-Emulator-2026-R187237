@@ -636,5 +636,10 @@ assert(roomServerRoom.includes('bool hasAvailableSlot = (RoomKindID == 79 || Roo
   roomServerRoom.includes(': PlayerCount() < SlotCount'),
   'GuildMatch waiting/paired rooms use actual occupied positions for capacity while other room kinds retain legacy PlayerCount capacity semantics');
 
+assert(roomServerRoom.includes('int partyLimit = ServerSettingHolder.ServerSettings.GuildMatchPartyMemberCount;') &&
+  roomServerRoom.includes('player.GuildNum == User.GuildNum') &&
+  roomServerRoom.includes('existingGuildMembers >= partyLimit'),
+  'RoomKind81 caps each authenticated guild side independently at GuildMatchPartyMemberCount');
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 GuildMatch Raw80 and Raw295 compatibility checks');
