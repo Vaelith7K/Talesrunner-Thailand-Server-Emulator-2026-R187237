@@ -214,11 +214,12 @@ assert(roomCreateRaceReport.includes('separate actor path') &&
   roomCreateRaceReport.includes('pending flag now clears on successful entry and leave') &&
   (connection.match(/GuildMatchWaitingRoomCreatePending = false/g) || []).length === 2 &&
   handler.includes('bool waitingRoomPending = account != null && account.GuildMatchWaitingRoomCreatePending;') &&
-  handler.includes('int reservedGuildMatchRoomId = account != null ? account.PendingGuildMatchRoomID : 0;') &&
+  handler.includes('lock (account != null ? account.GuildMatchWaitingRoomLock : new object())') &&
+  handler.includes('account.PendingGuildMatchRoomID = reservedGuildMatchRoomId;') &&
   handler.includes('Rooms.AllocateGuildMatchRoomID()') &&
   handler.includes('reservationAlreadyExists') &&
   agentGameRoomHandle.includes('create_already_pending'),
-  'Task80 race is handled by reserving the PartyID before MAKE_ROOM and retaining room-pending diagnostics');
+  'Task80 race is handled by an account-locked PartyID reservation before MAKE_ROOM and retained room-pending diagnostics');
 assert(connection.includes('var roomMirror = Rooms.GetRoom(rsp.RoomID);') &&
   connection.includes('CurrentGuildMatchRoomId = roomMirror != null') &&
   connection.includes('CurrentGuildMatchRoomId = 0;') &&
