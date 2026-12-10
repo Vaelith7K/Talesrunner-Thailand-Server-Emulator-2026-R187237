@@ -591,5 +591,9 @@ assert(agentGameRoomHandle.includes('User.GuildNum > 0 && User.GuildInfo != null
   agentGameRoomHandle.includes(': new List<NormalRoom>()'),
   'RoomKind79 rival room-list responses fail closed without a matching account guild identity and exclude the caller guild by GuildNum');
 
+assert(read('RoomServer/RoomServer.Packet/RoomServerHandle.cs').includes('room.GuildInfo.guildNum != User.GuildNum') &&
+  read('RoomServer/RoomServer.Packet/RoomServerHandle.cs').includes('User.GuildInfo.guildNum != User.GuildNum'),
+  'room-inner register/cancel requests also require the sender account guild to match the waiting-room guild');
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 GuildMatch Raw80 and Raw295 compatibility checks');
