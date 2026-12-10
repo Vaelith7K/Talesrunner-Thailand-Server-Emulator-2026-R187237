@@ -1337,6 +1337,10 @@ namespace RoomServer.Structuring
 								User.TowerEventJoined = false;
 								Client.SendAsync(new TowerEvent_GiveUP_ACK(last));
 							}
+							if (RoomKindID == 81)
+							{
+								User.IsGuildMatching = false;
+							}
 							User.LeaveRoomReset();
 							Client.SendAsync(new GameRoom_LeaveRoomUser_0XA9(roomPos, last));
 							Client.SendAsync(new GameRoom_UnknownResponse2(last));
@@ -1841,6 +1845,10 @@ namespace RoomServer.Structuring
 					BroadcastToAll(new GameRoom_KickPlayer(roomPos, last));
 					Players.Remove(roomPos);
 					PosList.Add(roomPos);
+					if (RoomKindID == 81)
+					{
+						KickedPlayer.IsGuildMatching = false;
+					}
 					KickedPlayer.LeaveRoomReset();
 					KickedPlayer.AgentConnect.Tell(new UserLeaveRoomOK
 					{
