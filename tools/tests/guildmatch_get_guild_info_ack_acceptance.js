@@ -1,7 +1,7 @@
 'use strict';
 
 // Static acceptance checks for the R187237 Guild Match guild-info handshake
-// and the current automatic RoomKind 79 waiting-room creation path.
+// and the Client-originated RoomKind 79 MAKE_ROOM_REQ creation path.
 const fs = require('fs');
 const path = require('path');
 const root = path.resolve(__dirname, '../..');
@@ -58,24 +58,28 @@ assert(roomCreate.includes('name = currentAccount.GuildInfo.guildName;') &&
   roomCreate.includes('password = string.Empty;'),
   'Client-originated Guild Match waiting rooms use the guild name and no password');
 
-// The current branch creates a waiting room after a valid 1642 ACK submission.
-// Keep the regression test aligned with that implementation and its duplicate guard.
-assert(handler.includes('TryCreateWaitingRoom(client, account, matchType, last);') &&
-  handler.includes('private static void TryCreateWaitingRoom('),
-  'valid GET_GUILD_INFO handling invokes the automatic waiting-room creation path');
-assert(handler.includes('RoomKindID = 79') &&
-  handler.includes('Name = account.GuildInfo.guildName') &&
-  handler.includes('Password = string.Empty;'),
-  'automatic waiting-room settings use RoomKind 79, guild name, and an empty password');
-assert(handler.includes('ServerStatus.ToRoomServer(new RM_SendPlayerInfo(account, settings, 0, last), 0)'),
-  'automatic waiting-room creation reuses the existing RM_SendPlayerInfo pipeline');
-assert(account.includes('GuildMatchWaitingRoomLock') &&
-  account.includes('GuildMatchWaitingRoomCreatePending') &&
-  handler.includes('account.GuildMatchWaitingRoomCreatePending = true;'),
-  'per-account pending guard prevents duplicate automatic waiting-room creation');
-assert(handler.includes('account.InGame || account.CurrentRoomId != 0') &&
-  handler.includes('reason=already_pending_or_in_room'),
-  'automatic creation is skipped for an account already in a room or with a pending request');
+// GET_GUILD_INFO is an information handshake. The Client's ACK1991 success
+// continuation sends MAKE_ROOM_REQ (raw 448); the server must not pre-create a room on 1642.
+assert(!handler.includes('TryCreateWaitingRoom') &&
+  !handler.includes('ServerStatus.ToRoomServer(new RM_SendPlayerInfo'),
+  'GET_GUILD_INFO no longer creates a room as a side effect of raw1642');
+assert(handler.includes('1642_INFO_ACK_ONLY') &&
+  handler.includes('roomCreation=deferred_to_client_make_room_req_after_ack1991'),
+  'GET_GUILD_INFO ACK records that room creation is deferred to the Client MAKE_ROOM_REQ continuation');
+assert(connection.includes('case Opcodes.eServer_MAKE_ROOM_REQ:') &&
+  connection.includes('GameRoomHandle.Handle_CreateGameRoom(this, packetReader, b);'),
+  'Client MAKE_ROOM_REQ is routed to the existing room creation handler');
+assert(roomCreate.includes('if (num3 == 79)') &&
+  roomCreate.includes('currentAccount.GuildMatchWaitingRoomCreatePending = true;') &&
+  roomCreate.includes('new RM_SendPlayerInfo(currentAccount, roomsetting, 0, last)'),
+  'RoomKind79 pending state and RoomServer forwarding occur on the actual MAKE_ROOM_REQ path');
+assert(roomCreate.includes('GuildMatch MAKE_ROOM duplicate ignored while create is pending') &&
+  roomCreate.includes('reason=create_already_pending'),
+  'duplicate RoomKind79 MAKE_ROOM requests are suppressed while the first create is in flight');
+assert(connection.includes('Opcodes.eServer_MAKE_ROOM_FAILED_ACK') &&
+  connection.includes('CurrentAccount.GuildMatchWaitingRoomCreatePending = false;') &&
+  connection.includes('UserEnterRoomOK') && connection.includes('UserLeaveRoomOK'),
+  'pending room-create state is cleared on RoomServer failure, room entry, and room leave');
 
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 Guild Match guild-info handshake and automatic waiting-room checks');
