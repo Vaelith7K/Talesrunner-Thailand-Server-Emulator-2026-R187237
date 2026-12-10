@@ -433,7 +433,7 @@ assert(raw295ThirdInt32Report.includes('Client network-manager object at offset 
 
 assert(raw295IdentityCorrelationReport.includes('Client callback `0x141562410`') &&
   raw295IdentityCorrelationReport.includes('UI model at `+0x20`') &&
-  raw295IdentityCorrelationReport.includes('Field 2 is not loaded from UI model `+0x20`') &&
+  raw295IdentityCorrelationReport.includes('Raw295 field 2 is not loaded from UI model `+0x20`') &&
   raw295IdentityCorrelationReport.includes('source/current room') &&
   agentGameRoomHandle.includes('partyIdMatchesAccountGuildMatchRoom') &&
   agentGameRoomHandle.includes('partyRoomIsAccountCurrentRoom') &&
