@@ -47,7 +47,7 @@ Observed operations:
 6. Obtains GuildMatch UI/state helpers and passes the value onward through the downstream helper chain ending at `0x140697620`.
 7. Clears the callback's pending/state flag on the exit path.
 
-The callback does not reinterpret the qword as an Int32. The full 64-bit value is loaded with a qword instruction and used as the state key.
+The callback does not reinterpret the qword as an Int32. The full 64-bit value is loaded with a qword instruction and used in its validity checks. The observed downstream call arguments do not establish that this qword is passed as a lookup key to the next helper, so no such mapping is claimed.
 
 This is direct evidence for a valid positive 64-bit PartyID on the success path. It does not identify the server-side allocator or the uniqueness scope.
 
