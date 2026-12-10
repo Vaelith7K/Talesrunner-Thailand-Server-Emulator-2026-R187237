@@ -394,3 +394,15 @@ The client binary and opcode CSV were checked for eRoom_GUILDMATCH_LEAVE_MATCH_R
 This is a real unsupported post-match/return-to-prepare action, not an RX mapping omission. It is intentionally not implemented in this pass: the request carries no party ID or destination, and the current pairing flow moves the source guild's members into the target RoomKind81 room while the original RoomKind79 source room may be deleted when empty. A safe implementation must establish how the two guilds are split or returned, what happens if the source room no longer exists, which side owns the new GuildMatchRoomID, and how both AgentServer mirrors and each client's party-info state are restored. Simply changing the shared RoomKind81 room to 79 would mix two guilds in a single-party waiting-room state and conflict with the new RoomKind79 membership/search invariants.
 
 No speculative response or RoomKind mutation was added. This remains a documented feature gap for a later evidence-backed implementation or an explicit scope decision; it is not included in the initial pair/enter/start/result source path.
+
+
+### Client-state qualification for the raw154 request
+
+A second pass through the client function containing the send site narrows the interpretation above:
+
+- The sender is in the handler branch for inner opcode 2205 (eRoom_Runlympic_RACE_NOTIFY), not a direct RoomKind81 post-match callback.
+- Before building outer 1885 + inner 154, the client checks its current room-kind state against 0x51 (81). If the state is 81, it branches away and does not send this request from that path.
+- Therefore the request name alone does not establish that RoomKind81 GuildMatch completion should reset the paired room. It is a bodyless compatibility request emitted from another room-state branch, and may be relevant to legacy/other room flows.
+- The existing no-op dispatch is retained. The outbound serializer's existence is not enough to justify changing paired-room lifecycle semantics.
+
+This makes raw154 a low-confidence cross-mode compatibility route, not a confirmed blocker in the RoomKind81 pair/enter/start/result flow. Its behavior should be revisited only with a capture showing raw154 while in a specific GuildMatch room state.
