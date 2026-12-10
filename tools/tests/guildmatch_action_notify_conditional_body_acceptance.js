@@ -11,6 +11,8 @@ const outer = read('RoomServer/RoomServer.Packet.Send/GetRivalGuildInfo.cs');
 const inner = read('RoomServer/RoomServer.Packet.Send/InvitingForGuildMatch.cs');
 const handle = read('RoomServer/RoomServer.Packet/GuildMatchHandle.cs');
 const report = read('reports/Task56/Task56_R187237_GuildMatch_ActionNotify_Conditional_Body.md');
+const outerMap = read('AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs');
+const approvedTx = outerMap.slice(outerMap.indexOf('ApprovedTxEntries'));
 
 function check(ok, message) {
   if (!ok) {
@@ -69,6 +71,13 @@ check(report.includes('0x140723DB0') &&
   report.includes('1208') && report.includes('848') &&
   report.includes('only when status equals 1'),
   'Task56 records the shared client parser and conditional trailing Int32 contract');
+
+check(outerMap.includes('new Entry("eServer_GUILDMATCH_ACTION_NOTIFY", 1208, 1511)') &&
+  outerMap.includes('new Entry("eServer_GUILDMATCH_MY_PARTYINFO_ACK", 1233, 952)'),
+  'outer ActionNotify and MyPartyInfo raw wires remain in the R187237 manifest');
+check(!approvedTx.includes('new KeyValuePair<ushort, ushort>(1511, 1208)') &&
+  !approvedTx.includes('new KeyValuePair<ushort, ushort>(952, 1233)'),
+  'both outer GuildMatch notifications remain outside narrow TX approvals');
 
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: GuildMatch ActionNotify conditional-body checks');
