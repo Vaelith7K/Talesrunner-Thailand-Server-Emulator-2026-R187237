@@ -132,6 +132,20 @@ Those findings identify a strong PartyID value candidate, but they do not identi
 5. Find a GuildMatch UI action that reaches a top-level Raw80 send, if one exists.
 6. Only after the namespace and request body are proven, refine Server dispatch and ACK1991 behavior. Keep legacy logical opcode 80 protected.
 
+
+## 7. Additional caller attribution and separation from the MyPartyInfo callback
+
+A follow-up inspection of caller `0x14102BD4E` found a RIP-relative reference to the UI asset string:
+
+```text
+lobby\\Lobby_GuildJoinGuide.gui
+```
+
+The same caller passes `edx=79`, `r8d=81`, and `r9b=1` to `0x14141B4D0`. Together with the helper's Guild Farm entry-condition diagnostics, this strengthens the classification of this particular call path as a Guild/Guild-Farm join-guide or room-kind condition flow. It still does not identify the request as a GuildMatch GetPartyID operation; the semantic roles of 79 and 81 and the network endpoint remain open.
+
+Separately, Task70's MyPartyInfo success callback at `0x141562410` is corroborated by the Client string table entry `CTRNetPlayManager::onRecvGuildMatchMyPartyInfoOK`. That callback calls `0x14141BB20` to update the GuildMatch party-info model. This confirms the MyPartyInfo callback attribution used by Task70. It does **not** establish that Raw80 helper `0x14141B4D0` is called by that callback or is exclusively GuildMatch; the Raw80 helper has its own caller set and Guild Farm diagnostics.
+
+
 ## Verification
 
 - Uploaded binary SHA-256 checked in this task.
