@@ -179,17 +179,18 @@ namespace AgentServer.Packet
 					: rawOpcode == 295 ? "dispatch=withheld;body=redacted" : "dispatch=withheld;body=not_captured");
 		}
 
-		// R187237 raw 80 is identified as GET_PARTY_ID_REQ. The Client parser for
-		// raw 1991 is now confirmed to read one Int64 PartyID, but this Server has
-		// not established an authoritative 64-bit PartyID allocation/lookup source.
-		// Keep the ACK withheld; never synthesize it from the legacy Int32 room ID.
+		// R187237 raw 80 is named GET_PARTY_ID_REQ in the Client CSV. Client disassembly
+		// found multiple raw-80 sender paths with differing body shapes, so this boundary
+		// records only frame metadata until the correct sender/context is identified.
+		// ACK 1991 is confirmed Int64 PartyID, but no authoritative server-side value source
+		// exists. Keep the ACK withheld; never synthesize it from the legacy Int32 room ID.
 		public static void Handle_GetPartyIdRequest(ClientConnection client, byte[] packet, byte last)
 		{
 			int bodyBytes = GetBodyLength(packet);
-			if (bodyBytes != 0)
+			if (bodyBytes < 0)
 			{
-				Log.Warning("R187237 GuildMatch GET_PARTY_ID_REQ raw=80 rejected invalidBodyBytes={0} user={1}", bodyBytes, GetUserNum(client));
-				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "80_PARTY_ID_REQ_REJECTED", 80, bodyBytes, "reason=malformed_request_body");
+				Log.Warning("R187237 raw 80 request rejected invalid frame user={0}", GetUserNum(client));
+				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "80_PARTY_ID_REQ_REJECTED", 80, bodyBytes, "reason=invalid_outer_frame");
 				return;
 			}
 
@@ -201,11 +202,11 @@ namespace AgentServer.Packet
 				? "account_not_in_room"
 				: room == null || room.RoomKindID != 79 || room.GuildMatchRoomID <= 0
 					? "current_room_not_valid_guildmatch_room"
-					: "ack_1991_int64_partyid_source_unverified";
-			Log.Warning("R187237 GuildMatch GET_PARTY_ID_REQ raw=80 observed but ACK withheld user={0} room={1} guildMatchRoom={2} reason={3}",
-				account != null ? account.UserNum : 0, roomId, room != null ? room.GuildMatchRoomID : 0, reason);
-			GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "80_PARTY_ID_ACK_WITHHELD", 80, bodyBytes,
-				"reason=" + reason + ";ackOpcode=1991;body=Int64_PartyID;server_value_source=unverified");
+					: "request_body_contract_and_ack_1991_partyid_source_unverified";
+			Log.Warning("R187237 raw 80 request observed bodyBytes={0}; ACK withheld user={1} room={2} guildMatchRoom={3} reason={4}",
+				bodyBytes, account != null ? account.UserNum : 0, roomId, room != null ? room.GuildMatchRoomID : 0, reason);
+			GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "80_PARTY_ID_REQ_OBSERVED_ACK_WITHHELD", 80, bodyBytes,
+				"requestBody=opaque;reason=" + reason + ";ackOpcode=1991;body=Int64_PartyID;server_value_source=unverified");
 		}
 
 		public static void Handle_Protocol(ClientConnection client, byte[] packet)
