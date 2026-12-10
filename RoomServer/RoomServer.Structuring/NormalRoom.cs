@@ -906,13 +906,14 @@ namespace RoomServer.Structuring
 			// public rooms to join. A paired room admits only its two recorded guilds.
 			if ((RoomKindID == 79 || RoomKindID == 81) && User.Attribute != 3)
 			{
-				bool roomGuildIdentityValid = GuildInfo != null && GuildInfo.guildNum > 0 &&
-					User.GuildNum > 0 && User.GuildInfo != null &&
+				bool roomGuildIdentityValid = GuildMatchRoomID > 0 && GuildInfo != null &&
+					GuildInfo.guildNum > 0 && User.GuildNum > 0 && User.GuildInfo != null &&
 					User.GuildInfo.guildNum == User.GuildNum;
 				bool guildAllowed = roomGuildIdentityValid &&
 					(RoomKindID == 79
 						? User.GuildNum == GuildInfo.guildNum
-						: RivalGuildNum > 0 && GuildInfo.guildNum != RivalGuildNum &&
+						: RivalGuildMatchRoomID > 0 && RivalGuildNum > 0 &&
+						  GuildInfo.guildNum != RivalGuildNum &&
 						  (User.GuildNum == GuildInfo.guildNum || User.GuildNum == RivalGuildNum));
 				if (!guildAllowed)
 				{
