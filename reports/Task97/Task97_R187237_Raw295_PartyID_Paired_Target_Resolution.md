@@ -34,9 +34,7 @@ RoomServer `GuildMatchHandle.Handle_ChooseGuildForMatch` provides the destinatio
 - The selected rival room is changed to RoomKind 81.
 - The selected rival room stores the caller/source room's `GuildMatchRoomID` in `RivalGuildMatchRoomID`.
 
-Therefore the target is discoverable by:
-- identifying the source waiting room from PartyID low DWORD and the logged-in account's GuildNum;
-- finding the unique RoomKind81 room whose `RivalGuildMatchRoomID` equals that source GuildMatchRoomID and whose RoomServerID matches the source.
+Therefore the target is discoverable by matching PartyID low DWORD to the target's `RivalGuildMatchRoomID` and matching the authenticated account's GuildNum to the target's `RivalGuildNum`. If the source waiting-room mirror still exists uniquely, its RoomServerID further constrains the target. If the source room has already been removed, the target must be unique across all mirrored RoomServers.
 
 This is a guarded server-side derivation from the actual pairing relationship; it does not infer a destination from Raw295 field 3 or the uninitialized field 2.
 
@@ -53,7 +51,7 @@ Updated RoomServer `RM_To_AG_CreateRoom_AddList_ACK` to include GuildMatch metad
 
 The existing reserved Int32 remains in place. Three new Int32 fields are appended after it.
 
-Updated AgentServer `RoomServerHandle.CreateRoom_AddList` and its `NormalRoom` mirror model to retain GuildNum and RivalGuildMatchRoomID. The parser reads the new fields when present.
+Updated AgentServer `RoomServerHandle.CreateRoom_AddList` and its `NormalRoom` mirror model to retain GuildNum, RivalGuildMatchRoomID, and RivalGuildNum. The parser reads the new fields when present.
 
 After a room is paired and changed to RoomKind81, RoomServer immediately sends a refreshed room-list mirror update to AgentServer.
 
