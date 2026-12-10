@@ -607,5 +607,13 @@ assert(roomServerRoom.includes('bool roomGuildIdentityValid = GuildMatchRoomID >
   roomServerRoom.includes('RivalGuildMatchRoomID > 0 && RivalGuildNum > 0'),
   'GuildMatch waiting/paired room admission requires the canonical reserved room identity and reciprocal source identity');
 
+const checkCanStartIndex = roomServerRoom.indexOf('public bool CheckCanStart(Account User, out int ErrorCode)');
+const pairedStartGateIndex = roomServerRoom.indexOf('if (RoomKindID == 81)', checkCanStartIndex);
+assert(checkCanStartIndex >= 0 && pairedStartGateIndex > checkCanStartIndex &&
+  roomServerRoom.includes('GuildMatchPartyMemberCount') &&
+  roomServerRoom.includes('ownerGuildPlayers != requiredGuildPartyMembers || rivalGuildPlayers != requiredGuildPartyMembers') &&
+  roomServerRoom.includes('GuildMatch start waiting for both full parties'),
+  'RoomKind81 cannot start until both distinct guild identities and both full configured GuildMatch parties are present');
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 GuildMatch Raw80 and Raw295 compatibility checks');
