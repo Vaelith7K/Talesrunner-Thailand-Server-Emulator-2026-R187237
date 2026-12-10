@@ -156,28 +156,18 @@ namespace AgentServer.Packet
 		// Raw 295 is password-bearing: record metadata only and never inspect/log its body.
 		public static void Handle_UnmappedStageRequest(ClientConnection client, byte[] packet, ushort rawOpcode)
 		{
+			if (rawOpcode != 920) return;
 			int bodyBytes = GetBodyLength(packet);
-			string eventName;
-			switch (rawOpcode)
-			{
-				case 920: eventName = "920_MY_PARTYINFO_REQ_REACHED"; break;
-				case 1459: eventName = "1459_SEARCHING_PARTY_START_REQ_REACHED"; break;
-				case 295: eventName = "295_ENTER_ROOM_GUILDMATCH_REQ_REACHED"; break;
-				default: return;
-			}
-
-			string withholdingReason = rawOpcode == 295 ? "body=redacted" : "reason=body_contract_unverified";
 			Log.Warning(
-				"R187237 GuildMatch request raw={0} bodyBytes={1}; dispatch withheld: {2}",
+				"R187237 GuildMatch request raw={0} bodyBytes={1}; dispatch withheld: reason=body_contract_unverified",
 				rawOpcode,
-				bodyBytes,
-				withholdingReason);
+				bodyBytes);
 			GuildMatchProtocolTrace.Event(
 				client != null ? client.ConnectionId : null,
-				eventName,
-				rawOpcode,
+				"920_MY_PARTYINFO_REQ_REACHED",
+				920,
 				bodyBytes,
-				rawOpcode == 295 ? "dispatch=withheld;body=redacted" : "dispatch=withheld;body=not_captured");
+				"dispatch=withheld;body=not_captured");
 		}
 
 		// R187237 Raw80 is the GuildMatch Lobby JoinBtn1 request (Int32 value 79).
