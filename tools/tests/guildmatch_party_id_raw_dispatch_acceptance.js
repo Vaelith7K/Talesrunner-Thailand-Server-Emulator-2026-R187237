@@ -615,5 +615,9 @@ assert(checkCanStartIndex >= 0 && pairedStartGateIndex > checkCanStartIndex &&
   roomServerRoom.includes('GuildMatch start waiting for both full parties'),
   'RoomKind81 cannot start until both distinct guild identities and both full configured GuildMatch parties are present');
 
+assert((roomServerRoom.match(/if \(RoomKindID == 81\)\s*\{\s*User\.IsGuildMatching = false;/g) || []).length >= 1 &&
+  roomServerRoom.includes('KickedPlayer.IsGuildMatching = false;'),
+  'IsGuildMatching remains true while the source guild leaves RoomKind79 for Raw295, but is cleared when a member leaves or is kicked from paired RoomKind81');
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 GuildMatch Raw80 and Raw295 compatibility checks');
