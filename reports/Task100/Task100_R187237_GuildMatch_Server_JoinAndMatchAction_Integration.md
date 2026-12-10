@@ -53,7 +53,7 @@ The inner request is forwarded unchanged only after those checks pass. This prev
 
 ### 5. RoomServer route and disconnect safety
 
-- AgentServer now watches each connected RoomServer actor. On actor termination it removes the dead RoomServer route and purges all room mirrors belonging to that RoomServer.
+- AgentServer stores RoomServer routes in a `ConcurrentDictionary`, watches each connected RoomServer actor, and unwatches a replaced actor. On actor termination it removes the dead route and purges all room mirrors belonging to that RoomServer.
 - Raw80 now withholds ACK1991 when no RoomServer actor is connected.
 - Raw1469 verifies the caller's exact RoomServer actor still exists before forwarding the selected PartyID.
 - Packed inner 1266 verifies the same route before forwarding the current PartyID.
