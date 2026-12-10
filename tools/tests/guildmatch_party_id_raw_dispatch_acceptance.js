@@ -32,6 +32,7 @@ const partyIdLowDwordConsumerReport = read('reports/Task86/Task86_R187237_PartyI
 const raw295PartyIdReport = read('reports/Task87/Task87_R187237_Raw295_EnterRoom_PartyID_Trailing_Field_and_Server_Consumption.md');
 const raw295LifecycleReport = read('reports/Task88/Task88_R187237_Raw295_Room_Entry_State_and_Response_Chain_Audit.md');
 const raw295BoundsReport = read('reports/Task89/Task89_R187237_Raw295_Minimum_Frame_and_Password_Bounds.md');
+const raw295Field2AuditReport = read('reports/Task92/Task92_R187237_Raw295_Second_Int32_Provenance_Reaudit.md');
 const raw295TxReport = read('reports/Task90/Task90_R187237_Raw295_Room_Entry_Response_TX_Mapping_Audit.md');
 const roomEnterOkPacket = read('RoomServer/RoomServer.Packet.Send/GameRoom_EnterRoomOK.cs');
 const roomEnterErrorPacket = read('RoomServer/RoomServer.Packet.Send/GameRoom_EnterRoomError.cs');
