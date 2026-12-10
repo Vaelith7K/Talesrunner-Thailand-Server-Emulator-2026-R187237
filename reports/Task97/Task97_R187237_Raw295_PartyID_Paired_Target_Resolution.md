@@ -67,8 +67,8 @@ Updated `AgentServer.GameRoomHandle.Handle_EnterRoomForGuild`:
 - Keeps field 3 diagnostic-only.
 - Validates PartyID high DWORD == 1 and nonzero low DWORD.
 - Uses the source RoomKind79 mirror when it is still present, matching PartyID low DWORD and the account's GuildNum.
-- Resolves the target from RoomKind81 + RivalGuildMatchRoomID + RivalGuildNum. The target must match the account's GuildNum as the rival/source guild and have a different target GuildNum.
-- If the source mirror still exists, the target must be on the same RoomServer. If the source room has already been removed after its last member leaves, the target must be unique across all mirrored RoomServers; ambiguous candidates fail closed.
+- Resolves the target from RoomKind81 + RivalGuildMatchRoomID + RivalGuildNum. The target must match the account's GuildNum as RivalGuildNum and have a different target GuildNum.
+- If the source mirror still exists, the target must be on the same RoomServer. The source mirror is optional because RoomServer's generic EnterRoomCheck rejects users who are still in a room, and LeaveRoom removes the source room when its final member leaves. When the source mirror is gone, the target must be unique across all mirrored RoomServers and its RivalGuildNum must match the account; ambiguous candidates fail closed.
 - Routes the standard `RM_PlayerEnterRoom` to the resolved RoomKind81 target, not the untrusted field-2 lookup.
 - Fails closed with the existing room-entry error if the source or target is missing or ambiguous.
 
