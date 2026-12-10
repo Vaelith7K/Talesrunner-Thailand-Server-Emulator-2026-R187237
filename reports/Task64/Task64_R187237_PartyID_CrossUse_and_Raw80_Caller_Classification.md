@@ -141,3 +141,44 @@ The next proof target is a direct Client-side dataflow between manager `+0x9450`
 ## Validation
 
 Static disassembly of the uploaded R187237 Client and inspection of the current Server branch only. No live Client test, C# build, Node test execution, or successful GitHub Actions run is claimed.
+
+
+---
+
+## Addendum — Task70 cross-packet storage proof (2026-12-10)
+
+A fresh disassembly of the uploaded `trgame_unpacked.exe` proves a direct shared-state link that was missed in the earlier pass. This supersedes any earlier statement in this report that no assignment or shared storage relationship was found between ACK 1991 and MyPartyInfo.
+
+### MyPartyInfo parser writes the same Network Manager field
+
+Parser VA `0x140723F50`:
+
+- Reads the one-byte success flag.
+- On success, calls body reader `0x14074D1B0` with the party-info structure at `[rbp-0x79]`.
+- The body reader's qword field at structure offset `+0x30` is located at `[rbp-0x49]`.
+- Instruction `0x140723FAC` loads that qword.
+- Instruction `0x140723FB0` stores it to Network Manager `+0x9450`.
+- It then invokes event-handler vtable slot `+0x1CA8`, the MyPartyInfo callback.
+
+### ACK 1991 parser writes the same field
+
+Parser VA `0x1407240B0` copies exactly 8 bytes from the ACK body into the same Network Manager `+0x9450` field, then dispatches vtable slot `+0x1CB8` to the GetPartyID success callback.
+
+### Corrected conclusion
+
+The two packet paths do not merely have similar 64-bit values:
+
+- MyPartyInfo structure `+0x30` -> Network Manager `+0x9450`.
+- ACK 1991 body Int64 -> Network Manager `+0x9450`.
+
+They directly converge on the same Client state slot. The MyPartyInfo qword is also used as a 64-bit key in the GuildMatch party-info tree. The Client therefore treats both packet paths as writers to the same current PartyID state location.
+
+This is strong evidence that the MyPartyInfo qword is the current PartyID representation expected by the Client. It does not prove that every MyPartyInfo update and every ACK 1991 response must be numerically identical in every lifecycle state; that requires observing the protocol transition. But it removes the earlier basis for treating the two fields as separate namespaces.
+
+### Server-side consequence
+
+The current MyPartyInfo serializer's qword composition `((ulong)1 << 32) | (uint)room.GuildMatchRoomID` is now a concrete candidate for the Client's current PartyID state, not merely an unrelated map key. It is still necessary to verify that the R187237 server's intended GetPartyID ACK should return this exact value and that the GuildMatch raw-80 request has been identified. Do not enable ACK 1991 solely on the basis of this shared-field proof.
+
+### Validation
+
+Static disassembly of the exact uploaded binary. No live Client test or server build is claimed.
