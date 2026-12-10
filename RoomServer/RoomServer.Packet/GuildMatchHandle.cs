@@ -136,11 +136,11 @@ namespace RoomServer.Packet
 							ServerSettingHolder.ServerSettings.GuildMatchPartyMemberCount);
 						return;
 					}
-					foreach (Account item in room.PlayerList())
+					foreach (Account item in room.PlayerList().Where((Account player) => player.Attribute != 3))
 					{
 						item.IsGuildMatching = true;
 					}
-					foreach (Account item2 in roomForGuild.PlayerList())
+					foreach (Account item2 in roomForGuild.PlayerList().Where((Account player) => player.Attribute != 3))
 					{
 						item2.IsGuildMatching = true;
 					}
