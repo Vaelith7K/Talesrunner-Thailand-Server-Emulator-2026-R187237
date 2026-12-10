@@ -465,3 +465,14 @@ A non-GM account that leaves RoomKind81 has its participation marker cleared. If
 The RoomKind79 NormalRoom constructor initializes MaxPlayersCount, SlotCount, and PosList from the RoomKindInfo.MaxUser loaded through usp_getRoomKindID. Pair acceptance changes RoomKindID to 81 in-place and does not reload RoomKind81's MaxUser or expand the slot list.
 
 Because the paired start gate now requires GuildMatchPartyMemberCount members from each guild, the host room must have capacity for at least 2 × GuildMatchPartyMemberCount players and at least GuildMatchPartyMemberCount free slots when the rival party enters. The source tree does not contain the live RoomKind79/81 database rows or the usp_getRoomKindID body, so the actual MaxUser/SlotCount values cannot be confirmed here. No speculative slot expansion was added; the consolidated database/config check must verify the RoomKind79-created room already has enough slots for both full parties. If not, the pairing transition needs an evidence-backed capacity conversion using the RoomKind81 configuration.
+
+
+## 35. Pair acceptance validates target room capacity before changing state
+
+Section 34 identified that the target room's MaxPlayersCount/SlotCount are inherited from the RoomKind79 instance. Pair acceptance now fails closed before setting RoomKindID=81 unless:
+- MaxPlayersCount is at least 2 × GuildMatchPartyMemberCount; and
+- SlotCount has at least GuildMatchPartyMemberCount free positions for the rival party.
+
+This prevents the server from publishing a paired RoomKind81 state that cannot admit the full opposing party. The check uses the existing room capacity fields and existing server setting; it does not resize slots or alter the room's map/mode. A capacity failure is logged and leaves both waiting rooms unchanged. Added a source assertion for the precondition.
+
+The live RoomKind79 MaxUser value must still be confirmed: if it is below the required paired population, the server will now reject pairing rather than enter a dead-end state. In that case the correct follow-up is to inspect and use the actual RoomKind81 database configuration, not to guess a slot count.
