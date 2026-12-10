@@ -43,7 +43,12 @@ jobs:
         run: node tools/tests/guildmatch_my_partyinfo_dual_opcode_acceptance.js
       - name: Validate independent GuildMatch waiting-room creation
         run: node tools/tests/guildmatch_independent_room_creation_acceptance.js
-\n      - name: Validate GuildMatch ActionNotify conditional body\n        run: node tools/tests/guildmatch_action_notify_conditional_body_acceptance.js\n
+
+      - name: Validate GuildMatch ActionNotify conditional body
+        run: node tools/tests/guildmatch_action_notify_conditional_body_acceptance.js
+      - name: Validate GuildMatch Match Action request 1469 body gate
+        run: node tools/tests/guildmatch_match_action_request_body_acceptance.js
+
       - name: Build RoomServer
         run: msbuild RoomServer\RoomServer.csproj /t:Build /p:Configuration=Release /p:Platform=AnyCPU /m /verbosity:minimal
 
