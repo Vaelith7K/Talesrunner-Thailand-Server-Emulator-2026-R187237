@@ -47,7 +47,7 @@ The GuildJoinGuide caller at `0x14102BD4E` supplies:
 - `R8D = 81`
 - `R9B = 1`
 
-This proves only that 79 is the request value and 81 is the condition key in this call path. It does not prove that 79 or 81 is a RoomKind ID.
+This proves only that 79 is the request value and 81 is the condition key in this call path. In other words, **79 is the four-byte Raw80 body value; 81 is a condition-table lookup key**. It does not prove that 79 or 81 is a RoomKind ID.
 
 ## 2. Exact standalone Raw80 body
 
