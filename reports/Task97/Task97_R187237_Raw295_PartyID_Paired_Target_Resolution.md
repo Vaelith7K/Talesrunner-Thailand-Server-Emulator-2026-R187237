@@ -82,7 +82,7 @@ The Agent now normalizes `"4321"` to empty only when:
 - the resolved target is RoomKind81; and
 - the target's stored password is empty.
 
-All other password values and all other room kinds retain their existing behavior. A nonempty target password is not bypassed.
+All other password values and all other room kinds retain their existing behavior. A nonempty target password is not bypassed: the original value is forwarded to RoomServer so its normal password check and error response remain authoritative. The computed password-mismatch flag is diagnostic only.
 
 ## Safety properties
 
