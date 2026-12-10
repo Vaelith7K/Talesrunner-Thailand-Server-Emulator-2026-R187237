@@ -407,7 +407,7 @@ assert(guildPartyInfoPacket.includes('RoomOpcodes.eRoom_GUILDMATCH_MY_PARTYINFO_
 assert(raw295SentinelReport.includes('r14d = -1') &&
   raw295SentinelReport.includes('cmp dword ptr [rbp - 0x50], r14d') &&
   raw295SentinelReport.includes('same non--1 sentinel requirement') &&
-  agentGameRoomHandle.includes('Task92: In the Raw295 Client branch') &&
+  agentGameRoomHandle.includes('Task92/93: The Client\'s second Int32') &&
   agentGameRoomHandle.includes('Do not treat this value as a Client-proven room-session ID'),
   'Task93 records the Raw295 field-2 non--1 sentinel gate and preserves its unresolved semantic source');
 
