@@ -189,7 +189,7 @@ namespace RoomServer.Packet
 			int partySize = ServerSettingHolder.ServerSettings.GuildMatchPartyMemberCount;
 			return partySize > 0 &&
 				room.MaxPlayersCount >= partySize * 2 &&
-				room.SlotCount >= partySize;
+				room.SlotCount - room.PlayerCount() >= partySize;
 		}
 
 		private static bool IsWaitingRoomMember(Account user, NormalRoom room)
