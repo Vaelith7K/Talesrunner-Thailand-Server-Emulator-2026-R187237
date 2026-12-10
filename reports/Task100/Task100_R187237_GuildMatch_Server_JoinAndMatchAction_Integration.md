@@ -270,3 +270,22 @@ Cross-checked Task34's recorded RoomKind79 creation contract after the RoomKind8
 - No automatic IsTeamPlay mutation was introduced. Changing the waiting-room setting or pairing transition without R187237 client evidence could alter the Client's GuildMatch room UI or result parser.
 
 This correction narrows the claim in sections 15–16: guild-identity admission and spectator-safe guild result selection are active safeguards; guild-to-Team mapping is a defensive compatibility path only for configurations that actually use IsTeamPlay=2. Confirm the live RoomKind81 IsTeamPlay value during the consolidated validation.
+
+
+## 18. Room-inner register/cancel safety and return-to-prepare route audit
+
+Reviewed the actual RoomServer AgentServer actor dispatch and the GuildMatch room-inner handlers:
+
+- The active inbound room-inner dispatch routes OTHER_PARTYINFO, REGIST_MATCH, UNREGIST_MATCH, and MATCH_ACTION to RoomServerHandle.
+- REGIST_MATCH previously dereferenced Rooms.GetRoom(User.CurrentRoomId) without checking that the room existed or that the sender was still a member of a RoomKind79 waiting room. UNREGIST_MATCH had the same null dereference and room-kind omission.
+- Both handlers now fail closed unless the sender's current room exists, is RoomKind79, and contains that account. They log a bounded diagnostic and do not mutate search state for stale/non-waiting senders. Existing readiness-count and notification semantics remain unchanged.
+- Extended the GuildMatch source acceptance script with checks for the register/cancel guards.
+
+### Return-to-prepare remains an explicit unknown
+
+- RoomServerHandle.Handle_BackPrepareGuildMatch exists but is empty.
+- GameRoom_BackPrepareGuildMatch is an outbound serializer for the room-kind-change notification; the active room-inner dispatch inspected here does not route an inbound GuildMatch request to the empty handler.
+- No evidence in the current source proves that a completed RoomKind81 match is supposed to revert to RoomKind79 in-place. The current implementation leaves the paired room as RoomKind81 after GameEndReset; players can leave and a fresh RoomKind79 waiting room can be created through the established flow.
+- No speculative reset to RoomKind79 was added because doing so would need to restore/replace GuildMatchRoomID, clear reciprocal identity, reinitialize Team/party metadata, update AgentServer mirrors, and match the Client's post-result UI state. Those transitions are not evidenced by the current request traces.
+
+No Build, executable acceptance run, or live Client test was performed.
