@@ -44,6 +44,11 @@ namespace AgentServer
 				Form1.UpdateLableStatic(ServerStatus.MyAgentID);
 				ServerStatus.RoomServerConnected = true;
 				RMID = rsp.ConnectedRoomID;
+				if (RoomServerList.TryGetValue(rsp.ConnectedRoomID, out var previousRoomServer) &&
+					!previousRoomServer.Equals(base.Sender))
+				{
+					Context.Unwatch(previousRoomServer);
+				}
 				Context.Watch(base.Sender);
 				RoomServerList[rsp.ConnectedRoomID] = base.Sender;
 				if (ServerSettingHolder.ServerSettings.useThankOfferingSystem)
