@@ -472,7 +472,9 @@ assert(raw295IdentityCorrelationReport.includes('Client callback `0x141562410`')
   agentGameRoomHandle.includes('sourceCandidates.Count == 1') &&
   agentGameRoomHandle.includes('currentAccount.LastGuildMatchRoomServerID > 0') &&
   agentGameRoomHandle.includes('targetCandidates.Count == 1') &&
-  agentGameRoomHandle.includes('sourceRoom.GuildMatchRoomID') &&
+  agentGameRoomHandle.includes('candidate.GuildMatchRoomID == sourceGuildMatchRoomId') &&
+  agentGameRoomHandle.includes('sourceCandidates.Count <= 1') &&
+  agentGameRoomHandle.includes('accountSourceIdentityMatches') &&
   agentGameRoomHandle.includes('targetRoom.RoomServerID == currentAccount.LastGuildMatchRoomServerID') &&
   agentGameRoomHandle.includes('targetRoom.RivalGuildMatchRoomID') &&
   agentGameRoomHandle.includes('targetPasswordPlaceholderNormalized') &&
