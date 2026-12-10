@@ -111,7 +111,7 @@ Keep current fail-closed behavior until status semantics and server state transi
 
 - Raw 1469 body is known to be Int16 + Int64 for this Client helper.
 - Status 3 is explicitly labelled Cancel PartyID in a caller.
-- Status 0, 1, and 2 still lack definitive business semantics.
+- Status 0 remains unresolved; Status 1 is the Accept dialog Yes-path action and Status 2 is used on its No-path plus collection paths, without a universal status meaning.
 - Manager-held PartyID and caller-supplied PartyID must remain distinct fields in the protocol model.
 - Do not use MyPartyInfo composite qword or GuildMatchRoomID as a substitute for ACK1991 PartyID.
 - Do not enable Raw 1469 or emit ACK 1991 from this evidence alone.
