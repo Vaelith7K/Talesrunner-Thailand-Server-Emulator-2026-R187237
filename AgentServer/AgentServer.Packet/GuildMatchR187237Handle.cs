@@ -209,8 +209,9 @@ namespace AgentServer.Packet
 			// RoomServer room IDs are signed Int32 values and may be negative; only 0 means no room.
 			NormalRoom room = roomId != 0 ? Rooms.GetRoom(roomId) : null;
 			// Task77: at least one direct sender is the Lobby_GuildJoinGuide UI path.
-			// A request can therefore arrive before this account has entered a RoomServer room.
-			// Room state is context-only diagnostics; it is not a Raw80 validity/ACK precondition.
+			// Room creation and the UserEnterRoomOK mirror update are asynchronous; Raw80 may
+			// arrive while GuildMatchWaitingRoomCreatePending is true and InGame is still false.
+			// Room state is context-only diagnostics, not a Raw80 validity/ACK precondition.
 			int roomKind = room != null ? room.RoomKindID : 0;
 			int roomServerId = room != null ? room.RoomServerID : 0;
 			int guildMatchRoomId = room != null ? room.GuildMatchRoomID : 0;
