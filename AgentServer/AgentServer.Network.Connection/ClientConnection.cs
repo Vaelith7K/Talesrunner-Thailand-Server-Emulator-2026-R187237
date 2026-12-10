@@ -145,27 +145,29 @@ namespace AgentServer.Network.Connections
 				clientConnection.CurrentAccount.InGame = true;
 				clientConnection.CurrentAccount.RoomPos = rsp.Pos;
 				clientConnection.CurrentAccount.RoomServerID = rsp.RoomServerID;
-				// A new room entry invalidates any previously remembered GuildMatch source.
-				// The matching RoomKind79 mirror below (or its later mirror update) rebinds it.
-				clientConnection.CurrentAccount.LastGuildMatchRoomId = 0;
-				clientConnection.CurrentAccount.LastGuildMatchRoomServerID = 0;
-				var roomMirror = Rooms.GetRoom(rsp.RoomID);
-				clientConnection.CurrentAccount.CurrentGuildMatchRoomId =
-					roomMirror != null && roomMirror.RoomServerID == rsp.RoomServerID && roomMirror.RoomKindID == 79
-						? roomMirror.GuildMatchRoomID
-						: 0;
-				if (roomMirror != null && roomMirror.RoomServerID == rsp.RoomServerID)
-				{
-					clientConnection.CurrentAccount.LastGuildMatchRoomId = roomMirror.RoomKindID == 79 ? roomMirror.GuildMatchRoomID : 0;
-					clientConnection.CurrentAccount.LastGuildMatchRoomServerID = roomMirror.RoomKindID == 79 ? rsp.RoomServerID : 0;
-				}
-				// RoomServer has consumed the reservation before it emits UserEnterRoomOK.
+				int pendingGuildMatchRoomID;
+				bool guildMatchCreatePending;
+				// Capture the pre-room reservation before clearing it. UserEnterRoomOK and
+				// the RoomKind79 mirror arrive through different actor paths, so the mirror
+				// may not yet exist when this callback runs.
 				lock (clientConnection.CurrentAccount.GuildMatchWaitingRoomLock)
 				{
+					pendingGuildMatchRoomID = clientConnection.CurrentAccount.PendingGuildMatchRoomID;
+					guildMatchCreatePending = clientConnection.CurrentAccount.GuildMatchWaitingRoomCreatePending;
 					clientConnection.CurrentAccount.GuildMatchWaitingRoomCreatePending = false;
 					clientConnection.CurrentAccount.PendingGuildMatchRoomID = 0;
 					clientConnection.CurrentAccount.GuildMatchLobbyHandshakeReady = false;
 				}
+				var roomMirror = Rooms.GetRoom(rsp.RoomID);
+				bool roomMirrorIsGuildMatch = roomMirror != null &&
+					roomMirror.RoomServerID == rsp.RoomServerID && roomMirror.RoomKindID == 79;
+				int enteredGuildMatchRoomID = roomMirrorIsGuildMatch
+					? roomMirror.GuildMatchRoomID
+					: (roomMirror == null && guildMatchCreatePending ? pendingGuildMatchRoomID : 0);
+				clientConnection.CurrentAccount.CurrentGuildMatchRoomId = enteredGuildMatchRoomID;
+				clientConnection.CurrentAccount.LastGuildMatchRoomId = enteredGuildMatchRoomID;
+				clientConnection.CurrentAccount.LastGuildMatchRoomServerID =
+					enteredGuildMatchRoomID > 0 ? rsp.RoomServerID : 0;
 			});
 			Receive<UserLeaveRoomOK>(delegate
 			{
