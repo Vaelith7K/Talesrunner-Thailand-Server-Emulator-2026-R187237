@@ -173,6 +173,8 @@ assert(roomCreateRaceReport.includes('separate actor path') &&
   roomCreateRaceReport.includes('pending flag now clears on successful entry and leave') &&
   (connection.match(/GuildMatchWaitingRoomCreatePending = false/g) || []).length === 2 &&
   handler.includes('bool waitingRoomPending = account != null && account.GuildMatchWaitingRoomCreatePending;') &&
+  handler.includes('int accountGuildMatchRoomId = account != null ? account.CurrentGuildMatchRoomId : 0;') &&
+  handler.includes('accountGuildMatchRoom={9}') &&
   handler.includes('waitingRoomPending={4}'),
   'Task80 records the asynchronous RoomServer creation race, pending-state reset on both transitions, and Raw80 pending diagnostics');
 assert(connection.includes('var roomMirror = Rooms.GetRoom(rsp.RoomID);') &&
