@@ -528,3 +528,8 @@ No Build or executable acceptance test was run. The GitHub Actions workflow is n
 ## 40. Pair transition participation markers exclude staff spectators
 
 The status-1 pair transition now sets IsGuildMatching=true only for non-GM accounts in the source and target waiting rooms. Attribute==3 staff/spectators are not guild participants and are already excluded from per-guild party counts, match start counts, and guild result selection. This keeps the participation marker consistent with those existing exclusions. Added a source assertion for both room-side marker loops.
+
+
+## 41. Successful pairing stops search state on both rooms
+
+Status-1 pairing now clears IsSearchGuildMatch and RandomSearchTime on both the target room being converted to RoomKind81 and the caller/source waiting room. Previously only the target side was reset. The source room also receives the cancel notification and may temporarily remain alive while its members move through Raw295, so retaining its search flag could allow stale retry-pick requests or leave an empty search state behind. Both search states are now stopped before the paired RoomKind81 state is published. Added source assertions for both sides.
