@@ -627,7 +627,7 @@ assert(roomGuildMatchHandle.includes('private static bool CanHostPairedGuildMatc
   roomGuildMatchHandle.includes('RoomHolder.RoomKindInfos.TryGetValue(81, out var pairedRoomKindInfo)') &&
   roomGuildMatchHandle.includes('pairedRoomKindInfo.GameMode != room.GameMode') &&
   roomGuildMatchHandle.includes('room.MaxPlayersCount >= partySize * 2') &&
-  roomGuildMatchHandle.includes('room.SlotCount >= partySize') &&
+  roomGuildMatchHandle.includes('room.SlotCount - room.PlayerCount() >= partySize') &&
   roomGuildMatchHandle.includes('if (!CanHostPairedGuildMatch(roomForGuild))'),
   'status-1 pairing is rejected unless the target RoomKind79 instance has capacity for the full rival party and total paired-room population');
 
