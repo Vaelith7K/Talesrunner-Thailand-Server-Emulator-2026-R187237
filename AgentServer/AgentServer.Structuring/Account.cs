@@ -225,7 +225,7 @@ namespace AgentServer.Structuring
 
 		public int CurrentRoomId { get; set; }
 
-		/// <summary>Guards an in-flight automatic Guild Match waiting-room create request until room entry or leave resolves.</summary>
+		/// <summary>Guards an in-flight Client-originated GuildMatch RoomKind79 MAKE_ROOM request until room entry, failure, or leave resolves.</summary>
 		public readonly object GuildMatchWaitingRoomLock = new object();
 		public bool GuildMatchWaitingRoomCreatePending { get; set; }
 
