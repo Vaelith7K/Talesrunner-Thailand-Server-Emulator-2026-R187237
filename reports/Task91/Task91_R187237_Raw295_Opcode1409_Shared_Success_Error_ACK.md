@@ -10,7 +10,7 @@ Revisit Task90's classification of logical opcode 91 / R187237 raw wire 1409 usi
 2. Task90's description of logical 91 / raw 1409 as an **error-only response** was incorrect.
 3. Logical opcode 91 is shared by two distinct serializers:
    - Successful room information: `GameRoom_SendRoomInfo` writes `eServer_ENTER_ROOM_ACK`, then a multi-field body beginning with Int32 0 and the room's RoomKindID.
-   - Entry error: `GameRoom_EnterRoomError` writes the same opcode, then only the one-byte value 67. Its constructor's error ID and room-kind arguments are currently unused.
+   - Entry error: `GameRoom_EnterRoomError` writes the same opcode, then the four-byte Int32 value 67. Its constructor's error ID and room-kind arguments are currently unused.
 4. The successful `NormalRoom.EnterRoom` path queues `GameRoom_EnterRoomOK` (logical 1968) and then `GameRoom_SendRoomInfo` (logical 91). Therefore a successful room entry is expected to emit raw 1567 followed by raw 1409, before later room/player state packets.
 5. The user's December 9 capture records exactly that outbound pair: raw 1567/logical 1968 with a 2-byte frame and empty body, followed by raw 1409/logical 91 with a 65-byte frame and 62-byte body. The long 1409 body is consistent with `GameRoom_SendRoomInfo`, not the one-byte `GameRoom_EnterRoomError` body.
 6. No production serializer or TX mapping change is required. Keep the one logical-to-raw TX boundary and distinguish the two logical-91 body variants by their packet body/context.
@@ -57,7 +57,7 @@ The user's December 9 `guildmatch_r187237_trace.tsv` excerpts contain successful
 | S->C | 1567 | 1968 | 2 | 0 |
 | S->C | 1409 | 91 | 65 | 62 |
 
-This is the exact wire mapping expected from the configured TX resolver. The 1409 packet's 62-byte body is materially different from the one-byte body emitted by `GameRoom_EnterRoomError`, and matches the successful `GameRoom_SendRoomInfo` path.
+This is the exact wire mapping expected from the configured TX resolver. The 1409 packet's 62-byte body is materially different from the four-byte Int32 body emitted by `GameRoom_EnterRoomError`, and matches the successful `GameRoom_SendRoomInfo` path.
 
 This capture proves the Server emitted the expected raw outer opcodes and the long room-info body. It does **not** prove that the Client's receive callback fully accepted every field or that the room UI reached a playable state.
 
