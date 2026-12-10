@@ -129,3 +129,17 @@ The UserEnterRoomOK callback now captures the pending reservation before clearin
 4. Then run one consolidated AgentServer + RoomServer build, fix all compile issues together, run the acceptance suite, and only then begin live Client testing.
 
 No successful build or runtime behavior is claimed by this report.
+
+## 10. Final source-only integration review
+
+A follow-up review of the current branch confirmed:
+
+- The updated `RM_SendPlayerInfo` constructor has exactly two in-repository call sites in `AgentServer/AgentServer.Packet/GameRoomHandle.cs`: the normal room-create path passes the captured reservation, and quick-join passes zero. RoomKind79 is rejected by the serializer if no positive reservation is supplied.
+- `RoomServerList` consumers use concurrent-dictionary-compatible operations (`Count`, `Values`, `TryGetValue`, `ContainsKey`, and the indexer); no remaining `.Add` or `.Remove` call sites were found in the reviewed route-management code.
+- RoomServer's RoomKind79 internal parser consumes the reservation only after the fixed room fields and requires exactly five bytes to remain (Int32 reservation + final sequence byte). The matching serializer appends those fields in that order.
+- The RoomServer pair-accept lock covers account lookup, both-room validation, the RoomKind79→81 transition, rival identity assignment, and all corresponding notifications. This prevents two concurrent status-1 requests from both claiming the same waiting room.
+- The legacy RoomServer behavior is intentionally unchanged for statuses other than 1: it emits the existing `InvitingForGuildMatch` notifications. The Client-side business meaning of statuses 0/2/3 still needs a live capture/state-transition check; changing it now would be speculative.
+- AgentServer's `ServerStatus.MyAgentID` is a process-wide value, matching the current one-RoomServer-per-AgentServer topology assumed by the existing server architecture. The AgentID-partitioned allocator is collision-safe for multiple AgentServer processes connected to the same RoomServer, but a deployment where one AgentServer simultaneously connects to multiple RoomServers would require a per-RoomServer allocator namespace rather than this global value.
+- The RoomServer create request is a one-way actor message. The current code can detect a synchronous serialization/forward exception, but cannot distinguish a lost request or lost response after `Tell` returns. No timeout/retry is added without a correlated ACK protocol, because a blind retry could create a duplicate room.
+
+No source changes were needed from this review. These are integration constraints to carry into the consolidated build and live test, not claims of runtime verification.
