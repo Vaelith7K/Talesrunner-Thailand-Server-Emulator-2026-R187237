@@ -158,7 +158,7 @@ namespace AgentServer.Packet
 				requestValue, bodyBytes, account != null ? account.UserNum : 0, inGame, waitingRoomPending, roomId, roomServerId, roomKind, guildMatchRoomId, accountGuildMatchRoomId, myPartyInfoRoomIdCandidate);
 			GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "80_PARTY_ID_REQ_OBSERVED_ACK_WITHHELD", 80, bodyBytes,
 				"requestValue=" + requestValue + ";inGame=" + inGame + ";waitingRoomPending=" + waitingRoomPending + ";roomServer=" + roomServerId + ";roomKind=" + roomKind + ";guildMatchRoom=" + guildMatchRoomId + ";accountGuildMatchRoom=" + accountGuildMatchRoomId + ";myPartyInfoRoomIdCandidate=" + myPartyInfoRoomIdCandidate +
-				";reason=request_binding_unverified;ackOpcode=1991;body=Int64_PartyID;server_value_source=my_partyinfo_room_candidate;request_binding=unverified");
+				";reason=request_binding_unverified;ackOpcode=1991;body=Int64_PartyID;ack1991_source=unresolved;my_partyinfo_room_candidate_only=true;request_binding=unverified");
 		}
 
 		public static void Handle_Protocol(ClientConnection client, byte[] packet)
