@@ -152,6 +152,7 @@ namespace AgentServer.Packet
 			bool protocolModeValid = account != null && (account.GuildMatchType == 4 || account.GuildMatchType == 9);
 			bool lobbyHandshakeReady = account != null && account.GuildMatchLobbyHandshakeReady;
 			int reservedGuildMatchRoomId = account != null ? account.PendingGuildMatchRoomID : 0;
+			bool reservationAlreadyExists = reservedGuildMatchRoomId > 0;
 
 			if (requestValue != 79 || !guildIdentityValid || !protocolModeValid ||
 				(reservedGuildMatchRoomId <= 0 && !lobbyHandshakeReady))
@@ -192,7 +193,7 @@ namespace AgentServer.Packet
 			ulong partyId = (1UL << 32) | (uint)reservedGuildMatchRoomId;
 			Log.Information("R187237 raw 80 JoinBtn1 accepted requestValue={0} user={1} guild={2} partyId={3} reservation={4} duplicateReuse={5}",
 				requestValue, account.UserNum, account.GuildNum, partyId, reservedGuildMatchRoomId,
-				reservedGuildMatchRoomId > 0 && !lobbyHandshakeReady);
+				reservationAlreadyExists);
 			GameRoomHandle.Handle_JoinGuildMatch(client, reservedGuildMatchRoomId, last);
 			GuildMatchProtocolTrace.Event(client.ConnectionId, "80_PARTY_ID_ACK_SEND_INVOKED", 80, bodyBytes,
 				"requestValue=79;ackLogicalOpcode=706;ackWireOpcode=1991;ackBodyBytes=8;partyId=" + partyId +
