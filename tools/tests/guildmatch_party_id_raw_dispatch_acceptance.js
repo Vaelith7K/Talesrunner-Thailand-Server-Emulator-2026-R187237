@@ -33,6 +33,7 @@ const raw295PartyIdReport = read('reports/Task87/Task87_R187237_Raw295_EnterRoom
 const raw295LifecycleReport = read('reports/Task88/Task88_R187237_Raw295_Room_Entry_State_and_Response_Chain_Audit.md');
 const raw295BoundsReport = read('reports/Task89/Task89_R187237_Raw295_Minimum_Frame_and_Password_Bounds.md');
 const raw295Field2AuditReport = read('reports/Task92/Task92_R187237_Raw295_Second_Int32_Provenance_Reaudit.md');
+const raw295SentinelReport = read('reports/Task93/Task93_R187237_Raw295_Field2_Sentinel_and_Stack_Lifetime.md');
 const raw295TxReport = read('reports/Task90/Task90_R187237_Raw295_Room_Entry_Response_TX_Mapping_Audit.md');
 const roomEnterOkPacket = read('RoomServer/RoomServer.Packet.Send/GameRoom_EnterRoomOK.cs');
 const roomEnterErrorPacket = read('RoomServer/RoomServer.Packet.Send/GameRoom_EnterRoomError.cs');
@@ -397,6 +398,13 @@ assert(guildPartyInfoPacket.includes('RoomOpcodes.eRoom_GUILDMATCH_MY_PARTYINFO_
   guildPartyInfoPacket.includes('R187237GuildMatchPartyInfoBodySerializer.WriteBody(ns, room);') &&
   guildPartyInfoBody.includes('internal static class R187237GuildMatchPartyInfoBodySerializer'),
   'GuildMatch inner opcode 669 keeps its namespace and emits the complete conditional party-info body');
+
+assert(raw295SentinelReport.includes('r14d = -1') &&
+  raw295SentinelReport.includes('cmp dword ptr [rbp - 0x50], r14d') &&
+  raw295SentinelReport.includes('same non--1 sentinel requirement') &&
+  agentGameRoomHandle.includes('Task92: In the Raw295 Client branch') &&
+  agentGameRoomHandle.includes('Do not treat this value as a Client-proven room-session ID'),
+  'Task93 records the Raw295 field-2 non--1 sentinel gate and preserves its unresolved semantic source');
 
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 GuildMatch raw 80 fail-closed checks');
