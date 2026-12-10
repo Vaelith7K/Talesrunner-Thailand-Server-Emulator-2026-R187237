@@ -198,3 +198,16 @@ This means the server does not explicitly bind a joining account's Team to Guild
 The generic start path is structurally functional, but code does not guarantee that both guilds have entered or that teams are guild-homogeneous before the room master starts. This may be intentional if the Client/DB configuration enforces the required roster, but that constraint is not visible in this repository's source. It is a concrete item for the consolidated live test rather than a reason to invent new server rules.
 
 No source change was made in this pass. Build, executable acceptance, and live Client tests remain intentionally deferred.
+
+
+## 14. Follow-up source review: paired-guild metadata delivery to both sides
+
+Checked the three packet emitters used immediately after status-1 pairing:
+
+- The source waiting room (the room that remains RoomKind79) receives its own inner GuildMatch party-info ACK (669) and an outer Match Action notification containing the target rival's guild/room identity.
+- The target room (changed to RoomKind81) receives the reciprocal outer Match Action notification containing the source guild/room identity, followed by the outer MyPartyInfo ACK (1233) carrying its own party information.
+- These notifications are broadcast to all members already present in each room before either side enters the paired-room transition. The Raw295 path is issued by a member who is still in the source room and whose source GuildMatch identity is preserved until the new room entry succeeds.
+
+Consequently, the ordinary RoomKind81 EnterRoom sequence does not need to replay these GuildMatch metadata packets for the normal pair-then-enter flow: both sides have already received their own party information and the rival information before moving. The new entrant then receives the standard room/player list, which includes each player's guild identity and Team. No additional GuildMatch metadata resend was added without evidence of a reconnect or late-entry case that misses the original notifications.
+
+This closes the source-level question of whether the existing pair notifications cover both sides. Reconnect/late-entry restoration remains unverified at runtime.
