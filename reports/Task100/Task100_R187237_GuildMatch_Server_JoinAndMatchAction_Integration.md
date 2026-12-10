@@ -369,3 +369,14 @@ Cross-checked the packet classes exercised by the waiting-room, pairing, and res
 - Raw 80 / ACK1991 and Raw295 continue to use their separately guarded raw-boundary routes; they are not routed through an unapproved legacy mapping.
 
 No additional opcode changes were necessary in this pass. The source-level packet classes inspected resolve to existing R187237 mappings; the active acceptance scripts include the exact mappings for the principal room-inner and outer-game paths. No Build or live packet validation was performed.
+
+
+## 26. Room-inner register/cancel account-guild binding
+
+The REGIST_MATCH and UNREGIST_MATCH guards were tightened to require more than a matching UserNum in the room:
+- RoomKind79 and room GuildInfo must exist.
+- The sender must have a positive GuildNum and non-null GuildInfo.
+- Both sender GuildInfo.guildNum and room GuildInfo.guildNum must equal the sender's GuildNum.
+- The sender must still appear in the room player list.
+
+This prevents a stale account or a guild identity changed after room entry from controlling the old guild's search state. Readiness counting and all valid request/ACK layouts remain unchanged.
