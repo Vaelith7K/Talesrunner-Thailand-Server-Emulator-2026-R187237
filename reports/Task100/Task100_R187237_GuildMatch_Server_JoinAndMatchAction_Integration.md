@@ -433,3 +433,18 @@ The RoomKind79/81 membership gate now also requires the reserved GuildMatchRoomI
 ## 31. Account GuildInfo consistency on match actions
 
 IsWaitingRoomMember now requires the caller's positive GuildNum, non-null GuildInfo, GuildInfo.guildNum matching GuildNum, room GuildInfo matching the same GuildNum, and actual player-list membership. This makes the search/retry/cancel/pair action guard consistent with the ordinary room-entry gate and prevents a stale account guild profile from authorizing actions against a room. Added a corresponding source assertion.
+
+
+## 32. RoomKind81 start now requires both full GuildMatch parties
+
+The previous generic CheckReadyPlayerNum/CheckCanStart path could permit a RoomKind81 game to start with only one guild present when the ordinary GameMode minimum was satisfied (especially when IsTeamPlay=0, which is the documented waiting-room default). The room master could therefore start before the rival party had finished entering the paired room.
+
+CheckCanStart now applies a GuildMatch-specific precondition for RoomKind81:
+- both canonical GuildMatchRoomID and RivalGuildMatchRoomID must be positive;
+- GuildInfo.guildNum and RivalGuildNum must be positive and distinct;
+- GuildMatchPartyMemberCount must be positive;
+- the room must contain exactly GuildMatchPartyMemberCount non-GM players from the owning guild and exactly that many from the rival guild.
+
+If any condition fails, the start is rejected with the existing cannot-start error code 3 and a diagnostic stating the two side counts. Ordinary room kinds and the generic ready/minimum rules are unchanged. This uses the same server setting already used to cap RoomKind79 waiting-party membership and to decide whether REGIST_MATCH is ready, so it enforces the established full-party contract rather than inventing a new size.
+
+Added a source assertion for the paired-room start gate. Build and live behavior remain deferred.
