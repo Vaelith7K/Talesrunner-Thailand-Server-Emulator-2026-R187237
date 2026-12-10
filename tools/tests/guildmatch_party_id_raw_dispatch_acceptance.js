@@ -54,6 +54,7 @@ const agentRoomServerHandle = read('AgentServer/AgentServer.Packet.RoomServer/Ro
 const agentRooms = read('AgentServer/AgentServer.Structuring/Rooms.cs');
 const roomListAck = read('RoomServer/RoomServer.Packet.RoomServer/RM_To_AG_CreateRoom_AddList_AC.cs');
 const roomPacketWriter = read('RoomServer/LocalCommons.Network/PacketWriter.cs');
+const roomNetPacket = read('RoomServer/LocalCommons.Network/NetPacket.cs');
 const agentRoomListParser = read('AgentServer/AgentServer.Packet.RoomServer/RoomServerHandle.cs');
 const roomOpcodeTranslator = read('RoomServer/RoomServer.Structuring.Opcode/R187237RoomOpcodeTranslator.cs');
 const goodsInfoPacket = read('RoomServer/RoomServer.Packet.Send/GameRoom_GoodsInfo.cs');
@@ -257,6 +258,11 @@ assert(raw295TxReport.includes('logical 1968 -> raw 1567') &&
   roomSendInfoPacket.includes('ns.WriteOP(Opcodes.eServer_ENTER_ROOM_ACK)') &&
   roomSendInfoPacket.includes('ns.Write(roomKindID);') &&
   roomEnterErrorPacket.includes('ns.Write(67);') &&
+  roomPacketWriter.includes('public void Write(int value)') &&
+  roomPacketWriter.includes('m_Stream.Write(array, 0, 4);') &&
+  roomNetPacket.includes('ns = PacketWriter.CreateInstance(16, LittleEndian: true);') &&
+  raw295SemanticReport.includes('four-byte Int32') &&
+  !raw295SemanticReport.includes('one-byte') &&
   raw295SemanticReport.includes('shared by two distinct serializers') &&
   raw295SemanticReport.includes('65-byte frame and 62-byte body') &&
   roomServerOpcodes.includes('eServer_ENTER_ROOM_DATA_RECV_BEGIN_ACK = 1968') &&
