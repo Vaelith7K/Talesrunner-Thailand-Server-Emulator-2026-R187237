@@ -227,7 +227,7 @@ assert(partyIdSlotAuditReport.includes('14 instruction references containing dis
 assert(handler.includes('80_PARTY_ID_REQ_OBSERVED_ACK_WITHHELD') &&
   handler.includes('requestValue=') &&
   handler.includes('body=Int64_PartyID') &&
-  handler.includes('server_value_source=my_partyinfo_candidate;request_binding=unverified') &&
+  handler.includes('server_value_source=my_partyinfo_room_candidate;request_binding=unverified') &&
   raw80BindingReport.includes('Raw80 frame body:') &&
   raw80ConditionReport.includes('81 is a condition-table lookup key') &&
   raw80ConditionReport.includes('79 is the four-byte Raw80 body value'),
