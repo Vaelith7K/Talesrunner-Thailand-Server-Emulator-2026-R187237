@@ -48,6 +48,7 @@ Updated `tools/tests/guildmatch_party_id_raw_dispatch_acceptance.js` to assert:
 - Account Last* identity fields exist;
 - UserLeaveRoomOK copies current source identity before clearing current room state;
 - room mirror updates initialize or clear the remembered identity;
+- the remembered source identity is copied before UserLeaveRoomOK clears CurrentGuildMatchRoomId and RoomServerID;
 - Raw295 validates PartyID against the remembered identity;
 - target lookup is constrained to the remembered RoomServer;
 - ambiguous source mirror candidates fail closed.
@@ -55,6 +56,7 @@ Updated `tools/tests/guildmatch_party_id_raw_dispatch_acceptance.js` to assert:
 ## Validation status
 
 - Static source assertions have been updated but have not yet been executed in a successful CI run.
-- Latest GitHub Actions run `48566748641` failed before starting its only job: `runner_id=0`, empty runner name, and no steps. This is runner provisioning failure, not a C# compile or test failure.
+- Split CI into an Ubuntu Node validation job and a Windows 2022 MSBuild job to isolate environment provisioning. Both jobs in run `48568924239` failed before starting: `runner_id=0`, empty runner names, and `steps=[]` for both `ubuntu-latest` and `windows-2022`.
+- Retried the failed jobs; the retry again returned `runner_id=0` for both jobs with no steps. This is GitHub hosted-runner provisioning failure, not a C# compile or JavaScript test failure.
 - No successful RoomServer/AgentServer build or live Client test is claimed.
 - PR #1 remains Draft. Do not test the Client until a successful build is available.
