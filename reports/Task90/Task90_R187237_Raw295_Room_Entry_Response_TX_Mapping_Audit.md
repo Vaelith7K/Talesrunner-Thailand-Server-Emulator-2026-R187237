@@ -9,8 +9,9 @@ Continue Task88/89 by checking whether the existing RoomServer enter-room succes
 ### Success response
 
 - `RoomServer/RoomServer.Packet.Send/GameRoom_EnterRoomOK.cs` writes logical opcode `eServer_ENTER_ROOM_DATA_RECV_BEGIN_ACK`.
-- `RoomServer/RoomServer.Structuring.Opcode/Opcodes.cs` defines that logical value as 1567.
-- `AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs` contains the approved TX pair logical 1567 -> raw 1968.
+- The legacy AgentServer/RoomServer enum defines this logical value as 1968.
+- The R187237 CSV declares raw wire opcode 1567 for this symbol.
+- `R187237OpcodeTable.Entry` stores constructor arguments as `(RawWire, Logical)`, and `ApprovedTxEntries` contains the runtime pair logical 1968 -> raw 1567.
 - `AgentServer/AgentServer.Structuring.Opcode/OpcodeTxResolver.cs` defines TX as a single logical-to-raw lookup.
 - `AgentServer/AgentServer.Network.Connection/ClientConnection.cs` applies `Profile.Tx.Resolve` in `EncryptPacket` before encryption/framing for ordinary outer `SendAsync`.
 
@@ -19,8 +20,9 @@ Therefore the existing EnterRoomOK serializer is wired to emit R187237 raw outer
 ### Error response
 
 - `RoomServer/RoomServer.Packet.Send/GameRoom_EnterRoomError.cs` writes logical opcode `eServer_ENTER_ROOM_ACK`.
-- The RoomServer opcode enum defines logical value 1409.
-- The approved TX table contains logical 1409 -> raw 91.
+- The legacy AgentServer/RoomServer enum defines this logical value as 91.
+- The R187237 CSV declares raw wire opcode 1409 for this symbol.
+- The approved TX table contains logical 91 -> raw 1409.
 - The same AgentServer TX boundary performs the single translation before encryption/framing.
 
 Therefore the existing EnterRoomError serializer is wired to emit R187237 raw outer opcode 91 when TX translation is enabled.
@@ -28,8 +30,8 @@ Therefore the existing EnterRoomError serializer is wired to emit R187237 raw ou
 ### Important boundary
 
 The serializer's `ns.WriteOP` value is the logical opcode. The approved TX manifest stores logical-to-raw pairs; it is not a raw-to-logical table. The current source path is consistent:
-- logical 1567 -> raw 1968 (success);
-- logical 1409 -> raw 91 (error).
+- logical 1968 -> raw 1567 (success);
+- logical 91 -> raw 1409 (error).
 
 The room-entry response mapping itself is not a newly discovered missing compatibility feature. Do not add a second translation, rewrite these serializers to raw values, or route them through `SendAsyncRaw`; doing so would bypass or double-apply the existing boundary policy.
 
@@ -38,8 +40,8 @@ The room-entry response mapping itself is not a newly discovered missing compati
 1. Client raw wire 295 is intercepted before the legacy logical switch.
 2. AgentServer validates the minimum frame and password boundary, resolves the second Int32 as a room session, and forwards the request to RoomServer.
 3. RoomServer executes the ordinary `NormalRoom.EnterRoom` validation and state transition.
-4. Success submits `GameRoom_EnterRoomOK` (logical 1567 -> raw 1968), followed by room/player information.
-5. Failure submits `GameRoom_EnterRoomError` (logical 1409 -> raw 91).
+4. Success submits `GameRoom_EnterRoomOK` (logical 1968 -> raw 1567), followed by room/player information.
+5. Failure submits `GameRoom_EnterRoomError` (logical 91 -> raw 1409).
 
 The request's trailing PartyID remains unconsumed and its semantics remain unknown. The response-chain source mapping does not prove that the Client accepts the body or that PartyID validation is unnecessary.
 
