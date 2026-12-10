@@ -20,7 +20,8 @@ The helper at `0x14068F2D0`:
 
 - Builds the setting-key string from Client read-only data at VA `0x141B8E170`.
 - The string at that address is `enableMakeGuildParty`.
-- The following immediate at `0x141B8E180` begins the default value string `"true"` (the string is stored adjacent to the key).
+- The four bytes at `0x141B8E180` are the final four characters `arty` of the key; the complete key is assembled from the 16-byte block at `0x141B8E170` plus this four-byte tail.
+- The default string `"true"` is constructed on the stack at `[rsp+0x60]` by writing DWORD `0x65757274` (little-endian bytes `true`) and a null terminator at `[rsp+0x64]`.
 - The helper resolves the setting through the Client ServerSetting lookup path.
 - It compares the returned setting value against literal `"false"` at VA `0x141B52568`.
 
