@@ -523,3 +523,8 @@ Static-only checks at this checkpoint:
 5. The final live test should exercise both complete parties entering the same RoomKind81 room, both sides reaching ready, start rejection before both sides are full, successful start after both sides are full, and the guild result update.
 
 No Build or executable acceptance test was run. The GitHub Actions workflow is now manual-only so future source commits cannot accidentally start a build; the consolidated validation/build remains a separate authorized step.
+
+
+## 40. Pair transition participation markers exclude staff spectators
+
+The status-1 pair transition now sets IsGuildMatching=true only for non-GM accounts in the source and target waiting rooms. Attribute==3 staff/spectators are not guild participants and are already excluded from per-guild party counts, match start counts, and guild result selection. This keeps the participation marker consistent with those existing exclusions. Added a source assertion for both room-side marker loops.
