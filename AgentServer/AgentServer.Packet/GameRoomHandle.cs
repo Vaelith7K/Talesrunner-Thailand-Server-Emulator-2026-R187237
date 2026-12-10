@@ -351,6 +351,8 @@ namespace AgentServer.Packet
 			// no reaching definition on the Raw295 path. Preserve the legacy lookup for now,
 			// but compare it with the independent PartyID-derived GuildMatch room candidate.
 			int roomsession = reader.ReadLEInt32();
+			// Task95: Client field 3 is a transformed discriminator from network-manager +0x9860 (79/80/143/144),
+			// not an authoritative destination RoomKindID. Keep it diagnostic-only.
 			int clientRoomKindHint = reader.ReadLEInt32();
 			reader.ReadLEInt16();
 			string pw = reader.ReadBig5StringSafe(fixedLength);
