@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 
 namespace AgentServer.Structuring
 {
@@ -8,7 +9,30 @@ namespace AgentServer.Structuring
 	{
 		public static ConcurrentDictionary<int, NormalRoom> RoomList = new ConcurrentDictionary<int, NormalRoom>();
 
-		public static int GuildMatchRoomID = 1;
+		// AgentServer owns the reservation sequence so IDs remain unique across all connected RoomServers.
+		public static int GuildMatchRoomID;
+
+		public static int AllocateGuildMatchRoomID()
+		{
+			int id = Interlocked.Increment(ref GuildMatchRoomID);
+			if (id <= 0)
+			{
+				throw new System.InvalidOperationException("GuildMatchRoomID reservation space exhausted.");
+			}
+			return id;
+		}
+
+		public static void ObserveGuildMatchRoomID(int id)
+		{
+			if (id <= 0) return;
+			int current;
+			do
+			{
+				current = Volatile.Read(ref GuildMatchRoomID);
+				if (current >= id) return;
+			}
+			while (Interlocked.CompareExchange(ref GuildMatchRoomID, id, current) != current);
+		}
 
 		public static ConcurrentDictionary<int, NormalRoom> PublicFarmRoom { get; } = new ConcurrentDictionary<int, NormalRoom>();
 
