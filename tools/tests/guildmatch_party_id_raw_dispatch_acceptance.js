@@ -205,7 +205,7 @@ assert(ack1991MakeRoomReport.includes('0x141866F10') &&
   handler.includes('roomCreation=deferred_to_client_make_room_req_after_ack1991'),
   'Task82 confirms ACK1991 success leads to raw448 MAKE_ROOM_REQ and GET_GUILD_INFO no longer pre-creates the room');
 assert(connection.includes('case Opcodes.eServer_MAKE_ROOM_REQ:') &&
-  connection.includes('case Opcodes.eServer_MAKE_ROOM_REQ:') &&
+  connection.includes('GameRoomHandle.Handle_CreateGameRoom(this, packetReader, b);') &&
   agentGameRoomHandle.includes('currentAccount.GuildMatchWaitingRoomCreatePending = true;') &&
   agentGameRoomHandle.includes('new RM_SendPlayerInfo(currentAccount, roomsetting, 0, last)') &&
   agentGameRoomHandle.includes('GuildMatch MAKE_ROOM duplicate ignored while create is pending'),
