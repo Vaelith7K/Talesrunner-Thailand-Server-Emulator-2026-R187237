@@ -1,5 +1,7 @@
 # Task80 — Raw80 vs asynchronous RoomKind79 creation race and pending-state repair
 
+> **Historical snapshot — superseded by Task82.** This report describes the earlier implementation that created a waiting room after raw1642. Task82 proved that ACK1991 success is followed by Client raw448 MAKE_ROOM_REQ, removed the raw1642 auto-create side effect, and moved the pending guard to the actual RoomKind79 MAKE_ROOM path. The actor-order analysis remains relevant to that later path.
+
 ## Scope
 
 Connect Task79's Client Lobby sequence to the current Server's automatic RoomKind79 creation path. Determine when AgentServer marks the account InGame, and make Raw80 diagnostics useful during the in-flight window.
