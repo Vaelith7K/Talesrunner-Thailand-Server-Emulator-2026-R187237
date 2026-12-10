@@ -88,14 +88,14 @@ Function `0x14068F2D0` receives:
 
 When Status is nonzero, it first builds and submits:
 
-- Outer opcode 1885 (`0x075D))
-- Inner opcode 1266 (`0x04F2))
+- Outer opcode 1885 (`0x075D`)
+- Inner opcode 1266 (`0x04F2`)
 - Int16 status
 - Int64 PartyID from manager `+0x9450`
 
 The function then reads a server-setting value using default string `"true"`. If that setting is exactly `"false"`, it skips the direct raw-1469 send. Otherwise it builds a separate packet containing:
 
-- Raw opcode 1469 (`0x05BD))
+- Raw opcode 1469 (`0x05BD`)
 - Int16 status
 - Int64 PartyID from the caller's `r8` argument
 
