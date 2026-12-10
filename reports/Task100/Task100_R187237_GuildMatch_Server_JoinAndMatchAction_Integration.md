@@ -304,3 +304,16 @@ A further check of AgentServer's RoomKind79 room-list filter showed that the Gui
 - Updated the source acceptance assertion to cover both waiting and paired room admission.
 
 This is an admission boundary only; it does not change status-0/2/3 action semantics, room-list visibility, or database party-size configuration.
+
+
+## 20. Search/cancel/pair action caller binding
+
+The RoomServer's RM protocol handlers were rechecked after the ordinary room-entry admission gate:
+
+- LookingForGuildMatch, PickGuildForMatch, CancelLookingForGuildMatch, and ChooseGuildForMatch now share IsWaitingRoomMember validation.
+- The helper requires RoomKind79, a valid room GuildInfo, matching account GuildNum, and that the account is actually present in the room's player list.
+- This prevents stale sessions or a caller whose account room pointer is not backed by actual room membership from starting/canceling search or submitting a pairing action.
+- Pair acceptance still independently validates the rival room's GuildInfo/master serializer prerequisites, distinct guild identity, the caller's canonical GuildMatchRoomID binding, and the atomic pairing lock.
+- The REGIST_MATCH/UNREGIST_MATCH room-inner handlers have their separate membership checks from section 18. Their existing ready-count and ACK behavior was not rewritten.
+
+The GuildMatch acceptance script now asserts this caller-to-room binding helper and its use by the action handlers. No status semantics were changed.
