@@ -32,6 +32,13 @@ const partyIdLowDwordConsumerReport = read('reports/Task86/Task86_R187237_PartyI
 const raw295PartyIdReport = read('reports/Task87/Task87_R187237_Raw295_EnterRoom_PartyID_Trailing_Field_and_Server_Consumption.md');
 const raw295LifecycleReport = read('reports/Task88/Task88_R187237_Raw295_Room_Entry_State_and_Response_Chain_Audit.md');
 const raw295BoundsReport = read('reports/Task89/Task89_R187237_Raw295_Minimum_Frame_and_Password_Bounds.md');
+const raw295TxReport = read('reports/Task90/Task90_R187237_Raw295_Room_Entry_Response_TX_Mapping_Audit.md');
+const roomEnterOkPacket = read('RoomServer/RoomServer.Packet.Send/GameRoom_EnterRoomOK.cs');
+const roomEnterErrorPacket = read('RoomServer/RoomServer.Packet.Send/GameRoom_EnterRoomError.cs');
+const roomServerOpcodes = read('RoomServer/RoomServer.Structuring.Opcode/Opcodes.cs');
+const txOpcodeTable = read('AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs');
+const txResolver = read('AgentServer/AgentServer.Structuring.Opcode/OpcodeTxResolver.cs');
+const txConnection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
 const agentGameRoomHandle = read('AgentServer/AgentServer.Packet/GameRoomHandle.cs');
 const crossUseReport = read('reports/Task64/Task64_R187237_PartyID_CrossUse_and_Raw80_Caller_Classification.md');
 const dualSourceReport = read('reports/Task65/Task65_R187237_PartyID_DualSource_Helper_and_Status_Dataflow.md');
@@ -240,6 +247,17 @@ assert(raw295BoundsReport.includes('23 bytes remaining after the opcode') &&
   raw295BoundsReport.includes('password lengths 0, 1, 4, and 12') &&
   raw295BoundsReport.includes('one-byte-short frame rejects'),
   'Task89 records the corrected minimum Raw295 frame size and boundary arithmetic');
+assert(raw295TxReport.includes('logical 1567 -> raw 1968') &&
+  raw295TxReport.includes('logical 1409 -> raw 91') &&
+  roomEnterOkPacket.includes('eServer_ENTER_ROOM_DATA_RECV_BEGIN_ACK') &&
+  roomEnterErrorPacket.includes('eServer_ENTER_ROOM_ACK') &&
+  roomServerOpcodes.includes('eServer_ENTER_ROOM_DATA_RECV_BEGIN_ACK = 1567') &&
+  roomServerOpcodes.includes('eServer_ENTER_ROOM_ACK = 1409') &&
+  txOpcodeTable.includes('new KeyValuePair<ushort, ushort>(91, 1409)') &&
+  txOpcodeTable.includes('new KeyValuePair<ushort, ushort>(1968, 1567)') &&
+  txResolver.includes('ushort raw = pair.Value;') &&
+  txConnection.includes('Profile.Tx.Resolve(logicalOp, out txMappingApplied)'),
+  'Raw295 generic room-entry success/error serializers use the approved single TX boundary: 1567->1968 and 1409->91');
 assert(ack1991MakeRoomReport.includes('newly requested room has been created') &&
   ack1991MakeRoomReport.includes('cannot be the ACK1991 value') &&
   ack1991MakeRoomReport.includes('MyPartyInfo room-derived value'),
