@@ -167,6 +167,8 @@ assert((connection.match(/GuildMatchWaitingRoomCreatePending = false/g) || []).l
 assert(roomCreateRaceReport.includes('separate actor path') &&
   roomCreateRaceReport.includes('UserEnterRoomOK') &&
   roomCreateRaceReport.includes('ACK646 write submission occurs before the RoomServer create request is forwarded') &&
+  roomCreateRaceReport.includes('same Client TCP connection') &&
+  roomCreateRaceReport.includes('waitingRoomPending=true and InGame=false') &&
   roomCreateRaceReport.includes('pending flag now clears on successful entry and leave') &&
   (connection.match(/GuildMatchWaitingRoomCreatePending = false/g) || []).length === 2 &&
   handler.includes('bool waitingRoomPending = account != null && account.GuildMatchWaitingRoomCreatePending;') &&
