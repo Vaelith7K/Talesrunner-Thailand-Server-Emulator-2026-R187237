@@ -662,9 +662,16 @@ namespace AgentServer.Network.Connections
 				}
 				// Raw 1459 is now an approved R187237 RX mapping (1459 -> logical 1216).
 				// Let the single boundary resolver feed the existing logical switch, whose
-				// eServer_GUILDMATCH_SEARCHING_PARTY_START_REQ case calls Handle_PickGuildForMatch.
-				// Keep the other unverified GuildMatch stage requests fail-closed.
-				if ((wire == 920 || wire == 1469) && CurrentAccount.isLogin)
+				// Raw 1469 is the R187237 Int16 status + Int64 PartyID Match Action.
+				// Resolve the complete PartyID against a unique same-RoomServer mirror
+				// before forwarding through the legacy RoomServer action handler.
+				if (wire == 1469 && CurrentAccount.isLogin)
+				{
+					GuildMatchR187237Handle.Handle_MatchActionRequest(this, packetReader.Buffer, b);
+					return;
+				}
+				// Raw 920 remains withheld until its body/handler contract is approved.
+				if (wire == 920 && CurrentAccount.isLogin)
 				{
 					GuildMatchR187237Handle.Handle_UnmappedStageRequest(this, packetReader.Buffer, wire);
 					return;
