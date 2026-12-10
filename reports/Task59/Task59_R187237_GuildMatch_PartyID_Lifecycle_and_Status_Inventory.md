@@ -105,3 +105,14 @@ Next reverse-engineering tasks:
 ## Validation
 
 Static disassembly and repository source inspection only. No live Client run, C# build, Node test execution, or GitHub Actions success is claimed.
+
+
+## 7. Task64 sender-helper clarification
+
+Task64 disassembled helper `0x14068F2D0` beyond the raw-1469 construction:
+
+- For nonzero Status, it first submits a packed RoomServer message: outer 1885, inner 1266, Int16 Status, and Int64 PartyID loaded from Network Manager `+0x9450`.
+- It then reads a server-setting value with default `"true"`. If the setting is exactly `"false"`, it skips the direct raw-1469 send; otherwise it submits raw 1469 with Int16 Status and the caller's Int64 PartyID.
+- Status 0 skips the packed 1885/1266 part but still reaches the setting-gated raw-1469 path.
+
+The original status table remains valid: Status 3 is explicitly labelled `CANCEL : PartyID`; the meanings of Status 0, 1, and 2 remain unresolved. The helper therefore emits more than one protocol message for some statuses, and the direct raw-1469 path is configuration-gated.
