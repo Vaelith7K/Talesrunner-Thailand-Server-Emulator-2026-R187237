@@ -216,11 +216,12 @@ namespace AgentServer.Packet
 						? "guildmatch_room_id_missing"
 						: "request_value_semantics_and_ack_1991_binding_unverified";
 			int roomKind = room != null ? room.RoomKindID : 0;
+			int roomServerId = room != null ? room.RoomServerID : 0;
 			int guildMatchRoomId = room != null ? room.GuildMatchRoomID : 0;
-			Log.Warning("R187237 raw 80 request parsed requestValue={0} bodyBytes={1}; ACK withheld user={2} room={3} roomKind={4} guildMatchRoom={5} reason={6}",
-				requestValue, bodyBytes, account != null ? account.UserNum : 0, roomId, roomKind, guildMatchRoomId, reason);
+			Log.Warning("R187237 raw 80 request parsed requestValue={0} bodyBytes={1}; ACK withheld user={2} room={3} roomServer={4} roomKind={5} guildMatchRoom={6} reason={7}",
+				requestValue, bodyBytes, account != null ? account.UserNum : 0, roomId, roomServerId, roomKind, guildMatchRoomId, reason);
 			GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "80_PARTY_ID_REQ_OBSERVED_ACK_WITHHELD", 80, bodyBytes,
-				"requestValue=" + requestValue + ";roomKind=" + roomKind + ";guildMatchRoom=" + guildMatchRoomId +
+				"requestValue=" + requestValue + ";roomServer=" + roomServerId + ";roomKind=" + roomKind + ";guildMatchRoom=" + guildMatchRoomId +
 				";reason=" + reason + ";ackOpcode=1991;body=Int64_PartyID;server_value_source=my_partyinfo_candidate;request_binding=unverified");
 		}
 
