@@ -14,6 +14,7 @@ const parserReport = read('reports/Task58/Task58_R187237_GuildMatch_GetPartyID_A
 const lifecycleReport = read('reports/Task59/Task59_R187237_GuildMatch_PartyID_Lifecycle_and_Status_Inventory.md');
 const callbackReport = read('reports/Task61/Task61_R187237_GetPartyID_ACK_Success_Callback.md');
 const raw80Report = read('reports/Task62/Task62_R187237_Raw80_GetPartyID_Request_Sender_Variants.md');
+const myPartyIdReport = read('reports/Task63/Task63_R187237_MyPartyInfo_Int64_ID_MapKey.md');
 const roomServerRoom = read('RoomServer/RoomServer.Structuring/NormalRoom.cs');
 const roomServerRooms = read('RoomServer/RoomServer.Structuring/Rooms.cs');
 const agentRoomServerHandle = read('AgentServer/AgentServer.Packet.RoomServer/RoomServerHandle.cs');
@@ -86,6 +87,11 @@ assert(callbackReport.includes('0x141523A70') &&
   callbackReport.includes('onRecvGuildMatchGetPartyIDFailed') &&
   callbackReport.includes('positive'),
   'Task61 records the ACK success callback, adjacent failure callback, and positive Int64 validation');
+assert(myPartyIdReport.includes('0x141562410') &&
+  myPartyIdReport.includes('0x14141BB20') &&
+  myPartyIdReport.includes('0x00000001_GuildMatchRoomID') &&
+  myPartyIdReport.includes('does not yet prove'),
+  'Task63 records the Client MyPartyInfo 64-bit map key and keeps its equality to ACK 1991 unproven');
 assert(!project.includes('GuildMatchGetPartyIdAck.cs'),
   'unverified ACK serializer is not compiled into AgentServer');
 
