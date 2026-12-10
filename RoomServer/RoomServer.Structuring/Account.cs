@@ -360,7 +360,6 @@ namespace RoomServer.Structuring
 			RoomPos = 0;
 			CurrentRoomId = 0;
 			CurrentGuildMatchRoomId = 0;
-			IsGuildMatching = false;
 			Team = 0;
 			RelayTeam = 0;
 			RelayTeamPos = 0;
