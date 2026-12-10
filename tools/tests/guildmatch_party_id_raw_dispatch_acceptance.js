@@ -31,6 +31,7 @@ const raw80ToMakeRoomKindReport = read('reports/Task85/Task85_R187237_Raw80_Requ
 const partyIdLowDwordConsumerReport = read('reports/Task86/Task86_R187237_PartyID_Wrapper_Opcode_and_Server_LowDWORD_Consumption.md');
 const raw295PartyIdReport = read('reports/Task87/Task87_R187237_Raw295_EnterRoom_PartyID_Trailing_Field_and_Server_Consumption.md');
 const raw295LifecycleReport = read('reports/Task88/Task88_R187237_Raw295_Room_Entry_State_and_Response_Chain_Audit.md');
+const raw295BoundsReport = read('reports/Task89/Task89_R187237_Raw295_Minimum_Frame_and_Password_Bounds.md');
 const agentGameRoomHandle = read('AgentServer/AgentServer.Packet/GameRoomHandle.cs');
 const crossUseReport = read('reports/Task64/Task64_R187237_PartyID_CrossUse_and_Raw80_Caller_Classification.md');
 const dualSourceReport = read('reports/Task65/Task65_R187237_PartyID_DualSource_Helper_and_Status_Dataflow.md');
@@ -235,6 +236,10 @@ assert(agentGameRoomHandle.includes('const int fixedHeaderAndTrailerBytes = 12 +
   agentGameRoomHandle.includes('fixedLength > reader.Remaining - fixedHeaderAndTrailerBytes') &&
   !agentGameRoomHandle.includes('ReadLEInt64()'),
   'Raw295 validates three Int32 fields, length prefix, password, opaque eight-byte PartyID trailer, and sequence byte without interpreting PartyID');
+assert(raw295BoundsReport.includes('23 bytes remaining after the opcode') &&
+  raw295BoundsReport.includes('password lengths 0, 1, 4, and 12') &&
+  raw295BoundsReport.includes('one-byte-short frame rejects'),
+  'Task89 records the corrected minimum Raw295 frame size and boundary arithmetic');
 assert(ack1991MakeRoomReport.includes('newly requested room has been created') &&
   ack1991MakeRoomReport.includes('cannot be the ACK1991 value') &&
   ack1991MakeRoomReport.includes('MyPartyInfo room-derived value'),
