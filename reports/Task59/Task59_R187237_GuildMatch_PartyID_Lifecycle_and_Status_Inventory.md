@@ -128,3 +128,17 @@ Additional caller inspection recovered UI contexts, but it does not yet assign a
 - Other Status 2 callsites are in collection/update loops and continue to pass qword PartyID values from objects at `+0x30`.
 
 Therefore Status 2 now has a confirmed UI callback context, but not a confirmed accept/reject meaning. Keep all Status 0/1/2 semantic labels unresolved until the event IDs and branch conditions are traced further.
+
+
+## 9. Task65 — Raw 1469 body and dual PartyID source confirmation
+
+Task65 disassembled the Client packet helper `0x14068F2D0` and confirms:
+
+- For nonzero Status, packed outer 1885 / inner 1266 writes Int16 Status followed by an 8-byte qword read from Network Manager `+0x9450`.
+- The separate raw 1469 packet writes Int16 Status followed by an 8-byte qword from caller-supplied `r8`.
+- Therefore the raw-1469 body produced by this helper is 10 bytes total (2-byte Status + 8-byte PartyID).
+- Status 0 caller `0x141020286` supplies a qword from an indexed record offset `-0x30`.
+- Status 1 caller `0x141021451` supplies `[rbx+0x98]`.
+- Status 2 in the GuildMatch Accept dialog at `0x14102183F` supplies `[selectedItem+0x30]`; collection loops at `0x141021B92` and `0x141021BD3` also supply qwords at entry `+0x30`.
+
+This strengthens the distinction between manager-held PartyID and caller-selected/list PartyID. Their equality and exact semantics remain unproven. Keep raw 1469 fail-closed until Status 0/1/2 actions and server state transitions are understood.
