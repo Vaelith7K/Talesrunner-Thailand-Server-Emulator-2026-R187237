@@ -378,7 +378,12 @@ namespace AgentServer.Packet
 			List<NormalRoom> list = Rooms.RoomList.Values.Where((NormalRoom room) => room.RoomKindID == roomkindid).ToList();
 			if (roomkindid == 79)
 			{
-				list = list.Where((NormalRoom room) => room.guildName != User.GuildInfo.guildName).ToList();
+				// The GuildMatch browser shows rival waiting rooms as candidates, but
+				// never exposes a list to accounts without a canonical guild identity.
+				list = User.GuildNum > 0 && User.GuildInfo != null &&
+					User.GuildInfo.guildNum == User.GuildNum
+					? list.Where((NormalRoom room) => room.GuildNum > 0 && room.GuildNum != User.GuildNum).ToList()
+					: new List<NormalRoom>();
 			}
 			Client.SendAsync(new GameRoom_GetRoomList(list, roomkindid, page, getCount, last));
 		}
