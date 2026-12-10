@@ -8,7 +8,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_GoodsInfo(NormalRoom room, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_REGISTER_REWARD_NOTIFY);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_REGISTER_REWARD_NOTIFY);
 			ns.Write(room.ItemNum);
 			ns.Write(0);
 			ns.Write(room.isOrderBy);

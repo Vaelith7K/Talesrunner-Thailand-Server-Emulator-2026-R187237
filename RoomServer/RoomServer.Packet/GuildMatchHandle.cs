@@ -1,11 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Data;
 using System.Threading;
 using LocalCommons.Network;
 using LocalCommons.Utilities;
 using MySql.Data.MySqlClient;
+using RoomServer.Holders;
 using RoomServer.Packet.Send;
+using RoomServer.Packet.RoomServer;
 using RoomServer.Structuring;
 using RoomServer.Structuring.Guild;
 using Serilog;
@@ -14,6 +17,10 @@ namespace RoomServer.Packet
 {
 	public static class GuildMatchHandle
 	{
+		// Multiple AgentServer actors may submit match actions to the same RoomServer.
+		// Serialize pair acceptance so one rival room cannot be accepted by two guilds.
+		private static readonly object GuildMatchPairingLock = new object();
+
 		public static void Handle_LookingForGuildMatch(PacketReader reader, byte last)
 		{
 			int key = reader.ReadLEInt32();
@@ -22,7 +29,13 @@ namespace RoomServer.Packet
 			{
 				NormalRoom room = Rooms.GetRoom(value.CurrentRoomId);
 				short mode = reader.ReadLEInt16();
-				room?.BroadcastToAll(new LookingForGuildMatch(mode, last));
+				if (!IsWaitingRoomMember(value, room))
+				{
+					Log.Warning("GuildMatch search-start ignored outside caller's GuildMatch lobby: user={0} room={1} roomKind={2}",
+						value.UserNum, value.CurrentRoomId, room == null ? -1 : room.RoomKindID);
+					return;
+				}
+				room.BroadcastToAll(new LookingForGuildMatch(mode, last));
 			}
 		}
 
@@ -34,6 +47,13 @@ namespace RoomServer.Packet
 			{
 				NormalRoom room = Rooms.GetRoom(value.CurrentRoomId);
 				reader.ReadLEInt16();
+				if (!IsWaitingRoomMember(value, room) || !room.IsSearchGuildMatch)
+				{
+					Log.Warning("GuildMatch search-pick ignored outside an active caller search: user={0} room={1} roomKind={2} searching={3}",
+						value.UserNum, value.CurrentRoomId, room == null ? -1 : room.RoomKindID,
+						room != null && room.IsSearchGuildMatch);
+					return;
+				}
 				Interlocked.Increment(ref room.RandomSearchTime);
 				value.SendAsync(new CannotFindGuildForMatch(last));
 				if (room.RandomSearchTime >= 7)
@@ -52,6 +72,12 @@ namespace RoomServer.Packet
 			if (AgentServer.CurrentAccounts.TryGetValue(key, out var value))
 			{
 				NormalRoom room = Rooms.GetRoom(value.CurrentRoomId);
+				if (!IsWaitingRoomMember(value, room))
+				{
+					Log.Warning("GuildMatch search-cancel ignored outside caller's GuildMatch lobby: user={0} room={1} roomKind={2}",
+						value.UserNum, value.CurrentRoomId, room == null ? -1 : room.RoomKindID);
+					return;
+				}
 				room.IsSearchGuildMatch = false;
 				room.RandomSearchTime = 0;
 				room.BroadcastToAll(new GameRoom_CancelGuildMatching(last));
@@ -61,43 +87,136 @@ namespace RoomServer.Packet
 
 		public static void Handle_ChooseGuildForMatch(PacketReader reader, byte last)
 		{
-			int key = reader.ReadLEInt32();
-			reader.ReadLEInt32();
-			if (!AgentServer.CurrentAccounts.TryGetValue(key, out var value))
+			lock (GuildMatchPairingLock)
 			{
-				return;
-			}
-			NormalRoom room = Rooms.GetRoom(value.CurrentRoomId);
-			short num = reader.ReadLEInt16();
-			NormalRoom roomForGuild = Rooms.GetRoomForGuild(reader.ReadLEInt32());
-			if (room == null || roomForGuild == null)
-			{
-				return;
-			}
-			if (num == 1)
-			{
-				foreach (Account item in room.PlayerList())
+				int key = reader.ReadLEInt32();
+				reader.ReadLEInt32();
+				if (!AgentServer.CurrentAccounts.TryGetValue(key, out var value))
 				{
-					item.IsGuildMatching = true;
+					return;
 				}
-				foreach (Account item2 in roomForGuild.PlayerList())
+				NormalRoom room = Rooms.GetRoom(value.CurrentRoomId);
+				short num = reader.ReadLEInt16();
+				NormalRoom roomForGuild = Rooms.GetRoomForGuild(reader.ReadLEInt32());
+				if (!IsWaitingRoomMember(value, room) || roomForGuild == null || roomForGuild.RoomKindID != 79)
 				{
-					item2.IsGuildMatching = true;
+					Log.Warning("GuildMatch choose rejected: caller or rival is not in a valid waiting lobby callerRoom={0} rivalRoom={1} callerKind={2} rivalKind={3}",
+						room == null ? 0 : room.ID,
+						roomForGuild == null ? 0 : roomForGuild.ID,
+						room == null ? -1 : room.RoomKindID,
+						roomForGuild == null ? -1 : roomForGuild.RoomKindID);
+					return;
 				}
-				roomForGuild.RoomKindID = 81;
-				roomForGuild.RivalGuildMatchRoomID = room.GuildMatchRoomID;
-				roomForGuild.IsSearchGuildMatch = false;
-				roomForGuild.BroadcastToAll(new GameRoom_CancelGuildMatching(last));
-				room.BroadcastToAll(new GameRoom_GuildMatchRoomInfo(value, last));
-				room.BroadcastToAll(new GetRivalGuildInfo(roomForGuild, num, master: true, last));
-				roomForGuild.BroadcastToAll(new GetRivalGuildInfo(room, num, master: false, last));
-				roomForGuild.BroadcastToAll(new GameRoom_UpdateGuildMatchRoomInfo(roomForGuild, last));
+
+				// All GuildMatch serializers below dereference GuildInfo and the room master.
+				// Validate both sides (and the caller's GuildMatchRoomID lookup) before any
+				// state mutation so stale room/member state cannot crash the RoomServer or
+				// leave only one side marked as matching.
+				NormalRoom callerGuildRoom = Rooms.GetRoomForGuild(value.CurrentGuildMatchRoomId);
+				if (!ReferenceEquals(callerGuildRoom, room) ||
+					ReferenceEquals(room, roomForGuild) ||
+					!CanSerializeGuildMatchRoom(room) ||
+					!CanSerializeGuildMatchRoom(roomForGuild) ||
+					room.GuildInfo.guildNum == roomForGuild.GuildInfo.guildNum)
+				{
+					Log.Warning(
+						"GuildMatch choose rejected: stale, incomplete, or self-match room state callerRoom={0} rivalRoom={1} guildMatchRoom={2}",
+						room.ID,
+						roomForGuild.ID,
+						value.CurrentGuildMatchRoomId);
+					return;
+				}
+
+				if (num == 1)
+				{
+					if (!CanHostPairedGuildMatch(roomForGuild))
+					{
+						Log.Warning("GuildMatch pair rejected: target waiting room is incompatible or lacks capacity for both full parties room={0} maxPlayers={1} freeSlots={2} partySize={3}",
+							roomForGuild.ID, roomForGuild.MaxPlayersCount,
+							roomForGuild.SlotCount - roomForGuild.Players.Count,
+							ServerSettingHolder.ServerSettings.GuildMatchPartyMemberCount);
+						return;
+					}
+					foreach (Account item in room.PlayerList().Where((Account player) => player.Attribute != 3))
+					{
+						item.IsGuildMatching = true;
+					}
+					foreach (Account item2 in roomForGuild.PlayerList().Where((Account player) => player.Attribute != 3))
+					{
+						item2.IsGuildMatching = true;
+					}
+					// Publish the paired kind only after its reciprocal identity is ready.
+					// EnterRoomCheck uses RoomKindID as the admission-state discriminator.
+					roomForGuild.RivalGuildMatchRoomID = room.GuildMatchRoomID;
+					roomForGuild.RivalGuildNum = room.GuildInfo.guildNum;
+					roomForGuild.IsSearchGuildMatch = false;
+					roomForGuild.RandomSearchTime = 0;
+					room.IsSearchGuildMatch = false;
+					room.RandomSearchTime = 0;
+					roomForGuild.RoomKindID = 81;
+					// The target has changed from a waiting room (79) to a paired room (81).
+					// Refresh AgentServer's mirror before the Client can issue Raw295.
+					roomForGuild.BroadcastToAgent(new RM_To_AG_CreateRoom_AddList_ACK(roomForGuild));
+					roomForGuild.BroadcastToAll(new GameRoom_CancelGuildMatching(last));
+					room.BroadcastToAll(new GameRoom_GuildMatchRoomInfo(room, last));
+					room.BroadcastToAll(new GetRivalGuildInfo(roomForGuild, num, master: true, last));
+					roomForGuild.BroadcastToAll(new GetRivalGuildInfo(room, num, master: false, last));
+					roomForGuild.BroadcastToAll(new GameRoom_UpdateGuildMatchRoomInfo(roomForGuild, last));
+				}
+				else
+				{
+					room.BroadcastToAll(new InvitingForGuildMatch(roomForGuild, num, master: true, last));
+					roomForGuild.BroadcastToAll(new InvitingForGuildMatch(room, num, master: false, last));
+				}
 			}
-			else
+		}
+
+		private static bool CanHostPairedGuildMatch(NormalRoom room)
+		{
+			if (room == null)
 			{
-				room.BroadcastToAll(new InvitingForGuildMatch(roomForGuild, num, master: true, last));
-				roomForGuild.BroadcastToAll(new InvitingForGuildMatch(room, num, master: false, last));
+				return false;
 			}
+			if (!RoomHolder.RoomKindInfos.TryGetValue(81, out var pairedRoomKindInfo))
+			{
+				Log.Warning("GuildMatch pair rejected: RoomKind81 configuration is missing");
+				return false;
+			}
+			if (pairedRoomKindInfo.GameMode != room.GameMode ||
+				pairedRoomKindInfo.Channel != room.Channel ||
+				pairedRoomKindInfo.PlayMode != room.PlayMode)
+			{
+				Log.Warning("GuildMatch pair rejected: RoomKind79/81 configuration mismatch room={0} gameMode={1}/{2} channel={3}/{4} playMode={5}/{6}",
+					room.ID, room.GameMode, pairedRoomKindInfo.GameMode,
+					room.Channel, pairedRoomKindInfo.Channel, room.PlayMode, pairedRoomKindInfo.PlayMode);
+				return false;
+			}
+			int partySize = ServerSettingHolder.ServerSettings.GuildMatchPartyMemberCount;
+			return partySize > 0 &&
+				room.MaxPlayersCount >= partySize * 2 &&
+				room.SlotCount - room.Players.Count >= partySize;
+		}
+
+		private static bool IsWaitingRoomMember(Account user, NormalRoom room)
+		{
+			return user != null && room != null && room.RoomKindID == 79 &&
+				room.GuildInfo != null && room.GuildInfo.guildNum > 0 &&
+				user.GuildNum > 0 && user.GuildInfo != null &&
+				user.GuildInfo.guildNum == user.GuildNum &&
+				user.GuildNum == room.GuildInfo.guildNum &&
+				room.PlayerList().Any((Account player) => player.UserNum == user.UserNum);
+		}
+
+		private static bool CanSerializeGuildMatchRoom(NormalRoom room)
+		{
+			if (room == null || room.GuildInfo == null || string.IsNullOrEmpty(room.Name) ||
+				string.IsNullOrEmpty(room.GuildInfo.guildName))
+			{
+				return false;
+			}
+
+			Account master = room.PlayerList().Find((Account player) => player.RoomPos == room.RoomMasterIndex);
+			return master != null && !string.IsNullOrEmpty(master.NickName);
 		}
 
 		private static void guildMatchGetLatestMatch(int GuildNum, short matchType, out List<GuildLastMatchInfo> GuildLastMatchList)

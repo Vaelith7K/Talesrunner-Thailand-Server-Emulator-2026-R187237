@@ -782,7 +782,8 @@ namespace AgentServer.Packet
 					currentAccount.PackedOptionDumpUtc = DateTime.UtcNow;
 					Log.Information("GAME_OPTION_SET saved userNum={UserNum} macroBytes={MacroBytes} optionBytes={OptionBytes} extraBytes={ExtraBytes} flags={Flag1},{Flag2}",
 						currentAccount.UserNum, payload.Macros.Length, payload.Options.Length, payload.Extra.Length, payload.Flag1, payload.Flag2);
-					Client.SendAsync(new PackedEmptyAck(1816, last, 0, writeLast: false));
+					// R187237 wire 803 is eServer_GAME_OPTION_SET_ACK (CSV); 1816 is ANNIVERSARY_RECEIVE_REWARD_REQ.
+					Client.SendAsync(new PackedEmptyAck(803, last, 0, writeLast: false));
 				}
 				catch (Exception ex)
 				{

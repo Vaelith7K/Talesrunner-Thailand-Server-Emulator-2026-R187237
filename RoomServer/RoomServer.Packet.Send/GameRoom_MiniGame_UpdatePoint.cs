@@ -10,7 +10,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_MiniGame_UpdatePoint(NormalRoom room, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_MULTIMINIGAME_USER_POINT_NOTIFY);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_MULTIMINIGAME_USER_POINT_NOTIFY);
 			ns.Write(room.PlayerCount());
 			foreach (var item in from p in room.Players.Values
 				where p.Attribute != 3

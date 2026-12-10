@@ -9,7 +9,7 @@ namespace RoomServer.Packet.Send
 	{
 		public eRoom_UPDATE_ITEM_ONOFF_INFO(Account User, int itemnum, int OnOffType, int Position, bool bOnOff, NetItemInfo offitem, NetItemInfo onitem, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_UPDATE_ITEM_ONOFF_INFO);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_UPDATE_ITEM_ONOFF_INFO);
 			ns.Write(User.RoomPos);
 			ns.Write(itemnum);
 			ns.Write(OnOffType);

@@ -669,14 +669,29 @@ namespace RoomServer.Packet
 			NormalRoom room = Rooms.GetRoom(User.CurrentRoomId);
 			short num = reader.ReadLEInt16();
 			reader.ReadLEInt32();
-			bool flag = room.Players.Values.Count((Account p) => p.IsReady && p.RoomPos != room.RoomMasterIndex && p.Attribute != 3) + 1 == ServerSettingHolder.ServerSettings.GuildMatchPartyMemberCount;
-			room.BroadcastToAll(new GameRoom_StartGuildMatching(num, flag, last));
+			if (room == null || room.RoomKindID != 79 || room.GuildInfo == null ||
+				User.GuildNum <= 0 || User.GuildInfo == null ||
+				room.GuildInfo.guildNum != User.GuildNum || User.GuildInfo.guildNum != User.GuildNum ||
+				!room.Players.Values.Any((Account player) => player.UserNum == User.UserNum))
+			{
+				Log.Warning("GuildMatch register rejected outside caller waiting room user={0} room={1} kind={2}",
+					User.UserNum, User.CurrentRoomId, room != null ? room.RoomKindID : -1);
+				return;
+			}
+			int readyNonMasterCount = room.Players.Values.Count((Account p) => p.IsReady && p.RoomPos != room.RoomMasterIndex && p.Attribute != 3);
+			int requiredPartyMembers = ServerSettingHolder.ServerSettings.GuildMatchPartyMemberCount;
+			bool flag = readyNonMasterCount + 1 == requiredPartyMembers;
+			Log.Information("GuildMatch REGIST_MATCH_REQ handled room={0} roomKind={1} mode={2} readyNonMaster={3} requiredPartyMembers={4} canStart={5}",
+				room.ID, room.RoomKindID, num, readyNonMasterCount, requiredPartyMembers, flag);
 			if (flag)
 			{
+				// Publish active search state before the ACK can reach the Client;
+				// the next raw1459 retry-pick must observe this state.
 				room.GuildMatchMode = num;
-				room.IsSearchGuildMatch = true;
 				room.RandomSearchTime = 0;
+				room.IsSearchGuildMatch = true;
 			}
+			room.BroadcastToAll(new GameRoom_StartGuildMatching(num, flag, last));
 		}
 
 		public static void Handle_CancelGuildMatching(Account User, PacketReader reader, byte last)
@@ -684,6 +699,15 @@ namespace RoomServer.Packet
 			NormalRoom room = Rooms.GetRoom(User.CurrentRoomId);
 			reader.ReadLEInt16();
 			reader.ReadLEInt32();
+			if (room == null || room.RoomKindID != 79 || room.GuildInfo == null ||
+				User.GuildNum <= 0 || User.GuildInfo == null ||
+				room.GuildInfo.guildNum != User.GuildNum || User.GuildInfo.guildNum != User.GuildNum ||
+				!room.Players.Values.Any((Account player) => player.UserNum == User.UserNum))
+			{
+				Log.Warning("GuildMatch cancel rejected outside caller waiting room user={0} room={1} kind={2}",
+					User.UserNum, User.CurrentRoomId, room != null ? room.RoomKindID : -1);
+				return;
+			}
 			room.IsSearchGuildMatch = false;
 			room.BroadcastToAll(new GameRoom_CancelGuildMatching(last));
 		}

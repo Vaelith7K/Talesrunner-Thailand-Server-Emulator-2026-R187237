@@ -9,7 +9,7 @@ namespace AgentServer.Packet.RoomServer
 {
 	public sealed class RM_SendPlayerInfo : NetPacket
 	{
-		public RM_SendPlayerInfo(Account User, RoomSettings roomsetting, int FarmUniqueNum, byte last)
+		public RM_SendPlayerInfo(Account User, RoomSettings roomsetting, int FarmUniqueNum, int reservedGuildMatchRoomID, byte last)
 		{
 			if (User.advancedAvatarInfo is null)
 			{
@@ -162,6 +162,16 @@ namespace AgentServer.Packet.RoomServer
 			ns.Write(roomsetting.IsStepOn);
 			ns.Write(roomsetting.ItemType);
 			ns.Write(roomsetting.MapNum);
+			// Internal Agent->RoomServer extension: carry the ACK1991 reservation into
+			// NormalRoom so later MyPartyInfo publishes the exact same 64-bit PartyID.
+			if (roomsetting.RoomKindID == 79)
+			{
+				if (reservedGuildMatchRoomID <= 0)
+				{
+					throw new System.InvalidOperationException("RoomKind79 requires a captured AgentServer PartyID reservation.");
+				}
+				ns.Write(reservedGuildMatchRoomID);
+			}
 			ns.Write(last);
 		}
 	}

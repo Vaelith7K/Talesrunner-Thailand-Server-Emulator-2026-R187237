@@ -18,6 +18,9 @@ namespace RoomServer.Structuring.Room
 
 		public int RoomKindID;
 
+		/// <summary>Agent-reserved GuildMatchRoomID shared with the Client's pre-room ACK1991 PartyID.</summary>
+		public int GuildMatchRoomID;
+
 		public RoomKindInfo roomkindinfo;
 
 		public int FarmIndex;

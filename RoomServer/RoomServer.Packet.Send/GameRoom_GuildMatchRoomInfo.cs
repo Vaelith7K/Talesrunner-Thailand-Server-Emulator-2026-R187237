@@ -6,27 +6,13 @@ namespace RoomServer.Packet.Send
 {
 	public sealed class GameRoom_GuildMatchRoomInfo : NetPacket
 	{
-		public GameRoom_GuildMatchRoomInfo(Account User, byte last)
+		public GameRoom_GuildMatchRoomInfo(NormalRoom room, byte last)
 		{
-			NormalRoom room = Rooms.GetRoomForGuild(User.CurrentGuildMatchRoomId);
-			ns.WriteOP(RoomOpcodes.eRoom_GUILDMATCH_MY_PARTYINFO_ACK);
+			// R187237 raw inner 669 and outer 1233 share the same conditional
+			// client parser: b1 success, followed by the complete party-info body.
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_GUILDMATCH_MY_PARTYINFO_ACK);
 			ns.Write((byte)1);
-			ns.Write(2);
-			ns.WriteAnsiFixed_intSize(room.PlayerList().Find((Account f) => f.RoomPos == room.RoomMasterIndex).NickName);
-			ns.Write(room.GuildMatchRoomID);
-			ns.Write(1);
-			ns.WriteAnsiFixed_intSize(room.Name);
-			ns.Write(room.GuildInfo.guildNum);
-			ns.WriteAnsiFixed_intSize(room.GuildInfo.guildName);
-			ns.Write(0);
-			ns.Write(room.ID);
-			ns.Write(1);
-			ns.Write(0);
-			ns.Write((short)(-1));
-			ns.Write((short)0);
-			ns.Write((short)room.GuildInfo.level);
-			ns.Write(0);
-			ns.Write(-1);
+			R187237GuildMatchPartyInfoBodySerializer.WriteBody(ns, room);
 			_ = last;
 		}
 	}

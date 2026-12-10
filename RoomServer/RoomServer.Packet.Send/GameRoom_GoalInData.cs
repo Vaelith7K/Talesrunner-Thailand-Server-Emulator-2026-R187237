@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_GoalInData(byte pos, int LapTime, int flag, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_GOAL_IN_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_GOAL_IN_ACK);
 			ns.Write(pos);
 			ns.Write(LapTime);
 			ns.Write(flag);

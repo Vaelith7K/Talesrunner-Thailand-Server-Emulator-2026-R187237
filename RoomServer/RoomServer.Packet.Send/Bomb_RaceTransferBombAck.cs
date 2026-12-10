@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public Bomb_RaceTransferBombAck(int from_user, int to_user, int left_time, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_BOMB_RACE_TRANSFER_BOMB_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_BOMB_RACE_TRANSFER_BOMB_ACK);
 			ns.Write(from_user);
 			ns.Write(to_user);
 			ns.Write(left_time);

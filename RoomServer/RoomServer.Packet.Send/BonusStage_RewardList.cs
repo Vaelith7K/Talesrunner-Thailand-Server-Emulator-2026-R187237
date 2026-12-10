@@ -11,7 +11,7 @@ namespace RoomServer.Packet.Send
 	{
 		public BonusStage_RewardList(NormalRoom room, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_BONUS_STAGE_REWARD_INFO_LIST_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_BONUS_STAGE_REWARD_INFO_LIST_ACK);
 			ns.Write(0);
 			ns.Write(room.BonusStageRewardInfo.Count);
 			foreach (KeyValuePair<int, GameRewardResult> item in room.BonusStageRewardInfo.OrderBy((KeyValuePair<int, GameRewardResult> o) => o.Key))

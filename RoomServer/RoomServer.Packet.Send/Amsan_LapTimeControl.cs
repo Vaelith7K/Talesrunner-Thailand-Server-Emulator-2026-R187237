@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public Amsan_LapTimeControl(int currenttime, int totaltime, int addtime, bool isCorrect, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_PASS_SURVIVAL_ARITHMETIC_CHECK_POINT_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_PASS_SURVIVAL_ARITHMETIC_CHECK_POINT_ACK);
 			ns.Write(currenttime);
 			ns.Write(totaltime);
 			ns.Write(addtime);

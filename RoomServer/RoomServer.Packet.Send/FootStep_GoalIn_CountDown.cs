@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public FootStep_GoalIn_CountDown(int laptime, int counttime, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_START_TIMEOUT_COUNT_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_START_TIMEOUT_COUNT_ACK);
 			ns.Write(laptime);
 			ns.Write(counttime);
 			_ = last;

@@ -10,7 +10,7 @@ namespace RoomServer.Packet.Send
 	{
 		public eRoom_UPDATE_AVATAR_INFO(Account User, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_UPDATE_AVATAR_INFO);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_UPDATE_AVATAR_INFO);
 			ns.Write(User.RoomPos);
 			WriteAvatarHalf(User.advancedAvatarInfo.m_realAvatarInfo, User, 0);
 			WriteAvatarHalf(User.advancedAvatarInfo.m_costumeAvatarInfo, User, 12);

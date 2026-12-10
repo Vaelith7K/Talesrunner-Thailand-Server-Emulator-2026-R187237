@@ -8,7 +8,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_LapTimeCountdwon2(NormalRoom room, short second, byte round, bool flag, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_TIME_COUNT_END_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_TIME_COUNT_END_ACK);
 			ns.Write(round);
 			ns.Write(second);
 			ns.Write(flag);

@@ -41,6 +41,33 @@ namespace RoomServer.Packet
 			bool isStepOn = reader.ReadBoolean();
 			int itemType = reader.ReadLEInt32();
 			int num3 = reader.ReadLEInt32();
+			int reservedGuildMatchRoomID = 0;
+			if (num == 79)
+			{
+				// RM_SendPlayerInfo ends RoomKind79 with the reserved Int32 followed by
+				// exactly one sequence byte. Reject old/misaligned internal frames.
+				if (reader.Remaining != 5)
+				{
+					User.SendAsync(new GameRoom_CreateRoomError(9, last));
+					Log.Error("GuildMatch MAKE_ROOM internal tail mismatch userNum={0} remaining={1}", User.UserNum, reader.Remaining);
+					return;
+				}
+				reservedGuildMatchRoomID = reader.ReadLEInt32();
+				if (reservedGuildMatchRoomID <= 0)
+				{
+					User.SendAsync(new GameRoom_CreateRoomError(9, last));
+					Log.Error("GuildMatch MAKE_ROOM missing AgentServer PartyID reservation userNum={0}", User.UserNum);
+					return;
+				}
+			}
+			if (num == 81)
+			{
+				// RoomKind81 is created only by atomically pairing an existing
+				// RoomKind79 lobby; a client must never create an unpaired instance.
+				User.SendAsync(new GameRoom_CreateRoomError(9, last));
+				Log.Warning("Rejected direct RoomKind81 creation userNum={0}", User.UserNum);
+				return;
+			}
 			if (num == 79 && (User.GuildNum <= 0 || User.GuildInfo == null))
 			{
 				User.SendAsync(new GameRoom_CreateRoomError(9, last));
@@ -92,6 +119,7 @@ namespace RoomServer.Packet
 				IsStepOn = isStepOn,
 				MapNum = mapNum,
 				RoomKindID = num,
+				GuildMatchRoomID = reservedGuildMatchRoomID,
 				roomkindinfo = value3
 			};
 			lock (User.CreateRoomLock)
@@ -119,6 +147,28 @@ namespace RoomServer.Packet
 					normalRoom.GetSortedHeroClassGameIndices();
 					User.SendAsync(new GameRoom_UnknownResponse(last));
 					User.SendAsync(new GameRoom_ChangeMap_FF0906(normalRoom.MapNum, last));
+					if (normalRoom.RoomKindID == 79)
+					{
+						// Send Guild Match party data only after the standard room-entry
+						// chain has initialized the client's room and player state.
+						Account roomMaster = normalRoom.PlayerList().Find((Account player) => player.RoomPos == normalRoom.RoomMasterIndex);
+						if (normalRoom.GuildInfo != null && !string.IsNullOrEmpty(normalRoom.GuildInfo.guildName) &&
+							!string.IsNullOrEmpty(normalRoom.Name) && !string.IsNullOrEmpty(User.NickName) &&
+							roomMaster != null && !string.IsNullOrEmpty(roomMaster.NickName) &&
+							Rooms.GetRoomForGuild(User.CurrentGuildMatchRoomId) == normalRoom)
+						{
+							User.SendAsync(new GameRoom_GuildMatchRoomInfo(normalRoom, last));
+						}
+						else
+						{
+							Log.Warning(
+								"GuildMatch room created without initial party-info ACK: room={0} guildMatchRoom={1} user={2} guildInfoPresent={3}",
+								normalRoom.ID,
+								normalRoom.GuildMatchRoomID,
+								User.UserNum,
+								normalRoom.GuildInfo != null);
+						}
+					}
 				}
 			}
 		}

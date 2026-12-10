@@ -9,7 +9,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_RewardResult(List<GameRewardResult> rewardresult, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_GAME_REWARD_INFO);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_GAME_REWARD_INFO);
 			ns.Write(1);
 			ns.Write(rewardresult.Count);
 			foreach (GameRewardResult item in rewardresult)

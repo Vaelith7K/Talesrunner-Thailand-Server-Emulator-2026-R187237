@@ -237,20 +237,74 @@ namespace RoomServer.Structuring
 			return false;
 		}
 
+		private byte[] TranslateRoomInnerTx(byte[] packet)
+		{
+			if (packet == null || packet.Length < 2)
+			{
+				return packet;
+			}
+			ushort logicalOpcode = BitConverter.ToUInt16(packet, 0);
+			if (!global::RoomServer.Structuring.Opcode.R187237RoomOpcodeTranslator.TryTranslateTx(logicalOpcode, out ushort wireOpcode))
+			{
+				Serilog.Log.Warning("Unmapped legacy room TX opcode passed through logical={0} user={1} session={2}", logicalOpcode, UserNum, Session);
+				return packet;
+			}
+			byte[] translated = new byte[packet.Length];
+			Buffer.BlockCopy(packet, 0, translated, 0, packet.Length);
+			translated[0] = (byte)(wireOpcode & 0xFF);
+			translated[1] = (byte)(wireOpcode >> 8);
+			return translated;
+		}
+
+		private static byte[] WrapRoomInnerPacket(byte[] packet)
+		{
+			if (packet == null || packet.Length < 2)
+			{
+				return packet;
+			}
+			byte[] wrapped = new byte[packet.Length + 4];
+			wrapped[0] = 0x52; // 'R'
+			wrapped[1] = 0x4D; // 'M'
+			wrapped[2] = 0x49; // 'I'
+			wrapped[3] = 0x31; // version 1
+			Buffer.BlockCopy(packet, 0, wrapped, 4, packet.Length);
+			return wrapped;
+		}
+
 		public void SendAsync(NetPacket packet)
 		{
+			if (packet == null) return;
 			byte[] bytes = packet.ToArray();
-			if (bytes.Length >= 2 && BitConverter.ToUInt16(bytes, 0) == 1359)
+			ushort logicalOpcode = bytes.Length >= 2 ? BitConverter.ToUInt16(bytes, 0) : (ushort)0;
+			bool isStartLoadingAck = logicalOpcode == 1359;
+			NormalRoom currentRoom = Rooms.GetRoom(CurrentRoomId);
+			bool isGuildMatchRoom = currentRoom != null && currentRoom.RoomKindID == 79;
+			if (packet.IsRoomOpcodePacket)
+			{
+				bytes = WrapRoomInnerPacket(TranslateRoomInnerTx(bytes));
+			}
+			if (isStartLoadingAck)
 			{
 				Serilog.Log.Information("Room TX start-loading ACK user={0} session={1} bytes={2} actor={3}",
 					UserNum, Session, bytes.Length, AgentConnect?.Path?.ToString() ?? "<null>");
 			}
+			if (isGuildMatchRoom)
+			{
+				ushort outputOpcode = packet.IsRoomOpcodePacket && bytes.Length >= 6
+					? BitConverter.ToUInt16(bytes, 4)
+					: logicalOpcode;
+				Serilog.Log.Information(
+					"R187237 GuildMatch ROOM_TX_QUEUED user={0} session={1} room={2} roomKind=79 packetKind={3} logicalOpcode={4} outputOpcode={5} bytes={6}",
+					UserNum, Session, CurrentRoomId, packet.IsRoomOpcodePacket ? "inner" : "outer",
+					logicalOpcode, outputOpcode, bytes.Length);
+			}
 			AgentConnect.Tell(bytes);
 		}
 
+		// Byte-array sends from the RoomServer are client room-inner packets forwarded by Agent.
 		public void SendAsync(byte[] msg)
 		{
-			AgentConnect.Tell(msg);
+			AgentConnect.Tell(WrapRoomInnerPacket(TranslateRoomInnerTx(msg)));
 		}
 
 		public void SelectRelayTeam(byte relayteampos)
@@ -305,6 +359,7 @@ namespace RoomServer.Structuring
 			IsReady = false;
 			RoomPos = 0;
 			CurrentRoomId = 0;
+			CurrentGuildMatchRoomId = 0;
 			Team = 0;
 			RelayTeam = 0;
 			RelayTeamPos = 0;

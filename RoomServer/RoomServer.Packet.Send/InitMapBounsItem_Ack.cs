@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public InitMapBounsItem_Ack(byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_ASSAULT_MODE_BONUS_ITEM_MAKE_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_ASSAULT_MODE_BONUS_ITEM_MAKE_ACK);
 			_ = last;
 		}
 	}

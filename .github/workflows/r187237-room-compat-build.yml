@@ -1,0 +1,69 @@
+name: R187237 Room Compatibility Build
+
+on:
+  # Build and acceptance validation are deliberately manual until the source
+  # audit is complete and the owner authorizes the single consolidated run.
+  workflow_dispatch:
+
+jobs:
+  static-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Validate opcode generator carry-over and one-shot overlap cases
+        run: node tools/tests/opcode_table_approval_carryover_acceptance.js
+
+      - name: Validate R187237 GuildMatch raw dispatch
+        run: node tools/tests/guildmatch_r187237_raw_dispatch_acceptance.js
+
+      - name: Validate GuildMatch zone-time response and room-entry trace
+        run: node tools/tests/guildmatch_entry_response_trace_acceptance.js
+
+      - name: Validate R187237 GuildMatch guild-info ACK handshake
+        run: node tools/tests/guildmatch_get_guild_info_ack_acceptance.js
+
+      - name: Validate R187237 GuildMatch party ID raw dispatch
+        run: node tools/tests/guildmatch_party_id_raw_dispatch_acceptance.js
+
+      - name: Validate legacy GuildMatch room lifecycle safety
+        run: node tools/tests/guildmatch_legacy_room_safety_acceptance.js
+
+      - name: Validate GuildMatch room packet safety
+        run: node tools/tests/guildmatch_room_packet_safety_acceptance.js
+
+      - name: Validate GuildMatch dual-namespace party-info body
+        run: node tools/tests/guildmatch_my_partyinfo_dual_opcode_acceptance.js
+
+      - name: Validate independent GuildMatch waiting-room creation
+        run: node tools/tests/guildmatch_independent_room_creation_acceptance.js
+
+      - name: Validate GuildMatch ActionNotify conditional body
+        run: node tools/tests/guildmatch_action_notify_conditional_body_acceptance.js
+
+      - name: Validate GuildMatch Match Action request 1469 body gate
+        run: node tools/tests/guildmatch_match_action_request_body_acceptance.js
+
+      - name: Validate GuildMatch Searching Party Start 1459 body
+        run: node tools/tests/guildmatch_searching_party_start_1459_body_acceptance.js
+
+  build:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build RoomServer
+        run: msbuild RoomServer\RoomServer.csproj /t:Build /p:Configuration=Release /p:Platform=AnyCPU /m /verbosity:minimal
+
+      - name: Build AgentServer
+        run: msbuild AgentServer\AgentServer.csproj /t:Build /p:Configuration=Release /p:Platform=AnyCPU /m /verbosity:minimal

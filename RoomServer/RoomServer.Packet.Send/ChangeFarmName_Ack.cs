@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public ChangeFarmName_Ack(int FarmUniqueNum, string name, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_FARM_CHANGE_FARM_NAME_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_FARM_CHANGE_FARM_NAME_ACK);
 			ns.Write(0);
 			ns.Write(FarmUniqueNum);
 			ns.WriteAnsiFixed_intSize(name);

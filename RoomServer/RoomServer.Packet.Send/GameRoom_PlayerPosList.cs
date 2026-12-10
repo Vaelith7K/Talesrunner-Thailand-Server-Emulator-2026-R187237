@@ -9,7 +9,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_PlayerPosList(List<Account> player, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_CHANGE_USER_ASSIST_ITEMS);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_CHANGE_USER_ASSIST_ITEMS);
 			ns.Write(player.Count);
 			foreach (Account item in player)
 			{

@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_CannotStart(byte errid, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_START_LOADING_FAILED_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_START_LOADING_FAILED_ACK);
 			ns.Write(errid);
 			_ = last;
 		}

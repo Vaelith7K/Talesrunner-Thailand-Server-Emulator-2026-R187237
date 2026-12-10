@@ -209,6 +209,8 @@ namespace RoomServer.Structuring
 
 		public int RivalGuildMatchRoomID;
 
+		public int RivalGuildNum;
+
 		public ConcurrentDictionary<int, short> MapItem = new ConcurrentDictionary<int, short>();
 
 		public bool RealItemAppear;
@@ -362,11 +364,18 @@ namespace RoomServer.Structuring
 			else if (RoomKindID == 79)
 			{
 				GuildInfo = User.GuildInfo;
-				User.CurrentGuildMatchRoomId = Rooms.GuildMatchRoomID;
-				GuildMatchRoomID = Rooms.GuildMatchRoomID;
-				Interlocked.Increment(ref Rooms.GuildMatchRoomID);
-				User.SendAsync(new GameRoom_GuildMatchRoomInfo(User, last));
+				if (settings.GuildMatchRoomID <= 0)
+				{
+					throw new InvalidOperationException("RoomKind79 requires an AgentServer-reserved GuildMatchRoomID.");
+				}
+				GuildMatchRoomID = settings.GuildMatchRoomID;
+				Rooms.ObserveGuildMatchRoomID(GuildMatchRoomID);
+				User.CurrentGuildMatchRoomId = GuildMatchRoomID;
 			}
+			// Queue the room-entry state update before any Guild Match room-inner
+			// packet to the same ClientConnection actor. Its mailbox preserves this
+			// sender's message order, so the client connection is marked InGame and
+			// has CurrentRoomId before it forwards the first Guild Match packet.
 			User.AgentConnect.Tell(new UserEnterRoomOK
 			{
 				Session = User.Session,
@@ -374,6 +383,10 @@ namespace RoomServer.Structuring
 				Pos = User.RoomPos,
 				RoomServerID = ServerStatus.MyRoomServerID
 			});
+			// The Guild Match party-info ACK is deliberately sent by
+			// GameRoomHandle after the complete standard room-entry response chain.
+			// Sending it here would put wire 669 before ENTER_ROOM_DATA_RECV_BEGIN_ACK
+			// and the room/player initialization packets.
 			BroadcastToAgent(new RM_To_AG_CreateRoom_AddList_ACK(this));
 			if (RoomKindID == 75 && FarmRoomInfo.isPublic)
 			{
@@ -608,6 +621,32 @@ namespace RoomServer.Structuring
 		public bool CheckCanStart(Account User, out int ErrorCode)
 		{
 			ErrorCode = 0;
+			if (RoomKindID == 81)
+			{
+				int requiredGuildPartyMembers = ServerSettingHolder.ServerSettings.GuildMatchPartyMemberCount;
+				if (GuildMatchRoomID <= 0 || RivalGuildMatchRoomID <= 0 ||
+					GuildInfo == null || GuildInfo.guildNum <= 0 ||
+					RivalGuildNum <= 0 || GuildInfo.guildNum == RivalGuildNum ||
+					requiredGuildPartyMembers <= 0)
+				{
+					ErrorCode = 3;
+					Log.Warning("GuildMatch start blocked by invalid paired-room identity room={0} party={1} rivalParty={2} guild={3} rivalGuild={4} required={5}",
+						ID, GuildMatchRoomID, RivalGuildMatchRoomID,
+						GuildInfo != null ? GuildInfo.guildNum : 0, RivalGuildNum, requiredGuildPartyMembers);
+					return false;
+				}
+				int ownerGuildPlayers = Players.Values.Count((Account player) =>
+					player.Attribute != 3 && player.GuildNum == GuildInfo.guildNum);
+				int rivalGuildPlayers = Players.Values.Count((Account player) =>
+					player.Attribute != 3 && player.GuildNum == RivalGuildNum);
+				if (ownerGuildPlayers != requiredGuildPartyMembers || rivalGuildPlayers != requiredGuildPartyMembers)
+				{
+					ErrorCode = 3;
+					Log.Information("GuildMatch start waiting for both full parties room={0} owner={1}/{2} rival={3}/{2}",
+						ID, ownerGuildPlayers, requiredGuildPartyMembers, rivalGuildPlayers);
+					return false;
+				}
+			}
 			if (DateTime.Compare(DateTime.Now, ChangeMapTime.AddSeconds(3.0)) < 0)
 			{
 				ErrorCode = 9;
@@ -889,6 +928,41 @@ namespace RoomServer.Structuring
 				ErrorCode = 7;
 				return false;
 			}
+			// GuildMatch waiting rooms are listed as rival candidates, not as
+			// public rooms to join. A paired room admits only its two recorded guilds.
+			if ((RoomKindID == 79 || RoomKindID == 81) && User.Attribute != 3)
+			{
+				bool roomGuildIdentityValid = GuildMatchRoomID > 0 && GuildInfo != null &&
+					GuildInfo.guildNum > 0 && User.GuildNum > 0 && User.GuildInfo != null &&
+					User.GuildInfo.guildNum == User.GuildNum;
+				bool guildAllowed = roomGuildIdentityValid &&
+					(RoomKindID == 79
+						? User.GuildNum == GuildInfo.guildNum
+						: RivalGuildMatchRoomID > 0 && RivalGuildNum > 0 &&
+						  GuildInfo.guildNum != RivalGuildNum &&
+						  (User.GuildNum == GuildInfo.guildNum || User.GuildNum == RivalGuildNum));
+				if (!guildAllowed)
+				{
+					ErrorCode = 9;
+					Log.Warning("GuildMatch room entry rejected: user={0} guild={1} room={2} kind={3} hostGuild={4} rivalGuild={5}",
+						User.UserNum, User.GuildNum, ID, RoomKindID,
+						GuildInfo != null ? GuildInfo.guildNum : 0, RivalGuildNum);
+					return false;
+				}
+				if (RoomKindID == 81)
+				{
+					int partyLimit = ServerSettingHolder.ServerSettings.GuildMatchPartyMemberCount;
+					int existingGuildMembers = Players.Values.Count((Account player) =>
+						player.Attribute != 3 && player.GuildNum == User.GuildNum);
+					if (partyLimit <= 0 || existingGuildMembers >= partyLimit)
+					{
+						ErrorCode = 23;
+						Log.Warning("GuildMatch paired-room side capacity reached: user={0} guild={1} room={2} current={3} limit={4}",
+							User.UserNum, User.GuildNum, ID, existingGuildMembers, partyLimit);
+						return false;
+					}
+				}
+			}
 			if (isPlaying)
 			{
 				ErrorCode = 5;
@@ -923,7 +997,10 @@ namespace RoomServer.Structuring
 				ErrorCode = 23;
 				return false;
 			}
-			if (PlayerCount() < SlotCount || User.Attribute == 3)
+			bool hasAvailableSlot = (RoomKindID == 79 || RoomKindID == 81)
+				? Players.Count < SlotCount
+				: PlayerCount() < SlotCount;
+			if (hasAvailableSlot || User.Attribute == 3)
 			{
 				if (KickedList.TryGetValue(User.UserNum, out var value))
 				{
@@ -1012,13 +1089,26 @@ namespace RoomServer.Structuring
 						Client.CurrentGuildMatchRoomId = GuildMatchRoomID;
 					}
 					bool num = GameMode == 3;
+					if (RoomKindID == 81 && Client.Attribute != 3)
+					{
+						Client.IsGuildMatching = true;
+					}
 					if (IsTeamPlay == 2)
 					{
 						if (!isCompetitionEventMode())
 						{
-							int num2 = Players.Values.Count((Account p) => p.Team == 1);
-							int num3 = Players.Values.Count((Account p) => p.Team == 2);
-							Client.Team = (byte)((RoomKindID == 79) ? 1u : ((num2 <= num3) ? 1u : 2u));
+							if (RoomKindID == 81 && Client.Attribute != 3)
+							{
+								// Team 1 is the paired room's owning guild; Team 2 is
+								// the rival guild. Do not rebalance guild members by count.
+								Client.Team = (byte)((Client.GuildNum == GuildInfo.guildNum) ? 1u : 2u);
+							}
+							else
+							{
+								int num2 = Players.Values.Count((Account p) => p.Team == 1);
+								int num3 = Players.Values.Count((Account p) => p.Team == 2);
+								Client.Team = (byte)((RoomKindID == 79) ? 1u : ((num2 <= num3) ? 1u : 2u));
+							}
 						}
 						else if (Client.PartyType % 2 == 0)
 						{
@@ -1266,6 +1356,10 @@ namespace RoomServer.Structuring
 							{
 								User.TowerEventJoined = false;
 								Client.SendAsync(new TowerEvent_GiveUP_ACK(last));
+							}
+							if (RoomKindID == 81)
+							{
+								User.IsGuildMatching = false;
 							}
 							User.LeaveRoomReset();
 							Client.SendAsync(new GameRoom_LeaveRoomUser_0XA9(roomPos, last));
@@ -1771,6 +1865,10 @@ namespace RoomServer.Structuring
 					BroadcastToAll(new GameRoom_KickPlayer(roomPos, last));
 					Players.Remove(roomPos);
 					PosList.Add(roomPos);
+					if (RoomKindID == 81)
+					{
+						KickedPlayer.IsGuildMatching = false;
+					}
 					KickedPlayer.LeaveRoomReset();
 					KickedPlayer.AgentConnect.Tell(new UserLeaveRoomOK
 					{

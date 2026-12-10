@@ -225,6 +225,13 @@ namespace AgentServer.Structuring
 
 		public int CurrentRoomId { get; set; }
 
+		/// <summary>Guards an in-flight Client-originated GuildMatch RoomKind79 MAKE_ROOM request until room entry, failure, or leave resolves.</summary>
+		public readonly object GuildMatchWaitingRoomLock = new object();
+		public bool GuildMatchWaitingRoomCreatePending { get; set; }
+
+		/// <summary>Agent-reserved GuildMatchRoomID returned in ACK1991 and consumed by the subsequent RoomKind79 MAKE_ROOM.</summary>
+		public int PendingGuildMatchRoomID { get; set; }
+
 		public byte RoomPos { get; set; }
 
 		public bool EndLoading { get; set; }
@@ -322,6 +329,14 @@ namespace AgentServer.Structuring
 
 		public int GuildNum { get; set; } = -1;
 
+		/// <summary>Last observed selector value from the R187237 GUILDMATCH_PROTOCOL packet; semantic meaning is not yet verified.</summary>
+		public int GuildMatchType { get; set; }
+
+		/// <summary>Monotonic per-account count of raw Guild Match Protocol packets received; diagnostic only.</summary>
+		public int GuildMatchProtocolRevision { get; set; }
+
+		public bool GuildMatchLobbyHandshakeReady { get; set; }
+
 
 		public GuildInfo GuildInfo { get; set; }
 
@@ -329,6 +344,11 @@ namespace AgentServer.Structuring
 
 
 		public int CurrentGuildMatchRoomId { get; set; }
+
+		// Preserve the source GuildMatch room identity after UserLeaveRoomOK clears current room state.
+		public int LastGuildMatchRoomId { get; set; }
+
+		public int LastGuildMatchRoomServerID { get; set; }
 
 		public bool RealItem { get; set; }
 
@@ -436,6 +456,12 @@ namespace AgentServer.Structuring
 
 		public void LeaveRoomReset()
 		{
+			lock (GuildMatchWaitingRoomLock)
+			{
+				GuildMatchWaitingRoomCreatePending = false;
+				PendingGuildMatchRoomID = 0;
+				GuildMatchLobbyHandshakeReady = false;
+			}
 			InGame = false;
 			IsReady = false;
 			RoomPos = 0;

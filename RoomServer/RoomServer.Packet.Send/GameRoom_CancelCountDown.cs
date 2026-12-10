@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_CancelCountDown(byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_REQUEST_START_COUNTING_CANCEL_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_REQUEST_START_COUNTING_CANCEL_ACK);
 			_ = last;
 		}
 	}

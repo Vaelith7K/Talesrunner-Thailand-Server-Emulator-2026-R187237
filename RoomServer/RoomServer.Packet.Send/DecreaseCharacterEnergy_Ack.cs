@@ -8,7 +8,7 @@ namespace RoomServer.Packet.Send
 	{
 		public DecreaseCharacterEnergy_Ack(Account User, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_ASSAULT_MODE_DECREASE_CHARACTER_ENERGY_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_ASSAULT_MODE_DECREASE_CHARACTER_ENERGY_ACK);
 			ns.Write((int)User.RoomPos);
 			ns.Write(User.HP);
 			_ = last;
