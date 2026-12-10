@@ -79,6 +79,7 @@ namespace AgentServer.Packet.RoomServer
 				FarmIndex = farmIndex
 			};
 			Rooms.AddOrUpdateRoom(normalRoom.ID, normalRoom);
+			if (roomKindId == 79) Rooms.ObserveGuildMatchRoomID(guildMatchRoomID);
 			// Keep the AgentServer account's GuildMatch room identity synchronized whether
 			// UserEnterRoomOK or this room-list mirror update reaches its actor first.
 			foreach (Account account in ClientConnection.CurrentAccounts.Values)
