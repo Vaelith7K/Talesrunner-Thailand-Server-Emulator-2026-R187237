@@ -289,3 +289,18 @@ Reviewed the actual RoomServer AgentServer actor dispatch and the GuildMatch roo
 - No speculative reset to RoomKind79 was added because doing so would need to restore/replace GuildMatchRoomID, clear reciprocal identity, reinitialize Team/party metadata, update AgentServer mirrors, and match the Client's post-result UI state. Those transitions are not evidenced by the current request traces.
 
 No Build, executable acceptance run, or live Client test was performed.
+
+
+## 19. Waiting-room membership boundary (RoomKind79)
+
+A further check of AgentServer's RoomKind79 room-list filter showed that the GuildMatch browser intentionally lists other guilds' waiting rooms as rival candidates. That list must not be interpreted as permission to enter those rooms as a member.
+
+- Before this fix, NormalRoom.EnterRoomCheck applied GuildMatchPartyMemberCount to RoomKind79 but did not verify that the joining account belonged to the room's guild. A rival/third-party account that obtained a RoomKind79 session could therefore join the waiting party and affect its ready count or search registration.
+- The membership gate now applies to both RoomKind79 and RoomKind81:
+  - RoomKind79 admits only a non-GM account whose authenticated GuildNum and GuildInfo match the waiting room's GuildInfo.guildNum.
+  - RoomKind81 admits only the paired room's owning GuildNum or its positive RivalGuildNum, with a valid account GuildInfo and distinct room-side guild identities.
+- This also closes the narrow transition race where an outsider might pass a RoomKind79 check while the room is being converted to RoomKind81: both states enforce membership in the room's recorded guild set.
+- The existing rival-room list visibility remains unchanged; rival rooms are discoverable as match candidates, but cannot be joined through the ordinary room-entry path.
+- Updated the source acceptance assertion to cover both waiting and paired room admission.
+
+This is an admission boundary only; it does not change status-0/2/3 action semantics, room-list visibility, or database party-size configuration.
