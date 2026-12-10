@@ -396,6 +396,14 @@ assert(partyIdReservationReport.includes('GuildMatchRoomID = (AgentID << 20) | s
   roomServerRoom.includes('Rooms.ObserveGuildMatchRoomID(GuildMatchRoomID);') &&
   connection.includes('PendingGuildMatchRoomID = 0;'),
   'Task99 reservation is carried end-to-end and becomes the exact MyPartyInfo room identity');
+assert(connection.includes('if (wire == 295 && CurrentAccount.isLogin)') &&
+  connection.includes('GameRoomHandle.Handle_EnterRoomForGuild(this, packetReader, b);') &&
+  agentGameRoomHandle.includes('partyIdHigh == 1') &&
+  agentGameRoomHandle.includes('currentAccount.LastGuildMatchRoomId == sourceGuildMatchRoomId') &&
+  agentGameRoomHandle.includes('targetRoom.RoomKindID == 81') &&
+  agentGameRoomHandle.includes('targetPasswordPlaceholderNormalized'),
+  'Raw295 reaches the guarded GuildMatch target resolver and uses the account-bound source PartyID, not the undefined field-2 room key');
+
 assert(csv.split(/\r?\n/).some(line => line.startsWith('80,eServer_GUILDMATCH_GET_PARTY_ID_REQ,')),
   'R187237 manifest confirms raw 80 request name');
 assert(csv.split(/\r?\n/).some(line => line.startsWith('1991,eServer_GUILDMATCH_GET_PARTY_ID_ACK,b8')),
