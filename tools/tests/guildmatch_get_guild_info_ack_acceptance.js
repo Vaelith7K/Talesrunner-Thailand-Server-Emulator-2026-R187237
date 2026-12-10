@@ -81,5 +81,8 @@ assert(connection.includes('Opcodes.eServer_MAKE_ROOM_FAILED_ACK') &&
   connection.includes('UserEnterRoomOK') && connection.includes('UserLeaveRoomOK'),
   'pending room-create state is cleared on RoomServer failure, room entry, and room leave');
 
+assert(roomCreate.includes('Current Client MAKE_ROOM_REQ writer 0x141866f10') &&
+  roomCreate.includes('body helper 0x141867ad0'),
+  'Server MakeRoom parser notes reference the verified Client raw448 serializer and body helper');
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 Guild Match guild-info handshake and Client-originated waiting-room checks');
