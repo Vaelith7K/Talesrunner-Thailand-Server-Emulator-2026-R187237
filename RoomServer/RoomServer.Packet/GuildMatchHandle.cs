@@ -134,10 +134,12 @@ namespace RoomServer.Packet
 					{
 						item2.IsGuildMatching = true;
 					}
-					roomForGuild.RoomKindID = 81;
+					// Publish the paired kind only after its reciprocal identity is ready.
+					// EnterRoomCheck uses RoomKindID as the admission-state discriminator.
 					roomForGuild.RivalGuildMatchRoomID = room.GuildMatchRoomID;
 					roomForGuild.RivalGuildNum = room.GuildInfo.guildNum;
 					roomForGuild.IsSearchGuildMatch = false;
+					roomForGuild.RoomKindID = 81;
 					// The target has changed from a waiting room (79) to a paired room (81).
 					// Refresh AgentServer's mirror before the Client can issue Raw295.
 					roomForGuild.BroadcastToAgent(new RM_To_AG_CreateRoom_AddList_ACK(roomForGuild));
