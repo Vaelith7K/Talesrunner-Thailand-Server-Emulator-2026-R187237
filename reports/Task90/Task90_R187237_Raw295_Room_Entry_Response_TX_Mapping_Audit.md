@@ -15,7 +15,7 @@ Continue Task88/89 by checking whether the existing RoomServer enter-room succes
 - `AgentServer/AgentServer.Structuring.Opcode/OpcodeTxResolver.cs` defines TX as a single logical-to-raw lookup.
 - `AgentServer/AgentServer.Network.Connection/ClientConnection.cs` applies `Profile.Tx.Resolve` in `EncryptPacket` before encryption/framing for ordinary outer `SendAsync`.
 
-Therefore the existing EnterRoomOK serializer is wired to emit R187237 raw outer opcode 1968 when TX translation is enabled on the connection profile.
+Therefore the existing EnterRoomOK serializer is wired to emit R187237 raw outer opcode 1567 when TX translation is enabled on the connection profile.
 
 ### Error response
 
@@ -25,7 +25,7 @@ Therefore the existing EnterRoomOK serializer is wired to emit R187237 raw outer
 - The approved TX table contains logical 91 -> raw 1409.
 - The same AgentServer TX boundary performs the single translation before encryption/framing.
 
-Therefore the existing EnterRoomError serializer is wired to emit R187237 raw outer opcode 91 when TX translation is enabled.
+Therefore the existing EnterRoomError serializer is wired to emit R187237 raw outer opcode 1409 when TX translation is enabled.
 
 ### Important boundary
 
@@ -33,7 +33,9 @@ The serializer's `ns.WriteOP` value is the logical opcode. The approved TX manif
 - logical 1968 -> raw 1567 (success);
 - logical 91 -> raw 1409 (error).
 
-The room-entry response mapping itself is not a newly discovered missing compatibility feature. Do not add a second translation, rewrite these serializers to raw values, or route them through `SendAsyncRaw`; doing so would bypass or double-apply the existing boundary policy.
+The room-entry response mapping itself is already represented in the approved TX boundary. `Conf.EnableTxTranslation` defaults to true, and each ClientConnection snapshots that setting in `ProtocolProfile.Create`. Do not add a second translation, rewrite these serializers to raw values, or route them through `SendAsyncRaw`; doing so would bypass or double-apply the existing boundary policy.
+
+Task41's historical trace summary lists 1968 and 91 as observed outer response values. Those are the legacy logical serializer opcodes, not the R187237 CSV wire values for these two symbols. That older trace must not be treated as proof of the post-TX bytes; a fresh decrypted capture should show 1567 and 1409 if the active connection profile has TX enabled.
 
 ## Combined Raw295 request/response path
 
@@ -51,4 +53,4 @@ No production source or serializer changes are required by this audit. Keep the 
 
 ## Validation limits
 
-Static cross-file source inspection only. No C# build, acceptance-suite execution, packet capture, or live R187237 Client test is claimed.
+Static cross-file source inspection only. No C# build, acceptance-suite execution, fresh packet capture, or live R187237 Client test is claimed.
