@@ -490,3 +490,10 @@ The actual database values are not available in this source repository; the cons
 NormalRoom.PlayerCount intentionally excludes Attribute==3 staff/spectator accounts, but SlotCount is the number of enabled room positions and Players.Count includes every occupied position. Using PlayerCount for GuildMatch room admission could therefore let a non-GM pass the capacity check even when staff accounts already occupy the remaining enabled positions.
 
 RoomKind79/81 now use Players.Count < SlotCount for physical slot admission. Other room kinds retain the existing PlayerCount-based rule, and Attribute==3 retains the existing privileged-entry bypass. The pairing capacity precondition likewise uses SlotCount - Players.Count to calculate truly free positions. Added a source assertion for the GuildMatch-only capacity branch.
+
+
+## 38. Per-guild membership cap inside RoomKind81
+
+The full-party start gate requires exactly GuildMatchPartyMemberCount members from each guild. Without a matching entry cap, either side could admit extra same-guild accounts into the paired room, leaving the room permanently above the exact start count.
+
+NormalRoom.EnterRoomCheck now counts existing non-GM members of the joining account's authenticated GuildNum for RoomKind81 and rejects the next entrant with the existing GuildMatch party-cap error 23 once that side reaches GuildMatchPartyMemberCount. The two guilds are counted independently; the combined room can therefore hold up to twice the configured party size, subject to physical SlotCount/MaxPlayersCount. RoomKind79's existing single-guild cap remains unchanged. Added a source assertion for the per-guild cap.
