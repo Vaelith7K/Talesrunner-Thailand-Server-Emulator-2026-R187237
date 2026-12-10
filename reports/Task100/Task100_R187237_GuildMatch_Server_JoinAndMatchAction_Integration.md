@@ -58,7 +58,13 @@ The inner request is forwarded unchanged only after those checks pass. This prev
 - Packed inner 1266 verifies the same route before forwarding the current PartyID.
 - Client disconnect clears the pending reservation, create-pending flag, and lobby-handshake state under the account lock before the account is removed from the active session table.
 
-### 6. Raw dispatch and diagnostics
+### 6. Atomic RoomServer pair acceptance
+
+RoomServer can receive GuildMatch actions from multiple AgentServer actors. The previous status-1 path validated both waiting rooms and then changed the target room from kind 79 to kind 81 without a shared lock. Two simultaneous accepts could therefore race and both attempt to claim the same rival room.
+
+A RoomServer-wide `GuildMatchPairingLock` now serializes the complete ChooseGuildForMatch validation and state transition. The second request re-reads the room states after acquiring the lock and is rejected if the target has already transitioned to kind 81. Existing serializers and status behavior are unchanged.
+
+### 7. Raw dispatch and diagnostics
 
 - ClientConnection intercepts raw 1469 before the legacy logical-opcode switch and routes it to the dedicated parser.
 - Raw 920 remains in the generic withheld-stage path.
@@ -66,7 +72,7 @@ The inner request is forwarded unchanged only after those checks pass. This prev
 - Updated the dedicated Raw1469 source-contract test and raw-dispatch regression assertions.
 - Updated Task57 and Task59 to mark the earlier fail-closed decision as superseded by the constrained resolver.
 
-### 7. Existing ACK1991 room identity lifecycle retained
+### 8. Existing ACK1991 room identity lifecycle retained
 
 - AgentServer reserves the GuildMatchRoomID before ACK1991.
 - The same ID is appended to the internal AgentServer-to-RoomServer create message.
@@ -98,7 +104,7 @@ The inner request is forwarded unchanged only after those checks pass. This prev
 ## Remaining server-side review before the single build/test pass
 
 1. Source review confirmed RoomServer emits `RemoveRoom` and AgentServer removes the corresponding room mirror; the exact RM_CreateRoom_REQ tail is now guarded at five bytes (reserved Int32 + sequence byte).
-2. Keep the legacy RoomServer status 0/1/2/3 notification behavior unchanged until the Client action callback and real state transitions are validated together; the new Raw1469 route validates IDs but does not rewrite these business semantics.
+2. Keep the legacy RoomServer status 0/1/2/3 notification behavior unchanged until the Client action callback and real state transitions are validated together; the new Raw1469 route validates IDs and the pairing lock prevents double-claim races, but neither rewrites those business semantics.
 3. The reservation remains reusable if the Client retries Raw80 before creating a room; create failures, leave, entry, reset, and disconnect clear it. A lost RoomServer response after a one-way internal forward still requires runtime observation; no speculative timer/retry was added.
 4. Then run one consolidated AgentServer + RoomServer build, fix all compile issues together, run the acceptance suite, and only then begin live Client testing.
 
