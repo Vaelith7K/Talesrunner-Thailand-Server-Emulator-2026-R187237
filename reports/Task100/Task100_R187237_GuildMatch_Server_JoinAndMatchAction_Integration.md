@@ -211,3 +211,25 @@ Checked the three packet emitters used immediately after status-1 pairing:
 Consequently, the ordinary RoomKind81 EnterRoom sequence does not need to replay these GuildMatch metadata packets for the normal pair-then-enter flow: both sides have already received their own party information and the rival information before moving. The new entrant then receives the standard room/player list, which includes each player's guild identity and Team. No additional GuildMatch metadata resend was added without evidence of a reconnect or late-entry case that misses the original notifications.
 
 This closes the source-level question of whether the existing pair notifications cover both sides. Reconnect/late-entry restoration remains unverified at runtime.
+
+
+## 15. Paired-room admission and team ownership hardening
+
+The deeper post-pairing review found two concrete gaps in the ordinary RoomServer room-entry path:
+
+1. Raw295 validated the rival guild and paired-room mirror, but the generic RM_UserEnterRoom_REQ / NormalRoom.EnterRoomCheck path did not validate guild membership for RoomKind81. A caller able to obtain the paired room session could therefore attempt ordinary room entry without being one of the two matched guilds.
+2. RoomKind79 correctly places its waiting-party members on Team 1. After conversion to RoomKind81, however, the generic join path balanced all new entrants by current team counts. Unequal party sizes or a late join could place a member of the rival guild onto Team 1, or a member of the room-owning guild onto Team 2. This conflicts with the existing result path, which treats GuildNum as the GuildMatch identity and Team as the team-result field.
+
+### Changes made
+
+- NormalRoom.EnterRoomCheck now rejects non-GM RoomKind81 entrants unless the room has valid, distinct owner/rival guild IDs and the account has a matching authenticated GuildNum plus matching GuildInfo.
+- NormalRoom.EnterRoom now assigns Team 1 to the paired room's owning GuildNum and Team 2 to RivalGuildNum for non-GM RoomKind81 entrants when IsTeamPlay is 2. Other room kinds retain the original balancing behavior. Existing owner-guild members retain Team 1 from their RoomKind79 waiting-room lifecycle.
+- RoomServer.Packet.GameRoomHandle.Handle_CreateGameRoom now rejects direct client creation of RoomKind81. That kind is a paired state reached only by the status-1 transition from an already valid RoomKind79 room; allowing direct creation would create an unpaired room without GuildInfo or reciprocal identity.
+- Extended guildmatch_party_id_raw_dispatch_acceptance.js with source assertions for paired-room guild admission, deterministic guild-to-team assignment, and direct-create rejection.
+
+### Boundaries and remaining checks
+
+- The RoomKind81 admission check intentionally permits Attribute==3 staff/spectator accounts, matching the existing privileged-entry convention. They remain outside ordinary player-count/start minimum calculations; runtime UI behavior for staff spectators is not asserted.
+- The team binding applies only when IsTeamPlay == 2. Actual RoomKind81 GameMode, IsTeamPlay, MinUser, and MaxUser values still come from the live usp_getRoomKindID / room-kind configuration and must be checked during the consolidated environment validation.
+- No third-party account can now use the normal room-entry path to join a paired room; the Raw295 path remains additionally bound to the caller's saved source PartyID, source guild, RoomServer, and unique reciprocal target.
+- No Build, executable acceptance run, or live Client test was performed. This remains source-level implementation only.
