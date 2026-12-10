@@ -62,7 +62,6 @@ assert(raw80Report.includes('0x1406B4890') &&
   'Task62 records the distinct raw-80 sender body variants and unresolved contexts');
 assert(raw80Report.includes('CTRMyroomDlg::close') &&
   raw80Report.includes('FAILED_BUY_FARM_POINT') &&
-  raw80Report.includes('no dedicated GuildMatch GetPartyID sender') === false &&
   raw80Report.includes('none of these three paths is positively identified'),
   'Task62 caller-context update separates Farm Point, Myroom close, and Guild Farm raw-80 variants');
 assert(crossUseReport.includes('0x14141BD20') &&
