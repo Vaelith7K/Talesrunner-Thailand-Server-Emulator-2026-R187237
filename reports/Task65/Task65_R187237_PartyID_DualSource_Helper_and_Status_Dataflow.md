@@ -124,3 +124,10 @@ Static disassembly of the uploaded R187237 Client binary. No live Client test, C
 ## 6. Task67 — Status 0 caller refinement
 
 Status 0 callsite `0x141020286` is under the UI `ApplyBtn` label branch, not the CancelBtn branch. The ApplyBtn path parses `TeamList`, indexes a record with stride `0xB0`, and passes qword `[record-0x30]` to the raw-1469 helper with Status 0. Backend semantics remain unproven.
+
+
+## 7. Task68 — Raw 1469 is gated by enableMakeGuildParty
+
+The string lookup in helper `0x14068F2D0` is now resolved to the literal ServerSetting key `enableMakeGuildParty` at VA `0x141B8E170`. The default value adjacent to it is `"true"`; the helper compares the resolved value to literal `"false"` at `0x141B52568` and skips the direct raw-1469 send only on that exact match.
+
+This supports describing raw 1469 as part of the Make Guild Party feature path. It does not prove that every raw-1469 sender uses this helper or define the server state transitions.
