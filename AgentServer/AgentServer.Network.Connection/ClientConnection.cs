@@ -157,6 +157,12 @@ namespace AgentServer.Network.Connections
 			});
 			Receive<UserLeaveRoomOK>(delegate
 			{
+				if (clientConnection.CurrentAccount.CurrentGuildMatchRoomId > 0 &&
+					clientConnection.CurrentAccount.RoomServerID > 0)
+				{
+					clientConnection.CurrentAccount.LastGuildMatchRoomId = clientConnection.CurrentAccount.CurrentGuildMatchRoomId;
+					clientConnection.CurrentAccount.LastGuildMatchRoomServerID = clientConnection.CurrentAccount.RoomServerID;
+				}
 				clientConnection.CurrentAccount.CurrentRoomId = 0;
 				clientConnection.CurrentAccount.InGame = false;
 				clientConnection.CurrentAccount.RoomPos = 0;
