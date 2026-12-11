@@ -94,7 +94,14 @@ Client ACK parser at `0x140722E30` expects wire `1797` with:
 
 The old AgentServer dispatch incorrectly routed request wire `2051` (logical `377`) to `Handle_GuildMatch_GetRankMyGuild`. The existing `guildMatchGetLatestMatch` helper and `usp_guildMatchGetLatestMatch` already provide the first three row fields. The new ACK serializer uses raw wire `1797` and writes two zero placeholders for the conditional matchType-`3` fields because the current server result model does not expose their source values.
 
-## 7. Source changes
+## 7. Other Client rank endpoints
+
+- `RANK_BY_NUM_REQ` wire `381`, Client sender at `0x14068E4B0`: byte rankKind, 32-bit start rank, 32-bit count (`10` in the observed callers). This matches the existing `GuildMatchHandle.Handle_GuildMatch_GetRankRange` reader.
+- `RANK_MY_GUILD_REQ` wire `1537`, Client sender at `0x14102B900`: one-byte rankKind (`2` in the observed direct-rank caller). Added the missing logical enum/dispatch to `Handle_GuildMatch_GetRankMyGuild`.
+- Client ACK wires are `632` for My Guild Rank and `1597` for Rank Range. Existing serializers use logical opcodes `1668` and `1002`, respectively. The exact TX pairs `(632,1668)` and `(1597,1002)` were added to `ApprovedTxEntries`; `Conf.EnableTxTranslation` is true in the current AgentServer config.
+- `RANK_BY_SEARCH_REQ` wire `791`, Client sender at `0x14068E700`: byte rankKind, length-prefixed search string, 32-bit count (`10`). There is no current RX mapping for wire `791` and no GuildMatch-specific search DB handler. The generic `RankHandle.Handle_SearchRank` currently maps GuildMatch rank kinds `2/3/10` to the normal-rank DB path, so routing wire `791` there would be incorrect. Keep this request withheld until the correct GuildMatch search DB contract is established.
+
+## 8. Source changes
 
 The Mode 9 flow required no change: the Client and source agree that the RoomServer registration value `3` is separate from GuildMatch type `9`.
 
