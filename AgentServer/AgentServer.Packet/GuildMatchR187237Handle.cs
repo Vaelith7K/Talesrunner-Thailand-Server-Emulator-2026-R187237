@@ -150,26 +150,29 @@ namespace AgentServer.Packet
 				";roomServer=" + account.RoomServerID + ";mapping=canonical_high1_lowDWORD_to_unique_room_mirror");
 		}
 
-		// These R187237 requests have confirmed names but remain without an approved
-		// legacy body mapping. Consume them at the raw boundary so they cannot fall
-		// through into an unrelated R186632 logical opcode with the same number.
-		// Raw 295 is password-bearing: record metadata only and never inspect/log its body.
-		public static void Handle_UnmappedStageRequest(ClientConnection client, byte[] packet, ushort rawOpcode)
+		// R187237 outer eServer_GUILDMATCH_MY_PARTYINFO_REQ wire 920 has no
+		// request body. Forward only the authenticated user's current room identity
+		// to RoomServer; it owns the live room master/name/guild snapshot.
+		public static void Handle_MyPartyInfoRequest(ClientConnection client, byte[] packet, byte last)
 		{
-			if (rawOpcode != 920) return;
 			int bodyBytes = GetBodyLength(packet);
-			Log.Warning(
-				"R187237 GuildMatch request raw={0} bodyBytes={1}; dispatch withheld: reason=body_contract_unverified",
-				rawOpcode,
-				bodyBytes);
-			GuildMatchProtocolTrace.Event(
-				client != null ? client.ConnectionId : null,
-				"920_MY_PARTYINFO_REQ_REACHED",
-				920,
-				bodyBytes,
-				"dispatch=withheld;body=not_captured");
+			Account account = client != null ? client.CurrentAccount : null;
+			if (bodyBytes != 0 || account == null || account.RoomServerID <= 0 ||
+				account.CurrentRoomId <= 0 || account.Session <= 0)
+			{
+				Log.Warning("R187237 outer MY_PARTYINFO_REQ rejected user={0} room={1} bodyBytes={2} roomServer={3}",
+					account != null ? account.UserNum : 0, account != null ? account.CurrentRoomId : 0,
+					bodyBytes, account != null ? account.RoomServerID : 0);
+				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null,
+					"920_MY_PARTYINFO_REQ_REJECTED", 920, bodyBytes, "reason=invalid_empty_request_or_no_room");
+				return;
+			}
+			ServerStatus.ToRoomServer(
+				new AG_To_RM_GuildMatchMyPartyInfoRequest(account.Session, account.CurrentRoomId, last),
+				account.RoomServerID);
+			GuildMatchProtocolTrace.Event(client.ConnectionId, "920_MY_PARTYINFO_REQ_FORWARDED",
+				920, bodyBytes, "roomServer=" + account.RoomServerID + ";room=" + account.CurrentRoomId);
 		}
-
 		// R187237 Raw80 is the GuildMatch Lobby JoinBtn1 request (Int32 value 79).
 		// ACK1991 must carry the same 64-bit identity later published by MyPartyInfo.
 		// Reserve its low DWORD centrally now, then pass that reservation through the
