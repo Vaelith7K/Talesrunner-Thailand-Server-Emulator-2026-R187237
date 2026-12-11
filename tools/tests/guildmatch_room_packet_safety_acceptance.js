@@ -38,7 +38,8 @@ assert(choose.includes('ReferenceEquals(room, roomForGuild)'),
   'a room cannot be selected as its own GuildMatch rival');
 assert(choose.includes('room.GuildInfo.guildNum == roomForGuild.GuildInfo.guildNum'),
   'two different rooms belonging to the same guild cannot be matched against each other');
-assert(choose.includes('roomForGuild.RivalGuildPartyInfo = GuildMatchPartyInfoSnapshot.FromRoom(room);'),
+assert(choose.includes('GuildMatchPartyInfoSnapshot callerPartyInfo = GuildMatchPartyInfoSnapshot.FromRoom(room);') &&
+  choose.includes('roomForGuild.RivalGuildPartyInfo = callerPartyInfo;'),
   'paired room captures the rival party before its source waiting room can disappear');
 
 const guardStart = handle.indexOf('private static bool CanSerializeGuildMatchRoom');
