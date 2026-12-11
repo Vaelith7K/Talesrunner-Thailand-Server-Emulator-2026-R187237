@@ -7,7 +7,7 @@ namespace RoomServer.Structuring.Opcode
 {
     public static class R187237RoomOpcodeTranslator
     {
-        public const int MatchedEntryCount = 258;
+        public const int MatchedEntryCount = 259;
 
         // Client wire opcode -> legacy RoomOpcodes value used by existing handlers.
         private static readonly Dictionary<ushort, ushort> WireToLegacy = new Dictionary<ushort, ushort>
@@ -25,6 +25,7 @@ namespace RoomServer.Structuring.Opcode
             { 325, 1644 }, // eRoom_FORWARD_TO_ROOM_USER_REQ
             { 1739, 328 }, // eRoom_FORWARD_TO_ROOM_USER_ACK
             { 1466, 1322 }, // eRoom_GUILDMATCH_OTHER_PARTYINFO_REQ
+            { 74, 74 }, // eRoom_GUILDMATCH_OTHER_PARTYINFO_ACK
             { 1501, 1501 }, // eRoom_GUILDMATCH_MY_PARTYINFO_REQ
             { 567, 1235 }, // eRoom_ROOM_OPTION_MODIFY_TITLE_REQ
             { 45, 637 }, // eRoom_ROOM_OPTION_MODIFY_TITLE_ACK
@@ -288,6 +289,7 @@ namespace RoomServer.Structuring.Opcode
             { 1644, 325 }, // eRoom_FORWARD_TO_ROOM_USER_REQ
             { 328, 1739 }, // eRoom_FORWARD_TO_ROOM_USER_ACK
             { 1322, 1466 }, // eRoom_GUILDMATCH_OTHER_PARTYINFO_REQ
+            { 74, 74 }, // eRoom_GUILDMATCH_OTHER_PARTYINFO_ACK
             { 1501, 1501 }, // eRoom_GUILDMATCH_MY_PARTYINFO_REQ
             { 1235, 567 }, // eRoom_ROOM_OPTION_MODIFY_TITLE_REQ
             { 637, 45 }, // eRoom_ROOM_OPTION_MODIFY_TITLE_ACK
