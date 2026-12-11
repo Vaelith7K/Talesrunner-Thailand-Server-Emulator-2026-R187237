@@ -61,6 +61,8 @@ function methodBody(text, signature) {
 const handler = methodBody(source, 'public static void Handle_SaveCharSetting(');
 const parser = methodBody(source, 'private static bool ReadCharSettingPartPairs(');
 const transform = methodBody(source, 'private static bool TryReadTransformMap(');
+const persistence = methodBody(source, 'public static bool MyRoomSetCharacterSetting(');
+const costumeLoader = methodBody(source, 'private static bool TryLoadCostumeSetting(');
 
 check('handler-present', handler.length > 0, 'SaveCharSetting handler exists');
 check('parser-present', parser.length > 0, 'tail parser exists');
@@ -111,6 +113,19 @@ check('transform-entry-validated', transform.includes('slot < 1 || slot > 14')
 check('stats-preserved', source.includes('Handle_CharacterStatReset(')
   && source.includes('Handle_CharacterStatConfirm('),
   'MyRoom Stats reset and confirm handlers remain present');
+
+check('real-transform-parameter-binding',
+  persistence.includes('AddParamInt("transExpansion", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_expansion)')
+  && persistence.includes('AddParamInt("transAcWrist", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_acWrist)'),
+  'Real Avatar Expansion and Wrist are passed to their matching stored-procedure parameters');
+check('costume-transform-parameter-binding',
+  persistence.includes('AddParamInt("transExpansion", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_expansion)')
+  && persistence.includes('AddParamInt("transAcWrist", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_acWrist)'),
+  'Costume Expansion and Wrist are passed to their matching stored-procedure parameters');
+check('costume-reload-includes-tail',
+  costumeLoader.includes('IFNULL(fdPart,0) AS fdPart')
+  && costumeLoader.includes('cos.SetWear(14, (ushort)r.GetInt32(14))'),
+  'Costume reload maps the stored fdPart field into Wear slot 14');
 
 process.stdout.write('RESULT ' + (failures === 0 ? 'PASS' : 'FAIL')
   + ' tools/tests/r187237_myroom_savecharsetting_parser_acceptance.js checks=' + checks
