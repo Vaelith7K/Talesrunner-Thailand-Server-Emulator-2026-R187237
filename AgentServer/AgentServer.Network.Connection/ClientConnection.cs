@@ -1870,6 +1870,9 @@ namespace AgentServer.Network.Connections
 				case Opcodes.eServer_GUILDMATCH_GET_LATEST_MATCH_REQ:
 					GuildMatchHandle.Handle_GuildMatch_GetLatestMatch(this, packetReader, b);
 					break;
+				case Opcodes.eServer_GUILDMATCH_RANK_MY_GUILD_REQ:
+					GuildMatchHandle.Handle_GuildMatch_GetRankMyGuild(this, packetReader, b);
+					break;
 				case Opcodes.eServer_GUILDMATCH_GET_PARTY_ID_REQ:
 					GameRoomHandle.Handle_JoinGuildMatch(this, CurrentAccount != null ? CurrentAccount.PendingGuildMatchRoomID : 0, b);
 					break;
