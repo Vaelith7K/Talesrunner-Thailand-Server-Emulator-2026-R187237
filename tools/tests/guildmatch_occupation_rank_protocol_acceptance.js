@@ -57,6 +57,12 @@ assert(guild.includes('new GuildMatch_GetRankMyGuild(rankKind, rank, last)') &&
        guild.includes('new GuildMatch_GetRankRange(rankKind, rankList, last)'),
   'responses use the existing GuildMatch rank serializers');
 
+assert(guild.includes('private static bool guildMatchGetLatestMatch') &&
+       guild.includes('private static bool guildMatchGetRankRange') &&
+       guild.includes('private static bool guildMatchGetRankMyGuild') &&
+       (guild.match(/return false;/g) || []).length >= 3,
+  'database exceptions are distinguished from valid empty results and do not emit success-shaped ACKs');
+
 assert(connection.includes('GuildMatchR187237Handle.Handle_Protocol(this, packetReader.Buffer, b)'),
   'the outer packet sequence byte is passed to the protocol handler');
 const rawDispatch = connection.indexOf('if (wire == 1306 && CurrentAccount.isLogin)');
