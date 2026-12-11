@@ -301,7 +301,7 @@ namespace AgentServer.Packet
 				ushort flags = reader.ReadLEUInt16();
 				ushort character = reader.ReadLEUInt16();
 				ushort slot = reader.ReadLEUInt16();
-				_ = reader.ReadLEUInt16(); // Previous/current item ID; transform kind is in the maps.
+				_ = reader.ReadLEUInt16(); // Client diff itemKind; transformKind is carried by the two transform maps.
 
 				if ((flags != 0 && flags != 1 && flags != 0x0100 && flags != 0x0101)
 					|| character != (ushort)realParts.m_character
