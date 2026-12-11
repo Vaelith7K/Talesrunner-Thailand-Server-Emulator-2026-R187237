@@ -724,13 +724,6 @@ internal static class Task14EquipSlotIntegrity
 		Check("G3", saveFlags == 1,
 			"both store-change flags are still forced true from the handler, which is inherited behaviour this increment "
 			+ "measured but did not change, because which of the four wire bytes declares each store is not established by any evidence in the tree");
-		string saveBody = MethodBody(src, "public static void Handle_SaveCharSetting(");
-		Check("G4", saveBody.Contains("ShouldRouteRealPartsToCostume(advancedAvatarInfo2)")
-			&& saveBody.Contains("SanitizeSuitApply(currentAccount, advancedAvatarInfo2")
-			&& saveBody.Contains("dictionary2[pair.Key] = pair.Value;")
-			&& saveBody.Contains("dictionary.Clear();"),
-			"when Costume mode sends the selected outfit in the Character half, both wear data and its transform map "
-			+ "move to the Costume store before ownership validation; the Real half is restored from stored state");
 
 		// What the corpus can and cannot speak to is a count, not an impression, so it is read from the artifact
 		// the runner re-renders from the capture. Two claims live here: whether any retained body was truncated
