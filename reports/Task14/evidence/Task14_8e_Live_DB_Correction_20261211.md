@@ -1,0 +1,88 @@
+# Task 14.8-E — Live MyRoom procedure correction (2026-12-11)
+
+## Authority and scope
+
+This note records the Owner-provided live MariaDB/Navicat `SHOW CREATE PROCEDURE` evidence from 2026-12-11. It supersedes the costume-clear diagnosis in the older Task14.8-E starter-schema report and the proposed SQL replacement file. The live procedure text is authoritative for the Owner's database; the repository's starter SQL is not.
+
+No database connection was opened and no stored procedure was changed by this commit.
+
+## Corrected findings
+
+### 1. The wrist predicate typo is in the REAL Avatar procedure
+
+The Owner-provided live `usp_myRoomSetCharacterSetting` body contains:
+
+```sql
+WHEN transAcWrist > 20000
+ AND transExpansion < 30000
+ AND transAcWrist <> 65535
+THEN transAcWrist
+```
+
+The upper-bound comparison incorrectly references `transExpansion`. The predicate must compare the wrist parameter with its own upper bound:
+
+```sql
+WHEN transAcWrist > 20000
+ AND transAcWrist < 30000
+ AND transAcWrist <> 65535
+THEN transAcWrist
+```
+
+The C# call site already binds the values separately and correctly:
+- `transExpansion` receives `m_realAvatarInfo.m_expansion`.
+- `transAcWrist` receives `m_realAvatarInfo.m_acWrist`.
+- The Costume call site likewise binds the two Costume fields separately.
+
+This is a database routine typo, not an opcode mapping or C# parameter-order defect.
+
+### 2. The live Costume procedure already accepts zero as an unequip
+
+The Owner-provided live `usp_myRoomSetCostumeCharacterSetting` uses per-field predicates of this form:
+
+```sql
+IF transAcWrist > 20000
+   AND transAcWrist < 30000
+   AND transAcWrist <> 65535
+THEN SET costumeAcWrist = transAcWrist;
+ELSEIF acWrist <> 65535
+THEN SET costumeAcWrist = acWrist;
+END IF;
+```
+
+The same live-procedure pattern uses the ordinary input value whenever it is not `65535`. Therefore `0` is assigned and clears the Costume slot; `65535` preserves the existing value through the procedure's NULL/IFNULL update behavior.
+
+The live procedure updates `UserCostumeCharacterSetting` by `fdUserNum` and sets `fdCharacter = transCharacter`. The Owner confirmed this is the deployed procedure. The live procedure list does not contain `usp_myRoomGetCostumeCharacterSetting`; do not create or call one.
+
+### 3. Older starter-schema repair proposal is not applicable to the live DB
+
+The older `Task14_8e_costume_clear_repair.sql` was generated from `tr_game_db_starter_20261012.sql` and proposed removing 14 `AND <bare> <> 0` predicates from the Costume procedure. That premise conflicts with the Owner-provided live Costume definition, whose fallback accepts zero and whose transform predicates exclude only the `65535` keep marker.
+
+Consequently:
+- Do NOT apply `Task14_8e_costume_clear_repair.sql` to the Owner's live database.
+- Do NOT alter the Costume procedure based on the starter-schema `<> 0` diagnosis.
+- Treat the historical report's claims that the live Costume procedure rejects zero as superseded.
+- The remaining confirmed database defect is the single `transAcWrist` upper-bound typo in the REAL Avatar procedure.
+
+## Safe next action
+
+The full literal `CREATE PROCEDURE` wrapper/metadata for live `usp_myRoomSetCharacterSetting` is not present in the retained evidence; only the body was provided. Do not reconstruct a replacement routine or invent its DEFINER, SQL SECURITY, parameter signature, or charset metadata.
+
+Before any DB write, capture the complete live definition with:
+
+```sql
+SHOW CREATE PROCEDURE usp_myRoomSetCharacterSetting;
+```
+
+Then prepare a lossless replacement preserving the complete captured definition and changing only the incorrect upper-bound identifier from `transExpansion` to `transAcWrist`. Apply only after the Owner reviews the exact before/after diff and authorizes it. Verify with a fresh `SHOW CREATE PROCEDURE` and a controlled Wrist-transform save/reload test.
+
+## Source-side review
+
+The R187237 C# save call sites pass the Real and Costume `transExpansion` and `transAcWrist` parameters to their matching procedure parameter names. No C# source change is justified by this SQL typo. The earlier SaveCharSetting parser correction remains separate and does not modify stored procedures.
+
+## Status
+
+- Real Avatar wrist predicate: CONFIRMED live SQL typo; replacement awaits full CREATE wrapper and Owner approval.
+- Costume zero-clear: already supported by the Owner-provided live procedure; no repair required.
+- Starter-schema costume repair SQL: SUPERSEDED for the live DB; do not execute.
+- Database mutation: NOT PERFORMED.
+- Release build / live Client test: NOT PERFORMED.
