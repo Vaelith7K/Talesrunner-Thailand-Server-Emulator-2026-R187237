@@ -202,6 +202,7 @@
     <Compile Include="AgentServer.Packet.RelayServer\NET_RemoveClient.cs" />
     <Compile Include="AgentServer.Packet.RoomServer\AG_TO_RM_TO_User.cs" />
     <Compile Include="AgentServer.Packet.RoomServer\AG_TO_RM_TO_User_ME.cs" />
+    <Compile Include="AgentServer.Packet.RoomServer\AG_To_RM_GuildMatchMyPartyInfoRequest.cs" />
     <Compile Include="AgentServer.Packet.RoomServer\eRoom_CHANGE_USER_ACTIVE_ITEMS.cs" />
     <Compile Include="AgentServer.Packet.RoomServer\eRoom_CHANGE_USER_ACTIVE_ITEM_.cs" />
     <Compile Include="AgentServer.Packet.RoomServer\eRoom_CHANGE_USER_AVATAR_LOCK.cs" />
