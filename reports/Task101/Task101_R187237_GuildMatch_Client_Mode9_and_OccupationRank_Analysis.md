@@ -171,12 +171,13 @@ Updated the GuildMatch acceptance checks for:
 - explicit project compile includes for the new old-style `.csproj` files.
 
 Key commits:
-- Snapshot model: `34a2047fe95b41b310aa8c95018e85e9d646cdd9`
+- Snapshot model/storage and refresh: `34a2047fe95b41b310aa8c95018e85e9d646cdd9`, `dc7620f249bbb9024c04f47b8106afcdfbe52caf`, `265585f81059fe61ff830f1d2932fef20b4c83cd`
 - Other ACK serializer: `518a45efb0e5afe5db4516d930aff806e398e671`
 - Other ACK opcode and translator: `5529071af87c44ad0c73829f5675de3ce778458d`, `bebfb16947e249ea7261bf44508eff2fde45e973`
 - Party-info handlers and dispatch: `184c93f89cc1c0ec7a5ab705adba834e0cf6c5ff`, `f4693e93d6341ba5ea13cb0c3753967a536d5e2c`
 - Pair snapshot validation: `9771e3c78acf10aa0150fff135b08cd264f8b730`
-- Outer wire-920 bridge: `e49e59bb985e92f38655a4eef0747a15a70b2ad2`, `b8132b4a78c99bfab67aadc5908ddce9a7e9bb5a`, `abd9d891f6242ab9789ee045eb2387b3842c6449`, `b583dbb0d3ec485390ce0496898198b58105ce8d`, `59974b9434ff9813e8d2438900d9e188de4377c1`, `140eb9d3478c7a7c6781386cf7264b659ee54e60` (reuses the existing OnlyMe RM envelope with sentinel `-1`; no new RMProtocol enum value)
+- Outer wire-920 bridge: `17821934edc76cbac176f8bb090c557c7b97eccb`, `1a03681bcdbe12e7c72b1cddf948ae7a8b3a90b1`, `e49e59bb985e92f38655a4eef0747a15a70b2ad2`, `abd9d891f6242ab9789ee045eb2387b3842c6449`, `b583dbb0d3ec485390ce0496898198b58105ce8d`, `59974b9434ff9813e8d2438900d9e188de4377c1`, `140eb9d3478c7a7c6781386cf7264b659ee54e60` (reuses the existing OnlyMe RM envelope with sentinel `-1`; no new RMProtocol enum value)
+- Outer ACK serializer: `77e6ce494a8b150a8aab20e10b3655524e92dffb`, `cdddd18855aa28b4efcf7c18555c9135c884a9ad`, `635d529ed969171079d938d1a1f5ec3ddd276dd0`, `160bec86b277298580555e5353d9db5af15b4675`, `08a8420d40a78b5b4a1ade53f49da4a605eba8c2`
 - Old-style project includes: `232bd3dcacdcb7e3c53ba4d73dc831df859ac1ca`
 - Mirrored RoomOpcodes alignment: `15bd4a4025b980afb23374bf06fc9ae1f1703247`, `19b7dee7b12c7e70d68f4543807d0ea0f028068c`; alignment test updated: `1131a18da5b568b226b167d80c0523d642effb1c`, `2d0588ed372c27e8293bf4dbe6b6f5fc3ec6e5bd`, `a3452eafb9761a34d5eac2155b32e4cda1fb4707`
 - Regression updates: `e0ad224182a71c38da40d1c7535afdac1542e8b2`, `140eb9d3478c7a7c6781386cf7264b659ee54e60`, `fcfee60814b7811db4b42ea51e3c79a5f130bdf2`
