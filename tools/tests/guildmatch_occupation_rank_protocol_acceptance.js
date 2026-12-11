@@ -21,6 +21,7 @@ const rankKinds = read('AgentServer/AgentServer/eRequestRankKind.cs');
 const table = read('AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs');
 const opcodes = read('AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs');
 const latestAck = read('AgentServer/AgentServer.Packet.Send/GuildMatch_GetLatestMatchAck.cs');
+const csv = read('csv/trgame_unpacked_opcode.csv');
 
 const methodStart = protocol.indexOf('public static void Handle_Protocol(');
 const methodEnd = protocol.indexOf('private static int GetUserNum(', methodStart);
@@ -78,6 +79,15 @@ assert(rawDispatch >= 0 && logicalSwitch > rawDispatch,
 assert(opcodes.includes('eServer_GUILDMATCH_RANK_MY_GUILD_REQ = 1537') &&
        opcodes.includes('eServer_GUILDMATCH_RANK_BY_NUM_REQ = 1856'),
   'direct rank request logical enums remain available');
+
+assert(connection.includes('case Opcodes.eServer_GUILDMATCH_RANK_MY_GUILD_REQ:') &&
+       connection.includes('GuildMatchHandle.Handle_GuildMatch_GetRankMyGuild(this, packetReader, b);') &&
+       connection.includes('case Opcodes.eServer_GUILDMATCH_RANK_BY_NUM_REQ:') &&
+       connection.includes('GuildMatchHandle.Handle_GuildMatch_GetRankRange(this, packetReader, b);'),
+  'both direct Client rank request opcodes reach their matching handlers');
+assert(csv.split(/\r?\n/).includes('1797,eServer_GUILDMATCH_GET_LATEST_MATCH_ACK,b2 b4') &&
+       csv.split(/\r?\n/).includes('632,eServer_GUILDMATCH_RANK_MY_GUILD_ACK,b1'),
+  'Client CSV confirms latest-match and my-guild-rank ACK wire descriptors');
 assert(table.includes('new KeyValuePair<ushort, ushort>(632, 1668)') &&
        table.includes('new KeyValuePair<ushort, ushort>(1597, 1002)'),
   'the two Client-confirmed rank ACK TX pairs remain approved');
