@@ -660,6 +660,7 @@ namespace RoomServer.Packet
 			if (room != null)
 			{
 				room.setName(name);
+				GuildMatchHandle.RefreshRivalPartyInfoSnapshot(room);
 				room.BroadcastToAll(new GameRoom_ChangeGuildMatchRoomName(name, last));
 				User.SendAsync(new GameRoom_UpdateGuildMatchRoomInfo(room, last));
 			}
