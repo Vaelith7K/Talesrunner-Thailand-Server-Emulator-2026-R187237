@@ -157,6 +157,9 @@ namespace RoomServer
 			case RMProtocol.RM_UpdateFarmFishingReward_REQ:
 				FishingHandle.Handle_UpdateFarmFishingReward(packetReader, last);
 				break;
+			case (RMProtocol)0x7FF8:
+				GuildMatchHandle.Handle_AgentMyPartyInfoRequest(packetReader);
+				break;
 			}
 			packetReader.Offset = 2;
 			if (num == (short)eRoomAgentProtocol.eRoomAgentProtocol_WRAP_ROOM_REQ)
