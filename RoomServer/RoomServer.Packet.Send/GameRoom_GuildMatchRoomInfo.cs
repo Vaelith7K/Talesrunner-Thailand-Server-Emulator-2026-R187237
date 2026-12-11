@@ -1,3 +1,4 @@
+using RoomServer.Structuring.Guild;
 using LocalCommons.Network;
 using RoomServer.Structuring;
 using RoomServer.Structuring.Opcode;
