@@ -483,8 +483,11 @@ namespace RoomServer
 				case RoomOpcodes.eRoom_INGAME_SPECIAL_ABILITY_REMOVE_REQ:
 				GameModeHandle.ItemRacing_RemoveAbility(value, packetReader, last);
 				break;
+				case RoomOpcodes.eRoom_GUILDMATCH_MY_PARTYINFO_REQ:
+				GuildMatchHandle.Handle_UnmappedPartyInfoRequest(value, packetReader, last, "MY_PARTYINFO_REQ");
+				break;
 				case RoomOpcodes.eRoom_GUILDMATCH_OTHER_PARTYINFO_REQ:
-				RoomServerHandle.Handle_ChangeGuildMatchRoomName(value, packetReader, last);
+				GuildMatchHandle.Handle_UnmappedPartyInfoRequest(value, packetReader, last, "OTHER_PARTYINFO_REQ");
 				break;
 				case RoomOpcodes.eRoom_GUILDMATCH_REGIST_MATCH_REQ:
 				RoomServerHandle.Handle_StartGuildMatching(value, packetReader, last);
