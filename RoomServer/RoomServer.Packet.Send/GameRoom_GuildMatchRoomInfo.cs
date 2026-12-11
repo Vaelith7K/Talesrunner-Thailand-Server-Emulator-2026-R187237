@@ -7,12 +7,20 @@ namespace RoomServer.Packet.Send
 	public sealed class GameRoom_GuildMatchRoomInfo : NetPacket
 	{
 		public GameRoom_GuildMatchRoomInfo(NormalRoom room, byte last)
+			: this(GuildMatchPartyInfoSnapshot.FromRoom(room), last)
 		{
-			// R187237 raw inner 669 and outer 1233 share the same conditional
-			// client parser: b1 success, followed by the complete party-info body.
+		}
+
+		public GameRoom_GuildMatchRoomInfo(GuildMatchPartyInfoSnapshot partyInfo, byte last)
+		{
+			// R187237 raw inner 669 uses a leading success flag and the shared body.
 			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_GUILDMATCH_MY_PARTYINFO_ACK);
-			ns.Write((byte)1);
-			R187237GuildMatchPartyInfoBodySerializer.WriteBody(ns, room);
+			bool success = partyInfo != null;
+			ns.Write(success);
+			if (success)
+			{
+				R187237GuildMatchPartyInfoBodySerializer.WriteBody(ns, partyInfo);
+			}
 			_ = last;
 		}
 	}
