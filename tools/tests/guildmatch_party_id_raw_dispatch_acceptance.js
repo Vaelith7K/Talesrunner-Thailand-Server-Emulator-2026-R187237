@@ -495,8 +495,8 @@ assert(setMedalPacket.includes('RoomOpcodes.eRoom_SET_MEDAL') &&
 assert(guildPartyInfoPacket.includes('RoomOpcodes.eRoom_GUILDMATCH_MY_PARTYINFO_ACK') &&
   roomOpcodes.includes('eRoom_GUILDMATCH_MY_PARTYINFO_ACK = 323') &&
   roomOpcodeTranslator.includes('{ 669, 323 }, // eRoom_GUILDMATCH_MY_PARTYINFO_ACK') &&
-  guildPartyInfoPacket.includes('ns.Write((byte)1);') &&
-  guildPartyInfoPacket.includes('R187237GuildMatchPartyInfoBodySerializer.WriteBody(ns, room);') &&
+  guildPartyInfoPacket.includes('ns.Write(success);') &&
+  guildPartyInfoPacket.includes('R187237GuildMatchPartyInfoBodySerializer.WriteBody(ns, partyInfo);') &&
   guildPartyInfoBody.includes('internal static class R187237GuildMatchPartyInfoBodySerializer'),
   'GuildMatch inner opcode 669 keeps its namespace and emits the complete conditional party-info body');
 
