@@ -33,6 +33,14 @@ namespace AgentServer.Packet
 			Client.SendAsync(new GuildMatch_GetRankMyGuild(rankKind, GuildMatchMyRank, last));
 		}
 
+		public static void Handle_GuildMatch_GetLatestMatch(ClientConnection Client, PacketReader reader, byte last)
+		{
+			Account currentAccount = Client.CurrentAccount;
+			short matchType = reader.ReadLEInt16();
+			guildMatchGetLatestMatch(currentAccount.GuildNum, matchType, out var GuildLastMatchList);
+			Client.SendAsyncRaw(new GuildMatch_GetLatestMatchAck(matchType, GuildLastMatchList, last));
+		}
+
 		public static void Handle_LookingForGuildMatch(ClientConnection Client, PacketReader reader, byte last)
 		{
 			Account currentAccount = Client.CurrentAccount;
