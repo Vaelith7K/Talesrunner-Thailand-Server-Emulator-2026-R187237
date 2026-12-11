@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using Force.Crc32;
 using LocalCommons.Cryptography;
+using RoomServer.Structuring.Opcode;
 
 namespace LocalCommons.Network
 {
@@ -85,6 +86,16 @@ namespace LocalCommons.Network
 
 		public byte[] Compile()
 		{
+			byte[] payload = payload;
+			if (IsRoomOpcodePacket && payload.Length >= 2)
+			{
+				ushort legacyOpcode = (ushort)(payload[0] | (payload[1] << 8));
+				if (R187237RoomOpcodeTranslator.TryTranslateTx(legacyOpcode, out ushort wireOpcode))
+				{
+					payload[0] = (byte)(wireOpcode & 0xFF);
+					payload[1] = (byte)(wireOpcode >> 8);
+				}
+			}
 			PacketWriter packetWriter = PacketWriter.CreateInstance(10240, _mLittleEndian);
 			if (_mIsArcheAge)
 			{
