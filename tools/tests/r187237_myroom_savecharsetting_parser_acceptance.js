@@ -1,0 +1,108 @@
+#!/usr/bin/env node
+'use strict';
+
+// Source-level acceptance for the R187237 SaveCharSetting tail parser.
+// This deliberately does not claim a Release build, a live Client run, or DB verification.
+const fs = require('fs');
+const path = require('path');
+
+const root = path.resolve(__dirname, '..', '..');
+const sourcePath = path.join(root, 'AgentServer/AgentServer.Packet/MyRoomHandle.cs');
+const source = fs.readFileSync(sourcePath, 'utf8');
+let checks = 0;
+let failures = 0;
+
+function check(name, condition, detail) {
+  checks++;
+  if (condition) {
+    process.stdout.write('PASS ' + name + ' ' + detail + '\n');
+  } else {
+    failures++;
+    process.stderr.write('FAIL ' + name + ' ' + detail + '\n');
+  }
+}
+
+function methodBody(text, signature) {
+  const start = text.indexOf(signature);
+  if (start < 0) return '';
+  const open = text.indexOf('{', start);
+  if (open < 0) return '';
+  let depth = 0;
+  let state = 'code';
+  let escaped = false;
+  for (let i = open; i < text.length; i++) {
+    const c = text[i], n = text[i + 1];
+    if (state === 'line-comment') {
+      if (c === '\n') state = 'code';
+      continue;
+    }
+    if (state === 'block-comment') {
+      if (c === '*' && n === '/') { state = 'code'; i++; }
+      continue;
+    }
+    if (state === 'string' || state === 'char') {
+      if (escaped) { escaped = false; continue; }
+      if (c === '\\') { escaped = true; continue; }
+      if ((state === 'string' && c === '"') || (state === 'char' && c === "'")) state = 'code';
+      continue;
+    }
+    if (c === '/' && n === '/') { state = 'line-comment'; i++; continue; }
+    if (c === '/' && n === '*') { state = 'block-comment'; i++; continue; }
+    if (c === '"') { state = 'string'; continue; }
+    if (c === "'") { state = 'char'; continue; }
+    if (c === '{') depth++;
+    if (c === '}' && --depth === 0) return text.slice(start, i + 1);
+  }
+  return '';
+}
+
+const handler = methodBody(source, 'public static void Handle_SaveCharSetting(');
+const parser = methodBody(source, 'private static bool ReadCharSettingPartPairs(');
+const transform = methodBody(source, 'private static bool TryReadTransformMap(');
+
+check('handler-present', handler.length > 0, 'SaveCharSetting handler exists');
+check('parser-present', parser.length > 0, 'tail parser exists');
+check('transform-map-parser-present', transform.length > 0, 'bounded transform-map parser exists');
+
+const call = 'ReadCharSettingPartPairs(reader, advancedAvatarInfo2.m_realAvatarInfo, advancedAvatarInfo2.m_costumeAvatarInfo, dictionary, dictionary2)';
+check('both-halves-fed', handler.includes(call), 'handler supplies Real and Costume halves with separate maps');
+
+const realMap = parser.indexOf('TryReadTransformMap(reader, realParts');
+const diffCount = parser.indexOf('int diffCount = reader.ReadLEInt32()');
+const diffLoop = parser.indexOf('for (int i = 0; i < diffCount; i++)');
+const costumeMap = parser.indexOf('TryReadTransformMap(reader, costumeParts');
+check('wire-order', realMap >= 0 && diffCount > realMap && diffLoop > diffCount && costumeMap > diffLoop,
+  'parser consumes Real Transform Map -> 8-byte Diff Vector -> Costume Transform Map');
+
+check('diff-record-width', parser.includes('const int diffRecordSize = 8'),
+  'Diff Vector records use the client-confirmed 8-byte width');
+check('diff-count-bounded', parser.includes('diffCount < 0 || diffCount > 56')
+  && parser.includes('(long)diffCount * diffRecordSize + 4 > reader.Remaining'),
+  'Diff Vector count and remaining Costume-map count are bounds-checked');
+check('diff-fields-read', parser.includes('ushort flags = reader.ReadLEUInt16()')
+  && parser.includes('ushort character = reader.ReadLEUInt16()')
+  && parser.includes('ushort slot = reader.ReadLEUInt16()')
+  && parser.includes('_ = reader.ReadLEUInt16()'),
+  'each diff record consumes flags, character, slot and item-kind words');
+check('diff-flags-validated', parser.includes('flags != 0 && flags != 1 && flags != 0x0100 && flags != 0x0101'),
+  'only client-observed flag combinations are accepted');
+check('trailer-bounded', parser.includes('reader.Remaining > optionalTrailingBytes')
+  && parser.includes('const int optionalTrailingBytes = 1'),
+  'at most one unconfirmed trailing byte is tolerated');
+
+check('transform-count-bounded', transform.includes('count < 0 || count > 14')
+  && transform.includes('(long)count * 4 + requiredTailBytes > reader.Remaining'),
+  'each transform map has a bounded count and byte-length check');
+check('transform-entry-validated', transform.includes('slot < 1 || slot > 14')
+  && transform.includes('transformKind < 20000 || transformKind > 29999')
+  && transform.includes('parts.GetWear(slot) != transformKind'),
+  'transform entries must match a valid slot and the corresponding worn transform kind');
+
+check('stats-preserved', source.includes('Handle_CharacterStatReset(')
+  && source.includes('Handle_CharacterStatConfirm('),
+  'MyRoom Stats reset and confirm handlers remain present');
+
+process.stdout.write('RESULT ' + (failures === 0 ? 'PASS' : 'FAIL')
+  + ' tools/tests/r187237_myroom_savecharsetting_parser_acceptance.js checks=' + checks
+  + ' failures=' + failures + '\n');
+process.exitCode = failures === 0 ? 0 : 1;
