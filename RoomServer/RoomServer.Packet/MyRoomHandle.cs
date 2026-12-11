@@ -66,6 +66,9 @@ namespace RoomServer.Packet
 				case 2:
 					value.activeItem.updateItemOnOff_group(num, num3, flag, out offItemInfo, out onItemInfo);
 					break;
+				default:
+					value.activeItem.updateItemOnOff_single(num, flag, out offItemInfo, out onItemInfo);
+					break;
 				}
 				value.charAbilityAttrMakeAttr();
 				value.SendAsync(new ITEM_ONOFF_ACK(num, num2, num3, flag, last));
