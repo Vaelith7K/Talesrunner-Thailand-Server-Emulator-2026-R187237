@@ -265,7 +265,6 @@ namespace AgentServer.Packet
 			// The 8-byte vector is a change diff, NOT either transform map.
 			// It is followed by one trailing byte. Client disassembly confirms two
 			// independent std::map serializations and a separate 8-byte diff vector.
-			const int mapPairSize = 4;
 			const int diffRecordSize = 8;
 			const int trailingBytes = 1;
 
