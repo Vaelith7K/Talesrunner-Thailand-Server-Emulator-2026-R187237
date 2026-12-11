@@ -38,26 +38,28 @@ assert(choose.includes('ReferenceEquals(room, roomForGuild)'),
   'a room cannot be selected as its own GuildMatch rival');
 assert(choose.includes('room.GuildInfo.guildNum == roomForGuild.GuildInfo.guildNum'),
   'two different rooms belonging to the same guild cannot be matched against each other');
+assert(choose.includes('roomForGuild.RivalGuildPartyInfo = GuildMatchPartyInfoSnapshot.FromRoom(room);'),
+  'paired room captures the rival party before its source waiting room can disappear');
 
 const guardStart = handle.indexOf('private static bool CanSerializeGuildMatchRoom');
 const guardEnd = handle.indexOf('private static void guildMatchGetLatestMatch', guardStart);
 const guard = handle.slice(guardStart, guardEnd);
 assert(info.includes('WriteRoomOpcode((ushort)RoomOpcodes.eRoom_GUILDMATCH_MY_PARTYINFO_ACK);') &&
-  info.includes('ns.Write((byte)1);') &&
-  info.includes('R187237GuildMatchPartyInfoBodySerializer.WriteBody(ns, room);') &&
+  info.includes('ns.Write(success);') &&
+  info.includes('R187237GuildMatchPartyInfoBodySerializer.WriteBody(ns, partyInfo);') &&
   update.includes('ns.WriteOP(Opcodes.eServer_GUILDMATCH_MY_PARTYINFO_ACK);') &&
   update.includes('ns.Write((byte)1);') &&
   update.includes('R187237GuildMatchPartyInfoBodySerializer.WriteBody(ns, room);'),
-  'inner wire 669 and outer logical 952 use separate opcodes but the same conditional party-info body');
+  'inner wire 669 and outer logical 952 use separate opcodes but the same snapshot-backed conditional party-info body');
 assert(update.includes('writer.Write(2);') &&
-  update.includes('writer.WriteAnsiFixed_intSize(master.NickName);') &&
-  update.includes('writer.Write(room.GuildMatchRoomID);') &&
-  update.includes('writer.WriteAnsiFixed_intSize(room.Name);') &&
-  update.includes('writer.Write(room.GuildInfo.guildNum);') &&
-  update.includes('writer.WriteAnsiFixed_intSize(room.GuildInfo.guildName);') &&
-  update.includes('writer.Write((short)room.GuildInfo.level);') &&
+  update.includes('writer.WriteAnsiFixed_intSize(partyInfo.MasterNickName);') &&
+  update.includes('writer.Write(partyInfo.GuildMatchRoomID);') &&
+  update.includes('writer.WriteAnsiFixed_intSize(partyInfo.RoomName);') &&
+  update.includes('writer.Write(partyInfo.GuildNum);') &&
+  update.includes('writer.WriteAnsiFixed_intSize(partyInfo.GuildName);') &&
+  update.includes('writer.Write((short)partyInfo.GuildLevel);') &&
   !info.includes('ns.Write(last);'),
-  'shared party-info body contains the conditional client fields and uses 2-byte length-prefixed strings');
+  'shared party-info body contains the conditional client fields and uses snapshot-backed 2-byte length-prefixed strings');
 assert(partyId.includes('ns.Write(last);') && !partyId.includes('_ = last;'),
   'GuildMatch party-ID ACK preserves the trailing sequence byte');
 
