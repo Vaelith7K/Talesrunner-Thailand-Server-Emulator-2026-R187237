@@ -154,6 +154,7 @@ namespace AgentServer.Packet
 						}
 						// Memory: overlay wire; 65535 keeps previous slot (SP + TRTHOLD setAvatarInfoAndSendTCP).
 						MergeWireKeepMaxIntoAccount(currentAccount, advancedAvatarInfo2);
+						currentAccount.mixUserItemAttr();
 						// Dye data is keyed by item, so remap colors to the newly worn real and
 						// costume items before the room update is sent below.
 						currentAccount.RefreshAvatarDyeingFromWear();
@@ -2172,6 +2173,7 @@ namespace AgentServer.Packet
 			{
 				ShopItemTable.getItemDataFromItemDescNum(itemnum, out var itemData);
 				User.updateItemOnOff(itemnum, bOnOff, out var offItemInfo, out var onItemInfo);
+				User.mixUserItemAttr();
 				if (User.isInRoom(out var room))
 				{
 					ServerStatus.ToRoomServer(new eRoom_UPDATE_ITEM_ONOFF_INFO(User, itemnum, itemData.m_iOnOffType, itemData.m_iPosition, bOnOff, offItemInfo, onItemInfo, last), room.RoomServerID);
