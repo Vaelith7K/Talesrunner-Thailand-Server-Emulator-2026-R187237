@@ -108,7 +108,8 @@ check(agentProject.includes('AgentServer.Packet.RoomServer\\AG_To_RM_GuildMatchM
   roomProject.includes('RoomServer.Structuring.Guild\\GuildMatchPartyInfoSnapshot.cs'),
   'new bridge packet, Other ACK serializer, and snapshot model are included in old-style project files');
 check(normalRoom.includes('GuildMatchPartyInfoSnapshot RivalGuildPartyInfo;') &&
-  guildMatch.includes('roomForGuild.RivalGuildPartyInfo = GuildMatchPartyInfoSnapshot.FromRoom(room);'),
+  guildMatch.includes('GuildMatchPartyInfoSnapshot callerPartyInfo = GuildMatchPartyInfoSnapshot.FromRoom(room);') &&
+  guildMatch.includes('roomForGuild.RivalGuildPartyInfo = callerPartyInfo;'),
   'paired RoomKind81 retains the rival snapshot after the source room is removed');
 check(outerMap.includes('new Entry("eServer_GUILDMATCH_MY_PARTYINFO_ACK", 1233, 952)'),
   'outer raw 1233 remains present in the name-matched manifest');
