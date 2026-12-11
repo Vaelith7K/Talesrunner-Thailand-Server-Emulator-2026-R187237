@@ -17,9 +17,9 @@ namespace AgentServer.Packet
 	{
 		public static void Handle_GuildMatch_GetRankRange(ClientConnection Client, PacketReader reader, byte last)
 		{
-			if (reader == null || reader.Remaining != 9)
+			if (reader == null || reader.Remaining != 10)
 			{
-				Log.Warning("GuildMatch rank-range request rejected: expected 9 bytes, remaining={0}",
+				Log.Warning("GuildMatch rank-range request rejected: expected 9 body bytes plus sequence, remaining={0}",
 					reader != null ? reader.Remaining : -1);
 				return;
 			}
@@ -46,7 +46,7 @@ namespace AgentServer.Packet
 		public static void Handle_GuildMatch_GetRankMyGuild(ClientConnection Client, PacketReader reader, byte last)
 		{
 			Account currentAccount = Client != null ? Client.CurrentAccount : null;
-			if (reader == null || reader.Remaining != 1 || currentAccount == null ||
+			if (reader == null || reader.Remaining != 3 || currentAccount == null ||
 				currentAccount.GuildNum <= 0)
 			{
 				Log.Warning("GuildMatch my-guild rank request rejected: invalid body or no guild user={0}",
