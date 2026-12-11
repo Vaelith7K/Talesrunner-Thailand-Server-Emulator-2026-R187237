@@ -324,7 +324,7 @@ namespace AgentServer.Packet
 					int searchCount = ReadInt32LE(packet, 16 + searchNameBytes);
 					if (searchCount == 10)
 					{
-						// Client's occupation-rank search sends a CP874 length-prefixed
+						// Client's occupation-rank search sends a legacy ANSI length-prefixed
 						// guild-name string and count 10. No GuildMatch search DB contract
 						// exists in this server, so record metadata and deliberately withhold
 						// a success-shaped rank response.
