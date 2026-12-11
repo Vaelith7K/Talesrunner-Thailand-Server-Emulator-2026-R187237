@@ -24,9 +24,10 @@
 // only what their constructors already throw on, so a set that would stop the server at boot is
 // reported at generation time instead.
 //
-// Nothing here activates a mapping. Both lists are empty in the shipped tree, Conf.EnableRxTranslation
-// and Conf.EnableTxTranslation stay false, and with both lists empty the emitted file is
-// byte-identical to the one checked in before Increment 21.
+// This generator does not activate mappings. It carries the current approved lists verbatim;
+// runtime activation is controlled separately by Conf.EnableRxTranslation and
+// Conf.EnableTxTranslation. Review the target table and its Task12/Task13/Task101 evidence before
+// changing either list.
 'use strict';
 
 const fs = require("fs");
@@ -191,13 +192,13 @@ out += "\t\t// Runtime-approved RX translations (raw -> logical): the operator's
 out += "\t\t// carried verbatim through regeneration by tools/gen_r187237_opcode_table.js. Identity\n";
 out += "\t\t// pairs need no translation. A pair appears here only because the owner approved that\n";
 out += "\t\t// exact pair, and it takes effect only while Conf.EnableRxTranslation is on; approval is\n";
-out += "\t\t// recorded in reports/Task12/Task13/, never inferred from names.\n";
+out += "\t\t// recorded in reports/Task12/Task13/Task101/, never inferred from names.\n";
 out += `\t\t${DECLARATION} ApprovedRxEntries = ${rx.initializer};\n`;
 out += "\n\t\t// Runtime-approved TX translations (logical -> raw): the operator's activation decision,\n";
 out += "\t\t// carried verbatim through regeneration by tools/gen_r187237_opcode_table.js. Identity\n";
 out += "\t\t// pairs need no translation. A pair appears here only because the owner approved that\n";
 out += "\t\t// exact pair, and it takes effect only while Conf.EnableTxTranslation is on; approval is\n";
-out += "\t\t// recorded in reports/Task12/Task13/, never inferred from names.\n";
+out += "\t\t// recorded in reports/Task12/Task13/Task101/, never inferred from names.\n";
 out += `\t\t${DECLARATION} ApprovedTxEntries = ${tx.initializer};\n`;
 out += "\t}\n}\n";
 fs.writeFileSync(target, out);
