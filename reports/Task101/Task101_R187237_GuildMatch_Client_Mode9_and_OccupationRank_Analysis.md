@@ -156,7 +156,7 @@ A separate outer request also exists:
 
 1. **Inner MY request:** raw `1501` now dispatches to `Handle_MyPartyInfoRequest` and returns the existing inner ACK wire `669`.
 2. **Inner OTHER request:** raw `1466` still translates to logical `1322`, but no longer enters the room-name mutation handler. It now dispatches to `Handle_OtherPartyInfoRequest` and returns a new ACK serializer on raw wire `74`. Added logical room opcode `eRoom_GUILDMATCH_OTHER_PARTYINFO_ACK = 74` and the symmetric identity entry in `R187237RoomOpcodeTranslator`; manifest count is now 259.
-3. **Outer MY request:** raw `920` is intercepted before the legacy logical switch, validates an empty body and authenticated room context, then forwards only session, room ID, and sequence byte to RoomServer using private internal control opcode `0x7FF8`. This value is an AgentServer↔RoomServer control code, not a Client wire opcode. RoomServer verifies the session is still in the same room before sending outer ACK logical `952` / raw `1233`.
+3. **Outer MY request:** raw `920` is intercepted before the legacy logical switch, validates an empty body and authenticated room context, then forwards only session, room ID, and sequence byte to RoomServer through the existing `AG_TO_RM_TO_User_OnlyMe` RM envelope (protocol value `38`) using reserved sentinel session `-1`; the payload carries the authenticated session and original sequence byte. This is an internal AgentServer↔RoomServer control extension, not a Client wire opcode. RoomServer verifies the session is still in the same room before sending outer ACK logical `952` / raw `1233`.
 4. **Correct party selection:** RoomKind79 serves its own party as MY and the unique paired RoomKind81 party as OTHER. RoomKind81 distinguishes the host guild from `RivalGuildNum` so each side receives its own and opponent's party data correctly.
 5. **Room lifetime:** paired RoomKind81 stores a `GuildMatchPartyInfoSnapshot` of the rival RoomKind79 party. This is a fallback after the source waiting room is removed. The snapshot is refreshed when the source room name or master changes. Snapshot creation is validated before pair-state mutation.
 6. **Failure behavior:** missing/invalid party context returns a false success flag with no party body. Both inner requests reject unexpected body bytes; the Client request is bodyless apart from the trailing sequence byte.
@@ -176,9 +176,10 @@ Key commits:
 - Other ACK opcode and translator: `5529071af87c44ad0c73829f5675de3ce778458d`, `bebfb16947e249ea7261bf44508eff2fde45e973`
 - Party-info handlers and dispatch: `184c93f89cc1c0ec7a5ab705adba834e0cf6c5ff`, `f4693e93d6341ba5ea13cb0c3753967a536d5e2c`
 - Pair snapshot validation: `9771e3c78acf10aa0150fff135b08cd264f8b730`
-- Outer wire-920 bridge: `0840577efd7cdcba5174a5efecc9c113bf49cc27`, `17821934edc76cbac176f8bb090c557c7b97eccb`, `b8132b4a78c99bfab67aadc5908ddce9a7e9bb5a`, `cab0a69c4d1857ede41b0bddfdc353c046dd8c5c`, `08a8420d40a78b5b4a1ade53f49da4a605eba8c2`
+- Outer wire-920 bridge: `b583dbb0d3ec485390ce0496898198b58105ce8d`, `59974b9434ff9813e8d2438900d9e188de4377c1`, `140eb9d3478c7a7c6781386cf7264b659ee54e60` (reuses the existing OnlyMe RM envelope with sentinel `-1`; no new RMProtocol enum value)
 - Old-style project includes: `232bd3dcacdcb7e3c53ba4d73dc831df859ac1ca`
-- Regression updates: `45f81ff4150c9cf514b10a004447c162a407562b`, `a85da43c4377c6967ae2aeebb7f9b9758e1f2d1c`, `579dc430f4ead9edf6074f86ab35a116056a44d9`, `a4580ef4e2c5c8fc265a351d41f3e58397921905`
+- Mirrored RoomOpcodes alignment: `15bd4a4025b980afb23374bf06fc9ae1f1703247`; alignment test updated: `1131a18da5b568b226b167d80c0523d642effb1c`, `2d0588ed372c27e8293bf4dbe6b6f5fc3ec6e5bd`
+- Regression updates: `e0ad224182a71c38da40d1c7535afdac1542e8b2`, `140eb9d3478c7a7c6781386cf7264b659ee54e60`
 
 **Runtime note:** outer logical ACK `952` → raw wire `1233` is present in the full name-matched manifest, but remains outside the narrow `ApprovedTxEntries` list. It therefore relies on the currently enabled broad system TX mapping. The inner room ACKs use the RoomServer inner translator.
 
