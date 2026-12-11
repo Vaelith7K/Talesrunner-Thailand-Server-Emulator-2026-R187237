@@ -15,6 +15,7 @@ const roomOpcodes = read('RoomServer/RoomServer.Structuring.Opcode/RoomOpcodes.c
 const roomAgent = read('RoomServer/RoomServer/AgentServer.cs');
 const roomModel = read('RoomServer/RoomServer.Structuring.Guild/GuildMatchPartyInfoSnapshot.cs');
 const normalRoom = read('RoomServer/RoomServer.Structuring/NormalRoom.cs');
+const roomServerHandle = read('RoomServer/RoomServer.Packet/RoomServerHandle.cs');
 const otherAck = read('RoomServer/RoomServer.Packet.Send/GameRoom_GuildMatchOtherPartyInfoAck.cs');
 const outerRequest = read('AgentServer/AgentServer.Packet/GuildMatchR187237Handle.cs');
 const clientConnection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
@@ -111,6 +112,10 @@ check(normalRoom.includes('GuildMatchPartyInfoSnapshot RivalGuildPartyInfo;') &&
   guildMatch.includes('GuildMatchPartyInfoSnapshot callerPartyInfo = GuildMatchPartyInfoSnapshot.FromRoom(room);') &&
   guildMatch.includes('roomForGuild.RivalGuildPartyInfo = callerPartyInfo;'),
   'paired RoomKind81 retains the rival snapshot after the source room is removed');
+check(normalRoom.includes('GuildMatchHandle.RefreshRivalPartyInfoSnapshot(this);') &&
+  roomServerHandle.includes('GuildMatchHandle.RefreshRivalPartyInfoSnapshot(room);') &&
+  guildMatch.includes('pairedRoom.RivalGuildPartyInfo = snapshot;'),
+  'source room master/name changes refresh the paired room fallback snapshot');
 check(outerMap.includes('new Entry("eServer_GUILDMATCH_MY_PARTYINFO_ACK", 1233, 952)'),
   'outer raw 1233 remains present in the name-matched manifest');
 check(!approvedTx.includes('new KeyValuePair<ushort, ushort>(952, 1233)'),
