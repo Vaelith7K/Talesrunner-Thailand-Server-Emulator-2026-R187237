@@ -2173,15 +2173,22 @@ namespace AgentServer.Packet
 			if (flag)
 			{
 				ShopItemTable.getItemDataFromItemDescNum(itemnum, out var itemData);
+				// The server treats OnOffType=0 room-usable items as single toggles,
+				// but the R187237 client handlers accept only wire types 1 (single) or 2 (group).
+				int clientOnOffType = itemData.m_iOnOffType;
+				if (clientOnOffType == 0 && NetCommonFunc.isUsableItemInRoom(itemData.m_iPosition))
+				{
+					clientOnOffType = 1;
+				}
 				User.updateItemOnOff(itemnum, bOnOff, out var offItemInfo, out var onItemInfo);
 				User.mixUserItemAttr();
 				if (User.isInRoom(out var room))
 				{
-					ServerStatus.ToRoomServer(new eRoom_UPDATE_ITEM_ONOFF_INFO(User, itemnum, itemData.m_iOnOffType, itemData.m_iPosition, bOnOff, offItemInfo, onItemInfo, last), room.RoomServerID);
+					ServerStatus.ToRoomServer(new eRoom_UPDATE_ITEM_ONOFF_INFO(User, itemnum, clientOnOffType, itemData.m_iPosition, bOnOff, offItemInfo, onItemInfo, last), room.RoomServerID);
 				}
 				else
 				{
-					User.Connection.SendAsync(new ITEM_ONOFF_ACK(itemnum, itemData.m_iOnOffType, itemData.m_iPosition, bOnOff, last));
+					User.Connection.SendAsync(new ITEM_ONOFF_ACK(itemnum, clientOnOffType, itemData.m_iPosition, bOnOff, last));
 				}
 			}
 			// Task 14.8-C: a refusal sends nothing back, which is what the inherited source did and the only
