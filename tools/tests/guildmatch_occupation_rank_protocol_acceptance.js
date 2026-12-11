@@ -1,0 +1,79 @@
+'use strict';
+
+// Static source-contract and byte-layout checks for R187237 Occupation Rank.
+// This does not execute C# or claim live database/client acceptance.
+const fs = require('fs');
+const path = require('path');
+const root = path.resolve(__dirname, '../..');
+const read = p => fs.readFileSync(path.join(root, p), 'utf8').replace(/\r\n/g, '\n');
+
+function assert(ok, message) {
+  if (!ok) {
+    console.error('FAIL: ' + message);
+    process.exitCode = 1;
+  }
+}
+
+const protocol = read('AgentServer/AgentServer.Packet/GuildMatchR187237Handle.cs');
+const guild = read('AgentServer/AgentServer.Packet/GuildMatchHandle.cs');
+const connection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
+const rankKinds = read('AgentServer/AgentServer/eRequestRankKind.cs');
+const table = read('AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs');
+const opcodes = read('AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs');
+const latestAck = read('AgentServer/AgentServer.Packet.Send/GuildMatch_GetLatestMatchAck.cs');
+
+const methodStart = protocol.indexOf('public static void Handle_Protocol(');
+const methodEnd = protocol.indexOf('private static int GetUserNum(', methodStart);
+const method = protocol.slice(methodStart, methodEnd);
+
+assert(method.includes('bodyBytes == 12 || bodyBytes == 20'),
+  'protocol handler accepts only the two Client-observed Occupation Rank body sizes');
+assert(method.includes('ulong requestValue = ReadUInt64LE(packet, 2)') &&
+       method.includes('requestValue == 6'),
+  'Occupation Rank selector is the actual LE64 payload value 6');
+assert(method.includes('int subCommand = ReadInt32LE(packet, 10)'),
+  'subcommand is read immediately after the LE64 selector');
+assert(method.includes('bodyBytes == 12 && subCommand == 0'),
+  'my-guild subrequest requires exactly 12 body bytes and subcommand 0');
+assert(!method.includes('bodyBytes == 12 && subCommand == 0 && ReadInt32LE(packet, 14)'),
+  'my-guild subrequest does not read a nonexistent trailing DWORD');
+assert(method.includes('bodyBytes == 20 && subCommand == 1') &&
+       method.includes('int startRank = ReadInt32LE(packet, 14)') &&
+       method.includes('int count = ReadInt32LE(packet, 18)'),
+  'range subrequest reads start rank and count at Client-confirmed offsets');
+assert(method.includes('count <= 10') && method.includes('startRank >= 1'),
+  'range request is bounded to positive start and at most ten rows');
+assert(method.includes('Handle_OccupationRankMyGuild(client, last)') &&
+       method.includes('Handle_OccupationRankRange(client, startRank, count, last)'),
+  'both Occupation Rank subrequests reach their dedicated handlers');
+
+assert(rankKinds.includes('eRequestRankKind_GUILDMATCH_OCCUPATION'),
+  'server enum identifies rankKind 10 as GuildMatch Occupation');
+assert(guild.includes('const byte rankKind = 10;') &&
+       guild.includes('guildMatchGetRankMyGuild(account.GuildNum, rankKind') &&
+       guild.includes('guildMatchGetRankRange(startRank, endRank, rankKind'),
+  'both occupation responses reuse the existing GuildMatch rank database helpers');
+assert(guild.includes('new GuildMatch_GetRankMyGuild(rankKind, rank, last)') &&
+       guild.includes('new GuildMatch_GetRankRange(rankKind, rankList, last)'),
+  'responses use the existing GuildMatch rank serializers');
+
+assert(connection.includes('GuildMatchR187237Handle.Handle_Protocol(this, packetReader.Buffer, b)'),
+  'the outer packet sequence byte is passed to the protocol handler');
+const rawDispatch = connection.indexOf('if (wire == 1306 && CurrentAccount.isLogin)');
+const logicalSwitch = connection.indexOf('switch ((Opcodes)num)');
+assert(rawDispatch >= 0 && logicalSwitch > rawDispatch,
+  'raw 1306 is intercepted before the legacy opcode switch');
+
+assert(opcodes.includes('eServer_GUILDMATCH_RANK_MY_GUILD_REQ = 1537') &&
+       opcodes.includes('eServer_GUILDMATCH_RANK_BY_NUM_REQ = 1856'),
+  'direct rank request logical enums remain available');
+assert(table.includes('new KeyValuePair<ushort, ushort>(632, 1668)') &&
+       table.includes('new KeyValuePair<ushort, ushort>(1597, 1002)'),
+  'the two Client-confirmed rank ACK TX pairs remain approved');
+
+assert(connection.includes('GuildMatchHandle.Handle_GuildMatch_GetLatestMatch(this, packetReader, b)') &&
+       latestAck.includes('ClientWireOpcode = 1797'),
+  'the separate latest-match dispatch and raw ACK path remain intact');
+
+if (process.exitCode) process.exit(process.exitCode);
+console.log('PASS: R187237 Occupation Rank protocol source-contract checks');
