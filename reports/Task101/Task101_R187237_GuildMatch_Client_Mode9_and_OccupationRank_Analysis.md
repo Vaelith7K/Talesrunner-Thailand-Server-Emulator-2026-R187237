@@ -83,6 +83,20 @@ However, the correct `rankKind` for the Occupation Rank requests is not proven. 
 
 ## 6. Source changes
 
-No GuildMatch source change was made in this analysis. Mode 9 already reaches the correct AgentServer lobby flow; the RoomServer registration value `3` is a separate field. Occupation Rank value-`8` handling remains an identified feature gap pending rankKind verification.
+The Mode 9 flow required no change: the Client and source agree that the RoomServer registration value `3` is separate from GuildMatch type `9`.
+
+A separate confirmed Get Latest Match dispatch bug was corrected:
+
+- Added `GuildMatchHandle.Handle_GuildMatch_GetLatestMatch`, which reads the Client's 16-bit `matchType` and calls the existing `usp_guildMatchGetLatestMatch` helper.
+- Changed `ClientConnection` so `eServer_GUILDMATCH_GET_LATEST_MATCH_REQ` no longer routes to the My Guild Rank handler.
+- Added `GuildMatch_GetLatestMatchAck`, sending the Client-confirmed raw wire ACK `1797` through `SendAsyncRaw` because this ACK is not present in the current logical opcode table.
+- ACK layout follows the Client parser: 16-bit matchType, 32-bit count, then length-prefixed opponent name, result byte, and 64-bit timestamp per row. For matchType `3`, two additional 32-bit zero placeholders preserve the Client's conditional record layout. The current server DB model exposes only the first three record fields; the meaning/data source of those two optional values remains open.
+
+Commits:
+- Handler: `d96807b555030dd70891c705bd9c77a09fe50751`
+- Dispatch: `d75d64913f73f11e19f15a9c558cf4a6e50193ad`
+- Serializer: `ed5705f590a2dfb1155f59d3a4c36ab1a1a4eb5c`
+
+Occupation Rank value-`8` handling remains an identified feature gap pending rankKind and stored-procedure verification.
 
 Build was intentionally not run; Release-only build remains deferred until the planned source audit is complete.
