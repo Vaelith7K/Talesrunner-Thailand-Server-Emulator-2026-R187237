@@ -43,6 +43,13 @@ assert(method.includes('bodyBytes == 20 && subCommand == 1') &&
        method.includes('int startRank = ReadInt32LE(packet, 14)') &&
        method.includes('int count = ReadInt32LE(packet, 18)'),
   'range subrequest reads start rank and count at Client-confirmed offsets');
+
+assert(method.includes('ReadInt32LE(packet, 10) == 2') &&
+       method.includes('int searchNameBytes = packet[14] | (packet[15] << 8)') &&
+       method.includes('bodyBytes == 18 + searchNameBytes') &&
+       method.includes('int searchCount = ReadInt32LE(packet, 16 + searchNameBytes)') &&
+       method.includes('dispatch=withheld_no_guildmatch_search_db'),
+  'occupation search subcommand 2 is parsed by its length-prefixed string shape and fails closed without a DB contract');
 assert(method.includes('count <= 10') && method.includes('startRank >= 1'),
   'range request is bounded to positive start and at most ten rows');
 assert(method.includes('Handle_OccupationRankMyGuild(client, last)') &&
