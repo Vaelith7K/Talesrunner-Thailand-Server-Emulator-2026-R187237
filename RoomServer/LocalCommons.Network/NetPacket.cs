@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using Force.Crc32;
 using LocalCommons.Cryptography;
-using RoomServer.Structuring.Opcode;
 
 namespace LocalCommons.Network
 {
@@ -86,16 +85,6 @@ namespace LocalCommons.Network
 
 		public byte[] Compile()
 		{
-			byte[] payload = ns.ToArray();
-			if (IsRoomOpcodePacket && payload.Length >= 2)
-			{
-				ushort legacyOpcode = (ushort)(payload[0] | (payload[1] << 8));
-				if (R187237RoomOpcodeTranslator.TryTranslateTx(legacyOpcode, out ushort wireOpcode))
-				{
-					payload[0] = (byte)(wireOpcode & 0xFF);
-					payload[1] = (byte)(wireOpcode >> 8);
-				}
-			}
 			PacketWriter packetWriter = PacketWriter.CreateInstance(10240, _mLittleEndian);
 			if (_mIsArcheAge)
 			{
@@ -105,7 +94,7 @@ namespace LocalCommons.Network
 				{
 					packetWriter.Write((ushort)(ns.Length + 3));
 					packetWriter.Write((byte)_mPacketId);
-					byte[] array = payload;
+					byte[] array = ns.ToArray();
 					packetWriter.Write(array, 0, array.Length);
 					break;
 				}
@@ -113,7 +102,7 @@ namespace LocalCommons.Network
 				{
 					int value = (int)(isEncrypt ? (ns.Length + 9) : (ns.Length + 8));
 					packetWriter.Write(value);
-					byte[] array = ((!isEncrypt) ? payload : Encrypt.newEncryptByte(EncryptKey, XorKey, payload));
+					byte[] array = ((!isEncrypt) ? ns.ToArray() : Encrypt.newEncryptByte(EncryptKey, XorKey, ns.ToArray()));
 					int num = (int)packetWriter.Position;
 					packetWriter.Write(0);
 					packetWriter.Write(array, 0, array.Length);
@@ -125,7 +114,7 @@ namespace LocalCommons.Network
 				case 2:
 				{
 					packetWriter.Write((int)(ns.Length + 8));
-					byte[] array = payload;
+					byte[] array = ns.ToArray();
 					packetWriter.Write(CheckSum(array));
 					packetWriter.Write(array, 0, array.Length);
 					break;
@@ -133,7 +122,7 @@ namespace LocalCommons.Network
 				case 3:
 				{
 					packetWriter.Write((int)(ns.Length + 8));
-					byte[] array = payload;
+					byte[] array = ns.ToArray();
 					packetWriter.Write(CheckSum(array));
 					packetWriter.Write(array, 0, array.Length);
 					break;
@@ -143,7 +132,7 @@ namespace LocalCommons.Network
 			else
 			{
 				packetWriter.Write((ushort)(ns.Length + 3));
-				byte[] array = payload;
+				byte[] array = ns.ToArray();
 				packetWriter.Write(array, 0, array.Length);
 				packetWriter.Write((byte)1);
 			}
