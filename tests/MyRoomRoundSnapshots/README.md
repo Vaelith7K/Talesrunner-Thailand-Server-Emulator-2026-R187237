@@ -41,8 +41,9 @@ These are separate concerns and should not be mixed into the parser A/B test:
 2. `01-4byte-guard-02a78db` — compare with the earlier guarded 4-byte parser. These two files are currently byte-identical (same blob SHA).
 3. `00-original-baseline-1ee6667` — only if you specifically want to compare the original pre-guard behavior.
 4. Only after the legacy parser is demonstrated to fail to decode a captured client request, test `02`, then `04`, then `03` to isolate the 8-byte parser and routing separately.
-5. If the routing hypothesis is specifically under test, compare `03a` (first routing) and `03` (revised routing) only after parser format is established.
-6. Keep `06` out of the parser tests unless the issue is specifically Stat Reset/Confirm.
+5. To test the separate equip/unequip behavior, compare `07` then `08`; do not mix these with SaveCharSetting parser tests.
+6. If the routing hypothesis is specifically under test, compare `03a` (first routing) and `03` (revised routing) only after parser format is established.
+7. Keep `06` out of the parser tests unless the issue is specifically Stat Reset/Confirm.
 
 ## Download to a separate local folder (does not switch branches)
 
@@ -59,7 +60,9 @@ $folders = @(
   "03-8byte-costume-route-v2-927821c",
   "04-8byte-without-route-582a30a",
   "05-restored-4byte-current-aa22d37",
-  "06-status-diagnostics-627946a"
+  "06-status-diagnostics-627946a",
+  "07-task14.8B-equip-path-2b60832",
+  "08-task14.8C-refusal-silence-b765a6e"
 )
 
 New-Item -ItemType Directory -Force -Path $root | Out-Null
