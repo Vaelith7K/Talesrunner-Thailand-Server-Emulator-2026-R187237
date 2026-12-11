@@ -8,11 +8,20 @@ namespace RoomServer.Packet.Send
 	public sealed class GameRoom_UpdateGuildMatchRoomInfo : NetPacket
 	{
 		public GameRoom_UpdateGuildMatchRoomInfo(NormalRoom room, byte last)
+			: this(GuildMatchPartyInfoSnapshot.FromRoom(room), last)
+		{
+		}
+
+		public GameRoom_UpdateGuildMatchRoomInfo(GuildMatchPartyInfoSnapshot partyInfo, byte last)
 		{
 			// Outer eServer_GUILDMATCH_MY_PARTYINFO_ACK (logical 952 / raw 1233).
 			ns.WriteOP(Opcodes.eServer_GUILDMATCH_MY_PARTYINFO_ACK);
-			ns.Write((byte)1);
-			R187237GuildMatchPartyInfoBodySerializer.WriteBody(ns, room);
+			bool success = partyInfo != null;
+			ns.Write(success);
+			if (success)
+			{
+				R187237GuildMatchPartyInfoBodySerializer.WriteBody(ns, partyInfo);
+			}
 			_ = last;
 		}
 	}
