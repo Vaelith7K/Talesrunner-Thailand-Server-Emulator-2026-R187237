@@ -48,8 +48,8 @@ assert(info.includes('WriteRoomOpcode((ushort)RoomOpcodes.eRoom_GUILDMATCH_MY_PA
   info.includes('ns.Write(success);') &&
   info.includes('R187237GuildMatchPartyInfoBodySerializer.WriteBody(ns, partyInfo);') &&
   update.includes('ns.WriteOP(Opcodes.eServer_GUILDMATCH_MY_PARTYINFO_ACK);') &&
-  update.includes('ns.Write((byte)1);') &&
-  update.includes('R187237GuildMatchPartyInfoBodySerializer.WriteBody(ns, room);'),
+  update.includes('ns.Write(success);') &&
+  update.includes('R187237GuildMatchPartyInfoBodySerializer.WriteBody(ns, partyInfo);'),
   'inner wire 669 and outer logical 952 use separate opcodes but the same snapshot-backed conditional party-info body');
 assert(update.includes('writer.Write(2);') &&
   update.includes('writer.WriteAnsiFixed_intSize(partyInfo.MasterNickName);') &&
