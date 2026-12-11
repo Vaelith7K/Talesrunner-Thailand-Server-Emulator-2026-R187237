@@ -46,7 +46,7 @@ namespace AgentServer.Packet
 		public static void Handle_GuildMatch_GetRankMyGuild(ClientConnection Client, PacketReader reader, byte last)
 		{
 			Account currentAccount = Client != null ? Client.CurrentAccount : null;
-			if (reader == null || reader.Remaining != 3 || currentAccount == null ||
+			if (reader == null || reader.Remaining != 2 || currentAccount == null ||
 				currentAccount.GuildNum <= 0)
 			{
 				Log.Warning("GuildMatch my-guild rank request rejected: invalid body or no guild user={0}",
@@ -70,7 +70,7 @@ namespace AgentServer.Packet
 		public static void Handle_GuildMatch_GetLatestMatch(ClientConnection Client, PacketReader reader, byte last)
 		{
 			Account currentAccount = Client != null ? Client.CurrentAccount : null;
-			if (reader == null || reader.Remaining != 2 || currentAccount == null ||
+			if (reader == null || reader.Remaining != 3 || currentAccount == null ||
 				currentAccount.GuildNum <= 0)
 			{
 				Log.Warning("GuildMatch latest-match request rejected: invalid body or no guild user={0}",
