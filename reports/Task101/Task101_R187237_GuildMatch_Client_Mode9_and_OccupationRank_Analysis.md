@@ -81,7 +81,20 @@ However, the correct `rankKind` for the Occupation Rank requests is not proven. 
 
 **Do not hardcode a rankKind yet.** Before implementing value-`8` responses, verify the rankKind semantics against the live `usp_guildMatchGetRankMyGuild` and `usp_guildMatchGetRankRange` definitions or an authoritative Client capture.
 
-## 6. Source changes
+## 6. Get Latest Match request/ACK layout
+
+Client sender at `0x14068E330` writes `eServer_GUILDMATCH_GET_LATEST_MATCH_REQ` wire `2051` followed by a 16-bit `matchType`. Observed call sites pass matchType values `0`, `1`, and `3`.
+
+Client ACK parser at `0x140722E30` expects wire `1797` with:
+
+- 16-bit matchType.
+- 32-bit row count.
+- Per row: length-prefixed opponent name, result byte, 64-bit timestamp.
+- If matchType is `3`, two additional 32-bit values per row.
+
+The old AgentServer dispatch incorrectly routed request wire `2051` (logical `377`) to `Handle_GuildMatch_GetRankMyGuild`. The existing `guildMatchGetLatestMatch` helper and `usp_guildMatchGetLatestMatch` already provide the first three row fields. The new ACK serializer uses raw wire `1797` and writes two zero placeholders for the conditional matchType-`3` fields because the current server result model does not expose their source values.
+
+## 7. Source changes
 
 The Mode 9 flow required no change: the Client and source agree that the RoomServer registration value `3` is separate from GuildMatch type `9`.
 
