@@ -17,13 +17,164 @@ namespace RoomServer.Packet
 {
 	public static class GuildMatchHandle
 	{
-		public static void Handle_UnmappedPartyInfoRequest(Account user, PacketReader reader, byte last, string requestName)
+		public static void Handle_MyPartyInfoRequest(Account user, PacketReader reader, byte last)
 		{
-			int remainingWithSequence = reader != null ? reader.Remaining : 0;
-			Log.Warning(
-				"GuildMatch {0} withheld: party-info response contract is not implemented user={1} room={2} remainingWithSequence={3}",
-				requestName, user != null ? user.UserNum : 0,
-				user != null ? user.CurrentRoomId : 0, remainingWithSequence);
+			GuildMatchPartyInfoSnapshot partyInfo = null;
+			if (reader == null || reader.Remaining <= 1)
+			{
+				NormalRoom room = user != null ? Rooms.GetRoom(user.CurrentRoomId) : null;
+				partyInfo = ResolveMyPartyInfo(user, room);
+			}
+			else
+			{
+				Log.Warning("GuildMatch MY_PARTYINFO_REQ rejected unexpected body user={0} room={1} remainingWithSequence={2}",
+					user != null ? user.UserNum : 0, user != null ? user.CurrentRoomId : 0, reader.Remaining);
+			}
+			if (partyInfo == null)
+			{
+				Log.Warning("GuildMatch MY_PARTYINFO_REQ returned not-found user={0} guild={1} room={2}",
+					user != null ? user.UserNum : 0, user != null ? user.GuildNum : 0,
+					user != null ? user.CurrentRoomId : 0);
+			}
+			else
+			{
+				Log.Information("GuildMatch MY_PARTYINFO_REQ served user={0} guild={1} room={2} partyRoom={3}",
+					user.UserNum, user.GuildNum, user.CurrentRoomId, partyInfo.RoomID);
+			}
+			user?.SendAsync(new GameRoom_GuildMatchRoomInfo(partyInfo, last));
+		}
+
+		public static void Handle_OtherPartyInfoRequest(Account user, PacketReader reader, byte last)
+		{
+			GuildMatchPartyInfoSnapshot partyInfo = null;
+			if (reader == null || reader.Remaining <= 1)
+			{
+				NormalRoom room = user != null ? Rooms.GetRoom(user.CurrentRoomId) : null;
+				partyInfo = ResolveOtherPartyInfo(user, room);
+			}
+			else
+			{
+				Log.Warning("GuildMatch OTHER_PARTYINFO_REQ rejected unexpected body user={0} room={1} remainingWithSequence={2}",
+					user != null ? user.UserNum : 0, user != null ? user.CurrentRoomId : 0, reader.Remaining);
+			}
+			if (partyInfo == null)
+			{
+				Log.Warning("GuildMatch OTHER_PARTYINFO_REQ returned not-found user={0} guild={1} room={2}",
+					user != null ? user.UserNum : 0, user != null ? user.GuildNum : 0,
+					user != null ? user.CurrentRoomId : 0);
+			}
+			else
+			{
+				Log.Information("GuildMatch OTHER_PARTYINFO_REQ served user={0} guild={1} room={2} partyRoom={3}",
+					user.UserNum, user.GuildNum, user.CurrentRoomId, partyInfo.RoomID);
+			}
+			user?.SendAsync(new GameRoom_GuildMatchOtherPartyInfoAck(partyInfo, last));
+		}
+
+		public static void RefreshRivalPartyInfoSnapshot(NormalRoom sourceRoom)
+		{
+			if (sourceRoom == null || sourceRoom.RoomKindID != 79 || sourceRoom.GuildInfo == null ||
+				sourceRoom.GuildMatchRoomID <= 0 || sourceRoom.GuildInfo.guildNum <= 0)
+			{
+				return;
+			}
+			GuildMatchPartyInfoSnapshot snapshot = GuildMatchPartyInfoSnapshot.FromRoom(sourceRoom);
+			if (snapshot == null)
+			{
+				return;
+			}
+			foreach (NormalRoom pairedRoom in Rooms.RoomList.Values.Where((NormalRoom candidate) =>
+				candidate != null && candidate.RoomKindID == 81 &&
+				candidate.RivalGuildMatchRoomID == sourceRoom.GuildMatchRoomID &&
+				candidate.RivalGuildNum == sourceRoom.GuildInfo.guildNum))
+			{
+				pairedRoom.RivalGuildPartyInfo = snapshot;
+			}
+		}
+
+		private static bool IsGuildMatchPartyInfoMember(Account user, NormalRoom room)
+		{
+			if (user == null || room == null || (room.RoomKindID != 79 && room.RoomKindID != 81) ||
+				room.GuildMatchRoomID <= 0 || room.GuildInfo == null || room.GuildInfo.guildNum <= 0 ||
+				user.GuildNum <= 0 || user.GuildInfo == null || user.GuildInfo.guildNum != user.GuildNum ||
+				!room.PlayerList().Any((Account player) => player.UserNum == user.UserNum))
+			{
+				return false;
+			}
+			if (room.RoomKindID == 79)
+			{
+				return user.GuildNum == room.GuildInfo.guildNum;
+			}
+			return room.RivalGuildMatchRoomID > 0 && room.RivalGuildNum > 0 &&
+				room.GuildInfo.guildNum != room.RivalGuildNum &&
+				(user.GuildNum == room.GuildInfo.guildNum || user.GuildNum == room.RivalGuildNum);
+		}
+
+		private static GuildMatchPartyInfoSnapshot ResolveMyPartyInfo(Account user, NormalRoom room)
+		{
+			if (!IsGuildMatchPartyInfoMember(user, room))
+			{
+				return null;
+			}
+			if (room.RoomKindID == 79 || user.GuildNum == room.GuildInfo.guildNum)
+			{
+				return GuildMatchPartyInfoSnapshot.FromRoom(room);
+			}
+			return ResolveRivalPartyInfo(room);
+		}
+
+		private static GuildMatchPartyInfoSnapshot ResolveOtherPartyInfo(Account user, NormalRoom room)
+		{
+			if (!IsGuildMatchPartyInfoMember(user, room))
+			{
+				return null;
+			}
+			if (room.RoomKindID == 79)
+			{
+				NormalRoom pairedRoom = FindPairedRoom(room);
+				return pairedRoom != null ? GuildMatchPartyInfoSnapshot.FromRoom(pairedRoom) : null;
+			}
+			if (user.GuildNum == room.GuildInfo.guildNum)
+			{
+				return ResolveRivalPartyInfo(room);
+			}
+			return GuildMatchPartyInfoSnapshot.FromRoom(room);
+		}
+
+		private static GuildMatchPartyInfoSnapshot ResolveRivalPartyInfo(NormalRoom pairedRoom)
+		{
+			if (pairedRoom == null || pairedRoom.RoomKindID != 81 ||
+				pairedRoom.RivalGuildMatchRoomID <= 0 || pairedRoom.RivalGuildNum <= 0)
+			{
+				return null;
+			}
+			NormalRoom sourceRoom = Rooms.GetRoomForGuild(pairedRoom.RivalGuildMatchRoomID);
+			if (sourceRoom != null && sourceRoom.RoomKindID == 79 &&
+				sourceRoom.GuildInfo != null && sourceRoom.GuildInfo.guildNum == pairedRoom.RivalGuildNum)
+			{
+				GuildMatchPartyInfoSnapshot live = GuildMatchPartyInfoSnapshot.FromRoom(sourceRoom);
+				if (live != null)
+				{
+					return live;
+				}
+			}
+			return pairedRoom.RivalGuildPartyInfo;
+		}
+
+		private static NormalRoom FindPairedRoom(NormalRoom sourceRoom)
+		{
+			if (sourceRoom == null || sourceRoom.RoomKindID != 79 ||
+				sourceRoom.GuildInfo == null || sourceRoom.GuildMatchRoomID <= 0)
+			{
+				return null;
+			}
+			List<NormalRoom> matches = Rooms.RoomList.Values.Where((NormalRoom candidate) =>
+				candidate != null && candidate.RoomKindID == 81 &&
+				candidate.RivalGuildMatchRoomID == sourceRoom.GuildMatchRoomID &&
+				candidate.RivalGuildNum == sourceRoom.GuildInfo.guildNum &&
+				candidate.GuildInfo != null && candidate.GuildInfo.guildNum > 0 &&
+				candidate.GuildInfo.guildNum != sourceRoom.GuildInfo.guildNum).ToList();
+			return matches.Count == 1 ? matches[0] : null;
 		}
 
 		// Multiple AgentServer actors may submit match actions to the same RoomServer.
@@ -158,6 +309,12 @@ namespace RoomServer.Packet
 					// EnterRoomCheck uses RoomKindID as the admission-state discriminator.
 					roomForGuild.RivalGuildMatchRoomID = room.GuildMatchRoomID;
 					roomForGuild.RivalGuildNum = room.GuildInfo.guildNum;
+					roomForGuild.RivalGuildPartyInfo = GuildMatchPartyInfoSnapshot.FromRoom(room);
+					if (roomForGuild.RivalGuildPartyInfo == null)
+					{
+						Log.Warning("GuildMatch pair rejected: rival party snapshot could not be created callerRoom={0} targetRoom={1}", room.ID, roomForGuild.ID);
+						return;
+					}
 					roomForGuild.IsSearchGuildMatch = false;
 					roomForGuild.RandomSearchTime = 0;
 					room.IsSearchGuildMatch = false;
