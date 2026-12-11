@@ -16,6 +16,12 @@ const roomAgent = read('RoomServer/RoomServer/AgentServer.cs');
 const roomModel = read('RoomServer/RoomServer.Structuring.Guild/GuildMatchPartyInfoSnapshot.cs');
 const normalRoom = read('RoomServer/RoomServer.Structuring/NormalRoom.cs');
 const otherAck = read('RoomServer/RoomServer.Packet.Send/GameRoom_GuildMatchOtherPartyInfoAck.cs');
+const outerRequest = read('AgentServer/AgentServer.Packet/GuildMatchR187237Handle.cs');
+const clientConnection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
+const bridgePacket = read('AgentServer/AgentServer.Packet.RoomServer/AG_To_RM_GuildMatchMyPartyInfoRequest.cs');
+const roomAgentBridge = read('RoomServer/RoomServer/AgentServer.cs');
+const agentProject = read('AgentServer/AgentServer.csproj');
+const roomProject = read('RoomServer/RoomServer.csproj');
 const outerMap = read('AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs');
 const approvedTx = outerMap.slice(outerMap.indexOf('ApprovedTxEntries'));
 
@@ -40,8 +46,8 @@ check(inner.includes('WriteRoomOpcode((ushort)RoomOpcodes.eRoom_GUILDMATCH_MY_PA
   inner.includes('R187237GuildMatchPartyInfoBodySerializer.WriteBody(ns, partyInfo);'),
   'inner MY_PARTYINFO_ACK retains the room opcode namespace, success flag, and snapshot-backed body');
 check(outer.includes('ns.WriteOP(Opcodes.eServer_GUILDMATCH_MY_PARTYINFO_ACK);') &&
-  outer.includes('ns.Write((byte)1);') &&
-  outer.includes('R187237GuildMatchPartyInfoBodySerializer.WriteBody(ns, room);'),
+  outer.includes('ns.Write(success);') &&
+  outer.includes('R187237GuildMatchPartyInfoBodySerializer.WriteBody(ns, partyInfo);'),
   'outer response retains its separate eServer opcode and uses the same body serializer');
 
 const bodyStart = outer.indexOf('internal static class R187237GuildMatchPartyInfoBodySerializer');
@@ -88,6 +94,19 @@ check(roomModel.includes('GuildMatchRoomID') && roomModel.includes('MasterNickNa
   roomModel.includes('GuildName') && roomModel.includes('GuildLevel') &&
   roomModel.includes('room.PlayerList().Find'),
   'party-info snapshot captures the Client-required room, guild, and master fields');
+check(clientConnection.includes('GuildMatchR187237Handle.Handle_MyPartyInfoRequest(this, packetReader.Buffer, b);') &&
+  outerRequest.includes('bodyBytes != 0') &&
+  outerRequest.includes('new AG_To_RM_GuildMatchMyPartyInfoRequest(account.Session, account.CurrentRoomId, last)'),
+  'outer wire 920 is validated as bodyless and forwarded with the authenticated session/room');
+check(bridgePacket.includes('ns.Write((short)0x7FF8);') &&
+  bridgePacket.includes('ns.Write(session);') && bridgePacket.includes('ns.Write(roomId);') &&
+  roomAgentBridge.includes('case (RMProtocol)0x7FF8:') &&
+  roomAgentBridge.includes('GuildMatchHandle.Handle_AgentMyPartyInfoRequest(packetReader);'),
+  'private AgentServer-to-RoomServer bridge carries outer party-info request to live room state');
+check(agentProject.includes('AgentServer.Packet.RoomServer\\AG_To_RM_GuildMatchMyPartyInfoRequest.cs') &&
+  roomProject.includes('RoomServer.Packet.Send\\GameRoom_GuildMatchOtherPartyInfoAck.cs') &&
+  roomProject.includes('RoomServer.Structuring.Guild\\GuildMatchPartyInfoSnapshot.cs'),
+  'new bridge packet, Other ACK serializer, and snapshot model are included in old-style project files');
 check(normalRoom.includes('GuildMatchPartyInfoSnapshot RivalGuildPartyInfo;') &&
   guildMatch.includes('roomForGuild.RivalGuildPartyInfo = GuildMatchPartyInfoSnapshot.FromRoom(room);'),
   'paired RoomKind81 retains the rival snapshot after the source room is removed');
