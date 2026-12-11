@@ -1,20 +1,27 @@
 using LocalCommons.Network;
+using NetMsg.Room;
 
 namespace AgentServer.Packet.RoomServer
 {
 	/// <summary>
-	/// Private AgentServer-to-RoomServer bridge for the Client's outer GuildMatch
-	/// MY_PARTYINFO_REQ (wire 920). 0x7FF8 is an internal control opcode, not a
-	/// Client packet and is handled only by RoomServer.AgentServer.
+	/// Internal control request tunneled through the existing AG_TO_RM_TO_User_OnlyMe
+	/// envelope. Session -1 is reserved as a non-user sentinel; payload contains the
+	/// authenticated session and original Client sequence byte.
 	/// </summary>
 	public sealed class AG_To_RM_GuildMatchMyPartyInfoRequest : NetPacket
 	{
 		public AG_To_RM_GuildMatchMyPartyInfoRequest(int session, int roomId, byte last)
 		{
-			ns.Write((short)0x7FF8);
-			ns.Write(session);
+			PacketWriter payloadWriter = PacketWriter.CreateInstance(5, LittleEndian: true);
+			payloadWriter.Write(session);
+			payloadWriter.Write(last);
+			byte[] payload = payloadWriter.ToArray();
+
+			ns.WriteOP(RMProtocol.AG_TO_RM_TO_User_OnlyMe);
+			ns.Write(-1);
 			ns.Write(roomId);
-			ns.Write(last);
+			ns.Write((ushort)payload.Length);
+			ns.Write(payload, 0, payload.Length);
 		}
 	}
 }
