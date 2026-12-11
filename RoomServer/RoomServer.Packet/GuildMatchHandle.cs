@@ -20,16 +20,16 @@ namespace RoomServer.Packet
 		// Private AgentServer-to-RoomServer control opcode 0x7FF8. This is not
 		// part of the Client wire namespace; it carries only session, room ID, and
 		// the Client sequence byte for the outer wire-920 request.
-		public static void Handle_AgentMyPartyInfoRequest(PacketReader reader)
+		public static void Handle_AgentMyPartyInfoRequest(int roomId, byte[] payload)
 		{
-			if (reader == null || reader.Remaining != 9)
+			if (payload == null || payload.Length != 5)
 			{
-				Log.Warning("GuildMatch Agent MY_PARTYINFO_REQ bridge rejected malformed internal packet remaining={0}",
-					reader != null ? reader.Remaining : -1);
+				Log.Warning("GuildMatch Agent MY_PARTYINFO_REQ bridge rejected malformed payload length={0}",
+					payload != null ? payload.Length : -1);
 				return;
 			}
+			PacketReader reader = new PacketReader(payload, 0);
 			int session = reader.ReadLEInt32();
-			int roomId = reader.ReadLEInt32();
 			byte last = reader.ReadByte();
 			if (!AgentServer.CurrentAccounts.TryGetValue(session, out var user) ||
 				user == null || user.CurrentRoomId != roomId)
