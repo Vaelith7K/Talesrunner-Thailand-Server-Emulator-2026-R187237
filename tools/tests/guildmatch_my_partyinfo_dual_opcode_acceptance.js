@@ -11,6 +11,11 @@ const outer = read('RoomServer/RoomServer.Packet.Send/GameRoom_UpdateGuildMatchR
 const roomCreate = read('RoomServer/RoomServer.Packet/GameRoomHandle.cs');
 const guildMatch = read('RoomServer/RoomServer.Packet/GuildMatchHandle.cs');
 const roomMap = read('RoomServer/RoomServer.Structuring.Opcode/R187237RoomOpcodeTranslator.cs');
+const roomOpcodes = read('RoomServer/RoomServer.Structuring.Opcode/RoomOpcodes.cs');
+const roomAgent = read('RoomServer/RoomServer/AgentServer.cs');
+const roomModel = read('RoomServer/RoomServer.Structuring.Guild/GuildMatchPartyInfoSnapshot.cs');
+const normalRoom = read('RoomServer/RoomServer.Structuring/NormalRoom.cs');
+const otherAck = read('RoomServer/RoomServer.Packet.Send/GameRoom_GuildMatchOtherPartyInfoAck.cs');
 const outerMap = read('AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs');
 const approvedTx = outerMap.slice(outerMap.indexOf('ApprovedTxEntries'));
 
@@ -31,9 +36,9 @@ function ordered(source, tokens) {
 }
 
 check(inner.includes('WriteRoomOpcode((ushort)RoomOpcodes.eRoom_GUILDMATCH_MY_PARTYINFO_ACK);') &&
-  inner.includes('ns.Write((byte)1);') &&
-  inner.includes('R187237GuildMatchPartyInfoBodySerializer.WriteBody(ns, room);'),
-  'inner response retains the room opcode namespace, success flag, and shared conditional body');
+  inner.includes('ns.Write(success);') &&
+  inner.includes('R187237GuildMatchPartyInfoBodySerializer.WriteBody(ns, partyInfo);'),
+  'inner MY_PARTYINFO_ACK retains the room opcode namespace, success flag, and snapshot-backed body');
 check(outer.includes('ns.WriteOP(Opcodes.eServer_GUILDMATCH_MY_PARTYINFO_ACK);') &&
   outer.includes('ns.Write((byte)1);') &&
   outer.includes('R187237GuildMatchPartyInfoBodySerializer.WriteBody(ns, room);'),
@@ -43,25 +48,49 @@ const bodyStart = outer.indexOf('internal static class R187237GuildMatchPartyInf
 const body = outer.slice(bodyStart);
 check(bodyStart >= 0 && ordered(body, [
   'writer.Write(2);',
-  'writer.WriteAnsiFixed_intSize(master.NickName);',
-  'writer.Write(room.GuildMatchRoomID);',
+  'writer.WriteAnsiFixed_intSize(partyInfo.MasterNickName);',
+  'writer.Write(partyInfo.GuildMatchRoomID);',
   'writer.Write(1);',
-  'writer.WriteAnsiFixed_intSize(room.Name);',
-  'writer.Write(room.GuildInfo.guildNum);',
-  'writer.WriteAnsiFixed_intSize(room.GuildInfo.guildName);',
+  'writer.WriteAnsiFixed_intSize(partyInfo.RoomName);',
+  'writer.Write(partyInfo.GuildNum);',
+  'writer.WriteAnsiFixed_intSize(partyInfo.GuildName);',
   'writer.Write(0);',
-  'writer.Write(room.ID);',
+  'writer.Write(partyInfo.RoomID);',
   'writer.Write(1);',
   'writer.Write(0);',
   'writer.Write((short)(-1));',
   'writer.Write((short)0);',
-  'writer.Write((short)room.GuildInfo.level);',
+  'writer.Write((short)partyInfo.GuildLevel);',
   'writer.Write(0);',
   'writer.Write(-1);'
 ]), 'shared body field order matches the client conditional reader and the former outer serializer');
 
 check(roomMap.includes('{ 669, 323 }, // eRoom_GUILDMATCH_MY_PARTYINFO_ACK'),
   'inner raw 669 still resolves to logical room opcode 323');
+check(roomMap.includes('MatchedEntryCount = 259;') &&
+  roomMap.includes('{ 74, 74 }, // eRoom_GUILDMATCH_OTHER_PARTYINFO_ACK'),
+  'other-party ACK wire 74 is mapped in the room RX/TX manifest');
+check(roomOpcodes.includes('eRoom_GUILDMATCH_OTHER_PARTYINFO_ACK = 74'),
+  'logical room opcode 74 is named for OTHER_PARTYINFO_ACK');
+check(otherAck.includes('WriteRoomOpcode((ushort)RoomOpcodes.eRoom_GUILDMATCH_OTHER_PARTYINFO_ACK);') &&
+  otherAck.includes('ns.Write(success);') &&
+  otherAck.includes('R187237GuildMatchPartyInfoBodySerializer.WriteBody(ns, partyInfo);'),
+  'OTHER_PARTYINFO_ACK writes its own opcode namespace, success flag, and shared body');
+check(roomAgent.includes('GuildMatchHandle.Handle_MyPartyInfoRequest(value, packetReader, last);') &&
+  roomAgent.includes('GuildMatchHandle.Handle_OtherPartyInfoRequest(value, packetReader, last);') &&
+  !roomAgent.includes('Handle_UnmappedPartyInfoRequest'),
+  'both bodyless requests are dispatched to their matching handlers');
+check(guildMatch.includes('reader.Remaining <= 1') &&
+  guildMatch.includes('ResolveMyPartyInfo(user, room)') &&
+  guildMatch.includes('ResolveOtherPartyInfo(user, room)'),
+  'both party-info handlers enforce bodyless request framing and resolve the correct side');
+check(roomModel.includes('GuildMatchRoomID') && roomModel.includes('MasterNickName') &&
+  roomModel.includes('GuildName') && roomModel.includes('GuildLevel') &&
+  roomModel.includes('room.PlayerList().Find'),
+  'party-info snapshot captures the Client-required room, guild, and master fields');
+check(normalRoom.includes('GuildMatchPartyInfoSnapshot RivalGuildPartyInfo;') &&
+  guildMatch.includes('roomForGuild.RivalGuildPartyInfo = GuildMatchPartyInfoSnapshot.FromRoom(room);'),
+  'paired RoomKind81 retains the rival snapshot after the source room is removed');
 check(outerMap.includes('new Entry("eServer_GUILDMATCH_MY_PARTYINFO_ACK", 1233, 952)'),
   'outer raw 1233 remains present in the name-matched manifest');
 check(!approvedTx.includes('new KeyValuePair<ushort, ushort>(952, 1233)'),
