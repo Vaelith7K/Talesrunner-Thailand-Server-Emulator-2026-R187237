@@ -58,7 +58,6 @@ namespace AgentServer.Packet.Send
 				}
 				User.userItemAttr.deleteItemAttr(userItemAttrInfo.m_iItemDescNum);
 				User.userItemAttr.insertItemAttr(userItemAttrInfo);
-				User.mixUserItemAttr();
 			}
 			_ = last;
 		}
