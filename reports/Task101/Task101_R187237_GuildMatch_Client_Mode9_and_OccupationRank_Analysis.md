@@ -216,4 +216,6 @@ Key commits:
 
 **Runtime note:** outer logical ACK `952` → raw wire `1233` is present in the full name-matched manifest, but remains outside the narrow `ApprovedTxEntries` list. It therefore relies on the currently enabled broad system TX mapping. The inner room ACKs use the RoomServer inner translator.
 
-Build and runtime tests were intentionally not run; Release-only build remains deferred until the source audit is complete.
+Source-contract verification against the current branch fetched from GitHub: **20/20 checks passed** (Occupation Rank request shapes, search fail-closed path, direct rank dispatch and sequence-inclusive bounds, TX mappings, latest-match serializer, CSV descriptors, and project inclusion). The committed Node acceptance script is present but has not been run from a local checkout.
+
+Build and Client runtime tests were intentionally not run; Release-only build remains deferred until the source audit is complete.
