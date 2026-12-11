@@ -89,6 +89,7 @@ namespace RoomServer.Packet
 			bool isStepOn = reader.ReadBoolean();
 			int itemType = reader.ReadLEInt32();
 			room.setName(name);
+			GuildMatchHandle.RefreshRivalPartyInfoSnapshot(room);
 			room.setPassword(password);
 			room.setItemType(itemType);
 			room.setIsStepOn(isStepOn);
