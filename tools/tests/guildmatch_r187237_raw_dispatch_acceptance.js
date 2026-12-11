@@ -44,7 +44,9 @@ assert(dispatch1306 >= 0, 'raw 1306 GUILDMATCH_PROTOCOL is intercepted');
 assert(dispatchMatchAction >= 0 && dispatchMatchAction < legacySwitch &&
   connection.includes('Handle_MatchActionRequest(this, packetReader.Buffer, b)'),
   'raw 1469 reaches the dedicated validated Int16+Int64 PartyID handler before legacy dispatch');
-assert(dispatchStage >= 0 && dispatchStage < legacySwitch, 'unverified raw 920 remains intercepted before legacy dispatch');
+assert(dispatchStage >= 0 && dispatchStage < legacySwitch &&
+  connection.includes('GuildMatchR187237Handle.Handle_MyPartyInfoRequest(this, packetReader.Buffer, b);'),
+  'bodyless raw 920 MY_PARTYINFO_REQ is intercepted and forwarded before legacy dispatch');
 assert(!connection.includes('wire == 1459 || wire == 1469') && !connection.includes('wire == 920 || wire == 1459'),
   'approved raw 1459 is no longer consumed by the unmapped-stage gate');
 assert(connection.includes('raw 1459 is now an approved R187237 RX mapping') &&
@@ -56,10 +58,12 @@ assert(connection.indexOf('eServer_TALESKNIGHT_ENTER_ADVENTURE_REQ') >= 0,
   'legacy collision remains documented in the connection dispatcher');
 assert(project.includes('AgentServer.Packet\\GuildMatchR187237Handle.cs'),
   'new handler is included in the AgentServer project');
+assert(project.includes('AgentServer.Packet.RoomServer\\AG_To_RM_GuildMatchMyPartyInfoRequest.cs'),
+  'private RoomServer bridge packet is included in the AgentServer project');
 assert(handler.includes('Handle_GetGuildInfoRequest') && handler.includes('Handle_Protocol'),
   'both raw-wire handlers exist');
 const getInfoStart = handler.indexOf('public static void Handle_GetGuildInfoRequest(');
-const getInfoEnd = handler.indexOf('public static void Handle_UnmappedStageRequest(', getInfoStart);
+const getInfoEnd = handler.indexOf('public static void Handle_MyPartyInfoRequest(', getInfoStart);
 const getInfoHandler = handler.slice(getInfoStart, getInfoEnd);
 assert(getInfoHandler.includes('invalidFrameOrBodyLength={0} body=redacted') &&
   !getInfoHandler.includes('GetBodyHex(packet)') &&
@@ -70,13 +74,15 @@ assert(connection.includes('if (wire == 295 && CurrentAccount.isLogin)') &&
   packedRoomHandler.includes('partyIdHigh == 1') &&
   packedRoomHandler.includes('currentAccount.LastGuildMatchRoomId == sourceGuildMatchRoomId'),
   'raw 295 is routed to the guarded paired-room resolver; the old generic withheld branch is no longer used');
-const stageHandlerStart = handler.indexOf('public static void Handle_UnmappedStageRequest(');
-const stageHandlerEnd = handler.indexOf('public static void Handle_Protocol(', stageHandlerStart);
-const stageHandler = handler.slice(stageHandlerStart, stageHandlerEnd);
-assert(stageHandler.includes('GetBodyLength(packet)') &&
-  !stageHandler.includes('GetBodyHex(packet)') &&
-  !stageHandler.includes('BitConverter.ToString'),
-  'stage milestone handler records only body length and never reads/logs packet contents');
+const partyInfoHandlerStart = handler.indexOf('public static void Handle_MyPartyInfoRequest(');
+const partyInfoHandlerEnd = handler.indexOf('public static void Handle_Protocol(', partyInfoHandlerStart);
+const partyInfoHandler = handler.slice(partyInfoHandlerStart, partyInfoHandlerEnd);
+assert(partyInfoHandler.includes('bodyBytes != 0') &&
+  partyInfoHandler.includes('account.RoomServerID') &&
+  partyInfoHandler.includes('new AG_To_RM_GuildMatchMyPartyInfoRequest(account.Session, account.CurrentRoomId, last)') &&
+  !partyInfoHandler.includes('GetBodyHex(packet)') &&
+  !partyInfoHandler.includes('BitConverter.ToString'),
+  'outer MY_PARTYINFO_REQ validates an empty body and forwards only session/room metadata to RoomServer');
 assert(trace.includes('rawOpcode != 1642 && rawOpcode != 1306 && rawOpcode != 1266 && rawOpcode != 1348 && rawOpcode != 1459 && rawOpcode != 1469 && rawOpcode != 295'),
   'validated Match Action milestones remain accepted by the metadata-only event trace allowlist');
 assert(handler.includes('GetProtocolModeValue') && handler.includes('ulong value = 0;') &&
