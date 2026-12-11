@@ -964,6 +964,7 @@ namespace AgentServer.Structuring
 				}
 			}
 			advancedAvatarInfo = advancedAvatarInfo3.ShallowCopy();
+			mixUserItemAttr();
 		}
 
 		public void ReplaceWornAvatar(AdvancedAvatarInfo avatarInfo)
@@ -1005,6 +1006,7 @@ namespace AgentServer.Structuring
 				CopyItemPartsUnlessUnset(ref advancedAvatarInfo.m_realAvatarInfo, ref avatarInfo.m_realAvatarInfo);
 				CopyItemPartsUnlessUnset(ref advancedAvatarInfo.m_costumeAvatarInfo, ref avatarInfo.m_costumeAvatarInfo);
 				advancedAvatarInfo.m_bIsUseCostume = avatarInfo.m_bIsUseCostume;
+				mixUserItemAttr();
 			}
 			catch (Exception ex)
 			{
@@ -1143,6 +1145,7 @@ namespace AgentServer.Structuring
 				return;
 			}
 			activeItem.fromVector(items);
+			mixUserItemAttr();
 			List<List<NetItemInfo>> list = items.Split();
 			byte b = 0;
 			foreach (List<NetItemInfo> item in list)
@@ -1165,6 +1168,7 @@ namespace AgentServer.Structuring
 				return;
 			}
 			activeItem.replaceItemInfoByPosition(items, iPosition);
+			mixUserItemAttr();
 			List<List<NetItemInfo>> list = items.Split();
 			byte b = 0;
 			foreach (List<NetItemInfo> item in list)
@@ -1181,6 +1185,7 @@ namespace AgentServer.Structuring
 			if (bOK)
 			{
 				activeItem.replaceItemInfoByItemNum(items);
+				mixUserItemAttr();
 				Connection.SendAsync(new GET_ACTIVE_FUNC_ITEM_LIST_ACK(items, 1));
 			}
 		}
