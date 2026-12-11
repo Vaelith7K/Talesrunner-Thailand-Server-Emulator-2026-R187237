@@ -2497,6 +2497,9 @@ namespace AgentServer.Packet
 				{
 					User.activeItem.replaceItemInfoByItem(item);
 				}
+				// The ACK constructor refreshes userItemAttr; activeItem is replaced afterwards.
+				// Recompute once here so the final stats include the newly returned active-item state.
+				User.mixUserItemAttr();
 				if (User.isInRoom(out var room))
 				{
 					ServerStatus.ToRoomServer(new eRoom_CHANGE_USER_ACTIVE_ITEM_ONE(User, cActiveItems, dictionary, last), room.RoomServerID);
