@@ -121,7 +121,7 @@ Commits:
 The direct My Guild Rank request path was also completed:
 
 - Added logical enum `eServer_GUILDMATCH_RANK_MY_GUILD_REQ = 1537` and dispatch to the existing `Handle_GuildMatch_GetRankMyGuild`.
-- Added the two Client-confirmed TX approvals: raw wire `632` ← logical `1668` (My Guild Rank ACK), and raw wire `1597` ← logical `1002` (Rank Range ACK). These were already name-matched in the manifest; they are now runtime-approved and active because `Conf.EnableTxTranslation=true`.
+- Added the two Client-confirmed TX approvals: raw wire `632` ← logical `1668` (My Guild Rank ACK), and raw wire `1597` ← logical `1002` (Rank Range ACK). These were already name-matched in the manifest; they are now runtime-approved. The code default for `Conf.EnableTxTranslation` is true, but `Form1.ReadSettings` can override it from `settings.ini [Server] EnableTxTranslation`; verify the runtime setting before expecting these translations.
 - Regenerated the name-matched manifest so the identity request row `1537 → 1537` is represented.
 
 Commits:
@@ -133,7 +133,23 @@ Commits:
 - TX approvals: `32cbcc37f2a21bfea6e231173098fbfb5d5cdb70`
 - Regenerated opcode manifest: `b4c8c9c736da3b43588eff5d7702c4530d280328`
 
-Occupation Rank protocol value-`6` handling is implemented with rankKind `10`. GuildMatch rank-by-search wire `791` remains unhandled because no GuildMatch-specific search DB contract is present.
+Occupation Rank protocol value-`6` handling is implemented with rankKind `10`:
+
+- The raw `1306` handler recognizes only the exact Client request bodies: 12 bytes for subcommand `0`, and 20 bytes for subcommand `1`.
+- Subcommand `0` dispatches to the existing My Guild Rank query and ACK serializer with `rankKind=10`.
+- Subcommand `1` reads start rank and count at the verified offsets, bounds the count to 10, then uses the existing Rank Range query and ACK serializer with `rankKind=10`.
+- Database exceptions now withhold success-shaped replies; a successful empty query remains an empty result.
+- Added `tools/tests/guildmatch_occupation_rank_protocol_acceptance.js` for source-contract checks. It has not yet been run against a local checkout.
+
+Occupation Rank implementation commits:
+- Handler methods: `d09fb80b9d3631551aef1effec038fb886cc6cba`
+- Raw protocol parser: `386fcb0d78f892b7c53116d9478123e214216b5c`
+- Sequence-byte dispatch: `430fd45b0414699166ce9d9eb3d5e898c434336c`
+- Correct Client value `6` and exact body bounds: `d761edb7eb25f4e6e96f02cb1bc96ea61cd574ed`
+- Database exception guard: `ad044353b5a6ec1ebd785fafd0fc1724e1cc237a`
+- Acceptance test: `359c520cc5ce5aa3e4a304d1917c6623ee438ddb`
+
+GuildMatch rank-by-search wire `791` remains unhandled because no GuildMatch-specific search DB contract is present.
 
 ## 9. GuildMatch party-info requests — implemented
 
