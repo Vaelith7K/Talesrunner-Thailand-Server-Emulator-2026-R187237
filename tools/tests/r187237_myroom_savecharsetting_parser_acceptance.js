@@ -9,6 +9,8 @@ const path = require('path');
 const root = path.resolve(__dirname, '..', '..');
 const sourcePath = path.join(root, 'AgentServer/AgentServer.Packet/MyRoomHandle.cs');
 const source = fs.readFileSync(sourcePath, 'utf8');
+const dispatchPath = path.join(root, 'AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
+const dispatch = fs.readFileSync(dispatchPath, 'utf8');
 let checks = 0;
 let failures = 0;
 
@@ -66,6 +68,14 @@ check('transform-map-parser-present', transform.length > 0, 'bounded transform-m
 
 const call = 'ReadCharSettingPartPairs(reader, advancedAvatarInfo2.m_realAvatarInfo, advancedAvatarInfo2.m_costumeAvatarInfo, dictionary, dictionary2)';
 check('both-halves-fed', handler.includes(call), 'handler supplies Real and Costume halves with separate maps');
+check('malformed-tail-fails-closed', handler.includes('if (!ReadCharSettingPartPairs(')
+  && handler.includes('Client.SendAsync(new MyroomSetCharSettingFail(last));'),
+  'malformed or truncated tail is rejected before persistence');
+check('stats-dispatch-preserved', dispatch.includes('case eMyRoomProtocol.eServer_MYROOM_CHARACTER_STAT_RESET_REQ:')
+  && dispatch.includes('MyRoomHandle.Handle_CharacterStatReset')
+  && dispatch.includes('case eMyRoomProtocol.eServer_MYROOM_CHARACTER_STAT_CONFIRM_REQ:')
+  && dispatch.includes('MyRoomHandle.Handle_CharacterStatConfirm'),
+  'ClientConnection still routes MyRoom Stats reset and confirm to their existing handlers');
 
 const realMap = parser.indexOf('TryReadTransformMap(reader, realParts');
 const diffCount = parser.indexOf('int diffCount = reader.ReadLEInt32()');
