@@ -988,6 +988,7 @@ namespace AgentServer.Structuring
 			{
 				Log.Warning("ReplaceWornAvatar EnsureVisible: {0}", ex.Message);
 			}
+			mixUserItemAttr();
 		}
 
 		public void setAvatarInfoAndSendTCP(AdvancedAvatarInfo avatarInfo, bool bRequestNickName = false, bool bSaveCharInPark = false)
