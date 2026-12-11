@@ -30,6 +30,10 @@ const method = protocol.slice(methodStart, methodEnd);
 
 assert(method.includes('bodyBytes == 12 || bodyBytes == 20'),
   'protocol handler accepts only the two Client-observed Occupation Rank body sizes');
+
+assert(protocol.includes('(value == 4 || value == 9)') &&
+       protocol.includes('mode_ignored_previous_preserved'),
+  'unclassified protocol values such as the observed value 2 are not cached as a GuildMatch mode');
 assert(method.includes('ulong requestValue = ReadUInt64LE(packet, 2)') &&
        method.includes('requestValue == 6'),
   'Occupation Rank selector is the actual LE64 payload value 6');
