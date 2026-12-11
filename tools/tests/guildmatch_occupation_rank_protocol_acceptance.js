@@ -65,6 +65,11 @@ assert(guild.includes('private static bool guildMatchGetLatestMatch') &&
 
 assert(connection.includes('GuildMatchR187237Handle.Handle_Protocol(this, packetReader.Buffer, b)'),
   'the outer packet sequence byte is passed to the protocol handler');
+
+assert(guild.includes('reader.Remaining != 10') &&
+       guild.includes('reader.Remaining != 2') &&
+       guild.includes('reader.Remaining != 3'),
+  'direct rank and latest-match readers include the trailing sequence byte in PacketReader.Remaining');
 const rawDispatch = connection.indexOf('if (wire == 1306 && CurrentAccount.isLogin)');
 const logicalSwitch = connection.indexOf('switch ((Opcodes)num)');
 assert(rawDispatch >= 0 && logicalSwitch > rawDispatch,
