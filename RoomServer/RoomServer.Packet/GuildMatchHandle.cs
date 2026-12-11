@@ -297,6 +297,12 @@ namespace RoomServer.Packet
 							ServerSettingHolder.ServerSettings.GuildMatchPartyMemberCount);
 						return;
 					}
+					GuildMatchPartyInfoSnapshot callerPartyInfo = GuildMatchPartyInfoSnapshot.FromRoom(room);
+					if (callerPartyInfo == null)
+					{
+						Log.Warning("GuildMatch pair rejected: caller party snapshot could not be created callerRoom={0} targetRoom={1}", room.ID, roomForGuild.ID);
+						return;
+					}
 					foreach (Account item in room.PlayerList().Where((Account player) => player.Attribute != 3))
 					{
 						item.IsGuildMatching = true;
@@ -309,12 +315,7 @@ namespace RoomServer.Packet
 					// EnterRoomCheck uses RoomKindID as the admission-state discriminator.
 					roomForGuild.RivalGuildMatchRoomID = room.GuildMatchRoomID;
 					roomForGuild.RivalGuildNum = room.GuildInfo.guildNum;
-					roomForGuild.RivalGuildPartyInfo = GuildMatchPartyInfoSnapshot.FromRoom(room);
-					if (roomForGuild.RivalGuildPartyInfo == null)
-					{
-						Log.Warning("GuildMatch pair rejected: rival party snapshot could not be created callerRoom={0} targetRoom={1}", room.ID, roomForGuild.ID);
-						return;
-					}
+					roomForGuild.RivalGuildPartyInfo = callerPartyInfo;
 					roomForGuild.IsSearchGuildMatch = false;
 					roomForGuild.RandomSearchTime = 0;
 					room.IsSearchGuildMatch = false;
