@@ -134,4 +134,31 @@ Commits:
 
 Occupation Rank value-`8` handling and GuildMatch rank-by-search wire `791` remain identified feature gaps pending rankKind and stored-procedure verification.
 
+## 9. GuildMatch party-info inner requests
+
+Client disassembly confirms two bodyless room-inner requests:
+
+- `MY_PARTYINFO_REQ`: sender at `0x14068EFF0` writes outer room wrapper `1885` and inner wire `1501`, with no body.
+- `OTHER_PARTYINFO_REQ`: sender at `0x14068EEBB` writes outer room wrapper `1885` and inner wire `1466`, with no body.
+
+Client response parsers:
+
+- `MY_PARTYINFO_ACK` wire `669` enters parser `0x140723F50`.
+- `OTHER_PARTYINFO_ACK` wire `74` enters parser `0x1407239D0`.
+- Both read a boolean; when true they parse a large `GuildMatchPartyInfo` object (parser `0x14074D1B0`) and associated member data. The structure includes multiple strings, a 64-bit field, and several integer fields; its full semantic mapping is not yet complete.
+
+Server-side mismatch found:
+
+- RoomServer previously translated `1466 → 1322` and dispatched `eRoom_GUILDMATCH_OTHER_PARTYINFO_REQ` to `Handle_ChangeGuildMatchRoomName`. That handler reads a length-prefixed room-name string and mutates the room name, while the Client request is bodyless and expects party-info response data. This dispatch was unsafe.
+- RoomServer had no `MY_PARTYINFO_REQ` enum/dispatch for raw `1501`.
+- The current source does not yet have a verified party-info response serializer/model for these two ACK layouts.
+
+Safe mitigation applied: added the identity Room opcode `1501 → 1501`, added a diagnostic handler for both party-info requests, and removed the incorrect route from `OTHER_PARTYINFO_REQ` to the room-name mutation handler. This prevents the wrong handler from consuming the trailing sequence byte as a string length or changing the room name. It does **not** implement the actual party-info ACK; the Client party-info UI remains incomplete until the full struct and RoomServer data contract are mapped.
+
+Commits:
+- Room opcode enum: `4700f2f3d1d78687499e34a716fdc2ef2c59f9d4`
+- Diagnostic handler: `2e00c5e14efe5151130504680145ed57237f9c4c`
+- Safe dispatch: `3e4f7889ef7e2c6dcb0119b2b5a32ebe6005baf2`
+- Room translator identity entry: `830297fde7b7bd8bd6525800d5dc68aaa9ada70b`
+
 Build was intentionally not run; Release-only build remains deferred until the planned source audit is complete.
