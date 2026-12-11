@@ -153,6 +153,9 @@ Occupation Rank implementation commits:
 - PacketReader sequence-inclusive body bounds: `5e1336a1c90cf1a9c7e35c0a8c72c9d365c6b0b6`, `7eb3dd3fcf18ed54fb71578dfadde5e719bdb41b`
 - Acceptance coverage for sequence-inclusive bounds: `3bcc7dfacb7b7e9ee2be77a6a325cc69b905f969`
 - Acceptance coverage for direct rank dispatch and Client CSV ACK descriptors: `0bf6bcc43338350c12a16b22e8a7ff0b2c900c36`
+- AgentServer project compile include for the new latest-match serializer: `9c30da177d995ae0d8791fedc504deb766d032ba`
+- Latest-match conditional Client-default sentinel values: `a2922dcc13992da273af8ea86d18b36d1bfed39f`
+- Acceptance checks for latest-match sentinel and project inclusion: `7208e228a645348c1758b14cf283d799ccb0c096`, `b1c2369a7a1dbdf2072197b3e751805362974c82`, `1ac351610dd75b43183caf694c50c349f5fb3fb9`
 
 GuildMatch rank-by-search wire `791` remains unhandled because no GuildMatch-specific search DB contract is present.
 
