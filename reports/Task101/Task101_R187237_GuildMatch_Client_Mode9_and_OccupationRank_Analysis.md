@@ -140,8 +140,8 @@ Occupation Rank value-`8` handling and GuildMatch rank-by-search wire `791` rema
 
 Client disassembly and the R187237 opcode CSV confirm:
 
-- Inner `MY_PARTYINFO_REQ`: sender `0x14068EFF0`, wrapper wire `1885`, inner wire `1501`, no body.
-- Inner `OTHER_PARTYINFO_REQ`: sender `0x14068EEBB`, wrapper wire `1885`, inner wire `1466`, no body.
+- Inner `MY_PARTYINFO_REQ`: sender function starts at `0x14068EFA0` and writes inner wire `1501` at `0x14068F03B`; wrapper wire `1885`, no body.
+- Inner `OTHER_PARTYINFO_REQ`: sender function starts at `0x14068EE80` and writes inner wire `1466` at `0x14068EEBB`; wrapper wire `1885`, no body.
 - Inner `MY_PARTYINFO_ACK`: wire `669`; Client parser `0x140723F50`.
 - Inner `OTHER_PARTYINFO_ACK`: wire `74`; Client parser `0x1407239D0`.
 - Both ACK parsers read a one-byte success flag. On success, both call the same party-info parser `0x14074D1B0`.
