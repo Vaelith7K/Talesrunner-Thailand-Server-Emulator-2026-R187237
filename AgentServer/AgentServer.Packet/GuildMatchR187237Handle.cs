@@ -283,15 +283,15 @@ namespace AgentServer.Packet
 				ulong requestValue = ReadUInt64LE(packet, 2);
 				int subCommand = ReadInt32LE(packet, 10);
 				Account rankAccount = client != null ? client.CurrentAccount : null;
-				if (requestValue == 8 && rankAccount != null && rankAccount.GuildNum > 0)
+				if (requestValue == 6 && rankAccount != null && rankAccount.GuildNum > 0)
 				{
-					if (bodyBytes == 12 && subCommand == 0 && ReadInt32LE(packet, 14) == 0)
+					if (bodyBytes == 12 && subCommand == 0)
 					{
 						Log.Information("R187237 GuildMatch Occupation Rank my-guild request user={0} guild={1} rankKind=10",
 							rankAccount.UserNum, rankAccount.GuildNum);
 						GuildMatchHandle.Handle_OccupationRankMyGuild(client, last);
 						GuildMatchProtocolTrace.Event(client.ConnectionId, "1306_OCCUPATION_RANK_MY_GUILD", 1306,
-							bodyBytes, "protocolValue=8;subCommand=0;rankKind=10;ack=632");
+							bodyBytes, "protocolValue=6;subCommand=0;rankKind=10;ack=632");
 						return;
 					}
 					if (bodyBytes == 20 && subCommand == 1)
@@ -304,7 +304,7 @@ namespace AgentServer.Packet
 								rankAccount.UserNum, rankAccount.GuildNum, startRank, count);
 							GuildMatchHandle.Handle_OccupationRankRange(client, startRank, count, last);
 							GuildMatchProtocolTrace.Event(client.ConnectionId, "1306_OCCUPATION_RANK_RANGE", 1306,
-								bodyBytes, "protocolValue=8;subCommand=1;rankKind=10;start=" + startRank + ";count=" + count + ";ack=1597");
+								bodyBytes, "protocolValue=6;subCommand=1;rankKind=10;start=" + startRank + ";count=" + count + ";ack=1597");
 							return;
 						}
 					}
