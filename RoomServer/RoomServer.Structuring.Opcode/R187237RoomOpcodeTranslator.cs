@@ -1,5 +1,5 @@
 // Generated from tools/trgame_client_opcodes.tsv (R187237) by exact eRoom_* symbol match
-// against RoomOpcodes.cs. 258 exact, unique name/value pairs; 7 legacy enum members
+// against RoomOpcodes.cs. 259 exact, unique name/value pairs; 7 legacy enum members
 // have no exact symbol in the R187237 CSV and deliberately remain untranslated.
 using System.Collections.Generic;
 
