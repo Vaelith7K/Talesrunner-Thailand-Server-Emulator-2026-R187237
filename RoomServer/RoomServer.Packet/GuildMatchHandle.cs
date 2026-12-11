@@ -17,6 +17,36 @@ namespace RoomServer.Packet
 {
 	public static class GuildMatchHandle
 	{
+		// Private AgentServer-to-RoomServer control opcode 0x7FF8. This is not
+		// part of the Client wire namespace; it carries only session, room ID, and
+		// the Client sequence byte for the outer wire-920 request.
+		public static void Handle_AgentMyPartyInfoRequest(PacketReader reader)
+		{
+			if (reader == null || reader.Remaining != 9)
+			{
+				Log.Warning("GuildMatch Agent MY_PARTYINFO_REQ bridge rejected malformed internal packet remaining={0}",
+					reader != null ? reader.Remaining : -1);
+				return;
+			}
+			int session = reader.ReadLEInt32();
+			int roomId = reader.ReadLEInt32();
+			byte last = reader.ReadByte();
+			if (!AgentServer.CurrentAccounts.TryGetValue(session, out var user) ||
+				user == null || user.CurrentRoomId != roomId)
+			{
+				Log.Warning("GuildMatch Agent MY_PARTYINFO_REQ bridge rejected stale session={0} room={1}", session, roomId);
+				return;
+			}
+			NormalRoom room = Rooms.GetRoom(roomId);
+			GuildMatchPartyInfoSnapshot partyInfo = ResolveMyPartyInfo(user, room);
+			if (partyInfo == null)
+			{
+				Log.Warning("GuildMatch outer MY_PARTYINFO_REQ returned not-found user={0} guild={1} room={2}",
+					user.UserNum, user.GuildNum, roomId);
+			}
+			user.SendAsync(new GameRoom_UpdateGuildMatchRoomInfo(partyInfo, last));
+		}
+
 		public static void Handle_MyPartyInfoRequest(Account user, PacketReader reader, byte last)
 		{
 			GuildMatchPartyInfoSnapshot partyInfo = null;
