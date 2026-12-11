@@ -21,7 +21,10 @@ namespace AgentServer.Packet
 			int num = reader.ReadLEInt32();
 			int num2 = reader.ReadLEInt32() - 1;
 			int endRank = num + num2;
-			guildMatchGetRankRange(num, endRank, rankKind, out var GuildMatchRankList);
+			if (!guildMatchGetRankRange(num, endRank, rankKind, out var GuildMatchRankList))
+			{
+				return;
+			}
 			Client.SendAsync(new GuildMatch_GetRankRange(rankKind, GuildMatchRankList, last));
 		}
 
@@ -29,7 +32,10 @@ namespace AgentServer.Packet
 		{
 			Account currentAccount = Client.CurrentAccount;
 			byte rankKind = reader.ReadByte();
-			guildMatchGetRankMyGuild(currentAccount.GuildNum, rankKind, out var GuildMatchMyRank);
+			if (!guildMatchGetRankMyGuild(currentAccount.GuildNum, rankKind, out var GuildMatchMyRank))
+			{
+				return;
+			}
 			Client.SendAsync(new GuildMatch_GetRankMyGuild(rankKind, GuildMatchMyRank, last));
 		}
 
@@ -37,7 +43,10 @@ namespace AgentServer.Packet
 		{
 			Account currentAccount = Client.CurrentAccount;
 			short matchType = reader.ReadLEInt16();
-			guildMatchGetLatestMatch(currentAccount.GuildNum, matchType, out var GuildLastMatchList);
+			if (!guildMatchGetLatestMatch(currentAccount.GuildNum, matchType, out var GuildLastMatchList))
+			{
+				return;
+			}
 			Client.SendAsyncRaw(new GuildMatch_GetLatestMatchAck(matchType, GuildLastMatchList, last));
 		}
 
@@ -55,7 +64,10 @@ namespace AgentServer.Packet
 			}
 
 			const byte rankKind = 10;
-			guildMatchGetRankMyGuild(account.GuildNum, rankKind, out var rank);
+			if (!guildMatchGetRankMyGuild(account.GuildNum, rankKind, out var rank))
+			{
+				return;
+			}
 			client.SendAsync(new GuildMatch_GetRankMyGuild(rankKind, rank, last));
 		}
 
@@ -72,7 +84,10 @@ namespace AgentServer.Packet
 
 			const byte rankKind = 10;
 			int endRank = startRank + count - 1;
-			guildMatchGetRankRange(startRank, endRank, rankKind, out var rankList);
+			if (!guildMatchGetRankRange(startRank, endRank, rankKind, out var rankList))
+			{
+				return;
+			}
 			client.SendAsync(new GuildMatch_GetRankRange(rankKind, rankList, last));
 		}
 
@@ -104,7 +119,7 @@ namespace AgentServer.Packet
 			ServerStatus.ToRoomServer(new RM_ChooseGuildForMatch(currentAccount, status, guildmatchroomid, last), currentAccount.RoomServerID);
 		}
 
-		private static void guildMatchGetLatestMatch(int GuildNum, short matchType, out List<GuildLastMatchInfo> GuildLastMatchList)
+		private static bool guildMatchGetLatestMatch(int GuildNum, short matchType, out List<GuildLastMatchInfo> GuildLastMatchList)
 		{
 			GuildLastMatchList = new List<GuildLastMatchInfo>();
 			try
@@ -128,14 +143,16 @@ namespace AgentServer.Packet
 					};
 					GuildLastMatchList.Add(item);
 				}
+				return true;
 			}
 			catch (Exception ex)
 			{
 				Log.Error("usp_guildMatchGetLatestMatch Error:{0}", ex.Message);
+				return false;
 			}
 		}
 
-		private static void guildMatchGetRankRange(int startRank, int endRank, short rankKind, out List<GuildMatchRank> GuildMatchRankList)
+		private static bool guildMatchGetRankRange(int startRank, int endRank, short rankKind, out List<GuildMatchRank> GuildMatchRankList)
 		{
 			GuildMatchRankList = new List<GuildMatchRank>();
 			try
@@ -163,14 +180,16 @@ namespace AgentServer.Packet
 					};
 					GuildMatchRankList.Add(item);
 				}
+				return true;
 			}
 			catch (Exception ex)
 			{
 				Log.Error("usp_guildMatchGetRankRange Error:{0}", ex.Message);
+				return false;
 			}
 		}
 
-		private static void guildMatchGetRankMyGuild(int GuildNum, short rankKind, out GuildMatchRank GuildMatchMyRank)
+		private static bool guildMatchGetRankMyGuild(int GuildNum, short rankKind, out GuildMatchRank GuildMatchMyRank)
 		{
 			GuildMatchMyRank = new GuildMatchRank();
 			try
@@ -194,10 +213,12 @@ namespace AgentServer.Packet
 					GuildMatchMyRank.lose = mySqlDataReader.GetInt32("lose");
 					GuildMatchMyRank.level = mySqlDataReader.GetInt32("level");
 				}
+				return true;
 			}
 			catch (Exception ex)
 			{
 				Log.Error("usp_guildMatchGetRankMyGuild Error:{0}", ex.Message);
+				return false;
 			}
 		}
 	}
