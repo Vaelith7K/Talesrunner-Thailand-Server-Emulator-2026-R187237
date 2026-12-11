@@ -117,9 +117,8 @@ namespace AgentServer.Packet
 				bool bChangeCostumeAvatar = true;
 				bool bChangeAvatarMode = false;
 				Dictionary<cpk_type, cpk_type> dictionary = new Dictionary<cpk_type, cpk_type>();
-				ReadCharSettingPartPairs(reader, advancedAvatarInfo2.m_realAvatarInfo, dictionary);
 				Dictionary<cpk_type, cpk_type> dictionary2 = new Dictionary<cpk_type, cpk_type>();
-				ReadCharSettingPartPairs(reader, advancedAvatarInfo2.m_costumeAvatarInfo, dictionary2);
+				ReadCharSettingPartPairs(reader, advancedAvatarInfo2.m_realAvatarInfo, advancedAvatarInfo2.m_costumeAvatarInfo, dictionary, dictionary2);
 				if (Conf.ProtocolDebug)
 				{
 					Log.Warning("SaveCharSetting RAW user={0} real={1} cos={2} mode={3} pairs={4}/{5}",
@@ -248,44 +247,104 @@ namespace AgentServer.Packet
 			}
 		}
 
-		private static void ReadCharSettingPartPairs(PacketReader reader, AvatarInfo parts, Dictionary<cpk_type, cpk_type> map)
+		private static void ReadCharSettingPartPairs(
+			PacketReader reader,
+			AvatarInfo realParts,
+			AvatarInfo costumeParts,
+			Dictionary<cpk_type, cpk_type> realMap,
+			Dictionary<cpk_type, cpk_type> costumeMap)
 		{
-			if (reader.Remaining < 4)
+			// R187237 wire layout: seven reserved zero bytes, one shared LE32 count,
+			// then 8-byte records [isCurrent][isCostume][character][slot][kind].
+			if (reader.Remaining < 11)
 			{
 				return;
 			}
+			for (int i = 0; i < 7; i++)
+			{
+				if (reader.ReadByte() != 0)
+				{
+					Log.Warning("SaveCharSetting part-list reserved header mismatch; body=not-logged");
+					return;
+				}
+			}
+
 			int count = reader.ReadLEInt32();
-			int maxPairs = reader.Remaining / 4;
-			if (count < 0 || count > maxPairs)
+			int maxRecords = reader.Remaining / 8;
+			if (count < 0 || count > maxRecords)
 			{
-				// The declared count does not fit the bytes left, so the stream is not this layout
-				// at this offset. Reading anyway would hand checkInvalidItemDescNum (slot, kind)
-				// pairs cut across record boundaries, and it writes each accepted pair into the slot
-				// it was told about — an item value landing in an unrelated slot of this half.
-				// Fail closed on numbers only: a handler that converts a client buffer to text is the
-				// sink the 9J redaction audit exists to keep out of the tree, and the frame's bytes
-				// are already retained by the capture instrument that gates on that policy.
 				Log.Warning("SaveCharSetting part-list layout not understood declared={0} bytesLeft={1} capacity={2} body=not-logged",
-					count, reader.Remaining, maxPairs);
+					count, reader.Remaining, maxRecords);
 				return;
 			}
+
+			Dictionary<cpk_type, cpk_type> parsedReal = new Dictionary<cpk_type, cpk_type>();
+			Dictionary<cpk_type, cpk_type> parsedCostume = new Dictionary<cpk_type, cpk_type>();
 			for (int i = 0; i < count; i++)
 			{
-				if (reader.Remaining < 4)
+				if (reader.Remaining < 8)
 				{
-					break;
+					Log.Warning("SaveCharSetting part-list truncated record index={0} body=not-logged", i);
+					return;
 				}
-				int slot = reader.ReadUInt16();
-				cpk_type value = reader.ReadUInt16();
-				if (slot < 0 || slot >= 15)
+
+				byte isCurrent = reader.ReadByte();
+				byte isCostume = reader.ReadByte();
+				ushort character = reader.ReadLEUInt16();
+				ushort slot = reader.ReadLEUInt16();
+				ushort kind = reader.ReadLEUInt16();
+
+				if (isCurrent > 1 || isCostume > 1 || slot >= 15)
+				{
+					Log.Warning("SaveCharSetting part-list invalid record index={0} current={1} costume={2} slot={3} body=not-logged",
+						i, isCurrent, isCostume, slot);
+					return;
+				}
+
+				AvatarInfo parts = isCostume == 1 ? costumeParts : realParts;
+				if (character != (ushort)parts.m_character)
+				{
+					Log.Warning("SaveCharSetting part-list character mismatch index={0} body=not-logged", i);
+					return;
+				}
+
+				// isCurrent=0 records describe the replaced/old item and must not enter
+				// the transform map. isCostume selects the destination avatar half.
+				if (isCurrent == 0)
 				{
 					continue;
 				}
-				// TRTHOLD: any non-zero kind (incl. transform); not SlotOn (excludes nothing useful here).
-				if (parts.GetWear(slot) != 0)
+				if (parts.GetWear(slot) != kind)
 				{
-					map[slot] = value;
+					Log.Warning("SaveCharSetting part-list active item mismatch index={0} costume={1} slot={2} body=not-logged",
+						i, isCostume, slot);
+					return;
 				}
+
+				Dictionary<cpk_type, cpk_type> target = isCostume == 1 ? parsedCostume : parsedReal;
+				if (target.ContainsKey(slot))
+				{
+					Log.Warning("SaveCharSetting part-list duplicate active slot index={0} costume={1} slot={2} body=not-logged",
+						i, isCostume, slot);
+					return;
+				}
+				target.Add(slot, kind);
+			}
+
+			// Captured R187237 frames contain exactly one trailing byte after the records.
+			if (reader.Remaining != 1)
+			{
+				Log.Warning("SaveCharSetting part-list trailing layout mismatch remaining={0} body=not-logged", reader.Remaining);
+				return;
+			}
+
+			foreach (KeyValuePair<cpk_type, cpk_type> item in parsedReal)
+			{
+				realMap.Add(item.Key, item.Value);
+			}
+			foreach (KeyValuePair<cpk_type, cpk_type> item in parsedCostume)
+			{
+				costumeMap.Add(item.Key, item.Value);
 			}
 		}
 
