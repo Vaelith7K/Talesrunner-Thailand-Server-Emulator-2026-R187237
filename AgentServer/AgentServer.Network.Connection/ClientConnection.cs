@@ -683,7 +683,7 @@ namespace AgentServer.Network.Connections
 				// Raw 920 remains withheld until its body/handler contract is approved.
 				if (wire == 920 && CurrentAccount.isLogin)
 				{
-					GuildMatchR187237Handle.Handle_UnmappedStageRequest(this, packetReader.Buffer, wire);
+					GuildMatchR187237Handle.Handle_MyPartyInfoRequest(this, packetReader.Buffer, b);
 					return;
 				}
 				switch ((Opcodes)num)
