@@ -140,6 +140,7 @@ Occupation Rank protocol value-`6` handling is implemented with rankKind `10`:
 - Subcommand `1` reads start rank and count at the verified offsets, bounds the count to 10, then uses the existing Rank Range query and ACK serializer with `rankKind=10`.
 - Database exceptions now withhold success-shaped replies; a successful empty query remains an empty result.
 - Added `tools/tests/guildmatch_occupation_rank_protocol_acceptance.js` for source-contract checks. It has not yet been run against a local checkout.
+- Hardened the direct Client rank readers: \`RANK_BY_NUM_REQ\` requires 9 body bytes plus the trailing sequence (10 remaining bytes after the opcode), My Guild Rank requires 1 body byte plus sequence (2 remaining), and Latest Match requires 2 body bytes plus sequence (3 remaining). Rank kinds are restricted to the server enum's GuildMatch values \`2\`, \`3\`, and \`10\`; range count is bounded to 10.
 
 Occupation Rank implementation commits:
 - Handler methods: `d09fb80b9d3631551aef1effec038fb886cc6cba`
@@ -148,6 +149,9 @@ Occupation Rank implementation commits:
 - Correct Client value `6` and exact body bounds: `d761edb7eb25f4e6e96f02cb1bc96ea61cd574ed`
 - Database exception guard: `ad044353b5a6ec1ebd785fafd0fc1724e1cc237a`
 - Acceptance test: `359c520cc5ce5aa3e4a304d1917c6623ee438ddb`
+- Direct rank request bounds and supported rank-kind validation: \`1118a0958a84a1b1214005e3f5cd39426b1c9d92\`
+- PacketReader sequence-inclusive body bounds: \`5e1336a1c90cf1a9c7e35c0a8c72c9d365c6b0b6\`, \`7eb3dd3fcf18ed54fb71578dfadde5e719bdb41b\`
+- Acceptance coverage for sequence-inclusive bounds: \`3bcc7dfacb7b7e9ee2be77a6a325cc69b905f969\`
 
 GuildMatch rank-by-search wire `791` remains unhandled because no GuildMatch-specific search DB contract is present.
 
