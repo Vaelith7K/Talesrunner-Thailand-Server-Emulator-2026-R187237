@@ -315,6 +315,37 @@ namespace AgentServer.Packet
 					return;
 				}
 			}
+			if (bodyBytes >= 18 && ReadUInt64LE(packet, 2) == 6 &&
+				ReadInt32LE(packet, 10) == 2)
+			{
+				int searchNameBytes = packet[14] | (packet[15] << 8);
+				if (searchNameBytes <= 256 && bodyBytes == 18 + searchNameBytes)
+				{
+					int searchCount = ReadInt32LE(packet, 16 + searchNameBytes);
+					if (searchCount == 10)
+					{
+						// Client's occupation-rank search sends a CP874 length-prefixed
+						// guild-name string and count 10. No GuildMatch search DB contract
+						// exists in this server, so record metadata and deliberately withhold
+						// a success-shaped rank response.
+						Log.Warning("R187237 GuildMatch Occupation Rank search withheld user={0} guild={1} searchNameBytes={2} count={3} reason=no_guildmatch_search_db",
+							GetUserNum(client), GetGuildNum(client), searchNameBytes, searchCount);
+						GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null,
+							"1306_OCCUPATION_RANK_SEARCH_WITHHELD", 1306, bodyBytes,
+							"protocolValue=6;subCommand=2;searchNameBytes=" + searchNameBytes +
+							";count=10;dispatch=withheld_no_guildmatch_search_db");
+						return;
+					}
+				}
+
+				Log.Warning("R187237 GuildMatch Occupation Rank search rejected user={0} guild={1} bodyBytes={2} reason=invalid_string_or_count",
+					GetUserNum(client), GetGuildNum(client), bodyBytes);
+				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null,
+					"1306_OCCUPATION_RANK_SEARCH_REJECTED", 1306, bodyBytes,
+					"protocolValue=6;subCommand=2;reason=invalid_shape_or_count");
+				return;
+			}
+
 			if (bodyBytes == 12 || bodyBytes == 20)
 			{
 				Log.Warning("R187237 GuildMatch PROTOCOL non-mode request withheld raw=1306 bodyBytes={0} protocolValue={1}",
