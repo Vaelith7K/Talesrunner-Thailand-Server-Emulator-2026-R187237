@@ -86,7 +86,7 @@ namespace LocalCommons.Network
 
 		public byte[] Compile()
 		{
-			byte[] payload = payload;
+			byte[] payload = ns.ToArray();
 			if (IsRoomOpcodePacket && payload.Length >= 2)
 			{
 				ushort legacyOpcode = (ushort)(payload[0] | (payload[1] << 8));
@@ -105,7 +105,7 @@ namespace LocalCommons.Network
 				{
 					packetWriter.Write((ushort)(ns.Length + 3));
 					packetWriter.Write((byte)_mPacketId);
-					byte[] array = ns.ToArray();
+					byte[] array = payload;
 					packetWriter.Write(array, 0, array.Length);
 					break;
 				}
@@ -113,7 +113,7 @@ namespace LocalCommons.Network
 				{
 					int value = (int)(isEncrypt ? (ns.Length + 9) : (ns.Length + 8));
 					packetWriter.Write(value);
-					byte[] array = ((!isEncrypt) ? ns.ToArray() : Encrypt.newEncryptByte(EncryptKey, XorKey, ns.ToArray()));
+					byte[] array = ((!isEncrypt) ? payload : Encrypt.newEncryptByte(EncryptKey, XorKey, payload));
 					int num = (int)packetWriter.Position;
 					packetWriter.Write(0);
 					packetWriter.Write(array, 0, array.Length);
@@ -125,7 +125,7 @@ namespace LocalCommons.Network
 				case 2:
 				{
 					packetWriter.Write((int)(ns.Length + 8));
-					byte[] array = ns.ToArray();
+					byte[] array = payload;
 					packetWriter.Write(CheckSum(array));
 					packetWriter.Write(array, 0, array.Length);
 					break;
@@ -133,7 +133,7 @@ namespace LocalCommons.Network
 				case 3:
 				{
 					packetWriter.Write((int)(ns.Length + 8));
-					byte[] array = ns.ToArray();
+					byte[] array = payload;
 					packetWriter.Write(CheckSum(array));
 					packetWriter.Write(array, 0, array.Length);
 					break;
@@ -143,7 +143,7 @@ namespace LocalCommons.Network
 			else
 			{
 				packetWriter.Write((ushort)(ns.Length + 3));
-				byte[] array = ns.ToArray();
+				byte[] array = payload;
 				packetWriter.Write(array, 0, array.Length);
 				packetWriter.Write((byte)1);
 			}
