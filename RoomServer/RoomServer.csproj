@@ -278,6 +278,7 @@
     <Compile Include="RoomServer.Packet.Send\GameRoom_GoalInData.cs" />
     <Compile Include="RoomServer.Packet.Send\GameRoom_GoodsInfo.cs" />
     <Compile Include="RoomServer.Packet.Send\GameRoom_GuildMatchRoomInfo.cs" />
+    <Compile Include="RoomServer.Packet.Send\GameRoom_GuildMatchOtherPartyInfoAck.cs" />
     <Compile Include="RoomServer.Packet.Send\GameRoom_JoinGuildMatch.cs" />
     <Compile Include="RoomServer.Packet.Send\GameRoom_KickPlayer.cs" />
     <Compile Include="RoomServer.Packet.Send\GameRoom_KickPlayer2.cs" />
@@ -443,6 +444,7 @@
     <Compile Include="RoomServer.Structuring.Guild\GuildInfo2.cs" />
     <Compile Include="RoomServer.Structuring.Guild\GuildJoinRequestInfo.cs" />
     <Compile Include="RoomServer.Structuring.Guild\GuildLastMatchInfo.cs" />
+    <Compile Include="RoomServer.Structuring.Guild\GuildMatchPartyInfoSnapshot.cs" />
     <Compile Include="RoomServer.Structuring.Guild\GuildMatchRank.cs" />
     <Compile Include="RoomServer.Structuring.Guild\GuildMemberInfo.cs" />
     <Compile Include="RoomServer.Structuring.Guild\GuildProcessJoinRequestInfo.cs" />
