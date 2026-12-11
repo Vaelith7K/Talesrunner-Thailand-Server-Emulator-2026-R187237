@@ -134,31 +134,52 @@ Commits:
 
 Occupation Rank value-`8` handling and GuildMatch rank-by-search wire `791` remain identified feature gaps pending rankKind and stored-procedure verification.
 
-## 9. GuildMatch party-info inner requests
+## 9. GuildMatch party-info requests — implemented
 
-Client disassembly confirms two bodyless room-inner requests:
+### Client request/ACK evidence
 
-- `MY_PARTYINFO_REQ`: sender at `0x14068EFF0` writes outer room wrapper `1885` and inner wire `1501`, with no body.
-- `OTHER_PARTYINFO_REQ`: sender at `0x14068EEBB` writes outer room wrapper `1885` and inner wire `1466`, with no body.
+Client disassembly and the R187237 opcode CSV confirm:
 
-Client response parsers:
+- Inner `MY_PARTYINFO_REQ`: sender `0x14068EFF0`, wrapper wire `1885`, inner wire `1501`, no body.
+- Inner `OTHER_PARTYINFO_REQ`: sender `0x14068EEBB`, wrapper wire `1885`, inner wire `1466`, no body.
+- Inner `MY_PARTYINFO_ACK`: wire `669`; Client parser `0x140723F50`.
+- Inner `OTHER_PARTYINFO_ACK`: wire `74`; Client parser `0x1407239D0`.
+- Both ACK parsers read a one-byte success flag. On success, both call the same party-info parser `0x14074D1B0`.
+- The shared body serializer and its field order were already reverse-engineered in Task55 and existed in this branch as `R187237GuildMatchPartyInfoBodySerializer`. The earlier Task101 statement that no verified serializer existed was incorrect; this work reuses that verified body rather than inventing a new layout.
 
-- `MY_PARTYINFO_ACK` wire `669` enters parser `0x140723F50`.
-- `OTHER_PARTYINFO_ACK` wire `74` enters parser `0x1407239D0`.
-- Both read a boolean; when true they parse a large `GuildMatchPartyInfo` object (parser `0x14074D1B0`) and associated member data. The structure includes multiple strings, a 64-bit field, and several integer fields; its full semantic mapping is not yet complete.
+A separate outer request also exists:
 
-Server-side mismatch found:
+- Outer `eServer_GUILDMATCH_MY_PARTYINFO_REQ`: wire `920`, no body descriptor in the opcode CSV. Client sender path at `0x141609FF0` sends the request opcode.
+- Outer `eServer_GUILDMATCH_MY_PARTYINFO_ACK`: raw wire `1233`, logical enum `952`; the existing RoomServer serializer uses the same shared party-info body.
 
-- RoomServer previously translated `1466 → 1322` and dispatched `eRoom_GUILDMATCH_OTHER_PARTYINFO_REQ` to `Handle_ChangeGuildMatchRoomName`. That handler reads a length-prefixed room-name string and mutates the room name, while the Client request is bodyless and expects party-info response data. This dispatch was unsafe.
-- RoomServer had no `MY_PARTYINFO_REQ` enum/dispatch for raw `1501`.
-- The current source does not yet have a verified party-info response serializer/model for these two ACK layouts.
+### Server fixes
 
-Safe mitigation applied: added the identity Room opcode `1501 → 1501`, added a diagnostic handler for both party-info requests, and removed the incorrect route from `OTHER_PARTYINFO_REQ` to the room-name mutation handler. This prevents the wrong handler from consuming the trailing sequence byte as a string length or changing the room name. It does **not** implement the actual party-info ACK; the Client party-info UI remains incomplete until the full struct and RoomServer data contract are mapped.
+1. **Inner MY request:** raw `1501` now dispatches to `Handle_MyPartyInfoRequest` and returns the existing inner ACK wire `669`.
+2. **Inner OTHER request:** raw `1466` still translates to logical `1322`, but no longer enters the room-name mutation handler. It now dispatches to `Handle_OtherPartyInfoRequest` and returns a new ACK serializer on raw wire `74`. Added logical room opcode `eRoom_GUILDMATCH_OTHER_PARTYINFO_ACK = 74` and the symmetric identity entry in `R187237RoomOpcodeTranslator`; manifest count is now 259.
+3. **Outer MY request:** raw `920` is intercepted before the legacy logical switch, validates an empty body and authenticated room context, then forwards only session, room ID, and sequence byte to RoomServer using private internal control opcode `0x7FF8`. This value is an AgentServer↔RoomServer control code, not a Client wire opcode. RoomServer verifies the session is still in the same room before sending outer ACK logical `952` / raw `1233`.
+4. **Correct party selection:** RoomKind79 serves its own party as MY and the unique paired RoomKind81 party as OTHER. RoomKind81 distinguishes the host guild from `RivalGuildNum` so each side receives its own and opponent's party data correctly.
+5. **Room lifetime:** paired RoomKind81 stores a `GuildMatchPartyInfoSnapshot` of the rival RoomKind79 party. This is a fallback after the source waiting room is removed. The snapshot is refreshed when the source room name or master changes. Snapshot creation is validated before pair-state mutation.
+6. **Failure behavior:** missing/invalid party context returns a false success flag with no party body. Both inner requests reject unexpected body bytes; the Client request is bodyless apart from the trailing sequence byte.
 
-Commits:
-- Room opcode enum: `4700f2f3d1d78687499e34a716fdc2ef2c59f9d4`
-- Diagnostic handler: `2e00c5e14efe5151130504680145ed57237f9c4c`
-- Safe dispatch: `3e4f7889ef7e2c6dcb0119b2b5a32ebe6005baf2`
-- Room translator identity entry: `830297fde7b7bd8bd6525800d5dc68aaa9ada70b`
+### Regression coverage
 
-Build was intentionally not run; Release-only build remains deferred until the planned source audit is complete.
+Updated the GuildMatch acceptance checks for:
+- raw 1501 / 1466 request dispatch;
+- inner ACK wires 669 / 74 and shared body;
+- snapshot storage and paired-room side selection;
+- outer raw 920 bridge and outer ACK serializer;
+- explicit project compile includes for the new old-style `.csproj` files.
+
+Key commits:
+- Snapshot model: `34a2047fe95b41b310aa8c95018e85e9d646cdd9`
+- Other ACK serializer: `518a45efb0e5afe5db4516d930aff806e398e671`
+- Other ACK opcode and translator: `5529071af87c44ad0c73829f5675de3ce778458d`, `bebfb16947e249ea7261bf44508eff2fde45e973`
+- Party-info handlers and dispatch: `184c93f89cc1c0ec7a5ab705adba834e0cf6c5ff`, `f4693e93d6341ba5ea13cb0c3753967a536d5e2c`
+- Pair snapshot validation: `9771e3c78acf10aa0150fff135b08cd264f8b730`
+- Outer wire-920 bridge: `0840577efd7cdcba5174a5efecc9c113bf49cc27`, `17821934edc76cbac176f8bb090c557c7b97eccb`, `b8132b4a78c99bfab67aadc5908ddce9a7e9bb5a`, `cab0a69c4d1857ede41b0bddfdc353c046dd8c5c`, `08a8420d40a78b5b4a1ade53f49da4a605eba8c2`
+- Old-style project includes: `232bd3dcacdcb7e3c53ba4d73dc831df859ac1ca`
+- Regression updates: `45f81ff4150c9cf514b10a004447c162a407562b`, `a85da43c4377c6967ae2aeebb7f9b9758e1f2d1c`, `579dc430f4ead9edf6074f86ab35a116056a44d9`, `a4580ef4e2c5c8fc265a351d41f3e58397921905`
+
+**Runtime note:** outer logical ACK `952` → raw wire `1233` is present in the full name-matched manifest, but remains outside the narrow `ApprovedTxEntries` list. It therefore relies on the currently enabled broad system TX mapping. The inner room ACKs use the RoomServer inner translator.
+
+Build and runtime tests were intentionally not run; Release-only build remains deferred until the source audit is complete.
