@@ -149,12 +149,6 @@ namespace AgentServer.Packet
 						{
 							continue;
 						}
-						// Transform rows exist only for translated CPK kinds (20001-29999).
-						// Ordinary item kinds must not be looked up or reported as missing transforms.
-						if ((int)item.Value <= 20000 || (int)item.Value >= 30000)
-						{
-							continue;
-						}
 						if (!TransformItemManager.getItemTransformInfo((cpk_type2, item.Key, item.Value), ref itemTransformInfo))
 						{
 							if (Conf.ProtocolDebug)
