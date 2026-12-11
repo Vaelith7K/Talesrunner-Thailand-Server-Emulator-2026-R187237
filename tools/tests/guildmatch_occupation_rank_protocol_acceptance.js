@@ -96,5 +96,10 @@ assert(connection.includes('GuildMatchHandle.Handle_GuildMatch_GetLatestMatch(th
        latestAck.includes('ClientWireOpcode = 1797'),
   'the separate latest-match dispatch and raw ACK path remain intact');
 
+assert(latestAck.includes('ns.Write(match.datetime)') &&
+       latestAck.includes('if (matchType == 3)') &&
+       latestAck.includes('ns.Write(0);') && latestAck.includes('ns.Write(-1);'),
+  'conditional latest-match fields preserve the Client parser defaults where DB fields are unavailable');
+
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 Occupation Rank protocol source-contract checks');
