@@ -59,6 +59,8 @@ namespace AgentServer.Packet.Send
 				User.userItemAttr.deleteItemAttr(userItemAttrInfo.m_iItemDescNum);
 				User.userItemAttr.insertItemAttr(userItemAttrInfo);
 			}
+			// Rebuild aggregate equipment/item attributes after all extra-ability rows are refreshed.
+			User.mixUserItemAttr();
 			_ = last;
 		}
 	}
