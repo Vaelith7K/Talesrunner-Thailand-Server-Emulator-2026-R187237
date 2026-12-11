@@ -2491,14 +2491,16 @@ namespace AgentServer.Packet
 			}
 			if (flag)
 			{
-				User.activeItem.updateItemCount(ItemNum, num);
 				User.Connection.SendAsync(new Myroom_UseExtraAbilityItem_ACK(User, divinationType, ItemNum, num, dictionary, last));
 				foreach (NetItemInfo item in cActiveItems.getVector())
 				{
 					User.activeItem.replaceItemInfoByItem(item);
 				}
-				// The ACK constructor refreshes userItemAttr; activeItem is replaced afterwards.
-				// Recompute once here so the final stats include the newly returned active-item state.
+				// The procedure's remain count is authoritative; apply it after refreshing
+				// the active-item rows so a stale row cannot reinsert a consumed item.
+				User.activeItem.updateItemCount(ItemNum, num);
+				// userItemAttr is refreshed by the ACK constructor; recompute only after
+				// both it and activeItem reflect the procedure's final state.
 				User.mixUserItemAttr();
 				if (User.isInRoom(out var room))
 				{
