@@ -63,12 +63,12 @@ Client function `CTRGuildMatchLobbyUI::_bindBtnOpenOccupationRankUI` at `0x14102
 
 | Client subrequest | Body after the LE64 protocol value | Total body bytes |
 |---|---|---:|
-| Occupation rank / my guild | LE64 `8`, then LE32 `0` | 12 |
-| Occupation rank range | LE64 `8`, then LE32 `1`, LE32 start rank, LE32 count `10` | 20 |
+| Occupation rank / my guild | LE64 `6`, then LE32 `0` | 12 |
+| Occupation rank range | LE64 `6`, then LE32 `1`, LE32 start rank `1`, LE32 count `10` | 20 |
 
 The second sender is `0x14068FF00`; the first is `0x14068FD10`. The UI method logs `requestGuildMatchOccupation_SearchRanak`.
 
-Current `GuildMatchR187237Handle.Handle_Protocol` only treats an exact 8-byte body with value `4` or `9` as a mode-cache request. Consequently the 12-byte and 20-byte value-`8` occupation-rank requests are currently ignored.
+The Client's Occupation Rank senders at `0x14068FD10` and `0x14068FF00` write LE64 value `6`. The nearby immediate `8` in the disassembly is the qword field size, not the payload value. The exact request bodies are 12 and 20 bytes, respectively.
 
 The Client contains `CTRGuildMatchLobbyUI::onRecvGuildMatchMyGuildRankInfo` and `CTRNetEventHandler::onRecvGuildMatchMyGuildRankInfoFailed`. The server already has rank ACK serializers and existing DB calls:
 
@@ -77,9 +77,9 @@ The Client contains `CTRGuildMatchLobbyUI::onRecvGuildMatchMyGuildRankInfo` and 
 - `usp_guildMatchGetRankMyGuild`
 - `usp_guildMatchGetRankRange`
 
-However, the correct `rankKind` for the Occupation Rank requests is not proven. The server enum `eRequestRankKind` names values `2=GUILDMATCH_FRIENDSHIP`, `3=GUILDMATCH_OFFICIAL`, and `10=GUILDMATCH_OCCUPATION`. A separate Client sender at `0x14102B900` sends the direct `eServer_GUILDMATCH_RANK_MY_GUILD_REQ` opcode with rankKind `2`. The Occupation Rank button uses the raw value-`8` protocol instead, and the shared UI response path has a distinct branch for rankKind `10`. This makes `10` a strong candidate for the Occupation Rank response, but the binary alone does not prove that the raw value-`8` subrequests must return rankKind `10` or establish the matching stored-procedure semantics. The stored procedure definitions/results available in the current project context also do not establish that mapping.
+However, the correct `rankKind` for the Occupation Rank requests is not proven. The server enum `eRequestRankKind` names values `2=GUILDMATCH_FRIENDSHIP`, `3=GUILDMATCH_OFFICIAL`, and `10=GUILDMATCH_OCCUPATION`. A separate Client sender at `0x14102B900` sends the direct `eServer_GUILDMATCH_RANK_MY_GUILD_REQ` opcode with rankKind `2`. The Occupation Rank button uses the raw value-`6` protocol instead. The shared Client rank-info renderer at `0x1410227E0` has a distinct rankKind `10` branch, and the server's `eRequestRankKind` enum explicitly names value `10` as `GUILDMATCH_OCCUPATION`. This is sufficient to use rankKind `10` for the Occupation Rank responses. The live stored-procedure implementation remains unverified; the existing GuildMatch rank procedures already accept rankKind as an input.
 
-**Do not hardcode a rankKind yet.** Before implementing value-`8` responses, verify the rankKind semantics against the live `usp_guildMatchGetRankMyGuild` and `usp_guildMatchGetRankRange` definitions or an authoritative Client capture.
+The Occupation Rank handler now uses the source-defined `GUILDMATCH_OCCUPATION` rankKind `10`; no stored procedure or database schema was modified.
 
 ## 6. Get Latest Match request/ACK layout
 
@@ -132,7 +132,7 @@ Commits:
 - TX approvals: `32cbcc37f2a21bfea6e231173098fbfb5d5cdb70`
 - Regenerated opcode manifest: `b4c8c9c736da3b43588eff5d7702c4530d280328`
 
-Occupation Rank value-`8` handling and GuildMatch rank-by-search wire `791` remain identified feature gaps pending rankKind and stored-procedure verification.
+Occupation Rank protocol value-`6` handling is implemented with rankKind `10`. GuildMatch rank-by-search wire `791` remains unhandled because no GuildMatch-specific search DB contract is present.
 
 ## 9. GuildMatch party-info requests — implemented
 
