@@ -135,7 +135,9 @@ Commits:
 
 Occupation Rank protocol value-`6` handling is implemented with rankKind `10`:
 
-The Client's same Occupation Rank protocol also has subcommand `2`: LE64 `6`, LE32 `2`, a 16-bit byte length, CP874 guild-name bytes, then LE32 count `10`. Its sender is `0x1406901C0`, called by the search UI wrapper at `0x141023C80`. The server now validates this shape and records only the string byte length/count; it deliberately withholds a rank response because there is no GuildMatch-specific search DB procedure/contract in the current source.
+The Client's same Occupation Rank protocol also has subcommand `2`: LE64 `6`, LE32 `2`, a 16-bit byte length, legacy ANSI guild-name bytes, then LE32 count `10`. Its sender is `0x1406901C0`, called by the search UI wrapper at `0x141023C80`. The server now validates this shape and records only the string byte length/count; it deliberately withholds a rank response because there is no GuildMatch-specific search DB procedure/contract in the current source.
+
+A separate Client sender at `0x1410A2040` also emits outer opcode `1306` with LE64 value `2` and an 8-byte body. The surrounding Client routine does not establish its semantic purpose. The server therefore continues to preserve the previous cached mode and withhold a response for value `2`; it is not treated as a new GuildMatch mode.
 
 - The raw `1306` handler recognizes only the exact Client request bodies: 12 bytes for subcommand `0`, and 20 bytes for subcommand `1`.
 - Subcommand `0` dispatches to the existing My Guild Rank query and ACK serializer with `rankKind=10`.
