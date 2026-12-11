@@ -111,7 +111,7 @@ A separate confirmed Get Latest Match dispatch bug was corrected:
 - Changed `ClientConnection` so `eServer_GUILDMATCH_GET_LATEST_MATCH_REQ` no longer routes to the My Guild Rank handler.
 - Added `GuildMatch_GetLatestMatchAck`, sending the Client-confirmed raw wire ACK `1797` through `SendAsyncRaw` because this ACK is not present in the current logical opcode table.
 - Changed the three GuildMatch DB helpers to return an execution-success flag. A stored-procedure exception now withholds the success ACK; a successful query with zero rows remains a valid empty result. No guessed failure ACK or database change was introduced.
-- ACK layout follows the Client parser: 16-bit matchType, 32-bit count, then length-prefixed opponent name, result byte, and 64-bit timestamp per row. For matchType `3`, two additional 32-bit zero placeholders preserve the Client's conditional record layout. The current server DB model exposes only the first three record fields; the meaning/data source of those two optional values remains open.
+- ACK layout follows the Client parser: 16-bit matchType, 32-bit count, then length-prefixed opponent name, result byte, and 64-bit timestamp per row. For matchType `3`, two additional 32-bit fields preserve the Client's conditional record layout using the parser's own initialized defaults (`0` and `-1`). The current server DB model exposes only the first three record fields; the meaning/data source of those two optional values remains open.
 
 Commits:
 - Handler: `d96807b555030dd70891c705bd9c77a09fe50751`
