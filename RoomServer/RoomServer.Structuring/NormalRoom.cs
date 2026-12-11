@@ -211,6 +211,8 @@ namespace RoomServer.Structuring
 
 		public int RivalGuildNum;
 
+		public GuildMatchPartyInfoSnapshot RivalGuildPartyInfo;
+
 		public ConcurrentDictionary<int, short> MapItem = new ConcurrentDictionary<int, short>();
 
 		public bool RealItemAppear;
@@ -489,6 +491,10 @@ namespace RoomServer.Structuring
 		public void setRoomMasterIndex(byte index)
 		{
 			RoomMasterIndex = index;
+			if (RoomKindID == 79)
+			{
+				GuildMatchHandle.RefreshRivalPartyInfoSnapshot(this);
+			}
 		}
 
 		private bool addKickedPlayer(Account User)
