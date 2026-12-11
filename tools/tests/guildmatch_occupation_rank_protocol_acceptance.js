@@ -22,6 +22,7 @@ const table = read('AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTabl
 const opcodes = read('AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs');
 const latestAck = read('AgentServer/AgentServer.Packet.Send/GuildMatch_GetLatestMatchAck.cs');
 const csv = read('csv/trgame_unpacked_opcode.csv');
+const project = read('AgentServer/AgentServer.csproj');
 
 const methodStart = protocol.indexOf('public static void Handle_Protocol(');
 const methodEnd = protocol.indexOf('private static int GetUserNum(', methodStart);
@@ -100,6 +101,9 @@ assert(latestAck.includes('ns.Write(match.datetime)') &&
        latestAck.includes('if (matchType == 3)') &&
        latestAck.includes('ns.Write(0);') && latestAck.includes('ns.Write(-1);'),
   'conditional latest-match fields preserve the Client parser defaults where DB fields are unavailable');
+
+assert(project.includes('AgentServer.Packet.Send\\\\GuildMatch_GetLatestMatchAck.cs'),
+  'the new raw latest-match ACK serializer is included in the legacy AgentServer project');
 
 if (process.exitCode) process.exit(process.exitCode);
 console.log('PASS: R187237 Occupation Rank protocol source-contract checks');
