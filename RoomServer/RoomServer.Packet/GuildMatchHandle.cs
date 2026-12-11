@@ -17,6 +17,15 @@ namespace RoomServer.Packet
 {
 	public static class GuildMatchHandle
 	{
+		public static void Handle_UnmappedPartyInfoRequest(Account user, PacketReader reader, byte last, string requestName)
+		{
+			int remainingWithSequence = reader != null ? reader.Remaining : 0;
+			Log.Warning(
+				"GuildMatch {0} withheld: party-info response contract is not implemented user={1} room={2} remainingWithSequence={3}",
+				requestName, user != null ? user.UserNum : 0,
+				user != null ? user.CurrentRoomId : 0, remainingWithSequence);
+		}
+
 		// Multiple AgentServer actors may submit match actions to the same RoomServer.
 		// Serialize pair acceptance so one rival room cannot be accepted by two guilds.
 		private static readonly object GuildMatchPairingLock = new object();
