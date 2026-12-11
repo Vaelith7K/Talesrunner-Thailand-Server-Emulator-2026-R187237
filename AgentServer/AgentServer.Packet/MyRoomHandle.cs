@@ -257,75 +257,33 @@ namespace AgentServer.Packet
 			Dictionary<cpk_type, cpk_type> realMap,
 			Dictionary<cpk_type, cpk_type> costumeMap)
 		{
-			// R187237 requestSaveCharacterSetting serialization order, confirmed from
-			// trgame_unpacked.exe at 0x1406BD7F0:
+			// R187237 requestSaveCharacterSetting serializer at 0x1406BD7F0:
 			//   1) Real transform map: LE32 count + count * [slot:u16, transKind:u16]
-			//   2) Avatar diff vector: LE32 count + count * 8-byte records
-			//      [flags:u16, character:u16, slot:u16, item:u16]
-			//   3) Costume transform map: LE32 count + count * [slot:u16, transKind:u16]
-			//
-			// Important: the diff vector is BETWEEN the two maps, not after both maps.
-			// The Client builds it in 0x14070E420. Its flag values are 0, 1, 0x100,
-			// and 0x101. The final byte seen in some captures is tolerated only as an
-			// optional transport/trailer byte; the Client serializer does not explicitly
-			// append another field after the Costume map.
-			const int diffRecordSize = 8;
-			const int optionalTrailingBytes = 1;
-
+			//   2) Costume transform map: LE32 count + count * [slot:u16, transKind:u16]
+			// The three change flags are read by Handle_SaveCharSetting before this
+			// method. Client assembly emits no diff vector and no extra byte between
+			// Costume Mode and those flags. Keep one optional terminal byte only for
+			// compatibility with packet framing/captures outside this serializer.
 			Dictionary<cpk_type, cpk_type> parsedReal = new Dictionary<cpk_type, cpk_type>();
 			Dictionary<cpk_type, cpk_type> parsedCostume = new Dictionary<cpk_type, cpk_type>();
 
-			// Real map is followed by the diff-vector count and Costume-map count.
-			if (!TryReadTransformMap(reader, realParts, parsedReal, 8, "real"))
+			if (!TryReadTransformMap(reader, realParts, parsedReal, 4, "real"))
 			{
 				return false;
 			}
 
-			if (reader.Remaining < 4 + 4)
-			{
-				Log.Warning("SaveCharSetting diff vector truncated before count bytesLeft={0}", reader.Remaining);
-				return false;
-			}
-
-			int diffCount = reader.ReadLEInt32();
-			if (diffCount < 0 || diffCount > 56
-				|| (long)diffCount * diffRecordSize + 4 > reader.Remaining)
-			{
-				Log.Warning("SaveCharSetting diff vector layout mismatch count={0} bytesLeft={1}",
-					diffCount, reader.Remaining);
-				return false;
-			}
-
-			for (int i = 0; i < diffCount; i++)
-			{
-				ushort flags = reader.ReadLEUInt16();
-				ushort character = reader.ReadLEUInt16();
-				ushort slot = reader.ReadLEUInt16();
-				_ = reader.ReadLEUInt16(); // Previous/current item ID; transform kind is in the maps.
-
-				if ((flags != 0 && flags != 1 && flags != 0x0100 && flags != 0x0101)
-					|| character != (ushort)realParts.m_character
-					|| slot < 1 || slot > 14)
-				{
-					Log.Warning("SaveCharSetting invalid diff record index={0} flags={1} character={2} slot={3}",
-						i, flags, character, slot);
-					return false;
-				}
-			}
-
-			// The Costume map is serialized AFTER the 8-byte diff vector.
 			if (!TryReadTransformMap(reader, costumeParts, parsedCostume, 0, "costume"))
 			{
 				return false;
 			}
 
-			if (reader.Remaining > optionalTrailingBytes)
+			if (reader.Remaining > 1)
 			{
 				Log.Warning("SaveCharSetting unexpected bytes after Costume transform map bytesLeft={0}",
 					reader.Remaining);
 				return false;
 			}
-			if (reader.Remaining == optionalTrailingBytes)
+			if (reader.Remaining == 1)
 			{
 				reader.ReadByte();
 			}
@@ -341,8 +299,8 @@ namespace AgentServer.Packet
 
 			if (Conf.ProtocolDebug)
 			{
-				Log.Warning("SaveCharSetting tail parsed realTransforms={0} diffRecords={1} costumeTransforms={2} trailing={3}",
-					realMap.Count, diffCount, costumeMap.Count, reader.Remaining);
+				Log.Warning("SaveCharSetting tail parsed realTransforms={0} costumeTransforms={1} trailing={2}",
+					realMap.Count, costumeMap.Count, reader.Remaining);
 			}
 			return true;
 		}
