@@ -179,7 +179,7 @@ Key commits:
 - Outer wire-920 bridge: `e49e59bb985e92f38655a4eef0747a15a70b2ad2`, `b8132b4a78c99bfab67aadc5908ddce9a7e9bb5a`, `abd9d891f6242ab9789ee045eb2387b3842c6449`, `b583dbb0d3ec485390ce0496898198b58105ce8d`, `59974b9434ff9813e8d2438900d9e188de4377c1`, `140eb9d3478c7a7c6781386cf7264b659ee54e60` (reuses the existing OnlyMe RM envelope with sentinel `-1`; no new RMProtocol enum value)
 - Old-style project includes: `232bd3dcacdcb7e3c53ba4d73dc831df859ac1ca`
 - Mirrored RoomOpcodes alignment: `15bd4a4025b980afb23374bf06fc9ae1f1703247`, `19b7dee7b12c7e70d68f4543807d0ea0f028068c`; alignment test updated: `1131a18da5b568b226b167d80c0523d642effb1c`, `2d0588ed372c27e8293bf4dbe6b6f5fc3ec6e5bd`, `a3452eafb9761a34d5eac2155b32e4cda1fb4707`
-- Regression updates: `e0ad224182a71c38da40d1c7535afdac1542e8b2`, `140eb9d3478c7a7c6781386cf7264b659ee54e60`
+- Regression updates: `e0ad224182a71c38da40d1c7535afdac1542e8b2`, `140eb9d3478c7a7c6781386cf7264b659ee54e60`, `fcfee60814b7811db4b42ea51e3c79a5f130bdf2`
 
 **Runtime note:** outer logical ACK `952` → raw wire `1233` is present in the full name-matched manifest, but remains outside the narrow `ApprovedTxEntries` list. It therefore relies on the currently enabled broad system TX mapping. The inner room ACKs use the RoomServer inner translator.
 
