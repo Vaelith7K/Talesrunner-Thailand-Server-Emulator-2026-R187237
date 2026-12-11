@@ -210,9 +210,10 @@ namespace AgentServer
 
 		/// <summary>
 		/// Task 12 — gate for the Agent outer TX opcode resolver (logical enum -> raw
-		/// R187237 wire) at egress. TRUE from Task 13 Increment 24, where the owner authorized
-		/// exactly 815->377 and 1555->71; those two are the whole content of
-		/// R187237OpcodeTable.ApprovedTxEntries, so opening this gate rewrites nothing else.
+		/// R187237 wire) at egress. TRUE from Task 13 Increment 24. The runtime-approved
+		/// pairs are maintained in R187237OpcodeTable.ApprovedTxEntries; Task101 adds the
+		/// Client-verified GuildMatch ACK pairs 632<-1668 and 1597<-1002. No other manifest
+		/// pair is activated by opening this gate.
 		/// As with RX, this declaration is only the shipped default: Form1.ReadSettings re-reads
 		/// it from settings.ini [Server] EnableTxTranslation on every start and a missing key
 		/// yields false, so a running server is gated by that key.
