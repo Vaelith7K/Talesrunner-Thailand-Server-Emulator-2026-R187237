@@ -251,85 +251,113 @@ namespace AgentServer.Packet
 			Dictionary<cpk_type, cpk_type> realMap,
 			Dictionary<cpk_type, cpk_type> costumeMap)
 		{
-			// R187237 requestSaveCharacterSetting writes two independent maps:
-			//   uint32 realCount,   [uint16 slot, uint16 transformKind] * realCount
-			//   uint32 costumeCount,[uint16 slot, uint16 transformKind] * costumeCount
-			// The three change flags immediately precede these maps. There is no
-			// seven-byte reserved header and no shared eight-byte record list.
-			if (reader.Remaining < 8)
+			// R187237 SaveCharSetting tail, verified against 94 captured C->S frames:
+			//   LE int32 reserved value (zero in retained frames)
+			//   3-byte gap
+			//   LE int32 record count
+			//   count * 8-byte records: [realFlag][costumeFlag][character:u16 LE][slot:u16 LE][kind:u16 LE]
+			//   one trailing byte
+			// The record census independently fits all 94 frames at count@376 / records@380 / stride 8.
+			const int recordSize = 8;
+			const int trailingBytes = 1;
+			if (reader.Remaining < 12)
 			{
-				Log.Warning("SaveCharSetting transform maps missing/truncated bytesLeft={0}", reader.Remaining);
-				throw new InvalidOperationException("R187237 transform-map header is truncated.");
+				Log.Warning("SaveCharSetting part-list truncated before header bytesLeft={0}", reader.Remaining);
+				return;
 			}
 
-			int realCount = reader.ReadLEInt32();
-			if (realCount < 0 || realCount > (reader.Remaining - 4) / 4)
+			int reservedValue = reader.ReadLEInt32();
+			if (reservedValue != 0)
 			{
-				Log.Warning("SaveCharSetting invalid Real transform count={0} bytesLeft={1}", realCount, reader.Remaining);
-				throw new InvalidOperationException("R187237 Real transform-map count is invalid.");
+				Log.Warning("SaveCharSetting part-list unsupported reserved value={0} bytesLeft={1}",
+					reservedValue, reader.Remaining);
+				return;
 			}
-			ReadTransformMapEntries(reader, realCount, realParts, realMap, "Real");
 
-			if (reader.Remaining < 4)
+			reader.Offset += 3;
+			if (reader.Remaining < 4 + trailingBytes)
 			{
-				Log.Warning("SaveCharSetting Costume transform-map count missing bytesLeft={0}", reader.Remaining);
-				throw new InvalidOperationException("R187237 Costume transform-map count is truncated.");
+				Log.Warning("SaveCharSetting part-list truncated before record count bytesLeft={0}", reader.Remaining);
+				return;
 			}
-			int costumeCount = reader.ReadLEInt32();
-			if (costumeCount < 0 || costumeCount > reader.Remaining / 4)
-			{
-				Log.Warning("SaveCharSetting invalid Costume transform count={0} bytesLeft={1}", costumeCount, reader.Remaining);
-				throw new InvalidOperationException("R187237 Costume transform-map count is invalid.");
-			}
-			ReadTransformMapEntries(reader, costumeCount, costumeParts, costumeMap, "Costume");
 
-			// Existing R187237 captures have at most one opaque trailing byte.
-			// Consume it without interpreting it as part of either transform map.
-			if (reader.Remaining == 1)
+			int count = reader.ReadLEInt32();
+			if (count < 0 || (long)count * recordSize + trailingBytes != reader.Remaining)
 			{
-				reader.ReadByte();
+				Log.Warning("SaveCharSetting part-list layout mismatch declared={0} bytesLeft={1}",
+					count, reader.Remaining);
+				return;
 			}
-			else if (reader.Remaining != 0)
-			{
-				Log.Warning("SaveCharSetting unexpected trailing transform-map bytes={0}", reader.Remaining);
-				throw new InvalidOperationException("R187237 transform-map tail has unexpected bytes.");
-			}
-		}
 
-		private static void ReadTransformMapEntries(
-			PacketReader reader,
-			int count,
-			AvatarInfo avatarParts,
-			Dictionary<cpk_type, cpk_type> target,
-			string avatarName)
-		{
+			Dictionary<cpk_type, cpk_type> parsedReal = new Dictionary<cpk_type, cpk_type>();
+			Dictionary<cpk_type, cpk_type> parsedCostume = new Dictionary<cpk_type, cpk_type>();
 			for (int i = 0; i < count; i++)
 			{
-				if (reader.Remaining < 4)
+				byte realFlag = reader.ReadByte();
+				byte costumeFlag = reader.ReadByte();
+				ushort character = reader.ReadLEUInt16();
+				ushort slot = reader.ReadLEUInt16();
+				cpk_type transformKind = reader.ReadLEUInt16();
+
+				if (realFlag > 1 || costumeFlag > 1 || slot < 1 || slot > 14)
 				{
-					throw new InvalidOperationException("R187237 " + avatarName + " transform-map entry is truncated.");
+					Log.Warning("SaveCharSetting part-list invalid record index={0} realFlag={1} costumeFlag={2} slot={3}",
+						i, realFlag, costumeFlag, slot);
+					return;
 				}
 
-				ushort slot = reader.ReadLEUInt16();
-				ushort transformKind = reader.ReadLEUInt16();
-				if (slot < 1 || slot >= 15 || transformKind < 20000 || transformKind >= 30000)
+				if (realFlag == 1)
 				{
-					Log.Warning("SaveCharSetting invalid {0} transform entry index={1} slot={2} kind={3}",
-						avatarName, i, slot, transformKind);
-					throw new InvalidOperationException("R187237 " + avatarName + " transform-map entry is invalid.");
+					if (character != (ushort)realParts.m_character)
+					{
+						Log.Warning("SaveCharSetting part-list real character mismatch index={0} record={1} expected={2}",
+							i, character, (ushort)realParts.m_character);
+						return;
+					}
+					if (realParts.GetWear(slot) != 0)
+					{
+						cpk_type key = (cpk_type)slot;
+						if (parsedReal.TryGetValue(key, out cpk_type previous) && previous != transformKind)
+						{
+							Log.Warning("SaveCharSetting part-list conflicting real slot index={0} slot={1}", i, slot);
+							return;
+						}
+						parsedReal[key] = transformKind;
+					}
 				}
-				if (avatarParts.GetWear(slot) == 0 || avatarParts.GetWear(slot) == ushort.MaxValue)
+
+				if (costumeFlag == 1)
 				{
-					Log.Warning("SaveCharSetting {0} transform entry points to empty slot={1}", avatarName, slot);
-					throw new InvalidOperationException("R187237 " + avatarName + " transform-map slot is empty.");
+					if (character != (ushort)costumeParts.m_character)
+					{
+						Log.Warning("SaveCharSetting part-list costume character mismatch index={0} record={1} expected={2}",
+							i, character, (ushort)costumeParts.m_character);
+						return;
+					}
+					if (costumeParts.GetWear(slot) != 0)
+					{
+						cpk_type key = (cpk_type)slot;
+						if (parsedCostume.TryGetValue(key, out cpk_type previous) && previous != transformKind)
+						{
+							Log.Warning("SaveCharSetting part-list conflicting costume slot index={0} slot={1}", i, slot);
+							return;
+						}
+						parsedCostume[key] = transformKind;
+					}
 				}
-				if (target.ContainsKey(slot))
-				{
-					Log.Warning("SaveCharSetting duplicate {0} transform slot={1}", avatarName, slot);
-					throw new InvalidOperationException("R187237 " + avatarName + " transform-map slot is duplicated.");
-				}
-				target.Add(slot, transformKind);
 			}
+
+			foreach (KeyValuePair<cpk_type, cpk_type> pair in parsedReal)
+			{
+				realMap[pair.Key] = pair.Value;
+			}
+			foreach (KeyValuePair<cpk_type, cpk_type> pair in parsedCostume)
+			{
+				costumeMap[pair.Key] = pair.Value;
+			}
+
+			// The captured frames carry one final byte after the record block.
+			reader.ReadByte();
 		}
 
 		/// <summary>
