@@ -92,8 +92,12 @@ const partyInfoAfterEntryIndex = createRoom.indexOf('User.SendAsync(new GameRoom
 assert(standardEntryEndIndex >= 0 && partyInfoAfterEntryIndex > standardEntryEndIndex,
   'initial party-info ACK is sent after the standard room-entry response chain');
 
-for (const [name, source] of [['updated party-info', update],
-  ['rival guild info', rival], ['invite guild info', invite]]) {
+assert(update.includes('partyInfo.GuildName') &&
+  update.includes('partyInfo.MasterNickName') &&
+  update.includes('partyInfo.GuildMatchRoomID'),
+  'updated party-info serializer consumes the validated snapshot rather than a mutable room');
+
+for (const [name, source] of [['rival guild info', rival], ['invite guild info', invite]]) {
   assert(source.includes('GuildInfo.guildName') && source.includes('RoomMasterIndex'),
     name + ' serializer assumptions are covered by the shared caller validation');
 }
