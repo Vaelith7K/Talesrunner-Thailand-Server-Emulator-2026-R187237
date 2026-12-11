@@ -26,21 +26,29 @@ namespace RoomServer.Packet.Send
 	{
 		public static void WriteBody(PacketWriter writer, NormalRoom room)
 		{
+			WriteBody(writer, GuildMatchPartyInfoSnapshot.FromRoom(room));
+		}
+
+		public static void WriteBody(PacketWriter writer, GuildMatchPartyInfoSnapshot partyInfo)
+		{
+			if (partyInfo == null)
+			{
+				throw new System.ArgumentNullException(nameof(partyInfo));
+			}
 			writer.Write(2);
-			Account master = room.PlayerList().Find((Account player) => player.RoomPos == room.RoomMasterIndex);
-			writer.WriteAnsiFixed_intSize(master.NickName);
-			writer.Write(room.GuildMatchRoomID);
+			writer.WriteAnsiFixed_intSize(partyInfo.MasterNickName);
+			writer.Write(partyInfo.GuildMatchRoomID);
 			writer.Write(1);
-			writer.WriteAnsiFixed_intSize(room.Name);
-			writer.Write(room.GuildInfo.guildNum);
-			writer.WriteAnsiFixed_intSize(room.GuildInfo.guildName);
+			writer.WriteAnsiFixed_intSize(partyInfo.RoomName);
+			writer.Write(partyInfo.GuildNum);
+			writer.WriteAnsiFixed_intSize(partyInfo.GuildName);
 			writer.Write(0);
-			writer.Write(room.ID);
+			writer.Write(partyInfo.RoomID);
 			writer.Write(1);
 			writer.Write(0);
 			writer.Write((short)(-1));
 			writer.Write((short)0);
-			writer.Write((short)room.GuildInfo.level);
+			writer.Write((short)partyInfo.GuildLevel);
 			writer.Write(0);
 			writer.Write(-1);
 		}
