@@ -102,7 +102,7 @@ assert(latestAck.includes('ns.Write(match.datetime)') &&
        latestAck.includes('ns.Write(0);') && latestAck.includes('ns.Write(-1);'),
   'conditional latest-match fields preserve the Client parser defaults where DB fields are unavailable');
 
-assert(project.includes('AgentServer.Packet.Send\\\\GuildMatch_GetLatestMatchAck.cs'),
+assert(project.includes('AgentServer.Packet.Send\\GuildMatch_GetLatestMatchAck.cs'),
   'the new raw latest-match ACK serializer is included in the legacy AgentServer project');
 
 if (process.exitCode) process.exit(process.exitCode);
