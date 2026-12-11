@@ -289,9 +289,14 @@ internal static class Increment7RoomAlignmentAndCaptureReadiness
 			"Room eRoomAgentProtocol.cs sha1 unchanged and byte-identical to the Agent copy (snapshot key wrapRoom)");
 		Dictionary<string, long> roomInner = EnumMap(typeof(RoomRoomOpcodes));
 		Dictionary<string, long> agentInner = EnumMap(typeof(RoomOpcodes));
-		Check(roomInner.Count == 267 && agentInner.Count == 267,
-			"RoomOpcodes member counts include the aligned OtherPartyInfo ACK (267 in both copies)",
+		Check(roomInner.Count == 266 && agentInner.Count == 266,
+			"RoomOpcodes member counts include the aligned MY/OTHER PartyInfo request/ACK additions aligned (266 in both copies)",
 			"room=" + roomInner.Count + " agent=" + agentInner.Count);
+		Check(roomInner.ContainsKey("eRoom_GUILDMATCH_MY_PARTYINFO_REQ")
+			&& roomInner["eRoom_GUILDMATCH_MY_PARTYINFO_REQ"] == 1501
+			&& agentInner.ContainsKey("eRoom_GUILDMATCH_MY_PARTYINFO_REQ")
+			&& agentInner["eRoom_GUILDMATCH_MY_PARTYINFO_REQ"] == 1501,
+			"the Client-confirmed MY_PARTYINFO_REQ is aligned at 1501 in both RoomOpcodes copies");
 		Check(roomInner.ContainsKey("eRoom_GUILDMATCH_OTHER_PARTYINFO_ACK")
 			&& roomInner["eRoom_GUILDMATCH_OTHER_PARTYINFO_ACK"] == 74
 			&& agentInner.ContainsKey("eRoom_GUILDMATCH_OTHER_PARTYINFO_ACK")
