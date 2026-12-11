@@ -1213,6 +1213,11 @@ namespace AgentServer.Structuring
 				case 2:
 					activeItem.updateItemOnOff_group(iItemDescNum, itemData.m_iPosition, bOnOff, out offItemInfo, out onItemInfo);
 					break;
+				default:
+					// DB accepted the toggle, so keep in-memory state aligned even for
+					// single items whose catalog OnOffType is 0.
+					activeItem.updateItemOnOff_single(iItemDescNum, bOnOff, out offItemInfo, out onItemInfo);
+					break;
 				}
 			}
 		}
