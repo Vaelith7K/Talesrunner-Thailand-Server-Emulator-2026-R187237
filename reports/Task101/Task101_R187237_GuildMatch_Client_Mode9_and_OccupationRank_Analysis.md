@@ -117,6 +117,21 @@ Commits:
 - Dispatch: `d75d64913f73f11e19f15a9c558cf4a6e50193ad`
 - Serializer: `ed5705f590a2dfb1155f59d3a4c36ab1a1a4eb5c`
 
-Occupation Rank value-`8` handling remains an identified feature gap pending rankKind and stored-procedure verification.
+The direct My Guild Rank request path was also completed:
+
+- Added logical enum `eServer_GUILDMATCH_RANK_MY_GUILD_REQ = 1537` and dispatch to the existing `Handle_GuildMatch_GetRankMyGuild`.
+- Added the two Client-confirmed TX approvals: raw wire `632` ← logical `1668` (My Guild Rank ACK), and raw wire `1597` ← logical `1002` (Rank Range ACK). These were already name-matched in the manifest; they are now runtime-approved and active because `Conf.EnableTxTranslation=true`.
+- Regenerated the name-matched manifest so the identity request row `1537 → 1537` is represented.
+
+Commits:
+- Latest-match handler: `d96807b555030dd70891c705bd9c77a09fe50751`
+- Latest-match dispatch: `d75d64913f73f11e19f15a9c558cf4a6e50193ad`
+- Latest-match ACK serializer: `ed5705f590a2dfb1155f59d3a4c36ab1a1a4eb5c`
+- My-rank enum: `1cfe265f272b3f4fd9688dd3cd63d025c160b05f`
+- My-rank dispatch: `594898e8b09c3f1407c05966431af031e07c7cc4`
+- TX approvals: `32cbcc37f2a21bfea6e231173098fbfb5d5cdb70`
+- Regenerated opcode manifest: `b4c8c9c736da3b43588eff5d7702c4530d280328`
+
+Occupation Rank value-`8` handling and GuildMatch rank-by-search wire `791` remain identified feature gaps pending rankKind and stored-procedure verification.
 
 Build was intentionally not run; Release-only build remains deferred until the planned source audit is complete.
