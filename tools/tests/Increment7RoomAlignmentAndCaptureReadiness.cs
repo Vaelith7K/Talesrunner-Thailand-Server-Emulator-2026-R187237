@@ -281,19 +281,22 @@ internal static class Increment7RoomAlignmentAndCaptureReadiness
 
 		Console.WriteLine();
 		Console.WriteLine("--- 2. Internal Room namespaces preserved ---");
-		Check(Sha1(Repo("RoomServer/RoomServer.Structuring.Opcode/RoomOpcodes.cs")) == "f28a298c8bca1dea3c1a9022d9bb83fda4f1a87f",
-			"RoomRoomOpcodes.cs sha1 unchanged (snapshot key roomOpcodesRoom)");
-		Check(Sha1(Repo("AgentServer/AgentServer.Structuring.Opcode/RoomOpcodes.cs")) == "1c7c3fbbe881fc20627587c05b983caee98ae644",
-			"AgentRoomOpcodes.cs sha1 unchanged (snapshot key roomOpcodesAgent)");
+		// Task101 intentionally adds the Client-confirmed OtherPartyInfo ACK to both
+		// mirrored enum copies; enum-map equality below remains the alignment gate.
 		Check(Sha1(Repo("AgentServer/TRCommon.Protocol/eRoomAgentProtocol.cs")) == "da2d29c012e42a3d0d52a24fac0f091f012935ba",
 			"Agent eRoomAgentProtocol.cs sha1 unchanged (snapshot key wrapAgent)");
 		Check(Sha1(Repo("RoomServer/TRCommon.Protocol/eRoomAgentProtocol.cs")) == "da2d29c012e42a3d0d52a24fac0f091f012935ba",
 			"Room eRoomAgentProtocol.cs sha1 unchanged and byte-identical to the Agent copy (snapshot key wrapRoom)");
 		Dictionary<string, long> roomInner = EnumMap(typeof(RoomRoomOpcodes));
 		Dictionary<string, long> agentInner = EnumMap(typeof(RoomOpcodes));
-		Check(roomInner.Count == 266 && agentInner.Count == 266,
-			"RoomOpcodes member counts unchanged (266 in both copies)",
+		Check(roomInner.Count == 267 && agentInner.Count == 267,
+			"RoomOpcodes member counts include the aligned OtherPartyInfo ACK (267 in both copies)",
 			"room=" + roomInner.Count + " agent=" + agentInner.Count);
+		Check(roomInner.ContainsKey("eRoom_GUILDMATCH_OTHER_PARTYINFO_ACK")
+			&& roomInner["eRoom_GUILDMATCH_OTHER_PARTYINFO_ACK"] == 74
+			&& agentInner.ContainsKey("eRoom_GUILDMATCH_OTHER_PARTYINFO_ACK")
+			&& agentInner["eRoom_GUILDMATCH_OTHER_PARTYINFO_ACK"] == 74,
+			"the new Client-confirmed OtherPartyInfo ACK is value 74 in both RoomOpcodes copies");
 		List<string> innerDiff = roomInner.Keys.Where(n => !agentInner.ContainsKey(n) || agentInner[n] != roomInner[n]).ToList();
 		Check(innerDiff.Count == 0, "the two RoomOpcodes copies still agree on every name and value", "diff=" + innerDiff.Count);
 		Check((int)RoomRoomOpcodes.eRoom_UPDATE_AVATAR_INFO == 2014 && roomInner.Values.Max() == 2305,
@@ -301,8 +304,9 @@ internal static class Increment7RoomAlignmentAndCaptureReadiness
 		Check((int)TRCommon.Protocol.eRoomAgentProtocol.eRoomAgentProtocol_WRAP_ROOM_REQ == 10017,
 			"eRoomAgentProtocol_WRAP_ROOM_REQ still 10017 (Agent<->Room envelope untouched)");
 		Check((int)NetMsg.Room.RMProtocol.AG_TO_RM_TO_User == 22 && (int)NetMsg.Room.RMProtocol.AG_TO_RM_TO_User_OnlyMe == 38
-			&& Enum.GetUnderlyingType(typeof(NetMsg.Room.RMProtocol)) == typeof(byte),
-			"RMProtocol (packages/NetMsg.dll) still byte-backed with AG_TO_RM_TO_User=22 / _OnlyMe=38");
+			&& Enum.GetUnderlyingType(typeof(NetMsg.Room.RMProtocol)) == typeof(byte)
+			&& !Enum.IsDefined(typeof(NetMsg.Room.RMProtocol), (byte)250),
+			"RMProtocol remains byte-backed, existing user envelope values remain 22/38, and 250 is available as a future private slot (unused by this implementation)");
 		Check(Sha1(Repo("RoomServer/RoomServer.Structuring.Opcode/Opcodes.cs")) == "c5dc1a4c4bd646cf736c84993f336cd211bb4c52",
 			"the Room client-enum copy is Part A's post-alignment state plus the Task 14.7 CHANNEL_INFO_REQ 1979->1811 alignment");
 		Check((int)RoomClientOpcodes.eServer_CHANNEL_INFO_REQ == (int)Opcodes.eServer_CHANNEL_INFO_REQ
