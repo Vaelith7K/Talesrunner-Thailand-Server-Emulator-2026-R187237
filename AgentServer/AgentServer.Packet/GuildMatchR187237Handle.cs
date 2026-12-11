@@ -275,9 +275,53 @@ namespace AgentServer.Packet
 				";reservationOwner=AgentServer;roomStateIsDiagnosticOnly=true;serializer=GameRoom_JoinGuildMatch");
 		}
 
-		public static void Handle_Protocol(ClientConnection client, byte[] packet)
+		public static void Handle_Protocol(ClientConnection client, byte[] packet, byte last)
 		{
 			int bodyBytes = GetBodyLength(packet);
+			if (bodyBytes == 12 || bodyBytes == 20)
+			{
+				ulong requestValue = ReadUInt64LE(packet, 2);
+				int subCommand = ReadInt32LE(packet, 10);
+				Account rankAccount = client != null ? client.CurrentAccount : null;
+				if (requestValue == 8 && rankAccount != null && rankAccount.GuildNum > 0)
+				{
+					if (bodyBytes == 12 && subCommand == 0 && ReadInt32LE(packet, 14) == 0)
+					{
+						Log.Information("R187237 GuildMatch Occupation Rank my-guild request user={0} guild={1} rankKind=10",
+							rankAccount.UserNum, rankAccount.GuildNum);
+						GuildMatchHandle.Handle_OccupationRankMyGuild(client, last);
+						GuildMatchProtocolTrace.Event(client.ConnectionId, "1306_OCCUPATION_RANK_MY_GUILD", 1306,
+							bodyBytes, "protocolValue=8;subCommand=0;rankKind=10;ack=632");
+						return;
+					}
+					if (bodyBytes == 20 && subCommand == 1)
+					{
+						int startRank = ReadInt32LE(packet, 14);
+						int count = ReadInt32LE(packet, 18);
+						if (startRank >= 1 && count >= 1 && count <= 10 && startRank <= int.MaxValue - count + 1)
+						{
+							Log.Information("R187237 GuildMatch Occupation Rank range request user={0} guild={1} rankKind=10 start={2} count={3}",
+								rankAccount.UserNum, rankAccount.GuildNum, startRank, count);
+							GuildMatchHandle.Handle_OccupationRankRange(client, startRank, count, last);
+							GuildMatchProtocolTrace.Event(client.ConnectionId, "1306_OCCUPATION_RANK_RANGE", 1306,
+								bodyBytes, "protocolValue=8;subCommand=1;rankKind=10;start=" + startRank + ";count=" + count + ";ack=1597");
+							return;
+						}
+					}
+					Log.Warning("R187237 GuildMatch Occupation Rank request rejected user={0} guild={1} bodyBytes={2} subCommand={3}",
+						rankAccount.UserNum, rankAccount.GuildNum, bodyBytes, subCommand);
+					GuildMatchProtocolTrace.Event(client.ConnectionId, "1306_OCCUPATION_RANK_REJECTED", 1306,
+						bodyBytes, "protocolValue=" + requestValue + ";subCommand=" + subCommand + ";reason=invalid_shape_or_range");
+					return;
+				}
+			}
+			if (bodyBytes == 12 || bodyBytes == 20)
+			{
+				Log.Warning("R187237 GuildMatch PROTOCOL non-mode request withheld raw=1306 bodyBytes={0} protocolValue={1}",
+					bodyBytes, ReadUInt64LE(packet, 2));
+				return;
+			}
+
 			string bodyWords = bodyBytes == 8 ? GetBodyWordsLE16(packet) : "unavailable";
 			string protocolValueLabel = bodyBytes == 8 ? GetProtocolValueLabel(packet) : "unavailable";
 			Log.Warning(
