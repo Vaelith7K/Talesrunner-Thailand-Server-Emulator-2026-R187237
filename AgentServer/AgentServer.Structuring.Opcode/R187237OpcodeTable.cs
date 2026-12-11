@@ -510,6 +510,7 @@ namespace AgentServer.Structuring.Opcode
 			new Entry("eServer_FISHING_REMOVE_FARM_MASTER_REWARD_REQ", 1532, 1872),
 			new Entry("eServer_ONEDAY_MISSION_GET_USER_ONEDAY_MISSION_ACK", 1534, 1427),
 			new Entry("eServer_STAT_SYSTEM_SET_PAGENUM_ACK", 1536, 707),
+			new Entry("eServer_GUILDMATCH_RANK_MY_GUILD_REQ", 1537, 1537),
 			new Entry("eServer_PARTY_SYSTEM_PROTOCOL", 1542, 1890),
 			new Entry("eServer_RANK_BY_NUM_REQ", 1543, 185),
 			new Entry("eServer_SELECT_START_CHARACTER_ACK", 1544, 1071),
