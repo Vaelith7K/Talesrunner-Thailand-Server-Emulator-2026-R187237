@@ -98,10 +98,10 @@ check(clientConnection.includes('GuildMatchR187237Handle.Handle_MyPartyInfoReque
   outerRequest.includes('bodyBytes != 0') &&
   outerRequest.includes('new AG_To_RM_GuildMatchMyPartyInfoRequest(account.Session, account.CurrentRoomId, last)'),
   'outer wire 920 is validated as bodyless and forwarded with the authenticated session/room');
-check(bridgePacket.includes('ns.Write((short)0x7FF8);') &&
-  bridgePacket.includes('ns.Write(session);') && bridgePacket.includes('ns.Write(roomId);') &&
-  roomAgentBridge.includes('case (RMProtocol)0x7FF8:') &&
-  roomAgentBridge.includes('GuildMatchHandle.Handle_AgentMyPartyInfoRequest(packetReader);'),
+check(bridgePacket.includes('ns.WriteOP(RMProtocol.AG_TO_RM_TO_User_OnlyMe);') &&
+  bridgePacket.includes('ns.Write(-1);') && bridgePacket.includes('ns.Write(roomId);') &&
+  roomAgentBridge.includes('if (key == -1)') &&
+  roomAgentBridge.includes('GuildMatchHandle.Handle_AgentMyPartyInfoRequest(roomId, bridgePayload);'),
   'private AgentServer-to-RoomServer bridge carries outer party-info request to live room state');
 check(agentProject.includes('AgentServer.Packet.RoomServer\\AG_To_RM_GuildMatchMyPartyInfoRequest.cs') &&
   roomProject.includes('RoomServer.Packet.Send\\GameRoom_GuildMatchOtherPartyInfoAck.cs') &&
