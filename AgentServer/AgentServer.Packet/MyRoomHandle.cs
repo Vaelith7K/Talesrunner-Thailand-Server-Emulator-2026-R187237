@@ -95,6 +95,11 @@ namespace AgentServer.Packet
 				{
 					advancedAvatarInfo2.m_bIsUseCostume = reader.ReadBoolean();
 				}
+				// R187237 capture geometry: one opaque byte follows costume mode, then three change flags.
+				if (reader.Remaining > 0)
+				{
+					reader.ReadByte();
+				}
 				// TRTHOLD: read wire chg flags but ignore — always persist both halves.
 				// Costume mode SP is separate; wire mode still lands in memory via ShallowCopy.
 				if (reader.Remaining > 0)
