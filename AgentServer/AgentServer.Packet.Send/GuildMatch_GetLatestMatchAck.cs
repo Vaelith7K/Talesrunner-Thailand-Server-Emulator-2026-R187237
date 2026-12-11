@@ -32,12 +32,13 @@ namespace AgentServer.Packet.Send
 				ns.Write(match.datetime);
 
 				// The R187237 client reads two additional Int32 fields for matchType 3.
-				// The current DB result model exposes only name/result/datetime, so
-				// retain the exact frame layout with neutral zero values for now.
+				// Its parser initializes these fields to 0 and -1 before the conditional reads.
+				// The current DB result model exposes no source columns for them, so preserve
+				// those Client defaults rather than fabricate match-specific values.
 				if (matchType == 3)
 				{
 					ns.Write(0);
-					ns.Write(0);
+					ns.Write(-1);
 				}
 			}
 		}
