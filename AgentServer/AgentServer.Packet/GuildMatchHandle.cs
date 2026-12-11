@@ -41,6 +41,41 @@ namespace AgentServer.Packet
 			Client.SendAsyncRaw(new GuildMatch_GetLatestMatchAck(matchType, GuildLastMatchList, last));
 		}
 
+		// R187237 Occupation Rank uses the raw outer protocol value 8, not the
+		// direct RANK_MY_GUILD / RANK_BY_NUM request opcodes. Client UI uses
+		// rankKind 10 for the occupation ranking view.
+		public static void Handle_OccupationRankMyGuild(ClientConnection client, byte last)
+		{
+			Account account = client != null ? client.CurrentAccount : null;
+			if (account == null || account.GuildNum <= 0)
+			{
+				Log.Warning("R187237 Occupation Rank my-guild request rejected: no guild user={0}",
+					account != null ? account.UserNum : 0);
+				return;
+			}
+
+			const byte rankKind = 10;
+			guildMatchGetRankMyGuild(account.GuildNum, rankKind, out var rank);
+			client.SendAsync(new GuildMatch_GetRankMyGuild(rankKind, rank, last));
+		}
+
+		public static void Handle_OccupationRankRange(ClientConnection client, int startRank, int count, byte last)
+		{
+			Account account = client != null ? client.CurrentAccount : null;
+			if (account == null || account.GuildNum <= 0 || startRank < 1 || count < 1 || count > 10 ||
+				startRank > int.MaxValue - count + 1)
+			{
+				Log.Warning("R187237 Occupation Rank range request rejected user={0} guild={1} start={2} count={3}",
+					account != null ? account.UserNum : 0, account != null ? account.GuildNum : 0, startRank, count);
+				return;
+			}
+
+			const byte rankKind = 10;
+			int endRank = startRank + count - 1;
+			guildMatchGetRankRange(startRank, endRank, rankKind, out var rankList);
+			client.SendAsync(new GuildMatch_GetRankRange(rankKind, rankList, last));
+		}
+
 		public static void Handle_LookingForGuildMatch(ClientConnection Client, PacketReader reader, byte last)
 		{
 			Account currentAccount = Client.CurrentAccount;
