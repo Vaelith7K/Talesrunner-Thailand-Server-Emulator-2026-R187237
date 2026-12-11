@@ -580,7 +580,14 @@ namespace RoomServer
 		private void Handle_Agent_To_RoomUser_Me(PacketReader reader)
 		{
 			int key = reader.ReadLEInt32();
-			reader.ReadLEInt32();
+			int roomId = reader.ReadLEInt32();
+			if (key == -1)
+			{
+				ushort bridgeLength = reader.ReadLEUInt16();
+				byte[] bridgePayload = reader.ReadByteArray(bridgeLength);
+				GuildMatchHandle.Handle_AgentMyPartyInfoRequest(roomId, bridgePayload);
+				return;
+			}
 			if (CurrentAccounts.TryGetValue(key, out var value))
 			{
 				Rooms.GetRoom(value.CurrentRoomId);
