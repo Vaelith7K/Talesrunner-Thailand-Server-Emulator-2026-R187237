@@ -660,7 +660,7 @@ namespace AgentServer.Network.Connections
 				}
 				if (wire == 1306 && CurrentAccount.isLogin)
 				{
-					GuildMatchR187237Handle.Handle_Protocol(this, packetReader.Buffer);
+					GuildMatchR187237Handle.Handle_Protocol(this, packetReader.Buffer, b);
 					return;
 				}
 				if (wire == 295 && CurrentAccount.isLogin)
