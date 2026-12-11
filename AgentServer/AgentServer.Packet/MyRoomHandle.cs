@@ -2173,13 +2173,9 @@ namespace AgentServer.Packet
 			if (flag)
 			{
 				ShopItemTable.getItemDataFromItemDescNum(itemnum, out var itemData);
-				// The server treats OnOffType=0 room-usable items as single toggles,
-				// but the R187237 client handlers accept only wire types 1 (single) or 2 (group).
-				int clientOnOffType = itemData.m_iOnOffType;
-				if (clientOnOffType == 0 && NetCommonFunc.isUsableItemInRoom(itemData.m_iPosition))
-				{
-					clientOnOffType = 1;
-				}
+				// Server-side updateItemOnOff treats type 2 as group and every other type as single.
+				// R187237 client ACK/Room handlers accept only wire types 1 (single) or 2 (group).
+				int clientOnOffType = itemData.m_iOnOffType == 2 ? 2 : 1;
 				User.updateItemOnOff(itemnum, bOnOff, out var offItemInfo, out var onItemInfo);
 				User.mixUserItemAttr();
 				if (User.isInRoom(out var room))
