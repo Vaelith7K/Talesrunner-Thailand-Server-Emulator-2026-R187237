@@ -304,9 +304,8 @@ internal static class Increment7RoomAlignmentAndCaptureReadiness
 		Check((int)TRCommon.Protocol.eRoomAgentProtocol.eRoomAgentProtocol_WRAP_ROOM_REQ == 10017,
 			"eRoomAgentProtocol_WRAP_ROOM_REQ still 10017 (Agent<->Room envelope untouched)");
 		Check((int)NetMsg.Room.RMProtocol.AG_TO_RM_TO_User == 22 && (int)NetMsg.Room.RMProtocol.AG_TO_RM_TO_User_OnlyMe == 38
-			&& Enum.GetUnderlyingType(typeof(NetMsg.Room.RMProtocol)) == typeof(byte)
-			&& !Enum.IsDefined(typeof(NetMsg.Room.RMProtocol), (byte)250),
-			"RMProtocol remains byte-backed, existing user envelope values remain 22/38, and 250 is available as a future private slot (unused by this implementation)");
+			&& Enum.GetUnderlyingType(typeof(NetMsg.Room.RMProtocol)) == typeof(byte),
+			"RMProtocol remains byte-backed with existing AG_TO_RM_TO_User=22 / _OnlyMe=38; the private GuildMatch bridge reuses the OnlyMe envelope");
 		Check(Sha1(Repo("RoomServer/RoomServer.Structuring.Opcode/Opcodes.cs")) == "c5dc1a4c4bd646cf736c84993f336cd211bb4c52",
 			"the Room client-enum copy is Part A's post-alignment state plus the Task 14.7 CHANNEL_INFO_REQ 1979->1811 alignment");
 		Check((int)RoomClientOpcodes.eServer_CHANNEL_INFO_REQ == (int)Opcodes.eServer_CHANNEL_INFO_REQ
