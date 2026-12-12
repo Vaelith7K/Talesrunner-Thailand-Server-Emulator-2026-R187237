@@ -934,6 +934,26 @@ namespace AgentServer.Structuring
 					Log.Warning("checkAvatar CPK miss c:{0} p:{1} k:{2} - keep packed kind", (int)transAvatarInfo.m_character, i, (int)cpk_type);
 				}
 			}
+			// Game Accessory and EF positions are separate zero-based CPK namespaces;
+			// validate their descriptor lookups just as the legacy Wear loop does.
+			for (int i = 0; i < 7; i++)
+			{
+				ushort kind = transAvatarInfo.GetAcc(i);
+				if (kind != 0 && kind != ushort.MaxValue
+					&& !ShopItemTable.getRealItemDataFromCPK(transAvatarInfo.m_character, (cpk_type)i, kind, out var _))
+				{
+					Log.Warning("checkAvatar GameAcc CPK miss c:{0} slot:{1} k:{2} - keep packed kind",
+						(int)transAvatarInfo.m_character, i, kind);
+				}
+			}
+			ushort efKind = transAvatarInfo.GetEF();
+			if (efKind != 0 && efKind != ushort.MaxValue
+				&& !ShopItemTable.getRealItemDataFromCPK(transAvatarInfo.m_character,
+					(cpk_type)ITEM_POSITION_EF.ITEM_POSITION_EF_HEADBACK, efKind, out var _))
+			{
+				Log.Warning("checkAvatar EF CPK miss c:{0} slot:{1} k:{2} - keep packed kind",
+					(int)transAvatarInfo.m_character, (int)ITEM_POSITION_EF.ITEM_POSITION_EF_HEADBACK, efKind);
+			}
 			return result;
 		}
 
