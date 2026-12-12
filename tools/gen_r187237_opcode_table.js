@@ -1,5 +1,5 @@
 // Regenerates AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs
-// from csv/trgame_unpacked_opcode.csv (R187237 native wire) intersected with the
+// from csv/archive/R187237/trgame_unpacked_opcode.csv (R187237 native wire) intersected with the
 // R186632 logical enum in AgentServer.Structuring.Opcode/Opcodes.cs.
 // Evidence-derived manifest; the two runtime approval lists are NOT evidence-derived.
 //

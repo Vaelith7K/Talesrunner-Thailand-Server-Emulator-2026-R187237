@@ -2,7 +2,7 @@
 //
 // Why: ProtocolDump.LoadNames() reads tools/trgame_client_opcodes.tsv; that file has never existed
 // in this workspace, so every dumped name has been "?". The only in-workspace source of
-// wire -> name for R187237 is csv/trgame_unpacked_opcode.csv, whose header is
+// wire -> name for R187237 is csv/archive/R187237/trgame_unpacked_opcode.csv, whose header is
 //   Opcode,Name,Wire
 // Column 0 (Opcode) is the client wire opcode. Column 2 (Wire) is a TRUNCATED PAYLOAD SIGNATURE
 // (e.g. "b4 b2 b4 b8") — it is NOT an opcode and must never be used as one. This script reads
@@ -17,7 +17,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
-const csvPath = process.argv[2] || 'csv/trgame_unpacked_opcode.csv';
+const csvPath = process.argv[2] || 'csv/archive/R187237/trgame_unpacked_opcode.csv';
 const outPath = process.argv[3] || 'tools/trgame_client_opcodes.tsv';
 const metaPath = outPath.replace(/\.tsv$/, '') + '.provenance.json';
 

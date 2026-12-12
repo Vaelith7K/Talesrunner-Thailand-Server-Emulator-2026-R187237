@@ -28,7 +28,7 @@ const manifestNames = new Map();
 }
 const csv = new Map();
 {
-  const lines = fs.readFileSync('csv/trgame_unpacked_opcode.csv', 'utf8').split(/\r?\n/).slice(1);
+  const lines = fs.readFileSync('csv/archive/R187237/trgame_unpacked_opcode.csv', 'utf8').split(/\r?\n/).slice(1);
   for (const line of lines) { const p = line.split(','); if (p.length >= 2 && /^\d+$/.test(p[0].trim())) csv.set(parseInt(p[0], 10), p[1].trim()); }
 }
 

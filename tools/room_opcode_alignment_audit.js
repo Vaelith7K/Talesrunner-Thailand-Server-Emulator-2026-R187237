@@ -15,7 +15,7 @@ const AGENT_INTERNAL = 'AgentServer/AgentServer.Structuring.Opcode/RoomOpcodes.c
 const WRAP_NS = 'RoomServer/TRCommon.Protocol/eRoomAgentProtocol.cs';
 const WRAP_NS_AGENT = 'AgentServer/TRCommon.Protocol/eRoomAgentProtocol.cs';
 const MANIFEST = 'AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs';
-const CSV = 'csv/trgame_unpacked_opcode.csv';
+const CSV = 'csv/archive/R187237/trgame_unpacked_opcode.csv';
 const OUT = 'reports/Task12/RoomOpcodeAlignmentMatrix.tsv';
 
 function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8'); }

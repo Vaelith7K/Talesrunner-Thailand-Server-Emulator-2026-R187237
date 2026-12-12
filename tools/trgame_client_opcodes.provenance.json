@@ -1,5 +1,5 @@
 {
-  "generatedFrom": "csv/trgame_unpacked_opcode.csv",
+  "generatedFrom": "csv/archive/R187237/trgame_unpacked_opcode.csv",
   "generatedFromSha1": "2cbc2431d66f74cea9b71d796a1d2a7ebf41f3c1",
   "generatedTo": "tools/trgame_client_opcodes.tsv",
   "generatedAtUtc": "REDACTED",
