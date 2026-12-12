@@ -1,3 +1,6 @@
+# LEGACY OFFSET ANALYSIS — superseded by Task14_8f_R187237_SaveCharSetting_client_disassembly.md.
+# Historical values below were calculated using the former [mode][skipped][3 bools] interpretation.
+# Do not use the old tail offsets/flag labels as the R187237 wire layout; see Task14.8f/8g.
 # Task 14.8-D — the SaveCharSetting request frames still retained under bin/Logs/Agent (C->S raw 1299,
 # inner raw 11), read as text. tail_len is the worn-item block the handler walks: [mode][skipped][3 bools]
 # then the int32 at +5 (the Avatar-half count, 0 in every frame measured), the int32 at +9 the shipped
