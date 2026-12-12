@@ -127,11 +127,14 @@ namespace AgentServer.Packet
 				}
 				if (Conf.ProtocolDebug)
 				{
-					Log.Warning("SaveCharSetting RAW user={0} real={1} cos={2} mode={3} pairs={4}/{5}",
+					Log.Warning("SaveCharSetting RAW user={0} real={1} cos={2} mode={3} changed={4}/{5}/{6} pairs={7}/{8}",
 					currentAccount.UserID,
 					DumpWear(advancedAvatarInfo2.m_realAvatarInfo),
 					DumpWear(advancedAvatarInfo2.m_costumeAvatarInfo),
 					advancedAvatarInfo2.m_bIsUseCostume,
+					bChangeRealAvatar,
+					bChangeCostumeAvatar,
+					bChangeAvatarMode,
 					dictionary.Count,
 					dictionary2.Count);
 				}
@@ -178,13 +181,16 @@ namespace AgentServer.Packet
 						currentAccount.RefreshAvatarDyeingFromWear();
 						if (Conf.ProtocolDebug)
 						{
-							Log.Warning("SaveCharSetting OK user={0} realChar={1} realTop={2} cosChar={3} cosTop={4} mode={5} remain={6}",
+							Log.Warning("SaveCharSetting OK user={0} realChar={1} realTop={2} cosChar={3} cosTop={4} mode={5} changed={6}/{7}/{8} remain={9}",
 							currentAccount.UserID,
 							(int)currentAccount.advancedAvatarInfo.m_realAvatarInfo.m_character,
 							(int)currentAccount.advancedAvatarInfo.m_realAvatarInfo.m_topBody,
 							(int)currentAccount.advancedAvatarInfo.m_costumeAvatarInfo.m_character,
 							(int)currentAccount.advancedAvatarInfo.m_costumeAvatarInfo.m_topBody,
 							currentAccount.advancedAvatarInfo.m_bIsUseCostume,
+							bChangeRealAvatar,
+							bChangeCostumeAvatar,
+							bChangeAvatarMode,
 							reader.Remaining);
 						}
 						Client.SendAsync(new MyroomSetCharSettingOK(last));
