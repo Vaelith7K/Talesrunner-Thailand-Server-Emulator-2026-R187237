@@ -1,0 +1,78 @@
+#!/usr/bin/env node
+'use strict';
+
+// Source-level contract checks for MyRoom Stats and avatar-setting read paths.
+// This does not execute stored procedures, compile C#, or contact MariaDB.
+const fs = require('fs');
+const path = require('path');
+const root = path.resolve(__dirname, '..', '..');
+const handle = fs.readFileSync(path.join(root, 'AgentServer/AgentServer.Packet/MyRoomHandle.cs'), 'utf8');
+const ack = fs.readFileSync(path.join(root, 'AgentServer/AgentServer.Packet.Send/MyRoom_GetCharacterSetting_ACK.cs'), 'utf8');
+const migration = fs.readFileSync(path.join(root, 'database/migrations/20261212_01_myroom_avatar_game_accessory_ef.sql'), 'utf8');
+
+function method(startText, endText) {
+  const start = handle.indexOf(startText);
+  if (start < 0) return '';
+  const end = endText ? handle.indexOf(endText, start + startText.length) : -1;
+  return end < 0 ? handle.slice(start) : handle.slice(start, end);
+}
+const resetHandler = method('public static void Handle_CharacterStatReset(', 'public static void Handle_CharacterStatConfirm(');
+const confirmHandler = method('public static void Handle_CharacterStatConfirm(', 'public static void Handle_UseExtraAbilityItem(');
+const resetDb = method('private static bool UserCharacterStatReset(', 'private static bool UserCharacterStatConfirm(');
+const confirmDb = method('private static bool UserCharacterStatConfirm(', 'private static bool myRoomGetCharacterSetting(');
+const getSetting = method('private static bool myRoomGetCharacterSetting(', 'private static bool TryLoadCostumeSetting(');
+
+let passed = 0, failed = 0;
+function check(name, ok, detail) {
+  if (ok) { passed++; process.stdout.write('PASS ' + name + ' ' + detail + '\n'); }
+  else { failed++; process.stderr.write('FAIL ' + name + ' ' + detail + '\n'); }
+}
+
+check('stats-reset-request-layout',
+  resetHandler.includes('reader.ReadLEInt16()') && resetHandler.includes('reader.ReadLEInt32()'),
+  'reset request reads character plus 32-bit selector');
+check('stats-reset-procedure-contract',
+  resetDb.includes('usp_UserCharacterStatReset')
+    && resetDb.includes('AddParamInt("pUserNum", User.UserNum)')
+    && resetDb.includes('AddParamInt("pcharacter", character)')
+    && resetDb.includes('AddParamInt("statType", statType)'),
+  'reset still calls the existing user/character/statType procedure');
+check('stats-reset-remains-preview',
+  resetDb.includes('Reset ACK is preview only')
+    && !resetDb.includes('User.userItemAttr.insertCharAttr')
+    && resetDb.includes('Myroom_CharacterStatReset_ACK'),
+  'reset preview does not replace active attributes before confirm');
+check('stats-confirm-request-layout',
+  confirmHandler.includes('reader.ReadLEInt16()')
+    && confirmHandler.includes('reader.Remaining >= 4')
+    && confirmHandler.includes('statNum = reader.ReadLEInt32()'),
+  'confirm accepts Thai two-LE32 layout and legacy one-LE32 layout');
+check('stats-confirm-procedure-contract',
+  confirmDb.includes('usp_UserCharacterStatConfirm')
+    && confirmDb.includes('AddParamInt("pUserNum", User.UserNum)')
+    && confirmDb.includes('AddParamInt("pcharacter", character)')
+    && confirmDb.includes('AddParamInt("statNum", statNum)'),
+  'confirm still calls existing user/character/selected-stat procedure');
+check('stats-confirm-applies-and-acks',
+  confirmDb.includes('User.userItemAttr.insertCharAttr(userItemAttrInfo)')
+    && confirmDb.includes('User.mixUserItemAttr()')
+    && confirmDb.includes('Myroom_CharacterStatConfirm_ACK')
+    && confirmDb.includes('eServer_GET_USER_CHARACTER_ATTR_ACK'),
+  'confirm updates in-memory attributes and sends both established ACKs');
+check('avatar-setting-read-stays-one-real-half',
+  getSetting.includes('usp_myRoomGetCharacterSetting')
+    && getSetting.includes('getResultAvatarInfo(ref m_realAvatarInfo)')
+    && ack.includes('for (int i = 0; i < 15; i++)')
+    && ack.includes('for (int i = 0; i < 7; i++)')
+    && ack.includes('info.GetEF()'),
+  'GetCharacterSetting continues to return one complete Real avatar half');
+check('avatar-setting-read-includes-dye-pad',
+  ack.includes('Fill(Conf.AvatarDyePadBytes)'),
+  'Real avatar ACK retains configured dye padding');
+check('migration-does-not-replace-stats-procedures',
+  !/DROP PROCEDURE IF EXISTS usp_UserCharacterStat(?:Reset|Confirm)/i.test(migration)
+    && !/PROCEDURE usp_UserCharacterStat(?:Reset|Confirm)/i.test(migration),
+  'avatar persistence migration leaves both Stats stored procedures untouched');
+
+process.stdout.write('RESULT ' + (failed ? 'FAIL' : 'PASS') + ' ' + passed + '/9 checks\n');
+process.exitCode = failed ? 1 : 0;
