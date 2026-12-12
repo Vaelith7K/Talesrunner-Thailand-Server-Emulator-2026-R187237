@@ -71,6 +71,12 @@ check('login-avatar-load-restores-game-accessory-and-ef',
     && itemHandle.includes('info.m_gaccEvent = ToUShort(r, p + "gAccEvent")')
     && itemHandle.includes('info.m_efHeadBack = ToUShort(r, p + "efHeadBack")'),
   'initial GET_AVATAR load now hydrates all 7 Game Accessory values and EF for both halves');
+check('game-accessory-and-ef-cpk-lookups',
+  account.includes('transAvatarInfo.GetAcc(i)')
+    && account.includes('ITEM_POSITION_EF.ITEM_POSITION_EF_HEADBACK')
+    && account.includes('GameAcc CPK miss')
+    && account.includes('EF CPK miss'),
+  'the existing avatar descriptor lookup now covers the separate GACC and EF position namespaces');
 
-process.stdout.write('RESULT ' + (failed ? 'FAIL' : 'PASS') + ' ' + passed + '/9 checks\n');
+process.stdout.write('RESULT ' + (failed ? 'FAIL' : 'PASS') + ' ' + passed + '/10 checks\n');
 process.exitCode = failed ? 1 : 0;
