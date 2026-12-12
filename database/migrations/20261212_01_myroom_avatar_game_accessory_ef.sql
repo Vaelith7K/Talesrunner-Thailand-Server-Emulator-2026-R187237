@@ -57,7 +57,7 @@ DROP PROCEDURE IF EXISTS usp_myRoomSetDefaultCharacter;
 
 DELIMITER //
 
-CREATE DEFINER=\`root\`@\`localhost\`
+CREATE DEFINER=`root`@`localhost`
 PROCEDURE usp_myRoomSetCharacterSetting(
   IN usernum INT,
   IN pcharacter INT,
@@ -136,7 +136,7 @@ BEGIN
   END IF;
 END //
 
-CREATE DEFINER=\`root\`@\`localhost\`
+CREATE DEFINER=`root`@`localhost`
 PROCEDURE usp_myRoomSetCostumeCharacterSetting(
   IN usernum INT,
   IN pcharacter INT,
@@ -235,7 +235,7 @@ BEGIN
   END IF;
 END //
 
-CREATE DEFINER=\`root\`@\`localhost\`
+CREATE DEFINER=`root`@`localhost`
 PROCEDURE usp_myRoomGetCharacterSetting(IN usernum INT, IN characterKind INT)
 NO SQL
 BEGIN
@@ -295,7 +295,7 @@ BEGIN
     WHERE fdUserNum=usernum AND fdCharacter=characterKind;
   END IF;
 
-  SELECT characterKind AS \`character\`,
+  SELECT characterKind AS `character`,
          IFNULL(fdHead,0) AS head,IFNULL(fdTopBody,0) AS topBody,
          IFNULL(fdDownBody,0) AS downBody,IFNULL(fdFoot,0) AS foot,
          IFNULL(fdACHead,0) AS acHead,IFNULL(fdACFace,0) AS acFace,
@@ -312,12 +312,12 @@ BEGIN
   LIMIT 1;
 END //
 
-CREATE DEFINER=\`root\`@\`localhost\`
+CREATE DEFINER=`root`@`localhost`
 PROCEDURE usp_myRoomGetUserSlotInfo(IN pUserNum INT)
 NO SQL
 BEGIN
   SELECT fdUserNum,fdSlotNum,fdSlotName,
-    IFNULL(fdCharacter,0) AS \`character\`,
+    IFNULL(fdCharacter,0) AS `character`,
     IFNULL(fdHead,0) AS head,IFNULL(fdTopBody,0) AS topbody,
     IFNULL(fdDownBody,0) AS downbody,IFNULL(fdFoot,0) AS foot,
     IFNULL(fdACHead,0) AS acHead,IFNULL(fdACFace,0) AS acFace,
@@ -345,7 +345,7 @@ BEGIN
   FROM UserMyRoomSlotSettingInfo WHERE fdUserNum=pUserNum;
 END //
 
-CREATE DEFINER=\`root\`@\`localhost\`
+CREATE DEFINER=`root`@`localhost`
 PROCEDURE usp_myRoomSetSlotItemSetting(
   IN usernum INT, IN slotNum INT, IN pSlotName VARCHAR(128), IN charact INT,
   IN head INT, IN topbody INT, IN downbody INT, IN foot INT,
@@ -392,7 +392,7 @@ BEGIN
   SELECT ret;
 END //
 
-CREATE DEFINER=\`root\`@\`localhost\`
+CREATE DEFINER=`root`@`localhost`
 PROCEDURE usp_myRoomSetDefaultCharacter(IN usernum INT, IN pcharacter INT)
 NO SQL
 BEGIN
@@ -427,7 +427,7 @@ BEGIN
     END IF;
 
     SELECT
-      t1.fdCharacter AS \`character\`,
+      t1.fdCharacter AS `character`,
       IFNULL(t1.fdHead,0) AS head,IFNULL(t1.fdTopBody,0) AS topBody,
       IFNULL(t1.fdDownBody,0) AS downBody,IFNULL(t1.fdFoot,0) AS foot,
       IFNULL(t1.fdACHead,0) AS acHead,IFNULL(t1.fdACFace,0) AS acFace,
