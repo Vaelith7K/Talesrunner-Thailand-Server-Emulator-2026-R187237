@@ -949,7 +949,7 @@ namespace AgentServer.Structuring
 			ushort efKind = transAvatarInfo.GetEF();
 			if (efKind != 0 && efKind != ushort.MaxValue
 				&& !ShopItemTable.getRealItemDataFromCPK(transAvatarInfo.m_character,
-					(cpk_type)ITEM_POSITION_EF.ITEM_POSITION_EF_HEADBACK, efKind, out var _))
+					(cpk_type)(int)ITEM_POSITION_EF.ITEM_POSITION_EF_HEADBACK, efKind, out var _))
 			{
 				Log.Warning("checkAvatar EF CPK miss c:{0} slot:{1} k:{2} - keep packed kind",
 					(int)transAvatarInfo.m_character, (int)ITEM_POSITION_EF.ITEM_POSITION_EF_HEADBACK, efKind);
