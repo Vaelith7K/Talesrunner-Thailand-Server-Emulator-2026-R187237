@@ -99,7 +99,7 @@ check('wire-order', realMap >= 0 && costumeMap > realMap && diffCount > costumeM
 check('diff-record-width', parser.includes('const int diffRecordSize = 8'),
   'Diff Vector records use the client-confirmed 8-byte width');
 check('diff-count-bounded', parser.includes('diffCount < 0 || diffCount > 56')
-  && parser.includes('(long)diffCount * diffRecordSize + 4 > reader.Remaining'),
+  && parser.includes('(long)diffCount * diffRecordSize + optionalTrailingBytes > reader.Remaining'),
   'Diff Vector count and remaining Costume-map count are bounds-checked');
 check('diff-fields-read', parser.includes('ushort flags = reader.ReadLEUInt16()')
   && parser.includes('ushort character = reader.ReadLEUInt16()')
@@ -138,7 +138,7 @@ check('costume-mode-persistence-result-checked', modeWrite >= 0
   && handler.includes('bChangeRealAvatar: false, bChangeCostumeAvatar: false, bChangeAvatarMode: true)')
   && handler.includes('if (!bChangeAvatarMode')
   && handler.includes('advancedAvatarInfo2.m_bIsUseCostume = currentAccount.advancedAvatarInfo.m_bIsUseCostume;'),
-  'a failed separate Costume Mode write retains the previous persisted mode in account memory');
+  'a flagged mode write uses the main persistence call; an unflagged value mismatch gets a checked fallback');
 check('legacy-costume-mode-duplicate-fallback',
   persistence.includes('IndexOf("Duplicate", StringComparison.OrdinalIgnoreCase)')
   && persistence.includes('return true;')
