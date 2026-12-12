@@ -11,7 +11,8 @@ namespace AgentServer.Packet.Send
 	{
 		public GuildMatchGetGuildInfoAck(int matchType, int failedReason, byte last)
 		{
-			ns.WriteOP((short)646);
+			ushort ackOpcode = string.Equals(global::AgentServer.Conf.ClientProfileId, "R188607", System.StringComparison.OrdinalIgnoreCase) ? (ushort)1447 : (ushort)646;
+				ns.WriteOP((short)ackOpcode);
 			ns.Write(matchType);
 			ns.Write(failedReason);
 			ns.Write(last);
