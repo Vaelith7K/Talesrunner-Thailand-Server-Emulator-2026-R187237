@@ -305,7 +305,7 @@ namespace AgentServer.Packet
 				if (bodyBytes != 10)
 				{
 					GuildMatchProtocolTrace.Event(Client.ConnectionId, "ROOM_INNER_MATCH_ACTION_REJECTED",
-						1266, bodyBytes, "reason=expected_int16_status_plus_int64_partyid");
+						innerWire, bodyBytes, "reason=expected_int16_status_plus_int64_partyid");
 					return;
 				}
 				short status = unchecked((short)(array[2] | (array[3] << 8)));
@@ -325,7 +325,7 @@ namespace AgentServer.Packet
 					currentGuildRoom.GuildMatchRoomID != (int)partyIdLow)
 				{
 					GuildMatchProtocolTrace.Event(Client.ConnectionId, "ROOM_INNER_MATCH_ACTION_REJECTED",
-						1266, bodyBytes, "status=" + status + ";partyIdHigh=" + partyIdHigh +
+						innerWire, bodyBytes, "status=" + status + ";partyIdHigh=" + partyIdHigh +
 						";partyIdLow=" + partyIdLow + ";currentRoom=" + currentAccount.CurrentRoomId +
 						";currentGuildMatchRoom=" + (currentGuildRoom != null ? currentGuildRoom.GuildMatchRoomID : 0) +
 						";reason=partyid_not_current_canonical_room_identity");
@@ -416,8 +416,8 @@ namespace AgentServer.Packet
 		public static void Handle_EnterRoomForGuild(ClientConnection Client, PacketReader reader, byte last)
 		{
 			Account currentAccount = Client.CurrentAccount;
-			// R187237 Raw295 carries three Int32s, a length-prefixed string, and
-			// an eight-byte PartyID trailer. The final byte is the outer sequence.
+			// R187237 raw 295 and R188607 raw 1253 carry the same verified layout:
+			// three Int32s, a length-prefixed string, an eight-byte PartyID trailer, then sequence.
 			const int fixedHeaderAndTrailerBytes = 12 + 2 + 8 + 1;
 			if (reader.Remaining < fixedHeaderAndTrailerBytes)
 			{
@@ -500,7 +500,8 @@ namespace AgentServer.Packet
 			bool targetPasswordWouldReject = targetRoom != null &&
 				currentAccount.Attribute == 0 && targetRoom.Password != forwardedPassword;
 
-			GuildMatchProtocolTrace.Event(Client.ConnectionId, "295_RESOLUTION_DIAGNOSTIC", 295,
+			ushort enterGuildMatchWire = string.Equals(Conf.ClientProfileId, "R188607", StringComparison.OrdinalIgnoreCase) ? (ushort)1253 : (ushort)295;
+			GuildMatchProtocolTrace.Event(Client.ConnectionId, "ENTER_ROOM_GUILDMATCH_RESOLUTION_DIAGNOSTIC", enterGuildMatchWire,
 				reader.Size - 3,
 				"partyInfoState=" + partyInfoState +
 				";field2RoomSessionCandidate=" + legacyRoomSessionCandidate +
