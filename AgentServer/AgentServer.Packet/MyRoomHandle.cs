@@ -2013,14 +2013,17 @@ namespace AgentServer.Packet
 					saveCmd.Parameters.Add("acWrist", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_acWrist;
 					saveCmd.Parameters.Add("acBooster", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_acBooster;
 					saveCmd.Parameters.Add("acTail", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_accTail;
-					using MySqlDataReader reader = saveCmd.ExecuteReader(CommandBehavior.SingleRow);
-					if (!reader.Read())
+					using (MySqlDataReader reader = saveCmd.ExecuteReader(CommandBehavior.SingleRow))
 					{
-						err = 1;
-						transaction.Rollback();
-						return false;
+						if (!reader.Read())
+						{
+							err = 1;
+						}
+						else
+						{
+							err = Convert.ToInt32(reader["ret"]);
+						}
 					}
-					err = Convert.ToInt32(reader["ret"]);
 					if (err != 0)
 					{
 						transaction.Rollback();
