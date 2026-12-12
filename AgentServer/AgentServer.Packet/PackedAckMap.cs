@@ -125,52 +125,11 @@ namespace AgentServer.Packet
 				StatSystemHandle.HandleSavePage(client, reader, last);
 				return true;
 			}
-			// R186632 sends visible page ids 1..10; page 0 title rows from older packets remain readable.
+			// Use the validated transactional handler. StatSystemSp.SaveTitle retains legacy page-0
+			// title-row compatibility while ensuring DB failures produce a failure ACK, not false success.
 			if (opcode == (ushort)Opcodes.eServer_STAT_SYSTEM_SAVE_TITLE_REQ)
 			{
-				int page = 0;
-				string title = string.Empty;
-				if (reader.Remaining >= 4)
-				{
-					page = reader.ReadLEInt32();
-				}
-				if (reader.Remaining >= 2)
-				{
-					short titleLen = reader.ReadLEInt16();
-					if (titleLen > 0 && reader.Remaining >= titleLen)
-					{
-						title = reader.ReadBig5StringSafe(titleLen) ?? string.Empty;
-					}
-				}
-				if (client.CurrentAccount != null)
-				{
-					int idx = page - 1;
-					// Reject page ids outside the unlocked pages; never unlock a page by renaming it.
-					int maxPage = client.CurrentAccount.StatSystemPageCount;
-					if (maxPage < 1)
-					{
-						maxPage = 1;
-					}
-					if (idx < 0 || idx >= maxPage || idx >= 10)
-					{
-						Log.Warning("StatSystem SaveTitle invalid page userNum={UserNum} page={Page} unlocked={Unlocked}", client.CurrentAccount.UserNum, page, maxPage);
-						return true;
-					}
-					client.CurrentAccount.StatSystemTitles[idx] = title;
-					try
-					{
-						using MySqlCommandHelper cmd = new MySqlCommandHelper("usp_StatSystem_SetPageTitle");
-						cmd.AddParamInt("usernum", client.CurrentAccount.UserNum);
-						cmd.AddParamInt("pageNum", page);
-						cmd.AddParamVarString("title", title ?? string.Empty);
-						cmd.ExecuteNonQuery();
-					}
-					catch (Exception ex)
-					{
-						Log.Warning("usp_StatSystem_SetPageTitle: {0}", ex.Message);
-					}
-				}
-				client.SendAsync(new StatSystemSaveTitleAck(page, title, last));
+				StatSystemHandle.HandleSaveTitle(client, reader, last);
 				return true;
 			}
 			if (opcode == (ushort)Opcodes.eServer_CASH_POINT_REQ && client.CurrentAccount != null)
