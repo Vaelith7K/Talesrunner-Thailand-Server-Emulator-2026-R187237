@@ -1769,144 +1769,140 @@ namespace AgentServer.Packet
 
 		public static bool MyRoomSetCharacterSetting(int UserNum, AdvancedAvatarInfo m_originAdvancedAvatarInfo, AdvancedAvatarInfo m_transAdvancedAvatarInfo, bool bChangeRealAvatar, bool bChangeCostumeAvatar, bool bChangeAvatarMode)
 		{
-			bool flag = true;
-			if (bChangeRealAvatar && flag)
+			if (!bChangeRealAvatar && !bChangeCostumeAvatar && !bChangeAvatarMode)
 			{
-				try
+				return true;
+			}
+
+			MySqlTransaction transaction = null;
+			try
+			{
+				using MySqlConnection connection = new MySqlConnection(Conf.Connstr);
+				connection.Open();
+
+				// All affected routines are direct DML (no transaction control or nested
+				// CALLs in the Owner-provided live definitions). Refuse to claim atomicity
+				// unless every table touched by this request is transactional.
+				if ((bChangeRealAvatar && !MyRoomTableUsesInnoDb(connection, "tblAvatarCharacterSetting"))
+					|| (bChangeCostumeAvatar && !MyRoomTableUsesInnoDb(connection, "UserCostumeCharacterSetting"))
+					|| (bChangeAvatarMode && !MyRoomTableUsesInnoDb(connection, "UserCostumeModeSetting")))
 				{
-					using MySqlCommandHelper mySqlCommandHelper = new MySqlCommandHelper("usp_myRoomSetCharacterSetting");
-					mySqlCommandHelper.AddParamInt("usernum", UserNum);
-					mySqlCommandHelper.AddParamInt("pcharacter", m_originAdvancedAvatarInfo.m_realAvatarInfo.m_character);
-					mySqlCommandHelper.AddParamInt("head", m_originAdvancedAvatarInfo.m_realAvatarInfo.m_head);
-					mySqlCommandHelper.AddParamInt("topbody", m_originAdvancedAvatarInfo.m_realAvatarInfo.m_topBody);
-					mySqlCommandHelper.AddParamInt("downbody", m_originAdvancedAvatarInfo.m_realAvatarInfo.m_downBody);
-					mySqlCommandHelper.AddParamInt("foot", m_originAdvancedAvatarInfo.m_realAvatarInfo.m_foot);
-					mySqlCommandHelper.AddParamInt("acHead", m_originAdvancedAvatarInfo.m_realAvatarInfo.m_acHead);
-					mySqlCommandHelper.AddParamInt("acFace", m_originAdvancedAvatarInfo.m_realAvatarInfo.m_acFace);
-					mySqlCommandHelper.AddParamInt("acHand", m_originAdvancedAvatarInfo.m_realAvatarInfo.m_acHand);
-					mySqlCommandHelper.AddParamInt("acBack", m_originAdvancedAvatarInfo.m_realAvatarInfo.m_acBack);
-					mySqlCommandHelper.AddParamInt("acNeck", m_originAdvancedAvatarInfo.m_realAvatarInfo.m_acNeck);
-					mySqlCommandHelper.AddParamInt("pet", m_originAdvancedAvatarInfo.m_realAvatarInfo.m_pet);
-					mySqlCommandHelper.AddParamInt("expansion", m_originAdvancedAvatarInfo.m_realAvatarInfo.m_expansion);
-					mySqlCommandHelper.AddParamInt("acWrist", m_originAdvancedAvatarInfo.m_realAvatarInfo.m_acWrist);
-					mySqlCommandHelper.AddParamInt("acBooster", m_originAdvancedAvatarInfo.m_realAvatarInfo.m_acBooster);
-					mySqlCommandHelper.AddParamInt("acTail", m_originAdvancedAvatarInfo.m_realAvatarInfo.m_accTail);
-					mySqlCommandHelper.AddParamInt("transCharacter", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_character);
-					mySqlCommandHelper.AddParamInt("transHead", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_head);
-					mySqlCommandHelper.AddParamInt("transTopBody", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_topBody);
-					mySqlCommandHelper.AddParamInt("transDownBody", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_downBody);
-					mySqlCommandHelper.AddParamInt("transFoot", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_foot);
-					mySqlCommandHelper.AddParamInt("transAcHead", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_acHead);
-					mySqlCommandHelper.AddParamInt("transAcFace", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_acFace);
-					mySqlCommandHelper.AddParamInt("transAcHand", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_acHand);
-					mySqlCommandHelper.AddParamInt("transAcBack", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_acBack);
-					mySqlCommandHelper.AddParamInt("transAcNeck", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_acNeck);
-					mySqlCommandHelper.AddParamInt("transPet", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_pet);
-					mySqlCommandHelper.AddParamInt("transExpansion", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_expansion);
-					mySqlCommandHelper.AddParamInt("transAcWrist", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_acWrist);
-					mySqlCommandHelper.AddParamInt("transAcBooster", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_acBooster);
-					mySqlCommandHelper.AddParamInt("transAcTail", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_accTail);
-					mySqlCommandHelper.ExecuteNonQuery();
-					flag = true;
+					Log.Error("SaveCharSetting refused: one or more affected MyRoom tables are not InnoDB user={0}", UserNum);
+					return false;
 				}
-				catch (Exception ex)
+
+				transaction = connection.BeginTransaction(IsolationLevel.ReadCommitted);
+
+				if (bChangeRealAvatar)
 				{
-					// MySQL ROW_COUNT()=0 when UPDATE changes no columns (all 65535 keep).
-					// That is success if the character setting row exists.
-					if (ex.Message != null && ex.Message.IndexOf("no avatarCharacterSetting", StringComparison.OrdinalIgnoreCase) >= 0)
+					try
 					{
-						flag = CharacterSettingExists(UserNum, m_originAdvancedAvatarInfo.m_realAvatarInfo.m_character);
-						if (!flag)
+						using MySqlCommand cmd = new MySqlCommand("usp_myRoomSetCharacterSetting", connection, transaction);
+						cmd.CommandType = CommandType.StoredProcedure;
+						cmd.Parameters.Add("usernum", MySqlDbType.Int32).Value = UserNum;
+						cmd.Parameters.Add("pcharacter", MySqlDbType.Int32).Value = (int)m_originAdvancedAvatarInfo.m_realAvatarInfo.m_character;
+						AddMyRoomAvatarParameters(cmd, string.Empty, m_originAdvancedAvatarInfo.m_realAvatarInfo);
+						AddMyRoomAvatarParameters(cmd, "trans", m_transAdvancedAvatarInfo.m_realAvatarInfo);
+						cmd.ExecuteNonQuery();
+					}
+					catch (MySqlException exReal)
+					{
+						// The live routine signals when ROW_COUNT() is zero. An unchanged
+						// all-KEEP packet is still success when the row exists.
+						if (exReal.Message == null
+							|| exReal.Message.IndexOf("no avatarCharacterSetting", StringComparison.OrdinalIgnoreCase) < 0
+							|| !MyRoomCharacterSettingExists(connection, transaction, UserNum,
+								(int)m_originAdvancedAvatarInfo.m_realAvatarInfo.m_character))
 						{
-							Log.Error("usp_myRoomSetCharacterSetting Error: {0}", ex.Message);
+							throw;
 						}
 					}
-					else
+				}
+
+				if (bChangeCostumeAvatar)
+				{
+					try
 					{
-						flag = false;
-						Log.Error("usp_myRoomSetCharacterSetting Error: {0}", ex.Message);
+						using MySqlCommand cmd = new MySqlCommand("usp_myRoomSetCostumeCharacterSetting", connection, transaction);
+						cmd.CommandType = CommandType.StoredProcedure;
+						cmd.Parameters.Add("usernum", MySqlDbType.Int32).Value = UserNum;
+						cmd.Parameters.Add("pcharacter", MySqlDbType.Int32).Value = (int)m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_character;
+						AddMyRoomAvatarParameters(cmd, string.Empty, m_originAdvancedAvatarInfo.m_costumeAvatarInfo);
+						AddMyRoomAvatarParameters(cmd, "trans", m_transAdvancedAvatarInfo.m_costumeAvatarInfo);
+						cmd.ExecuteNonQuery();
+					}
+					catch (MySqlException exCostume)
+					{
+						// This live table has a single fdUserNum PK. Its legacy procedure
+						// may UPDATE unchanged values (ROW_COUNT=0) then INSERT and hit 1062.
+						if (exCostume.Number != 1062)
+						{
+							throw;
+						}
 					}
 				}
+
+				if (bChangeAvatarMode)
+				{
+					using MySqlCommand cmd = new MySqlCommand("usp_myRoomSetCostumeModeSetting", connection, transaction);
+					cmd.CommandType = CommandType.StoredProcedure;
+					cmd.Parameters.Add("usernum", MySqlDbType.Int32).Value = UserNum;
+					cmd.Parameters.Add("costumeMode", MySqlDbType.Byte).Value = (byte)(m_transAdvancedAvatarInfo.m_bIsUseCostume ? 1 : 0);
+					cmd.ExecuteNonQuery();
+				}
+
+				transaction.Commit();
+				return true;
 			}
-			if (bChangeCostumeAvatar && flag)
+			catch (Exception ex)
 			{
-				try
-				{
-					using MySqlCommandHelper mySqlCommandHelper2 = new MySqlCommandHelper("usp_myRoomSetCostumeCharacterSetting");
-					mySqlCommandHelper2.AddParamInt("usernum", UserNum);
-					mySqlCommandHelper2.AddParamInt("pcharacter", m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_character);
-					mySqlCommandHelper2.AddParamInt("head", m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_head);
-					mySqlCommandHelper2.AddParamInt("topbody", m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_topBody);
-					mySqlCommandHelper2.AddParamInt("downbody", m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_downBody);
-					mySqlCommandHelper2.AddParamInt("foot", m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_foot);
-					mySqlCommandHelper2.AddParamInt("acHead", m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_acHead);
-					mySqlCommandHelper2.AddParamInt("acFace", m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_acFace);
-					mySqlCommandHelper2.AddParamInt("acHand", m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_acHand);
-					mySqlCommandHelper2.AddParamInt("acBack", m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_acBack);
-					mySqlCommandHelper2.AddParamInt("acNeck", m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_acNeck);
-					mySqlCommandHelper2.AddParamInt("pet", m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_pet);
-					mySqlCommandHelper2.AddParamInt("expansion", m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_expansion);
-					mySqlCommandHelper2.AddParamInt("acWrist", m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_acWrist);
-					mySqlCommandHelper2.AddParamInt("acBooster", m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_acBooster);
-					mySqlCommandHelper2.AddParamInt("acTail", m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_accTail);
-					mySqlCommandHelper2.AddParamInt("transCharacter", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_character);
-					mySqlCommandHelper2.AddParamInt("transHead", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_head);
-					mySqlCommandHelper2.AddParamInt("transTopBody", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_topBody);
-					mySqlCommandHelper2.AddParamInt("transDownBody", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_downBody);
-					mySqlCommandHelper2.AddParamInt("transFoot", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_foot);
-					mySqlCommandHelper2.AddParamInt("transAcHead", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_acHead);
-					mySqlCommandHelper2.AddParamInt("transAcFace", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_acFace);
-					mySqlCommandHelper2.AddParamInt("transAcHand", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_acHand);
-					mySqlCommandHelper2.AddParamInt("transAcBack", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_acBack);
-					mySqlCommandHelper2.AddParamInt("transAcNeck", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_acNeck);
-					mySqlCommandHelper2.AddParamInt("transPet", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_pet);
-					mySqlCommandHelper2.AddParamInt("transExpansion", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_expansion);
-					mySqlCommandHelper2.AddParamInt("transAcWrist", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_acWrist);
-					mySqlCommandHelper2.AddParamInt("transAcBooster", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_acBooster);
-					mySqlCommandHelper2.AddParamInt("transAcTail", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_accTail);
-					mySqlCommandHelper2.ExecuteNonQuery();
-					flag = true;
-				}
-				catch (Exception ex2)
-				{
-					// PK is fdUserNum only; no-op UPDATE then INSERT hits Duplicate entry.
-					if (ex2.Message != null && ex2.Message.IndexOf("Duplicate", StringComparison.OrdinalIgnoreCase) >= 0)
-					{
-						flag = true;
-					}
-					else
-					{
-						flag = false;
-						Log.Error("usp_myRoomSetCostumeCharacterSetting Error: {0}", ex2.Message);
-					}
-				}
+				try { transaction?.Rollback(); } catch { }
+				Log.Error("MyRoomSetCharacterSetting transaction failed user={0} real={1} costume={2} mode={3}: {4}",
+					UserNum, bChangeRealAvatar, bChangeCostumeAvatar, bChangeAvatarMode, ex.ToString());
+				return false;
 			}
-			if (bChangeAvatarMode && flag)
+			finally
 			{
-				try
-				{
-					using MySqlCommandHelper mySqlCommandHelper3 = new MySqlCommandHelper("usp_myRoomSetCostumeModeSetting");
-					mySqlCommandHelper3.AddParamInt("usernum", UserNum);
-					mySqlCommandHelper3.AddParamBoolean("costumeMode", m_transAdvancedAvatarInfo.m_bIsUseCostume);
-					mySqlCommandHelper3.ExecuteNonQuery();
-					return true;
-				}
-				catch (Exception ex3)
-				{
-					// ROW_COUNT() is 0 when the existing mode already equals the requested
-					// value. The procedure then attempts INSERT and may raise Duplicate entry.
-					// The UPDATE was a successful no-op: the requested mode is already stored.
-					if (ex3.Message != null
-						&& ex3.Message.IndexOf("Duplicate", StringComparison.OrdinalIgnoreCase) >= 0)
-					{
-						return true;
-					}
-					flag = false;
-					Log.Error("usp_myRoomSetCostumeModeSetting Error: {0}", ex3.Message);
-					return flag;
-				}
+				transaction?.Dispose();
 			}
-			return flag;
+		}
+
+		private static bool MyRoomTableUsesInnoDb(MySqlConnection connection, string tableName)
+		{
+			using MySqlCommand cmd = new MySqlCommand(
+				"SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=@table LIMIT 1",
+				connection);
+			cmd.Parameters.AddWithValue("@table", tableName);
+			string engine = Convert.ToString(cmd.ExecuteScalar());
+			return string.Equals(engine, "InnoDB", StringComparison.OrdinalIgnoreCase);
+		}
+
+		private static bool MyRoomCharacterSettingExists(MySqlConnection connection, MySqlTransaction transaction, int userNum, int character)
+		{
+			using MySqlCommand cmd = new MySqlCommand(
+				"SELECT 1 FROM tblAvatarCharacterSetting WHERE fdUserNum=@u AND fdCharacter=@c LIMIT 1",
+				connection, transaction);
+			cmd.Parameters.AddWithValue("@u", userNum);
+			cmd.Parameters.AddWithValue("@c", character);
+			return cmd.ExecuteScalar() != null;
+		}
+
+		private static void AddMyRoomAvatarParameters(MySqlCommand cmd, string prefix, AvatarInfo info)
+		{
+			cmd.Parameters.Add(prefix + "Head", MySqlDbType.Int32).Value = (int)info.m_head;
+			cmd.Parameters.Add(prefix + "TopBody", MySqlDbType.Int32).Value = (int)info.m_topBody;
+			cmd.Parameters.Add(prefix + "DownBody", MySqlDbType.Int32).Value = (int)info.m_downBody;
+			cmd.Parameters.Add(prefix + "Foot", MySqlDbType.Int32).Value = (int)info.m_foot;
+			cmd.Parameters.Add(prefix + "AcHead", MySqlDbType.Int32).Value = (int)info.m_acHead;
+			cmd.Parameters.Add(prefix + "AcFace", MySqlDbType.Int32).Value = (int)info.m_acFace;
+			cmd.Parameters.Add(prefix + "AcHand", MySqlDbType.Int32).Value = (int)info.m_acHand;
+			cmd.Parameters.Add(prefix + "AcBack", MySqlDbType.Int32).Value = (int)info.m_acBack;
+			cmd.Parameters.Add(prefix + "AcNeck", MySqlDbType.Int32).Value = (int)info.m_acNeck;
+			cmd.Parameters.Add(prefix + "Pet", MySqlDbType.Int32).Value = (int)info.m_pet;
+			cmd.Parameters.Add(prefix + "Expansion", MySqlDbType.Int32).Value = (int)info.m_expansion;
+			cmd.Parameters.Add(prefix + "AcWrist", MySqlDbType.Int32).Value = (int)info.m_acWrist;
+			cmd.Parameters.Add(prefix + "AcBooster", MySqlDbType.Int32).Value = (int)info.m_acBooster;
+			cmd.Parameters.Add(prefix + "AcTail", MySqlDbType.Int32).Value = (int)info.m_accTail;
 		}
 
 		private static bool CharacterSettingExists(int userNum, int character)
