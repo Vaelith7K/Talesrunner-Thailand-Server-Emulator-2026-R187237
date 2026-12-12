@@ -370,3 +370,13 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Initial scan saw NEW_ATTENDANCE_RECV_REWARD_REQ in PackedAckMap's generic request/ACK dictionary and raised a possible stub concern.
 - Full method inspection confirmed an explicit opcode branch earlier in TrySendEmptyAck routes the request to AttendanceHandle.Handle_NewAttendanceReward and returns before generic ACK handling. The dedicated reward handler is reachable.
 - No duplicate route or source change added. The remaining Attendance runtime blockers are deployment-specific schedule file contents, reward group data, usp_giveItemByDescNum compatibility/transaction behavior, and table engine/permissions.
+
+
+## 2026-12-13 — Shop scope boundary and Avatar/Mission/Attendance route scan
+
+- Re-stated the scope of the Shop transaction correction: it only makes TryCompleteCharacterBuyAfterDuplicate's three related repair writes atomic. It does not make the entire purchase stored procedure or a multi-item request atomic, and it does not prove whether the procedure partially mutates state before throwing Duplicate entry.
+- BuyItemCheck opens one MySqlConnection per item and invokes usp_shopBuyProductItemDescNum_New with four Int32 parameters. R188607 procedure body, transitive procedure calls, transaction ownership, and deployed engine/schema still require exact DB evidence and staging tests. A prior R187237 Task14 report/dump is historical, not proof for the current R188607 deployment.
+- ShopHandle.Handle_BuyItem's current parser reads count-driven 56-byte item records. R187237 historical 69-byte capture mismatch is not transferable to R188607; retain the body-layout blocker until an R188607 capture or Client serializer proves it.
+- Verified explicit routes for avatar request/bag, Shop purchase, storage list/gift/receive, MyRoom, mission list and legacy attendance. New Attendance info routes through the alias case; New Attendance reward is explicitly routed by PackedAckMap to AttendanceHandle before the generic ACK map. No code change required.
+- PieroOlympicHandle is a likely feature stub: fixed ACKs for info/points/shop/level-up/join; buy and join only consume an optional Int32, with no visible DB or party operation. Do not treat as ready if the event is expected to be exposed.
+- Mission/event status and other PackedAckMap padded ACKs remain protocol/data-contract verification items; ACK emission alone is not completion.
