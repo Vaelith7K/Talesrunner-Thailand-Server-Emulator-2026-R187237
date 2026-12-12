@@ -280,3 +280,24 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 1. Extend the dispatch scan to include all dedicated handler files and numeric/alias routes; produce a precise per-opcode status rather than a simple string-reference count.
 2. Prioritize features with state-changing requests that currently return canned ACKs or no response.
 3. Use R188607 Client serializer/parser evidence to implement only the active feature contracts; preserve intentionally unsupported/unused legacy features with explicit documented status.
+
+
+## 2026-12-13 — StatSystem SaveTitle transactional live-path fix
+
+### Source change
+- Changed the active `PackedAckMap.TrySendEmptyAck` SaveTitle branch to delegate to `StatSystemHandle.HandleSaveTitle(client, reader, last)`.
+- Removed the inline parser and direct `usp_StatSystem_SetPageTitle` invocation from that live branch.
+- The dedicated parser validates the exact R188607 frame length and calls `StatSystemSp.SaveTitle`, which performs a DB transaction, commits before mutating the account title cache, and allows page 0 for the legacy title row.
+- The dedicated handler sends the existing `StatSystemSaveTitleAck` on success and a failure ACK on parse/DB failure. Success ACK serializer body itself was not changed.
+
+### Regression guard
+- Updated `tools/tests/r188607_statsystem_dispatch_acceptance.js` to assert live delegation, strict request framing, page-0 compatibility, and transactional DB semantics.
+- Manual source assertions against the fetched branch passed **7/7** focused checks.
+
+### Verification boundary
+- This was manual evaluation of assertions against remote-fetched source, not execution of the committed Node test.
+- No C# Release build, MariaDB integration test, or live R188607 Client test was run.
+
+### Deliberately not changed
+- SetPageNum remains in the inline PackedAckMap branch. Its current path performs Character Attribute + Avatar ACKs and a delayed MyRoom profile refresh; the dedicated handler currently lacks those side effects. Preserve this behavior until the route is refactored with those side effects and Client semantics verified.
+- SavePage ACK and MyInfo ACK raw Client receive parsers remain unlocated/unverified.
