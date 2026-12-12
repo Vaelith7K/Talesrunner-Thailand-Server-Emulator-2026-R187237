@@ -151,8 +151,18 @@ namespace AgentServer.Packet
 						// Persist costume mode when wire toggled (Thai needs DB; TRTHOLD skipped SP).
 						if (currentAccount.advancedAvatarInfo.m_bIsUseCostume != advancedAvatarInfo2.m_bIsUseCostume)
 						{
-							MyRoomSetCharacterSetting(currentAccount.UserNum, advancedAvatarInfo, advancedAvatarInfo2,
-								bChangeRealAvatar: false, bChangeCostumeAvatar: false, bChangeAvatarMode: true);
+							if (!MyRoomSetCharacterSetting(currentAccount.UserNum, advancedAvatarInfo, advancedAvatarInfo2,
+								bChangeRealAvatar: false, bChangeCostumeAvatar: false, bChangeAvatarMode: true))
+							{
+								// The Real/Costume wear saves already succeeded, but the separate mode
+								// write did not. Keep memory aligned with the last persisted mode;
+								// do not report a mode change that would be lost on the next reload.
+								Log.Warning("SaveCharSetting costume mode persistence failed; retaining previous mode user={0} requested={1} previous={2}",
+									currentAccount.UserID,
+									advancedAvatarInfo2.m_bIsUseCostume,
+									currentAccount.advancedAvatarInfo.m_bIsUseCostume);
+								advancedAvatarInfo2.m_bIsUseCostume = currentAccount.advancedAvatarInfo.m_bIsUseCostume;
+							}
 						}
 						// Memory: overlay wire; 65535 keeps previous slot (SP + TRTHOLD setAvatarInfoAndSendTCP).
 						MergeWireKeepMaxIntoAccount(currentAccount, advancedAvatarInfo2);
