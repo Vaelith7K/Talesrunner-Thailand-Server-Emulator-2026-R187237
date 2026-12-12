@@ -1,0 +1,29 @@
+name: R187237 MyRoom source acceptance
+
+on:
+  push:
+    branches:
+      - work/r187237-room-inner-opcode-compat
+    paths:
+      - 'AgentServer/AgentServer.Packet/MyRoomHandle.cs'
+      - 'AgentServer/AgentServer.Packet/ItemHandle.cs'
+      - 'AgentServer/AgentServer.Structuring/Account.cs'
+      - 'AgentServer/AgentServer.Database/MySqlCommandHelper.cs'
+      - 'AgentServer/AgentServer.Packet.Send/**'
+      - 'database/migrations/**'
+      - 'tools/tests/r187237_myroom_*.js'
+      - 'tools/run_r187237_myroom_acceptance.sh'
+      - '.github/workflows/r187237-myroom-acceptance.yml'
+
+jobs:
+  source-acceptance:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run MyRoom acceptance checks
+        run: bash tools/run_r187237_myroom_acceptance.sh
