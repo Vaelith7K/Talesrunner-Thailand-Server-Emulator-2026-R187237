@@ -62,7 +62,7 @@ A source file containing R188607 comments or a README naming R188607 is not suff
 - `ClientConnection.EncryptPacket(..., applyOuterOpcodeTranslation=true)` calls `Profile.Tx.Resolve` before framing/encryption. `SendAsync(NetPacket)` uses this translation path. `SendAsyncRaw` explicitly bypasses it. StatSystem ACK serializers use ordinary `SendAsync`, so TX translation applies when the profile gate is active.
 - `R188607OpcodeTable.ApprovedRxEntries` and `ApprovedTxEntries` are currently empty. `R188607BroadTestMappingSet` derives a broad inverse map from every non-identity manifest row. `ProtocolProfile.Create` selects this broad set only when `EnableBroadSystemMappings=true`; RX/TX gate flags must also be enabled.
 - `AgentServer/AgentServer/Conf.cs` source defaults: profile R188607, RX and TX translation true, broad mappings true. `Form1` reads optional settings.ini overrides; explicit false can disable either direction or broad mappings. The actual runtime settings.ini was not inspected, so deployed gate state remains unverified.
-- Critical source finding: `ClientConnection.HandleReceived` contains no StatSystem dispatch references/cases. The complete fetched file has no `StatSystem` string, while `StatSystemHandle.cs` defines SavePage, SetPageNum, and SaveTitle handlers and `StatSystemMyInfoAck.cs` defines `StatSystemSp.SendMyInfo`. These handlers therefore appear unreachable from the Agent outer receive switch in the current branch.
+- Dispatch clarification: no direct StatSystem switch cases exist in `ClientConnection.HandleReceived`, but this does not mean the handlers are unreachable. The default path calls `PackedAckMap.TrySendEmptyAck` first; its StatSystem branches handle MyInfo, SetPageNum, SaveTitle, and delegate SavePage to `StatSystemHandle`. `LobbyUnhandledHandle` is only reached if the first-stage fallback does not consume the opcode.
 - Existing ACK serializer is in `AgentServer/AgentServer.Packet.Send/StatSystemMyInfoAck.cs`. SavePage ACK currently emits logical opcode, result=0, page, node count, node pairs, per-page remaining points, selected/last-slot value. This body has not been verified against R188607 client receive-side parsing.
 - Current repository tree contains no separately named StatSystem SavePage acceptance test; do not rely on earlier wording that a static acceptance assertion had been updated.
 
@@ -110,3 +110,10 @@ A source file containing R188607 comments or a README naming R188607 is not suff
 2. Trace its reads in order and widths, including whether it consumes result byte, page, count, node pairs, remain SP, and any trailing selected slot.
 3. Repeat for MyInfo ACK wire 250 and SetPageNum ACK wire 774; inspect SaveTitle ACK wire 954 if practical.
 4. Only then adjust server ACK serializers. Run static acceptance checks, then a consolidated Release build and Client test.
+
+## SavePage ACK serializer vs callback evidence — 2026-12-13
+
+- Current server SavePage ACK serializer writes logical ACK opcode, result=0, page, node count, node/value pairs, page remaining SP, then an integer parameter currently passed as `snapshot.LastSlot`.
+- The SaveMyInfo manager callback at Client VA `0x140384E10` receives a page key as its second argument and an already-parsed object pointer as its third argument. It reads remaining SP from object offset `0x18` and iterates node/value pairs from the vector-like range at offsets `0x00` and `0x08`.
+- That callback does not visibly read object offset `0x1C`; this is not proof that the wire parser ignores the final ACK field, because the parser may consume it separately or place it in a field unused by this callback.
+- The old server inline branch treated the request's repeated page field as the ACK's final integer. The current handler validates repeatedPage == page, then sends snapshot.LastSlot. The correct ACK final integer is still an open question; do not choose between these values without tracing the raw Client ACK parser.
