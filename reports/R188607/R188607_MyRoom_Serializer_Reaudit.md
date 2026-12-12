@@ -32,7 +32,16 @@ Further disassembly of the Client's map-building loop at VA `0x140735580`–`0x1
 
 Therefore, the current server's transform-map checks (slot 1–14, item ID 20000–29999, at most 14 entries, and item ID equal to the incoming wear value for that slot) are supported by this Client construction. The two transform maps are not the current unresolved area.
 
-The 8-byte diff-vector records remain unresolved. The serializer copies each record as a raw 8-byte value; this instruction sequence does not establish the business meaning of its four `u16` fields. The current parser interprets them as flags, character, slot, and an unused final value, and limits flags to 0, 1, 0x100, or 0x0101. Those semantic labels and constraints still need a captured R188607 packet correlated with the exact outfit change. Do not change them from disassembly of the copy loop alone.
+### Diff-vector record layout verified at VA 0x140785800
+
+The helper called by the Save Character Setting serializer builds the diff vector. It confirms the character IDs match, iterates slot indices 1–14, compares the corresponding 16-bit slot values, and appends 8-byte records. The record is assembled as four `u16` values in this order:
+
+1. flags (`0`, `1`, `0x0100`, or `0x0101`);
+2. character ID;
+3. slot index;
+4. associated slot item/value.
+
+The low flag family (`0`/`1`) is emitted for one compared 16-bit field family; the high flag family (`0x0100`/`0x0101`) is emitted for the second. The exact business interpretation of those bit differences is not named by the assembly, but the field order, emitted flag values, matching-character condition, and slot range are now directly supported. This validates the current parser's four-field read, flag whitelist, character equality check, and slot 1–14 check. The parser currently consumes but does not persist the final item/value field; whether it is redundant with the main avatar arrays or has an additional use remains open.
 
 The serializer writes the diff-vector count and its 8-byte records, then passes the completed buffer to its finalization/send helper. No separate trailing business byte is written in the visible serializer body after the final record. Existing captured frames showed one byte remaining at the handler boundary; its relationship to the packet sequence/framing layer remains to be verified. Keep it explicitly classified as an unassigned trailer until the framing path or a fresh R188607 capture resolves it.
 
