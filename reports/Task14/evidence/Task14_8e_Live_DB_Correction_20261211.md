@@ -139,10 +139,20 @@ Operational interpretation:
 - This report records Owner-reported execution; the resulting live procedure definition has not been independently queried by this workflow.
 - No Release build or live Client acceptance test has been performed.
 
-### 7. Additional source audit finding — SaveCharSetting change flags
+### 7. SaveCharSetting change-flag audit — resolved 2026-12-12
 
-A source-only pass of the current `MyRoomHandle.cs` found that `Handle_SaveCharSetting` consumes the three wire change-flag booleans without assigning them to the persistence decisions, then initializes `bChangeRealAvatar=true`, `bChangeCostumeAvatar=true`, and `bChangeAvatarMode=false`.
+The earlier source-only note correctly observed that the handler read but discarded the three Client change bytes. The subsequent binary re-audit of the uploaded R187237 `trgame_unpacked.exe` and 13 retained raw request frames established the actual layout and meanings:
 
-The same class contains a substantial private `SanitizeSuitApply` routine that derives Real/Costume/mode persistence decisions and normalizes the two avatar layers, but there is no call to that routine in `MyRoomHandle.cs`. The current handler therefore does not execute those normalization rules. This is a confirmed source fact, not yet a confirmed defect: enabling the routine blindly could change existing Thai client behavior, because its assumptions about the exact three flag meanings and packet timing must match the unpacked client.
+- `costumeMode`, `realChanged`, `costumeChanged`, `modeChanged` are four consecutive bytes after the two avatar blocks.
+- There is no reserved byte between mode and the three change flags.
+- The old handler's extra `reader.Offset++` skipped the Real-change flag and shifted the entire tail by one byte.
+- The actual tail order is Real Transform Map -> Costume Transform Map -> Diff Vector.
 
-Next source-review action: trace the R187237 client serializer's three booleans against the handler's read order and compare the last known-good MyRoom implementation before deciding whether to reconnect this routine or replace it with a smaller verified implementation. No source behavior was changed based on this finding.
+Corrected in commits:
+- `7c206ff8ebd753949ce8b1a30fc5c9fbad8d06b7` — byte alignment, Client change-flag routing, and tail order.
+- `d84b11bf46ff4d1d1cfb81e3723d71df65629e0b` — corrected source documentation.
+- `245c75c98c93273a7cf0418050826beaf102ca8f` and `2b633b56760a3707f454b090ab286fa65e158c2b` — corrected evidence reports.
+
+The dormant `SanitizeSuitApply` heuristic remains disconnected. The corrected implementation uses the three Client-provided change flags directly; it does not re-enable the old Real-to-Costume routing heuristic.
+
+No Release build or live Client acceptance has yet been performed.
