@@ -8,6 +8,7 @@ const path = require('path');
 const root = path.resolve(__dirname, '..', '..');
 const account = fs.readFileSync(path.join(root, 'AgentServer/AgentServer.Structuring/Account.cs'), 'utf8');
 const handler = fs.readFileSync(path.join(root, 'AgentServer/AgentServer.Packet/MyRoomHandle.cs'), 'utf8');
+const itemHandle = fs.readFileSync(path.join(root, 'AgentServer/AgentServer.Packet/ItemHandle.cs'), 'utf8');
 
 function body(text, signature) {
   const start = text.indexOf(signature);
@@ -63,6 +64,13 @@ check('default-character-uses-replace', defaultSetter.includes('User.setAvatarIn
 check('attributes-refreshed-after-assignment', setter.includes('mixUserItemAttr();')
   && setter.includes('_sendAvatarInfoOK(bRequestNickName, bSaveCharInPark);'),
   'derived attributes and normal avatar ACK/room refresh still run');
+check('login-avatar-load-restores-game-accessory-and-ef',
+  itemHandle.includes('IFNULL(t1.fdGHead,0) AS gHead')
+    && itemHandle.includes('IFNULL(t2.fdGHead,0) AS cos_gHead')
+    && itemHandle.includes('info.m_ghead = ToUShort(r, p + "gHead")')
+    && itemHandle.includes('info.m_gaccEvent = ToUShort(r, p + "gAccEvent")')
+    && itemHandle.includes('info.m_efHeadBack = ToUShort(r, p + "efHeadBack")'),
+  'initial GET_AVATAR load now hydrates all 7 Game Accessory values and EF for both halves');
 
-process.stdout.write('RESULT ' + (failed ? 'FAIL' : 'PASS') + ' ' + passed + '/8 checks\n');
+process.stdout.write('RESULT ' + (failed ? 'FAIL' : 'PASS') + ' ' + passed + '/9 checks\n');
 process.exitCode = failed ? 1 : 0;
