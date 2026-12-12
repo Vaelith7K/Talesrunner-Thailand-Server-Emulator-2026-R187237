@@ -3,60 +3,68 @@
 Date: 2026-12-12  
 Active target Client: R187237  
 Branch: `work/r187237-room-inner-opcode-compat`  
-Scope: source-only inspection of AgentServer SaveCharSetting. No build, no live client test, no DB mutation.
+Scope: re-audit of the uploaded Client binary plus 13 retained raw frames, followed by a narrow AgentServer correction. No build or live Client test.
 
-## 1. Client evidence already established
+## 1. Corrected Client wire layout
 
-The Task 14.8f disassembly report records three mode/change bytes emitted before the Real Transform Map, Avatar Diff Vector, and Costume Transform Map. Their write sites are:
+The fixed avatar payload is two `0xB0` blocks (Real then Costume). The next four bytes are:
 
-- `0x1406BDE96–0x1406BDEBF`
-- `0x1406BDECC–0x1406BDEF5`
-- `0x1406BDF02–0x1406BDF28`
+`costumeMode:u8, realChanged:u8, costumeChanged:u8, modeChanged:u8`
 
-The main serializer is `requestSaveCharacterSetting` at `0x1406BD7F0`. The disassembly confirms the bytes are emitted, but the currently tracked report does not establish the semantic name or polarity of each byte. Captured frames show the values vary independently; that alone is not enough to assign meanings safely.
+There is no reserved byte between Costume Mode and the three change flags.
 
-## 2. Current server behavior (confirmed source)
+The flags are generated as:
+- Real changed: true if the Real half's unchanged-slot count is not 14.
+- Costume changed: true if the Costume half's unchanged-slot count is not 14.
+- Mode changed: true if requested Costume Mode differs from the current/stored mode.
 
-In `AgentServer/AgentServer.Packet/MyRoomHandle.cs`, `Handle_SaveCharSetting`:
+The tail then follows this exact order:
 
-1. Reads `m_bIsUseCostume`.
-2. Skips one byte.
-3. Reads three additional booleans but discards their values.
-4. Initializes `bChangeRealAvatar=true`, `bChangeCostumeAvatar=true`, `bChangeAvatarMode=false`.
-5. Parses the three tail sections in the client-confirmed order.
-6. Calls `checkInvalidItemDescNum` for Real and Costume independently.
-7. Persists Real and Costume using their separate procedures.
-8. If the in-memory Costume Mode differs from the incoming mode, performs a separate mode-only persistence call.
-9. If the mode-only write fails, restores the previous in-memory mode before merging the wire wear values.
-10. Recalculates item attributes, refreshes dye mapping, sends success, and updates RoomServer avatar state when the account is in a room.
+`Real Transform Map -> Costume Transform Map -> Avatar Diff Vector -> 1 trailing byte`
 
-The handler does not call `SanitizeSuitApply`. That helper remains present but dormant.
+Each transform map is LE32 count plus 4-byte `slot:u16, transformKind:u16` entries. The Diff Vector is LE32 count plus 8-byte `flags:u16, character:u16, slot:u16, itemKind:u16` records.
 
-## 3. Stored-procedure and sentinel alignment
+See the corrected Task 14.8f disassembly report for exact instruction addresses.
 
-The live Real Avatar procedure supplied by the Owner uses `65535` as KEEP and zero as a clear value; the incorrect `transAcWrist` upper-bound predicate was corrected directly by the Owner in Navicat.
+## 2. Independent raw-frame verification
 
-The supplied Costume Avatar procedure also uses the `65535` KEEP sentinel and permits zero as a clear value.
+All 13 frames in `SaveCharSetting_1299_inner11_raw.tsv` were parsed from the exact wire offset after:
+- 4-byte outer/inner opcode header;
+- 8-byte timestamp;
+- two `0xB0` avatar blocks;
+- Costume Mode plus three change bytes.
 
-The C# persistence arguments are bound separately for Real and Costume, including Expansion, Wrist, Booster, and Tail. The memory overlay helper likewise skips only `ushort.MaxValue`, allowing zero to clear the corresponding in-memory slot.
+All 13 frames satisfy the same geometry:
+- Real map count parses;
+- Costume map count parses;
+- Diff Vector count and every 8-byte record parse;
+- exactly one trailing byte remains.
 
-The Owner reports that `usp_myRoomSetCostumeModeSetting` was replaced successfully with an atomic upsert on 2026-12-12. This workflow has not independently queried the live definition.
+The retained frames have zero entries in both transform maps and Diff Vector counts from 0 through 26. The raw captures therefore independently confirm the absence of an extra reserved byte and the placement of the Diff Vector after the Costume map.
 
-## 4. Why the dormant sanitizer was not re-enabled
+## 3. Defects found in the previous server parser
 
-Commit `fc440acefd569abcf80f60c45255338f12a1de56` introduced a heuristic path that can move wear data from the Real half into the Costume half based on Costume Mode and relative worn-part counts. Commit `aa22d372cb4d387dfaa3bc5a56b4aab82042cb75` explicitly restored the prior two-half parsing/persistence path and removed that routing call.
+The old handler skipped one byte after Costume Mode, then read three booleans. That consumed the first Real-change flag and one byte of the Real-map count, shifting every subsequent field by one byte.
 
-Re-enabling the heuristic without first proving the three flag meanings and the exact Client conditions would risk reintroducing the Real/Costume layer swap. The current audit therefore makes no behavior change based on those flags.
+The old parser also consumed `Real Map -> Diff Vector -> Costume Map`, contrary to the Client's actual buffer-write order.
 
-## 5. Current conclusion
+These defects explain why a parser could report impossible counts or reject otherwise valid SaveCharSetting frames.
 
-- Tail order and bounds: client-confirmed and implemented.
-- Real/Costume procedure parameter routing: source-confirmed.
-- Costume Mode persistence: source path exists; Owner reports DB upsert applied.
-- Change-flag semantics: emitted by Client and consumed (read) by Server, but semantic mapping remains unproven in the tracked disassembly evidence.
-- Sanitizer: dormant by design in the restored handler; do not reconnect based solely on the current heuristic.
-- No Release build or live Client acceptance has been performed.
+## 4. Source correction committed
 
-## 6. Next bounded investigation
+Commit `7c206ff8ebd753949ce8b1a30fc5c9fbad8d06b7` changes only the SaveCharSetting path:
 
-Inspect the three flag-byte stores at the listed serializer addresses and trace their source variables backwards to the UI/apply actions that set them. Record each byte's semantic name and polarity, then correlate against the existing captures. Only after that should the handler decide whether to use those values for selective persistence. Preserve the currently working Real/Costume separation until that proof exists.
+- Read Costume Mode and exactly three change bytes; reject truncated or non-boolean values.
+- Route Real, Costume, and mode persistence using the corresponding Client change flags.
+- Keep a defensive mode-only persistence fallback only if the mode value differs but the Client mode-change flag is false.
+- Parse Real Transform Map, then Costume Transform Map, then Diff Vector.
+- Preserve existing bounds checks, transform validation, Diff Vector record validation, and one-byte trailing tolerance.
+
+No GuildMatch, Shop, opcode mapping, or DB procedure code was changed by this correction.
+
+## 5. Remaining verification boundary
+
+- The source correction and source-level acceptance test are committed.
+- The 13 retained raw frames validate the byte layout and parser geometry.
+- No Release build has been run, per the Owner's instruction to defer build until the MyRoom repair set is complete.
+- No live Client acceptance has yet been run. In particular, confirm Real-only changes, Costume-only changes, and mode-only changes each persist without overwriting the other layer.
