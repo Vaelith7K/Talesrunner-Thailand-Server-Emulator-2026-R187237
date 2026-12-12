@@ -7,45 +7,63 @@ using AgentServer;
 namespace AgentServer.Network
 {
 	/// <summary>
-	/// Narrow diagnostic trace for R187237 GuildMatch entry and its server-time prerequisite packets.
+	/// Narrow, redacted diagnostic trace for versioned R187237/R188607 GuildMatch and Room entry packets.
 	/// RX is called after ClientConnection decrypts the frame; TX is called before encryption.
 	/// The trace intentionally records no account name, user id, guild id, IP address, or keys.
 	/// </summary>
 	public static class GuildMatchProtocolTrace
 	{
 		private const string DirectoryPath = "Logs\\Agent";
-		private const string FilePath = "Logs\\Agent\\guildmatch_r187237_trace.tsv";
+		private static string ProfileSuffix
+		{
+			get
+			{
+				return string.Equals(Conf.ClientProfileId, "R188607", StringComparison.OrdinalIgnoreCase) ? "r188607" : "r187237";
+			}
+		}
+		private static string FilePath { get { return "Logs\\Agent\\guildmatch_" + ProfileSuffix + "_trace.tsv"; } }
 		private const string Header = "timestamp_utc\tdir\tconnection_id\traw_opcode\tlogical_opcode\tframe_len\tbody_len\tsequence_byte\tframe_hex\tbody_hex\ttruncated";
 		private const int MaxFrameBytes = 4096;
 		private static readonly object Gate = new object();
-		private const string BurstFilePath = "Logs\\Agent\\guildmatch_r187237_burst.tsv";
+		private static string BurstFilePath { get { return "Logs\\Agent\\guildmatch_" + ProfileSuffix + "_burst.tsv"; } }
 		private const string BurstHeader = "timestamp_utc\tdir\tconnection_id\traw_opcode\tlogical_opcode\tframe_len";
 		private static readonly System.Collections.Generic.Dictionary<string, Tuple<DateTime, int>> BurstWindows =
 			new System.Collections.Generic.Dictionary<string, Tuple<DateTime, int>>(StringComparer.Ordinal);
 
 		public static void Rx(ushort rawOpcode, ushort logicalOpcode, byte[] decryptedFrame, string connectionId)
 		{
-			WriteBurst("C->S", rawOpcode, logicalOpcode, decryptedFrame, connectionId, rawOpcode == 1642);
-			if (rawOpcode == 80 || rawOpcode == 1642 || rawOpcode == 1306 || rawOpcode == 1459 || rawOpcode == 1469 || rawOpcode == 295 || rawOpcode == 217 || rawOpcode == 448 || rawOpcode == 920 || rawOpcode == 1151)
+			WriteBurst("C->S", rawOpcode, logicalOpcode, decryptedFrame, connectionId, rawOpcode == 1642 || rawOpcode == 1378);
+			if (rawOpcode == 80 || rawOpcode == 1642 || rawOpcode == 1306 || rawOpcode == 1459 || rawOpcode == 1469 || rawOpcode == 295 || rawOpcode == 217 || rawOpcode == 448 || rawOpcode == 920 || rawOpcode == 1151
+				|| rawOpcode == 824 || rawOpcode == 561 || rawOpcode == 1378 || rawOpcode == 191 || rawOpcode == 1253 || rawOpcode == 213 || rawOpcode == 846 || rawOpcode == 869 || rawOpcode == 1521 || rawOpcode == 1583 || rawOpcode == 1976)
 			{
-				// 295 and MAKE_ROOM 448 may carry room passwords. Capture metadata only.
-				Write("C->S", rawOpcode, logicalOpcode, decryptedFrame, connectionId, rawOpcode != 295 && rawOpcode != 448, true);
+				// Room envelopes, guild-name search, enter-room strings, and party/rank requests
+				// are metadata-only; do not persist their payloads or identifiers.
+				bool captureBody = rawOpcode != 295 && rawOpcode != 448 && rawOpcode != 824 && rawOpcode != 561
+					&& rawOpcode != 1253 && rawOpcode != 213 && rawOpcode != 846 && rawOpcode != 869
+					&& rawOpcode != 1521 && rawOpcode != 1583 && rawOpcode != 1976;
+				Write("C->S", rawOpcode, logicalOpcode, decryptedFrame, connectionId, captureBody, true);
 			}
 		}
 
 		public static void Tx(ushort logicalOpcode, ushort rawOpcode, byte[] plaintextFrame, string connectionId)
 		{
 			WriteBurst("S->C", rawOpcode, logicalOpcode, plaintextFrame, connectionId, false);
-			if (rawOpcode == 646 || rawOpcode == 1518 || rawOpcode == 190 || rawOpcode == 1991 || rawOpcode == 1694)
+			if (rawOpcode == 646 || rawOpcode == 1518 || rawOpcode == 190 || rawOpcode == 1991 || rawOpcode == 1694 || rawOpcode == 1447)
 			{
-				// Server-time and GuildInfo ACK bodies are already part of the narrow diagnostic allowlist.
+				// Server-time and GuildInfo ACK bodies are part of the narrow diagnostic allowlist.
 				Write("S->C", rawOpcode, logicalOpcode, plaintextFrame, connectionId, true, rawOpcode != 190);
+				return;
+			}
+			if (rawOpcode == 420 || rawOpcode == 280 || rawOpcode == 1781 || rawOpcode == 1771 || rawOpcode == 883 || rawOpcode == 385)
+			{
+				// Rank and match-list ACKs can contain guild/player names; retain metadata only.
+				Write("S->C", rawOpcode, logicalOpcode, plaintextFrame, connectionId, false, true);
 				return;
 			}
 
 			// Room-inner RMI1 payloads contain opcode + their declared body only;
 			// they do not carry the outer packet sequence byte.
-			if (rawOpcode == 669 || rawOpcode == 785 || rawOpcode == 823 || rawOpcode == 395)
+			if (rawOpcode == 669 || rawOpcode == 785 || rawOpcode == 823 || rawOpcode == 395 || rawOpcode == 1469 || rawOpcode == 1165)
 			{
 				Write("S->C", rawOpcode, logicalOpcode, plaintextFrame, connectionId, false, false);
 				return;
@@ -119,14 +137,14 @@ namespace AgentServer.Network
 		}
 
 
-		private const string EventFilePath = "Logs\\Agent\\guildmatch_r187237_events.tsv";
+		private static string EventFilePath { get { return "Logs\\Agent\\guildmatch_" + ProfileSuffix + "_events.tsv"; } }
 		private const string EventHeader = "timestamp_utc\tconnection_id\tevent\traw_opcode\tbody_len\tdetail";
 
 		// Handler milestones are separate from packet frames. Details are fixed labels or numeric
 		// mode values only; never pass account data, names, identifiers, or arbitrary packet text.
 		public static void Event(string connectionId, string eventName, ushort rawOpcode, int bodyLength, string detail)
 		{
-			if (!Conf.ProtocolDebug || (rawOpcode != 1642 && rawOpcode != 1306 && rawOpcode != 1266 && rawOpcode != 1348 && rawOpcode != 1459 && rawOpcode != 1885 && rawOpcode != 1469 && rawOpcode != 295 && rawOpcode != 217 && rawOpcode != 448)
+			if (!Conf.ProtocolDebug || (rawOpcode != 1642 && rawOpcode != 1306 && rawOpcode != 1266 && rawOpcode != 1348 && rawOpcode != 1459 && rawOpcode != 1885 && rawOpcode != 1469 && rawOpcode != 295 && rawOpcode != 217 && rawOpcode != 448 && rawOpcode != 824 && rawOpcode != 561 && rawOpcode != 1378 && rawOpcode != 191 && rawOpcode != 1326 && rawOpcode != 1909 && rawOpcode != 1253 && rawOpcode != 213 && rawOpcode != 846 && rawOpcode != 869 && rawOpcode != 1521 && rawOpcode != 1583 && rawOpcode != 1976)
 				|| CaptureRedactionPolicy.IsSensitive(rawOpcode, rawOpcode))
 			{
 				return;
