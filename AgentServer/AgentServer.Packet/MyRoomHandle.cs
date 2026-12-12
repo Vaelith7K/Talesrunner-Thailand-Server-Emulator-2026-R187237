@@ -274,17 +274,13 @@ namespace AgentServer.Packet
 			Dictionary<cpk_type, cpk_type> costumeMap)
 		{
 			// R187237 requestSaveCharacterSetting serialization order, confirmed from
-			// trgame_unpacked.exe at 0x1406BD7F0:
+			// trgame_unpacked.exe at 0x1406BD7F0 and retained raw C->S frames:
 			//   1) Real transform map: LE32 count + count * [slot:u16, transKind:u16]
-			//   2) Avatar diff vector: LE32 count + count * 8-byte records
+			//   2) Costume transform map: LE32 count + count * [slot:u16, transKind:u16]
+			//   3) Avatar diff vector: LE32 count + count * 8-byte records
 			//      [flags:u16, character:u16, slot:u16, item:u16]
-			//   3) Costume transform map: LE32 count + count * [slot:u16, transKind:u16]
-			//
-			// Important: the diff vector is BETWEEN the two maps, not after both maps.
-			// The Client builds it in 0x14070E420. Its flag values are 0, 1, 0x100,
-			// and 0x101. The final byte seen in some captures is tolerated only as an
-			// optional transport/trailer byte; the Client serializer does not explicitly
-			// append another field after the Costume map.
+			// The Client builds the Diff Vector in 0x14070E420. Its record flags are
+			// 0, 1, 0x100, or 0x101. One trailing byte is present in retained frames.
 			const int diffRecordSize = 8;
 			const int optionalTrailingBytes = 1;
 
