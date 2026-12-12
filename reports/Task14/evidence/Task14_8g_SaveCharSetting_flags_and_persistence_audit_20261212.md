@@ -65,6 +65,7 @@ No GuildMatch, Shop, opcode mapping, or DB procedure code was changed by this co
 ## 5. Remaining verification boundary
 
 - The source correction and source-level acceptance test are committed.
-- The 13 retained raw frames validate the byte layout and parser geometry.
+- A read-only source audit rechecked 17 independent invariants across handler byte alignment, flag validation/gates, parser order/bounds, DB parameter binding, Stats dispatch, Costume slot 14, ACK block sizing, and the 130-byte dye pad: **17/17 passed**. This was an equivalent source inspection, not execution of the repository's Node runner.
+- The 13 retained raw frames were independently parsed against the corrected wire geometry: **13/13 passed**, with valid mode/change bytes, map counts, Diff Vector records, character/slot fields, and exactly one trailing byte.
 - No Release build has been run, per the Owner's instruction to defer build until the MyRoom repair set is complete.
 - No live Client acceptance has yet been run. In particular, confirm Real-only changes, Costume-only changes, and mode-only changes each persist without overwriting the other layer.
