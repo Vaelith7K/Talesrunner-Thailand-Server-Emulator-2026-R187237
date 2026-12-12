@@ -117,3 +117,13 @@ A source file containing R188607 comments or a README naming R188607 is not suff
 - The SaveMyInfo manager callback at Client VA `0x140384E10` receives a page key as its second argument and an already-parsed object pointer as its third argument. It reads remaining SP from object offset `0x18` and iterates node/value pairs from the vector-like range at offsets `0x00` and `0x08`.
 - That callback does not visibly read object offset `0x1C`; this is not proof that the wire parser ignores the final ACK field, because the parser may consume it separately or place it in a field unused by this callback.
 - The old server inline branch treated the request's repeated page field as the ACK's final integer. The current handler validates repeatedPage == page, then sends snapshot.LastSlot. The correct ACK final integer is still an open question; do not choose between these values without tracing the raw Client ACK parser.
+
+
+## SaveMyInfo event-wrapper disassembly — 2026-12-13
+
+- Re-opened the SHA-verified Client executable and disassembled the event-wrapper region around `0x14161BF50` and `0x14161C000`.
+- The SaveMyInfo wrapper at `0x14161BF50` calls the manager callback at `0x140384E10` with the manager/context pointer, result code, and an already-prepared data pointer. The callback call is explicit at `0x14161BF6C`.
+- The SavePage event wrapper at `0x14161C000` is a separate wrapper and dispatches via an event-handler virtual function slot after manager/singleton access. It is not itself the raw byte-stream parser.
+- A contiguous function-pointer region in `.rdata` contains pointers to these event wrappers (including SaveMyInfo, SaveTitle, and SetPageNum wrappers). This is evidence of an event callback table/vtable region, not yet proof of the network opcode dispatch table. Do not label it as the raw packet parser.
+- This pass did not locate a reliable direct xref from the event wrapper table to the raw network receive dispatcher. The wire-opcode-to-parser registration/mapping remains open.
+- No ACK serializer change, C# source change, build, or live-client test was performed.
