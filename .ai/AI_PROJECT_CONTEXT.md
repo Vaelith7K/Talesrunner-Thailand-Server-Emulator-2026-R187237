@@ -127,3 +127,33 @@ A source file containing R188607 comments or a README naming R188607 is not suff
 - A contiguous function-pointer region in `.rdata` contains pointers to these event wrappers (including SaveMyInfo, SaveTitle, and SetPageNum wrappers). This is evidence of an event callback table/vtable region, not yet proof of the network opcode dispatch table. Do not label it as the raw packet parser.
 - This pass did not locate a reliable direct xref from the event wrapper table to the raw network receive dispatcher. The wire-opcode-to-parser registration/mapping remains open.
 - No ACK serializer change, C# source change, build, or live-client test was performed.
+
+
+## Full R188607 readiness mandate — 2026-12-13
+
+- User explicitly expanded the scope: audit and complete **all systems** so the server can be opened for R188607, not only StatSystem. Proceed systematically without asking the user to restate context.
+- Treat "ready to open" as a gated outcome, not a promise: source implementation, protocol evidence, database compatibility, service-to-service routing, Release build, runtime configuration/startup, and live Client verification must be tracked separately.
+- Solution projects verified from `TR_SERVER.sln`: `LocalCommons`, `AgentServer`, `CommunityAgentServer`, `LoadBalanceServer`, `RelayServer`, `RoomServer`, and `TRServerSetup`.
+- Readiness audit must cover cross-cutting infrastructure plus gameplay domains: login/session and account lifecycle; lobby/profile/avatar/stats; inventory/storage/equipment; shop/cash/payment; missions/quests/attendance/events; guild/friends/mail/community; room creation/join/ready/start/end/rewards; game modes/maps/items; GuildMatch; relay/networking; database procedures/schema/events; config/setup/deployment/logging.
+- Do not equate a name in an opcode table, a broad RX/TX translation mapping, or a handler stub with a working feature. For every feature distinguish: mapped, dispatched, body parsed, state/persistence correct, ACK serializer verified against Client, build-verified, runtime-verified, and live-client-verified.
+- Keep the requested consolidated Release build review after a coherent set of source corrections. Current environment has GitHub repository access but no demonstrated local Windows/MSBuild runtime in this turn; do not claim a build from source inspection alone.
+
+## StatSystem first-pass routing gap discovered — 2026-12-13
+
+- Rechecked branch head: `work/r187237-room-inner-opcode-compat` is identical to commit `4653e1c2f9f560f530bab810944c59743e66ed70` at this pass.
+- Actual dispatch remains `ClientConnection -> PackedAckMap.TrySendEmptyAck -> LobbyUnhandledHandle`.
+- SavePage is delegated from PackedAckMap to `StatSystemHandle.HandleSavePage`, so its repeated-page parser is on the live source path.
+- **Important unresolved inconsistency:** SetPageNum and SaveTitle are still consumed by inline branches in `PackedAckMap.TrySendEmptyAck`; their corresponding `LobbyUnhandledHandle -> StatSystemHandle` branches are shadowed. Thus the stricter dedicated parsers are not currently the live path for those two operations.
+- The active inline SetPageNum branch defaults/clamps an invalid page into the range before calling `StatSystemSp.SetActivePage`, then sends SetPageNum ACK, Character Attribute ACK, Avatar ACK, and an asynchronous profile refresh. The dedicated handler instead rejects invalid page/payload lengths and only sends the SetPageNum ACK. Any consolidation must preserve verified refresh side effects while deciding correct invalid-page semantics from Client evidence.
+- The active inline SaveTitle branch parses page + u16 Big5 title, updates the in-memory title, invokes `usp_StatSystem_SetPageTitle`, catches/logs SQL exceptions, and still sends a success ACK. It permits legacy page 0 title rows. The dedicated handler calls transactional `StatSystemSp.SaveTitle` and emits a failure ACK on exceptions. This is a concrete persistence/ACK consistency risk, but do not switch paths until page-0 compatibility and ACK body semantics are checked.
+- The StatSystem ACK classes currently include a MyInfo body labelled R186632, and SavePage ACK's final integer is still unverified against the R188607 raw Client receive parser. Do not call StatSystem client-ready yet.
+- No source code was changed during this first expanded-scope audit pass.
+
+## Current audit priority
+
+1. Finish StatSystem end-to-end (all four request paths, ACK receive parser evidence, SQL invariants, active bonuses applied to character stats, and side effects).
+2. Build a domain-by-domain coverage matrix from all seven solution projects and opcode manifests; identify active handlers vs stubs/ignored packets.
+3. Audit login/session and lobby/account/avatar/inventory/shop systems before deeper room modes, because these are startup and shared-state dependencies.
+4. Audit RoomServer inner protocol and Agent<->Room packed-envelope routing, then GuildMatch and individual game modes/rewards.
+5. Audit CommunityAgentServer, LoadBalanceServer, RelayServer, database routines/events, and TRServerSetup/runtime bundle.
+6. Add focused automated checks and fix high-confidence defects; only then run one consolidated Release build and staged live Client tests.
