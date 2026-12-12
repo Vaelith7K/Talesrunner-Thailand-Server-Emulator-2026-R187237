@@ -79,10 +79,13 @@ check('change-flags-drive-persistence', handler.includes('bool bChangeRealAvatar
   'Client Real, Costume and mode change flags control the matching persistence paths');
 check('change-flags-validated', handler.includes('costumeMode > 1 || realChanged > 1 || costumeChanged > 1 || modeChanged > 1'),
   'mode and change bytes must be canonical 0/1 values');
-check('change-flags-gate-stored-procedures', persistence.includes('if (bChangeRealAvatar && flag)')
-  && persistence.includes('if (bChangeCostumeAvatar && flag)')
-  && persistence.includes('if (bChangeAvatarMode && flag)'),
-  'Real, Costume and mode flags independently gate their corresponding stored-procedure writes');
+check('change-flags-gate-stored-procedures', persistence.includes('if (bChangeRealAvatar)')
+  && persistence.includes('if (bChangeCostumeAvatar)')
+  && persistence.includes('if (bChangeAvatarMode)')
+  && persistence.includes('new MySqlCommand("usp_myRoomSetCharacterSetting", connection, transaction)')
+  && persistence.includes('new MySqlCommand("usp_myRoomSetCostumeCharacterSetting", connection, transaction)')
+  && persistence.includes('new MySqlCommand("usp_myRoomSetCostumeModeSetting", connection, transaction)'),
+  'Client change flags independently gate all three procedures inside one shared transaction');
 
 check('memory-merge-uses-change-flags', handler.includes('MergeWireKeepMaxIntoAccount(currentAccount, advancedAvatarInfo2, bChangeRealAvatar, bChangeCostumeAvatar);')
   && memoryMerge.includes('bool applyReal, bool applyCostume'),
@@ -94,8 +97,9 @@ check('unchanged-costume-half-not-overlaid', memoryMerge.includes('if (applyCost
   && memoryMerge.includes('OverlayUnlessMaxValue(ref cos, wire.m_costumeAvatarInfo);'),
   'an unchanged Costume wire half cannot overwrite the in-memory Costume state');
 check('costume-mode-effective-value-retained', memoryMerge.includes('mem.m_bIsUseCostume = wire.m_bIsUseCostume;')
-  && handler.includes('advancedAvatarInfo2.m_bIsUseCostume = currentAccount.advancedAvatarInfo.m_bIsUseCostume;'),
-  'mode overlay uses the value after the defensive DB fallback has either succeeded or reverted it');
+  && handler.includes('bool persistAvatarMode = bChangeAvatarMode')
+  && handler.includes('|| currentAccount.advancedAvatarInfo.m_bIsUseCostume != advancedAvatarInfo2.m_bIsUseCostume;'),
+  'mode flag plus defensive memory mismatch are persisted together before the Account memory merge');
 
 check('parser-present', parser.length > 0, 'tail parser exists');
 check('transform-map-parser-present', transform.length > 0, 'bounded transform-map parser exists');
@@ -146,26 +150,31 @@ check('stats-preserved', source.includes('Handle_CharacterStatReset(')
   && source.includes('Handle_CharacterStatConfirm('),
   'MyRoom Stats reset and confirm handlers remain present');
 
+const avatarParams = methodBody(source, 'private static void AddMyRoomAvatarParameters(');
+const avatarParam = methodBody(source, 'private static void AddMyRoomAvatarParameter(');
 check('real-transform-parameter-binding',
-  persistence.includes('AddParamInt("transExpansion", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_expansion)')
-  && persistence.includes('AddParamInt("transAcWrist", m_transAdvancedAvatarInfo.m_realAvatarInfo.m_acWrist)'),
-  'Real Avatar Expansion and Wrist are passed to their matching stored-procedure parameters');
+  persistence.includes('AddMyRoomAvatarParameters(cmd, "trans", m_transAdvancedAvatarInfo.m_realAvatarInfo)')
+  && avatarParams.includes('"expansion"') && avatarParams.includes('"acWrist"'),
+  'Real Avatar transformed fields use the shared exact-name parameter binder');
 check('costume-transform-parameter-binding',
-  persistence.includes('AddParamInt("transExpansion", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_expansion)')
-  && persistence.includes('AddParamInt("transAcWrist", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_acWrist)'),
-  'Costume Expansion and Wrist are passed to their matching stored-procedure parameters');
+  persistence.includes('AddMyRoomAvatarParameters(cmd, "trans", m_transAdvancedAvatarInfo.m_costumeAvatarInfo)')
+  && avatarParams.includes('"expansion"') && avatarParams.includes('"acWrist"'),
+  'Costume transformed fields use the same binder independently');
+check('transactional-table-guards',
+  persistence.includes('MyRoomTableUsesInnoDb(connection, "tblAvatarCharacterSetting")')
+  && persistence.includes('MyRoomTableUsesInnoDb(connection, "UserCostumeCharacterSetting")')
+  && persistence.includes('MyRoomTableUsesInnoDb(connection, "UserCostumeModeSetting")'),
+  'every changed DB layer is checked for InnoDB before the transaction begins');
 
-const modeWrite = handler.indexOf('if (!MyRoomSetCharacterSetting(currentAccount.UserNum, advancedAvatarInfo, advancedAvatarInfo2,');
-check('costume-mode-persistence-result-checked', modeWrite >= 0
-  && handler.includes('bChangeRealAvatar: false, bChangeCostumeAvatar: false, bChangeAvatarMode: true)')
-  && handler.includes('if (!bChangeAvatarMode')
-  && handler.includes('advancedAvatarInfo2.m_bIsUseCostume = currentAccount.advancedAvatarInfo.m_bIsUseCostume;'),
-  'a flagged mode write uses the main persistence call; an unflagged value mismatch gets a checked fallback');
-check('legacy-costume-mode-duplicate-fallback',
-  persistence.includes('IndexOf("Duplicate", StringComparison.OrdinalIgnoreCase)')
-  && persistence.includes('return true;')
-  && persistence.includes('usp_myRoomSetCostumeModeSetting Error: {0}'),
-  'legacy DB fallback: a duplicate from the Costume Mode procedure is tolerated; the live DB now uses atomic upsert');
+check('costume-mode-persistence-atomic',
+  handler.includes('bool persistAvatarMode = bChangeAvatarMode')
+    && handler.includes('MyRoomSetCharacterSetting(currentAccount.UserNum, advancedAvatarInfo, advancedAvatarInfo2,')
+    && !handler.includes('bChangeAvatarMode: true'),
+  'defensive mode mismatch is folded into the same SaveCharSetting transaction, not a second write');
+check('costume-mode-upsert-call',
+  persistence.includes('new MySqlCommand("usp_myRoomSetCostumeModeSetting", connection, transaction)')
+    && persistence.includes('cmd.Parameters.Add("costumeMode", MySqlDbType.Byte)'),
+  'the Owner-updated upsert procedure is called inside the shared transaction');
 check('costume-reload-includes-tail',
   costumeLoader.includes('IFNULL(fdPart,0) AS fdPart')
   && costumeLoader.includes('cos.SetWear(14, (ushort)r.GetInt32(14))'),
