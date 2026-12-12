@@ -40,6 +40,8 @@ This increment closes the persistence/readback gap for the 7 Game Accessory valu
    - Adds 8 Real and 8 Costume columns to preset storage.
    - Replaces the six affected MyRoom stored procedures together so save, read, preset, and default-character paths agree.
    - Uses explicit column lists for the two legacy insert paths so the additional table columns do not break positional inserts.
+- Matches both Real and Costume stored-procedure argument order to the exact C# parameter binder sequence, including the generated `transEfHeadBack` name.
+- Preserves the SQL_MODE recorded in the owner's live routine definitions when recreating the procedures.
    - Keeps `fdPart` as the legacy `acTail` field. It does not substitute Real `fdACTail` or preset `fdTail` / `fdCosTail`.
 
 6. Acceptance source checks
