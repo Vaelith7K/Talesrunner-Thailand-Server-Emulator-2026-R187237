@@ -120,7 +120,7 @@ namespace AgentServer.Packet
 				Dictionary<cpk_type, cpk_type> dictionary2 = new Dictionary<cpk_type, cpk_type>();
 				if (!ReadCharSettingPartPairs(reader, advancedAvatarInfo2.m_realAvatarInfo, advancedAvatarInfo2.m_costumeAvatarInfo, dictionary, dictionary2))
 				{
-					Log.Warning("SaveCharSetting rejected malformed R187237 transform/change tail user={0} bytesLeft={1}",
+					Log.Warning("SaveCharSetting rejected malformed selected-profile transform/change tail user={0} bytesLeft={1}",
 						currentAccount.UserID, reader.Remaining);
 					Client.SendAsync(new MyroomSetCharSettingFail(last));
 					return;
@@ -275,13 +275,14 @@ namespace AgentServer.Packet
 			Dictionary<cpk_type, cpk_type> realMap,
 			Dictionary<cpk_type, cpk_type> costumeMap)
 		{
-			// R187237 requestSaveCharacterSetting serialization order, confirmed from
-			// trgame_unpacked.exe at 0x1406BD7F0 and retained raw C->S frames:
+			// R187237 and R188607 requestSaveCharacterSetting serializers confirm this order:
+			// R187237 body VA 0x1406BD7F0; R188607 body VA 0x140735915.
 			//   1) Real transform map: LE32 count + count * [slot:u16, transKind:u16]
 			//   2) Costume transform map: LE32 count + count * [slot:u16, transKind:u16]
 			//   3) Avatar diff vector: LE32 count + count * 8-byte records
 			//      [flags:u16, character:u16, slot:u16, item:u16]
-			// The Client builds the Diff Vector in 0x14070E420. Its record flags are
+			// R187237 builds the Diff Vector in 0x14070E420; R188607 emits it inline around
+			// 0x140735D70. Its record flags are
 			// 0, 1, 0x100, or 0x101. One trailing byte is present in retained frames.
 			const int diffRecordSize = 8;
 			const int optionalTrailingBytes = 1;
@@ -1677,7 +1678,7 @@ namespace AgentServer.Packet
 		public static void Handle_CharacterStatReset(ClientConnection Client, PacketReader reader, byte last)
 		{
 			Account currentAccount = Client.CurrentAccount;
-			// R187237 Client serializer 0x1406BEA30: character(u16) + resetType(u32).
+			// R187237 serializer 0x1406BEA30; R188607 body VA 0x1407366D0: character(u16) + resetType(u32).
 			int payloadBytes = reader.Remaining;
 			short character = reader.ReadLEInt16();
 			int num = reader.ReadLEInt32();
@@ -1740,8 +1741,9 @@ namespace AgentServer.Packet
 		public static void Handle_CharacterStatConfirm(ClientConnection Client, PacketReader reader, byte last)
 		{
 			Account currentAccount = Client.CurrentAccount;
-			// R187237 Client serializer 0x1406BEC70: character(u16), firstValue(u32),
-			// selectedStatNum(u32); firstValue==2 appends a count and stat-node records.
+			// R187237 serializer: 0x1406BEC70. R188607 serializer body: 0x140736900.
+			// Both write Character(u16), firstValue(u32), selectedStatNum(u32); when
+			// firstValue==2 they append count(u32) + count * [AttrType(u16), AttrValue(f32)].
 			int payloadBytes = reader.Remaining;
 			short character = reader.ReadLEInt16();
 			int first = reader.ReadLEInt32();
@@ -1751,11 +1753,42 @@ namespace AgentServer.Packet
 			{
 				statNum = reader.ReadLEInt32();
 			}
+
+			int clientNodeCount = 0;
+			if (first == 2)
+			{
+				if (!hasSelectedStatNum || reader.Remaining < 4)
+				{
+					Log.Warning("MyRoomStatus Confirm rejected: missing stat-node count userNum={0} bytesLeft={1}", currentAccount.UserNum, reader.Remaining);
+					Client.SendAsync(new Myroom_CharacterStatConfirmFail(last));
+					return;
+				}
+				clientNodeCount = reader.ReadLEInt32();
+				if (clientNodeCount < 0 || (long)clientNodeCount * 6 > reader.Remaining)
+				{
+					Log.Warning("MyRoomStatus Confirm rejected: malformed stat-node tail userNum={0} count={1} bytesLeft={2}", currentAccount.UserNum, clientNodeCount, reader.Remaining);
+					Client.SendAsync(new Myroom_CharacterStatConfirmFail(last));
+					return;
+				}
+				// Consume the Client's node snapshot (u16 type + f32 value per record).
+				// Its persistence semantics are not proven; SQL remains authoritative for the ACK.
+				for (int i = 0; i < clientNodeCount; i++)
+				{
+					_ = reader.ReadLEUInt16();
+					_ = reader.ReadLEInt32();
+				}
+			}
+
+			if (reader.Remaining > 0)
+			{
+				Log.Warning("MyRoomStatus Confirm has trailing bytes userNum={0} firstValue={1} nodeCount={2} bytesLeft={3}",
+					currentAccount.UserNum, first, clientNodeCount, reader.Remaining);
+			}
 			if (Conf.ProtocolDebug)
 			{
-				Log.Warning("MyRoomStatus RX action=confirm userNum={0} character={1} firstValue={2} selectedStatNum={3} layout={4} payloadBytes={5} trailingBytes={6}",
+				Log.Warning("MyRoomStatus RX action=confirm userNum={0} character={1} firstValue={2} selectedStatNum={3} layout={4} clientNodeCount={5} payloadBytes={6} trailingBytes={7}",
 					currentAccount.UserNum, character, first, statNum,
-					hasSelectedStatNum ? "two-int" : "legacy-one-int", payloadBytes, reader.Remaining);
+					hasSelectedStatNum ? "two-int" : "legacy-one-int", clientNodeCount, payloadBytes, reader.Remaining);
 			}
 			UserCharacterStatConfirm(currentAccount, character, statNum, last);
 		}
