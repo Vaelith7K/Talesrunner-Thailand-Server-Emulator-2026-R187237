@@ -1801,6 +1801,7 @@ namespace AgentServer.Packet
 						cmd.CommandType = CommandType.StoredProcedure;
 						cmd.Parameters.Add("usernum", MySqlDbType.Int32).Value = UserNum;
 						cmd.Parameters.Add("pcharacter", MySqlDbType.Int32).Value = (int)m_originAdvancedAvatarInfo.m_realAvatarInfo.m_character;
+						cmd.Parameters.Add("transCharacter", MySqlDbType.Int32).Value = (int)m_transAdvancedAvatarInfo.m_realAvatarInfo.m_character;
 						AddMyRoomAvatarParameters(cmd, string.Empty, m_originAdvancedAvatarInfo.m_realAvatarInfo);
 						AddMyRoomAvatarParameters(cmd, "trans", m_transAdvancedAvatarInfo.m_realAvatarInfo);
 						cmd.ExecuteNonQuery();
@@ -1827,6 +1828,7 @@ namespace AgentServer.Packet
 						cmd.CommandType = CommandType.StoredProcedure;
 						cmd.Parameters.Add("usernum", MySqlDbType.Int32).Value = UserNum;
 						cmd.Parameters.Add("pcharacter", MySqlDbType.Int32).Value = (int)m_originAdvancedAvatarInfo.m_costumeAvatarInfo.m_character;
+						cmd.Parameters.Add("transCharacter", MySqlDbType.Int32).Value = (int)m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_character;
 						AddMyRoomAvatarParameters(cmd, string.Empty, m_originAdvancedAvatarInfo.m_costumeAvatarInfo);
 						AddMyRoomAvatarParameters(cmd, "trans", m_transAdvancedAvatarInfo.m_costumeAvatarInfo);
 						cmd.ExecuteNonQuery();
@@ -1889,20 +1891,28 @@ namespace AgentServer.Packet
 
 		private static void AddMyRoomAvatarParameters(MySqlCommand cmd, string prefix, AvatarInfo info)
 		{
-			cmd.Parameters.Add(prefix + "Head", MySqlDbType.Int32).Value = (int)info.m_head;
-			cmd.Parameters.Add(prefix + "TopBody", MySqlDbType.Int32).Value = (int)info.m_topBody;
-			cmd.Parameters.Add(prefix + "DownBody", MySqlDbType.Int32).Value = (int)info.m_downBody;
-			cmd.Parameters.Add(prefix + "Foot", MySqlDbType.Int32).Value = (int)info.m_foot;
-			cmd.Parameters.Add(prefix + "AcHead", MySqlDbType.Int32).Value = (int)info.m_acHead;
-			cmd.Parameters.Add(prefix + "AcFace", MySqlDbType.Int32).Value = (int)info.m_acFace;
-			cmd.Parameters.Add(prefix + "AcHand", MySqlDbType.Int32).Value = (int)info.m_acHand;
-			cmd.Parameters.Add(prefix + "AcBack", MySqlDbType.Int32).Value = (int)info.m_acBack;
-			cmd.Parameters.Add(prefix + "AcNeck", MySqlDbType.Int32).Value = (int)info.m_acNeck;
-			cmd.Parameters.Add(prefix + "Pet", MySqlDbType.Int32).Value = (int)info.m_pet;
-			cmd.Parameters.Add(prefix + "Expansion", MySqlDbType.Int32).Value = (int)info.m_expansion;
-			cmd.Parameters.Add(prefix + "AcWrist", MySqlDbType.Int32).Value = (int)info.m_acWrist;
-			cmd.Parameters.Add(prefix + "AcBooster", MySqlDbType.Int32).Value = (int)info.m_acBooster;
-			cmd.Parameters.Add(prefix + "AcTail", MySqlDbType.Int32).Value = (int)info.m_accTail;
+			AddMyRoomAvatarParameter(cmd, prefix, "head", info.m_head);
+			AddMyRoomAvatarParameter(cmd, prefix, "topbody", info.m_topBody);
+			AddMyRoomAvatarParameter(cmd, prefix, "downbody", info.m_downBody);
+			AddMyRoomAvatarParameter(cmd, prefix, "foot", info.m_foot);
+			AddMyRoomAvatarParameter(cmd, prefix, "acHead", info.m_acHead);
+			AddMyRoomAvatarParameter(cmd, prefix, "acFace", info.m_acFace);
+			AddMyRoomAvatarParameter(cmd, prefix, "acHand", info.m_acHand);
+			AddMyRoomAvatarParameter(cmd, prefix, "acBack", info.m_acBack);
+			AddMyRoomAvatarParameter(cmd, prefix, "acNeck", info.m_acNeck);
+			AddMyRoomAvatarParameter(cmd, prefix, "pet", info.m_pet);
+			AddMyRoomAvatarParameter(cmd, prefix, "expansion", info.m_expansion);
+			AddMyRoomAvatarParameter(cmd, prefix, "acWrist", info.m_acWrist);
+			AddMyRoomAvatarParameter(cmd, prefix, "acBooster", info.m_acBooster);
+			AddMyRoomAvatarParameter(cmd, prefix, "acTail", info.m_accTail);
+		}
+
+		private static void AddMyRoomAvatarParameter(MySqlCommand cmd, string prefix, string name, ushort value)
+		{
+			string parameterName = string.IsNullOrEmpty(prefix)
+				? name
+				: prefix + char.ToUpperInvariant(name[0]) + name.Substring(1);
+			cmd.Parameters.Add(parameterName, MySqlDbType.Int32).Value = (int)value;
 		}
 
 		private static bool CharacterSettingExists(int userNum, int character)
