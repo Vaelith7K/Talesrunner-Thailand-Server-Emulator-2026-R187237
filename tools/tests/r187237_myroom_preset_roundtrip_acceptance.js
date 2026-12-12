@@ -1,0 +1,72 @@
+#!/usr/bin/env node
+'use strict';
+
+// Source-level contract checks for MyRoom preset save/read/ACK round-trip.
+// This is not a C# build, DB procedure execution, or live Client acceptance.
+const fs = require('fs');
+const path = require('path');
+const root = path.resolve(__dirname, '..', '..');
+const handle = fs.readFileSync(path.join(root, 'AgentServer/AgentServer.Packet/MyRoomHandle.cs'), 'utf8');
+const getAck = fs.readFileSync(path.join(root, 'AgentServer/AgentServer.Packet.Send/Myroom_GetSlotInfoOK.cs'), 'utf8');
+const setAck = fs.readFileSync(path.join(root, 'AgentServer/AgentServer.Packet.Send/Myroom_SetSlotItemSettingOK.cs'), 'utf8');
+const slotInfo = fs.readFileSync(path.join(root, 'AgentServer/TRCommon/MyRoomSlotInfo.cs'), 'utf8');
+
+let passed = 0, failed = 0;
+function check(name, ok, detail) {
+  if (ok) { passed++; process.stdout.write('PASS ' + name + ' ' + detail + '\n'); }
+  else { failed++; process.stderr.write('FAIL ' + name + ' ' + detail + '\n'); }
+}
+
+function hasAvatarHalf(text) {
+  return text.includes('for (int i = 0; i < 15; i++)')
+    && text.includes('for (int i = 0; i < 7; i++)')
+    && text.includes('GetEF()')
+    && text.includes('Fill(Conf.AvatarDyePadBytes)');
+}
+
+check('preset-model-has-both-halves-and-mode',
+  slotInfo.includes('AvatarInfo m_AvatarInfo;')
+    && slotInfo.includes('AvatarInfo m_CostumeAvatarInfo;')
+    && slotInfo.includes('bool m_bIsUseCostume;'),
+  'slot model stores Real, Costume and mode independently');
+check('request-dual-half-detection',
+  handle.includes('bool dualHalf = bodyLen >= halfSize * 2 + 6;')
+    && handle.includes('AvatarInfo wireReal = ReadAvatarHalf(reader);')
+    && handle.includes('wireCostume = ReadAvatarHalf(reader);'),
+  'request parser supports one or two avatar halves');
+check('request-half-layout',
+  handle.includes('for (int i = 0; i < 15; i++)')
+    && handle.includes('for (int i = 0; i < 7; i++)')
+    && handle.includes('avatarInfo.SetEF(reader.ReadLEUInt16());')
+    && handle.includes('reader.Offset += dyeSkip;'),
+  'each half reads 15 wear, 7 accessories, EF and configured dye pad');
+check('keep-marker-merge-only',
+  handle.includes('if (incoming.GetWear(b) == ushort.MaxValue)')
+    && handle.includes('incoming.SetWear(b, stored.GetWear(b));'),
+  'preset merge resolves 65535 from saved state while preserving explicit zero');
+check('save-writes-costume-and-mode',
+  handle.includes('fdCosCharacter=@cc')
+    && handle.includes('fdCostumeMode=@cm')
+    && handle.includes('cosCmd.ExecuteNonQuery();'),
+  'preset persistence includes Costume half and mode');
+check('get-slot-maps-both-db-halves',
+  handle.includes('getResultAvatarInfo(ref item.m_AvatarInfo);')
+    && handle.includes('getResultAvatarInfo(ref item.m_CostumeAvatarInfo, bCostume: true);')
+    && handle.includes('item.m_bIsUseCostume = mySqlCommandHelper.GetInt("costumeMode") != 0;'),
+  'slot reader maps Real, Costume and mode aliases');
+check('get-ack-emits-both-halves',
+  getAck.includes('WriteAvatarHalf(item.m_AvatarInfo);')
+    && getAck.includes('WriteAvatarHalf(item.m_CostumeAvatarInfo);')
+    && getAck.includes('item.m_bIsUseCostume ? 1 : 0'),
+  'GetSlotInfo ACK returns both halves and mode');
+check('set-ack-emits-both-halves',
+  setAck.includes('WriteAvatarHalf(realAvatar);')
+    && setAck.includes('WriteAvatarHalf(costumeAvatar);')
+    && setAck.includes('useCostume ? 1 : 0'),
+  'SetSlot ACK returns both halves and mode');
+check('ack-half-layouts-match',
+  hasAvatarHalf(getAck) && hasAvatarHalf(setAck),
+  'both ACK serializers emit the same 0xB0 avatar-half structure');
+
+process.stdout.write('RESULT ' + (failed ? 'FAIL' : 'PASS') + ' ' + passed + '/9 checks\n');
+process.exitCode = failed ? 1 : 0;
