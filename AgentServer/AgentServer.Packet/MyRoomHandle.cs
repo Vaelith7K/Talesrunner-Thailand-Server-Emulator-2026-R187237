@@ -1972,9 +1972,12 @@ namespace AgentServer.Packet
 					{
 						ins.ExecuteNonQuery();
 					}
-					catch
+					catch (Exception exEnsure)
 					{
-						// Column set may differ; SP update still attempted below.
+						// Keep the legacy fallback (the slot row may already exist or the
+						// deployed schema may differ), but never hide why the pre-insert failed.
+						Log.Warning("MyRoom slot row pre-insert failed user={0} slot={1}: {2}",
+							UserNum, slotNum, exEnsure.Message);
 					}
 				}
 				using MySqlCommandHelper mySqlCommandHelper = new MySqlCommandHelper("usp_myRoomSetSlotItemSetting");
