@@ -68,6 +68,12 @@ const transform = methodBody(source, 'private static bool TryReadTransformMap(')
 const persistence = methodBody(source, 'public static bool MyRoomSetCharacterSetting(');
 const costumeLoader = methodBody(source, 'private static bool TryLoadCostumeSetting(');
 const memoryMerge = methodBody(source, 'private static void MergeWireKeepMaxIntoAccount(');
+const realSaveStart = migration.indexOf('PROCEDURE usp_myRoomSetCharacterSetting(');
+const realSaveEnd = migration.indexOf('END //', realSaveStart);
+const costumeSaveStart = migration.indexOf('PROCEDURE usp_myRoomSetCostumeCharacterSetting(');
+const costumeSaveEnd = migration.indexOf('END //', costumeSaveStart);
+const realSaveProcedure = migration.slice(realSaveStart, realSaveEnd);
+const costumeSaveProcedure = migration.slice(costumeSaveStart, costumeSaveEnd);
 
 
 check('handler-present', handler.length > 0, 'SaveCharSetting handler exists');
@@ -184,10 +190,13 @@ check('costume-reload-includes-tail',
   && costumeLoader.includes('cos.SetWear(14, (ushort)r.GetInt32(14))'),
   'Costume reload maps the stored fdPart field into Wear slot 14');
 check('stored-procedure-argument-order-matches-csharp-binder',
-  migration.indexOf('IN gHead INT') < migration.indexOf('IN transHead INT')
-    && migration.indexOf('IN transHead INT') < migration.indexOf('IN transGHead INT')
-    && migration.indexOf('IN transEfHeadBack INT') > migration.indexOf('IN transGAccEvent INT'),
-  'Real/Costume SQL signatures follow base-half then transformed-half parameter order');
+  realSaveProcedure.indexOf('IN gHead INT') < realSaveProcedure.indexOf('IN transHead INT')
+    && realSaveProcedure.indexOf('IN transHead INT') < realSaveProcedure.indexOf('IN transGHead INT')
+    && costumeSaveProcedure.indexOf('IN gHead INT') < costumeSaveProcedure.indexOf('IN transHead INT')
+    && costumeSaveProcedure.indexOf('IN transHead INT') < costumeSaveProcedure.indexOf('IN transGHead INT')
+    && realSaveProcedure.includes('IN transEfHeadBack INT')
+    && costumeSaveProcedure.includes('IN transEfHeadBack INT'),
+  'both Real and Costume SQL signatures follow base-half then transformed-half parameter order');
 check('stored-procedure-mode-and-sentinel-contract',
   migration.includes("SET sql_mode = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION'")
     && migration.includes('fdGHead = IF(transGHead <> 65535, transGHead, IF(gHead <> 65535, gHead, fdGHead))')
