@@ -109,3 +109,21 @@ A narrow C# compatibility fix is committed:
 This is a defensive caller-side workaround, not a replacement for a database-level upsert. The exact table key definition has not yet been supplied, so the live procedure should not be rewritten blindly. Obtain `SHOW CREATE TABLE UserCostumeModeSetting;` before preparing a lossless DB correction. Preferred DB design, if the table has a unique key on `fdUserNum`, is a single `INSERT ... ON DUPLICATE KEY UPDATE fdCostumeMode = VALUES(fdCostumeMode)` operation.
 
 No database mutation or Release build was performed by this workflow.
+
+
+### 5. Costume Mode table key confirmed
+
+The Owner supplied the live `SHOW CREATE TABLE UserCostumeModeSetting` output on 2026-12-12:
+- `fdUserNum INT NOT NULL` is the PRIMARY KEY.
+- `fdCostumeMode TINYINT(1) NOT NULL DEFAULT 0`.
+- InnoDB, utf8mb4 / utf8mb4_general_ci.
+
+This confirms the duplicate-key path described above: the row is unique per user. The database-level correction can safely use the primary key:
+```sql
+INSERT INTO UserCostumeModeSetting (fdUserNum, fdCostumeMode)
+VALUES (usernum, costumeMode)
+ON DUPLICATE KEY UPDATE fdCostumeMode = VALUES(fdCostumeMode);
+```
+This atomically inserts a missing user row or updates the existing row, including no-op same-value requests, without using `ROW_COUNT()` to infer row existence. It preserves the one-row-per-user schema and does not touch Costume Avatar equipment data.
+
+No DB change has been made by the repository workflow. The previously committed C# duplicate-key handling remains defensive until the procedure is updated in the live database.
