@@ -122,6 +122,12 @@ check('costume-transform-parameter-binding',
   persistence.includes('AddParamInt("transExpansion", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_expansion)')
   && persistence.includes('AddParamInt("transAcWrist", m_transAdvancedAvatarInfo.m_costumeAvatarInfo.m_acWrist)'),
   'Costume Expansion and Wrist are passed to their matching stored-procedure parameters');
+
+const modeWrite = handler.indexOf('if (!MyRoomSetCharacterSetting(currentAccount.UserNum, advancedAvatarInfo, advancedAvatarInfo2,');
+check('costume-mode-persistence-result-checked', modeWrite >= 0
+  && handler.includes('bChangeRealAvatar: false, bChangeCostumeAvatar: false, bChangeAvatarMode: true)')
+  && handler.includes('advancedAvatarInfo2.m_bIsUseCostume = currentAccount.advancedAvatarInfo.m_bIsUseCostume;'),
+  'a failed separate Costume Mode write retains the previous persisted mode in account memory');
 check('costume-reload-includes-tail',
   costumeLoader.includes('IFNULL(fdPart,0) AS fdPart')
   && costumeLoader.includes('cos.SetWear(14, (ushort)r.GetInt32(14))'),
