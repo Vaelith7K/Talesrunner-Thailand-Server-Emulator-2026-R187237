@@ -58,7 +58,10 @@ namespace CommunityAgentServer
 				Log.Error("settings.ini doesn't exist!");
 				return;
 			}
-			Boot();
+			if (!Boot())
+			{
+				return;
+			}
 			using ActorSystem actorSystem = ActorSystem.Create("CommunityAgent", "akka { loglevel=INFO,  loggers=[\"Akka.Logger.Serilog.SerilogLogger, Akka.Logger.Serilog\"]}");
 			actorSystem.ActorOf(Props.Create(() => new CommunityAgent(new IPEndPoint(IPAddress.Parse(Conf.ServerIP), Conf.CommunityAgentServerPort))), "Client");
 			Log.Information("CommunityAgentServer is listening on {0}:{1}", Conf.ServerIP, Conf.CommunityAgentServerPort);
