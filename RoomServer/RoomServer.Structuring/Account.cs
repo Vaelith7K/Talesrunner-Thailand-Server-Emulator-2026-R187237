@@ -244,9 +244,9 @@ namespace RoomServer.Structuring
 				return packet;
 			}
 			ushort logicalOpcode = BitConverter.ToUInt16(packet, 0);
-			if (!global::RoomServer.Structuring.Opcode.R187237RoomOpcodeTranslator.TryTranslateTx(logicalOpcode, out ushort wireOpcode))
+			if (!global::RoomServer.Structuring.Opcode.RoomOpcodeTranslator.TryTranslateTx(logicalOpcode, out ushort wireOpcode))
 			{
-				Serilog.Log.Warning("Unmapped legacy room TX opcode passed through logical={0} user={1} session={2}", logicalOpcode, UserNum, Session);
+				Serilog.Log.Warning("Unmapped legacy room TX opcode passed through profile={0} logical={1} user={2} session={3}", global::RoomServer.Conf.ClientProfileId, logicalOpcode, UserNum, Session);
 				return packet;
 			}
 			byte[] translated = new byte[packet.Length];
@@ -294,8 +294,8 @@ namespace RoomServer.Structuring
 					? BitConverter.ToUInt16(bytes, 4)
 					: logicalOpcode;
 				Serilog.Log.Information(
-					"R187237 GuildMatch ROOM_TX_QUEUED user={0} session={1} room={2} roomKind=79 packetKind={3} logicalOpcode={4} outputOpcode={5} bytes={6}",
-					UserNum, Session, CurrentRoomId, packet.IsRoomOpcodePacket ? "inner" : "outer",
+					"GuildMatch ROOM_TX_QUEUED profile={0} user={1} session={2} room={3} roomKind=79 packetKind={4} logicalOpcode={5} outputOpcode={6} bytes={7}",
+					global::RoomServer.Conf.ClientProfileId, UserNum, Session, CurrentRoomId, packet.IsRoomOpcodePacket ? "inner" : "outer",
 					logicalOpcode, outputOpcode, bytes.Length);
 			}
 			AgentConnect.Tell(bytes);

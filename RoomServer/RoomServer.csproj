@@ -498,6 +498,8 @@
     <Compile Include="RoomServer.Structuring.Opcode\Opcodes.cs" />
     <Compile Include="RoomServer.Structuring.Opcode\RoomOpcodes.cs" />
     <Compile Include="RoomServer.Structuring.Opcode\R187237RoomOpcodeTranslator.cs" />
+    <Compile Include="RoomServer.Structuring.Opcode\R188607RoomOpcodeTranslator.cs" />
+    <Compile Include="RoomServer.Structuring.Opcode\RoomOpcodeTranslator.cs" />
     <Compile Include="RoomServer.Structuring.Room\ObjectBoss.cs" />
     <Compile Include="RoomServer.Structuring.Room\RoomKindInfo.cs" />
     <Compile Include="RoomServer.Structuring.Room\RoomKind_UserMinMax.cs" />

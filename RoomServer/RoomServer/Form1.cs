@@ -362,6 +362,16 @@ namespace RoomServer
 				titleLabel.Text = "TR Server : RoomServer";
 				IniData iniData = new FileIniDataParser().ReadFile("settings.ini");
 				Conf.ServerIP = iniData["Server"]["AgentServerIP"].Replace(" ", "");
+				if (iniData["Server"].ContainsKey("ClientProfileId") && !string.IsNullOrWhiteSpace(iniData["Server"]["ClientProfileId"]))
+				{
+					Conf.ClientProfileId = iniData["Server"]["ClientProfileId"].Replace(" ", "");
+				}
+				if (!string.Equals(Conf.ClientProfileId, "R187237", StringComparison.OrdinalIgnoreCase)
+					&& !string.Equals(Conf.ClientProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+				{
+					throw new InvalidOperationException("Unsupported ClientProfileId: " + Conf.ClientProfileId);
+				}
+				Log.Information("ClientProfileId={0}", Conf.ClientProfileId);
 				Conf.AgentPort = Convert.ToUInt16(iniData["Server"]["AgentServerTCPPort"].Replace(" ", ""));
 				Conf.AgentPort2 = Convert.ToUInt16(iniData["Server"]["AgentServerTCPPort2"].Replace(" ", ""));
 				Conf.RelayPort = Convert.ToUInt16(iniData["Server"]["RelayServerPort"].Replace(" ", ""));
