@@ -205,3 +205,36 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 
 ### Next step
 - Identify the raw receive dispatcher and its opcode-to-parser route for SavePage ACK wire `1177`. Start from the Client's generic packet receive/dispatch path and correlate the registered event callback rather than assuming the event wrapper table is the opcode table.
+
+
+## 2026-12-13 — Expanded mandate: full R188607 system readiness audit
+
+### User direction
+- User explicitly instructed: inspect and complete all systems so every part works and the server is ready to open. Scope is now the whole R188607 solution, not only StatSystem.
+
+### Repository state verified
+- Confirmed the active branch `work/r187237-room-inner-opcode-compat` is identical to commit `4653e1c2f9f560f530bab810944c59743e66ed70` at the start of this pass (compare status: identical, ahead 0, behind 0).
+- Read `README.md` and `TR_SERVER.sln`. The solution contains seven projects: LocalCommons, AgentServer, CommunityAgentServer, LoadBalanceServer, RelayServer, RoomServer, TRServerSetup.
+- README identifies MariaDB 10.4.28, .NET Framework 4.8, Release/Any CPU build, and explicitly warns that broad opcode mapping is compatibility-test mode rather than proof of handler coverage or packet-body correctness.
+
+### New StatSystem findings from active source
+- Re-fetched `PackedAckMap.cs`, `LobbyUnhandledHandle.cs`, `StatSystemHandle.cs`, and `StatSystemMyInfoAck.cs` from the active branch.
+- SavePage is routed from PackedAckMap into `StatSystemHandle.HandleSavePage`.
+- SetPageNum and SaveTitle remain handled by inline PackedAckMap branches, so the dedicated SetPageNum/SaveTitle handlers in LobbyUnhandledHandle are shadowed.
+- Active SetPageNum inline branch clamps invalid page values and sends Character Attribute + Avatar ACKs plus an asynchronous profile refresh. Dedicated handler has stricter payload/page validation and does not reproduce those side effects. Must reconcile deliberately, not simply replace one with the other.
+- Active SaveTitle inline branch updates in-memory title and calls `usp_StatSystem_SetPageTitle`, but catches a DB exception and still sends a success ACK. Dedicated handler calls transactional `StatSystemSp.SaveTitle` and returns failure ACK on exception. The inline path also preserves legacy page 0 title behavior. This is a confirmed persistence/ACK consistency concern; exact Client page-0 behavior and failure ACK parser still need checking.
+- MyInfo serializer carries a source comment labelling its format R186632. It has not yet been proven to match the R188607 Client receive parser.
+- SavePage ACK's final selected/last-slot integer remains unresolved from the prior Client reverse-engineering pass.
+
+### Scope / readiness policy
+- The full audit will include login/session, profile/avatar/stats, inventory/storage/equipment, shop/cash/payment, missions/quests/attendance/events, guild/friends/mail/community, room lifecycle and game modes/rewards, GuildMatch, relay/network transport, database schema/procedures/events, configuration/setup/deployment, and logs/observability.
+- For each feature, record mapping, dispatch, parser, state/persistence, ACK evidence, build status, runtime status, and live Client status separately. A mapping or handler stub is not evidence of a working feature.
+- No source code was modified in this pass. No Node acceptance test was run, no C# Release build was run, no MariaDB integration test was run, and no live Client test was run.
+
+### Next actions
+1. Finish StatSystem audit and reconcile SetPageNum/SaveTitle active fallback behavior with the dedicated handlers without losing proven side effects or page-0 compatibility.
+2. Build a domain coverage matrix from all seven projects and the R188607 outer/inner opcode manifests.
+3. Audit startup dependencies (login/session, Agent/LB routing, account/profile/avatar/inventory) before room gameplay.
+4. Audit RoomServer packed envelope/inner mapping, GuildMatch, game modes, and rewards.
+5. Audit CommunityAgentServer, RelayServer, DB schema/procedures/events, TRServerSetup, and runtime configuration.
+6. Add focused regression checks, then perform the consolidated Release build and staged live Client verification.
