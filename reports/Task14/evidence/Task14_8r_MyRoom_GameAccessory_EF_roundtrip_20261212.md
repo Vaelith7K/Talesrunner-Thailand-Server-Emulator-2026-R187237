@@ -7,7 +7,7 @@
 
 ## Scope
 
-This increment closes the persistence/readback gap for the 7 Game Accessory values and the 1 EF value already present in `TRCommon.AvatarInfo`. It stays within avatar/MyRoom persistence and avatar load paths. GuildMatch, Shop, opcode mappings, and MyRoom Stats dispatch were not changed.
+This increment closes the persistence/readback gap for the 7 Game Accessory values and the 1 EF value already present in `TRCommon.AvatarInfo`. It stays within avatar/MyRoom persistence, avatar load paths, and the shared AgentServer↔RoomServer avatar transport required to keep in-room clients synchronized. GuildMatch behavior, Shop, opcode mappings, and MyRoom Stats dispatch were not changed.
 
 ## Evidence and root cause
 
@@ -67,12 +67,13 @@ This increment closes the persistence/readback gap for the 7 Game Accessory valu
 ## Verification status
 
 - Connector-side source/contract cross-check: **56/56** field-to-column/alias checks passed; the earlier ACK serializer cross-check is **7/7**.
-- AgentServer ↔ RoomServer transport sender/receiver symmetry was checked against all five internal paths; the new source-level test adds 8 explicit assertions.
+- AgentServer ↔ RoomServer transport sender/receiver symmetry was checked against all five internal paths; connector-side evaluation of the eight assertions in the new test returned **8/8**. The Node test itself has not been executed.
 - The migration file and all changed C# files were fetched back from the target branch after commit.
 - A temporary GitHub Actions workflow was attempted, but the run failed before exposing any job steps or logs; the workflow was removed to avoid leaving a misleading failing check. The combined runner remains in the repository.
 - The six Node acceptance scripts have **not** been executed in this environment.
 - No Release build was run, per the owner's instruction to defer build until the MyRoom repair set is complete.
 - The SQL migration was committed as a file only; it was **not** executed against the owner's MariaDB database.
+- The AgentServer↔RoomServer internal avatar payload has been extended on both ends; deploy AgentServer and RoomServer from the same branch/build together. Mixed old/new server binaries are not compatible for these internal avatar frames.
 - No live R187237 Client test was performed.
 
 ## Required next verification
