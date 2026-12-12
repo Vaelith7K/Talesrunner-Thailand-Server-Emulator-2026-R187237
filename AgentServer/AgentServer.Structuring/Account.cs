@@ -991,7 +991,7 @@ namespace AgentServer.Structuring
 			mixUserItemAttr();
 		}
 
-		public void setAvatarInfoAndSendTCP(AdvancedAvatarInfo avatarInfo, bool bRequestNickName = false, bool bSaveCharInPark = false)
+		public void setAvatarInfoAndSendTCP(AdvancedAvatarInfo avatarInfo, bool bRequestNickName = false, bool bSaveCharInPark = false, bool replaceAvatarState = false)
 		{
 			if (advancedAvatarInfo is null)
 			{
@@ -1004,9 +1004,21 @@ namespace AgentServer.Structuring
 			}
 			try
 			{
-				CopyItemPartsUnlessUnset(ref advancedAvatarInfo.m_realAvatarInfo, ref avatarInfo.m_realAvatarInfo);
-				CopyItemPartsUnlessUnset(ref advancedAvatarInfo.m_costumeAvatarInfo, ref avatarInfo.m_costumeAvatarInfo);
-				advancedAvatarInfo.m_bIsUseCostume = avatarInfo.m_bIsUseCostume;
+				if (replaceAvatarState)
+				{
+					// Character selection is a full state load: zero slots in the selected
+					// character's DB row must clear the previous character's worn items.
+					advancedAvatarInfo.m_realAvatarInfo = avatarInfo.m_realAvatarInfo;
+					advancedAvatarInfo.m_costumeAvatarInfo = avatarInfo.m_costumeAvatarInfo;
+					advancedAvatarInfo.m_bIsUseCostume = avatarInfo.m_bIsUseCostume;
+				}
+				else
+				{
+					// Partial avatar updates retain the legacy KEEP/zero merge semantics.
+					CopyItemPartsUnlessUnset(ref advancedAvatarInfo.m_realAvatarInfo, ref avatarInfo.m_realAvatarInfo);
+					CopyItemPartsUnlessUnset(ref advancedAvatarInfo.m_costumeAvatarInfo, ref avatarInfo.m_costumeAvatarInfo);
+					advancedAvatarInfo.m_bIsUseCostume = avatarInfo.m_bIsUseCostume;
+				}
 				mixUserItemAttr();
 			}
 			catch (Exception ex)
