@@ -186,3 +186,12 @@ A source file containing R188607 comments or a README naming R188607 is not suff
 - Updated `tools/tests/r188607_statsystem_dispatch_acceptance.js` with checks for live delegation, exact framing, page-0 compatibility, and transaction semantics.
 - Manual assertions against the freshly fetched branch source passed 7/7 for this focused correction. This is not execution of the committed Node test, not a C# build, not a DB test, and not a live Client test.
 - SetPageNum remains on the existing inline PackedAckMap path for now because it has profile/avatar refresh side effects that the dedicated handler does not yet preserve. It requires a deliberate consolidation before being rerouted.
+
+
+## R188607 GuildMatch and Room dispatch findings — 2026-12-13
+
+- R188607 outer GuildMatch manifest has 16 mapped entries. Eight mapped request names are directly handled in ClientConnection switch; special raw outer routes are separately handled before the switch: 561 (GuildMatch protocol), 1378 (Get Guild Info), and 191 (My Party Info). Packed Room outer 824 carries inner Room opcodes.
+- R188607 Room inner special routing in GameRoomHandle.Handle_PackedRoomWrap: outer 824, registration inner wire 1326, match-action inner wire 1909. The packed match-action body is checked as Int16 status + Int64 PartyID before forwarding into RoomServer control flow. Do not confuse it with R187237 outer raw 1469 MatchAction path.
+- R188607 inner translator explicitly maps 1326 -> legacy 996 (eRoom_GUILDMATCH_REGIST_MATCH_REQ) and 1909 -> legacy 109 (eRoom_GUILDMATCH_MATCH_ACTION_REQ). RoomServer AgentServer.Handle_RoomPacket is fail-closed on unmapped inner opcodes, rewrites the inner opcode, then dispatches to RoomServerHandle.Handle_StartGuildMatching / Handle_ProcessInviteForGuildMatch.
+- The R188607 raw Get Guild Info response is 1447 with two Int32 fields (matchType, failedReason) and sequence. The code explicitly labels the client-side semantics provisional/unverified; no raw Client receive parser proof yet. Keep this as a GuildMatch readiness blocker.
+- Preliminary RoomServer inner dispatch scan: translator contains 259 mappings; 127 names match request/request-like suffixes. 99 of those names are directly present as cases in RoomServer.AgentServer.cs; 28 are not direct cases, including notifications and several request names. This is not a missing-feature count until aliases, non-case paths, and client usage are checked.
