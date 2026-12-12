@@ -174,7 +174,7 @@ namespace AgentServer.Packet
 							}
 						}
 						// Memory: overlay wire; 65535 keeps previous slot (SP + TRTHOLD setAvatarInfoAndSendTCP).
-						MergeWireKeepMaxIntoAccount(currentAccount, advancedAvatarInfo2);
+						MergeWireKeepMaxIntoAccount(currentAccount, advancedAvatarInfo2, bChangeRealAvatar, bChangeCostumeAvatar);
 						currentAccount.mixUserItemAttr();
 						// Dye data is keyed by item, so remap colors to the newly worn real and
 						// costume items before the room update is sent below.
@@ -231,7 +231,7 @@ namespace AgentServer.Packet
 		/// <summary>
 		/// Apply wire into account memory: 65535 = keep previous (matches SP + TRTHOLD).
 		/// </summary>
-		private static void MergeWireKeepMaxIntoAccount(Account user, AdvancedAvatarInfo wire)
+		private static void MergeWireKeepMaxIntoAccount(Account user, AdvancedAvatarInfo wire, bool applyReal, bool applyCostume)
 		{
 			if (user?.advancedAvatarInfo is null || wire is null)
 			{
@@ -240,10 +240,21 @@ namespace AgentServer.Packet
 			AdvancedAvatarInfo mem = user.advancedAvatarInfo;
 			AvatarInfo real = mem.m_realAvatarInfo;
 			AvatarInfo cos = mem.m_costumeAvatarInfo;
-			OverlayUnlessMaxValue(ref real, wire.m_realAvatarInfo);
-			OverlayUnlessMaxValue(ref cos, wire.m_costumeAvatarInfo);
-			mem.m_realAvatarInfo = real;
-			mem.m_costumeAvatarInfo = cos;
+			// The Client's per-layer change flags also gate DB writes above. Do not
+			// overlay an unchanged wire half into Account memory or it can diverge
+			// from the persisted row when that half carries stale values.
+			if (applyReal)
+			{
+				OverlayUnlessMaxValue(ref real, wire.m_realAvatarInfo);
+				mem.m_realAvatarInfo = real;
+			}
+			if (applyCostume)
+			{
+				OverlayUnlessMaxValue(ref cos, wire.m_costumeAvatarInfo);
+				mem.m_costumeAvatarInfo = cos;
+			}
+			// The defensive mode mismatch fallback above either persisted the
+			// requested value or restored the previous one before this merge.
 			mem.m_bIsUseCostume = wire.m_bIsUseCostume;
 			user.advancedAvatarInfo = mem;
 		}
