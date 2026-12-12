@@ -179,6 +179,16 @@ check('costume-reload-includes-tail',
   costumeLoader.includes('IFNULL(fdPart,0) AS fdPart')
   && costumeLoader.includes('cos.SetWear(14, (ushort)r.GetInt32(14))'),
   'Costume reload maps the stored fdPart field into Wear slot 14');
+check('savecharsetting-binds-game-accessory-and-ef',
+  avatarParams.includes('"gHead"') && avatarParams.includes('"gAccHand"')
+    && avatarParams.includes('"gAccFoot"') && avatarParams.includes('"gTopBody"')
+    && avatarParams.includes('"gAccPose"') && avatarParams.includes('"gAccBack"')
+    && avatarParams.includes('"gAccEvent"') && avatarParams.includes('"efHeadBack"'),
+  'Real and Costume stored-procedure calls bind all 7 Game Accessory values plus EF');
+check('savecharsetting-transformed-extra-parameters',
+  avatarParams.includes('prefix, "gHead"') && avatarParams.includes('prefix, "efHeadBack"')
+    && avatarParam.includes('char.ToUpperInvariant(name[0])'),
+  'the same binder emits transG* and transEfHeadBack parameter names for transformed halves');
 
 process.stdout.write('RESULT ' + (failures === 0 ? 'PASS' : 'FAIL')
   + ' tools/tests/r187237_myroom_savecharsetting_parser_acceptance.js checks=' + checks
