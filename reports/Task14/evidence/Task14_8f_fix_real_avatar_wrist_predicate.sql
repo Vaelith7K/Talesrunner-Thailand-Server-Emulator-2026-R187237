@@ -6,6 +6,16 @@
 --
 -- Review before applying. This script replaces the live stored procedure.
 -- It does NOT modify Costume procedures or any table data.
+-- The SHOW CREATE output also reported this creation SQL_MODE and character metadata.
+-- Select the intended database first; its default collation must be utf8mb4_general_ci.
+
+SET @TASK14_OLD_SQL_MODE = @@SESSION.sql_mode;
+SET @TASK14_OLD_CHARACTER_SET_CLIENT = @@SESSION.character_set_client;
+SET @TASK14_OLD_COLLATION_CONNECTION = @@SESSION.collation_connection;
+SET @TASK14_OLD_COLLATION_DATABASE = @@SESSION.collation_database;
+
+SET SESSION sql_mode = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION';
+SET NAMES utf8mb4 COLLATE utf8mb4_general_ci;
 
 DROP PROCEDURE IF EXISTS `usp_myRoomSetCharacterSetting`;
 DELIMITER //
@@ -139,6 +149,12 @@ BEGIN
 END//
 
 DELIMITER ;
+
+-- Restore the caller's session settings after successful creation.
+SET SESSION sql_mode = @TASK14_OLD_SQL_MODE;
+SET SESSION character_set_client = @TASK14_OLD_CHARACTER_SET_CLIENT;
+SET SESSION collation_connection = @TASK14_OLD_COLLATION_CONNECTION;
+SET SESSION collation_database = @TASK14_OLD_COLLATION_DATABASE;
 
 -- Verify after execution:
 -- SHOW CREATE PROCEDURE usp_myRoomSetCharacterSetting;
