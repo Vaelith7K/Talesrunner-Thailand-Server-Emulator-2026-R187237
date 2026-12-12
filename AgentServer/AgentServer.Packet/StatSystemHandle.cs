@@ -49,6 +49,9 @@ namespace AgentServer.Packet
                 int newRemain = StatSystemSp.SavePage(client.CurrentAccount, page, desired, claimedRemain);
                 StatSystemSnapshot snapshot = StatSystemSp.Load(client.CurrentAccount);
                 client.SendAsync(new StatSystemSavePageAck(page, snapshot, snapshot.LastSlot, last));
+                // Preserve the existing PackedAckMap post-save refresh sequence.
+                client.SendAsync(new eServer_GET_USER_CHARACTER_ATTR_ACK(client.CurrentAccount, last));
+                client.SendAsync(new GET_AVATAR_ACK(client.CurrentAccount, false, last));
                 Log.Information("StatSystem SavePage accepted userNum={UserNum} page={Page} nodes={NodeCount} remain={Remain}",
                     client.CurrentAccount.UserNum, page, desired.Count, newRemain);
             }
