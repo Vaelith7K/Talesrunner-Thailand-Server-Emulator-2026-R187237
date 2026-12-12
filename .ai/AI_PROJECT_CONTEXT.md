@@ -212,3 +212,12 @@ A source file containing R188607 comments or a README naming R188607 is not suff
 - AgentServer Form1 already had an if (!Boot()) return guard and was left unchanged.
 - Added tools/tests/r188607_startup_boot_guard.js to check all four guards.
 - Manual assertions against freshly fetched remote source passed 9/9 (four code guards + five test-script content checks). The Node test file itself has not been executed; no build/runtime test was run.
+
+
+## Shop character purchase repair atomicity — 2026-12-13
+
+- Audited ShopHandle's duplicate-character recovery path. After the shop stored procedure throws a Duplicate entry error, TryCompleteCharacterBuyAfterDuplicate inserts the owned-character row, character-setting row, and CPK reference row. Previously these three writes ran as separate autocommit statements; a failure midway could leave partially repaired character state while the purchase path continued to report success.
+- Wrapped the ownership check and all three writes in one MySQL transaction. The repair now commits before returning true and rolls back/rethrows on any failed step; the outer catch logs and returns false.
+- Added tools/tests/r188607_shop_character_repair_transaction.js to guard transaction creation, transaction-bound query/inserts, commit-before-success, and rollback.
+- Manual source assertions against the fetched branch passed 8/8. The Node acceptance file itself has not been executed, and this is not a MariaDB test. Table storage engines/unique constraints and stored-procedure behavior remain to be checked against the deployed DB schema.
+- No other shop purchase semantics, prices, currency deductions, or stored procedures were changed.
