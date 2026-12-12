@@ -354,8 +354,8 @@ namespace AgentServer.Packet
 
 			if (bodyBytes == 12 || bodyBytes == 20)
 			{
-				Log.Warning("R187237 GuildMatch PROTOCOL non-mode request withheld raw=1306 bodyBytes={0} protocolValue={1}",
-					bodyBytes, ReadUInt64LE(packet, 2));
+				Log.Warning("GuildMatch PROTOCOL non-mode request withheld profile={0} raw={1} bodyBytes={2} protocolValue={3}",
+					Conf.ClientProfileId, protocolWire, bodyBytes, ReadUInt64LE(packet, 2));
 				return;
 			}
 
