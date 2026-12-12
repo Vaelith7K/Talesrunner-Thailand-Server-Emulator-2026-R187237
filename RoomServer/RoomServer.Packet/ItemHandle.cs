@@ -23,6 +23,11 @@ namespace RoomServer.Packet
 				{
 					realInfo.SetWear(i, reader.ReadLEUInt16());
 				}
+				for (int i = 0; i < 7; i++)
+				{
+					realInfo.SetAcc(i, reader.ReadLEUInt16());
+				}
+				realInfo.SetEF(reader.ReadLEUInt16());
 				value.advancedAvatarInfo.m_realAvatarInfo = realInfo;
 				for (int j = 0; j < 12; j++)
 				{
@@ -39,6 +44,11 @@ namespace RoomServer.Packet
 				{
 					costumeInfo.SetWear(k, reader.ReadLEUInt16());
 				}
+				for (int k = 0; k < 7; k++)
+				{
+					costumeInfo.SetAcc(k, reader.ReadLEUInt16());
+				}
+				costumeInfo.SetEF(reader.ReadLEUInt16());
 				value.advancedAvatarInfo.m_costumeAvatarInfo = costumeInfo;
 				for (int l = 12; l < 24; l++)
 				{
