@@ -55,7 +55,7 @@ No packet parsing, stored-procedure parameters, ACK/FAIL behavior, or SQL was ch
 
 Extended `tools/tests/r187237_myroom_stats_read_path_acceptance.js` to 14 source-level checks. It now also checks the Client serializer references/layout comments, both RX diagnostic paths, DB row-count diagnostics, and the conditional Confirm tail note. The combined MyRoom runner already includes this test.
 
-The source checks were reviewed against the fetched branch files (9/9 connector-side marker checks). The Node test itself and combined runner have **not** been executed.
+The 14 acceptance conditions were independently evaluated against the fetched branch files and all 14 matched (connector-side source inspection). The Node test itself and combined runner have **not** been executed.
 
 ## 5. Evidence still needed before a behavioral fix
 
