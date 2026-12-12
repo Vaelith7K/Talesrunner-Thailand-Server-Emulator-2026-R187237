@@ -150,12 +150,12 @@ PROCEDURE usp_myRoomSetCostumeCharacterSetting(
   IN head INT, IN topbody INT, IN downbody INT, IN foot INT,
   IN acHead INT, IN acFace INT, IN acHand INT, IN acBack INT, IN acNeck INT,
   IN pet INT, IN expansion INT, IN acWrist INT, IN acBooster INT, IN acTail INT,
+  IN gHead INT, IN gAccHand INT, IN gAccFoot INT, IN gTopBody INT,
+  IN gAccPose INT, IN gAccBack INT, IN gAccEvent INT, IN efHeadBack INT,
   IN transHead INT, IN transTopBody INT, IN transDownBody INT, IN transFoot INT,
   IN transAcHead INT, IN transAcFace INT, IN transAcHand INT, IN transAcBack INT,
   IN transAcNeck INT, IN transPet INT, IN transExpansion INT, IN transAcWrist INT,
   IN transAcBooster INT, IN transAcTail INT,
-  IN gHead INT, IN gAccHand INT, IN gAccFoot INT, IN gTopBody INT,
-  IN gAccPose INT, IN gAccBack INT, IN gAccEvent INT, IN efHeadBack INT,
   IN transGHead INT, IN transGAccHand INT, IN transGAccFoot INT, IN transGTopBody INT,
   IN transGAccPose INT, IN transGAccBack INT, IN transGAccEvent INT, IN transEfHeadBack INT
 )
