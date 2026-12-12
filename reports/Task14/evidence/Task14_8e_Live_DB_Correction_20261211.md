@@ -83,3 +83,29 @@ The R187237 C# save call sites pass the Real and Costume `transExpansion` and `t
 - Post-edit `SHOW CREATE PROCEDURE` has not yet been supplied, so the live correction is owner-reported but not independently verified from the resulting DB definition.
 - Database mutation by this workflow: NOT PERFORMED; no DB connection is available here.
 - Release build / live Client test: NOT PERFORMED.
+
+
+### 4. Costume Mode persistence procedure — no-op UPDATE can trigger duplicate INSERT
+
+The Owner supplied the live definition of `usp_myRoomSetCostumeModeSetting` on 2026-12-12:
+
+```sql
+UPDATE UserCostumeModeSetting
+SET fdCostumeMode = costumeMode
+WHERE fdUserNum = usernum;
+
+IF ROW_COUNT() <= 0 THEN
+    INSERT UserCostumeModeSetting VALUES (usernum, costumeMode);
+END IF;
+```
+
+MariaDB/MySQL reports zero changed rows when the matching row already contains the requested value. In that case the procedure attempts INSERT even though the user's row exists. If the table has a unique key for the user row, this raises a duplicate-key error. The mode value is already persisted in the no-op case, but the current C# caller previously treated the exception as a failed mode save and could revert the in-memory mode.
+
+A narrow C# compatibility fix is committed:
+- `MyRoomHandle.MyRoomSetCharacterSetting` treats a duplicate-key exception from this specific mode procedure as success, matching the already-persisted no-op case.
+- Acceptance test now checks this handling.
+- Commits: `6697fb7b129ab2a8279ef1fb8edc66296e62ece2` and `af7ac0537712da0cb73a0acc750c08a43bd98b18`.
+
+This is a defensive caller-side workaround, not a replacement for a database-level upsert. The exact table key definition has not yet been supplied, so the live procedure should not be rewritten blindly. Obtain `SHOW CREATE TABLE UserCostumeModeSetting;` before preparing a lossless DB correction. Preferred DB design, if the table has a unique key on `fdUserNum`, is a single `INSERT ... ON DUPLICATE KEY UPDATE fdCostumeMode = VALUES(fdCostumeMode)` operation.
+
+No database mutation or Release build was performed by this workflow.
