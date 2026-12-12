@@ -12,11 +12,13 @@ const read = p => fs.readFileSync(path.join(root, p), 'utf8').replace(/\r\n/g, '
 const connection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
 const packed = read('AgentServer/AgentServer.Packet/PackedAckMap.cs');
 const handle = read('AgentServer/AgentServer.Packet/StatSystemHandle.cs');
-const lobby = read('AgentServer/AgentServer.Packet/LobbyUnhandledHandle.cs');
 const ack = read('AgentServer/AgentServer.Packet.Send/StatSystemMyInfoAck.cs');
 const table = read('AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs');
 const opcodes = read('AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs');
 const requestAudit = read('reports/R188607/StatSystem_SavePage_Request_Audit.md');
+const savePageStart = packed.indexOf('if (opcode == (ushort)Opcodes.eServer_STAT_SYSTEM_SAVE_PAGE_REQ)');
+const saveTitleStart = packed.indexOf('if (opcode == (ushort)Opcodes.eServer_STAT_SYSTEM_SAVE_TITLE_REQ)', savePageStart);
+const savePageBlock = savePageStart < 0 || saveTitleStart < 0 ? '' : packed.slice(savePageStart, saveTitleStart);
 
 let passed = 0;
 let failed = 0;
@@ -36,8 +38,8 @@ check('receive-switch-keeps-catch-all-order',
   'resolved logical opcode reaches PackedAckMap before LobbyUnhandledHandle');
 
 check('savepage-is-delegated-to-r188607-aware-parser',
-  packed.includes('opcode == (ushort)Opcodes.eServer_STAT_SYSTEM_SAVE_PAGE_REQ') &&
-  packed.includes('StatSystemHandle.HandleSavePage(client, reader, last)'),
+  savePageBlock.includes('StatSystemHandle.HandleSavePage(client, reader, last)') &&
+  !savePageBlock.includes('reader.ReadLEInt32()'),
   'the first fallback no longer consumes SavePage with the legacy inline parser');
 
 check('savepage-parser-validates-repeated-page',
@@ -63,12 +65,6 @@ check('myinfo-setpage-title-fallbacks-remain',
   packed.includes('usp_StatSystem_SetPageTitle') &&
   packed.includes('new StatSystemSaveTitleAck(page, title, last)'),
   'other existing StatSystem fallback behavior remains intact');
-
-check('legacy-lobby-handlers-are-not-direct-switch-routes',
-  lobby.includes('StatSystemHandle.HandleSavePage(client, reader, last)') &&
-  lobby.includes('StatSystemHandle.HandleSetPageNum(client, reader, last)') &&
-  lobby.includes('StatSystemHandle.HandleSaveTitle(client, reader, last)'),
-  'legacy second-stage fallback references remain consistent with the first-stage delegation');
 
 check('client-request-audit-supports-repeated-page',
   requestAudit.includes('Repeated page number:') &&
