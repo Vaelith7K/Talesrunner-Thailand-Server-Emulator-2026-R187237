@@ -57,6 +57,21 @@ check('save-writes-costume-and-mode',
     && handle.includes('fdCostumeMode=@cm')
     && handle.includes('cosCmd.ExecuteNonQuery();'),
   'preset persistence includes Costume half and mode');
+check('preset-persists-all-game-accessory-and-ef-fields',
+  presetSave.includes('fdCosGHead=@cgh')
+    && presetSave.includes('fdCosGAccHand=@cgah')
+    && presetSave.includes('fdCosGAccFoot=@cgaf')
+    && presetSave.includes('fdCosGTopBody=@cgtb')
+    && presetSave.includes('fdCosGAccPose=@cgap')
+    && presetSave.includes('fdCosGAccBack=@cgab')
+    && presetSave.includes('fdCosGAccEvent=@cgae')
+    && presetSave.includes('fdCosEFHeadBack=@cef')
+    && presetSave.includes('"gHead"') && presetSave.includes('"efHeadBack"'),
+  'Real procedure parameters and Costume UPDATE persist all 7 Game Accessory values plus EF');
+check('preset-loader-hydrates-all-extra-fields',
+  handle.includes('getResultAvatarInfo(ref item.m_AvatarInfo);')
+    && handle.includes('getResultAvatarInfo(ref item.m_CostumeAvatarInfo, bCostume: true);'),
+  'both preset halves are hydrated by the expanded shared Avatar mapper');
 check('get-slot-maps-both-db-halves',
   handle.includes('getResultAvatarInfo(ref item.m_AvatarInfo);')
     && handle.includes('getResultAvatarInfo(ref item.m_CostumeAvatarInfo, bCostume: true);')
