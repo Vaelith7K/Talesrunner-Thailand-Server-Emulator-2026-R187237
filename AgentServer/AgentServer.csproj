@@ -1189,6 +1189,12 @@
       <DependentUpon>ServerSettingManager.cs</DependentUpon>
     </EmbeddedResource>
   </ItemGroup>
+  <ItemGroup>
+    <Content Include="..\tools\trgame_client_opcodes_R188607.tsv">
+      <Link>tools\trgame_client_opcodes_R188607.tsv</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <PropertyGroup>
     <PostBuildEvent>call "$(ProjectDir)..\tools\move_deps_to_binbin.bat" "$(TargetDir)"</PostBuildEvent>
