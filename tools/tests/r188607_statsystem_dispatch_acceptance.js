@@ -58,13 +58,25 @@ check('savepage-failure-uses-logical-failure-ack',
   handle.includes('new LobbyEmptyAck((ushort)Opcodes.eServer_STAT_SYSTEM_SAVE_PAGE_ACK, last, 1)'),
   'failure path emits the logical SavePage ACK for TX boundary translation');
 
-check('myinfo-setpage-title-fallbacks-remain',
+check('save-title-is-delegated-to-transactional-handler',
+  packed.includes('StatSystemHandle.HandleSaveTitle(client, reader, last)') &&
+  !packed.includes('usp_StatSystem_SetPageTitle') &&
+  handle.includes('StatSystemSp.SaveTitle(client.CurrentAccount, page, title)') &&
+  handle.includes('reader.Remaining != titleLength + 1'),
+  'SaveTitle uses exact R188607 framing and transactional persistence on the live first-stage path');
+
+check('save-title-preserves-legacy-page-zero-and-db-atomicity',
+  ack.includes('if (page < 0 || page > pageCount || page > 10)') &&
+  ack.includes('conn.BeginTransaction()') &&
+  ack.includes('tx.Commit()') &&
+  ack.includes('account.StatSystemTitles[page - 1] = title'),
+  'transactional SaveTitle still accepts legacy page 0 and updates in-memory title only after commit');
+
+check('myinfo-and-setpage-fallbacks-remain',
   packed.includes('StatSystemSp.SendMyInfo(client, last)') &&
   packed.includes('StatSystemSp.SetActivePage(client.CurrentAccount, page)') &&
-  packed.includes('new StatSystemSetPageNumAck(page, last)') &&
-  packed.includes('usp_StatSystem_SetPageTitle') &&
-  packed.includes('new StatSystemSaveTitleAck(page, title, last)'),
-  'other existing StatSystem fallback behavior remains intact');
+  packed.includes('new StatSystemSetPageNumAck(page, last)'),
+  'MyInfo and SetPageNum remain on their existing first-stage paths');
 
 check('client-request-audit-supports-repeated-page',
   requestAudit.includes('Repeated page number:') &&
