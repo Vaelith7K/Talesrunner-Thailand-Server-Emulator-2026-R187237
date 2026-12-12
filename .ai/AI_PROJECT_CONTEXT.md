@@ -195,3 +195,11 @@ A source file containing R188607 comments or a README naming R188607 is not suff
 - R188607 inner translator explicitly maps 1326 -> legacy 996 (eRoom_GUILDMATCH_REGIST_MATCH_REQ) and 1909 -> legacy 109 (eRoom_GUILDMATCH_MATCH_ACTION_REQ). RoomServer AgentServer.Handle_RoomPacket is fail-closed on unmapped inner opcodes, rewrites the inner opcode, then dispatches to RoomServerHandle.Handle_StartGuildMatching / Handle_ProcessInviteForGuildMatch.
 - The R188607 raw Get Guild Info response is 1447 with two Int32 fields (matchType, failedReason) and sequence. The code explicitly labels the client-side semantics provisional/unverified; no raw Client receive parser proof yet. Keep this as a GuildMatch readiness blocker.
 - Preliminary RoomServer inner dispatch scan: translator contains 259 mappings; 127 names match request/request-like suffixes. 99 of those names are directly present as cases in RoomServer.AgentServer.cs; 28 are not direct cases, including notifications and several request names. This is not a missing-feature count until aliases, non-case paths, and client usage are checked.
+
+
+## Room request candidates with no dispatch case — 2026-12-13
+
+- Exact enum/name comparison confirms seven R188607 mapped Room request names have no direct switch case in RoomServer.AgentServer.Handle_RoomPacket: eRoom_SIEGE_MODE_BASE_CHANGED_REQ (wire 513), eRoom_IN_GAME_PORTAL_ENTER_REQ (1322), eRoom_IN_GAME_PORTAL_ACTIVE_REQ (1628), eRoom_SELECT_RANDOM_INSTANCE_TEAM_REQ (1723), eRoom_Runlympic_RACE_END_REQ (2198), eRoom_ROUND_START_REQ (2257), eRoom_ROUND_ALIVE_REQ (2260).
+- These names exist in RoomOpcodes.cs with matching legacy logical values, so they are not merely missing enum aliases. Current GameModeHandle has no portal, Runlympic, round-start, or round-alive handlers. This is a strong candidate gap for those modes, but Client use and whether the packets are intentionally unsupported still need confirmation.
+- AssaultModeHandle has some assault-mode handlers, but the specific Siege Mode base-change request has no dispatch case. Verify whether Siege is active in R188607 client before implementing.
+- The remaining unmatched Room request-like names are largely *_NOTIFY messages and need directionality analysis; do not classify notifications as missing handlers without confirming client-to-server direction.
