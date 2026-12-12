@@ -141,3 +141,36 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - SaveMyInfo OK callback processes the selected page's node/value collection and a remaining-point value from an already-parsed object. SetPageNum OK callback stores the page argument into manager state and refreshes UI.
 - These are downstream callbacks. I have **not** yet located/traced the raw packet receive parser that reads ACK bytes into these structures. Therefore the exact SavePage ACK field order and trailing selected/last-slot semantics remain unverified.
 - No ACK serializer was changed based on this partial callback inspection.
+
+## 2026-12-13 — Resume: raw StatSystem ACK parser investigation
+
+### Continuity check
+- Re-read current branch `work/r187237-room-inner-opcode-compat`; current head at start of this pass: `928db8fbcff7c2c1cc496cc4b4c0c295718411d7`.
+- Re-fetched current `PackedAckMap.cs`, `StatSystemHandle.cs`, `StatSystemMyInfoAck.cs`, `ClientConnection.cs`, acceptance test, and request audit.
+- Confirmed active receive order is `ClientConnection -> PackedAckMap -> LobbyUnhandledHandle`; SavePage branch in PackedAckMap delegates to `StatSystemHandle.HandleSavePage`. No direct switch route was added.
+- Confirmed SavePage parser still checks payload length `count * 8 + 9`, reads repeated page, validates equality, and on success sends SavePage ACK then Character Attribute ACK and Avatar ACK.
+
+### Binary identity and tooling
+- Materialized exact Library executable `trgame_unpacked(1).exe`, 50,590,720 bytes.
+- SHA-256 rechecked: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- PE32+ x64, ImageBase `0x140000000`; `objdump` is available. Capstone, LIEF, pefile, and radare2 are not installed.
+
+### Callback-level findings (not raw parser proof)
+- MyInfo manager callback body `0x1403849A0`; event wrapper calls it from `0x14161BE07`.
+- SaveMyInfo/SavePage manager callback body `0x140384E10`; event wrapper `0x14161BF50` calls it from `0x14161BF6C`.
+- SetPageNum manager callback body `0x140385100`; event wrapper calls it from `0x14161C292`.
+- SaveTitle event wrappers observed around `0x14161C0B0` (OK) and `0x14161C1D0` (Failed).
+- SaveMyInfo manager callback receives an already-parsed structure, reads remaining SP at object offset `0x18`, and iterates an 8-byte node/value sequence bounded by object offsets `0x00` and `0x08`. It updates the selected page's manager state. It does not reveal the wire packet layout.
+- Corrected an earlier false lead: `0x140383950` in the event wrappers is a manager/singleton accessor/initializer, not the raw network parser.
+- An event-wrapper function pointer table is visible near file offset `0x1F52F80`; the wire-opcode-to-parser mapping has not been identified.
+
+### Result
+- No server ACK serializer changes made.
+- SavePage ACK body and final selected/last-slot field remain unverified at the raw receive parser.
+- No Release build, Node acceptance execution, or live Client test performed in this pass.
+
+### Next
+1. Locate the network receive dispatcher entry for SavePage ACK wire opcode `1177 (0x499)` and follow it to the parser that invokes the SaveMyInfo event wrapper.
+2. Record every read operation/width and order, including result/page/count/node pairs/remain/trailing slot.
+3. Audit MyInfo ACK wire `250` and SetPageNum ACK wire `774`.
+4. Only after raw parser evidence is complete, change ACK serialization if required.
