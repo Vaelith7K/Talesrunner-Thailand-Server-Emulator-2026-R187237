@@ -157,3 +157,13 @@ A source file containing R188607 comments or a README naming R188607 is not suff
 4. Audit RoomServer inner protocol and Agent<->Room packed-envelope routing, then GuildMatch and individual game modes/rewards.
 5. Audit CommunityAgentServer, LoadBalanceServer, RelayServer, database routines/events, and TRServerSetup/runtime bundle.
 6. Add focused automated checks and fix high-confidence defects; only then run one consolidated Release build and staged live Client tests.
+
+
+## R188607 mapping inventory — 2026-12-13
+
+- AgentServer generated outer manifest `AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs`: 726 exact-name entries; 18 identity pairs; 708 non-identity pairs; no duplicate raw keys and no duplicate logical keys in the generated manifest.
+- `R188607BroadTestMappingSet` builds RX and TX dictionaries from every non-identity row in that manifest. `ApprovedRxEntries` and `ApprovedTxEntries` remain empty. Therefore broad mode enables 708 generated translations per direction; this is a compatibility test map, not evidence that 708 packet bodies/handlers are ready.
+- RoomServer generated inner translator `RoomServer/RoomServer.Structuring.Opcode/R188607RoomOpcodeTranslator.cs` declares 259 matched eRoom names and contains forward + reverse dictionaries. Name matching is still only mapping evidence; each inner packet's dispatch and body contract requires separate audit.
+- Major outer opcode families present include GET, SHOP, TALESKNIGHT, FISHING, COUPLE, PIERO, MESSAGE, QUEST, GUILDMATCH, COMPETITION, ITEM, MISSION, STORAGE, TOWER, COMBINATION, STAT, GUILD, FARM and many event/game-mode families. The 726 rows are not 726 complete features.
+- AgentServer `ProtocolProfile.Create` selects either the empty approved manifest or the broad test manifest, and RX/TX enable flags gate translation independently. The immutable profile is snapshotted per connection.
+- The solution project files confirm extensive domain handlers in AgentServer and RoomServer, plus separate CommunityAgentServer, LoadBalanceServer, RelayServer, LocalCommons, and TRServerSetup projects. This defines the initial full-system audit surface; no complete feature coverage claim is made yet.
