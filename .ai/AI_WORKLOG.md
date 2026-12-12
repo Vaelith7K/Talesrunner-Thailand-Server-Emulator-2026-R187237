@@ -92,3 +92,34 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 1. Audit R188607 client receive-side ACK parsers for MyInfo/SavePage/SetPageNum/SaveTitle; especially SavePage ACK body.
 2. Verify the user's runtime settings.ini has R188607 and RX/TX/broad mapping gates enabled.
 3. Run the committed acceptance script in the local repository, then consolidate all StatSystem-related changes before Release build.
+
+## 2026-12-13 — Correction: default fallback already routes StatSystem
+
+### Correction to the earlier dispatch conclusion
+- The initial audit searched only for direct StatSystem cases inside `ClientConnection.cs` and incorrectly concluded that the handlers were unreachable.
+- Full dispatch review showed the default branch calls `PackedAckMap.TrySendEmptyAck(this, num, packetReader, b)` first, then `LobbyUnhandledHandle.TryHandle(this, num, packetReader, b)`.
+- `PackedAckMap` already intercepted MyInfo, SavePage, SetPageNum, and SaveTitle. Its SavePage inline parser shadowed the newer `LobbyUnhandledHandle -> StatSystemHandle.HandleSavePage` path, so the repeated-page parser correction committed in `32f6112` was not active at runtime.
+- A temporary direct-switch route was committed, then immediately reverted after discovering the fallback path. The net change to `ClientConnection.cs` is zero; do not restore those direct cases.
+
+### Integration fix now made
+- `PackedAckMap` SavePage branch now delegates to `StatSystemHandle.HandleSavePage(client, reader, last)`.
+- `StatSystemHandle.HandleSavePage` now sends the existing post-save `eServer_GET_USER_CHARACTER_ATTR_ACK` and `GET_AVATAR_ACK` after its SavePage ACK, preserving the refresh side effects that the old inline PackedAckMap branch performed.
+- MyInfo, SetPageNum, and SaveTitle remain on their existing first-stage PackedAckMap implementations. Their duplicate second-stage LobbyUnhandled cases remain shadowed; no behavior change was made to them.
+- The current SavePage ACK uses `snapshot.LastSlot` as the selected/last-slot field. The old inline branch echoed the request's final repeated-page value. This semantic difference must be checked against the Client ACK parser before calling the ACK body correct.
+
+### Regression guard and verification
+- Reworked `tools/tests/r188607_statsystem_dispatch_acceptance.js` to verify the actual fallback order and the SavePage delegation into the R188607-aware parser.
+- In-memory assertions against the fetched current source passed **20/20** checks, including the eight R188607 raw/logical mapping pairs.
+- This was not a local execution of the committed Node test, not a C# build, not a DB test, and not a live Client test.
+- The R188607 binary was located in Library as `trgame_unpacked(1).exe`; its SHA-256 was computed as `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`, matching the Client SHA recorded in the existing SavePage request audit. This establishes the exact binary used for the next ACK reverse-engineering pass.
+
+### Commits
+- Temporary direct switch route (reverted): `08726795af0392084431391c3c66fa66fc7aa094`; revert `87d3fa1b5f0f1b9969e8f7d5849c5f9f2931945f`.
+- Preserve SavePage refresh side effects: `54203c382e647b199c1cee26deaa3d8db8c137b7`.
+- Delegate active PackedAckMap SavePage path: `2613a0c5f60353226318126dbf63d9c4fadfe530`.
+- Rework static acceptance runner: `fa6ddc34597a35b4573705f938d4e8b9a389e748`; scope correction `5fea6391842d0bff0599da630c3f8fe3dbca8f3d`.
+
+### Next
+1. Reverse trace R188607 client receive-side ACK parsing for SavePage and MyInfo using the SHA-verified executable.
+2. Verify whether the SavePage ACK selected/last-slot field should be the saved snapshot slot or echoed page value.
+3. Run the committed Node acceptance runner in the local repository; then perform a consolidated Release build after the StatSystem change set is complete.
