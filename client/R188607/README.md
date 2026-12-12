@@ -42,7 +42,7 @@ Serializer body at VA `0x1407366D0`: outer opcode `441`, inner protocol `14`, Ch
 
 Serializer body at VA `0x140736900`: outer opcode `441`, inner protocol `17`, Character `u16`, first value `u32`, second value `u32`. When the first value equals `2`, the Client appends a count `u32` followed by that many 6-byte records: attribute type `u16` and attribute value `f32`.
 
-The current AgentServer parser reads Character and the two 32-bit values but does not consume this optional node tail. Its semantic purpose and whether it must be persisted are not established by this disassembly alone. Keep the existing three-parameter SQL procedure contract until further Client and live-flow evidence proves otherwise.
+The AgentServer parser now reads the optional count and consumes the declared 6-byte records, rejecting a missing count or a count that exceeds the remaining packet. It does not persist the Client-supplied values: their semantic purpose is not established by disassembly alone, so the existing three-parameter SQL procedure remains authoritative for the Confirm ACK.
 
 ## Runtime profile implementation
 

@@ -5,7 +5,7 @@ namespace AgentServer.Structuring.Opcode
 {
 	/// <summary>
 	/// Task 12-A.4/A.5 — Agent outer eServer RX resolver (boundary RX-01).
-	/// Translates a raw R187237 client wire value to the server's logical enum value
+	/// Translates a raw selected ClientProfileId client wire value to the server's logical enum value
 	/// exactly once, before dispatch. The enum itself is never mutated.
 	///
 	/// Failure policy (confirmed architecture):

@@ -203,17 +203,16 @@ namespace AgentServer
 		/// <summary>
 		/// Gate for Agent outer RX translation (raw ClientProfileId wire -> legacy logical enum).
 		/// Defaults on for full-manifest compatibility testing; an explicit false in settings.ini
-		/// disables translation. When broad mode is on, the resolver uses all 633 reshuffled
-		/// outer eServer manifest rows, not only ApprovedRxEntries.
+		/// disables translation. When broad mode is on, the resolver uses the selected profile's reshuffled outer eServer
+		/// manifest rows (633 for R187237; 708 for R188607), not only ApprovedRxEntries.
 		/// </summary>
 		public static bool EnableRxTranslation = true;
 
 		/// <summary>
 		/// Task 12 — gate for the Agent outer TX opcode resolver (logical enum -> raw
-		/// selected ClientProfileId wire) at egress. TRUE from Task 13 Increment 24. The runtime-approved
-		/// pairs are maintained in R187237OpcodeTable.ApprovedTxEntries; Task101 adds the
-		/// Client-verified GuildMatch ACK pairs 632<-1668 and 1597<-1002. No other manifest
-		/// pair is activated by opening this gate.
+		/// selected ClientProfileId wire) at egress. TRUE from Task 13 Increment 24. R187237 keeps its existing approved pairs in R187237OpcodeTable.ApprovedTxEntries.
+		/// R188607 starts with empty narrow approval lists; its broad test set is selected only
+		/// when EnableBroadSystemMappings is true.
 		/// As with RX, this declaration is only the shipped default: Form1.ReadSettings re-reads
 		/// it from settings.ini [Server] EnableTxTranslation on every start and a missing key
 		/// yields false, so a running server is gated by that key.

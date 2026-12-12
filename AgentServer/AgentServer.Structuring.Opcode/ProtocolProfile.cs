@@ -4,7 +4,7 @@ namespace AgentServer.Structuring.Opcode
 {
 	/// <summary>
 	/// Task 12-A.2/A.3 — immutable per-connection protocol profile (ADR-7/ADR-8).
-	/// Strategy A: one client version (R187237) per server instance, selected from
+	/// Strategy A: one client version (R187237 or R188607) per server instance, selected from
 	/// configuration at Boot() before the listener starts, then snapshotted onto each
 	/// ClientConnection at construction. The snapshot lives on the connection (not on
 	/// Account) so it survives the Account replacement at login, and is never re-read

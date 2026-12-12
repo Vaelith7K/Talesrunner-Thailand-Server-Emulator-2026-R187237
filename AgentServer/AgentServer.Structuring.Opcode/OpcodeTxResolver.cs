@@ -6,7 +6,7 @@ namespace AgentServer.Structuring.Opcode
 	/// <summary>
 	/// Task 12-A.4 — Agent outer eServer TX resolver (boundary TX-01).
 	/// Translates the server's logical enum value (written by the serializers via
-	/// ns.WriteOP) to the raw R187237 client wire value exactly once, at egress before
+	/// ns.WriteOP) to the raw selected ClientProfileId client wire value exactly once, at egress before
 	/// encryption/framing. The enum itself is never mutated.
 	///
 	/// Failure policy (mirrors RX, confirmed architecture):
