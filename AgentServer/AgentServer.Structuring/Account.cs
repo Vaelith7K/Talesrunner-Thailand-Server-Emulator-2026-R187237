@@ -1094,15 +1094,11 @@ namespace AgentServer.Structuring
 			{
 				return;
 			}
-			byte key = 0;
-			if (ShopItemTable.isManCharacter(advancedAvatarInfo.m_realAvatarInfo.m_character))
-			{
-				key = 1;
-			}
-			else if (ShopItemTable.isWomanCharacter(advancedAvatarInfo.m_realAvatarInfo.m_character))
-			{
-				key = 2;
-			}
+			// Dye records are keyed by character type (0=unknown, 1=male, 2=female).
+			// Real and Costume may use different character IDs, so resolve each half
+			// independently instead of reusing the Real character's type for both.
+			byte realDyeType = GetAvatarDyeType(advancedAvatarInfo.m_realAvatarInfo.m_character);
+			byte costumeDyeType = GetAvatarDyeType(advancedAvatarInfo.m_costumeAvatarInfo.m_character);
 			for (byte b = 1; b < 15; b = (byte)(b + 1))
 			{
 				if (b == 10 || b == 11)
@@ -1114,7 +1110,7 @@ namespace AgentServer.Structuring
 				int num = ShopItemTable.getItemDescNumFromCPK(advancedAvatarInfo.m_realAvatarInfo.m_nItemPartArry[0], NetCommonFunc.getItemPositionByItemKind(b, advancedAvatarInfo.m_realAvatarInfo.m_nItemPartArry[b]), advancedAvatarInfo.m_realAvatarInfo.m_nItemPartArry[b]);
 				if (num2 >= 0 && num2 < AvatarItemDyeing.Count)
 				{
-					AvatarItemDyeing[num2] = DyedItemList != null && DyedItemList.TryGetValue(key, num, out var value) ? value : new UserItemDyeing();
+					AvatarItemDyeing[num2] = DyedItemList != null && DyedItemList.TryGetValue(realDyeType, num, out var value) ? value : new UserItemDyeing();
 				}
 			}
 			for (byte b2 = 1; b2 < 15; b2 = (byte)(b2 + 1))
@@ -1128,9 +1124,22 @@ namespace AgentServer.Structuring
 				int num = ShopItemTable.getItemDescNumFromCPK(advancedAvatarInfo.m_costumeAvatarInfo.m_nItemPartArry[0], NetCommonFunc.getItemPositionByItemKind(b2, advancedAvatarInfo.m_costumeAvatarInfo.m_nItemPartArry[b2]), advancedAvatarInfo.m_costumeAvatarInfo.m_nItemPartArry[b2]);
 				if (num3 >= 0 && num3 < AvatarItemDyeing.Count)
 				{
-					AvatarItemDyeing[num3] = DyedItemList != null && DyedItemList.TryGetValue(key, num, out var value2) ? value2 : new UserItemDyeing();
+					AvatarItemDyeing[num3] = DyedItemList != null && DyedItemList.TryGetValue(costumeDyeType, num, out var value2) ? value2 : new UserItemDyeing();
 				}
 			}
+		}
+
+		private static byte GetAvatarDyeType(ushort character)
+		{
+			if (ShopItemTable.isManCharacter(character))
+			{
+				return 1;
+			}
+			if (ShopItemTable.isWomanCharacter(character))
+			{
+				return 2;
+			}
+			return 0;
 		}
 
 		public void RefreshAvatarDyeingFromWear()
