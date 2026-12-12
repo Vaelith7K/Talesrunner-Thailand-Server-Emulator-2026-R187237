@@ -51,11 +51,30 @@ This is a **conditional risk**, not yet the confirmed root cause: the live defin
 
 No packet parsing, stored-procedure parameters, ACK/FAIL behavior, or SQL was changed in this diagnostic increment. Logs only appear when `Conf.ProtocolDebug` is enabled.
 
+
+## 3. Follow-up source repair: reject empty Status results
+
+After inspecting `AgentServer/AgentServer.Database/MySqlCommandHelper.cs`, confirmed `HasResult()` returns `false` when `reader.HasRows` is false. The previous Reset/Confirm methods nevertheless set `flag = true` after their loops, regardless of whether any result row had been read.
+
+The current branch now requires all of the following before success:
+- At least one result row.
+- A positive `itemDescNum`.
+- At least one returned attribute.
+
+If these conditions are not met:
+- Reset sends the established Reset Failed ACK and does not publish an empty preview as success.
+- Confirm sends the established Confirm Failed ACK and does not insert an empty `UserItemAttrInfo`, recalculate mixed attributes, or send the success ACKs.
+- A warning records the empty/unusable result shape for diagnosis.
+
+No SQL parameters, stored procedure names, result column names, Client packet layouts, or success ACK formats were changed. This is a defensive correction to the existing result contract: a Status operation cannot be reported as successful when it returned no usable Status data. The live Stored Procedure definitions still need review to determine why a given invocation might return no rows.
+
+The acceptance script was extended from 14 to 16 checks to require both guards. Source-level review of the two guard blocks is pending in this report update; the Node test remains unexecuted.
+
 ## 4. Acceptance guard
 
 Extended `tools/tests/r187237_myroom_stats_read_path_acceptance.js` to 14 source-level checks. It now also checks the Client serializer references/layout comments, both RX diagnostic paths, DB row-count diagnostics, and the conditional Confirm tail note. The combined MyRoom runner already includes this test.
 
-The 14 acceptance conditions were independently evaluated against the fetched branch files and all 14 matched (connector-side source inspection). The Node test itself and combined runner have **not** been executed.
+The initial 14 acceptance conditions were independently evaluated against the fetched branch files and all 14 matched (connector-side source inspection). The two new empty-result guards were then added and source-checked separately. The Node test itself and combined runner have **not** been executed.
 
 ## 5. Evidence still needed before a behavioral fix
 
