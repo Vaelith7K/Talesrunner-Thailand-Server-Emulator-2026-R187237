@@ -75,6 +75,12 @@ check('change-flags-drive-persistence', handler.includes('bool bChangeRealAvatar
   && handler.includes('bool bChangeCostumeAvatar = costumeChanged != 0;')
   && handler.includes('bool bChangeAvatarMode = modeChanged != 0;'),
   'Client Real, Costume and mode change flags control the matching persistence paths');
+check('change-flags-validated', handler.includes('costumeMode > 1 || realChanged > 1 || costumeChanged > 1 || modeChanged > 1'),
+  'mode and change bytes must be canonical 0/1 values');
+check('change-flags-gate-stored-procedures', persistence.includes('if (bChangeRealAvatar && flag)')
+  && persistence.includes('if (bChangeCostumeAvatar && flag)')
+  && persistence.includes('if (bChangeAvatarMode && flag)'),
+  'Real, Costume and mode flags independently gate their corresponding stored-procedure writes');
 check('parser-present', parser.length > 0, 'tail parser exists');
 check('transform-map-parser-present', transform.length > 0, 'bounded transform-map parser exists');
 
