@@ -66,21 +66,6 @@ A source file containing R188607 comments or a README naming R188607 is not suff
 - Existing ACK serializer is in `AgentServer/AgentServer.Packet.Send/StatSystemMyInfoAck.cs`. SavePage ACK currently emits logical opcode, result=0, page, node count, node pairs, per-page remaining points, selected/last-slot value. This body has not been verified against R188607 client receive-side parsing.
 - Current repository tree contains no separately named StatSystem SavePage acceptance test; do not rely on earlier wording that a static acceptance assertion had been updated.
 
-## Latest StatSystem routing change — 2026-12-13
-
-- Added four missing Agent receive-switch routes in `AgentServer/AgentServer.Network.Connection/ClientConnection.cs`:
-  - MyInfo -> `StatSystemSp.SendMyInfo(this, b)`
-  - SavePage -> `StatSystemHandle.HandleSavePage(this, packetReader, b)`
-  - SetPageNum -> `StatSystemHandle.HandleSetPageNum(this, packetReader, b)`
-  - SaveTitle -> `StatSystemHandle.HandleSaveTitle(this, packetReader, b)`
-- This fixes the confirmed source-level dispatch gap for these four requests. It does not validate their ACK body against the R188607 client and does not establish live compatibility.
-- Added `tools/tests/r188607_statsystem_dispatch_acceptance.js` to guard route wiring, SavePage repeated-page parsing, logical ACK serialization, TX-boundary use, and the expected R188607 wire/logical manifest pairs.
-- A source-level verification performed against the fetched branch files passed 16/16 assertions; enum value collision check passed 4/4 new request cases. This was an in-memory source inspection, not execution of the committed Node test script, not a C# build, and not a client test.
-- Source commits for this change set:
-  - Receive-switch route: `08726795af0392084431391c3c66fa66fc7aa094`
-  - Acceptance script: `eba5e0f2196cae09f79add67e8bad4469954ecf5`
-  - Acceptance script assertion correction: `0789b1fcf3cbd17995c59ef68524803bfc8b1f7a`
-
 ## Current live SavePage route — 2026-12-13 correction
 
 - Correct receive flow: `ClientConnection.HandleReceived` default branch -> `PackedAckMap.TrySendEmptyAck` -> (if not consumed) `LobbyUnhandledHandle.TryHandle`.
@@ -103,3 +88,25 @@ A source file containing R188607 comments or a README naming R188607 is not suff
 - Disassembly xrefs locate the MyInfo OK callback body near `0x1403849B0`, SaveMyInfo OK near `0x140384E10`, and SetPageNum OK near `0x140385100`. These are manager/UI callbacks operating on already-parsed data, not the raw network ACK parser.
 - The SaveMyInfo callback iterates page node/value entries and consumes a per-page remaining-point value from its parsed data structure. This is consistent with the broad fields emitted by the current SavePage ACK, but it does not prove the wire order, result handling, or final selected-slot field.
 - Do not change ACK body serializers based only on these callback observations. The raw receive-side ACK parser and exact field consumption remain pending.
+
+## Raw ACK receive-path reverse engineering — 2026-12-13
+
+- Re-materialized Library `trgame_unpacked(1).exe` (50,590,720 bytes) and confirmed its SHA-256 remains `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- PE32+ x64, ImageBase `0x140000000`; GNU `objdump` can disassemble it in this environment. No Capstone/radare2/Ghidra tooling is installed here.
+- Confirmed manager/UI callback bodies and event-forwarding wrappers:
+  - MyInfo manager callback: `0x1403849A0`; event wrapper calls it at `0x14161BE07`.
+  - SaveMyInfo/SavePage manager callback: `0x140384E10`; event wrapper at `0x14161BF50` calls it at `0x14161BF6C`.
+  - SetPageNum manager callback: `0x140385100`; event wrapper calls it at `0x14161C292`.
+  - SaveTitle event wrappers are around `0x14161C0B0` (OK) and `0x14161C1D0` (Failed).
+- SaveMyInfo callback consumes an already-parsed object: page-indexed manager entry is selected using the second argument; a vector-like node list is read from object offsets 0x00/0x08 (begin/end), and remaining points from offset 0x18. It merges node selections into the selected page's in-memory state. This is downstream callback behavior, not raw ACK parsing.
+- The function at `0x140383950` seen in event wrappers is manager/singleton initialization/access, not the network parser; do not mislabel it as the ACK parser.
+- The event wrapper table near file offset `0x1F52F80` contains pointers to StatSystem event wrappers, but the mapping from wire ACK opcode to parser and the raw field reads have not yet been resolved.
+- No ACK serializer changes made. The SavePage ACK field order, result byte, page value, node count/pairs, remaining SP, and any final slot field remain unverified from raw client receive parsing.
+- Current branch head when this note was written: `928db8fbcff7c2c1cc496cc4b4c0c295718411d7`.
+
+## Immediate next steps
+
+1. Identify the Client receive dispatcher/parser table entry that routes wire ACK 1177 (SavePage) to the SaveMyInfo event wrapper.
+2. Trace its reads in order and widths, including whether it consumes result byte, page, count, node pairs, remain SP, and any trailing selected slot.
+3. Repeat for MyInfo ACK wire 250 and SetPageNum ACK wire 774; inspect SaveTitle ACK wire 954 if practical.
+4. Only then adjust server ACK serializers. Run static acceptance checks, then a consolidated Release build and Client test.
