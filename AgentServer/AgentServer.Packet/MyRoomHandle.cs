@@ -1909,9 +1909,19 @@ namespace AgentServer.Packet
 
 		private static void AddMyRoomAvatarParameter(MySqlCommand cmd, string prefix, string name, ushort value)
 		{
-			string parameterName = string.IsNullOrEmpty(prefix)
-				? name
-				: prefix + char.ToUpperInvariant(name[0]) + name.Substring(1);
+			string transSuffix = name;
+			if (name == "topbody") transSuffix = "TopBody";
+			else if (name == "downbody") transSuffix = "DownBody";
+			else if (name == "acHead") transSuffix = "AcHead";
+			else if (name == "acFace") transSuffix = "AcFace";
+			else if (name == "acHand") transSuffix = "AcHand";
+			else if (name == "acBack") transSuffix = "AcBack";
+			else if (name == "acNeck") transSuffix = "AcNeck";
+			else if (name == "acWrist") transSuffix = "AcWrist";
+			else if (name == "acBooster") transSuffix = "AcBooster";
+			else if (name == "acTail") transSuffix = "AcTail";
+			else if (!string.IsNullOrEmpty(prefix)) transSuffix = char.ToUpperInvariant(name[0]) + name.Substring(1);
+			string parameterName = string.IsNullOrEmpty(prefix) ? name : prefix + transSuffix;
 			cmd.Parameters.Add(parameterName, MySqlDbType.Int32).Value = (int)value;
 		}
 
