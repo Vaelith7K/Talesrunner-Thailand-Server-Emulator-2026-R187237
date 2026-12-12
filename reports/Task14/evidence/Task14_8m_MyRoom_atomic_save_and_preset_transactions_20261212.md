@@ -79,3 +79,8 @@ Additional commits:
 - `f235b74af78b45884f7330c061c6dbd88460c757`, `88b767d825a3aaca654f9e8c434e5627a86adcb9`, `b5ffe9d3f0bc67cea1cdab1ed67e2dc7c1bb2d4a` — mark earlier 8h/8i/8l transaction-risk notes as superseded by this report.
 
 The dedicated source-level acceptance checks now cover the effective mode mismatch being folded into the same transaction rather than written in a second call. The old separate-connection existence helper is no longer present in the active source.
+
+
+## 7. Preset slot creation correction — supersedes the row-ensure description above
+
+The initial 8m preset implementation described an unconditional slot-row ensure. That was later found to bypass the live stored procedure's missing-nonzero-slot rejection: the procedure returns `ret=1` when a nonzero slot row does not already exist, while the C# pre-insert manufactured that row first. Commit `2740405bc4a07cc9671789c033a53ca91b0a21e7` removes the pre-insert. The transaction now preserves the existing title when present, calls the live procedure, and rolls back on nonzero `ret`; Slot 0 creation remains inside the stored procedure. See Task14.8o for the evidence and correction. The shared transaction and InnoDB guard remain active.
