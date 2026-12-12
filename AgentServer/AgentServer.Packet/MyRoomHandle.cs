@@ -1677,8 +1677,15 @@ namespace AgentServer.Packet
 		public static void Handle_CharacterStatReset(ClientConnection Client, PacketReader reader, byte last)
 		{
 			Account currentAccount = Client.CurrentAccount;
+			// R187237 Client serializer 0x1406BEA30: character(u16) + resetType(u32).
+			int payloadBytes = reader.Remaining;
 			short character = reader.ReadLEInt16();
 			int num = reader.ReadLEInt32();
+			if (Conf.ProtocolDebug)
+			{
+				Log.Warning("MyRoomStatus RX action=reset userNum={0} character={1} resetType={2} payloadBytes={3} trailingBytes={4}",
+					currentAccount.UserNum, character, num, payloadBytes, reader.Remaining);
+			}
 			bool flag = true;
 			if (num == 1)
 			{
@@ -1733,14 +1740,22 @@ namespace AgentServer.Packet
 		public static void Handle_CharacterStatConfirm(ClientConnection Client, PacketReader reader, byte last)
 		{
 			Account currentAccount = Client.CurrentAccount;
+			// R187237 Client serializer 0x1406BEC70: character(u16), firstValue(u32),
+			// selectedStatNum(u32); firstValue==2 appends a count and stat-node records.
+			int payloadBytes = reader.Remaining;
 			short character = reader.ReadLEInt16();
-			// Thai client: character(short) + flag/index(int) + selectedStatNum(int).
-			// Older layout was character + statNum only — keep compat when no 2nd int.
 			int first = reader.ReadLEInt32();
 			int statNum = first;
-			if (reader.Remaining >= 4)
+			bool hasSelectedStatNum = reader.Remaining >= 4;
+			if (hasSelectedStatNum)
 			{
 				statNum = reader.ReadLEInt32();
+			}
+			if (Conf.ProtocolDebug)
+			{
+				Log.Warning("MyRoomStatus RX action=confirm userNum={0} character={1} firstValue={2} selectedStatNum={3} layout={4} payloadBytes={5} trailingBytes={6}",
+					currentAccount.UserNum, character, first, statNum,
+					hasSelectedStatNum ? "two-int" : "legacy-one-int", payloadBytes, reader.Remaining);
 			}
 			UserCharacterStatConfirm(currentAccount, character, statNum, last);
 		}
@@ -2602,14 +2617,22 @@ namespace AgentServer.Packet
 				mySqlCommandHelper.AddParamInt("pcharacter", character);
 				mySqlCommandHelper.AddParamInt("statType", statType);
 				mySqlCommandHelper.Execute();
+				int resultRows = 0;
 				while (mySqlCommandHelper.HasResult())
 				{
+					resultRows++;
 					tR = mySqlCommandHelper.GetLongConvert("remain");
 					statNum = mySqlCommandHelper.GetInt("statNum");
 					short @short = mySqlCommandHelper.GetShort("AttrType");
 					float @float = mySqlCommandHelper.GetFloat("AttrValue");
 					userItemAttrInfo.m_iItemDescNum = mySqlCommandHelper.GetInt("itemDescNum");
 					userItemAttrInfo.m_ItemAttr[@short] = @float;
+				}
+				if (Conf.ProtocolDebug)
+				{
+					Log.Warning("MyRoomStatus DB action=reset userNum={0} character={1} resetType={2} rows={3} itemDescNum={4} attrCount={5} statNum={6} remain={7}",
+						User.UserNum, character, statType, resultRows, userItemAttrInfo.m_iItemDescNum,
+						userItemAttrInfo.m_ItemAttr.Count, statNum, tR);
 				}
 				flag = true;
 			}
@@ -2638,12 +2661,20 @@ namespace AgentServer.Packet
 				mySqlCommandHelper.AddParamInt("pcharacter", character);
 				mySqlCommandHelper.AddParamInt("statNum", statNum);
 				mySqlCommandHelper.Execute();
+				int resultRows = 0;
 				while (mySqlCommandHelper.HasResult())
 				{
+					resultRows++;
 					short @short = mySqlCommandHelper.GetShort("AttrType");
 					float @float = mySqlCommandHelper.GetFloat("AttrValue");
 					userItemAttrInfo.m_iItemDescNum = mySqlCommandHelper.GetInt("itemDescNum");
 					userItemAttrInfo.m_ItemAttr[@short] = @float;
+				}
+				if (Conf.ProtocolDebug)
+				{
+					Log.Warning("MyRoomStatus DB action=confirm userNum={0} character={1} statNum={2} rows={3} itemDescNum={4} attrCount={5}",
+						User.UserNum, character, statNum, resultRows, userItemAttrInfo.m_iItemDescNum,
+						userItemAttrInfo.m_ItemAttr.Count);
 				}
 				flag = true;
 			}
