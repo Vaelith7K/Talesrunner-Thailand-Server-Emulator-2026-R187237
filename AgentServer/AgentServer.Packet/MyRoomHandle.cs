@@ -2634,7 +2634,15 @@ namespace AgentServer.Packet
 						User.UserNum, character, statType, resultRows, userItemAttrInfo.m_iItemDescNum,
 						userItemAttrInfo.m_ItemAttr.Count, statNum, tR);
 				}
-				flag = true;
+				// Reset ACK requires a returned stat preview. An empty result is not a valid success.
+				flag = resultRows > 0 && userItemAttrInfo.m_iItemDescNum > 0
+					&& userItemAttrInfo.m_ItemAttr.Count > 0;
+				if (!flag)
+				{
+					Log.Warning("MyRoomStatus DB returned no usable Reset preview userNum={0} character={1} resetType={2} rows={3} itemDescNum={4} attrCount={5}",
+						User.UserNum, character, statType, resultRows, userItemAttrInfo.m_iItemDescNum,
+						userItemAttrInfo.m_ItemAttr.Count);
+				}
 			}
 			catch (Exception ex)
 			{
@@ -2676,7 +2684,15 @@ namespace AgentServer.Packet
 						User.UserNum, character, statNum, resultRows, userItemAttrInfo.m_iItemDescNum,
 						userItemAttrInfo.m_ItemAttr.Count);
 				}
-				flag = true;
+				// Do not replace active in-memory attributes with an empty/invalid result.
+				flag = resultRows > 0 && userItemAttrInfo.m_iItemDescNum > 0
+					&& userItemAttrInfo.m_ItemAttr.Count > 0;
+				if (!flag)
+				{
+					Log.Warning("MyRoomStatus DB returned no usable Confirm attributes userNum={0} character={1} statNum={2} rows={3} itemDescNum={4} attrCount={5}",
+						User.UserNum, character, statNum, resultRows, userItemAttrInfo.m_iItemDescNum,
+						userItemAttrInfo.m_ItemAttr.Count);
+				}
 			}
 			catch (Exception ex)
 			{
