@@ -174,13 +174,13 @@ namespace AgentServer.Packet
 					return true;
 				}
 			case (ushort)Opcodes.eServer_STAT_SYSTEM_SAVE_PAGE_REQ:
-				client.SendAsync(new LobbyEmptyAck((ushort)Opcodes.eServer_STAT_SYSTEM_SAVE_PAGE_ACK, last, 0));
+				StatSystemHandle.HandleSavePage(client, reader, last);
 				return true;
 			case (ushort)Opcodes.eServer_STAT_SYSTEM_SAVE_TITLE_REQ:
-				client.SendAsync(new LobbyEmptyAck((ushort)Opcodes.eServer_STAT_SYSTEM_SAVE_TITLE_ACK, last, 0));
+				StatSystemHandle.HandleSaveTitle(client, reader, last);
 				return true;
 			case (ushort)Opcodes.eServer_STAT_SYSTEM_SET_PAGENUM_REQ:
-				client.SendAsync(new LobbyEmptyAck((ushort)Opcodes.eServer_STAT_SYSTEM_SET_PAGENUM_ACK, last, 0));
+				StatSystemHandle.HandleSetPageNum(client, reader, last);
 				return true;
 			case (ushort)Opcodes.eServer_CASH_POINT_REQ:
 				if (client.CurrentAccount != null)
