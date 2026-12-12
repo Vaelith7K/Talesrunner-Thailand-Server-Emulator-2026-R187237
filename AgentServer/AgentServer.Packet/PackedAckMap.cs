@@ -117,41 +117,12 @@ namespace AgentServer.Packet
 				}
 				return true;
 			}
-			// R186632 SAVE_PAGE: page, node count, (attribute id, level) pairs, remaining SP, selected flag.
+			// Route SavePage through the R188607-aware parser. This method is called before
+			// LobbyUnhandledHandle, so leaving the legacy inline parser here would shadow
+			// StatSystemHandle and keep the repeated-page validation unreachable.
 			if (opcode == (ushort)Opcodes.eServer_STAT_SYSTEM_SAVE_PAGE_REQ)
 			{
-				try
-				{
-					if (client.CurrentAccount == null || reader.Remaining < 13)
-						throw new InvalidOperationException("Incomplete StatSystem SavePage request");
-					int page = reader.ReadLEInt32();
-					int count = reader.ReadLEInt32();
-					if (count < 0 || count > 150 || reader.Remaining < count * 8 + 9)
-						throw new InvalidOperationException("Invalid StatSystem node count: " + count);
-					var desired = new Dictionary<int, int>();
-					for (int i = 0; i < count; i++)
-					{
-						int node = reader.ReadLEInt32();
-						int level = reader.ReadLEInt32();
-						if (desired.ContainsKey(node)) throw new InvalidOperationException("Duplicate StatSystem node: " + node);
-						desired.Add(node, level);
-					}
-					int claimedRemain = reader.ReadLEInt32();
-					int selected = reader.ReadLEInt32();
-					if (reader.Remaining != 1) throw new InvalidOperationException("Trailing StatSystem SavePage data");
-					int remain = StatSystemSp.SavePage(client.CurrentAccount, page, desired, claimedRemain);
-					StatSystemSnapshot saved = StatSystemSp.Load(client.CurrentAccount);
-					client.SendAsync(new StatSystemSavePageAck(page, saved, selected, last));
-					client.SendAsync(new eServer_GET_USER_CHARACTER_ATTR_ACK(client.CurrentAccount, last));
-					client.SendAsync(new GET_AVATAR_ACK(client.CurrentAccount, false, last));
-					Log.Information("StatSystem SavePage ACK userNum={UserNum} page={Page} nodes={NodeCount} remainSp={RemainSp}",
-						client.CurrentAccount.UserNum, page, count, remain);
-				}
-				catch (Exception ex)
-				{
-					Log.Warning(ex, "StatSystem SavePage rejected for userNum={UserNum}", client.CurrentAccount?.UserNum);
-					client.SendAsync(new StatSystemSavePageFailedAck());
-				}
+				StatSystemHandle.HandleSavePage(client, reader, last);
 				return true;
 			}
 			// R186632 sends visible page ids 1..10; page 0 title rows from older packets remain readable.
