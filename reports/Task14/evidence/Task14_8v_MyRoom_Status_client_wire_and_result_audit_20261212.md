@@ -136,3 +136,13 @@ The Status acceptance test now includes five checks for the Confirm migration: p
 - Live Client test: not run.
 
 This is a targeted DB consistency repair proposal, not proof that the user's live Status symptom is fully resolved. Apply the migration and then capture one valid Confirm and one invalid Confirm to verify the live behavior.
+
+
+### Validation refinement from Reset's actual candidate predicates
+
+A follow-up comparison against the supplied Reset SQL showed that character compatibility must be conditional on `fdKind`:
+- Reset `statType=0` selects `fdKind=0` without a character predicate. Confirm therefore must not reject a kind-0 Stat merely because its `fdCharacter` differs.
+- Reset `statType=1` selects `fdKind=1`, allows the requested character or shared `fdCharacter=0`, restricts `fdStatNum < 181`, and excludes the current/initial reserved Stat.
+- The Confirm migration was refined to mirror those two candidate paths. It validates kind-0 without a character restriction; kind-1 uses the character/shared rule, the <181 limit, and the reserved-Stat exclusion.
+
+This avoids introducing a false rejection for a valid kind-0 Stat. The source-level acceptance check now asserts both Reset candidate paths.
