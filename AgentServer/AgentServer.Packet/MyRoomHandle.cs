@@ -153,26 +153,11 @@ namespace AgentServer.Packet
 				}
 				if (ItemHandle.checkInvalidItemDescNum(currentAccount, currentAccount.advancedAvatarInfo.m_realAvatarInfo, ref advancedAvatarInfo.m_realAvatarInfo, ref advancedAvatarInfo2.m_realAvatarInfo, dictionary, ref bWrongData) && ItemHandle.checkInvalidItemDescNum(currentAccount, currentAccount.advancedAvatarInfo.m_costumeAvatarInfo, ref advancedAvatarInfo.m_costumeAvatarInfo, ref advancedAvatarInfo2.m_costumeAvatarInfo, dictionary2, ref bWrongData))
 				{
-					if (MyRoomSetCharacterSetting(currentAccount.UserNum, advancedAvatarInfo, advancedAvatarInfo2, bChangeRealAvatar, bChangeCostumeAvatar, bChangeAvatarMode))
+					bool persistAvatarMode = bChangeAvatarMode
+						|| currentAccount.advancedAvatarInfo.m_bIsUseCostume != advancedAvatarInfo2.m_bIsUseCostume;
+					if (MyRoomSetCharacterSetting(currentAccount.UserNum, advancedAvatarInfo, advancedAvatarInfo2,
+						bChangeRealAvatar, bChangeCostumeAvatar, persistAvatarMode))
 					{
-						// The Client modeChanged flag is persisted in the main call; retain a defensive mismatch fallback.
-						if (!bChangeAvatarMode
-							&& currentAccount.advancedAvatarInfo.m_bIsUseCostume != advancedAvatarInfo2.m_bIsUseCostume)
-						{
-							// Defensive fallback for a mode transition whose Client flag was not set.
-							if (!MyRoomSetCharacterSetting(currentAccount.UserNum, advancedAvatarInfo, advancedAvatarInfo2,
-								bChangeRealAvatar: false, bChangeCostumeAvatar: false, bChangeAvatarMode: true))
-							{
-								// The Real/Costume wear saves already succeeded, but the separate mode
-								// write did not. Keep memory aligned with the last persisted mode;
-								// do not report a mode change that would be lost on the next reload.
-								Log.Warning("SaveCharSetting costume mode persistence failed; retaining previous mode user={0} requested={1} previous={2}",
-									currentAccount.UserID,
-									advancedAvatarInfo2.m_bIsUseCostume,
-									currentAccount.advancedAvatarInfo.m_bIsUseCostume);
-								advancedAvatarInfo2.m_bIsUseCostume = currentAccount.advancedAvatarInfo.m_bIsUseCostume;
-							}
-						}
 						// Memory: overlay wire; 65535 keeps previous slot (SP + TRTHOLD setAvatarInfoAndSendTCP).
 						MergeWireKeepMaxIntoAccount(currentAccount, advancedAvatarInfo2, bChangeRealAvatar, bChangeCostumeAvatar);
 						currentAccount.mixUserItemAttr();
