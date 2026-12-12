@@ -1911,27 +1911,6 @@ namespace AgentServer.Packet
 			cmd.Parameters.Add(parameterName, MySqlDbType.Int32).Value = (int)value;
 		}
 
-		private static bool CharacterSettingExists(int userNum, int character)
-		{
-			try
-			{
-				using MySqlConnection mySqlConnection = new MySqlConnection(Conf.Connstr);
-				mySqlConnection.Open();
-				using MySqlCommand mySqlCommand = new MySqlCommand(
-					"SELECT 1 FROM tblavatarcharactersetting WHERE fdUserNum = @u AND fdCharacter = @c LIMIT 1",
-					mySqlConnection);
-				mySqlCommand.Parameters.AddWithValue("@u", userNum);
-				mySqlCommand.Parameters.AddWithValue("@c", character);
-				object obj = mySqlCommand.ExecuteScalar();
-				return obj != null && obj != DBNull.Value;
-			}
-			catch (Exception ex)
-			{
-				Log.Warning("CharacterSettingExists u={0} c={1}: {2}", userNum, character, ex.Message);
-				return false;
-			}
-		}
-
 		private static bool MyRoomSetSlotItemSetting(int UserNum, int slotNum, string SlotName, AvatarInfo m_AvatarInfo, AvatarInfo cosAvatar, bool useCostume, out int err)
 		{
 			err = 0;
