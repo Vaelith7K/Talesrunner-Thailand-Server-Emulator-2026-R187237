@@ -816,33 +816,45 @@ namespace AgentServer.Packet
 			{
 				using MySqlConnection mySqlConnection = new MySqlConnection(Conf.Connstr);
 				mySqlConnection.Open();
-				using (MySqlCommand owned = new MySqlCommand("SELECT COUNT(*) FROM tblAvatarUserCharacter WHERE fdUserNum=@u AND fdItemDescNum=@i", mySqlConnection))
+				using MySqlTransaction transaction = mySqlConnection.BeginTransaction();
+				try
 				{
-					owned.Parameters.AddWithValue("@u", User.UserNum);
-					owned.Parameters.AddWithValue("@i", itemid);
-					if (Convert.ToInt32(owned.ExecuteScalar()) > 0)
+					using (MySqlCommand owned = new MySqlCommand("SELECT COUNT(*) FROM tblAvatarUserCharacter WHERE fdUserNum=@u AND fdItemDescNum=@i", mySqlConnection, transaction))
 					{
-						return false;
+						owned.Parameters.AddWithValue("@u", User.UserNum);
+						owned.Parameters.AddWithValue("@i", itemid);
+						if (Convert.ToInt32(owned.ExecuteScalar()) > 0)
+						{
+							return false;
+						}
 					}
+					using (MySqlCommand insChar = new MySqlCommand("INSERT INTO tblAvatarUserCharacter (fdUserNum, fdItemDescNum, fdCharacter, fdCount, fdUsing, fdGotDateTime) VALUES (@u, @i, @c, 1, 1, NOW())", mySqlConnection, transaction))
+					{
+						insChar.Parameters.AddWithValue("@u", User.UserNum);
+						insChar.Parameters.AddWithValue("@i", itemid);
+						insChar.Parameters.AddWithValue("@c", itemData.m_iCharacter);
+						insChar.ExecuteNonQuery();
+					}
+					using (MySqlCommand insSet = new MySqlCommand("INSERT IGNORE INTO tblAvatarCharacterSetting (fdUserNum, fdCharacter, fdHead, fdTopBody, fdDownBody, fdFoot, fdACHead, fdACHand, fdACFace, fdACBack, fdACNeck, fdPet, fdExpansion, fdACWrist, fdACBooster, fdPart) VALUES (@u, @c, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)", mySqlConnection, transaction))
+					{
+						insSet.Parameters.AddWithValue("@u", User.UserNum);
+						insSet.Parameters.AddWithValue("@c", itemData.m_iCharacter);
+						insSet.ExecuteNonQuery();
+					}
+					using (MySqlCommand insCpk = new MySqlCommand("INSERT IGNORE INTO EssenAvatarItemCPKRef (fdItemNum, fdChar, fdPos, fdKind) VALUES (@i, @c, 0, 0)", mySqlConnection, transaction))
+					{
+						insCpk.Parameters.AddWithValue("@i", itemid);
+						insCpk.Parameters.AddWithValue("@c", itemData.m_iCharacter);
+						insCpk.ExecuteNonQuery();
+					}
+					transaction.Commit();
+					return true;
 				}
-				using (MySqlCommand insChar = new MySqlCommand("INSERT INTO tblAvatarUserCharacter (fdUserNum, fdItemDescNum, fdCharacter, fdCount, fdUsing, fdGotDateTime) VALUES (@u, @i, @c, 1, 1, NOW())", mySqlConnection))
+				catch
 				{
-					insChar.Parameters.AddWithValue("@u", User.UserNum);
-					insChar.Parameters.AddWithValue("@i", itemid);
-					insChar.Parameters.AddWithValue("@c", itemData.m_iCharacter);
-					insChar.ExecuteNonQuery();
+					transaction.Rollback();
+					throw;
 				}
-				using MySqlCommand insSet = new MySqlCommand("INSERT IGNORE INTO tblAvatarCharacterSetting (fdUserNum, fdCharacter, fdHead, fdTopBody, fdDownBody, fdFoot, fdACHead, fdACHand, fdACFace, fdACBack, fdACNeck, fdPet, fdExpansion, fdACWrist, fdACBooster, fdPart) VALUES (@u, @c, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)", mySqlConnection);
-				insSet.Parameters.AddWithValue("@u", User.UserNum);
-				insSet.Parameters.AddWithValue("@c", itemData.m_iCharacter);
-				insSet.ExecuteNonQuery();
-				using (MySqlCommand insCpk = new MySqlCommand("INSERT IGNORE INTO EssenAvatarItemCPKRef (fdItemNum, fdChar, fdPos, fdKind) VALUES (@i, @c, 0, 0)", mySqlConnection))
-				{
-					insCpk.Parameters.AddWithValue("@i", itemid);
-					insCpk.Parameters.AddWithValue("@c", itemData.m_iCharacter);
-					insCpk.ExecuteNonQuery();
-				}
-				return true;
 			}
 			catch (Exception ex)
 			{
