@@ -152,7 +152,7 @@ namespace AgentServer.Packet
 				{
 					if (MyRoomSetCharacterSetting(currentAccount.UserNum, advancedAvatarInfo, advancedAvatarInfo2, bChangeRealAvatar, bChangeCostumeAvatar, bChangeAvatarMode))
 					{
-						// Persist costume mode when wire toggled (Thai needs DB; TRTHOLD skipped SP).
+						// The Client modeChanged flag is persisted in the main call; retain a defensive mismatch fallback.
 						if (!bChangeAvatarMode
 							&& currentAccount.advancedAvatarInfo.m_bIsUseCostume != advancedAvatarInfo2.m_bIsUseCostume)
 						{
@@ -405,9 +405,10 @@ namespace AgentServer.Packet
 		}
 
 		/// <summary>
-		/// KR KeepWorn path: keep item IDs the client sent. Thai suit apply sends
-		/// chg=false, so official TH skips the SP — force persist when parts exist.
-		/// Character-only preview clicks must not become worn/unlocked characters.
+		/// Dormant experimental routing heuristic from the earlier Costume-layer investigation.
+		/// Handle_SaveCharSetting does not call this method: the active path now consumes the
+		/// Client's three decoded change flags directly. Do not reconnect this heuristic without
+		/// new Client evidence proving its Real/Costume layer-routing rules.
 		/// </summary>
 		private static void SanitizeSuitApply(Account user, AdvancedAvatarInfo incoming, ref bool bChangeRealAvatar, ref bool bChangeCostumeAvatar, ref bool bChangeAvatarMode)
 		{
