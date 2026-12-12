@@ -250,3 +250,12 @@ A source file containing R188607 comments or a README naming R188607 is not suff
 - Expanded AgentServer startup logging to print the name-table load error alongside path and row count.
 - Source changes committed in three commits: `7b53fed697659fb0f34898edd174fb6099e2add1` (loader), `83cb32858f722a5bca87e57e6549d4d5da3e9b76` (startup diagnostics), and `fe9650119d372cc2f11fc2abd717b4f4d9cd4d06` (project content deployment).
 - Verification boundary: source and project edits are committed; no C# Release build, deployed-folder inspection, or live Client runtime test has been performed in this pass. Next validate the output contains `tools\\trgame_client_opcodes_R188607.tsv` and startup reports a nonzero row count, then inspect whether logical 1597 has a valid Agent enum/handler route.
+
+
+## 2026-12-13 — R188607 Game Option GET request mapping
+
+- Runtime trace confirmed raw 1652 is `eServer_GAME_OPTION_GET_REQ`, while Agent logical enum has the existing handler alias `eServer_GetGameOption = 653` (not a same-name enum member).
+- Verified `ClientConnection.cs` dispatches logical 653 to `LobbyHandle.Handle_GetGameOption`; that handler emits `GameOptionGetAck`, whose logical 815 has the R188607 wire mapping 812→815.
+- Added an explicit documented compatibility alias entry `1652→653` to `R188607OpcodeTable.All`. This feeds the existing gated broad test mapping set; it does not add an authorized manifest approval. Expected broad RX mapping count increases by one when built from this branch.
+- Raw 1597 remains identified as `eServer_AUCTION_SCHEDULE`, but no corresponding Agent enum/handler has been found; it remains unimplemented and must not be mapped speculatively.
+- No build or live runtime test performed after this source edit.
