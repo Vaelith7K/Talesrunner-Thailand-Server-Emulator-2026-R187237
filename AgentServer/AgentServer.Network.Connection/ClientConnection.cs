@@ -584,6 +584,8 @@ namespace AgentServer.Network.Connections
 				}
 				num = packetReader.ReadLEUInt16();
 				ushort wire = num;
+				bool isR188607SpecialRawOpcode = string.Equals(Conf.ClientProfileId, "R188607", StringComparison.OrdinalIgnoreCase)
+					&& (wire == 824 || wire == 561 || wire == 1378 || wire == 191);
 				bool rxMappingApplied;
 				num = Profile.Rx.Resolve(wire, out rxMappingApplied);
 				ProtocolDump.Rx(wire, num, packetReader.Buffer, CurrentAccount.isLogin, IP, ConnectionId, rxMappingApplied);
@@ -594,7 +596,7 @@ namespace AgentServer.Network.Connections
 				// the resolver's own answer (9I), not a comparison of the two numbers printed beside it.
 				if (Conf.ProtocolDebug && wire != 322 && wire != 1254)
 				{
-					Log.Warning("RX raw={0} logical={1} map={2} bytes={3} {4} login:{5} ip:{6}", wire, num, rxMappingApplied ? "yes" : "no", data.Length, ProtocolDump.Describe(wire, num), CurrentAccount.isLogin, IP);
+					Log.Warning("RX raw={0} logical={1} map={2} bytes={3} {4} login:{5} ip:{6}", wire, num, rxMappingApplied ? "yes" : (isR188607SpecialRawOpcode ? "special" : "no"), data.Length, ProtocolDump.Describe(wire, num), CurrentAccount.isLogin, IP);
 				}
 				// H-5: this frame IS the credential payload, so the hex dump is gone and only the size
 				// stays. IsSensitive judges BOTH bases, so the gate holds if RX translation is activated.
@@ -661,7 +663,7 @@ namespace AgentServer.Network.Connections
 				// It is intentionally not part of the ordinary outer RX opcode map: the first
 				// two body bytes are the R187237 room-inner wire opcode, translated by RoomServer.
 				// Dispatch only for an account already in a room; RoomServer remains fail-closed
-				// through R187237RoomOpcodeTranslator.TryTranslateRx.
+				// through the profile-selected RoomOpcodeTranslator.TryTranslateRx.
 				if (isR187237Profile && wire == 1885 && CurrentAccount != null && CurrentAccount.isLogin
 					&& CurrentAccount.InGame)
 				{
