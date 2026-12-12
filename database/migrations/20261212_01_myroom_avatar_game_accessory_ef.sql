@@ -48,6 +48,10 @@ ALTER TABLE UserMyRoomSlotSettingInfo
   ADD COLUMN fdCosGAccEvent INT(11) NOT NULL DEFAULT 0,
   ADD COLUMN fdCosEFHeadBack INT(11) NOT NULL DEFAULT 0;
 
+-- Preserve the routine SQL_MODE observed in the owner's live definitions.
+SET @myroom_saved_sql_mode = @@sql_mode;
+SET sql_mode = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION';
+
 DROP PROCEDURE IF EXISTS usp_myRoomSetCharacterSetting;
 DROP PROCEDURE IF EXISTS usp_myRoomSetCostumeCharacterSetting;
 DROP PROCEDURE IF EXISTS usp_myRoomGetCharacterSetting;
@@ -465,6 +469,7 @@ BEGIN
 END //
 
 DELIMITER ;
+SET sql_mode = @myroom_saved_sql_mode;
 
 -- Post-migration verification (read-only):
 -- SHOW COLUMNS FROM tblAvatarCharacterSetting LIKE 'fdG%';
