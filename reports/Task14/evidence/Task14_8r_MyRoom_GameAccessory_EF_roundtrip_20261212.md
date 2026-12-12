@@ -66,4 +66,4 @@ This increment closes the persistence/readback gap for the 7 Game Accessory valu
 
 ## Required next verification
 
-After the remaining MyRoom audit is closed, run the combined acceptance script, then a Release build. Review and back up the intended MariaDB schema before executing the migration once. Verify all six `SHOW CREATE PROCEDURE` definitions and the 24 new columns before testing SaveCharSetting, Costume Mode, preset save/load, default-character switch, logout/login, and the MyRoom Stats panel.
+After the remaining MyRoom audit is closed, run the combined acceptance script, then a Release build. Review and back up the intended MariaDB schema before executing the migration once. Verify all six `SHOW CREATE PROCEDURE` definitions and the 32 new columns before testing SaveCharSetting, Costume Mode, preset save/load, default-character switch, logout/login, and the MyRoom Stats panel.
