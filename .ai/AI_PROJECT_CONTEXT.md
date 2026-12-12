@@ -44,3 +44,10 @@
 ## Important distinction
 
 A source file containing R188607 comments or a README naming R188607 is not sufficient proof of live compatibility. Mark a feature as **implemented**, **build-verified**, and **client-verified** separately.
+
+## Continuity metadata
+
+- Initial notes were committed on 2026-12-13:
+  - `AI_PROJECT_CONTEXT.md` commit: `31a62ca2b32cce99b2ac912106e979cfa4c4445e`
+  - `AI_WORKLOG.md` commit: `f771804bd999277982f4d74f1538386ded7065cb`
+- The work-log commit above is the latest commit created by this note-initialization sequence. Re-check the branch head before subsequent edits; do not assume it remains current.
