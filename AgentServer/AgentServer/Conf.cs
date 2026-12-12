@@ -198,10 +198,10 @@ namespace AgentServer
 		/// Task 12 — client protocol profile selected for this instance (Strategy A:
 		/// one client version per server). Loaded in Boot() before the listener starts.
 		/// </summary>
-		public static string ClientProfileId = "R187237";
+		public static string ClientProfileId = "R188607";
 
 		/// <summary>
-		/// Gate for Agent outer RX translation (raw R187237 wire -> legacy logical enum).
+		/// Gate for Agent outer RX translation (raw ClientProfileId wire -> legacy logical enum).
 		/// Defaults on for full-manifest compatibility testing; an explicit false in settings.ini
 		/// disables translation. When broad mode is on, the resolver uses all 633 reshuffled
 		/// outer eServer manifest rows, not only ApprovedRxEntries.
@@ -210,7 +210,7 @@ namespace AgentServer
 
 		/// <summary>
 		/// Task 12 — gate for the Agent outer TX opcode resolver (logical enum -> raw
-		/// R187237 wire) at egress. TRUE from Task 13 Increment 24. The runtime-approved
+		/// selected ClientProfileId wire) at egress. TRUE from Task 13 Increment 24. The runtime-approved
 		/// pairs are maintained in R187237OpcodeTable.ApprovedTxEntries; Task101 adds the
 		/// Client-verified GuildMatch ACK pairs 632<-1668 and 1597<-1002. No other manifest
 		/// pair is activated by opening this gate.
@@ -221,7 +221,7 @@ namespace AgentServer
 		public static bool EnableTxTranslation = true;
 
 		/// <summary>
-		/// Use every non-identity mapping in the R187237 name-matched outer eServer manifest.
+		/// Use every non-identity mapping in the selected ClientProfileId name-matched outer eServer manifest.
 		/// This is the compatibility-test default: it exposes all named routes so live tests can
 		/// identify handler/body gaps. It does not certify packet semantics. Set false to return
 		/// to the narrow operator approval lists. Missing settings.ini key defaults to true.

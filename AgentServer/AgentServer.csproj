@@ -973,6 +973,8 @@
     <Compile Include="AgentServer.Structuring.Opcode\LoginPathRegister.cs" />
     <Compile Include="AgentServer.Structuring.Opcode\ProtocolProfile.cs" />
     <Compile Include="AgentServer.Structuring.Opcode\R187237OpcodeTable.cs" />
+    <Compile Include="AgentServer.Structuring.Opcode\R188607OpcodeTable.cs" />
+    <Compile Include="AgentServer.Structuring.Opcode\R188607BroadTestMappingSet.cs" />
     <Compile Include="AgentServer.Structuring.Opcode\RoomOpcodes.cs" />
     <Compile Include="AgentServer.Structuring.Park\AnniversaryAction.cs" />
     <Compile Include="AgentServer.Structuring.Park\AnniversaryEvent.cs" />

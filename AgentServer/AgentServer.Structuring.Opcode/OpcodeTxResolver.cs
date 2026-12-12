@@ -96,7 +96,13 @@ namespace AgentServer.Structuring.Opcode
 		/// <summary>Production resolver built from the gated runtime approval list.</summary>
 		public static OpcodeTxResolver FromManifest(bool enabled)
 		{
-			return new OpcodeTxResolver(enabled, R187237OpcodeTable.ApprovedTxEntries);
+			return FromManifest(enabled, R187237OpcodeTable.ProfileId);
+		}
+		public static OpcodeTxResolver FromManifest(bool enabled, string profileId)
+		{
+			if (string.Equals(profileId, R187237OpcodeTable.ProfileId, StringComparison.OrdinalIgnoreCase)) return new OpcodeTxResolver(enabled, R187237OpcodeTable.ApprovedTxEntries);
+			if (string.Equals(profileId, R188607OpcodeTable.ProfileId, StringComparison.OrdinalIgnoreCase)) return new OpcodeTxResolver(enabled, R188607OpcodeTable.ApprovedTxEntries);
+			throw new ArgumentException("Unsupported ClientProfileId: " + profileId, nameof(profileId));
 		}
 
 		/// <summary>
@@ -105,7 +111,13 @@ namespace AgentServer.Structuring.Opcode
 		/// </summary>
 		public static OpcodeTxResolver FromBroadTestManifest(bool enabled)
 		{
-			return new OpcodeTxResolver(enabled, BroadTestMappingSet.TxEntries);
+			return FromBroadTestManifest(enabled, R187237OpcodeTable.ProfileId);
+		}
+		public static OpcodeTxResolver FromBroadTestManifest(bool enabled, string profileId)
+		{
+			if (string.Equals(profileId, R187237OpcodeTable.ProfileId, StringComparison.OrdinalIgnoreCase)) return new OpcodeTxResolver(enabled, BroadTestMappingSet.TxEntries);
+			if (string.Equals(profileId, R188607OpcodeTable.ProfileId, StringComparison.OrdinalIgnoreCase)) return new OpcodeTxResolver(enabled, R188607BroadTestMappingSet.TxEntries);
+			throw new ArgumentException("Unsupported ClientProfileId: " + profileId, nameof(profileId));
 		}
 
 		/// <summary>Conservative no-op resolver used when no profile is selected.</summary>

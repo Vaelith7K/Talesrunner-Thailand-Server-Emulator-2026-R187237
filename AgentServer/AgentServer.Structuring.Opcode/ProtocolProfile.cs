@@ -1,3 +1,5 @@
+using System;
+
 namespace AgentServer.Structuring.Opcode
 {
 	/// <summary>
@@ -42,9 +44,9 @@ namespace AgentServer.Structuring.Opcode
 		{
 			if (!broadSystemMappings)
 			{
-				return new ProtocolProfile(profileId, OpcodeRxResolver.FromManifest(rxTranslationEnabled), OpcodeTxResolver.FromManifest(txTranslationEnabled));
+				return new ProtocolProfile(profileId, OpcodeRxResolver.FromManifest(rxTranslationEnabled, profileId), OpcodeTxResolver.FromManifest(txTranslationEnabled, profileId));
 			}
-			return new ProtocolProfile(profileId, OpcodeRxResolver.FromBroadTestManifest(rxTranslationEnabled), OpcodeTxResolver.FromBroadTestManifest(txTranslationEnabled));
+			return new ProtocolProfile(profileId, OpcodeRxResolver.FromBroadTestManifest(rxTranslationEnabled, profileId), OpcodeTxResolver.FromBroadTestManifest(txTranslationEnabled, profileId));
 		}
 
 		/// <summary>Conservative default: no translation, legacy behavior preserved.</summary>
