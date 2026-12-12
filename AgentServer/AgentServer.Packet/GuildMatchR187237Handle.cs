@@ -22,11 +22,13 @@ namespace AgentServer.Packet
 	{
 		public static void Handle_GetGuildInfoRequest(ClientConnection client, byte[] packet, byte last)
 		{
+			ushort requestWire = string.Equals(Conf.ClientProfileId, "R188607", StringComparison.OrdinalIgnoreCase) ? (ushort)1378 : (ushort)1642;
+			ushort ackWire = string.Equals(Conf.ClientProfileId, "R188607", StringComparison.OrdinalIgnoreCase) ? (ushort)1447 : (ushort)646;
 			int bodyBytes = GetBodyLength(packet);
 			if (bodyBytes != 0)
 			{
-				Log.Warning("R187237 GuildMatch GET_GUILD_INFO_REQ raw=1642 invalidFrameOrBodyLength={0} user={1} guild={2}", bodyBytes, GetUserNum(client), GetGuildNum(client));
-				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "1642_ACK_REJECTED", 1642, bodyBytes, "reason=malformed_request_body");
+				Log.Warning("GuildMatch GET_GUILD_INFO_REQ raw=1642 invalidFrameOrBodyLength={0} user={1} guild={2}", bodyBytes, GetUserNum(client), GetGuildNum(client));
+				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "GET_GUILD_INFO_ACK_REJECTED", requestWire, bodyBytes, "reason=malformed_request_body");
 				return;
 			}
 
@@ -59,9 +61,8 @@ namespace AgentServer.Packet
 				account.GuildInfo = guildInfo;
 			}
 
-			// R187237 CSV: success ACK 646 has two 4-byte fields. The exact callback reads and
-			// accepted field semantics have not been recovered; this remains a provisional response.
-			// 646 is a raw R187237 wire opcode and must bypass the legacy TX map.
+			// R187237 raw 646 / R188607 raw 1447 share this provisional two-Int32 ACK body.
+			// The raw opcode is selected by GuildMatchGetGuildInfoAck and bypasses the legacy TX map.
 			bool submitted = client.SendAsyncRaw(new GuildMatchGetGuildInfoAck(matchType, 0, last));
 			if (submitted)
 			{
@@ -69,15 +70,15 @@ namespace AgentServer.Packet
 				{
 					account.GuildMatchLobbyHandshakeReady = true;
 				}
-				Log.Information("R187237 GuildMatch GET_GUILD_INFO_ACK write submitted to connection actor user={0} guild={1} ackMode={2} protocolRevisionAtAck={3} guildNameLength={4}", account.UserNum, account.GuildNum, matchType, protocolRevisionAtAck, guildInfo.guildName.Length);
-				GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_ACK_WRITE_SUBMITTED", 1642, bodyBytes, "ackOpcode=646;ackBodyBytes=8;ackMode=" + matchType + ";failedReason=0;protocolRevision=" + protocolRevisionAtAck);
-				GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_INFO_ACK_ONLY", 1642, bodyBytes,
+				Log.Information("GuildMatch GET_GUILD_INFO_ACK write submitted to connection actor user={0} guild={1} ackMode={2} protocolRevisionAtAck={3} guildNameLength={4}", account.UserNum, account.GuildNum, matchType, protocolRevisionAtAck, guildInfo.guildName.Length);
+				GuildMatchProtocolTrace.Event(client.ConnectionId, "GET_GUILD_INFO_ACK_WRITE_SUBMITTED", 1642, bodyBytes, "ackOpcode=" + ackWire + ";ackBodyBytes=8;ackMode=" + matchType + ";failedReason=0;protocolRevision=" + protocolRevisionAtAck);
+				GuildMatchProtocolTrace.Event(client.ConnectionId, "GET_GUILD_INFO_ACK_ONLY", 1642, bodyBytes,
 					"roomCreation=deferred_to_client_make_room_req_after_ack1991");
 			}
 			else
 			{
 				Log.Warning("R187237 GuildMatch GET_GUILD_INFO_ACK was not queued user={0} guild={1} ackMode={2}", account.UserNum, account.GuildNum, matchType);
-				GuildMatchProtocolTrace.Event(client.ConnectionId, "1642_ACK_WRITE_NOT_SUBMITTED", 1642, bodyBytes, "ackOpcode=646;reason=send_rejected_or_exception");
+				GuildMatchProtocolTrace.Event(client.ConnectionId, "GET_GUILD_INFO_ACK_WRITE_NOT_SUBMITTED", 1642, bodyBytes, "ackOpcode=" + ackWire + ";reason=send_rejected_or_exception");
 				return;
 			}
 		}
@@ -155,22 +156,23 @@ namespace AgentServer.Packet
 		// to RoomServer; it owns the live room master/name/guild snapshot.
 		public static void Handle_MyPartyInfoRequest(ClientConnection client, byte[] packet, byte last)
 		{
+			ushort requestWire = string.Equals(Conf.ClientProfileId, "R188607", StringComparison.OrdinalIgnoreCase) ? (ushort)191 : (ushort)920;
 			int bodyBytes = GetBodyLength(packet);
 			Account account = client != null ? client.CurrentAccount : null;
 			if (bodyBytes != 0 || account == null || account.RoomServerID <= 0 ||
 				account.CurrentRoomId <= 0 || account.Session <= 0)
 			{
-				Log.Warning("R187237 outer MY_PARTYINFO_REQ rejected user={0} room={1} bodyBytes={2} roomServer={3}",
+				Log.Warning("GuildMatch MY_PARTYINFO_REQ rejected user={0} room={1} bodyBytes={2} roomServer={3}",
 					account != null ? account.UserNum : 0, account != null ? account.CurrentRoomId : 0,
 					bodyBytes, account != null ? account.RoomServerID : 0);
 				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null,
-					"920_MY_PARTYINFO_REQ_REJECTED", 920, bodyBytes, "reason=invalid_empty_request_or_no_room");
+					"MY_PARTYINFO_REQ_REJECTED", requestWire, bodyBytes, "reason=invalid_empty_request_or_no_room");
 				return;
 			}
 			ServerStatus.ToRoomServer(
 				new AG_To_RM_GuildMatchMyPartyInfoRequest(account.Session, account.CurrentRoomId, last),
 				account.RoomServerID);
-			GuildMatchProtocolTrace.Event(client.ConnectionId, "920_MY_PARTYINFO_REQ_FORWARDED",
+			GuildMatchProtocolTrace.Event(client.ConnectionId, "MY_PARTYINFO_REQ_FORWARDED",
 				920, bodyBytes, "roomServer=" + account.RoomServerID + ";room=" + account.CurrentRoomId);
 		}
 		// R187237 Raw80 is the GuildMatch Lobby JoinBtn1 request (Int32 value 79).
@@ -277,6 +279,7 @@ namespace AgentServer.Packet
 
 		public static void Handle_Protocol(ClientConnection client, byte[] packet, byte last)
 		{
+			ushort protocolWire = string.Equals(Conf.ClientProfileId, "R188607", StringComparison.OrdinalIgnoreCase) ? (ushort)561 : (ushort)1306;
 			int bodyBytes = GetBodyLength(packet);
 			if (TryHandleR188607Protocol(client, packet, last, bodyBytes))
 			{
@@ -294,7 +297,7 @@ namespace AgentServer.Packet
 						Log.Information("R187237 GuildMatch Occupation Rank my-guild request user={0} guild={1} rankKind=10",
 							rankAccount.UserNum, rankAccount.GuildNum);
 						GuildMatchHandle.Handle_OccupationRankMyGuild(client, last);
-						GuildMatchProtocolTrace.Event(client.ConnectionId, "1306_OCCUPATION_RANK_MY_GUILD", 1306,
+						GuildMatchProtocolTrace.Event(client.ConnectionId, "1306_OCCUPATION_RANK_MY_GUILD", protocolWire,
 							bodyBytes, "protocolValue=6;subCommand=0;rankKind=10;ack=632");
 						return;
 					}
@@ -360,13 +363,9 @@ namespace AgentServer.Packet
 			string bodyWords = bodyBytes == 8 ? GetBodyWordsLE16(packet) : "unavailable";
 			string protocolValueLabel = bodyBytes == 8 ? GetProtocolValueLabel(packet) : "unavailable";
 			Log.Warning(
-				"R187237 GuildMatch PROTOCOL raw=1306 user={0} guild={1} bodyBytes={2} expectedBodyBytes=8 protocolValue={3} bodyWordsLE16={4} body={5}; legacy TalesKnight dispatch bypassed",
-				GetUserNum(client),
-				GetGuildNum(client),
-				bodyBytes,
-				protocolValueLabel,
-				bodyWords,
-				GetBodyHex(packet));
+				"GuildMatch PROTOCOL profile={0} raw={1} user={2} guild={3} bodyBytes={4} expectedBodyBytes=8 protocolValue={5} bodyWordsLE16={6} body={7}; legacy TalesKnight dispatch bypassed",
+				Conf.ClientProfileId, protocolWire, GetUserNum(client), GetGuildNum(client), bodyBytes,
+				protocolValueLabel, bodyWords, GetBodyHex(packet));
 			string protocolValue = bodyBytes == 8 ? GetProtocolModeValue(packet).ToString(System.Globalization.CultureInfo.InvariantCulture) : "invalid";
 			Account account = client != null ? client.CurrentAccount : null;
 			int protocolRevision = 0;
@@ -390,7 +389,7 @@ namespace AgentServer.Packet
 				}
 			}
 			string dispatch = modeCached ? "mode_cached" : "mode_ignored_previous_preserved";
-			Log.Information("R187237 GuildMatch PROTOCOL user={0} previousProtocolValue={1} receivedProtocolValue={2} resultingProtocolValue={3} protocolRevision={4} dispatch={5}", GetUserNum(client), previousProtocolValue, protocolValue, account != null ? account.GuildMatchType : 0, protocolRevision, dispatch);
+			Log.Information("GuildMatch PROTOCOL profile={0} user={1} previousProtocolValue={2} receivedProtocolValue={3} resultingProtocolValue={4} protocolRevision={5} dispatch={6}", Conf.ClientProfileId, GetUserNum(client), previousProtocolValue, protocolValue, account != null ? account.GuildMatchType : 0, protocolRevision, dispatch);
 			GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "1306_HANDLER_REACHED", 1306, bodyBytes, "protocolValue=" + protocolValue + ";previousProtocolValue=" + previousProtocolValue + ";resultingProtocolValue=" + (account != null ? account.GuildMatchType : 0) + ";protocolRevision=" + protocolRevision + ";dispatch=" + dispatch);
 		}
 
@@ -411,7 +410,7 @@ namespace AgentServer.Packet
 			{
 				Log.Information("R188607 GuildMatch occupation rank my-guild request user={0} guild={1} headerTag=6 subCommand=0 rankKind=10", GetUserNum(client), GetGuildNum(client));
 				GuildMatchHandle.Handle_OccupationRankMyGuild(client, last);
-				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "R188607_OCCUPATION_RANK_MY_GUILD", 1306, bodyBytes, "headerTag=6;headerAux=0;subCommand=0;rankKind=10;ack=632");
+				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "R188607_OCCUPATION_RANK_MY_GUILD", 561, bodyBytes, "headerTag=6;headerAux=0;subCommand=0;rankKind=10;ackLogical=1668;ackRaw=280");
 				return true;
 			}
 
@@ -423,7 +422,7 @@ namespace AgentServer.Packet
 				{
 					Log.Information("R188607 GuildMatch occupation rank range request user={0} guild={1} start={2} count={3}", GetUserNum(client), GetGuildNum(client), startRank, count);
 					GuildMatchHandle.Handle_OccupationRankRange(client, startRank, count, last);
-					GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "R188607_OCCUPATION_RANK_RANGE", 1306, bodyBytes, "headerTag=6;headerAux=0;subCommand=1;rankKind=10;start=" + startRank + ";count=" + count + ";ack=1597");
+					GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "R188607_OCCUPATION_RANK_RANGE", 1306, bodyBytes, "headerTag=6;headerAux=0;subCommand=1;rankKind=10;start=" + startRank + ";count=" + count + ";ackLogical=1002;ackRaw=1781");
 				}
 				else
 				{
