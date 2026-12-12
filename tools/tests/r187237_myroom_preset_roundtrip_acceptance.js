@@ -10,6 +10,8 @@ const handle = fs.readFileSync(path.join(root, 'AgentServer/AgentServer.Packet/M
 const getAck = fs.readFileSync(path.join(root, 'AgentServer/AgentServer.Packet.Send/Myroom_GetSlotInfoOK.cs'), 'utf8');
 const setAck = fs.readFileSync(path.join(root, 'AgentServer/AgentServer.Packet.Send/Myroom_SetSlotItemSettingOK.cs'), 'utf8');
 const slotInfo = fs.readFileSync(path.join(root, 'AgentServer/TRCommon/MyRoomSlotInfo.cs'), 'utf8');
+const mapper = fs.readFileSync(path.join(root, 'AgentServer/AgentServer.Database/MySqlCommandHelper.cs'), 'utf8');
+const migration = fs.readFileSync(path.join(root, 'database/migrations/20261212_01_myroom_avatar_game_accessory_ef.sql'), 'utf8');
 const presetStart = handle.indexOf('private static bool MyRoomSetSlotItemSetting(');
 const presetEnd = handle.indexOf('private static void MyRoomGetUserSlotInfo(', presetStart);
 const presetSave = handle.slice(presetStart, presetEnd);
@@ -72,6 +74,26 @@ check('preset-loader-hydrates-all-extra-fields',
   handle.includes('getResultAvatarInfo(ref item.m_AvatarInfo);')
     && handle.includes('getResultAvatarInfo(ref item.m_CostumeAvatarInfo, bCostume: true);'),
   'both preset halves are hydrated by the expanded shared Avatar mapper');
+check('shared-avatar-mapper-hydrates-all-extra-fields',
+  mapper.includes('GetUShort("gHead")') && mapper.includes('GetUShort("gAccHand")')
+    && mapper.includes('GetUShort("gAccFoot")') && mapper.includes('GetUShort("gTopBody")')
+    && mapper.includes('GetUShort("gAccPose")') && mapper.includes('GetUShort("gAccBack")')
+    && mapper.includes('GetUShort("gAccEvent")') && mapper.includes('GetUShort("efHeadBack")')
+    && mapper.includes('GetUShort("cos_efHeadBack")'),
+  'shared DB mapper restores every Game Accessory and EF value for Real and Costume');
+check('migration-extends-all-three-storage-tables',
+  (migration.match(/ADD COLUMN fdGHead/g) || []).length === 3
+    && migration.includes('ADD COLUMN fdCosGHead')
+    && migration.includes('ADD COLUMN fdCosEFHeadBack'),
+  'migration adds 8 fields to Real, Costume and Preset Real, plus 8 Costume preset fields');
+check('migration-procedure-contracts-cover-roundtrip',
+  migration.includes('PROCEDURE usp_myRoomSetCharacterSetting')
+    && migration.includes('PROCEDURE usp_myRoomSetCostumeCharacterSetting')
+    && migration.includes('PROCEDURE usp_myRoomGetCharacterSetting')
+    && migration.includes('PROCEDURE usp_myRoomGetUserSlotInfo')
+    && migration.includes('PROCEDURE usp_myRoomSetSlotItemSetting')
+    && migration.includes('PROCEDURE usp_myRoomSetDefaultCharacter'),
+  'all six MyRoom write/read/default procedures are upgraded together');
 check('get-slot-maps-both-db-halves',
   handle.includes('getResultAvatarInfo(ref item.m_AvatarInfo);')
     && handle.includes('getResultAvatarInfo(ref item.m_CostumeAvatarInfo, bCostume: true);')
