@@ -63,3 +63,8 @@ The preset serializer pads each avatar half with the configured dye-pad bytes; t
 2. The preset Real/Costume/mode writes are also separate operations; transaction handling needs review before changing the DB boundary.
 3. Validate whether the Client expects dye color state to be part of preset save/apply, rather than inferring that from the zero-filled dye pad.
 4. No Release build, Node test runner execution, or live Client acceptance is claimed. Continue to defer the build until the MyRoom repair set is complete, as instructed.
+
+
+## Preset transaction status superseded by Task14.8m
+
+The multi-step preset partial-write risk recorded in section 4 was subsequently addressed in source: title lookup, row ensure, Real stored-procedure update, and Costume/mode update now share one transaction, guarded by a runtime InnoDB check. See [Task14.8m](Task14_8m_MyRoom_atomic_save_and_preset_transactions_20261212.md). The DB was not contacted and no build/live test was run.
