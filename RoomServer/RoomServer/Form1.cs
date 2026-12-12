@@ -294,7 +294,10 @@ namespace RoomServer
 				Log.Error("settings.ini doesn't exist!");
 				return;
 			}
-			Boot();
+			if (!Boot())
+			{
+				return;
+			}
 			Config config = ConfigurationFactory.ParseString("\r\n                                akka { \r\n                                    loglevel = INFO,\r\n                                    actor {\r\n                                        provider = remote\r\n                                    }\r\n                                    remote {\r\n                                        dot-netty.tcp {\r\n                                            port = {RMPORT} \r\n                                            hostname = {RMIP}\r\n                                            public-hostname = {RMIP}\r\n                                        }\r\n                                    }\r\n                                    log-dead-letters-during-shutdown = off,\r\n                                    log-dead-letters = 0,\r\n                                    loggers = [\"Akka.Logger.Serilog.SerilogLogger, Akka.Logger.Serilog\"]\r\n                                }".Replace("{RMIP}", Conf.RMServerIP).Replace("{RMPORT}", Conf.RMLocalPort.ToString()));
 			ServerStatus.MainActorSystem = ActorSystem.Create("Room", config);
 			Log.Information("RoomServer loading game data in background...");
