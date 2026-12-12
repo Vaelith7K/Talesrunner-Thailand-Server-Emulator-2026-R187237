@@ -282,15 +282,15 @@ namespace AgentServer.Packet
 			byte[] array = new byte[num];
 			Buffer.BlockCopy(reader.Buffer, reader.Offset, array, 0, num);
 			ushort innerWire = (ushort)(array[0] | (array[1] << 8));
-			// Metadata-only receipt marker for every R187237 packed room envelope.
+			// Metadata-only receipt marker for the selected profile's packed room envelope.
 			// This distinguishes "client sent no room packet" from "client sent a different
 			// inner opcode"; no packet body or account data is recorded.
 			GuildMatchProtocolTrace.Event(Client.ConnectionId, "ROOM_PACKED_ENVELOPE_REACHED",
-				1885, Math.Max(0, num - 3), "innerWire=" + innerWire + ";dispatch=RoomServer");
+				outerWire, Math.Max(0, num - 3), "innerWire=" + innerWire + ";dispatch=RoomServer");
 			if (innerWire == registrationWire)
 			{
 				GuildMatchProtocolTrace.Event(Client.ConnectionId, "ROOM_INNER_REGIST_MATCH_REQ_REACHED",
-					1348, Math.Max(0, num - 3), "outerWire=1885;dispatch=RoomServer");
+					innerWire, Math.Max(0, num - 3), "outerWire=" + outerWire + ";dispatch=RoomServer");
 			}
 			if (innerWire == matchActionWire)
 			{
@@ -298,7 +298,7 @@ namespace AgentServer.Packet
 					!global::AgentServer.RoomServer.RoomServerList.ContainsKey(currentAccount.RoomServerID))
 				{
 					GuildMatchProtocolTrace.Event(Client.ConnectionId, "ROOM_INNER_MATCH_ACTION_REJECTED",
-						1266, Math.Max(0, num - 3), "reason=roomserver_not_connected");
+						innerWire, Math.Max(0, num - 3), "reason=roomserver_not_connected");
 					return;
 				}
 				int bodyBytes = Math.Max(0, num - 3);
@@ -332,12 +332,12 @@ namespace AgentServer.Packet
 					return;
 				}
 				GuildMatchProtocolTrace.Event(Client.ConnectionId, "ROOM_INNER_MATCH_ACTION_VALIDATED",
-					1266, bodyBytes, "status=" + status + ";partyIdHigh=1;partyIdLow=" + partyIdLow +
+					innerWire, bodyBytes, "status=" + status + ";partyIdHigh=1;partyIdLow=" + partyIdLow +
 					";currentRoom=" + currentAccount.CurrentRoomId + ";dispatch=RoomServer");
 			}
 			if (Conf.ProtocolDebug)
 			{
-				Log.Information("Packed room wrap 1040 wire={0} bytes={1}", innerWire, num);
+				Log.Information("Packed room wrap outerWire={0} innerWire={1} bytes={2}", outerWire, innerWire, num);
 			}
 			ServerStatus.ToRoomServer(new RM_Packet
 			{
