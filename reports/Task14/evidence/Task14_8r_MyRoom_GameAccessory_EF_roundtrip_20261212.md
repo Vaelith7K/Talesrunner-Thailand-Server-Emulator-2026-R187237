@@ -59,8 +59,9 @@ This increment closes the persistence/readback gap for the 7 Game Accessory valu
 
 ## Verification status
 
-- Connector-side source/contract cross-check: **56/56** field-to-column/alias checks passed.
+- Connector-side source/contract cross-check: **56/56** field-to-column/alias checks passed; the additional serializer cross-check is **7/7**.
 - The migration file and all changed C# files were fetched back from the target branch after commit.
+- A temporary GitHub Actions workflow was attempted, but the run failed before exposing any job steps or logs; the workflow was removed to avoid leaving a misleading failing check. The combined runner remains in the repository.
 - The six Node acceptance scripts have **not** been executed in this environment.
 - No Release build was run, per the owner's instruction to defer build until the MyRoom repair set is complete.
 - The SQL migration was committed as a file only; it was **not** executed against the owner's MariaDB database.
