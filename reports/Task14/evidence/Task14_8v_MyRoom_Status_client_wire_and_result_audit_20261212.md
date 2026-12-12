@@ -92,3 +92,47 @@ Until those facts are known, do not change the DB procedure contract, reject zer
 - Live MariaDB procedure definitions/results: unavailable in the retrieved files.
 - Release build: deferred until the MyRoom work set is complete.
 - Live Client reproduction: not run.
+
+
+## 7. Live Stored Procedure and table definitions supplied on 2026-12-12
+
+The owner supplied complete `SHOW CREATE PROCEDURE` output for both Status procedures and DDL for:
+- `EssenCharacterStat`
+- `EssenCharacterStatAttr`
+- `tblAvatarItemDescAttr`
+- `tblAvatarUserCharacter`
+
+Confirmed contracts and behavior:
+- Reset takes `(pUserNum, pcharacter, statType)`; returns `remain`, `statNum`, `itemDescNum`, `AttrType`, and `AttrValue`.
+- Confirm takes exactly `(pUserNum, pcharacter, statNum)`; it returns the selected Stat attributes plus the owned character's non-Status attributes (excluding Attr 17,18,19,20).
+- The optional Client Stat Node tail is not part of either stored procedure's current parameter contract. Its semantic purpose remains unproven; this patch does not parse or persist it.
+- The supplied Confirm procedure updated `tblAvatarUserCharacter.fdStatReset` before returning its SELECT result. If the selected Stat had no rows in `EssenCharacterStatAttr`, the procedure could mutate the saved selection but return no Stat attributes. The C# empty-result guard would then send Failed even though the DB had already changed.
+- The old Confirm procedure used `ROW_COUNT() < 1` as a character-existence check after UPDATE. This can incorrectly signal `no character` when the requested value is already stored and the UPDATE changes zero rows.
+- `EssenCharacterStat.fdCharacter` provides the available compatibility field; `0` is treated as the shared Stat value because Reset's candidate selection explicitly permits `fdCharacter=0`.
+
+## 8. Confirm consistency migration added
+
+Added `database/migrations/20261212_02_myroom_status_confirm_consistency.sql`.
+
+The replacement Confirm procedure:
+1. Preserves the exact three-IN-parameter contract used by AgentServer.
+2. Verifies the character template and that the user owns the corresponding character row.
+3. Verifies the selected Stat exists and is for the requested character or shared (`fdCharacter=0`).
+4. Requires at least one Stat attribute row before changing `fdStatReset`.
+5. Performs the update under a transaction with rollback/resignal on SQL exceptions.
+6. Does not mistake an unchanged UPDATE for a missing character.
+7. Preserves the existing result aliases and UNION of selected Stat attributes with non-Status character attributes.
+
+The migration is committed as a source artifact only. It has **not** been executed against the user's MariaDB. Back up the schema before applying it. Reset's procedure is intentionally unchanged in this increment.
+
+## 9. Updated acceptance coverage and current verification
+
+The Status acceptance test now includes five checks for the Confirm migration: parameter compatibility, character/Stat validation before update, non-empty Stat attributes before update, rollback handling, and preserved result-set aliases/filtering. The test source is now 21 checks total.
+
+- GitHub source changes committed; see branch history.
+- Node acceptance test: not executed.
+- MariaDB migration: not executed.
+- Release build: deferred.
+- Live Client test: not run.
+
+This is a targeted DB consistency repair proposal, not proof that the user's live Status symptom is fully resolved. Apply the migration and then capture one valid Confirm and one invalid Confirm to verify the live behavior.
