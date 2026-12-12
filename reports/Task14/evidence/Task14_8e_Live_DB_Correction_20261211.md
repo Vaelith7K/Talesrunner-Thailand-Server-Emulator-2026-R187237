@@ -65,15 +65,9 @@ Consequently:
 
 ## Safe next action
 
-The full literal `CREATE PROCEDURE` wrapper/metadata for live `usp_myRoomSetCharacterSetting` is not present in the retained evidence; only the body was provided. Do not reconstruct a replacement routine or invent its DEFINER, SQL SECURITY, parameter signature, or charset metadata.
+The Owner supplied the complete live `SHOW CREATE PROCEDURE usp_myRoomSetCharacterSetting` output on 2026-12-12, including DEFINER, parameter signature, `NO SQL`, and the full body. A lossless replacement script has now been committed at `reports/Task14/evidence/Task14_8f_fix_real_avatar_wrist_predicate.sql`.
 
-Before any DB write, capture the complete live definition with:
-
-```sql
-SHOW CREATE PROCEDURE usp_myRoomSetCharacterSetting;
-```
-
-Then prepare a lossless replacement preserving the complete captured definition and changing only the incorrect upper-bound identifier from `transExpansion` to `transAcWrist`. Apply only after the Owner reviews the exact before/after diff and authorizes it. Verify with a fresh `SHOW CREATE PROCEDURE` and a controlled Wrist-transform save/reload test.
+The replacement preserves the supplied procedure definition and changes only the incorrect upper-bound identifier from `transExpansion` to `transAcWrist`. Review that exact script before applying it. The script drops and recreates the procedure; therefore execute it only during an approved maintenance window and only after confirming the target database. After execution, capture a fresh `SHOW CREATE PROCEDURE` and perform a controlled Wrist-transform save/reload test.
 
 ## Source-side review
 
@@ -81,8 +75,9 @@ The R187237 C# save call sites pass the Real and Costume `transExpansion` and `t
 
 ## Status
 
-- Real Avatar wrist predicate: CONFIRMED live SQL typo; replacement awaits full CREATE wrapper and Owner approval.
+- Real Avatar wrist predicate: CONFIRMED live SQL typo; exact replacement committed; awaiting Owner approval to apply to live DB.
 - Costume zero-clear: already supported by the Owner-provided live procedure; no repair required.
 - Starter-schema costume repair SQL: SUPERSEDED for the live DB; do not execute.
-- Database mutation: NOT PERFORMED.
+- Exact migration committed: `Task14_8f_fix_real_avatar_wrist_predicate.sql` (commit `481f2222489f79c82ea4d47b9a8f5c25483696fe`).
+- Database mutation: NOT PERFORMED; no DB connection is available in this workflow.
 - Release build / live Client test: NOT PERFORMED.
