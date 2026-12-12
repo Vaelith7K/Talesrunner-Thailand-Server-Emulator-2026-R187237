@@ -79,5 +79,7 @@ The R187237 C# save call sites pass the Real and Costume `transExpansion` and `t
 - Costume zero-clear: already supported by the Owner-provided live procedure; no repair required.
 - Starter-schema costume repair SQL: SUPERSEDED for the live DB; do not execute.
 - Exact migration committed: `Task14_8f_fix_real_avatar_wrist_predicate.sql` (latest commit `5e4776b9e85d7116c339f77bc645bb0969dd5447`).
-- Database mutation: NOT PERFORMED; no DB connection is available in this workflow.
+- Owner reports manually correcting the live procedure directly in Navicat on 2026-12-12; no migration script should be run again unless the live definition proves the edit was not applied.
+- Post-edit `SHOW CREATE PROCEDURE` has not yet been supplied, so the live correction is owner-reported but not independently verified from the resulting DB definition.
+- Database mutation by this workflow: NOT PERFORMED; no DB connection is available here.
 - Release build / live Client test: NOT PERFORMED.
