@@ -44,6 +44,16 @@ Serializer body at VA `0x140736900`: outer opcode `441`, inner protocol `17`, Ch
 
 The current AgentServer parser reads Character and the two 32-bit values but does not consume this optional node tail. Its semantic purpose and whether it must be persisted are not established by this disassembly alone. Keep the existing three-parameter SQL procedure contract until further Client and live-flow evidence proves otherwise.
 
+## Runtime profile implementation
+
+The source branch now contains a separate R188607 Agent outer mapping table (726 name-matched entries, 708 non-identity) and Room inner translator (259 entries). Both use the shared `[Server] ClientProfileId=R188607` setting; R187237 remains selectable. R188607 narrow approval lists intentionally start empty. The compatibility-test default uses `EnableBroadSystemMappings=true` for the 708 name-matched Agent pairs. This enables routing for test discovery; it does not certify packet bodies or full gameplay.
+
+Set the same value in the `[Server]` section of `settings.ini` for AgentServer and RoomServer:
+
+```ini
+ClientProfileId=R188607
+```
+
 ## Runtime migration status
 
 This is a Client evidence baseline, not a declaration that the server already supports R188607. The branch's current `R187237OpcodeTable`, AgentServer profile selection, and `R187237RoomOpcodeTranslator` remain version-specific. Generate and validate separate R188607 AgentServer and RoomServer mappings before selecting this Client at runtime. Do not bulk-replace numeric opcodes inside handlers or mix R187237 and R188607 raw values.

@@ -80,3 +80,14 @@ Not yet completed:
 - Runtime profile activation, source code changes, Release build, and live Client tests.
 
 No SQL procedure was changed as part of this baseline import. No R188607 runtime compatibility is claimed until the separate mappings and tests are complete.
+
+
+## 7. R188607 profile source implementation
+
+Added a separate Agent outer mapping table with 726 exact eServer name matches (708 non-identity, 18 identity) and a Room inner translator with 259 exact eRoom name matches (all non-identity). The Agent RX/TX resolver factories now select mappings by `ClientProfileId`; RoomServer selects the matching translator for both RX and TX. Both server projects default to R188607 but continue to support R187237 when explicitly selected in settings.ini.
+
+R188607 narrow approval lists intentionally start empty. With `EnableBroadSystemMappings=true`, the profile uses the 708 name-matched Agent pairs for compatibility testing. This is route-enablement for discovery, not proof that every handler or packet body is implemented. Room inner translation is selected independently from the same profile key.
+
+ProtocolDump now uses a separate R188607 wire-name TSV, so R187237 sessions retain the old name table. R187237-specific generators and room audits now read the archived repository CSV instead of the active R188607 CSV. The complete user-uploaded old CSV (2,457 rows, no Wire definitions) is separately archived at `csv/archive/R187237/trgame_opcode_uploaded.csv`; the pre-existing repository CSV (2,450 rows) remains at `csv/archive/R187237/trgame_unpacked_opcode.csv`.
+
+**Verification boundary:** exact mapping counts and key uniqueness were checked during generation. The .NET Release build and live R188607 Client test have not yet been run. No SQL procedure was changed.
