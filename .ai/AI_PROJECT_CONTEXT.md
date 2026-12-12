@@ -203,3 +203,12 @@ A source file containing R188607 comments or a README naming R188607 is not suff
 - These names exist in RoomOpcodes.cs with matching legacy logical values, so they are not merely missing enum aliases. Current GameModeHandle has no portal, Runlympic, round-start, or round-alive handlers. This is a strong candidate gap for those modes, but Client use and whether the packets are intentionally unsupported still need confirmation.
 - AssaultModeHandle has some assault-mode handlers, but the specific Siege Mode base-change request has no dispatch case. Verify whether Siege is active in R188607 client before implementing.
 - The remaining unmatched Room request-like names are largely *_NOTIFY messages and need directionality analysis; do not classify notifications as missing handlers without confirming client-to-server direction.
+
+
+## Service startup failure guard correction — 2026-12-13
+
+- Fixed four startup entry points that called a bool-returning Boot() but ignored false: LoadBalanceServer Program, CommunityAgentServer Program, RelayServer Program, and RoomServer Form1.
+- Each now returns immediately if Boot() fails, preventing actors/listeners from starting with partially initialized/default endpoints or after RoomServer DB initialization fails.
+- AgentServer Form1 already had an if (!Boot()) return guard and was left unchanged.
+- Added tools/tests/r188607_startup_boot_guard.js to check all four guards.
+- Manual assertions against freshly fetched remote source passed 9/9 (four code guards + five test-script content checks). The Node test file itself has not been executed; no build/runtime test was run.
