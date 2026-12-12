@@ -643,6 +643,11 @@ namespace AgentServer
 				{
 					Conf.ClientProfileId = iniData["Server"]["ClientProfileId"].Replace(" ", "");
 				}
+				if (!string.Equals(Conf.ClientProfileId, "R187237", StringComparison.OrdinalIgnoreCase)
+					&& !string.Equals(Conf.ClientProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+				{
+					throw new InvalidOperationException("Unsupported ClientProfileId: " + Conf.ClientProfileId);
+				}
 				// Preserve the full-compatibility defaults when a key is absent; explicit false remains supported.
 				if (iniData["Server"].ContainsKey("EnableRxTranslation"))
 				{
@@ -692,8 +697,8 @@ namespace AgentServer
 				Log.Information("EnableBroadSystemMappings={0} useLoginTrafficManager={1} authorizedTranslatePairs=rx:{2}/tx:{3} mappingPairsBroad=rx:{4}/tx:{5} manifestRowsExcluded=rx:{6}/tx:{7} broadDemandSeeded=rx:{8}/tx:{9}",
 					Conf.EnableBroadSystemMappings, Conf.useLoginTrafficManager, global::AgentServer.Structuring.Opcode.OpcodeRxResolver.FromManifest(false, Conf.ClientProfileId).Count, global::AgentServer.Structuring.Opcode.OpcodeTxResolver.FromManifest(false, Conf.ClientProfileId).Count,
 					(Conf.ClientProfileId == "R188607" ? global::AgentServer.Structuring.Opcode.R188607BroadTestMappingSet.RxEntries.Count : global::AgentServer.Structuring.Opcode.BroadTestMappingSet.RxEntries.Count), (Conf.ClientProfileId == "R188607" ? global::AgentServer.Structuring.Opcode.R188607BroadTestMappingSet.TxEntries.Count : global::AgentServer.Structuring.Opcode.BroadTestMappingSet.TxEntries.Count),
-					global::AgentServer.Structuring.Opcode.BroadTestMappingSet.ExcludedRxCount, global::AgentServer.Structuring.Opcode.BroadTestMappingSet.ExcludedTxCount,
-					global::AgentServer.Structuring.Opcode.BroadTestMappingSet.DemandedRxPairs.Count, global::AgentServer.Structuring.Opcode.BroadTestMappingSet.DemandedTxPairs.Count);
+					(Conf.ClientProfileId == "R188607" ? global::AgentServer.Structuring.Opcode.R188607BroadTestMappingSet.ExcludedRxCount : global::AgentServer.Structuring.Opcode.BroadTestMappingSet.ExcludedRxCount), (Conf.ClientProfileId == "R188607" ? global::AgentServer.Structuring.Opcode.R188607BroadTestMappingSet.ExcludedTxCount : global::AgentServer.Structuring.Opcode.BroadTestMappingSet.ExcludedTxCount),
+					(Conf.ClientProfileId == "R188607" ? global::AgentServer.Structuring.Opcode.R188607BroadTestMappingSet.DemandedRxPairs.Count : global::AgentServer.Structuring.Opcode.BroadTestMappingSet.DemandedRxPairs.Count), (Conf.ClientProfileId == "R188607" ? global::AgentServer.Structuring.Opcode.R188607BroadTestMappingSet.DemandedTxPairs.Count : global::AgentServer.Structuring.Opcode.BroadTestMappingSet.DemandedTxPairs.Count));
 				Log.Information("Relay advertise IP for LOGIN_OK: {0}:{1}", Conf.GetRelayAdvertiseIP(), Conf.RelayPort);
 				string buildStamp = GetAssemblyBuildStamp();
 				Log.Information("ServerBuild={0}", buildStamp);
