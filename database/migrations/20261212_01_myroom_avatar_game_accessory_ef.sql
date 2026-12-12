@@ -70,7 +70,9 @@ PROCEDURE usp_myRoomSetCharacterSetting(
   IN transAcNeck INT, IN transPet INT, IN transExpansion INT, IN transAcWrist INT,
   IN transAcBooster INT, IN transAcTail INT,
   IN gHead INT, IN gAccHand INT, IN gAccFoot INT, IN gTopBody INT,
-  IN gAccPose INT, IN gAccBack INT, IN gAccEvent INT, IN efHeadBack INT
+  IN gAccPose INT, IN gAccBack INT, IN gAccEvent INT, IN efHeadBack INT,
+  IN transGHead INT, IN transGAccHand INT, IN transGAccFoot INT, IN transGTopBody INT,
+  IN transGAccPose INT, IN transGAccBack INT, IN transGAccEvent INT, IN transEFHeadBack INT
 )
 NO SQL
 BEGIN
@@ -118,14 +120,14 @@ BEGIN
     fdPart = CASE
       WHEN transAcTail > 20000 AND transAcTail < 30000 AND transAcTail <> 65535 THEN transAcTail
       WHEN acTail <> 65535 THEN acTail ELSE fdPart END,
-    fdGHead = IF(gHead <> 65535, gHead, fdGHead),
-    fdGAccHand = IF(gAccHand <> 65535, gAccHand, fdGAccHand),
-    fdGAccFoot = IF(gAccFoot <> 65535, gAccFoot, fdGAccFoot),
-    fdGTopBody = IF(gTopBody <> 65535, gTopBody, fdGTopBody),
-    fdGAccPose = IF(gAccPose <> 65535, gAccPose, fdGAccPose),
-    fdGAccBack = IF(gAccBack <> 65535, gAccBack, fdGAccBack),
-    fdGAccEvent = IF(gAccEvent <> 65535, gAccEvent, fdGAccEvent),
-    fdEFHeadBack = IF(efHeadBack <> 65535, efHeadBack, fdEFHeadBack)
+    fdGHead = IF(transGHead <> 65535, transGHead, IF(gHead <> 65535, gHead, fdGHead)),
+    fdGAccHand = IF(transGAccHand <> 65535, transGAccHand, IF(gAccHand <> 65535, gAccHand, fdGAccHand)),
+    fdGAccFoot = IF(transGAccFoot <> 65535, transGAccFoot, IF(gAccFoot <> 65535, gAccFoot, fdGAccFoot)),
+    fdGTopBody = IF(transGTopBody <> 65535, transGTopBody, IF(gTopBody <> 65535, gTopBody, fdGTopBody)),
+    fdGAccPose = IF(transGAccPose <> 65535, transGAccPose, IF(gAccPose <> 65535, gAccPose, fdGAccPose)),
+    fdGAccBack = IF(transGAccBack <> 65535, transGAccBack, IF(gAccBack <> 65535, gAccBack, fdGAccBack)),
+    fdGAccEvent = IF(transGAccEvent <> 65535, transGAccEvent, IF(gAccEvent <> 65535, gAccEvent, fdGAccEvent)),
+    fdEFHeadBack = IF(transEFHeadBack <> 65535, transEFHeadBack, IF(efHeadBack <> 65535, efHeadBack, fdEFHeadBack))
   WHERE fdUserNum = usernum AND fdCharacter = pcharacter;
 
   IF ROW_COUNT() <= 0 THEN
@@ -149,7 +151,9 @@ PROCEDURE usp_myRoomSetCostumeCharacterSetting(
   IN transAcNeck INT, IN transPet INT, IN transExpansion INT, IN transAcWrist INT,
   IN transAcBooster INT, IN transAcTail INT,
   IN gHead INT, IN gAccHand INT, IN gAccFoot INT, IN gTopBody INT,
-  IN gAccPose INT, IN gAccBack INT, IN gAccEvent INT, IN efHeadBack INT
+  IN gAccPose INT, IN gAccBack INT, IN gAccEvent INT, IN efHeadBack INT,
+  IN transGHead INT, IN transGAccHand INT, IN transGAccFoot INT, IN transGTopBody INT,
+  IN transGAccPose INT, IN transGAccBack INT, IN transGAccEvent INT, IN transEFHeadBack INT
 )
 NO SQL
 BEGIN
@@ -206,14 +210,14 @@ BEGIN
       fdACNeck=IFNULL(vAcNeck,fdACNeck), fdPet=IFNULL(vPet,fdPet),
       fdExpansion=IFNULL(vExpansion,fdExpansion), fdACWrist=IFNULL(vAcWrist,fdACWrist),
       fdACBooster=IFNULL(vAcBooster,fdACBooster), fdPart=IFNULL(vAcTail,fdPart),
-      fdGHead=IF(gHead<>65535,gHead,fdGHead),
-      fdGAccHand=IF(gAccHand<>65535,gAccHand,fdGAccHand),
-      fdGAccFoot=IF(gAccFoot<>65535,gAccFoot,fdGAccFoot),
-      fdGTopBody=IF(gTopBody<>65535,gTopBody,fdGTopBody),
-      fdGAccPose=IF(gAccPose<>65535,gAccPose,fdGAccPose),
-      fdGAccBack=IF(gAccBack<>65535,gAccBack,fdGAccBack),
-      fdGAccEvent=IF(gAccEvent<>65535,gAccEvent,fdGAccEvent),
-      fdEFHeadBack=IF(efHeadBack<>65535,efHeadBack,fdEFHeadBack)
+      fdGHead=IF(transGHead<>65535,transGHead,IF(gHead<>65535,gHead,fdGHead)),
+      fdGAccHand=IF(transGAccHand<>65535,transGAccHand,IF(gAccHand<>65535,gAccHand,fdGAccHand)),
+      fdGAccFoot=IF(transGAccFoot<>65535,transGAccFoot,IF(gAccFoot<>65535,gAccFoot,fdGAccFoot)),
+      fdGTopBody=IF(transGTopBody<>65535,transGTopBody,IF(gTopBody<>65535,gTopBody,fdGTopBody)),
+      fdGAccPose=IF(transGAccPose<>65535,transGAccPose,IF(gAccPose<>65535,gAccPose,fdGAccPose)),
+      fdGAccBack=IF(transGAccBack<>65535,transGAccBack,IF(gAccBack<>65535,gAccBack,fdGAccBack)),
+      fdGAccEvent=IF(transGAccEvent<>65535,transGAccEvent,IF(gAccEvent<>65535,gAccEvent,fdGAccEvent)),
+      fdEFHeadBack=IF(transEFHeadBack<>65535,transEFHeadBack,IF(efHeadBack<>65535,efHeadBack,fdEFHeadBack))
   WHERE fdUserNum=usernum;
 
   IF ROW_COUNT() <= 0 AND NOT EXISTS(
@@ -228,10 +232,10 @@ BEGIN
        IFNULL(vFoot,0),IFNULL(vAcHead,0),IFNULL(vAcFace,0),IFNULL(vAcHand,0),
        IFNULL(vAcBack,0),IFNULL(vAcNeck,0),IFNULL(vPet,0),IFNULL(vExpansion,0),
        IFNULL(vAcWrist,0),IFNULL(vAcBooster,0),IFNULL(vAcTail,0),
-       IF(gHead=65535,0,gHead),IF(gAccHand=65535,0,gAccHand),
-       IF(gAccFoot=65535,0,gAccFoot),IF(gTopBody=65535,0,gTopBody),
-       IF(gAccPose=65535,0,gAccPose),IF(gAccBack=65535,0,gAccBack),
-       IF(gAccEvent=65535,0,gAccEvent),IF(efHeadBack=65535,0,efHeadBack));
+       IF(transGHead<>65535,transGHead,IF(gHead=65535,0,gHead)),IF(transGAccHand<>65535,transGAccHand,IF(gAccHand=65535,0,gAccHand)),
+       IF(transGAccFoot<>65535,transGAccFoot,IF(gAccFoot=65535,0,gAccFoot)),IF(transGTopBody<>65535,transGTopBody,IF(gTopBody=65535,0,gTopBody)),
+       IF(transGAccPose<>65535,transGAccPose,IF(gAccPose=65535,0,gAccPose)),IF(transGAccBack<>65535,transGAccBack,IF(gAccBack=65535,0,gAccBack)),
+       IF(transGAccEvent<>65535,transGAccEvent,IF(gAccEvent=65535,0,gAccEvent)),IF(transEFHeadBack<>65535,transEFHeadBack,IF(efHeadBack=65535,0,efHeadBack)));
   END IF;
 END //
 
