@@ -843,6 +843,7 @@
     <Compile Include="AgentServer.Packet\PartyHandle.cs" />
     <Compile Include="AgentServer.Packet\RankHandle.cs" />
     <Compile Include="AgentServer.Packet\ShopHandle.cs" />
+    <Compile Include="AgentServer.Packet\StatSystemHandle.cs" />
     <Compile Include="AgentServer.Packet\ShuSystemHandle.cs" />
     <Compile Include="AgentServer.Packet\SingleChallengeHandle.cs" />
     <Compile Include="AgentServer.Packet\TalesKnightHandle.cs" />
