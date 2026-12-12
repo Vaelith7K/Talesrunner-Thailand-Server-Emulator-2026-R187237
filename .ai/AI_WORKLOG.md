@@ -320,3 +320,12 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 1. Inspect every unmatched Room request against RoomOpcodes aliases, Client use, and handler modules; classify as handled, intentionally unsupported, or missing.
 2. Verify GuildMatch 1447 ACK with Client raw parser and test the entire waiting-room flow on R188607.
 3. Continue room lifecycle and game-mode dispatch coverage, including game start/end/rewards and room item/portal interactions.
+
+
+## 2026-12-13 — Room inner request gaps narrowed
+
+- Refined the 28 unmatched request/request-like translator entries against RoomOpcodes.cs and RoomServer.AgentServer.Handle_RoomPacket.
+- Seven mapped request names are confirmed to have no direct RoomServer dispatch case: Siege Mode base changed (wire 513), In-Game Portal enter (1322), In-Game Portal active (1628), Select Random Instance Team (1723), Runlympic race end (2198), Round start (2257), Round alive (2260).
+- These names do exist in RoomOpcodes.cs, so the gap is not just missing enum aliases. GameModeHandle contains no portal, Runlympic, round-start, or round-alive handlers. AssaultModeHandle has assault-related methods but no direct Siege base-change dispatch.
+- This is a high-priority candidate gap list, not yet a final defect verdict. Check Client-side callsites/actual feature availability and packet body contracts before adding dispatch or inventing ACKs.
+- The remaining unmatched names include many *_NOTIFY packets; classify directionality first.
