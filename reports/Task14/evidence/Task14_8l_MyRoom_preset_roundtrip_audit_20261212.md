@@ -64,3 +64,8 @@ Changing this to a shared Costume outfit or to multiple rows per character would
 - Release build: deferred until the MyRoom repair set is complete.
 - Live MariaDB procedure/table verification for preset path: incomplete.
 - Live R187237 Client acceptance: not performed.
+
+
+## Transaction status superseded by Task14.8m
+
+Section 4's partial-write risk is now addressed in source by a shared transaction covering the preset row ensure, Real stored-procedure write, and Costume/mode update, with a runtime InnoDB guard. The SaveCharSetting Real/Costume/Mode writes were also consolidated into one transaction. See [Task14.8m](Task14_8m_MyRoom_atomic_save_and_preset_transactions_20261212.md). No DB procedure/table was changed, and no build or live Client test was run.
