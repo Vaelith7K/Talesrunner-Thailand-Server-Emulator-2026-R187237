@@ -23,8 +23,8 @@ function method(signature, nextSignature) {
 }
 let passed = 0, failed = 0;
 function check(name, ok, detail) {
-  if (ok) { passed++; process.stdout.write('PASS ' + name + ' ' + detail + '\\n'); }
-  else { failed++; process.stderr.write('FAIL ' + name + ' ' + detail + '\\n'); }
+  if (ok) { passed++; process.stdout.write('PASS ' + name + ' ' + detail + '\n'); }
+  else { failed++; process.stderr.write('FAIL ' + name + ' ' + detail + '\n'); }
 }
 
 const costumeSet = procedure('usp_myRoomSetCostumeCharacterSetting');
@@ -57,5 +57,5 @@ check('character-mode-does-not-force-costume-write',
   saveHandler.includes('bChangeCostumeAvatar = true;'),
   'the existing Character-mode path can leave the single Costume row untouched');
 
-process.stdout.write('RESULT ' + (failed ? 'FAIL' : 'PASS') + ' ' + passed + '/6 checks\\n');
+process.stdout.write('RESULT ' + (failed ? 'FAIL' : 'PASS') + ' ' + passed + '/6 checks\n');
 process.exitCode = failed ? 1 : 0;
