@@ -174,3 +174,9 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 2. Record every read operation/width and order, including result/page/count/node pairs/remain/trailing slot.
 3. Audit MyInfo ACK wire `250` and SetPageNum ACK wire `774`.
 4. Only after raw parser evidence is complete, change ACK serialization if required.
+
+### Additional SavePage ACK serializer/callback comparison
+- Re-fetched the active ACK serializer. Current success body is logical ACK opcode, result 0, page, node count, node/value pairs, page remaining SP, final integer parameter (`snapshot.LastSlot` from the active handler).
+- Client SaveMyInfo manager callback `0x140384E10` receives the page as its second argument and a parsed object pointer as its third; it reads remaining SP at offset `0x18` and iterates the vector-like node/value range at offsets `0x00` and `0x08`.
+- The callback does not visibly consume a field at object offset `0x1C`. This does not establish whether the raw parser consumes or ignores the final ACK integer.
+- Legacy server code echoed the request's repeated page as the final ACK integer; current code sends `snapshot.LastSlot`. This remains unverified. No serializer change made.
