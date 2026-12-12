@@ -11,7 +11,7 @@
 
 The executable is a PE32+ x86-64 image with ImageBase `0x140000000`, SizeOfImage `0x03040000`, and PE timestamp 2026-12-08 00:15:38 UTC. The Client version resource identifies R188607. SHA-256 values are recorded above to prevent accidentally analyzing a different binary.
 
-The CSV has 2,457 unique names and 2,457 unique opcode values. Its name set is identical to the previous R187237 CSV. Compared with that CSV, 2,007 opcode numbers changed; 878 rows now have populated Wire definitions (the old CSV had no populated Wire column); 2,129 rows changed in either opcode or Wire metadata; 328 rows are unchanged in both.
+The CSV has 2,457 unique names and 2,457 unique opcode values. Its name set is identical to the complete user-supplied R187237 CSV (`csv/archive/R187237/trgame_opcode_uploaded.csv`). Compared with that uploaded baseline, 2,007 opcode numbers changed; 878 rows now have populated Wire definitions (the uploaded old CSV had zero); 2,129 rows changed in either opcode or Wire metadata; 328 rows are unchanged in both. The separate pre-existing repository CSV had 2,450 rows and 863 populated Wire definitions and remains archived at `csv/archive/R187237/trgame_unpacked_opcode.csv`.
 
 ## 2. Key raw opcode changes
 

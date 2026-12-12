@@ -21,9 +21,9 @@ The unpacked EXE is retained as the original uploaded Library artifact; this sou
 
 - 2,457 data rows, with Opcode values from 0 through 2,505.
 - No duplicate Opcode values or duplicate names detected.
-- All 2,457 names match the prior R187237 CSV; no name additions or removals.
+- All 2,457 names match the complete user-supplied R187237 CSV at `csv/archive/R187237/trgame_opcode_uploaded.csv`; no name additions or removals.
 - 2,007 Opcode values differ from the prior CSV.
-- The new CSV provides 878 non-empty Wire definitions; the previous CSV had no populated Wire definitions. This is new metadata coverage, not proof that 878 payload layouts changed.
+- The new CSV provides 878 non-empty Wire definitions. Compared with the complete user-supplied R187237 CSV archived at `csv/archive/R187237/trgame_opcode_uploaded.csv` (2,457 rows, zero populated Wire definitions), these are 878 newly populated definitions. The pre-existing repository CSV at `csv/archive/R187237/trgame_unpacked_opcode.csv` had 2,450 rows and 863 populated Wire fields; it is retained separately. This metadata comparison is not proof that 878 payload layouts changed.
 - 2,129 rows differ by Opcode or Wire metadata; 328 rows are unchanged in both fields.
 
 ## Confirmed Client-side protocol observations

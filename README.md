@@ -191,6 +191,6 @@ This is a source snapshot. The Windows build was started locally on 28 October 2
 
 ## Client protocol research baseline: R188607 (not yet runtime-supported)
 
-The active Client opcode reference in this branch is now the R188607 CSV at `csv/trgame_unpacked_opcode.csv`. The matching unpacked Client executable supplied for this baseline is documented in `client/R188607/README.md` by filename, size, and SHA-256. The prior R187237 CSV is retained at `csv/archive/R187237/trgame_unpacked_opcode.csv`.
+The active Client opcode reference in this branch is now the R188607 CSV at `csv/trgame_unpacked_opcode.csv`. The matching unpacked Client executable supplied for this baseline is documented in `client/R188607/README.md` by filename, size, and SHA-256. The pre-existing repository R187237 CSV is retained at `csv/archive/R187237/trgame_unpacked_opcode.csv`; the complete user-supplied old CSV is retained at `csv/archive/R187237/trgame_opcode_uploaded.csv`.
 
 **Important compatibility boundary:** updating the reference CSV does not by itself make the server R188607-compatible. The runtime AgentServer translation manifest and RoomServer inner-opcode translator are still R187237-specific; separate R188607 mappings and validation are required before enabling this Client against the server. The server snapshot's existing R186632/R187237 history is preserved.
