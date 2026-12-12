@@ -22,17 +22,17 @@ Direct disassembly confirms this wire sequence:
 
 The 0x161-byte block is exactly 352 bytes plus one byte. The existing server reads the two 176-byte avatar halves (46 bytes of wear/acc/EF values plus 130 bytes of dye data per half), then reads four contiguous bytes as mode + three change flags. This is size-aligned with the Client stream; the leading 8-byte value is skipped, not interpreted.
 
-### Semantic limits
+### Transform-map semantics verified; diff-vector semantics still open
 
-The disassembly proves section order and record widths. It does **not** by itself prove:
-- which 16-bit member of a transform record is the slot and which is the transform/item identifier;
-- that transform identifiers must fall within the server's current 20000–29999 guard;
-- that a transform identifier must equal the corresponding wear slot value;
-- the business meaning of each 16-bit portion of the 8-byte diff record;
-- that diff flags are limited to 0, 1, 0x100, and 0x101;
-- that the diff record character/slot fields must satisfy the current parser's character and 1–14 checks.
+Further disassembly of the Client's map-building loop at VA `0x140735580`–`0x140735775` establishes the transform record meanings:
+- It scans slots 1 through 14 independently for the Real and Costume wear arrays.
+- It selects changed values in the inclusive item-ID range 20000–29999.
+- The insertion helper at VA `0x140765830` stores the slot index as the first `u16` and the item ID as the second `u16`.
+- The serializer later writes those map entries in that same two-`u16` order.
 
-The current parser applies those checks. They are implementation assumptions, not conclusions established by the Client instruction sequence alone. Do not relax or strengthen them without a captured R188607 packet correlated with the same outfit state.
+Therefore, the current server's transform-map checks (slot 1–14, item ID 20000–29999, at most 14 entries, and item ID equal to the incoming wear value for that slot) are supported by this Client construction. The two transform maps are not the current unresolved area.
+
+The 8-byte diff-vector records remain unresolved. The serializer copies each record as a raw 8-byte value; this instruction sequence does not establish the business meaning of its four `u16` fields. The current parser interprets them as flags, character, slot, and an unused final value, and limits flags to 0, 1, 0x100, or 0x0101. Those semantic labels and constraints still need a captured R188607 packet correlated with the exact outfit change. Do not change them from disassembly of the copy loop alone.
 
 The serializer writes the diff-vector count and its 8-byte records, then passes the completed buffer to its finalization/send helper. No separate trailing business byte is written in the visible serializer body after the final record. Existing captured frames showed one byte remaining at the handler boundary; its relationship to the packet sequence/framing layer remains to be verified. Keep it explicitly classified as an unassigned trailer until the framing path or a fresh R188607 capture resolves it.
 
