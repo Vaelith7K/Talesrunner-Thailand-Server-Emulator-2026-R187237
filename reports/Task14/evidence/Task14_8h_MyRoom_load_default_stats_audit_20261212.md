@@ -33,6 +33,13 @@ The retained DB capture contains the corresponding two-layer SELECT shape: Real 
 
 A zero character ID currently receives the existing success ACK and returns without a DB write. This behavior is left unchanged because the protocol meaning of zero is not established by the available Client evidence.
 
+
+### Costume row character-key caveat
+
+The retained DB query capture shows the default-character load joining `UserCostumeCharacterSetting` on both `fdUserNum` and `fdCharacter`, while the live table definition previously supplied by the Owner has a primary key on `fdUserNum` alone. The Costume row is therefore a single account-level row tagged with one character ID. When its `fdCharacter` does not equal the selected Real character, the join produces NULL Costume columns and the query's `IFNULL(...,0)` expressions return an empty Costume half.
+
+This is a confirmed data-model constraint and a possible explanation for Costume state appearing empty after changing the selected character. It is not changed here: the Client's intended semantics for the single shared Costume row are not established, and automatically copying or re-keying the row on character selection could overwrite the user's only saved Costume outfit. Keep this as a MyRoom behavior gate until a controlled Client test confirms what should happen when switching away from and back to a different character.
+
 ## 3. Character Stats Reset / Confirm
 
 The current source path remains intact:
