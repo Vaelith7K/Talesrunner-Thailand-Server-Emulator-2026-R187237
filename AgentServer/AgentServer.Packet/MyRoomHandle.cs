@@ -1933,97 +1933,111 @@ namespace AgentServer.Packet
 		private static bool MyRoomSetSlotItemSetting(int UserNum, int slotNum, string SlotName, AvatarInfo m_AvatarInfo, AvatarInfo cosAvatar, bool useCostume, out int err)
 		{
 			err = 0;
+			MySqlTransaction transaction = null;
 			try
 			{
-				// Empty incoming name would wipe a previously saved title.
+				using MySqlConnection connection = new MySqlConnection(Conf.Connstr);
+				connection.Open();
+
+				// The live slot procedure has no transaction-control statements or
+				// nested procedure calls. Require a transactional backing table before
+				// grouping its Real write with the Costume/mode update.
+				using (MySqlCommand engineCheck = new MySqlCommand(
+					"SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='UserMyRoomSlotSettingInfo' LIMIT 1",
+					connection))
+				{
+					string engine = Convert.ToString(engineCheck.ExecuteScalar());
+					if (!string.Equals(engine, "InnoDB", StringComparison.OrdinalIgnoreCase))
+					{
+						Log.Error("MyRoom preset save refused: UserMyRoomSlotSettingInfo is not InnoDB (engine={0})", engine);
+						return false;
+					}
+				}
+
+				transaction = connection.BeginTransaction(IsolationLevel.ReadCommitted);
+
+				// Empty incoming name must not wipe a previously saved title.
 				if (string.IsNullOrEmpty(SlotName))
 				{
-					using (MySqlConnection peek = new MySqlConnection(Conf.Connstr))
+					using MySqlCommand peekCmd = new MySqlCommand(
+						"SELECT fdSlotName FROM UserMyRoomSlotSettingInfo WHERE fdUserNum=@u AND fdSlotNum=@s LIMIT 1",
+						connection, transaction);
+					peekCmd.Parameters.AddWithValue("@u", UserNum);
+					peekCmd.Parameters.AddWithValue("@s", slotNum);
+					object prev = peekCmd.ExecuteScalar();
+					if (prev != null && prev != DBNull.Value)
 					{
-						peek.Open();
-						using MySqlCommand peekCmd = new MySqlCommand(
-							"SELECT fdSlotName FROM UserMyRoomSlotSettingInfo WHERE fdUserNum=@u AND fdSlotNum=@s LIMIT 1",
-							peek);
-						peekCmd.Parameters.AddWithValue("@u", UserNum);
-						peekCmd.Parameters.AddWithValue("@s", slotNum);
-						object prev = peekCmd.ExecuteScalar();
-						if (prev != null && prev != DBNull.Value)
+						string keep = Convert.ToString(prev);
+						if (!string.IsNullOrEmpty(keep))
 						{
-							string keep = Convert.ToString(prev);
-							if (!string.IsNullOrEmpty(keep))
-							{
-								SlotName = keep;
-							}
+							SlotName = keep;
 						}
 					}
 				}
-				// Ensure slot row exists — SP only auto-inserts slot 0 (err=1 otherwise).
-				using (MySqlConnection ensure = new MySqlConnection(Conf.Connstr))
+
+				// Ensure nonzero slot rows exist before the legacy procedure's UPDATE.
+				using (MySqlCommand ins = new MySqlCommand(
+					@"INSERT IGNORE INTO UserMyRoomSlotSettingInfo
+						(fdUserNum, fdSlotNum, fdSlotName, fdCharacter, fdHead, fdTopBody, fdDownBody, fdFoot,
+						 fdACHead, fdACFace, fdACHand, fdACBack, fdACNeck, fdPet, fdExpansion, fdACWrist, fdACBooster, fdTail)
+					  VALUES (@u,@s,@n,@c,0,0,0,0,0,0,0,0,0,0,0,0,0,0)",
+					connection, transaction))
 				{
-					ensure.Open();
-					using MySqlCommand ins = new MySqlCommand(
-						"INSERT IGNORE INTO UserMyRoomSlotSettingInfo (fdUserNum, fdSlotNum, fdSlotName, fdCharacter, fdHead, fdTopBody, fdDownBody, fdFoot, fdACHead, fdACFace, fdACHand, fdACBack, fdACNeck, fdPet, fdExpansion, fdACWrist, fdACBooster, fdTail) VALUES (@u,@s,@n,@c,0,0,0,0,0,0,0,0,0,0,0,0,0,0)",
-						ensure);
 					ins.Parameters.AddWithValue("@u", UserNum);
 					ins.Parameters.AddWithValue("@s", slotNum);
 					ins.Parameters.AddWithValue("@n", SlotName ?? string.Empty);
 					ins.Parameters.AddWithValue("@c", (int)m_AvatarInfo.m_character);
-					try
-					{
-						ins.ExecuteNonQuery();
-					}
-					catch (Exception exEnsure)
-					{
-						// Keep the legacy fallback (the slot row may already exist or the
-						// deployed schema may differ), but never hide why the pre-insert failed.
-						Log.Warning("MyRoom slot row pre-insert failed user={0} slot={1}: {2}",
-							UserNum, slotNum, exEnsure.Message);
-					}
+					ins.ExecuteNonQuery();
 				}
-				using MySqlCommandHelper mySqlCommandHelper = new MySqlCommandHelper("usp_myRoomSetSlotItemSetting");
-				mySqlCommandHelper.AddParamInt("usernum", UserNum);
-				mySqlCommandHelper.AddParamInt("slotNum", slotNum);
-				mySqlCommandHelper.AddParamVarString("pSlotName", SlotName ?? string.Empty);
-				mySqlCommandHelper.AddParamInt("charact", m_AvatarInfo.m_character);
-				mySqlCommandHelper.AddParamInt("head", m_AvatarInfo.m_head);
-				mySqlCommandHelper.AddParamInt("topbody", m_AvatarInfo.m_topBody);
-				mySqlCommandHelper.AddParamInt("downbody", m_AvatarInfo.m_downBody);
-				mySqlCommandHelper.AddParamInt("foot", m_AvatarInfo.m_foot);
-				mySqlCommandHelper.AddParamInt("acHead", m_AvatarInfo.m_acHead);
-				mySqlCommandHelper.AddParamInt("acFace", m_AvatarInfo.m_acFace);
-				mySqlCommandHelper.AddParamInt("acHand", m_AvatarInfo.m_acHand);
-				mySqlCommandHelper.AddParamInt("acBack", m_AvatarInfo.m_acBack);
-				mySqlCommandHelper.AddParamInt("acNeck", m_AvatarInfo.m_acNeck);
-				mySqlCommandHelper.AddParamInt("pet", m_AvatarInfo.m_pet);
-				mySqlCommandHelper.AddParamInt("expansion", m_AvatarInfo.m_expansion);
-				mySqlCommandHelper.AddParamInt("acWrist", m_AvatarInfo.m_acWrist);
-				mySqlCommandHelper.AddParamInt("acBooster", m_AvatarInfo.m_acBooster);
-				mySqlCommandHelper.AddParamInt("acTail", m_AvatarInfo.m_accTail);
-				mySqlCommandHelper.ExecuteSingle();
-				if (mySqlCommandHelper.HasResult())
+
+				// Run the existing live Real-half procedure on the same connection and
+				// transaction. Its ret=1 means the requested slot row was not updated.
+				using (MySqlCommand saveCmd = new MySqlCommand("usp_myRoomSetSlotItemSetting", connection, transaction))
 				{
-					err = mySqlCommandHelper.GetInt("ret");
+					saveCmd.CommandType = CommandType.StoredProcedure;
+					saveCmd.Parameters.Add("usernum", MySqlDbType.Int32).Value = UserNum;
+					saveCmd.Parameters.Add("slotNum", MySqlDbType.Int32).Value = slotNum;
+					saveCmd.Parameters.Add("pSlotName", MySqlDbType.VarString).Value = SlotName ?? string.Empty;
+					saveCmd.Parameters.Add("charact", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_character;
+					saveCmd.Parameters.Add("head", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_head;
+					saveCmd.Parameters.Add("topbody", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_topBody;
+					saveCmd.Parameters.Add("downbody", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_downBody;
+					saveCmd.Parameters.Add("foot", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_foot;
+					saveCmd.Parameters.Add("acHead", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_acHead;
+					saveCmd.Parameters.Add("acFace", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_acFace;
+					saveCmd.Parameters.Add("acHand", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_acHand;
+					saveCmd.Parameters.Add("acBack", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_acBack;
+					saveCmd.Parameters.Add("acNeck", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_acNeck;
+					saveCmd.Parameters.Add("pet", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_pet;
+					saveCmd.Parameters.Add("expansion", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_expansion;
+					saveCmd.Parameters.Add("acWrist", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_acWrist;
+					saveCmd.Parameters.Add("acBooster", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_acBooster;
+					saveCmd.Parameters.Add("acTail", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_accTail;
+					using MySqlDataReader reader = saveCmd.ExecuteReader(CommandBehavior.SingleRow);
+					if (!reader.Read())
+					{
+						err = 1;
+						transaction.Rollback();
+						return false;
+					}
+					err = Convert.ToInt32(reader["ret"]);
 					if (err != 0)
 					{
+						transaction.Rollback();
 						return false;
 					}
 				}
-				else
+
+				// Persist Costume half + mode in the same transaction as the Real SP.
+				using (MySqlCommand cosCmd = new MySqlCommand(
+					@"UPDATE UserMyRoomSlotSettingInfo SET
+						fdCosCharacter=@cc, fdCosHead=@ch, fdCosTopBody=@ct, fdCosDownBody=@cd, fdCosFoot=@cf,
+						fdCosACHead=@cah, fdCosACFace=@caf, fdCosACHand=@cak, fdCosACBack=@cab, fdCosACNeck=@can,
+						fdCosPet=@cp, fdCosExpansion=@ce, fdCosACWrist=@cw, fdCosACBooster=@cb, fdCosTail=@ctl,
+						fdCostumeMode=@cm
+				  WHERE fdUserNum=@u AND fdSlotNum=@s",
+					connection, transaction))
 				{
-					return false;
-				}
-				// Costume half + mode (columns added for Thai dual-half slots).
-				using (MySqlConnection cosConn = new MySqlConnection(Conf.Connstr))
-				{
-					cosConn.Open();
-					using MySqlCommand cosCmd = new MySqlCommand(
-						@"UPDATE UserMyRoomSlotSettingInfo SET
-							fdCosCharacter=@cc, fdCosHead=@ch, fdCosTopBody=@ct, fdCosDownBody=@cd, fdCosFoot=@cf,
-							fdCosACHead=@cah, fdCosACFace=@caf, fdCosACHand=@cak, fdCosACBack=@cab, fdCosACNeck=@can,
-							fdCosPet=@cp, fdCosExpansion=@ce, fdCosACWrist=@cw, fdCosACBooster=@cb, fdCosTail=@ctl,
-							fdCostumeMode=@cm
-						WHERE fdUserNum=@u AND fdSlotNum=@s",
-						cosConn);
 					cosCmd.Parameters.AddWithValue("@u", UserNum);
 					cosCmd.Parameters.AddWithValue("@s", slotNum);
 					cosCmd.Parameters.AddWithValue("@cc", (int)cosAvatar.m_character);
@@ -2044,13 +2058,21 @@ namespace AgentServer.Packet
 					cosCmd.Parameters.AddWithValue("@cm", useCostume ? 1 : 0);
 					cosCmd.ExecuteNonQuery();
 				}
+
+				transaction.Commit();
 				return true;
 			}
 			catch (Exception ex)
 			{
-				Log.Error("usp_myRoomSetSlotItemSetting Error: {0}", ex.ToString());
+				try { transaction?.Rollback(); } catch { }
+				Log.Error("usp_myRoomSetSlotItemSetting transaction failed user={0} slot={1}: {2}",
+					UserNum, slotNum, ex.ToString());
+				return false;
 			}
-			return false;
+			finally
+			{
+				transaction?.Dispose();
+			}
 		}
 
 		private static void MyRoomGetUserSlotInfo(int UserNum, out List<MyRoomSlotInfo> m_vSlotInfo)
