@@ -239,3 +239,14 @@ A source file containing R188607 comments or a README naming R188607 is not suff
 - Adjacent route verification: GET_AVATAR_REQ, GET_AVATAR_ITEMS_REQ, shop purchase, storage list/gift/receive, MYROOM_REQ, missions and legacy attendance have explicit ClientConnection cases. New Attendance info has an explicit enum alias case; New Attendance reward is explicitly delegated from PackedAckMap to AttendanceHandle before generic ACK handling. No new Attendance routing change was needed.
 - Piero Olympic remains a likely stub domain: PieroOlympicHandle returns fixed ACK objects for info/points/shop/level-up/join; shop-buy and join consume at most one Int32 and do not visibly perform purchase/party state changes. Treat as not ready if R188607 deployment is expected to expose that event; verify Client feature exposure and DB contracts before implementation.
 - Mission/event status and multiple PackedAckMap entries also use padded/empty response bodies whose full Client-side data contract is not proven. Table presence or ACK emission is not feature completion.
+
+
+## 2026-12-13 — R188607 Protocol Diagnostics name-table loading
+
+- Runtime evidence showed `wireNameTable= rows=0`, which caused every Raw Opcode label to report `NAME_TABLE_ABSENT` even when the raw-to-logical translator was functioning.
+- Confirmed `tools/trgame_client_opcodes_R188607.tsv` contains wire 1597 as `eServer_AUCTION_SCHEDULE` (`CSV_UNIQUE`). Its missing Logical label is a separate Agent enum/dispatch question and must not be conflated with the missing wire-name table.
+- Updated `ProtocolDump.LoadWireNames` to search from `AppDomain.CurrentDomain.BaseDirectory` (including the deployed `tools` subfolder) before the existing working-directory fallbacks. If no valid table loads, `NameTableError` now records a clear missing-table diagnostic.
+- Added the R188607 TSV as AgentServer project Content, linked to `tools\\trgame_client_opcodes_R188607.tsv` and copied to output with `PreserveNewest`, so Debug/Release output includes the file in the expected relative location.
+- Expanded AgentServer startup logging to print the name-table load error alongside path and row count.
+- Source changes committed in three commits: `7b53fed697659fb0f34898edd174fb6099e2add1` (loader), `83cb32858f722a5bca87e57e6549d4d5da3e9b76` (startup diagnostics), and `fe9650119d372cc2f11fc2abd717b4f4d9cd4d06` (project content deployment).
+- Verification boundary: source and project edits are committed; no C# Release build, deployed-folder inspection, or live Client runtime test has been performed in this pass. Next validate the output contains `tools\\trgame_client_opcodes_R188607.tsv` and startup reports a nonzero row count, then inspect whether logical 1597 has a valid Agent enum/handler route.
