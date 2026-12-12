@@ -45,3 +45,28 @@ This is a chronological engineering log for continuity across sessions. Append n
 ### Immediate next step
 
 Locate the real ACK serializer and `StatSystemSp` implementation paths from the repository tree/project files, then inspect their full contents and compare against the R188607 client evidence. Do not modify StatSystem code until this trace is complete.
+
+## 2026-12-13 — StatSystem ACK, TX boundary, and dispatch audit
+
+### Confirmed mapping evidence
+- R188607 manifest CSV plus generated opcode table confirm:
+  - SavePage: RX 1470 -> logical 90; TX logical 1541 -> wire 1177.
+  - SetPageNum: RX 661 -> logical 81; TX logical 707 -> wire 774.
+  - SaveTitle: RX 1130 -> logical 479; TX logical 742 -> wire 954.
+  - MyInfo: RX 67 -> logical 186; TX logical 1490 -> wire 250.
+- `ClientConnection.EncryptPacket` resolves logical -> raw TX through the connection's `Profile.Tx` before framing/encryption. `SendAsync(NetPacket)` uses the translated path; `SendAsyncRaw` intentionally bypasses it.
+- R188607 narrow ApprovedRx/ApprovedTx lists are empty. Broad map is generated from all non-identity R188607 manifest entries. Source defaults for ClientProfileId/RX/TX/broad mode are R188607/true/true/true, but settings.ini can override them. Actual deployed settings.ini is not available in this repo inspection, so runtime gate state is unknown.
+
+### Critical finding: StatSystem inbound handlers are not wired
+- Full `ClientConnection.cs` inspection shows `HandleReceived` dispatches through `switch ((Opcodes)num)`, but the file contains no `StatSystem` references or StatSystem switch cases.
+- The handler implementation exists in `AgentServer/AgentServer.Packet/StatSystemHandle.cs`: `HandleSavePage`, `HandleSetPageNum`, and `HandleSaveTitle`.
+- `StatSystemSp.SendMyInfo` exists in `AgentServer/AgentServer.Packet.Send/StatSystemMyInfoAck.cs`, but no receive-switch route calls it either.
+- Therefore the request serializers and mappings can be correct while the feature still fails because no inbound handler is reached. This is a confirmed source-level routing gap, not a live-client diagnosis.
+- Current ACK body in `StatSystemMyInfoAck.cs` is known from source, but SavePage ACK receive-side layout in the R188607 client remains unaudited. Do not claim the ACK is correct yet.
+- Current repository tree does not contain a distinct StatSystem SavePage acceptance script; previous note wording about an updated static assertion was not confirmed.
+
+### Next actions
+1. Add the missing four inbound routes (MyInfo, SavePage, SetPageNum, SaveTitle) in the Agent receive switch, using the existing handlers and ordinary `SendAsync` TX mapping path.
+2. Add a focused static acceptance check proving each route exists and the mapping direction is as expected.
+3. Inspect the R188607 client receive-side ACK parsers before changing ACK body serialization.
+4. Consolidate and perform Release build later, after the related StatSystem audit/change set is complete. Live-client verification remains pending.
