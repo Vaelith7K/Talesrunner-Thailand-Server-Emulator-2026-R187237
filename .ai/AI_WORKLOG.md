@@ -261,3 +261,22 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 1. Finish StatSystem active-path and ACK review.
 2. Build opcode-to-handler coverage reports for AgentServer and RoomServer, separating handled, stubbed, intentionally ignored, unmapped, and special-raw paths.
 3. Continue service startup and account/login/profile dependency audit.
+
+
+## 2026-12-13 — Preliminary outer request dispatch scan and stub flags
+
+### Scan method and limitation
+- Parsed the 726 entries in the R188607 outer manifest and selected 325 names ending in `_REQ` or `_PROTOCOL`.
+- Searched exact enum-name references in `ClientConnection.cs`, `PackedAckMap.cs`, and `LobbyUnhandledHandle.cs`: 301 were referenced and 24 were not.
+- This is a **preliminary source scan only**, not a missing-handler verdict. It does not yet include all dedicated handler files, enum aliases, numeric special cases, or service bridges. Example: `PieroOlympicHandle.TryHandle` is invoked by LobbyUnhandledHandle and contains opcode names not repeated in the top-level dispatcher.
+
+### Confirmed behavior worth deeper review
+- `LobbyUnhandledHandle.TryHandle` first calls `PieroOlympicHandle.TryHandle`.
+- Current `PieroOlympicHandle` returns canned info/points/shop/level-up/join ACK packets. For shop buy and join party it reads at most one int and sends an ACK; no purchase/party persistence or transaction is visible in this handler. Treat Piero Olympic as a likely stub until another service/state path is proven.
+- Lobby fallback consumes several requests without sending a response, including SUCCESS_JUDGEMENT, Quest Interrogation requests (the grouped block), and Oneday Buff load (comment explicitly says empty buffs are consumed without a response). Confirm Client behavior before changing these.
+- `PackedAckMap` maps many otherwise-unhandled requests to generic PackedEmptyAck responses. For each such pair, determine if a zero/empty response is valid for the R188607 Client or whether the feature is incomplete.
+
+### Next
+1. Extend the dispatch scan to include all dedicated handler files and numeric/alias routes; produce a precise per-opcode status rather than a simple string-reference count.
+2. Prioritize features with state-changing requests that currently return canned ACKs or no response.
+3. Use R188607 Client serializer/parser evidence to implement only the active feature contracts; preserve intentionally unsupported/unused legacy features with explicit documented status.
