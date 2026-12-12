@@ -2816,7 +2816,7 @@ FROM tblAvatarCharacterSetting WHERE fdUserNum=@u AND fdCharacter=@c", conn);
 			{
 				try
 				{
-					User.setAvatarInfoAndSendTCP(advancedAvatarInfo);
+					User.setAvatarInfoAndSendTCP(advancedAvatarInfo, replaceAvatarState: true);
 				}
 				catch (Exception exSend)
 				{
