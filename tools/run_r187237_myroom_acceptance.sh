@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+node tools/tests/r187237_myroom_savecharsetting_parser_acceptance.js
+node tools/tests/r187237_myroom_savecharsetting_transaction_acceptance.js
+node tools/tests/r187237_myroom_preset_roundtrip_acceptance.js
+node tools/tests/r187237_myroom_preset_transaction_acceptance.js
+node tools/tests/r187237_myroom_default_character_replace_acceptance.js
+node tools/tests/r187237_myroom_dye_layer_type_acceptance.js
