@@ -21,7 +21,7 @@ This project is based on **[arstacth/TR_SERVER_20260922](https://github.com/arst
 | Database | MariaDB 10.4.28 with `utf8mb4` |
 | Runtime | .NET Framework 4.8 |
 | Build | Visual Studio or Build Tools with MSBuild and the .NET Framework 4.8 targeting pack |
-| Client | Compatible TalesRunner R186632 client |
+| Client | R188607 profile is the current default test baseline; live gameplay compatibility still requires validation |
 
 ## Build from source
 
@@ -118,7 +118,7 @@ runtime/
   iteminfo/
 ```
 
-The server programs must start with `runtime\` as their working directory. `AgentServer.exe` checks for `settings.ini`, `hash.ini`, and `bin\TRServer.dll` at startup. Preserve any additional assets from the runtime bundle you use. This repository contains source, not a ready-to-run bundle. Do not commit your runtime folder or credentials.
+The server programs must start with `runtime\` as their working directory. `AgentServer.exe` checks for `settings.ini`, `hash.ini`, and `bin\TRServer.dll` at startup. Preserve any additional assets from the runtime bundle you use. This repository contains source, not a ready-to-run bundle. The default source profile is `R188607`; set `[Server] ClientProfileId=R188607` in the shared `settings.ini` for AgentServer and RoomServer. Keep `EnableRxTranslation=true`, `EnableTxTranslation=true`, and `EnableBroadSystemMappings=true` for the current compatibility-test mode. R188607 routing is implemented, but full gameplay compatibility still needs Release build and live Client validation. Do not commit your runtime folder or credentials.
 
 After completing either setup method above, open **Command Prompt**, change to the runtime folder, and start the programs in this order:
 

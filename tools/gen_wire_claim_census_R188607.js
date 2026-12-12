@@ -63,7 +63,7 @@ for (const e of manifest) {
 const csvWireOfName = new Map();
 const csvNamesOfWire = new Map();
 {
-  const lines = read('csv/archive/R188607/trgame_unpacked_opcode.csv').split('\n');
+  const lines = read('csv/trgame_unpacked_opcode.csv').split('\n');
   for (let i = 1; i < lines.length; i++) {
     const cols = lines[i].split(',');
     if (cols.length < 2) continue;

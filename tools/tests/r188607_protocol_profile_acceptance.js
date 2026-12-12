@@ -29,4 +29,5 @@ ok(myRoom.includes('if (first == 2)')&&myRoom.includes('clientNodeCount * 6')&&m
 ok(read('tools/gen_r187237_opcode_table.js').includes('csv/archive/R187237/trgame_unpacked_opcode.csv'),'R187237 generator remains pinned');
 ok(read('tools/room_opcode_alignment_audit.js').includes('csv/archive/R187237/trgame_unpacked_opcode.csv'),'R187237 Room audit remains pinned');
 ok(read('tools/room_opcode_alignment_audit_R188607.js').includes('R188607OpcodeTable.cs'),'R188607 Room audit manifest');
+ok(read('tools/gen_wire_claim_census_R188607.js').includes("read('csv/trgame_unpacked_opcode.csv')"),'R188607 wire census source CSV');
 console.log('R188607 profile static acceptance: PASS');
