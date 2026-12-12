@@ -74,5 +74,34 @@ check('migration-does-not-replace-stats-procedures',
     && !/PROCEDURE usp_UserCharacterStat(?:Reset|Confirm)/i.test(migration),
   'avatar persistence migration leaves both Stats stored procedures untouched');
 
-process.stdout.write('RESULT ' + (failed ? 'FAIL' : 'PASS') + ' ' + passed + '/9 checks\n');
+check('status-reset-wire-matches-client-disassembly',
+  resetHandler.includes('0x1406BEA30')
+    && resetHandler.includes('reader.ReadLEInt16()')
+    && resetHandler.includes('reader.ReadLEInt32()'),
+  'Client serializer 0x1406BEA30 sends character u16 then resetType u32');
+check('status-confirm-wire-matches-client-disassembly',
+  confirmHandler.includes('0x1406BEC70')
+    && confirmHandler.includes('firstValue(u32)')
+    && confirmHandler.includes('selectedStatNum(u32)')
+    && confirmHandler.includes('statNum = reader.ReadLEInt32()'),
+  'Client serializer 0x1406BEC70 sends character, first value, selected stat number');
+check('status-rx-diagnostics-capture-wire-values',
+  resetHandler.includes('MyRoomStatus RX action=reset')
+    && confirmHandler.includes('MyRoomStatus RX action=confirm')
+    && resetHandler.includes('payloadBytes')
+    && confirmHandler.includes('trailingBytes'),
+  'ProtocolDebug logs both request layouts and any unconsumed Confirm tail');
+check('status-db-diagnostics-capture-result-shape',
+  resetDb.includes('int resultRows = 0;')
+    && resetDb.includes('resultRows++')
+    && resetDb.includes('MyRoomStatus DB action=reset')
+    && confirmDb.includes('int resultRows = 0;')
+    && confirmDb.includes('resultRows++')
+    && confirmDb.includes('MyRoomStatus DB action=confirm'),
+  'ProtocolDebug logs row count, itemDescNum, attrCount and reset outputs');
+check('confirm-variable-tail-is-explicitly-documented',
+  confirmHandler.includes('firstValue==2 appends a count and stat-node records'),
+  'Client Confirm may append stat-node data when firstValue equals 2; parser behavior remains unchanged');
+
+process.stdout.write('RESULT ' + (failed ? 'FAIL' : 'PASS') + ' ' + passed + '/14 checks\n');
 process.exitCode = failed ? 1 : 0;
