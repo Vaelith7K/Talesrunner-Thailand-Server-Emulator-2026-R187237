@@ -1,0 +1,46 @@
+# AI Project Context — TalesRunner R188607
+
+> Internal working notes for the coding assistant. Read this file and `AI_WORKLOG.md` before making repository changes. These notes are operational context, not a substitute for source code, packet captures, or client-side evidence.
+
+## Project identity
+
+- **Active client/protocol target:** TalesRunner **R188607**.
+- **Repository:** `Vaelith7K/Talesrunner-Thailand-Server-Emulator-2026-R187237`.
+- **Active working branch verified on 2026-12-13:** `work/r187237-room-inner-opcode-compat`.
+- The repository name contains R187237 for historical reasons. Do **not** infer that R187237 is the active target. The README on the working branch explicitly identifies R188607 as the active default Client protocol profile and R187237 as an isolated compatibility profile.
+- Treat the user's supplied R188607 Client/Opcode CSV and `trgame_unpacked.exe` as important protocol evidence. Do not invent their local paths, hashes, or contents; retrieve the actual file/evidence when needed.
+
+## Working rules
+
+1. Before editing, inspect the current branch and relevant files. Do not assume a remembered commit SHA is still the branch head.
+2. Keep R188607 as the active target unless the user explicitly changes it.
+3. Analyze the Client as well as the server when protocol behavior is unclear. Separate observed facts, inferred behavior, and unverified hypotheses.
+4. Do not use Qoder or Cline. Do not propose those workflows.
+5. Make a coherent set of related changes before reporting build results. The user prefers a consolidated **Release** build review rather than repeated per-file build reports.
+6. Do not claim a build or live-client test passed unless its output/evidence was actually observed.
+7. Preserve unrelated systems and custom helper files. Avoid broad reverts or branch switches without explicit need.
+8. Record significant investigation, edits, decisions, test outcomes, blockers, and next steps in `AI_WORKLOG.md` as work proceeds.
+9. Never store credentials, passwords, access tokens, private keys, or live player secrets in these notes.
+
+## Current work stream
+
+### StatSystem — SavePage
+
+- The working-branch version of `AgentServer/AgentServer.Packet/StatSystemHandle.cs` was inspected on 2026-12-13.
+- Current handler reads leading `page` and `count`, then `count` node pairs, `claimedRemain`, a repeated page value, and expects one trailing sequence byte.
+- It validates count (0–64), exact payload length, duplicate/negative node values, repeated-page equality, and trailing-byte count; then calls `StatSystemSp.SavePage`, reloads a snapshot, and sends `StatSystemSavePageAck`.
+- This confirms the current server implementation shape only. It does **not** prove the R188607 client accepts the ACK or that SavePage works end-to-end.
+- Next: verify request/ACK layout against R188607 client evidence and traces; inspect the ACK serializer and database procedure/state semantics before changing anything.
+
+### Planned investigation order
+
+1. Complete StatSystem SavePage request/ACK validation.
+2. Investigate Avatar behavior and protocol.
+3. Investigate GuildMatch behavior and protocol.
+4. Investigate Room behavior and protocol.
+5. Consolidate changes, then perform the requested Release build review.
+6. Test against the actual R188607 client and record exact outcomes.
+
+## Important distinction
+
+A source file containing R188607 comments or a README naming R188607 is not sufficient proof of live compatibility. Mark a feature as **implemented**, **build-verified**, and **client-verified** separately.
