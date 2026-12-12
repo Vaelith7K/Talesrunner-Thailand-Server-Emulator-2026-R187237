@@ -109,7 +109,7 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 
 ### Regression guard and verification
 - Reworked `tools/tests/r188607_statsystem_dispatch_acceptance.js` to verify the actual fallback order and the SavePage delegation into the R188607-aware parser.
-- In-memory assertions against the fetched current source passed **20/20** checks, including the eight R188607 raw/logical mapping pairs.
+- In-memory assertions against the fetched current source passed **17/17** checks, including the eight R188607 raw/logical mapping pairs.
 - This was not a local execution of the committed Node test, not a C# build, not a DB test, and not a live Client test.
 - The R188607 binary was located in Library as `trgame_unpacked(1).exe`; its SHA-256 was computed as `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`, matching the Client SHA recorded in the existing SavePage request audit. This establishes the exact binary used for the next ACK reverse-engineering pass.
 
