@@ -5,18 +5,19 @@ using LocalCommons.Network;
 namespace AgentServer.Packet.Send
 {
 	/// <summary>
-	/// R187237 client wire ACK 1797 for eServer_GUILDMATCH_GET_LATEST_MATCH_ACK.
+	/// R187237 uses raw ACK 1797; R188607 uses raw ACK 420 for eServer_GUILDMATCH_GET_LATEST_MATCH_ACK.
 	/// This opcode is not present in the current legacy logical opcode table, so
 	/// callers must send this packet through ClientConnection.SendAsyncRaw().
 	/// </summary>
 	public sealed class GuildMatch_GetLatestMatchAck : NetPacket
 	{
-		private const ushort ClientWireOpcode = 1797;
+		private const ushort R187237ClientWireOpcode = 1797;
 
 		public GuildMatch_GetLatestMatchAck(short matchType, IReadOnlyList<GuildLastMatchInfo> matches, byte last)
 		{
 			_ = last;
-			ns.Write(ClientWireOpcode);
+			ushort ackOpcode = string.Equals(global::AgentServer.Conf.ClientProfileId, "R188607", System.StringComparison.OrdinalIgnoreCase) ? (ushort)420 : R187237ClientWireOpcode;
+				ns.Write(ackOpcode);
 			ns.Write(matchType);
 			ns.Write(matches != null ? matches.Count : 0);
 

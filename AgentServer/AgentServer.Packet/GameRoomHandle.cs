@@ -544,8 +544,8 @@ namespace AgentServer.Packet
 			}
 			else
 			{
-				Log.Warning("Raw295 GuildMatch target resolution rejected userNum={0} partyId={1} sourceCandidates={2} targetCandidates={3} legacyRoom={4}",
-					currentAccount.UserNum, partyId, sourceCandidates.Count, targetCandidates.Count,
+				Log.Warning("ENTER_ROOM_GUILDMATCH raw={0} target resolution rejected userNum={1} partyId={2} sourceCandidates={3} targetCandidates={4} legacyRoom={5}",
+					enterGuildMatchWire, currentAccount.UserNum, partyId, sourceCandidates.Count, targetCandidates.Count,
 					legacyRoom != null ? legacyRoom.ID : 0);
 				Client.SendAsync(new GameRoom_EnterRoomError(1, 155, last));
 			}
