@@ -1774,10 +1774,10 @@ namespace AgentServer.Packet
 				return true;
 			}
 
+			MySqlConnection connection = new MySqlConnection(Conf.Connstr);
 			MySqlTransaction transaction = null;
 			try
 			{
-				using MySqlConnection connection = new MySqlConnection(Conf.Connstr);
 				connection.Open();
 
 				// All affected routines are direct DML (no transaction control or nested
@@ -1866,6 +1866,7 @@ namespace AgentServer.Packet
 			finally
 			{
 				transaction?.Dispose();
+				connection.Dispose();
 			}
 		}
 
@@ -1949,10 +1950,10 @@ namespace AgentServer.Packet
 		private static bool MyRoomSetSlotItemSetting(int UserNum, int slotNum, string SlotName, AvatarInfo m_AvatarInfo, AvatarInfo cosAvatar, bool useCostume, out int err)
 		{
 			err = 0;
+			MySqlConnection connection = new MySqlConnection(Conf.Connstr);
 			MySqlTransaction transaction = null;
 			try
 			{
-				using MySqlConnection connection = new MySqlConnection(Conf.Connstr);
 				connection.Open();
 
 				// The live slot procedure has no transaction-control statements or
@@ -2091,6 +2092,7 @@ namespace AgentServer.Packet
 			finally
 			{
 				transaction?.Dispose();
+				connection.Dispose();
 			}
 		}
 
