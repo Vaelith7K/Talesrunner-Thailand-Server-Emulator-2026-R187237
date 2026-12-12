@@ -176,3 +176,13 @@ A source file containing R188607 comments or a README naming R188607 is not suff
 - Lobby fallback has explicit consume-without-response paths, including success judgement, a Quest Interrogation request group, and Oneday Buff load (comment says empty buffs: consume, send nothing). These may be intentional for particular client flows but are not evidence of full feature implementation; check Client expectations and UI effects.
 - `PackedAckMap` has a request→ACK catalogue that uses generic `PackedEmptyAck` for many features unless an earlier special branch handles them. This must be classified as a protocol stub vs a legitimate empty response per opcode; do not count table presence as implementation.
 - These are audit flags, not a blanket instruction to implement every legacy feature. Determine whether each R188607 Client actually exposes/uses the feature and what its ACK/data contract is before implementing it.
+
+
+## StatSystem SaveTitle live-route correction — 2026-12-13
+
+- Updated `PackedAckMap.TrySendEmptyAck` so SaveTitle delegates to `StatSystemHandle.HandleSaveTitle` rather than the permissive inline stored-procedure branch.
+- The active route now uses the R188607 request length check (page u32 + title length u16 + Big5 bytes + sequence byte), and transactional `StatSystemSp.SaveTitle` persistence. Database failure is handled by the dedicated failure path instead of being logged and followed by a false success ACK.
+- Verified the transactional persistence method still accepts legacy page 0, writes the title row in a transaction, and updates the in-memory title only after commit. This preserves the explicit legacy page-0 compatibility while improving persistence correctness.
+- Updated `tools/tests/r188607_statsystem_dispatch_acceptance.js` with checks for live delegation, exact framing, page-0 compatibility, and transaction semantics.
+- Manual assertions against the freshly fetched branch source passed 7/7 for this focused correction. This is not execution of the committed Node test, not a C# build, not a DB test, and not a live Client test.
+- SetPageNum remains on the existing inline PackedAckMap path for now because it has profile/avatar refresh side effects that the dedicated handler does not yet preserve. It requires a deliberate consolidation before being rerouted.
