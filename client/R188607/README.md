@@ -80,6 +80,16 @@ The server's Status ACK serializers currently write:
 
 The R188607 receive dispatcher at VA `0x14071B2C0` independently confirms these layouts. Inner protocol 15 reads Reset ACK fields as `statNum:u32`, `itemDescNum:u32`, `count:u32`, then repeated `AttrType:u16 + AttrValue:f32`; protocol 18 reads `itemDescNum:u32`, `count:u32`, then the same repeated attributes. Failure protocols 16 and 19 each read one byte. These match the current server ACK packet classes. This is static Client disassembly evidence; live packet capture remains useful for end-to-end confirmation.
 
+## StatSystem Client request serializers
+
+The following request layouts were inspected directly in the R188607 executable:
+
+- **SavePage**, serializer VA `0x14070A130`, caller VA `0x140384730`: outer opcode 1470, page `u32`, node count `u32`, repeated node records (`nodeType:u32 + selected:u32`), claimed remaining points `u32`, and the same page number again as `u32`; the packet finalizer appends the sequence byte. The caller stores the page argument into the repeated-page field and the Client's remaining-point value into the preceding field.
+- **SetPageNum**, serializer VA `0x14070A4C0`: outer opcode 661 followed by page `u32`, then packet finalization/sequence.
+- **SaveTitle**, serializer VA `0x14037F4F4`: outer opcode 1130, page `u32`, title length `u16`, then the title bytes, followed by packet finalization/sequence. The string helper writes the length prefix before the bytes.
+
+The prior AgentServer SavePage parser expected only one trailing `u32` before the sequence byte. It now consumes and validates the repeated page field, requiring it to equal the leading page number. This is a Client-assembly-backed correction; the remaining-point calculation and SQL persistence contract are unchanged.
+
 ## Runtime profile implementation in the active branch
 
 The branch `work/r187237-room-inner-opcode-compat` already contains separate profile-specific routing:

@@ -56,7 +56,7 @@ for(const raw of [824,561,1378,191,1326,1909,1253]) ok(trace.includes('rawOpcode
 ok(trace.includes('rawOpcode == 1447')&&trace.includes('rawOpcode == 420'),'R188607 GuildMatch ACK trace allowlist');
 ok(guild.includes('ackLogical=1668;ackRaw=280')&&guild.includes('ackLogical=1002;ackRaw=1781'),'R188607 GuildMatch ACK logical/raw trace IDs');
 const statHandler=read('AgentServer/AgentServer.Packet/StatSystemHandle.cs');
-ok(statHandler.includes('count * 8 + 5')&&statHandler.includes('StatSystemSp.SavePage'),'R188607 StatSystem SavePage body and persistence');
+ok(statHandler.includes('count * 8 + 9')&&statHandler.includes('int repeatedPage = reader.ReadLEInt32()')&&statHandler.includes('repeatedPage != page')&&statHandler.includes('StatSystemSp.SavePage'),'R188607 StatSystem SavePage body, repeated-page validation, and persistence');
 ok(statHandler.includes('StatSystemSavePageAck')&&statHandler.includes('snapshot.LastSlot'),'R188607 StatSystem SavePage ACK snapshot');
 ok(statHandler.includes('StatSystemSp.SetActivePage')&&statHandler.includes('StatSystemSetPageNumAck'),'R188607 StatSystem active-page write and ACK');
 ok(statHandler.includes('StatSystemSp.SaveTitle')&&statHandler.includes('StatSystemSaveTitleAck'),'R188607 StatSystem title write and ACK');

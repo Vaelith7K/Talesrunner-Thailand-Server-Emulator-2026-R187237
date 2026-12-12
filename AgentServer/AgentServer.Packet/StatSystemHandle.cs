@@ -17,14 +17,16 @@ namespace AgentServer.Packet
             {
                 if (client == null || client.CurrentAccount == null)
                     throw new InvalidOperationException("StatSystem account is unavailable.");
-                if (reader == null || reader.Remaining < 13)
+                if (reader == null || reader.Remaining < 17)
                     throw new InvalidOperationException("StatSystem SavePage frame is too short.");
 
                 int page = reader.ReadLEInt32();
                 int count = reader.ReadLEInt32();
                 if (count < 0 || count > 64)
                     throw new InvalidOperationException("StatSystem SavePage node count is invalid: " + count);
-                int expectedRemaining = checked(count * 8 + 5); // node pairs, claimed remain, sequence
+                // R188607 serializes claimedRemain and the page number a second time
+                // after the node pairs; the packet finalizer then appends one sequence byte.
+                int expectedRemaining = checked(count * 8 + 9); // node pairs + remain + repeated page + sequence
                 if (reader.Remaining != expectedRemaining)
                     throw new InvalidOperationException("StatSystem SavePage payload length mismatch.");
 
@@ -38,6 +40,9 @@ namespace AgentServer.Packet
                     desired.Add(nodeType, selected);
                 }
                 int claimedRemain = reader.ReadLEInt32();
+                int repeatedPage = reader.ReadLEInt32();
+                if (repeatedPage != page)
+                    throw new InvalidOperationException("StatSystem SavePage repeated page does not match the leading page.");
                 if (reader.Remaining != 1)
                     throw new InvalidOperationException("StatSystem SavePage has unexpected trailing bytes.");
 
