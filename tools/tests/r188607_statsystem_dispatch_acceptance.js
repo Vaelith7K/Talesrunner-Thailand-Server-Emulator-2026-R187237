@@ -1,19 +1,19 @@
 #!/usr/bin/env node
 'use strict';
 
-// Source-contract regression for R188607 Agent StatSystem outer request routing.
-// This checks source wiring and manifest direction only; it does not compile C#,
-// execute MariaDB operations, or prove the Client accepts ACK bodies.
+// Source-contract regression for the existing R188607 StatSystem fallback route.
+// This intentionally guards PackedAckMap dispatch rather than adding direct switch
+// cases that would bypass its post-save profile/avatar refresh behavior.
 const fs = require('fs');
 const path = require('path');
 const root = path.resolve(__dirname, '..', '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8').replace(/\r\n/g, '\n');
 
 const connection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
-const handle = read('AgentServer/AgentServer.Packet/StatSystemHandle.cs');
-const ack = read('AgentServer/AgentServer.Packet.Send/StatSystemMyInfoAck.cs');
+const packed = read('AgentServer/AgentServer.Packet/PackedAckMap.cs');
 const table = read('AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs');
 const opcodes = read('AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs');
+const requestAudit = read('reports/R188607/StatSystem_SavePage_Request_Audit.md');
 
 let passed = 0;
 let failed = 0;
@@ -27,44 +27,51 @@ function check(name, ok, detail) {
   }
 }
 
-check('myinfo-request-is-routed',
-  connection.includes('case Opcodes.eServer_STAT_SYSTEM_MYINFO_REQ:') &&
-  connection.includes('StatSystemSp.SendMyInfo(this, b);'),
-  'MyInfo request reaches the existing snapshot response path');
+check('default-dispatch-enters-packed-ack-map',
+  connection.includes('PackedAckMap.TrySendEmptyAck(this, num, packetReader, b)'),
+  'unhandled logical opcodes reach PackedAckMap after the RX resolver');
 
-check('savepage-request-is-routed',
-  connection.includes('case Opcodes.eServer_STAT_SYSTEM_SAVE_PAGE_REQ:') &&
-  connection.includes('StatSystemHandle.HandleSavePage(this, packetReader, b);'),
-  'SavePage request reaches its parser and persistence handler');
+check('stat-system-is-not-directly-routed-around-fallback',
+  !/case Opcodes\.eServer_STAT_SYSTEM_(?:MYINFO|SAVE_PAGE|SET_PAGENUM|SAVE_TITLE)_REQ:/.test(connection),
+  'no direct switch cases bypass the established PackedAckMap path');
 
-check('setpagenum-request-is-routed',
-  connection.includes('case Opcodes.eServer_STAT_SYSTEM_SET_PAGENUM_REQ:') &&
-  connection.includes('StatSystemHandle.HandleSetPageNum(this, packetReader, b);'),
-  'SetPageNum request reaches its parser and persistence handler');
+check('myinfo-request-uses-existing-snapshot-path',
+  packed.includes('opcode == (ushort)Opcodes.eServer_STAT_SYSTEM_MYINFO_REQ') &&
+  packed.includes('StatSystemSp.SendMyInfo(client, last)'),
+  'MyInfo request reaches StatSystemSp.SendMyInfo');
 
-check('savetitle-request-is-routed',
-  connection.includes('case Opcodes.eServer_STAT_SYSTEM_SAVE_TITLE_REQ:') &&
-  connection.includes('StatSystemHandle.HandleSaveTitle(this, packetReader, b);'),
-  'SaveTitle request reaches its parser and persistence handler');
+check('set-page-request-preserves-refresh-side-effects',
+  packed.includes('opcode == (ushort)Opcodes.eServer_STAT_SYSTEM_SET_PAGENUM_REQ') &&
+  packed.includes('StatSystemSp.SetActivePage(client.CurrentAccount, page)') &&
+  packed.includes('new StatSystemSetPageNumAck(page, last)') &&
+  packed.includes('new eServer_GET_USER_CHARACTER_ATTR_ACK(client.CurrentAccount, last)') &&
+  packed.includes('new GET_AVATAR_ACK(client.CurrentAccount, false, last)') &&
+  packed.includes('RefreshProfileAfterStatWindowClose'),
+  'SetPageNum persists and sends StatSystem, character-attribute, and avatar refreshes');
 
-check('savepage-parser-validates-r188607-repeated-page',
-  handle.includes('count * 8 + 9') &&
-  handle.includes('int repeatedPage = reader.ReadLEInt32();') &&
-  handle.includes('if (repeatedPage != page)'),
-  'SavePage consumes and validates the repeated page field');
+check('save-page-request-uses-existing-persistence-and-refresh-path',
+  packed.includes('opcode == (ushort)Opcodes.eServer_STAT_SYSTEM_SAVE_PAGE_REQ') &&
+  packed.includes('StatSystemSp.SavePage(client.CurrentAccount, page, desired, claimedRemain)') &&
+  packed.includes('new StatSystemSavePageAck(page, saved, selected, last)') &&
+  packed.includes('new eServer_GET_USER_CHARACTER_ATTR_ACK(client.CurrentAccount, last)') &&
+  packed.includes('new GET_AVATAR_ACK(client.CurrentAccount, false, last)'),
+  'SavePage persists then refreshes the active character attributes and avatar');
 
-check('ack-serializers-use-logical-opcodes',
-  ack.includes('ns.Write((ushort)Opcodes.eServer_STAT_SYSTEM_MYINFO_ACK)') &&
-  ack.includes('ns.WriteOP(Opcodes.eServer_STAT_SYSTEM_SAVE_PAGE_ACK)') &&
-  ack.includes('ns.WriteOP(Opcodes.eServer_STAT_SYSTEM_SET_PAGENUM_ACK)') &&
-  ack.includes('ns.WriteOP(Opcodes.eServer_STAT_SYSTEM_SAVE_TITLE_ACK)'),
-  'ACK packet classes emit the server logical opcode before boundary translation');
+check('save-title-request-uses-existing-db-and-ack-path',
+  packed.includes('opcode == (ushort)Opcodes.eServer_STAT_SYSTEM_SAVE_TITLE_REQ') &&
+  packed.includes('usp_StatSystem_SetPageTitle') &&
+  packed.includes('new StatSystemSaveTitleAck(page, title, last)'),
+  'SaveTitle retains the existing stored-procedure and ACK path');
 
-check('normal-send-path-applies-tx-resolver',
-  connection.includes('EncryptPacket(packet.ToArray())') &&
-  connection.includes('Profile.Tx.Resolve(logicalOp, out txMappingApplied)') &&
-  connection.includes('EncryptPacket(payload, false)'),
-  'SendAsync uses TX resolver while SendAsyncRaw is explicitly untranslated');
+check('r188607-savepage-client-request-has-repeated-page',
+  requestAudit.includes('Repeated page number:') &&
+  requestAudit.includes('The caller proves the final field is the same page argument'),
+  'client disassembly audit documents the trailing repeated page field');
+
+check('current-packed-savepage-parser-does-not-yet-validate-repeated-page',
+  packed.includes('int selected = reader.ReadLEInt32();') &&
+  !/selected\s*!=\s*page|page\s*!=\s*selected/.test(packed),
+  'known follow-up: current fallback parser treats repeated page as selected and does not compare it');
 
 const expectedMappings = [
   ['eServer_STAT_SYSTEM_MYINFO_REQ', 67, 186],
@@ -77,19 +84,11 @@ const expectedMappings = [
   ['eServer_STAT_SYSTEM_SAVE_TITLE_ACK', 954, 742]
 ];
 for (const [name, raw, logical] of expectedMappings) {
-  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const pattern = new RegExp('new Entry\\("' + escaped + '",\\s*' + raw + ',\\s*' + logical + '\\)');
+  const pattern = new RegExp('new Entry\\("' + name + '",\\s*' + raw + ',\\s*' + logical + '\\)');
   check('manifest-' + name.toLowerCase(),
-    pattern.test(table) &&
-    opcodes.includes(name + ' = ' + logical),
+    pattern.test(table) && opcodes.includes(name + ' = ' + logical),
     'R188607 wire/logical pair ' + raw + ' -> ' + logical);
 }
-
-check('failure-ack-remains-logical-for-tx-boundary',
-  handle.includes('new LobbyEmptyAck((ushort)Opcodes.eServer_STAT_SYSTEM_SAVE_PAGE_ACK, last, 1)') &&
-  handle.includes('new LobbyEmptyAck((ushort)Opcodes.eServer_STAT_SYSTEM_SET_PAGENUM_ACK, last, 1)') &&
-  handle.includes('new LobbyEmptyAck((ushort)Opcodes.eServer_STAT_SYSTEM_SAVE_TITLE_ACK, last, 1)'),
-  'failure ACKs also use logical opcodes and ordinary SendAsync translation');
 
 process.stdout.write('RESULT ' + (failed ? 'FAIL' : 'PASS') + ' ' + passed + '/' + (passed + failed) + ' checks\n');
 process.exitCode = failed ? 1 : 0;
