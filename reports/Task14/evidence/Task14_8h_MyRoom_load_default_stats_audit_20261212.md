@@ -40,6 +40,13 @@ The retained DB query capture shows the default-character load joining `UserCost
 
 This is a confirmed data-model constraint and a possible explanation for Costume state appearing empty after changing the selected character. It is not changed here: the Client's intended semantics for the single shared Costume row are not established, and automatically copying or re-keying the row on character selection could overwrite the user's only saved Costume outfit. Keep this as a MyRoom behavior gate until a controlled Client test confirms what should happen when switching away from and back to a different character.
 
+
+### Default-avatar zero-slot overlay caveat
+
+The current `Account.setAvatarInfoAndSendTCP` path applies the default-character query result through `CopyItemPartsUnlessUnset`. That helper skips `0` for body wear slots 1–4, while applying zero for the other wear/accessory/EF slots. Consequently, when a newly selected character's DB row has zero in one of those four body slots, the in-memory slot is not cleared by this overlay and may retain the previously worn body's item.
+
+This is confirmed source behavior, but the intended meaning of zero at this particular default-avatar handoff is not established. It may be a legacy fallback intended to preserve starter clothes. Do not change it by globally altering `CopyItemPartsUnlessUnset`; first verify a character-switch case where the destination DB row has an empty body slot and compare the expected Client appearance.
+
 ## 3. Character Stats Reset / Confirm
 
 The current source path remains intact:
