@@ -9,6 +9,7 @@ const root = path.resolve(__dirname, '..', '..');
 const handle = fs.readFileSync(path.join(root, 'AgentServer/AgentServer.Packet/MyRoomHandle.cs'), 'utf8');
 const ack = fs.readFileSync(path.join(root, 'AgentServer/AgentServer.Packet.Send/MyRoom_GetCharacterSetting_ACK.cs'), 'utf8');
 const migration = fs.readFileSync(path.join(root, 'database/migrations/20261212_01_myroom_avatar_game_accessory_ef.sql'), 'utf8');
+const statusConfirmMigration = fs.readFileSync(path.join(root, 'database/migrations/20261212_02_myroom_status_confirm_consistency.sql'), 'utf8');
 
 function method(startText, endText) {
   const start = handle.indexOf(startText);
