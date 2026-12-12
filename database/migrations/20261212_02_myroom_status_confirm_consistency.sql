@@ -41,10 +41,14 @@ BEGIN
   DECLARE vCurrentStatReset INT DEFAULT -1;
   DECLARE vExcludedStat INT DEFAULT NULL;
   DECLARE vStatAttrCount INT DEFAULT 0;
+  DECLARE vTransactionStarted TINYINT DEFAULT 0;
 
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
-    ROLLBACK;
+    IF vTransactionStarted = 1 THEN
+      ROLLBACK;
+      SET vTransactionStarted = 0;
+    END IF;
     RESIGNAL;
   END;
 
@@ -53,6 +57,7 @@ BEGIN
   END IF;
 
   START TRANSACTION;
+  SET vTransactionStarted = 1;
 
   SELECT fdItemNum INTO vItemDescNum
   FROM EssenAvatarItemCPKRef
@@ -122,6 +127,7 @@ BEGIN
     AND fdItemDescNum = vOwnedItemDescNum;
 
   COMMIT;
+  SET vTransactionStarted = 0;
 
   -- Preserve the original C# reader contract and original base-stat filtering.
   SELECT vOwnedItemDescNum AS itemDescNum,
