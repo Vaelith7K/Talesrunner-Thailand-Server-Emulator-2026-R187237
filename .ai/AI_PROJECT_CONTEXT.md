@@ -91,3 +91,15 @@ A source file containing R188607 comments or a README naming R188607 is not suff
 - MyInfo, SetPageNum, and SaveTitle are still handled by their existing first-stage PackedAckMap branches; the duplicate second-stage LobbyUnhandled cases remain shadowed. Do not change those paths casually.
 - SavePage ACK's final selected/last-slot value is still awaiting Client receive-side verification. The current dedicated handler uses `snapshot.LastSlot`; the former inline parser echoed the trailing repeated-page value. Do not assume either is correct until the Client parser is traced.
 - Static in-memory checks against current fetched source passed 20/20. This was not execution of the committed Node runner, not a Release build, and not a live-client test.
+
+## Client ACK callback reconnaissance — 2026-12-13
+
+- SHA-verified Client binary: Library `trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`, ImageBase `0x140000000`.
+- The binary contains callback labels for:
+  - `CTRStatSystemManager::onRecvStatSystem_MyInfo_OK`
+  - `CTRStatSystemManager::onRecvStatSystem_SaveMyInfo_OK`
+  - `CTRStatSystemManager::onRecvStatSystem_SetPageNum_OK`
+  - corresponding failure callbacks for MyInfo, SaveMyInfo, SetPageNum, SaveTitle; and SaveTitle OK.
+- Disassembly xrefs locate the MyInfo OK callback body near `0x1403849B0`, SaveMyInfo OK near `0x140384E10`, and SetPageNum OK near `0x140385100`. These are manager/UI callbacks operating on already-parsed data, not the raw network ACK parser.
+- The SaveMyInfo callback iterates page node/value entries and consumes a per-page remaining-point value from its parsed data structure. This is consistent with the broad fields emitted by the current SavePage ACK, but it does not prove the wire order, result handling, or final selected-slot field.
+- Do not change ACK body serializers based only on these callback observations. The raw receive-side ACK parser and exact field consumption remain pending.
