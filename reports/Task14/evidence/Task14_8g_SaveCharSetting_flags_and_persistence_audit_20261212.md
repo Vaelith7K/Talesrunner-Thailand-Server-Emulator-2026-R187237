@@ -7,7 +7,7 @@ Scope: re-audit of the uploaded Client binary plus 13 retained raw frames, follo
 
 ## 1. Corrected Client wire layout
 
-The fixed avatar payload is two `0xB0` blocks (Real then Costume). The next four bytes are:
+The fixed avatar payload is two `0xB0` blocks (Real then Costume). This matches the server layout: 15 wear words + 7 accessory words + 1 EF word = 46 bytes, plus `Conf.AvatarDyePadBytes = 130`, for 176 bytes (`0xB0`) per half. The next four bytes are:
 
 `costumeMode:u8, realChanged:u8, costumeChanged:u8, modeChanged:u8`
 
