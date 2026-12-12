@@ -25,8 +25,9 @@ check('single-connection-boundary',
   'all preset writes use one connection');
 check('transaction-start-before-writes',
   method.includes('transaction = connection.BeginTransaction(IsolationLevel.ReadCommitted);')
-    && method.indexOf('BeginTransaction') < method.indexOf('INSERT IGNORE INTO UserMyRoomSlotSettingInfo'),
-  'transaction begins before slot row creation and procedure update');
+    && method.indexOf('BeginTransaction') < method.indexOf('SELECT fdSlotName FROM UserMyRoomSlotSettingInfo')
+    && method.indexOf('BeginTransaction') < method.indexOf('usp_myRoomSetSlotItemSetting'),
+  'transaction begins before title lookup and stored-procedure update');
 check('transactional-engine-guard',
   method.includes('FROM information_schema.TABLES')
     && method.includes("TABLE_NAME='UserMyRoomSlotSettingInfo'")
@@ -36,10 +37,11 @@ check('title-read-in-transaction',
   method.includes('SELECT fdSlotName FROM UserMyRoomSlotSettingInfo')
     && method.includes('connection, transaction);'),
   'preserving the previous title participates in the transaction');
-check('slot-row-insert-in-transaction',
-  method.includes('INSERT IGNORE INTO UserMyRoomSlotSettingInfo')
-    && method.includes('connection, transaction)'),
-  'row creation participates in the transaction');
+check('slot-entitlement-check-preserved',
+  method.includes('usp_myRoomSetSlotItemSetting')
+    && method.includes('if (err != 0)')
+    && !method.includes('INSERT IGNORE INTO UserMyRoomSlotSettingInfo'),
+  'C# does not create missing slot rows; live procedure retains nonzero-slot existence check');
 check('real-procedure-in-transaction',
   method.includes('new MySqlCommand("usp_myRoomSetSlotItemSetting", connection, transaction)')
     && method.includes('saveCmd.CommandType = CommandType.StoredProcedure;'),
