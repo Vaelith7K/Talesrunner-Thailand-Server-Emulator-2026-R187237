@@ -221,3 +221,11 @@ A source file containing R188607 comments or a README naming R188607 is not suff
 - Added tools/tests/r188607_shop_character_repair_transaction.js to guard transaction creation, transaction-bound query/inserts, commit-before-success, and rollback.
 - Manual source assertions against the fetched branch passed 8/8. The Node acceptance file itself has not been executed, and this is not a MariaDB test. Table storage engines/unique constraints and stored-procedure behavior remain to be checked against the deployed DB schema.
 - No other shop purchase semantics, prices, currency deductions, or stored procedures were changed.
+
+
+## New Attendance dispatch verification correction — 2026-12-13
+
+- A follow-up audit initially suspected NEW_ATTENDANCE_RECV_REWARD_REQ was falling through to the generic empty-ACK table because its opcode appears in ReqOpcodeToAckOpcode.
+- Full inspection of PackedAckMap.TrySendEmptyAck shows an explicit special branch for this opcode **before** the generic dictionary lookup. It calls AttendanceHandle.Handle_NewAttendanceReward(client, reader, last) and returns true. Thus the reward claim handler is reachable on the live first-stage fallback; do not add a duplicate ClientConnection/Lobby route and do not remove the mapping without a separate cleanup rationale.
+- AttendanceHandle implements schedule lookup, reward-group detail lookup, unique claim row insertion, usp_giveItemByDescNum grants, and a transaction around the claim+item grants. Runtime readiness still depends on the deployed schedule file, reward group rows, stored procedure signature/transaction behavior, and InnoDB table availability.
+- No Attendance source change was made during this check. This corrects the preliminary false-positive dispatch concern.
