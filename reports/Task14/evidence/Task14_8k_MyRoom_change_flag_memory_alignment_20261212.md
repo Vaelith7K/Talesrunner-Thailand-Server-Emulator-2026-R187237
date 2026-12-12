@@ -53,3 +53,8 @@ A separate read-only inspection of current GitHub source evaluated eight relevan
 ## 5. Transaction boundary remains intentionally unchanged
 
 The Real, Costume and Costume Mode stored procedures are invoked through separate `MySqlCommandHelper` instances, each opening its own connection. A later failure can leave an earlier write committed. Do not claim transaction atomicity or introduce a transaction wrapper until the exact live definitions and all called routines are inspected for transaction control, implicit commits, and error signaling. This requires the live procedure definitions, not the starter SQL dump alone.
+
+
+## Transaction status superseded by Task14.8m
+
+The partial-write risk in section 5 is now addressed in source: changed Real, Costume and Mode procedures are invoked on one connection/transaction, with runtime InnoDB checks and one commit/rollback boundary. The defensive mode mismatch is folded into that same transaction. See [Task14.8m](Task14_8m_MyRoom_atomic_save_and_preset_transactions_20261212.md). No live DB mutation, Release build, or Client test was performed.
