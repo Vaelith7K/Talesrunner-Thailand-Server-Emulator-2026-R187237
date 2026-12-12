@@ -11,7 +11,7 @@ assert.ok(start >= 0 && end > start, 'character purchase repair method must exis
 const method = source.slice(start, end);
 
 assert.match(method, /BeginTransaction\(\)/, 'repair must open a DB transaction');
-assert.match(method, /SELECT COUNT\(\).*mySqlConnection, transaction/s, 'ownership check must use the transaction');
+assert.match(method, /SELECT COUNT\(\*\).*mySqlConnection, transaction/s, 'ownership check must use the transaction');
 assert.match(method, /INSERT INTO tblAvatarUserCharacter[\s\S]*?mySqlConnection, transaction/, 'character grant must use the transaction');
 assert.match(method, /INSERT IGNORE INTO tblAvatarCharacterSetting[\s\S]*?mySqlConnection, transaction/, 'character setting row must use the transaction');
 assert.match(method, /INSERT IGNORE INTO EssenAvatarItemCPKRef[\s\S]*?mySqlConnection, transaction/, 'CPK reference must use the transaction');
