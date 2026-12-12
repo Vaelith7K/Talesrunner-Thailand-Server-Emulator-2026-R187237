@@ -128,6 +128,11 @@ check('costume-mode-persistence-result-checked', modeWrite >= 0
   && handler.includes('bChangeRealAvatar: false, bChangeCostumeAvatar: false, bChangeAvatarMode: true)')
   && handler.includes('advancedAvatarInfo2.m_bIsUseCostume = currentAccount.advancedAvatarInfo.m_bIsUseCostume;'),
   'a failed separate Costume Mode write retains the previous persisted mode in account memory');
+check('costume-mode-noop-duplicate-is-success',
+  persistence.includes('IndexOf("Duplicate", StringComparison.OrdinalIgnoreCase)')
+  && persistence.includes('return true;')
+  && persistence.includes('usp_myRoomSetCostumeModeSetting Error: {0}'),
+  'a no-op Costume Mode UPDATE followed by duplicate INSERT is treated as an already-persisted success');
 check('costume-reload-includes-tail',
   costumeLoader.includes('IFNULL(fdPart,0) AS fdPart')
   && costumeLoader.includes('cos.SetWear(14, (ushort)r.GetInt32(14))'),
