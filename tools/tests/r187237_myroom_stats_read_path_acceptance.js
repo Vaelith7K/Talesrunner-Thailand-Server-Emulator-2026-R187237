@@ -118,7 +118,7 @@ check('stats-confirm-rejects-empty-procedure-result',
   'confirm cannot replace active attributes or ACK success with an empty result');
 
 check('status-confirm-migration-preserves-three-parameter-contract',
-  /PROCEDURE usp_UserCharacterStatConfirm\s*\\(\s*IN pUserNum INT,\s*IN pcharacter INT,\s*IN statNum INT/i.test(statusConfirmMigration),
+  /PROCEDURE usp_UserCharacterStatConfirm\s*\(\s*IN pUserNum INT,\s*IN pcharacter INT,\s*IN statNum INT/i.test(statusConfirmMigration),
   'replacement Confirm procedure preserves the exact three-IN-parameter C# contract');
 check('status-confirm-validates-reset-candidate-rules',
   statusConfirmMigration.includes('vStatKind NOT IN (0, 1)')
