@@ -687,7 +687,7 @@ namespace AgentServer
 				Log.Information("Loading Settings.ini........Done");
 				Log.Information("ProtocolDebug={0}", Conf.ProtocolDebug);
 				Log.Information("ProtocolCaptureFullBody={0} ProtocolCaptureMaxBytes={1} ProtocolDumpMaxFileBytes={2} ProtocolDumpKeepRotations={3}", Conf.ProtocolCaptureFullBody, Conf.ProtocolCaptureMaxBytes, Conf.ProtocolDumpMaxFileBytes, Conf.ProtocolDumpKeepRotations);
-				Log.Information("wireNameTable={0} rows={1}", global::AgentServer.Network.ProtocolDump.NameTablePath, global::AgentServer.Network.ProtocolDump.NameTableRowCount);
+				Log.Information("wireNameTable={0} rows={1} error={2}", global::AgentServer.Network.ProtocolDump.NameTablePath, global::AgentServer.Network.ProtocolDump.NameTableRowCount, global::AgentServer.Network.ProtocolDump.NameTableError);
 				Log.Information("EnableXignCode={0}", Conf.EnableXignCode);
 				Log.Information("ClientProfileId={0} EnableRxTranslation={1} EnableTxTranslation={2} EnableTimedOutCheck={3} TimedOutCheckTime={4}", Conf.ClientProfileId, Conf.EnableRxTranslation, Conf.EnableTxTranslation, Conf.EnableTimedOutCheck, Conf.TimedOutCheckTime);
 				// The deployed server states its own mapping state, so a live session can be read from the log
