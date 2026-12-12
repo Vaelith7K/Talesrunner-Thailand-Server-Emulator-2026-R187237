@@ -9,3 +9,4 @@ node tools/tests/r187237_myroom_preset_transaction_acceptance.js
 node tools/tests/r187237_myroom_default_character_replace_acceptance.js
 node tools/tests/r187237_myroom_dye_layer_type_acceptance.js
 node tools/tests/r187237_myroom_roomserver_avatar_payload_acceptance.js
+node tools/tests/r187237_myroom_costume_character_switch_acceptance.js
