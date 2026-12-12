@@ -1873,6 +1873,14 @@ namespace AgentServer.Packet
 				}
 				catch (Exception ex3)
 				{
+					// ROW_COUNT() is 0 when the existing mode already equals the requested
+					// value. The procedure then attempts INSERT and may raise Duplicate entry.
+					// The UPDATE was a successful no-op: the requested mode is already stored.
+					if (ex3.Message != null
+						&& ex3.Message.IndexOf("Duplicate", StringComparison.OrdinalIgnoreCase) >= 0)
+					{
+						return true;
+					}
 					flag = false;
 					Log.Error("usp_myRoomSetCostumeModeSetting Error: {0}", ex3.Message);
 					return flag;
