@@ -117,5 +117,32 @@ check('stats-confirm-rejects-empty-procedure-result',
     && confirmDb.includes('MyRoomStatus DB returned no usable Confirm attributes'),
   'confirm cannot replace active attributes or ACK success with an empty result');
 
-process.stdout.write('RESULT ' + (failed ? 'FAIL' : 'PASS') + ' ' + passed + '/16 checks\n');
+check('status-confirm-migration-preserves-three-parameter-contract',
+  /PROCEDURE usp_UserCharacterStatConfirm\\s*\\(\\s*IN pUserNum INT,\\s*IN pcharacter INT,\\s*IN statNum INT/i.test(statusConfirmMigration),
+  'replacement Confirm procedure preserves the exact three-IN-parameter C# contract');
+check('status-confirm-validates-reset-candidate-rules',
+  statusConfirmMigration.includes('vStatKind NOT IN (0, 1)')
+    && statusConfirmMigration.includes('statType=0 selects any fdKind=0 row')
+    && statusConfirmMigration.includes('(vStatCharacter <> pcharacter AND vStatCharacter <> 0) OR statNum >= 181')
+    && statusConfirmMigration.includes('character stat already selected'),
+  'Confirm validation matches Reset kind-0 and kind-1 candidate rules, including exclusions');
+check('status-confirm-requires-stat-attributes-before-update',
+  statusConfirmMigration.indexOf('character stat has no attributes') < statusConfirmMigration.indexOf('UPDATE tblAvatarUserCharacter')
+    && statusConfirmMigration.includes('vStatAttrCount < 1'),
+  'empty Stat attribute definitions are rejected before fdStatReset changes');
+check('status-confirm-update-is-transaction-guarded',
+  statusConfirmMigration.includes('DECLARE EXIT HANDLER FOR SQLEXCEPTION')
+    && statusConfirmMigration.includes('ROLLBACK;')
+    && statusConfirmMigration.includes('START TRANSACTION;')
+    && statusConfirmMigration.includes('COMMIT;'),
+  'Confirm DB mutation is protected by rollback on SQL exceptions');
+check('status-confirm-result-contract-is-preserved',
+  statusConfirmMigration.includes('AS itemDescNum')
+    && statusConfirmMigration.includes('AS AttrType')
+    && statusConfirmMigration.includes('AS AttrValue')
+    && statusConfirmMigration.includes('UNION')
+    && statusConfirmMigration.includes('fdAttr NOT IN (17,18,19,20)'),
+  'Confirm still returns stat attributes plus non-Status character attributes');
+
+process.stdout.write('RESULT ' + (failed ? 'FAIL' : 'PASS') + ' ' + passed + '/21 checks\n');
 process.exitCode = failed ? 1 : 0;
