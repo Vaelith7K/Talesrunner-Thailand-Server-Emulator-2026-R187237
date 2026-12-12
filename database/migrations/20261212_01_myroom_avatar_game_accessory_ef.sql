@@ -72,7 +72,7 @@ PROCEDURE usp_myRoomSetCharacterSetting(
   IN gHead INT, IN gAccHand INT, IN gAccFoot INT, IN gTopBody INT,
   IN gAccPose INT, IN gAccBack INT, IN gAccEvent INT, IN efHeadBack INT,
   IN transGHead INT, IN transGAccHand INT, IN transGAccFoot INT, IN transGTopBody INT,
-  IN transGAccPose INT, IN transGAccBack INT, IN transGAccEvent INT, IN transEFHeadBack INT
+  IN transGAccPose INT, IN transGAccBack INT, IN transGAccEvent INT, IN transEfHeadBack INT
 )
 NO SQL
 BEGIN
@@ -127,7 +127,7 @@ BEGIN
     fdGAccPose = IF(transGAccPose <> 65535, transGAccPose, IF(gAccPose <> 65535, gAccPose, fdGAccPose)),
     fdGAccBack = IF(transGAccBack <> 65535, transGAccBack, IF(gAccBack <> 65535, gAccBack, fdGAccBack)),
     fdGAccEvent = IF(transGAccEvent <> 65535, transGAccEvent, IF(gAccEvent <> 65535, gAccEvent, fdGAccEvent)),
-    fdEFHeadBack = IF(transEFHeadBack <> 65535, transEFHeadBack, IF(efHeadBack <> 65535, efHeadBack, fdEFHeadBack))
+    fdEFHeadBack = IF(transEfHeadBack <> 65535, transEfHeadBack, IF(efHeadBack <> 65535, efHeadBack, fdEFHeadBack))
   WHERE fdUserNum = usernum AND fdCharacter = pcharacter;
 
   IF ROW_COUNT() <= 0 THEN
@@ -153,7 +153,7 @@ PROCEDURE usp_myRoomSetCostumeCharacterSetting(
   IN gHead INT, IN gAccHand INT, IN gAccFoot INT, IN gTopBody INT,
   IN gAccPose INT, IN gAccBack INT, IN gAccEvent INT, IN efHeadBack INT,
   IN transGHead INT, IN transGAccHand INT, IN transGAccFoot INT, IN transGTopBody INT,
-  IN transGAccPose INT, IN transGAccBack INT, IN transGAccEvent INT, IN transEFHeadBack INT
+  IN transGAccPose INT, IN transGAccBack INT, IN transGAccEvent INT, IN transEfHeadBack INT
 )
 NO SQL
 BEGIN
@@ -217,7 +217,7 @@ BEGIN
       fdGAccPose=IF(transGAccPose<>65535,transGAccPose,IF(gAccPose<>65535,gAccPose,fdGAccPose)),
       fdGAccBack=IF(transGAccBack<>65535,transGAccBack,IF(gAccBack<>65535,gAccBack,fdGAccBack)),
       fdGAccEvent=IF(transGAccEvent<>65535,transGAccEvent,IF(gAccEvent<>65535,gAccEvent,fdGAccEvent)),
-      fdEFHeadBack=IF(transEFHeadBack<>65535,transEFHeadBack,IF(efHeadBack<>65535,efHeadBack,fdEFHeadBack))
+      fdEFHeadBack=IF(transEfHeadBack<>65535,transEfHeadBack,IF(efHeadBack<>65535,efHeadBack,fdEFHeadBack))
   WHERE fdUserNum=usernum;
 
   IF ROW_COUNT() <= 0 AND NOT EXISTS(
@@ -235,7 +235,7 @@ BEGIN
        IF(transGHead<>65535,transGHead,IF(gHead=65535,0,gHead)),IF(transGAccHand<>65535,transGAccHand,IF(gAccHand=65535,0,gAccHand)),
        IF(transGAccFoot<>65535,transGAccFoot,IF(gAccFoot=65535,0,gAccFoot)),IF(transGTopBody<>65535,transGTopBody,IF(gTopBody=65535,0,gTopBody)),
        IF(transGAccPose<>65535,transGAccPose,IF(gAccPose=65535,0,gAccPose)),IF(transGAccBack<>65535,transGAccBack,IF(gAccBack=65535,0,gAccBack)),
-       IF(transGAccEvent<>65535,transGAccEvent,IF(gAccEvent=65535,0,gAccEvent)),IF(transEFHeadBack<>65535,transEFHeadBack,IF(efHeadBack=65535,0,efHeadBack)));
+       IF(transGAccEvent<>65535,transGAccEvent,IF(gAccEvent=65535,0,gAccEvent)),IF(transEfHeadBack<>65535,transEfHeadBack,IF(efHeadBack=65535,0,efHeadBack)));
   END IF;
 END //
 
