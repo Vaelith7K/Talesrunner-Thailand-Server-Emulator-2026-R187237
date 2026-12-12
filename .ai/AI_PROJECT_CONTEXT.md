@@ -30,7 +30,7 @@
 - Current handler reads leading `page` and `count`, then `count` node pairs, `claimedRemain`, a repeated page value, and expects one trailing sequence byte.
 - It validates count (0–64), exact payload length, duplicate/negative node values, repeated-page equality, and trailing-byte count; then calls `StatSystemSp.SavePage`, reloads a snapshot, and sends `StatSystemSavePageAck`.
 - This confirms the current server implementation shape only. It does **not** prove the R188607 client accepts the ACK or that SavePage works end-to-end.
-- Next: verify request/ACK layout against R188607 client evidence and traces; inspect the ACK serializer and database procedure/state semantics before changing anything.
+- Next: verify the R188607 ACK receive-side layout (still pending), inspect persistence/state semantics, and verify runtime RX/TX/broad mapping settings. The SavePage request repeated-page parser is now wired into the actual first-stage fallback.
 
 ### Planned investigation order
 
@@ -80,3 +80,14 @@ A source file containing R188607 comments or a README naming R188607 is not suff
   - Receive-switch route: `08726795af0392084431391c3c66fa66fc7aa094`
   - Acceptance script: `eba5e0f2196cae09f79add67e8bad4469954ecf5`
   - Acceptance script assertion correction: `0789b1fcf3cbd17995c59ef68524803bfc8b1f7a`
+
+## Current live SavePage route — 2026-12-13 correction
+
+- Correct receive flow: `ClientConnection.HandleReceived` default branch -> `PackedAckMap.TrySendEmptyAck` -> (if not consumed) `LobbyUnhandledHandle.TryHandle`.
+- `PackedAckMap` intercepted StatSystem requests before the second-stage `LobbyUnhandledHandle`; the latter already had cases calling `StatSystemHandle`, but those were shadowed.
+- The active `PackedAckMap` SavePage branch now delegates to `StatSystemHandle.HandleSavePage`, so the R188607 repeated-page validation is on the live source path.
+- `StatSystemHandle.HandleSavePage` now also sends the established post-save `eServer_GET_USER_CHARACTER_ATTR_ACK` and `GET_AVATAR_ACK` after the SavePage ACK, preserving the former PackedAckMap side effects.
+- The old direct switch-case experiment in `ClientConnection.cs` was reverted. No direct StatSystem cases remain there.
+- MyInfo, SetPageNum, and SaveTitle are still handled by their existing first-stage PackedAckMap branches; the duplicate second-stage LobbyUnhandled cases remain shadowed. Do not change those paths casually.
+- SavePage ACK's final selected/last-slot value is still awaiting Client receive-side verification. The current dedicated handler uses `snapshot.LastSlot`; the former inline parser echoed the trailing repeated-page value. Do not assume either is correct until the Client parser is traced.
+- Static in-memory checks against current fetched source passed 20/20. This was not execution of the committed Node runner, not a Release build, and not a live-client test.
