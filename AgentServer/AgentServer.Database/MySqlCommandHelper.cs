@@ -250,6 +250,14 @@ namespace AgentServer.Database
 				avatarInfo.m_acWrist = GetUShort("cos_acWrist");
 				avatarInfo.m_acBooster = GetUShort("cos_acBooster");
 				avatarInfo.m_accTail = GetUShort("cos_acTail");
+				avatarInfo.m_ghead = GetUShort("cos_gHead");
+				avatarInfo.m_gaccHand = GetUShort("cos_gAccHand");
+				avatarInfo.m_gaccFoot = GetUShort("cos_gAccFoot");
+				avatarInfo.m_gTopBody = GetUShort("cos_gTopBody");
+				avatarInfo.m_gaccPose = GetUShort("cos_gAccPose");
+				avatarInfo.m_gaccBack = GetUShort("cos_gAccBack");
+				avatarInfo.m_gaccEvent = GetUShort("cos_gAccEvent");
+				avatarInfo.m_efHeadBack = GetUShort("cos_efHeadBack");
 			}
 			else
 			{
@@ -268,6 +276,14 @@ namespace AgentServer.Database
 				avatarInfo.m_acWrist = GetUShort("acWrist");
 				avatarInfo.m_acBooster = GetUShort("acBooster");
 				avatarInfo.m_accTail = GetUShort("acTail");
+				avatarInfo.m_ghead = GetUShort("gHead");
+				avatarInfo.m_gaccHand = GetUShort("gAccHand");
+				avatarInfo.m_gaccFoot = GetUShort("gAccFoot");
+				avatarInfo.m_gTopBody = GetUShort("gTopBody");
+				avatarInfo.m_gaccPose = GetUShort("gAccPose");
+				avatarInfo.m_gaccBack = GetUShort("gAccBack");
+				avatarInfo.m_gaccEvent = GetUShort("gAccEvent");
+				avatarInfo.m_efHeadBack = GetUShort("efHeadBack");
 			}
 		}
 
