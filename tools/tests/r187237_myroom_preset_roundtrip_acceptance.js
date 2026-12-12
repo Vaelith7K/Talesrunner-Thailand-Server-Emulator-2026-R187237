@@ -10,6 +10,9 @@ const handle = fs.readFileSync(path.join(root, 'AgentServer/AgentServer.Packet/M
 const getAck = fs.readFileSync(path.join(root, 'AgentServer/AgentServer.Packet.Send/Myroom_GetSlotInfoOK.cs'), 'utf8');
 const setAck = fs.readFileSync(path.join(root, 'AgentServer/AgentServer.Packet.Send/Myroom_SetSlotItemSettingOK.cs'), 'utf8');
 const slotInfo = fs.readFileSync(path.join(root, 'AgentServer/TRCommon/MyRoomSlotInfo.cs'), 'utf8');
+const presetStart = handle.indexOf('private static bool MyRoomSetSlotItemSetting(');
+const presetEnd = handle.indexOf('private static void MyRoomGetUserSlotInfo(', presetStart);
+const presetSave = handle.slice(presetStart, presetEnd);
 
 let passed = 0, failed = 0;
 function check(name, ok, detail) {
@@ -44,10 +47,11 @@ check('keep-marker-merge-only',
   handle.includes('if (incoming.GetWear(b) == ushort.MaxValue)')
     && handle.includes('incoming.SetWear(b, stored.GetWear(b));'),
   'preset merge resolves 65535 from saved state while preserving explicit zero');
-check('slot-row-preinsert-failure-is-observable',
-  handle.includes('catch (Exception exEnsure)')
-    && handle.includes('MyRoom slot row pre-insert failed user={0} slot={1}: {2}'),
-  'pre-insert errors are logged instead of silently discarded');
+check('slot-entitlement-check-preserved',
+  presetSave.includes('usp_myRoomSetSlotItemSetting')
+    && presetSave.includes('if (err != 0)')
+    && !presetSave.includes('INSERT IGNORE INTO UserMyRoomSlotSettingInfo'),
+  'missing nonzero slot rows remain rejected by the live procedure; C# does not create them');
 check('save-writes-costume-and-mode',
   handle.includes('fdCosCharacter=@cc')
     && handle.includes('fdCostumeMode=@cm')
