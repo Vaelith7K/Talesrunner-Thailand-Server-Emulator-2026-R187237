@@ -1450,13 +1450,10 @@ namespace AgentServer.Packet
 		{
 			Account currentAccount = Client.CurrentAccount;
 			int bodyLen = reader.Remaining;
-			// R187237 Client serializer 0x1406C0DB0 writes:
-			// [Real 0xB0][Costume 0xB0][mode:u8][slotNum:u32][nameLen:u16][name bytes].
-			// The fixed 0x161-byte avatar payload is 2 * 0xB0 + the mandatory mode byte.
-			// TRTHOLD KR used a single avatar half; retain that legacy fallback without
-			// applying the Thai mode-byte rule to it.
+			// Thai wire: Character half + Costume half (+ optional mode) + slot + name.
+			// TRTHOLD KR was single half — reading one half made slotNum=character (43) → fail 3.
 			int halfSize = 15 * 2 + 7 * 2 + 2 + Conf.AvatarDyePadBytes;
-			bool dualHalf = bodyLen >= halfSize * 2 + 7;
+			bool dualHalf = bodyLen >= halfSize * 2 + 6;
 			AvatarInfo wireReal = ReadAvatarHalf(reader);
 			AvatarInfo wireCostume = default(AvatarInfo);
 			bool useCostume = currentAccount.advancedAvatarInfo != null
@@ -1464,20 +1461,18 @@ namespace AgentServer.Packet
 			if (dualHalf)
 			{
 				wireCostume = ReadAvatarHalf(reader);
-				if (reader.Remaining < 7)
-				{
-					Log.Warning("SetSlotItemSetting truncated R187237 tail user={0} bytesLeft={1}", currentAccount.UserID, reader.Remaining);
-					Client.SendAsync(new Myroom_SetSlotItemSettingFail(3, last));
-					return;
-				}
+			}
+			if (reader.Remaining > 5)
+			{
 				byte mode = reader.ReadByte();
-				if (mode > 1)
+				if (mode <= 1)
 				{
-					Log.Warning("SetSlotItemSetting invalid R187237 Costume Mode user={0} mode={1}", currentAccount.UserID, mode);
-					Client.SendAsync(new Myroom_SetSlotItemSettingFail(3, last));
-					return;
+					useCostume = mode != 0;
 				}
-				useCostume = mode != 0;
+				else
+				{
+					reader.Offset--;
+				}
 			}
 			int slotNum = reader.ReadLEInt32();
 			string text = ReadSlotName(reader);
@@ -1588,14 +1583,29 @@ namespace AgentServer.Packet
 
 		private static string ReadSlotName(PacketReader reader)
 		{
-			// R187237 Client helper 0x140642AB0 writes a 16-bit byte length,
-			// followed immediately by that many Big5 bytes.
 			if (reader.Remaining < 2)
 			{
 				return string.Empty;
 			}
-			int nameLen = reader.ReadLEUInt16();
-			if (nameLen == 0)
+			int nameLen;
+			if (reader.Remaining >= 4)
+			{
+				int asInt = BitConverter.ToInt32(reader.Buffer, reader.Offset);
+				if (asInt >= 0 && asInt <= 64 && reader.Remaining >= 4 + asInt)
+				{
+					reader.Offset += 4;
+					nameLen = asInt;
+				}
+				else
+				{
+					nameLen = reader.ReadLEInt16();
+				}
+			}
+			else
+			{
+				nameLen = reader.ReadLEInt16();
+			}
+			if (nameLen <= 0)
 			{
 				return string.Empty;
 			}
