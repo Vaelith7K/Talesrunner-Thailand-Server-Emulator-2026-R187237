@@ -90,7 +90,7 @@ A source file containing R188607 comments or a README naming R188607 is not suff
 - The old direct switch-case experiment in `ClientConnection.cs` was reverted. No direct StatSystem cases remain there.
 - MyInfo, SetPageNum, and SaveTitle are still handled by their existing first-stage PackedAckMap branches; the duplicate second-stage LobbyUnhandled cases remain shadowed. Do not change those paths casually.
 - SavePage ACK's final selected/last-slot value is still awaiting Client receive-side verification. The current dedicated handler uses `snapshot.LastSlot`; the former inline parser echoed the trailing repeated-page value. Do not assume either is correct until the Client parser is traced.
-- Static in-memory checks against current fetched source passed 20/20. This was not execution of the committed Node runner, not a Release build, and not a live-client test.
+- Static in-memory checks against current fetched source passed 17/17. This was not execution of the committed Node runner, not a Release build, and not a live-client test.
 
 ## Client ACK callback reconnaissance — 2026-12-13
 
