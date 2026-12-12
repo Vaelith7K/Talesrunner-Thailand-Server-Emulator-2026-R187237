@@ -180,3 +180,28 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Client SaveMyInfo manager callback `0x140384E10` receives the page as its second argument and a parsed object pointer as its third; it reads remaining SP at offset `0x18` and iterates the vector-like node/value range at offsets `0x00` and `0x08`.
 - The callback does not visibly consume a field at object offset `0x1C`. This does not establish whether the raw parser consumes or ignores the final ACK integer.
 - Legacy server code echoed the request's repeated page as the final ACK integer; current code sends `snapshot.LastSlot`. This remains unverified. No serializer change made.
+
+
+## 2026-12-13 — SaveMyInfo event-wrapper disassembly (one step deeper)
+
+### What was inspected
+- Re-materialized the exact Library Client binary and verified it remains the 50,590,720-byte `trgame_unpacked(1).exe` previously SHA-verified as `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Disassembled the Client event-wrapper region around `0x14161BF50`, `0x14161C000`, `0x14161C0B0`, and `0x14161C1D0`.
+
+### Confirmed observations
+- The SaveMyInfo wrapper at `0x14161BF50` calls `0x140383950` to obtain manager/context, then calls `0x140384E10` at `0x14161BF6C`. At that call, the wrapper passes the context in RCX, result/status in EDX, and the pre-parsed data pointer in R8.
+- Therefore `0x140384E10` is a downstream manager/UI callback, while `0x14161BF50` is an event wrapper that forwards already-parsed arguments. Neither function reads the raw ACK packet bytes.
+- The SavePage event wrapper at `0x14161C000` is a separate wrapper; it uses the corresponding manager/event callback dispatch path. SaveTitle OK/Failed wrappers are nearby.
+- A contiguous `.rdata` pointer region contains several of these event-wrapper addresses. It is consistent with an event-handler callback table/vtable, but I have not proven that it is the network opcode dispatch table. Treat it only as an event-wrapper pointer table until its owner and xrefs are established.
+
+### What remains unresolved
+- No reliable direct xref from this event-wrapper pointer region to the raw network receive dispatcher has been established.
+- The parser that consumes SavePage ACK wire `1177 (0x499)` and constructs the callback's parsed data object is still not located.
+- Consequently, the final SavePage ACK integer (server currently sends `snapshot.LastSlot`; legacy branch echoed the request page) remains unverified.
+
+### Verification boundary
+- No source changes or ACK serializer changes.
+- No Release build, committed Node test execution, DB test, or live Client test.
+
+### Next step
+- Identify the raw receive dispatcher and its opcode-to-parser route for SavePage ACK wire `1177`. Start from the Client's generic packet receive/dispatch path and correlate the registered event callback rather than assuming the event wrapper table is the opcode table.
