@@ -106,7 +106,7 @@ check('diff-record-width', parser.includes('const int diffRecordSize = 8'),
   'Diff Vector records use the client-confirmed 8-byte width');
 check('diff-count-bounded', parser.includes('diffCount < 0 || diffCount > 56')
   && parser.includes('(long)diffCount * diffRecordSize + optionalTrailingBytes > reader.Remaining'),
-  'Diff Vector count and remaining Costume-map count are bounds-checked');
+  'Diff Vector count and one-byte trailing tolerance are bounds-checked');
 check('diff-fields-read', parser.includes('ushort flags = reader.ReadLEUInt16()')
   && parser.includes('ushort character = reader.ReadLEUInt16()')
   && parser.includes('ushort slot = reader.ReadLEUInt16()')
