@@ -238,3 +238,26 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 4. Audit RoomServer packed envelope/inner mapping, GuildMatch, game modes, and rewards.
 5. Audit CommunityAgentServer, RelayServer, DB schema/procedures/events, TRServerSetup, and runtime configuration.
 6. Add focused regression checks, then perform the consolidated Release build and staged live Client verification.
+
+
+## 2026-12-13 — R188607 opcode and project inventory
+
+### Mapping counts verified from generated source
+- AgentServer outer manifest: 726 name-matched entries, 18 identity and 708 non-identity; no duplicate raw or logical keys in the manifest.
+- Broad RX/TX mapping set is generated from all 708 non-identity entries. Approved RX/TX lists are empty. This broad mapping is explicitly a test mode; it does not certify handler or serializer coverage.
+- RoomServer R188607 inner translator declares 259 matched eRoom names with forward and reverse maps. Exact name match does not certify body semantics.
+
+### Architecture inventory verified from solution/project files
+- Seven solution projects: LocalCommons, AgentServer, CommunityAgentServer, LoadBalanceServer, RelayServer, RoomServer, TRServerSetup.
+- AgentServer includes distinct handler modules for avatar/item/shop, quests/missions/attendance/events, guild/GuildMatch, room bridge, farm/fishing, game modes, community and StatSystem.
+- RoomServer includes room lifecycle, MyRoom, AvatarLock, item, farm/fishing, game modes, GuildMatch, inner opcode translation, and room-to-Agent bridge.
+- CommunityAgentServer handles profile/community network paths; LoadBalanceServer handles client entry/routing; RelayServer handles UDP relay and registration.
+
+### Interpretation
+- The source has broad opcode coverage and a substantial number of domain modules, but there is no proof yet that each R188607 opcode reaches a correct handler or that every response body matches the Client.
+- Do not flip broad mapping off or change profile defaults as a shortcut: first inventory explicit raw/special paths, handler dispatch, and runtime expectations. A production-safe approved map can only be derived after tests and evidence.
+
+### Next
+1. Finish StatSystem active-path and ACK review.
+2. Build opcode-to-handler coverage reports for AgentServer and RoomServer, separating handled, stubbed, intentionally ignored, unmapped, and special-raw paths.
+3. Continue service startup and account/login/profile dependency audit.
