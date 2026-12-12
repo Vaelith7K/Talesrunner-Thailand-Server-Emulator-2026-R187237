@@ -1956,21 +1956,11 @@ namespace AgentServer.Packet
 					}
 				}
 
-				// Ensure nonzero slot rows exist before the legacy procedure's UPDATE.
-				using (MySqlCommand ins = new MySqlCommand(
-					@"INSERT IGNORE INTO UserMyRoomSlotSettingInfo
-						(fdUserNum, fdSlotNum, fdSlotName, fdCharacter, fdHead, fdTopBody, fdDownBody, fdFoot,
-						 fdACHead, fdACFace, fdACHand, fdACBack, fdACNeck, fdPet, fdExpansion, fdACWrist, fdACBooster, fdTail)
-					  VALUES (@u,@s,@n,@c,0,0,0,0,0,0,0,0,0,0,0,0,0,0)",
-					connection, transaction))
-				{
-					ins.Parameters.AddWithValue("@u", UserNum);
-					ins.Parameters.AddWithValue("@s", slotNum);
-					ins.Parameters.AddWithValue("@n", SlotName ?? string.Empty);
-					ins.Parameters.AddWithValue("@c", (int)m_AvatarInfo.m_character);
-					ins.ExecuteNonQuery();
-				}
-
+				// Do not manufacture a row for nonzero slots here. The live stored
+				// procedure deliberately returns ret=1 when a nonzero slot row does
+				// not already exist (unowned/unavailable slot). Slot 0 creation is
+				// handled by the procedure itself. Pre-inserting here would bypass
+				// that entitlement/existence check.
 				// Run the existing live Real-half procedure on the same connection and
 				// transaction. Its ret=1 means the requested slot row was not updated.
 				using (MySqlCommand saveCmd = new MySqlCommand("usp_myRoomSetSlotItemSetting", connection, transaction))
