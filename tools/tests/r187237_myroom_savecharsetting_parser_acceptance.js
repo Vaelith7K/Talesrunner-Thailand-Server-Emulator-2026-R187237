@@ -63,6 +63,8 @@ const parser = methodBody(source, 'private static bool ReadCharSettingPartPairs(
 const transform = methodBody(source, 'private static bool TryReadTransformMap(');
 const persistence = methodBody(source, 'public static bool MyRoomSetCharacterSetting(');
 const costumeLoader = methodBody(source, 'private static bool TryLoadCostumeSetting(');
+const memoryMerge = methodBody(source, 'private static void MergeWireKeepMaxIntoAccount(');
+
 
 check('handler-present', handler.length > 0, 'SaveCharSetting handler exists');
 check('mode-change-byte-alignment', handler.includes('byte costumeMode = reader.ReadByte();')
@@ -81,6 +83,20 @@ check('change-flags-gate-stored-procedures', persistence.includes('if (bChangeRe
   && persistence.includes('if (bChangeCostumeAvatar && flag)')
   && persistence.includes('if (bChangeAvatarMode && flag)'),
   'Real, Costume and mode flags independently gate their corresponding stored-procedure writes');
+
+check('memory-merge-uses-change-flags', handler.includes('MergeWireKeepMaxIntoAccount(currentAccount, advancedAvatarInfo2, bChangeRealAvatar, bChangeCostumeAvatar);')
+  && memoryMerge.includes('bool applyReal, bool applyCostume'),
+  'Account memory overlay receives the same Real and Costume change flags as DB persistence');
+check('unchanged-real-half-not-overlaid', memoryMerge.includes('if (applyReal)')
+  && memoryMerge.includes('OverlayUnlessMaxValue(ref real, wire.m_realAvatarInfo);'),
+  'an unchanged Real wire half cannot overwrite the in-memory Real state');
+check('unchanged-costume-half-not-overlaid', memoryMerge.includes('if (applyCostume)')
+  && memoryMerge.includes('OverlayUnlessMaxValue(ref cos, wire.m_costumeAvatarInfo);'),
+  'an unchanged Costume wire half cannot overwrite the in-memory Costume state');
+check('costume-mode-effective-value-retained', memoryMerge.includes('mem.m_bIsUseCostume = wire.m_bIsUseCostume;')
+  && handler.includes('advancedAvatarInfo2.m_bIsUseCostume = currentAccount.advancedAvatarInfo.m_bIsUseCostume;'),
+  'mode overlay uses the value after the defensive DB fallback has either succeeded or reverted it');
+
 check('parser-present', parser.length > 0, 'tail parser exists');
 check('transform-map-parser-present', transform.length > 0, 'bounded transform-map parser exists');
 
