@@ -68,3 +68,14 @@ A separate read-only check against the current GitHub source evaluated **12/12 c
 - The Costume table's single-row-per-user / character-key semantics remain unchanged and still require a Client behavior decision.
 - No stored procedure or table was altered by this work. The Owner's live Navicat changes to the wrist predicate and Costume Mode upsert are assumed to remain applied; this workflow did not connect to the DB.
 - No Release build, Node test execution, or live R187237 Client acceptance has been performed. Build remains deferred until the MyRoom source repair set is complete.
+
+
+## 6. Follow-up hardening after the initial 8m record
+
+Additional commits:
+- `83c988177cc5fb07ca993d9048c294bf06eb3c2a` — update the SaveCharSetting parser acceptance test for the shared transaction and effective mode flag.
+- `f4e937af6e42877236329be8a87ad0c5324b314b` — add the dedicated SaveCharSetting transaction acceptance file.
+- `7fac33ebbe38b253198094dc084dd70dd58a6218` — remove the obsolete nontransactional character-existence helper; the active no-op check now uses the same transaction connection.
+- `f235b74af78b45884f7330c061c6dbd88460c757`, `88b767d825a3aaca654f9e8c434e5627a86adcb9`, `b5ffe9d3f0bc67cea1cdab1ed67e2dc7c1bb2d4a` — mark earlier 8h/8i/8l transaction-risk notes as superseded by this report.
+
+The dedicated source-level acceptance checks now cover the effective mode mismatch being folded into the same transaction rather than written in a second call. The old separate-connection existence helper is no longer present in the active source.
