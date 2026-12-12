@@ -11,6 +11,10 @@ const sourcePath = path.join(root, 'AgentServer/AgentServer.Packet/MyRoomHandle.
 const source = fs.readFileSync(sourcePath, 'utf8');
 const dispatchPath = path.join(root, 'AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
 const dispatch = fs.readFileSync(dispatchPath, 'utf8');
+const migrationPath = path.join(root, 'database/migrations/20261212_01_myroom_avatar_game_accessory_ef.sql');
+const migration = fs.readFileSync(migrationPath, 'utf8');
+const accountPath = path.join(root, 'AgentServer/AgentServer.Structuring/Account.cs');
+const account = fs.readFileSync(accountPath, 'utf8');
 let checks = 0;
 let failures = 0;
 
@@ -179,6 +183,21 @@ check('costume-reload-includes-tail',
   costumeLoader.includes('IFNULL(fdPart,0) AS fdPart')
   && costumeLoader.includes('cos.SetWear(14, (ushort)r.GetInt32(14))'),
   'Costume reload maps the stored fdPart field into Wear slot 14');
+check('stored-procedure-argument-order-matches-csharp-binder',
+  migration.indexOf('IN gHead INT') < migration.indexOf('IN transHead INT')
+    && migration.indexOf('IN transHead INT') < migration.indexOf('IN transGHead INT')
+    && migration.indexOf('IN transEfHeadBack INT') > migration.indexOf('IN transGAccEvent INT'),
+  'Real/Costume SQL signatures follow base-half then transformed-half parameter order');
+check('stored-procedure-mode-and-sentinel-contract',
+  migration.includes("SET sql_mode = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION'")
+    && migration.includes('fdGHead = IF(transGHead <> 65535, transGHead, IF(gHead <> 65535, gHead, fdGHead))')
+    && migration.includes('fdEFHeadBack=IF(transEfHeadBack<>65535,transEfHeadBack,IF(efHeadBack<>65535,efHeadBack,fdEFHeadBack))'),
+  'migration preserves live SQL mode and 65535 KEEP / zero-clear semantics for the new fields');
+check('gacc-and-ef-descriptor-lookups',
+  account.includes('transAvatarInfo.GetAcc(i)')
+    && account.includes('ITEM_POSITION_EF.ITEM_POSITION_EF_HEADBACK')
+    && account.includes('GameAcc CPK miss') && account.includes('EF CPK miss'),
+  'the legacy descriptor lookup also covers the separate Game Accessory and EF namespaces');
 check('savecharsetting-binds-game-accessory-and-ef',
   avatarParams.includes('"gHead"') && avatarParams.includes('"gAccHand"')
     && avatarParams.includes('"gAccFoot"') && avatarParams.includes('"gTopBody"')
