@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-// Task 14.8-D — render the SaveCharSetting evidence from what the Owner's own session left behind.
+// LEGACY Task 14.8-D — render the historical SaveCharSetting evidence from the Owner's session.
+// The frame-offset interpretation below predates the binary/raw-frame re-audit in Task14_8f.
+// Do not use its [mode][skipped][3 bools] or tail offsets as the R187237 wire layout.
 //
 // Two tables, both derived by reading files as TEXT. Nothing here opens a database, a socket or a client, and
 // nothing here starts or stops a server.
@@ -295,6 +297,9 @@ const framesPath = path.join(outDir, 'Task14_8d_savecharsetting_frames_measured.
 fs.writeFileSync(
   framesPath,
   [
+    '# LEGACY OFFSET ANALYSIS — superseded by Task14_8f_R187237_SaveCharSetting_client_disassembly.md.',
+    '# Historical values below were calculated using the former [mode][skipped][3 bools] interpretation.',
+    '# Do not use the old tail offsets/flag labels as the R187237 wire layout; see Task14.8f/8g.',
     '# Task 14.8-D — the SaveCharSetting request frames still retained under bin/Logs/Agent (C->S raw 1299,',
     '# inner raw 11), read as text. tail_len is the worn-item block the handler walks: [mode][skipped][3 bools]',
     '# then the int32 at +5 (the Avatar-half count, 0 in every frame measured), the int32 at +9 the shipped',
