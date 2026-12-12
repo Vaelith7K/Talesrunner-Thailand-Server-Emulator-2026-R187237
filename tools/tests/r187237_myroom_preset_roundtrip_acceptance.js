@@ -44,6 +44,10 @@ check('keep-marker-merge-only',
   handle.includes('if (incoming.GetWear(b) == ushort.MaxValue)')
     && handle.includes('incoming.SetWear(b, stored.GetWear(b));'),
   'preset merge resolves 65535 from saved state while preserving explicit zero');
+check('slot-row-preinsert-failure-is-observable',
+  handle.includes('catch (Exception exEnsure)')
+    && handle.includes('MyRoom slot row pre-insert failed user={0} slot={1}: {2}'),
+  'pre-insert errors are logged instead of silently discarded');
 check('save-writes-costume-and-mode',
   handle.includes('fdCosCharacter=@cc')
     && handle.includes('fdCostumeMode=@cm')
