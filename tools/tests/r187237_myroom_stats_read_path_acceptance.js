@@ -103,5 +103,18 @@ check('confirm-variable-tail-is-explicitly-documented',
   confirmHandler.includes('firstValue==2 appends a count and stat-node records'),
   'Client Confirm may append stat-node data when firstValue equals 2; parser behavior remains unchanged');
 
-process.stdout.write('RESULT ' + (failed ? 'FAIL' : 'PASS') + ' ' + passed + '/14 checks\n');
+check('stats-reset-rejects-empty-procedure-result',
+  resetDb.includes('flag = resultRows > 0')
+    && resetDb.includes('userItemAttrInfo.m_iItemDescNum > 0')
+    && resetDb.includes('userItemAttrInfo.m_ItemAttr.Count > 0')
+    && resetDb.includes('MyRoomStatus DB returned no usable Reset preview'),
+  'reset cannot ACK success without a returned item and stat preview');
+check('stats-confirm-rejects-empty-procedure-result',
+  confirmDb.includes('flag = resultRows > 0')
+    && confirmDb.includes('userItemAttrInfo.m_iItemDescNum > 0')
+    && confirmDb.includes('userItemAttrInfo.m_ItemAttr.Count > 0')
+    && confirmDb.includes('MyRoomStatus DB returned no usable Confirm attributes'),
+  'confirm cannot replace active attributes or ACK success with an empty result');
+
+process.stdout.write('RESULT ' + (failed ? 'FAIL' : 'PASS') + ' ' + passed + '/16 checks\n');
 process.exitCode = failed ? 1 : 0;
