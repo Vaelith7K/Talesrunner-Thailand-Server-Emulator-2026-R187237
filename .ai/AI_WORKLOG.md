@@ -380,3 +380,13 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Verified explicit routes for avatar request/bag, Shop purchase, storage list/gift/receive, MyRoom, mission list and legacy attendance. New Attendance info routes through the alias case; New Attendance reward is explicitly routed by PackedAckMap to AttendanceHandle before the generic ACK map. No code change required.
 - PieroOlympicHandle is a likely feature stub: fixed ACKs for info/points/shop/level-up/join; buy and join only consume an optional Int32, with no visible DB or party operation. Do not treat as ready if the event is expected to be exposed.
 - Mission/event status and other PackedAckMap padded ACKs remain protocol/data-contract verification items; ACK emission alone is not completion.
+
+
+## 2026-12-13 — StatSystemHandle compile inclusion fix
+
+- Investigated reported CS0103 errors for `StatSystemHandle` in `PackedAckMap.cs` and `LobbyUnhandledHandle.cs`.
+- Confirmed `AgentServer.Packet/StatSystemHandle.cs` exists and declares `namespace AgentServer.Packet`, matching both callers.
+- Root cause: legacy explicit-item `AgentServer.csproj` omitted the source file from its `Compile` items.
+- Added exactly one `Compile Include="AgentServer.Packet\\StatSystemHandle.cs"` entry next to the other packet handlers.
+- Re-fetched the project file and verified the include exists exactly once.
+- Verification boundary: no Release build or local `Talesrunner-R187237-MAIN` checkout inspection was possible in this pass. The user must sync this commit or add the same Compile item locally; successful compilation remains unverified.
