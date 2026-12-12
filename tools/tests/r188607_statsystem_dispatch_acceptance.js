@@ -54,7 +54,7 @@ check('savepage-parser-validates-r188607-repeated-page',
   'SavePage consumes and validates the repeated page field');
 
 check('ack-serializers-use-logical-opcodes',
-  ack.includes('ns.WriteOP(Opcodes.eServer_STAT_SYSTEM_MYINFO_ACK)') &&
+  ack.includes('ns.Write((ushort)Opcodes.eServer_STAT_SYSTEM_MYINFO_ACK)') &&
   ack.includes('ns.WriteOP(Opcodes.eServer_STAT_SYSTEM_SAVE_PAGE_ACK)') &&
   ack.includes('ns.WriteOP(Opcodes.eServer_STAT_SYSTEM_SET_PAGENUM_ACK)') &&
   ack.includes('ns.WriteOP(Opcodes.eServer_STAT_SYSTEM_SAVE_TITLE_ACK)'),
