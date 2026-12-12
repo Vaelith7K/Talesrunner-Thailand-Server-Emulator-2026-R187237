@@ -268,6 +268,10 @@ namespace AgentServer.Packet
 
 		public static void Handle_PackedRoomWrap(ClientConnection Client, PacketReader reader, byte last)
 		{
+			bool isR188607Profile = string.Equals(Conf.ClientProfileId, "R188607", StringComparison.OrdinalIgnoreCase);
+			ushort outerWire = isR188607Profile ? (ushort)824 : (ushort)1885;
+			ushort registrationWire = isR188607Profile ? (ushort)1326 : (ushort)1348;
+			ushort matchActionWire = isR188607Profile ? (ushort)1909 : (ushort)1266;
 			_ = last;
 			Account currentAccount = Client.CurrentAccount;
 			int num = reader.Size - reader.Offset;
@@ -283,12 +287,12 @@ namespace AgentServer.Packet
 			// inner opcode"; no packet body or account data is recorded.
 			GuildMatchProtocolTrace.Event(Client.ConnectionId, "ROOM_PACKED_ENVELOPE_REACHED",
 				1885, Math.Max(0, num - 3), "innerWire=" + innerWire + ";dispatch=RoomServer");
-			if (innerWire == 1348)
+			if (innerWire == registrationWire)
 			{
 				GuildMatchProtocolTrace.Event(Client.ConnectionId, "ROOM_INNER_REGIST_MATCH_REQ_REACHED",
 					1348, Math.Max(0, num - 3), "outerWire=1885;dispatch=RoomServer");
 			}
-			if (innerWire == 1266)
+			if (innerWire == matchActionWire)
 			{
 				if (currentAccount.RoomServerID <= 0 ||
 					!global::AgentServer.RoomServer.RoomServerList.ContainsKey(currentAccount.RoomServerID))

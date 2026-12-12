@@ -632,12 +632,37 @@ namespace AgentServer.Network.Connections
 						CurrentAccount.SequenceNum = (byte)((b > 128) ? 1 : (b = (byte)(b * 2)));
 					}
 				}
+				bool isR187237Profile = string.Equals(Conf.ClientProfileId, "R187237", StringComparison.OrdinalIgnoreCase);
+				bool isR188607Profile = string.Equals(Conf.ClientProfileId, "R188607", StringComparison.OrdinalIgnoreCase);
+				// R188607 uses outer 824 for packed Room traffic; the first two body bytes
+				// are translated by the profile-selected RoomServer inner-opcode table.
+				if (isR188607Profile && wire == 824 && CurrentAccount != null && CurrentAccount.isLogin && CurrentAccount.InGame)
+				{
+					GameRoomHandle.Handle_PackedRoomWrap(this, packetReader, b);
+					return;
+				}
+				// These R188607 GuildMatch request opcodes are absent from the legacy enum.
+				if (isR188607Profile && wire == 561 && CurrentAccount != null && CurrentAccount.isLogin)
+				{
+					GuildMatchR187237Handle.Handle_Protocol(this, packetReader.Buffer, b);
+					return;
+				}
+				if (isR188607Profile && wire == 1378 && CurrentAccount != null && CurrentAccount.isLogin)
+				{
+					GuildMatchR187237Handle.Handle_GetGuildInfoRequest(this, packetReader.Buffer, b);
+					return;
+				}
+				if (isR188607Profile && wire == 191 && CurrentAccount != null && CurrentAccount.isLogin)
+				{
+					GuildMatchR187237Handle.Handle_MyPartyInfoRequest(this, packetReader.Buffer, b);
+					return;
+				}
 				// R187237 room traffic uses raw outer opcode 1885 as a packed room envelope.
 				// It is intentionally not part of the ordinary outer RX opcode map: the first
 				// two body bytes are the R187237 room-inner wire opcode, translated by RoomServer.
 				// Dispatch only for an account already in a room; RoomServer remains fail-closed
 				// through R187237RoomOpcodeTranslator.TryTranslateRx.
-				if (wire == 1885 && CurrentAccount != null && CurrentAccount.isLogin
+				if (isR187237Profile && wire == 1885 && CurrentAccount != null && CurrentAccount.isLogin
 					&& CurrentAccount.InGame)
 				{
 					GameRoomHandle.Handle_PackedRoomWrap(this, packetReader, b);
@@ -645,7 +670,7 @@ namespace AgentServer.Network.Connections
 				}
 				// Raw 80 is R187237 GUILDMATCH_GET_PARTY_ID_REQ. It collides with
 				// no approved logical mapping, so dispatch it explicitly before the legacy enum switch.
-				if (wire == 80 && CurrentAccount.isLogin)
+				if (isR187237Profile && wire == 80 && CurrentAccount.isLogin)
 				{
 					GuildMatchR187237Handle.Handle_GetPartyIdRequest(this, packetReader.Buffer, b);
 					return;
@@ -653,17 +678,17 @@ namespace AgentServer.Network.Connections
 				// R187237 GuildMatch packets use a distinct raw-wire namespace.
 				// Intercept before the legacy logical switch: raw 1306 collides with
 				// eServer_TALESKNIGHT_ENTER_ADVENTURE_REQ in the R186632 enum.
-				if (wire == 1642 && CurrentAccount.isLogin)
+				if (isR187237Profile && wire == 1642 && CurrentAccount.isLogin)
 				{
 					GuildMatchR187237Handle.Handle_GetGuildInfoRequest(this, packetReader.Buffer, b);
 					return;
 				}
-				if (wire == 1306 && CurrentAccount.isLogin)
+				if (isR187237Profile && wire == 1306 && CurrentAccount.isLogin)
 				{
 					GuildMatchR187237Handle.Handle_Protocol(this, packetReader.Buffer, b);
 					return;
 				}
-				if (wire == 295 && CurrentAccount.isLogin)
+				if (isR187237Profile && wire == 295 && CurrentAccount.isLogin)
 				{
 					// R187237 ENTER_ROOM_GUILDMATCH_REQ: dispatch to the existing
 					// guild-room entry handler instead of consuming it as unmapped.
@@ -675,13 +700,13 @@ namespace AgentServer.Network.Connections
 				// Raw 1469 is the R187237 Int16 status + Int64 PartyID Match Action.
 				// Resolve the complete PartyID against a unique same-RoomServer mirror
 				// before forwarding through the legacy RoomServer action handler.
-				if (wire == 1469 && CurrentAccount.isLogin)
+				if (isR187237Profile && wire == 1469 && CurrentAccount.isLogin)
 				{
 					GuildMatchR187237Handle.Handle_MatchActionRequest(this, packetReader.Buffer, b);
 					return;
 				}
 				// Raw 920 remains withheld until its body/handler contract is approved.
-				if (wire == 920 && CurrentAccount.isLogin)
+				if (isR187237Profile && wire == 920 && CurrentAccount.isLogin)
 				{
 					GuildMatchR187237Handle.Handle_MyPartyInfoRequest(this, packetReader.Buffer, b);
 					return;
