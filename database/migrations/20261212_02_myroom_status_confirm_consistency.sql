@@ -37,6 +37,9 @@ BEGIN
   DECLARE vItemDescNum INT DEFAULT NULL;
   DECLARE vOwnedItemDescNum INT DEFAULT NULL;
   DECLARE vStatCharacter INT DEFAULT NULL;
+  DECLARE vStatKind INT DEFAULT NULL;
+  DECLARE vCurrentStatReset INT DEFAULT -1;
+  DECLARE vExcludedStat INT DEFAULT NULL;
   DECLARE vStatAttrCount INT DEFAULT 0;
 
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
@@ -60,7 +63,8 @@ BEGIN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'no character template';
   END IF;
 
-  SELECT fdItemDescNum INTO vOwnedItemDescNum
+  SELECT fdItemDescNum, IFNULL(fdStatReset, -1)
+    INTO vOwnedItemDescNum, vCurrentStatReset
   FROM tblAvatarUserCharacter
   WHERE fdUserNum = pUserNum AND fdItemDescNum = vItemDescNum
   LIMIT 1
@@ -70,14 +74,36 @@ BEGIN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'no have character';
   END IF;
 
-  SELECT fdCharacter INTO vStatCharacter
+  SELECT fdCharacter, fdKind INTO vStatCharacter, vStatKind
   FROM EssenCharacterStat
   WHERE fdStatNum = statNum
   LIMIT 1;
 
-  IF vStatCharacter IS NULL
-     OR (vStatCharacter <> pcharacter AND vStatCharacter <> 0) THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'invalid character stat';
+  IF vStatKind IS NULL OR vStatKind NOT IN (0, 1) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'invalid character stat kind';
+  END IF;
+
+  -- Match the candidate rules used by usp_UserCharacterStatReset:
+  -- statType=0 selects any fdKind=0 row (no character predicate there);
+  -- statType=1 selects fdKind=1, the requested character or shared rows,
+  -- and stat numbers below 181, excluding the currently/initially reserved Stat.
+  IF vStatKind = 1 THEN
+    IF (vStatCharacter <> pcharacter AND vStatCharacter <> 0) OR statNum >= 181 THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'invalid character stat';
+    END IF;
+
+    IF vCurrentStatReset < 1 THEN
+      SELECT fdStatNum INTO vExcludedStat
+      FROM EssenCharacterStat
+      WHERE fdExceptItemNums LIKE CONCAT('%,', vItemDescNum, ',%')
+      LIMIT 1;
+    ELSE
+      SET vExcludedStat = vCurrentStatReset;
+    END IF;
+
+    IF vExcludedStat IS NOT NULL AND statNum = vExcludedStat THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'character stat already selected';
+    END IF;
   END IF;
 
   SELECT COUNT(*) INTO vStatAttrCount
