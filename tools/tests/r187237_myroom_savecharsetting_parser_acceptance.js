@@ -65,6 +65,16 @@ const persistence = methodBody(source, 'public static bool MyRoomSetCharacterSet
 const costumeLoader = methodBody(source, 'private static bool TryLoadCostumeSetting(');
 
 check('handler-present', handler.length > 0, 'SaveCharSetting handler exists');
+check('mode-change-byte-alignment', handler.includes('byte costumeMode = reader.ReadByte();')
+  && handler.includes('byte realChanged = reader.ReadByte();')
+  && handler.includes('byte costumeChanged = reader.ReadByte();')
+  && handler.includes('byte modeChanged = reader.ReadByte();')
+  && !handler.includes('reader.Offset++'),
+  'handler consumes mode plus exactly three change bytes without skipping the Real-change flag');
+check('change-flags-drive-persistence', handler.includes('bool bChangeRealAvatar = realChanged != 0;')
+  && handler.includes('bool bChangeCostumeAvatar = costumeChanged != 0;')
+  && handler.includes('bool bChangeAvatarMode = modeChanged != 0;'),
+  'Client Real, Costume and mode change flags control the matching persistence paths');
 check('parser-present', parser.length > 0, 'tail parser exists');
 check('transform-map-parser-present', transform.length > 0, 'bounded transform-map parser exists');
 
@@ -80,11 +90,11 @@ check('stats-dispatch-preserved', dispatch.includes('case eMyRoomProtocol.eServe
   'ClientConnection still routes MyRoom Stats reset and confirm to their existing handlers');
 
 const realMap = parser.indexOf('TryReadTransformMap(reader, realParts');
+const costumeMap = parser.indexOf('TryReadTransformMap(reader, costumeParts');
 const diffCount = parser.indexOf('int diffCount = reader.ReadLEInt32()');
 const diffLoop = parser.indexOf('for (int i = 0; i < diffCount; i++)');
-const costumeMap = parser.indexOf('TryReadTransformMap(reader, costumeParts');
-check('wire-order', realMap >= 0 && diffCount > realMap && diffLoop > diffCount && costumeMap > diffLoop,
-  'parser consumes Real Transform Map -> 8-byte Diff Vector -> Costume Transform Map');
+check('wire-order', realMap >= 0 && costumeMap > realMap && diffCount > costumeMap && diffLoop > diffCount,
+  'parser consumes Real Transform Map -> Costume Transform Map -> 8-byte Diff Vector');
 
 check('diff-record-width', parser.includes('const int diffRecordSize = 8'),
   'Diff Vector records use the client-confirmed 8-byte width');
@@ -126,6 +136,7 @@ check('costume-transform-parameter-binding',
 const modeWrite = handler.indexOf('if (!MyRoomSetCharacterSetting(currentAccount.UserNum, advancedAvatarInfo, advancedAvatarInfo2,');
 check('costume-mode-persistence-result-checked', modeWrite >= 0
   && handler.includes('bChangeRealAvatar: false, bChangeCostumeAvatar: false, bChangeAvatarMode: true)')
+  && handler.includes('if (!bChangeAvatarMode')
   && handler.includes('advancedAvatarInfo2.m_bIsUseCostume = currentAccount.advancedAvatarInfo.m_bIsUseCostume;'),
   'a failed separate Costume Mode write retains the previous persisted mode in account memory');
 check('legacy-costume-mode-duplicate-fallback',
