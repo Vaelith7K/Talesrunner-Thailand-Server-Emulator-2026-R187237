@@ -984,18 +984,6 @@ namespace AgentServer.Network.Connections
 				case Opcodes.eServer_EXTRA_ABILITY_LIST_REQ:
 					LoginHandle.Handle_GetExtraAbilities(this, b);
 					break;
-				case Opcodes.eServer_STAT_SYSTEM_MYINFO_REQ:
-					StatSystemSp.SendMyInfo(this, b);
-					break;
-				case Opcodes.eServer_STAT_SYSTEM_SAVE_PAGE_REQ:
-					StatSystemHandle.HandleSavePage(this, packetReader, b);
-					break;
-				case Opcodes.eServer_STAT_SYSTEM_SET_PAGENUM_REQ:
-					StatSystemHandle.HandleSetPageNum(this, packetReader, b);
-					break;
-				case Opcodes.eServer_STAT_SYSTEM_SAVE_TITLE_REQ:
-					StatSystemHandle.HandleSaveTitle(this, packetReader, b);
-					break;
 				case Opcodes.eServer_MYROOM_REQ:
 					switch ((eMyRoomProtocol)packetReader.ReadLEInt16())
 					{
