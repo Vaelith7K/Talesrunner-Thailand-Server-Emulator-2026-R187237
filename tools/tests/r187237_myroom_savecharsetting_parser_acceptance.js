@@ -15,6 +15,10 @@ const migrationPath = path.join(root, 'database/migrations/20261212_01_myroom_av
 const migration = fs.readFileSync(migrationPath, 'utf8');
 const accountPath = path.join(root, 'AgentServer/AgentServer.Structuring/Account.cs');
 const account = fs.readFileSync(accountPath, 'utf8');
+const avatarAck = fs.readFileSync(path.join(root, 'AgentServer/AgentServer.Packet.Send/GET_AVATAR_ACK.cs'), 'utf8');
+const characterSettingAck = fs.readFileSync(path.join(root, 'AgentServer/AgentServer.Packet.Send/MyRoom_GetCharacterSetting_ACK.cs'), 'utf8');
+const slotInfoAck = fs.readFileSync(path.join(root, 'AgentServer/AgentServer.Packet.Send/Myroom_GetSlotInfoOK.cs'), 'utf8');
+const slotSaveAck = fs.readFileSync(path.join(root, 'AgentServer/AgentServer.Packet.Send/Myroom_SetSlotItemSettingOK.cs'), 'utf8');
 let checks = 0;
 let failures = 0;
 
@@ -217,6 +221,19 @@ check('savecharsetting-transformed-extra-parameters',
   avatarParams.includes('prefix, "gHead"') && avatarParams.includes('prefix, "efHeadBack"')
     && avatarParam.includes('char.ToUpperInvariant(name[0])'),
   'the same binder emits transG* and transEfHeadBack parameter names for transformed halves');
+check('get-avatar-ack-serializes-game-accessory-and-ef',
+  avatarAck.includes('m_nGameAccArry[i]') && avatarAck.includes('m_nEFItemArry[0]')
+    && avatarAck.includes('bodyNeed = 353'),
+  'login GET_AVATAR_ACK keeps both 176-byte avatar halves and the mode byte');
+check('myroom-character-setting-ack-serializes-all-avatar-arrays',
+  characterSettingAck.includes('for (int i = 0; i < 15; i++)')
+    && characterSettingAck.includes('for (int i = 0; i < 7; i++)')
+    && characterSettingAck.includes('info.GetEF()'),
+  'MyRoom character-setting ACK emits Wear, all seven Game Accessory slots, and EF');
+check('myroom-preset-acks-serialize-all-avatar-arrays',
+  slotInfoAck.includes('info.GetAcc(i)') && slotInfoAck.includes('info.GetEF()')
+    && slotSaveAck.includes('info.GetAcc(i)') && slotSaveAck.includes('info.GetEF()'),
+  'GetSlotInfo and SetSlotItemSetting ACKs preserve both avatar halves including GACC/EF');
 
 process.stdout.write('RESULT ' + (failures === 0 ? 'PASS' : 'FAIL')
   + ' tools/tests/r187237_myroom_savecharsetting_parser_acceptance.js checks=' + checks
