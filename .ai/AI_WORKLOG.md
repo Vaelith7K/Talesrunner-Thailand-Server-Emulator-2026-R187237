@@ -344,3 +344,22 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 
 ### Verification boundary
 - No C# Release build or service startup/runtime test has been run in this pass.
+
+
+## 2026-12-13 — Shop character duplicate-repair atomicity
+
+### Finding
+- ShopHandle.BuyItemCheck catches a MySQL Duplicate entry from usp_shopBuyProductItemDescNum_New and calls TryCompleteCharacterBuyAfterDuplicate.
+- The repair helper creates three related records: tblAvatarUserCharacter, tblAvatarCharacterSetting, and EssenAvatarItemCPKRef. Before this change they were independent autocommit writes. If a later insert failed, earlier writes could remain, leaving a partial character grant/setting state.
+- The path can return success when the helper returns true, so partial state was a correctness risk.
+
+### Change
+- Wrapped the ownership query and all three related writes in one MySQL transaction.
+- Commit happens before returning true. Any exception rolls back and is rethrown to the existing outer catch, which logs and returns false.
+- No shop price, currency, purchase procedure, or item-grant semantics were otherwise changed.
+
+### Regression guard and verification
+- Added tools/tests/r188607_shop_character_repair_transaction.js.
+- Manual source assertions against fetched branch source passed **8/8** after correcting the COUNT(*) assertion pattern.
+- The committed Node test was not executed. No C# build, MariaDB integration test, or live Client purchase test was run.
+- Confirm DB engine/transaction support and deployed procedure behavior before treating this path as runtime-verified.
