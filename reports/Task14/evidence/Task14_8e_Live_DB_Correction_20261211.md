@@ -127,3 +127,22 @@ ON DUPLICATE KEY UPDATE fdCostumeMode = VALUES(fdCostumeMode);
 This atomically inserts a missing user row or updates the existing row, including no-op same-value requests, without using `ROW_COUNT()` to infer row existence. It preserves the one-row-per-user schema and does not touch Costume Avatar equipment data.
 
 No DB change has been made by the repository workflow. The previously committed C# duplicate-key handling remains defensive until the procedure is updated in the live database.
+
+### 6. Costume Mode upsert applied by Owner (2026-12-12)
+
+The Owner reports that the replacement procedure using the confirmed `fdUserNum` primary key and `INSERT ... ON DUPLICATE KEY UPDATE` was executed successfully in Navicat on 2026-12-12.
+
+Operational interpretation:
+- The live procedure is now reported as using the atomic upsert path; repeated saves of the same mode no longer depend on `ROW_COUNT()` to distinguish a missing row from an unchanged existing row.
+- No second SQL migration should be run unless a fresh `SHOW CREATE PROCEDURE usp_myRoomSetCostumeModeSetting` shows that the replacement did not persist.
+- The narrow C# duplicate-key catch remains as a defensive compatibility fallback for an older or not-yet-updated database. It is no longer the primary correction.
+- This report records Owner-reported execution; the resulting live procedure definition has not been independently queried by this workflow.
+- No Release build or live Client acceptance test has been performed.
+
+### 7. Additional source audit finding — SaveCharSetting change flags
+
+A source-only pass of the current `MyRoomHandle.cs` found that `Handle_SaveCharSetting` consumes the three wire change-flag booleans without assigning them to the persistence decisions, then initializes `bChangeRealAvatar=true`, `bChangeCostumeAvatar=true`, and `bChangeAvatarMode=false`.
+
+The same class contains a substantial private `SanitizeSuitApply` routine that derives Real/Costume/mode persistence decisions and normalizes the two avatar layers, but there is no call to that routine in `MyRoomHandle.cs`. The current handler therefore does not execute those normalization rules. This is a confirmed source fact, not yet a confirmed defect: enabling the routine blindly could change existing Thai client behavior, because its assumptions about the exact three flag meanings and packet timing must match the unpacked client.
+
+Next source-review action: trace the R187237 client serializer's three booleans against the handler's read order and compare the last known-good MyRoom implementation before deciding whether to reconnect this routine or replace it with a smaller verified implementation. No source behavior was changed based on this finding.
