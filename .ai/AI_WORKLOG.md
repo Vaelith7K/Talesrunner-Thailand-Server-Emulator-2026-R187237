@@ -329,3 +329,18 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - These names do exist in RoomOpcodes.cs, so the gap is not just missing enum aliases. GameModeHandle contains no portal, Runlympic, round-start, or round-alive handlers. AssaultModeHandle has assault-related methods but no direct Siege base-change dispatch.
 - This is a high-priority candidate gap list, not yet a final defect verdict. Check Client-side callsites/actual feature availability and packet body contracts before adding dispatch or inventing ACKs.
 - The remaining unmatched names include many *_NOTIFY packets; classify directionality first.
+
+
+## 2026-12-13 — Startup Boot failure guards
+
+### Defect and fix
+- Found that LoadBalanceServer, CommunityAgentServer, RelayServer, and RoomServer called a bool-returning Boot() but ignored its false result.
+- On malformed/missing settings or DB initialization failure, these processes could continue into ActorSystem/listener setup with empty or default endpoint values.
+- Added if (!Boot()) { return; } to all four entry points. AgentServer Form1 already guarded Boot() and was not changed.
+
+### Regression guard
+- Added tools/tests/r188607_startup_boot_guard.js covering the four service entry points.
+- Manual source assertions passed 9/9 (four live-source guards plus five test-script checks). This is not actual Node execution.
+
+### Verification boundary
+- No C# Release build or service startup/runtime test has been run in this pass.
