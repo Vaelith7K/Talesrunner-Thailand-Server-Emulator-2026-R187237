@@ -1,17 +1,17 @@
-# TR_SERVER_20261028 (Windows / R186632)
+# TR_SERVER_20261028 (Windows / R188607 default profile)
 
-TalesRunner server emulator source for Windows, targeting the Thai R186632 client. This folder is a Windows-only source snapshot with changes through **28 October 2026**. The date in its name identifies this snapshot; it is not a claim of a published binary release or that every feature has been verified on Windows.
+TalesRunner server emulator source for Windows. The active branch defaults to the Thai **R188607** Client protocol profile and retains an isolated **R187237** compatibility profile. This is a Windows-only source snapshot with changes through **28 October 2026**; the date in its name identifies the source snapshot, not a verified binary release.
 
 ## Credit and origin
 
-This project is based on **[arstacth/TR_SERVER_20260922](https://github.com/arstacth/TR_SERVER_20260922)**. Credit for the original repository and its foundation belongs to its author and contributors. This snapshot adapts that source for the R186632 client and includes subsequent server fixes. See the original repository for its own history and release files.
+This project is based on **[arstacth/TR_SERVER_20260922](https://github.com/arstacth/TR_SERVER_20260922)**. Credit for the original repository and its foundation belongs to its author and contributors. The source lineage includes the earlier R186632/R187237 server work; the active Client protocol baseline on this branch is now R188607. Historical protocol tables remain version-separated. See the original repository for its own history and release files.
 
 ## Features
 
 - Separate load balance, agent, room, relay, and community services
 - MariaDB game and log databases
 - Configurable network addresses, ports, limits, and client hash validation
-- R186632 protocol and game-flow fixes incorporated through 28 October 2026
+- Separate R188607 and R187237 protocol profiles, with ongoing R188607 compatibility work
 
 ## Requirements
 
@@ -132,11 +132,11 @@ timeout /t 1 /nobreak >nul
 start "AgentServer" AgentServer.exe
 ```
 
-Keep the LoadBalanceServer console open; it waits on standard input and may exit if started as a detached background process without a console. If your runtime bundle has `START_SERVER.bat`, you can use that instead. Check `runtime\Logs\` and confirm the Agent log reports `Set Server Ready : true`. To stop the server, close the five program windows or use the runtime bundle's `STOP_SERVER.bat`. Test login and gameplay with a compatible R186632 client before using the build publicly.
+Keep the LoadBalanceServer console open; it waits on standard input and may exit if started as a detached background process without a console. If your runtime bundle has `START_SERVER.bat`, you can use that instead. Check `runtime\Logs\` and confirm the Agent log reports `Set Server Ready : true`. To stop the server, close the five program windows or use the runtime bundle's `STOP_SERVER.bat`. Test login and gameplay with the R188607 Client described below; full gameplay compatibility has not yet been verified.
 
 ### Create your own game-launch batch file
 
-After the server is ready, create a new text file such as `StartGame.bat` **on your own computer**. Set `CLIENT_DIR` to the folder containing your compatible R186632 `trgame.exe`, and set `SERVER_IP` to the server address. Use `127.0.0.1` when the client and server run on the same machine, or your reachable public IP for a remote server. Save the file as `.bat` and double-click it:
+After the server is ready, create a new text file such as `StartGame.bat` **on your own computer**. Set `CLIENT_DIR` to the folder containing your compatible R188607 `trgame.exe`, and set `SERVER_IP` to the server address. Use `127.0.0.1` when the client and server run on the same machine, or your reachable public IP for a remote server. Save the file as `.bat` and double-click it:
 
 ```bat
 @echo off
@@ -186,11 +186,38 @@ This is a source snapshot. The Windows build was started locally on 28 October 2
 - **Build cannot replace an EXE:** stop the relevant server process before deploying to a live runtime folder.
 - **Cannot connect to MariaDB:** check service status, database import, connection string, and credentials.
 - **Rank does not refresh daily:** verify MariaDB's `event_scheduler` is enabled.
-#   T a l e s r u n n e r - T h a i l a n d - S e r v e r - E m u l a t o r - 2 0 2 6 - R 1 8 7 2 3 7  
- 
 
-## Client protocol research baseline: R188607 (not yet runtime-supported)
+## Active Client protocol baseline: R188607
 
-The active Client opcode reference in this branch is now the R188607 CSV at `csv/trgame_unpacked_opcode.csv`. The matching unpacked Client executable supplied for this baseline is documented in `client/R188607/README.md` by filename, size, and SHA-256. The pre-existing repository R187237 CSV is retained at `csv/archive/R187237/trgame_unpacked_opcode.csv`; the complete user-supplied old CSV is retained at `csv/archive/R187237/trgame_opcode_uploaded.csv`.
+The active Client reference for this branch is **R188607**. The supplied unpacked executable is retained as the original Library artifact; its identity is recorded in [client/R188607/README.md](client/R188607/README.md). The matching Opcode CSV is committed at `csv/trgame_unpacked_opcode.csv`.
 
-**Important compatibility boundary:** updating the reference CSV does not by itself make the server R188607-compatible. The runtime AgentServer translation manifest and RoomServer inner-opcode translator are still R187237-specific; separate R188607 mappings and validation are required before enabling this Client against the server. The server snapshot's existing R186632/R187237 history is preserved.
+| Artifact | Identity |
+|---|---|
+| Client | `trgame_unpacked(1).exe`, 50,590,720 bytes |
+| Client SHA-256 | `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4` |
+| Opcode CSV | `trgame_unpacked_opcode(2).csv`, 111,373 bytes |
+| CSV SHA-256 | `0e79f33d391291d48376bb6585e6e6ed52a30c317ec1ab5ccc363ba32cc0397b` |
+| PE | PE32+ / x86-64; image base `0x140000000` |
+| PE timestamp | 2026-12-08 00:15:38 UTC |
+
+The CSV has 2,457 unique names and Opcode values. Against the complete user-supplied R187237 CSV, 2,007 Opcode values differ; R188607 supplies 878 populated Wire signatures where the uploaded old CSV had none; 2,129 rows differ in Opcode or Wire metadata, while 328 are unchanged in both. A populated Wire cell is payload-signature metadata, not proof that a packet body is fully understood.
+
+### Runtime profile state
+
+- AgentServer has a separate R188607 outer-opcode manifest with 726 exact-name matches (708 reshuffled and 18 identity entries).
+- RoomServer has a separate R188607 inner-opcode translator with 259 exact-name matches.
+- Both services select the profile using `[Server] ClientProfileId=R188607`. R187237 tables and generators remain separately preserved.
+- The R188607 narrow approval lists are intentionally empty. `EnableBroadSystemMappings=true` enables name-matched routes for compatibility testing only; it does not certify handler coverage or packet-body semantics.
+- The R188607 executable is not duplicated in Git. The original 50.6 MB Library artifact is identified by SHA-256 above; the active CSV and generated protocol references are in the repository.
+
+For a compatibility-test runtime, AgentServer and RoomServer must use the same settings:
+
+```ini
+[Server]
+ClientProfileId=R188607
+EnableRxTranslation=true
+EnableTxTranslation=true
+EnableBroadSystemMappings=true
+```
+
+Do not use broad mapping mode as a production-compatibility claim. The current source contains profile-specific routing and selected packet handlers, but a Release build and live R188607 Client tests have not yet been completed. See [the R188607 baseline audit](reports/R188607/R188607_Client_Baseline_Audit.md) for the implementation boundary and remaining work.

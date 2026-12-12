@@ -1,6 +1,6 @@
 # TalesRunner Client baseline — R188607
 
-## Supplied artifacts
+## Supplied artifacts and integrity
 
 | Artifact | Value |
 |---|---|
@@ -10,65 +10,104 @@
 | PE format | PE32+ / x86-64 |
 | Image base | `0x140000000` |
 | PE timestamp | 2026-12-08 00:15:38 UTC |
-| Opcode CSV as supplied | `trgame_unpacked_opcode(2).csv` |
+| Opcode CSV filename as supplied | `trgame_unpacked_opcode(2).csv` |
 | Opcode CSV size | 111,373 bytes |
 | Opcode CSV SHA-256 | `0e79f33d391291d48376bb6585e6e6ed52a30c317ec1ab5ccc363ba32cc0397b` |
 | Active repository CSV | `csv/trgame_unpacked_opcode.csv` |
 
-The unpacked EXE is retained as the original uploaded Library artifact; this source commit records its exact identity but does not embed the 50.6 MB binary. Do not substitute another EXE with the same display name unless its SHA-256 matches.
+The executable is retained as the original uploaded Library artifact. This repository records its exact identity but does not duplicate the 50.6 MB binary. Do not substitute another EXE unless its SHA-256 matches.
 
-## CSV validation
+## CSV validation and comparison
 
-- 2,457 data rows, with Opcode values from 0 through 2,505.
-- No duplicate Opcode values or duplicate names detected.
-- All 2,457 names match the complete user-supplied R187237 CSV at `csv/archive/R187237/trgame_opcode_uploaded.csv`; no name additions or removals.
-- 2,007 Opcode values differ from the prior CSV.
-- The new CSV provides 878 non-empty Wire definitions. Compared with the complete user-supplied R187237 CSV archived at `csv/archive/R187237/trgame_opcode_uploaded.csv` (2,457 rows, zero populated Wire definitions), these are 878 newly populated definitions. The pre-existing repository CSV at `csv/archive/R187237/trgame_unpacked_opcode.csv` had 2,450 rows and 863 populated Wire fields; it is retained separately. This metadata comparison is not proof that 878 payload layouts changed.
-- 2,129 rows differ by Opcode or Wire metadata; 328 rows are unchanged in both fields.
+- 2,457 data rows; Opcode values range from 0 through 2,505.
+- 2,457 unique names and 2,457 unique Opcode values; no duplicates detected.
+- The name set matches the complete user-supplied R187237 CSV archived at `csv/archive/R187237/trgame_opcode_uploaded.csv`.
+- 2,007 Opcode values differ from that old CSV.
+- R188607 has 878 populated Wire signature cells; the uploaded old CSV had zero. These are payload signatures, not proof of body semantics.
+- 2,129 rows differ in Opcode or Wire metadata; 328 rows are unchanged in both.
+- The older repository CSV with 2,450 rows and 863 populated Wire cells is retained separately at `csv/archive/R187237/trgame_unpacked_opcode.csv`.
 
-## Confirmed Client-side protocol observations
+## Key R188607 outer and inner opcodes
 
-All addresses below are virtual addresses in this R188607 executable (ImageBase `0x140000000`); do not reuse old R187237 addresses.
+| Packet | Namespace | R188607 raw value |
+|---|---|---:|
+| `eServer_MYROOM_REQ` | Agent outer | 441 |
+| `eServer_MYROOM_ACK` | Agent outer | 1044 |
+| `eServer_GUILDMATCH_PROTOCOL` | Agent outer | 561 |
+| `eServer_STAT_SYSTEM_MYINFO_REQ` | Agent outer | 67 |
+| `eServer_STAT_SYSTEM_MYINFO_ACK` | Agent outer | 250 |
+| `eServer_STAT_SYSTEM_SAVE_PAGE_REQ` | Agent outer | 1470 |
+| `eServer_STAT_SYSTEM_SAVE_PAGE_ACK` | Agent outer | 1177 |
+| `eServer_GET_AVATAR_REQ` | Agent outer | 1992 |
+| `eServer_GET_AVATAR_ACK` | Agent outer | 88 |
+| `eRoom_GUILDMATCH_REGIST_MATCH_REQ` | Room inner | 1326 |
+| `eRoom_GUILDMATCH_MATCH_ACTION_REQ` | Room inner | 1909 |
+| Packed Room envelope | Agent outer | 824 |
 
-### MyRoom Save Character Setting
+These values belong to distinct protocol namespaces. In particular, Room inner values must not be treated as Agent outer opcodes.
 
-The serializer writes outer opcode `441 (0x1B9)`, inner MyRoom protocol `11`, an 8-byte field, a contiguous `0x161`-byte block, three change bytes, then the transform/diff vector sections. The `0x161` block is 352 bytes of avatar data plus one mode byte. Therefore, reading the first 352 bytes and then four contiguous bytes (mode + three change flags) is byte-aligned with this stream; the differing logical block boundary alone is not a parser mismatch.
+## Client-side MyRoom serializer observations
 
-### MyRoom Status Reset
+All addresses below are virtual addresses in this R188607 executable. Do not reuse R187237 virtual addresses.
 
-Serializer body at VA `0x1407366D0`: outer opcode `441`, inner protocol `14`, Character `u16`, Reset Type `u32`.
+### Save Character Setting
 
-### MyRoom Status Confirm
+Serializer body at VA `0x140735915` writes:
 
-Serializer body at VA `0x140736900`: outer opcode `441`, inner protocol `17`, Character `u16`, first value `u32`, second value `u32`. When the first value equals `2`, the Client appends a count `u32` followed by that many 6-byte records: attribute type `u16` and attribute value `f32`.
+1. Agent outer opcode 441 (`0x1B9`).
+2. MyRoom inner protocol 11.
+3. An 8-byte field (the server skips it; its meaning is not established here).
+4. A contiguous `0x161`-byte block: 352 bytes of avatar data plus one mode byte.
+5. Three one-byte change flags.
+6. Real and Costume transform sections, each beginning with a 32-bit count and containing 4-byte records.
+7. A 32-bit diff-vector count followed by 8-byte records.
 
-The AgentServer parser now reads the optional count and consumes the declared 6-byte records, rejecting a missing count or a count that exceeds the remaining packet. It does not persist the Client-supplied values: their semantic purpose is not established by disassembly alone, so the existing three-parameter SQL procedure remains authoritative for the Confirm ACK.
+The current server reader's 352-byte avatar read followed by four bytes (mode + three flags) is byte-aligned with the Client stream. The Client assembly establishes the section widths and order, but not every field's business meaning. In particular, the two 16-bit values in each transform record and the eight bytes in each diff record still need captured-packet correlation before their semantic names and validation rules are treated as proven. Retained frames showed one final byte; the serializer body does not explicitly write a separate byte after the diff vector before its finalization call. Do not assign that byte a business meaning until the packet framing path is verified.
 
-## Runtime profile implementation
+### Status Reset
 
-The source branch now contains a separate R188607 Agent outer mapping table (726 name-matched entries, 708 non-identity) and Room inner translator (259 entries). Both use the shared `[Server] ClientProfileId=R188607` setting; R187237 remains selectable. R188607 narrow approval lists intentionally start empty. The compatibility-test default uses `EnableBroadSystemMappings=true` for the 708 name-matched Agent pairs. This enables routing for test discovery; it does not certify packet bodies or full gameplay.
+Serializer body at VA `0x1407366D0` writes outer opcode 441, inner protocol 14, Character `u16`, and Reset Type `u32`.
 
-Set the same value in the `[Server]` section of `settings.ini` for AgentServer and RoomServer:
+### Status Confirm
+
+Serializer body at VA `0x140736900` writes outer opcode 441, inner protocol 17, Character `u16`, first value `u32`, and second value `u32`. When the first value equals 2, it appends a count `u32` and that many 6-byte records (`u16` attribute type + `f32` attribute value).
+
+The current AgentServer parser consumes this optional tail and passes the selected Stat number to the existing three-parameter stored procedure. The supplied Client disassembly does not establish that the appended values should be persisted; SQL was not changed on that assumption.
+
+The server's Status ACK serializers currently write:
+- Reset: Stat number, item description number, attribute count, then repeated `u16` attribute type + `f32` value.
+- Confirm: item description number, attribute count, then repeated `u16` attribute type + `f32` value.
+
+The Client receive-side callback for these ACKs has not yet been independently verified. Do not change the ACK body or SQL contract until that audit or a live capture confirms it.
+
+## Runtime profile implementation in the active branch
+
+The branch `work/r187237-room-inner-opcode-compat` already contains separate profile-specific routing:
+
+- AgentServer R188607 table: 726 exact-name entries (708 non-identity, 18 identity).
+- RoomServer R188607 inner translator: 259 exact-name pairs.
+- AgentServer and RoomServer select the matching profile through `[Server] ClientProfileId=R188607`; R187237 remains separately selectable.
+- The R188607 narrow approval lists intentionally start empty. `EnableBroadSystemMappings=true` activates the broad name-matched Agent routes for compatibility testing only. It does not prove every handler or packet body is supported.
+- R187237 mapping tables, generators, and archived CSV references remain separate.
+
+For the current compatibility-test mode, use the same settings for AgentServer and RoomServer:
 
 ```ini
+[Server]
 ClientProfileId=R188607
 EnableRxTranslation=true
 EnableTxTranslation=true
 EnableBroadSystemMappings=true
 ```
 
-## Runtime migration status
+## Verification boundary
 
-This is a Client evidence baseline, not a declaration that the server already supports R188607. The branch's current `R187237OpcodeTable`, AgentServer profile selection, and `R187237RoomOpcodeTranslator` remain version-specific. Generate and validate separate R188607 AgentServer and RoomServer mappings before selecting this Client at runtime. Do not bulk-replace numeric opcodes inside handlers or mix R187237 and R188607 raw values.
+- Client EXE identity, PE architecture, timestamp, and SHA-256: verified.
+- CSV row count, unique names/opcodes, and comparison counts: verified.
+- MyRoom Reset, Confirm, and Save Character Setting serializer layouts: inspected in the R188607 executable.
+- R188607 Agent/Room source routing and profile-specific mapping artifacts: present in the active branch.
+- Transform/diff field semantics and the final captured byte: not fully established.
+- Client receive-side parsing of MyRoom Status ACKs: not yet independently established.
+- Release build and live R188607 Client/server gameplay: not yet run.
 
-
-## Supplied Client binary identity
-
-- Uploaded filename: `trgame_unpacked(1).exe`
-- Canonical local name: `trgame_unpacked.exe`
-- Size: `50,590,720` bytes
-- SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`
-- PE: `PE32+ x64`, image base `0x140000000`
-- PE timestamp: `2026-12-08 00:15:38 UTC`
-
-The EXE remains the original user Library artifact; this repository records its identity and stores the R188607 Opcode CSV, but does not contain a duplicate 50.6 MB Client binary.
+The active source baseline is R188607, not a claim of a fully verified gameplay release.
