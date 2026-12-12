@@ -70,3 +70,25 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 2. Add a focused static acceptance check proving each route exists and the mapping direction is as expected.
 3. Inspect the R188607 client receive-side ACK parsers before changing ACK body serialization.
 4. Consolidate and perform Release build later, after the related StatSystem audit/change set is complete. Live-client verification remains pending.
+
+## 2026-12-13 — Wire StatSystem requests into Agent receive dispatch
+
+### Change made
+- Added four cases to the main `switch ((Opcodes)num)` in `AgentServer/AgentServer.Network.Connection/ClientConnection.cs`:
+  - `eServer_STAT_SYSTEM_MYINFO_REQ` -> `StatSystemSp.SendMyInfo(this, b)`
+  - `eServer_STAT_SYSTEM_SAVE_PAGE_REQ` -> `StatSystemHandle.HandleSavePage(this, packetReader, b)`
+  - `eServer_STAT_SYSTEM_SET_PAGENUM_REQ` -> `StatSystemHandle.HandleSetPageNum(this, packetReader, b)`
+  - `eServer_STAT_SYSTEM_SAVE_TITLE_REQ` -> `StatSystemHandle.HandleSaveTitle(this, packetReader, b)`
+- This uses the existing handlers and keeps ACK packets on ordinary `SendAsync(NetPacket)`, which passes through `Profile.Tx.Resolve` in `EncryptPacket`.
+- No StatSystem ACK body serializer or database behavior was changed.
+
+### Regression guard
+- Added `tools/tests/r188607_statsystem_dispatch_acceptance.js`.
+- Checks include the four dispatch cases, repeated-page SavePage parse, ACK logical opcode writers, TX resolver path, eight R188607 request/ACK raw-to-logical manifest entries, and logical failure ACK opcodes.
+- In-memory source assertions against fetched branch files passed **16/16**. A separate enum collision check found no duplicate logical values for the four added request cases.
+- Important verification boundary: this is not yet a local execution of the committed Node script, not a C# Release build, not a MariaDB test, and not a live R188607 client test.
+
+### Pending
+1. Audit R188607 client receive-side ACK parsers for MyInfo/SavePage/SetPageNum/SaveTitle; especially SavePage ACK body.
+2. Verify the user's runtime settings.ini has R188607 and RX/TX/broad mapping gates enabled.
+3. Run the committed acceptance script in the local repository, then consolidate all StatSystem-related changes before Release build.
