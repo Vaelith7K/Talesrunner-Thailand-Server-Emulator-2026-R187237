@@ -82,3 +82,8 @@ This is a real architectural partial-write risk, not a demonstrated cause of the
 ## 6. Next MyRoom work
 
 Continue with the MyRoom preset/slot save-load path and dye state propagation, then decide whether the three-procedure SaveCharSetting write should be consolidated under a shared transaction. Keep Stats, Shop, GuildMatch and opcode mapping unchanged unless a direct dependency is proven.
+
+
+## Transaction status superseded by Task14.8m
+
+The partial-write risk recorded in section 4 was subsequently addressed in source: SaveCharSetting now uses one connection/transaction across changed Real, Costume and Mode procedures, with runtime InnoDB checks. See [Task14.8m](Task14_8m_MyRoom_atomic_save_and_preset_transactions_20261212.md). The DB was not contacted and no build/live test was run.
