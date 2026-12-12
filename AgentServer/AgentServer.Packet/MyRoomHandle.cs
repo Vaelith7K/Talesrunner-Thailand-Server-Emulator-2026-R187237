@@ -1891,6 +1891,14 @@ namespace AgentServer.Packet
 			AddMyRoomAvatarParameter(cmd, prefix, "acWrist", info.m_acWrist);
 			AddMyRoomAvatarParameter(cmd, prefix, "acBooster", info.m_acBooster);
 			AddMyRoomAvatarParameter(cmd, prefix, "acTail", info.m_accTail);
+			AddMyRoomAvatarParameter(cmd, prefix, "gHead", info.m_ghead);
+			AddMyRoomAvatarParameter(cmd, prefix, "gAccHand", info.m_gaccHand);
+			AddMyRoomAvatarParameter(cmd, prefix, "gAccFoot", info.m_gaccFoot);
+			AddMyRoomAvatarParameter(cmd, prefix, "gTopBody", info.m_gTopBody);
+			AddMyRoomAvatarParameter(cmd, prefix, "gAccPose", info.m_gaccPose);
+			AddMyRoomAvatarParameter(cmd, prefix, "gAccBack", info.m_gaccBack);
+			AddMyRoomAvatarParameter(cmd, prefix, "gAccEvent", info.m_gaccEvent);
+			AddMyRoomAvatarParameter(cmd, prefix, "efHeadBack", info.m_efHeadBack);
 		}
 
 		private static void AddMyRoomAvatarParameter(MySqlCommand cmd, string prefix, string name, ushort value)
@@ -1984,6 +1992,14 @@ namespace AgentServer.Packet
 					saveCmd.Parameters.Add("acWrist", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_acWrist;
 					saveCmd.Parameters.Add("acBooster", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_acBooster;
 					saveCmd.Parameters.Add("acTail", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_accTail;
+					saveCmd.Parameters.Add("gHead", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_ghead;
+					saveCmd.Parameters.Add("gAccHand", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_gaccHand;
+					saveCmd.Parameters.Add("gAccFoot", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_gaccFoot;
+					saveCmd.Parameters.Add("gTopBody", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_gTopBody;
+					saveCmd.Parameters.Add("gAccPose", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_gaccPose;
+					saveCmd.Parameters.Add("gAccBack", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_gaccBack;
+					saveCmd.Parameters.Add("gAccEvent", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_gaccEvent;
+					saveCmd.Parameters.Add("efHeadBack", MySqlDbType.Int32).Value = (int)m_AvatarInfo.m_efHeadBack;
 					using (MySqlDataReader reader = saveCmd.ExecuteReader(CommandBehavior.SingleRow))
 					{
 						if (!reader.Read())
@@ -2008,6 +2024,8 @@ namespace AgentServer.Packet
 						fdCosCharacter=@cc, fdCosHead=@ch, fdCosTopBody=@ct, fdCosDownBody=@cd, fdCosFoot=@cf,
 						fdCosACHead=@cah, fdCosACFace=@caf, fdCosACHand=@cak, fdCosACBack=@cab, fdCosACNeck=@can,
 						fdCosPet=@cp, fdCosExpansion=@ce, fdCosACWrist=@cw, fdCosACBooster=@cb, fdCosTail=@ctl,
+						fdCosGHead=@cgh, fdCosGAccHand=@cgah, fdCosGAccFoot=@cgaf, fdCosGTopBody=@cgtb,
+						fdCosGAccPose=@cgap, fdCosGAccBack=@cgab, fdCosGAccEvent=@cgae, fdCosEFHeadBack=@cef,
 						fdCostumeMode=@cm
 				  WHERE fdUserNum=@u AND fdSlotNum=@s",
 					connection, transaction))
@@ -2029,6 +2047,14 @@ namespace AgentServer.Packet
 					cosCmd.Parameters.AddWithValue("@cw", (int)cosAvatar.m_acWrist);
 					cosCmd.Parameters.AddWithValue("@cb", (int)cosAvatar.m_acBooster);
 					cosCmd.Parameters.AddWithValue("@ctl", (int)cosAvatar.m_accTail);
+					cosCmd.Parameters.AddWithValue("@cgh", (int)cosAvatar.m_ghead);
+					cosCmd.Parameters.AddWithValue("@cgah", (int)cosAvatar.m_gaccHand);
+					cosCmd.Parameters.AddWithValue("@cgaf", (int)cosAvatar.m_gaccFoot);
+					cosCmd.Parameters.AddWithValue("@cgtb", (int)cosAvatar.m_gTopBody);
+					cosCmd.Parameters.AddWithValue("@cgap", (int)cosAvatar.m_gaccPose);
+					cosCmd.Parameters.AddWithValue("@cgab", (int)cosAvatar.m_gaccBack);
+					cosCmd.Parameters.AddWithValue("@cgae", (int)cosAvatar.m_gaccEvent);
+					cosCmd.Parameters.AddWithValue("@cef", (int)cosAvatar.m_efHeadBack);
 					cosCmd.Parameters.AddWithValue("@cm", useCostume ? 1 : 0);
 					cosCmd.ExecuteNonQuery();
 				}
@@ -2684,7 +2710,8 @@ namespace AgentServer.Packet
 				using MySqlCommand cmd = new MySqlCommand(
 					@"SELECT fdCharacter, fdHead, fdTopBody, fdDownBody, fdFoot,
 fdACHead, fdACFace, fdACHand, fdACBack, fdACNeck, fdPet, fdExpansion,
-fdACWrist, fdACBooster, IFNULL(fdPart,0) AS fdPart
+fdACWrist, fdACBooster, IFNULL(fdPart,0) AS fdPart,
+fdGHead, fdGAccHand, fdGAccFoot, fdGTopBody, fdGAccPose, fdGAccBack, fdGAccEvent, fdEFHeadBack
 FROM UserCostumeCharacterSetting WHERE fdUserNum=@u AND fdCharacter=@c LIMIT 1", conn);
 				cmd.Parameters.AddWithValue("@u", userNum);
 				cmd.Parameters.AddWithValue("@c", characterKind);
@@ -2708,6 +2735,14 @@ FROM UserCostumeCharacterSetting WHERE fdUserNum=@u AND fdCharacter=@c LIMIT 1",
 				cos.SetWear(12, (ushort)r.GetInt32(12));
 				cos.SetWear(13, (ushort)r.GetInt32(13));
 				cos.SetWear(14, (ushort)r.GetInt32(14));
+				cos.m_ghead = (ushort)r.GetInt32(15);
+				cos.m_gaccHand = (ushort)r.GetInt32(16);
+				cos.m_gaccFoot = (ushort)r.GetInt32(17);
+				cos.m_gTopBody = (ushort)r.GetInt32(18);
+				cos.m_gaccPose = (ushort)r.GetInt32(19);
+				cos.m_gaccBack = (ushort)r.GetInt32(20);
+				cos.m_gaccEvent = (ushort)r.GetInt32(21);
+				cos.m_efHeadBack = (ushort)r.GetInt32(22);
 				return true;
 			}
 			catch (Exception ex)
@@ -2751,15 +2786,17 @@ WHERE t1.fdUserNum=@u AND (
 				}
 				using (MySqlCommand upsert = new MySqlCommand(@"
 INSERT IGNORE INTO tblAvatarCharacterSetting
-  (fdUserNum, fdCharacter, fdHead, fdTopBody, fdDownBody, fdFoot, fdACHead, fdACFace, fdACHand, fdACBack, fdACNeck, fdPet, fdExpansion, fdACWrist, fdACBooster, fdPart)
-VALUES (@u, @c, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)", conn))
+  (fdUserNum, fdCharacter, fdHead, fdTopBody, fdDownBody, fdFoot, fdACHead, fdACFace, fdACHand, fdACBack, fdACNeck, fdPet, fdExpansion, fdACWrist, fdACBooster, fdPart,
+   fdGHead, fdGAccHand, fdGAccFoot, fdGTopBody, fdGAccPose, fdGAccBack, fdGAccEvent, fdEFHeadBack)
+VALUES (@u, @c, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)", conn))
 				{
 					upsert.Parameters.AddWithValue("@u", userNum);
 					upsert.Parameters.AddWithValue("@c", characterKind);
 					upsert.ExecuteNonQuery();
 				}
 				using MySqlCommand sel = new MySqlCommand(@"
-SELECT fdCharacter, fdHead, fdTopBody, fdDownBody, fdFoot, fdACHead, fdACFace, fdACHand, fdACBack, fdACNeck, fdPet, fdExpansion, fdACWrist, fdACBooster, fdPart
+SELECT fdCharacter, fdHead, fdTopBody, fdDownBody, fdFoot, fdACHead, fdACFace, fdACHand, fdACBack, fdACNeck, fdPet, fdExpansion, fdACWrist, fdACBooster, fdPart,
+fdGHead, fdGAccHand, fdGAccFoot, fdGTopBody, fdGAccPose, fdGAccBack, fdGAccEvent, fdEFHeadBack
 FROM tblAvatarCharacterSetting WHERE fdUserNum=@u AND fdCharacter=@c", conn);
 				sel.Parameters.AddWithValue("@u", userNum);
 				sel.Parameters.AddWithValue("@c", characterKind);
@@ -2783,6 +2820,14 @@ FROM tblAvatarCharacterSetting WHERE fdUserNum=@u AND fdCharacter=@c", conn);
 				info.m_acWrist = Convert.ToUInt16(r["fdACWrist"]);
 				info.m_acBooster = Convert.ToUInt16(r["fdACBooster"]);
 				info.m_accTail = Convert.ToUInt16(r["fdPart"]);
+				info.m_ghead = Convert.ToUInt16(r["fdGHead"]);
+				info.m_gaccHand = Convert.ToUInt16(r["fdGAccHand"]);
+				info.m_gaccFoot = Convert.ToUInt16(r["fdGAccFoot"]);
+				info.m_gTopBody = Convert.ToUInt16(r["fdGTopBody"]);
+				info.m_gaccPose = Convert.ToUInt16(r["fdGAccPose"]);
+				info.m_gaccBack = Convert.ToUInt16(r["fdGAccBack"]);
+				info.m_gaccEvent = Convert.ToUInt16(r["fdGAccEvent"]);
+				info.m_efHeadBack = Convert.ToUInt16(r["fdEFHeadBack"]);
 				return true;
 			}
 			catch (Exception ex)
