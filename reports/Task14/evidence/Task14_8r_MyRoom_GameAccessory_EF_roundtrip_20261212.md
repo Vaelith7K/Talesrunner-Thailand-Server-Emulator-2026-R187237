@@ -40,13 +40,20 @@ This increment closes the persistence/readback gap for the 7 Game Accessory valu
    - Adds 8 Real and 8 Costume columns to preset storage.
    - Replaces the six affected MyRoom stored procedures together so save, read, preset, and default-character paths agree.
    - Uses explicit column lists for the two legacy insert paths so the additional table columns do not break positional inserts.
-- Matches both Real and Costume stored-procedure argument order to the exact C# parameter binder sequence, including the generated `transEfHeadBack` name.
-- Preserves the SQL_MODE recorded in the owner's live routine definitions when recreating the procedures.
+   - Matches both Real and Costume stored-procedure argument order to the exact C# parameter binder sequence, including the generated `transEfHeadBack` name.
+   - Preserves the SQL_MODE recorded in the owner's live routine definitions when recreating the procedures.
    - Keeps `fdPart` as the legacy `acTail` field. It does not substitute Real `fdACTail` or preset `fdTail` / `fdCosTail`.
 
 6. Acceptance source checks
    - Extends preset round-trip, SaveCharSetting parser, and default-character/login-load checks.
-   - Adds `tools/run_r187237_myroom_acceptance.sh` to run the six existing MyRoom source-level acceptance scripts together.
+   - Adds serializer checks for login ACK, MyRoom character-setting ACK, and both preset ACKs.
+   - Adds `tools/run_r187237_myroom_acceptance.sh` to run the seven MyRoom source-level acceptance scripts together.
+
+7. AgentServer ↔ RoomServer avatar transport
+   - Extends the AgentServer update-avatar, initial room-enter, and send-player-info internal payloads with 7 Game Accessory words + 1 EF word for both Real and Costume halves.
+   - Updates RoomServer's update-avatar receiver and shared initial enter/create-room parser to consume those fields in the same order, before dye data.
+   - Confirms RoomServer's room-update broadcast and new-member `GameRoom_SendPlayerInfo` serializers emit the same 15 Wear + 7 Game Accessory + 1 EF layout.
+   - Adds `tools/tests/r187237_myroom_roomserver_avatar_payload_acceptance.js` and includes it in the combined runner.
 
 ## Compatibility rules retained
 
@@ -59,7 +66,8 @@ This increment closes the persistence/readback gap for the 7 Game Accessory valu
 
 ## Verification status
 
-- Connector-side source/contract cross-check: **56/56** field-to-column/alias checks passed; the additional serializer cross-check is **7/7**.
+- Connector-side source/contract cross-check: **56/56** field-to-column/alias checks passed; the earlier ACK serializer cross-check is **7/7**.
+- AgentServer ↔ RoomServer transport sender/receiver symmetry was checked against all five internal paths; the new source-level test adds 8 explicit assertions.
 - The migration file and all changed C# files were fetched back from the target branch after commit.
 - A temporary GitHub Actions workflow was attempted, but the run failed before exposing any job steps or logs; the workflow was removed to avoid leaving a misleading failing check. The combined runner remains in the repository.
 - The six Node acceptance scripts have **not** been executed in this environment.
