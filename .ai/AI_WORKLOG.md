@@ -123,3 +123,21 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 1. Reverse trace R188607 client receive-side ACK parsing for SavePage and MyInfo using the SHA-verified executable.
 2. Verify whether the SavePage ACK selected/last-slot field should be the saved snapshot slot or echoed page value.
 3. Run the committed Node acceptance runner in the local repository; then perform a consolidated Release build after the StatSystem change set is complete.
+
+## 2026-12-13 — Client ACK callback reconnaissance (partial)
+
+### Binary identity
+- Located Library file `trgame_unpacked(1).exe`, size 50,590,720 bytes.
+- Computed SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`, matching the SHA in `reports/R188607/StatSystem_SavePage_Request_Audit.md`.
+- PE32+ x64, ImageBase `0x140000000`.
+
+### Callback evidence
+- `strings` and disassembly show manager callback labels and references:
+  - `CTRStatSystemManager::onRecvStatSystem_MyInfo_OK`, callback body near `0x1403849B0).
+  - `CTRStatSystemManager::onRecvStatSystem_SaveMyInfo_OK`, callback body near `0x140384E10).
+  - `CTRStatSystemManager::onRecvStatSystem_SetPageNum_OK`, callback body near `0x140385100`.
+  - Failed callback wrappers include MyInfo near `0x14161BEA0`, SaveMyInfo near `0x14161C000`, SetPageNum near `0x14161C320`, and SaveTitle OK/Failed near `0x14161C0B0` / `0x14161C1D0`.
+  - `CTRNetEventHandler::onRecvStatSystem_PayPageResult_ACK` callback label is referenced near `0x14161C3D0`.
+- SaveMyInfo OK callback processes the selected page's node/value collection and a remaining-point value from an already-parsed object. SetPageNum OK callback stores the page argument into manager state and refreshes UI.
+- These are downstream callbacks. I have **not** yet located/traced the raw packet receive parser that reads ACK bytes into these structures. Therefore the exact SavePage ACK field order and trailing selected/last-slot semantics remain unverified.
+- No ACK serializer was changed based on this partial callback inspection.
