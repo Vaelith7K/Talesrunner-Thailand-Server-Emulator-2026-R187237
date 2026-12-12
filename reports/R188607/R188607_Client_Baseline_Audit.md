@@ -64,24 +64,27 @@ The active branch currently has:
 
 Replacing the CSV alone does not change runtime dispatch. A safe migration requires separate R188607 AgentServer and RoomServer mapping artifacts, namespace-specific tests, and explicit profile selection. Preserve the old manifest and old room translator as historical references; do not rewrite logical enum values to match raw Client numbers.
 
-## 6. Scope and verification boundary
+## 6. Implementation and validation status
 
-Completed:
+Completed in the active branch:
 
-- R188607 EXE identity, PE architecture, timestamp, and SHA-256 checked.
-- New CSV structure, uniqueness, and old/new comparison checked.
-- MyRoom Save, Status Reset, and Status Confirm serializer instructions inspected in the R188607 executable.
+- R188607 EXE/CSV identity recorded; the active Opcode CSV and generated name table now point to R188607.
+- Separate Agent outer and Room inner opcode profiles are generated and selected through `ClientProfileId=R188607`.
+- The MyRoom Status Confirm parser consumes the Client's optional node-vector tail rather than leaving unread bytes.
+- GuildMatch direct routes and the new R188607 protocol header are implemented for the existing rank, guild-info, and MyPartyInfo handlers.
+- Room packed-envelope routing is profile-specific: R187237 uses outer 1885; R188607 uses outer 824. The R188607 GuildMatch registration/action inner opcodes are translated separately.
+- GuildMatch raw ACK IDs that bypass the logical TX resolver are profile-selected.
 
 Not yet completed:
 
-- Full R188607 AgentServer outer mapping and RoomServer inner mapping generation.
-- GuildMatch callback/body audit against R188607, including the changed Wire metadata.
-- Avatar, Room, and remaining subsystem callback/serializer audit.
-- Runtime profile activation, source code changes, Release build, and live Client tests.
+- Release build and live R188607 Client/server tests have not been run.
+- The remaining R188607 packet names without a legacy logical enum/handler still need system-by-system reverse engineering.
+- The full R188607 Room namespace is not covered: only 259 exact-name inner mappings are generated; 297 other `eRoom_` names have no legacy enum match.
+- The Agent CSV contains 1,879 `eServer_` names; 726 match legacy enum names, while 1,153 have no exact legacy enum match and are not automatically routed.
+- Avatar, shop, GuildMatch schedule/party-search, and other unimplemented Client flows still need receive/send serializer audits and explicit handler coverage.
+- SQL migrations and live database behavior are intentionally unchanged until the Client contract demonstrates a requirement.
 
-No SQL procedure was changed as part of this baseline import. No R188607 runtime compatibility is claimed until the separate mappings and tests are complete.
-
-
+Do not treat the source changes as a verified R188607 gameplay release until the Release build and Client tests pass.
 ## 7. R188607 profile source implementation
 
 Added a separate Agent outer mapping table with 726 exact eServer name matches (708 non-identity, 18 identity) and a Room inner translator with 259 exact eRoom name matches (all non-identity). The Agent RX/TX resolver factories now select mappings by `ClientProfileId`; RoomServer selects the matching translator for both RX and TX. Both server projects default to R188607 but continue to support R187237 when explicitly selected in settings.ini.
@@ -91,3 +94,30 @@ R188607 narrow approval lists intentionally start empty. With `EnableBroadSystem
 ProtocolDump now uses a separate R188607 wire-name TSV, so R187237 sessions retain the old name table. R187237-specific generators and room audits now read the archived repository CSV instead of the active R188607 CSV. The complete user-uploaded old CSV (2,457 rows, no Wire definitions) is separately archived at `csv/archive/R187237/trgame_opcode_uploaded.csv`; the pre-existing repository CSV (2,450 rows) remains at `csv/archive/R187237/trgame_unpacked_opcode.csv`.
 
 **Verification boundary:** exact mapping counts and key uniqueness were checked during generation. The .NET Release build and live R188607 Client test have not yet been run. No SQL procedure was changed.
+
+
+## 8. R188607 GuildMatch and Room wire findings
+
+### GuildMatch outer packets
+
+- `eServer_GUILDMATCH_PROTOCOL` is raw **561** in R188607 and has no exact-name legacy enum match. It is routed directly to `GuildMatchR187237Handle.Handle_Protocol`; it is deliberately not aliased to logical 1306 because raw 454 is now `eServer_TALESKNIGHT_ENTER_ADVENTURE_REQ` and maps to that legacy logical value.
+- The R188607 Client serializers at VA `0x140709940`, `0x140709B20`, and `0x140709DC0` show a 6-byte header (`u16 tag=6`, `u32 auxiliary=0`) followed by subcommands:
+  - subcommand 0: My Guild occupation rank request;
+  - subcommand 1: start rank 1, count 10;
+  - subcommand 2: length-prefixed guild-name search and count 10.
+- The server now parses the R188607 header separately while retaining the R187237 8-byte-header parser and the existing body-8 mode values 4/9. Subcommands 0 and 1 dispatch to existing rank handlers. Subcommand 2 is parsed and explicitly withheld because no supported GuildMatch name-search DB contract exists; the server does not fabricate a result.
+- `eServer_GUILDMATCH_GET_GUILD_INFO_REQ` raw **1378** and `eServer_GUILDMATCH_MY_PARTYINFO_REQ` raw **191** have no exact-name legacy enum match and are routed directly to their existing handlers.
+- Guild info ACK uses raw **1447** for R188607 (raw 646 for R187237). Latest-match list ACK uses raw **420** for R188607 (raw 1797 for R187237). Rank ACKs continue through the profile TX table: My Guild raw 280 and Rank raw 1781.
+- R188607 names `eServer_GUILDMATCH_RANK_BY_SEARCH_REQ` (1655), `eServer_GUILDMATCH_SEARCH_GUILD_PARTY_REQ` (448), and `eServer_GUILDMATCH_NEXT_OFFICIAL_GAMEINFO_ACK` (1603) do not yet have complete handlers. The name-search command is fail-closed; the other flows remain deferred.
+
+### Room packed envelope and inner packets
+
+- The R188607 Client serializer at VA `0x1407084F0` writes packed Room outer **824** with inner `eRoom_GUILDMATCH_REGIST_MATCH_REQ` raw **1326**, which translates to existing logical 996.
+- The Client serializer at VA `0x140708F02` writes inner `eRoom_GUILDMATCH_MATCH_ACTION_REQ` raw **1909**, which translates to existing logical 109. Its body is the existing 10-byte form: `u16 status + u64 partyId`; AgentServer validates the party-room binding before forwarding.
+- R188607 Room outer 824 is intercepted separately; R187237 outer 1885 remains gated to the R187237 profile. The selected Room translator handles the inner opcode.
+- `eServer_ENTER_ROOM_GUILDMATCH_REQ` raw **1253** is an exact-name mapped request. Its serializer at VA `0x14073AD02` retains the existing three-Int32, length-prefixed string, and 8-byte PartyID body layout, so the existing enter-room parser is reused with profile-correct diagnostics.
+- R187237 raw special intercepts (1885, 80, 1642, 1306, 295, 1469, 920) are now profile-gated and cannot steal R188607 opcodes.
+
+### Mapping coverage boundary
+
+The generated R188607 Agent table contains 726 exact-name entries (708 non-identity pairs, 18 identity pairs). The R188607 Room translator contains 259 exact-name pairs. New Client names without legacy enum/handler matches remain unmapped unless explicitly routed above. This is intentional: no arbitrary logical aliases are introduced where they could collide with another Client subsystem.

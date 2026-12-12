@@ -60,3 +60,15 @@ EnableBroadSystemMappings=true
 ## Runtime migration status
 
 This is a Client evidence baseline, not a declaration that the server already supports R188607. The branch's current `R187237OpcodeTable`, AgentServer profile selection, and `R187237RoomOpcodeTranslator` remain version-specific. Generate and validate separate R188607 AgentServer and RoomServer mappings before selecting this Client at runtime. Do not bulk-replace numeric opcodes inside handlers or mix R187237 and R188607 raw values.
+
+
+## Supplied Client binary identity
+
+- Uploaded filename: `trgame_unpacked(1).exe`
+- Canonical local name: `trgame_unpacked.exe`
+- Size: `50,590,720` bytes
+- SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`
+- PE: `PE32+ x64`, image base `0x140000000`
+- PE timestamp: `2026-12-08 00:15:38 UTC`
+
+The EXE remains the original user Library artifact; this repository records its identity and stores the R188607 Opcode CSV, but does not contain a duplicate 50.6 MB Client binary.

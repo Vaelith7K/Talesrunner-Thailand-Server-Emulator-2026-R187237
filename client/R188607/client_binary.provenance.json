@@ -1,0 +1,14 @@
+{
+  "clientVersion": "R188607",
+  "suppliedFilename": "trgame_unpacked(1).exe",
+  "canonicalLocalFilename": "trgame_unpacked.exe",
+  "sizeBytes": 50590720,
+  "sha256": "9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4",
+  "peFormat": "PE32+",
+  "architecture": "x64",
+  "imageBase": "0x140000000",
+  "peTimestampUtc": "2026-12-08T00:15:38Z",
+  "binaryStoredInRepository": false,
+  "opcodeCsvPath": "csv/trgame_unpacked_opcode.csv",
+  "notes": "The executable remains the original user Library artifact; this manifest records its identity without duplicating the binary in Git."
+}
