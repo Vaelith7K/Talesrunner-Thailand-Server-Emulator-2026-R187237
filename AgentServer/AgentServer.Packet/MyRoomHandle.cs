@@ -91,27 +91,31 @@ namespace AgentServer.Packet
 					advancedAvatarInfo2.m_costumeAvatarInfo.m_nEFItemArry[n] = reader.ReadLEUInt16();
 				}
 				reader.Offset += dyePad;
-				if (reader.Remaining > 0)
+				// R187237 writes [costumeMode][realChanged][costumeChanged][modeChanged]
+				// immediately after the two 0xB0 avatar blocks. There is no reserved byte
+				// between mode and the three change flags.
+				if (reader.Remaining < 4)
 				{
-					advancedAvatarInfo2.m_bIsUseCostume = reader.ReadBoolean();
+					Log.Warning("SaveCharSetting truncated mode/change flags bytesLeft={0}", reader.Remaining);
+					Client.SendAsync(new MyroomSetCharSettingFail(last));
+					return;
 				}
-				// TRTHOLD: read wire chg flags but ignore — always persist both halves.
-				// Costume mode SP is separate; wire mode still lands in memory via ShallowCopy.
-				if (reader.Remaining > 0)
+				byte costumeMode = reader.ReadByte();
+				byte realChanged = reader.ReadByte();
+				byte costumeChanged = reader.ReadByte();
+				byte modeChanged = reader.ReadByte();
+				if (costumeMode > 1 || realChanged > 1 || costumeChanged > 1 || modeChanged > 1)
 				{
-					reader.ReadBoolean();
+					Log.Warning("SaveCharSetting invalid mode/change flags mode={0} real={1} costume={2} modeChanged={3}",
+						costumeMode, realChanged, costumeChanged, modeChanged);
+					Client.SendAsync(new MyroomSetCharSettingFail(last));
+					return;
 				}
-				if (reader.Remaining > 0)
-				{
-					reader.ReadBoolean();
-				}
-				if (reader.Remaining > 0)
-				{
-					reader.ReadBoolean();
-				}
-				bool bChangeRealAvatar = true;
-				bool bChangeCostumeAvatar = true;
-				bool bChangeAvatarMode = false;
+				advancedAvatarInfo2.m_bIsUseCostume = costumeMode != 0;
+				bool bChangeRealAvatar = realChanged != 0;
+				bool bChangeCostumeAvatar = costumeChanged != 0;
+				bool bChangeAvatarMode = modeChanged != 0;
+
 				Dictionary<cpk_type, cpk_type> dictionary = new Dictionary<cpk_type, cpk_type>();
 				Dictionary<cpk_type, cpk_type> dictionary2 = new Dictionary<cpk_type, cpk_type>();
 				if (!ReadCharSettingPartPairs(reader, advancedAvatarInfo2.m_realAvatarInfo, advancedAvatarInfo2.m_costumeAvatarInfo, dictionary, dictionary2))
@@ -149,8 +153,10 @@ namespace AgentServer.Packet
 					if (MyRoomSetCharacterSetting(currentAccount.UserNum, advancedAvatarInfo, advancedAvatarInfo2, bChangeRealAvatar, bChangeCostumeAvatar, bChangeAvatarMode))
 					{
 						// Persist costume mode when wire toggled (Thai needs DB; TRTHOLD skipped SP).
-						if (currentAccount.advancedAvatarInfo.m_bIsUseCostume != advancedAvatarInfo2.m_bIsUseCostume)
+						if (!bChangeAvatarMode
+							&& currentAccount.advancedAvatarInfo.m_bIsUseCostume != advancedAvatarInfo2.m_bIsUseCostume)
 						{
+							// Defensive fallback for a mode transition whose Client flag was not set.
 							if (!MyRoomSetCharacterSetting(currentAccount.UserNum, advancedAvatarInfo, advancedAvatarInfo2,
 								bChangeRealAvatar: false, bChangeCostumeAvatar: false, bChangeAvatarMode: true))
 							{
@@ -285,13 +291,19 @@ namespace AgentServer.Packet
 			Dictionary<cpk_type, cpk_type> parsedReal = new Dictionary<cpk_type, cpk_type>();
 			Dictionary<cpk_type, cpk_type> parsedCostume = new Dictionary<cpk_type, cpk_type>();
 
-			// Real map is followed by the diff-vector count and Costume-map count.
+			// The Client writes the two transform maps first, then the diff vector.
+			// Wire order: Real Transform Map -> Costume Transform Map -> Diff Vector.
 			if (!TryReadTransformMap(reader, realParts, parsedReal, 8, "real"))
 			{
 				return false;
 			}
 
-			if (reader.Remaining < 4 + 4)
+			if (!TryReadTransformMap(reader, costumeParts, parsedCostume, 4, "costume"))
+			{
+				return false;
+			}
+
+			if (reader.Remaining < 4 + optionalTrailingBytes)
 			{
 				Log.Warning("SaveCharSetting diff vector truncated before count bytesLeft={0}", reader.Remaining);
 				return false;
@@ -299,7 +311,7 @@ namespace AgentServer.Packet
 
 			int diffCount = reader.ReadLEInt32();
 			if (diffCount < 0 || diffCount > 56
-				|| (long)diffCount * diffRecordSize + 4 > reader.Remaining)
+				|| (long)diffCount * diffRecordSize + optionalTrailingBytes > reader.Remaining)
 			{
 				Log.Warning("SaveCharSetting diff vector layout mismatch count={0} bytesLeft={1}",
 					diffCount, reader.Remaining);
@@ -321,12 +333,6 @@ namespace AgentServer.Packet
 						i, flags, character, slot);
 					return false;
 				}
-			}
-
-			// The Costume map is serialized AFTER the 8-byte diff vector.
-			if (!TryReadTransformMap(reader, costumeParts, parsedCostume, 0, "costume"))
-			{
-				return false;
 			}
 
 			if (reader.Remaining > optionalTrailingBytes)
