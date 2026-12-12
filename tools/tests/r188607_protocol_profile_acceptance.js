@@ -50,4 +50,9 @@ ok(guild.includes('Handle_OccupationRankMyGuild')&&guild.includes('Handle_Occupa
 ok(guild.includes('OCCUPATION_RANK_SEARCH_WITHHELD'),'GuildMatch name-search remains fail-closed');
 ok(read('AgentServer/AgentServer.Packet.Send/GuildMatchGetGuildInfoAck.cs').includes('? (ushort)1447 : (ushort)646'),'R188607 GuildMatch GetGuildInfo ACK wire');
 ok(read('AgentServer/AgentServer.Packet.Send/GuildMatch_GetLatestMatchAck.cs').includes('? (ushort)420 : R187237ClientWireOpcode'),'R188607 GuildMatch latest-match ACK wire');
+const trace=read('AgentServer/AgentServer.Network/GuildMatchProtocolTrace.cs');
+ok(trace.includes('"r188607"')&&trace.includes('guildmatch_" + ProfileSuffix + "_trace.tsv'),'Separate profile GuildMatch trace files');
+for(const raw of [824,561,1378,191,1326,1909,1253]) ok(trace.includes('rawOpcode != '+raw)||trace.includes('rawOpcode == '+raw),'R188607 trace allowlist '+raw);
+ok(trace.includes('rawOpcode == 1447')&&trace.includes('rawOpcode == 420'),'R188607 GuildMatch ACK trace allowlist');
+ok(guild.includes('ackLogical=1668;ackRaw=280')&&guild.includes('ackLogical=1002;ackRaw=1781'),'R188607 GuildMatch ACK logical/raw trace IDs');
 console.log('R188607 profile static acceptance: PASS');

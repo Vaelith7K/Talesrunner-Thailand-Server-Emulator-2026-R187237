@@ -116,7 +116,7 @@ ProtocolDump now uses a separate R188607 wire-name TSV, so R187237 sessions reta
 - The Client serializer at VA `0x140708F02` writes inner `eRoom_GUILDMATCH_MATCH_ACTION_REQ` raw **1909**, which translates to existing logical 109. Its body is the existing 10-byte form: `u16 status + u64 partyId`; AgentServer validates the party-room binding before forwarding.
 - R188607 Room outer 824 is intercepted separately; R187237 outer 1885 remains gated to the R187237 profile. The selected Room translator handles the inner opcode.
 - `eServer_ENTER_ROOM_GUILDMATCH_REQ` raw **1253** is an exact-name mapped request. Its serializer at VA `0x14073AD02` retains the existing three-Int32, length-prefixed string, and 8-byte PartyID body layout, so the existing enter-room parser is reused with profile-correct diagnostics.
-- R187237 raw special intercepts (1885, 80, 1642, 1306, 295, 1469, 920) are now profile-gated and cannot steal R188607 opcodes.
+- R187237 raw special intercepts (1885, 80, 1642, 1306, 295, 1469, 920) are now profile-gated and cannot steal R188607 opcodes. GuildMatch traces are written to profile-separated files (`guildmatch_r187237_*.tsv` or `guildmatch_r188607_*.tsv`); room envelopes, guild-name searches, enter-room strings, and party/rank payloads are metadata-only.
 
 ### Mapping coverage boundary
 
