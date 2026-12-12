@@ -51,3 +51,17 @@ A source file containing R188607 comments or a README naming R188607 is not suff
   - `AI_PROJECT_CONTEXT.md` commit: `31a62ca2b32cce99b2ac912106e979cfa4c4445e`
   - `AI_WORKLOG.md` commit: `f771804bd999277982f4d74f1538386ded7065cb`
 - The work-log commit above is the latest commit created by this note-initialization sequence. Re-check the branch head before subsequent edits; do not assume it remains current.
+
+## StatSystem routing and mapping findings — 2026-12-13
+
+- R188607 CSV and `R188607OpcodeTable` confirm these outer mappings:
+  - SavePage RX 1470 -> logical 90; ACK TX logical 1541 -> wire 1177.
+  - SetPageNum RX 661 -> logical 81; ACK TX logical 707 -> wire 774.
+  - SaveTitle RX 1130 -> logical 479; ACK TX logical 742 -> wire 954.
+  - MyInfo RX 67 -> logical 186; ACK TX logical 1490 -> wire 250.
+- `ClientConnection.EncryptPacket(..., applyOuterOpcodeTranslation=true)` calls `Profile.Tx.Resolve` before framing/encryption. `SendAsync(NetPacket)` uses this translation path. `SendAsyncRaw` explicitly bypasses it. StatSystem ACK serializers use ordinary `SendAsync`, so TX translation applies when the profile gate is active.
+- `R188607OpcodeTable.ApprovedRxEntries` and `ApprovedTxEntries` are currently empty. `R188607BroadTestMappingSet` derives a broad inverse map from every non-identity manifest row. `ProtocolProfile.Create` selects this broad set only when `EnableBroadSystemMappings=true`; RX/TX gate flags must also be enabled.
+- `AgentServer/AgentServer/Conf.cs` source defaults: profile R188607, RX and TX translation true, broad mappings true. `Form1` reads optional settings.ini overrides; explicit false can disable either direction or broad mappings. The actual runtime settings.ini was not inspected, so deployed gate state remains unverified.
+- Critical source finding: `ClientConnection.HandleReceived` contains no StatSystem dispatch references/cases. The complete fetched file has no `StatSystem` string, while `StatSystemHandle.cs` defines SavePage, SetPageNum, and SaveTitle handlers and `StatSystemMyInfoAck.cs` defines `StatSystemSp.SendMyInfo`. These handlers therefore appear unreachable from the Agent outer receive switch in the current branch.
+- Existing ACK serializer is in `AgentServer/AgentServer.Packet.Send/StatSystemMyInfoAck.cs`. SavePage ACK currently emits logical opcode, result=0, page, node count, node pairs, per-page remaining points, selected/last-slot value. This body has not been verified against R188607 client receive-side parsing.
+- Current repository tree contains no separately named StatSystem SavePage acceptance test; do not rely on earlier wording that a static acceptance assertion had been updated.
