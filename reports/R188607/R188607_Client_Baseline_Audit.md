@@ -52,7 +52,7 @@ R188607 uses the same inner protocol values found in the previous Client analysi
 
 For Confirm, when the first value is `2`, the Client appends a count `u32` and count records of `u16 attribute type + f32 attribute value` (6 bytes each). The AgentServer handler now reads the optional count and consumes the declared 6-byte records, rejecting a missing count or an overlong tail. It passes the selected Stat Number to `usp_UserCharacterStatConfirm` and does not persist the Client-supplied node values because their semantic role is not yet proven. The three-parameter SQL procedure remains authoritative; no SQL change was made.
 
-The existing Confirm ACK packet shape is itemDescNum, attribute count, then repeated `u16 AttrType + f32 AttrValue`; this aligns with the observed Client attribute record widths. A fresh Client receive-side callback audit is still required before changing ACK serialization.
+The existing Confirm ACK packet shape is itemDescNum, attribute count, then repeated `u16 AttrType + f32 AttrValue`; this aligns with the observed Client attribute record widths. The R188607 receive dispatcher at VA `0x14071B2C0` has now been inspected: inner 15 reads `statNum:u32`, `itemDescNum:u32`, count, then repeated `u16 + f32` attributes; inner 18 reads `itemDescNum:u32`, count, then the same attribute records. Failure inner protocols 16 and 19 read one byte. These layouts match the current server ACK packet classes.
 
 ## 5. Server architecture impact
 

@@ -78,7 +78,7 @@ The server's Status ACK serializers currently write:
 - Reset: Stat number, item description number, attribute count, then repeated `u16` attribute type + `f32` value.
 - Confirm: item description number, attribute count, then repeated `u16` attribute type + `f32` value.
 
-The Client receive-side callback for these ACKs has not yet been independently verified. Do not change the ACK body or SQL contract until that audit or a live capture confirms it.
+The R188607 receive dispatcher at VA `0x14071B2C0` independently confirms these layouts. Inner protocol 15 reads Reset ACK fields as `statNum:u32`, `itemDescNum:u32`, `count:u32`, then repeated `AttrType:u16 + AttrValue:f32`; protocol 18 reads `itemDescNum:u32`, `count:u32`, then the same repeated attributes. Failure protocols 16 and 19 each read one byte. These match the current server ACK packet classes. This is static Client disassembly evidence; live packet capture remains useful for end-to-end confirmation.
 
 ## Runtime profile implementation in the active branch
 

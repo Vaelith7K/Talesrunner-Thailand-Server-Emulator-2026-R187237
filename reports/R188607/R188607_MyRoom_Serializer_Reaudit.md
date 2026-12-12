@@ -67,14 +67,16 @@ Disassembly confirms:
 
 The current AgentServer parser reads the two fixed 32-bit values and consumes the conditional 6-byte records. It forwards the selected Stat number to `usp_UserCharacterStatConfirm`; it does not write the Client-supplied node values to SQL. That is deliberate because the Client serializer alone does not establish whether those values are authoritative, preview-only, or a consistency snapshot.
 
-## 4. Status ACK boundary still open
+## 4. Status ACK receive-side parser verified — VA 0x14071B2C0
 
-The current server ACK classes serialize:
-- Reset ACK: Stat number, item description number, attribute count, then repeated `u16` + `f32` attributes.
-- Confirm ACK: item description number, attribute count, then repeated `u16` + `f32` attributes.
-- Failure ACKs: one zero byte after the respective inner failure protocol.
+The Client's `CNetClientManager::_onRecvMyRoomProtocol` receive dispatcher has a jump table keyed by inner protocol. Directly inspected branches establish:
 
-This audit has not yet identified the R188607 Client receive-side callback that consumes these response bodies. The ACK body must therefore remain a separate verification task; request serializer evidence cannot be used as proof of ACK layout.
+- **Inner 15 — Reset ACK:** reads `statNum:u32`, `itemDescNum:u32`, `attrCount:u32`, then `attrCount` records of `AttrType:u16 + AttrValue:f32`. It passes the Stat number and parsed item/attribute data to the Reset success callback.
+- **Inner 18 — Confirm ACK:** reads `itemDescNum:u32`, `attrCount:u32`, then the same repeated `u16 + f32` records. It updates the Client-side character attribute cache and invokes the Confirm success callback.
+- **Inner 16 — Reset Failed:** reads one byte and invokes the failure callback.
+- **Inner 19 — Confirm Failed:** reads one byte and invokes the failure callback.
+
+This exactly matches the current server packet classes `Myroom_CharacterStatReset_ACK`, `Myroom_CharacterStatConfirm_ACK`, `Myroom_CharacterStatResetFail`, and `Myroom_CharacterStatConfirmFail`. No ACK serializer change is indicated by the R188607 receive-side parser. This is static disassembly evidence; live capture remains useful for end-to-end confirmation.
 
 ## 5. Work decision
 
