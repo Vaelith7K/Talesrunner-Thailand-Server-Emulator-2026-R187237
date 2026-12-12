@@ -27,3 +27,21 @@ This is a chronological engineering log for continuity across sessions. Append n
 2. Trace the StatSystem SavePage ACK serializer and persistence implementation.
 3. Compare request and ACK structures against the R188607 client/packet evidence.
 4. Update this log after each meaningful investigation or change.
+
+### Follow-up inspection — 2026-12-13
+
+- Confirmed the two note files were created successfully on the working branch:
+  - `.ai/AI_PROJECT_CONTEXT.md`
+  - `.ai/AI_WORKLOG.md`
+- The note initialization made documentation-only commits; no game source was modified.
+- Attempted to locate the SavePage ACK and persistence implementation using likely paths:
+  - `AgentServer/AgentServer.Packet/Send/StatSystemSavePageAck.cs`
+  - `AgentServer/AgentServer.Packet/StatSystemSetPageNumAck.cs`
+  - `AgentServer/AgentServer.Packet/StatSystemSp.cs`
+  These guessed paths returned 404. Do not keep assuming these paths; locate the actual files through repository tree/code search or project structure before further analysis.
+- GitHub code search did not return indexed matches for `R188607` or `StatSystemSavePageAck`; this is an indexing/search limitation, not evidence that the symbols are absent.
+- Latest known commit created during this note setup: `f771804bd999277982f4d74f1538386ded7065cb`. Verify branch HEAD before making source changes.
+
+### Immediate next step
+
+Locate the real ACK serializer and `StatSystemSp` implementation paths from the repository tree/project files, then inspect their full contents and compare against the R188607 client evidence. Do not modify StatSystem code until this trace is complete.
