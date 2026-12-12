@@ -16,8 +16,8 @@ const nameParser = handle.slice(nameStart, nameEnd);
 
 let passed = 0, failed = 0;
 function check(name, ok, detail) {
-  if (ok) { passed++; process.stdout.write('PASS ' + name + ' ' + detail + '\\n'); }
-  else { failed++; process.stderr.write('FAIL ' + name + ' ' + detail + '\\n'); }
+  if (ok) { passed++; process.stdout.write('PASS ' + name + ' ' + detail + '\n'); }
+  else { failed++; process.stderr.write('FAIL ' + name + ' ' + detail + '\n'); }
 }
 
 check('client-evidence-comment-recorded',
