@@ -363,3 +363,10 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Manual source assertions against fetched branch source passed **8/8** after correcting the COUNT(*) assertion pattern.
 - The committed Node test was not executed. No C# build, MariaDB integration test, or live Client purchase test was run.
 - Confirm DB engine/transaction support and deployed procedure behavior before treating this path as runtime-verified.
+
+
+## 2026-12-13 — New Attendance dispatch false-positive cleared
+
+- Initial scan saw NEW_ATTENDANCE_RECV_REWARD_REQ in PackedAckMap's generic request/ACK dictionary and raised a possible stub concern.
+- Full method inspection confirmed an explicit opcode branch earlier in TrySendEmptyAck routes the request to AttendanceHandle.Handle_NewAttendanceReward and returns before generic ACK handling. The dedicated reward handler is reachable.
+- No duplicate route or source change added. The remaining Attendance runtime blockers are deployment-specific schedule file contents, reward group data, usp_giveItemByDescNum compatibility/transaction behavior, and table engine/permissions.
