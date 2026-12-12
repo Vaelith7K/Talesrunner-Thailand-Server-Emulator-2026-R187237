@@ -55,4 +55,14 @@ ok(trace.includes('"r188607"')&&trace.includes('guildmatch_" + ProfileSuffix + "
 for(const raw of [824,561,1378,191,1326,1909,1253]) ok(trace.includes('rawOpcode != '+raw)||trace.includes('rawOpcode == '+raw),'R188607 trace allowlist '+raw);
 ok(trace.includes('rawOpcode == 1447')&&trace.includes('rawOpcode == 420'),'R188607 GuildMatch ACK trace allowlist');
 ok(guild.includes('ackLogical=1668;ackRaw=280')&&guild.includes('ackLogical=1002;ackRaw=1781'),'R188607 GuildMatch ACK logical/raw trace IDs');
+const statHandler=read('AgentServer/AgentServer.Packet/StatSystemHandle.cs');
+ok(statHandler.includes('count * 8 + 5')&&statHandler.includes('StatSystemSp.SavePage'),'R188607 StatSystem SavePage body and persistence');
+ok(statHandler.includes('StatSystemSavePageAck')&&statHandler.includes('snapshot.LastSlot'),'R188607 StatSystem SavePage ACK snapshot');
+ok(statHandler.includes('StatSystemSp.SetActivePage')&&statHandler.includes('StatSystemSetPageNumAck'),'R188607 StatSystem active-page write and ACK');
+ok(statHandler.includes('StatSystemSp.SaveTitle')&&statHandler.includes('StatSystemSaveTitleAck'),'R188607 StatSystem title write and ACK');
+const statSp=read('AgentServer/AgentServer.Packet.Send/StatSystemMyInfoAck.cs');
+ok(statSp.includes('public static void SaveTitle')&&statSp.includes('fdNodeType=-1'),'StatSystem title DB persistence');
+const lobby=read('AgentServer/AgentServer.Packet/LobbyUnhandledHandle.cs');
+ok(lobby.includes('StatSystemHandle.HandleSavePage')&&lobby.includes('StatSystemHandle.HandleSaveTitle')&&lobby.includes('StatSystemHandle.HandleSetPageNum'),'StatSystem request dispatch wired');
+ok(!lobby.includes('new LobbyEmptyAck((ushort)Opcodes.eServer_STAT_SYSTEM_SAVE_PAGE_ACK, last, 0)'),'StatSystem SavePage no longer returns generic empty ACK');
 console.log('R188607 profile static acceptance: PASS');

@@ -74,6 +74,7 @@ Completed in the active branch:
 - GuildMatch direct routes and the new R188607 protocol header are implemented for the existing rank, guild-info, and MyPartyInfo handlers.
 - Room packed-envelope routing is profile-specific: R187237 uses outer 1885; R188607 uses outer 824. The R188607 GuildMatch registration/action inner opcodes are translated separately.
 - GuildMatch raw ACK IDs that bypass the logical TX resolver are profile-selected.
+- StatSystem SavePage, SaveTitle, and SetPageNum requests are now parsed and persisted; the previous generic empty-success ACK stubs are replaced by their specific response packet classes.
 
 Not yet completed:
 
@@ -121,3 +122,26 @@ ProtocolDump now uses a separate R188607 wire-name TSV, so R187237 sessions reta
 ### Mapping coverage boundary
 
 The generated R188607 Agent table contains 726 exact-name entries (708 non-identity pairs, 18 identity pairs). The R188607 Room translator contains 259 exact-name pairs. New Client names without legacy enum/handler matches remain unmapped unless explicitly routed above. This is intentional: no arbitrary logical aliases are introduced where they could collide with another Client subsystem.
+
+
+## 9. R188607 StatSystem write-path findings
+
+This Client's `CTRStatSystemManager` protocol is separate from MyRoom Character Status Reset/Confirm.
+
+### Client packet layouts recovered
+
+- `eServer_STAT_SYSTEM_MYINFO_REQ` raw **67**: opcode only, no request body. Existing `StatSystemSp.SendMyInfo` remains the response path.
+- `eServer_STAT_SYSTEM_SAVE_PAGE_REQ` raw **1470**, serializer VA `0x14070A130`: page `u32`, node count `u32`, repeated node pairs (`u32 nodeType`, `u32 selectedLevel`), then claimed remaining SP `u32`.
+- `eServer_STAT_SYSTEM_SET_PAGENUM_REQ` raw **661**, serializer VA `0x14070A50F`: page `u32`.
+- `eServer_STAT_SYSTEM_SAVE_TITLE_REQ` raw **1130**, serializer VA `0x14037F516`: page `u32`, then a `u16)-length-prefixed string.
+- Corresponding R188607 ACK wires: MyInfo **250**, SavePage **1177**, SetPageNum **774**, SaveTitle **954**.
+
+### Server changes
+
+- The old `LobbyUnhandledHandle` cases replied to SavePage, SaveTitle, and SetPageNum with a generic one-int ACK. That did not persist the Client's submitted page/title state and did not match the dedicated ACK packet layouts already present in the source.
+- Added `StatSystemHandle` to validate and parse each request, call the existing `StatSystemSp.SavePage` / `SetActivePage` logic, and send `StatSystemSavePageAck`, `StatSystemSetPageNumAck`, and `StatSystemSaveTitleAck`.
+- Added `StatSystemSp.SaveTitle`: it transactionally replaces the page title row in `userstatsystemdetailinfo` (`fdNodeType=-1`) and updates the in-memory title cache.
+- Invalid payloads or DB/validation failures now return a non-zero result instead of a false success ACK.
+- SavePage ACK includes the refreshed page nodes and remaining SP; its final selected-page field is populated from the refreshed snapshot's `LastSlot`.
+
+These are source-level changes only. Release build and live R188607 tests are still pending.
