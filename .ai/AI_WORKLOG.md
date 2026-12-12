@@ -301,3 +301,22 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 ### Deliberately not changed
 - SetPageNum remains in the inline PackedAckMap branch. Its current path performs Character Attribute + Avatar ACKs and a delayed MyRoom profile refresh; the dedicated handler currently lacks those side effects. Preserve this behavior until the route is refactored with those side effects and Client semantics verified.
 - SavePage ACK and MyInfo ACK raw Client receive parsers remain unlocated/unverified.
+
+
+## 2026-12-13 — R188607 Room/GuildMatch dispatch audit
+
+### GuildMatch outer and packed-room routing
+- The R188607 outer GuildMatch table contains 16 mapped entries. Eight request opcodes are direct ClientConnection cases; three additional special raw requests are explicitly intercepted before the legacy switch: wire 561 protocol, wire 1378 Get Guild Info, and wire 191 My Party Info.
+- R188607 packed room uses outer wire 824. GameRoomHandle.Handle_PackedRoomWrap recognizes inner registration wire 1326 and match-action wire 1909; the match-action body is validated as Int16 status + Int64 PartyID before forwarding to RoomServer.
+- R188607 inner mappings verified: wire 1326 -> legacy 996 eRoom_GUILDMATCH_REGIST_MATCH_REQ; wire 1909 -> legacy 109 eRoom_GUILDMATCH_MATCH_ACTION_REQ.
+- RoomServer.AgentServer.Handle_RoomPacket translates through profile-selected RoomOpcodeTranslator, rejects unmapped opcodes (fail-closed), rewrites the inner opcode, and dispatches registration/match action to the respective RoomServer handlers.
+- The R188607 Get Guild Info ACK is raw 1447 with two Int32 fields (matchType, failedReason) plus sequence. Source comments explicitly mark client semantics provisional. Client receive-side proof is still missing; do not claim this handshake fully verified.
+
+### Preliminary Room dispatch scan
+- R188607 Room translator has 259 mapped entries. 127 entries have request/request-like suffixes; 99 of these names appear as direct cases in RoomServer.AgentServer.cs; 28 are not direct cases.
+- The unmatched group includes server notifications and request-like names such as Siege Mode base change, in-game portal enter, select random instance team, Runlympic race end, and newer round-based game requests. Some may be intentionally unhandled or dispatched through aliases/other paths; no final missing-feature classification yet.
+
+### Next
+1. Inspect every unmatched Room request against RoomOpcodes aliases, Client use, and handler modules; classify as handled, intentionally unsupported, or missing.
+2. Verify GuildMatch 1447 ACK with Client raw parser and test the entire waiting-room flow on R188607.
+3. Continue room lifecycle and game-mode dispatch coverage, including game start/end/rewards and room item/portal interactions.
