@@ -14,6 +14,7 @@ const sendPlayerSender = read('AgentServer/AgentServer.Packet.RoomServer/RM_Send
 const updateReceiver = read('RoomServer/RoomServer.Packet/ItemHandle.cs');
 const enterReceiver = read('RoomServer/RoomServer.Packet/GameRoomHandle.cs');
 const roomBroadcast = read('RoomServer/RoomServer.Packet.Send/eRoom_UPDATE_AVATAR_INFO.cs');
+const roomPlayerInfo = read('RoomServer/RoomServer.Packet.Send/GameRoom_SendPlayerInfo.cs');
 
 let checks = 0, failures = 0;
 function check(name, condition, detail) {
@@ -46,6 +47,9 @@ check('initial-enter-receiver-real-costume-gacc-ef', hasBothHalves(enterReceiver
 check('room-broadcast-serializes-gacc-ef', roomBroadcast.includes('info.GetAcc(i)')
   && roomBroadcast.includes('info.GetEF()'),
   'RoomServer client broadcast serializes the same 15+7+1 avatar layout');
+check('room-player-info-serializes-gacc-ef', roomPlayerInfo.includes('info.GetAcc(i)')
+  && roomPlayerInfo.includes('info.GetEF()'),
+  'new room member info also serializes both avatar halves with GACC and EF');
 
 const updateReal = updateSender.indexOf('m_realAvatarInfo.GetWear(b)');
 const updateAcc = updateSender.indexOf('m_realAvatarInfo.GetAcc(i)');
