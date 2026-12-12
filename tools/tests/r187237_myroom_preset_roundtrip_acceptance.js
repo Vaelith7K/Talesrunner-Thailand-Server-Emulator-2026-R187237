@@ -113,5 +113,5 @@ check('ack-half-layouts-match',
   hasAvatarHalf(getAck) && hasAvatarHalf(setAck),
   'both ACK serializers emit the same 0xB0 avatar-half structure');
 
-process.stdout.write('RESULT ' + (failed ? 'FAIL' : 'PASS') + ' ' + passed + '/12 checks\n');
+process.stdout.write('RESULT ' + (failed ? 'FAIL' : 'PASS') + ' ' + passed + '/15 checks\n');
 process.exitCode = failed ? 1 : 0;
