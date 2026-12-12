@@ -10,7 +10,7 @@
  * Authorities (never scanned as claim sources):
  *   enum      AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs   -> logical values (R186632 basis)
  *   manifest  AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs -> raw <-> logical
- *   client csv csv/trgame_unpacked_opcode.csv   column 1 "Opcode"     -> R187237 native wire
+ *   client csv csv/archive/R187237/trgame_unpacked_opcode.csv   column 1 "Opcode"     -> R187237 native wire
  *
  * It never runs the server or the client, never sends a packet, never modifies a source file, and
  * writes only the TSV it is asked for.
@@ -63,7 +63,7 @@ for (const e of manifest) {
 const csvWireOfName = new Map();
 const csvNamesOfWire = new Map();
 {
-  const lines = read('csv/trgame_unpacked_opcode.csv').split('\n');
+  const lines = read('csv/archive/R187237/trgame_unpacked_opcode.csv').split('\n');
   for (let i = 1; i < lines.length; i++) {
     const cols = lines[i].split(',');
     if (cols.length < 2) continue;

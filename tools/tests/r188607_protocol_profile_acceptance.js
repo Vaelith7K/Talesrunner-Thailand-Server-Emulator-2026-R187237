@@ -24,4 +24,9 @@ ok(read('RoomServer/RoomServer.Structuring.Opcode/RoomOpcodeTranslator.cs').incl
 ok(read('AgentServer/AgentServer.Network/ProtocolDump.cs').includes('trgame_client_opcodes_R188607.tsv'),'Profile-specific ProtocolDump names');
 ok(read('AgentServer/AgentServer/Conf.cs').includes('ClientProfileId = "R188607"'),'Agent default profile');
 ok(read('RoomServer/RoomServer/Conf.cs').includes('ClientProfileId = "R188607"'),'Room default profile');
+const myRoom=read('AgentServer/AgentServer.Packet/MyRoomHandle.cs');
+ok(myRoom.includes('if (first == 2)')&&myRoom.includes('clientNodeCount * 6')&&myRoom.includes('reader.ReadLEUInt16()'),'MyRoom Status Confirm tail consumption');
+ok(read('tools/gen_r187237_opcode_table.js').includes('csv/archive/R187237/trgame_unpacked_opcode.csv'),'R187237 generator remains pinned');
+ok(read('tools/room_opcode_alignment_audit.js').includes('csv/archive/R187237/trgame_unpacked_opcode.csv'),'R187237 Room audit remains pinned');
+ok(read('tools/room_opcode_alignment_audit_R188607.js').includes('R188607OpcodeTable.cs'),'R188607 Room audit manifest');
 console.log('R188607 profile static acceptance: PASS');

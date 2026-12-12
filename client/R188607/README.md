@@ -52,6 +52,9 @@ Set the same value in the `[Server]` section of `settings.ini` for AgentServer a
 
 ```ini
 ClientProfileId=R188607
+EnableRxTranslation=true
+EnableTxTranslation=true
+EnableBroadSystemMappings=true
 ```
 
 ## Runtime migration status
