@@ -35,7 +35,7 @@ check('preset-model-has-both-halves-and-mode',
     && slotInfo.includes('bool m_bIsUseCostume;'),
   'slot model stores Real, Costume and mode independently');
 check('request-dual-half-detection',
-  handle.includes('bool dualHalf = bodyLen >= halfSize * 2 + 6;')
+  handle.includes('bool dualHalf = bodyLen >= halfSize * 2 + 7;')
     && handle.includes('AvatarInfo wireReal = ReadAvatarHalf(reader);')
     && handle.includes('wireCostume = ReadAvatarHalf(reader);'),
   'request parser supports one or two avatar halves');
