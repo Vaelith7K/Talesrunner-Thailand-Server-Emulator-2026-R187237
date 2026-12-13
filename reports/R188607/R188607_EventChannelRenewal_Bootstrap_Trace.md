@@ -697,3 +697,44 @@ The Search → inner-2 association is supported by the inner-2 success callback 
 - No undocumented request or ACK ID should be added from naming alone. The command pairings above are based on the concrete serializer and callback paths.
 
 No Server code, opcode mapping, SQL, runtime configuration, Release build, or live Client test was changed/performed by this analysis.
+
+
+## 27. Stock Exchange callback-side UI state effects — local data structures and follow-up requests
+
+A focused pass over the concrete callback destinations in §26 establishes several UI-state effects. This section deliberately records only operations visible in the Client code; it does not infer database persistence or undocumented business meanings.
+
+| Callback | Confirmed local behavior |
+|---|---|
+| `OnRecvStockExchangeSystem_List` (`0x1401bd870`) | Receives two leading 32-bit values plus a collection of 16-byte records. Stores the two values in local state, merges records into a local 16-byte-entry collection keyed by the first 32-bit field, replacing an existing matching key or adding a new one, then refreshes the relevant UI. |
+| `OnRecvStockExchangeSystem_ContentInfo` (`0x1401bdd20`) | Receives a 16-byte/four-32-bit record, clears pending flag `+0x9E`, and updates/removes a local 16-byte-entry record using the first 32-bit field as the lookup key. It retains the received 16-byte record in local detail state and refreshes the detail UI. |
+| `OnRecvStockExchangeSystem_UserBuyOK` (`0x1401bdef0`) | Clears pending flag `+0x9F`, updates UI/resource controls identified by local keys `0x4B1` and `0x4B2`, and invokes the DetailInfo action path `0x1401bce60`, which emits the already-confirmed outer-2168 / inner-6 request. |
+| `OnRecvStockExchangeSystem_UserSellOK` (`0x1401be4f0`) | Clears pending flag `+0xA0` and performs local UI refresh/state work. The inspected callback does not establish a DB write or a separate follow-up request. |
+| `OnRecvStockExchangeSystem_UserSellCount` (thunk `0x14163c400`) | Clears pending flag `+0xA1` and stores the returned 32-bit value at local object offset `+0x88`. |
+| `OnRecvStockExchangeSystem_UserFinishList` (thunk `0x14163c4c0`) | Clears pending flag `+0xA2` and processes the parser-provided 20-byte-record collection into the local finished-list UI data. |
+| `OnRecvStockExchangeSystem_UserSellList` (thunk `0x14163c600`) | Clears pending flag `+0xA3` and processes the parser-provided 24-byte-record collection into the local user-sell-list UI data. |
+| `OnRecvStockExchangeSystem_UserSellCancelOK` (`0x1401be840`) | Clears pending flag `+0xA4`, removes the matching record from a local 24-byte-entry collection using the first 32-bit field as the key, then calls `0x1401bd010` to issue a UserSellCount request (outer 2168 / inner 12). |
+| `OnRecvStockExchangeSystem_UserPointReceiveOK` (`0x1401bec90`) | Clears pending flag `+0xA5` and removes a matching local 24-byte-entry record; the callback's two consumed values and UI collection are described in §§21–22. |
+
+### Data-shape observations
+
+- The List callback's record collection uses 16-byte entries. The code compares the first 32-bit field as a key and replaces an existing record or appends a new one.
+- ContentInfo is represented locally as four 32-bit fields (16 bytes); its first field is used to locate the corresponding entry.
+- UserFinishList records are 20 bytes each; UserSellList records are 24 bytes each. These widths are independently visible in both the receive parser and the callback-side collection iteration.
+- UserSellCancel and UserPointReceive both operate on local 24-byte entries and remove a matching key. This similarity does not prove the two collections have identical business meaning.
+- The callback-local pending flags are independent offsets `+0x9E` through `+0xA5`; they should not be collapsed into one global busy flag in a Server model.
+
+### Follow-up flow confirmed
+
+Two UI follow-up requests are now directly visible:
+1. Receive inner **2** invokes the UserSellList request sender (inner **14**) through callback slot `+0x3260`.
+2. UserBuyOK invokes the DetailInfo action path, which sends inner **6**. UserSellCancelOK invokes the UserSellCount sender, which sends inner **12**.
+
+These are Client-side follow-up actions, not additional ACK pairings. They matter when testing the Exchange UI because one successful response may immediately trigger another request.
+
+### Implementation boundary
+
+- **CONFIRMED:** callback-local pending-flag transitions, record widths, key-based local collection operations, and the two follow-up request paths above.
+- **UNKNOWN:** the semantic meaning of each record field, currency/item identifiers and units, server-side validation, authoritative persistence, and database procedure/table mapping.
+- A compatible Server implementation must preserve the observed payload widths/order and response sequencing, but must not treat Client-side local collection updates as proof that the Server persisted the corresponding state.
+
+No Server code, opcode mapping, SQL, runtime configuration, Release build, or live Client test was changed/performed by this analysis.
