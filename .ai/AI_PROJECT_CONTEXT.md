@@ -292,3 +292,11 @@ A source file containing R188607 comments or a README naming R188607 is not suff
 - UseItemByButton is mapped wire 2064->logical 1121 but has no dedicated ClientConnection receive case / validated handler. Do not guess its body parser or ACK. The old R186937 comparison server also lacked it.
 - Detailed audit: reports/R188607/R188607_Core_Shop_Inventory_Avatar_Dispatch_Audit.md.
 - Static acceptance assertions added; not run in a local checkout. No Release build, DB operation, or live Client test performed.
+
+
+## R188607 Inventory owner-bug audit — 2026-12-13
+
+- Carry forward only two owner-reported Inventory bugs: Item Cube Store and Equip/Unequip. Preserve prior PASS behavior for Cube Receive, Bag, Item Detail, Costume Bookmark, Experience/Level and Avatar Appearance. Player-to-player Trade is NOT APPLICABLE.
+- R188607 mappings: Cube info 525->610, open 1295->1470, accept 265->890, storage list request 962->988 / ACK wire 732->logical 993, equip/unequip 51->1956 / ACK wire 1381->logical 1408. Do not import R187237 storage-list wire 2040 into R188607.
+- CubeHandle already refuses stacked Store before usp_itemcube_accept; MyRoomHandle already routes confirmed equip state to Lobby ACK or Room update and does not fabricate success on DB refusal. Missing ownership data / unequip persistence remain unresolved.
+- Detailed source audit: reports/R188607/R188607_Inventory_Cube_Equip_Dispatch_Audit.md. Acceptance assertions added; no local full runner, Release build or live Client test yet.
