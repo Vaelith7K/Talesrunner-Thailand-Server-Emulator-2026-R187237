@@ -239,3 +239,28 @@ The request builders write the even command IDs. The receive parser dispatches t
 - **CONFIRMED:** the Client's receive parser uses a nested command switch and Auction-specific callback routing, rather than treating each odd ACK command as an independent outer packet opcode.
 - **NOT YET FULLY DECODED:** the complete payload schema for every ACK command, especially the GetAuctionInfo and AttendanceResult variable-length data; all success/failure result semantics; exact callback argument structures.
 - This nested TR Auction protocol must be implemented as a dedicated subprotocol under outer raw opcode 2170. It must not be conflated with the separate direct `eServer_AUCTION_*` opcode family.
+
+
+## 14. ACK payload read-shapes from the actual nested parser
+
+A second disassembly pass on `0x1407bcf20` and its helper `0x1407bd6c0` now establishes the parser's read-shapes. The protocol reader is `0x1402df230`; each call below reads exactly the requested byte count from the packet cursor. The first 4-byte read in the dispatcher is the inner command itself.
+
+| Inner ACK | Parser branch | Reads after command | Callback/result route |
+|---:|---:|---|---|
+| 5 — GetAuctionInfo | `0x1407bcf7d` | 4-byte result/status; if status is `1` or `6`, an additional 8-byte value; then 4 bytes and 8 bytes | callback vtable slot `+0x3340`, passed status, optional 8-byte value, and pointer to trailing 4+8-byte fields |
+| 7 — AttendanceResult | helper `0x1407bd6c0` | 4-byte entry count; for each entry, five 4-byte fields plus one 1-byte field (21 bytes/entry); then trailing 4-byte and 8-byte values | callback slot `+0x3360`, passed a locally built list and trailing values |
+| 9 — GetRewarded | `0x1407bd259` | 4-byte result/status | nonzero → generic error callback `+0x3338` with message; zero → success callback `+0x3388` |
+| 11 — Register | `0x1407bd014` | 4-byte result/status | nonzero → generic error callback `+0x3338`; zero → callback `+0x3348` |
+| 13 — Join | `0x1407bd33c` | 4-byte result/status | nonzero → generic error callback `+0x3338`; zero → callback `+0x33A0` |
+| 15 — Unregister | `0x1407bd054` | 4-byte result/status | nonzero → generic error callback `+0x3338`; zero → callback `+0x3350` |
+
+### Payload interpretation limits
+
+- The 4-byte value used as `result/status` is passed into the relevant callback and tested for zero in the simple ACK branches. The code supports describing zero as the success branch and nonzero as the error branch for commands 9, 11, 13 and 15. Do not assign named server error codes without enum/string evidence.
+- For ACK 5, the parser conditionally consumes an 8-byte value only when the status equals 1 or 6, then always consumes 12 trailing bytes. The semantic names and meaning of those fields remain unresolved.
+- For ACK 7, the parser reads a count and constructs one list node per entry. Each entry consists of 20 bytes of fixed-width fields followed by one byte. The field meanings/types beyond their widths are not proven. The callback also receives a trailing 4-byte and 8-byte value.
+- These are parser-level read shapes, not yet a complete semantic schema. A server implementation should preserve exact widths, order, conditional reads, and list cardinality; do not replace the variable-length ACKs with empty ACKs.
+
+### Correction to the earlier ACK summary
+
+The ACK command pairing in §13 remains correct, but the earlier statement that all six ACK bodies were still essentially unknown is now superseded by this section. Commands 9, 11, 13 and 15 have a confirmed 4-byte status/result body after the inner command; commands 5 and 7 have structured/conditional payloads as documented above. The full semantic field names and error-code enum are still unknown.
