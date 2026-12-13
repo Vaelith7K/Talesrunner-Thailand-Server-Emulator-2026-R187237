@@ -113,4 +113,52 @@ ok(towerRoom.includes('case RoomOpcodes.eRoom_GetBox:') &&
    towerRoom.includes('TowerEvent.Handle_GetBox2(value, packetReader, last)'),
    'RoomServer owns Tower box parsing and ACK generation');
 
+
+// Core Shop / Inventory / Avatar route audit. These checks pin routing separately from gameplay success.
+const coreRoutes = [
+  ['eServer_GET_AVATAR_ITEMS_REQ', 94, 80],
+  ['eServer_GET_AVATAR_ITEMS_ACK', 1843, 1435],
+  ['eServer_GET_AVATAR_ITEM_LIST_REQ', 1081, 799],
+  ['eServer_GET_AVATAR_ITEM_LIST_ACK', 1425, 530],
+  ['eServer_AVATAR_LOCK_SAVE_REQ', 487, 592],
+  ['eServer_AVATAR_LOCK_LOAD_REQ', 2000, 767],
+  ['eServer_SHOP_CATEGORY_REQ', 1689, 1292],
+  ['eServer_SHOP_CATEGORY_ACK', 914, 971],
+  ['eServer_SHOP_BUY_PRODUCTS_TOGETHER_REQ', 1693, 142],
+  ['eServer_SHOP_BUY_PRODUCTS_TOGETHER_ACK', 963, 656]
+];
+for (const [name, raw, logical] of coreRoutes) {
+  ok(table.includes('new Entry("'+name+'", '+raw+', '+logical+')'),
+     'R188607 core mapping '+name+' '+raw+' -> '+logical);
+}
+ok(connection.includes('case Opcodes.eServer_GET_AVATAR_ITEMS_REQ:') &&
+   connection.includes('ItemHandle.Handle_GetAvatarItems(this, packetReader, b)') &&
+   connection.includes('case Opcodes.eServer_GET_AVATAR_ITEM_LIST_REQ:') &&
+   connection.includes('ItemHandle.Handle_GetAvatarItemList(this, packetReader, b)'),
+   'Inventory bag and item-list requests reach ItemHandle');
+ok(connection.includes('case Opcodes.eServer_AVATAR_LOCK_SAVE_REQ:') &&
+   connection.includes('AvatarLock.Handle_AvatarLock_Save(this, packetReader, b)') &&
+   connection.includes('case Opcodes.eServer_AVATAR_LOCK_LOAD_REQ:') &&
+   connection.includes('AvatarLock.Handle_AvatarLock_Load(this, packetReader, b)'),
+   'Avatar Lock save/load requests reach their DB-backed handler');
+ok(connection.includes('case Opcodes.eServer_SHOP_BUY_PRODUCTS_TOGETHER_REQ:') &&
+   connection.includes('ShopHandle.Handle_BuyItem(this, packetReader, b)') &&
+   read('AgentServer/AgentServer.Packet/ShopHandle.cs').includes('usp_shopBuyProductItemDescNum_New'),
+   'Shop purchase route reaches the purchase handler and its stored-procedure call');
+
+// Wishlist is routed, but its response is an explicit zero-value placeholder, not a complete feature.
+const unknown = read('AgentServer/AgentServer.Packet/UnknownHandle.cs');
+const wishlistAck = read('AgentServer/AgentServer.Packet.Send/UnknownPacket3.cs');
+ok(connection.includes('UnknownHandle.Handle_FFCF01(this, b)') &&
+   unknown.includes('new UnknownPacket3(last)') &&
+   wishlistAck.includes('Opcodes.eServer_SHOP_USER_WISH_LIST_ACK') &&
+   wishlistAck.includes('ns.Write(0L)'),
+   'Wishlist remains identified as placeholder ACK (zero long), not implemented inventory');
+
+// The use-item request is mapped but deliberately remains fail-closed until its body contract is known.
+ok(table.includes('new Entry("eServer_USE_ITEM_BY_BUTTON_REQ", 2064, 1121)') &&
+   !connection.includes('case Opcodes.eServer_USE_ITEM_BY_BUTTON_REQ:') &&
+   !/case\\s+1121\\s*:/.test(lobbyUnhandled),
+   'UseItemByButton 2064 -> 1121 has no speculative handler');
+
 console.log('R188607 profile static acceptance: PASS');
