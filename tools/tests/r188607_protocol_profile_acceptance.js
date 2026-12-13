@@ -89,7 +89,7 @@ for (const [raw, logical, name] of pendingRoomRequests) {
 }
 const lobbyUnhandled = read('AgentServer/AgentServer.Packet/LobbyUnhandledHandle.cs');
 const packedAck = read('AgentServer/AgentServer.Packet/PackedAckMap.cs');
-ok(!/case\\s+771\\s*:/.test(lobbyUnhandled),
+ok(!/case\s+771\s*:/.test(lobbyUnhandled),
    'stale opcode 771 use-item stub removed (771 is NewAttendance request)');
 ok(packedAck.includes('Opcodes.eServer_NEW_ATTENDANCE_RECV_REWARD_REQ') &&
    table.includes('new Entry("eServer_USE_ITEM_BY_BUTTON_REQ", 2064, 1121)'),
