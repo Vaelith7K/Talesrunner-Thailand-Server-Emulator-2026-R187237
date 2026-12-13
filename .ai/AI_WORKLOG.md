@@ -460,3 +460,13 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Source mapping and both ends of the forwarding path were inspected.
 - The committed Node acceptance runner has not been executed in a local checkout in this environment.
 - No Release build or live Client test has been run.
+
+
+## 2026-12-13 — R188607 Shop / Inventory / Avatar route audit
+
+- Confirmed manifest-to-dispatch routes: Inventory bag 94->80 to ItemHandle, item list 1081->799 to ItemHandle, Avatar Lock save 487->592 and load 2000->767 to AvatarLock, Shop category 1689->1292, and purchase 1693->142 to ShopHandle.
+- Confirmed corresponding response mappings in R188607OpcodeTable: bag ACK 1843->1435, item-list ACK 1425->530, category ACK 914->971, purchase ACK 963->656.
+- Classified Wishlist as incomplete: request dispatches to UnknownHandle/UnknownPacket3, whose response is only the Wishlist ACK opcode plus constant 0L.
+- UseItemByButton remains a confirmed mapped-but-unhandled request: wire 2064->logical 1121. No body layout was established, so no handler or ACK was guessed. Old R186937 comparison source also lacked a handler.
+- Extended static acceptance checks to pin these routes and preserve the two known gaps.
+- Verification boundary: source-level only; no local execution of the acceptance runner, Release build, database transaction, or live Client test.
