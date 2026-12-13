@@ -532,7 +532,7 @@ Combined with the previous findings:
 - Client response manifest: raw 312 → logical 1976 (`Wire=b4`), plus failed ACK raw 2051.
 - Client success path copies the received collection into a linked-list-style manager container. Its nodes are allocated as 0x28-byte blocks and the observed node clone copies a byte and an Int32 payload member; this is not yet a complete logical row or wire schema.
 
-This narrows the missing Server work: a request handler does not need to parse request fields, but its ACK must still be decoded from the Client's receive-side parser and the 40-byte in-memory row must be traced to the exact wire fields. Do not create a zero-count or placeholder response simply to make the UI stop waiting.
+This narrows the missing Server work: a request handler does not need to parse request fields, but its ACK must still be decoded from the Client's receive-side parser and the linked-list node payload must be traced to the exact wire fields. Do not create a zero-count or placeholder response simply to make the UI stop waiting.
 ### Correction — Collection Helper 0x28 is list-node allocation size, not row stride
 
 The initial interpretation of `0x28` as a 40-byte callback element stride was too strong. The helper `0x140031e10` recursively destroys list nodes and calls the allocator with size `0x28`; helper `0x140031ed0` allocates a `0x28` node, links it into the container, and copies payload members at offsets `+0x18` (byte) and `+0x1c` (Int32). The success manager method copies this linked-list-style collection into `this+0x28`.
