@@ -2326,12 +2326,22 @@ namespace AgentServer.Packet
 			}
 			if (flag)
 			{
-				ShopItemTable.getItemDataFromItemDescNum(itemnum, out var itemData);
+				bool cacheHasBefore = User.activeItem.HasItem(itemnum);
+				bool cacheOnBefore = User.activeItem.IsItemON(itemnum);
+				bool catalogFound = ShopItemTable.getItemDataFromItemDescNum(itemnum, out var itemData);
+				if (!catalogFound || itemData == null)
+				{
+					Log.Warning("[ItemOnOffTrace] DB accepted toggle but item catalog entry is missing. user={UserNum} item={ItemNum} requestedOn={RequestedOn} cacheHasBefore={CacheHasBefore} cacheOnBefore={CacheOnBefore}", User.UserNum, itemnum, bOnOff, cacheHasBefore, cacheOnBefore);
+					return flag;
+				}
 				// Server-side updateItemOnOff treats type 2 as group and every other type as single.
 				// R187237 client ACK/Room handlers accept only wire types 1 (single) or 2 (group).
 				int clientOnOffType = itemData.m_iOnOffType == 2 ? 2 : 1;
 				User.updateItemOnOff(itemnum, bOnOff, out var offItemInfo, out var onItemInfo);
+				bool cacheHasAfter = User.activeItem.HasItem(itemnum);
+				bool cacheOnAfter = User.activeItem.IsItemON(itemnum);
 				User.mixUserItemAttr();
+				Log.Information("[ItemOnOffTrace] DB accepted toggle. user={UserNum} item={ItemNum} requestedOn={RequestedOn} dbOnOffType={DbOnOffType} position={Position} cacheHasBefore={CacheHasBefore} cacheOnBefore={CacheOnBefore} cacheHasAfter={CacheHasAfter} cacheOnAfter={CacheOnAfter} offItem={OffItem} onItem={OnItem} inRoom={InRoom}", User.UserNum, itemnum, bOnOff, itemData.m_iOnOffType, itemData.m_iPosition, cacheHasBefore, cacheOnBefore, cacheHasAfter, cacheOnAfter, offItemInfo.m_iItemDescNum, onItemInfo.m_iItemDescNum, User.isInRoom(out _));
 				if (User.isInRoom(out var room))
 				{
 					ServerStatus.ToRoomServer(new eRoom_UPDATE_ITEM_ONOFF_INFO(User, itemnum, clientOnOffType, itemData.m_iPosition, bOnOff, offItemInfo, onItemInfo, last), room.RoomServerID);
