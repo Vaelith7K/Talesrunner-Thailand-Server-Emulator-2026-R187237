@@ -45,21 +45,44 @@ The same string pool contains the following Stock Exchange UI/result keys:
 
 These strings establish Client-visible validation/error categories, but not their numeric protocol status values or authoritative Server-side validation order.
 
+## Actual catalog file received and parsed
+
+The matching `EssenStockExchangeItemInfo.txt` was subsequently uploaded in this conversation and inspected in full.
+
+- File size: 2,355,392 bytes.
+- Encoding: UTF-16 little-endian (BOM `FF FE`).
+- Header/comment line: `//fdItemNum,fdItemName`.
+- Data rows: 57,937.
+- Parsed columns: exactly two — `fdItemNum` and `fdItemName`.
+- Every data row parsed successfully; no malformed rows were found.
+- `fdItemNum` values are strictly ascending and unique in this file, ranging from 248 through 132288.
+- There are 1,194 repeated-name groups. Names are therefore not safe identifiers; use `fdItemNum` as the catalog key.
+
+### What the actual file proves
+
+1. The parser's observed `//` handling is consistent with the actual file's comment/header line.
+2. The catalog is an item-ID-to-display-name lookup, not a price/fee/market listing table.
+3. It supplies no sale price, fee rate, expiration duration, listing-slot limit, storage rule, ownership state, or transaction status.
+4. Duplicate display names exist under different item IDs, so Server-side matching must use item IDs, not localized names.
+5. The catalog can support item-name resolution and UI display once the Server has independently validated item ownership/eligibility. It cannot alone define which items may be listed or how much they cost.
+
+The actual file's full contents are conversation evidence; it is not a production Server data file and has not been copied into the repository or deployed.
+
 ## What this adds to the implementation decision
 
 1. The Client expects a separate catalog resource at the exact path above. It is not the legacy `ExchangeHandle` catalog or the existing item-trading system by implication.
-2. The loader appears line-oriented and recognizes a `//` comment marker. The complete row grammar and field semantics remain unresolved because the referenced text resource itself is not present in the inspected executable.
-3. The Client exposes validation categories for fees, item eligibility, storage, price, listing-slot limits, expiry, reset/time, and database failure. These are useful targets for later parity checks, not permission to invent rules.
-4. The resource file must be obtained from the matching R188607 Client data/resource pack. The executable's path string is not the resource contents.
-5. The Server still needs authoritative database schema/procedure definitions and transaction semantics before implementing listing, purchase, cancellation, proceeds collection, or point receipt.
+2. The row grammar is now confirmed as a comment/header followed by two CSV fields: integer item ID and quoted display name. The file is UTF-16LE.
+3. The Client exposes validation/error categories for fees, item eligibility, storage, price, listing-slot limits, expiry, reset/time, and database failure. These are useful targets for later parity checks, not permission to invent rules.
+4. The catalog can be used to validate item-name lookup, but the Server still needs authoritative database schema/procedure definitions and transaction semantics before implementing listing, purchase, cancellation, proceeds collection, or point receipt.
 
 ## Safe next step
 
-Obtain the matching `EssenStockExchangeItemInfo.txt` resource and relevant live database definitions (`SHOW CREATE TABLE` / `SHOW CREATE PROCEDURE`, or a focused dump). Then map each catalog field to the Client UI and to the Server's item/ownership model before writing handlers.
+Obtain authoritative live database definitions (`SHOW CREATE TABLE` / `SHOW CREATE PROCEDURE`, or a focused dump) and trace how the Client presents the item catalog and the fields returned by the Exchange list/detail responses. Then map catalog item IDs to the Server's item/ownership model before writing handlers.
 
 ## Explicit non-changes
 
 - No production Server code, opcode table, SQL, or configuration was changed.
+- The catalog file was analyzed but not deployed or copied into the repository.
 - No mapping was added from raw outer opcode `2168` to legacy `2170`.
 - The existing raw `2162` → logical `2170` Thank Offering mapping remains untouched.
 - No Release build or live Client test was performed.
