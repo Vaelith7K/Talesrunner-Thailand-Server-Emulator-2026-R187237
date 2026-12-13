@@ -316,3 +316,12 @@ A source file containing R188607 comments or a README naming R188607 is not suff
 - Client inventory and dependency roadmap are recorded in `reports/ClientAudit/R188607_Client_System_Inventory.md` and `reports/ClientAudit/R188607_Client_Audit_Roadmap.md`. Inventory currently enumerates 91 system domains from opcode families, Client symbols/classes and GUI/resource paths.
 - Analysis phase only: do not begin implementing a feature until the owner chooses it. A packet name or GUI resource is inventory evidence, not proof of Server support or runtime correctness.
 - Keep Talesbook separate from generic item on/off and MyRoom; 58018/58019 are not MyRoom test evidence. Keep Agent outer, Room inner, Community, Relay and UDP namespaces separate.
+
+
+## 2026-12-13 — Provisional Client group ROI
+
+- Roadmap now includes a qualitative value-versus-effort assessment for all eight Client groups. Strongest compounding ROI: Character/Avatar/Inventory-backed equipment/MyRoom/Costume/Stat, Inventory/item lifecycle, and shared Room lifecycle plus one standard playable mode.
+- Likely quick wins after inventory/reward foundations: attendance, simple daily missions and collection claims. Since login/lobby already works, audit/fix gaps rather than rewrite that foundation.
+- Community and broad Events are high-effort expansions; client-only rendering/audio/input should not be treated as Server feature work without a proven dependency.
+- Recommended vertical slice: login/lobby check → account/inventory → character state → common room → one standard mode → results/rewards → simple progression.
+- Ranking is provisional and is not permission to start implementation. User will choose the first system.
