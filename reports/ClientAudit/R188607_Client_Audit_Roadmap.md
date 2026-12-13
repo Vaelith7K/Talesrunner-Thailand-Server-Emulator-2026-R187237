@@ -127,7 +127,7 @@ Do not implement Auction as an isolated backend feature while the Client cannot 
 
 **First Foundation Win: Lobby Core + Lobby Event.**
 
-The owner has approved this priority order. This records the selected planning direction, but does not by itself authorize code changes. Before implementation, audit the R188607 Lobby Event UI entry, relevant Client serializers/receivers, Agent dispatch, current Server handlers, data contracts and DB dependencies. The owner may then explicitly authorize implementation of this first foundation.
+The owner approved the priority order and explicitly authorized work on this first foundation on 2026-12-13. The initial source/binary audit is recorded in [R188607 Lobby Event Foundation Audit](../R188607/R188607_Lobby_Event_Foundation_Audit.md). Continue implementation as exact Client request/ACK contracts are recovered; do not guess packet layouts or add empty success ACKs. This authorization applies to Lobby Core + Lobby Event and its necessary dependencies, not unrelated systems.
 
 ### Confidence and limits
 
@@ -136,3 +136,13 @@ The owner has approved this priority order. This records the selected planning d
 - The project already reaches Lobby, so Platform/login work remains a gap-audit unless a concrete blocker is found.
 - Existing partial audits do not establish complete Lobby Event or Auction readiness.
 - No Release build, live Client test, or production feature implementation is claimed by this planning update.
+
+
+## Current Foundation Win execution status — 2026-12-13
+
+- Owner explicitly authorized starting Lobby Core + Lobby Event work.
+- First static source/binary audit is committed: `reports/R188607/R188607_Lobby_Event_Foundation_Audit.md`.
+- Confirmed R188607 Client resources for `EventChannelRenewalUI` and the direct Auction System UI. The Server currently has no R188607 name-matched mappings or dedicated dispatch for `eServer_EVENT_CHANNEL_*` and direct `eServer_AUCTION_*` families.
+- Confirmed raw 2170 `eServer_TR_Auction_PROTOCOL` is currently left untranslated and collides with logical 2170 `eServer_THANK_OFFERING_PROTOCOL`; keep TR Auction, direct Auction System and Nickname Auction separate.
+- Existing Lobby Quest / Quest Event and Competition Event / Season Channel handlers are not proof that EventChannelRenewal works.
+- No production code or SQL changed in this audit. Exact EventChannelRenewal bootstrap and direct Auction serializers/ACK parsers remain the next reverse-engineering task; no Release build or live Client test was performed.
