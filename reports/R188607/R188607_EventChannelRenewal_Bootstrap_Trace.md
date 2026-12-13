@@ -214,3 +214,28 @@ The callback function pointers are present in a contiguous read-only data table 
 - **CONFIRMED:** the callback routines forward state/data into internal factory-created objects.
 - **NOT YET PROVEN:** which raw outer ACK value and nested command dispatch to each callback; whether the ACK uses the same outer 2170 or a separate raw ID; the exact ACK payload schema.
 - The EventChannelRenewal generic ACK candidates 450, 748, 927, 1007, 1237, 1277 and 2036 remain a separate investigation. This TR Auction callback inventory does not establish their routing.
+
+
+## 13. TR Auction receive parser: exact nested ACK command IDs
+
+The receive-side parser was located at `0x1407bcf20`. It reads a 32-bit command from the TR Auction protocol body, subtracts 5, bounds-checks the result against `0x13`, and uses a relative jump table at `0x1407bd390` for command values 5–24. This is the nested command dispatcher, not a scan of unrelated immediates: the selected branches call the Auction-specific callback slots and/or reference the explicitly named `CNetClientManager::TR_Auction_Protocol_*_ACK` strings.
+
+The six request/response pairs can now be matched:
+
+| Request method | Request inner command | Receive inner ACK command | Receive path evidence |
+|---|---:|---:|---|
+| `request_GetAuctionInfo` | 4 | **5** | switch case 5 → callback slot `+0x3340`; `CTRNetEventHandler::OnRecvGetAuctionInfo` callback is in the adjacent callback table |
+| `request_Auction_AttendanceResult` | 6 | **7** | case 7 → helper `0x1407bd6c0`; references `TR_Auction_Protocol_GET_ATTENDANCE_RESULT_ACK` |
+| `request_Auction_GetRewareded` | 8 | **9** | case 9 → `TR_Auction_Protocol_GET_REWARDED_ACK` callback path |
+| `request_AuctionRegist` | 10 | **11** | case 11 → `TR_Auction_Protocol_REGIST_ACK` callback path |
+| `request_AuctionJoin` | 12 | **13** | case 13 → `TR_Auction_Protocol_JOIN_ACK` callback path |
+| `request_AuctionUnRegist` | 14 | **15** | case 15 → `TR_Auction_Protocol_UNREGIST_ACK` callback path |
+
+The request builders write the even command IDs. The receive parser dispatches the corresponding odd ACK IDs. The command-to-branch mapping is directly encoded in the jump table; for example, command 11 targets `0x1407bd014`, command 13 targets `0x1407bd33c`, and command 15 targets `0x1407bd054`. The named ACK strings are referenced in those branch bodies. Command 7 is handled by `0x1407bd6c0`, which explicitly references the AttendanceResult ACK string. Command 5 routes through the `+0x3340` callback slot and matches the named `OnRecvGetAuctionInfo` callback entry.
+
+### What this closes / what remains
+
+- **CONFIRMED:** outer request opcode 2170 (`0x087A`); request inner commands 4/6/8/10/12/14; corresponding receive inner ACK commands 5/7/9/11/13/15.
+- **CONFIRMED:** the Client's receive parser uses a nested command switch and Auction-specific callback routing, rather than treating each odd ACK command as an independent outer packet opcode.
+- **NOT YET FULLY DECODED:** the complete payload schema for every ACK command, especially the GetAuctionInfo and AttendanceResult variable-length data; all success/failure result semantics; exact callback argument structures.
+- This nested TR Auction protocol must be implemented as a dedicated subprotocol under outer raw opcode 2170. It must not be conflated with the separate direct `eServer_AUCTION_*` opcode family.
