@@ -122,39 +122,39 @@ Status labels:
 | 65 | Private Puzzle / PPBoard / Tales Marble / Dice Board | `PRIVATE_PUZZLE*`, PPBoard, `TALES_MARBLE`, Dice Board | Needs full trace |
 | 66 | Quiz / Memory / Flashcard / Telepathy / Typing mini-games | Room and Agent protocol families for QuizQuiz, Memory Game, Flashcard, Telepathy, TypeingRun | Needs full trace |
 | 67 | Event item exchange / event rewards / random boxes | `EVENT_ITEM`, exchange event, random box, lottery and reward flows | Needs full trace |
-| 68 | Event auction / gacha / seasonal content | auction event, capsule, seasonal GUI/resource directories | Needs full trace |
+| 68 | Event auction / gacha / seasonal content | auction event, capsule, seasonal GUI/resource directories | Needs full trace |\n| 70 | Talesbook / Fairy Tale Book | `TalesBook`, `TalesBookEdit`, `SetTalesBook`, Fairy Tale Book packet families and related UI/resources | Needs full trace; keep distinct from generic item on/off and MyRoom |
 
 ## G. Rooms, gameplay, and game modes
 
 | # | Client system | Client evidence / protocol family | Audit status |
 |---:|---|---|---|
-| 69 | Room list, create, join, leave, and room options | `MAKE_ROOM`, `ENTER_ROOM`, `LEAVE_ROOM`, `ROOM_OPTION`, room-list families | Needs full trace |
-| 70 | Room user state, avatar sync, ready, loading, and start | `NEW_ROOM_USER`, `UPDATE_AVATAR`, loading/start/ready and user-state packets | Needs full trace |
-| 71 | Room item / assist / active-item synchronization | `UPDATE_ITEM_ONOFF`, `CHANGE_USER_ACTIVE_ITEM`, assist-item and room-forward packets | Needs full trace |
-| 72 | Matchmaking / quick join / room-kind rules | quick join, matching room, room-kind entry/penalty/playcount | Needs full trace |
-| 73 | Race / relay / team / survival core modes | race length, relay, team, survival, round and goal-in families | Needs full trace |
-| 74 | Runlympic / Retro Race / Running Man | `Runlympic_*`, `RETRO_RACE`, `RUNNING_MAN2` | Needs full trace |
-| 75 | Assault / Rumble / Assault Raid | `ASSAULT_MODE`, `ASSAULT_RAID`, multiple Rumble mode processors | Needs full trace |
-| 76 | Anubis / Journey to the West / dungeon raids | `ANUBIS_*`, `JOURNEY_TO_THE_WEST`, `DUNGEON_RAID` | Needs full trace |
-| 77 | Chaos / Last Chaos / territory modes | `CHAOS_*`, `COMPETITION_EVENT_LAST_CHAOS_*` | Needs full trace |
-| 78 | Nightmare Lab / Tower of Ordeal | `NIGHTMARE_LAB_*`, `TOWER_OF_ORDEAL` | Needs full trace |
-| 79 | Guild Arena / GuildMatch occupation room | Guild Arena processor and GuildMatch room-inner packets | Needs full trace |
-| 80 | Court / verdict / discussion modes | `COURT_*` Room families and related UI | Needs full trace |
-| 81 | Park / NPC / social mini-games | Park UI, NPC, park room and park mini-game classes | Needs full trace |
-| 82 | Farm / Guild Farm / farm map objects | `FARM_*`, `GUILDFARM_*`, farm map/item/action-object managers | Needs full trace |
-| 83 | Fishing / Airship Fishing | `FISHING_*`, `AIR_SHIP_FISHING_*`, Fishing System manager | Needs full trace |
-| 84 | Animal Racing / pets / pet training | `AnimalRacing_*`, animal avatar, pet training and pet object classes | Needs full trace |
-| 85 | MapCraft / user maps / bookmarks / blacklist / file transfer | `MAP_CRAFT`, map bookmark, map blacklist, file transfer and farm map save | Needs full trace |
+| 70 | Room list, create, join, leave, and room options | `MAKE_ROOM`, `ENTER_ROOM`, `LEAVE_ROOM`, `ROOM_OPTION`, room-list families | Needs full trace |
+| 71 | Room user state, avatar sync, ready, loading, and start | `NEW_ROOM_USER`, `UPDATE_AVATAR`, loading/start/ready and user-state packets | Needs full trace |
+| 72 | Room item / assist / active-item synchronization | `UPDATE_ITEM_ONOFF`, `CHANGE_USER_ACTIVE_ITEM`, assist-item and room-forward packets | Needs full trace |
+| 73 | Matchmaking / quick join / room-kind rules | quick join, matching room, room-kind entry/penalty/playcount | Needs full trace |
+| 74 | Race / relay / team / survival core modes | race length, relay, team, survival, round and goal-in families | Needs full trace |
+| 75 | Runlympic / Retro Race / Running Man | `Runlympic_*`, `RETRO_RACE`, `RUNNING_MAN2` | Needs full trace |
+| 76 | Assault / Rumble / Assault Raid | `ASSAULT_MODE`, `ASSAULT_RAID`, multiple Rumble mode processors | Needs full trace |
+| 77 | Anubis / Journey to the West / dungeon raids | `ANUBIS_*`, `JOURNEY_TO_THE_WEST`, `DUNGEON_RAID` | Needs full trace |
+| 78 | Chaos / Last Chaos / territory modes | `CHAOS_*`, `COMPETITION_EVENT_LAST_CHAOS_*` | Needs full trace |
+| 79 | Nightmare Lab / Tower of Ordeal | `NIGHTMARE_LAB_*`, `TOWER_OF_ORDEAL` | Needs full trace |
+| 80 | Guild Arena / GuildMatch occupation room | Guild Arena processor and GuildMatch room-inner packets | Needs full trace |
+| 81 | Court / verdict / discussion modes | `COURT_*` Room families and related UI | Needs full trace |
+| 82 | Park / NPC / social mini-games | Park UI, NPC, park room and park mini-game classes | Needs full trace |
+| 83 | Farm / Guild Farm / farm map objects | `FARM_*`, `GUILDFARM_*`, farm map/item/action-object managers | Needs full trace |
+| 84 | Fishing / Airship Fishing | `FISHING_*`, `AIR_SHIP_FISHING_*`, Fishing System manager | Needs full trace |
+| 85 | Animal Racing / pets / pet training | `AnimalRacing_*`, animal avatar, pet training and pet object classes | Needs full trace |
+| 86 | MapCraft / user maps / bookmarks / blacklist / file transfer | `MAP_CRAFT`, map bookmark, map blacklist, file transfer and farm map save | Needs full trace |
 
 ## H. Client-side content and support systems
 
 | # | Client system | Client evidence / protocol family | Audit status |
 |---:|---|---|---|
-| 86 | GUI/resource and content loading | `gui/`, `gui2/`, `gui3/`, script/data resource paths | Inventory-confirmed; content dependency catalogue pending |
-| 87 | In-game object, trigger, boss, and mode processors | `MODE_PROC::`, game object managers, object sync callbacks | Needs mode-by-mode trace |
-| 88 | Video / sound / rendering / input support | client engine and resource classes; not all are Server-backed systems | Separate client-engine inventory |
-| 89 | User-generated map content and transfer | MapCraft and map-file transfer callbacks | Needs full trace |
-| 90 | Client web page / external integrations | client web page URL, platform token, billing/community integrations | Needs full trace |
+| 87 | GUI/resource and content loading | `gui/`, `gui2/`, `gui3/`, script/data resource paths | Inventory-confirmed; content dependency catalogue pending |
+| 88 | In-game object, trigger, boss, and mode processors | `MODE_PROC::`, game object managers, object sync callbacks | Needs mode-by-mode trace |
+| 89 | Video / sound / rendering / input support | client engine and resource classes; not all are Server-backed systems | Separate client-engine inventory |
+| 90 | User-generated map content and transfer | MapCraft and map-file transfer callbacks | Needs full trace |
+| 91 | Client web page / external integrations | client web page URL, platform token, billing/community integrations | Needs full trace |
 
 ## Findings that must remain separated
 
@@ -170,4 +170,4 @@ Status labels:
 - Enumerated 2,457 opcode CSV entries and separated Agent / Room / other namespaces.
 - Inspected Client symbol/class strings and GUI/resource roots; confirmed a broad set of additional systems not represented by the current Server implementation list.
 - Existing detailed static protocol work covers selected MyRoom, StatSystem, and GuildMatch paths only.
-- **Not yet complete:** full request/receive-dispatcher/body audit for all 90 catalogue entries; server support matrix; DB contract matrix; runtime validation matrix. This is the next analysis work, before any system implementation is started.
+- **Not yet complete:** full request/receive-dispatcher/body audit for all 91 catalogue entries; server support matrix; DB contract matrix; runtime validation matrix. This is the next analysis work, before any system implementation is started.
