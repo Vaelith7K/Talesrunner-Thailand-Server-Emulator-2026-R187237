@@ -410,3 +410,32 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Added an explicit documented compatibility alias entry `1652→653` to `R188607OpcodeTable.All`. This feeds the existing gated broad test mapping set; it does not add an authorized manifest approval. Expected broad RX mapping count increases by one when built from this branch.
 - Raw 1597 remains identified as `eServer_AUCTION_SCHEDULE`, but no corresponding Agent enum/handler has been found; it remains unimplemented and must not be mapped speculatively.
 - No build or live runtime test performed after this source edit.
+
+
+## 2026-12-13 — R188607 Room dispatch audit and fail-closed diagnostics
+
+### Confirmed
+- Compared `RoomServer/RoomServer.Structuring.Opcode/RoomOpcodes.cs`, `R188607RoomOpcodeTranslator.cs`, and `RoomServer/RoomServer/AgentServer.cs`.
+- Seven translated R188607 Room requests have no receive-switch dispatch case:
+  - wire 1723 -> logical 591 `eRoom_SELECT_RANDOM_INSTANCE_TEAM_REQ`
+  - wire 513 -> logical 1171 `eRoom_SIEGE_MODE_BASE_CHANGED_REQ`
+  - wire 1628 -> logical 1657 `eRoom_IN_GAME_PORTAL_ACTIVE_REQ`
+  - wire 1322 -> logical 787 `eRoom_IN_GAME_PORTAL_ENTER_REQ`
+  - wire 2198 -> logical 2203 `eRoom_Runlympic_RACE_END_REQ`
+  - wire 2257 -> logical 2262 `eRoom_ROUND_START_REQ`
+  - wire 2260 -> logical 2265 `eRoom_ROUND_ALIVE_REQ`
+- The Room receive switch previously had no default branch, so translated-but-unhandled messages could disappear without a diagnostic.
+- R188607 `eServer_USE_ITEM_BY_BUTTON_REQ` maps wire 2064 -> logical 1121, but there is no dedicated Agent handler in the active receive dispatch. The comparison R186937 server also has no matching receive case or ItemHandle method; do not treat this as a new R188607 regression.
+- Logical 771 is `eServer_NEW_ATTENDANCE_RECV_REWARD_REQ`, not UseItemByButton. Its attendance path is consumed by `PackedAckMap.TrySendEmptyAck` before `LobbyUnhandledHandle`; the old case 771 in LobbyUnhandledHandle was stale, unreachable, and incorrectly emitted the UseItemByButton ACK.
+
+### Changes committed
+- `RoomServer/RoomServer/AgentServer.cs`: added a fail-closed default warning for translated Room opcodes without a handler. It records profile, user, room, logical opcode/name, packet length, and remaining bytes; it does not synthesize an ACK or mutate room state.
+- `AgentServer/AgentServer.Packet/LobbyUnhandledHandle.cs`: removed the stale logical-771 UseItemByButton stub.
+- `tools/tests/r188607_protocol_profile_acceptance.js`: added checks for the seven mapped-but-undispatched Room requests, diagnostic logging, and distinction between logical 771 and R188607 wire 2064 -> logical 1121.
+- Added `reports/R188607/R188607_Room_Dispatch_Gap_Audit.md` with the evidence and verification boundary.
+
+### Verification boundary
+- Changes were committed to `work/r187237-room-inner-opcode-compat`.
+- The static acceptance script has not yet been executed in the user's local checkout.
+- No Release build or live R188607 test has been run. Do not describe these changes as build-verified or client-verified.
+- Next: run the updated acceptance script, then continue the system-by-system receive/ACK audit. Do not implement the seven Room handlers or UseItemByButton until Client-side packet layouts and behavior are evidenced.
