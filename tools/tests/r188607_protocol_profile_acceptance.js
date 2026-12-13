@@ -65,4 +65,34 @@ ok(statSp.includes('public static void SaveTitle')&&statSp.includes('fdNodeType=
 const lobby=read('AgentServer/AgentServer.Packet/LobbyUnhandledHandle.cs');
 ok(lobby.includes('StatSystemHandle.HandleSavePage')&&lobby.includes('StatSystemHandle.HandleSaveTitle')&&lobby.includes('StatSystemHandle.HandleSetPageNum'),'StatSystem request dispatch wired');
 ok(!lobby.includes('new LobbyEmptyAck((ushort)Opcodes.eServer_STAT_SYSTEM_SAVE_PAGE_ACK, last, 0)'),'StatSystem SavePage no longer returns generic empty ACK');
+
+// Room dispatch diagnostics: translated but unsupported requests must not disappear silently.
+const roomDispatch = read('RoomServer/RoomServer/AgentServer.cs');
+ok(roomDispatch.includes('Unhandled mapped room opcode profile={0}') &&
+   roomDispatch.includes('Enum.GetName(typeof(RoomOpcodes), (RoomOpcodes)num)'),
+   'RoomServer logs translated opcodes without a handler');
+const roomTranslator = read('RoomServer/RoomServer.Structuring.Opcode/R188607RoomOpcodeTranslator.cs');
+const pendingRoomRequests = [
+  [1723, 591, 'eRoom_SELECT_RANDOM_INSTANCE_TEAM_REQ'],
+  [513, 1171, 'eRoom_SIEGE_MODE_BASE_CHANGED_REQ'],
+  [1628, 1657, 'eRoom_IN_GAME_PORTAL_ACTIVE_REQ'],
+  [1322, 787, 'eRoom_IN_GAME_PORTAL_ENTER_REQ'],
+  [2198, 2203, 'eRoom_Runlympic_RACE_END_REQ'],
+  [2257, 2262, 'eRoom_ROUND_START_REQ'],
+  [2260, 2265, 'eRoom_ROUND_ALIVE_REQ']
+];
+for (const [raw, logical, name] of pendingRoomRequests) {
+  ok(roomTranslator.includes('{ '+raw+', '+logical+' }, // '+name),
+     'R188607 room mapping '+name);
+  ok(!roomDispatch.includes('case RoomOpcodes.'+name+':'),
+     'pending room request remains explicitly unhandled: '+name);
+}
+const lobbyUnhandled = read('AgentServer/AgentServer.Packet/LobbyUnhandledHandle.cs');
+const packedAck = read('AgentServer/AgentServer.Packet/PackedAckMap.cs');
+ok(!/case\\s+771\\s*:/.test(lobbyUnhandled),
+   'stale opcode 771 use-item stub removed (771 is NewAttendance request)');
+ok(packedAck.includes('Opcodes.eServer_NEW_ATTENDANCE_RECV_REWARD_REQ') &&
+   table.includes('new Entry("eServer_USE_ITEM_BY_BUTTON_REQ", 2064, 1121)'),
+   'attendance opcode 771 and R188607 use-item opcode 2064 remain distinct');
+
 console.log('R188607 profile static acceptance: PASS');
