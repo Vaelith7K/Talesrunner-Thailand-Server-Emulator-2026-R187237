@@ -179,3 +179,38 @@ For commands 4, 6, 8, 10 and 14, the serialized body length is four bytes: the i
 The raw R188607 value 2170 is now a **confirmed outbound Client request** for the TR Auction nested protocol, not merely a theoretical identity-fallback collision. The existing legacy mapping raw 2162 → logical 2170 (`THANK_OFFERING_PROTOCOL`) must remain unchanged. Do not add a global mapping that steals raw 2162. Instead, the server's R188607 raw receive path must recognize raw 2170 before identity-fallback/legacy dispatch and route it to a dedicated TR Auction protocol parser. The Thank Offering parser is not compatible with the observed TR Auction body layout.
 
 No server code, opcode mapping, SQL, runtime configuration, Release build, or live Client test was changed/performed in this trace.
+
+
+## 12. Auction receive-side callback inventory (ACK IDs still unresolved)
+
+The Client contains named receive-side methods on `CTRNetEventHandler` for the TR Auction family. Their method-name strings and code references identify these callback entry points:
+
+| Receive callback | Code entry identified |
+|---|---:|
+| `OnRecvGetAuctionInfo` | around `0x14163d520` |
+| `OnRecvUnRegist` | `0x14163d580` |
+| `OnRecvRegist` | `0x14163d660` |
+| `OnRecvGameJoinNotify` | `0x14163d780` |
+| `OnRecvGameReadyNotify` | `0x14163d7e0` |
+| `OnRecvGameBidReadyNotify` | `0x14163d960` |
+| `OnRecvGameBidStartNotify` | `0x14163dab0` |
+| `OnRecvGameEndNotify` | `0x14163dc00` |
+| `OnRecvGetAttendanceResult` | `0x14163dd80` |
+| `OnRecvGetRewarded` | `0x14163df50` |
+| `OnRecvJoin` | `0x14163e390` |
+
+The callback function pointers are present in a contiguous read-only data table around file offset `0x1f54648` (the entries are stored as 32-bit image-relative addresses with adjacent flag/padding values). This confirms a callback inventory/table exists, but the inspected table segment does not itself expose the corresponding wire opcode or nested command IDs. Do not infer the ACK IDs from callback order.
+
+### What the inspected callbacks do
+
+- `OnRecvUnRegist` (`0x14163d580`) and `OnRecvRegist` (`0x14163d660`) both obtain the CNetClientManager/factory path, request internal factory identifier `0x4e2d` (decimal 20013), then invoke a virtual method at offset `+0x40` with a locally assembled data object. This is consistent with forwarding the result into an internal Auction/UI object; `0x4e2d` is a factory identifier here, not proven to be a wire opcode.
+- `OnRecvJoin` (`0x14163e390`) follows the same internal factory-20013 path and invokes the returned object's `+0x40` method with a locally assembled data object.
+- `OnRecvGetRewarded` (`0x14163df50`) also resolves an internal factory-20014 object and invokes its callback method with a local data structure.
+- These are receive-result/UI callback routines, not the packet serializers themselves. The exact protocol dispatch that invokes them, and the incoming outer/inner IDs, still need to be followed.
+
+### Boundary of this finding
+
+- **CONFIRMED:** named `CTRNetEventHandler` Auction callbacks and their code locations.
+- **CONFIRMED:** the callback routines forward state/data into internal factory-created objects.
+- **NOT YET PROVEN:** which raw outer ACK value and nested command dispatch to each callback; whether the ACK uses the same outer 2170 or a separate raw ID; the exact ACK payload schema.
+- The EventChannelRenewal generic ACK candidates 450, 748, 927, 1007, 1237, 1277 and 2036 remain a separate investigation. This TR Auction callback inventory does not establish their routing.
