@@ -554,7 +554,17 @@ namespace RoomServer
 				case RoomOpcodes.eRoom_ABUSING_USER_LIST_REQ:
 				case RoomOpcodes.eRoom_CURRENT_RACE_LENGTH_REQ:
 				case RoomOpcodes.eRoom_HACKING_TOOL_CHECK_POINT_REQ:
-				break;
+					Log.Information("Room opcode intentionally ignored user={0} room={1} opcode={2} name={3} bytes={4}",
+						value.UserNum, value.CurrentRoomId, num, Enum.GetName(typeof(RoomOpcodes), (RoomOpcodes)num), data.Length);
+					break;
+				default:
+					// The profile translator already resolved this client opcode. Keep unsupported
+					// requests visible without guessing an ACK or mutating room/game state.
+					Log.Warning("Unhandled mapped room opcode profile={0} user={1} room={2} opcode={3} name={4} bytes={5} remaining={6}",
+						Conf.ClientProfileId, value.UserNum, value.CurrentRoomId, num,
+						Enum.GetName(typeof(RoomOpcodes), (RoomOpcodes)num) ?? "UNKNOWN",
+						data.Length, packetReader.Remaining);
+					break;
 			}
 		}
 
