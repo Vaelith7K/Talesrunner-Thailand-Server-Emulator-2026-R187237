@@ -1,5 +1,6 @@
 using LocalCommons.Network;
 using RoomServer.Packet.Send;
+using Serilog;
 using TRCommon;
 
 namespace RoomServer.Packet
@@ -52,6 +53,8 @@ namespace RoomServer.Packet
 				netItemInfo2.m_exp = reader.ReadLEInt32();
 				netItemInfo2.m_bHasExpireTime = reader.ReadBoolean();
 				netItemInfo2.m_bUsing = reader.ReadBoolean();
+				bool cacheHasBefore = value.activeItem.HasItem(num);
+				bool cacheOnBefore = value.activeItem.IsItemON(num);
 				if (flag && netItemInfo2.valid && !value.activeItem.HasItem(netItemInfo2.m_iItemDescNum))
 				{
 					value.activeItem.insertItem(netItemInfo2);
@@ -70,6 +73,9 @@ namespace RoomServer.Packet
 					value.activeItem.updateItemOnOff_single(num, flag, out offItemInfo, out onItemInfo);
 					break;
 				}
+				bool cacheHasAfter = value.activeItem.HasItem(num);
+				bool cacheOnAfter = value.activeItem.IsItemON(num);
+				Log.Information("[RoomItemOnOffTrace] received Agent toggle. user={UserNum} item={ItemNum} requestedOn={RequestedOn} onOffType={OnOffType} position={Position} cacheHasBefore={CacheHasBefore} cacheOnBefore={CacheOnBefore} incomingOff={IncomingOffItem} incomingOffValid={IncomingOffValid} incomingOn={IncomingOnItem} incomingOnValid={IncomingOnValid} cacheHasAfter={CacheHasAfter} cacheOnAfter={CacheOnAfter} resultOff={ResultOffItem} resultOn={ResultOnItem}", value.UserNum, num, flag, num2, num3, cacheHasBefore, cacheOnBefore, netItemInfo.m_iItemDescNum, netItemInfo.valid, netItemInfo2.m_iItemDescNum, netItemInfo2.valid, cacheHasAfter, cacheOnAfter, offItemInfo.m_iItemDescNum, onItemInfo.m_iItemDescNum);
 				value.charAbilityAttrMakeAttr();
 				value.SendAsync(new ITEM_ONOFF_ACK(num, num2, num3, flag, last));
 				room.BroadcastToAll(new eRoom_UPDATE_ITEM_ONOFF_INFO(value, num, num2, num3, flag, netItemInfo, netItemInfo2, last));
