@@ -204,3 +204,18 @@ Keep the implementation sequence at the Lobby Event foundation boundary:
 5. After the Event entry renders and its bootstrap state is confirmed, proceed to dependent feature entries such as Stock Exchange and Auction.
 
 No production Server source, opcode table, SQL, or runtime configuration was changed by this resource corroboration. No Release build or live Client test was performed.
+
+### Binary follow-up: Category resource is read locally by the Client
+
+The exact R188607 executable `trgame_unpacked(1).exe` was materialized from the Library and its SHA-256 was recomputed as `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`, matching the audited Client artifact.
+
+A focused disassembly cross-check provides an important refinement to the bootstrap plan:
+
+- The literal path `script/EventChannelRenewal/EventChannelCategory.data` is at VA `0x141ce28f8`.
+- Client code at VA `0x1401def6a` references that path while constructing the category-loading path.
+- The adjacent Client string `_LoadCategory error (%d)(%d)` and the resource field-name strings `Index1`, `Index2`, `Class`, `SubClass`, `Data`, and `Open` corroborate that this is a local category-resource loader.
+- Therefore, the selected Category set 3 is a Client-local configuration input. It is **not evidence of a Server Category-list ACK**, and the Server must not fabricate a category response merely to mirror this file.
+
+This narrows the next protocol task: trace the selected EventChannelRenewal Main/Lobby initialization and its first real network requests, while treating Category configuration as locally loaded data. The runtime meaning of `StartEventChannel=false` remains unresolved and still requires a separate read/use trace.
+
+The disassembly confirms the Category resource reference and field-key set; it does not yet identify the first network request, the Main/Lobby response schema, or the exact state required for the Lobby page to render.
