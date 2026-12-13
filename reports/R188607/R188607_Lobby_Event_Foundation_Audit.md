@@ -495,3 +495,8 @@ A re-check of the arithmetic in the callback disassembly corrected the earlier 2
 The analogous callback `OnRecvNewSeasonPassUserRewardAck` at VA `0x14163e680` uses multiplier `0x6666666666666667` followed by a shift of 3, which computes `length / 20`; its input vector stride is therefore 20 bytes. This is a separate callback and must not be conflated with the UserInfo list.
 
 All previous references in this report that described the UserInfo callback element as 24 bytes are superseded by this correction. The wire row schema is still unresolved: the current Server serializer emits 30 bytes per row, while the Client callback receives a 48-byte in-memory element, so the Client parser may expand/derive fields or the Server serializer may be incomplete. Only a receive-parser trace or packet capture can resolve that mapping.
+### R188607 ACK manifest fixed header cross-check
+
+The Client opcode manifest records `eServer_NEW_SEASON_PASS_USER_INFO_ACK` raw 1330 with `Wire=b4 b4`. The Server sender writes two leading Int32 values (`0`, then row count), so the fixed header matches the two four-byte fields declared by the R188607 manifest. This validates the fixed header only; the manifest annotation does not define the dynamic row payload.
+
+The Client reward callback `OnRecvNewSeasonPassUserRewardAck` at VA `0x14163e680` uses a separate 20-byte callback-vector element stride. Its code then updates a manager-owned collection whose rows advance by `0x30` bytes. Do not reuse these reward-claim structures as the UserInfo row schema.
