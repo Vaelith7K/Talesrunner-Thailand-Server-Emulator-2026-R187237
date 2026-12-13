@@ -2341,8 +2341,9 @@ namespace AgentServer.Packet
 				bool cacheHasAfter = User.activeItem.HasItem(itemnum);
 				bool cacheOnAfter = User.activeItem.IsItemON(itemnum);
 				User.mixUserItemAttr();
-				Log.Information("[ItemOnOffTrace] DB accepted toggle. user={UserNum} item={ItemNum} requestedOn={RequestedOn} dbOnOffType={DbOnOffType} position={Position} cacheHasBefore={CacheHasBefore} cacheOnBefore={CacheOnBefore} cacheHasAfter={CacheHasAfter} cacheOnAfter={CacheOnAfter} offItem={OffItem} onItem={OnItem} inRoom={InRoom}", User.UserNum, itemnum, bOnOff, itemData.m_iOnOffType, itemData.m_iPosition, cacheHasBefore, cacheOnBefore, cacheHasAfter, cacheOnAfter, offItemInfo.m_iItemDescNum, onItemInfo.m_iItemDescNum, User.isInRoom(out _));
-				if (User.isInRoom(out var room))
+				bool inRoom = User.isInRoom(out var room);
+				Log.Information("[ItemOnOffTrace] DB accepted toggle. user={UserNum} item={ItemNum} requestedOn={RequestedOn} dbOnOffType={DbOnOffType} position={Position} cacheHasBefore={CacheHasBefore} cacheOnBefore={CacheOnBefore} cacheHasAfter={CacheHasAfter} cacheOnAfter={CacheOnAfter} offItem={OffItem} onItem={OnItem} inRoom={InRoom}", User.UserNum, itemnum, bOnOff, itemData.m_iOnOffType, itemData.m_iPosition, cacheHasBefore, cacheOnBefore, cacheHasAfter, cacheOnAfter, offItemInfo.m_iItemDescNum, onItemInfo.m_iItemDescNum, inRoom);
+				if (inRoom)
 				{
 					ServerStatus.ToRoomServer(new eRoom_UPDATE_ITEM_ONOFF_INFO(User, itemnum, clientOnOffType, itemData.m_iPosition, bOnOff, offItemInfo, onItemInfo, last), room.RoomServerID);
 				}
