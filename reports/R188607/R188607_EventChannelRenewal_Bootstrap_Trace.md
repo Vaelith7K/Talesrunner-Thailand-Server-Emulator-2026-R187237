@@ -738,3 +738,57 @@ These are Client-side follow-up actions, not additional ACK pairings. They matte
 - A compatible Server implementation must preserve the observed payload widths/order and response sequencing, but must not treat Client-side local collection updates as proof that the Server persisted the corresponding state.
 
 No Server code, opcode mapping, SQL, runtime configuration, Release build, or live Client test was changed/performed by this analysis.
+
+
+## 28. R188607 Stock Exchange — AgentServer route and handler gap audit
+
+The current AgentServer branch `work/r187237-room-inner-opcode-compat` was inspected against the Client protocol proven in §§20–27. This is a read-only audit of the checked-in Server source, not a live runtime capture.
+
+### RX boundary and dispatch findings
+
+1. `AgentServer.Structuring.Opcode.R188607OpcodeTable` contains a legacy-name intersection table. Its approved RX list is intentionally empty; the production resolver therefore leaves unlisted raw values unchanged.
+2. `OpcodeRxResolver.Resolve` returns the raw wire value unchanged when there is no approved mapping.
+3. `ClientConnection.HandleReceived` resolves the outer opcode once, then has explicit R188607 raw interception branches for packed Room and GuildMatch traffic. There is no raw-2168 branch in that interception block.
+4. The legacy `Opcodes` enum contains `eServer_THANK_OFFERING_PROTOCOL = 2170`, but no enum member with value **2168**. The R188607 mapping table preserves the existing raw **2162 → logical 2170** Thank Offering mapping.
+5. The ordinary switch has no Stock Exchange outer-2168 case. Its default path calls `PackedAckMap.TrySendEmptyAck`, then `LobbyUnhandledHandle.TryHandle`, then logs an unhandled opcode when neither claims it.
+6. Neither `PackedAckMap` nor `LobbyUnhandledHandle` contains a handler for logical/raw **2168**.
+
+**Conclusion:** under the current R188607 profile, an incoming Client outer opcode 2168 remains 2168 and reaches the default/unhandled path. It is not routed to a Stock Exchange parser or an Exchange business handler. This is a source-code routing conclusion; a live packet capture is not required to establish the missing switch path, but runtime behavior still depends on the selected profile and configuration.
+
+### Existing Exchange-like systems are separate protocols
+
+The repository has older systems with similar names. They must not be reused as if they implement the new Stock Exchange outer-2168 protocol:
+
+| Existing Server system | R188607 raw → legacy logical | Existing route | Why it is not the new Stock Exchange |
+|---|---|---|---|
+| `EXCHANGE_SYSTEM_GET_USE_INFO` | 65 → 1422 (request); 486 → 2023 (ACK) | `ExchangeHandle.Handle_GetExchangeSystemInfo` | Separate outer opcode; reads a single 32-bit system number and sends legacy ACK 2023 |
+| `EXCHANGE_SYSTEM_EXCHANGE` | 1855 → 351 (request); 1555 → 526 (ACK) | `ExchangeHandle.Handle_ExchangeItem` | Separate outer opcode; reads key, exchange ID, count and calls `usp_exchangeSystem_ExchangeEx` |
+| `ITEM_TRADING` | 112 → 406 (check); 892 → 920 (trade); 845 → 307 (complete) | `ItemTradeHandle` | Separate item-conversion/ticket system using `usp_ItemTrading_*` procedures |
+| `USERPOINT_VER2` | 1127 → 1924 (request); 364 → 1010 (ACK) | `LobbyHandle.Handle_GetUserPoint` | Separate generic user-point protocol |
+| `THANK_OFFERING_PROTOCOL` | 2162 → 2170 | Thank Offering nested protocol switch | Must remain intact; raw 2162 must not be stolen by Stock Exchange routing |
+
+The Server source confirms these systems have their own handlers, packet classes and/or stored-procedure calls. Their names and data types do not establish compatibility with Stock Exchange's outer 2168, nested commands 2–21, or its 16/20/24-byte response records.
+
+### Data/persistence evidence currently missing from this repository
+
+- The checked-in repository tree contains no `.sql` / `.mysql` source files and no files named for Stock Exchange or Auction.
+- The Client resource path `script/EventChannelRenewal/Exchange/EssenStockExchangeItemInfo.txt` is present in the Client binary, but the Server repository does not contain the corresponding resource or a matching data model.
+- The old `ExchangeHandle` calls `usp_exchangeSystem_Exchange` / `usp_exchangeSystem_ExchangeEx`; these procedures are not defined in this repository tree. This does not prove they are absent from the user's live database.
+- No matching Stock Exchange procedure names, tables, authoritative catalog, price rules, listing ownership, or transaction model can be established from the checked-in Server source alone.
+
+### Safe implementation decision
+
+Do **not** map raw 2168 to legacy logical 2170, do not alter raw 2162 → 2170, and do not route it into `ThankOfferingSystem`, `ExchangeHandle`, `ItemTradeHandle`, or generic UserPoint handlers.
+
+The correct future boundary is a dedicated R188607 raw-opcode interception for outer 2168 before the legacy enum switch, followed by a dedicated nested-command parser. However, adding only a parser would not make the feature functional: valid response construction and transactional behavior still require the authoritative Stock Exchange data schema and business rules. No empty ACK should be emitted for the variable-length response branches.
+
+### Evidence and files inspected
+
+- `AgentServer.Network.Connection/ClientConnection.cs`: RX resolution, R188607 raw interception, legacy switch and default path.
+- `AgentServer.Structuring.Opcode/OpcodeRxResolver.cs`: unchanged-raw behavior for unapproved opcodes.
+- `AgentServer.Structuring.Opcode/R188607OpcodeTable.cs`: existing 2162 → 2170 mapping and no approved Stock Exchange route.
+- `AgentServer.Structuring.Opcode/Opcodes.cs`: legacy Exchange, ItemTrading, UserPoint and Thank Offering enum values.
+- `AgentServer.Packet/PackedAckMap.cs` and `AgentServer.Packet/LobbyUnhandledHandle.cs`: no 2168 handler.
+- `AgentServer.Packet/ExchangeHandle.cs`, `AgentServer.Packet/ItemTradeHandle.cs`, `AgentServer.Holders/ItemTradingHolder.cs`: separate existing feature implementations.
+
+No production Server code, opcode table, SQL, configuration, Release build, or live Client test was changed/performed by this audit.
