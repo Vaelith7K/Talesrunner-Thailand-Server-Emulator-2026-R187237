@@ -58,6 +58,17 @@ A second pass through the loader's disassembly tightens the parser evidence:
 
 This establishes the parser grammar and internal processing shape, but still does not establish market eligibility, pricing, fees, expiry rules, or Server-side transaction semantics.
 
+### Loader-owned record operations and Exchange UI resources
+
+A further pass verified the record-helper call relationship and identified the adjacent UI resource set:
+
+- Within `0x1401c0990` itself, the loader calls `0x1401c1560` from `0x1401c1258` and `0x1401c1200` from `0x1401c12bd`. The latter routine's insertion/sort path advances by `0x14` bytes and compares the first 32-bit field. This confirms that the 20-byte ordered-record operations belong to the loader's own function, rather than being a coincidental helper elsewhere in the executable.
+- Per-row processing also constructs a `0xF0`-byte temporary region, calls `0x14008f9b0` with the regex-match object and a zero flag, then calls `0x1400d7bb0` before continuing. These calls establish a nontrivial per-row processing stage, but the exact mapping from capture groups into the resulting record fields remains unresolved.
+- The Exchange resource strings identify separate UI data paths: `EventChannelExchange.data`, `EventChannelExchangeBuy.data`, `EventChannelExchangeFinish.data`, `EventChannelExchangeSell.data`, `EventChannelExchangeSales.data`, and `EventChannelExchangeData.data`. This indicates the Client divides the Exchange UI/data into multiple views or resource modules; it is not a single Auction screen. The actual `.data` contents are not embedded as readable standalone files in the uploaded executable, so their widget definitions cannot be reconstructed from path strings alone.
+- Nearby UI keys include `SellingPrice`, `StockExchangeFee`, `StockExchangeMaxPoint`, `StockExchangeMinPoint`, `StockExchangeSellCount`, `StockExchangeMaxDeliveryMinute`, `StockExchangeDeliveryTime1`, `StockExchangeDeliveryTime2`, `StockExchangeWaiting`, `StockExchangeTimeOver`, and search/sell/buy result keys. These are UI/configuration identifiers only; a string name does not establish the authoritative value or validation rule.
+
+The useful boundary is now clearer: the Client has a multi-view Exchange UI, a dedicated catalog loader with a two-field row parser, and a separate nested protocol. The exact UI-to-catalog lookup call and the Server-side source of price/fee/eligibility values still require further tracing and database evidence.
+
 ## Actual catalog file received and parsed
 
 The matching `EssenStockExchangeItemInfo.txt` was subsequently uploaded in this conversation and inspected in full.
