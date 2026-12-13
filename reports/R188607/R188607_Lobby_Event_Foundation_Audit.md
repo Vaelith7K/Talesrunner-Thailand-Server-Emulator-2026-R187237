@@ -538,3 +538,12 @@ This narrows the missing Server work: a request handler does not need to parse r
 The initial interpretation of `0x28` as a 40-byte callback element stride was too strong. The helper `0x140031e10` recursively destroys list nodes and calls the allocator with size `0x28`; helper `0x140031ed0` allocates a `0x28` node, links it into the container, and copies payload members at offsets `+0x18` (byte) and `+0x1c` (Int32). The success manager method copies this linked-list-style collection into `this+0x28`.
 
 Therefore the safe Client-side finding is: the Collection Helper success path stores a linked-list-style collection whose nodes are 40-byte allocations; at least one byte and one Int32 are copied as node payload. This does **not** prove that a logical row is 40 bytes, and it does not define the ACK wire payload. The previous 40-byte row/stride wording in this report is superseded.
+### Collection Helper Mission request sender callsite — confirmed
+
+Rechecked the R188607 Client callsite at VA `0x1415eadf7–0x1415eae04` and sender helper at VA `0x140703b30`. The UI path obtains the manager/network object and calls the helper; the helper writes raw opcode `0x0267` (decimal 615) into the packet header and sends it through the common send routine `0x1406e8f90`. The request builder does not append a body field after the opcode. This independently confirms the zero-body request conclusion.
+
+The success callback string `CTRCollectionHelperMissionManager::onRecvUserCollectionHelperMissionListOK` is referenced from VA `0x1400f3610`. Its manager method receives a collection and copies it into `this+0x28` through `0x1400e8bc0`; that remains a post-decode manager operation, not the packet parser.
+
+### Collection Helper receive-side parser status
+
+The raw ACK 312 appears in the R188607 opcode manifest, and Client code has a named success callback and failure callback, but this pass has not yet identified the raw-312 receive dispatch branch that decodes the ACK body and constructs the collection passed to the manager. The named callback and its linked-list storage are downstream evidence only. The response schema remains **unresolved**; no Server ACK serializer or DB query should be added on the basis of the callback alone.
