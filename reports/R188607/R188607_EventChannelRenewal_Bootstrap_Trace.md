@@ -462,7 +462,7 @@ The previous §20 identified the nested ACK-21 parser and its call through the e
 - The corresponding forwarding thunk at `0x14163c730` saves the first two values, obtains the callback target object through `0x1401bcca0`, and tail-jumps to `0x1401bec90`.
 - The concrete callback `0x1401bec90` uses the first argument as its local key/index (`ebx = edx`) and the second as the second logged argument (`r9d = r8d)); it does not consume the third incoming value.
 - At callback entry, `0x1401becbf` passes the string at VA `0x141cddfe0` to the Client logging helper. That string is `OnRecvStockExchangeSystem_UserPointReceiveOK (%d)(%d)`, confirming the named callback identity.
-- The callback then clears a local pending/busy flag at object offset `+0xA5`, performs local UI/resource updates, and searches/updates a local collection keyed by the first argument. This establishes a local state/UI completion path, but not the database meaning or unit of the key/value.
+- The callback then clears a local pending/busy flag at object offset `+0xA5`, performs local UI/resource updates, and scans a local collection keyed by the first argument and removes the matching 0x18-byte entry by compacting the remaining entries. This establishes a local state/UI completion path, but not the database meaning or unit of the key/value.
 
 ### Important correction to the payload interpretation
 
@@ -509,7 +509,7 @@ The names suggest a cost-related field and a selected button/index field, but do
 
 ### ACK-side state handling cross-check
 
-The success callback at `0x1401bec90` confirms the UI pending flag at `object+0xA5` is cleared. It uses the first ACK value as a key when scanning a local collection whose entries are 0x18 bytes wide. The second ACK value is passed to the named log call but is not otherwise consumed in the inspected callback body; the third ACK value is not forwarded by the thunk, as documented in §21.
+The success callback at `0x1401bec90` confirms the UI pending flag at `object+0xA5` is cleared. It uses the first ACK value as a key to remove a matching entry from a local collection whose entries are 0x18 bytes wide; the observed loop compacts nonmatching entries and omits the matching one. The second ACK value is passed to the named log call but is not otherwise consumed in the inspected callback body; the third ACK value is not forwarded by the thunk, as documented in §21.
 
 This does not yet identify the collection's item schema, prove persistent balance changes, or identify a Server database procedure. Do not infer those semantics from the UI property names alone.
 
