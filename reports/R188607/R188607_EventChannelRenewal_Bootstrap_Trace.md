@@ -134,3 +134,48 @@ The original plan to trace the identifier-20000 factory call into a network send
 - distinguish UI/resource key lookups from packet construction by proving serialization and network submission.
 
 No production changes are justified by the current evidence.
+
+
+## 11. EventChannelRenewal Auction → TR Auction protocol linkage
+
+A new RTTI/vtable pass identified the concrete Client type `CTREventChannelRenewalAuction`:
+- Type descriptor string: file offset `0x29265e8`.
+- Its primary vtable/RTTI group is located around file offset `0x1cdaa00`; selected virtual methods include `0x140184030`, `0x140184cf0`, `0x140184ea0`, and `0x140185500`.
+- The class initializer at `0x140184030` installs the Auction UI object's vtables and initializes its member objects.
+- In that initializer's state/setup path, the Client calls:
+  - `0x140759a50` at callsite `0x140184e5f`;
+  - `0x140759b70` at callsite `0x140184e6c`.
+
+The two callees are named Client request methods:
+- `0x140759a50` → `CNetClientManager::request_AuctionUnRegist`; serializes outer opcode `0x087A` (decimal 2170), inner command `14`, four-byte body.
+- `0x140759b70` → `CNetClientManager::request_GetAuctionInfo`; serializes outer opcode `0x087A` (decimal 2170), inner command `4`, four-byte body.
+
+A separate callsite at `0x14018a24e` invokes `0x140759c90`, the named `request_AuctionJoin` method. That method serializes outer opcode `0x087A`, inner command `12`, followed by two 32-bit arguments (12 bytes total).
+
+### Verified TR Auction request family
+
+All six named builders inspected use the same outer opcode 2170 (`0x087A`) and send through the common packet submission routine `0x1406e8f90`:
+
+| Client request method | Inner command | Body after inner command |
+|---|---:|---|
+| `request_GetAuctionInfo` | 4 | none observed |
+| `request_Auction_AttendanceResult` | 6 | none observed |
+| `request_Auction_GetRewareded` | 8 | none observed |
+| `request_AuctionRegist` | 10 | none observed |
+| `request_AuctionJoin` | 12 | two 32-bit arguments |
+| `request_AuctionUnRegist` | 14 | none observed |
+
+For commands 4, 6, 8, 10 and 14, the serialized body length is four bytes: the inner command itself. For command 12, the body length is twelve bytes: command 12 plus two 32-bit values. The methods initialize the packet with outer opcode 2170 and call the shared network submission routine; this is stronger evidence than an isolated numeric immediate.
+
+### Consequence and separation
+
+- **CONFIRMED LINK:** the R188607 `CTREventChannelRenewalAuction` UI initialization path invokes the TR Auction request builders for Unregister and GetAuctionInfo. The UI-related code also reaches the named Join builder.
+- **CONFIRMED:** the six named TR Auction builders use outer wire opcode 2170 and the inner commands listed above.
+- **NOT ESTABLISHED:** this does not prove that every Auction feature in the Client (direct Lobby Auction, EventChannelRenewal Auction, Nickname Auction) shares this protocol. Keep their UI and protocol families separately identified unless a concrete call path links them.
+- The EventChannelRenewal UI class is therefore not itself a network handler; it delegates relevant actions to `CNetClientManager` request methods.
+
+### Server-side collision implication
+
+The raw R188607 value 2170 is now a **confirmed outbound Client request** for the TR Auction nested protocol, not merely a theoretical identity-fallback collision. The existing legacy mapping raw 2162 → logical 2170 (`THANK_OFFERING_PROTOCOL`) must remain unchanged. Do not add a global mapping that steals raw 2162. Instead, the server's R188607 raw receive path must recognize raw 2170 before identity-fallback/legacy dispatch and route it to a dedicated TR Auction protocol parser. The Thank Offering parser is not compatible with the observed TR Auction body layout.
+
+No server code, opcode mapping, SQL, runtime configuration, Release build, or live Client test was changed/performed in this trace.
