@@ -600,3 +600,26 @@ These Auction/Exchange resource selections are not the same as EventChannel Rene
 - Daily Mission's category activation and mission-definition resources are now identified; the Event Mission Status raw-756 ACK remains a separate unmeasured packet and must not be guessed from `essenonedaymissiongroupinfo`.
 - Auction and Exchange should remain downstream Quick Wins until the 2025 Atelier UI entrypoint is proven reachable from the target R188607 lobby flow.
 - No production Server source was changed and no build or live Client test was performed in this pass.
+### Server MissionHolder audit — Collection Helper data is not loaded by the current mission subsystem
+
+Inspected `AgentServer/AgentServer.Holders/MissionHolder.cs`, `MissionManager.cs`, `AgentServer.Structuring.Missio/CollectionMission.cs`, `DailyMissionInfo.cs`, and the relevant `Mission.cs` handlers.
+
+Confirmed current Server behavior:
+
+- `MissionHolder.LoadMissionDataInfo()` loads condition groups, condition definitions, the existing `EssenCollectionMissionInfo` collection definitions, ordinary daily mission definitions, quest definitions, and quest-event definitions.
+- `Mission_LoadCollectionMissionInfo()` reads `EssenCollectionMissionInfo(fdCollectionNum, fdMissionNum, fdType)` into `CollectionMissionInfo`.
+- `optional_collectionMission_Load()` iterates those existing collection types and calls `usp_collectionMission_GetUserMission` with `missionKind=11`; returned mission state is inserted into `User.Mission.MissionInfo`.
+- `Mission.Handle_CollectionMissionInfo` reads one Int32 collection type and returns the existing `CollectionMissionInfo_ACK`.
+- No `CollectionHelperMission` holder, loader, user-state collection, dedicated stored-procedure call, or receive handler for logical request 1747 was found in these inspected files.
+
+Therefore the new Client resource `essencollectionhelpermissioninfo.txt` (categories 1–4, mission IDs 23692–23794) is not currently connected to the Server's existing `EssenCollectionMissionInfo` / missionKind-11 collection route. This is not just a missing switch case: it needs a separate definition loader and user-progress model or a proven compatible reuse path. Do not reuse the ordinary collection mission handler or stored procedure merely because both resource names contain 'collection'.
+
+### Ordinary daily mission versus EventChannel daily mission
+
+The current Server's ordinary daily mission initialization is explicitly `missionKind=3` with `defaultMissionCount=10` through `usp_oneDayMission_Init`; its daily user state is stored in `Account.DailyMission`. The R188607 EventChannel daily mission resource is a separate GUI configuration (`ActiveIndex=6`, `MissionType=67`, `HarvestType=386`, `PuzzleKind=33`, `PGNum=82`). These values do not establish that the EventChannel tab should reuse ordinary kind-3 daily mission state. The UI request path and the meaning of raw 1123/756 still need to be traced before routing EventChannel daily mission into the ordinary daily mission subsystem.
+
+### Updated implementation consequence
+
+Collection Helper now has three distinct missing foundations to solve in order: (1) load and validate its category/mission definitions from the R188607 resource or DB equivalent; (2) identify/persist per-user progress and completion/reward state; (3) implement raw-615 request → raw-312 ACK only after the Client receive parser defines the wire payload. The current Server code provides no evidence that these can safely be collapsed into the older Collection Mission route.
+
+No production Server source was modified and no build or live Client test was run.
