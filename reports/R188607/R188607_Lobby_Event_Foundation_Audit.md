@@ -477,13 +477,13 @@ The Server's current per-row output remains 30 bytes (i32 + i32 + u8 + u8 + i64 
 ### Collection Helper Mission list callback
 
 - Client manager callback path: `CTRNetEventHandler::onRecvUserCollectionHelperMissionListFailed` wrapper is located around VA `0x1415ecb20`; the success path wrapper reaches `CTRCollectionHelperMissionManager` list storage at VA `0x1400f3600`.
-- The success manager method copies the received vector into manager storage at `this+0x28` via helper `0x1400e8bc0`.
-- The vector copy/destruction helper uses an element size of `0x28` (40 bytes) when managing the old list allocation. This establishes a 40-byte in-memory element stride for the Collection Helper Mission list callback path.
+- The success manager method copies the received collection into manager storage at `this+0x28` via helper `0x1400e8bc0`.
+- Reinspection of `0x1400e8bc0` and its helper `0x140031ed0` shows that the manager storage is a linked-list-style container, not a flat vector with 40-byte elements. The `0x28` (40-byte) value is the allocated list-node size. The node clone copies a byte at node offset `0x18` and an Int32 at offset `0x1c`; the full logical row and wire mapping are not established from this alone.
 - The callback/manager code shown here stores the list but does not decode packet bytes or expose individual field offsets. Thus 40 bytes is not a confirmed wire row size and is not enough to author a response serializer.
 
 ### Implications for Collection Helper implementation
 
-The earlier routing audit found raw request 615 → logical 1747 in the R188607 manifest, but no matching receive-switch case in Server `ClientConnection.cs`. The ACK manifest entry raw 312 → logical 1976 has `Wire=b4`, but that manifest annotation alone does not define the list payload. Client callback evidence now gives a 40-byte in-memory row target to trace, but the request body and wire-to-memory conversion still need to be found in the Client's UI request method and receive parser before a Server handler is added.
+The earlier routing audit found raw request 615 → logical 1747 in the R188607 manifest, but no matching receive-switch case in Server `ClientConnection.cs`. The ACK manifest entry raw 312 → logical 1976 has `Wire=b4`, but that manifest annotation alone does not define the list payload. Client callback evidence now identifies the manager's linked-list container and some node payload members, but not the complete logical row. The request body is confirmed empty; the ACK wire-to-memory conversion still needs to be found in the Client receive parser before a Server handler is added.
 
 ### Static-analysis boundary
 
@@ -530,6 +530,11 @@ Combined with the previous findings:
 - Server manifest: raw 615 → logical 1747.
 - Server dispatch: no matching logical 1747 receive-switch case was found.
 - Client response manifest: raw 312 → logical 1976 (`Wire=b4`), plus failed ACK raw 2051.
-- Client success path stores a vector with 40-byte in-memory elements in Collection Helper Mission manager state; this is not yet a wire row schema.
+- Client success path copies the received collection into a linked-list-style manager container. Its nodes are allocated as 0x28-byte blocks and the observed node clone copies a byte and an Int32 payload member; this is not yet a complete logical row or wire schema.
 
 This narrows the missing Server work: a request handler does not need to parse request fields, but its ACK must still be decoded from the Client's receive-side parser and the 40-byte in-memory row must be traced to the exact wire fields. Do not create a zero-count or placeholder response simply to make the UI stop waiting.
+### Correction — Collection Helper 0x28 is list-node allocation size, not row stride
+
+The initial interpretation of `0x28` as a 40-byte callback element stride was too strong. The helper `0x140031e10` recursively destroys list nodes and calls the allocator with size `0x28`; helper `0x140031ed0` allocates a `0x28` node, links it into the container, and copies payload members at offsets `+0x18` (byte) and `+0x1c` (Int32). The success manager method copies this linked-list-style collection into `this+0x28`.
+
+Therefore the safe Client-side finding is: the Collection Helper success path stores a linked-list-style collection whose nodes are 40-byte allocations; at least one byte and one Int32 are copied as node payload. This does **not** prove that a logical row is 40 bytes, and it does not define the ACK wire payload. The previous 40-byte row/stride wording in this report is superseded.
