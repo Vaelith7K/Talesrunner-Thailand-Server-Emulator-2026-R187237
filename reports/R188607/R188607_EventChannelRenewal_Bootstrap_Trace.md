@@ -1,0 +1,67 @@
+# R188607 EventChannelRenewal UI Bootstrap Trace — Increment 2
+
+- Target Client: `trgame_unpacked(1).exe`
+- Size: 50,590,720 bytes
+- SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`
+- Branch: `work/r187237-room-inner-opcode-compat`
+- Date: 2026-12-13
+- Scope: follow the EventChannelRenewal Lobby UI loader into its initialization path and identify packet-factory use.
+- Read-only static disassembly. No production code, SQL, runtime configuration, Release build, or live Client test was changed/performed.
+
+## 1. Confirmed UI entry/load path
+
+The R188607 Client contains the resource path at VA `0x141ce40d8`:
+
+```
+script/EventChannelRenewal/Main/EventChannelRenewalUI.data
+```
+
+The loader routine begins at VA `0x1401f5ff0`. Its code:
+- constructs the above resource path from embedded data at VA `0x141ce40d8`;
+- passes the path and resource descriptor to the UI/resource loader at VA `0x1418f2790`;
+- continues with script/control initialization and setup.
+
+Two callers were observed in the surrounding Lobby/UI state routine:
+- `0x1401f334c -> 0x1401f5ff0`
+- `0x1401f3435 -> 0x1401f5ff0`
+
+The first caller checks a date/period condition before loading the EventChannelRenewal UI. This is a local UI gate; it does not establish server schedule availability.
+
+## 2. New packet-factory lead during UI initialization
+
+Within the same loader routine, after the UI initialization calls, the Client executes:
+
+- `0x1401f6781`: obtains the CNetClientManager singleton through `0x140150f00`.
+- `0x1401f6790`: loads a dynamic size/value from `[rsi+0xe40]` into `r8d`.
+- `0x1401f6790`: sets `edx = 0x4e20` (decimal 20000).
+- `0x1401f6798`: calls `0x140151260`, the packet/object factory.
+- `0x1401f681b`: calls the returned object's virtual method at vtable offset `+0x8`, with a buffer assembled from data associated with the key at `0x141cd8588`.
+
+Factory dispatch at `0x140151260` delegates to `0x140152a20` for the 20000-range identifier family. The latter explicitly subtracts `0x4e20` and dispatches a range of 17 IDs. This confirms 20000 is a recognized identifier in a distinct factory family, not a random immediate or a UI control ID.
+
+The associated data key begins within the embedded string `MONEY_GUILD_POINT` (the referenced four-byte position is inside that token). The loader retrieves an associated data record and copies a 16-byte region from offset `+0xd0` into the call buffer. The exact semantics of that record and the virtual method are not yet proven.
+
+### Evidence classification
+
+- **CONFIRMED:** EventChannelRenewal resource loader path and its callers.
+- **CONFIRMED:** UI initialization invokes the CNetClientManager packet/object factory with identifier 20000.
+- **STRONGLY SUPPORTED, NOT YET PROVEN:** this factory-created object represents an outbound EventChannelRenewal bootstrap message.
+- **UNKNOWN:** whether 20000 is the actual outer wire opcode or an internal protocol/message identifier; exact body schema; response opcode/parser; whether this is the first network request triggered by opening the Event page.
+
+Do not add raw opcode 20000 to `R188607OpcodeTable.cs` based on this trace. The extracted Client opcode manifest contains the named EventChannelRenewal family in the 450–2036 range and does not list 20000. The difference may be a separate internal message namespace and must be resolved by tracing the factory's virtual method and the actual network framing path.
+
+## 3. Distinct nearby value 0x4e22
+
+The surrounding Lobby/UI state routine also contains a call using `edx = 0x4e22` (decimal 20002) at `0x1401f33ed`. It is guarded by a UI/resource lookup and is separate from the 20000 call inside the EventChannelRenewal loader. Its role is not established. Do not group 20002 with the EventChannelRenewal bootstrap without further evidence.
+
+## 4. Next exact reverse-engineering steps
+
+1. Resolve the concrete type/vtable returned by the 20000 factory branch and identify its `+0x8` method.
+2. Follow that method to determine whether it serializes, queues, or transmits a network frame, and identify any outer wire opcode mapping.
+3. Trace the matching receive/ACK dispatch and parser, including the state update consumed by EventChannelRenewal UI.
+4. Compare with the other EventChannelRenewal request builders (726, 799, 1070, 1227, 1579, 1797, 1811) only after the first request is identified.
+5. Keep direct Auction System, TR Auction nested protocol, Nickname Auction, and EventChannelRenewal Auction separate.
+
+## 5. Safety/implementation gate
+
+No production change is justified yet. Do not add guessed RX mappings, empty ACKs, hard-coded event rows, or DB writes until the outer wire ID, payload, ACK, and state effects are proven. Preserve the existing Thank Offering logical 2170 route and all legacy mappings.
