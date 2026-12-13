@@ -487,3 +487,14 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Corrected a stale comment in `MyRoomHandle.ItemOnOff`: the missing-row explanation was historical (2026-11), while the Owner supplied a current row on 2026-12-10: `tblAvatarUser(fdNum=4, fdUserNum=1, fdItemDescNum=58018, fdCharacter=0, fdExp=0, fdExpireDateTime=NULL, fdCount=1, fdUsing=1, fdGotDateTime=2026-11-23 01:33:40)`.
 - This confirms the row exists but does not prove the live `usp_item_On` ownership helper accepts it. Next trace `usp_item_On -> usp_hasUserItem -> EssenAvatarItemCPKRef/item-position` and the relevant C# resolution callers.
 - No DB mutation, stored-procedure edit, ownership change, or fake equip ACK was made or authorized.
+
+
+## 2026-12-13 — R188607 full Client system inventory baseline
+
+- Established the active Client target from the exact supplied artifact `trgame_unpacked(1).exe`: 50,590,720 bytes, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`, PE32+ x64, image base `0x140000000`.
+- Kept the older R187237 `trgame_unpacked.exe` separate as a comparison artifact (49,935,360 bytes; SHA-256 `caa4328d361ede1756525f198a17c5834a78d0f9ae6354213b96580fc1f95922`). Do not mix raw opcode numbers or packet layouts across the two Clients.
+- Audited the active R188607 opcode inventory: 2,457 unique entries (1,879 Agent outer, 556 Room inner, 22 Relay/UDP/other). Separately inspected Client symbol/class strings and GUI/resource roots; Community protocol is a separate namespace and is not represented as Agent/Room rows in this CSV.
+- Added `reports/ClientAudit/R188607_Client_System_Inventory.md` with 91 Client system domains and explicit evidence/status boundaries, including Talesbook as a distinct feature from generic item on/off and MyRoom.
+- Added `reports/ClientAudit/R188607_Client_Audit_Roadmap.md` with per-system evidence requirements, analysis batches, and a dependency-first proposed development sequence. Owner selects the actual implementation order; this increment authorizes no feature implementation.
+- Existing bounded Server source audits are recorded as partial coverage only: MyRoom/StatSystem/GuildMatch Client disassembly, Shop/Inventory/Avatar routes, Cube Store and Equip/Unequip, Attendance routing, Tower of Ordeal forwarding, and Room dispatch gaps. They do not constitute complete Client-side reverse engineering of all systems.
+- No production C# handler, opcode mapping, SQL procedure, or runtime setting changed. No Release build or live Client/server test was performed in this documentation increment.
