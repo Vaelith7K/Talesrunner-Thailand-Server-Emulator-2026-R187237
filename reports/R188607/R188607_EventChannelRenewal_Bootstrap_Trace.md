@@ -449,3 +449,35 @@ Those two manifest values still route/behave as documented in §§18–19: raw A
 - This protocol is a stronger candidate for the Exchange UserPoint feature than the generic 1811/1277 pair, but the precise UI-to-Server feature relationship and state effects must still be validated before implementing business logic.
 
 No Server code, opcode mapping, SQL, runtime configuration, Release build, or live Client test was changed/performed by this static trace.
+
+
+## 21. Stock Exchange UserPointReceive success callback binding — third ACK value is discarded by the forwarding thunk
+
+The previous §20 identified the nested ACK-21 parser and its call through the event-handler vtable slot `+0x32A8`. The follow-up traced that slot's concrete forwarding thunk and the named success callback.
+
+### Parser → vtable slot → callback
+
+- The outer-2168 nested parser's ACK-21 success branch at `0x1407bb8f4–0x1407bb93f` reads three consecutive 32-bit values after the zero status.
+- It calls the event-handler vtable slot `+0x32A8` with those values in the x64 argument registers: first value in `edx`, second in `r8d`, third in `r9d`.
+- The corresponding forwarding thunk at `0x14163c730` saves the first two values, obtains the callback target object through `0x1401bcca0`, and tail-jumps to `0x1401bec90`.
+- The concrete callback `0x1401bec90` uses the first argument as its local key/index (`ebx = edx`) and the second as the second logged argument (`r9d = r8d)); it does not consume the third incoming value.
+- At callback entry, `0x1401becbf` passes the string at VA `0x141cddfe0` to the Client logging helper. That string is `OnRecvStockExchangeSystem_UserPointReceiveOK (%d)(%d)`, confirming the named callback identity.
+- The callback then clears a local pending/busy flag at object offset `+0xA5`, performs local UI/resource updates, and searches/updates a local collection keyed by the first argument. This establishes a local state/UI completion path, but not the database meaning or unit of the key/value.
+
+### Important correction to the payload interpretation
+
+The parser **reads three** 32-bit success values, but the concrete forwarding thunk for callback slot `+0x32A8` forwards only the first two to `0x1401bec90`. The third value is therefore not consumed by this named success callback path as currently traced. The previous §20 wording that the success callback receives all three values should be read as the parser/vtable-call ABI shape, not as proof that the final named callback uses all three.
+
+The exact meaning of the two consumed values remains unknown. Do not name them as point balance, item ID, quantity, or currency without tracing the UI collection and its data source.
+
+### Request argument boundary
+
+The UI callsite at `0x1401ae7f2` invokes the confirmed request builder `0x140758c70` with two 32-bit values. They originate from two local UI/data lookups in the surrounding handler; the callsite proves the values are selected from UI state, but the semantic field names and validation rules are not yet established. Keep them as opaque 32-bit arguments in any protocol model.
+
+### Updated evidence status
+
+- **CONFIRMED:** ACK-21 status-zero branch reads three 32-bit values.
+- **CONFIRMED:** callback slot `+0x32A8` reaches the named `OnRecvStockExchangeSystem_UserPointReceiveOK (%d)(%d)` callback through thunk `0x14163c730`.
+- **CONFIRMED:** the named callback consumes the first two values; the third is not forwarded by this thunk.
+- **CONFIRMED:** callback clears its local pending flag and updates local UI/collection state.
+- **UNKNOWN:** semantic names/units for request arguments and the two consumed success values; persistence behavior; corresponding Server-side data source.
