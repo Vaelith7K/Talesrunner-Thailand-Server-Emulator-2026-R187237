@@ -365,3 +365,16 @@ The R188607 request-to-handler path was checked in the active Server branch. Bot
 - Keep the existing NEW_SEASON_PASS route in place, but treat the ACK body as **pending R188607 wire validation** because its code comment cites an older/different raw opcode and the callback-level record shape is not the complete wire schema.
 - The two request handlers are already present in the active Server branch. The remaining work is response-body verification and the other Lobby Event bootstrap requests/categories, not adding generic placeholder handlers.
 - No production source changes were made by this route audit; only this research document was extended.
+
+### 12.1. Runtime mapping gate clarification
+
+The R188607 narrow approval lists are empty, but the source defaults and settings reader select the broad manifest in the normal configuration:
+
+- `Conf.ClientProfileId = "R188607"` by default.
+- `Conf.EnableRxTranslation = true` and `Conf.EnableTxTranslation = true` by default.
+- `Conf.EnableBroadSystemMappings = true` by default.
+- `Form1.ReadSettings` preserves these defaults when the respective keys are absent; explicit `EnableRxTranslation=false`, `EnableTxTranslation=false`, or `EnableBroadSystemMappings=false` can disable the corresponding path.
+- `ClientConnection` snapshots all four values through `ProtocolProfile.Create(...)` at connection construction. RX and TX use the R188607 broad test set when broad mode is true.
+- `R188607BroadTestMappingSet` builds its RX/TX pairs from every non-identity entry in `R188607OpcodeTable.All`, so the 542→1324, 1199→1805, 587→691 and 1723→1330 pairs are included in that broad set.
+
+Therefore, **the source default is configured to translate these requests and ACKs** despite the empty narrow approval lists. The deployed `Settings.ini` is not committed in this repository snapshot, so the exact runtime values on the running server cannot be proven from source alone. Check the startup log fields `ClientProfileId`, `EnableRxTranslation`, `EnableTxTranslation`, and `EnableBroadSystemMappings` to confirm the live connection profile. Do not turn broad mode on merely for these requests; it is already the source default, and the deployed setting may explicitly differ.
