@@ -308,3 +308,11 @@ A source file containing R188607 comments or a README naming R188607 is not suff
 - Owner supplied row on 2026-12-10: `tblAvatarUser` `fdNum=4, fdUserNum=1, fdItemDescNum=58018, fdCharacter=0, fdExp=0, fdExpireDateTime=NULL, fdCount=1, fdUsing=1, fdGotDateTime=2026-11-23 01:33:40`.
 - Therefore do not describe 58018 as currently missing from `tblAvatarUser`. Historical 2026-11 refusal logs predate this row.
 - Still unproven: whether live `usp_item_On` -> `usp_hasUserItem` accepts this row through the item's `EssenAvatarItemCPKRef` / position mapping, and whether a C# resolver fall-through changes the item number. Do not mutate DB/procedures or fake a success ACK. Corrected the stale MyRoomHandle comment only; runtime behavior unchanged.
+
+
+## 2026-12-13 — Client-first system inventory and audit scope
+
+- Active Client target is R188607, exact artifact `trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. R187237 `trgame_unpacked.exe` (SHA-256 `caa4328d361ede1756525f198a17c5834a78d0f9ae6354213b96580fc1f95922`) remains a separate comparison Client; never mix opcode numbers/layouts.
+- Client inventory and dependency roadmap are recorded in `reports/ClientAudit/R188607_Client_System_Inventory.md` and `reports/ClientAudit/R188607_Client_Audit_Roadmap.md`. Inventory currently enumerates 91 system domains from opcode families, Client symbols/classes and GUI/resource paths.
+- Analysis phase only: do not begin implementing a feature until the owner chooses it. A packet name or GUI resource is inventory evidence, not proof of Server support or runtime correctness.
+- Keep Talesbook separate from generic item on/off and MyRoom; 58018/58019 are not MyRoom test evidence. Keep Agent outer, Room inner, Community, Relay and UDP namespaces separate.
