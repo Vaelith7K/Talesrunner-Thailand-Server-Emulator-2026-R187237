@@ -479,3 +479,5 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Existing Cube Store guard refuses count != 1 before usp_itemcube_accept; storage-list serializer remains connected to MyRoomHandle.
 - Existing ItemOnOff sends state updates only after DB success (Lobby ACK or Room update); refusal does not fabricate success. Missing ownership data and unequip persistence remain separate open issues.
 - Extended R188607 static acceptance checks; no production code or DB object changed. Full local runner, Release build and live R188607 Client test remain unperformed.
+
+- Further verified the in-room Equip/Unequip success chain: Agent wraps the update; R188607 Room mapping 1364<->1878 is present; RoomServer dispatches to MyRoomHandle, ACKs the owner and broadcasts. Added static assertions. This is source-only and does not establish a Room refusal ACK contract.
