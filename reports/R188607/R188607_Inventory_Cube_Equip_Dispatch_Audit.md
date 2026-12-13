@@ -49,3 +49,15 @@ On DB refusal, the current code returns without fabricating an equipped state or
 - The full Node acceptance runner has not been executed in a local checkout.
 - No Release build or R188607 live Client test was performed.
 - The current source-level route does not prove the new Client's Store UI, item persistence, or equip/unequip UI behavior.
+
+
+## In-room Equip/Unequip route
+
+The in-room success path is also connected in source:
+
+1. AgentServer constructs `eRoom_UPDATE_ITEM_ONOFF_INFO` with the user's session, current room ID, item/type/position/state, both item records, and the sequence byte.
+2. The R188607 Room translator maps wire 1364 -> logical 1878 on receive and logical 1878 -> wire 1364 on transmit.
+3. RoomServer dispatches logical `eRoom_UPDATE_ITEM_ONOFF_INFO` to `MyRoomHandle.Handle_ItemOnOff`.
+4. RoomServer applies the active-item change, sends `ITEM_ONOFF_ACK` to the owner, and broadcasts the update to the room.
+
+This proves the successful in-room update route exists at source level. It does not establish how a failed DB-side equip attempt should be acknowledged inside a Room; the current Agent refusal path deliberately sends no success-shaped response, and no Client evidence was found authorizing a new room failure packet.
