@@ -45,6 +45,18 @@ The same string pool contains the following Stock Exchange UI/result keys:
 
 These strings establish Client-visible validation/error categories, but not their numeric protocol status values or authoritative Server-side validation order.
 
+
+### CSV grammar and internal catalog record
+
+A second pass through the loader's disassembly tightens the parser evidence:
+
+- At `0x1401c0b18`, the routine initializes a parser with the literal regular-expression pattern `(.+?),(.+?)` (R188607 VA `0x141cd18f8`). The pattern has two comma-separated capture groups, matching the two columns in the uploaded file.
+- The same routine reads successive lines through `0x141a097d0` and tests for the `//` marker before sending a line through the row-processing path. The actual file begins with `//fdItemNum,fdItemName`, consistent with this comment-line handling.
+- The parsed entries are subsequently held in a contiguous internal array with a `0x14`-byte stride. The sorting/insertion helpers `0x1401c1560` and `0x1401c1200` move 20-byte records and compare the first 32-bit field as the ordering key. This supports the conclusion that the internal catalog is keyed/sorted by the item number.
+- The remaining 16 bytes of that internal record are not yet semantically decoded. Do not label them as a name pointer, name length, flags, or other fields without further data-flow proof.
+
+This is stronger than merely finding the resource path: the executable contains a two-capture comma parser and a sorted fixed-stride record collection, while the uploaded file independently confirms the exact two-column content. The parser's regex and record layout still do not reveal market eligibility or pricing rules.
+
 ## Actual catalog file received and parsed
 
 The matching `EssenStockExchangeItemInfo.txt` was subsequently uploaded in this conversation and inspected in full.
