@@ -77,3 +77,35 @@ Updated classification:
 - **NOT PROVEN:** outbound wire opcode 20000, request body schema, first network request, or matching ACK.
 
 The next trace must follow the factory object's full type hierarchy and all relevant call paths, then locate an actual socket/queue submission before assigning any network meaning to identifier 20000.
+
+## 7. Final vtable correction — the 20000 object is a UI data/resource accessor
+
+The earlier §6 statement that the invoked slot `+0x8` points to the false-return stub was based on reading the allocation's primary vtable rather than the adjusted interface pointer returned by the factory. That statement is superseded.
+
+Correct pointer chain for the factory's identifier-20000, variant-1 branch:
+- Factory allocates the object and runs constructor `0x1401c1b30`.
+- It installs the adjusted interface vtable at `[object+0x10] = 0x141cd7d00` and returns `object+0x10`.
+- The loader stores that returned interface pointer in `[rsi+0xe18]`.
+- The caller's `[returned_interface_vtable+0x8]` resolves to `0x1401c2a20`, **not** `0x14002f640`.
+
+Method `0x1401c2a20`:
+- copies the supplied four-byte key;
+- calls `0x1401c1c50` to resolve the key against the associated resource/data context;
+- accesses the GUI/resource manager singleton at `0x14003b050`;
+- passes resource key `0xFA1` to the manager's virtual method at offset `+0x18`.
+
+The resource/data context is associated with the embedded `MONEY_GUILD_POINT` key and the EventChannelRenewal UI resource. This behavior is consistent with a UI data/resource accessor and does not show socket submission, network queue insertion, or packet framing.
+
+Therefore:
+- **CONFIRMED:** identifier 20000 is used by this UI initialization path to create a resource/data-access interface.
+- **NOT PROVEN / SHOULD NOT BE CLAIMED:** identifier 20000 is an outbound packet, outer wire opcode, or EventChannelRenewal bootstrap request.
+- The previous §6 note naming `0x14002f640` as the invoked slot is withdrawn; it is an unrelated primary-vtable stub, not the adjusted interface method called by this loader.
+
+## 8. Opcode-immediate false-positive check
+
+A scan of immediate constants for several EventChannelRenewal raw values found occurrences that are UI/resource lookups or object-key comparisons, not packet sends. For example:
+- raw-looking `1227 (0x4CB)` at `0x140f245fd` is passed to `0x1419d3a10`, a generic key lookup routine that searches a hash-backed string/resource table and returns a value; it is not a network send.
+- `726 (0x2D6)` occurs in the UI data path previously identified as a `DIFFICULTY` resource key.
+- `1070 (0x42E)` appears in local object/control comparisons and construction paths in the inspected occurrences.
+
+This demonstrates why numeric immediates alone cannot identify EventChannelRenewal request builders. Any future request claim must show the packet writer/serializer and a call path into the actual network submission layer, or a clearly named `CNetClientManager::request_...` method with verified serialization.
