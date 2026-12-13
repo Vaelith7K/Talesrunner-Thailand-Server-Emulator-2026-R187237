@@ -522,3 +522,25 @@ This does not yet identify the collection's item schema, prove persistent balanc
 - **UNKNOWN:** semantic names/units of both request arguments and the two ACK values consumed by the callback; collection entry meaning; persistence and Server-side data source.
 
 No Server code, opcode mapping, SQL, runtime configuration, Release build, or live Client test was changed/performed by this static analysis.
+
+
+## 23. Separate StockExchangeSystem_POINT_RECEIVE_ACK-named routine — do not merge with the confirmed inner-21 path
+
+A second routine family was found around `0x1407af7f0`. Its branch at `0x1407afa24` calls `0x1407b0110`, which references the internal label `CNetClientManager::StockExchangeSystem_Protocol_POINT_RECEIVE_ACK` (string VA `0x141d7f8e0`). That routine has a different parser shape from the confirmed outer-2168 / inner-21 UserPointReceive path:
+
+- The dispatcher at `0x1407af7f0` first reads an 8-byte selector and dispatches values 0–8.
+- The POINT_RECEIVE_ACK-named branch passes a status/selector value to `0x1407b0110`.
+- The zero-status path in `0x1407b0110` reads a 4-byte count, then reads 20 bytes per record into a local collection and forwards that collection through a different callback slot (`+0x2DF0)); the nonzero path reports the named protocol error through another slot.
+
+This is not the read shape established for the main dispatcher route of raw outer opcode 2168: that route reaches `0x1407bb5b0`, whose nested command 21 reads a 4-byte status and, on success, three 4-byte values before invoking callback slot `+0x32A8` (see §§20–21).
+
+The current evidence does **not** establish that the separate 8-byte-selector routine at `0x1407af7f0` is reachable from the main outer-2168 dispatcher, nor that its POINT_RECEIVE_ACK label is an alias for the UserPointReceive request/ACK pair. Treat it as a separate or legacy-looking parser path pending a call-graph/registration proof. Do not combine its count/20-byte-record schema with the confirmed inner-21 response, and do not use the method-name string alone to define Server behavior.
+
+### Evidence status
+
+- **CONFIRMED:** the separate routine and its POINT_RECEIVE_ACK-named branch exist in the Client binary.
+- **CONFIRMED:** that branch's zero-status read shape is count + 20-byte records and uses callback slot `+0x2DF0`.
+- **CONFIRMED:** the main outer-2168 dispatcher path separately reaches `0x1407bb5b0` and nested command 21.
+- **UNKNOWN:** registration/reachability of the separate routine from any active receive path; relationship, if any, to the UserPointReceive UI operation.
+
+No Server code, opcode mapping, SQL, runtime configuration, Release build, or live Client test was changed/performed by this analysis.
