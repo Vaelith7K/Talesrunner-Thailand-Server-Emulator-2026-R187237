@@ -470,3 +470,12 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - UseItemByButton remains a confirmed mapped-but-unhandled request: wire 2064->logical 1121. No body layout was established, so no handler or ACK was guessed. Old R186937 comparison source also lacked a handler.
 - Extended static acceptance checks to pin these routes and preserve the two known gaps.
 - Verification boundary: source-level only; no local execution of the acceptance runner, Release build, database transaction, or live Client test.
+
+
+## 2026-12-13 — R188607 Inventory bug-path regression audit
+
+- Preserved the earlier Owner scope: only Item Cube Store and Equip/Unequip remain BUG targets; Cube Receive, Bag, Item Detail, Costume Bookmark, Experience/Level, Avatar Appearance were PASS; player-to-player Trade is NOT APPLICABLE.
+- Confirmed R188607 mappings and dispatch: Cube info 525->610, open 1295->1470, accept 265->890, storage list request 962->988 / ACK wire 732->logical 993, equip/unequip 51->1956 / ACK wire 1381->logical 1408.
+- Existing Cube Store guard refuses count != 1 before usp_itemcube_accept; storage-list serializer remains connected to MyRoomHandle.
+- Existing ItemOnOff sends state updates only after DB success (Lobby ACK or Room update); refusal does not fabricate success. Missing ownership data and unequip persistence remain separate open issues.
+- Extended R188607 static acceptance checks; no production code or DB object changed. Full local runner, Release build and live R188607 Client test remain unperformed.
