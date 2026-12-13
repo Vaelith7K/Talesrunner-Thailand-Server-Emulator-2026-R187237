@@ -95,4 +95,22 @@ ok(packedAck.includes('Opcodes.eServer_NEW_ATTENDANCE_RECV_REWARD_REQ') &&
    table.includes('new Entry("eServer_USE_ITEM_BY_BUTTON_REQ", 2064, 1121)'),
    'attendance opcode 771 and R188607 use-item opcode 2064 remain distinct');
 
+
+const towerAgent = read('AgentServer/AgentServer.Packet/TowerEvent.cs');
+ok(towerAgent.includes('public static void Handle_GetBox(') &&
+   towerAgent.includes('public static void Handle_GetBox2(') &&
+   towerAgent.includes('private static void ForwardToRoomServer('),
+   'Tower GetBox/GetBox2 outer-to-room forwarding handlers');
+ok(connection.includes('case Opcodes.eServer_TOWER_OF_ORDEAL_EVENT_GETITEM_REQ:') &&
+   connection.includes('TowerEvent.Handle_GetBox(this, packetReader, b)') &&
+   connection.includes('case Opcodes.eServer_TOWER_OF_ORDEAL_EVENT_GET_QUIZBOX_REQ:') &&
+   connection.includes('TowerEvent.Handle_GetBox2(this, packetReader, b)'),
+   'R188607 Tower GetItem and QuizBox requests reach RoomServer handlers');
+const towerRoom = read('RoomServer/RoomServer/AgentServer.cs');
+ok(towerRoom.includes('case RoomOpcodes.eRoom_GetBox:') &&
+   towerRoom.includes('TowerEvent.Handle_GetBox(value, packetReader, last)') &&
+   towerRoom.includes('case RoomOpcodes.eRoom_GetBox2:') &&
+   towerRoom.includes('TowerEvent.Handle_GetBox2(value, packetReader, last)'),
+   'RoomServer owns Tower box parsing and ACK generation');
+
 console.log('R188607 profile static acceptance: PASS');
