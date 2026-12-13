@@ -481,3 +481,44 @@ The UI callsite at `0x1401ae7f2` invokes the confirmed request builder `0x140758
 - **CONFIRMED:** the named callback consumes the first two values; the third is not forwarded by this thunk.
 - **CONFIRMED:** callback clears its local pending flag and updates local UI/collection state.
 - **UNKNOWN:** semantic names/units for request arguments and the two consumed success values; persistence behavior; corresponding Server-side data source.
+
+
+## 22. Stock Exchange UserPointReceive — Exchange UI values feed the request builder
+
+The R188607 Client's Exchange UI action was traced backward from the confirmed request builder at `0x140758c70`. This establishes the UI-origin of both 32-bit request arguments, while keeping their business meaning deliberately conservative.
+
+### UI action → request
+
+At the action path around `0x1401ae7a4–0x1401ae7f7`:
+
+- The handler obtains the Exchange UI callback/context object and checks its pending flag at object offset `+0xA5`. If the flag is already set, this action does not submit another request.
+- It resolves a numeric UI value using the adjacent key strings `Cost` and `piece` (addresses `0x141cd22cc` and `0x141cd22d1`). The returned UI value is converted/read as an integer by helper `0x1419503b0` and retained in `r15d`.
+- It resolves a second numeric UI value using key `UesBtn_{}` and property `index` (addresses `0x141cd0cac` and `0x141cd0cb1`). The value is read through the same helper and retained in `edi`.
+- At `0x1401ae7c6–0x1401ae7d8`, it logs the request using the named string `request_StockExchangeSystem_UserPointReceive (%d)(%d)`, passing the two values.
+- It sets the pending flag at `object+0xA5` to 1, then calls `0x140758c70` with `edx=r15d` and `r8d=edi`.
+- The request builder stores those arguments in that order after outer opcode 2168 / nested command 20 and submits through the common network routine, as established in §20.
+
+The concrete argument-source mapping is therefore:
+
+| Request argument | UI source | Confidence |
+|---|---|---|
+| First 32-bit value | numeric value read from `Cost.piece` | Confirmed UI property source; business meaning/unit not confirmed |
+| Second 32-bit value | numeric value read from `UesBtn_{}.index` | Confirmed UI property source; exact semantic meaning not confirmed |
+
+The names suggest a cost-related field and a selected button/index field, but do not establish whether either value is a currency amount, product ID, quantity, or server-side key. Keep both as opaque 32-bit integers in a protocol implementation until the UI data model or a live packet capture establishes their semantics.
+
+### ACK-side state handling cross-check
+
+The success callback at `0x1401bec90` confirms the UI pending flag at `object+0xA5` is cleared. It uses the first ACK value as a key when scanning a local collection whose entries are 0x18 bytes wide. The second ACK value is passed to the named log call but is not otherwise consumed in the inspected callback body; the third ACK value is not forwarded by the thunk, as documented in §21.
+
+This does not yet identify the collection's item schema, prove persistent balance changes, or identify a Server database procedure. Do not infer those semantics from the UI property names alone.
+
+### Evidence status
+
+- **CONFIRMED:** the UI action checks and sets the pending flag around the request.
+- **CONFIRMED:** the first request argument is read from UI property `Cost.piece`; the second from `UesBtn_{}.index`.
+- **CONFIRMED:** the two values are passed in that order to the outer-2168 / inner-20 request builder.
+- **CONFIRMED:** the ACK callback clears pending and uses the first ACK value as a local collection key.
+- **UNKNOWN:** semantic names/units of both request arguments and the two ACK values consumed by the callback; collection entry meaning; persistence and Server-side data source.
+
+No Server code, opcode mapping, SQL, runtime configuration, Release build, or live Client test was changed/performed by this static analysis.
