@@ -1,0 +1,157 @@
+# R188607 Lobby Core + Lobby Event Foundation Audit
+
+- Repository: `Vaelith7K/Talesrunner-Thailand-Server-Emulator-2026-R187237`
+- Branch: `work/r187237-room-inner-opcode-compat`
+- Server project/profile: R187237 Server with `ClientProfileId = "R188607"`
+- Target Client: `trgame_unpacked(1).exe`
+- Client size: 50,590,720 bytes
+- SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`
+- Audit date: 2026-12-13
+- Scope: Lobby Core / Lobby Event entry and the Auction feature path exposed by the R188607 Client.
+- This is a static source + binary inspection. No production code, SQL, or runtime configuration was changed. No Release build or live Client test was performed.
+
+## 1. Executive result
+
+The existing Server already has a working base Lobby/login path and several older event-related handlers. However, those handlers must not be treated as implementation of the newer **EventChannelRenewal** Lobby UI.
+
+The R188607 Client binary contains:
+- `EventChannelRenewalUI` and `script/EventChannelRenewal/Main/EventChannelRenewalUI.data`.
+- An Auction System UI under `gui/lobby/Auction/AuctionMain.gui`, plus calendar and auction dialog resources.
+- `Auction_System::AuctionMain` and `Auction_System::CTRAuctionSystemManager` class/type names.
+- A separate `CTREventChannelRenewalAuction` event-channel minigame family.
+
+The current Server has no R188607 RX mapping or dedicated ClientConnection route for the `eServer_EVENT_CHANNEL_*` family or the direct `eServer_AUCTION_*` Auction System family. One additional collision is confirmed: raw 2170 is named `eServer_TR_Auction_PROTOCOL` by the Client, but the current Server leaves it untranslated and dispatches logical 2170 as `eServer_THANK_OFFERING_PROTOCOL`.
+
+**Conclusion:** Lobby Event is a real foundation gap, not merely a missing menu label. The next safe implementation increment must first recover the exact EventChannelRenewal bootstrap/request/ACK contracts and then add R188607-specific routing. Do not add guessed opcode aliases or empty ACKs.
+
+## 2. Client binary evidence
+
+The exact R188607 binary hash above was recomputed from the Library executable before inspection.
+
+ASCII/resource evidence found in the binary:
+- `EventChannelRenewalUI`
+- `script/EventChannelRenewal/Main/EventChannelRenewalUI.data`
+- `CTREventChannelRenewalManager`
+- `CTREventChannelRenewalUI`
+- `gui/lobby/Auction/AuctionMain.gui`
+- `gui/lobby/Auction/Auction_CalendarDlg.gui`
+- `Auction_System::AuctionMain`
+- `Auction_System::CTRAuctionSystemManager`
+- `CTREventChannelRenewalAuction`
+
+This establishes that the Client contains both a Lobby Event renewal UI and an Auction System UI. Resource/class presence alone does not establish that the Server can serve either feature.
+
+### 2.1 Keep the two Auction protocol families separate
+
+The binary exposes two different families:
+
+1. **Auction System** — the Lobby Auction UI and `Auction_System::CTRAuctionSystemManager`, with direct `eServer_AUCTION_*` protocol names such as registration, list, tender, price, history, schedule and reward/list notifications.
+2. **TR Auction / EventChannelRenewal Auction** — `eServer_TR_Auction_PROTOCOL` plus `CNetClientManager::request_Auction*` methods and `CTREventChannelRenewalAuction`.
+
+A disassembly spot-check of `CNetClientManager::request_AuctionRegist` at VA `0x140170d20` shows it constructs outer opcode `0x087A` (decimal 2170) and writes nested subcommand 10. The related attendance-result request at VA `0x14016f6c0` also constructs outer 2170 with nested subcommand 6. These are evidence for the TR Auction protocol family, **not** proof of the direct Auction System request bodies.
+
+Do not merge these two families or treat `eServer_NICK_NAME_AUCTION_PROTOCOL` as the Auction System. The latter is a separate name-auction protocol.
+
+## 3. Current Server routing findings
+
+### 3.1 RX resolution and the raw 2170 collision
+
+- `Conf.cs:201,209,228` selects R188607 and enables RX translation and broad name-matched mappings.
+- `ClientConnection.cs:587-590` resolves the raw wire value through the selected profile. The R188607 raw special-route list currently contains only 824, 561, 1378 and 191 (`ClientConnection.cs:587-588,641-659`).
+- `OpcodeRxResolver.Resolve` returns the original raw value when no mapping exists (`OpcodeRxResolver.cs:78-92`).
+- `R188607OpcodeTable.cs:697` maps raw 2162 `eServer_THANK_OFFERING_PROTOCOL` to logical 2170. There is no mapping row for Client raw 2170 `eServer_TR_Auction_PROTOCOL`.
+- `ClientConnection.cs:1867-1884` dispatches logical 2170 to the Thank Offering parser, which reads an Int32 nested protocol and skips another four bytes before dispatching Thank Offering subcommands.
+
+Therefore, an R188607 raw 2170 TR Auction packet is not intercepted or translated by the current code; it remains 2170 and reaches the Thank Offering branch. This is a concrete protocol collision. Do not fix it by changing the legacy Thank Offering enum or by adding an unverified generic alias. A profile-specific raw interception must wait for the complete nested request/response contract.
+
+### 3.2 EventChannelRenewal protocol family
+
+The R188607 Client opcode manifest includes these EventChannelRenewal request/response names:
+
+| Client raw | Client opcode name |
+|---:|---|
+| 726 | `eServer_EVENT_CHANNEL_USE_EVENT_PERIOD_POINT_REQ` |
+| 799 | `eServer_EVENT_CHANNEL_SCHEDULE_REWARD_GET_USER_INFO_REQ` |
+| 1070 | `eServer_EVENT_CHANNEL_USE_DAY_PERIOD_POINT_REQ` |
+| 1227 | `eServer_EVENT_CHANNEL_GET_TEAM_LUCKYBAG_REQ` |
+| 1579 | `eServer_EVENT_CHANNEL_SCHEDULE_REWARD_RECEIVE_REWARD_REQ` |
+| 1797 | `eServer_EVENT_CHANNEL_GET_TEAM_LUCKYBAG_MATERIAL_REQ` |
+| 1811 | `eServer_EVENT_CHANNEL_GET_USER_POINT_REQ` |
+| 450 | `eServer_EVENT_CHANNEL_USE_DAY_PERIOD_POINT_ACK` |
+| 748 | `eServer_EVENT_CHANNEL_GET_TEAM_LUCKYBAG_MATERIAL_ACK` |
+| 927 | `eServer_EVENT_CHANNEL_SCHEDULE_REWARD_RECEIVE_REWARD_ACK` |
+| 1007 | `eServer_EVENT_CHANNEL_SCHEDULE_REWARD_GET_USER_INFO_ACK` |
+| 1237 | `eServer_EVENT_CHANNEL_GET_TEAM_LUCKYBAG_ACK` |
+| 1277 | `eServer_EVENT_CHANNEL_GET_USER_POINT_ACK` |
+| 2036 | `eServer_EVENT_CHANNEL_USE_EVENT_PERIOD_POINT_ACK` |
+
+None of these EventChannelRenewal names has an entry in `R188607OpcodeTable.cs`; none has a dedicated raw special route in `ClientConnection.cs`. Exact Client request serializers, response parsers and field layouts remain to be disassembled before adding handlers.
+
+### 3.3 Direct Auction System protocol family
+
+The R188607 Client manifest also contains direct Auction System request names including:
+
+- `eServer_AUCTION_LIST` (392)
+- `eServer_AUCTION_TENDER` (558)
+- `eServer_AUCTION_TENDER_COUNT` (903)
+- `eServer_AUCTION_MY_TENDER_LIST` (973)
+- `eServer_AUCTION_REGISTER` (1365)
+- `eServer_AUCTION_SCHEDULE` (1597)
+- `eServer_AUCTION_TENDER_PRICE` (1632)
+- `eServer_AUCTION_REGISTER_ITEM_CHECK` (1696)
+- `eServer_AUCTION_HISTORY_INFO` (1748)
+- `eServer_AUCTION_REGISTER_LIST` (2057)
+
+Related ACK/notify names are also present in the Client manifest. No direct `eServer_AUCTION_*` entry appears in the current R188607 name-matched RX table, and no Auction System request case is present in the main `ClientConnection` dispatch. The only Auction-named table entry is `eServer_NICK_NAME_AUCTION_PROTOCOL` raw 2183 → logical 2191 (`R188607OpcodeTable.cs:700`), which is not the item Auction System.
+
+The direct Auction request serializers and ACK body parsers still need to be recovered from the R188607 executable. Do not infer their body layout from opcode names or from the separate TR Auction nested protocol.
+
+### 3.4 What already exists, but is not the new Lobby Event UI
+
+- Lobby Quest routing is present for the `LOBBY_QUEST` / `QUEST_EVENT_INFO_NOTIFY` family (`R188607OpcodeTable.cs:57,88,183,185,394,465,615`). It is a separate quest feature.
+- `GetLobbyQuestEventNotify.cs:10-11` emits a fixed payload with four hard-coded quest values.
+- `GetLobbyQuestUserInfo.cs:10-11` emits a 9-byte fill.
+- `QuestEventNotify_ACK.cs:10-16` serializes the `MissionHolder.QuestEventInfo` list; `MissionHolder.cs:550-571` loads that list from `EssenQuestEventInfo`. These are Quest Event data, not the EventChannelRenewal UI catalogue.
+- `CompetitionEventHandle.cs` contains Competition Event party/point/reward and Season Pass routes. `ClientConnection.cs:1948-1955` dispatches Season Channel Schedule and related Competition Event routes. This is not a general EventChannelRenewal handler.
+- Event Pick Board is another separate feature and must not be used as proof that EventChannelRenewal works.
+
+## 4. Why the Event page can remain empty
+
+The owner-reported runtime state is that the Client reaches the main Lobby but the Event page has no content. Static inspection supports a likely Server-side gap: the new EventChannelRenewal request family is not mapped or dispatched, while the older Quest Event and Competition Event handlers serve different protocols.
+
+This is a **source-supported hypothesis**, not a confirmed runtime root cause. The exact first request sent when opening the Event UI and the Client's expected ACK/data body have not yet been captured or fully disassembled.
+
+## 5. Next implementation sequence
+
+1. **Client UI entry audit:** identify the exact Lobby button/UI callback that opens `EventChannelRenewalUI`, including any local-only prerequisites and the first Server request.
+2. **Bootstrap serializer/receiver audit:** recover the initial EventChannelRenewal request(s), exact body fields, expected ACK(s), response parser and Client state updates.
+3. **R188607-only route design:** add explicit profile-specific raw routes for only the proven packets. Preserve R187237 behavior and the existing Thank Offering protocol.
+4. **Event page minimum vertical slice:** provide the minimum valid Event list/category/schedule data required for the R188607 UI to render. Do not fabricate entries or claim the page works from an ACK alone.
+5. **Auction System path:** separately reverse-engineer direct Auction System request/ACK bodies and connect its Lobby Event UI entry. Only then implement listing, bid, buyout, history, schedule and settlement using Account, Inventory and Currency transaction foundations.
+6. **Runtime acceptance:** Release build, startup mapping diagnostics, capture of the Event UI open flow, UI screenshot/state confirmation, and DB validation for any persistent action.
+
+## 6. Guardrails
+
+- Do not confuse EventChannelRenewal with Lobby Quest, Quest Event, Event Pick Board, Competition Event or Season Channel.
+- Do not confuse direct Auction System with TR Auction nested protocol or Nickname Auction.
+- Do not map raw 2170 to a guessed legacy enum; it currently collides with Thank Offering logical 2170.
+- Do not add empty/success ACKs without a verified body contract and state effect.
+- Do not modify MyRoom, generic item on/off, Talesbook, or items 58018/58019 as part of this foundation.
+- Do not use R187237 wire numbers or packet layouts as R188607 evidence.
+
+## 7. Verification status
+
+| Check | Result |
+|---|---|
+| Exact Client artifact identity/hash | Verified |
+| EventChannelRenewal UI/resource presence | Verified by binary strings |
+| Auction System UI/class presence | Verified by binary strings |
+| TR Auction raw 2170 + nested subcommand evidence | Partially disassembled; subcommands 10 and 6 observed |
+| R188607 EventChannelRenewal mappings | Confirmed absent in current name-matched table |
+| R188607 direct Auction System mappings | Confirmed absent in current name-matched table |
+| Raw 2170 current dispatch collision | Confirmed by resolver + dispatch source |
+| Full EventChannelRenewal request/ACK layouts | Not yet verified |
+| Full direct Auction System request/ACK layouts | Not yet verified |
+| DB contracts and live schedule data | Not yet audited |
+| Release build / live Client test | Not performed |
+| Production code / SQL changes in this audit | None |
