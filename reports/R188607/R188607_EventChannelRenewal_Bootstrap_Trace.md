@@ -264,3 +264,24 @@ A second disassembly pass on `0x1407bcf20` and its helper `0x1407bd6c0` now esta
 ### Correction to the earlier ACK summary
 
 The ACK command pairing in §13 remains correct, but the earlier statement that all six ACK bodies were still essentially unknown is now superseded by this section. Commands 9, 11, 13 and 15 have a confirmed 4-byte status/result body after the inner command; commands 5 and 7 have structured/conditional payloads as documented above. The full semantic field names and error-code enum are still unknown.
+
+
+## 15. EventChannelRenewal opcode-manifest name correction and current boundary
+
+The supplied R188607 opcode inventory CSV was re-read directly. It confirms the following exact ACK names:
+
+| Raw opcode | Exact Client enum name |
+|---:|---|
+| 450 | `eServer_EVENT_CHANNEL_USE_DAY_PERIOD_POINT_ACK` |
+| 748 | `eServer_EVENT_CHANNEL_GET_TEAM_LUCKYBAG_MATERIAL_ACK` |
+| 927 | `eServer_EVENT_CHANNEL_SCHEDULE_REWARD_RECEIVE_REWARD_ACK` |
+| 1007 | `eServer_EVENT_CHANNEL_SCHEDULE_REWARD_GET_USER_INFO_ACK` |
+| 1237 | `eServer_EVENT_CHANNEL_GET_TEAM_LUCKYBAG_ACK` |
+| 1277 | `eServer_EVENT_CHANNEL_GET_USER_POINT_ACK` |
+| 2036 | `eServer_EVENT_CHANNEL_USE_EVENT_PERIOD_POINT_ACK` |
+
+**Correction:** an earlier working summary had the names for raw 450 and raw 2036 reversed. The CSV is authoritative for the Client enum labels: 450 is the **day-period** ACK, and 2036 is the **event-period** ACK. Do not use the reversed labels.
+
+A static scan of the seven enum-name strings and their numeric immediates did not establish a direct code xref to the receive parser. The enum strings are present in the binary, but their presence and isolated numeric occurrences are not enough to identify the handler or payload schema. No EventChannelRenewal generic ACK has been assigned a receive callback or parser yet. Keep these seven entries in the investigation queue; do not create handlers or ACK stubs from the names alone.
+
+Current proven protocol work remains the separate TR Auction nested protocol under outer raw opcode 2170, with its request/ACK command pairs and parser read-shapes documented in §§11–14.
