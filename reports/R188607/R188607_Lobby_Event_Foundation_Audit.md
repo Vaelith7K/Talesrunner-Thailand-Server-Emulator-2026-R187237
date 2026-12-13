@@ -559,3 +559,44 @@ Likewise, `UnknownHandle.Handle_FF5602` is only the Server-side route for Daily 
 - Do not call Daily Event Mission Status complete because the request is routed; the ACK remains a 27-byte experimental body (4-byte group + 23-byte fill) with unknown field semantics.
 - Preserve the current Season Pass UserInfo serializer; its fixed header and fixed row members have a strong structural match to the Client's in-memory layout, with nonzero subCount/parser behavior as the remaining protocol validation.
 - No production source changes or build were made in this review.
+## 15. R188607 resource-data cross-check — EventChannel category and mission foundations
+
+Additional cross-checks were made against the supplied `TalesRunner-R188607-Server-Research` resource repository (`main`). These are Client resource definitions, not proof that the Server has loaded or implemented them.
+
+### EventChannel selected category set
+
+`script/eventchannelrenewal/eventchannelcategory.data` has `SelectIndex=3`. Its index-3 category list contains:
+
+- Lobby: `Class=20001`, `SubClass=2`, `Data=0`.
+- Daily Mission: `Class=20011`, `SubClass=1`, `Data=2`.
+- Season Pass: `Class=20016`, `SubClass=1`, `Data=4` and `Data=5`.
+- Collection: `Class=20009`, `SubClass=2`, `Data=8`.
+
+This provides a concrete selected-category dependency set for the 2023 DimensionTryOut configuration. It does not include Auction or Exchange entries in this selected category list.
+
+`script/eventchannelrenewal/eventchanneldata.data` also has `SelectIndex=3`, with `eventChannelName=2023_DimensionTryOut`, `ChannelRoomMode=71`, `RoomMode=250`, `CompetitionType=24`, `PartyTypeMin=102`, `PartyTypeMax=105`, `ExchangeType=433`, and RewardType1/2/3 all 305. These values are resource configuration values, not packet opcodes.
+
+### Daily Mission configuration is a separate selector
+
+`script/eventchannel/dailymission/eventchanneldailymission.data` uses `ActiveIndex=6`, selecting the 2025 Atelier daily-mission GUI prefix and `MissionType=67`, `HarvestType=386`, `PuzzleKind=33`, `PGNum=82`. This selector is independent of the EventChannel Renewal category selector (`SelectIndex=3`). Do not substitute the daily-mission ActiveIndex or MissionType into the EventChannel Renewal category Data value without tracing the UI consumer.
+
+`script/mission/essenonedaymissiongroupinfo.txt` defines daily mission rows with columns `fdMissionNum, fdKind, fdRootNum, fdRareType, fdImageType, fdStateInfo`. The file is a mission-definition resource, not an event-status key/value table.
+
+### Collection Helper resource definition
+
+`script/mission/levelmission/essencollectionhelpermissioninfo.txt` defines `fdCategory,fdMissionNum`. The R188607 resource contains category 1 mission IDs 23692–23749, category 2 IDs 23750–23762, category 3 IDs 23763–23767 and 23769–23785, and category 4 IDs 23768 and 23786–23794. The category-3 sequence is interleaved with category 4 at 23768. This gives the Server a real mission-definition source to inspect when implementing the missing raw-615 request, but does not define the ACK wire serialization or per-user progress/reward storage by itself.
+
+### Auction and Exchange are not yet proven reachable from selected category index 3
+
+`script/eventchannelrenewal/auction/eventchannelauction.data` has `SelectIndex=2`; its selected GUI paths are `gui3/2025_Atelier/...AuctionPopup...gui`, with `BiddingTime=10`, `JoinWaitTime=5`, and `BreakTime=5`. `script/eventchannelrenewal/exchange/eventchannelexchange.data` also has `SelectIndex=2`; its selected GUI is `gui3/2025_Atelier/...Exchange.gui`, `FeeItemNum=0`, `RequestSize=50`, and `SearchSize=100`.
+
+These Auction/Exchange resource selections are not the same as EventChannel Renewal's selected category index 3 (2023 DimensionTryOut), whose category array has no Auction or Exchange entry. Therefore the presence of Auction/Exchange resource files and opcode names alone does not prove those panels are reachable through the currently selected EventChannel Renewal category configuration. Trace the 2025 Atelier GUI entrypoint/selector and its actual activation path before treating them as part of this selected index-3 foundation.
+
+`script/eventchannel/eventchannelschedulesteprewarddata.data` is a separate schedule-step reward configuration (`ActiveIndex=1`, `PGNum=63`, `HarvestType=362`) with a 2025 Spring Channel GUI path. It must not be conflated with the EventChannel Renewal category list or its `eventChannelName` configuration.
+
+### Implementation consequence
+
+- Collection Helper has a concrete mission-definition source and a confirmed zero-body request, but still needs per-user mission state/reward semantics and raw-312 ACK parser evidence before implementation.
+- Daily Mission's category activation and mission-definition resources are now identified; the Event Mission Status raw-756 ACK remains a separate unmeasured packet and must not be guessed from `essenonedaymissiongroupinfo`.
+- Auction and Exchange should remain downstream Quick Wins until the 2025 Atelier UI entrypoint is proven reachable from the target R188607 lobby flow.
+- No production Server source was changed and no build or live Client test was performed in this pass.
