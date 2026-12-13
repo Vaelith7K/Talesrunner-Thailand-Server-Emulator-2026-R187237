@@ -509,3 +509,12 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Proposed first playable vertical slice: existing login/lobby verification → account/inventory → character/avatar state → common room lifecycle → one standard mode → result/reward → bounded attendance/simple missions.
 - This is a provisional planning assessment, not a measured time estimate or implementation authorization. Exact ROI depends on the complete Client serializer/receiver, Server handler and DB contract audit.
 - No production code, opcode mapping, SQL or runtime configuration changed. No Release build or Client/server test was performed.
+
+
+## 2026-12-13 — Owner-selected Foundation Win → Quick Win strategy
+
+- Owner approved replacing the earlier standalone ROI-first ranking with a dependency-first strategy: prioritize Foundation Wins by how many downstream Quick Wins they unlock.
+- Active order: (1) Lobby Core + Lobby Event, (2) Account / Player Data, (3) Inventory + Item Lifecycle, (4) Currency + Economy Transactions, (5) Event / Reward Framework, (6) Character / Avatar / Stat, (7) Social / Community, (8) Room / Gameplay.
+- Auction is the concrete dependency example: the new R188607 Client exposes its entry through Lobby Event UI, so Lobby navigation/Event entry and the actual Client-to-Server route must be established before Auction listing/bid/buyout work.
+- Updated the Client Audit Roadmap with the foundation order, Auction dependency path, execution policy and authorization boundary. Inventory now points to the same priority order.
+- This is a planning/documentation update only. No production code, opcode mapping, SQL, runtime setting, Release build or live Client test was changed/performed. Owner approval of the order is not blanket authorization to implement all systems; first execution target is Lobby Core + Lobby Event and requires explicit implementation authorization.
