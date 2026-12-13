@@ -357,7 +357,7 @@ The R188607 request-to-handler path was checked in the active Server branch. Bot
 | TX map | R188607 raw `1330` → logical `1723` (`eServer_NEW_SEASON_PASS_USER_INFO_ACK`). |
 | ACK sender | `NewSeasonPass_UserInfoAck` writes logical opcode 1723, then an initial i32 zero, an i32 row count, and serialized rows. |
 
-**Unresolved compatibility point:** The current `NewSeasonPass_UserInfoAck.cs` summary comment cites “Wire 1323 from debug_trgame” while the R188607 manifest maps this ACK to raw wire **1330**. The Client callback for `OnRecvNewSeasonPassUserInfoAck` receives a vector of 12-byte records and copies it into EventChannel manager state, but this callback alone does not prove the full wire row schema. The existing sender is routed, but its body must be validated against the R188607 Client parser before calling it complete or changing its serializer.
+**Unresolved compatibility point:** The current `NewSeasonPass_UserInfoAck.cs` summary comment cites “Wire 1323 from debug_trgame” while the R188607 manifest maps this ACK to raw wire **1330**. The Client callback for `OnRecvNewSeasonPassUserInfoAck` receives a vector whose element stride is 24 bytes (the callback divides the vector byte span by 24) and copies it into EventChannel manager state. This is an in-memory callback representation, not proof that each wire row is 24 bytes or a complete description of the wire schema. The existing sender is routed, but its body must be validated against the R188607 Client parser before calling it complete or changing its serializer.
 
 ### Foundation decision after Server audit
 
@@ -378,3 +378,72 @@ The R188607 narrow approval lists are empty, but the source defaults and setting
 - `R188607BroadTestMappingSet` builds its RX/TX pairs from every non-identity entry in `R188607OpcodeTable.All`, so the 542→1324, 1199→1805, 587→691 and 1723→1330 pairs are included in that broad set.
 
 Therefore, **the source default is configured to translate these requests and ACKs** despite the empty narrow approval lists. The deployed `Settings.ini` is not committed in this repository snapshot, so the exact runtime values on the running server cannot be proven from source alone. Check the startup log fields `ClientProfileId`, `EnableRxTranslation`, `EnableTxTranslation`, and `EnableBroadSystemMappings` to confirm the live connection profile. Do not turn broad mode on merely for these requests; it is already the source default, and the deployed setting may explicitly differ.
+
+## 13. Lobby Event category request coverage — R188607 manifest and Server dispatch
+
+This pass extended the audit beyond the two requests sent directly by the EventChannelRenewal UI initialization routine. It compared the R188607 opcode manifest, the broad mapping table, ClientConnection.cs receive switch, and the existing Mission/Unknown response classes.
+
+### Daily Mission
+
+| Client raw opcode | R188607 logical opcode | Server route | Current assessment |
+|---:|---:|---|---|
+| 1186 ONEDAY_MISSION_GET_USER_ONEDAY_MISSION_REQ | 1848 | Mission.Handle_GetUserDailyMissionInfo | Routed |
+| 1431 ONEDAY_MISSION_GET_USER_MISSION_FINISH_COUNT_REQ | 1484 | Mission.Handle_GetDailyMissionFinishedInfo | Routed |
+| 52 ONEDAY_MISSION_GET_USER_ONEDAY_MISSION_ACK | 1427 | GetUserDailyMission_ACK | Existing response serializer |
+| 1562 ONEDAY_MISSION_GET_USER_MISSION_FINISH_COUNT_ACK | 1967 | DailyMissionFinishedInfo_ACK | Existing response serializer |
+
+The daily-mission request handler reads a count followed by that many Int32 values, then sends GetUserDailyMission_ACK. The serializer emits the mission count, each mission number/kind plus a fixed Int32 value, then the finished-mission count and (Int32, byte) entries. The separate finish-count request triggers the account's finished-info load and sends DailyMissionFinishedInfo_ACK. These are existing routes, not missing bootstrap handlers.
+
+### Collection Mission
+
+| Client raw opcode | R188607 logical opcode | Server route | Current assessment |
+|---:|---:|---|---|
+| 1647 COLLECTION_MISSION_GET_USER_MISSION_REQ | 1083 | Mission.Handle_CollectionMissionInfo | Routed |
+| 127 COLLECTION_MISSION_GET_USER_MISSION_ACK | 365 | CollectionMissionInfo_ACK | Existing response serializer |
+
+The request handler reads one Int32 collection type. The ACK returns that type, a count, and three Int32 values per configured collection entry (type, item, zero). Unknown collection types currently receive a zero-count ACK and a debug log. This path is present; the remaining validation is whether the selected R188607 UI's CollectionCategoryIndex=3 and CollectionVersion=2 data use the same server-side collection definitions and expected row contents.
+
+### Daily Event Mission status — routed, but response remains provisional
+
+| Client raw opcode | R188607 logical opcode | Server route | Current assessment |
+|---:|---:|---|---|
+| 1123 ONEDAY_MISSION_GET_EVENT_MISSION_STATUS_REQ | 205 | UnknownHandle.Handle_FF5602 | Route exists; placeholder-style response |
+| 756 ONEDAY_MISSION_GET_EVENT_MISSION_STATUS_ACK | 1395 | OnedayMission_EventStatusAck | Payload not validated |
+
+The handler reads an optional group Int32 and sends OnedayMission_EventStatusAck. That serializer echoes the group and pads 23 bytes. Its own source comment explicitly says the layout and field meanings are not measured yet; the padding was chosen from partial Overpop/RemainSize observations. Treat this as not Foundation-complete until the R188607 Client parser and a real response capture establish the full field layout and semantics. Do not replace it with another guessed payload.
+
+### Collection Helper Mission
+
+| Client raw opcode | R188607 logical opcode | Server route | Current assessment |
+|---:|---:|---|---|
+| 615 COLLECTION_HELPER_MISSION_GET_USER_MISSION_REQ | 1747 | No matching receive-switch case found | Not dispatched |
+| 312 COLLECTION_HELPER_MISSION_GET_USER_MISSION_ACK | 1976 | No paired request handler found in the inspected receive switch | Unverified |
+
+The broad R188607 table contains the request/ACK name mappings, but ClientConnection.cs has no direct switch case for logical request 1747. Therefore the existence of a table entry alone does not make this feature operational. The request currently falls through the normal dispatcher unless another outer/nested route is proven. This needs a dedicated handler and a Client-verified ACK schema before implementation.
+
+### EventChannel schedule / points / Season Pass reward operations
+
+The R188607 Client manifest contains these request families:
+
+- EVENT_CHANNEL_SCHEDULE_REWARD_GET_USER_INFO_REQ raw 799 and ...RECEIVE_REWARD_REQ raw 1579.
+- EVENT_CHANNEL_GET_USER_POINT_REQ raw 1811.
+- EVENT_CHANNEL_USE_DAY_PERIOD_POINT_REQ raw 1070 and ...USE_EVENT_PERIOD_POINT_REQ raw 726.
+- Team Lucky Bag requests raw 1227 and 1797.
+- NEW_SEASON_PASS_REWARD_REQ raw 1000.
+- SEASON_CHANNEL_UPGRADE_SEASON_PASS_REQ raw 2122.
+
+No corresponding non-identity entries for these raw request IDs were found in R188607OpcodeTable.All, and no direct matching receive-switch cases were found in ClientConnection.cs. Since the broad mapping set is generated from R188607OpcodeTable.All, these are not made reachable by simply enabling the broad mapping setting. They are unmapped/unrouted candidates, not confirmed active Client requests from the initialization function. Their exact activation points must be traced from the relevant UI tab/button methods and resource categories before adding protocol support.
+
+### Season Pass UserInfo callback representation correction
+
+The Client function CTRNetEventHandler::OnRecvNewSeasonPassUserInfoAck at VA 0x14163e470 computes the input vector element count by dividing its byte span by 24. It then copies/assigns that vector into EventChannel manager storage at manager+0xa8. The 24-byte stride is therefore confirmed as the callback's in-memory element representation. It must not be mistaken for the serialized wire row size.
+
+The current Server serializer emits, per row, i32 Kind + i32 Group + u8 FreeLvl + u8 PlusLvl + i64 StartMs + i64 EndMs + i32 subCount (30 bytes), after its initial two i32 header fields. This is plausibly transformed by the Client's packet parser into its 24-byte in-memory row/vector representation, but the actual R188607 receive parser has not yet been traced end-to-end. Keep the serializer unchanged pending that parser trace or a packet capture decoded against the R188607 Client.
+
+### Foundation status from this pass
+
+- Already routed: Avatar Item One, Season Pass UserInfo request, Daily Mission list, Daily Mission finish count, Collection Mission.
+- Routed but not protocol-complete: Daily Event Mission status response.
+- Mapping exists but request is not dispatched: Collection Helper Mission.
+- No R188607 broad-table request mapping / no direct receive route found: EventChannel schedule reward, EventChannel point/period operations, Team Lucky Bag, Season Pass reward claim, Season Channel upgrade.
+- No production Server source changes, no build, and no live Client test were performed. This section records static source/manifest/binary findings only.
