@@ -325,3 +325,12 @@ A source file containing R188607 comments or a README naming R188607 is not suff
 - Community and broad Events are high-effort expansions; client-only rendering/audio/input should not be treated as Server feature work without a proven dependency.
 - Recommended vertical slice: login/lobby check → account/inventory → character state → common room → one standard mode → results/rewards → simple progression.
 - Ranking is provisional and is not permission to start implementation. User will choose the first system.
+
+
+## R188607 Foundation Win → Quick Win strategy (owner-approved, 2026-12-13)
+
+- Use dependency-first prioritization: choose Foundation Wins by the number and importance of downstream Quick Wins they unlock, then implement reachable Quick Wins.
+- Current order: Lobby Core + Lobby Event → Account / Player Data → Inventory + Item Lifecycle → Currency + Economy Transactions → Event / Reward Framework → Character / Avatar / Stat → Social / Community → Room / Gameplay.
+- Auction is a downstream Quick Win because the R188607 Client entry is through Lobby Event UI. Establish the Lobby Event UI entry and its real Client-to-Server route before implementing Auction operations; then ensure account, inventory and currency transaction foundations are ready.
+- The owner approved this priority order. First planned foundation is Lobby Core + Lobby Event. Do not begin code implementation until the owner explicitly authorizes that work.
+- Keep Talesbook, generic item on/off and MyRoom separate; items 58018/58019 are not MyRoom test evidence.
