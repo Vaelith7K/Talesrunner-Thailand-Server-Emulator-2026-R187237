@@ -283,3 +283,12 @@ A source file containing R188607 comments or a README naming R188607 is not suff
 - RoomServer already implements 2106 (eRoom_GetBox) and 2108 (eRoom_GetBox2) with box parsing, quiz-answer parsing, room-state validation, reward grant, and ACK serialization.
 - AgentServer previously forwarded only logical 2111 to RoomServer. It did not dispatch logical 2106/2108.
 - Added AgentServer forwarding cases and guarded wrappers; RoomServer retains responsibility for parsing and rewards. Static acceptance assertions were added. Release build and live-client validation remain pending.
+
+
+## R188607 Core Shop / Inventory / Avatar audit — 2026-12-13
+
+- Confirmed dispatch routes: bag 94->80, item list 1081->799, Avatar Lock save 487->592/load 2000->767, Shop category 1689->1292, purchase 1693->142. Their matching ACK rows are present in the R188607 manifest.
+- Wishlist is not complete: it routes through UnknownHandle.Handle_FFCF01 to UnknownPacket3, which sends the Wishlist ACK with constant 0L.
+- UseItemByButton is mapped wire 2064->logical 1121 but has no dedicated ClientConnection receive case / validated handler. Do not guess its body parser or ACK. The old R186937 comparison server also lacked it.
+- Detailed audit: reports/R188607/R188607_Core_Shop_Inventory_Avatar_Dispatch_Audit.md.
+- Static acceptance assertions added; not run in a local checkout. No Release build, DB operation, or live Client test performed.
