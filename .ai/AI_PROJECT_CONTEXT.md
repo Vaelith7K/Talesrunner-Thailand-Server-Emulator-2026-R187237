@@ -275,3 +275,11 @@ A source file containing R188607 comments or a README naming R188607 is not suff
 - Removed the stale `LobbyUnhandledHandle` logical-771 branch that emitted `USE_ITEM_BY_BUTTON_ACK`. Logical 771 is `NEW_ATTENDANCE_RECV_REWARD_REQ`, and its correct `PackedAckMap` path runs first. R188607 UseItemByButton is wire 2064 -> logical 1121 and remains without a validated handler. The comparison R186937 server also lacks that handler.
 - Detailed evidence: `reports/R188607/R188607_Room_Dispatch_Gap_Audit.md`.
 - Static acceptance checks were extended. They are not yet executed in the user's local checkout; no Release build or live Client test has been run.
+
+
+## Tower of Ordeal routing update — 2026-12-13
+
+- Confirmed R188607 outer mappings: wire 2098 -> logical 2106 (GETITEM_REQ), wire 2100 -> logical 2108 (GET_QUIZBOX_REQ), wire 2103 -> logical 2111 (GetBoxList_REQ).
+- RoomServer already implements 2106 (eRoom_GetBox) and 2108 (eRoom_GetBox2) with box parsing, quiz-answer parsing, room-state validation, reward grant, and ACK serialization.
+- AgentServer previously forwarded only logical 2111 to RoomServer. It did not dispatch logical 2106/2108.
+- Added AgentServer forwarding cases and guarded wrappers; RoomServer retains responsibility for parsing and rewards. Static acceptance assertions were added. Release build and live-client validation remain pending.
