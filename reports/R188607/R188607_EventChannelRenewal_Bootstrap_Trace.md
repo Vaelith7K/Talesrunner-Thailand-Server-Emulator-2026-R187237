@@ -309,3 +309,24 @@ The same pass searched the Client's embedded CTRNetEventHandler method-name stri
 This cross-check narrows the search target but does not close the receive-side investigation. The next valid evidence must come from an executable dispatch/registration path or a parser body reached from that path. Do not infer a handler from the enum string table, nearby numeric constants, or the absence of a descriptive method name.
 
 No production code, opcode mapping, SQL, runtime configuration, Release build, or live Client test was changed/performed.
+
+## 17. Numeric ACK candidate cross-check against executable references
+
+A full x64 disassembly of the supplied R188607 executable was generated and the seven candidate ACK values from §15 were checked as immediate operands. This pass did **not** reveal a common seven-entry receive switch or a direct handler-registration table.
+
+Several inspected occurrences are demonstrably unrelated to network dispatch:
+- `0x1C2` (450, day-period ACK) at `0x1415ac163` is loaded into `edx` and passed with a locally calculated count/size to `0x1416f6010` from a UI/object routine. Another occurrence at `0x14198b06c` is a threshold in a size-bucketing calculation. Neither is an ACK dispatch branch.
+- `0x7F4` (2036, event-period ACK) at `0x1416b795a` is used as an offset in a hash-backed string/resource lookup, not as a packet opcode switch.
+- `0x4FD` (1277, Get User Point ACK) at `0x1417281a6` is likewise passed to the hash-backed lookup helper `0x1419d3a10`, followed by local string/resource handling.
+- `0x4D5` (1237, Get Team Luckybag ACK) appears in a string/hash container size/key lookup path at `0x14169ec08` and is not a receive dispatcher in the inspected context.
+- `0x3EF` (1007, Schedule Reward Get User Info ACK) appears in local item/control/state handling, including comparisons against values `0x3ED` and `0x3EE` at `0x14127d945–0x14127d971`; this is not a network receive switch.
+
+The remaining candidate values (`0x2EC` / 748 and `0x39F` / 927) also have noisy occurrences in the executable, but this scan has not tied any occurrence to a socket receive path or parser. Numeric coincidence is not enough to assign those sites to the ACKs. In particular, the fact that the opcode manifest names a value does not mean every literal occurrence of that number is a network reference.
+
+### Result and next step
+
+- **CONFIRMED:** the examined numeric occurrences above are local resource, hash-container, or UI/state operations, not evidence of EventChannelRenewal ACK dispatch.
+- **NOT PROVEN:** a receive handler or parser for any of the seven ACKs. This is not evidence that handlers are absent; they may be reached through generic registration tables, indirect dispatch, or non-literal opcode data.
+- The next search should anchor on the Client's network receive framing/dispatcher and follow its actual callback registration data, using known working opcodes as controls. A raw-value search by itself has reached diminishing returns.
+
+No production code, opcode mapping, SQL, runtime configuration, Release build, or live Client test was changed/performed.
