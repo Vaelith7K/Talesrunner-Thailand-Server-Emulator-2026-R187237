@@ -330,3 +330,41 @@ The remaining candidate values (`0x2EC` / 748 and `0x39F` / 927) also have noisy
 - The next search should anchor on the Client's network receive framing/dispatcher and follow its actual callback registration data, using known working opcodes as controls. A raw-value search by itself has reached diminishing returns.
 
 No production code, opcode mapping, SQL, runtime configuration, Release build, or live Client test was changed/performed.
+
+## 18. Main receive-dispatch jump-table result for the seven EventChannelRenewal ACKs
+
+The main Client receive dispatcher has now been identified directly in executable code. Its dispatch body begins at `0x1406c7380`; after extracting the packet's 16-bit outer opcode, it computes `opcode - 2`, bounds-checks the index (`0x9c6` maximum), and jumps through a relative-offset table based at image VA `0x140000000`. The table address used by the instruction is `0x1406e5b88` (`[image_base + index*4 + 0x6e5b88]`).
+
+For an opcode whose table entry points to the common fallback, execution reaches `0x1406e59d7`. That path formats the packet/protocol value and logs the explicit message template `[%s]Unknown. protocol=%s` using the function label `CNetClientManager::dispatchPacket`.
+
+### Seven ACK entries
+
+The actual table entries for all seven EventChannelRenewal ACK values resolve to that same Unknown fallback address, `0x1406e59d7`:
+
+| Raw outer opcode | Client enum name | Jump-table target | Dispatch result |
+|---:|---|---:|---|
+| 450 | `eServer_EVENT_CHANNEL_USE_DAY_PERIOD_POINT_ACK` | `0x1406e59d7` | Unknown fallback |
+| 748 | `eServer_EVENT_CHANNEL_GET_TEAM_LUCKYBAG_MATERIAL_ACK` | `0x1406e59d7` | Unknown fallback |
+| 927 | `eServer_EVENT_CHANNEL_SCHEDULE_REWARD_RECEIVE_REWARD_ACK` | `0x1406e59d7` | Unknown fallback |
+| 1007 | `eServer_EVENT_CHANNEL_SCHEDULE_REWARD_GET_USER_INFO_ACK` | `0x1406e59d7` | Unknown fallback |
+| 1237 | `eServer_EVENT_CHANNEL_GET_TEAM_LUCKYBAG_ACK` | `0x1406e59d7` | Unknown fallback |
+| 1277 | `eServer_EVENT_CHANNEL_GET_USER_POINT_ACK` | `0x1406e59d7` | Unknown fallback |
+| 2036 | `eServer_EVENT_CHANNEL_USE_EVENT_PERIOD_POINT_ACK` | `0x1406e59d7` | Unknown fallback |
+
+### Positive controls
+
+The same table correctly routes known receive protocols to distinct parser bodies:
+- raw 2170 (`eServer_TR_Auction_PROTOCOL`) → table target `0x1406e55f3` → nested TR Auction parser `0x1407bcf20`;
+- raw 1330 (`eServer_NEW_SEASON_PASS_USER_INFO_ACK`) → table target `0x1406e5623` → parser `0x1407bdef0`;
+- raw 1743 (`eServer_NEW_SEASON_PASS_REWARD_ACK`) → table target `0x1406e563b` → parser `0x1407be020`.
+
+These positive controls establish that the table is not simply an uninitialized or globally disabled dispatch structure: known Client receive protocols have dedicated entries while the seven EventChannelRenewal ACK candidates do not.
+
+### Interpretation and implementation consequence
+
+- **CONFIRMED for this main `CNetClientManager::dispatchPacket` path:** the seven named EventChannelRenewal ACK opcodes are not registered to dedicated receive parsers in this R188607 executable. If one arrives through this path, it falls through to the logged `Unknown` branch rather than reaching an EventChannelRenewal ACK handler.
+- **NOT PROVEN:** that no alternate/secondary receive path exists elsewhere in the executable, or that the features are intended to use these raw ACK IDs in all modes. A separate channel/dispatcher or generic wrapper could exist, although no such alternate route has yet been found.
+- The enum names alone therefore overstate the implemented receive coverage in this Client build. Do not infer ACK payloads or implement server responses solely because the manifest lists these values.
+- Next, inspect the EventChannelRenewal UI's outbound actions and compare them with the actual Client request serializers and dispatch entries. If these features issue requests but their nominal ACKs have no receive handlers, determine whether the Client expects a different/legacy response opcode, a generic notification, or whether the feature is intentionally incomplete/dormant in this build.
+
+No production code, opcode mapping, SQL, runtime configuration, Release build, or live Client test was changed/performed.
