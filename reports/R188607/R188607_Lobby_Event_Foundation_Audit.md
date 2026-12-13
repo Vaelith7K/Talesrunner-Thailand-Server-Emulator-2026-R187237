@@ -155,3 +155,52 @@ This is a **source-supported hypothesis**, not a confirmed runtime root cause. T
 | DB contracts and live schedule data | Not yet audited |
 | Release build / live Client test | Not performed |
 | Production code / SQL changes in this audit | None |
+
+## 8. R188607 Research resource corroboration — EventChannelRenewal selection and categories
+
+The separate R188607 Research repository was inspected at commit `3b0f4718fc57ba9b1a8ab00085fc4f95aa56654f`. It contains 5,105 tracked files under `gui3/` and `script/`; the EventChannelRenewal resources below are present in that tree. This is resource evidence, not proof that the Server has implemented their network bootstrap.
+
+### Active resource selection
+
+| Resource | Confirmed value | Meaning boundary |
+|---|---|---|
+| `script/eventchannelrenewal/main/eventchannelrenewalui.data` | `SelectIndex = "3"` | Selects entry 3 in this UI configuration. |
+| UI entry 3 | `GuiName=gui2/2023_DimensionTryOut/Lobby/2023_DimensionTryOut_Main.gui`; Tab1/Tab2 point to matching 2023 DimensionTryOut GUI paths; `CoinClass=2`; `SaveIndex=2`; `RequestItem=103528`; `CollectionVersion=2`; `CollectionRefreshType=6` | These are client resource settings. They do not define the Server packet body or prove the referenced GUI files exist in the Research repository. |
+| `script/eventchannelrenewal/main/eventchannelrenewallobby.data` | `SelectIndex = "3"` | Selects Lobby entry 3. |
+| Lobby entry 3 | `GuiName=gui2/2023_DimensionTryOut/Lobby/2023_DimensionTryOut_Lobby.gui`; `MapClass=2`; `Incentive=1` | Client-side Lobby resource selection. |
+| `script/eventchannelrenewal/eventchanneldata.data` | `StartEventChannel=false`; `SelectIndex="3"` | Preserve the literal value. Its runtime effect is unresolved; do not interpret it as a Server feature toggle without tracing the Client reader. |
+| `script/eventchannelrenewal/eventchannelcategory.data` | `SelectIndex="3"` | Category set 3 is selected. |
+
+### Selected Category set 3
+
+The selected set contains these entries, all with `Open=true`:
+
+| Index1 | Index2 | Class | SubClass | Data | Resource label |
+|---:|---:|---:|---:|---:|---|
+| 1 | 1 | 20001 | 2 | 0 | Lobby |
+| 1 | 2 | 20011 | 1 | 2 | Daily Mission |
+| 3 | 1 | 20016 | 1 | 4 | Season Pass |
+| 3 | 2 | 20016 | 1 | 5 | Season Pass |
+| 4 | 1 | 20009 | 2 | 8 | Collection |
+
+The category names above are translated from the Korean resource labels. The numeric Class/SubClass/Data tuple is preserved exactly; these values are not opcode IDs.
+
+### Resource coverage and implementation boundary
+
+- The Research tree contains the EventChannelRenewal Main, Lobby, Category, Event Data, String, Exchange, Auction and other feature resource files. This confirms the Client resource family is present in the research dataset.
+- The Main and Lobby resources reference `gui2/2023_DimensionTryOut/...` paths, while the Research repository tree's top-level GUI directory is `gui3/`. The referenced `gui2` assets were not confirmed by this repository-tree inspection. Do not claim that those GUI files are included in this research snapshot.
+- The selected category set provides a concrete minimum resource checklist for the R188607 UI entry: Lobby, Daily Mission, Season Pass entries 4 and 5, and Collection entry 8. It does not establish which of these categories require bootstrap ACKs, nor the network order.
+- The resource value `StartEventChannel=false` must be traced to its Client read/use site before assigning semantics.
+- This resource evidence does not supersede the Client binary protocol audit. Exact first-open request, request serializer, ACK parser, callback and state mutation still need to be tied together before adding Server routing or response payloads.
+
+### Updated Foundation Win decision
+
+Keep the implementation sequence at the Lobby Event foundation boundary:
+
+1. Trace the Client reader and UI entry path for the selected EventChannelRenewal Main/Lobby resources.
+2. Identify the first actual network request emitted on opening the Event UI and recover its exact request/response contract.
+3. Recover the selected Category set 3 data source and the response shape needed to populate it.
+4. Add only proven R188607-specific routing and a minimum valid data-backed Lobby Event vertical slice.
+5. After the Event entry renders and its bootstrap state is confirmed, proceed to dependent feature entries such as Stock Exchange and Auction.
+
+No production Server source, opcode table, SQL, or runtime configuration was changed by this resource corroboration. No Release build or live Client test was performed.
