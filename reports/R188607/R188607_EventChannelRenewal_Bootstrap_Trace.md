@@ -530,7 +530,7 @@ A second routine family was found around `0x1407af7f0`. Its branch at `0x1407afa
 
 - The dispatcher at `0x1407af7f0` first reads an 8-byte selector and dispatches values 0–8.
 - The POINT_RECEIVE_ACK-named branch passes a status/selector value to `0x1407b0110`.
-- The zero-status path in `0x1407b0110` reads a 4-byte count, then reads 20 bytes per record into a local collection and forwards that collection through a different callback slot (`+0x2DF0)); the nonzero path reports the named protocol error through another slot.
+- The zero-status path in `0x1407b0110` reads a 4-byte count, then reads 20 bytes per record into a local collection and forwards that collection through a different callback slot (`+0x2DF0`); the nonzero path reports the named protocol error through another slot.
 
 This is not the read shape established for the main dispatcher route of raw outer opcode 2168: that route reaches `0x1407bb5b0`, whose nested command 21 reads a 4-byte status and, on success, three 4-byte values before invoking callback slot `+0x32A8` (see §§20–21).
 
