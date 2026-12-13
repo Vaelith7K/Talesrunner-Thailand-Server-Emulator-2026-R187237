@@ -52,12 +52,6 @@ namespace AgentServer.Packet
 				_ = reader;
 				_ = last;
 				return true;
-			case 771:				if (reader.Remaining > 0)
-				{
-					reader.ReadByte();
-				}
-				client.SendAsync(new LobbyEmptyAck((ushort)Opcodes.eServer_USE_ITEM_BY_BUTTON_ACK, last, 0));
-				return true;
 			case 1368:			case 1356:				// 709 is eUser_EVENT_STATUS_SYNC_REQ (client→server only).
 				// Echoing 709 made Unknown protocol=eUser_EVENT_STATUS_SYNC_REQ.
 				return true;
