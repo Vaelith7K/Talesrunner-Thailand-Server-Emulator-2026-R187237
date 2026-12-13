@@ -302,3 +302,9 @@ A source file containing R188607 comments or a README naming R188607 is not suff
 - Detailed source audit: reports/R188607/R188607_Inventory_Cube_Equip_Dispatch_Audit.md. Acceptance assertions added; no local full runner, Release build or live Client test yet.
 
 - In-room Equip/Unequip success chain also exists: Agent wrapper -> R188607 Room wire 1364/logical 1878 -> RoomServer MyRoomHandle -> owner ACK + room broadcast. Refusal ACK behavior inside Room remains unproven; do not invent one.
+
+## Item 58018 ownership status update — 2026-12-13
+
+- Owner supplied row on 2026-12-10: `tblAvatarUser` `fdNum=4, fdUserNum=1, fdItemDescNum=58018, fdCharacter=0, fdExp=0, fdExpireDateTime=NULL, fdCount=1, fdUsing=1, fdGotDateTime=2026-11-23 01:33:40`.
+- Therefore do not describe 58018 as currently missing from `tblAvatarUser`. Historical 2026-11 refusal logs predate this row.
+- Still unproven: whether live `usp_item_On` -> `usp_hasUserItem` accepts this row through the item's `EssenAvatarItemCPKRef` / position mapping, and whether a C# resolver fall-through changes the item number. Do not mutate DB/procedures or fake a success ACK. Corrected the stale MyRoomHandle comment only; runtime behavior unchanged.
