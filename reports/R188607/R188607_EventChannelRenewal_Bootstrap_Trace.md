@@ -285,3 +285,27 @@ The supplied R188607 opcode inventory CSV was re-read directly. It confirms the 
 A static scan of the seven enum-name strings and their numeric immediates did not establish a direct code xref to the receive parser. The enum strings are present in the binary, but their presence and isolated numeric occurrences are not enough to identify the handler or payload schema. No EventChannelRenewal generic ACK has been assigned a receive callback or parser yet. Keep these seven entries in the investigation queue; do not create handlers or ACK stubs from the names alone.
 
 Current proven protocol work remains the separate TR Auction nested protocol under outer raw opcode 2170, with its request/ACK command pairs and parser read-shapes documented in §§11–14.
+
+## 16. EventChannelRenewal ACK enum string-reference cross-check
+
+A further reference scan was performed for the seven ACK enum strings listed in §15. Each string has a single 64-bit pointer reference in the read-only data region. The referenced locations sit in adjacent pointer/length-style records (the neighboring 32-bit values match string-length-sized metadata), rather than in an executable code reference or a demonstrated receive-handler table.
+
+The same pass searched the Client's embedded CTRNetEventHandler method-name strings. It did not find explicitly named CTRNetEventHandler callbacks corresponding to the seven generic EventChannelRenewal ACK names:
+- USE_DAY_PERIOD_POINT_ACK (450)
+- GET_TEAM_LUCKYBAG_MATERIAL_ACK (748)
+- SCHEDULE_REWARD_RECEIVE_REWARD_ACK (927)
+- SCHEDULE_REWARD_GET_USER_INFO_ACK (1007)
+- GET_TEAM_LUCKYBAG_ACK (1237)
+- GET_USER_POINT_ACK (1277)
+- USE_EVENT_PERIOD_POINT_ACK (2036)
+
+### Evidence boundary
+
+- **CONFIRMED:** the seven enum-name strings are present and referenced by read-only string metadata.
+- **CONFIRMED:** the inspected embedded CTRNetEventHandler method-name inventory contains no directly matching callback names for these seven ACKs.
+- **NOT PROVEN:** that no receive handler exists. A handler may be registered through a generic callback, an unnamed function, a separate manager, or a dispatch structure that does not retain a matching method-name string.
+- **NOT PROVEN:** any ACK parser, payload shape, or server-side response contract for these seven values.
+
+This cross-check narrows the search target but does not close the receive-side investigation. The next valid evidence must come from an executable dispatch/registration path or a parser body reached from that path. Do not infer a handler from the enum string table, nearby numeric constants, or the absence of a descriptive method name.
+
+No production code, opcode mapping, SQL, runtime configuration, Release build, or live Client test was changed/performed.
