@@ -239,3 +239,31 @@ The previous binary follow-up used an incorrect `.rdata` VA conversion for the C
 - `CTRNetPlayManager::openEventChannel` is present as a Client function, but the inspected function body performs channel/UI state and object setup; this pass did not establish that it emits the EventChannelRenewal bootstrap request.
 - The Client opcode manifest contains EventChannel-related requests, but opcode presence alone does not identify which request fires first when the Event UI opens. No request/ACK body is promoted to a Server contract from opcode names alone.
 - The first-open request remains **unresolved**. Continue by tracing the Event UI entry callback into the relevant manager send path, then match the resulting packet ID to its exact receive parser and state mutation.
+
+## 10. EventChannelRenewal UI initialization — first confirmed outbound requests
+
+A follow-up call-chain trace from the Main UI resource loader reaches the EventChannelRenewal UI initialization routine at VA `0x1401f28e0`. After local UI/Main/Lobby/Category resource setup, this routine issues the following outbound requests through the Client packet builder/sender:
+
+| Order within this UI initialization path | Client opcode | Body | Condition / evidence |
+|---:|---|---|---|
+| 1 | `542` — `eServer_GET_AVATAR_ITEM_ONE_REQ` | One Int32, copied from UI object field `+0xe68` | Sent only when the EventChannel manager state byte at `manager+0x78` is nonzero and the loaded `RequestItem` value is positive. Main config parser reads `RequestItem` into UI field `+0xe68`; selected Research resource entry 3 sets `RequestItem=103528`. |
+| 2 | `1199` — `eServer_NEW_SEASON_PASS_USER_INFO_REQ` | Empty body | Sent by the same UI initialization routine after the conditional avatar-item request. Packet builder writes opcode `0x04af` and calls the Client send routine with no payload fields. |
+
+### Matching Client response names and callback evidence
+
+| Request | Client ACK / failure opcode | Client callback evidence | Current boundary |
+|---|---|---|---|
+| 542 `GET_AVATAR_ITEM_ONE_REQ` | 691 `eServer_GET_AVATAR_ITEM_ONE_ACK` (`Wire=b36`); 1839 `eServer_GET_AVATAR_ITEM_ONE_FAILED_ACK` | `onRecvGetAvatarItemInfo[%s][%d]` is referenced from a Client callback routine at VA `0x141602f8b` (function range `0x141602ec0–0x141603c6b`). | Callback/state handling is located. The full 36-byte ACK wire structure and field semantics are not yet fully decoded. |
+| 1199 `NEW_SEASON_PASS_USER_INFO_REQ` | 1330 `eServer_NEW_SEASON_PASS_USER_INFO_ACK` (`Wire=b4 b4`) | `CTRNetEventHandler::OnRecvNewSeasonPassUserInfoAck` and `OnRecvNewSeasonPassUserInfoAck` strings are referenced in Client code. Callback routine at VA `0x14163e470` receives a vector of 12-byte records, copies the records into EventChannel manager state at `manager+0xa8`, and notifies dependent Client/UI managers. | Callback-level record size/state mutation is observed; this does not by itself prove the complete network wire serialization or the meaning of each 12-byte record. |
+
+The Client also exposes `CTRNetEventHandler::OnRecvNewSeasonPassUserRewardAck` and a separate callback routine, but that reward callback is not part of the two initial requests established above and should be traced when the Season Pass reward action is implemented.
+
+### Interpretation and implementation consequence
+
+- The EventChannelRenewal UI does not rely only on local Category/Main/Lobby files: it requests the selected avatar item state and New Season Pass user information during UI initialization.
+- The first request is conditional. The second request is emitted unconditionally along this observed initialization path.
+- The selected `RequestItem=103528` is a Client resource setting; the Server must not hardcode it as a universal value. The request body is the value loaded from the selected Main resource entry.
+- The callback routines provide useful parser targets, but ACK body fields must still be traced to the receive dispatcher/serializer before implementing Server responses.
+- This is the first outbound request sequence confirmed inside the EventChannelRenewal UI initialization routine, not a claim that these are the first packets sent during the entire login/session lifecycle.
+
+No production Server code, opcode table, database, or runtime configuration was changed by this trace. Release build and live Client testing remain outstanding.
