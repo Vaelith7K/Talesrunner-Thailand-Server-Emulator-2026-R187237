@@ -122,7 +122,7 @@ Status labels:
 | 65 | Private Puzzle / PPBoard / Tales Marble / Dice Board | `PRIVATE_PUZZLE*`, PPBoard, `TALES_MARBLE`, Dice Board | Needs full trace |
 | 66 | Quiz / Memory / Flashcard / Telepathy / Typing mini-games | Room and Agent protocol families for QuizQuiz, Memory Game, Flashcard, Telepathy, TypeingRun | Needs full trace |
 | 67 | Event item exchange / event rewards / random boxes | `EVENT_ITEM`, exchange event, random box, lottery and reward flows | Needs full trace |
-| 68 | Event auction / gacha / seasonal content | auction event, capsule, seasonal GUI/resource directories | Needs full trace |\n| 70 | Talesbook / Fairy Tale Book | `TalesBook`, `TalesBookEdit`, `SetTalesBook`, Fairy Tale Book packet families and related UI/resources | Needs full trace; keep distinct from generic item on/off and MyRoom |
+| 68 | Event auction / gacha / seasonal content | auction event, capsule, seasonal GUI/resource directories | Needs full trace |\n| 69 | Talesbook / Fairy Tale Book | `TalesBook`, `TalesBookEdit`, `SetTalesBook`, Fairy Tale Book packet families and related UI/resources | Needs full trace; keep distinct from generic item on/off and MyRoom |
 
 ## G. Rooms, gameplay, and game modes
 
