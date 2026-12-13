@@ -447,3 +447,16 @@ The current Server serializer emits, per row, i32 Kind + i32 Group + u8 FreeLvl 
 - Mapping exists but request is not dispatched: Collection Helper Mission.
 - No R188607 broad-table request mapping / no direct receive route found: EventChannel schedule reward, EventChannel point/period operations, Team Lucky Bag, Season Pass reward claim, Season Channel upgrade.
 - No production Server source changes, no build, and no live Client test were performed. This section records static source/manifest/binary findings only.
+### Season Pass row data-flow gap found in Server implementation
+
+A second source-level issue was confirmed while reopening the full loader and serializer together:
+
+- `NewSeasonPassRow` declares `Point`, `UsePeriod`, and `AccEnable` in addition to `Kind`, `Group`, `FreeLvl`, `PlusLvl`, `StartMs`, and `EndMs`.
+- `LoadNewSeasonPassRows` populates `Point` from `UserNewSeasonPassPoint.fdPoint`, `UsePeriod` from `EssenNewSeasonPass.fdUsePeriod`, and `AccEnable` from `UserNewSeasonPassPoint.fdAccEnable`.
+- `NewSeasonPass_UserInfoAck` currently serializes only `Kind`, `Group`, `FreeLvl`, `PlusLvl`, `StartMs`, `EndMs`, and a literal zero for the trailing Int32 subCount. It does not serialize the loaded `Point`, `UsePeriod`, or `AccEnable` fields, and it emits no subentries.
+
+This proves those three DB values are currently discarded on this ACK path; it does not yet prove that all three belong in this particular packet. The Client callback's 24-byte in-memory vector stride still cannot be mapped to the 30-byte Server wire row without tracing the packet receive/parser path. Do not append the missing fields or alter the row layout based only on the C# struct definition.
+
+**Next parser task:** trace the R188607 receive-side decoder for raw ACK 1330 through the point where it builds the callback vector passed to `CTRNetEventHandler::OnRecvNewSeasonPassUserInfoAck` (VA `0x14163e470`). Establish each wire read, any skipped/derived values, and the destination 24-byte record offsets. Then compare that decoded representation against the three loaded-but-unsent DB fields.
+
+Static analysis only; no production source changes, build, or live Client test.
