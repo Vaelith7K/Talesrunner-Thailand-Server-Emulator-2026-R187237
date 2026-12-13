@@ -460,7 +460,7 @@ The previous §20 identified the nested ACK-21 parser and its call through the e
 - The outer-2168 nested parser's ACK-21 success branch at `0x1407bb8f4–0x1407bb93f` reads three consecutive 32-bit values after the zero status.
 - It calls the event-handler vtable slot `+0x32A8` with those values in the x64 argument registers: first value in `edx`, second in `r8d`, third in `r9d`.
 - The corresponding forwarding thunk at `0x14163c730` saves the first two values, obtains the callback target object through `0x1401bcca0`, and tail-jumps to `0x1401bec90`.
-- The concrete callback `0x1401bec90` uses the first argument as its local key/index (`ebx = edx`) and the second as the second logged argument (`r9d = r8d)); it does not consume the third incoming value.
+- The concrete callback `0x1401bec90` uses the first argument as its local key/index (`ebx = edx`) and the second as the second logged argument (`r9d = r8d`); it does not consume the third incoming value.
 - At callback entry, `0x1401becbf` passes the string at VA `0x141cddfe0` to the Client logging helper. That string is `OnRecvStockExchangeSystem_UserPointReceiveOK (%d)(%d)`, confirming the named callback identity.
 - The callback then clears a local pending/busy flag at object offset `+0xA5`, performs local UI/resource updates, and scans a local collection keyed by the first argument and removes the matching 0x18-byte entry by compacting the remaining entries. This establishes a local state/UI completion path, but not the database meaning or unit of the key/value.
 
