@@ -547,3 +547,15 @@ The success callback string `CTRCollectionHelperMissionManager::onRecvUserCollec
 ### Collection Helper receive-side parser status
 
 The raw ACK 312 appears in the R188607 opcode manifest, and Client code has a named success callback and failure callback, but this pass has not yet identified the raw-312 receive dispatch branch that decodes the ACK body and constructs the collection passed to the manager. The named callback and its linked-list storage are downstream evidence only. The response schema remains **unresolved**; no Server ACK serializer or DB query should be added on the basis of the callback alone.
+### Server-side guardrail — Collection Mission is not Collection Helper Mission
+
+The existing `CollectionMissionInfo_ACK` serializer belongs to the separate `COLLECTION_MISSION_GET_USER_MISSION` route (R188607 raw ACK 127 → logical 365). It writes a collection type, count, and three Int32 values per configured item. It must not be reused for Collection Helper Mission raw ACK 312 → logical 1976: the opcodes, UI managers, and Client receive paths are distinct, and no evidence shows that the two payload schemas are interchangeable.
+
+Likewise, `UnknownHandle.Handle_FF5602` is only the Server-side route for Daily Event Mission Status request raw 1123 → logical 205. Its paired ACK serializer `OnedayMission_EventStatusAck` still writes the echoed group plus 23 padding bytes. The Server source itself labels this as an unmeasured layout. Until the R188607 Client parser is decoded, this route must remain marked provisional and must not be used as evidence that the status payload is complete.
+
+### Implementation gate after this review
+
+- Do not wire Collection Helper request 1747 to `CollectionMissionInfo_ACK`; implement a separate handler only after raw 312 ACK schema and required DB/resource source are established.
+- Do not call Daily Event Mission Status complete because the request is routed; the ACK remains a 27-byte experimental body (4-byte group + 23-byte fill) with unknown field semantics.
+- Preserve the current Season Pass UserInfo serializer; its fixed header and fixed row members have a strong structural match to the Client's in-memory layout, with nonzero subCount/parser behavior as the remaining protocol validation.
+- No production source changes or build were made in this review.
