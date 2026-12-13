@@ -65,3 +65,15 @@ The surrounding Lobby/UI state routine also contains a call using `edx = 0x4e22`
 ## 5. Safety/implementation gate
 
 No production change is justified yet. Do not add guessed RX mappings, empty ACKs, hard-coded event rows, or DB writes until the outer wire ID, payload, ACK, and state effects are proven. Preserve the existing Thank Offering logical 2170 route and all legacy mappings.
+
+
+## 6. Follow-up correction — factory object is not yet proven to be a send
+
+A follow-up inspection of the object returned for the 20000 factory branch found that its vtable slot `+0x8` points to `0x14002f640`, whose implementation is only `xor al, al; ret` (returns false). Therefore the call at `0x1401f681b` is **not evidence of a successful send** and must not be described as a transmitted request. The factory call establishes an object/identifier construction path, but its network role is still unknown.
+
+Updated classification:
+- **CONFIRMED:** the EventChannelRenewal UI loader requests a factory object using identifier 20000 and a dynamic size argument.
+- **UNKNOWN:** whether this object is network-facing, a local event/UI data object, or an intermediate protocol wrapper; no successful transmission is proven by the observed virtual call.
+- **NOT PROVEN:** outbound wire opcode 20000, request body schema, first network request, or matching ACK.
+
+The next trace must follow the factory object's full type hierarchy and all relevant call paths, then locate an actual socket/queue submission before assigning any network meaning to identifier 20000.
