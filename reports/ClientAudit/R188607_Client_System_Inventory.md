@@ -187,4 +187,4 @@ The owner selected dependency-first prioritization: complete foundations that un
 7. Social / Community Foundation
 8. Room / Gameplay Foundation
 
-Auction is treated as a downstream Quick Win, not an isolated first task: the R188607 Lobby Event UI entry and Client-to-Server route must be audited and made usable before Auction operations are considered reachable. This is a planning priority, not proof that Lobby Event or Auction is implemented. No feature implementation is authorized by this inventory note.
+Auction is treated as a downstream Quick Win, not an isolated first task: the R188607 Lobby Event UI entry and Client-to-Server route must be audited and made usable before Auction operations are considered reachable. The owner authorized Lobby Core + Lobby Event work on 2026-12-13. The initial findings are in [R188607 Lobby Event Foundation Audit](../R188607/R188607_Lobby_Event_Foundation_Audit.md); the report distinguishes confirmed source gaps from packet-layout unknowns and does not claim runtime readiness.
