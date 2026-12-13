@@ -544,3 +544,46 @@ The current evidence does **not** establish that the separate 8-byte-selector ro
 - **UNKNOWN:** registration/reachability of the separate routine from any active receive path; relationship, if any, to the UserPointReceive UI operation.
 
 No Server code, opcode mapping, SQL, runtime configuration, Release build, or live Client test was changed/performed by this analysis.
+
+
+## 24. StockExchangeSystem outer-2168 receive parser — complete nested-command read-shape inventory
+
+The receive handler reached by the main Client packet dispatcher for outer opcode **2168** is **0x1407bb5b0**. It reads a 32-bit nested command, computes command minus 2, bounds-checks the result against 0–19, and dispatches through the relative jump table at **0x1407bb964**. This section records the parser's actual branches and read widths without assigning business names to undocumented values.
+
+### Nested command inventory
+
+| Nested command | Parser behavior after command | Callback / outcome | Evidence boundary |
+|---:|---|---|---|
+| 2 | Read 4-byte status | Nonzero → error slot +0x3258; zero → callback +0x3260 | Status-only response |
+| 3 | No branch body | Return | No payload parsed here |
+| 4 | No branch body | Return | No payload parsed here |
+| 5 | Helper 0x1407bb9c0: read 4-byte status; on zero read two 32-bit values, a 32-bit count, then count records of four 32-bit fields (16 bytes each) | Callback slot +0x3268 receives the two leading values and the record collection | Variable-length list response; field meanings unknown |
+| 6 | No branch body | Return | No payload parsed here |
+| 7 | Read 4-byte status; on zero read four 32-bit values | Callback slot +0x3270 | Four-value response; meanings unknown |
+| 8 | No branch body | Return | No payload parsed here |
+| 9 | Read 4-byte status; on zero read two 32-bit values | Callback slot +0x3278 | Two-value response; meanings unknown |
+| 10 | No branch body | Return | No payload parsed here |
+| 11 | Read 4-byte status; on zero read two 32-bit values | Callback slot +0x3280 | Two-value response; meanings unknown |
+| 12 | No branch body | Return | No payload parsed here |
+| 13 | Read 4-byte status; on zero read one 32-bit value | Callback slot +0x3288 | One-value response; meaning unknown |
+| 14 | No branch body | Return | No payload parsed here |
+| 15 | Helper 0x1407bbb80: read 4-byte status; on zero read a 32-bit count, then count records of five 32-bit fields (20 bytes each) | Callback slot +0x3290 receives the record collection | Variable-length 20-byte records; field meanings unknown |
+| 16 | No branch body | Return | No payload parsed here |
+| 17 | Helper 0x1407bbd60: read 4-byte status; on zero read a 32-bit count, then count records with field widths 4 + 4 + 8 + 4 + 4 bytes (24 bytes each) | Callback slot +0x3298 receives the record collection | Variable-length 24-byte records; field meanings unknown |
+| 18 | No branch body | Return | No payload parsed here |
+| 19 | Read 4-byte status; on zero read one 32-bit value | Callback slot +0x32A0 | One-value response; meaning unknown |
+| 20 | No branch body | Return | This is the confirmed outbound UserPointReceive command in §20, not a receive ACK branch |
+| 21 | Read 4-byte status; on zero read three 32-bit values | Callback slot +0x32A8 | Confirmed UserPointReceive response path; see §§20–22 for the forwarding thunk and UI callback |
+
+For commands with a status field, the parser routes nonzero status to the shared error callback slot +0x3258 with a command-specific error string. The table records parser-level read shapes and callback slots only; it does not assign undocumented command names or status meanings.
+
+### Request/response interpretation guardrails
+
+- **CONFIRMED:** outer 2168 is handled by the main receive dispatcher and reaches 0x1407bb5b0.
+- **CONFIRMED:** nested command 21 is the receive branch associated with the proven outbound UserPointReceive request at nested command 20.
+- **CONFIRMED:** the parser has additional response branches at nested commands 2, 5, 7, 9, 11, 13, 15, 17, and 19, with the read shapes above.
+- **NOT PROVEN:** that every no-body/even-numbered branch is necessarily an outbound request ID. The observed pattern must not be generalized into a complete request/ACK numbering rule without locating each outbound serializer.
+- **NOT PROVEN:** semantic field names, units, validation rules, or database effects for any of the other response branches.
+- Do not implement the remaining Stock Exchange subcommands from this table alone. Each feature still needs a concrete UI action → outbound serializer → network submission path and a confirmed receive callback/data effect.
+
+No Server code, opcode mapping, SQL, runtime configuration, Release build, or live Client test was changed/performed by this parser inventory.
