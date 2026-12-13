@@ -520,3 +520,16 @@ This gives a strong structural match for the existing Server serializer: its pac
 **Updated assessment:** The earlier apparent 30-byte-wire versus 48-byte-memory mismatch is explained by the Client's in-memory layout. The current Server row field order and the Client record's copied fixed-member offsets align. The Server currently writes `subCount=0`, which creates an empty nested list; this is structurally valid for a row with no subentries. Do not add `Point`, `UsePeriod`, or `AccEnable` to this ACK solely because they are loaded into the Server-side helper struct: they are not present among the Client record's observed fixed members, and no evidence in this pass says they belong in this message.
 
 The R188607 manifest's `Wire=b4 b4` also matches the sender's two leading Int32 header fields. Remaining validation is to trace the receive parser's exact read sequence and test a real Client response, especially if nonzero subCount rows are required. The current serializer should be preserved rather than rewritten based on the older comment's wire ID.
+### Collection Helper Mission list request body — Client sender confirmed
+
+The R188607 Client has a direct sender helper at VA `0x140703b30` that writes raw opcode `0x0267` (decimal 615) and sets the packet payload length to exactly two bytes, with no additional body fields. A caller around VA `0x1415eadf7–0x1415eadff` invokes this helper while entering the Collection Helper Mission UI path. Therefore the R188607 Collection Helper Mission list request is a zero-body request.
+
+Combined with the previous findings:
+
+- Client request: raw 615, zero body.
+- Server manifest: raw 615 → logical 1747.
+- Server dispatch: no matching logical 1747 receive-switch case was found.
+- Client response manifest: raw 312 → logical 1976 (`Wire=b4`), plus failed ACK raw 2051.
+- Client success path stores a vector with 40-byte in-memory elements in Collection Helper Mission manager state; this is not yet a wire row schema.
+
+This narrows the missing Server work: a request handler does not need to parse request fields, but its ACK must still be decoded from the Client's receive-side parser and the 40-byte in-memory row must be traced to the exact wire fields. Do not create a zero-count or placeholder response simply to make the UI stop waiting.
