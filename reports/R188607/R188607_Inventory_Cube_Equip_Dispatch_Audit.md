@@ -61,3 +61,10 @@ The in-room success path is also connected in source:
 4. RoomServer applies the active-item change, sends `ITEM_ONOFF_ACK` to the owner, and broadcasts the update to the room.
 
 This proves the successful in-room update route exists at source level. It does not establish how a failed DB-side equip attempt should be acknowledged inside a Room; the current Agent refusal path deliberately sends no success-shaped response, and no Client evidence was found authorizing a new room failure packet.
+
+
+## Updated ownership evidence for item 58018 (2026-12-10)
+
+The historical 2026-11-18 refusal logs predate the Owner's later row evidence and must not be generalized to the current database state. On 2026-12-10 the Owner supplied this `tblAvatarUser` row for user 1 / item 58018: `fdNum=4, fdUserNum=1, fdItemDescNum=58018, fdCharacter=0, fdExp=0, fdExpireDateTime=NULL, fdCount=1, fdUsing=1, fdGotDateTime=2026-11-23 01:33:40`.
+
+That row proves the item is present in `tblAvatarUser`; it does **not** prove `usp_item_On`'s ownership helper accepts it. The remaining check is the live definition and read chain: `usp_item_On` -> `usp_hasUserItem` -> `EssenAvatarItemCPKRef` / item-position mapping, plus the C# item-resolution call sites. No DB row, procedure, or ownership state is to be modified on this evidence alone. The stale source comment that attributed the current failure to a missing `tblAvatarUser` row has been corrected without changing runtime behavior.
