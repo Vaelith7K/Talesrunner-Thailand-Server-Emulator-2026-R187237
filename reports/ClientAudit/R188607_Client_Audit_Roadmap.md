@@ -82,51 +82,57 @@ The owner chooses which workstream to implement and when. The table expresses te
 - Do not mark runtime compatibility as verified without a real Client/server test.
 
 
-## Value-for-time assessment (initial, before full per-system audit)
+## Foundation Win → Quick Win priority (owner-approved direction, 2026-12-13)
 
-This ranking estimates **marginal value versus effort**, not absolute importance. It is based on the 91-domain Client inventory, the current project context, and known partial Server work. It is provisional: exact effort can change after each request/ACK/DB path is traced.
+The owner selected a dependency-first strategy: prioritize **Foundation Wins that unlock the largest number of Quick Wins**, then implement the Quick Wins that become reachable. This replaces the earlier standalone ROI ranking as the active planning order. It is a planning decision only; it does not authorize feature implementation.
 
-Scales:
-- Value: player-visible progress and number of dependent systems unlocked (1–5).
-- Effort: expected analysis + implementation + regression burden (1–5; 5 is highest).
-- ROI: qualitative value/effort judgement, not a measured delivery-time promise.
+### Priority order: foundations ranked by downstream unlock value
 
-| Rank | Group | Value | Effort | Initial ROI | Reason / recommendation |
-|---:|---|---:|---:|---|---|
-| 1 | B. Lobby & Character — focus on Avatar, inventory-backed equipment, MyRoom/Costume, StatSystem | 5 | 3–4 | Very high | Immediately visible in the lobby and shared by profile, room avatar, stats, equipment and progression. Also aligns with known MyRoom/Costume regression work. Keep the scope bounded to a complete character-state vertical slice rather than every cosmetic subfeature. |
-| 2 | C. Inventory & Economy — inventory ownership, item detail, equip/use lifecycle; then minimal Shop/Storage | 5 | 3–4 | Very high | Inventory is a dependency for Avatar, MyRoom, Shop, rewards, crafting and room item state. Fixing authoritative item ownership/state unlocks many later features. Split complex auction/trading/gacha/enchant systems into later tasks. |
-| 3 | G. Room & Gameplay — common room lifecycle, user/avatar sync, ready/loading/start, one standard playable mode, result/reward return | 5 | 5 | High strategic value; slower | This creates the first convincing end-to-end playable loop. High effort because Room inner protocol, mode state, result and rewards must all agree. Do the shared room foundation and one mode before implementing many modes. |
-| 4 | E. Missions & Progression — start with attendance, simple daily missions, collection claim and reward delivery | 4 | 2–3 | Very high quick-win potential | Often narrower than game modes and reuses account/inventory/reward infrastructure. Can provide several visible features with moderate effort once item/reward persistence is reliable. Avoid starting the entire mission framework at once. |
-| 5 | A. Platform & Connection — audit/fix only missing foundation gaps | 5 | 2–3 if mostly present; 5 if broken | High prerequisite value, lower marginal value if already stable | Login, session, channel and dispatch are prerequisites for everything. The project already reaches lobby, so do not rewrite working startup/login; verify reconnect, timeout, namespace and profile correctness, then close gaps only. |
-| 6 | D. Social & Community — friends/chat first, then Guild/Families/Party/GuildMatch | 4 | 4–5 | Medium | Valuable to players, but separate Community transport and independent state/DB contracts increase cost. GuildMatch is a substantial feature and should be treated as its own bounded project, not as a prerequisite for basic playability. |
-| 7 | F. Events & Mini-games — event framework and one simple event before special boards/gacha | 3 | 4–5 | Low–medium | Many one-off protocols, reward rules and time windows; low reuse unless the shared event framework is understood. Talesbook is a separate version-specific feature and should not be conflated with item on/off or MyRoom. |
-| 8 | H. Client Content & Support — classify Server-backed versus client-only | 2 | 2–5 | Low for Server feature progress | Rendering, input, audio and local GUI resources are not automatically Server implementation tasks. Only work on these when a concrete Server-facing dependency or compatibility blocker is proven. |
+| Rank | Foundation workstream | Main foundation delivered | Quick Wins / systems unlocked |
+|---:|---|---|---|
+| 1 | **Lobby Core + Lobby Event** | Reliable Lobby navigation, Event UI entry/routing, Event list/detail data path, and Client-to-Server request/response flow for Event pages | Auction entry from Lobby Event, Event Board, Event Reward entry points, and other features whose R188607 UI is reached through Lobby/Event |
+| 2 | **Account / Player Data** | Stable account identity, session-bound player state, player-data loading, authorization and shared DB access contracts | Attendance, Missions, Collections, Event participation, and account-scoped Auction state |
+| 3 | **Inventory + Item Lifecycle** | Authoritative item ownership, item identity/state, validation, add/remove/move/expire, and reward delivery | Auction listing/settlement, Shop, Storage, Event/Mission/Collection rewards, and item exchange flows |
+| 4 | **Currency + Economy Transactions** | Authoritative balance changes, debit/credit, transaction boundaries, duplicate-request protection, and Inventory coordination | Auction bid/buyout/refund, Shop purchases, Event exchange, and paid item operations |
+| 5 | **Event / Reward Framework** | Event availability/schedule, participation state, claim validation/history, and reward delivery into Inventory/Currency | Attendance events, daily/limited-time events, Event Missions, Collection campaigns, and reusable reward claims |
+| 6 | **Character / Avatar / Stat Foundation** | Character state, equipment, Costume, stat calculation, avatar synchronization, and MyRoom integration | Profile/Avatar display, Costume, character collection and other character-state features |
+| 7 | **Social / Community Foundation** | Community transport and player relationship state for friends, guild, invitations and membership | Friend features, Guild information/events, party and guild-dependent event features |
+| 8 | **Room / Gameplay Foundation** | Common room lifecycle, player/avatar sync, mode lifecycle, results and reward return | Room features, match modes, gameplay missions and post-match rewards |
 
-### Recommended development strategy
+The ranking is based on how many downstream features each foundation can unlock, reuse across systems, and whether the R188607 Client has an actual entry path. It is a strategic ordering, not a measured time estimate. Work within a foundation must still be split into auditable, testable increments.
 
-**Build one end-to-end playable vertical slice first:**
+### Auction as the dependency example
 
-1. Verify existing login/session/lobby foundations; fix only demonstrated gaps.
-2. Complete account/player base data and inventory ownership.
-3. Complete Avatar/equipment/Costume/MyRoom/Stat state round-trip.
-4. Complete shared Room lifecycle and avatar/item synchronization.
-5. Make one standard game mode playable through start → finish → result → reward.
-6. Add attendance/simple missions/collections using the already-working reward and inventory foundation.
-7. Expand to Shop/Storage and then broader economy, social/community, additional modes and events.
+Auction is a Quick Win candidate only after its actual R188607 Client entry path and Server contracts are confirmed. The owner specifically identified that the new Client exposes Auction through the **Lobby Event UI**. Therefore the sequence is:
 
-This sequence is not an instruction to implement now. It is the path with the strongest compounding return: each completed layer becomes reusable by the next one.
+1. Make Lobby Core navigation and Lobby Event UI entry work.
+2. Trace and implement the Event-to-Auction Client request/response route.
+3. Ensure Account / Player Data and authorization are available.
+4. Ensure Inventory ownership and item lifecycle support listing and settlement.
+5. Ensure Currency / Economy transactions support bid, buyout, debit, credit and refund safely.
+6. Implement and validate Auction operations: schedule/listing, bid, buyout, history and item/currency settlement, according to the actual Client protocol.
 
-### Quick wins versus strategic investments
+Do not implement Auction as an isolated backend feature while the Client cannot reach it through its Lobby Event UI. Do not assume that an opcode name alone proves the UI entry flow or packet body.
 
-- **Best likely quick wins:** bounded Attendance, simple daily mission, collection claim, profile/stat display fixes, and isolated inventory/Avatar corrections — but only after confirming the relevant Server route and DB procedure already exist.
-- **Best strategic investments:** inventory/item lifecycle and shared Room lifecycle. They cost more but unlock many systems.
-- **High-risk time sinks:** implementing many game modes independently before common Room sync is stable; implementing all social features before Community protocol is mapped; building event-specific one-offs without a shared event/reward model.
-- **Do not count as progress:** adding opcode names, GUI placeholders, or success ACKs without correct state changes, persistence, Client receive handling and runtime validation.
+### Execution policy
+
+- Complete a foundation only to the level needed to unlock its dependent Quick Wins; avoid broad rewrites of already-working paths.
+- After each foundation, select the highest-value reachable Quick Win and complete its Client UI → serializer → transport → Server dispatch/handler → persistence/state → ACK/Client state path.
+- Reuse shared services and transaction boundaries rather than creating feature-specific copies.
+- Verify actual R188607 Client entry points and namespace (Agent, Room, Community, Relay or UDP) before changing Server code.
+- Preserve the separation between Lobby Event, generic item on/off, Talesbook and MyRoom. Items 58018/58019 and Talesbook backgrounds are not MyRoom evidence.
+- Mark a feature complete only after Release build, relevant DB verification and real Client/runtime acceptance are performed and recorded. Static inspection alone is not runtime proof.
+
+### First execution target and current authorization boundary
+
+**First Foundation Win: Lobby Core + Lobby Event.**
+
+The owner has approved this priority order. This records the selected planning direction, but does not by itself authorize code changes. Before implementation, audit the R188607 Lobby Event UI entry, relevant Client serializers/receivers, Agent dispatch, current Server handlers, data contracts and DB dependencies. The owner may then explicitly authorize implementation of this first foundation.
 
 ### Confidence and limits
 
-- Confidence in dependency relationships: medium to high for the broad layers (account → inventory/avatar → room → mode/results/rewards).
-- Confidence in exact effort/ROI: medium-low until the per-system Client serializer, receive dispatcher, Server handler, SQL contract and regression surface are audited.
-- The project already reaches lobby, so the Platform group should be treated as a gap-audit, not automatically a full rewrite.
-- Existing bounded audits of MyRoom/StatSystem/GuildMatch and Shop/Inventory/Avatar routes are partial; they do not yet establish complete feature readiness.
-- No system is authorized to start based on this ranking. The owner chooses the first implementation target after reviewing the analysis.
+- Confidence in the broad dependency ordering: medium; it is a planning model and must be refined by exact Client entry paths and Server/DB audits.
+- Confidence in exact effort and calendar time: not estimated. No measured implementation durations are available.
+- The project already reaches Lobby, so Platform/login work remains a gap-audit unless a concrete blocker is found.
+- Existing partial audits do not establish complete Lobby Event or Auction readiness.
+- No Release build, live Client test, or production feature implementation is claimed by this planning update.
