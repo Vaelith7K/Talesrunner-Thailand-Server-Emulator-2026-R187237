@@ -422,7 +422,7 @@ The main `CNetClientManager::dispatchPacket` table routes raw outer opcode **216
 The command **21** branch at `0x1407bb8c2`:
 - reads a 4-byte status/result;
 - if nonzero, calls the error callback slot `+0x3258` with the associated error text;
-- if zero, reads three additional 4-byte values and calls callback slot `+0x32a8` with those three values.
+- if zero, reads three additional 4-byte values and invokes callback slot `+0x32a8` with the three values in the x64 argument registers. As detailed in §21, the forwarding thunk passes only the first two values to the named success callback; the third is not forwarded.
 
 Thus the observed request/response pairing is:
 
@@ -431,7 +431,7 @@ Thus the observed request/response pairing is:
 | Request | 2168 (`0x878`) | 20 | two 32-bit arguments |
 | ACK | 2168 (`0x878`) | 21 | 4-byte status; on status 0, three additional 32-bit values |
 
-A named receive-side log string, `OnRecvStockExchangeSystem_UserPointReceiveOK (%d)(%d)`, is also present and referenced from the Exchange receive/UI callback area at `0x1401becbf`. The exact binding between that named callback and parser vtable slot `+0x32a8` still needs to be followed before assigning semantic names to the three returned integers.
+A named receive-side log string, `OnRecvStockExchangeSystem_UserPointReceiveOK (%d)(%d)`, is referenced at `0x1401becbf`. Section §21 confirms the binding from parser vtable slot `+0x32a8` through thunk `0x14163c730` to callback `0x1401bec90`. The callback consumes only the first two values; the third is discarded by the thunk. Semantic names for the consumed values remain unknown.
 
 ### Separation from generic EventChannel UserPoint
 
@@ -445,7 +445,7 @@ Those two manifest values still route/behave as documented in §§18–19: raw A
 
 - **CONFIRMED:** named request call path, outer 2168, nested request 20, two 32-bit arguments, and submission through `0x1406e8f90`.
 - **CONFIRMED:** outer 2168 receive dispatch, nested ACK 21, and parser read-shape/conditional callback routing.
-- **NOT YET PROVEN:** semantic names/units for the request arguments and three successful ACK values; exact binding of the success callback slot to the named `OnRecvStockExchangeSystem_UserPointReceiveOK` routine; database persistence and UI state effects.
+- **NOT YET PROVEN:** semantic names/units for the request arguments and the two ACK values consumed by the named callback; database persistence and the exact business meaning of the local UI/collection update.
 - This protocol is a stronger candidate for the Exchange UserPoint feature than the generic 1811/1277 pair, but the precise UI-to-Server feature relationship and state effects must still be validated before implementing business logic.
 
 No Server code, opcode mapping, SQL, runtime configuration, Release build, or live Client test was changed/performed by this static trace.
