@@ -368,3 +368,32 @@ These positive controls establish that the table is not simply an uninitialized 
 - Next, inspect the EventChannelRenewal UI's outbound actions and compare them with the actual Client request serializers and dispatch entries. If these features issue requests but their nominal ACKs have no receive handlers, determine whether the Client expects a different/legacy response opcode, a generic notification, or whether the feature is intentionally incomplete/dormant in this build.
 
 No production code, opcode mapping, SQL, runtime configuration, Release build, or live Client test was changed/performed.
+
+## 19. Outbound EventChannelRenewal request-builder cross-check
+
+The R188607 opcode manifest contains seven EventChannelRenewal request labels: 726 (Use Event Period Point), 799 (Schedule Reward Get User Info), 1070 (Use Day Period Point), 1227 (Get Team Luckybag), 1579 (Schedule Reward Receive Reward), 1797 (Get Team Luckybag Material), and 1811 (Get User Point).
+
+A full `.text` disassembly was searched for direct immediate-operand uses of these seven values, with the known TR Auction request builders and their common network submission path as a control. This did **not** identify a request method that serializes one of these EventChannelRenewal request opcodes and submits it to the network layer. The inspected literal occurrences resolve to local UI/resource/hash-key or unrelated state/control operations; none of the inspected sites establishes packet framing, a packet writer, or a call into the common network submission routine.
+
+The opcode-name strings themselves are present in the Client's read-only protocol-name data, but that is a protocol manifest/name inventory, not proof that a corresponding outbound request implementation is wired into the EventChannelRenewal UI. In particular, the presence of a `..._REQ` enum label must not be treated as proof that a click handler emits that packet.
+
+### Current feature-level evidence matrix
+
+| Feature/protocol | Outbound request evidence | Main receive-dispatch evidence | Current conclusion |
+|---|---|---|---|
+| TR Auction nested protocol (2170) | Named builders serialize and submit | Dedicated parser and ACK subcommands | Implemented Client protocol path confirmed |
+| EventChannelRenewal generic ACKs (450, 748, 927, 1007, 1237, 1277, 2036) | Not established | All seven route to `dispatchPacket` Unknown fallback | No dedicated main-dispatch receive implementation found |
+| EventChannelRenewal request labels (726, 799, 1070, 1227, 1579, 1797, 1811) | No serializer/send path established by the immediate-operand pass | These are request IDs, so the receive table is not their dispatch mechanism | Treat as manifest candidates only until a real UI-to-send path is proven |
+
+### Important limits
+
+- **CONFIRMED:** the seven request names/values exist in the supplied R188607 opcode manifest.
+- **CONFIRMED:** the inspected main receive dispatcher does not route the seven ACK IDs to dedicated parser bodies.
+- **NOT PROVEN:** that the Client can never emit any of the seven request packets. A request may be generated indirectly through a data-driven serializer, a generic wrapper, or a different channel path where the opcode is not present as a direct immediate.
+- **NOT PROVEN:** that the corresponding EventChannelRenewal features are wholly dormant. UI controls/resources and generic systems may still operate through other protocol families.
+
+### Implementation gate
+
+Do not implement these seven request/ACK pairs as live Server features based only on the enum manifest. First capture or statically prove at least one concrete UI action → request serialization → network submission path, and determine the response family the Client actually consumes. For now, keep the proven TR Auction subprotocol separate and do not add guessed EventChannelRenewal mappings or empty ACK handlers.
+
+No production code, opcode mapping, SQL, runtime configuration, Release build, or live Client test was changed/performed.
