@@ -460,3 +460,31 @@ This proves those three DB values are currently discarded on this ACK path; it d
 **Next parser task:** trace the R188607 receive-side decoder for raw ACK 1330 through the point where it builds the callback vector passed to `CTRNetEventHandler::OnRecvNewSeasonPassUserInfoAck` (VA `0x14163e470`). Establish each wire read, any skipped/derived values, and the destination 24-byte record offsets. Then compare that decoded representation against the three loaded-but-unsent DB fields.
 
 Static analysis only; no production source changes, build, or live Client test.
+## 14. Additional R188607 Client callback structure findings
+
+This pass continued static disassembly of the R188607 executable. These findings describe Client in-memory callback structures; they are not wire schemas unless explicitly stated.
+
+### Season Pass UserInfo callback
+
+- Callback: `CTRNetEventHandler::OnRecvNewSeasonPassUserInfoAck`, VA `0x14163e470`.
+- The callback calculates the input vector element count using `(end - begin) / 24`, so the callback's vector element stride is exactly 24 bytes.
+- It clears/replaces EventChannel manager storage beginning at `manager+0xa8` using the received vector.
+- The callback does not read packet bytes or decode individual fields. It is downstream of the packet decoder.
+- Therefore the 24-byte stride is confirmed only for the callback's in-memory record. It does not establish that the ACK wire row is 24 bytes or tell us which wire fields were discarded/derived.
+
+The Server's current per-row output remains 30 bytes (i32 + i32 + u8 + u8 + i64 + i64 + i32). Whether the final i32 subCount is parsed and omitted from the 24-byte callback record, or whether another conversion occurs, remains unresolved. No serializer change is justified yet.
+
+### Collection Helper Mission list callback
+
+- Client manager callback path: `CTRNetEventHandler::onRecvUserCollectionHelperMissionListFailed` wrapper is located around VA `0x1415ecb20`; the success path wrapper reaches `CTRCollectionHelperMissionManager` list storage at VA `0x1400f3600`.
+- The success manager method copies the received vector into manager storage at `this+0x28` via helper `0x1400e8bc0`.
+- The vector copy/destruction helper uses an element size of `0x28` (40 bytes) when managing the old list allocation. This establishes a 40-byte in-memory element stride for the Collection Helper Mission list callback path.
+- The callback/manager code shown here stores the list but does not decode packet bytes or expose individual field offsets. Thus 40 bytes is not a confirmed wire row size and is not enough to author a response serializer.
+
+### Implications for Collection Helper implementation
+
+The earlier routing audit found raw request 615 → logical 1747 in the R188607 manifest, but no matching receive-switch case in Server `ClientConnection.cs`. The ACK manifest entry raw 312 → logical 1976 has `Wire=b4`, but that manifest annotation alone does not define the list payload. Client callback evidence now gives a 40-byte in-memory row target to trace, but the request body and wire-to-memory conversion still need to be found in the Client's UI request method and receive parser before a Server handler is added.
+
+### Static-analysis boundary
+
+These findings are from the supplied R188607 executable disassembly and Server source. No packet capture for these exact requests was supplied in this pass; no live Client test, build, or production source modification was performed.
