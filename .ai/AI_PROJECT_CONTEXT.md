@@ -300,3 +300,5 @@ A source file containing R188607 comments or a README naming R188607 is not suff
 - R188607 mappings: Cube info 525->610, open 1295->1470, accept 265->890, storage list request 962->988 / ACK wire 732->logical 993, equip/unequip 51->1956 / ACK wire 1381->logical 1408. Do not import R187237 storage-list wire 2040 into R188607.
 - CubeHandle already refuses stacked Store before usp_itemcube_accept; MyRoomHandle already routes confirmed equip state to Lobby ACK or Room update and does not fabricate success on DB refusal. Missing ownership data / unequip persistence remain unresolved.
 - Detailed source audit: reports/R188607/R188607_Inventory_Cube_Equip_Dispatch_Audit.md. Acceptance assertions added; no local full runner, Release build or live Client test yet.
+
+- In-room Equip/Unequip success chain also exists: Agent wrapper -> R188607 Room wire 1364/logical 1878 -> RoomServer MyRoomHandle -> owner ACK + room broadcast. Refusal ACK behavior inside Room remains unproven; do not invent one.
