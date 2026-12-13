@@ -210,4 +210,30 @@ ok(onOffBody.includes('if (flag)') &&
    onOffBody.includes('return flag;'),
    'Equip/Unequip only publishes the confirmed DB state (lobby ACK or room update); refusal does not fabricate success');
 
+
+const roomTranslatorR188607 = read('RoomServer/RoomServer.Structuring.Opcode/R188607RoomOpcodeTranslator.cs');
+const roomDispatchEquip = read('RoomServer/RoomServer/AgentServer.cs');
+const roomItemHandle = read('RoomServer/RoomServer.Packet/MyRoomHandle.cs');
+const agentRoomEnvelope = read('AgentServer/AgentServer.Packet.RoomServer/eRoom_UPDATE_ITEM_ONOFF_INFO.cs');
+const roomEquipBroadcast = read('RoomServer/RoomServer.Packet.Send/eRoom_UPDATE_ITEM_ONOFF_INFO.cs');
+ok(roomTranslatorR188607.includes('{ 1364, 1878 }, // eRoom_UPDATE_ITEM_ONOFF_INFO') &&
+   roomTranslatorR188607.includes('{ 1878, 1364 }, // eRoom_UPDATE_ITEM_ONOFF_INFO'),
+   'R188607 Room inner ItemOnOff RX/TX mapping 1364 <-> 1878');
+ok(roomDispatchEquip.includes('case RoomOpcodes.eRoom_UPDATE_ITEM_ONOFF_INFO:') &&
+   roomDispatchEquip.includes('MyRoomHandle.Handle_ItemOnOff(reader, last)'),
+   'RoomServer dispatches translated ItemOnOff inner message');
+ok(agentRoomEnvelope.includes('RoomOpcodes.eRoom_UPDATE_ITEM_ONOFF_INFO') &&
+   agentRoomEnvelope.includes('ns.Write(User.Session)') &&
+   agentRoomEnvelope.includes('ns.Write(User.CurrentRoomId)') &&
+   agentRoomEnvelope.includes('ns.Write(last)'),
+   'Agent wraps the room update with session, room and complete item records');
+ok(roomItemHandle.includes('public static void Handle_ItemOnOff(PacketReader reader, byte last)') &&
+   roomItemHandle.includes('value.SendAsync(new ITEM_ONOFF_ACK(num, num2, num3, flag, last))') &&
+   roomItemHandle.includes('room.BroadcastToAll(new eRoom_UPDATE_ITEM_ONOFF_INFO(value, num, num2, num3, flag, netItemInfo, netItemInfo2, last))'),
+   'RoomServer updates in-room avatar equipment, ACKs the owner and broadcasts the change');
+ok(roomEquipBroadcast.includes('WriteRoomOpcode((ushort)RoomOpcodes.eRoom_UPDATE_ITEM_ONOFF_INFO)') &&
+   roomEquipBroadcast.includes('ns.Write(itemnum)') &&
+   roomEquipBroadcast.includes('ns.Write(bOnOff)'),
+   'RoomServer emits the translated in-room equipment update');
+
 console.log('R188607 profile static acceptance: PASS');
