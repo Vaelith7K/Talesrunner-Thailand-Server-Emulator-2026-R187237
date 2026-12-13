@@ -2346,7 +2346,10 @@ namespace AgentServer.Packet
 			// from 14.8-B - re-armed the client's equip retransmit: 23,481 C->S 118 requests against 23,481
 			// isOn=0 answers over four boots with no end, versus 7 requests and 0 answers that stopped in 111 ms.
 			// Echoing isOn = bOnOff would end it too, by telling the client an item the database refused is
-			// equipped, so the terminating fix here is the missing tblAvatarUser row: DW-028 and its proposal.
+			// equipped. The earlier 2026-11 refusal was attributed to a missing ownership row, but the Owner
+			// later supplied tblAvatarUser row fdNum=4 (user=1, item=58018, count=1, using=1, got=2026-11-23).
+			// Do not treat the historical diagnosis as the current cause: trace usp_item_On -> usp_hasUserItem
+			// and the item's CPK mapping against the live definitions before proposing any DB or code change.
 			return flag;
 		}
 
