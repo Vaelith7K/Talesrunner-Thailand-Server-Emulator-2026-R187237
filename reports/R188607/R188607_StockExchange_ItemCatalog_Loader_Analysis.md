@@ -52,10 +52,11 @@ A second pass through the loader's disassembly tightens the parser evidence:
 
 - At `0x1401c0b18`, the routine initializes a parser with the literal regular-expression pattern `(.+?),(.+?)` (R188607 VA `0x141cd18f8`). The pattern has two comma-separated capture groups, matching the two columns in the uploaded file.
 - The same routine reads successive lines through `0x141a097d0` and tests for the `//` marker before sending a line through the row-processing path. The actual file begins with `//fdItemNum,fdItemName`, consistent with this comment-line handling.
-- A separate helper pair, `0x1401c1200` / `0x1401c1560`, operates on 20-byte records and compares their first 32-bit field while sorting/inserting. However, the current static call graph does **not** establish that this helper pair is used by the catalog loader, so its record layout is not attributed to the catalog.
-- The catalog loader's exact in-memory representation of the second CSV field is still unresolved. Do not infer pointer/length/flag fields from unrelated fixed-stride helpers.
+- Correction from the follow-up full-function disassembly: the 20-byte-record helpers are **directly called by this loader routine**, not unrelated helpers. In the loader's local processing path, `0x1401c1200` invokes `0x1401c1560` and the surrounding insertion/sort code advances records by `0x14` bytes. Comparisons use the first 32-bit field at record offset `+0` as the sort key. This establishes a 20-byte internal record stride and a 32-bit ordering key in the loader's own work.
+- The remaining 16 bytes of each 20-byte record are copied as opaque data; their semantics are not established by this disassembly. The separate `0xF0`-byte temporary item-record construction path is also present, but its fields are not fully decoded here.
+- Therefore, the loader is more than a simple text-file read: it parses the two-column rows and performs per-row record construction plus an internal ordered-record operation. The exact mapping between the CSV's two captures and every field of those internal structures remains to be proven.
 
-This is stronger than merely finding the resource path: the executable contains a two-capture comma parser, and the uploaded file independently confirms the exact two-column content. The exact catalog object layout and the market eligibility/pricing rules remain unresolved.
+This establishes the parser grammar and internal processing shape, but still does not establish market eligibility, pricing, fees, expiry rules, or Server-side transaction semantics.
 
 ## Actual catalog file received and parsed
 
