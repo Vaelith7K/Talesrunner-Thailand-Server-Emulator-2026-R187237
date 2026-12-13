@@ -638,3 +638,62 @@ The even/odd pattern is now supported for the listed commands 4–20 by concrete
 - Do not implement database behavior or Server response payloads from the request names alone. Continue with parser callback-slot → concrete UI callback → local data model, then validate the server-side data source.
 
 No Server code, opcode mapping, SQL, runtime configuration, Release build, or live Client test was changed/performed by this static analysis.
+
+
+## 26. Stock Exchange receive callback slots — concrete CTRNetEventHandler vtable mapping
+
+The outer-2168 parser's indirect callback slots were resolved against the Client's MSVC RTTI/vtable for `CTRNetEventHandler`. This identifies the concrete forwarding thunk and destination UI callback for each parsed response branch.
+
+### RTTI and vtable evidence
+
+- Type descriptor string: `.?AVCTRNetEventHandler@@` at file offset `0x296e710`.
+- Type descriptor object begins at file offset `0x296e700`, VA `0x14296f300`.
+- A valid x64 Complete Object Locator referencing that type descriptor is at file offset `0x2688b28`.
+- The associated vtable begins at VA `0x141f51f08` (file offset `0x1f51308`).
+- The parser obtains the callback object from `[rsi+0x6618]` and invokes the vtable offsets listed below. The corresponding vtable entries resolve to the forwarding thunks shown.
+
+### Parser slot → thunk → concrete callback
+
+| Receive inner command | Vtable slot | Forwarding thunk | Destination / identified behavior |
+|---:|---:|---:|---|
+| 2 | `+0x3260` | `0x14163c320` | Calls `0x1401bd160`, which is the named `request_StockExchangeSystem_UserSellLIst` sender (outer 2168 / inner 14). This branch therefore triggers a follow-up UserSellList request after the status-only response. |
+| 5 | `+0x3268` | `0x14163c340` | Forwards to `0x1401bd870`; its log string identifies `OnRecvStockExchangeSystem_List`. |
+| 7 | `+0x3270` | `0x14163c380` | Forwards to `0x1401bdd20`; its log string identifies `OnRecvStockExchangeSystem_ContentInfo`. |
+| 9 | `+0x3278` | `0x14163c3a0` | Forwards to `0x1401bdef0`; its log string identifies `OnRecvStockExchangeSystem_UserBuyOK`. |
+| 11 | `+0x3280` | `0x14163c3d0` | Forwards to `0x1401be4f0`; its log string identifies `OnRecvStockExchangeSystem_UserSellOK`. |
+| 13 | `+0x3288` | `0x14163c400` | Implements the named `OnRecvStockExchangeSystem_UserSellCount` callback directly. |
+| 15 | `+0x3290` | `0x14163c4c0` | Implements the named `OnRecvStockExchangeSystem_UserFinishList` callback and processes the 20-byte-record collection. |
+| 17 | `+0x3298` | `0x14163c600` | Implements the named `OnRecvStockExchangeSystem_UserSellList` callback and processes the 24-byte-record collection. |
+| 19 | `+0x32A0` | `0x14163c710` | Forwards to `0x1401be840`; its log string identifies `OnRecvStockExchangeSystem_UserSellCancelOK`. |
+| 21 | `+0x32A8` | `0x14163c730` | Forwards to `0x1401bec90`; its log string identifies `OnRecvStockExchangeSystem_UserPointReceiveOK` (also traced in §§20–22). |
+
+The shared error slot `+0x3258` resolves to thunk `0x14163c2f0`, which forwards to `0x1401bd470`, the common Stock Exchange error-handling path.
+
+### Corrected request/ACK pairings
+
+This concrete callback-name mapping supersedes the provisional UserSellList/UserFinishList pairings in §25:
+
+| Outbound request | Request inner | Receive inner | Concrete receive callback |
+|---|---:|---:|---|
+| Search | 3 | 2 | Status-only callback then sends UserSellList request (inner 14) |
+| ListInfo / ListInfoRefresh | 4 | 5 | `OnRecvStockExchangeSystem_List` |
+| DetailInfo | 6 | 7 | `OnRecvStockExchangeSystem_ContentInfo` |
+| UserBuyItem | 8 | 9 | `OnRecvStockExchangeSystem_UserBuyOK` |
+| UserSellItem | 10 | 11 | `OnRecvStockExchangeSystem_UserSellOK` |
+| UserSellCount | 12 | 13 | `OnRecvStockExchangeSystem_UserSellCount` |
+| UserSellList | 14 | **17** | `OnRecvStockExchangeSystem_UserSellList` |
+| UserFinishList | 16 | **15** | `OnRecvStockExchangeSystem_UserFinishList` |
+| UserSellCancel | 18 | 19 | `OnRecvStockExchangeSystem_UserSellCancelOK` |
+| UserPointReceive | 20 | 21 | `OnRecvStockExchangeSystem_UserPointReceiveOK` |
+
+The Search → inner-2 association is supported by the inner-2 success callback thunk directly invoking the UserSellList request sender. This is a concrete follow-up action in the receive path; the semantic meaning of the Search result and its UI query state still requires a data-model trace.
+
+### Evidence boundary
+
+- **CONFIRMED:** RTTI owner, vtable, exact callback slot addresses, forwarding thunk targets, and named UI callback destinations where present.
+- **CONFIRMED:** UserSellList is receive inner 17; UserFinishList is receive inner 15. The earlier provisional assignment in §25 is superseded.
+- **CONFIRMED:** inner 2's success callback initiates the UserSellList request (inner 14).
+- **NOT YET CONFIRMED:** business meanings of callback fields, the record schemas' semantic field names, and all UI collection/data-model persistence effects.
+- No undocumented request or ACK ID should be added from naming alone. The command pairings above are based on the concrete serializer and callback paths.
+
+No Server code, opcode mapping, SQL, runtime configuration, Release build, or live Client test was changed/performed by this analysis.
