@@ -518,3 +518,16 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Auction is the concrete dependency example: the new R188607 Client exposes its entry through Lobby Event UI, so Lobby navigation/Event entry and the actual Client-to-Server route must be established before Auction listing/bid/buyout work.
 - Updated the Client Audit Roadmap with the foundation order, Auction dependency path, execution policy and authorization boundary. Inventory now points to the same priority order.
 - This is a planning/documentation update only. No production code, opcode mapping, SQL, runtime setting, Release build or live Client test was changed/performed. Owner approval of the order is not blanket authorization to implement all systems; first execution target is Lobby Core + Lobby Event and requires explicit implementation authorization.
+
+
+## 2026-12-13 — Lobby Core + Lobby Event foundation execution started
+
+- Owner explicitly authorized work on the first Foundation Win: Lobby Core + Lobby Event.
+- Located and re-verified the exact R188607 executable in the Library; SHA-256 matches the project inventory: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Binary evidence confirms `EventChannelRenewalUI`, its `script/EventChannelRenewal/Main/EventChannelRenewalUI.data` resource, the direct Auction System UI `gui/lobby/Auction/AuctionMain.gui`, `Auction_System::AuctionMain`, and `Auction_System::CTRAuctionSystemManager`.
+- Kept direct Auction System separate from the TR Auction/EventChannelRenewal nested protocol and Nickname Auction.
+- Server audit confirms the R188607 name-matched RX table currently has no `eServer_EVENT_CHANNEL_*` or direct `eServer_AUCTION_*` entries and ClientConnection has no dedicated dispatch for these families.
+- Confirmed a raw 2170 collision: Client names raw 2170 `eServer_TR_Auction_PROTOCOL`; no R188607 RX pair intercepts it; OpcodeRxResolver returns unknown raw values unchanged; ClientConnection then interprets logical 2170 as `eServer_THANK_OFFERING_PROTOCOL`. The Client disassembly spot-check of `CNetClientManager::request_AuctionRegist` at VA `0x140170d20` shows outer 2170 and nested subcommand 10; attendance-result request at `0x14016f6c0` uses nested subcommand 6.
+- Existing `LOBBY_QUEST` / `QUEST_EVENT_INFO_NOTIFY` packets and `CompetitionEventHandle` / Season Channel routes are separate older systems, not the EventChannelRenewal UI implementation.
+- Detailed report: `reports/R188607/R188607_Lobby_Event_Foundation_Audit.md`.
+- No production C# source, opcode map, SQL or runtime configuration changed. No Release build or live Client test performed. Next work is to recover the exact EventChannelRenewal bootstrap request/ACK and direct Auction request/ACK body contracts before adding profile-specific routes; no guessed parser or success ACK will be added.
