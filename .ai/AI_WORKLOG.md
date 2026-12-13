@@ -498,3 +498,14 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Added `reports/ClientAudit/R188607_Client_Audit_Roadmap.md` with per-system evidence requirements, analysis batches, and a dependency-first proposed development sequence. Owner selects the actual implementation order; this increment authorizes no feature implementation.
 - Existing bounded Server source audits are recorded as partial coverage only: MyRoom/StatSystem/GuildMatch Client disassembly, Shop/Inventory/Avatar routes, Cube Store and Equip/Unequip, Attendance routing, Tower of Ordeal forwarding, and Room dispatch gaps. They do not constitute complete Client-side reverse engineering of all systems.
 - No production C# handler, opcode mapping, SQL procedure, or runtime setting changed. No Release build or live Client/server test was performed in this documentation increment.
+
+
+## 2026-12-13 — Client system value-versus-effort assessment
+
+- Added a provisional value/effort assessment to `reports/ClientAudit/R188607_Client_Audit_Roadmap.md` for all eight top-level Client groups.
+- Highest compounding-return areas: (1) Character/Avatar/Inventory-backed equipment/MyRoom/Costume/Stat, (2) Inventory and item lifecycle, and (3) shared Room lifecycle plus one complete standard mode. Attendance/simple missions/collection claims are the strongest likely quick-win cluster after reward and inventory persistence are reliable.
+- Platform/login/lobby is prerequisite infrastructure, but since the project already reaches lobby, recommendation is to audit and close proven gaps rather than rewrite working paths.
+- Social/Community and broad Events/Mini-games are valuable but higher effort due to separate transports, many independent state/DB contracts and one-off rules. Client-only rendering/input/audio are not automatically Server work.
+- Proposed first playable vertical slice: existing login/lobby verification → account/inventory → character/avatar state → common room lifecycle → one standard mode → result/reward → bounded attendance/simple missions.
+- This is a provisional planning assessment, not a measured time estimate or implementation authorization. Exact ROI depends on the complete Client serializer/receiver, Server handler and DB contract audit.
+- No production code, opcode mapping, SQL or runtime configuration changed. No Release build or Client/server test was performed.
