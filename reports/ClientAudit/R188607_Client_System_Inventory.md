@@ -172,3 +172,19 @@ Status labels:
 - Inspected Client symbol/class strings and GUI/resource roots; confirmed a broad set of additional systems not represented by the current Server implementation list.
 - Existing detailed static protocol work covers selected MyRoom, StatSystem, and GuildMatch paths only.
 - **Not yet complete:** full request/receive-dispatcher/body audit for all 91 catalogue entries; server support matrix; DB contract matrix; runtime validation matrix. This is the next analysis work, before any system implementation is started.
+
+
+## Foundation Win → Quick Win planning direction — 2026-12-13
+
+The owner selected dependency-first prioritization: complete foundations that unlock the most Client-visible Quick Wins before implementing those Quick Wins. The active foundation order is recorded in `R188607_Client_Audit_Roadmap.md`:
+
+1. Lobby Core + Lobby Event
+2. Account / Player Data
+3. Inventory + Item Lifecycle
+4. Currency + Economy Transactions
+5. Event / Reward Framework
+6. Character / Avatar / Stat Foundation
+7. Social / Community Foundation
+8. Room / Gameplay Foundation
+
+Auction is treated as a downstream Quick Win, not an isolated first task: the R188607 Lobby Event UI entry and Client-to-Server route must be audited and made usable before Auction operations are considered reachable. This is a planning priority, not proof that Lobby Event or Auction is implemented. No feature implementation is authorized by this inventory note.
