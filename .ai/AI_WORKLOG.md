@@ -439,3 +439,24 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - The static acceptance script has not yet been executed in the user's local checkout.
 - No Release build or live R188607 test has been run. Do not describe these changes as build-verified or client-verified.
 - Next: run the updated acceptance script, then continue the system-by-system receive/ACK audit. Do not implement the seven Room handlers or UseItemByButton until Client-side packet layouts and behavior are evidenced.
+
+
+## 2026-12-13 — R188607 Tower of Ordeal outer-to-room dispatch correction
+
+### Confirmed route gap
+- R188607 manifest maps GETITEM wire 2098 -> logical 2106 and GET_QUIZBOX wire 2100 -> logical 2108.
+- Opcodes.cs identifies 2106/2108 as those outer requests; RoomOpcodes.cs uses the same logical values as eRoom_GetBox and eRoom_GetBox2.
+- RoomServer already implements both handlers. They parse box ID/type, and GetBox2 additionally parses a length-prefixed answer; validate TowerEventJoined and room box state; grant reward through usp_TowerEvent_GiveReward; and send TowerEvent_GetBox_ACK.
+- AgentServer previously dispatched only GetBoxList (2111) to RoomServer UserGetItemInfo. It had no outer receive cases for 2106 or 2108. This was a real Agent-to-Room forwarding gap, not a missing RoomServer gameplay handler.
+
+### Source correction
+- Added outer switch routes in ClientConnection: logical 2106 -> TowerEvent.Handle_GetBox -> RoomServer eRoom_GetBox; logical 2108 -> TowerEvent.Handle_GetBox2 -> RoomServer eRoom_GetBox2.
+- Added forwarding wrappers in AgentServer TowerEvent.cs. They preserve complete packet bytes and forward using the account session and RoomServer ID. A guard rejects forwarding unless the account is in-game and has a valid RoomServer ID.
+- Refactored the existing GetBoxList forwarder to share the same guarded helper.
+- RoomServer remains responsible for request parsing, box validation, reward grant, and ACK. No duplicate Agent-side parser or guessed ACK was introduced.
+- Updated the R188607 static acceptance runner with assertions for both routes and the RoomServer handlers.
+
+### Verification boundary
+- Source mapping and both ends of the forwarding path were inspected.
+- The committed Node acceptance runner has not been executed in a local checkout in this environment.
+- No Release build or live Client test has been run.
