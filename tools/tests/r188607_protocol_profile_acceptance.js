@@ -161,4 +161,53 @@ ok(table.includes('new Entry("eServer_USE_ITEM_BY_BUTTON_REQ", 2064, 1121)') &&
    !/case\\s+1121\\s*:/.test(lobbyUnhandled),
    'UseItemByButton 2064 -> 1121 has no speculative handler');
 
+
+// Inventory owner-bug regressions: Cube Store, storage refresh, and equip/unequip.
+const inventoryRoutes = [
+  ['eServer_ITEMCUBE_CUBEINFO_REQ', 525, 610],
+  ['eServer_ITEMCUBE_CUBEINFO_ACK', 1726, 443],
+  ['eServer_ITEMCUBE_CUBEOPEN_REQ', 1295, 1470],
+  ['eServer_ITEMCUBE_CUBEOPEN_ACK', 1100, 676],
+  ['eServer_ITEMCUBE_ACCEPT_REQ', 265, 890],
+  ['eServer_ITEMCUBE_ACCEPT_ACK', 1270, 522],
+  ['eServer_STORAGE_ITEM_LIST_REQ', 962, 988],
+  ['eServer_STORAGE_ITEM_LIST_ACK', 732, 993],
+  ['eServer_ITEM_ONOFF_REQ', 51, 1956],
+  ['eServer_ITEM_ONOFF_ACK', 1381, 1408]
+];
+for (const [name, raw, logical] of inventoryRoutes) {
+  ok(table.includes('new Entry("'+name+'", '+raw+', '+logical+')'),
+     'R188607 inventory mapping '+name+' '+raw+' -> '+logical);
+}
+const cube = read('AgentServer/AgentServer.Packet/CubeHandle.cs');
+const myRoomHandle = read('AgentServer/AgentServer.Packet/MyRoomHandle.cs');
+ok(connection.includes('case Opcodes.eServer_ITEMCUBE_CUBEINFO_REQ:') &&
+   connection.includes('CubeHandle.Handle_CubeCheck(this, packetReader, b)') &&
+   connection.includes('case Opcodes.eServer_ITEMCUBE_CUBEOPEN_REQ:') &&
+   connection.includes('CubeHandle.Handle_CubeOpen(this, packetReader, b)') &&
+   connection.includes('case Opcodes.eServer_ITEMCUBE_ACCEPT_REQ:') &&
+   connection.includes('CubeHandle.Handle_CubeItemAccept(this, packetReader, b)'),
+   'Item Cube info/open/accept requests reach CubeHandle');
+ok(cube.includes('if (num2 == 0 && selected.count != 1)') &&
+   cube.includes('eCUBE_ACCEPT_RESULT_DB_ERROR') &&
+   cube.indexOf('eCUBE_ACCEPT_RESULT_DB_ERROR', cube.indexOf('if (num2 == 0 && selected.count != 1)')) <
+     cube.indexOf('itemcube_accept(currentAccount, num, itemindex, num2)'),
+   'Cube Store refuses unsupported stacked counts before calling usp_itemcube_accept');
+ok(connection.includes('case Opcodes.eServer_STORAGE_ITEM_LIST_REQ:') &&
+   connection.includes('MyRoomHandle.Handle_GetStorageItemList(this, packetReader, b)') &&
+   read('AgentServer/AgentServer.Packet.Send/Myroom_GetStorageKeepingList.cs').includes('Opcodes.eServer_STORAGE_ITEM_LIST_ACK'),
+   'Cube Store follow-up storage list is emitted through the storage-list ACK serializer');
+ok(connection.includes('case Opcodes.eServer_ITEM_ONOFF_REQ:') &&
+   connection.includes('MyRoomHandle.Handle_ItemOnOff(this, packetReader, b)') &&
+   myRoomHandle.includes('private static bool ItemOnOff(Account User, int itemnum, bool bOnOff, byte last)'),
+   'Equip/Unequip request reaches the single ItemOnOff path');
+const onOffStart = myRoomHandle.indexOf('private static bool ItemOnOff(Account User, int itemnum, bool bOnOff, byte last)');
+const onOffEnd = myRoomHandle.indexOf('private static int CanOpenLevelLimitItem', onOffStart);
+const onOffBody = myRoomHandle.slice(onOffStart, onOffEnd);
+ok(onOffBody.includes('if (flag)') &&
+   onOffBody.includes('new ITEM_ONOFF_ACK') &&
+   onOffBody.includes('new eRoom_UPDATE_ITEM_ONOFF_INFO') &&
+   onOffBody.includes('return flag;'),
+   'Equip/Unequip only publishes the confirmed DB state (lobby ACK or room update); refusal does not fabricate success');
+
 console.log('R188607 profile static acceptance: PASS');
