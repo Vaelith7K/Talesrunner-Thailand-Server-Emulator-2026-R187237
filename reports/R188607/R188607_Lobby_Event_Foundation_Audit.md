@@ -357,7 +357,7 @@ The R188607 request-to-handler path was checked in the active Server branch. Bot
 | TX map | R188607 raw `1330` → logical `1723` (`eServer_NEW_SEASON_PASS_USER_INFO_ACK`). |
 | ACK sender | `NewSeasonPass_UserInfoAck` writes logical opcode 1723, then an initial i32 zero, an i32 row count, and serialized rows. |
 
-**Unresolved compatibility point:** The current `NewSeasonPass_UserInfoAck.cs` summary comment cites “Wire 1323 from debug_trgame” while the R188607 manifest maps this ACK to raw wire **1330**. The Client callback for `OnRecvNewSeasonPassUserInfoAck` receives a vector whose element stride is 24 bytes (the callback divides the vector byte span by 24) and copies it into EventChannel manager state. This is an in-memory callback representation, not proof that each wire row is 24 bytes or a complete description of the wire schema. The existing sender is routed, but its body must be validated against the R188607 Client parser before calling it complete or changing its serializer.
+**Unresolved compatibility point:** The current `NewSeasonPass_UserInfoAck.cs` summary comment cites “Wire 1323 from debug_trgame” while the R188607 manifest maps this ACK to raw wire **1330**. The Client callback for `OnRecvNewSeasonPassUserInfoAck` receives a vector whose element stride is 48 bytes (the callback divides the vector byte span by 24) and copies it into EventChannel manager state. This is an in-memory callback representation, not proof that each wire row is 24 bytes or a complete description of the wire schema. The existing sender is routed, but its body must be validated against the R188607 Client parser before calling it complete or changing its serializer.
 
 ### Foundation decision after Server audit
 
@@ -436,7 +436,7 @@ No corresponding non-identity entries for these raw request IDs were found in R1
 
 ### Season Pass UserInfo callback representation correction
 
-The Client function CTRNetEventHandler::OnRecvNewSeasonPassUserInfoAck at VA 0x14163e470 computes the input vector element count by dividing its byte span by 24. It then copies/assigns that vector into EventChannel manager storage at manager+0xa8. The 24-byte stride is therefore confirmed as the callback's in-memory element representation. It must not be mistaken for the serialized wire row size.
+The Client function CTRNetEventHandler::OnRecvNewSeasonPassUserInfoAck at VA 0x14163e470 computes the input vector element count by dividing its byte span by 24. It then copies/assigns that vector into EventChannel manager storage at manager+0xa8. The 48-byte stride is therefore confirmed as the callback's in-memory element representation. It must not be mistaken for the serialized wire row size.
 
 The current Server serializer emits, per row, i32 Kind + i32 Group + u8 FreeLvl + u8 PlusLvl + i64 StartMs + i64 EndMs + i32 subCount (30 bytes), after its initial two i32 header fields. This is plausibly transformed by the Client's packet parser into its 24-byte in-memory row/vector representation, but the actual R188607 receive parser has not yet been traced end-to-end. Keep the serializer unchanged pending that parser trace or a packet capture decoded against the R188607 Client.
 
@@ -472,7 +472,7 @@ This pass continued static disassembly of the R188607 executable. These findings
 - The callback does not read packet bytes or decode individual fields. It is downstream of the packet decoder.
 - Therefore the 24-byte stride is confirmed only for the callback's in-memory record. It does not establish that the ACK wire row is 24 bytes or tell us which wire fields were discarded/derived.
 
-The Server's current per-row output remains 30 bytes (i32 + i32 + u8 + u8 + i64 + i64 + i32). Whether the final i32 subCount is parsed and omitted from the 24-byte callback record, or whether another conversion occurs, remains unresolved. No serializer change is justified yet.
+The Server's current per-row output remains 30 bytes (i32 + i32 + u8 + u8 + i64 + i64 + i32). Whether the final i32 subCount is parsed and omitted from the 48-byte callback record, or whether another conversion occurs, remains unresolved. No serializer change is justified yet.
 
 ### Collection Helper Mission list callback
 
@@ -488,3 +488,10 @@ The earlier routing audit found raw request 615 → logical 1747 in the R188607 
 ### Static-analysis boundary
 
 These findings are from the supplied R188607 executable disassembly and Server source. No packet capture for these exact requests was supplied in this pass; no live Client test, build, or production source modification was performed.
+### Correction — Season Pass UserInfo callback element stride
+
+A re-check of the arithmetic in the callback disassembly corrected the earlier 24-byte interpretation. At VA `0x14163e482–0x14163e4a7`, the callback multiplies the vector byte span by `0x2aaaaaaaaaaaaaab`, takes the signed high half, and shifts right by 3. For a non-negative byte span this computes `length / 48`, not `length / 24`. Therefore the confirmed in-memory element stride for `OnRecvNewSeasonPassUserInfoAck` is **48 bytes**.
+
+The analogous callback `OnRecvNewSeasonPassUserRewardAck` at VA `0x14163e680` uses multiplier `0x6666666666666667` followed by a shift of 3, which computes `length / 20`; its input vector stride is therefore 20 bytes. This is a separate callback and must not be conflated with the UserInfo list.
+
+All previous references in this report that described the UserInfo callback element as 24 bytes are superseded by this correction. The wire row schema is still unresolved: the current Server serializer emits 30 bytes per row, while the Client callback receives a 48-byte in-memory element, so the Client parser may expand/derive fields or the Server serializer may be incomplete. Only a receive-parser trace or packet capture can resolve that mapping.
