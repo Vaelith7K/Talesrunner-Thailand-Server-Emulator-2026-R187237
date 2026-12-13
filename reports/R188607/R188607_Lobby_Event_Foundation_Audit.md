@@ -328,3 +328,40 @@ The Client reads `StartEventChannel` from EventChannelData and stores it at glob
 - In the UI initialization caller (`0x1401f28e0`), the conditional 542 helper is called before the unconditional 1199 helper.
 
 These findings tighten the Client-side request contract. They still do not define the Server ACK serializers or business semantics for the EventChannel feature categories.
+
+## 12. Existing Server route audit for the two confirmed UI initialization requests
+
+The R188607 request-to-handler path was checked in the active Server branch. Both initial requests already have opcode-table entries and receive-switch routes; this pass does not justify adding duplicate handlers.
+
+### Request 542 — GET_AVATAR_ITEM_ONE
+
+| Layer | Confirmed Server implementation |
+|---|---|
+| R188607 RX map | `R188607OpcodeTable`: raw `542` → logical `1324` (`eServer_GET_AVATAR_ITEM_ONE_REQ`). |
+| RX dispatch | `ClientConnection.cs`: after `Profile.Rx.Resolve`, logical `eServer_GET_AVATAR_ITEM_ONE_REQ` routes to `ItemHandle.Handle_GetAvatarItemOne`. |
+| Request body | Handler reads one little-endian Int32 item descriptor number. This matches the Client UI passing `RequestItem` as one Int32. |
+| Data lookup | `ItemHandle.getAvatarItemOne` calls stored procedure `usp_getAvatarItem` with `usernum` and `itemnums`, then fills the NetItemInfo fields. |
+| TX map | R188607 raw `691` → logical `587` (`eServer_GET_AVATAR_ITEM_ONE_ACK`). |
+| ACK body | `GET_AVATAR_ITEM_ONE_ACK.cs` writes character u16, position u16, kind u16, itemDescNum i32, expireTime i64, gotTime i64, count i32, exp i32, hasExpireTime u8, using u8 = **36 bytes**, matching the Client opcode manifest `Wire=b36`. |
+
+**Assessment:** This request/ACK path is already structurally aligned with the R188607 manifest and the observed Client request body. No new handler or packet serializer is needed for this part of the EventChannel UI bootstrap. Runtime DB result correctness remains dependent on the existing stored procedure and item data.
+
+### Request 1199 — NEW_SEASON_PASS_USER_INFO
+
+| Layer | Confirmed Server implementation |
+|---|---|
+| R188607 RX map | `R188607OpcodeTable`: raw `1199` → logical `1805` (`eServer_NEW_SEASON_PASS_USER_INFO_REQ`). |
+| RX dispatch | `ClientConnection.cs`: logical request routes to `CompetitionEventHandle.Handle_NewSeasonPassUserInfo`. |
+| Request body | Handler ignores PacketReader; Client sender emits no body fields. |
+| Data lookup | `LoadNewSeasonPassRows` reads `EssenNewSeasonPass`, `UserNewSeasonPassPoint`, and `UserNewSeasonPassReward`. |
+| TX map | R188607 raw `1330` → logical `1723` (`eServer_NEW_SEASON_PASS_USER_INFO_ACK`). |
+| ACK sender | `NewSeasonPass_UserInfoAck` writes logical opcode 1723, then an initial i32 zero, an i32 row count, and serialized rows. |
+
+**Unresolved compatibility point:** The current `NewSeasonPass_UserInfoAck.cs` summary comment cites “Wire 1323 from debug_trgame” while the R188607 manifest maps this ACK to raw wire **1330**. The Client callback for `OnRecvNewSeasonPassUserInfoAck` receives a vector of 12-byte records and copies it into EventChannel manager state, but this callback alone does not prove the full wire row schema. The existing sender is routed, but its body must be validated against the R188607 Client parser before calling it complete or changing its serializer.
+
+### Foundation decision after Server audit
+
+- Keep the existing GET_AVATAR_ITEM_ONE route and 36-byte ACK serializer; do not duplicate or rewrite them.
+- Keep the existing NEW_SEASON_PASS route in place, but treat the ACK body as **pending R188607 wire validation** because its code comment cites an older/different raw opcode and the callback-level record shape is not the complete wire schema.
+- The two request handlers are already present in the active Server branch. The remaining work is response-body verification and the other Lobby Event bootstrap requests/categories, not adding generic placeholder handlers.
+- No production source changes were made by this route audit; only this research document was extended.
