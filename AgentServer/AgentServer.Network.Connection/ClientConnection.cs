@@ -1969,6 +1969,12 @@ namespace AgentServer.Network.Connections
 				case Opcodes.eServer_TOWER_OF_ORDEAL_EVENT_GIVEUP_REQ:
 					TowerEvent.Handle_GiveUP(this, packetReader, b);
 					break;
+				case Opcodes.eServer_TOWER_OF_ORDEAL_EVENT_GETITEM_REQ:
+					TowerEvent.Handle_GetBox(this, packetReader, b);
+					break;
+				case Opcodes.eServer_TOWER_OF_ORDEAL_EVENT_GET_QUIZBOX_REQ:
+					TowerEvent.Handle_GetBox2(this, packetReader, b);
+					break;
 				case Opcodes.eServer_TOWER_OF_ORDEAL_EVENT_GetBoxList_REQ:
 					TowerEvent.Handle_UserGetItemInfo(this, packetReader, b);
 					break;
