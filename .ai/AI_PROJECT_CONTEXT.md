@@ -259,3 +259,19 @@ A source file containing R188607 comments or a README naming R188607 is not suff
 - Added an explicit documented compatibility alias entry `1652→653` to `R188607OpcodeTable.All`. This feeds the existing gated broad test mapping set; it does not add an authorized manifest approval. Expected broad RX mapping count increases by one when built from this branch.
 - Raw 1597 remains identified as `eServer_AUCTION_SCHEDULE`, but no corresponding Agent enum/handler has been found; it remains unimplemented and must not be mapped speculatively.
 - No build or live runtime test performed after this source edit.
+
+
+## R188607 Room dispatch gap audit — 2026-12-13
+
+- RoomServer source comparison found seven exact-name translated request opcodes with no receive-switch case:
+  - wire 1723 -> logical 591: `eRoom_SELECT_RANDOM_INSTANCE_TEAM_REQ`
+  - wire 513 -> logical 1171: `eRoom_SIEGE_MODE_BASE_CHANGED_REQ`
+  - wire 1628 -> logical 1657: `eRoom_IN_GAME_PORTAL_ACTIVE_REQ`
+  - wire 1322 -> logical 787: `eRoom_IN_GAME_PORTAL_ENTER_REQ`
+  - wire 2198 -> logical 2203: `eRoom_Runlympic_RACE_END_REQ`
+  - wire 2257 -> logical 2262: `eRoom_ROUND_START_REQ`
+  - wire 2260 -> logical 2265: `eRoom_ROUND_ALIVE_REQ`
+- Added a default warning in `RoomServer/RoomServer/AgentServer.cs` for translated Room opcodes without a handler. It logs metadata only and deliberately does not guess ACKs or mutate state.
+- Removed the stale `LobbyUnhandledHandle` logical-771 branch that emitted `USE_ITEM_BY_BUTTON_ACK`. Logical 771 is `NEW_ATTENDANCE_RECV_REWARD_REQ`, and its correct `PackedAckMap` path runs first. R188607 UseItemByButton is wire 2064 -> logical 1121 and remains without a validated handler. The comparison R186937 server also lacks that handler.
+- Detailed evidence: `reports/R188607/R188607_Room_Dispatch_Gap_Audit.md`.
+- Static acceptance checks were extended. They are not yet executed in the user's local checkout; no Release build or live Client test has been run.
