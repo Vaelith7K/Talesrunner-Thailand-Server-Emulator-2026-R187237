@@ -397,3 +397,55 @@ The opcode-name strings themselves are present in the Client's read-only protoco
 Do not implement these seven request/ACK pairs as live Server features based only on the enum manifest. First capture or statically prove at least one concrete UI action → request serialization → network submission path, and determine the response family the Client actually consumes. For now, keep the proven TR Auction subprotocol separate and do not add guessed EventChannelRenewal mappings or empty ACK handlers.
 
 No production code, opcode mapping, SQL, runtime configuration, Release build, or live Client test was changed/performed.
+
+
+## 20. Stock Exchange UserPointReceive — confirmed separate request/ACK protocol
+
+The investigation of the EventChannelRenewal Exchange/UserPoint area found a concrete named request method and its receive-side parser. This is a distinct protocol family from the seven generic EventChannelRenewal request/ACK enum candidates in §§15–19.
+
+### Outbound request
+
+The Client string `request_StockExchangeSystem_UserPointReceive (%d)(%d)` is referenced at VA `0x141cdda10` from the call path at `0x1401ae7cc`. That path forwards two 32-bit values to `0x140758c70`.
+
+The callee `0x140758c70` is a confirmed packet builder:
+- initializes an outer packet with opcode `0x0878` (decimal **2168**);
+- writes nested command **20** (`0x14`);
+- writes two 32-bit arguments after the command (total nested body length: 12 bytes);
+- submits the packet through the common network routine `0x1406e8f90`.
+
+This proves a real outbound Stock Exchange UserPointReceive request, rather than a protocol-name string or an isolated immediate.
+
+### Receive parser and ACK
+
+The main `CNetClientManager::dispatchPacket` table routes raw outer opcode **2168** to handler `0x1407bb5b0` (dispatch table entry target `0x1406e557b`). That handler reads a 32-bit nested command, subtracts 2, and dispatches commands 2–21 through its own relative jump table.
+
+The command **21** branch at `0x1407bb8c2`:
+- reads a 4-byte status/result;
+- if nonzero, calls the error callback slot `+0x3258` with the associated error text;
+- if zero, reads three additional 4-byte values and calls callback slot `+0x32a8` with those three values.
+
+Thus the observed request/response pairing is:
+
+| Direction | Outer opcode | Nested command | Payload after nested command |
+|---|---:|---:|---|
+| Request | 2168 (`0x878`) | 20 | two 32-bit arguments |
+| ACK | 2168 (`0x878`) | 21 | 4-byte status; on status 0, three additional 32-bit values |
+
+A named receive-side log string, `OnRecvStockExchangeSystem_UserPointReceiveOK (%d)(%d)`, is also present and referenced from the Exchange receive/UI callback area at `0x1401becbf`. The exact binding between that named callback and parser vtable slot `+0x32a8` still needs to be followed before assigning semantic names to the three returned integers.
+
+### Separation from generic EventChannel UserPoint
+
+Do **not** conflate this protocol with:
+- raw 1811 `eServer_EVENT_CHANNEL_GET_USER_POINT_REQ`;
+- raw 1277 `eServer_EVENT_CHANNEL_GET_USER_POINT_ACK`.
+
+Those two manifest values still route/behave as documented in §§18–19: raw ACK 1277 falls through the main dispatcher's Unknown path, and no outbound serializer for request 1811 has been proven. The newly confirmed Stock Exchange flow instead uses outer opcode 2168 with nested commands 20/21.
+
+### Evidence boundary and implementation status
+
+- **CONFIRMED:** named request call path, outer 2168, nested request 20, two 32-bit arguments, and submission through `0x1406e8f90`.
+- **CONFIRMED:** outer 2168 receive dispatch, nested ACK 21, and parser read-shape/conditional callback routing.
+- **NOT YET PROVEN:** semantic names/units for the request arguments and three successful ACK values; exact binding of the success callback slot to the named `OnRecvStockExchangeSystem_UserPointReceiveOK` routine; database persistence and UI state effects.
+- This protocol is a stronger candidate for the Exchange UserPoint feature than the generic 1811/1277 pair, but the precise UI-to-Server feature relationship and state effects must still be validated before implementing business logic.
+
+No Server code, opcode mapping, SQL, runtime configuration, Release build, or live Client test was changed/performed by this static trace.
