@@ -481,3 +481,9 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Extended R188607 static acceptance checks; no production code or DB object changed. Full local runner, Release build and live R188607 Client test remain unperformed.
 
 - Further verified the in-room Equip/Unequip success chain: Agent wraps the update; R188607 Room mapping 1364<->1878 is present; RoomServer dispatches to MyRoomHandle, ACKs the owner and broadcasts. Added static assertions. This is source-only and does not establish a Room refusal ACK contract.
+
+## 2026-12-13 — Refresh item 58018 ownership evidence
+
+- Corrected a stale comment in `MyRoomHandle.ItemOnOff`: the missing-row explanation was historical (2026-11), while the Owner supplied a current row on 2026-12-10: `tblAvatarUser(fdNum=4, fdUserNum=1, fdItemDescNum=58018, fdCharacter=0, fdExp=0, fdExpireDateTime=NULL, fdCount=1, fdUsing=1, fdGotDateTime=2026-11-23 01:33:40)`.
+- This confirms the row exists but does not prove the live `usp_item_On` ownership helper accepts it. Next trace `usp_item_On -> usp_hasUserItem -> EssenAvatarItemCPKRef/item-position` and the relevant C# resolution callers.
+- No DB mutation, stored-procedure edit, ownership change, or fake equip ACK was made or authorized.
