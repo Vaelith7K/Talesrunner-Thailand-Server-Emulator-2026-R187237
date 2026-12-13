@@ -267,3 +267,64 @@ The Client also exposes `CTRNetEventHandler::OnRecvNewSeasonPassUserRewardAck` a
 - This is the first outbound request sequence confirmed inside the EventChannelRenewal UI initialization routine, not a claim that these are the first packets sent during the entire login/session lifecycle.
 
 No production Server code, opcode table, database, or runtime configuration was changed by this trace. Release build and live Client testing remain outstanding.
+
+## 11. Selected EventChannelData/Main/Lobby resource values — request gating distinction
+
+The active R188607 Research resource files were re-read directly from Research branch `main` to corroborate the values used by the Client initialization trace.
+
+### Selected Main UI entry 3
+
+- `SelectIndex=3`
+- `GuiName=gui2/2023_DimensionTryOut/Lobby/2023_DimensionTryOut_Main.gui`
+- `CoinClass=2`
+- `SeasonPassCategoryIndex=-1`
+- `DeliveryCategoryIndex=-1`
+- `CollectionCategoryIndex=3`
+- `Shop2MainCategoryIndex=2`
+- `Shop2SubCategoryIndex=2`
+- `DimensionCategoryIndex=5`
+- `DefaultCategoryIndex=1`
+- `SaveIndex=2`
+- `RequestItem=103528`
+- `SeasonPassVersion=2`
+- `CollectionVersion=2`
+- `CollectionRefreshType=6`
+
+The Client parser reads `RequestItem` into UI object offset `+0xe68` (key lookup at VA `0x1401fae86`, store at `0x1401fae9b`). The UI initialization routine later passes this field to the conditional opcode-542 request helper.
+
+### Selected Lobby entry 3
+
+- `SelectIndex=3`
+- `GuiName=gui2/2023_DimensionTryOut/Lobby/2023_DimensionTryOut_Lobby.gui`
+- `GuideName=gui2/2022_Dimension/Lobby/2022_Dimension_Lobby_BtGuide.gui`
+- `MapClass=2`
+- `Incentive=1`
+
+These remain Client-side resource values; the Research snapshot does not contain the referenced `gui2/...` GUI files under its `gui3/` tree.
+
+### Selected EventChannelData entry 3
+
+- `StartEventChannel=false`
+- `SelectIndex=3`
+- `eventChannelName=2023_DimensionTryOut`
+- `ChannelRoomMode=71`
+- `RoomMode=250`
+- `CompetitionType=24`
+- `PartyTypeMin=102`
+- `PartyTypeMax=105`
+- `ExchangeType=433`
+- `RewardType1=305`, `RewardType2=305`, `RewardType3=305`
+
+Preserve these numeric values as resource configuration. They are not asserted to be packet opcodes or wire-level message IDs.
+
+### Important distinction: StartEventChannel vs manager+0x78
+
+The Client reads `StartEventChannel` from EventChannelData and stores it at global `0x142b04629` during EventChannelData local-resource initialization. The EventChannelRenewal UI initialization path separately checks the EventChannel manager byte at `manager+0x78`, conditionally sends opcode 542 if that byte is nonzero and RequestItem is positive, then clears that manager byte before sending opcode 1199. No evidence from this pass establishes that the manager byte is the same variable as `StartEventChannel`; they must remain separate until a data-flow trace proves otherwise.
+
+### Request helper details
+
+- Opcode 542 helper at VA `0x140721370` builds opcode `0x021e` and appends one 32-bit integer from its `edx` argument before calling the Client send routine at `0x1406e8f90`.
+- Opcode 1199 helper at VA `0x14075a410` builds opcode `0x04af` and sends the packet without appending any body fields.
+- In the UI initialization caller (`0x1401f28e0`), the conditional 542 helper is called before the unconditional 1199 helper.
+
+These findings tighten the Client-side request contract. They still do not define the Server ACK serializers or business semantics for the EventChannel feature categories.
