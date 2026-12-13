@@ -209,13 +209,33 @@ No production Server source, opcode table, SQL, or runtime configuration was cha
 
 The exact R188607 executable `trgame_unpacked(1).exe` was materialized from the Library and its SHA-256 was recomputed as `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`, matching the audited Client artifact.
 
-A focused disassembly cross-check provides an important refinement to the bootstrap plan:
+A corrected PE section mapping and focused disassembly provide the following refinement:
 
-- The literal path `script/EventChannelRenewal/EventChannelCategory.data` is at VA `0x141ce28f8`.
-- Client code at VA `0x1401def6a` references that path while constructing the category-loading path.
-- The adjacent Client string `_LoadCategory error (%d)(%d)` and the resource field-name strings `Index1`, `Index2`, `Class`, `SubClass`, `Data`, and `Open` corroborate that this is a local category-resource loader.
-- Therefore, the selected Category set 3 is a Client-local configuration input. It is **not evidence of a Server Category-list ACK**, and the Server must not fabricate a category response merely to mirror this file.
+- The literal path `script/EventChannelRenewal/EventChannelCategory.data` is at VA `0x141ce34f8` (file offset `0x1ce28f8`). Client code at VA `0x1401ebbee` loads this path into a local resource-path structure.
+- The same function reads field keys `Index1`, `Index2`, `Class`, `SubClass`, `Data`, and `Open`; the adjacent `_LoadCategory error (%d)(%d)` string is used by this local parsing path.
+- The selected Category set 3 is therefore a Client-local configuration input. It is **not evidence of a Server Category-list ACK**, and the Server must not fabricate a category response merely to mirror this file.
+- The Main UI resource path `script/EventChannelRenewal/Main/EventChannelRenewalUI.data` is referenced by Client loader code at VAs `0x1401f2f99`, `0x1401f60ac`, and `0x1401fabe6`. The loader at `0x1401fabe6` reads UI settings including `CoinClass`, `DeliveryCategoryIndex`, `SeasonPassCategoryIndex`, `CollectionCategoryIndex`, `Shop2MainCategoryIndex`, `Shop2SubCategoryIndex`, `DefaultCategoryIndex`, and `DimensionCategoryIndex`.
+- The Lobby resource path `script/EventChannelRenewal/Main/EventChannelRenewalLobby.data` is referenced by Client code at VA `0x1401c8d32`, confirming a separate local Lobby-resource path.
+- The EventChannelData path `script/EventChannelRenewal/EventChannelData.data` is referenced at VA `0x1401e9a0d`. The same initialization path reads the `StartEventChannel` key and stores the parsed byte at global VA `0x142b04629`. A direct-code reference scan found the initialization write but did not establish a later direct read; the runtime meaning of this flag remains unresolved and must not be guessed.
 
-This narrows the next protocol task: trace the selected EventChannelRenewal Main/Lobby initialization and its first real network requests, while treating Category configuration as locally loaded data. The runtime meaning of `StartEventChannel=false` remains unresolved and still requires a separate read/use trace.
+This narrows the next protocol task: trace the selected EventChannelRenewal Main/Lobby initialization and identify the first actual network requests and their receivers. The local Category resource is not a Server payload contract.
 
-The disassembly confirms the Category resource reference and field-key set; it does not yet identify the first network request, the Main/Lobby response schema, or the exact state required for the Lobby page to render.
+The disassembly confirms separate local Main, Lobby, Category and EventChannelData configuration readers. It does **not** yet identify the first network request, the Main/Lobby response schema, or the exact state required for the Lobby page to render.
+
+## 9. Corrected PE address mapping and expanded local-resource loader trace
+
+The previous binary follow-up used an incorrect `.rdata` VA conversion for the Category path and its code reference. Those two addresses are superseded by the corrected values above. The correction is recorded explicitly to prevent stale disassembly coordinates from being reused.
+
+| Client resource / field | File offset | Correct VA / code reference | Confirmed observation |
+|---|---:|---:|---|
+| `EventChannelCategory.data` | `0x1ce28f8` | Path VA `0x141ce34f8`; loader reference `0x1401ebbee` | Local Category resource path and field-key parsing. |
+| `EventChannelRenewalUI.data` | `0x1ce34d8` | Loader references `0x1401f2f99`, `0x1401f60ac`, `0x1401fabe6` | Main UI config is parsed locally; selected settings are copied into Client state. |
+| `EventChannelRenewalLobby.data` | `0x1cdda70` | Loader reference `0x1401c8d32` | Separate local Lobby config path. |
+| `EventChannelData.data` | `0x1ce2618` | Loader reference `0x1401e9a0d` | Reads `StartEventChannel`; stores parsed byte at global `0x142b04629`. |
+
+### Network-flow boundary after this pass
+
+- The resource-loader paths above are local file/config reads. They must not be misidentified as network requests.
+- `CTRNetPlayManager::openEventChannel` is present as a Client function, but the inspected function body performs channel/UI state and object setup; this pass did not establish that it emits the EventChannelRenewal bootstrap request.
+- The Client opcode manifest contains EventChannel-related requests, but opcode presence alone does not identify which request fires first when the Event UI opens. No request/ACK body is promoted to a Server contract from opcode names alone.
+- The first-open request remains **unresolved**. Continue by tracing the Event UI entry callback into the relevant manager send path, then match the resulting packet ID to its exact receive parser and state mutation.
