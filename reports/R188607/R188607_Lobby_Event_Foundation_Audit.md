@@ -357,12 +357,12 @@ The R188607 request-to-handler path was checked in the active Server branch. Bot
 | TX map | R188607 raw `1330` → logical `1723` (`eServer_NEW_SEASON_PASS_USER_INFO_ACK`). |
 | ACK sender | `NewSeasonPass_UserInfoAck` writes logical opcode 1723, then an initial i32 zero, an i32 row count, and serialized rows. |
 
-**Unresolved compatibility point:** The current `NewSeasonPass_UserInfoAck.cs` summary comment cites “Wire 1323 from debug_trgame” while the R188607 manifest maps this ACK to raw wire **1330**. The Client callback for `OnRecvNewSeasonPassUserInfoAck` receives a vector whose element stride is 48 bytes (the callback divides the vector byte span by 48) and copies it into EventChannel manager state. This is an in-memory callback representation, not proof that each wire row is 48 bytes or a complete description of the wire schema. The existing sender is routed, but its body must be validated against the R188607 Client parser before calling it complete or changing its serializer.
+**Compatibility assessment updated by the later Client layout trace (Section 14):** The comment cites “Wire 1323 from debug_trgame”, while the R188607 manifest maps the ACK to raw wire **1330**. The fixed header is consistent (`Wire=b4 b4` and the Server writes two Int32 header fields). The Client callback uses a 48-byte in-memory record, whose observed fixed-member offsets match the Server's packed row fields; the nested container at offset `0x20` corresponds to the Server's `subCount` and 3-byte entries. The 30-byte minimum wire row with `subCount=0` is therefore structurally consistent with the Client's 48-byte in-memory object. Keep the serializer unchanged. Remaining validation is the exact receive-side read sequence and a live Client test, particularly for nonzero subCount rows.
 
 ### Foundation decision after Server audit
 
 - Keep the existing GET_AVATAR_ITEM_ONE route and 36-byte ACK serializer; do not duplicate or rewrite them.
-- Keep the existing NEW_SEASON_PASS route in place, but treat the ACK body as **pending R188607 wire validation** because its code comment cites an older/different raw opcode and the callback-level record shape is not the complete wire schema.
+- Keep the existing NEW_SEASON_PASS route and serializer in place. The fixed header and fixed row members now have a strong structural match to the R188607 Client; only the exact parser read sequence and nonzero subCount behavior remain to be confirmed.
 - The two request handlers are already present in the active Server branch. The remaining work is response-body verification and the other Lobby Event bootstrap requests/categories, not adding generic placeholder handlers.
 - No production source changes were made by this route audit; only this research document was extended.
 
