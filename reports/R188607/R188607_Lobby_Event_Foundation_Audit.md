@@ -500,3 +500,23 @@ All previous references in this report that described the UserInfo callback elem
 The Client opcode manifest records `eServer_NEW_SEASON_PASS_USER_INFO_ACK` raw 1330 with `Wire=b4 b4`. The Server sender writes two leading Int32 values (`0`, then row count), so the fixed header matches the two four-byte fields declared by the R188607 manifest. This validates the fixed header only; the manifest annotation does not define the dynamic row payload.
 
 The Client reward callback `OnRecvNewSeasonPassUserRewardAck` at VA `0x14163e680` uses a separate 20-byte callback-vector element stride. Its code then updates a manager-owned collection whose rows advance by `0x30` bytes. Do not reuse these reward-claim structures as the UserInfo row schema.
+### Season Pass UserInfo 48-byte Client record layout — member offsets confirmed
+
+The 48-byte stride is not just a length calculation. The Client's vector-copy helper at VA `0x1401f2440` copies the fixed members of each record at these offsets, then deep-copies the nested container beginning at offset `0x20`. The enclosing vector-copy routine at VA `0x1401f15c0` advances source and destination by `0x30` (48) bytes per record.
+
+| Client in-memory offset | Size | Observed operation | Server row field correspondence |
+|---:|---:|---|---|
+| `0x00` | 4 | copy Int32 | `Kind` |
+| `0x04` | 4 | copy Int32 | `Group` |
+| `0x08` | 1 | copy byte | `FreeLvl` |
+| `0x09` | 1 | copy byte | `PlusLvl` |
+| `0x0A–0x0F` | 6 | alignment/padding; not copied as fields | none |
+| `0x10` | 8 | copy Int64 | `StartMs` |
+| `0x18` | 8 | copy Int64 | `EndMs` |
+| `0x20` | 16 | deep-copy nested list/container | Server `subCount` plus its 3-byte entries populate this container |
+
+This gives a strong structural match for the existing Server serializer: its packed wire sequence is `i32 Kind, i32 Group, u8 FreeLvl, u8 PlusLvl, i64 StartMs, i64 EndMs, i32 subCount, then subCount × (u8,u8,u8)`. The 6 bytes of padding exist only in the Client's in-memory object; they are not sent on the wire. The Client callback record is 48 bytes because it contains the fixed members plus its nested container, not because the wire row itself is 48 bytes.
+
+**Updated assessment:** The earlier apparent 30-byte-wire versus 48-byte-memory mismatch is explained by the Client's in-memory layout. The current Server row field order and the Client record's copied fixed-member offsets align. The Server currently writes `subCount=0`, which creates an empty nested list; this is structurally valid for a row with no subentries. Do not add `Point`, `UsePeriod`, or `AccEnable` to this ACK solely because they are loaded into the Server-side helper struct: they are not present among the Client record's observed fixed members, and no evidence in this pass says they belong in this message.
+
+The R188607 manifest's `Wire=b4 b4` also matches the sender's two leading Int32 header fields. Remaining validation is to trace the receive parser's exact read sequence and test a real Client response, especially if nonzero subCount rows are required. The current serializer should be preserved rather than rewritten based on the older comment's wire ID.
