@@ -587,3 +587,54 @@ For commands with a status field, the parser routes nonzero status to the shared
 - Do not implement the remaining Stock Exchange subcommands from this table alone. Each feature still needs a concrete UI action → outbound serializer → network submission path and a confirmed receive callback/data effect.
 
 No Server code, opcode mapping, SQL, runtime configuration, Release build, or live Client test was changed/performed by this parser inventory.
+
+
+## 25. Stock Exchange outer-2168 outbound request builders — UI-to-wire paths confirmed
+
+A backward trace from the named Stock Exchange request log strings located the corresponding UI action paths and packet serializers. The serializers initialize outer opcode **2168 (0x0878)** and submit through the common network routine **0x1406e8f90**. This closes the outbound side for the named Exchange operations listed below; it does not assign undocumented business meanings to opaque arguments.
+
+### Confirmed request inventory
+
+| Client request name | UI/action code or builder | Nested command | Payload after command | Evidence |
+|---|---:|---:|---|---|
+| `request_StockExchangeSystem_Search` | UI path around `0x1401b5729`; builder `0x140758670` | **3** | two 32-bit zero/default fields, followed by a serialized string | Builder writes outer 2168, command 3, both 32-bit fields, string, then submits |
+| `request_StockExchangeSystem_ListInfo` | UI path `0x1401bcdc0`; builder `0x1407584a0` | **4** | two 32-bit arguments | Builder writes outer 2168, command 4, two 32-bit values, then submits |
+| `request_StockExchangeSystem_ListInfoRefresh` | UI path around `0x1401b43c5`; builder `0x1407584a0` | **4** | two 32-bit arguments | Same confirmed serializer as ListInfo; separate named UI action/log path |
+| `request_StockExchangeSystem_DetailInfo` | UI path `0x1401bce60` | **6** | one 32-bit argument | Inline serializer writes command 6 and one 32-bit value |
+| `request_StockExchangeSystem_UserBuyItem` | UI path around `0x1401b1405`; builder `0x140758870` | **8** | two 32-bit arguments | Builder writes command 8 and two 32-bit values |
+| `request_StockExchangeSystem_UserSellItem` | UI path around `0x1401abf8d`; builder `0x140758a40` | **10** | three 32-bit arguments | Builder writes command 10 and three 32-bit values |
+| `request_StockExchangeSystem_UserSellCount` | UI path `0x1401bd010` | **12** | none observed | Inline serializer writes command 12 and submits |
+| `request_StockExchangeSystem_UserSellLIst` | UI path `0x1401bd160` | **14** | none observed | Inline serializer writes command 14 and submits |
+| `request_StockExchangeSystem_UserFinishLIst` | UI path `0x1401ac2b0` | **16** | none observed | Inline serializer writes command 16 and submits |
+| `request_StockExchangeSystem_UserSellCancel` | UI path `0x1401bd2b0` | **18** | one 32-bit argument | Inline serializer writes command 18 and one 32-bit value |
+| `request_StockExchangeSystem_UserPointReceive` | UI path around `0x1401ae7a4`; builder `0x140758c70` | **20** | two 32-bit arguments | Previously confirmed in §§20–22 |
+
+All listed request paths use outer opcode 2168 and reach `0x1406e8f90`. For the helper builders, the relevant serializer bodies were inspected directly: `0x1407584a0` (command 4), `0x140758670` (command 3), `0x140758870` (command 8), `0x140758a40` (command 10), and `0x140758c70` (command 20). The remaining commands are written inline in their respective UI action handlers.
+
+### Correlation with the receive parser
+
+The outbound commands now align with several receive branches already documented in §24:
+
+| Outbound request | Receive branch candidate | Status |
+|---:|---:|---|
+| 4 (ListInfo / ListInfoRefresh) | 5 | **Strong structural pairing:** response branch reads status, two values, count, then 16-byte records; UI callback association still being traced |
+| 6 (DetailInfo) | 7 | **Strong structural pairing:** response branch reads status plus four 32-bit values; semantic callback still being traced |
+| 8 (UserBuyItem) | 9 | **Strong structural pairing:** response branch reads status plus two 32-bit values |
+| 10 (UserSellItem) | 11 | **Strong structural pairing:** response branch reads status plus two 32-bit values |
+| 12 (UserSellCount) | 13 | **Strong structural pairing:** response branch reads status plus one 32-bit value |
+| 14 (UserSellList) | 15 | **Strong structural pairing:** response branch reads status, count, then 20-byte records |
+| 16 (UserFinishList) | 17 | **Strong structural pairing:** response branch reads status, count, then 24-byte records |
+| 18 (UserSellCancel) | 19 | **Strong structural pairing:** response branch reads status plus one 32-bit value |
+| 20 (UserPointReceive) | 21 | **Confirmed pairing:** named UI request, serializer, receive parser, and callback chain are traced in §§20–22 |
+| 3 (Search) | Not assigned | The outbound request is proven, but no corresponding receive branch is assigned here; do not infer it from numeric adjacency |
+
+The even/odd pattern is now supported for the listed commands 4–20 by concrete outbound serializers and matching parser read-shapes. This is not a license to assume that every even command has an odd ACK, or that command 3's response is command 4 or 5. In particular, Search command 3 remains unpaired until its response path is traced.
+
+### Argument semantics and implementation boundary
+
+- **CONFIRMED:** named UI request paths, outer opcode 2168, nested command IDs, argument widths/counts, and network submission for the eleven request labels above.
+- **NOT YET CONFIRMED:** business meanings, units, validation, or database effects of the integer arguments; Search response mapping; and the exact UI callback/data effects for the non-UserPointReceive response branches.
+- The two UI labels ListInfo and ListInfoRefresh share the same command-4 serializer. Preserve that fact rather than inventing separate command IDs.
+- Do not implement database behavior or Server response payloads from the request names alone. Continue with parser callback-slot → concrete UI callback → local data model, then validate the server-side data source.
+
+No Server code, opcode mapping, SQL, runtime configuration, Release build, or live Client test was changed/performed by this static analysis.
