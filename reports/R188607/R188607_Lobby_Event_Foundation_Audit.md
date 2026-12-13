@@ -436,7 +436,7 @@ No corresponding non-identity entries for these raw request IDs were found in R1
 
 ### Season Pass UserInfo callback representation correction
 
-The Client function CTRNetEventHandler::OnRecvNewSeasonPassUserInfoAck at VA 0x14163e470 computes the input vector element count by dividing its byte span by 24. It then copies/assigns that vector into EventChannel manager storage at manager+0xa8. The 48-byte stride is therefore confirmed as the callback's in-memory element representation. It must not be mistaken for the serialized wire row size.
+The Client function CTRNetEventHandler::OnRecvNewSeasonPassUserInfoAck at VA 0x14163e470 computes the input vector element count by dividing its byte span by 48. It then copies/assigns that vector into EventChannel manager storage at manager+0xa8. The 48-byte stride is therefore confirmed as the callback's in-memory element representation. It must not be mistaken for the serialized wire row size.
 
 The current Server serializer emits, per row, i32 Kind + i32 Group + u8 FreeLvl + u8 PlusLvl + i64 StartMs + i64 EndMs + i32 subCount (30 bytes), after its initial two i32 header fields. This is plausibly transformed by the Client's packet parser into its 48-byte in-memory row/vector representation, but the actual R188607 receive parser has not yet been traced end-to-end. Keep the serializer unchanged pending that parser trace or a packet capture decoded against the R188607 Client.
 
@@ -470,7 +470,7 @@ This pass continued static disassembly of the R188607 executable. These findings
 - The callback calculates the input vector element count using `(end - begin) / 48`, so the callback's vector element stride is exactly 48 bytes.
 - It clears/replaces EventChannel manager storage beginning at `manager+0xa8` using the received vector.
 - The callback does not read packet bytes or decode individual fields. It is downstream of the packet decoder.
-- Therefore the 24-byte stride is confirmed only for the callback's in-memory record. It does not establish that the ACK wire row is 48 bytes or tell us which wire fields were discarded/derived.
+- Therefore the 48-byte stride is confirmed only for the callback's in-memory record. It does not establish that the ACK wire row is 48 bytes or tell us which wire fields were discarded/derived.
 
 The Server's current per-row output remains 30 bytes (i32 + i32 + u8 + u8 + i64 + i64 + i32). Whether the final i32 subCount is parsed and omitted from the 48-byte callback record, or whether another conversion occurs, remains unresolved. No serializer change is justified yet.
 
