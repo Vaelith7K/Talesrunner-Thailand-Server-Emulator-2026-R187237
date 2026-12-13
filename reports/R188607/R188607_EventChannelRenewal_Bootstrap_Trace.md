@@ -109,3 +109,28 @@ A scan of immediate constants for several EventChannelRenewal raw values found o
 - `1070 (0x42E)` appears in local object/control comparisons and construction paths in the inspected occurrences.
 
 This demonstrates why numeric immediates alone cannot identify EventChannelRenewal request builders. Any future request claim must show the packet writer/serializer and a call path into the actual network submission layer, or a clearly named `CNetClientManager::request_...` method with verified serialization.
+
+
+## 9. CTREventChannelRenewalManager RTTI/vtable follow-up
+
+The Client's MSVC RTTI was followed from the type descriptor string `.?AVCTREventChannelRenewalManager@@` at file offset `0x2927908`. Its Complete Object Locator is at file offset `0x25b0540`; the associated vtable begins at VA `0x141ce3650`.
+
+Selected vtable entries:
+- `0x1401f2790`: constructor/initialization path; installs the manager vtable and initializes UI/event-related members.
+- `0x1401f46b0`: substantial callback taking a data/control argument; validates local data and control identifiers and routes into UI/control/resource helpers.
+- `0x1401f4690`: thunk to `0x1413e0c30`.
+- `0x1401f46a0`: thunk to `0x141028f70`.
+- `0x1401f3940`: cleanup/destruction path for owned UI/resource members.
+- `0x1401f68e0`: layout/progress/update calculation and UI update path.
+- Other entries include UI object initialization, destruction, and forwarding thunks.
+
+The inspected manager vtable methods are UI/control lifecycle and presentation paths; none of the inspected bodies establishes an EventChannelRenewal packet send. The manager type name alone therefore does not identify a network protocol handler. The actual network receive dispatch and request builders may reside in the separate CNetClientManager / net-event handling layer.
+
+## 10. Current reverse-engineering conclusion
+
+The original plan to trace the identifier-20000 factory call into a network send is closed: that call is a UI data/resource accessor. The next search target is now the actual network layer:
+- correlate the named EventChannelRenewal raw opcodes with CNetClientManager request builders or protocol dispatch tables;
+- follow receive-side registrations for ACK IDs 450, 748, 927, 1007, 1237, 1277 and 2036;
+- distinguish UI/resource key lookups from packet construction by proving serialization and network submission.
+
+No production changes are justified by the current evidence.
