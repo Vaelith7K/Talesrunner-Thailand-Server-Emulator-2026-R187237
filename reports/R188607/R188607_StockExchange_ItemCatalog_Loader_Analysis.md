@@ -99,6 +99,45 @@ The actual file's full contents are conversation evidence; it is not a productio
 3. The Client exposes validation/error categories for fees, item eligibility, storage, price, listing-slot limits, expiry, reset/time, and database failure. These are useful targets for later parity checks, not permission to invent rules.
 4. The catalog can be used to validate item-name lookup, but the Server still needs authoritative database schema/procedure definitions and transaction semantics before implementing listing, purchase, cancellation, proceeds collection, or point receipt.
 
+
+## Actual EventChannel Exchange UI resource files received
+
+Seven matching `.data` files were uploaded and inspected in full. All are UTF-16LE JSON-like text resources. Six parse as strict JSON; `eventchannelexchangeyesno.data` has one trailing comma after `GuiName` in the Index 2 object and parses after removing that trailing comma. The original file was not modified.
+
+### Active UI selection
+
+- `eventchannelexchange.data`, `eventchannelexchangesales.data`, `eventchannelexchangesell.data`, `eventchannelexchangebuy.data`, and `eventchannelexchangefinish.data` each set `SelectIndex` to the string `"2"`.
+- Index 2 resolves to the `gui3/2025_Atelier/Lobby/2025_Atelier_Exchange...` family. Thus the supplied R188607 resource configuration selects the 2025 Atelier UI set, not Index 3's 2026 21st Anniversary UI set.
+- `eventchannelexchangeyesno.data` contains only Index 2 and Index 3 (no Index 1), with the same 2025 Atelier / 2026 Anniversary split. Its trailing comma is a syntax irregularity in the supplied file; whether the Client's parser tolerates it or the file is consumed by a permissive parser has not yet been confirmed.
+
+### Resource-by-resource contents
+
+| File | Confirmed configuration |
+|---|---|
+| `eventchannelexchange.data` | Index 1: `FeeItemNum=101099`; Index 2 and 3: `FeeItemNum=0`. All three: `RequestSize=50`, `SearchSize=100`. Each index selects a different Exchange main GUI and item dialog. Index 2 `GuideName` is the literal string `null`. |
+| `eventchannelexchangesales.data` | Selects the sales-table popup and item dialog GUI. Index 2 uses `gui3/2025_Atelier/..._Exchange_SalesTablePopup.gui`. |
+| `eventchannelexchangesell.data` | Selects the sell-success popup and item dialog GUI. Index 2 uses `gui3/2025_Atelier/..._Exchange_SellOk.gui`. |
+| `eventchannelexchangebuy.data` | Selects the buy-success GUI. Index 2 uses `gui3/2025_Atelier/..._Exchange_BuyOk.gui`. |
+| `eventchannelexchangefinish.data` | Selects the completed-sales record popup and item dialog GUI. Index 2 uses `gui3/2025_Atelier/..._Exchange_SalesTablePopup_RecordPopup.gui`. |
+| `eventchannelexchangeyesno.data` | Index 2 selects `gui3/2025_Atelier/..._Exchange_OKPopup.gui`; Index 3 selects the 2026 Anniversary equivalent. |
+| `eventchannelexchangedata.data` | Contains `RewardType=414` only. |
+
+### Interpretation boundaries
+
+1. `FeeItemNum=0` for the selected Index 2 is a real Client resource value. It does **not** by itself prove that listing, buying, or delivery is fee-free: the separate UI keys `StockExchangeFee` / `SellingPrice`, Server validation messages, and database transaction logic still need to be traced.
+2. `RequestSize=50` and `SearchSize=100` are confirmed configuration values. Their precise runtime use (page size, request batch, cap, or UI list limit) is not established by the resource files alone.
+3. `RewardType=414` is a configured numeric value. Its enum/category meaning is unresolved; do not treat it as an item ID or a Server reward type without cross-referencing Client code and Server data.
+4. The `.gui` paths identify which GUI assets are selected, but the GUI files themselves were not part of this upload. Widget names, control IDs, and click-handler bindings cannot be claimed from these `.data` files.
+5. The selected `2025_Atelier` skin is a UI-resource selection, not evidence that the Server uses 2025-era transaction rules. Protocol 2168 and the previously decoded nested commands remain the relevant wire family.
+
+### Implementation impact
+
+- Use the supplied resource configuration as the Client-side baseline for R188607: selected index 2, `RequestSize=50`, `SearchSize=100`, and `FeeItemNum=0`.
+- Keep `FeeItemNum` configurable/resource-driven rather than hardcoding a fee rule in Server code.
+- Continue to treat price, fee calculation, eligibility, inventory reservation, listing limits, expiry, settlement, cancellation, and proceeds collection as Server/database responsibilities requiring authoritative schema and procedure evidence.
+- Do not change the separate legacy `2162 → 2170` Thank Offering route or map raw outer `2168` into legacy `2170`.
+
+
 ## Safe next step
 
 Obtain authoritative live database definitions (`SHOW CREATE TABLE` / `SHOW CREATE PROCEDURE`, or a focused dump) and trace how the Client presents the item catalog and the fields returned by the Exchange list/detail responses. Then map catalog item IDs to the Server's item/ownership model before writing handlers.
