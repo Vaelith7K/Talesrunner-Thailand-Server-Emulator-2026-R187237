@@ -334,3 +334,14 @@ A source file containing R188607 comments or a README naming R188607 is not suff
 - Auction is a downstream Quick Win because the R188607 Client entry is through Lobby Event UI. Establish the Lobby Event UI entry and its real Client-to-Server route before implementing Auction operations; then ensure account, inventory and currency transaction foundations are ready.
 - The owner approved this priority order. First planned foundation is Lobby Core + Lobby Event. Do not begin code implementation until the owner explicitly authorizes that work.
 - Keep Talesbook, generic item on/off and MyRoom separate; items 58018/58019 are not MyRoom test evidence.
+
+
+## Lobby Core + Lobby Event execution state (2026-12-13)
+
+- Owner explicitly authorized starting the first Foundation Win: Lobby Core + Lobby Event.
+- Initial audit: `reports/R188607/R188607_Lobby_Event_Foundation_Audit.md`.
+- Exact R188607 binary identity reverified; Client includes `EventChannelRenewalUI` and direct Auction System Lobby UI resources/classes.
+- Current Server gap: no R188607 RX mapping or dedicated dispatch for EventChannelRenewal request families or direct Auction System request families. Existing Lobby Quest, Quest Event, Competition Event and Season Channel routes are distinct.
+- Raw 2170 `eServer_TR_Auction_PROTOCOL` remains untranslated and collides with logical 2170 Thank Offering dispatch. Do not merge these protocol families or alter legacy Thank Offering behavior to mask the collision.
+- Continue reverse-engineering exact Client bootstrap serializers/ACK parsers, then implement only evidence-backed R188607 routes. No production code/SQL change, Release build or live Client test has yet been performed in this audit.
+- The authorization is for this first foundation and necessary dependencies; it is not blanket authorization to begin unrelated systems.
