@@ -32,6 +32,25 @@ The following request was also checked:
 - The comparison R186937 server source also has no `USE_ITEM_BY_BUTTON` receive case or corresponding `ItemHandle` method. This is not evidence of a newly introduced R188607 regression.
 - A stale `LobbyUnhandledHandle` case for logical 771 incorrectly sent `USE_ITEM_BY_BUTTON_ACK`. Logical 771 is `eServer_NEW_ATTENDANCE_RECV_REWARD_REQ`, already consumed by `PackedAckMap` before `LobbyUnhandledHandle`; the stale branch was unreachable in the current receive order and has been removed. No handler or guessed ACK was added for logical 1121.
 
+
+## Additional confirmed Agent-to-Room gap and correction
+
+The outer R188607 opcode table maps:
+- eServer_TOWER_OF_ORDEAL_EVENT_GETITEM_REQ: wire 2098 -> logical 2106.
+- eServer_TOWER_OF_ORDEAL_EVENT_GET_QUIZBOX_REQ: wire 2100 -> logical 2108.
+- eServer_TOWER_OF_ORDEAL_EVENT_GetBoxList_REQ: wire 2103 -> logical 2111 (already dispatched).
+
+RoomServer declares logical 2106 as eRoom_GetBox and 2108 as eRoom_GetBox2. Existing handlers parse box ID/type (and the quiz answer for GetBox2), validate room state, grant the reward, and send the corresponding ACK. AgentServer previously forwarded only 2111, leaving 2106 and 2108 without outer dispatch.
+
+Correction made:
+- Added Agent outer dispatch cases for 2106 and 2108.
+- Added Handle_GetBox / Handle_GetBox2 forwarding wrappers. They preserve the complete packet and route it to the current RoomServer session; RoomServer remains responsible for parsing, validation, reward persistence, and ACK.
+- Added a fail-closed guard requiring a live in-game account with a valid RoomServer ID before forwarding.
+- Existing GetBoxList forwarding now shares the same guarded helper.
+- Added static acceptance assertions proving both outer routes connect to the existing RoomServer handlers.
+
+This is a source-level route correction. It is not yet Release-build or live-client verified.
+
 ## Changes
 
 - `RoomServer/RoomServer/AgentServer.cs`: add fail-closed diagnostic logging for translated Room opcodes without a dispatch case; no state mutation or synthetic ACK.
