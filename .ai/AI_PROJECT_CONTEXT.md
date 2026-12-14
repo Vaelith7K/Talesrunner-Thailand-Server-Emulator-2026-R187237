@@ -367,3 +367,9 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Continue the constructor/owner trace for the Mission validator context and prove or disprove identity with the Group/GroupList parser context.
 - Then continue downstream Mission descriptor/Reward Step lookup tracing. Do not implement mutating Reward Step handlers or invent Client SQL.
 - No production Server source, SQL, handler, or runtime configuration has been changed in this Mission research increment; no build or live Client test has been performed.
+
+
+### Mission parser context refinement — 2026-12-15
+- Condition Group and GroupList parser calls are branches within the same loader function `0x141722EB0`. It preserves the same incoming parent pointer and passes the same `[parent+0x08]` context to both parsers (`0x14171DA90` and `0x14171E8E0`).
+- Still unresolved: whether the Mission validator caller at `0x141722BD3` uses that same parent object. Continue tracing caller/owner dataflow; do not infer tree identity from matching offsets alone.
+- Updated pointer trace: `reports/R188607/R188607_Mission_Validator_Context_Pointer_Addendum.md`.
