@@ -422,3 +422,12 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Report: `reports/R188607/R188607_MissionGiveRewardStep_ACK_Record_Consumer_Addendum.md`.
 - No server code, opcode approvals, SQL, or config changed; no build/runtime/live Client verification.
 - Next: trace ACK packet parser/wire framing; continue validator context `+0x00` writer and raw1449 direction checks before implementing Reward Step handler.
+
+
+### MissionInfo request DWORD +0x0C — 2026-12-15
+- Reward Step request `0x1400F8830` reads payload DWORD `+0x0C` from the MissionInfo accessor result `0x141726D80`.
+- MissionInfo parser `0x141720480` initializes the payload's first three QWORDs from the context RB-tree sentinel pointer. Therefore `+0x0C` overlaps the high DWORD of the pointer at payload `+0x08`; it is not proven to be a MissionType/Category scalar.
+- Keep request DWORD 0 semantically unnamed until runtime capture or more Client code proves its value. Do not use it for reward mapping.
+- Report: `reports/R188607/R188607_MissionInfo_Request_Field_0C_Analysis.md`.
+- No Server source, opcode approvals, SQL, or config changed; no build/runtime/live Client verification.
+- Next: trace ACK parser/wire framing; continue validator context `+0x00` writer and raw1449 direction checks.
