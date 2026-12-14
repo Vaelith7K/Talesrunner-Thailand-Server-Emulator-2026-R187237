@@ -1013,3 +1013,10 @@ Function 0x1400F8830 is nevertheless confirmed as the Collection Helper manager'
 Thus the Reward Step member-function identification remains supported; only the claim that it occupies vtable slot 61 is withdrawn. The vtable itself has 0x14002F640 at that slot. Future virtual-method mapping must be based on the raw pointer table rather than the earlier inferred slot list.
 
 No source changes, build, or client test were performed.
+
+
+### Further qualification: Reward Step method pointer exists in a separate table region
+
+A full aligned-qword scan of the executable found the address 0x1400F8830 stored at file offset 0x1CD1270, which maps to VA 0x141CD1E70. This is outside the primary vftable installed at 0x141CD1088. Therefore, the raw primary-vftable correction above is valid, but it is too strong to label 0x1400F8830 categorically non-virtual: it appears as a function pointer in a separate pointer-table region, whose table start/RTTI owner has not yet been proven. The current defensible conclusion is: 0x1400F8830 is the Reward Step request method by its internal manager-state accesses, log string, and call to packet builder 0x140701E20; it is not primary-vftable slot 61. Its exact dispatch table/interface remains open.
+
+The function's internal path is independently confirmed: it reads the manager's mission-ID array at +0x238/+0x240, resolves the mission descriptor through 0x141726D80, takes descriptor DWORD +0x0C, looks up the per-mission state via 0x1400F2FA0, guards the state object's +0x38 in-flight flag, logs at 0x141CD1A90, and calls 0x140701E20 with the staged pair and state value.
