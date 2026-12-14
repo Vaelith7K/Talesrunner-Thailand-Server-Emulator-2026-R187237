@@ -1489,3 +1489,21 @@ This confirms the architecture gap is not merely a missing packet switch case:
 Implementation direction: prefer a dedicated Helper service/repository that reads authoritative persisted progress when raw 615 arrives, rather than attaching Helper progress to `User.Mission.MissionInfo` or expanding the legacy collection preload. If a short-lived in-memory cache is later added, it must be hydrated from that authoritative source and protected against concurrent Reward Step requests; it must not become the only persistence layer.
 
 No production code, database schema, build, or runtime/client state was changed.
+
+
+### StepInfo mapped-value call-site recheck (Client binary)
+
+A second pass disassembled the three relevant Collection Helper call-site families around `0x1400F3DDD`, `0x1400F73FB`, and `0x1400F76FF`, plus the shared lookup routines `0x1400F2FF0` and `0x1400F30F0`.
+
+Confirmed behavior:
+
+- `0x1400F2FF0` computes the candidate next progress index from the per-MissionID progress tree (stored value + 1, default 1), then checks whether the MissionID's StepInfo inner tree contains that candidate.
+- `0x1400F30F0` returns the inner StepInfo node's DWORD value on an exact hit; when the candidate is absent it walks backward through earlier candidate indices and returns the first mapped DWORD it finds, or zero if none exists.
+- The inspected call sites preserve the boolean result from `0x1400F2FF0` separately from the DWORD returned by `0x1400F30F0`. They then continue through mission/category descriptor arrays and other lookup trees. This is consistent with the mapped DWORD being a secondary Client-side lookup key/value, not itself the progress index.
+- The Reward Step request builder at `0x1400F8830` independently assembles its three request DWORDs from the selected mission descriptor and per-user progress lookup: MissionKind, MissionID, and next progress index. The StepInfo mapped DWORD is not serialized as one of those three request fields in the inspected builder.
+
+What remains unproven: the semantic name of the StepInfo mapped DWORD and the exact downstream object it selects in every UI/mission flow. The disassembly does not establish that it is a reward ID, item descriptor, reward group, threshold, or SQL key. Therefore server implementation must not use this value as a reward selector until a separate Client data flow or actual configuration row proves that relationship.
+
+This narrows the implementation boundary: request validation should use MissionID, MissionKind, and the next progress index; reward resolution still requires a separately evidenced authoritative mapping. The StepInfo value can be retained in an internal model for future use, but must not be reinterpreted as a grant instruction.
+
+Verification: static disassembly of the recovered R188607 Client executable. No production code, DB schema, build, or runtime/client state was changed.
