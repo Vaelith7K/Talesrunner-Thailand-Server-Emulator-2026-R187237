@@ -381,3 +381,10 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - All 103 Helper MissionIDs also appear in MissionInfo and MissionRewardInfo (640 matching reward rows). MissionRewardInfo is a strong reward-source candidate, not yet proven as the actual Reward Step grant source.
 - Reward Step builder `0x1400F8830` does not directly access `+0x40`; trace caller/virtual dispatch of accessor `0x141727570` and the 20-byte ACK transformation before implementing rewards.
 - Report: `reports/R188607/R188607_MissionRewardInfo_SharedContext_Candidate_Addendum.md`.
+
+
+### Validator singleton/context identity — resolved 2026-12-15
+- The observed Helper validation caller at `0x1400F0EB8` obtains the singleton from `0x141722140`, passes it as `this` to `0x1417224E0`, which forwards the same `RCX` to `0x1417227F0`; that function saves it in RBX and passes it to Validator `0x1417242E0`.
+- The resource loader `0x141722EB0` uses the same singleton accessor and derives the parser context from `[manager+0x08]`. Thus Validator and Group/GroupList/MissionInfo/MissionRewardInfo loader paths share the same runtime manager/context object for this path.
+- Remaining semantic gap: Validator second lookup tree at context `+0x00` still has no proven population source. Do not label it based on offset similarity.
+- Pointer report updated with exact call chain.
