@@ -875,3 +875,42 @@ Binary reviewed: `trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111
 - Therefore the first-write-wins behavior described above is scoped to one event-processing batch: duplicate keys within the same batch do not replace the first stored value, but the processed entries are subsequently removed. It is not evidence of a permanent first-write-wins user-progress store.
 - This gives a more accurate lifecycle: collect unique keyed event entries -> run typed object handlers over the collected entries -> clear the two transient trees. The separate accumulator at `0x142B43F40` is updated by applicable typed handlers and is not the same container as the transient event batch.
 - This is still client-side runtime state. It narrows the likely role of the Reward Step ACK records to event-batch inputs that trigger local typed handlers, rather than directly representing a durable server-side reward ledger.
+
+
+
+## Follow-up: selector-specific record resolution and object-registry dispatch (2026-12-15)
+
+The uploaded binary was re-materialized from the Library and re-verified before this pass:
+- File: `trgame_unpacked(1).exe`
+- SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`
+- Disassembly was checked directly at `0x141666400`, `0x141666610`, `0x1416666E0`, `0x140CC5800`, and `0x141667790`.
+
+### Selector 0x64 has a distinct two-stage resolver
+
+- In `0x141666400`, the low DWORD of the record's first QWORD is the selector. Selector `0x64` takes a distinct path; it is not handled as an ordinary key/value pair.
+- The path obtains a context through `0x140031CD0` and calls `0x140CC5800` with the record's second DWORD as lookup key.
+- `0x140CC5800` searches the ordered tree rooted at `[context+0x20]`, compares the key against node `+0x20`, and reads the payload at node `+0x28`. It returns a nested pointer at payload `+0xB0` only when that payload's discriminator at `+0x20` equals 3; otherwise it returns null.
+- The returned nested object is then checked for discriminator 4 at `+0x20`.
+  - If discriminator 4, the consumer walks the pointer vector `[object+0xD0, object+0xD8)`; for each non-null element it inserts that element's DWORD at `+0x1C` into the transient State Tree with value 1.
+  - Otherwise it inserts the resolved object's DWORD at `+0x1C` as the key and the ACK record's DWORD at `+0x08` as the value.
+- This grounds a selector-specific interpretation: for selector `0x64`, the second DWORD is a lookup key into a configuration/object tree, while the third DWORD becomes a value only on the non-type-4 branch. It is unsafe to model all 20-byte records as three generic mission/reward fields.
+
+### Post-event reader resolves State Tree keys through a separate global object registry
+
+- In `0x1416666E0`, the transient State Tree is traversed from the singleton's `+0x10) root; each entry key is node `+0x1C), and its associated DWORD value is node `+0x20).
+- Each key is looked up in a separate global ordered tree rooted at `0x14298A300), whose node key is `+0x20) and payload is `+0x28).
+- The payload is checked for discriminator 3; when it matches, the reader follows its nested pointer at `+0xB0) before selecting the typed processing path. This independently confirms that State Tree keys identify objects in a registry, rather than directly identifying DB rows or reward IDs.
+- The reader then dispatches by the resolved object's discriminator and, in one path, its 16-bit type at object `+0x02). The `0x00C8` path continues to call `0x14128B6D0`, which applies the keyed additive accumulator with cap 99 as already documented. Other type branches call separate handlers; their business labels remain unresolved.
+
+### The post-event routine also performs key-triggered refresh side effects
+
+Before walking the State Tree, `0x1416666E0` checks for several fixed keys and can issue separate requests:
+- Presence of key `0x00C8` invokes `0x140720ED0`, whose packet builder writes raw opcode `1986 / 0x07C2`; the uploaded R188607 opcode CSV names this `eServer_SHOP_CURRENT_TR`.
+- Presence of key `0x01F4` invokes `0x140712A80` with argument 1; presence of key `0x044C` invokes the same builder with argument 2. That builder writes raw opcode `50 / 0x0032` followed by a 16-bit argument; the opcode CSV names raw 50 `eServer_GET_EXP_REQ`.
+- Other fixed-key checks invoke additional handlers or request builders. These are independent side effects of the shared post-event consumer and must not be mistaken for the Reward Step ACK's own wire contract.
+
+### Implementation boundary refined
+
+- The ACK record stream is an event-batch input consumed by a selector-specific client dispatcher. The first QWORD is a selector plus lookup identifier; the third DWORD is consumed as a value on at least one branch, while other branches synthesize value 1 from object-owned child entries.
+- The client then resolves each resulting State Tree key through a separate object registry and invokes type-specific handlers; some handlers update additional local counters and some fixed keys trigger separate network refresh requests.
+- The exact semantics of the selector families, the `0x00C8` type, and the authoritative server-side persistence/claim rules remain unproven. No production source changes, build, or client test were performed.
