@@ -997,3 +997,19 @@ The constructor's vftable pointer at 0x141CD1088 was decoded as a function-point
 The same vftable includes methods at slots 1 (0x1400FC560), 9 (0x1400FC700), 17 (0x1400FC940), 21 (0x1400FC9A0), 23 (0x1400F9760), 28 (0x1400FA6F0), 32 (0x1400FA6E0), 36 (0x1400FB0E0), and 39–42 (0x1400F9E30, 0x1400FA020, 0x1400FA6A0, 0x1400FA0A0). These are candidate manager operations for subsequent targeted tracing; several slots are shared empty/default implementations and should not be assigned semantic names from their addresses alone.
 
 The vtable confirms the manager identity and supplies a stable method map, but does not close the file-loader gap: the literal path addresses 0x141CD0D80 and 0x141CD0E50 still have no direct code references. In particular, the `_LoadCategoryInfo` and `_LoadStepInfo` diagnostic strings are not sufficient proof that the corresponding path strings are passed to a parser. Future work should trace manager vtable operations and the generic resource-open API to find the actual runtime call chain.
+
+
+### Correction: 0x1400F8830 is a direct manager method, not vtable slot 61
+
+A raw read of the vftable installed by constructor 0x1400DF220 at VA 0x141CD1088 corrects the earlier vtable interpretation. The qword at index 61 (byte offset 0x1E8) is 0x14002F640, not 0x1400F8830. The prior statement that slot 61 points to RequestMissionGiveRewardStep was incorrect and is superseded by this correction.
+
+Function 0x1400F8830 is nevertheless confirmed as the Collection Helper manager's Reward Step request method through its direct code and data flow:
+- It receives the manager in RCX and reads the mission-ID array at manager +0x238..+0x240.
+- It resolves the mission descriptor through 0x141726D80, reads descriptor DWORD +0x0C, and performs the per-mission state lookup through 0x1400F2FA0.
+- It checks and sets the in-flight byte at the resolved state object's +0x38.
+- It logs using the literal CTRCollectionHelperMissionManager::RequestMissionGiveRewardStep (%d)(%d) at 0x141CD1A90.
+- It then calls packet builder 0x140701E20 with the two staged DWORDs and the looked-up third DWORD.
+
+Thus the Reward Step member-function identification remains supported; only the claim that it occupies vtable slot 61 is withdrawn. The vtable itself has 0x14002F640 at that slot. Future virtual-method mapping must be based on the raw pointer table rather than the earlier inferred slot list.
+
+No source changes, build, or client test were performed.
