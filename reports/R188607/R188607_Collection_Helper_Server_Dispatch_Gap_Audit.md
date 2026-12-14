@@ -583,3 +583,29 @@ A whole-image disassembly cross-check for absolute references to `0x1428EAFF8` a
 No other direct absolute-address reference to either root appears in the disassembly. This does not rule out access through a manager pointer or a copied root pointer, but it confirms that further population tracing must follow indirect object references/callbacks rather than expecting another static global-address xref.
 
 A complete call-instruction cross-check for the manager lookup helpers likewise shows their consumers remain within the manager region already documented. The global insert helper `0x1400F5FD0` has many unrelated callers across the executable, so its xrefs alone cannot be treated as evidence of writes to manager root `+0x28`.
+
+
+## Follow-up: Mission Reward Info parser destination and record shape (2026-12-14)
+
+The uploaded executable was rematerialized from the user's Library and rechecked; SHA-256 remains `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+
+### Reward Info loader shares the mission configuration context
+
+The generic mission loader routine invokes the Reward Info parser at `0x14171F790` from loader block `0x1417230B5`, then invokes the Mission Info parser at `0x141720480` from adjacent loader block `0x1417231A5`. Both blocks obtain their parser context from the same parent object field `[rdi+0x08]`. The Reward Info parser saves that context as `r13` and uses `r13+0x40` as its ordered-tree root; the Mission Info parser uses the same context's `+0x50) tree. This ties the Reward Info and Mission Info data structures to the same mission-configuration context used by the descriptor lookup path, rather than to the Collection Helper manager singleton.
+
+### Reward Info tree node and associated records
+
+In parser `0x14171F790`:
+- The destination tree is `context+0x40`.
+- New tree nodes are allocated as `0x40)-byte structures.
+- The parsed key is stored at node `+0x20).
+- The associated vector/container begins at node `+0x28).
+- For each accepted row, the parser appends a record of exactly `0x14) bytes to that node's associated vector. The fast path copies 16 bytes and writes the remaining DWORD separately; the fallback calls `0x1400D8800` with the same 20-byte source record.
+
+This establishes a mission-configuration Reward Info index keyed by a parsed DWORD, with one or more 20-byte records associated with each key. It is structurally separate from the Mission Info descriptor tree at context `+0x50), and separate from the Collection Helper manager's own auxiliary tree at global `0x1428EB010`.
+
+### Limits
+
+The parser's field-token conversion and source-column labels have not yet been fully resolved. Do not assume the Reward Info key is the Collection Helper mission ID, nor that its 20-byte records are identical in meaning to Reward Step ACK records merely because both have a 20-byte stride. The next step is to trace how Mission Info descriptor fields reference this Reward Info tree and whether any Reward Step caller/validator reads its records.
+
+No production source changes, build, or runtime/client test were performed.
