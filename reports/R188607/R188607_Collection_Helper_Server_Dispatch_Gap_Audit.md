@@ -1128,3 +1128,21 @@ The previously unresolved descriptor DWORD at +0x0C is now identified as Mission
 This establishes descriptor +0x0C = MissionKind and descriptor +0x08 = MissionNum for the legacy Mission Info descriptor contract. The R188607 Reward Step request builder 0x140701E20 reuses the same MissionKind value as DWORD 1, places the selected Mission ID as DWORD 2, and places the next-progress index derived from the Collection Helper progress map as DWORD 3. Thus the 12-byte request can now be described as `MissionKind, MissionID, NextProgressIndex` at the client data-flow level. This semantic identification is strongly supported by two legacy request call sites plus the server's matching read order and DailyMission branch; it does not imply that Reward Step uses the legacy reward transaction or stored procedure.
 
 No server source changes, build, or client test were performed.
+
+
+### Reward Step request field semantics corrected and strengthened: MissionKind / MissionID / NextProgressIndex
+
+The Mission Info descriptor field at +0x0C is identified as MissionKind, not merely an unknown config integer:
+
+- In Mission Info parser 0x141720480, source token index 3 is converted to a DWORD at the temporary row structure +0x08, and source token index 4 is converted to a DWORD at +0x0C. The descriptor-copy helper 0x141721C70 copies these fields to the persistent descriptor at the same offsets.
+- The parser inserts the descriptor into the Mission Info tree rooted at context +0x50 using the first converted value (descriptor +0x08) as the lookup key. This is the MissionID field used by callers of 0x141726D80.
+- Independent legacy-reward callers at 0x141032488 and 0x14013450B read descriptor +0x0C and +0x08, stage them in that order, and call the raw-370 packet builder 0x1407015D0.
+- The matching AgentServer `Mission.Handle_MissionGiveReward` reads DWORD 1 as `num`/MissionKind and DWORD 2 as `missionNum`; it passes them to `mission_GiveRewardEx` in that order and explicitly treats MissionKind 3 as DailyMission while other values use ordinary Mission state.
+
+The R188607 Reward Step request builder 0x140701E20 therefore sends a 12-byte body whose client-side meanings are now supported as:
+
+1. DWORD 0: MissionKind (copied from Mission Info descriptor +0x0C).
+2. DWORD 1: MissionID (selected mission key).
+3. DWORD 2: NextProgressIndex (the stored Collection Helper progress DWORD plus one, from 0x1400F2FA0).
+
+This identifies the field semantics and config provenance; it does **not** authorize reuse of the legacy raw-370 reward procedure for raw-1651 Reward Step. The latter still has distinct StepInfo configuration, in-flight state, 20-byte success event records, and 16-bit failure selector.
