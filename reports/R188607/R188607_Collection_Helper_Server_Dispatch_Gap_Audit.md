@@ -536,3 +536,14 @@ This is evidence that descriptor validity depends on additional mission/conditio
 ### Correction / confidence boundary
 
 `0x1417240A0` is a reset/cleanup routine invoked from registry initialization; it is not itself the descriptor file loader. The descriptor tree lookup remains `0x141726D80` on the registry object's `+0x50` tree. The exact writer that populates this tree, and whether `EssenMissionInfo.txt` is that writer's source, remain open.
+
+
+### Loader entry-point precision correction
+
+The adjacent loader blocks have now been separated by their actual entry offsets:
+- `0x141722EB0`: Condition Group resource; calls `0x14171DA90`.
+- `0x141722FC7`: Condition Group List resource; calls `0x14171E8E0`.
+- `0x1417230B5`: Mission Reward Info resource; calls `0x14171F790`.
+- `0x1417231A5`: Mission Info resource; calls `0x141720480`.
+
+The Reward Info loader's path is `script/mission/EssenMissionRewardInfo.txt` (VA `0x141F64D78`); the Mission Info loader's path is `script/mission/EssenMissionInfo.txt` (VA `0x141F64CB0`). These entry points construct parser descriptors from embedded static templates, invoke their respective parsers, and report load failure through the generic mission dispatcher logging path. The exact destination tree for the Mission Info rows is still to be followed; no direct insertion into registry root `0x142B64920` is claimed yet.
