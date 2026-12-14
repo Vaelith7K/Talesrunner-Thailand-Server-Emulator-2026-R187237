@@ -489,3 +489,21 @@ The uploaded R188607 executable was rechecked directly (SHA-256 `9b7526b6b2bc498
 
 ### Current conclusion
 The R188607 client binary proves that the Reward Step request reads a value from manager tree `+0x28`, but the population/write path for that tree has not been located. The additional `+0x40` tree exists and is cleaned up, but its purpose is also unresolved. The ACK 836 update to `0x142B5C270` remains a separate collection-object path. No server implementation should be based on conflating these structures.
+
+
+## Follow-up: trace the Reward Step descriptor registry (2026-12-14)
+
+The Reward Step request's descriptor lookup was followed beyond `0x141726D80`. This resolves the configuration owner as a separate global registry, not the Collection Helper manager singleton.
+
+- `0x141722140` initializes a registry rooted at global `0x142B648D0`. It allocates a configuration object at `0x142B648D8` and several nested ordered-tree sentinels/containers. One tree sentinel is stored at configuration-object offset `+0x50`, global `0x142B64920`.
+- `0x141726D80` obtains the registry configuration object through `[registry+0x08]`, then searches its `+0x50` tree by the requested mission ID, comparing against node key `+0x20`. It returns the node payload at `node+0x28`, or null when absent.
+- Reward Step request caller `0x1400F8B93` supplies the configured mission ID to this lookup and reads DWORD `descriptor+0x0C` from the returned payload. This confirms the descriptor is sourced from a separate mission/configuration registry and is not a node in manager tree `+0x28`.
+- Registry initialization continues through `0x141722280` and tail-calls `0x1417240A0`. The latter performs cleanup/reset work over nested records and associated per-entry vectors/trees; this inspection does not yet identify the original resource/parser that populates the descriptor registry.
+- The config registry's `+0x50` descriptor tree and the Collection Helper manager's `+0x28` request-state tree are therefore distinct. Do not infer that the descriptor's `+0x0C` value is the per-mission progress value.
+
+This narrows the request's three DWORD provenance:
+1. DWORD 0: descriptor payload DWORD at `+0x0C`, obtained from registry `0x142B648D0`'s config tree.
+2. DWORD 1: mission ID selected from the Collection Helper manager's configured mission-ID array.
+3. DWORD 2: manager `+0x28` tree lookup result (found node value + 1, or default 1).
+
+The third DWORD's state population remains unresolved. The registry lookup and manager state lookup are separate mechanisms.
