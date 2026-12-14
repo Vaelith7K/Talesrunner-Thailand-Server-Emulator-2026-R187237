@@ -609,3 +609,34 @@ This establishes a mission-configuration Reward Info index keyed by a parsed DWO
 The parser's field-token conversion and source-column labels have not yet been fully resolved. Do not assume the Reward Info key is the Collection Helper mission ID, nor that its 20-byte records are identical in meaning to Reward Step ACK records merely because both have a 20-byte stride. The next step is to trace how Mission Info descriptor fields reference this Reward Info tree and whether any Reward Step caller/validator reads its records.
 
 No production source changes, build, or runtime/client test were performed.
+
+
+## Follow-up: Mission descriptor condition-reference validation (2026-12-14)
+
+Revalidated the executable at SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+
+### Descriptor +0x98 is a one-DWORD reference vector
+
+Validator `0x1417242E0` performs the following checks:
+1. It obtains the Mission descriptor using `0x141726D80` from the supplied mission ID.
+2. It reads the descriptor's pointer at `descriptor+0x98`.
+3. It requires that vector's byte length, rounded down to a DWORD boundary, to be exactly 4 bytes.
+4. It reads the sole DWORD and looks it up through `0x140CC57C0`.
+
+The lookup helper `0x140CC57C0` searches the ordered tree rooted at `[context+0x20]`, using the supplied DWORD as the key, and returns the associated payload at tree node `+0x28`. The validator then converts the payload's internal pointer sequence to a DWORD vector through `0x14171CC30`. That helper copies the DWORD at `source_element+0x04` for each pointer in the source sequence.
+
+### A second keyed lookup follows
+
+The validator passes the first DWORD from the converted vector to `0x1417218C0`. This helper searches a different tree rooted at `[context]` and returns the matching node payload at `node+0x28`. The validator then requires fields in that returned payload to satisfy:
+- DWORD at payload `+0x08` equals `1`
+- DWORD at payload `+0x10` equals `1,000,000` (`0xF4240`)
+
+Only after these checks does the validator return true.
+
+### Interpretation boundary
+
+This proves that Mission descriptor `+0x98` contains a single DWORD reference which traverses two keyed configuration lookups before a fixed payload predicate is checked. It is strong evidence that the field participates in a condition/configuration validation chain, but the resource column names and business meaning of the two tree keys are not yet established. The helper names are intentionally kept as addresses; do not label them as reward IDs, condition IDs, or unlock counts without parser-to-field proof.
+
+This gives a concrete bridge between the Mission descriptor and the condition/configuration trees. The next step is to map the two lookup trees to the Condition Group and Condition Group List parsers, then inspect whether the Reward Info tree at configuration `+0x40` is read by the same validator or a separate reward-validation path.
+
+No production source changes, build, or runtime/client test were performed.
