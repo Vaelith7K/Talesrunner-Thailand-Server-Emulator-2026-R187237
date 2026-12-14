@@ -1396,3 +1396,22 @@ Safe implementation boundary at this point:
 The existing legacy `MissionGiveReward_ACK` writes each reward as five DWORDs: `type, id, count, int.MaxValue, 0` (20 bytes). The R188607 Client also advances by 20 bytes but its Collection Helper callback reads only the first QWORD and the DWORD at offset +8. The final two DWORDs are not consumed in that callback.
 
 This makes the legacy five-DWORD record a useful structural reference for a future separate Reward Step serializer, but not proof that the metadata values must be copied. Other systems demonstrate different record shapes: the Anniversary integrated reward ACK writes six DWORDs per reward (24 bytes), and Quest reward ACK has its own six-field layout. Keep the Reward Step serializer isolated and use the legacy 20-byte metadata values only if a complete packet capture or additional Client consumer confirms them.
+
+### Correction after tracing the live AgentServer fallback: Collection Helper list is already routed to an empty ACK stub
+
+The earlier gap summary overstated the absence of Collection Helper list dispatch and ACK serialization. A direct read of the current branch's `ClientConnection.cs` and `PackedAckMap.cs` shows the existing behavior:
+
+1. R188607 RX table already contains raw 615 -> logical 1747 for `COLLECTION_HELPER_MISSION_GET_USER_MISSION_REQ`.
+2. `ClientConnection` resolves RX before its main switch. The unhandled logical 1747 reaches the `default` arm, which calls `PackedAckMap.TrySendEmptyAck`.
+3. `PackedAckMap.ReqOpcodeToAckOpcode` already pairs logical 1747 with logical 1976, and `AckOpcodeIntCount` sets the ACK body to one DWORD.
+4. `PackedEmptyAck` writes the ACK opcode followed by one zero DWORD. R188607 TX table maps logical 1976 back to raw 312.
+
+For the native list ACK, the Client reads a DWORD record count followed by count key/value pairs. The current one-DWORD stub therefore returns a valid empty list (count=0), rather than failing to dispatch or omitting the ACK entirely.
+
+**Corrected gap:** Collection Helper list wire routing, ACK opcode translation, and the empty-list response already exist. What is missing is a real data provider that loads the per-MissionID progress map and serializes its records. The existing stub must be replaced by a dedicated handler/serializer, not duplicated with a second dispatcher case. The prior statements that the list request had no dispatcher path or no ACK writer should be read as superseded by this correction.
+
+### Logical opcode namespace ceiling: candidate IDs require registry maintenance
+
+The outer protocol namespace registry currently declares `Opcodes` as 757 members with declared interval 1..2572 (`ProtocolNamespaceRegistry.cs`). This is an admission-time evidence contract, not a ushort encoding limit. Candidate logical IDs 3000–3002 are representable by the int-backed enum and are below the proven signed `WriteOP` limit 32767, but they sit **outside the registry's current declared interval**.
+
+If the candidate IDs are eventually adopted, update the outer namespace registry's declared maximum and member count, and the corresponding evidence reference, alongside the enum additions. Do not loosen the validator or alter the declared range in advance of actually adding the named enum members. Client raw wires 1651, 836, and 1851 are below the Agent socket RX ceiling 8192 and TX signed-write ceiling 32767; the logical IDs still need real declarations and mapping evidence.
