@@ -598,3 +598,18 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Detailed report: `reports/R188607/R188607_MissionRewardInfo_Helper_UI_Consumer_Addendum.md`.
 - No production C# source, opcode table, SQL, or runtime configuration changed. No build, runtime test, or live Client verification performed.
 - Next exact work: (1) find the writer/owner of shared `context+0x00` used by the validator; (2) classify the remaining `0x141727570` callers and trace whether the Helper UI-selected records are forwarded into the Reward Step success callback/ACK transformation. Keep mutating Reward Step implementation blocked until the grant and transaction path is proven.
+
+
+## 2026-12-15 — Reward Step request and MissionRewardInfo record layout closed
+
+- Revalidated branch before this increment: `work/r187237-room-inner-opcode-compat`, HEAD `9adb15faf8d272716537ef377e02f330487936e0`.
+- Identified Client request routine `0x1400F8830` from its exact log string `CTRCollectionHelperMissionManager::RequestMissionGiveRewardStep (%d)(%d)`.
+- Primary request raw opcode is `0x0673` / 1651. Payload after the 16-bit opcode is 12 bytes: MissionInfo descriptor DWORD `+0x0C` (semantic name unresolved), MissionID, and selected/current StepIndex.
+- The same sender conditionally emits a second opcode-only packet `0x05A9` / 1449 when Client setting `EnableMissionSystem` is not the string `false`. Candidate mapping in `R188607OpcodeTable` is raw 1449 -> logical 1777 `eServer_GUILD_MISSION_GET_USER_GUILD_MISSION_REQ`; existing dispatch calls `Mission.Handle_GetGuildMissionList`. The mapping is not approved (approved RX/TX lists remain empty), so do not activate it without direction/dispatch evidence.
+- Closed the MissionRewardInfo 20-byte record mapping by tracing parser `0x14171F790` called for `script/mission/EssenMissionRewardInfo.txt`: tree key = fdMissionNum; record +0x00=fdClass, +0x04=fdRewardID, +0x08=fdAmount, +0x0C=zero reserved, +0x10=fdMissionStep. The Helper UI consumer's filters and class branches now align with the parsed schema.
+- Client UI usage: class 100 uses fdRewardID in item/config lookup; class 2904 uses fdAmount in a UI format with resource key `MSG_POINT_BY_ACHIEVE`. These do not prove server grant semantics.
+- Client CSV contains Reward Step request 1651, success ACK 836 (`b8 b4`), failure ACK 1851 (`b8 b2`). Current Server legacy enum/dispatch lacks the Reward Step-specific names/case; old `eServer_MISSION_GIVE_REWARD_REQ` handler is not proven equivalent.
+- Success ACK callback `0x1415EC0D0` uses a separate 20-byte vector. Do not equate it with MissionRewardInfo records by stride alone.
+- No Server code, opcode approvals, SQL, or config changed; no build/runtime/live Client test.
+- Detailed report: `reports/R188607/R188607_MissionGiveRewardStep_Request_Record_And_Sidecar_Addendum.md`.
+- Next: trace shared validator context `+0x00` writer; prove raw 1449 mapping/direction; map MissionInfo descriptor `+0x0C`; trace ACK vector fields and the reward-grant transaction before implementing the new handler.
