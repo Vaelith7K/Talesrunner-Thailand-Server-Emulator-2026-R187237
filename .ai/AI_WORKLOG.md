@@ -560,3 +560,17 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - This narrows the previous open question: Group and GroupList do share a parser context; what remains unproven is whether the validator caller at `0x141722BD3` supplies the same parent object to `0x1417242E0` as the object passed into loader `0x141722EB0`.
 - Updated `reports/R188607/R188607_Mission_Validator_Context_Pointer_Addendum.md` with the refinement. No production source, SQL, build, or runtime behavior changed.
 - Next: trace the parent-object owner/dataflow into the validator caller and compare it to the parent passed into the shared Group/GroupList loader. Do not assign semantic labels to the validator's second lookup tree until that identity is established.
+
+
+## 2026-12-15 — MissionRewardInfo shared-context correction
+
+- Reopened the earlier claim that `EssenMissionRewardInfo.txt` belongs to an unrelated Mission manager. Static disassembly disproves the "separate context" portion of that claim.
+- Singleton accessor `0x141722140` returns manager object `0x142B648D0`; initialization `0x141722280` stores the shared context created by `0x14171D6A0` at manager `+0x08`.
+- Common loader `0x141722EB0` parses ConditionGroup (`0x14171DA90`), GroupList (`0x14171E8E0`), MissionRewardInfo (`0x14171F790`), and MissionInfo (`0x141720480`) using the same `[manager+0x08]` context.
+- MissionRewardInfo parser inserts into context `+0x40`; MissionInfo parser inserts descriptor records into `+0x50` and resolves associated GroupList data from `+0x30`. CategoryInfo loader `0x1400F5160` uses the same singleton/context and resolves its second parsed integer (schema field `fdMissionNum`) against the MissionInfo tree at `+0x50`.
+- The research repo config files show all 103 CategoryInfo Helper MissionIDs also exist in MissionInfo and MissionRewardInfo. There are 640 matching MissionRewardInfo rows across all 103 IDs (320 class 100, 320 class 2904). Schema: `fdMissionNum,fdClass,fdRewardID,fdAmount,fdMissionStep`.
+- Client helper `0x141727570` reads the shared context `+0x40` MissionRewardInfo tree by key and copies its node vector to an output object. The Reward Step builder `0x1400F8830` itself still does not directly call this helper or read `+0x40`; direct consumption in the Helper claim path remains unproven.
+- Therefore supersede the previous statement that MissionRewardInfo is wholly disconnected/separate-context. Current classification: **strong candidate reward catalogue, not yet proven as the Helper Reward Step grant source**. Do not infer class semantics or ACK record transformation.
+- Detailed report: `reports/R188607/R188607_MissionRewardInfo_SharedContext_Candidate_Addendum.md`. Collection Renewal remains separate.
+- No production Server source, SQL, handler, or runtime behavior changed; no build/live test.
+- Next exact step: trace caller/virtual dispatch for `0x141727570` and determine whether its 20-byte entries feed the Helper Reward Step response/ACK or only UI/preview. Then map class/selector semantics from actual dataflow.
