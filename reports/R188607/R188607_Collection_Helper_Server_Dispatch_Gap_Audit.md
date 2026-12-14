@@ -652,3 +652,34 @@ The two lookup roots used by validator `0x1417242E0` can now be tied to their co
 - The parser-to-tree linkage supports identifying the structures by their source files: the `[context]` tree is populated by `EssenMissionConditionGroup.txt` parser `0x14171DA90`; the `[context+0x20]` and `[context+0x30]` trees are handled by `EssenMissionConditionGroupList.txt` parser `0x14171E8E0`.
 
 This establishes the source-file/tree-root mapping, but does **not** yet establish the business meaning of the individual DWORD keys or the exact names of the row columns. Keep those semantic labels unresolved until the parser's input-field extraction is traced back to authoritative column definitions or corroborating runtime data. No production source changes, build, or client test were performed.
+
+
+## Parser field-position trace and Reward Info separation (2026-12-14)
+
+Further disassembly of the parser bodies provides positional (not semantic) CSV-column evidence:
+
+### `EssenMissionConditionGroup.txt` parser `0x14171DA90`
+
+- The parser builds a row object and inserts it into the tree rooted at the supplied context pointer. The ordered-tree key is the DWORD at row-object offset `+0x04`; the node payload at `+0x28` points to the row object.
+- The parser extracts zero-based source field indices 3 through 8:
+  - field 3 -> row DWORD `+0x04` (tree key)
+  - field 4 -> row DWORD `+0x00`
+  - field 5 -> row DWORD `+0x08`
+  - field 6 -> row DWORD `+0x0C`
+  - field 7 -> row DWORD `+0x10`
+  - field 8 -> row byte `+0x14`
+- This is a verified positional mapping from the parser's field-index selection and stores. The actual CSV column names and meanings are not present in this binary evidence.
+
+### `EssenMissionConditionGroupList.txt` parser `0x14171E8E0`
+
+- The parser uses the ordered tree rooted at `context+0x20`; it selects a row key from zero-based source field index 5 (integer conversion result at `0x14171EFCE`, subsequently used as the key in the `+0x20` tree search).
+- It also accesses a separate tree rooted at `context+0x30` using another parsed DWORD. The full semantic role of that second tree and the exact row-to-payload relationship remain unresolved.
+- The parser also accesses an auxiliary structure at `context+0x60`; do not conflate this with the validator's second lookup tree, which is rooted at `context` and populated by the Condition Group parser.
+
+### Reward Info is a separate configuration structure
+
+- `EssenMissionRewardInfo.txt` parser `0x14171F790` inserts into a distinct ordered tree rooted at `context+0x40`.
+- The tree node key is a 64-bit value at node `+0x20`; node payload at `+0x28` owns a vector of fixed 20-byte records (the parser's append path advances the destination by `0x14` bytes).
+- The verified validator `0x1417242E0` does not access `context+0x40` in its disassembled lookup chain. Its observed lookups are `context+0x20` followed by `context`. This supports treating Reward Info as a separate structure from the condition-reference validation chain; it does not prove that no other reward-validation routine reads Reward Info.
+
+Column names and business semantics remain deliberately unresolved. No production source changes, build, or client test were performed.
