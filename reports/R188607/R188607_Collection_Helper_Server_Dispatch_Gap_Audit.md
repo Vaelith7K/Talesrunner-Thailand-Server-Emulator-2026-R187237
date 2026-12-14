@@ -743,3 +743,28 @@ The disassembly of the callers adds useful constraints on how the lookup helpers
 ### Semantic boundary
 
 The call sites establish control-flow dependencies and exact key provenance, but not the user-facing names of the UI actions or the meanings of the checked flag byte. The native Reward Step network request builder remains the separate path already documented at `0x140701E20`. No production source changes, build, or client test were performed.
+
+
+## Corrected downstream packet identity: legacy Mission Give Reward vs R188607 Reward Step (2026-12-14)
+
+The downstream function previously referenced as `0x1407015D0` has now been decoded as a packet builder, and its native opcode was resolved against the repository's R188607 client opcode table.
+
+### Reward Info gate -> legacy Mission Give Reward
+
+- Function `0x1407015D0` writes native opcode `0x0172` (decimal 370).
+- R188607 client opcode table maps raw 370 to `eServer_MISSION_GIVE_REWARD_REQ`.
+- The packet body is exactly 8 bytes, copied as one 64-bit value from the caller-supplied pointer. Callers stage two DWORDs in that memory.
+- The Reward Info gate callers therefore lead to the legacy `eServer_MISSION_GIVE_REWARD_REQ` path, not the R188607 Reward Step request.
+- This is strong evidence that `0x141724910` is used as an eligibility/reference predicate for the legacy mission reward request. Do not infer the precise semantic names of the two DWORDs without further provenance.
+
+### Separate R188607 Reward Step request
+
+- Function `0x140701E20` writes native opcode `0x0673` (decimal 1651), confirmed in its packet construction block at `0x1407020E8`.
+- Its body is 12 bytes: an 8-byte value dereferenced from the caller's pointer, followed by a 4-byte value from `r8d`.
+- Its caller `0x1400F8830` stages the first two DWORDs from Mission Info descriptor offsets `+0x0C` and mission ID, then passes the third DWORD from the per-mission step/count lookup.
+- The request builder also traverses a separate manager configuration/state structure before sending, so the packet is emitted only after its caller's preconditions and in-flight flag handling.
+- This confirms that the old Mission Give Reward packet (raw 370, 8-byte body) and the R188607 Reward Step packet (raw 1651, 12-byte body) are distinct protocol operations.
+
+### Implementation consequence
+
+Server work must not route raw 370 to the R188607 Reward Step handler, nor reuse the legacy Mission Give Reward serializer/ACK as a substitute for raw 1651. The two operations need separate dispatch, validation, state transition, and response contracts.
