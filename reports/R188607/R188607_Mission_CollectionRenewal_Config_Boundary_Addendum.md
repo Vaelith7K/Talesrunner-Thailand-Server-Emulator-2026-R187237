@@ -99,3 +99,15 @@ Server repository reports used:
 - SQL/DB changes: none.
 - Build: not run.
 - Runtime / live Client test: not run.
+
+
+## 2026-12-15 correction — MissionRewardInfo is not a separate-context resource
+
+The earlier Server implementation consequence that advised not to use `EssenMissionRewardInfo.txt` because it was loaded by a separate Mission dispatcher context is superseded.
+
+New disassembly proves:
+- The common loader `0x141722EB0` loads ConditionGroup, GroupList, MissionRewardInfo and MissionInfo through the same singleton and shared `[manager+0x08]` context.
+- MissionRewardInfo parser `0x14171F790` inserts into shared context `+0x40`; MissionInfo descriptor parser `0x141720480` inserts into `+0x50`.
+- All 103 Collection Helper MissionIDs are present in MissionInfo and have 640 matching MissionRewardInfo rows.
+
+Accordingly, `EssenMissionRewardInfo.txt` is now a strong reward-source candidate for Collection Helper, not a proven Reward Step grant source. The Reward Step builder `0x1400F8830` does not directly access context `+0x40` in the inspected path. Trace its consumer/ACK path before implementing reward mapping. This correction does not change the finding that Collection Renewal ObjectInfo/SettingInfo/RankReward are separate and are not the Helper reward source.
