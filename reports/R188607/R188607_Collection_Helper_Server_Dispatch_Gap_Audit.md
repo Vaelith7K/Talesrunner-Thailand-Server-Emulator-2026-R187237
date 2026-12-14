@@ -289,3 +289,13 @@ The full caller at `0x1400F8830` was re-read around the request send:
 - Before sending, it checks manager byte `+0x38`; if already set, it skips the send. Otherwise it sets that byte to 1, logs the mission ID and step/count value, and calls packet builder `0x140701E20`.
 
 This strengthens the caller provenance and shows a one-at-a-time/in-flight guard in this manager instance. It does not prove the descriptor DWORD's business meaning or whether the guard is reset by every success/failure path; those require tracing the corresponding callbacks and reset sites.
+
+
+### Reward-step in-flight guard reset paths (2026-12-14)
+
+The manager byte at offset `+0x38`, set immediately before sending a Reward Step request, is explicitly cleared by both located result wrappers:
+
+- Success wrapper `0x1415EC0D0`: calls manager singleton `0x1400F2E00`, writes zero to manager byte `+0x38`, logs the returned record count, refreshes raw-615 user info, and forwards the success records to the consumer at `0x141666610`.
+- Failed wrapper `0x1415EC170`: calls the same manager singleton and writes zero to byte `+0x38` before logging and forwarding the failed result to `0x141727200`.
+
+This confirms the flag is an in-flight guard released on both success and failure callback paths. It is not evidence of a persistent claimed/completed state.
