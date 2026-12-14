@@ -1231,3 +1231,27 @@ This narrows the server work into two independently testable pieces:
 2. A post-commit inventory refresh using the same authoritative read/serialization path as successful shop purchases.
 
 No SQL body or Client-side SQL definition was assumed. The stored procedure names and parameter calls above are read from the existing AgentServer source. No AgentServer source file was modified, no build was run, and no client test was performed in this investigation pass.
+
+### Existing free-item grant operation: verified through New Attendance
+
+A further server-side path resolves the previous open question about whether AgentServer already has a free reward grant primitive. `AgentServer/AgentServer.Packet/AttendanceHandle.cs`, method `TryClaimNewAttendance`, uses the existing stored procedure `usp_giveItemByDescNum` directly for rewards without invoking the shop purchase flow.
+
+Verified call contract from the AgentServer caller:
+
+- Opens a MySQL connection and starts a transaction.
+- Inserts a server-owned claim row into `usernewattendanceclaim` before granting, with a primary key over (UserNum, ClaimDate, RewardType) to prevent duplicate claims.
+- Loads reward rows from `essenrewardgroupdetail` by a server-selected reward group ID; currently accepts only reward type 100 and positive item ID/count.
+- Calls `usp_giveItemByDescNum` once per reward row, passing `usernum`, `itemDescNum`, `pcheck=1`, `pGiveCount`, and output parameter `ret`.
+- Treats nonzero `ret` as failure, rolls back the claim and grants together, and commits only after every item grant succeeds.
+- After commit, `Handle_NewAttendanceReward` sends the claim ACK and refreshes each awarded item through `ItemHandle.SendAvatarItemOne`; it also marks TR/EXP for refresh.
+
+This proves the existing AgentServer codebase already uses a direct, non-shop, server-authorized inventory grant procedure and demonstrates a transaction pattern that combines a claim marker with item grants. It is the strongest current candidate for the Collection Helper grant adapter.
+
+Important limits:
+
+- The SQL body of `usp_giveItemByDescNum` is not present in the inspected AgentServer caller, so this audit does not claim its internal behavior beyond the caller's parameter contract and observed return-code handling.
+- The Attendance caller only proves item reward type 100. It does not establish support for all Reward Step ACK event selectors, currencies, experience, mission-state updates, or other reward categories.
+- The Attendance idempotency table is specific to daily attendance. Collection Helper needs its own per-user/per-mission progress and atomic claim key; reusing `usernewattendanceclaim` would be semantically incorrect.
+- The Collection Helper StepInfo mapped DWORD has not yet been proven to be an `essenrewardgroupdetail.fdRewardGroupID`. Do not connect those fields until Client config cross-references or server config evidence establishes that mapping.
+
+Implementation consequence: if Collection Helper reward definitions resolve to ordinary item rewards compatible with `usp_giveItemByDescNum`, the handler can call this existing grant primitive inside the same transaction as its own progress/claim persistence, then use the verified inventory refresh path after commit. If the existing progress storage cannot share that transaction, the implementation must not claim atomicity; introduce a dedicated persistence adapter/schema only where required. No new Client SQL definition is expected.
