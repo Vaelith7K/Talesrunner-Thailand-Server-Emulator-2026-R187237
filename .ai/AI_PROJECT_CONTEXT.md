@@ -483,3 +483,7 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Reports: `reports/R188607/R188607_RewardStep_ACK_20Byte_Record_And_HelperReward_Crosscheck.md`; prior report corrections appended for root+0 and raw1449.
 - No Server source, opcode approval, SQL, or config changed; no build/runtime/live Client verification.
 - Next: prove ACK header/count framing and trailing fields; identify authoritative grant/persistence for class100/2904; only then implement Reward Step handler.
+
+
+### Correction — Reward Step ACK header semantics
+- ACK header DWORD +4 is read/logged by success/failure wrappers, but it is not proven to be StepIndex. If the header echoes the first two request DWORDs, it may be MissionID; this remains unverified. Do not label either ACK header DWORD until the packet parser is traced.
