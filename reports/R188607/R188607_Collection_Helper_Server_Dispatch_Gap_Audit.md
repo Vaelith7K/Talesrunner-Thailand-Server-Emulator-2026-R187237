@@ -683,3 +683,25 @@ Further disassembly of the parser bodies provides positional (not semantic) CSV-
 - The verified validator `0x1417242E0` does not access `context+0x40` in its disassembled lookup chain. Its observed lookups are `context+0x20` followed by `context`. This supports treating Reward Info as a separate structure from the condition-reference validation chain; it does not prove that no other reward-validation routine reads Reward Info.
 
 Column names and business semantics remain deliberately unresolved. No production source changes, build, or client test were performed.
+
+
+## Reward Info runtime lookup path (2026-12-14)
+
+A separate runtime consumer of the Reward Info tree has been identified at `0x141724910`. This is distinct from the condition-reference validator `0x1417242E0`.
+
+Observed behavior of `0x141724910`:
+
+1. Receives the configuration context through its first argument; obtains the tree rooted at `[context+0x40]`.
+2. Searches that ordered tree using the 32-bit key passed in `edx` (the tree node stores the key in its 64-bit key slot at `+0x20`).
+3. Obtains the selected node's payload vector from node `+0x28`.
+4. Iterates the vector as 32-bit values.
+5. For each value, searches a second ordered tree rooted at `[context+0x20]`, using that value as the key.
+6. For a matching node, reads its payload pointer at node `+0x28` and tests byte `payload+0x48`. It returns true when at least one vector value resolves to a node whose byte at `+0x48` is nonzero; otherwise it continues and eventually returns false.
+
+This establishes a concrete runtime relationship: Reward Info entry -> list of DWORD references -> lookup in the Condition Group List tree -> per-entry active/valid byte at payload `+0x48`. The exact semantic name of that byte and the referenced DWORDs remains unknown.
+
+Static call-site search found callers at `0x140134527`, `0x1410324A4`, and `0x14172B55D`. Two callers first resolve a Mission Info descriptor through `0x141726D80`, then pass descriptor payload DWORD `+0x08` as the key to `0x141724910`. On success they pass descriptor DWORDs `+0x08` and `+0x0C` to `0x1407015D0`. This is consistent with a mission/UI-side reward availability or display gate, but the exact user-visible meaning of the downstream action has not been established.
+
+A related helper `0x141724800` follows a similar vector-to-`context+0x20` lookup pattern, but starts from the tree at `context+0x30`; it is called from multiple additional client paths. Its precise semantic role remains open.
+
+No production source changes, build, or client test were performed.
