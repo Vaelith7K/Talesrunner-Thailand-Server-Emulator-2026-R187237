@@ -453,3 +453,13 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Report: `reports/R188607/R188607_Helper_Condition_Data_Server_Source_Validation.md`.
 - No Server code, opcode approval, SQL, or config changed; no build/runtime/live Client verification.
 - Next: trace Helper mission kind/progress loading, operator0/4 event update paths, category data equivalence, and Reward Step grant/ACK transaction.
+
+
+### Helper user-list request/ACK linked to Reward Step — 2026-12-15
+- Client raw615 request sends no body; success raw312 ACK has `b4` descriptor and populates Helper manager `+0x28` state tree; raw2051 failure wrapper logs failure.
+- Client accessor `0x1400F2FA0` returns stored state DWORD +1; Reward Step request uses this as StepIndex. The ACK state value is therefore a zero-based integer used to derive the next step; exact semantic label remains unproven.
+- Server enum/candidate mapping exists (615->1747, 312->1976), but no approved mapping, request dispatch, handler, or ACK packet class exists. Failure 2051 also lacks an enum in the inspected Server opcode file.
+- Existing Server collection mission loader uses `missionKind=11` and populates `MissionInfo.challengeState`; plausible source for the Client map value, not yet confirmed. Client category vs Server type mapping remains unproven.
+- Report: `reports/R188607/R188607_CollectionHelperMission_UserList_Request_ACK_ServerGap.md`.
+- No Server code, opcode approval, SQL, or config changed; no build/runtime/live Client verification.
+- Next: trace raw312 packet parser and map wire framing; confirm challengeState/category mapping; trace Reward Step grant transaction before implementing.
