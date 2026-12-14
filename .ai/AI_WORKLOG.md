@@ -574,3 +574,12 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Detailed report: `reports/R188607/R188607_MissionRewardInfo_SharedContext_Candidate_Addendum.md`. Collection Renewal remains separate.
 - No production Server source, SQL, handler, or runtime behavior changed; no build/live test.
 - Next exact step: trace caller/virtual dispatch for `0x141727570` and determine whether its 20-byte entries feed the Helper Reward Step response/ACK or only UI/preview. Then map class/selector semantics from actual dataflow.
+
+
+## 2026-12-15 — Validator and parser context object identity closed
+
+- Traced the actual Helper validation call chain: `0x1400F0EB8` calls singleton accessor `0x141722140`; `0x1400F0EED` passes the returned pointer to `0x1417224E0`; wrapper `0x1417224E0` calls `0x1417227F0` with the same RCX; `0x1417227F0` stores RCX in RBX and passes it to Validator `0x1417242E0` at `0x141722BD3`.
+- The common resource loader `0x141722EB0` also uses the same `0x141722140` singleton accessor and derives parser context from `[manager+0x08]`.
+- Therefore the validator and parser paths share the same runtime manager/context object for the observed Helper validation route. This supersedes the prior unresolved parent identity note.
+- Updated `reports/R188607/R188607_Mission_Validator_Context_Pointer_Addendum.md`.
+- Remaining: trace who populates context root `+0x00`, which the Validator's second lookup uses; then continue MissionRewardInfo consumer tracing. No server/SQL/build/runtime changes.
