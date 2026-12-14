@@ -514,3 +514,11 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Direct Helper-manager callsite linkage remains unproven; Helper condition event validation remains incomplete.
 - Report: `reports/R188607/R188607_MissionUserUpdate_CompleteCheck_Existing_Server_Path.md`.
 - Next: trace Helper callsites, condition event sources, raw312 map semantics, and Reward Step handler.
+
+
+### Helper StepInfo thresholds and per-step state — 2026-12-15
+- 320 StepInfo rows across 103 Helper missions; step counts 1=6, 2=8, 3=76, 5=12, 10=1. Thresholds are monotonic per mission, range 1..3,600,000.
+- ConditionGroup has 263 rows: 23 one-condition missions, 80 three-condition missions; every group has one 2,100,000,000 fdGoalPoint sentinel. This sentinel is not StepInfo AchievedPoint.
+- Client UI keeps StepInfo threshold separate from per-MissionID progress-map step selector; RewardInfo is filtered by MissionStep.
+- Server MissionInfo has no explicit step field and MissionHolder has no StepInfo/RewardInfo loader. challengeState is not proven to be the step counter.
+- Report: `reports/R188607/R188607_Helper_StepThresholds_And_ConditionGroup_Relationship.md`.
