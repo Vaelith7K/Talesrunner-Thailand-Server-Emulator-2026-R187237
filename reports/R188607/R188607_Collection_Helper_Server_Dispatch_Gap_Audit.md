@@ -1609,3 +1609,16 @@ The two dedicated Helper files expose category, mission number, step index, and 
 Relevant research-repository blob SHAs: CategoryInfo `5f115adf89abef74c815b5898b1a74f920f99857`; StepInfo `fabc22506918cc9015439e2a7cd5a8342c28642d`; Collection Renewal ObjectInfo `632bc786d1025dde9ddad12f09ce084216806d1e`; SettingInfo `d738c352ff9d608e8c78319366bf7e80ff3cfb53`; RankReward `88bccb281ddcbbf224099e1ccdd440b76cbf7f92`.
 
 No production server source, opcode mapping, SQL migration, or handler was changed. No build or live-client test was run.
+
+
+### 2026-12-15 correction — MissionRewardInfo shares the Helper mission-manager context
+
+The earlier paragraph in this audit that described `EssenMissionRewardInfo.txt` as a separate manager/context with no shared root is superseded by `reports/R188607/R188607_MissionRewardInfo_SharedContext_Candidate_Addendum.md`.
+
+New static evidence:
+- The common loader `0x141722EB0` loads ConditionGroup, GroupList, MissionRewardInfo and MissionInfo through the same singleton's `+0x08` context pointer.
+- MissionRewardInfo parser `0x14171F790` inserts into shared context `+0x40`; MissionInfo parser `0x141720480` inserts descriptors at `+0x50`.
+- CategoryInfo loader `0x1400F5160` resolves its MissionNum field against that same MissionInfo descriptor tree.
+- All 103 Helper MissionIDs in CategoryInfo also occur in MissionInfo and MissionRewardInfo; 640 matching reward rows exist for those IDs.
+
+This changes the classification to **strong candidate reward catalogue**. It does not yet prove the Reward Step builder consumes the `+0x40` table: the inspected builder `0x1400F8830` does not directly call the accessor `0x141727570`. Do not implement grants until that call/consumer path and the ACK row transformation are proven.
