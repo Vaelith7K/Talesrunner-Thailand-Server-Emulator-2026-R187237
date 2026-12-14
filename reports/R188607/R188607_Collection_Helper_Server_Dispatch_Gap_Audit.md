@@ -418,3 +418,22 @@ The ACK handler's success path at `0x1406CFBD2–0x1406CFBF0` does not directly 
 The function `0x141666610` has many direct callers across the binary, so it is a reusable collection/vector consumer rather than uniquely identifiable as the Reward Step callback from its address alone. Its observed 20-byte record loop and tree updates are structurally consistent with the success vector, but the exact vtable target for the Reward Step session object must be resolved before attributing that consumer's callback-owned tree to this ACK path.
 
 This corrects the confidence level of the previous section: the Reward Step ACK definitely decodes a vector of 20-byte records and invokes its success virtual callback; `0x141666610` independently demonstrates a consumer for that record shape and a callback-owned tree update, but the exact dispatch-target identity is not yet established.
+
+
+## Follow-up: resolve the Reward Step success callback path (2026-12-14)
+
+The exact native dispatch path is now confirmed by disassembly:
+
+1. The raw 836 ACK handler at `0x1406CF461` reads the 64-bit header field and count, then reads each record using a 20-byte stride. It obtains the callback object from `[session+0x6610]`, reads its vtable, and invokes slot `+0x788` with the 64-bit header field and vector.
+2. The concrete callback implementation at `0x1415EC0D0` clears the Collection Helper manager in-flight byte at singleton `0x1400F2E00` + `0x38`, logs the response, calls the empty-body list refresh request builder `0x140703B30`, then calls `0x141666230` to obtain a separate global collection object and tail-jumps to `0x141666610` with that object and the 20-byte-record vector.
+3. `0x141666610` iterates the vector with a 20-byte stride. For each record it passes:
+   - record DWORD 0 (low half of the first QWORD) as the primary selector,
+   - record DWORD 1 (high half of the first QWORD) as the secondary selector,
+   - record DWORD 2 (offset +8) as the third value,
+   into `0x141666400`.
+4. `0x141666400` branches on the primary selector. Some branches perform additional lookups; accepted branches eventually call `0x141666670` or `0x141667790`. The latter uses the collection object subobject at `this+0x10`, searches by the supplied DWORD key, and calls generic tree insertion `0x1400F5FD0` with the key/value pair (key = its `edx` argument; value = its `r8d` argument).
+5. The collection object returned by `0x141666230` is a separate lazily initialized global object rooted at `0x142B5C260`; it is not the Collection Helper manager singleton at `0x1428EAFD0`. Therefore this ACK callback's tree update path must not be described as a direct write into the manager's per-mission state root `0x1428EAFF8`.
+
+The callback relationship is now resolved at the function level: vtable slot `+0x788` reaches `0x1415EC0D0`, which processes the ACK records through the separate collection object. The meaning of the selector constants and the relationship, if any, between this global collection object and the Reward Step request's third DWORD remain unresolved. The trailing 8 bytes of each 20-byte record are still not read by this callback's iteration loop.
+
+Correction to earlier shorthand: do not call `0x141666610` a direct manager-state updater. It is a record dispatcher that updates a distinct collection object for selected record types.
