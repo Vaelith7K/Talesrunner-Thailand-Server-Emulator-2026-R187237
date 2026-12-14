@@ -974,3 +974,17 @@ The string pool around script/CollectionRenewal/EssenMap_CollectionRenewal_Objec
 Important qualification: the exact ObjectInfo path at 0x141CC3B30 still has no direct code xref, so the path-to-parser association is based on its tightly adjacent string cluster and matching parser diagnostics/code, not a proven file-open call. It should not be used as the Collection Helper ObjectInfo source without further evidence.
 
 The Collection Helper mission strings are a separate cluster near 0x141CD0D08–0x141CD0F40: CTRCollectionHelperMissionManager::_LoadCategoryInfo, _LoadStepInfo, EssenCollectionHelperMissionInfo.txt, EssenMissionStepInfo.txt, onRecvMissionGiveRewardStepOK/Failed, and onRecvUserCollectionHelperMissionListOK. The actual two mission file paths still have no direct code xrefs in this build. Keep the two resource families separate during future parser tracing.
+
+
+### Collection Helper manager constructor layout: named category container, unproven file-loading path
+
+The allocation/constructor chain identifies a 0x500-byte manager object: caller 0x140151C11 allocates 0x500 bytes, zero-initializes it, and calls constructor 0x1400DF220. The constructor initializes several distinct subobjects/containers:
+
+- At manager +0x1E0 it initializes a container-like subobject and stores the diagnostic label `CTRCollectionHelperMissionManager::_LoadCategoryInfo - %s` at its first field. It then initializes the subobject's empty fields and sentinel state.
+- At manager +0x228 it initializes a separate container-like subobject through 0x14140E570 and stores a different diagnostic/type string at its first field. Its teardown path is 0x14140E640.
+- At manager +0x320 it initializes another object through 0x1400E9320; several further tree/list sentinels and vectors are initialized at offsets +0x3E0, +0x3F8, +0x440, and +0x450.
+- Manager +0x4D0 stores the `vMissionGiveRewardStepOK` diagnostic string and associated state fields.
+
+This gives a reliable object-layout anchor for future xref tracing: +0x1E0 is explicitly tagged with the LoadCategoryInfo diagnostic, and +0x228 is a separate owned structure. It does **not** prove that +0x1E0 or +0x228 is populated from the two named text files: there are still no direct code references to the literal file-path VAs 0x141CD0D80 or 0x141CD0E50 in the disassembly. The `_LoadStepInfo - %s` string at file offset 0x1CD0D48 likewise has no direct code xref. Treat these strings as diagnostic artifacts until the runtime file-open/parse call chain is found.
+
+No source changes, build, or client test were performed.
