@@ -547,3 +547,28 @@ The adjacent loader blocks have now been separated by their actual entry offsets
 - `0x1417231A5`: Mission Info resource; calls `0x141720480`.
 
 The Reward Info loader's path is `script/mission/EssenMissionRewardInfo.txt` (VA `0x141F64D78`); the Mission Info loader's path is `script/mission/EssenMissionInfo.txt` (VA `0x141F64CB0`). These entry points construct parser descriptors from embedded static templates, invoke their respective parsers, and report load failure through the generic mission dispatcher logging path. The exact destination tree for the Mission Info rows is still to be followed; no direct insertion into registry root `0x142B64920` is claimed yet.
+
+
+## Follow-up: Mission Info parser destination and descriptor field layout (2026-12-14)
+
+Direct disassembly of the exact R188607 binary confirms the Mission Info parser's insertion target and the descriptor payload layout.
+
+### Mission Info parser writes to the descriptor tree at context +0x50
+
+- Loader entry `0x1417231A5` builds a 0x30-byte parser descriptor from the embedded template at `0x141F64CB0`, whose resource path is `script/mission/EssenMissionInfo.txt`, then calls parser `0x141720480`.
+- Parser `0x141720480` keeps its context object in `r15`. In the row insertion path it computes `r14 = r15 + 0x50` (`0x14172136F`), searches that tree, allocates a 0xC8-byte node/record, writes the mission ID key at node `+0x20`, constructs the payload at node `+0x28` via `0x141721C70`, then inserts the node into the `r15+0x50` tree via `0x14002A880` (`0x141721404–0x141721466`).
+- The lookup `0x141726D80` searches the descriptor registry's `+0x50` tree and returns node payload `+0x28`. Thus the Mission Info parser's row insertion format matches the descriptor lookup's node/payload format. This closes the earlier gap between the Mission Info loader and the descriptor lookup structure at the data-structure level. The loader's caller/context identity should still be kept explicit rather than inferred from matching offsets alone.
+
+### Descriptor payload fields copied from the parsed row
+
+Helper `0x141721C70` initializes the payload at node `+0x28`:
+- Payload DWORD at `+0x08` is copied from parsed-row DWORD `+0x08`.
+- Payload DWORD at `+0x0C` is copied from parsed-row DWORD `+0x0C`.
+- Payload bytes/structures at subsequent offsets are copied from parsed-row offsets `+0x10`, `+0x30`, `+0x38`, `+0x58`, `+0x78`, `+0x80`, `+0x88`, and `+0x98` into corresponding payload fields. The helper also writes the payload vtable pointer.
+- Reward Step request's first DWORD is therefore the second DWORD in the descriptor payload's initial pair, i.e. payload `+0x0C`, and its provenance is a DWORD copied from parsed Mission Info row offset `+0x0C`. The semantic column name/value meaning is still unknown without the resource file/header and row parser's exact field mapping.
+
+The Mission Info parser also enforces a parsed-column count of 13 in its row-processing validation path before accepting a row. Do not assume those 13 columns' labels or semantics from the count alone.
+
+### Important boundary
+
+This proves the Mission Info parser inserts into the tree-shaped destination passed as its context `+0x50`, and that the node/payload layout matches the lookup path. It does not prove that the separate Collection Helper manager state tree at `0x1428EAFF8` is populated by this parser. The manager tree and descriptor registry remain separate structures.
