@@ -66,7 +66,7 @@ The earlier raw 1485/742 capture is R187237-profile evidence and must not be use
 ## Verification status
 
 - Static source audit: complete for the files listed above.
-- R188607 client binary disassembly in this execution: not performed; the previously uploaded executable is not mounted in the current runtime.
+- R188607 client binary disassembly: completed in the 2026-12-14 follow-up using the re-uploaded executable; the initial source-only audit above predates that inspection.
 - Build: not run.
 - Runtime/client test: not run.
 
@@ -125,3 +125,22 @@ This is consistent with the ACK parser building a collection and forwarding it i
 - The reward-step request/callback strings refer to a separate operation and must not be conflated with the initial user-list request.
 
 No production source changes, build, or runtime/client test were performed.
+
+
+### Outbound raw-615 request construction
+
+The same executable contains a concrete request builder:
+
+- VA: `0x140703B30`
+- Log string: `CNetClientManager::requestOptionalMissionGetUserInfo`
+- It initializes a packet buffer with a 2-byte payload length, writes opcode `0x0267` (decimal 615) at the packet payload start, advances the packet cursor by exactly 2 bytes, and calls the common send routine `0x1406E8F90`.
+- No additional request fields are written before the send call. This establishes that raw 615 is an empty-body request (opcode only).
+- Callers found include `0x1415EADFF` and `0x1415EC128`; the latter is reached from the Collection Helper reward-step success callback path, which refreshes the optional-mission user-info list after the reward step.
+
+This is compatible with the R188607 opcode CSV row `615,eServer_COLLECTION_HELPER_MISSION_GET_USER_MISSION_REQ,` (empty Wire field).
+
+### Reward-step request is a separate operation
+
+The Collection Helper manager's `RequestMissionGiveRewardStep` log string points to a separate builder path at `0x140701E20`. That builder writes opcode `0x0673` (decimal 1651, `eServer_MISSION_GIVE_REWARD_STEP_REQ`) and serializes additional fields. It is not the empty-body raw-615 list request and must be implemented/audited as a separate operation.
+
+The current AgentServer receive switch audit did not find a case for logical `eServer_MISSION_GIVE_REWARD_STEP_REQ` either. This is a second potential implementation gap for the full Collection Helper reward flow, pending a focused handler/procedure audit.
