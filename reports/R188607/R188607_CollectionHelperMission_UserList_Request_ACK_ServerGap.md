@@ -125,3 +125,14 @@ Next:
 2. Compare Helper CategoryInfo `fdCategory` with the existing Server collection `fdType` data source; no SQL assumptions.
 3. Confirm whether `MissionInfo.challengeState` is the map value before writing the new ACK serializer.
 4. Trace Reward Step success ACK serialization and the authoritative grant/persistence transaction.
+
+
+## 2026-12-15 correction — kind-11 backend hypothesis withdrawn
+
+The Client MissionInfo resource contains all 103 Helper MissionIDs with second numeric field 15. The Client also uses descriptor +0x08 as a kind-like lookup value, while Reward Step request DWORD 0 is read from descriptor +0x0C.
+
+The Server generic `mission_GetMissionUserInfo` stores kind-15 records in `User.Mission.MissionInfo`, and `Handle_UpdateMission` / `MissionHolder.UpdateByCondition` support kind 15. This is now the more relevant existing Server progress path.
+
+The earlier suggestion that `optional_collectionMission_Load` / `collectionMission_GetUserMission` (missionKind 11) might back the Helper user list is withdrawn. That is a separate legacy collection path. `challengeState` remains a candidate for the Client map value only; raw312 parser/DB semantics are unverified.
+
+Detailed report: `reports/R188607/R188607_Helper_MissionKind15_Server_Progress_Path.md`.
