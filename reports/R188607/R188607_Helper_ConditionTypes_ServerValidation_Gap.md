@@ -101,3 +101,8 @@ The current Server has no proven complete evaluator for the Helper fdType set an
 2. Map those events to authoritative Server events/data already available.
 3. Determine whether the new Helper state map is `MissionInfo.challengeState` or a separate per-step progress value.
 4. Only then implement step-threshold validation and reward grant/persistence.
+
+
+## 2026-12-15 addendum — StepInfo threshold is separate from ConditionGroup goal
+
+Helper StepInfo has 320 rows across 103 missions; all per-mission thresholds are non-decreasing and range 1..3,600,000. Every Helper ConditionGroup has one fdGoalPoint sentinel 2,100,000,000, so this value must not be mistaken for the step threshold. The Client UI separately obtains StepInfo AchievedPoint and the per-MissionID step selector. See `reports/R188607/R188607_Helper_StepThresholds_And_ConditionGroup_Relationship.md`.
