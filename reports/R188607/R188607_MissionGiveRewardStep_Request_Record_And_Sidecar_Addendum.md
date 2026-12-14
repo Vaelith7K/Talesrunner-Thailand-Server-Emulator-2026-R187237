@@ -141,3 +141,14 @@ Verification boundary:
 - Live Client verification: not run.
 - SQL schema/stored procedure for the new Client: unknown.
 - No production Server code, opcode manifest, SQL, or config was changed.
+
+
+## 2026-12-15 correction — raw1449 and Reward Step ACK record
+
+Raw1449 is now identified by Client CSV and sender disassembly as `eServer_GUILD_MISSION_GET_USER_GUILD_MISSION_REQ`, sent as a no-body Guild Mission refresh sidecar. Existing Server logical1777 dispatches to `Mission.Handle_GetGuildMissionList`; response logical158 is serialized by `GetGuildMissionList_ACK`. See:
+
+`reports/R188607/R188607_GuildMission_Refresh_Sidecar_Raw1449.md`
+
+The Reward Step success ACK consumer at `0x141666610` reads the first three DWORDs of each 20-byte record and ignores the final two. The existing Server `MissionGiveReward_ACK` serializer emits five Int32s per row (type, id, count, int.MaxValue, 0), providing a matching row-width/first-three-field reference only. The new ACK header and grant transaction remain separate and unproven. See:
+
+`reports/R188607/R188607_RewardStep_ACK_20Byte_Record_And_HelperReward_Crosscheck.md`
