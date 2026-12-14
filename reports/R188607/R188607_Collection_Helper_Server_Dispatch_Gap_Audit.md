@@ -1368,3 +1368,31 @@ This is a genuine logical-opcode collision risk: allowing inbound raw 1651 to fa
 - 3002: Reward Step failed ACK (TX raw 1851)
 
 Before using those IDs, check every enum bound, opcode validation, resolver, diagnostics, and test assumption that currently treats 2572 as the maximum. The current table's 505 -> 1651 mapping must remain intact for Dolimpan; do not rename or repurpose it. No mapping or enum change was made in this pass.
+
+### Reward selector provenance in existing AgentServer handlers
+
+A focused comparison across existing reward handlers establishes three selector meanings, but also exposes why meaning alone is not enough to implement a Collection Helper grant:
+
+| Reward type | Existing AgentServer evidence | What is actually established |
+|---:|---|---|
+| 100 | `AttendanceHandle.TryClaimNewAttendance` loads `essenrewardgroupdetail`, accepts only type 100, and grants with `usp_giveItemByDescNum` inside its own transaction | ordinary inventory item grant is implemented and refreshed through `ItemHandle.SendAvatarItemOne` |
+| 200 | `Anniversary.anniversaryAction` adds `rewardCount` to `Account.TR` for type 200 | TR selector meaning; this handler's stored procedure is `usp_anniversaryAction`, so it does not prove a generic direct TR grant operation |
+| 500 | `Anniversary.anniversaryAction` adds `rewardCount` to `Account.Exp` for type 500 | EXP selector meaning; persistence and DB side effects are delegated to the Anniversary procedure |
+
+The legacy Mission reward path reinforces the persistence boundary:
+
+- `Mission.Handle_MissionGiveReward` calls `usp_mission_GiveRewardEx` and, only after it returns mission/reward rows, marks `TRNeedUpdateFromDB` and `EXPNeedUpdateFromDB`.
+- The C# method reads reward type/id/amount from the procedure's second result set; it does not itself issue item, TR, or EXP grants.
+- Therefore the existing source does not expose a generic, verified C#-side durable TR/EXP grant primitive suitable for Collection Helper. Copying the Anniversary in-memory increments would risk changing only the live session value without matching the DB balance. Reusing `usp_mission_GiveRewardEx` or `usp_anniversaryAction` would couple Collection Helper claims to unrelated mission/event business rules.
+
+Safe implementation boundary at this point:
+
+1. Type 100 can be supported only after Collection Helper has a server-owned, idempotent claim transaction that owns progress and invokes the proven item-grant primitive.
+2. Types 200 and 500 have identified meanings, but remain **blocked for Collection Helper granting** until a durable, generic balance-update path or an explicit supported procedure contract is found.
+3. Any other type remains unsupported until its meaning and durable grant path are both demonstrated.
+
+### Reward record metadata: compare existing serializers, do not cargo-cult
+
+The existing legacy `MissionGiveReward_ACK` writes each reward as five DWORDs: `type, id, count, int.MaxValue, 0` (20 bytes). The R188607 Client also advances by 20 bytes but its Collection Helper callback reads only the first QWORD and the DWORD at offset +8. The final two DWORDs are not consumed in that callback.
+
+This makes the legacy five-DWORD record a useful structural reference for a future separate Reward Step serializer, but not proof that the metadata values must be copied. Other systems demonstrate different record shapes: the Anniversary integrated reward ACK writes six DWORDs per reward (24 bytes), and Quest reward ACK has its own six-field layout. Keep the Reward Step serializer isolated and use the legacy 20-byte metadata values only if a complete packet capture or additional Client consumer confirms them.
