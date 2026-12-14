@@ -690,3 +690,15 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Approved RX/TX lists remain empty; no activation or code change made.
 - Detailed report: `reports/R188607/R188607_GuildMission_Refresh_Sidecar_Raw1449.md`.
 - Next: trace Client raw119 parser; evaluate raw1449 RX and raw119 TX as exact proposals; continue Reward Step handler/grant transaction.
+
+
+## 2026-12-15 — Reward Step ACK 20-byte record cross-check
+
+- Success ACK raw836 has `b8 b4`; failure raw1851 has `b8 b2`.
+- Success wrapper `0x1415EC0D0` receives an 8-byte header and reward vector, calculates record count using a 0x14 stride, refreshes Helper state via raw615, and passes records to `0x141666610`.
+- `0x141666610` reads only the first three DWORDs per 20-byte record and passes them as class, rewardID, amount; trailing 8 bytes are not read by this consumer. Failure wrapper reads the second header DWORD and parsed failure value.
+- Helper resources cross-check exactly: 103 Helper missions, 320 StepInfo pairs, 640 RewardInfo rows; every pair has exactly two rows, classes 100 and 2904. Class100 amount is 1 in all 320 rows; class2904 RewardID is 0 and carries the per-step amount.
+- Existing Server `ExchangeItemInfo` + `MissionGiveReward_ACK` writes five Int32s per reward row (type,id,count,int.MaxValue,0), exactly 20 bytes with the same first three fields. Reusable row-format reference only; do not reuse legacy header or `usp_mission_GiveRewardEx` grant transaction.
+- Old report corrections appended: ConditionGroup root+0 resolved; raw1449 Guild Mission sidecar resolved. New detailed report: `reports/R188607/R188607_RewardStep_ACK_20Byte_Record_And_HelperReward_Crosscheck.md`.
+- No Server source, opcode approval, SQL, or config changed; no build/runtime/live Client verification.
+- Next: trace exact ACK header/count framing and trailing fields; identify authoritative Server grant/persistence for class100 and class2904; implement only after transaction is proven.
