@@ -107,3 +107,12 @@ The separate `EssenMissionConditionGroupDesc` path (`0x14019C576 -> 0x1401A2060`
 - Build: not run.
 - Runtime test: not run.
 - Live Client verification: not run.
+
+
+## 2026-12-15 correction — shared ConditionGroup root +0x00
+
+The earlier statement that the writer of shared `context+0x00` remained unidentified is superseded. The ConditionGroup parser `0x14171DA90` inserts ConditionNum -> condition-record pointer into `context+0x00` via `0x14002A880`. The exact 0x18-byte record layout and validator reads are documented in:
+
+`reports/R188607/R188607_ConditionGroup_Root0_Parser_And_Validator_Record_Layout.md`
+
+The remaining unclassified shared root is `context+0x60`, not `+0x00`.
