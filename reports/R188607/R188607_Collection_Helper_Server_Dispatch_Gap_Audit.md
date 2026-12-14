@@ -1091,3 +1091,27 @@ The previously unresolved writer for the Collection Helper manager's progress tr
 This establishes the concrete client-side data contract for the Collection Helper list response: mission-key -> server-provided progress DWORD. It also explains the request's third field as the next progress/step index derived from the latest list ACK, rather than a value read directly from the StepInfo configuration file. The StepInfo file is separately consulted by UI/progression helpers 0x1400F2FF0 and 0x1400F30F0 to evaluate configured steps and retrieve their mapped value.
 
 The success callback for raw 836 clears the in-flight flag, issues raw 615 to refresh the user mission list, and processes the returned 20-byte event records through the separate event-state path. The refreshed raw-312 response then replaces manager +0x28 with the latest progress map. This confirms the refresh loop around Reward Step without claiming the server-side database semantics of the progress DWORD.
+
+
+### Server implementation comparison: legacy Collection Mission is a separate feature path
+
+A direct source audit of AgentServer confirms the new Collection Helper opcodes are not currently wired into the server dispatcher:
+
+- R188607 profile maps native raw 615 to logical 1747 (eServer_COLLECTION_HELPER_MISSION_GET_USER_MISSION_REQ), but ClientConnection's mission dispatch switch has no case for logical 1747 and no call to a Collection Helper list handler.
+- Native raw 312 maps to logical 1976 (eServer_COLLECTION_HELPER_MISSION_GET_USER_MISSION_ACK), but no server send packet class/serializer for logical 1976 was found in the current AgentServer source. The mapping entry alone does not create a response path.
+- The native Reward Step request raw 1651 and its success/failure ACKs raw 836/1851 are absent from R188607OpcodeTable and have no matching logical handler/send path. The current logical enum does not declare dedicated Reward Step request/success/failure values.
+
+The existing server Collection Mission implementation is demonstrably different:
+
+- MissionHolder.Mission_LoadCollectionMissionInfo reads the legacy EssenCollectionMissionInfo table (fdCollectionNum, fdMissionNum, fdType) and builds type -> mission-number-list.
+- collectionMission_GetUserMission invokes stored procedure usp_collectionMission_GetUserMission with missionKind=11 and collectionType, then inserts the returned mission rows into User.Mission.MissionInfo.
+- Mission.Handle_CollectionMissionInfo reads one Int32 and returns CollectionMissionInfo_ACK (logical 365), not the Collection Helper List ACK (logical 1976).
+- Mission.Handle_MissionGiveReward reads exactly two Int32 values and invokes usp_mission_GiveRewardEx with missionKind, missionNum, pLucky, challengeState, and strengthenItemNum=-1. It then sends the legacy MissionGiveReward_ACK (logical 840), whose payload is a mission list plus reward records.
+
+Consequently, the legacy Collection Mission and generic Mission Give Reward code must not be reused as the implementation of the new Collection Helper list or Reward Step protocols. They have different config sources, request layouts, state containers, stored-procedure contracts, and ACK shapes. The database SQL definitions for the existing stored procedures are not present in the AgentServer source subtree, so their internal transactional behavior cannot be asserted from this source audit.
+
+### Reward Step field provenance: confirmed bytes, unresolved domain label
+
+The raw-1651 packet builder at 0x140701E20 writes opcode 0x0673, then copies one QWORD from the pointer passed in RDX, then writes the DWORD passed in R8D. In the manager method 0x1400F8830, that QWORD is assembled from two DWORDs: the mission descriptor's DWORD at +0x0C followed by the selected mission ID; the final DWORD is the next-progress index from 0x1400F2FA0. This confirms the 12-byte body layout and exact source of each field, but the semantic label of descriptor DWORD +0x0C remains unresolved. The mission descriptor lookup 0x141726D80 resolves through the general Mission Info context tree at context +0x50; it is not a Collection Helper CategoryInfo or StepInfo descriptor. No domain label should be assigned to this field until its parser column and all consumers are mapped.
+
+No AgentServer source files were changed, no build was run, and no client test was performed.
