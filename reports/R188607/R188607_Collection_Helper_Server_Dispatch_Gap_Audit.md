@@ -372,3 +372,17 @@ Disassembly of the Step Info loader around `0x1400F4A14–0x1400F4CC5` confirms 
 - Therefore the tree's search/index key is the converted value from CSV selector 3, while the inserted pair contains the converted values from selectors 4 and 5. This is a code-level relationship only; column headers and business meanings remain unknown because the referenced `EssenMissionStepInfo.txt` resource has not been located.
 
 This narrows the loader data shape without assigning unsupported meanings to the fields. It does not yet prove that the loader's tree instance is the exact same per-mission tree queried by the Reward Step request path; that object identity and descriptor construction remain open.
+
+
+## Follow-up: distinguish Step Info catalog tree from per-mission request state (2026-12-14)
+
+A further trace of `0x1400F2E00`, `0x1400F2FA0`, and `0x141726D80` narrows an important object-identity question:
+
+- `0x1400F2E00` returns the Collection Helper manager singleton at global `0x1428EAFD0`. Its lazy initialization creates several distinct ordered-tree sentinels, including `0x1428EAFD8`, `0x1428EAFE8`, and `0x1428EAFF8), then invokes the Step Info loader `0x1400F4580`.
+- The Step Info loader's insertion at `0x1400F4CC5` operates on the tree rooted at `0x1428EAFD8` (the first tree created by that initialization).
+- `0x1400F2FA0`, called by the Reward Step request path, reads the tree pointer at manager `this+0x28`. For the singleton returned by `0x1400F2E00`, this corresponds to the separate root at `0x1428EAFF8`. It searches using the mission ID against node key at `+0x1C`, returns node value at `+0x20` plus one when found, and returns 1 when not found.
+- Therefore, the Step Info catalog tree and the per-mission request-state tree are distinct structures. The shared generic insertion routine alone does not establish that Step Info rows directly populate the per-mission state queried for the third request DWORD.
+
+The descriptor lookup used by Reward Step is a separate configuration-manager lookup: `0x141726D80` follows `this+8` to a tree at `+0x50`, searches by the supplied mission ID against node key `+0x20`, and returns the matching node payload at `node+0x28`. The request path then reads DWORD `descriptor+0x0C`. This confirms the lookup mechanics and offset provenance, but not the semantic name of that descriptor field.
+
+This distinction supersedes any loose implication that the Step Info loader's tree is necessarily the same per-mission state tree. More work is required to identify who populates `0x1428EAFF8` and how descriptor objects are constructed.
