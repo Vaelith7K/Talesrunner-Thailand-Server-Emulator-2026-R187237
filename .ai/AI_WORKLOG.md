@@ -613,3 +613,15 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - No Server code, opcode approvals, SQL, or config changed; no build/runtime/live Client test.
 - Detailed report: `reports/R188607/R188607_MissionGiveRewardStep_Request_Record_And_Sidecar_Addendum.md`.
 - Next: trace shared validator context `+0x00` writer; prove raw 1449 mapping/direction; map MissionInfo descriptor `+0x0C`; trace ACK vector fields and the reward-grant transaction before implementing the new handler.
+
+
+## 2026-12-15 — Reward Step success ACK record consumer traced
+
+- Success callback `0x1415EC0D0` clears the Helper in-flight flag, logs the DWORD at header `+0x04` and returned record count, refreshes Helper state, then passes the server-supplied 20-byte vector to `0x141666610`.
+- `0x141666610` reads record DWORDs `+0x00`, `+0x04`, `+0x08` and passes them to class dispatcher `0x141666400`; it does not read `+0x0C` or `+0x10`.
+- Item-oriented class paths use the second DWORD as an item/config key and the third DWORD as amount/update data, then update Client-side item/state maps. Class 2904 (`0xB58`) uses a separate branch via `0x141667670`; exact server grant semantics remain unresolved.
+- ACK first-three-field positions structurally match the established MissionRewardInfo config tuple `fdClass/fdRewardID/fdAmount`. The last two fields are not validated as identical because the ACK consumer ignores them and packet parser construction remains untraced.
+- Failure callback `0x1415EC170` clears the same in-flight flag and passes its first payload DWORD through error-message lookup `0x141727200`. CSV failure descriptor is `b8 b2`; do not assume the callback's DWORD is the raw 16-bit field until parser widening is proven.
+- No server code, opcode approval, SQL, or config changed; no build/runtime/live Client verification.
+- Detailed report: `reports/R188607/R188607_MissionGiveRewardStep_ACK_Record_Consumer_Addendum.md`.
+- Next: trace success/failure packet parser and exact wire framing; then continue context+0 writer and raw1449 direction checks before designing Reward Step handler.
