@@ -572,3 +572,14 @@ The Mission Info parser also enforces a parsed-column count of 13 in its row-pro
 ### Important boundary
 
 This proves the Mission Info parser inserts into the tree-shaped destination passed as its context `+0x50`, and that the node/payload layout matches the lookup path. It does not prove that the separate Collection Helper manager state tree at `0x1428EAFF8` is populated by this parser. The manager tree and descriptor registry remain separate structures.
+
+
+## Follow-up: absolute-reference cross-check for manager state roots (2026-12-14)
+
+A whole-image disassembly cross-check for absolute references to `0x1428EAFF8` and `0x1428EB010` found only:
+- manager initialization stores that create the two sentinels at `0x1400F2ED4`, `0x1400F2EFD`, `0x1400F2F0E`, and `0x1400F2F31`;
+- manager destruction/cleanup references at `0x141C4D54B`, `0x141C4D55E`, and `0x141C4D565`.
+
+No other direct absolute-address reference to either root appears in the disassembly. This does not rule out access through a manager pointer or a copied root pointer, but it confirms that further population tracing must follow indirect object references/callbacks rather than expecting another static global-address xref.
+
+A complete call-instruction cross-check for the manager lookup helpers likewise shows their consumers remain within the manager region already documented. The global insert helper `0x1400F5FD0` has many unrelated callers across the executable, so its xrefs alone cannot be treated as evidence of writes to manager root `+0x28`.
