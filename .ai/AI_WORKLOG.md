@@ -708,3 +708,15 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Withdraw the earlier statement that ACK header DWORD +4 is StepIndex. Wrappers only read/log header+4; neither passes it to the reward consumer.
 - Request order is [MissionInfo descriptor+0x0C, MissionID, StepIndex]. If the ACK echoes the first two request DWORDs, header+4 may be MissionID, but this is unproven. Both ACK header DWORD semantics remain unresolved pending parser trace.
 - Failure wire descriptor remains b8 b2; wrapper DWORD read is from normalized parser output, not evidence of a 4-byte wire field.
+
+
+## 2026-12-15 — Helper MissionKind 15 mapped to existing Server progress path
+
+- Client `EssenMissionInfo.txt` SHA `adcd2afaf3971d40261bd04ce7c2b0b61eef3851`: all 103 Helper MissionIDs are present; second numeric field is 15 for every ID.
+- Client descriptor +0x08 is used as a kind-like lookup value in a separate path; Reward Step request DWORD 0 reads descriptor +0x0C, so do not call request DWORD 0 MissionKind.
+- Server `mission_GetMissionUserInfo` loads MissionKind/challengeState; kinds other than 3 and 9, including 15, are stored in `User.Mission.MissionInfo`.
+- Server `Handle_UpdateMission` validates condition IDs against ConditionGroupInfo/ConditionInfo and calls `MissionHolder.UpdateByCondition`; kind15 is explicitly supported and persists achieved points through the existing condition update procedure.
+- Withdraw the earlier hypothesis that legacy collection missionKind11 backs Helper user list. That is a separate path. `MissionInfo.challengeState` is only a candidate for the Client map value; its step semantics are unproven.
+- Report: `reports/R188607/R188607_Helper_MissionKind15_Server_Progress_Path.md`. Prior Helper condition and user-list reports updated with corrections.
+- No Server source, opcode approval, SQL, or config changed; no build/runtime/live Client verification.
+- Next: map descriptor +0x08/+0x0C to exact MissionInfo columns; trace raw312 map value vs challengeState; determine kind15 step-claim persistence and reward transaction.
