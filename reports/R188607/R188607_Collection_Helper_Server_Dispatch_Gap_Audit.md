@@ -768,3 +768,14 @@ The downstream function previously referenced as `0x1407015D0` has now been deco
 ### Implementation consequence
 
 Server work must not route raw 370 to the R188607 Reward Step handler, nor reuse the legacy Mission Give Reward serializer/ACK as a substitute for raw 1651. The two operations need separate dispatch, validation, state transition, and response contracts.
+
+
+### R188607 server profile mapping cross-check
+
+The server-side `R188607OpcodeTable.cs` confirms the profile distinction:
+
+- Legacy `eServer_MISSION_GIVE_REWARD_REQ`: raw 370 -> logical 733.
+- Legacy `eServer_MISSION_GIVE_REWARD_ACK`: raw 629 -> logical 840.
+- No entries currently exist for native Reward Step raw request 1651, success ACK 836, or failed ACK 1851 in this table.
+
+Thus the legacy packet path is already represented by the R188607 profile's raw-to-logical table, while the three Reward Step packet IDs remain unmapped in the current profile table. This supports the existing server-gap finding and reinforces that Reward Step requires its own explicit profile mappings and dispatch/serialization path.
