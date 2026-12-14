@@ -505,3 +505,12 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Existing kind15 update path checks condition membership/duplicates but persists client-supplied achievedPoint values; independent event validation for most Helper types is not established.
 - Do not grant Reward Step rewards based solely on client-reported progress. Trace event producers and authoritative Server event sources.
 - Report: `reports/R188607/R188607_Helper_ConditionTypes_ServerValidation_Gap.md`.
+
+
+### Generic Mission Update/Complete Check path — 2026-12-15
+- Client raw1169 and raw1214 request body layouts match existing Server handlers logical1983 and356. Kind15 is accepted by the generic update path.
+- ACK mappings/layouts: raw1749->1903 (16 bytes), raw1750->257 (14 bytes), raw2017->128 (10 bytes).
+- Added named enum for logical257, candidate raw1750->257, and changed UpdateMissionFailed_ACK to use the enum. Approved RX/TX lists remain empty.
+- Direct Helper-manager callsite linkage remains unproven; Helper condition event validation remains incomplete.
+- Report: `reports/R188607/R188607_MissionUserUpdate_CompleteCheck_Existing_Server_Path.md`.
+- Next: trace Helper callsites, condition event sources, raw312 map semantics, and Reward Step handler.
