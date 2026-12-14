@@ -702,3 +702,9 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Old report corrections appended: ConditionGroup root+0 resolved; raw1449 Guild Mission sidecar resolved. New detailed report: `reports/R188607/R188607_RewardStep_ACK_20Byte_Record_And_HelperReward_Crosscheck.md`.
 - No Server source, opcode approval, SQL, or config changed; no build/runtime/live Client verification.
 - Next: trace exact ACK header/count framing and trailing fields; identify authoritative Server grant/persistence for class100 and class2904; implement only after transaction is proven.
+
+
+### Correction — Reward Step ACK header field semantics
+- Withdraw the earlier statement that ACK header DWORD +4 is StepIndex. Wrappers only read/log header+4; neither passes it to the reward consumer.
+- Request order is [MissionInfo descriptor+0x0C, MissionID, StepIndex]. If the ACK echoes the first two request DWORDs, header+4 may be MissionID, but this is unproven. Both ACK header DWORD semantics remain unresolved pending parser trace.
+- Failure wire descriptor remains b8 b2; wrapper DWORD read is from normalized parser output, not evidence of a 4-byte wire field.
