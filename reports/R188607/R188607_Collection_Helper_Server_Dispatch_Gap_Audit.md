@@ -507,3 +507,32 @@ This narrows the request's three DWORD provenance:
 3. DWORD 2: manager `+0x28` tree lookup result (found node value + 1, or default 1).
 
 The third DWORD's state population remains unresolved. The registry lookup and manager state lookup are separate mechanisms.
+
+
+## Follow-up: descriptor registry resource provenance (2026-12-14)
+
+The registry investigation was extended by following the static resource-path references in the same R188607 executable.
+
+### Confirmed generic mission resources and loaders
+
+The executable contains these exact resource paths and matching loader call sites:
+- `script/mission/EssenMissionConditionGroup.txt` at VA `0x141F64C30`; loader routine `0x141722EB0` constructs the parser descriptor and calls `0x14171DA90`.
+- `script/mission/EssenMissionConditionGroupList.txt` at VA `0x141F64D18`; loader routine around `0x141722FC7` calls `0x14171E8E0`.
+- `script/mission/EssenMissionInfo.txt` at VA `0x141F64CB0`; loader routine around `0x1417231A5` calls `0x141720480`.
+- `script/mission/EssenMissionRewardInfo.txt` at VA `0x141F64D78`; loader routine around `0x1417230??` (the path is referenced in the adjacent loader block; exact function entry should be resolved before naming it).
+
+These are generic mission-system resources, distinct from the two Collection Helper resources `EssenCollectionHelperMissionInfo.txt` and `EssenMissionStepInfo.txt`. The presence of `EssenMissionInfo.txt` in the executable establishes a plausible source for mission descriptor data generally, but the current disassembly trace does not yet prove that its parser populates the exact descriptor tree at registry `0x142B64920`. Keep that relationship as a hypothesis until the loader's destination object and insertion path are followed end-to-end.
+
+### Descriptor validation path
+
+The validator `0x1417242E0` is called from the generic mission-list processing path around `0x141722BD3`. It:
+- looks up the requested mission descriptor through `0x141726D80`;
+- reads the descriptor's pointer at `+0x98` and requires a single DWORD in its associated vector;
+- resolves that DWORD through `0x140CC57C0`, then extracts a further DWORD vector using `0x14171CC30`;
+- performs another lookup through `0x1417218C0` and checks fields at offsets `+0x08` and `+0x10` against `1` and `1,000,000` respectively before returning true.
+
+This is evidence that descriptor validity depends on additional mission/condition data, not simply the existence of a descriptor. It does not establish semantic labels for the fields or prove which resource first populates the descriptor tree.
+
+### Correction / confidence boundary
+
+`0x1417240A0` is a reset/cleanup routine invoked from registry initialization; it is not itself the descriptor file loader. The descriptor tree lookup remains `0x141726D80` on the registry object's `+0x50` tree. The exact writer that populates this tree, and whether `EssenMissionInfo.txt` is that writer's source, remain open.
