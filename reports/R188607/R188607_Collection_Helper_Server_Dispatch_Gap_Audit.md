@@ -839,3 +839,21 @@ Binary reviewed: `trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111
 - The state tree's write contract is now grounded, but its downstream readers and exact semantic labels for selector families and key/value pairs are not yet identified.
 - In particular, do not label the stored value as a reward amount, timestamp, completion count, or DB-persisted state. The disassembly proves an in-memory ordered-tree update only.
 - The Reward Step ACK's 20-byte record is therefore a shared event-update input. Server implementation still requires an independently verified server-side contract and persistence/claim semantics; do not reuse the normal Mission Give Reward handler or invent a serializer.
+
+
+## Follow-up: downstream reader of the Reward Step state registry
+
+### The state registry is consumed immediately after event records are applied
+
+- `0x141666610` calls `0x1416666E0` after iterating all 20-byte records. The latter receives the same singleton/global-state handle returned by `0x141666230`.
+- `0x1416666E0` walks the ordered tree at singleton offset `+0x10` (the same root written by `0x141667790`). It traverses nodes in key order; each node's key is read from `+0x1C`. The node's DWORD value at `+0x20` is also consumed in at least one typed branch.
+- This closes an important gap: the tree written by the Reward Step event path is not simply an unobserved cache. The post-event callback runs a downstream pass over its entries and resolves each key against a separate global object/configuration tree rooted at `0x14298A300`.
+- For each key, the reader obtains the corresponding object payload and branches on its discriminator at object `+0x20`. One observed path handles discriminator 3 and then checks a nested object at `+0xB0`; another path inspects the item's 16-bit type at object `+0x02`. When that type is `0x00C8`, it calls `0x14128B6D0` with the current state-tree key and the state-tree value at node `+0x20`.
+- The reader also handles other 16-bit type cases through distinct routines (including paths for `0xC350`, `0x00C9..0x00DE`-range values, and several explicit type constants). Those are client object/type dispatches; their domain labels remain unproven.
+- The routine performs a second pass over the singleton's offset `+0x18` structure after the `+0x10` state-tree pass. That auxiliary structure is distinct from the key/value state tree and should not be conflated with its entries.
+
+### Interpretation and limits
+
+- The verified data flow is now: Reward Step success ACK records -> shared event consumer -> first-write-wins key/value tree at singleton `+0x10` -> post-event reader `0x1416666E0` -> resolve each key in the separate `0x14298A300` object tree -> type-specific client handlers.
+- The post-event reader's explicit use of node `+0x20` in the `0xC8` path confirms that the stored value is operational input, not merely a marker. It still does not establish the value's business meaning, nor does it prove server-side persistence.
+- This also sharpens the implementation boundary: a server ACK must provide records that drive the client's key/value state update and subsequent type-specific processing. A guessed constant/empty ACK would not reproduce that behavior.
