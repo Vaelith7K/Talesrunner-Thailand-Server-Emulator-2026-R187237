@@ -1045,3 +1045,18 @@ The lazy global initializer/accessor at 0x1400F2E00 initializes the manager's or
 - The earlier attribution of CollectionHelperString.data to the generic lookup routine around 0x1400EB0A0 is withdrawn. Its corrected VA is 0x141CD2150, with actual references at 0x1400F7E1A, 0x1400F7F77, 0x1400FAAB6, and 0x1400FF4FD. These call sites require their own semantic trace and should not be conflated with the two mission-file loaders.
 
 This correction supersedes the earlier manager-layout/resource-xref conclusions that depended on treating file offsets as VAs. It does not invalidate the separately established Reward Step packet construction/ACK handler traces, which were derived from executable VAs and code flow rather than guessed string VAs. No server source changes, build, or client test were performed.
+
+
+### Nested StepInfo map and CategoryInfo-to-mission descriptor vector confirmed
+
+The insertion helpers clarify the actual container shapes without requiring semantic guesses about the numeric columns:
+
+- 0x1400F5FD0 inserts a two-DWORD ordered-map entry: key at node +0x1C and value at +0x20. The StepInfo parser passes the second and third converted values to this helper.
+- 0x1400F5CB0 inserts an outer ordered-map entry keyed by the first converted StepInfo value. Its node owns the nested map structure at +0x28. Combined with the parser call sites, the StepInfo file therefore builds an outer-key -> (inner-key -> integer-value) map.
+- 0x1400F5DB0 inserts a CategoryInfo outer-map node keyed by the first converted value and transfers a vector's begin/end/capacity fields into the node at +0x28/+0x30/+0x38. The second converted value is used to look up a mission/config descriptor through the context returned by 0x141722140 (tree at context +0x50); the resolved descriptor payload is checked at byte +0x90 and then passes additional runtime eligibility checks before it is retained in the category vector. This supports the structural interpretation CategoryInfo key -> vector of eligible mission descriptors, while the exact numeric column labels and the meaning of descriptor byte +0x90 remain unproven.
+
+### CollectionHelperString.data corrected path: separate text-resource dictionary, not the mission config loader
+
+The corrected VA 0x141CD2150 is referenced by code around 0x1400F7E1A, 0x1400F7F77, and 0x1400FF4FD. These sites pass the 42-byte path to generic loader 0x1418F2790. That loader opens the supplied path through 0x141A09570, reads rows through 0x141A097D0, and forwards parsed rows to 0x1418F2AA0 for insertion into the caller-provided resource container.
+
+After loading, the callers perform key lookups using adjacent string keys including `Ment7` (VA 0x141CD2144) and `Ment4` (VA 0x141CD0CC8), then dispatch the resolved value through UI/object callbacks. This identifies CollectionHelperString.data as a separate content-string dictionary used by the client UI/resource path. It is not the parser for EssenCollectionHelperMissionInfo.txt or EssenMissionStepInfo.txt and should not be used to infer their numeric row schemas.
