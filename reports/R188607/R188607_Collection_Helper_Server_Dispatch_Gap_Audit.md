@@ -1471,3 +1471,21 @@ Implementation consequence: keep the existing legacy handler, holder, SQL call, 
 The audit also notes a pre-existing behavior in `collectionMission_GetUserMission`: it returns `false` even after successfully reading rows. This appears to be a legacy return-value defect, but it is not part of the R188607 Collection Helper implementation and is not changed here.
 
 Verification: branch source inspection only. No production code, DB schema, build, or runtime/client state was changed.
+
+
+### Login lifecycle cross-check: only the legacy collection mission preload is wired
+
+The current branch's `ClientConnection` login-completion path calls `MissionHolder.optional_collectionMission_Load(CurrentAccount)` during `I_AM_COMPLETE_FULL_CONNECTION`. That call iterates the legacy `MissionHolder.CollectionMissionInfo` types and invokes the legacy `usp_collectionMission_GetUserMission` path described above.
+
+The current `Account` model contains the legacy `Mission` / `DailyMission` state and a shared `missionLock`, but no dedicated Collection Helper per-mission progress dictionary or in-flight claim state. The current login-completion path also does not populate a separate Helper map.
+
+This confirms the architecture gap is not merely a missing packet switch case:
+
+1. The existing login preload belongs to the legacy Collection Mission model.
+2. The R188607 Helper client independently requests its list using the empty-body raw 615 request.
+3. The server currently answers that request through the generic empty-ACK fallback.
+4. There is no dedicated Helper state field or source load in the current Account/login lifecycle.
+
+Implementation direction: prefer a dedicated Helper service/repository that reads authoritative persisted progress when raw 615 arrives, rather than attaching Helper progress to `User.Mission.MissionInfo` or expanding the legacy collection preload. If a short-lived in-memory cache is later added, it must be hydrated from that authoritative source and protected against concurrent Reward Step requests; it must not become the only persistence layer.
+
+No production code, database schema, build, or runtime/client state was changed.
