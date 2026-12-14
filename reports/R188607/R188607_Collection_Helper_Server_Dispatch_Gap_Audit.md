@@ -437,3 +437,15 @@ The exact native dispatch path is now confirmed by disassembly:
 The callback relationship is now resolved at the function level: vtable slot `+0x788` reaches `0x1415EC0D0`, which processes the ACK records through the separate collection object. The meaning of the selector constants and the relationship, if any, between this global collection object and the Reward Step request's third DWORD remain unresolved. The trailing 8 bytes of each 20-byte record are still not read by this callback's iteration loop.
 
 Correction to earlier shorthand: do not call `0x141666610` a direct manager-state updater. It is a record dispatcher that updates a distinct collection object for selected record types.
+
+
+## Follow-up: exact destination tree and record selector behavior (2026-12-14)
+
+Further inspection of `0x141666230` and `0x141667790` resolves the destination more precisely:
+- `0x141666230` returns the global collection object at `0x142B5C260`; initialization creates two distinct ordered-tree sentinels at `0x142B5C260` and `0x142B5C270`.
+- The generic record update helper `0x141667790` addresses `this+0x10`, so the tree modified by this path is rooted at `0x142B5C270`, not `0x142B5C260` and not any of the three Collection Helper manager roots at `0x1428EAFD8/FE8/FF8`.
+- `0x141667790` searches by its `edx` key and passes `(key=edx, value=r8d)` to `0x1400F5FD0` when it needs to insert/update.
+- In the 20-byte ACK record dispatcher, the first QWORD is split into primary selector (low DWORD) and secondary value (high DWORD); the DWORD at `+8` is passed as the third value. The remaining DWORDs at `+12` and `+16` are not consumed by this loop.
+- One confirmed selector branch (`primary selector == 0x64` or `0xC8`) performs a lookup using the secondary DWORD, then updates a tree entry using a key read from the returned object and value 1 when the object has type field `+0x20 == 4`; otherwise it uses the object's DWORD at `+0x1C` as key and the record's third DWORD as value. Other accepted selector values route to separate handling branches, so this behavior must not be generalized to every ACK record.
+
+No semantic labels are assigned to the numeric selectors or object fields. This confirms a separate global collection-data update path, but still does not connect it to the Collection Helper manager's per-mission state queried when building Reward Step requests.
