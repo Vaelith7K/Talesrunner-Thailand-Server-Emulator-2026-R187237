@@ -1275,3 +1275,20 @@ However, the following remain unproven and must stay separate until verified:
 4. Structural compatibility does not prove the new Reward Step handler should reuse the legacy `MissionGiveReward_ACK` serializer. The new handler still needs its own packet class to write the exact R188607 header and any verified metadata.
 
 Implementation implication: model the first three per-reward values as a typed reward event row only after validating the selector against a server-owned allowlist. Keep the last two fields explicit in the new serializer rather than copying legacy constants by assumption. Item selector/type 100 is supported by the existing New Attendance grant caller for ordinary inventory items; other selectors need their own proven server-side effect or must be rejected as unsupported rather than silently mis-granted.
+
+### Recovered executable follow-up: legacy mission reward config is a separate subsystem
+
+The previously uploaded R188607 executable was recovered from the Library and re-inspected in this pass. Its SHA-256 matches the recorded target: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+
+A potentially relevant resource was followed up rather than assumed to belong to Collection Helper:
+
+- The string `script/mission/EssenMissionRewardInfo.txt` is referenced by the legacy `CMissionMsgDispatcher::loadInfoFile` path around VA `0x141722FCB` / `0x1417230E6`.
+- That loader uses a separate parser at `0x14171E8E0`, whose row-processing path accepts a six-value record and inserts data into the legacy mission-dispatcher's own maps.
+- This loader is distinct from the Collection Helper manager initialization path. The latter initializes its own StepInfo and Collection Helper Mission Info trees from `EssenMissionStepInfo.txt` and `EssenCollectionHelperMissionInfo.txt`, respectively.
+- No callsite or shared root has yet been found connecting the Collection Helper StepInfo mapped DWORD to the legacy `EssenMissionRewardInfo.txt` structures.
+
+This closes one tempting but unsupported implementation shortcut: `EssenMissionRewardInfo.txt` cannot currently be treated as the Collection Helper reward table, and the StepInfo mapped DWORD cannot be passed as a legacy reward key on the evidence available. Its six-value row parser and independent manager ownership are evidence of a separate legacy configuration path, not a semantic mapping.
+
+The generic Client event registry was also rechecked around the Reward Step success consumer. The first QWORD in each 20-byte record is split into a selector and object key, then routed through a shared registry/state-update mechanism. The selector branches are generic event dispatch, not self-describing reward categories; this pass did not establish a safe allowlist for Collection Helper rewards. Do not map selector numbers to inventory, currency, TR, EXP, or mission state by numeric appearance alone.
+
+Verification remains source/disassembly-only: no AgentServer production source was changed, no build was run, and no client test was performed.
