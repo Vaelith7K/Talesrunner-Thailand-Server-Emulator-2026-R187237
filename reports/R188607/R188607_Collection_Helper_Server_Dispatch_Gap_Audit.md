@@ -956,3 +956,12 @@ The global ordered tree at 0x14298A300 is also not Collection Helper-specific. I
 This establishes a reusable object-registry/configuration-resolution mechanism, but still does not identify the registry's owning parser or map its entries to Collection Renewal ObjectInfo rows. The next proof point must be the producer that inserts entries into the relevant registry/tree and the caller that binds the Collection Renewal resource to that producer—not another string xref alone.
 
 No server source was changed; no build or client test was performed.
+
+
+### Follow-up: registry ownership and CollectionHelperString call-site context
+
+The shared registry root has a lazy initializer at 0x140031CD0. It checks a thread-local generation value against the global generation counter at 0x14298A590; when stale, it initializes the global structure at 0x14298A2E0 (size 0x2B0) and returns it. The ordered tree used by the generic object lookup is the tree at structure offset +0x20, whose root/sentinel is 0x14298A300. This further supports treating the tree as shared runtime infrastructure rather than a Collection Helper-owned map.
+
+The call-site context around 0x1400EB0A0 is also more specific than the filename alone suggested. The same nearby string cluster contains GuideMission UI keys and assets, including Category%d, Alarm%d, Mission%d, HaveItemMark%d, Reward%d, ItemImg%d, and gui/lobby/GuideMission/*.gui. In this routine, CollectionHelperString.data is passed as a string key to the generic entry-list lookup; the returned entries are then invoked through their virtual callbacks. A later lookup uses the same path with the integer filter 5. This is evidence of a UI/content lookup consumer, not evidence of a file parser for EssenCollectionHelperMissionInfo.txt or EssenMissionStepInfo.txt.
+
+The three mission/resource paths (EssenMap_CollectionRenewal_ObjectInfo.txt, EssenCollectionHelperMissionInfo.txt, EssenMissionStepInfo.txt) still have no direct code xrefs in the full disassembly, and a raw scan found no embedded absolute-pointer table entries pointing to those strings. Dynamic registration or an indirect resource table remains possible; the static evidence currently does not identify their loaders.
