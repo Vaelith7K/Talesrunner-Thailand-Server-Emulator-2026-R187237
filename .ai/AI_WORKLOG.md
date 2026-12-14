@@ -551,3 +551,12 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - No production Server source, SQL, packet mapping, handler, or runtime setting changed. No build or live-client test was run.
 - Detailed report: `reports/R188607/R188607_Mission_CollectionRenewal_Config_Boundary_Addendum.md`.
 - Next exact target: continue tracing the owner/constructor of the Mission validator context object and compare it with the Group/GroupList loader context. Then trace any downstream descriptor/mission reward lookup that could expose a real Helper reward source; keep reward grant implementation blocked until that source and ACK/transaction contracts are proven.
+
+
+## 2026-12-15 — Mission parser context identity refinement
+
+- Re-disassembled loader function `0x141722EB0` and confirmed Condition Group and Condition Group List parsing occur in two branches of the same function.
+- The function preserves its incoming parent pointer in RDI, loads RBX = [parent+0x08] for the Group parser `0x14171DA90`, then reloads RBX = [RDI+0x08] for the GroupList parser `0x14171E8E0`. Therefore both parsers receive the same runtime context pointer for one invocation of this loader.
+- This narrows the previous open question: Group and GroupList do share a parser context; what remains unproven is whether the validator caller at `0x141722BD3` supplies the same parent object to `0x1417242E0` as the object passed into loader `0x141722EB0`.
+- Updated `reports/R188607/R188607_Mission_Validator_Context_Pointer_Addendum.md` with the refinement. No production source, SQL, build, or runtime behavior changed.
+- Next: trace the parent-object owner/dataflow into the validator caller and compare it to the parent passed into the shared Group/GroupList loader. Do not assign semantic labels to the validator's second lookup tree until that identity is established.
