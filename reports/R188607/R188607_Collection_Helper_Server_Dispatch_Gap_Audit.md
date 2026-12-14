@@ -209,3 +209,25 @@ This is an additional confirmed implementation gap beyond the initial Collection
 The reward-step success callback's record consumer at `0x141666610` walks the 20-byte records with a stride of `0x14`. It passes the first 8 bytes (as a 64-bit value split into low/high 32-bit arguments) and the next 4-byte field to `0x141666400`. The remaining 8 bytes are copied and preserved in the record, but are not read by this callback loop. This is useful structural evidence only; the values' domain meanings remain unknown.
 
 The current AgentServer `Mission.Handle_MissionGiveReward` is a different, older operation: it reads two Int32 values, sets challenge state to 5, calls the normal mission reward routine, and sends `MissionGiveReward_ACK`. It is not a handler for the R188607 `MISSION_GIVE_REWARD_STEP_REQ` packet (three Int32 request fields) and must not be reused as if the protocols were equivalent.
+
+
+### Reward-step request argument provenance (caller-side refinement)
+
+The manager caller at `0x1400F8830` provides stronger provenance for the 12-byte body:
+
+- It obtains a mission identifier from the current entry in the manager's configured mission-ID array and passes that value as the second 32-bit word (stored at `[rbp-0x1d]`).
+- It looks up an associated descriptor through `0x141726D80`, then copies the 32-bit field at descriptor offset `+0x0C` as the first 32-bit word (stored at `[rbp-0x21]`).
+- It queries the Collection Helper manager's ordered step/count tree through `0x1400F2FA0`, keyed by the mission identifier; the returned integer is passed as the third 32-bit word.
+- The packet builder `0x140701E20` writes the first two words together as a QWORD and then writes the third word as a DWORD.
+
+Thus the request's three fields are not arbitrary UI values: they are (1) a 32-bit descriptor field at +0x0C, (2) the configured mission ID, and (3) a manager-maintained per-mission step/count lookup result. The semantic label of descriptor +0x0C is still unknown; do not name it as item, reward type, or currency without resolving the descriptor's construction/data source.
+
+### Reward-step ACK 836 record interpretation refinement
+
+The parser reads each record as exactly 20 bytes (`0x14`). The callback at `0x141666610` iterates with that stride and passes these fields to the downstream consumer:
+
+- bytes +0..+7: one 64-bit value, split into low/high 32-bit arguments;
+- bytes +8..+11: one 32-bit value;
+- bytes +12..+19: preserved in the record but not read by this callback loop.
+
+The downstream callback `0x141666400` uses the 64-bit value to select an entry in a client-side mission/optional-mission collection and then applies the 32-bit value to the matching object through `0x141667790`. The exact domain meaning of these two values still requires tracing `0x141667790` and the selected object's field use. Do not call the 64-bit value a timestamp or the 32-bit value a reward amount based on this evidence alone.
