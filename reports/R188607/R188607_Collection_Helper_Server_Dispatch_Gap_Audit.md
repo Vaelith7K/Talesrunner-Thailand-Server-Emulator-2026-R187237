@@ -1439,3 +1439,11 @@ The 20-byte vector consumer is not unique to the Collection Helper callback. Mul
 The shared `0x141666400` consumer explicitly accepts selectors including 100 (`0x64`), 200 (`0xC8`), and 500 (`0x1F4`). The existing AgentServer `ExchangeItemInfo` convention is `type, id, count`, and existing handlers independently identify type 100 as inventory item, 200 as TR, and 500 as EXP. This cross-layer agreement strengthens the interpretation of the first three DWORDs of each Reward Step record as reward type, reward object/id, and amount.
 
 Important limit: the Client selector switch proves those values are recognized by its shared reward/event update machinery; it does not prove that every selector is a grantable Collection Helper reward in every configuration. Nor does it create a durable server grant implementation. Type 100 remains the only type with a proven generic free-item grant primitive in the current AgentServer source; 200 and 500 remain blocked pending a durable balance update contract. The final two DWORDs in each 20-byte record are still ignored by this shared loop.
+
+### Success ordering requirement: durable claim must precede ACK-triggered list refresh
+
+The success callback `0x1415EC0D0` clears the in-flight flag and immediately invokes the Client's raw 615 Collection Helper list request builder before it finishes processing the returned 20-byte reward vector. That means the success ACK itself triggers a fresh read of the user's progress map.
+
+Server-side consequence: a Reward Step implementation must commit the reward grant and the new per-MissionID progress value before sending raw 836 success ACK. If it sends success first and commits afterward, the Client's immediate raw 615 refresh can race the commit and replace its local progress map with the previous value. The ACK must therefore be the post-commit notification, not a pre-commit acceptance.
+
+This ordering is also why a progress update and a type-100 inventory grant must share one transaction or an equivalent idempotent claim boundary: a crash between grant and progress commit could otherwise allow the next request to grant twice. A separate server-owned claim/progress key is required; Attendance's claim table is unrelated and must not be reused.
