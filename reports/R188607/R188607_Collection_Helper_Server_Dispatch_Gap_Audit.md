@@ -914,3 +914,23 @@ Before walking the State Tree, `0x1416666E0` checks for several fixed keys and c
 - The ACK record stream is an event-batch input consumed by a selector-specific client dispatcher. The first QWORD is a selector plus lookup identifier; the third DWORD is consumed as a value on at least one branch, while other branches synthesize value 1 from object-owned child entries.
 - The client then resolves each resulting State Tree key through a separate object registry and invokes type-specific handlers; some handlers update additional local counters and some fixed keys trigger separate network refresh requests.
 - The exact semantics of the selector families, the `0x00C8` type, and the authoritative server-side persistence/claim rules remain unproven. No production source changes, build, or client test were performed.
+
+
+### Cross-reference refinement: the 0x00C8 accumulator is shared infrastructure
+
+A full disassembly xref pass for `0x14128B280` and `0x14128B6D0` found callers outside the Reward Step post-event reader, including code around:
+- `0x140FCD936` / `0x140FCD982`
+- `0x1410DA8F2` / `0x1410DA92B`
+- `0x141264F06` / `0x141264F40`
+- `0x14134CAF8` / `0x14134CB34`
+- `0x141654C70`
+
+These callers also obtain the same global container through `0x14128B280` and update it through `0x14128B6D0`, sometimes using child-object fields such as `+0x1C` and `+0x90), or synthesizing an increment of 1. This confirms the capped keyed accumulator is shared client infrastructure, not a Collection Helper-only data structure. Its use by Reward Step is one producer/consumer path among several.
+
+The binary also contains resource-path strings for:
+- `script/CollectionRenewal/EssenMap_CollectionRenewal_ObjectInfo.txt`
+- `script/mission/LevelMission/EssenCollectionHelperMissionInfo.txt`
+- `script/mission/LevelMission/EssenMissionStepInfo.txt`
+- `script/Content/CollectionHelperString.data`
+
+These strings identify concrete configuration/resource families present in this client build. They do not, by themselves, establish the business meaning of object type `0x00C8` or the server persistence schema. Future semantic mapping should correlate the Collection Renewal ObjectInfo resource and Collection Helper mission resources with the parser/loader and object-tree construction paths before assigning domain labels.
