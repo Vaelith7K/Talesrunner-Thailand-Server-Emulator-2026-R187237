@@ -96,3 +96,10 @@ Next:
 1. Trace the MissionInfo parser to map descriptor +0x08 and +0x0C to exact resource columns.
 2. Trace raw312 packet parsing and determine whether its map value equals `MissionInfo.challengeState` or another step-progress field.
 3. Determine how kind-15 Helper Step claims update progress and grant class-100/class-2904 rewards; do not infer a new SQL procedure or reuse the legacy one.
+
+
+## 2026-12-15 correction — Helper condition coverage quantified
+
+Helper CategoryInfo -> ConditionGroupList -> ConditionGroup join yields 103 missions, 103 unique GroupNums, and 263 condition definitions. The Helper fdType set is broad; only 22, 26, and 51 overlap the Server `ConditionDBCheck` types. The existing kind-15 update path persists client-supplied achievedPoint values after membership/duplicate checks; it does not prove event-level validation for the other Helper types.
+
+See `reports/R188607/R188607_Helper_ConditionTypes_ServerValidation_Gap.md`. Do not use the kind-15 update path alone as Reward Step eligibility proof.
