@@ -1351,3 +1351,20 @@ The success and failure callback wrappers were compared directly:
 The request builder `0x1400F8830` stages the first two request DWORDs in this order: MissionKind, then MissionID; the third is the next progress index. Since both ACK wrappers log the leading QWORD's high DWORD as the mission-associated identifier, a plausible encoding is an echoed pair with MissionKind in the low DWORD and MissionID in the high DWORD. This remains a **candidate**, not a proven field assignment: the callbacks do not consume the low DWORD, and no server response capture currently confirms its value.
 
 Implementation constraint: keep the ACK header as an explicit 64-bit field in the new serializer. Do not silently write zero or pack the request pair until a response capture or additional Client-side comparison confirms the low/high DWORD values. The high DWORD is the only part currently proven to be read by these callbacks.
+
+### R188607 opcode collision: Reward Step needs isolated logical IDs
+
+The R188607 opcode table was checked against the newly recovered native Reward Step wires:
+
+- The current table maps raw 505 to logical 1651, named `eServer_DOLIMPAN_RECEIVE_REWARD__ACK`.
+- The R188607 Client names raw 1651 as `eServer_MISSION_GIVE_REWARD_STEP_REQ` (client-to-server).
+- No current R188607 table entry routes raw 1651 to a distinct logical Collection Helper Reward Step request.
+- No current table entries were found for raw 836 (Reward Step success ACK) or raw 1851 (Reward Step failed ACK).
+
+This is a genuine logical-opcode collision risk: allowing inbound raw 1651 to fall through as identity would produce logical 1651, which the server already assigns to the Dolimpan ACK name. The Reward Step family must receive separate logical IDs before adding dispatcher cases. Candidate IDs 3000–3002 remain unreserved proposals, not existing implementation:
+
+- 3000: Reward Step request (RX raw 1651)
+- 3001: Reward Step success ACK (TX raw 836)
+- 3002: Reward Step failed ACK (TX raw 1851)
+
+Before using those IDs, check every enum bound, opcode validation, resolver, diagnostics, and test assumption that currently treats 2572 as the maximum. The current table's 505 -> 1651 mapping must remain intact for Dolimpan; do not rename or repurpose it. No mapping or enum change was made in this pass.
