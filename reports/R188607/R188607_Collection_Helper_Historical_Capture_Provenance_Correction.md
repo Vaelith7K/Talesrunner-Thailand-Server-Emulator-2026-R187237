@@ -1,5 +1,7 @@
 # R188607 Collection Helper — Historical Capture Provenance Correction
 
+> **Refined by:** [R187237 vs R188607 Capture Attribution](R188607_Collection_Helper_R187237_Profile_Attribution.md). The exact 1485/742 pair and raw-name labels match the R187237 profile in the current checkout; do not treat that capture as R188607 runtime evidence. The earlier wording below is retained as historical reasoning, not the final attribution.
+
 Date: 2026-12-14
 
 ## Why this note exists
