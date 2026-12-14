@@ -399,3 +399,16 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Active report: `reports/R188607/R188607_MissionRewardInfo_Helper_UI_Consumer_Addendum.md`.
 - No Server source, SQL, opcode, build, or live Client behavior changed.
 - Next: identify the writer/owner of context `+0x00`, then trace whether the Helper UI-selected MissionRewardInfo rows reach the Reward Step success callback/ACK. Do not implement grant behavior until that path and transaction semantics are established.
+
+
+### Reward Step request and MissionRewardInfo record layout — 2026-12-15
+- Client Reward Step request routine: `0x1400F8830`, identified by log string `CTRCollectionHelperMissionManager::RequestMissionGiveRewardStep (%d)(%d)`.
+- Primary native opcode `0x0673` (1651); 12-byte payload after opcode: MissionInfo descriptor DWORD `+0x0C` (semantic unresolved), MissionID, selected/current StepIndex.
+- Same sender conditionally emits opcode `0x05A9` (1449), no extra payload, when `EnableMissionSystem` is not `false`. Candidate mapping raw1449 -> logical1777 `eServer_GUILD_MISSION_GET_USER_GUILD_MISSION_REQ` exists in R188607OpcodeTable and routes to legacy `Mission.Handle_GetGuildMissionList`, but RX/TX approval lists remain empty. Treat as candidate, not approved.
+- MissionRewardInfo parser mapping is now established: `fdMissionNum` is the shared context `+0x40` tree key; 20-byte record fields are `+0x00 fdClass`, `+0x04 fdRewardID`, `+0x08 fdAmount`, `+0x0C zero reserved`, `+0x10 fdMissionStep`.
+- Client UI consumes class 100 through an item/config lookup and class 2904 by formatting `fdAmount` with `MSG_POINT_BY_ACHIEVE`; this is not proof of server grant semantics.
+- Client CSV has Reward Step request 1651, success ACK 836, failure ACK 1851. Current Server source has no Reward Step-specific enum/dispatch handler; legacy MissionGiveReward is not proven equivalent.
+- Success ACK 20-byte records are a separate source from config records despite equal stride.
+- Report: `reports/R188607/R188607_MissionGiveRewardStep_Request_Record_And_Sidecar_Addendum.md`.
+- No production code, opcode approvals, SQL, or config changed; no build/runtime/live Client verification.
+- Next: identify validator context `+0x00` writer; verify raw1449 mapping/direction; map MissionInfo `+0x0C`; trace ACK records and grant transaction before handler implementation.
