@@ -1115,3 +1115,16 @@ Consequently, the legacy Collection Mission and generic Mission Give Reward code
 The raw-1651 packet builder at 0x140701E20 writes opcode 0x0673, then copies one QWORD from the pointer passed in RDX, then writes the DWORD passed in R8D. In the manager method 0x1400F8830, that QWORD is assembled from two DWORDs: the mission descriptor's DWORD at +0x0C followed by the selected mission ID; the final DWORD is the next-progress index from 0x1400F2FA0. This confirms the 12-byte body layout and exact source of each field, but the semantic label of descriptor DWORD +0x0C remains unresolved. The mission descriptor lookup 0x141726D80 resolves through the general Mission Info context tree at context +0x50; it is not a Collection Helper CategoryInfo or StepInfo descriptor. No domain label should be assigned to this field until its parser column and all consumers are mapped.
 
 No AgentServer source files were changed, no build was run, and no client test was performed.
+
+
+### Reward Step DWORD 1 semantic identification: MissionKind
+
+The previously unresolved descriptor DWORD at +0x0C is now identified as MissionKind by cross-protocol consumer evidence:
+
+- Mission Info parser 0x141720480 reads source field index 3 into the descriptor's DWORD +0x08 and source field index 4 into descriptor DWORD +0x0C. The descriptor-copy helper is 0x141721C70: it copies source DWORD +0x08 to destination +0x08 and source DWORD +0x0C to destination +0x0C. The descriptor is indexed by the first value in the Mission Info tree at context +0x50.
+- Two independent runtime consumers, 0x141032488 and 0x14013450B, resolve the descriptor using its Mission Info key, read descriptor DWORD +0x08 and +0x0C, and stage the legacy Mission Give Reward packet in this order: descriptor +0x0C as the first DWORD, descriptor +0x08 as the second DWORD. They call packet builder 0x1407015D0 (native raw 370).
+- Server-side legacy handler Mission.Handle_MissionGiveReward reads the first DWORD into `num` and the second into `missionNum`, then passes them to mission_GiveRewardEx as `missionKind` and `missionNum`. It explicitly branches on `num == 3` to update DailyMission state; other kinds update the ordinary Mission state.
+
+This establishes descriptor +0x0C = MissionKind and descriptor +0x08 = MissionNum for the legacy Mission Info descriptor contract. The R188607 Reward Step request builder 0x140701E20 reuses the same MissionKind value as DWORD 1, places the selected Mission ID as DWORD 2, and places the next-progress index derived from the Collection Helper progress map as DWORD 3. Thus the 12-byte request can now be described as `MissionKind, MissionID, NextProgressIndex` at the client data-flow level. This semantic identification is strongly supported by two legacy request call sites plus the server's matching read order and DailyMission branch; it does not imply that Reward Step uses the legacy reward transaction or stored procedure.
+
+No server source changes, build, or client test were performed.
