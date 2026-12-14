@@ -250,3 +250,28 @@ A clean *candidate only*, not yet implemented, is to reserve internal logical ID
 - 3002: Collection Helper Reward Step Failed ACK (native R188607 1851)
 
 Using a dedicated contiguous internal range avoids relying on native IDs as logical IDs and makes the cross-profile separation explicit. This is not yet a final reservation: before source edits, verify all protocol constants outside `Opcodes.cs` and both generated tables, and verify no packet relay or logging component assumes a maximum logical opcode of 2572.
+
+
+### Step-info resource loader and reward-result consumer refinement (2026-12-14)
+
+The executable contains a second resource path used by the Collection Helper manager:
+
+- Resource string: `script/mission/LevelMission/EssenMissionStepInfo.txt` (file offset `0x1cd0e50`).
+- The loader callsite is in the function beginning at `0x1400F4580`; it passes this resource path into the common resource loader.
+- Its parser setup references the three-capture comma pattern at string offset `0x1cd0dc8` (`(.+?),(.+?),(.+?)`).
+- The parsed row is split into fields and the loader converts the 4th and 5th selected fields to 32-bit integers. Those values are then used in ordered-tree lookup/insert paths and the loader applies additional eligibility checks before retaining the row.
+- The code also consults a time/state object while deciding whether a row should be retained. The exact source column labels and domain meanings are not recoverable from the executable's embedded strings alone.
+
+This establishes that `EssenMissionStepInfo.txt` is not just another name for the Collection Helper mission catalogue: it is a separate data source consumed by a loader that builds step-related lookup structures. It does **not** yet establish the textual header, all column names, or the semantic meaning of the two parsed integers. The research repository search did not find this resource file, so its contents remain unavailable for direct inspection.
+
+### Reward-step result application refinement
+
+The 20-byte ACK record consumer at `0x141666610` forwards each record's first 64-bit value and following 32-bit value to `0x141666400`. The latter branches on the low 32 bits of the 64-bit value and, for several branches, uses the high 32 bits to locate client-side mission/collection objects; it then forwards selected object identifiers and the record's following 32-bit value into the manager's ordered-tree update routine at `0x141667790` / `0x1400F5FD0`.
+
+This proves the first 12 bytes of each record are active routing/update inputs, not merely display data. The remaining 8 bytes remain unconsumed by this callback loop. The branch constants and object lookups are not sufficient to assign user-facing semantic names to the fields, so they remain described by offset and width only.
+
+### Current limits
+
+- The exact contents of `EssenMissionStepInfo.txt` have not been located in the research repository; no column labels are claimed.
+- The descriptor field at `+0x0C` supplied as the first Reward Step request DWORD is still not semantically named.
+- The server-side implementation gap remains unchanged. No production source edits, build, or runtime/client test were performed.
