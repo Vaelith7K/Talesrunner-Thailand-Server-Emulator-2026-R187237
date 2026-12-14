@@ -720,3 +720,26 @@ The related helper `0x141724800` was inspected in more detail. It uses the same 
 This makes `context+0x30` a second reference-list source feeding the same `context+0x20` record tree used by the Reward Info check. The Reward Info path (`context+0x40`) and this auxiliary path (`context+0x30`) therefore share a downstream membership/flag test but are distinct source collections. Call-site search found `0x141724800` used in multiple client flows, including `0x141051045`, `0x1413BC466`, `0x1413BCD45`, `0x1413C7109`, `0x1413C797F`, and `0x1413CE296`.
 
 The exact meanings of the byte at payload `+0x48`, the `context+0x30` collection, and the UI flows at those call sites are not established yet.
+
+
+## Call-site behavior around the two reference gates (2026-12-14)
+
+The disassembly of the callers adds useful constraints on how the lookup helpers are used:
+
+### Reward Info gate `0x141724910`
+
+- At callers `0x1401344E0` and `0x14103247C`, code first reads a DWORD at offset `+0x40` from a selected object and resolves a Mission Info descriptor through `0x141726D80`.
+- It then reads descriptor DWORD `+0x08` and passes that as the key to `0x141724910`.
+- When the gate returns true, the caller stages descriptor DWORDs `+0x08` and `+0x0C` into a 2-DWORD structure and passes it to `0x1407015D0`.
+- This is direct evidence that the Reward Info membership test gates a downstream client action/data update. It is not sufficient to name that action as a reward claim or reward grant.
+
+### Auxiliary reference gate `0x141724800`
+
+- Caller `0x141050E33` obtains a mission/config context from `0x141722140`, passes a runtime DWORD (`r14d`) to `0x141724800`, and branches away if the gate returns false.
+- If true, it passes the same DWORD to `0x141726FE0`, which searches another tree rooted at `[context+0x20]` and returns the matching node payload at `+0x28`; subsequent code iterates a DWORD vector from that payload.
+- Caller `0x14172B552` passes DWORD `[rdi+0x04]` to `0x141724910`; if true, it forwards the full object at `rdi` to `0x1407015D0`. This is another use of the Reward Info gate outside the two Mission Descriptor callers.
+- The gate therefore acts as a predicate before further lookup or client-side processing, rather than being the network Reward Step request handler.
+
+### Semantic boundary
+
+The call sites establish control-flow dependencies and exact key provenance, but not the user-facing names of the UI actions or the meanings of the checked flag byte. The native Reward Step network request builder remains the separate path already documented at `0x140701E20`. No production source changes, build, or client test were performed.
