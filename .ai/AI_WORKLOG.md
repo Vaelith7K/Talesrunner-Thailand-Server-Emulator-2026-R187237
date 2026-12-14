@@ -651,3 +651,18 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Detailed report: `reports/R188607/R188607_ConditionGroup_Root0_Parser_And_Validator_Record_Layout.md`.
 - No Server source, opcode approval, SQL, or config changed; no build/runtime/live Client verification.
 - Next: trace ACK packet parser/wire framing; verify raw1449 direction; trace Reward Step grant transaction before handler implementation.
+
+
+## 2026-12-15 — Helper condition resources cross-checked against Server source
+
+- Correctly decoded all relevant research resources by BOM/encoding (ConditionGroup, RewardInfo UTF-16LE; GroupList, Helper CategoryInfo, StepInfo UTF-8 BOM).
+- All 103 Helper MissionIDs from `essencollectionhelpermissioninfo.txt` exist in `essenmissionconditiongrouplist.txt`, mapping to 103 distinct GroupNums and 263 ConditionGroup records.
+- Helper condition subset operator distribution: operator 0=79, 2=104, 4=80; accumulative true=103, false=160. Types include 0,1,2,44,54,71,79,152,153 and others.
+- Server `MissionHolder.cs` already loads `EssenMissionConditionGroupList` into `ConditionGroupInfo` (mission->group), and `EssenMissionConditionGroup` into `ConditionInfo` (group->records) plus `ConditionInfoByConditionNum`. Column mapping exactly matches the Client resource schema.
+- Existing `ConditionDBCheck` only sends types 12,22,26,28,37,51,75,78,94,113 through the DB-check path. Existing `UpdateByCondition` for kinds 1/8 processes operatorType 2 only; kinds 2/3/15 persist supplied values. Helper subset contains 79 operator0 and 80 operator4 rows, so the visible generic update path does not directly cover all Helper conditions. Actual Helper mission kind/event path remains to be traced.
+- Existing `Handle_CollectionMissionInfo` is a category/type metadata ACK. Existing `Handle_MissionGiveReward` reads two Int32s and uses legacy `usp_mission_GiveRewardEx`; neither is proven equivalent to new Reward Step request 1651.
+- Current MissionHolder has no MissionRewardInfo loader; ItemHolder is a metadata loader, not a generic reward transaction API. Do not reuse legacy stored procedure or infer new SQL.
+- The existing server CollectionMissionInfo query uses `EssenCollectionMissionInfo(fdCollectionNum,fdMissionNum,fdType)`; Client Helper CategoryInfo uses `fdCategory,fdMissionNum`. They may be related, but no equivalence is proven.
+- Detailed report: `reports/R188607/R188607_Helper_Condition_Data_Server_Source_Validation.md`.
+- No Server source, opcode approval, SQL, or config changed; no build/runtime/live Client verification.
+- Next: map Helper mission kind and user progress loading; trace event paths for operator0/4; verify CollectionInfo data equivalence; trace Reward Step grant/ACK transaction before implementing.
