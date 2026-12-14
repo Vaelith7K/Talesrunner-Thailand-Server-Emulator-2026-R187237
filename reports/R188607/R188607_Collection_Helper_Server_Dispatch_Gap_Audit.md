@@ -1076,3 +1076,18 @@ These helpers are called together by UI/progression routines around 0x1400F3DDD,
 ### Clarification: Reward Step request field 3 comes from live progress state, not directly from StepInfo config
 
 The preceding StepInfo runtime section establishes that UI/progression helpers 0x1400F2FF0 and 0x1400F30F0 consult the StepInfo nested map alongside the per-mission progress tree. However, the Reward Step request method 0x1400F8830 calls only 0x1400F2FA0 for its third DWORD. That helper reads the separate per-mission progress tree at manager +0x28 and returns the stored progress value plus one (default 1). The method does not directly read the StepInfo tree at manager +0x08 while constructing this packet. Therefore the accurate relationship is that StepInfo configuration and live progress are consulted side-by-side by the progression/UI logic; Reward Step field 3 is the next-progress index derived from live progress state. Any direct server persistence or acceptance semantics still require server-side protocol confirmation.
+
+
+### End-to-end user mission list ACK -> live progress map -> Reward Step request
+
+The previously unresolved writer for the Collection Helper manager's progress tree at manager +0x28 is now identified:
+
+1. Raw 312 (eServer_COLLECTION_HELPER_MISSION_GET_USER_MISSION_ACK) reads a count followed by count pairs of DWORDs. For each record, the first DWORD is passed as the ordered-tree key to 0x1400E8A30 and the second DWORD is stored as that key's value. The handler builds a temporary ordered tree and dispatches it through the session object's virtual slot +0x830.
+2. The callback at 0x1400F3600 is anchored by the exact log string CTRCollectionHelperMissionManager::onRecvUserCollectionHelperMissionListOK. It calls 0x1400E8BC0 with destination root manager +0x28 and the received temporary tree, then sets manager byte +0x39 to 1 after its UI/update path.
+3. 0x1400E8BC0 clears the existing destination tree nodes, resets its sentinel, and calls the generic tree-copy helper 0x140031F80 to copy the received tree into manager +0x28. This is whole-map replacement, not a per-entry merge.
+4. 0x1400F2FA0 looks up a mission ID in manager +0x28 and returns the stored DWORD value plus one; if the mission ID is absent it returns 1.
+5. Reward Step request method 0x1400F8830 obtains the selected mission ID, calls 0x1400F2FA0, and writes that result as DWORD 3 of the 12-byte raw-1651 request (the first two DWORDs remain descriptor field +0x0C and mission ID).
+
+This establishes the concrete client-side data contract for the Collection Helper list response: mission-key -> server-provided progress DWORD. It also explains the request's third field as the next progress/step index derived from the latest list ACK, rather than a value read directly from the StepInfo configuration file. The StepInfo file is separately consulted by UI/progression helpers 0x1400F2FF0 and 0x1400F30F0 to evaluate configured steps and retrieve their mapped value.
+
+The success callback for raw 836 clears the in-flight flag, issues raw 615 to refresh the user mission list, and processes the returned 20-byte event records through the separate event-state path. The refreshed raw-312 response then replaces manager +0x28 with the latest progress map. This confirms the refresh loop around Reward Step without claiming the server-side database semantics of the progress DWORD.
