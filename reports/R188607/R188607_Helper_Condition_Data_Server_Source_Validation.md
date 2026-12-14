@@ -123,3 +123,12 @@ Next:
 2. Identify how the existing Server event handlers populate the 263 Helper condition records, especially operator 0 and 4.
 3. Determine whether `EssenCollectionMissionInfo` and `EssenCollectionHelperMissionInfo` are actually the same dataset before reusing the old CollectionMissionInfo handler.
 4. Trace the Reward Step success ACK serialization and grant transaction; do not implement a mutating handler until the authoritative reward source and transaction boundary are established.
+
+
+## 2026-12-15 correction — Helper mission kind is 15, not the legacy kind-11 collection path
+
+Client `EssenMissionInfo.txt` (SHA `adcd2afaf3971d40261bd04ce7c2b0b61eef3851`) contains all 103 Helper MissionIDs; the second numeric field is 15 for every ID. The Client uses descriptor `+0x08` as a kind-like value in a separate lookup path, while the Reward Step request reads descriptor `+0x0C` as request DWORD 0. Do not conflate these offsets.
+
+The Server generic `mission_GetMissionUserInfo` loads mission kind/challengeState and stores kinds other than 3 and 9 in `User.Mission.MissionInfo`, including kind 15. `Handle_UpdateMission` and `MissionHolder.UpdateByCondition` explicitly support kind 15 and persist condition progress through the existing condition update path.
+
+The earlier kind-11 `optional_collectionMission_Load` path is a separate legacy collection mission path and is withdrawn as a proposed Helper backend. `MissionInfo.challengeState` remains only a candidate for the Client Helper map value; the raw312 parser and DB semantics are not yet proven.
