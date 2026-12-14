@@ -1255,3 +1255,23 @@ Important limits:
 - The Collection Helper StepInfo mapped DWORD has not yet been proven to be an `essenrewardgroupdetail.fdRewardGroupID`. Do not connect those fields until Client config cross-references or server config evidence establishes that mapping.
 
 Implementation consequence: if Collection Helper reward definitions resolve to ordinary item rewards compatible with `usp_giveItemByDescNum`, the handler can call this existing grant primitive inside the same transaction as its own progress/claim persistence, then use the verified inventory refresh path after commit. If the existing progress storage cannot share that transaction, the implementation must not claim atomicity; introduce a dedicated persistence adapter/schema only where required. No new Client SQL definition is expected.
+
+### Reward Step success record: stronger structural match to AgentServer reward rows
+
+The native Client success-ACK consumer was compared against the AgentServer reward-row serializers. This narrows the record shape more than the earlier stride-only observation:
+
+- Client handler 0x1406CF461 reads a leading QWORD, a DWORD record count, then count records at a 20-byte stride.
+- Consumer 0x141666610 reads each 20-byte record as a QWORD at +0x00 and a DWORD at +0x08. The QWORD is split by 0x141666400 into low DWORD selector and high DWORD object key; the DWORD at +0x08 is passed as the event's numeric value. The final 8 bytes (+0x0C..+0x13) are not consumed by this callback.
+- Existing AgentServer `ExchangeItemInfo` is a three-field reward row: `type`, `id`, `count`.
+- Existing `MissionGiveReward_ACK` serializes those three values followed by two DWORD metadata fields, for exactly 20 bytes per row: `type, id, count, int.MaxValue, 0`.
+
+Therefore, the R188607 success-ACK record is structurally compatible with the generic reward-row shape `selector/type, object-key/id, amount/count, metadata DWORD, metadata DWORD`. This is stronger than merely sharing a 20-byte stride, and it gives a concrete AgentServer model candidate for the first three fields.
+
+However, the following remain unproven and must stay separate until verified:
+
+1. The leading success-ACK QWORD is present before the record count in the new protocol; its meaning is not established by the legacy Mission ACK.
+2. The final two DWORDs are ignored by the identified Client callback, but their required values and any other consumer remain unknown.
+3. The selector/type values are dispatched through a generic Client state/event registry. The known selector branches include many values, but the Collection Helper-specific subset and their reward semantics have not yet been mapped.
+4. Structural compatibility does not prove the new Reward Step handler should reuse the legacy `MissionGiveReward_ACK` serializer. The new handler still needs its own packet class to write the exact R188607 header and any verified metadata.
+
+Implementation implication: model the first three per-reward values as a typed reward event row only after validating the selector against a server-owned allowlist. Keep the last two fields explicit in the new serializer rather than copying legacy constants by assumption. Item selector/type 100 is supported by the existing New Attendance grant caller for ordinary inventory items; other selectors need their own proven server-side effect or must be rejected as unsupported rather than silently mis-granted.
