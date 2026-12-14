@@ -69,3 +69,59 @@ The earlier raw 1485/742 capture is R187237-profile evidence and must not be use
 - R188607 client binary disassembly in this execution: not performed; the previously uploaded executable is not mounted in the current runtime.
 - Build: not run.
 - Runtime/client test: not run.
+
+
+## New R188607 client-binary evidence (2026-12-14)
+
+The re-uploaded executable was inspected directly:
+
+- File: `trgame_unpacked(1).exe`
+- Size: 50,590,720 bytes
+- SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`
+
+### Raw ACK 312 is a real client dispatch entry
+
+In `CNetClientManager::dispatchPacket`'s static jump table:
+
+- Table base VA: `0x1406E5B88` (file offset `0x6E4F88`).
+- Index: raw opcode - 2.
+- Raw 312 entry is RVA `0x6D01A5`, targeting `0x1406D01A5`.
+- This is a specific handler block, not the default unsupported-packet block.
+- Raw 615, by contrast, points to the default handler in the inbound client dispatcher. That is consistent with 615 being a client-to-server request, not a server-to-client ACK; it does not prove the outbound request builder.
+
+### ACK 312 body layout
+
+The raw-312 handler block at `0x1406D01A5` performs the following reads:
+
+1. Calls `0x1406BC2C0`, which reads exactly 4 bytes into a 32-bit value. The value is used as the loop count.
+2. For each counted entry, calls the 4-byte reader `0x1406BAD10` twice, obtaining two 32-bit values.
+3. Calls `0x1400E8A30` to insert the first value as a key into a tree/map-like container, then stores the second value into the associated value object.
+4. After the loop, invokes a virtual method at vtable offset `+0x830` on the object at `[session+0x6610]`, passing the completed collection.
+
+The handler block has no further packet-field reads after the counted pair loop before returning to the common dispatcher epilogue.
+
+Therefore the currently proven R188607 ACK body shape is:
+
+`uint32 count; repeat count times { uint32 key; uint32 value; }`
+
+This establishes widths and cardinality, but not the semantic names/meaning of key and value. Do not label them mission ID, progress, completion, or reward state without additional evidence.
+
+### Collection Helper manager callbacks
+
+The binary contains:
+
+- `CTRCollectionHelperMissionManager::onRecvUserCollectionHelperMissionListOK` at VA `0x141CD1B40`; manager method at `0x1400F3600`.
+- Its wrapper at `0x1415ECB20` obtains the Collection Helper manager singleton via `0x1400F2E00` and forwards the collection argument to the manager method.
+- The manager method clones/stores the supplied collection at manager offset `+0x28`.
+- A failed-list callback string exists, but the located wrapper at `0x1415ECB40` only logs that failure; it does not establish a separate failed ACK's wire ID or body.
+
+This is consistent with the ACK parser building a collection and forwarding it into the Collection Helper manager pipeline. The exact virtual-call-to-wrapper relationship still needs vtable/object confirmation.
+
+### Remaining client-side unknowns
+
+- The outbound raw-615 request construction site and its payload fields are not yet identified.
+- The two 32-bit ACK pair fields have no proven semantic names.
+- No separate failed ACK wire mapping/layout is confirmed.
+- The reward-step request/callback strings refer to a separate operation and must not be conflated with the initial user-list request.
+
+No production source changes, build, or runtime/client test were performed.
