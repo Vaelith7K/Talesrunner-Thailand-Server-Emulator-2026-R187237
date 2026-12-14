@@ -412,3 +412,13 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Report: `reports/R188607/R188607_MissionGiveRewardStep_Request_Record_And_Sidecar_Addendum.md`.
 - No production code, opcode approvals, SQL, or config changed; no build/runtime/live Client verification.
 - Next: identify validator context `+0x00` writer; verify raw1449 mapping/direction; map MissionInfo `+0x0C`; trace ACK records and grant transaction before handler implementation.
+
+
+### Reward Step ACK record consumer — 2026-12-15
+- Success callback `0x1415EC0D0` clears Helper in-flight state, logs header DWORD `+0x04` and record count, refreshes Helper state, and passes a server-supplied 20-byte vector to `0x141666610`.
+- ACK consumer reads record DWORDs `+0x00`, `+0x04`, `+0x08` as class/type, second identifier, and third value; the latter two DWORDs are not consumed by this Client path.
+- Item classes use the second DWORD for item/config lookup and the third for amount/update; class 2904 (`0xB58`) has a separate path. These first three positions match MissionRewardInfo `fdClass/fdRewardID/fdAmount`, but the complete ACK record is not proven identical to the config record.
+- Failure callback `0x1415EC170` routes its first payload DWORD through `0x141727200` for localized error lookup. The wire descriptor is `b8 b2`; callback widening remains to be verified.
+- Report: `reports/R188607/R188607_MissionGiveRewardStep_ACK_Record_Consumer_Addendum.md`.
+- No server code, opcode approvals, SQL, or config changed; no build/runtime/live Client verification.
+- Next: trace ACK packet parser/wire framing; continue validator context `+0x00` writer and raw1449 direction checks before implementing Reward Step handler.
