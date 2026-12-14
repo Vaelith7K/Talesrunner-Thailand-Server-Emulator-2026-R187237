@@ -463,3 +463,13 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Report: `reports/R188607/R188607_CollectionHelperMission_UserList_Request_ACK_ServerGap.md`.
 - No Server code, opcode approval, SQL, or config changed; no build/runtime/live Client verification.
 - Next: trace raw312 packet parser and map wire framing; confirm challengeState/category mapping; trace Reward Step grant transaction before implementing.
+
+
+### Guild Mission sidecar raw1449 resolved — 2026-12-15
+- Reward Step sender sends raw1449 `eServer_GUILD_MISSION_GET_USER_GUILD_MISSION_REQ` as a separate no-body sidecar.
+- Existing Server logical1777 dispatches to `Mission.Handle_GetGuildMissionList`, which calls `usp_guildMission_GetUserGuildMission` and sends logical158 `GetGuildMissionList_ACK`.
+- Server ACK serializer emits count + 8-byte rows (missionNum, bool isMaster, 3 reserved bytes) + trailing DWORD zero. Client raw119 ACK descriptor is `b4`; Client parser still needs byte-level verification.
+- Candidate raw1449->1777 RX is unique/no chain. Candidate logical158->raw119 TX has a candidate chain risk because logical119 is used by another entry; exact proposal required.
+- Approved mapping lists remain empty; no code or activation change.
+- Report: `reports/R188607/R188607_GuildMission_Refresh_Sidecar_Raw1449.md`.
+- Next: trace Client raw119 ACK parser; evaluate exact RX/TX proposals; continue Reward Step handler and grant transaction.
