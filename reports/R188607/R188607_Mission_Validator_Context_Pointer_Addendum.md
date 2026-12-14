@@ -86,3 +86,20 @@ Still unresolved:
 - Do not label the validator's root tree at `context` as the Group secondary index or GroupList index until the parent-object identity/dataflow is established.
 
 Verification: static disassembly of the SHA-verified Client executable only; no source, SQL, build, or runtime changes.
+
+
+## 2026-12-15 follow-up — Validator and parser context identity is now proven
+
+The remaining parent-object identity question from the earlier version of this report is resolved for the observed Collection Helper validation path.
+
+1. At `0x1400F0EB8`, the caller invokes singleton accessor `0x141722140`; the returned pointer is placed in `RSI`.
+2. At `0x1400F0EED`, it passes `RCX = RSI` to wrapper `0x1417224E0`.
+3. In wrapper `0x1417224E0`, the `EDX == 0` branch calls `0x1417227F0` at `0x14172252C` without replacing `RCX`; the manager singleton remains the `this` argument.
+4. Validator caller `0x1417227F0` saves `RCX) into `RBX` at `0x141722800`, then passes `RCX = RBX` to validator `0x1417242E0` at `0x141722BD3`.
+5. The common resource loader `0x141722EB0` is also entered with the pointer returned by the same accessor `0x141722140`; it derives parser context from `[manager+0x08]`.
+
+Therefore, for this Helper validation path, the Validator and the Group/GroupList/MissionInfo/MissionRewardInfo loaders use the same manager singleton and the same runtime context pointer stored at manager offset `+0x08). The previous "same offset but object identity unproven" qualification is superseded.
+
+This closes object identity only. It does not automatically assign business meaning to each tree at context offsets `+0x00`, `+0x10`, `+0x20`, `+0x30`, `+0x40`, or `+0x50). In particular, the Validator's second lookup root at `context+0x00` still needs its population source traced.
+
+Verification: static disassembly of the SHA-verified Client executable; no production source, SQL, build, or runtime changes.
