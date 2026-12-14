@@ -1415,3 +1415,15 @@ For the native list ACK, the Client reads a DWORD record count followed by count
 The outer protocol namespace registry currently declares `Opcodes` as 757 members with declared interval 1..2572 (`ProtocolNamespaceRegistry.cs`). This is an admission-time evidence contract, not a ushort encoding limit. Candidate logical IDs 3000–3002 are representable by the int-backed enum and are below the proven signed `WriteOP` limit 32767, but they sit **outside the registry's current declared interval**.
 
 If the candidate IDs are eventually adopted, update the outer namespace registry's declared maximum and member count, and the corresponding evidence reference, alongside the enum additions. Do not loosen the validator or alter the declared range in advance of actually adding the named enum members. Client raw wires 1651, 836, and 1851 are below the Agent socket RX ceiling 8192 and TX signed-write ceiling 32767; the logical IDs still need real declarations and mapping evidence.
+
+### Candidate Reward Step IDs: collision scan against the full R188607 table
+
+A programmatic scan of all `new Entry(name, raw, logical)` rows in the current `R188607OpcodeTable.cs` found no existing row using any of these candidate raw keys or logical values:
+
+| Direction | Client raw | Proposed server logical | Existing raw-key collision | Existing logical collision |
+|---|---:|---:|---|---|
+| RX request | 1651 | 3000 | none | none |
+| TX success ACK | 836 | 3001 | none | none |
+| TX failed ACK | 1851 | 3002 | none | none |
+
+This is only a table-local collision check, not approval to add the mappings. It does not replace the required enum declarations, outer namespace registry update (760 members / max 3002 if all three are added), manifest evidence, tests, or body-level ACK verification. The existing unrelated row raw 505 -> logical 1651 remains untouched.
