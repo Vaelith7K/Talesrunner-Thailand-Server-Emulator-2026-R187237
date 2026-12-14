@@ -752,3 +752,14 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Server `MissionInfo` has no explicit StepIndex field; MissionHolder has no StepInfo/RewardInfo loader. challengeState remains an unproven candidate.
 - Report: `reports/R188607/R188607_Helper_StepThresholds_And_ConditionGroup_Relationship.md`.
 - No code, opcode approval, SQL, or config changed; no build/runtime/live Client test.
+
+
+## 2026-12-15 — Helper point class 2904 linked to UserPoint infrastructure
+
+- Helper MissionRewardInfo has 320 class-2904 rows, RewardID 0, one per Helper step.
+- Client Helper Shop code queries user-point manager with type 2904 at `0x1400FA0F9` and `0x1400FC5F6`; Client string key `COLLECTION_HELPER_POINT` is present. Exact +0x04 field semantics remain unassigned.
+- Client raw1127 USERPOINT_VER2_REQ / raw364 ACK b4 b4 b4 align with existing Server logical1924/1010. Server LobbyHandle reads type and calls `usp_requestUserPoint`; GetUserPoint ACK writes type,total,current (12 bytes).
+- Server UserPoint read path can structurally query type2904 if DB has that rewardGroup. It does not prove the write/grant path.
+- Legacy MissionGiveReward_ACK row format and new Reward Step consumer align at first three fields; no proof the legacy transaction is equivalent.
+- Report: `reports/R188607/R188607_HelperPoint_2904_UserPoint_Path.md`.
+- No code, SQL, or opcode approval changed; no build/runtime/live Client verification.
