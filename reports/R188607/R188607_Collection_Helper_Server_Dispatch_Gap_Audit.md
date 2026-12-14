@@ -299,3 +299,14 @@ The manager byte at offset `+0x38`, set immediately before sending a Reward Step
 - Failed wrapper `0x1415EC170`: calls the same manager singleton and writes zero to byte `+0x38` before logging and forwarding the failed result to `0x141727200`.
 
 This confirms the flag is an in-flight guard released on both success and failure callback paths. It is not evidence of a persistent claimed/completed state.
+
+
+### Failed Reward Step ACK's 16-bit field is an error/status selector
+
+The failed-result callback path was traced one level farther:
+
+- Wrapper `0x1415EC170` clears the in-flight guard, logs both callback arguments, then forwards the 16-bit value to `0x141727200`.
+- `0x141727200` compares that value against `0x27` and passes it into `0x1417277F0`.
+- `0x1417277F0` uses the value as an index into a 40-entry jump table (`0..0x27`) to select an error-message/resource path; values above that range take a fallback path.
+
+This supports describing the signed 16-bit field in raw-1851 as a **failure/error code selector** rather than a generic count. It does not yet provide stable public names for each code. The leading 64-bit field remains semantically unresolved; the wrapper logs its upper DWORD, but that alone does not identify the field's business meaning.
