@@ -638,3 +638,16 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Detailed report: `reports/R188607/R188607_MissionInfo_Request_Field_0C_Analysis.md`.
 - No Server source, opcode approvals, SQL, or config changed; no build/runtime/live Client test.
 - Next: trace ACK packet parser/wire framing, continue locating validator context `+0x00` writer, and verify raw1449 mapping/direction before any implementation.
+
+
+## 2026-12-15 — ConditionGroup context root +0x00 writer and record layout resolved
+
+- Corrected the earlier unresolved-root finding: ConditionGroup parser `0x14171DA90`, loaded for `script/mission/EssenMissionConditionGroup.txt` by `0x141722EB0`, directly inserts into shared `context+0x00` at `0x14171E5EE` via `0x14002A880`.
+- External resource blob `153ac214aa96134edf33c6b3d32bf4758f303804`: 48,017 rows, six columns: `fdConditionNum,fdGroupNum,fdType,fdOperatorType,fdGoalPoint,fdAccumulative`.
+- Parser record layout (0x18 bytes): `+0x00 fdGroupNum`, `+0x04 fdConditionNum`, `+0x08 fdType`, `+0x0C fdOperatorType`, `+0x10 fdGoalPoint`, `+0x14 fdAccumulative` (bool parsed against literal `true`).
+- Primary root `context+0x00` is keyed by fdConditionNum and stores the record pointer. Helper `0x141721760` builds secondary indexes: `context+0x20` keyed by fdGroupNum and `context+0x10` keyed by fdConditionNum.
+- Validator lookup `0x1417218C0` returns the record pointer; validator reads `fdType` at +8, `fdOperatorType` at +0xC, and `fdGoalPoint` at +0x10. One branch requires Type=1 and GoalPoint=1,000,000; another path checks Type=0 and operator values 4–7. Resource sample rows align.
+- Prior notes that root +0 writer was unidentified are superseded. Root +0 is resolved; root +0x60 remains unclassified.
+- Detailed report: `reports/R188607/R188607_ConditionGroup_Root0_Parser_And_Validator_Record_Layout.md`.
+- No Server source, opcode approval, SQL, or config changed; no build/runtime/live Client verification.
+- Next: trace ACK packet parser/wire framing; verify raw1449 direction; trace Reward Step grant transaction before handler implementation.
