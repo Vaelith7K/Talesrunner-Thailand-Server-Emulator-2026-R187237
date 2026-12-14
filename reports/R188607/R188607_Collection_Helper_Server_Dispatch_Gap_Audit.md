@@ -822,7 +822,7 @@ Binary reviewed: `trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111
 ### Singleton and tree ownership
 
 - `0x141666230` is a lazy-initializing accessor for a global singleton at `0x142B5C260`. It initializes a separate ordered-tree sentinel at `0x142B5C270`, which is the tree root at singleton offset `+0x10`.
-- `0x141667790` is a writer for that tree. It receives a 32-bit key in `edx` and 32-bit value in `r8d`, then calls the generic ordered-tree insert/update routine `0x1400F5FD0`. The node stores key at `+0x1C` and value at `+0x20`.
+- `0x141667790` is a writer for that tree. It receives a 32-bit key in `edx` and 32-bit value in `r8d`, then calls the generic ordered-tree insertion routine `0x1400F5FD0`. The node stores key at `+0x1C` and value at `+0x20`. Important refinement: this is insert-only/first-write-wins for an existing key. The existing-key branch returns the existing node and a false insertion flag without replacing its stored value; only a missing key allocates and links a new node.
 - The global is initialized/cleaned up by `0x141666230` and `0x141666380`; the cleanup path is also exposed by a wrapper near `0x141C56660`. Direct RIP-relative references to the global are concentrated in initialization/cleanup; ordinary users obtain the singleton through `0x141666230`.
 - This singleton tree is distinct from the Collection Helper/Mission configuration trees rooted at `[context]`, `[context+0x20]`, `[context+0x30]`, and `[context+0x40]`. It is also distinct from the Collection Helper manager's per-mission tree at `0x1428EAFF8`. No evidence supports treating these roots as interchangeable.
 
