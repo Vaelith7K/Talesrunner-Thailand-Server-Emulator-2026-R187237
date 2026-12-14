@@ -678,3 +678,15 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Detailed report: `reports/R188607/R188607_CollectionHelperMission_UserList_Request_ACK_ServerGap.md`.
 - No Server code, opcode approval, SQL, or config changed; no build/runtime/live Client verification.
 - Next: trace raw312 packet parser and exact map serialization; confirm category mapping and challengeState semantics; then trace Reward Step grant transaction before implementation.
+
+
+## 2026-12-15 — Raw1449 Guild Mission sidecar resolved
+
+- Client CSV: raw1449 `eServer_GUILD_MISSION_GET_USER_GUILD_MISSION_REQ` (no fixed body); raw119 ACK `b4`; raw1974 failed ACK `b2`.
+- Reward Step sender `0x140701E20` sends raw1449 as a separate Guild Mission user-list refresh sidecar, not a second Reward Step packet.
+- Existing Server RX path is present: logical1777 dispatches in `ClientConnection.cs:1210-1211` to `Mission.Handle_GetGuildMissionList`; handler calls `usp_guildMission_GetUserGuildMission` and sends `GetGuildMissionList_ACK`.
+- Existing Server ACK serializer uses logical158 and writes count, then per row `missionNum` (4 bytes), `isMaster` (1 byte), `Fill(3)`, then trailing DWORD zero. PacketWriter confirms bool is 1 byte; row width is 8 bytes. Client parser still needs verification.
+- Candidate mappings: raw1449->logical1777 RX and logical158->raw119 TX. RX key/output are unique with no chain. TX output raw119 is also logical119 for another candidate; exact-set activation must respect chain-risk rules.
+- Approved RX/TX lists remain empty; no activation or code change made.
+- Detailed report: `reports/R188607/R188607_GuildMission_Refresh_Sidecar_Raw1449.md`.
+- Next: trace Client raw119 parser; evaluate raw1449 RX and raw119 TX as exact proposals; continue Reward Step handler/grant transaction.
