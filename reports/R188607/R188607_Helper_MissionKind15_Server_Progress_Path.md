@@ -108,3 +108,8 @@ See `reports/R188607/R188607_Helper_ConditionTypes_ServerValidation_Gap.md`. Do 
 ## 2026-12-15 addendum — Generic mission update/complete path
 
 Client raw1169 and raw1214 request layouts match existing Server handlers logical1983 and356; both generic handlers can operate on kind15 records. ACK serializers match raw1749, raw1750, and raw2017 descriptors. Direct Helper-manager use of these generic requests remains unproven. See `reports/R188607/R188607_MissionUserUpdate_CompleteCheck_Existing_Server_Path.md`.
+
+
+## 2026-12-15 addendum — Step state is separate from StepInfo threshold
+
+The Client UI obtains StepInfo AchievedPoint separately from the per-MissionID progress-map value used to select the current/next step. The Server MissionInfo model has no explicit step field; challengeState remains unproven. ConditionGroup fdGoalPoint sentinel 2,100,000,000 is not the step threshold. See `reports/R188607/R188607_Helper_StepThresholds_And_ConditionGroup_Relationship.md`.
