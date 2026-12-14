@@ -473,3 +473,13 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Approved mapping lists remain empty; no code or activation change.
 - Report: `reports/R188607/R188607_GuildMission_Refresh_Sidecar_Raw1449.md`.
 - Next: trace Client raw119 ACK parser; evaluate exact RX/TX proposals; continue Reward Step handler and grant transaction.
+
+
+### Reward Step ACK 20-byte record and Helper reward cross-check — 2026-12-15
+- Success raw836 uses 8-byte header + 4-byte count; failure raw1851 uses 8-byte header + 2-byte status. Success callback derives record count using 20-byte stride and sends records to `0x141666610`.
+- ACK consumer reads first three DWORDs (class, rewardID, amount) and ignores trailing 8 bytes. The second ACK header DWORD is consumed as StepIndex; first header DWORD remains likely MissionID, pending parser proof.
+- All 320 Helper StepInfo pairs have exactly two RewardInfo rows (640 total), one class100 and one class2904. Class100 amount=1; class2904 RewardID=0 with per-step amount.
+- Existing Server `ExchangeItemInfo` + `MissionGiveReward_ACK` writes five Int32s per reward row, same 20-byte stride and first three fields. Reuse as row-format reference only; no proof to reuse old grant procedure/header.
+- Reports: `reports/R188607/R188607_RewardStep_ACK_20Byte_Record_And_HelperReward_Crosscheck.md`; prior report corrections appended for root+0 and raw1449.
+- No Server source, opcode approval, SQL, or config changed; no build/runtime/live Client verification.
+- Next: prove ACK header/count framing and trailing fields; identify authoritative grant/persistence for class100/2904; only then implement Reward Step handler.
