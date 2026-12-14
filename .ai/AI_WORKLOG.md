@@ -583,3 +583,18 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Therefore the validator and parser paths share the same runtime manager/context object for the observed Helper validation route. This supersedes the prior unresolved parent identity note.
 - Updated `reports/R188607/R188607_Mission_Validator_Context_Pointer_Addendum.md`.
 - Remaining: trace who populates context root `+0x00`, which the Validator's second lookup uses; then continue MissionRewardInfo consumer tracing. No server/SQL/build/runtime changes.
+
+
+## 2026-12-15 — MissionRewardInfo Collection Helper UI consumer traced
+
+- Revalidated branch ref before this increment: `work/r187237-room-inner-opcode-compat`, HEAD `cbc82caeca009ff7b5a7783d3f6362a54e04f342`.
+- Traced accessor `0x141727570`: it searches shared context `+0x40` by MissionID and copies the associated 20-byte record vector to the caller.
+- Found a concrete Collection Helper progression/UI consumer at `0x1400F81E4` inside routine `0x1400F7630`. It obtains MissionID from the Helper mission array, calls the accessor, iterates records at 0x14-byte stride, and filters record DWORD `+0x10` against the selected/current step index.
+- Corrected an easy-to-make dataflow error: the filter value is the step index loaded from `[rsp+0x50]` (`0x1400F774D -> 0x1400F8224)), not the separate mapped AchievedPoint DWORD returned by `0x1400F30F0). The latter remains a separate StepInfo value.
+- The UI consumer branches on class DWORD values 100 and 2904. In the class-100 branch, the second DWORD is used in a separate configuration lookup. This confirms Client-side Helper UI consumption of MissionRewardInfo; it does not yet prove the records are the authoritative grant instructions in the Reward Step claim-success path.
+- Cross-checked the external research files: 103 Helper MissionIDs; 640 matching MissionRewardInfo rows (320 class 100, 320 class 2904); the fifth source field `fdMissionStep` contains indices matching the selected-step filter. Source blobs: RewardInfo `254e3c29f064cb6b3764d1a50cf101227a540690`, StepInfo `fabc22506918cc9015439e2a7cd5a8342c28642d`, CategoryInfo `5f115adf89abef74c815b5898b1a74f920f99857`.
+- Kept the distinction between UI/preview and claim/grant semantics. No reward handler, ACK serializer, SQL schema, or transaction was inferred.
+- Root `context+0x00` remains unresolved. Constructor initializes it; identified parsers populate `+0x10/+0x20/+0x30/+0x40/+0x50). The separate ConditionGroupDesc path inspected uses shared `+0x20` for lookup and an object-local destination, not proven `context+0x00` population.
+- Detailed report: `reports/R188607/R188607_MissionRewardInfo_Helper_UI_Consumer_Addendum.md`.
+- No production C# source, opcode table, SQL, or runtime configuration changed. No build, runtime test, or live Client verification performed.
+- Next exact work: (1) find the writer/owner of shared `context+0x00` used by the validator; (2) classify the remaining `0x141727570` callers and trace whether the Helper UI-selected records are forwarded into the Reward Step success callback/ACK transformation. Keep mutating Reward Step implementation blocked until the grant and transaction path is proven.
