@@ -496,3 +496,12 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Withdraw kind-11 legacy collection loader as proposed Helper backend. `MissionInfo.challengeState` is only a candidate for the Client Helper map value, not proven to be StepIndex-1.
 - Report: `reports/R188607/R188607_Helper_MissionKind15_Server_Progress_Path.md`; prior Helper condition and user-list reports updated with corrections.
 - Next: map descriptor +0x08/+0x0C fields, prove raw312 map value semantics, and identify the kind15 step claim/grant transaction.
+
+
+### Helper condition validation coverage — 2026-12-15
+- Helper resource join: 103 missions, 103 unique GroupNums, 263 condition definitions.
+- Helper fdTypes span 0,1,2,16,17,22,26,34,39,44,51,54,60,63,65,71,79,84,103,119,128,129,130,139,146,148,150,151,152,153,154,155.
+- Server `ConditionDBCheck` only covers 12,22,26,28,37,51,75,78,94,113; only 22,26,51 overlap.
+- Existing kind15 update path checks condition membership/duplicates but persists client-supplied achievedPoint values; independent event validation for most Helper types is not established.
+- Do not grant Reward Step rewards based solely on client-reported progress. Trace event producers and authoritative Server event sources.
+- Report: `reports/R188607/R188607_Helper_ConditionTypes_ServerValidation_Gap.md`.
