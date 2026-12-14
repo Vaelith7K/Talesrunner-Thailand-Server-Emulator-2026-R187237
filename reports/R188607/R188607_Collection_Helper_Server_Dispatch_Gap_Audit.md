@@ -449,3 +449,24 @@ Further inspection of `0x141666230` and `0x141667790` resolves the destination m
 - One confirmed selector branch (`primary selector == 0x64` or `0xC8`) performs a lookup using the secondary DWORD, then updates a tree entry using a key read from the returned object and value 1 when the object has type field `+0x20 == 4`; otherwise it uses the object's DWORD at `+0x1C` as key and the record's third DWORD as value. Other accepted selector values route to separate handling branches, so this behavior must not be generalized to every ACK record.
 
 No semantic labels are assigned to the numeric selectors or object fields. This confirms a separate global collection-data update path, but still does not connect it to the Collection Helper manager's per-mission state queried when building Reward Step requests.
+
+
+## Follow-up: audit manager per-mission tree readers and insertion references (2026-12-14)
+
+The manager object layout was rechecked from its singleton initialization at `0x1400F2E00`:
+- `this+0x08` / global root `0x1428EAFD8`: 0x38-byte sentinel, populated by Step Info loader `0x1400F4580`.
+- `this+0x18` / global root `0x1428EAFE8`: 0x40-byte sentinel, populated by Collection Helper mission-info loader `0x1400F5160`.
+- `this+0x28` / global root `0x1428EAFF8`: 0x28-byte sentinel; the per-mission lookup functions use it.
+- `this+0x40` / global root `0x1428EB010`: an additional 0x20-byte sentinel initialized in the same routine. Its role has not yet been resolved and should not be omitted from the object layout.
+
+Read paths for the `this+0x28` tree:
+- `0x1400F2FA0` searches by the supplied DWORD against node key `+0x1C`, returns node value `+0x20` plus one when found, otherwise returns 1.
+- `0x1400F2FF0` and `0x1400F30F0` also search this tree and derive adjacent state/comparison results from the stored node value and a second tree at `this+0x08`.
+- Callers include manager routines around `0x1400F3C80`, `0x1400F6C80`, `0x1400F6F00`, `0x1400F70A0`, `0x1400F73B0`, `0x1400F76E0`, `0x1400F7D80`, and the Reward Step request path around `0x1400F8B98`. These are read/decision paths in the inspected instructions.
+
+Insertion audit:
+- The direct calls to generic insert `0x1400F5FD0` inside the Collection Helper manager's nearby implementation region are the Step Info loader insertion at `0x1400F4CC5` and the generic wrapper `0x1400F5C90` itself; the Step Info loader passes the `this+0x08` root.
+- No direct manager-local insertion into the `this+0x28` root was found in the inspected xrefs/call paths. The generic wrapper `0x1400F5C90` has callers in several network handlers (e.g. `0x1406CEE70`, `0x1406D12A0`, `0x1406D1390`, `0x1406E032A`, `0x1406E35A0`), but those inspected call sites pass local/container objects, not the Collection Helper manager singleton's `this+0x28` root.
+- Therefore the source that populates `0x1428EAFF8` remains unresolved. The currently inspected Reward Step success callback `0x1415EC0D0` updates the distinct collection object rooted at `0x142B5C270`; it is not evidence of a write to `0x1428EAFF8`.
+
+This audit narrows the remaining search: identify a non-local caller or alternate tree mutation path for the manager's `this+0x28` root, and identify the purpose of the additional `this+0x40` sentinel. Do not implement a guessed state-population path.
