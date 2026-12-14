@@ -566,6 +566,7 @@ namespace AgentServer.Structuring.Opcode
    new Entry("eServer_ANUBIS_EXPEDITION_GET_USER_INFO_REQ", 1737, 1858),
    new Entry("eServer_FRONTIER_CCHANNEL_SCHEDULE_INFO_ACK", 1747, 1473),
    new Entry("eServer_MISSION_USER_MISSION_UPDATE_ACK", 1749, 1903),
+   new Entry("eServer_MISSION_USER_MISSION_UPDATE_FAILED_ACK", 1750, 257),
    new Entry("eServer_ARCHIVE_ARTIFACT_EXCHANGE_REQ", 1754, 1170),
    new Entry("eServer_PARTY_SYSTEM_PROTOCOL", 1758, 1890),
    new Entry("eServer_HOTTIME_EVENT_APPLY_FAILD_ACK", 1760, 494),
