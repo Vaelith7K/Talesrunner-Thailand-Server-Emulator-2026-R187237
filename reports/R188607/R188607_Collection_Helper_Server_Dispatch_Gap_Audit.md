@@ -1447,3 +1447,27 @@ The success callback `0x1415EC0D0` clears the in-flight flag and immediately inv
 Server-side consequence: a Reward Step implementation must commit the reward grant and the new per-MissionID progress value before sending raw 836 success ACK. If it sends success first and commits afterward, the Client's immediate raw 615 refresh can race the commit and replace its local progress map with the previous value. The ACK must therefore be the post-commit notification, not a pre-commit acceptance.
 
 This ordering is also why a progress update and a type-100 inventory grant must share one transaction or an equivalent idempotent claim boundary: a crash between grant and progress commit could otherwise allow the next request to grant twice. A separate server-owned claim/progress key is required; Attendance's claim table is unrelated and must not be reused.
+
+
+### Legacy Collection Mission source audit: do not reuse it for Collection Helper
+
+A focused read of the current AgentServer source confirms that the older Collection Mission implementation is a separate subsystem, despite the similar naming:
+
+- `Mission.Handle_CollectionMissionInfo` handles logical `eServer_COLLECTION_MISSION_GET_USER_MISSION_REQ` (the legacy request), reads one Int32 selector, and sends `CollectionMissionInfo_ACK`.
+- `CollectionMissionInfo_ACK` writes the legacy ACK opcode, the selector, a count, then three DWORDs per entry: `type, missionNum, 0`.
+- `MissionHolder.Mission_LoadCollectionMissionInfo` loads `EssenCollectionMissionInfo` into `CollectionMissionInfo[type] = mission IDs`. This is a static type-to-mission catalogue, not a per-user progress map.
+- `MissionHolder.optional_collectionMission_Load` iterates those legacy collection types and calls `collectionMission_GetUserMission`, which invokes the existing `usp_collectionMission_GetUserMission` with `missionKind=11` and the collection type. The returned rows are placed in the legacy `User.Mission.MissionInfo` dictionary.
+- That legacy path does not populate the new Client-side Collection Helper manager map identified in the R188607 executable. The new list ACK parser expects only `uint32 count` followed by `count * (uint32 key, uint32 value)`; the legacy ACK has a selector prefix and three-DWORD records. Reusing its serializer would be wire-incompatible.
+
+This distinction is now explicit:
+
+| System | Server-side source/model | Wire shape | Meaning |
+|---|---|---|---|
+| Legacy Collection Mission | `EssenCollectionMissionInfo`, `CollectionMissionInfo`, legacy user mission proc | selector + count + 3 DWORDs/entry | legacy collection-type catalogue / mission list |
+| R188607 Collection Helper | no dedicated progress provider yet; generic empty-ACK fallback exists | count + 2 DWORDs/entry | Client replaces a per-MissionID -> progress-value map |
+
+Implementation consequence: keep the existing legacy handler, holder, SQL call, and ACK untouched. The R188607 Collection Helper handler must query/populate its own per-user progress source and use a dedicated two-DWORD pair serializer. Do not redirect raw 615 to `Handle_CollectionMissionInfo`, do not call `usp_collectionMission_GetUserMission` as if it were the new feature's progress API, and do not reinterpret the legacy three-DWORD records.
+
+The audit also notes a pre-existing behavior in `collectionMission_GetUserMission`: it returns `false` even after successfully reading rows. This appears to be a legacy return-value defect, but it is not part of the R188607 Collection Helper implementation and is not changed here.
+
+Verification: branch source inspection only. No production code, DB schema, build, or runtime/client state was changed.
