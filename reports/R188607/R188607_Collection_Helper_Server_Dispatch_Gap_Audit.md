@@ -1339,3 +1339,15 @@ Other resolved resource selectors in the shared Mission/Emblem error mapper:
 Selectors 26–29 and 31–37 fall through to the generic empty/default target in this switch. The table is a shared Mission/Emblem error mapper; only selector 38 is directly named for Reward Step. This identifies a Client-visible failure category but does not establish which server-side validation condition should emit it. The server should use 38 only after its exact rejection conditions are defined from the protocol/business rules, and should not assign the other legacy selectors to guessed causes.
 
 Verification is static disassembly of the recorded R188607 executable. No AgentServer source, build, database, or live-client state was changed.
+
+### Reward Step ACK leading QWORD: callback consumption narrowed
+
+The success and failure callback wrappers were compared directly:
+
+- Success wrapper `0x1415EC0D0` receives a pointer to the leading QWORD and the reward-record vector. It reads only the QWORD's high DWORD (`[qword+4]`) for the first argument of the log `onRecvMissionGiveRewardStepOK (%d)(%d)`; the second log argument is the 20-byte record count. It then refreshes the Collection Helper mission list by sending raw 615 and processes the reward vector.
+- Failure wrapper `0x1415EC170` receives the leading QWORD and the 16-bit status. It logs the QWORD's high DWORD as the first argument and the status as the second, then forwards the status to the error-message handler.
+- Neither wrapper reads the low DWORD of the leading QWORD in the inspected callback path.
+
+The request builder `0x1400F8830` stages the first two request DWORDs in this order: MissionKind, then MissionID; the third is the next progress index. Since both ACK wrappers log the leading QWORD's high DWORD as the mission-associated identifier, a plausible encoding is an echoed pair with MissionKind in the low DWORD and MissionID in the high DWORD. This remains a **candidate**, not a proven field assignment: the callbacks do not consume the low DWORD, and no server response capture currently confirms its value.
+
+Implementation constraint: keep the ACK header as an explicit 64-bit field in the new serializer. Do not silently write zero or pack the request pair until a response capture or additional Client-side comparison confirms the low/high DWORD values. The high DWORD is the only part currently proven to be read by these callbacks.
