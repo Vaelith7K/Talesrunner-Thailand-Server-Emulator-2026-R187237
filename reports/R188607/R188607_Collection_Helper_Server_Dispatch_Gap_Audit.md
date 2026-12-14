@@ -1551,3 +1551,34 @@ A focused read of the current AgentServer branch confirms which parts can be bui
 4. Types 200 and 500 remain disabled until a durable generic balance-grant contract is demonstrated. Unknown types must fail closed.
 
 This narrows what can be implemented safely: Account/handler separation and a dedicated progress persistence design are feasible; reward resolution and non-item balance grants are not yet evidenced. No production code, DB schema, build, or live-client state was changed.
+
+### Follow-up: implementation-readiness gate and server-owned progress design (2026-12-15)
+
+A final source-level pass checked the actual Account model, AttendanceHandle.TryClaimNewAttendance, ItemHolder.LoadItemInfo, and the existing Agent dispatch architecture on the target branch.
+
+#### What is ready to implement independently
+
+1. **List response contract:** raw 615 is an empty-body request. The current default dispatch already maps it to a valid empty raw-312 ACK (one zero DWORD = count 0). The production gap is replacing that fallback with a real progress-map provider and serializer; do not add a duplicate receive case.
+2. **Progress value contract:** raw 312 carries uint32 count followed by count pairs { uint32 MissionID; uint32 storedProgress; }. The Client replaces its entire local map from this response. Missing MissionID defaults to stored progress zero for request construction because its helper returns storedProgress + 1, defaulting to 1.
+3. **Request validation contract:** raw 1651 carries exactly { MissionKind, MissionID, NextProgressIndex }, all DWORDs. The expected next index is serverStoredProgress + 1; StepInfo supplies a separate configured key set used to determine whether that candidate exists. Its mapped DWORD is not the request's third field and is not a proven reward identifier.
+4. **Account isolation:** Account currently owns only Legacy Mission/DailyMission state and the legacy missionLock. A future Helper implementation should have its own per-account synchronization/state boundary; it must not insert Helper rows into Account.Mission.MissionInfo. Cross-session duplicate protection must still be enforced by a database uniqueness/transaction boundary, not only an in-memory lock.
+5. **Item refresh integration:** after a durable item grant commits, the existing ItemHandle.SendAvatarItemOne path can refresh the authoritative inventory record. ItemHolder supplies server-loaded item descriptor metadata; neither the Client request nor the ACK may choose an unchecked inventory grant.
+
+#### Server-owned persistence shape (design only; no DDL committed)
+
+The minimum progress store is conceptually keyed by (UserNum, MissionID) and contains the last committed Progress DWORD. A unique key on (UserNum, MissionID) is necessary so concurrent connections cannot create duplicate rows. A Reward Step claim must atomically validate the current stored progress, apply the authorized grant, and advance that same row. The raw-615 list handler reads only committed rows and emits the complete map.
+
+This is a server-owned schema proposal, not a claim about the Client's SQL schema and not an instruction to invent a Client stored procedure. It remains design-only until the grant source and transaction participation are established. In particular, Attendance proves that usp_giveItemByDescNum is called with the caller's transaction object, but without its SQL body we cannot rule out internal transaction control or prove that its effects roll back with a new progress row. That must be checked against the deployed DB behavior before advertising atomicity.
+
+#### Remaining hard blockers before Reward Step production code
+
+- **Reward source:** the recovered executable embeds CategoryInfo and StepInfo resource paths but not their external row contents. No third Collection Helper reward file was found in the binary's embedded ASCII resource-path inventory. The legacy EssenMissionRewardInfo.txt is a different subsystem.
+- **Success ACK header:** the 64-bit header is read by the Client callbacks only through its high DWORD for logging. A plausible MissionKind/MissionID packing exists, but the low/high assignment is not proven. Do not serialize a guessed header.
+- **20-byte record metadata:** the shared Client consumer uses the first three DWORDs as selector/object-key/value, while ignoring the trailing 8 bytes in that callback. The required values/meaning of those two trailing DWORDs remain unproven. Do not copy int.MaxValue, 0 from the legacy Mission ACK without further evidence.
+- **Reward allowlist and durable effects:** selector 100 has a proven ordinary-item grant caller. Selectors 200/TR and 500/EXP have known Client/server meanings but no generic durable AgentServer grant contract. Other selectors remain unmapped. Type 100 also cannot be enabled until the progress and grant transaction boundary is proven.
+
+#### Decision
+
+Proceed with protocol-independent groundwork only after the server-owned progress schema is reviewed as a new server migration. Do not add a Reward Step handler that can mutate balances/items until a trusted reward catalogue, ACK header encoding, record metadata, and rollback/idempotency behavior are evidenced. The existing list empty-ACK fallback remains safe and should be preserved until the real provider is ready.
+
+No production source, opcode enum/table, dispatcher, SQL migration, or packet serializer was changed in this pass. No build or live-client test was run.
