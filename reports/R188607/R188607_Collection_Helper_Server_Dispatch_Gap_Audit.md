@@ -310,3 +310,51 @@ The failed-result callback path was traced one level farther:
 - `0x1417277F0` uses the value as an index into a 40-entry jump table (`0..0x27`) to select an error-message/resource path; values above that range take a fallback path.
 
 This supports describing the signed 16-bit field in raw-1851 as a **failure/error code selector** rather than a generic count. It does not yet provide stable public names for each code. The leading 64-bit field remains semantically unresolved; the wrapper logs its upper DWORD, but that alone does not identify the field's business meaning.
+
+
+### Reopened binary follow-up: reward-state tree and descriptor callsite (2026-12-14)
+
+The uploaded executable was reopened and verified against the previously audited artifact:
+
+- Path: `/mnt/data/trgame_unpacked(1).exe`
+- SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`
+- Size: 50,590,720 bytes
+
+#### Descriptor +0x0C: stronger provenance, semantic label still unknown
+
+The caller block at `0x1400F8B77–0x1400F8BF4` independently confirms the descriptor access:
+
+1. It obtains the current configured mission ID from the manager's array at `this+0x238`.
+2. It calls `0x141726D80` with that mission ID to find the descriptor in a separate configuration tree.
+3. If a descriptor is found, it reads DWORD `[descriptor+0x0C]`.
+4. It stores that DWORD beside the mission ID and obtains the third request DWORD from `0x1400F2FA0`.
+5. It checks and sets the manager in-flight byte at `+0x38`, then passes the pair and third DWORD to the Reward Step packet builder.
+
+This independently corroborates the earlier request provenance. The disassembly does not expose a stable field name or source-resource column for descriptor `+0x0C`; it remains an opaque configuration DWORD. No item/reward/currency label is assigned.
+
+#### The manager's per-mission tree stores a two-DWORD value pair
+
+The function at `0x1400F5FD0`, called by the ACK consumer path and by other client subsystems, is an ordered-tree insertion/update helper:
+
+- The tree key is read from the first DWORD of the input pair (`[r8]`) and compared against the node key at offset `+0x1C`.
+- A new node is allocated with size `0x28`.
+- The first and second input DWORDs are copied into node offsets `+0x1C` and `+0x20`, respectively.
+- The tree is therefore keyed by the first DWORD and stores the second DWORD as its associated value.
+
+The Reward Step result consumer previously traced at `0x141667790` forwards values into this helper. This establishes that the response updates a keyed client-side state tree, rather than merely displaying the returned values. It still does not identify the user-facing meaning of either DWORD.
+
+#### Step Info loader structure: what is and is not proven
+
+The loader function begins at `0x1400F4580`. The parser splits rows using a comma-capture pattern and obtains several selected string fields. Two selected fields are converted by the common string-to-integer routine before use in ordered-tree lookups/inserts. It also checks a time/state object before retaining entries.
+
+The machine code supports a multi-column configuration row with at least two integer-valued lookup inputs and eligibility filtering. It does not reveal the original text header or unambiguously associate the two integers with public concepts such as reward ID, step index, threshold, or schedule. The actual `EssenMissionStepInfo.txt` contents are still not present in the research repository, so no column names or values are asserted.
+
+#### Updated implementation boundary
+
+The binary evidence now supports a server design requirement to maintain a per-mission keyed state pair and update it from the reward-step success response. It does not yet establish:
+- the authoritative source and semantics of descriptor `+0x0C`;
+- the complete row schema and eligibility rules of `EssenMissionStepInfo.txt`;
+- the persistence key, DB table, or stored procedure;
+- whether the server should derive the response pair from configuration, player progress, or reward transaction results.
+
+Accordingly, no production handler, serializer, DB mutation, or guessed persistence schema has been added. Build and runtime/client tests remain unperformed.
