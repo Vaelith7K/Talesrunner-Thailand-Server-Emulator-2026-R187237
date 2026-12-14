@@ -487,3 +487,12 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 
 ### Correction — Reward Step ACK header semantics
 - ACK header DWORD +4 is read/logged by success/failure wrappers, but it is not proven to be StepIndex. If the header echoes the first two request DWORDs, it may be MissionID; this remains unverified. Do not label either ACK header DWORD until the packet parser is traced.
+
+
+### Helper MissionKind 15 Server progress path — 2026-12-15
+- All 103 Helper MissionIDs match Client `EssenMissionInfo.txt` and have second numeric field 15.
+- Client descriptor +0x08 is used as a kind-like lookup value; Reward Step request DWORD 0 reads descriptor +0x0C, a separate unresolved field.
+- Server generic `mission_GetMissionUserInfo` loads kind-15 mission records into `User.Mission.MissionInfo`; `Handle_UpdateMission` and `MissionHolder.UpdateByCondition` explicitly support kind15 and persist condition progress.
+- Withdraw kind-11 legacy collection loader as proposed Helper backend. `MissionInfo.challengeState` is only a candidate for the Client Helper map value, not proven to be StepIndex-1.
+- Report: `reports/R188607/R188607_Helper_MissionKind15_Server_Progress_Path.md`; prior Helper condition and user-list reports updated with corrections.
+- Next: map descriptor +0x08/+0x0C fields, prove raw312 map value semantics, and identify the kind15 step claim/grant transaction.
