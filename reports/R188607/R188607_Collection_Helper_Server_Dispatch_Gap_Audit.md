@@ -779,3 +779,37 @@ The server-side `R188607OpcodeTable.cs` confirms the profile distinction:
 - No entries currently exist for native Reward Step raw request 1651, success ACK 836, or failed ACK 1851 in this table.
 
 Thus the legacy packet path is already represented by the R188607 profile's raw-to-logical table, while the three Reward Step packet IDs remain unmapped in the current profile table. This supports the existing server-gap finding and reinforces that Reward Step requires its own explicit profile mappings and dispatch/serialization path.
+
+
+## Reward Step success record consumption and state update (2026-12-14)
+
+The success callback's record consumer chain was disassembled through its final tree-update helper.
+
+### Wire-record traversal: `0x141666610`
+
+- Receives a vector whose element stride is exactly `0x14` (20 bytes), calculated by dividing byte length by 20.
+- For each record, passes:
+  - qword at record `+0x00` as a 64-bit value,
+  - DWORD at record `+0x08`,
+  - remaining 8 bytes at `+0x0C..+0x13` are not read by this loop.
+- It splits the qword into low DWORD (passed as the first selector) and high DWORD (passed as the second selector), and passes the DWORD at `+0x08` as the third value to `0x141666400`.
+- This only proves which bytes this callback loop consumes; it does not establish the semantic names of the fields or whether other consumers use the trailing 8 bytes.
+
+### Record routing: `0x141666400`
+
+- Branches on the low DWORD from the record to select a client-side object family.
+- For selected object families, it resolves an object using the high DWORD and reads its type discriminator at object `+0x20`.
+- When the discriminator equals 4, it iterates a pointer vector at object `+0xD0..+0xD8`, reads each pointed element's DWORD at `+0x1C`, and calls `0x141667790` with value 1.
+- In the alternate branch, it reads a DWORD at the resolved object `+0x1C` and calls `0x141667790` with the record's DWORD at `+0x08` as the value.
+- Other selector families are forwarded to `0x141667670` for a separate client-side path.
+
+### State insertion: `0x141667790` -> `0x1400F5FD0`
+
+- `0x141667790` constructs a two-DWORD pair: key = its `edx` argument; value = its `r8d` argument.
+- It passes that pair to `0x1400F5FD0` with the root object at `[this+0x10]`.
+- `0x1400F5FD0` searches/inserts an ordered tree under that root, using the first DWORD as the key and storing the second DWORD in a newly allocated 0x28-byte node at offsets `+0x1C` (key) and `+0x20` (value).
+- The update result is returned as a node pointer plus an inserted/existing boolean in the output pair. This is a client-side keyed state map update, not direct evidence of a database write or server-side persistent claim.
+
+### Confirmed interpretation boundary
+
+The Reward Step success callback applies per-record values to client-side keyed state after resolving the relevant object family. The exact domain meaning of the keys, values, selector families, and the unused trailing 8 bytes is still unresolved. In particular, the callback's local state-map update must not be mistaken for the authoritative server persistence contract. No production source changes, build, or client test were performed.
