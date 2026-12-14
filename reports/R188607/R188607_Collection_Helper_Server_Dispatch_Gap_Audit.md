@@ -705,3 +705,18 @@ Static call-site search found callers at `0x140134527`, `0x1410324A4`, and `0x14
 A related helper `0x141724800` follows a similar vector-to-`context+0x20` lookup pattern, but starts from the tree at `context+0x30`; it is called from multiple additional client paths. Its precise semantic role remains open.
 
 No production source changes, build, or client test were performed.
+
+
+### Parallel lookup gate using the Condition Group List auxiliary tree
+
+The related helper `0x141724800` was inspected in more detail. It uses the same broad membership-test pattern as `0x141724910`, but begins from a different root:
+
+- It searches the tree rooted at `[context+0x30]` using the supplied DWORD key.
+- It obtains the selected node payload vector and iterates its DWORD entries.
+- Each DWORD is searched in the tree rooted at `[context+0x20]`.
+- For each match, it reads the node payload at `+0x28` and tests byte `payload+0x48`.
+- It returns true when at least one referenced entry has a nonzero byte at payload `+0x48`; otherwise false.
+
+This makes `context+0x30` a second reference-list source feeding the same `context+0x20` record tree used by the Reward Info check. The Reward Info path (`context+0x40`) and this auxiliary path (`context+0x30`) therefore share a downstream membership/flag test but are distinct source collections. Call-site search found `0x141724800` used in multiple client flows, including `0x141051045`, `0x1413BC466`, `0x1413BCD45`, `0x1413C7109`, `0x1413C797F`, and `0x1413CE296`.
+
+The exact meanings of the byte at payload `+0x48`, the `context+0x30` collection, and the UI flows at those call sites are not established yet.
