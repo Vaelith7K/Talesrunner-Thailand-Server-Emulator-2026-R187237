@@ -1427,3 +1427,15 @@ A programmatic scan of all `new Entry(name, raw, logical)` rows in the current `
 | TX failed ACK | 1851 | 3002 | none | none |
 
 This is only a table-local collision check, not approval to add the mappings. It does not replace the required enum declarations, outer namespace registry update (760 members / max 3002 if all three are added), manifest evidence, tests, or body-level ACK verification. The existing unrelated row raw 505 -> logical 1651 remains untouched.
+
+### Cross-check: Reward Step's 20-byte records use the shared Client reward-event consumer
+
+The 20-byte vector consumer is not unique to the Collection Helper callback. Multiple unrelated Client callbacks call the same `0x141666610` loop, which advances exactly 20 bytes per entry and forwards:
+
+- DWORD 0 of the record (low half of QWORD) as the selector,
+- DWORD 1 (high half of QWORD) as the object key,
+- DWORD 2 as the amount/value.
+
+The shared `0x141666400` consumer explicitly accepts selectors including 100 (`0x64`), 200 (`0xC8`), and 500 (`0x1F4`). The existing AgentServer `ExchangeItemInfo` convention is `type, id, count`, and existing handlers independently identify type 100 as inventory item, 200 as TR, and 500 as EXP. This cross-layer agreement strengthens the interpretation of the first three DWORDs of each Reward Step record as reward type, reward object/id, and amount.
+
+Important limit: the Client selector switch proves those values are recognized by its shared reward/event update machinery; it does not prove that every selector is a grantable Collection Helper reward in every configuration. Nor does it create a durable server grant implementation. Type 100 remains the only type with a proven generic free-item grant primitive in the current AgentServer source; 200 and 500 remain blocked pending a durable balance update contract. The final two DWORDs in each 20-byte record are still ignored by this shared loop.
