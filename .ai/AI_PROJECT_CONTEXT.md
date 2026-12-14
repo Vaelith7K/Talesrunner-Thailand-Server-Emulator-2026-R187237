@@ -431,3 +431,13 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Report: `reports/R188607/R188607_MissionInfo_Request_Field_0C_Analysis.md`.
 - No Server source, opcode approvals, SQL, or config changed; no build/runtime/live Client verification.
 - Next: trace ACK parser/wire framing; continue validator context `+0x00` writer and raw1449 direction checks.
+
+
+### ConditionGroup context root +0x00 resolved — 2026-12-15
+- Root +0x00 writer is ConditionGroup parser `0x14171DA90`, loaded for `EssenMissionConditionGroup.txt`; it inserts by `fdConditionNum` via `0x14002A880`.
+- Parsed 0x18-byte record: `+0x00 fdGroupNum`, `+0x04 fdConditionNum`, `+0x08 fdType`, `+0x0C fdOperatorType`, `+0x10 fdGoalPoint`, `+0x14 fdAccumulative`.
+- Secondary indexes: `context+0x20` keyed by GroupNum; `context+0x10` keyed by ConditionNum. Validator reads Type/Operator/GoalPoint from the primary record at +8/+0xC/+0x10.
+- The prior unresolved +0x00 note is superseded. `context+0x60` remains unclassified.
+- Report: `reports/R188607/R188607_ConditionGroup_Root0_Parser_And_Validator_Record_Layout.md`.
+- No Server source, opcode approval, SQL, or config changed; no build/runtime/live Client verification.
+- Next: trace Reward Step ACK packet parser/wire framing; verify raw1449 direction; trace grant transaction before handler implementation.
