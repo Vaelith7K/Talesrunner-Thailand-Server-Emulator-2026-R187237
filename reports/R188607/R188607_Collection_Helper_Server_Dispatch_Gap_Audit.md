@@ -1292,3 +1292,50 @@ This closes one tempting but unsupported implementation shortcut: `EssenMissionR
 The generic Client event registry was also rechecked around the Reward Step success consumer. The first QWORD in each 20-byte record is split into a selector and object key, then routed through a shared registry/state-update mechanism. The selector branches are generic event dispatch, not self-describing reward categories; this pass did not establish a safe allowlist for Collection Helper rewards. Do not map selector numbers to inventory, currency, TR, EXP, or mission state by numeric appearance alone.
 
 Verification remains source/disassembly-only: no AgentServer production source was changed, no build was run, and no client test was performed.
+
+### Failed Reward Step status selector: exact resource mapping
+
+The failed-ACK status selector was traced through the actual 40-entry jump table in `0x1417277F0`, including the caller's special case in `0x141727200`. This resolves an important off-by-one ambiguity:
+
+- The callback forwards the signed 16-bit ACK field to `0x141727200`.
+- Selector **38 (0x26)** maps to resource key `0x507` and fallback string `FAILED_MISSION_REWARD_STEP`.
+- Selector **39 (0x27)** is explicitly special-cased by `0x141727200` and skips the generic error-resource lookup. In the table its target clears the output string; it is not the Reward Step error.
+- Therefore the Client-side resource evidence for the Reward Step failure is **38 / 0x26**, not 39 / 0x27.
+
+Other resolved resource selectors in the shared Mission/Emblem error mapper:
+
+| Selector | Client resource key / fallback string |
+|---:|---|
+| 0 | `FAILED_EMBLEM_UNKNOWN_ERROR` |
+| 1 | `FAILED_EMBLEM_DBERROR` |
+| 2 | `FAILED_MISSION_INVALID_MISSION_KIND` |
+| 3 | `FAILED_EMBLEM_INVALID_MISSION_NUMBER` |
+| 4 | `FAILED_EMBLEM_INVALID_CONDITION_NUMBER` |
+| 5 | `FAILED_MISSION_INVALID_CONDITION_INFO` |
+| 6 | `FAILED_EMBLEM_INVALID_EMBLEM_NUMBER` |
+| 7 | `FAILED_EMBLEM_NOT_ENOUGH_MISSION_COMPLETE` |
+| 8 | `FAILED_EMBLEM_NOT_ENOUGH_THIS_MISSION_COMPLETE` |
+| 9 | `FAILED_EMBLEM_NOT_ENOUGH_EVENT_CONDITION` |
+| 10 | `FAILED_EMBLEM_INVALID_MISSION_NUMBER` |
+| 11 | `FAILED_EMBLEM_NOT_EXIST_CHALLENGE_MISSION` |
+| 12 | `FAILED_MISSION_NOT_EXIST_CHALLENGE_MISSION` |
+| 13 | `FAILED_EMBLEM_NOT_ENOUGH_MISSION_CHALLENGE_TIME` |
+| 14 | `FAILED_EMBLEM_NOT_EQUAL_SERVER_VALUE` |
+| 15 | `FAILED_MISSION_NOT_EXIST_USER_CONDITION_INFO` |
+| 16 | `FAILED_EMBLEM_MISSION_LIST_IS_FULL` |
+| 17 | `FAILED_EMBLEM_MISSION_LIST_IS_EMPTY` |
+| 18 | `FAILED_EMBLEM_ALREADY_EXIST_CHALLENGE_MISSION` |
+| 19 | `FAILED_EMBLEM_ALREADY_EXIST_EMBLEM` |
+| 20 | `FAILED_EMBLEM_I_AM_NOT_IN_GAME_ROOM` |
+| 21 | `FAILED_MISSION_I_AM_NOT_IN_QUIZ_MODE` |
+| 22 | `FAILED_MISSION_NOT_ENOUGH_REQUIRED_POINT` |
+| 23 | `FAILED_MISSION_CANNOT_CONDITION_UPDATE` |
+| 24 | `MSG_EMBLEM_ALREADY_COMPLETION` |
+| 25 | `FAILED_CANNOT_CHALLENGE_MISSION_BY_DIFFERENT_LEVEL` |
+| 30 | `FAILED_MISSION_RESET_TIME` |
+| 38 | `FAILED_MISSION_REWARD_STEP` |
+| 39 | empty output string (special-cased) |
+
+Selectors 26–29 and 31–37 fall through to the generic empty/default target in this switch. The table is a shared Mission/Emblem error mapper; only selector 38 is directly named for Reward Step. This identifies a Client-visible failure category but does not establish which server-side validation condition should emit it. The server should use 38 only after its exact rejection conditions are defined from the protocol/business rules, and should not assign the other legacy selectors to guessed causes.
+
+Verification is static disassembly of the recorded R188607 executable. No AgentServer source, build, database, or live-client state was changed.
