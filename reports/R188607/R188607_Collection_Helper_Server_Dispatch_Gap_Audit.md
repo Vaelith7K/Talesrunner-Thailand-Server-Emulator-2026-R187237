@@ -866,3 +866,12 @@ Binary reviewed: `trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111
 - `0x14128B6D0` checks an enabled/initialized byte at container offset `+0x10`, then searches its own ordered tree by the supplied key. If the key already exists, it adds the supplied value to the node's DWORD accumulator at `+0x2C`, clamping the result to a maximum of `0x63` (99). If absent, it inserts a new node containing the key and initializes the accumulator to `min(value, 99)`.
 - This proves that, for the `0xC8` typed-object branch, Reward Step state entries can feed a keyed, additive client-side counter with a hard cap of 99. The value at state-tree node `+0x20` is treated as an increment, not as an absolute replacement value, in this path.
 - The type's business label and what the counter counts remain unresolved. Do not name it as a mission completion count, collection quantity, reward count, or DB field without corroborating config/string evidence. Other object type branches use different handlers and may interpret the same state-tree value differently.
+
+
+## Follow-up: event state is batch-scoped and cleared after consumption
+
+- Confirmed the post-processing cleanup path: `0x1416666E0` finishes its state/type dispatch and calls `0x141666380` with the singleton handle.
+- `0x141666380` first clears the ordered tree at singleton offset `+0x10` via `0x1400E9430`, then walks and frees every node in the tree rooted at singleton offset `+0x00`, restores its sentinel links, and resets the associated node count at `+0x08` to zero.
+- Therefore the first-write-wins behavior described above is scoped to one event-processing batch: duplicate keys within the same batch do not replace the first stored value, but the processed entries are subsequently removed. It is not evidence of a permanent first-write-wins user-progress store.
+- This gives a more accurate lifecycle: collect unique keyed event entries -> run typed object handlers over the collected entries -> clear the two transient trees. The separate accumulator at `0x142B43F40` is updated by applicable typed handlers and is not the same container as the transient event batch.
+- This is still client-side runtime state. It narrows the likely role of the Reward Step ACK records to event-batch inputs that trigger local typed handlers, rather than directly representing a durable server-side reward ledger.
