@@ -111,3 +111,19 @@ Next:
 2. Confirm the trailing two ACK DWORDs for each reward class.
 3. Identify the server-owned persistence/grant target for class 100 and class 2904 without assuming the legacy stored procedure.
 4. Add the Reward Step handler only after the authoritative reward source and transaction boundary are established.
+
+
+## 2026-12-15 correction — ACK header DWORD semantics remain unresolved
+
+The earlier wording that the second ACK header DWORD is StepIndex is withdrawn.
+
+What the disassembly proves:
+
+- Success and failure wrappers read/log `DWORD [header+4]`.
+- The success wrapper computes reward count from the 20-byte vector and passes the vector to the reward consumer.
+- The failure wrapper reads a normalized failure-value object and forwards that value to the Client failure handler.
+- Neither wrapper passes `header+4` into the reward-record consumer as a StepIndex.
+
+The request payload order is `[MissionInfo descriptor +0x0C, MissionID, StepIndex]`. If the 8-byte ACK header echoes the first two request DWORDs, `header+4` would be MissionID; that is plausible but not proven. The ACK parser must be traced before assigning either header DWORD a semantic name. The only confirmed fact is that the second header DWORD is read/logged by the wrappers.
+
+The failure CSV descriptor remains `b8 b2`; the wrapper's DWORD read is from the parser-provided failure-value object and does not change the 2-byte wire descriptor.
