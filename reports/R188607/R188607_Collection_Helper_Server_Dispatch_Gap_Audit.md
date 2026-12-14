@@ -934,3 +934,25 @@ The binary also contains resource-path strings for:
 - `script/Content/CollectionHelperString.data`
 
 These strings identify concrete configuration/resource families present in this client build. They do not, by themselves, establish the business meaning of object type `0x00C8` or the server persistence schema. Future semantic mapping should correlate the Collection Renewal ObjectInfo resource and Collection Helper mission resources with the parser/loader and object-tree construction paths before assigning domain labels.
+
+
+### Object/resource lookup trace: CollectionHelperString is not yet a proven loader anchor
+
+A deeper disassembly pass around the CollectionHelperString.data references resolved the helper routines they call:
+
+- 0x1416D6C70 walks a small-vector/list stored on the receiver ([this+0x88] through [this+0x98]). For each entry it compares the supplied string with the string object at entry +0x60; entries are skipped/disabled when receiver flag [this+0x18] & 0x100 is set.
+- 0x1416D6D40 performs the same string comparison but first filters entries by a DWORD at entry +0x48.
+- 0x1416D6E10 performs the same string comparison but filters by a DWORD at entry +0x4C.
+
+These are generic lookups over an object's entry list, not file parsers. The references from the broad routine at 0x1400EB0A0 therefore show that CollectionHelperString.data participates in a string-keyed object lookup; they do not prove that this routine loads EssenMap_CollectionRenewal_ObjectInfo.txt, nor that it parses Collection Helper mission data.
+
+The global ordered tree at 0x14298A300 is also not Collection Helper-specific. Its key is a DWORD at node +0x20, and its payload is at +0x28; the full executable contains many references to this same root across unrelated code regions. One concrete generic consumer path is:
+
+1. A caller resolves a DWORD key against the tree rooted at 0x14298A300.
+2. It passes the resulting payload to 0x1416FA9F0.
+3. 0x1416FA9F0 reads an object key from the caller's entry at +0x1C, performs another lookup in a tree obtained through 0x140031CD0, and checks the returned payload discriminator at +0x20.
+4. For discriminator 3 it follows payload pointer +0xB0, stores the resolved object in the caller state, and dispatches to 0x1416FB630 with a fixed 0x40-sized setup argument.
+
+This establishes a reusable object-registry/configuration-resolution mechanism, but still does not identify the registry's owning parser or map its entries to Collection Renewal ObjectInfo rows. The next proof point must be the producer that inserts entries into the relevant registry/tree and the caller that binds the Collection Renewal resource to that producer—not another string xref alone.
+
+No server source was changed; no build or client test was performed.
