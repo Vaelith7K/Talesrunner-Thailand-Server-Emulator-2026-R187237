@@ -531,3 +531,23 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Existing `LOBBY_QUEST` / `QUEST_EVENT_INFO_NOTIFY` packets and `CompetitionEventHandle` / Season Channel routes are separate older systems, not the EventChannelRenewal UI implementation.
 - Detailed report: `reports/R188607/R188607_Lobby_Event_Foundation_Audit.md`.
 - No production C# source, opcode map, SQL or runtime configuration changed. No Release build or live Client test performed. Next work is to recover the exact EventChannelRenewal bootstrap request/ACK and direct Auction request/ACK body contracts before adding profile-specific routes; no guessed parser or success ACK will be added.
+
+
+## 2026-12-15 — Mission Helper vs Collection Renewal configuration boundary
+
+- Revalidated the current branch head before work: `b7922460eb7138e4975fda3ae8f44669c51bb839`. The existing Mission crosswalk and validator context-pointer addendum are present. The Context file's older "Current work stream" section still describes StatSystem; the latest Mission reports and this entry supersede that stale section.
+- Rechecked the SHA-verified R188607 Client executable and found separate resource loader paths:
+  - Collection Renewal ObjectInfo string VA `0x141CC4730`, loader callsite `0x14007FC1A`, containing function `0x14007FB50`, called from `0x141462401`.
+  - Collection Helper CategoryInfo string VA `0x141CD1980`, loader callsite `0x1400F51C8`, containing function `0x1400F5160`.
+  - Collection Helper StepInfo string VA `0x141CD1A50`, loader callsite `0x1400F45E4`, containing function `0x1400F4580`.
+  - Helper setup path `0x1400F2E38` calls StepInfo loader and `0x1400F2E3E` calls CategoryInfo loader. ObjectInfo is on a separate loader/call path.
+- Fetched the actual external configuration files from `Vaelith7K/TalesRunner-R188607-Server-Research` main and confirmed distinct schemas:
+  - Helper CategoryInfo: `fdCategory,fdMissionNum`.
+  - Helper StepInfo: `fdMissionNum,fdMissionStep,fdAchievedPoint`.
+  - Collection Renewal ObjectInfo: object number/type/name/model/sound.
+  - Collection Renewal SettingInfo: collection/map/object/type/point/time/duplication.
+  - Collection Renewal RankReward: rank -> reward item number.
+- This confirms that Collection Renewal ObjectInfo/RankReward is not an evidenced reward source for Collection Helper Mission Reward Step. Do not bridge them by naming similarity or overlapping feature theme. AchievedPoint is a progression threshold, not a reward identifier.
+- No production Server source, SQL, packet mapping, handler, or runtime setting changed. No build or live-client test was run.
+- Detailed report: `reports/R188607/R188607_Mission_CollectionRenewal_Config_Boundary_Addendum.md`.
+- Next exact target: continue tracing the owner/constructor of the Mission validator context object and compare it with the Group/GroupList loader context. Then trace any downstream descriptor/mission reward lookup that could expose a real Helper reward source; keep reward grant implementation blocked until that source and ACK/transaction contracts are proven.
