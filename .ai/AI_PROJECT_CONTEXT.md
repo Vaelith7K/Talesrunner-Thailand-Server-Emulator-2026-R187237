@@ -345,3 +345,25 @@ A source file containing R188607 comments or a README naming R188607 is not suff
 - Raw 2170 `eServer_TR_Auction_PROTOCOL` remains untranslated and collides with logical 2170 Thank Offering dispatch. Do not merge these protocol families or alter legacy Thank Offering behavior to mask the collision.
 - Continue reverse-engineering exact Client bootstrap serializers/ACK parsers, then implement only evidence-backed R188607 routes. No production code/SQL change, Release build or live Client test has yet been performed in this audit.
 - The authorization is for this first foundation and necessary dependencies; it is not blanket authorization to begin unrelated systems.
+
+
+## Active work stream correction — R188607 Mission / Collection Helper (2026-12-15)
+
+The earlier "Current work stream" section still contains the 2026-12-13 StatSystem state and is stale. The active investigation is now the R188607 Mission / Collection Helper Reward Step path. Read the latest chronological entries in `.ai/AI_WORKLOG.md` and these reports before continuing:
+- `reports/R188607/R188607_Collection_Helper_Server_Dispatch_Gap_Audit.md`
+- `reports/R188607/R188607_Mission_Condition_Parser_Crosswalk.md`
+- `reports/R188607/R188607_Mission_Validator_Context_Pointer_Addendum.md`
+- `reports/R188607/R188607_Mission_CollectionRenewal_Config_Boundary_Addendum.md`
+
+### Confirmed configuration separation
+- Helper CategoryInfo schema: `fdCategory,fdMissionNum`.
+- Helper StepInfo schema: `fdMissionNum,fdMissionStep,fdAchievedPoint`; AchievedPoint is a progression threshold.
+- Collection Renewal ObjectInfo / SettingInfo / RankReward are a separate map-object collection and rank-reward pipeline. No MissionID/StepIndex/Category -> ObjectNum/CollectionNum/Rank bridge has been established.
+- Client loader paths are separate: Helper StepInfo loader `0x1400F4580`, CategoryInfo loader `0x1400F5160`; Collection Renewal ObjectInfo loader `0x14007FB50`.
+- Do not use Collection Renewal RankReward, ObjectInfo, SettingInfo, StepInfo mapped values, or legacy `EssenMissionRewardInfo.txt` as Helper reward mapping without direct Client dataflow evidence.
+
+### Current blockers / next step
+- Reward grant remains blocked: authoritative Helper reward source, exact success ACK header, 20-byte record metadata, and durable/idempotent transaction boundary are not fully proven.
+- Continue the constructor/owner trace for the Mission validator context and prove or disprove identity with the Group/GroupList parser context.
+- Then continue downstream Mission descriptor/Reward Step lookup tracing. Do not implement mutating Reward Step handlers or invent Client SQL.
+- No production Server source, SQL, handler, or runtime configuration has been changed in this Mission research increment; no build or live Client test has been performed.
