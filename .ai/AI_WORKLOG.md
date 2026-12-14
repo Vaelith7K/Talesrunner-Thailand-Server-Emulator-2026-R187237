@@ -731,3 +731,14 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Do not let a new Reward Step handler grant based only on client-reported progress. Trace Client event producers and authoritative Server event sources first.
 - Detailed report: `reports/R188607/R188607_Helper_ConditionTypes_ServerValidation_Gap.md`.
 - No code, opcode approval, SQL, or config changed; no build/runtime/live Client verification.
+
+
+## 2026-12-15 — Generic Mission Update/Complete Check path verified
+
+- Client raw1169 `MISSION_USER_MISSION_UPDATE_REQ`: opcode + 8-byte mission key + 4-byte count + repeated 8-byte condition records. Existing Server logical1983 dispatches to `Mission.Handle_UpdateMission`.
+- Client raw1214 `MISSION_USER_MISSION_COMPLETE_CHECK_REQ`: opcode + 8-byte mission key + 2-byte field + 4-byte count + repeated 8-byte condition records. Existing Server logical356 dispatches to `Mission.Handle_CompleteMission`.
+- Existing ACK serializers match Client descriptors: raw1749 b8 b8 via logical1903; raw1750 b8 b4 b2 via logical257; raw2017 b8 b2 via logical128.
+- Source correction: added named enum `eServer_MISSION_USER_MISSION_UPDATE_FAILED_ACK=257`, candidate mapping raw1750->257, and replaced hardcoded opcode in `UpdateMissionFailed_ACK`. Approved RX/TX lists remain empty; no runtime mapping activated.
+- Generic kind15 path exists, but direct Helper-manager callsite linkage is not yet proven; condition event validation still incomplete for most Helper fdTypes.
+- Report: `reports/R188607/R188607_MissionUserUpdate_CompleteCheck_Existing_Server_Path.md`.
+- No build/runtime/live Client test; no SQL change.
