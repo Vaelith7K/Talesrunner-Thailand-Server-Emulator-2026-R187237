@@ -396,3 +396,16 @@ The singleton initialization calls two separate resource loaders:
 - The third root, `0x1428EAFF8`, is the separate tree queried by `0x1400F2FA0` for the Reward Step request's per-mission value. The two resource loaders above do not directly insert into this third root in the inspected code.
 
 This establishes a three-tree separation within the manager singleton: Step Info catalog (`0x1428EAFD8`), Collection Helper category/catalog (`0x1428EAFE8`), and Reward Step per-mission state (`0x1428EAFF8`). The source/population path for the third tree remains unresolved.
+
+
+## Follow-up: Reward Step ACK consumer writes a callback-owned tree (2026-12-14)
+
+Further disassembly of the success ACK record consumer establishes a concrete write path, but also prevents conflating it with the manager's request-state tree:
+
+- The record loop at `0x141666610` advances by `0x14` bytes and passes each record's 64-bit first field, its high DWORD, and the DWORD at record offset `+8` into `0x141666400`.
+- For the handled branch around `0x141666471–0x1416664CB`, the consumer calls `0x141667790` with the callback object's `this` pointer, an identifier read from a resolved object at `+0x1C`, and value `1`.
+- `0x141667790` operates on a tree rooted at callback-object `this+0x10`. It searches by the supplied identifier against node key `+0x1C`; if absent it creates/inserts a node through generic helper `0x1400F5FD0`, with the supplied value as the associated DWORD. If present, the path returns without inserting a duplicate.
+- This is a verified ACK-driven tree update, but the tree owner is the callback object passed into `0x141666610`, not the global manager singleton root `0x1428EAFF8` read by `0x1400F2FA0`.
+- The manager request path still queries the singleton's `this+0x28` tree. Direct references to global `0x1428EAFF8` in this binary are limited to initialization and the related static initialization routine, plus the manager lookup via the singleton's `+0x28` member. The current disassembly does not prove that the ACK callback-owned tree and request-state tree are the same object or that one is copied into the other.
+
+Accordingly, the ACK success path is now partially mapped: it updates a callback-owned identifier/value tree and subsequently the higher-level callback flow continues. The unresolved link is the identity/ownership relationship between that callback object/tree and the Collection Helper manager singleton's request-state tree.
