@@ -68,3 +68,21 @@ Trace the construction and lifetime of the object whose `+0x08` member supplies 
 - No embedded resource row contents inferred.
 - No Server source, SQL, configuration, or runtime behavior changed.
 - No build or client runtime test performed.
+
+
+## Follow-up: Group and GroupList parser context identity within their shared loader (2026-12-15)
+
+A further disassembly pass resolved one part of the parser-context ownership question.
+
+- Both the Condition Group and Condition Group List parser branches are in the same loader function, `0x141722EB0`.
+- At function entry, it saves the incoming parent object pointer in `RDI` and loads `RBX = [RCX+0x08]`.
+- The Condition Group branch calls parser `0x14171DA90` with `RCX = RBX`.
+- The Condition Group List branch later reloads `RBX = [RDI+0x08]` and calls parser `0x14171E8E0` with `RCX = RBX`.
+- Since `RDI` retains the original incoming parent pointer and the same `+0x08` member is reloaded, both parsers receive the same context pointer for that loader object's invocation. This is stronger than merely observing two independent loader functions using the same field offset.
+
+Still unresolved:
+- The Mission validator caller at `0x141722BD3` passes its own current object pointer in `RCX`; validator `0x1417242E0` then derives its lookup context from `[RCX+0x08]`.
+- The disassembly reviewed so far does not yet prove that this validator caller's parent object is the same object passed into loader `0x141722EB0`, so equality between the parser context and validator context remains unproven.
+- Do not label the validator's root tree at `context` as the Group secondary index or GroupList index until the parent-object identity/dataflow is established.
+
+Verification: static disassembly of the SHA-verified Client executable only; no source, SQL, build, or runtime changes.
