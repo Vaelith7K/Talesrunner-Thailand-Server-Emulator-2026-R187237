@@ -441,3 +441,15 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Report: `reports/R188607/R188607_ConditionGroup_Root0_Parser_And_Validator_Record_Layout.md`.
 - No Server source, opcode approval, SQL, or config changed; no build/runtime/live Client verification.
 - Next: trace Reward Step ACK packet parser/wire framing; verify raw1449 direction; trace grant transaction before handler implementation.
+
+
+### Helper condition resources vs Server mission source — 2026-12-15
+- All 103 Helper MissionIDs exist in Client `EssenMissionConditionGroupList`, map to 103 distinct GroupNums, and resolve to 263 ConditionGroup records.
+- Helper condition operators: 0=79, 2=104, 4=80; accumulative true=103, false=160.
+- Existing Server `MissionHolder` loads `EssenMissionConditionGroupList` into mission->group and `EssenMissionConditionGroup` into group->records plus conditionNum index, matching the Client resource schema.
+- Existing Server condition update coverage is not proven complete for Helper subset: visible kind1/8 path updates operatorType 2; Helper includes operator0 and 4. Need trace actual Helper mission kind and event path.
+- Legacy `Handle_MissionGiveReward` / `usp_mission_GiveRewardEx` is not proven equivalent to Reward Step 1651. `Handle_CollectionMissionInfo` is metadata only. No RewardInfo loader or generic ItemHolder grant API was found.
+- Client Helper CategoryInfo (`fdCategory,fdMissionNum`) vs Server `EssenCollectionMissionInfo` (`fdCollectionNum,fdMissionNum,fdType`) remains unproven as the same dataset.
+- Report: `reports/R188607/R188607_Helper_Condition_Data_Server_Source_Validation.md`.
+- No Server code, opcode approval, SQL, or config changed; no build/runtime/live Client verification.
+- Next: trace Helper mission kind/progress loading, operator0/4 event update paths, category data equivalence, and Reward Step grant/ACK transaction.
