@@ -522,3 +522,10 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Client UI keeps StepInfo threshold separate from per-MissionID progress-map step selector; RewardInfo is filtered by MissionStep.
 - Server MissionInfo has no explicit step field and MissionHolder has no StepInfo/RewardInfo loader. challengeState is not proven to be the step counter.
 - Report: `reports/R188607/R188607_Helper_StepThresholds_And_ConditionGroup_Relationship.md`.
+
+
+### Collection Helper point class 2904 — 2026-12-15
+- Helper Shop Client code queries local user-point manager with type 2904; UI string key `COLLECTION_HELPER_POINT` is present. Helper MissionRewardInfo has 320 class-2904 rows (RewardID 0).
+- Server generic USERPOINT_VER2 path reads a supplied rewardGroup and calls `usp_requestUserPoint`; ACK type,total,current matches Client raw364 b4 b4 b4. Type2904 can be served if the DB rewardGroup exists.
+- This proves a read path/integration candidate, not the point grant write path. Direct Helper Shop raw1127 sender and new Reward Step grant transaction remain unproven.
+- Report: `reports/R188607/R188607_HelperPoint_2904_UserPoint_Path.md`.
