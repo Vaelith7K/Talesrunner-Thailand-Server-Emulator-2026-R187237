@@ -1582,3 +1582,30 @@ This is a server-owned schema proposal, not a claim about the Client's SQL schem
 Proceed with protocol-independent groundwork only after the server-owned progress schema is reviewed as a new server migration. Do not add a Reward Step handler that can mutate balances/items until a trusted reward catalogue, ACK header encoding, record metadata, and rollback/idempotency behavior are evidenced. The existing list empty-ACK fallback remains safe and should be preserved until the real provider is ready.
 
 No production source, opcode enum/table, dispatcher, SQL migration, or packet serializer was changed in this pass. No build or live-client test was run.
+
+
+### Major config discovery: StepInfo third column is achieved-point threshold (2026-12-15)
+
+The external Client data files were located in the user's private research repository `Vaelith7K/TalesRunner-R188607-Server-Research` (main). This resolves the earlier unknown meaning of the StepInfo mapped DWORD.
+
+Verified file schemas:
+- `script/mission/levelmission/essencollectionhelpermissioninfo.txt`: `fdCategory,fdMissionNum`. Category 1 contains MissionIDs 23692–23749; Category 2 contains 23750–23762; Categories 3/4 continue from 23763 onward.
+- `script/mission/levelmission/essenmissionstepinfo.txt`: `fdMissionNum,fdMissionStep,fdAchievedPoint`. The third column is explicitly the achieved-point threshold. Examples: Mission 23693 thresholds are 100, 200, 500, 1000, 2000, 3500, 5000, 7000, 10000, 15000; Mission 23750 thresholds are 1, 3, 5; Mission 23763 thresholds are 57, 64, 71, 78, 85.
+
+The nested config is therefore MissionID -> StepIndex -> AchievedPoint. The DWORD returned by the Client StepInfo lookup is the threshold for that step, not a reward ID, reward group, item descriptor, or grant instruction. This explains why Client callers keep the step-exists boolean separate from the mapped value.
+
+**Protocol correction/clarification:** Reward Step request still contains MissionKind, MissionID, and NextProgressIndex. The threshold is server configuration associated with that step; it is not the third request DWORD. The server can now validate mission membership in CategoryInfo and step existence in StepInfo, and use AchievedPoint as a threshold in mission logic only where the actual condition/progress source supports it. It must not be used as a reward selector.
+
+### Collection Renewal is a separate system
+
+The same research repository contains `script/collectionrenewal/essenmap_collectionrenewal_objectinfo.txt`, `essenmap_collectionrenewal_settinginfo.txt`, and `essenitem_collectionrenewal_*.txt`. Their fields describe map/object collection records, collection type, points, time windows, duplication rules, item ranks, and rank rewards. These files are not loaded by `CTRCollectionHelperMissionManager` and must not be mixed into Collection Helper Reward Step.
+
+For example, ObjectInfo defines object ID/type/name/model/sound; SettingInfo maps collection/map/object/type/point/time fields; RankReward maps collection rank to reward item number. This is a distinct map exploration/collection feature, not the mission Helper reward catalogue.
+
+### Reward source remains a separate unresolved question
+
+The two dedicated Helper files expose category, mission number, step index, and achieved-point threshold; they do not contain reward type, reward object, or reward amount columns. Legacy `essenmissionrewardinfo.txt` and `essenmissionglobalrewardinfo.txt` also exist in the research repository, but their presence does not establish a Collection Helper reward mapping. Keep them separate unless a Client call/data-flow link proves otherwise.
+
+Relevant research-repository blob SHAs: CategoryInfo `5f115adf89abef74c815b5898b1a74f920f99857`; StepInfo `fabc22506918cc9015439e2a7cd5a8342c28642d`; Collection Renewal ObjectInfo `632bc786d1025dde9ddad12f09ce084216806d1e`; SettingInfo `d738c352ff9d608e8c78319366bf7e80ff3cfb53`; RankReward `88bccb281ddcbbf224099e1ccdd440b76cbf7f92`.
+
+No production server source, opcode mapping, SQL migration, or handler was changed. No build or live-client test was run.
