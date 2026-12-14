@@ -1524,3 +1524,30 @@ A raw-ASCII scan of the recovered R188607 executable's embedded resource paths a
 Implementation consequence: the client binary gives enough evidence to validate the Reward Step request's mission ID, descriptor field, and progress index against loaded server configuration, but it still does not disclose the reward grant mapping. A real server implementation must therefore have an independently evidenced reward source before it can safely grant anything. Do not substitute the legacy `EssenMissionRewardInfo.txt`, the StepInfo mapped DWORD, or an inferred SQL procedure.
 
 Verification: static string inventory and disassembly of the recovered executable (SHA-256 recorded above). No production source, database schema, build, or live-client state was changed.
+
+### Server persistence and balance-refresh boundary recheck (2026-12-15)
+
+A focused read of the current AgentServer branch confirms which parts can be built without pretending that unavailable Client SQL definitions are known:
+
+**Account state**
+- `Account` has the legacy `Mission` / `DailyMission` objects and a shared `missionLock`, but no Collection Helper progress dictionary, no Helper claim/in-flight state, and no Helper reward ledger.
+- `MissionHolder` loads the legacy `EssenCollectionMissionInfo` catalogue from the database into static `CollectionMissionInfo[type] = mission IDs`. It is not a per-user Helper catalogue or progress source.
+- `MissionHolder.optional_collectionMission_Load` still calls the legacy `usp_collectionMission_GetUserMission`; the returned rows populate only `Account.Mission.MissionInfo`. This cannot be repurposed as the R188607 Helper map without changing legacy semantics and packet compatibility.
+
+**Existing item path**
+- `ItemHolder.LoadItemInfo` loads item descriptor metadata through `usp_getItemDescNum` into server-owned item descriptor structures and lookup maps.
+- `AttendanceHandle.TryClaimNewAttendance` is the concrete existing example of a server-owned claim transaction: it loads a reward group, validates that every row is type 100 with positive item descriptor/count, inserts a unique claim row, invokes `usp_giveItemByDescNum` inside the same transaction, rolls back on any nonzero return, and commits only after all item grants succeed.
+- This proves a reusable *pattern* and an existing type-100 item-grant primitive, but not the internal procedure contract beyond the call signature used by Attendance. It also does not supply the missing Collection Helper reward mapping or Helper progress persistence.
+
+**TR / EXP boundary**
+- `ShopHandle.RefreshGameMoney` calls `usp_getCurrentGameMoney` and copies the returned `gamemoney` into `Account.TR`. That routine is a read/refresh operation; it does not grant or persist TR.
+- The existing Mission reward path delegates durable reward effects to `usp_mission_GiveRewardEx` and then marks TR/EXP for refresh. The Anniversary path likewise delegates its effects to its own event procedure. No generic, independently verified TR/EXP grant API was identified in the inspected AgentServer source.
+- Therefore the type-200/TR and type-500/EXP reward selectors remain blocked for Collection Helper. Updating only `Account.TR` / `Account.Exp` would not establish durable persistence; calling an unrelated mission/event procedure would invent business semantics.
+
+**Implementation boundary**
+1. A dedicated Helper progress store can be designed as server-owned persistence (with a unique per-user/MissionID key and atomic claim boundary), without claiming to know the Client's SQL schema. It must not reuse the Legacy Mission tables or Attendance claim table.
+2. The Helper reward catalogue still needs a real source: a recovered Client config file/data row, a documented server-owned config, or another authoritative mapping. The current binary alone does not contain the external text rows.
+3. Once a reward mapping exists, type 100 can use the evidenced item-grant path only if the Helper progress/claim record and item grant are committed atomically on the same transactional connection. If the existing stored procedure cannot participate in that transaction under the deployed DB engine, a separate idempotency design is required before enabling it.
+4. Types 200 and 500 remain disabled until a durable generic balance-grant contract is demonstrated. Unknown types must fail closed.
+
+This narrows what can be implemented safely: Account/handler separation and a dedicated progress persistence design are feasible; reward resolution and non-item balance grants are not yet evidenced. No production code, DB schema, build, or live-client state was changed.
