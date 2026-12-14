@@ -1507,3 +1507,20 @@ What remains unproven: the semantic name of the StepInfo mapped DWORD and the ex
 This narrows the implementation boundary: request validation should use MissionID, MissionKind, and the next progress index; reward resolution still requires a separately evidenced authoritative mapping. The StepInfo value can be retained in an internal model for future use, but must not be reinterpreted as a grant instruction.
 
 Verification: static disassembly of the recovered R188607 Client executable. No production code, DB schema, build, or runtime/client state was changed.
+
+### Collection Helper resource inventory and descriptor boundary recheck (2026-12-15)
+
+A raw-ASCII scan of the recovered R188607 executable's embedded resource paths and a disassembly recheck of the descriptor lookup narrowed the configuration boundary:
+
+- The Collection Helper manager's embedded resource paths are:
+  - `script/mission/LevelMission/EssenCollectionHelperMissionInfo.txt` (CategoryInfo loader).
+  - `script/mission/LevelMission/EssenMissionStepInfo.txt` (StepInfo loader).
+- The manager log strings identify the two corresponding loader routines as `_LoadCategoryInfo` and `_LoadStepInfo`.
+- No third Collection Helper reward-config path was found in the executable's embedded ASCII resource-path inventory. This is a bounded negative result for the recovered binary, not proof that no external/server-side reward source exists.
+- `EssenMissionRewardInfo.txt` is referenced by a separate legacy Mission dispatcher loader/parser path. No callsite or shared manager root was found connecting that legacy reward file to the Collection Helper manager's CategoryInfo/StepInfo structures. It remains unsafe to reuse as the Helper reward table.
+- The reward-step builder's mission descriptor lookup helper at `0x141726D80` searches a separate mission-descriptor tree by MissionID and returns the descriptor payload. The Reward Step caller reads descriptor DWORD `+0x0C` as request DWORD 1. A neighboring descriptor validation path at `0x141726E30` reads descriptor DWORDs `+0x0C` and `+0x08` together and passes them into a separate helper; this confirms those are descriptor data fields, but still does not give either field a safe business label.
+- The Collection Helper CategoryInfo/StepInfo loaders and this mission-descriptor lookup are separate data structures in the inspected call paths. Do not assume that a value in one tree is interchangeable with a key/value in another.
+
+Implementation consequence: the client binary gives enough evidence to validate the Reward Step request's mission ID, descriptor field, and progress index against loaded server configuration, but it still does not disclose the reward grant mapping. A real server implementation must therefore have an independently evidenced reward source before it can safely grant anything. Do not substitute the legacy `EssenMissionRewardInfo.txt`, the StepInfo mapped DWORD, or an inferred SQL procedure.
+
+Verification: static string inventory and disassembly of the recovered executable (SHA-256 recorded above). No production source, database schema, build, or live-client state was changed.
