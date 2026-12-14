@@ -742,3 +742,13 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Generic kind15 path exists, but direct Helper-manager callsite linkage is not yet proven; condition event validation still incomplete for most Helper fdTypes.
 - Report: `reports/R188607/R188607_MissionUserUpdate_CompleteCheck_Existing_Server_Path.md`.
 - No build/runtime/live Client test; no SQL change.
+
+
+## 2026-12-15 — StepInfo threshold / ConditionGroup relationship
+
+- Helper StepInfo has 320 rows; step-count distribution: 1 step=6 missions, 2=8, 3=76, 5=12, 10=1. All 103 missions have non-decreasing AchievedPoint thresholds; range 1..3,600,000.
+- Helper ConditionGroup: 103 groups, 263 conditions; 23 missions have one condition, 80 have three. Every group has exactly one fdGoalPoint sentinel 2,100,000,000; this is not the StepInfo threshold.
+- Client UI routine `0x1400F7630` keeps StepInfo AchievedPoint (from `0x1400F30F0`) separate from the per-MissionID progress-map step selector (from `0x1400F2FA0`). Reward rows are filtered by MissionStep; request StepIndex is not the AchievedPoint threshold.
+- Server `MissionInfo` has no explicit StepIndex field; MissionHolder has no StepInfo/RewardInfo loader. challengeState remains an unproven candidate.
+- Report: `reports/R188607/R188607_Helper_StepThresholds_And_ConditionGroup_Relationship.md`.
+- No code, opcode approval, SQL, or config changed; no build/runtime/live Client test.
