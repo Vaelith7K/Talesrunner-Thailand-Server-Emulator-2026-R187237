@@ -666,3 +666,15 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Detailed report: `reports/R188607/R188607_Helper_Condition_Data_Server_Source_Validation.md`.
 - No Server source, opcode approval, SQL, or config changed; no build/runtime/live Client verification.
 - Next: map Helper mission kind and user progress loading; trace event paths for operator0/4; verify CollectionInfo data equivalence; trace Reward Step grant/ACK transaction before implementing.
+
+
+## 2026-12-15 — Helper user-list request/ACK linked to Reward Step
+
+- Client raw615 `eServer_COLLECTION_HELPER_MISSION_GET_USER_MISSION_REQ` is sent by `0x140703B30` with no request body. It is also sent after Reward Step success to refresh Helper state.
+- Client raw312 `eServer_COLLECTION_HELPER_MISSION_GET_USER_MISSION_ACK` has CSV descriptor `b4`. Wrapper `0x1415ECB20` calls Helper manager callback `0x1400F3600`, which replaces/merges manager+0x28 state tree. Raw2051 failure callback logs `onRecvUserCollectionHelperMissionListFailed`; CSV has no fixed descriptor for it.
+- Helper state accessor `0x1400F2FA0` looks up MissionID in manager+0x28 and returns stored DWORD +1. Reward Step builder `0x1400F8830` passes this as StepIndex (R9D), with MissionID in R8D. Thus list ACK state value is a zero-based integer used to derive the next StepIndex; exact semantic label still needs packet parser/server proof.
+- Server enums exist: raw615 candidate -> logical1747 request; raw312 candidate -> logical1976 ACK. No approved RX/TX entries, no ClientConnection dispatch case, no Mission.cs handler, no Helper ACK packet class. Failure raw2051 has no matching enum in inspected file.
+- Existing Server collection progress loader calls `usp_collectionMission_GetUserMission` with `missionKind=11` and category, populating `MissionInfo.challengeState`. This is a plausible source for the map value, not yet proven. Client `fdCategory` vs Server `fdType` also remains unproven.
+- Detailed report: `reports/R188607/R188607_CollectionHelperMission_UserList_Request_ACK_ServerGap.md`.
+- No Server code, opcode approval, SQL, or config changed; no build/runtime/live Client verification.
+- Next: trace raw312 packet parser and exact map serialization; confirm category mapping and challengeState semantics; then trace Reward Step grant transaction before implementation.
