@@ -1060,3 +1060,14 @@ The insertion helpers clarify the actual container shapes without requiring sema
 The corrected VA 0x141CD2150 is referenced by code around 0x1400F7E1A, 0x1400F7F77, and 0x1400FF4FD. These sites pass the 42-byte path to generic loader 0x1418F2790. That loader opens the supplied path through 0x141A09570, reads rows through 0x141A097D0, and forwards parsed rows to 0x1418F2AA0 for insertion into the caller-provided resource container.
 
 After loading, the callers perform key lookups using adjacent string keys including `Ment7` (VA 0x141CD2144) and `Ment4` (VA 0x141CD0CC8), then dispatch the resolved value through UI/object callbacks. This identifies CollectionHelperString.data as a separate content-string dictionary used by the client UI/resource path. It is not the parser for EssenCollectionHelperMissionInfo.txt or EssenMissionStepInfo.txt and should not be used to infer their numeric row schemas.
+
+
+### StepInfo runtime consumer chain: mission -> progress index -> configured value
+
+The StepInfo outer/inner map is consumed by three small manager helpers, which confirms the outer key is the mission identifier used by the Collection Helper UI and Reward Step flow:
+
+- 0x1400F2FA0 reads the per-mission progress tree at manager +0x28, keyed by the supplied mission ID. If present it returns the stored DWORD at node +0x20 plus one; if absent it returns 1.
+- 0x1400F2FF0 computes that same next-progress index, resolves the mission in the StepInfo outer tree at manager +0x08, then searches its nested map for the next index. It returns a boolean boundary/presence result; the exact polarity is caller-dependent and is not assigned a user-facing label here.
+- 0x1400F30F0 resolves the same mission and next-progress index in the StepInfo nested map and returns the mapped DWORD when found; if the exact key is absent it attempts the preceding index before falling back to zero.
+
+These helpers are called together by UI/progression routines around 0x1400F3DDD, 0x1400F73FB, and 0x1400F76FF. The Reward Step request method 0x1400F8830 also calls 0x1400F2FA0 with the selected mission ID and places that returned next-progress DWORD in the third field of the 12-byte Reward Step request. This closes the chain from EssenMissionStepInfo.txt -> nested StepInfo map -> mission progress lookup -> Reward Step request field 3. The field's business label (for example, whether it represents a reward tier, quota, or other step parameter) remains unproven; do not name it by assumption.
