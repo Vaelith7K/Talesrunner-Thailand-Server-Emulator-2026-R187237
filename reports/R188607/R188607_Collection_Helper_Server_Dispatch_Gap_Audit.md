@@ -202,3 +202,10 @@ Implementation requirement:
 - Do not infer the meaning of the three request integers or 20-byte ACK records until their manager/UI/DB use is traced.
 
 This is an additional confirmed implementation gap beyond the initial Collection Helper list request/ACK path. No production source changes, build, or runtime/client test were performed.
+
+
+### Reward-step record consumer and existing normal Mission handler
+
+The reward-step success callback's record consumer at `0x141666610` walks the 20-byte records with a stride of `0x14`. It passes the first 8 bytes (as a 64-bit value split into low/high 32-bit arguments) and the next 4-byte field to `0x141666400`. The remaining 8 bytes are copied and preserved in the record, but are not read by this callback loop. This is useful structural evidence only; the values' domain meanings remain unknown.
+
+The current AgentServer `Mission.Handle_MissionGiveReward` is a different, older operation: it reads two Int32 values, sets challenge state to 5, calls the normal mission reward routine, and sends `MissionGiveReward_ACK`. It is not a handler for the R188607 `MISSION_GIVE_REWARD_STEP_REQ` packet (three Int32 request fields) and must not be reused as if the protocols were equivalent.
