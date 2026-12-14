@@ -144,3 +144,61 @@ This is compatible with the R188607 opcode CSV row `615,eServer_COLLECTION_HELPE
 The Collection Helper manager's `RequestMissionGiveRewardStep` log string points to a separate builder path at `0x140701E20`. That builder writes opcode `0x0673` (decimal 1651, `eServer_MISSION_GIVE_REWARD_STEP_REQ`) and serializes additional fields. It is not the empty-body raw-615 list request and must be implemented/audited as a separate operation.
 
 The current AgentServer receive switch audit did not find a case for logical `eServer_MISSION_GIVE_REWARD_STEP_REQ` either. This is a second potential implementation gap for the full Collection Helper reward flow, pending a focused handler/procedure audit.
+
+
+## Reward-step wire audit (2026-12-14)
+
+The executable exposes a second, distinct operation used by the Collection Helper reward flow. It is not the initial user-list request.
+
+### Client request
+
+- Manager method/log: `CTRCollectionHelperMissionManager::RequestMissionGiveRewardStep` at `0x1400F8BD4`.
+- Packet builder: `0x140701E20`.
+- Native client opcode written: `0x0673` (decimal 1651), identified by the CSV as `eServer_MISSION_GIVE_REWARD_STEP_REQ`.
+- The caller constructs two 32-bit values in an 8-byte stack pair and passes a third 32-bit value in `r8d`.
+- The builder writes the 8-byte pair and the 4-byte value after the 2-byte opcode, then sends through `0x1406E8F90`.
+- Proven request body size: 12 bytes, consisting of three 32-bit values. Their semantic names are not yet proven.
+- The CSV row for opcode 1651 has an empty Wire field; the executable's builder is stronger evidence for this callsite's actual body.
+
+### Success ACK raw 836
+
+The raw-836 jump-table handler is `0x1406CF461`. It:
+
+1. Reads an 8-byte field.
+2. Reads a 4-byte count.
+3. Reads `count` records of exactly 20 bytes each.
+4. Builds a vector of those records.
+5. Calls the session event-handler virtual slot `+0x788` with the 8-byte field and completed vector.
+
+The success callback wrapper at `0x1415EC0D0` logs the vector count using a 20-byte stride, then calls the raw-615 optional-mission user-info request builder to refresh the mission list. This connects raw 836 to the reward-step success path.
+
+Proven body shape:
+
+`uint64 field; uint32 count; repeat count times { 20-byte record }`
+
+The 20-byte record's individual field meanings are not yet established.
+
+### Failed ACK raw 1851
+
+The raw-1851 jump-table handler is `0x1406CF53B`. It reads:
+
+- one 8-byte field;
+- one signed 16-bit value;
+
+then invokes virtual slot `+0x790` with those values. This is consistent with the separate failed reward-step callback. The semantic meanings of the 8-byte and 16-bit values remain unconfirmed.
+
+### AgentServer namespace collision and missing dispatch
+
+The client CSV identifies native opcode 1651 as `eServer_MISSION_GIVE_REWARD_STEP_REQ`. In the current AgentServer `Opcodes.cs`, logical ID 1651 is already `eServer_DOLIMPAN_RECEIVE_REWARD__ACK` (line 574 in the checked branch). The R188607 table also uses raw 505 -> logical 1651 for that Dolimpan ACK.
+
+There is no `MISSION_GIVE_REWARD_STEP` enum or receive-switch case in the current AgentServer source audit. The R188607 mapping table therefore has no safe, name-matched entry for this request/ACK family.
+
+Implementation requirement:
+
+- Allocate distinct, unused internal logical IDs for the three reward-step directions (request, success ACK, failed ACK), after checking the complete opcode namespace.
+- Add explicit R188607 mappings: native request 1651, success ACK 836, and failed ACK 1851 to those distinct logical IDs.
+- Add a dedicated reward-step request handler and response serializers based on the proven layouts.
+- Do not reuse logical 1651 or the normal Collection Mission handler.
+- Do not infer the meaning of the three request integers or 20-byte ACK records until their manager/UI/DB use is traced.
+
+This is an additional confirmed implementation gap beyond the initial Collection Helper list request/ACK path. No production source changes, build, or runtime/client test were performed.
