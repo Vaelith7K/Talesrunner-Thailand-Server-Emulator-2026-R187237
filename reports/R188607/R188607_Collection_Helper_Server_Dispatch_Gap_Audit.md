@@ -988,3 +988,12 @@ The allocation/constructor chain identifies a 0x500-byte manager object: caller 
 This gives a reliable object-layout anchor for future xref tracing: +0x1E0 is explicitly tagged with the LoadCategoryInfo diagnostic, and +0x228 is a separate owned structure. It does **not** prove that +0x1E0 or +0x228 is populated from the two named text files: there are still no direct code references to the literal file-path VAs 0x141CD0D80 or 0x141CD0E50 in the disassembly. The `_LoadStepInfo - %s` string at file offset 0x1CD0D48 likewise has no direct code xref. Treat these strings as diagnostic artifacts until the runtime file-open/parse call chain is found.
 
 No source changes, build, or client test were performed.
+
+
+### Manager vtable anchor: Reward Step request is a virtual method on the same 0x500-byte manager
+
+The constructor's vftable pointer at 0x141CD1088 was decoded as a function-pointer table. Its slot 61 (byte offset 0x1E8) points to 0x1400F8830, the already-traced Collection Helper Reward Step request method. This independently anchors the 0x1400DF220 / 0x500-byte object as the Collection Helper mission manager rather than an unrelated object that happens to contain similarly named diagnostic strings.
+
+The same vftable includes methods at slots 1 (0x1400FC560), 9 (0x1400FC700), 17 (0x1400FC940), 21 (0x1400FC9A0), 23 (0x1400F9760), 28 (0x1400FA6F0), 32 (0x1400FA6E0), 36 (0x1400FB0E0), and 39–42 (0x1400F9E30, 0x1400FA020, 0x1400FA6A0, 0x1400FA0A0). These are candidate manager operations for subsequent targeted tracing; several slots are shared empty/default implementations and should not be assigned semantic names from their addresses alone.
+
+The vtable confirms the manager identity and supplies a stable method map, but does not close the file-loader gap: the literal path addresses 0x141CD0D80 and 0x141CD0E50 still have no direct code references. In particular, the `_LoadCategoryInfo` and `_LoadStepInfo` diagnostic strings are not sufficient proof that the corresponding path strings are passed to a parser. Future work should trace manager vtable operations and the generic resource-open API to find the actual runtime call chain.
