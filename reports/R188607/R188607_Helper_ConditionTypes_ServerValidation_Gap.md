@@ -1,0 +1,103 @@
+# R188607 Helper Condition Types — Server Validation Gap
+
+Date: 2026-12-15
+Client: `trgame_unpacked(1).exe`
+Server branch: `work/r187237-room-inner-opcode-compat`
+
+## 1. Helper condition resource join
+
+Resources:
+
+- CategoryInfo: `script/mission/levelmission/essencollectionhelpermissioninfo.txt`, SHA `5f115adf89abef74c815b5898b1a74f920f99857`
+- ConditionGroupList: `script/mission/essenmissionconditiongrouplist.txt`, SHA `63760bde61c1836a1bbe0880357c5fddbc4286bb`
+- ConditionGroup: `script/mission/essenmissionconditiongroup.txt`, SHA `153ac214aa96134edf33c6b3d32bf4758f303804`
+
+Join keys:
+
+- CategoryInfo `fdMissionNum` -> ConditionGroupList `fdMissionNum`
+- ConditionGroupList `fdGroupNum` -> ConditionGroup `fdGroupNum`
+
+Result:
+
+- 103 Helper MissionIDs.
+- 103 matching GroupList rows and 103 unique GroupNums.
+- 263 condition definitions for those groups.
+- 263 unique ConditionNums.
+
+## 2. Helper condition type distribution
+
+ConditionGroup schema: `fdConditionNum,fdGroupNum,fdType,fdOperatorType,fdGoalPoint,fdAccumulative`.
+
+Helper `fdType` counts:
+
+| fdType | Rows |
+|---:|---:|
+| 0 | 80 |
+| 1 | 64 |
+| 2 | 4 |
+| 16 | 1 |
+| 17 | 1 |
+| 22 | 2 |
+| 26 | 1 |
+| 34 | 1 |
+| 39 | 1 |
+| 44 | 51 |
+| 51 | 2 |
+| 54 | 2 |
+| 60 | 1 |
+| 63 | 1 |
+| 65 | 9 |
+| 71 | 1 |
+| 79 | 2 |
+| 84 | 1 |
+| 103 | 1 |
+| 119 | 1 |
+| 128 | 1 |
+| 129 | 1 |
+| 130 | 1 |
+| 139 | 1 |
+| 146 | 1 |
+| 148 | 1 |
+| 150 | 1 |
+| 151 | 1 |
+| 152 | 13 |
+| 153 | 13 |
+| 154 | 1 |
+| 155 | 1 |
+
+Operator distribution is mixed; most definitions use operator 2, while types 0/1 and 152/153 also use other operator values. Preserve the exact `fdOperatorType` and `fdGoalPoint` per row; do not flatten them into one generic condition rule.
+
+## 3. Comparison with current Server ConditionDBCheck
+
+The inspected Server `MissionHolder.ConditionDBCheck` selects only these condition types:
+
+`12, 22, 26, 28, 37, 51, 75, 78, 94, 113`
+
+Only three of those types occur in the Helper set: 22, 26, and 51. The remaining Helper types—including 0, 1, 2, 16, 17, 44, 65, and 152–155—are not covered by that inspected DB-check switch.
+
+This is a data-backed coverage gap for the current `ConditionDBCheck`; it is not a claim that no other Server event code exists anywhere. Further source tracing is required for each type.
+
+## 4. Existing kind-15 update path and trust boundary
+
+The Server already has a kind-15 path:
+
+- `Mission.Handle_UpdateMission` reads kind, MissionID, count, and conditionNum/achievedPoint pairs.
+- It checks that conditionNums are unique and belong to the mission's configured group.
+- `MissionHolder.UpdateByCondition` accepts kinds 2, 3, and 15, checks that the user's MissionInfo exists and has the same MissionKind, then updates the in-memory achieved-point values and persists them through `usp_mission_ConditionUpdateAchievedPoints`.
+
+The inspected update path does not derive the achievedPoint from an authoritative event for each Helper fdType. It accepts the client-supplied value after membership/duplicate checks. The separate `ConditionDBCheck` is used by the legacy completion path and covers only its fixed subset of types.
+
+Therefore the current source proves kind-15 condition progress can be loaded/updated, but it does not prove independent Server validation of most Helper condition types. A new Reward Step handler must not grant rewards solely because the client reports a completed step or sends an arbitrary challengeState.
+
+## 5. Consequence for Reward Step
+
+The Helper StepInfo resource has 320 (MissionID, StepIndex) rows, and MissionRewardInfo has exactly two reward rows for each pair (class 100 and 2904). The Server must validate that the relevant conditions/achieved points satisfy the selected step's `fdAchievedPoint` threshold before issuing those records.
+
+The current Server has no proven complete evaluator for the Helper fdType set and no new Reward Step grant transaction. Do not implement a permissive handler that trusts client-reported progress.
+
+## 6. Next steps
+
+1. Trace Client event producers for Helper fdTypes, prioritizing 44, 65, and 152–155.
+2. Map those events to authoritative Server events/data already available.
+3. Determine whether the new Helper state map is `MissionInfo.challengeState` or a separate per-step progress value.
+4. Only then implement step-threshold validation and reward grant/persistence.
