@@ -470,3 +470,22 @@ Insertion audit:
 - Therefore the source that populates `0x1428EAFF8` remains unresolved. The currently inspected Reward Step success callback `0x1415EC0D0` updates the distinct collection object rooted at `0x142B5C270`; it is not evidence of a write to `0x1428EAFF8`.
 
 This audit narrows the remaining search: identify a non-local caller or alternate tree mutation path for the manager's `this+0x28` root, and identify the purpose of the additional `this+0x40` sentinel. Do not implement a guessed state-population path.
+
+
+## Follow-up: expanded mutation audit and manager auxiliary tree (2026-12-14)
+
+The uploaded R188607 executable was rechecked directly (SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`).
+
+### Manager tree +0x28
+- The manager singleton initializer `0x1400F2E00` creates the `+0x28` ordered-tree sentinel at `0x1428EAFF8`.
+- Manager read helpers `0x1400F2FA0`, `0x1400F2FF0`, and `0x1400F30F0` use this root. Their callers include `0x1400F771E`, `0x1400F8BB8`, `0x1400F3DDD`, `0x1400F73FB`, `0x1400F76FF`, `0x1400F3E1F`, `0x1400F740C`, and `0x1400F7738`.
+- `0x1400F5FD0` has many global callers across the executable. Reviewing its call sites confirms that the mere presence of a call to this generic tree insert routine cannot identify the Collection Helper manager tree: e.g. `0x1400B3D28` inserts into an object subfield at `+0x3F30`, while Reward Step ACK parsing uses temporary stack-backed containers before dispatching to the separate global collection object.
+- The inspected manager-local paths that query `+0x28` remain reads/decisions; no call site has yet been shown to pass `0x1428EAFF8` (or the manager's `this+0x28`) as the destination of an insertion. Population source remains unresolved.
+
+### Manager tree +0x40 correction / auxiliary object
+- The singleton initializer also creates a fourth sentinel at `0x1428EB010` (`this+0x40`), with a 0x20-byte sentinel allocation. It is a tree-like sentinel, not an untyped scalar field.
+- The manager cleanup/destructor path at `0x141C4D540` calls `0x14009E750` on `0x1428EB010`. That destructor walks and frees linked tree nodes (0x20-byte node allocations), confirming the structure is an independently owned tree/container.
+- In the inspected manager method range `0x1400F3A00–0x1400F8D00`, no meaningful lookup or insertion use of `this+0x40` was identified. Direct global references outside initialization/cleanup are also absent in the disassembly reference scan. Its operational role therefore remains unknown; do not label it as mission state.
+
+### Current conclusion
+The R188607 client binary proves that the Reward Step request reads a value from manager tree `+0x28`, but the population/write path for that tree has not been located. The additional `+0x40` tree exists and is cleaned up, but its purpose is also unresolved. The ACK 836 update to `0x142B5C270` remains a separate collection-object path. No server implementation should be based on conflating these structures.
