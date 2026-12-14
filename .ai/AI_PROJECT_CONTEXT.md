@@ -388,3 +388,14 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - The resource loader `0x141722EB0` uses the same singleton accessor and derives the parser context from `[manager+0x08]`. Thus Validator and Group/GroupList/MissionInfo/MissionRewardInfo loader paths share the same runtime manager/context object for this path.
 - Remaining semantic gap: Validator second lookup tree at context `+0x00` still has no proven population source. Do not label it based on offset similarity.
 - Pointer report updated with exact call chain.
+
+
+### MissionRewardInfo Collection Helper UI consumer — 2026-12-15
+- Accessor `0x141727570` reads the shared MissionRewardInfo tree at context `+0x40`, keyed by MissionID, and copies 20-byte records.
+- A concrete Collection Helper progression/UI routine at `0x1400F7630` calls it at `0x1400F81E4`, then filters records by the selected/current step index at record `+0x10`. The filter is the step index from `[rsp+0x50]`, not the separate StepInfo mapped AchievedPoint value.
+- Matching records branch on class values 100 and 2904; the class-100 branch uses the second DWORD in an item/config lookup. This confirms Client-side Helper UI consumption of MissionRewardInfo but does not yet prove actual grant semantics or connection to the Reward Step success ACK.
+- Research data cross-check: all 103 Helper MissionIDs have 640 matching MissionRewardInfo rows (320 class 100, 320 class 2904); source schema is `fdMissionNum,fdClass,fdRewardID,fdAmount,fdMissionStep`. RewardInfo/StepInfo/CategoryInfo source blob SHAs are recorded in `reports/R188607/R188607_MissionRewardInfo_Helper_UI_Consumer_Addendum.md`.
+- Validator tree at context `+0x00` remains without an identified population owner. Known parser destinations: Group `+0x10/+0x20`, GroupList `+0x30`, MissionRewardInfo `+0x40`, MissionInfo `+0x50`.
+- Active report: `reports/R188607/R188607_MissionRewardInfo_Helper_UI_Consumer_Addendum.md`.
+- No Server source, SQL, opcode, build, or live Client behavior changed.
+- Next: identify the writer/owner of context `+0x00`, then trace whether the Helper UI-selected MissionRewardInfo rows reach the Reward Step success callback/ACK. Do not implement grant behavior until that path and transaction semantics are established.
