@@ -103,3 +103,8 @@ Next:
 Helper CategoryInfo -> ConditionGroupList -> ConditionGroup join yields 103 missions, 103 unique GroupNums, and 263 condition definitions. The Helper fdType set is broad; only 22, 26, and 51 overlap the Server `ConditionDBCheck` types. The existing kind-15 update path persists client-supplied achievedPoint values after membership/duplicate checks; it does not prove event-level validation for the other Helper types.
 
 See `reports/R188607/R188607_Helper_ConditionTypes_ServerValidation_Gap.md`. Do not use the kind-15 update path alone as Reward Step eligibility proof.
+
+
+## 2026-12-15 addendum — Generic mission update/complete path
+
+Client raw1169 and raw1214 request layouts match existing Server handlers logical1983 and356; both generic handlers can operate on kind15 records. ACK serializers match raw1749, raw1750, and raw2017 descriptors. Direct Helper-manager use of these generic requests remains unproven. See `reports/R188607/R188607_MissionUserUpdate_CompleteCheck_Existing_Server_Path.md`.
