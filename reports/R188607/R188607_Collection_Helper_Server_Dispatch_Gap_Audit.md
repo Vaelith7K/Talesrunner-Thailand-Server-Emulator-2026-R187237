@@ -275,3 +275,17 @@ This proves the first 12 bytes of each record are active routing/update inputs, 
 - The exact contents of `EssenMissionStepInfo.txt` have not been located in the research repository; no column labels are claimed.
 - The descriptor field at `+0x0C` supplied as the first Reward Step request DWORD is still not semantically named.
 - The server-side implementation gap remains unchanged. No production source edits, build, or runtime/client test were performed.
+
+
+### Reward-step caller guard and descriptor lookup path (2026-12-14)
+
+The full caller at `0x1400F8830` was re-read around the request send:
+
+- It first requires the manager's configured mission-ID array (object offset `+0x20`) to be non-empty.
+- It reads the current mission ID from the selected array entry and validates that entry against the client configuration object returned by `0x141702710`.
+- It looks up a descriptor in the client-side mission/config object through `0x141726D80`, using that mission ID as the ordered-tree key.
+- The lookup returns the associated descriptor payload at tree-node offset `+0x28`; the caller reads the DWORD at payload offset `+0x0C` for request DWORD 1.
+- It obtains request DWORD 3 from the Collection Helper manager's per-mission tree lookup `0x1400F2FA0`, again keyed by the selected mission ID.
+- Before sending, it checks manager byte `+0x38`; if already set, it skips the send. Otherwise it sets that byte to 1, logs the mission ID and step/count value, and calls packet builder `0x140701E20`.
+
+This strengthens the caller provenance and shows a one-at-a-time/in-flight guard in this manager instance. It does not prove the descriptor DWORD's business meaning or whether the guard is reset by every success/failure path; those require tracing the corresponding callbacks and reset sites.
