@@ -1020,3 +1020,28 @@ No source changes, build, or client test were performed.
 A full aligned-qword scan of the executable found the address 0x1400F8830 stored at file offset 0x1CD1270, which maps to VA 0x141CD1E70. This is outside the primary vftable installed at 0x141CD1088. Therefore, the raw primary-vftable correction above is valid, but it is too strong to label 0x1400F8830 categorically non-virtual: it appears as a function pointer in a separate pointer-table region, whose table start/RTTI owner has not yet been proven. The current defensible conclusion is: 0x1400F8830 is the Reward Step request method by its internal manager-state accesses, log string, and call to packet builder 0x140701E20; it is not primary-vftable slot 61. Its exact dispatch table/interface remains open.
 
 The function's internal path is independently confirmed: it reads the manager's mission-ID array at +0x238/+0x240, resolves the mission descriptor through 0x141726D80, takes descriptor DWORD +0x0C, looks up the per-mission state via 0x1400F2FA0, guards the state object's +0x38 in-flight flag, logs at 0x141CD1A90, and calls 0x140701E20 with the staged pair and state value.
+
+
+### Critical PE address-mapping correction and direct discovery of both Collection Helper file loaders
+
+A re-check of the PE section table found that .rdata has VirtualAddress 0x1C66000 and PointerToRawData 0x1C65400, a 0xC00 delta. Therefore `strings -t x` offsets are file offsets and must be translated through the section mapping; they cannot be treated as RVAs by simply adding the image base. Several earlier string-address assignments in this report used that invalid shortcut. The following corrections supersede earlier statements wherever they conflict:
+
+- File offset 0x1CD0D80 (`EssenCollectionHelperMissionInfo.txt`) maps to VA 0x141CD1980.
+- File offset 0x1CD0E50 (`EssenMissionStepInfo.txt`) maps to VA 0x141CD1A50.
+- File offset 0x1CD1550 (`CollectionHelperString.data`) maps to VA 0x141CD2150.
+- File offset 0x1CD0D08 (`CTRCollectionHelperMissionManager::_LoadCategoryInfo - %s`) maps to VA 0x141CD1908; file offset 0x1CD0D48 (`...::_LoadStepInfo - %s`) maps to VA 0x141CD1948.
+
+This correction reveals the two direct file-open call sites that were previously missed:
+
+1. Function 0x1400F4580 constructs a file stream and passes VA 0x141CD1A50 to 0x141A09570. It then reads rows through 0x141A097D0 and uses the three-capture comma pattern at VA 0x141CD19C8 (`(.+?),(.+?),(.+?)`). Its row-conversion path extracts three successive integer tokens from the parsed record (record offsets +0x48, +0x60, +0x78). It populates the global tree rooted at 0x1428EAFD8. The insertion path creates/updates a nested ordered map: the first converted integer selects the outer entry, and the next two form an inner key/value pair. The exact business labels for these integers remain unknown.
+2. Function 0x1400F5160 passes VA 0x141CD1980 to 0x141A09570, reads rows through the same line-reader family, and uses the two-capture comma pattern at VA 0x141CD18F8 (`(.+?),(.+?)`). It converts two successive integer tokens (record offsets +0x48 and +0x60) and populates the global tree rooted at 0x1428EAFE8. The second converted integer is also used to resolve an entry through the mission/config lookup path; the returned payload is checked at byte offset +0x90 before the row is admitted to the collection structure. The semantic names of the two values and the +0x90 flag are not yet proven.
+
+The lazy global initializer/accessor at 0x1400F2E00 initializes the manager's ordered-tree roots and invokes 0x1400F4580 followed by 0x1400F5160. The relevant roots are 0x1428EAFD8 for the StepInfo loader and 0x1428EAFE8 for the CollectionHelperMissionInfo loader; this directly connects both files to the runtime manager data structures, rather than merely associating them by nearby strings.
+
+### Superseded statements caused by the PE mapping error
+
+- The earlier claim that the two mission file paths had no direct code xrefs is withdrawn. Both paths have direct references and concrete loader functions as documented above.
+- The earlier claim that constructor 0x1400DF220 stored `_LoadCategoryInfo` / `_LoadStepInfo` diagnostic strings at subobject offsets +0x1E0 and +0x228 is incorrect. Those constructor stores point to vtable/data addresses 0x141CD0D08 and 0x141CD0E30, not to the diagnostic strings. The actual diagnostic string VAs are 0x141CD1908 and 0x141CD1948.
+- The earlier attribution of CollectionHelperString.data to the generic lookup routine around 0x1400EB0A0 is withdrawn. Its corrected VA is 0x141CD2150, with actual references at 0x1400F7E1A, 0x1400F7F77, 0x1400FAAB6, and 0x1400FF4FD. These call sites require their own semantic trace and should not be conflated with the two mission-file loaders.
+
+This correction supersedes the earlier manager-layout/resource-xref conclusions that depended on treating file offsets as VAs. It does not invalidate the separately established Reward Step packet construction/ACK handler traces, which were derived from executable VAs and code flow rather than guessed string VAs. No server source changes, build, or client test were performed.
