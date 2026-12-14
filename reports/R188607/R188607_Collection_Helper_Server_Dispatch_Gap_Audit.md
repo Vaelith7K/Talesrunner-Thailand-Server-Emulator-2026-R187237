@@ -409,3 +409,12 @@ Further disassembly of the success ACK record consumer establishes a concrete wr
 - The manager request path still queries the singleton's `this+0x28` tree. Direct references to global `0x1428EAFF8` in this binary are limited to initialization and the related static initialization routine, plus the manager lookup via the singleton's `+0x28` member. The current disassembly does not prove that the ACK callback-owned tree and request-state tree are the same object or that one is copied into the other.
 
 Accordingly, the ACK success path is now partially mapped: it updates a callback-owned identifier/value tree and subsequently the higher-level callback flow continues. The unresolved link is the identity/ownership relationship between that callback object/tree and the Collection Helper manager singleton's request-state tree.
+
+
+## Follow-up: ACK dispatch boundary and callback reuse (2026-12-14)
+
+The ACK handler's success path at `0x1406CFBD2–0x1406CFBF0` does not directly call the static function `0x141666610`. It resolves a virtual function pointer from the session/event object at vtable offset `+0x7D0` and invokes it with the decoded 20-byte-record vector. The failed path similarly dispatches through a separate virtual slot (`+0x7D8`).
+
+The function `0x141666610` has many direct callers across the binary, so it is a reusable collection/vector consumer rather than uniquely identifiable as the Reward Step callback from its address alone. Its observed 20-byte record loop and tree updates are structurally consistent with the success vector, but the exact vtable target for the Reward Step session object must be resolved before attributing that consumer's callback-owned tree to this ACK path.
+
+This corrects the confidence level of the previous section: the Reward Step ACK definitely decodes a vector of 20-byte records and invokes its success virtual callback; `0x141666610` independently demonstrates a consumer for that record shape and a callback-owned tree update, but the exact dispatch-target identity is not yet established.
