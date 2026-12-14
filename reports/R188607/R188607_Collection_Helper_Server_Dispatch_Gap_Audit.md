@@ -386,3 +386,13 @@ A further trace of `0x1400F2E00`, `0x1400F2FA0`, and `0x141726D80` narrows an im
 The descriptor lookup used by Reward Step is a separate configuration-manager lookup: `0x141726D80` follows `this+8` to a tree at `+0x50`, searches by the supplied mission ID against node key `+0x20`, and returns the matching node payload at `node+0x28`. The request path then reads DWORD `descriptor+0x0C`. This confirms the lookup mechanics and offset provenance, but not the semantic name of that descriptor field.
 
 This distinction supersedes any loose implication that the Step Info loader's tree is necessarily the same per-mission state tree. More work is required to identify who populates `0x1428EAFF8` and how descriptor objects are constructed.
+
+
+## Follow-up: category catalog loader and third manager tree (2026-12-14)
+
+The singleton initialization calls two separate resource loaders:
+- `0x1400F4580` loads `script/mission/LevelMission/EssenMissionStepInfo.txt` and inserts into root `0x1428EAFD8`.
+- `0x1400F5160` loads `script/mission/LevelMission/EssenCollectionHelperMissionInfo.txt` (the path string is directly referenced at `0x141CD1980`) and inserts entries into root `0x1428EAFE8`. Its row-processing path also performs a mission descriptor lookup through `0x141726D80` and checks descriptor availability/validity before retaining or inserting an entry. The referenced research resource copy has header `fdCategory,fdMissionNum`; the loader's internal parsing details still need exact field-to-header correlation before assigning semantics to its parsed values.
+- The third root, `0x1428EAFF8`, is the separate tree queried by `0x1400F2FA0` for the Reward Step request's per-mission value. The two resource loaders above do not directly insert into this third root in the inspected code.
+
+This establishes a three-tree separation within the manager singleton: Step Info catalog (`0x1428EAFD8`), Collection Helper category/catalog (`0x1428EAFE8`), and Reward Step per-mission state (`0x1428EAFF8`). The source/population path for the third tree remains unresolved.
