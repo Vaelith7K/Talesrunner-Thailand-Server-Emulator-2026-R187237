@@ -720,3 +720,14 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Report: `reports/R188607/R188607_Helper_MissionKind15_Server_Progress_Path.md`. Prior Helper condition and user-list reports updated with corrections.
 - No Server source, opcode approval, SQL, or config changed; no build/runtime/live Client verification.
 - Next: map descriptor +0x08/+0x0C to exact MissionInfo columns; trace raw312 map value vs challengeState; determine kind15 step-claim persistence and reward transaction.
+
+
+## 2026-12-15 — Helper condition type coverage gap
+
+- Joined Helper CategoryInfo -> ConditionGroupList -> ConditionGroup: 103 missions, 103 unique GroupNums, 263 unique condition definitions.
+- Helper condition types include 0,1,2,16,17,22,26,34,39,44,51,54,60,63,65,71,79,84,103,119,128,129,130,139,146,148,150,151,152,153,154,155.
+- Current Server `MissionHolder.ConditionDBCheck` covers only 12,22,26,28,37,51,75,78,94,113; only 22,26,51 overlap Helper types.
+- `Handle_UpdateMission` / `UpdateByCondition` validates condition membership and duplicate IDs but persists client-supplied achievedPoint values; no authoritative event validation for most Helper fdTypes was found in this path.
+- Do not let a new Reward Step handler grant based only on client-reported progress. Trace Client event producers and authoritative Server event sources first.
+- Detailed report: `reports/R188607/R188607_Helper_ConditionTypes_ServerValidation_Gap.md`.
+- No code, opcode approval, SQL, or config changed; no build/runtime/live Client verification.
