@@ -640,3 +640,15 @@ This proves that Mission descriptor `+0x98` contains a single DWORD reference wh
 This gives a concrete bridge between the Mission descriptor and the condition/configuration trees. The next step is to map the two lookup trees to the Condition Group and Condition Group List parsers, then inspect whether the Reward Info tree at configuration `+0x40` is read by the same validator or a separate reward-validation path.
 
 No production source changes, build, or runtime/client test were performed.
+
+
+## Condition Group / Condition Group List parser-to-tree mapping (2026-12-14)
+
+The two lookup roots used by validator `0x1417242E0` can now be tied to their configuration parsers through loader call arguments:
+
+- Loader `0x141722F3F` calls parser `0x14171DA90` with `rcx = [rdi+0x08]`. At parser entry, `rcx` is retained as `r12`. The parser initializes/searches/inserts its ordered tree through that context pointer itself; node key is at `+0x20`, payload at `+0x28`. This matches the validator's second lookup helper `0x1417218C0`, which searches the tree rooted at `[context]`.
+- Loader `0x14172302D` calls parser `0x14171E8E0` with the same context argument `rcx = [rdi+0x08]`. That parser retains the context as `r13`; it performs an ordered-tree lookup rooted at `[r13+0x20]` and another at `[r13+0x30]`. The first of these matches the validator's initial lookup helper `0x140CC57C0`, which searches the tree rooted at `[context+0x20]`.
+- In the latter parser, the `+0x20` tree's selected node payload is read from node `+0x28`; the parser then uses the separate `+0x30` tree in subsequent processing. This is consistent with the validator's sequence: descriptor `+0x98` key -> context `+0x20` lookup -> pointer-vector conversion (copy DWORD at each pointed element `+0x04`) -> context-root lookup.
+- The parser-to-tree linkage supports identifying the structures by their source files: the `[context]` tree is populated by `EssenMissionConditionGroup.txt` parser `0x14171DA90`; the `[context+0x20]` and `[context+0x30]` trees are handled by `EssenMissionConditionGroupList.txt` parser `0x14171E8E0`.
+
+This establishes the source-file/tree-root mapping, but does **not** yet establish the business meaning of the individual DWORD keys or the exact names of the row columns. Keep those semantic labels unresolved until the parser's input-field extraction is traced back to authoritative column definitions or corroborating runtime data. No production source changes, build, or client test were performed.
