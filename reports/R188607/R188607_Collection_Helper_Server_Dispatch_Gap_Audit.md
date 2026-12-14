@@ -1146,3 +1146,40 @@ The R188607 Reward Step request builder 0x140701E20 therefore sends a 12-byte bo
 3. DWORD 2: NextProgressIndex (the stored Collection Helper progress DWORD plus one, from 0x1400F2FA0).
 
 This identifies the field semantics and config provenance; it does **not** authorize reuse of the legacy raw-370 reward procedure for raw-1651 Reward Step. The latter still has distinct StepInfo configuration, in-flight state, 20-byte success event records, and 16-bit failure selector.
+
+
+### Server implementation direction: no new Client SQL is expected
+
+The implementation objective is the AgentServer protocol and handler, not discovery of a new Client-side SQL package. R188607's Collection Helper is a Client feature. No new stored-procedure definition is assumed to exist in this repository, and the implementation must not block on finding one.
+
+Current server integration points were re-opened directly on branch `work/r187237-room-inner-opcode-compat`:
+
+- `AgentServer/AgentServer.Packet/Mission.cs` contains the legacy mission request handlers and DB-backed operations.
+- `AgentServer/AgentServer.Holders/MissionHolder.cs` owns the legacy mission config/state collections, including `CollectionMissionInfo`, `ConditionGroupInfo`, and `ConditionInfo`.
+- `AgentServer/AgentServer.Structuring.Missio/MissionInfo.cs` and `UserMissionInfo.cs` are the existing per-user mission state structures.
+- `AgentServer/AgentServer.Packet.Send/MissionGiveReward_ACK.cs` and `CollectionMissionInfo_ACK.cs` are legacy serializers. Their layouts are not interchangeable with the R188607 Collection Helper ACKs.
+- `AgentServer/AgentServer.Network.Connection/ClientConnection.cs` contains the central opcode dispatch switch. It currently dispatches legacy Collection Mission and Mission Give Reward requests, but not the R188607 Collection Helper / Reward Step logical requests.
+- `AgentServer/AgentServer.Holders/ItemHolder.cs` loads item descriptor metadata from the existing database layer. Reward delivery should use the server's existing item/account grant and persistence pathways once the Client reward record semantics are identified; it must not trust client-supplied item IDs or amounts.
+
+The legacy `Mission.Handle_MissionGiveReward` path locks `currentAccount.missionLock`, calls `usp_mission_GiveRewardEx`, updates in-memory mission states, marks TR/EXP for DB refresh, and sends `MissionGiveReward_ACK`. The procedure returns mission rows and reward rows (`rewardType`, `rewardID`, `amount`, `playTime`). This is evidence for the shape of the existing legacy service boundary only. It does not establish that Collection Helper Reward Step uses that procedure, its state values, or its response format.
+
+The new server implementation should therefore be built in layers:
+
+1. Add distinct logical opcode constants and dispatch cases for native raw 615 / 312 and raw 1651 / 836 / 1851, using the R188607 protocol profile. Do not reuse a logical enum value that already names a different opcode in another client profile.
+2. Add a Collection Helper config model populated from the actual Client-side definitions (CategoryInfo, StepInfo, and the reward/config sources once identified). Keep it separate from legacy `MissionHolder.CollectionMissionInfo`.
+3. Add a per-user progress model and a list ACK serializer matching raw 312's observed count + key/value DWORD pairs.
+4. Add Reward Step validation for the exact three request DWORDs (MissionKind, MissionID, NextProgressIndex). The submitted next index is an untrusted claim: derive the expected index from server-owned progress and the server's StepInfo definition, reject gaps/replays/out-of-range values, and serialize the observed success/failure ACK layouts.
+5. Resolve reward definitions from trusted server config and grant via existing AgentServer inventory/account persistence functions. The reward transaction must be idempotent and atomic with progress advancement. If the current DB abstraction cannot provide that guarantee, add a clearly isolated persistence adapter using existing tables/operations rather than pretending the legacy procedure is compatible.
+6. Add protocol tracing and tests for empty list, existing progress, first step, sequential next step, skipped step, replay/double-click, invalid mission kind/ID, invalid reward definition, and database/grant failure.
+
+No new SQL procedure is required for the protocol reverse-engineering work. Any future DB change must be justified by the verified persistence model and implemented only if the existing server schema/operations cannot safely represent the new state.
+
+### Newly verified server-side integration facts
+
+- The existing legacy mission reward procedure is called only by the old two-DWORD raw-370 handler. Its six parameters and two result sets are visible in AgentServer code, but the SQL body is not available and is not needed to establish the Client protocol.
+- The R188607 Reward Step request has three DWORDs, so it is structurally distinct from the legacy two-DWORD request before any reward semantics are considered.
+- Existing AgentServer mission config and user mission state classes do not yet model Collection Helper Category/Step progress. The new feature needs its own config/state structures or an explicitly proven mapping; adding its progress into the legacy `MissionInfo.challengeState` field would be an unsupported conflation.
+- Existing legacy serializers write reward rows as five DWORDs (20 bytes) for `MissionGiveReward_ACK`. The R188607 Reward Step success ACK's 20-byte records are a separate native response contract whose fields still require semantic mapping; identical stride alone is not grounds to reuse the legacy serializer.
+- Existing Collection Mission ACK writes a type, count, then three DWORDs per row. The new Collection Helper list ACK is a count followed by two DWORDs per row, so it also requires its own serializer.
+
+This section supersedes any interpretation that progress depends on locating a Client-new SQL definition. The next work is to finish the Client reward/config provenance and map it to existing AgentServer grant/persistence APIs before writing the new handlers.
