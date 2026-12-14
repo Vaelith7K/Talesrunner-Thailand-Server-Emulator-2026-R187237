@@ -373,3 +373,11 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Condition Group and GroupList parser calls are branches within the same loader function `0x141722EB0`. It preserves the same incoming parent pointer and passes the same `[parent+0x08]` context to both parsers (`0x14171DA90` and `0x14171E8E0`).
 - Still unresolved: whether the Mission validator caller at `0x141722BD3` uses that same parent object. Continue tracing caller/owner dataflow; do not infer tree identity from matching offsets alone.
 - Updated pointer trace: `reports/R188607/R188607_Mission_Validator_Context_Pointer_Addendum.md`.
+
+
+### MissionRewardInfo shared-context correction — 2026-12-15
+- Supersedes the earlier assumption that `EssenMissionRewardInfo.txt` is in a separate context. The common loader `0x141722EB0` loads ConditionGroup, GroupList, MissionRewardInfo and MissionInfo through the same manager singleton `0x141722140` and shared `[manager+0x08]` context.
+- Context index roles established: `+0x30` GroupList, `+0x40` MissionRewardInfo, `+0x50` MissionInfo descriptor. CategoryInfo loader resolves MissionNum against `+0x50`.
+- All 103 Helper MissionIDs also appear in MissionInfo and MissionRewardInfo (640 matching reward rows). MissionRewardInfo is a strong reward-source candidate, not yet proven as the actual Reward Step grant source.
+- Reward Step builder `0x1400F8830` does not directly access `+0x40`; trace caller/virtual dispatch of accessor `0x141727570` and the 20-byte ACK transformation before implementing rewards.
+- Report: `reports/R188607/R188607_MissionRewardInfo_SharedContext_Candidate_Addendum.md`.
