@@ -358,3 +358,17 @@ The binary evidence now supports a server design requirement to maintain a per-m
 - whether the server should derive the response pair from configuration, player progress, or reward transaction results.
 
 Accordingly, no production handler, serializer, DB mutation, or guessed persistence schema has been added. Build and runtime/client tests remain unperformed.
+
+
+## Follow-up: Step Info CSV column provenance and tree insertion (2026-12-14)
+
+Binary re-check: SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+
+Disassembly of the Step Info loader around `0x1400F4A14–0x1400F4CC5` confirms multiple independently selected CSV fields are converted to DWORDs before the tree update:
+- The field-selection helper at `0x14008ECB0` is called with selector values corresponding to zero-based positions 3, 4, and 5 (the code compares the parsed-field count and chooses offsets `+0x48`, `+0x60`, and `+0x78` respectively).
+- The selected text is converted through the same conversion call at `0x141C67320`.
+- The converted value from selector 3 is held in `edi`; the values from selectors 4 and 5 are held in `r15d` and `r14d`.
+- The subsequent ordered-tree search uses `edi` as the comparison key against node field `+0x20`. If a matching/insertion position is found, it forms the pair `(r15d, r14d)` at stack offsets `+0x50` and `+0x54`, then calls `0x1400F5FD0` with that pair.
+- Therefore the tree's search/index key is the converted value from CSV selector 3, while the inserted pair contains the converted values from selectors 4 and 5. This is a code-level relationship only; column headers and business meanings remain unknown because the referenced `EssenMissionStepInfo.txt` resource has not been located.
+
+This narrows the loader data shape without assigning unsupported meanings to the fields. It does not yet prove that the loader's tree instance is the exact same per-mission tree queried by the Reward Step request path; that object identity and descriptor construction remain open.
