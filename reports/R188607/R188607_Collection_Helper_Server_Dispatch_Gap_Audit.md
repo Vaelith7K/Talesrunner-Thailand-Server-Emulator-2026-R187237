@@ -1206,3 +1206,28 @@ stepMappedValue = StepInfo[missionID][requestedNextIndex]  // separate config va
 The exact meaning of `stepMappedValue` is not yet assigned a business label. It is a configuration DWORD consumed by later client state/UI logic; further cross-references are required before treating it as a reward ID, requirement threshold, or item identifier. The request's third DWORD remains the candidate next progress index, not this mapped value.
 
 This strengthens the earlier implementation guidance: validate the requested sequential index against server-owned progress and the StepInfo key set; use the mapped StepInfo value only according to its independently proven role.
+
+
+
+### Existing AgentServer inventory grant path: verified shop-to-inventory refresh contract
+
+The reward delivery integration point was narrowed by tracing the existing shop purchase path through `ItemHandle.cs`, `ShopHandle.cs`, `ShopBuyItem_ACK.cs`, and `GET_AVATAR_ITEM_ONE_ACK.cs`.
+
+Verified behavior:
+
+- `ShopHandle.Handle_BuyItem` calls the server-side `BuyItemCheck` operation before marking each row `BuySuccess`. The normal shop path uses stored procedure `usp_shopBuyProductItemDescNum_New` with the authenticated `UserNum`, requested ItemDescNum, sell-row ID, and shop kind. This is a server-owned DB transaction boundary; it is not a client-side SQL dependency.
+- After a successful purchase, `ItemHandle.PrepareBoughtItems` resolves the actual inventory ItemDescNum using `ResolveInventoryItemDescNum`, including package/supply-item remapping. It does not blindly trust the requested display item as the inventory row.
+- `ItemHandle.NotifyBoughtItems` then refreshes each granted inventory entry through `SendAvatarItemOne`. That method calls `usp_getAvatarItem` for the authenticated user and resolved inventory item, updates `Account.activeItem` via `replaceItemInfoByItemNum`, and sends `GET_AVATAR_ITEM_ONE_ACK`.
+- The active functional-item positions are separately refreshed with `getActiveFuncItem`; this matters for rewards that are functional/usable items rather than ordinary avatar inventory.
+- `GET_AVATAR_ITEM_ONE_ACK` serializes the authoritative item fields (character, position, kind, ItemDescNum, expiry, obtained time, count, experience, expiry flag, using flag). The ACK is an inventory refresh, not the operation that grants or persists the item.
+
+Implementation consequence:
+
+The reusable part for Collection Helper is the post-commit refresh contract (`ResolveInventoryItemDescNum` -> `SendAvatarItemOne` and, where applicable, active functional-item refresh). The actual grant must be performed by a trusted server-side persistence operation before this refresh. The current shop purchase stored procedure is coupled to shop pricing/payment/sell-row semantics and must not be repurposed as a free reward grant. Likewise, directly modifying `Account.activeItem` is not a durable grant.
+
+This narrows the server work into two independently testable pieces:
+
+1. A trusted Collection Helper reward-grant persistence adapter, using an existing server-supported reward/inventory operation if one can be proven to support arbitrary server-authorized rewards; otherwise a dedicated server-side DB operation/schema extension may be required.
+2. A post-commit inventory refresh using the same authoritative read/serialization path as successful shop purchases.
+
+No SQL body or Client-side SQL definition was assumed. The stored procedure names and parameter calls above are read from the existing AgentServer source. No AgentServer source file was modified, no build was run, and no client test was performed in this investigation pass.
