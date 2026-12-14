@@ -231,3 +231,22 @@ The parser reads each record as exactly 20 bytes (`0x14`). The callback at `0x14
 - bytes +12..+19: preserved in the record but not read by this callback loop.
 
 The downstream callback `0x141666400` uses the 64-bit value to select an entry in a client-side mission/optional-mission collection and then applies the 32-bit value to the matching object through `0x141667790`. The exact domain meaning of these two values still requires tracing `0x141667790` and the selected object's field use. Do not call the 64-bit value a timestamp or the 32-bit value a reward amount based on this evidence alone.
+
+
+### Internal opcode namespace collision audit
+
+A direct audit of the checked-in `Opcodes.cs`, `R187237OpcodeTable.cs`, and `R188607OpcodeTable.cs` confirms:
+
+- Logical 1651 is already `eServer_DOLIMPAN_RECEIVE_REWARD__ACK`.
+- R187237 maps its Dolimpan ACK wire 1693 to logical 1651.
+- R188607 maps its Dolimpan ACK wire 505 to logical 1651.
+- Therefore mapping R188607 native reward-step request 1651 directly to logical 1651 would collide in both profiles.
+- Logical IDs 836 and 1851 are currently absent from the checked-in opcode enum and both profile tables.
+- Logical IDs 3000–3002 are also currently absent from the checked-in enum and both profile tables; the resolver/table entry type is `ushort`.
+
+A clean *candidate only*, not yet implemented, is to reserve internal logical IDs 3000–3002 for:
+- 3000: Collection Helper Reward Step Request (native R188607 1651)
+- 3001: Collection Helper Reward Step Success ACK (native R188607 836)
+- 3002: Collection Helper Reward Step Failed ACK (native R188607 1851)
+
+Using a dedicated contiguous internal range avoids relying on native IDs as logical IDs and makes the cross-profile separation explicit. This is not yet a final reservation: before source edits, verify all protocol constants outside `Opcodes.cs` and both generated tables, and verify no packet relay or logging component assumes a maximum logical opcode of 2572.
