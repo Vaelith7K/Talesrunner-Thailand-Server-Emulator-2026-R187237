@@ -1183,3 +1183,26 @@ No new SQL procedure is required for the protocol reverse-engineering work. Any 
 - Existing Collection Mission ACK writes a type, count, then three DWORDs per row. The new Collection Helper list ACK is a count followed by two DWORDs per row, so it also requires its own serializer.
 
 This section supersedes any interpretation that progress depends on locating a Client-new SQL definition. The next work is to finish the Client reward/config provenance and map it to existing AgentServer grant/persistence APIs before writing the new handlers.
+
+
+### Refined StepInfo lookup semantics from runtime callers
+
+A closer instruction-level pass over `0x1400F2FF0`, `0x1400F30F0`, and their callers refines the earlier StepInfo notes:
+
+- Both helpers first read the per-Mission progress tree at manager offset `+0x28`, keyed by the Mission ID argument. If found, the stored DWORD is incremented; otherwise the candidate progress index is `1`.
+- `0x1400F2FF0(manager, missionID)` then checks the StepInfo tree at manager offset `+0x08` for an entry at the candidate index. Its return is a boolean existence/boundary test, not a reward result.
+- `0x1400F30F0(manager, missionID)` performs a nested lookup in the same StepInfo tree: outer key = Mission ID; inner key = candidate progress index. On an exact inner-key hit it returns that node's DWORD value at node offset `+0x20`. If the candidate index is absent, it decrements the candidate and searches the preceding index; if that also misses, it returns zero.
+- Callers `0x1400F3DDD`, `0x1400F73FB`, and `0x1400F76FF` use the boolean and mapped DWORD as separate outputs. In particular, `0x1400F73FB` obtains the current progress index, then the mapped StepInfo DWORD, and uses both while building per-step UI/state data. This confirms the StepInfo value is not simply the client progress count and should not be copied into the Reward Step request's third DWORD.
+
+For server validation, the supported model is now:
+
+```
+storedProgress = serverProgress[missionID] or 0
+requestedNextIndex = storedProgress + 1
+stepExists = StepInfo[missionID].ContainsKey(requestedNextIndex)
+stepMappedValue = StepInfo[missionID][requestedNextIndex]  // separate config value
+```
+
+The exact meaning of `stepMappedValue` is not yet assigned a business label. It is a configuration DWORD consumed by later client state/UI logic; further cross-references are required before treating it as a reward ID, requirement threshold, or item identifier. The request's third DWORD remains the candidate next progress index, not this mapped value.
+
+This strengthens the earlier implementation guidance: validate the requested sequential index against server-owned progress and the StepInfo key set; use the mapped StepInfo value only according to its independently proven role.
