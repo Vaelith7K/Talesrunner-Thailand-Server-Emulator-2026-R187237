@@ -127,3 +127,8 @@ What the disassembly proves:
 The request payload order is `[MissionInfo descriptor +0x0C, MissionID, StepIndex]`. If the 8-byte ACK header echoes the first two request DWORDs, `header+4` would be MissionID; that is plausible but not proven. The ACK parser must be traced before assigning either header DWORD a semantic name. The only confirmed fact is that the second header DWORD is read/logged by the wrappers.
 
 The failure CSV descriptor remains `b8 b2`; the wrapper's DWORD read is from the parser-provided failure-value object and does not change the 2-byte wire descriptor.
+
+
+## 2026-12-15 addendum — class 2904 is the Helper Shop point category
+
+Client Helper Shop queries the local user-point manager with type 2904; Server generic USERPOINT_VER2 read path can query a supplied rewardGroup and returns type/total/current. This is a read-path compatibility clue only; the new Reward Step point grant transaction remains unproven. See `reports/R188607/R188607_HelperPoint_2904_UserPoint_Path.md`.
