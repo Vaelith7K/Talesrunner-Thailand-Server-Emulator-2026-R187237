@@ -857,3 +857,12 @@ Binary reviewed: `trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111
 - The verified data flow is now: Reward Step success ACK records -> shared event consumer -> first-write-wins key/value tree at singleton `+0x10` -> post-event reader `0x1416666E0` -> resolve each key in the separate `0x14298A300` object tree -> type-specific client handlers.
 - The post-event reader's explicit use of node `+0x20` in the `0xC8` path confirms that the stored value is operational input, not merely a marker. It still does not establish the value's business meaning, nor does it prove server-side persistence.
 - This also sharpens the implementation boundary: a server ACK must provide records that drive the client's key/value state update and subsequent type-specific processing. A guessed constant/empty ACK would not reproduce that behavior.
+
+
+## Follow-up: typed state entries feed a capped keyed counter
+
+- The `0xC8` item-type branch in `0x1416666E0` calls accessor `0x14128B280`, then calls `0x14128B6D0` with the state-tree key as `edx` and the state-tree value as `r8d`.
+- `0x14128B280` lazily initializes a separate global keyed container rooted at `0x142B43F40`. This container is not the Reward Step state tree at singleton `0x142B5C260/270`.
+- `0x14128B6D0` checks an enabled/initialized byte at container offset `+0x10`, then searches its own ordered tree by the supplied key. If the key already exists, it adds the supplied value to the node's DWORD accumulator at `+0x2C`, clamping the result to a maximum of `0x63` (99). If absent, it inserts a new node containing the key and initializes the accumulator to `min(value, 99)`.
+- This proves that, for the `0xC8` typed-object branch, Reward Step state entries can feed a keyed, additive client-side counter with a hard cap of 99. The value at state-tree node `+0x20` is treated as an increment, not as an absolute replacement value, in this path.
+- The type's business label and what the counter counts remain unresolved. Do not name it as a mission completion count, collection quantity, reward count, or DB field without corroborating config/string evidence. Other object type branches use different handlers and may interpret the same state-tree value differently.
