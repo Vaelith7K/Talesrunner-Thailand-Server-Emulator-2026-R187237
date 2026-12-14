@@ -813,3 +813,29 @@ The success callback's record consumer chain was disassembled through its final 
 ### Confirmed interpretation boundary
 
 The Reward Step success callback applies per-record values to client-side keyed state after resolving the relevant object family. The exact domain meaning of the keys, values, selector families, and the unused trailing 8 bytes is still unresolved. In particular, the callback's local state-map update must not be mistaken for the authoritative server persistence contract. No production source changes, build, or client test were performed.
+
+
+## Follow-up: Reward Step success path and the shared client-side state registry
+
+Binary reviewed: `trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+
+### Singleton and tree ownership
+
+- `0x141666230` is a lazy-initializing accessor for a global singleton at `0x142B5C260`. It initializes a separate ordered-tree sentinel at `0x142B5C270`, which is the tree root at singleton offset `+0x10`.
+- `0x141667790` is a writer for that tree. It receives a 32-bit key in `edx` and 32-bit value in `r8d`, then calls the generic ordered-tree insert/update routine `0x1400F5FD0`. The node stores key at `+0x1C` and value at `+0x20`.
+- The global is initialized/cleaned up by `0x141666230` and `0x141666380`; the cleanup path is also exposed by a wrapper near `0x141C56660`. Direct RIP-relative references to the global are concentrated in initialization/cleanup; ordinary users obtain the singleton through `0x141666230`.
+- This singleton tree is distinct from the Collection Helper/Mission configuration trees rooted at `[context]`, `[context+0x20]`, `[context+0x30]`, and `[context+0x40]`. It is also distinct from the Collection Helper manager's per-mission tree at `0x1428EAFF8`. No evidence supports treating these roots as interchangeable.
+
+### Success callback is one producer among several
+
+- The Reward Step success wrapper `0x1415EC0D0` clears the manager's in-flight flag, refreshes Collection Helper data through raw request 615, and passes the 20-byte-record vector to `0x141666610`.
+- `0x141666610` iterates the vector at 0x14-byte stride and forwards the first qword plus the DWORD at record offset `+0x08` to `0x141666400`. The remaining 8 bytes are not consumed by this loop.
+- The shared consumer `0x141666400` branches on the low DWORD of the qword selector and uses its high DWORD to resolve a client-side mission/collection object. For the object discriminator `+0x20 == 4`, it walks the object's pointer vector at `+0xD0..+0xD8`, takes each element's DWORD at `+0x1C`, and inserts value 1 into the singleton tree. In the alternate branch it uses the resolved object's DWORD at `+0x1C` as key and the record DWORD at `+0x08` as value.
+- The same `0x141666400` consumer is called by numerous unrelated event-processing functions (including callers around `0x1400F0FFF`, `0x14015BB7E`, `0x14016F3DB`, `0x1401A5FCF`, `0x140230446`, `0x140341D83`, and `0x140D2D923`). This establishes the tree as a shared client-side keyed state/progress registry fed by multiple event sources, not a data structure unique to Collection Helper Reward Step.
+- Other producer paths synthesize the same 20-byte record format before calling `0x141666400`. For example, `0x14015BB20` writes selector `0x64`, a source DWORD, another DWORD, then a `0x7FFFFFFF` sentinel; `0x1401A5F70` copies three source DWORDs and appends the same sentinel. Therefore the record's trailing 8 bytes cannot be assumed to be meaningful fields in every producer.
+
+### What remains unproven
+
+- The state tree's write contract is now grounded, but its downstream readers and exact semantic labels for selector families and key/value pairs are not yet identified.
+- In particular, do not label the stored value as a reward amount, timestamp, completion count, or DB-persisted state. The disassembly proves an in-memory ordered-tree update only.
+- The Reward Step ACK's 20-byte record is therefore a shared event-update input. Server implementation still requires an independently verified server-side contract and persistence/claim semantics; do not reuse the normal Mission Give Reward handler or invent a serializer.
