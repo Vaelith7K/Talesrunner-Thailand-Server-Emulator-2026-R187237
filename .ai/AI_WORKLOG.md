@@ -625,3 +625,16 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - No server code, opcode approval, SQL, or config changed; no build/runtime/live Client verification.
 - Detailed report: `reports/R188607/R188607_MissionGiveRewardStep_ACK_Record_Consumer_Addendum.md`.
 - Next: trace success/failure packet parser and exact wire framing; then continue context+0 writer and raw1449 direction checks before designing Reward Step handler.
+
+
+## 2026-12-15 — MissionInfo request DWORD +0x0C traced to embedded tree header
+
+- Revalidated branch before this increment: `work/r187237-room-inner-opcode-compat`, HEAD `4fbeee81ab6535e64e2d4f3d67d09aacf908cb8e`.
+- Reward Step request `0x1400F8830` reads DWORD `+0x0C` from the payload returned by MissionInfo accessor `0x141726D80`.
+- The MissionInfo parser `0x141720480` allocates a 0xC8-byte payload, initializes its first three QWORDs from the MissionInfo context RB-tree sentinel pointer, initializes the tree header size/flag, stores a parsed value at `+0x20`, and creates a nested tree at `+0x28`.
+- Thus payload DWORD `+0x0C` overlaps the high half of the QWORD pointer at payload `+0x08`; it is not established as a scalar MissionType/Category field. Runtime value and any later mutation remain unverified.
+- Keep request DWORD 0 semantically unnamed; do not use it as a reward key or invent a field name. Live packet capture is required to confirm its value.
+- MissionInfo resource file/schema was not found in the research repo/library paths checked in this increment.
+- Detailed report: `reports/R188607/R188607_MissionInfo_Request_Field_0C_Analysis.md`.
+- No Server source, opcode approvals, SQL, or config changed; no build/runtime/live Client test.
+- Next: trace ACK packet parser/wire framing, continue locating validator context `+0x00` writer, and verify raw1449 mapping/direction before any implementation.
