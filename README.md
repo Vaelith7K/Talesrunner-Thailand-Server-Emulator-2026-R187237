@@ -1,4 +1,4 @@
-# TR_SERVER_20261028 (Windows / R188607 default profile)
+# TR_SERVER_20261214 (Windows / R188607 default profile)
 
 TalesRunner server emulator source for Windows. The active branch defaults to the Thai **R188607** Client protocol profile and retains an isolated **R187237** compatibility profile. This is a Windows-only source snapshot with changes through **28 October 2026**; the date in its name identifies the source snapshot, not a verified binary release.
 
