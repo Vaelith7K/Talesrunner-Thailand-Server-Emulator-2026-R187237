@@ -136,3 +136,23 @@ The Server generic `mission_GetMissionUserInfo` stores kind-15 records in `User.
 The earlier suggestion that `optional_collectionMission_Load` / `collectionMission_GetUserMission` (missionKind 11) might back the Helper user list is withdrawn. That is a separate legacy collection path. `challengeState` remains a candidate for the Client map value only; raw312 parser/DB semantics are unverified.
 
 Detailed report: `reports/R188607/R188607_Helper_MissionKind15_Server_Progress_Path.md`.
+
+
+## 2026-12-15 follow-up — raw312 map semantics and current Server zero-count response
+
+### Client raw312 parser and manager consumer
+- Client receive dispatcher raw312 success case reads a 32-bit entry count, then `count` repetitions of two DWORDs (key,value). It constructs the map and invokes `CTRNetEventHandler` slot `+0x830` / wrapper `0x1415ECB20`.
+- Wrapper `0x1415ECB20` obtains `CTRCollectionHelperMissionManager` through `0x1400F2E00` and passes the map to `0x1400F3600`, whose log string is `CTRCollectionHelperMissionManager::onRecvUserCollectionHelperMissionListOK`. The callback copies the received map into the manager's user-state tree at `manager+0x28` via `0x1400E8BC0` and marks the list-loaded flag at `manager+0x39`.
+- The manager accessor `0x1400F2FA0` searches `manager+0x28` by Helper MissionID. If found, it returns the stored value +1; if absent, it returns 1. The Reward Step request builder passes this result as StepIndex alongside the same MissionID. Other Helper UI code uses the same map value to derive the selected/current step.
+- Therefore the raw312 map is a per-MissionID zero-based step/progress cursor: Client derives the next StepIndex as `storedValue + 1`, defaulting to step 1 when the MissionID key is absent. Client code alone does not distinguish whether the stored value is described in business terms as “last claimed step” or “number of completed steps”; keep the neutral label “step cursor”.
+
+### Current Server behavior
+- `ClientConnection` has no explicit switch case for logical request `eServer_COLLECTION_HELPER_MISSION_GET_USER_MISSION_REQ` (1747). It falls through to the default path, which calls `PackedAckMap.TrySendEmptyAck` before `LobbyUnhandledHandle`.
+- `PackedAckMap` pairs logical request 1747 with logical ACK 1976 and sets the ACK integer count to 1. `PackedEmptyAck` writes the ACK opcode followed by exactly one zero Int32 and no TCP-last byte. For the Client raw312 parser, that Int32 is `count=0`, so the response is a structurally valid empty map, not a one-entry map.
+- `LobbyUnhandledHandle` also contains an “ignored” case for logical 1747, but the earlier `PackedAckMap` branch returns true first; the effective current behavior is the zero-count ACK.
+- Result: the Client receives no per-MissionID step cursor. Its accessor defaults every absent mission to StepIndex 1. The request is not silently dropped, but it is not backed by the user's stored Helper progress either.
+
+### Backend boundary
+- The existing Server generic mission loader stores kind-15 records in `User.Mission.MissionInfo` with `challengeState`; the generic model has no explicit Helper step-cursor field. Legacy completion/reward paths use `challengeState` values 2 and 5, so it is not proven equivalent to the raw312 zero-based cursor.
+- Do not serialize `challengeState` directly as raw312 map values until its kind-15 semantics and persistence transitions are proven. The Helper-specific DB source/step ledger is still unknown; no SQL is inferred.
+- No production source, opcode approval, SQL, or config changed. No build/runtime/live Client test.
