@@ -1440,3 +1440,15 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Updated report Section 11 and appended Project Context. No production C#, opcode, SQL, or config changes.
 - Verification: GitHub source fetch/static inspection only. No DB execution, Release build, runtime test, or Live Client verification.
 - Next: continue the player-facing class2904 writer and authoritative Helper Step claim/eligibility investigation. Do not activate raw1651/raw836/raw1851 or infer class2904 support from opaque procedures.
+
+
+## 2026-12-15 — Exchange System and Guild point audit
+
+- Recovered AI_PROJECT_CONTEXT.md, AI_WORKLOG.md, and reward analysis from the target branch. Verified branch work/r187237-room-inner-opcode-compat was identical to HEAD 620ecb6e7119946b04d6ae6d78f2c0c390c95c0f before edits.
+- Inspected ExchangeHandle.cs: Exchange System calls usp_exchangeSystem_ExchangeEx(userNum,exchangeID,pCount), consumes resultType/type/id/count, subtracts in-memory TR for resultType0/type200 inputs, and serializes resultType1 reward rows. Procedure body unavailable; no C# class2904 mutation or direct inventory insert is visible.
+- Inspected GuildHandle.cs: contribution point and guild point are Guild-specific read paths; add/reset guild skill are separate Guild economy operations; gift box calls opaque usp_guild_useGiftBox. Do not conflate these with UserInfoPoint rewardGroup2904 or Helper Step.
+- Inspected ItemHandle.cs, ShopHandle.cs, GameRoomHandle.cs, and LoginHandle.cs. ItemHandle inspected SQL ranges are reads/lookups. Shop character insert is a product-specific duplicate-purchase recovery path, not a generic reward grant. No class2904 writer contract was exposed by these fetched files.
+- Code search returned no usable branch-specific matches for the point identifiers; conclusions are scoped to fetched files and inspected ranges, not a repository-wide negative proof.
+- Added Section 12 to reports/R188607/R188607_Legacy_Mission_Reward_And_UserPoint_Procedure_Reference_Analysis.md and updated Project Context.
+- No production source, opcode mapping, SQL, or config changed. Static source inspection only; no DB execution, Release build, runtime, or Live Client verification.
+- Next: inspect remaining packet/domain handlers and helper abstractions for hidden point write callsites. Keep raw1651/raw836/raw1851 unmapped and do not infer class100/2904 effects from opaque procedures.
