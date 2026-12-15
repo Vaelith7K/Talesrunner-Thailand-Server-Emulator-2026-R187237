@@ -763,3 +763,17 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Legacy MissionGiveReward_ACK row format and new Reward Step consumer align at first three fields; no proof the legacy transaction is equivalent.
 - Report: `reports/R188607/R188607_HelperPoint_2904_UserPoint_Path.md`.
 - No code, SQL, or opcode approval changed; no build/runtime/live Client verification.
+
+
+## 2026-12-15 — Collection Helper Reward Step Server gap revalidated
+
+- Rechecked Library Client `trgame_unpacked(1).exe`; SHA-256 matches `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Rechecked `trgame_unpacked_opcode(2).csv`; SHA-256 `0e79f33d391291d48376bb6585e6e6ed52a30c317ec1ab5ccc363ba32cc0397b`.
+- Reconfirmed CSV descriptors: raw615 Helper user-list request (no fixed body), raw312 ACK (`b4`), raw1651 Reward Step request (`b8 b4`), raw836 success ACK (`b8 b4`), raw1851 failure ACK (`b8 b2`), raw1127/364 UserPoint request/ACK.
+- Static disassembly revalidated success wrapper `0x1415EC0D0`, failure wrapper `0x1415EC170`, and Helper user-list success wrapper `0x1415ECB20`. Success reward records use 20-byte stride; consumer reads first three DWORDs. Header+4 remains only logged by wrappers; exact raw parser/header semantics and trailing record fields remain unresolved.
+- Current R188607 opcode manifest contains candidate raw615->logical1747, raw312->logical1976, raw1449->logical1777 and raw119->logical158 entries, but approved RX/TX lists remain empty. There is no raw1651/836/1851 Reward Step mapping; unrelated raw505->logical1651 is a different named packet.
+- Revalidated `ClientConnection.cs`: no Helper user-list or Reward Step dispatch cases. Existing Mission paths are generic update, complete-check, legacy reward, and Guild Mission list only.
+- Revalidated kind15 progress: `Handle_UpdateMission` checks mission/condition membership and persists supplied achieved-point values through existing update procedure; it does not call `ConditionDBCheck`. `ConditionDBCheck` coverage remains limited to 10 types, insufficient for the full Helper type set. Do not authorize Reward Step grants from client-reported progress alone.
+- Revalidated UserPoint 2904: generic USERPOINT_VER2 handler calls `usp_requestUserPoint` and returns accumulated/current values; this is read-only. GM-only `usp_GM_giveUserPoint` is an administrative clue, not proof of Reward Step grant semantics. Legacy `usp_mission_GiveRewardEx` and its 20-byte row serializer are not proven equivalent.
+- No production Server source, opcode approvals, SQL, or config changed; no build, runtime, or live Client test.
+- Detailed report: `reports/R188607/R188607_CollectionHelper_RewardStep_Server_Dispatch_And_Grant_Gap_Revalidation.md`.
+- Next: resolve raw success/failure packet parser; trace raw312 map parser; trace authoritative Helper condition event sources; prove item/point grant transaction and step-claim persistence before implementing Reward Step.
