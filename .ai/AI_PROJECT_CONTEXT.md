@@ -702,3 +702,10 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Client raw parser contracts are known, but Server TX mapping/serializer/handler are absent. SendAsync resolves through Profile.Tx and unknown logical values remain unchanged; a serializer alone with guessed opcode cannot produce the required raw packets.
 - Do not select logical targets or activate TX mappings without collision/evidence review.
 - Report: reports/R188607/R188607_RewardStep_And_Helper_Raw_ACK_Parser_Contracts.md.
+
+
+### Reward Step success requires Server cursor refresh — 2026-12-15
+- Client callback 0x1415EC0D0 (`onRecvMissionGiveRewardStepOK`) clears Helper manager refresh state byte +0x38 and calls raw615 request sender 0x140703B30. It does not increment the manager +0x28 per-MissionID step cursor locally.
+- Client therefore relies on the next raw312 response to repopulate the cursor from Server-persisted state. Failure callback 0x1415EC170 also clears refresh state but does not advance it.
+- Current zero-count raw312 ACK resets effective next StepIndex to 1 after each refresh; a Client-side increment cannot substitute for Server persistence.
+- Report: reports/R188607/R188607_CollectionHelperMission_UserList_Request_ACK_ServerGap.md.
