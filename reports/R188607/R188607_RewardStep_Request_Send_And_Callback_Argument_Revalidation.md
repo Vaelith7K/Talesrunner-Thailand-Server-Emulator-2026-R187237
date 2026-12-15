@@ -98,3 +98,25 @@ Failure wrapper `0x1415ECB40` logs `CTRNetEventHandler::onRecvUserCollectionHelp
 2. Trace raw312 parser to the ordered-tree/map object passed to `0x1400F3600`.
 3. Only after parser contracts are proven, implement ACK serializers and exact opcode mappings.
 4. Continue authoritative Helper condition event-source and grant-transaction analysis before implementing Reward Step persistence.
+
+
+## 7. CTRNetEventHandler RTTI/vftable correlation
+
+The Client's MSVC RTTI data was inspected to associate the callback wrappers with the `CTRNetEventHandler` virtual function table:
+
+- Type descriptor string: `.?AVCTRNetEventHandler@@`.
+- Complete Object Locator and vftable resolve to vftable base VA `0x141F51F08`.
+- Constructor `0x1416467E0` stores that vftable pointer at global event-handler object field `0x142ADBA28`; accessor `0x14010EF50` returns the singleton object rooted at `0x142ADBA10`.
+
+The following callback functions are entries in that vftable:
+
+| Vftable offset | Slot index | Function | Observed role |
+|---:|---:|---:|---|
+| `+0x788` | 241 | `0x1415EC0D0` | Reward Step success callback wrapper |
+| `+0x790` | 242 | `0x1415EC170` | Reward Step failure callback wrapper |
+| `+0x830` | 262 | `0x1415ECB20` | Helper user-list success wrapper |
+| `+0x838` | 263 | `0x1415ECB40` | Helper user-list failure log wrapper |
+
+This establishes the exact callback object/vftable association and method slots. It does **not** establish which raw opcode selects each slot, nor does it reveal the raw receive parser. The next reverse-engineering target is the generic receive dispatcher or registration/lookup path that maps raw836, raw1851, and raw312 to these event-handler callbacks.
+
+Do not treat slot numbers as opcode values or add them to the Server mapping manifest.
