@@ -762,3 +762,22 @@ A line-by-line control-flow recheck of the second raw1000 caller corrected one s
 - The raw1000 GetBtn body remains `Int32, UInt8(3), UInt8(argument), UInt8(0)`; the two variable fields' semantic names/ranges remain unknown.
 
 No Server source or protocol implementation changed. No build/runtime/Live Client test was performed.
+
+
+## 23. 2026-12-16 — Third raw1000 GetBtn call path (context unresolved)
+
+Disassembly of the additional call site at VA `0x140cf4d60` identifies a third GUI control path into the same New Season Pass Reward packet builder.
+
+- The containing handler compares its local control name with the exact six-byte string `GetBtn` (comparison target VA `0x141cd0b44`).
+- On match, it loads Int32 `[R14+0x18]` into EDX, sets R9B to constant `1`, and calls raw1000 builder VA `0x14075a4a0`.
+- This is a third distinct GetBtn caller beyond the two previously traced Event/Lobby UI handlers. Its owning UI/resource context is not classified yet. It must not be assumed to represent the same Season Pass page/model.
+- Confirmed raw1000 call-site argument pairs now include `([RBX+0xA8C], [RBX+0xA44])`, `([R15+0x2BC], [R15+0x2C4])`, and `([R14+0x18], constant 1)`. The shared builder serializes `Int32, UInt8(3), variable UInt8, UInt8(0)`. Semantic names/ranges remain unknown.
+
+### Boundary
+
+- Strongly supported: three separate local GetBtn event handlers call the same raw1000 request builder.
+- Unknown: the third caller's parent UI/resource, whether it belongs to Season Pass, and semantic meaning of the variable request fields.
+- Still open: raw1330 and raw1743 receive parsers; Collection Helper raw615 sender and raw312 ACK parser.
+- No production source, opcode map, SQL, migration, config, or DB changes. No build, runtime, or Live Client test.
+
+Next: classify the third caller's owning UI/resource, then continue raw1330/raw1743 receive dispatch and raw615/raw312 tracing.
