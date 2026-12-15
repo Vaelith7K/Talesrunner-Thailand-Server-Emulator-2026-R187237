@@ -1063,3 +1063,15 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Checked RoomServer LobbyHandle, TowerEvent, FarmHandle, and FishingHandle after identifying the generic reward candidates.
 - RoomServer `usp_requestUserPoint` remains read-only (pointAccumulated/pointCurrent). Dungeon Raid uses its own `usp_DungeonRaidAddPoint/GetUserPoint`; Farm reads its own FarmPoint; Tower Event's reward proc returns GiveItem only; Farm exchange reuses opaque `usp_exchangeItemGiveReward`.
 - No new UserInfoPoint group-2904 writer was identified. See Section 15 of the reward analysis report. SQL bodies remain unavailable.
+
+
+## Additional reward callsite sweep — 2026-12-15
+
+- Continued the R188607 Collection Helper Reward Step investigation by inspecting additional AgentServer reward/point handlers, including Competition Event, Hot Time, Tutorial Channel, Guild Plant, Dungeon Raid, Capsule Machine V2, Alchemist, and other packet domains.
+- No new direct C# UserInfoPoint/rewardGroup-2904 writer was established in this additional scope. Guild Plant, Dungeon Raid, UserPointGathering, and Hot Time are distinct or opaque domains.
+- Important separate legacy behavior found in TutorialChannel: if `usp_TutorialChannel_GiveReward` returns false, the fallback peeks configured reward descriptors, inserts a UserTutorialChannelInfo marker, and sends the reward ACK without a visible grant call in that fallback. The stored procedure body is unavailable, so partial hidden effects cannot be ruled out. Do not reuse this as a Reward Step claim/grant pattern.
+- `usp_competitionEvent_pointReward` exposes duplicate/eligibility error strings, but its SQL claim key, reward persistence, and transaction semantics remain unknown.
+- The only generic UserPoint candidates remain `usp_updateUserPoint` (observed group 2400 caller only) and `usp_gameReward_GiveReward` (opaque generic game-result reward routine). Neither is approved for Helper class2904.
+- Tracked repository SQL inventory is five files; none contains the needed candidate procedure definitions.
+- No production C#, opcode, SQL, migration, or config changes; no DB/build/runtime/live-client verification.
+- Next: obtain authoritative deployed procedure/schema contracts or define a new Server-owned atomic per-step claim and combined class100/class2904 grant contract. Keep raw1651/raw836/raw1851 unmapped.
