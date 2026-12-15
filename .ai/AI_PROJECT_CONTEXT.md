@@ -1162,3 +1162,10 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - `onRecvChaosEmblemAcquisitionUserListOK` callback at `0x1415ECE80` calls `0x14183CDC0`; the latter processes 0x28-byte records, uses record +0x20 as a lookup key, and builds a manager-owned per-user Emblem collection. Exact field name and backing DB source remain unknown.
 - This is a candidate true user-owned Emblem list, separate from Type155's EmblemInfo/hidden-rank recursive-condition count. It is not yet proven Type155 reads it. Trace predicate dependencies and request/ACK wire structure before implementation.
 - Legacy Server's inspected Emblem user-info path is static ACK; no verified acquisition-user-list handler/data source found.
+
+
+## Type155 vs acquisition-user-list separation — 2026-12-15
+
+- Type155 calls general EmblemInfo filtered-list builder `0x14104B110`, also used by Emblem UI. It returns that filtered vector size.
+- Distinct acquisition-user-list success callback updates a separate current-context collection at +0x4728 through `0x14183CDC0` (0x28-byte records, lookup key at +0x20).
+- No direct connection between Type155's filtered vector and the +0x4728 acquisition list was found; predicate may access shared state indirectly, still unknown. Do not treat Type155 count as the acquisition-list count.
