@@ -1531,3 +1531,13 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Inspected Server stat foundation: Account.getAttr reads charAbilityAttr; Account.encodeUserCharAttr separately adds active StatSystem bonuses via StatSystemSp.LoadActiveBonuses and CUserItemAttrManager. This means the mission validator must match the Client's StatSystem inclusion and rounding rules. Boss damage missions23781–23784 explicitly exclude StatSystem.
 - Appended Section19 to the Reward Reference Analysis and updated the Client evaluator report, Context, and Worklog. No production C#, opcode, SQL, migration, or config change; no DB/build/runtime/live Client verification.
 - Next: disassemble the Type153 stat retrieval path and Type155 title-count source, then design a claim-time stat evaluator from verified Server attributes. Keep the Reward Step handler blocked until all reward and cursor contracts are complete.
+
+
+## 2026-12-15 — Helper condition domain-source candidate matrix
+
+- Inspected exact AgentServer paths for Farm, Fishing, Alchemy, Collection, Couple, and Mission.
+- Mapped existing candidate state/event sources: Type148 collection score is recomputed from owned collection items/rank points and persisted in UserItemCollection.fdPoint; Types150/151 are available in CoupleInfo refreshed by usp_coupleUpdateCoupleInfo; Type119/146 have a server-side fishing success path; Types128/129/130 have server-side Alchemy success paths, though Type130 has no visible miscellaneous counter update.
+- Recorded limitations: Type39 has no crop-harvest handler in the inspected AgentServer Farm files; Type71 has no durable cumulative login-time writer identified; Type84's DailyMission state is for kind3 and not proven as Helper Type84; Type103 Farm EXP is not proven equivalent to Farm level; Type139/63/79 require room participant/event bridges; Type155 has no authoritative title ownership count; Type152/153 need exact stat/StatSystem formula; Type65 still lacks independent boss-clear evidence.
+- Created `reports/R188607/R188607_Helper_Condition_Domain_Source_Candidate_Matrix.md` and updated Context.
+- No production code, opcode, SQL, migration, config, DB, build, runtime, packet capture, or Live Client changes/tests.
+- Next: disassemble Type153 stat retrieval and Type155 title count; inspect RoomServer farm/game event producers for Types2/16/17/34/39/60/63/71/79/84/103/139; then design the domain event bridge and claim-time evaluator.
