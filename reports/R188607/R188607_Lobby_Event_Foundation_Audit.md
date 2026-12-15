@@ -781,3 +781,13 @@ Disassembly of the additional call site at VA `0x140cf4d60` identifies a third G
 - No production source, opcode map, SQL, migration, config, or DB changes. No build, runtime, or Live Client test.
 
 Next: classify the third caller's owning UI/resource, then continue raw1330/raw1743 receive dispatch and raw615/raw312 tracing.
+
+
+## 2026-12-16 — Third raw1000 GetBtn caller RTTI classification
+
+- Classified the previously-unresolved third caller at VA `0x140cf4c50` by its x64 MSVC RTTI/vftable data. The vftable's Complete Object Locator at VA `0x14264a588` points to type descriptor `.?AVCNSPRewardDlg@COMBINATION_SHOP@@` (type descriptor VA `0x142955db8`). The same nearby vftable region includes `CTRSystemDlg@COMBINATION_SHOP` RTTI entries.
+- Therefore the raw1000 GetBtn branch at `0x140cf4d24–0x140cf4d60` belongs to the `COMBINATION_SHOP::CNSPRewardDlg` UI class, rather than being an unclassified generic EventChannel page. This is a class-level RTTI classification; it does not prove the business meaning of the serialized Int32 or UInt8.
+- Reconfirmed branch behavior: exact control-name match `GetBtn`; Int32 `[R14+0x18]`; UInt8 constant `1`; call shared raw1000 builder `0x14075a4a0`. Builder layout remains Int32, UInt8(3), variable UInt8, UInt8(0).
+- Related binary resources/strings include `script/shop/CombinationShop/EssenCombinationShopConsumeList.txt`, `EssenCombinationShopItemInfo.txt`, `EssenCombinationShopDefaultItem.txt`, `EssenCombinationShopNameInfo.txt`, `EssenCombinationShopEvent.txt`, and `EssenCombinationShopSchedule.txt`. Their presence does not yet map the third caller's `[R14+0x18]` to a specific table field.
+- No raw ACK1330/1743 receive parser or raw615/312 Collection Helper path was established in this pass. No production source, opcode map, SQL, migration, configuration, or DB changes; no build, runtime, or Live Client test.
+- Next: trace `CNSPRewardDlg` constructor/resource binding and its model field at `+0x18`; then continue receive-dispatch/parser work for raw1330/raw1743 and raw615/raw312.
