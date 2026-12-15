@@ -857,3 +857,14 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Detailed report updated: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md.
 - No Server source, mapping, SQL, or config changed; no build/runtime/live Client test.
 - Next: trace CTREmblemManager state mutation methods and their event producers, then compare to Server-owned Emblem/mission state. Continue raw312 map semantics and grant-boundary proof before Reward Step implementation.
+
+
+## 2026-12-15 — Emblem ACK parser and Server stub crosswalk
+
+- Verified R188607 mapping rows: raw939 -> logical254 EMBLEM_USER_INFO_LIST_ACK; raw1056 -> logical567 EMBLEM_EVENT_LIST_ACK; raw48 -> logical110 USER_INFO_LIST_REQ; raw146 -> logical1615 EVENT_LIST_REQ. No mapping approval changed.
+- Client raw939 receive case at 0x1406D0338 reads a 32-bit count and 16-byte records via 0x140761F60, inserts them into a container, then calls event-handler vtable slot +0x860.
+- Client raw1056 receive case at 0x1406D0280 reads a 32-bit count and 24-byte records via 0x140761DF0, appends them, then calls event-handler vtable slot +0x858. Record fields remain unnamed.
+- Server ClientConnection routes these logical requests to UnknownHandle.Handle_FF6802 / Handle_FF6602. UnknownPacket13 returns count=1 plus one constant 16-byte record; UnknownPacket12 returns count=0. The row stride matches the Client parser but its field semantics are unknown.
+- Server has an Emblem Acquire handler (logical995/raw1366) that calls usp_emblem_AcquireEmblem; no dynamic Emblem User Info or Event List handler is present in the inspected dispatch route. This is a concrete Server-side data-path gap for Client condition types 152/155, not proof of the precise Helper mission semantics.
+- No source, opcode approval, SQL, or config changed; no build/runtime/live Client test.
+- Next: trace callback slots +0x860/+0x858 into CTREmblemManager mutation methods; establish whether any Server account load or notification path populates equivalent Emblem state; keep Reward Step implementation blocked until progress and atomic grant boundaries are proven.
