@@ -1057,3 +1057,22 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - New report: `reports/R188607/R188607_Helper_Type154_Key1_State_Payload_Trace.md`.
 - No production source/opcode/SQL/config changes; no build, runtime, DB, packet capture, or live Client test.
 - Next: trace the indirect callback registration for `0x1415ED490` back to the receive parser/raw opcode, then identify the matching Server serializer and authoritative data source.
+
+
+## 2026-12-15 — Direct Helper Shop raw1127 / UserPoint 2904 path completed
+
+- Recovered the SHA-verified EXE from Library and traced the Client request builder:
+  - RTTI identifies `CGameUserPointManagement@USER`, vtable `0x141F5A310`.
+  - `0x141678750` writes raw opcode `0x0467` (1127) and one DWORD rewardGroup.
+  - Internal manager request/cache path `0x141678570` calls that builder when the point record needs refresh.
+  - Helper Shop callsites `0x1400FA0F9`, `0x1400FC5F6`, and `0x1400FF88C` pass `0x0B58` (2904) through the UserPoint manager.
+- Server cross-validation:
+  - `R188607OpcodeTable.cs`: raw1127 -> logical1924; raw364 -> logical1010.
+  - `ClientConnection.cs:1292` dispatches logical1924 to `LobbyHandle.Handle_GetUserPoint`.
+  - Handler reads one Int32 rewardGroup and calls `usp_requestUserPoint(userNum,rewardGroup)`; C# reads `pointAccumulated` and `pointCurrent`.
+  - `GetUserPoint.cs` serializes type, accumulated/total, current as three DWORDs (raw364 ACK).
+- Conclusion: existing Server UserPoint balance-query handler already supports group 2904 structurally; do not create a duplicate request path. This is read-only and does not establish Reward Step grant/write or claim idempotency.
+- Reports updated: `R188607_HelperPoint_2904_UserPoint_Path.md` and `R188607_UserPoint_2904_PlayerReward_Procedure_Candidate_Audit.md`.
+- Remaining uncertainty: Client ACK receive parser assignment of total/current to its internal record offsets; this does not block proving request group 2904. Reward Step class-2904 grant/write remains unproven.
+- No production source/opcode/SQL/config changes; no build, runtime, DB, packet capture, or live Client test.
+- Next: trace the indirect callback/raw receive source for Type154's 24-byte state payload; separately inspect any available SQL definitions for player-facing reward procedures only if they exist in source.
