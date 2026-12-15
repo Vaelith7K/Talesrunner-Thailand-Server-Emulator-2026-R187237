@@ -1047,3 +1047,12 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - MySqlCommandHelper does not expose transaction injection or explicit transaction lifecycle methods; direct-connection callers and stored-procedure internals remain possible.
 - See Section 13 of `reports/R188607/R188607_Legacy_Mission_Reward_And_UserPoint_Procedure_Reference_Analysis.md` for exact scoped findings and caveats.
 - No production code, opcode, SQL, or config changed; no DB/build/runtime/live-client verification.
+
+
+## RoomServer reward-path candidates — 2026-12-15
+
+- Identified `RoomServer/RoomServer.Packet/GameModeHandle.cs::UpdateUserPoint` as a parameterized `usp_updateUserPoint(userNum,rewardGroup,deltaPoint,isTodayMaxPoint,resultpoint)` caller. Only observed callsite in that fetched file uses rewardGroup 2400 for MiniGame Star Point; group 2904 support and target table are unproven.
+- Identified `RoomServer/RoomServer.Packet/GameRoomEvent.cs::GetGameReward/GetBonusStageGameReward` calling opaque `usp_gameReward_GiveReward` with group/subgroup/type/id/amount lists. This is a game-result reward candidate; SQL internals and class2904 support are unknown.
+- Competition PointGathering reads the separate `UserPointGathering` table; Competition point reward/add-point and Dungeon Raid points are separate domains. Park Capsule V2 inner action 10 currently sends ACK only without a grant.
+- See Section 14 of the reward analysis report. No production source/opcode/SQL/config changes; no DB/build/runtime/live-client verification.
+- Next: establish the actual deployed SQL definitions and schema for `usp_updateUserPoint`, `usp_gameReward_GiveReward`, and the group-2904 read path before selecting a Helper reward writer. Preserve the separate Helper claim ledger requirement.
