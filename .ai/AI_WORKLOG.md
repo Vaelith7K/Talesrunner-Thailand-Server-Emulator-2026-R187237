@@ -981,3 +981,31 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - The next raw312 ACK must repopulate the cursor from Server-persisted state. Failure callback 0x1415EC170 also clears refresh state without advancing the cursor.
 - Current zero-count ACK means effective next StepIndex returns to1 after each refresh; no client-side increment can replace server persistence.
 - Report updated: reports/R188607/R188607_CollectionHelperMission_UserList_Request_ACK_ServerGap.md.
+
+
+## 2026-12-15 — Helper resource reconciliation and Reward Step grant trust boundary
+
+### Resource revalidation
+- Re-read the actual resource files in `Vaelith7K/TalesRunner-R188607-Server-Research`:
+  - `script/mission/levelmission/essencollectionhelpermissioninfo.txt` (blob `5f115adf89abef74c815b5898b1a74f920f99857`)
+  - `script/mission/levelmission/essenmissionstepinfo.txt` (blob `fabc22506918cc9015439e2a7cd5a8342c28642d`)
+  - `script/mission/essenmissionconditiongroup.txt` (blob `153ac214aa96134edf33c6b3d32bf4758f303804`)
+  - `script/mission/essenmissionconditiongrouplist.txt` (blob `63760bde61c1836a1bbe0880357c5fddbc4286bb`)
+  - `script/mission/essenmissionrewardinfo.txt` (blob `254e3c29f064cb6b3764d1a50cf101227a540690`)
+- Correct parser removes UTF-8 BOM headers on CategoryInfo/StepInfo and decodes UTF-16LE resources. Correct counts: 103 Helper MissionIDs, 103 unique GroupNums, 263 conditions, 320 StepInfo pairs, and 640 MissionRewardInfo rows. An intermediate 104 missions / 321 steps count included the BOM-prefixed header rows and is withdrawn.
+- Exactly one Helper condition has fdType154: MissionID 23693, GroupNum13284, ConditionNum62129, operator2, goalPoint2100000000, accumulative=true. This narrows the Helper resource crosswalk but does not prove the evaluator's map lookup key. The ConditionGroup parser report establishes record +0x10 as fdGoalPoint; do not equate the 2.1b sentinel with the type154 map key (whose initialized keys are 0,1,2,3,5–15).
+- Mission23693 has ten StepInfo thresholds: 100, 200, 500, 1000, 2000, 3500, 5000, 7000, 10000, 15000. This confirms StepInfo threshold remains separate from the ConditionGroup sentinel and per-MissionID cursor.
+
+### Server source validation
+- `AgentServer/AgentServer.Packet/Mission.cs`:
+  - `Handle_UpdateMission` reads client-supplied kind/MissionID/ConditionNum/achievedPoint pairs, validates count, duplicate ConditionNums, and membership in the mission's ConditionGroup, then calls `MissionHolder.UpdateByCondition`.
+  - `Handle_CompleteMission` additionally calls `MissionHolder.ConditionDBCheck` and `mission_CompleteMission`; it is a legacy whole-mission completion flow, not proof of step-level Helper claim validation.
+  - `Handle_MissionGiveReward` locks `missionLock`, calls `mission_GiveRewardEx` with challengeState5, and updates in-memory challengeState to5 after a nonempty result.
+  - `mission_GiveRewardEx` calls `usp_mission_GiveRewardEx` with userNum, missionKind, missionNum, lucky, challengeState, and strengthenItemNum=-1; it reads MissionNum rows and rewardType/rewardID/amount rows. The stored-procedure body is not available.
+- `MissionHolder.UpdateByCondition` kind15 branch checks the loaded mission kind and condition membership, then persists the supplied achievedPoint values through `usp_mission_ConditionUpdateAchievedPoints`. It does not recompute them from authoritative event state. Therefore generic kind15 updates are not sufficient proof for Reward Step eligibility.
+- `MissionGiveReward_ACK` writes 5 Int32 values per reward row (type,id,count,int.MaxValue,0), matching the observed 20-byte stride and first three fields of the new Client reward consumer. Its outer packet header/body is the legacy whole-mission ACK and must not be reused as the new Reward Step packet.
+- Class2904's existing `usp_requestUserPoint` integration is read-only. No verified Server write path for class2904 points or class100 Helper item grants has been established.
+
+### Decision
+- Keep Reward Step unimplemented. Required evidence still missing: type154 lookup-key crosswalk, authoritative event validation for Helper condition types, a Server-owned per-MissionID step cursor, and an atomic/replay-safe claim + class100/class2904 grant boundary.
+- No production source, opcode enum/mapping, SQL, or config changed. No Release build, runtime, or live Client test performed.
