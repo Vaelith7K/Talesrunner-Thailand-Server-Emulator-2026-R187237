@@ -1378,3 +1378,16 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Detailed report created: `reports/R188607/R188607_Legacy_Mission_Reward_And_UserPoint_Procedure_Reference_Analysis.md`.
 - Updated `.ai/AI_PROJECT_CONTEXT.md` and this Worklog. No production C#, opcode approval, SQL, or runtime config changed. No DB execution, Release build, runtime test, packet-capture test, or live Client test.
 - Next exact work: trace/obtain the actual `usp_giveRewardByRewardType` contract if available; continue authoritative Helper condition-source validation; design a Server-owned per-MissionID step cursor and one atomic replay-safe transaction for class100 + class2904. Keep raw1651/836/1851 unmapped until logical enum collisions, ACK serialization, and reward persistence are resolved.
+
+
+## 2026-12-15 — Reward grant callsite audit extended
+
+- Verified remote branch still exists. HEAD at start of this follow-up: `dbc66cfac1532ff60b0541df89e846c3e71e2e4d`.
+- Inspected current branch `AgentServer/AgentServer.Packet/Mission.cs`, `LobbyHandle.cs`, `MissionHolder.cs`, `ItemHandle.cs`, and `GMTool_GiveUserPoint.cs`.
+- Legacy Mission C# wrapper calls `usp_mission_GiveRewardEx`, consumes two result sets, maps only rewardType/rewardID/amount into ExchangeItemInfo and discards playTime. Exceptions are logged and swallowed into empty lists; legacy handler returns without ACK when either list is empty.
+- Found `LobbyHandle.ClaimCollectionMonthReward` uses `usp_giveItemByDescNum(usernum,itemDescNum,pcheck,pGiveCount,ret)` for a different monthly Item Collection reward. SQL body unavailable. This does not prove it is the item primitive used by `usp_giveRewardByRewardType` or that it accepts Helper class100 rewards.
+- The monthly reward code wraps item grant and marker UPDATE in a MySQL transaction, but reads eligibility before transaction and marker UPDATE has no compare-and-set predicate (`fdIsRewardItem=0`) nor affected-row check. Concurrent double-claim prevention is therefore not established; do not copy this as a replay-safe template.
+- `Mission.cs` has separate `usp_quest_Reward` wrapper (quest-only contract; SQL body unavailable). `LobbyHandle.requestUserPoint` uses `usp_requestUserPoint` and reads accumulated/current point values only. The only `usp_GM_giveUserPoint` C# callsite remains the GM dialog.
+- Extended `reports/R188607/R188607_Legacy_Mission_Reward_And_UserPoint_Procedure_Reference_Analysis.md` with exact callsite findings and revised candidate evidence table. Updated Project Context.
+- No production C#, opcode, SQL, or config changes. Static Server source validation only; no DB, build, runtime, or Live Client verification.
+- Next: trace reward-type-specific persistence entry points without conflating distinct procedures. Need actual deployed SQL definitions/schema export to prove class100 and class2904 grant contracts; then design an atomic claim-key/compare-and-set transaction for per-step replay protection.
