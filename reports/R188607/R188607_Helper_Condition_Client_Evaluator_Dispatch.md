@@ -81,3 +81,16 @@ The type-152 case target is `0x14172DD3D` through `0x14172DD56`. It first obtain
 ### Validation boundary
 
 These cases show the Client computes progress from several distinct state stores and nested condition resources. They do not identify authoritative Server-side event producers. In particular, no type should be enabled in Server `ConditionDBCheck` merely because the Client has an evaluator. Keep client-supplied achieved-point updates untrusted for Reward Step authorization.
+
+
+## 2026-12-15 follow-up — RTTI identifies the type-152/type-155 data owner
+
+- Rechecked the SHA-verified Client binary and followed the singleton accessor used by condition types 152 and 155: `0x141043A30` returns the TLS-backed object rooted at `0x142B2F4F0`.
+- The object's vftable at `0x141ECCFA8` has an MSVC Complete Object Locator whose TypeDescriptor resolves to `.?AVCTREmblemManager@@`. This positively identifies the owner as `CTREmblemManager`; it supersedes the prior generic label “Client manager singleton.”
+- Constructor `0x1410437E0` initializes several tree/list containers and calls resource loaders using these exact paths: `script/mission/tblEmblemInfo.txt`, `script/mission/tblEmblemPositionInfo.txt`, `script/mission/EssenEmblemMissionInfo.txt`, and `script/mission/CharTitleInfo.txt`.
+- Type 152's path uses `CTREmblemManager` plus `0x141047460` to validate a condition key against manager-owned tree data before returning the condition object's DWORD at +0x10.
+- Type 155 calls `CTREmblemManager` method `0x14104B110`, which iterates manager-associated tree data and appends matching record pointers to a vector; the caller then passes the result to a collection/count helper. This is an EmblemManager-backed collection query, but the exact Helper condition meaning is not proven.
+- The Client Emblem UI also calls `0x14104B110` while building an Emblem mission list. This corroborates the method's Emblem subsystem context, not the semantics of the Helper condition or the Server-side event that updates its state.
+- Type 153 remains on a separate manager path at `0x141105000` / `0x1411050D0`; its type/class identity and gameplay meaning are not yet established.
+- Decision: classify Helper types 152 and 155 as EmblemManager-backed Client evaluators. Do not label them as a specific emblem count/progress event or add Server validation until the corresponding Client state mutations and authoritative Server event source are traced.
+- No Server source, mapping, SQL, or config changed. No build/runtime/live Client test.
