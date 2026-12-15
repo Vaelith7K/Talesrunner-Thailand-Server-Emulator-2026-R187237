@@ -1094,3 +1094,11 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Kind15 UpdateMission validates count, duplicate condition IDs, and ConditionGroup membership, then persists Client-supplied achievedPoint. Type154 alone is recomputed from `usp_IndividualRecordGetGame.fdDistance / 100`; other Helper conditions remain Client-fed on this path.
 - Existing `ConditionDBCheck` covers only Helper types22/26/51. Their resource rows are documented in Section18 of the reward reference report. The SQL body is unavailable. Legacy CompleteMission calls this DB check, but the new Reward Step request/claim path does not yet exist and cannot inherit that guarantee by assumption.
 - No production changes. Next: map the remaining Helper types to their domain-owning Server event/state and define a safe internal event bridge; retain Type44 start-loading validation, Type65 boss-clear, Type152/155 Emblem, cursor persistence, and atomic item100+point2904 grant as blockers.
+
+
+## Correction: Helper Types152/153/155 semantics — 2026-12-15
+
+- Supersedes the earlier classification that grouped Types152/155 as Emblem-backed. Research-repo resource join proves Types152+153 are paired in 13 stat-threshold missions 23773–23785; Type152 operator0 GoalPoint values are attribute-key candidates (231,2,1,287,17,256,9,120,121,87,185,322,214), and Type153 is the operator2 accumulative stat-evaluation row. Exact Client dataflow/formula is still pending.
+- Type155 is Mission23769 "acquire configured number of titles". Its authoritative Server title ownership source is not yet established. StatSystem page `fdTitle` values are user-selected page labels, not acquired titles. The old Emblem classification is withdrawn for Types152/153; do not assume Type155 is Emblem without proof.
+- Server stat foundation: Account.getAttr reads charAbilityAttr; Account.encodeUserCharAttr adds active StatSystem bonuses loaded from userstatsysteminfo/userstatsystemdetailinfo/essenstatsystemnodeinfo via CUserItemAttrManager. Since getAttr alone excludes the separately added StatSystem bonus path, Type153 must match Client inclusion/rounding rules. Missions23781–23784 explicitly exclude StatSystem bonuses.
+- Detailed correction and 13-row mapping: Section19 in `R188607_Legacy_Mission_Reward_And_UserPoint_Procedure_Reference_Analysis.md`.
