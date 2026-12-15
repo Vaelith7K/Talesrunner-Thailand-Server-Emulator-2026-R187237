@@ -138,3 +138,15 @@ Still unresolved:
 Do not trust the generic kind15 client-supplied achievedPoint path as a Reward Step authorization source. The next implementation design should read the existing Server-owned Individual Game Record distance (using only the already observed procedure/result contract), convert it to the proven Client metric /100, and compare it against the Helper StepInfo threshold under a Server-owned claim transaction. Do not modify SQL or guess stored-procedure internals.
 
 Verification: static Client EXE disassembly with SHA-256 verified; Client CSV descriptor cross-check; Server C# source and R188607 room TX translator validation. No build, runtime, DB, packet capture, or live Client test. No production source/opcode/SQL/config changed.
+
+
+## Additional normal-room result callsite verified
+
+A second, broader sender callsite was found in `RoomServer/RoomServer.Packet/GameRoomEvent.cs::Execute_GameEnd`:
+
+- After computing player ranks and constructing/sending the game result, it iterates the result participants and sends `GameRoom_UpdateIndividualGameRecord` for each player.
+- It then sends the corresponding `GameRoom_RewardResult`.
+- This establishes the Individual Game Record update as part of the normal RoomServer game-end result path, not only the separate `GameModeHandle.GameMode_MiniGame_RoundThread` path.
+- `NormalRoom` owns the authoritative room-side `PlayingMapNum`, `GameMode`, `RoomKindID`, and `RuleType` fields. The raw1989 Individual Record notification remains the six-DWORD record payload described above.
+
+This additional callsite strengthens the Server source crosswalk. It does not reveal the SQL body of `usp_IndividualRecordUpdateGame` or the aggregation formula for distance.
