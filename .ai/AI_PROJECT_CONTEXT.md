@@ -1329,3 +1329,13 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - This closes the identity of the Int32 value for this construction path; it does not establish the business meaning of value 7, nor prove all possible instances/creation paths use the same value. Do not rename it as reward ID/type without further resource evidence.
 - This remains a Combination Shop UI caller using the manifest's NEW_SEASON_PASS_REWARD_REQ raw opcode 1000. It does not justify remapping the packet to the separate eServer_COMBINATION_SHOP_* opcode family.
 - Raw ACK1330/1743 receive parsers and the Collection Helper raw615/raw312 paths remain unresolved. No production source, opcode map, SQL, migration, runtime config, or DB changed; no Release build, runtime, or Live Client test was performed.
+
+
+## 2026-12-16 — Collection Helper downstream callback identified (not the wire parser)
+
+- In the SHA-verified R188607 Client binary, VA 0x1400F3600 is the concrete CTRCollectionHelperMissionManager::onRecvUserCollectionHelperMissionListOK implementation, identified by its referenced method-name string at VA 0x141CD1B40.
+- Adapter/thunk VA 0x1415ECB20 calls manager accessor VA 0x1400F2E00, then forwards its RDX data pointer to VA 0x1400F3600. This establishes a downstream success-update path into the Collection Helper manager.
+- The manager callback copies/updates manager-owned data through VA 0x1400E8BC0 and then raises a UI/event update using a separately constructed callback payload. It is post-parse application handling, not evidence of the raw 312 ACK byte parser or the raw 615 request builder.
+- Failure-side logging string CTRNetEventHandler::onRecvUserCollectionHelperMissionListFailed is referenced by a separate adapter path at VA 0x1415ECB40; this is not enough to identify the failed-ACK wire parser or prove the raw opcode route.
+- Keep Collection Helper raw 615 request and raw 312 ACK parser unresolved. Do not equate the ordinary Collection Mission route with Helper. Next step is to trace the callback adapter registration/table back to the network receive dispatcher and independently locate raw 615 send construction.
+- No production Server source, opcode map, SQL, migration, config, or DB changed; no build/runtime/Live Client test.
