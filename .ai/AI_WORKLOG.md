@@ -799,3 +799,16 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - This ties wrappers to the CTRNetEventHandler vftable but does not reveal raw opcode-to-slot selection or receive parser. Do not treat slot numbers as opcodes.
 - Report extended: `reports/R188607/R188607_RewardStep_Request_Send_And_Callback_Argument_Revalidation.md`.
 - Next: locate generic receive dispatcher/registration path that maps raw836/raw1851/raw312 to these callback slots; then prove parser fields. No Server source/approval/SQL/config change; no build/runtime/live Client test.
+
+
+## 2026-12-15 — Raw Reward Step and Collection Helper ACK parsers traced
+
+- Located generic Client receive dispatcher at VA `0x1406C7380`; it reads a 16-bit opcode, checks the opcode-derived jump-table index, and dispatches through table base `0x1406E5B88`.
+- raw836 success (case `0x1406CF461`, vftable slot241 / `+0x788`): exact read order is 8-byte header, 4-byte count, then count records of exactly 20 bytes each. The parser appends each full 20-byte record to the vector passed to `0x1415EC0D0`. The callback consumer still only assigns meaning to the first three DWORDs; trailing eight bytes remain semantically unknown. Header DWORD meanings remain unassigned.
+- raw1851 failure (case `0x1406CF53B`, slot242 / `+0x790`): exact framing is 8-byte header followed by a 2-byte signed status. Parser uses `movsx` to normalize the signed 16-bit status into a 32-bit callback value passed separately from the header to `0x1415EC170`. Do not confuse it with a header DWORD.
+- raw312 Helper user-list success (case `0x1406D01A5`, slot262 / `+0x830`): exact framing is 4-byte count followed by count pairs of 32-bit values. First DWORD is inserted as ordered-map key; second DWORD is written as mapped value. Completed map goes to `0x1415ECB20` and then the Helper manager.
+- raw2051 Helper user-list failure (case `0x1406D026F`, slot263 / `+0x838`): case reads no body fields before invoking failure callback. CSV descriptor is empty.
+- Stream reader wrappers were traced to common primitive `0x1402DF230`; wrappers request exact widths 8, 4, 2, and 20 bytes as documented in the new report.
+- Detailed report: `reports/R188607/R188607_RewardStep_And_Helper_Raw_ACK_Parser_Contracts.md`.
+- No Server source, opcode approvals, SQL, or runtime config changed. No build/runtime/packet-capture/live Client test.
+- Next: trace authoritative Helper condition event producers; establish safe atomic item-100 + point-2904 claim persistence; then implement only after those boundaries are proven.
