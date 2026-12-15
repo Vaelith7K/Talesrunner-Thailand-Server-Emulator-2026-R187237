@@ -1562,3 +1562,12 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Type155 enumerates EmblemInfo nodes, applies the same linked item/state predicate, and returns the qualifying count. This fits the resource “acquire titles” description but the exact item predicate semantics and authoritative Server-side ownership source remain unknown.
 - Corrected the continuity report to preserve this gate and prevent implementing Type152/153 or Type155 as bare stat/metadata checks. Current Server has only the opaque AcquireEmblem procedure caller and no verified user title count/list loader.
 - No production C#, opcode, SQL, migration, or config change. No DB, build, runtime, or Live Client test. Next: identify the linked item/state predicate's exact inventory ownership contract and the matching Server persistence/query; then design combined Helper progress evaluation and atomic dual reward claim.
+
+
+## 2026-12-15 — Corrected Type152/153/155 jump-table targets
+
+- Reconstructed the Client's two-stage condition dispatch table after noticing the previous Type152 address was a shared block/fall-through, not the actual table target. Verified targets: Type152 -> `0x14172DD56`, Type153 -> `0x141731FED`, Type155 -> `0x1417321CA`.
+- Type152 returns only condition record +0x10 GoalPoint. It is not Emblem-gated. Type153 consumes the nested Type152 GoalPoint as the stat selector. This corrects and supersedes the immediately preceding Worklog entry that added an Emblem gate to Types152/153.
+- Type155 is the EmblemInfo enumeration case: calls CTREmblemManager, walks EmblemInfo records, follows record-relative +0x3C into secondary tree `0x14298A300`, invokes recursive generic predicate `0x140CB7B10`, and returns the count of passing records. Predicate semantics and secondary-tree ownership are still unresolved; do not claim it is user inventory ownership yet.
+- Research repository resources `script/mission/tblembleminfo.txt` and `script/mission/essenemblemmissioninfo.txt` were inspected. Resource schema exposes fdItemNum/fdFarmItemNum and mission-to-emblem mapping, but exact +0x3C field mapping and Server-side user ownership query remain to be proven.
+- Updated the continuity report and corrected context to explicitly supersede the false Type152 Emblem-gate claim. No production C#, opcode, SQL, migration, or config changes; no DB, build, runtime, or Live Client tests.
