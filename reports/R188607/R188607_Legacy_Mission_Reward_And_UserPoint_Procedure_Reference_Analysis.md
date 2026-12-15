@@ -509,3 +509,44 @@ Current branch source: `RoomServer/RoomServer.Packet/LobbyHandle.cs`.
 - The RoomServer lobby's `usp_requestUserPoint` call is read-only. Dungeon Raid, Farm, and Tower Event balances/rewards are separate domains or opaque procedures.
 - No SQL definitions for these procedures were found in the repository tree; only five SQL/migration/evidence files are tracked, and none provides these procedure bodies.
 - No production source, opcode, SQL, or config changes. Static source inspection only; no DB execution, build, runtime, or Live Client verification.
+
+
+## 16. Additional AgentServer reward/point callsite sweep — 2026-12-15
+
+### 16.1 Scope
+
+A follow-up static source sweep inspected additional AgentServer packet handlers that were not individually discussed in the earlier reward-domain sections, including Alchemist, Assault/Dungeon Raid, Competition Event, Hot Time, Park Capsule V2, Tutorial Channel, Guild Plant, Guild Farm, Community, Gacha, Dyeing, Enchant, Item Trade, Private Puzzle, Single Challenge, and related handlers. The repository tree contains only five tracked `.sql` files, none of which defines the opaque UserPoint/reward procedures identified in Sections 14–15.
+
+This is a scoped source review, not a complete proof that no writer exists in every project or in deployed stored-procedure bodies.
+
+### 16.2 No new generic UserPoint group-2904 writer established
+
+- The additional handlers did not expose a new direct C# write to `UserInfoPoint` or a verified player-facing writer for rewardGroup 2904.
+- `GuildPlantHandle.guildPlant_changeMyPointItem` calls `usp_guildPlant_changeMyPointItem(userNum,guildNum,itemIndexNum)`; its adjacent rank-list method reads `fdPoint`. These are Guild Plant contribution/item-point semantics, not evidence of generic UserPoint group 2904.
+- `AssaultModeHandle.DungeonRaidAddPoint` remains the dedicated Dungeon Raid point domain already classified in prior sections.
+- `CompetitionEventHandle` reads `UserPointGathering` and uses event-specific procedures such as `usp_competitionEvent_pointReward`; the reward procedure reports duplicate/already-received and eligibility errors, but without its SQL body the exact claim key, grant side effects, and transaction boundary remain unknown.
+- `HotTimeHandle` uses `usp_hotTimeCheckMyInfo` and `usp_hotTimeEventApply`; the C# wrapper does not reveal the procedure's grant implementation or prove class-2904 support.
+- `ParkHandle` explicitly documents Capsule Machine V2 inner action 10 as ACK-only because the V2 reward tables are unavailable. It is not a grant candidate.
+
+### 16.3 Tutorial Channel fallback is not a reusable claim/grant pattern
+
+Current branch source: `AgentServer/AgentServer.Packet/TutorialChannel.cs`.
+
+- The primary path calls `usp_TutorialChannel_GiveReward(user,type,level)` and returns the reward rows read from that procedure.
+- If that call returns false, the fallback reads configured reward descriptors from `essentutorialchannel_rewardinfo` and `essenrewardgroupdetail`, inserts a marker with `INSERT IGNORE INTO UserTutorialChannelInfo(fdUserNum,fdType,fdLevel)`, and sends the reward descriptors in an ACK.
+- In the visible fallback path, there is no corresponding item/point grant call between reading the configured reward descriptors and sending the ACK. The procedure may have performed partial effects before failing, but its body is unavailable; therefore actual grant state is unknown.
+- This fallback must not be copied as an idempotent Reward Step design. A reward-description ACK and a claim marker do not prove that the reward was persisted. It is a separate legacy behavior worth a future safety review, but no production change is made in this pass.
+
+### 16.4 Candidate disposition and next gate
+
+- The two strongest generic candidates remain `usp_updateUserPoint` (only observed caller uses rewardGroup 2400) and `usp_gameReward_GiveReward` (opaque generic game-result reward dispatcher). Neither SQL body is tracked in the repository or verified for group 2904.
+- No additional source-only candidate closes the class100 + class2904 combined grant and per-step idempotency requirement.
+- The next viable path is to obtain deployed SQL definitions/schema for the candidate procedures and their underlying grant routines, or to design an explicitly approved Server-owned atomic claim/grant schema. If designing new SQL, first specify the required tables, unique claim key `(userNum,missionID,stepIndex)`, transaction ownership, class100 grant adapter, class2904 balance mutation, and post-commit point refresh contract. Do not apply migrations to a live database without authorization.
+- Keep raw1651/raw836/raw1851 unmapped and unhandled until the claim, grant, logical identity, and ACK contracts are established.
+
+### 16.5 Verification boundary
+
+- GitHub source fetch and static inspection only.
+- No deployed SQL definitions were available for the opaque procedures; no DB connection or execution was performed.
+- No production C#, opcode mapping, SQL migration, or configuration was changed.
+- No Release build, runtime, packet-capture, or Live Client verification was performed.
