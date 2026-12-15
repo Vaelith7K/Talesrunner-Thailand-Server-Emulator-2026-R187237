@@ -695,3 +695,10 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Therefore raw1651 is currently not routed to a Reward Step handler and collides with an existing logical ACK value when left untranslated. Do not add mapping until a distinct logical target, collision analysis, body validation, and activation approval are established.
 - Separate from user-list raw615 -> logical1747, which is candidate-mapped and currently gets a zero-count raw312 ACK.
 - Detailed report: reports/R188607/R188607_RewardStep_And_Helper_Raw_ACK_Parser_Contracts.md. No mapping/source/config changes; no build/runtime/live Client test.
+
+
+### Reward Step ACK TX mappings absent — 2026-12-15
+- No R188607OpcodeTable candidate entries for raw836 success ACK or raw1851 failure ACK; no dedicated logical enums in Opcodes.cs; `ApprovedTxEntries` is empty.
+- Client raw parser contracts are known, but Server TX mapping/serializer/handler are absent. SendAsync resolves through Profile.Tx and unknown logical values remain unchanged; a serializer alone with guessed opcode cannot produce the required raw packets.
+- Do not select logical targets or activate TX mappings without collision/evidence review.
+- Report: reports/R188607/R188607_RewardStep_And_Helper_Raw_ACK_Parser_Contracts.md.
