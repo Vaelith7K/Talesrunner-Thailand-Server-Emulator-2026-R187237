@@ -1768,3 +1768,11 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - No mapping yet connects the first caller's `[RBX+0xA8C]/[RBX+0xA44]` pair to the second model layout. No semantic names were invented.
 - Still open: identify the 48-byte record's backing resource/model; raw1330 and raw1743 network receive parsers; Collection Helper raw615/raw312 independently.
 - No production code, opcode, SQL, migration, config, or DB changes; no Release build, runtime, or Live Client test.
+
+
+## 2026-12-16 — Correction: raw1000 GetBtn UInt8 is direct, not helper-transformed
+
+- Rechecked the second caller's full control-flow branches after Section 21. In the exact six-character `GetBtn` branch, `UInt8 [R15+0x2C4]` is loaded directly into `R9B` at `0x14021cd2d`; `Int32 [R15+0x2BC]` is loaded directly into `EDX` at `0x14021cd35`; the raw1000 builder is called at `0x14021cd3f`.
+- Withdraw the Section 21 wording that said the UInt8 passed through a helper before serialization. No helper is executed in this GetBtn branch.
+- Helper calls to `0x140216a20` belong to separate ten-character/nine-character control-name branches earlier in the same handler (`0x14021ca44` / `0x14021cb26`), not the GetBtn reward-claim branch.
+- The Int32 still matches the leading DWORD of 48-byte records in the separate model routine `0x14021dc40`. Semantic names/ranges for both variable fields remain unknown. No production changes/build/live test.
