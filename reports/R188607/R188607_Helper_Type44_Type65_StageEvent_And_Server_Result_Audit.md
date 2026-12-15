@@ -133,3 +133,34 @@ No production source, opcode mapping/approval, SQL, or configuration changed. Ve
 1. Trace the Client Type65 producer functions `0x141474D74` and `0x1414765BE` far enough to identify their actual success/difficulty predicates and whether they correspond to a Server-observable room transition.
 2. Establish whether any Type65 map-list code joins to a Server `MapNum` and `GameMode` pair using deployed MapInfo/resource evidence; do not assume the `80-02`-style code is the numeric Server map ID.
 3. Keep Type65 progress unimplemented until the Server can independently verify boss clear and Normal difficulty.
+
+
+## 2026-12-15 addendum — Type65 producers narrowed to BossCtrl state checks
+
+The exact Library executable `trgame_unpacked(1).exe` was materialized for this pass and its SHA-256 rechecked as `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4` (matches the established R188607 binary identity).
+
+### Producer `0x1414763E0`
+
+- This helper writes event DWORDs `65` and `1` and dispatches them through the shared Mission event manager at `0x1417224E0`.
+- A verified caller at `0x1404E0E6A` is in a path containing the Client string `BossCtrl`; the same caller path references `boss_gauge_only_` at `0x141D09DB0` and passes values sourced from a BossCtrl-associated object/record into the helper.
+- Within `0x1414763E0`, the helper validates a keyed record, queries the `boss_gauge_only_` property through `0x141460740`, invokes object methods at vtable offsets `+0x20` and `+0x30`, requires the latter to return `6`, and checks an additional DWORD condition (`[rsp+0x90] <= 0`) before emitting event (65,1).
+- The caller also passes a state value from object offset `+0x254`; the helper compares a returned value against that argument. These are observed dataflow/branch conditions only. The exact field names, method meanings, difficulty encoding, and complete success predicate remain unassigned.
+
+### Producer `0x141474B40`
+
+- This is a second distinct Type65 producer and also emits (65,1) through `0x1417224E0`.
+- Its path checks a Client-side object list for an eligible node whose DWORD at `+0x30` is `0xA0`, obtains two values through virtual methods, resolves a keyed ConditionGroup record, and reaches the event emission only on a branch where the caller-supplied difference in EDX is non-positive and the record validation path passes.
+- Several callsites exist (including `0x140999DE9`, `0x1409A8D4C`, `0x140A875A3`, `0x140B4F2B6`, and `0x140B59DDE`). The caller-specific field semantics are not yet established.
+
+### Updated conclusion
+
+Type65 is now narrowed from a generic game-end notification to a Client-side event produced by BossCtrl/state-evaluation paths with additional ConditionGroup and boss-gauge checks. It is not yet proven which Server state transition corresponds to those Client checks, and the numeric map/difficulty join is still open. Do not equate the Client BossCtrl object with Server `NormalRoom.CorunBossHP` or `ObjectBoss`; the earlier Corun trust-boundary finding shows those Server values are client-fed, and no identity/dataflow bridge between the two implementations has been proven.
+
+No production source, opcode mapping/approval, SQL, or configuration changed. Evidence class: Static Analysis of the SHA-verified R188607 Client EXE plus Server source validation. No build, runtime, DB, packet-capture, or live Client test.
+
+### Next
+
+1. Trace the BossCtrl-associated object fields and the methods called at vtable offsets `+0x20`, `+0x30`, and the property query `0x141460740`; resolve what the return value 6 and non-positive DWORD mean without guessing labels.
+2. Trace the full producer-A caller contexts to distinguish boss/object defeat from generic score/delta updates.
+3. Join Type65 mission's basic map codes to actual numeric Client map IDs and deployed Server MapInfo/RoomKind data; keep the difficulty condition separate from map identity.
+4. Only implement a Server progress update when an independently verifiable Server room/boss transition matching these Client predicates is identified.
