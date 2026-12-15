@@ -838,3 +838,12 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Static caller scan observed immediate event types 1–8. One dynamic caller at `0x140F55B13` supplies `[rbp+0x80]`, whose runtime value is unproven. Another dynamic wrapper route has only callers passing 3/4.
 - No Type44-specific caller passing 44 is currently proven. The previous claim linking the optional payload to Type44/Server PlayingMapNum is withdrawn pending caller identification. See the Type44/65 report correction.
 - Immediate next: resolve the dynamic field at `0x140F55B13` and prove an actual Type44 caller before continuing payload/map mapping.
+
+
+## Type44 exact emitter correction — 2026-12-15 (supersedes prior withdrawal)
+
+- Type44 is definitively emitted internally by multi-event routine `0x141655E80` at `0x141656D5A–0x141656D75`. The prior statement that no Type44 caller was proven is withdrawn.
+- Client GameMode `[state+0x248]` must be 3 or 4. R13 is an optional-like object; helper `0x140175D00` unwraps its Int32 (returns 0 when absent). Optional value 5000 and unwrapped value 40000 skip the event block.
+- EDX=44 and R8D=the optional Int32 are passed to `0x1417237B0`, which builds [DWORD 44, DWORD value] and dispatches via `0x1417224E0`.
+- The value's semantic identity is still unknown; it is not yet proven to be MapNum/StageID/PlayingMapNum. Next: trace all R13 construction/callers into `0x141655E80`, then correlate the optional value to Client map IDs and Server MapInfo/RoomKind.
+- Detailed audit is in `R188607_Helper_Type44_Type65_StageEvent_And_Server_Result_Audit.md`.
