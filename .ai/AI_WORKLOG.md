@@ -1298,3 +1298,13 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - `RoomKindInfo.GameMode` is copied directly into NormalRoom.GameMode; Server mode3 has explicit Relay setup; mode4 falls through default 8-player setup. Exact Client GameMode3/4 ↔ Server RoomKind/GameMode join remains unproven.
 - Therefore room.MapNum and PlayingMapNum are not fully server-authoritative today. Type44 progress should require MapInfo existence + MapRoomKinds membership and a stronger check against room-selected map/known server override. Do not broadly alter map selection until RoomMapNum/PlayMapNum difference is fully understood.
 - Added trust-boundary section to Type44/65 report. Static source only; no DB rows or runtime map selection test.
+
+
+## 2026-12-15 — Class2904 Reward Step amount and ACK refresh path resolved
+
+- Parsed `essenmissionrewardinfo.txt` for missions 23699–23758: 180 class2904 rows, RewardID=0. Type44 23699–23749 amounts 2/2/3 by steps1/2/3; Type65 23750–23756 amounts 2/2/3; Type65 23757–23758 amounts 7/7/15.
+- Disassembled Client `0x141666400`: class2904 branch passes only class ID 2904 to `0x141667670`; it does not forward RewardID or amount. `0x141667670` performs UserPoint cache tree lookup/insert, not a balance increment. Separate raw1127 query requests group 2904 from Server.
+- Thus Server must persist class2904 points during Reward Step claim before the Client refreshes balance. Do not apply ACK amount locally or interpret it as current balance.
+- Server has explicit point-write-shaped GM tool `usp_GM_giveUserPoint(nickname,rewardGroup,point)`, but it is GM-only, procedure body absent, and Server repo has no SQL files. Do not reuse as player claim. `usp_requestUserPoint` remains read-only.
+- Updated three reward/point reports. No production source/opcode/SQL/config change; static Client EXE + resource + Server source only.
+- Next: trace the Client Reward Step success ACK's class2904 branch and the Server claim persistence contract; investigate whether any player-facing stored procedure has a verified point grant side effect. Do not infer from opaque procedure names.
