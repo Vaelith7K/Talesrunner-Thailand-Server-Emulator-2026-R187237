@@ -621,3 +621,11 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - CTRNetEventHandler slot +0x858 points to 0x1415ECBF0, which forwards raw1056's parsed 24-byte record vector to CTREmblemManager method 0x141049100; that method inserts records into manager object tree +0x30. Slot +0x860 points to default ret stub 0x140029BC0, so raw939's parsed 16-byte User Info vector is not forwarded to CTREmblemManager by this callback.
 - Types152 and155 query the CTREmblemManager tree at object +0x10 (validator 0x141047460 / method 0x14104B110), not the +0x30 tree updated by raw1056. Do not equate Event List ACK records with the type152/155 data source absent proof of cross-map linkage.
 - Current Server Event List reply is empty; User Info reply is a fixed row whose parsed callback is no-op. Exact Helper condition meaning and the mutation path for manager +0x10 remain unknown.
+
+
+### CTREmblemManager +0x10 metadata tree provenance — 2026-12-15
+- CTREmblemManager constructor 0x1410437E0 invokes loader 0x141043D80 with script/mission/tblEmblemInfo.txt. The loader clears and repopulates manager object tree +0x10 from this local resource.
+- Type152 validator 0x141047460 and type155 enumerator 0x14104B110 both query manager +0x10. These are EmblemInfo-metadata-backed evaluators that additionally consult separate runtime state; they are not proven to consume raw1056 Event List ACK records, which update manager +0x30.
+- Type152 additionally consults TLS singleton 0x140031CD0; type155 filters entries using global runtime-state object 0x14298A300 / predicate 0x140CB7B10. Identity/update semantics remain unknown.
+- Do not label types152/155 as a specific Emblem count or event. Server-side authoritative state is still unproven; only Emblem Acquire -> usp_emblem_AcquireEmblem is confirmed as an existing mutation endpoint.
+- Report: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md.
