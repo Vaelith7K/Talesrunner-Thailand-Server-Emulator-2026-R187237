@@ -110,3 +110,26 @@ Implementation implications:
 5. Only then add Type44/65 server-owned progress updates and persist them through an existing verified mission progress write path.
 
 Verification: static Client EXE disassembly, resource cross-reference in the research repo, and Server C# source inspection. No build, runtime, database, packet capture, or live Client test. No Type44/65 production source, opcode, SQL, or config change.
+
+
+## 2026-12-15 addendum — Corun boss-energy state is client-fed, not an independent clear proof
+
+A focused RoomServer dispatch/source cross-check was performed against the active R188607 branch:
+
+- `RoomServer/RoomServer/AgentServer.cs` dispatches `eRoom_CORUN_MODE_SET_BOSS_ENERGY_REQ`, `eRoom_CORUN_MODE_DECREASE_BOSS_ENERGY_REQ`, and the object-boss set/decrease/increase requests to `GameModeHandle` methods. The R188607 inner translator contains corresponding entries, including raw 1236 -> logical 1928 (Set Boss Energy), raw 240 -> logical 1908 (Decrease Boss Energy), raw 906 -> logical 1502 (Set Object Boss Energy), raw 196 -> logical 2065 (Decrease Object Boss Energy), and raw 63 -> logical 1634 (Increase Object Boss Energy).
+- `CorunMode_SetBossEnergy` reads two Int32s from the Client packet and assigns `room.CorunBossHP = num / corunModeDecreaseEnergyRatio`.
+- `CorunMode_DecreaseBossEnergy` reads the damage Int32 from the Client packet and subtracts it from the current `room.CorunBossHP`, clamping at zero.
+- Object-boss variants similarly accept Client-supplied initial HP and delta values and mutate the Server's in-memory `ObjectBoss` collection.
+- `NormalRoom` has a `GameMode == 5 && CorunBossHP > 0` gate that blocks its goal-in path, but that gate consumes the above client-fed value; it is not an independently measured boss-clear condition.
+
+**Security/evidence conclusion:** do not treat `CorunBossHP == 0`, object-boss HP reaching zero, or the resulting client-driven game-end flow as server-authoritative Type65 evidence. These handlers are a Corun-specific telemetry/control path. No direct join from the nine Helper Type65 missions to Corun mode or these opcodes has been established, so this finding must not be generalized to every Type65 mission.
+
+The normal room end path still uses `GameRoomHandle.Handle_GameEndInfo`'s Client-supplied `GameEndType` and `RaceDistance`; `GameRoomEvent.Execute_GameEnd` then ranks players and sends Individual Game Record and reward packets. This does not close the Type65 clear/difficulty predicate.
+
+No production source, opcode mapping/approval, SQL, or configuration changed. Verification is static Server source + R188607 Room translator inspection only; no build, runtime, DB, packet capture, or live Client test.
+
+### Next
+
+1. Trace the Client Type65 producer functions `0x141474D74` and `0x1414765BE` far enough to identify their actual success/difficulty predicates and whether they correspond to a Server-observable room transition.
+2. Establish whether any Type65 map-list code joins to a Server `MapNum` and `GameMode` pair using deployed MapInfo/resource evidence; do not assume the `80-02`-style code is the numeric Server map ID.
+3. Keep Type65 progress unimplemented until the Server can independently verify boss clear and Normal difficulty.
