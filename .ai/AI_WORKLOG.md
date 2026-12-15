@@ -832,3 +832,17 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Type153 (`0x141731FED`) uses child type0x98/152 lookup and collection/map plus floating-point calculations; type154 (`0x141732135`) uses manager-backed lookup and divides the resulting value by 100; type155 (`0x1417321CA`) uses another manager/container lookup. Semantics still not assigned.
 - Report updated: `reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md`.
 - No Server source or opcode approval changed. No SQL inferred. No build/runtime/live Client test. Next: identify the manager/state data owners and trace actual game events feeding those stores, then correlate only to Server authoritative equivalents.
+
+
+## 2026-12-15 — Helper Server validation and reward grant boundary revalidation
+
+- Re-fetched AgentServer/AgentServer.Packet/Mission.cs and AgentServer/AgentServer.Holders/MissionHolder.cs from the active branch.
+- Handle_UpdateMission validates mission/condition membership, then for kind15 passes Client-supplied achieved-point values to MissionHolder.UpdateByCondition; kind15 persists those values through usp_mission_ConditionUpdateAchievedPoints. No ConditionDBCheck is called on this update route.
+- Handle_CompleteMission calls UpdateByCondition, then ConditionDBCheck, then usp_mission_CompleteMission. ConditionDBCheck only checks types 12,22,26,28,37,51,75,78,94,113; if no such type is present it returns true. Only types 22,26,51 overlap the previously enumerated Helper type set. Stored procedure validation is unknown; no exploit conclusion is made.
+- Legacy Handle_MissionGiveReward calls usp_mission_GiveRewardEx under missionLock. Its ACK writes five Int32s per reward row (20 bytes), but neither the procedure nor its transaction is proven equivalent to new Helper Reward Step.
+- Player Handle_GetUserPoint calls usp_requestUserPoint and reads accumulated/current values. The inspected source's usp_GM_giveUserPoint call is only in the GM tool; no player-facing point-2904 grant path was found.
+- Separate Attendance and Collection Renewal reward paths call usp_giveItemByDescNum inside explicit transactions. This is an existing item-grant pattern only; it does not prove a combined Helper claim + item100 + point2904 atomic transaction.
+- Rechecked Client TLS singleton 0x141043A30 / constructor 0x1410437E0; it initializes multiple tree/list-like containers, but type152/155 manager calls do not yet expose semantic names or authoritative game-event producers. Type153 uses a separate manager path 0x141105000 / 0x1411050D0. Targeted Agent/Room gameplay handler scans in this pass did not find direct MissionHolder.UpdateByCondition / ConditionDBCheck calls.
+- Detailed report updated: reports/R188607/R188607_CollectionHelper_RewardStep_Server_Dispatch_And_Grant_Gap_Revalidation.md.
+- No production source, opcode approvals, SQL, or runtime config changed. No Release build, DB test, runtime test, or live Client test.
+- Next: continue tracing Client condition-state manager methods and their event producers; trace raw312 map parser semantics; identify a server-authoritative/idempotent transaction for both reward classes before implementing Reward Step.
