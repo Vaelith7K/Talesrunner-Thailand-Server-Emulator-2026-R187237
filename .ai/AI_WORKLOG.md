@@ -1275,3 +1275,16 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - AgentServer MissionHolder.UpdateByCondition(kind15) accepts absolute server-provided achieved points and persists; Type44 must map PlayMapNum membership to condition rows and increment/compute progress, not pass map ID as achievedPoint. RoomServer currently has no direct MissionHolder call; safe integration needs an internal RoomServer→AgentServer message and dedupe.
 - Updated Type44/65 report. No production source/opcode/SQL/config changes; static Client EXE and Server source validation only. No build/runtime/DB/packet capture/live Client test.
 - Next: validate Type44 map-list values against deployed MapInfo/MapRoomKinds, establish Client GameMode3/4 to Server GameMode/RoomKind, and design an idempotent per-user internal update message. Only then implement.
+
+
+## 2026-12-15 — Helper Type44/65 condition-resource crosswalk completed
+
+- Read research repo `Vaelith7K/TalesRunner-R188607-Server-Research` main commit `3b0f4718fc57ba9b1a8ab00085fc4f95aa56654f`, including ConditionGroup, ConditionGroupList, HelperMissionInfo, and MissionStepInfo.
+- All 51 Type44 missions 23699–23749 map through ConditionGroupList to groups with Type1 GoalPoint = numeric MapNum, Type44 condition `operator=2, goal=2100000000, accumulative=true`. All 51 MapNum values were found in the fetched 18 map_list resources. Client Type44 event value is PlayMapNum and evaluator uses it as map key.
+- Type44 crosswalk MissionNum→MapNum: 23699:701, 23700:5035, 23701:1606, 23702:1202, 23703:1201, 23704:801, 23705:601, 23706:502, 23707:401, 23708:302, 23709:151, 23710:1204, 23711:101, 23712:1401, 23713:1601, 23714:1605, 23715:1610, 23716:10045, 23717:5182, 23718:5148, 23719:10002, 23720:10001, 23721:5025, 23722:5018, 23723:5016, 23724:5014, 23725:10020, 23726:5159, 23727:5132, 23728:5160, 23729:1611, 23730:5181, 23731:5189, 23732:5200, 23733:4121, 23734:4111, 23735:4113, 23736:4115, 23737:753, 23738:917, 23739:4125, 23740:5191, 23741:5187, 23742:5128, 23743:5131, 23744:10033, 23745:10032, 23746:5150, 23747:5194, 23748:5145, 23749:5149.
+- All 9 Type65 missions 23750–23758 have Type1 GoalPoint map IDs 8002,8102,8202,8301,8401,8501,8601,80101,80001 and Type65 condition `operator=2, goal=2100000000, accumulative=true`. These exactly match `# 기본맵` entries in boss map-list files (Normal base map; mission descriptions say Normal).
+- Type65 crosswalk: 23750:8002, 23751:8102, 23752:8202, 23753:8301, 23754:8401, 23755:8501, 23756:8601, 23757:80101, 23758:80001.
+- MissionStepInfo thresholds for these missions are 1,5,10. Type44 is per-map accumulated play count; Type65 is per-map accumulated boss-condition count, but no authoritative Server boss-clear signal is proven.
+- Server MapHolder uses Int32 MapNum keys and MapRoomKinds by RoomKind. Resource IDs can join to the same numeric key, but deployed DB rows are not available here.
+- Updated Type44/65 report with full crosswalk tables. No production code, SQL, opcode, or config change. Static Client EXE + resource + Server source analysis only.
+- Next: verify Server GameMode 3/4 ↔ Client GameMode 3/4 using authoritative RoomKind/DB evidence; design safe idempotent per-user Type44 update at start-loading; continue Type65 boss-clear trust audit.
