@@ -622,3 +622,80 @@ A future Server-owned SQL subsystem may reasonably require separate condition-pr
 - Client disassembly/resource conclusions are referenced from the existing SHA-verified reports; the EXE was not re-materialized in this pass.
 - No production C#, opcode, SQL, migration, or config change.
 - No database connection/execution, Release build, runtime, packet capture, or Live Client test.
+
+
+## 18. Full AgentServer packet-handler callsite sweep and Helper condition validation boundary — 2026-12-15
+
+### 18.1 Scope and result
+
+Re-fetched all 64 tracked C# files under `AgentServer/AgentServer.Packet/` from this branch and searched their source for:
+- `MissionHolder.UpdateByCondition`
+- `Handle_UpdateMission` / `UpdateMission`
+- `ConditionDBCheck`
+- `mission_ConditionUpdateAchievedPoints`
+- `ConditionInfoByConditionNum`
+- direct MissionInfo condition-progress updates.
+
+The only progress-update callsite found in this 64-file Packet directory is the expected `Mission.Handle_UpdateMission` path (which itself calls `MissionHolder.UpdateByCondition`). No other gameplay, inventory, social, farm, event, or room-result packet handler in this scanned directory directly submits a Server-derived Helper condition update through that method. The 16 remaining Packet files were also fetched and had no matches.
+
+This is a scoped source finding, not a claim that no other project, actor, scheduled job, or internal message path can update mission state. It does establish that no ready-made AgentServer Packet event bridge was found in the complete tracked Packet directory.
+
+### 18.2 Existing kind-15 progress path accepts Client-reported values
+
+`Mission.Handle_UpdateMission` reads:
+- mission kind
+- MissionID
+- count
+- repeated (ConditionNum, achievedPoint) pairs.
+
+It checks count bounds, duplicate ConditionNums, and that each ConditionNum belongs to the configured ConditionGroup. It then passes the supplied values to `MissionHolder.UpdateByCondition`.
+
+For kind 15, `UpdateByCondition` verifies that the user has the mission and that the stored MissionKind is 15. It persists the submitted values for matching condition rows. The only special authoritative override in this branch is Type154, which re-reads `usp_IndividualRecordGetGame.fdDistance / 100`; other Helper condition types still use the Client-supplied achievedPoint in this update path.
+
+The ACK returns the persisted value. It is not an independent validation step. A Reward Step implementation must not treat the stored kind-15 condition value as trusted merely because it was previously ACKed by this handler.
+
+### 18.3 Existing DB completion check only covers three Helper condition types
+
+The Helper resource crosswalk was rejoined against the current research-repository resource blobs:
+- `essenmissionconditiongroup.txt` SHA `153ac214aa96134edf33c6b3d32bf4758f303804` (UTF-16LE).
+- `essenmissionconditiongrouplist.txt` SHA `63760bde61c1836a1bbe0880357c5fddbc4286bb`.
+- `essencollectionhelpermissioninfo.txt` SHA `5f115adf89abef74c815b5898b1a74f920f99857`.
+- `essenmissionconditiongroupdesc.txt` SHA `d7e8c5b938f7d69339f04da4e0677497b8bd8d86`.
+
+Among the 263 Helper condition rows, the current `MissionHolder.ConditionDBCheck` switch overlaps only types 22, 26, and 51:
+- Type22: Mission 23787, ConditionNum 62379, operator 0, goal 60203; GroupDesc: "점령전 보상 1회 받기" (receive Occupation War reward once).
+- Type22: Mission 23794, ConditionNum 62388, operator 0, goal 77667; GroupDesc: "강태공의 낚싯대 아이템 보유" (own the Angler's Rod item).
+- Type26: Mission 23792, ConditionNum 62386, operator 2, goal 2,100,000,000; GroupDesc: "친구 %d명 추가" (add the configured number of friends).
+- Type51: Mission 23787, ConditionNum 62381, operator 2, goal 2,100,000,000; same Occupation War reward group.
+- Type51: Mission 23794, ConditionNum 62390, operator 2, goal 2,100,000,000; same Angler's Rod group.
+
+The group descriptions describe the mission objective, not necessarily the exact semantics of every child Type. The SQL body of `usp_mission_ConditionDBCheck` is unavailable, so the exact query/ownership logic and whether these particular rows are checked exactly as expected remain unverified.
+
+### 18.4 Completion path is not Reward Step
+
+`Mission.Handle_CompleteMission` calls `UpdateByCondition`, then `ConditionDBCheck`, then `usp_mission_CompleteMission`. That is the legacy mission-completion path. It is not the new Reward Step request (raw1651) or its ACK flow, and it does not establish a per-MissionID StepIndex cursor or an atomic class100/class2904 grant.
+
+Consequently:
+- Type22/26/51 have a potentially useful DB completion check in the legacy CompleteMission path, but no proven Reward Step claim-time gate.
+- The other Helper types are not in the current ConditionDBCheck switch.
+- The majority of Helper condition rows still require a Server-owned event/state source, or a separately designed claim-time validator.
+- Do not treat the current kind-15 update ACK or legacy CompleteMission result as sufficient authorization for Reward Step.
+
+### 18.5 Architecture implication
+
+No direct AgentServer Packet event bridge exists in the scanned directory. Type44's candidate source is RoomServer start-loading; Type65 still lacks an independently verifiable boss-clear predicate; Type154 has the narrow persisted-distance read guard but inherits the trust limitation of client-fed RaceDistance; Emblem Types152/155 remain unresolved. Other single-instance Helper types (e.g. Farm harvest, login time, daily mission clear, fish acquisition, Alchemy actions, couple/guild actions, collection points, title ownership) should be implemented only from their domain-owning Server event/state, not from generic Client UpdateMission values.
+
+A future design should separate:
+1. Server-owned event ingestion and per-condition progress calculation;
+2. a fail-closed Helper Step eligibility validator using the actual StepInfo threshold;
+3. an atomic claim/grant boundary covering the item100 and point2904 rewards;
+4. a cursor/read response that repopulates the Client's per-MissionID StepIndex.
+
+Do not implement the claim ledger or event writers until the grant transaction and event idempotency keys are specified.
+
+### 18.6 Verification boundary
+
+- Complete 64-file AgentServer Packet source fetch/search; no matching progress-update callsite outside `Mission.Handle_UpdateMission` was found in that directory.
+- Static source and resource crosswalk only.
+- No production C#, opcode, SQL, migration, or config changes.
+- No database execution, Release build, runtime, packet capture, or Live Client verification.
