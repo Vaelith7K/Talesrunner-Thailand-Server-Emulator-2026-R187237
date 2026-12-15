@@ -1223,3 +1223,14 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Base `tblavataritemdesc.txt` loader path `0x140CD0C40` populates a separate `CClientItemList +0x60` tree; ItemEX uses `+0x20`. Base ItemDesc row7538 also exists but is not evidence for the Type155 +0x20 lookup. ItemEX row1 (key1, VirtualItemDesc248/SupplyItemDesc239) is unrelated to Type155 row1's key7538.
 - The ItemEX value object's +0xB0 condition construction, recursive predicate account-state dependencies, and equivalence to a durable user-owned title count remain unresolved. Keep Type155 blocked from authoritative Server progress.
 - Detailed trace: `reports/R188607/R188607_Type155_Recursive_Condition_Predicate_Trace.md`.
+
+
+## Type155 predicate account-state lookup — 2026-12-15
+
+- `0x140CB7B10` evaluates nested condition records. Each record supplies a condition-type word (`WORD [child]`) and key (`DWORD [child+0x1C]`) to `0x141288B00`; contexts are obtained via `0x1412887B0` or `0x14128B280` / `0x14128B630`.
+- `0x1412889F0` searches the `CClientItemList +0x20` ItemEX tree by key, reads node `+0x28`, and when the value object's type at `+0x20` is 3, unwraps its non-null `+0xB0` object before forwarding condition type/key to `0x141288B00`.
+- `0x141288B00` maps condition type to a 0x30-byte state slot, looks up the ItemEX key, and when the slot's `+0x28` map exists, calls `0x141287860` to find a keyed record. Direct-count branch checks `DWORD [record+0x1A] > 0` subject to descriptor gates at `+0x4C` / `+0x2`.
+- If that per-type record path is unavailable, it checks context flag `+0xE70`; when fallback is enabled it searches two keyed trees at `+0xE78` and `+0xE88` (`0x141288A80` / `0x141288AC0`).
+- Confirmed: the recursive predicate consults ItemEX-keyed item/account-state structures, not only static EmblemInfo metadata. Unknown: condition-type enum semantics, count meaning, fallback-tree meanings, and the type-3 `+0xB0` object's exact class/attachment. Do not equate it to durable title ownership yet.
+- For EmblemInfo row1, `fdHiddenRank=7538` matches ItemEX row7538 (VirtualItemDesc10877 / SupplyItemDesc10727). The current evidence does not prove 7538 is the final key passed to `0x141288B00`; nested condition records may supply other keys/types.
+- Next: obtain `EssenCollectiveRequiredCondition.txt` / `ScriptCollectiveAttrConditionDesc.txt` or equivalent resource data, map condition-type/key fields, then trace the type-3 `+0xB0` attachment.
