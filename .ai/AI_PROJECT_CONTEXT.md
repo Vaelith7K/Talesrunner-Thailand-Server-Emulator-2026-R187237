@@ -969,3 +969,15 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Updated `reports/R188607/R188607_Legacy_Mission_Reward_And_UserPoint_Procedure_Reference_Analysis.md` with callsite comparison and revised evidence table.
 - No production C#, opcode mapping, SQL, or config changed. Static Server source validation only; no DB execution, build, runtime, or live Client verification.
 - Next: trace reward-type-specific persistence callsites and keep all opaque SQL contracts separate. Require deployed SQL definitions/schema export before treating any procedure as class100/class2904 grant implementation; design claim concurrency using a true atomic compare-and-set/unique claim key inside one transaction.
+
+
+## 2026-12-15 — Reward data-flow and monthly claim race follow-up
+
+- Branch `work/r187237-room-inner-opcode-compat` recovered from GitHub; HEAD at start of this follow-up was `046fd70226ee7d5961c289bdee673f7f779f2333`.
+- Confirmed `Mission.cs` maps legacy SQL reward output fields directly to `ExchangeItemInfo.type/id/count`. The Quest wrapper likewise maps `rewardType/rewardItem/rewardCount`; neither C# wrapper implements class-specific persistence. The SQL procedures own the actual grant behavior, and their relevant bodies remain unavailable except the user-supplied legacy references.
+- `quest_Reward` invokes `usp_quest_Reward(userNum,questNum,choiceRewardGroupID)`, consumes reward rows and missionNum, then updates in-memory quest challengeState=3, completeCount++, endTime and optionally linked mission challengeState=2. No Helper StepIndex or step-claim semantics are present.
+- Full `ClaimCollectionMonthReward` inspected: reads reward config, month row, points and alreadyPaid before transaction; inside transaction calls `usp_giveItemByDescNum`, then updates marker with predicate only userNum+monthDate, without requiring old fdIsRewardItem=0 or checking affected rows. Two concurrent callers can both pass pre-check and grant before either marker is observed. This is a concrete source-level duplicate-grant race unless the unavailable item procedure has its own hidden idempotency guard; not a safe template to copy.
+- `Handle_GetUserPoint` reads request rewardGroup and sends accumulated/current values from `usp_requestUserPoint`; group2904 follows generic read path. Group2100 is a separate Shu MP special case. No point write in this handler.
+- Detailed findings appended to `reports/R188607/R188607_Legacy_Mission_Reward_And_UserPoint_Procedure_Reference_Analysis.md`.
+- No Production C#, opcode map, SQL, or runtime config changed. Source validation only; no DB, build, runtime, or live Client verification.
+- Next: keep grant implementations opaque until exact deployed SQL is available. Continue source-level inventory of actual item grant and UserPoint write entry points; any future Helper Step handler needs server-derived eligibility and an atomic unique claim/compare-and-set boundary before item+point grants.
