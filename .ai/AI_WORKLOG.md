@@ -1191,3 +1191,12 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Withdraw the earlier callback-B 24-byte copy length. Callback A raw1989 reads/copies 24 bytes; callback B raw1124 reads/copies 32 bytes to state +0x1C..+0x3B.
 - The raw1989 receive parser and normal Server game-end sender are now identified; see R188607_Helper_Type154_IndividualGameRecord_Receive_And_Server_Crosswalk.md.
 - The kind15 Type154 progress guard is implemented in MissionHolder. It does not secure legacy CompleteMission gating or Reward Step claim; claim-time revalidation remains required.
+
+
+## 2026-12-15 — Remote branch snapshot checked before documentation commit
+
+- Branch: work/r187237-room-inner-opcode-compat
+- HEAD before the context snapshot commit: 8f5c970887f8acfbb1fbee5053c2df6ee874571c
+- Compared to continuation-start HEAD a75b13b2ec7eb450513b124c92cce203603b28e8: ahead 32, behind 0.
+- This continuation changed MissionHolder.cs plus current-context/worklog and Type154/Type44/Type65 reports; all changes are committed through GitHub API.
+- No local clone/worktree was inspected. Re-check remote HEAD before next source edit.
