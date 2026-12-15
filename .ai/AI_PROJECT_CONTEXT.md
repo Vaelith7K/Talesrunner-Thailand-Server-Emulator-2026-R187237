@@ -916,3 +916,11 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 
 - Client raw1851 failure status is signed Int16 and is passed to UI routine 0x141727200. Status 0–39 map to Client message resource IDs (full table in `R188607_RewardStep_And_Helper_Raw_ACK_Parser_Contracts.md`). Localized text is not in the research repo, so semantic error names remain unknown. Status39 is a special clear-string branch; 26–29 and31–37 use default/empty path.
 - Do not choose server failure status codes until the message resource text or live Client behavior establishes their meaning.
+
+
+## Type154 distance trust-boundary caveat — 2026-12-15
+
+- The persisted Type154 source is raw1989 Individual Game Record distance /100, but the input is client-fed: `GameRoomHandle.Handle_GameEndInfo` reads RaceDistance and MapMaxDistance from Client packet and assigns them directly.
+- `GameRoom_UpdateIndividualGameRecord` passes `User.RaceDistance` to `usp_IndividualRecordUpdateGame` as distance and sends the returned cumulative distance as raw1989 DWORD #2. The procedure body is unavailable and its C# parameters contain no MapNum/MapMaxDistance.
+- Server MapInfo has no MapMaxDistance field. GameRoomEvent uses the client-fed RaceDistance for ranking/finish/drop and passes it to `usp_gameresultPlayer` as raceRate.
+- Therefore MissionHolder's Type154 guard blocks direct forged achievedPoint, but not forged RaceDistance at game end. Treat fdDistance as Server-persisted, not independently measured. Reward Step must re-read it, but anti-cheat still requires a proven Server-side distance validation/source. No safe clamp inferred.
