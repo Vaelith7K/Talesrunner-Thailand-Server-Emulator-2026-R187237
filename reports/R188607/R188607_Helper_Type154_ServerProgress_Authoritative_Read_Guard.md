@@ -64,3 +64,15 @@ No stored procedure, table, schema, opcode, ACK serializer, or production config
 The Type154 override runs when `MissionHolder.UpdateByCondition` is invoked for MissionKind15. It does not add Type154 to `MissionHolder.ConditionDBCheck`, whose existing switch still covers only types 12, 22, 26, 28, 37, 51, 75, 78, 94, and 113. `Handle_CompleteMission` calls that separate check and then `usp_mission_CompleteMission`; the procedure body is unavailable. Therefore this patch proves that new kind15 progress updates cannot forge Type154 achievedPoint, but it does not prove legacy completion eligibility is correctly gated by Type154 or that Reward Step claims are safe.
 
 Also, old forged Type154 achievedPoint values persisted before this change may remain in the database. A future Reward Step claim handler must always re-read the authoritative Individual Record distance at claim time rather than trust cached or previously persisted condition progress.
+
+
+## 2026-12-15 critical caveat — Type154 persisted distance is based on client-reported RaceDistance
+
+The Type154 read guard is a Server-side persistence guard, not proof of authoritative movement:
+
+- `GameRoomHandle.Handle_GameEndInfo` reads both RaceDistance and MapMaxDistance from the Client packet and stores them directly on Account/NormalRoom; no server-map validation is present in the method.
+- `GameRoom_UpdateIndividualGameRecord` calls `usp_IndividualRecordUpdateGame` with `distance=User.RaceDistance` and sends the returned cumulative `distance` as the second DWORD of raw1989.
+- Type154 consumes raw1989 DWORD #2 /100. The Type154 MissionHolder override reads the same persisted `fdDistance` via `usp_IndividualRecordGetGame`.
+- `usp_IndividualRecordUpdateGame` C# call has no MapNum/MapMaxDistance parameter; SQL body is unavailable. Server MapInfo has no MapMaxDistance property. `GameRoomEvent` uses client-fed RaceDistance for finish/rank/drop and passes it to `usp_gameresultPlayer(raceRate)`.
+
+Therefore the existing Type154 guard blocks direct client-supplied mission achievedPoint but does not block spoofed game-end RaceDistance. The metric is Server-persisted, not independently measured. Reward Step claim-time re-read is still necessary but is not sufficient for anti-cheat until game-end distance is validated using a proven Server-owned source. No safe clamp/maximum is established from current source. Do not call Type154 fully authoritative.
