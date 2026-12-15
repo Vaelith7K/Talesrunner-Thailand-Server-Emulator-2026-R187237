@@ -113,3 +113,9 @@ Client raw1169 and raw1214 request layouts match existing Server handlers logica
 ## 2026-12-15 addendum — Step state is separate from StepInfo threshold
 
 The Client UI obtains StepInfo AchievedPoint separately from the per-MissionID progress-map value used to select the current/next step. The Server MissionInfo model has no explicit step field; challengeState remains unproven. ConditionGroup fdGoalPoint sentinel 2,100,000,000 is not the step threshold. See `reports/R188607/R188607_Helper_StepThresholds_And_ConditionGroup_Relationship.md`.
+
+## 2026-12-15 correction — Type154 is no longer client-trusted in kind15 UpdateByCondition
+
+The earlier statement that the kind15 update path persists all supplied achievedPoint values is now too broad. MissionHolder.UpdateByCondition now special-cases Condition Type154: it reads the existing Server-owned usp_IndividualRecordGetGame.fdDistance, computes /100 as proven by Client disassembly, and persists the Server value instead of the client value. For the current accumulative Type154 definition it prevents regression. DB read errors fail closed through the existing UpdateMissionFailed ACK path.
+
+This does not validate other Helper types, StepIndex, or Reward Step claims. ConditionDBCheck remains a separate legacy completion check that does not include Type154; do not assume this patch proves Handle_CompleteMission eligibility because the usp_mission_CompleteMission body is unavailable.
