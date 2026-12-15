@@ -249,3 +249,24 @@ Within the audited source files:
 The inspected player-facing C# code invokes `usp_giveItemByDescNum` only in the Collection monthly reward method among the files audited. Mission reward and Quest reward are delegated to `usp_mission_GiveRewardEx` and `usp_quest_Reward`; the user-supplied legacy body shows `usp_giveRewardByRewardType` / `usp_giveReward` delegation for the old Mission procedure, but the bodies of those grant procedures were not supplied. Card Pack opening delegates to `usp_cardPack_CardOpen` and consumes reward descriptors from its result; the actual grant semantics are hidden in that procedure. None of these establishes a proven R188607 Helper class100 implementation.
 
 No Production C# was changed. This section is source inspection only; concurrency behavior has not been runtime-tested.
+
+
+## 10. Reward request caller, serialization, and ACK behavior
+
+### 10.1 Mission reward caller
+
+`Handle_MissionGiveReward` reads missionKind and missionNum, then serializes calls with `lock(currentAccount.missionLock)` before invoking `usp_mission_GiveRewardEx`. It returns without ACK when either returned MissionList or reward list is empty. On non-empty output it updates in-memory Mission/DailyMission challengeState to 5, marks TR/EXP for DB refresh, and sends `MissionGiveReward_ACK`.
+
+This lock is an in-process per-account critical section around this handler; it is not proof of cross-process/database idempotency and it does not establish a MissionID+StepIndex claim key.
+
+### 10.2 Quest reward caller
+
+`Handle_QuestReward` checks that the Quest ID exists in the static Quest map, then calls `usp_quest_Reward`. If returned reward list is non-empty, it marks TR/EXP for refresh and sends both `QuestReward_ACK` and `QuestUserInfo_ACK(isUpdate=true)`. Unlike Mission reward handler, this caller has no visible `missionLock` or other C# synchronization around the stored procedure call. Actual duplicate protection, if any, is hidden in `usp_quest_Reward` and cannot be asserted without its SQL body.
+
+### 10.3 Card Pack reward caller
+
+`Handle_CardPackOpen` reads cardPackNum and openType, calls `OpenCardPack`, and sends `CardPackOpen` only when the stored-procedure wrapper returns true. `usp_cardPack_CardOpen` returns rows; C# extracts `fdRewardType/fdRewardItem/fdRewardCount` only for rows where `fdType == 2`, and updates in-memory TR from `remainGameMoney`. The procedure body is unavailable, so its actual grant and concurrency semantics remain unknown.
+
+### 10.4 Relevance to Helper Step
+
+These paths demonstrate different legacy caller patterns (per-account lock, no visible lock, stored-procedure success gating) but none is evidence for the R188607 Helper Step's 12-byte request, 20-byte success records, or 10-byte failure ACK. Do not reuse their ACK layouts, reward type mappings, or synchronization assumptions for raw 1651/836/1851.
