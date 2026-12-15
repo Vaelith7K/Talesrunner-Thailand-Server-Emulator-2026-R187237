@@ -1182,3 +1182,12 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - This proves raw1989 Individual Game Record Notify is part of the normal game-end result path, not only the separate GameMode_MiniGame_RoundThread path.
 - `NormalRoom` owns `PlayingMapNum`, `GameMode`, `RoomKindID`, and `RuleType`, which are candidate server-owned fields for Type44/65 stage validation.
 - Added to `R188607_Helper_Type154_IndividualGameRecord_Receive_And_Server_Crosswalk.md`. SQL aggregation semantics remain unknown.
+
+
+## 2026-12-15 — Consolidated correction of earlier Type154 hypotheses
+
+- Withdraw the earlier working hypothesis that Helper Type154 was sourced from Alchemist Mix/Enchant counters. Definitive source is Client raw1989 eRoom_INDIVIDUAL_GAME_RECORD_NOTIFY; Type154 reads its second DWORD (Individual Game Record distance) and divides by 100.
+- Withdraw the earlier callback table interpretation as a standalone .rdata array with local slots25/26 and no COL. Correct RTTI-backed CTRNetEventHandler vtable base is 0x141F51F08, COL 0x142689728; callback A is slot292 and callback B slot293.
+- Withdraw the earlier callback-B 24-byte copy length. Callback A raw1989 reads/copies 24 bytes; callback B raw1124 reads/copies 32 bytes to state +0x1C..+0x3B.
+- The raw1989 receive parser and normal Server game-end sender are now identified; see R188607_Helper_Type154_IndividualGameRecord_Receive_And_Server_Crosswalk.md.
+- The kind15 Type154 progress guard is implemented in MissionHolder. It does not secure legacy CompleteMission gating or Reward Step claim; claim-time revalidation remains required.
