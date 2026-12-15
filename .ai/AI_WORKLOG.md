@@ -1908,3 +1908,25 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 1. Find the owner/consumer of the 0x141F55100 pointer sequence through constructors, relocation metadata, and indirect registration paths without assigning it a class prematurely.
 2. Trace packet dispatch and parser registration for raw 1330 and 1743 independently of the application callbacks.
 3. Continue raw615 request and raw312 ACK investigation as a separate protocol family.
+
+
+## 2026-12-16 — Hot Time Event callbacks mapped to CTRNetEventHandler vftable slots
+
+- Re-read the exact R188607 binary and the RTTI-backed primary `CTRNetEventHandler` vftable at VA `0x141F51F08` (file offset `0x1F51308`). This is the same vftable whose class descriptor resolves to `.?AVCTRNetEventHandler@@` and whose inheritance metadata identifies `IntNetListener` as its base.
+- Mapped six Hot Time Event callback wrappers to concrete vftable slots by reading the qword targets and disassembling each target's method-name string reference:
+  - slot index 165, slot VA `0x141F52430` -> wrapper `0x1415F66F0` -> `CTRNetEventHandler::onRecvHotTimeEventInfoAck`;
+  - slot index 166, slot VA `0x141F52438` -> wrapper `0x1415F6730` -> `onRecvHotTimeEventSettingAck`;
+  - slot index 167, slot VA `0x141F52440` -> wrapper `0x1415F67A0` -> `onRecvHotTimeEventSettingFaildAck` (binary spelling);
+  - slot index 168, slot VA `0x141F52448` -> wrapper `0x1415F67F0` -> `onRecvHotTimeEventDeleteAck`;
+  - slot index 169, slot VA `0x141F52450` -> wrapper `0x1415F6930` -> `onRecveHotTimeEventApplyAck` (binary spelling);
+  - slot index 170, slot VA `0x141F52458` -> wrapper `0x1415F69C0` -> `onRecveHotTimeEventApplyFaildAck` (binary spelling).
+- This is a confirmed mapping of typed post-parse Hot Time Event callback wrappers in the primary `CTRNetEventHandler` vftable. It strengthens the callback-interface map for Event-related functionality, but does not identify raw request/ACK parser functions, wire field layouts, or prove that the Lobby Event UI's Season Pass path uses these slots.
+- The separate pointer sequence at VA `0x141F55100` remains structurally distinct: it contains the `0x14163Bxxx–0x14163Exxx` application callback implementations, including Season Pass callbacks, and is not the RTTI-backed primary vftable beginning at `0x141F51F08`. Its owner/consumer and role remain unresolved.
+- Raw Season Pass ACK 1330/1743 parser and dispatch remain open; Collection Helper raw615 sender/raw312 parser remain open. No packet layout was inferred from callback-side memory strides.
+- No Server production source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No Release build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Trace the primary `CTRNetEventHandler` vftable's event-related wrappers into the listener/receive pipeline, keeping the typed callback layer separate from byte-stream parsing.
+2. Locate raw ACK 1330 and 1743 parser registration/dispatch independently of the callback implementations.
+3. Continue raw615 request and raw312 ACK tracing independently.
