@@ -909,3 +909,13 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Predicate 0x140CB7B10 inspects a complex item/record graph; exact business meaning and EmblemInfo +0x3C column name remain unresolved. Narrow proven description: Emblem metadata joined to CClientItemList records and filtered by a Client predicate. Do not assert ownership/count/reward semantics.
 - These paths do not directly consume raw1056 Event List ACK tree at CTREmblemManager +0x30. No packet/resource path populating CClientItemList +0x20 is yet proven, and no Server equivalent is established.
 - Report updated: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md. No Server source/opcode/SQL/config change; no build/runtime/live Client test.
+
+
+## 2026-12-15 — CClientItemList is a local item-definition catalog
+
+- Additional RTTI/string/call-chain analysis identified CClientItemList methods/log strings `_loadItemDesc`, `_loadItemDescEx`, `_loadFarmItem`, `getItemInfo`, and `getMaxExpFromPetLevel`. Loader 0x140CE5200 resets the object through 0x140CBE670, then calls item-description parser 0x140CC1520, item-description-ex parser 0x140CC3430, farm-item parser 0x140CC4110, and further item-definition loaders.
+- Related local resource families include `script\\ClientItemInfo\\tblAvatarItemDesc.txt`, `tblAvatarItemDescAttr.txt`, `tblAvatarItemDescEx.txt`, `tblAvatarItemDescLevelLimit.txt`, and `script\\farm\\tblFarmItem.txt` / `tblGameFarmItemAttr.txt`. The exact single resource used to populate the Emblem-joined tree was not isolated.
+- The CClientItemList +0x20 tree used by condition152/155 belongs to the Client item-definition catalog subsystem. There is no proof that this is a per-user ownership/inventory store; prior “runtime-state manager” wording is superseded.
+- Refined semantics: type152 validates a configured Emblem metadata key via EmblemInfo node +0x3C -> CClientItemList item-definition entry -> Client predicate, and returns its configured DWORD only if valid. Type155 enumerates EmblemInfo nodes and counts those passing the same metadata/item-definition join and predicate. Exact user-facing Helper mission meaning remains unresolved.
+- The Server Emblem Event List/User Info List stubs are separate gaps, not proven dependencies of types152/155; those evaluators use Emblem metadata +0x10 and CClientItemList +0x20, not Emblem Event List ACK tree +0x30. Do not implement these list handlers solely for 152/155.
+- Report updated: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md. No Server source/opcode/SQL/config changes; no build/runtime/live Client test.
