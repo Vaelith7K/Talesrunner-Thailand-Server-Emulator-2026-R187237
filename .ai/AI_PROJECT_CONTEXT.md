@@ -1180,3 +1180,14 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Selector-9 +0x66F8 is zero-initialized at Client account construction; no direct setter was found in this static pass. Server `Account.Luck` is not proven equivalent. Keep the extra term separate and do not double-count Luck.
 - Current MissionHolder recomputes Type154 only; Type153 remains Client-fed. Before implementation, inspect Profile-aware dispatcher routing and add a success/failure-aware active-bonus load so SQL failure cannot masquerade as zero bonuses.
 - Detailed evidence, mission-selector table and test requirements appended to `reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md`. No production C#, SQL, migration, opcode, config, DB, Build, Runtime or Live Client changes/tests.
+
+
+## Type153 persistence integrity / Profile dispatch audit — 2026-12-15
+
+- Found an important security/data-integrity issue: current kind-15 Type153 progress is persisted from Client values by `MissionHolder.UpdateByCondition`. `Handle_UpdateMission` and `Handle_CompleteMission` both pass client-reported condition values into this path. Type154 is recomputed; Type153 is not.
+- Because Type153 is accumulative, simply applying `max(previous, currentServerValue)` is unsafe: the existing DB progress may already contain client-fed/inflated values. Do not treat the legacy value as a trusted high-water mark without a migration/rebaseline policy.
+- The existing `usp_mission_ConditionUpdateAchievedPoints` body and underlying condition table schema are not available in the inspected sources. Do not assume atomic MAX behavior or invent a table layout. No Type153 production write or SQL migration was made.
+- Profile selection is currently Strategy A: `Conf.ClientProfileId` is process-wide and copied into each connection's `Profile`; mixed Client Profiles are not negotiated within one process. However, `ClientConnection.HandleReceived` still routes most logical opcodes through a shared switch. Mission Update/Complete/GiveReward are still shared.
+- Confirmed R188607 raw/logical pairs: Update 1169 -> 1983, Complete 1214 -> 356, GiveReward 370 -> 733. These are available through the broad test RX map; the narrow R188607 RX approval list is empty for these entries. Any R188607-specific route must require successful profile RX mapping and exact logical identity, then return without shared-handler fallback.
+- The build workflow is manual and explicitly requires owner authorization for the consolidated run. No build or workflow run was performed.
+- Required decision before implementing Type153 persistence: preserve potentially client-fed legacy progress, rebaseline from server-computed current attributes (may reduce old progress), or create a separate authoritative high-water ledger and gate completion/reward against it. Do not reset or migrate live data without approval.
