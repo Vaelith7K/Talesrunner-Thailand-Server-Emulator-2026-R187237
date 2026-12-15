@@ -196,3 +196,15 @@ The prior correction correctly identified `0x141655E80` as a multi-event routine
 **Still unproven:** what the optional Int32 represents. The source path from the caller into R13 has not yet established that it is MapNum, map-list code, stage ID, or another value. Do not map it to Server `PlayingMapNum` until the caller's optional source and the Client/Server map identity are validated. GameMode numeric values 3/4 are observed Client-side values; their Server RoomKind mapping is not established here.
 
 No production code, opcode mapping, SQL, or configuration changed. Evidence class: static disassembly of the SHA-verified Client EXE.
+
+
+## 2026-12-15 Type65 producer-B refinement — distinguish ObjectBossEnergy from boss_gauge_only branch
+
+A follow-up disassembly of the exact caller and helper corrected the earlier property attribution:
+
+- Caller `0x1404E0D80–0x1404E0E89` first queries the BossCtrl property `ObjectBossEnergy` (string at `0x141D09C90`). It then queries `DecreaseObjectUserAttack` (string at `0x141D0A7D0`).
+- When `DecreaseObjectUserAttack` is absent, it passes fields from the BossCtrl-associated object (offsets `+0x24C`, `+0x254`, `+0x260`) and a value from the associated record into helper `0x1414763E0`, which emits Type65 (value 1) after its internal checks.
+- When `DecreaseObjectUserAttack` is present, the caller instead enters a separate branch that queries `boss_gauge_only_` (`0x141D09DB0`). That is not the Type65 helper-B path.
+- Inside `0x1414763E0`, the property query through `0x141460740` uses the string `UseHealImage` (`0x141D09CA8`), not `boss_gauge_only_`. It then invokes vtable +0x20, calls `0x14150D740` with argument 4, compares the returned value against a caller-supplied DWORD, calls vtable +0x90, and requires vtable +0x30 to return 6 plus the additional DWORD <=0 condition before emitting (65,1).
+
+**Correction:** withdraw the previous statement that helper `0x1414763E0` itself queries `boss_gauge_only_`. The evidence now supports a BossCtrl/ObjectBossEnergy caller branch with a UseHealImage child-property check; the separate boss_gauge_only_ branch is an alternate caller path. The exact semantics of UseHealImage, the virtual method return values, and the compared counters remain unresolved. This still does not establish a Server-side authoritative counterpart or prove the nine Helper Type65 mission resources map to this specific BossCtrl route.
