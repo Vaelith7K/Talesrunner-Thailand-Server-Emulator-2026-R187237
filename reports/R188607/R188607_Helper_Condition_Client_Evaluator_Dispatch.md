@@ -285,3 +285,25 @@ A focused re-disassembly of the Type152 jump-table target corrected the interpre
 The secondary tree/predicate should not be casually renamed “owned emblem list”: its exact C++ type and item eligibility rules remain unresolved. The current Server's opaque `usp_emblem_AcquireEmblem` success call and fixed ACK do not expose the user list/count needed to reproduce this gate. Static EmblemInfo metadata alone is insufficient. A Type152/153 claim validator must first establish the corresponding Server-side Emblem/item eligibility check; a Type155 validator must count the same qualifying records only after the item predicate and ownership data contract are understood.
 
 Verification: direct disassembly of the SHA-verified Client executable and comparison with current R188607 Server source. No production code, opcode, SQL, migration, or config changed; no DB, build, runtime, or Live Client test.
+
+
+## 2026-12-15 critical dispatch-table correction — Type152 is NOT Emblem-gated
+
+This section supersedes the immediately preceding “Type152 Emblem/item gate crosswalk” addendum. That addendum misidentified the shared jump-table fall-through block at `0x14172DD3D` as the Type152 case. Reconstructing the two-stage dispatch table (type-2 -> byte slot -> signed relative target) gives the actual targets:
+
+| fdType | Dispatch slot | Actual target |
+|---:|---:|---:|
+| 152 | 74 | `0x14172DD56` |
+| 153 | 75 | `0x141731FED` |
+| 155 | 77 | `0x1417321CA` |
+
+- Actual Type152 target `0x14172DD56` simply returns the condition record DWORD at +0x10 (the GoalPoint) into the achieved-point result. It does not call CTREmblemManager, EmblemInfo, or the secondary item/state predicate.
+- Type153 target `0x141731FED` obtains the nested Type152 condition (type 0x98), reads that child's +0x10 GoalPoint as the stat selector, then performs the stat lookup and selector-specific conversion documented above. This confirms the Type152/153 stat-selector relationship and removes the unsupported Emblem prerequisite from those 13 stat missions.
+- Actual Type155 target `0x1417321CA` calls CTREmblemManager (`0x141043A30`) and `0x14104B110`, then returns the resulting vector size. The enumerator walks the EmblemInfo metadata tree, reads a DWORD at the record-relative +0x3C field, looks up that key in the secondary tree at `0x14298A300`, obtains a linked condition object, and calls `0x140CB7B10`. Only EmblemInfo records passing that predicate are appended to the result vector.
+- `0x140CB7B10` is demonstrably a recursive generic condition evaluator: type-4 nodes recurse through child pointers in the +0xD0..+0xD8 vector; other branches inspect nested condition/data structures and fields at offsets including +0x1C, +0x20, +0x4C, +0xB0, +0xB8, +0xC0, and +0x138. Its business meaning and whether the secondary tree is user-owned inventory, static item metadata, or another current-account item-state collection remain UNKNOWN. Do not label it an ownership predicate until the tree's population/owner is proven.
+
+The R188607 resource repository confirms the EmblemInfo resource schema is `fdNum,fdName,fdHidden,fdLevel,fdLevelType,fdConcept,fdType,fdHiddenRank,fdItemNum,fdFarmItemNum,fdInActiveImageIndex,fdRelatedNum,fdModelName,fdAcquisitionNoticeNum,fdDesc,fdEmblemGrade,fdAbilityItem`. This makes the record +0x3C key a candidate for one of the item-link fields, but the C++ record offset-to-column mapping is not yet independently proven. The separate `essenemblemmissioninfo.txt` maps mission numbers to emblem numbers and required points; it is not by itself a per-user ownership table.
+
+Correct implementation boundary: Type152/153 must be evaluated as the stat-selector/stat-value family with no Emblem gate. Type155 is the EmblemInfo-filtered count family; reproduce its exact secondary-tree and recursive condition semantics only after establishing the data owner and matching Server persistence/query. Current Server's opaque `usp_emblem_AcquireEmblem` call remains insufficient evidence of a queryable user-owned title count.
+
+Verification: re-read the actual jump-table indirection and disassembled the true targets, Type155 enumerator, and recursive predicate from the SHA-verified Client (SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`). Cross-checked the R188607 resource headers from the research repository. No production C#, opcode, SQL, migration, or config changed; no DB, build, runtime, or Live Client test.
