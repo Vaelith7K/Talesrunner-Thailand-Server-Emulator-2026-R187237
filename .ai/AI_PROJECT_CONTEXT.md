@@ -607,3 +607,11 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - CTREmblemManager constructor 0x1410437E0 loads tblEmblemInfo.txt, tblEmblemPositionInfo.txt, EssenEmblemMissionInfo.txt, and CharTitleInfo.txt. Type152 validates a condition key through 0x141047460; type155 enumerates manager-associated records through 0x14104B110 then a collection/count helper. Exact Helper condition semantics and Server event sources remain unproven.
 - Type153 still uses a separate manager path 0x141105000/0x1411050D0 without a confirmed class identity.
 - Detailed report: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md. Do not map 152/155 to an assumed Emblem event or add Server validation until state mutations and authoritative event sources are traced.
+
+
+### Helper Emblem ACK contract and Server stub gap — 2026-12-15
+- R188607 mapping table: raw939 = eServer_EMBLEM_USER_INFO_LIST_ACK (logical254), raw1056 = eServer_EMBLEM_EVENT_LIST_ACK (logical567), raw48 = USER_INFO_LIST_REQ (logical110), raw146 = EVENT_LIST_REQ (logical1615). No mapping approval changed.
+- Client raw939 parser reads a 32-bit count and 16-byte records, then calls event-handler slot +0x860. Raw1056 parser reads a 32-bit count and 24-byte records, then calls slot +0x858. Record field meanings remain unknown.
+- Server routes both list requests to UnknownHandle: UnknownPacket13 sends count=1 plus one fixed 16-byte record; UnknownPacket12 sends count=0. Existing Emblem Acquire request (logical995/raw1366) calls usp_emblem_AcquireEmblem, but the two list paths are static stubs.
+- These stubs are not a complete dynamic CTREmblemManager data path for Helper condition types 152/155. Do not assign meanings to fixed row fields or infer mission progress from them.
+- Report: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md.
