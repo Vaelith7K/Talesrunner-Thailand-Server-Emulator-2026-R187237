@@ -581,3 +581,11 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - The Client type cases call different subsystem/state routines; do not infer their semantics from numeric type IDs.
 - Report: `reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md`.
 - Next: trace each type's state dependencies and find authoritative Server equivalents before designing Helper progress validation or Reward Step grants.
+
+
+### Helper condition evaluator dependency trace — 2026-12-15
+- Type44 and type65 are nested/group evaluators with child condition checks, including child types 31, 80, 1, and 147 and a 1,000,000 sentinel field; gameplay meanings remain unresolved.
+- Type152 returns its condition DWORD +0x10 only after a Client manager validator succeeds; correction to the earlier short-path description.
+- Type153 performs child type152 lookup plus collection/map and floating-point calculation; type154 performs manager-backed lookup and scales the returned value by 1/100; type155 uses a separate manager/container lookup. None have confirmed Server event equivalents.
+- Detailed dependency notes: `reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md`.
+- Next: identify data owners and actual event producers feeding each Client state store. Do not accept client-supplied progress as reward authorization.
