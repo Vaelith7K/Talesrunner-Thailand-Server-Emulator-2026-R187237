@@ -232,3 +232,15 @@ The shared state object also receives raw1124 `eServer_INDIVIDUAL_MISCELLANEOUS_
 The earlier Alchemist Mix/Enchant callback and counter-writer findings may describe other fields/condition types in this shared state, but they are not the source for Type154 key1. Do not use them to authorize Helper Type154 progress.
 
 Definitive evidence: `R188607_Helper_Type154_IndividualGameRecord_Receive_And_Server_Crosswalk.md`. The Server now also overrides kind15 Type154 progress from `usp_IndividualRecordGetGame.fdDistance / 100`; see `R188607_Helper_Type154_ServerProgress_Authoritative_Read_Guard.md`.
+
+
+## 2026-12-15 addendum — Resource semantics correction for Types152/153/155
+
+The earlier generic description of Types152–155 as separate Client subsystem paths is retained, but the Helper resource join now establishes their mission-level meaning more precisely:
+- Type152 and Type153 are paired in each of 13 missions (23773–23785) whose GroupDesc describes a character-stat threshold (dash gauge, bonus EXP/TR, evasion, speed, luck, landing-dash duration, boss damage, attack power).
+- Type152 rows use operator0 and their GoalPoint values are attribute-key candidates: 231, 2, 1, 287, 17, 256, 9, 120, 121, 87, 185, 322, 214.
+- Type153 companion rows use operator2, sentinel GoalPoint 2.1b, accumulative=true. Strongly supports Type152 as a stat selector and Type153 as the current stat evaluator, but the exact Client pointer/dataflow and formula are not yet proven.
+- Type155 is only Mission23769, GroupDesc "칭호 %d개 획득" (acquire a number of titles). It is not the same condition family as the 152/153 stat missions.
+- Server has a stat source foundation: Account.getAttr reads charAbilityAttr; Account.encodeUserCharAttr separately loads active StatSystem bonuses through StatSystemSp.LoadActiveBonuses and CUserItemAttrManager adds them for Client serialization. This creates an important validation detail: getAttr alone is not proven equivalent to the Client's stat evaluator. Boss damage missions 23781–23784 explicitly exclude StatSystem bonuses.
+- Previous Section17 claim grouping Types152/155 as Emblem-backed is superseded by Reward Reference Analysis Section19. Type155 title ownership remains unresolved; StatSystem page fdTitle strings are page labels, not acquired title records.
+- No code/protocol/SQL changes.
