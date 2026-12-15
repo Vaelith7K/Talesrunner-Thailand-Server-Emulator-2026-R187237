@@ -495,3 +495,17 @@ The dedicated trace supersedes the earlier ItemEX-key interpretation.
 - The Client formula remains a filtered EmblemInfo metadata-condition count. Predicate account-state dependencies and equivalence to durable user-owned title count remain unresolved; Type155 stays blocked from authoritative Server progress.
 
 No production C#, opcode, SQL, migration, configuration, or database changes. Static Client disassembly and resource crosswalk only; no DB, Build, Runtime, packet-capture, or Live Client test.
+
+
+## 2026-12-15 Type155 predicate: ItemEX-keyed account-state checks
+
+Disassembly now confirms that the recursive predicate is not a metadata-only boolean test. It consults keyed item/account-state structures, while the exact business meaning of those structures remains unproven.
+
+- `0x140CB7B10` iterates nested condition records. Each record supplies a condition-type word (`WORD [child]`) and key (`DWORD [child+0x1C]`) to `0x141288B00`; the state context is obtained through `0x1412887B0` or, in another branch, `0x14128B280` / `0x14128B630`.
+- `0x1412889F0` searches `CClientItemList +0x20` by ItemEX key, reads tree-node `+0x28`, and if the value object's type at `+0x20` is 3, unwraps its non-null `+0xB0` object before forwarding condition type/key to `0x141288B00`.
+- `0x141288B00` maps the condition type to a 0x30-byte state slot, searches ItemEX by key, and when the slot's `+0x28` map exists, calls `0x141287860` to find a keyed record. The direct-count branch checks `DWORD [record+0x1A] > 0`, with descriptor gates at `+0x4C` / `+0x2`.
+- If that per-type record path is unavailable, the helper checks the context flag `+0xE70`; when fallback is enabled it searches two keyed trees at `+0xE78` and `+0xE88` (`0x141288A80` / `0x141288AC0`).
+- This is strong evidence of ItemEX-keyed item/account-state evaluation, including a positive-count path and two membership paths. The condition-type enum, fallback-tree meanings, count semantics, and type-3 `+0xB0` object are not yet mapped to resource column names. Do not equate this with durable title ownership yet.
+- For EmblemInfo row1, `fdHiddenRank=7538` matches ItemEX row7538 (Virtual10877 / Supply10727). The current evidence does not prove that 7538 is the final key passed to `0x141288B00`; nested condition records may supply other keys/types.
+
+Next: obtain and cross-reference `EssenCollectiveRequiredCondition.txt` / `ScriptCollectiveAttrConditionDesc.txt` or their equivalent resource data, map condition-type and key fields, and trace the type-3 `+0xB0` attachment. Keep Type155's server-side ownership semantics unresolved until then.
