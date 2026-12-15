@@ -150,3 +150,17 @@ A second, broader sender callsite was found in `RoomServer/RoomServer.Packet/Gam
 - `NormalRoom` owns the authoritative room-side `PlayingMapNum`, `GameMode`, `RoomKindID`, and `RuleType` fields. The raw1989 Individual Record notification remains the six-DWORD record payload described above.
 
 This additional callsite strengthens the Server source crosswalk. It does not reveal the SQL body of `usp_IndividualRecordUpdateGame` or the aggregation formula for distance.
+
+
+## 2026-12-15 trust-boundary refinement — persisted distance is client-fed
+
+The Type154 metric source is now cross-walked to the Server's Individual Game Record, but the input path is not independently authoritative:
+
+1. `RoomServer.Packet.GameRoomHandle.Handle_GameEndInfo` reads `RaceDistance` (Single) and `MapMaxDistance` (Single) directly from the Client packet, then assigns them to `Account.RaceDistance` and `NormalRoom.MapMaxDistance`. The shown handler does not validate either value against server map metadata.
+2. `RoomServer.Packet.Send.GameRoom_UpdateIndividualGameRecord` calls `usp_IndividualRecordUpdateGame` with `distance = User.RaceDistance`, then reads the returned `distance` and sends it as DWORD #2 of `eRoom_INDIVIDUAL_GAME_RECORD_NOTIFY`.
+3. The Type154 Client evaluator reads that second DWORD and divides by 100. The AgentServer login snapshot independently reads `fdDistance` from `usp_IndividualRecordGetGame`.
+4. The C# call to `usp_IndividualRecordUpdateGame` passes only `userNum, clear, distance, first, second, third`; it does not pass MapNum or MapMaxDistance. The procedure body is absent, so any internal validation/aggregation cannot be asserted.
+5. `MapInfo` in this Server snapshot has no MapMaxDistance field. `MapHolder.LoadMapInfo` reads CanTimeAttack, RuleType, RewardLengthRate, GoalInLimitTime, PlayMode, Overhead, LimitLapTime, and RuleType_New only.
+6. `GameRoomEvent` uses the client-fed RaceDistance for rank/finish/drop decisions and passes it as `raceRate` to `usp_gameresultPlayer`.
+
+**Security consequence:** the MissionKind15 Type154 guard prevents direct forgery of `achievedPoint` through `Mission.UpdateMission`, but it does not prevent a client from inflating the underlying RaceDistance before the Server persists `fdDistance`. “Server-owned” here means persisted/read by Server, not independently measured or physically authoritative. Reward Step must re-read fdDistance, but must not treat it as cheat-proof until the game-end distance input is validated or replaced with a Server-derived distance. No safe clamp can be derived from current MapInfo because MapMaxDistance is absent there and the DB procedure bodies are unavailable.
