@@ -125,3 +125,46 @@ The supplied procedure contains no explicit transaction or row lock around read/
 - Live Client verification: not performed.
 
 No production C# source, opcode manifest, SQL, or runtime configuration was changed for this analysis.
+
+
+## 6. Additional Server-side reward callsites inspected (2026-12-15)
+
+### `Mission.cs` wrapper behavior
+
+The current branch source confirms the legacy wrapper:
+- opens its own `MySqlConnection`;
+- invokes `usp_mission_GiveRewardEx` with the six parameters described above;
+- reads the first result set into `MissionList`;
+- advances to the second result set and maps only `rewardType`, `rewardID`, and `amount` into `ExchangeItemInfo`; it reads `playTime` but discards it;
+- catches exceptions, logs an error, and returns the output lists in their initialized (possibly empty) state.
+
+The legacy handler then sends no ACK if either list is empty. This reinforces that the wrapper's apparent reward row type does not expose a class-specific persistence implementation to C#; the actual mutation is hidden inside the SQL procedure chain.
+
+### Existing generic item grant callsite is not the mission reward helper
+
+A separate current Server path in `LobbyHandle.cs`, `ClaimCollectionMonthReward`, calls `usp_giveItemByDescNum(usernum,itemDescNum,pcheck,pGiveCount,ret)` to grant one item. The procedure body is absent. It is used for a different Item Collection monthly reward and does not establish that this is the implementation behind `usp_giveRewardByRewardType`, nor that it supports Helper Mission class100 records.
+
+This monthly reward code does show a C#-managed transaction that wraps the item grant call and a subsequent update to `gamedataitem_collectionrenewal_monthinfo`. However, its eligibility reads (`fdIsRewardItem`, points, and month date) occur before `BeginTransaction()`; the later update does not include `AND fdIsRewardItem=0` and does not check affected-row count. Therefore the source alone does not prove concurrent duplicate-claim prevention. It is an example of transaction scope around two writes, not a safe idempotency template to copy unchanged.
+
+### Other reward-adjacent callsites
+
+- `Mission.cs` has a separate `usp_quest_Reward` path that reads returned reward rows into `ExchangeItemInfo`, but the stored procedure body is not available and its semantics are quest-specific. It does not prove Helper Step support.
+- `LobbyHandle.cs` `requestUserPoint` calls `usp_requestUserPoint(userNum,rewardGroup)` and reads `pointAccumulated` / `pointCurrent`; `Handle_GetUserPoint` serializes those values. This is a read path only.
+- The only visible C# callsite for `usp_GM_giveUserPoint` remains `GMTool_GiveUserPoint.cs`. No player Helper claim callsite was found in the inspected Server sources.
+
+### Revised grant-path evidence table
+
+| Candidate | What current source proves | What remains unproven |
+|---|---|---|
+| `usp_giveRewardByRewardType` | Called by the supplied legacy mission SQL for non-9999 classes (per user-supplied body) | Procedure definition, class100/class2904 support, atomicity, result/error contract |
+| `usp_giveItemByDescNum` | Called by a separate monthly item reward path with usernum/itemDescNum/pcheck/pGiveCount/ret | Whether it underlies the generic reward helper or supports Helper class100 |
+| `usp_quest_Reward` | Quest-specific Server wrapper consumes rewardType/rewardID/amount rows | SQL body and relevance to Helper steps |
+| `usp_GM_giveUserPoint` | GM dialog invokes nickname/rewardGroup/point; supplied legacy body updates UserInfoPoint | Player authorization, R188607 schema compatibility, concurrency safety, step idempotency |
+| `usp_requestUserPoint` | Reads pointAccumulated/pointCurrent for a rewardGroup | Any write/grant behavior (none visible in wrapper) |
+
+## 7. Updated next investigation
+
+1. Treat `usp_giveRewardByRewardType`, `usp_giveItemByDescNum`, `usp_quest_Reward`, and `usp_requestUserPoint` as separate contracts until definitions or database execution prove otherwise.
+2. Do not infer that `usp_giveItemByDescNum` is a safe class100 grant primitive merely because it grants one item in another feature.
+3. Do not copy the monthly reward's transaction structure as-is: its eligibility check is outside the transaction and the claim marker update is not a compare-and-set.
+4. The next source-level task is to map the actual reward type handlers and item/point persistence entry points exposed by current Server source, then identify what remains opaque behind unavailable stored procedures. For database-level confirmation, obtain the exact deployed procedure definitions and schema version from the user's database export; do not invent them.
