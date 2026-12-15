@@ -1612,3 +1612,13 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Confirmed current MissionHolder still recomputes Type154 only; Type153 remains Client-fed. No production code was changed.
 - Next: audit ClientProfileId selection, Dispatcher and Handler Registry before adding an R188607-only Type153 evaluator; make active-bonus loading success-aware so SQL errors fail closed; then implement and test the 13 mission/selector cases. Keep Type155 ownership-source trace and Reward Step atomic claim work separate and blocked on their own missing contracts.
 - Verification: static disassembly and GitHub source inspection only. No SQL execution, migration, Build, Runtime, packet capture or Live Client verification.
+
+
+## 2026-12-15 — Type153 trust-boundary and Profile dispatch audit
+
+- Confirmed the existing kind-15 Type153 path is client-fed: both `Mission.Handle_UpdateMission` and `Mission.Handle_CompleteMission` pass received values into `MissionHolder.UpdateByCondition`; only Type154 is recomputed server-side today.
+- Type153 is accumulative, so taking MAX with the legacy DB value can preserve a value that was itself client-reported. The existing stored procedure body `usp_mission_ConditionUpdateAchievedPoints` and underlying table schema are not available in the inspected sources. No production code or SQL migration was made.
+- Confirmed Strategy A profile selection: `Conf.ClientProfileId` is process-wide and copied into each connection's Profile. The shared ClientConnection logical switch still handles most packets; Mission Update/Complete/GiveReward are not yet R188607-specific.
+- R188607 manifest rows: raw 1169 -> logical 1983 (Mission Update), raw 1214 -> logical 356 (Complete Check), raw 370 -> logical 733 (Give Reward). These currently rely on broad RX translation; no narrow approved entries exist for these requests. A dedicated R188607 route must be guarded by `rxMappingApplied` and exact logical opcode, with no fallback.
+- Project uses explicit .NET Framework 4.8 Compile entries. The GitHub Actions build is manual and requires owner authorization; it was not run.
+- Next: continue Type155 ownership/source trace while Type153 production persistence remains gated on the legacy-progress policy (preserve, rebaseline, or separate authoritative ledger). No live DB changes or destructive migrations.
