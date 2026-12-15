@@ -638,3 +638,12 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Raw1648 EMBLEM_ACQUIRE_ACK calls slot +0x870 / wrapper 0x1415ECCF0 and forwards event code 0xF1 to generic UI dispatcher; no direct type152/155 state update proven.
 - Type152/155 join CTREmblemManager +0x10 metadata node +0x3C to a separate TLS manager tree at 0x14298A300 (accessor 0x140031CD0); type155 applies predicate 0x140CB7B10. Secondary map identity/update source remains unresolved.
 - Server has Emblem Acquire request path only among the inspected dynamic routes; raw979/raw998 notification senders and dynamic acquisition-user-list reply are not established.
+
+
+### Corrected Helper condition 152/155 data join — 2026-12-15
+- `0x140031CD0` is a TLS accessor (slot/index 0x2c) returning `CClientItemList` root object `0x14298A2E0`; RTTI TypeDescriptor `.?AVCClientItemList@@`, vftable `0x141E80C70`. `0x14298A300` is the object's `+0x20` tree root/sentinel, not the object root.
+- Type152: `CTREmblemManager` validator `0x141047460` finds Emblem metadata by condition key, reads metadata node `+0x3C`, looks up that key in `CClientItemList +0x20` via `0x140CC5800`, requires associated record type 3 and non-null `+0xB0`, then applies predicate `0x140CB7B10`. If valid, type152 returns the condition object's original `+0x10` DWORD.
+- Type155: `CTREmblemManager::0x14104B110` enumerates Emblem metadata, performs the same metadata `+0x3C` -> `CClientItemList +0x20` join and predicate filter, appends qualifying metadata nodes, and the evaluator returns vector count.
+- This is proven as Emblem metadata joined to ClientItemList records and filtered by a Client predicate. Do not assert exact ownership/count/reward semantics: EmblemInfo `+0x3C` column name and predicate business meaning remain unresolved. The item-list population source is also unresolved.
+- These paths do not directly consume the raw1056 Event List ACK tree at `CTREmblemManager +0x30`. This supersedes previous shorthand that called `0x14298A300` the TLS root; root is `0x14298A2E0`, tree is `+0x20` at `0x14298A300`.
+- Detailed report: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md.
