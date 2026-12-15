@@ -324,3 +324,15 @@ Owner-provided database object inventory text (2026-11-07) lists these relevant 
 Type155 conclusion: the Client's filtered EmblemInfo count and the old Server's fixed ACK are not equivalent. Current and legacy Server sources do not expose a verified user-list/count source. The next evidence target is the actual definitions and transitive tables for the four Emblem routines plus the mission loader, and the Client-side initializer/population path for secondary tree `0x14298A300`. If those DB definitions are unavailable, the project may design new schema/procedures only after a full existing-schema census; no schema is created from routine names alone.
 
 Verification: GitHub source inspection of the legacy Server commit, legacy SQL LFS pointer inspection, and owner-provided routine-name inventory. No production code, SQL, migration, config, or database changed; no build/runtime/Live Client test.
+
+
+## 2026-12-15 Type155 +0x3C field-layout refinement
+
+A follow-up crosswalk against the actual Client EmblemInfo copy routine at `0x1410453C0` and R188607 `tblEmblemInfo.txt` header refines the Type155 key interpretation:
+
+- The EmblemInfo copy routine copies a byte at object +0x38 and a DWORD at object +0x3C. In the resource header these are the adjacent `fdType` and `fdHiddenRank` fields (the header's blank unnamed column after `fdName` does not represent a value column). Thus the Type155 enumerator's `[record+0x3C]` lookup key maps to `fdHiddenRank`, not `fdNum`, `fdItemNum`, or an acquired-emblem ID.
+- This is a critical warning against treating the Type155 vector as a simple owned-Emblem inventory count. It enumerates EmblemInfo records, uses each record's `fdHiddenRank` value as a key into the secondary generic condition tree, and counts only entries whose recursive condition passes. The predicate may be account-state dependent, but no evidence yet shows it is a user ownership lookup.
+- Resource sample rows show `fdHiddenRank` is a boolean-like value and `fdItemNum`/ `fdFarmItemNum` are separate fields at later offsets. The Type155 function does not directly read those item-number fields at this lookup site.
+- The other nearby manager helper at `0x14104B3D0` uses resource ID `0x33E` and the same global tree, but this is not the EmblemMissionInfo loader: the EmblemManager loader explicitly loads `EssenEmblemMissionInfo.txt` with resource ID `0x29` at `0x141043CEF`. Do not conflate the two paths.
+
+Updated interpretation: Type155 is a filtered EmblemInfo/hidden-rank condition count, not yet proven to be “owned titles count.” The resource's human-readable mission label and the evaluator's exact semantics must be reconciled before implementing a Server-side progress source. The earlier Type155 wording “qualifying/acquired title records” is descriptive only and must not be treated as an ownership contract.
