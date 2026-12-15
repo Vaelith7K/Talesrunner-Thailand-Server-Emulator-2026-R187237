@@ -874,3 +874,13 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - MissionHolder kind15 update takes absolute achieved points; Type44 must resolve map-list membership and compute the new count, not pass mapId as achievedPoint. RoomServer has no direct MissionHolder call; integration should use a deliberate internal message to AgentServer.
 - Detailed evidence and blockers: `R188607_Helper_Type44_Type65_StageEvent_And_Server_Result_Audit.md`.
 - Immediate next: join all Type44 resource map-list values to deployed MapInfo/MapRoomKinds; establish Client GameMode3/4 ↔ Server GameMode/RoomKind; then design safe idempotent RoomServer→AgentServer progress update. No production implementation yet.
+
+
+## Helper Type44/65 resource MapNum crosswalk — 2026-12-15
+
+- Research repo snapshot: `Vaelith7K/TalesRunner-R188607-Server-Research` main `3b0f4718fc57ba9b1a8ab00085fc4f95aa56654f`. ConditionGroup blob `153ac214aa96134edf33c6b3d32bf4758f303804`, ConditionGroupList `63760bde61c1836a1bbe0880357c5fddbc4286bb`, MissionStepInfo `fabc22506918cc9015439e2a7cd5a8342c28642d`, HelperMissionInfo `5f115adf89abef74c815b5898b1a74f920f99857`.
+- Type44 missions 23699–23749 each have Type1 GoalPoint=MapNum and Type44 condition `operator=2, goal=2100000000, accumulative=true`. All 51 MapNums match at least one fetched `map_list_*` resource. Crosswalk is in the Type44/65 report; key examples: 23699→701, 23700→5035, 23701→1606, 23749→5149.
+- Type65 missions 23750–23758 have Type1 MapNum 8002,8102,8202,8301,8401,8501,8601,80101,80001 and Type65 `operator=2, goal=2100000000, accumulative=true`. Each MapNum matches a `# 기본맵` base-map entry in the respective boss map-list resource; mission descriptions specify Normal difficulty. Exact mapping is in the report.
+- MissionStepInfo thresholds are 1,5,10. Type44 is a per-map accumulated play count; Type65 is a per-map accumulated boss-condition count, but server-authoritative boss clear remains unresolved.
+- Server MapHolder uses numeric Int32 MapNum and RoomKind→MapNum allowlist; deployed DB contents are unavailable, so presence of every map row is not yet verified.
+- Immediate next: validate Client GameMode 3/4 to Server RoomKind/GameMode, design idempotent Type44 progress update at start-loading, and continue Type65 boss-clear trust audit.
