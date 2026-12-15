@@ -1086,3 +1086,11 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Type154 has an existing narrow MissionKind15 update guard using `usp_IndividualRecordGetGame.fdDistance / 100`, but the persisted distance originates from Client-supplied RaceDistance. It blocks direct achievedPoint forgery, not distance spoofing.
 - SQL architecture candidate: condition/event progress store + unique Helper claim ledger `(fdUserNum,fdMissionNum,fdMissionStep)`; no DDL is approved until event idempotency, class100 grant enlistment, class2904 mutation, transaction ownership, and rollback are specified.
 - No production C#, opcode, SQL, migration, or config change; no DB/build/runtime/live-client verification.
+
+
+## Helper Reward Step validation gap — full AgentServer Packet sweep (2026-12-15)
+
+- All 64 tracked `AgentServer/AgentServer.Packet/*.cs` files were fetched and searched. Only `Mission.Handle_UpdateMission` calls `MissionHolder.UpdateByCondition`; no other Packet handler directly routes gameplay events into the kind-15 condition updater.
+- Kind15 UpdateMission validates count, duplicate condition IDs, and ConditionGroup membership, then persists Client-supplied achievedPoint. Type154 alone is recomputed from `usp_IndividualRecordGetGame.fdDistance / 100`; other Helper conditions remain Client-fed on this path.
+- Existing `ConditionDBCheck` covers only Helper types22/26/51. Their resource rows are documented in Section18 of the reward reference report. The SQL body is unavailable. Legacy CompleteMission calls this DB check, but the new Reward Step request/claim path does not yet exist and cannot inherit that guarantee by assumption.
+- No production changes. Next: map the remaining Helper types to their domain-owning Server event/state and define a safe internal event bridge; retain Type44 start-loading validation, Type65 boss-clear, Type152/155 Emblem, cursor persistence, and atomic item100+point2904 grant as blockers.
