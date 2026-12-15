@@ -1252,3 +1252,10 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Correct paired artifacts: `trgame_unpacked(1).exe` and `trgame_unpacked_opcode(2).csv`, both uploaded Dec 12. Exclude the older Nov 8 `trgame_unpacked_opcode(1).csv` from R188607 conclusions.
 - Correct Event raw opcodes: Season Pass UserInfo 1199/1330 (ACK b4 b4); Collection Helper 615/312 (ACK b4), failed ACK2051; Daily Event Status1123/756, failed1625; Schedule Reward 799/1007 and 1579/927; User Point1811/1277; Day Period Point1070/450; Event Period Point726/2036; Team Lucky Bag1227/1237; Team Lucky Bag Material1797/748; New Season Pass Reward1000/1743. Full payload layouts remain open.
 - Withdraw previous false links: parser VA `0x1408648a0` checks 260=PIERO_LEADER_ADVERTISE_ACK, not Season Pass; sender VA `0x1406f0990` writes room commands 824/1485, not Collection Helper. Season Pass raw1330 and Collection Helper raw312 receive parsers remain unidentified.
+## Season Pass outbound packet evidence — 2026-12-16
+
+- Client R188607 VA `0x14075a410` constructs raw1199 NEW_SEASON_PASS_USER_INFO_REQ: UInt16 opcode 1199, zero application payload; packet send path `0x1406e8f90`. EventChannelRenewal init caller `0x1401f3813`.
+- Client R188607 VA `0x14075a4a0` constructs raw1000 NEW_SEASON_PASS_REWARD_REQ: UInt16 opcode 1000 plus 7-byte app body: Int32 caller EDX, UInt8 constant 3, UInt8 caller R9B, UInt8 constant 0. Field semantics are not yet known. UI callers include `0x1401e810c` and `0x14021cd3f`.
+- Raw1000 ACK is raw1743 with manifest fixed annotation `b4`; its receive parser and returned Int32 semantics remain unknown. Raw1330 Season Pass UserInfo ACK receive parser/callback mapping remains unknown.
+- Supplied 20-second loopback pcapng contains no decodable Event protocol payload and cannot be used to validate these packet shapes.
+- No production changes, build, or Live Client test. Next: trace raw1000 caller UI state and raw1330/raw1743 receive parsers.
