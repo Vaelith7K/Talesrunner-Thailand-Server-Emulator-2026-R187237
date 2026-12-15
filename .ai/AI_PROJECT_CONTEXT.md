@@ -830,3 +830,6 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Server NormalRoom exposes MapNum, PlayingMapNum, GameMode, RoomKindID, RuleType, isPlaying. GameRoomEvent.Execute_GameEnd is the result boundary. However GameRoomHandle.Handle_GameEndInfo accepts Client-supplied GameEndType and RaceDistance directly; 1/2/5 vs3/4 ranking semantics do not make those client values trusted. Do not authorize Type65 clear rewards from GameEndType alone.
 - Full report: reports/R188607/R188607_Helper_Type44_Type65_StageEvent_And_Server_Result_Audit.md.
 - Next: trace Type44 optional payload and map ID join; trace Type65 server-verifiable clear/difficulty predicate; only then implement authoritative progress. Other condition types and Reward Step cursor/grant remain unresolved.
+
+
+- Additional Type154/raw1989 sender callsite: `RoomServer.Packet.GameRoomEvent.Execute_GameEnd` sends `GameRoom_UpdateIndividualGameRecord` to each participant after normal room result/rank processing, then sends `GameRoom_RewardResult`. This proves the Individual Record notification is part of normal game-end flow, not only the separate mini-game round path. `NormalRoom` exposes PlayingMapNum/GameMode/RoomKindID/RuleType for further Type44/65 validation. Full detail appended to the Type154 crosswalk report.
