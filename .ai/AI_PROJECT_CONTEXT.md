@@ -1154,3 +1154,11 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Type155 counts EmblemInfo records whose hidden-rank-keyed recursive generic condition passes. This may depend on account state, but it is not proven to be an ownership query. Do not implement it as COUNT of owned items until the condition tree and data owner are identified.
 - `EssenEmblemMissionInfo.txt` is loaded with resource ID 0x29; nearby helper using 0x33E is a different path and must not be conflated.
 - The report now marks Type155 semantics as filtered EmblemInfo/hidden-rank condition count; reconcile the mission label with actual predicate before Server implementation.
+
+
+## Client Emblem acquisition-user-list packet discovery — 2026-12-15
+
+- The Client has distinct packet families: `EMBLEM_USER_INFO_LIST_REQ/ACK` and `EMBLEM_ACQUISITION_USER_LIST_REQ/ACK/FAILED_ACK`.
+- `onRecvChaosEmblemAcquisitionUserListOK` callback at `0x1415ECE80` calls `0x14183CDC0`; the latter processes 0x28-byte records, uses record +0x20 as a lookup key, and builds a manager-owned per-user Emblem collection. Exact field name and backing DB source remain unknown.
+- This is a candidate true user-owned Emblem list, separate from Type155's EmblemInfo/hidden-rank recursive-condition count. It is not yet proven Type155 reads it. Trace predicate dependencies and request/ACK wire structure before implementation.
+- Legacy Server's inspected Emblem user-info path is static ACK; no verified acquisition-user-list handler/data source found.
