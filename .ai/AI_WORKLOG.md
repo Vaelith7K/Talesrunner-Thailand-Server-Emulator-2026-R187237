@@ -1138,3 +1138,10 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - No SQL/table/schema/opcode/ACK/config changes. The stored procedure body remains unavailable; no internal SQL semantics inferred.
 - Verification: static source review only. No Release build, tests, runtime, DB execution, packet capture, or live Client verification.
 - Next: design a Server-owned StepInfo threshold source and replay-safe claim cursor; then identify a player-facing class2904 grant path. The inspected MissionHolder has no StepInfo loader, so do not hardcode the Client resource table into production code without a controlled resource-loading design.
+
+
+## 2026-12-15 — Type154 guard boundary clarified
+
+- Confirmed `MissionHolder.ConditionDBCheck` still omits Type154 and `Handle_CompleteMission` calls this separate legacy check before `usp_mission_CompleteMission`. The SQL procedure body is unavailable, so do not claim the Type154 progress patch proves legacy CompleteMission eligibility.
+- The new guard only prevents future client-forged Type154 achievedPoint values through the MissionKind15 UpdateByCondition path. Old forged values persisted before this patch may remain.
+- A Reward Step claim handler must re-read the authoritative Individual Record distance at claim time; it must not trust cached or previously persisted achievedPoint. Clarification appended to `R188607_Helper_Type154_ServerProgress_Authoritative_Read_Guard.md`.
