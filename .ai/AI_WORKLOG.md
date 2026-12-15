@@ -1213,3 +1213,15 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Updated `reports/R188607/R188607_Helper_Type44_Type65_StageEvent_And_Server_Result_Audit.md` with this trust-boundary addendum.
 - No production source, opcode approval, SQL, or config change. Static source/translator review only; no build, runtime, DB, packet capture, or live Client verification.
 - Next: trace Client Type65 producer predicates at 0x141474D74 / 0x1414765BE and establish any exact Type65 resource-code -> deployed Server MapNum/GameMode join before implementing progress.
+
+
+## 2026-12-15 — Type65 Client producer predicates narrowed to BossCtrl paths
+
+- Re-materialized Library `trgame_unpacked(1).exe`; SHA-256 rechecked as `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Disassembled Client Type65 producer helpers `0x1414763E0` and `0x141474B40` plus their callers.
+- Producer `0x1414763E0` emits (65,1) through `0x1417224E0`. Caller `0x1404E0E6A` is in a path containing string `BossCtrl` and queries `boss_gauge_only_`; helper validates a keyed record, queries that property via `0x141460740`, calls vtable methods +0x20/+0x30, requires return 6 and an additional DWORD <=0 before event emission. Exact field/method semantics and difficulty meaning remain unresolved.
+- Producer `0x141474B40` is a second Type65 event source. It checks an eligible Client object-list node with DWORD +0x30 == 0xA0, obtains values through virtual methods, validates a keyed ConditionGroup record, and emits only on a branch where the caller-supplied EDX difference is non-positive. Multiple callsites found; caller-specific fields are not named.
+- Type65 is now narrowed to Client BossCtrl/state-evaluation paths, not simply a generic GameEndType notification. No proof connects Client BossCtrl to Server NormalRoom.CorunBossHP/ObjectBoss; do not treat them as the same state. Corun boss-energy handlers are client-fed as recorded in the prior addendum.
+- Updated `reports/R188607/R188607_Helper_Type44_Type65_StageEvent_And_Server_Result_Audit.md` with producer-level disassembly evidence.
+- No production source, opcode mapping/approval, SQL, or config change. Static Client EXE analysis + Server source review only; no build/runtime/DB/packet capture/live Client test.
+- Next: resolve BossCtrl field/method semantics and producer-A caller contexts, then establish exact Client map ID / Server MapNum / RoomKind / difficulty join before any Type65 Server progress implementation.
