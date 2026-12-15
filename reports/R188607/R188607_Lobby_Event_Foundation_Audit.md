@@ -678,3 +678,29 @@ Static disassembly was performed on the correct R188607 pair (`trgame_unpacked(1
 2. Identify the receive dispatch/parser for raw ACK1330 and prove the wire-to-callback mapping for `0x14163e470`.
 3. Trace raw ACK1743's receive parser and its success/failure state update.
 4. Trace raw615 and raw312 independently; do not mistake the Client's internal event dispatcher references for network senders.
+
+
+## 19. 2026-12-16 — Season Pass GetBtn callers and callback-registration correction
+
+A second disassembly pass traced both known Event/Lobby call sites of the raw-1000 request builder and reclassified the previously cited 0x14163e470 routine.
+
+### Raw 1000 caller UI evidence
+
+- At VA 0x1401e7e85 onward, the UI event handler compares the control name against the exact string GetBtn. In that branch it obtains the request arguments from object offsets [RBX+0xA8C] (Int32) and [RBX+0xA44] (UInt8), then calls the established raw-1000 builder at 0x14075a4a0 via call site 0x1401e810c.
+- The same handler also recognizes other local UI control names including GuideBtn, LevelUpBtn, PrevBtn1, NextBtn1, and UpgradeBtn. These are GUI event names, not network opcodes.
+- At VA 0x14021ca44 onward, a second UI event handler also compares its control name against GetBtn. It obtains the Int32 and UInt8 from [R15+0x2BC] and [R15+0x2C4], then calls 0x14075a4a0 at 0x14021cd3f.
+- This confirms raw1000 is emitted from GUI GetBtn handling in at least two UI code paths. It does not yet identify the semantic meaning of either field, the exact reward-key domain, or whether these two controls represent the same Season Pass page/model.
+
+### Correction: VA 0x14163e470 is not the raw ACK parser
+
+- The earlier working note described 0x14163e470 as the callback receiving a 48-byte-stride vector. Reinspection shows this VA is a UI callback-binding/registration routine, not the network receive parser.
+- It references the named handler string CTRNetEventHandler::OnRecvNewSeasonPassUserInfoAck and performs UI object/tree work, including processing 48-byte records and updating the relevant UI collection.
+- Adjacent routine 0x14163e680 references CTRNetEventHandler::OnRecvNewSeasonPassUserRewardAck and processes 0x20-byte records. These names are UI/script callback binding identifiers in this code path; they do not establish where raw ACK bytes are parsed.
+- Therefore the raw1330 receive parser and the actual network-dispatch-to-UI-callback path remain unidentified. Likewise, the raw1743 receive parser and its returned Int32 semantics remain unidentified. Do not cite either registration routine as proof of a receive parser.
+
+### Status and next work
+
+- Strongly supported: raw1000 is triggered by local GUI GetBtn events in two code paths; the previously established seven-byte request serialization remains unchanged.
+- Unknown: semantic names/constraints for the Int32 and trailing variable UInt8; mapping of the 48-byte UserInfo records and 0x20-byte Reward records to raw ACK wire fields; actual parser/dispatcher for raw1330 and raw1743.
+- No Server source, opcode manifest, SQL, migration, runtime configuration, or database changes. No Release build or Live Client test.
+- Next: locate the concrete CTRNetEventHandler method bodies/registration table and trace their raw receive dispatcher; then trace the two GetBtn model fields to the Season Pass resource/model data. Continue raw615/raw312 independently.
