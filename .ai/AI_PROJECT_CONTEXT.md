@@ -1025,3 +1025,25 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - No fetched player-facing C# callsite in this audit proves a class2904 writer. This is a scoped finding, not repository-wide proof; code search did not return usable branch-specific matches.
 - Updated reward analysis report Section 12. No production source/opcode/SQL/config changes. No DB, build, runtime, or live Client verification.
 - Next: continue checking remaining packet/domain handlers and helper abstractions for hidden C# point writes; keep DB procedure internals opaque. If no player-facing writer emerges, the blocker remains deployed SQL contract or an explicitly approved new atomic Server-owned claim/grant schema.
+
+ 
+## Helper Reward Step — extended opaque reward-path audit
+
+- Recovered current GitHub state before continuing: branch `work/r187237-room-inner-opcode-compat`, HEAD `cbfe84cfff54fc6a3fdd3b5acdc32244d93fb73d`; comparison against the previously recorded HEAD was identical (0 ahead / 0 behind).
+- Read the current `.ai/AI_PROJECT_CONTEXT.md`, `.ai/AI_WORKLOG.md`, and the latest legacy reward/UserPoint analysis report before source review.
+- Extended the scoped source audit to `ThankOfferingHandle.cs`, `EventPickBoardHandle.cs`, `Anniversary.cs`, `Archives.cs`, `DiceBoardHandle.cs`, `DolimpanHandle.cs`, `TalesKnightHandle.cs`, and `AgentServer.Database/MySqlCommandHelper.cs`.
+- Findings: Thank Offering has separate normal/HC point reads; Dolimpan has a dedicated DolimpanPoint domain; Event Pick Board, Anniversary, Archives, Dice Board, and Tales Knights expose reward/progression stored-procedure wrappers but their SQL bodies are unavailable. C# only visibly updates cached TR/EXP in the identified type-200/type-500 branches; no class-2904 UserInfoPoint writer was established in these files.
+- `MySqlCommandHelper` owns its connection and exposes no transaction injection/commit/rollback surface. This limits that helper as a direct vehicle for an external claim-ledger + grant transaction, but does not rule out transactions inside stored procedures or direct-connection callers.
+- Added Section 13 to `reports/R188607/R188607_Legacy_Mission_Reward_And_UserPoint_Procedure_Reference_Analysis.md` and continuity notes here.
+- Verification boundary: static inspection of fetched branch source only. No SQL procedure bodies, DB execution, Release build, runtime test, or Live Client verification. No production C#, opcode, SQL, or config changes. Keep raw 1651/836/1851 unmapped.
+- Next: continue scoped source tracing of remaining reward handlers and DB callsites for any direct UserInfoPoint/group-2904 writer; if none is found, report only the exact inspected scope. Do not implement Helper grant logic until authoritative reward persistence and a user+MissionID+StepIndex atomic claim boundary are proven or explicitly designed.
+
+ 
+## Reward Step audit continuation — 2026-12-15
+
+- Latest verified branch HEAD: `cbfe84cfff54fc6a3fdd3b5acdc32244d93fb73d`; branch compare against prior recorded HEAD was identical.
+- Additional scoped source audit covered Thank Offering, Event Pick Board, Anniversary, Archives, Dice Board, Dolimpan, Tales Knights, and AgentServer MySqlCommandHelper. These reveal several opaque reward procedures and separate point domains, but no visible C# writer to UserInfoPoint group 2904 in those files.
+- Thank Offering normal/HC points and DolimpanPoint are separate event currencies. Do not conflate them with Helper class 2904.
+- MySqlCommandHelper does not expose transaction injection or explicit transaction lifecycle methods; direct-connection callers and stored-procedure internals remain possible.
+- See Section 13 of `reports/R188607/R188607_Legacy_Mission_Reward_And_UserPoint_Procedure_Reference_Analysis.md` for exact scoped findings and caveats.
+- No production code, opcode, SQL, or config changed; no DB/build/runtime/live-client verification.
