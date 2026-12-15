@@ -1497,3 +1497,15 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Appended Section 16 to `reports/R188607/R188607_Legacy_Mission_Reward_And_UserPoint_Procedure_Reference_Analysis.md`, and updated Project Context.
 - Verification: GitHub source fetch/static inspection only. No deployed SQL definitions, DB execution, production C#/opcode/SQL/migration/config edits, Release build, runtime, packet-capture, or Live Client test.
 - Next: obtain authoritative SQL/schema contracts for the candidate procedures and underlying reward routines, or define an approved Server-owned atomic claim/grant schema for `(userNum,missionID,stepIndex)` covering class100 and class2904. Keep raw1651/raw836/raw1851 unmapped until all required contracts are established.
+
+
+## 2026-12-15 — Helper condition event-source trust audit
+
+- Re-read current Context, Worklog, and Reward Step evidence reports at GitHub HEAD `4b74dd35ba896b0b65c7820cf2cd1fb8e22c1bcd`.
+- Revalidated `MissionHolder.UpdateByCondition`: a narrow Type154 MissionKind15 override already exists and reads `usp_IndividualRecordGetGame.fdDistance / 100`, failing closed if the read fails. The source is not cheat-proof because RoomServer currently accepts Client-supplied RaceDistance into the Individual Record update path.
+- Audited Type44: 51 Helper missions have a Client/resource map-specific stage-play condition; however, `MapHolder.ResolveChangeMap` accepts positive requested maps without allowlist validation, and StartLoading may continue after missing MapInfo/allowlist warnings. Future event recording needs fail-closed MapInfo + RoomKind membership + final PlayingMapNum validation and a unique room-session idempotency key.
+- Audited Type65: `GameEndType` comes from the Client packet; AssaultMode boss object HP initialization and damage values are also Client-fed. No trustworthy boss-clear predicate is established.
+- Rechecked Emblem-backed Type152/155 reports: CTREmblemManager metadata joins CClientItemList records through an unresolved predicate; the Server's current Emblem stubs/acquire path do not establish the same progress data source.
+- Appended Section 17 to the Reward/UserPoint reference report and updated Project Context.
+- No production C#, opcode, SQL, migration, or config change. No database execution, Release build, runtime, packet capture, or Live Client verification.
+- Next: complete the server/client source crosswalk for remaining Helper condition families and identify a trustworthy event source or explicitly classify unsupported types. Only then finalize the Helper progress schema and atomic class100/class2904 claim transaction.
