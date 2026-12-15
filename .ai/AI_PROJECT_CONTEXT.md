@@ -778,3 +778,14 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 
 
 - Type154 callback pointer-array clue: .rdata array starts at `0x141F52760`; slot25 -> `0x1415ED490`, slot26 -> `0x1415ED570`. No direct base reference or preceding MSVC COL was found, so do not classify it as a packet dispatch table/vtable or assign a raw opcode from its slot index. See the Type154 trace report.
+
+
+### Latest Type154 callback refinement — 2026-12-15 (supersedes earlier unresolved-key wording)
+
+- The Type154 evaluator's lookup key is already resolved: constant Map Key1 -> DWORD state +0x08. Do not treat this as an outstanding key-crosswalk task; older paragraphs above that say the exact Type154 key is unresolved are historical and superseded by `R188607_Helper_Type154_Key1_State_Payload_Trace.md`.
+- Callback A `0x1415ED490` copies a 24-byte RDX payload into state +0x04..+0x1B and emits Client Mission event (154,1).
+- Adjacent callback B `0x1415ED570` copies another 24-byte payload into state +0x1C..+0x33 without emitting that same Type154 event. Both use the same state accessor and session/global gate. The destination ranges form a contiguous 0x30-byte region, but there is no proof that one packet invokes both callbacks.
+- Key1's backing DWORD at state +0x08 is payload DWORD +0x04 of callback A. Callback B does not write it.
+- Their pointers occupy slots25/26 in the .rdata function-pointer array at `0x141F52760`; array owner and receive registration are unknown. No direct base reference was found. Do not infer raw opcode from table slot.
+- Current exact next target: identify the owner/registration or indirect dispatch path that calls callback A/B, then trace RDX to the raw receive parser. After that, match the 24-byte payload to the Server-side serializer and authoritative source.
+- Updated report: `reports/R188607/R188607_Helper_Type154_Key1_State_Payload_Trace.md`.
