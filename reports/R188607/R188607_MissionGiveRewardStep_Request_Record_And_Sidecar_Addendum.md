@@ -152,3 +152,13 @@ Raw1449 is now identified by Client CSV and sender disassembly as `eServer_GUILD
 The Reward Step success ACK consumer at `0x141666610` reads the first three DWORDs of each 20-byte record and ignores the final two. The existing Server `MissionGiveReward_ACK` serializer emits five Int32s per row (type, id, count, int.MaxValue, 0), providing a matching row-width/first-three-field reference only. The new ACK header and grant transaction remain separate and unproven. See:
 
 `reports/R188607/R188607_RewardStep_ACK_20Byte_Record_And_HelperReward_Crosscheck.md`
+
+
+## 2026-12-15 revalidation — exact dual-send sequence and callback argument separation
+
+- Re-disassembly confirms caller `0x1400F8830` calls sender `0x140701E20` at `0x1400F8BF4`. Sender writes raw1651 (`0x0673`) first, followed by 12 payload bytes: MissionInfo descriptor payload DWORD +0x0C, MissionID, and selected StepIndex. The first DWORD remains semantically unresolved.
+- The same sender then conditionally writes raw1449 (`0x05A9`) with no body when the `EnableMissionSystem` setting is not the string `false`. It uses the same `0x1406E8F90` network send helper. Thus sender `0x140701E20` emits both the Reward Step request and a separate conditional Guild Mission refresh sidecar; the latter is not part of the 12-byte request body.
+- Success callback `0x1415EC0D0` reads header DWORD +4 only for logging, while reward records are passed separately as a 20-byte-stride vector. Neither header DWORD receives a semantic name.
+- Failure callback `0x1415EC170` reads/logs header DWORD +4, but the error value passed to `0x141727200` is separately dereferenced from the callback's `r8` argument. The UI path uses that separate DWORD as its error selector. Do not conflate it with either header DWORD.
+- Helper user-list success wrapper `0x1415ECB20` forwards a parsed tree/map-like object to `0x1400F3600`, which copies it into manager state via `0x1400E8BC0`. This confirms only the post-parser object shape; raw312 wire map encoding remains unresolved.
+- Detailed revalidation: `reports/R188607/R188607_RewardStep_Request_Send_And_Callback_Argument_Revalidation.md`.
