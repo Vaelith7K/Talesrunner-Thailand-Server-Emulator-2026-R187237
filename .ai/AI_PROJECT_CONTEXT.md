@@ -816,3 +816,6 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - MissionHolder loads `EssenMissionConditionGroup` and group relationships but has no Helper StepInfo loader. Do not hardcode StepInfo thresholds; design controlled resource loading before claim implementation.
 - Still unresolved: per-MissionID step cursor persistence/replay protection, class100 + class2904 grant transaction, and class2904 player-facing write primitive.
 - Verification static source review only; no build/test/runtime/DB/live Client verification.
+
+
+- Type154 guard boundary: `MissionHolder.ConditionDBCheck` still excludes Type154; `Handle_CompleteMission` calls that separate legacy check and then `usp_mission_CompleteMission`, whose body is unavailable. Do not claim the new UpdateByCondition guard validates legacy mission completion. Old forged Type154 achievedPoint values may remain persisted; any Reward Step claim handler must re-read the authoritative Individual Record distance at claim time.
