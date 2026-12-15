@@ -1464,3 +1464,15 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Added Section 13 to `reports/R188607/R188607_Legacy_Mission_Reward_And_UserPoint_Procedure_Reference_Analysis.md` and continuity notes here.
 - Verification boundary: static inspection of fetched branch source only. No SQL procedure bodies, DB execution, Release build, runtime test, or Live Client verification. No production C#, opcode, SQL, or config changes. Keep raw 1651/836/1851 unmapped.
 - Next: continue scoped source tracing of remaining reward handlers and DB callsites for any direct UserInfoPoint/group-2904 writer; if none is found, report only the exact inspected scope. Do not implement Helper grant logic until authoritative reward persistence and a user+MissionID+StepIndex atomic claim boundary are proven or explicitly designed.
+
+
+## 2026-12-15 — RoomServer generic reward and UserPoint candidate trace
+
+- Recovered the branch and verified latest HEAD before this pass was `d0965ee8c15dfd303fbaee89c6417bf80644240c`.
+- Inspected `RoomServer/RoomServer.Packet/GameModeHandle.cs`, `GameRoomEvent.cs`, `GameRewardHolder.cs`, `GameRewardResult.cs`, and `GameRoom_RewardResult.cs`.
+- Found parameterized `UpdateUserPoint(UserNum,rewardGroup,deltaPoint)` calling `usp_updateUserPoint`; its observed callsite in GameModeHandle uses group 2400 for MiniGame Star Point. This does not prove group 2904 compatibility or that the procedure writes the same storage as `usp_requestUserPoint`.
+- Found `GetGameReward` and `GetBonusStageGameReward` calling opaque `usp_gameReward_GiveReward` with parallel group/subgroup/rewardType/rewardID/amount lists and consuming returned reward records. This is a generic game-result grant candidate, but SQL semantics, class2904 support, and claim idempotency remain unknown.
+- Competition `UserPointGathering`, Competition event points, and Dungeon Raid points are separate domain balances. Park Capsule V2 inner 10 is explicitly ACK-only and does not grant a reward.
+- Added Section 14 to the Reward/Procedure Reference Analysis and updated Project Context. No production code/opcode/SQL/config changes.
+- Verification boundary: source fetch/static inspection only; no deployed SQL definitions, DB execution, Release build, runtime, or Live Client verification. Raw 1651/836/1851 remain unmapped.
+- Next: obtain authoritative deployed SQL definitions/schema for `usp_updateUserPoint`, `usp_gameReward_GiveReward`, and group-2904 storage before approving any Helper reward path; retain a user+MissionID+StepIndex atomic claim boundary.
