@@ -1684,3 +1684,15 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Updated the dedicated Type155 trace, main Helper evaluator report, domain source matrix, Project Context, and this Worklog. The exact ItemEX value object at tree-node +0x28, its relationship to virtual/supply descriptors, +0xB0 condition construction, and predicate account-state reads remain open.
 - No production C#, opcode, SQL, migration, configuration, or DB changes. No DB execution, Build, Runtime, packet capture, or Live Client test.
 - Next: trace ItemEX row7538 value-object construction and descriptor resolution, identify the +0xB0 condition-object constructor, then map recursive predicate lookups to account-owned state. Keep raw1778 acquisition-user-list separate until a direct dependency is proven.
+
+
+## 2026-12-15 — Final Type155 key crosswalk: ItemEX row7538 (supersedes ItemDesc7538 candidate)
+
+- The previous correction correctly fixed the EmblemInfo column alignment (`fdHiddenRank=7538`, `fdItemNum=7526`) but incorrectly treated base ItemDesc row7538 as the +0x20 tree candidate. Further disassembly separates the loader maps.
+- Base `tblAvatarItemDesc.txt` loader path `0x140CD0C40` populates `CClientItemList +0x60` in the inspected insertion path. ItemEX loader `0x140CC3430` populates `CClientItemList +0x20` keyed by `fdNum`. Therefore base ItemDesc row7538 is not the evidence for the Type155 secondary-tree key.
+- Research ItemEX resource `script/clientiteminfo/tblavataritemdescex.txt` contains exact row7538: `7538,10877,10727,false,0,1`. It matches EmblemInfo row1 `fdHiddenRank=7538` and maps to VirtualItemDesc10877 / SupplyItemDesc10727, no expiry, count1.
+- Referenced base ItemDesc10877 is `fdType=4`, category90002, “หมิงหมิงหมีเหลือง”; ItemDesc10727 is `fdType=3`, category0, “เสื้อฮู้ดกันหนาวสีเหลือง 30 วัน”. The supply descriptor's type3 is consistent with the Type155 enumerator's type3 branch, but does not prove that the object at tree-node +0x28 takes its type from SupplyItemDesc or that +0xB0 points to the same condition object.
+- ItemEX row1 (fdNum1, Virtual248/Supply239) is unrelated to this key. The matching candidate is ItemEX row7538, not row1 and not base ItemDesc7538.
+- Updated the dedicated Type155 trace, main Helper evaluator report, domain source matrix, and this Worklog. Project Context already reflects ItemEX row7538 and the +0x60/+0x20 loader separation.
+- Open questions: identify the exact object stored at ItemEX tree node +0x28; trace resolution from ItemEX 7538 to Virtual10877/Supply10727; identify who constructs/attaches +0xB0; map the recursive predicate's account-state reads. No production code, SQL, migration, configuration, or DB changes; no Build, Runtime, or Live Client test.
+- Next: follow ItemEX value construction and the type3 supply descriptor condition attachment, then continue into account-state predicate dependencies. Keep raw1778 acquisition-user-list separate until direct dependency is proven.
