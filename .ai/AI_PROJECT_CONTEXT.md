@@ -575,32 +575,27 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Do not infer header/record semantics beyond proven reads. No Server source or opcode approvals changed. Next: authoritative Helper event producers and atomic reward grant/claim boundary.
 
 
-### Helper condition Client evaluator dispatch reconnaissance — 2026-12-15
-- Client `CTRGameMissionConditionManager::getAchievedPoint` at `0x14172DC30` dispatches condition types 2–157 by jump table. Helper types 44, 65, 152–155 have distinct code paths; semantics remain unresolved.
-- Client `_updateCondition` at `0x14172D050` locates type-specific condition data, calls `getAchievedPoint`, and updates Client-side progress structures. This is not proof of Server event parity.
-- The Client type cases call different subsystem/state routines; do not infer their semantics from numeric type IDs.
-- Report: `reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md`.
-- Next: trace each type's state dependencies and find authoritative Server equivalents before designing Helper progress validation or Reward Step grants.
+### Helper condition Client evaluator dispatch and Server validation status — 2026-12-15
 
+- Client CTRGameMissionConditionManager::getAchievedPoint at 0x14172DC30 dispatches condition types2–157 by jump table. The Helper-specific Type44/65/152–155 cases have distinct nested/state paths; do not infer semantics from numeric IDs alone.
+- Type44: 51 Helper missions describe playing a named stage N times. Client emits event44 from 0x141655E80 with an optional-like value through 0x1417237B0; evaluator uses nested child types1/31/80 and map/mode matching. Exact payload-to-Server PlayingMapNum join remains unresolved.
+- Type65: 9 Helper missions describe Normal-difficulty boss clears N times. Client emits event65 value1 from 0x141474D74 and 0x1414765BE; evaluator uses nested child types1/31/80 and156/157. Server GameEndType is client-supplied, so it is not proof of clear. Exact server-verifiable success/difficulty predicate remains unresolved.
+- Type152/155: CTREmblemManager metadata joined to CClientItemList records and filtered by a Client predicate. Exact ownership/count semantics and authoritative Server mutation source remain unresolved.
+- Type153: child Type152 lookup plus collection/map and floating-point calculation; authoritative Server source remains unresolved.
+- Type154: now resolved as Individual Game Record distance /100 from raw1989. MissionHolder kind15 UpdateByCondition now recomputes it from existing usp_IndividualRecordGetGame.fdDistance instead of trusting the Client. Full source chain and guard are documented in the Type154 crosswalk and progress-guard reports.
+- Report: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md (historical hypotheses are explicitly corrected by its final Type154 addendum).
+- Next: finish Type44 payload-to-map mapping, Type65 clear/difficulty validation, and Type152/153/155 Server source traces. Do not authorize rewards from client-supplied achievedPoint.
 
-### Helper condition evaluator dependency trace — 2026-12-15
-- Type44 and type65 are nested/group evaluators with child condition checks, including child types 31, 80, 1, and 147 and a 1,000,000 sentinel field; gameplay meanings remain unresolved.
-- Type152 returns its condition DWORD +0x10 only after a Client manager validator succeeds; correction to the earlier short-path description.
-- Type153 performs child type152 lookup plus collection/map and floating-point calculation; type154 performs manager-backed lookup and scales the returned value by 1/100; type155 uses a separate manager/container lookup. None have confirmed Server event equivalents.
-- Detailed dependency notes: `reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md`.
-- Next: identify data owners and actual event producers feeding each Client state store. Do not accept client-supplied progress as reward authorization.
+### Helper Mission Server validation and grant boundary — current status
 
-
-### Helper Mission Server validation and grant boundary — 2026-12-15
-- Mission.Handle_UpdateMission validates condition membership but for kind 15 persists client-supplied achieved-point values through MissionHolder.UpdateByCondition / usp_mission_ConditionUpdateAchievedPoints. It does not call ConditionDBCheck.
-- Handle_CompleteMission calls ConditionDBCheck, but that method checks only types 12,22,26,28,37,51,75,78,94,113 and returns true when no listed types were collected. Only a small subset of Helper types overlap. Stored-procedure-side validation is unknown; do not infer it.
-- Legacy usp_mission_GiveRewardEx is used by the old Mission reward route; its 20-byte record writer is a useful layout reference only, not proof of Helper Reward Step grant semantics.
-- usp_requestUserPoint is read-only in the player-facing point request path. The GM form's usp_GM_giveUserPoint is not a player Reward Step grant API. No point-2904 player grant or Helper claim/idempotency path is established.
+- Mission.Handle_UpdateMission validates condition membership. MissionHolder.UpdateByCondition now has a narrow kind15 Type154 override using Server-owned Individual Game Record distance /100; all other condition types still use client-supplied achievedPoint unless separately validated.
+- Handle_CompleteMission calls ConditionDBCheck, but that method checks only types12,22,26,28,37,51,75,78,94,113 and omits Type154. The usp_mission_CompleteMission body is unavailable; do not claim the new progress guard validates legacy completion.
+- Legacy usp_mission_GiveRewardEx is used by the old Mission reward route; its 20-byte record writer is a layout reference only, not proof of Helper Reward Step grant semantics.
+- usp_requestUserPoint is read-only in the player-facing point request path. The Helper Shop raw1127 group2904 request is mapped to the existing Handle_GetUserPoint; a player-facing class2904 grant path remains unproven.
 - Existing item reward code calls usp_giveItemByDescNum within explicit transactions in separate Attendance/Collection Renewal features. This is not proof of a combined item+point+claim transaction for Helper.
-- Client manager accessors used by condition types 152–155 still lack semantic store names and proven gameplay event producers. Do not enable these condition types in Server validation or authorize rewards based on client-reported progress.
+- Do not authorize Type44/65/152/153/155 or other unvalidated Helper conditions from client-reported progress. Type154 is only guarded in the MissionKind15 UpdateByCondition path; Reward Step claim handler must re-read it at claim time.
 - Detailed source crosswalk and boundaries: reports/R188607/R188607_CollectionHelper_RewardStep_Server_Dispatch_And_Grant_Gap_Revalidation.md.
-- No production source, opcode approvals, SQL, or config changed; no build/runtime/DB/live Client verification.
-
+- No Type44/65/152/153/155 production validation code or Reward Step claim handler has been added; no build/runtime/DB/live Client verification.
 
 ### Helper condition 152/155 owner identified — 2026-12-15
 - Client RTTI now positively identifies the TLS singleton used by condition types 152 and 155 as CTREmblemManager (vftable 0x141ECCFA8; TypeDescriptor .?AVCTREmblemManager@@; object root 0x142B2F4F0; accessor 0x141043A30).
