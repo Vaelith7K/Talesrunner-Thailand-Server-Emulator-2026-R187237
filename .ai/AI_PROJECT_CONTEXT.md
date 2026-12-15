@@ -1138,3 +1138,11 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Actual Type155 calls CTREmblemManager and enumerates EmblemInfo nodes; for each it resolves record-relative +0x3C through secondary tree `0x14298A300`, invokes recursive predicate `0x140CB7B10`, and counts only records passing the predicate. The predicate is a recursive generic condition evaluator; whether the secondary tree is user inventory, static item metadata, or another account-state collection remains unknown.
 - R188607 resource header confirms tblembleminfo columns including fdItemNum/fdFarmItemNum and essenemblemmissioninfo mission->emblem mapping. +0x3C-to-column mapping is still unproven. Do not assume the predicate is ownership until the secondary tree's population/data owner is traced.
 - Detailed corrected evidence in `R188607_Helper_Condition_Client_Evaluator_Dispatch.md`. No production code/opcode/SQL/config changes; no DB/build/runtime/Live Client test.
+
+
+## Type155 Legacy Server comparison — 2026-12-15
+
+- Legacy repo `arstacth/TRKR_SERVER_20261007` at commit `5c1bb783bccf27303fe19f9875db3cf779bbd14d` dispatches `eServer_EMBLEM_USER_INFO_LIST_REQ` to `UnknownHandle.Handle_FF6802`, which ignores Account and returns `UnknownPacket13` with fixed bytes `010000002900000001000000E03700000100009F`. No per-user SQL read/list computation exists in that packet path.
+- Legacy `emblem_AcquireEmblem` calls only `usp_emblem_AcquireEmblem(userNum, emblemNum, rankResult=1)` and treats `ret=0` as success. No ownership list is loaded into Account.
+- Legacy SQL file is Git LFS only; its body could not be inspected. Owner's 2026-11-07 routine inventory lists `usp_emblem_AcquireEmblem`, `usp_emblem_AddUserEmblemPoint`, `usp_emblem_GetEmblemInfo`, `usp_emblem_GetEmblemUserInfo`, `usp_mission_LoadEmblemMissionInfo` by name only. These are candidates, not verified contracts.
+- Type155 remains blocked pending the real definitions/result columns/relationships for those procedures and the Client secondary tree initializer for `0x14298A300`. No SQL should be invented from routine names; if unavailable, perform full schema census before designing new components.
