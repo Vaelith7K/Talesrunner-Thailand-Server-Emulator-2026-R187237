@@ -1146,3 +1146,11 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Legacy `emblem_AcquireEmblem` calls only `usp_emblem_AcquireEmblem(userNum, emblemNum, rankResult=1)` and treats `ret=0` as success. No ownership list is loaded into Account.
 - Legacy SQL file is Git LFS only; its body could not be inspected. Owner's 2026-11-07 routine inventory lists `usp_emblem_AcquireEmblem`, `usp_emblem_AddUserEmblemPoint`, `usp_emblem_GetEmblemInfo`, `usp_emblem_GetEmblemUserInfo`, `usp_mission_LoadEmblemMissionInfo` by name only. These are candidates, not verified contracts.
 - Type155 remains blocked pending the real definitions/result columns/relationships for those procedures and the Client secondary tree initializer for `0x14298A300`. No SQL should be invented from routine names; if unavailable, perform full schema census before designing new components.
+
+
+## Type155 hidden-rank key refinement — 2026-12-15
+
+- Follow-up layout crosswalk: EmblemInfo copy routine `0x1410453C0` copies a byte at +0x38 and DWORD at +0x3C; R188607 `tblEmblemInfo.txt` places `fdType` and `fdHiddenRank` in those adjacent positions. Type155's secondary-tree key at record +0x3C therefore maps to `fdHiddenRank`, not fdNum/fdItemNum or a user-owned emblem ID.
+- Type155 counts EmblemInfo records whose hidden-rank-keyed recursive generic condition passes. This may depend on account state, but it is not proven to be an ownership query. Do not implement it as COUNT of owned items until the condition tree and data owner are identified.
+- `EssenEmblemMissionInfo.txt` is loaded with resource ID 0x29; nearby helper using 0x33E is a different path and must not be conflated.
+- The report now marks Type155 semantics as filtered EmblemInfo/hidden-rank condition count; reconcile the mission label with actual predicate before Server implementation.
