@@ -168,3 +168,50 @@ This monthly reward code does show a C#-managed transaction that wraps the item 
 2. Do not infer that `usp_giveItemByDescNum` is a safe class100 grant primitive merely because it grants one item in another feature.
 3. Do not copy the monthly reward's transaction structure as-is: its eligibility check is outside the transaction and the claim marker update is not a compare-and-set.
 4. The next source-level task is to map the actual reward type handlers and item/point persistence entry points exposed by current Server source, then identify what remains opaque behind unavailable stored procedures. For database-level confirmation, obtain the exact deployed procedure definitions and schema version from the user's database export; do not invent them.
+
+
+## 8. Follow-up reward data-flow audit (2026-12-15)
+
+### 8.1 Reward type values are passed through C# as opaque integers
+
+The current `Mission.cs` legacy reward wrapper maps SQL result columns directly:
+- `rewardType` -> `ExchangeItemInfo.type`
+- `rewardID` -> `ExchangeItemInfo.id`
+- `amount` -> `ExchangeItemInfo.count`
+
+The `usp_quest_Reward` wrapper similarly maps `rewardType`, `rewardItem`, and `rewardCount` into the same three integer fields. No reward-class dispatcher or class-specific persistence logic is visible in these wrappers. The database procedures own the actual grant semantics; C# receives already-granted result descriptions. Thus `ExchangeItemInfo` is a result/serialization carrier, not proof of how class100 or class2904 is persisted.
+
+### 8.2 Quest reward path is not a reusable Helper Step grant contract
+
+The current `Mission.cs` `quest_Reward` call:
+- invokes `usp_quest_Reward(userNum, questNum, choiceRewardGroupID)`;
+- reads zero or more `rewardType/rewardItem/rewardCount` rows and a `missionNum`;
+- then updates in-memory QuestInfo challengeState to 3, increments completeCount, records endTime, and if missionNum > 0 sets the linked in-memory MissionInfo challengeState to 2.
+
+No SQL definition was available for `usp_quest_Reward`. The C# wrapper does not pass a Helper StepIndex and has no explicit transaction around any separate item/point writer. It cannot establish a per-step atomic claim contract.
+
+### 8.3 Monthly Collection item grant transaction — precise concurrency limitation
+
+The full current `ClaimCollectionMonthReward` method was inspected. It reads the configured reward item, month row, point total, and already-claimed flag before opening a transaction. Inside the transaction it:
+1. calls `usp_giveItemByDescNum` with userNum, itemDescNum, pcheck=1, pGiveCount=1, and output ret;
+2. updates the month row's `fdIsRewardItem=1` and reward item number;
+3. commits or rolls back both writes.
+
+The marker UPDATE predicate is only `fdUserNum=@u AND fdSettingMonthDate=@d`; it does not require the previous flag to be zero and the code does not verify affected-row count. The earlier `alreadyPaid` check is outside the transaction. Therefore two concurrent callers can both pass the pre-check, both grant the item, and both update the same marker before either sees the other's claim. This is a concrete duplicate-grant race in the C# transaction boundary unless hidden behavior inside `usp_giveItemByDescNum` independently prevents it (that procedure body is unavailable). Do not treat this as a safe idempotency template.
+
+### 8.4 UserPoint read contract
+
+`LobbyHandle.Handle_GetUserPoint` reads one Int32 rewardGroup from the request, calls `requestUserPoint(userNum,rewardGroup)`, then sends `GetUserPoint(rewardGroup,totalPoint,currentPoint)`. The helper calls `usp_requestUserPoint` and reads `pointAccumulated` and `pointCurrent`. For group 2100 there is a separate special case reading `UserShuInfo.fdMP`. For group 2904 the generic read path is used. No write occurs in this handler.
+
+### 8.5 Updated evidence boundary
+
+| Finding | Classification |
+|---|---|
+| Mission and Quest C# wrappers map reward type/id/count fields | Source validation |
+| The wrappers do not implement class-specific reward writes | Source validation of these wrappers only; DB procedure internals opaque |
+| Monthly Collection reward's eligibility pre-check is outside transaction and marker update is not compare-and-set | Source validation; concurrency race follows from visible control flow, DB engine isolation and hidden procedure behavior not runtime-tested |
+| UserPoint group 2904 uses generic read handler | Source validation |
+| Actual class100/class2904 DB persistence semantics | Unknown; no procedure body or DB execution evidence |
+| Helper step atomicity/idempotency | Not implemented/proven in inspected code |
+
+No C# source was changed by this audit. No DB, build, runtime, or live Client test was performed.
