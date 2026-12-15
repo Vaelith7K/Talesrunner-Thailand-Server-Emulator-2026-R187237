@@ -713,3 +713,40 @@ A second disassembly pass traced both known Event/Lobby call sites of the raw-10
 - This strengthens the interpretation that the first raw1000 field is a selected/model lookup key, but it does not identify its domain (reward ID, row key, category, or another identifier). The UInt8 field at +0x2C4 remains semantically unknown. No field names are assigned pending resource/model cross-reference.
 - The first GetBtn caller's [RBX+0xA8C] / [RBX+0xA44] pair has not yet been cross-mapped to the second model layout.
 - No protocol or Server implementation change follows from this structural evidence. Raw1330/1743 receive parsing remains open.
+
+
+## 21. 2026-12-16 — Season Pass GetBtn model-key cross-reference
+
+A further static-disassembly pass used the SHA-verified R188607 Client binary (`9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`). This pass tightens the raw-1000 UI caller evidence but does not assign speculative protocol field names.
+
+### First GetBtn path — VA 0x1401e7d60
+
+- The handler compares the local GUI control name to `GetBtn` at VA 0x1401e80d3–0x1401e80f0.
+- On match, it loads the request builder arguments from `[RBX+0xA8C]` as an Int32 and `[RBX+0xA44]` as a UInt8, then calls raw-1000 builder VA `0x14075a4a0` at `0x1401e810c`.
+- The same handler separately recognizes local GUI controls `GuideBtn`, `LevelUpBtn`, `PrevBtn1`, `NextBtn1`, and `UpgradeBtn`; these are UI control names, not packet opcodes.
+
+### Second GetBtn path — VA 0x14021c9e0 region
+
+- The handler compares the control name to `GetBtn` in the six-character branch at VA `0x14021cc14–0x14021cc5f`.
+- The GetBtn branch obtains the Int32 from `[R15+0x2BC]` and the UInt8 from `[R15+0x2C4]`, then calls the same raw-1000 builder at VA `0x14075a4a0` (`call` at `0x14021cd3f`).
+- The handler also contains other named UI branches (including a ten-character control branch); do not conflate those with the GetBtn branch.
+
+### Model-key cross-reference — VA 0x14021dc40
+
+- The adjacent model routine scans a vector-like range at object offsets `-0x28` to `-0x20` in `0x30`-byte steps. It compares the leading Int32 of each record with `[R15+0x2BC]` (`0x14021dc9f–0x14021dcb6`).
+- Thus, in this path, the Int32 serialized by raw1000 is demonstrably a lookup key used against 48-byte records. This is stronger than merely calling it a generic argument, but it still does not establish whether the key is a reward ID, row ID, category, or another model identifier.
+- The UInt8 at `[R15+0x2C4]` is also passed through a helper before serialization. Its semantic meaning remains unknown.
+- No crosswalk has yet connected the first caller's `[RBX+0xA8C]` / `[RBX+0xA44]` fields to the second caller's model layout.
+
+### Implementation boundary
+
+- Confirmed: both GUI GetBtn paths call the same raw-1000 packet builder; request body remains `Int32, UInt8(3), UInt8(argument), UInt8(0)` as established in Section 18.
+- Strongly supported: the second path's Int32 is a selected/model lookup key into 48-byte records.
+- Unknown: semantic names and valid ranges for the serialized fields; the exact resource table/model type represented by the 48-byte records; raw ACK1743 parser/value semantics; raw ACK1330 receive parser and dispatcher mapping.
+- No production Server source, opcode table, SQL, migration, runtime configuration, or database was changed. No Release build, runtime, or Live Client test was performed.
+
+### Next trace targets
+
+1. Identify the resource/model type backing the 48-byte records and cross-reference its fields with the GetBtn values.
+2. Trace the Client network receive dispatcher for raw ACK1330 and ACK1743; callback-binding routines are not packet parsers.
+3. Continue raw615/raw312 Collection Helper tracing separately from ordinary Collection Mission and from Reward Step's post-claim refresh behavior.
