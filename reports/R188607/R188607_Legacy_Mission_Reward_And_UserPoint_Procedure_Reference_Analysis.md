@@ -1,0 +1,127 @@
+# R188607 Legacy Mission Reward / UserPoint Procedure Reference Analysis
+
+Date: 2026-12-15
+Target Client: R188607
+Repository branch: `work/r187237-room-inner-opcode-compat`
+Remote HEAD inspected before this report: `a20f865efbb107db560df24c64499306d69adfaf`
+
+## Purpose and evidence boundary
+
+The user supplied legacy SQL definitions for `usp_mission_GiveRewardEx` and `usp_GM_giveUserPoint` to help determine whether they can support the R188607 Collection Helper Reward Step flow.
+
+These definitions are treated as **user-provided legacy reference material**, not as verified definitions from the deployed R188607 database. They have not been executed against a database, matched to a schema/version, or found in the Server repository. No new Client SQL contract is inferred from them.
+
+This analysis combines:
+- the exact SQL text supplied by the user in the conversation;
+- current branch Server source `AgentServer/AgentServer.Packet/Mission.cs`;
+- current branch GM callsite `AgentServer/AgentServer.Dialog/GMTool_GiveUserPoint.cs`;
+- existing R188607 Client disassembly/resource reports, especially `R188607_RewardStep_And_Helper_Raw_ACK_Parser_Contracts.md`, `R188607_HelperPoint_2904_UserPoint_Path.md`, and `R188607_CollectionHelper_RewardStep_Grant_Boundary_And_Idempotency_Source_Audit.md`.
+
+## 1. Legacy `usp_mission_GiveRewardEx` — what the supplied body proves
+
+### Inputs and selection
+
+The supplied signature is:
+
+`(userNum, missionKind, missionNum, pLucky, challengeState, strengthenItemNum)`
+
+The body:
+- uses `missionKind` to select either `UserMissionOneDayInfo` for kinds 3/4/5/6 or `UserMissionInfo` otherwise;
+- selects only rows whose `fdChallengeState = 2` at the initial eligibility stage;
+- when `missionNum < 0`, selects all eligible mission IDs in the selected kind/table path; otherwise selects the requested mission ID;
+- returns early when no eligible mission rows are found;
+- reads base reward definitions from `EssenMissionRewardInfo` for those mission IDs.
+
+The `challengeState` input is not the initial eligibility value: it is used later when updating the selected mission rows. For kind 6, the procedure additionally resolves root mission rewards and rare-reward rows. The procedure is mission-level and has no StepIndex or Helper-step cursor input.
+
+### Reward execution
+
+For ordinary reward classes (anything other than 9999), the procedure delegates to:
+
+`usp_giveRewardByRewardType(userNum, pLucky, pclass, preward, amount, 1, @ret)`
+
+A special class-2100 / mission-5046 branch updates Shu MP. Class 9999 takes a separate random-reward path through `usp_giveReward` when `isOneDay = 0`, then replaces the placeholder row with the generated rewards and records rare-reward data.
+
+The supplied definition does **not** include the body of `usp_giveRewardByRewardType` or `usp_giveReward`. Therefore it does not prove that class 100 item rewards or class 2904 UserPoint rewards are supported by those helpers, nor how either class is persisted.
+
+### State mutation and result sets
+
+After reward processing, the procedure updates the relevant mission row(s) to the supplied `challengeState`. It then returns:
+1. a result set containing `MissionNum` rows;
+2. a result set containing `rewardType`, `rewardID`, `amount`, and `playTime` for rows whose class is not 9999.
+
+There is no explicit `START TRANSACTION`, `COMMIT`, row-locking clause, or step-specific claim ledger in the supplied body. The isolation level is set to READ UNCOMMITTED. The body therefore does not establish an atomic, replay-safe per-step claim operation.
+
+### Comparison to current Server path
+
+Current `Mission.Handle_MissionGiveReward` reads only two DWORDs (`missionKind`, `missionNum`), supplies `challengeState = 5`, and calls the C# wrapper for `usp_mission_GiveRewardEx`. The wrapper reads the two result sets described above. The legacy ACK writes a mission-list section followed by reward rows of five Int32 values.
+
+The R188607 Helper Reward Step request is a separate 12-byte request and contains a MissionID and StepIndex in addition to an unresolved first DWORD. The R188607 success ACK parser reads an 8-byte header, a DWORD count, then 20-byte records. Although the legacy reward row stride is also 20 bytes and its first three DWORDs are reward type, reward ID, and amount, this is only partial record-level compatibility. It does not make the outer ACK format or claim semantics compatible.
+
+**Conclusion:** do not route the Helper Reward Step request to `Handle_MissionGiveReward`, and do not reuse `usp_mission_GiveRewardEx` as the step-claim transaction. It has no StepIndex, selects mission-level challengeState=2 records, updates mission-level challenge state, and does not prove per-step idempotency.
+
+## 2. Legacy `usp_GM_giveUserPoint` — what the supplied body proves
+
+The supplied signature is:
+
+`(nickname, rewardGroup, point)`
+
+The procedure:
+- resolves `nickname` to `UserInfo.fdUserNum`;
+- returns `ret = 1` if the nickname is not found;
+- reads `fdPoint` and `fdPointAccumulated` from `UserInfoPoint` for the supplied `rewardGroup`;
+- inserts a zero-valued `UserInfoPoint` row if none exists;
+- increases `fdPointAccumulated` only when `point > 0`;
+- rejects a change that would make `fdPoint + point < 0`;
+- updates `fdPoint` by the signed `point` delta and writes the accumulated value;
+- returns a single scalar result set containing `ret`.
+
+This proves that, in the supplied legacy schema, a generic point-write operation targets `UserInfoPoint` and takes the point category as a parameter. It is consistent with the Server's separate `usp_requestUserPoint(userNum,rewardGroup)` read path, but does not prove that the R188607 database retains the same table or column contract.
+
+The current Server callsite is `GMTool_GiveUserPoint.cs`, a GM dialog that collects nickname, point type, and point amount, calls this procedure, and displays success/failure from `ret`. No player-facing Helper Reward Step callsite uses it.
+
+The supplied procedure contains no explicit transaction or row lock around read/insert/update. Concurrent grants can therefore not be assumed to be serialized or replay-safe from this definition alone. It also has no MissionID/StepIndex claim marker and does not combine point mutation with an item grant.
+
+**Conclusion:** this definition is useful evidence for the old UserPoint data model and the shape of a generic point adjustment. It is not sufficient authorization to call the GM procedure from a player claim handler. In particular, do not assume it is safe for class 2904 Helper rewards or that its old table/columns are present in the R188607 database.
+
+## 3. What R188607 Client evidence independently establishes
+
+- Helper Mission reward resources contain 320 MissionID/StepIndex reward pairs; each pair has one class-100 row and one class-2904 row. Class-2904 rows use RewardID 0 and carry the configured point amount.
+- The Client Reward Step success consumer reads the first three DWORDs of each 20-byte reward record as reward class, reward ID, and amount. The trailing two DWORDs remain semantically unknown.
+- For class 2904, the success consumer updates/looks up the local UserPoint cache category; it does not increment the balance by the ACK amount. The Client separately requests UserPoint group 2904 through raw1127.
+- The Server already has a generic raw1127 -> logical1924 -> `LobbyHandle.Handle_GetUserPoint` -> `usp_requestUserPoint` read path. This query path is not a grant path.
+- The Client Reward Step request is 12 bytes. Existing disassembly identifies MissionID and StepIndex fields, while the first DWORD remains unresolved. The Helper manager maintains a per-MissionID cursor; its accessor returns stored value +1 (or 1 when absent), but the exact relationship between that cursor, completed steps, and already-claimed steps is not fully proven.
+- Success raw836 is parsed as 8-byte header + DWORD count + count × 20-byte records. Failure raw1851 is parsed as 8-byte header + signed Int16 status. The two header DWORD meanings and the last two DWORDs in each reward record remain unknown.
+- Raw1651 currently has no approved R188607 RX mapping and collides with an existing Server logical ACK enum. Raw836/raw1851 have no approved TX mappings or dedicated logical enums. Do not activate mappings by guessing.
+
+## 4. Safe conclusions and unresolved contracts
+
+| Question | Evidence-based conclusion |
+|---|---|
+| Can legacy `usp_mission_GiveRewardEx` claim one Helper step? | No. No StepIndex; mission-level selection/state mutation; different outer ACK. |
+| Does its generic reward call support class 100? | Unknown. The delegated helper body is not supplied. |
+| Does its generic reward call support class 2904? | Unknown. The delegated helper body is not supplied. |
+| Does `usp_GM_giveUserPoint` write the old point balance? | Yes, the supplied body updates `UserInfoPoint.fdPoint` and `fdPointAccumulated`. |
+| Is `usp_GM_giveUserPoint` a proven player-facing R188607 grant path? | No. Only a GM dialog callsite is present; no step ledger or combined transaction is shown. |
+| Does R188607 require the old `UserInfoPoint` table? | Not established by Client evidence. Client proves a UserPoint category 2904 request/response contract, not its SQL schema. |
+| Can current raw1127 query handler grant points? | No. It reads and serializes the balance only. |
+| Can Reward Step be implemented safely now? | Not yet. Step cursor persistence, authoritative eligibility for all Helper condition types, class-100 grant, class-2904 grant, and one atomic replay-safe claim boundary remain unresolved. |
+
+## 5. Recommended next investigation (no production change yet)
+
+1. Trace the existing Server `usp_giveRewardByRewardType` contract only if a verified definition becomes available; determine whether class 100 and class 2904 are actually supported, without assuming from the procedure name.
+2. Continue the existing Client/Server condition-source audit and keep Reward Step eligibility independent from client-supplied `achievedPoint`.
+3. Design a Server-owned per-MissionID step cursor/claim ledger with a unique claim key and one transaction that reserves the step, grants class 100, grants class 2904, and commits together. This is a design target, not a claim that the current database has such a table or procedure.
+4. Only after the grant and persistence contracts are proven, select collision-free logical opcodes and implement RX/TX handlers and serializers using the proven raw layouts. Keep current opcode approvals empty until then.
+
+## Verification classification
+
+- User-provided legacy SQL body analysis: completed by static reading; not executed against a database.
+- Server source validation: current branch `Mission.cs`, GM dialog callsite, and existing UserPoint query path inspected.
+- Client static analysis/resource validation: carried forward from the SHA-verified R188607 reports cited above.
+- Build verification: not performed.
+- Runtime test: not performed.
+- Database integration test: not performed.
+- Live Client verification: not performed.
+
+No production C# source, opcode manifest, SQL, or runtime configuration was changed for this analysis.
