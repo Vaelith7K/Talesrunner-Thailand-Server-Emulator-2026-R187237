@@ -1827,3 +1827,13 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Failure-side logging string CTRNetEventHandler::onRecvUserCollectionHelperMissionListFailed is referenced by a separate adapter path at VA 0x1415ECB40; this is not enough to identify the failed-ACK wire parser or prove the raw opcode route.
 - Keep Collection Helper raw 615 request and raw 312 ACK parser unresolved. Do not equate the ordinary Collection Mission route with Helper. Next step is to trace the callback adapter registration/table back to the network receive dispatcher and independently locate raw 615 send construction.
 - No production Server source, opcode map, SQL, migration, config, or DB changed; no build/runtime/Live Client test.
+
+
+## 2026-12-16 — Season Pass receive-side application callbacks classified (not wire parsers)
+
+- Exact R188607 binary xrefs identify `CTRNetEventHandler::OnRecvNewSeasonPassUserInfoAck` string VA 0x141f4e228 referenced by function VA 0x14163e470; `CTRNetEventHandler::OnRecvNewSeasonPassRewardAck` string VA 0x141f4e1f0 referenced by function VA 0x14163e680; and `CTRNetEventHandler::OnRecvNewSeasonPassFailed` string VA 0x141f4e2a8 referenced by function VA 0x14163e900.
+- UserInfoAck application callback at 0x14163e470 receives an RDX pointer to a vector-like range and computes element count using a 24-byte stride (end-start divided by 0x18). It then calls UI/model update routines. This is evidence about the post-parse in-memory callback record stride, NOT proof that raw ACK 1330 carries 24-byte wire records.
+- RewardAck application callback at 0x14163e680 receives an R8 vector-like range whose processing loop advances entries by 0x30 (48 bytes); it compares entry fields against a separate input record and updates/removes UI/model entries. This is post-parse application structure evidence, NOT proof that raw ACK 1743 has 48-byte wire records.
+- Failed callback wrapper at 0x14163e900 forwards an integer argument to the common logging routine with the OnRecvNewSeasonPassFailed label. This identifies a failure-side application notification, not the failed-ACK wire parser.
+- Therefore the three named OnRecv methods are downstream handlers/notification logic. The actual raw1330/raw1743 byte readers and dispatch registration remain unresolved. Do not implement wire structs from the 24/48-byte in-memory strides.
+- Raw615 sender and raw312 parser for Collection Helper remain unresolved. No production Server code, opcode map, SQL, migration, runtime config, or DB changed; no build/runtime/Live Client test.
