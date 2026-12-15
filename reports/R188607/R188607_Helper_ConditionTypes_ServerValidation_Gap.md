@@ -128,3 +128,21 @@ An intermediate count of 104 missions / 321 steps was a parsing artifact caused 
 The earlier statement that Helper Type154 had no authoritative Server progress source is superseded. Client raw1989 eRoom_INDIVIDUAL_GAME_RECORD_NOTIFY second DWORD is the Server-returned Individual Game Record distance; the Client Type154 evaluator reads that value and divides by 100. MissionHolder.UpdateByCondition now overrides client-supplied achievedPoint for Type154 in kind15 using existing usp_IndividualRecordGetGame.fdDistance / 100, preserving monotonicity when the definition is accumulative. See R188607_Helper_Type154_ServerProgress_Authoritative_Read_Guard.md.
 
 The broader coverage gap remains: other Helper condition types still need authoritative sources. MissionHolder.ConditionDBCheck still does not include Type154, so this progress update guard must not be misrepresented as a complete mission-completion or Reward Step claim validator. usp_mission_CompleteMission SQL body remains unavailable.
+
+
+## 2026-12-15 addendum — Type44/65 resource semantics and Client event IDs
+
+Resource cross-reference now confirms:
+- Type44: 51 Helper missions (23699–23749), described as playing a named stage N times.
+- Type65: 9 Helper missions (23750–23758), described as clearing a named boss stage on Normal N times.
+- Type65 basic/Normal map-list codes are documented in R188607_Helper_Type44_Type65_StageEvent_And_Server_Result_Audit.md.
+
+Client event emission:
+- Type44 event44 is emitted from 0x141655E80 with a value from an optional-like payload and dispatched via 0x1417237B0.
+- Type65 event65 value1 is emitted by 0x141474D74 and 0x1414765BE.
+- The Type44/65 evaluators use nested condition child records; Type65 additionally queries nested child types156/157.
+
+Server boundary:
+- NormalRoom has PlayingMapNum/GameMode/RoomKindID; GameRoomEvent.Execute_GameEnd is the result boundary.
+- GameRoomHandle.Handle_GameEndInfo directly accepts Client-supplied GameEndType and RaceDistance. Consequently, GameEndType alone cannot authorize Type65 Normal boss-clear progress.
+- Type44's optional event value still needs exact mapping to Server PlayingMapNum. Type65 needs a server-verifiable boss-clear/difficulty predicate. No production code changed for these types.
