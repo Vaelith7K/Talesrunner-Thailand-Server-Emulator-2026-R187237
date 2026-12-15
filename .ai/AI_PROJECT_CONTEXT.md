@@ -804,3 +804,15 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Definitive report: `reports/R188607/R188607_Helper_Type154_IndividualGameRecord_Receive_And_Server_Crosswalk.md`; existing Type154 trace report has corrections.
 - Next: implement/design a Server-side progress validator from the existing Individual Game Record distance read contract and normalize /100 against Helper StepInfo thresholds. Keep persisted step cursor, replay safety, and class100/class2904 grant transaction unresolved until evidence/design is complete. Do not authorize via client-supplied kind15 achievedPoint.
 - Verification is static Client EXE disassembly + Server source/translator validation only. No build/runtime/DB/packet capture/live Client test; no production source/opcode/SQL/config changed.
+
+
+### Type154 Server-side progress guard — updated 2026-12-15
+
+- `AgentServer/AgentServer.Holders/MissionHolder.cs` now reads Type154 progress from existing Server-owned `usp_IndividualRecordGetGame(userNum)` result `fdDistance` rather than trusting client achievedPoint in the MissionKind15 `UpdateByCondition` path.
+- It computes `fdDistance / 100`, matching the proven Client Type154 evaluator. For the current accumulative Type154 condition it keeps max(previous, server value). Missing record row defaults to zero (same as the existing login snapshot serializer); DB errors fail closed and cause the existing UpdateMissionFailed ACK path.
+- Only Type154 within kind15 is changed; other conditions and kinds retain prior behavior.
+- Report: `reports/R188607/R188607_Helper_Type154_ServerProgress_Authoritative_Read_Guard.md`.
+- This does not implement Reward Step claim validation or reward grant. It does not protect against old forged achievedPoint rows already persisted before this change; claim handler must re-read authoritative distance at claim time.
+- MissionHolder loads `EssenMissionConditionGroup` and group relationships but has no Helper StepInfo loader. Do not hardcode StepInfo thresholds; design controlled resource loading before claim implementation.
+- Still unresolved: per-MissionID step cursor persistence/replay protection, class100 + class2904 grant transaction, and class2904 player-facing write primitive.
+- Verification static source review only; no build/test/runtime/DB/live Client verification.
