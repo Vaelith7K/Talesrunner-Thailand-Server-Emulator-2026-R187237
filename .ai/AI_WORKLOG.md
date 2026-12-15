@@ -1200,3 +1200,16 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Compared to continuation-start HEAD a75b13b2ec7eb450513b124c92cce203603b28e8: ahead 32, behind 0.
 - This continuation changed MissionHolder.cs plus current-context/worklog and Type154/Type44/Type65 reports; all changes are committed through GitHub API.
 - No local clone/worktree was inspected. Re-check remote HEAD before next source edit.
+
+
+## 2026-12-15 — Corun boss-energy trust boundary checked for Helper Type65
+
+- Rechecked active Branch HEAD before this increment: `788f2126d3fd4e46eabbbe1e5b3ebd9a82972cc4`.
+- Cross-checked `RoomServer/RoomServer/AgentServer.cs`, `RoomServer/RoomServer.Structuring.Opcode/R188607RoomOpcodeTranslator.cs`, `RoomServer/RoomServer.Packet/GameModeHandle.cs`, `RoomServer/RoomServer.Structuring/NormalRoom.cs`, and the existing Type44/65 report.
+- Confirmed R188607 Room mappings and dispatch for Corun boss-energy requests: raw1236 -> logical1928 Set Boss Energy; raw240 -> logical1908 Decrease Boss Energy; raw906 -> logical1502 Set Object Boss Energy; raw196 -> logical2065 Decrease Object Boss Energy; raw63 -> logical1634 Increase Object Boss Energy.
+- `CorunMode_SetBossEnergy` assigns the room HP from a Client-supplied Int32 divided by the configured ratio; `CorunMode_DecreaseBossEnergy` subtracts a Client-supplied delta. Object-boss HP set/decrease/increase handlers likewise use Client-supplied initial HP/deltas. NormalRoom's GameMode5 goal gate checks CorunBossHP, but that value is client-fed.
+- Therefore CorunBossHP==0 / object-boss HP==0 is not independent server proof of a boss clear. This is a Corun-specific negative finding only; no direct join between these Corun packets and Helper Type65's nine mission resources has been established.
+- The normal game-end path still accepts Client-supplied GameEndType/RaceDistance in `GameRoomHandle.Handle_GameEndInfo`; `GameRoomEvent.Execute_GameEnd` calculates rank and sends Individual Game Record/reward packets. No Type65 clear/difficulty predicate is proven.
+- Updated `reports/R188607/R188607_Helper_Type44_Type65_StageEvent_And_Server_Result_Audit.md` with this trust-boundary addendum.
+- No production source, opcode approval, SQL, or config change. Static source/translator review only; no build, runtime, DB, packet capture, or live Client verification.
+- Next: trace Client Type65 producer predicates at 0x141474D74 / 0x1414765BE and establish any exact Type65 resource-code -> deployed Server MapNum/GameMode join before implementing progress.
