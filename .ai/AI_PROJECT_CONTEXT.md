@@ -884,3 +884,11 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - MissionStepInfo thresholds are 1,5,10. Type44 is a per-map accumulated play count; Type65 is a per-map accumulated boss-condition count, but server-authoritative boss clear remains unresolved.
 - Server MapHolder uses numeric Int32 MapNum and RoomKind→MapNum allowlist; deployed DB contents are unavailable, so presence of every map row is not yet verified.
 - Immediate next: validate Client GameMode 3/4 to Server RoomKind/GameMode, design idempotent Type44 progress update at start-loading, and continue Type65 boss-clear trust audit.
+
+
+## Server MapNum validation blocker — 2026-12-15
+
+- RoomServer MapInfos uses Int32 fdMapNum loaded by `usp_getMapInfo`; MapRoomKinds uses fdRoomKindID→fdMapNum from `essenmapnumbyroomkind`.
+- `MapHolder.ResolveChangeMap` returns requested>0 unchanged without allowlist validation. `Handle_StartLoading` accepts client-supplied num; missing MapInfo falls back and RoomKind mismatch only logs/continues.
+- `NormalRoom.GameMode` is copied from RoomKindInfo.GameMode; Server mode3 is Relay, mode4 falls through default. Client GameMode3/4 mapping to RoomKind/GameMode is still unproven.
+- Do not use PlayingMapNum for mission progress until MapInfo exists, MapRoomKinds membership is validated, and actual PlayMapNum is checked against the room-selected map or a proven server override. Preserve the RoomMapNum/PlayMapNum distinction; no broad map selection changes yet.
