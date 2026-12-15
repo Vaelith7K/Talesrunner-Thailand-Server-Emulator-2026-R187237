@@ -330,3 +330,61 @@ New Attendance provides a useful *pattern reference* for a claim ledger: a uniqu
 - No stored-procedure bodies were available for the newly identified candidates.
 - No DB execution, build, runtime, or Live Client verification.
 - No production C#, opcode, SQL, or config changes.
+
+
+## 12. Exchange System, Guild points, and direct inventory-write boundary
+
+### 12.1 Exchange System is a generic reward-result wrapper, not a verified class-2904 writer
+
+Current branch source: AgentServer/AgentServer.Packet/ExchangeHandle.cs.
+
+- Handle_ExchangeItem reads an Exchange System key, exchangeID, and count, then calls ExchangeItemEx and returns the rows in ExchangeItem ACK.
+- ExchangeItemEx invokes usp_exchangeSystem_ExchangeEx(userNum,exchangeID,pCount). It consumes rows with resultType, type, id, and count.
+- For resultType == 0, C# subtracts count from in-memory TR only when type == 200; these rows represent the input/cost side in this wrapper.
+- For resultType == 1, C# serializes the returned type/id/count as reward rows. The wrapper does not perform a local UserInfoPoint update or directly insert an inventory item.
+- The older usp_exchangeSystem_Exchange wrapper has the same broad resultType split but no count argument. Both stored procedure bodies are unavailable. They may persist exchange effects internally, but that is unverified. The reward-row shape alone does not prove class100 or class2904 persistence.
+- This adds an opaque candidate to the inventory, not a reusable Helper grant implementation.
+
+### 12.2 Guild point balances are separate domains
+
+Current branch source: AgentServer/AgentServer.Packet/GuildHandle.cs.
+
+- Handle_GetContributionPoint reads a per-user/per-guild contribution balance through usp_guild_getContributionPoint.
+- Handle_GetGuildPoint reads a guild-level balance through usp_guild_getGuildPoint.
+- Guild skill purchase/reset uses usp_guild_addGuildSkill and usp_guild_resetGuildSkill, returning guild point and skill-point values to the Guild UI.
+- These are Guild contribution/treasury/skill balances. They are not UserInfoPoint(fdRewardGroup=2904); similar naming does not establish shared storage or semantics.
+- Guild gift-box handling calls usp_guild_useGiftBox and returns received item/count fields, but its stored procedure body is unavailable. This is a guild gift-box domain flow, not evidence of Helper Step class100+2904 atomic grant.
+
+### 12.3 Direct item writes inspected are narrowly scoped
+
+- ItemHandle.cs direct SQL statements in the inspected ranges are avatar-state/inventory reads, package descriptor resolution, and owned-character lookup; no generic class-100 reward grant or UserPoint write was identified there.
+- ShopHandle.cs contains a direct transaction that inserts a purchased character into tblAvatarUserCharacter and initializes character-setting/CPK reference rows. It is specifically a duplicate-purchase completion path for character products, not a general item grant service. Do not broaden it into Helper reward infrastructure.
+- ShopHandle.cs also calls usp_renewalShop_getMileage for a mileage read and usp_openSelectivePackage for selective package opening; neither C# wrapper exposes a class2904 balance mutation.
+- GameRoomHandle.cs and LoginHandle.cs were checked for obvious direct point/reward writers in the fetched source. The inspected callsites did not expose a class2904 write contract. This is scoped source inspection, not proof that no such writer exists anywhere in the repository or hidden DB procedures.
+
+### 12.4 Updated evidence classification
+
+| Path | Observable behavior | Relevance to Helper Step |
+|---|---|---|
+| usp_exchangeSystem_ExchangeEx | Exchange input/output rows; C# debits TR cost and serializes reward rows | Opaque DB effects; class100/2904 and replay safety unknown |
+| usp_guild_getContributionPoint, usp_guild_getGuildPoint | Read Guild-specific point balances | Not UserPoint group2904 |
+| usp_guild_addGuildSkill, usp_guild_resetGuildSkill | Guild skill point/treasury operations | Separate Guild economy |
+| usp_guild_useGiftBox | Returns gift-box item result | DB internals unknown; not Helper |
+| Shop character insert path | Inserts one character product and initializes related settings | Product-specific recovery path, not generic grant |
+| usp_renewalShop_getMileage | Mileage read | Not UserPoint group2904 |
+
+### 12.5 Current conclusion and remaining proof gap
+
+- The only visible C# callsite for usp_GM_giveUserPoint remains the GM dialog. The player-facing usp_requestUserPoint path remains a read.
+- Other point-like fields located in Guild and Item Collection code are domain-specific and must not be conflated with generic UserPoint rewardGroup 2904.
+- No fetched player-facing C# callsite in this audit proves a write to UserInfoPoint rewardGroup 2904.
+- Several procedures return generic reward records, but their SQL bodies are unavailable. Do not infer their internal writes from names, output columns, or ACKs.
+- To unblock Helper Step implementation, the minimum missing evidence is either (a) the deployed SQL definition and schema for the actual class100 and class2904 grant path, including its transaction semantics, or (b) an approved new Server-owned schema/API contract that atomically records (userNum, missionID, stepIndex) and applies both rewards. A separate Client point refresh is required after a successful 2904 write.
+- Keep raw1651/raw836/raw1851 unmapped; do not route through Exchange System, Guild, Attendance, Mission, or Quest handlers.
+
+### 12.6 Verification boundary
+
+- Static source inspection only: ExchangeHandle.cs, GuildHandle.cs, ItemHandle.cs, ShopHandle.cs, GameRoomHandle.cs, LoginHandle.cs, and the previously audited LobbyHandle.cs / GMTool_GiveUserPoint.cs.
+- GitHub code search did not return usable matches for the branch-specific point identifiers; findings above are limited to explicitly fetched files and inspected ranges. Do not treat this as a complete repository-wide negative search.
+- No SQL procedure bodies for the new opaque candidates, no DB execution, no Release build, no runtime test, and no Live Client verification.
+- No production source, opcode, SQL, or config changes.
