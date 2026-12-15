@@ -892,3 +892,12 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - `MapHolder.ResolveChangeMap` returns requested>0 unchanged without allowlist validation. `Handle_StartLoading` accepts client-supplied num; missing MapInfo falls back and RoomKind mismatch only logs/continues.
 - `NormalRoom.GameMode` is copied from RoomKindInfo.GameMode; Server mode3 is Relay, mode4 falls through default. Client GameMode3/4 mapping to RoomKind/GameMode is still unproven.
 - Do not use PlayingMapNum for mission progress until MapInfo exists, MapRoomKinds membership is validated, and actual PlayMapNum is checked against the room-selected map or a proven server override. Preserve the RoomMapNum/PlayMapNum distinction; no broad map selection changes yet.
+
+
+## Class2904 Reward Step grant status — 2026-12-15
+
+- Helper reward resource class2904 amounts for Type44 missions 23699–23749 are 2/2/3 per steps1/2/3; Type65 23750–23756 are 2/2/3; Type65 23757–23758 are 7/7/15. RewardID is 0.
+- Client success ACK consumer class2904 branch calls local UserPoint cache lookup/insert with group 2904 only; it does not apply the ACK amount. Client separately refreshes group 2904 through raw1127.
+- Server must persist point balance before Client refresh. The only explicit UserPoint write source found is GM-only `usp_GM_giveUserPoint(nickname,rewardGroup,point)`; SQL body absent and no SQL files in repo. Do not use it for player Reward Step without proof.
+- Existing `usp_requestUserPoint` is read-only. Reward Step raw1651 still lacks Server dispatch/claim transaction. No production implementation yet.
+- Details in `R188607_HelperPoint_2904_UserPoint_Path.md` and `R188607_UserPoint_2904_PlayerReward_Procedure_Candidate_Audit.md`.
