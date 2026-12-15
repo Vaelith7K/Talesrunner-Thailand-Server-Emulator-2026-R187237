@@ -1391,3 +1391,15 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 1. Cross-reference more RTTI-backed vftable slots against their method-name strings and downstream targets to map the typed callback surface.
 2. Determine how the separate 0x14163Bxxx–0x14163Exxx callback group is registered/invoked, then trace raw ACK 1330 and 1743 into it.
 3. Continue the raw615 sender/raw312 parser investigation independently.
+
+
+## 2026-12-16 — Correction to vftable slot/string association
+
+A precise instruction-boundary recheck corrects the immediately preceding vftable note:
+
+- Vftable slot VA 0x141F51F10 points to wrapper VA 0x1415F2800; that wrapper does not load the GuildMakeGuildFailed diagnostic string. It forwards its integer argument through the common accessor path to VA 0x1412CD5C0 or VA 0x14180B2C0 depending on the +0x2A0 state flag.
+- The diagnostic string at VA 0x141F42D20 (CTRNetEventHandler::onRecvGuildMakeGuildFailed eGuildMakeFailedReason:%d) is loaded by the next wrapper VA 0x1415F2860, which is reached through vftable slot VA 0x141F51F20 (slot index 2 after the initial destructor entry). This wrapper calls the common string/log registration helper VA 0x1419D0120, then routes through accessor VA 0x140089930 and tail-jumps to VA 0x14180B7E0.
+- Therefore the verified association is slot 0x141F51F20 -> wrapper 0x1415F2860 -> GuildMakeGuildFailed callback/log path 0x14180B7E0. The previous association of this string with slot target 0x1415F2800 and the downstream target 0x14180B2C0 is withdrawn.
+- The broader conclusion remains: these vftable slots are typed post-parse callback wrappers, not raw packet parsers. Exact raw opcode/parser registration remains open.
+
+No production code, protocol mapping, SQL, migration, config, DB, build, runtime, or Live Client test changed/performed.
