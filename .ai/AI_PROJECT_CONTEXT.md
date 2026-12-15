@@ -647,3 +647,11 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - This is proven as Emblem metadata joined to ClientItemList records and filtered by a Client predicate. Do not assert exact ownership/count/reward semantics: EmblemInfo `+0x3C` column name and predicate business meaning remain unresolved. The item-list population source is also unresolved.
 - These paths do not directly consume the raw1056 Event List ACK tree at `CTREmblemManager +0x30`. This supersedes previous shorthand that called `0x14298A300` the TLS root; root is `0x14298A2E0`, tree is `+0x20` at `0x14298A300`.
 - Detailed report: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md.
+
+
+### CClientItemList classification refined — 2026-12-15
+- CClientItemList contains `_loadItemDesc`, `_loadItemDescEx`, `_loadFarmItem`, `getItemInfo`, and `getMaxExpFromPetLevel`; loader 0x140CE5200 resets it then calls item-description/farm-item text loaders. Client resource family includes `script\\ClientItemInfo\\tblAvatarItemDesc.txt`, `tblAvatarItemDescAttr.txt`, `tblAvatarItemDescEx.txt`, `tblAvatarItemDescLevelLimit.txt`, plus `script\\farm\\tblFarmItem.txt` / `tblGameFarmItemAttr.txt`.
+- The `CClientItemList +0x20` tree queried by Helper types152/155 belongs to the Client item-definition catalog subsystem. No evidence in the traced join establishes it as per-user ownership/inventory state. The exact single resource source for the specific tree population remains unproven.
+- Refined types152/155: EmblemInfo metadata node `+0x3C` joins to a CClientItemList item-definition entry; a Client predicate filters it. Type152 returns its configured condition DWORD only if the join/predicate succeeds; type155 counts EmblemInfo records passing the same join/predicate. Exact user-facing mission semantics remain unknown.
+- The Server Emblem Event List/User Info List stubs are separate protocol gaps, not proven dependencies of types152/155 (which use Emblem metadata `+0x10` and CClientItemList tree `+0x20`, not Emblem Event List ACK tree `+0x30`). Do not implement those handlers solely for 152/155.
+- Detailed report: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md.
