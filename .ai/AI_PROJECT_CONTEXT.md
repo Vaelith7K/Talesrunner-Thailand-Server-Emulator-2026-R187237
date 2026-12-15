@@ -993,3 +993,12 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Appended Section 9 to `reports/R188607/R188607_Legacy_Mission_Reward_And_UserPoint_Procedure_Reference_Analysis.md`.
 - No Production C#, opcode, SQL, or config changes. No build, DB, runtime, or Live Client test.
 - Next: continue inventory of source-level reward-producing entry points and their caller/ACK refresh paths; do not infer hidden stored-procedure behavior. Keep Collection score cache and UserPoint group 2904 separate.
+
+
+## 2026-12-15 — Reward caller synchronization and ACK audit
+
+- `Handle_MissionGiveReward` uses `lock(currentAccount.missionLock)` around the legacy Mission reward procedure. It sends `MissionGiveReward_ACK` only when both returned MissionList and reward list are non-empty; then updates in-memory challengeState=5 and marks TR/EXP refresh. This is only an in-process per-account lock, not DB/cross-process idempotency and not a Helper MissionID+StepIndex claim ledger.
+- `Handle_QuestReward` has no visible lock around `usp_quest_Reward`; when rewards are returned it sends `QuestReward_ACK` plus `QuestUserInfo_ACK(isUpdate=true)`. Any duplicate guard is hidden in the unavailable procedure body.
+- CardPack path: `Handle_CardPackOpen` calls `usp_cardPack_CardOpen` through `OpenCardPack`; ACK is sent only on wrapper success. C# extracts `fdRewardType/fdRewardItem/fdRewardCount` from `fdType==2` rows and updates in-memory TR from `remainGameMoney`. Stored procedure body and grant/idempotency behavior remain unknown.
+- None of these legacy ACK or locking patterns establishes R188607 Helper raw1651/836/1851 semantics; do not reuse them without client/source proof.
+- Added Section 10 to the reward reference report.
