@@ -1648,3 +1648,14 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Created `reports/R188607/R188607_Type155_Recursive_Condition_Predicate_Trace.md`; updated the main evaluator report, domain source candidate matrix, and Project Context.
 - No production C#, opcode, SQL, migration, configuration, or database changes. No DB execution, Build, Runtime, packet capture, or Live Client test.
 - Next: identify the source rows/loader for the secondary tree keys and map the recursive condition object fields to their real data; then inspect actual Emblem SQL definitions and prove a durable per-user title count before implementation.
+
+
+## 2026-12-15 — Type155 ItemEX key resolution follow-up
+
+- Traced ItemEX loader `0x140CC3430`; RDATA string at `0x141E81000` labels it `ItemEX - %s`. Loader uses the shared `CClientItemList +0x20` keyed tree.
+- Fetched `tblavataritemdescex.txt` header and first rows. Row1: `1,248,239,true,1440,0` = fdNum1, VirtualItemDesc248, SupplyItemDesc239, expiration enabled, 1,440 minutes, fdCount0.
+- Base `tblavataritemdesc.txt` begins at ItemNum2; ItemEX provides key1. This explains how Type155's `fdHiddenRank=1` key can resolve in the shared tree, but does not establish ownership semantics.
+- The +0xB0 condition object's meaning, the virtual/supply item descriptor semantics, and predicate account-state dependencies remain unresolved. No inference that Type155 is a direct owned-title count.
+- Updated dedicated trace, main evaluator report, domain source matrix, and Project Context.
+- No production code, opcode, SQL, migration, configuration, or database changes; no DB execution, Build, Runtime, or Live Client test.
+- Next: trace ItemEX row1 construction and its +0xB0 pointer, then inspect virtual/supply item descriptor records and account-state reads used by the recursive predicate.
