@@ -106,3 +106,10 @@ This case reads no packet-body fields before invoking the failure callback with 
 - Thus the Reward Step request is not currently routed to a dedicated handler. With no approved RX mapping, it falls through as the colliding logical ACK value and reaches the generic unknown-opcode path. Do not add a raw1651 mapping until a distinct logical enum target, collision analysis, packet body validation, and explicit activation approval are established.
 - This is separate from the Helper user-list request: raw615 -> logical1747 is represented in the candidate table and currently answered by the zero-count raw312 ACK stub.
 - No mapping, enum, dispatch, source, SQL, or config changed. No build/runtime/live Client test.
+
+
+## 2026-12-15 follow-up — Reward Step ACK TX mappings are also absent
+
+- The active `R188607OpcodeTable.cs` has no candidate `Entry` for Client raw836 (`MISSION_GIVE_REWARD_STEP_ACK`) or raw1851 (`MISSION_GIVE_REWARD_STEP_FAILED_ACK`). `Opcodes.cs` has no dedicated logical enum for either packet name/value, and `R188607OpcodeTable.ApprovedTxEntries` is empty.
+- `ClientConnection.SendAsync` resolves logical opcodes through `Profile.Tx.Resolve`; with no approved TX pair, an unrecognized logical value remains unchanged. Therefore adding only a packet serializer with a guessed logical/wire opcode would not establish correct Client wire output.
+- The raw836 success and raw1851 failure parser contracts remain statically proven on the Client side, but Server-side enum, TX mapping, serializer, and handler are all absent. Do not choose logical targets or activate mappings without the collision/evidence review required by the protocol-profile system.
