@@ -699,3 +699,77 @@ Do not implement the claim ledger or event writers until the grant transaction a
 - Static source and resource crosswalk only.
 - No production C#, opcode, SQL, migration, or config changes.
 - No database execution, Release build, runtime, packet capture, or Live Client verification.
+
+
+## 19. Correction: Helper Types152/153 are stat-threshold conditions; Type155 is title-count — 2026-12-15
+
+### 19.1 Supersedes the earlier Emblem classification
+
+This section corrects Section17.3's earlier grouping of Types152/155 as Emblem-backed conditions. A direct rejoin of the R188607 Helper resource rows to `EssenMissionConditionGroupDesc` shows that:
+- Types152 and 153 belong to the 13 stat-threshold missions 23773–23785.
+- Type155 belongs to Mission23769, whose group description is "칭호 %d개 획득" (acquire the configured number of titles).
+
+The prior CTREmblemManager observation has not been proven to be the source of Types152/153 and must not be used to classify those stat conditions. Type155 may still use a title/emblem Client subsystem, but the Server ownership source is not established.
+
+Resource revision: `Vaelith7K/TalesRunner-R188607-Server-Research` main at `3b0f4718fc57ba9b1a8ab00085fc4f95aa56654f`. Relevant blobs:
+- ConditionGroup UTF-16LE: `153ac214aa96134edf33c6b3d32bf4758f303804`.
+- ConditionGroupList: `63760bde61c1836a1bbe0880357c5fddbc4286bb`.
+- Helper CategoryInfo: `5f115adf89abef74c815b5898b1a74f920f99857`.
+- ConditionGroupDesc: `d7e8c5b938f7d69339f04da4e0677497b8bd8d86`.
+
+### 19.2 Type152/153 paired row structure
+
+Each of the 13 missions has exactly one Type152 row with `fdOperatorType=0` and a numeric `fdGoalPoint`, followed by one Type153 row with `fdOperatorType=2`, `fdGoalPoint=2,100,000,000`, and `fdAccumulative=true`.
+
+| Mission | Condition152 | Type152 GoalPoint | Condition153 | Group description (English summary) |
+|---:|---:|---:|---:|---|
+| 23773 | 62337 | 231 | 62339 | Maximum dash gauge |
+| 23774 | 62340 | 2 | 62342 | Bonus EXP |
+| 23775 | 62343 | 1 | 62345 | Bonus TR |
+| 23776 | 62346 | 287 | 62348 | Obstacle-collision evasion chance |
+| 23777 | 62349 | 17 | 62351 | Maximum speed |
+| 23778 | 62352 | 256 | 62354 | Dash maximum-speed increase |
+| 23779 | 62355 | 9 | 62357 | Luck |
+| 23780 | 62358 | 120 | 62360 | Landing-dash duration increase |
+| 23781 | 62361 | 121 | 62363 | Machine-boss bonus damage (StatSystem excluded) |
+| 23782 | 62364 | 87 | 62366 | Human-boss bonus damage (StatSystem excluded) |
+| 23783 | 62367 | 185 | 62369 | Animal-boss bonus damage (StatSystem excluded) |
+| 23784 | 62370 | 322 | 62372 | Demon-boss bonus damage (StatSystem excluded) |
+| 23785 | 62373 | 214 | 62375 | Attack power |
+
+This strongly supports (but does not yet prove at the Client pointer/dataflow level) that Type152 supplies a stat selector/attribute key and Type153 evaluates the selected current stat value. The Type152 evaluator's known short path returns a DWORD at offset `+0x10` from its condition-related object; the Type153 evaluator calls a separate subsystem routine. The exact pointer join, stat scaling, rounding, and operator comparison are still to be proven.
+
+### 19.3 Existing Server stat source and important mismatch
+
+Current Server source has a useful stat calculation foundation:
+- `Account.mixUserItemAttr()` rebuilds `charAbilityAttr` from equipped avatar, active items, user item attributes, and avatar lock, then calls `UpdateUserLuck()`.
+- `Account.getAttr(short attrType, out float value)` reads `charAbilityAttr.m_characterAttr.m_attr.m_mapAttr`.
+- `Account.encodeUserCharAttr()` separately calls `StatSystemSp.LoadActiveBonuses(this)`.
+- `StatSystemSp.LoadActiveBonuses` joins the active page in `userstatsysteminfo` / `userstatsystemdetailinfo` to `essenstatsystemnodeinfo`, returning `fdNodeType -> fdAttrValue`.
+- `CUserItemAttrManager.encodeUserCharAttr` adds those active StatSystem bonuses to the base character attributes for the Client's character-attribute serialization.
+
+Important distinction: `Account.getAttr` reads the existing `charAbilityAttr` map, while the active StatSystem bonuses are added separately in the serialization path. Therefore `getAttr` alone is not proven equivalent to every Client-evaluated stat. The four boss-damage mission descriptions explicitly exclude StatSystem, which may require a different inclusion rule from other stat missions. Do not simply call `getAttr` and assume all Type153 values match the Client.
+
+Implementation candidate: calculate Type153 from the same Server-owned effective attribute components, using Type152's selected attr key, but first prove the Client's exact source/scale/rounding and whether the selected condition includes or excludes active StatSystem bonuses. Recompute at claim time; do not trust stored Client achievedPoint.
+
+### 19.4 Type155 — title ownership count remains unsupported
+
+- Helper Mission23769 has Type155 ConditionNum62333, operator2, sentinel goal2.1b, and group description "acquire the configured number of titles".
+- `StatSystemSp.Load` reads `fdTitle` strings from `userstatsystemdetailinfo`; these are user-configured StatSystem page labels, not evidence of acquired title ownership.
+- The current Server `AcquireEmblem_ACK` is a packet serializer that emits a fixed ACK shape; its existence does not establish an Emblem/title inventory or a durable ownership count.
+- No authoritative Server title ownership table/query or Client-to-Server title acquisition bridge has been proven in this pass.
+
+Type155 remains blocked until the Client's title-count source is identified and joined to a Server-owned ownership list or equivalent durable state.
+
+### 19.5 Updated condition-source status
+
+- Type152: stat selector/attribute key — Strongly Supported by the paired resource rows and the Client evaluator's short return path; exact pointer mapping still pending.
+- Type153: effective stat value — Strongly Supported by mission descriptions and paired condition rows; exact Client formula and StatSystem inclusion rules pending. Server has an attribute foundation but needs a matching validator.
+- Type155: title count — Resource meaning confirmed; authoritative Server ownership source not found.
+- The earlier Emblem classification is withdrawn for Type152/153. Do not map Type155 to Emblem until its title ownership dataflow is proven.
+
+### 19.6 Verification boundary
+
+- Static Client evaluator report, R188607 resource crosswalk, and AgentServer stat source inspection.
+- No production C#, opcode, SQL, migration, or config change.
+- No DB execution, Release build, runtime, packet capture, or Live Client verification.
