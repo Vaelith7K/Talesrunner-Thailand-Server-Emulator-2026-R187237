@@ -114,3 +114,15 @@ Next:
 3. Confirm raw 1449 -> logical 1777 Guild Mission refresh mapping and direction before approving it.
 4. Map MissionInfo descriptor `+0x0C` in the request.
 5. Trace the actual Server grant transaction and persistence contract before implementing the Reward Step handler.
+
+
+## 2026-12-15 class-2904 ACK branch refinement — no client-side amount application
+
+A direct disassembly of `0x141666400` (called by the success ACK vector consumer `0x141666610`) resolves the class-2904 branch:
+
+- The consumer passes class, RewardID, and amount as EDX/R8D/R9D.
+- For class `0xB58` (2904), `0x141666400` branches to `0x1416665DF`, sets EDX to the class value, and calls `0x141667670`. The RewardID and amount registers are not forwarded to this call.
+- `0x141667670` performs a lookup/insert in the Client UserPoint manager's ordered tree keyed by that group ID. The inspected path does not add the reward amount to the point balance.
+- The separate Client raw1127 request builder `0x141678750` sends the UserPoint group ID (one DWORD) to refresh/query the balance; Helper Shop callsites pass group 2904.
+
+**Updated conclusion:** the Reward Step success ACK's class-2904 row is not itself applied as a local point increment by the observed Client consumer. The Client ensures/refreshes the UserPoint group record; the durable balance must be updated by the Server-side claim transaction before the subsequent balance query. The ACK tuple's amount is still part of the server-supplied record format, but its exact UI/notification role is not assigned. This strengthens the need for a real server-side class-2904 write transaction; it does not identify one.
