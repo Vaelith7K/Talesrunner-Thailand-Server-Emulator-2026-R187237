@@ -43,7 +43,7 @@ The EmblemInfo copy routine at `0x1410453C0` copies these adjacent fields from e
 
 Cross-checking the parsed field order with the `tblEmblemInfo.txt` header identifies +`0x38` as `fdType`, +`0x3C` as `fdHiddenRank`, and +`0x40` as `fdItemNum`. Type155's enumerator reads +`0x3C`, so its lookup key is `fdHiddenRank`; it does not directly read `fdItemNum` at this lookup site.
 
-The 1,420-row resource contains mostly boolean-looking `fdHiddenRank` values (`true` / `false`). One row has an unquoted comma in its name and is not safe to classify with a naive comma split. This field distribution is metadata evidence only; it does not establish per-user ownership.
+The CSV header has an empty unnamed column after `fdName`, but data rows omit that empty field. A positional split against the header therefore shifts labels: the boolean-looking value is `fdType`, not `fdHiddenRank`. Re-parsing the 1,420 data rows with quote-aware CSV handling and reconciling the copy offsets shows `fdHiddenRank` is a numeric item-descriptor key; no row has `fdHiddenRank=1`. Example EmblemInfo row 1 has `fdHiddenRank=7538` and `fdItemNum=7526`. This field mapping is metadata evidence only and does not establish per-user ownership.
 
 ## 3. Exact Type155 enumeration join
 
@@ -102,14 +102,15 @@ Next decisive evidence:
 No production C#, opcode, SQL, migration, configuration, or database changes were made. No DB execution, Build, Runtime, packet capture, or Live Client test was performed.
 
 
-## 7. Follow-up: fdHiddenRank key resolves through ItemEX loader
+## 7. Follow-up: correction of the Type155 hidden-rank key crosswalk
 
-A further resource/loader cross-check explains why the boolean-looking `fdHiddenRank` value can resolve in the shared `CClientItemList` tree:
+The previous ItemEX follow-up incorrectly treated `fdHiddenRank=1` as the Type155 lookup key. That premise came from a one-column shift caused by the empty unnamed header column in `tblEmblemInfo.txt`; it is withdrawn.
 
-- ItemEX loader function `0x140CC3430` formats its resource error/context label as `ItemEX - %s` (RDATA string at `0x141E81000`) and uses the same `CClientItemList +0x20` tree for its keyed lookup/insertion path.
-- Research resource `script/clientiteminfo/tblavataritemdescex.txt` (blob SHA `fc51cef7123a7fdd398a7faf2b7c05a3e6ae8b92`) begins with columns `fdNum,fdVirtualItemDescNum,fdSupplyItemDescNum,fdHasExpireTime,fdExpireMinute,fdCount`. Its first row is `1,248,239,true,1440,0`.
-- The base `tblavataritemdesc.txt` begins at ItemNum 2 (blob SHA `cf0cca0a8ff569c4d12c6db1e54141f198caa9d3`), while ItemEX supplies key 1. This is consistent with Type155's `fdHiddenRank=1` lookup resolving an ItemEX record rather than an ordinary base ItemDesc row.
-- ItemEX row 1 references VirtualItemDescNum 248 and SupplyItemDescNum 239, has expiration enabled for 1,440 minutes, and fdCount 0. This is a concrete resource linkage, but it does not by itself establish that the recursive predicate means “owned”; the exact meaning of the ItemEX record's +0xB0 condition object and the account-state inputs still require proof.
-- No ItemEX row 0 was observed in the initial resource sequence (the first data row is fdNum 1). Do not yet conclude how false/zero `fdHiddenRank` entries are handled without tracing the full map population and lookup failure path.
+- Re-parsing all 1,420 `tblEmblemInfo.txt` records with quote-aware CSV handling confirms `fdHiddenRank` is numeric. No EmblemInfo record has `fdHiddenRank=1`. The first record is `fdHiddenRank=7538`, `fdItemNum=7526`.
+- Research resource `script/clientiteminfo/tblavataritemdesc.txt` (blob SHA `cf0cca0a8ff569c4d12c6db1e54141f198caa9d3`) contains ItemDesc row 7538: `fdType=1`, `fdItemCategory=5006`, name `เทลน์รันเนอร์เกมเมอร์` (“Tales Runner Gamer”). It also contains row 7526 with the same display name but `fdItemCategory=550001`. These are distinct item-descriptor IDs and support treating 7538 as an ItemDesc-key candidate for the EmblemInfo hidden-rank lookup.
+- The ItemDesc resource row 7538 is direct resource evidence for a descriptor with the key used by EmblemInfo row 1. The exact runtime insertion/value layout for this row in `CClientItemList +0x20` still needs to be traced before claiming the tree lookup has been fully resolved.
+- ItemEX loader `0x140CC3430` does use the same `CClientItemList +0x20` tree. Its resource `tblavataritemdescex.txt` (blob SHA `fc51cef7123a7fdd398a7faf2b7c05a3e6ae8b92`) row 1 is `fdNum=1, fdVirtualItemDescNum=248, fdSupplyItemDescNum=239, fdHasExpireTime=true, fdExpireMinute=1440, fdCount=0`. This establishes that ItemEX contributes key 1 to that tree, but it does not explain Type155's EmblemInfo row 1 key 7538. The prior claim that ItemEX row 1 resolves Type155's key is false.
+- The generic enumerator still has a type-3 special case requiring a non-null +0xB0 condition pointer. For the candidate ItemDesc row 7538, resource `fdType=1`; whether this field is exactly the runtime object type at +0x20, and therefore whether the type-3 special case is bypassed for this key, remains to be proven from the ItemDesc loader.
+- The predicate's account-state dependencies and the ownership semantics remain unresolved. Do not implement Type155 as an owned-title count yet.
 
-This narrows the next task: inspect ItemEX row 1's resolved virtual/supply item descriptors and the +0xB0 object construction, then determine whether the predicate checks ownership, eligibility, or another hidden-rank gate.
+Next: trace the `_loadItemDesc` population path for ItemDesc key 7538, establish the linked runtime object and its condition fields, then trace the predicate's keyed account-state reads. Keep ItemEX row 1 as a separate loader fact, not as the Type155 key explanation.
