@@ -797,3 +797,13 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 
 
 - Additional Type154/raw1989 sender callsite: `RoomServer.Packet.GameRoomEvent.Execute_GameEnd` sends `GameRoom_UpdateIndividualGameRecord` to each participant after normal room result/rank processing, then sends `GameRoom_RewardResult`. This proves the Individual Record notification is part of normal game-end flow, not only the separate mini-game round path. `NormalRoom` exposes PlayingMapNum/GameMode/RoomKindID/RuleType for further Type44/65 validation. Full detail appended to the Type154 crosswalk report.
+
+
+### Remote GitHub snapshot for this continuation — 2026-12-15 09:28 UTC
+
+- Repository: Vaelith7K/Talesrunner-Thailand-Server-Emulator-2026-R187237
+- Branch: `work/r187237-room-inner-opcode-compat`
+- Verified HEAD immediately before this snapshot note: `8f5c970887f8acfbb1fbee5053c2df6ee874571c`.
+- Compared against the branch HEAD at the beginning of this continuation (`a75b13b2ec7eb450513b124c92cce203603b28e8`): remote branch is ahead 32 commits, behind 0.
+- Changed paths in this continuation: MissionHolder.cs; AI_PROJECT_CONTEXT.md; AI_WORKLOG.md; and the Type154/Type44/Type65 research reports listed in the latest Worklog.
+- All edits made through GitHub API are committed to the remote branch. No local clone/worktree was inspected, so no claim is made about local uncommitted files. Re-check branch HEAD before the next edit because this note itself creates a new commit.
