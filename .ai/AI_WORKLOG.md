@@ -1757,3 +1757,14 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Followed the second raw1000 caller into VA 0x14021dc40. It scans a vector-like collection in 0x30-byte records and compares each record's first Int32 with [R15+0x2BC]. The matching record is used by later UI logic; the same path passes [R15+0x2C4] through a helper and then as the variable UInt8 argument to raw1000.
 - This supports describing the raw1000 Int32 as a selected/model lookup key in this path, but not assigning a specific meaning such as reward ID or category. The UInt8 at +0x2C4 remains unknown. The first caller's +0xA8C/+0xA44 fields are not yet mapped to this model.
 - No code or protocol change; ACK receive parser work remains outstanding.
+
+
+## 2026-12-16 — Season Pass GetBtn model-key cross-reference
+
+- Revalidated the R188607 Client binary SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Disassembled the first raw1000 caller at VA `0x1401e7d60`. Its exact `GetBtn` branch at `0x1401e80d3–0x1401e80f0` loads Int32 `[RBX+0xA8C]` and UInt8 `[RBX+0xA44]`, then calls raw1000 builder `0x14075a4a0` at `0x1401e810c`. Other local control names in this handler include GuideBtn, LevelUpBtn, PrevBtn1, NextBtn1, and UpgradeBtn.
+- Rechecked the second caller in the `0x14021c9e0` region. Its six-character `GetBtn` branch at `0x14021cc14–0x14021cc5f` reads Int32 `[R15+0x2BC]` and UInt8 `[R15+0x2C4]`, then calls the same builder at `0x14021cd3f`.
+- Followed the second path into VA `0x14021dc40`: it scans a vector-like range stored at object offsets `-0x28` to `-0x20` in `0x30`-byte records and compares each record's leading Int32 with `[R15+0x2BC]`. This confirms that the raw1000 Int32 is a lookup key into 48-byte records in this UI path, but does not identify the key domain. The UInt8 at `+0x2C4` remains semantically unknown and is passed through a helper before serialization.
+- No mapping yet connects the first caller's `[RBX+0xA8C]/[RBX+0xA44]` pair to the second model layout. No semantic names were invented.
+- Still open: identify the 48-byte record's backing resource/model; raw1330 and raw1743 network receive parsers; Collection Helper raw615/raw312 independently.
+- No production code, opcode, SQL, migration, config, or DB changes; no Release build, runtime, or Live Client test.
