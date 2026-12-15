@@ -93,3 +93,28 @@ The earlier statement that the direct Client raw1127 sender had not been traced 
 The existing Server already has the generic 2904 balance-query path; no duplicate Request handler is needed. This is a read/query flow only. It does not prove how Reward Step class-2904 rows are granted or persisted. The Client's record +0x04 use is not labeled accumulated/current until the raw364 receive parser's field assignment is traced.
 
 Verification: static Client EXE disassembly (SHA verified), opcode CSV mapping, Server dispatch/source validation. No runtime, packet capture, database, build, or live Client test.
+
+
+## 2026-12-15 class-2904 claim refresh behavior and reward amount cross-check
+
+### Reward resource values
+
+The research resource `script/mission/essenmissionrewardinfo.txt` (header `fdMissionNum,fdClass,fdRewardID,fdAmount,fdMissionStep`) contains class-2904 rows for the 60 Type44/Type65 missions 23699–23758. Each row has RewardID 0 and one amount per step:
+
+- Type44 missions 23699–23749: steps 1/2/3 grant class-2904 amounts 2/2/3.
+- Type65 missions 23750–23756: steps 1/2/3 grant 2/2/3.
+- Type65 missions 23757–23758: steps 1/2/3 grant 7/7/15.
+
+This is resource evidence for the amount sent to the Client's Reward Step success consumer, not proof of the Server's point write transaction.
+
+### ACK consumer behavior
+
+Disassembly of `0x141666400` confirms class 2904 is not incremented locally from the ACK row's amount. The branch calls `0x141667670` with only class/group 2904; it does not forward RewardID or amount. The helper performs a local UserPoint cache tree lookup/insert. The separate raw1127 path requests the group balance from the Server.
+
+Therefore the Server must persist the class-2904 balance in the Reward Step claim transaction before the Client's balance refresh. Do not implement a local Client amount increment or treat the ACK amount as a point balance.
+
+### Existing Server write candidate
+
+`AgentServer.Dialog/GMTool_GiveUserPoint.cs` calls `usp_GM_giveUserPoint(nickname,rewardGroup,point)`. This is an explicit UserPoint-shaped write callsite, but it is GM-only, resolves by nickname, and the procedure body is not present. The Server source tree contains no SQL files. Do not reuse this procedure for a player claim without its actual definition and transaction/idempotency semantics.
+
+The existing `usp_requestUserPoint(userNum,rewardGroup)` path remains read-only. `ThankOffering_UserPoint_ACK` serializes normalPoint/hcPoint balances and is not a grant path.
