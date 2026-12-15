@@ -1863,3 +1863,19 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - The COL pointer is stored immediately before a genuine vftable beginning at file offset 0x1F51308 / VA 0x141F51F08. Its first slots point to functions such as 0x1415F2800, 0x1415F2840, and subsequent 0x1415F2xxx/0x1415F3xxx wrappers. This is the RTTI-backed CTRNetEventHandler vftable; the wrappers are distinct from the 0x14163Dxxx–0x14163Exxx callback implementations.
 - This is a material correction to the earlier open classification: the separate pointer sequence at file offset 0x1F54500 / VA 0x141F55100 (including OnRecv... methods) is NOT the RTTI-backed primary vftable identified above. It remains a separate callback/function-pointer group whose owner and runtime use are not yet proven. Do not conflate the two structures or label that second group a dispatcher without tracing its consumers.
 - The new RTTI/vftable result gives a concrete upstream trace target: follow the 0x1415F2xxx/0x1415F3xxx virtual wrappers and determine how they reach the 0x14163Dxxx–0x14163Exxx OnRecv callbacks and the packet parsers. Raw Season Pass ACK1330/1743 parsers and Collection Helper raw615/raw312 remain unresolved. No production Server source, opcode map, SQL, migration, config, or DB changed; no build/runtime/Live Client test.
+
+
+## 2026-12-16 — CTRNetEventHandler vftable slot-to-guild callback trace
+
+- Disassembled the RTTI-backed primary vftable's first non-destructor slots at VA 0x141F51F10 onward. Slot target VA 0x1415F2800 loads the diagnostic string at VA 0x141F42D20, whose exact text is `CTRNetEventHandler::onRecvGuildMakeGuildFailed eGuildMakeFailedReason:%d`.
+- The wrapper then calls common accessor/helper VA 0x1412CCDA0, checks the state flag at returned object offset +0x2A0, and conditionally forwards the integer argument to downstream routines VA 0x1412CD5C0 or VA 0x14180B2C0. The latter is a post-parse application-side handler/logging path, not a byte-stream parser.
+- This is direct evidence that the RTTI-backed CTRNetEventHandler vftable contains event callback wrappers (at least Guild failure notification) which receive already-typed arguments and forward them into subsystem logic. It reinforces the boundary: the vftable itself is not the raw opcode parser. Its other slots need systematic method-string cross-reference before assigning meanings.
+- The separate pointer sequence at file offset 0x1F544C0–0x1F546C0 still contains functions from the 0x14163Bxxx–0x14163Exxx region, including Season Pass and Auction/Game/Attendance callback routines. No direct call/jump xrefs from .text to those callback addresses were found in this scan, consistent with indirect invocation but not identifying the owning table or caller. Do not classify that sequence as a dispatcher or vftable yet.
+- Current trace conclusion: RTTI-backed vftable -> typed Guild callback wrapper -> subsystem-side routine is demonstrated for one slot; raw receive parser -> vftable invocation and the corresponding Season Pass 1330/1743 path remain unresolved. Collection Helper 615/312 remains unresolved.
+- No Server source, opcode map, SQL, migration, runtime configuration, or database changed. No Release build, runtime, or Live Client test.
+
+### Next trace targets
+
+1. Cross-reference more RTTI-backed vftable slots against their method-name strings and downstream targets to map the typed callback surface.
+2. Determine how the separate 0x14163Bxxx–0x14163Exxx callback group is registered/invoked, then trace raw ACK 1330 and 1743 into it.
+3. Continue the raw615 sender/raw312 parser investigation independently.
