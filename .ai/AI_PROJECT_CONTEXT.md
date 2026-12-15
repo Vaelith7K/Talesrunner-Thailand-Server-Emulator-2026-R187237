@@ -910,3 +910,9 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Server MissionInfo model stores mission-level challengeState and condition progress only; no per-step claimed state or StepInfo loader.
 - Do not route raw1651 to legacy handler or reuse `usp_mission_GiveRewardEx` for per-step claim. SQL body is absent; class2904 point balance must be persisted before Client raw1127 refresh. Only explicit point writer found is GM-only `usp_GM_giveUserPoint`, not approved for player claims.
 - Reward Step remains unimplemented/unmapped; exact Client parser contracts are documented in `R188607_RewardStep_And_Helper_Raw_ACK_Parser_Contracts.md`.
+
+
+## Reward Step failure status note
+
+- Client raw1851 failure status is signed Int16 and is passed to UI routine 0x141727200. Status 0–39 map to Client message resource IDs (full table in `R188607_RewardStep_And_Helper_Raw_ACK_Parser_Contracts.md`). Localized text is not in the research repo, so semantic error names remain unknown. Status39 is a special clear-string branch; 26–29 and31–37 use default/empty path.
+- Do not choose server failure status codes until the message resource text or live Client behavior establishes their meaning.
