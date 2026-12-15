@@ -1234,3 +1234,15 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Confirmed: the recursive predicate consults ItemEX-keyed item/account-state structures, not only static EmblemInfo metadata. Unknown: condition-type enum semantics, count meaning, fallback-tree meanings, and the type-3 `+0xB0` object's exact class/attachment. Do not equate it to durable title ownership yet.
 - For EmblemInfo row1, `fdHiddenRank=7538` matches ItemEX row7538 (VirtualItemDesc10877 / SupplyItemDesc10727). The current evidence does not prove 7538 is the final key passed to `0x141288B00`; nested condition records may supply other keys/types.
 - Next: obtain `EssenCollectiveRequiredCondition.txt` / `ScriptCollectiveAttrConditionDesc.txt` or equivalent resource data, map condition-type/key fields, then trace the type-3 `+0xB0` attachment.
+
+
+## Lobby Event follow-up checkpoint — 2026-12-16
+
+- Active target remains Client R188607 on branch `work/r187237-room-inner-opcode-compat`; branch name is historical. Starting HEAD for this Event pass: `be6ab6f7cf3fc434607ca1193053355947cdaa4b`.
+- Client artifact `trgame_unpacked(1).exe` SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- VA `0x1401f5ff0` is the local EventChannelRenewal Main UI resource parser (`EventChannelRenewalUI.data`), not a network handler. It reads UI keys such as `Tab`, `GuiTab2`, and `SelectSubClass`; callers include `0x1401f334c` and `0x1401f3435`.
+- Category Class values 20001, 20011, and 20016 are used in local UI/category object-tree dispatch. They are not packet opcodes. Do not route 20000/20002 as wire opcodes without independent evidence.
+- EventChannelRenewal UI initialization VA `0x1401f28e0` sends conditional raw542 GET_AVATAR_ITEM_ONE (one Int32 RequestItem), then empty raw1199 NEW_SEASON_PASS_USER_INFO. Both requests already have Server mapping/dispatch/ACK implementations.
+- Candidate Client receive parser for internal opcode 260 (`0x104`), labelled NEW_SEASON_PASS_USER_INFO_ACK in the Client opcode CSV: `0x1408648a0`, called by `0x1408a9a00` for a submanager at `+0xa58`. It reads the opcode then variable data. Its output is not yet proven to be the 48-byte vector delivered to callback `0x14163e470`; do not change the Season Pass ACK serializer until this mapping is resolved.
+- Event Foundation blockers: Avatar Item One receive-side parser still not fully decoded; Season Pass candidate parser/callback field mapping open; Daily Event Mission Status raw1123/ACK756 serializer remains provisional; Collection Helper raw615 is not dispatched and ACK312 schema unresolved; standard Collection Mission not proven equivalent; EventChannel schedule/point/period/Team Lucky Bag/reward/upgrade request activation paths remain untraced. No Release build, runtime, packet capture, or Live Client verification.
+- Next: map opcode260 parser to callback; trace selected category UI classes 20011/20016/20009 to senders and receive parsers; validate Daily Event Status and Collection Helper response schemas before implementation.
