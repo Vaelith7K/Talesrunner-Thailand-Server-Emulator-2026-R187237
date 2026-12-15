@@ -862,3 +862,15 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Producer A validates object-list node DWORD +0x30==0xA0 and a keyed ConditionGroup record; it emits (65,1) only when the supplied difference <=0. This is a threshold-crossing condition, not proven boss death.
 - Producer B is separate: ObjectBossEnergy branch, DecreaseObjectUserAttack absent, UseHealImage check, then Type65=1. Thus Type65 has at least two Client producer routes; do not assume one universal boss-HP predicate for all nine Helper Type65 resource rows.
 - Next: resolve ConditionGroup key/record and virtual +0x280 targets; map resource rows to producer A/B and verify a Server-authoritative equivalent.
+
+
+## Type44 PlayMapNum → Server start-loading alignment — 2026-12-15
+
+- Client Type44 comes from `CTRNetPlayManager::startLoading`. Its log format `Loading.%s:RoomMapNum=%d PlayMapNum=%d RoomKind=%s` identifies the optional Int32 as PlayMapNum, distinct from RoomMapNum. Type44 emits [DWORD 44, DWORD PlayMapNum]; the evaluator uses that value as an Int32 key in a map lookup and resolves nested child condition types 31/80.
+- Client gate: GameMode 3 or4; skip when engaged PlayMapNum=5000 or unwrapped value=40000.
+- Server `RoomServerHandle.Handle_StartLoading` reads map Int32 + flag byte + seed Int32, assigns `room.PlayingMapNum`, calls `BonusStageSelect(randseed)` (may override map), then broadcasts `GameRoom_StartLoading(room.PlayingMapNum,...)`. The ACK sends mapId first. Final PlayingMapNum after bonus selection is the best current counterpart to Client PlayMapNum.
+- Trust gap: incoming map number is client-supplied; unknown map and RoomKind mismatch paths log and continue, no check against `room.MapNum`/allowed override, and no per-start idempotency generation. Do not treat PlayingMapNum as authoritative mission input until these are validated.
+- Candidate event point is after BonusStageSelect and before StartLoading ACK broadcast, updating each participating user once per start generation. Type44 occurs at loading, not GameEnd.
+- MissionHolder kind15 update takes absolute achieved points; Type44 must resolve map-list membership and compute the new count, not pass mapId as achievedPoint. RoomServer has no direct MissionHolder call; integration should use a deliberate internal message to AgentServer.
+- Detailed evidence and blockers: `R188607_Helper_Type44_Type65_StageEvent_And_Server_Result_Audit.md`.
+- Immediate next: join all Type44 resource map-list values to deployed MapInfo/MapRoomKinds; establish Client GameMode3/4 ↔ Server GameMode/RoomKind; then design safe idempotent RoomServer→AgentServer progress update. No production implementation yet.
