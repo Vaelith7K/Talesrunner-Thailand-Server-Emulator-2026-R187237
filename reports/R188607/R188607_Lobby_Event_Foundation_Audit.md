@@ -646,3 +646,35 @@ A filename/version pairing error was found during follow-up binary analysis and 
 - The correct R188607 CSV confirms these Event-related raw opcode pairs and fixed wire annotations: Avatar Item One request 542 / ACK 691 (`b36`); Season Pass UserInfo request 1199 / ACK 1330 (`b4 b4`); Collection Helper Mission request 615 / ACK 312 (`b4`), failed ACK 2051; Daily Event Mission Status request 1123 / ACK 756, failed ACK 1625; Schedule Reward UserInfo request 799 / ACK 1007, receive reward request 1579 / ACK 927; User Point request 1811 / ACK 1277; Day Period Point request 1070 / ACK 450; Event Period Point request 726 / ACK 2036; Team Lucky Bag request 1227 / ACK 1237; Team Lucky Bag Material request 1797 / ACK 748; New Season Pass Reward request 1000 / ACK 1743. These names are manifest evidence only; payload layouts and activation conditions remain to be traced.
 - Continue to treat Season Pass callback VA `0x14163e470` and its 48-byte in-memory stride as callback representation only. The receive parser that converts raw ACK 1330 into this callback remains unidentified. The receive parser and response contract for raw Collection Helper ACK 312 also remain unidentified.
 - This correction supersedes the incorrect opcode associations in Section 16 and the corresponding statements in the Worklog/Project Context. No production code, SQL, opcode mapping, or runtime configuration was changed.
+## 18. 2026-12-16 — Client outbound packet builders: Season Pass bootstrap and reward claim
+
+Static disassembly was performed on the correct R188607 pair (`trgame_unpacked(1).exe` + `trgame_unpacked_opcode(2).csv`). This pass identifies two actual outbound packet-builder call paths, moving beyond manifest-only evidence.
+
+### Season Pass UserInfo bootstrap — raw 1199
+
+- VA `0x14075a410` is a concrete outbound request builder. It initializes a packet buffer, passes opcode `0x4AF` (1199) to `0x1406bb240`, then passes the resulting packet to the Client's packet-send path at `0x1406e8f90`.
+- `0x1406bb240` initializes the packet object and delegates opcode serialization to `0x1402dd4e0`; `0x1402dd4e0` writes the opcode as a 16-bit word at the current packet offset and advances the offset by two bytes.
+- In this call site, the payload buffer is zero-initialized and no application fields are appended before send. The resulting request is therefore confirmed as a two-byte opcode with zero application payload (excluding transport framing).
+- A caller at `0x1401f3813` is inside the EventChannelRenewal initialization region previously identified at `0x1401f28e0`, consistent with the UI's empty raw1199 bootstrap request.
+
+### New Season Pass Reward claim — raw 1000
+
+- VA `0x14075a4a0` is a second concrete outbound request builder. It sets opcode `0x3E8` (1000), uses the same packet initializer/serializer and send path, and appends seven application bytes after the two-byte opcode.
+- The seven-byte application body is serialized in this order: `Int32` from the caller's EDX argument; constant `UInt8=3`; `UInt8` from the caller's R9B argument; constant `UInt8=0`. The Int32 is written little-endian by the Client's x64 packet writer. The semantic meanings of these three fields are not yet established; do not rename them as reward type/level/paid flag without tracing the UI call sites and parser.
+- Confirmed call sites include `0x1401e810c` (caller passes `[RBX+0xA8C]` as Int32 and `[RBX+0xA44]` as byte), `0x14021cd3f` (caller passes `[R15+0x2BC]` and `[R15+0x2C4]`), and `0x140cf4d60` (caller passes `[R14+0x18]` and constant byte 1). The first two are in the Event/Lobby UI code region; the third's UI context still needs classification.
+- The manifest pairs raw request 1000 with ACK 1743 (`Wire=b4`), which is a four-byte fixed ACK annotation. This is manifest evidence only; the ACK parser and the meaning of its returned Int32 remain untraced.
+
+### What this closes — and what it does not
+
+- Confirmed Client outbound packet shape for Season Pass bootstrap raw1199: zero-byte application payload.
+- Confirmed Client outbound packet shape for Season Pass reward claim raw1000: 7-byte application payload (`i32, u8(3), u8(arg), u8(0)`).
+- Still open: the raw1330 receive parser and mapping to callback `0x14163e470`; semantic names/constraints for the raw1000 fields; ACK1743 parser/value semantics; whether and when the UI sends raw1000 for the currently selected `2023_DimensionTryOut` resource configuration; Server handler/DB/reward transaction compatibility.
+- A supplied 20-second loopback pcapng was inspected. It contains 527 packets but the inspected application-bearing TCP segments carry only a single byte `0x01` on local ephemeral-port conversations; it contains no decodable TalesRunner Event request/ACK payload and cannot validate the Event wire contract.
+- No production C#, opcode table, SQL, migration, runtime configuration, or DB changes. No Release build or Live Client test.
+
+### Next trace targets
+
+1. Trace the Event UI call sites `0x1401e810c` and `0x14021cd3f` backward to the button/row model to name the raw1000 fields and identify the exact reward selection sent.
+2. Identify the receive dispatch/parser for raw ACK1330 and prove the wire-to-callback mapping for `0x14163e470`.
+3. Trace raw ACK1743's receive parser and its success/failure state update.
+4. Trace raw615 and raw312 independently; do not mistake the Client's internal event dispatcher references for network senders.
