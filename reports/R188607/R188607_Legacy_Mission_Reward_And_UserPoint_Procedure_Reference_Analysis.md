@@ -550,3 +550,75 @@ Current branch source: `AgentServer/AgentServer.Packet/TutorialChannel.cs`.
 - No deployed SQL definitions were available for the opaque procedures; no DB connection or execution was performed.
 - No production C#, opcode mapping, SQL migration, or configuration was changed.
 - No Release build, runtime, packet-capture, or Live Client verification was performed.
+
+
+## 17. Helper condition event-source trust audit — Type44 / Type65 / Emblem-backed 152+155 / Type154 — 2026-12-15
+
+### 17.1 Type44 — map-specific stage-play condition
+
+Client/resource evidence already cross-walked in `R188607_Helper_Type44_Type65_StageEvent_And_Server_Result_Audit.md`:
+
+- Type44 occurs in 51 Helper missions (23699–23749).
+- Each corresponding ConditionGroup includes a Type1 child whose `fdGoalPoint` is the numeric MapNum and a Type44 child whose goal is the 2.1-billion sentinel.
+- The Client Type44 event carries an Int32 PlayMapNum; the evaluator uses the nested Type1 child to match that map identity.
+- All 51 map IDs were cross-checked against the Client map-list resources.
+
+New Server-side source revalidation:
+
+- `RoomServer.Packet.GameRoomEvent.Execute_GameEnd` is a natural server lifecycle boundary and sees the room participants and room fields.
+- However, the current room/map selection path does not prove a trustworthy map identity by itself:
+  - `MapHolder.ResolveChangeMap` returns any positive requested map without checking RoomKind membership.
+  - `RoomServerHandle.Handle_StartLoading` can continue after missing MapInfo or an allowlist warning.
+  - The create-room map↔RoomKind check is configuration-gated and can log/create anyway when no valid map list exists.
+- Therefore a Type44 progress writer must not blindly count `room.PlayingMapNum`. It needs a local, fail-closed validation at the mission-progress boundary: a real `MapInfos` entry, a loaded `MapRoomKinds[RoomKindID]` membership check, and a verified relation between the selected room map and final PlayingMapNum (including any legitimate bonus-stage override). Do not globally change map-selection behavior as part of this feature without separate compatibility tests.
+
+Assessment: Type44 is a plausible Server-derived event at game end, but its trusted map-selection predicate and exactly-once room-session identity are not yet implemented. No per-user/map play counter table or event ledger is present in the inspected Helper path.
+
+### 17.2 Type65 — boss-stage Normal clear
+
+- Type65 occurs in nine Helper missions (23750–23758); the Client resource crosswalk resolves their basic/Normal map IDs.
+- The Client GameEndType cannot authorize a clear: `GameRoomHandle.Handle_GameEndInfo` reads it from the Client packet and stores values 1–5 without independent boss-clear validation.
+- Additional RoomServer inspection found the boss/object HP update routes are also client-fed:
+  - `AssaultMode_SetObjectInfo` reads object IDs and HP from the request and initializes `AnubisObjectBoss`.
+  - `AssaultMode_DecreaseObjectEnergy` reads the requested object and damage amount, then decrements server memory by that supplied amount.
+  - Corun boss energy handlers similarly accept client-supplied values.
+- These structures are useful for gameplay relay/state but do not prove a server-authoritative boss-death/clear signal for the Helper Type65 missions.
+
+Assessment: Type65 must remain unsupported for reward authorization until the actual boss-stage completion predicate is derived from a Server-owned encounter state or validated result source. Do not treat GameEndType=1 or HP<=0 in these client-fed handlers as proof of a legitimate clear.
+
+### 17.3 Types152 and 155 — Emblem metadata joined to client item records
+
+Existing Client disassembly reports identify `CTREmblemManager` metadata and a join to `CClientItemList` records filtered by an unresolved predicate. The Emblem ACK and notification crosswalk shows:
+
+- Server has an Emblem Acquire request path.
+- The User Info List Client callback is a no-op despite parsing the 16-byte records.
+- The Event List callback writes to a different EmblemManager tree than the one read by types152/155.
+- Notifications mutate Emblem metadata state, but the relevant secondary ClientItemList state population and predicate semantics are not fully resolved.
+
+No Server-side data source can yet be mapped safely to the Client's type152/type155 condition result. Do not equate these types with Emblem count, ownership, acquisition, or Event List rows without completing the data-owner trace.
+
+### 17.4 Type154 — narrow guard exists, but the source is not cheat-proof
+
+Current `MissionHolder.UpdateByCondition` already overrides client-supplied Type154 achievedPoint using `usp_IndividualRecordGetGame.fdDistance / 100`, failing closed on read failure and preserving monotonic progress for accumulative conditions.
+
+Important limitation remains: RoomServer `Handle_GameEndInfo` accepts Client-provided `RaceDistance`, and `GameRoom_UpdateIndividualGameRecord` passes that value into `usp_IndividualRecordUpdateGame`. The procedure body is unavailable and no independent distance derivation is proven. Thus the guard blocks direct achievedPoint forgery but does not make the underlying distance cheat-proof. Reward Step claim-time validation must re-read the same source and must not describe it as independently measured movement.
+
+### 17.5 Implementation gate and SQL design decision
+
+The new SQL allowance in the project Master Prompt is applicable, but this pass does not yet justify a production DDL or grant procedure:
+
+- Type44 needs a validated room/map event and idempotent session identity.
+- Type65 needs a trustworthy boss-clear predicate.
+- Types152/155 need their ClientItemList predicate/data-source contract.
+- Type154 needs a decision on the trust level of persisted client-fed distance.
+- The point-group 2904 mutation target and transaction contract remain unknown.
+- The item grant procedure's transaction behavior remains unverified.
+
+A future Server-owned SQL subsystem may reasonably require separate condition-progress/event records and a Reward Step claim ledger with a unique key `(fdUserNum, fdMissionNum, fdMissionStep)`. This is an architecture candidate only, not an established schema. Before DDL, define data ownership, per-event idempotency, concurrency/locking, item grant enlistment, class-2904 balance mutation, ACK retry behavior, and rollback semantics. Do not create a table that merely records claims while leaving either reward grant outside the same transaction.
+
+### 17.6 Verification boundary
+
+- GitHub source re-fetch and static C# inspection only.
+- Client disassembly/resource conclusions are referenced from the existing SHA-verified reports; the EXE was not re-materialized in this pass.
+- No production C#, opcode, SQL, migration, or config change.
+- No database connection/execution, Release build, runtime, packet capture, or Live Client test.
