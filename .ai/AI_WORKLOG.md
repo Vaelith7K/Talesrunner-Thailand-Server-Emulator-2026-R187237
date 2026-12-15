@@ -938,3 +938,12 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - raw1450 -> logical eServer_ALCHEMIST_ENCHANT_GRADE_REQ (293) -> AlchemistHandle.Handle_AlchemistEnchantGrade; raw686 -> logical eServer_ALCHEMIST_ENCHANT_GRADE_ACK (1515) -> Client onRecvAlchemistEnchantGradeOK.
 - Confirms the Client event producers and Server success handlers are the same operation flow. Does not resolve Helper condition154's map key -> counter meaning.
 - Report updated: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md. No opcode or production source changed.
+
+
+## 2026-12-15 — Helper type154 counter map exact field crosswalk
+
+- Decoded initializer 0x141104DE0 for TLS state object map +0x40. Key0=derived time/account value; key1=field +0x08; key2=+0x04; key3=+0x0C; key5=+0x10; key6=+0x14; key7=+0x18; key8=+0x2C; key9=+0x28; key10=+0x20; key11=signed WORD +0x1C; key12=+0x30; key13=+0x24; key14=+0x34; key15=+0x38. Key4 absent.
+- Evaluator type154 uses the condition's configured key to retrieve a map value and scales by 1/100. Helper resource key values are not present in the uploaded EXE and remain unknown.
+- Field writers: 0x1411050F0 increments +0x28/+0x2C/+0x30 based on CClientItemList metadata WORD +0x2 codes 0x03FC/0x0401/0x0BB8/0x0BB9/0x1388; 0x141104B90 updates +0x1C/+0x20 based on item/grade-like metadata through 0x141105220; 0x1411052B0 increments +0x30 for key12, +0x34 for key14, +0x38 for key15, +0x24 for key13. Observed caller 0x1410DA6D0 passes 12, but its business event identity is unresolved.
+- Map structure and update offsets are now proven; semantic labels and Helper key-to-counter mapping are not. Do not implement progress until Helper resource rows establish the key.
+- Report updated: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md. No Server code/opcode/SQL/config change; no build/runtime/live Client test.
