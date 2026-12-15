@@ -481,3 +481,16 @@ No production code, opcode, SQL, migration, configuration, or database changes. 
 - `tblavataritemdescex.txt` first row is `fdNum=1, fdVirtualItemDescNum=248, fdSupplyItemDescNum=239, fdHasExpireTime=true, fdExpireMinute=1440, fdCount=0`. This is consistent with Type155's `fdHiddenRank=1` lookup resolving ItemEX row1 in the shared tree.
 - The base ItemDesc resource begins at ItemNum2; ItemEX provides the row with key1. ItemEX row1's virtual/supply references are known, but the semantic meaning of its +0xB0 condition object and the recursive predicate's account-state inputs remain unproven. Do not label this as an owned-title check yet.
 - Detailed update: `R188607_Type155_Recursive_Condition_Predicate_Trace.md`.
+
+## 2026-12-15 Type155 hidden-rank resource-key correction
+
+The dedicated trace supersedes the earlier ItemEX-key interpretation.
+
+- The `tblEmblemInfo.txt` header contains an empty unnamed column after `fdName`, while its data rows omit that empty field. A naïve header-position split shifted the labels and incorrectly made `fdType` look like `fdHiddenRank`.
+- Quote-aware parsing of all 1,420 EmblemInfo rows, reconciled with the copy routine offsets, confirms `fdHiddenRank` is numeric; no record has `fdHiddenRank=1`. EmblemInfo row 1 has `fdHiddenRank=7538` and `fdItemNum=7526`.
+- Research `tblavataritemdesc.txt` row 7538 exists with `fdType=1`, `fdItemCategory=5006`, name “เทลน์รันเนอร์เกมเมอร์” (“Tales Runner Gamer”). Row 7526 has the same display name but a different category (`550001`).
+- ItemEX row 1 (`fdNum=1`, VirtualItemDesc248, SupplyItemDesc239) does not explain EmblemInfo row 1's hidden-rank key 7538. The previous claim that Type155's `fdHiddenRank=1` resolved ItemEX row 1 is withdrawn.
+- The shared `CClientItemList +0x20` tree is used by both ItemDesc and ItemEX loaders, but the exact `_loadItemDesc` insertion/value layout for key 7538 still needs to be traced. The runtime object type and condition fields also remain to be mapped.
+- The Client formula remains a filtered EmblemInfo metadata-condition count. Predicate account-state dependencies and equivalence to durable user-owned title count remain unresolved; Type155 stays blocked from authoritative Server progress.
+
+No production C#, opcode, SQL, migration, configuration, or database changes. Static Client disassembly and resource crosswalk only; no DB, Build, Runtime, packet-capture, or Live Client test.
