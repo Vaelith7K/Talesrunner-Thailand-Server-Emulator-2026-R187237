@@ -589,3 +589,14 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Type153 performs child type152 lookup plus collection/map and floating-point calculation; type154 performs manager-backed lookup and scales the returned value by 1/100; type155 uses a separate manager/container lookup. None have confirmed Server event equivalents.
 - Detailed dependency notes: `reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md`.
 - Next: identify data owners and actual event producers feeding each Client state store. Do not accept client-supplied progress as reward authorization.
+
+
+### Helper Mission Server validation and grant boundary — 2026-12-15
+- Mission.Handle_UpdateMission validates condition membership but for kind 15 persists client-supplied achieved-point values through MissionHolder.UpdateByCondition / usp_mission_ConditionUpdateAchievedPoints. It does not call ConditionDBCheck.
+- Handle_CompleteMission calls ConditionDBCheck, but that method checks only types 12,22,26,28,37,51,75,78,94,113 and returns true when no listed types were collected. Only a small subset of Helper types overlap. Stored-procedure-side validation is unknown; do not infer it.
+- Legacy usp_mission_GiveRewardEx is used by the old Mission reward route; its 20-byte record writer is a useful layout reference only, not proof of Helper Reward Step grant semantics.
+- usp_requestUserPoint is read-only in the player-facing point request path. The GM form's usp_GM_giveUserPoint is not a player Reward Step grant API. No point-2904 player grant or Helper claim/idempotency path is established.
+- Existing item reward code calls usp_giveItemByDescNum within explicit transactions in separate Attendance/Collection Renewal features. This is not proof of a combined item+point+claim transaction for Helper.
+- Client manager accessors used by condition types 152–155 still lack semantic store names and proven gameplay event producers. Do not enable these condition types in Server validation or authorize rewards based on client-reported progress.
+- Detailed source crosswalk and boundaries: reports/R188607/R188607_CollectionHelper_RewardStep_Server_Dispatch_And_Grant_Gap_Revalidation.md.
+- No production source, opcode approvals, SQL, or config changed; no build/runtime/DB/live Client verification.
