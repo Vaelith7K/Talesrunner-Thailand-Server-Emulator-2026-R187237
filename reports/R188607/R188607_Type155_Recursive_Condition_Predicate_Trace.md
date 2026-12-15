@@ -100,3 +100,16 @@ Next decisive evidence:
 5. Trace the Server success boundary for title acquisition and determine whether it can maintain a durable, idempotent per-user count.
 
 No production C#, opcode, SQL, migration, configuration, or database changes were made. No DB execution, Build, Runtime, packet capture, or Live Client test was performed.
+
+
+## 7. Follow-up: fdHiddenRank key resolves through ItemEX loader
+
+A further resource/loader cross-check explains why the boolean-looking `fdHiddenRank` value can resolve in the shared `CClientItemList` tree:
+
+- ItemEX loader function `0x140CC3430` formats its resource error/context label as `ItemEX - %s` (RDATA string at `0x141E81000`) and uses the same `CClientItemList +0x20` tree for its keyed lookup/insertion path.
+- Research resource `script/clientiteminfo/tblavataritemdescex.txt` (blob SHA `fc51cef7123a7fdd398a7faf2b7c05a3e6ae8b92`) begins with columns `fdNum,fdVirtualItemDescNum,fdSupplyItemDescNum,fdHasExpireTime,fdExpireMinute,fdCount`. Its first row is `1,248,239,true,1440,0`.
+- The base `tblavataritemdesc.txt` begins at ItemNum 2 (blob SHA `cf0cca0a8ff569c4d12c6db1e54141f198caa9d3`), while ItemEX supplies key 1. This is consistent with Type155's `fdHiddenRank=1` lookup resolving an ItemEX record rather than an ordinary base ItemDesc row.
+- ItemEX row 1 references VirtualItemDescNum 248 and SupplyItemDescNum 239, has expiration enabled for 1,440 minutes, and fdCount 0. This is a concrete resource linkage, but it does not by itself establish that the recursive predicate means “owned”; the exact meaning of the ItemEX record's +0xB0 condition object and the account-state inputs still require proof.
+- No ItemEX row 0 was observed in the initial resource sequence (the first data row is fdNum 1). Do not yet conclude how false/zero `fdHiddenRank` entries are handled without tracing the full map population and lookup failure path.
+
+This narrows the next task: inspect ItemEX row 1's resolved virtual/supply item descriptors and the +0xB0 object construction, then determine whether the predicate checks ownership, eligibility, or another hidden-rank gate.
