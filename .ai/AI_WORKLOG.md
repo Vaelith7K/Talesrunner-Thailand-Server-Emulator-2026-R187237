@@ -1404,3 +1404,16 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Appended detailed source evidence and limitations to `reports/R188607/R188607_Legacy_Mission_Reward_And_UserPoint_Procedure_Reference_Analysis.md`; updated Project Context.
 - No Production C#, opcode, SQL, or config changes. No DB execution, build, runtime test, or Live Client verification.
 - Next: continue tracing the concrete item and point write entry points but keep stored-procedure internals unclaimed until exact deployed SQL is supplied. Helper Step requires authoritative server-side eligibility plus a unique claim key / atomic compare-and-set transaction that covers both reward classes.
+
+
+## 2026-12-15 — Direct point/item write-path inventory
+
+- Rechecked branch Context/Worklog/Report and HEAD before continuing; starting HEAD `e62d0da2c972e47b9008bc8be3c40d82add2b8d9`.
+- Audited full method bodies in `LobbyHandle.cs` and procedure call sites in `Mission.cs`, `ItemHandle.cs`, `MissionHolder.cs`, and GM point dialog.
+- Important correction: `RefreshCollectionProgress` does write `UserItemCollection.fdPoint` by deriving the Collection score from owned item rank points and upserting the cache. This is not generic UserPoint reward group 2904. The nearby source comment claiming no server writer is stale relative to the code.
+- Found another possible concurrency issue: monthly Collection points are incremented by a delta computed from a prior cached-score read; increment and cache upsert are not in one transaction/locked operation. Two overlapping refreshes can both apply the same delta. Source-level only, not DB reproduced.
+- UserPoint: `usp_requestUserPoint` is read-only; `usp_GM_giveUserPoint` C# callsite is GM dialog. No player-facing UserInfoPoint/2904 writer found in the audited files.
+- Item grant inventory: `usp_giveItemByDescNum` monthly Collection reward; `usp_mission_GiveRewardEx` Mission reward; `usp_quest_Reward` Quest reward; `usp_cardPack_CardOpen` Card Pack. Hidden procedure bodies prevent claims about grant internals or R188607 Helper compatibility.
+- Added Section 9 to the reward reference report and updated Project Context.
+- No Production source, opcode, SQL, or config changes. No build, DB, runtime, or Live Client verification.
+- Continue source inventory of reward-producing call paths and associated client refresh/ACK behavior. Keep Collection score and generic UserPoint 2904 as separate domains.
