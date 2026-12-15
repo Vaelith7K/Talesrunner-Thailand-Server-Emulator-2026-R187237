@@ -1659,3 +1659,15 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Updated dedicated trace, main evaluator report, domain source matrix, and Project Context.
 - No production code, opcode, SQL, migration, configuration, or database changes; no DB execution, Build, Runtime, or Live Client test.
 - Next: trace ItemEX row1 construction and its +0xB0 pointer, then inspect virtual/supply item descriptor records and account-state reads used by the recursive predicate.
+
+
+## 2026-12-15 — Type155 hidden-rank key correction (supersedes ItemEX-key follow-up)
+
+- Revalidated the actual branch HEAD before this correction: `0859234e47b402ef16158f3b2c4dfb9827395194` (`Log Type155 ItemEX key resolution follow-up`).
+- Re-parsed all 1,420 rows in research `script/mission/tblembleminfo.txt` using quote-aware CSV handling. The header contains an empty unnamed column after `fdName`, but data rows omit that empty field. The prior positional parse shifted columns and incorrectly treated boolean `fdType` values as `fdHiddenRank`.
+- Corrected mapping: EmblemInfo record +0x38 = `fdType`, +0x3C = numeric `fdHiddenRank`, +0x40 = `fdItemNum`. No EmblemInfo row has `fdHiddenRank=1`; row1 has `fdHiddenRank=7538`, `fdItemNum=7526`.
+- Cross-checked research `tblavataritemdesc.txt`: ItemDesc row7538 exists (`fdType=1`, `fdItemCategory=5006`, name “เทลน์รันเนอร์เกมเมอร์” / “Tales Runner Gamer”); row7526 has the same display name but category550001. This makes ItemDesc7538 the resource-key candidate for EmblemInfo row1; `_loadItemDesc` runtime insertion/value layout still needs direct tracing.
+- ItemEX loader `0x140CC3430` does use the shared `CClientItemList +0x20` tree, but ItemEX row1 (`fdNum=1`, VirtualItemDesc248, SupplyItemDesc239) does not explain Type155's key7538. Withdraw the previous Worklog/report/context claim that `fdHiddenRank=1` resolves ItemEX row1.
+- Updated `R188607_Type155_Recursive_Condition_Predicate_Trace.md`, `R188607_Helper_Condition_Client_Evaluator_Dispatch.md`, `R188607_Helper_Condition_Domain_Source_Candidate_Matrix.md`, and this Project Context/Worklog correction.
+- Type155 remains blocked from authoritative Server progress: the recursive predicate's account-state dependencies and equivalence to a durable user-owned title count are still unknown. No production C#, opcode, SQL, migration, configuration, or DB changes; no DB execution, Build, Runtime, packet capture, or Live Client test.
+- Next: trace `_loadItemDesc` population for key7538, confirm the linked runtime object type/condition fields, then map the recursive predicate's keyed reads to account-owned state. Keep the raw1778 acquisition-user-list path separate until a direct dependency is proven.
