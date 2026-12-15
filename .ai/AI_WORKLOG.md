@@ -1740,3 +1740,13 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Inspected supplied 20-second loopback pcapng: 527 packets, but inspected application-bearing TCP segments contain only one byte `0x01`; no decodable TalesRunner Event packet data. Do not use as Event protocol evidence.
 - No production source, opcode, SQL, migration, config, DB, build, or Live Client changes/tests.
 - Next: trace UI callers for raw1000 to identify field semantics; locate raw1330 and raw1743 receive parsers; continue raw615/raw312 independently.
+
+## 2026-12-16 — Season Pass GetBtn caller trace and callback-binding correction
+
+- Disassembled the two known Event/Lobby call sites for raw1000. At 0x1401e7e85, the handler compares the GUI control name to exact string GetBtn; that branch reads Int32 [RBX+0xA8C] and UInt8 [RBX+0xA44], then calls raw1000 builder 0x14075a4a0 at 0x1401e810c. The same handler recognizes local control names GuideBtn, LevelUpBtn, PrevBtn1, NextBtn1, and UpgradeBtn.
+- A second handler at 0x14021ca44 also compares the GUI control name to GetBtn; it reads Int32 [R15+0x2BC] and UInt8 [R15+0x2C4], then calls the same builder at 0x14021cd3f.
+- This confirms raw1000 originates from GUI GetBtn event paths in two UI handlers. It does not yet define the semantic meaning of the two serialized fields or prove the two model layouts are equivalent.
+- Corrected the earlier classification of VA 0x14163e470: it is a UI callback-binding/registration routine referencing CTRNetEventHandler::OnRecvNewSeasonPassUserInfoAck, not the raw1330 network parser. It processes 48-byte UI records. Adjacent routine 0x14163e680 references CTRNetEventHandler::OnRecvNewSeasonPassUserRewardAck and processes 0x20-byte UI records. These are binding identifiers/UI updates, not proof of raw ACK parsing.
+- Consequently raw1330 receive parser/dispatcher-to-callback mapping and raw1743 receive parser/value semantics remain unresolved. The earlier wording that treated 0x14163e470 as the receive callback is superseded by this correction.
+- No production C#, opcode, SQL, migration, config, or DB changes; no build, runtime, or Live Client test.
+- Next: locate the concrete CTRNetEventHandler method bodies and raw receive dispatch path; trace GetBtn model offsets into Season Pass resource/model data; keep raw615/raw312 separate.
