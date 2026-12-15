@@ -657,7 +657,7 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Detailed report: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md.
 
 
-### Type154 definitive source — 2026-12-15 (supersedes the Alchemist hypothesis below)
+### Type154 definitive source — 2026-12-15 (supersedes the earlier Alchemist hypothesis)
 
 - Client raw1989 = eRoom_INDIVIDUAL_GAME_RECORD_NOTIFY, fixed b24. Dispatcher 0x1406C7380 case 0x1406D07CB reads 24 bytes and invokes CTRNetEventHandler vtable slot292 (+0x920) -> callback 0x1415ED490.
 - Correct CTRNetEventHandler vtable base 0x141F51F08, COL 0x142689728, RTTI .?AVCTRNetEventHandler@@. Callback A copies 24 bytes into condition-state +0x04..+0x1B and emits Mission event (154,1).
@@ -772,7 +772,7 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Therefore the proven Type154 metric is Server-returned Individual Game Record distance /100. SQL body `usp_IndividualRecordUpdateGame` remains unavailable; do not infer its aggregation formula.
 - Callback B raw1124 = `eServer_INDIVIDUAL_MISCELLANEOUS_NOTIFY`, descriptor `b32`; parser case `0x1406D0810` reads 32 bytes and invokes slot293 -> `0x1415ED570`. It copies 32 bytes into state +0x1C..+0x3B. Server `LoginUserIndividualRecordMiscellaneous` serializes eight miscellaneous counters. Earlier 24-byte copy interpretation is withdrawn.
 - Definitive report: `reports/R188607/R188607_Helper_Type154_IndividualGameRecord_Receive_And_Server_Crosswalk.md`; existing Type154 trace report has corrections.
-- Next: implement/design a Server-side progress validator from the existing Individual Game Record distance read contract and normalize /100 against Helper StepInfo thresholds. Keep persisted step cursor, replay safety, and class100/class2904 grant transaction unresolved until evidence/design is complete. Do not authorize via client-supplied kind15 achievedPoint.
+- The kind15 Type154 progress guard is now implemented in `MissionHolder.UpdateByCondition` using `usp_IndividualRecordGetGame.fdDistance / 100`. Next: use the same server-owned metric again at Reward Step claim time, then resolve StepInfo loading, per-MissionID cursor/idempotency, and class100/class2904 atomic grant. Do not trust cached or pre-patch achievedPoint.
 - Verification is static Client EXE disassembly + Server source/translator validation only. No build/runtime/DB/packet capture/live Client test; no production source/opcode/SQL/config changed.
 
 
