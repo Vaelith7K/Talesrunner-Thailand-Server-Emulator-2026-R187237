@@ -478,8 +478,9 @@ No production code, opcode, SQL, migration, configuration, or database changes. 
 ## 2026-12-15 follow-up: Type155 secondary key and ItemEX resource
 
 - ItemEX loader `0x140CC3430` uses the `CClientItemList +0x20` keyed tree and carries the resource label `ItemEX - %s`.
-- EmblemInfo row1 uses `fdHiddenRank=7538`, not 1. Research `tblavataritemdesc.txt` contains ItemDesc row7538 (`fdType=1`, `fdItemCategory=5006`, name “เทลน์รันเนอร์เกมเมอร์” / “Tales Runner Gamer”) and row7526 with the same display name but category550001. This supports ItemDesc7538 as the resource-key candidate; the exact `_loadItemDesc` runtime insertion/value layout still needs to be traced.
-- ItemEX loader `0x140CC3430` also uses the shared `CClientItemList +0x20` tree, and ItemEX row1 maps `fdNum=1` to VirtualItemDesc248 / SupplyItemDesc239. That separate loader fact does not explain Type155's key7538. The recursive predicate's account-state inputs remain unproven; do not label this an owned-title count yet.
+- EmblemInfo row1 uses `fdHiddenRank=7538`, not 1. ItemEX loader `0x140CC3430` uses the `CClientItemList +0x20` tree keyed by `fdNum`; research `tblavataritemdescex.txt` contains ItemEX row7538: `fdNum=7538, fdVirtualItemDescNum=10877, fdSupplyItemDescNum=10727, fdHasExpireTime=false, fdExpireMinute=0, fdCount=1`. This is the direct resource-key candidate for the Type155 lookup.
+- The referenced ItemDesc rows are 10877 (`fdType=4`, category90002, “หมิงหมิงหมีเหลือง”) and 10727 (`fdType=3`, category0, “เสื้อฮู้ดกันหนาวสีเหลือง 30 วัน”). The type-3 supply descriptor is consistent with the enumerator's type-3 branch but does not prove the runtime object layout or +0xB0 pointer source.
+- The base `tblavataritemdesc.txt` loader path `0x140CD0C40` populates a separate `CClientItemList +0x60` tree, so base ItemDesc row7538 (which also exists) is not evidence for the Type155 +0x20 lookup. The exact ItemEX value object and condition attachment remain to be traced; predicate account-state semantics are still unresolved.
 - Detailed update: `R188607_Type155_Recursive_Condition_Predicate_Trace.md`.
 
 ## 2026-12-15 Type155 hidden-rank resource-key correction
@@ -489,7 +490,7 @@ The dedicated trace supersedes the earlier ItemEX-key interpretation.
 - The `tblEmblemInfo.txt` header contains an empty unnamed column after `fdName`, while its data rows omit that empty field. A naïve header-position split shifted the labels and incorrectly made `fdType` look like `fdHiddenRank`.
 - Quote-aware parsing of all 1,420 EmblemInfo rows, reconciled with the copy routine offsets, confirms `fdHiddenRank` is numeric; no record has `fdHiddenRank=1`. EmblemInfo row 1 has `fdHiddenRank=7538` and `fdItemNum=7526`.
 - Research `tblavataritemdesc.txt` row 7538 exists with `fdType=1`, `fdItemCategory=5006`, name “เทลน์รันเนอร์เกมเมอร์” (“Tales Runner Gamer”). Row 7526 has the same display name but a different category (`550001`).
-- ItemEX row 1 (`fdNum=1`, VirtualItemDesc248, SupplyItemDesc239) does not explain EmblemInfo row 1's hidden-rank key 7538. The previous claim that Type155's `fdHiddenRank=1` resolved ItemEX row 1 is withdrawn.
+- ItemEX row 1 (`fdNum=1`, VirtualItemDesc248, SupplyItemDesc239) remains unrelated to EmblemInfo row 1's key. The matching candidate is ItemEX row7538, whose virtual/supply references are 10877/10727. This supersedes the earlier statement that ItemDesc7538 was the likely +0x20 key source; the base ItemDesc loader uses a separate +0x60 tree.
 - The shared `CClientItemList +0x20` tree is used by both ItemDesc and ItemEX loaders, but the exact `_loadItemDesc` insertion/value layout for key 7538 still needs to be traced. The runtime object type and condition fields also remain to be mapped.
 - The Client formula remains a filtered EmblemInfo metadata-condition count. Predicate account-state dependencies and equivalence to durable user-owned title count remain unresolved; Type155 stays blocked from authoritative Server progress.
 
