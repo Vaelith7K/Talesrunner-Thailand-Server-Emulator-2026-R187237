@@ -116,3 +116,14 @@ That is only a reusable row-shape reference. No evidence establishes that the le
 5. Only after those contracts are proven, add the exact mappings, dispatch, handler, ACK serializers, and persistence integration. Then run focused checks, one consolidated Release build, and staged live Client verification.
 
 No production Server source, opcode approvals, SQL, or runtime configuration were changed in this pass.
+
+
+## 2026-12-15 follow-up — Client sender and callback argument revalidation
+
+- Exact sender sequence: `0x1400F8830` calls `0x140701E20`; it emits raw1651 (`0x0673`) with 12 bytes (MissionInfo descriptor payload +0x0C, MissionID, StepIndex), then conditionally emits raw1449 (`0x05A9`) with no body when `EnableMissionSystem` is not `false`. Both sends use `0x1406E8F90`.
+- The raw1449 sidecar is separate from Reward Step's 12-byte body and must remain a separate Guild Mission refresh request. Existing raw1449->logical1777 mapping remains a candidate only; no approval was made.
+- Success callback header DWORD +4 is used for logging; no ACK header field semantics are proven. Reward rows are passed separately as a 20-byte-stride vector.
+- Failure callback receives a separate parsed failure DWORD through `r8`, dereferences it, and passes it to `0x141727200`; header DWORD +4 is separately logged. The error UI uses the parsed DWORD as an error selector.
+- Helper raw312 success callback passes a tree/map-like object to `0x1400F3600`; that manager copies the object into its state using `0x1400E8BC0`. The raw312 parser and exact wire map layout remain unresolved.
+- New report: `reports/R188607/R188607_RewardStep_Request_Send_And_Callback_Argument_Revalidation.md`.
+- No Server source, opcode approvals, SQL, or runtime configuration changed. No build/runtime/live Client verification.
