@@ -801,3 +801,12 @@ Next: classify the third caller's owning UI/resource, then continue raw1330/raw1
 - Distinguish this UI class from the separate wire event family `eServer_COMBINATION_SHOP_*` (manifest entries include request/ACK pairs such as raw1544/1817 schedule info, raw777/1586 item detail, raw915/162 get-use-info, raw340/891 limit-count info, and raw567/818 exchange). The raw1000 request remains named `eServer_NEW_SEASON_PASS_REWARD_REQ` in the manifest; the shared UI class name alone does not justify remapping it to a Combination Shop opcode.
 - Still unknown: constructor/resource binding for this dialog; semantic identity/range of `[R14+0x18]`; raw1330/1743 receive parsers; raw615/312 Collection Helper path. No production source, opcode map, SQL, migration, config, or DB changes; no build/runtime/Live Client test.
 - Next: trace the `CNSPRewardDlg` object creation/resource setup and data model; then resume receive dispatch and parser identification for raw1330/raw1743 and raw615/raw312.
+
+
+## 2026-12-16 — CNSPRewardDlg field +0x18 traced through parent constructor
+
+- RTTI identifies the parent object constructor path at VA 0x140cf6fb0 as COMBINATION_SHOP::CTRMainDlg (vftable 0x141e82558). This constructor initializes a child object at parent+0x808.
+- The child receives vftable 0x141e82408, whose RTTI descriptor is .?AVCNSPRewardDlg@COMBINATION_SHOP@@. Its field [child+0x18] is initialized to DWORD 7 at VA 0x140cf711c.
+- The same child vftable has the GetBtn handler 0x140cf4c50 at slot +0x28. That handler reads [this+0x18], sets the variable UInt8 to 1, and calls raw1000 builder 0x14075a4a0. Thus the verified CTRMainDlg construction path sends raw1000 arguments Int32 7 and UInt8 1.
+- Confirmed only for this parent/child construction path. The business meaning of 7 and whether every dialog instance is initialized identically remain unknown. Keep the request name raw NEW_SEASON_PASS_REWARD_REQ 1000; the Combination Shop UI class does not authorize remapping it to the separate Combination Shop wire opcode family.
+- Raw ACK1330/1743 receive parsing and Collection Helper raw615/raw312 remain open. No production code, protocol mapping, SQL, migration, config, or DB changes; no build/runtime/Live Client test.
