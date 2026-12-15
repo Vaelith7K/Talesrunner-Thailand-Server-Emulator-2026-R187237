@@ -1075,3 +1075,14 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Tracked repository SQL inventory is five files; none contains the needed candidate procedure definitions.
 - No production C#, opcode, SQL, migration, or config changes; no DB/build/runtime/live-client verification.
 - Next: obtain authoritative deployed procedure/schema contracts or define a new Server-owned atomic per-step claim and combined class100/class2904 grant contract. Keep raw1651/raw836/raw1851 unmapped.
+
+
+## Reward Step event-source trust audit — 2026-12-15
+
+- Revalidated the Type44/65 room-result boundary and the current RoomServer map-selection path.
+- Type44 has a strong resource/client crosswalk: 51 Helper missions pair a Type1 MapNum child with a Type44 stage-play condition. However, current `ResolveChangeMap` accepts any positive requested map, and StartLoading may continue after missing MapInfo or allowlist warnings. A future Type44 event writer must validate MapInfo + RoomKind membership + final PlayingMapNum locally and have a unique room-session event key; do not trust `PlayingMapNum` without those checks.
+- Type65's current candidate signals are not authoritative: GameEndType is Client-fed, and AssaultMode object HP initialization/damage are Client-fed. Do not use GameEndType=1 or client-fed HP<=0 as boss-clear authorization.
+- Types152/155 are Emblem metadata + ClientItemList predicate paths, but their predicate semantics and relevant Server-side data population remain unresolved.
+- Type154 has an existing narrow MissionKind15 update guard using `usp_IndividualRecordGetGame.fdDistance / 100`, but the persisted distance originates from Client-supplied RaceDistance. It blocks direct achievedPoint forgery, not distance spoofing.
+- SQL architecture candidate: condition/event progress store + unique Helper claim ledger `(fdUserNum,fdMissionNum,fdMissionStep)`; no DDL is approved until event idempotency, class100 grant enlistment, class2904 mutation, transaction ownership, and rollback are specified.
+- No production C#, opcode, SQL, migration, or config change; no DB/build/runtime/live-client verification.
