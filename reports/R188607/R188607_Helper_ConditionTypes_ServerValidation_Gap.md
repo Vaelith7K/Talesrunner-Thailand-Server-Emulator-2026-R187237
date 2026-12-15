@@ -146,3 +146,13 @@ Server boundary:
 - NormalRoom has PlayingMapNum/GameMode/RoomKindID; GameRoomEvent.Execute_GameEnd is the result boundary.
 - GameRoomHandle.Handle_GameEndInfo directly accepts Client-supplied GameEndType and RaceDistance. Consequently, GameEndType alone cannot authorize Type65 Normal boss-clear progress.
 - Type44's optional event value still needs exact mapping to Server PlayingMapNum. Type65 needs a server-verifiable boss-clear/difficulty predicate. No production code changed for these types.
+
+
+## 2026-12-15 addendum — complete AgentServer Packet callsite sweep and DB-check overlap
+
+- All 64 tracked C# files under `AgentServer/AgentServer.Packet/` were fetched from the target branch and searched for mission condition update/validation calls. The only `MissionHolder.UpdateByCondition` callsite in that directory is `Mission.Handle_UpdateMission`; no other Packet handler directly bridges its gameplay event into a Server-derived Helper condition update.
+- `Handle_UpdateMission` validates count, duplicate ConditionNums, and ConditionGroup membership, then persists the Client-supplied achievedPoint. For kind15, only Type154 is recomputed from `usp_IndividualRecordGetGame.fdDistance / 100`; other Helper types remain Client-fed in this path.
+- Current `ConditionDBCheck` switch overlaps only Helper types 22, 26, and 51. Resource crosswalk: Type22 rows are Mission 23787 / Condition 62379 / operator0 / goal60203 (Occupation War reward group) and Mission 23794 / Condition 62388 / operator0 / goal77667 (Angler's Rod ownership group); Type26 is Mission23792 / Condition62386 / operator2 / sentinel goal; Type51 rows are Mission23787 / Condition62381 and Mission23794 / Condition62390, both operator2 / sentinel goal.
+- GroupDesc strings describe the mission objective, not necessarily each child condition's full semantics. SQL body `usp_mission_ConditionDBCheck` is unavailable.
+- Legacy `Handle_CompleteMission` calls UpdateByCondition -> ConditionDBCheck -> `usp_mission_CompleteMission`; this does not validate new Reward Step claims or provide per-MissionID StepIndex persistence / atomic class100+class2904 grant.
+- This pass is static source/resource inspection only. No production code, opcode, SQL, migration, config, DB, build, runtime, or live Client changes/tests.
