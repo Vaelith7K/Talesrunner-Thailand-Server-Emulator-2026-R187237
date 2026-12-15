@@ -832,3 +832,10 @@ Next: classify the third caller's owning UI/resource, then continue raw1330/raw1
 - Exact R188607 binary file offset 0x1F54600 begins a contiguous function-pointer sequence in the 0x14163Dxxx–0x14163Fxxx range. Adjacent entries at 0x1F546B0, 0x1F546B8, and 0x1F546C0 point respectively to 0x14163E470 (`OnRecvNewSeasonPassUserInfoAck`), 0x14163E680 (`OnRecvNewSeasonPassRewardAck`), and 0x14163E900 (`OnRecvNewSeasonPassFailed`).
 - This establishes a shared callback pointer group, but not its owner/type or whether it is a VTable, registration array, or Network Dispatcher. Keep the classification open until the table header/RTTI and actual invocation path are traced.
 - Raw ACK1330/1743 parser and dispatch remain unresolved; 24-/48-byte values are callback-side memory strides, not wire-layout evidence. Collection Helper raw615/raw312 remain unresolved. No production implementation or runtime testing.
+
+
+## 2026-12-16 — CTRNetEventHandler callback-group method-name cross-check
+
+- Disassembly around the pointer sequence at file offset 0x1F54500–0x1F546C0 reveals a broad group of receive callbacks with explicit `CTRNetEventHandler::OnRecv...` method-name references: GetAuctionInfo, Regist, UnRegist, GameJoinNotify, GameReadyNotify, GameBidReadyNotify, GameBidStartNotify, GameEndNotify, GetAttendanceResult, GetRewarded, and the Season Pass UserInfoAck/RewardAck/Failed handlers.
+- This establishes a shared CTRNetEventHandler receive-callback function group spanning several systems. The pointer group's exact type/role remains unresolved because constructor/vfptr assignment, RTTI association, and actual dispatcher invocation have not been proven. Do not classify it as a VTable or Network Dispatcher yet.
+- Season Pass callbacks remain post-parse application logic; their 24-/48-byte in-memory strides are not wire layouts. Raw ACK1330/1743 parsers remain open. Collection Helper raw615/raw312 remain open. No production changes or runtime tests.
