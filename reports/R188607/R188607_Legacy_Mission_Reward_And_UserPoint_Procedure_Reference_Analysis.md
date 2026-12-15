@@ -215,3 +215,37 @@ The marker UPDATE predicate is only `fdUserNum=@u AND fdSettingMonthDate=@d`; it
 | Helper step atomicity/idempotency | Not implemented/proven in inspected code |
 
 No C# source was changed by this audit. No DB, build, runtime, or live Client test was performed.
+
+
+## 9. Direct C# write-path inventory: Item Collection points versus UserPoint
+
+### 9.1 `UserItemCollection.fdPoint` is written by `RefreshCollectionProgress`
+
+A deeper read of the current `LobbyHandle.cs` shows that the comment near `RefreshCollectionProgress` saying the server never wrote `UserItemCollection.fdPoint` is stale/inconsistent with the method body immediately below it.
+
+The method:
+1. Computes owned Collection points by joining `essenitem_collectionrenewal_itemlist` and `essenitem_collectionrenewal_itemrank` against the user's owned avatar item description numbers.
+2. Reads the previous `UserItemCollection.fdPoint`.
+3. Computes `gained = ownedPoints - storedPoints` (or zero if no prior row).
+4. Adds positive `gained` to the current month row's `fdCurMonthPoint`.
+5. Upserts `UserItemCollection(fdUserNum, fdPoint, fdReleasedItemCount, fdNoticedLevel)`, setting `fdPoint=ownedPoints`.
+
+This is a real C# write path for the Collection score cache. It is not a write to the generic `UserPoint` reward-group balance and does not establish a writer for reward group 2904. Do not conflate `UserItemCollection.fdPoint` with `UserInfoPoint.fdPoint` / `fdPointAccumulated`.
+
+### 9.2 Potential concurrent month-score double increment
+
+The read of stored `fdPoint`, calculation of `gained`, monthly increment, and subsequent upsert are not enclosed in a transaction or protected by a row lock/compare-and-set. Two overlapping Collection refresh requests can both read the same old stored score, independently calculate the same positive delta, and each increment `gamedataitem_collectionrenewal_monthinfo.fdCurMonthPoint`, before either upsert advances the cached total. This is a source-level race inferred from the visible sequence; it has not been reproduced against a live database. The month increment is additive SQL (`fdCurMonthPoint = fdCurMonthPoint + @gained`), so the two updates can both apply.
+
+### 9.3 Current C# UserPoint write evidence remains narrow
+
+Within the audited source files:
+- `Handle_GetUserPoint` -> `requestUserPoint` -> `usp_requestUserPoint` is read-only.
+- The only confirmed C# callsite for `usp_GM_giveUserPoint` remains `AgentServer/AgentServer.Dialog/GMTool_GiveUserPoint.cs`, a GM tool.
+- No player-facing C# writer for `UserInfoPoint` reward group 2904 was found in the inspected files.
+- Mission and Quest reward procedures may perform DB-side grants, but their procedure bodies are unavailable; no inference about their internal writes is permitted.
+
+### 9.4 Item grant entry-point inventory
+
+The inspected player-facing C# code invokes `usp_giveItemByDescNum` only in the Collection monthly reward method among the files audited. Mission reward and Quest reward are delegated to `usp_mission_GiveRewardEx` and `usp_quest_Reward`; the user-supplied legacy body shows `usp_giveRewardByRewardType` / `usp_giveReward` delegation for the old Mission procedure, but the bodies of those grant procedures were not supplied. Card Pack opening delegates to `usp_cardPack_CardOpen` and consumes reward descriptors from its result; the actual grant semantics are hidden in that procedure. None of these establishes a proven R188607 Helper class100 implementation.
+
+No Production C# was changed. This section is source inspection only; concurrency behavior has not been runtime-tested.
