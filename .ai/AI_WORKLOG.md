@@ -1731,3 +1731,12 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Confirmed manifest pairs: Season Pass UserInfo raw1199/1330 (ACK fixed header b4 b4); Collection Helper raw615/312 (ACK fixed annotation b4), failed ACK2051; Daily Event Status 1123/756 (failed1625); Schedule Reward 799/1007 and 1579/927; User Point 1811/1277; Day Period Point 1070/450; Event Period Point 726/2036; Team Lucky Bag 1227/1237; Team Lucky Bag Material 1797/748; New Season Pass Reward 1000/1743. Names/wire annotations do not establish full payload layouts or activation points.
 - Season Pass raw1330 receive parser to callback VA 0x14163e470 and Collection Helper raw312 receive parser remain unidentified. No production changes/build/live test.
 - Next: use only the Dec 12 R188607 binary/CSV pair; trace raw1330, raw312, and raw615 send/receive paths without borrowing opcodes from the older CSV.
+## 2026-12-16 — Client packet builders: Season Pass UserInfo and reward claim
+
+- Correct R188607 binary/CSV pair used: `trgame_unpacked(1).exe` + `trgame_unpacked_opcode(2).csv`.
+- VA `0x14075a410` builds raw1199 NEW_SEASON_PASS_USER_INFO_REQ. It initializes packet buffer, writes opcode `0x4AF` as UInt16 via `0x1402dd4e0`, then calls send path `0x1406e8f90`. Its payload buffer is zeroed and no app fields are appended: zero-byte application payload. Caller `0x1401f3813` is in the EventChannelRenewal initialization region.
+- VA `0x14075a4a0` builds raw1000 NEW_SEASON_PASS_REWARD_REQ. It writes seven app bytes: Int32 caller EDX, UInt8 constant 3, UInt8 caller R9B, UInt8 constant 0. Semantic meanings are unknown. Callers include `0x1401e810c` ([RBX+0xA8C], [RBX+0xA44]), `0x14021cd3f` ([R15+0x2BC], [R15+0x2C4]), and `0x140cf4d60` ([R14+0x18], constant byte 1).
+- Manifest maps raw1000 to ACK1743 (`Wire=b4`); ACK parser/value semantics remain unresolved. Raw1330 parser to callback `0x14163e470` remains unresolved.
+- Inspected supplied 20-second loopback pcapng: 527 packets, but inspected application-bearing TCP segments contain only one byte `0x01`; no decodable TalesRunner Event packet data. Do not use as Event protocol evidence.
+- No production source, opcode, SQL, migration, config, DB, build, or Live Client changes/tests.
+- Next: trace UI callers for raw1000 to identify field semantics; locate raw1330 and raw1743 receive parsers; continue raw615/raw312 independently.
