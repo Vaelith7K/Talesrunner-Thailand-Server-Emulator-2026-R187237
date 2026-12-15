@@ -600,3 +600,10 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Client manager accessors used by condition types 152–155 still lack semantic store names and proven gameplay event producers. Do not enable these condition types in Server validation or authorize rewards based on client-reported progress.
 - Detailed source crosswalk and boundaries: reports/R188607/R188607_CollectionHelper_RewardStep_Server_Dispatch_And_Grant_Gap_Revalidation.md.
 - No production source, opcode approvals, SQL, or config changed; no build/runtime/DB/live Client verification.
+
+
+### Helper condition 152/155 owner identified — 2026-12-15
+- Client RTTI now positively identifies the TLS singleton used by condition types 152 and 155 as CTREmblemManager (vftable 0x141ECCFA8; TypeDescriptor .?AVCTREmblemManager@@; object root 0x142B2F4F0; accessor 0x141043A30).
+- CTREmblemManager constructor 0x1410437E0 loads tblEmblemInfo.txt, tblEmblemPositionInfo.txt, EssenEmblemMissionInfo.txt, and CharTitleInfo.txt. Type152 validates a condition key through 0x141047460; type155 enumerates manager-associated records through 0x14104B110 then a collection/count helper. Exact Helper condition semantics and Server event sources remain unproven.
+- Type153 still uses a separate manager path 0x141105000/0x1411050D0 without a confirmed class identity.
+- Detailed report: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md. Do not map 152/155 to an assumed Emblem event or add Server validation until state mutations and authoritative event sources are traced.
