@@ -671,3 +671,11 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - raw1450 -> logical eServer_ALCHEMIST_ENCHANT_GRADE_REQ (293) -> AlchemistHandle.Handle_AlchemistEnchantGrade; raw686 -> logical eServer_ALCHEMIST_ENCHANT_GRADE_ACK (1515) -> Client callback onRecvAlchemistEnchantGradeOK.
 - Packet-level link between Client counter producers and Server success handlers is confirmed. Helper type154's configured map-key-to-counter meaning remains unknown.
 - Detailed report: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md. No mapping/code changed.
+
+
+### Helper type154 exact counter-map fields — 2026-12-15
+- Initializer 0x141104DE0 builds the map at state object +0x40: key0=derived time/account value; key1=field +0x08; key2=+0x04; key3=+0x0C; key5=+0x10; key6=+0x14; key7=+0x18; key8=+0x2C; key9=+0x28; key10=+0x20; key11=signed WORD +0x1C; key12=+0x30; key13=+0x24; key14=+0x34; key15=+0x38. Key4 is absent.
+- Type154 reads the configured condition key, looks up the mapped value, and scales by 1/100. The actual key values used by Helper resources remain unknown.
+- Writers: 0x1411050F0 updates +0x28/+0x2C/+0x30 according to CClientItemList metadata WORD +0x2 values 0x03FC/0x0401/0x0BB8/0x0BB9/0x1388; 0x141104B90 updates +0x1C/+0x20 from item/grade-like metadata via 0x141105220; 0x1411052B0 increments +0x30 for key12, +0x34 for key14, +0x38 for key15, +0x24 for key13 (observed caller 0x1410DA6D0 passes 12, business event identity unresolved).
+- This establishes exact map structure and update fields but not business labels or Helper condition154 key-to-counter mapping. Do not implement until external Helper condition rows or further evidence identifies the configured key.
+- Detailed report: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md.
