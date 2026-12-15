@@ -106,3 +106,19 @@ The current Server has no proven complete evaluator for the Helper fdType set an
 ## 2026-12-15 addendum — StepInfo threshold is separate from ConditionGroup goal
 
 Helper StepInfo has 320 rows across 103 missions; all per-mission thresholds are non-decreasing and range 1..3,600,000. Every Helper ConditionGroup has one fdGoalPoint sentinel 2,100,000,000, so this value must not be mistaken for the step threshold. The Client UI separately obtains StepInfo AchievedPoint and the per-MissionID step selector. See `reports/R188607/R188607_Helper_StepThresholds_And_ConditionGroup_Relationship.md`.
+
+
+## 2026-12-15 addendum — exact Helper Type154 resource row
+
+A byte-encoding-aware re-read of the three resource joins confirms the counts above are 103 Helper MissionIDs, 103 unique GroupNums, and 263 condition definitions. Exactly one Helper condition has fdType154:
+
+- MissionID 23693
+- GroupNum 13284
+- ConditionNum 62129
+- fdOperatorType 2
+- fdGoalPoint 2,100,000,000
+- fdAccumulative true
+
+The 2.1b value is the ConditionGroup fdGoalPoint sentinel, not the StepInfo threshold. The Client ConditionGroup parser stores fdGoalPoint at record +0x10. The type154 Alchemist map lookup key is still unresolved; do not assume it is ConditionNum or fdGoalPoint.
+
+An intermediate count of 104 missions / 321 steps was a parsing artifact caused by including UTF-8 BOM-prefixed header rows in CategoryInfo and StepInfo. The correct counts remain 103 missions / 320 steps / 640 reward rows.
