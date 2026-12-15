@@ -1349,3 +1349,11 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Failed callback wrapper at 0x14163e900 forwards an integer argument to the common logging routine with the OnRecvNewSeasonPassFailed label. This identifies a failure-side application notification, not the failed-ACK wire parser.
 - Therefore the three named OnRecv methods are downstream handlers/notification logic. The actual raw1330/raw1743 byte readers and dispatch registration remain unresolved. Do not implement wire structs from the 24/48-byte in-memory strides.
 - Raw615 sender and raw312 parser for Collection Helper remain unresolved. No production Server code, opcode map, SQL, migration, runtime config, or DB changed; no build/runtime/Live Client test.
+
+
+## 2026-12-16 — Season Pass callback pointer-group boundary
+
+- In the exact R188607 executable, file offset 0x1F54600 contains a contiguous 8-byte pointer sequence to functions in the 0x14163Dxxx–0x14163Fxxx range. The Season Pass callback functions are adjacent entries: file offset 0x1F546B0 -> VA 0x14163E470 (`OnRecvNewSeasonPassUserInfoAck`), 0x1F546B8 -> VA 0x14163E680 (`OnRecvNewSeasonPassRewardAck`), and 0x1F546C0 -> VA 0x14163E900 (`OnRecvNewSeasonPassFailed`).
+- This confirms the three functions occupy adjacent slots in a shared function-pointer group alongside other related callback functions. However, the table's owner/type, header/RTTI relationship, initialization, and runtime invocation path are not yet established. Do NOT label it a VTable or Network Dispatcher yet.
+- This structural grouping helps scope the next trace: identify the table owner/registration and follow the callback invocation path upstream. It does not identify raw ACK1330/1743 byte parsers, and the 24-/48-byte sizes remain callback-side in-memory strides only.
+- Collection Helper raw615 sender and raw312 parser remain unresolved. No production Server code, opcode map, SQL, migration, config, or DB changed; no build/runtime/Live Client test.
