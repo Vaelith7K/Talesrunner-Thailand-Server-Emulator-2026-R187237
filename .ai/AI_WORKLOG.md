@@ -1225,3 +1225,12 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Updated `reports/R188607/R188607_Helper_Type44_Type65_StageEvent_And_Server_Result_Audit.md` with producer-level disassembly evidence.
 - No production source, opcode mapping/approval, SQL, or config change. Static Client EXE analysis + Server source review only; no build/runtime/DB/packet capture/live Client test.
 - Next: resolve BossCtrl field/method semantics and producer-A caller contexts, then establish exact Client map ID / Server MapNum / RoomKind / difficulty join before any Type65 Server progress implementation.
+
+
+## 2026-12-15 correction — Type44 generic event adapter reclassified
+
+- Re-disassembled `0x141655E80` in the SHA-verified R188607 EXE. It is a generic event adapter: copies R8D to R12D, writes R12D as event type, writes a separately derived value, then dispatches via `0x1417224E0`. It calls `0x140175D00` in several branches, not a Type44-exclusive path.
+- Static callsite scan found immediate event arguments 1–8. Dynamic caller `0x140F55B13` passes `[rbp+0x80]`; its runtime value/meaning is unknown. Route through `0x141184130` has callers passing 3 and 4.
+- Corrected the prior overclaim: no Type44-specific callsite passing 44 has yet been proven. Do not identify `0x141655E80` as a dedicated Type44 producer or equate its optional payload with Server PlayingMapNum until a Type44 caller is confirmed.
+- Updated the Type44/65 report to record the correction. No production code/opcode/SQL/config change; static Client disassembly only.
+- Next: resolve the dynamic event field at `0x140F55B13`, find any callsite passing event type44, and then trace its payload source.
