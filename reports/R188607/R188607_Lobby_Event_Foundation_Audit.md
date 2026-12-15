@@ -810,3 +810,10 @@ Next: classify the third caller's owning UI/resource, then continue raw1330/raw1
 - The same child vftable has the GetBtn handler 0x140cf4c50 at slot +0x28. That handler reads [this+0x18], sets the variable UInt8 to 1, and calls raw1000 builder 0x14075a4a0. Thus the verified CTRMainDlg construction path sends raw1000 arguments Int32 7 and UInt8 1.
 - Confirmed only for this parent/child construction path. The business meaning of 7 and whether every dialog instance is initialized identically remain unknown. Keep the request name raw NEW_SEASON_PASS_REWARD_REQ 1000; the Combination Shop UI class does not authorize remapping it to the separate Combination Shop wire opcode family.
 - Raw ACK1330/1743 receive parsing and Collection Helper raw615/raw312 remain open. No production code, protocol mapping, SQL, migration, config, or DB changes; no build/runtime/Live Client test.
+
+
+## 2026-12-16 — Collection Helper manager success callback boundary
+
+- Identified VA 0x1400F3600 as CTRCollectionHelperMissionManager::onRecvUserCollectionHelperMissionListOK by its method-name string reference. Adapter VA 0x1415ECB20 obtains the manager through VA 0x1400F2E00 and forwards its RDX data pointer to that manager method.
+- The manager method updates manager-owned data and emits a UI/event update. This is a downstream application callback, not the raw Collection Helper ACK 312 parser. A failure-side adapter references the log string CTRNetEventHandler::onRecvUserCollectionHelperMissionListFailed at VA 0x1415ECB40, but this alone does not prove the failed ACK parser or wire opcode.
+- Raw 615 sender and raw 312 parser remain unresolved. Keep ordinary Collection Mission separate. No production implementation, SQL, migration, config, DB, build, runtime, or Live Client test.
