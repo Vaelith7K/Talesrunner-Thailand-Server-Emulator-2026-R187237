@@ -56,3 +56,28 @@ Do not add a generic handler that accepts client-reported achieved points, and d
 - No opcode mapping approved.
 - No SQL schema or procedure inferred.
 - No build, runtime, packet capture, or live Client test performed.
+
+
+## 5. Deeper dependency trace — 2026-12-15
+
+### Type 44
+
+The type-44 case begins at `0x14172F4C5`. It resolves a per-type condition object through `0x141721900`, initializes a temporary collection, and reads the condition's child/group data through `0x14171C9E0`. For child entries whose object field at +0x10 equals `0xF4240` (1,000,000), it takes a distinct path and requests child condition type 31; otherwise it requests type 80. The type-31 path consults a Client manager through `0x14010EF50` / `0x14010EFE0` and `0x141956550`, then scans another collection comparing a 16-bit field at +0x10. This establishes nested/grouped Client condition evaluation and additional subsystem dependencies, but does not establish the gameplay event or Server equivalent.
+
+### Type 65
+
+The type-65 case begins at `0x1417321F4`. It resolves the condition's type-specific object through `0x141721900`, iterates a collection of pointers, and checks nested condition objects. One branch tests a field at +0x10 against `0xF4240`, requests a child type-1 condition, and uses the result of `0x141732690` to query a nested condition record. The branch also examines another condition field at +0x14 and may query child type `0x93` (147). This is another nested condition/group evaluator, not a single counter. The exact meaning of the numeric sentinel and child types remains unassigned.
+
+### Type 152 — correction to the initial short-path description
+
+The type-152 case target is `0x14172DD3D` through `0x14172DD56`. It first obtains a Client manager via `0x141043A30`, reads the current condition object's DWORD at +0x10, and passes it to `0x141047460` for a validity check. Only if that check succeeds does it return the DWORD at +0x10 as achieved point. Therefore the return is conditional on a Client subsystem validation; it is not an unconditional field read. The manager singleton and validator semantics are still unresolved.
+
+### Types 153–155
+
+- Type 153 case target `0x141731FED`: resolves the condition object using `0x141721900`, initializes a temporary 0x18-byte object, queries a child type-0x98 (152) condition through `0x14171C9E0`, then uses collection/map helpers and a floating-point calculation. A branch uses internal key/value data and special handling when a field equals 9. The source subsystem and gameplay meaning remain unresolved.
+- Type 154 case target `0x141732135`: initializes a temporary 16-byte object, obtains a Client manager via `0x141105000` / `0x1411050D0`, performs a lookup through `0x140075D80` and `0x1405CB370`, then resolves a value through `0x14012BE80` / `0x140072310`; when lookup misses it falls back to a tree lookup. The returned DWORD is divided by 100 using a constant-multiply sequence. This proves manager-backed lookup and scaling, not the business meaning of the value.
+- Type 155 case target `0x1417321CA`: obtains a Client manager via `0x141043A30`, calls `0x14104B110`, then queries a collection/container using `0x14034FCD0`; the returned count/value is used as the achieved point. The underlying manager and collection semantics are unresolved.
+
+### Validation boundary
+
+These cases show the Client computes progress from several distinct state stores and nested condition resources. They do not identify authoritative Server-side event producers. In particular, no type should be enabled in Server `ConditionDBCheck` merely because the Client has an evaluator. Keep client-supplied achieved-point updates untrusted for Reward Step authorization.
