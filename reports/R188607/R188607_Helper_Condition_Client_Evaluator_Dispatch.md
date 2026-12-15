@@ -209,3 +209,8 @@ The Helper mission resource and step resource counts remain 103 missions and 320
 The ConditionGroup parser layout report proves record +0x10 is `fdGoalPoint`. The type154 evaluator performs a lookup against the Alchemist-counter map, but the lookup key has not been proven to equal ConditionNum 62129 or fdGoalPoint 2,100,000,000. Keep the exact key crosswalk unresolved; do not add a Server progress rule from this single row alone.
 
 No Server code, opcode mapping, SQL, or config changed. No build/runtime/live Client test.
+
+
+## 2026-12-15 addendum — Type 154 key correction (supersedes earlier tentative note)
+
+The verified Client EXE trace in `R188607_Helper_Type154_Key1_State_Payload_Trace.md` supersedes any earlier wording that Type 154 obtains its map key from the condition record. The Type-154 branch initializes and uses constant Map Key 1; the map initializer backs key 1 with DWORD state +0x08. Client callback `0x1415ED490` copies a 24-byte payload into state +0x04..+0x1B, so state +0x08 comes from payload DWORD +0x04, then emits a Client Mission event record (154,1). The raw receive opcode and Server-side payload source are still unknown. Do not label the callback as Alchemist Mix/Enchant or StatSystem MyInfo without tracing its indirect dispatch registration.
