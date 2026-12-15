@@ -1288,3 +1288,13 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Correction to the preceding GetBtn checkpoint: in the second caller's exact six-character GetBtn branch, `UInt8 [R15+0x2C4]` is loaded directly into `R9B` at `0x14021cd2d` and `Int32 [R15+0x2BC]` directly into `EDX` at `0x14021cd35`, followed by raw1000 builder call at `0x14021cd3f`. Neither variable is helper-transformed in this branch.
 - Calls to helper `0x140216a20` belong to distinct preceding ten-character/nine-character UI-control branches, not GetBtn. Do not conflate those branches.
 - Both field semantics remain unknown. No production implementation or DB change follows from this correction.
+
+
+## 2026-12-16 — Third raw1000 GetBtn call path (context unresolved)
+
+- Disassembled the additional raw1000 call site at VA 0x140cf4d60 in the correct SHA-verified R188607 Client binary. The containing UI event handler compares the local control name against the exact six-byte string `GetBtn` (the comparison target is at VA 0x141cd0b44).
+- On that branch, the handler loads Int32 `[R14+0x18]` into EDX, sets the variable UInt8 argument R9B to constant 1, and calls the already-identified raw1000 builder VA 0x14075a4a0.
+- This establishes a third distinct UI GetBtn caller for raw1000 in addition to the two Event/Lobby UI paths. Its parent UI/resource context is not yet classified; do not assume it is a third Season Pass page or map it to the same model schema.
+- Combined confirmed raw1000 call-site inputs now include: ([RBX+0xA8C], [RBX+0xA44]); ([R15+0x2BC], [R15+0x2C4]); and ([R14+0x18], constant 1). The common builder still serializes Int32, constant UInt8=3, variable UInt8, constant UInt8=0. Semantic names/ranges remain unknown.
+- This pass did not identify the raw1330 or raw1743 receive parser, nor the raw615/raw312 Collection Helper paths. No production code, opcode mapping, SQL, migration, configuration, or DB changes; no Release build, runtime, or Live Client test.
+- Next: classify the third GetBtn caller's owning UI/resource; trace receive dispatch/parser for raw1330 and raw1743; continue raw615/raw312 independently.
