@@ -887,3 +887,14 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Type152 consults TLS singleton 0x140031CD0; type155 filters metadata entries using global runtime-state object 0x14298A300 and predicate 0x140CB7B10. The second manager's identity and update path are unresolved.
 - Do not label these condition types as a specific Emblem count/event. Server's only confirmed Emblem mutation endpoint remains Emblem Acquire -> usp_emblem_AcquireEmblem; no dynamic User Info List state handler is present.
 - Detailed report updated: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md. No source/mapping/SQL/config changes; no build/runtime/live Client test.
+
+
+## 2026-12-15 — Client Emblem notification state mutation routes
+
+- Raw979 EMBLEM_FIRST_COME_FIRST_SERVED_EVENT_END_NOTIFY (`b4 b1`) reads DWORD key + byte and calls CTRNetEventHandler slot +0x880 / wrapper 0x1415ECE00 -> 0x1413AF690. The routine looks up CTREmblemManager tree +0x10 and, under a guarded branch, sets matching node +0x58 to 1, then calls Mission manager method 0x141726E30. This is a Client-side state mutation, but +0x58 is not directly read by type152/type155 paths traced so far.
+- Raw998 EMBLEM_ACQUISITION_NOTIFY (`b4 b4 str16`) parses two DWORDs + 16-byte string and calls slot +0x888 / wrapper 0x1415ECE40 -> 0x1413AFA40, which also looks up CTREmblemManager +0x10. Exact semantics remain unresolved.
+- Raw1778 EMBLEM_ACQUISITION_USER_LIST_ACK parses status16 + count32 + 24-byte rows and calls slot +0x890 / wrapper 0x1415ECE80; observed callback creates/updates UI list state through 0x14183CDC0. No direct write to secondary map 0x14298A300 proven.
+- Raw1648 EMBLEM_ACQUIRE_ACK calls slot +0x870 / wrapper 0x1415ECCF0 and forwards event code 0xF1 to a generic UI/event dispatcher; no direct type152/155 state update proven.
+- Types152/155 join CTREmblemManager +0x10 metadata node +0x3C to a separate TLS manager tree at 0x14298A300 (accessor 0x140031CD0); type155 applies predicate 0x140CB7B10. Identity/update source for that secondary map remains unresolved.
+- Server's Emblem Acquire request path is present, but no dynamic send route for raw979/raw998 notifications or dynamic acquisition-user-list reply has been established.
+- Report updated: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md. No Server source, mapping, SQL, config, build, runtime, or live Client test.
