@@ -664,3 +664,10 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Server has corresponding `AlchemistHandle.Handle_AlchemistMix` / `Handle_AlchemistEnchantGrade` using `usp_alchemist_mix_new` / `usp_alchemist_enchantGrade_new` and sends ACKs. Mix calls `usp_IndividualRecordUpdateMiscellaneous` with alchemistCount=1; Enchant with enchantCount=1. No direct MissionHolder.UpdateByCondition in these handlers. SQL bodies and condition154 key mapping unknown.
 - Classify type154 as Alchemist-related Client counter evaluator with proven ACK-side event producers; do not map it to a specific counter or implement progress until Helper resource rows or additional evidence resolve the key-to-counter mapping.
 - Detailed report: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md.
+
+
+### Alchemist protocol mapping confirmed for Helper type154 source trace — 2026-12-15
+- Client CSV + Server mapping cross-check: raw221 -> logical eServer_ALCHEMIST_MIX_REQ (48) -> AlchemistHandle.Handle_AlchemistMix; raw562 -> logical eServer_ALCHEMIST_MIX_ACK (1953) -> Client callback onRecvAlchemistMixEndOK.
+- raw1450 -> logical eServer_ALCHEMIST_ENCHANT_GRADE_REQ (293) -> AlchemistHandle.Handle_AlchemistEnchantGrade; raw686 -> logical eServer_ALCHEMIST_ENCHANT_GRADE_ACK (1515) -> Client callback onRecvAlchemistEnchantGradeOK.
+- Packet-level link between Client counter producers and Server success handlers is confirmed. Helper type154's configured map-key-to-counter meaning remains unknown.
+- Detailed report: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md. No mapping/code changed.
