@@ -162,3 +162,26 @@ The Reward Step success ACK consumer at `0x141666610` reads the first three DWOR
 - Failure callback `0x1415EC170` reads/logs header DWORD +4, but the error value passed to `0x141727200` is separately dereferenced from the callback's `r8` argument. The UI path uses that separate DWORD as its error selector. Do not conflate it with either header DWORD.
 - Helper user-list success wrapper `0x1415ECB20` forwards a parsed tree/map-like object to `0x1400F3600`, which copies it into manager state via `0x1400E8BC0`. This confirms only the post-parser object shape; raw312 wire map encoding remains unresolved.
 - Detailed revalidation: `reports/R188607/R188607_RewardStep_Request_Send_And_Callback_Argument_Revalidation.md`.
+
+
+## 2026-12-15 Server legacy claim path comparison — not equivalent to Reward Step
+
+The existing Server handler `Mission.Handle_MissionGiveReward` was re-read at current branch HEAD. It consumes only two DWORDs:
+
+1. `missionKind`
+2. `missionNum`
+
+It hardcodes `challengeState = 5`, calls `mission_GiveRewardEx(userNum, missionKind, missionNum, lucky, challengeState)`, updates mission-level `challengeState`, marks TR/EXP for DB refresh, and sends legacy `MissionGiveReward_ACK`.
+
+The legacy helper calls stored procedure `usp_mission_GiveRewardEx` with parameters `userNum`, `missionKind`, `missionNum`, `pLucky`, `challengeState`, and `strengthenItemNum=-1`. It reads a first result set of MissionNum values and a second result set of `rewardType`, `rewardID`, `amount`, and `playTime` into `ExchangeItemInfo`. The legacy ACK writes:
+
+- missionList count;
+- each `kind, missionNum` pair;
+- reward count;
+- each reward as five DWORDs: `type, id, count, int.MaxValue, 0`.
+
+This is not the new Reward Step contract. The new Client request is 12 bytes after opcode: pointer-derived unresolved DWORD, MissionID, StepIndex. It has no established equivalence to the legacy two-DWORD request, and `usp_mission_GiveRewardEx` has no StepIndex parameter. The new raw836 ACK uses fixed 8-byte header + count + 20-byte rows, while the legacy ACK begins with a variable mission list. The shared 20-byte reward-row width is a serialization reference only; it does not prove the legacy procedure grants per-step rewards.
+
+The current in-memory `MissionInfo` model stores MissionNum, MissionKind, mission-level `challengeState`, expiry, collectionType, and condition points. It has no per-step claimed-state field. No StepInfo/step-claim loader or player-facing step-claim persistence path was found in the Server source.
+
+**Conclusion:** do not route raw1651 to the legacy `Mission.Handle_MissionGiveReward` handler and do not call `usp_mission_GiveRewardEx` as a substitute. The missing step-indexed claim state and point/item atomicity contract remain blockers.
