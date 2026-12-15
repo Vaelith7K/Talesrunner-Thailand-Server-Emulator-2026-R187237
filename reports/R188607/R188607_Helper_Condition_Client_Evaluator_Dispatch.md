@@ -94,3 +94,14 @@ These cases show the Client computes progress from several distinct state stores
 - Type 153 remains on a separate manager path at `0x141105000` / `0x1411050D0`; its type/class identity and gameplay meaning are not yet established.
 - Decision: classify Helper types 152 and 155 as EmblemManager-backed Client evaluators. Do not label them as a specific emblem count/progress event or add Server validation until the corresponding Client state mutations and authoritative Server event source are traced.
 - No Server source, mapping, SQL, or config changed. No build/runtime/live Client test.
+
+
+## 2026-12-15 follow-up — Emblem ACK parser and Server stub crosswalk
+
+- Active R188607 mapping table maps raw939 to logical eServer_EMBLEM_USER_INFO_LIST_ACK (254), raw1056 to logical eServer_EMBLEM_EVENT_LIST_ACK (567), raw48 to USER_INFO_LIST_REQ (110), and raw146 to EVENT_LIST_REQ (1615). These are mapping-table facts only; no new mapping approval is made.
+- Client receive dispatcher raw939 case target is `0x1406D0338`: reads a 32-bit count, then each record through a 16-byte reader (`0x140761F60`), appends/inserts the records into a container, and calls the event-handler virtual slot at vtable offset `+0x860`.
+- Client receive dispatcher raw1056 case target is `0x1406D0280`: reads a 32-bit count, then each record through a 24-byte reader (`0x140761DF0`), appends records, and calls the event-handler virtual slot at vtable offset `+0x858`.
+- Server `ClientConnection` dispatches the two corresponding logical requests to `UnknownHandle.Handle_FF6802` / `Handle_FF6602`. `UnknownPacket13` sends a fixed body consisting of count=1 plus one 16-byte record; `UnknownPacket12` sends count=0. This is a direct protocol-shape crosswalk for the existing stubs, but the 16-/24-byte record field semantics are not assigned.
+- The 16-byte fixed User Info row has the same stride the Client parser consumes, but its constant values cannot be interpreted as actual user Emblem progress without the callback/data-owner trace. Event List's empty count is structurally valid but may not satisfy missions that depend on those records.
+- Server has a real eServer_EMBLEM_ACQUIRE_REQ handler (logical 995 / raw1366) calling `usp_emblem_AcquireEmblem`; no dynamic user-info/event-list handler was found in the inspected dispatch path. The Client `CTREmblemManager` dependency for Helper types 152/155 therefore remains unsupported by a complete Server-side data path.
+- No Server source, opcode approval, SQL, or config changed. No build/runtime/live Client test.
