@@ -1356,3 +1356,25 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - No per-step claimed-state model or StepInfo loader exists in current Server source. `usp_GM_giveUserPoint` is GM-only; its SQL body is absent. `usp_mission_GiveRewardEx`, `usp_IndividualRecordUpdateGame`, `usp_gameresultPlayer`, and `usp_requestUserPoint` SQL bodies are not in the repo. Atomic class100/class2904 grant and replay safety remain unproven.
 - Type154 resource: mission23693, ten step thresholds 100..15000; metric is raw1989 Individual Game Record distance /100. The Server reads persisted fdDistance for MissionKind15 updates, but the underlying per-game RaceDistance is client-fed through GameEndInfo and passed into `usp_IndividualRecordUpdateGame`; therefore the metric is DB-persisted, not independently measured. Do not describe it as cheat-proof.
 - Next exact work: obtain verified definitions/behavior for the existing reward and distance procedures (or design a new Server-owned atomic step-claim schema), then implement the new RX/TX handler and idempotent claim transaction only after the grant and trust contracts are established. Keep raw1651/836/1851 unmapped until then.
+
+
+
+## 2026-12-15 — Legacy mission reward and GM UserPoint SQL supplied and analyzed
+
+- Remote branch/HEAD recovery: `work/r187237-room-inner-opcode-compat` exists. HEAD before this continuation was `a20f865efbb107db560df24c64499306d69adfaf`; report and context updates were committed through GitHub. No local worktree status was available in this session.
+- User supplied the full legacy bodies of `usp_mission_GiveRewardEx` and `usp_GM_giveUserPoint`. These are user-provided legacy references, not verified deployed R188607 database definitions; neither was executed.
+- `usp_mission_GiveRewardEx`:
+  - Signature has userNum, missionKind, missionNum, pLucky, challengeState, strengthenItemNum; no StepIndex.
+  - Initial eligibility selects mission rows with `fdChallengeState=2`; reads reward rows from `EssenMissionRewardInfo`.
+  - Ordinary classes delegate to `usp_giveRewardByRewardType(userNum,pLucky,pclass,preward,amount,1,@ret)`; class9999 uses the separate random reward path; class2100/mission5046 has a Shu MP special case.
+  - It updates mission-level challengeState and returns MissionNum rows plus rewardType/rewardID/amount/playTime rows. It has no per-step cursor/claim ledger and no demonstrated atomic replay-safe step claim.
+  - The delegated `usp_giveRewardByRewardType` body was not supplied, so support for class100 or class2904 remains unknown.
+- Current Server `Mission.Handle_MissionGiveReward` reads only missionKind+missionNum, hardcodes challengeState 5, and calls the legacy procedure wrapper. Its legacy ACK includes a mission list before reward rows. A shared 20-byte reward-record stride does not make it compatible with the new Reward Step ACK outer framing (8-byte header + count + 20-byte rows). Do not route raw1651 through this legacy path.
+- `usp_GM_giveUserPoint`:
+  - Resolves nickname to userNum, reads/creates a `UserInfoPoint` row by rewardGroup, increases `fdPointAccumulated` only for positive point deltas, checks current balance underflow, updates `fdPoint`, and returns scalar `ret`.
+  - Current C# callsite `AgentServer/AgentServer.Dialog/GMTool_GiveUserPoint.cs` is a GM dialog. It is not a player Reward Step callsite.
+  - Supplied body contains no explicit transaction or row lock and no MissionID/StepIndex claim marker; it does not combine item and point grants. Do not reuse it as a player-facing class2904 grant without a verified contract and concurrency/idempotency design.
+- R188607 Client evidence remains: 320 Helper MissionStep reward pairs with one class100 and one class2904 row each; class2904 is refreshed via raw1127 group2904, while the existing Server request path is read-only. Client raw836 ACK parser reads 8-byte header + DWORD count + 20-byte records; raw1851 reads 8-byte header + signed Int16 status. Header/trailing row fields remain partly unknown.
+- Detailed report created: `reports/R188607/R188607_Legacy_Mission_Reward_And_UserPoint_Procedure_Reference_Analysis.md`.
+- Updated `.ai/AI_PROJECT_CONTEXT.md` and this Worklog. No production C#, opcode approval, SQL, or runtime config changed. No DB execution, Release build, runtime test, packet-capture test, or live Client test.
+- Next exact work: trace/obtain the actual `usp_giveRewardByRewardType` contract if available; continue authoritative Helper condition-source validation; design a Server-owned per-MissionID step cursor and one atomic replay-safe transaction for class100 + class2904. Keep raw1651/836/1851 unmapped until logical enum collisions, ACK serialization, and reward persistence are resolved.
