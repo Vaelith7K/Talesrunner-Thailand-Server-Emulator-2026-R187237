@@ -66,7 +66,7 @@ It writes the derived total to `UserItemCollection.fdPoint`. This is a much stro
 
 - R188607 Helper resources contain exactly one Type155 condition: Mission23769 / Group13360 / Condition62333. Group description: `칭호 %d개 획득` (“Acquire %d titles”).
 - Client Type155 walks EmblemInfo metadata, joins each record's `fdHiddenRank` field to the secondary `CClientItemList +0x20` tree, and counts rows whose linked condition object passes recursive predicate `0x140CB7B10`.
-- The objective label is acquisition-oriented, but the proven Client formula is a filtered EmblemInfo metadata count. The secondary tree is not proven to be a per-user ownership table, and the predicate's account/runtime dependencies remain unresolved.
+- The objective label is acquisition-oriented, but the proven Client formula is a filtered EmblemInfo metadata count. The secondary `CClientItemList +0x20` tree also serves the ItemEX loader. Its `tblavataritemdescex.txt` row1 maps to VirtualItemDesc248 / SupplyItemDesc239 (1,440-minute expiry, fdCount0), consistent with the Type155 `fdHiddenRank=1` key resolving ItemEX row1. This is still not proof of owned-title state: the +0xB0 condition object's semantics and predicate account/runtime dependencies remain unresolved.
 - The separate raw1778 acquisition-user-list ACK collection is not proven to feed Type155. Current/legacy `usp_emblem_AcquireEmblem` calls do not establish a queryable ownership count; actual SQL definitions and table schema are unavailable.
 - Keep Type155 blocked from authoritative Server progress until the condition predicate's data owner and the durable user-owned title source are proven. Detailed trace: `R188607_Type155_Recursive_Condition_Predicate_Trace.md`.
 
