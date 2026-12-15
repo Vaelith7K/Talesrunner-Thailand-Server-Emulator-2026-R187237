@@ -1391,3 +1391,16 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Extended `reports/R188607/R188607_Legacy_Mission_Reward_And_UserPoint_Procedure_Reference_Analysis.md` with exact callsite findings and revised candidate evidence table. Updated Project Context.
 - No production C#, opcode, SQL, or config changes. Static Server source validation only; no DB, build, runtime, or Live Client verification.
 - Next: trace reward-type-specific persistence entry points without conflating distinct procedures. Need actual deployed SQL definitions/schema export to prove class100 and class2904 grant contracts; then design an atomic claim-key/compare-and-set transaction for per-step replay protection.
+
+
+## 2026-12-15 — Reward data-flow and concurrency audit
+
+- Verified target branch at start of work: `work/r187237-room-inner-opcode-compat`, HEAD `046fd70226ee7d5961c289bdee673f7f779f2333`.
+- Inspected full relevant methods in `Mission.cs` and `LobbyHandle.cs`.
+- Mission legacy wrapper maps SQL columns `rewardType/rewardID/amount` into `ExchangeItemInfo.type/id/count`; Quest wrapper maps `rewardType/rewardItem/rewardCount` similarly. These are opaque data carriers. Actual reward persistence is hidden in DB procedures, not in those C# wrappers.
+- Quest reward path calls `usp_quest_Reward(userNum,questNum,choiceRewardGroupID)`, reads reward rows and missionNum, then updates in-memory quest challengeState=3, completeCount, endTime and linked mission challengeState=2. No Helper StepIndex or per-step idempotency.
+- Full monthly Collection claim path confirms eligibility and alreadyPaid are read before transaction. Transaction calls `usp_giveItemByDescNum`, then updates reward marker by user+month only; it does not compare old fdIsRewardItem=0 and does not check affected-row count. Concurrent duplicate grant is possible from visible C# flow unless hidden stored-procedure logic independently blocks it (SQL body unavailable). Do not copy as a safe claim design.
+- UserPoint raw request reads rewardGroup; group2904 uses generic `usp_requestUserPoint` read path. Group2100 is special-cased to UserShuInfo.fdMP. No write in this handler.
+- Appended detailed source evidence and limitations to `reports/R188607/R188607_Legacy_Mission_Reward_And_UserPoint_Procedure_Reference_Analysis.md`; updated Project Context.
+- No Production C#, opcode, SQL, or config changes. No DB execution, build, runtime test, or Live Client verification.
+- Next: continue tracing the concrete item and point write entry points but keep stored-procedure internals unclaimed until exact deployed SQL is supplied. Helper Step requires authoritative server-side eligibility plus a unique claim key / atomic compare-and-set transaction that covers both reward classes.
