@@ -182,3 +182,15 @@ These cases show the Client computes progress from several distinct state stores
   - Client raw686 = logical `eServer_ALCHEMIST_ENCHANT_GRADE_ACK` (1515); this is the ACK whose Client callback is `onRecvAlchemistEnchantGradeOK`.
 - This closes the packet-level link between the Client event producers and existing Server success handlers. It does not establish the mapping from Helper condition154's configured map key to any particular Alchemist counter.
 - No code or opcode mapping changed; this was a source/CSV cross-check only.
+
+
+## 2026-12-15 follow-up — Type154 counter-map key/field crosswalk
+
+- Fully decoded the initializer `0x141104DE0` for the type154 TLS state object. It constructs the map at object `+0x40` and inserts these key -> source-field pairs (all source fields are DWORD unless noted): `0 -> derived time/account value`; `1 -> +0x08`; `2 -> +0x04`; `3 -> +0x0C`; `5 -> +0x10`; `6 -> +0x14`; `7 -> +0x18`; `8 -> +0x2C`; `9 -> +0x28`; `10 -> +0x20`; `11 -> signed WORD +0x1C`; `12 -> +0x30`; `13 -> +0x24`; `14 -> +0x34`; `15 -> +0x38`. Key `4` is not inserted by this initializer.
+- Type154's evaluator obtains the key from its parsed condition object, looks up the corresponding map value, and converts/scales the value by 1/100. This confirms the condition's numeric parameter selects one of the state counters/derived metrics; it does not identify which key Helper mission resources actually configure.
+- Counter writers found in this pass:
+  - `0x1411050F0` updates object fields `+0x28`, `+0x2C`, or `+0x30` after looking up an item descriptor in CClientItemList and comparing item metadata WORD `+0x2` to `0x03FC`, `0x0401`, `0x0BB8`, `0x0BB9`, or `0x1388`.
+  - `0x141104B90` updates fields `+0x1C` / `+0x20` after inspecting a record's `+0x1C` and a derived float/integer grade value; this is reached from `0x141105220` used by the Client Alchemist callbacks.
+  - `0x1411052B0` increments `+0x30` for event key12, `+0x34` for key14, `+0x38` for key15, and `+0x24` for key13. One observed caller `0x1410DA6D0` passes key12; that caller's business event identity remains unresolved.
+- Thus map keys 8,9,10,11,12,13,14,15 point to fields with known update paths, some linked to Alchemist ACK callbacks. Do not infer the exact business meaning of any counter or the condition154 resource key without the external Helper condition rows.
+- This narrows future Server implementation: if the Helper resource key is established, the matching Server success event may be mirrored at its authoritative operation boundary. No direct client-supplied kind15 progress should be trusted as proof of completion.
