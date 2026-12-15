@@ -1011,3 +1011,20 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - No production source, opcode enum/mapping, SQL, or config changed. No Release build, runtime, or live Client test performed.
 
 - Additional Server candidate found in `AgentServer/AgentServer.Packet/LobbyHandle.cs`: `ClaimCollectionMonthReward` runs `usp_giveItemByDescNum` with `usernum`, `itemDescNum`, `pcheck=1`, `pGiveCount=1`, and output `ret` inside a MySQL transaction, then updates its one-time claim marker before commit. This proves an existing item-by-description grant primitive and a transaction pattern are used by another feature. It does not prove that Reward Step class100 rows should call this procedure, nor that its output/side effects are compatible with Helper step claims. Class2904 point mutation remains unproven; `usp_requestUserPoint` is read-only in the inspected source.
+
+
+## 2026-12-15 — Reward Step raw ACK parser completion and grant-boundary audit
+
+- Reconciled the latest Client disassembly report `reports/R188607/R188607_RewardStep_And_Helper_Raw_ACK_Parser_Contracts.md` with older revalidation notes. Raw parser framing is now resolved:
+  - Raw836 success: 8-byte header + Int32 count + count × 20-byte records.
+  - Raw1851 failure: 8-byte header + signed Int16 status, sign-extended for callback use.
+  - Raw312 Helper user-list success: Int32 count + count × (DWORD key, DWORD value), inserted into an ordered map.
+- Still unresolved: Reward Step success-header DWORD semantics, trailing two DWORD semantics in each 20-byte reward row, and the Server logical opcode targets/approved RX/TX mappings.
+- Revalidated the class-100 grant source:
+  - `AttendanceHandle.TryClaimNewAttendance` inserts a feature-specific claim-ledger row with primary key (user,date,rewardType) and calls `usp_giveItemByDescNum` within the same MySQL transaction; duplicate-key and grant failures abort the claim.
+  - `LobbyHandle.ClaimCollectionMonthReward` calls the same item procedure within a transaction, but its already-paid precheck occurs before the transaction and its marker UPDATE is unconditional with no affected-row check. It is not a proven concurrency-safe Helper claim template.
+- Class-2904 grant remains unproven. `usp_requestUserPoint` is read-only; `usp_GM_giveUserPoint` is called only by the GM dialog inspected, not a Client Reward Step path.
+- Reconfirmed the kind-15 trust boundary: `Mission.Handle_UpdateMission` accepts client-provided achievedPoint after membership checks; `MissionHolder.UpdateByCondition` persists those values without authoritative event recomputation or monotonicity enforcement in the kind-15 branch. Current ConditionDBCheck covers only 3 of the 32 Helper condition types present (22,26,51 overlap).
+- New report: `reports/R188607/R188607_CollectionHelper_RewardStep_Grant_Boundary_And_Idempotency_Source_Audit.md`.
+- No production Server source, opcode mapping/approval, SQL, or runtime configuration changed. No build, runtime, DB, packet capture, or live Client test.
+- Exact next work: trace the type154 evaluator's actual condition-record key field; trace authoritative Server event sources for Helper condition families (especially 44/65, Emblem-backed 152/155, Alchemist-backed 154); establish a Server-owned per-MissionID step cursor and replay-safe transaction before implementing Reward Step.
