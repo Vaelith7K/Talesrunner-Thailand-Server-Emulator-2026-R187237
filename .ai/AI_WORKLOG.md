@@ -898,3 +898,14 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Types152/155 join CTREmblemManager +0x10 metadata node +0x3C to a separate TLS manager tree at 0x14298A300 (accessor 0x140031CD0); type155 applies predicate 0x140CB7B10. Identity/update source for that secondary map remains unresolved.
 - Server's Emblem Acquire request path is present, but no dynamic send route for raw979/raw998 notifications or dynamic acquisition-user-list reply has been established.
 - Report updated: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md. No Server source, mapping, SQL, config, build, runtime, or live Client test.
+
+
+## 2026-12-15 — Corrected CClientItemList owner and Helper 152/155 join
+
+- Corrected the prior shorthand for the secondary data owner: TLS accessor 0x140031CD0 (slot/index 0x2c) returns a `CClientItemList` object rooted at 0x14298A2E0. RTTI resolves to `.?AVCClientItemList@@`; vftable 0x141E80C70. Global 0x14298A300 is the `+0x20` tree root/sentinel inside this object, not the object root.
+- CClientItemList constructor 0x140CBDAA0 initializes the object; initializer 0x140CBE670 clears/reinitializes its nested collections. Lookup helper 0x140CC5800 searches tree +0x20 by DWORD key and returns a record only if its DWORD +0x20 is 3 and pointer +0xB0 is non-null.
+- Type152: CTREmblemManager validator 0x141047460 finds metadata by the condition key, reads metadata node +0x3C, resolves CClientItemList via 0x140031CD0, looks up that key in +0x20, requires type3/non-null +0xB0, then applies predicate 0x140CB7B10. The evaluator returns the original condition DWORD +0x10 only if validation succeeds.
+- Type155: CTREmblemManager method 0x14104B110 walks Emblem metadata +0x10, reads each node +0x3C, looks up the key in CClientItemList tree +0x20, applies the same type3/non-null pointer and predicate checks, appends qualifying metadata nodes, and evaluator returns vector count.
+- Predicate 0x140CB7B10 inspects a complex item/record graph; exact business meaning and EmblemInfo +0x3C column name remain unresolved. Narrow proven description: Emblem metadata joined to CClientItemList records and filtered by a Client predicate. Do not assert ownership/count/reward semantics.
+- These paths do not directly consume raw1056 Event List ACK tree at CTREmblemManager +0x30. No packet/resource path populating CClientItemList +0x20 is yet proven, and no Server equivalent is established.
+- Report updated: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md. No Server source/opcode/SQL/config change; no build/runtime/live Client test.
