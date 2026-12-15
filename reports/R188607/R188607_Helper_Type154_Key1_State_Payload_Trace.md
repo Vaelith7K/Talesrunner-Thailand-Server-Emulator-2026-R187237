@@ -62,7 +62,7 @@ Function: `0x1415ED490`.
 
 This directly links the 24-byte callback payload's second DWORD to the Client's Type-154 progress notification. The function is reached through an indirect callback table; the originating raw packet / dispatch registration and the semantic name of the 24-byte record remain unproven.
 
-Adjacent function `0x1415ED570` copies another 24-byte block to state +0x1C and +0x2C, populating the later map keys. Its visible body does not emit the same Type-154 event.
+Adjacent callback `0x1415ED570` is raw1124 `eServer_INDIVIDUAL_MISCELLANEOUS_NOTIFY`; its parser reads 32 bytes and the callback copies all 32 bytes to state +0x1C..+0x3B. It does not emit the same Type-154 event.
 
 ## 4. Distinguish from other locally updated condition counters
 
@@ -111,11 +111,11 @@ Further disassembly of `0x1415ED490` and its adjacent table entry `0x1415ED570` 
 | `0x1415ED490` | RDX payload +0x00..+0x17 (24 bytes) | state +0x04..+0x1B | Yes: emits (154,1) |
 | `0x1415ED570` | RDX payload +0x00..+0x17 (24 bytes) | state +0x1C..+0x33 | No matching Type154 event |
 
-Both callbacks obtain the same state object through `0x141105000`, perform the same gate checks against the session/global state rooted at `0x14003B050` and offset +0x5430, and copy their respective 24-byte blocks only when the gate allows it. The destination ranges are adjacent and non-overlapping, so together they populate a contiguous 0x30-byte state region from +0x04 through +0x33.
+Both callbacks obtain the same state object through `0x141105000`, perform the same gate checks against the session/global state rooted at `0x14003B050` and offset +0x5430, and copy their respective 24-byte blocks only when the gate allows it. The destination ranges are adjacent and non-overlapping: callback A writes 24 bytes to +0x04..+0x1B and callback B writes 32 bytes to +0x1C..+0x3B, together populating a contiguous 0x38-byte region from +0x04 through +0x3B.
 
 This makes the pair a stronger structural candidate for a two-part state update than treating the first 24-byte payload in isolation. It still does not prove the two callbacks are invoked by one network packet, share a raw opcode, or are registered through the same receive parser. The raw receive path and callback owner remain unresolved.
 
-Type154's evaluator reads map key1 -> state +0x08, which is the second DWORD of callback A's 24-byte payload. Callback B's write begins at +0x1C and therefore does not supply the Type154 key1 field.
+Type154's evaluator reads map key1 -> state +0x08, which is the second DWORD of callback A's 24-byte payload. Callback B's 32-byte write begins at +0x1C and therefore does not supply the Type154 key1 field.
 
 ### Static boundary check
 
