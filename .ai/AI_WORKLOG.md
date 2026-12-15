@@ -878,3 +878,12 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Types152/155 query the manager tree at object +0x10 (0x141047460 / 0x14104B110), whereas raw1056 callback updates +0x30. Do not claim direct data dependency between these stores without cross-map evidence.
 - Exact Helper condition semantics and state mutation path into +0x10 remain unresolved. Server Event List reply remains empty; User Info reply remains fixed and callback no-op.
 - Detailed report updated: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md. No Server source, mapping, SQL, config, build, runtime, or live Client test.
+
+
+## 2026-12-15 — CTREmblemManager metadata tree provenance
+
+- CTREmblemManager constructor 0x1410437E0 invokes loader 0x141043D80 with script/mission/tblEmblemInfo.txt. The loader clears and repopulates manager object tree +0x10 from the local metadata resource.
+- Type152 validator 0x141047460 and type155 enumerator 0x14104B110 both query manager +0x10. They are EmblemInfo-metadata-backed evaluators that also consult separate runtime state, not proven consumers of raw1056 Event List ACK records that populate manager +0x30.
+- Type152 consults TLS singleton 0x140031CD0; type155 filters metadata entries using global runtime-state object 0x14298A300 and predicate 0x140CB7B10. The second manager's identity and update path are unresolved.
+- Do not label these condition types as a specific Emblem count/event. Server's only confirmed Emblem mutation endpoint remains Emblem Acquire -> usp_emblem_AcquireEmblem; no dynamic User Info List state handler is present.
+- Detailed report updated: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md. No source/mapping/SQL/config changes; no build/runtime/live Client test.
