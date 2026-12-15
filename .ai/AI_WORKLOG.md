@@ -1336,3 +1336,12 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - The update procedure call has only userNum, clear, distance, first, second, third; no MapNum or MapMaxDistance parameter. Its SQL body is unavailable. Server MapInfo has no MapMaxDistance field; GameRoomEvent also uses client-fed RaceDistance for rank/finish/drop and passes it to `usp_gameresultPlayer(raceRate)`.
 - Thus Type154 MissionHolder guard prevents direct achievedPoint forgery, but not inflated RaceDistance submitted at game end. “Server-owned” means DB-persisted, not server-measured. Claim-time fdDistance re-read is necessary but not anti-cheat sufficient.
 - No safe max-distance clamp is proven from current Server MapInfo or stored procedure contracts. No code change made; record this as a trust boundary before Reward Step implementation.
+
+
+## 2026-12-15 — Type154 mission/step resource contract completed
+
+- Sole Type154 Helper mission: MissionNum23693, Kind15, name `วิ่งสบายๆ Lv.%d`, description `ระยะวิ่งบรรลุ %dkm`.
+- Condition group13284 / condition62129 / Type154 / operator2 / GoalPoint2,100,000,000 / accumulative=true.
+- MissionStepInfo contains 10 thresholds: 100,200,500,1,000,2,000,3,500,5,000,7,000,10,000,15,000. These are post-Client-scale values (Client metric = Individual Game Record distance /100); raw DB unit/aggregation formula remains unknown because usp_IndividualRecordUpdateGame body is unavailable.
+- MissionHolder has no StepInfo loader. Reward Step must not treat GoalPoint2.1b as the step threshold; it must use the ten MissionStepInfo rows from a verified source.
+- Added resource cross-check to Type154 crosswalk report.
