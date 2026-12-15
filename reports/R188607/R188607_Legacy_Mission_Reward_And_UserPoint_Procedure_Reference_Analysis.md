@@ -484,3 +484,28 @@ Current branch source: `RoomServer/RoomServer.Packet/GameRoomEvent.cs`.
 - Neither procedure's SQL body is tracked in the repository. No evidence yet establishes that either supports class 2904, targets the same storage as `usp_requestUserPoint(group=2904)`, or can atomically combine the Helper claim key with class-100 and class-2904 grants.
 - Do not route Helper Step through either procedure, and do not infer class-2904 support from the parameter names or generic reward rows. The next proof must come from the deployed procedure definition/schema or an explicitly approved new atomic Server-owned claim/grant contract.
 - No production source, opcode, SQL, or config changes were made. Static source inspection only; no DB execution, Release build, runtime, or Live Client verification. Raw 1651/836/1851 remain unmapped.
+
+
+## 15. Remaining RoomServer point/reward callsites
+
+### 15.1 Room-side UserPoint read matches the lobby read-only contract
+
+Current branch source: `RoomServer/RoomServer.Packet/LobbyHandle.cs`.
+
+- The RoomServer `requestUserPoint(UserNum,rewardGroup,...)` calls `usp_requestUserPoint` and reads `pointAccumulated/pointCurrent`.
+- This is a read-only path in the inspected C# method, consistent with the previously audited AgentServer lobby handler. It does not establish any write behavior for group 2904.
+
+### 15.2 Additional room currencies and rewards are separate or opaque
+
+- `AssaultModeHandle.DungeonRaidAddPoint` is called from the room game-result flow and writes through `usp_DungeonRaidAddPoint`; the paired read uses `usp_DungeonRaidGetUserPoint`. This is a Dungeon Raid-specific balance, not proven to be UserInfoPoint.
+- `FarmHandle.GetFarmPoint` reads `FarmPoint` through `usp_Farm_GetFamrPoint`; it is a Farm-specific balance.
+- `FarmHandle` also calls the already-audited opaque `usp_exchangeItemGiveReward`, returning rewardType/rewardID/amount and locally adjusting only TR/EXP for types 200/500.
+- `TowerEvent` calls `usp_TowerEvent_GiveReward` and consumes a single `GiveItem` result. The procedure body and any inventory/point side effects are unavailable.
+- These paths do not add evidence for a group-2904 writer.
+
+### 15.3 Scoped result
+
+- Across the inspected RoomServer reward paths, the only candidate with a generic rewardGroup argument remains `usp_updateUserPoint` (observed caller uses 2400), alongside the opaque generic reward-dispatch procedure `usp_gameReward_GiveReward`.
+- The RoomServer lobby's `usp_requestUserPoint` call is read-only. Dungeon Raid, Farm, and Tower Event balances/rewards are separate domains or opaque procedures.
+- No SQL definitions for these procedures were found in the repository tree; only five SQL/migration/evidence files are tracked, and none provides these procedure bodies.
+- No production source, opcode, SQL, or config changes. Static source inspection only; no DB execution, build, runtime, or Live Client verification.
