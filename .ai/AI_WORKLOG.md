@@ -1174,3 +1174,11 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
   - GameEndType 1/2/5 are ranked result states and 3/4 nonfinish/failure-like in ordinary mode, but because the values are Client-supplied they are not sufficient proof of a Type65 boss clear.
 - New report: reports/R188607/R188607_Helper_Type44_Type65_StageEvent_And_Server_Result_Audit.md.
 - No Type44/65 production code changes. Next: trace Type44 optional payload and exact MapNum mapping; trace Type65 clear/difficulty predicate; do not implement from client achievedPoint or client GameEndType alone.
+
+
+## 2026-12-15 — Normal Room game-end Individual Record sender callsite added
+
+- Found a second sender callsite in `RoomServer/RoomServer.Packet/GameRoomEvent.cs::Execute_GameEnd`: after rank/result processing, the Server iterates participants and sends `GameRoom_UpdateIndividualGameRecord` for each player, then sends `GameRoom_RewardResult`.
+- This proves raw1989 Individual Game Record Notify is part of the normal game-end result path, not only the separate GameMode_MiniGame_RoundThread path.
+- `NormalRoom` owns `PlayingMapNum`, `GameMode`, `RoomKindID`, and `RuleType`, which are candidate server-owned fields for Type44/65 stage validation.
+- Added to `R188607_Helper_Type154_IndividualGameRecord_Receive_And_Server_Crosswalk.md`. SQL aggregation semantics remain unknown.
