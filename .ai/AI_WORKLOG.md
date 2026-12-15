@@ -947,3 +947,12 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Field writers: 0x1411050F0 increments +0x28/+0x2C/+0x30 based on CClientItemList metadata WORD +0x2 codes 0x03FC/0x0401/0x0BB8/0x0BB9/0x1388; 0x141104B90 updates +0x1C/+0x20 based on item/grade-like metadata through 0x141105220; 0x1411052B0 increments +0x30 for key12, +0x34 for key14, +0x38 for key15, +0x24 for key13. Observed caller 0x1410DA6D0 passes 12, but its business event identity is unresolved.
 - Map structure and update offsets are now proven; semantic labels and Helper key-to-counter mapping are not. Do not implement progress until Helper resource rows establish the key.
 - Report updated: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md. No Server code/opcode/SQL/config change; no build/runtime/live Client test.
+
+
+## 2026-12-15 — Helper raw312 step cursor and Server empty ACK
+
+- Client raw312 success parser reads count32 + count×(key32,value32). Wrapper 0x1415ECB20 calls `CTRCollectionHelperMissionManager::onRecvUserCollectionHelperMissionListOK` at 0x1400F3600, which copies the map into manager +0x28 and marks loaded flag +0x39.
+- Manager accessor 0x1400F2FA0 searches by Helper MissionID; found value -> stored +1; absent -> 1. Reward Step request builder uses that as StepIndex. This proves the map is a per-MissionID zero-based step/progress cursor, while Client code does not distinguish “last claimed step” from “completed step count.”
+- Server ClientConnection has no explicit logical1747 switch case. Default path calls PackedAckMap before LobbyUnhandledHandle. PackedAckMap maps logical request1747 to ACK1976 with one Int32; PackedEmptyAck writes one zero Int32 and no last byte. Client reads it as count=0, a valid empty map. LobbyUnhandledHandle's ignored case is shadowed.
+- Thus current Server responds, but returns no per-MissionID cursor. Client defaults each missing mission to StepIndex1. Generic MissionInfo.challengeState is not proven equivalent; legacy completion/reward uses values2/5. Do not serialize it as the map value without proving kind15 persistence semantics.
+- Report updated: reports/R188607/R188607_CollectionHelperMission_UserList_Request_ACK_ServerGap.md. No production source/opcode/SQL/config changes; no build/runtime/live Client test.
