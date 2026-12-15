@@ -1417,3 +1417,13 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Added Section 9 to the reward reference report and updated Project Context.
 - No Production source, opcode, SQL, or config changes. No build, DB, runtime, or Live Client verification.
 - Continue source inventory of reward-producing call paths and associated client refresh/ACK behavior. Keep Collection score and generic UserPoint 2904 as separate domains.
+
+
+## 2026-12-15 — Reward caller locking and ACK audit
+
+- Inspected Mission reward, Quest reward and Card Pack caller/ACK paths.
+- Mission reward is serialized by `lock(currentAccount.missionLock)` within the server process. Empty MissionList or reward list suppresses ACK; otherwise it updates in-memory challengeState=5, flags TR/EXP refresh, and sends MissionGiveReward_ACK. This is not proof of DB/cross-process idempotency.
+- Quest reward has no visible caller lock; on nonempty rewards it sends QuestReward_ACK and QuestUserInfo_ACK. SQL duplicate behavior unknown.
+- CardPack caller invokes `usp_cardPack_CardOpen`; wrapper consumes reward descriptors from fdType=2 rows, updates in-memory TR from remainGameMoney, and ACKs only on wrapper success. Procedure body unavailable.
+- These legacy patterns do not establish R188607 Helper Step packet layouts or grant semantics.
+- Added Section 10 to report and updated Project Context. No production source changes or runtime/build tests.
