@@ -1298,3 +1298,13 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Combined confirmed raw1000 call-site inputs now include: ([RBX+0xA8C], [RBX+0xA44]); ([R15+0x2BC], [R15+0x2C4]); and ([R14+0x18], constant 1). The common builder still serializes Int32, constant UInt8=3, variable UInt8, constant UInt8=0. Semantic names/ranges remain unknown.
 - This pass did not identify the raw1330 or raw1743 receive parser, nor the raw615/raw312 Collection Helper paths. No production code, opcode mapping, SQL, migration, configuration, or DB changes; no Release build, runtime, or Live Client test.
 - Next: classify the third GetBtn caller's owning UI/resource; trace receive dispatch/parser for raw1330 and raw1743; continue raw615/raw312 independently.
+
+
+## 2026-12-16 — Third raw1000 GetBtn caller RTTI classification
+
+- Classified the previously-unresolved third caller at VA `0x140cf4c50` by its x64 MSVC RTTI/vftable data. The vftable's Complete Object Locator at VA `0x14264a588` points to type descriptor `.?AVCNSPRewardDlg@COMBINATION_SHOP@@` (type descriptor VA `0x142955db8`). The same nearby vftable region includes `CTRSystemDlg@COMBINATION_SHOP` RTTI entries.
+- Therefore the raw1000 GetBtn branch at `0x140cf4d24–0x140cf4d60` belongs to the `COMBINATION_SHOP::CNSPRewardDlg` UI class, rather than being an unclassified generic EventChannel page. This is a class-level RTTI classification; it does not prove the business meaning of the serialized Int32 or UInt8.
+- Reconfirmed branch behavior: exact control-name match `GetBtn`; Int32 `[R14+0x18]`; UInt8 constant `1`; call shared raw1000 builder `0x14075a4a0`. Builder layout remains Int32, UInt8(3), variable UInt8, UInt8(0).
+- Related binary resources/strings include `script/shop/CombinationShop/EssenCombinationShopConsumeList.txt`, `EssenCombinationShopItemInfo.txt`, `EssenCombinationShopDefaultItem.txt`, `EssenCombinationShopNameInfo.txt`, `EssenCombinationShopEvent.txt`, and `EssenCombinationShopSchedule.txt`. Their presence does not yet map the third caller's `[R14+0x18]` to a specific table field.
+- No raw ACK1330/1743 receive parser or raw615/312 Collection Helper path was established in this pass. No production source, opcode map, SQL, migration, configuration, or DB changes; no build, runtime, or Live Client test.
+- Next: trace `CNSPRewardDlg` constructor/resource binding and its model field at `+0x18`; then continue receive-dispatch/parser work for raw1330/raw1743 and raw615/raw312.
