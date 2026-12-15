@@ -194,3 +194,18 @@ These cases show the Client computes progress from several distinct state stores
   - `0x1411052B0` increments `+0x30` for event key12, `+0x34` for key14, `+0x38` for key15, and `+0x24` for key13. One observed caller `0x1410DA6D0` passes key12; that caller's business event identity remains unresolved.
 - Thus map keys 8,9,10,11,12,13,14,15 point to fields with known update paths, some linked to Alchemist ACK callbacks. Do not infer the exact business meaning of any counter or the condition154 resource key without the external Helper condition rows.
 - This narrows future Server implementation: if the Helper resource key is established, the matching Server success event may be mirrored at its authoritative operation boundary. No direct client-supplied kind15 progress should be trusted as proof of completion.
+
+
+## 2026-12-15 addendum — Helper resource Type154 row crosswalk
+
+External resource revalidation against `Vaelith7K/TalesRunner-R188607-Server-Research` (CategoryInfo blob `5f115adf89abef74c815b5898b1a74f920f99857`, ConditionGroupList blob `63760bde61c1836a1bbe0880357c5fddbc4286bb`, ConditionGroup blob `153ac214aa96134edf33c6b3d32bf4758f303804`) confirms the correct join is 103 Helper MissionIDs, 103 GroupNums, and 263 condition rows. Exactly one Helper condition is type154:
+
+| MissionID | GroupNum | ConditionNum | fdType | fdOperatorType | fdGoalPoint | fdAccumulative |
+|---:|---:|---:|---:|---:|---:|---|
+| 23693 | 13284 | 62129 | 154 | 2 | 2,100,000,000 | true |
+
+The Helper mission resource and step resource counts remain 103 missions and 320 StepInfo rows. An intermediate count of 104 missions / 321 steps was caused by counting UTF-8 BOM-prefixed header rows as data and is withdrawn.
+
+The ConditionGroup parser layout report proves record +0x10 is `fdGoalPoint`. The type154 evaluator performs a lookup against the Alchemist-counter map, but the lookup key has not been proven to equal ConditionNum 62129 or fdGoalPoint 2,100,000,000. Keep the exact key crosswalk unresolved; do not add a Server progress rule from this single row alone.
+
+No Server code, opcode mapping, SQL, or config changed. No build/runtime/live Client test.
