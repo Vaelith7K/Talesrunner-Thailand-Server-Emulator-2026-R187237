@@ -179,3 +179,20 @@ A direct re-disassembly of the SHA-verified EXE established that the earlier wor
 **Updated Type44 status:** Resource meaning remains 51 stage-play-count missions, but the exact Type44 emission callsite/value and its relation to map identity are still unverified. The next precise task is to resolve the dynamic field at caller `0x140F55B13` and exhaustively identify any caller supplying event type 44; then trace the corresponding optional payload source.
 
 No production code or protocol mapping changed. Evidence: static disassembly of the SHA-verified Client EXE only.
+
+
+## 2026-12-15 correction to the correction — exact Type44 emission path confirmed
+
+The prior correction correctly identified `0x141655E80` as a multi-event routine, but incorrectly withdrew the Type44 path. A full function-range search located the dedicated internal Type44 branch:
+
+- At `0x141656BC5`, the Client global state DWORD at `[state+0x248]` is accepted only when it equals `3` or `4` (the code subtracts 3 and accepts 0 or 1).
+- The routine's R13 argument is an optional-like object. `0x140175D00` unwraps it: it returns 0 when the optional is disengaged, otherwise returns its encoded Int32 value from the object fields at offsets `+0`, `+8`, and `+0x10`.
+- If the optional is engaged and its value equals `0x1388` (5000), the Type44-producing branch is skipped. The unwrapped value is also compared with `0x9C40` (40000); equality skips the event block.
+- At `0x141656D5A–0x141656D75`, the routine calls `0x140175D00` on R13, moves the returned Int32 to R8D, sets EDX to `0x2C` (44), and calls `0x1417237B0`.
+- `0x1417237B0` allocates an 8-byte event record, writes the event code from EDX at offset 0 and the payload from R8D at offset 4, then dispatches through `0x1417224E0`.
+
+**Corrected status:** Type44 is definitively emitted by this internal path in `0x141655E80`, with payload equal to the unwrapped optional Int32, subject to the observed GameMode and sentinel exclusions. The previous addendum claiming no Type44 callsite was proven is superseded and withdrawn.
+
+**Still unproven:** what the optional Int32 represents. The source path from the caller into R13 has not yet established that it is MapNum, map-list code, stage ID, or another value. Do not map it to Server `PlayingMapNum` until the caller's optional source and the Client/Server map identity are validated. GameMode numeric values 3/4 are observed Client-side values; their Server RoomKind mapping is not established here.
+
+No production code, opcode mapping, SQL, or configuration changed. Evidence class: static disassembly of the SHA-verified Client EXE.
