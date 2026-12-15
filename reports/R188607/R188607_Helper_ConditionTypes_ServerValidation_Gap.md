@@ -122,3 +122,9 @@ A byte-encoding-aware re-read of the three resource joins confirms the counts ab
 The 2.1b value is the ConditionGroup fdGoalPoint sentinel, not the StepInfo threshold. The Client ConditionGroup parser stores fdGoalPoint at record +0x10. The type154 Alchemist map lookup key is still unresolved; do not assume it is ConditionNum or fdGoalPoint.
 
 An intermediate count of 104 missions / 321 steps was a parsing artifact caused by including UTF-8 BOM-prefixed header rows in CategoryInfo and StepInfo. The correct counts remain 103 missions / 320 steps / 640 reward rows.
+
+## 2026-12-15 correction — Type154 progress now has a narrow Server-owned source
+
+The earlier statement that Helper Type154 had no authoritative Server progress source is superseded. Client raw1989 eRoom_INDIVIDUAL_GAME_RECORD_NOTIFY second DWORD is the Server-returned Individual Game Record distance; the Client Type154 evaluator reads that value and divides by 100. MissionHolder.UpdateByCondition now overrides client-supplied achievedPoint for Type154 in kind15 using existing usp_IndividualRecordGetGame.fdDistance / 100, preserving monotonicity when the definition is accumulative. See R188607_Helper_Type154_ServerProgress_Authoritative_Read_Guard.md.
+
+The broader coverage gap remains: other Helper condition types still need authoritative sources. MissionHolder.ConditionDBCheck still does not include Type154, so this progress update guard must not be misrepresented as a complete mission-completion or Reward Step claim validator. usp_mission_CompleteMission SQL body remains unavailable.
