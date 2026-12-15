@@ -66,3 +66,30 @@ Next:
 1. Trace the Helper Shop's direct raw1127 request sender and confirm it sends type 2904.
 2. Identify the Server write/grant path for rewardGroup 2904.
 3. Confirm whether the new Reward Step transaction can reuse any existing grant method; do not infer from the read path or legacy ACK serializer alone.
+
+
+## 2026-12-15 addendum — direct Client sender and Server dispatch verified
+
+The earlier statement that the direct Client raw1127 sender had not been traced is superseded.
+
+### Client EXE (SHA-256 verified)
+
+- RTTI identifies `CGameUserPointManagement@USER`; its vtable is at `0x141F5A310`.
+- Request builder `0x141678750` writes the 16-bit raw opcode `0x0467` (1127), followed by one DWORD parameter (`rewardGroup`).
+- `0x141678570` is the manager's internal request/cache path; when the point record needs refreshing, it calls `0x141678750` with the supplied group.
+- Helper Shop callsites `0x1400FA0F9` and `0x1400FC5F6` pass `EDX=0x0B58` (2904) through the manager vtable and then read the returned record at +0x04. A further Helper Shop callsite at `0x1400FF88C` invokes another manager method with the same 2904 group.
+- Therefore raw1127's one-DWORD request payload is directly proven to be rewardGroup 2904 in the Helper Shop path.
+
+### Server mapping and handler
+
+- `R188607OpcodeTable.cs`: raw1127 `eServer_USERPOINT_VER2_REQ` -> logical1924; raw364 `eServer_USERPOINT_VER2_ACK` -> logical1010.
+- `ClientConnection.cs:1292` dispatches logical1924 to `LobbyHandle.Handle_GetUserPoint`.
+- `Handle_GetUserPoint` reads one Int32 rewardGroup; for 2904 it takes the generic `requestUserPoint` path.
+- `requestUserPoint` calls `usp_requestUserPoint(userNum,rewardGroup)`, reads `pointAccumulated` and `pointCurrent`.
+- `GetUserPoint.cs` serializes logical1010 as three Int32 values in order: type, accumulated/total, current. This matches the Client CSV raw364 descriptor of three DWORDs.
+
+### Updated interpretation
+
+The existing Server already has the generic 2904 balance-query path; no duplicate Request handler is needed. This is a read/query flow only. It does not prove how Reward Step class-2904 rows are granted or persisted. The Client's record +0x04 use is not labeled accumulated/current until the raw364 receive parser's field assignment is traced.
+
+Verification: static Client EXE disassembly (SHA verified), opcode CSV mapping, Server dispatch/source validation. No runtime, packet capture, database, build, or live Client test.
