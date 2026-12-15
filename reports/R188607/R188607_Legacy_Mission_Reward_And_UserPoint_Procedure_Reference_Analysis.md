@@ -270,3 +270,63 @@ This lock is an in-process per-account critical section around this handler; it 
 ### 10.4 Relevance to Helper Step
 
 These paths demonstrate different legacy caller patterns (per-account lock, no visible lock, stored-procedure success gating) but none is evidence for the R188607 Helper Step's 12-byte request, 20-byte success records, or 10-byte failure ACK. Do not reuse their ACK layouts, reward type mappings, or synchronization assumptions for raw 1651/836/1851.
+
+
+## 11. Additional reward-producing call paths: Attendance, Farm Exchange, selective package, and fishing
+
+### 11.1 New Attendance — concrete class-100 grant boundary
+
+Current branch source: `AgentServer/AgentServer.Packet/AttendanceHandle.cs`.
+
+- `Handle_NewAttendanceReward` accepts rewardType 1 or 2, resolves the current day's reward group from `Logs/script/attendancerenewal/essennewattendancereward.txt`, and reads reward rows from `essenrewardgroupdetail`.
+- The implementation explicitly accepts only rows where `fdRewardType == 100`, `fdRewardItem > 0`, and `fdRewardCount > 0`. Any other reward type aborts the claim. This is direct evidence that this particular Attendance implementation supports item-class 100 only; it does not establish support for class 2904.
+- The claim inserts `usernewattendanceclaim(fdUserNum,fdClaimDate,fdRewardType)` and grants each row through `usp_giveItemByDescNum` on the same MySQL connection and transaction. A duplicate-key error returns failure; the table primary key is `(fdUserNum,fdClaimDate,fdRewardType)`. The item grant and claim marker therefore share a visible transaction boundary and a unique claim key for this Attendance feature.
+- `EnsureNewAttendanceTable` creates that table at runtime. It is an Attendance-specific ledger keyed by date and rewardType, not a Helper MissionID/StepIndex ledger.
+- The ACK is sent after `TryClaimNewAttendance` returns; on success the handler refreshes each granted item through `ItemHandle.SendAvatarItemOne` and flags TR/EXP refresh.
+- Important boundary: this proves the C# call pattern and explicit type-100 gate, but the stored procedure body for `usp_giveItemByDescNum` remains unavailable. It does not prove the procedure's internal semantics for other classes, nor that the current R188607 deployed database has this Attendance table/procedure contract.
+
+### 11.2 Farm Exchange — opaque reward procedure, partial balance handling
+
+Current branch source: `AgentServer/AgentServer.Packet/FarmHandle.cs`, method `FarmExchangeItem`.
+
+- Calls `usp_exchangeItemGiveReward(pUserNum,pItemNum,pCount,rewardCondition,itemNums)`.
+- Maps returned `rewardType/rewardID/amount` into `ExchangeItemInfo`.
+- C# explicitly adds returned amount to in-memory `User.TR` for class 200 and `User.Exp` for class 500. Other classes are returned in the reward list without a visible local balance mutation in this method.
+- SQL body is unavailable. No conclusion can be made about class 100 inventory persistence, class 2904 UserPoint persistence, or transaction/idempotency behavior.
+
+### 11.3 Selective package — another opaque generic reward-result path
+
+Current branch source: `AgentServer/AgentServer.Packet/ShopHandle.cs`, method `openSelectivePackage`.
+
+- Calls `usp_openSelectivePackage(pUserNum,pItemDescNum,pBoxItemNums_ETC,pBoxItemNums_CASH)`.
+- Maps returned `rewardType/rewardID/amount` rows into `ExchangeItemInfo`, and reads `totalExp` and `totalGameMoney` into the account cache.
+- The caller sends `Shop_OpenSelectivePackage_ACK` with the returned reward rows.
+- This is another reward-producing stored-procedure candidate, but the procedure body is absent. The C# wrapper does not establish whether class 100 or 2904 is supported or how either is persisted.
+
+### 11.4 Shop, Shu, Farm purchase, and Fishing procedures are separate domains
+
+- `ShopHandle.BuyItemCheck` calls `usp_shopBuyProductItemDescNum_New`; `GiftItemCheck` calls `usp_shopGiftItem_New`; Shu purchases call `usp_shu_buyItem`; Farm purchases call `usp_Farm_BuyProductItemDescNum`. These are purchase/gift flows with payment and item acquisition, not evidence of a Helper reward grant.
+- The C# shop purchase wrapper updates account TR/Cash from returned fields, but the SQL bodies are unavailable. Do not treat those procedures as a generic reward API.
+- Fishing uses `usp_Fishing_Success` and `usp_Fishing_GiveItemToMyRoom`; the C# wrappers consume result/status data but do not expose a generic class2904 writer. These are fishing-domain operations.
+
+### 11.5 Updated candidate assessment
+
+| Candidate | What source proves | What remains unproven for Helper Step |
+|---|---|---|
+| `usp_giveItemByDescNum` | Used by monthly Collection and New Attendance; New Attendance explicitly gates reward class 100 and wraps marker + grants in one transaction | Internal procedure body; whether all item descriptor semantics are suitable; no class2904 grant |
+| `usp_exchangeItemGiveReward` | Farm Exchange returns rewardType/ID/amount; C# handles class 200 TR and 500 EXP locally | Class 100/2904 DB effects, claim marker, atomicity |
+| `usp_openSelectivePackage` | Selective package returns generic reward rows and total EXP/TR | Class 100/2904 DB effects, replay protection |
+| `usp_shopBuyProductItemDescNum_New`, `usp_shopGiftItem_New`, `usp_shu_buyItem`, `usp_Farm_BuyProductItemDescNum` | Purchase/gift operations with payment/result fields | Not established as reward primitives |
+| `usp_Fishing_Success`, `usp_Fishing_GiveItemToMyRoom` | Fishing-domain result/item transfer | Not established as Helper reward primitives |
+| `usp_GM_giveUserPoint` | Legacy user-supplied SQL reference; GM-only C# caller | No player claim key; no combined item + point transaction; no R188607 deployment proof |
+
+### 11.6 Implementation implication
+
+New Attendance provides a useful *pattern reference* for a claim ledger: a unique claim key is inserted in the same transaction as the item grant, and duplicate-key rejection prevents a second claim for that key. It is not a drop-in Helper implementation. A Helper claim would need its own authoritative eligibility source and a unique key scoped to user + MissionID + StepIndex, with both class-100 item grant and class-2904 point persistence committed atomically. The class-2904 writer and deployed SQL contracts are still not identified. Keep raw1651/raw836/raw1851 unmapped and do not reuse Attendance's table or claim semantics.
+
+### 11.7 Verification boundary
+
+- Static Server source inspection only: `AttendanceHandle.cs`, `FarmHandle.cs`, `ShopHandle.cs`, `FishingHandle.cs`.
+- No stored-procedure bodies were available for the newly identified candidates.
+- No DB execution, build, runtime, or Live Client verification.
+- No production C#, opcode, SQL, or config changes.
