@@ -704,3 +704,12 @@ A second disassembly pass traced both known Event/Lobby call sites of the raw-10
 - Unknown: semantic names/constraints for the Int32 and trailing variable UInt8; mapping of the 48-byte UserInfo records and 0x20-byte Reward records to raw ACK wire fields; actual parser/dispatcher for raw1330 and raw1743.
 - No Server source, opcode manifest, SQL, migration, runtime configuration, or database changes. No Release build or Live Client test.
 - Next: locate the concrete CTRNetEventHandler method bodies/registration table and trace their raw receive dispatcher; then trace the two GetBtn model fields to the Season Pass resource/model data. Continue raw615/raw312 independently.
+
+
+## 20. 2026-12-16 — Structural follow-up on the second GetBtn model
+
+- Followed the second raw1000 caller into adjacent UI-model code at VA 0x14021dc40. It iterates a vector-like range stored at object offsets [R15-0x28] through [R15-0x20] in 0x30-byte steps and compares each record's leading Int32 with [R15+0x2BC]. This establishes that the Int32 passed into raw1000 is also used as a lookup key against 48-byte UI records in this path.
+- When the record is absent, the handler follows a different branch; when present, it uses the matching record in subsequent UI processing. The same caller path passes [R15+0x2C4] through a helper before serializing it as the final variable UInt8 in raw1000.
+- This strengthens the interpretation that the first raw1000 field is a selected/model lookup key, but it does not identify its domain (reward ID, row key, category, or another identifier). The UInt8 field at +0x2C4 remains semantically unknown. No field names are assigned pending resource/model cross-reference.
+- The first GetBtn caller's [RBX+0xA8C] / [RBX+0xA44] pair has not yet been cross-mapped to the second model layout.
+- No protocol or Server implementation change follows from this structural evidence. Raw1330/1743 receive parsing remains open.
