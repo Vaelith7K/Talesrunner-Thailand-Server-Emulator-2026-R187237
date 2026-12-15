@@ -1930,3 +1930,13 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 1. Trace the primary `CTRNetEventHandler` vftable's event-related wrappers into the listener/receive pipeline, keeping the typed callback layer separate from byte-stream parsing.
 2. Locate raw ACK 1330 and 1743 parser registration/dispatch independently of the callback implementations.
 3. Continue raw615 request and raw312 ACK tracing independently.
+
+
+## 2026-12-16 — Primary event-handler vftable global installation cross-reference
+
+- Full-binary disassembly of the exact R188607 executable found a direct code reference to the RTTI-backed `CTRNetEventHandler` vftable at VA `0x141F51F08`: instruction at VA `0x141646864` computes its address with RIP-relative `lea`.
+- The same initializer sequence at VA `0x1416467E0` stores that vftable address into global pointer slot VA `0x142ADBA28` (store at `0x14164686B`). This independently confirms that the vftable is actively installed/referenced by the Client's initialization path, rather than being an orphaned RTTI/data artifact.
+- The initializer also references a separate global object region beginning at VA `0x142ADBA10`; numerous functions load that global base. Do not infer the complete C++ object layout or the network parser from this global reference alone.
+- Full `llvm-objdump` disassembly still shows no direct code references to the secondary callback pointer sequence base VA `0x141F55100`, its interior VA `0x141F55200`, or direct call/jump operands targeting Season Pass callback bodies `0x14163E470`, `0x14163E680`, and `0x14163E900`. The three callback addresses are present as data entries in the separate pointer sequence, but its consumer/registration mechanism remains unresolved.
+- Therefore the primary vftable's Hot Time Event callback mapping is structurally anchored to a real initialized `CTRNetEventHandler` interface; the secondary Season Pass callback group must remain a separate, unresolved structure until an indirect consumer or registration path is demonstrated.
+- No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No Release build, runtime test, or Live Client test was performed.
