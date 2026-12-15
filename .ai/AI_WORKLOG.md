@@ -1586,3 +1586,11 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - EmblemInfo copy routine `0x1410453C0` copies object +0x38 as byte and +0x3C as DWORD. Crosswalk with R188607 `tblEmblemInfo.txt` header places `fdType` at +0x38 and `fdHiddenRank` at +0x3C. Type155's secondary-tree key is therefore `fdHiddenRank`, not EmblemNum, fdNum, fdItemNum, or an ownership ID.
 - Type155 counts EmblemInfo entries whose hidden-rank-keyed recursive condition passes. The predicate could be account-sensitive, but current evidence does not prove inventory ownership. Do not implement as a user-owned title COUNT.
 - Corrected report interpretation and preserved the unresolved mismatch with the resource's “acquire titles” mission label. Next: inspect the hidden-rank condition tree and compare Client's Emblem user-info packet/state callback to this evaluator; then inspect real Emblem stored procedure definitions if available. No production code/SQL/migration/config/DB changes; no build/runtime/Live Client tests.
+
+
+## 2026-12-15 — Client Emblem acquisition-user-list discovery
+
+- Identified separate Client packet names for `EMBLEM_USER_INFO_LIST_REQ/ACK` and `EMBLEM_ACQUISITION_USER_LIST_REQ/ACK/FAILED_ACK`.
+- Success callback `onRecvChaosEmblemAcquisitionUserListOK` at `0x1415ECE80` routes parsed data to `0x14183CDC0`, which iterates 0x28-byte records, uses record +0x20 as a lookup key, resolves Emblem/item objects, and updates a manager-owned collection. Strong candidate for user-owned acquisition list; exact record field, wire layout, and SQL source remain unverified.
+- This separate user acquisition list is not yet proven to be the data read by Type155, whose evaluator still enumerates EmblemInfo entries and applies a hidden-rank-keyed recursive predicate. Trace the predicate against this collection and recover the packet wire structure before designing persistence.
+- No production code/SQL/migration/config/DB changes; no build/runtime/Live Client tests.
