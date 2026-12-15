@@ -1272,3 +1272,12 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 
 - In the second raw1000 caller's UI path, VA 0x14021dc40 scans 0x30-byte records and compares each record's leading Int32 with [R15+0x2BC]. This confirms that field acts as a lookup key in that model path, but its domain is unknown. [R15+0x2C4] is passed through a helper and serialized as the variable UInt8; semantics remain unknown.
 - Do not label the raw1000 fields as reward ID/category until the resource/model mapping is proven. First caller offsets [RBX+0xA8C]/[RBX+0xA44] remain unmapped.
+
+
+## Lobby Event continuity checkpoint — 2026-12-16 (GetBtn model-key trace)
+
+- Correct R188607 Client/CSV pair remains `trgame_unpacked(1).exe` + `trgame_unpacked_opcode(2).csv`; binary SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Raw1000 New Season Pass Reward request is emitted from two local GUI `GetBtn` branches. First caller VA `0x1401e7d60`: Int32 `[RBX+0xA8C]`, UInt8 `[RBX+0xA44]`, call `0x1401e810c`. Second caller in VA `0x14021c9e0` region: Int32 `[R15+0x2BC]`, UInt8 `[R15+0x2C4]`, call `0x14021cd3f`.
+- Second caller's Int32 is cross-referenced to a 48-byte record vector: VA `0x14021dc40` scans object range `[R15-0x28, R15-0x20)` by `0x30`-byte stride and compares record DWORD[0] to `[R15+0x2BC]`. This confirms lookup-key use only; key domain and UInt8 semantics remain unknown.
+- Do not label local GUI control names or category Class IDs as wire opcodes. Do not treat callback-binding routines as network ACK parsers.
+- Next: identify the 48-byte model/resource, then trace raw ACK1330 and ACK1743 receive dispatch/parsers; continue raw615/raw312 separately. No production implementation or DB changes from this pass.
