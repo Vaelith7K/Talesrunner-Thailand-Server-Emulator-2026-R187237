@@ -132,3 +132,9 @@ Client `EssenMissionInfo.txt` (SHA `adcd2afaf3971d40261bd04ce7c2b0b61eef3851`) c
 The Server generic `mission_GetMissionUserInfo` loads mission kind/challengeState and stores kinds other than 3 and 9 in `User.Mission.MissionInfo`, including kind 15. `Handle_UpdateMission` and `MissionHolder.UpdateByCondition` explicitly support kind 15 and persist condition progress through the existing condition update path.
 
 The earlier kind-11 `optional_collectionMission_Load` path is a separate legacy collection mission path and is withdrawn as a proposed Helper backend. `MissionInfo.challengeState` remains only a candidate for the Client Helper map value; the raw312 parser and DB semantics are not yet proven.
+
+## 2026-12-15 addendum — Type154 source and progress guard
+
+The earlier Server-source gap for Type154 is now narrowed: raw1989 Individual Game Record Notify -> CTRNetEventHandler slot292 -> Type154 event (154,1); the second DWORD is Server-returned distance and the Client evaluator divides it by 100. MissionHolder.UpdateByCondition kind15 now recomputes that value from existing usp_IndividualRecordGetGame.fdDistance rather than trusting the client. Full evidence: R188607_Helper_Type154_IndividualGameRecord_Receive_And_Server_Crosswalk.md and R188607_Helper_Type154_ServerProgress_Authoritative_Read_Guard.md.
+
+This does not close the remaining Helper condition families or Reward Step persistence/grant boundary. No claim handler, StepIndex cursor, or class100/class2904 transaction has been added.
