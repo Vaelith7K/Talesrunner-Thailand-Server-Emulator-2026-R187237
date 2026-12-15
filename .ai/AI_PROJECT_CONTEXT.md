@@ -1056,3 +1056,10 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Competition PointGathering reads the separate `UserPointGathering` table; Competition point reward/add-point and Dungeon Raid points are separate domains. Park Capsule V2 inner action 10 currently sends ACK only without a grant.
 - See Section 14 of the reward analysis report. No production source/opcode/SQL/config changes; no DB/build/runtime/live-client verification.
 - Next: establish the actual deployed SQL definitions and schema for `usp_updateUserPoint`, `usp_gameReward_GiveReward`, and the group-2904 read path before selecting a Helper reward writer. Preserve the separate Helper claim ledger requirement.
+
+
+## RoomServer follow-up scope — 2026-12-15
+
+- Checked RoomServer LobbyHandle, TowerEvent, FarmHandle, and FishingHandle after identifying the generic reward candidates.
+- RoomServer `usp_requestUserPoint` remains read-only (pointAccumulated/pointCurrent). Dungeon Raid uses its own `usp_DungeonRaidAddPoint/GetUserPoint`; Farm reads its own FarmPoint; Tower Event's reward proc returns GiveItem only; Farm exchange reuses opaque `usp_exchangeItemGiveReward`.
+- No new UserInfoPoint group-2904 writer was identified. See Section 15 of the reward analysis report. SQL bodies remain unavailable.
