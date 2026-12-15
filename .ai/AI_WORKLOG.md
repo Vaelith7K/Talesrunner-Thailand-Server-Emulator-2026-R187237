@@ -1122,3 +1122,19 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - New definitive report: `reports/R188607/R188607_Helper_Type154_IndividualGameRecord_Receive_And_Server_Crosswalk.md`. Existing Type154 trace report corrected and linked to the new crosswalk.
 - Remaining: SQL body of `usp_IndividualRecordUpdateGame` is unavailable, so aggregation/transformation semantics are not assumed. Build/runtime/DB/packet capture/live Client verification not performed. No production source/opcode/SQL/config changed.
 - Next: design a Server-side Reward Step validator that reads the existing Server-owned Individual Game Record distance contract, normalizes it by /100, and compares against the proven Helper StepInfo thresholds. Keep step cursor/idempotency and class100/class2904 grant transaction as separate blockers; do not use client-supplied kind15 achievedPoint.
+
+
+## 2026-12-15 — Type154 MissionKind15 progress now uses Server-owned Individual Record distance
+
+- Modified `AgentServer/AgentServer.Holders/MissionHolder.cs`:
+  - Added `TryGetIndividualRecordDistance(userNum, out distance)`, calling existing `usp_IndividualRecordGetGame(userNum)` and reading the existing `fdDistance` result field.
+  - Missing result row defaults to distance 0, matching the existing login snapshot serializer's zero-initialized record. DB exceptions fail closed and are logged.
+  - In `UpdateByCondition` for `kind == 15`, when the submitted condition set includes a Type154 definition, the Server reads the authoritative distance once, calculates `distance / 100`, and substitutes it for the client-supplied achievedPoint.
+  - For an accumulative Type154 definition, the persisted value cannot regress below the previous achievedPoint.
+  - If the authoritative read fails, the update returns false; `Handle_UpdateMission` emits `UpdateMissionFailed_ACK`. Other types/kinds retain existing behavior.
+- This is supported by the verified raw1989 -> callback -> Type154 distance field crosswalk and the existing AgentServer `LoginUserIndividualRecordGameRecord` use of `usp_IndividualRecordGetGame.fdDistance`.
+- New report: `reports/R188607/R188607_Helper_Type154_ServerProgress_Authoritative_Read_Guard.md`.
+- Scope: this blocks client-forged Type154 progress through the current MissionKind15 update path. It does NOT implement the Reward Step claim endpoint, StepIndex cursor, reward idempotency, or class100/class2904 grant transaction. Other Helper condition types still require authoritative sources.
+- No SQL/table/schema/opcode/ACK/config changes. The stored procedure body remains unavailable; no internal SQL semantics inferred.
+- Verification: static source review only. No Release build, tests, runtime, DB execution, packet capture, or live Client verification.
+- Next: design a Server-owned StepInfo threshold source and replay-safe claim cursor; then identify a player-facing class2904 grant path. The inspected MissionHolder has no StepInfo loader, so do not hardcode the Client resource table into production code without a controlled resource-loading design.
