@@ -1601,3 +1601,14 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Rechecked call graph: Type155 -> `0x14104B110` filtered EmblemInfo vector; same builder is called by Emblem UI paths `0x140436557` and `0x1404377BF`.
 - Separate acquisition-user-list callback updates current-context collection at +0x4728 through `0x14183CDC0`, parsing a distinct 0x28-byte record vector and resolving record +0x20.
 - No direct Type155-to-acquisition-list reference found in inspected call path. Recursive predicate may consult shared state indirectly, unresolved. Keep the two data paths separate in design and do not equate the counts.
+
+
+## 2026-12-15 — Helper Type153 attribute-source reconciliation
+
+- Revalidated Branch/HEAD and reopened the exact Library Client binary; SHA-256 matched the previously used R188607 executable.
+- Followed Type153 from `0x141731FED` through the paired Type152 selector, Client account attribute-view builder and selector-keyed lookup. Confirmed the exact float transform whitelist and truncation behavior; missing selector returns zero.
+- Inspected the Client attribute-view construction path and current Server equivalents. Server `CharAbilityAttr` is additive by attribute key and clamps with `ShopItemTable.getAttrLimit`. Server `Account.encodeUserCharAttr` loads the active StatSystem page and adds those bonuses to the character attribute records sent by `eServer_GET_USER_CHARACTER_ATTR_ACK`. This closes the previous uncertainty enough to design Type153 bonus inclusion; preserve the resource exclusions for Missions23781–23784.
+- Selector 9's additional Client DWORD at +0x66F8 is zero-initialized by the inspected account constructor; no direct setter was found. Its semantic name remains unknown, and Server `Account.Luck` is not an established substitute.
+- Confirmed current MissionHolder still recomputes Type154 only; Type153 remains Client-fed. No production code was changed.
+- Next: audit ClientProfileId selection, Dispatcher and Handler Registry before adding an R188607-only Type153 evaluator; make active-bonus loading success-aware so SQL errors fail closed; then implement and test the 13 mission/selector cases. Keep Type155 ownership-source trace and Reward Step atomic claim work separate and blocked on their own missing contracts.
+- Verification: static disassembly and GitHub source inspection only. No SQL execution, migration, Build, Runtime, packet capture or Live Client verification.
