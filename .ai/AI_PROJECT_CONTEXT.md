@@ -775,3 +775,6 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - This is a proven read/query path for Helper Shop UserPoint group 2904. Do not add a duplicate Request handler. It does not prove Reward Step class-2904 grant/write or idempotency.
 - Updated reports: `R188607_HelperPoint_2904_UserPoint_Path.md` and `R188607_UserPoint_2904_PlayerReward_Procedure_Candidate_Audit.md`.
 - Remaining separate blocker: identify the Client raw receive source for Type154's 24-byte state callback payload, and find authoritative Server event/data source. The class-2904 grant/write path remains unproven.
+
+
+- Type154 callback pointer-array clue: .rdata array starts at `0x141F52760`; slot25 -> `0x1415ED490`, slot26 -> `0x1415ED570`. No direct base reference or preceding MSVC COL was found, so do not classify it as a packet dispatch table/vtable or assign a raw opcode from its slot index. See the Type154 trace report.
