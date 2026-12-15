@@ -1028,3 +1028,17 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - New report: `reports/R188607/R188607_CollectionHelper_RewardStep_Grant_Boundary_And_Idempotency_Source_Audit.md`.
 - No production Server source, opcode mapping/approval, SQL, or runtime configuration changed. No build, runtime, DB, packet capture, or live Client test.
 - Exact next work: trace the type154 evaluator's actual condition-record key field; trace authoritative Server event sources for Helper condition families (especially 44/65, Emblem-backed 152/155, Alchemist-backed 154); establish a Server-owned per-MissionID step cursor and replay-safe transaction before implementing Reward Step.
+
+
+## 2026-12-15 — Player-facing reward procedure candidate inventory for UserPoint 2904
+
+- Expanded the class-2904 source audit beyond `usp_requestUserPoint` and the GM dialog. Several player-facing reward handlers call opaque stored procedures and return generic reward rows:
+  - `CompetitionEventHandle.Handle_PointReward` -> `usp_competitionEvent_pointReward`, reading `rewardType/rewardItem/rewardCount`; ACK serializes four Int32s per row.
+  - `ThankOfferingHandle.Handle_Reward` -> `usp_ThankOfferingEvent_Reward`, reading `fdRewardType/fdRewardItem/fdRewardCount`; its separate point query is `usp_ThankOfferingEvent_GetUserPoint`.
+  - `EventPickBoardHandle.eventPickBoardGive` -> `usp_eventPickBoardGive`, reading generic RewardType/RewardID/RewardCount; visible C# handles type200 TR and type500 EXP only.
+  - DiceBoard and TalesKnight reward stored procedures were also checked; inspected callers do not establish a class-2904 UserPoint grant.
+- These are candidates only: stored-procedure bodies are absent, and no inspected caller proves that they grant class2904, update the same UserPoint category, share a transaction with item grants, or store Helper step claim state.
+- Narrow correction: `usp_GM_giveUserPoint` remains the only explicit generic UserPoint write callsite identified in the inspected source set, but it is GM-only. Do not generalize that no opaque reward procedure can mutate points.
+- New report: `reports/R188607/R188607_UserPoint_2904_PlayerReward_Procedure_Candidate_Audit.md`.
+- No production source, opcode, SQL, or configuration changes; no build/runtime/DB/live Client test.
+- Next: trace Client raw1127 Helper Shop sender if the verified EXE can be accessed; inspect SQL only if actually available; continue type154 key-field and authoritative event-source analysis.
