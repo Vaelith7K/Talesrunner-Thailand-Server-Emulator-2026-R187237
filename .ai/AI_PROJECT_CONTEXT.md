@@ -495,14 +495,14 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Server generic `mission_GetMissionUserInfo` loads kind-15 mission records into `User.Mission.MissionInfo`; `Handle_UpdateMission` and `MissionHolder.UpdateByCondition` explicitly support kind15 and persist condition progress.
 - Withdraw kind-11 legacy collection loader as proposed Helper backend. `MissionInfo.challengeState` is only a candidate for the Client Helper map value, not proven to be StepIndex-1.
 - Report: `reports/R188607/R188607_Helper_MissionKind15_Server_Progress_Path.md`; prior Helper condition and user-list reports updated with corrections.
-- Next: map descriptor +0x08/+0x0C fields, prove raw312 map value semantics, and identify the kind15 step claim/grant transaction.
+- Descriptor +0x08/+0x0C field crosswalk and StepIndex request semantics remain separate questions. Raw312 is proven as a per-MissionID zero-based cursor map; Client accessor returns stored value +1 (missing key -> StepIndex1), but whether the stored value means last-claimed index or completed-step count is not distinguished. Next: resolve cursor persistence and claim/grant transaction.
 
 
 ### Helper condition validation coverage — 2026-12-15
 - Helper resource join: 103 missions, 103 unique GroupNums, 263 condition definitions.
 - Helper fdTypes span 0,1,2,16,17,22,26,34,39,44,51,54,60,63,65,71,79,84,103,119,128,129,130,139,146,148,150,151,152,153,154,155.
 - Server `ConditionDBCheck` only covers 12,22,26,28,37,51,75,78,94,113; only 22,26,51 overlap.
-- Existing kind15 update path checks condition membership/duplicates but persists client-supplied achievedPoint values; independent event validation for most Helper types is not established.
+- Kind15 update path checks condition membership/duplicates. Type154 now uses Server-owned Individual Game Record distance /100; all other Helper condition types still persist client-supplied achievedPoint absent a separate validator. Independent event validation for most Helper types is not established.
 - Do not grant Reward Step rewards based solely on client-reported progress. Trace event producers and authoritative Server event sources.
 - Report: `reports/R188607/R188607_Helper_ConditionTypes_ServerValidation_Gap.md`.
 
@@ -531,20 +531,19 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Report: `reports/R188607/R188607_HelperPoint_2904_UserPoint_Path.md`.
 
 
-## 2026-12-15 — Latest continuation point: Collection Helper Reward Step server gap
+## Current continuation point — Collection Helper Reward Step (updated 2026-12-15)
 
-- Latest branch HEAD at the start of this increment was `e78137c0ba950a29b5f341901c4b8146754bd1a8`; see the newest GitHub commits for the current exact HEAD.
-- Revalidated Client EXE SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4` and opcode CSV SHA-256 `0e79f33d391291d48376bb6585e6e6ed52a30c317ec1ab5ccc363ba32cc0397b`.
-- Reward Step CSV: request raw1651 `b8 b4`; success raw836 `b8 b4`; failure raw1851 `b8 b2`. Helper user-list raw615 has no fixed request body; ACK raw312 is `b4`.
-- Static callback revalidation: success wrapper `0x1415EC0D0` receives an 8-byte header and a vector with 20-byte record stride; its consumer reads the first three DWORDs. Failure wrapper is `0x1415EC170`; user-list success wrapper `0x1415ECB20`. These are callbacks, not the raw packet parser. Header semantics, count framing, and trailing reward fields remain unresolved.
-- Manifest candidates: raw615->logical1747, raw312->logical1976, raw1449->logical1777, raw119->logical158. Approved RX/TX lists remain empty. No Reward Step raw1651/836/1851 mappings exist; raw505->logical1651 is an unrelated Dolimpan ACK mapping.
-- Current `ClientConnection.cs` still lacks Helper user-list and Reward Step dispatch. Do not activate mappings based on name match alone.
-- Kind15 generic mission update exists but accepts/persists client-supplied achievedPoint values after mission/condition membership checks; `Handle_UpdateMission` does not call `ConditionDBCheck`. ConditionDBCheck still covers only types 12,22,26,28,37,51,75,78,94,113. Most Helper condition types are outside that set; independent event validation is a blocker for safe Reward Step granting.
-- UserPoint 2904 generic USERPOINT_VER2 is a read path through `usp_requestUserPoint`; GM-only `usp_GM_giveUserPoint` is not evidence of Client Reward Step transaction. Legacy `usp_mission_GiveRewardEx` is not proven equivalent.
-- Detailed report: `reports/R188607/R188607_CollectionHelper_RewardStep_Server_Dispatch_And_Grant_Gap_Revalidation.md`.
-- Immediate next work: (1) trace raw Client ACK parser for Reward Step success/failure; (2) trace raw312 user-list ACK parser and map layout; (3) map authoritative event producers for Helper condition types; (4) identify verified item/point grant transaction and atomic claim persistence; (5) implement only after these contracts are established. Then run focused checks, consolidated Release build, and staged live Client test.
-- No production Server source, opcode approvals, SQL, or runtime configuration changed; no build/runtime/live Client test performed.
-
+- Current branch: work/r187237-room-inner-opcode-compat. Always re-check exact HEAD before future edits; current HEAD is recorded in the newest GitHub commit.
+- Verified Client EXE SHA-256: 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. Opcode CSV SHA-256: 0e79f33d391291d48376bb6585e6e6ed52a30c317ec1ab5ccc363ba32cc0397b.
+- Reward Step Client parser contracts are resolved: raw836 success = 8-byte header + Int32 count + count x 20-byte rows; raw1851 failure = 8-byte header + signed Int16 status; raw312 success = Int32 count + count x (DWORD key + DWORD value). Header/trailing reward DWORD semantics remain unknown.
+- Server has no Reward Step raw1651 dispatch/handler, no dedicated success/failure ACK serializers, and raw1651 collides with an existing logical ACK enum. Raw615 -> logical1747 currently receives a zero-count raw312 ACK from PackedAckMap; no cursor persistence is returned.
+- Type154 source is resolved: raw1989 Individual Game Record Notify second DWORD (distance) /100. MissionHolder kind15 UpdateByCondition now overrides client-supplied Type154 achievedPoint using usp_IndividualRecordGetGame.fdDistance. Claim handler must re-read distance because pre-patch forged values may remain and legacy ConditionDBCheck omits Type154.
+- Type44 (51 missions) = stage play-count; Type65 (9 missions) = Normal boss-clear-count. Client events are traced, but Type44 value-to-Server MapNum join and Type65 server-verifiable clear/difficulty predicate remain unresolved. GameEndType is client-supplied and cannot alone authorize Type65.
+- Type152/153/155 authoritative Server sources remain incomplete.
+- Class100 item grant primitive exists; class2904 Helper Shop query path is proven (raw1127 rewardGroup2904) but player-facing class2904 write path remains unproven. No atomic combined grant/claim transaction exists yet.
+- StepInfo resource has 320 rows / 103 Helper missions, but MissionHolder has no StepInfo loader. Design a controlled Server resource-loading approach rather than hardcoding thresholds.
+- Immediate next work: resolve Type44 map/event value, Type65 trusted clear criteria, Type152/153/155 sources, then design server-owned StepIndex persistence and a replay-safe class100/class2904 transaction. Implement the Reward Step request/ACK only after those contracts are established.
+- Verification to date: static Client EXE disassembly and Server source review. No Release build, runtime, DB execution, packet capture, or live Client verification.
 
 ### 2026-12-15 — Reward Step sender/callback argument revalidation
 
