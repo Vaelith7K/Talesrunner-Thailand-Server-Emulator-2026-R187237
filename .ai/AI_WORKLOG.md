@@ -868,3 +868,13 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Server has an Emblem Acquire handler (logical995/raw1366) that calls usp_emblem_AcquireEmblem; no dynamic Emblem User Info or Event List handler is present in the inspected dispatch route. This is a concrete Server-side data-path gap for Client condition types 152/155, not proof of the precise Helper mission semantics.
 - No source, opcode approval, SQL, or config changed; no build/runtime/live Client test.
 - Next: trace callback slots +0x860/+0x858 into CTREmblemManager mutation methods; establish whether any Server account load or notification path populates equivalent Emblem state; keep Reward Step implementation blocked until progress and atomic grant boundaries are proven.
+
+
+## 2026-12-15 — Emblem ACK callback dispatch and CTREmblemManager tree separation
+
+- CTRNetEventHandler vtable slot +0x858 resolves to 0x1415ECBF0; slot +0x860 resolves to 0x140029BC0 (`ret 0x0`).
+- Raw1056 Event List ACK callback 0x1415ECBF0 obtains CTREmblemManager via 0x141043A30 and forwards its parsed 24-byte record vector to 0x141049100. That method inserts records into manager object tree +0x30, keyed by the first DWORD; remaining fields are copied but not semantically named.
+- Raw939 User Info List ACK parser reads count + 16-byte records but calls the default no-op slot +0x860. Its fixed one-row Server response is therefore parsed but not forwarded to CTREmblemManager through this callback.
+- Types152/155 query the manager tree at object +0x10 (0x141047460 / 0x14104B110), whereas raw1056 callback updates +0x30. Do not claim direct data dependency between these stores without cross-map evidence.
+- Exact Helper condition semantics and state mutation path into +0x10 remain unresolved. Server Event List reply remains empty; User Info reply remains fixed and callback no-op.
+- Detailed report updated: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md. No Server source, mapping, SQL, config, build, runtime, or live Client test.
