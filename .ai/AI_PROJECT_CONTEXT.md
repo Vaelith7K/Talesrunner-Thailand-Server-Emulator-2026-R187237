@@ -924,3 +924,11 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - `GameRoom_UpdateIndividualGameRecord` passes `User.RaceDistance` to `usp_IndividualRecordUpdateGame` as distance and sends the returned cumulative distance as raw1989 DWORD #2. The procedure body is unavailable and its C# parameters contain no MapNum/MapMaxDistance.
 - Server MapInfo has no MapMaxDistance field. GameRoomEvent uses the client-fed RaceDistance for ranking/finish/drop and passes it to `usp_gameresultPlayer` as raceRate.
 - Therefore MissionHolder's Type154 guard blocks direct forged achievedPoint, but not forged RaceDistance at game end. Treat fdDistance as Server-persisted, not independently measured. Reward Step must re-read it, but anti-cheat still requires a proven Server-side distance validation/source. No safe clamp inferred.
+
+
+## Type154 step thresholds for Reward Step validation
+
+- Mission 23693 (Kind15), `วิ่งสบายๆ Lv.%d`, description `ระยะวิ่งบรรลุ %dkm`.
+- Condition group13284 / condition62129 / Type154 / operator2 / GoalPoint2,100,000,000 / accumulative=true.
+- Ten Client MissionStepInfo thresholds: 100,200,500,1,000,2,000,3,500,5,000,7,000,10,000,15,000. Compare against Client-scaled Individual Game Record distance /100, not the 2.1b condition sentinel.
+- Server MissionHolder has no StepInfo loader; claim-time step validation still needs a verified threshold source.
