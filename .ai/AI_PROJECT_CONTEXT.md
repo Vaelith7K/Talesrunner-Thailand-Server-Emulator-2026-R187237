@@ -1120,3 +1120,12 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Type155 remains blocked: current Server only has the AcquireEmblem stored-procedure call and a fixed ACK; no authoritative per-user acquired-title count/list source or procedure definition was established.
 - Evidence and disassembly details: `reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md`.
 - No production code, opcode, SQL, migration, config, DB, build, runtime, or Live Client changes/tests. Next: reconcile Type153 attribute/bonus source and selector-9 extra field; continue Type155 ownership-source trace; keep Reward Step claim blocked pending authoritative progress and atomic dual-reward persistence.
+
+
+## Helper Types152/153 and Type155 — Emblem/item gate refinement — 2026-12-15
+
+- Re-disassembly corrected the paired stat-threshold interpretation: Type152 first validates its GoalPoint through the Client CTREmblemManager EmblemInfo tree and a linked secondary item/state predicate (`0x140CB7B10`); only a passing key is returned to Type153.
+- Type153 then uses that same GoalPoint as the stat selector and applies its previously documented selector-specific scaling. A Server validator must reproduce both the Emblem/item eligibility gate and the stat calculation, not just read Account.getAttr.
+- Type155 enumerates EmblemInfo records, follows the same linked item/state predicate, and returns the count of qualifying records. This aligns with the resource description “acquire titles,” but exact predicate semantics and authoritative Server ownership/count source remain unproven.
+- Current Server's `usp_emblem_AcquireEmblem` call remains opaque and no per-user title/emblem list/count loader is established. Do not infer ownership from EmblemInfo metadata or the fixed AcquireEmblem ACK.
+- Detailed addresses and evidence are appended to `reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md`. No production code/opcode/SQL/config changes; no DB/build/runtime/live Client tests.
