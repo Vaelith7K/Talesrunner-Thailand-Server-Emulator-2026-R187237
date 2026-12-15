@@ -965,3 +965,11 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Therefore raw1651 currently falls through as an unmapped logical1651 collision, not a Reward Step request. A distinct logical target and collision/evidence review are required before adding mapping or dispatch.
 - This is separate from raw615 -> logical1747 Helper user-list request, which currently receives a zero-count raw312 ACK through PackedAckMap.
 - Report updated: reports/R188607/R188607_RewardStep_And_Helper_Raw_ACK_Parser_Contracts.md. No mapping, enum, source, SQL, or config change; no build/runtime/live Client test.
+
+
+## 2026-12-15 — Reward Step ACK TX mappings absent
+
+- R188607OpcodeTable has no candidate entries for Client raw836 Reward Step success ACK or raw1851 failure ACK. Opcodes.cs has no dedicated logical enum for either; ApprovedTxEntries is empty.
+- Client parser contracts are proven, but Server TX mapping, serializer, and handler are absent. ClientConnection.SendAsync uses Profile.Tx.Resolve; unrecognized logical values remain unchanged, so a serializer with guessed opcode is insufficient.
+- Do not pick logical targets or activate mappings without collision/evidence review.
+- Report updated: reports/R188607/R188607_RewardStep_And_Helper_Raw_ACK_Parser_Contracts.md.
