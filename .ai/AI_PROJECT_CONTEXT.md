@@ -901,3 +901,12 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Server must persist point balance before Client refresh. The only explicit UserPoint write source found is GM-only `usp_GM_giveUserPoint(nickname,rewardGroup,point)`; SQL body absent and no SQL files in repo. Do not use it for player Reward Step without proof.
 - Existing `usp_requestUserPoint` is read-only. Reward Step raw1651 still lacks Server dispatch/claim transaction. No production implementation yet.
 - Details in `R188607_HelperPoint_2904_UserPoint_Path.md` and `R188607_UserPoint_2904_PlayerReward_Procedure_Candidate_Audit.md`.
+
+
+## Reward Step claim boundary — legacy path is not reusable
+
+- Existing Server legacy `Mission.Handle_MissionGiveReward` accepts only missionKind + missionNum, hardcodes challengeState=5, and calls `usp_mission_GiveRewardEx` (no StepIndex parameter).
+- Legacy ACK framing (mission list count + kind/mission pairs + reward count + 20-byte rows) differs from new Client Reward Step ACK framing (8-byte header + count + 20-byte rows). Same row width is not semantic equivalence.
+- Server MissionInfo model stores mission-level challengeState and condition progress only; no per-step claimed state or StepInfo loader.
+- Do not route raw1651 to legacy handler or reuse `usp_mission_GiveRewardEx` for per-step claim. SQL body is absent; class2904 point balance must be persisted before Client raw1127 refresh. Only explicit point writer found is GM-only `usp_GM_giveUserPoint`, not approved for player claims.
+- Reward Step remains unimplemented/unmapped; exact Client parser contracts are documented in `R188607_RewardStep_And_Helper_Raw_ACK_Parser_Contracts.md`.
