@@ -956,3 +956,16 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Detailed analysis: `reports/R188607/R188607_Legacy_Mission_Reward_And_UserPoint_Procedure_Reference_Analysis.md`.
 - No production C#, opcode mapping/approval, SQL, or runtime config changed. No database execution, build, runtime, or live Client test.
 - Next: continue proving the delegated reward helper contract and authoritative Helper eligibility; then design a Server-owned per-MissionID step ledger and atomic class100+class2904 claim boundary. Keep raw1651/836/1851 unmapped until collision-free enums, serializers, and grant semantics are proven.
+
+
+## 2026-12-15 — Follow-up Server reward callsite audit
+
+- Recovered branch HEAD at `dbc66cfac1532ff60b0541df89e846c3e71e2e4d` before this follow-up; branch remains `work/r187237-room-inner-opcode-compat`.
+- Re-inspected current `Mission.cs`: the legacy wrapper reads two result sets from `usp_mission_GiveRewardEx`, maps rewardType/rewardID/amount to `ExchangeItemInfo`, discards playTime, and swallows exceptions into empty output lists. Legacy handler emits no ACK when MissionList or reward rows are empty.
+- Found separate item grant callsite `LobbyHandle.ClaimCollectionMonthReward` invoking `usp_giveItemByDescNum(usernum,itemDescNum,pcheck,pGiveCount,ret)`. This is a different monthly Item Collection reward path; SQL body absent. It does not prove this procedure is the implementation behind `usp_giveRewardByRewardType` or supports Helper class100.
+- Monthly reward C# wraps the item procedure and reward-marker UPDATE in a transaction, but eligibility (alreadyPaid/points/month) is read before transaction; marker UPDATE lacks `AND fdIsRewardItem=0` and affected-row validation. Therefore it is not a demonstrated concurrency-safe idempotency pattern and must not be copied as-is.
+- `Mission.cs` also has a separate `usp_quest_Reward` wrapper returning ExchangeItemInfo rows; its SQL body and relevance to Helper Step remain unknown.
+- `LobbyHandle.requestUserPoint` calls `usp_requestUserPoint(userNum,rewardGroup)` and reads pointAccumulated/pointCurrent only; it is a read path. `usp_GM_giveUserPoint` still has only the GM dialog callsite.
+- Updated `reports/R188607/R188607_Legacy_Mission_Reward_And_UserPoint_Procedure_Reference_Analysis.md` with callsite comparison and revised evidence table.
+- No production C#, opcode mapping, SQL, or config changed. Static Server source validation only; no DB execution, build, runtime, or live Client verification.
+- Next: trace reward-type-specific persistence callsites and keep all opaque SQL contracts separate. Require deployed SQL definitions/schema export before treating any procedure as class100/class2904 grant implementation; design claim concurrency using a true atomic compare-and-set/unique claim key inside one transaction.
