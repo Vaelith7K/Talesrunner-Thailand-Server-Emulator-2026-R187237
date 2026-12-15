@@ -1427,3 +1427,16 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - CardPack caller invokes `usp_cardPack_CardOpen`; wrapper consumes reward descriptors from fdType=2 rows, updates in-memory TR from remainGameMoney, and ACKs only on wrapper success. Procedure body unavailable.
 - These legacy patterns do not establish R188607 Helper Step packet layouts or grant semantics.
 - Added Section 10 to report and updated Project Context. No production source changes or runtime/build tests.
+
+
+## 2026-12-15 — Attendance and additional reward-path audit
+
+- Recovered current branch Context/Worklog/Reward report and verified `work/r187237-room-inner-opcode-compat` remains identical to HEAD `f93ea070b10328f6870272629c65514f38cbbded` before edits.
+- Inspected `AgentServer/AgentServer.Packet/AttendanceHandle.cs`, `FarmHandle.cs`, `ShopHandle.cs`, and `FishingHandle.cs`.
+- New Attendance claim path explicitly accepts only reward type 100. It reads `essenrewardgroupdetail`, inserts a unique `usernewattendanceclaim` key (user/date/rewardType), and calls `usp_giveItemByDescNum` for each item in the same transaction. Duplicate-key rejection prevents a second claim for that Attendance key. This is a source-visible atomic/idempotency pattern for Attendance only; it does not prove Helper Step's claim model or class2904 support.
+- Farm Exchange calls `usp_exchangeItemGiveReward`; C# maps rewardType/rewardID/amount and updates in-memory TR for class200 and EXP for class500. The procedure body is absent, so class100/class2904 DB behavior remains unknown.
+- Selective Package calls `usp_openSelectivePackage` and returns reward rows plus total EXP/TR; its procedure body and class100/class2904 persistence remain unknown.
+- Shop buy/gift, Shu/Farm purchase, and Fishing calls are domain-specific flows and are not established as generic Helper reward APIs.
+- Updated report Section 11 and appended Project Context. No production C#, opcode, SQL, or config changes.
+- Verification: GitHub source fetch/static inspection only. No DB execution, Release build, runtime test, or Live Client verification.
+- Next: continue the player-facing class2904 writer and authoritative Helper Step claim/eligibility investigation. Do not activate raw1651/raw836/raw1851 or infer class2904 support from opaque procedures.
