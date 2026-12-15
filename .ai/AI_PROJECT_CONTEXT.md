@@ -830,3 +830,11 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - This narrows Type65 to Client BossCtrl/state-evaluation paths. Do not equate Client BossCtrl with Server CorunBossHP/ObjectBoss: no bridge is proven, and Server Corun HP is set/decreased from Client-provided values.
 - Detailed evidence is in `reports/R188607/R188607_Helper_Type44_Type65_StageEvent_And_Server_Result_Audit.md`.
 - Immediate next work: resolve BossCtrl object fields/method semantics and trace producer-A callers; then join the Type65 map-list codes to actual numeric Client Map IDs and deployed Server MapInfo/RoomKind/difficulty before implementing progress.
+
+
+## Type44 evidence correction — 2026-12-15
+
+- `0x141655E80` is a generic Client event adapter, not a dedicated Type44 producer. It copies R8D into R12D as the event type, writes a derived value as payload, and dispatches through `0x1417224E0`; `0x140175D00` is called by multiple event paths.
+- Static caller scan observed immediate event types 1–8. One dynamic caller at `0x140F55B13` supplies `[rbp+0x80]`, whose runtime value is unproven. Another dynamic wrapper route has only callers passing 3/4.
+- No Type44-specific caller passing 44 is currently proven. The previous claim linking the optional payload to Type44/Server PlayingMapNum is withdrawn pending caller identification. See the Type44/65 report correction.
+- Immediate next: resolve the dynamic field at `0x140F55B13` and prove an actual Type44 caller before continuing payload/map mapping.
