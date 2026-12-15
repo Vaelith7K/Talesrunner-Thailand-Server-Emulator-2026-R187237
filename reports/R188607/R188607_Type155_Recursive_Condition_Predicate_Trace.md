@@ -114,3 +114,18 @@ The prior boolean interpretation of `fdHiddenRank` and the later ItemEX-row-1 in
 - The predicate's account-state dependencies and equivalence to durable user-owned title count remain unresolved. Do not implement Type155 as an owned-title count yet.
 
 Next: trace the ItemEX row 7538 value/object construction and its relationship to ItemDesc 10877/10727; identify the +0xB0 condition-object constructor and then trace the predicate's keyed account-state reads. Keep the raw1778 acquisition-user-list path separate until a direct dependency is proven.
+
+
+## 8. Predicate account-state lookup path — 2026-12-15
+
+Further disassembly narrows the recursive predicate from a generic boolean evaluator to an item-condition/account-state evaluator. This still does not prove that the condition means “owns the Emblem/title”; it proves that keyed state records are consulted.
+
+- Type155 enumerator `0x14104B110` calls predicate `0x140CB7B10` for each EmblemInfo candidate after resolving its `fdHiddenRank` key through the secondary ItemEX tree.
+- In predicate `0x140CB7B10`, the nested-condition loop reads each child record's condition type as `WORD [child+0]` and condition key as `DWORD [child+0x1C]`. It calls `0x141288B00` with those values and a state context obtained from `0x1412887B0` (other branches use `0x14128B280` / `0x14128B630`).
+- Wrapper `0x1412889F0` independently confirms the lookup route: it searches `CClientItemList +0x20` by the supplied ItemEX key, reads the value at tree-node `+0x28`, and when its `+0x20` type is 3, unwraps the non-null `+0xB0` object. It then forwards the unwrapped object's `WORD [0]` and `DWORD [+0x1C]` into `0x141288B00`.
+- Helper `0x141288B00` maps the condition-type word to a 0x30-byte slot in the state context, looks up the ItemEX key in `CClientItemList +0x20`, and, when the slot's `+0x28` map is present, calls `0x141287860` to find a keyed record. A returned record passes the direct-count branch only when `DWORD [record+0x1A] > 0` (subject to the descriptor condition fields at `+0x4C` / `+0x2`).
+- If that per-type record path is unavailable, `0x141288B00` checks the context flag at `+0xE70`; when the fallback is enabled it searches two separate keyed trees at `+0xE78` and `+0xE88` for the same ItemEX key. The helpers `0x141288A80` and `0x141288AC0` perform these two membership checks.
+- This is strong evidence that the recursive predicate evaluates ItemEX-keyed item/account state (including a positive count path and two membership paths), not only static EmblemInfo metadata. The exact meaning of the condition-type enum, the two fallback trees, the `+0x1A` count field, and the type-3 `+0xB0` object remain unlabelled. Do not equate these checks with durable title ownership without mapping the resource semantics.
+- For EmblemInfo row 1, the ItemEX key is 7538, whose ItemEX row references VirtualItemDesc10877 and SupplyItemDesc10727. The predicate's actual child condition records may contain additional keys/types; the current evidence does not prove that the `fdHiddenRank` value itself is the final inventory item key passed to `0x141288B00`.
+
+Next: map the condition-type word and the `+0x1C` key fields to the `EssenCollectiveRequiredCondition` / `ScriptCollectiveAttrConditionDesc` resource data if those resource files can be obtained, then trace where the type-3 `+0xB0` object is attached to ItemEX values. Keep ownership/title semantics as unresolved until that crosswalk is proven.
