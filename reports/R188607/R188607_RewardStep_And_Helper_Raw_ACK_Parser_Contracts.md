@@ -96,3 +96,13 @@ This case reads no packet-body fields before invoking the failure callback with 
 2. Trace authoritative Helper condition event producers and server-owned state transitions. The existing generic kind-15 progress path still accepts client-supplied achieved-point values and is not sufficient authorization for rewards.
 3. Identify verified item-100 and point-2904 grant/persistence paths and an atomic, replay-safe step-claim boundary without inferring Client SQL procedures.
 4. Only after those requirements are met, implement request handling, success/failure serializers, mapping, and tests as one coherent change set.
+
+
+## 2026-12-15 follow-up — Reward Step raw1651 is unmapped and collides with a logical ACK enum
+
+- Client raw1651 is confirmed by the Client sender as `eServer_MISSION_GIVE_REWARD_STEP_REQ` with a 12-byte body after opcode. However, `R188607OpcodeTable.cs` contains no entry whose raw wire value is 1651 and `R188607OpcodeTable.ApprovedRxEntries` is empty.
+- `OpcodeRxResolver.Resolve` returns an unmapped wire value unchanged. Therefore, under the normal R188607 manifest resolver, raw1651 remains logical value 1651.
+- Server `Opcodes.cs` assigns logical 1651 to `eServer_DOLIMPAN_RECEIVE_REWARD__ACK`; the R188607 table maps raw505 to that logical ACK. `ClientConnection` has a handler for `eServer_DOLIMPAN_RECEIVE_REWARD_REQ`, but no case for the ACK enum as an incoming request and no Helper Reward Step dispatch case. `PackedAckMap` has no mapping for logical 1651, and `LobbyUnhandledHandle` has no matching case.
+- Thus the Reward Step request is not currently routed to a dedicated handler. With no approved RX mapping, it falls through as the colliding logical ACK value and reaches the generic unknown-opcode path. Do not add a raw1651 mapping until a distinct logical enum target, collision analysis, packet body validation, and explicit activation approval are established.
+- This is separate from the Helper user-list request: raw615 -> logical1747 is represented in the candidate table and currently answered by the zero-count raw312 ACK stub.
+- No mapping, enum, dispatch, source, SQL, or config changed. No build/runtime/live Client test.
