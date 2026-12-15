@@ -164,3 +164,18 @@ No production source, opcode mapping/approval, SQL, or configuration changed. Ev
 2. Trace the full producer-A caller contexts to distinguish boss/object defeat from generic score/delta updates.
 3. Join Type65 mission's basic map codes to actual numeric Client map IDs and deployed Server MapInfo/RoomKind data; keep the difficulty condition separate from map identity.
 4. Only implement a Server progress update when an independently verifiable Server room/boss transition matching these Client predicates is identified.
+
+
+## 2026-12-15 correction — `0x141655E80` is a generic event adapter, not a dedicated Type44 producer
+
+A direct re-disassembly of the SHA-verified EXE established that the earlier wording in Section 2 was too strong:
+
+- Function `0x141655E80` copies its third argument (`R8D`) into `R12D` at entry. In its event-emission path it writes `R12D` as the event type DWORD and a separately derived value as the second DWORD, then dispatches through `0x1417224E0`.
+- It calls `0x140175D00` at several points to derive optional/payload values, but this helper is used by the generic adapter for more than one event type. The presence of this call does not, by itself, identify Type44.
+- A full static callsite scan found callers passing immediate event values 1, 2, 3, 4, 5, 6, 7, and 8. One dynamic caller at `0x140F55B13` passes `[rbp+0x80]` as the event type; that field's runtime value and semantic source have not yet been established. Another dynamic route through `0x141184130` was traced to callers passing 3 and 4.
+- Therefore the earlier statement that `0x141655E80` is a verified Type44 producer is withdrawn. It is a generic event bridge capable of dispatching a supplied event type; no callsite supplying 44 has yet been proven in this pass.
+- The optional payload value returned by `0x140175D00` remains a candidate payload source only when a Type44-specific caller is identified. Do not equate it with Server `PlayingMapNum` yet.
+
+**Updated Type44 status:** Resource meaning remains 51 stage-play-count missions, but the exact Type44 emission callsite/value and its relation to map identity are still unverified. The next precise task is to resolve the dynamic field at caller `0x140F55B13` and exhaustively identify any caller supplying event type 44; then trace the corresponding optional payload source.
+
+No production code or protocol mapping changed. Evidence: static disassembly of the SHA-verified Client EXE only.
