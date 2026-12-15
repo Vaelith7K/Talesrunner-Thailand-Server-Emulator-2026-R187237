@@ -1403,3 +1403,20 @@ A precise instruction-boundary recheck corrects the immediately preceding vftabl
 - The broader conclusion remains: these vftable slots are typed post-parse callback wrappers, not raw packet parsers. Exact raw opcode/parser registration remains open.
 
 No production code, protocol mapping, SQL, migration, config, DB, build, runtime, or Live Client test changed/performed.
+
+
+## 2026-12-16 — Callback-group structural recheck and Season Pass post-parse behavior
+
+- Re-read the exact R188607 PE bytes and disassembled the callback implementations. The secondary contiguous function-pointer sequence begins at file offset 0x1F54500 / VA 0x141F55100 and contains at least 64 qword entries through file offset 0x1F54700, including several non-callback/destructor-like entries and the named OnRecv methods. This is a data sequence, not proven to be a C++ vftable or raw opcode dispatch table.
+- A raw-byte search found only the three expected data references to Season Pass callback targets 0x14163E470, 0x14163E680, and 0x14163E900 at offsets 0x1F546B0, 0x1F546B8, and 0x1F546C0 respectively. No absolute qword reference to the sequence start (0x141F55100) or the interior address 0x141F55200 was found. A full llvm-objdump disassembly grep likewise did not expose a direct code reference to those addresses. This does not exclude indirect access, relocation-based construction, or references computed through another base; owner/consumer remains unresolved.
+- Re-disassembly of 0x14163E470 confirms it accepts a vector-like range in RDX and derives element count by dividing byte length by 24 (0x18), then updates UI/model-side state and invokes downstream virtual methods. It is the named OnRecvNewSeasonPassUserInfoAck application callback, not evidence that the raw opcode 1330 parser emits 24-byte wire records.
+- Re-disassembly of 0x14163E680 confirms it accepts two vector-like ranges, compares record keys, iterates one range with 48-byte (0x30) stride, reconciles model entries, then invokes downstream UI/model methods. It is the named OnRecvNewSeasonPassRewardAck application callback, not evidence that raw opcode 1743 wire records are 48 bytes.
+- The RTTI-backed CTRNetEventHandler vftable is separately verified at VA 0x141F51F08. Slot VA 0x141F51F20 points to wrapper 0x1415F2860, which loads the exact GuildMakeGuildFailed diagnostic string and forwards to 0x14180B7E0. Slot VA 0x141F51F10 points to 0x1415F2800 and does not load that string. Keep this corrected association.
+- Current boundary: typed application callbacks are better characterized, but the receive-side chain from network opcode -> raw ACK parser -> callback registration/invocation is still not demonstrated for Season Pass 1330/1743. Collection Helper 615/312 remains unresolved. Do not implement packet layouts from these vector strides.
+- No production Server code, opcode mapping, SQL/schema/migration, runtime config, or DB changed. No Release build, runtime test, or Live Client test.
+
+### Next investigation
+
+1. Find the owner/consumer of the 0x141F55100 pointer sequence through constructors, relocation metadata, and indirect registration paths without assigning it a class prematurely.
+2. Trace packet dispatch and parser registration for raw 1330 and 1743 independently of the application callbacks.
+3. Continue raw615 request and raw312 ACK investigation as a separate protocol family.
