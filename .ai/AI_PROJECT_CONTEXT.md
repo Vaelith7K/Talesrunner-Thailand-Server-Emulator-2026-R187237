@@ -1214,9 +1214,11 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Detailed evidence: `reports/R188607/R188607_Type155_Recursive_Condition_Predicate_Trace.md`. No production C#, opcode, SQL, migration, configuration, DB, Build, Runtime, or Live Client changes/tests.
 
 
-## Type155 ItemEX key resolution follow-up — 2026-12-15
+## Type155 hidden-rank key correction — 2026-12-15
 
-- Follow-up identified that ItemEX loader `0x140CC3430` uses the shared `CClientItemList +0x20` keyed tree and emits resource label `ItemEX - %s`.
-- Research resource `tblavataritemdescex.txt` blob `fc51cef7123a7fdd398a7faf2b7c05a3e6ae8b92` first row: `fdNum=1, fdVirtualItemDescNum=248, fdSupplyItemDescNum=239, fdHasExpireTime=true, fdExpireMinute=1440, fdCount=0`. Base ItemDesc resource begins at ItemNum2. This is consistent with Type155's `fdHiddenRank=1` key resolving ItemEX row1.
-- The referenced virtual/supply item descriptors and +0xB0 condition-object semantics remain to be traced. This is not proof of an owned-title counter; retain unresolved account-state semantics.
+- The prior ItemEX follow-up incorrectly treated `fdHiddenRank=1` as a Type155 key. That claim is withdrawn. The `tblEmblemInfo.txt` header contains an empty unnamed column after `fdName`, but data rows omit that empty field; a naïve header-position split shifted labels and made `fdType` appear to be `fdHiddenRank`.
+- Quote-aware parsing of all 1,420 EmblemInfo rows, reconciled with copy routine offsets, confirms `fdHiddenRank` is numeric and no record has `fdHiddenRank=1`. EmblemInfo row1 has `fdHiddenRank=7538` and `fdItemNum=7526`.
+- Research `tblavataritemdesc.txt` blob `cf0cca0a8ff569c4d12c6db1e54141f198caa9d3` contains ItemDesc row7538 (`fdType=1`, `fdItemCategory=5006`, name “เทลน์รันเนอร์เกมเมอร์” / “Tales Runner Gamer”) and row7526 with the same display name but category550001. This supports ItemDesc7538 as the resource-key candidate; exact `_loadItemDesc` runtime insertion/value layout remains to be traced.
+- ItemEX loader `0x140CC3430` does use the shared `CClientItemList +0x20` tree. Its resource `tblavataritemdescex.txt` blob `fc51cef7123a7fdd398a7faf2b7c05a3e6ae8b92` row1 is `fdNum=1, fdVirtualItemDescNum=248, fdSupplyItemDescNum=239, fdHasExpireTime=true, fdExpireMinute=1440, fdCount=0`. This is a separate loader fact and does not explain Type155's key7538.
+- The Type155 lookup and recursive predicate remain a filtered EmblemInfo metadata-condition count. The secondary tree is not proven to be user-owned state; the predicate's account-state dependencies and equivalence to a durable owned-title count remain unresolved.
 - Detailed trace: `reports/R188607/R188607_Type155_Recursive_Condition_Predicate_Trace.md`.
