@@ -1308,3 +1308,14 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Server has explicit point-write-shaped GM tool `usp_GM_giveUserPoint(nickname,rewardGroup,point)`, but it is GM-only, procedure body absent, and Server repo has no SQL files. Do not reuse as player claim. `usp_requestUserPoint` remains read-only.
 - Updated three reward/point reports. No production source/opcode/SQL/config change; static Client EXE + resource + Server source only.
 - Next: trace the Client Reward Step success ACK's class2904 branch and the Server claim persistence contract; investigate whether any player-facing stored procedure has a verified point grant side effect. Do not infer from opaque procedure names.
+
+
+## 2026-12-15 — Reward Step legacy-path equivalence rejected
+
+- Current Server `Mission.Handle_MissionGiveReward` reads only `missionKind` + `missionNum`, hardcodes `challengeState=5`, calls `usp_mission_GiveRewardEx`, updates mission-level challengeState, and emits legacy `MissionGiveReward_ACK`.
+- `usp_mission_GiveRewardEx` C# parameters: userNum, missionKind, missionNum, pLucky, challengeState, strengthenItemNum=-1. It returns MissionNum list + rewardType/rewardID/amount/playTime rows. It has no StepIndex parameter; its SQL body is unavailable.
+- Legacy ACK framing differs: missionList count + (kind,missionNum) pairs + reward count + 20-byte rows. New Reward Step framing is fixed 8-byte header + count + 20-byte rows; same row stride alone does not establish equivalence.
+- Server `MissionInfo` model has only mission-level challengeState and condition points; no per-step claimed state. No StepInfo/step-claim loader found.
+- Therefore raw1651 must not be routed to legacy handler and `usp_mission_GiveRewardEx` must not be reused as a step claim without SQL body and transaction/idempotency proof.
+- Updated Reward Step request/parser reports and context. No production source/opcode/SQL/config change; static source inspection only.
+- Next: obtain verified definition/behavior of the existing Server reward and UserPoint write procedures, or design an explicit new atomic per-step claim schema; then implement RX/TX mapping and serializers together with replay tests. Keep opcode approvals empty until that contract is settled.
