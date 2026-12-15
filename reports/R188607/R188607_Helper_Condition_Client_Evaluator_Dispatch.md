@@ -360,3 +360,59 @@ Legacy Server comparison remains: its `EMBLEM_USER_INFO_LIST_REQ` handler sends 
 - No direct call or explicit pointer from Type155's enumerator to that +0x4728 collection was found in this static pass. The recursive predicate may consult shared state indirectly, but that remains unproven.
 
 Therefore Type155 remains “filtered EmblemInfo list count under hidden-rank condition,” with a separate candidate user-acquisition list. Do not equate the two counts. Next decisive evidence: exact recursive predicate state dependencies and the acquisition-list wire/DB contract.
+
+
+## 2026-12-15 Type153 effective-attribute source reconciliation
+
+Client binary: `trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+
+### Client evaluator and attribute view
+
+- Reconfirmed Type153 dispatch target `0x141731FED`. It finds the paired Type152 child, reads the child record's DWORD at +0x10 as the attribute selector, calls the Client account attribute lookup at `0x140711F30`, and returns the computed integer progress.
+- `0x140711F30` constructs an effective attribute view through `0x14073EF00`, searches a selector-keyed tree (WORD key at node +0x1C; float value at +0x20), and returns 0 when the selector is absent.
+- The view builder passes account-owned sources at +0x5500, +0x5548, +0x9940, +0x9958 and state bytes +0x9970/+0x9971 into `0x14195AEB0`. Its downstream path iterates the current avatar/item source records and builds the attribute view. Exact native member names are not established, so offsets are recorded as evidence rather than assigned speculative names.
+- The scale predicate at `0x141943EA0` confirms the exact whitelist: `{1,2,9,87,121,185,231,256,287,322}`. For those selectors the Client performs float `(attr + 0.003f) * 100.0f`, then `cvttss2si` (truncate toward zero). All other selectors are directly truncated toward zero.
+- Selector 9 adds the DWORD returned by `0x1409FDAE0` (account context +0x66F8) after the scaled value has already been truncated. It converts both integers to float, adds them, then truncates again. This is a separate term from the base selector-9 attribute.
+
+### Server source reconciliation
+
+- `Account.getAttr(short, out float)` reads `charAbilityAttr.m_characterAttr.m_attr.m_mapAttr`.
+- `CharAbilityAttr.makeAttrFrom` assembles real-avatar attributes, optional costume-avatar attributes, set-item abilities and active function-item properties through `CPropertyBuildManager`; `CPropertyBuildManager.addProperty` sums values by attribute key. It then applies `ShopItemTable.getAttrLimit`.
+- `Account.encodeUserCharAttr` calls `StatSystemSp.LoadActiveBonuses(this)`, resolves the current character's item descriptor, and passes the bonus map to `CUserItemAttrManager.encodeUserCharAttr`. That serializer starts from the static character attribute record, overlays the existing per-character override, adds each active bonus, and emits the merged character-attribute records.
+- `StatSystemSp.SendMyInfo` sends `StatSystemMyInfoAck` and then `eServer_GET_USER_CHARACTER_ATTR_ACK`; the ACK calls `User.encodeUserCharAttr(ns)`. Therefore active-page StatSystem bonuses are in the character-attribute data delivered to the Client, rather than being only a Server-local value.
+- The Client attribute-view builder consumes the account's current character/item attribute structures. Combined with the Server serialization path above, this is strong evidence that Type153 sees active StatSystem bonuses for the missions that do not explicitly exclude them. The exact Client receive-handler-to-native-member cross-reference remains a lower-level verification item, not a reason to omit the already-proven serialized bonus data.
+- Resource-backed exceptions for Missions 23781–23784 remain mandatory: those four conditions exclude StatSystem bonuses. Their selectors are 121, 87, 185 and 322 respectively.
+- Since the Server's attribute pipeline is additive by key and clamps after aggregation, the Server evaluator can start from the current effective base attribute, add the selected active-page bonus (except for the four exclusions), then apply the same attribute limit. This equivalence relies on the current additive `CPropertyBuildManager` path; do not silently generalize it if that pipeline changes.
+
+### Selector-to-mission map
+
+| Mission | Type152 selector | Client transform | StatSystem bonus |
+|---|---:|---|---|
+| 23773 | 231 | +0.003, ×100, truncate | Include |
+| 23774 | 2 | +0.003, ×100, truncate | Include |
+| 23775 | 1 | +0.003, ×100, truncate | Include |
+| 23776 | 287 | +0.003, ×100, truncate | Include |
+| 23777 | 17 | Direct truncate | Include |
+| 23778 | 256 | +0.003, ×100, truncate | Include |
+| 23779 | 9 | +0.003, ×100, truncate, then +extra DWORD | Include |
+| 23780 | 120 | Direct truncate | Include |
+| 23781 | 121 | +0.003, ×100, truncate | Exclude |
+| 23782 | 87 | +0.003, ×100, truncate | Exclude |
+| 23783 | 185 | +0.003, ×100, truncate | Exclude |
+| 23784 | 322 | +0.003, ×100, truncate | Exclude |
+| 23785 | 214 | Direct truncate | Include |
+
+### Selector-9 extra DWORD
+
+- Account-context initialization at `0x1406C61A0` writes zero to +0x66F8.
+- Static disassembly references to +0x66F8 show that initialization store and multiple reads in stat-calculation paths; no other direct store/setter was found in this pass. This strongly suggests the extra term is zero in the inspected Client build unless an indirect whole-object copy or untraced write path populates it.
+- Server `Account.Luck` is separately computed as `getAttr(9) * 100m`; it is not evidence that the Client's +0x66F8 extra field equals that property. Do not double-count `Account.Luck` as the extra term.
+- Keep the extra term explicit in the evaluator contract, defaulting to zero only while the Client field remains unpopulated by verified evidence.
+
+### Current Server gap and implementation guardrails
+
+- Current `MissionHolder` kind-15 update path recomputes Type154 only; Type153 remains Client-fed today.
+- `StatSystemSp.LoadActiveBonuses` currently catches SQL errors and returns an empty dictionary. A Type153 authoritative evaluator must not mistake a failed bonus query for a legitimate zero-bonus page. Add a success/failure-aware load path (or equivalent) and fail closed by retaining existing progress when the active bonus source cannot be read.
+- Before production edits, audit the actual dispatcher/Profile routing and place the evaluator in the R188607-specific runtime path; do not introduce a shared cross-profile Handler.
+- Required tests: all 13 selector mappings; whitelist vs direct truncation; positive/negative float truncation; missing selector => 0; selector-9 extra term; active bonus included/excluded by mission; attribute cap after bonus; bonus SQL failure; accumulative progress never decreases.
+- Verification remains static Client disassembly and GitHub source inspection only. No production C#, SQL, migration, opcode, configuration or database change; no Build, Runtime or Live Client test.
