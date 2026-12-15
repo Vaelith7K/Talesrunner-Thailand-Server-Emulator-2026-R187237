@@ -812,3 +812,13 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Detailed report: `reports/R188607/R188607_RewardStep_And_Helper_Raw_ACK_Parser_Contracts.md`.
 - No Server source, opcode approvals, SQL, or runtime config changed. No build/runtime/packet-capture/live Client test.
 - Next: trace authoritative Helper condition event producers; establish safe atomic item-100 + point-2904 claim persistence; then implement only after those boundaries are proven.
+
+
+## 2026-12-15 — Helper condition Client evaluator dispatch reconnaissance
+
+- Identified Client `CTRGameMissionConditionManager` routines: `getAchievedPoint` at `0x14172DC30`, `_updateCondition` at `0x14172D050`, and a `checkCompleteCondition` reference in routine `0x14172D8D0`. These are Client-side evaluators, not proof of Server event parity.
+- `getAchievedPoint` dispatches condition types 2–157 through a type-indexed jump table. Helper types 44, 65, 152, 153, 154, and 155 have distinct case targets: `0x14172F4C5`, `0x1417321F4`, `0x14172DD56`, `0x141731FED`, `0x141732135`, and `0x1417321CA`, respectively.
+- Type44/type65 cases perform condition-group lookups and iterate condition data; types153–155 call different Client subsystem routines; type152 takes a short path returning a DWORD at offset +0x10 from its current condition-related object. Do not assign business semantics yet.
+- `_updateCondition` receives a condition type, finds matching condition data, calls `getAchievedPoint` on its update path, and updates Client progress structures. Its preliminary type table is a control-flag table, not an event-name mapping.
+- Report: `reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md`.
+- Next: trace the state dependencies for each Helper type and correlate only to authoritative Server event/state equivalents. No Server source, mapping approvals, SQL, or config changed; no build/runtime/live Client verification.
