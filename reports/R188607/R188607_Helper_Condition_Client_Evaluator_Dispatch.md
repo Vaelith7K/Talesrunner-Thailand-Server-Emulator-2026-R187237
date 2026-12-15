@@ -458,3 +458,18 @@ A fresh disassembly of the actual receive-dispatch case for raw1778 corrects the
 - Type155 remains separate: its filtered EmblemInfo count has no proven direct dependency on this acquisition-user-list collection.
 
 Verification: SHA-256 of `trgame_unpacked(1).exe` rechecked as `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; static disassembly only. No production source, SQL, opcode, config, or database changes; no Build, Runtime, or Live Client test.
+
+
+## 2026-12-15 Type155 recursive predicate and Helper resource crosswalk
+
+A dedicated trace is recorded in `R188607_Type155_Recursive_Condition_Predicate_Trace.md`. New evidence:
+
+- Across all 103 Helper missions, Type155 occurs exactly once: MissionID 23769, GroupNum 13360, ConditionNum 62333, OperatorType 2, raw GoalPoint 2100000000, Accumulative=true. Group description is `칭호 %d개 획득` (“Acquire %d titles”). Do not replace the raw condition GoalPoint with a guessed target; StepInfo is a separate resource.
+- The EmblemInfo copy routine `0x1410453C0` copies byte +0x38, DWORD +0x3C, and following DWORD fields. Resource/header cross-check maps +0x38 to `fdType`, +0x3C to `fdHiddenRank`, and +0x40 to `fdItemNum`. Type155 reads +0x3C, not +0x40.
+- Enumerator `0x14104B110` walks `CTREmblemManager +0x10` EmblemInfo records, looks up each record's `fdHiddenRank` value in secondary tree root `0x14298A300`, obtains a linked condition object (type 3 records require non-null +0xB0), calls `0x140CB7B10`, and appends the EmblemInfo pointer only when the predicate returns true. Type155 returns the output vector size.
+- Predicate `0x140CB7B10` is shared (239 direct call-site references in .text), recursive, and generic. Its type-4 branch recursively checks child pointers at +0xD0..+0xD8 and short-circuits on a qualifying child; other branches inspect +0x138 and +0xB0/+0xB8/+0xC0 structures and keyed helper maps. Full semantic field/type mapping is not yet established.
+- The secondary tree is the `CClientItemList +0x20` tree, whose class has item-definition loaders. It is not proven to be a per-user ownership table. Predicate account/runtime dependencies remain unresolved.
+- The title-acquisition objective label is now known, but it is not proof that the Client's filtered metadata count equals an owned-title count. The separate raw1778 acquisition-user-list collection still has no proven linkage to Type155.
+- Current/legacy Server Emblem acquire handlers and routine-name inventory remain insufficient to establish a queryable per-user title count. No SQL definitions or table schema were available.
+
+No production code, opcode, SQL, migration, configuration, or database changes. No DB, Build, Runtime, packet-capture, or Live Client test.
