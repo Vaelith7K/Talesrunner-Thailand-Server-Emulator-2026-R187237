@@ -1191,3 +1191,13 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Confirmed R188607 raw/logical pairs: Update 1169 -> 1983, Complete 1214 -> 356, GiveReward 370 -> 733. These are available through the broad test RX map; the narrow R188607 RX approval list is empty for these entries. Any R188607-specific route must require successful profile RX mapping and exact logical identity, then return without shared-handler fallback.
 - The build workflow is manual and explicitly requires owner authorization for the consolidated run. No build or workflow run was performed.
 - Required decision before implementing Type153 persistence: preserve potentially client-fed legacy progress, rebaseline from server-computed current attributes (may reduce old progress), or create a separate authoritative high-water ledger and gate completion/reward against it. Do not reset or migrate live data without approval.
+
+
+## Helper Type155 / Emblem acquisition-list ACK correction — 2026-12-15
+
+- Rechecked the SHA-verified R188607 Client receive-dispatch case for raw1778 (`EMBLEM_ACQUISITION_USER_LIST_ACK`) at target `0x1406D0670`.
+- Correct wire framing: signed Int16 status, Int32 count, then `count` entries each consisting of a UInt16 string byte length, that many string bytes, and one Int32 value. The parser transforms each entry into a 0x28-byte in-memory record with a string object at +0x00 and the DWORD at +0x20.
+- The callback at vtable slot `+0x890` receives the parsed vector. `0x14183CDC0` iterates the 0x28-byte records and uses the DWORD at +0x20 to format a local lookup key and resolve an Emblem/item object. The string encoding/meaning and DWORD semantic name remain unassigned.
+- This supersedes the earlier report wording that described fixed 24-byte wire records. The 0x28 stride belongs to the Client's in-memory vector element, not the wire record.
+- This acquisition-list path remains distinct from Type155's EmblemInfo/hidden-rank filtered count; no direct Type155 dependency on the collection was established.
+- Client binary SHA-256 verified again: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Static disassembly only; no production code, SQL, opcode, config, DB, Build, Runtime, or Live Client changes/tests.
