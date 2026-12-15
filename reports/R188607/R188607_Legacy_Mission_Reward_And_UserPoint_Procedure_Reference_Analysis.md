@@ -446,3 +446,41 @@ Current branch source: `AgentServer/AgentServer.Database/MySqlCommandHelper.cs`.
 - No inspected C# caller in this pass visibly writes `UserInfoPoint` group 2904. This is a scoped finding limited to the named files, not a repository-wide absence claim.
 - No SQL definitions were available for these new candidates. No DB execution, build, runtime, or Live Client verification was performed.
 - No production C#, opcode, SQL, or configuration changes were made. Raw 1651/836/1851 remain unmapped.
+
+
+## 14. RoomServer reward pipeline and generic UserPoint writer candidates
+
+### 14.1 `usp_updateUserPoint` is the strongest direct point-writer candidate, but its 2904 support is unproven
+
+Current branch source: `RoomServer/RoomServer.Packet/GameModeHandle.cs`.
+
+- `UpdateUserPoint(int UserNum, int rewardGroup, int deltaPoint)` calls `usp_updateUserPoint` with parameters `userNum`, `rewardGroup`, `deltaPoint`, `isTodayMaxPoint=0`, and output parameter `resultpoint`.
+- The method signature is group-parameterized, so it is a more relevant candidate than event-specific point procedures.
+- The only callsite found in this fetched file is MiniGame result handling, which calls `UpdateUserPoint(userNum, 2400, MiniGameStarPoint)`. That proves group 2400 usage only.
+- No SQL definition for `usp_updateUserPoint` is present in the repository's tracked SQL files. The procedure's target table, accepted rewardGroup values, sign/limit behavior, locking, and transaction semantics are unknown.
+- Therefore, do not assume group 2904 is accepted or that this procedure updates `UserInfoPoint`. It is a candidate for further DB-contract verification, not an approved Helper writer.
+
+### 14.2 `usp_gameReward_GiveReward` is a generic game-result grant candidate
+
+Current branch source: `RoomServer/RoomServer.Packet/GameRoomEvent.cs`.
+
+- `GetGameReward` selects reward group/subgroup entries from `GameRewardHolder`, builds parallel comma-delimited lists for group, subgroup, reward type, reward ID, and amount, then calls `usp_gameReward_GiveReward`.
+- `GetBonusStageGameReward` calls the same procedure with a single bonus-stage reward row.
+- Both wrappers consume returned `rewardType/rewardID/rewardAmount` rows into `GameRewardResult`. The Room ACK serializer writes each result as RewardID, RewardType, RewardAmount (12-byte record).
+- `GameRewardHolder` loads group/rate/subgroup configuration through separate stored procedures. The reward grant procedure body itself is not in the repository.
+- This is a generic reward grant path in the game-result domain and could be relevant to understanding class dispatch, but neither its class-2904 support nor its claim/idempotency semantics are proven. Its ACK record must not be reused as evidence for Helper's separate 20-byte raw836 ACK.
+
+### 14.3 Other point-like systems remain distinct
+
+- `CompetitionEventHandle.LoadPointGathering` reads `UserPointGathering(fdUserNum,fdPGNum)`; the inspected method is read-only and is not the `UserInfoPoint` group-2904 reader/writer.
+- `usp_competitionEvent_pointReward` returns generic reward rows and maps known procedure errors for already-received, not-next-level, and insufficient-point conditions. This suggests procedure-level eligibility/duplicate checks, but the SQL body and exact claim key/atomicity are unavailable.
+- `usp_competitionEvent_addPoint` is a separate competition-event point path.
+- `AssaultModeHandle.DungeonRaidAddPoint` calls `usp_DungeonRaidAddPoint`; this is a Dungeon Raid-specific balance, not proven to be UserInfoPoint 2904. The Anubis point handler currently sends literal zero.
+- `ParkHandle.Handle_CapsuleMachineV2Protocol` explicitly treats V2 inner action 10 as ACK-only and does not grant a reward because V2 reward tables are absent. Do not treat that ACK as a completed reward path.
+
+### 14.4 Updated Helper implementation decision
+
+- Two new high-priority DB candidates are now identified: `usp_updateUserPoint` (parameterized rewardGroup; confirmed group 2400 callsite) and `usp_gameReward_GiveReward` (generic game reward dispatch).
+- Neither procedure's SQL body is tracked in the repository. No evidence yet establishes that either supports class 2904, targets the same storage as `usp_requestUserPoint(group=2904)`, or can atomically combine the Helper claim key with class-100 and class-2904 grants.
+- Do not route Helper Step through either procedure, and do not infer class-2904 support from the parameter names or generic reward rows. The next proof must come from the deployed procedure definition/schema or an explicitly approved new atomic Server-owned claim/grant contract.
+- No production source, opcode, SQL, or config changes were made. Static source inspection only; no DB execution, Release build, runtime, or Live Client verification. Raw 1651/836/1851 remain unmapped.
