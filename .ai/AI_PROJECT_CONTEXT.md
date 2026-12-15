@@ -932,3 +932,13 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Condition group13284 / condition62129 / Type154 / operator2 / GoalPoint2,100,000,000 / accumulative=true.
 - Ten Client MissionStepInfo thresholds: 100,200,500,1,000,2,000,3,500,5,000,7,000,10,000,15,000. Compare against Client-scaled Individual Game Record distance /100, not the 2.1b condition sentinel.
 - Server MissionHolder has no StepInfo loader; claim-time step validation still needs a verified threshold source.
+
+
+## Current continuation checkpoint — 2026-12-15
+
+- Remote branch: `work/r187237-room-inner-opcode-compat`. Latest verified HEAD at checkpoint: `e5ff2f4bf16f8e43096a38276c79f22aa86441ba`. GitHub combined status had no entries; no build pass is implied.
+- The only build workflow is manual `workflow_dispatch` and explicitly requires owner authorization. Not run. No build/runtime/live-client verification in this continuation.
+- Latest continuation changes are documentation only (reports, Worklog, Project Context); no production source/opcode/SQL/config edits.
+- Reward Step remains blocked: raw1651 request and raw836/raw1851 ACK are not mapped/handled. New class2904 success path refreshes UserPoint group 2904 but does not locally apply the ACK amount; Server must persist it before raw1127 refresh. Legacy `Mission.Handle_MissionGiveReward` and `usp_mission_GiveRewardEx` are not equivalent (no StepIndex, different ACK framing). Server has no per-step claim state or StepInfo loader. GM-only `usp_GM_giveUserPoint` is not approved for player claims; SQL bodies are absent.
+- Type154 is Mission23693 running-distance progress with ten thresholds (100,200,500,1000,2000,3500,5000,7000,10000,15000). Client metric is raw1989 Individual Game Record distance /100. Server MissionHolder re-reads fdDistance for kind15 updates, but fdDistance is built from client-fed RaceDistance at game end; it is persisted, not independently measured.
+- Next: establish stored-procedure contracts and a server-authoritative distance/grant boundary, then design the idempotent per-step claim transaction. Do not route raw1651 to legacy MissionGiveReward or approve RX/TX mappings before that.
