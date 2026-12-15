@@ -573,3 +573,11 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - raw2051 Helper user-list failure: no packet-body fields are read before invoking its failure callback; CSV descriptor is empty.
 - Report: `reports/R188607/R188607_RewardStep_And_Helper_Raw_ACK_Parser_Contracts.md`.
 - Do not infer header/record semantics beyond proven reads. No Server source or opcode approvals changed. Next: authoritative Helper event producers and atomic reward grant/claim boundary.
+
+
+### Helper condition Client evaluator dispatch reconnaissance — 2026-12-15
+- Client `CTRGameMissionConditionManager::getAchievedPoint` at `0x14172DC30` dispatches condition types 2–157 by jump table. Helper types 44, 65, 152–155 have distinct code paths; semantics remain unresolved.
+- Client `_updateCondition` at `0x14172D050` locates type-specific condition data, calls `getAchievedPoint`, and updates Client-side progress structures. This is not proof of Server event parity.
+- The Client type cases call different subsystem/state routines; do not infer their semantics from numeric type IDs.
+- Report: `reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md`.
+- Next: trace each type's state dependencies and find authoritative Server equivalents before designing Helper progress validation or Reward Step grants.
