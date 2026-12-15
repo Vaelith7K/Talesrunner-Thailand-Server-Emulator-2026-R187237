@@ -1076,3 +1076,10 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Remaining uncertainty: Client ACK receive parser assignment of total/current to its internal record offsets; this does not block proving request group 2904. Reward Step class-2904 grant/write remains unproven.
 - No production source/opcode/SQL/config changes; no build, runtime, DB, packet capture, or live Client test.
 - Next: trace the indirect callback/raw receive source for Type154's 24-byte state payload; separately inspect any available SQL definitions for player-facing reward procedures only if they exist in source.
+
+
+## 2026-12-15 — Type154 callback pointer-array position refined
+
+- Refined the indirect callback table location: function-pointer array begins at .rdata VA `0x141F52760`; zero-based slot25 (entry VA `0x141F52828`) points to `0x1415ED490`, and slot26 points to `0x1415ED570`.
+- The array has no immediately preceding MSVC Complete Object Locator and no direct code reference to its base was found in the static scan. It is not yet classified as a packet dispatch table or normal RTTI-backed vtable. Slot25 does not imply raw opcode25 or condition type154 as a network opcode.
+- Added this evidence to `R188607_Helper_Type154_Key1_State_Payload_Trace.md`. Registration owner and receive parser remain the exact next target.
