@@ -1319,3 +1319,11 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Therefore raw1651 must not be routed to legacy handler and `usp_mission_GiveRewardEx` must not be reused as a step claim without SQL body and transaction/idempotency proof.
 - Updated Reward Step request/parser reports and context. No production source/opcode/SQL/config change; static source inspection only.
 - Next: obtain verified definition/behavior of the existing Server reward and UserPoint write procedures, or design an explicit new atomic per-step claim schema; then implement RX/TX mapping and serializers together with replay tests. Keep opcode approvals empty until that contract is settled.
+
+
+## 2026-12-15 — Reward Step failure status lookup traced
+
+- Client raw1851 callback passes the sign-extended Int16 status separately to UI routine `0x141727200`.
+- The UI routine has a 0–39 jump table mapping status to message resource IDs: 0→0x416, 1→0x427, 2→0x502, 3→0x41B, 4→0x419, 5→0x500, 6→0x41A, 7→0x420, 8→0x41B, 9→0x425, 10→0x504, 11→0x421, 12→0x424, 13→0x505, 14→0x41E, 15→0x41D, 16→0x413, 17→0x414, 18→0x418, 19→0x4FF, 20→0x503, 21→0x4FD, 22→0x501, 23→0x41A, 24→0xB3C, 25→0x3C6, 30→0x506, 38→0x507. Status39 uses a special clear-string path; 26–29 and31–37 fall through default/empty path.
+- Localized message text for those resource IDs is not present in the research repo. Status semantics (e.g. insufficient progress vs already claimed) remain unknown. Do not select a server failure status by guess.
+- Added status→message-ID crosswalk to parser contract report. No Server code/opcode/SQL change.
