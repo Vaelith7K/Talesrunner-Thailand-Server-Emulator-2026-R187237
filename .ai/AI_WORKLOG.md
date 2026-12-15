@@ -1509,3 +1509,15 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Appended Section 17 to the Reward/UserPoint reference report and updated Project Context.
 - No production C#, opcode, SQL, migration, or config change. No database execution, Release build, runtime, packet capture, or Live Client verification.
 - Next: complete the server/client source crosswalk for remaining Helper condition families and identify a trustworthy event source or explicitly classify unsupported types. Only then finalize the Helper progress schema and atomic class100/class2904 claim transaction.
+
+
+## 2026-12-15 — Full AgentServer Packet Handler condition-update sweep
+
+- Re-fetched current branch Context/Worklog/reward reports and verified the branch state before this pass.
+- Fetched all 64 tracked C# files under `AgentServer/AgentServer.Packet/` in four batches and searched for `UpdateByCondition`, `UpdateMission`, `ConditionDBCheck`, `mission_ConditionUpdateAchievedPoints`, and direct MissionInfo condition updates. The only update callsite is `Mission.Handle_UpdateMission`; no other Packet handler provides a direct Server-derived Helper condition update bridge.
+- Revalidated `Mission.Handle_UpdateMission`: it checks count bounds, duplicate ConditionNums, and ConditionGroup membership, then passes Client achievedPoint values to the kind-15 update path. Type154 alone is recomputed from `usp_IndividualRecordGetGame.fdDistance / 100`; other Helper types remain Client-fed.
+- Rejoined Helper resources from the research repository. The current legacy `ConditionDBCheck` overlap is limited to Type22, Type26, and Type51 (five rows across Missions23787, 23792, and 23794). Recorded the exact ConditionNums, operators, goal values, and GroupDesc context in Reward report Section18. SQL body remains unavailable.
+- Confirmed legacy `Handle_CompleteMission` invokes UpdateByCondition -> ConditionDBCheck -> `usp_mission_CompleteMission`; this is not the new Reward Step claim path and does not prove step cursor or class100/class2904 atomic grant.
+- Appended Section18 to the reward reference report; updated the Helper ConditionTypes gap report, Project Context, and Worklog.
+- No production C#, opcode, SQL, migration, or config change. No DB execution, Release build, runtime, packet capture, or Live Client verification.
+- Next: continue mapping remaining Helper condition types to their owning Server subsystems and design a fail-closed event bridge/progress store, while keeping the Reward Step cursor and atomic class100/class2904 grant unresolved until contracts are proven.
