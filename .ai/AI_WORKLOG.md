@@ -1634,3 +1634,17 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Type155 remains a filtered EmblemInfo/hidden-rank condition count, with no proven direct dependency on this separate acquisition-list collection.
 - No production C#, opcode, SQL, migration, config, or database changes. No Build, Runtime, packet capture, or Live Client test.
 - Next: trace the remaining predicate dependencies and the raw1778 request sender/backing DB source; retain the Type155 ownership semantics as unresolved until the Client predicate's account-state dependencies are proven.
+
+
+## 2026-12-15 — Type155 recursive predicate and resource crosswalk
+
+- Rechecked R188607 Client SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Rejoined all 103 Helper mission IDs against ConditionGroupList/ConditionGroup/GroupDesc. Type155 occurs exactly once: Mission23769, Group13360, Condition62333, OperatorType2, raw GoalPoint2100000000, Accumulative=true; group text `칭호 %d개 획득` (“Acquire %d titles”).
+- Disassembled EmblemInfo copy routine `0x1410453C0`: record +0x38 is byte `fdType`, +0x3C is DWORD `fdHiddenRank`, +0x40 is `fdItemNum`. Type155 enumerator reads +0x3C.
+- Disassembled `0x14104B110`: walks EmblemInfo metadata tree, uses +0x3C as key into secondary tree root `0x14298A300`, obtains linked condition object (type3 -> require +0xB0), calls `0x140CB7B10`, and appends metadata record only on true. Type155 returns output vector size.
+- Disassembled `0x140CB7B10`: generic recursive condition evaluator with type4 child traversal at +0xD0..+0xD8; other branches inspect +0x138, +0xB0, +0xB8, +0xC0 and keyed helper maps. Static call-site scan found 239 direct .text references, confirming shared use beyond Type155.
+- Secondary tree is `CClientItemList +0x20` and its class has item-definition loaders; not proven to be per-user ownership state. The Type155 objective label says acquire titles, but the Client formula currently proven is a filtered EmblemInfo metadata-condition count. Keep the ownership interpretation unresolved.
+- Confirmed raw1778 acquisition-user-list collection is a separate path; no direct linkage to Type155 found. SQL definitions for Emblem routines and table schema remain unavailable.
+- Created `reports/R188607/R188607_Type155_Recursive_Condition_Predicate_Trace.md`; updated the main evaluator report, domain source candidate matrix, and Project Context.
+- No production C#, opcode, SQL, migration, configuration, or database changes. No DB execution, Build, Runtime, packet capture, or Live Client test.
+- Next: identify the source rows/loader for the secondary tree keys and map the recursive condition object fields to their real data; then inspect actual Emblem SQL definitions and prove a durable per-user title count before implementation.
