@@ -1002,3 +1002,15 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - CardPack path: `Handle_CardPackOpen` calls `usp_cardPack_CardOpen` through `OpenCardPack`; ACK is sent only on wrapper success. C# extracts `fdRewardType/fdRewardItem/fdRewardCount` from `fdType==2` rows and updates in-memory TR from `remainGameMoney`. Stored procedure body and grant/idempotency behavior remain unknown.
 - None of these legacy ACK or locking patterns establishes R188607 Helper raw1651/836/1851 semantics; do not reuse them without client/source proof.
 - Added Section 10 to the reward reference report.
+
+
+## Reward grant path inventory extension — 2026-12-15
+
+- Audited current branch `AttendanceHandle.cs`, `FarmHandle.cs`, `ShopHandle.cs`, and `FishingHandle.cs` in addition to the previously inspected Mission/Lobby/Item paths.
+- New Attendance explicitly gates reward rows to class100 and grants through `usp_giveItemByDescNum` inside the same transaction as inserting an Attendance claim row. Its primary key is `(fdUserNum, fdClaimDate, fdRewardType)`; duplicate-key failure blocks a second claim for that Attendance key. This is a useful idempotency pattern only, not a Helper implementation or proof of class2904 support.
+- Farm Exchange calls opaque `usp_exchangeItemGiveReward`; C# maps reward rows and handles class200 as TR and class500 as EXP. Class100/class2904 persistence remains unknown.
+- Selective Package calls opaque `usp_openSelectivePackage`, returns rewardType/ID/amount rows, and refreshes total EXP/TR. Its class100/class2904 behavior and replay protection remain unknown.
+- Shop purchase/gift, Shu/Farm purchase, and Fishing procedures are separate domain flows, not evidence of a generic Helper grant API.
+- Updated `reports/R188607/R188607_Legacy_Mission_Reward_And_UserPoint_Procedure_Reference_Analysis.md` Section 11 with the candidate matrix and limitations.
+- No production source, opcode, SQL, or config changes. Static source inspection only; no DB, Release build, runtime, or Live Client test.
+- Next: continue searching for a verified player-facing class2904 writer and an authoritative Helper Step eligibility/claim store. If none exists in Server source, keep the feature DB-contract blocked and design the new atomic claim boundary only after the required deployed DB contract is established.
