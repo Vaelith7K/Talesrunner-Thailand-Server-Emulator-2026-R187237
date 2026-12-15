@@ -1622,3 +1622,15 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - R188607 manifest rows: raw 1169 -> logical 1983 (Mission Update), raw 1214 -> logical 356 (Complete Check), raw 370 -> logical 733 (Give Reward). These currently rely on broad RX translation; no narrow approved entries exist for these requests. A dedicated R188607 route must be guarded by `rxMappingApplied` and exact logical opcode, with no fallback.
 - Project uses explicit .NET Framework 4.8 Compile entries. The GitHub Actions build is manual and requires owner authorization; it was not run.
 - Next: continue Type155 ownership/source trace while Type153 production persistence remains gated on the legacy-progress policy (preserve, rebaseline, or separate authoritative ledger). No live DB changes or destructive migrations.
+
+
+## 2026-12-15 — Correct raw1778 Emblem acquisition-list ACK wire layout
+
+- Re-materialized Library `trgame_unpacked(1).exe` and rechecked SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Followed the actual receive-dispatch jump-table entry for raw1778 to case target `0x1406D0670`.
+- Corrected prior fixed-24-byte record interpretation: parser reads signed Int16 status, Int32 count, then each entry as UInt16 string byte length + string bytes + Int32 value (`0x1406BC330` + `0x1406BAD10`).
+- The Client constructs a 0x28-byte in-memory vector element (string object at +0x00, DWORD at +0x20); `0x140768AE0` copies the DWORD at +0x20 into the destination stride. Callback slot `+0x890` receives this vector; `0x14183CDC0` uses the DWORD to format a local lookup key and resolve an Emblem/item object. Wire string semantics/encoding and DWORD semantic name remain unknown.
+- Updated `R188607_Helper_Condition_Client_Evaluator_Dispatch.md` to withdraw the fixed-24-byte claim and record the verified wire/in-memory distinction. Updated Project Context with the correction.
+- Type155 remains a filtered EmblemInfo/hidden-rank condition count, with no proven direct dependency on this separate acquisition-list collection.
+- No production C#, opcode, SQL, migration, config, or database changes. No Build, Runtime, packet capture, or Live Client test.
+- Next: trace the remaining predicate dependencies and the raw1778 request sender/backing DB source; retain the Type155 ownership semantics as unresolved until the Client predicate's account-state dependencies are proven.
