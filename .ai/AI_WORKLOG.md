@@ -956,3 +956,12 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Server ClientConnection has no explicit logical1747 switch case. Default path calls PackedAckMap before LobbyUnhandledHandle. PackedAckMap maps logical request1747 to ACK1976 with one Int32; PackedEmptyAck writes one zero Int32 and no last byte. Client reads it as count=0, a valid empty map. LobbyUnhandledHandle's ignored case is shadowed.
 - Thus current Server responds, but returns no per-MissionID cursor. Client defaults each missing mission to StepIndex1. Generic MissionInfo.challengeState is not proven equivalent; legacy completion/reward uses values2/5. Do not serialize it as the map value without proving kind15 persistence semantics.
 - Report updated: reports/R188607/R188607_CollectionHelperMission_UserList_Request_ACK_ServerGap.md. No production source/opcode/SQL/config changes; no build/runtime/live Client test.
+
+
+## 2026-12-15 — Reward Step raw1651 unmapped RX collision
+
+- Client raw1651 is MISSION_GIVE_REWARD_STEP_REQ with a 12-byte body, but R188607OpcodeTable has no raw1651 entry and ApprovedRxEntries is empty. OpcodeRxResolver returns unknown wire values unchanged.
+- Server logical opcode1651 is already DOLIMPAN_RECEIVE_REWARD__ACK (R188607 raw505 -> logical1651). ClientConnection has no incoming case for that ACK enum and no Helper Reward Step handler; PackedAckMap and LobbyUnhandledHandle have no matching route.
+- Therefore raw1651 currently falls through as an unmapped logical1651 collision, not a Reward Step request. A distinct logical target and collision/evidence review are required before adding mapping or dispatch.
+- This is separate from raw615 -> logical1747 Helper user-list request, which currently receives a zero-count raw312 ACK through PackedAckMap.
+- Report updated: reports/R188607/R188607_RewardStep_And_Helper_Raw_ACK_Parser_Contracts.md. No mapping, enum, source, SQL, or config change; no build/runtime/live Client test.
