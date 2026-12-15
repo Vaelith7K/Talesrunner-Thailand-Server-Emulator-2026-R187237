@@ -721,3 +721,19 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Current state: Reward Step remains blocked pending type154 key crosswalk, authoritative condition/event validation, persisted step cursor, and atomic class100/class2904 grant boundary. No production source or opcode mapping changed; no build/runtime/live Client test.
 
 - Additional Server candidate found in `AgentServer/AgentServer.Packet/LobbyHandle.cs`: `ClaimCollectionMonthReward` runs `usp_giveItemByDescNum` with `usernum`, `itemDescNum`, `pcheck=1`, `pGiveCount=1`, and output `ret` inside a MySQL transaction, then updates its one-time claim marker before commit. This proves an existing item-by-description grant primitive and a transaction pattern are used by another feature. It does not prove that Reward Step class100 rows should call this procedure, nor that its output/side effects are compatible with Helper step claims. Class2904 point mutation remains unproven; `usp_requestUserPoint` is read-only in the inspected source.
+
+
+## Current Reward Step state — updated 2026-12-15
+
+- Current investigation remains R188607 Collection Helper / Mission Reward Step. Latest verified branch HEAD before this documentation increment was `cc3bde6d9c7c5595649871844e4b3c994a56ff18`; subsequent report/worklog/context documentation commits are tracked on the same branch. Re-check HEAD before future edits.
+- Raw Client receive parser contracts are now established in `reports/R188607/R188607_RewardStep_And_Helper_Raw_ACK_Parser_Contracts.md`:
+  - Raw836 success = 8-byte header + Int32 count + count × 20-byte reward records.
+  - Raw1851 failure = 8-byte header + signed Int16 status.
+  - Raw312 user-list success = Int32 count + count × (DWORD key + DWORD value), inserted into an ordered map.
+  - Do not assign semantics to Reward Step header DWORDs or trailing two reward-record DWORDs without more evidence.
+- Grant-boundary audit is in `reports/R188607/R188607_CollectionHelper_RewardStep_Grant_Boundary_And_Idempotency_Source_Audit.md`.
+- Class-100 item grant: existing `usp_giveItemByDescNum` call pattern is present. Attendance uses a feature-specific unique claim-ledger row and item grants in one transaction. Collection Renewal also uses a transaction, but its visible precheck is outside the transaction and marker update is unconditional; do not treat it as a proven race-safe Helper claim pattern.
+- Class-2904 point grant: not found in a player-facing path. `usp_requestUserPoint` is read-only; `usp_GM_giveUserPoint` is only observed in the GM dialog and is not a proven Reward Step transaction.
+- Progress trust boundary: kind-15 Mission updates accept client-provided achievedPoint values after membership checks; the kind-15 holder branch does not recompute from authoritative gameplay events or enforce monotonicity. Current ConditionDBCheck overlaps only Helper condition types 22, 26, and 51. Never authorize a Helper step reward from client-reported progress alone.
+- Remaining blockers: (1) prove the type154 evaluator's exact condition-record key field; (2) trace authoritative Server event sources for Helper condition families, especially 44/65, Emblem-backed 152/155, and Alchemist-backed 154; (3) establish Server-owned per-MissionID step cursor and replay-safe combined class100/class2904 claim persistence; (4) resolve collision-free logical opcodes and add exact dispatch/serializers only after contracts are proven.
+- Verification: static Client disassembly and Server source validation only. No production source/opcode/SQL/config change, Release build, runtime, DB, packet-capture, or live Client verification in this increment.
