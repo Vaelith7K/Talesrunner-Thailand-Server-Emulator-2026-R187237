@@ -271,3 +271,17 @@ Type155 remains unresolved. Current Server source exposes only `Mission.Handle_A
 Verification: direct static disassembly of the SHA-verified Client, R188607 resource crosswalk, and current Branch C# source inspection. No production C#, opcode, SQL, migration, or config changed. No DB execution, build, runtime, or Live Client test.
 
 Next: identify the Client backing source for account attributes and selector-9 extra value; map the Server StatSystem bonus inclusion rules per Helper mission; continue Type155's secondary Emblem-state ownership crosswalk. Keep Reward Step implementation blocked on authoritative progress plus the existing class-100/class-2904 atomic claim boundary.
+
+
+## 2026-12-15 definitive Type152 Emblem/item gate crosswalk
+
+A focused re-disassembly of the Type152 jump-table target corrected the interpretation of the paired Type152/153 path:
+
+- Type152 case begins at Client VA `0x14172DD3D`. It obtains the `CTREmblemManager` singleton (`0x141043A30`) and calls `0x141047460` with the condition record DWORD at +0x10 (the Helper resource GoalPoint).
+- `0x141047460` looks up that GoalPoint in the EmblemInfo metadata tree at manager +0x10. If a metadata node exists, it reads the linked DWORD at metadata-node +0x3C, looks that key up in the secondary Client item/state tree at `0x14298A300`, resolves the associated item data, and delegates to predicate `0x140CB7B10`. Type152 returns the original GoalPoint only when this gate succeeds; otherwise it returns zero.
+- The Type153 evaluator then obtains the nested Type152 child and uses that same GoalPoint as the stat selector described above. Therefore the paired stat-threshold path is not merely a stat read: it also requires the Client's EmblemInfo-linked item/state predicate to pass for the configured selector key.
+- Type155's `0x14104B110` enumerates EmblemInfo nodes, follows the same +0x3C link into the secondary tree, applies `0x140CB7B10`, and collects only nodes that pass. The Type155 evaluator returns the resulting collection size. This is consistent with counting qualifying/acquired title records, but the exact semantic name and Server ownership equivalent of the nested item predicate are not yet proven.
+
+The secondary tree/predicate should not be casually renamed “owned emblem list”: its exact C++ type and item eligibility rules remain unresolved. The current Server's opaque `usp_emblem_AcquireEmblem` success call and fixed ACK do not expose the user list/count needed to reproduce this gate. Static EmblemInfo metadata alone is insufficient. A Type152/153 claim validator must first establish the corresponding Server-side Emblem/item eligibility check; a Type155 validator must count the same qualifying records only after the item predicate and ownership data contract are understood.
+
+Verification: direct disassembly of the SHA-verified Client executable and comparison with current R188607 Server source. No production code, opcode, SQL, migration, or config changed; no DB, build, runtime, or Live Client test.
