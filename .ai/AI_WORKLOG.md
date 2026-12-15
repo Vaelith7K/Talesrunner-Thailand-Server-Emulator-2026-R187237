@@ -1288,3 +1288,13 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Server MapHolder uses Int32 MapNum keys and MapRoomKinds by RoomKind. Resource IDs can join to the same numeric key, but deployed DB rows are not available here.
 - Updated Type44/65 report with full crosswalk tables. No production code, SQL, opcode, or config change. Static Client EXE + resource + Server source analysis only.
 - Next: verify Server GameMode 3/4 ↔ Client GameMode 3/4 using authoritative RoomKind/DB evidence; design safe idempotent per-user Type44 update at start-loading; continue Type65 boss-clear trust audit.
+
+
+## 2026-12-15 — Server MapNum trust boundary checked
+
+- `RoomServer/RoomServer.Holders/MapHolder.cs`: MapInfos keyed by Int32 fdMapNum from `usp_getMapInfo`; MapRoomKinds keyed by fdRoomKindID from `essenmapnumbyroomkind` rows.
+- `MapHolder.ResolveChangeMap(roomKindId, requested, current)` returns any requested>0 value directly without checking MapRoomKinds. Only requested<=0 path uses the allowlist/current map.
+- `RoomServerHandle.Handle_StartLoading` accepts client num; missing MapInfo falls back to default and continues; RoomKind mismatch logs warning but continues.
+- `RoomKindInfo.GameMode` is copied directly into NormalRoom.GameMode; Server mode3 has explicit Relay setup; mode4 falls through default 8-player setup. Exact Client GameMode3/4 ↔ Server RoomKind/GameMode join remains unproven.
+- Therefore room.MapNum and PlayingMapNum are not fully server-authoritative today. Type44 progress should require MapInfo existence + MapRoomKinds membership and a stronger check against room-selected map/known server override. Do not broadly alter map selection until RoomMapNum/PlayMapNum difference is fully understood.
+- Added trust-boundary section to Type44/65 report. Static source only; no DB rows or runtime map selection test.
