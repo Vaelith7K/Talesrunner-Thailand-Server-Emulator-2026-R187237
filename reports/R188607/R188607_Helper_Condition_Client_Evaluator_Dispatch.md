@@ -115,3 +115,13 @@ These cases show the Client computes progress from several distinct state stores
 - Important separation: type152's validator `0x141047460` and type155's method `0x14104B110` both traverse the CTREmblemManager tree rooted at object offset `+0x10`; the Event List ACK callback above updates the separate tree at `+0x30`. Do not claim raw1056 Event List data is the direct input to types152/155 without proving cross-map linkage.
 - Current result: CTREmblemManager is confirmed as the subsystem; its +0x10 static/config tree and +0x30 event-list tree are distinct. The exact type152/155 semantics and state mutation path into the +0x10 tree remain unresolved. Server's Event List response is empty, while User Info is fixed and its Client callback is no-op.
 - No Server source, opcode approval, SQL, or config changed. No build/runtime/live Client test.
+
+
+## 2026-12-15 follow-up — +0x10 Emblem metadata tree provenance
+
+- Constructor `0x1410437E0` calls loader `0x141043D80` with `script/mission/tblEmblemInfo.txt`. At loader entry, `rbx` is the CTREmblemManager object; it sets `r14 = rbx + 0x10`, clears that tree through `0x14104BAD0`, then parses the local text resource and inserts entries into the manager-owned tree.
+- Both type152 validator `0x141047460` and type155 enumerator `0x14104B110` read the CTREmblemManager tree at object offset `+0x10`. Therefore their shared lookup source is the local EmblemInfo metadata tree, not the separate `+0x30` tree populated by raw1056 Event List ACK callback `0x141049100`.
+- Type152's validator additionally obtains another TLS singleton through `0x140031CD0` and checks a secondary tree using a value from the EmblemInfo node. Type155 similarly filters enumerated EmblemInfo nodes using another global runtime-state object (`0x14298A300`) and predicate `0x140CB7B10`. The second manager's semantic identity and state update path remain unresolved.
+- Refined interpretation: types152/155 are EmblemInfo-metadata-backed Client evaluators that also consult separate Client runtime state. Do not call them simply “Emblem event count” or equate them to Event List ACK records. Exact business semantics and Server-side authoritative state remain unproven.
+- Server's only inspected Emblem mutation endpoint remains eServer_EMBLEM_ACQUIRE_REQ -> usp_emblem_AcquireEmblem. No corresponding dynamic state read/refresh handler is implemented for User Info List; its response remains fixed and its Client callback is a no-op.
+- No Server source, opcode approval, SQL, or config changed. No build/runtime/live Client test.
