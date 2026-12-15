@@ -330,3 +330,18 @@ The nine Type65 Helper missions (23750–23758) likewise have a Type1 row with t
 The step-info resource gives the per-mission thresholds for these Helper missions as 1, 5, and 10. Type44 is therefore a per-map accumulated play-count condition. Type65 is a per-map accumulated boss-condition count, but its authoritative Server-side boss-clear signal remains unresolved.
 
 **Server join:** RoomServer uses `MapHolder.MapInfos` keyed by Int32 MapNum and `MapHolder.MapRoomKinds[room.RoomKindID]` to validate map membership. The resource MapNum values can therefore be joined directly to the Server's numeric MapInfo key, but the deployed DB rows are not present in this repository snapshot; do not claim every row exists in the live DB until checked.
+
+
+## 2026-12-15 Map selection validation audit — current Server trusts requested MapNum
+
+A direct review of `RoomServer/RoomServer.Holders/MapHolder.cs`, `RoomServer/RoomServer.Structuring.Room/RoomKindInfo.cs`, `NormalRoom.PressStartGame`, and `RoomServerHandle.Handle_StartLoading` found:
+
+- `MapHolder.MapInfos` is keyed by Int32 `fdMapNum` loaded by `usp_getMapInfo`.
+- `MapHolder.MapRoomKinds` is keyed by `fdRoomKindID` and loaded from `essenmapnumbyroomkind(fdRoomKindID, fdMapNum)`.
+- `MapHolder.ResolveChangeMap(roomKindId, requested, current)` immediately returns `requested` when `requested > 0`; it does not verify that the requested map is in `MapRoomKinds[roomKindId]`.
+- `Handle_StartLoading` uses the client-supplied `num`. If MapInfo is missing it falls back to a default MapInfo and continues. If the map is not in the RoomKind allowlist, it logs a warning and continues; it does not reject the transition.
+- `RoomKindInfo.GameMode` is copied directly to `NormalRoom.GameMode`. Server mode 3 has an explicit Relay branch (20-player/RelayPosList); mode 4 falls through the default 8-player setup. No authoritative Client GameMode 3/4 ↔ Server RoomKind/GameMode mapping is available in this repo snapshot.
+
+**Implication:** neither `room.MapNum` nor the current `room.PlayingMapNum` is fully server-authoritative under the current validation path. For mission progress, a minimum guard must require a real MapInfo row and explicit membership in `MapRoomKinds[room.RoomKindID]`; a stronger guard must also validate the actual PlayMapNum against the room-selected map or a server-computed allowed override. Do not change map-selection behavior broadly without runtime evidence, because Client explicitly distinguishes RoomMapNum from PlayMapNum and bonus selection can override the final PlayingMapNum.
+
+The 51 Type44 / 9 Type65 resource crosswalk is still valid; this finding narrows the remaining blocker to Server map-selection validation and RoomKind/GameMode join.
