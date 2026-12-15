@@ -760,3 +760,18 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Exact raw receive opcode/indirect callback registration and Server payload source are unresolved. StatSystemMyInfoAck is variable page/title/node data, not proven to be this fixed 24-byte record.
 - Full trace: `reports/R188607/R188607_Helper_Type154_Key1_State_Payload_Trace.md`; correction appended to `R188607_Helper_Condition_Client_Evaluator_Dispatch.md`.
 - Immediate next task: trace the indirect registration invoking `0x1415ED490` to the Client receive parser/raw opcode, then match the 24-byte record to a Server ACK/notify serializer and authoritative source.
+
+
+### UserPoint 2904 direct Client/Server path — updated 2026-12-15
+
+- Direct Client raw1127 sender is now traced from the SHA-verified EXE:
+  - RTTI identifies `CGameUserPointManagement@USER`; vtable `0x141F5A310`.
+  - `0x141678750` writes raw1127 and a single DWORD rewardGroup.
+  - Helper Shop callsites `0x1400FA0F9`, `0x1400FC5F6`, and `0x1400FF88C` pass `0x0B58` (2904).
+- Existing Server path is confirmed:
+  - raw1127 -> logical1924 -> `ClientConnection.cs:1292` -> `LobbyHandle.Handle_GetUserPoint`.
+  - Handler reads one Int32 group and calls `usp_requestUserPoint(userNum,rewardGroup)`; result fields are pointAccumulated/current.
+  - raw364 -> logical1010 ACK serializes type, total/accumulated, current as three DWORDs.
+- This is a proven read/query path for Helper Shop UserPoint group 2904. Do not add a duplicate Request handler. It does not prove Reward Step class-2904 grant/write or idempotency.
+- Updated reports: `R188607_HelperPoint_2904_UserPoint_Path.md` and `R188607_UserPoint_2904_PlayerReward_Procedure_Candidate_Audit.md`.
+- Remaining separate blocker: identify the Client raw receive source for Type154's 24-byte state callback payload, and find authoritative Server event/data source. The class-2904 grant/write path remains unproven.
