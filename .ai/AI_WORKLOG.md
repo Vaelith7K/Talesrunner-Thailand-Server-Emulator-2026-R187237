@@ -1594,3 +1594,10 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Success callback `onRecvChaosEmblemAcquisitionUserListOK` at `0x1415ECE80` routes parsed data to `0x14183CDC0`, which iterates 0x28-byte records, uses record +0x20 as a lookup key, resolves Emblem/item objects, and updates a manager-owned collection. Strong candidate for user-owned acquisition list; exact record field, wire layout, and SQL source remain unverified.
 - This separate user acquisition list is not yet proven to be the data read by Type155, whose evaluator still enumerates EmblemInfo entries and applies a hidden-rank-keyed recursive predicate. Trace the predicate against this collection and recover the packet wire structure before designing persistence.
 - No production code/SQL/migration/config/DB changes; no build/runtime/Live Client tests.
+
+
+## 2026-12-15 — Type155/acquisition-list separation
+
+- Rechecked call graph: Type155 -> `0x14104B110` filtered EmblemInfo vector; same builder is called by Emblem UI paths `0x140436557` and `0x1404377BF`.
+- Separate acquisition-user-list callback updates current-context collection at +0x4728 through `0x14183CDC0`, parsing a distinct 0x28-byte record vector and resolving record +0x20.
+- No direct Type155-to-acquisition-list reference found in inspected call path. Recursive predicate may consult shared state indirectly, unresolved. Keep the two data paths separate in design and do not equate the counts.
