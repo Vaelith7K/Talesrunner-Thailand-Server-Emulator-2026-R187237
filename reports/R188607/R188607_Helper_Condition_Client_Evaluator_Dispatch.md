@@ -244,3 +244,30 @@ The earlier generic description of Types152–155 as separate Client subsystem p
 - Server has a stat source foundation: Account.getAttr reads charAbilityAttr; Account.encodeUserCharAttr separately loads active StatSystem bonuses through StatSystemSp.LoadActiveBonuses and CUserItemAttrManager adds them for Client serialization. This creates an important validation detail: getAttr alone is not proven equivalent to the Client's stat evaluator. Boss damage missions 23781–23784 explicitly exclude StatSystem bonuses.
 - Previous Section17 claim grouping Types152/155 as Emblem-backed is superseded by Reward Reference Analysis Section19. Type155 title ownership remains unresolved; StatSystem page fdTitle strings are page labels, not acquired title records.
 - No code/protocol/SQL changes.
+
+
+## 2026-12-15 definitive Type153 stat-evaluator disassembly
+
+Client executable: `trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+
+The Type153 case at Client VA `0x141731FED` was disassembled directly and its immediate callees inspected:
+
+1. It retrieves the nested child condition of type `0x98` (decimal 152) from the current condition group. The selected child record's DWORD at +0x10 is passed as the stat selector.
+2. It calls `0x140711F30` with the current Client account/stat context and that selector. The callee performs a selector-keyed lookup in the account attribute tree and returns a Single-precision value (the selected attribute value).
+3. It tests the selector through `0x141943EA0`. The accepted selector set is exactly `{1, 2, 9, 87, 121, 185, 231, 256, 287, 322}`.
+4. For selectors in that set, it adds float `0.003` (RDATA value `0x14259584C`) and multiplies by `100.0` (RDATA value `0x142595F40`), then converts with `cvttss2si` (truncate toward zero). Other selectors are converted directly from the returned float using `cvttss2si`.
+5. Selector 9 has an additional branch: it adds a separate DWORD returned by `0x1409FDAE0`, which reads account-context offset +0x66F8. The business meaning and persistence source of this extra value are not yet identified.
+
+This confirms Type153 is a stat-value evaluator keyed by the paired Type152 child GoalPoint/selector; it is not an Alchemist counter. The 13 Helper resource missions 23773–23785 use selectors `231, 2, 1, 287, 17, 256, 9, 120, 121, 87, 185, 322, 214`. The selector conversion is not uniform: only the ten-value whitelist receives the +0.003 and ×100 transform.
+
+Server comparison at current branch source:
+
+- `Account.getAttr(short, out float)` returns `charAbilityAttr.m_characterAttr.m_attr.m_mapAttr` directly.
+- `Account.encodeUserCharAttr` separately calls `StatSystemSp.LoadActiveBonuses` and passes those bonuses to `CUserItemAttrManager.encodeUserCharAttr`, where they are merged into the serialized character attributes.
+- Therefore the existing `Account.getAttr` alone is not evidence of parity with the Client Type153 lookup for attributes that may include StatSystem bonuses. The exact Client source of the Type153 account attribute tree and the special selector-9 +0x66F8 value must be reconciled before implementing a claim-time evaluator. Resource notes explicitly exclude StatSystem bonuses for missions 23781–23784; preserve that per-mission distinction.
+
+Type155 remains unresolved. Current Server source exposes only `Mission.Handle_AcquireEmblem` calling opaque `usp_emblem_AcquireEmblem(userNum, emblemNum, rankResult=true)` and emits a fixed `AcquireEmblem_ACK`. No authoritative per-user acquired-title count/list loader or SQL definition was found in this source pass. Static `tblEmblemInfo` metadata is not proof of user ownership, and the Client's secondary runtime-state join still needs an ownership crosswalk.
+
+Verification: direct static disassembly of the SHA-verified Client, R188607 resource crosswalk, and current Branch C# source inspection. No production C#, opcode, SQL, migration, or config changed. No DB execution, build, runtime, or Live Client test.
+
+Next: identify the Client backing source for account attributes and selector-9 extra value; map the Server StatSystem bonus inclusion rules per Helper mission; continue Type155's secondary Emblem-state ownership crosswalk. Keep Reward Step implementation blocked on authoritative progress plus the existing class-100/class-2904 atomic claim boundary.
