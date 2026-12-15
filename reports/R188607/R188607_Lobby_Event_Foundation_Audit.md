@@ -825,3 +825,10 @@ Next: classify the third caller's owning UI/resource, then continue raw1330/raw1
 - Function 0x14163e680 references `CTRNetEventHandler::OnRecvNewSeasonPassRewardAck` and iterates in-memory entries at 0x30 (48-byte) stride while reconciling entries against another record and updating UI/model state.
 - Function 0x14163e900 references `CTRNetEventHandler::OnRecvNewSeasonPassFailed` and forwards a numeric argument into common logging. These are downstream application callbacks, not confirmed raw packet parsers.
 - Important boundary: 24/48 bytes describe callback-side in-memory record strides only. They must not be copied into raw ACK wire structs without locating the parser that constructs them. Raw1330/raw1743 parser and dispatch registration remain open; raw615/raw312 Collection Helper paths also remain open. No production changes or runtime tests.
+
+
+## 2026-12-16 — Season Pass callback pointer-group evidence
+
+- Exact R188607 binary file offset 0x1F54600 begins a contiguous function-pointer sequence in the 0x14163Dxxx–0x14163Fxxx range. Adjacent entries at 0x1F546B0, 0x1F546B8, and 0x1F546C0 point respectively to 0x14163E470 (`OnRecvNewSeasonPassUserInfoAck`), 0x14163E680 (`OnRecvNewSeasonPassRewardAck`), and 0x14163E900 (`OnRecvNewSeasonPassFailed`).
+- This establishes a shared callback pointer group, but not its owner/type or whether it is a VTable, registration array, or Network Dispatcher. Keep the classification open until the table header/RTTI and actual invocation path are traced.
+- Raw ACK1330/1743 parser and dispatch remain unresolved; 24-/48-byte values are callback-side memory strides, not wire-layout evidence. Collection Helper raw615/raw312 remain unresolved. No production implementation or runtime testing.
