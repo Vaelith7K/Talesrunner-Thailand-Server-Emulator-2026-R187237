@@ -819,3 +819,14 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 
 
 - Type154 guard boundary: `MissionHolder.ConditionDBCheck` still excludes Type154; `Handle_CompleteMission` calls that separate legacy check and then `usp_mission_CompleteMission`, whose body is unavailable. Do not claim the new UpdateByCondition guard validates legacy mission completion. Old forged Type154 achievedPoint values may remain persisted; any Reward Step claim handler must re-read the authoritative Individual Record distance at claim time.
+
+
+### Helper Condition Types 44/65 — stage event and Server result audit
+
+- Helper resource set rejoined from the research repo: 103 missions/groups, 263 condition rows. Type44 has 51 missions (23699–23749), descriptions are stage-play-count tasks. Type65 has 9 missions (23750–23758), descriptions are Normal-difficulty boss-clear-count tasks.
+- Type65 basic/Normal map-list codes: 23750->80-02, 23751->81-02, 23752->82-02, 23753->83-01, 23754->84-01, 23755->85-01, 23756->86-01, 23757->801-01, 23758->800-01. These are source map-list codes; do not hardcode numeric Server MapNum conversion until checked against deployed MapInfo.
+- Client Type44 event44 is emitted by 0x141655E80 with an optional-like payload value from 0x140175D00, dispatched through 0x1417237B0. Evaluator uses nested child records (root type1, child types31/80) and current map/mode selector. Exact payload-to-Server-PlayingMapNum mapping remains unresolved.
+- Client Type65 event65 value1 is emitted by 0x141474D74 and 0x1414765BE after game-mode gating. Evaluator includes nested types1/31/80 and156/157. Exact clear/difficulty predicate remains unresolved.
+- Server NormalRoom exposes MapNum, PlayingMapNum, GameMode, RoomKindID, RuleType, isPlaying. GameRoomEvent.Execute_GameEnd is the result boundary. However GameRoomHandle.Handle_GameEndInfo accepts Client-supplied GameEndType and RaceDistance directly; 1/2/5 vs3/4 ranking semantics do not make those client values trusted. Do not authorize Type65 clear rewards from GameEndType alone.
+- Full report: reports/R188607/R188607_Helper_Type44_Type65_StageEvent_And_Server_Result_Audit.md.
+- Next: trace Type44 optional payload and map ID join; trace Type65 server-verifiable clear/difficulty predicate; only then implement authoritative progress. Other condition types and Reward Step cursor/grant remain unresolved.
