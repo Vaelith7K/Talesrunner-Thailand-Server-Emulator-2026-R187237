@@ -926,3 +926,12 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 - Full `llvm-objdump` disassembly still shows no direct code references to the secondary callback pointer sequence base VA `0x141F55100`, its interior VA `0x141F55200`, or direct call/jump operands targeting Season Pass callback bodies `0x14163E470`, `0x14163E680`, and `0x14163E900`. The three callback addresses are present as data entries in the separate pointer sequence, but its consumer/registration mechanism remains unresolved.
 - Therefore the primary vftable's Hot Time Event callback mapping is structurally anchored to a real initialized `CTRNetEventHandler` interface; the secondary Season Pass callback group must remain a separate, unresolved structure until an indirect consumer or registration path is demonstrated.
 - No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No Release build, runtime test, or Live Client test was performed.
+
+
+## 2026-12-16 — CTRNetEventHandler singleton accessor and initialization chain
+
+- Followed the vftable reference one step upstream. Function VA `0x14010EF50` is a lazy singleton accessor: it returns global storage base VA `0x142ADBA10`; on first initialization it requests an allocation of `0x48B0` bytes, passes that storage to initializer VA `0x1416467E0`, then returns the global base.
+- Initializer VA `0x1416467E0` installs the RTTI-backed `CTRNetEventHandler` vftable address `0x141F51F08` into global pointer slot VA `0x142ADBA28` (global base + `0x18`). This confirms an active singleton/embedded-object initialization path for the typed event-handler interface. The exact enclosing object/member layout is not inferred from this alone.
+- The Hot Time Event vftable slots 165–170 mapped in the preceding note therefore belong to an initialized `CTRNetEventHandler` callback interface, not an unreferenced table.
+- The secondary callback pointer sequence at VA `0x141F55100` remains unconnected to this singleton by any direct code reference found in the full disassembly. Do not merge that sequence into the primary vftable or claim its owner/consumer is known.
+- This still does not locate raw ACK 1330/1743 parsers or their registration/dispatch. Collection Helper raw615/raw312 remains separate and unresolved. No production Server implementation or runtime test was performed.
