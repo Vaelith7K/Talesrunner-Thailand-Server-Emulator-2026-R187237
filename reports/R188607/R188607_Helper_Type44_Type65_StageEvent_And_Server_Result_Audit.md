@@ -246,3 +246,87 @@ Next: resolve the ConditionGroup key/record and the `+0x280` virtual method targ
 - RoomServer and AgentServer are separate projects/processes. Current `Handle_StartLoading` does not call `MissionHolder.UpdateByCondition`; a safe implementation needs an internal RoomServer→AgentServer event/message for the participating users, plus room-generation idempotency. Do not add a direct project dependency or reuse an unrelated packet.
 
 **Status:** Type44 event payload is now mapped to Client PlayMapNum and a concrete Server start-loading candidate. Still unresolved: numeric Client GameMode 3/4 ↔ Server RoomKind/GameMode mapping; all 51 resource map-list values ↔ deployed MapInfo/MapRoomKinds; exact duplicate/restart semantics; and a safe internal AgentServer update message. No production code changed.
+
+
+## 2026-12-15 resource crosswalk — exact Type44 and Type65 MapNum values
+
+Resource files were re-read from `Vaelith7K/TalesRunner-R188607-Server-Research` main at commit `3b0f4718fc57ba9b1a8ab00085fc4f95aa56654f`:
+
+- `script/mission/essenmissionconditiongroup.txt` blob `153ac214aa96134edf33c6b3d32bf4758f303804` (EUC-KR/legacy text; fetched as base64 and decoded for this analysis)
+- `script/mission/essenmissionconditiongrouplist.txt` blob `63760bde61c1836a1bbe0880357c5fddbc4286bb`
+- `script/mission/levelmission/essenmissionstepinfo.txt` blob `fabc22506918cc9015439e2a7cd5a8342c28642d`
+- `script/mission/levelmission/essencollectionhelpermissioninfo.txt` blob `5f115adf89abef74c815b5898b1a74f920f99857`
+
+The 51 Type44 Helper missions (23699–23749) each resolve to a distinct condition group with a Type1 row whose `fdGoalPoint` is the numeric map key, a Type0 connector row, and a Type44 row with `fdOperatorType=2`, `fdGoalPoint=2100000000`, `fdAccumulative=true`. All 51 Type1 MapNum values were found in the fetched `map_list_*` resource files (18 common normal/easy/relay/crowd/olympic/ticket/single-challenge lists). The Client Type44 evaluator uses the emitted PlayMapNum as an Int32 key in its map lookup, so the resource Type1 goal and event value are the same map identity.
+
+| MissionNum | Type1 GoalPoint (MapNum) |
+|---:|---:|
+| 23699 | 701 |
+| 23700 | 5035 |
+| 23701 | 1606 |
+| 23702 | 1202 |
+| 23703 | 1201 |
+| 23704 | 801 |
+| 23705 | 601 |
+| 23706 | 502 |
+| 23707 | 401 |
+| 23708 | 302 |
+| 23709 | 151 |
+| 23710 | 1204 |
+| 23711 | 101 |
+| 23712 | 1401 |
+| 23713 | 1601 |
+| 23714 | 1605 |
+| 23715 | 1610 |
+| 23716 | 10045 |
+| 23717 | 5182 |
+| 23718 | 5148 |
+| 23719 | 10002 |
+| 23720 | 10001 |
+| 23721 | 5025 |
+| 23722 | 5018 |
+| 23723 | 5016 |
+| 23724 | 5014 |
+| 23725 | 10020 |
+| 23726 | 5159 |
+| 23727 | 5132 |
+| 23728 | 5160 |
+| 23729 | 1611 |
+| 23730 | 5181 |
+| 23731 | 5189 |
+| 23732 | 5200 |
+| 23733 | 4121 |
+| 23734 | 4111 |
+| 23735 | 4113 |
+| 23736 | 4115 |
+| 23737 | 753 |
+| 23738 | 917 |
+| 23739 | 4125 |
+| 23740 | 5191 |
+| 23741 | 5187 |
+| 23742 | 5128 |
+| 23743 | 5131 |
+| 23744 | 10033 |
+| 23745 | 10032 |
+| 23746 | 5150 |
+| 23747 | 5194 |
+| 23748 | 5145 |
+| 23749 | 5149 |
+
+The nine Type65 Helper missions (23750–23758) likewise have a Type1 row with the numeric MapNum and a Type65 row with `fdOperatorType=2`, `fdGoalPoint=2100000000`, `fdAccumulative=true`. Their map IDs exactly match the `# 기본맵` (base map) entries in the named boss map-list resources; the mission descriptions specify Normal difficulty. This establishes the exact map/difficulty selection by MapNum, not by trusting Client GameEndType.
+
+| MissionNum | Type1 GoalPoint (MapNum) | Resource map-list file | Base-map evidence |
+|---:|---:|---|---|
+| 23750 | 8002 | `map_list_bosstraining_unity.txt` | `# 기본맵` |
+| 23751 | 8102 | `map_list_bossflameofhell_unity.txt` | `# 기본맵` |
+| 23752 | 8202 | `map_list_bosstoyvalley_unity.txt` | `# 기본맵` |
+| 23753 | 8301 | `map_list_bossangeltemple_unity.txt` | `# 기본맵` |
+| 23754 | 8401 | `map_list_bossfrozenmountain_unity.txt` | `# 기본맵` |
+| 23755 | 8501 | `map_list_bosshanselgretel_unity.txt` | `# 기본맵` |
+| 23756 | 8601 | `map_list_bosssnowqueen_unity.txt` | `# 기본맵` |
+| 23757 | 80101 | `map_list_boss_haru_chaos_unity.txt` | `# 기본맵` |
+| 23758 | 80001 | `map_list_boss_henry_training_unity.txt` | `# 기본맵` |
+
+The step-info resource gives the per-mission thresholds for these Helper missions as 1, 5, and 10. Type44 is therefore a per-map accumulated play-count condition. Type65 is a per-map accumulated boss-condition count, but its authoritative Server-side boss-clear signal remains unresolved.
+
+**Server join:** RoomServer uses `MapHolder.MapInfos` keyed by Int32 MapNum and `MapHolder.MapRoomKinds[room.RoomKindID]` to validate map membership. The resource MapNum values can therefore be joined directly to the Server's numeric MapInfo key, but the deployed DB rows are not present in this repository snapshot; do not claim every row exists in the live DB until checked.
