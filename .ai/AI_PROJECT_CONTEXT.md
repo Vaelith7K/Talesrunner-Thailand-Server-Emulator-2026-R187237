@@ -1266,3 +1266,9 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Correction: VA 0x14163e470 is a UI callback-binding/registration routine referencing CTRNetEventHandler::OnRecvNewSeasonPassUserInfoAck and processing 48-byte UI records; it is not the raw1330 receive parser. Adjacent 0x14163e680 references CTRNetEventHandler::OnRecvNewSeasonPassUserRewardAck and processes 0x20-byte UI records. Neither proves the raw receive parser or dispatch path.
 - Raw1330 receive parser and wire-to-UI-callback mapping remain unknown. Raw1743 receive parser and returned Int32 semantics remain unknown. Do not rely on the earlier tentative callback classification.
 - No production changes/build/live test. Next: locate concrete CTRNetEventHandler bodies and receive dispatcher; resolve GetBtn model field meanings; continue raw615/raw312 independently.
+
+
+## Second Season Pass GetBtn model cross-reference — 2026-12-16
+
+- In the second raw1000 caller's UI path, VA 0x14021dc40 scans 0x30-byte records and compares each record's leading Int32 with [R15+0x2BC]. This confirms that field acts as a lookup key in that model path, but its domain is unknown. [R15+0x2C4] is passed through a helper and serialized as the variable UInt8; semantics remain unknown.
+- Do not label the raw1000 fields as reward ID/category until the resource/model mapping is proven. First caller offsets [RBX+0xA8C]/[RBX+0xA44] remain unmapped.
