@@ -1083,3 +1083,16 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Refined the indirect callback table location: function-pointer array begins at .rdata VA `0x141F52760`; zero-based slot25 (entry VA `0x141F52828`) points to `0x1415ED490`, and slot26 points to `0x1415ED570`.
 - The array has no immediately preceding MSVC Complete Object Locator and no direct code reference to its base was found in the static scan. It is not yet classified as a packet dispatch table or normal RTTI-backed vtable. Slot25 does not imply raw opcode25 or condition type154 as a network opcode.
 - Added this evidence to `R188607_Helper_Type154_Key1_State_Payload_Trace.md`. Registration owner and receive parser remain the exact next target.
+
+
+## 2026-12-15 — Type154 paired state callback trace refinement
+
+- Further disassembled both callback implementations:
+  - `0x1415ED490` copies 24 bytes from RDX offsets +0x00..+0x17 into shared state +0x04..+0x1B, then emits Client Mission event DWORDs (154,1) through `0x1417224E0` when the session/state gate allows the update.
+  - `0x1415ED570` performs the same gate pattern and copies 24 bytes into the adjacent state range +0x1C..+0x33, but does not emit the same Type154 event.
+- Both callbacks obtain the state object through `0x141105000` and consult the global/session object at +0x5430 through the same helper path. Their destinations form a contiguous 0x30-byte state region, supporting a paired state-update hypothesis. This does not prove one network packet invokes both.
+- Type154 evaluator key1 maps to state +0x08, specifically DWORD +0x04 within callback A's 24-byte payload. Callback B does not supply that field.
+- The function-pointer array at `0x141F52760` still has slot25 -> callback A and slot26 -> callback B, but no direct reference to the array base was found. Do not infer network opcode from either slot.
+- Updated report: `reports/R188607/R188607_Helper_Type154_Key1_State_Payload_Trace.md`.
+- Exact unresolved edge: identify the owner/registration that invokes these callbacks and trace the source of RDX back to Client receive parsing/raw opcode; then match to a Server serializer and authoritative data source.
+- No production source/opcode/SQL/config changes; no build, runtime, DB, packet capture, or live Client test.
