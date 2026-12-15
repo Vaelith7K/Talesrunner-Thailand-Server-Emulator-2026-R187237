@@ -919,3 +919,14 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Refined semantics: type152 validates a configured Emblem metadata key via EmblemInfo node +0x3C -> CClientItemList item-definition entry -> Client predicate, and returns its configured DWORD only if valid. Type155 enumerates EmblemInfo nodes and counts those passing the same metadata/item-definition join and predicate. Exact user-facing Helper mission meaning remains unresolved.
 - The Server Emblem Event List/User Info List stubs are separate gaps, not proven dependencies of types152/155; those evaluators use Emblem metadata +0x10 and CClientItemList +0x20, not Emblem Event List ACK tree +0x30. Do not implement these list handlers solely for 152/155.
 - Report updated: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md. No Server source/opcode/SQL/config changes; no build/runtime/live Client test.
+
+
+## 2026-12-15 — Helper condition154 Alchemist counter event trace
+
+- Corrected type dispatch: type153 at 0x141731FED is nested child-type152 evaluation; type154 at 0x141732135 uses TLS state root 0x142B3B860 and map subobject +0x40 via 0x141105000/0x1411050D0. It looks up a condition key and scales mapped integer by 1/100. Initializer maps keys 0,1,2,3,5–15; key4 is absent in the inspected path. Field labels unresolved.
+- `CTRNetEventHandler::onRecvAlchemistMixEndOK` calls 0x1411050F0 with item descriptor key and delta1; updater looks up CClientItemList metadata and increments fields +0x28/+0x2C/+0x30 based on metadata WORD +0x2 values 0x03FC,0x0401,0x0BB8,0x0BB9,0x1388. These numeric item-type codes remain unnamed.
+- `CTRNetEventHandler::onRecvAlchemistEnchantGradeOK` resolves item metadata and calls 0x141105220, which reaches 0x141104B90 and updates additional counters based on item/grade-like metadata. Exact semantics unresolved.
+- Client callbacks also emit separate legacy mission condition IDs (Mix includes type22 and others; Enchant includes 91,126,129), not proof that Helper type154 equals one of them.
+- Server `AlchemistHandle.Handle_AlchemistMix` calls usp_alchemist_mix_new and sends AlchemistMix_ACK; `Handle_AlchemistEnchantGrade` calls usp_alchemist_enchantGrade_new and sends AlchemistEnchantGrade_ACK. Mix calls usp_IndividualRecordUpdateMiscellaneous with alchemistCount=1; Enchant with enchantCount=1. Neither handler directly calls MissionHolder.UpdateByCondition. Stored procedure bodies and type154 key-to-counter mapping are unknown.
+- Type154 is now classified as Alchemist-related Client counter evaluator with two proven ACK-side event producers; no exact counter mapping or Server Helper progress implementation yet.
+- Report updated: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md. No source/opcode/SQL/config change; no build/runtime/live Client test.
