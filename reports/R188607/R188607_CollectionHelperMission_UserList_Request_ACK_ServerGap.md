@@ -156,3 +156,11 @@ Detailed report: `reports/R188607/R188607_Helper_MissionKind15_Server_Progress_P
 - The existing Server generic mission loader stores kind-15 records in `User.Mission.MissionInfo` with `challengeState`; the generic model has no explicit Helper step-cursor field. Legacy completion/reward paths use `challengeState` values 2 and 5, so it is not proven equivalent to the raw312 zero-based cursor.
 - Do not serialize `challengeState` directly as raw312 map values until its kind-15 semantics and persistence transitions are proven. The Helper-specific DB source/step ledger is still unknown; no SQL is inferred.
 - No production source, opcode approval, SQL, or config changed. No build/runtime/live Client test.
+
+
+## 2026-12-15 follow-up — Reward Step success does not advance Client cursor locally
+
+- Client Reward Step success callback `0x1415EC0D0` logs `CTRCollectionHelperMissionManager::onRecvMissionGiveRewardStepOK`, obtains the Helper manager via `0x1400F2E00`, clears its refresh/loaded state byte at `manager+0x38`, and calls request sender `0x140703B30` to issue raw615 `COLLECTION_HELPER_MISSION_GET_USER_MISSION_REQ` again.
+- The callback does not increment the `manager+0x28` per-MissionID step-cursor map locally. It relies on the subsequent raw312 success ACK to repopulate that map from Server state. The failure callback `0x1415EC170` also clears the refresh state and returns through the mission UI failure path, without advancing the cursor.
+- This confirms the server's raw312 response must reflect the persisted step cursor after a successful claim. The current Server's zero-count response resets the Client's effective next step to 1 on every refresh; it cannot support progression.
+- This further rules out a purely Client-local step counter or a UI-only increment as a substitute for the missing Server persistence path.
