@@ -1169,3 +1169,14 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Type155 calls general EmblemInfo filtered-list builder `0x14104B110`, also used by Emblem UI. It returns that filtered vector size.
 - Distinct acquisition-user-list success callback updates a separate current-context collection at +0x4728 through `0x14183CDC0` (0x28-byte records, lookup key at +0x20).
 - No direct connection between Type155's filtered vector and the +0x4728 acquisition list was found; predicate may access shared state indirectly, still unknown. Do not treat Type155 count as the acquisition-list count.
+
+
+## Helper Type153 attribute-source reconciliation — 2026-12-15
+
+- Re-opened and SHA-verified the existing Library Client binary `trgame_unpacked(1).exe` (`9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`).
+- Confirmed Type153 uses the paired Type152 +0x10 selector and queries a computed Client account attribute view: `0x140711F30` -> `0x14073EF00` -> `0x14195AEB0`. The lookup is a selector-keyed tree (WORD +0x1C, float +0x20), missing key returns 0.
+- Verified exact float transform whitelist `{1,2,9,87,121,185,231,256,287,322}`: add 0.003f, multiply by 100.0f, truncate toward zero. Other selectors truncate the raw float. Selector 9 adds a separate account DWORD +0x66F8 after the first truncation.
+- Reconciled the Server source: `CharAbilityAttr.makeAttrFrom` builds additive item/set/function attributes and applies `ShopItemTable.getAttrLimit`; `Account.getAttr` reads that effective map. `Account.encodeUserCharAttr` loads the active StatSystem page via `StatSystemSp.LoadActiveBonuses` and serializes the merged bonuses through `eServer_GET_USER_CHARACTER_ATTR_ACK`. This strongly supports including active bonuses in Type153 except Missions 23781–23784, which explicitly exclude them.
+- Selector-9 +0x66F8 is zero-initialized at Client account construction; no direct setter was found in this static pass. Server `Account.Luck` is not proven equivalent. Keep the extra term separate and do not double-count Luck.
+- Current MissionHolder recomputes Type154 only; Type153 remains Client-fed. Before implementation, inspect Profile-aware dispatcher routing and add a success/failure-aware active-bonus load so SQL failure cannot masquerade as zero bonuses.
+- Detailed evidence, mission-selector table and test requirements appended to `reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md`. No production C#, SQL, migration, opcode, config, DB, Build, Runtime or Live Client changes/tests.
