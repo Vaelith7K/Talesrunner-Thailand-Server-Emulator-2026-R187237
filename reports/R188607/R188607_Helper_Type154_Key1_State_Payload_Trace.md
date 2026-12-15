@@ -88,3 +88,8 @@ These do not write state +0x08. Therefore it is not proven that the Helper Type-
 4. Keep class-2904 reward grant and Helper step idempotency as separate unresolved blockers.
 
 Verification: static Client EXE disassembly (SHA-256 verified) and Server source inspection. No runtime, packet capture, database, build, or live Client test. No production source/opcode/SQL/config change.
+
+
+## Follow-up — callback table boundary
+
+The callback `0x1415ED490` is referenced through a function-pointer table in `.rdata` around `0x141F527C0`; it is not a direct call target elsewhere in the disassembly. The visible callback writes the state payload and emits Client condition Type154, but the table does not expose a proven raw opcode by itself. Its registration/owner and the receive parser that supplies RDX remain unresolved. Do not label this table as a Server packet dispatch table or assign a raw ID based only on the callback's position.
