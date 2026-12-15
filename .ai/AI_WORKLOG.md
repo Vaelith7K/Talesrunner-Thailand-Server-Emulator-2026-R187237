@@ -1579,3 +1579,10 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Legacy SQL dump is an LFS pointer only, so definitions cannot be read from that repository through the current fetch path.
 - Owner-provided DB routine-name inventory lists `usp_emblem_AcquireEmblem`, `usp_emblem_AddUserEmblemPoint`, `usp_emblem_GetEmblemInfo`, `usp_emblem_GetEmblemUserInfo`, and `usp_mission_LoadEmblemMissionInfo`. No CREATE bodies or table schema are present in that inventory. `GetEmblemUserInfo` is a candidate only, not a verified data contract.
 - Updated report with the legacy crosswalk. Next: inspect actual Emblem procedure definitions and their transitive table dependencies, then trace Client initialization/population of secondary tree `0x14298A300`. If definitions are unavailable, complete a schema census before designing new SQL. No production code/SQL/migration/config/DB changes; no build/runtime/Live Client tests.
+
+
+## 2026-12-15 — Type155 field layout refinement
+
+- EmblemInfo copy routine `0x1410453C0` copies object +0x38 as byte and +0x3C as DWORD. Crosswalk with R188607 `tblEmblemInfo.txt` header places `fdType` at +0x38 and `fdHiddenRank` at +0x3C. Type155's secondary-tree key is therefore `fdHiddenRank`, not EmblemNum, fdNum, fdItemNum, or an ownership ID.
+- Type155 counts EmblemInfo entries whose hidden-rank-keyed recursive condition passes. The predicate could be account-sensitive, but current evidence does not prove inventory ownership. Do not implement as a user-owned title COUNT.
+- Corrected report interpretation and preserved the unresolved mismatch with the resource's “acquire titles” mission label. Next: inspect the hidden-rank condition tree and compare Client's Emblem user-info packet/state callback to this evaluator; then inspect real Emblem stored procedure definitions if available. No production code/SQL/migration/config/DB changes; no build/runtime/Live Client tests.
