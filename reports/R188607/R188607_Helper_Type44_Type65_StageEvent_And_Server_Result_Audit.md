@@ -1,0 +1,112 @@
+# R188607 Helper Condition Types 44 / 65 — Stage Event and Server Result Boundary Audit
+
+Date: 2026-12-15
+Target Client: R188607
+Client EXE SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`
+Research resource repo: `Vaelith7K/TalesRunner-R188607-Server-Research` (`main`)
+Server branch: `work/r187237-room-inner-opcode-compat`
+
+## Result
+
+The Helper resource rows and Client event IDs for Condition Types 44 and 65 are now better understood:
+
+- Type44: 51 Helper missions; descriptions are stage-play-count tasks (play a specified stage N times).
+- Type65: 9 Helper missions; descriptions are Normal-difficulty boss-clear-count tasks.
+- Client event Type44 is emitted with a 32-bit value from a game-event optional/payload and dispatched through `0x1417237B0`.
+- Client event Type65 is emitted as value 1 from two game-event functions, `0x141474D74` and `0x1414765BE`.
+- The Client evaluators use nested child-condition records and map/mode matching. The exact child record source and full numeric map crosswalk for Type44 remain unresolved.
+- The Server has a suitable event boundary at `GameRoomEvent.Execute_GameEnd` and knows `PlayingMapNum`, `GameMode`, `RoomKindID`, and per-user result fields. However, its `GameEndType` is read directly from the Client packet and is not independently validated. Therefore Type65 success cannot yet be treated as server-authoritative.
+
+No Type44/65 production code was changed in this audit.
+
+## 1. Helper resource crosswalk
+
+Source resources:
+- `script/mission/essenmissioninfo.txt`
+- `script/mission/essenmissionconditiongrouplist.txt`
+- `script/mission/essenmissionconditiongroup.txt`
+- Boss map lists under `script/map_list_boss*_unity.txt`
+
+The 103 Helper MissionIDs are identified by MissionInfo kind15 and joined to their ConditionGroup through ConditionGroupList. The Helper set contains 263 condition rows total.
+
+| Condition type | Helper mission count | MissionID range | Resource description |
+|---|---:|---|---|
+| 44 | 51 | 23699–23749 | Play a named stage N times |
+| 65 | 9 | 23750–23758 | Clear a named boss stage on Normal N times |
+
+Type65 exact resource descriptions and matching map-list entries:
+
+| MissionID | Mission description | Map-list resource | Basic/Normal map code |
+|---:|---|---|---|
+| 23750 | Boss Training | `map_list_bosstraining_unity.txt` | `80-02` |
+| 23751 | Hellfire | `map_list_bossflameofhell_unity.txt` | `81-02` |
+| 23752 | Abandoned Amusement Park / Toy Valley | `map_list_bosstoyvalley_unity.txt` | `82-02` |
+| 23753 | Forgotten Angel Temple | `map_list_bossangeltemple_unity.txt` | `83-01` |
+| 23754 | Frozen Mountain | `map_list_bossfrozenmountain_unity.txt` | `84-01` |
+| 23755 | Sweet Forest | `map_list_bosshanselgretel_unity.txt` | `85-01` |
+| 23756 | Snow Queen / Wind Valley | `map_list_bosssnowqueen_unity.txt` | `86-01` |
+| 23757 | Abyss Demon Temple / Haru | `map_list_boss_haru_chaos_unity.txt` | `801-01` |
+| 23758 | Re: Boss Training (Henry) | `map_list_boss_henry_training_unity.txt` | `800-01` |
+
+For the first seven boss lists, the selected entry is explicitly labelled as the basic map; easy and strong/hard variants have separate codes. Haru's list labels 801-01 as the basic map and 801-02 as strong boss. Henry's list has only 800-01. The resource code notation is preserved here; numeric conversion into Server `MapNum` should be confirmed against the actual deployed map database before hardcoding.
+
+## 2. Client Type44 event and evaluator
+
+### Event emission
+
+- Event record type is `0x2C` (44).
+- One verified producer is inside function `0x141655E80`; it calls `0x140175D00` on an optional-like payload and passes the returned 32-bit value with event type44 to `0x1417237B0`.
+- The common helper `0x1417237B0` performs game-mode filtering using Client global state around `+0x174`, then dispatches to the mission event manager `0x1417224E0`.
+- This is consistent with a map-specific play event, but the optional payload's semantic name and exact equivalence to Server `PlayingMapNum` are not yet proven.
+
+### Evaluator structure
+
+- Type44 case in `0x14172DC30` resolves the condition object by ConditionNum through `0x141721900`.
+- It filters nested child records through `0x14171C9E0`; the root child type is 1, with nested type31/type80 branches.
+- One branch reads the current map/mode selector through `0x141956550`; another compares a value returned by `0x141732690` with nested child data.
+- The exact nested child payload origin and numeric map value for each of the 51 Type44 missions remain unresolved. Do not infer map IDs from translated display names alone.
+
+## 3. Client Type65 event and evaluator
+
+### Event emission
+
+- Event record type is `0x41` (65), value 1.
+- Two verified producer functions are `0x141474D74` and `0x1414765BE`.
+- Both gate emission using Client global state around `+0x174` and dispatch through `0x1417224E0`.
+- The resource descriptions explicitly say Normal-difficulty boss clear, and the map-list crosswalk above identifies the basic/Normal map codes. The exact Client GameEndType/clear enum condition is not yet mapped to the Server's values.
+
+### Evaluator structure
+
+- Type65 uses nested child type1 and subconditions type31/type80.
+- It also queries nested child types `0x9C` (156) and `0x9D` (157) through `0x14171C9E0`, with values obtained through `0x141732690`.
+- This is more complex than a simple count increment; the child records encode additional matching conditions. Their exact source and semantics are not yet fully resolved.
+
+## 4. Server result boundary and trust limitation
+
+Relevant Server sources:
+- `RoomServer/RoomServer.Packet/GameRoomEvent.cs`
+- `RoomServer/RoomServer.Packet/GameRoomHandle.cs`
+- `RoomServer/RoomServer.Structuring/NormalRoom.cs`
+- `RoomServer/RoomServer.Holders/MapHolder.cs`
+
+Verified Server facts:
+- `NormalRoom` owns integer `MapNum`, `PlayingMapNum`, `GameMode`, `RoomKindID`, `RuleType`, and `isPlaying`.
+- `GameRoomEvent.Execute_GameEnd` is the server result boundary; it calculates ranks, sends GameRoom result packets, and sends Individual Game Record updates.
+- `GameRoomHandle.Handle_GameEndInfo` reads Client-supplied `GameEndType` (Int16) and `RaceDistance` (float) and assigns them directly to the account. No independent boss-clear validation is visible in this handler.
+- `GameRoomEvent.Execute_GameEnd` treats GameEndType 1/2/5 as ranked finish states and 3/4 as nonfinish/failure-like states for ordinary modes, but these values originate from the Client request. They are not, by themselves, a trusted proof of boss completion.
+- `RoomHolder.LoadRoomKindInfo` loads GameMode/Channel/PlayMode from existing `usp_getRoomKindID`; `MapHolder.LoadMapInfo` and `LoadMapRoomKind` load numeric map IDs from Server DB sources.
+
+Implementation implications:
+- Type44 play-count progress can likely be sourced from a Server-owned room-start/participation event, keyed by verified `PlayingMapNum`; do not count solely from a client mission event.
+- Type65 needs a Server-verifiable boss-clear result. Current GameEndType is client-supplied, so using only `GameEndType == 1/2/5` would permit forged clear claims. The existing Server emulator does not yet expose an independently verified boss-clear signal in the inspected code.
+- Do not implement either type by trusting client achievedPoint in the generic kind15 update path.
+
+## 5. Exact next work
+
+1. Trace the Client optional payload passed to `0x141655E80` and establish whether Type44 event value is the map code/MapNum.
+2. Identify the nested child records for Type44 ConditionNums and cross-check their values against the 51 mission resource descriptions and Server MapNum data.
+3. Trace the Client Type65 game-clear predicates to the precise difficulty and success fields; compare with the Server's room/GameMode/RuleType and result logic.
+4. If no server-authoritative boss-clear signal exists, design one from server-side room/boss progression rather than trusting GameEndType.
+5. Only then add Type44/65 server-owned progress updates and persist them through an existing verified mission progress write path.
+
+Verification: static Client EXE disassembly, resource cross-reference in the research repo, and Server C# source inspection. No build, runtime, database, packet capture, or live Client test. No Type44/65 production source, opcode, SQL, or config change.
