@@ -1521,3 +1521,13 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Appended Section18 to the reward reference report; updated the Helper ConditionTypes gap report, Project Context, and Worklog.
 - No production C#, opcode, SQL, migration, or config change. No DB execution, Release build, runtime, packet capture, or Live Client verification.
 - Next: continue mapping remaining Helper condition types to their owning Server subsystems and design a fail-closed event bridge/progress store, while keeping the Reward Step cursor and atomic class100/class2904 grant unresolved until contracts are proven.
+
+
+## 2026-12-15 — Correct Helper Type152/153/155 resource semantics
+
+- Re-fetched research repository main at commit `3b0f4718fc57ba9b1a8ab00085fc4f95aa56654f` and rejoined Helper CategoryInfo, ConditionGroupList, ConditionGroup, and ConditionGroupDesc.
+- Corrected prior Section17 classification: Types152/153 are paired in 13 stat-threshold missions 23773–23785, not an Emblem family. Type152 operator0 GoalPoint values (231,2,1,287,17,256,9,120,121,87,185,322,214) are strongly supported as stat attribute selectors; Type153 operator2 rows are the companion accumulative stat evaluation. Exact Client dataflow/formula still requires disassembly.
+- Type155 is Mission23769 "acquire titles". Server StatSystem fdTitle values are custom page labels, not proof of acquired title ownership; AcquireEmblem_ACK is only a serializer. No authoritative title inventory source established.
+- Inspected Server stat foundation: Account.getAttr reads charAbilityAttr; Account.encodeUserCharAttr separately adds active StatSystem bonuses via StatSystemSp.LoadActiveBonuses and CUserItemAttrManager. This means the mission validator must match the Client's StatSystem inclusion and rounding rules. Boss damage missions23781–23784 explicitly exclude StatSystem.
+- Appended Section19 to the Reward Reference Analysis and updated the Client evaluator report, Context, and Worklog. No production C#, opcode, SQL, migration, or config change; no DB/build/runtime/live Client verification.
+- Next: disassemble the Type153 stat retrieval path and Type155 title-count source, then design a claim-time stat evaluator from verified Server attributes. Keep the Reward Step handler blocked until all reward and cursor contracts are complete.
