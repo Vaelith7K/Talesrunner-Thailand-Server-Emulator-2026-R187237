@@ -1201,3 +1201,14 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - This supersedes the earlier report wording that described fixed 24-byte wire records. The 0x28 stride belongs to the Client's in-memory vector element, not the wire record.
 - This acquisition-list path remains distinct from Type155's EmblemInfo/hidden-rank filtered count; no direct Type155 dependency on the collection was established.
 - Client binary SHA-256 verified again: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Static disassembly only; no production code, SQL, opcode, config, DB, Build, Runtime, or Live Client changes/tests.
+
+
+## Helper Type155 recursive predicate trace — 2026-12-15
+
+- R188607 Helper resources contain exactly one Type155 condition: Mission23769 / Group13360 / Condition62333 / OperatorType2 / raw GoalPoint2100000000 / Accumulative=true. Group description is `칭호 %d개 획득` (“Acquire %d titles”). Do not infer the step target from this raw condition GoalPoint.
+- EmblemInfo copy routine `0x1410453C0` plus resource-header cross-check maps record +0x38 to `fdType`, +0x3C to `fdHiddenRank`, and +0x40 to `fdItemNum`. Type155 reads +0x3C, not the item-number field.
+- Type155 evaluator `0x1417321CA` calls `CTREmblemManager::0x14104B110` and returns its vector size. Enumerator walks `CTREmblemManager +0x10` EmblemInfo metadata, looks up `fdHiddenRank` in secondary tree `0x14298A300`, selects a linked condition object (type3 records require non-null +0xB0), evaluates `0x140CB7B10`, and appends qualifying EmblemInfo records.
+- Predicate `0x140CB7B10` is shared (239 direct .text call references), recursive, and generic. Type4 traverses child pointers at +0xD0..+0xD8 and short-circuits on a qualifying child; other branches inspect +0x138 and +0xB0/+0xB8/+0xC0 structures and keyed helper maps. Full condition semantics and user-state dependencies remain unknown.
+- Secondary tree root `0x14298A300` belongs to `CClientItemList +0x20`; that class has item-definition loaders. It is not proven to be a per-user ownership table. The Helper description says acquire titles, but the proven Client formula is a filtered EmblemInfo metadata-condition count, not a confirmed owned-title inventory count.
+- Separate raw1778 acquisition-user-list collection remains unlinked to Type155. Server Emblem acquire procedure calls are opaque; actual SQL definitions/table schema remain unavailable.
+- Detailed evidence: `reports/R188607/R188607_Type155_Recursive_Condition_Predicate_Trace.md`. No production C#, opcode, SQL, migration, configuration, DB, Build, Runtime, or Live Client changes/tests.
