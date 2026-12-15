@@ -629,3 +629,12 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Type152 additionally consults TLS singleton 0x140031CD0; type155 filters entries using global runtime-state object 0x14298A300 / predicate 0x140CB7B10. Identity/update semantics remain unknown.
 - Do not label types152/155 as a specific Emblem count or event. Server-side authoritative state is still unproven; only Emblem Acquire -> usp_emblem_AcquireEmblem is confirmed as an existing mutation endpoint.
 - Report: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md.
+
+
+### Client Emblem notification mutation routes — 2026-12-15
+- Raw979 EMBLEM_FIRST_COME_FIRST_SERVED_EVENT_END_NOTIFY (`b4 b1`) parses a DWORD key + byte and calls CTRNetEventHandler slot +0x880 / wrapper 0x1415ECE00 -> 0x1413AF690. This looks up CTREmblemManager +0x10 and, under a guarded branch, sets matching node +0x58 to 1, then invokes Mission manager 0x141726E30. The field is not directly read by type152/155 code examined.
+- Raw998 EMBLEM_ACQUISITION_NOTIFY (`b4 b4 str16`) parses two DWORDs + 16-byte string and calls slot +0x888 / wrapper 0x1415ECE40 -> 0x1413AFA40, which also consults CTREmblemManager +0x10. Exact field semantics remain unknown.
+- Raw1778 EMBLEM_ACQUISITION_USER_LIST_ACK parses status16 + count32 + 24-byte rows and calls slot +0x890 / wrapper 0x1415ECE80; observed callback builds UI/list state through 0x14183CDC0. No direct write to secondary map 0x14298A300 proven.
+- Raw1648 EMBLEM_ACQUIRE_ACK calls slot +0x870 / wrapper 0x1415ECCF0 and forwards event code 0xF1 to generic UI dispatcher; no direct type152/155 state update proven.
+- Type152/155 join CTREmblemManager +0x10 metadata node +0x3C to a separate TLS manager tree at 0x14298A300 (accessor 0x140031CD0); type155 applies predicate 0x140CB7B10. Secondary map identity/update source remains unresolved.
+- Server has Emblem Acquire request path only among the inspected dynamic routes; raw979/raw998 notification senders and dynamic acquisition-user-list reply are not established.
