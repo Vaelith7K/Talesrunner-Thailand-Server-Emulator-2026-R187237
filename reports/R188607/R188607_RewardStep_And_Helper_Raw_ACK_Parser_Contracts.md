@@ -126,3 +126,44 @@ Current Server source confirms:
 - Server `MissionInfo` stores only mission-level `challengeState` and condition points; there is no per-step claimed-state field. No StepInfo/step-claim loader was found.
 
 The legacy stored procedure has no StepIndex parameter and its SQL body is absent. Shared 20-byte reward-row width does not prove that it can grant Helper per-step rewards. Do not route raw1651 to the legacy handler or reuse `usp_mission_GiveRewardEx` without procedure-body and idempotency proof.
+
+
+## 2026-12-15 failure status selector crosswalk (Client-side)
+
+The raw1851 callback passes its separately sign-extended Int16 status to Client UI routine `0x141727200`. That routine dispatches status values 0–39 through a jump table and selects localized message resource IDs. Static disassembly gives:
+
+| Wire status (signed Int16) | Client message resource ID | Note |
+|---:|---:|---|
+| 0 | 0x416 | |
+| 1 | 0x427 | |
+| 2 | 0x502 | |
+| 3 | 0x41B | |
+| 4 | 0x419 | |
+| 5 | 0x500 | |
+| 6 | 0x41A | |
+| 7 | 0x420 | |
+| 8 | 0x41B | Same message ID as status 3 |
+| 9 | 0x425 | |
+| 10 | 0x504 | |
+| 11 | 0x421 | |
+| 12 | 0x424 | |
+| 13 | 0x505 | |
+| 14 | 0x41E | |
+| 15 | 0x41D | |
+| 16 | 0x413 | |
+| 17 | 0x414 | |
+| 18 | 0x418 | |
+| 19 | 0x4FF | |
+| 20 | 0x503 | |
+| 21 | 0x4FD | |
+| 22 | 0x501 | |
+| 23 | 0x41A | Same message ID as status 6 |
+| 24 | 0xB3C | |
+| 25 | 0x3C6 | |
+| 26–29 | no dedicated lookup in the observed switch | Default/empty-string path |
+| 30 | 0x506 | |
+| 31–37 | no dedicated lookup in the observed switch | Default/empty-string path |
+| 38 | 0x507 | |
+| 39 | special branch | Bypasses the normal lookup and clears the local message string |
+
+The message resource text itself is not present in the research repository snapshot, so these IDs cannot yet be assigned human-readable meanings such as “already claimed” or “insufficient progress”. Do not choose a failure status based on intuition. This table only maps Client status numbers to Client message resource IDs.
