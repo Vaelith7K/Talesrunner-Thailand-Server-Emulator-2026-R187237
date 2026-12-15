@@ -111,7 +111,9 @@ namespace AgentServer.Holders
 				using MySqlDataReader mySqlDataReader = mySqlCommand.ExecuteReader(CommandBehavior.SingleRow);
 				if (!mySqlDataReader.Read())
 				{
-					return false;
+					// The existing login snapshot serializer defaults an absent record to zero.
+					distance = 0;
+					return true;
 				}
 				distance = Convert.ToInt32(mySqlDataReader["fdDistance"]);
 				return true;
