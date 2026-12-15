@@ -171,3 +171,14 @@ These cases show the Client computes progress from several distinct state stores
 - Server crosswalk: `AgentServer/AgentServer.Packet/AlchemistHandle.cs` has `Handle_AlchemistMix` and `Handle_AlchemistEnchantGrade`; they call `usp_alchemist_mix_new` and `usp_alchemist_enchantGrade_new` respectively, then send the corresponding ACKs. Mix also calls `usp_IndividualRecordUpdateMiscellaneous` with alchemistCount=1; Enchant calls it with enchantCount=1. These are existing authoritative success boundaries for the operations, but no direct `MissionHolder.UpdateByCondition` call is present in these handlers. SQL procedure bodies and Helper type154 key-to-counter mapping remain unknown.
 - This is a stronger candidate source for type154 than the previous unidentified-manager label: classify it as an Alchemist-related Client counter evaluator with two proven ACK-side event producers, but do not yet map condition154 to a specific Alchemist operation/counter. Obtain the actual Helper condition resource rows or further Client call traces before implementing Server progress.
 - No production source, opcode, SQL, or config changed. No build/runtime/live Client test.
+
+
+## 2026-12-15 follow-up — Alchemist protocol and Server dispatch confirmation
+
+- Revalidated the Client opcode CSV and active Server `R188607OpcodeTable.cs` together:
+  - Client raw221 = logical `eServer_ALCHEMIST_MIX_REQ` (48); Server `ClientConnection` dispatches it to `AlchemistHandle.Handle_AlchemistMix`.
+  - Client raw1450 = logical `eServer_ALCHEMIST_ENCHANT_GRADE_REQ` (293); Server dispatches it to `AlchemistHandle.Handle_AlchemistEnchantGrade`.
+  - Client raw562 = logical `eServer_ALCHEMIST_MIX_ACK` (1953); this is the ACK whose Client callback is `onRecvAlchemistMixEndOK`.
+  - Client raw686 = logical `eServer_ALCHEMIST_ENCHANT_GRADE_ACK` (1515); this is the ACK whose Client callback is `onRecvAlchemistEnchantGradeOK`.
+- This closes the packet-level link between the Client event producers and existing Server success handlers. It does not establish the mapping from Helper condition154's configured map key to any particular Alchemist counter.
+- No code or opcode mapping changed; this was a source/CSV cross-check only.
