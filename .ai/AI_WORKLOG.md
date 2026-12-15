@@ -1571,3 +1571,11 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Type155 is the EmblemInfo enumeration case: calls CTREmblemManager, walks EmblemInfo records, follows record-relative +0x3C into secondary tree `0x14298A300`, invokes recursive generic predicate `0x140CB7B10`, and returns the count of passing records. Predicate semantics and secondary-tree ownership are still unresolved; do not claim it is user inventory ownership yet.
 - Research repository resources `script/mission/tblembleminfo.txt` and `script/mission/essenemblemmissioninfo.txt` were inspected. Resource schema exposes fdItemNum/fdFarmItemNum and mission-to-emblem mapping, but exact +0x3C field mapping and Server-side user ownership query remain to be proven.
 - Updated the continuity report and corrected context to explicitly supersede the false Type152 Emblem-gate claim. No production C#, opcode, SQL, migration, or config changes; no DB, build, runtime, or Live Client tests.
+
+
+## 2026-12-15 — Type155 legacy Server and SQL inventory crosswalk
+
+- Compared legacy repo `arstacth/TRKR_SERVER_20261007` at `5c1bb783bccf27303fe19f9875db3cf779bbd14d`: `EMBLEM_USER_INFO_LIST_REQ` routes to `UnknownHandle.Handle_FF6802`, which ignores Account and emits static `UnknownPacket13` bytes. This is not a real user-owned Emblem list. Legacy AcquireEmblem uses only `usp_emblem_AcquireEmblem(userNum, emblemNum, rankResult=1)` and checks `ret=0`; it does not populate a user list.
+- Legacy SQL dump is an LFS pointer only, so definitions cannot be read from that repository through the current fetch path.
+- Owner-provided DB routine-name inventory lists `usp_emblem_AcquireEmblem`, `usp_emblem_AddUserEmblemPoint`, `usp_emblem_GetEmblemInfo`, `usp_emblem_GetEmblemUserInfo`, and `usp_mission_LoadEmblemMissionInfo`. No CREATE bodies or table schema are present in that inventory. `GetEmblemUserInfo` is a candidate only, not a verified data contract.
+- Updated report with the legacy crosswalk. Next: inspect actual Emblem procedure definitions and their transitive table dependencies, then trace Client initialization/population of secondary tree `0x14298A300`. If definitions are unavailable, complete a schema census before designing new SQL. No production code/SQL/migration/config/DB changes; no build/runtime/Live Client tests.
