@@ -854,3 +854,11 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Helper `0x1414763E0` queries `UseHealImage` via `0x141460740`, not `boss_gauge_only_`. Caller `0x1404E0D80–0x1404E0E89` first checks `ObjectBossEnergy`, then `DecreaseObjectUserAttack`; only when DecreaseObjectUserAttack is absent does it call helper B with BossCtrl-associated fields. The alternate branch checks `boss_gauge_only_` and is not helper B's Type65 path.
 - Helper B then uses vtable +0x20, helper `0x14150D740(…,4)`, vtable +0x90/+0x30, requires return 6 and additional DWORD <=0, then emits (65,1). Exact property/method meanings and Server equivalent remain unproven.
 - This correction supersedes the earlier helper-B `boss_gauge_only_` attribution. See the Type44/65 report.
+
+
+## Type65 producer-A caller update — 2026-12-15
+
+- Producer A `0x141474B40` has callers `0x140999DE9`, `0x1409A8D4C`, `0x140A875A3`, `0x140B4F2B6`, `0x140B59DDE`. They generally compute virtual +0x280 value minus a caller threshold and pass the difference in EDX, R8D=-1. One path with GameMode=2 uses alternate helper `0x140726410`.
+- Producer A validates object-list node DWORD +0x30==0xA0 and a keyed ConditionGroup record; it emits (65,1) only when the supplied difference <=0. This is a threshold-crossing condition, not proven boss death.
+- Producer B is separate: ObjectBossEnergy branch, DecreaseObjectUserAttack absent, UseHealImage check, then Type65=1. Thus Type65 has at least two Client producer routes; do not assume one universal boss-HP predicate for all nine Helper Type65 resource rows.
+- Next: resolve ConditionGroup key/record and virtual +0x280 targets; map resource rows to producer A/B and verify a Server-authoritative equivalent.
