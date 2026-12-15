@@ -817,3 +817,11 @@ Next: classify the third caller's owning UI/resource, then continue raw1330/raw1
 - Identified VA 0x1400F3600 as CTRCollectionHelperMissionManager::onRecvUserCollectionHelperMissionListOK by its method-name string reference. Adapter VA 0x1415ECB20 obtains the manager through VA 0x1400F2E00 and forwards its RDX data pointer to that manager method.
 - The manager method updates manager-owned data and emits a UI/event update. This is a downstream application callback, not the raw Collection Helper ACK 312 parser. A failure-side adapter references the log string CTRNetEventHandler::onRecvUserCollectionHelperMissionListFailed at VA 0x1415ECB40, but this alone does not prove the failed ACK parser or wire opcode.
 - Raw 615 sender and raw 312 parser remain unresolved. Keep ordinary Collection Mission separate. No production implementation, SQL, migration, config, DB, build, runtime, or Live Client test.
+
+
+## 2026-12-16 — Season Pass OnRecv callbacks versus wire parsers
+
+- In the exact R188607 binary, function 0x14163e470 references `CTRNetEventHandler::OnRecvNewSeasonPassUserInfoAck` and processes an in-memory vector with 0x18 (24-byte) element stride before invoking UI/model updates.
+- Function 0x14163e680 references `CTRNetEventHandler::OnRecvNewSeasonPassRewardAck` and iterates in-memory entries at 0x30 (48-byte) stride while reconciling entries against another record and updating UI/model state.
+- Function 0x14163e900 references `CTRNetEventHandler::OnRecvNewSeasonPassFailed` and forwards a numeric argument into common logging. These are downstream application callbacks, not confirmed raw packet parsers.
+- Important boundary: 24/48 bytes describe callback-side in-memory record strides only. They must not be copied into raw ACK wire structs without locating the parser that constructs them. Raw1330/raw1743 parser and dispatch registration remain open; raw615/raw312 Collection Helper paths also remain open. No production changes or runtime tests.
