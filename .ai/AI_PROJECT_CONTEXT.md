@@ -737,3 +737,15 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Progress trust boundary: kind-15 Mission updates accept client-provided achievedPoint values after membership checks; the kind-15 holder branch does not recompute from authoritative gameplay events or enforce monotonicity. Current ConditionDBCheck overlaps only Helper condition types 22, 26, and 51. Never authorize a Helper step reward from client-reported progress alone.
 - Remaining blockers: (1) prove the type154 evaluator's exact condition-record key field; (2) trace authoritative Server event sources for Helper condition families, especially 44/65, Emblem-backed 152/155, and Alchemist-backed 154; (3) establish Server-owned per-MissionID step cursor and replay-safe combined class100/class2904 claim persistence; (4) resolve collision-free logical opcodes and add exact dispatch/serializers only after contracts are proven.
 - Verification: static Client disassembly and Server source validation only. No production source/opcode/SQL/config change, Release build, runtime, DB, packet-capture, or live Client verification in this increment.
+
+
+### UserPoint 2904 candidate inventory — 2026-12-15
+
+- Additional player-facing generic reward procedures were inspected and documented in `reports/R188607/R188607_UserPoint_2904_PlayerReward_Procedure_Candidate_Audit.md`:
+  - Competition Event -> `usp_competitionEvent_pointReward` returns generic rewardType/rewardItem/rewardCount rows.
+  - Thank Offering -> `usp_ThankOfferingEvent_Reward` returns generic fdRewardType/fdRewardItem/fdRewardCount rows; its separate `usp_ThankOfferingEvent_GetUserPoint` is a read operation.
+  - Event Pick Board -> `usp_eventPickBoardGive` returns generic reward rows; inspected C# only handles type200 TR and type500 EXP.
+  - DiceBoard and TalesKnight reward procedures do not establish a visible class-2904 path in inspected callers.
+- These procedures' SQL bodies are unavailable. Their generic result columns do not prove they grant class2904 or update the same balance queried by `usp_requestUserPoint`. Do not call them class-2904 grant paths without SQL or runtime evidence.
+- `usp_GM_giveUserPoint` is the only explicit generic UserPoint write callsite found in the inspected source set, but it is GM-only and not a valid player Reward Step implementation.
+- Next: if the SHA-verified EXE is available, trace the Helper Shop raw1127 sender's argument value 2904; otherwise continue the already documented type154 key-field and authoritative event-source investigation without guessing.
