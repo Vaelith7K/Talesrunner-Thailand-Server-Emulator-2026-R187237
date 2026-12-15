@@ -846,3 +846,14 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Detailed report updated: reports/R188607/R188607_CollectionHelper_RewardStep_Server_Dispatch_And_Grant_Gap_Revalidation.md.
 - No production source, opcode approvals, SQL, or runtime config changed. No Release build, DB test, runtime test, or live Client test.
 - Next: continue tracing Client condition-state manager methods and their event producers; trace raw312 map parser semantics; identify a server-authoritative/idempotent transaction for both reward classes before implementing Reward Step.
+
+
+## 2026-12-15 — Helper condition 152/155 Client data owner identified
+
+- Rechecked the SHA-verified Client binary's TLS singleton at object root 0x142B2F4F0 / accessor 0x141043A30. The vftable at 0x141ECCFA8 resolves through MSVC RTTI to TypeDescriptor .?AVCTREmblemManager@@; this confirms the data owner is CTREmblemManager.
+- Constructor 0x1410437E0 initializes multiple tree/list containers and loads script/mission/tblEmblemInfo.txt, tblEmblemPositionInfo.txt, EssenEmblemMissionInfo.txt, and CharTitleInfo.txt.
+- Type152 uses CTREmblemManager and validator 0x141047460 to validate a condition key before returning the condition object's +0x10 DWORD. Type155 calls method 0x14104B110 to enumerate manager-associated records, then a collection/count helper. Emblem UI list construction also calls 0x14104B110, corroborating the subsystem context.
+- This identifies the manager subsystem, not the exact Helper condition meaning or the Client state mutation/event that changes the relevant store. No Server event equivalence is established. Type153 remains on a separate unidentified manager path 0x141105000/0x1411050D0.
+- Detailed report updated: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md.
+- No Server source, mapping, SQL, or config changed; no build/runtime/live Client test.
+- Next: trace CTREmblemManager state mutation methods and their event producers, then compare to Server-owned Emblem/mission state. Continue raw312 map semantics and grant-boundary proof before Reward Step implementation.
