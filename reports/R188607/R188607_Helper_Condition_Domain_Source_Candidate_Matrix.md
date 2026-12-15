@@ -48,7 +48,7 @@ This matrix records the Server-side domain owners/candidates identified for Help
 | 151 | 23791 | Couple points reached | Same procedure returns CouplePoint | **Existing state candidate.** Procedure body unavailable; exact point scale/ownership relation needs confirmation. |
 | 152/153 | 23773–23785 | Character stat thresholds | Type152 is strongly supported as a stat selector; Type153 is the paired current-stat evaluator. Server Account charAbilityAttr plus StatSystem active bonuses are available | **Strong candidate, formula incomplete.** `Account.getAttr` excludes the separately-added StatSystem bonus path used by `encodeUserCharAttr`; missions23781–23784 explicitly exclude StatSystem. Must reproduce exact Client source/rounding and bonus inclusion. |
 | 154 | 23693 | Run distance threshold | `usp_IndividualRecordGetGame.fdDistance / 100` | **Narrow source guard exists.** Persisted distance originates from Client-fed RaceDistance; direct achievedPoint forgery is blocked but distance is not independently measured. |
-| 155 | 23769 | Acquire configured number of titles | Client title/emblem subsystem is a candidate; Server `AcquireEmblem_ACK` is only a serializer; StatSystem `fdTitle` values are page labels | **Unavailable.** No authoritative Server title ownership list/count has been established. |
+| 155 | 23769 | Acquire configured number of titles | Client Type155 enumerates EmblemInfo metadata and counts rows whose `fdHiddenRank` key resolves to a linked condition object passing recursive predicate `0x140CB7B10`; Helper group description is `칭호 %d개 획득` (“Acquire %d titles”). Server `AcquireEmblem_ACK` is only a serializer; legacy User Info List ACK is a fixed placeholder. | **Unavailable / semantic join open.** The Client evaluator is a filtered metadata-condition count, not proven owned-title inventory. Secondary `CClientItemList` tree is not proven per-user ownership; predicate account-state dependencies and SQL ownership read model remain unknown. |
 
 ## Specific Server source observations
 
@@ -61,6 +61,14 @@ This matrix records the Server-side domain owners/candidates identified for Help
 - per-item `fdBonusPoint`.
 
 It writes the derived total to `UserItemCollection.fdPoint`. This is a much stronger source candidate for Type148 than the monthly collection points table. The source method is called from Collection UI/progress handling, so a Reward Step claim must explicitly refresh/recompute or safely read the same total rather than trust stale Client mission progress.
+
+### Title / Emblem count (Type155)
+
+- R188607 Helper resources contain exactly one Type155 condition: Mission23769 / Group13360 / Condition62333. Group description: `칭호 %d개 획득` (“Acquire %d titles”).
+- Client Type155 walks EmblemInfo metadata, joins each record's `fdHiddenRank` field to the secondary `CClientItemList +0x20` tree, and counts rows whose linked condition object passes recursive predicate `0x140CB7B10`.
+- The objective label is acquisition-oriented, but the proven Client formula is a filtered EmblemInfo metadata count. The secondary tree is not proven to be a per-user ownership table, and the predicate's account/runtime dependencies remain unresolved.
+- The separate raw1778 acquisition-user-list ACK collection is not proven to feed Type155. Current/legacy `usp_emblem_AcquireEmblem` calls do not establish a queryable ownership count; actual SQL definitions and table schema are unavailable.
+- Keep Type155 blocked from authoritative Server progress until the condition predicate's data owner and the durable user-owned title source are proven. Detailed trace: `R188607_Type155_Recursive_Condition_Predicate_Trace.md`.
 
 ### Couple level/points (Types150/151)
 
