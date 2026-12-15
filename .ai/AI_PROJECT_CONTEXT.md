@@ -657,29 +657,17 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Detailed report: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md.
 
 
-### Helper condition154 Alchemist counter source — 2026-12-15
-- Corrected case mapping: condition153 is the nested child-type152 path at 0x141731FED; condition154 is the TLS manager/map path at 0x141732135. Accessors 0x141105000/0x1411050D0 return a map subobject at state root 0x142B3B860 +0x40. Evaluator looks up a configured key and scales mapped integer by 1/100. Initialization inserts keys 0,1,2,3,5–15; key4 was not inserted in the inspected path. Field labels unresolved.
-- Proven Client event producers: `CTRNetEventHandler::onRecvAlchemistMixEndOK` calls 0x1411050F0 with item descriptor + delta1; it resolves CClientItemList metadata and increments state fields +0x28/+0x2C/+0x30 according to metadata WORD +0x2 values 0x03FC,0x0401,0x0BB8,0x0BB9,0x1388. `onRecvAlchemistEnchantGradeOK` resolves item metadata and calls 0x141105220, which reaches 0x141104B90 to update additional counters based on item/grade-like metadata. Exact semantics unresolved.
-- Those Client callbacks also emit legacy mission condition IDs (Mix includes 22 plus others; Enchant includes 91,126,129); they do not prove Helper condition154 is one of those IDs.
-- Server has corresponding `AlchemistHandle.Handle_AlchemistMix` / `Handle_AlchemistEnchantGrade` using `usp_alchemist_mix_new` / `usp_alchemist_enchantGrade_new` and sends ACKs. Mix calls `usp_IndividualRecordUpdateMiscellaneous` with alchemistCount=1; Enchant with enchantCount=1. No direct MissionHolder.UpdateByCondition in these handlers. SQL bodies and condition154 key mapping unknown.
-- Classify type154 as Alchemist-related Client counter evaluator with proven ACK-side event producers; do not map it to a specific counter or implement progress until Helper resource rows or additional evidence resolve the key-to-counter mapping.
-- Detailed report: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md.
+### Type154 definitive source — 2026-12-15 (supersedes the Alchemist hypothesis below)
 
-
-### Alchemist protocol mapping confirmed for Helper type154 source trace — 2026-12-15
-- Client CSV + Server mapping cross-check: raw221 -> logical eServer_ALCHEMIST_MIX_REQ (48) -> AlchemistHandle.Handle_AlchemistMix; raw562 -> logical eServer_ALCHEMIST_MIX_ACK (1953) -> Client callback onRecvAlchemistMixEndOK.
-- raw1450 -> logical eServer_ALCHEMIST_ENCHANT_GRADE_REQ (293) -> AlchemistHandle.Handle_AlchemistEnchantGrade; raw686 -> logical eServer_ALCHEMIST_ENCHANT_GRADE_ACK (1515) -> Client callback onRecvAlchemistEnchantGradeOK.
-- Packet-level link between Client counter producers and Server success handlers is confirmed. Helper type154's configured map-key-to-counter meaning remains unknown.
-- Detailed report: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md. No mapping/code changed.
-
-
-### Helper type154 exact counter-map fields — 2026-12-15
-- Initializer 0x141104DE0 builds the map at state object +0x40: key0=derived time/account value; key1=field +0x08; key2=+0x04; key3=+0x0C; key5=+0x10; key6=+0x14; key7=+0x18; key8=+0x2C; key9=+0x28; key10=+0x20; key11=signed WORD +0x1C; key12=+0x30; key13=+0x24; key14=+0x34; key15=+0x38. Key4 is absent.
-- Type154 reads the configured condition key, looks up the mapped value, and scales by 1/100. The actual key values used by Helper resources remain unknown.
-- Writers: 0x1411050F0 updates +0x28/+0x2C/+0x30 according to CClientItemList metadata WORD +0x2 values 0x03FC/0x0401/0x0BB8/0x0BB9/0x1388; 0x141104B90 updates +0x1C/+0x20 from item/grade-like metadata via 0x141105220; 0x1411052B0 increments +0x30 for key12, +0x34 for key14, +0x38 for key15, +0x24 for key13 (observed caller 0x1410DA6D0 passes 12, business event identity unresolved).
-- This establishes exact map structure and update fields but not business labels or Helper condition154 key-to-counter mapping. Do not implement until external Helper condition rows or further evidence identifies the configured key.
-- Detailed report: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md.
-
+- Client raw1989 = eRoom_INDIVIDUAL_GAME_RECORD_NOTIFY, fixed b24. Dispatcher 0x1406C7380 case 0x1406D07CB reads 24 bytes and invokes CTRNetEventHandler vtable slot292 (+0x920) -> callback 0x1415ED490.
+- Correct CTRNetEventHandler vtable base 0x141F51F08, COL 0x142689728, RTTI .?AVCTRNetEventHandler@@. Callback A copies 24 bytes into condition-state +0x04..+0x1B and emits Mission event (154,1).
+- Type154 evaluator uses constant Map Key1 -> state DWORD +0x08, which is payload DWORD +0x04 (the second DWORD) of raw1989. It divides the value by 100.
+- Server GameRoom_UpdateIndividualGameRecord writes six Int32s in order playCount, distance, clearCount, firstCount, secondCount, thirdCount. The second DWORD is returned distance. GameRoomEvent.Execute_GameEnd sends this update to each participant after normal result/rank processing; Room logical1451 translates to raw1989.
+- Therefore the proven Type154 metric is Server-returned Individual Game Record distance /100. Existing AgentServer LoginUserIndividualRecordGameRecord reads fdDistance from usp_IndividualRecordGetGame and serializes it as the same second DWORD.
+- Adjacent callback B 0x1415ED570 is raw1124 eServer_INDIVIDUAL_MISCELLANEOUS_NOTIFY, b32, vtable slot293 (+0x928). It copies 32 bytes to state +0x1C..+0x3B and corresponds to eight miscellaneous counters. It does not supply Type154 key1.
+- Alchemist Mix/Enchant callbacks update other state fields and do not write +0x08. Their packet handlers are not the Type154 source; withdraw the earlier Alchemist classification.
+- MissionHolder.UpdateByCondition now overrides client-supplied achievedPoint for Type154 in kind15 using usp_IndividualRecordGetGame.fdDistance /100; accumulative progress is monotonic. DB read errors fail closed. This does not implement Reward Step claim validation or legacy CompleteMission gating.
+- Full evidence: reports/R188607/R188607_Helper_Type154_IndividualGameRecord_Receive_And_Server_Crosswalk.md and reports/R188607/R188607_Helper_Type154_ServerProgress_Authoritative_Read_Guard.md.
 
 ### Helper raw312 step cursor and Server zero-count ACK — 2026-12-15
 - Client raw312 success parser reads count32 + count×(key32,value32), then `CTRCollectionHelperMissionManager::onRecvUserCollectionHelperMissionListOK` copies the map to manager +0x28 and marks loaded flag +0x39.
@@ -714,30 +702,25 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 ## R188607 Helper Mission — resource row reconciliation and grant trust boundary (2026-12-15)
 
 - Revalidated external resources in private research repository `Vaelith7K/TalesRunner-R188607-Server-Research` using encoding-aware header removal (CategoryInfo/StepInfo UTF-8 BOM; ConditionGroup/RewardInfo UTF-16LE). Correct counts remain **103** Helper MissionIDs, **103** GroupNums, **263** condition definitions, **320** StepInfo rows, and **640** reward rows. An intermediate 104/321 count was a parser artifact: BOM-prefixed header rows were counted as data; disregard it.
-- The Helper condition join contains exactly one type154 row: MissionID 23693, GroupNum 13284, ConditionNum 62129, fdType 154, operator 2, fdGoalPoint 2,100,000,000, accumulative true. This identifies the only Helper mission using type154, but does **not** prove its map key is ConditionNum or fdGoalPoint. ConditionGroup parser layout confirms record +0x10 is fdGoalPoint; type154 evaluator's actual lookup-key argument still needs a field/callsite crosswalk.
-- Server `Mission.Handle_UpdateMission` validates count, unique ConditionNums, and membership in the mission's configured ConditionGroup, then passes client-supplied achievedPoint values to `MissionHolder.UpdateByCondition`. For kind15, that method persists the supplied values after checking MissionInfo kind and condition membership; it does not independently derive them from authoritative game events. Do not use this generic update as reward eligibility proof.
+- The Helper condition join contains exactly one Type154 row: MissionID 23693, GroupNum 13284, ConditionNum 62129, operator 2, fdGoalPoint 2,100,000,000, accumulative true. Its Client evaluator key is now proven as constant Map Key1 -> raw1989 second DWORD (Individual Game Record distance), not ConditionNum or fdGoalPoint; the metric is distance /100.
+- Server `Mission.Handle_UpdateMission` validates count, unique ConditionNums, and membership in the mission's configured ConditionGroup. `MissionHolder.UpdateByCondition` now special-cases Type154 for kind15 and recomputes distance /100 from `usp_IndividualRecordGetGame.fdDistance`; other condition types still use client-supplied achievedPoint. The Type154 override is not a Reward Step claim validator.
 - Legacy `Handle_MissionGiveReward` calls `usp_mission_GiveRewardEx` with challengeState 5 and strengthenItemNum -1, then returns rewardType/rewardID/amount rows. SQL body is unavailable; this is not proof of per-step idempotency or Helper grant semantics. Existing `MissionGiveReward_ACK` row format is five Int32s (20 bytes), but its outer packet format is different from Reward Step ACK.
 - Existing class-2904 UserPoint route is a read path (`usp_requestUserPoint`); no authoritative write/grant route for class2904 or class100 has been established. No SQL schema/procedure inferred.
-- Current state: Reward Step remains blocked pending type154 key crosswalk, authoritative condition/event validation, persisted step cursor, and atomic class100/class2904 grant boundary. No production source or opcode mapping changed; no build/runtime/live Client test.
+- Current state: Type154 receive/source crosswalk and kind15 progress guard are complete at static/source level. Reward Step remains blocked pending authoritative validation for other Helper condition types, Server-owned per-MissionID step cursor, and atomic class100/class2904 grant boundary. No Reward Step handler/opcode/SQL has been added; no build/runtime/live Client test.
 
 - Additional Server candidate found in `AgentServer/AgentServer.Packet/LobbyHandle.cs`: `ClaimCollectionMonthReward` runs `usp_giveItemByDescNum` with `usernum`, `itemDescNum`, `pcheck=1`, `pGiveCount=1`, and output `ret` inside a MySQL transaction, then updates its one-time claim marker before commit. This proves an existing item-by-description grant primitive and a transaction pattern are used by another feature. It does not prove that Reward Step class100 rows should call this procedure, nor that its output/side effects are compatible with Helper step claims. Class2904 point mutation remains unproven; `usp_requestUserPoint` is read-only in the inspected source.
 
 
 ## Current Reward Step state — updated 2026-12-15
 
-- Current investigation remains R188607 Collection Helper / Mission Reward Step. Latest verified branch HEAD before this documentation increment was `cc3bde6d9c7c5595649871844e4b3c994a56ff18`; subsequent report/worklog/context documentation commits are tracked on the same branch. Re-check HEAD before future edits.
-- Raw Client receive parser contracts are now established in `reports/R188607/R188607_RewardStep_And_Helper_Raw_ACK_Parser_Contracts.md`:
-  - Raw836 success = 8-byte header + Int32 count + count × 20-byte reward records.
-  - Raw1851 failure = 8-byte header + signed Int16 status.
-  - Raw312 user-list success = Int32 count + count × (DWORD key + DWORD value), inserted into an ordered map.
-  - Do not assign semantics to Reward Step header DWORDs or trailing two reward-record DWORDs without more evidence.
-- Grant-boundary audit is in `reports/R188607/R188607_CollectionHelper_RewardStep_Grant_Boundary_And_Idempotency_Source_Audit.md`.
-- Class-100 item grant: existing `usp_giveItemByDescNum` call pattern is present. Attendance uses a feature-specific unique claim-ledger row and item grants in one transaction. Collection Renewal also uses a transaction, but its visible precheck is outside the transaction and marker update is unconditional; do not treat it as a proven race-safe Helper claim pattern.
-- Class-2904 point grant: not found in a player-facing path. `usp_requestUserPoint` is read-only; `usp_GM_giveUserPoint` is only observed in the GM dialog and is not a proven Reward Step transaction.
-- Progress trust boundary: kind-15 Mission updates accept client-provided achievedPoint values after membership checks; the kind-15 holder branch does not recompute from authoritative gameplay events or enforce monotonicity. Current ConditionDBCheck overlaps only Helper condition types 22, 26, and 51. Never authorize a Helper step reward from client-reported progress alone.
-- Remaining blockers: (1) prove the type154 evaluator's exact condition-record key field; (2) trace authoritative Server event sources for Helper condition families, especially 44/65, Emblem-backed 152/155, and Alchemist-backed 154; (3) establish Server-owned per-MissionID step cursor and replay-safe combined class100/class2904 claim persistence; (4) resolve collision-free logical opcodes and add exact dispatch/serializers only after contracts are proven.
-- Verification: static Client disassembly and Server source validation only. No production source/opcode/SQL/config change, Release build, runtime, DB, packet-capture, or live Client verification in this increment.
-
+- Client raw836 success, raw1851 failure, and raw312 user-list parser contracts are resolved in reports/R188607/R188607_RewardStep_And_Helper_Raw_ACK_Parser_Contracts.md. Server Reward Step request/ACK dispatch and serializers remain absent; raw1651 collides with an existing logical ACK enum and must not be mapped without a distinct target.
+- Type154 is no longer a blocker for source identification: raw1989 Individual Game Record Notify -> callback slot292 -> Type154 event; the metric is returned distance /100. MissionKind15 progress updates now recompute Type154 from existing usp_IndividualRecordGetGame.fdDistance instead of trusting the Client. Legacy ConditionDBCheck still omits Type154, and the CompleteMission SQL body is unavailable.
+- Type44: 51 Helper missions are stage-play-count tasks; Client event44 uses an optional-like payload and nested map/mode matching. Exact payload-to-Server-PlayingMapNum join remains unresolved.
+- Type65: 9 Helper missions are Normal-difficulty boss-clear tasks; Client event65 emits value1, but Server GameEndType is client-supplied and is not sufficient proof of clear.
+- Class100 item grant primitive exists through usp_giveItemByDescNum; Attendance has a feature-specific unique claim-ledger + grant transaction. This is not yet a Helper schema.
+- Class2904 UserPoint read/query path is proven (raw1127 group2904 -> existing Handle_GetUserPoint); a player-facing class2904 grant/write path remains unproven.
+- Remaining blockers: authoritative validation for other Helper condition types, controlled Server StepInfo threshold loading (MissionHolder has no StepInfo loader), per-MissionID step cursor persistence/replay protection, and atomic class100/class2904 grant transaction.
+- Verification: static Client EXE disassembly and Server source review only. No Release build, tests, runtime, DB execution, packet capture, or live Client verification.
 
 ### UserPoint 2904 candidate inventory — 2026-12-15
 
@@ -748,19 +731,17 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
   - DiceBoard and TalesKnight reward procedures do not establish a visible class-2904 path in inspected callers.
 - These procedures' SQL bodies are unavailable. Their generic result columns do not prove they grant class2904 or update the same balance queried by `usp_requestUserPoint`. Do not call them class-2904 grant paths without SQL or runtime evidence.
 - `usp_GM_giveUserPoint` is the only explicit generic UserPoint write callsite found in the inspected source set, but it is GM-only and not a valid player Reward Step implementation.
-- Next: if the SHA-verified EXE is available, trace the Helper Shop raw1127 sender's argument value 2904; otherwise continue the already documented type154 key-field and authoritative event-source investigation without guessing.
+- The Helper Shop raw1127 sender is already traced: it sends rewardGroup 2904 and the existing Server handler is a read/query path. Remaining point-side task is a proven player-facing grant/write primitive, not another request handler.
 
 
-### Type 154 key-1 trace — updated 2026-12-15
+### Type154 receive/source crosswalk — definitive 2026-12-15
 
-- The verified EXE is available in Library; SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Opcode CSV SHA-256: `0e79f33d391291d48376bb6585e6e6ed52a30c317ec1ab5ccc363ba32cc0397b`.
-- Type154 evaluator `0x14172DC30` uses constant Map Key 1 (initialized in r12d), not ConditionNum or fdGoalPoint. Map initializer `0x141104DE0` maps key 1 to DWORD state +0x08. The evaluator scales the value by /100.
-- Client callback `0x1415ED490` copies 24 bytes into state +0x04..+0x1B; state +0x08 is therefore callback payload DWORD at offset +0x04. It emits a Client Mission event record (154,1).
-- Alchemist Mix/Enchant updaters modify other fields (keys 8–15 / +0x1C etc.) and do not write +0x08. Do not claim Type154 is driven by Mix/Enchant.
-- Exact raw receive opcode/indirect callback registration and Server payload source are unresolved. StatSystemMyInfoAck is variable page/title/node data, not proven to be this fixed 24-byte record.
-- Full trace: `reports/R188607/R188607_Helper_Type154_Key1_State_Payload_Trace.md`; correction appended to `R188607_Helper_Condition_Client_Evaluator_Dispatch.md`.
-- Immediate next task: trace the indirect registration invoking `0x1415ED490` to the Client receive parser/raw opcode, then match the 24-byte record to a Server ACK/notify serializer and authoritative source.
-
+- Client EXE SHA-256: 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4; opcode CSV SHA-256: 0e79f33d391291d48376bb6585e6e6ed52a30c317ec1ab5ccc363ba32cc0397b.
+- raw1989 eRoom_INDIVIDUAL_GAME_RECORD_NOTIFY (b24) -> parser 0x1406D07CB -> CTRNetEventHandler slot292 -> 0x1415ED490. Type154 key1 reads the second DWORD (distance) and scales /100.
+- Correct RTTI vtable base 0x141F51F08 / COL 0x142689728; callback A slot292, callback B slot293. Callback B belongs to raw1124 b32 miscellaneous notify and copies 32 bytes; previous slot25/26 and 24-byte callback-B notes are withdrawn.
+- Server RoomServer serializer writes playCount,distance,clearCount,firstCount,secondCount,thirdCount; GameRoomEvent.Execute_GameEnd sends it after normal game results. Existing AgentServer read procedure usp_IndividualRecordGetGame returns fdDistance for the same second record field.
+- Server kind15 Type154 progress guard is implemented in MissionHolder; Reward Step claim validation must still re-read this metric at claim time.
+- Definitive reports: R188607_Helper_Type154_IndividualGameRecord_Receive_And_Server_Crosswalk.md and R188607_Helper_Type154_ServerProgress_Authoritative_Read_Guard.md.
 
 ### UserPoint 2904 direct Client/Server path — updated 2026-12-15
 
@@ -774,21 +755,10 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
   - raw364 -> logical1010 ACK serializes type, total/accumulated, current as three DWORDs.
 - This is a proven read/query path for Helper Shop UserPoint group 2904. Do not add a duplicate Request handler. It does not prove Reward Step class-2904 grant/write or idempotency.
 - Updated reports: `R188607_HelperPoint_2904_UserPoint_Path.md` and `R188607_UserPoint_2904_PlayerReward_Procedure_Candidate_Audit.md`.
-- Remaining separate blocker: identify the Client raw receive source for Type154's 24-byte state callback payload, and find authoritative Server event/data source. The class-2904 grant/write path remains unproven.
+- Type154 raw receive and Server field source are resolved (raw1989 distance /100). Remaining UserPoint blocker is a player-facing class-2904 grant/write path; Reward Step still needs cursor/idempotency and atomic grant persistence.
 
 
-- Type154 callback pointer-array clue: .rdata array starts at `0x141F52760`; slot25 -> `0x1415ED490`, slot26 -> `0x1415ED570`. No direct base reference or preceding MSVC COL was found, so do not classify it as a packet dispatch table/vtable or assign a raw opcode from its slot index. See the Type154 trace report.
-
-
-### Latest Type154 callback refinement — 2026-12-15 (supersedes earlier unresolved-key wording)
-
-- The Type154 evaluator's lookup key is already resolved: constant Map Key1 -> DWORD state +0x08. Do not treat this as an outstanding key-crosswalk task; older paragraphs above that say the exact Type154 key is unresolved are historical and superseded by `R188607_Helper_Type154_Key1_State_Payload_Trace.md`.
-- Callback A `0x1415ED490` copies a 24-byte RDX payload into state +0x04..+0x1B and emits Client Mission event (154,1).
-- Adjacent callback B `0x1415ED570` copies another 24-byte payload into state +0x1C..+0x33 without emitting that same Type154 event. Both use the same state accessor and session/global gate. The destination ranges form a contiguous 0x30-byte region, but there is no proof that one packet invokes both callbacks.
-- Key1's backing DWORD at state +0x08 is payload DWORD +0x04 of callback A. Callback B does not write it.
-- Their pointers occupy slots25/26 in the .rdata function-pointer array at `0x141F52760`; array owner and receive registration are unknown. No direct base reference was found. Do not infer raw opcode from table slot.
-- Current exact next target: identify the owner/registration or indirect dispatch path that calls callback A/B, then trace RDX to the raw receive parser. After that, match the 24-byte payload to the Server-side serializer and authoritative source.
-- Updated report: `reports/R188607/R188607_Helper_Type154_Key1_State_Payload_Trace.md`.
+- Vtable correction: callbacks are entries in RTTI-backed CTRNetEventHandler vtable base `0x141F51F08`; slot292 -> `0x1415ED490` and slot293 -> `0x1415ED570`. The earlier subrange/slot25/26/no-COL interpretation is withdrawn; raw IDs are established by receive parser cases, not vtable slots.
 
 
 ### Type154 definitive receive and Server field crosswalk — 2026-12-15
