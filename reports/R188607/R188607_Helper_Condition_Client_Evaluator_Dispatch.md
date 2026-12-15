@@ -416,3 +416,30 @@ Client binary: `trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c8
 - Before production edits, audit the actual dispatcher/Profile routing and place the evaluator in the R188607-specific runtime path; do not introduce a shared cross-profile Handler.
 - Required tests: all 13 selector mappings; whitelist vs direct truncation; positive/negative float truncation; missing selector => 0; selector-9 extra term; active bonus included/excluded by mission; attribute cap after bonus; bonus SQL failure; accumulative progress never decreases.
 - Verification remains static Client disassembly and GitHub source inspection only. No production C#, SQL, migration, opcode, configuration or database change; no Build, Runtime or Live Client test.
+
+
+## 2026-12-15 Type153 persistence-integrity and dispatch audit
+
+### Existing progress trust boundary
+
+- Current R188607 and legacy Mission paths both enter `MissionHolder.UpdateByCondition`; for kind 15, the method persists the supplied value for Type153 without a Server-side recomputation or an accumulative high-water check. Type154 is the only kind-15 condition recalculated there today.
+- `Mission.Handle_UpdateMission` accepts client condition values and calls `MissionHolder.UpdateByCondition`. `Mission.Handle_CompleteMission` also accepts client condition values, updates them, then runs `ConditionDBCheck` and `usp_mission_CompleteMission`. Thus Type153 is client-fed on both mutation paths.
+- `Mission.Handle_MissionGiveReward` calls `usp_mission_GiveRewardEx` with `Account.Luck`; the procedure body is not present in the repository/library evidence inspected here.
+- Type153 is marked accumulative in the R188607 condition definitions. Blindly applying `max(previousStored, serverComputed)` is unsafe because the existing stored Type153 value may itself have been client-reported before this fix. A forged high legacy value would become permanent if treated as a trusted high-water mark.
+- The body of `usp_mission_ConditionUpdateAchievedPoints` and the underlying condition table schema were not available in the inspected repository/library sources. Do not assume that the procedure implements atomic MAX semantics or infer its table layout.
+- Therefore no Type153 production write was made. A safe implementation needs an explicit legacy-progress policy: (a) preserve existing values despite the possibility they were client-fed, or (b) rebaseline from server-computed values (which can reduce previously stored progress), or (c) introduce a separate authoritative high-water ledger and define how it gates legacy completion/reward procedures. No destructive/resetting migration may be applied without owner approval.
+
+### Profile dispatch audit
+
+- The current project uses Strategy A (one Client Profile per Server instance): `Conf.ClientProfileId` is loaded at startup, and each `ClientConnection.Profile` is constructed from that process-wide setting. The current process does not negotiate mixed profiles per connection.
+- `ClientConnection.HandleReceived` resolves the selected profile's RX mapping, then dispatches most logical opcodes through one shared enum switch. Existing R188607 raw intercepts cover selected Room/GuildMatch traffic, but Mission update/complete/reward still reach the shared `Mission` handler.
+- R188607 manifest pairs relevant to Type153 are UpdateMission raw 1169 -> logical 1983, CompleteMission raw 1214 -> logical 356, and GiveReward raw 370 -> logical 733. R188607's narrow ApprovedRxEntries are empty for these rows; the current broad test mapping includes them only when broad RX translation is enabled.
+- A profile-specific implementation must intercept these exact raw requests only when `rxMappingApplied` is true and the resolved logical opcode matches. If mapping is disabled or mismatched, reject/log; never fall through to the shared legacy Mission handler.
+- `AgentServer.csproj` is old-style .NET Framework 4.8 with explicit `Compile Include` entries, so any new R188607 source file must also be added to the project file.
+- The repository's GitHub Actions build workflow is manual (`workflow_dispatch`) and explicitly states that the owner must authorize the consolidated run after source audit. No workflow was triggered and no Build result is claimed.
+
+### Safe next implementation gate
+
+- Keep the Type153 evaluator research and exact Client transform documented above.
+- Before persistence changes, decide how to treat legacy Type153 progress; if choosing a new authoritative ledger, inspect the real DB schema/procedure contracts and prepare an additive migration plus claim-time gate.
+- Implement R188607-specific UpdateMission, CompleteMission and GiveReward routes with no fallback to `Mission` only after the progress trust policy is selected. Keep the R187237 source/behavior untouched.
