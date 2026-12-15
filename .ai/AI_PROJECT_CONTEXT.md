@@ -1110,3 +1110,13 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - New useful candidates: Type148 can read/recompute `UserItemCollection.fdPoint` through `LobbyHandle.RefreshCollectionProgress`; Types150/151 have Server-refreshed CoupleLevel/CouplePoint from `usp_coupleUpdateCoupleInfo`; Types119/128–130/146 have Server success-event candidates in Fishing/Alchemy handlers but opaque SQL and no Helper event bridge.
 - These are candidates, not approved progress writers. Type39 crop harvest, Type71 login time, Type155 title ownership, Type65 boss clear, and RoomServer-origin event bridging remain unresolved.
 - No production code, opcode, SQL, migration, config, DB, build, or runtime changes.
+
+
+## Helper Type153 stat evaluator — 2026-12-15
+
+- Direct disassembly of SHA-verified R188607 Client `trgame_unpacked(1).exe` (SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`) resolved Type153 at `0x141731FED`: it reads the paired Type152 child record's +0x10 DWORD as a stat selector and looks up that attribute in the Client account attribute tree.
+- Type153 applies +0.003 then ×100 and truncation toward zero only for selectors {1,2,9,87,121,185,231,256,287,322}; all other selectors are directly truncated. Selector 9 additionally adds a DWORD from account-context offset +0x66F8; semantic meaning remains unknown.
+- R188607 Server `Account.getAttr` reads the base `charAbilityAttr` map. `encodeUserCharAttr` separately merges active StatSystem bonuses for Client serialization. This is not yet proof that Type153's internal Client attribute source includes those bonuses. Mission-specific exclusion rules for 23781–23784 must be preserved.
+- Type155 remains blocked: current Server only has the AcquireEmblem stored-procedure call and a fixed ACK; no authoritative per-user acquired-title count/list source or procedure definition was established.
+- Evidence and disassembly details: `reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md`.
+- No production code, opcode, SQL, migration, config, DB, build, runtime, or Live Client changes/tests. Next: reconcile Type153 attribute/bonus source and selector-9 extra field; continue Type155 ownership-source trace; keep Reward Step claim blocked pending authoritative progress and atomic dual-reward persistence.
