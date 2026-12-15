@@ -1541,3 +1541,15 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Created `reports/R188607/R188607_Helper_Condition_Domain_Source_Candidate_Matrix.md` and updated Context.
 - No production code, opcode, SQL, migration, config, DB, build, runtime, packet capture, or Live Client changes/tests.
 - Next: disassemble Type153 stat retrieval and Type155 title count; inspect RoomServer farm/game event producers for Types2/16/17/34/39/60/63/71/79/84/103/139; then design the domain event bridge and claim-time evaluator.
+
+
+## 2026-12-15 — Helper Type153 stat evaluator disassembly
+
+- Revalidated current GitHub Branch and read Context/Worklog plus Reward Step and Helper condition reports before the pass.
+- Materialized the existing Library Client binary `trgame_unpacked(1).exe` and verified SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; no substitute executable was used.
+- Disassembled Client `getAchievedPoint` Type153 case at `0x141731FED` and its callees. Type153 looks up the paired Type152 child +0x10 as a stat selector in the Client account attribute tree. Selector whitelist {1,2,9,87,121,185,231,256,287,322} receives +0.003, ×100, then truncation toward zero; other selectors are directly truncated. Selector9 additionally adds a separate DWORD from account context +0x66F8, whose semantics remain unknown.
+- Compared current Server Account source: `getAttr` returns the base charAbilityAttr map, while `encodeUserCharAttr` separately merges StatSystem bonuses. No evidence yet proves Type153's Client internal attribute lookup includes the same bonus set. Resource exceptions for missions23781–23784 remain explicit.
+- Rechecked Type155 Server path: `Mission.Handle_AcquireEmblem` calls opaque `usp_emblem_AcquireEmblem` with userNum/emblemNum/rankResult=true and sends fixed AcquireEmblem_ACK. No user-owned title list/count loader or SQL definition is available in this branch source. Static EmblemInfo metadata is not ownership evidence.
+- Appended the detailed findings to `R188607_Helper_Condition_Client_Evaluator_Dispatch.md` and updated this Context/Worklog entry.
+- Verification: static disassembly, resource crosswalk, and GitHub source inspection only. No production C#, opcode, SQL, migration, or config changed; no DB, build, runtime, packet-capture, or Live Client test.
+- Next: resolve the Client account attribute backing source and selector9 extra value; map StatSystem bonus inclusion per mission; continue Type155 ownership crosswalk. Reward Step remains blocked on authoritative progress and a safe atomic class100 + class2904 claim/grant transaction.
