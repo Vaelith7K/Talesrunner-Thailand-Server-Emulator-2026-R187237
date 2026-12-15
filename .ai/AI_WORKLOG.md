@@ -1553,3 +1553,12 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Appended the detailed findings to `R188607_Helper_Condition_Client_Evaluator_Dispatch.md` and updated this Context/Worklog entry.
 - Verification: static disassembly, resource crosswalk, and GitHub source inspection only. No production C#, opcode, SQL, migration, or config changed; no DB, build, runtime, packet-capture, or Live Client test.
 - Next: resolve the Client account attribute backing source and selector9 extra value; map StatSystem bonus inclusion per mission; continue Type155 ownership crosswalk. Reward Step remains blocked on authoritative progress and a safe atomic class100 + class2904 claim/grant transaction.
+
+
+## 2026-12-15 — Type152/153 and Type155 Emblem/item gate correction
+
+- Follow-up disassembly of Client Type152 target `0x14172DD3D` confirmed it calls CTREmblemManager validation (`0x141043A30` -> `0x141047460`) using the condition GoalPoint. The validator resolves EmblemInfo metadata +0x10, follows metadata +0x3C into a secondary Client item/state tree, and applies predicate `0x140CB7B10` before Type152 returns the GoalPoint.
+- Type153 consumes the same nested Type152 GoalPoint as its stat selector. Thus Type152/153 stat missions require both the Emblem/item gate and the stat-threshold calculation; validating only the Account attribute is insufficient.
+- Type155 enumerates EmblemInfo nodes, applies the same linked item/state predicate, and returns the qualifying count. This fits the resource “acquire titles” description but the exact item predicate semantics and authoritative Server-side ownership source remain unknown.
+- Corrected the continuity report to preserve this gate and prevent implementing Type152/153 or Type155 as bare stat/metadata checks. Current Server has only the opaque AcquireEmblem procedure caller and no verified user title count/list loader.
+- No production C#, opcode, SQL, migration, or config change. No DB, build, runtime, or Live Client test. Next: identify the linked item/state predicate's exact inventory ownership contract and the matching Server persistence/query; then design combined Helper progress evaluation and atomic dual reward claim.
