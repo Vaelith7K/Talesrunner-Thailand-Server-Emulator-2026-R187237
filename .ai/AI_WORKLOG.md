@@ -790,3 +790,12 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Detailed report: `reports/R188607/R188607_RewardStep_Request_Send_And_Callback_Argument_Revalidation.md`. Existing request and gap reports also updated with this clarification.
 - No Server source, opcode approvals, SQL, or config changed; no build/runtime/live Client verification.
 - Next: trace raw receive dispatcher/parser for raw836/raw1851 and raw312; establish exact header/count/map serialization; continue authoritative event and grant transaction tracing.
+
+
+## 2026-12-15 — CTRNetEventHandler vftable callback slots identified
+
+- Parsed MSVC RTTI for `CTRNetEventHandler`; vftable base VA `0x141F51F08`. Constructor `0x1416467E0` stores it at global event-handler object field `0x142ADBA28`; singleton accessor `0x14010EF50` returns object rooted at `0x142ADBA10`.
+- Confirmed callback vftable entries: +0x788 / slot241 -> Reward Step success wrapper `0x1415EC0D0`; +0x790 / slot242 -> Reward Step failure wrapper `0x1415EC170`; +0x830 / slot262 -> Helper user-list success wrapper `0x1415ECB20`; +0x838 / slot263 -> Helper user-list failure wrapper `0x1415ECB40`.
+- This ties wrappers to the CTRNetEventHandler vftable but does not reveal raw opcode-to-slot selection or receive parser. Do not treat slot numbers as opcodes.
+- Report extended: `reports/R188607/R188607_RewardStep_Request_Send_And_Callback_Argument_Revalidation.md`.
+- Next: locate generic receive dispatcher/registration path that maps raw836/raw1851/raw312 to these callback slots; then prove parser fields. No Server source/approval/SQL/config change; no build/runtime/live Client test.
