@@ -164,3 +164,15 @@ The Type154 metric source is now cross-walked to the Server's Individual Game Re
 6. `GameRoomEvent` uses the client-fed RaceDistance for rank/finish/drop decisions and passes it as `raceRate` to `usp_gameresultPlayer`.
 
 **Security consequence:** the MissionKind15 Type154 guard prevents direct forgery of `achievedPoint` through `Mission.UpdateMission`, but it does not prevent a client from inflating the underlying RaceDistance before the Server persists `fdDistance`. “Server-owned” here means persisted/read by Server, not independently measured or physically authoritative. Reward Step must re-read fdDistance, but must not treat it as cheat-proof until the game-end distance input is validated or replaced with a Server-derived distance. No safe clamp can be derived from current MapInfo because MapMaxDistance is absent there and the DB procedure bodies are unavailable.
+
+
+## 2026-12-15 Type154 mission text and ten-step threshold resource cross-check
+
+The Client research resource rows identify the sole Type154 Helper mission:
+
+- MissionNum `23693`, Kind `15`, name `วิ่งสบายๆ Lv.%d`, description `ระยะวิ่งบรรลุ %dkm`.
+- ConditionGroup `13284`, ConditionNum `62129`, Type154, operator 2, GoalPoint 2,100,000,000, accumulative true.
+- `essenmissionstepinfo.txt` defines ten step thresholds: `100, 200, 500, 1,000, 2,000, 3,500, 5,000, 7,000, 10,000, 15,000`.
+- Client Type154 evaluator uses Individual Game Record distance /100. The step thresholds are therefore compared to the post-scale Client metric; exact raw DB unit/aggregation remains subject to the unavailable `usp_IndividualRecordUpdateGame` body.
+
+The Server currently has no StepInfo loader in `MissionHolder`; a Reward Step claim validator must load/provision these thresholds from verified resource data or an established Server DB source. Do not use the 2.1-billion GoalPoint sentinel as the step threshold.
