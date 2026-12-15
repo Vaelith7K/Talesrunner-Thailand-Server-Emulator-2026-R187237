@@ -1096,3 +1096,29 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Updated report: `reports/R188607/R188607_Helper_Type154_Key1_State_Payload_Trace.md`.
 - Exact unresolved edge: identify the owner/registration that invokes these callbacks and trace the source of RDX back to Client receive parsing/raw opcode; then match to a Server serializer and authoritative data source.
 - No production source/opcode/SQL/config changes; no build, runtime, DB, packet capture, or live Client test.
+
+
+## 2026-12-15 — Type154 raw receive and authoritative Individual Game Record field crosswalk completed
+
+- Recovered and disassembled the SHA-verified R188607 EXE and traced the generic receive dispatcher `0x1406C7380` (jump table `0x1406E5B88`, index rawOpcode-2).
+- Raw1989:
+  - Client CSV: `eRoom_INDIVIDUAL_GAME_RECORD_NOTIFY`, fixed `b24`.
+  - Receive case `0x1406D07CB` calls wrapper `0x140761DF0`, which requests exactly `0x18` bytes from common stream reader `0x1402DF230`.
+  - Case dispatches to `CTRNetEventHandler` vtable slot292 (`+0x920`) -> `0x1415ED490`.
+  - Callback A copies 24 bytes into condition-state object +0x04..+0x1B and emits Client Mission event (154,1).
+- Vtable ownership correction:
+  - Correct vtable base `0x141F51F08`; COL pointer `0x142689728`; Type Descriptor is `.?AVCTRNetEventHandler@@`.
+  - Callback A is slot292 at `0x141F52828`; callback B is slot293 at `0x141F52830`.
+  - Earlier local slot25/26 and “no COL” notes were wrong because the inspected subrange at `0x141F52760` was mistaken for the vtable base. They are explicitly withdrawn in the updated report.
+- Server crosswalk:
+  - `RoomServer/RoomServer.Packet.Send/GameRoom_UpdateIndividualGameR.cs` writes six Int32s in order: playCount, distance, clearCount, firstCount, secondCount, thirdCount. The second DWORD is returned column `distance`.
+  - `GameModeHandle.GameMode_MiniGame_RoundThread` sends this notification after its result path.
+  - Room logical opcode1451 maps to raw1989 in `R188607RoomOpcodeTranslator`; `RoomServer.Structuring.Account.SendAsync` applies the room TX translation for `WriteRoomOpcode` packets.
+  - Type154 evaluator Map Key1 -> state +0x08 -> second DWORD of raw1989 -> Server-returned Individual Game Record distance. Evaluator scales it by /100. Therefore Client Type154 achieved metric is distance/100.
+- Adjacent callback B is also resolved:
+  - raw1124 `eServer_INDIVIDUAL_MISCELLANEOUS_NOTIFY`, descriptor `b32`, parser case `0x1406D0810`, wrapper `0x1407616B0` reads 32 bytes and calls vtable slot293 -> `0x1415ED570`.
+  - Callback B copies 32 bytes (two movups blocks) into state +0x1C..+0x3B. Earlier 24-byte interpretation is corrected.
+  - Server `LoginUserIndividualRecordMiscellaneous` serializes eight counters in that 32-byte record; R188607 outer candidate map contains raw1124 -> logical874.
+- New definitive report: `reports/R188607/R188607_Helper_Type154_IndividualGameRecord_Receive_And_Server_Crosswalk.md`. Existing Type154 trace report corrected and linked to the new crosswalk.
+- Remaining: SQL body of `usp_IndividualRecordUpdateGame` is unavailable, so aggregation/transformation semantics are not assumed. Build/runtime/DB/packet capture/live Client verification not performed. No production source/opcode/SQL/config changed.
+- Next: design a Server-side Reward Step validator that reads the existing Server-owned Individual Game Record distance contract, normalizes it by /100, and compares against the proven Helper StepInfo thresholds. Keep step cursor/idempotency and class100/class2904 grant transaction as separate blockers; do not use client-supplied kind15 achievedPoint.
