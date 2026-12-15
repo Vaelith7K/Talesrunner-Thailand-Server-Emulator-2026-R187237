@@ -113,3 +113,16 @@ This case reads no packet-body fields before invoking the failure callback with 
 - The active `R188607OpcodeTable.cs` has no candidate `Entry` for Client raw836 (`MISSION_GIVE_REWARD_STEP_ACK`) or raw1851 (`MISSION_GIVE_REWARD_STEP_FAILED_ACK`). `Opcodes.cs` has no dedicated logical enum for either packet name/value, and `R188607OpcodeTable.ApprovedTxEntries` is empty.
 - `ClientConnection.SendAsync` resolves logical opcodes through `Profile.Tx.Resolve`; with no approved TX pair, an unrecognized logical value remains unchanged. Therefore adding only a packet serializer with a guessed logical/wire opcode would not establish correct Client wire output.
 - The raw836 success and raw1851 failure parser contracts remain statically proven on the Client side, but Server-side enum, TX mapping, serializer, and handler are all absent. Do not choose logical targets or activate mappings without the collision/evidence review required by the protocol-profile system.
+
+
+## 2026-12-15 Server legacy MissionGiveReward path is distinct from Helper Reward Step
+
+Current Server source confirms:
+
+- Legacy `Mission.Handle_MissionGiveReward` reads exactly two DWORDs (`missionKind`, `missionNum`), hardcodes `challengeState=5`, and calls `usp_mission_GiveRewardEx`.
+- `usp_mission_GiveRewardEx` receives userNum, missionKind, missionNum, pLucky, challengeState, strengthenItemNum=-1. C# reads MissionNum rows from result set 1 and rewardType/rewardID/amount/playTime from result set 2.
+- Legacy `MissionGiveReward_ACK` serializes missionList count, (kind,missionNum) pairs, reward count, then 20-byte reward rows (type,id,count,int.MaxValue,0).
+- The new Client Reward Step request is 12 bytes: unresolved pointer-derived DWORD, MissionID, StepIndex. The new ACK parser contract is fixed 8-byte header + count + 20-byte rows (success) or 8-byte header + signed 16-bit status (failure). It is not the legacy ACK layout.
+- Server `MissionInfo` stores only mission-level `challengeState` and condition points; there is no per-step claimed-state field. No StepInfo/step-claim loader was found.
+
+The legacy stored procedure has no StepIndex parameter and its SQL body is absent. Shared 20-byte reward-row width does not prove that it can grant Helper per-step rewards. Do not route raw1651 to the legacy handler or reuse `usp_mission_GiveRewardEx` without procedure-body and idempotency proof.
