@@ -101,3 +101,27 @@ The callback `0x1415ED490` is referenced through a function-pointer table in `.r
 - Zero-based slot 25 (entry VA `0x141F52828`) points to `0x1415ED490`; slot 26 points to `0x1415ED570`.
 - The array contains function pointers but the preceding entry is also a code pointer, not an MSVC Complete Object Locator. No direct code reference to the array base was identified in the static scan. It therefore cannot yet be classified as a raw-packet dispatch table or a normal RTTI-backed vtable.
 - The slot index is a useful registration clue only; it does not establish raw opcode 25, raw opcode 154, or any protocol ID.
+
+
+## 2026-12-15 follow-up — paired 24-byte state callbacks
+
+Further disassembly of `0x1415ED490` and its adjacent table entry `0x1415ED570` shows a contiguous state-write pattern:
+
+| Callback | Source | Destination | Visible Type154 event |
+|---|---|---|---|
+| `0x1415ED490` | RDX payload +0x00..+0x17 (24 bytes) | state +0x04..+0x1B | Yes: emits (154,1) |
+| `0x1415ED570` | RDX payload +0x00..+0x17 (24 bytes) | state +0x1C..+0x33 | No matching Type154 event |
+
+Both callbacks obtain the same state object through `0x141105000`, perform the same gate checks against the session/global state rooted at `0x14003B050` and offset +0x5430, and copy their respective 24-byte blocks only when the gate allows it. The destination ranges are adjacent and non-overlapping, so together they populate a contiguous 0x30-byte state region from +0x04 through +0x33.
+
+This makes the pair a stronger structural candidate for a two-part state update than treating the first 24-byte payload in isolation. It still does not prove the two callbacks are invoked by one network packet, share a raw opcode, or are registered through the same receive parser. The raw receive path and callback owner remain unresolved.
+
+Type154's evaluator reads map key1 -> state +0x08, which is the second DWORD of callback A's 24-byte payload. Callback B's write begins at +0x1C and therefore does not supply the Type154 key1 field.
+
+### Static boundary check
+
+- Disassembly confirms the writes and event emission described above.
+- The pointer array at `0x141F52760` contains these two callback pointers at slots25/26. A direct code reference to the array base has not been found; no packet opcode can be assigned from the slot numbers.
+- No Server packet serializer/handler or authoritative DB source has yet been matched to these callbacks.
+
+Verification remains static Client disassembly plus Server source inspection only. No build, runtime, packet capture, DB, or live Client test.
