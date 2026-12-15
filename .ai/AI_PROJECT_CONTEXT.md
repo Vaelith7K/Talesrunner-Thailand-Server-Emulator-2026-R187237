@@ -679,3 +679,11 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Writers: 0x1411050F0 updates +0x28/+0x2C/+0x30 according to CClientItemList metadata WORD +0x2 values 0x03FC/0x0401/0x0BB8/0x0BB9/0x1388; 0x141104B90 updates +0x1C/+0x20 from item/grade-like metadata via 0x141105220; 0x1411052B0 increments +0x30 for key12, +0x34 for key14, +0x38 for key15, +0x24 for key13 (observed caller 0x1410DA6D0 passes 12, business event identity unresolved).
 - This establishes exact map structure and update fields but not business labels or Helper condition154 key-to-counter mapping. Do not implement until external Helper condition rows or further evidence identifies the configured key.
 - Detailed report: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md.
+
+
+### Helper raw312 step cursor and Server zero-count ACK — 2026-12-15
+- Client raw312 success parser reads count32 + count×(key32,value32), then `CTRCollectionHelperMissionManager::onRecvUserCollectionHelperMissionListOK` copies the map to manager +0x28 and marks loaded flag +0x39.
+- Manager accessor 0x1400F2FA0 looks up by Helper MissionID; found -> stored value +1, absent -> 1. Reward Step builder uses this as the next StepIndex. Neutral semantic label: per-MissionID zero-based step cursor; whether it means last-claimed index or completed-step count is not distinguished by Client code.
+- Server has no explicit ClientConnection case for logical 1747. Default path catches it in PackedAckMap: request1747 -> ACK1976, one Int32. PackedEmptyAck writes one zero Int32, which Client parses as count=0. Thus Server sends a valid empty raw312 map, not progress. LobbyUnhandledHandle's ignored case is shadowed by PackedAckMap.
+- Client defaults missing MissionID keys to StepIndex1. Existing Server `MissionInfo.challengeState` is not proven equivalent; legacy paths use 2/5 states. Do not serialize challengeState directly without proving kind15 persistence semantics.
+- Detailed report: reports/R188607/R188607_CollectionHelperMission_UserList_Request_ACK_ServerGap.md. No source/opcode/SQL/config changes; no build/runtime/live Client test.
