@@ -1129,3 +1129,12 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Type155 enumerates EmblemInfo records, follows the same linked item/state predicate, and returns the count of qualifying records. This aligns with the resource description “acquire titles,” but exact predicate semantics and authoritative Server ownership/count source remain unproven.
 - Current Server's `usp_emblem_AcquireEmblem` call remains opaque and no per-user title/emblem list/count loader is established. Do not infer ownership from EmblemInfo metadata or the fixed AcquireEmblem ACK.
 - Detailed addresses and evidence are appended to `reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md`. No production code/opcode/SQL/config changes; no DB/build/runtime/live Client tests.
+
+
+## Critical Helper dispatch-table correction — 2026-12-15
+
+- Supersedes the immediately preceding claim that Type152 is Emblem-gated. Reconstructed the two-stage Client condition jump table (type-2 -> byte slot -> relative target): Type152 slot74 -> `0x14172DD56`; Type153 slot75 -> `0x141731FED`; Type155 slot77 -> `0x1417321CA`.
+- Actual Type152 only returns condition +0x10 GoalPoint. It does not call CTREmblemManager. Type153 reads the nested Type152 GoalPoint as stat selector and performs the stat evaluation. Remove any Emblem prerequisite from Types152/153.
+- Actual Type155 calls CTREmblemManager and enumerates EmblemInfo nodes; for each it resolves record-relative +0x3C through secondary tree `0x14298A300`, invokes recursive predicate `0x140CB7B10`, and counts only records passing the predicate. The predicate is a recursive generic condition evaluator; whether the secondary tree is user inventory, static item metadata, or another account-state collection remains unknown.
+- R188607 resource header confirms tblembleminfo columns including fdItemNum/fdFarmItemNum and essenemblemmissioninfo mission->emblem mapping. +0x3C-to-column mapping is still unproven. Do not assume the predicate is ownership until the secondary tree's population/data owner is traced.
+- Detailed corrected evidence in `R188607_Helper_Condition_Client_Evaluator_Dispatch.md`. No production code/opcode/SQL/config changes; no DB/build/runtime/Live Client test.
