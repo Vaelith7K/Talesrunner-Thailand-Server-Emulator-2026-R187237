@@ -1252,3 +1252,14 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Helper B itself calls `0x141460740` with `UseHealImage` (string 0x141D09CA8), not `boss_gauge_only_`. It then calls vtable +0x20, `0x14150D740(…,4)`, vtable +0x90 and +0x30; return must be 6 and an additional DWORD <=0 before event emission.
 - Withdraw earlier attribution that helper B queries `boss_gauge_only_`. Current interpretation: Type65 producer B is reached from an ObjectBossEnergy path gated by absence of DecreaseObjectUserAttack and checks UseHealImage. The semantics of these properties/counters and Server-side equivalent remain unknown.
 - Updated Type44/65 report; no production changes. Static Client EXE analysis only.
+
+
+## 2026-12-15 — Type65 producer-A caller inputs traced
+
+- Checked callers `0x140999DE9`, `0x1409A8D4C`, `0x140A875A3`, `0x140B4F2B6`, and `0x140B59DDE` of helper `0x141474B40`.
+- Observed caller pattern: virtual method +0x280 returns a value; caller subtracts a threshold/value and passes the signed difference in EDX with R8D=-1. In one caller, GameMode 2 takes alternate path `0x140726410`; other modes use Type65 producer A.
+- Producer A checks an eligible Client node with DWORD +0x30 == 0xA0, validates a keyed ConditionGroup record, and emits (65,1) only when EDX difference <=0 and the checks pass. This is a generic threshold-crossing pattern; boss-death semantics are not proven.
+- Producer B separately follows the ObjectBossEnergy / no-DecreaseObjectUserAttack path and checks UseHealImage; the boss_gauge_only_ check is an alternate branch, not helper B.
+- Therefore Type65 has at least two distinct Client emission routes. Do not assume all nine Helper Type65 resource rows use one BossCtrl field or a single Server boss HP state.
+- Updated Type44/65 report. Static Client EXE disassembly only; no production changes or runtime/build/DB verification.
+- Next: resolve ConditionGroup key/record and +0x280 virtual targets; correlate Type65 resource rows to producer A vs B and identify an independently verifiable Server-side condition.
