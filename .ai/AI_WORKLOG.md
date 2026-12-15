@@ -1145,3 +1145,32 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Confirmed `MissionHolder.ConditionDBCheck` still omits Type154 and `Handle_CompleteMission` calls this separate legacy check before `usp_mission_CompleteMission`. The SQL procedure body is unavailable, so do not claim the Type154 progress patch proves legacy CompleteMission eligibility.
 - The new guard only prevents future client-forged Type154 achievedPoint values through the MissionKind15 UpdateByCondition path. Old forged values persisted before this patch may remain.
 - A Reward Step claim handler must re-read the authoritative Individual Record distance at claim time; it must not trust cached or previously persisted achievedPoint. Clarification appended to `R188607_Helper_Type154_ServerProgress_Authoritative_Read_Guard.md`.
+
+
+## 2026-12-15 — Helper Condition Types 44/65 stage event analysis
+
+- Rejoined the R188607 research resources (EssenMissionInfo + ConditionGroupList + ConditionGroup): Helper set = 103 missions, 103 groups, 263 condition rows. Type44 = 51 missions (23699–23749), descriptions are stage-play-count tasks. Type65 = 9 missions (23750–23758), descriptions are Normal-difficulty boss-clear-count tasks.
+- Type65 resource/map-list crosswalk:
+  - 23750 Boss Training -> 80-02
+  - 23751 Hellfire -> 81-02
+  - 23752 Toy Valley / Abandoned Amusement Park -> 82-02
+  - 23753 Forgotten Angel Temple -> 83-01
+  - 23754 Frozen Mountain -> 84-01
+  - 23755 Sweet Forest -> 85-01
+  - 23756 Snow Queen -> 86-01
+  - 23757 Abyss Demon Temple / Haru -> 801-01
+  - 23758 Re: Boss Training (Henry) -> 800-01
+  - These are the basic-map entries in the respective map_list_boss resource files; numeric conversion to Server MapNum still needs validation against deployed map data.
+- Client Type44 event:
+  - Event id 0x2C (44) emitted from function 0x141655E80; value comes from optional-like payload via 0x140175D00; event is sent through helper 0x1417237B0 and then 0x1417224E0.
+  - Type44 evaluator resolves nested child records (root type1, subtypes31/80) and uses a current map/mode selector. Exact event-value-to-Server-PlayingMapNum mapping and nested child data origin remain unresolved.
+- Client Type65 event:
+  - Event id 0x41 (65), value1, emitted by 0x141474D74 and 0x1414765BE after Client global game-mode gating.
+  - Type65 evaluator includes nested child types1/31/80 and additional 156/157 lookups. Exact success/difficulty predicate still needs mapping.
+- Server source boundary:
+  - NormalRoom has integer MapNum, PlayingMapNum, GameMode, RoomKindID, RuleType and isPlaying.
+  - GameRoomEvent.Execute_GameEnd is the result boundary.
+  - GameRoomHandle.Handle_GameEndInfo reads Client-supplied GameEndType Int16 and RaceDistance float and assigns them directly. No independent boss-clear validation was found in that handler.
+  - GameEndType 1/2/5 are ranked result states and 3/4 nonfinish/failure-like in ordinary mode, but because the values are Client-supplied they are not sufficient proof of a Type65 boss clear.
+- New report: reports/R188607/R188607_Helper_Type44_Type65_StageEvent_And_Server_Result_Audit.md.
+- No Type44/65 production code changes. Next: trace Type44 optional payload and exact MapNum mapping; trace Type65 clear/difficulty predicate; do not implement from client achievedPoint or client GameEndType alone.
