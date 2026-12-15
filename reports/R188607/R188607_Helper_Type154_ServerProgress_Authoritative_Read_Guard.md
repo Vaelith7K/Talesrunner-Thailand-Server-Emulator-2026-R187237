@@ -57,3 +57,10 @@ No stored procedure, table, schema, opcode, ACK serializer, or production config
 - Static Client EXE disassembly and Server source crosswalk.
 - Static source review of the new helper and kind15 branch.
 - No Release build, unit/integration test, runtime, DB execution, packet capture, or live Client verification was performed.
+
+
+## Additional boundary — legacy CompleteMission is not covered
+
+The Type154 override runs when `MissionHolder.UpdateByCondition` is invoked for MissionKind15. It does not add Type154 to `MissionHolder.ConditionDBCheck`, whose existing switch still covers only types 12, 22, 26, 28, 37, 51, 75, 78, 94, and 113. `Handle_CompleteMission` calls that separate check and then `usp_mission_CompleteMission`; the procedure body is unavailable. Therefore this patch proves that new kind15 progress updates cannot forge Type154 achievedPoint, but it does not prove legacy completion eligibility is correctly gated by Type154 or that Reward Step claims are safe.
+
+Also, old forged Type154 achievedPoint values persisted before this change may remain in the database. A future Reward Step claim handler must always re-read the authoritative Individual Record distance at claim time rather than trust cached or previously persisted condition progress.
