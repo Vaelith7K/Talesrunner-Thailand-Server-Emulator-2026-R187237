@@ -1042,3 +1042,18 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - New report: `reports/R188607/R188607_UserPoint_2904_PlayerReward_Procedure_Candidate_Audit.md`.
 - No production source, opcode, SQL, or configuration changes; no build/runtime/DB/live Client test.
 - Next: trace Client raw1127 Helper Shop sender if the verified EXE can be accessed; inspect SQL only if actually available; continue type154 key-field and authoritative event-source analysis.
+
+
+## 2026-12-15 — Type 154 key-1 and payload writer resolved from verified EXE
+
+- Located the SHA-verified Client EXE in Library and materialized it for disassembly. SHA-256 confirmed: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Opcode CSV SHA-256: `0e79f33d391291d48376bb6585e6e6ed52a30c317ec1ab5ccc363ba32cc0397b`.
+- Corrected the Type154 interpretation:
+  - Evaluator `0x14172DC30` initializes `r12d=1`; Type154 branch `0x141732135` passes that value as the map key and reads the mapped DWORD, then scales it by /100.
+  - Map initializer `0x141104DE0` backs Map Key 1 with DWORD state +0x08.
+  - Client callback `0x1415ED490` copies a 24-byte payload to state +0x04..+0x1B. Therefore state +0x08 comes from the callback payload DWORD at offset +0x04. It then emits a Client Mission event record (Type154, value 1) through `0x1417224E0`.
+- This supersedes the earlier tentative phrase “key from condition data” in `R188607_Helper_Condition_Client_Evaluator_Dispatch.md`. An addendum was appended to that report.
+- Important negative distinction: Alchemist action updaters `0x1411050F0`, `0x141105220`, and `0x1411052B0` update other fields (keys 8–15 / +0x1C etc.) and do not write state +0x08. Do not attribute Type154 progress to Mix/Enchant without evidence.
+- The callback's indirect dispatch registration, raw receive opcode, semantic name of the 24-byte record, and matching Server ACK/notify source remain unknown. Server StatSystemMyInfoAck is variable page/title/node data and is not proven to be this 24-byte payload.
+- New report: `reports/R188607/R188607_Helper_Type154_Key1_State_Payload_Trace.md`.
+- No production source/opcode/SQL/config changes; no build, runtime, DB, packet capture, or live Client test.
+- Next: trace the indirect callback registration for `0x1415ED490` back to the receive parser/raw opcode, then identify the matching Server serializer and authoritative data source.
