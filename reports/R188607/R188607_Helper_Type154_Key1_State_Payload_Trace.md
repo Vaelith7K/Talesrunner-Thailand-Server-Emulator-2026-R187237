@@ -93,3 +93,11 @@ Verification: static Client EXE disassembly (SHA-256 verified) and Server source
 ## Follow-up — callback table boundary
 
 The callback `0x1415ED490` is referenced through a function-pointer table in `.rdata` around `0x141F527C0`; it is not a direct call target elsewhere in the disassembly. The visible callback writes the state payload and emits Client condition Type154, but the table does not expose a proven raw opcode by itself. Its registration/owner and the receive parser that supplies RDX remain unresolved. Do not label this table as a Server packet dispatch table or assign a raw ID based only on the callback's position.
+
+
+### Callback table position refined
+
+- The relevant pointer array begins at `.rdata` VA `0x141F52760`.
+- Zero-based slot 25 (entry VA `0x141F52828`) points to `0x1415ED490`; slot 26 points to `0x1415ED570`.
+- The array contains function pointers but the preceding entry is also a code pointer, not an MSVC Complete Object Locator. No direct code reference to the array base was identified in the static scan. It therefore cannot yet be classified as a raw-packet dispatch table or a normal RTTI-backed vtable.
+- The slot index is a useful registration clue only; it does not establish raw opcode 25, raw opcode 154, or any protocol ID.
