@@ -1281,3 +1281,10 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Second caller's Int32 is cross-referenced to a 48-byte record vector: VA `0x14021dc40` scans object range `[R15-0x28, R15-0x20)` by `0x30`-byte stride and compares record DWORD[0] to `[R15+0x2BC]`. This confirms lookup-key use only; key domain and UInt8 semantics remain unknown.
 - Do not label local GUI control names or category Class IDs as wire opcodes. Do not treat callback-binding routines as network ACK parsers.
 - Next: identify the 48-byte model/resource, then trace raw ACK1330 and ACK1743 receive dispatch/parsers; continue raw615/raw312 separately. No production implementation or DB changes from this pass.
+
+
+## Lobby Event correction — raw1000 GetBtn field source (2026-12-16)
+
+- Correction to the preceding GetBtn checkpoint: in the second caller's exact six-character GetBtn branch, `UInt8 [R15+0x2C4]` is loaded directly into `R9B` at `0x14021cd2d` and `Int32 [R15+0x2BC]` directly into `EDX` at `0x14021cd35`, followed by raw1000 builder call at `0x14021cd3f`. Neither variable is helper-transformed in this branch.
+- Calls to helper `0x140216a20` belong to distinct preceding ten-character/nine-character UI-control branches, not GetBtn. Do not conflate those branches.
+- Both field semantics remain unknown. No production implementation or DB change follows from this correction.
