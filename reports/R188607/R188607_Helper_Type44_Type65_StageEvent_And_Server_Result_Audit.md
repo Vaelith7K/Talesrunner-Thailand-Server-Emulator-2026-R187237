@@ -221,3 +221,28 @@ Five caller contexts for `0x141474B40` were checked: `0x140999DE9`, `0x1409A8D4C
 **Updated interpretation:** producer A is consistent with a generic threshold-crossing/condition event. It is not independently proven to mean boss death. Combined with producer B's ObjectBossEnergy/UseHealImage path, the Client has at least two distinct routes that can emit Type65=1. The shared event type alone is insufficient to conclude all nine Type65 Helper resource rows are driven by the same BossCtrl field or one Server boss-HP value.
 
 Next: resolve the ConditionGroup key/record and the `+0x280` virtual method targets for each producer-A caller; separately establish which Helper Type65 resource rows use producer A versus producer B and whether the Server has an independent equivalent.
+
+
+## 2026-12-15 Type44 PlayMapNum semantics and Server start-loading alignment
+
+### Client evidence
+
+- The Type44 path is inside `CTRNetPlayManager::startLoading` (identified by the Client log source string at `0x141F56318` and format string `Loading.%s:RoomMapNum=%d PlayMapNum=%d RoomKind=%s` at `0x141F56340`). The log arguments distinguish the manager's RoomMapNum field from the optional value supplied to the function as PlayMapNum.
+- The optional R13 object is unwrapped by `0x140175D00`; that Int32 is logged as PlayMapNum. The internal Type44 path at `0x141656D5A–0x141656D75` passes event code 44 and this PlayMapNum value to `0x1417237B0`, which builds an 8-byte [DWORD type=44, DWORD value] record and dispatches it via `0x1417224E0`.
+- The Type44 branch requires Client global GameMode `[state+0x248]` to be 3 or 4. It skips the event when an engaged optional equals 5000 (`0x1388`) or the unwrapped value equals 40000 (`0x9C40`).
+- The Type44 evaluator path at `0x14172F4C5` uses the event value as an Int32 key in an ordered map via `0x141721900` (tree comparison against DWORD key at node +0x20; returns node value at +0x28). It then resolves nested condition data and child condition types including 31/80. This confirms the event value is a map-key-like PlayMapNum, not an achieved-point count.
+
+### Server alignment and trust boundary
+
+- `RoomServer/RoomServer.Packet/RoomServerHandle.cs::Handle_StartLoading` reads the request body as Int32 map, byte loadingFlag, Int32 randseed. It sets `room.PlayingMapNum = num`, calls `room.BonusStageSelect(randseed)` (which may replace PlayingMapNum with a server-selected BonusStageMapInfo.MapNum), then broadcasts `new GameRoom_StartLoading(room.PlayingMapNum, randseed, loadingFlag)`.
+- `RoomServer/RoomServer.Packet.Send/GameRoom_StartLoading.cs` serializes mapid first, then randseed, flag, and an empty list count. Therefore the final `room.PlayingMapNum` after BonusStageSelect is the map ID sent back to the Client's start-loading flow and is the strongest existing Server-side counterpart to Client PlayMapNum.
+- `NormalRoom.PressStartGame` sets `room.MapNum` from the room master's start-count request. However, `Handle_StartLoading` accepts a separate client-supplied `num`; unknown MapNum falls back to a default MapInfo and continues, and a RoomKind/map mismatch only logs a warning and continues. There is no check that the requested num equals the room's selected MapNum or an explicitly allowed override. The handler also has no start-loading generation/deduplication guard before setting `isPlaying=true` and re-running the transition.
+- Consequently, `PlayingMapNum` is the exact ACK value, but its pre-BonusStageSelect source is still client-controlled. Do not use it for authoritative mission progress until the request is validated against the server-selected room map or a proven allowed override, and the start transition is made idempotent.
+- The Client event is raised in `CTRNetPlayManager::startLoading`, i.e. the loading transition, not the later GameEnd path. Candidate Server integration point is after final map selection in `Handle_StartLoading` and before the ACK broadcast, updating each participating user's Type44 progress once for that room-start generation. This is a design candidate, not implemented.
+
+### Mission update integration constraint
+
+- `AgentServer/AgentServer.Holders/MissionHolder.cs::UpdateByCondition` for mission kind 15 accepts server-provided condition values and persists them via `mission_ConditionUpdateAchievedPoints`; Type154 has a special authoritative override, but Type44 does not. A Type44 implementation must first resolve the matching mission/condition rows from the 51 Type44 resource entries, check PlayMapNum membership, and compute the new achieved point (the map ID itself must not be passed as achievedPoint).
+- RoomServer and AgentServer are separate projects/processes. Current `Handle_StartLoading` does not call `MissionHolder.UpdateByCondition`; a safe implementation needs an internal RoomServer→AgentServer event/message for the participating users, plus room-generation idempotency. Do not add a direct project dependency or reuse an unrelated packet.
+
+**Status:** Type44 event payload is now mapped to Client PlayMapNum and a concrete Server start-loading candidate. Still unresolved: numeric Client GameMode 3/4 ↔ Server RoomKind/GameMode mapping; all 51 resource map-list values ↔ deployed MapInfo/MapRoomKinds; exact duplicate/restart semantics; and a safe internal AgentServer update message. No production code changed.
