@@ -1014,3 +1014,14 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Updated `reports/R188607/R188607_Legacy_Mission_Reward_And_UserPoint_Procedure_Reference_Analysis.md` Section 11 with the candidate matrix and limitations.
 - No production source, opcode, SQL, or config changes. Static source inspection only; no DB, Release build, runtime, or Live Client test.
 - Next: continue searching for a verified player-facing class2904 writer and an authoritative Helper Step eligibility/claim store. If none exists in Server source, keep the feature DB-contract blocked and design the new atomic claim boundary only after the required deployed DB contract is established.
+
+
+## Exchange/Guild point audit extension — 2026-12-15
+
+- Audited current branch ExchangeHandle.cs, GuildHandle.cs, ItemHandle.cs, ShopHandle.cs, GameRoomHandle.cs, and LoginHandle.cs for additional point/item writers.
+- Exchange System calls opaque usp_exchangeSystem_ExchangeEx and returns resultType/type/id/count rows. C# debits TR for resultType0/type200 inputs and serializes resultType1 outputs. It does not locally write UserInfoPoint or directly insert inventory; stored procedure effects remain unknown.
+- Guild contribution point and Guild point are read through Guild-specific procedures; Guild skill operations mutate a separate Guild economy. They are not UserInfoPoint rewardGroup2904. Guild gift box is another opaque domain flow.
+- Direct Shop character insert path is product-specific duplicate-purchase recovery, not a generic reward API. ItemHandle inspected SQL ranges were reads/lookups. No class2904 writer contract was exposed by these fetched files.
+- No fetched player-facing C# callsite in this audit proves a class2904 writer. This is a scoped finding, not repository-wide proof; code search did not return usable branch-specific matches.
+- Updated reward analysis report Section 12. No production source/opcode/SQL/config changes. No DB, build, runtime, or live Client verification.
+- Next: continue checking remaining packet/domain handlers and helper abstractions for hidden C# point writes; keep DB procedure internals opaque. If no player-facing writer emerges, the blocker remains deployed SQL contract or an explicitly approved new atomic Server-owned claim/grant schema.
