@@ -1476,3 +1476,11 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Added Section 14 to the Reward/Procedure Reference Analysis and updated Project Context. No production code/opcode/SQL/config changes.
 - Verification boundary: source fetch/static inspection only; no deployed SQL definitions, DB execution, Release build, runtime, or Live Client verification. Raw 1651/836/1851 remain unmapped.
 - Next: obtain authoritative deployed SQL definitions/schema for `usp_updateUserPoint`, `usp_gameReward_GiveReward`, and group-2904 storage before approving any Helper reward path; retain a user+MissionID+StepIndex atomic claim boundary.
+
+
+## 2026-12-15 — Final RoomServer domain separation pass
+
+- Inspected `RoomServer/RoomServer.Packet/LobbyHandle.cs`, `TowerEvent.cs`, `FarmHandle.cs`, and `FishingHandle.cs`.
+- Confirmed RoomServer `usp_requestUserPoint` is a read path; Dungeon Raid point add/read uses dedicated procedures; FarmPoint is a Farm-specific read; Tower Event returns a GiveItem result through an opaque procedure; Farm Exchange repeats the previously audited opaque reward wrapper.
+- No new group-2904 writer emerged. The two strongest candidates remain `usp_updateUserPoint` (only observed group 2400 callsite) and `usp_gameReward_GiveReward` (generic game-result reward dispatcher); neither SQL body is available.
+- Added Section 15 to the reward analysis report and a brief continuity note. No production source/opcode/SQL/config changes; no DB/build/runtime/live-client verification.
