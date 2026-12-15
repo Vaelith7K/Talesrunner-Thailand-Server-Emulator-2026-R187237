@@ -97,6 +97,32 @@ namespace AgentServer.Holders
 			}
 		}
 
+		private static bool TryGetIndividualRecordDistance(int userNum, out int distance)
+		{
+			distance = 0;
+			try
+			{
+				using MySqlConnection mySqlConnection = new MySqlConnection(Conf.Connstr);
+				mySqlConnection.Open();
+				using MySqlCommand mySqlCommand = new MySqlCommand(string.Empty, mySqlConnection);
+				mySqlCommand.CommandType = CommandType.StoredProcedure;
+				mySqlCommand.CommandText = "usp_IndividualRecordGetGame";
+				mySqlCommand.Parameters.Add("userNum", MySqlDbType.Int32).Value = userNum;
+				using MySqlDataReader mySqlDataReader = mySqlCommand.ExecuteReader(CommandBehavior.SingleRow);
+				if (!mySqlDataReader.Read())
+				{
+					return false;
+				}
+				distance = Convert.ToInt32(mySqlDataReader["fdDistance"]);
+				return true;
+			}
+			catch (Exception ex)
+			{
+				Log.Error("usp_IndividualRecordGetGame Error:{0}", ex.Message);
+				return false;
+			}
+		}
+
 		public static bool ConditionDBCheck(int UserNum, int missionNum)
 		{
 			if (ConditionGroupInfo.TryGetValue(missionNum, out var value) && ConditionInfo.TryGetValue(value, out var value2))
@@ -221,12 +247,35 @@ namespace AgentServer.Holders
 				var missions = kind == 3 ? User.DailyMission.MissionInfo : User.Mission.MissionInfo;
 				if (!missions.TryGetValue(missionNum, out var mission) || mission.MissionKind != kind)
 					return false;
+				int? individualRecordAchievedPoint = null;
+				if (kind == 15 && ConditionInfo.Any(condition =>
+					ConditionInfoByConditionNum.TryGetValue(condition.Key, out var definition) && definition.type == 154))
+				{
+					if (!TryGetIndividualRecordDistance(User.UserNum, out int distance))
+					{
+						// Fail closed: never persist client-reported Type154 progress when the
+						// authoritative Individual Game Record value cannot be read.
+						return false;
+					}
+					// Client Type154 evaluator reads Individual Game Record distance and scales /100.
+					individualRecordAchievedPoint = distance / 100;
+				}
 				string missionNums = string.Empty, conditionNums = string.Empty, points = string.Empty;
 				foreach (var condition in ConditionInfo)
 				{
 					if (!mission.ConditionInfo.TryGetValue(condition.Key, out var previous))
 						continue;
-					if (previous.achievedPoint == condition.Value)
+					int achievedPoint = condition.Value;
+					if (kind == 15 && individualRecordAchievedPoint.HasValue &&
+						ConditionInfoByConditionNum.TryGetValue(condition.Key, out var definition) && definition.type == 154)
+					{
+						achievedPoint = individualRecordAchievedPoint.Value;
+						if (definition.accumulative && achievedPoint < previous.achievedPoint)
+						{
+							achievedPoint = previous.achievedPoint;
+						}
+					}
+					if (previous.achievedPoint == achievedPoint)
 					{
 						// A no-op uses the already persisted value. Avoid the legacy
 						// procedure's duplicate insert when UPDATE reports zero changes.
@@ -235,7 +284,7 @@ namespace AgentServer.Holders
 					}
 					missionNums += $"{missionNum},";
 					conditionNums += $"{condition.Key},";
-					points += $"{condition.Value},";
+					points += $"{achievedPoint},";
 				}
 				if (!string.IsNullOrEmpty(missionNums))
 				{
