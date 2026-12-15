@@ -208,3 +208,16 @@ A follow-up disassembly of the exact caller and helper corrected the earlier pro
 - Inside `0x1414763E0`, the property query through `0x141460740` uses the string `UseHealImage` (`0x141D09CA8`), not `boss_gauge_only_`. It then invokes vtable +0x20, calls `0x14150D740` with argument 4, compares the returned value against a caller-supplied DWORD, calls vtable +0x90, and requires vtable +0x30 to return 6 plus the additional DWORD <=0 condition before emitting (65,1).
 
 **Correction:** withdraw the previous statement that helper `0x1414763E0` itself queries `boss_gauge_only_`. The evidence now supports a BossCtrl/ObjectBossEnergy caller branch with a UseHealImage child-property check; the separate boss_gauge_only_ branch is an alternate caller path. The exact semantics of UseHealImage, the virtual method return values, and the compared counters remain unresolved. This still does not establish a Server-side authoritative counterpart or prove the nine Helper Type65 mission resources map to this specific BossCtrl route.
+
+
+## 2026-12-15 Type65 producer-A caller refinement — threshold-crossing inputs
+
+Five caller contexts for `0x141474B40` were checked: `0x140999DE9`, `0x1409A8D4C`, `0x140A875A3`, `0x140B4F2B6`, and `0x140B59DDE`.
+
+- These callers generally obtain a value through an object's virtual method at `+0x280`, subtract a caller-held threshold/value (e.g. EDI/EBP/R15D), and pass the resulting signed difference in EDX to `0x141474B40`; R8D is set to `-1` in the observed paths.
+- In the first caller examined, global GameMode value 2 takes an alternate path through `0x140726410`; other modes take the difference calculation and call Type65 producer A.
+- Producer A checks a Client object-list node with DWORD `+0x30 == 0xA0`, resolves a keyed ConditionGroup record, and reaches Type65 emission only when the supplied difference is non-positive and the record/object checks pass.
+
+**Updated interpretation:** producer A is consistent with a generic threshold-crossing/condition event. It is not independently proven to mean boss death. Combined with producer B's ObjectBossEnergy/UseHealImage path, the Client has at least two distinct routes that can emit Type65=1. The shared event type alone is insufficient to conclude all nine Type65 Helper resource rows are driven by the same BossCtrl field or one Server boss-HP value.
+
+Next: resolve the ConditionGroup key/record and the `+0x280` virtual method targets for each producer-A caller; separately establish which Helper Type65 resource rows use producer A versus producer B and whether the Server has an independent equivalent.
