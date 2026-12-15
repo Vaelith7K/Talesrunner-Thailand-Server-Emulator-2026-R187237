@@ -563,3 +563,13 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Vftable callback entries: slot241/+0x788 = Reward Step success `0x1415EC0D0`; slot242/+0x790 = Reward Step failure `0x1415EC170`; slot262/+0x830 = Helper user-list success `0x1415ECB20`; slot263/+0x838 = Helper user-list failure `0x1415ECB40`.
 - This is callback dispatch metadata only. It does not identify raw opcode mapping or parser. Next: trace generic receive dispatcher/registration path for raw836, raw1851, raw312. Never treat vftable slot as an opcode.
 - Detailed report: `reports/R188607/R188607_RewardStep_Request_Send_And_Callback_Argument_Revalidation.md`.
+
+
+### Reward Step / Collection Helper raw ACK parser contracts — 2026-12-15
+- Generic Client receive dispatcher located at `0x1406C7380`; reads 16-bit opcode and dispatches through jump table base `0x1406E5B88`.
+- raw836 success: 8-byte header + 4-byte count + count × 20-byte records. Parser reads every byte of each 20-byte row; consumer still only assigns semantics to first three DWORDs. Header fields and trailing row DWORDs remain unnamed.
+- raw1851 failure: 8-byte header + signed 16-bit status. Parser sign-extends the wire status to a 32-bit callback value passed separately from header.
+- raw312 Helper user-list success: 4-byte count + count pairs of 32-bit values; first DWORD is ordered-map key, second is mapped value.
+- raw2051 Helper user-list failure: no packet-body fields are read before invoking its failure callback; CSV descriptor is empty.
+- Report: `reports/R188607/R188607_RewardStep_And_Helper_Raw_ACK_Parser_Contracts.md`.
+- Do not infer header/record semantics beyond proven reads. No Server source or opcode approvals changed. Next: authoritative Helper event producers and atomic reward grant/claim boundary.
