@@ -68,3 +68,16 @@ No source proves that any of those opaque procedures:
 4. Do not implement a class-2904 grant by reusing the GM procedure or by assuming a generic rewardType branch.
 
 Verification: Server source inspection only. No Client disassembly performed in this increment; no production source, opcode, SQL, or configuration changes; no build, runtime, database, or live Client test.
+
+
+## 2026-12-15 addendum — Helper Shop request group 2904 and existing Server query path
+
+The SHA-verified Client EXE was recovered from Library and the raw1127 sender was traced:
+
+- `CGameUserPointManagement` vtable at `0x141F5A310`; internal request path `0x141678570`; raw packet builder `0x141678750`.
+- The builder writes raw opcode `0x0467` (1127) and one DWORD `rewardGroup`.
+- Helper Shop callsites `0x1400FA0F9`, `0x1400FC5F6`, and `0x1400FF88C` pass `0x0B58` (2904) through the manager. This proves the Client uses UserPoint group 2904 for the Helper Shop.
+- Server `R188607OpcodeTable.cs` maps raw1127 -> logical1924. `ClientConnection.cs:1292` dispatches to `LobbyHandle.Handle_GetUserPoint`; the handler reads the Int32 group and calls `usp_requestUserPoint(userNum, rewardGroup)` for 2904. The procedure result fields read by C# are `pointAccumulated` and `pointCurrent`.
+- Server `GetUserPoint.cs` sends raw364/logical1010 with three DWORDs: type, accumulated/total, current.
+
+This confirms the existing balance-query path is already present and must not be reimplemented. It remains a read path; no class-2904 grant/write transaction, Helper step ledger, or claim idempotency behavior is proven. The earlier “if the EXE is available” next step is complete. The remaining point-write investigation is limited to opaque reward procedures whose SQL bodies are unavailable.
