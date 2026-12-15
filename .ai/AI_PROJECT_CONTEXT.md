@@ -1212,3 +1212,11 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Secondary tree root `0x14298A300` belongs to `CClientItemList +0x20`; that class has item-definition loaders. It is not proven to be a per-user ownership table. The Helper description says acquire titles, but the proven Client formula is a filtered EmblemInfo metadata-condition count, not a confirmed owned-title inventory count.
 - Separate raw1778 acquisition-user-list collection remains unlinked to Type155. Server Emblem acquire procedure calls are opaque; actual SQL definitions/table schema remain unavailable.
 - Detailed evidence: `reports/R188607/R188607_Type155_Recursive_Condition_Predicate_Trace.md`. No production C#, opcode, SQL, migration, configuration, DB, Build, Runtime, or Live Client changes/tests.
+
+
+## Type155 ItemEX key resolution follow-up — 2026-12-15
+
+- Follow-up identified that ItemEX loader `0x140CC3430` uses the shared `CClientItemList +0x20` keyed tree and emits resource label `ItemEX - %s`.
+- Research resource `tblavataritemdescex.txt` blob `fc51cef7123a7fdd398a7faf2b7c05a3e6ae8b92` first row: `fdNum=1, fdVirtualItemDescNum=248, fdSupplyItemDescNum=239, fdHasExpireTime=true, fdExpireMinute=1440, fdCount=0`. Base ItemDesc resource begins at ItemNum2. This is consistent with Type155's `fdHiddenRank=1` key resolving ItemEX row1.
+- The referenced virtual/supply item descriptors and +0xB0 condition-object semantics remain to be traced. This is not proof of an owned-title counter; retain unresolved account-state semantics.
+- Detailed trace: `reports/R188607/R188607_Type155_Recursive_Condition_Predicate_Trace.md`.
