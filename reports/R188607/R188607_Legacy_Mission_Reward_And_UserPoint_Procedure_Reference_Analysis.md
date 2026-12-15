@@ -388,3 +388,61 @@ Current branch source: AgentServer/AgentServer.Packet/GuildHandle.cs.
 - GitHub code search did not return usable matches for the branch-specific point identifiers; findings above are limited to explicitly fetched files and inspected ranges. Do not treat this as a complete repository-wide negative search.
 - No SQL procedure bodies for the new opaque candidates, no DB execution, no Release build, no runtime test, and no Live Client verification.
 - No production source, opcode, SQL, or config changes.
+
+
+## 13. Additional event and progression reward handlers: point-domain separation
+
+### 13.1 Thank Offering uses its own point domain
+
+Current branch source: `AgentServer/AgentServer.Packet/ThankOfferingHandle.cs`.
+
+- `Handle_GetUserPoint` reads `normalPoint` and `hcPoint` from `usp_ThankOfferingEvent_GetUserPoint(UserNum)`, then serializes them through `ThankOffering_UserPoint_ACK`.
+- `Handle_Reward` calls `usp_ThankOfferingEvent_Reward(UserNum,RoomKind)`; C# reads `fdRewardType/fdRewardItem/fdRewardCount` rows and returns them through `ThankOffering_Reward_ACK`.
+- These are explicitly named Thank Offering balances and event rewards. No C# write to `UserInfoPoint(fdRewardGroup=2904)` is visible in this handler. The reward procedure body is unavailable, so hidden database effects remain unknown.
+- The fallback values of 10000 for both balances are assigned before the read and remain if the procedure call fails; this is a separate correctness concern for that event's display, not evidence of Helper Point support.
+
+### 13.2 Event Pick Board and Anniversary return generic reward rows but do not prove class-2904 persistence
+
+Current branch sources: `EventPickBoardHandle.cs` and `Anniversary.cs`.
+
+- Event Pick Board calls `usp_eventPickBoardUse` and `usp_eventPickBoardGive`, consuming `RewardType/RewardID/RewardCount` rows. The give wrapper locally adds type 200 to cached TR and flags EXP refresh for type 500; other types are only represented in the returned reward record. Its procedure body is unavailable.
+- Anniversary calls `usp_anniversaryAction`, reads add/sub result values and reward rows (`rewardType/rewardItem/rewardCount`), and locally updates cached TR/EXP only for types 200/500. Other reward types are returned to the Client without a visible local UserPoint mutation.
+- Both systems are plausible places where SQL may apply additional reward effects, but neither C# wrapper proves a type-2904 write, the underlying account table, or atomic replay protection.
+
+### 13.3 Archives, Dice Board, Dolimpan, and Tales Knights are separate opaque reward domains
+
+Current branch sources: `Archives.cs`, `DiceBoardHandle.cs`, `DolimpanHandle.cs`, and `TalesKnightHandle.cs`.
+
+- Archives calls `usp_Archives_GetReward` and serializes returned `rewardType/rewardItem/rewardCount`; its exchange path returns reward-item descriptors and a refreshed item number through a separate result set. SQL effects are opaque.
+- Dice Board's `usp_DiceBoard_Draw` returns board state, reward item, total EXP, and total game money; C# updates cached EXP/TR from those returned totals. No class-2904 mutation is visible in the wrapper.
+- Dolimpan maintains a named `DolimpanPoint` balance and per-item `Point` values via `usp_Dolimpan_Get` / `usp_Dolimpan_AddPoint`; reward receipt returns `NewItemNum/RewardItemNum`. This is a board-specific currency, not evidence of UserPoint reward group 2904.
+- Tales Knights calls `usp_TalesKnightReward(UserNum,RewardList)` and `usp_TalesKnightsRewardReceive(UserNum,ItemNum)`; the latter returns a refreshed item number. Their SQL internals are unavailable and the inspected C# wrappers do not expose a class-2904 writer.
+- The above procedures remain database candidates only. Do not infer their hidden writes from procedure names, result columns, or the existence of a reward ACK.
+
+### 13.4 Database helper boundary
+
+Current branch source: `AgentServer/AgentServer.Database/MySqlCommandHelper.cs`.
+
+- The helper opens and owns a `MySqlConnection`, builds a command, and exposes Execute/ExecuteSingle/ExecuteNonQuery plus reader accessors.
+- The inspected class has no transaction property, transaction injection, BeginTransaction, Commit, or Rollback API. A caller using this helper cannot visibly combine its command with a separately managed claim-ledger transaction through this wrapper as written.
+- This is a limitation of this helper class only. Direct `MySqlConnection` callers and stored procedures can still implement transactions internally; no global claim about all database paths follows.
+
+### 13.5 Updated candidate disposition
+
+| Candidate path | Observable C# contract | Helper Step class-2904 status |
+|---|---|---|
+| Thank Offering | Dedicated normal/HC point reads; generic event reward rows | Separate point domain; DB reward internals unknown |
+| Event Pick Board | Generic reward rows; local TR/EXP cache handling only | DB internals unknown; no visible C# writer |
+| Anniversary | Generic reward rows; local TR/EXP cache handling only | DB internals unknown; no visible C# writer |
+| Archives | Generic reward rows and item refresh result | DB internals unknown |
+| Dice Board | Board reward item plus total EXP/TR | No visible class-2904 writer |
+| Dolimpan | Dedicated DolimpanPoint and board-item point values | Separate currency domain |
+| Tales Knights | RewardList procedure and item refresh result | DB internals unknown; no visible class-2904 writer |
+
+### 13.6 Conclusion and verification boundary
+
+- This pass adds more opaque reward-producing stored procedures, not a reusable Helper Step grant path.
+- The distinction remains: an ACK containing a reward type is not proof that the database has persisted that reward, and a named event point is not necessarily `UserInfoPoint(fdRewardGroup=2904)`.
+- No inspected C# caller in this pass visibly writes `UserInfoPoint` group 2904. This is a scoped finding limited to the named files, not a repository-wide absence claim.
+- No SQL definitions were available for these new candidates. No DB execution, build, runtime, or Live Client verification was performed.
+- No production C#, opcode, SQL, or configuration changes were made. Raw 1651/836/1851 remain unmapped.
