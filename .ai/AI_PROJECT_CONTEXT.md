@@ -847,3 +847,10 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - EDX=44 and R8D=the optional Int32 are passed to `0x1417237B0`, which builds [DWORD 44, DWORD value] and dispatches via `0x1417224E0`.
 - The value's semantic identity is still unknown; it is not yet proven to be MapNum/StageID/PlayingMapNum. Next: trace all R13 construction/callers into `0x141655E80`, then correlate the optional value to Client map IDs and Server MapInfo/RoomKind.
 - Detailed audit is in `R188607_Helper_Type44_Type65_StageEvent_And_Server_Result_Audit.md`.
+
+
+## Type65 producer-B property correction — 2026-12-15
+
+- Helper `0x1414763E0` queries `UseHealImage` via `0x141460740`, not `boss_gauge_only_`. Caller `0x1404E0D80–0x1404E0E89` first checks `ObjectBossEnergy`, then `DecreaseObjectUserAttack`; only when DecreaseObjectUserAttack is absent does it call helper B with BossCtrl-associated fields. The alternate branch checks `boss_gauge_only_` and is not helper B's Type65 path.
+- Helper B then uses vtable +0x20, helper `0x14150D740(…,4)`, vtable +0x90/+0x30, requires return 6 and additional DWORD <=0, then emits (65,1). Exact property/method meanings and Server equivalent remain unproven.
+- This correction supersedes the earlier helper-B `boss_gauge_only_` attribution. See the Type44/65 report.
