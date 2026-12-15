@@ -1259,3 +1259,10 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Raw1000 ACK is raw1743 with manifest fixed annotation `b4`; its receive parser and returned Int32 semantics remain unknown. Raw1330 Season Pass UserInfo ACK receive parser/callback mapping remains unknown.
 - Supplied 20-second loopback pcapng contains no decodable Event protocol payload and cannot be used to validate these packet shapes.
 - No production changes, build, or Live Client test. Next: trace raw1000 caller UI state and raw1330/raw1743 receive parsers.
+
+## Season Pass UI caller and ACK binding correction — 2026-12-16
+
+- Raw1000 New Season Pass Reward is emitted from GUI control name GetBtn in at least two UI handlers: 0x1401e810c reads Int32 [RBX+0xA8C] + UInt8 [RBX+0xA44]; 0x14021cd3f reads Int32 [R15+0x2BC] + UInt8 [R15+0x2C4]. Both call builder 0x14075a4a0. Field semantics remain unknown.
+- Correction: VA 0x14163e470 is a UI callback-binding/registration routine referencing CTRNetEventHandler::OnRecvNewSeasonPassUserInfoAck and processing 48-byte UI records; it is not the raw1330 receive parser. Adjacent 0x14163e680 references CTRNetEventHandler::OnRecvNewSeasonPassUserRewardAck and processes 0x20-byte UI records. Neither proves the raw receive parser or dispatch path.
+- Raw1330 receive parser and wire-to-UI-callback mapping remain unknown. Raw1743 receive parser and returned Int32 semantics remain unknown. Do not rely on the earlier tentative callback classification.
+- No production changes/build/live test. Next: locate concrete CTRNetEventHandler bodies and receive dispatcher; resolve GetBtn model field meanings; continue raw615/raw312 independently.
