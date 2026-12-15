@@ -930,3 +930,11 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Server `AlchemistHandle.Handle_AlchemistMix` calls usp_alchemist_mix_new and sends AlchemistMix_ACK; `Handle_AlchemistEnchantGrade` calls usp_alchemist_enchantGrade_new and sends AlchemistEnchantGrade_ACK. Mix calls usp_IndividualRecordUpdateMiscellaneous with alchemistCount=1; Enchant with enchantCount=1. Neither handler directly calls MissionHolder.UpdateByCondition. Stored procedure bodies and type154 key-to-counter mapping are unknown.
 - Type154 is now classified as Alchemist-related Client counter evaluator with two proven ACK-side event producers; no exact counter mapping or Server Helper progress implementation yet.
 - Report updated: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md. No source/opcode/SQL/config change; no build/runtime/live Client test.
+
+
+## 2026-12-15 — Alchemist raw opcode and Server dispatch cross-check
+
+- Client opcode CSV and Server R188607 mapping/dispatch agree: raw221 -> logical eServer_ALCHEMIST_MIX_REQ (48) -> AlchemistHandle.Handle_AlchemistMix; raw562 -> logical eServer_ALCHEMIST_MIX_ACK (1953) -> Client onRecvAlchemistMixEndOK.
+- raw1450 -> logical eServer_ALCHEMIST_ENCHANT_GRADE_REQ (293) -> AlchemistHandle.Handle_AlchemistEnchantGrade; raw686 -> logical eServer_ALCHEMIST_ENCHANT_GRADE_ACK (1515) -> Client onRecvAlchemistEnchantGradeOK.
+- Confirms the Client event producers and Server success handlers are the same operation flow. Does not resolve Helper condition154's map key -> counter meaning.
+- Report updated: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md. No opcode or production source changed.
