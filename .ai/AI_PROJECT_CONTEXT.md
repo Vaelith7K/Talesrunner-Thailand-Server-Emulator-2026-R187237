@@ -544,3 +544,14 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Detailed report: `reports/R188607/R188607_CollectionHelper_RewardStep_Server_Dispatch_And_Grant_Gap_Revalidation.md`.
 - Immediate next work: (1) trace raw Client ACK parser for Reward Step success/failure; (2) trace raw312 user-list ACK parser and map layout; (3) map authoritative event producers for Helper condition types; (4) identify verified item/point grant transaction and atomic claim persistence; (5) implement only after these contracts are established. Then run focused checks, consolidated Release build, and staged live Client test.
 - No production Server source, opcode approvals, SQL, or runtime configuration changed; no build/runtime/live Client test performed.
+
+
+### 2026-12-15 — Reward Step sender/callback argument revalidation
+
+- Client sender `0x140701E20`, called by Helper request routine `0x1400F8830`, sends raw1651 (`0x0673`) with exactly 12 payload bytes: MissionInfo descriptor payload DWORD +0x0C (still unnamed), MissionID, selected StepIndex. The caller constructs the first two DWORDs and passes StepIndex separately.
+- The same sender conditionally sends raw1449 (`0x05A9`) with no body when `EnableMissionSystem` is not `false`; both packets use `0x1406E8F90`. This is a separate Guild Mission refresh sidecar, not Reward Step payload.
+- Success callback `0x1415EC0D0` logs header DWORD +4 and separately processes 20-byte reward rows; neither ACK header DWORD has proven semantics.
+- Failure callback `0x1415EC170` logs header DWORD +4 but forwards a separately parsed DWORD from callback argument `r8` to `0x141727200` for error UI. Do not label this as header DWORD +0.
+- Helper raw312 success callback forwards a tree/map-like object to `0x1400F3600`; manager copies it into state using `0x1400E8BC0`. Exact raw312 parser and wire encoding remain unknown.
+- Report: `reports/R188607/R188607_RewardStep_Request_Send_And_Callback_Argument_Revalidation.md`; request and dispatch-gap reports updated.
+- Immediate next: locate raw receive dispatcher/parser for raw836/raw1851 and raw312; prove wire header/count/map layout before Server ACK implementation. Continue authoritative Helper condition event and grant-transaction analysis. No Server source/approval/SQL/config changes; no build/runtime/live Client test.
