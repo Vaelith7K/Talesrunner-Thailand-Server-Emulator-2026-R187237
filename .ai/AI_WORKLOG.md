@@ -777,3 +777,16 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - No production Server source, opcode approvals, SQL, or config changed; no build, runtime, or live Client test.
 - Detailed report: `reports/R188607/R188607_CollectionHelper_RewardStep_Server_Dispatch_And_Grant_Gap_Revalidation.md`.
 - Next: resolve raw success/failure packet parser; trace raw312 map parser; trace authoritative Helper condition event sources; prove item/point grant transaction and step-claim persistence before implementing Reward Step.
+
+
+## 2026-12-15 — Reward Step sender and callback arguments revalidated
+
+- Client EXE SHA rechecked: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8dff4382358b241713057a4`.
+- Re-disassembled Reward Step caller `0x1400F8830` and sender `0x140701E20`: raw1651 (`0x0673`) is sent first with exactly 12 payload bytes in order: MissionInfo descriptor payload DWORD +0x0C (meaning unresolved), MissionID, selected StepIndex. This matches the CSV `b8 b4` descriptor and prior request-field analysis.
+- Same sender conditionally sends raw1449 (`0x05A9`) with no body when `EnableMissionSystem` is not the string `false`; both sends use `0x1406E8F90`. Raw1449 remains a separate Guild Mission refresh sidecar and mapping candidate; it is not part of the Reward Step body.
+- Success callback `0x1415EC0D0`: header DWORD +4 is used for logging; reward records are a separate 20-byte-stride vector. Header DWORD semantics remain unresolved.
+- Failure callback `0x1415EC170`: header DWORD +4 is logged, but the error DWORD is separately dereferenced from callback argument `r8` and passed to `0x141727200`, whose UI path uses it as an error selector. Do not conflate this parsed value with header fields.
+- Helper raw312 success wrapper `0x1415ECB20` passes a tree/map-like object to `0x1400F3600`; manager copies it to state using `0x1400E8BC0`. This does not prove raw312 wire encoding.
+- Detailed report: `reports/R188607/R188607_RewardStep_Request_Send_And_Callback_Argument_Revalidation.md`. Existing request and gap reports also updated with this clarification.
+- No Server source, opcode approvals, SQL, or config changed; no build/runtime/live Client verification.
+- Next: trace raw receive dispatcher/parser for raw836/raw1851 and raw312; establish exact header/count/map serialization; continue authoritative event and grant transaction tracing.
