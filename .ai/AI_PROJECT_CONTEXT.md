@@ -981,3 +981,15 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Detailed findings appended to `reports/R188607/R188607_Legacy_Mission_Reward_And_UserPoint_Procedure_Reference_Analysis.md`.
 - No Production C#, opcode map, SQL, or runtime config changed. Source validation only; no DB, build, runtime, or live Client verification.
 - Next: keep grant implementations opaque until exact deployed SQL is available. Continue source-level inventory of actual item grant and UserPoint write entry points; any future Helper Step handler needs server-derived eligibility and an atomic unique claim/compare-and-set boundary before item+point grants.
+
+
+## 2026-12-15 — Direct point/item write-path follow-up
+
+- Recovered latest Context/Worklog/Report from branch; branch HEAD at start was `e62d0da2c972e47b9008bc8be3c40d82add2b8d9`.
+- Corrected a source-comment mismatch: `LobbyHandle.RefreshCollectionProgress` DOES write `UserItemCollection.fdPoint` (upsert), computing it from owned collection items/rank points and updating released item count. This is the Collection score cache, not generic `UserInfoPoint` reward-group balance; it does not prove a Reward Group 2904 writer.
+- `RefreshCollectionProgress` reads old cached score, computes positive delta, adds it to `gamedataitem_collectionrenewal_monthinfo.fdCurMonthPoint`, then upserts the new cache. These operations are not in a transaction or row-locked. Concurrent overlapping refreshes can both calculate the same delta and increment monthly points twice. Source-level race only; not runtime reproduced.
+- In audited files, confirmed C# `usp_GM_giveUserPoint` caller remains GM dialog only. `usp_requestUserPoint` remains read-only. No player-facing C# writer for UserInfoPoint reward group 2904 found in audited files.
+- Item grant candidate inventory: Collection month calls `usp_giveItemByDescNum`; Mission/Quest delegate to `usp_mission_GiveRewardEx` / `usp_quest_Reward`; Card Pack delegates to `usp_cardPack_CardOpen`. DB bodies are unavailable except the supplied legacy Mission procedure; none proves Helper class100 on R188607.
+- Appended Section 9 to `reports/R188607/R188607_Legacy_Mission_Reward_And_UserPoint_Procedure_Reference_Analysis.md`.
+- No Production C#, opcode, SQL, or config changes. No build, DB, runtime, or Live Client test.
+- Next: continue inventory of source-level reward-producing entry points and their caller/ACK refresh paths; do not infer hidden stored-procedure behavior. Keep Collection score cache and UserPoint group 2904 separate.
