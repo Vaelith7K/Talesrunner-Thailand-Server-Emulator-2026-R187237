@@ -821,3 +821,12 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Type44/65 and Type152/155 remain authoritative-progress gaps. Latest Type44/65 refinement: Corun boss-energy request handlers are mapped/dispatched but set/decrease HP from Client-supplied values, so CorunBossHP==0 is not independent Type65 clear evidence. No join from Helper Type65 resources to Corun mode is established. See `R188607_Helper_Type44_Type65_StageEvent_And_Server_Result_Audit.md`.
 - Verification boundary: current findings are static Client disassembly/resource analysis and Server source/translator validation. No new build, runtime, DB, packet-capture, or live Client verification was performed.
 - Immediate next work: trace Client Type65 success/difficulty predicates and map-resource-to-Server MapNum/GameMode joins; then continue remaining authoritative Helper condition sources and server-owned cursor + atomic item100/point2904 grant design. Do not implement Reward Step until these are proven.
+
+
+## Type65 producer analysis update — 2026-12-15
+
+- Library Client `trgame_unpacked(1).exe` SHA-256 revalidated: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Type65 event producers `0x1414763E0` and `0x141474B40` have been disassembled. Both emit Mission event (65,1). Producer `0x1414763E0` has a verified BossCtrl caller path and a `boss_gauge_only_` property query; it requires a keyed record check, virtual method return 6, and an additional DWORD <=0 before emission. Producer `0x141474B40` checks an eligible object-list node with DWORD +0x30 == 0xA0, validates a ConditionGroup record, and emits on a non-positive caller-supplied difference. Exact semantics/difficulty remain unresolved.
+- This narrows Type65 to Client BossCtrl/state-evaluation paths. Do not equate Client BossCtrl with Server CorunBossHP/ObjectBoss: no bridge is proven, and Server Corun HP is set/decreased from Client-provided values.
+- Detailed evidence is in `reports/R188607/R188607_Helper_Type44_Type65_StageEvent_And_Server_Result_Audit.md`.
+- Immediate next work: resolve BossCtrl object fields/method semantics and trace producer-A callers; then join the Type65 map-list codes to actual numeric Client Map IDs and deployed Server MapInfo/RoomKind/difficulty before implementing progress.
