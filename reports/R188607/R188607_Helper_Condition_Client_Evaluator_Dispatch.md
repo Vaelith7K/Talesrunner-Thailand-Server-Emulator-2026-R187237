@@ -105,3 +105,13 @@ These cases show the Client computes progress from several distinct state stores
 - The 16-byte fixed User Info row has the same stride the Client parser consumes, but its constant values cannot be interpreted as actual user Emblem progress without the callback/data-owner trace. Event List's empty count is structurally valid but may not satisfy missions that depend on those records.
 - Server has a real eServer_EMBLEM_ACQUIRE_REQ handler (logical 995 / raw1366) calling `usp_emblem_AcquireEmblem`; no dynamic user-info/event-list handler was found in the inspected dispatch path. The Client `CTREmblemManager` dependency for Helper types 152/155 therefore remains unsupported by a complete Server-side data path.
 - No Server source, opcode approval, SQL, or config changed. No build/runtime/live Client test.
+
+
+## 2026-12-15 follow-up — Emblem ACK callback dispatch and manager-field separation
+
+- Verified `CTRNetEventHandler` vftable entries used by the two Emblem ACK parser cases: slot `+0x858` points to `0x1415ECBF0`; slot `+0x860` points to `0x140029BC0`, which is a bare `ret 0x0` default stub.
+- The raw1056 Event List ACK callback at `0x1415ECBF0` calls `CTREmblemManager` accessor `0x141043A30` and forwards the parsed 24-byte record vector to manager method `0x141049100`. That method iterates 24-byte records and inserts them into the manager's tree at object offset `+0x30` (keyed by the first DWORD; remaining payload is copied into the stored node without semantic field names).
+- The raw939 User Info List ACK parser does parse count + 16-byte records, but then invokes the default no-op callback at slot `+0x860`. Therefore the current Client path does not forward that parsed vector into CTREmblemManager through this callback. Server's hardcoded one-row UnknownPacket13 payload is structurally parsed but has no effect through this callback.
+- Important separation: type152's validator `0x141047460` and type155's method `0x14104B110` both traverse the CTREmblemManager tree rooted at object offset `+0x10`; the Event List ACK callback above updates the separate tree at `+0x30`. Do not claim raw1056 Event List data is the direct input to types152/155 without proving cross-map linkage.
+- Current result: CTREmblemManager is confirmed as the subsystem; its +0x10 static/config tree and +0x30 event-list tree are distinct. The exact type152/155 semantics and state mutation path into the +0x10 tree remain unresolved. Server's Event List response is empty, while User Info is fixed and its Client callback is no-op.
+- No Server source, opcode approval, SQL, or config changed. No build/runtime/live Client test.
