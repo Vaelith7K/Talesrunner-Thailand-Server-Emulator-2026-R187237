@@ -9,7 +9,7 @@ Opcode CSV SHA-256: `0e79f33d391291d48376bb6585e6e6ed52a30c317ec1ab5ccc363ba32cc
 
 ## Result
 
-The Type-154 evaluator does not take its map key from ConditionNum or fdGoalPoint. It queries Alchemist-state Map Key **1**, reads the mapped DWORD (backed by state offset +0x08), and converts it by integer division by 100. The value at state +0x08 is populated by a separate 24-byte Client callback payload. The raw Server message that supplies that callback payload is not yet identified.
+The Type-154 evaluator does not take its map key from ConditionNum or fdGoalPoint. It queries Individual Record condition-state Map Key **1**, reads the mapped DWORD (backed by state offset +0x08), and converts it by integer division by 100. The value at state +0x08 is populated by a separate 24-byte Client callback payload. The raw Server message that supplies that callback payload is not yet identified.
 
 This supersedes the earlier tentative wording in `R188607_Helper_Condition_Client_Evaluator_Dispatch.md` that described the key as being read from condition data.
 
@@ -48,7 +48,7 @@ The initializer inserts these relevant entries:
 | 14 | DWORD +0x34 |
 | 15 | DWORD +0x38 |
 
-Thus Type 154's source value is the DWORD at state +0x08, not the Alchemist mix/enchant counters at +0x28 through +0x38.
+Thus Type 154's source value is the DWORD at state +0x08, not the Individual Miscellaneous counters at +0x28 through +0x38.
 
 ## 3. Client callback that writes the Type-154 field
 
@@ -64,7 +64,7 @@ This directly links the 24-byte callback payload's second DWORD to the Client's 
 
 Adjacent function `0x1415ED570` copies another 24-byte block to state +0x1C and +0x2C, populating the later map keys. Its visible body does not emit the same Type-154 event.
 
-## 4. Distinguish from Alchemist action counters
+## 4. Distinguish from other locally updated condition counters
 
 The previously inspected action-updater functions are separate:
 
@@ -74,7 +74,7 @@ The previously inspected action-updater functions are separate:
 
 These do not write state +0x08. Therefore it is not proven that the Helper Type-154 mission is advanced by Alchemist Mix/Enchant operations. The 24-byte callback payload is the visible writer for the field used by Type 154 in this analysis.
 
-## 5. Server cross-check and remaining gap
+## 5. Server cross-check and remaining gap (historical; superseded by the crosswalk report)
 
 - Current Server `AlchemistHandle.cs` handles the inspected Mix/Enchant/Disjoint/History routes; no matching 24-byte user-stat response path was established in that handler.
 - Current Server `StatSystemHandle.cs` handles SavePage, SetPageNum, and SaveTitle. `StatSystemMyInfoAck` serializes a variable page/title/node structure, not this fixed 24-byte callback block. Do not equate the callback with StatSystem MyInfo without a Client dispatch trace.
@@ -92,15 +92,14 @@ Verification: static Client EXE disassembly (SHA-256 verified) and Server source
 
 ## Follow-up — callback table boundary
 
-The callback `0x1415ED490` is referenced through a function-pointer table in `.rdata` around `0x141F527C0`; it is not a direct call target elsewhere in the disassembly. The visible callback writes the state payload and emits Client condition Type154, but the table does not expose a proven raw opcode by itself. Its registration/owner and the receive parser that supplies RDX remain unresolved. Do not label this table as a Server packet dispatch table or assign a raw ID based only on the callback's position.
+Historical note, superseded by the receive-dispatch crosswalk below: callback `0x1415ED490` is an RTTI-backed `CTRNetEventHandler` virtual callback. It is reached by raw1989 `eRoom_INDIVIDUAL_GAME_RECORD_NOTIFY`; its vtable owner and raw receive parser are now identified.
 
 
 ### Callback table position refined
 
-- The relevant pointer array begins at `.rdata` VA `0x141F52760`.
-- Zero-based slot 25 (entry VA `0x141F52828`) points to `0x1415ED490`; slot 26 points to `0x1415ED570`.
-- The array contains function pointers but the preceding entry is also a code pointer, not an MSVC Complete Object Locator. No direct code reference to the array base was identified in the static scan. It therefore cannot yet be classified as a raw-packet dispatch table or a normal RTTI-backed vtable.
-- The slot index is a useful registration clue only; it does not establish raw opcode 25, raw opcode 154, or any protocol ID.
+- Correct vtable base is `0x141F51F08`, with COL pointer `0x142689728` resolving to `.?AVCTRNetEventHandler@@`.
+- `0x1415ED490` is vtable slot292 at `0x141F52828`; `0x1415ED570` is slot293 at `0x141F52830`.
+- The previously reported local slots25/26 were based on treating a subrange as the table base and are withdrawn. Raw IDs are established by the Client receive dispatcher, not by slot numbers.
 
 
 ## 2026-12-15 follow-up — paired 24-byte state callbacks
@@ -125,3 +124,16 @@ Type154's evaluator reads map key1 -> state +0x08, which is the second DWORD of 
 - No Server packet serializer/handler or authoritative DB source has yet been matched to these callbacks.
 
 Verification remains static Client disassembly plus Server source inspection only. No build, runtime, packet capture, DB, or live Client test.
+
+
+## 2026-12-15 definitive receive and Server source correction
+
+The full receive/Server crosswalk is now documented in `R188607_Helper_Type154_IndividualGameRecord_Receive_And_Server_Crosswalk.md`. Key corrections to the earlier intermediate notes:
+
+1. Callback A `0x1415ED490` is invoked by Client raw1989 `eRoom_INDIVIDUAL_GAME_RECORD_NOTIFY`, not an unidentified/Alchemist callback. The parser reads exactly 24 bytes and invokes `CTRNetEventHandler` vtable slot292 (`+0x920`).
+2. Server `GameRoom_UpdateIndividualGameRecord` writes six DWORDs in order: playCount, distance, clearCount, firstCount, secondCount, thirdCount. The second DWORD is the Server-returned `distance` column. Room logical1451 maps to raw1989 through the R188607 RoomOpcodeTranslator; RoomServer Account.SendAsync applies that translator.
+3. Type154 evaluator key1 maps to state +0x08, the second DWORD of raw1989, and scales it by /100. Therefore the proven Client metric is Individual Game Record distance /100.
+4. Callback B `0x1415ED570` is raw1124 `eServer_INDIVIDUAL_MISCELLANEOUS_NOTIFY`, whose parser reads 32 bytes and invokes vtable slot293 (`+0x928`). Callback B copies 32 bytes (two 16-byte movups blocks) into state +0x1C..+0x3B. Earlier notes saying it copied 24 bytes are incorrect and withdrawn.
+5. The callback table is the RTTI-backed `CTRNetEventHandler` vtable at base `0x141F51F08`, with COL `0x142689728`. The prior claim that the subrange around `0x141F52760` had no COL was caused by an incorrect table-base calculation and is withdrawn.
+
+The RoomServer callsite verified in this pass is `GameModeHandle.GameMode_MiniGame_RoundThread`, which sends the individual record update after its result path. The SQL body of `usp_IndividualRecordUpdateGame` remains unavailable; do not infer how it aggregates or transforms distance. No Reward Step handler or DB write has been implemented yet.
