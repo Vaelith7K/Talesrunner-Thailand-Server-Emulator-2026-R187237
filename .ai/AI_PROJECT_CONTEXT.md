@@ -749,3 +749,14 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - These procedures' SQL bodies are unavailable. Their generic result columns do not prove they grant class2904 or update the same balance queried by `usp_requestUserPoint`. Do not call them class-2904 grant paths without SQL or runtime evidence.
 - `usp_GM_giveUserPoint` is the only explicit generic UserPoint write callsite found in the inspected source set, but it is GM-only and not a valid player Reward Step implementation.
 - Next: if the SHA-verified EXE is available, trace the Helper Shop raw1127 sender's argument value 2904; otherwise continue the already documented type154 key-field and authoritative event-source investigation without guessing.
+
+
+### Type 154 key-1 trace — updated 2026-12-15
+
+- The verified EXE is available in Library; SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Opcode CSV SHA-256: `0e79f33d391291d48376bb6585e6e6ed52a30c317ec1ab5ccc363ba32cc0397b`.
+- Type154 evaluator `0x14172DC30` uses constant Map Key 1 (initialized in r12d), not ConditionNum or fdGoalPoint. Map initializer `0x141104DE0` maps key 1 to DWORD state +0x08. The evaluator scales the value by /100.
+- Client callback `0x1415ED490` copies 24 bytes into state +0x04..+0x1B; state +0x08 is therefore callback payload DWORD at offset +0x04. It emits a Client Mission event record (154,1).
+- Alchemist Mix/Enchant updaters modify other fields (keys 8–15 / +0x1C etc.) and do not write +0x08. Do not claim Type154 is driven by Mix/Enchant.
+- Exact raw receive opcode/indirect callback registration and Server payload source are unresolved. StatSystemMyInfoAck is variable page/title/node data, not proven to be this fixed 24-byte record.
+- Full trace: `reports/R188607/R188607_Helper_Type154_Key1_State_Payload_Trace.md`; correction appended to `R188607_Helper_Condition_Client_Evaluator_Dispatch.md`.
+- Immediate next task: trace the indirect registration invoking `0x1415ED490` to the Client receive parser/raw opcode, then match the 24-byte record to a Server ACK/notify serializer and authoritative source.
