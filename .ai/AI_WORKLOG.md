@@ -1484,3 +1484,16 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Confirmed RoomServer `usp_requestUserPoint` is a read path; Dungeon Raid point add/read uses dedicated procedures; FarmPoint is a Farm-specific read; Tower Event returns a GiveItem result through an opaque procedure; Farm Exchange repeats the previously audited opaque reward wrapper.
 - No new group-2904 writer emerged. The two strongest candidates remain `usp_updateUserPoint` (only observed group 2400 callsite) and `usp_gameReward_GiveReward` (generic game-result reward dispatcher); neither SQL body is available.
 - Added Section 15 to the reward analysis report and a brief continuity note. No production source/opcode/SQL/config changes; no DB/build/runtime/live-client verification.
+
+
+## 2026-12-15 — Additional AgentServer reward and point callsite sweep
+
+- Recovered and read the current Project Context, Worklog, and latest reward/UserPoint reference report from `work/r187237-room-inner-opcode-compat`; verified starting HEAD `3706d8b6ecbe5238c68830c115208028a1ae2910`.
+- Inspected additional AgentServer packet handlers including CompetitionEventHandle.cs, HotTimeHandle.cs, TutorialChannel.cs, GuildPlantHandle.cs, AssaultModeHandle.cs, ParkHandle.cs, AlchemistHandle.cs, and other adjacent reward/event/shop handlers.
+- No new direct C# writer for `UserInfoPoint` rewardGroup 2904 was established in this additional scope. Guild Plant, Dungeon Raid, UserPointGathering, and Hot Time remain separate or opaque domains.
+- Found a Tutorial Channel fallback behavior: when `usp_TutorialChannel_GiveReward` returns false, the handler peeks configured reward descriptors, inserts a `UserTutorialChannelInfo` marker using `INSERT IGNORE`, and sends the reward ACK without a visible grant call in that fallback. SQL procedure internals are unavailable, so possible partial DB effects are unknown. This is not a safe reusable pattern for Helper Reward Step.
+- Competition Event's point-reward wrapper maps duplicate/already-received and eligibility errors, but the stored-procedure body is unavailable; no claim-key or atomicity conclusion is made.
+- The generic candidates remain `usp_updateUserPoint` (observed caller uses group 2400 only) and `usp_gameReward_GiveReward` (opaque generic reward dispatcher). Neither is approved for class2904 or Helper Step.
+- Appended Section 16 to `reports/R188607/R188607_Legacy_Mission_Reward_And_UserPoint_Procedure_Reference_Analysis.md`, and updated Project Context.
+- Verification: GitHub source fetch/static inspection only. No deployed SQL definitions, DB execution, production C#/opcode/SQL/migration/config edits, Release build, runtime, packet-capture, or Live Client test.
+- Next: obtain authoritative SQL/schema contracts for the candidate procedures and underlying reward routines, or define an approved Server-owned atomic claim/grant schema for `(userNum,missionID,stepIndex)` covering class100 and class2904. Keep raw1651/raw836/raw1851 unmapped until all required contracts are established.
