@@ -336,3 +336,17 @@ A follow-up crosswalk against the actual Client EmblemInfo copy routine at `0x14
 - The other nearby manager helper at `0x14104B3D0` uses resource ID `0x33E` and the same global tree, but this is not the EmblemMissionInfo loader: the EmblemManager loader explicitly loads `EssenEmblemMissionInfo.txt` with resource ID `0x29` at `0x141043CEF`. Do not conflate the two paths.
 
 Updated interpretation: Type155 is a filtered EmblemInfo/hidden-rank condition count, not yet proven to be “owned titles count.” The resource's human-readable mission label and the evaluator's exact semantics must be reconciled before implementing a Server-side progress source. The earlier Type155 wording “qualifying/acquired title records” is descriptive only and must not be treated as an ownership contract.
+
+
+## 2026-12-15 separate Client Emblem acquisition-user-list packet path
+
+The Client binary contains a second, distinct Emblem user-state path that must not be conflated with Type155's EmblemInfo/hidden-rank count:
+
+- Client strings include `eServer_EMBLEM_ACQUISITION_USER_LIST_REQ`, `eServer_EMBLEM_ACQUISITION_USER_LIST_ACK`, `eServer_EMBLEM_ACQUISITION_USER_LIST_FAILED_ACK`, plus separate `eServer_EMBLEM_USER_INFO_LIST_REQ/ACK` names.
+- The success callback string `onRecvChaosEmblemAcquisitionUserListOK` is referenced by function `0x1415ECE80`; the failure callback string is referenced by `0x1415ECEF0`. The success callback obtains current account/emblem context and calls `0x14183CDC0` with the parsed list data.
+- `0x14183CDC0` builds/updates a manager-owned object at the target context's +0x10, iterates received records with a 0x28-byte stride, reads a DWORD at record +0x20, resolves it through a local Emblem/item object lookup, and adds resolved objects to a collection. This is strong evidence of a distinct per-user Emblem acquisition list; exact record +0x20 field name, wire record layout, and persistence source remain to be confirmed.
+- The separate `EMBLEM_USER_INFO_LIST_ACK` failure callback at `0x1415ECC10` routes through `CTREmblemManager` error formatting, so the two Emblem packet families are distinct and must be traced independently.
+
+This acquisition list is a high-value candidate for a true user-owned Emblem source, but it is not yet proven to be what Type155's evaluator reads. Type155's current static path calls `0x14104B110` and counts EmblemInfo records passing the hidden-rank-keyed recursive condition. The next check is to trace whether `0x140CB7B10` consults the acquisition-user-list object or only evaluates generic visibility/unlock conditions, and to recover the acquisition-list request/ACK wire layout and backing DB contract.
+
+Legacy Server comparison remains: its `EMBLEM_USER_INFO_LIST_REQ` handler sends a fixed ACK; no implementation of this distinct acquisition-user-list path was found in the inspected legacy handler. No production code/SQL/config changed; no DB/build/runtime/Live Client test.
