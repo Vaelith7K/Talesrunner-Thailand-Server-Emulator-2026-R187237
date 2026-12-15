@@ -307,3 +307,20 @@ The R188607 resource repository confirms the EmblemInfo resource schema is `fdNu
 Correct implementation boundary: Type152/153 must be evaluated as the stat-selector/stat-value family with no Emblem gate. Type155 is the EmblemInfo-filtered count family; reproduce its exact secondary-tree and recursive condition semantics only after establishing the data owner and matching Server persistence/query. Current Server's opaque `usp_emblem_AcquireEmblem` call remains insufficient evidence of a queryable user-owned title count.
 
 Verification: re-read the actual jump-table indirection and disassembled the true targets, Type155 enumerator, and recursive predicate from the SHA-verified Client (SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`). Cross-checked the R188607 resource headers from the research repository. No production C#, opcode, SQL, migration, or config changed; no DB, build, runtime, or Live Client test.
+
+
+## 2026-12-15 Legacy Server and database-inventory crosswalk for Type155
+
+Read-only comparison against legacy repository `arstacth/TRKR_SERVER_20261007`, commit `5c1bb783bccf27303fe19f9875db3cf779bbd14d`:
+
+- `AgentServer/AgentServer.Network.Connection/ClientConnection.cs` dispatches `eServer_EMBLEM_USER_INFO_LIST_REQ` to `UnknownHandle.Handle_FF6802`.
+- `AgentServer/AgentServer.Packet/UnknownHandle.cs` ignores the current account and sends `UnknownPacket13`.
+- `AgentServer/AgentServer.Packet.Send/UnknownPacket13.cs` writes `eServer_EMBLEM_USER_INFO_LIST_ACK` followed by fixed bytes `010000002900000001000000E03700000100009F`. There is no SQL call, per-user row read, or computed list in this legacy packet path. This is a placeholder response, not an ownership implementation.
+- Legacy `Mission.emblem_AcquireEmblem` has the same opaque procedure call contract as current source: `usp_emblem_AcquireEmblem(userNum, emblemNum, rankResult=1)`, with `ret=0` treated as success. It does not load or cache a user Emblem list.
+- Legacy repo `database/tr_game_db_kr.sql` is a Git LFS pointer (object SHA-256 `a5ad494c9320d65627508698c796cd149b0c58c23031e1d8813353583b99aab6`, declared size 175,975,734 bytes); fetch_file returned only the pointer, so no stored-procedure or table body was inspected.
+
+Owner-provided database object inventory text (2026-11-07) lists these relevant routine names: `usp_emblem_AcquireEmblem`, `usp_emblem_AddUserEmblemPoint`, `usp_emblem_GetEmblemInfo`, `usp_emblem_GetEmblemUserInfo`, and `usp_mission_LoadEmblemMissionInfo`. This is an object-name inventory only, not CREATE definitions or table schema. Treat `usp_emblem_GetEmblemUserInfo` as a high-value candidate for the user Emblem list and `usp_emblem_GetEmblemInfo` as a candidate for catalog data, but their actual result columns, key relationships, and semantics remain unverified. Do not implement against assumed names or shapes until the live/starter SQL definitions are inspected.
+
+Type155 conclusion: the Client's filtered EmblemInfo count and the old Server's fixed ACK are not equivalent. Current and legacy Server sources do not expose a verified user-list/count source. The next evidence target is the actual definitions and transitive tables for the four Emblem routines plus the mission loader, and the Client-side initializer/population path for secondary tree `0x14298A300`. If those DB definitions are unavailable, the project may design new schema/procedures only after a full existing-schema census; no schema is created from routine names alone.
+
+Verification: GitHub source inspection of the legacy Server commit, legacy SQL LFS pointer inspection, and owner-provided routine-name inventory. No production code, SQL, migration, config, or database changed; no build/runtime/Live Client test.
