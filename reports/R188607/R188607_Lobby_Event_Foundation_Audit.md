@@ -750,3 +750,15 @@ A further static-disassembly pass used the SHA-verified R188607 Client binary (`
 1. Identify the resource/model type backing the 48-byte records and cross-reference its fields with the GetBtn values.
 2. Trace the Client network receive dispatcher for raw ACK1330 and ACK1743; callback-binding routines are not packet parsers.
 3. Continue raw615/raw312 Collection Helper tracing separately from ordinary Collection Mission and from Reward Step's post-claim refresh behavior.
+
+
+## 22. 2026-12-16 — Correction: GetBtn UInt8 is loaded directly (supersedes Section 21 helper wording)
+
+A line-by-line control-flow recheck of the second raw1000 caller corrected one statement in Section 21:
+
+- The exact six-character `GetBtn` branch is at VA `0x14021cc14–0x14021cc5f`. It eventually loads `UInt8 [R15+0x2C4]` directly into `R9B` at `0x14021cd2d`, loads `Int32 [R15+0x2BC]` directly into `EDX` at `0x14021cd35`, and calls raw1000 builder `0x14075a4a0` at `0x14021cd3f`.
+- Therefore neither GetBtn field is passed through the helper before raw1000 serialization in this branch. The previous Section 21 sentence saying the UInt8 is passed through a helper before serialization is withdrawn.
+- The nearby helper calls to `0x140216a20` occur in separate earlier control-name branches (the ten-character and nine-character branches at `0x14021ca44` and `0x14021cb26`), not in the six-character GetBtn branch. They must not be conflated with reward claim serialization.
+- The raw1000 GetBtn body remains `Int32, UInt8(3), UInt8(argument), UInt8(0)`; the two variable fields' semantic names/ranges remain unknown.
+
+No Server source or protocol implementation changed. No build/runtime/Live Client test was performed.
