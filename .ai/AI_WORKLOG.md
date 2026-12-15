@@ -1244,3 +1244,11 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - The Type44 value is proven to be an optional Int32, but its semantics are not yet proven as MapNum/StageID. Do not map it to Server PlayingMapNum until the caller that constructs R13 is traced and numeric map identity is corroborated.
 - Updated report with a correction-to-correction so the audit trail remains explicit. Static Client EXE analysis only; no production changes, build, runtime, DB, packet capture, or live Client test.
 - Next: trace the callsites feeding R13 into `0x141655E80`, identify the optional's source field, then correlate with Client map IDs and Server MapInfo/RoomKind.
+
+
+## 2026-12-15 correction — Type65 producer-B property attribution
+
+- Rechecked caller `0x1404E0D80–0x1404E0E89` and helper `0x1414763E0`. Caller queries `ObjectBossEnergy` then `DecreaseObjectUserAttack`. If DecreaseObjectUserAttack is absent, it passes BossCtrl-associated fields (+0x24C/+0x254/+0x260) and record value into helper B, which emits Type65=1 after checks. If present, caller takes a separate branch that queries `boss_gauge_only_`.
+- Helper B itself calls `0x141460740` with `UseHealImage` (string 0x141D09CA8), not `boss_gauge_only_`. It then calls vtable +0x20, `0x14150D740(…,4)`, vtable +0x90 and +0x30; return must be 6 and an additional DWORD <=0 before event emission.
+- Withdraw earlier attribution that helper B queries `boss_gauge_only_`. Current interpretation: Type65 producer B is reached from an ObjectBossEnergy path gated by absence of DecreaseObjectUserAttack and checks UseHealImage. The semantics of these properties/counters and Server-side equivalent remain unknown.
+- Updated Type44/65 report; no production changes. Static Client EXE analysis only.
