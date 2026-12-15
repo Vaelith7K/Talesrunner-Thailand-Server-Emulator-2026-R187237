@@ -127,3 +127,33 @@ No production Server source, opcode approvals, SQL, or runtime configuration wer
 - Helper raw312 success callback passes a tree/map-like object to `0x1400F3600`; that manager copies the object into its state using `0x1400E8BC0`. The raw312 parser and exact wire map layout remain unresolved.
 - New report: `reports/R188607/R188607_RewardStep_Request_Send_And_Callback_Argument_Revalidation.md`.
 - No Server source, opcode approvals, SQL, or runtime configuration changed. No build/runtime/live Client verification.
+
+
+## 2026-12-15 follow-up — Server progress validation and grant-boundary source trace
+
+### Generic kind-15 update path
+- Re-fetched AgentServer/AgentServer.Packet/Mission.cs at the active branch. Handle_UpdateMission reads kind, missionNum, count, then (conditionNum, achievedPoint) Int32 pairs. It checks that each condition ID belongs to the mission's loaded ConditionGroup, then passes the supplied values to MissionHolder.UpdateByCondition.
+- For kinds 2, 3, and 15, MissionHolder.UpdateByCondition accepts the supplied values for condition IDs already present in the user's mission state and persists them through usp_mission_ConditionUpdateAchievedPoints. There is no call to ConditionDBCheck in this update path.
+- This establishes the trust boundary: the current kind-15 update route validates condition membership, not the truth of the reported achieved-point values.
+
+### Complete-check validation gap
+- Handle_CompleteMission first calls UpdateByCondition, then MissionHolder.ConditionDBCheck, then usp_mission_CompleteMission.
+- ConditionDBCheck only gathers/checks condition types 12, 22, 26, 28, 37, 51, 75, 78, 94, and 113. If a mission's condition group contains none of these types, its DB-check list remains empty and the method returns true.
+- The Helper resource set includes many condition types outside that list; the prior type inventory found only 22, 26, and 51 overlapping the current Server check list. Thus the current source-level gate does not independently validate most Helper condition types. Whether usp_mission_CompleteMission adds a further guard is unknown because the stored procedure body/schema is not available and must not be inferred.
+- This is a confirmed validation-coverage gap, not proof that the stored procedure accepts a forged completion.
+
+### Reward / item / point grant boundaries
+- Legacy Mission.Handle_MissionGiveReward calls usp_mission_GiveRewardEx under missionLock, updates cached challengeState, and emits MissionGiveReward_ACK. This is not evidence that the new Helper Reward Step claim is handled by that procedure.
+- MissionGiveReward_ACK emits five Int32 values per reward record (20 bytes); its first three fields are structurally consistent with the first three DWORDs consumed by the new Client Reward Step callback. This is a record-format reference only; the legacy ACK header and transaction are not proven interchangeable.
+- LobbyHandle.Handle_GetUserPoint calls usp_requestUserPoint and returns pointAccumulated / pointCurrent; this is a read path. The only point write procedure found in the inspected Server source is the GM form's usp_GM_giveUserPoint, which is not a player-facing Reward Step grant path.
+- AttendanceHandle and the Collection Renewal reward path in LobbyHandle demonstrate existing usp_giveItemByDescNum usage inside explicit MySQL transactions. This proves an available item-grant call pattern for those separate features, not a safe atomic Helper claim implementation or a combined item + UserPoint transaction.
+- No Server-owned point-2904 grant path, Helper step-claim ledger, or proven atomic idempotency boundary was found in the inspected source. No SQL schema or procedure semantics are inferred.
+
+### Client data-owner trace status
+- Rechecked Client singleton 0x141043A30 and its backing object initialization at 0x1410437E0. It is TLS-backed and initializes multiple tree/list-like containers. Type 152 validates its condition field through 0x141047460; type 155 uses 0x14104B110 and a container helper. These references still do not identify authoritative gameplay event producers or semantic names for the stores.
+- Type 153 uses a separate manager path (0x141105000 / 0x1411050D0) and scales a manager-backed value by 1/100. No Server equivalent is established.
+- A targeted scan of the Agent/Room gameplay handler modules inspected in this pass did not find direct calls to MissionHolder.UpdateByCondition or ConditionDBCheck. The generic Mission request path remains the only confirmed Server progress route from the inspected sources; this is not a claim that every project source file was exhaustively searched.
+
+### Decision
+- Do not implement raw1651 Reward Step grant handling yet. Missing proofs are: authoritative Helper progress sources, raw312 response map semantics, exact success/failure ACK header meanings, and a transactional/idempotent claim path for both reward classes 100 and 2904.
+- No production Server source, opcode approval, SQL, or runtime configuration changed. No build, runtime, DB, or live Client test was run.
