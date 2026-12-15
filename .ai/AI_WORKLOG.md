@@ -1009,3 +1009,5 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 ### Decision
 - Keep Reward Step unimplemented. Required evidence still missing: type154 lookup-key crosswalk, authoritative event validation for Helper condition types, a Server-owned per-MissionID step cursor, and an atomic/replay-safe claim + class100/class2904 grant boundary.
 - No production source, opcode enum/mapping, SQL, or config changed. No Release build, runtime, or live Client test performed.
+
+- Additional Server candidate found in `AgentServer/AgentServer.Packet/LobbyHandle.cs`: `ClaimCollectionMonthReward` runs `usp_giveItemByDescNum` with `usernum`, `itemDescNum`, `pcheck=1`, `pGiveCount=1`, and output `ret` inside a MySQL transaction, then updates its one-time claim marker before commit. This proves an existing item-by-description grant primitive and a transaction pattern are used by another feature. It does not prove that Reward Step class100 rows should call this procedure, nor that its output/side effects are compatible with Helper step claims. Class2904 point mutation remains unproven; `usp_requestUserPoint` is read-only in the inspected source.
