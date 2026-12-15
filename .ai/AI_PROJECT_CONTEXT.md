@@ -1102,3 +1102,11 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Type155 is Mission23769 "acquire configured number of titles". Its authoritative Server title ownership source is not yet established. StatSystem page `fdTitle` values are user-selected page labels, not acquired titles. The old Emblem classification is withdrawn for Types152/153; do not assume Type155 is Emblem without proof.
 - Server stat foundation: Account.getAttr reads charAbilityAttr; Account.encodeUserCharAttr adds active StatSystem bonuses loaded from userstatsysteminfo/userstatsystemdetailinfo/essenstatsystemnodeinfo via CUserItemAttrManager. Since getAttr alone excludes the separately added StatSystem bonus path, Type153 must match Client inclusion/rounding rules. Missions23781–23784 explicitly exclude StatSystem bonuses.
 - Detailed correction and 13-row mapping: Section19 in `R188607_Legacy_Mission_Reward_And_UserPoint_Procedure_Reference_Analysis.md`.
+
+
+## Helper condition domain source matrix — 2026-12-15
+
+- Added `reports/R188607/R188607_Helper_Condition_Domain_Source_Candidate_Matrix.md` with a per-type Server domain-source candidate matrix for the R188607 Helper condition families.
+- New useful candidates: Type148 can read/recompute `UserItemCollection.fdPoint` through `LobbyHandle.RefreshCollectionProgress`; Types150/151 have Server-refreshed CoupleLevel/CouplePoint from `usp_coupleUpdateCoupleInfo`; Types119/128–130/146 have Server success-event candidates in Fishing/Alchemy handlers but opaque SQL and no Helper event bridge.
+- These are candidates, not approved progress writers. Type39 crop harvest, Type71 login time, Type155 title ownership, Type65 boss clear, and RoomServer-origin event bridging remain unresolved.
+- No production code, opcode, SQL, migration, config, DB, build, or runtime changes.
