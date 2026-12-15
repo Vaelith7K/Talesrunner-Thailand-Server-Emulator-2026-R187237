@@ -1318,3 +1318,14 @@ This supersedes earlier statements that Type154's raw receive opcode, callback o
 - Distinguish this UI class from the separate wire event family `eServer_COMBINATION_SHOP_*` (manifest entries include request/ACK pairs such as raw1544/1817 schedule info, raw777/1586 item detail, raw915/162 get-use-info, raw340/891 limit-count info, and raw567/818 exchange). The raw1000 request remains named `eServer_NEW_SEASON_PASS_REWARD_REQ` in the manifest; the shared UI class name alone does not justify remapping it to a Combination Shop opcode.
 - Still unknown: constructor/resource binding for this dialog; semantic identity/range of `[R14+0x18]`; raw1330/1743 receive parsers; raw615/312 Collection Helper path. No production source, opcode map, SQL, migration, config, or DB changes; no build/runtime/Live Client test.
 - Next: trace the `CNSPRewardDlg` object creation/resource setup and data model; then resume receive dispatch and parser identification for raw1330/raw1743 and raw615/raw312.
+
+
+## R188607 — CNSPRewardDlg model field traced through Combination Shop parent construction
+
+- Rechecked the exact R188607 Client binary and the RTTI/vtable chain for COMBINATION_SHOP::CNSPRewardDlg.
+- The parent constructor at VA 0x140cf6fb0 initializes a COMBINATION_SHOP::CTRMainDlg object (its primary vftable at 0x141e82558 resolves through RTTI to .?AVCTRMainDlg@COMBINATION_SHOP@@). It constructs an embedded child at parent offset +0x808.
+- At VA 0x140cf710e, that child receives vftable 0x141e82408, whose RTTI type is .?AVCNSPRewardDlg@COMBINATION_SHOP@@. The constructor writes DWORD 7 to child offset +0x18 at VA 0x140cf711c.
+- The same child vftable's slot at offset +0x28 points to handler VA 0x140cf4c50. Its GetBtn branch reads [this+0x18], sets the third request argument to byte 1, and calls raw-1000 builder 0x14075a4a0. Therefore, for this verified CTRMainDlg construction path, the third GetBtn caller sends Int32 7 and UInt8 1 into the shared raw1000 body (i32, 3, u8, 0).
+- This closes the identity of the Int32 value for this construction path; it does not establish the business meaning of value 7, nor prove all possible instances/creation paths use the same value. Do not rename it as reward ID/type without further resource evidence.
+- This remains a Combination Shop UI caller using the manifest's NEW_SEASON_PASS_REWARD_REQ raw opcode 1000. It does not justify remapping the packet to the separate eServer_COMBINATION_SHOP_* opcode family.
+- Raw ACK1330/1743 receive parsers and the Collection Helper raw615/raw312 paths remain unresolved. No production source, opcode map, SQL, migration, runtime config, or DB changed; no Release build, runtime, or Live Client test was performed.
