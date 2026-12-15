@@ -615,3 +615,9 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Server routes both list requests to UnknownHandle: UnknownPacket13 sends count=1 plus one fixed 16-byte record; UnknownPacket12 sends count=0. Existing Emblem Acquire request (logical995/raw1366) calls usp_emblem_AcquireEmblem, but the two list paths are static stubs.
 - These stubs are not a complete dynamic CTREmblemManager data path for Helper condition types 152/155. Do not assign meanings to fixed row fields or infer mission progress from them.
 - Report: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md.
+
+
+### Emblem ACK callback and CTREmblemManager tree separation — 2026-12-15
+- CTRNetEventHandler slot +0x858 points to 0x1415ECBF0, which forwards raw1056's parsed 24-byte record vector to CTREmblemManager method 0x141049100; that method inserts records into manager object tree +0x30. Slot +0x860 points to default ret stub 0x140029BC0, so raw939's parsed 16-byte User Info vector is not forwarded to CTREmblemManager by this callback.
+- Types152 and155 query the CTREmblemManager tree at object +0x10 (validator 0x141047460 / method 0x14104B110), not the +0x30 tree updated by raw1056. Do not equate Event List ACK records with the type152/155 data source absent proof of cross-map linkage.
+- Current Server Event List reply is empty; User Info reply is a fixed row whose parsed callback is no-op. Exact Helper condition meaning and the mutation path for manager +0x10 remain unknown.
