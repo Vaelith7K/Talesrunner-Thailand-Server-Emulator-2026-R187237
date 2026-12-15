@@ -81,3 +81,11 @@ The SHA-verified Client EXE was recovered from Library and the raw1127 sender wa
 - Server `GetUserPoint.cs` sends raw364/logical1010 with three DWORDs: type, accumulated/total, current.
 
 This confirms the existing balance-query path is already present and must not be reimplemented. It remains a read path; no class-2904 grant/write transaction, Helper step ledger, or claim idempotency behavior is proven. The earlier “if the EXE is available” next step is complete. The remaining point-write investigation is limited to opaque reward procedures whose SQL bodies are unavailable.
+
+
+## 2026-12-15 class-2904 grant-path refinement
+
+- Resource `essenmissionrewardinfo.txt` has 180 class-2904 rows for missions 23699–23758 (60 missions × 3 steps), all RewardID=0. Amount schedules: Type44 23699–23749 = 2/2/3; Type65 23750–23756 = 2/2/3; Type65 23757–23758 = 7/7/15.
+- Client ACK consumer `0x141666400` class-2904 branch ignores the RewardID/amount registers and calls `0x141667670` with only group 2904. That helper looks up/inserts a local UserPoint cache record; no local amount increment is observed. Separate raw1127 path refreshes group 2904 from Server.
+- Thus class-2904 balance must be persisted by Server claim transaction before Client balance refresh. ACK amount is not a point balance.
+- Only explicit UserPoint write callsite found remains GM-only `usp_GM_giveUserPoint(nickname,rewardGroup,point)` in `GMTool_GiveUserPoint.cs`; procedure body absent, and no SQL files exist in Server repo. Do not reuse it for player Reward Step without procedure/transaction/idempotency proof. `usp_requestUserPoint` is read-only.
