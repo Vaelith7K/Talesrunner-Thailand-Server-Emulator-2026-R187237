@@ -973,3 +973,11 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Client parser contracts are proven, but Server TX mapping, serializer, and handler are absent. ClientConnection.SendAsync uses Profile.Tx.Resolve; unrecognized logical values remain unchanged, so a serializer with guessed opcode is insufficient.
 - Do not pick logical targets or activate mappings without collision/evidence review.
 - Report updated: reports/R188607/R188607_RewardStep_And_Helper_Raw_ACK_Parser_Contracts.md.
+
+
+## 2026-12-15 — Reward Step success refreshes authoritative raw312 cursor
+
+- Client success callback 0x1415EC0D0 (`onRecvMissionGiveRewardStepOK`) clears Helper manager refresh byte +0x38 and calls raw615 sender 0x140703B30. It does not increment the +0x28 per-MissionID step cursor locally.
+- The next raw312 ACK must repopulate the cursor from Server-persisted state. Failure callback 0x1415EC170 also clears refresh state without advancing the cursor.
+- Current zero-count ACK means effective next StepIndex returns to1 after each refresh; no client-side increment can replace server persistence.
+- Report updated: reports/R188607/R188607_CollectionHelperMission_UserList_Request_ACK_ServerGap.md.
