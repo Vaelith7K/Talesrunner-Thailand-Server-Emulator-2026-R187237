@@ -214,3 +214,21 @@ No Server code, opcode mapping, SQL, or config changed. No build/runtime/live Cl
 ## 2026-12-15 addendum — Type 154 key correction (supersedes earlier tentative note)
 
 The verified Client EXE trace in `R188607_Helper_Type154_Key1_State_Payload_Trace.md` supersedes any earlier wording that Type 154 obtains its map key from the condition record. The Type-154 branch initializes and uses constant Map Key 1; the map initializer backs key 1 with DWORD state +0x08. Client callback `0x1415ED490` copies a 24-byte payload into state +0x04..+0x1B, so state +0x08 comes from payload DWORD +0x04, then emits a Client Mission event record (154,1). The raw receive opcode and Server-side payload source are still unknown. Do not label the callback as Alchemist Mix/Enchant or StatSystem MyInfo without tracing its indirect dispatch registration.
+
+
+## 2026-12-15 definitive correction — Type154 is Individual Game Record distance, not an Alchemist counter
+
+The earlier sections above that classify Type154 as an Alchemist-counter evaluator, describe its map key as condition-record-derived, or leave its raw receive source unknown are historical hypotheses and are superseded.
+
+Verified final chain:
+- raw1989 `eRoom_INDIVIDUAL_GAME_RECORD_NOTIFY`, Client descriptor b24 -> receive case `0x1406D07CB` -> `CTRNetEventHandler` vtable slot292 (+0x920) -> callback `0x1415ED490`.
+- Callback A copies 24 bytes to the shared Individual Record condition-state object +0x04..+0x1B and emits Mission event (154,1).
+- The Type154 evaluator uses constant Map Key1 -> state +0x08 -> callback A payload DWORD +0x04.
+- Server RoomServer serializer `GameRoom_UpdateIndividualGameRecord` writes playCount, distance, clearCount, firstCount, secondCount, thirdCount; distance is the second DWORD.
+- The evaluator divides this value by 100. Thus Type154 achievedPoint is Server-returned Individual Game Record distance /100.
+
+The shared state object also receives raw1124 `eServer_INDIVIDUAL_MISCELLANEOUS_NOTIFY` through slot293 / callback `0x1415ED570`, which copies 32 bytes to +0x1C..+0x3B. This explains why the initializer contains miscellaneous counters including Alchemist/Enchant-related fields; it does not make Type154 itself an Alchemist counter.
+
+The earlier Alchemist Mix/Enchant callback and counter-writer findings may describe other fields/condition types in this shared state, but they are not the source for Type154 key1. Do not use them to authorize Helper Type154 progress.
+
+Definitive evidence: `R188607_Helper_Type154_IndividualGameRecord_Receive_And_Server_Crosswalk.md`. The Server now also overrides kind15 Type154 progress from `usp_IndividualRecordGetGame.fdDistance / 100`; see `R188607_Helper_Type154_ServerProgress_Authoritative_Read_Guard.md`.
