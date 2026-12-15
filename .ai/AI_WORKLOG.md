@@ -822,3 +822,13 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - `_updateCondition` receives a condition type, finds matching condition data, calls `getAchievedPoint` on its update path, and updates Client progress structures. Its preliminary type table is a control-flag table, not an event-name mapping.
 - Report: `reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md`.
 - Next: trace the state dependencies for each Helper type and correlate only to authoritative Server event/state equivalents. No Server source, mapping approvals, SQL, or config changed; no build/runtime/live Client verification.
+
+
+## 2026-12-15 — Helper condition evaluator dependency trace
+
+- Deepened Client type44 case at `0x14172F4C5`: resolves per-type condition data, iterates nested/group entries, and requests child condition type31 or type80 depending on a field equal to 1,000,000. Type31 consults a Client manager and scans a collection comparing 16-bit fields. Event semantics remain unresolved.
+- Deepened type65 case at `0x1417321F4`: resolves type-specific condition data and iterates nested condition objects; branches query child type1 and type147 (0x93), including the same 1,000,000 sentinel. Not a single generic counter.
+- Corrected type152 description: case target `0x14172DD3D` calls Client manager accessor `0x141043A30` and validator `0x141047460` using condition DWORD +0x10; it returns that DWORD only after validation succeeds. Not an unconditional field read.
+- Type153 (`0x141731FED`) uses child type0x98/152 lookup and collection/map plus floating-point calculations; type154 (`0x141732135`) uses manager-backed lookup and divides the resulting value by 100; type155 (`0x1417321CA`) uses another manager/container lookup. Semantics still not assigned.
+- Report updated: `reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md`.
+- No Server source or opcode approval changed. No SQL inferred. No build/runtime/live Client test. Next: identify the manager/state data owners and trace actual game events feeding those stores, then correlate only to Server authoritative equivalents.
