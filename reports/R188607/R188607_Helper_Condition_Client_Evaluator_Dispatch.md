@@ -350,3 +350,13 @@ The Client binary contains a second, distinct Emblem user-state path that must n
 This acquisition list is a high-value candidate for a true user-owned Emblem source, but it is not yet proven to be what Type155's evaluator reads. Type155's current static path calls `0x14104B110` and counts EmblemInfo records passing the hidden-rank-keyed recursive condition. The next check is to trace whether `0x140CB7B10` consults the acquisition-user-list object or only evaluates generic visibility/unlock conditions, and to recover the acquisition-list request/ACK wire layout and backing DB contract.
 
 Legacy Server comparison remains: its `EMBLEM_USER_INFO_LIST_REQ` handler sends a fixed ACK; no implementation of this distinct acquisition-user-list path was found in the inspected legacy handler. No production code/SQL/config changed; no DB/build/runtime/Live Client test.
+
+
+## 2026-12-15 Type155 vs acquisition-user-list separation check
+
+- Type155 dispatch target `0x1417321CA` calls the general EmblemInfo filtered-list builder `0x14104B110` and returns the resulting vector size.
+- The UI also calls `0x14104B110` from `0x140436557` and `0x1404377BF`, confirming this is a general EmblemInfo-list builder, not a packet parser dedicated to the acquired-user list.
+- The acquisition-user-list success callback `0x1415ECE80` separately updates a current-context collection at offset +0x4728 via `0x14183CDC0`. That function parses a distinct 0x28-byte record vector and resolves record +0x20 through another item/object lookup.
+- No direct call or explicit pointer from Type155's enumerator to that +0x4728 collection was found in this static pass. The recursive predicate may consult shared state indirectly, but that remains unproven.
+
+Therefore Type155 remains “filtered EmblemInfo list count under hidden-rank condition,” with a separate candidate user-acquisition list. Do not equate the two counts. Next decisive evidence: exact recursive predicate state dependencies and the acquisition-list wire/DB contract.
