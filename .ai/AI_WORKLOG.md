@@ -1345,3 +1345,14 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - MissionStepInfo contains 10 thresholds: 100,200,500,1,000,2,000,3,500,5,000,7,000,10,000,15,000. These are post-Client-scale values (Client metric = Individual Game Record distance /100); raw DB unit/aggregation formula remains unknown because usp_IndividualRecordUpdateGame body is unavailable.
 - MissionHolder has no StepInfo loader. Reward Step must not treat GoalPoint2.1b as the step threshold; it must use the ten MissionStepInfo rows from a verified source.
 - Added resource cross-check to Type154 crosswalk report.
+
+
+## 2026-12-15 continuation checkpoint — Reward Step remains DB-contract blocked
+
+- Verified remote branch `work/r187237-room-inner-opcode-compat`; current HEAD before this checkpoint was `e5ff2f4bf16f8e43096a38276c79f22aa86441ba` (latest report/context commit). GitHub combined commit status returned zero status entries; this is not a successful build result.
+- The only repository workflow is `.github/workflows/r187237-room-compat-build.yml`, manual `workflow_dispatch`, and its comment says owner authorization is required for the consolidated run. It was not dispatched. No Build Verification, Runtime Test, or Live Client Verification occurred in this continuation.
+- This continuation changed only reports, `.ai/AI_WORKLOG.md`, and `.ai/AI_PROJECT_CONTEXT.md`; no production C# source, opcode manifest, SQL, or config changed.
+- Reward Step findings: raw1651 is a distinct 12-byte Client request; raw836/raw1851 are separate ACKs; class2904 ACK consumer does not apply amount locally and requires Server-persisted balance before raw1127 refresh. Legacy `Mission.Handle_MissionGiveReward`/ `usp_mission_GiveRewardEx` has no StepIndex and a different ACK framing; do not reuse it as the new step claim.
+- No per-step claimed-state model or StepInfo loader exists in current Server source. `usp_GM_giveUserPoint` is GM-only; its SQL body is absent. `usp_mission_GiveRewardEx`, `usp_IndividualRecordUpdateGame`, `usp_gameresultPlayer`, and `usp_requestUserPoint` SQL bodies are not in the repo. Atomic class100/class2904 grant and replay safety remain unproven.
+- Type154 resource: mission23693, ten step thresholds 100..15000; metric is raw1989 Individual Game Record distance /100. The Server reads persisted fdDistance for MissionKind15 updates, but the underlying per-game RaceDistance is client-fed through GameEndInfo and passed into `usp_IndividualRecordUpdateGame`; therefore the metric is DB-persisted, not independently measured. Do not describe it as cheat-proof.
+- Next exact work: obtain verified definitions/behavior for the existing reward and distance procedures (or design a new Server-owned atomic step-claim schema), then implement the new RX/TX handler and idempotent claim transaction only after the grant and trust contracts are established. Keep raw1651/836/1851 unmapped until then.
