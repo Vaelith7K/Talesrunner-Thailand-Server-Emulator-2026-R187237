@@ -1750,3 +1750,10 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Consequently raw1330 receive parser/dispatcher-to-callback mapping and raw1743 receive parser/value semantics remain unresolved. The earlier wording that treated 0x14163e470 as the receive callback is superseded by this correction.
 - No production C#, opcode, SQL, migration, config, or DB changes; no build, runtime, or Live Client test.
 - Next: locate the concrete CTRNetEventHandler method bodies and raw receive dispatch path; trace GetBtn model offsets into Season Pass resource/model data; keep raw615/raw312 separate.
+
+
+## 2026-12-16 — Second GetBtn model lookup-key cross-reference
+
+- Followed the second raw1000 caller into VA 0x14021dc40. It scans a vector-like collection in 0x30-byte records and compares each record's first Int32 with [R15+0x2BC]. The matching record is used by later UI logic; the same path passes [R15+0x2C4] through a helper and then as the variable UInt8 argument to raw1000.
+- This supports describing the raw1000 Int32 as a selected/model lookup key in this path, but not assigning a specific meaning such as reward ID or category. The UInt8 at +0x2C4 remains unknown. The first caller's +0xA8C/+0xA44 fields are not yet mapped to this model.
+- No code or protocol change; ACK receive parser work remains outstanding.
