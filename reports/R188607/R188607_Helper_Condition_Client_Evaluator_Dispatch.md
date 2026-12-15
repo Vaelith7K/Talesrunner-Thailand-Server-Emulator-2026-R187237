@@ -473,3 +473,11 @@ A dedicated trace is recorded in `R188607_Type155_Recursive_Condition_Predicate_
 - Current/legacy Server Emblem acquire handlers and routine-name inventory remain insufficient to establish a queryable per-user title count. No SQL definitions or table schema were available.
 
 No production code, opcode, SQL, migration, configuration, or database changes. No DB, Build, Runtime, packet-capture, or Live Client test.
+
+
+## 2026-12-15 follow-up: Type155 secondary key and ItemEX resource
+
+- ItemEX loader `0x140CC3430` uses the `CClientItemList +0x20` keyed tree and carries the resource label `ItemEX - %s`.
+- `tblavataritemdescex.txt` first row is `fdNum=1, fdVirtualItemDescNum=248, fdSupplyItemDescNum=239, fdHasExpireTime=true, fdExpireMinute=1440, fdCount=0`. This is consistent with Type155's `fdHiddenRank=1` lookup resolving ItemEX row1 in the shared tree.
+- The base ItemDesc resource begins at ItemNum2; ItemEX provides the row with key1. ItemEX row1's virtual/supply references are known, but the semantic meaning of its +0xB0 condition object and the recursive predicate's account-state inputs remain unproven. Do not label this as an owned-title check yet.
+- Detailed update: `R188607_Type155_Recursive_Condition_Predicate_Trace.md`.
