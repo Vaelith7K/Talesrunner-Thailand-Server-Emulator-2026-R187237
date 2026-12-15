@@ -555,3 +555,11 @@ The earlier "Current work stream" section still contains the 2026-12-13 StatSyst
 - Helper raw312 success callback forwards a tree/map-like object to `0x1400F3600`; manager copies it into state using `0x1400E8BC0`. Exact raw312 parser and wire encoding remain unknown.
 - Report: `reports/R188607/R188607_RewardStep_Request_Send_And_Callback_Argument_Revalidation.md`; request and dispatch-gap reports updated.
 - Immediate next: locate raw receive dispatcher/parser for raw836/raw1851 and raw312; prove wire header/count/map layout before Server ACK implementation. Continue authoritative Helper condition event and grant-transaction analysis. No Server source/approval/SQL/config changes; no build/runtime/live Client test.
+
+
+### 2026-12-15 — CTRNetEventHandler callback vftable mapping
+
+- RTTI identifies `CTRNetEventHandler` vftable base `0x141F51F08`; constructor `0x1416467E0` stores it at `0x142ADBA28` in the singleton object rooted at `0x142ADBA10`, exposed by accessor `0x14010EF50`.
+- Vftable callback entries: slot241/+0x788 = Reward Step success `0x1415EC0D0`; slot242/+0x790 = Reward Step failure `0x1415EC170`; slot262/+0x830 = Helper user-list success `0x1415ECB20`; slot263/+0x838 = Helper user-list failure `0x1415ECB40`.
+- This is callback dispatch metadata only. It does not identify raw opcode mapping or parser. Next: trace generic receive dispatcher/registration path for raw836, raw1851, raw312. Never treat vftable slot as an opcode.
+- Detailed report: `reports/R188607/R188607_RewardStep_Request_Send_And_Callback_Argument_Revalidation.md`.
