@@ -1234,3 +1234,13 @@ Locate the real ACK serializer and `StatSystemSp` implementation paths from the 
 - Corrected the prior overclaim: no Type44-specific callsite passing 44 has yet been proven. Do not identify `0x141655E80` as a dedicated Type44 producer or equate its optional payload with Server PlayingMapNum until a Type44 caller is confirmed.
 - Updated the Type44/65 report to record the correction. No production code/opcode/SQL/config change; static Client disassembly only.
 - Next: resolve the dynamic event field at `0x140F55B13`, find any callsite passing event type44, and then trace its payload source.
+
+
+## 2026-12-15 — Type44 exact emitter path reconfirmed; previous correction superseded
+
+- Full disassembly of `0x141655E80` located the internal Type44 branch at `0x141656D5A–0x141656D75`. The routine is multi-event, but it does emit Type44 internally; the prior correction withdrawing the Type44 path was incorrect and is superseded.
+- Client global GameMode at `[state+0x248]` must equal 3 or 4 for this branch. R13 is an optional-like object. `0x140175D00` returns 0 if disengaged, otherwise unwraps its Int32 payload. Optional value 5000 (`0x1388`) and unwrapped value 40000 (`0x9C40`) skip the Type44 block.
+- At `0x141656D75`, EDX=44 and R8D=the unwrapped optional Int32 are passed to `0x1417237B0`. That helper builds an 8-byte record [DWORD eventType=44, DWORD value] and dispatches via `0x1417224E0`.
+- The Type44 value is proven to be an optional Int32, but its semantics are not yet proven as MapNum/StageID. Do not map it to Server PlayingMapNum until the caller that constructs R13 is traced and numeric map identity is corroborated.
+- Updated report with a correction-to-correction so the audit trail remains explicit. Static Client EXE analysis only; no production changes, build, runtime, DB, packet capture, or live Client test.
+- Next: trace the callsites feeding R13 into `0x141655E80`, identify the optional's source field, then correlate with Client map IDs and Server MapInfo/RoomKind.
