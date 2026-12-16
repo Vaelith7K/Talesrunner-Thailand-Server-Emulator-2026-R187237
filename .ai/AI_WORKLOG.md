@@ -2774,3 +2774,10 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - Rechecked `0x1415DBF10` line by line. Its initial `DX/R8W/R9W` three-WORD tuple is used for preliminary resource-tree lookups through `0x140CE57E0` and fallback `0x140CC5200`.
 - The descriptor actually passed to `0x141288820` is obtained later from a separate ordered-tree lookup keyed by DWORD `[rbp+0x40]` (fifth stack-passed argument), then from node `+0x28`; it is not proven to be selected by the initial three-WORD tuple. Section 11 in the trace records this correction.
 - Fifth-argument semantics, second-tree ownership and Type155/Emblem linkage remain unknown. No production source, opcode, SQL, migration, configuration or DB changed; no Build/runtime test.
+
+
+## 2026-12-16 — Type155 state writer pointer-table ownership qualified
+
+- Inspected `.rdata` around `0x141F52960`: `0x141602530` is present at `0x141F52A00` (`+0xA0`) in a contiguous array of 8-byte code pointers. The preceding QWORD resolves to code `0x1415EEE80`, not an MSVC Complete Object Locator; no direct code reference to the candidate array start and no direct CALL to `0x141602530` were found.
+- Therefore retain `0x141602530` as a confirmed function-pointer-table target/state-map reset-rebuild routine, but do not claim a conventional C++ vtable, virtual method, class owner or dispatch contract. Section 12 of the report records this qualification.
+- No production source, opcode, SQL, migration, runtime configuration or DB changed. No Build/runtime tests.
