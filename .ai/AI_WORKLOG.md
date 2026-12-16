@@ -2676,3 +2676,12 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - Client ACK1743 parser 0x1407BE020 reads DWORD result; on zero reads count, count 20-byte records, then a structured block via 0x1407C7F00 and calls success slot +0x33B0; nonzero calls failure slot +0x33B8. Current Server has no Season Pass reward ACK enum/serializer/TX mapping.
 - Keep raw1000 Season Pass reward distinct from raw1898 -> logical1804 CompetitionEvent PointReward; the latter's Handler_PointReward and ACK logical1253/raw377 are a different family.
 - No production code, mapping, SQL/schema, runtime config or DB changed. No build/live test.
+
+## 2026-12-16 — Daily Event Mission 1123 / ACK756 server-to-client shape cross-check
+
+- R188607 raw1123 maps to logical205 and dispatches to UnknownHandle.Handle_FF5602. Client builder 0x140703250 sends one Int32 constant6; the Server reads one Int32 group and echoes it.
+- Server OnedayMission_EventStatusAck writes logical1395 -> raw756, with echoed group DWORD + 23 zero bytes (27 bytes total).
+- Client ACK756 parser 0x140761FA0 reads DWORD, DWORD, byte, QWORD, QWORD, then length-prefixed string. The Server's 27-byte body exactly fits these widths when the string is empty.
+- ACK756 wrapper 0x1415EC610 has a guarded value6 branch that reaches RTTI-backed CTRUserBookMissionBaseDlg / helper 0x1413CC990. This is a User Book Mission status route, distinct from EventChannel Renewal Daily Mission callback 0x1401A5E60 and raw1033/ACK771.
+- Current Server response is only a zero-filled/empty status body; actual event mission state/content is not proven. ACK1625 remains a separate Int16 failure callback path with no established business semantics or matching Server failure serializer.
+- No production changes, mapping, SQL/schema, runtime config or DB changes. No build/live test.
