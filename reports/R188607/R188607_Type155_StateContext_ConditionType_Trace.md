@@ -683,3 +683,20 @@ This is a useful exclusion: the existence of an `_loadItemDesc` diagnostic and o
 This does not prove that no other CClientItemList method or resource-loader path populates +0x20. The global tree's actual writer remains unresolved. Separately, the batch State Map writer `0x141602530` still receives its 0x24-byte source-record vector in R8, but the producer and the owner/dispatcher for pointer-array entry 20 (+0xA0 at `0x141F52960`) remain unknown.
 
 Binary evidence: `/mnt/data/files/trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Static disassembly only; no Server source, opcode, SQL, schema, runtime configuration or DB changes; no Build/runtime/packet/Live Client test.
+
+
+## 39. Dispatch-table slots byte-verified; neighboring method is another registry consumer
+
+The pointer-table slot assignments were rechecked against the raw PE bytes rather than relying only on earlier disassembly notes:
+
+- Table base used by the existing analysis: `0x141F52960`.
+- Qword at `0x141F52A00` (base + `0xA0`) is `0x141602530`, the State Map batch writer.
+- Qword at `0x141F52A10` (base + `0xB0`) is `0x141602EC0`, the individual State Map record processor.
+
+This confirms the slot-to-function mapping at the byte level. It does **not** establish the RTTI owner of the table, the object whose dispatch reaches these slots, or the caller that supplies R8 to the batch writer. Do not label the table's class or owner without a matching Complete Object Locator/constructor and callsite evidence.
+
+A neighboring method at `0x1415EEED0` was also inspected. It obtains the CClientItemList singleton through `0x140031CD0`, searches its +0x20 tree using the supplied ID, unwraps kind-3 descriptors through +0xB0, checks descriptor WORD[+0x02] (including a branch for `0xB1`), and calls follow-up subsystem methods. This is another confirmed **reader** of the shared Type-3 registry, not an insertion/population path.
+
+The additional consumer strengthens the conclusion that CClientItemList +0x20 is a shared descriptor registry used across multiple client subsystems. It does not narrow the writer to a particular resource or Emblem row. The two unresolved upstream edges remain (1) the actual insertion/loader that populates +0x20 and (2) the caller/dispatch source that provides the R8 vector to `0x141602530`.
+
+Binary evidence: `/mnt/data/files/trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Static disassembly only; no Server/SQL/build/runtime/packet changes or tests.
