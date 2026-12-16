@@ -3025,3 +3025,12 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - A scan of other `call [rax+0xA0]` sites found many unrelated calls with scalar arguments or R8 zero. None in this pass provided a verified object-vptr link to `0x141F52960` plus an R8 source-vector pointer.
 - The actual producer of the State Map batch vector and the dispatch owner remain unresolved. Do not reuse this false lead. Continue by establishing the caller object's vptr/table identity first, then trace the producer of its R8 argument.
 - Binary SHA-256 remains `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Static disassembly only; no Server source, opcode, SQL/schema/migration, runtime configuration or DB changes; no Build/runtime/packet/Live Client test.
+
+
+## 2026-12-17 — Excluded CClientItemList::_loadFarmItem as the Type-3 registry population path
+
+- Followed the diagnostic string `CClientItemList::_loadFarmItem FarmItemInfo Wrong!!! ItemNum=[%d]` to function `0x140CC6670..0x140CC7748` (PE pdata extent).
+- The routine parses farm-item fields into records reached through its input object's member at +0x138 (for example, parsed DWORD fields are written at record offsets +0x0C, +0x10, +0x14, +0x18, and +0x1C). It then invokes local virtual/helper paths for follow-up handling.
+- The inspected function body contains no call to CClientItemList singleton accessor `0x140031CD0` and no direct reference to global Type-3 tree root `0x14298A300`. It therefore does not establish population of CClientItemList member +0x20. The +0x138 farm-item record path is a distinct data structure in this routine.
+- This is a bounded exclusion, not proof that no other CClientItemList loader populates +0x20. Continue looking for a loader that demonstrably inserts into the +0x20 ordered tree or passes that root to a tree insertion helper.
+- Binary SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Static disassembly only; no Server source, opcode, SQL/schema/migration, runtime configuration or DB changes; no Build/runtime/packet/Live Client test.
