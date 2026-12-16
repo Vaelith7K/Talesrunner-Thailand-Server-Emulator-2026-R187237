@@ -2138,3 +2138,13 @@ The R188607 opcode table's broad name-intersection is not authoritative protocol
 - Do **not** treat this as the Type155 condition descriptor constructor. It is only a structural lead; the actual Type155 descriptor constructor/attachment remains unknown.
 - Updated evidence: `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md`.
 
+
+
+### Type155 condition graph cross-check — 2026-12-16
+
+- New detailed evidence is in `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md` (sections 8+).
+- `0x140CB7B10` confirms the condition engine has a recursive kind-4 group-node path (`+0xD0..+0xD8) child vector) and a non-group path that resolves a resource record, follows `record+0x28), and unwraps descriptor kind 3 through `descriptor+0xB0). This confirms the Type-3 child-pointer consumer, not its constructor/loader.
+- `0x141288820` has exactly two direct CALL sites found in the image (`0x1413ADD43`, `0x1415DC494`). Both consume descriptor type/key fields and mutate the Client condition-state record count at `+0x1A) under descriptor flags. This is Client in-memory mutation evidence only, not server persistence evidence.
+- `0x140CB85B0` is a generic condition leaf wrapper around `0x1412889F0` and reads state-record byte `+0x23); Type155-only usage is not proven.
+- Do not implement Type155 based on these caches alone. The actual descriptor loader, map population/reset, Type155 resource-to-caller path and Server acquisition write boundary remain unresolved.
+
