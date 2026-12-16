@@ -1817,3 +1817,18 @@ Re-read the active branch implementations of `CompetitionEventHandle.Handle_NewS
 ### Engineering decision
 
 The raw1199 -> raw1330 UserInfo route has a structurally aligned wire serializer and a concrete DB read path, but its real DB schema/data validity, error signaling, event eligibility and live UI acceptance remain unverified. Do not modify the query or fallback policy until the active R188607 DB schema/data and Client expected behavior are inspected. No production code, opcode mapping, SQL/schema/migration, runtime configuration or DB changed; no Release build or Live Client test was performed.
+
+
+## 2026-12-17 — GET_AVATAR_ITEM_ONE R188607 TX/RX manifest activation cross-check
+
+A source-level pass closed the Server-side translation question for the existing one-item avatar response without changing the protocol implementation.
+
+- The R188607 name-intersection table contains raw request 542 -> logical 1324 (`GET_AVATAR_ITEM_ONE_REQ`) and raw ACK 691 -> logical 587 (`GET_AVATAR_ITEM_ONE_ACK`). These are candidate table rows, not entries in the conservative approved lists.
+- `GET_AVATAR_ITEM_ONE_ACK` serializes logical opcode 587 followed by one 36-byte record: character u16, position u16, kind u16, itemDescNum i32, expireTime i64, gotTime i64, count i32, exp i32, hasExpireTime u8, using u8.
+- `OpcodeTxResolver.Resolve` returns an unmapped logical value unchanged. `ProtocolProfile.Create(..., broadSystemMappings=true)` selects `R188607BroadTestMappingSet`; that set derives inverse TX pairs from all non-identity R188607 table rows. Therefore broad mode translates logical 587 -> raw 691 and raw 542 -> logical 1324, while conservative manifest mode does not translate either pair because `ApprovedRxEntries` and `ApprovedTxEntries` are empty.
+- The checked-in connection send boundary applies `Profile.Tx.Resolve` once to outer packets before encryption/framing. The current configuration record available for this project has `EnableBroadSystemMappings=true`; under that setting, the existing request/ACK opcode pair is activated by the broad test mapping path. This is not an approval of the pair for the conservative manifest.
+- This closes the Server opcode-translation dependency for the selected broad-mapping configuration. It does **not** close the Client raw-691 parser-to-callback data-flow: the exact ACK header/count framing and whether the 36-byte record is the complete response body remain unproven. The existing callback field-offset match is not sufficient to claim full wire-contract compatibility.
+
+### Decision
+
+Do not add or change production mappings or serializer fields in this pass. Keep raw691 parser framing as an open Client-binary investigation. No production C# source, opcode table, SQL/schema/migration, runtime configuration, or DB changed. No Release build, runtime capture, or live Client test was performed.
