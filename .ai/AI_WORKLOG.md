@@ -2564,3 +2564,9 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 - Found a separate point-related callback path: routine 0x141639D40 references diagnostic string OnRecv_POINT_GATHERING_ADD_POINT_BY_POTION_ACK(%d) (VA 0x141CE3530). This is Point Gathering/potion context and is not proof of EventChannel Renewal user-point ACK1277/450/2036 handling. Keep these families distinct.
 - Existing main-dispatcher finding remains: ACK1330/1743, 756/1625 and 771 have typed cases; Schedule Reward ACK1007/927, EventChannel User Point ACK1277/450/2036, and Team Lucky Bag ACK1237/748 hit Unknown.protocol fallback in the inspected CNetClientManager dispatcher. This is scoped to that dispatcher only; no global unsupported conclusion.
 - No Production handler, opcode mapping, SQL/schema/migration, runtime configuration, or DB changes. No build or live-client verification performed.
+
+### Clarification — Daily Mission vtable slot 0 method and ACK771 target
+
+- Raw vtable data confirms 0x141CDC9A0[0] = 0x1401A43E0; this is a virtual slot-0 method, not a proven constructor. The secondary address point 0x141CDC938[0] is thunk 0x1401A7D8C, which adjusts RCX by -0x10 then jumps to 0x1401A43E0. The other interface address point 0x141CDC8E0 has 0x1401A5E60 at slot +0x18.
+- Slot-0 method 0x1401A43E0 installs/reinstalls the vptrs and stores address this+0x08 into manager 0x14018DF50 +0x10; it does not call common initializer 0x1419D1C50.
+- Constructor 0x1401A41B0 calls common initializer 0x1419D1C50, which writes a 32-bit registry/index key at +0x08. Exact runtime object lifecycle / overwrite / overlay remains unresolved. ACK771 wrapper calls slot +0x18 on the dereferenced manager target; matching the method offset to Daily Mission's 0x1401A5E60 is not enough to prove target identity. Keep ACK771 -> Daily Mission callback Not Proven.
