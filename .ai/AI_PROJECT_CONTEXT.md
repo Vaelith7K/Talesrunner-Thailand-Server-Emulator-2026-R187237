@@ -2219,3 +2219,11 @@ The R188607 opcode table's broad name-intersection is not authoritative protocol
 - The exact `EssenCollectiveRequiredCondition.txt` string is initialized at `0x141908003` within the same broad initializer, but the observed direct `0x1419C7800` calls do not establish that this exact local string is registered by that routine. Required-condition entry ownership and successful parser remain unproven.
 - Continue tracing the required-condition local descriptor into later setup/loader calls, then identify its successful parser and Type-3 descriptor construction. No production code or SQL changed; no Build/runtime/Live Client test.
 - Evidence: `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md` section 17.
+
+
+### Type155 RequiredCondition path-to-loader edge — 2026-12-16
+
+- Section 18 of reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md proves that the exact script\\ClientItemInfo\\EssenCollectiveRequiredCondition.txt string initialized at 0x141908003 is stored as the resource argument at caller [rsp+0xB0], then passed by 0x140CE5200 to 0x140CCFF80.
+- 0x140CCFF80 consumes the string and runs a line/column parser with regex (.+?),(.+?),(.+?) and diagnostic/header [columnNum Max Over]; it returns a Boolean to the multi-resource dispatcher. It also contains fallback path CTRCollectionHelperMissionInfo.txt, so do not assign a unique semantic owner/schema from that fallback alone.
+- 0x140CCE960 is a neighboring loader receiving a different descriptor; it is not the RequiredCondition path.
+- Exact column meanings, parsed-output owner, successful table commit, CPropertyCollectiveRequiredConditionTable lifecycle, Type-3 descriptor construction and 0x24-byte State Map record provider remain unresolved. Continue by tracing 0x140CCFF80's parsed output to its owning table/context. Do not infer Emblem ownership or Server persistence. No production source or SQL changes; no Build/runtime/Live Client test.
