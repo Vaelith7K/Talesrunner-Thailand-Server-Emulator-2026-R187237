@@ -1793,3 +1793,27 @@ A further source pass checked the ordinary Collection Mission and ordinary OneDa
 - These ordinary Daily Mission routes are distinct from EventChannel Renewal GetBtn raw1033 -> logical1462 -> legacy Anniversary handler, and from Daily Event Mission status raw1123 -> logical205 -> `UnknownHandle.Handle_FF5602` (User Book Mission callback path). Names containing “Daily/Event/Mission” are not sufficient to merge the routes.
 - Existing ordinary Collection Mission handler/serializer existence does not prove the EventChannel Renewal Collection Helper user-list or reward-step protocol. Do not route raw615 or raw1651 to these older handlers without Client payload equivalence and authoritative state/reward evidence.
 - Source revalidation only; no production code, opcode table, SQL/schema, runtime configuration, or DB changed. No Release build, runtime, packet capture, or Live Client test was performed.
+
+
+## 2026-12-17 — New Season Pass UserInfo Server data-path audit
+
+Re-read the active branch implementations of `CompetitionEventHandle.Handle_NewSeasonPassUserInfo`, `LoadNewSeasonPassRows`, and `NewSeasonPass_UserInfoAck` as one data path.
+
+### Confirmed data flow
+
+- Request raw1199 -> logical1805 reaches `Handle_NewSeasonPassUserInfo`; the request body is ignored, then the handler loads rows for the authenticated `CurrentAccount.UserNum` and sends `NewSeasonPass_UserInfoAck`.
+- The loader queries `EssenNewSeasonPass` joined to `UserNewSeasonPassPoint` and `UserNewSeasonPassReward`. The reward join is restricted to `fdGroupNum=1`; this matches the already-recorded selected Client resource `NewSeasonPassGroup=1`, but actual DB schema/data and whether group 1 is valid for every returned pass remain unverified.
+- The SQL selects Kind, Group, Free/Plus reward levels, Point, UsePeriod, Start/End timestamps and AccEnable. The wire serializer intentionally emits only Kind DWORD, Group DWORD, FreeLvl byte, PlusLvl byte, StartMs QWORD, EndMs QWORD, then nested-count DWORD zero. It does not serialize Point, UsePeriod or AccEnable. The emitted fields therefore remain the same 48-byte-per-row parser contract already established for raw1330; do not mistake the wider DB projection or `NewSeasonPassRow` in-memory struct for the wire layout.
+- The serializer emits a leading zero DWORD and row count, then the records. Its code comment says “Wire 1323”, but active R188607 profile pairing remains logical1723 -> raw1330. The comment is stale and must not be used as the active wire ID.
+
+### Data-integrity and observability risks
+
+- `LoadNewSeasonPassRows` catches every exception, logs it, returns the current list (normally empty), and the handler still sends a success-shaped UserInfo ACK with count zero. A missing table/column, DB outage, or SQL error is therefore indistinguishable to the Client from a legitimate empty result at this protocol boundary. This is a confirmed source behavior, not proof that the current DB is failing.
+- The query returns passes when `fdUsePeriod=1`, when a user point row exists, or when Kind is 12/13/14. This is the current selection rule; no Client evidence yet proves that the hardcoded kinds 12/13/14 are the complete intended fallback set.
+- Invalid/zero/reversed time windows are replaced with a broad 2025-01-01 through 2037-12-31 range. This is a deliberate current compatibility fallback but is not evidence of actual event schedule dates. Keep it separate from authoritative event-time validation.
+- `FreeLvl` and `PlusLvl` are converted directly to UInt8. The actual DB column type/range and whether values are restricted to 0/1 are not available from the checked-in C# source. The Client parser later normalizes these bytes to booleans; DB value-domain validation remains open.
+- No transactional reward-claim semantics are established by this UserInfo path. The separate raw1000 -> ACK1743 reward operation remains unimplemented and must not be inferred from this read-only loader.
+
+### Engineering decision
+
+The raw1199 -> raw1330 UserInfo route has a structurally aligned wire serializer and a concrete DB read path, but its real DB schema/data validity, error signaling, event eligibility and live UI acceptance remain unverified. Do not modify the query or fallback policy until the active R188607 DB schema/data and Client expected behavior are inspected. No production code, opcode mapping, SQL/schema/migration, runtime configuration or DB changed; no Release build or Live Client test was performed.
