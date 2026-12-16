@@ -2106,3 +2106,18 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 1. Follow callers/constructors of the `IEventChannelRenewalDailyMission` vtable and its subobject vtables to recover the native registration path and identify any network callback bridge.
 2. Trace candidate alternate receive dispatchers/interfaces independently for Schedule Reward, Event Point, and Team Lucky Bag; do not treat main-dispatcher fallback as proof of global absence.
 3. Keep the EventChannel Daily Mission resource callback, native class, and raw 756 parser as three separate evidence nodes until a concrete edge connects them.
+
+
+## 2026-12-16 — Daily Mission native object constructor and ACK756 callback boundary
+
+- Extended the native RTTI trace from the vftable to a concrete constructor-like routine at VA `0x1401A43E0`. It installs the three related vftable address points at object offsets `+0x00`, `+0x10`, and `+0x18` (VA address points `0x141CDC9A0`, `0x141CDC938`, and `0x141CDC8E0`) and initializes a larger object region (allocation size observed as `0x1F0`). This matches the three COL subobject offsets previously found for the `IEventChannelRenewalDailyMission` TypeDescriptor. This is strong native object-layout evidence, not yet proof of the exact script binding registration.
+- Method VA `0x1401A3890` references the GUI resource string at VA `0x141CDC820`, which is exactly `gui2/2022_Dimension/Lobby/2022_Dimension_Mission_ItemList.gui`, and reads adjacent mission UI keys including `Item%02d` and `PointLine%d`. A second routine at `0x1403F47B8` also references the same GUI resource. This ties the native Daily Mission implementation area to the embedded Mission Item List GUI resource more directly than the previous RTTI-only evidence.
+- Rechecked the raw 756 callback-slot wrapper at VA `0x1415EC610` (primary handler slot 252). It copies the parsed result structure into an application object and branches on the first Int32 values 3, 4, 5, and 6. For value 6 it performs several global event/UI-state checks and may call VA `0x1413CC990`; other values skip that branch. These are observed branch values only: their semantic names are unknown, and the wrapper's behavior does not yet prove a connection to the `IEventChannelRenewalDailyMission` object or the script callback `onRecvAnniversaryReceiveRewards`.
+- Therefore the evidence graph now has a firmer native Daily Mission object/GUI edge and a separately inspected ACK756 slot-252 application edge, but the edge between those two remains **unproven**. Do not wire ACK756 directly to the Daily Mission handler based only on these adjacent findings.
+- No Server production source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Identify the registration/factory table that constructs the object at `0x1401A43E0` and the script binding for `IEventChannelRenewalDailyMission`.
+2. Trace the downstream behavior of `0x1413CC990` and determine whether any of its manager/UI objects are shared with the Daily Mission native object; do not assume that they are.
+3. Continue checking alternate receive interfaces for the Schedule Reward, Event Point, and Team Lucky Bag families.
