@@ -1968,3 +1968,10 @@ The exact R188607 Client contains EventChannelDailyMission.data (file offset 0x1
 
 - Daily Mission property loader VA 0x1401A6380 maps UI/script key "ObjectNum" to component +0x160 and "ActionNum" to +0x164. Its GetBtn handler VA 0x1401A5A90 sends those values as the two Int32 fields of request 1033 via builder 0x14070BB30, followed by constant byte 0xFF. A nearby separate property "ActionItem" populates +0x168 and is not passed by this GetBtn call.
 - Thus request 1033 payload for this path is confirmed as Int32 ObjectNum, Int32 ActionNum, UInt8 0xFF; the trailing byte's business meaning remains unknown.
+
+
+## 2026-12-16 — ACK771 registration evidence corrected
+
+- The Daily Mission constructor stores the ADDRESS this+0x08 in manager 0x14018DF50 field +0x10. Common base initializer 0x1419D1C50 explicitly initializes DWORD object+0x08 to zero; the derived constructor installs vptrs at +0, +0x10 and +0x18, not +0x08. ACK771 wrapper 0x1415DE500 later treats the stored address as an interface pointer (loads a qword at that address as vptr and calls slot +0x18).
+- Thus the shared manager/field relationship is confirmed, but the runtime qword/vptr at object+0x08 must be populated elsewhere and remains unidentified. Withdraw the previous Strongly Supported ACK771 -> Daily Mission callback assessment: direct recipient identity is **Unknown / not proven** until that field write and vptr are traced. Do not infer that manager+0x10 stores the +0x18 interface subobject; it stores the address of the +0x08 field.
+- This does not change the independently confirmed Daily Mission GetBtn -> request 1033 path: Int32 ObjectNum, Int32 ActionNum, UInt8 0xFF.
