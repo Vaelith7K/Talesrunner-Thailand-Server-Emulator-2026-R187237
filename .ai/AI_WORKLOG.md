@@ -2685,3 +2685,13 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - ACK756 wrapper 0x1415EC610 has a guarded value6 branch that reaches RTTI-backed CTRUserBookMissionBaseDlg / helper 0x1413CC990. This is a User Book Mission status route, distinct from EventChannel Renewal Daily Mission callback 0x1401A5E60 and raw1033/ACK771.
 - Current Server response is only a zero-filled/empty status body; actual event mission state/content is not proven. ACK1625 remains a separate Int16 failure callback path with no established business semantics or matching Server failure serializer.
 - No production changes, mapping, SQL/schema, runtime config or DB changes. No build/live test.
+
+## 2026-12-16 — Historical Anniversary SQL procedure audit (read-only reference)
+
+- Located TRTH_SERVER_2021/main/database/tr_game_db.sql (Navicat dump, MySQL 10.4.24, dated 2022-03-07). This is a historical reference, not the active R188607 DB schema.
+- Extracted legacy Anniversary DDL: EssenAnniversaryAction PK actionNum; EssenAnniversaryEvent PK eventNum; EssenAnniversaryReaction PK reactionNum; EssenAnniversaryReward PK (anniversaryNum,grade); GameDataAnniversary PK anniversaryNum; UserAnniversaryInfo PK (userNum,objectNum); UserAnniversaryReceivedReward PK (userNum,anniversaryNum,grade).
+- usp_anniversaryAction has an explicit transaction and returns add/subtract/reward result sets. It is tied to the old ObjectAction flow and does not prove compatibility with raw1033's 9-byte body.
+- usp_anniversaryReceiveReward checks threshold and existing claim, inserts the claim row, calls usp_giveItemByDescNum, then selects rewardItemNum. It has no explicit transaction around claim+grant and does not inspect @ret. The helper's ordinary item path delegates to usp_giveItemByUserNum with its own transaction; other item types follow different paths. Old C# treats returned rewardItemNum as success, so a non-throwing grant failure may still be acknowledged as success. Do not copy this legacy procedure as-is.
+- Old C# ReceiveReward reads Int32 + UInt8 (5 bytes); R188607 raw1033 sends Int32 + Int32 + UInt8 (9 bytes). Old ObjectAction reads 3×Int32 (12 bytes). Neither is byte-compatible with raw1033.
+- The 2022 dump contains only older Competition Event season-pass support (fdReceivedSeasonPassRewardLevel and usp_competitionEvent_pointReward with useSeasonPass flag); it has no modern EssenNewSeasonPass/UserNewSeasonPassPoint/UserNewSeasonPassReward schema. Current NewSeasonPass schema still requires an actual R188607 DB export.
+- No source/SQL was copied or modified; no active branch code, mapping, DB or runtime config changed.
