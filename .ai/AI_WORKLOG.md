@@ -2570,3 +2570,13 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 - Raw vtable data confirms 0x141CDC9A0[0] = 0x1401A43E0; this is a virtual slot-0 method, not a proven constructor. The secondary address point 0x141CDC938[0] is thunk 0x1401A7D8C, which adjusts RCX by -0x10 then jumps to 0x1401A43E0. The other interface address point 0x141CDC8E0 has 0x1401A5E60 at slot +0x18.
 - Slot-0 method 0x1401A43E0 installs/reinstalls the vptrs and stores address this+0x08 into manager 0x14018DF50 +0x10; it does not call common initializer 0x1419D1C50.
 - Constructor 0x1401A41B0 calls common initializer 0x1419D1C50, which writes a 32-bit registry/index key at +0x08. Exact runtime object lifecycle / overwrite / overlay remains unresolved. ACK771 wrapper calls slot +0x18 on the dereferenced manager target; matching the method offset to Daily Mission's 0x1401A5E60 is not enough to prove target identity. Keep ACK771 -> Daily Mission callback Not Proven.
+
+### 2026-12-16 — Larger request-side and native ownership scan
+
+- Rechecked exact R188607 binary and opcode CSV for Schedule Reward, EventChannel User Point, and Team Lucky Bag.
+- CSV confirms IDs/names only: Schedule 799/1007 and 1579/927; EventChannel point 1811/1277, 1070/450, 726/2036; Team Lucky Bag 1227/1237 and 1797/748.
+- Native RTTI/resource/string inventory includes EventChannel Renewal Daily Mission and Season Pass components but no dedicated Schedule Reward, EventChannel Team Lucky Bag, or EventChannel User Point class/resource/callback symbol. Generic CTRLuckyBagDialog RTTI is not evidence for EventChannel Team Lucky Bag.
+- Scanned .text immediate uses of relevant request IDs. No unambiguous serializer/send builder was identified for requests 799, 1579, 1811, 1227 or 1797. Occurrences of 1227/1797/726 are generic map/hash lookups or internal event comparisons; 1070/726 literal uses are not enough to call them packet builders.
+- Additional receive-side search did not identify an alternate typed parser/registration for ACK1007/927, 1277/450/2036, or 1237/748. Main dispatcher fallback remains the only proven receive classification.
+- Current status: no proven native ownership path for these three families. Keep all exact payload layouts, callback targets, DB semantics and server-side behavior Unknown. Do not borrow generic Lucky Bag, Point Gathering, Stock Exchange or Daily Mission handlers.
+- No production handler, opcode mapping, SQL/schema/migration, runtime configuration or DB change. No build or live-client test.
