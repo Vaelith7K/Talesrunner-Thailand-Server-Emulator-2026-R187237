@@ -2734,3 +2734,16 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - This is not proof of the Type155 condition descriptor constructor. It demonstrates a similar +0xB0 lazy-child pattern in GUI resource metadata; treat it only as a layout lead and keep the real Type155 parent/child constructor unknown.
 - Appended qualification to `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md`. No production code, SQL, mappings or runtime files changed; no Build or runtime tests.
 
+
+
+## 2026-12-16 — Type155 condition graph and mutation callsite cross-check
+
+- Rechecked the Client binary with GNU objdump; SHA-256 remains `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Identified `0x140CB7B10` as a recursive condition-node evaluator. Kind 4 traverses child pointers at `+0xD0..+0xD8); the non-group path resolves a resource/condition record, follows `record+0x28), and unwraps descriptor kind 3 through descriptor `+0xB0). This confirms the Type-3 child-pointer consumer contract, but not its allocation/loader.
+- Independently confirmed the same Type-3 unwrap in `0x141288820), `0x1412889F0), and the callers at `0x140CB85B0), `0x1413ADCA0)-region and `0x1415DC3D0)-region.
+- Static full-image CALL scan found two direct callers of `0x141288820`: `0x1413ADD43` and `0x1415DC494`. Both resolve descriptor WORD `+0` and DWORD `+0x1C` then mutate the state record DWORD `+0x1A). Descriptor flags `+0x55), `+0x56), and `+0x8A` control clear/decrement behavior; zero transition can invoke `0x1412879D0`. These are Client memory mutation callsites, not evidence of server persistence.
+- `0x140CB85B0` is another generic condition leaf wrapper: it calls `0x1412889F0`, then reads state-record byte `+0x23). Do not claim it is Type155-only until the resource-to-caller edge is proven.
+- Detailed disassembly and confidence boundaries appended to `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md`.
+- No production source, protocol mapping, SQL, schema, migration, runtime configuration or live DB changed. No Build, runtime instrumentation or Live Client test.
+- Next batch: trace constructor/loader for the actual type-3 condition descriptor; trace who populates and resets the process-global state context; resolve the Type155 resource-to-condition consumer edge; then follow server-side Emblem acquisition persistence.
+
