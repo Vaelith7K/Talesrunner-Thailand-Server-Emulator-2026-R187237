@@ -1411,3 +1411,21 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 1. Trace the object passed as RBX to helper 0x141B982A0 and establish whether its runtime vtable can be CMissionMsgDispatcher at the +0x60 call.
 2. Trace the upstream caller/context and the producer of the tagged 20-byte vector.
 3. Keep this generic metadata path separate from the EventChannel Renewal Daily Mission/ACK756 investigation until a direct chain is found.
+
+
+## 2026-12-16 — Re-trace of the 0x141B98C4F virtual +0x60 candidate
+
+- Regenerated the complete .text disassembly from the exact supplied Client binary (SHA-256 unchanged: 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4).
+- Re-opened the complete routine containing VA 0x141B98C4F. The indirect call is real: it loads a vptr from the object passed in R8/RBX and invokes slot +0x60; RDX and R8 at that call are pointers to two local 16-byte descriptors.
+- The call is inside routine VA 0x141B989F0, which first reads a type discriminator at descriptor offset +0x08 and branches through a type-dispatch table. The +0x60 call is one branch of this generic typed-object conversion routine; adjacent branches invoke slots +0x68 and +0x70. This establishes a generic interface conversion/dispatch context, not a mission-specific call by itself.
+- Traced the direct caller to VA 0x141B39D2B in routine VA 0x141B39CE0. That caller prepares a descriptor from fields of its own object, passes its subobject at +0x38 as the conversion destination, and passes the incoming source object through R8. The source object's dynamic vptr at the +0x60 call remains unresolved.
+- The static CMissionMsgDispatcher vtable address point 0x141F65028 still has 0x141729ED0 at slot +0x60, but no evidence yet proves that the source object at 0x141B98C4F has this vtable or derives from that dispatcher. The call site therefore remains a candidate interface match only.
+- Important boundary: this trace does not prove that the call processes the 20-byte Type-11 vector. It narrows the candidate to a generic typed-object conversion path and identifies the immediate caller, but does not establish the runtime type, the tagged-block producer, the EssenMissionInfo loader, or any EventChannel/network ACK relationship.
+- Evidence classification: indirect slot +0x60 call and its generic typed-conversion context **Confirmed**; immediate caller 0x141B39D2B **Confirmed**; runtime source vtable == CMissionMsgDispatcher **Unknown**; Type-11 producer/20-byte block connection **Unknown**; EventChannel Renewal Daily Mission or ACK756/1625 connection **Unproven**.
+- No Production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Trace the incoming source object to routine 0x141B39CE0 and identify its concrete constructor/vtable lineage.
+2. Determine which descriptor discriminator selects the +0x60 branch and whether that branch can receive the CMissionMsgDispatcher object type.
+3. Continue independently tracing the EventChannel Renewal Daily Mission factory/script callback and ACK756/1625 receiver; do not merge the two paths without a direct chain.
