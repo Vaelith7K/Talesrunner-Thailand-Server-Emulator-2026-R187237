@@ -734,3 +734,21 @@ The diagnostic `CClientItemList::_loadItemDescEx itemType != 1 ItemNum=[%d]` was
 A bounded scan of the traced path found neither a call to the CClientItemList singleton accessor `0x140031CD0` nor a direct reference to global Type-3 root `0x14298A300`. This candidate therefore is **not demonstrated** to populate CClientItemList member +0x20. The local `[r13+0x20]` tree is not evidence of the shared registry; the candidate is excluded as a proven writer, not as proof that no other loader exists.
 
 The actual shared Type-3 registry insertion/loader and the State Map batch writer's R8 source-vector producer remain unresolved. Binary SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Static disassembly only; no Server/SQL/build/runtime/packet changes or tests.
+
+
+## 43. Direct CClientItemList accessor-callsite triage does not yet reveal the Type-3 registry writer
+
+A fresh full disassembly of the verified Client binary identified 1,863 direct calls to singleton accessor `0x140031CD0`. To prioritize potential writers, this pass triaged accessor-call clusters located near the generic ordered-tree insertion helper `0x14002A880`.
+
+The inspected candidates all target structures other than the shared Type-3 registry at CClientItemList +0x20:
+
+- `0x14012FEF0` reads singleton +0x20 for lookup, then inserts into a temporary tree owned by its input object.
+- `0x1405C95A0` reads singleton +0x20 and unwraps a Type-3 payload, but its later insertion targets a distinct tree reached through caller-object +0xB0.
+- `0x1405C9760` reads singleton +0x20 but constructs local temporary ordered-tree state; no insertion into the global +0x20 root is demonstrated.
+- `0x1405D02F5` calls `0x140CE6E00`, which searches CClientItemList +0xA0 and performs an associated-vector membership/copy path. This is a different singleton member.
+- `0x1417DA617` calls `0x140CC5380`; the helper searches an object-owned +0x30 tree and builds a temporary vector, not the shared +0x20 registry.
+- `0x1418DAED0` accesses CClientItemList +0x148 and inserts into its nested +0x18 tree, not member +0x20.
+
+No inspected candidate is accepted as the Type-3 registry writer. This is a bounded callsite triage: direct accessor calls are numerous, and other insertion routes (including paths that do not call the accessor in the same function) remain possible. The actual +0x20 population path and the upstream R8 vector producer for State Map batch writer `0x141602530` remain unresolved.
+
+Binary SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Static disassembly only; no Server/SQL/build/runtime/packet changes or tests.
