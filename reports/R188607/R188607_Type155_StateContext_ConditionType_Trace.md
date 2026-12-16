@@ -174,3 +174,14 @@ A focused disassembly of the second direct caller region (`0x1415DBF10` onward) 
 - The caller subsequently performs additional state/object checks and invokes `0x1412940B0`; these follow-up effects do not establish durable Server persistence.
 
 This confirms that the decrement path is reached after a three-WORD keyed resource lookup and a Type-3 descriptor unwrap. It does **not** identify the semantic meaning of the three input words, prove that this caller belongs to Type155/Emblem, or identify the Server packet/database source. The descriptor constructor/loader and resource-to-Type155 caller edge remain open.
+
+
+## 11. Correction: separate the caller's initial three-WORD lookup from the decrement descriptor lookup
+
+A line-by-line recheck of `0x1415DBF10` shows that the earlier section 10 wording could be read as if the initial three-WORD key directly selected the descriptor passed to `0x141288820`. That is not what the disassembly proves; the two lookups are separate:
+
+- At function entry, the routine saves the incoming `DX`, `R8W`, and `R9W` as a 6-byte tuple and first queries a resource tree through `0x140CE57E0`. On a miss it falls back to `0x140CC5200`; on a hit it copies the returned record's first three WORDs and performs another lookup through `0x140CC5200`. This is a preliminary resource-resolution path.
+- Later, at `0x1415DC319`, the routine loads a DWORD from `[rbp+0x40]` (the fifth stack-passed argument under the observed Windows x64 frame) and searches a separate ordered tree. The resulting node's `+0x28` descriptor is the object checked for kind 3 at `0x1415DC46A..0x1415DC483`.
+- Only that second descriptor is unwrapped and passed to `0x141288820` at `0x1415DC494`, using its WORD `+0` and DWORD `+0x1C`.
+
+Therefore, the initial three-WORD tuple is **not proven to be the lookup key for the descriptor consumed by the decrement helper**. The semantic identity of the fifth argument and the second tree remain unknown. This callsite still does not prove Type155/Emblem ownership or Server persistence. Section 10 should be read with this correction.
