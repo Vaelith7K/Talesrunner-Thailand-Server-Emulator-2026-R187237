@@ -1664,3 +1664,23 @@ The exact R188607 Client contains EventChannelDailyMission.data (file offset 0x1
 - The small routine at VA `0x1401A3890` only installs the primary vftable `0x141CDC8D0` and optionally allocates a 0x18-byte object; it does not itself load or reference the GUI path. The substantial routine beginning at VA `0x1401A38D0` uses the mission UI keys and, near its tail (VA `0x1401A42FC` onward), copies the GUI path string at `0x141CDC830` into a string/object that it initializes.
 - This correction does not weaken the Daily Mission native/resource relationship; it makes the address and owning routine precise. Preserve the earlier evidence boundary: no direct raw ACK756-to-EventChannel Daily Mission callback connection has been proven.
 - No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build or runtime test was performed.
+
+
+## 2026-12-16 — FORWARDTO alternate path classified as a separate protobuf transport
+
+- Inspected the exact R188607 binary string/resource region and the associated code references for `FORWARDTO::PacketHandler`.
+- The binary contains a distinct ForwardTo protocol implementation and generated protobuf metadata:
+  - `ForwardToMessageData.proto` and `ForwardToTcpSession.cpp` source-path strings.
+  - `FORWARDTO::TcpSession` methods for decrypting/encrypting, parsing, packet send, heartbeat, and key exchange.
+  - `FORWARDTO::PacketHandler` methods `onDispatchPacket`, `unpacking`, `processPacket`, `packing`, `isEncrypt`, and `registerHandler`.
+  - Distinct command namespace and validation strings `CMD::ECMD_IsValid`, `EDISPATCH`, `DISPATCH_DIRECT`, `DISPATCH_QUEUE`, plus protobuf message names `FORWARDTO.DATA.ECHO` and `FORWARDTO.DATA.ECHO_ACK`.
+- This is a separate ForwardTo/TCP/protobuf message transport. The presence of `PacketHandler::onDispatchPacket` does not make it an alternate dispatcher for the game's 16-bit `eServer_*` opcodes. No evidence found in this pass that game ACK IDs 450, 748, 927, 1007, 1237, 1277, or 2036 are registered or decoded by ForwardTo.
+- Keep the conclusion bounded: this excludes FORWARDTO as a demonstrated alternate parser for those game ACKs; it does not prove that no application-level bridge can ever relay game-related state through a protobuf message. Such a bridge would require a concrete send/receive call chain or message schema field evidence.
+- Additional callback-binding caution: the Daily Mission resource string `IEventChannelRenewalDailyMission::onRecvAnniversaryReceiveRewards` has a code xref from VA `0x1401A5EA3`, but that call passes the string into generic diagnostic/error helper VA `0x1419D0120`. The helper checks global diagnostic state and emits an error/report path; this xref alone is **not** a script registration or callback-binding proof. Retain the UI resource/native class evidence, but do not promote the callback string to a confirmed runtime binding without finding its registration/dispatch site.
+- No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build or runtime test was performed.
+
+### Next investigation
+
+1. Trace the `FORWARDTO::PacketHandler::registerHandler` registration table and protobuf message handlers only to close whether any game-state bridge exists; do not treat its command IDs as game opcodes.
+2. Search for the actual Daily Mission script/native binding registration independently of diagnostic string references; inspect vtable methods and the factory owner of constructor helper `0x1401A7D90`.
+3. Continue alternate receive-path checks only where a concrete application-level dispatcher or bridge is identified.
