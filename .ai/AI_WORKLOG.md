@@ -2806,3 +2806,12 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - Corrected the section 14 interpretation: the generic routine performs a path-key registry lookup, then a fallback filesystem-attribute/existence check. It does not parse the required-condition text file. On registry hit, the opaque node `+0x40` payload is copied to the output pointer but is not consumed by this inspected caller; payload semantics and registry population remain open.
 - Detailed correction recorded in report section 15. No production source, opcode, SQL/schema/migration, runtime configuration or DB changed. No Build, runtime, packet-capture or Live Client test.
 - Next: trace registry tree insertion/population and the successful `CPropertyCollectiveRequiredConditionTable` load path, then connect parsed data to the Type-3 descriptor and the 0x24-byte state-record provider. Keep Type155 server ownership/persistence blocked until the Client data edge and Server persistence path are proven.
+
+
+## 2026-12-16 — Type155 generic registry payload index consumers traced
+
+- Followed the `+0x40` value returned by `0x14060B450` into two independent consumers. In both, the value is used as a numeric index into a context-owned record array, not dereferenced as a pointer.
+- Path A: caller `0x140608C1B..0x140608C57` passes the value through `0x14060B5D0` to `0x14060B350`. The latter uses context begin/end pointers at `+0x1A0/+0x1A8`, validates the index against array count at stride `0xE5`, and copies the selected `0xE5`-byte record.
+- Path B: caller `0x14002AC30` passes the value to `0x141A605F0` / `0x141A60500`. This path indexes a different context record format at stride `0x11D` and copies the selected record before building a `0x2F0` generic object. The first path builds a `0x2B8` generic object. The nearby failure literal `CTextFileToPackage - "%s"` identifies that caller as a generic text-to-package conversion path, not the required-condition table parser.
+- Section 16 records the findings. This narrows the registry payload semantics but does not link either record format to `EssenCollectiveRequiredCondition.txt` or Type-3 condition descriptors. No production source, opcode, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/Live Client test.
+- Next: trace registry insertion/population and the exact required-condition table's successful load path; correlate its parser output with the Type-3 descriptor and the 0x24-byte state-map source records.
