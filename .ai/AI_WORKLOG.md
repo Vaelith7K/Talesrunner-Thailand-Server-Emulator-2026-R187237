@@ -3223,3 +3223,14 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - Revalidated ordinary OneDay Mission raw1186 -> logical1848 -> `Handle_GetUserDailyMissionInfo` (count + Int32 list -> `GetUserDailyMission_ACK`) and finish-count raw1431 -> logical1484 -> `Handle_GetDailyMissionFinishedInfo`. These are distinct from EventChannel Renewal GetBtn raw1033 and Daily Event Mission status raw1123.
 - Updated the Lobby Event audit with the separation and implementation guard. No production code, opcode table, SQL/schema, runtime configuration, DB, build, or live Client test changed/performed.
 - Audit update commit: `abe32fad04b2ed52a3fca1e7200ca13959b9d243`.
+
+
+## 2026-12-17 — New Season Pass UserInfo data-path audit
+
+- Re-read active branch `CompetitionEventHandle.Handle_NewSeasonPassUserInfo`, `LoadNewSeasonPassRows`, and `NewSeasonPass_UserInfoAck` together.
+- Confirmed raw1199 -> logical1805 handler ignores request body, loads rows by authenticated UserNum, then sends the raw1330-compatible serializer (logical1723). The SQL projection includes Point, UsePeriod and AccEnable, but the wire record intentionally omits them; wire row remains Kind/Group/FreeLvl/PlusLvl/StartMs/EndMs/nestedCount=0.
+- Confirmed the query joins reward state only for group 1 (matching the selected Client resource's NewSeasonPassGroup=1, but actual DB validity remains unknown) and selects rows by active period, existing point row, or hardcoded kinds 12/13/14.
+- Confirmed SQL exceptions are caught and converted into an empty row list; handler still emits a success-shaped count-zero ACK. This can mask DB/schema errors from the Client, although no current DB failure is asserted.
+- Confirmed invalid/zero/reversed event times are replaced with a broad 2025–2037 window and Free/Plus levels are directly cast to byte; actual DB types/values and authoritative event windows remain unverified.
+- No production source, opcode mapping, SQL/schema, runtime configuration or DB changed. No build/live Client test performed.
+- Audit commit: `ac9d9d03e5d20daededa5f92eb78f466c65c4c75`.
