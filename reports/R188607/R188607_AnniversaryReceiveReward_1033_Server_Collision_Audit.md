@@ -164,3 +164,43 @@ Updated evidence boundary:
 - **Unknown:** semantic identity of parser fields, whether the trailing DWORD's value 4 is a particular mode/selector, and the runtime observer selected by wrapper 0x1415DE500.
 
 No production code, opcode mapping, SQL/schema/migration, runtime configuration or DB was changed. No build or live-client test was performed.
+
+## 11. Read-only legacy SQL dump comparison: procedure behavior is now visible, but is not a current R188607 schema
+
+A read-only comparison source was located in Vaelith7K/TRTH_SERVER_2021, main/database/tr_game_db.sql. Its Navicat header identifies MySQL 10.4.24 and dump date 2022-03-07. This file is outside the active R188607 branch and is treated only as historical reference, not as the current database contract.
+
+### Legacy Anniversary schema
+
+The 2022 dump defines these structures and keys:
+
+- EssenAnniversary: primary key fdAnniversaryNum; title, default value and using flag.
+- EssenAnniversaryAction: primary key fdActionNum; action type/value.
+- EssenAnniversaryEvent: primary key fdEventNum; anniversary/action/condition/reaction/object fields.
+- EssenAnniversaryReaction: primary key fdReactionNum; reaction type/value.
+- EssenAnniversaryReward: composite primary key (fdAnniversaryNum, fdGrade); threshold value and reward item.
+- GameDataAnniversary: primary key fdAnniversaryNum; global fdValue.
+- UserAnniversaryInfo: composite primary key (fdUserNum, fdObjectNum).
+- UserAnniversaryReceivedReward: composite primary key (fdUserNum, fdAnniversaryNum, fdGrade), providing a DB-level uniqueness constraint for a user's claimed grade.
+
+### Legacy ObjectAction procedure
+
+usp_anniversaryAction accepts userNum, lucky, anniversaryNum, objectNum, actionNum and icount. It starts a transaction, looks up action metadata, optionally consumes item/TR through usp_subtractByType, iterates reactions selected from EssenAnniversaryEvent by anniversaryNum/actionNum, and handles add/subtract/global value updates or reward-group calls. It commits and returns separate add/subtract/reward result sets. This belongs to the legacy ObjectAction route; it does not make the R188607 9-byte raw1033 GetBtn body compatible with the old 12-byte three-Int32 Handle_ObjectAction parser.
+
+### Legacy ReceiveReward procedure: important non-atomic behavior
+
+usp_anniversaryReceiveReward accepts userNum, anniversaryNum and grade. It:
+1. Selects rewardItemNum from EssenAnniversaryReward joined to GameDataAnniversary when the configured threshold fdValue is met.
+2. Returns without a result row when no eligible reward exists.
+3. Checks UserAnniversaryReceivedReward for an existing (user, anniversary, grade) claim.
+4. If absent, inserts the claim row, then calls usp_giveItemByDescNum(userNum, rewardItemNum, 0, 1, @ret).
+5. Selects rewardItemNum as the result after the call.
+
+The procedure itself contains no START TRANSACTION / COMMIT / ROLLBACK around the claim-row insert and inventory grant, and it does not inspect @ret after usp_giveItemByDescNum. The composite primary key prevents duplicate claim rows, but the claim marker and item grant are not proven atomic. In the inspected helper, the ordinary item path delegates to usp_giveItemByUserNum, which has its own transaction; other item categories use separate direct update/insert paths. Therefore the old procedure does not establish an atomic claim+grant guarantee.
+
+The old C# Anniversary.anniversaryReceiveReward helper treats the presence of the returned rewardItemNum row as success, and Handle_ReceiveReward then sends Anniversary_ReceiveReward_ACK. Since the SQL procedure selects rewardItemNum after the helper call without checking @ret, a non-throwing item-grant failure can still be reported to C# as a successful claim. This is a historical implementation risk, not a behavior to reproduce.
+
+### Request incompatibility remains
+
+The old C# Handle_ReceiveReward reads Int32 anniversaryNum + UInt8 grade (5 application bytes). R188607 raw1033 GetBtn sends Int32 ObjectNum + Int32 ActionNum + UInt8 0xFF (9 bytes). The old Handle_ObjectAction instead reads three Int32 values (12 bytes). Neither legacy receive path is a direct byte-compatible implementation for the R188607 request. Do not route raw1033 to ObjectAction or reuse the old ReceiveReward procedure by renaming parameters.
+
+No SQL or C# from TRTH_SERVER_2021 was copied or modified. No active R188607 production code, mapping, DB, or runtime configuration was changed.
