@@ -713,3 +713,15 @@ A new scan of indirect calls through `[vptr+0xA0]` found a superficially matchin
 A broader scan found many other +0xA0 indirect calls, but this pass did not identify a caller that simultaneously (1) uses the verified `0x141F52960` table, and (2) supplies a verified R8 pointer to the batch source vector. The actual State Map batch-vector producer and dispatch owner remain unresolved.
 
 Binary SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Static disassembly only; no Server/SQL/build/runtime/packet changes or tests.
+
+## 41. CClientItemList::_loadFarmItem is not proven to populate the shared Type-3 registry
+
+A second named CClientItemList loader candidate was followed using the diagnostic string `CClientItemList::_loadFarmItem FarmItemInfo Wrong!!! ItemNum=[%d]`.
+
+- The string reference identifies function `0x140CC6670..0x140CC7748` from its PE pdata extent.
+- The routine parses farm-item fields into records reached through its input object's +0x138 member. Observed parsed DWORD fields are written at record offsets +0x0C, +0x10, +0x14, +0x18, and +0x1C, followed by local virtual/helper handling.
+- No call to singleton accessor `0x140031CD0` or direct reference to global root `0x14298A300` appears in the inspected function body. The +0x138 farm-item record path is not evidence of insertion into CClientItemList +0x20.
+
+This candidate is excluded as a **proven** Type-3 registry writer. Other CClientItemList loading paths remain possible; the actual +0x20 insertion/population path is still open.
+
+Binary SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Static disassembly only; no Server/SQL/build/runtime/packet changes or tests.
