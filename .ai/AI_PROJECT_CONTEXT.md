@@ -2273,3 +2273,10 @@ The R188607 opcode table's broad name-intersection is not authoritative protocol
 - The enclosing CharacterSlot item-info UI construction also references literal EmblemRank at 0x141EF5338. This is Emblem-adjacent UI evidence only; it does not prove that the +0x08 map stores Emblem ranks or that all Type-3 descriptors are Emblem conditions.
 - Another +0x08 lookup consumer is 0x1401149D0; teardown at 0x141C5D55E confirms the 0x50-byte sentinel root is cleared/freed. Neither establishes population.
 - The owner/loader of 0x14298A300, +0x08 insertion sites, exact pair semantics and Server persistence remain open. No production/SQL changes or Build/runtime/live-client verification.
+
+
+### Type155 Type-3 descriptor adoption follow-up — 2026-12-16
+
+- Report section 25: caller 0x1400C635A searches global tree 0x14298A300 and passes matched node value +0x28 to 0x1416FA9F0. That routine stores the value at target object +0x400, searches a secondary object's tree at +0x20 using suppliedValue+0x1C, unwraps kind-3 descriptor child +0xB0 from matched node value +0x28, stores the descriptor at target +0x3F8, and continues through 0x1416FB630.
+- This is a second Type-3 consumer/adoption path alongside CharacterSlot item-info formatting. It does not populate or query the TLS context+0x08 membership map through 0x140CB5A50. Keep both chains separate.
+- The global registry producer/schema, secondary object tree owner, relationship to State Map writer, and TLS +0x08 insertion source remain unresolved. No production/SQL changes or Build/runtime/live-client verification.
