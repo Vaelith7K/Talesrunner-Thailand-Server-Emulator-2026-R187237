@@ -1540,3 +1540,16 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 1. Trace the primary handler's receive/dispatch mechanism beyond the vftable callbacks and identify where the raw opcode selects a parser.
 2. Keep Daily Event Mission status ACK 756/1625 distinct from the confirmed delete-notify callback at slot 254.
 3. Trace Season Pass ACK 1330/1743 through the same receive/dispatch mechanism; do not infer wire layout from the post-parse Season Pass callbacks.
+
+
+## Active Event reverse-engineering update — 2026-12-16
+
+The R188607 Client receive dispatcher is now traced beyond callback names: CNetClientManager::dispatchPacket uses a 16-bit opcode relative jump table at VA 0x1406E5B88. Verified cases: raw 756 -> 0x1406CFC4D, 1625 -> 0x1406CFCA1, 1330 -> 0x1406E5623, 1743 -> 0x1406E563B.
+
+- Raw 756 parser 0x140761FA0: reads 4, 4, 1, 8, 8 bytes, then a u16-length-prefixed string; dispatches through handler vtable slot 252 (0x7E0, target 0x1415EC610). Field meanings are not yet known.
+- Raw 1625 parser case reads a 2-byte value through 0x1402DDEB0, sign-extends it, and dispatches through slot 253 (0x7E8, target 0x1415EC6E0). The delete-notify callback remains separate at slot 254.
+- Raw 1330 parser 0x1407BDEF0: consumes two leading Int32s (the second controls a repeated structured collection), then invokes slot 1653 (0x33A8) -> CTRNetEventHandler::OnRecvNewSeasonPassUserInfoAck.
+- Raw 1743 parser 0x1407BE020: reads Int32 result; nonzero routes to slot 1655 (0x33B8) -> OnRecvNewSeasonPassFailed; success reads Int32 count, 20 bytes per record, then an additional structured collection, and routes to slot 1654 (0x33B0) -> OnRecvNewSeasonPassRewardAck.
+- Correction: Season Pass callback slots 1653–1655 are in the same long primary RTTI-backed CTRNetEventHandler vftable at 0x141F51F08. The previous interpretation of the region around 0x141F55100 as a separate unconnected sequence is superseded.
+
+Treat these as Client parser evidence only. Keep field semantics unknown until supported by additional call-site/model evidence. No Server production changes, SQL changes, build, or runtime test have been made. Next: finish raw 1123 request context, then trace Schedule Reward, Event Points, and Team Lucky Bag through the same dispatch/parser path.
