@@ -3015,3 +3015,13 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - Inspected neighboring method `0x1415EEED0`: it calls `0x140031CD0`, searches `CClientItemList+0x20` using the supplied ID, unwraps kind-3 descriptor payload through +0xB0, checks descriptor WORD[+0x02] (including value 0xB1), and invokes follow-up subsystem methods. It is a registry consumer, not evidence of population.
 - The search therefore adds another confirmed reader but leaves the registry writer and State Map R8 vector producer open. Focus remains on dataflow into global-tree insertion and the indirect dispatch callsite.
 - Static disassembly only; no Server/SQL/build/runtime/packet changes or tests.
+
+
+## 2026-12-17 — Rejected a superficially matching +0xA0 callsite as Type155 batch-writer evidence
+
+- A broad scan of indirect calls through `[vptr+0xA0]` found a superficially promising call at Client VA `0x1407A1303`: it passes a DWORD in EDX and a qword loaded into R8, superficially resembling the signature of State Map batch writer `0x141602530`.
+- Tracing the surrounding control flow exposed a diagnostic string at `0x141D80908`: `CNetClientManager::Server_SHU_PROTOCOL`. The enclosing code is part of a Server_SHU protocol deserialization/dispatch path. The qword passed in R8 is read from the stream into local `[rbp-0x80]`; this does not establish that it is a pointer to a vector of 0x24-byte State Map records.
+- The call obtains its dispatch object through `[r14+0x98B0]`, then reads that object's first qword as a vptr. No evidence ties that vptr to the pointer array at `0x141F52960`; matching the virtual slot offset alone is insufficient. Therefore `0x1407A1303` is **not accepted** as a caller of `0x141602530`.
+- A scan of other `call [rax+0xA0]` sites found many unrelated calls with scalar arguments or R8 zero. None in this pass provided a verified object-vptr link to `0x141F52960` plus an R8 source-vector pointer.
+- The actual producer of the State Map batch vector and the dispatch owner remain unresolved. Do not reuse this false lead. Continue by establishing the caller object's vptr/table identity first, then trace the producer of its R8 argument.
+- Binary SHA-256 remains `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Static disassembly only; no Server source, opcode, SQL/schema/migration, runtime configuration or DB changes; no Build/runtime/packet/Live Client test.
