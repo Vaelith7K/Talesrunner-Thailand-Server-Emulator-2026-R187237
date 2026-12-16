@@ -2033,3 +2033,11 @@ The exact R188607 Client contains EventChannelDailyMission.data (file offset 0x1
 - Keep generic UserPoint raw1127/ACK364, Stock Exchange outer2168 nested20/21, and Season Channel schedule raw2116/ACK2125 separate from EventChannel UserPoint 1811/1277 and Schedule Reward 799/1579.
 - Existing collisions: raw799 identity reaches legacy GET_AVATAR_ITEM_LIST_REQ; raw1811 identity reaches legacy CHANNEL_INFO_REQ; raw1227 collides with TALESKNIGHT_ADVENTURE_RESULT_ACK. Preserve old logical mappings and do not implement from opcode names alone.
 - No production code, mapping, SQL, schema, runtime config or DB changed. No build/live-client test. Full evidence and next gates are in reports/R188607/R188607_AnniversaryReceiveReward_1033_Server_Collision_Audit.md.
+
+
+## 2026-12-16 — ACK771 dynamic observer registry narrowed, not resolved
+
+- ACK771 wrapper 0x1415DE500 calls manager accessor 0x14018DF50, reads manager+0x10 and invokes virtual slot +0x18.
+- Daily Mission construction path 0x1401A4631 stores this+0x08 into the same manager+0x10 slot; cleanup 0x1401A49A7 clears it. Its interface address point 0x141CDC8E0 slot+0x18 is callback 0x1401A5E60.
+- A separate CProcessBottomInterface-backed path around 0x14018F038 stores rdi+0x20 into the same manager+0x10 slot. RTTI/vtable address point 0x141CDBF10 has slot+0x18 -> 0x14018F4F0.
+- Therefore the wrapper target is a dynamic interface pointer; static registration proves Daily Mission is a candidate but does not prove it is active when ACK771 arrives. Preserve Unknown status for the final ACK771 -> Daily Mission link pending runtime/lifetime proof.
