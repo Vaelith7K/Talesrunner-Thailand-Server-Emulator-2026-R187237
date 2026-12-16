@@ -3056,3 +3056,17 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
   - `0x1418DAED0`: accesses CClientItemList +0x148 and its nested +0x18 tree, a separate member from +0x20.
 - No candidate in this triage is accepted as the Type-3 registry writer. These results are bounded exclusions for the inspected call paths, not proof that no other insertion route exists.
 - The actual +0x20 writer and the Type155 State Map batch writer's R8 vector producer remain unresolved. No production code/SQL/config/DB edits or runtime tests.
+
+
+## 2026-12-17 — CClientItemList virtual lookup methods separate the +0x20 registry from the +0x30 index
+
+The RTTI-identified CClientItemList vftable at 0x141E80C70 was inspected directly from the PE .rdata bytes and its executable entries were followed. This adds a class-owned method-level boundary for the shared Type-3 registry:
+
+- Vftable entry 0x140CC50F0 searches the tree at this+0x20 using the DWORD supplied at the input record, validates the match, checks descriptor kind DWORD +0x20 == 3, unwraps child pointer +0xB0, then copies three WORD values from descriptor offsets +0x00, +0x02, and +0x04 to caller-provided output locations. This is a direct descriptor-registry reader and exposes a three-WORD descriptor header consumed by this API; it does not establish the semantic names of those fields.
+- Vftable entry 0x140CC5180 independently searches the same this+0x20 tree, performs the same kind-3 / +0xB0 unwrap, and returns bit 6 of DWORD descriptor +0x98. This corroborates the shared registry's consumer contract.
+- Vftable entry 0x140CC5020 builds/resolves a three-WORD lookup key through 0x140CE57E0, then calls 0x140CC5200. The latter explicitly begins from this+0x30, not this+0x20, and performs a WORD-keyed lookup in that separate tree. This is a concrete example of why similarly shaped CClientItemList trees must not be conflated.
+- The initializer path 0x140CBDAA0 still establishes the object/vftable and tree sentinels, while these methods establish reads only. None of the inspected virtual methods provides the missing insertion/population edge into CClientItemList+0x20.
+
+This strengthens the classification of CClientItemList+0x20 as a shared Type-3 descriptor registry and distinguishes it from member +0x30. It does not identify the writer, the State Map batch dispatch owner, or the R8 vector producer. Do not infer a Type155 resource source from these methods alone.
+
+Binary SHA-256: 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. Static disassembly and raw .rdata inspection only; no Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Client test.
