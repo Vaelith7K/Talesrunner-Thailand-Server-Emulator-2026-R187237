@@ -1596,3 +1596,19 @@ The exact R188607 Client contains EventChannelDailyMission.data (file offset 0x1
 1. Identify the registration/factory table that constructs the object at `0x1401A43E0` and the script binding for `IEventChannelRenewalDailyMission`.
 2. Trace the downstream behavior of `0x1413CC990` and determine whether any of its manager/UI objects are shared with the Daily Mission native object; do not assume that they are.
 3. Continue checking alternate receive interfaces for the Schedule Reward, Event Point, and Team Lucky Bag families.
+
+
+## 2026-12-16 — Refined ACK756 slot-252 branch and Daily Mission constructor boundary
+
+- Re-opened the exact raw756 slot-252 wrapper at VA `0x1415EC610`. It copies the parsed result's first Int32 to an application object, then tests values 3, 4, 5, and 6. Values 3–6 pass through the common record-copy path; only value 6 enters an additional guarded branch.
+- The value-6 branch calls a global state accessor at `0x1413AA930`, checks a state object at offset `+0x70`, checks a state integer at `+0x7C == 3`, then checks another object pointer at `+0x5120` and a flag at `+0x18`. If all checks pass, it tail-jumps to `0x1413CC990` with `this = globalObject + 0x5038` and an integer loaded from `globalObject + 0x512C`.
+- Routine `0x1413CC990` is also called from a separate routine at `0x1413CDB5B`; its body operates on a manager-like object with fields at `+0xE8`, `+0xF4`, `+0xF8`, and `+0x100`, and iterates 12-byte entries. This supports describing it as a state/list update path, but its business-level identity remains unknown. The presence of this call from ACK756 slot252 is not proof that it updates the EventChannel Daily Mission object.
+- Clarified the Daily Mission object construction path: constructor-like routine `0x1401A43E0` installs vtable address points at object offsets `+0x00`, `+0x10`, and `+0x18`, initializes subobjects, and is reached by a tail jump from `0x1401A7D90` (after adjusting RCX by `-0x10`). This is a constructor/helper relationship, not yet a discovered global factory or script registration table. The primary offset-0 vtable setup routines at `0x1401A3870` / `0x1401A3890` remain separate.
+- Evidence boundary remains: ACK756 slot252 -> guarded value-6 state/list update is confirmed; Daily Mission native object -> its GUI/resource relationship is supported; the connection between those two nodes remains unproven. Do not label value 6 as a mission type or anniversary event ID without further evidence.
+- No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build or runtime test was performed.
+
+### Next investigation
+
+1. Identify the global state accessor and the owner/type of the object at `globalObject + 0x5038` used by ACK756's value-6 branch; compare its RTTI/vtable and 12-byte list element semantics before linking it to Daily Mission.
+2. Trace the caller of the constructor helper at `0x1401A7D90` upward to find the owner/factory and any script binding registration for the Daily Mission class.
+3. Continue alternate receive-path checks for Schedule Reward, Event Point, and Team Lucky Bag ACK families.
