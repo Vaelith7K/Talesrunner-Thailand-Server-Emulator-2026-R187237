@@ -1231,3 +1231,18 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 1. Trace the virtual call path into parent setup 0x1401A44F0 and identify the upstream owner/factory that supplies the parent +0x190 selector source.
 2. Inspect helper 0x1401ED7B0 and its backing data to decode what the returned selector integers represent; do not assume they are mission IDs until their data source is established.
 3. Continue to keep ACK756/1625 separate until a direct network dispatcher-to-component callback chain is proven.
+
+
+## 2026-12-16 — Selector helper implementation characterized
+
+- Further disassembly of helper 0x1401ED7B0 shows it is not a simple hardcoded selector-array getter. It initializes an output collection, traverses a global ordered/tree-like registry, compares a registry node field at +0x1C against the 32-bit key passed in EDX, and builds/updates a result collection from matching registry entries. It also reads associated entry fields (including +0x20 and +0x30) while filtering/constructing the output.
+- In the Daily Mission parent method 0x1401A4E80, EDX is loaded from parent +0x190 before calling 0x1401ED7B0; the output collection is then used to configure up to 16 child slots. This confirms the child selectors are dynamically derived from a registry query keyed by parent +0x190, but the semantic meaning of the key and registry entries remains unknown.
+- The same helper 0x1401ED7B0 has additional callers at 0x1404032F8 and 0x1404047D1, showing it is shared infrastructure rather than a Daily Mission-specific parser or callback binder.
+- Evidence classification: registry traversal/filtering behavior = Confirmed; interpretation as Daily Mission child-control configuration = Strongly Supported; business meaning of key/entries and relationship to network Event ACKs = Unknown.
+- No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build or runtime test was performed.
+
+### Next investigation
+
+1. Identify the global registry accessed by 0x1401ED7B0 and its node type/registration sites, then decode the selector key and entry fields from actual data.
+2. Trace the upstream virtual lifecycle path into the Daily Mission parent setup, without conflating resource construction with network callback registration.
+3. Keep ACK756/1625 separate until a direct network dispatcher-to-component callback chain is proven.
