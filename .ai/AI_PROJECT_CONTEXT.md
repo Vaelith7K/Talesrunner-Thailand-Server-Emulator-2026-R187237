@@ -2227,3 +2227,12 @@ The R188607 opcode table's broad name-intersection is not authoritative protocol
 - 0x140CCFF80 consumes the string and runs a line/column parser with regex (.+?),(.+?),(.+?) and diagnostic/header [columnNum Max Over]; it returns a Boolean to the multi-resource dispatcher. It also contains fallback path CTRCollectionHelperMissionInfo.txt, so do not assign a unique semantic owner/schema from that fallback alone.
 - 0x140CCE960 is a neighboring loader receiving a different descriptor; it is not the RequiredCondition path.
 - Exact column meanings, parsed-output owner, successful table commit, CPropertyCollectiveRequiredConditionTable lifecycle, Type-3 descriptor construction and 0x24-byte State Map record provider remain unresolved. Continue by tracing 0x140CCFF80's parsed output to its owning table/context. Do not infer Emblem ownership or Server persistence. No production source or SQL changes; no Build/runtime/Live Client test.
+
+
+## Type155 RequiredCondition parser output update — 2026-12-16
+
+- Current investigation report: `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md`, section 19.
+- The exact RequiredCondition path already reaches `0x140CCFF80`. Deeper inspection now shows its row path extracts a token, converts it through unresolved IAT slot `0x141C67320`, and inserts a 0x30-byte node into a local ordered tree: DWORD key +0x1C, 64-bit floating payload +0x20, zero DWORD +0x28, links +0/+8/+0x10. The tree insertion helper is `0x14002A880`.
+- Three regex captures are confirmed, but their semantic mapping to node fields is unknown. `0x14008F9B0` and `0x1400D7BB0` are generic temporary-state initializers, not proven Type155 constructors. `0x140CE5200` treats loader false as a resource-initialization failure.
+- Do not claim RequiredCondition schema, CPropertyCollectiveRequiredConditionTable ownership, Type-3 descriptor creation, Emblem ownership, State Map source-record provider or Server persistence. No production source or SQL changes; no build/runtime/live-client verification.
+- Next: trace the ordered tree's post-parse consumer/adoption path and resolve the IAT conversion target before attempting the Type-3/State Map linkage.
