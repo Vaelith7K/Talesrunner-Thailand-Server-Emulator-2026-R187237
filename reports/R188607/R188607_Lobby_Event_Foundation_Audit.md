@@ -1195,3 +1195,21 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 1. Trace the `FORWARDTO::PacketHandler::registerHandler` registration table and protobuf message handlers only to close whether any game-state bridge exists; do not treat its command IDs as game opcodes.
 2. Search for the actual Daily Mission script/native binding registration independently of diagnostic string references; inspect vtable methods and the factory owner of constructor helper `0x1401A7D90`.
 3. Continue alternate receive-path checks only where a concrete application-level dispatcher or bridge is identified.
+
+
+## 2026-12-16 — Daily Mission native object construction chain narrowed
+
+- Re-checked the exact R188607 .text disassembly and all direct code references to the Daily Mission native vftable address points and constructor helpers.
+- VA 0x1401A7D90 is a five-byte tail-jump thunk to 0x1401A43E0; it is not an independently observed factory body.
+- VA 0x1401A43E0 installs three Daily Mission-related vftable address points (0x141CDC9A0, 0x141CDC938, 0x141CDC8E0) at object offsets +0, +0x10, and +0x18, sets a pointer at +0x1B0, initializes nested members, and returns the supplied object. This is constructor evidence.
+- VA 0x1401A38D0 is called directly at 0x1401A4EF4 from the larger routine 0x1401A4E80. The caller iterates a collection of integer values, passes each value as the second argument to 0x1401A38D0, then performs a virtual operation on the corresponding +0x30 child slot. The loop is bounded by 0xF0 bytes with 0x18-byte stride (16 entries). This is consistent with a parent object creating/initializing a fixed set of child controls/components; the integer is an input selector/ID, but its exact meaning is not established.
+- The substantial routine 0x1401A38D0 resolves several script/UI resources and invokes generic script/control initialization helpers. Its resource references include Daily Mission keys and the GUI path 0x141CDC830. Together with the constructor/vftable evidence, this supports a native Daily Mission UI component and a child-control construction path.
+- The observed direct code references still do not identify a global factory registration, prove the script callback string IEventChannelRenewalDailyMission::onRecvAnniversaryReceiveRewards is bound, or connect raw ACK756/1625 to this EventChannel component. The callback-string xref previously traced into diagnostic reporting remains non-binding evidence.
+- Evidence classification: native component and constructor = Confirmed; parent child-control creation path = Strongly Supported; exact factory registry, callback registration, and ACK-to-component connection = Unknown.
+- No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build or runtime test was performed.
+
+### Next investigation
+
+1. Trace the owner/creator of the parent object used by 0x1401A4E80 and determine where its 16 child selector values originate.
+2. Inspect the vftable methods for address points 0x141CDC9A0, 0x141CDC938, and 0x141CDC8E0 to identify lifecycle/event methods and any real callback binder.
+3. Keep ACK756/1625 separate until a direct dispatcher-to-component callback chain is established.
