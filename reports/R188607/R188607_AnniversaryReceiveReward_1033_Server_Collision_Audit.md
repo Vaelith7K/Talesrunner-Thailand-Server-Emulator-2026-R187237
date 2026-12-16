@@ -1,0 +1,85 @@
+# R188607 Anniversary Receive Reward 1033 — Client/Server Contract Collision Audit
+
+- Target Client: R188607
+- Client SHA-256: 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4
+- Branch: work/r187237-room-inner-opcode-compat
+- Date: 2026-12-16
+- Scope: compare the EventChannel Renewal Daily Mission GetBtn request 1033 and its client ACK family against the current AgentServer RX/TX route.
+- Static source/disassembly audit only. No production code, opcode table, SQL, runtime configuration or DB changed. No build or live-client test performed.
+
+## 1. Confirmed R188607 Client request 1033
+
+The Client request builder at VA 0x14070BB30 writes outer request opcode 1033, then two caller-supplied Int32 values and one caller-supplied UInt8, before submitting through the normal send path at 0x1406E8F90.
+
+The concrete EventChannel Renewal Daily Mission GetBtn caller is VA 0x1401A5C09 inside routine 0x1401A5A90. It is gated by the exact UI action string GetBtn. The caller supplies:
+- Int32 from component field +0x160, populated from UI property ObjectNum.
+- Int32 from component field +0x164, populated from UI property ActionNum.
+- UInt8 constant 0xFF.
+
+Therefore the observed application body for this Client path is exactly 9 bytes:
+Int32 ObjectNum, Int32 ActionNum, UInt8 0xFF.
+
+The separate ActionItem property is loaded into field +0x168 and is not passed by this GetBtn call. Do not substitute it for either request integer.
+
+## 2. Confirmed current AgentServer RX route and parser mismatch
+
+The R188607 opcode table contains:
+- Entry eServer_ANNIVERSARY_RECEIVE_REWARD_REQ: raw 1033 -> logical 1462.
+- Opcodes.cs defines eServer_ANNIVERSARY_RECEIVE_REWARD_REQ = 1462.
+
+ClientConnection.HandleReceived resolves the raw wire opcode through Profile.Rx.Resolve before its logical switch. The logical 1462 case calls Anniversary.Handle_ReceiveReward.
+
+The current handler reads only:
+- Int32 num
+- UInt8 grade
+
+It then calls usp_anniversaryReceiveReward(userNum, num, grade). For the observed R188607 Daily Mission GetBtn body, those reads consume the first Int32 ObjectNum and the low byte of the second Int32 ActionNum as grade. The remaining three bytes of ActionNum and the trailing 0xFF are not parsed by this handler.
+
+This is a concrete body-contract mismatch between the R188607 Client callsite and the current legacy Anniversary handler. The stored-procedure call is also based on the old anniversary reward model; no evidence currently proves that it represents the Renewal Daily Mission ObjectNum/ActionNum operation.
+
+## 3. Current AgentServer response is not Client ACK 771
+
+If the legacy stored procedure returns success, Anniversary.Handle_ReceiveReward sends Anniversary_ReceiveReward_ACK. That serializer writes:
+- logical eServer_ANNIVERSARY_GET_REWARD_GRADE_LIST_ACK = 1027;
+- a zero status byte;
+- ObjectNum;
+- grade;
+- rewardItemNum.
+
+The R188607 TX table maps eServer_ANNIVERSARY_GET_REWARD_GRADE_LIST_ACK from logical 1027 to raw 399.
+
+The R188607 Client opcode manifest separately names raw 771 as eServer_ANNIVERSARY_RECEIVE_REWARD_ACK. The inspected AgentServer Opcodes.cs has no eServer_ANNIVERSARY_RECEIVE_REWARD_ACK enum entry, and the R188607 mapping table has no matching named ACK entry. Thus the existing Server success response is raw 399, not the Client's named ACK 771.
+
+## 4. Client ACK 771 receive evidence and unresolved recipient
+
+The R188607 main CNetClientManager::dispatchPacket has a typed case for raw ACK 771. It calls parser VA 0x14078BB10. The parser reads a leading byte and, on its zero branch, reads fixed fields plus a count and repeated 20-byte records; it then dispatches through CTRNetEventHandler virtual slot 547 (byte offset 0x1118) to wrapper VA 0x1415DE500.
+
+The wrapper fans the status and 20-byte records through several observer/manager interfaces. The Daily Mission component has a real callback at VA 0x1401A5E60 that also consumes 20-byte records and uses the resource callback name IEventChannelRenewalDailyMission::onRecvAnniversaryReceiveRewards. However, the runtime identity of the wrapper's dynamic observer/registry recipient has not yet been resolved. Matching record stride and Anniversary naming are not sufficient to claim ACK 771 definitely invokes 0x1401A5E60.
+
+Evidence status:
+- Client GetBtn -> request 1033 with ObjectNum, ActionNum, 0xFF: **Confirmed**.
+- Server raw1033 -> logical1462 -> Anniversary.Handle_ReceiveReward: **Confirmed**.
+- Existing Server handler reads Int32 + UInt8 only: **Confirmed**.
+- Existing Server success serializer sends logical1027 -> raw399: **Confirmed**.
+- Client ACK771 parser and 20-byte record path: **Confirmed**.
+- ACK771 runtime recipient equals Daily Mission callback 0x1401A5E60: **Unknown / not proven**.
+- Business meaning of ACK771 record fields and complete success/failure body contract: **Unknown**.
+
+## 5. Nearby names that must remain separate
+
+- Generic UserPoint read: R188607 raw1127 eServer_USERPOINT_VER2_REQ -> logical1924, handled by LobbyHandle.Handle_GetUserPoint; response logical1010 maps to raw364. It reads usp_requestUserPoint. This is not EventChannel Get User Point raw1811/ACK1277.
+- Stock Exchange UserPointReceive: outer raw2168, nested request command20 / ACK command21. It has a separately traced UI and callback path. It is not EventChannel raw1811/1277.
+- Season Channel schedule: raw2116 eServer_SEASON_CHANNEL_SCHEDULE_REQ -> logical2124, routed to CompetitionEventHandle.Handle_SEASON_CHANNEL_SCHEDULE_REQ and SEASON_CHANNEL_SCHEDULE_ACK logical2125. This is not Schedule Reward raw799/1579 with ACK1007/927.
+- Existing raw identity collisions also include raw799 -> legacy GET_AVATAR_ITEM_LIST_REQ and raw1811 -> legacy CHANNEL_INFO_REQ; raw1227 collides with TALESKNIGHT_ADVENTURE_RESULT_ACK. These must be intercepted by raw value only after their Client body and intended response contracts are proven. Preserve existing unrelated legacy mappings.
+
+## 6. Implementation decision / next evidence
+
+Do not route R188607 Daily Mission GetBtn request 1033 through the current legacy Anniversary.Handle_ReceiveReward parser. Do not merely change its read width or swap the ACK opcode: the correct transaction semantics, ACK771 field layout, runtime callback recipient, and DB grant/idempotency contract are not yet fully established.
+
+Next:
+1. Resolve the dynamic observer target reached by ACK771 wrapper 0x1415DE500 and prove or reject the link to Daily Mission callback 0x1401A5E60.
+2. Decode the complete ACK771 zero/nonzero branches and map fields to the callback's consumed data without assigning semantics prematurely.
+3. Identify the correct DB state/reward source for ObjectNum + ActionNum and inspect transaction/idempotency behavior before writing a new procedure or handler.
+4. Keep the old Anniversary handler/procedures unchanged as read-only legacy reference until a verified R188607-specific replacement is justified.
+
+No production handler, mapping, SQL/schema/migration, runtime configuration or DB was changed. No build or live-client verification was performed.
