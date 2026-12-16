@@ -1448,3 +1448,23 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 1. Resume the Type-11 producer search from the CMissionMsgDispatcher constructor/loader and typed metadata input, excluding the Google Protobuf converter call site unless a direct object/type chain later proves it relevant.
 2. Independently trace the EventChannel Renewal Daily Mission factory/script binding and ACK756/1625 receive route.
 3. Once a direct EventChannel component/receiver chain is established or the path is demonstrably exhausted, continue Schedule Reward, Event Point, and Team Lucky Bag receive-side audits.
+
+
+## 2026-12-16 — Anniversary Receive Reward ACK771 receive path
+
+- Correctly indexed the main CNetClientManager::dispatchPacket relative jump table: the switch subtracts 2 from the 16-bit opcode before indexing table base image RVA 0x6E5B88. Therefore ACK771 uses table index 769 and enters case label VA 0x1406DAFA1. This corrects the earlier exploratory table lookup that used the raw opcode as the index.
+- ACK771 is a typed case in this main receive dispatcher. Its case calls parser VA 0x14078BB10 with the input packet reader and listener context; it does not go to the Unknown.protocol fallback.
+- Parser 0x14078BB10 reads a leading byte. If it is zero, it additionally reads two 32-bit values, another byte, a 32-bit repeat count, and that many 32-bit values. For each repeated value it constructs a 20-byte record with observed fields: DWORD +0x00 = 100; DWORD +0x04 = repeated value; DWORD +0x08 = 1; QWORD +0x0C = 0x7FFFFFFF. It later reads another 32-bit value and conditionally copies a block of fields from the listener/context object before dispatch. If the leading byte is nonzero, the parser takes a shorter path. Do not assign business semantics to these fields yet.
+- At the end of this parser, it invokes the listener object's virtual slot at byte offset 0x1118 (slot index 547), passing the leading byte as EDX and the resulting vector-like range as R8. In the RTTI-backed primary CTRNetEventHandler vftable at VA 0x141F51F08, slot 547 resolves to wrapper VA 0x1415DE500. Thus ACK771 -> parser 0x14078BB10 -> CTRNetEventHandler slot547/wrapper 0x1415DE500 is Confirmed.
+- Wrapper 0x1415DE500 receives the same status/vector-shaped arguments and iterates the records at 20-byte stride while notifying several global observer/manager interfaces. The exact subscriber registration and the final component invoked from those observer lists remain unresolved.
+- Separately, native Daily Mission interface IEventChannelRenewalDailyMission has an RTTI-backed secondary vtable address point at VA 0x141CDC8E0. Its slot +0x18 points to method VA 0x1401A5E60 (the method identified by callback string IEventChannelRenewalDailyMission::onRecvAnniversaryReceiveRewards). That method also receives a status value in EDX and a vector-like range in R8, calculates its element count using 20-byte stride, and calls a generic reporting/helper path. The method signature/stride is structurally compatible with the ACK771 wrapper arguments.
+- Evidence boundary: ACK771 receive/parser/wrapper route **Confirmed**; Daily Mission callback's 20-byte vector/status signature **Confirmed**; ACK771 wrapper -> this exact IEventChannelRenewalDailyMission method **Strongly Supported by signature/stride and event naming, but direct subscriber call/registration is not yet proven**. Do not yet state that ACK771 definitively drives this UI callback.
+- The opcode CSV lists ANNIVERSARY_RECEIVE_REWARD_REQ=1033 and ANNIVERSARY_RECEIVE_REWARD_ACK=771; 1033 is an outbound request and should not be expected as an incoming typed case. CSV Wire=b1 is not the complete parser schema; the disassembly shows additional reads on the zero-status path.
+- The parser-generated 20-byte records resemble the 20-byte tag/value records previously observed in the Type-11 method (tag 100, value at +4, count at +8), but that structural resemblance alone does not connect ACK771 to CMissionMsgDispatcher or its Type-11 loader.
+- No Production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Trace the observer-list registrations used by wrapper 0x1415DE500 and prove or disprove whether an IEventChannelRenewalDailyMission subobject is registered as a subscriber.
+2. Trace the outbound ANNIVERSARY_RECEIVE_REWARD_REQ=1033 sender and its caller/UI context, then compare the request fields with ACK771 parser behavior.
+3. Keep Type-11 CMissionMsgDispatcher metadata and ACK771's structurally similar 20-byte records separate unless a direct caller/data path is demonstrated.
