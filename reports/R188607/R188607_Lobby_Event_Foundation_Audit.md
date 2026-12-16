@@ -1123,3 +1123,26 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 1. Identify the global state accessor and the owner/type of the object at `globalObject + 0x5038` used by ACK756's value-6 branch; compare its RTTI/vtable and 12-byte list element semantics before linking it to Daily Mission.
 2. Trace the caller of the constructor helper at `0x1401A7D90` upward to find the owner/factory and any script binding registration for the Daily Mission class.
 3. Continue alternate receive-path checks for Schedule Reward, Event Point, and Team Lucky Bag ACK families.
+
+
+## 2026-12-16 — ACK756 value-6 target RTTI resolves to User Book Mission UI
+
+- Re-opened the exact R188607 Client binary and followed the value-6 branch from raw ACK 756's primary handler slot-252 wrapper. The wrapper obtains the application singleton through accessor VA `0x1413AA930`, checks its state fields, then calls VA `0x1413CC990` with `this = singleton + 0x5038` and an integer loaded from singleton offset `+0x512C`.
+- The owner of the `+0x5038` subobject is now identified from its actual constructor/vftable RTTI, not inferred from nearby EventChannel strings:
+  - Singleton initializer VA `0x1413A9DE0` initializes the object rooted at VA `0x142B51FB0`; accessor `0x1413AA930` uses the thread-local initialization guard and returns that singleton address.
+  - The singleton construction path at VA `0x1413AA800` passes `this + 0x5038` to constructor helper VA `0x1413CB520`.
+  - `0x1413CB520` installs vftable address point VA `0x141F19FD8`; its preceding Complete Object Locator is VA `0x141F19FD0`.
+  - That COL references TypeDescriptor VA `0x142969ED8`, whose exact decorated name is `.?AVCTRUserBookMissionBaseDlg@@`.
+- Therefore the ACK756 slot-252 value-6 branch calls into a subobject whose runtime type is `CTRUserBookMissionBaseDlg`. This is a confirmed User Book Mission UI/state path. It is **not** evidence that ACK756's parser callback is the EventChannel Renewal Daily Mission callback.
+- This resolves the earlier unknown owner/type of `singleton + 0x5038` and corrects any implication that the value-6 state/list update should be linked to `IEventChannelRenewalDailyMission`. Keep these evidence nodes separate:
+  - raw ACK 756 parser -> primary handler slot 252 -> value-6 branch -> `CTRUserBookMissionBaseDlg`: confirmed.
+  - `IEventChannelRenewalDailyMission` native class/resource -> Mission Item List GUI: independently supported.
+  - raw ACK 756 -> EventChannel Renewal Daily Mission script callback `onRecvAnniversaryReceiveRewards`: still unproven.
+- The method at VA `0x1413CC990` accesses the target object's `+0xE8` member and invokes UI/control-related helpers. Its full business semantics and any 12-byte collection element interpretation are not yet established; do not assign names to those fields.
+- No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Trace the remaining methods/vtable entries of `CTRUserBookMissionBaseDlg` and determine what exact UI state the ACK756 value-6 branch updates; do not conflate User Book Mission with EventChannel Daily Mission.
+2. Continue resolving the factory/registration path for `IEventChannelRenewalDailyMission` and its script callback binding.
+3. Check alternate receive interfaces for Schedule Reward ACKs 1007/927, Event Point ACKs 1277/450/2036, and Team Lucky Bag ACKs 1237/748 before classifying them as globally unsupported.
