@@ -275,3 +275,21 @@ A disassembly pass over the large static resource-path initializer (`0x141906630
 ### Revised conclusion
 
 The generic resource manager's path-entry creation and outer path-key registry insertion are now identified. The per-entry `+0x1B8` tree is a distinct nested structure and should not be conflated with the parent's path-keyed registry. This does **not** identify the required-condition file's successful parser, prove that its local path string becomes a registered entry, or connect its parsed rows to Type-3 condition descriptors. Next, trace the initializer's local resource descriptors through the later setup/loader calls and identify which `0x1419C7800` registration (if any) owns `EssenCollectiveRequiredCondition.txt`; then trace that entry's successful load dispatch.
+
+
+## 18. Exact RequiredCondition path reaches a concrete CSV/resource loader; semantic table mapping still open
+
+A follow-up traced the stack descriptor created for the exact path script\\ClientItemInfo\\EssenCollectiveRequiredCondition.txt through the multi-resource initializer. This closes the previously missing path-to-loader edge, while preserving a distinction between identifying the loader and understanding the table's semantic output.
+
+- At 0x141908003, the initializer constructs the exact path string (length 0x3A) into a local string object at [rsp+0x408].
+- Later, at 0x1419085D2..0x1419085DA, it stores the address of that same local object into the stack-argument vector at [rsp+0xB0].
+- The initializer calls 0x140CE5200 at 0x1419086D2. Inside that dispatcher, the argument at [rbp+0xC0] is loaded at 0x140CE537F..0x140CE5386 and passed as RDX to 0x140CCFF80. Under the x64 stack layout, [rbp+0xC0] maps to the caller's [rsp+0xB0]; therefore this is the exact EssenCollectiveRequiredCondition.txt string object, not one of the neighboring path descriptors.
+- 0x140CCFF80 treats RDX as a string object: it checks the length/capacity members, obtains the inline/heap string data, and feeds it into a line-processing loop. Its parser setup references the regular-expression pattern (.+?),(.+?),(.+?) at 0x141CD19D9, and its diagnostic/header literal [columnNum Max Over] at 0x141CD19E0. The function builds a record/tree processing context and calls helpers including 0x14008F9B0 and 0x1400D7BB0; it returns a Boolean result to 0x140CE5200, which treats false as failure and aborts the remaining multi-resource initialization path.
+- Important qualification: 0x140CCFF80 also contains the fallback path literal CTRCollectionHelperMissionInfo.txt at 0x141CD19A0. The supplied RequiredCondition path is nonempty and is the explicit argument, so the fallback literal does not replace the path proven at the callsite. However, it cautions against assigning a unique semantic class name to this loader from the fallback string alone. The code establishes a concrete generic three-column/CSV-style loader path for the RequiredCondition resource, but not the meaning of the columns or the final C++ table type.
+- The adjacent 0x140CCE960 call is a different stack argument and is not the RequiredCondition path. It references a separate attendance-related fallback resource and must not be cited as the target loader.
+
+### Revised conclusion
+
+The exact RequiredCondition path is now proven to be supplied to 0x140CCFF80 as one of the resources processed by 0x140CE5200. This is the first concrete path-to-parser/loader edge, rather than a same-initializer coincidence. The loader's line/column processing is visible, but the semantic schema, output owner, successful table commit, CPropertyCollectiveRequiredConditionTable lifecycle, Type-3 descriptor construction, and 0x24-byte State Map record provider remain unresolved. Continue by tracing the output/context created by 0x140CCFF80 into the owner that consumes the parsed records, then connect that owner to the Type-3 descriptor and State Map writer. Do not infer Emblem ownership or Server persistence yet.
+
+Binary evidence: /mnt/data/files/trgame_unpacked(1).exe, SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. No production source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/Live Client test.
