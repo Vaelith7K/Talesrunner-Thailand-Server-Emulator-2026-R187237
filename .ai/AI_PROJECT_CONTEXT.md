@@ -2289,3 +2289,10 @@ The R188607 opcode table's broad name-intersection is not authoritative protocol
 - Static direct xrefs to `0x14298A300` show many consumers but no identified direct store/insertion site; loader/population remains open.
 - Report section 27: `0x141908003` initializes three resource paths in one sequence: `EssenCollectiveRequiredCondition.txt`, `EssenCollectiveAttr.txt`, and `ScriptCollectiveAttrConditionDesc.txt`. Shared initialization sequence does not prove shared parser/output tree or a link to `0x14298A300` / TLS context `+0x08`.
 - No production/SQL/opcode changes; no build/runtime/Live Client verification.
+
+
+### Type155 follow-up — Collective resource parser dispatch resolved (2026-12-16)
+
+- Report section 28 maps the bulk dispatcher `0x140CE5200` to distinct parser functions: ScriptCollectiveAttrConditionDesc -> `0x140CCD270` (3-column regex); EssenCollectiveAttr -> `0x140CCDFB0` (2-column regex); EssenCollectiveRequiredCondition -> `0x140CCFF80` (3-column regex).
+- The latter two 3-column parsers share the regex at `0x141CD19C8` and diagnostic/header `[columnNum Max Over]` at `0x141CD19E0`; shared parser signature does not prove identical output schema. The 2-column EssenCollectiveAttr parser is distinct.
+- No direct insertion/write to global tree `0x14298A300` or TLS context `+0x08` has been established. Trace each parser independently; no production/SQL changes or build/runtime/live-client verification.
