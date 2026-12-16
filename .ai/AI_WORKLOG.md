@@ -2388,3 +2388,24 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 
 - A final branch-table cross-check clarifies the helper 0x14172A370 behavior recorded immediately above. Selector code 1 and codes 3–6 take the short branch at 0x14172A3EA (application accessor 0x140089930 followed by 0x141813360). Code 2 takes the zero-return branch at 0x14172A44F. Codes 7–25 take the guarded branch at 0x14172A3FF; that branch checks application state and nested pointers and may invoke the nested object's virtual slot +0x18. If its guards fail, it returns zero; if the call path succeeds, it returns the original selector code.
 - This corrects the preceding sentence that had attributed the guarded nested-object branch to codes 1 and 3–6. The accurate distinction is: 1 and 3–6 -> short accessor/helper path; 2 -> zero; 7–25 -> guarded nested-object path. No business meaning is assigned to any code.
+
+## 2026-12-16 — Type-11 record field-use correction from fresh R188607 disassembly
+
+- Re-materialized the exact Library Client artifact `trgame_unpacked(1).exe` (50,590,720 bytes) and regenerated the complete `.text` disassembly with `llvm-objdump`. The binary SHA-256 matches the previously audited artifact: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Re-read the full body of `CMissionMsgDispatcher` method VA `0x141729ED0`, including every branch over the 20-byte-stride source vector. The earlier summary that called source DWORD `+0x0C` the visible value field is not supported by this method's actual loads and is superseded below.
+- Per iteration, the method loads a 16-byte window from the current record base and advances the record pointer by `0x14` (20) bytes. The visible code reads the tag at `+0x00`; it does **not** visibly load the DWORD at `+0x0C` or the trailing DWORD at `+0x10` in this parser path. Do not assign semantics to either field from this method.
+- The value/count use is tag-dependent:
+  - For leading tag `100`, DWORD `+0x08` is tested as a positive repeat count; DWORD `+0x04` is paired with the normalized tag `100`, and that pair is appended once per repeat.
+  - For leading tag `700`, the pair uses normalized tag `700` and DWORD `+0x08` as its paired value.
+  - For leading tags `200`, `500`, and `400`, the normalized tags are respectively `300`, `400`, and `200`; the paired value is read from DWORD `+0x08` for the first two, and from DWORD `+0x04` for tag `400`.
+  - The intermediate vector therefore contains 8-byte pairs, but the second DWORD is not a single uniform source offset across all tag variants. Preserve this conditional distinction; do not flatten it into a generic `count/value` record model.
+- The 20-byte stride remains confirmed. The source DWORDs at `+0x0C` and `+0x10` remain unassigned/unused in the inspected method. This does not prove that other consumers never use them.
+- The selector lookup and downstream mapped values remain as previously documented; no business semantics are assigned to the numeric tags or outputs.
+- Investigation boundary: this pass did not identify a proven external caller of vtable slot `+0x60`, nor the producer of its type-11 block. It also did not connect the type-11 path to EventChannel Renewal Daily Mission or ACK756/1625.
+- No Production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Continue tracing the producer/caller of the tagged type-11 block, keeping the distinct per-tag field use above intact.
+2. Continue the independent EventChannel Renewal Daily Mission UI/factory and ACK756/1625 receiver investigation.
+3. Only after a direct receive-to-component chain is established, proceed to the remaining EventChannel ACK families.
