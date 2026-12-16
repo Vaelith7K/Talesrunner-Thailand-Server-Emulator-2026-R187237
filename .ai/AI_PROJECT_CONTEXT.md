@@ -1863,3 +1863,9 @@ The exact R188607 Client contains EventChannelDailyMission.data (file offset 0x1
 
 - A final branch-table cross-check clarifies the helper 0x14172A370 behavior recorded immediately above. Selector code 1 and codes 3–6 take the short branch at 0x14172A3EA (application accessor 0x140089930 followed by 0x141813360). Code 2 takes the zero-return branch at 0x14172A44F. Codes 7–25 take the guarded branch at 0x14172A3FF; that branch checks application state and nested pointers and may invoke the nested object's virtual slot +0x18. If its guards fail, it returns zero; if the call path succeeds, it returns the original selector code.
 - This corrects the preceding sentence that had attributed the guarded nested-object branch to codes 1 and 3–6. The accurate distinction is: 1 and 3–6 -> short accessor/helper path; 2 -> zero; 7–25 -> guarded nested-object path. No business meaning is assigned to any code.
+
+## Latest Event investigation correction — 2026-12-16
+
+- Revalidated the exact R188607 executable SHA-256 and regenerated the full .text disassembly.
+- Corrected CMissionMsgDispatcher type-11 record field interpretation: stride 20 bytes; per-record tag at +0x00; tag 100 uses +0x08 as repeat count and +0x04 as paired value; tag 700 uses +0x08 as paired value; tags 200/500 use +0x08 as paired value; tag 400 uses +0x04 as paired value. The inspected parser does not visibly consume +0x0C or +0x10. Do not use the earlier generic +0x0C value claim.
+- The external producer/caller for the type-11 virtual method remains unidentified. No direct EventChannel Daily Mission ↔ ACK756/1625 chain has been proven. No production server or SQL changes, build, or runtime test.
