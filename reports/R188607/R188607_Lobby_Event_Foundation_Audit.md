@@ -1691,3 +1691,31 @@ Evidence classification: wrapper slot behavior and both registration paths are *
 - Do not redirect raw1033 to ObjectAction or borrow its stored procedure: its 12-byte body and multi-ACK side effects are not the observed R188607 9-byte GetBtn contract.
 - No production source, opcode map, SQL, DB or runtime configuration changed; no build/live test.
 
+
+## 2026-12-16 — Season Pass UserInfo route is structurally aligned; reward-claim route is missing
+
+### UserInfo request / ACK route
+
+- R188607 profile entry maps Client raw request 1199 to logical 1805 (eServer_NEW_SEASON_PASS_USER_INFO_REQ). ClientConnection.HandleReceived dispatches logical 1805 to CompetitionEventHandle.Handle_NewSeasonPassUserInfo.
+- The handler loads rows through LoadNewSeasonPassRows and sends NewSeasonPass_UserInfoAck.
+- The serializer writes logical ACK 1723 (eServer_NEW_SEASON_PASS_USER_INFO_ACK); the R188607 profile maps logical 1723 to Client raw ACK 1330.
+- Client raw ACK1330 parser at 0x1407BDEF0 reads a leading DWORD, a DWORD row count, then invokes helper 0x1407C7F00 once per row. That helper reads: DWORD, DWORD, UInt8, UInt8, QWORD, QWORD, DWORD nested-count, then nested entries of three UInt8 values each.
+- The Server serializer emits exactly that width/order per row: Kind DWORD, Group DWORD, FreeLvl byte, PlusLvl byte, StartMs QWORD, EndMs QWORD, and nested-count DWORD zero. It also emits the leading zero DWORD and row count expected by the parser. Therefore the observed UserInfo ACK body is structurally aligned by field width and order with the R188607 Client parser, including the zero nested-count case.
+- Client helper 0x1407C7F00 normalizes each of the two byte fields to boolean (byte == 1). Whether the current DB columns fdFreeSPRewardLvl and fdPlusSPRewardLvl always contain only 0/1 is not established from C# source. The serializer's comment still says Wire 1323, but the active R188607 profile translation is logical1723 -> raw1330.
+- This is static structural compatibility only. It does not prove row selection, reward eligibility, correct time windows, DB data values, or live UI acceptance. No build or live-client test was performed.
+
+### Season Pass reward claim request / ACK gap
+
+- The R188607 Client reward builder at 0x14075A4A0 writes raw request opcode 1000 and a 7-byte application body: Int32, UInt8 constant 3, caller-supplied UInt8, UInt8 constant 0. Its observed GetBtn callers are documented in the Season Pass trace.
+- The current R188607OpcodeTable has no NEW_SEASON_PASS_REWARD_REQ entry for raw1000, and Opcodes.cs has no matching eServer_NEW_SEASON_PASS_REWARD_REQ enum/handler. With no raw1000 translation entry, the RX resolver leaves the wire value unchanged as logical1000.
+- Logical1000 in the legacy Server enum is eServer_ARCHIVE_ARTIFACT_EXCHANGE_ACK, not a Season Pass request. ClientConnection.HandleReceived has a request case for eServer_ARCHIVE_ARTIFACT_EXCHANGE_REQ, but no case for the ACK enum at logical1000 and no Season Pass reward-claim case. Thus raw1000 does not reach a compatible reward-claim handler in the current Server route.
+- Client raw ACK1743 has a typed receive parser at 0x1407BE020: it reads a leading DWORD result; nonzero branches to the failure callback slot +0x33B8. On zero, it reads a DWORD count, then count repeated 20-byte records, then parses an additional structured block through helper 0x1407C7F00 before calling success callback slot +0x33B0. The current Server has no eServer_NEW_SEASON_PASS_REWARD_ACK enum/serializer or R188607 TX mapping for this response.
+- Do not redirect raw1000 to CompetitionEventHandle.Handle_PointReward: that is a separate Competition Event request, R188607 raw1898 -> logical1804, with its own reward-level/bool parser and ACK logical1253 -> raw377. It is not the EventChannel Renewal Season Pass reward builder.
+
+### Evidence boundary / next gate
+
+- Confirmed: UserInfo request1199 -> logical1805 -> existing handler; ACK logical1723 -> raw1330; serializer row shape matches Client parser read widths/order.
+- Confirmed: reward request raw1000 has a 7-byte Client body and no matching Server enum/dispatch route; it currently falls through as logical1000, which is a legacy Archive Artifact Exchange ACK ID.
+- Confirmed: Client ACK1743 parser structure; no matching Server ACK enum/serializer/TX route exists in the inspected branch.
+- Unknown: semantic meaning/validation of the reward request's Int32 and UInt8 values; ACK1743 record-field semantics; reward catalog and duplicate-claim/idempotency DB behavior; DB value domain for the two UserInfo byte fields.
+- No production code, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No build or live-client test.
