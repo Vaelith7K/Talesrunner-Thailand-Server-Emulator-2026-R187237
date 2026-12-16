@@ -809,3 +809,17 @@ The low-level helper family called by tree replacement at 0x1400E8BC0 was inspec
 - Candidate functions calling CClientItemList accessor plus the generic allocator/tree-copy helpers remain bounded consumer/temporary-tree candidates unless destination pointer provenance proves a write to CClientItemList+0x20. The shared Type-3 writer and State Map batch-vector producer remain unresolved.
 
 No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Client test. Binary SHA-256: 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. Static disassembly only.
+
+
+## 2026-12-17 — Pdata-bounded whole-text scan of CClientItemList accessor callsites
+
+The unpacked R188607 executable was rematerialized and its SHA-256 rechecked as 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. A complete objdump disassembly of .text was generated for this pass. Parsing the PE exception directory (.pdata) mapped direct calls to 0x140031CD0 into containing function ranges.
+
+- The full disassembly contains 1,863 direct call instructions to 0x140031CD0. This count is a static callsite count, not a count of unique callers or runtime executions.
+- A conservative same-function filter found 34 functions that both call the accessor and contain a 0x30-byte allocation through 0x141BCE054. This is only a triage set: a 0x30 allocation may be unrelated to a tree node, and presence of an accessor does not prove the allocation is inserted into CClientItemList+0x20.
+- Candidate function ranges for subsequent instruction-level triage (start..end):
+  0x1402045E0..0x140204D27; 0x1402295E0..0x14022A580; 0x140299690..0x14029A23C; 0x14036B990..0x14036C4D6; 0x140436450..0x1404375C0; 0x1405AC7B0..0x1405AD3E1; 0x1405C5570..0x1405C583C; 0x1405C95A0..0x1405C9760; 0x1405CFEC0..0x1405D06DB; 0x140A7BBB0..0x140A7C42B; 0x140D87630..0x140D87D5C; 0x140D918F0..0x140D92142; 0x140DED8E0..0x140DEDEF8; 0x140E077F0..0x140E084A1; 0x140E5DD50..0x140E5E3E7; 0x140F3F040..0x140F3F9FF; 0x140F70250..0x140F70B84; 0x140FD1F30..0x140FD27B7; 0x140FDFC10..0x140FE040A; 0x140FE9D80..0x140FEA3C6; 0x1410AE060..0x1410AE6C5; 0x1411F9F80..0x1411FA97F; 0x141204EF0..0x141205779; 0x141213F90..0x1412141BA; 0x14125FAE0..0x14126007B; 0x1412AFAB0..0x1412AFED2; 0x1412AFFF0..0x1412B05BE; 0x14131DBF0..0x14131DEE1; 0x14131E3B0..0x14131EB75; 0x1413A6060..0x1413A6890; 0x1413F8050..0x1413F8440; 0x14162E630..0x14162EC32; 0x1418A0710..0x1418A0BB3; 0x1418DAE80..0x1418DB059.
+- Inspected examples including 0x1405C5390..0x1405C5567 and 0x14162E630..0x14162EC32 perform Type-3 registry lookup/unwrap/evaluation rather than showing insertion into the registry. 0x1418DAE80..0x1418DB059 uses a separate tree reached through CClientItemList+0x148 and is not the +0x20 registry destination.
+- No member of the 34-function triage set is promoted to a Type-3 writer based on this filter alone. The true +0x20 writer remains unresolved. The list is retained to guide future bounded inspection and avoid repeating the whole scan.
+
+No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Client test. Static binary analysis only.
