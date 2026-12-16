@@ -843,3 +843,17 @@ Important exclusions from initial caller triage:
 A callsite intersection scan found 2 functions where a call to 0x14002D220 occurs near a direct call to 0x140031CD0; neither is promoted to a Type-3 Registry writer without proof that the RCX tree header at the insertion call resolves to 0x14298A300 (CClientItemList+0x20). The generic insertion primitive is now identified, so subsequent work should trace its RCX argument and caller's object/root ownership, rather than search blindly for tree-link writes.
 
 No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Client test. Static binary analysis only.
+
+
+## Pdata-bounded RB-tree insertion caller audit (2026-12-17)
+
+The previous proximity-based candidate window around 0x140C2D300 was resolved against the PE exception directory (.pdata), so each insertion/accessor callsite is now assigned to its actual runtime-function range:
+
+- 0x140C2D505 belongs to 0x140C2D2FC..0x140C2D580. At the insertion call, RCX is RSI and RDX is RDI. This is not the adjacent function that calls the CClientItemList accessor.
+- 0x140C2D716 belongs to 0x140C2D5B3..0x140C2D732. At the insertion call, RCX is R14 and RDX is RBX.
+- 0x140C2D7A9 belongs to 0x140C2D740..0x140C2D7F5. This function calls 0x140031CD0, then passes the returned object to 0x140CE5680 for a lookup (key fields include 0x17D4 and 0x47); it contains no call to 0x14002D220.
+- 0x140C2F5FC belongs to 0x140C2F5B0..0x140C2F617. It explicitly sets R9 = this+0x40, loads the tree header from [R9], and calls 0x14002D220 with RCX=R9, RDX=the insertion position, R8=the key. This is an insertion into the caller object's +0x40 tree, not demonstrated to be CClientItemList+0x20.
+
+A full pdata-bounded audit of all direct calls to 0x14002D220 found 160 callsites in 157 functions. None of those functions contains a direct call to 0x140031CD0, and none contains a direct RIP-relative reference to 0x14298A300. Therefore the prior apparent two-function proximity intersection is withdrawn. This does not rule out an indirect writer that receives a tree header from a caller or a different accessor path; it only rules out the direct same-function patterns audited here.
+
+No Type-3 Registry writer has been proven. Continue by tracing callers/arguments into insertion wrappers and constructor/loader ownership; do not infer that any candidate tree is CClientItemList+0x20 from nearby readers. No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Client test. Static binary analysis only.
