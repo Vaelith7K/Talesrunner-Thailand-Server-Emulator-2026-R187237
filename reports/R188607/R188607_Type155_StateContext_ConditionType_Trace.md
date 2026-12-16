@@ -185,3 +185,15 @@ A line-by-line recheck of `0x1415DBF10` shows that the earlier section 10 wordin
 - Only that second descriptor is unwrapped and passed to `0x141288820` at `0x1415DC494`, using its WORD `+0` and DWORD `+0x1C`.
 
 Therefore, the initial three-WORD tuple is **not proven to be the lookup key for the descriptor consumed by the decrement helper**. The semantic identity of the fifth argument and the second tree remain unknown. This callsite still does not prove Type155/Emblem ownership or Server persistence. Section 10 should be read with this correction.
+
+
+## 12. Qualification: `0x141602530` is a pointer-table target; vtable ownership is not established
+
+A fresh inspection of `.rdata` around VA `0x141F52960` confirms a contiguous sequence of 8-byte code pointers, with `0x141602530` stored at VA `0x141F52A00` (table offset `+0xA0`). However:
+
+- The preceding QWORD at `0x141F52958` resolves to executable code address `0x1415EEE80`, not an MSVC Complete Object Locator pointer. Therefore this table cannot currently be labelled a conventional MSVC vftable on the available evidence.
+- No direct CALL instruction to `0x141602530` exists in the full-image scan, and no direct code reference to the candidate table start `0x141F52960` was found in the disassembly pass.
+- Neighboring entries point to several routines in the `0x1415EEE..0x1415EF..` region and then routines around `0x141602530`/`0x141602D40`/`0x141602EC0`. Their presence in one pointer array does not by itself prove a shared C++ class, object owner, or vtable slot contract.
+- `0x141602530` itself uses the condition type in `DX` and source-record pointer in `R8`, performs per-type reset/rebuild, and then calls notification/update routines. Its first argument is not materially consumed in the inspected body.
+
+Revised conclusion: `0x141602530` is a **confirmed function-pointer-table target** and a confirmed state-map reset/rebuild routine. Its dispatch mechanism, table owner, and relationship to a C++ virtual method remain **unknown**. Do not use the term “vtable method” as a proven fact until a constructor/RTTI/indirect-call chain identifies it.
