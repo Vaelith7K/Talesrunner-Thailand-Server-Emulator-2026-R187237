@@ -2965,3 +2965,10 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - The evaluator dispatches on unwrapped node DWORD +0x20. Kind 4 is a recursive child-pointer container over [node+0xD0,node+0xD8). It returns true when a child recursively succeeds and child byte +0x56 is zero; otherwise continues and returns false if no child passes. Avoid assigning AND/OR or semantic meaning to +0x56.
 - Non-kind-4 branches use node +0x138, discriminator 0x438, other trees and shared state helpers; full kind mapping remains open. Keep descriptor kind 3, evaluator kind 4, and external Type155 condition IDs distinct.
 - No production source, opcode mapping, SQL/schema/migration, runtime config or DB changed. Static binary analysis only; no Build/runtime/packet/Live Client test.
+## 2026-12-16 — Type155 State Map input record layout
+
+- Re-disassembled 0x141602530 and 0x141287BB0. Writer takes condition type in DX and source vector in R8, resets the type slot, then rebuilds it from source records.
+- Types 55–200 map directly to shared-context base + type*0x30; 201–222 use the separate +0xA78 area and normalized slots 55–76. Type155 is in the direct range.
+- Builder copies 0x24-byte records, indexes them by DWORD at +0x06, and stores each record's copied-vector index in ordered-tree node +0x28 (key at node +0x20). Duplicate-key handling also reads record +0x1A, semantic meaning unresolved.
+- Function pointer 0x141602530 is at entry 20/+0xA0 in array 0x141F52960. No direct CALL xref; array owner/dispatcher and R8 producer remain unknown.
+- Confirmed no proven dataflow edge from Emblem loader's 24-byte +0xD0 payload / +0xE0 index into this separate 36-byte State Map record vector. No production Server, opcode mapping, SQL/schema/migration, runtime config or DB changed. Static disassembly only; no Build/runtime/packet/Live Client test.
