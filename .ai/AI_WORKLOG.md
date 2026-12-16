@@ -3263,3 +3263,11 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - Safe future boundary: dedicated R188607 raw2170 interception before legacy dispatch, separate TR Auction nested parser/ACK serializers; never route raw2170 through Thank Offering and never steal raw2162.
 - Server data/persistence/business semantics and complete Auction ACK schemas remain incomplete. No production code, mapping, SQL/schema, config or DB changed; no Release build or Live Client test.
 - Rank 1 remains open; structure remains 3/6. Rank 2 not started.
+
+
+## 2026-12-17 — TR Auction RX/TX collision-safe transport proof
+
+- Confirmed ClientConnection resolves raw RX through Profile.Rx before the ordinary logical switch. R188607 raw2162→logical2170 is Thank Offering; raw2170 currently identity-falls to the same legacy switch. A future R188607-only raw2170 intercept must run before Rx.Resolve, preserving raw2162 unchanged.
+- Confirmed broad mapping derives TX inverse pairs from all non-identity table rows, so logical2170→raw2162. A TR Auction ACK sent through ordinary SendAsync would therefore be rewritten to Thank Offering raw2162.
+- Existing SendAsyncRaw calls EncryptPacket(payload,false), bypassing outer TX remap while retaining transport framing/encryption; this is the correct future seam for raw2170 Auction ACKs after schemas/semantics are proven.
+- Documented architecture/test contract in Lobby Event Foundation Audit. No production code, mapping, SQL/schema, config or DB changed; no Release/live test. Rank 1 open, structure 3/6.
