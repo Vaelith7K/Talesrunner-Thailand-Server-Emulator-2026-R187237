@@ -3099,3 +3099,17 @@ A further pass tested the suspected helper at 0x140036910 and the generic tree o
 Next search should follow actual node-link/root/extrema writes and prove that the destination tree pointer originates from CClientItemList+0x20. No Type-3 writer, State Map batch-vector producer, or dispatch owner is identified by this pass. No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Client test.
 
 Binary SHA-256: 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. Static disassembly and pdata-guided callsite analysis only.
+
+
+## 2026-12-17 — Generic tree helper family at 0x140031ED0–0x140032080 is clone/clear, not insertion
+
+The low-level helper family called by tree replacement at 0x1400E8BC0 was inspected instruction-by-instruction to avoid mistaking copy operations for insertion primitives.
+
+- 0x140031ED0 recursively clones a node/subtree. It allocates a 0x28-byte node, copies the source node's key/value payload fields (including +0x1C and +0x18), assigns parent/child links, and recursively clones left and right descendants. It returns the newly cloned subtree root; it does not search for a key or rebalance an insertion.
+- 0x140031F80 copies a whole tree wrapper: it invokes 0x140031ED0 on the source root, installs the cloned root, copies the element count, then walks the cloned structure to recompute the leftmost and rightmost sentinel links. It is a tree-copy operation.
+- 0x140032080 / 0x140031E10 form recursive destruction/clear paths. They walk child links and release 0x28-byte nodes; they do not insert.
+- These helpers explain the semantics of 0x1400E8BC0 more completely: destination cleanup + source tree deep-copy, not move-assignment by pointer stealing. Earlier shorthand calling it a tree move/transfer should be read as replacement/copy semantics; the root is cloned into the destination.
+- This helper family operates on a 0x28-byte node layout and has not been connected to the 0x30-byte sentinel/descriptor nodes of CClientItemList+0x20. It is therefore not evidence for the missing Type-3 registry insertion path.
+- Candidate functions calling CClientItemList accessor plus the generic allocator/tree-copy helpers remain bounded consumer/temporary-tree candidates unless destination pointer provenance proves a write to CClientItemList+0x20. The shared Type-3 writer and State Map batch-vector producer remain unresolved.
+
+No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Client test. Binary SHA-256: 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. Static disassembly only.
