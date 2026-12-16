@@ -342,3 +342,20 @@ The RequiredCondition path parser `0x140CCFF80` transfers its local ordered tree
 ### Revised conclusion
 
 We now have a direct Client-side link from a Type-3 caller to an ordered-map-backed predicate and a detailed description of the predicate's pair scan. However, the tree used by that predicate is at `TLS+0x08`, not the `TLS+0xD0` tree populated by the exact RequiredCondition path loader. Do not merge these paths or label the map's pair fields until the producer of `TLS+0x08` and its resource path are proven. Emblem ownership, Type-3 class identity, server authority and persistence remain unproven.
+
+
+## 22. Type-3 predicate context root initialized separately; nearby TLS map updater targets other members
+
+A follow-up pass examined the context getter/initializer and the other direct callers of the ordered-tree lookup. This narrows the context+0x08 producer search but does not identify the data source.
+
+- 0x1419708C0 obtains the context object through the TLS slot indexed at gs:[0x58] + 0x2C. On the initialization path it calls 0x1419705A0, then returns the context base at static address 0x142B665B0. Treat this as a TLS-mediated context accessor; the disassembly alone does not justify calling every embedded member independently thread-local.
+- 0x1419705A0 allocates and initializes multiple independent red-black-tree sentinel roots, storing their pointers into consecutive context fields. In particular, the root pointer at context+0x08 is initialized as one of these tree roots. This proves the field's container initialization, not who populates its entries or which resource owns them.
+- The Type-3 predicate lookup path (0x140CB5A50 / 0x141970950) reads that context+0x08 root. Other direct 0x141970950 callers include 0x140114A6C, 0x1401165AF, 0x14011AB3C, 0x1405C5261, 0x1411E6FDA, and 0x1412C0E8A; these are additional consumers/lookup sites, not yet a proven producer.
+- A candidate nearby state-update path at 0x14195B18F calls 0x141972BD0 with the context base and two local map/vector descriptors. Inspection of 0x141972BD0 shows it rebuilds/merges the context members at +0x28 and +0x38; it does not write the +0x08 root used by the Type-3 predicate. Its associated helpers 0x141970A30 and 0x141970AC0 likewise inspect/update the +0x08 and +0x28/+0x38 members respectively, so their structures must remain distinct.
+- The generic parser paths already identified still target +0x88, +0xB8, and +0xD0. No observed callsite in this pass transfers any of those local trees into context+0x08.
+
+### Revised conclusion
+
+The context+0x08 tree is a real, separately initialized ordered-map member used by the Type-3 predicate, not an alias of the RequiredCondition parser's +0xD0 tree or the nearby +0x28/+0x38 state maps. Its entry producer, resource path, row schema, and semantic owner remain unknown. Continue by classifying the other lookup callers and tracing the +0x08 member's insertion/write sites before making any RequiredCondition/Emblem connection. No Server implementation or SQL work is justified by this evidence alone.
+
+Binary evidence: /mnt/data/files/trgame_unpacked(1).exe, SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. No production source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/Live Client test.
