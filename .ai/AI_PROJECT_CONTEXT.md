@@ -2386,3 +2386,8 @@ The R188607 opcode table's broad name-intersection is not authoritative protocol
 ## Type155 follow-up boundary — 2026-12-17
 
 The indirect-call scan produced a false lead at Client VA `0x1407A1303`. Its surrounding diagnostic identifies a `CNetClientManager::Server_SHU_PROTOCOL` deserialization path; its R8 qword is read from a stream field, and the dispatch object's vptr is not tied to `0x141F52960`. Do not treat the matching `+0xA0` offset as proof that this calls `0x141602530`. The State Map batch-vector producer and dispatch owner remain unresolved. See the Type155 trace report's latest section for the exclusion evidence.
+
+
+## Type155 loader boundary — 2026-12-17
+
+The named `CClientItemList::_loadFarmItem` candidate at Client VA `0x140CC6670..0x140CC7748` was inspected and excluded as a proven writer of global Type-3 registry `CClientItemList+0x20` / `0x14298A300`. It parses farm-item fields into an input-object +0x138 record path and contains no observed call to `0x140031CD0` or direct reference to the global root. This is only a bounded exclusion; the actual +0x20 population path remains unresolved.
