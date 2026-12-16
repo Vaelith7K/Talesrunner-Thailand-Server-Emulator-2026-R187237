@@ -1553,3 +1553,10 @@ The R188607 Client receive dispatcher is now traced beyond callback names: CNetC
 - Correction: Season Pass callback slots 1653–1655 are in the same long primary RTTI-backed CTRNetEventHandler vftable at 0x141F51F08. The previous interpretation of the region around 0x141F55100 as a separate unconnected sequence is superseded.
 
 Treat these as Client parser evidence only. Keep field semantics unknown until supported by additional call-site/model evidence. No Server production changes, SQL changes, build, or runtime test have been made. Next: finish raw 1123 request context, then trace Schedule Reward, Event Points, and Team Lucky Bag through the same dispatch/parser path.
+
+
+## Event dispatcher coverage correction — 2026-12-16
+
+The main CNetClientManager::dispatchPacket table has a shared Unknown.protocol fallback at VA 0x1406E59D7 (format string "[%s]Unknown. protocol=%s"). In this dispatcher, typed ACK paths are confirmed for Season Pass 1330/1743 and Daily Event Mission 756/1625. Schedule Reward ACKs 1007/927, Event Point ACKs 1277/450/2036, and Team Lucky Bag ACKs 1237/748 currently resolve to the Unknown.protocol fallback. This is scoped to this dispatcher; alternate channels must be ruled out before declaring global client absence or implementing server responses.
+
+The raw1123 request serializer has one direct caller at 0x141513D6D inside routine 0x1415136E0. That routine sends raw945 eServer_MISSION_USER_MISSION_LIST_REQ immediately before raw1123 and loads script/tblEventItemExchangeInfo.txt plus script/tblEventItemExchangeRequiredItemInfo.txt. This strongly suggests an Event Item Exchange / mission-list context, not proven ownership by the EventChannel Renewal DailyMission page. Keep semantic value 6 unknown. Collection Helper ACK 312/2051 has separate typed dispatcher cases and remains isolated.
