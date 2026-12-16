@@ -2265,3 +2265,11 @@ The R188607 opcode table's broad name-intersection is not authoritative protocol
 - 0x141971600 iterates a separate context+0x28 tree and cross-reads matching keys from context+0x08 through 0x141970A30. Caller 0x140CB5F28..0x140CB5FBA updates +0x28/+0x38 first, then runs this cross-read; no +0x08 insertion is proven.
 - Terminology: 0x1419708C0 is TLS-mediated and returns a static context base; current evidence does not prove a distinct per-thread allocation. Use “TLS-accessed context map,” not definitively “per-thread map.”
 - Continue tracing actual +0x08 insertion sites and lookup-helper callers. No production/SQL changes or build/runtime/live-client verification.
+
+
+### Type155 CharacterSlot / EmblemRank correlation — 2026-12-16
+
+- Report section 24 records same-function flow in 0x1411E6EC0: TLS context+0x08 membership lookup via 0x1419708C0/0x141970950, then a separate tree lookup rooted at 0x14298A300; descriptor kind +0x20 == 3 unwraps +0xB0 and is passed to 0x1411E72F0 for item-info formatting.
+- The enclosing CharacterSlot item-info UI construction also references literal EmblemRank at 0x141EF5338. This is Emblem-adjacent UI evidence only; it does not prove that the +0x08 map stores Emblem ranks or that all Type-3 descriptors are Emblem conditions.
+- Another +0x08 lookup consumer is 0x1401149D0; teardown at 0x141C5D55E confirms the 0x50-byte sentinel root is cleared/freed. Neither establishes population.
+- The owner/loader of 0x14298A300, +0x08 insertion sites, exact pair semantics and Server persistence remain open. No production/SQL changes or Build/runtime/live-client verification.
