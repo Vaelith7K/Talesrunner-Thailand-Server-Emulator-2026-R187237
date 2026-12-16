@@ -2882,3 +2882,13 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - Corrected terminology: `0x1419708C0` is TLS-mediated and returns a static context base at `0x142B665B0`; the disassembly proves TLS-mediated access/initialization, not a distinct per-thread allocation. Treat prior “per-thread map” wording as “TLS-accessed context map” unless separate allocation is proven.
 - Added report section 23 and continuity notes only. No production source, opcode map, SQL/schema/migration, runtime configuration or DB changed. No Release build, runtime launch, packet capture or live Client test.
 - Next: trace actual insertion sites into the context+0x08 root and classify callers of `0x141970A30` / `0x141970950`; keep resource owner, schema, Emblem semantics, and Server persistence unresolved.
+
+
+## 2026-12-16 — Type155 predicate and Type-3 descriptor correlated in CharacterSlot item-info UI
+
+- Rechecked `0x1411E6EC0`: it calls TLS accessor `0x1419708C0`, passes an object member at +0x1C into `0x141970950` (lookup on context+0x08), then later searches a separate global ordered tree rooted at `0x14298A300` using candidate DWORDs. The matched value pointer is node +0x28; kind +0x20 == 3 unwraps child +0xB0, then the descriptor/fallback is passed to `0x1411E72F0` for formatted item-info text.
+- The same enclosing CharacterSlot item-info routine also constructs the GUI field `EmblemRank` using literal at `0x141EF5338` (references at `0x1411E7EC9` and `0x1411EA7E4`). This is Emblem-adjacent UI correlation, not proof that context+0x08 stores Emblem ranks or that all Type-3 descriptors are Emblem conditions.
+- Another context+0x08 lookup caller `0x1401149D0` resolves a record via `0x140CC5800` and a callback after a match. It is a consumer, not the map producer.
+- Static teardown at `0x141C5D55E` reads root pointer `0x142B665B8`, clears through `0x141973DC0`, and frees the 0x50-byte sentinel. This confirms teardown/layout only.
+- `0x14298A300` has many Client readers; its loader/owner and any relationship to the State Map writer remain unproven. Added report section 24 and continuity notes only. No production source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/packet/live-client test.
+- Next: find insertion/write sites for context+0x08, identify the owner/loader of `0x14298A300`, and trace the caller's item-info object source. Keep Emblem semantics and Server persistence blocked until the exact row-to-map and authority paths are proven.
