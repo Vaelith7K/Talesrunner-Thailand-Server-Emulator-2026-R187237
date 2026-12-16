@@ -2980,3 +2980,10 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - 0x141287860 returns the actual 0x24-byte record from the slot vector using the map node's +0x28 index; the record key is DWORD +0x06. This closes the descriptor -> condition type/key -> State Map record consumer chain.
 - Emblem helper 0x141047460 obtains a Type-3 descriptor from the same secondary object +0x20 tree and enters evaluator 0x140CB7B10. This establishes Emblem -> evaluator -> State Map consumer-side dataflow. If descriptor WORD[0] is 155, it routes to direct slot base +155*0x30; no specific Emblem row/action is proven to supply 155 yet.
 - Upstream source-vector producer for writer 0x141602530 is still unknown. No production Server source, opcode mapping, SQL/schema/migration, runtime config or DB changed. Static binary analysis only; no Build/runtime/packet/Live Client test.
+## 2026-12-16 — Individual State Map record processor
+
+- Identified pointer-array entry 22 (+0xB0 from 0x141F52960) as 0x141602EC0. It consumes one 0x24-byte record, resolves its DWORD +0x06 key in secondary object +0x20 tree via 0x140031CD0, unwraps kind-3 descriptor +0xB0, and reads descriptor string-like +0x28 with record DWORD +0x1A passed to 0x1418D90D0.
+- It reads condition type WORD[record], selects per-type slot using same 201–222 normalization, and calls 0x141287D80 to insert/copy the 0x24-byte record into State Map. Later branches inspect +0x1A, +0x22 and WORD +0x02; meanings remain unresolved.
+- Batch rebuild 0x141602530 is pointer-array entry 20 (+0xA0). Both paths share the 0x24-byte record layout, key +0x06 and shared State Map context. Exact dispatch owner and batch R8 source vector remain unknown.
+- 0x141602EC0 and Emblem helper 0x141047460 both access secondary object +0x20 via 0x140031CD0 and use the same kind-3/+0xB0 descriptor convention. This strengthens the shared Type-3 registry link, but does not prove a specific Emblem row/action supplies Type155.
+- No production source, opcode mapping, SQL/schema/migration, runtime config or DB changed. Static binary analysis only; no Build/runtime/packet/Live Client test.
