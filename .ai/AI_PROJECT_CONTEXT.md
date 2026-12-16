@@ -1975,3 +1975,10 @@ The exact R188607 Client contains EventChannelDailyMission.data (file offset 0x1
 - The Daily Mission constructor stores the ADDRESS this+0x08 in manager 0x14018DF50 field +0x10. Common base initializer 0x1419D1C50 explicitly initializes DWORD object+0x08 to zero; the derived constructor installs vptrs at +0, +0x10 and +0x18, not +0x08. ACK771 wrapper 0x1415DE500 later treats the stored address as an interface pointer (loads a qword at that address as vptr and calls slot +0x18).
 - Thus the shared manager/field relationship is confirmed, but the runtime qword/vptr at object+0x08 must be populated elsewhere and remains unidentified. Withdraw the previous Strongly Supported ACK771 -> Daily Mission callback assessment: direct recipient identity is **Unknown / not proven** until that field write and vptr are traced. Do not infer that manager+0x10 stores the +0x18 interface subobject; it stores the address of the +0x08 field.
 - This does not change the independently confirmed Daily Mission GetBtn -> request 1033 path: Int32 ObjectNum, Int32 ActionNum, UInt8 0xFF.
+
+
+## 2026-12-16 — Base initializer +0x08 field interpretation refined
+
+- Initializer 0x1419D1C50 does not leave object+0x08 at zero: after an initial zero store, it computes/loads a 32-bit registry value and writes it back at 0x1419D1CD0. It then calls 0x1419D2370 with the key address and object pointer; that helper indexes a registry array by the value masked to 15 bits and stores the object pointer in that array.
+- Therefore +0x08 is a 32-bit registry/index key in this initializer path, not a proven vptr. Daily Mission constructor 0x1401A43E0 stores address this+0x08 in manager 0x14018DF50 field +0x10, while ACK771 wrapper later appears to treat that address as an interface object/vptr. These observations are not reconciled; a distinct construction path, overlay/subobject, or later overwrite remains possible. ACK771 recipient identity stays Unknown / not proven.
+- This supersedes the earlier statement that +0x08 remains zero after base initialization.
