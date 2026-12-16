@@ -2210,3 +2210,12 @@ The R188607 opcode table's broad name-intersection is not authoritative protocol
 - The `0x14002AC30` caller's failure literal is `CTextFileToPackage - "%s"`; this is a generic text-to-package path and is not proven to be the required-condition loader.
 - Do not associate either record format with `EssenCollectiveRequiredCondition.txt` or Type155 until the table owner/parser and Type-3 descriptor link are proven. Continue tracing registry insertion and the required-condition table's successful load lifecycle.
 - Evidence: `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md` section 16.
+
+
+## Type155 generic resource-path insertion — 2026-12-16 update
+
+- Identified `0x1419C7800` as a generic resource-entry registration routine called by the large static resource-path initializer. It scans the parent's entry vector (`+0xD8..+0xE0`) for a duplicate path, otherwise allocates a `0x1C8` entry, initializes the entry's nested tree sentinel at `+0x1B8`, populates its path/metadata through `0x141A5F920`, appends the entry pointer to the parent vector, and inserts the path key into a separate parent red-black tree via `0x14002A880` (comparison/search helper `0x140036910`).
+- The path-keyed outer tree stores the new entry pointer at node `+0x40`. It is distinct from the per-entry nested tree at `+0x1B8`. Destructor counterpart: `0x1419C7DD0`.
+- The exact `EssenCollectiveRequiredCondition.txt` string is initialized at `0x141908003` within the same broad initializer, but the observed direct `0x1419C7800` calls do not establish that this exact local string is registered by that routine. Required-condition entry ownership and successful parser remain unproven.
+- Continue tracing the required-condition local descriptor into later setup/loader calls, then identify its successful parser and Type-3 descriptor construction. No production code or SQL changed; no Build/runtime/Live Client test.
+- Evidence: `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md` section 17.
