@@ -2111,3 +2111,11 @@ The R188607 opcode table's broad name-intersection is not authoritative protocol
 - A key intersection scan found 305 ItemEX `fdNum` values matching EmblemInfo `fdHiddenRank` keys (1,419 distinct EmblemInfo keys). This is metadata linkage only, not user ownership or a progress count.
 - Next decisive gate: trace ItemEX linked-object construction and +0xB0 condition pointer; trace collective-resource loader ownership; trace +0xE78/+0xE88 fallback map population. Do not implement Type155 as an owned-Emblem count until the account-state owner and durable Server/DB write path are proven.
 - Preserve the earlier finding that the current repository's Emblem SQL definitions are unavailable; do not invent schema/procedure behavior from names alone.
+
+
+## Type155 Server integration boundary — 2026-12-16
+
+- Current R188607 Emblem list/event requests are still placeholder routes: raw 48 → logical 110 reaches `UnknownHandle.Handle_FF6802` / fixed `UnknownPacket13`; raw 146 → logical 1615 reaches `Handle_FF6602` / zero `UnknownPacket12`. Neither handler queries per-user Emblem ownership. Emblem acquisition raw1366 → logical995 reaches `Mission.Handle_AcquireEmblem`, which calls `usp_emblem_AcquireEmblem(userNum, emblemNum, rankResult=true)`; the SQL body is not present.
+- Generic `Mission.Handle_UpdateMission` accepts kind, mission number, condition/value pairs and validates condition membership. For kind 15, `MissionHolder.UpdateByCondition` persists supplied achieved points except for the existing Type154 authoritative Individual Game Record recomputation. No Type155-specific recomputation exists in the inspected source. This is conditional: mission 23769 / condition 62333 has not yet been proven to be loaded as kind 15 into the user's active mission collection.
+- Do not treat the legacy Emblem acquisition procedure or fixed Emblem list ACK as proof of Type155 ownership/progress. Obtain the active R188607 SQL definitions/schema and prove mission-kind registration plus Client account-state ownership before designing a Type155 server-side progress source.
+- Detailed evidence: `reports/R188607/R188607_Type155_Server_Emblem_Progress_Boundary.md`.
