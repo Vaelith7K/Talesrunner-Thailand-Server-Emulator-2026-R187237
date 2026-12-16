@@ -3215,3 +3215,11 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - Revalidated Daily Mission raw1033's 9-byte Client body vs the legacy Anniversary Int32+UInt8 parser and raw399 response mismatch. Revalidated Season Pass raw1199 UserInfo structural pairing and the separate raw1000 reward-claim gap.
 - No production code, opcode approval/mapping, SQL/schema, runtime configuration, or DB changed. No Release build, runtime, packet capture, or live Client test was performed. Rank 1 remains active; Rank 2 has not started.
 - Audit update commit: `a587885b230233238368c3ce7e347b36550217e3`.
+
+
+## 2026-12-17 — Event mission protocol family separation
+
+- Revalidated ordinary Collection Mission raw1647 -> logical1083 -> `Mission.Handle_CollectionMissionInfo`: one Int32 type input; sends `CollectionMissionInfo_ACK` for both known and unknown type values. This is not Collection Helper raw615 -> logical1747, whose current PackedAckMap path returns an empty count-zero map.
+- Revalidated ordinary OneDay Mission raw1186 -> logical1848 -> `Handle_GetUserDailyMissionInfo` (count + Int32 list -> `GetUserDailyMission_ACK`) and finish-count raw1431 -> logical1484 -> `Handle_GetDailyMissionFinishedInfo`. These are distinct from EventChannel Renewal GetBtn raw1033 and Daily Event Mission status raw1123.
+- Updated the Lobby Event audit with the separation and implementation guard. No production code, opcode table, SQL/schema, runtime configuration, DB, build, or live Client test changed/performed.
+- Audit update commit: `abe32fad04b2ed52a3fca1e7200ca13959b9d243`.
