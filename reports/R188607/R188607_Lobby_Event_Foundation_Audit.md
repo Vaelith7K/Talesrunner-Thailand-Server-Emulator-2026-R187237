@@ -1468,3 +1468,26 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 1. Trace the observer-list registrations used by wrapper 0x1415DE500 and prove or disprove whether an IEventChannelRenewalDailyMission subobject is registered as a subscriber.
 2. Trace the outbound ANNIVERSARY_RECEIVE_REWARD_REQ=1033 sender and its caller/UI context, then compare the request fields with ACK771 parser behavior.
 3. Keep Type-11 CMissionMsgDispatcher metadata and ACK771's structurally similar 20-byte records separate unless a direct caller/data path is demonstrated.
+
+
+## 2026-12-16 — ACK771 fan-out wrapper and Daily Mission callback separation
+
+- Re-inspected the full ACK771 wrapper VA 0x1415DE500. It walks the input vector using 20-byte records and fans each record/status pair into multiple independently stored observer/interface slots:
+  - global interface pointer slot VA 0x142AE03C8, virtual slot +0x38;
+  - global interface pointer slot VA 0x142AE03D0, virtual slot +0x10;
+  - TLS-backed/singleton accessor VA 0x1403113F0, returned object's virtual slot +0x28;
+  - after the record loop, another global manager obtained via VA 0x14018DF50, with a nested object at +0x08 and virtual slot +0x40, plus another nested object at +0x10 and virtual slot +0x18;
+  - the wrapper also calls the +0x30 virtual slot on a global interface at VA 0x142AE03E0.
+- The wrapper's final path performs a keyed lookup through manager VA 0x14018DF50 and helper VA 0x1405D21D0 using the ACK status and a thread-local value, then consults another global object from VA 0x14003B050. This is a generic observer/registry routing path; the exact runtime subscriber objects and their class identities are not statically established by this trace.
+- The three global interface slots at 0x142AE03C8/0x142AE03D0/0x142AE03E0 are initialized/cleared by common manager setup and contain dynamically assigned pointers. Their initializers do not statically install the Daily Mission interface address point. No static relocation/reference to the Daily Mission callback method was found outside its own interface vtable entry at VA 0x141CDC8F8.
+- Re-inspected Daily Mission callback VA 0x1401A5E60: it receives a status DWORD and vector range, computes the record count using 20-byte stride, calls generic helper 0x1419D0120 with strings at 0x141CDC6F8 and 0x141CDC7C0, and on status==0 executes additional state/UI update calls using its parent object fields +0x148, +0x14C and +0x17C. This confirms the callback is a real Daily Mission component method, but does not prove it is registered in the ACK771 wrapper's observer registry.
+- The Daily Mission constructor VA 0x1401A43E0 installs the three interface vtable address points 0x141CDC9A0, 0x141CDC938 and 0x141CDC8E0 at object offsets +0, +0x10 and +0x18. Its only direct code xref remains the adjustment thunk at 0x1401A7D90 (which subtracts 0x10 from RCX then tail-jumps to the constructor); the upstream factory/registration that invokes this thunk is still unresolved.
+- Evidence classification: ACK771 wrapper's 20-byte record fan-out into multiple observer interfaces **Confirmed**; Daily Mission callback implementation and 20-byte stride **Confirmed**; existence of a generic keyed observer/registry path **Confirmed**; identity of any ACK771 observer as IEventChannelRenewalDailyMission **Unknown**; direct ACK771 -> Daily Mission callback chain **Not yet proven**.
+- Important caution: matching 20-byte stride and status argument are not sufficient to merge two interfaces. Do not implement a direct ACK771-to-DailyMission call or server behavior on this basis.
+- No Production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Identify concrete classes and registration sites that populate global observer slots 0x142AE03C8/0x142AE03D0/0x142AE03E0 and the keyed registry owned by 0x14018DF50; compare their vtables against the Daily Mission interface only after class identity is established.
+2. Trace the Daily Mission constructor thunk 0x1401A7D90 into its runtime factory/registration path.
+3. Trace outbound ANNIVERSARY_RECEIVE_REWARD_REQ=1033 sender/caller independently; do not infer it is the request corresponding to this Renewal UI callback solely from the shared Anniversary label.
