@@ -560,3 +560,17 @@ The loader and consumers now establish the following structural schema: token 3 
 This still does not prove the text-column names, the exact business meaning of the IDs or flags, a connection to global Type-3 registry 0x14298A300, TLS context +0x08, or Type155's 0x24-byte State Map records / writer 0x141602530. No Server or SQL changes are justified yet.
 
 Binary evidence: /mnt/data/files/trgame_unpacked(1).exe, SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. Static disassembly only; no Build/runtime/packet/Live Client test.
+## 33. Type-3 is a descriptor wrapper; the recursive evaluator dispatches on the unwrapped node's own kind
+
+To avoid conflating descriptor kind 3 with a condition-node type, the entry of recursive evaluator 0x140CB7B10 was re-disassembled after tracing the Emblem call chain.
+
+- The Emblem helper 0x141047460 checks the secondary-tree value's DWORD at +0x20. When it equals 3, it replaces the value pointer with its child pointer at +0xB0 and tail-jumps to 0x140CB7B10. Thus the value 3 identifies a wrapper/descriptor representation at this boundary; it is not, by itself, proof that the evaluator is processing a condition node whose type code is 3.
+- At evaluator entry, the actual node kind is read from [node+0x20]. One explicit branch is kind 4: it treats [node+0xD0, node+0xD8) as an array of child pointers and recursively evaluates each non-null child.
+- In the kind-4 branch, a recursively successful child is additionally checked at child +0x56. A zero byte there causes the parent evaluator to return true immediately; otherwise iteration continues. If no child satisfies that combined test, the branch returns false. This is the exact observed short-circuit behavior; do not rename it AND/OR or assign the byte a negation meaning without more evidence.
+- For non-kind-4 nodes, the function follows other paths involving node +0x138, a 0x438 discriminator, secondary ordered-tree lookups, and shared state helpers. The complete semantic mapping of those node kinds remains unresolved; this pass does not assign names to them.
+
+### Updated interpretation
+
+The proven Emblem route resolves a kind-3 descriptor wrapper, unwraps +0xB0, then enters a recursive evaluator that dispatches on the unwrapped node's +0x20 value. Kind 4 is a recursive child-container form with a per-child +0x56 gate. This distinction is important for future Type155 work: descriptor kind 3, evaluator node kind 4, and Type155's external condition-type identifiers must remain separate namespaces unless a concrete mapping is found.
+
+Binary evidence: /mnt/data/files/trgame_unpacked(1).exe, SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. Static disassembly only; no Build/runtime/packet/Live Client test.
