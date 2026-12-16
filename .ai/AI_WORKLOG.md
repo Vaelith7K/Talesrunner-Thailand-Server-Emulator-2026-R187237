@@ -3205,3 +3205,13 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - Important unresolved point: raw-691 dispatch reaches a callback-forwarding block, but this pass did not prove the exact byte-parser-to-callback data-flow or whether a count/header precedes the record. Do not claim the complete wire contract or change the serializer until that link is closed.
 - Updated `reports/R188607/R188607_Lobby_Event_Foundation_Audit.md` with the evidence and boundary. No Production Server code, opcode map, SQL/schema/migration, runtime configuration, or DB changed. No build or live Client test was performed.
 - Active foundation remains **Rank 1 — Lobby Core + Lobby Event**. Rank 2 has not started.
+
+
+## 2026-12-17 — Lobby Event current-branch dispatch revalidation
+
+- Re-fetched current EventChannel-related source on `work/r187237-room-inner-opcode-compat`; source blob identities and findings are recorded in `reports/R188607/R188607_Lobby_Event_Foundation_Audit.md`.
+- Confirmed the effective raw615 Collection Helper list path: RX candidate raw615 -> logical1747; `ClientConnection` default dispatch calls `PackedAckMap` before `LobbyUnhandledHandle`; the first-stage map sends logical1976 with one zero DWORD. The Client raw312 parser interprets this as count=0, so the Server currently returns an empty Helper progress map. The later ignored case is shadowed.
+- Confirmed the raw1651 Reward Step request has no R188607 RX mapping and falls through identity to logical1651, which is the unrelated legacy `eServer_DOLIMPAN_RECEIVE_REWARD__ACK` enum. There is no Reward Step dispatch case. Keep it separate from both Dolimpan REQ and generic MissionGiveReward.
+- Revalidated Daily Mission raw1033's 9-byte Client body vs the legacy Anniversary Int32+UInt8 parser and raw399 response mismatch. Revalidated Season Pass raw1199 UserInfo structural pairing and the separate raw1000 reward-claim gap.
+- No production code, opcode approval/mapping, SQL/schema, runtime configuration, or DB changed. No Release build, runtime, packet capture, or live Client test was performed. Rank 1 remains active; Rank 2 has not started.
+- Audit update commit: `a587885b230233238368c3ce7e347b36550217e3`.
