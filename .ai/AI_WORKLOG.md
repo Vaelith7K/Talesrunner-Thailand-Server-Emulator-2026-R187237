@@ -2012,3 +2012,19 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 - A full disassembly search did not find a direct immediate comparison against raw 756 in the inspected code; occurrences of `0x659` (1625) found in generic container/hash-table bounds/error paths are not packet-dispatch proof and must not be misclassified as its ACK parser.
 - **Receive-side status ACK 756 and failed ACK 1625 parsers remain unresolved.** Do not infer wire layouts from the callback names, string table, or request body.
 - No production Server source, opcode map, SQL/schema/migration, runtime configuration, or DB changed. No Release build, runtime test, or Live Client test was performed.
+
+
+## 2026-12-16 — OneDayMission delete-notify callback anchored to primary handler vftable
+
+- Rechecked the RTTI-backed primary `CTRNetEventHandler` vftable at VA `0x141F51F08` against the exact R188607 executable. The vftable's function-pointer array begins at raw file offset `0x1F51308`.
+- The entry at zero-based slot `254` (raw file offset `0x1F51AF8`) points to wrapper VA `0x1415EC6F0`. Its disassembly loads the method-name string `CTRNetEventHandler::onRecvOneDayMissionUserMissionDeleteNotify` at VA `0x141F429C8`, then passes the callback arguments through the common diagnostic helper before forwarding to downstream application logic.
+- This structurally anchors the **delete-notify callback** to the active primary `CTRNetEventHandler` interface. It does not identify the parser for Daily Event Mission status ACK 756 or failed ACK 1625. Do not treat slot 254 as either status ACK handler.
+- Nearby primary-vftable entries include the Collection Helper adapter at slot 262 (wrapper `0x1415ECB20`) and its failure adapter at slot 263 (wrapper `0x1415ECB40`), consistent with keeping Collection Helper's callback path separate. These adapters are also post-parse callback paths, not raw ACK readers.
+- No direct parser/dispatcher registration for raw 756, 1625, 1330, or 1743 was established in this pass. The actual receive-side opcode-to-parser path remains unresolved.
+- No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No Release build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Trace the primary handler's receive/dispatch mechanism beyond the vftable callbacks and identify where the raw opcode selects a parser.
+2. Keep Daily Event Mission status ACK 756/1625 distinct from the confirmed delete-notify callback at slot 254.
+3. Trace Season Pass ACK 1330/1743 through the same receive/dispatch mechanism; do not infer wire layout from the post-parse Season Pass callbacks.
