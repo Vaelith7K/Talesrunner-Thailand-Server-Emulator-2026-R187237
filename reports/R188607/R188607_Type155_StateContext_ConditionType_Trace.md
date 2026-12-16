@@ -216,3 +216,18 @@ A focused string-xref pass on the SHA-verified Client binary found only these di
 **Not confirmed:** the loader/parser, parsed row layout, allocation/constructor for the Type-3 descriptor, source-record vector provider, association with Type155/Emblem, or Server persistence. Do not treat resource registration or an error string as proof of successful load semantics.
 
 Next investigation should move from string-only xrefs to the resource-table object lifecycle: identify the owner/constructor of the registered path entry, the generic resource-load dispatcher that consumes it, and the type-specific parse callback. Keep the Type155/Emblem ownership claim open until that chain reaches the condition descriptor and state-map provider.
+
+
+## 14. Generic resource registry lookup path identified; type-specific parser still unresolved
+
+Further disassembly narrowed the generic path after resource-path registration:
+
+- `0x1419C7E60` is a generic path/registry validation routine. It receives a resource-manager-like object in `RCX`, a path string in `RDX`, and a flag in `R8B`; it calls `0x140608F30` to obtain a registry/context object and then `0x14060B450` to look up the path in a tree rooted at the context object's `+0x1B8` member.
+- `0x14060B450` compares the requested path against keys in that tree and, on a hit, returns the associated node's `+0x40` field through the output pointer. The routine copies/returns a fixed-size record on a separate path, but the inspected path lookup does not parse the target text file or construct the Type-3 descriptor.
+- After that lookup, `0x1419C7E60` performs path-shape/extension checks and a final host callback through an indirect call slot at `0x141C66318`. This is consistent with registry/availability validation, not enough to identify a type-specific parser.
+- The diagnostic helper at `0x141C15820` (the PropertyCollectiveRequiredConditionLoadFailed path) selects a stored path from object field `+0x1D8` or a default path, emits the diagnostic, then resets/cleans the field. This confirms an error-reporting/cleanup helper only; it is not a successful parse routine.
+- The giant initializer containing the resource string constructs many local path strings and associated local structures. The exact required-condition path's appearance in that initializer still does not identify its parser or descriptor factory.
+
+### Revised conclusion
+
+The investigation has progressed from a string xref to a generic resource-registry lookup/validation path, but **the type-specific load callback and successful parser are still unknown**. The returned registry node field at `+0x40`, indirect callback slot `0x141C66318`, and the object lifecycle around the required-condition table are now concrete follow-up targets. Do not equate generic path lookup with successful resource parsing, and do not claim a Type155/Emblem association or Server persistence from these Client-only routines.
