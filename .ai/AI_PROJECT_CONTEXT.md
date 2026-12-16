@@ -2519,3 +2519,12 @@ The previous proximity-based candidate window around 0x140C2D300 was resolved ag
 A full pdata-bounded audit of all direct calls to 0x14002D220 found 160 callsites in 157 functions. None of those functions contains a direct call to 0x140031CD0, and none contains a direct RIP-relative reference to 0x14298A300. Therefore the prior apparent two-function proximity intersection is withdrawn. This does not rule out an indirect writer that receives a tree header from a caller or a different accessor path; it only rules out the direct same-function patterns audited here.
 
 No Type-3 Registry writer has been proven. Continue by tracing callers/arguments into insertion wrappers and constructor/loader ownership; do not infer that any candidate tree is CClientItemList+0x20 from nearby readers. No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Client test. Static binary analysis only.
+
+
+## Additional insertion candidate: separate 0xB0 multi-tree object (2026-12-17)
+
+A targeted scan of the 160 insertion callsites found one function whose insertion RCX is explicitly `this+0x20`: 0x14187AD70 (pdata-bounded body 0x14187AD70..0x14187B126). At 0x14187B0F0 it sets RDX to the located node and RCX to R14+0x20, then calls 0x14002D220. The function also operates on trees at this+0x10 and this+0x30, reads flags at +0x40/+0x41, and queries other per-object trees.
+
+Its helper 0x14187AC80 lazily allocates 0xB0 bytes and initializes the object through 0x14188A710. That initializer creates multiple independent tree sentinels at offsets including +0x00, +0x10, +0x38, +0x48, +0x58, +0x68, +0x78, +0x88, and +0x98; this is structurally a separate multi-tree object allocated on demand, not evidence of the global CClientItemList singleton at 0x14298A2E0 / member root 0x14298A300. No RTTI/class identity tying this object to CClientItemList was found in this pass. Treat 0x14187AD70 as a confirmed writer for its own +0x20 tree only, not as the Type-3 Registry writer.
+
+This narrows one apparent +0x20 insertion candidate but leaves the Type-3 Registry population path unresolved. Continue tracing candidate insertion methods' receiver ownership and callers; do not equate a generic object's +0x20 tree with CClientItemList+0x20 based on offset alone.
