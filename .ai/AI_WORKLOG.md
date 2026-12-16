@@ -2825,3 +2825,12 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - Important boundary: although `0x141908003` initializes the exact `EssenCollectiveRequiredCondition.txt` string in the same large initializer, this pass did not prove that this local string is passed to `0x1419C7800`. The visible direct calls in that initializer use other nearby path literals. Do not yet claim a required-condition registry-entry owner or parser.
 - Report section 17 records the routine and confidence boundary. No production source, opcode, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/Live Client test.
 - Next: follow the required-condition local descriptor into the later initializer/setup calls, establish whether it is submitted to `0x1419C7800`, and trace its successful load dispatch to a parser and Type-3 descriptor construction.
+
+
+## 2026-12-16 — RequiredCondition path reaches concrete CSV/resource loader
+
+- Corrected the stack-argument mapping in the broad resource initializer and followed the exact local string created at 0x141908003 (EssenCollectiveRequiredCondition.txt, length 0x3A) at [rsp+0x408].
+- The initializer stores that object's address at [rsp+0xB0]; 0x140CE5200 later loads it from [rbp+0xC0] and passes it to 0x140CCFF80. This proves the exact RequiredCondition path is explicitly supplied to that loader, not merely initialized nearby.
+- 0x140CCFF80 consumes the path string and runs a line/column parser. Its setup references regex (.+?),(.+?),(.+?) and diagnostic/header [columnNum Max Over]; it returns a Boolean consumed by the multi-resource dispatcher. The function also contains fallback path CTRCollectionHelperMissionInfo.txt, so the loader's precise semantic owner/schema must not be inferred from the fallback string alone.
+- Corrected a false lead: 0x140CCE960 receives a different stack descriptor and is not the RequiredCondition loader.
+- Report section 18 records the call chain and confidence boundary. Exact parsed column semantics, output owner, successful table commit, Type-3 descriptor link and State Map source records remain open. No production source, opcode, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/Live Client test.
