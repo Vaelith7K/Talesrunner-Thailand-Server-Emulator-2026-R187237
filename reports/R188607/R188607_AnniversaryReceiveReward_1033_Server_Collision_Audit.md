@@ -83,3 +83,23 @@ Next:
 4. Keep the old Anniversary handler/procedures unchanged as read-only legacy reference until a verified R188607-specific replacement is justified.
 
 No production handler, mapping, SQL/schema/migration, runtime configuration or DB was changed. No build or live-client verification was performed.
+
+
+## 7. ACK771 dynamic observer slot — competing interface registrations found
+
+A deeper pass over the exact Client disassembly narrowed the unresolved ACK771 recipient to a shared runtime interface slot, but did not identify which interface is active at ACK time.
+
+- ACK771 wrapper 0x1415DE500 calls manager accessor 0x14018DF50, loads the pointer stored at manager+0x10, then invokes that object's virtual slot +0x18.
+- The EventChannel Renewal Daily Mission constructor path at 0x1401A43E0 installs its three vtable address points, then callsite 0x1401A4631 stores this+0x08 into manager+0x10. Its cleanup path at 0x1401A49A7 clears manager+0x10.
+- A separate CProcessBottomInterface-backed path also writes the same manager+0x10 slot: around 0x14018F038 it stores rdi+0x20 after calling the same accessor. The corresponding RTTI-backed CProcessBottomInterface vtable address point is VA 0x141CDBF10 (file offset 0x1CDB310), whose +0x18 slot points to 0x14018F4F0.
+- The Daily Mission interface address point 0x141CDC8E0 has its +0x18 slot at 0x1401A5E60, the callback whose body consumes 20-byte records and calls the resource callback IEventChannelRenewalDailyMission::onRecvAnniversaryReceiveRewards.
+- Thus the wrapper's +0x18 virtual call is structurally compatible with more than one runtime interface target. The shared manager slot is dynamically written/cleared; static code proves the Daily Mission registration path exists, but not that it remains the active value when ACK771 arrives. The competing CProcessBottomInterface registration demonstrates why a global/static pointer guess is unsafe.
+
+Updated evidence boundary:
+- **Confirmed:** wrapper uses manager+0x10 and virtual slot +0x18.
+- **Confirmed:** Daily Mission registration and cleanup writes to manager+0x10; its interface slot +0x18 is 0x1401A5E60.
+- **Confirmed:** a separate CProcessBottomInterface-backed path writes the same manager+0x10 slot; its vtable slot +0x18 is 0x14018F4F0.
+- **Unknown:** runtime ordering/lifetime at the moment ACK771 is received, and therefore the actual target selected by the wrapper.
+- **Not proven:** ACK771 always reaches Daily Mission callback 0x1401A5E60.
+
+This narrows the problem to runtime registration/lifetime or a concrete call-path condition, not merely an absent static xref. A live trace or stronger construction/ownership chain is still required. Do not patch the handler based on the candidate pointer alone.
