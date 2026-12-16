@@ -1869,3 +1869,10 @@ The exact R188607 Client contains EventChannelDailyMission.data (file offset 0x1
 - Revalidated the exact R188607 executable SHA-256 and regenerated the full .text disassembly.
 - Corrected CMissionMsgDispatcher type-11 record field interpretation: stride 20 bytes; per-record tag at +0x00; tag 100 uses +0x08 as repeat count and +0x04 as paired value; tag 700 uses +0x08 as paired value; tags 200/500 use +0x08 as paired value; tag 400 uses +0x04 as paired value. The inspected parser does not visibly consume +0x0C or +0x10. Do not use the earlier generic +0x0C value claim.
 - The external producer/caller for the type-11 virtual method remains unidentified. No direct EventChannel Daily Mission ↔ ACK756/1625 chain has been proven. No production server or SQL changes, build, or runtime test.
+
+
+## Type-11 caller candidate — 2026-12-16
+
+- Found indirect call site VA 0x141B98C4F in generic typed-value conversion helper 0x141B982A0. It calls virtual slot +0x60 on an object loaded through RBX, with two local 16-byte records in RDX/R8. Adjacent +0x68/+0x70 dispatch branches suggest a generic typed-record conversion layer.
+- The argument shape is compatible with CMissionMsgDispatcher slot +0x60, but the dynamic vtable at this call site is not yet proven to be 0x141F65028. Treat as Strongly Supported candidate only; source vector producer, upstream context, and EventChannel relation remain Unknown.
+- No production server/SQL changes, build, or runtime test.
