@@ -2243,3 +2243,10 @@ The R188607 opcode table's broad name-intersection is not authoritative protocol
 - PE import-table parsing resolved IAT VA `0x141C67320` to CRT `atoi` from `api-ms-win-crt-convert-l1-1-0.dll` (hint 80). The row-tree insertion callsite `0x140CD13B1` uses its EAX result as the DWORD key stored at node `+0x1C`.
 - The exact source-column meaning and other capture mappings remain unknown; do not equate this integer key with an Emblem ID or condition type without a consumer-side proof. See Type155 trace report section 20.
 - No production source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No build/runtime/live-client verification.
+
+
+## Type155 caller predicate update — 2026-12-16
+
+- Type-3 caller `0x1411EFD0B` invokes `0x140CB5A50` using object field `+0x1C` and a candidate DWORD; `0x140CB5B50` iterates candidate DWORDs and reuses that predicate. The predicate performs a TLS ordered-tree lookup and scans 8-byte pairs, returning the sign bit of the second DWORD when the first DWORD matches.
+- Keep the tree sources separate: predicate lookup uses TLS context `+0x08`; exact RequiredCondition loader `0x140CCFF80` adopts to TLS `+0xD0`; another parser writes `+0xB8`, and another writes near `+0x88`. The producer of TLS+`0x08` remains unknown, so no direct RequiredCondition-to-Type3 predicate claim is allowed yet.
+- See report section 21. No production or SQL changes; no build/runtime/live-client verification.
