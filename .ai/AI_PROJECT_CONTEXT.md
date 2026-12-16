@@ -1735,3 +1735,28 @@ The exact R188607 Client contains EventChannelDailyMission.data (file offset 0x1
 1. Identify the global registry accessed by 0x1401ED7B0 and its node type/registration sites, then decode the selector key and entry fields from actual data.
 2. Trace the upstream virtual lifecycle path into the Daily Mission parent setup, without conflating resource construction with network callback registration.
 3. Keep ACK756/1625 separate until a direct network dispatcher-to-component callback chain is proven.
+
+
+## 2026-12-16 — Daily Mission selector registry owner identified as CMissionMsgDispatcher
+
+- Continued the R188607 Client reverse-engineering from the previously characterized helper VA `0x1401ED7B0`, following its global accessor and backing object rather than stopping at the generic tree traversal.
+- The helper obtains its global object from accessor VA `0x141722140`. That accessor lazily initializes a singleton rooted at VA `0x142B648D0`; the singleton's vftable address point is VA `0x141F65028`.
+- Parsed the Complete Object Locator immediately preceding that vftable (`0x141F65020`). Its TypeDescriptor resolves to the exact decorated RTTI name `.?AVCMissionMsgDispatcher@@`. Therefore the global object used by `0x1401ED7B0` is a `CMissionMsgDispatcher` instance, not an anonymous Daily Mission-only registry.
+- The singleton constructor path includes VA `0x141721E00`, which installs the `CMissionMsgDispatcher` vftable and accesses the same singleton. A separate initializer at VA `0x141C56FD0` passes the singleton address to that constructor path. This supports the singleton ownership chain; it does not by itself establish which application feature registered every entry.
+- Revisited the helper's actual lookup sequence:
+  - It uses the caller's 32-bit selector as a filter against a field at offset `+0x1C` in a record returned through the dispatcher's nested ordered-map structure.
+  - Before that comparison, it resolves a record using a key stored at offset `+0x20` in an outer tree node, then reads additional record state (including `+0x30`) to decide whether to add a selector to the output vector.
+  - The Daily Mission parent at VA `0x1401A4E80` supplies its own field `+0x190` as this selector and uses the returned integers to configure child controls. Thus the parent queries a shared mission-message-dispatch registry; it does not read a fixed list of mission IDs from its own resource.
+- Evidence classification:
+  - `0x141722140` singleton -> `CMissionMsgDispatcher` RTTI/vftable: **Confirmed**.
+  - `0x1401ED7B0` querying the dispatcher's nested ordered-map records and filtering on record `+0x1C`: **Confirmed**.
+  - Daily Mission parent `+0x190` being the query selector used to derive child-control configuration: **Confirmed**.
+  - Business meaning of the selector, outer map key, record fields, and whether the returned values are mission type IDs, message IDs, or UI registration keys: **Unknown**. Do not assign semantic names yet.
+  - This still does not connect ACK756/1625 to the EventChannel Daily Mission script callback.
+- No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or database changed. No build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Trace the registration/insertion paths that populate the `CMissionMsgDispatcher` nested maps, including the meaning of record fields `+0x1C`, `+0x20`, and `+0x30`.
+2. Trace where the Daily Mission parent field `+0x190` is initialized and identify the source of its selector key.
+3. Use the resulting concrete registry evidence to decide whether this native UI component consumes mission message registrations or a more generic UI category; do not equate it with the Daily Event Mission network ACK family without a direct call chain.
