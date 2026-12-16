@@ -600,3 +600,31 @@ The Emblem mission loader 0x141045E60 constructs a separate manager-owned +0xD0 
 We now know the State Map's input record stride, key offset, index-node value, per-type slot arithmetic, and the separation from the Emblem mission loader's 24-byte payload. The missing edge is upstream: identify the owner/dispatcher that selects pointer-array entry 20 and supplies the R8 record vector for Type155, then compare the resulting records with the Emblem/Type-3 descriptor source. Until that is established, no Server or SQL implementation should be inferred.
 
 Binary evidence: /mnt/data/files/trgame_unpacked(1).exe, SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. Static disassembly only; no Build/runtime/packet/Live Client test.
+## 35. Recursive condition evaluation reads and mutates the same per-type State Map built by 0x141602530
+
+The remaining evaluator-to-State-Map edge is now confirmed by following the helper calls rather than relying only on their shared TLS/context access.
+
+### Descriptor fields become State Map type and key
+
+- In the qualifying non-kind-4 leaf path of 0x140CB7B10 (node +0x138 is null, node +0x4C is not positive, and WORD[node+0x02] is not 0xC8), the evaluator calls 0x1412889F0 with the shared state context and DWORD[node+0x1C].
+- 0x1412889F0 obtains the secondary object through 0x140031CD0, searches its +0x20 ordered tree using that DWORD, and reads the matched value. If its kind at +0x20 is 3, it unwraps child +0xB0. It then forwards WORD[descriptor+0x00] and DWORD[descriptor+0x1C] to 0x141288820.
+- 0x141288820 treats WORD[descriptor+0x00] as the condition-type selector and DWORD[descriptor+0x1C] as the record key. It resolves the corresponding Type-3 descriptor from the same secondary-object +0x20 tree, selects the per-type State Map slot, and calls 0x141287860 to find the record by key.
+- 0x141287860 resolves the ordered-tree node's +0x28 value as an index into the slot's 0x24-byte record vector and returns the matching record pointer. This ties the builder's map key at record +0x06 to the evaluator's descriptor-derived key.
+
+### State Map record mutation and read paths
+
+- 0x141288820 updates the matched 0x24-byte record. Depending on descriptor bytes +0x55, +0x56, and +0x8A, it may clear record byte +0x22, decrement DWORD[record+0x1A] with a floor at zero, or take the fallback update path through 0x1412879D0. These are observed field operations; the business meanings of the flags/counter remain unnamed.
+- 0x141288B00 uses the same condition-type/key slot calculation and the same +0x20 secondary descriptor tree. It looks up the State Map record and, on one branch, returns whether DWORD[record+0x1A] is positive; alternate branches consult the shared-context indexes at +0xE70/+0xE78 and +0xE88.
+- Evaluator call sites at 0x140CB7DB8, 0x140CB7E6E, 0x140CB7F39, and related paths pass descriptor WORD[0] and DWORD[+0x1C] into these helpers. Thus the evaluator both reads and mutates the per-type State Map through Type-3 descriptors.
+
+### Exact relationship to Emblem and Type155
+
+The Emblem path 0x141047460 resolves a Type-3 descriptor from the secondary object's +0x20 tree and enters 0x140CB7B10. The evaluator's qualifying leaf/child paths then resolve descriptor-derived condition type and record key through 0x1412889F0/0x141288B00 and mutate/read the per-type State Map through 0x141288820. This establishes an Emblem-to-evaluator-to-State-Map dataflow, not merely a shared helper coincidence.
+
+For Type155 specifically, the State Map writer maps type 155 to the direct slot base + 155*0x30 (not the 201–222 normalized range). If a descriptor reached by the Emblem evaluator has WORD[0] == 155, its DWORD[+0x1C] selects the corresponding record by record DWORD[+0x06]. The static trace establishes this conditional routing, but it does not yet prove that a particular Emblem row or live Emblem action actually supplies type 155.
+
+### Remaining gap
+
+The upstream producer that supplies R8 to 0x141602530 is still unresolved; the function is present at pointer-array entry 20/+0xA0 at 0x141F52960, with no direct CALL xref identified. We have proven the consumer-side Emblem → evaluator → State Map relationship and the State Map record key/mutation fields, but not yet which resource/network input populates Type155 records or whether the Emblem resource contributes those exact records.
+
+Binary evidence: /mnt/data/files/trgame_unpacked(1).exe, SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. Static disassembly only; no Build/runtime/packet/Live Client test.
