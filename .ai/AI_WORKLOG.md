@@ -2834,3 +2834,15 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - 0x140CCFF80 consumes the path string and runs a line/column parser. Its setup references regex (.+?),(.+?),(.+?) and diagnostic/header [columnNum Max Over]; it returns a Boolean consumed by the multi-resource dispatcher. The function also contains fallback path CTRCollectionHelperMissionInfo.txt, so the loader's precise semantic owner/schema must not be inferred from the fallback string alone.
 - Corrected a false lead: 0x140CCE960 receives a different stack descriptor and is not the RequiredCondition loader.
 - Report section 18 records the call chain and confidence boundary. Exact parsed column semantics, output owner, successful table commit, Type-3 descriptor link and State Map source records remain open. No production source, opcode, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/Live Client test.
+
+
+## 2026-12-16 — Type155 / RequiredCondition parser output structure (Client-only)
+
+- Re-fetched the current branch context, worklog and Type155 trace report before continuing. Verified branch HEAD was `b7d94662ff7de82a26fde8b7f0619411d0a8708b` via the branch commit listing; branch remains `work/r187237-room-inner-opcode-compat`.
+- Re-materialized Library Client binary `trgame_unpacked(1).exe`; SHA-256 verified as `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Disassembled the full relevant portion of `0x140CCFF80`, its callsites in `0x140CE5200`, and helper bodies `0x14008F9B0` / `0x1400D7BB0`.
+- New structural finding: the parser extracts a text token, passes it through IAT slot `0x141C67320` (exact import symbol still unresolved), and uses the returned DWORD as the key in an ordered tree. The inserted node is 0x30 bytes; key at +0x1C, an eight-byte floating-point payload at +0x20, zero-initialized DWORD at +0x28, and tree links at +0/+8/+0x10. Insertion is through `0x14002A880`.
+- The three-capture regex `(.+?),(.+?),(.+?)` is confirmed, but no one-to-one mapping between its three captures and the node fields is established. Helpers `0x14008F9B0` and `0x1400D7BB0` are generic temporary processing-state initializers, not proven Type155 or RequiredCondition class constructors.
+- Dispatcher `0x140CE5200` treats a false result from `0x140CCFF80` as a resource initialization failure; a true result proceeds to subsequent loaders. No direct named owner or Type-3 descriptor handoff is proven.
+- Updated the Type155 trace report, this worklog and project context only. No production source, opcode map, SQL/schema/migration, runtime configuration or DB changed. No Release build, runtime launch, packet capture or live Client test.
+- Next: trace the ordered tree's post-parse consumer/adoption path, resolve the IAT conversion target, and connect any resulting records to the RequiredCondition table lifecycle and Type-3 descriptor. Keep Emblem ownership and Server persistence open.
