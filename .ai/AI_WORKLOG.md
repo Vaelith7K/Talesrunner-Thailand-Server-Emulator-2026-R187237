@@ -2892,3 +2892,12 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - Static teardown at `0x141C5D55E` reads root pointer `0x142B665B8`, clears through `0x141973DC0`, and frees the 0x50-byte sentinel. This confirms teardown/layout only.
 - `0x14298A300` has many Client readers; its loader/owner and any relationship to the State Map writer remain unproven. Added report section 24 and continuity notes only. No production source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/packet/live-client test.
 - Next: find insertion/write sites for context+0x08, identify the owner/loader of `0x14298A300`, and trace the caller's item-info object source. Keep Emblem semantics and Server persistence blocked until the exact row-to-map and authority paths are proven.
+
+
+## 2026-12-16 — Type-3 descriptor adoption traced into Client object state
+
+- Followed caller `0x1400C635A`: it derives a DWORD from a Client record/vector, searches global tree `0x14298A300`, and passes the matched node value pointer at +0x28 to `0x1416FA9F0` with the target Client object.
+- `0x1416FA9F0` stores that pointer at target +0x400, obtains a secondary object through `0x140031CD0`, searches its tree at +0x20 using `[suppliedValue+0x1C]`, reads matched node value +0x28, unwraps child +0xB0 when descriptor kind +0x20 == 3, stores the resulting descriptor at target +0x3F8, then calls `0x1416FB630`.
+- This is a second consumer-side Type-3 descriptor adoption path associated with global tree `0x14298A300`, alongside CharacterSlot item-info formatting. It does not call `0x140CB5A50` or populate TLS context+0x08; keep descriptor adoption separate from membership predicate data flow.
+- The global tree's producer/loader/schema, its relation to the State Map writer, and the TLS +0x08 map producer remain unknown. Added report section 25 and continuity notes only. No production source, opcode map, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/packet/live-client test.
+- Next: trace the global tree `0x14298A300` insertion/initialization path, identify the secondary object's tree owner, and separately find writes to the TLS-accessed context+0x08 map. Do not infer Server authority or persistence from Client consumers.
