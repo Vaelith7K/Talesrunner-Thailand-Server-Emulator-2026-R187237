@@ -2528,3 +2528,28 @@ A targeted scan of the 160 insertion callsites found one function whose insertio
 Its helper 0x14187AC80 lazily allocates 0xB0 bytes and initializes the object through 0x14188A710. That initializer creates multiple independent tree sentinels at offsets including +0x00, +0x10, +0x38, +0x48, +0x58, +0x68, +0x78, +0x88, and +0x98; this is structurally a separate multi-tree object allocated on demand, not evidence of the global CClientItemList singleton at 0x14298A2E0 / member root 0x14298A300. No RTTI/class identity tying this object to CClientItemList was found in this pass. Treat 0x14187AD70 as a confirmed writer for its own +0x20 tree only, not as the Type-3 Registry writer.
 
 This narrows one apparent +0x20 insertion candidate but leaves the Type-3 Registry population path unresolved. Continue tracing candidate insertion methods' receiver ownership and callers; do not equate a generic object's +0x20 tree with CClientItemList+0x20 based on offset alone.
+
+
+## Specialized RB-tree insertion helpers and resource-loader tree separation (2026-12-17)
+
+The earlier 160-callsite audit covered only generic helper 0x14002D220. Additional targeted tracing identified specialized inline RB-tree insertion helpers; this prevents treating that callsite count as an exhaustive census of all tree writers.
+
+- 0x140CE7320 is a specialized RB-tree insertion routine for a DWORD key. It searches a tree header reached through [RCX], allocates a 0x38-byte node, writes the key at node +0x20 and payload pointers at +0x28/+0x30, then links/rebalances the node. It is not the generic 0x14002D220 helper.
+- Its four direct callers were traced:
+  - 0x140CC3ADB passes a stack-local tree at [rsp+0x98], not CClientItemList+0x20.
+  - 0x141973488 and 0x1419735F0 pass an object field at RBX+0x48, a separate per-object tree.
+  - 0x1411FDFDE is called from 0x141213600/0x1412139A0 with object-derived arguments; its RCX at the insertion call is RDI (derived from the caller's [RSI+0x40]), not a demonstrated CClientItemList root.
+- 0x140CE75B0 is a separate WORD-keyed RB-tree insertion routine. In 0x140CC1520, its caller inserts into the resource-loader object's +0x30 tree after clearing that tree through 0x140CE7570. This does not target CClientItemList+0x20.
+- The resource-dispatch pipeline at 0x140CE5200 is invoked by 0x1419086D2 with RCX=RBX, the TLS resource-registry object returned by 0x1419D2E20 (base 0x142B66750), distinct from CClientItemList singleton base 0x14298A2E0.
+- Within that pipeline:
+  - 0x140CC1520 resets/inserts its +0x30 secondary tree using 0x140CE7570 / 0x140CE75B0.
+  - 0x140CC02E0 reads/searches its +0x20 tree and updates associated payloads; no insertion into that tree was found in the function body.
+  - 0x140CC3430 calls 0x140CE7320 with a stack-local tree, not the singleton root.
+  - 0x140CC4110 searches its +0x20 tree and constructs a separate local tree; no write/insertion into its +0x20 tree was established.
+- These resource-loader trees must not be conflated with the global CClientItemList+0x20 root at 0x14298A300. The specialized helpers add confirmed examples of other tree writers, but none of their audited callsites proves population of the Type-3 Registry.
+
+A separate accessor/helper intersection scan (CClientItemList accessor 0x140031CD0 plus known insertion/refcount helpers) found no confirmed Type-3 writer. The strongest direct-root consumers remain readers/evaluators, including 0x141264B70 and the Emblem path; they resolve descriptors and mutate consumer-side state, not the registry tree.
+
+Next: broaden the writer search beyond known helper names by tracing all resource-load dispatches and candidate functions that initialize/replace the CClientItemList+0x20 header or link nodes into its sentinel/root. Do not promote any resource-loader object's +0x20/+0x30 tree without receiver identity proving it is the singleton.
+
+No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Client test. Static binary analysis only.
