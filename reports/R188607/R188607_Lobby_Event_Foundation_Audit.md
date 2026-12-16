@@ -1760,3 +1760,25 @@ No production Server source, opcode table, SQL/schema/migration, runtime configu
 1. Close the raw-691 parser-to-callback data-flow link and verify whether the 36-byte serializer is the complete expected response body.
 2. Continue the EventChannel Renewal selected-category paths in dependency order: Daily Mission, Season Pass, and Collection; keep provisional Daily Event Mission status and unhandled Collection Helper separate.
 3. Keep Schedule Reward, Event Point, Team Lucky Bag, Auction and Exchange blocked until their actual R188607 entry/receive paths and payload contracts are proven.
+
+
+## 2026-12-17 — Current-branch EventChannel dispatch revalidation
+
+This pass re-fetched the active branch source and revalidated the three selected EventChannel Renewal subflows against the actual current dispatch order. It is a source-level revalidation, not a runtime test.
+
+### Collection Helper user-list and Reward Step
+
+- Current source blobs rechecked: `ClientConnection.cs` `2f3881b3d8c952a2b98d73d5d8a270fee59238f5`; `PackedAckMap.cs` `ab2016f5168ca9b2a7416e9661beee0efca02230`; `LobbyUnhandledHandle.cs` `68337f88752a079100fbbc74bf6ce28609b7e1e9`; `R188607OpcodeTable.cs` `6addd0d07a046d9fd8a578e39dd7d2519d7fef76`.
+- The raw615 Helper user-list candidate resolves to logical1747. The default ClientConnection dispatch path calls `PackedAckMap.TrySendEmptyAck` before `LobbyUnhandledHandle.TryHandle`. PackedAckMap contains logical1747 -> logical1976 with one zero Int32; `PackedEmptyAck` writes that one zero DWORD and omits the TCP-last byte. For the Client raw312 parser, the DWORD is the map entry count, so the effective response is a valid **empty map (count=0)**, not a per-MissionID progress map. The later logical1747 ignored case in LobbyUnhandledHandle is shadowed by this earlier return.
+- The Client Helper Reward Step request is raw1651 with a 12-byte body (MissionInfo descriptor payload +0x0C, MissionID, StepIndex). The R188607 table has no raw1651 request mapping. Its unrelated row raw505 -> logical1651 names `eServer_DOLIMPAN_RECEIVE_REWARD__ACK`; absent a raw1651 mapping, RX identity fallback therefore leaves logical1651. Current ClientConnection has a DOLIMPAN **REQ** case, but no Reward Step case and no matching ACK-enum request case. This is a concrete raw/logical namespace collision, not a valid route to Dolimpan or generic MissionGiveReward.
+- The Helper user-list still lacks authoritative per-MissionID step-cursor persistence, and Reward Step still lacks a validated atomic grant path for item class100 plus UserPoint class2904. The existing kind-15 generic mission progress path is not sufficient authorization because it persists client-supplied achieved points and does not prove the Helper-specific step ledger.
+
+### Daily Mission and Season Pass cross-check
+
+- Raw1033 remains a confirmed 9-byte GetBtn body (ObjectNum Int32, ActionNum Int32, 0xFF) routed by the current R188607 map to legacy logical1462 / `Anniversary.Handle_ReceiveReward`, whose parser consumes only Int32 + UInt8. Its legacy success ACK remains logical1027 -> raw399, not Client raw771. Do not repurpose this legacy handler.
+- Season Pass UserInfo remains structurally aligned at request raw1199 -> logical1805 and ACK logical1723 -> raw1330 by the previously traced parser/serializer field widths. The separate Reward request raw1000 (7-byte body) still has no R188607-specific handler or ACK serializer; it must not be redirected to Competition Event PointReward.
+- ACK771's runtime observer target and full success/failure field semantics remain unproven. Static callback-name overlap is not sufficient to implement the request.
+
+### Engineering decision
+
+No production code, opcode approval/mapping, SQL/schema, runtime configuration, or database changed. No build, runtime, packet-capture, or live Client test was performed. Keep Rank 1 open; these three subflows are not yet end-to-end complete. Continue with Client receive/parser ownership and authoritative Server/DB progress and reward sources before implementation.
