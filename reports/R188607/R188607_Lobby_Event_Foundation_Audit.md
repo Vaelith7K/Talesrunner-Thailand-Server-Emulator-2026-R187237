@@ -1731,3 +1731,14 @@ Evidence classification: wrapper slot behavior and both registration paths are *
 - The current response is structurally aligned but sends only zeroed/empty status fields; it does not prove that actual event mission status rows, completion state, or rewards are loaded. Client ACK1625 failure path remains separate: it reads a signed Int16 and calls listener slot +0x7E8; its business semantics and a matching Server failure serializer remain unverified.
 - No production code, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No build or live-client test.
 
+
+## 2026-12-16 — Historical SQL dump boundary for modern Season Pass
+
+A read-only scan of TRTH_SERVER_2021/main/database/tr_game_db.sql (MySQL 10.4.24, dump dated 2022-03-07) found legacy Competition Event Season Pass support, but not the modern NewSeasonPass schema used by the active branch.
+
+- The old dump contains fdReceivedSeasonPassRewardLevel in UserCompetitionEventPartyInfo and usp_competitionEvent_pointReward(userNum,eventType,rewardLevel,useSeasonPass). That procedure selects a reward group using EssenCompetitionPointReward.fdSeasonPass, enforces sequential reward levels, grants via usp_giveReward, and updates either fdReceivedSeasonPassRewardLevel or fdReceivedRewardLevel.
+- This is the older Competition Event point-reward flow, corresponding to the separate current R188607 raw1898 -> logical1804 route. It is not the new EventChannel Renewal raw1000 Season Pass reward request or raw1199 UserInfo request.
+- A scan of the legacy dump found no EssenNewSeasonPass, UserNewSeasonPassPoint, or UserNewSeasonPassReward definitions/procedures. The active branch's LoadNewSeasonPassRows query therefore cannot be validated against this historical dump.
+- Current NewSeasonPass DB schema, data domains, and reward-claim procedure contract remain unknown until an export from the actual R188607 database is available. Do not create or adapt modern Season Pass SQL from the 2022 dump.
+
+No SQL or C# was copied from the legacy repository; it remains read-only reference only.
