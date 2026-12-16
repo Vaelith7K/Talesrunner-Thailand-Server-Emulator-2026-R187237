@@ -2082,3 +2082,9 @@ The R188607 opcode table's broad name-intersection is not authoritative protocol
 - Nonzero status bypasses the success payload reads and dispatches an empty record range with status.
 - Legacy Server Anniversary_ReceiveReward_ACK emits 10 bytes total (status + Int32 + UInt8 + Int32), so it cannot satisfy ACK771's zero-status parse structure. This is a confirmed payload mismatch in addition to logical1027 -> raw399 vs required Client raw771.
 - Parser field semantics and ACK771 wrapper runtime observer remain unknown. No production changes/build/live test.
+
+## 2026-12-16 — Season Pass UserInfo aligned; reward claim not routed
+
+- R188607 raw1199 -> logical1805 reaches CompetitionEventHandle.Handle_NewSeasonPassUserInfo; its ACK logical1723 -> raw1330. Server UserInfo serializer row layout (DWORD,DWORD,byte,byte,QWORD,QWORD,nested-count DWORD) matches Client parser 0x1407BDEF0 / helper 0x1407C7F00 read widths and order, with nested-count=0. The helper treats both bytes as booleans (==1); DB value domain and live acceptance remain unverified.
+- Season Pass reward request raw1000 Client body is 7 bytes (Int32, byte3, caller byte, byte0). No matching Server request enum/handler/mapping exists; raw1000 remains logical1000, the legacy ARCHIVE_ARTIFACT_EXCHANGE_ACK ID, with no inbound switch case. Client ACK1743 expects DWORD result; success then count + 20-byte repeated records + structured block; Server has no matching ACK enum/serializer/TX route.
+- Keep this separate from CompetitionEvent PointReward raw1898/logical1804 and ACK logical1253/raw377. No production changes/build/live test.
