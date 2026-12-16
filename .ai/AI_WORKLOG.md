@@ -3007,3 +3007,11 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - This is a negative finding only: other CClientItemList loading paths may still populate the global registry. The actual writer remains open.
 - Type155 State Map batch writer `0x141602530` still receives its source vector in R8; its upstream producer and the dispatch owner for pointer-array entry 20/+0xA0 remain unresolved.
 - No production Server, opcode, SQL/schema/migration, runtime configuration or DB edits. No build, runtime, packet or Live Client test.
+
+
+## 2026-12-17 — Confirmed dispatch table slots and another Type-3 consumer
+
+- Verified raw qwords in the PE image: table base `0x141F52960`, slot +0xA0 at `0x141F52A00` is exactly `0x141602530`, and slot +0xB0 at `0x141F52A10` is exactly `0x141602EC0`. This confirms the previously documented slot arithmetic at the byte level; it does not identify the table owner or any indirect caller.
+- Inspected neighboring method `0x1415EEED0`: it calls `0x140031CD0`, searches `CClientItemList+0x20` using the supplied ID, unwraps kind-3 descriptor payload through +0xB0, checks descriptor WORD[+0x02] (including value 0xB1), and invokes follow-up subsystem methods. It is a registry consumer, not evidence of population.
+- The search therefore adds another confirmed reader but leaves the registry writer and State Map R8 vector producer open. Focus remains on dataflow into global-tree insertion and the indirect dispatch callsite.
+- Static disassembly only; no Server/SQL/build/runtime/packet changes or tests.
