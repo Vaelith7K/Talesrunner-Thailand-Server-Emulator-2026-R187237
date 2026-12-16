@@ -2815,3 +2815,13 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - Path B: caller `0x14002AC30` passes the value to `0x141A605F0` / `0x141A60500`. This path indexes a different context record format at stride `0x11D` and copies the selected record before building a `0x2F0` generic object. The first path builds a `0x2B8` generic object. The nearby failure literal `CTextFileToPackage - "%s"` identifies that caller as a generic text-to-package conversion path, not the required-condition table parser.
 - Section 16 records the findings. This narrows the registry payload semantics but does not link either record format to `EssenCollectiveRequiredCondition.txt` or Type-3 condition descriptors. No production source, opcode, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/Live Client test.
 - Next: trace registry insertion/population and the exact required-condition table's successful load path; correlate its parser output with the Type-3 descriptor and the 0x24-byte state-map source records.
+
+
+## 2026-12-16 — Type155 generic resource-path insertion routine identified
+
+- Disassembled `0x1419C7800`, called from the large static resource-path initializer. It scans a parent's resource-entry vector (`+0xD8..+0xE0`) for an existing path match at entry `+0x20`; otherwise it allocates a `0x1C8` entry, initializes its internal tree sentinel at `+0x1B8`, and calls `0x141A5F920` to populate path/metadata members.
+- The new entry pointer is appended to the parent's vector and inserted into a separate parent path-keyed red-black tree. The map node stores the entry pointer at `+0x40`; insertion is performed by `0x14002A880` and key comparison/search uses `0x140036910`. The entry's own nested tree at `+0x1B8` is distinct from the parent's outer path registry.
+- Destructor counterpart `0x1419C7DD0` tears down the entry's nested tree and owned members.
+- Important boundary: although `0x141908003` initializes the exact `EssenCollectiveRequiredCondition.txt` string in the same large initializer, this pass did not prove that this local string is passed to `0x1419C7800`. The visible direct calls in that initializer use other nearby path literals. Do not yet claim a required-condition registry-entry owner or parser.
+- Report section 17 records the routine and confidence boundary. No production source, opcode, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/Live Client test.
+- Next: follow the required-condition local descriptor into the later initializer/setup calls, establish whether it is submitted to `0x1419C7800`, and trace its successful load dispatch to a parser and Type-3 descriptor construction.
