@@ -2052,3 +2052,26 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 1. Trace the outbound request and surrounding UI flow for Daily Event Mission raw 1123, then compare it against the now-confirmed raw 756/1625 receive parsers without assigning meaning to value 6 prematurely.
 2. Continue the same dispatcher-to-parser method for Schedule Reward (799/1007 and 1579/927), Event Points (1811/1277, 1070/450, 726/2036), and Team Lucky Bag (1227/1237 and 1797/748).
 3. Keep Collection Helper 615/312/2051 as a separate protocol family until its own request and receive parser paths are traced.
+
+
+## 2026-12-16 — Event ACK coverage matrix and raw 1123 caller context
+
+- Enumerated the exact relevant entries in the CNetClientManager::dispatchPacket relative jump table at VA 0x1406E5B88. The shared fallback target is VA 0x1406E59D7. Its code calls the diagnostic formatter with the literal format string "[%s]Unknown. protocol=%s" (string VA 0x141D47D38), so an entry resolving to this target is an unhandled-protocol fallback in this dispatcher, not a typed parser.
+- Current receive-side coverage in this dispatcher:
+  - Season Pass ACK 1330 and 1743: typed parser cases, traced in the preceding note.
+  - Daily Event Mission ACK 756 and failed ACK 1625: typed parser cases, traced in the preceding note.
+  - Schedule Reward ACK 1007 and 927: both resolve to the Unknown.protocol fallback.
+  - Event Point ACK 1277, 450, and 2036: all resolve to the Unknown.protocol fallback.
+  - Team Lucky Bag ACK 1237 and 748: both resolve to the Unknown.protocol fallback.
+  - Collection Helper ACK 312 and failed ACK 2051 have separate typed cases (0x1406D01A5 and 0x1406D026F respectively); this remains a separate family, not ordinary Collection Mission or EventChannel Renewal.
+- This matrix is scoped to the inspected CNetClientManager::dispatchPacket route. It proves those ACK IDs do not have typed cases in this dispatcher; it does not rule out an alternate channel/dispatcher until that possibility is checked. Do not implement these as if their parsers had been found.
+- Revisited the unique direct caller of the raw 1123 request serializer at VA 0x140703250. Its call site is 0x141513D6D inside routine 0x1415136E0. Immediately beforehand, the same routine writes opcode 0x03B1 (945, eServer_MISSION_USER_MISSION_LIST_REQ) and sends it through 0x1406E8F90. The routine also references and loads script/tblEventItemExchangeInfo.txt and script/tblEventItemExchangeRequiredItemInfo.txt (string VAs 0x141F7B388 and 0x141F7B3B0). It is called from 0x141649B7F.
+- This surrounding evidence strongly associates the raw1123 request path with an Event Item Exchange / mission-list context, rather than proving it is the EventChannel Renewal Daily Mission page. Keep this as Strongly Supported context, not a final UI ownership claim. The request body remains one Int32 value 6 and the meaning of 6 remains unknown.
+- The fact that raw1123 is itself mapped to the Unknown.protocol fallback in the receive dispatcher is expected for an outbound request; its response route is raw756, whose parser is now confirmed.
+- No production Server source, opcode map, SQL/schema/migration, runtime configuration, or DB changed. No Release build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Check whether the Schedule Reward, Event Point, and Team Lucky Bag ACKs have an alternate active receive dispatcher/channel, or whether these CSV entries are simply unsupported by the R188607 Client's main AgentServer dispatcher.
+2. Trace the EventChannelRenewal DailyMission script callbacks and their active C++ bindings independently of the Event Item Exchange raw1123 request path.
+3. Continue the EventChannel Renewal UI coverage matrix from resources and confirmed request/ACK pairs; do not create Server handlers for fallback ACKs until an alternate parser or authoritative protocol contract is found.
