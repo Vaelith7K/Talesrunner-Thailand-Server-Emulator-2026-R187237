@@ -2285,3 +2285,25 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 1. Trace the registration/insertion paths that populate the `CMissionMsgDispatcher` nested maps, including the meaning of record fields `+0x1C`, `+0x20`, and `+0x30`.
 2. Trace where the Daily Mission parent field `+0x190` is initialized and identify the source of its selector key.
 3. Use the resulting concrete registry evidence to decide whether this native UI component consumes mission message registrations or a more generic UI category; do not equate it with the Daily Event Mission network ACK family without a direct call chain.
+
+
+## 2026-12-16 — Daily Mission parent selector resolved to script property MissionType
+
+- Continued tracing the source of the selector passed by the EventChannel Renewal Daily Mission parent into `CMissionMsgDispatcher`.
+- In the native Daily Mission component initialization routine around VA `0x1401A38D0`, the parent field `+0x190` is first initialized to `-1` at VA `0x1401A429F`.
+- The same routine later reads a script/UI property using the exact key string `MissionType` at VA `0x141CDC778` (key reference at VA `0x141CDC778`; associated script key/value read helper calls at `0x1401A640B` and `0x1419503B0`). The resulting integer is stored directly into parent field `+0x190` at VA `0x1401A6418`.
+- The parent method `0x1401A4E80` loads that exact field into EDX and passes it to `0x1401ED7B0`. The latter queries the `CMissionMsgDispatcher` registry and filters records on the mission-type field at record offset `+0x1C`.
+- This closes the selector's source: the query key is the Daily Mission resource's configured **MissionType** value, not an arbitrary guessed ID and not a fixed list compiled into the parent. The returned integers are then used to initialize the corresponding child controls. Do not rename those returned integers as mission IDs or packet IDs until their record semantics are independently established.
+- Evidence classification:
+  - Parent `+0x190` is assigned from the script property `MissionType`: **Confirmed**.
+  - The parent passes that value to the shared `CMissionMsgDispatcher` registry query: **Confirmed**.
+  - Registry record `+0x1C` is the field compared against this MissionType value: **Confirmed**.
+  - Meaning of registry record `+0x20`, `+0x30`, and the integers returned for child-control setup: **Unknown**.
+  - Any link from this UI selector registry to raw ACK756/1625 or the Anniversary reward callback: **Unproven**.
+- No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or database changed. No build or runtime test was performed.
+
+### Next investigation
+
+1. Trace the registration/insertion sites that populate `CMissionMsgDispatcher` records and decode the meaning of fields `+0x20` and `+0x30`.
+2. Inspect the exact EventChannel Renewal Daily Mission resource data/configuration to determine the runtime MissionType value only if the serialized resource representation can be read without guessing.
+3. Keep the native Daily Mission component and network ACK756/1625 routes separate until a direct dispatch/callback chain is found.
