@@ -2428,3 +2428,17 @@ The RTTI-identified CClientItemList vftable at 0x141E80C70 was inspected directl
 This strengthens the classification of CClientItemList+0x20 as a shared Type-3 descriptor registry and distinguishes it from member +0x30. It does not identify the writer, the State Map batch dispatch owner, or the R8 vector producer. Do not infer a Type155 resource source from these methods alone.
 
 Binary SHA-256: 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. Static disassembly and raw .rdata inspection only; no Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Client test.
+
+
+## 2026-12-17 — Correction: 0x14002A880 is a reference-count increment, not an RB-tree insertion helper
+
+A fresh instruction-level recheck of the executable disassembly found that the earlier investigation repeatedly described `0x14002A880` as a generic ordered-tree insertion helper. That label was incorrect and is superseded here.
+
+- The entire body at `0x14002A880` is `inc qword ptr [rcx+0x8]` followed by `ret`. Its only established behavior is incrementing the 64-bit value at object offset +0x08; it does not compare keys, link tree nodes, or insert into an RB tree.
+- Consequently, the earlier six accessor-callsite clusters selected because they were near calls to `0x14002A880` cannot be treated as a triage of global-tree insertion sites. Their other observations (which object/tree is read or separately modified) remain bounded observations, but the supposed insertion-helper evidence and the negative conclusion drawn from it are withdrawn.
+- A pdata-guided scan of the PE exception-function table grouped direct calls by actual containing function. It found 18 functions containing both a call to singleton accessor `0x140031CD0` and a call to `0x14002A880`; this is now understood as accessor + reference-count activity, not accessor + insertion. The scan covered direct calls in pdata-described functions and does not cover all indirect/helper paths.
+- The actual RB-tree insertion routine and the CClientItemList +0x20 writer remain unresolved. The prior claim that six selected clusters had excluded the writer is withdrawn; restart writer identification from verified tree mutation primitives and the destination tree pointer's dataflow, not from proximity to `0x14002A880`.
+
+This correction does not change the established reader-side evidence: RTTI identifies CClientItemList; its +0x20 member is the shared Type-3 descriptor registry; Emblem and State Map consumers query it and unwrap kind-3 descriptors through +0xB0. The State Map batch writer `0x141602530` and its R8 source-vector producer also remain unresolved.
+
+Binary SHA-256: 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. Static disassembly and pdata-guided call grouping only; no Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Client test.
