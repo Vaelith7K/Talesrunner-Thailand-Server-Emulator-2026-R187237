@@ -2172,3 +2172,9 @@ The R188607 opcode table's broad name-intersection is not authoritative protocol
 
 - Section 11 of `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md` corrects a potential conflation in section 10: the initial `DX/R8W/R9W` tuple at `0x1415DBF10` is only used for preliminary resource lookups. The descriptor passed to `0x141288820` is obtained later from a separate ordered-tree lookup keyed by DWORD `[rbp+0x40]` (fifth stack argument), then node `+0x28`.
 - Do not attribute the decrement descriptor to the initial three-WORD tuple. The fifth argument, second tree owner and Type155/Emblem relationship are unresolved. No production code/SQL/mapping/config changed; no Build/runtime test.
+
+
+### Type155 state writer pointer-table ownership qualification — 2026-12-16
+
+- Section 12 of `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md` qualifies the earlier vtable hypothesis: `0x141602530` is confirmed as an entry in a contiguous `.rdata` code-pointer array at `0x141F52960` (+`0xA0`), but the preceding QWORD is executable code rather than an MSVC Complete Object Locator, and no direct array-base code reference or direct CALL was found.
+- Treat it as a function-pointer-table target only. Its table owner, dispatch mechanism and C++ virtual-method status remain unknown. No production code/SQL/mapping/config changed; no Build/runtime test.
