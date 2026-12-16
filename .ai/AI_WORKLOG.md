@@ -2642,3 +2642,18 @@ Do not route R188607 raw1033 into legacy ObjectAction as a quick fix. Its 12-byt
 
 No source, opcode mapping, SQL, database or runtime configuration was changed. No build or live-client test was performed.
 
+## 2026-12-16 — Confirmed Anniversary ACK egress mapping mismatch
+
+### Exact profile table cross-check
+- Client opcode inventory names raw771 as eServer_ANNIVERSARY_RECEIVE_REWARD_ACK.
+- Existing Server serializer Anniversary_ReceiveReward_ACK writes logical1027 (eServer_ANNIVERSARY_GET_REWARD_GRADE_LIST_ACK).
+- R188607OpcodeTable has generated entry raw399 -> logical1027; there is no raw771 -> Anniversary logical1027 pair.
+- R188607OpcodeTable.ApprovedTxEntries is empty. Broad mapping mode derives TX inverse from the generated table and therefore maps logical1027 to raw399. Conservative mode leaves logical1027 unchanged.
+- ClientConnection.SendAsync(NetPacket) calls EncryptPacket, which applies Profile.Tx.Resolve once before framing. So neither currently configured mapping mode emits raw771 from this legacy serializer.
+- This proves a separate TX identity mismatch in addition to the raw1033 RX/body mismatch.
+
+### Guardrail
+Do not add logical1027 -> raw771 or rewrite the ACK body until the exact ACK771 parser and Daily Mission observer payload expectations are compared field-by-field. The ACK771 parser has a variable/repeated structure and listener fan-out; the old Server serializer emits status byte + Int32 object number + UInt8 grade + Int32 rewardItemNum. Structural compatibility is not established.
+
+No production code, mapping, SQL, DB or runtime configuration changed. No build/live-client test.
+
