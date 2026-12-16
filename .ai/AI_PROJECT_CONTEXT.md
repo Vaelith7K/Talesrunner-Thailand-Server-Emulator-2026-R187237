@@ -2148,3 +2148,14 @@ The R188607 opcode table's broad name-intersection is not authoritative protocol
 - `0x140CB85B0` is a generic condition leaf wrapper around `0x1412889F0` and reads state-record byte `+0x23); Type155-only usage is not proven.
 - Do not implement Type155 based on these caches alone. The actual descriptor loader, map population/reset, Type155 resource-to-caller path and Server acquisition write boundary remain unresolved.
 
+
+
+### Type155 condition-state map writer checkpoint — 2026-12-16
+
+- Detailed evidence: `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md` (section 9).
+- `0x141288DA0` resets an individual condition-type slot map and its present flag; types 201–222 normalize to indices 55–76.
+- `0x141287BB0` rebuilds a slot map from externally supplied 0x24-byte records, using a DWORD key at record `+0x06), and reconciles existing positive-count entries against new keys.
+- `0x141602530` is a function-pointer target at VA `0x141F52A00`; it accepts condition type in DX and a source-record pointer in R8, resets and rebuilds the selected slot, then marks it present. It has no direct CALL xref; upstream indirect dispatch and source-vector provider are unknown.
+- This proves a Client-side state-map writer/rebuilder, not that the map represents owned Emblems or is authoritative server state. Do not implement Type155 persistence from it alone.
+- Next: trace the vtable owner/registration and source vector provider; map its 0x24-byte records to the server response; trace reset/rebuild timing across login and account transitions.
+
