@@ -2391,3 +2391,12 @@ The indirect-call scan produced a false lead at Client VA `0x1407A1303`. Its sur
 ## Type155 loader boundary — 2026-12-17
 
 The named `CClientItemList::_loadFarmItem` candidate at Client VA `0x140CC6670..0x140CC7748` was inspected and excluded as a proven writer of global Type-3 registry `CClientItemList+0x20` / `0x14298A300`. It parses farm-item fields into an input-object +0x138 record path and contains no observed call to `0x140031CD0` or direct reference to the global root. This is only a bounded exclusion; the actual +0x20 population path remains unresolved.
+
+
+## Type155 loader candidate boundary — CClientItemList::_loadItemDescEx — 2026-12-17
+
+- Followed the diagnostic string `CClientItemList::_loadItemDescEx itemType != 1 ItemNum=[%d]` (string VA `0x141E81318`) to its reference at `0x140CC0E83`.
+- The surrounding loader path around `0x140CBFFBC..0x140CC0E9B` resolves resource strings and accesses an ordered tree through the current item/descriptor object (not through the CClientItemList singleton accessor). The inspected path's tree base is loaded from `[r13+0x20]`; it performs an item-key lookup and follows payload pointers within that per-object structure.
+- A bounded scan of this loader path found no call to `0x140031CD0` and no direct reference to global Type-3 root `0x14298A300`. It therefore is not established as the writer of CClientItemList singleton member +0x20. Its local item/descriptor tree must not be conflated with the shared Type-3 registry.
+- This is another bounded candidate exclusion, not proof that no other loader populates the global registry. The writer and State Map R8 source-vector producer remain unresolved.
+- No Server source, opcode mapping, SQL/schema/migration, runtime config or DB changed. Static disassembly only; no Build/runtime/packet/Live Client test.
