@@ -2995,3 +2995,15 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - CClientItemList method 0x140CC5180 searches +0x20 and unwraps kind-3 descriptor +0xB0 before reading descriptor +0x98 bit 6. 0x140CBCE0E is another consumer path through 0x140CC5800 and evaluator 0x140CB7B10.
 - This supersedes Section 31's former 'not proven same as global tree' boundary. The separate TLS context from 0x1419708C0 / 0x142B665B0 +0x08 remains distinct. Population routine for CClientItemList +0x20 still unknown; RequiredCondition parser outputs are not yet connected.
 - No production source, opcode mapping, SQL/schema/migration, runtime config or DB changed. Static disassembly/RTTI only; no Build/runtime/packet/Live Client test.
+
+
+## 2026-12-17 — Excluded the named _loadItemDesc path as proven global Type-3 registry writer
+
+- Re-materialized `trgame_unpacked(1).exe` from Library and rechecked SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Verified working branch `work/r187237-room-inner-opcode-compat` is identical to recorded HEAD `ce8e582145165a7cc0084737c3e0ab4a03b82317`; comparison against base `897a2139ac7ae02c20bffc37b9fe5fba35598d77` remains ahead 78 / behind 0. A recent commit returned by default-branch commit search belonged to `main`, not this work branch.
+- Followed diagnostic string `CClientItemList::_loadItemDesc duplication!!! itemNum=[%d]` to function `0x140CC1520`, whose pdata extent is `0x140CC1520..0x140CC342E`.
+- Function saves RCX as R13 and RDX as RBX, parses its input, and builds/updates nested ordered trees under its own `R13+0x30` structure and temporary local objects. It calls local tree insertion helper `0x14002A880`; the path also uses `0x140CE75B0`, `0x140CE76E0`, and `0x140CE9030`.
+- No `0x140031CD0` call or direct reference to `0x14298A300` occurs in the inspected function body. The path therefore cannot currently be identified as the writer of CClientItemList singleton member +0x20. Its local trees are distinct from the global Type-3 registry.
+- This is a negative finding only: other CClientItemList loading paths may still populate the global registry. The actual writer remains open.
+- Type155 State Map batch writer `0x141602530` still receives its source vector in R8; its upstream producer and the dispatch owner for pointer-array entry 20/+0xA0 remain unresolved.
+- No production Server, opcode, SQL/schema/migration, runtime configuration or DB edits. No build, runtime, packet or Live Client test.
