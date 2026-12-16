@@ -1924,3 +1924,26 @@ The R188607 executable was rematerialized from the Library and revalidated again
 - Consequently this pass does **not** promote Lobby Navigation to a completed structural component. The required proof remains: Lobby control callback → EventChannelRenewal UI open/manager entry → concrete request or local bootstrap → server/client state path. Structural count stays **3/6**; Rank 1 remains open.
 
 Static binary inspection only. No production source, opcode mapping/approval, SQL/schema/migration, runtime configuration or DB changed. No Release build or Live Client test was performed.
+
+
+## 2026-12-17 — LobbyEvent control → EventChannelRenewal class cross-reference (corrected VA attribution)
+
+This pass rematerialized the exact R188607 executable and followed the Lobby control construction path. It also corrects an address attribution in the immediately preceding UI-resource-reference note: the literal `script/EventChannelRenewal/Main/EventChannelRenewalUI.data` begins at VA **0x141CE34D8**, not 0x141CE40D8. VA 0x141CE40D8 is in a pointer/vtable-like read-only data region; the three previously cited 0x1401F28E0 / 0x1401F5FF0 / 0x1401FAB60 code ranges copy data from that region and are **not** xrefs to the resource-path literal. Do not use those three ranges as path-reference evidence.
+
+### Confirmed Lobby control construction
+
+- The actual Lobby asset/control strings are adjacent in .rdata: `gui\\lobby\\event.png` at VA **0x141ED5E60**, `EventMainImg` at **0x141ED5E78**, and `LobbyEvent` at **0x141ED5E88**.
+- Pdata-bounded function **0x141069550..0x141069B84** contains a switch whose case values 26 and 27 converge on the block at **0x141069776**. That block copies `gui\\lobby\\event.png`, and the corresponding control-name reference at **0x14106975F** uses `LobbyEvent`; the adjacent `EventMainImg` resource identifier is also loaded in that block. This is executable code constructing a named Lobby Event UI control, not merely an orphaned string.
+- A higher-level control dispatcher in **0x141626490..0x1416266E1** calls this constructor at **0x141626518**, passing the Lobby-owned object substructure at `[rdi+0x3EA8]`, the selected control index, and its associated object pointer. This establishes that the Lobby Event control participates in the parent Lobby control-construction path.
+
+### Confirmed EventChannelRenewal UI class/resource references
+
+- Class-registration code at **0x1401EB7A0..0x1401EBA9E** references the class string `CTREventChannelRenewalUI::community_onRecvJoinMe` at **0x141CE3398**, passes class ID **0xE1** to helper **0x1419D01C0**, and then checks/registers entries including IDs 0xFA2 and 0xFA3. Treat 0xE1 as the observed class-registration identifier, not an outer network opcode.
+- The actual resource-path literal `script/EventChannelRenewal/Main/EventChannelRenewalUI.data` begins at **0x141CE34D8**. Its real code xref is **0x1401EBF00** inside pdata-bounded routine **0x1401EBB50..0x1401EC55C**. The same routine also constructs a resource-name string from `EventChannelRenewalUI.data` at **0x141CE34F8** and associated UI/error resource strings.
+- These facts independently establish (a) a Lobby Event control-construction path and (b) a registered EventChannelRenewal UI class with a resource-loading path. They do **not yet** establish the click callback from `LobbyEvent` to class ID 0xE1 / EventChannelRenewalUI, nor prove that the callback opens the UI for this Client state. The missing edge is the actual LobbyEvent click/command binding and its target UI-manager call.
+
+### Rank 1 decision
+
+Lobby Navigation remains **not complete**. Do not promote the structural count based on control construction plus an independently registered UI class. Structural inventory remains **3/6**; Rank 1 remains open. Next trace target is the control binding/activation path for the `LobbyEvent` GUI control, then the UI manager transition to the registered EventChannelRenewal class.
+
+Static binary analysis only. No production source, opcode mapping/approval, SQL/schema/migration, runtime configuration or DB changed. No Release build or Live Client test was performed.
