@@ -2950,3 +2950,12 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - Caller `0x141041A50` uses Emblem manager singleton `0x141043A30`, calls `0x141047460` with an ID stored at caller object +0xA0, and calls `0x141048740` with that same ID. This ties the helper chain to the Emblem manager's operational path.
 - This is the first direct Client dataflow connecting Emblem-manager indexes to the recursive condition evaluator. It still does not prove all entries are Emblem conditions, the semantic labels of fields/keys, or a connection to global Type-3 registry `0x14298A300`, TLS context +0x08, or Type155 State Map writer `0x141602530`. Keep the separate secondary-object +0x20 descriptor tree distinct from the global registry and State Map.
 - Report section 31 and continuity notes updated only. No production Server source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/packet/Live Client test.
+
+## 2026-12-16 — Emblem mission row/index schema refinement
+
+- Re-traced the full 0x141045E60 loader and Emblem consumer routines. Seven tokens are required; token indexes 3, 4, 5, and 6 are converted via atoi into local values.
+- Confirmed +0xD0 is keyed by token 3. Its payload DWORD order is token 3, token 5, token 4, token 6 at +0x00/+0x04/+0x08/+0x0C. +0x10 is a separate runtime pointer field.
+- Confirmed +0xE0 is keyed by token 5 and its vector appends token-3 IDs. This is now a concrete structural relation: token 5 -> token-3 ID vector -> +0xD0 records.
+- 0x1410477D0 lazily resolves payload +0x10 when null and payload +0x00 is nonzero. 0x141048740 uses payload +0x0C: 0xFFFFFFFF follows +0x10 to an object +0x98 DWORD vector, resolves nested IDs, requires nested record kind 0x0C, then passes its DWORD +0x10 to 0x141047460 / Type-3 evaluator. Value 1 changes a count threshold; other values enter a separate manager lookup path.
+- 0x1410481F0 is a related predicate: payload +0x0C == 0 returns true; otherwise payload +0x04 is used to search +0xE0 and referenced records are checked against another manager tree (including node +0x30 == 2).
+- Token indexes 0–2 and semantic field names remain unknown. No production Server source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. Static binary analysis only; no Build/runtime/packet/Live Client test.
