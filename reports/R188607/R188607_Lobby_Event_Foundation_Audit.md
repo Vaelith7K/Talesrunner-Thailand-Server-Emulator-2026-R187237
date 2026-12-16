@@ -1585,3 +1585,33 @@ Raw vtable data refines the constructor-path analysis:
 - Slot-0 method 0x1401A43E0 installs/reinstalls vptrs and stores address this+0x08 in manager 0x14018DF50 +0x10. It does not call common initializer 0x1419D1C50.
 - Constructor 0x1401A41B0 calls 0x1419D1C50, which writes a 32-bit registry/index key at object+0x08. The precise object lifecycle, any later overwrite, and runtime qword at +0x08 are unresolved.
 - ACK771 wrapper dispatches slot +0x18 on the dereferenced manager target. The matching slot offset and presence of 0x1401A5E60 in the Daily Mission vtable do not prove the runtime target uses that vtable. ACK771 -> Daily Mission callback remains Unknown / not proven.
+
+## Wider request-side/native ownership scan — 2026-12-16
+
+### Exact opcode inventory (CSV names/IDs only)
+
+| Family | Request | ACK |
+|---|---:|---:|
+| Schedule Reward: Get User Info | 799 | 1007 |
+| Schedule Reward: Receive Reward | 1579 | 927 |
+| EventChannel: Get User Point | 1811 | 1277 |
+| EventChannel: Use Day Period Point | 1070 | 450 |
+| EventChannel: Use Event Period Point | 726 | 2036 |
+| Team Lucky Bag: Get Team Lucky Bag | 1227 | 1237 |
+| Team Lucky Bag: Get Team Lucky Bag Material | 1797 | 748 |
+
+The CSV provides opcode names/IDs, not payload definitions.
+
+### Native ownership/resource scan
+
+- Native EventChannel Renewal resources and RTTI confirm Daily Mission and Season Pass components already traced. This scan did not find a dedicated EventChannel Schedule Reward class/resource/callback, EventChannel Team Lucky Bag class/resource/callback, or EventChannel User Point class/resource/callback symbol.
+- Generic CTRLuckyBagDialog, CTRLuckyBagCountInputDlg, CTRLuckyBagResultPiece and CTRLuckyBagCombineResultDlg RTTI are present, but there is no proven connection to EventChannel Team Lucky Bag opcodes 1227/1797/1237/748. Do not reuse these handlers based on name similarity.
+- Generic EventPointImg / EventPointTooltip resource keys are present, but their exact owning UI component and connection to EventChannel User Point opcode family are not proven. Point Gathering and potion-related callbacks are distinct and must not be treated as EventChannel User Point receivers.
+- No direct serializer/send path was established for requests 799, 1579, 1811, 1227 or 1797. Literal uses of 1227/1797/726 in .text include generic map/hash-key handling; helper 0x1419D3A10 is an unordered-map lookup routine, not a network serializer. Literal use of 1070/726 in internal event/protocol comparisons is insufficient to prove an outbound request builder.
+- No alternate typed receive parser or registration for ACK1007/927, 1277/450/2036 or 1237/748 was found in this pass. Their classification remains Unknown.protocol fallback in the inspected main CNetClientManager dispatcher.
+
+### Current engineering decision
+
+No proven native ownership path exists yet for these three families in the inspected R188607 binary. Do not implement server handlers by borrowing generic Lucky Bag, Point Gathering, Stock Exchange, or Daily Mission logic. Payload layouts, callback targets, DB semantics and server behavior remain Unknown. Stronger evidence required: captured live packets with full bodies and a traced alternate dispatch/registration chain, or an authoritative protocol declaration/source path.
+
+Scope limitation: this is a static binary/resource scan, not a proof that no dynamic bridge or alternate transport exists. No production source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build or live-client test.
