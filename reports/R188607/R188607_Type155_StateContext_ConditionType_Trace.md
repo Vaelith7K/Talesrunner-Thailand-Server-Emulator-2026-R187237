@@ -162,3 +162,15 @@ A further full-image xref pass found a concrete writer/rebuilder for the per-con
 - **UNKNOWN:** what component invokes the vtable slot, where its source-record vector originates, whether it is refreshed on login/account switch, and whether the source records are authoritative server data or a derived Client cache.
 - This narrows the next task from generic "find any state writer" to tracing the upstream virtual dispatch and the provider of the 0x24-byte records. Do not equate the map with owned Emblems until that provider is identified.
 
+
+
+## 10. Expanded caller context for the condition-state decrement path
+
+A focused disassembly of the second direct caller region (`0x1415DBF10` onward) narrows the operations immediately preceding `0x141288820`:
+
+- The routine constructs a three-WORD lookup key from its saved input values (`SI`, `DI`, and `R14W`) and passes that key to `0x140CE57E0`.
+- On a successful lookup, it obtains a record-associated descriptor at `record+0x28`. If descriptor DWORD `+0x20` is 3, it unwraps the child pointer at `descriptor+0xB0` and rejects a null child.
+- It then reads the descriptor WORD at `+0` and DWORD at `+0x1C`, obtains the shared condition-state context, and calls `0x141288820` to mutate the matching state record.
+- The caller subsequently performs additional state/object checks and invokes `0x1412940B0`; these follow-up effects do not establish durable Server persistence.
+
+This confirms that the decrement path is reached after a three-WORD keyed resource lookup and a Type-3 descriptor unwrap. It does **not** identify the semantic meaning of the three input words, prove that this caller belongs to Type155/Emblem, or identify the Server packet/database source. The descriptor constructor/loader and resource-to-Type155 caller edge remain open.
