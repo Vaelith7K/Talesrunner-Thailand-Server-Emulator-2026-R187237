@@ -645,3 +645,21 @@ Further inspection of the same pointer array shows entry 22 (byte offset +0xB0 f
 This does not prove that a specific Emblem mission row creates or supplies a Type155 record, nor does it identify the upstream resource/network producer. No Server or SQL changes are justified.
 
 Binary evidence: /mnt/data/files/trgame_unpacked(1).exe, SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. Static disassembly only; no Build/runtime/packet/Live Client test.
+## 37. The shared Type-3 tree is CClientItemList member +0x20; earlier separation from the global registry is corrected
+
+The accessor 0x140031CD0 and initializer 0x140CBDAA0 were followed through their object initialization and RTTI metadata. This resolves the owner of the tree used by both Emblem and State Map paths.
+
+- 0x140031CD0 is a TLS-mediated lazy accessor. It returns object base 0x14298A2E0; when its initialization guard is not ready, it invokes 0x140CBDAA0 and then returns that same static object address. This does not establish a separate per-thread object allocation.
+- Initializer 0x140CBDAA0 writes vftable pointer 0x141E80C70 at object +0x00 and initializes multiple ordered-tree sentinels. The first tree root is stored at object +0x20, i.e. global root pointer 0x14298A300. It allocates a 0x30-byte sentinel and initializes its left/right/parent links and sentinel flag. Sibling roots are initialized at +0x30, +0x40, +0x50, and further object offsets.
+- The vftable's preceding Complete Object Locator resolves its TypeDescriptor name to `CClientItemList`. Therefore 0x14298A300 is specifically the +0x20 ordered-tree member of the `CClientItemList` singleton, not an unrelated tree owned by an unnamed secondary object.
+- CClientItemList vtable methods corroborate the member layout: 0x140CC5180 searches member +0x20 and, for kind-3 values, unwraps +0xB0 before reading a bit at descriptor +0x98. Another method path at 0x140CBCE0E obtains the singleton through 0x140031CD0, resolves a record through 0x140CC5800, invokes 0x140CB7B10, and evaluates the result against a stored threshold. These are consumer methods; they do not identify the +0x20 tree's population routine.
+
+### Correction to earlier boundaries
+
+Sections 31–36 correctly identified the Emblem and State Map lookups as using the secondary object's +0x20 tree, but left open whether that tree was the global registry at 0x14298A300. This section resolves that question: **they are the same tree**. Emblem helper 0x141047460, State Map helpers 0x141288820/0x1412889F0/0x141288B00, and individual record processor 0x141602EC0 all use 0x140031CD0 and therefore query the CClientItemList +0x20 / 0x14298A300 tree.
+
+The separate TLS context returned by 0x1419708C0 (context base 0x142B665B0, member +0x08) remains a different data structure. It must not be conflated with CClientItemList +0x20.
+
+The CClientItemList +0x20 tree's sentinel initialization is now proven, but its actual data population/loader is still unresolved. The RequiredCondition parser's TLS outputs at +0x88/+0xB8/+0xD0 are not proven to populate this tree. Do not assign CPropertyCollectiveRequiredConditionTable as the owner: RTTI for the initialized object identifies CClientItemList.
+
+Binary evidence: /mnt/data/files/trgame_unpacked(1).exe, SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. Static disassembly and RTTI inspection only; no Build/runtime/packet/Live Client test.
