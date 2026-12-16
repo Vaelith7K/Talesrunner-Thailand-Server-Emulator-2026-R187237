@@ -2747,3 +2747,15 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - No production source, protocol mapping, SQL, schema, migration, runtime configuration or live DB changed. No Build, runtime instrumentation or Live Client test.
 - Next batch: trace constructor/loader for the actual type-3 condition descriptor; trace who populates and resets the process-global state context; resolve the Type155 resource-to-condition consumer edge; then follow server-side Emblem acquisition persistence.
 
+
+
+## 2026-12-16 — Type155 per-type state-map reset/rebuild writer found
+
+- Full-image xref scan identified `0x141288DA0(context, conditionType)`: validates supported types, maps 201–222 to slot indices 55–76, clears the selected slot's ordered map and resets its present/active byte.
+- Identified `0x141287BB0(slot, sourceRecords)`: rebuilds a per-type ordered map from source records at 0x24-byte stride, reads each DWORD key at source offset `+0x06), creates 0x30-byte map nodes, retains/reconciles positive-count entries, removes stale keys through `0x1412879D0), and inserts new keys through `0x1412878E0`.
+- Identified wrapper `0x141602530` as a function-pointer/vtable target at VA `0x141F52A00`. It accepts condition type in DX and source-record pointer in R8, resets the slot through `0x141288DA0), rebuilds via `0x141287BB0), and sets the slot present flag. No direct CALL instruction to this target was found; upstream indirect dispatch and source-record provider remain unknown.
+- This is now a confirmed Client-side per-type state-map writer/rebuilder, but it does not establish that the records are Emblem ownership data, nor that they originate from a particular server packet or durable DB table.
+- Detailed findings appended to `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md`.
+- No production code, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build or Client runtime tests.
+- Next: trace the vtable object/registration containing `0x141602530`, identify the source vector passed in R8, map the source record fields to the server response that fills them, and test whether the context is cleared/rebuilt across login/account transitions.
+
