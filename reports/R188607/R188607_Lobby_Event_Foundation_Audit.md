@@ -1162,3 +1162,16 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 1. Inspect `FORWARDTO::PacketHandler::onDispatchPacket` and its callers to determine whether it is a client receive path, server-side forwarding path, or unrelated transport handler.
 2. Continue the EventChannel Daily Mission native factory/script-binding trace independently of the User Book Mission callback branch.
 3. Once alternate dispatch scope is closed, trace each remaining ACK family only if an active parser or direct sender/callback chain is found; otherwise record the client-side support boundary explicitly.
+
+
+## 2026-12-16 — Correction: Daily Mission GUI resource VA and owning routine
+
+- Corrected a prior address attribution after checking the exact binary's file-offset-to-VA mapping and the disassembly of the full native routine.
+- The embedded strings are:
+  - `Item%02d`: file offset `0x1CDBC20`, VA `0x141CDC820`.
+  - `gui2/2022_Dimension/Lobby/2022_Dimension_Mission_ItemList.gui`: file offset `0x1CDBC30`, VA `0x141CDC830`.
+  - `PointLine%d`: file offset `0x1CDBC70`, VA `0x141CDC870`.
+- Therefore VA `0x141CDC820` is the `Item%02d` formatting key, **not** the GUI path. The GUI path is at VA `0x141CDC830`.
+- The small routine at VA `0x1401A3890` only installs the primary vftable `0x141CDC8D0` and optionally allocates a 0x18-byte object; it does not itself load or reference the GUI path. The substantial routine beginning at VA `0x1401A38D0` uses the mission UI keys and, near its tail (VA `0x1401A42FC` onward), copies the GUI path string at `0x141CDC830` into a string/object that it initializes.
+- This correction does not weaken the Daily Mission native/resource relationship; it makes the address and owning routine precise. Preserve the earlier evidence boundary: no direct raw ACK756-to-EventChannel Daily Mission callback connection has been proven.
+- No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build or runtime test was performed.
