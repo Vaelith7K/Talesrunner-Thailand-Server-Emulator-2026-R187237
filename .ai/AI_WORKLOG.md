@@ -3042,3 +3042,17 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - The traced loader path accesses a per-item/per-descriptor ordered tree via `[r13+0x20]`, performs key lookup, and follows its payload. It does not use the CClientItemList singleton accessor `0x140031CD0` in the inspected path.
 - Bounded scan of the traced path found no direct reference to global Type-3 root `0x14298A300` and no call to `0x140031CD0`; consequently this candidate is not demonstrated to populate CClientItemList+0x20. This is a negative boundary only; other loaders may still be the writer.
 - Shared Type-3 registry population and the Type155 State Map batch writer's R8 source-vector producer remain open. No production Server/opcode/SQL/schema/migration/config/DB changes and no build/runtime/packet/Live Client tests.
+
+
+## 2026-12-17 — Triage of CClientItemList accessor callers and nearby tree insertions
+
+- Regenerated a full executable disassembly from the verified binary and counted 1,863 direct callsites to singleton accessor `0x140031CD0`.
+- Reviewed the six accessor-call clusters found near generic ordered-tree insertion helper `0x14002A880`. The candidates were bounded as follows:
+  - `0x14012FEF0`: reads singleton +0x20, then inserts into a temporary tree owned by its input object; not the global registry.
+  - `0x1405C95A0`: reads singleton +0x20 and resolves a Type-3 descriptor, then inserts into a separate tree at caller-object +0xB0.
+  - `0x1405C9760`: reads singleton +0x20 but builds local temporary ordered-tree state; no insertion into the global root is shown.
+  - `0x1405D02F5`: calls `0x140CE6E00`, a lookup/check path for CClientItemList +0xA0, not +0x20.
+  - `0x1417DA617`: calls `0x140CC5380`, which searches an object-owned +0x30 tree and builds a temporary vector.
+  - `0x1418DAED0`: accesses CClientItemList +0x148 and its nested +0x18 tree, a separate member from +0x20.
+- No candidate in this triage is accepted as the Type-3 registry writer. These results are bounded exclusions for the inspected call paths, not proof that no other insertion route exists.
+- The actual +0x20 writer and the Type155 State Map batch writer's R8 vector producer remain unresolved. No production code/SQL/config/DB edits or runtime tests.
