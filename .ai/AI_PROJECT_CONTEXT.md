@@ -1461,3 +1461,19 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 - The Hot Time Event vftable slots 165–170 mapped in the preceding note therefore belong to an initialized `CTRNetEventHandler` callback interface, not an unreferenced table.
 - The secondary callback pointer sequence at VA `0x141F55100` remains unconnected to this singleton by any direct code reference found in the full disassembly. Do not merge that sequence into the primary vftable or claim its owner/consumer is known.
 - This still does not locate raw ACK 1330/1743 parsers or their registration/dispatch. Collection Helper raw615/raw312 remains separate and unresolved. No production Server implementation or runtime test was performed.
+
+
+## 2026-12-16 — Hot Time Event boundary and multi-interface singleton clarification
+
+- Rechecked the six Hot Time Event entries in the RTTI-backed `CTRNetEventHandler` vftable against the exact Client strings and disassembly. Their wrapper bodies use the common diagnostic-registration helper `0x1419D0120`, then route into typed application-side routines (for example `0x1411C5BC0`, `0x1411C5EA0`, `0x1411B75E0`, and `0x1411C5120`). These are post-parse callback paths; they do not read a network packet opcode or establish a wire layout.
+- Important subsystem boundary: the binary also contains distinct `HotTimeEventManager`, `CTRHotTimeEventAdminDlg`, and `CTRHotTimeEventUserDlg` symbols/resources. The six Hot Time callback names must not be presented as proof of the Lobby Event Channel Renewal / Season Pass packet path. No direct relationship between these Hot Time callbacks and the Season Pass UI resource `script/EventChannelRenewal/SeasonPass/EventChannelSeasonPass.data` has been established. Keep Hot Time Event and Season Pass investigations separate.
+- Clarified the singleton initializer at `0x1416467E0`: the storage base `0x142ADBA10` is initialized with several interface/vtable pointers at offsets +0x00, +0x08, +0x10, and +0x18; the RTTI-backed `CTRNetEventHandler` vftable `0x141F51F08` is installed at +0x18. Thus +0x18 is one interface pointer within a larger initialized object, not evidence that the whole object consists solely of `CTRNetEventHandler`. The lazy accessor `0x14010EF50` reserves `0x48B0` bytes and calls this initializer.
+- The Season Pass application callback `0x14163E470` remains downstream UI/model logic: it receives a vector-like range, uses the Season Pass manager/UI model, and updates UI state. Its 24-byte iteration stride is not a raw ACK 1330 wire record size. The corresponding reward callback `0x14163E680` likewise remains post-parse reconciliation logic; its 48-byte stride is not a raw ACK 1743 wire record size.
+- Opcode-name strings `eServer_NEW_SEASON_PASS_USER_INFO_ACK`, `eServer_NEW_SEASON_PASS_REWARD_ACK`, `eServer_NEW_SEASON_PASS_USER_INFO_REQ`, and `eServer_NEW_SEASON_PASS_REWARD_REQ` are present in the Client's opcode-name string pool. They are not direct parser xrefs by themselves; no raw ACK reader or opcode-to-parser registration was proven by their presence. Keep the packet parser and dispatch chain open.
+- No production Server source, opcode map, SQL/schema/migration, runtime configuration, or DB changed. No Release build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Keep Season Pass 1330/1743 as the primary Lobby Event Channel Renewal trace: identify the raw packet receive dispatcher and parser registration, not the downstream UI callback group.
+2. Treat Hot Time Event callbacks as a separate event subsystem unless a concrete cross-reference proves a shared packet route.
+3. Continue Collection Helper 615/312 independently; do not infer it from ordinary Collection Mission handlers.
