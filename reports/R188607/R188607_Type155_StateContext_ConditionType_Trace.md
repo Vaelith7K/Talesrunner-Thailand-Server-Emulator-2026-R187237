@@ -246,3 +246,17 @@ A recheck of the indirect call at `0x141C66318` resolves the ambiguity left in s
 ### Updated conclusion
 
 The generic path is now narrowed to (1) an in-memory path-key registry lookup and (2) a fallback `GetFileAttributesA` check. This closes the identity of the indirect slot but does **not** identify the type-specific parser, successful table loader, Type-3 descriptor constructor, or source-record provider. Continue by tracing the registry tree's insertion/population path and the required-condition table object's successful load lifecycle; do not treat filesystem existence as proof that the text file was parsed.
+
+
+## 16. Registry node `+0x40` is consumed as a table-record index in two generic resource paths
+
+The opaque value returned by `0x14060B450` can now be characterized more precisely for two independent consumers. It is not dereferenced as a pointer in either path; each consumer uses it as an index into a context-owned fixed-record array:
+
+- Caller `0x140608C1B..0x140608C57` obtains the registry result through `0x14060B450`, loads the returned node `+0x40` value, and passes it as the second argument to `0x14060B5D0`. That helper forwards it to `0x14060B350`.
+- `0x14060B350(context, index, output)` reads the record-array begin/end pointers from context `+0x1A0` / `+0x1A8`. It computes the number of records using stride `0xE5`, rejects an index outside that count, then copies exactly `0xE5` bytes from `begin + index*0xE5` to the output buffer.
+- A separate caller at `0x14002AC30` obtains the same registry-node field and passes it to `0x141A605F0`. That routine calls `0x141A60500`, which reads the same context array-bound fields `+0x1A0` / `+0x1A8` but validates and copies records with a different stride, `0x11D`. The selected record is copied from `begin + index*0x11D`.
+- The two consumers then construct different-sized generic resource/cache objects (allocation sizes `0x2B8` and `0x2F0` respectively) from their selected record buffers. The `0x14002AC30` path's failure text includes `CTextFileToPackage - "%s"`, confirming that this is a generic text-to-package conversion path, not evidence of the required-condition table parser.
+
+### Revised interpretation
+
+For these consumers, registry node `+0x40` is a **numeric record index**, and the associated context determines which fixed-record array and stride apply. This explains why the field must not be described as a universal object pointer. The two observed formats (`0xE5` and `0x11D`) are generic resource records; neither has yet been tied to `EssenCollectiveRequiredCondition.txt`, the `CPropertyCollectiveRequiredConditionTable` lifecycle, or Type-3 condition descriptors. The registry tree's insertion logic and the actual required-condition successful parser remain open.
