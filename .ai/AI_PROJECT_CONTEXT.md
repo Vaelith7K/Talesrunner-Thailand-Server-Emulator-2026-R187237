@@ -1782,3 +1782,36 @@ The exact R188607 Client contains EventChannelDailyMission.data (file offset 0x1
 1. Trace the registration/insertion sites that populate `CMissionMsgDispatcher` records and decode the meaning of fields `+0x20` and `+0x30`.
 2. Inspect the exact EventChannel Renewal Daily Mission resource data/configuration to determine the runtime MissionType value only if the serialized resource representation can be read without guessing.
 3. Keep the native Daily Mission component and network ACK756/1625 routes separate until a direct dispatch/callback chain is found.
+
+
+## 2026-12-16 — CMissionMsgDispatcher's native mission-data loading path separated from EventChannel networking
+
+- Continued the R188607 Client analysis from the confirmed `CMissionMsgDispatcher` singleton and inspected its RTTI-backed virtual methods, constructor, and nearby loader/error strings.
+- The binary embeds the following explicit native loader/resource identities in the same mission subsystem:
+  - `CMissionMsgDispatcher::loadInfoFile`
+  - `script/mission/EssenMissionInfo.txt`
+  - `script/mission/EssenMissionConditionGroup.txt`
+  - `script/mission/EssenMissionConditionGroupList.txt`
+  - `script/mission/EssenMissionRewardInfo.txt`
+  - `CMissionConditionInfoLoader::loadMissionInfo`
+  - `CMissionConditionInfoLoader::loadConditionInfo`
+- Code references to the `CMissionMsgDispatcher::loadInfoFile` diagnostic label occur in the singleton's loader/error handling region. This establishes that the dispatcher is part of the Client's general Essen mission metadata subsystem, with file-backed mission/condition/reward definitions. It is not a class that can be assumed to be exclusive to EventChannel Renewal Daily Mission.
+- The RTTI-backed object at VA `0x142B648D0` is initialized by accessor `0x141722140`; constructor `0x141721E00` installs the vftable address point `0x141F65028`, initializes several collections/subobjects, and invokes its subordinate initialization path. The vtable includes mission-subsystem methods, while the resource/error strings identify the data-loading role.
+- The virtual method at VA `0x141729ED0` accepts a tagged data block whose leading 32-bit tag must equal `0x0B`; it then parses a vector of 24-byte records and dispatches on a per-record tag/value through helper `0x14172A370`. The latter validates/dispatches a bounded code range (1–25) into a small number of branches, including a path that checks application singleton state and calls a virtual method on a nested object. This is evidence of typed mission-data/message registration processing, but the exact meaning of the record tags and nested callback is not yet established.
+- The constructor and loader evidence clarifies the scope of the earlier selector discovery:
+  - Daily Mission UI resource property `MissionType` is definitely the key passed into `CMissionMsgDispatcher`'s shared registry query.
+  - The queried registry belongs to the general mission dispatcher, which also loads Essen mission/condition/reward metadata.
+  - This makes a shared mission-metadata/message-dispatch role more plausible than an EventChannel-exclusive registry, but does **not** prove the Daily Mission Renewal UI and the Essen mission loader share the same business records in every runtime mode.
+- Evidence classification:
+  - `CMissionMsgDispatcher` owns the singleton and has explicit Essen mission metadata loaders/resources: **Confirmed**.
+  - Its tagged type-11 virtual path parses fixed-stride records and performs typed dispatch: **Confirmed**.
+  - Interpretation of those records as registrations for a particular Daily Mission UI callback or as network ACK dispatch entries: **Unknown**.
+  - A direct connection from raw ACK756/1625 to `IEventChannelRenewalDailyMission::onRecvAnniversaryReceiveRewards`: **Still unproven**.
+- No Production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or database changed. No build or runtime test was performed.
+
+### Next investigation
+
+1. Trace the caller/loader that supplies tagged type-11 blocks to `CMissionMsgDispatcher` and identify their source files/data structures.
+2. Identify the exact field semantics in the 24-byte records and the typed dispatch codes without assigning business names from numeric values alone.
+3. Independently trace the EventChannel Renewal Daily Mission factory/script binding and ACK756/1625 route; do not infer the network callback from the shared mission subsystem's existence.
+4. After closing that separation, continue the other Event ACK families only through concrete receive interfaces and parser/callback evidence.
