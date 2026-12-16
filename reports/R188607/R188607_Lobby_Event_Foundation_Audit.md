@@ -1542,3 +1542,35 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 - Important unresolved possibilities include distinct construction/initialization paths, an overlay/subobject interpretation, or a later overwrite of the key field. No writer that transforms this field into a valid interface pointer has yet been proven. The runtime identity of the ACK771 recipient remains **Unknown / not proven**.
 - This correction supersedes the previous note's claim that the base initializer leaves +0x08 zero. The direct ACK771 -> Daily Mission callback chain remains unproven.
 - No production source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build/runtime test performed.
+
+## Additional pass — constructor path separation and point-family audit (2026-12-16)
+
+### ACK771 / Daily Mission recipient
+
+The +0x08 field evidence must be separated by constructor path:
+
+- 0x1419D1C50 common initializer is called from constructor path 0x1401A41B0 (direct caller 0x14015302E). It writes a 32-bit registry/index value at object+0x08 and registers the object through 0x1419D2370.
+- The manager registration store is in separate constructor-like routine 0x1401A43E0: it stores address this+0x08 in manager 0x14018DF50 field +0x10. That routine installs the same three vtable address points but does not directly call 0x1419D1C50; its known code reference is adjustment thunk 0x1401A7D90 (RCX-=0x10; tail jump).
+- It is therefore not established that the +0x08 key written in the first constructor path is the same live object field used by the manager registration in the second path. The previous apparent key-vs-vptr contradiction was based on merging these constructor paths. Do not assert either that the manager pointer necessarily references the registry key or that it is a valid Daily Mission interface.
+- ACK771 wrapper 0x1415DE500 still dereferences the manager target as interface-like and calls slot +0x18. Dynamic target value and final class/method remain Unknown / not proven. Direct ACK771 -> Daily Mission method 0x1401A5E60 is not established.
+
+### Point-related callback family separation
+
+- Routine 0x141639D40 contains a diagnostic call using OnRecv_POINT_GATHERING_ADD_POINT_BY_POTION_ACK(%d) at VA 0x141CE3530.
+- This establishes a distinct Point Gathering/potion-related callback path in the client. It must not be conflated with EventChannel Renewal GET_USER_POINT ACK1277, USE_DAY_PERIOD_POINT ACK450, or USE_EVENT_PERIOD_POINT ACK2036.
+- No direct opcode-1277/450/2036 connection was found in this routine. Its callback class/registration and exact ACK source remain unassigned.
+
+### Event receive coverage retained
+
+| Family | ACKs | Main CNetClientManager dispatcher |
+|---|---:|---|
+| New Season Pass | 1330, 1743 | Typed cases |
+| Daily Event Mission | 756, 1625 | Typed cases |
+| Anniversary Receive Reward | 771 | Typed case; recipient unresolved |
+| Schedule Reward | 1007, 927 | Unknown.protocol fallback |
+| EventChannel User Point | 1277, 450, 2036 | Unknown.protocol fallback |
+| Team Lucky Bag | 1237, 748 | Unknown.protocol fallback |
+
+Scope: fallback result applies only to the inspected main dispatcher. It does not prove the opcodes are globally unsupported or exclude a separate transport/bridge path.
+
+No Production Server handler, mapping, SQL/schema/migration, runtime configuration, DB change, build, or live-client test was performed.
