@@ -3244,3 +3244,12 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - The existing ACK serializer writes a 36-byte item record after logical opcode587. The previous Client callback trace matches several field offsets, but exact raw691 parser framing/count-prefix and parser-to-callback ownership remain unresolved.
 - No production source, opcode approval, SQL/schema/migration, runtime config, or DB changed. No build/runtime/live Client test performed. Rank 1 remains active; Rank 2 has not started.
 - Audit update commit created in this pass: `f5bfbbad284a6ed2fe22b4cdd8866d5a385f5054`.
+
+
+## 2026-12-17 — EventChannelRenewal viability gate revalidation
+
+- Revalidated the Client bootstrap and main receive-dispatch findings against the current Lobby Event audit. EventChannelRenewal UI resource loading is confirmed, but its seven named generic ACK candidates (450, 748, 927, 1007, 1237, 1277, 2036) all route to the main dispatcher's Unknown fallback. The inspected outbound immediate-operand pass did not establish network-submitted builders for the seven named generic requests (726, 799, 1070, 1227, 1579, 1797, 1811).
+- Positive controls: raw2170 TR Auction, raw1330 Season Pass UserInfo, and raw1743 Season Pass Reward have dedicated receive parsers. Keep Auction (2170), Stock Exchange (2168), generic EventChannel candidates, and legacy Mission/Collection routes distinct.
+- Decision: do not implement generic EventChannel request/ACK handlers or approve mappings from enum names alone. Continue with concrete Lobby navigation and Client-proven nested Auction / Season Pass paths; first establish a real UI action -> request serialization -> network send for any generic candidate before implementation.
+- Static revalidation only. No production source, opcode mapping/approval, SQL/schema/migration, runtime config, or DB changed. No Release build or Live Client test. Rank 1 remains active; Rank 2 not started.
+- Audit update commit: `f977ab592f5f6e336db08cbe3d1b655df2ff1ec0`.
