@@ -628,3 +628,20 @@ For Type155 specifically, the State Map writer maps type 155 to the direct slot 
 The upstream producer that supplies R8 to 0x141602530 is still unresolved; the function is present at pointer-array entry 20/+0xA0 at 0x141F52960, with no direct CALL xref identified. We have proven the consumer-side Emblem → evaluator → State Map relationship and the State Map record key/mutation fields, but not yet which resource/network input populates Type155 records or whether the Emblem resource contributes those exact records.
 
 Binary evidence: /mnt/data/files/trgame_unpacked(1).exe, SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. Static disassembly only; no Build/runtime/packet/Live Client test.
+## 36. A sibling dispatch entry processes individual 0x24 State Map records through the same Type-3 descriptor tree
+
+Further inspection of the same pointer array shows entry 22 (byte offset +0xB0 from 0x141F52960) targets 0x141602EC0. This routine provides a second path into the per-type State Map and clarifies the record-to-descriptor relationship.
+
+- 0x141602EC0 receives a record pointer in RDX and retains it in RSI. It requires DWORD[record+0x06] to be positive, obtains the secondary object via 0x140031CD0, and searches that object's +0x20 ordered tree using the same DWORD[record+0x06] key.
+- The matched tree value is checked for descriptor kind DWORD +0x20 == 3; if so, the routine unwraps child +0xB0. It then reads a string-like field at descriptor +0x28 and passes it with DWORD[record+0x1A] to 0x1418D90D0. The string's semantic meaning is not yet identified.
+- The routine obtains the shared State Map context via 0x1412887B0, reads WORD[record+0x00] as the condition type, computes the same per-type slot rule (201–222 normalized to 55–76; other types direct), and calls 0x141287D80 with the slot and original record. That helper indexes by DWORD[record+0x06] and inserts/copies the full 0x24-byte record into the slot's record vector/index.
+- Later branches inspect record DWORD +0x1A, byte +0x22, and WORD +0x02, and may resolve an associated item/config record through 0x140CC5800. These fields are observed but their business semantics remain unnamed.
+- This routine is at pointer-array entry 22, while batch rebuild routine 0x141602530 is entry 20. Both are in the same contiguous function-pointer array and use the same shared State Map context, record key offset +0x06, and 0x24-byte record format. This strongly supports a common record schema, but the exact dispatcher/owner and the source of the batch vector passed in R8 to 0x141602530 remain unlocated.
+
+### Emblem relationship strengthened
+
+0x141602EC0 and Emblem helper 0x141047460 both obtain the secondary object through 0x140031CD0 and query its +0x20 ordered tree, with the same kind-3 / child +0xB0 descriptor convention. The State Map record's DWORD +0x06 is therefore a key into the same descriptor registry family that Emblem uses to resolve conditions. Combined with Section 35, the proven chain is: Type155-capable 0x24 record (WORD +0 type selector, DWORD +6 descriptor key) -> secondary Type-3 descriptor -> per-type State Map; Emblem mission path -> secondary Type-3 descriptor -> recursive evaluator -> per-type State Map.
+
+This does not prove that a specific Emblem mission row creates or supplies a Type155 record, nor does it identify the upstream resource/network producer. No Server or SQL changes are justified.
+
+Binary evidence: /mnt/data/files/trgame_unpacked(1).exe, SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. Static disassembly only; no Build/runtime/packet/Live Client test.
