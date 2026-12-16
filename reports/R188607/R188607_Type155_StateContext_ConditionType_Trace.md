@@ -376,3 +376,21 @@ A further pass followed the helper that reads the Type-3 predicate's map and one
 The `context+0x08` map's node layout and one cross-map consumer are now better characterized. Its entries still have no proven resource producer, row schema, semantic table owner, or Emblem association. The `+0x28` map is demonstrably consulted by a routine that reads `+0x08`, but it is not demonstrated to be the producer of `+0x08`. Continue by tracing the actual insertion sites for the `+0x08` root and classifying callers of the shared lookup helpers. Do not implement Server or SQL behavior from these structures alone.
 
 Binary evidence: `/mnt/data/files/trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. No production source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/Live Client test.
+
+
+## 24. The Type-3 descriptor and TLS +0x08 predicate meet in the CharacterSlot item-info UI path
+
+This pass classified a previously open direct lookup caller and followed the descriptor branch in the same routine.
+
+- Function `0x1411E6EC0` obtains the TLS-accessed context through `0x1419708C0`, takes a pointer to an object member at `+0x1C`, and calls `0x141970950`. This is another direct consumer of the `context+0x08` tree used by `0x140CB5A50`; it is not a producer.
+- Later in the same function, for each candidate DWORD, it searches a separate global ordered tree rooted at `0x14298A300`. The matched node's value pointer is at `+0x28`; if the descriptor kind at `+0x20` is 3, the code unwraps the child pointer at `+0xB0`. It then passes the unwrapped descriptor (or fallback pointer) into `0x1411E72F0` to construct a formatted item-info string. This is a concrete same-caller association between the TLS +0x08 membership lookup and a Type-3 descriptor lookup, while preserving that they are two different trees.
+- The enclosing routine's GUI item-info construction includes the literal field name `EmblemRank` at `0x141EF5338` (also referenced from `0x1411E7EC9` and `0x1411EA7E4`) and the surrounding CharacterSlot item-info resource strings. This places the combined predicate/Type-3-descriptor path inside an item-info UI flow that includes an EmblemRank field. It is useful Emblem-adjacent evidence, but it does not prove that the `context+0x08` tree itself stores Emblem ranks or that every Type-3 descriptor is an Emblem condition.
+- Another lookup consumer, `0x1401149D0`, also uses `context+0x08` with an object member at `+0x1C`; after a match it resolves an item/config record through `0x140CC5800` and a callback. This reinforces that the tree is a shared condition/membership lookup used by more than one UI/client path, but the node vector pair semantics remain unknown.
+- The static cleanup routine at `0x141C5D55E` reads the global root pointer at `0x142B665B8`, obtains its right-child/root member, calls `0x141973DC0` to clear the tree, then frees the 0x50-byte sentinel allocation. This independently confirms the +0x08 tree is a 0x50-byte-rooted tree member. It is teardown evidence, not a population path.
+- `0x14298A300` is read by many additional functions across the Client; this pass did not establish its owning loader or prove that it is the State Map writer's output. Do not conflate it with the TLS-accessed `context+0x08` tree.
+
+### Revised conclusion
+
+We now have a direct same-function data-flow from the `context+0x08` membership lookup to a separate Type-3 descriptor lookup and formatter in the CharacterSlot item-info UI routine, whose GUI construction also contains the `EmblemRank` field. This narrows the investigation toward Emblem-adjacent item-info/condition presentation. It remains Client-only correlation: no exact Emblem table row-to-map producer, semantic pair names, Server authority, or persistence path is proven. Continue tracing the insertion path for `context+0x08`, the owner/loader of `0x14298A300`, and the call chain that supplies the item-info object. No Server or SQL implementation is justified yet.
+
+Binary evidence: `/mnt/data/files/trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. No production source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/Live Client test.
