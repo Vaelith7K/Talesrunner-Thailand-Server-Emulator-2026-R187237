@@ -1956,3 +1956,9 @@ The exact R188607 Client contains EventChannelDailyMission.data (file offset 0x1
 1. Identify concrete classes and registration sites that populate global observer slots 0x142AE03C8/0x142AE03D0/0x142AE03E0 and the keyed registry owned by 0x14018DF50; compare their vtables against the Daily Mission interface only after class identity is established.
 2. Trace the Daily Mission constructor thunk 0x1401A7D90 into its runtime factory/registration path.
 3. Trace outbound ANNIVERSARY_RECEIVE_REWARD_REQ=1033 sender/caller independently; do not infer it is the request corresponding to this Renewal UI callback solely from the shared Anniversary label.
+
+
+## 2026-12-16 — Daily Mission request 1033 ownership correction
+
+- The Renewal Daily Mission component's GetBtn action is now confirmed to call the shared request builder 0x14070BB30, which emits opcode 1033 followed by Int32(EDX), Int32(R9D), and UInt8(R8B). The direct callsite is 0x1401A5C09 in routine 0x1401A5A90, gated by the exact UI action string "GetBtn". Caller values originate from component offsets +0x160 and +0x164; byte is 0xFF. Their business meanings remain unknown.
+- ACK771 path remains a separate evidence question. Constructor 0x1401A43E0 registers this+0x08 into manager 0x14018DF50 at +0x10, and ACK771 wrapper 0x1415DE500 dispatches through that same manager slot +0x10 at virtual +0x18. This is a strong structural match, but the dynamic interface/vptr at this+0x08 is not yet identified; do not claim the final target is 0x1401A5E60 until proven.
