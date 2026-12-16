@@ -2931,3 +2931,12 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - These are output-structure proofs, not semantic labels. Neither body establishes a direct write to global tree `0x14298A300`, TLS context +0x08, or Type155's 0x24-byte State Map source records. Keep source-column meanings and downstream consumers open.
 - Updated report section 29 and continuity notes only. No production Server source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/packet/Live Client test.
 - Next: trace readers of the loader object's +0x20 and +0x80 members; separately trace the RequiredCondition parser's resource outputs and identify the global Type-3 registry insertion/owner. Do not merge these resource tables based on common dispatcher ownership alone.
+
+
+## 2026-12-16 — Emblem mission-info resource loader identified as a separate path
+
+- Located the exact Client resource `script/mission/EssenEmblemMissionInfo.txt` and its loader `0x141045E60`, called by the Emblem-manager initialization path `0x141043B80`. That initializer sets up ordered-tree sentinels at manager offsets +0xD0 and +0xE0; surrounding diagnostic strings identify the class family as `CTREmblemManager`.
+- The loader checks for exactly seven row tokens, parses multiple integers through CRT atoi, inserts the primary parsed key (EBX) into manager tree +0xD0 with a 24-byte payload, and builds a second keyed index in manager tree +0xE0 using the value at local +0x54 as key and +0x50 as the update value.
+- This gives a concrete Emblem-specific resource/index chain, separate from `EssenCollectiveAttr.txt`, `ScriptCollectiveAttrConditionDesc.txt`, and `EssenCollectiveRequiredCondition.txt`. The two Emblem indexes are not proven to be global Type-3 registry `0x14298A300`, TLS context +0x08, or Type155's 0x24-byte State Map records. Keep their schemas and consumer paths unresolved.
+- Added report section 30 and continuity notes only. No production Server source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/packet/Live Client test.
+- Next: identify readers of CTREmblemManager fields +0xD0/+0xE0 and determine whether any descriptor or condition pointer flows from those records into `0x140CB7B10` or the global Type-3 registry. Maintain the separation until an explicit data-flow edge is found.
