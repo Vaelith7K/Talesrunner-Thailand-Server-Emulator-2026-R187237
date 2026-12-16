@@ -2580,3 +2580,20 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 - Additional receive-side search did not identify an alternate typed parser/registration for ACK1007/927, 1277/450/2036, or 1237/748. Main dispatcher fallback remains the only proven receive classification.
 - Current status: no proven native ownership path for these three families. Keep all exact payload layouts, callback targets, DB semantics and server-side behavior Unknown. Do not borrow generic Lucky Bag, Point Gathering, Stock Exchange or Daily Mission handlers.
 - No production handler, opcode mapping, SQL/schema/migration, runtime configuration or DB change. No build or live-client test.
+
+
+### 2026-12-16 — Larger pass: alternate FORWARDTO transport and EventChannel boundary
+
+- Inspected the exact R188607 embedded ForwardToMessageData.proto and ForwardToMessageCmd.proto descriptors, plus native FORWARDTO registration symbols.
+- FORWARDTO has a separate command namespace (NONE, key exchange, heartbeat, echo, registration, broadcast and broadcast-chat commands), not the eServer application opcode namespace used by EventChannel.
+- REGIST schema fields are servernum, roomkind, roomhandle, gameindex and userhandle. Broadcast variants carry generic opaque data; chat variants add game-index/team-chat fields. Native symbols ClientForwardToManager::Start(..., eRoomKind, ..., gameindex, ...) and FORWARDTO::ClientTcpSession support the room/session-forwarding interpretation.
+- FORWARDTO::TcpSession::onRegisterHandlers and ClientTcpSession::onRegisterHandlers_SocketThread / _MainThread register handlers by FORWARDTO::CMD::ECMD and EDISPATCH; the PacketHandler registration path is distinct from the main CNetClientManager application-opcode dispatcher.
+- Result: FORWARDTO is not a typed alternate dispatcher for Schedule Reward ACK1007/927, EventChannel User Point ACK1277/450/2036 or Team Lucky Bag ACK1237/748. The opaque broadcast byte field means arbitrary payload transit cannot be globally excluded, but there is no direct EventChannel opcode/schema/handler mapping in this channel.
+- The main dispatcher’s Unknown.protocol classifications remain scoped to that dispatcher. Do not interpret this pass as proof that the event systems are globally unsupported.
+- No production code, opcode mappings, SQL/schema, runtime configuration or DB changed. No build or live-client test was run.
+- Repository branch verification: work/r187237-room-inner-opcode-compat compared identical to the previously verified commit a646ba66f2b7d63b377c72f74aa44507ad97a377 before this documentation update (0 ahead / 0 behind).
+
+Next:
+1. Continue from the Lobby Event resource/manager boundary and inspect any concrete UI/script-to-network bridge for Schedule Reward, Event User Point and Team Lucky Bag.
+2. Search for a server-side legacy implementation only after identifying a matching packet contract; keep legacy sources read-only and adapt into new files only when the schema is supported.
+3. Preserve the distinction between typed event dispatch and opaque FORWARDTO broadcast payloads.
