@@ -1,0 +1,86 @@
+# R188607 Type155 — Collective Condition Resource Crosswalk
+
+- Target Client: R188607
+- Server branch: `work/r187237-room-inner-opcode-compat`
+- Research resource repository: `Vaelith7K/TalesRunner-R188607-Server-Research`, branch `main`
+- Scope: read-only resource crosswalk for Type155 / Helper Mission Emblem enumeration.
+- Production source, opcode mappings, SQL, migrations, runtime configuration and database were not changed.
+
+## 1. New resource evidence
+
+The Research repository contains these exact resources:
+
+| Resource | Blob SHA | Observed schema / content |
+|---|---|---|
+| `script/clientiteminfo/essencollectiverequiredcondition.txt` | `407a0841022ae179299f462f29ec24412e8b0020` | `fdRequiredConditionNum,fdConditionType,fdConditionValue`; 11 rows, all Type 1, Values 1–11 |
+| `script/clientiteminfo/scriptcollectiveattrconditiondesc.txt` | `d475b1d9dc57bb6c1f3d0c010202bbc7c034c8db` | `fdConditionType,fdConditionValue,fdDesc`; descriptions for Type 1 / Values 1–11 |
+| `script/clientiteminfo/essencollectiveattr.txt` | `4cd95e9f085e90083fbba4481868b5f579bd7d11` | `fdNum,fdRequiredConditionID,fdAttrType,fdAttrValue`; 33 rows referencing required-condition IDs 1–11 |
+
+The required-condition resource contains these value labels (original Korean text preserved here as the resource's own descriptions):
+
+1. 서바이벌 암산왕
+2. 잊혀진 천사신전
+3. 보스 트레이닝
+4. 알리바바
+5. 넷이서 한마음
+6. 지옥의 불길
+7. 빙하시대
+8. 피리부는 사나이
+9. 달콤한 과자 숲
+10. 피터팬
+11. 개구리 왕자
+
+The collective-attribute resource associates the 11 required-condition IDs with 33 attribute rows. All 33 rows have `fdAttrType=2`; values repeat in 0.3 / 0.5 / 1.2 groups. This establishes a real Client resource model for Collective Attribute conditions, but does not by itself prove that Type155's ItemEX-linked predicate uses this model.
+
+## 2. EmblemInfo → ItemEX join rechecked
+
+The R188607 Research resource `script/mission/tblembleminfo.txt` (blob SHA `a4a0a507f4f5c273006143832a92ee942dcaed91`) supplies the EmblemInfo `fdHiddenRank` values. The UTF-16LE ItemEX resource `script/clientiteminfo/tblavataritemdescex.txt` (blob SHA `fc51cef7123a7fdd398a7faf2b7c05a3e6ae8b92`) uses `fdNum` as its first field.
+
+A crosswalk of the resource keys found 305 ItemEX rows whose `fdNum` matched an EmblemInfo `fdHiddenRank` key among 1,419 distinct EmblemInfo keys. This is resource-key intersection evidence, not proof that all 305 entries pass the Client predicate or are user-owned.
+
+Concrete first record:
+
+- EmblemInfo row 1: `fdHiddenRank=7538`, `fdItemNum=7526`.
+- ItemEX row 7538: `7538,10877,10727,false,0,1`.
+- Thus the exact key match is `fdHiddenRank 7538 → ItemEX fdNum 7538`.
+- The earlier report crosswalk identifies ItemDesc 10877 as `fdType=4` and ItemDesc 10727 as `fdType=3`. The ItemEX row references those as VirtualItemDesc and SupplyItemDesc respectively.
+
+The existing disassembly trace establishes that Type155's enumerator reads EmblemInfo record +0x3C (`fdHiddenRank`), searches the `CClientItemList +0x20` tree by that key, reads the linked value at tree-node +0x28, and for runtime record type 3 follows a non-null +0xB0 pointer as a condition object.
+
+The exact construction and ownership of that +0xB0 object are still unresolved. The ItemEX row's SupplyItemDesc reference and its type-3 ItemDesc value are a useful lead, not proof of the pointer's source or semantics.
+
+## 3. Condition field crosswalk — evidence classification
+
+The predicate trace previously established that a child condition record is read as:
+
+- WORD at child +0: passed as the condition-type argument.
+- DWORD at child +0x1C: passed as the condition-key/value argument.
+
+The newly found Client resource schemas expose the corresponding conceptual pair `fdConditionType` and `fdConditionValue`. Their exact names and widths make them a strong candidate crosswalk for the predicate's type/key pair.
+
+Classification:
+
+- **CONFIRMED:** the three named Client resources exist at the listed Research-repository blob SHAs; required-condition IDs 1–11 all use condition type 1; the description resource has matching type/value entries; the 33 collective-attribute rows reference required-condition IDs 1–11.
+- **CONFIRMED:** EmblemInfo `fdHiddenRank` keys intersect ItemEX `fdNum`; row 7538 is an exact verified example.
+- **STRONGLY SUPPORTED, not yet proven:** predicate child WORD/DWORD fields correspond to `fdConditionType` / `fdConditionValue`.
+- **UNKNOWN:** whether the +0xB0 condition object is populated from `EssenCollectiveRequiredCondition`, `EssenCollectiveAttr`, another ItemEX-linked resource, or a separate runtime structure.
+- **UNKNOWN:** whether Type155's Boolean result is durable Emblem ownership, possession of a supporting ItemEX/SupplyItemDesc, a Collective Attribute state, or a combination of these.
+- **UNKNOWN:** the semantic owner and field meaning of the predicate's +0xE78 / +0xE88 fallback trees and the +0x1A count field.
+
+Do not convert the 305-key intersection into a progress count. Do not implement Type155 as an owned-emblem count based on these resources alone.
+
+## 4. Next decisive reverse-engineering batch
+
+1. Re-open the exact R188607 Client binary and trace all writes/constructors that populate the ItemEX linked object at tree-node +0x28, especially the +0x20 record-type field and +0xB0 condition pointer.
+2. Trace the resource loaders for `EssenCollectiveRequiredCondition`, `EssenCollectiveAttr`, and `ScriptCollectiveAttrConditionDesc`; establish whether their records are attached to the ItemEX object or a separate manager.
+3. Identify the source of each child condition's WORD type and DWORD key at +0x1C; verify whether these are the resource's `fdConditionType` and `fdConditionValue`.
+4. Trace the +0xE78 and +0xE88 maps to their population routines and determine whether they represent inventory, equipped items, account attributes, or another cache.
+5. Only after the data owner is established, inspect the actual Emblem SQL definitions/schema and trace the Server's successful acquisition write path to decide whether a durable progress read model is possible.
+
+## 5. Verification boundary
+
+- Research resource retrieval: completed from GitHub `main`; blob SHAs recorded above.
+- Resource key crosswalk: static data analysis only.
+- Client binary constructor/data-flow proof: not completed in this increment.
+- Server implementation / SQL / DB: unchanged.
+- Build, runtime and live-client verification: not performed.

@@ -2102,3 +2102,12 @@ The R188607 opcode table's broad name-intersection is not authoritative protocol
 - Legacy usp_anniversaryReceiveReward checks threshold and existing claim, inserts the claim, calls usp_giveItemByDescNum, then returns rewardItemNum. It has no explicit transaction around claim+grant and does not check @ret; old C# treats a returned rewardItemNum as success. Do not copy it unchanged. Old ReceiveReward parser is Int32+UInt8 (5 bytes), while R188607 raw1033 sends Int32+Int32+UInt8 (9 bytes); old ObjectAction reads 12 bytes.
 - Legacy SQL has only older Competition Event Season Pass support (fdReceivedSeasonPassRewardLevel / usp_competitionEvent_pointReward); no modern EssenNewSeasonPass, UserNewSeasonPassPoint, or UserNewSeasonPassReward definitions. The current NewSeasonPass query requires an actual R188607 DB schema export.
 - No legacy source/SQL copied or changed; no active production changes/build/live test.
+
+
+## Current investigation focus — Type155 (2026-12-16)
+
+- The active continuing workstream is Helper Mission Type155 / Emblem condition evaluation. Keep the Type155 trace in `reports/R188607/R188607_Type155_Recursive_Condition_Predicate_Trace.md` and the resource crosswalk in `reports/R188607/R188607_Type155_Collective_Condition_Resource_Crosswalk.md`.
+- New read-only resource evidence: `EssenCollectiveRequiredCondition` has 11 entries, all condition type 1 / values 1–11; `ScriptCollectiveAttrConditionDesc` supplies matching labels; `EssenCollectiveAttr` has 33 rows referencing required-condition IDs 1–11. This is a strong candidate crosswalk for predicate child WORD type + DWORD key, but the ItemEX +0xB0 constructor/loader linkage remains unproven.
+- A key intersection scan found 305 ItemEX `fdNum` values matching EmblemInfo `fdHiddenRank` keys (1,419 distinct EmblemInfo keys). This is metadata linkage only, not user ownership or a progress count.
+- Next decisive gate: trace ItemEX linked-object construction and +0xB0 condition pointer; trace collective-resource loader ownership; trace +0xE78/+0xE88 fallback map population. Do not implement Type155 as an owned-Emblem count until the account-state owner and durable Server/DB write path are proven.
+- Preserve the earlier finding that the current repository's Emblem SQL definitions are unavailable; do not invent schema/procedure behavior from names alone.
