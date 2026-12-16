@@ -2178,3 +2178,10 @@ The R188607 opcode table's broad name-intersection is not authoritative protocol
 
 - Section 12 of `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md` qualifies the earlier vtable hypothesis: `0x141602530` is confirmed as an entry in a contiguous `.rdata` code-pointer array at `0x141F52960` (+`0xA0`), but the preceding QWORD is executable code rather than an MSVC Complete Object Locator, and no direct array-base code reference or direct CALL was found.
 - Treat it as a function-pointer-table target only. Its table owner, dispatch mechanism and C++ virtual-method status remain unknown. No production code/SQL/mapping/config changed; no Build/runtime test.
+
+
+### Type155 required-condition resource registration xref — 2026-12-16
+
+- The exact Client path `script\\ClientItemInfo\\EssenCollectiveRequiredCondition.txt` is referenced at `0x141908003` and copied into a string object through `0x140029AF0`. This is one entry in a broad static script-resource path initialization routine, not a demonstrated parser/loader.
+- `PropertyCollectiveRequiredConditionLoadFailed - %s` is referenced at `0x141C15842` from an error/diagnostic path that selects a stored/default resource path. This does not prove successful parsing or descriptor construction.
+- RTTI-like names for the required-condition table, collective builder and condition-check classes are present, but their constructor/dispatch ownership and link to Type-3 descriptor `+0xB0` remain unproven. Continue tracing the generic resource dispatcher and type-specific parse callback before making Type155/Emblem or Server-persistence claims. No production code/SQL/mapping/config changed; no Build/runtime test.
