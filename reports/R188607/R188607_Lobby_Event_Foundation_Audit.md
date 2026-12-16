@@ -1882,3 +1882,33 @@ A focused Client/Server cross-check closes the nested TR Auction command pairing
 This materially improves the protocol evidence for the Lobby Event → Auction Quick Win, but does not close Lobby navigation, Event list/detail, EventChannel generic request/ACK, or runtime acceptance. Structural count remains **3/6**; Rank 1 remains open and Rank 2 has not started.
 
 No production C# source, opcode mapping/approval, SQL/schema/migration, runtime configuration or DB changed. No Release build, runtime capture, or Live Client test was performed.
+
+
+## 2026-12-17 — TR Auction raw-wire dispatch and TX bypass design proof
+
+A further source-level check of the active R188607 profile resolves an important two-direction hazard in addition to the RX collision.
+
+### RX proof
+
+- `ClientConnection.HandleReceived` reads the raw outer opcode into `wire`, then immediately calls `Profile.Rx.Resolve(wire, ...)` before the ordinary logical-opcode switch.
+- The R188607 table contains the explicit legacy entry `eServer_THANK_OFFERING_PROTOCOL`: raw **2162** → logical **2170**. It contains no dedicated outer-table entry for the nested TR Auction protocol on raw **2170**; absent a dedicated pre-resolver branch, raw 2170 identity-falls through to logical 2170 and reaches the Thank Offering switch.
+- The Thank Offering switch reads a 32-bit nested command and then skips a further four bytes before its legacy subcommand switch. The existing Thank Offering handlers use their own SQL procedures and serializers. That parser is not a compatible substitute for the TR Auction parser.
+- Therefore an R188607 raw-2170 Auction branch must be keyed on the original `wire` value and execute **before** `Profile.Rx.Resolve` and before the legacy switch. The raw-2162 → logical-2170 legacy path must continue through the existing resolver unchanged.
+
+### TX proof — critical second half
+
+- `ProtocolProfile.Create(..., broadSystemMappings: true)` selects `R188607BroadTestMappingSet` for both RX and TX.
+- The broad set derives TX inverse pairs from every non-identity row in `R188607OpcodeTable`. Consequently the existing row raw2162 → logical2170 creates TX logical **2170 → raw2162**.
+- `ClientConnection.SendAsync(NetPacket)` ultimately applies `Profile.Tx.Resolve` through `EncryptPacket(..., applyOuterOpcodeTranslation: true)`. Thus a future Auction ACK constructed with outer logical opcode 2170 and sent through ordinary `SendAsync` would be rewritten to raw **2162**, i.e. the Thank Offering wire opcode. That would be wrong even if RX had been correctly intercepted.
+- The current `ClientConnection.SendAsyncRaw(NetPacket)` path explicitly calls `EncryptPacket(payload, false)`, bypassing outer TX opcode translation while retaining normal packet framing/encryption. It is the existing transport seam appropriate for a verified raw-2170 Auction ACK.
+- This is not permission to emit ACKs yet: command 5 and 7 semantic field definitions, command result enums, Auction catalog/data, persistence and transaction behavior remain incomplete. It only establishes the correct direction-specific transport boundary.
+
+### Safe architecture contract (not implemented)
+
+1. On R188607 only, inspect original outer wire opcode 2170 before RX resolution.
+2. Parse its nested 32-bit TR Auction command in a dedicated protocol handler; never pass that body to Thank Offering.
+3. Keep raw2162 → logical2170 and all existing Thank Offering handlers/ACK serializers intact.
+4. When the complete response schemas and business behavior are established, serialize Auction ACKs with raw outer 2170 and send through `SendAsyncRaw`, not ordinary mapped `SendAsync`.
+5. Add automated tests for: raw2170 interception; raw2162 still reaches Thank Offering; broad TX mapping of logical2170 remains raw2162 for Thank Offering; raw Auction ACK bypass remains raw2170; other Client profiles retain current behavior.
+
+No production source, opcode table, mapping approval, SQL/schema/migration, runtime configuration or DB changed. No Release build or Live Client test was performed. Rank 1 remains open; structural inventory remains **3/6**.
