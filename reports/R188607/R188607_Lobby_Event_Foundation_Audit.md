@@ -1636,3 +1636,36 @@ Scope limitation: this is a static binary/resource scan, not a proof that no dyn
 - Therefore the previous Unknown.protocol findings remain valid only for the inspected main CNetClientManager::dispatchPacket; do not broaden them into a claim of global unsupported status.
 
 No production handler, opcode mapping, SQL/schema/migration, runtime configuration, DB change, build, runtime test or live-client test was performed.
+
+
+## 2026-12-16 — Daily Mission GetBtn request 1033 collides with legacy Anniversary Server handler
+
+### Confirmed Client contract
+
+- R188607 Daily Mission GetBtn caller VA 0x1401A5C09 invokes request builder 0x14070BB30.
+- UI properties ObjectNum and ActionNum populate component fields +0x160 and +0x164; the call passes those two Int32 values and UInt8 0xFF. The observed application body is 9 bytes. ActionItem at +0x168 is not part of this call.
+
+### Confirmed current Server route
+
+- R188607 RX table maps raw1033 to logical1462 (eServer_ANNIVERSARY_RECEIVE_REWARD_REQ).
+- ClientConnection dispatches logical1462 to Anniversary.Handle_ReceiveReward.
+- The existing handler reads Int32 + UInt8 only and calls usp_anniversaryReceiveReward. Given the proven Client body, it consumes ObjectNum and the low byte of ActionNum as grade, leaving three more ActionNum bytes plus 0xFF unconsumed. This is a confirmed parser mismatch.
+- Existing success serializer writes logical1027 (eServer_ANNIVERSARY_GET_REWARD_GRADE_LIST_ACK), mapped to raw399. The Client manifest names raw771 as eServer_ANNIVERSARY_RECEIVE_REWARD_ACK. No corresponding RECEIVE_REWARD_ACK enum/serializer exists in the inspected AgentServer Opcodes.cs/source path.
+
+### ACK771 boundary
+
+- Client ACK771 has a typed main dispatcher case, parser 0x14078BB10, a zero branch with repeated 20-byte records, and generic observer wrapper 0x1415DE500.
+- Daily Mission callback 0x1401A5E60 consumes 20-byte records and references IEventChannelRenewalDailyMission::onRecvAnniversaryReceiveRewards. However, the dynamic observer target reached by wrapper 0x1415DE500 remains unresolved. Do not claim a direct ACK771 -> Daily Mission callback chain.
+
+### Keep neighboring protocols separate
+
+- Generic USERPOINT_VER2 request raw1127 -> logical1924 / ACK logical1010 -> raw364 is a separate read path, not EventChannel UserPoint raw1811/ACK1277.
+- Stock Exchange UserPointReceive is outer2168 nested20/21, not EventChannel UserPoint.
+- SEASON_CHANNEL_SCHEDULE raw2116 -> logical2124 / ACK logical2125 is CompetitionEvent schedule, not Schedule Reward raw799/1579.
+- Raw799 and raw1811 also collide with legacy GET_AVATAR_ITEM_LIST_REQ and CHANNEL_INFO_REQ respectively under identity fallback; raw1227 collides with TALESKNIGHT_ADVENTURE_RESULT_ACK. Keep all these as raw-specific collision guards when a supported request contract is established.
+
+### Engineering decision
+
+Do not route this R188607 GetBtn request through the existing legacy Anniversary parser or simply swap the response opcode. First prove ACK771's dynamic recipient and complete field schema, then establish the correct ObjectNum/ActionNum reward-state and DB transaction/idempotency contract. No production code, opcode mapping, SQL/schema/migration, runtime config, DB, build, or live-client test changed.
+
+See reports/R188607/R188607_AnniversaryReceiveReward_1033_Server_Collision_Audit.md for the focused evidence record.
