@@ -92,3 +92,40 @@ Additional read-only disassembly found:
 
 This establishes that a `+0xB0) lazy-child pattern exists in a GUI resource path, but it does **not** prove that this is the same parent class or child descriptor used by the Type155 predicate. Treat it as a class-layout lead only; do not label it as the Type155 descriptor constructor. The actual constructor/attachment path remains open.
 
+
+
+## 8. Actual Type-3 descriptor consumer and state mutation callsites
+
+A second pass over the direct consumers establishes the following more precise boundary.
+
+### 8.1 Type-3 descriptor consumption in the condition graph
+
+- `0x140CB7B10` is a recursive condition-node evaluator. When node DWORD `+0x20 == 4`, it traverses the node's child-pointer vector at `+0xD0..+0xD8`; child nodes are recursively evaluated and their `+0x56` state is consulted. This is a composite/group-node path, distinct from the leaf descriptor path.
+- On the non-group path, the evaluator resolves a keyed record through the condition/resource tree. For the selected record it follows `record+0x28` to a descriptor; when descriptor DWORD `+0x20 == 3`, it dereferences descriptor `+0xB0` and rejects null. It then consumes fields from the unwrapped descriptor, including the descriptor's type/key pair in the leaf predicate and its `+0x4C)/`+0x2) branch controls.
+- The same type-3 unwrap sequence is independently visible in `0x141288820`, `0x1412889F0`, `0x141288A? ` sibling helper region, and callers at `0x140CB85B0), `0x1413ADCA0)-region and `0x1415DC3D0)-region. This is stronger evidence that the +0xB0 child is a real shared condition-descriptor representation used by the condition engine, not merely the unrelated GUI object previously inspected.
+- Important distinction: this identifies the **consumer contract** for the Type-3 child pointer. It still does not identify the allocation/constructor/loader that populates that pointer for the relevant ItemEX records.
+
+### 8.2 Mutation path and caller context
+
+- `0x141288820` resolves the ItemEX-keyed record using the supplied condition type/key, unwraps a Type-3 descriptor when required, and resolves the corresponding condition-state record.
+- It reads and changes the DWORD at state-record offset `+0x1A`. Depending on descriptor flags:
+  - descriptor byte `+0x55) can clear state-record byte `+0x22) and return;
+  - descriptor byte `+0x56) gates the decrement path;
+  - descriptor byte `+0x8A) selects the early clear/return behavior when `+0x55) is set;
+  - otherwise the positive count at `+0x1A) is decremented and clamped at zero; another branch invokes `0x1412879D0` when the decremented value reaches zero.
+- Static callsite scan found exactly two direct CALL instructions to `0x141288820` in this image:
+  - `0x1413ADD43`: after selecting a condition descriptor from a keyed tree, it passes descriptor WORD `[+0]` and DWORD `[+0x1C]`; surrounding logic checks descriptor DWORD `+0x158) and then iterates an associated list, evaluating child conditions.
+  - `0x1415DC494`: same type/key arguments after resolving and unwrapping a Type-3 descriptor, followed by additional object/state checks and a call into `0x1412940B0`.
+- These are Client-side condition-use/mutation paths. They show where the in-memory condition counter is decremented; they do not show a server packet, durable database write, or user-account ownership.
+
+### 8.3 Condition evaluator callsite cross-check
+
+- `0x140CB85B0` is a small leaf-check wrapper: it obtains the condition-state context, calls `0x1412889F0` with the node's DWORD `+0x1C), then on success resolves the descriptor type/key and looks up the corresponding state record through `0x141287860`; it returns a byte from that record at `+0x23).
+- This confirms another distinct consumer of the same condition evaluator/state-record machinery. It should not be called a Type155-only function without a resource-to-caller proof.
+
+### 8.4 Revised evidence boundary
+
+- **CONFIRMED:** the Type-3 `+0xB0) child is consumed by multiple condition-engine paths; group nodes of kind 4 have a separate recursive child-vector path; condition-state decrement has two direct Client callsites and mutates the `+0x1A) count under descriptor flags.
+- **UNKNOWN:** exact Type-3 child allocation/loader; which of the multiple condition consumers are invoked by the Type155 Emblem flow; state-map population and reset on user/session change; server-side persistence/authority.
+- The earlier GUI +0xB0 initializer remains unrelated evidence and is explicitly not used as the Type155 constructor claim.
+
