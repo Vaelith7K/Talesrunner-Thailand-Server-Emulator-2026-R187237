@@ -1,0 +1,84 @@
+# R188607 Type155 — State Context and Condition-Type Dispatch Trace
+
+- Target Client: R188607
+- Client binary: `trgame_unpacked(1).exe`
+- SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`
+- Server branch: `work/r187237-room-inner-opcode-compat`
+- Scope: read-only Client disassembly follow-up to the recursive Type155 predicate trace.
+- Production source, opcode mappings, SQL, migrations, runtime configuration and DB were not changed.
+
+## 1. Condition-state context initialization
+
+### Confirmed
+
+- `0x1412887B0` obtains a thread-local initialization guard through `GS:[0x58]` plus TLS offset `0x2C`. When initialization is needed, it calls `0x141288440` and returns the global context at VA `0x142B43090`.
+- `0x141288440` initializes a first array of 55 slots at `0x142B43090`, each with stride `0x30`; it initializes a second array of 22 slots at `0x142B43AE0`, also with stride `0x30`.
+- The same initializer creates two separate keyed-tree containers at `0x142B43F08` and `0x142B43F18`. These are exactly context offsets `+0xE78` and `+0xE88` relative to `0x142B43090`; the flag at context `+0xE70` controls their fallback use.
+- Static destructor/cleanup routine `0x141C54100` clears the `+0xE88` and `+0xE78` containers and destroys both slot arrays.
+
+### Qualification
+
+This is a process-global Client condition-state context with thread-local initialization protection. Its lifetime/ownership does **not** prove that every stored value is account-independent or account-owned. The code that populates the per-type maps and the lifecycle boundary when the active user changes remain to be traced. Do not call these maps an authoritative user inventory yet.
+
+## 2. Condition Type → state slot mapping
+
+### Confirmed from `0x141288B00`
+
+The function receives:
+- RCX: condition-state context
+- DX: condition-type WORD
+- R8D: condition-key DWORD
+
+It selects a slot using the condition type:
+
+- Types below 55 (except the special high range) use slot index equal to the type.
+- Types 201–222 are normalized to slot indices 55–76 by subtracting 146.
+- Each slot has a `0x30` byte stride.
+- Therefore condition type 1 selects context offset `+0x30`.
+
+The function then reads the keyed map at selected slot offset `+0x20` and looks up the supplied condition key. The lookup helper `0x141287860` indexes a vector of fixed `0x24)-byte records. A found record passes the direct positive-count branch only when DWORD at record offset `+0x1A` is greater than zero.
+
+The condition descriptor resolved from the ItemEX tree is also checked:
+- If its record type at `+0x20` is 3, the descriptor is unwrapped through its non-null pointer at `+0xB0`.
+- The direct-count branch is gated by descriptor DWORD `+0x4C > 0`, or by the special case where WORD `+0x2 == 0xC8`.
+- If no direct record is accepted, the context flag at `+0xE70` must be clear before the function checks the two fallback keyed trees at `+0xE78` and `+0xE88`.
+
+The helper functions `0x141288A80` and `0x141288AC0` perform membership lookups in those two fallback trees using the supplied condition key.
+
+## 3. Child condition field crosswalk
+
+- `0x1412889F0` resolves a child condition descriptor from the ItemEX-keyed tree, unwraps type-3 `+0xB0) when required, reads WORD `[descriptor+0]` and DWORD `[descriptor+0x1C]`, then forwards those values to `0x141288B00`.
+- The Client resource `essencollectiverequiredcondition.txt` exposes `fdConditionType` and `fdConditionValue`; its 11 rows all use type 1 and values 1–11.
+- Thus the resource pair is now a **strongly supported candidate** for the descriptor WORD/DWORD pair: if that resource populates this descriptor, Type 1 queries the state map at context `+0x30) using one of keys 1–11.
+
+### Still not proven
+
+- No loader/constructor link yet proves that `EssenCollectiveRequiredCondition.fdConditionType/fdConditionValue` populate descriptor offsets `+0` and `+0x1C).
+- No evidence yet ties those 11 condition keys to the Type155 candidate ItemEX records or proves they are the actual children counted by the Type155 enumerator.
+- The semantic meaning of the positive-count record at `+0x1A), descriptor gate fields `+0x4C/+0x2), and the two fallback maps remains unknown.
+- No proof yet establishes whether the state maps represent inventory counts, item-use eligibility, equipped state, collective attributes, or another Client cache.
+
+## 4. Separate state mutation path
+
+- `0x141288820` is a state mutation/decrement helper, not the Type155 Boolean evaluator.
+- Callers include `0x1413ADD00` and `0x1415DC400)-region code. They pass the descriptor's WORD `+0` and DWORD `+0x1C` through the same state context, then update the resolved record's DWORD `+0x1A` according to descriptor flags/fields including `+0x55`, `+0x56`, and `+0x8A`.
+- This shows that the state records can be mutated by Client-side condition/item workflows. It does not identify the server-side persistence owner or prove that this state is the authoritative Emblem/title acquisition ledger.
+
+## 5. Evidence classification and next steps
+
+- **CONFIRMED:** condition-state context address, TLS initialization guard, slot-array sizes/stride, fallback map offsets, condition-type slot-selection arithmetic, ItemEX key lookup path, descriptor unwrap behavior, and positive-count gate.
+- **STRONGLY SUPPORTED:** the Client resource's `fdConditionType/fdConditionValue` pair corresponds to descriptor offsets `+0/+0x1C`.
+- **UNKNOWN:** resource-to-descriptor constructor link, actual Type155 child keys, account ownership/lifecycle of state maps, and the server-side durable source of the Type155 objective.
+
+Next:
+1. Trace the loader/constructor that attaches the type-3 `+0xB0) descriptor to ItemEX objects.
+2. Trace the population and reset paths for the context's per-type maps and fallback trees; determine whether user/session changes clear or replace them.
+3. Crosswalk actual Type155 ItemEX rows to the child descriptor records and their condition keys.
+4. Only after the Client state owner is established, inspect active Emblem SQL definitions and the server's successful acquisition write path before designing any Type155 persistence or recomputation.
+
+## 6. Verification boundary
+
+- Client binary SHA-256 revalidated against the previously recorded value.
+- Static disassembly with GNU `objdump`; no runtime instrumentation.
+- No production C#, opcode, SQL/schema/migration, runtime configuration or DB changes.
+- No Build, DB runtime, Client runtime, packet capture or Live Client test.
