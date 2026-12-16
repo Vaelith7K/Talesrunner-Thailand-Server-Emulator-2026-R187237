@@ -2797,3 +2797,12 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - `0x14060B450` returns an associated node field `+0x40` on a path-key hit; the meaning/type of that field and the indirect callback target remain unresolved.
 - `0x141C15820` is the required-condition load-failure diagnostic/cleanup helper: it chooses an object-stored path at `+0x1D8` or a default, logs, and clears the stored field. It is not evidence of successful parsing.
 - Report section 14 records the narrowed call path and remaining targets. No production source, opcode, SQL, migration, runtime configuration or DB changed. No Build/runtime/Live Client test.
+
+
+## 2026-12-16 — Type155 resource path API identity resolved
+
+- Revisited the indirect call slot `0x141C66318` in `0x1419C7E60`. The call passes one normalized path pointer in RCX and checks the return against `0xFFFFFFFF`.
+- Confirmed the slot is an Import Address Table entry whose on-disk import-by-name thunk identifies `GetFileAttributesA` (hint `0x025C`). Multiple unrelated callsites use the same slot with the same failure-sentinel pattern, confirming this is a shared OS file-attributes API, not a Type155 resource callback.
+- Corrected the section 14 interpretation: the generic routine performs a path-key registry lookup, then a fallback filesystem-attribute/existence check. It does not parse the required-condition text file. On registry hit, the opaque node `+0x40` payload is copied to the output pointer but is not consumed by this inspected caller; payload semantics and registry population remain open.
+- Detailed correction recorded in report section 15. No production source, opcode, SQL/schema/migration, runtime configuration or DB changed. No Build, runtime, packet-capture or Live Client test.
+- Next: trace registry tree insertion/population and the successful `CPropertyCollectiveRequiredConditionTable` load path, then connect parsed data to the Type-3 descriptor and the 0x24-byte state-record provider. Keep Type155 server ownership/persistence blocked until the Client data edge and Server persistence path are proven.
