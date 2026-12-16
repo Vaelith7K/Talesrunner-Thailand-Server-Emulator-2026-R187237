@@ -129,3 +129,36 @@ A second pass over the direct consumers establishes the following more precise b
 - **UNKNOWN:** exact Type-3 child allocation/loader; which of the multiple condition consumers are invoked by the Type155 Emblem flow; state-map population and reset on user/session change; server-side persistence/authority.
 - The earlier GUI +0xB0 initializer remains unrelated evidence and is explicitly not used as the Type155 constructor claim.
 
+
+
+## 9. Per-type state-map reset and rebuild path
+
+A further full-image xref pass found a concrete writer/rebuilder for the per-condition-type state maps.
+
+### 9.1 Reset helper
+
+- `0x141288DA0(context, conditionType)` validates the supported condition-type range, normalizes types 201–222 to slot indices 55–76, and selects the corresponding 0x30-byte slot.
+- For the ordinary type range it clears the slot's ordered map at slot `+0x20) and sets the slot's active/present byte at slot base to false.
+- For normalized high-range types it clears the corresponding high-range map and resets its present byte.
+- This is a concrete per-type map reset operation, not the global context destructor.
+
+### 9.2 Rebuild helper
+
+- `0x141287BB0(slot, sourceRecords)` clears/reinitializes the slot's ordered map, then iterates source records with a 0x24-byte stride.
+- It reads a DWORD key from source record offset `+0x06), allocates a 0x30-byte map node, and stores that key at node `+0x20). The node is inserted into the slot's ordered map.
+- It reconciles the incoming records against existing entries: existing positive-count records are copied/retained, while entries absent from the new source list are removed through `0x1412879D0); new keys are inserted through `0x1412878E0).
+- This proves a Client data-fed map rebuild path and the 0x24-byte source-record stride. It does not yet prove the semantics or server origin of the source records.
+
+### 9.3 Observed wrapper and caller boundary
+
+- `0x141602530` is a function-pointer target present in a read-only data/vtable region at VA `0x141F52A00). Its arguments include a WORD condition type in DX and a source-record pointer in R8.
+- It obtains the global condition context, calls `0x141288DA0) to reset the selected slot, then—when the type's map is eligible for rebuild—selects the correct slot address and calls `0x141287BB0) with the source-record pointer. It sets the slot present byte after the rebuild.
+- Full-image direct CALL scan found no direct CALL instruction to `0x141602530`; it is reached through an indirect/function-pointer dispatch. The upstream registration and concrete source-record provider are therefore still unknown.
+- The wrapper's index arithmetic agrees with the earlier slot mapping: types 0–54 use their direct index; types 201–222 normalize by subtracting 146. Other types use their direct slot index when within the 77-slot layout.
+
+### 9.4 Revised state ownership conclusion
+
+- **CONFIRMED:** per-type slots can be reset individually and rebuilt from externally supplied 0x24-byte records; a vtable-dispatched wrapper performs this reset/rebuild and marks the slot present.
+- **UNKNOWN:** what component invokes the vtable slot, where its source-record vector originates, whether it is refreshed on login/account switch, and whether the source records are authoritative server data or a derived Client cache.
+- This narrows the next task from generic "find any state writer" to tracing the upstream virtual dispatch and the provider of the 0x24-byte records. Do not equate the map with owned Emblems until that provider is identified.
+
