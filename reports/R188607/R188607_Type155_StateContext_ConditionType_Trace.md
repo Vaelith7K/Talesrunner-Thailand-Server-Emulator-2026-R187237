@@ -725,3 +725,12 @@ A second named CClientItemList loader candidate was followed using the diagnosti
 This candidate is excluded as a **proven** Type-3 registry writer. Other CClientItemList loading paths remain possible; the actual +0x20 insertion/population path is still open.
 
 Binary SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Static disassembly only; no Server/SQL/build/runtime/packet changes or tests.
+
+
+## 42. CClientItemList::_loadItemDescEx is not proven to populate the shared Type-3 registry
+
+The diagnostic `CClientItemList::_loadItemDescEx itemType != 1 ItemNum=[%d]` was followed to its code reference at Client VA `0x140CC0E83` (string VA `0x141E81318`). The traced loader path around `0x140CBFFBC..0x140CC0E9B` reads an ordered-tree base from `[r13+0x20]`, performs an item-key lookup, and follows payload pointers in that per-item/per-descriptor structure.
+
+A bounded scan of the traced path found neither a call to the CClientItemList singleton accessor `0x140031CD0` nor a direct reference to global Type-3 root `0x14298A300`. This candidate therefore is **not demonstrated** to populate CClientItemList member +0x20. The local `[r13+0x20]` tree is not evidence of the shared registry; the candidate is excluded as a proven writer, not as proof that no other loader exists.
+
+The actual shared Type-3 registry insertion/loader and the State Map batch writer's R8 source-vector producer remain unresolved. Binary SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Static disassembly only; no Server/SQL/build/runtime/packet changes or tests.
