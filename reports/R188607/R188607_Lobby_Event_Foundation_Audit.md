@@ -1832,3 +1832,25 @@ A source-level pass closed the Server-side translation question for the existing
 ### Decision
 
 Do not add or change production mappings or serializer fields in this pass. Keep raw691 parser framing as an open Client-binary investigation. No production C# source, opcode table, SQL/schema/migration, runtime configuration, or DB changed. No Release build, runtime capture, or live Client test was performed.
+
+
+## 2026-12-17 — EventChannelRenewal main-dispatch viability gate revalidation
+
+A cross-check of the existing R188607 Client bootstrap/dispatch audit against the current Server foundation audit confirms that the generic EventChannelRenewal opcode-name family must not be treated as a working request/response API merely because its names and UI resources exist.
+
+### Client-side facts revalidated
+
+- The Lobby UI loader for `script/EventChannelRenewal/Main/EventChannelRenewalUI.data` is present and has callers in the Lobby/UI state routine. This proves resource loading capability, not that its generic EventChannel packet actions are wired to the network.
+- The Client's main `CNetClientManager::dispatchPacket` table routes the seven named generic EventChannelRenewal ACK candidates (raw 450, 748, 927, 1007, 1237, 1277, 2036) to the common Unknown fallback at `0x1406e59d7`. Positive controls raw2170 (TR Auction), raw1330 (Season Pass UserInfo), and raw1743 (Season Pass Reward) route to dedicated parsers.
+- The earlier outbound immediate-operand and common-submit-path cross-check did not establish packet builders for the seven named generic request candidates (726, 799, 1070, 1227, 1579, 1797, 1811). This is a negative result for the inspected main path, not proof that no alternate/data-driven path exists.
+- In contrast, outer raw2170 is a confirmed live nested TR Auction Client protocol with concrete request builders and receive parser. Stock Exchange outer2168 is also a distinct confirmed Client nested protocol, but it is not the generic EventChannel UserPoint request/ACK pair.
+
+### Engineering gate and priority
+
+- Do not add generic EventChannelRenewal handlers, ACK serializers, or opcode approvals from enum names alone. First prove a concrete UI action -> serialized request -> network submission and identify a Client receive parser that consumes the response.
+- Keep Lobby Event work focused on the paths the Client actually implements: Lobby entry/navigation and the proven nested Auction path, plus the independently proven Season Pass UserInfo/Reward paths. Continue to separate the seven generic candidates from Auction (2170), Stock Exchange (2168), and ordinary legacy Mission/Collection systems.
+- The EventChannelRenewal resource loader's date/period gate is Client-local; it does not prove server schedule availability or event eligibility.
+
+### Verification boundary
+
+This is a static source/binary audit revalidation based on the already-identified R188607 executable and active-branch documents. No new runtime capture was made. No production C# source, opcode table/approval, SQL/schema/migration, runtime configuration, or DB changed. No Release build or live Client test was performed. Rank 1 remains active; Rank 2 has not started.
