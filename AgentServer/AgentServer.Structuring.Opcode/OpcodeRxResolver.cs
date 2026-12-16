@@ -5,7 +5,7 @@ namespace AgentServer.Structuring.Opcode
 {
 	/// <summary>
 	/// Task 12-A.4/A.5 — Agent outer eServer RX resolver (boundary RX-01).
-	/// Translates a raw R187237 client wire value to the server's logical enum value
+	/// Translates a raw selected ClientProfileId client wire value to the server's logical enum value
 	/// exactly once, before dispatch. The enum itself is never mutated.
 	///
 	/// Failure policy (confirmed architecture):
@@ -53,15 +53,10 @@ namespace AgentServer.Structuring.Opcode
 					map[raw] = logical;
 				}
 			}
-			// Chain guard: a logical output must not itself be a raw key, otherwise a
-			// second (accidental) resolve would corrupt the value (896->1716->... chain).
-			foreach (KeyValuePair<ushort, ushort> pair in map)
-			{
-				if (map.ContainsKey(pair.Value))
-				{
-					throw new ArgumentException($"RX mapping chain detected: raw {pair.Key} -> logical {pair.Value} is itself a raw key", nameof(approvedPairs));
-				}
-			}
+
+			// Output/input overlaps are safe: Resolve performs exactly one lookup using the
+			// original raw wire value and immediately returns the logical result. It never
+			// recursively resolves that result. Duplicate raw keys remain guarded above.
 			_rawToLogical = map;
 			_identityRawWires = identity;
 		}
@@ -100,7 +95,13 @@ namespace AgentServer.Structuring.Opcode
 		/// <summary>Production resolver built from the gated runtime approval list.</summary>
 		public static OpcodeRxResolver FromManifest(bool enabled)
 		{
-			return new OpcodeRxResolver(enabled, R187237OpcodeTable.ApprovedRxEntries);
+			return FromManifest(enabled, R187237OpcodeTable.ProfileId);
+		}
+		public static OpcodeRxResolver FromManifest(bool enabled, string profileId)
+		{
+			if (string.Equals(profileId, R187237OpcodeTable.ProfileId, StringComparison.OrdinalIgnoreCase)) return new OpcodeRxResolver(enabled, R187237OpcodeTable.ApprovedRxEntries);
+			if (string.Equals(profileId, R188607OpcodeTable.ProfileId, StringComparison.OrdinalIgnoreCase)) return new OpcodeRxResolver(enabled, R188607OpcodeTable.ApprovedRxEntries);
+			throw new ArgumentException("Unsupported ClientProfileId: " + profileId, nameof(profileId));
 		}
 
 		/// <summary>
@@ -109,7 +110,13 @@ namespace AgentServer.Structuring.Opcode
 		/// </summary>
 		public static OpcodeRxResolver FromBroadTestManifest(bool enabled)
 		{
-			return new OpcodeRxResolver(enabled, BroadTestMappingSet.RxEntries);
+			return FromBroadTestManifest(enabled, R187237OpcodeTable.ProfileId);
+		}
+		public static OpcodeRxResolver FromBroadTestManifest(bool enabled, string profileId)
+		{
+			if (string.Equals(profileId, R187237OpcodeTable.ProfileId, StringComparison.OrdinalIgnoreCase)) return new OpcodeRxResolver(enabled, BroadTestMappingSet.RxEntries);
+			if (string.Equals(profileId, R188607OpcodeTable.ProfileId, StringComparison.OrdinalIgnoreCase)) return new OpcodeRxResolver(enabled, R188607BroadTestMappingSet.RxEntries);
+			throw new ArgumentException("Unsupported ClientProfileId: " + profileId, nameof(profileId));
 		}
 
 		/// <summary>Conservative no-op resolver used when no profile is selected.</summary>

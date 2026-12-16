@@ -8,7 +8,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_ChangeSetting(NormalRoom room, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_ROOM_OPTION_MODIFY_ROOMINFO_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_ROOM_OPTION_MODIFY_ROOMINFO_ACK);
 			ns.WriteAnsiFixed_intSize(room.Name);
 			ns.WriteAnsiFixed_intSize(room.Password);
 			ns.Write(room.IsStepOn);

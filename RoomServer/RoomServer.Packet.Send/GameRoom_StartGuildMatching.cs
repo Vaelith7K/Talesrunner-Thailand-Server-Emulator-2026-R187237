@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_StartGuildMatching(short mode, bool canStart, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_GUILDMATCH_REGIST_MATCH_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_GUILDMATCH_REGIST_MATCH_ACK);
 			ns.Write(mode);
 			ns.Write(canStart);
 			_ = last;

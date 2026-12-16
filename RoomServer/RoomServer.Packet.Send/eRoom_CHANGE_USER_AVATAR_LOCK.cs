@@ -8,7 +8,7 @@ namespace RoomServer.Packet.Send
 	{
 		public eRoom_CHANGE_USER_AVATAR_LOCK(Account User, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_CHANGE_USER_AVATAR_LOCK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_CHANGE_USER_AVATAR_LOCK);
 			ns.Write(User.RoomPos);
 			User.avatarLock.encode(ns);
 			_ = last;

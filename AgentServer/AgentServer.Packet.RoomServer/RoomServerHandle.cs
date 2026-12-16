@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using AgentServer.Structuring;
+using AgentServer.Network.Connections;
 using LocalCommons.Network;
 
 namespace AgentServer.Packet.RoomServer
@@ -34,13 +35,22 @@ namespace AgentServer.Packet.RoomServer
 			int farmIndex = reader.ReadLEInt32();
 			string guildName = string.Empty;
 			int guildMatchRoomID = 0;
-			if (roomKindId == 79)
+			int guildNum = 0;
+			int rivalGuildMatchRoomID = 0;
+			int rivalGuildNum = 0;
+			if (roomKindId == 79 || roomKindId == 81)
 			{
 				int fixedLength2 = reader.ReadLEInt16();
 				guildName = reader.ReadBig5StringSafe(fixedLength2);
 				reader.Offset += 4;
 				guildMatchRoomID = reader.ReadLEInt32();
 				reader.Offset += 4;
+				if (reader.Remaining >= 12)
+				{
+					guildNum = reader.ReadLEInt32();
+					rivalGuildMatchRoomID = reader.ReadLEInt32();
+					rivalGuildNum = reader.ReadLEInt32();
+				}
 			}
 			NormalRoom normalRoom = new NormalRoom
 			{
@@ -63,9 +73,24 @@ namespace AgentServer.Packet.RoomServer
 				ItemNum = itemNum,
 				guildName = guildName,
 				GuildMatchRoomID = guildMatchRoomID,
+				GuildNum = guildNum,
+				RivalGuildMatchRoomID = rivalGuildMatchRoomID,
+				RivalGuildNum = rivalGuildNum,
 				FarmIndex = farmIndex
 			};
 			Rooms.AddOrUpdateRoom(normalRoom.ID, normalRoom);
+			if (roomKindId == 79) Rooms.ObserveGuildMatchRoomID(guildMatchRoomID);
+			// Keep the AgentServer account's GuildMatch room identity synchronized whether
+			// UserEnterRoomOK or this room-list mirror update reaches its actor first.
+			foreach (Account account in ClientConnection.CurrentAccounts.Values)
+			{
+				if (account.CurrentRoomId == iD && account.RoomServerID == roomServerID)
+				{
+					account.CurrentGuildMatchRoomId = roomKindId == 79 ? guildMatchRoomID : 0;
+					account.LastGuildMatchRoomId = roomKindId == 79 ? guildMatchRoomID : 0;
+					account.LastGuildMatchRoomServerID = roomKindId == 79 ? roomServerID : 0;
+				}
+			}
 		}
 
 		public static void GamerRoom_PlayingUpdate(PacketReader reader)

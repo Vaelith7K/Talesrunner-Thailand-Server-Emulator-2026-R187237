@@ -8,7 +8,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_StartPassBaton(Account User, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_LEAVE_BATON_TOUCH_AREA_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_LEAVE_BATON_TOUCH_AREA_ACK);
 			ns.Write(User.RoomPos);
 			_ = last;
 		}

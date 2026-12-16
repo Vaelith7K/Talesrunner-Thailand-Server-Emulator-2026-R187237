@@ -1,3 +1,7 @@
+> **SUPERSEDED FOR THE OWNER'S LIVE DATABASE (2026-12-11).** The historical conclusions below were derived from the 2026-10-12 starter-schema dump and must not be used as the live Costume procedure diagnosis. The Owner's live `usp_myRoomSetCostumeCharacterSetting` accepts zero as an unequip; the confirmed live typo is instead in REAL Avatar `usp_myRoomSetCharacterSetting`, where the `transAcWrist` upper-bound predicate incorrectly references `transExpansion`. See [Task14_8e_Live_DB_Correction_20261211.md](evidence/Task14_8e_Live_DB_Correction_20261211.md). Do not apply the historical SQL migration below to the live DB. No database change was made by this commit.
+
+---
+
 # Task 14.8-E — Baseline Regression Analysis and Repair of the Avatar/Costume Equipment Bug
 
 Owner's directive: `TASK 14.8-E` (sections 1–10). Scope: the Avatar equipment bug and the Costume-to-Avatar

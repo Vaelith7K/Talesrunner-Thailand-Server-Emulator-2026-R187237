@@ -8,7 +8,7 @@ namespace RoomServer.Packet.Send
 	{
 		public AssaultModeRebirth_Ack(Account User, bool isRealRebirth, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_ASSAULT_MODE_REBIRTH_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_ASSAULT_MODE_REBIRTH_ACK);
 			ns.Write((int)User.RoomPos);
 			ns.Write(User.HP);
 			ns.Write(isRealRebirth);

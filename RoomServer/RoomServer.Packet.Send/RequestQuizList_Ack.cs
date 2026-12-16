@@ -11,7 +11,7 @@ namespace RoomServer.Packet.Send
 	{
 		public RequestQuizList_Ack(byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_RUN_QUIZMODE_REQUEST_QUIZ_LIST_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_RUN_QUIZMODE_REQUEST_QUIZ_LIST_ACK);
 			ns.Write(0);
 			ns.Write(6);
 			Dictionary<int, int> dictionary = new Dictionary<int, int>();

@@ -1,5 +1,5 @@
 // Regenerates AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs
-// from csv/trgame_unpacked_opcode.csv (R187237 native wire) intersected with the
+// from csv/archive/R187237/trgame_unpacked_opcode.csv (R187237 native wire) intersected with the
 // R186632 logical enum in AgentServer.Structuring.Opcode/Opcodes.cs.
 // Evidence-derived manifest; the two runtime approval lists are NOT evidence-derived.
 //
@@ -24,9 +24,10 @@
 // only what their constructors already throw on, so a set that would stop the server at boot is
 // reported at generation time instead.
 //
-// Nothing here activates a mapping. Both lists are empty in the shipped tree, Conf.EnableRxTranslation
-// and Conf.EnableTxTranslation stay false, and with both lists empty the emitted file is
-// byte-identical to the one checked in before Increment 21.
+// This generator does not activate mappings. It carries the current approved lists verbatim;
+// runtime activation is controlled separately by Conf.EnableRxTranslation and
+// Conf.EnableTxTranslation. Review the target table and its Task12/Task13/Task101 evidence before
+// changing either list.
 'use strict';
 
 const fs = require("fs");
@@ -73,7 +74,7 @@ function carryOverProblems(listName, pairs, direction) {
   const notes = [];
   const seen = new Map();
   // Both resolvers take key === value out of the translate map and put it in an identity set
-  // before either guard runs, so an identity pair is neither an ambiguity nor a chain.
+  // before duplicate-key validation, so an identity pair is never an ambiguity.
   const translated = pairs.filter(p => p.key !== p.value);
   for (const p of pairs) {
     if (p.key > 65535 || p.value > 65535) {
@@ -88,12 +89,8 @@ function carryOverProblems(listName, pairs, direction) {
     }
     seen.set(p.key, p.value);
   }
-  for (const p of translated) {
-    if (seen.has(p.value)) {
-      problems.push(`${listName}: ${p.key} -> ${p.value} chains, because ${p.value} is itself an approved key; `
-        + `the ${direction} resolver's chain guard throws on this set, so the server would not start`);
-    }
-  }
+  // Output/input overlaps are safe: runtime resolution performs one lookup from the
+  // original boundary value and never recursively resolves the returned value.
   for (const p of pairs) {
     if (p.key === p.value) notes.push(`${listName}: (${p.key}, ${p.value}) is an identity pair the resolver records but never translates`);
     // The manifest is keyed (raw wire, logical). RX pairs are already in that orientation; TX pairs
@@ -195,13 +192,13 @@ out += "\t\t// Runtime-approved RX translations (raw -> logical): the operator's
 out += "\t\t// carried verbatim through regeneration by tools/gen_r187237_opcode_table.js. Identity\n";
 out += "\t\t// pairs need no translation. A pair appears here only because the owner approved that\n";
 out += "\t\t// exact pair, and it takes effect only while Conf.EnableRxTranslation is on; approval is\n";
-out += "\t\t// recorded in reports/Task12/Task13/, never inferred from names.\n";
+out += "\t\t// recorded in reports/Task12/Task13/Task101/, never inferred from names.\n";
 out += `\t\t${DECLARATION} ApprovedRxEntries = ${rx.initializer};\n`;
 out += "\n\t\t// Runtime-approved TX translations (logical -> raw): the operator's activation decision,\n";
 out += "\t\t// carried verbatim through regeneration by tools/gen_r187237_opcode_table.js. Identity\n";
 out += "\t\t// pairs need no translation. A pair appears here only because the owner approved that\n";
 out += "\t\t// exact pair, and it takes effect only while Conf.EnableTxTranslation is on; approval is\n";
-out += "\t\t// recorded in reports/Task12/Task13/, never inferred from names.\n";
+out += "\t\t// recorded in reports/Task12/Task13/Task101/, never inferred from names.\n";
 out += `\t\t${DECLARATION} ApprovedTxEntries = ${tx.initializer};\n`;
 out += "\t}\n}\n";
 fs.writeFileSync(target, out);

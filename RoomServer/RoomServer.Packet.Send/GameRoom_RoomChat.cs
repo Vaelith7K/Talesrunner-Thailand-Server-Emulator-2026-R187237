@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_RoomChat(byte pos, byte[] text, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_ROOM_CHATTING);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_ROOM_CHATTING);
 			ns.Write(pos);
 			ns.Write(text, 0);
 			_ = last;

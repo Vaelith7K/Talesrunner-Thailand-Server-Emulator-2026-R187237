@@ -510,6 +510,7 @@ namespace AgentServer.Structuring.Opcode
 			new Entry("eServer_FISHING_REMOVE_FARM_MASTER_REWARD_REQ", 1532, 1872),
 			new Entry("eServer_ONEDAY_MISSION_GET_USER_ONEDAY_MISSION_ACK", 1534, 1427),
 			new Entry("eServer_STAT_SYSTEM_SET_PAGENUM_ACK", 1536, 707),
+			new Entry("eServer_GUILDMATCH_RANK_MY_GUILD_REQ", 1537, 1537),
 			new Entry("eServer_PARTY_SYSTEM_PROTOCOL", 1542, 1890),
 			new Entry("eServer_RANK_BY_NUM_REQ", 1543, 185),
 			new Entry("eServer_SELECT_START_CHARACTER_ACK", 1544, 1071),
@@ -766,14 +767,14 @@ namespace AgentServer.Structuring.Opcode
 		// carried verbatim through regeneration by tools/gen_r187237_opcode_table.js. Identity
 		// pairs need no translation. A pair appears here only because the owner approved that
 		// exact pair, and it takes effect only while Conf.EnableRxTranslation is on; approval is
-		// recorded in reports/Task12/Task13/, never inferred from names.
-		public static readonly IReadOnlyList<KeyValuePair<ushort, ushort>> ApprovedRxEntries = new List<KeyValuePair<ushort, ushort>> { new KeyValuePair<ushort, ushort>(217, 716), new KeyValuePair<ushort, ushort>(858, 653), new KeyValuePair<ushort, ushort>(1456, 345), new KeyValuePair<ushort, ushort>(1761, 1129), new KeyValuePair<ushort, ushort>(1800, 1203) }.AsReadOnly();
+		// recorded in reports/Task12/Task13/Task101/, never inferred from names.
+		public static readonly IReadOnlyList<KeyValuePair<ushort, ushort>> ApprovedRxEntries = new List<KeyValuePair<ushort, ushort>> { new KeyValuePair<ushort, ushort>(217, 716), new KeyValuePair<ushort, ushort>(858, 653), new KeyValuePair<ushort, ushort>(1456, 345), new KeyValuePair<ushort, ushort>(1761, 1129), new KeyValuePair<ushort, ushort>(1800, 1203), new KeyValuePair<ushort, ushort>(1459, 1216), new KeyValuePair<ushort, ushort>(448, 775), new KeyValuePair<ushort, ushort>(963, 1869), new KeyValuePair<ushort, ushort>(1113, 1513), new KeyValuePair<ushort, ushort>(970, 939) }.AsReadOnly();
 
 		// Runtime-approved TX translations (logical -> raw): the operator's activation decision,
 		// carried verbatim through regeneration by tools/gen_r187237_opcode_table.js. Identity
 		// pairs need no translation. A pair appears here only because the owner approved that
 		// exact pair, and it takes effect only while Conf.EnableTxTranslation is on; approval is
-		// recorded in reports/Task12/Task13/, never inferred from names.
-		public static readonly IReadOnlyList<KeyValuePair<ushort, ushort>> ApprovedTxEntries = new List<KeyValuePair<ushort, ushort>> { new KeyValuePair<ushort, ushort>(815, 377), new KeyValuePair<ushort, ushort>(1071, 1544), new KeyValuePair<ushort, ushort>(1555, 71) }.AsReadOnly();
+		// recorded in reports/Task12/Task13/Task101/, never inferred from names.
+		public static readonly IReadOnlyList<KeyValuePair<ushort, ushort>> ApprovedTxEntries = new List<KeyValuePair<ushort, ushort>> { new KeyValuePair<ushort, ushort>(815, 377), new KeyValuePair<ushort, ushort>(1071, 1544), new KeyValuePair<ushort, ushort>(1555, 71), new KeyValuePair<ushort, ushort>(436, 732), new KeyValuePair<ushort, ushort>(91, 1409), new KeyValuePair<ushort, ushort>(1968, 1567), new KeyValuePair<ushort, ushort>(1936, 605), new KeyValuePair<ushort, ushort>(1870, 1553), new KeyValuePair<ushort, ushort>(1258, 1462), new KeyValuePair<ushort, ushort>(723, 1715), new KeyValuePair<ushort, ushort>(1958, 1211), new KeyValuePair<ushort, ushort>(620, 1150), new KeyValuePair<ushort, ushort>(632, 1668), new KeyValuePair<ushort, ushort>(1597, 1002) }.AsReadOnly();
 	}
 }

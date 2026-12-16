@@ -44,9 +44,33 @@ namespace AgentServer.Packet
 			}, currentAccount.RoomServerID);
 		}
 
+		// Preserve the full outer packet and let RoomServer parse/validate its body.
+		public static void Handle_GetBox(ClientConnection Client, PacketReader reader, byte last)
+		{
+			ForwardToRoomServer(Client, reader);
+		}
+
+		public static void Handle_GetBox2(ClientConnection Client, PacketReader reader, byte last)
+		{
+			ForwardToRoomServer(Client, reader);
+		}
+
 		public static void Handle_UserGetItemInfo(ClientConnection Client, PacketReader reader, byte last)
 		{
+			ForwardToRoomServer(Client, reader);
+		}
+
+		private static void ForwardToRoomServer(ClientConnection Client, PacketReader reader)
+		{
 			Account currentAccount = Client.CurrentAccount;
+			if (currentAccount == null || currentAccount.RoomServerID <= 0 || !currentAccount.InGame)
+			{
+				Log.Warning("TowerEvent room-forward rejected: user={0} inGame={1} roomServer={2}",
+					currentAccount != null ? currentAccount.UserNum : 0,
+					currentAccount != null && currentAccount.InGame,
+					currentAccount != null ? currentAccount.RoomServerID : 0);
+				return;
+			}
 			int size = reader.Size;
 			byte[] array = new byte[size];
 			Buffer.BlockCopy(reader.Buffer, 0, array, 0, size);

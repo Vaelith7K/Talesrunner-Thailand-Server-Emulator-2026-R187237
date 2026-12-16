@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_SpecialRewardItem(int itemid, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_SPECIAL_GAME_REWARD_NOTIFY);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_SPECIAL_GAME_REWARD_NOTIFY);
 			ns.WriteHex("01000000006464000000");
 			ns.Write(itemid);
 			ns.Write(1);

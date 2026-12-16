@@ -1,0 +1,2532 @@
+# AI Work Log — TalesRunner R188607
+
+This is a chronological engineering log for continuity across sessions. Append new entries; do not erase earlier findings. Record evidence and exact repository paths. Clearly label assumptions and pending checks.
+
+## 2026-12-13 — Session initialization and context recovery
+
+### Confirmed
+- User clarified that the active project target is **TalesRunner R188607**, not R187237.
+- Repository: `Vaelith7K/Talesrunner-Thailand-Server-Emulator-2026-R187237`.
+- GitHub branch search confirmed the branch exists: `work/r187237-room-inner-opcode-compat`.
+- The branch README begins with `TR_SERVER_20261028 (Windows / R188607 default profile)` and states that R188607 is the active default Client protocol profile while R187237 is an isolated compatibility profile.
+- The README also warns that the source snapshot date/name does not represent a verified binary release and that live gameplay compatibility still requires validation.
+- Inspected `AgentServer/AgentServer.Packet/StatSystemHandle.cs` on the working branch. The current `HandleSavePage` expects leading page/count, node pairs, claimed remain, repeated page, and one trailing sequence byte; it validates the layout and sends `StatSystemSavePageAck` after persistence and reload.
+
+### Not yet confirmed
+- Exact current branch HEAD SHA at the time these notes were created.
+- Whether the current SavePage request layout matches every R188607 client path.
+- Whether SavePage ACK serialization and live client response are correct.
+- Release build result and live R188607 client test result.
+
+### Actions taken
+- Added this internal context file and the companion chronological work log under `.ai/`.
+- No game source code was changed in this initialization step.
+
+### Next actions
+1. Verify current branch HEAD and inspect recent commits before code edits.
+2. Trace the StatSystem SavePage ACK serializer and persistence implementation.
+3. Compare request and ACK structures against the R188607 client/packet evidence.
+4. Update this log after each meaningful investigation or change.
+
+### Follow-up inspection — 2026-12-13
+
+- Confirmed the two note files were created successfully on the working branch:
+  - `.ai/AI_PROJECT_CONTEXT.md`
+  - `.ai/AI_WORKLOG.md`
+- The note initialization made documentation-only commits; no game source was modified.
+- Attempted to locate the SavePage ACK and persistence implementation using likely paths:
+  - `AgentServer/AgentServer.Packet/Send/StatSystemSavePageAck.cs`
+  - `AgentServer/AgentServer.Packet/StatSystemSetPageNumAck.cs`
+  - `AgentServer/AgentServer.Packet/StatSystemSp.cs`
+  These guessed paths returned 404. Do not keep assuming these paths; locate the actual files through repository tree/code search or project structure before further analysis.
+- GitHub code search did not return indexed matches for `R188607` or `StatSystemSavePageAck`; this is an indexing/search limitation, not evidence that the symbols are absent.
+- Latest known commit created during this note setup: `f771804bd999277982f4d74f1538386ded7065cb`. Verify branch HEAD before making source changes.
+
+### Immediate next step
+
+Locate the real ACK serializer and `StatSystemSp` implementation paths from the repository tree/project files, then inspect their full contents and compare against the R188607 client evidence. Do not modify StatSystem code until this trace is complete.
+
+## 2026-12-13 — StatSystem ACK, TX boundary, and dispatch audit
+
+### Confirmed mapping evidence
+- R188607 manifest CSV plus generated opcode table confirm:
+  - SavePage: RX 1470 -> logical 90; TX logical 1541 -> wire 1177.
+  - SetPageNum: RX 661 -> logical 81; TX logical 707 -> wire 774.
+  - SaveTitle: RX 1130 -> logical 479; TX logical 742 -> wire 954.
+  - MyInfo: RX 67 -> logical 186; TX logical 1490 -> wire 250.
+- `ClientConnection.EncryptPacket` resolves logical -> raw TX through the connection's `Profile.Tx` before framing/encryption. `SendAsync(NetPacket)` uses the translated path; `SendAsyncRaw` intentionally bypasses it.
+- R188607 narrow ApprovedRx/ApprovedTx lists are empty. Broad map is generated from all non-identity R188607 manifest entries. Source defaults for ClientProfileId/RX/TX/broad mode are R188607/true/true/true, but settings.ini can override them. Actual deployed settings.ini is not available in this repo inspection, so runtime gate state is unknown.
+
+### Critical finding: StatSystem inbound handlers are not wired
+- Full `ClientConnection.cs` inspection shows `HandleReceived` dispatches through `switch ((Opcodes)num)`, but the file contains no `StatSystem` references or StatSystem switch cases.
+- The handler implementation exists in `AgentServer/AgentServer.Packet/StatSystemHandle.cs`: `HandleSavePage`, `HandleSetPageNum`, and `HandleSaveTitle`.
+- `StatSystemSp.SendMyInfo` exists in `AgentServer/AgentServer.Packet.Send/StatSystemMyInfoAck.cs`, but no receive-switch route calls it either.
+- Therefore the request serializers and mappings can be correct while the feature still fails because no inbound handler is reached. This is a confirmed source-level routing gap, not a live-client diagnosis.
+- Current ACK body in `StatSystemMyInfoAck.cs` is known from source, but SavePage ACK receive-side layout in the R188607 client remains unaudited. Do not claim the ACK is correct yet.
+- Current repository tree does not contain a distinct StatSystem SavePage acceptance script; previous note wording about an updated static assertion was not confirmed.
+
+### Next actions
+1. Add the missing four inbound routes (MyInfo, SavePage, SetPageNum, SaveTitle) in the Agent receive switch, using the existing handlers and ordinary `SendAsync` TX mapping path.
+2. Add a focused static acceptance check proving each route exists and the mapping direction is as expected.
+3. Inspect the R188607 client receive-side ACK parsers before changing ACK body serialization.
+4. Consolidate and perform Release build later, after the related StatSystem audit/change set is complete. Live-client verification remains pending.
+
+## 2026-12-13 — Wire StatSystem requests into Agent receive dispatch
+
+### Change made
+- Added four cases to the main `switch ((Opcodes)num)` in `AgentServer/AgentServer.Network.Connection/ClientConnection.cs`:
+  - `eServer_STAT_SYSTEM_MYINFO_REQ` -> `StatSystemSp.SendMyInfo(this, b)`
+  - `eServer_STAT_SYSTEM_SAVE_PAGE_REQ` -> `StatSystemHandle.HandleSavePage(this, packetReader, b)`
+  - `eServer_STAT_SYSTEM_SET_PAGENUM_REQ` -> `StatSystemHandle.HandleSetPageNum(this, packetReader, b)`
+  - `eServer_STAT_SYSTEM_SAVE_TITLE_REQ` -> `StatSystemHandle.HandleSaveTitle(this, packetReader, b)`
+- This uses the existing handlers and keeps ACK packets on ordinary `SendAsync(NetPacket)`, which passes through `Profile.Tx.Resolve` in `EncryptPacket`.
+- No StatSystem ACK body serializer or database behavior was changed.
+
+### Regression guard
+- Added `tools/tests/r188607_statsystem_dispatch_acceptance.js`.
+- Checks include the four dispatch cases, repeated-page SavePage parse, ACK logical opcode writers, TX resolver path, eight R188607 request/ACK raw-to-logical manifest entries, and logical failure ACK opcodes.
+- In-memory source assertions against fetched branch files passed **16/16**. A separate enum collision check found no duplicate logical values for the four added request cases.
+- Important verification boundary: this is not yet a local execution of the committed Node script, not a C# Release build, not a MariaDB test, and not a live R188607 client test.
+
+### Pending
+1. Audit R188607 client receive-side ACK parsers for MyInfo/SavePage/SetPageNum/SaveTitle; especially SavePage ACK body.
+2. Verify the user's runtime settings.ini has R188607 and RX/TX/broad mapping gates enabled.
+3. Run the committed acceptance script in the local repository, then consolidate all StatSystem-related changes before Release build.
+
+## 2026-12-13 — Correction: default fallback already routes StatSystem
+
+### Correction to the earlier dispatch conclusion
+- The initial audit searched only for direct StatSystem cases inside `ClientConnection.cs` and incorrectly concluded that the handlers were unreachable.
+- Full dispatch review showed the default branch calls `PackedAckMap.TrySendEmptyAck(this, num, packetReader, b)` first, then `LobbyUnhandledHandle.TryHandle(this, num, packetReader, b)`.
+- `PackedAckMap` already intercepted MyInfo, SavePage, SetPageNum, and SaveTitle. Its SavePage inline parser shadowed the newer `LobbyUnhandledHandle -> StatSystemHandle.HandleSavePage` path, so the repeated-page parser correction committed in `32f6112` was not active at runtime.
+- A temporary direct-switch route was committed, then immediately reverted after discovering the fallback path. The net change to `ClientConnection.cs` is zero; do not restore those direct cases.
+
+### Integration fix now made
+- `PackedAckMap` SavePage branch now delegates to `StatSystemHandle.HandleSavePage(client, reader, last)`.
+- `StatSystemHandle.HandleSavePage` now sends the existing post-save `eServer_GET_USER_CHARACTER_ATTR_ACK` and `GET_AVATAR_ACK` after its SavePage ACK, preserving the refresh side effects that the old inline PackedAckMap branch performed.
+- MyInfo, SetPageNum, and SaveTitle remain on their existing first-stage PackedAckMap implementations. Their duplicate second-stage LobbyUnhandled cases remain shadowed; no behavior change was made to them.
+- The current SavePage ACK uses `snapshot.LastSlot` as the selected/last-slot field. The old inline branch echoed the request's final repeated-page value. This semantic difference must be checked against the Client ACK parser before calling the ACK body correct.
+
+### Regression guard and verification
+- Reworked `tools/tests/r188607_statsystem_dispatch_acceptance.js` to verify the actual fallback order and the SavePage delegation into the R188607-aware parser.
+- In-memory assertions against the fetched current source passed **17/17** checks, including the eight R188607 raw/logical mapping pairs.
+- This was not a local execution of the committed Node test, not a C# build, not a DB test, and not a live Client test.
+- The R188607 binary was located in Library as `trgame_unpacked(1).exe`; its SHA-256 was computed as `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`, matching the Client SHA recorded in the existing SavePage request audit. This establishes the exact binary used for the next ACK reverse-engineering pass.
+
+### Commits
+- Temporary direct switch route (reverted): `08726795af0392084431391c3c66fa66fc7aa094`; revert `87d3fa1b5f0f1b9969e8f7d5849c5f9f2931945f`.
+- Preserve SavePage refresh side effects: `54203c382e647b199c1cee26deaa3d8db8c137b7`.
+- Delegate active PackedAckMap SavePage path: `2613a0c5f60353226318126dbf63d9c4fadfe530`.
+- Rework static acceptance runner: `fa6ddc34597a35b4573705f938d4e8b9a389e748`; scope correction `5fea6391842d0bff0599da630c3f8fe3dbca8f3d`.
+
+### Next
+1. Reverse trace R188607 client receive-side ACK parsing for SavePage and MyInfo using the SHA-verified executable.
+2. Verify whether the SavePage ACK selected/last-slot field should be the saved snapshot slot or echoed page value.
+3. Run the committed Node acceptance runner in the local repository; then perform a consolidated Release build after the StatSystem change set is complete.
+
+## 2026-12-13 — Client ACK callback reconnaissance (partial)
+
+### Binary identity
+- Located Library file `trgame_unpacked(1).exe`, size 50,590,720 bytes.
+- Computed SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`, matching the SHA in `reports/R188607/StatSystem_SavePage_Request_Audit.md`.
+- PE32+ x64, ImageBase `0x140000000`.
+
+### Callback evidence
+- `strings` and disassembly show manager callback labels and references:
+  - `CTRStatSystemManager::onRecvStatSystem_MyInfo_OK`, callback body near `0x1403849B0).
+  - `CTRStatSystemManager::onRecvStatSystem_SaveMyInfo_OK`, callback body near `0x140384E10).
+  - `CTRStatSystemManager::onRecvStatSystem_SetPageNum_OK`, callback body near `0x140385100`.
+  - Failed callback wrappers include MyInfo near `0x14161BEA0`, SaveMyInfo near `0x14161C000`, SetPageNum near `0x14161C320`, and SaveTitle OK/Failed near `0x14161C0B0` / `0x14161C1D0`.
+  - `CTRNetEventHandler::onRecvStatSystem_PayPageResult_ACK` callback label is referenced near `0x14161C3D0`.
+- SaveMyInfo OK callback processes the selected page's node/value collection and a remaining-point value from an already-parsed object. SetPageNum OK callback stores the page argument into manager state and refreshes UI.
+- These are downstream callbacks. I have **not** yet located/traced the raw packet receive parser that reads ACK bytes into these structures. Therefore the exact SavePage ACK field order and trailing selected/last-slot semantics remain unverified.
+- No ACK serializer was changed based on this partial callback inspection.
+
+## 2026-12-13 — Resume: raw StatSystem ACK parser investigation
+
+### Continuity check
+- Re-read current branch `work/r187237-room-inner-opcode-compat`; current head at start of this pass: `928db8fbcff7c2c1cc496cc4b4c0c295718411d7`.
+- Re-fetched current `PackedAckMap.cs`, `StatSystemHandle.cs`, `StatSystemMyInfoAck.cs`, `ClientConnection.cs`, acceptance test, and request audit.
+- Confirmed active receive order is `ClientConnection -> PackedAckMap -> LobbyUnhandledHandle`; SavePage branch in PackedAckMap delegates to `StatSystemHandle.HandleSavePage`. No direct switch route was added.
+- Confirmed SavePage parser still checks payload length `count * 8 + 9`, reads repeated page, validates equality, and on success sends SavePage ACK then Character Attribute ACK and Avatar ACK.
+
+### Binary identity and tooling
+- Materialized exact Library executable `trgame_unpacked(1).exe`, 50,590,720 bytes.
+- SHA-256 rechecked: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- PE32+ x64, ImageBase `0x140000000`; `objdump` is available. Capstone, LIEF, pefile, and radare2 are not installed.
+
+### Callback-level findings (not raw parser proof)
+- MyInfo manager callback body `0x1403849A0`; event wrapper calls it from `0x14161BE07`.
+- SaveMyInfo/SavePage manager callback body `0x140384E10`; event wrapper `0x14161BF50` calls it from `0x14161BF6C`.
+- SetPageNum manager callback body `0x140385100`; event wrapper calls it from `0x14161C292`.
+- SaveTitle event wrappers observed around `0x14161C0B0` (OK) and `0x14161C1D0` (Failed).
+- SaveMyInfo manager callback receives an already-parsed structure, reads remaining SP at object offset `0x18`, and iterates an 8-byte node/value sequence bounded by object offsets `0x00` and `0x08`. It updates the selected page's manager state. It does not reveal the wire packet layout.
+- Corrected an earlier false lead: `0x140383950` in the event wrappers is a manager/singleton accessor/initializer, not the raw network parser.
+- An event-wrapper function pointer table is visible near file offset `0x1F52F80`; the wire-opcode-to-parser mapping has not been identified.
+
+### Result
+- No server ACK serializer changes made.
+- SavePage ACK body and final selected/last-slot field remain unverified at the raw receive parser.
+- No Release build, Node acceptance execution, or live Client test performed in this pass.
+
+### Next
+1. Locate the network receive dispatcher entry for SavePage ACK wire opcode `1177 (0x499)` and follow it to the parser that invokes the SaveMyInfo event wrapper.
+2. Record every read operation/width and order, including result/page/count/node pairs/remain/trailing slot.
+3. Audit MyInfo ACK wire `250` and SetPageNum ACK wire `774`.
+4. Only after raw parser evidence is complete, change ACK serialization if required.
+
+### Additional SavePage ACK serializer/callback comparison
+- Re-fetched the active ACK serializer. Current success body is logical ACK opcode, result 0, page, node count, node/value pairs, page remaining SP, final integer parameter (`snapshot.LastSlot` from the active handler).
+- Client SaveMyInfo manager callback `0x140384E10` receives the page as its second argument and a parsed object pointer as its third; it reads remaining SP at offset `0x18` and iterates the vector-like node/value range at offsets `0x00` and `0x08`.
+- The callback does not visibly consume a field at object offset `0x1C`. This does not establish whether the raw parser consumes or ignores the final ACK integer.
+- Legacy server code echoed the request's repeated page as the final ACK integer; current code sends `snapshot.LastSlot`. This remains unverified. No serializer change made.
+
+
+## 2026-12-13 — SaveMyInfo event-wrapper disassembly (one step deeper)
+
+### What was inspected
+- Re-materialized the exact Library Client binary and verified it remains the 50,590,720-byte `trgame_unpacked(1).exe` previously SHA-verified as `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Disassembled the Client event-wrapper region around `0x14161BF50`, `0x14161C000`, `0x14161C0B0`, and `0x14161C1D0`.
+
+### Confirmed observations
+- The SaveMyInfo wrapper at `0x14161BF50` calls `0x140383950` to obtain manager/context, then calls `0x140384E10` at `0x14161BF6C`. At that call, the wrapper passes the context in RCX, result/status in EDX, and the pre-parsed data pointer in R8.
+- Therefore `0x140384E10` is a downstream manager/UI callback, while `0x14161BF50` is an event wrapper that forwards already-parsed arguments. Neither function reads the raw ACK packet bytes.
+- The SavePage event wrapper at `0x14161C000` is a separate wrapper; it uses the corresponding manager/event callback dispatch path. SaveTitle OK/Failed wrappers are nearby.
+- A contiguous `.rdata` pointer region contains several of these event-wrapper addresses. It is consistent with an event-handler callback table/vtable, but I have not proven that it is the network opcode dispatch table. Treat it only as an event-wrapper pointer table until its owner and xrefs are established.
+
+### What remains unresolved
+- No reliable direct xref from this event-wrapper pointer region to the raw network receive dispatcher has been established.
+- The parser that consumes SavePage ACK wire `1177 (0x499)` and constructs the callback's parsed data object is still not located.
+- Consequently, the final SavePage ACK integer (server currently sends `snapshot.LastSlot`; legacy branch echoed the request page) remains unverified.
+
+### Verification boundary
+- No source changes or ACK serializer changes.
+- No Release build, committed Node test execution, DB test, or live Client test.
+
+### Next step
+- Identify the raw receive dispatcher and its opcode-to-parser route for SavePage ACK wire `1177`. Start from the Client's generic packet receive/dispatch path and correlate the registered event callback rather than assuming the event wrapper table is the opcode table.
+
+
+## 2026-12-13 — Expanded mandate: full R188607 system readiness audit
+
+### User direction
+- User explicitly instructed: inspect and complete all systems so every part works and the server is ready to open. Scope is now the whole R188607 solution, not only StatSystem.
+
+### Repository state verified
+- Confirmed the active branch `work/r187237-room-inner-opcode-compat` is identical to commit `4653e1c2f9f560f530bab810944c59743e66ed70` at the start of this pass (compare status: identical, ahead 0, behind 0).
+- Read `README.md` and `TR_SERVER.sln`. The solution contains seven projects: LocalCommons, AgentServer, CommunityAgentServer, LoadBalanceServer, RelayServer, RoomServer, TRServerSetup.
+- README identifies MariaDB 10.4.28, .NET Framework 4.8, Release/Any CPU build, and explicitly warns that broad opcode mapping is compatibility-test mode rather than proof of handler coverage or packet-body correctness.
+
+### New StatSystem findings from active source
+- Re-fetched `PackedAckMap.cs`, `LobbyUnhandledHandle.cs`, `StatSystemHandle.cs`, and `StatSystemMyInfoAck.cs` from the active branch.
+- SavePage is routed from PackedAckMap into `StatSystemHandle.HandleSavePage`.
+- SetPageNum and SaveTitle remain handled by inline PackedAckMap branches, so the dedicated SetPageNum/SaveTitle handlers in LobbyUnhandledHandle are shadowed.
+- Active SetPageNum inline branch clamps invalid page values and sends Character Attribute + Avatar ACKs plus an asynchronous profile refresh. Dedicated handler has stricter payload/page validation and does not reproduce those side effects. Must reconcile deliberately, not simply replace one with the other.
+- Active SaveTitle inline branch updates in-memory title and calls `usp_StatSystem_SetPageTitle`, but catches a DB exception and still sends a success ACK. Dedicated handler calls transactional `StatSystemSp.SaveTitle` and returns failure ACK on exception. The inline path also preserves legacy page 0 title behavior. This is a confirmed persistence/ACK consistency concern; exact Client page-0 behavior and failure ACK parser still need checking.
+- MyInfo serializer carries a source comment labelling its format R186632. It has not yet been proven to match the R188607 Client receive parser.
+- SavePage ACK's final selected/last-slot integer remains unresolved from the prior Client reverse-engineering pass.
+
+### Scope / readiness policy
+- The full audit will include login/session, profile/avatar/stats, inventory/storage/equipment, shop/cash/payment, missions/quests/attendance/events, guild/friends/mail/community, room lifecycle and game modes/rewards, GuildMatch, relay/network transport, database schema/procedures/events, configuration/setup/deployment, and logs/observability.
+- For each feature, record mapping, dispatch, parser, state/persistence, ACK evidence, build status, runtime status, and live Client status separately. A mapping or handler stub is not evidence of a working feature.
+- No source code was modified in this pass. No Node acceptance test was run, no C# Release build was run, no MariaDB integration test was run, and no live Client test was run.
+
+### Next actions
+1. Finish StatSystem audit and reconcile SetPageNum/SaveTitle active fallback behavior with the dedicated handlers without losing proven side effects or page-0 compatibility.
+2. Build a domain coverage matrix from all seven projects and the R188607 outer/inner opcode manifests.
+3. Audit startup dependencies (login/session, Agent/LB routing, account/profile/avatar/inventory) before room gameplay.
+4. Audit RoomServer packed envelope/inner mapping, GuildMatch, game modes, and rewards.
+5. Audit CommunityAgentServer, RelayServer, DB schema/procedures/events, TRServerSetup, and runtime configuration.
+6. Add focused regression checks, then perform the consolidated Release build and staged live Client verification.
+
+
+## 2026-12-13 — R188607 opcode and project inventory
+
+### Mapping counts verified from generated source
+- AgentServer outer manifest: 726 name-matched entries, 18 identity and 708 non-identity; no duplicate raw or logical keys in the manifest.
+- Broad RX/TX mapping set is generated from all 708 non-identity entries. Approved RX/TX lists are empty. This broad mapping is explicitly a test mode; it does not certify handler or serializer coverage.
+- RoomServer R188607 inner translator declares 259 matched eRoom names with forward and reverse maps. Exact name match does not certify body semantics.
+
+### Architecture inventory verified from solution/project files
+- Seven solution projects: LocalCommons, AgentServer, CommunityAgentServer, LoadBalanceServer, RelayServer, RoomServer, TRServerSetup.
+- AgentServer includes distinct handler modules for avatar/item/shop, quests/missions/attendance/events, guild/GuildMatch, room bridge, farm/fishing, game modes, community and StatSystem.
+- RoomServer includes room lifecycle, MyRoom, AvatarLock, item, farm/fishing, game modes, GuildMatch, inner opcode translation, and room-to-Agent bridge.
+- CommunityAgentServer handles profile/community network paths; LoadBalanceServer handles client entry/routing; RelayServer handles UDP relay and registration.
+
+### Interpretation
+- The source has broad opcode coverage and a substantial number of domain modules, but there is no proof yet that each R188607 opcode reaches a correct handler or that every response body matches the Client.
+- Do not flip broad mapping off or change profile defaults as a shortcut: first inventory explicit raw/special paths, handler dispatch, and runtime expectations. A production-safe approved map can only be derived after tests and evidence.
+
+### Next
+1. Finish StatSystem active-path and ACK review.
+2. Build opcode-to-handler coverage reports for AgentServer and RoomServer, separating handled, stubbed, intentionally ignored, unmapped, and special-raw paths.
+3. Continue service startup and account/login/profile dependency audit.
+
+
+## 2026-12-13 — Preliminary outer request dispatch scan and stub flags
+
+### Scan method and limitation
+- Parsed the 726 entries in the R188607 outer manifest and selected 325 names ending in `_REQ` or `_PROTOCOL`.
+- Searched exact enum-name references in `ClientConnection.cs`, `PackedAckMap.cs`, and `LobbyUnhandledHandle.cs`: 301 were referenced and 24 were not.
+- This is a **preliminary source scan only**, not a missing-handler verdict. It does not yet include all dedicated handler files, enum aliases, numeric special cases, or service bridges. Example: `PieroOlympicHandle.TryHandle` is invoked by LobbyUnhandledHandle and contains opcode names not repeated in the top-level dispatcher.
+
+### Confirmed behavior worth deeper review
+- `LobbyUnhandledHandle.TryHandle` first calls `PieroOlympicHandle.TryHandle`.
+- Current `PieroOlympicHandle` returns canned info/points/shop/level-up/join ACK packets. For shop buy and join party it reads at most one int and sends an ACK; no purchase/party persistence or transaction is visible in this handler. Treat Piero Olympic as a likely stub until another service/state path is proven.
+- Lobby fallback consumes several requests without sending a response, including SUCCESS_JUDGEMENT, Quest Interrogation requests (the grouped block), and Oneday Buff load (comment explicitly says empty buffs are consumed without a response). Confirm Client behavior before changing these.
+- `PackedAckMap` maps many otherwise-unhandled requests to generic PackedEmptyAck responses. For each such pair, determine if a zero/empty response is valid for the R188607 Client or whether the feature is incomplete.
+
+### Next
+1. Extend the dispatch scan to include all dedicated handler files and numeric/alias routes; produce a precise per-opcode status rather than a simple string-reference count.
+2. Prioritize features with state-changing requests that currently return canned ACKs or no response.
+3. Use R188607 Client serializer/parser evidence to implement only the active feature contracts; preserve intentionally unsupported/unused legacy features with explicit documented status.
+
+
+## 2026-12-13 — StatSystem SaveTitle transactional live-path fix
+
+### Source change
+- Changed the active `PackedAckMap.TrySendEmptyAck` SaveTitle branch to delegate to `StatSystemHandle.HandleSaveTitle(client, reader, last)`.
+- Removed the inline parser and direct `usp_StatSystem_SetPageTitle` invocation from that live branch.
+- The dedicated parser validates the exact R188607 frame length and calls `StatSystemSp.SaveTitle`, which performs a DB transaction, commits before mutating the account title cache, and allows page 0 for the legacy title row.
+- The dedicated handler sends the existing `StatSystemSaveTitleAck` on success and a failure ACK on parse/DB failure. Success ACK serializer body itself was not changed.
+
+### Regression guard
+- Updated `tools/tests/r188607_statsystem_dispatch_acceptance.js` to assert live delegation, strict request framing, page-0 compatibility, and transactional DB semantics.
+- Manual source assertions against the fetched branch passed **7/7** focused checks.
+
+### Verification boundary
+- This was manual evaluation of assertions against remote-fetched source, not execution of the committed Node test.
+- No C# Release build, MariaDB integration test, or live R188607 Client test was run.
+
+### Deliberately not changed
+- SetPageNum remains in the inline PackedAckMap branch. Its current path performs Character Attribute + Avatar ACKs and a delayed MyRoom profile refresh; the dedicated handler currently lacks those side effects. Preserve this behavior until the route is refactored with those side effects and Client semantics verified.
+- SavePage ACK and MyInfo ACK raw Client receive parsers remain unlocated/unverified.
+
+
+## 2026-12-13 — R188607 Room/GuildMatch dispatch audit
+
+### GuildMatch outer and packed-room routing
+- The R188607 outer GuildMatch table contains 16 mapped entries. Eight request opcodes are direct ClientConnection cases; three additional special raw requests are explicitly intercepted before the legacy switch: wire 561 protocol, wire 1378 Get Guild Info, and wire 191 My Party Info.
+- R188607 packed room uses outer wire 824. GameRoomHandle.Handle_PackedRoomWrap recognizes inner registration wire 1326 and match-action wire 1909; the match-action body is validated as Int16 status + Int64 PartyID before forwarding to RoomServer.
+- R188607 inner mappings verified: wire 1326 -> legacy 996 eRoom_GUILDMATCH_REGIST_MATCH_REQ; wire 1909 -> legacy 109 eRoom_GUILDMATCH_MATCH_ACTION_REQ.
+- RoomServer.AgentServer.Handle_RoomPacket translates through profile-selected RoomOpcodeTranslator, rejects unmapped opcodes (fail-closed), rewrites the inner opcode, and dispatches registration/match action to the respective RoomServer handlers.
+- The R188607 Get Guild Info ACK is raw 1447 with two Int32 fields (matchType, failedReason) plus sequence. Source comments explicitly mark client semantics provisional. Client receive-side proof is still missing; do not claim this handshake fully verified.
+
+### Preliminary Room dispatch scan
+- R188607 Room translator has 259 mapped entries. 127 entries have request/request-like suffixes; 99 of these names appear as direct cases in RoomServer.AgentServer.cs; 28 are not direct cases.
+- The unmatched group includes server notifications and request-like names such as Siege Mode base change, in-game portal enter, select random instance team, Runlympic race end, and newer round-based game requests. Some may be intentionally unhandled or dispatched through aliases/other paths; no final missing-feature classification yet.
+
+### Next
+1. Inspect every unmatched Room request against RoomOpcodes aliases, Client use, and handler modules; classify as handled, intentionally unsupported, or missing.
+2. Verify GuildMatch 1447 ACK with Client raw parser and test the entire waiting-room flow on R188607.
+3. Continue room lifecycle and game-mode dispatch coverage, including game start/end/rewards and room item/portal interactions.
+
+
+## 2026-12-13 — Room inner request gaps narrowed
+
+- Refined the 28 unmatched request/request-like translator entries against RoomOpcodes.cs and RoomServer.AgentServer.Handle_RoomPacket.
+- Seven mapped request names are confirmed to have no direct RoomServer dispatch case: Siege Mode base changed (wire 513), In-Game Portal enter (1322), In-Game Portal active (1628), Select Random Instance Team (1723), Runlympic race end (2198), Round start (2257), Round alive (2260).
+- These names do exist in RoomOpcodes.cs, so the gap is not just missing enum aliases. GameModeHandle contains no portal, Runlympic, round-start, or round-alive handlers. AssaultModeHandle has assault-related methods but no direct Siege base-change dispatch.
+- This is a high-priority candidate gap list, not yet a final defect verdict. Check Client-side callsites/actual feature availability and packet body contracts before adding dispatch or inventing ACKs.
+- The remaining unmatched names include many *_NOTIFY packets; classify directionality first.
+
+
+## 2026-12-13 — Startup Boot failure guards
+
+### Defect and fix
+- Found that LoadBalanceServer, CommunityAgentServer, RelayServer, and RoomServer called a bool-returning Boot() but ignored its false result.
+- On malformed/missing settings or DB initialization failure, these processes could continue into ActorSystem/listener setup with empty or default endpoint values.
+- Added if (!Boot()) { return; } to all four entry points. AgentServer Form1 already guarded Boot() and was not changed.
+
+### Regression guard
+- Added tools/tests/r188607_startup_boot_guard.js covering the four service entry points.
+- Manual source assertions passed 9/9 (four live-source guards plus five test-script checks). This is not actual Node execution.
+
+### Verification boundary
+- No C# Release build or service startup/runtime test has been run in this pass.
+
+
+## 2026-12-13 — Shop character duplicate-repair atomicity
+
+### Finding
+- ShopHandle.BuyItemCheck catches a MySQL Duplicate entry from usp_shopBuyProductItemDescNum_New and calls TryCompleteCharacterBuyAfterDuplicate.
+- The repair helper creates three related records: tblAvatarUserCharacter, tblAvatarCharacterSetting, and EssenAvatarItemCPKRef. Before this change they were independent autocommit writes. If a later insert failed, earlier writes could remain, leaving a partial character grant/setting state.
+- The path can return success when the helper returns true, so partial state was a correctness risk.
+
+### Change
+- Wrapped the ownership query and all three related writes in one MySQL transaction.
+- Commit happens before returning true. Any exception rolls back and is rethrown to the existing outer catch, which logs and returns false.
+- No shop price, currency, purchase procedure, or item-grant semantics were otherwise changed.
+
+### Regression guard and verification
+- Added tools/tests/r188607_shop_character_repair_transaction.js.
+- Manual source assertions against fetched branch source passed **8/8** after correcting the COUNT(*) assertion pattern.
+- The committed Node test was not executed. No C# build, MariaDB integration test, or live Client purchase test was run.
+- Confirm DB engine/transaction support and deployed procedure behavior before treating this path as runtime-verified.
+
+
+## 2026-12-13 — New Attendance dispatch false-positive cleared
+
+- Initial scan saw NEW_ATTENDANCE_RECV_REWARD_REQ in PackedAckMap's generic request/ACK dictionary and raised a possible stub concern.
+- Full method inspection confirmed an explicit opcode branch earlier in TrySendEmptyAck routes the request to AttendanceHandle.Handle_NewAttendanceReward and returns before generic ACK handling. The dedicated reward handler is reachable.
+- No duplicate route or source change added. The remaining Attendance runtime blockers are deployment-specific schedule file contents, reward group data, usp_giveItemByDescNum compatibility/transaction behavior, and table engine/permissions.
+
+
+## 2026-12-13 — Shop scope boundary and Avatar/Mission/Attendance route scan
+
+- Re-stated the scope of the Shop transaction correction: it only makes TryCompleteCharacterBuyAfterDuplicate's three related repair writes atomic. It does not make the entire purchase stored procedure or a multi-item request atomic, and it does not prove whether the procedure partially mutates state before throwing Duplicate entry.
+- BuyItemCheck opens one MySqlConnection per item and invokes usp_shopBuyProductItemDescNum_New with four Int32 parameters. R188607 procedure body, transitive procedure calls, transaction ownership, and deployed engine/schema still require exact DB evidence and staging tests. A prior R187237 Task14 report/dump is historical, not proof for the current R188607 deployment.
+- ShopHandle.Handle_BuyItem's current parser reads count-driven 56-byte item records. R187237 historical 69-byte capture mismatch is not transferable to R188607; retain the body-layout blocker until an R188607 capture or Client serializer proves it.
+- Verified explicit routes for avatar request/bag, Shop purchase, storage list/gift/receive, MyRoom, mission list and legacy attendance. New Attendance info routes through the alias case; New Attendance reward is explicitly routed by PackedAckMap to AttendanceHandle before the generic ACK map. No code change required.
+- PieroOlympicHandle is a likely feature stub: fixed ACKs for info/points/shop/level-up/join; buy and join only consume an optional Int32, with no visible DB or party operation. Do not treat as ready if the event is expected to be exposed.
+- Mission/event status and other PackedAckMap padded ACKs remain protocol/data-contract verification items; ACK emission alone is not completion.
+
+
+## 2026-12-13 — StatSystemHandle compile inclusion fix
+
+- Investigated reported CS0103 errors for `StatSystemHandle` in `PackedAckMap.cs` and `LobbyUnhandledHandle.cs`.
+- Confirmed `AgentServer.Packet/StatSystemHandle.cs` exists and declares `namespace AgentServer.Packet`, matching both callers.
+- Root cause: legacy explicit-item `AgentServer.csproj` omitted the source file from its `Compile` items.
+- Added exactly one `Compile Include="AgentServer.Packet\\StatSystemHandle.cs"` entry next to the other packet handlers.
+- Re-fetched the project file and verified the include exists exactly once.
+- Verification boundary: no Release build or local `Talesrunner-R187237-MAIN` checkout inspection was possible in this pass. The user must sync this commit or add the same Compile item locally; successful compilation remains unverified.
+
+
+## 2026-12-13 — R188607 Protocol Diagnostics name-table loading
+
+- Runtime evidence showed `wireNameTable= rows=0`, which caused every Raw Opcode label to report `NAME_TABLE_ABSENT` even when the raw-to-logical translator was functioning.
+- Confirmed `tools/trgame_client_opcodes_R188607.tsv` contains wire 1597 as `eServer_AUCTION_SCHEDULE` (`CSV_UNIQUE`). Its missing Logical label is a separate Agent enum/dispatch question and must not be conflated with the missing wire-name table.
+- Updated `ProtocolDump.LoadWireNames` to search from `AppDomain.CurrentDomain.BaseDirectory` (including the deployed `tools` subfolder) before the existing working-directory fallbacks. If no valid table loads, `NameTableError` now records a clear missing-table diagnostic.
+- Added the R188607 TSV as AgentServer project Content, linked to `tools\\trgame_client_opcodes_R188607.tsv` and copied to output with `PreserveNewest`, so Debug/Release output includes the file in the expected relative location.
+- Expanded AgentServer startup logging to print the name-table load error alongside path and row count.
+- Source changes committed in three commits: `7b53fed697659fb0f34898edd174fb6099e2add1` (loader), `83cb32858f722a5bca87e57e6549d4d5da3e9b76` (startup diagnostics), and `fe9650119d372cc2f11fc2abd717b4f4d9cd4d06` (project content deployment).
+- Verification boundary: source and project edits are committed; no C# Release build, deployed-folder inspection, or live Client runtime test has been performed in this pass. Next validate the output contains `tools\\trgame_client_opcodes_R188607.tsv` and startup reports a nonzero row count, then inspect whether logical 1597 has a valid Agent enum/handler route.
+
+
+## 2026-12-13 — R188607 Game Option GET request mapping
+
+- Runtime trace confirmed raw 1652 is `eServer_GAME_OPTION_GET_REQ`, while Agent logical enum has the existing handler alias `eServer_GetGameOption = 653` (not a same-name enum member).
+- Verified `ClientConnection.cs` dispatches logical 653 to `LobbyHandle.Handle_GetGameOption`; that handler emits `GameOptionGetAck`, whose logical 815 has the R188607 wire mapping 812→815.
+- Added an explicit documented compatibility alias entry `1652→653` to `R188607OpcodeTable.All`. This feeds the existing gated broad test mapping set; it does not add an authorized manifest approval. Expected broad RX mapping count increases by one when built from this branch.
+- Raw 1597 remains identified as `eServer_AUCTION_SCHEDULE`, but no corresponding Agent enum/handler has been found; it remains unimplemented and must not be mapped speculatively.
+- No build or live runtime test performed after this source edit.
+
+
+## 2026-12-13 — R188607 Room dispatch audit and fail-closed diagnostics
+
+### Confirmed
+- Compared `RoomServer/RoomServer.Structuring.Opcode/RoomOpcodes.cs`, `R188607RoomOpcodeTranslator.cs`, and `RoomServer/RoomServer/AgentServer.cs`.
+- Seven translated R188607 Room requests have no receive-switch dispatch case:
+  - wire 1723 -> logical 591 `eRoom_SELECT_RANDOM_INSTANCE_TEAM_REQ`
+  - wire 513 -> logical 1171 `eRoom_SIEGE_MODE_BASE_CHANGED_REQ`
+  - wire 1628 -> logical 1657 `eRoom_IN_GAME_PORTAL_ACTIVE_REQ`
+  - wire 1322 -> logical 787 `eRoom_IN_GAME_PORTAL_ENTER_REQ`
+  - wire 2198 -> logical 2203 `eRoom_Runlympic_RACE_END_REQ`
+  - wire 2257 -> logical 2262 `eRoom_ROUND_START_REQ`
+  - wire 2260 -> logical 2265 `eRoom_ROUND_ALIVE_REQ`
+- The Room receive switch previously had no default branch, so translated-but-unhandled messages could disappear without a diagnostic.
+- R188607 `eServer_USE_ITEM_BY_BUTTON_REQ` maps wire 2064 -> logical 1121, but there is no dedicated Agent handler in the active receive dispatch. The comparison R186937 server also has no matching receive case or ItemHandle method; do not treat this as a new R188607 regression.
+- Logical 771 is `eServer_NEW_ATTENDANCE_RECV_REWARD_REQ`, not UseItemByButton. Its attendance path is consumed by `PackedAckMap.TrySendEmptyAck` before `LobbyUnhandledHandle`; the old case 771 in LobbyUnhandledHandle was stale, unreachable, and incorrectly emitted the UseItemByButton ACK.
+
+### Changes committed
+- `RoomServer/RoomServer/AgentServer.cs`: added a fail-closed default warning for translated Room opcodes without a handler. It records profile, user, room, logical opcode/name, packet length, and remaining bytes; it does not synthesize an ACK or mutate room state.
+- `AgentServer/AgentServer.Packet/LobbyUnhandledHandle.cs`: removed the stale logical-771 UseItemByButton stub.
+- `tools/tests/r188607_protocol_profile_acceptance.js`: added checks for the seven mapped-but-undispatched Room requests, diagnostic logging, and distinction between logical 771 and R188607 wire 2064 -> logical 1121.
+- Added `reports/R188607/R188607_Room_Dispatch_Gap_Audit.md` with the evidence and verification boundary.
+
+### Verification boundary
+- Changes were committed to `work/r187237-room-inner-opcode-compat`.
+- The static acceptance script has not yet been executed in the user's local checkout.
+- No Release build or live R188607 test has been run. Do not describe these changes as build-verified or client-verified.
+- Next: run the updated acceptance script, then continue the system-by-system receive/ACK audit. Do not implement the seven Room handlers or UseItemByButton until Client-side packet layouts and behavior are evidenced.
+
+
+## 2026-12-13 — R188607 Tower of Ordeal outer-to-room dispatch correction
+
+### Confirmed route gap
+- R188607 manifest maps GETITEM wire 2098 -> logical 2106 and GET_QUIZBOX wire 2100 -> logical 2108.
+- Opcodes.cs identifies 2106/2108 as those outer requests; RoomOpcodes.cs uses the same logical values as eRoom_GetBox and eRoom_GetBox2.
+- RoomServer already implements both handlers. They parse box ID/type, and GetBox2 additionally parses a length-prefixed answer; validate TowerEventJoined and room box state; grant reward through usp_TowerEvent_GiveReward; and send TowerEvent_GetBox_ACK.
+- AgentServer previously dispatched only GetBoxList (2111) to RoomServer UserGetItemInfo. It had no outer receive cases for 2106 or 2108. This was a real Agent-to-Room forwarding gap, not a missing RoomServer gameplay handler.
+
+### Source correction
+- Added outer switch routes in ClientConnection: logical 2106 -> TowerEvent.Handle_GetBox -> RoomServer eRoom_GetBox; logical 2108 -> TowerEvent.Handle_GetBox2 -> RoomServer eRoom_GetBox2.
+- Added forwarding wrappers in AgentServer TowerEvent.cs. They preserve complete packet bytes and forward using the account session and RoomServer ID. A guard rejects forwarding unless the account is in-game and has a valid RoomServer ID.
+- Refactored the existing GetBoxList forwarder to share the same guarded helper.
+- RoomServer remains responsible for request parsing, box validation, reward grant, and ACK. No duplicate Agent-side parser or guessed ACK was introduced.
+- Updated the R188607 static acceptance runner with assertions for both routes and the RoomServer handlers.
+
+### Verification boundary
+- Source mapping and both ends of the forwarding path were inspected.
+- The committed Node acceptance runner has not been executed in a local checkout in this environment.
+- No Release build or live Client test has been run.
+
+
+## 2026-12-13 — R188607 Shop / Inventory / Avatar route audit
+
+- Confirmed manifest-to-dispatch routes: Inventory bag 94->80 to ItemHandle, item list 1081->799 to ItemHandle, Avatar Lock save 487->592 and load 2000->767 to AvatarLock, Shop category 1689->1292, and purchase 1693->142 to ShopHandle.
+- Confirmed corresponding response mappings in R188607OpcodeTable: bag ACK 1843->1435, item-list ACK 1425->530, category ACK 914->971, purchase ACK 963->656.
+- Classified Wishlist as incomplete: request dispatches to UnknownHandle/UnknownPacket3, whose response is only the Wishlist ACK opcode plus constant 0L.
+- UseItemByButton remains a confirmed mapped-but-unhandled request: wire 2064->logical 1121. No body layout was established, so no handler or ACK was guessed. Old R186937 comparison source also lacked a handler.
+- Extended static acceptance checks to pin these routes and preserve the two known gaps.
+- Verification boundary: source-level only; no local execution of the acceptance runner, Release build, database transaction, or live Client test.
+
+
+## 2026-12-13 — R188607 Inventory bug-path regression audit
+
+- Preserved the earlier Owner scope: only Item Cube Store and Equip/Unequip remain BUG targets; Cube Receive, Bag, Item Detail, Costume Bookmark, Experience/Level, Avatar Appearance were PASS; player-to-player Trade is NOT APPLICABLE.
+- Confirmed R188607 mappings and dispatch: Cube info 525->610, open 1295->1470, accept 265->890, storage list request 962->988 / ACK wire 732->logical 993, equip/unequip 51->1956 / ACK wire 1381->logical 1408.
+- Existing Cube Store guard refuses count != 1 before usp_itemcube_accept; storage-list serializer remains connected to MyRoomHandle.
+- Existing ItemOnOff sends state updates only after DB success (Lobby ACK or Room update); refusal does not fabricate success. Missing ownership data and unequip persistence remain separate open issues.
+- Extended R188607 static acceptance checks; no production code or DB object changed. Full local runner, Release build and live R188607 Client test remain unperformed.
+
+- Further verified the in-room Equip/Unequip success chain: Agent wraps the update; R188607 Room mapping 1364<->1878 is present; RoomServer dispatches to MyRoomHandle, ACKs the owner and broadcasts. Added static assertions. This is source-only and does not establish a Room refusal ACK contract.
+
+## 2026-12-13 — Refresh item 58018 ownership evidence
+
+- Corrected a stale comment in `MyRoomHandle.ItemOnOff`: the missing-row explanation was historical (2026-11), while the Owner supplied a current row on 2026-12-10: `tblAvatarUser(fdNum=4, fdUserNum=1, fdItemDescNum=58018, fdCharacter=0, fdExp=0, fdExpireDateTime=NULL, fdCount=1, fdUsing=1, fdGotDateTime=2026-11-23 01:33:40)`.
+- This confirms the row exists but does not prove the live `usp_item_On` ownership helper accepts it. Next trace `usp_item_On -> usp_hasUserItem -> EssenAvatarItemCPKRef/item-position` and the relevant C# resolution callers.
+- No DB mutation, stored-procedure edit, ownership change, or fake equip ACK was made or authorized.
+
+
+## 2026-12-13 — R188607 full Client system inventory baseline
+
+- Established the active Client target from the exact supplied artifact `trgame_unpacked(1).exe`: 50,590,720 bytes, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`, PE32+ x64, image base `0x140000000`.
+- Kept the older R187237 `trgame_unpacked.exe` separate as a comparison artifact (49,935,360 bytes; SHA-256 `caa4328d361ede1756525f198a17c5834a78d0f9ae6354213b96580fc1f95922`). Do not mix raw opcode numbers or packet layouts across the two Clients.
+- Audited the active R188607 opcode inventory: 2,457 unique entries (1,879 Agent outer, 556 Room inner, 22 Relay/UDP/other). Separately inspected Client symbol/class strings and GUI/resource roots; Community protocol is a separate namespace and is not represented as Agent/Room rows in this CSV.
+- Added `reports/ClientAudit/R188607_Client_System_Inventory.md` with 91 Client system domains and explicit evidence/status boundaries, including Talesbook as a distinct feature from generic item on/off and MyRoom.
+- Added `reports/ClientAudit/R188607_Client_Audit_Roadmap.md` with per-system evidence requirements, analysis batches, and a dependency-first proposed development sequence. Owner selects the actual implementation order; this increment authorizes no feature implementation.
+- Existing bounded Server source audits are recorded as partial coverage only: MyRoom/StatSystem/GuildMatch Client disassembly, Shop/Inventory/Avatar routes, Cube Store and Equip/Unequip, Attendance routing, Tower of Ordeal forwarding, and Room dispatch gaps. They do not constitute complete Client-side reverse engineering of all systems.
+- No production C# handler, opcode mapping, SQL procedure, or runtime setting changed. No Release build or live Client/server test was performed in this documentation increment.
+
+
+## 2026-12-13 — Client system value-versus-effort assessment
+
+- Added a provisional value/effort assessment to `reports/ClientAudit/R188607_Client_Audit_Roadmap.md` for all eight top-level Client groups.
+- Highest compounding-return areas: (1) Character/Avatar/Inventory-backed equipment/MyRoom/Costume/Stat, (2) Inventory and item lifecycle, and (3) shared Room lifecycle plus one complete standard mode. Attendance/simple missions/collection claims are the strongest likely quick-win cluster after reward and inventory persistence are reliable.
+- Platform/login/lobby is prerequisite infrastructure, but since the project already reaches lobby, recommendation is to audit and close proven gaps rather than rewrite working paths.
+- Social/Community and broad Events/Mini-games are valuable but higher effort due to separate transports, many independent state/DB contracts and one-off rules. Client-only rendering/input/audio are not automatically Server work.
+- Proposed first playable vertical slice: existing login/lobby verification → account/inventory → character/avatar state → common room lifecycle → one standard mode → result/reward → bounded attendance/simple missions.
+- This is a provisional planning assessment, not a measured time estimate or implementation authorization. Exact ROI depends on the complete Client serializer/receiver, Server handler and DB contract audit.
+- No production code, opcode mapping, SQL or runtime configuration changed. No Release build or Client/server test was performed.
+
+
+## 2026-12-13 — Owner-selected Foundation Win → Quick Win strategy
+
+- Owner approved replacing the earlier standalone ROI-first ranking with a dependency-first strategy: prioritize Foundation Wins by how many downstream Quick Wins they unlock.
+- Active order: (1) Lobby Core + Lobby Event, (2) Account / Player Data, (3) Inventory + Item Lifecycle, (4) Currency + Economy Transactions, (5) Event / Reward Framework, (6) Character / Avatar / Stat, (7) Social / Community, (8) Room / Gameplay.
+- Auction is the concrete dependency example: the new R188607 Client exposes its entry through Lobby Event UI, so Lobby navigation/Event entry and the actual Client-to-Server route must be established before Auction listing/bid/buyout work.
+- Updated the Client Audit Roadmap with the foundation order, Auction dependency path, execution policy and authorization boundary. Inventory now points to the same priority order.
+- This is a planning/documentation update only. No production code, opcode mapping, SQL, runtime setting, Release build or live Client test was changed/performed. Owner approval of the order is not blanket authorization to implement all systems; first execution target is Lobby Core + Lobby Event and requires explicit implementation authorization.
+
+
+## 2026-12-13 — Lobby Core + Lobby Event foundation execution started
+
+- Owner explicitly authorized work on the first Foundation Win: Lobby Core + Lobby Event.
+- Located and re-verified the exact R188607 executable in the Library; SHA-256 matches the project inventory: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Binary evidence confirms `EventChannelRenewalUI`, its `script/EventChannelRenewal/Main/EventChannelRenewalUI.data` resource, the direct Auction System UI `gui/lobby/Auction/AuctionMain.gui`, `Auction_System::AuctionMain`, and `Auction_System::CTRAuctionSystemManager`.
+- Kept direct Auction System separate from the TR Auction/EventChannelRenewal nested protocol and Nickname Auction.
+- Server audit confirms the R188607 name-matched RX table currently has no `eServer_EVENT_CHANNEL_*` or direct `eServer_AUCTION_*` entries and ClientConnection has no dedicated dispatch for these families.
+- Confirmed a raw 2170 collision: Client names raw 2170 `eServer_TR_Auction_PROTOCOL`; no R188607 RX pair intercepts it; OpcodeRxResolver returns unknown raw values unchanged; ClientConnection then interprets logical 2170 as `eServer_THANK_OFFERING_PROTOCOL`. The Client disassembly spot-check of `CNetClientManager::request_AuctionRegist` at VA `0x140170d20` shows outer 2170 and nested subcommand 10; attendance-result request at `0x14016f6c0` uses nested subcommand 6.
+- Existing `LOBBY_QUEST` / `QUEST_EVENT_INFO_NOTIFY` packets and `CompetitionEventHandle` / Season Channel routes are separate older systems, not the EventChannelRenewal UI implementation.
+- Detailed report: `reports/R188607/R188607_Lobby_Event_Foundation_Audit.md`.
+- No production C# source, opcode map, SQL or runtime configuration changed. No Release build or live Client test performed. Next work is to recover the exact EventChannelRenewal bootstrap request/ACK and direct Auction request/ACK body contracts before adding profile-specific routes; no guessed parser or success ACK will be added.
+
+
+## 2026-12-15 — Mission Helper vs Collection Renewal configuration boundary
+
+- Revalidated the current branch head before work: `b7922460eb7138e4975fda3ae8f44669c51bb839`. The existing Mission crosswalk and validator context-pointer addendum are present. The Context file's older "Current work stream" section still describes StatSystem; the latest Mission reports and this entry supersede that stale section.
+- Rechecked the SHA-verified R188607 Client executable and found separate resource loader paths:
+  - Collection Renewal ObjectInfo string VA `0x141CC4730`, loader callsite `0x14007FC1A`, containing function `0x14007FB50`, called from `0x141462401`.
+  - Collection Helper CategoryInfo string VA `0x141CD1980`, loader callsite `0x1400F51C8`, containing function `0x1400F5160`.
+  - Collection Helper StepInfo string VA `0x141CD1A50`, loader callsite `0x1400F45E4`, containing function `0x1400F4580`.
+  - Helper setup path `0x1400F2E38` calls StepInfo loader and `0x1400F2E3E` calls CategoryInfo loader. ObjectInfo is on a separate loader/call path.
+- Fetched the actual external configuration files from `Vaelith7K/TalesRunner-R188607-Server-Research` main and confirmed distinct schemas:
+  - Helper CategoryInfo: `fdCategory,fdMissionNum`.
+  - Helper StepInfo: `fdMissionNum,fdMissionStep,fdAchievedPoint`.
+  - Collection Renewal ObjectInfo: object number/type/name/model/sound.
+  - Collection Renewal SettingInfo: collection/map/object/type/point/time/duplication.
+  - Collection Renewal RankReward: rank -> reward item number.
+- This confirms that Collection Renewal ObjectInfo/RankReward is not an evidenced reward source for Collection Helper Mission Reward Step. Do not bridge them by naming similarity or overlapping feature theme. AchievedPoint is a progression threshold, not a reward identifier.
+- No production Server source, SQL, packet mapping, handler, or runtime setting changed. No build or live-client test was run.
+- Detailed report: `reports/R188607/R188607_Mission_CollectionRenewal_Config_Boundary_Addendum.md`.
+- Next exact target: continue tracing the owner/constructor of the Mission validator context object and compare it with the Group/GroupList loader context. Then trace any downstream descriptor/mission reward lookup that could expose a real Helper reward source; keep reward grant implementation blocked until that source and ACK/transaction contracts are proven.
+
+
+## 2026-12-15 — Mission parser context identity refinement
+
+- Re-disassembled loader function `0x141722EB0` and confirmed Condition Group and Condition Group List parsing occur in two branches of the same function.
+- The function preserves its incoming parent pointer in RDI, loads RBX = [parent+0x08] for the Group parser `0x14171DA90`, then reloads RBX = [RDI+0x08] for the GroupList parser `0x14171E8E0`. Therefore both parsers receive the same runtime context pointer for one invocation of this loader.
+- This narrows the previous open question: Group and GroupList do share a parser context; what remains unproven is whether the validator caller at `0x141722BD3` supplies the same parent object to `0x1417242E0` as the object passed into loader `0x141722EB0`.
+- Updated `reports/R188607/R188607_Mission_Validator_Context_Pointer_Addendum.md` with the refinement. No production source, SQL, build, or runtime behavior changed.
+- Next: trace the parent-object owner/dataflow into the validator caller and compare it to the parent passed into the shared Group/GroupList loader. Do not assign semantic labels to the validator's second lookup tree until that identity is established.
+
+
+## 2026-12-15 — MissionRewardInfo shared-context correction
+
+- Reopened the earlier claim that `EssenMissionRewardInfo.txt` belongs to an unrelated Mission manager. Static disassembly disproves the "separate context" portion of that claim.
+- Singleton accessor `0x141722140` returns manager object `0x142B648D0`; initialization `0x141722280` stores the shared context created by `0x14171D6A0` at manager `+0x08`.
+- Common loader `0x141722EB0` parses ConditionGroup (`0x14171DA90`), GroupList (`0x14171E8E0`), MissionRewardInfo (`0x14171F790`), and MissionInfo (`0x141720480`) using the same `[manager+0x08]` context.
+- MissionRewardInfo parser inserts into context `+0x40`; MissionInfo parser inserts descriptor records into `+0x50` and resolves associated GroupList data from `+0x30`. CategoryInfo loader `0x1400F5160` uses the same singleton/context and resolves its second parsed integer (schema field `fdMissionNum`) against the MissionInfo tree at `+0x50`.
+- The research repo config files show all 103 CategoryInfo Helper MissionIDs also exist in MissionInfo and MissionRewardInfo. There are 640 matching MissionRewardInfo rows across all 103 IDs (320 class 100, 320 class 2904). Schema: `fdMissionNum,fdClass,fdRewardID,fdAmount,fdMissionStep`.
+- Client helper `0x141727570` reads the shared context `+0x40` MissionRewardInfo tree by key and copies its node vector to an output object. The Reward Step builder `0x1400F8830` itself still does not directly call this helper or read `+0x40`; direct consumption in the Helper claim path remains unproven.
+- Therefore supersede the previous statement that MissionRewardInfo is wholly disconnected/separate-context. Current classification: **strong candidate reward catalogue, not yet proven as the Helper Reward Step grant source**. Do not infer class semantics or ACK record transformation.
+- Detailed report: `reports/R188607/R188607_MissionRewardInfo_SharedContext_Candidate_Addendum.md`. Collection Renewal remains separate.
+- No production Server source, SQL, handler, or runtime behavior changed; no build/live test.
+- Next exact step: trace caller/virtual dispatch for `0x141727570` and determine whether its 20-byte entries feed the Helper Reward Step response/ACK or only UI/preview. Then map class/selector semantics from actual dataflow.
+
+
+## 2026-12-15 — Validator and parser context object identity closed
+
+- Traced the actual Helper validation call chain: `0x1400F0EB8` calls singleton accessor `0x141722140`; `0x1400F0EED` passes the returned pointer to `0x1417224E0`; wrapper `0x1417224E0` calls `0x1417227F0` with the same RCX; `0x1417227F0` stores RCX in RBX and passes it to Validator `0x1417242E0` at `0x141722BD3`.
+- The common resource loader `0x141722EB0` also uses the same `0x141722140` singleton accessor and derives parser context from `[manager+0x08]`.
+- Therefore the validator and parser paths share the same runtime manager/context object for the observed Helper validation route. This supersedes the prior unresolved parent identity note.
+- Updated `reports/R188607/R188607_Mission_Validator_Context_Pointer_Addendum.md`.
+- Remaining: trace who populates context root `+0x00`, which the Validator's second lookup uses; then continue MissionRewardInfo consumer tracing. No server/SQL/build/runtime changes.
+
+
+## 2026-12-15 — MissionRewardInfo Collection Helper UI consumer traced
+
+- Revalidated branch ref before this increment: `work/r187237-room-inner-opcode-compat`, HEAD `cbc82caeca009ff7b5a7783d3f6362a54e04f342`.
+- Traced accessor `0x141727570`: it searches shared context `+0x40` by MissionID and copies the associated 20-byte record vector to the caller.
+- Found a concrete Collection Helper progression/UI consumer at `0x1400F81E4` inside routine `0x1400F7630`. It obtains MissionID from the Helper mission array, calls the accessor, iterates records at 0x14-byte stride, and filters record DWORD `+0x10` against the selected/current step index.
+- Corrected an easy-to-make dataflow error: the filter value is the step index loaded from `[rsp+0x50]` (`0x1400F774D -> 0x1400F8224)), not the separate mapped AchievedPoint DWORD returned by `0x1400F30F0). The latter remains a separate StepInfo value.
+- The UI consumer branches on class DWORD values 100 and 2904. In the class-100 branch, the second DWORD is used in a separate configuration lookup. This confirms Client-side Helper UI consumption of MissionRewardInfo; it does not yet prove the records are the authoritative grant instructions in the Reward Step claim-success path.
+- Cross-checked the external research files: 103 Helper MissionIDs; 640 matching MissionRewardInfo rows (320 class 100, 320 class 2904); the fifth source field `fdMissionStep` contains indices matching the selected-step filter. Source blobs: RewardInfo `254e3c29f064cb6b3764d1a50cf101227a540690`, StepInfo `fabc22506918cc9015439e2a7cd5a8342c28642d`, CategoryInfo `5f115adf89abef74c815b5898b1a74f920f99857`.
+- Kept the distinction between UI/preview and claim/grant semantics. No reward handler, ACK serializer, SQL schema, or transaction was inferred.
+- Root `context+0x00` remains unresolved. Constructor initializes it; identified parsers populate `+0x10/+0x20/+0x30/+0x40/+0x50). The separate ConditionGroupDesc path inspected uses shared `+0x20` for lookup and an object-local destination, not proven `context+0x00` population.
+- Detailed report: `reports/R188607/R188607_MissionRewardInfo_Helper_UI_Consumer_Addendum.md`.
+- No production C# source, opcode table, SQL, or runtime configuration changed. No build, runtime test, or live Client verification performed.
+- Next exact work: (1) find the writer/owner of shared `context+0x00` used by the validator; (2) classify the remaining `0x141727570` callers and trace whether the Helper UI-selected records are forwarded into the Reward Step success callback/ACK transformation. Keep mutating Reward Step implementation blocked until the grant and transaction path is proven.
+
+
+## 2026-12-15 — Reward Step request and MissionRewardInfo record layout closed
+
+- Revalidated branch before this increment: `work/r187237-room-inner-opcode-compat`, HEAD `9adb15faf8d272716537ef377e02f330487936e0`.
+- Identified Client request routine `0x1400F8830` from its exact log string `CTRCollectionHelperMissionManager::RequestMissionGiveRewardStep (%d)(%d)`.
+- Primary request raw opcode is `0x0673` / 1651. Payload after the 16-bit opcode is 12 bytes: MissionInfo descriptor DWORD `+0x0C` (semantic name unresolved), MissionID, and selected/current StepIndex.
+- The same sender conditionally emits a second opcode-only packet `0x05A9` / 1449 when Client setting `EnableMissionSystem` is not the string `false`. Candidate mapping in `R188607OpcodeTable` is raw 1449 -> logical 1777 `eServer_GUILD_MISSION_GET_USER_GUILD_MISSION_REQ`; existing dispatch calls `Mission.Handle_GetGuildMissionList`. The mapping is not approved (approved RX/TX lists remain empty), so do not activate it without direction/dispatch evidence.
+- Closed the MissionRewardInfo 20-byte record mapping by tracing parser `0x14171F790` called for `script/mission/EssenMissionRewardInfo.txt`: tree key = fdMissionNum; record +0x00=fdClass, +0x04=fdRewardID, +0x08=fdAmount, +0x0C=zero reserved, +0x10=fdMissionStep. The Helper UI consumer's filters and class branches now align with the parsed schema.
+- Client UI usage: class 100 uses fdRewardID in item/config lookup; class 2904 uses fdAmount in a UI format with resource key `MSG_POINT_BY_ACHIEVE`. These do not prove server grant semantics.
+- Client CSV contains Reward Step request 1651, success ACK 836 (`b8 b4`), failure ACK 1851 (`b8 b2`). Current Server legacy enum/dispatch lacks the Reward Step-specific names/case; old `eServer_MISSION_GIVE_REWARD_REQ` handler is not proven equivalent.
+- Success ACK callback `0x1415EC0D0` uses a separate 20-byte vector. Do not equate it with MissionRewardInfo records by stride alone.
+- No Server code, opcode approvals, SQL, or config changed; no build/runtime/live Client test.
+- Detailed report: `reports/R188607/R188607_MissionGiveRewardStep_Request_Record_And_Sidecar_Addendum.md`.
+- Next: trace shared validator context `+0x00` writer; prove raw 1449 mapping/direction; map MissionInfo descriptor `+0x0C`; trace ACK vector fields and the reward-grant transaction before implementing the new handler.
+
+
+## 2026-12-15 — Reward Step success ACK record consumer traced
+
+- Success callback `0x1415EC0D0` clears the Helper in-flight flag, logs the DWORD at header `+0x04` and returned record count, refreshes Helper state, then passes the server-supplied 20-byte vector to `0x141666610`.
+- `0x141666610` reads record DWORDs `+0x00`, `+0x04`, `+0x08` and passes them to class dispatcher `0x141666400`; it does not read `+0x0C` or `+0x10`.
+- Item-oriented class paths use the second DWORD as an item/config key and the third DWORD as amount/update data, then update Client-side item/state maps. Class 2904 (`0xB58`) uses a separate branch via `0x141667670`; exact server grant semantics remain unresolved.
+- ACK first-three-field positions structurally match the established MissionRewardInfo config tuple `fdClass/fdRewardID/fdAmount`. The last two fields are not validated as identical because the ACK consumer ignores them and packet parser construction remains untraced.
+- Failure callback `0x1415EC170` clears the same in-flight flag and passes its first payload DWORD through error-message lookup `0x141727200`. CSV failure descriptor is `b8 b2`; do not assume the callback's DWORD is the raw 16-bit field until parser widening is proven.
+- No server code, opcode approval, SQL, or config changed; no build/runtime/live Client verification.
+- Detailed report: `reports/R188607/R188607_MissionGiveRewardStep_ACK_Record_Consumer_Addendum.md`.
+- Next: trace success/failure packet parser and exact wire framing; then continue context+0 writer and raw1449 direction checks before designing Reward Step handler.
+
+
+## 2026-12-15 — MissionInfo request DWORD +0x0C traced to embedded tree header
+
+- Revalidated branch before this increment: `work/r187237-room-inner-opcode-compat`, HEAD `4fbeee81ab6535e64e2d4f3d67d09aacf908cb8e`.
+- Reward Step request `0x1400F8830` reads DWORD `+0x0C` from the payload returned by MissionInfo accessor `0x141726D80`.
+- The MissionInfo parser `0x141720480` allocates a 0xC8-byte payload, initializes its first three QWORDs from the MissionInfo context RB-tree sentinel pointer, initializes the tree header size/flag, stores a parsed value at `+0x20`, and creates a nested tree at `+0x28`.
+- Thus payload DWORD `+0x0C` overlaps the high half of the QWORD pointer at payload `+0x08`; it is not established as a scalar MissionType/Category field. Runtime value and any later mutation remain unverified.
+- Keep request DWORD 0 semantically unnamed; do not use it as a reward key or invent a field name. Live packet capture is required to confirm its value.
+- MissionInfo resource file/schema was not found in the research repo/library paths checked in this increment.
+- Detailed report: `reports/R188607/R188607_MissionInfo_Request_Field_0C_Analysis.md`.
+- No Server source, opcode approvals, SQL, or config changed; no build/runtime/live Client test.
+- Next: trace ACK packet parser/wire framing, continue locating validator context `+0x00` writer, and verify raw1449 mapping/direction before any implementation.
+
+
+## 2026-12-15 — ConditionGroup context root +0x00 writer and record layout resolved
+
+- Corrected the earlier unresolved-root finding: ConditionGroup parser `0x14171DA90`, loaded for `script/mission/EssenMissionConditionGroup.txt` by `0x141722EB0`, directly inserts into shared `context+0x00` at `0x14171E5EE` via `0x14002A880`.
+- External resource blob `153ac214aa96134edf33c6b3d32bf4758f303804`: 48,017 rows, six columns: `fdConditionNum,fdGroupNum,fdType,fdOperatorType,fdGoalPoint,fdAccumulative`.
+- Parser record layout (0x18 bytes): `+0x00 fdGroupNum`, `+0x04 fdConditionNum`, `+0x08 fdType`, `+0x0C fdOperatorType`, `+0x10 fdGoalPoint`, `+0x14 fdAccumulative` (bool parsed against literal `true`).
+- Primary root `context+0x00` is keyed by fdConditionNum and stores the record pointer. Helper `0x141721760` builds secondary indexes: `context+0x20` keyed by fdGroupNum and `context+0x10` keyed by fdConditionNum.
+- Validator lookup `0x1417218C0` returns the record pointer; validator reads `fdType` at +8, `fdOperatorType` at +0xC, and `fdGoalPoint` at +0x10. One branch requires Type=1 and GoalPoint=1,000,000; another path checks Type=0 and operator values 4–7. Resource sample rows align.
+- Prior notes that root +0 writer was unidentified are superseded. Root +0 is resolved; root +0x60 remains unclassified.
+- Detailed report: `reports/R188607/R188607_ConditionGroup_Root0_Parser_And_Validator_Record_Layout.md`.
+- No Server source, opcode approval, SQL, or config changed; no build/runtime/live Client verification.
+- Next: trace ACK packet parser/wire framing; verify raw1449 direction; trace Reward Step grant transaction before handler implementation.
+
+
+## 2026-12-15 — Helper condition resources cross-checked against Server source
+
+- Correctly decoded all relevant research resources by BOM/encoding (ConditionGroup, RewardInfo UTF-16LE; GroupList, Helper CategoryInfo, StepInfo UTF-8 BOM).
+- All 103 Helper MissionIDs from `essencollectionhelpermissioninfo.txt` exist in `essenmissionconditiongrouplist.txt`, mapping to 103 distinct GroupNums and 263 ConditionGroup records.
+- Helper condition subset operator distribution: operator 0=79, 2=104, 4=80; accumulative true=103, false=160. Types include 0,1,2,44,54,71,79,152,153 and others.
+- Server `MissionHolder.cs` already loads `EssenMissionConditionGroupList` into `ConditionGroupInfo` (mission->group), and `EssenMissionConditionGroup` into `ConditionInfo` (group->records) plus `ConditionInfoByConditionNum`. Column mapping exactly matches the Client resource schema.
+- Existing `ConditionDBCheck` only sends types 12,22,26,28,37,51,75,78,94,113 through the DB-check path. Existing `UpdateByCondition` for kinds 1/8 processes operatorType 2 only; kinds 2/3/15 persist supplied values. Helper subset contains 79 operator0 and 80 operator4 rows, so the visible generic update path does not directly cover all Helper conditions. Actual Helper mission kind/event path remains to be traced.
+- Existing `Handle_CollectionMissionInfo` is a category/type metadata ACK. Existing `Handle_MissionGiveReward` reads two Int32s and uses legacy `usp_mission_GiveRewardEx`; neither is proven equivalent to new Reward Step request 1651.
+- Current MissionHolder has no MissionRewardInfo loader; ItemHolder is a metadata loader, not a generic reward transaction API. Do not reuse legacy stored procedure or infer new SQL.
+- The existing server CollectionMissionInfo query uses `EssenCollectionMissionInfo(fdCollectionNum,fdMissionNum,fdType)`; Client Helper CategoryInfo uses `fdCategory,fdMissionNum`. They may be related, but no equivalence is proven.
+- Detailed report: `reports/R188607/R188607_Helper_Condition_Data_Server_Source_Validation.md`.
+- No Server source, opcode approval, SQL, or config changed; no build/runtime/live Client verification.
+- Next: map Helper mission kind and user progress loading; trace event paths for operator0/4; verify CollectionInfo data equivalence; trace Reward Step grant/ACK transaction before implementing.
+
+
+## 2026-12-15 — Helper user-list request/ACK linked to Reward Step
+
+- Client raw615 `eServer_COLLECTION_HELPER_MISSION_GET_USER_MISSION_REQ` is sent by `0x140703B30` with no request body. It is also sent after Reward Step success to refresh Helper state.
+- Client raw312 `eServer_COLLECTION_HELPER_MISSION_GET_USER_MISSION_ACK` has CSV descriptor `b4`. Wrapper `0x1415ECB20` calls Helper manager callback `0x1400F3600`, which replaces/merges manager+0x28 state tree. Raw2051 failure callback logs `onRecvUserCollectionHelperMissionListFailed`; CSV has no fixed descriptor for it.
+- Helper state accessor `0x1400F2FA0` looks up MissionID in manager+0x28 and returns stored DWORD +1. Reward Step builder `0x1400F8830` passes this as StepIndex (R9D), with MissionID in R8D. Thus list ACK state value is a zero-based integer used to derive the next StepIndex; exact semantic label still needs packet parser/server proof.
+- Server enums exist: raw615 candidate -> logical1747 request; raw312 candidate -> logical1976 ACK. No approved RX/TX entries, no ClientConnection dispatch case, no Mission.cs handler, no Helper ACK packet class. Failure raw2051 has no matching enum in inspected file.
+- Existing Server collection progress loader calls `usp_collectionMission_GetUserMission` with `missionKind=11` and category, populating `MissionInfo.challengeState`. This is a plausible source for the map value, not yet proven. Client `fdCategory` vs Server `fdType` also remains unproven.
+- Detailed report: `reports/R188607/R188607_CollectionHelperMission_UserList_Request_ACK_ServerGap.md`.
+- No Server code, opcode approval, SQL, or config changed; no build/runtime/live Client verification.
+- Next: trace raw312 packet parser and exact map serialization; confirm category mapping and challengeState semantics; then trace Reward Step grant transaction before implementation.
+
+
+## 2026-12-15 — Raw1449 Guild Mission sidecar resolved
+
+- Client CSV: raw1449 `eServer_GUILD_MISSION_GET_USER_GUILD_MISSION_REQ` (no fixed body); raw119 ACK `b4`; raw1974 failed ACK `b2`.
+- Reward Step sender `0x140701E20` sends raw1449 as a separate Guild Mission user-list refresh sidecar, not a second Reward Step packet.
+- Existing Server RX path is present: logical1777 dispatches in `ClientConnection.cs:1210-1211` to `Mission.Handle_GetGuildMissionList`; handler calls `usp_guildMission_GetUserGuildMission` and sends `GetGuildMissionList_ACK`.
+- Existing Server ACK serializer uses logical158 and writes count, then per row `missionNum` (4 bytes), `isMaster` (1 byte), `Fill(3)`, then trailing DWORD zero. PacketWriter confirms bool is 1 byte; row width is 8 bytes. Client parser still needs verification.
+- Candidate mappings: raw1449->logical1777 RX and logical158->raw119 TX. RX key/output are unique with no chain. TX output raw119 is also logical119 for another candidate; exact-set activation must respect chain-risk rules.
+- Approved RX/TX lists remain empty; no activation or code change made.
+- Detailed report: `reports/R188607/R188607_GuildMission_Refresh_Sidecar_Raw1449.md`.
+- Next: trace Client raw119 parser; evaluate raw1449 RX and raw119 TX as exact proposals; continue Reward Step handler/grant transaction.
+
+
+## 2026-12-15 — Reward Step ACK 20-byte record cross-check
+
+- Success ACK raw836 has `b8 b4`; failure raw1851 has `b8 b2`.
+- Success wrapper `0x1415EC0D0` receives an 8-byte header and reward vector, calculates record count using a 0x14 stride, refreshes Helper state via raw615, and passes records to `0x141666610`.
+- `0x141666610` reads only the first three DWORDs per 20-byte record and passes them as class, rewardID, amount; trailing 8 bytes are not read by this consumer. Failure wrapper reads the second header DWORD and parsed failure value.
+- Helper resources cross-check exactly: 103 Helper missions, 320 StepInfo pairs, 640 RewardInfo rows; every pair has exactly two rows, classes 100 and 2904. Class100 amount is 1 in all 320 rows; class2904 RewardID is 0 and carries the per-step amount.
+- Existing Server `ExchangeItemInfo` + `MissionGiveReward_ACK` writes five Int32s per reward row (type,id,count,int.MaxValue,0), exactly 20 bytes with the same first three fields. Reusable row-format reference only; do not reuse legacy header or `usp_mission_GiveRewardEx` grant transaction.
+- Old report corrections appended: ConditionGroup root+0 resolved; raw1449 Guild Mission sidecar resolved. New detailed report: `reports/R188607/R188607_RewardStep_ACK_20Byte_Record_And_HelperReward_Crosscheck.md`.
+- No Server source, opcode approval, SQL, or config changed; no build/runtime/live Client verification.
+- Next: trace exact ACK header/count framing and trailing fields; identify authoritative Server grant/persistence for class100 and class2904; implement only after transaction is proven.
+
+
+### Correction — Reward Step ACK header field semantics
+- Withdraw the earlier statement that ACK header DWORD +4 is StepIndex. Wrappers only read/log header+4; neither passes it to the reward consumer.
+- Request order is [MissionInfo descriptor+0x0C, MissionID, StepIndex]. If the ACK echoes the first two request DWORDs, header+4 may be MissionID, but this is unproven. Both ACK header DWORD semantics remain unresolved pending parser trace.
+- Failure wire descriptor remains b8 b2; wrapper DWORD read is from normalized parser output, not evidence of a 4-byte wire field.
+
+
+## 2026-12-15 — Helper MissionKind 15 mapped to existing Server progress path
+
+- Client `EssenMissionInfo.txt` SHA `adcd2afaf3971d40261bd04ce7c2b0b61eef3851`: all 103 Helper MissionIDs are present; second numeric field is 15 for every ID.
+- Client descriptor +0x08 is used as a kind-like lookup value in a separate path; Reward Step request DWORD 0 reads descriptor +0x0C, so do not call request DWORD 0 MissionKind.
+- Server `mission_GetMissionUserInfo` loads MissionKind/challengeState; kinds other than 3 and 9, including 15, are stored in `User.Mission.MissionInfo`.
+- Server `Handle_UpdateMission` validates condition IDs against ConditionGroupInfo/ConditionInfo and calls `MissionHolder.UpdateByCondition`; kind15 is explicitly supported and persists achieved points through the existing condition update procedure.
+- Withdraw the earlier hypothesis that legacy collection missionKind11 backs Helper user list. That is a separate path. `MissionInfo.challengeState` is only a candidate for the Client map value; its step semantics are unproven.
+- Report: `reports/R188607/R188607_Helper_MissionKind15_Server_Progress_Path.md`. Prior Helper condition and user-list reports updated with corrections.
+- No Server source, opcode approval, SQL, or config changed; no build/runtime/live Client verification.
+- Next: map descriptor +0x08/+0x0C to exact MissionInfo columns; trace raw312 map value vs challengeState; determine kind15 step-claim persistence and reward transaction.
+
+
+## 2026-12-15 — Helper condition type coverage gap
+
+- Joined Helper CategoryInfo -> ConditionGroupList -> ConditionGroup: 103 missions, 103 unique GroupNums, 263 unique condition definitions.
+- Helper condition types include 0,1,2,16,17,22,26,34,39,44,51,54,60,63,65,71,79,84,103,119,128,129,130,139,146,148,150,151,152,153,154,155.
+- Current Server `MissionHolder.ConditionDBCheck` covers only 12,22,26,28,37,51,75,78,94,113; only 22,26,51 overlap Helper types.
+- `Handle_UpdateMission` / `UpdateByCondition` validates condition membership and duplicate IDs but persists client-supplied achievedPoint values; no authoritative event validation for most Helper fdTypes was found in this path.
+- Do not let a new Reward Step handler grant based only on client-reported progress. Trace Client event producers and authoritative Server event sources first.
+- Detailed report: `reports/R188607/R188607_Helper_ConditionTypes_ServerValidation_Gap.md`.
+- No code, opcode approval, SQL, or config changed; no build/runtime/live Client verification.
+
+
+## 2026-12-15 — Generic Mission Update/Complete Check path verified
+
+- Client raw1169 `MISSION_USER_MISSION_UPDATE_REQ`: opcode + 8-byte mission key + 4-byte count + repeated 8-byte condition records. Existing Server logical1983 dispatches to `Mission.Handle_UpdateMission`.
+- Client raw1214 `MISSION_USER_MISSION_COMPLETE_CHECK_REQ`: opcode + 8-byte mission key + 2-byte field + 4-byte count + repeated 8-byte condition records. Existing Server logical356 dispatches to `Mission.Handle_CompleteMission`.
+- Existing ACK serializers match Client descriptors: raw1749 b8 b8 via logical1903; raw1750 b8 b4 b2 via logical257; raw2017 b8 b2 via logical128.
+- Source correction: added named enum `eServer_MISSION_USER_MISSION_UPDATE_FAILED_ACK=257`, candidate mapping raw1750->257, and replaced hardcoded opcode in `UpdateMissionFailed_ACK`. Approved RX/TX lists remain empty; no runtime mapping activated.
+- Generic kind15 path exists, but direct Helper-manager callsite linkage is not yet proven; condition event validation still incomplete for most Helper fdTypes.
+- Report: `reports/R188607/R188607_MissionUserUpdate_CompleteCheck_Existing_Server_Path.md`.
+- No build/runtime/live Client test; no SQL change.
+
+
+## 2026-12-15 — StepInfo threshold / ConditionGroup relationship
+
+- Helper StepInfo has 320 rows; step-count distribution: 1 step=6 missions, 2=8, 3=76, 5=12, 10=1. All 103 missions have non-decreasing AchievedPoint thresholds; range 1..3,600,000.
+- Helper ConditionGroup: 103 groups, 263 conditions; 23 missions have one condition, 80 have three. Every group has exactly one fdGoalPoint sentinel 2,100,000,000; this is not the StepInfo threshold.
+- Client UI routine `0x1400F7630` keeps StepInfo AchievedPoint (from `0x1400F30F0`) separate from the per-MissionID progress-map step selector (from `0x1400F2FA0`). Reward rows are filtered by MissionStep; request StepIndex is not the AchievedPoint threshold.
+- Server `MissionInfo` has no explicit StepIndex field; MissionHolder has no StepInfo/RewardInfo loader. challengeState remains an unproven candidate.
+- Report: `reports/R188607/R188607_Helper_StepThresholds_And_ConditionGroup_Relationship.md`.
+- No code, opcode approval, SQL, or config changed; no build/runtime/live Client test.
+
+
+## 2026-12-15 — Helper point class 2904 linked to UserPoint infrastructure
+
+- Helper MissionRewardInfo has 320 class-2904 rows, RewardID 0, one per Helper step.
+- Client Helper Shop code queries user-point manager with type 2904 at `0x1400FA0F9` and `0x1400FC5F6`; Client string key `COLLECTION_HELPER_POINT` is present. Exact +0x04 field semantics remain unassigned.
+- Client raw1127 USERPOINT_VER2_REQ / raw364 ACK b4 b4 b4 align with existing Server logical1924/1010. Server LobbyHandle reads type and calls `usp_requestUserPoint`; GetUserPoint ACK writes type,total,current (12 bytes).
+- Server UserPoint read path can structurally query type2904 if DB has that rewardGroup. It does not prove the write/grant path.
+- Legacy MissionGiveReward_ACK row format and new Reward Step consumer align at first three fields; no proof the legacy transaction is equivalent.
+- Report: `reports/R188607/R188607_HelperPoint_2904_UserPoint_Path.md`.
+- No code, SQL, or opcode approval changed; no build/runtime/live Client verification.
+
+
+## 2026-12-15 — Collection Helper Reward Step Server gap revalidated
+
+- Rechecked Library Client `trgame_unpacked(1).exe`; SHA-256 matches `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Rechecked `trgame_unpacked_opcode(2).csv`; SHA-256 `0e79f33d391291d48376bb6585e6e6ed52a30c317ec1ab5ccc363ba32cc0397b`.
+- Reconfirmed CSV descriptors: raw615 Helper user-list request (no fixed body), raw312 ACK (`b4`), raw1651 Reward Step request (`b8 b4`), raw836 success ACK (`b8 b4`), raw1851 failure ACK (`b8 b2`), raw1127/364 UserPoint request/ACK.
+- Static disassembly revalidated success wrapper `0x1415EC0D0`, failure wrapper `0x1415EC170`, and Helper user-list success wrapper `0x1415ECB20`. Success reward records use 20-byte stride; consumer reads first three DWORDs. Header+4 remains only logged by wrappers; exact raw parser/header semantics and trailing record fields remain unresolved.
+- Current R188607 opcode manifest contains candidate raw615->logical1747, raw312->logical1976, raw1449->logical1777 and raw119->logical158 entries, but approved RX/TX lists remain empty. There is no raw1651/836/1851 Reward Step mapping; unrelated raw505->logical1651 is a different named packet.
+- Revalidated `ClientConnection.cs`: no Helper user-list or Reward Step dispatch cases. Existing Mission paths are generic update, complete-check, legacy reward, and Guild Mission list only.
+- Revalidated kind15 progress: `Handle_UpdateMission` checks mission/condition membership and persists supplied achieved-point values through existing update procedure; it does not call `ConditionDBCheck`. `ConditionDBCheck` coverage remains limited to 10 types, insufficient for the full Helper type set. Do not authorize Reward Step grants from client-reported progress alone.
+- Revalidated UserPoint 2904: generic USERPOINT_VER2 handler calls `usp_requestUserPoint` and returns accumulated/current values; this is read-only. GM-only `usp_GM_giveUserPoint` is an administrative clue, not proof of Reward Step grant semantics. Legacy `usp_mission_GiveRewardEx` and its 20-byte row serializer are not proven equivalent.
+- No production Server source, opcode approvals, SQL, or config changed; no build, runtime, or live Client test.
+- Detailed report: `reports/R188607/R188607_CollectionHelper_RewardStep_Server_Dispatch_And_Grant_Gap_Revalidation.md`.
+- Next: resolve raw success/failure packet parser; trace raw312 map parser; trace authoritative Helper condition event sources; prove item/point grant transaction and step-claim persistence before implementing Reward Step.
+
+
+## 2026-12-15 — Reward Step sender and callback arguments revalidated
+
+- Client EXE SHA rechecked: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8dff4382358b241713057a4`.
+- Re-disassembled Reward Step caller `0x1400F8830` and sender `0x140701E20`: raw1651 (`0x0673`) is sent first with exactly 12 payload bytes in order: MissionInfo descriptor payload DWORD +0x0C (meaning unresolved), MissionID, selected StepIndex. This matches the CSV `b8 b4` descriptor and prior request-field analysis.
+- Same sender conditionally sends raw1449 (`0x05A9`) with no body when `EnableMissionSystem` is not the string `false`; both sends use `0x1406E8F90`. Raw1449 remains a separate Guild Mission refresh sidecar and mapping candidate; it is not part of the Reward Step body.
+- Success callback `0x1415EC0D0`: header DWORD +4 is used for logging; reward records are a separate 20-byte-stride vector. Header DWORD semantics remain unresolved.
+- Failure callback `0x1415EC170`: header DWORD +4 is logged, but the error DWORD is separately dereferenced from callback argument `r8` and passed to `0x141727200`, whose UI path uses it as an error selector. Do not conflate this parsed value with header fields.
+- Helper raw312 success wrapper `0x1415ECB20` passes a tree/map-like object to `0x1400F3600`; manager copies it to state using `0x1400E8BC0`. This does not prove raw312 wire encoding.
+- Detailed report: `reports/R188607/R188607_RewardStep_Request_Send_And_Callback_Argument_Revalidation.md`. Existing request and gap reports also updated with this clarification.
+- No Server source, opcode approvals, SQL, or config changed; no build/runtime/live Client verification.
+- Next: trace raw receive dispatcher/parser for raw836/raw1851 and raw312; establish exact header/count/map serialization; continue authoritative event and grant transaction tracing.
+
+
+## 2026-12-15 — CTRNetEventHandler vftable callback slots identified
+
+- Parsed MSVC RTTI for `CTRNetEventHandler`; vftable base VA `0x141F51F08`. Constructor `0x1416467E0` stores it at global event-handler object field `0x142ADBA28`; singleton accessor `0x14010EF50` returns object rooted at `0x142ADBA10`.
+- Confirmed callback vftable entries: +0x788 / slot241 -> Reward Step success wrapper `0x1415EC0D0`; +0x790 / slot242 -> Reward Step failure wrapper `0x1415EC170`; +0x830 / slot262 -> Helper user-list success wrapper `0x1415ECB20`; +0x838 / slot263 -> Helper user-list failure wrapper `0x1415ECB40`.
+- This ties wrappers to the CTRNetEventHandler vftable but does not reveal raw opcode-to-slot selection or receive parser. Do not treat slot numbers as opcodes.
+- Report extended: `reports/R188607/R188607_RewardStep_Request_Send_And_Callback_Argument_Revalidation.md`.
+- Next: locate generic receive dispatcher/registration path that maps raw836/raw1851/raw312 to these callback slots; then prove parser fields. No Server source/approval/SQL/config change; no build/runtime/live Client test.
+
+
+## 2026-12-15 — Raw Reward Step and Collection Helper ACK parsers traced
+
+- Located generic Client receive dispatcher at VA `0x1406C7380`; it reads a 16-bit opcode, checks the opcode-derived jump-table index, and dispatches through table base `0x1406E5B88`.
+- raw836 success (case `0x1406CF461`, vftable slot241 / `+0x788`): exact read order is 8-byte header, 4-byte count, then count records of exactly 20 bytes each. The parser appends each full 20-byte record to the vector passed to `0x1415EC0D0`. The callback consumer still only assigns meaning to the first three DWORDs; trailing eight bytes remain semantically unknown. Header DWORD meanings remain unassigned.
+- raw1851 failure (case `0x1406CF53B`, slot242 / `+0x790`): exact framing is 8-byte header followed by a 2-byte signed status. Parser uses `movsx` to normalize the signed 16-bit status into a 32-bit callback value passed separately from the header to `0x1415EC170`. Do not confuse it with a header DWORD.
+- raw312 Helper user-list success (case `0x1406D01A5`, slot262 / `+0x830`): exact framing is 4-byte count followed by count pairs of 32-bit values. First DWORD is inserted as ordered-map key; second DWORD is written as mapped value. Completed map goes to `0x1415ECB20` and then the Helper manager.
+- raw2051 Helper user-list failure (case `0x1406D026F`, slot263 / `+0x838`): case reads no body fields before invoking failure callback. CSV descriptor is empty.
+- Stream reader wrappers were traced to common primitive `0x1402DF230`; wrappers request exact widths 8, 4, 2, and 20 bytes as documented in the new report.
+- Detailed report: `reports/R188607/R188607_RewardStep_And_Helper_Raw_ACK_Parser_Contracts.md`.
+- No Server source, opcode approvals, SQL, or runtime config changed. No build/runtime/packet-capture/live Client test.
+- Next: trace authoritative Helper condition event producers; establish safe atomic item-100 + point-2904 claim persistence; then implement only after those boundaries are proven.
+
+
+## 2026-12-15 — Helper condition Client evaluator dispatch reconnaissance
+
+- Identified Client `CTRGameMissionConditionManager` routines: `getAchievedPoint` at `0x14172DC30`, `_updateCondition` at `0x14172D050`, and a `checkCompleteCondition` reference in routine `0x14172D8D0`. These are Client-side evaluators, not proof of Server event parity.
+- `getAchievedPoint` dispatches condition types 2–157 through a type-indexed jump table. Helper types 44, 65, 152, 153, 154, and 155 have distinct case targets: `0x14172F4C5`, `0x1417321F4`, `0x14172DD56`, `0x141731FED`, `0x141732135`, and `0x1417321CA`, respectively.
+- Type44/type65 cases perform condition-group lookups and iterate condition data; types153–155 call different Client subsystem routines; type152 takes a short path returning a DWORD at offset +0x10 from its current condition-related object. Do not assign business semantics yet.
+- `_updateCondition` receives a condition type, finds matching condition data, calls `getAchievedPoint` on its update path, and updates Client progress structures. Its preliminary type table is a control-flag table, not an event-name mapping.
+- Report: `reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md`.
+- Next: trace the state dependencies for each Helper type and correlate only to authoritative Server event/state equivalents. No Server source, mapping approvals, SQL, or config changed; no build/runtime/live Client verification.
+
+
+## 2026-12-15 — Helper condition evaluator dependency trace
+
+- Deepened Client type44 case at `0x14172F4C5`: resolves per-type condition data, iterates nested/group entries, and requests child condition type31 or type80 depending on a field equal to 1,000,000. Type31 consults a Client manager and scans a collection comparing 16-bit fields. Event semantics remain unresolved.
+- Deepened type65 case at `0x1417321F4`: resolves type-specific condition data and iterates nested condition objects; branches query child type1 and type147 (0x93), including the same 1,000,000 sentinel. Not a single generic counter.
+- Corrected type152 description: case target `0x14172DD3D` calls Client manager accessor `0x141043A30` and validator `0x141047460` using condition DWORD +0x10; it returns that DWORD only after validation succeeds. Not an unconditional field read.
+- Type153 (`0x141731FED`) uses child type0x98/152 lookup and collection/map plus floating-point calculations; type154 (`0x141732135`) uses manager-backed lookup and divides the resulting value by 100; type155 (`0x1417321CA`) uses another manager/container lookup. Semantics still not assigned.
+- Report updated: `reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md`.
+- No Server source or opcode approval changed. No SQL inferred. No build/runtime/live Client test. Next: identify the manager/state data owners and trace actual game events feeding those stores, then correlate only to Server authoritative equivalents.
+
+
+## 2026-12-15 — Helper Server validation and reward grant boundary revalidation
+
+- Re-fetched AgentServer/AgentServer.Packet/Mission.cs and AgentServer/AgentServer.Holders/MissionHolder.cs from the active branch.
+- Handle_UpdateMission validates mission/condition membership, then for kind15 passes Client-supplied achieved-point values to MissionHolder.UpdateByCondition; kind15 persists those values through usp_mission_ConditionUpdateAchievedPoints. No ConditionDBCheck is called on this update route.
+- Handle_CompleteMission calls UpdateByCondition, then ConditionDBCheck, then usp_mission_CompleteMission. ConditionDBCheck only checks types 12,22,26,28,37,51,75,78,94,113; if no such type is present it returns true. Only types 22,26,51 overlap the previously enumerated Helper type set. Stored procedure validation is unknown; no exploit conclusion is made.
+- Legacy Handle_MissionGiveReward calls usp_mission_GiveRewardEx under missionLock. Its ACK writes five Int32s per reward row (20 bytes), but neither the procedure nor its transaction is proven equivalent to new Helper Reward Step.
+- Player Handle_GetUserPoint calls usp_requestUserPoint and reads accumulated/current values. The inspected source's usp_GM_giveUserPoint call is only in the GM tool; no player-facing point-2904 grant path was found.
+- Separate Attendance and Collection Renewal reward paths call usp_giveItemByDescNum inside explicit transactions. This is an existing item-grant pattern only; it does not prove a combined Helper claim + item100 + point2904 atomic transaction.
+- Rechecked Client TLS singleton 0x141043A30 / constructor 0x1410437E0; it initializes multiple tree/list-like containers, but type152/155 manager calls do not yet expose semantic names or authoritative game-event producers. Type153 uses a separate manager path 0x141105000 / 0x1411050D0. Targeted Agent/Room gameplay handler scans in this pass did not find direct MissionHolder.UpdateByCondition / ConditionDBCheck calls.
+- Detailed report updated: reports/R188607/R188607_CollectionHelper_RewardStep_Server_Dispatch_And_Grant_Gap_Revalidation.md.
+- No production source, opcode approvals, SQL, or runtime config changed. No Release build, DB test, runtime test, or live Client test.
+- Next: continue tracing Client condition-state manager methods and their event producers; trace raw312 map parser semantics; identify a server-authoritative/idempotent transaction for both reward classes before implementing Reward Step.
+
+
+## 2026-12-15 — Helper condition 152/155 Client data owner identified
+
+- Rechecked the SHA-verified Client binary's TLS singleton at object root 0x142B2F4F0 / accessor 0x141043A30. The vftable at 0x141ECCFA8 resolves through MSVC RTTI to TypeDescriptor .?AVCTREmblemManager@@; this confirms the data owner is CTREmblemManager.
+- Constructor 0x1410437E0 initializes multiple tree/list containers and loads script/mission/tblEmblemInfo.txt, tblEmblemPositionInfo.txt, EssenEmblemMissionInfo.txt, and CharTitleInfo.txt.
+- Type152 uses CTREmblemManager and validator 0x141047460 to validate a condition key before returning the condition object's +0x10 DWORD. Type155 calls method 0x14104B110 to enumerate manager-associated records, then a collection/count helper. Emblem UI list construction also calls 0x14104B110, corroborating the subsystem context.
+- This identifies the manager subsystem, not the exact Helper condition meaning or the Client state mutation/event that changes the relevant store. No Server event equivalence is established. Type153 remains on a separate unidentified manager path 0x141105000/0x1411050D0.
+- Detailed report updated: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md.
+- No Server source, mapping, SQL, or config changed; no build/runtime/live Client test.
+- Next: trace CTREmblemManager state mutation methods and their event producers, then compare to Server-owned Emblem/mission state. Continue raw312 map semantics and grant-boundary proof before Reward Step implementation.
+
+
+## 2026-12-15 — Emblem ACK parser and Server stub crosswalk
+
+- Verified R188607 mapping rows: raw939 -> logical254 EMBLEM_USER_INFO_LIST_ACK; raw1056 -> logical567 EMBLEM_EVENT_LIST_ACK; raw48 -> logical110 USER_INFO_LIST_REQ; raw146 -> logical1615 EVENT_LIST_REQ. No mapping approval changed.
+- Client raw939 receive case at 0x1406D0338 reads a 32-bit count and 16-byte records via 0x140761F60, inserts them into a container, then calls event-handler vtable slot +0x860.
+- Client raw1056 receive case at 0x1406D0280 reads a 32-bit count and 24-byte records via 0x140761DF0, appends them, then calls event-handler vtable slot +0x858. Record fields remain unnamed.
+- Server ClientConnection routes these logical requests to UnknownHandle.Handle_FF6802 / Handle_FF6602. UnknownPacket13 returns count=1 plus one constant 16-byte record; UnknownPacket12 returns count=0. The row stride matches the Client parser but its field semantics are unknown.
+- Server has an Emblem Acquire handler (logical995/raw1366) that calls usp_emblem_AcquireEmblem; no dynamic Emblem User Info or Event List handler is present in the inspected dispatch route. This is a concrete Server-side data-path gap for Client condition types 152/155, not proof of the precise Helper mission semantics.
+- No source, opcode approval, SQL, or config changed; no build/runtime/live Client test.
+- Next: trace callback slots +0x860/+0x858 into CTREmblemManager mutation methods; establish whether any Server account load or notification path populates equivalent Emblem state; keep Reward Step implementation blocked until progress and atomic grant boundaries are proven.
+
+
+## 2026-12-15 — Emblem ACK callback dispatch and CTREmblemManager tree separation
+
+- CTRNetEventHandler vtable slot +0x858 resolves to 0x1415ECBF0; slot +0x860 resolves to 0x140029BC0 (`ret 0x0`).
+- Raw1056 Event List ACK callback 0x1415ECBF0 obtains CTREmblemManager via 0x141043A30 and forwards its parsed 24-byte record vector to 0x141049100. That method inserts records into manager object tree +0x30, keyed by the first DWORD; remaining fields are copied but not semantically named.
+- Raw939 User Info List ACK parser reads count + 16-byte records but calls the default no-op slot +0x860. Its fixed one-row Server response is therefore parsed but not forwarded to CTREmblemManager through this callback.
+- Types152/155 query the manager tree at object +0x10 (0x141047460 / 0x14104B110), whereas raw1056 callback updates +0x30. Do not claim direct data dependency between these stores without cross-map evidence.
+- Exact Helper condition semantics and state mutation path into +0x10 remain unresolved. Server Event List reply remains empty; User Info reply remains fixed and callback no-op.
+- Detailed report updated: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md. No Server source, mapping, SQL, config, build, runtime, or live Client test.
+
+
+## 2026-12-15 — CTREmblemManager metadata tree provenance
+
+- CTREmblemManager constructor 0x1410437E0 invokes loader 0x141043D80 with script/mission/tblEmblemInfo.txt. The loader clears and repopulates manager object tree +0x10 from the local metadata resource.
+- Type152 validator 0x141047460 and type155 enumerator 0x14104B110 both query manager +0x10. They are EmblemInfo-metadata-backed evaluators that also consult separate runtime state, not proven consumers of raw1056 Event List ACK records that populate manager +0x30.
+- Type152 consults TLS singleton 0x140031CD0; type155 filters metadata entries using global runtime-state object 0x14298A300 and predicate 0x140CB7B10. The second manager's identity and update path are unresolved.
+- Do not label these condition types as a specific Emblem count/event. Server's only confirmed Emblem mutation endpoint remains Emblem Acquire -> usp_emblem_AcquireEmblem; no dynamic User Info List state handler is present.
+- Detailed report updated: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md. No source/mapping/SQL/config changes; no build/runtime/live Client test.
+
+
+## 2026-12-15 — Client Emblem notification state mutation routes
+
+- Raw979 EMBLEM_FIRST_COME_FIRST_SERVED_EVENT_END_NOTIFY (`b4 b1`) reads DWORD key + byte and calls CTRNetEventHandler slot +0x880 / wrapper 0x1415ECE00 -> 0x1413AF690. The routine looks up CTREmblemManager tree +0x10 and, under a guarded branch, sets matching node +0x58 to 1, then calls Mission manager method 0x141726E30. This is a Client-side state mutation, but +0x58 is not directly read by type152/type155 paths traced so far.
+- Raw998 EMBLEM_ACQUISITION_NOTIFY (`b4 b4 str16`) parses two DWORDs + 16-byte string and calls slot +0x888 / wrapper 0x1415ECE40 -> 0x1413AFA40, which also looks up CTREmblemManager +0x10. Exact semantics remain unresolved.
+- Raw1778 EMBLEM_ACQUISITION_USER_LIST_ACK parses status16 + count32 + 24-byte rows and calls slot +0x890 / wrapper 0x1415ECE80; observed callback creates/updates UI list state through 0x14183CDC0. No direct write to secondary map 0x14298A300 proven.
+- Raw1648 EMBLEM_ACQUIRE_ACK calls slot +0x870 / wrapper 0x1415ECCF0 and forwards event code 0xF1 to a generic UI/event dispatcher; no direct type152/155 state update proven.
+- Types152/155 join CTREmblemManager +0x10 metadata node +0x3C to a separate TLS manager tree at 0x14298A300 (accessor 0x140031CD0); type155 applies predicate 0x140CB7B10. Identity/update source for that secondary map remains unresolved.
+- Server's Emblem Acquire request path is present, but no dynamic send route for raw979/raw998 notifications or dynamic acquisition-user-list reply has been established.
+- Report updated: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md. No Server source, mapping, SQL, config, build, runtime, or live Client test.
+
+
+## 2026-12-15 — Corrected CClientItemList owner and Helper 152/155 join
+
+- Corrected the prior shorthand for the secondary data owner: TLS accessor 0x140031CD0 (slot/index 0x2c) returns a `CClientItemList` object rooted at 0x14298A2E0. RTTI resolves to `.?AVCClientItemList@@`; vftable 0x141E80C70. Global 0x14298A300 is the `+0x20` tree root/sentinel inside this object, not the object root.
+- CClientItemList constructor 0x140CBDAA0 initializes the object; initializer 0x140CBE670 clears/reinitializes its nested collections. Lookup helper 0x140CC5800 searches tree +0x20 by DWORD key and returns a record only if its DWORD +0x20 is 3 and pointer +0xB0 is non-null.
+- Type152: CTREmblemManager validator 0x141047460 finds metadata by the condition key, reads metadata node +0x3C, resolves CClientItemList via 0x140031CD0, looks up that key in +0x20, requires type3/non-null +0xB0, then applies predicate 0x140CB7B10. The evaluator returns the original condition DWORD +0x10 only if validation succeeds.
+- Type155: CTREmblemManager method 0x14104B110 walks Emblem metadata +0x10, reads each node +0x3C, looks up the key in CClientItemList tree +0x20, applies the same type3/non-null pointer and predicate checks, appends qualifying metadata nodes, and evaluator returns vector count.
+- Predicate 0x140CB7B10 inspects a complex item/record graph; exact business meaning and EmblemInfo +0x3C column name remain unresolved. Narrow proven description: Emblem metadata joined to CClientItemList records and filtered by a Client predicate. Do not assert ownership/count/reward semantics.
+- These paths do not directly consume raw1056 Event List ACK tree at CTREmblemManager +0x30. No packet/resource path populating CClientItemList +0x20 is yet proven, and no Server equivalent is established.
+- Report updated: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md. No Server source/opcode/SQL/config change; no build/runtime/live Client test.
+
+
+## 2026-12-15 — CClientItemList is a local item-definition catalog
+
+- Additional RTTI/string/call-chain analysis identified CClientItemList methods/log strings `_loadItemDesc`, `_loadItemDescEx`, `_loadFarmItem`, `getItemInfo`, and `getMaxExpFromPetLevel`. Loader 0x140CE5200 resets the object through 0x140CBE670, then calls item-description parser 0x140CC1520, item-description-ex parser 0x140CC3430, farm-item parser 0x140CC4110, and further item-definition loaders.
+- Related local resource families include `script\\ClientItemInfo\\tblAvatarItemDesc.txt`, `tblAvatarItemDescAttr.txt`, `tblAvatarItemDescEx.txt`, `tblAvatarItemDescLevelLimit.txt`, and `script\\farm\\tblFarmItem.txt` / `tblGameFarmItemAttr.txt`. The exact single resource used to populate the Emblem-joined tree was not isolated.
+- The CClientItemList +0x20 tree used by condition152/155 belongs to the Client item-definition catalog subsystem. There is no proof that this is a per-user ownership/inventory store; prior “runtime-state manager” wording is superseded.
+- Refined semantics: type152 validates a configured Emblem metadata key via EmblemInfo node +0x3C -> CClientItemList item-definition entry -> Client predicate, and returns its configured DWORD only if valid. Type155 enumerates EmblemInfo nodes and counts those passing the same metadata/item-definition join and predicate. Exact user-facing Helper mission meaning remains unresolved.
+- The Server Emblem Event List/User Info List stubs are separate gaps, not proven dependencies of types152/155; those evaluators use Emblem metadata +0x10 and CClientItemList +0x20, not Emblem Event List ACK tree +0x30. Do not implement these list handlers solely for 152/155.
+- Report updated: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md. No Server source/opcode/SQL/config changes; no build/runtime/live Client test.
+
+
+## 2026-12-15 — Helper condition154 Alchemist counter event trace
+
+- Corrected type dispatch: type153 at 0x141731FED is nested child-type152 evaluation; type154 at 0x141732135 uses TLS state root 0x142B3B860 and map subobject +0x40 via 0x141105000/0x1411050D0. It looks up a condition key and scales mapped integer by 1/100. Initializer maps keys 0,1,2,3,5–15; key4 is absent in the inspected path. Field labels unresolved.
+- `CTRNetEventHandler::onRecvAlchemistMixEndOK` calls 0x1411050F0 with item descriptor key and delta1; updater looks up CClientItemList metadata and increments fields +0x28/+0x2C/+0x30 based on metadata WORD +0x2 values 0x03FC,0x0401,0x0BB8,0x0BB9,0x1388. These numeric item-type codes remain unnamed.
+- `CTRNetEventHandler::onRecvAlchemistEnchantGradeOK` resolves item metadata and calls 0x141105220, which reaches 0x141104B90 and updates additional counters based on item/grade-like metadata. Exact semantics unresolved.
+- Client callbacks also emit separate legacy mission condition IDs (Mix includes type22 and others; Enchant includes 91,126,129), not proof that Helper type154 equals one of them.
+- Server `AlchemistHandle.Handle_AlchemistMix` calls usp_alchemist_mix_new and sends AlchemistMix_ACK; `Handle_AlchemistEnchantGrade` calls usp_alchemist_enchantGrade_new and sends AlchemistEnchantGrade_ACK. Mix calls usp_IndividualRecordUpdateMiscellaneous with alchemistCount=1; Enchant with enchantCount=1. Neither handler directly calls MissionHolder.UpdateByCondition. Stored procedure bodies and type154 key-to-counter mapping are unknown.
+- Type154 is now classified as Alchemist-related Client counter evaluator with two proven ACK-side event producers; no exact counter mapping or Server Helper progress implementation yet.
+- Report updated: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md. No source/opcode/SQL/config change; no build/runtime/live Client test.
+
+
+## 2026-12-15 — Alchemist raw opcode and Server dispatch cross-check
+
+- Client opcode CSV and Server R188607 mapping/dispatch agree: raw221 -> logical eServer_ALCHEMIST_MIX_REQ (48) -> AlchemistHandle.Handle_AlchemistMix; raw562 -> logical eServer_ALCHEMIST_MIX_ACK (1953) -> Client onRecvAlchemistMixEndOK.
+- raw1450 -> logical eServer_ALCHEMIST_ENCHANT_GRADE_REQ (293) -> AlchemistHandle.Handle_AlchemistEnchantGrade; raw686 -> logical eServer_ALCHEMIST_ENCHANT_GRADE_ACK (1515) -> Client onRecvAlchemistEnchantGradeOK.
+- Confirms the Client event producers and Server success handlers are the same operation flow. Does not resolve Helper condition154's map key -> counter meaning.
+- Report updated: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md. No opcode or production source changed.
+
+
+## 2026-12-15 — Helper type154 counter map exact field crosswalk
+
+- Decoded initializer 0x141104DE0 for TLS state object map +0x40. Key0=derived time/account value; key1=field +0x08; key2=+0x04; key3=+0x0C; key5=+0x10; key6=+0x14; key7=+0x18; key8=+0x2C; key9=+0x28; key10=+0x20; key11=signed WORD +0x1C; key12=+0x30; key13=+0x24; key14=+0x34; key15=+0x38. Key4 absent.
+- Evaluator type154 uses the condition's configured key to retrieve a map value and scales by 1/100. Helper resource key values are not present in the uploaded EXE and remain unknown.
+- Field writers: 0x1411050F0 increments +0x28/+0x2C/+0x30 based on CClientItemList metadata WORD +0x2 codes 0x03FC/0x0401/0x0BB8/0x0BB9/0x1388; 0x141104B90 updates +0x1C/+0x20 based on item/grade-like metadata through 0x141105220; 0x1411052B0 increments +0x30 for key12, +0x34 for key14, +0x38 for key15, +0x24 for key13. Observed caller 0x1410DA6D0 passes 12, but its business event identity is unresolved.
+- Map structure and update offsets are now proven; semantic labels and Helper key-to-counter mapping are not. Do not implement progress until Helper resource rows establish the key.
+- Report updated: reports/R188607/R188607_Helper_Condition_Client_Evaluator_Dispatch.md. No Server code/opcode/SQL/config change; no build/runtime/live Client test.
+
+
+## 2026-12-15 — Helper raw312 step cursor and Server empty ACK
+
+- Client raw312 success parser reads count32 + count×(key32,value32). Wrapper 0x1415ECB20 calls `CTRCollectionHelperMissionManager::onRecvUserCollectionHelperMissionListOK` at 0x1400F3600, which copies the map into manager +0x28 and marks loaded flag +0x39.
+- Manager accessor 0x1400F2FA0 searches by Helper MissionID; found value -> stored +1; absent -> 1. Reward Step request builder uses that as StepIndex. This proves the map is a per-MissionID zero-based step/progress cursor, while Client code does not distinguish “last claimed step” from “completed step count.”
+- Server ClientConnection has no explicit logical1747 switch case. Default path calls PackedAckMap before LobbyUnhandledHandle. PackedAckMap maps logical request1747 to ACK1976 with one Int32; PackedEmptyAck writes one zero Int32 and no last byte. Client reads it as count=0, a valid empty map. LobbyUnhandledHandle's ignored case is shadowed.
+- Thus current Server responds, but returns no per-MissionID cursor. Client defaults each missing mission to StepIndex1. Generic MissionInfo.challengeState is not proven equivalent; legacy completion/reward uses values2/5. Do not serialize it as the map value without proving kind15 persistence semantics.
+- Report updated: reports/R188607/R188607_CollectionHelperMission_UserList_Request_ACK_ServerGap.md. No production source/opcode/SQL/config changes; no build/runtime/live Client test.
+
+
+## 2026-12-15 — Reward Step raw1651 unmapped RX collision
+
+- Client raw1651 is MISSION_GIVE_REWARD_STEP_REQ with a 12-byte body, but R188607OpcodeTable has no raw1651 entry and ApprovedRxEntries is empty. OpcodeRxResolver returns unknown wire values unchanged.
+- Server logical opcode1651 is already DOLIMPAN_RECEIVE_REWARD__ACK (R188607 raw505 -> logical1651). ClientConnection has no incoming case for that ACK enum and no Helper Reward Step handler; PackedAckMap and LobbyUnhandledHandle have no matching route.
+- Therefore raw1651 currently falls through as an unmapped logical1651 collision, not a Reward Step request. A distinct logical target and collision/evidence review are required before adding mapping or dispatch.
+- This is separate from raw615 -> logical1747 Helper user-list request, which currently receives a zero-count raw312 ACK through PackedAckMap.
+- Report updated: reports/R188607/R188607_RewardStep_And_Helper_Raw_ACK_Parser_Contracts.md. No mapping, enum, source, SQL, or config change; no build/runtime/live Client test.
+
+
+## 2026-12-15 — Reward Step ACK TX mappings absent
+
+- R188607OpcodeTable has no candidate entries for Client raw836 Reward Step success ACK or raw1851 failure ACK. Opcodes.cs has no dedicated logical enum for either; ApprovedTxEntries is empty.
+- Client parser contracts are proven, but Server TX mapping, serializer, and handler are absent. ClientConnection.SendAsync uses Profile.Tx.Resolve; unrecognized logical values remain unchanged, so a serializer with guessed opcode is insufficient.
+- Do not pick logical targets or activate mappings without collision/evidence review.
+- Report updated: reports/R188607/R188607_RewardStep_And_Helper_Raw_ACK_Parser_Contracts.md.
+
+
+## 2026-12-15 — Reward Step success refreshes authoritative raw312 cursor
+
+- Client success callback 0x1415EC0D0 (`onRecvMissionGiveRewardStepOK`) clears Helper manager refresh byte +0x38 and calls raw615 sender 0x140703B30. It does not increment the +0x28 per-MissionID step cursor locally.
+- The next raw312 ACK must repopulate the cursor from Server-persisted state. Failure callback 0x1415EC170 also clears refresh state without advancing the cursor.
+- Current zero-count ACK means effective next StepIndex returns to1 after each refresh; no client-side increment can replace server persistence.
+- Report updated: reports/R188607/R188607_CollectionHelperMission_UserList_Request_ACK_ServerGap.md.
+
+
+## 2026-12-15 — Helper resource reconciliation and Reward Step grant trust boundary
+
+### Resource revalidation
+- Re-read the actual resource files in `Vaelith7K/TalesRunner-R188607-Server-Research`:
+  - `script/mission/levelmission/essencollectionhelpermissioninfo.txt` (blob `5f115adf89abef74c815b5898b1a74f920f99857`)
+  - `script/mission/levelmission/essenmissionstepinfo.txt` (blob `fabc22506918cc9015439e2a7cd5a8342c28642d`)
+  - `script/mission/essenmissionconditiongroup.txt` (blob `153ac214aa96134edf33c6b3d32bf4758f303804`)
+  - `script/mission/essenmissionconditiongrouplist.txt` (blob `63760bde61c1836a1bbe0880357c5fddbc4286bb`)
+  - `script/mission/essenmissionrewardinfo.txt` (blob `254e3c29f064cb6b3764d1a50cf101227a540690`)
+- Correct parser removes UTF-8 BOM headers on CategoryInfo/StepInfo and decodes UTF-16LE resources. Correct counts: 103 Helper MissionIDs, 103 unique GroupNums, 263 conditions, 320 StepInfo pairs, and 640 MissionRewardInfo rows. An intermediate 104 missions / 321 steps count included the BOM-prefixed header rows and is withdrawn.
+- Exactly one Helper condition has fdType154: MissionID 23693, GroupNum13284, ConditionNum62129, operator2, goalPoint2100000000, accumulative=true. This narrows the Helper resource crosswalk but does not prove the evaluator's map lookup key. The ConditionGroup parser report establishes record +0x10 as fdGoalPoint; do not equate the 2.1b sentinel with the type154 map key (whose initialized keys are 0,1,2,3,5–15).
+- Mission23693 has ten StepInfo thresholds: 100, 200, 500, 1000, 2000, 3500, 5000, 7000, 10000, 15000. This confirms StepInfo threshold remains separate from the ConditionGroup sentinel and per-MissionID cursor.
+
+### Server source validation
+- `AgentServer/AgentServer.Packet/Mission.cs`:
+  - `Handle_UpdateMission` reads client-supplied kind/MissionID/ConditionNum/achievedPoint pairs, validates count, duplicate ConditionNums, and membership in the mission's ConditionGroup, then calls `MissionHolder.UpdateByCondition`.
+  - `Handle_CompleteMission` additionally calls `MissionHolder.ConditionDBCheck` and `mission_CompleteMission`; it is a legacy whole-mission completion flow, not proof of step-level Helper claim validation.
+  - `Handle_MissionGiveReward` locks `missionLock`, calls `mission_GiveRewardEx` with challengeState5, and updates in-memory challengeState to5 after a nonempty result.
+  - `mission_GiveRewardEx` calls `usp_mission_GiveRewardEx` with userNum, missionKind, missionNum, lucky, challengeState, and strengthenItemNum=-1; it reads MissionNum rows and rewardType/rewardID/amount rows. The stored-procedure body is not available.
+- `MissionHolder.UpdateByCondition` kind15 branch checks the loaded mission kind and condition membership, then persists the supplied achievedPoint values through `usp_mission_ConditionUpdateAchievedPoints`. It does not recompute them from authoritative event state. Therefore generic kind15 updates are not sufficient proof for Reward Step eligibility.
+- `MissionGiveReward_ACK` writes 5 Int32 values per reward row (type,id,count,int.MaxValue,0), matching the observed 20-byte stride and first three fields of the new Client reward consumer. Its outer packet header/body is the legacy whole-mission ACK and must not be reused as the new Reward Step packet.
+- Class2904's existing `usp_requestUserPoint` integration is read-only. No verified Server write path for class2904 points or class100 Helper item grants has been established.
+
+### Decision
+- Keep Reward Step unimplemented. Required evidence still missing: type154 lookup-key crosswalk, authoritative event validation for Helper condition types, a Server-owned per-MissionID step cursor, and an atomic/replay-safe claim + class100/class2904 grant boundary.
+- No production source, opcode enum/mapping, SQL, or config changed. No Release build, runtime, or live Client test performed.
+
+- Additional Server candidate found in `AgentServer/AgentServer.Packet/LobbyHandle.cs`: `ClaimCollectionMonthReward` runs `usp_giveItemByDescNum` with `usernum`, `itemDescNum`, `pcheck=1`, `pGiveCount=1`, and output `ret` inside a MySQL transaction, then updates its one-time claim marker before commit. This proves an existing item-by-description grant primitive and a transaction pattern are used by another feature. It does not prove that Reward Step class100 rows should call this procedure, nor that its output/side effects are compatible with Helper step claims. Class2904 point mutation remains unproven; `usp_requestUserPoint` is read-only in the inspected source.
+
+
+## 2026-12-15 — Reward Step raw ACK parser completion and grant-boundary audit
+
+- Reconciled the latest Client disassembly report `reports/R188607/R188607_RewardStep_And_Helper_Raw_ACK_Parser_Contracts.md` with older revalidation notes. Raw parser framing is now resolved:
+  - Raw836 success: 8-byte header + Int32 count + count × 20-byte records.
+  - Raw1851 failure: 8-byte header + signed Int16 status, sign-extended for callback use.
+  - Raw312 Helper user-list success: Int32 count + count × (DWORD key, DWORD value), inserted into an ordered map.
+- Still unresolved: Reward Step success-header DWORD semantics, trailing two DWORD semantics in each 20-byte reward row, and the Server logical opcode targets/approved RX/TX mappings.
+- Revalidated the class-100 grant source:
+  - `AttendanceHandle.TryClaimNewAttendance` inserts a feature-specific claim-ledger row with primary key (user,date,rewardType) and calls `usp_giveItemByDescNum` within the same MySQL transaction; duplicate-key and grant failures abort the claim.
+  - `LobbyHandle.ClaimCollectionMonthReward` calls the same item procedure within a transaction, but its already-paid precheck occurs before the transaction and its marker UPDATE is unconditional with no affected-row check. It is not a proven concurrency-safe Helper claim template.
+- Class-2904 grant remains unproven. `usp_requestUserPoint` is read-only; `usp_GM_giveUserPoint` is called only by the GM dialog inspected, not a Client Reward Step path.
+- Reconfirmed the kind-15 trust boundary: `Mission.Handle_UpdateMission` accepts client-provided achievedPoint after membership checks; `MissionHolder.UpdateByCondition` persists those values without authoritative event recomputation or monotonicity enforcement in the kind-15 branch. Current ConditionDBCheck covers only 3 of the 32 Helper condition types present (22,26,51 overlap).
+- New report: `reports/R188607/R188607_CollectionHelper_RewardStep_Grant_Boundary_And_Idempotency_Source_Audit.md`.
+- No production Server source, opcode mapping/approval, SQL, or runtime configuration changed. No build, runtime, DB, packet capture, or live Client test.
+- Exact next work: trace the type154 evaluator's actual condition-record key field; trace authoritative Server event sources for Helper condition families (especially 44/65, Emblem-backed 152/155, Alchemist-backed 154); establish a Server-owned per-MissionID step cursor and replay-safe transaction before implementing Reward Step.
+
+
+## 2026-12-15 — Player-facing reward procedure candidate inventory for UserPoint 2904
+
+- Expanded the class-2904 source audit beyond `usp_requestUserPoint` and the GM dialog. Several player-facing reward handlers call opaque stored procedures and return generic reward rows:
+  - `CompetitionEventHandle.Handle_PointReward` -> `usp_competitionEvent_pointReward`, reading `rewardType/rewardItem/rewardCount`; ACK serializes four Int32s per row.
+  - `ThankOfferingHandle.Handle_Reward` -> `usp_ThankOfferingEvent_Reward`, reading `fdRewardType/fdRewardItem/fdRewardCount`; its separate point query is `usp_ThankOfferingEvent_GetUserPoint`.
+  - `EventPickBoardHandle.eventPickBoardGive` -> `usp_eventPickBoardGive`, reading generic RewardType/RewardID/RewardCount; visible C# handles type200 TR and type500 EXP only.
+  - DiceBoard and TalesKnight reward stored procedures were also checked; inspected callers do not establish a class-2904 UserPoint grant.
+- These are candidates only: stored-procedure bodies are absent, and no inspected caller proves that they grant class2904, update the same UserPoint category, share a transaction with item grants, or store Helper step claim state.
+- Narrow correction: `usp_GM_giveUserPoint` remains the only explicit generic UserPoint write callsite identified in the inspected source set, but it is GM-only. Do not generalize that no opaque reward procedure can mutate points.
+- New report: `reports/R188607/R188607_UserPoint_2904_PlayerReward_Procedure_Candidate_Audit.md`.
+- No production source, opcode, SQL, or configuration changes; no build/runtime/DB/live Client test.
+- Next: trace Client raw1127 Helper Shop sender if the verified EXE can be accessed; inspect SQL only if actually available; continue type154 key-field and authoritative event-source analysis.
+
+
+## 2026-12-15 — Type 154 key-1 and payload writer resolved from verified EXE
+
+- Located the SHA-verified Client EXE in Library and materialized it for disassembly. SHA-256 confirmed: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Opcode CSV SHA-256: `0e79f33d391291d48376bb6585e6e6ed52a30c317ec1ab5ccc363ba32cc0397b`.
+- Corrected the Type154 interpretation:
+  - Evaluator `0x14172DC30` initializes `r12d=1`; Type154 branch `0x141732135` passes that value as the map key and reads the mapped DWORD, then scales it by /100.
+  - Map initializer `0x141104DE0` backs Map Key 1 with DWORD state +0x08.
+  - Client callback `0x1415ED490` copies a 24-byte payload to state +0x04..+0x1B. Therefore state +0x08 comes from the callback payload DWORD at offset +0x04. It then emits a Client Mission event record (Type154, value 1) through `0x1417224E0`.
+- This supersedes the earlier tentative phrase “key from condition data” in `R188607_Helper_Condition_Client_Evaluator_Dispatch.md`. An addendum was appended to that report.
+- Important negative distinction: Alchemist action updaters `0x1411050F0`, `0x141105220`, and `0x1411052B0` update other fields (keys 8–15 / +0x1C etc.) and do not write state +0x08. Do not attribute Type154 progress to Mix/Enchant without evidence.
+- The callback's indirect dispatch registration, raw receive opcode, semantic name of the 24-byte record, and matching Server ACK/notify source remain unknown. Server StatSystemMyInfoAck is variable page/title/node data and is not proven to be this 24-byte payload.
+- New report: `reports/R188607/R188607_Helper_Type154_Key1_State_Payload_Trace.md`.
+- No production source/opcode/SQL/config changes; no build, runtime, DB, packet capture, or live Client test.
+- Next: trace the indirect callback registration for `0x1415ED490` back to the receive parser/raw opcode, then identify the matching Server serializer and authoritative data source.
+
+
+## 2026-12-15 — Direct Helper Shop raw1127 / UserPoint 2904 path completed
+
+- Recovered the SHA-verified EXE from Library and traced the Client request builder:
+  - RTTI identifies `CGameUserPointManagement@USER`, vtable `0x141F5A310`.
+  - `0x141678750` writes raw opcode `0x0467` (1127) and one DWORD rewardGroup.
+  - Internal manager request/cache path `0x141678570` calls that builder when the point record needs refresh.
+  - Helper Shop callsites `0x1400FA0F9`, `0x1400FC5F6`, and `0x1400FF88C` pass `0x0B58` (2904) through the UserPoint manager.
+- Server cross-validation:
+  - `R188607OpcodeTable.cs`: raw1127 -> logical1924; raw364 -> logical1010.
+  - `ClientConnection.cs:1292` dispatches logical1924 to `LobbyHandle.Handle_GetUserPoint`.
+  - Handler reads one Int32 rewardGroup and calls `usp_requestUserPoint(userNum,rewardGroup)`; C# reads `pointAccumulated` and `pointCurrent`.
+  - `GetUserPoint.cs` serializes type, accumulated/total, current as three DWORDs (raw364 ACK).
+- Conclusion: existing Server UserPoint balance-query handler already supports group 2904 structurally; do not create a duplicate request path. This is read-only and does not establish Reward Step grant/write or claim idempotency.
+- Reports updated: `R188607_HelperPoint_2904_UserPoint_Path.md` and `R188607_UserPoint_2904_PlayerReward_Procedure_Candidate_Audit.md`.
+- Remaining uncertainty: Client ACK receive parser assignment of total/current to its internal record offsets; this does not block proving request group 2904. Reward Step class-2904 grant/write remains unproven.
+- No production source/opcode/SQL/config changes; no build, runtime, DB, packet capture, or live Client test.
+- Next: trace the indirect callback/raw receive source for Type154's 24-byte state payload; separately inspect any available SQL definitions for player-facing reward procedures only if they exist in source.
+
+
+## 2026-12-15 — Type154 callback pointer-array position refined
+
+- Refined the indirect callback table location: function-pointer array begins at .rdata VA `0x141F52760`; zero-based slot25 (entry VA `0x141F52828`) points to `0x1415ED490`, and slot26 points to `0x1415ED570`.
+- The array has no immediately preceding MSVC Complete Object Locator and no direct code reference to its base was found in the static scan. It is not yet classified as a packet dispatch table or normal RTTI-backed vtable. Slot25 does not imply raw opcode25 or condition type154 as a network opcode.
+- Added this evidence to `R188607_Helper_Type154_Key1_State_Payload_Trace.md`. Registration owner and receive parser remain the exact next target.
+
+
+## 2026-12-15 — Type154 paired state callback trace refinement
+
+- Further disassembled both callback implementations:
+  - `0x1415ED490` copies 24 bytes from RDX offsets +0x00..+0x17 into shared state +0x04..+0x1B, then emits Client Mission event DWORDs (154,1) through `0x1417224E0` when the session/state gate allows the update.
+  - `0x1415ED570` performs the same gate pattern and copies 24 bytes into the adjacent state range +0x1C..+0x33, but does not emit the same Type154 event.
+- Both callbacks obtain the state object through `0x141105000` and consult the global/session object at +0x5430 through the same helper path. Their destinations form a contiguous 0x30-byte state region, supporting a paired state-update hypothesis. This does not prove one network packet invokes both.
+- Type154 evaluator key1 maps to state +0x08, specifically DWORD +0x04 within callback A's 24-byte payload. Callback B does not supply that field.
+- The function-pointer array at `0x141F52760` still has slot25 -> callback A and slot26 -> callback B, but no direct reference to the array base was found. Do not infer network opcode from either slot.
+- Updated report: `reports/R188607/R188607_Helper_Type154_Key1_State_Payload_Trace.md`.
+- Exact unresolved edge: identify the owner/registration that invokes these callbacks and trace the source of RDX back to Client receive parsing/raw opcode; then match to a Server serializer and authoritative data source.
+- No production source/opcode/SQL/config changes; no build, runtime, DB, packet capture, or live Client test.
+
+
+## 2026-12-15 — Type154 raw receive and authoritative Individual Game Record field crosswalk completed
+
+- Recovered and disassembled the SHA-verified R188607 EXE and traced the generic receive dispatcher `0x1406C7380` (jump table `0x1406E5B88`, index rawOpcode-2).
+- Raw1989:
+  - Client CSV: `eRoom_INDIVIDUAL_GAME_RECORD_NOTIFY`, fixed `b24`.
+  - Receive case `0x1406D07CB` calls wrapper `0x140761DF0`, which requests exactly `0x18` bytes from common stream reader `0x1402DF230`.
+  - Case dispatches to `CTRNetEventHandler` vtable slot292 (`+0x920`) -> `0x1415ED490`.
+  - Callback A copies 24 bytes into condition-state object +0x04..+0x1B and emits Client Mission event (154,1).
+- Vtable ownership correction:
+  - Correct vtable base `0x141F51F08`; COL pointer `0x142689728`; Type Descriptor is `.?AVCTRNetEventHandler@@`.
+  - Callback A is slot292 at `0x141F52828`; callback B is slot293 at `0x141F52830`.
+  - Earlier local slot25/26 and “no COL” notes were wrong because the inspected subrange at `0x141F52760` was mistaken for the vtable base. They are explicitly withdrawn in the updated report.
+- Server crosswalk:
+  - `RoomServer/RoomServer.Packet.Send/GameRoom_UpdateIndividualGameR.cs` writes six Int32s in order: playCount, distance, clearCount, firstCount, secondCount, thirdCount. The second DWORD is returned column `distance`.
+  - `GameModeHandle.GameMode_MiniGame_RoundThread` sends this notification after its result path.
+  - Room logical opcode1451 maps to raw1989 in `R188607RoomOpcodeTranslator`; `RoomServer.Structuring.Account.SendAsync` applies the room TX translation for `WriteRoomOpcode` packets.
+  - Type154 evaluator Map Key1 -> state +0x08 -> second DWORD of raw1989 -> Server-returned Individual Game Record distance. Evaluator scales it by /100. Therefore Client Type154 achieved metric is distance/100.
+- Adjacent callback B is also resolved:
+  - raw1124 `eServer_INDIVIDUAL_MISCELLANEOUS_NOTIFY`, descriptor `b32`, parser case `0x1406D0810`, wrapper `0x1407616B0` reads 32 bytes and calls vtable slot293 -> `0x1415ED570`.
+  - Callback B copies 32 bytes (two movups blocks) into state +0x1C..+0x3B. Earlier 24-byte interpretation is corrected.
+  - Server `LoginUserIndividualRecordMiscellaneous` serializes eight counters in that 32-byte record; R188607 outer candidate map contains raw1124 -> logical874.
+- New definitive report: `reports/R188607/R188607_Helper_Type154_IndividualGameRecord_Receive_And_Server_Crosswalk.md`. Existing Type154 trace report corrected and linked to the new crosswalk.
+- Remaining: SQL body of `usp_IndividualRecordUpdateGame` is unavailable, so aggregation/transformation semantics are not assumed. Build/runtime/DB/packet capture/live Client verification not performed. No production source/opcode/SQL/config changed.
+- Next: design a Server-side Reward Step validator that reads the existing Server-owned Individual Game Record distance contract, normalizes it by /100, and compares against the proven Helper StepInfo thresholds. Keep step cursor/idempotency and class100/class2904 grant transaction as separate blockers; do not use client-supplied kind15 achievedPoint.
+
+
+## 2026-12-15 — Type154 MissionKind15 progress now uses Server-owned Individual Record distance
+
+- Modified `AgentServer/AgentServer.Holders/MissionHolder.cs`:
+  - Added `TryGetIndividualRecordDistance(userNum, out distance)`, calling existing `usp_IndividualRecordGetGame(userNum)` and reading the existing `fdDistance` result field.
+  - Missing result row defaults to distance 0, matching the existing login snapshot serializer's zero-initialized record. DB exceptions fail closed and are logged.
+  - In `UpdateByCondition` for `kind == 15`, when the submitted condition set includes a Type154 definition, the Server reads the authoritative distance once, calculates `distance / 100`, and substitutes it for the client-supplied achievedPoint.
+  - For an accumulative Type154 definition, the persisted value cannot regress below the previous achievedPoint.
+  - If the authoritative read fails, the update returns false; `Handle_UpdateMission` emits `UpdateMissionFailed_ACK`. Other types/kinds retain existing behavior.
+- This is supported by the verified raw1989 -> callback -> Type154 distance field crosswalk and the existing AgentServer `LoginUserIndividualRecordGameRecord` use of `usp_IndividualRecordGetGame.fdDistance`.
+- New report: `reports/R188607/R188607_Helper_Type154_ServerProgress_Authoritative_Read_Guard.md`.
+- Scope: this blocks client-forged Type154 progress through the current MissionKind15 update path. It does NOT implement the Reward Step claim endpoint, StepIndex cursor, reward idempotency, or class100/class2904 grant transaction. Other Helper condition types still require authoritative sources.
+- No SQL/table/schema/opcode/ACK/config changes. The stored procedure body remains unavailable; no internal SQL semantics inferred.
+- Verification: static source review only. No Release build, tests, runtime, DB execution, packet capture, or live Client verification.
+- Next: design a Server-owned StepInfo threshold source and replay-safe claim cursor; then identify a player-facing class2904 grant path. The inspected MissionHolder has no StepInfo loader, so do not hardcode the Client resource table into production code without a controlled resource-loading design.
+
+
+## 2026-12-15 — Type154 guard boundary clarified
+
+- Confirmed `MissionHolder.ConditionDBCheck` still omits Type154 and `Handle_CompleteMission` calls this separate legacy check before `usp_mission_CompleteMission`. The SQL procedure body is unavailable, so do not claim the Type154 progress patch proves legacy CompleteMission eligibility.
+- The new guard only prevents future client-forged Type154 achievedPoint values through the MissionKind15 UpdateByCondition path. Old forged values persisted before this patch may remain.
+- A Reward Step claim handler must re-read the authoritative Individual Record distance at claim time; it must not trust cached or previously persisted achievedPoint. Clarification appended to `R188607_Helper_Type154_ServerProgress_Authoritative_Read_Guard.md`.
+
+
+## 2026-12-15 — Helper Condition Types 44/65 stage event analysis
+
+- Rejoined the R188607 research resources (EssenMissionInfo + ConditionGroupList + ConditionGroup): Helper set = 103 missions, 103 groups, 263 condition rows. Type44 = 51 missions (23699–23749), descriptions are stage-play-count tasks. Type65 = 9 missions (23750–23758), descriptions are Normal-difficulty boss-clear-count tasks.
+- Type65 resource/map-list crosswalk:
+  - 23750 Boss Training -> 80-02
+  - 23751 Hellfire -> 81-02
+  - 23752 Toy Valley / Abandoned Amusement Park -> 82-02
+  - 23753 Forgotten Angel Temple -> 83-01
+  - 23754 Frozen Mountain -> 84-01
+  - 23755 Sweet Forest -> 85-01
+  - 23756 Snow Queen -> 86-01
+  - 23757 Abyss Demon Temple / Haru -> 801-01
+  - 23758 Re: Boss Training (Henry) -> 800-01
+  - These are the basic-map entries in the respective map_list_boss resource files; numeric conversion to Server MapNum still needs validation against deployed map data.
+- Client Type44 event:
+  - Event id 0x2C (44) emitted from function 0x141655E80; value comes from optional-like payload via 0x140175D00; event is sent through helper 0x1417237B0 and then 0x1417224E0.
+  - Type44 evaluator resolves nested child records (root type1, subtypes31/80) and uses a current map/mode selector. Exact event-value-to-Server-PlayingMapNum mapping and nested child data origin remain unresolved.
+- Client Type65 event:
+  - Event id 0x41 (65), value1, emitted by 0x141474D74 and 0x1414765BE after Client global game-mode gating.
+  - Type65 evaluator includes nested child types1/31/80 and additional 156/157 lookups. Exact success/difficulty predicate still needs mapping.
+- Server source boundary:
+  - NormalRoom has integer MapNum, PlayingMapNum, GameMode, RoomKindID, RuleType and isPlaying.
+  - GameRoomEvent.Execute_GameEnd is the result boundary.
+  - GameRoomHandle.Handle_GameEndInfo reads Client-supplied GameEndType Int16 and RaceDistance float and assigns them directly. No independent boss-clear validation was found in that handler.
+  - GameEndType 1/2/5 are ranked result states and 3/4 nonfinish/failure-like in ordinary mode, but because the values are Client-supplied they are not sufficient proof of a Type65 boss clear.
+- New report: reports/R188607/R188607_Helper_Type44_Type65_StageEvent_And_Server_Result_Audit.md.
+- No Type44/65 production code changes. Next: trace Type44 optional payload and exact MapNum mapping; trace Type65 clear/difficulty predicate; do not implement from client achievedPoint or client GameEndType alone.
+
+
+## 2026-12-15 — Normal Room game-end Individual Record sender callsite added
+
+- Found a second sender callsite in `RoomServer/RoomServer.Packet/GameRoomEvent.cs::Execute_GameEnd`: after rank/result processing, the Server iterates participants and sends `GameRoom_UpdateIndividualGameRecord` for each player, then sends `GameRoom_RewardResult`.
+- This proves raw1989 Individual Game Record Notify is part of the normal game-end result path, not only the separate GameMode_MiniGame_RoundThread path.
+- `NormalRoom` owns `PlayingMapNum`, `GameMode`, `RoomKindID`, and `RuleType`, which are candidate server-owned fields for Type44/65 stage validation.
+- Added to `R188607_Helper_Type154_IndividualGameRecord_Receive_And_Server_Crosswalk.md`. SQL aggregation semantics remain unknown.
+
+
+## 2026-12-15 — Consolidated correction of earlier Type154 hypotheses
+
+- Withdraw the earlier working hypothesis that Helper Type154 was sourced from Alchemist Mix/Enchant counters. Definitive source is Client raw1989 eRoom_INDIVIDUAL_GAME_RECORD_NOTIFY; Type154 reads its second DWORD (Individual Game Record distance) and divides by 100.
+- Withdraw the earlier callback table interpretation as a standalone .rdata array with local slots25/26 and no COL. Correct RTTI-backed CTRNetEventHandler vtable base is 0x141F51F08, COL 0x142689728; callback A is slot292 and callback B slot293.
+- Withdraw the earlier callback-B 24-byte copy length. Callback A raw1989 reads/copies 24 bytes; callback B raw1124 reads/copies 32 bytes to state +0x1C..+0x3B.
+- The raw1989 receive parser and normal Server game-end sender are now identified; see R188607_Helper_Type154_IndividualGameRecord_Receive_And_Server_Crosswalk.md.
+- The kind15 Type154 progress guard is implemented in MissionHolder. It does not secure legacy CompleteMission gating or Reward Step claim; claim-time revalidation remains required.
+
+
+## 2026-12-15 — Remote branch snapshot checked before documentation commit
+
+- Branch: work/r187237-room-inner-opcode-compat
+- HEAD before the context snapshot commit: 8f5c970887f8acfbb1fbee5053c2df6ee874571c
+- Compared to continuation-start HEAD a75b13b2ec7eb450513b124c92cce203603b28e8: ahead 32, behind 0.
+- This continuation changed MissionHolder.cs plus current-context/worklog and Type154/Type44/Type65 reports; all changes are committed through GitHub API.
+- No local clone/worktree was inspected. Re-check remote HEAD before next source edit.
+
+
+## 2026-12-15 — Corun boss-energy trust boundary checked for Helper Type65
+
+- Rechecked active Branch HEAD before this increment: `788f2126d3fd4e46eabbbe1e5b3ebd9a82972cc4`.
+- Cross-checked `RoomServer/RoomServer/AgentServer.cs`, `RoomServer/RoomServer.Structuring.Opcode/R188607RoomOpcodeTranslator.cs`, `RoomServer/RoomServer.Packet/GameModeHandle.cs`, `RoomServer/RoomServer.Structuring/NormalRoom.cs`, and the existing Type44/65 report.
+- Confirmed R188607 Room mappings and dispatch for Corun boss-energy requests: raw1236 -> logical1928 Set Boss Energy; raw240 -> logical1908 Decrease Boss Energy; raw906 -> logical1502 Set Object Boss Energy; raw196 -> logical2065 Decrease Object Boss Energy; raw63 -> logical1634 Increase Object Boss Energy.
+- `CorunMode_SetBossEnergy` assigns the room HP from a Client-supplied Int32 divided by the configured ratio; `CorunMode_DecreaseBossEnergy` subtracts a Client-supplied delta. Object-boss HP set/decrease/increase handlers likewise use Client-supplied initial HP/deltas. NormalRoom's GameMode5 goal gate checks CorunBossHP, but that value is client-fed.
+- Therefore CorunBossHP==0 / object-boss HP==0 is not independent server proof of a boss clear. This is a Corun-specific negative finding only; no direct join between these Corun packets and Helper Type65's nine mission resources has been established.
+- The normal game-end path still accepts Client-supplied GameEndType/RaceDistance in `GameRoomHandle.Handle_GameEndInfo`; `GameRoomEvent.Execute_GameEnd` calculates rank and sends Individual Game Record/reward packets. No Type65 clear/difficulty predicate is proven.
+- Updated `reports/R188607/R188607_Helper_Type44_Type65_StageEvent_And_Server_Result_Audit.md` with this trust-boundary addendum.
+- No production source, opcode approval, SQL, or config change. Static source/translator review only; no build, runtime, DB, packet capture, or live Client verification.
+- Next: trace Client Type65 producer predicates at 0x141474D74 / 0x1414765BE and establish any exact Type65 resource-code -> deployed Server MapNum/GameMode join before implementing progress.
+
+
+## 2026-12-15 — Type65 Client producer predicates narrowed to BossCtrl paths
+
+- Re-materialized Library `trgame_unpacked(1).exe`; SHA-256 rechecked as `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Disassembled Client Type65 producer helpers `0x1414763E0` and `0x141474B40` plus their callers.
+- Producer `0x1414763E0` emits (65,1) through `0x1417224E0`. Caller `0x1404E0E6A` is in a path containing string `BossCtrl` and queries `boss_gauge_only_`; helper validates a keyed record, queries that property via `0x141460740`, calls vtable methods +0x20/+0x30, requires return 6 and an additional DWORD <=0 before event emission. Exact field/method semantics and difficulty meaning remain unresolved.
+- Producer `0x141474B40` is a second Type65 event source. It checks an eligible Client object-list node with DWORD +0x30 == 0xA0, obtains values through virtual methods, validates a keyed ConditionGroup record, and emits only on a branch where the caller-supplied EDX difference is non-positive. Multiple callsites found; caller-specific fields are not named.
+- Type65 is now narrowed to Client BossCtrl/state-evaluation paths, not simply a generic GameEndType notification. No proof connects Client BossCtrl to Server NormalRoom.CorunBossHP/ObjectBoss; do not treat them as the same state. Corun boss-energy handlers are client-fed as recorded in the prior addendum.
+- Updated `reports/R188607/R188607_Helper_Type44_Type65_StageEvent_And_Server_Result_Audit.md` with producer-level disassembly evidence.
+- No production source, opcode mapping/approval, SQL, or config change. Static Client EXE analysis + Server source review only; no build/runtime/DB/packet capture/live Client test.
+- Next: resolve BossCtrl field/method semantics and producer-A caller contexts, then establish exact Client map ID / Server MapNum / RoomKind / difficulty join before any Type65 Server progress implementation.
+
+
+## 2026-12-15 correction — Type44 generic event adapter reclassified
+
+- Re-disassembled `0x141655E80` in the SHA-verified R188607 EXE. It is a generic event adapter: copies R8D to R12D, writes R12D as event type, writes a separately derived value, then dispatches via `0x1417224E0`. It calls `0x140175D00` in several branches, not a Type44-exclusive path.
+- Static callsite scan found immediate event arguments 1–8. Dynamic caller `0x140F55B13` passes `[rbp+0x80]`; its runtime value/meaning is unknown. Route through `0x141184130` has callers passing 3 and 4.
+- Corrected the prior overclaim: no Type44-specific callsite passing 44 has yet been proven. Do not identify `0x141655E80` as a dedicated Type44 producer or equate its optional payload with Server PlayingMapNum until a Type44 caller is confirmed.
+- Updated the Type44/65 report to record the correction. No production code/opcode/SQL/config change; static Client disassembly only.
+- Next: resolve the dynamic event field at `0x140F55B13`, find any callsite passing event type44, and then trace its payload source.
+
+
+## 2026-12-15 — Type44 exact emitter path reconfirmed; previous correction superseded
+
+- Full disassembly of `0x141655E80` located the internal Type44 branch at `0x141656D5A–0x141656D75`. The routine is multi-event, but it does emit Type44 internally; the prior correction withdrawing the Type44 path was incorrect and is superseded.
+- Client global GameMode at `[state+0x248]` must equal 3 or 4 for this branch. R13 is an optional-like object. `0x140175D00` returns 0 if disengaged, otherwise unwraps its Int32 payload. Optional value 5000 (`0x1388`) and unwrapped value 40000 (`0x9C40`) skip the Type44 block.
+- At `0x141656D75`, EDX=44 and R8D=the unwrapped optional Int32 are passed to `0x1417237B0`. That helper builds an 8-byte record [DWORD eventType=44, DWORD value] and dispatches via `0x1417224E0`.
+- The Type44 value is proven to be an optional Int32, but its semantics are not yet proven as MapNum/StageID. Do not map it to Server PlayingMapNum until the caller that constructs R13 is traced and numeric map identity is corroborated.
+- Updated report with a correction-to-correction so the audit trail remains explicit. Static Client EXE analysis only; no production changes, build, runtime, DB, packet capture, or live Client test.
+- Next: trace the callsites feeding R13 into `0x141655E80`, identify the optional's source field, then correlate with Client map IDs and Server MapInfo/RoomKind.
+
+
+## 2026-12-15 correction — Type65 producer-B property attribution
+
+- Rechecked caller `0x1404E0D80–0x1404E0E89` and helper `0x1414763E0`. Caller queries `ObjectBossEnergy` then `DecreaseObjectUserAttack`. If DecreaseObjectUserAttack is absent, it passes BossCtrl-associated fields (+0x24C/+0x254/+0x260) and record value into helper B, which emits Type65=1 after checks. If present, caller takes a separate branch that queries `boss_gauge_only_`.
+- Helper B itself calls `0x141460740` with `UseHealImage` (string 0x141D09CA8), not `boss_gauge_only_`. It then calls vtable +0x20, `0x14150D740(…,4)`, vtable +0x90 and +0x30; return must be 6 and an additional DWORD <=0 before event emission.
+- Withdraw earlier attribution that helper B queries `boss_gauge_only_`. Current interpretation: Type65 producer B is reached from an ObjectBossEnergy path gated by absence of DecreaseObjectUserAttack and checks UseHealImage. The semantics of these properties/counters and Server-side equivalent remain unknown.
+- Updated Type44/65 report; no production changes. Static Client EXE analysis only.
+
+
+## 2026-12-15 — Type65 producer-A caller inputs traced
+
+- Checked callers `0x140999DE9`, `0x1409A8D4C`, `0x140A875A3`, `0x140B4F2B6`, and `0x140B59DDE` of helper `0x141474B40`.
+- Observed caller pattern: virtual method +0x280 returns a value; caller subtracts a threshold/value and passes the signed difference in EDX with R8D=-1. In one caller, GameMode 2 takes alternate path `0x140726410`; other modes use Type65 producer A.
+- Producer A checks an eligible Client node with DWORD +0x30 == 0xA0, validates a keyed ConditionGroup record, and emits (65,1) only when EDX difference <=0 and the checks pass. This is a generic threshold-crossing pattern; boss-death semantics are not proven.
+- Producer B separately follows the ObjectBossEnergy / no-DecreaseObjectUserAttack path and checks UseHealImage; the boss_gauge_only_ check is an alternate branch, not helper B.
+- Therefore Type65 has at least two distinct Client emission routes. Do not assume all nine Helper Type65 resource rows use one BossCtrl field or a single Server boss HP state.
+- Updated Type44/65 report. Static Client EXE disassembly only; no production changes or runtime/build/DB verification.
+- Next: resolve ConditionGroup key/record and +0x280 virtual targets; correlate Type65 resource rows to producer A vs B and identify an independently verifiable Server-side condition.
+
+
+## 2026-12-15 — Type44 PlayMapNum and Server start-loading path matched
+
+- Client `CTRNetPlayManager::startLoading` log string `Loading.%s:RoomMapNum=%d PlayMapNum=%d RoomKind=%s` identifies the optional Int32 as PlayMapNum, distinct from the manager's RoomMapNum field. Type44 emits that optional PlayMapNum as event value (type44) via `0x1417237B0`; the Type44 evaluator uses the value as an Int32 map key via `0x141721900` and then resolves nested condition records/child types 31/80.
+- Type44 Client gate: GameMode `[state+0x248]` == 3 or4; skip if engaged PlayMapNum == 5000 or unwrapped value == 40000.
+- Server path: `RoomServerHandle.Handle_StartLoading` reads map Int32 + loadingFlag byte + randseed Int32; sets PlayingMapNum, calls BonusStageSelect (can replace PlayingMapNum), then broadcasts GameRoom_StartLoading with final PlayingMapNum. The ACK serializes mapId first. This final server value is the strongest counterpart to Client PlayMapNum.
+- Trust boundary: Handle_StartLoading accepts client-supplied map num; unknown MapInfo uses fallback and continues, RoomKind mismatch only logs and continues, no equality/allowed-override validation against room.MapNum, and no generation/deduplication guard. Thus PlayingMapNum is exact ACK value but not fully authoritative until validation/idempotency is added.
+- Candidate integration: after final BonusStageSelect map resolution and before ACK broadcast, update each participating user's Type44 mission progress once per room-start generation. Type44 event is at loading start, not GameEnd. This is a design candidate only.
+- AgentServer MissionHolder.UpdateByCondition(kind15) accepts absolute server-provided achieved points and persists; Type44 must map PlayMapNum membership to condition rows and increment/compute progress, not pass map ID as achievedPoint. RoomServer currently has no direct MissionHolder call; safe integration needs an internal RoomServer→AgentServer message and dedupe.
+- Updated Type44/65 report. No production source/opcode/SQL/config changes; static Client EXE and Server source validation only. No build/runtime/DB/packet capture/live Client test.
+- Next: validate Type44 map-list values against deployed MapInfo/MapRoomKinds, establish Client GameMode3/4 to Server GameMode/RoomKind, and design an idempotent per-user internal update message. Only then implement.
+
+
+## 2026-12-15 — Helper Type44/65 condition-resource crosswalk completed
+
+- Read research repo `Vaelith7K/TalesRunner-R188607-Server-Research` main commit `3b0f4718fc57ba9b1a8ab00085fc4f95aa56654f`, including ConditionGroup, ConditionGroupList, HelperMissionInfo, and MissionStepInfo.
+- All 51 Type44 missions 23699–23749 map through ConditionGroupList to groups with Type1 GoalPoint = numeric MapNum, Type44 condition `operator=2, goal=2100000000, accumulative=true`. All 51 MapNum values were found in the fetched 18 map_list resources. Client Type44 event value is PlayMapNum and evaluator uses it as map key.
+- Type44 crosswalk MissionNum→MapNum: 23699:701, 23700:5035, 23701:1606, 23702:1202, 23703:1201, 23704:801, 23705:601, 23706:502, 23707:401, 23708:302, 23709:151, 23710:1204, 23711:101, 23712:1401, 23713:1601, 23714:1605, 23715:1610, 23716:10045, 23717:5182, 23718:5148, 23719:10002, 23720:10001, 23721:5025, 23722:5018, 23723:5016, 23724:5014, 23725:10020, 23726:5159, 23727:5132, 23728:5160, 23729:1611, 23730:5181, 23731:5189, 23732:5200, 23733:4121, 23734:4111, 23735:4113, 23736:4115, 23737:753, 23738:917, 23739:4125, 23740:5191, 23741:5187, 23742:5128, 23743:5131, 23744:10033, 23745:10032, 23746:5150, 23747:5194, 23748:5145, 23749:5149.
+- All 9 Type65 missions 23750–23758 have Type1 GoalPoint map IDs 8002,8102,8202,8301,8401,8501,8601,80101,80001 and Type65 condition `operator=2, goal=2100000000, accumulative=true`. These exactly match `# 기본맵` entries in boss map-list files (Normal base map; mission descriptions say Normal).
+- Type65 crosswalk: 23750:8002, 23751:8102, 23752:8202, 23753:8301, 23754:8401, 23755:8501, 23756:8601, 23757:80101, 23758:80001.
+- MissionStepInfo thresholds for these missions are 1,5,10. Type44 is per-map accumulated play count; Type65 is per-map accumulated boss-condition count, but no authoritative Server boss-clear signal is proven.
+- Server MapHolder uses Int32 MapNum keys and MapRoomKinds by RoomKind. Resource IDs can join to the same numeric key, but deployed DB rows are not available here.
+- Updated Type44/65 report with full crosswalk tables. No production code, SQL, opcode, or config change. Static Client EXE + resource + Server source analysis only.
+- Next: verify Server GameMode 3/4 ↔ Client GameMode 3/4 using authoritative RoomKind/DB evidence; design safe idempotent per-user Type44 update at start-loading; continue Type65 boss-clear trust audit.
+
+
+## 2026-12-15 — Server MapNum trust boundary checked
+
+- `RoomServer/RoomServer.Holders/MapHolder.cs`: MapInfos keyed by Int32 fdMapNum from `usp_getMapInfo`; MapRoomKinds keyed by fdRoomKindID from `essenmapnumbyroomkind` rows.
+- `MapHolder.ResolveChangeMap(roomKindId, requested, current)` returns any requested>0 value directly without checking MapRoomKinds. Only requested<=0 path uses the allowlist/current map.
+- `RoomServerHandle.Handle_StartLoading` accepts client num; missing MapInfo falls back to default and continues; RoomKind mismatch logs warning but continues.
+- `RoomKindInfo.GameMode` is copied directly into NormalRoom.GameMode; Server mode3 has explicit Relay setup; mode4 falls through default 8-player setup. Exact Client GameMode3/4 ↔ Server RoomKind/GameMode join remains unproven.
+- Therefore room.MapNum and PlayingMapNum are not fully server-authoritative today. Type44 progress should require MapInfo existence + MapRoomKinds membership and a stronger check against room-selected map/known server override. Do not broadly alter map selection until RoomMapNum/PlayMapNum difference is fully understood.
+- Added trust-boundary section to Type44/65 report. Static source only; no DB rows or runtime map selection test.
+
+
+## 2026-12-15 — Class2904 Reward Step amount and ACK refresh path resolved
+
+- Parsed `essenmissionrewardinfo.txt` for missions 23699–23758: 180 class2904 rows, RewardID=0. Type44 23699–23749 amounts 2/2/3 by steps1/2/3; Type65 23750–23756 amounts 2/2/3; Type65 23757–23758 amounts 7/7/15.
+- Disassembled Client `0x141666400`: class2904 branch passes only class ID 2904 to `0x141667670`; it does not forward RewardID or amount. `0x141667670` performs UserPoint cache tree lookup/insert, not a balance increment. Separate raw1127 query requests group 2904 from Server.
+- Thus Server must persist class2904 points during Reward Step claim before the Client refreshes balance. Do not apply ACK amount locally or interpret it as current balance.
+- Server has explicit point-write-shaped GM tool `usp_GM_giveUserPoint(nickname,rewardGroup,point)`, but it is GM-only, procedure body absent, and Server repo has no SQL files. Do not reuse as player claim. `usp_requestUserPoint` remains read-only.
+- Updated three reward/point reports. No production source/opcode/SQL/config change; static Client EXE + resource + Server source only.
+- Next: trace the Client Reward Step success ACK's class2904 branch and the Server claim persistence contract; investigate whether any player-facing stored procedure has a verified point grant side effect. Do not infer from opaque procedure names.
+
+
+## 2026-12-15 — Reward Step legacy-path equivalence rejected
+
+- Current Server `Mission.Handle_MissionGiveReward` reads only `missionKind` + `missionNum`, hardcodes `challengeState=5`, calls `usp_mission_GiveRewardEx`, updates mission-level challengeState, and emits legacy `MissionGiveReward_ACK`.
+- `usp_mission_GiveRewardEx` C# parameters: userNum, missionKind, missionNum, pLucky, challengeState, strengthenItemNum=-1. It returns MissionNum list + rewardType/rewardID/amount/playTime rows. It has no StepIndex parameter; its SQL body is unavailable.
+- Legacy ACK framing differs: missionList count + (kind,missionNum) pairs + reward count + 20-byte rows. New Reward Step framing is fixed 8-byte header + count + 20-byte rows; same row stride alone does not establish equivalence.
+- Server `MissionInfo` model has only mission-level challengeState and condition points; no per-step claimed state. No StepInfo/step-claim loader found.
+- Therefore raw1651 must not be routed to legacy handler and `usp_mission_GiveRewardEx` must not be reused as a step claim without SQL body and transaction/idempotency proof.
+- Updated Reward Step request/parser reports and context. No production source/opcode/SQL/config change; static source inspection only.
+- Next: obtain verified definition/behavior of the existing Server reward and UserPoint write procedures, or design an explicit new atomic per-step claim schema; then implement RX/TX mapping and serializers together with replay tests. Keep opcode approvals empty until that contract is settled.
+
+
+## 2026-12-15 — Reward Step failure status lookup traced
+
+- Client raw1851 callback passes the sign-extended Int16 status separately to UI routine `0x141727200`.
+- The UI routine has a 0–39 jump table mapping status to message resource IDs: 0→0x416, 1→0x427, 2→0x502, 3→0x41B, 4→0x419, 5→0x500, 6→0x41A, 7→0x420, 8→0x41B, 9→0x425, 10→0x504, 11→0x421, 12→0x424, 13→0x505, 14→0x41E, 15→0x41D, 16→0x413, 17→0x414, 18→0x418, 19→0x4FF, 20→0x503, 21→0x4FD, 22→0x501, 23→0x41A, 24→0xB3C, 25→0x3C6, 30→0x506, 38→0x507. Status39 uses a special clear-string path; 26–29 and31–37 fall through default/empty path.
+- Localized message text for those resource IDs is not present in the research repo. Status semantics (e.g. insufficient progress vs already claimed) remain unknown. Do not select a server failure status by guess.
+- Added status→message-ID crosswalk to parser contract report. No Server code/opcode/SQL change.
+
+
+## 2026-12-15 — Type154 distance trust boundary narrowed
+
+- `GameRoomHandle.Handle_GameEndInfo` reads RaceDistance and MapMaxDistance directly from the Client packet and stores them on Account/NormalRoom without visible validation.
+- `GameRoom_UpdateIndividualGameRecord` calls `usp_IndividualRecordUpdateGame` with `distance=User.RaceDistance`, then sends returned cumulative distance as raw1989 DWORD #2. Type154 reads that value /100. AgentServer login also reads `fdDistance` from `usp_IndividualRecordGetGame`.
+- The update procedure call has only userNum, clear, distance, first, second, third; no MapNum or MapMaxDistance parameter. Its SQL body is unavailable. Server MapInfo has no MapMaxDistance field; GameRoomEvent also uses client-fed RaceDistance for rank/finish/drop and passes it to `usp_gameresultPlayer(raceRate)`.
+- Thus Type154 MissionHolder guard prevents direct achievedPoint forgery, but not inflated RaceDistance submitted at game end. “Server-owned” means DB-persisted, not server-measured. Claim-time fdDistance re-read is necessary but not anti-cheat sufficient.
+- No safe max-distance clamp is proven from current Server MapInfo or stored procedure contracts. No code change made; record this as a trust boundary before Reward Step implementation.
+
+
+## 2026-12-15 — Type154 mission/step resource contract completed
+
+- Sole Type154 Helper mission: MissionNum23693, Kind15, name `วิ่งสบายๆ Lv.%d`, description `ระยะวิ่งบรรลุ %dkm`.
+- Condition group13284 / condition62129 / Type154 / operator2 / GoalPoint2,100,000,000 / accumulative=true.
+- MissionStepInfo contains 10 thresholds: 100,200,500,1,000,2,000,3,500,5,000,7,000,10,000,15,000. These are post-Client-scale values (Client metric = Individual Game Record distance /100); raw DB unit/aggregation formula remains unknown because usp_IndividualRecordUpdateGame body is unavailable.
+- MissionHolder has no StepInfo loader. Reward Step must not treat GoalPoint2.1b as the step threshold; it must use the ten MissionStepInfo rows from a verified source.
+- Added resource cross-check to Type154 crosswalk report.
+
+
+## 2026-12-15 continuation checkpoint — Reward Step remains DB-contract blocked
+
+- Verified remote branch `work/r187237-room-inner-opcode-compat`; current HEAD before this checkpoint was `e5ff2f4bf16f8e43096a38276c79f22aa86441ba` (latest report/context commit). GitHub combined commit status returned zero status entries; this is not a successful build result.
+- The only repository workflow is `.github/workflows/r187237-room-compat-build.yml`, manual `workflow_dispatch`, and its comment says owner authorization is required for the consolidated run. It was not dispatched. No Build Verification, Runtime Test, or Live Client Verification occurred in this continuation.
+- This continuation changed only reports, `.ai/AI_WORKLOG.md`, and `.ai/AI_PROJECT_CONTEXT.md`; no production C# source, opcode manifest, SQL, or config changed.
+- Reward Step findings: raw1651 is a distinct 12-byte Client request; raw836/raw1851 are separate ACKs; class2904 ACK consumer does not apply amount locally and requires Server-persisted balance before raw1127 refresh. Legacy `Mission.Handle_MissionGiveReward`/ `usp_mission_GiveRewardEx` has no StepIndex and a different ACK framing; do not reuse it as the new step claim.
+- No per-step claimed-state model or StepInfo loader exists in current Server source. `usp_GM_giveUserPoint` is GM-only; its SQL body is absent. `usp_mission_GiveRewardEx`, `usp_IndividualRecordUpdateGame`, `usp_gameresultPlayer`, and `usp_requestUserPoint` SQL bodies are not in the repo. Atomic class100/class2904 grant and replay safety remain unproven.
+- Type154 resource: mission23693, ten step thresholds 100..15000; metric is raw1989 Individual Game Record distance /100. The Server reads persisted fdDistance for MissionKind15 updates, but the underlying per-game RaceDistance is client-fed through GameEndInfo and passed into `usp_IndividualRecordUpdateGame`; therefore the metric is DB-persisted, not independently measured. Do not describe it as cheat-proof.
+- Next exact work: obtain verified definitions/behavior for the existing reward and distance procedures (or design a new Server-owned atomic step-claim schema), then implement the new RX/TX handler and idempotent claim transaction only after the grant and trust contracts are established. Keep raw1651/836/1851 unmapped until then.
+
+
+
+## 2026-12-15 — Legacy mission reward and GM UserPoint SQL supplied and analyzed
+
+- Remote branch/HEAD recovery: `work/r187237-room-inner-opcode-compat` exists. HEAD before this continuation was `a20f865efbb107db560df24c64499306d69adfaf`; report and context updates were committed through GitHub. No local worktree status was available in this session.
+- User supplied the full legacy bodies of `usp_mission_GiveRewardEx` and `usp_GM_giveUserPoint`. These are user-provided legacy references, not verified deployed R188607 database definitions; neither was executed.
+- `usp_mission_GiveRewardEx`:
+  - Signature has userNum, missionKind, missionNum, pLucky, challengeState, strengthenItemNum; no StepIndex.
+  - Initial eligibility selects mission rows with `fdChallengeState=2`; reads reward rows from `EssenMissionRewardInfo`.
+  - Ordinary classes delegate to `usp_giveRewardByRewardType(userNum,pLucky,pclass,preward,amount,1,@ret)`; class9999 uses the separate random reward path; class2100/mission5046 has a Shu MP special case.
+  - It updates mission-level challengeState and returns MissionNum rows plus rewardType/rewardID/amount/playTime rows. It has no per-step cursor/claim ledger and no demonstrated atomic replay-safe step claim.
+  - The delegated `usp_giveRewardByRewardType` body was not supplied, so support for class100 or class2904 remains unknown.
+- Current Server `Mission.Handle_MissionGiveReward` reads only missionKind+missionNum, hardcodes challengeState 5, and calls the legacy procedure wrapper. Its legacy ACK includes a mission list before reward rows. A shared 20-byte reward-record stride does not make it compatible with the new Reward Step ACK outer framing (8-byte header + count + 20-byte rows). Do not route raw1651 through this legacy path.
+- `usp_GM_giveUserPoint`:
+  - Resolves nickname to userNum, reads/creates a `UserInfoPoint` row by rewardGroup, increases `fdPointAccumulated` only for positive point deltas, checks current balance underflow, updates `fdPoint`, and returns scalar `ret`.
+  - Current C# callsite `AgentServer/AgentServer.Dialog/GMTool_GiveUserPoint.cs` is a GM dialog. It is not a player Reward Step callsite.
+  - Supplied body contains no explicit transaction or row lock and no MissionID/StepIndex claim marker; it does not combine item and point grants. Do not reuse it as a player-facing class2904 grant without a verified contract and concurrency/idempotency design.
+- R188607 Client evidence remains: 320 Helper MissionStep reward pairs with one class100 and one class2904 row each; class2904 is refreshed via raw1127 group2904, while the existing Server request path is read-only. Client raw836 ACK parser reads 8-byte header + DWORD count + 20-byte records; raw1851 reads 8-byte header + signed Int16 status. Header/trailing row fields remain partly unknown.
+- Detailed report created: `reports/R188607/R188607_Legacy_Mission_Reward_And_UserPoint_Procedure_Reference_Analysis.md`.
+- Updated `.ai/AI_PROJECT_CONTEXT.md` and this Worklog. No production C#, opcode approval, SQL, or runtime config changed. No DB execution, Release build, runtime test, packet-capture test, or live Client test.
+- Next exact work: trace/obtain the actual `usp_giveRewardByRewardType` contract if available; continue authoritative Helper condition-source validation; design a Server-owned per-MissionID step cursor and one atomic replay-safe transaction for class100 + class2904. Keep raw1651/836/1851 unmapped until logical enum collisions, ACK serialization, and reward persistence are resolved.
+
+
+## 2026-12-15 — Reward grant callsite audit extended
+
+- Verified remote branch still exists. HEAD at start of this follow-up: `dbc66cfac1532ff60b0541df89e846c3e71e2e4d`.
+- Inspected current branch `AgentServer/AgentServer.Packet/Mission.cs`, `LobbyHandle.cs`, `MissionHolder.cs`, `ItemHandle.cs`, and `GMTool_GiveUserPoint.cs`.
+- Legacy Mission C# wrapper calls `usp_mission_GiveRewardEx`, consumes two result sets, maps only rewardType/rewardID/amount into ExchangeItemInfo and discards playTime. Exceptions are logged and swallowed into empty lists; legacy handler returns without ACK when either list is empty.
+- Found `LobbyHandle.ClaimCollectionMonthReward` uses `usp_giveItemByDescNum(usernum,itemDescNum,pcheck,pGiveCount,ret)` for a different monthly Item Collection reward. SQL body unavailable. This does not prove it is the item primitive used by `usp_giveRewardByRewardType` or that it accepts Helper class100 rewards.
+- The monthly reward code wraps item grant and marker UPDATE in a MySQL transaction, but reads eligibility before transaction and marker UPDATE has no compare-and-set predicate (`fdIsRewardItem=0`) nor affected-row check. Concurrent double-claim prevention is therefore not established; do not copy this as a replay-safe template.
+- `Mission.cs` has separate `usp_quest_Reward` wrapper (quest-only contract; SQL body unavailable). `LobbyHandle.requestUserPoint` uses `usp_requestUserPoint` and reads accumulated/current point values only. The only `usp_GM_giveUserPoint` C# callsite remains the GM dialog.
+- Extended `reports/R188607/R188607_Legacy_Mission_Reward_And_UserPoint_Procedure_Reference_Analysis.md` with exact callsite findings and revised candidate evidence table. Updated Project Context.
+- No production C#, opcode, SQL, or config changes. Static Server source validation only; no DB, build, runtime, or Live Client verification.
+- Next: trace reward-type-specific persistence entry points without conflating distinct procedures. Need actual deployed SQL definitions/schema export to prove class100 and class2904 grant contracts; then design an atomic claim-key/compare-and-set transaction for per-step replay protection.
+
+
+## 2026-12-15 — Reward data-flow and concurrency audit
+
+- Verified target branch at start of work: `work/r187237-room-inner-opcode-compat`, HEAD `046fd70226ee7d5961c289bdee673f7f779f2333`.
+- Inspected full relevant methods in `Mission.cs` and `LobbyHandle.cs`.
+- Mission legacy wrapper maps SQL columns `rewardType/rewardID/amount` into `ExchangeItemInfo.type/id/count`; Quest wrapper maps `rewardType/rewardItem/rewardCount` similarly. These are opaque data carriers. Actual reward persistence is hidden in DB procedures, not in those C# wrappers.
+- Quest reward path calls `usp_quest_Reward(userNum,questNum,choiceRewardGroupID)`, reads reward rows and missionNum, then updates in-memory quest challengeState=3, completeCount, endTime and linked mission challengeState=2. No Helper StepIndex or per-step idempotency.
+- Full monthly Collection claim path confirms eligibility and alreadyPaid are read before transaction. Transaction calls `usp_giveItemByDescNum`, then updates reward marker by user+month only; it does not compare old fdIsRewardItem=0 and does not check affected-row count. Concurrent duplicate grant is possible from visible C# flow unless hidden stored-procedure logic independently blocks it (SQL body unavailable). Do not copy as a safe claim design.
+- UserPoint raw request reads rewardGroup; group2904 uses generic `usp_requestUserPoint` read path. Group2100 is special-cased to UserShuInfo.fdMP. No write in this handler.
+- Appended detailed source evidence and limitations to `reports/R188607/R188607_Legacy_Mission_Reward_And_UserPoint_Procedure_Reference_Analysis.md`; updated Project Context.
+- No Production C#, opcode, SQL, or config changes. No DB execution, build, runtime test, or Live Client verification.
+- Next: continue tracing the concrete item and point write entry points but keep stored-procedure internals unclaimed until exact deployed SQL is supplied. Helper Step requires authoritative server-side eligibility plus a unique claim key / atomic compare-and-set transaction that covers both reward classes.
+
+
+## 2026-12-15 — Direct point/item write-path inventory
+
+- Rechecked branch Context/Worklog/Report and HEAD before continuing; starting HEAD `e62d0da2c972e47b9008bc8be3c40d82add2b8d9`.
+- Audited full method bodies in `LobbyHandle.cs` and procedure call sites in `Mission.cs`, `ItemHandle.cs`, `MissionHolder.cs`, and GM point dialog.
+- Important correction: `RefreshCollectionProgress` does write `UserItemCollection.fdPoint` by deriving the Collection score from owned item rank points and upserting the cache. This is not generic UserPoint reward group 2904. The nearby source comment claiming no server writer is stale relative to the code.
+- Found another possible concurrency issue: monthly Collection points are incremented by a delta computed from a prior cached-score read; increment and cache upsert are not in one transaction/locked operation. Two overlapping refreshes can both apply the same delta. Source-level only, not DB reproduced.
+- UserPoint: `usp_requestUserPoint` is read-only; `usp_GM_giveUserPoint` C# callsite is GM dialog. No player-facing UserInfoPoint/2904 writer found in the audited files.
+- Item grant inventory: `usp_giveItemByDescNum` monthly Collection reward; `usp_mission_GiveRewardEx` Mission reward; `usp_quest_Reward` Quest reward; `usp_cardPack_CardOpen` Card Pack. Hidden procedure bodies prevent claims about grant internals or R188607 Helper compatibility.
+- Added Section 9 to the reward reference report and updated Project Context.
+- No Production source, opcode, SQL, or config changes. No build, DB, runtime, or Live Client verification.
+- Continue source inventory of reward-producing call paths and associated client refresh/ACK behavior. Keep Collection score and generic UserPoint 2904 as separate domains.
+
+
+## 2026-12-15 — Reward caller locking and ACK audit
+
+- Inspected Mission reward, Quest reward and Card Pack caller/ACK paths.
+- Mission reward is serialized by `lock(currentAccount.missionLock)` within the server process. Empty MissionList or reward list suppresses ACK; otherwise it updates in-memory challengeState=5, flags TR/EXP refresh, and sends MissionGiveReward_ACK. This is not proof of DB/cross-process idempotency.
+- Quest reward has no visible caller lock; on nonempty rewards it sends QuestReward_ACK and QuestUserInfo_ACK. SQL duplicate behavior unknown.
+- CardPack caller invokes `usp_cardPack_CardOpen`; wrapper consumes reward descriptors from fdType=2 rows, updates in-memory TR from remainGameMoney, and ACKs only on wrapper success. Procedure body unavailable.
+- These legacy patterns do not establish R188607 Helper Step packet layouts or grant semantics.
+- Added Section 10 to report and updated Project Context. No production source changes or runtime/build tests.
+
+
+## 2026-12-15 — Attendance and additional reward-path audit
+
+- Recovered current branch Context/Worklog/Reward report and verified `work/r187237-room-inner-opcode-compat` remains identical to HEAD `f93ea070b10328f6870272629c65514f38cbbded` before edits.
+- Inspected `AgentServer/AgentServer.Packet/AttendanceHandle.cs`, `FarmHandle.cs`, `ShopHandle.cs`, and `FishingHandle.cs`.
+- New Attendance claim path explicitly accepts only reward type 100. It reads `essenrewardgroupdetail`, inserts a unique `usernewattendanceclaim` key (user/date/rewardType), and calls `usp_giveItemByDescNum` for each item in the same transaction. Duplicate-key rejection prevents a second claim for that Attendance key. This is a source-visible atomic/idempotency pattern for Attendance only; it does not prove Helper Step's claim model or class2904 support.
+- Farm Exchange calls `usp_exchangeItemGiveReward`; C# maps rewardType/rewardID/amount and updates in-memory TR for class200 and EXP for class500. The procedure body is absent, so class100/class2904 DB behavior remains unknown.
+- Selective Package calls `usp_openSelectivePackage` and returns reward rows plus total EXP/TR; its procedure body and class100/class2904 persistence remain unknown.
+- Shop buy/gift, Shu/Farm purchase, and Fishing calls are domain-specific flows and are not established as generic Helper reward APIs.
+- Updated report Section 11 and appended Project Context. No production C#, opcode, SQL, or config changes.
+- Verification: GitHub source fetch/static inspection only. No DB execution, Release build, runtime test, or Live Client verification.
+- Next: continue the player-facing class2904 writer and authoritative Helper Step claim/eligibility investigation. Do not activate raw1651/raw836/raw1851 or infer class2904 support from opaque procedures.
+
+
+## 2026-12-15 — Exchange System and Guild point audit
+
+- Recovered AI_PROJECT_CONTEXT.md, AI_WORKLOG.md, and reward analysis from the target branch. Verified branch work/r187237-room-inner-opcode-compat was identical to HEAD 620ecb6e7119946b04d6ae6d78f2c0c390c95c0f before edits.
+- Inspected ExchangeHandle.cs: Exchange System calls usp_exchangeSystem_ExchangeEx(userNum,exchangeID,pCount), consumes resultType/type/id/count, subtracts in-memory TR for resultType0/type200 inputs, and serializes resultType1 reward rows. Procedure body unavailable; no C# class2904 mutation or direct inventory insert is visible.
+- Inspected GuildHandle.cs: contribution point and guild point are Guild-specific read paths; add/reset guild skill are separate Guild economy operations; gift box calls opaque usp_guild_useGiftBox. Do not conflate these with UserInfoPoint rewardGroup2904 or Helper Step.
+- Inspected ItemHandle.cs, ShopHandle.cs, GameRoomHandle.cs, and LoginHandle.cs. ItemHandle inspected SQL ranges are reads/lookups. Shop character insert is a product-specific duplicate-purchase recovery path, not a generic reward grant. No class2904 writer contract was exposed by these fetched files.
+- Code search returned no usable branch-specific matches for the point identifiers; conclusions are scoped to fetched files and inspected ranges, not a repository-wide negative proof.
+- Added Section 12 to reports/R188607/R188607_Legacy_Mission_Reward_And_UserPoint_Procedure_Reference_Analysis.md and updated Project Context.
+- No production source, opcode mapping, SQL, or config changed. Static source inspection only; no DB execution, Release build, runtime, or Live Client verification.
+- Next: inspect remaining packet/domain handlers and helper abstractions for hidden point write callsites. Keep raw1651/raw836/raw1851 unmapped and do not infer class100/2904 effects from opaque procedures.
+
+ 
+## Helper Reward Step — extended opaque reward-path audit
+
+- Recovered current GitHub state before continuing: branch `work/r187237-room-inner-opcode-compat`, HEAD `cbfe84cfff54fc6a3fdd3b5acdc32244d93fb73d`; comparison against the previously recorded HEAD was identical (0 ahead / 0 behind).
+- Read the current `.ai/AI_PROJECT_CONTEXT.md`, `.ai/AI_WORKLOG.md`, and the latest legacy reward/UserPoint analysis report before source review.
+- Extended the scoped source audit to `ThankOfferingHandle.cs`, `EventPickBoardHandle.cs`, `Anniversary.cs`, `Archives.cs`, `DiceBoardHandle.cs`, `DolimpanHandle.cs`, `TalesKnightHandle.cs`, and `AgentServer.Database/MySqlCommandHelper.cs`.
+- Findings: Thank Offering has separate normal/HC point reads; Dolimpan has a dedicated DolimpanPoint domain; Event Pick Board, Anniversary, Archives, Dice Board, and Tales Knights expose reward/progression stored-procedure wrappers but their SQL bodies are unavailable. C# only visibly updates cached TR/EXP in the identified type-200/type-500 branches; no class-2904 UserInfoPoint writer was established in these files.
+- `MySqlCommandHelper` owns its connection and exposes no transaction injection/commit/rollback surface. This limits that helper as a direct vehicle for an external claim-ledger + grant transaction, but does not rule out transactions inside stored procedures or direct-connection callers.
+- Added Section 13 to `reports/R188607/R188607_Legacy_Mission_Reward_And_UserPoint_Procedure_Reference_Analysis.md` and continuity notes here.
+- Verification boundary: static inspection of fetched branch source only. No SQL procedure bodies, DB execution, Release build, runtime test, or Live Client verification. No production C#, opcode, SQL, or config changes. Keep raw 1651/836/1851 unmapped.
+- Next: continue scoped source tracing of remaining reward handlers and DB callsites for any direct UserInfoPoint/group-2904 writer; if none is found, report only the exact inspected scope. Do not implement Helper grant logic until authoritative reward persistence and a user+MissionID+StepIndex atomic claim boundary are proven or explicitly designed.
+
+
+## 2026-12-15 — RoomServer generic reward and UserPoint candidate trace
+
+- Recovered the branch and verified latest HEAD before this pass was `d0965ee8c15dfd303fbaee89c6417bf80644240c`.
+- Inspected `RoomServer/RoomServer.Packet/GameModeHandle.cs`, `GameRoomEvent.cs`, `GameRewardHolder.cs`, `GameRewardResult.cs`, and `GameRoom_RewardResult.cs`.
+- Found parameterized `UpdateUserPoint(UserNum,rewardGroup,deltaPoint)` calling `usp_updateUserPoint`; its observed callsite in GameModeHandle uses group 2400 for MiniGame Star Point. This does not prove group 2904 compatibility or that the procedure writes the same storage as `usp_requestUserPoint`.
+- Found `GetGameReward` and `GetBonusStageGameReward` calling opaque `usp_gameReward_GiveReward` with parallel group/subgroup/rewardType/rewardID/amount lists and consuming returned reward records. This is a generic game-result grant candidate, but SQL semantics, class2904 support, and claim idempotency remain unknown.
+- Competition `UserPointGathering`, Competition event points, and Dungeon Raid points are separate domain balances. Park Capsule V2 inner 10 is explicitly ACK-only and does not grant a reward.
+- Added Section 14 to the Reward/Procedure Reference Analysis and updated Project Context. No production code/opcode/SQL/config changes.
+- Verification boundary: source fetch/static inspection only; no deployed SQL definitions, DB execution, Release build, runtime, or Live Client verification. Raw 1651/836/1851 remain unmapped.
+- Next: obtain authoritative deployed SQL definitions/schema for `usp_updateUserPoint`, `usp_gameReward_GiveReward`, and group-2904 storage before approving any Helper reward path; retain a user+MissionID+StepIndex atomic claim boundary.
+
+
+## 2026-12-15 — Final RoomServer domain separation pass
+
+- Inspected `RoomServer/RoomServer.Packet/LobbyHandle.cs`, `TowerEvent.cs`, `FarmHandle.cs`, and `FishingHandle.cs`.
+- Confirmed RoomServer `usp_requestUserPoint` is a read path; Dungeon Raid point add/read uses dedicated procedures; FarmPoint is a Farm-specific read; Tower Event returns a GiveItem result through an opaque procedure; Farm Exchange repeats the previously audited opaque reward wrapper.
+- No new group-2904 writer emerged. The two strongest candidates remain `usp_updateUserPoint` (only observed group 2400 callsite) and `usp_gameReward_GiveReward` (generic game-result reward dispatcher); neither SQL body is available.
+- Added Section 15 to the reward analysis report and a brief continuity note. No production source/opcode/SQL/config changes; no DB/build/runtime/live-client verification.
+
+
+## 2026-12-15 — Additional AgentServer reward and point callsite sweep
+
+- Recovered and read the current Project Context, Worklog, and latest reward/UserPoint reference report from `work/r187237-room-inner-opcode-compat`; verified starting HEAD `3706d8b6ecbe5238c68830c115208028a1ae2910`.
+- Inspected additional AgentServer packet handlers including CompetitionEventHandle.cs, HotTimeHandle.cs, TutorialChannel.cs, GuildPlantHandle.cs, AssaultModeHandle.cs, ParkHandle.cs, AlchemistHandle.cs, and other adjacent reward/event/shop handlers.
+- No new direct C# writer for `UserInfoPoint` rewardGroup 2904 was established in this additional scope. Guild Plant, Dungeon Raid, UserPointGathering, and Hot Time remain separate or opaque domains.
+- Found a Tutorial Channel fallback behavior: when `usp_TutorialChannel_GiveReward` returns false, the handler peeks configured reward descriptors, inserts a `UserTutorialChannelInfo` marker using `INSERT IGNORE`, and sends the reward ACK without a visible grant call in that fallback. SQL procedure internals are unavailable, so possible partial DB effects are unknown. This is not a safe reusable pattern for Helper Reward Step.
+- Competition Event's point-reward wrapper maps duplicate/already-received and eligibility errors, but the stored-procedure body is unavailable; no claim-key or atomicity conclusion is made.
+- The generic candidates remain `usp_updateUserPoint` (observed caller uses group 2400 only) and `usp_gameReward_GiveReward` (opaque generic reward dispatcher). Neither is approved for class2904 or Helper Step.
+- Appended Section 16 to `reports/R188607/R188607_Legacy_Mission_Reward_And_UserPoint_Procedure_Reference_Analysis.md`, and updated Project Context.
+- Verification: GitHub source fetch/static inspection only. No deployed SQL definitions, DB execution, production C#/opcode/SQL/migration/config edits, Release build, runtime, packet-capture, or Live Client test.
+- Next: obtain authoritative SQL/schema contracts for the candidate procedures and underlying reward routines, or define an approved Server-owned atomic claim/grant schema for `(userNum,missionID,stepIndex)` covering class100 and class2904. Keep raw1651/raw836/raw1851 unmapped until all required contracts are established.
+
+
+## 2026-12-15 — Helper condition event-source trust audit
+
+- Re-read current Context, Worklog, and Reward Step evidence reports at GitHub HEAD `4b74dd35ba896b0b65c7820cf2cd1fb8e22c1bcd`.
+- Revalidated `MissionHolder.UpdateByCondition`: a narrow Type154 MissionKind15 override already exists and reads `usp_IndividualRecordGetGame.fdDistance / 100`, failing closed if the read fails. The source is not cheat-proof because RoomServer currently accepts Client-supplied RaceDistance into the Individual Record update path.
+- Audited Type44: 51 Helper missions have a Client/resource map-specific stage-play condition; however, `MapHolder.ResolveChangeMap` accepts positive requested maps without allowlist validation, and StartLoading may continue after missing MapInfo/allowlist warnings. Future event recording needs fail-closed MapInfo + RoomKind membership + final PlayingMapNum validation and a unique room-session idempotency key.
+- Audited Type65: `GameEndType` comes from the Client packet; AssaultMode boss object HP initialization and damage values are also Client-fed. No trustworthy boss-clear predicate is established.
+- Rechecked Emblem-backed Type152/155 reports: CTREmblemManager metadata joins CClientItemList records through an unresolved predicate; the Server's current Emblem stubs/acquire path do not establish the same progress data source.
+- Appended Section 17 to the Reward/UserPoint reference report and updated Project Context.
+- No production C#, opcode, SQL, migration, or config change. No database execution, Release build, runtime, packet capture, or Live Client verification.
+- Next: complete the server/client source crosswalk for remaining Helper condition families and identify a trustworthy event source or explicitly classify unsupported types. Only then finalize the Helper progress schema and atomic class100/class2904 claim transaction.
+
+
+## 2026-12-15 — Full AgentServer Packet Handler condition-update sweep
+
+- Re-fetched current branch Context/Worklog/reward reports and verified the branch state before this pass.
+- Fetched all 64 tracked C# files under `AgentServer/AgentServer.Packet/` in four batches and searched for `UpdateByCondition`, `UpdateMission`, `ConditionDBCheck`, `mission_ConditionUpdateAchievedPoints`, and direct MissionInfo condition updates. The only update callsite is `Mission.Handle_UpdateMission`; no other Packet handler provides a direct Server-derived Helper condition update bridge.
+- Revalidated `Mission.Handle_UpdateMission`: it checks count bounds, duplicate ConditionNums, and ConditionGroup membership, then passes Client achievedPoint values to the kind-15 update path. Type154 alone is recomputed from `usp_IndividualRecordGetGame.fdDistance / 100`; other Helper types remain Client-fed.
+- Rejoined Helper resources from the research repository. The current legacy `ConditionDBCheck` overlap is limited to Type22, Type26, and Type51 (five rows across Missions23787, 23792, and 23794). Recorded the exact ConditionNums, operators, goal values, and GroupDesc context in Reward report Section18. SQL body remains unavailable.
+- Confirmed legacy `Handle_CompleteMission` invokes UpdateByCondition -> ConditionDBCheck -> `usp_mission_CompleteMission`; this is not the new Reward Step claim path and does not prove step cursor or class100/class2904 atomic grant.
+- Appended Section18 to the reward reference report; updated the Helper ConditionTypes gap report, Project Context, and Worklog.
+- No production C#, opcode, SQL, migration, or config change. No DB execution, Release build, runtime, packet capture, or Live Client verification.
+- Next: continue mapping remaining Helper condition types to their owning Server subsystems and design a fail-closed event bridge/progress store, while keeping the Reward Step cursor and atomic class100/class2904 grant unresolved until contracts are proven.
+
+
+## 2026-12-15 — Correct Helper Type152/153/155 resource semantics
+
+- Re-fetched research repository main at commit `3b0f4718fc57ba9b1a8ab00085fc4f95aa56654f` and rejoined Helper CategoryInfo, ConditionGroupList, ConditionGroup, and ConditionGroupDesc.
+- Corrected prior Section17 classification: Types152/153 are paired in 13 stat-threshold missions 23773–23785, not an Emblem family. Type152 operator0 GoalPoint values (231,2,1,287,17,256,9,120,121,87,185,322,214) are strongly supported as stat attribute selectors; Type153 operator2 rows are the companion accumulative stat evaluation. Exact Client dataflow/formula still requires disassembly.
+- Type155 is Mission23769 "acquire titles". Server StatSystem fdTitle values are custom page labels, not proof of acquired title ownership; AcquireEmblem_ACK is only a serializer. No authoritative title inventory source established.
+- Inspected Server stat foundation: Account.getAttr reads charAbilityAttr; Account.encodeUserCharAttr separately adds active StatSystem bonuses via StatSystemSp.LoadActiveBonuses and CUserItemAttrManager. This means the mission validator must match the Client's StatSystem inclusion and rounding rules. Boss damage missions23781–23784 explicitly exclude StatSystem.
+- Appended Section19 to the Reward Reference Analysis and updated the Client evaluator report, Context, and Worklog. No production C#, opcode, SQL, migration, or config change; no DB/build/runtime/live Client verification.
+- Next: disassemble the Type153 stat retrieval path and Type155 title-count source, then design a claim-time stat evaluator from verified Server attributes. Keep the Reward Step handler blocked until all reward and cursor contracts are complete.
+
+
+## 2026-12-15 — Helper condition domain-source candidate matrix
+
+- Inspected exact AgentServer paths for Farm, Fishing, Alchemy, Collection, Couple, and Mission.
+- Mapped existing candidate state/event sources: Type148 collection score is recomputed from owned collection items/rank points and persisted in UserItemCollection.fdPoint; Types150/151 are available in CoupleInfo refreshed by usp_coupleUpdateCoupleInfo; Type119/146 have a server-side fishing success path; Types128/129/130 have server-side Alchemy success paths, though Type130 has no visible miscellaneous counter update.
+- Recorded limitations: Type39 has no crop-harvest handler in the inspected AgentServer Farm files; Type71 has no durable cumulative login-time writer identified; Type84's DailyMission state is for kind3 and not proven as Helper Type84; Type103 Farm EXP is not proven equivalent to Farm level; Type139/63/79 require room participant/event bridges; Type155 has no authoritative title ownership count; Type152/153 need exact stat/StatSystem formula; Type65 still lacks independent boss-clear evidence.
+- Created `reports/R188607/R188607_Helper_Condition_Domain_Source_Candidate_Matrix.md` and updated Context.
+- No production code, opcode, SQL, migration, config, DB, build, runtime, packet capture, or Live Client changes/tests.
+- Next: disassemble Type153 stat retrieval and Type155 title count; inspect RoomServer farm/game event producers for Types2/16/17/34/39/60/63/71/79/84/103/139; then design the domain event bridge and claim-time evaluator.
+
+
+## 2026-12-15 — Helper Type153 stat evaluator disassembly
+
+- Revalidated current GitHub Branch and read Context/Worklog plus Reward Step and Helper condition reports before the pass.
+- Materialized the existing Library Client binary `trgame_unpacked(1).exe` and verified SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; no substitute executable was used.
+- Disassembled Client `getAchievedPoint` Type153 case at `0x141731FED` and its callees. Type153 looks up the paired Type152 child +0x10 as a stat selector in the Client account attribute tree. Selector whitelist {1,2,9,87,121,185,231,256,287,322} receives +0.003, ×100, then truncation toward zero; other selectors are directly truncated. Selector9 additionally adds a separate DWORD from account context +0x66F8, whose semantics remain unknown.
+- Compared current Server Account source: `getAttr` returns the base charAbilityAttr map, while `encodeUserCharAttr` separately merges StatSystem bonuses. No evidence yet proves Type153's Client internal attribute lookup includes the same bonus set. Resource exceptions for missions23781–23784 remain explicit.
+- Rechecked Type155 Server path: `Mission.Handle_AcquireEmblem` calls opaque `usp_emblem_AcquireEmblem` with userNum/emblemNum/rankResult=true and sends fixed AcquireEmblem_ACK. No user-owned title list/count loader or SQL definition is available in this branch source. Static EmblemInfo metadata is not ownership evidence.
+- Appended the detailed findings to `R188607_Helper_Condition_Client_Evaluator_Dispatch.md` and updated this Context/Worklog entry.
+- Verification: static disassembly, resource crosswalk, and GitHub source inspection only. No production C#, opcode, SQL, migration, or config changed; no DB, build, runtime, packet-capture, or Live Client test.
+- Next: resolve the Client account attribute backing source and selector9 extra value; map StatSystem bonus inclusion per mission; continue Type155 ownership crosswalk. Reward Step remains blocked on authoritative progress and a safe atomic class100 + class2904 claim/grant transaction.
+
+
+## 2026-12-15 — Type152/153 and Type155 Emblem/item gate correction
+
+- Follow-up disassembly of Client Type152 target `0x14172DD3D` confirmed it calls CTREmblemManager validation (`0x141043A30` -> `0x141047460`) using the condition GoalPoint. The validator resolves EmblemInfo metadata +0x10, follows metadata +0x3C into a secondary Client item/state tree, and applies predicate `0x140CB7B10` before Type152 returns the GoalPoint.
+- Type153 consumes the same nested Type152 GoalPoint as its stat selector. Thus Type152/153 stat missions require both the Emblem/item gate and the stat-threshold calculation; validating only the Account attribute is insufficient.
+- Type155 enumerates EmblemInfo nodes, applies the same linked item/state predicate, and returns the qualifying count. This fits the resource “acquire titles” description but the exact item predicate semantics and authoritative Server-side ownership source remain unknown.
+- Corrected the continuity report to preserve this gate and prevent implementing Type152/153 or Type155 as bare stat/metadata checks. Current Server has only the opaque AcquireEmblem procedure caller and no verified user title count/list loader.
+- No production C#, opcode, SQL, migration, or config change. No DB, build, runtime, or Live Client test. Next: identify the linked item/state predicate's exact inventory ownership contract and the matching Server persistence/query; then design combined Helper progress evaluation and atomic dual reward claim.
+
+
+## 2026-12-15 — Corrected Type152/153/155 jump-table targets
+
+- Reconstructed the Client's two-stage condition dispatch table after noticing the previous Type152 address was a shared block/fall-through, not the actual table target. Verified targets: Type152 -> `0x14172DD56`, Type153 -> `0x141731FED`, Type155 -> `0x1417321CA`.
+- Type152 returns only condition record +0x10 GoalPoint. It is not Emblem-gated. Type153 consumes the nested Type152 GoalPoint as the stat selector. This corrects and supersedes the immediately preceding Worklog entry that added an Emblem gate to Types152/153.
+- Type155 is the EmblemInfo enumeration case: calls CTREmblemManager, walks EmblemInfo records, follows record-relative +0x3C into secondary tree `0x14298A300`, invokes recursive generic predicate `0x140CB7B10`, and returns the count of passing records. Predicate semantics and secondary-tree ownership are still unresolved; do not claim it is user inventory ownership yet.
+- Research repository resources `script/mission/tblembleminfo.txt` and `script/mission/essenemblemmissioninfo.txt` were inspected. Resource schema exposes fdItemNum/fdFarmItemNum and mission-to-emblem mapping, but exact +0x3C field mapping and Server-side user ownership query remain to be proven.
+- Updated the continuity report and corrected context to explicitly supersede the false Type152 Emblem-gate claim. No production C#, opcode, SQL, migration, or config changes; no DB, build, runtime, or Live Client tests.
+
+
+## 2026-12-15 — Type155 legacy Server and SQL inventory crosswalk
+
+- Compared legacy repo `arstacth/TRKR_SERVER_20261007` at `5c1bb783bccf27303fe19f9875db3cf779bbd14d`: `EMBLEM_USER_INFO_LIST_REQ` routes to `UnknownHandle.Handle_FF6802`, which ignores Account and emits static `UnknownPacket13` bytes. This is not a real user-owned Emblem list. Legacy AcquireEmblem uses only `usp_emblem_AcquireEmblem(userNum, emblemNum, rankResult=1)` and checks `ret=0`; it does not populate a user list.
+- Legacy SQL dump is an LFS pointer only, so definitions cannot be read from that repository through the current fetch path.
+- Owner-provided DB routine-name inventory lists `usp_emblem_AcquireEmblem`, `usp_emblem_AddUserEmblemPoint`, `usp_emblem_GetEmblemInfo`, `usp_emblem_GetEmblemUserInfo`, and `usp_mission_LoadEmblemMissionInfo`. No CREATE bodies or table schema are present in that inventory. `GetEmblemUserInfo` is a candidate only, not a verified data contract.
+- Updated report with the legacy crosswalk. Next: inspect actual Emblem procedure definitions and their transitive table dependencies, then trace Client initialization/population of secondary tree `0x14298A300`. If definitions are unavailable, complete a schema census before designing new SQL. No production code/SQL/migration/config/DB changes; no build/runtime/Live Client tests.
+
+
+## 2026-12-15 — Type155 field layout refinement
+
+- EmblemInfo copy routine `0x1410453C0` copies object +0x38 as byte and +0x3C as DWORD. Crosswalk with R188607 `tblEmblemInfo.txt` header places `fdType` at +0x38 and `fdHiddenRank` at +0x3C. Type155's secondary-tree key is therefore `fdHiddenRank`, not EmblemNum, fdNum, fdItemNum, or an ownership ID.
+- Type155 counts EmblemInfo entries whose hidden-rank-keyed recursive condition passes. The predicate could be account-sensitive, but current evidence does not prove inventory ownership. Do not implement as a user-owned title COUNT.
+- Corrected report interpretation and preserved the unresolved mismatch with the resource's “acquire titles” mission label. Next: inspect the hidden-rank condition tree and compare Client's Emblem user-info packet/state callback to this evaluator; then inspect real Emblem stored procedure definitions if available. No production code/SQL/migration/config/DB changes; no build/runtime/Live Client tests.
+
+
+## 2026-12-15 — Client Emblem acquisition-user-list discovery
+
+- Identified separate Client packet names for `EMBLEM_USER_INFO_LIST_REQ/ACK` and `EMBLEM_ACQUISITION_USER_LIST_REQ/ACK/FAILED_ACK`.
+- Success callback `onRecvChaosEmblemAcquisitionUserListOK` at `0x1415ECE80` routes parsed data to `0x14183CDC0`, which iterates 0x28-byte records, uses record +0x20 as a lookup key, resolves Emblem/item objects, and updates a manager-owned collection. Strong candidate for user-owned acquisition list; exact record field, wire layout, and SQL source remain unverified.
+- This separate user acquisition list is not yet proven to be the data read by Type155, whose evaluator still enumerates EmblemInfo entries and applies a hidden-rank-keyed recursive predicate. Trace the predicate against this collection and recover the packet wire structure before designing persistence.
+- No production code/SQL/migration/config/DB changes; no build/runtime/Live Client tests.
+
+
+## 2026-12-15 — Type155/acquisition-list separation
+
+- Rechecked call graph: Type155 -> `0x14104B110` filtered EmblemInfo vector; same builder is called by Emblem UI paths `0x140436557` and `0x1404377BF`.
+- Separate acquisition-user-list callback updates current-context collection at +0x4728 through `0x14183CDC0`, parsing a distinct 0x28-byte record vector and resolving record +0x20.
+- No direct Type155-to-acquisition-list reference found in inspected call path. Recursive predicate may consult shared state indirectly, unresolved. Keep the two data paths separate in design and do not equate the counts.
+
+
+## 2026-12-15 — Helper Type153 attribute-source reconciliation
+
+- Revalidated Branch/HEAD and reopened the exact Library Client binary; SHA-256 matched the previously used R188607 executable.
+- Followed Type153 from `0x141731FED` through the paired Type152 selector, Client account attribute-view builder and selector-keyed lookup. Confirmed the exact float transform whitelist and truncation behavior; missing selector returns zero.
+- Inspected the Client attribute-view construction path and current Server equivalents. Server `CharAbilityAttr` is additive by attribute key and clamps with `ShopItemTable.getAttrLimit`. Server `Account.encodeUserCharAttr` loads the active StatSystem page and adds those bonuses to the character attribute records sent by `eServer_GET_USER_CHARACTER_ATTR_ACK`. This closes the previous uncertainty enough to design Type153 bonus inclusion; preserve the resource exclusions for Missions23781–23784.
+- Selector 9's additional Client DWORD at +0x66F8 is zero-initialized by the inspected account constructor; no direct setter was found. Its semantic name remains unknown, and Server `Account.Luck` is not an established substitute.
+- Confirmed current MissionHolder still recomputes Type154 only; Type153 remains Client-fed. No production code was changed.
+- Next: audit ClientProfileId selection, Dispatcher and Handler Registry before adding an R188607-only Type153 evaluator; make active-bonus loading success-aware so SQL errors fail closed; then implement and test the 13 mission/selector cases. Keep Type155 ownership-source trace and Reward Step atomic claim work separate and blocked on their own missing contracts.
+- Verification: static disassembly and GitHub source inspection only. No SQL execution, migration, Build, Runtime, packet capture or Live Client verification.
+
+
+## 2026-12-15 — Type153 trust-boundary and Profile dispatch audit
+
+- Confirmed the existing kind-15 Type153 path is client-fed: both `Mission.Handle_UpdateMission` and `Mission.Handle_CompleteMission` pass received values into `MissionHolder.UpdateByCondition`; only Type154 is recomputed server-side today.
+- Type153 is accumulative, so taking MAX with the legacy DB value can preserve a value that was itself client-reported. The existing stored procedure body `usp_mission_ConditionUpdateAchievedPoints` and underlying table schema are not available in the inspected sources. No production code or SQL migration was made.
+- Confirmed Strategy A profile selection: `Conf.ClientProfileId` is process-wide and copied into each connection's Profile. The shared ClientConnection logical switch still handles most packets; Mission Update/Complete/GiveReward are not yet R188607-specific.
+- R188607 manifest rows: raw 1169 -> logical 1983 (Mission Update), raw 1214 -> logical 356 (Complete Check), raw 370 -> logical 733 (Give Reward). These currently rely on broad RX translation; no narrow approved entries exist for these requests. A dedicated R188607 route must be guarded by `rxMappingApplied` and exact logical opcode, with no fallback.
+- Project uses explicit .NET Framework 4.8 Compile entries. The GitHub Actions build is manual and requires owner authorization; it was not run.
+- Next: continue Type155 ownership/source trace while Type153 production persistence remains gated on the legacy-progress policy (preserve, rebaseline, or separate authoritative ledger). No live DB changes or destructive migrations.
+
+
+## 2026-12-15 — Correct raw1778 Emblem acquisition-list ACK wire layout
+
+- Re-materialized Library `trgame_unpacked(1).exe` and rechecked SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Followed the actual receive-dispatch jump-table entry for raw1778 to case target `0x1406D0670`.
+- Corrected prior fixed-24-byte record interpretation: parser reads signed Int16 status, Int32 count, then each entry as UInt16 string byte length + string bytes + Int32 value (`0x1406BC330` + `0x1406BAD10`).
+- The Client constructs a 0x28-byte in-memory vector element (string object at +0x00, DWORD at +0x20); `0x140768AE0` copies the DWORD at +0x20 into the destination stride. Callback slot `+0x890` receives this vector; `0x14183CDC0` uses the DWORD to format a local lookup key and resolve an Emblem/item object. Wire string semantics/encoding and DWORD semantic name remain unknown.
+- Updated `R188607_Helper_Condition_Client_Evaluator_Dispatch.md` to withdraw the fixed-24-byte claim and record the verified wire/in-memory distinction. Updated Project Context with the correction.
+- Type155 remains a filtered EmblemInfo/hidden-rank condition count, with no proven direct dependency on this separate acquisition-list collection.
+- No production C#, opcode, SQL, migration, config, or database changes. No Build, Runtime, packet capture, or Live Client test.
+- Next: trace the remaining predicate dependencies and the raw1778 request sender/backing DB source; retain the Type155 ownership semantics as unresolved until the Client predicate's account-state dependencies are proven.
+
+
+## 2026-12-15 — Type155 recursive predicate and resource crosswalk
+
+- Rechecked R188607 Client SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Rejoined all 103 Helper mission IDs against ConditionGroupList/ConditionGroup/GroupDesc. Type155 occurs exactly once: Mission23769, Group13360, Condition62333, OperatorType2, raw GoalPoint2100000000, Accumulative=true; group text `칭호 %d개 획득` (“Acquire %d titles”).
+- Disassembled EmblemInfo copy routine `0x1410453C0`: record +0x38 is byte `fdType`, +0x3C is DWORD `fdHiddenRank`, +0x40 is `fdItemNum`. Type155 enumerator reads +0x3C.
+- Disassembled `0x14104B110`: walks EmblemInfo metadata tree, uses +0x3C as key into secondary tree root `0x14298A300`, obtains linked condition object (type3 -> require +0xB0), calls `0x140CB7B10`, and appends metadata record only on true. Type155 returns output vector size.
+- Disassembled `0x140CB7B10`: generic recursive condition evaluator with type4 child traversal at +0xD0..+0xD8; other branches inspect +0x138, +0xB0, +0xB8, +0xC0 and keyed helper maps. Static call-site scan found 239 direct .text references, confirming shared use beyond Type155.
+- Secondary tree is `CClientItemList +0x20` and its class has item-definition loaders; not proven to be per-user ownership state. The Type155 objective label says acquire titles, but the Client formula currently proven is a filtered EmblemInfo metadata-condition count. Keep the ownership interpretation unresolved.
+- Confirmed raw1778 acquisition-user-list collection is a separate path; no direct linkage to Type155 found. SQL definitions for Emblem routines and table schema remain unavailable.
+- Created `reports/R188607/R188607_Type155_Recursive_Condition_Predicate_Trace.md`; updated the main evaluator report, domain source candidate matrix, and Project Context.
+- No production C#, opcode, SQL, migration, configuration, or database changes. No DB execution, Build, Runtime, packet capture, or Live Client test.
+- Next: identify the source rows/loader for the secondary tree keys and map the recursive condition object fields to their real data; then inspect actual Emblem SQL definitions and prove a durable per-user title count before implementation.
+
+
+## 2026-12-15 — Type155 ItemEX key resolution follow-up
+
+- Traced ItemEX loader `0x140CC3430`; RDATA string at `0x141E81000` labels it `ItemEX - %s`. Loader uses the shared `CClientItemList +0x20` keyed tree.
+- Fetched `tblavataritemdescex.txt` header and first rows. Row1: `1,248,239,true,1440,0` = fdNum1, VirtualItemDesc248, SupplyItemDesc239, expiration enabled, 1,440 minutes, fdCount0.
+- Base `tblavataritemdesc.txt` begins at ItemNum2; ItemEX provides key1. This explains how Type155's `fdHiddenRank=1` key can resolve in the shared tree, but does not establish ownership semantics.
+- The +0xB0 condition object's meaning, the virtual/supply item descriptor semantics, and predicate account-state dependencies remain unresolved. No inference that Type155 is a direct owned-title count.
+- Updated dedicated trace, main evaluator report, domain source matrix, and Project Context.
+- No production code, opcode, SQL, migration, configuration, or database changes; no DB execution, Build, Runtime, or Live Client test.
+- Next: trace ItemEX row1 construction and its +0xB0 pointer, then inspect virtual/supply item descriptor records and account-state reads used by the recursive predicate.
+
+
+## 2026-12-15 — Type155 hidden-rank key correction (supersedes ItemEX-key follow-up)
+
+- Revalidated the actual branch HEAD before this correction: `0859234e47b402ef16158f3b2c4dfb9827395194` (`Log Type155 ItemEX key resolution follow-up`).
+- Re-parsed all 1,420 rows in research `script/mission/tblembleminfo.txt` using quote-aware CSV handling. The header contains an empty unnamed column after `fdName`, but data rows omit that empty field. The prior positional parse shifted columns and incorrectly treated boolean `fdType` values as `fdHiddenRank`.
+- Corrected mapping: EmblemInfo record +0x38 = `fdType`, +0x3C = numeric `fdHiddenRank`, +0x40 = `fdItemNum`. No EmblemInfo row has `fdHiddenRank=1`; row1 has `fdHiddenRank=7538`, `fdItemNum=7526`.
+- Cross-checked research `tblavataritemdesc.txt`: ItemDesc row7538 exists (`fdType=1`, `fdItemCategory=5006`, name “เทลน์รันเนอร์เกมเมอร์” / “Tales Runner Gamer”); row7526 has the same display name but category550001. This makes ItemDesc7538 the resource-key candidate for EmblemInfo row1; `_loadItemDesc` runtime insertion/value layout still needs direct tracing.
+- ItemEX loader `0x140CC3430` does use the shared `CClientItemList +0x20` tree, but ItemEX row1 (`fdNum=1`, VirtualItemDesc248, SupplyItemDesc239) does not explain Type155's key7538. Withdraw the previous Worklog/report/context claim that `fdHiddenRank=1` resolves ItemEX row1.
+- Updated `R188607_Type155_Recursive_Condition_Predicate_Trace.md`, `R188607_Helper_Condition_Client_Evaluator_Dispatch.md`, `R188607_Helper_Condition_Domain_Source_Candidate_Matrix.md`, and this Project Context/Worklog correction.
+- Type155 remains blocked from authoritative Server progress: the recursive predicate's account-state dependencies and equivalence to a durable user-owned title count are still unknown. No production C#, opcode, SQL, migration, configuration, or DB changes; no DB execution, Build, Runtime, packet capture, or Live Client test.
+- Next: trace `_loadItemDesc` population for key7538, confirm the linked runtime object type/condition fields, then map the recursive predicate's keyed reads to account-owned state. Keep the raw1778 acquisition-user-list path separate until a direct dependency is proven.
+
+
+## 2026-12-15 — Type155 ItemEX row 7538 resolution (supersedes ItemDesc-row candidate)
+
+- Branch HEAD before this pass: `4d106a1cba37576cdef4a6cebeab26fc99d6f8ba` (`Update Type155 context with ItemEX row 7538`).
+- Continued from the corrected numeric EmblemInfo mapping: row1 `fdHiddenRank=7538`, `fdItemNum=7526`; no EmblemInfo row has `fdHiddenRank=1`.
+- Traced the base ItemDesc loader path `0x140CD0C40` from the `tblAvatarItemDesc.txt` load call. Its inspected insertion uses `CClientItemList +0x60`, separate from the Type155 secondary tree at `+0x20`.
+- Rechecked ItemEX loader `0x140CC3430`: it uses `CClientItemList +0x20`, keyed by ItemEX `fdNum`. The exact resource row7538 is `7538,10877,10727,false,0,1` (`VirtualItemDesc=10877`, `SupplyItemDesc=10727`, no expiry, count1). This is the direct resource-key candidate for EmblemInfo row1's `fdHiddenRank=7538`.
+- Cross-checked base ItemDesc references: row10877 is type4/category90002 (“หมิงหมิงหมีเหลือง”); row10727 is type3/category0 (“เสื้อฮู้ดกันหนาวสีเหลือง 30 วัน”). Supply descriptor type3 is consistent with the enumerator's type3 special branch but does not prove the runtime object type or +0xB0 pointer source.
+- Base ItemDesc row7538 also exists, but its loader populates the separate +0x60 tree; it is not evidence for the Type155 +0x20 lookup. ItemEX row1 (fdNum1, Virtual248/Supply239) is unrelated. This supersedes the previous ItemDesc7538 candidate and the earlier ItemEX row1 claim.
+- Updated the dedicated Type155 trace, main Helper evaluator report, domain source matrix, Project Context, and this Worklog. The exact ItemEX value object at tree-node +0x28, its relationship to virtual/supply descriptors, +0xB0 condition construction, and predicate account-state reads remain open.
+- No production C#, opcode, SQL, migration, configuration, or DB changes. No DB execution, Build, Runtime, packet capture, or Live Client test.
+- Next: trace ItemEX row7538 value-object construction and descriptor resolution, identify the +0xB0 condition-object constructor, then map recursive predicate lookups to account-owned state. Keep raw1778 acquisition-user-list separate until a direct dependency is proven.
+
+
+## 2026-12-15 — Final Type155 key crosswalk: ItemEX row7538 (supersedes ItemDesc7538 candidate)
+
+- The previous correction correctly fixed the EmblemInfo column alignment (`fdHiddenRank=7538`, `fdItemNum=7526`) but incorrectly treated base ItemDesc row7538 as the +0x20 tree candidate. Further disassembly separates the loader maps.
+- Base `tblAvatarItemDesc.txt` loader path `0x140CD0C40` populates `CClientItemList +0x60` in the inspected insertion path. ItemEX loader `0x140CC3430` populates `CClientItemList +0x20` keyed by `fdNum`. Therefore base ItemDesc row7538 is not the evidence for the Type155 secondary-tree key.
+- Research ItemEX resource `script/clientiteminfo/tblavataritemdescex.txt` contains exact row7538: `7538,10877,10727,false,0,1`. It matches EmblemInfo row1 `fdHiddenRank=7538` and maps to VirtualItemDesc10877 / SupplyItemDesc10727, no expiry, count1.
+- Referenced base ItemDesc10877 is `fdType=4`, category90002, “หมิงหมิงหมีเหลือง”; ItemDesc10727 is `fdType=3`, category0, “เสื้อฮู้ดกันหนาวสีเหลือง 30 วัน”. The supply descriptor's type3 is consistent with the Type155 enumerator's type3 branch, but does not prove that the object at tree-node +0x28 takes its type from SupplyItemDesc or that +0xB0 points to the same condition object.
+- ItemEX row1 (fdNum1, Virtual248/Supply239) is unrelated to this key. The matching candidate is ItemEX row7538, not row1 and not base ItemDesc7538.
+- Updated the dedicated Type155 trace, main Helper evaluator report, domain source matrix, and this Worklog. Project Context already reflects ItemEX row7538 and the +0x60/+0x20 loader separation.
+- Open questions: identify the exact object stored at ItemEX tree node +0x28; trace resolution from ItemEX 7538 to Virtual10877/Supply10727; identify who constructs/attaches +0xB0; map the recursive predicate's account-state reads. No production code, SQL, migration, configuration, or DB changes; no Build, Runtime, or Live Client test.
+- Next: follow ItemEX value construction and the type3 supply descriptor condition attachment, then continue into account-state predicate dependencies. Keep raw1778 acquisition-user-list separate until direct dependency is proven.
+
+
+## 2026-12-15 — Type155 recursive predicate reaches ItemEX-keyed account state
+
+- Branch HEAD before this pass: `23831021298bc51014bca5381ce28f6c9cee1404` (`Record Type155 account-state predicate trace`).
+- `0x140CB7B10` iterates nested condition records. Each child supplies `WORD [child+0]` as a condition-type code and `DWORD [child+0x1C]` as a key to `0x141288B00`; the evaluator obtains state contexts through `0x1412887B0` and, in another branch, `0x14128B280` / `0x14128B630`.
+- `0x1412889F0` is an ItemEX resolver/check wrapper: it searches `CClientItemList +0x20` by key, reads tree-node `+0x28`, and if the value object's type at `+0x20` is 3, unwraps its non-null `+0xB0` object before forwarding the condition-type/key pair to `0x141288B00`.
+- `0x141288B00` maps the condition-type code to a 0x30-byte state slot, searches the ItemEX key, and if the slot's `+0x28` map exists, calls `0x141287860` to find a keyed record. The direct-count branch checks `DWORD [record+0x1A] > 0`, gated by descriptor fields `+0x4C` / `+0x2`.
+- If the per-type record path is unavailable, `0x141288B00` checks context flag `+0xE70`; when fallback is enabled it searches two keyed trees at `+0xE78` and `+0xE88` through `0x141288A80` / `0x141288AC0`.
+- Confirmed at source/disassembly level: Type155's recursive predicate consults ItemEX-keyed item/account-state structures, including a positive-count path and two membership paths. Still unknown: condition-type enum meanings, `+0x1A` count semantics, the two fallback-tree meanings, and the exact class/attachment of the type-3 `+0xB0` object. Do not equate this with durable title ownership yet.
+- EmblemInfo row1 `fdHiddenRank=7538` matches ItemEX row7538 (`VirtualItemDesc10877`, `SupplyItemDesc10727`, no expiry, count1). The current evidence does not prove that 7538 is the final key passed into `0x141288B00`; nested condition records may supply additional keys/types.
+- The resource files named in Client strings (`EssenCollectiveRequiredCondition.txt`, `ScriptCollectiveAttrConditionDesc.txt`, `EssenMissionConditionGroupDesc.txt`) were not found in the available research repository or Library, so the condition-type/key crosswalk is blocked on obtaining those resources.
+- Updated Type155 dedicated trace, main Helper evaluator report, domain source matrix, Project Context, and this Worklog. No production C#, opcode, SQL, migration, configuration, or DB changes; no DB execution, Build, Runtime, packet capture, or Live Client test.
+- Next: obtain the missing condition resource data or identify an equivalent source; map condition-type/key fields; then trace where the type-3 `+0xB0` object is attached to ItemEX values and decide whether the condition means ownership, count, eligibility, or another state.
+
+
+## 2026-12-16 — Lobby Event Client UI and receive-parser follow-up
+
+- Verified current branch `work/r187237-room-inner-opcode-compat` at HEAD `be6ab6f7cf3fc434607ca1193053355947cdaa4b` before this pass. Repository identity remains R188607; branch name is historical R187237.
+- Re-materialized `trgame_unpacked(1).exe`; SHA-256 matched `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Classified VA `0x1401f5ff0` as the local `EventChannelRenewalUI.data` parser, not a network handler. It reads UI keys including `Tab`, `GuiTab2`, and `SelectSubClass`; callers include `0x1401f334c` and `0x1401f3435`.
+- Verified that selected Category Class values such as 20001, 20011, and 20016 are consumed as local UI/category object-tree keys. Do not treat Class values as packet opcodes. 20000/20002 remain unverified as wire IDs.
+- Reconfirmed UI initialization at `0x1401f28e0`: conditional raw542 GET_AVATAR_ITEM_ONE request (one Int32 RequestItem), followed by empty raw1199 NEW_SEASON_PASS_USER_INFO request. Both Server request routes already exist; no duplicate handlers added.
+- A source-pairing audit found the Nov 2026 `trgame_unpacked_opcode(1).csv` was mistakenly used in an intermediate analysis. The matching R188607 pair is `trgame_unpacked(1).exe` and `trgame_unpacked_opcode(2).csv`, both uploaded 2026-12-12. In the correct CSV, opcode 260 is PIERO_LEADER_ADVERTISE_ACK, 742 is RESETTABLE_COMPETITION_EVENT_PARTY_JOIN_REQ, and 1485 is ROOM_OPTION_MODIFY_ITEMMODE_REQ. Withdraw the tentative association of parser VA `0x1408648a0` with Season Pass. Also withdraw helper-request association of VA `0x1406f0990`; its 824/1485 fields are room commands. Correct R188607 Season Pass ACK is raw1330 (`b4 b4`), and Collection Helper ACK is raw312 (`b4`); their receive parsers remain unidentified.
+- Reopened the existing Event Foundation report and confirmed the remaining implementation gates: Daily Event Status ACK raw756 is provisional; Collection Helper request raw615 is not dispatched and ACK raw312 is unresolved; standard Collection Mission is not proven equivalent; EventChannel schedule/point/period/Team Lucky Bag/reward/upgrade activation paths remain untraced.
+- Updated `reports/R188607/R188607_Lobby_Event_Foundation_Audit.md`, Project Context, and this Worklog with the classification/candidate-parser boundary. No production source, opcode, SQL, migration, config, or DB changes. No DB execution, Release build, runtime, packet capture, or Live Client test.
+- Next: finish the 260 parser-to-callback mapping; trace category Class 20011/20016/20009 UI handlers to actual request senders and response parsers; then close the provisional Daily Event Status and Collection Helper contracts before coding.
+
+## 2026-12-16 — R188607 opcode-source pairing correction
+
+- Detected and corrected an analysis error: the Nov 8 file `trgame_unpacked_opcode(1).csv` is not paired with the R188607 binary. The correct pair is `trgame_unpacked(1).exe` (Dec 12 16:05:59 UTC) and `trgame_unpacked_opcode(2).csv` (Dec 12 16:05:56 UTC).
+- Correct CSV values: 260=PIERO_LEADER_ADVERTISE_ACK; 742=RESETTABLE_COMPETITION_EVENT_PARTY_JOIN_REQ; 1485=ROOM_OPTION_MODIFY_ITEMMODE_REQ. Withdraw the tentative Season Pass parser association for VA 0x1408648a0 and the Collection Helper request association for VA 0x1406f0990 (room commands only).
+- Confirmed manifest pairs: Season Pass UserInfo raw1199/1330 (ACK fixed header b4 b4); Collection Helper raw615/312 (ACK fixed annotation b4), failed ACK2051; Daily Event Status 1123/756 (failed1625); Schedule Reward 799/1007 and 1579/927; User Point 1811/1277; Day Period Point 1070/450; Event Period Point 726/2036; Team Lucky Bag 1227/1237; Team Lucky Bag Material 1797/748; New Season Pass Reward 1000/1743. Names/wire annotations do not establish full payload layouts or activation points.
+- Season Pass raw1330 receive parser to callback VA 0x14163e470 and Collection Helper raw312 receive parser remain unidentified. No production changes/build/live test.
+- Next: use only the Dec 12 R188607 binary/CSV pair; trace raw1330, raw312, and raw615 send/receive paths without borrowing opcodes from the older CSV.
+## 2026-12-16 — Client packet builders: Season Pass UserInfo and reward claim
+
+- Correct R188607 binary/CSV pair used: `trgame_unpacked(1).exe` + `trgame_unpacked_opcode(2).csv`.
+- VA `0x14075a410` builds raw1199 NEW_SEASON_PASS_USER_INFO_REQ. It initializes packet buffer, writes opcode `0x4AF` as UInt16 via `0x1402dd4e0`, then calls send path `0x1406e8f90`. Its payload buffer is zeroed and no app fields are appended: zero-byte application payload. Caller `0x1401f3813` is in the EventChannelRenewal initialization region.
+- VA `0x14075a4a0` builds raw1000 NEW_SEASON_PASS_REWARD_REQ. It writes seven app bytes: Int32 caller EDX, UInt8 constant 3, UInt8 caller R9B, UInt8 constant 0. Semantic meanings are unknown. Callers include `0x1401e810c` ([RBX+0xA8C], [RBX+0xA44]), `0x14021cd3f` ([R15+0x2BC], [R15+0x2C4]), and `0x140cf4d60` ([R14+0x18], constant byte 1).
+- Manifest maps raw1000 to ACK1743 (`Wire=b4`); ACK parser/value semantics remain unresolved. Raw1330 parser to callback `0x14163e470` remains unresolved.
+- Inspected supplied 20-second loopback pcapng: 527 packets, but inspected application-bearing TCP segments contain only one byte `0x01`; no decodable TalesRunner Event packet data. Do not use as Event protocol evidence.
+- No production source, opcode, SQL, migration, config, DB, build, or Live Client changes/tests.
+- Next: trace UI callers for raw1000 to identify field semantics; locate raw1330 and raw1743 receive parsers; continue raw615/raw312 independently.
+
+## 2026-12-16 — Season Pass GetBtn caller trace and callback-binding correction
+
+- Disassembled the two known Event/Lobby call sites for raw1000. At 0x1401e7e85, the handler compares the GUI control name to exact string GetBtn; that branch reads Int32 [RBX+0xA8C] and UInt8 [RBX+0xA44], then calls raw1000 builder 0x14075a4a0 at 0x1401e810c. The same handler recognizes local control names GuideBtn, LevelUpBtn, PrevBtn1, NextBtn1, and UpgradeBtn.
+- A second handler at 0x14021ca44 also compares the GUI control name to GetBtn; it reads Int32 [R15+0x2BC] and UInt8 [R15+0x2C4], then calls the same builder at 0x14021cd3f.
+- This confirms raw1000 originates from GUI GetBtn event paths in two UI handlers. It does not yet define the semantic meaning of the two serialized fields or prove the two model layouts are equivalent.
+- Corrected the earlier classification of VA 0x14163e470: it is a UI callback-binding/registration routine referencing CTRNetEventHandler::OnRecvNewSeasonPassUserInfoAck, not the raw1330 network parser. It processes 48-byte UI records. Adjacent routine 0x14163e680 references CTRNetEventHandler::OnRecvNewSeasonPassUserRewardAck and processes 0x20-byte UI records. These are binding identifiers/UI updates, not proof of raw ACK parsing.
+- Consequently raw1330 receive parser/dispatcher-to-callback mapping and raw1743 receive parser/value semantics remain unresolved. The earlier wording that treated 0x14163e470 as the receive callback is superseded by this correction.
+- No production C#, opcode, SQL, migration, config, or DB changes; no build, runtime, or Live Client test.
+- Next: locate the concrete CTRNetEventHandler method bodies and raw receive dispatch path; trace GetBtn model offsets into Season Pass resource/model data; keep raw615/raw312 separate.
+
+
+## 2026-12-16 — Second GetBtn model lookup-key cross-reference
+
+- Followed the second raw1000 caller into VA 0x14021dc40. It scans a vector-like collection in 0x30-byte records and compares each record's first Int32 with [R15+0x2BC]. The matching record is used by later UI logic; the same path passes [R15+0x2C4] through a helper and then as the variable UInt8 argument to raw1000.
+- This supports describing the raw1000 Int32 as a selected/model lookup key in this path, but not assigning a specific meaning such as reward ID or category. The UInt8 at +0x2C4 remains unknown. The first caller's +0xA8C/+0xA44 fields are not yet mapped to this model.
+- No code or protocol change; ACK receive parser work remains outstanding.
+
+
+## 2026-12-16 — Season Pass GetBtn model-key cross-reference
+
+- Revalidated the R188607 Client binary SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Disassembled the first raw1000 caller at VA `0x1401e7d60`. Its exact `GetBtn` branch at `0x1401e80d3–0x1401e80f0` loads Int32 `[RBX+0xA8C]` and UInt8 `[RBX+0xA44]`, then calls raw1000 builder `0x14075a4a0` at `0x1401e810c`. Other local control names in this handler include GuideBtn, LevelUpBtn, PrevBtn1, NextBtn1, and UpgradeBtn.
+- Rechecked the second caller in the `0x14021c9e0` region. Its six-character `GetBtn` branch at `0x14021cc14–0x14021cc5f` reads Int32 `[R15+0x2BC]` and UInt8 `[R15+0x2C4]`, then calls the same builder at `0x14021cd3f`.
+- Followed the second path into VA `0x14021dc40`: it scans a vector-like range stored at object offsets `-0x28` to `-0x20` in `0x30`-byte records and compares each record's leading Int32 with `[R15+0x2BC]`. This confirms that the raw1000 Int32 is a lookup key into 48-byte records in this UI path, but does not identify the key domain. The UInt8 at `+0x2C4` remains semantically unknown and is passed through a helper before serialization.
+- No mapping yet connects the first caller's `[RBX+0xA8C]/[RBX+0xA44]` pair to the second model layout. No semantic names were invented.
+- Still open: identify the 48-byte record's backing resource/model; raw1330 and raw1743 network receive parsers; Collection Helper raw615/raw312 independently.
+- No production code, opcode, SQL, migration, config, or DB changes; no Release build, runtime, or Live Client test.
+
+
+## 2026-12-16 — Correction: raw1000 GetBtn UInt8 is direct, not helper-transformed
+
+- Rechecked the second caller's full control-flow branches after Section 21. In the exact six-character `GetBtn` branch, `UInt8 [R15+0x2C4]` is loaded directly into `R9B` at `0x14021cd2d`; `Int32 [R15+0x2BC]` is loaded directly into `EDX` at `0x14021cd35`; the raw1000 builder is called at `0x14021cd3f`.
+- Withdraw the Section 21 wording that said the UInt8 passed through a helper before serialization. No helper is executed in this GetBtn branch.
+- Helper calls to `0x140216a20` belong to separate ten-character/nine-character control-name branches earlier in the same handler (`0x14021ca44` / `0x14021cb26`), not the GetBtn reward-claim branch.
+- The Int32 still matches the leading DWORD of 48-byte records in the separate model routine `0x14021dc40`. Semantic names/ranges for both variable fields remain unknown. No production changes/build/live test.
+
+
+## 2026-12-16 — Third raw1000 GetBtn call path (context unresolved)
+
+- Disassembled the additional raw1000 call site at VA 0x140cf4d60 in the correct SHA-verified R188607 Client binary. The containing UI event handler compares the local control name against the exact six-byte string `GetBtn` (the comparison target is at VA 0x141cd0b44).
+- On that branch, the handler loads Int32 `[R14+0x18]` into EDX, sets the variable UInt8 argument R9B to constant 1, and calls the already-identified raw1000 builder VA 0x14075a4a0.
+- This establishes a third distinct UI GetBtn caller for raw1000 in addition to the two Event/Lobby UI paths. Its parent UI/resource context is not yet classified; do not assume it is a third Season Pass page or map it to the same model schema.
+- Combined confirmed raw1000 call-site inputs now include: ([RBX+0xA8C], [RBX+0xA44]); ([R15+0x2BC], [R15+0x2C4]); and ([R14+0x18], constant 1). The common builder still serializes Int32, constant UInt8=3, variable UInt8, constant UInt8=0. Semantic names/ranges remain unknown.
+- This pass did not identify the raw1330 or raw1743 receive parser, nor the raw615/raw312 Collection Helper paths. No production code, opcode mapping, SQL, migration, configuration, or DB changes; no Release build, runtime, or Live Client test.
+- Next: classify the third GetBtn caller's owning UI/resource; trace receive dispatch/parser for raw1330 and raw1743; continue raw615/raw312 independently.
+
+
+## 2026-12-16 — Third raw1000 GetBtn caller RTTI classification
+
+- Classified the previously-unresolved third caller at VA `0x140cf4c50` by its x64 MSVC RTTI/vftable data. The vftable's Complete Object Locator at VA `0x14264a588` points to type descriptor `.?AVCNSPRewardDlg@COMBINATION_SHOP@@` (type descriptor VA `0x142955db8`). The same nearby vftable region includes `CTRSystemDlg@COMBINATION_SHOP` RTTI entries.
+- Therefore the raw1000 GetBtn branch at `0x140cf4d24–0x140cf4d60` belongs to the `COMBINATION_SHOP::CNSPRewardDlg` UI class, rather than being an unclassified generic EventChannel page. This is a class-level RTTI classification; it does not prove the business meaning of the serialized Int32 or UInt8.
+- Reconfirmed branch behavior: exact control-name match `GetBtn`; Int32 `[R14+0x18]`; UInt8 constant `1`; call shared raw1000 builder `0x14075a4a0`. Builder layout remains Int32, UInt8(3), variable UInt8, UInt8(0).
+- Related binary resources/strings include `script/shop/CombinationShop/EssenCombinationShopConsumeList.txt`, `EssenCombinationShopItemInfo.txt`, `EssenCombinationShopDefaultItem.txt`, `EssenCombinationShopNameInfo.txt`, `EssenCombinationShopEvent.txt`, and `EssenCombinationShopSchedule.txt`. Their presence does not yet map the third caller's `[R14+0x18]` to a specific table field.
+- No raw ACK1330/1743 receive parser or raw615/312 Collection Helper path was established in this pass. No production source, opcode map, SQL, migration, configuration, or DB changes; no build, runtime, or Live Client test.
+- Next: trace `CNSPRewardDlg` constructor/resource binding and its model field at `+0x18`; then continue receive-dispatch/parser work for raw1330/raw1743 and raw615/raw312.
+
+
+## 2026-12-16 — Confirmed third GetBtn owner: Combination Shop NSP Reward dialog
+
+- Revalidated the third raw1000 caller using the exact R188607 binary. The local handler at VA `0x140cf4c50` compares the control name with `GetBtn` and calls the shared raw1000 builder at `0x14075a4a0` with Int32 `[R14+0x18]` and UInt8 constant `1`.
+- RTTI type descriptor at VA `0x142955db8` contains the exact MSVC decorated class name `.?AVCNSPRewardDlg@COMBINATION_SHOP@@`. This confirms the handler's UI owner is `COMBINATION_SHOP::CNSPRewardDlg` (class-level identification), not an unclassified page. The class name is consistent with the New Season Pass reward dialog, but field semantics still require resource/model tracing.
+- The same binary contains Combination Shop resource paths `script/shop/CombinationShop/EssenCombinationShopConsumeList.txt`, `EssenCombinationShopItemInfo.txt`, `EssenCombinationShopDefaultItem.txt`, `EssenCombinationShopNameInfo.txt`, `EssenCombinationShopEvent.txt`, and `EssenCombinationShopSchedule.txt`. No evidence yet ties `[R14+0x18]` to a specific column in these resources.
+- Distinguish this UI class from the separate wire event family `eServer_COMBINATION_SHOP_*` (manifest entries include request/ACK pairs such as raw1544/1817 schedule info, raw777/1586 item detail, raw915/162 get-use-info, raw340/891 limit-count info, and raw567/818 exchange). The raw1000 request remains named `eServer_NEW_SEASON_PASS_REWARD_REQ` in the manifest; the shared UI class name alone does not justify remapping it to a Combination Shop opcode.
+- Still unknown: constructor/resource binding for this dialog; semantic identity/range of `[R14+0x18]`; raw1330/1743 receive parsers; raw615/312 Collection Helper path. No production source, opcode map, SQL, migration, config, or DB changes; no build/runtime/Live Client test.
+- Next: trace the `CNSPRewardDlg` object creation/resource setup and data model; then resume receive dispatch and parser identification for raw1330/raw1743 and raw615/raw312.
+
+
+## R188607 — CNSPRewardDlg model field traced through Combination Shop parent construction
+
+- Rechecked the exact R188607 Client binary and the RTTI/vtable chain for COMBINATION_SHOP::CNSPRewardDlg.
+- The parent constructor at VA 0x140cf6fb0 initializes a COMBINATION_SHOP::CTRMainDlg object (its primary vftable at 0x141e82558 resolves through RTTI to .?AVCTRMainDlg@COMBINATION_SHOP@@). It constructs an embedded child at parent offset +0x808.
+- At VA 0x140cf710e, that child receives vftable 0x141e82408, whose RTTI type is .?AVCNSPRewardDlg@COMBINATION_SHOP@@. The constructor writes DWORD 7 to child offset +0x18 at VA 0x140cf711c.
+- The same child vftable's slot at offset +0x28 points to handler VA 0x140cf4c50. Its GetBtn branch reads [this+0x18], sets the third request argument to byte 1, and calls raw-1000 builder 0x14075a4a0. Therefore, for this verified CTRMainDlg construction path, the third GetBtn caller sends Int32 7 and UInt8 1 into the shared raw1000 body (i32, 3, u8, 0).
+- This closes the identity of the Int32 value for this construction path; it does not establish the business meaning of value 7, nor prove all possible instances/creation paths use the same value. Do not rename it as reward ID/type without further resource evidence.
+- This remains a Combination Shop UI caller using the manifest's NEW_SEASON_PASS_REWARD_REQ raw opcode 1000. It does not justify remapping the packet to the separate eServer_COMBINATION_SHOP_* opcode family.
+- Raw ACK1330/1743 receive parsers and the Collection Helper raw615/raw312 paths remain unresolved. No production source, opcode map, SQL, migration, runtime config, or DB changed; no Release build, runtime, or Live Client test was performed.
+
+
+## 2026-12-16 — Collection Helper downstream callback identified (not the wire parser)
+
+- In the SHA-verified R188607 Client binary, VA 0x1400F3600 is the concrete CTRCollectionHelperMissionManager::onRecvUserCollectionHelperMissionListOK implementation, identified by its referenced method-name string at VA 0x141CD1B40.
+- Adapter/thunk VA 0x1415ECB20 calls manager accessor VA 0x1400F2E00, then forwards its RDX data pointer to VA 0x1400F3600. This establishes a downstream success-update path into the Collection Helper manager.
+- The manager callback copies/updates manager-owned data through VA 0x1400E8BC0 and then raises a UI/event update using a separately constructed callback payload. It is post-parse application handling, not evidence of the raw 312 ACK byte parser or the raw 615 request builder.
+- Failure-side logging string CTRNetEventHandler::onRecvUserCollectionHelperMissionListFailed is referenced by a separate adapter path at VA 0x1415ECB40; this is not enough to identify the failed-ACK wire parser or prove the raw opcode route.
+- Keep Collection Helper raw 615 request and raw 312 ACK parser unresolved. Do not equate the ordinary Collection Mission route with Helper. Next step is to trace the callback adapter registration/table back to the network receive dispatcher and independently locate raw 615 send construction.
+- No production Server source, opcode map, SQL, migration, config, or DB changed; no build/runtime/Live Client test.
+
+
+## 2026-12-16 — Season Pass receive-side application callbacks classified (not wire parsers)
+
+- Exact R188607 binary xrefs identify `CTRNetEventHandler::OnRecvNewSeasonPassUserInfoAck` string VA 0x141f4e228 referenced by function VA 0x14163e470; `CTRNetEventHandler::OnRecvNewSeasonPassRewardAck` string VA 0x141f4e1f0 referenced by function VA 0x14163e680; and `CTRNetEventHandler::OnRecvNewSeasonPassFailed` string VA 0x141f4e2a8 referenced by function VA 0x14163e900.
+- UserInfoAck application callback at 0x14163e470 receives an RDX pointer to a vector-like range and computes element count using a 24-byte stride (end-start divided by 0x18). It then calls UI/model update routines. This is evidence about the post-parse in-memory callback record stride, NOT proof that raw ACK 1330 carries 24-byte wire records.
+- RewardAck application callback at 0x14163e680 receives an R8 vector-like range whose processing loop advances entries by 0x30 (48 bytes); it compares entry fields against a separate input record and updates/removes UI/model entries. This is post-parse application structure evidence, NOT proof that raw ACK 1743 has 48-byte wire records.
+- Failed callback wrapper at 0x14163e900 forwards an integer argument to the common logging routine with the OnRecvNewSeasonPassFailed label. This identifies a failure-side application notification, not the failed-ACK wire parser.
+- Therefore the three named OnRecv methods are downstream handlers/notification logic. The actual raw1330/raw1743 byte readers and dispatch registration remain unresolved. Do not implement wire structs from the 24/48-byte in-memory strides.
+- Raw615 sender and raw312 parser for Collection Helper remain unresolved. No production Server code, opcode map, SQL, migration, runtime config, or DB changed; no build/runtime/Live Client test.
+
+
+## 2026-12-16 — Season Pass callback pointer-group boundary
+
+- In the exact R188607 executable, file offset 0x1F54600 contains a contiguous 8-byte pointer sequence to functions in the 0x14163Dxxx–0x14163Fxxx range. The Season Pass callback functions are adjacent entries: file offset 0x1F546B0 -> VA 0x14163E470 (`OnRecvNewSeasonPassUserInfoAck`), 0x1F546B8 -> VA 0x14163E680 (`OnRecvNewSeasonPassRewardAck`), and 0x1F546C0 -> VA 0x14163E900 (`OnRecvNewSeasonPassFailed`).
+- This confirms the three functions occupy adjacent slots in a shared function-pointer group alongside other related callback functions. However, the table's owner/type, header/RTTI relationship, initialization, and runtime invocation path are not yet established. Do NOT label it a VTable or Network Dispatcher yet.
+- This structural grouping helps scope the next trace: identify the table owner/registration and follow the callback invocation path upstream. It does not identify raw ACK1330/1743 byte parsers, and the 24-/48-byte sizes remain callback-side in-memory strides only.
+- Collection Helper raw615 sender and raw312 parser remain unresolved. No production Server code, opcode map, SQL, migration, config, or DB changed; no build/runtime/Live Client test.
+
+
+## 2026-12-16 — CTRNetEventHandler callback-group method-name cross-check
+
+- Further disassembly of the same contiguous pointer group around file offset 0x1F54500–0x1F546C0 shows multiple functions whose code references explicit method-name strings beginning `CTRNetEventHandler::OnRecv...`, including `OnRecvGetAuctionInfo` (function 0x14163D520), `OnRecvRegist` (0x14163D580), `OnRecvUnRegist` (0x14163D660), `OnRecvGameJoinNotify` (0x14163D780), `OnRecvGameReadyNotify` (0x14163D7E0), `OnRecvGameBidReadyNotify` (0x14163D960), `OnRecvGameBidStartNotify` (0x14163DAB0), `OnRecvGameEndNotify` (0x14163DC00), `OnRecvGetAttendanceResult` (0x14163DD80), and `OnRecvGetRewarded` (0x14163DF50).
+- The same pointer sequence includes Season Pass `OnRecvNewSeasonPassUserInfoAck` (0x14163E470), `OnRecvNewSeasonPassRewardAck` (0x14163E680), and `OnRecvNewSeasonPassFailed` (0x14163E900). This strongly confirms the sequence is a shared group of CTRNetEventHandler receive-callback functions, not a Season-Pass-only list.
+- The exact role of the pointer group remains unclassified: no constructor/vfptr assignment, table owner, RTTI-to-table link, or actual dispatcher callsite has yet been established. Do not call it a VTable or network dispatch table yet. The callbacks themselves remain post-parse application handling; raw ACK1330/1743 parsers are still unresolved.
+- Collection Helper manager success adapter 0x1415ECB20 remains a separate known downstream callback route; raw615 sender and raw312 parser remain unresolved. No production Server code, opcode map, SQL, migration, config, DB, build, runtime, or Live Client test.
+
+
+## 2026-12-16 — CTRNetEventHandler RTTI and genuine vftable separated from callback pointer group
+
+- Revisited the exact R188607 PE section mapping before classifying the callback-pointer sequence. For the .rdata range, file offset maps to VA using 0x141c66000 + (file_offset - 0x1c65400).
+- Found a valid MSVC x64 Complete Object Locator at file offset 0x1F51300 / VA 0x141F51F00. Its signature is 1, object offset and constructor-displacement offset are 0, TypeDescriptor RVA is 0x296F300, ClassHierarchyDescriptor RVA is 0x2689378, and self RVA is 0x2689728. The TypeDescriptor resolves to the decorated class name `.?AVCTRNetEventHandler@@`.
+- The ClassHierarchyDescriptor has two base-class entries. Their BaseClassDescriptors resolve to `CTRNetEventHandler` and `IntNetListener`, establishing that CTRNetEventHandler derives from IntNetListener in this binary.
+- The COL pointer is stored immediately before a genuine vftable beginning at file offset 0x1F51308 / VA 0x141F51F08. Its first slots point to functions such as 0x1415F2800, 0x1415F2840, and subsequent 0x1415F2xxx/0x1415F3xxx wrappers. This is the RTTI-backed CTRNetEventHandler vftable; the wrappers are distinct from the 0x14163Dxxx–0x14163Exxx callback implementations.
+- This is a material correction to the earlier open classification: the separate pointer sequence at file offset 0x1F54500 / VA 0x141F55100 (including OnRecv... methods) is NOT the RTTI-backed primary vftable identified above. It remains a separate callback/function-pointer group whose owner and runtime use are not yet proven. Do not conflate the two structures or label that second group a dispatcher without tracing its consumers.
+- The new RTTI/vftable result gives a concrete upstream trace target: follow the 0x1415F2xxx/0x1415F3xxx virtual wrappers and determine how they reach the 0x14163Dxxx–0x14163Exxx OnRecv callbacks and the packet parsers. Raw Season Pass ACK1330/1743 parsers and Collection Helper raw615/raw312 remain unresolved. No production Server source, opcode map, SQL, migration, config, or DB changed; no build/runtime/Live Client test.
+
+
+## 2026-12-16 — CTRNetEventHandler vftable slot-to-guild callback trace
+
+- Disassembled the RTTI-backed primary vftable's first non-destructor slots at VA 0x141F51F10 onward. Slot target VA 0x1415F2800 loads the diagnostic string at VA 0x141F42D20, whose exact text is `CTRNetEventHandler::onRecvGuildMakeGuildFailed eGuildMakeFailedReason:%d`.
+- The wrapper then calls common accessor/helper VA 0x1412CCDA0, checks the state flag at returned object offset +0x2A0, and conditionally forwards the integer argument to downstream routines VA 0x1412CD5C0 or VA 0x14180B2C0. The latter is a post-parse application-side handler/logging path, not a byte-stream parser.
+- This is direct evidence that the RTTI-backed CTRNetEventHandler vftable contains event callback wrappers (at least Guild failure notification) which receive already-typed arguments and forward them into subsystem logic. It reinforces the boundary: the vftable itself is not the raw opcode parser. Its other slots need systematic method-string cross-reference before assigning meanings.
+- The separate pointer sequence at file offset 0x1F544C0–0x1F546C0 still contains functions from the 0x14163Bxxx–0x14163Exxx region, including Season Pass and Auction/Game/Attendance callback routines. No direct call/jump xrefs from .text to those callback addresses were found in this scan, consistent with indirect invocation but not identifying the owning table or caller. Do not classify that sequence as a dispatcher or vftable yet.
+- Current trace conclusion: RTTI-backed vftable -> typed Guild callback wrapper -> subsystem-side routine is demonstrated for one slot; raw receive parser -> vftable invocation and the corresponding Season Pass 1330/1743 path remain unresolved. Collection Helper 615/312 remains unresolved.
+- No Server source, opcode map, SQL, migration, runtime configuration, or database changed. No Release build, runtime, or Live Client test.
+
+### Next trace targets
+
+1. Cross-reference more RTTI-backed vftable slots against their method-name strings and downstream targets to map the typed callback surface.
+2. Determine how the separate 0x14163Bxxx–0x14163Exxx callback group is registered/invoked, then trace raw ACK 1330 and 1743 into it.
+3. Continue the raw615 sender/raw312 parser investigation independently.
+
+
+## 2026-12-16 — Correction to vftable slot/string association
+
+A precise instruction-boundary recheck corrects the immediately preceding vftable note:
+
+- Vftable slot VA 0x141F51F10 points to wrapper VA 0x1415F2800; that wrapper does not load the GuildMakeGuildFailed diagnostic string. It forwards its integer argument through the common accessor path to VA 0x1412CD5C0 or VA 0x14180B2C0 depending on the +0x2A0 state flag.
+- The diagnostic string at VA 0x141F42D20 (CTRNetEventHandler::onRecvGuildMakeGuildFailed eGuildMakeFailedReason:%d) is loaded by the next wrapper VA 0x1415F2860, which is reached through vftable slot VA 0x141F51F20 (slot index 2 after the initial destructor entry). This wrapper calls the common string/log registration helper VA 0x1419D0120, then routes through accessor VA 0x140089930 and tail-jumps to VA 0x14180B7E0.
+- Therefore the verified association is slot 0x141F51F20 -> wrapper 0x1415F2860 -> GuildMakeGuildFailed callback/log path 0x14180B7E0. The previous association of this string with slot target 0x1415F2800 and the downstream target 0x14180B2C0 is withdrawn.
+- The broader conclusion remains: these vftable slots are typed post-parse callback wrappers, not raw packet parsers. Exact raw opcode/parser registration remains open.
+
+No production code, protocol mapping, SQL, migration, config, DB, build, runtime, or Live Client test changed/performed.
+
+
+## 2026-12-16 — Callback-group structural recheck and Season Pass post-parse behavior
+
+- Re-read the exact R188607 PE bytes and disassembled the callback implementations. The secondary contiguous function-pointer sequence begins at file offset 0x1F54500 / VA 0x141F55100 and contains at least 64 qword entries through file offset 0x1F54700, including several non-callback/destructor-like entries and the named OnRecv methods. This is a data sequence, not proven to be a C++ vftable or raw opcode dispatch table.
+- A raw-byte search found only the three expected data references to Season Pass callback targets 0x14163E470, 0x14163E680, and 0x14163E900 at offsets 0x1F546B0, 0x1F546B8, and 0x1F546C0 respectively. No absolute qword reference to the sequence start (0x141F55100) or the interior address 0x141F55200 was found. A full llvm-objdump disassembly grep likewise did not expose a direct code reference to those addresses. This does not exclude indirect access, relocation-based construction, or references computed through another base; owner/consumer remains unresolved.
+- Re-disassembly of 0x14163E470 confirms it accepts a vector-like range in RDX and derives element count by dividing byte length by 24 (0x18), then updates UI/model-side state and invokes downstream virtual methods. It is the named OnRecvNewSeasonPassUserInfoAck application callback, not evidence that the raw opcode 1330 parser emits 24-byte wire records.
+- Re-disassembly of 0x14163E680 confirms it accepts two vector-like ranges, compares record keys, iterates one range with 48-byte (0x30) stride, reconciles model entries, then invokes downstream UI/model methods. It is the named OnRecvNewSeasonPassRewardAck application callback, not evidence that raw opcode 1743 wire records are 48 bytes.
+- The RTTI-backed CTRNetEventHandler vftable is separately verified at VA 0x141F51F08. Slot VA 0x141F51F20 points to wrapper 0x1415F2860, which loads the exact GuildMakeGuildFailed diagnostic string and forwards to 0x14180B7E0. Slot VA 0x141F51F10 points to 0x1415F2800 and does not load that string. Keep this corrected association.
+- Current boundary: typed application callbacks are better characterized, but the receive-side chain from network opcode -> raw ACK parser -> callback registration/invocation is still not demonstrated for Season Pass 1330/1743. Collection Helper 615/312 remains unresolved. Do not implement packet layouts from these vector strides.
+- No production Server code, opcode mapping, SQL/schema/migration, runtime config, or DB changed. No Release build, runtime test, or Live Client test.
+
+### Next investigation
+
+1. Find the owner/consumer of the 0x141F55100 pointer sequence through constructors, relocation metadata, and indirect registration paths without assigning it a class prematurely.
+2. Trace packet dispatch and parser registration for raw 1330 and 1743 independently of the application callbacks.
+3. Continue raw615 request and raw312 ACK investigation as a separate protocol family.
+
+
+## 2026-12-16 — Hot Time Event callbacks mapped to CTRNetEventHandler vftable slots
+
+- Re-read the exact R188607 binary and the RTTI-backed primary `CTRNetEventHandler` vftable at VA `0x141F51F08` (file offset `0x1F51308`). This is the same vftable whose class descriptor resolves to `.?AVCTRNetEventHandler@@` and whose inheritance metadata identifies `IntNetListener` as its base.
+- Mapped six Hot Time Event callback wrappers to concrete vftable slots by reading the qword targets and disassembling each target's method-name string reference:
+  - slot index 165, slot VA `0x141F52430` -> wrapper `0x1415F66F0` -> `CTRNetEventHandler::onRecvHotTimeEventInfoAck`;
+  - slot index 166, slot VA `0x141F52438` -> wrapper `0x1415F6730` -> `onRecvHotTimeEventSettingAck`;
+  - slot index 167, slot VA `0x141F52440` -> wrapper `0x1415F67A0` -> `onRecvHotTimeEventSettingFaildAck` (binary spelling);
+  - slot index 168, slot VA `0x141F52448` -> wrapper `0x1415F67F0` -> `onRecvHotTimeEventDeleteAck`;
+  - slot index 169, slot VA `0x141F52450` -> wrapper `0x1415F6930` -> `onRecveHotTimeEventApplyAck` (binary spelling);
+  - slot index 170, slot VA `0x141F52458` -> wrapper `0x1415F69C0` -> `onRecveHotTimeEventApplyFaildAck` (binary spelling).
+- This is a confirmed mapping of typed post-parse Hot Time Event callback wrappers in the primary `CTRNetEventHandler` vftable. It strengthens the callback-interface map for Event-related functionality, but does not identify raw request/ACK parser functions, wire field layouts, or prove that the Lobby Event UI's Season Pass path uses these slots.
+- The separate pointer sequence at VA `0x141F55100` remains structurally distinct: it contains the `0x14163Bxxx–0x14163Exxx` application callback implementations, including Season Pass callbacks, and is not the RTTI-backed primary vftable beginning at `0x141F51F08`. Its owner/consumer and role remain unresolved.
+- Raw Season Pass ACK 1330/1743 parser and dispatch remain open; Collection Helper raw615 sender/raw312 parser remain open. No packet layout was inferred from callback-side memory strides.
+- No Server production source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No Release build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Trace the primary `CTRNetEventHandler` vftable's event-related wrappers into the listener/receive pipeline, keeping the typed callback layer separate from byte-stream parsing.
+2. Locate raw ACK 1330 and 1743 parser registration/dispatch independently of the callback implementations.
+3. Continue raw615 request and raw312 ACK tracing independently.
+
+
+## 2026-12-16 — Primary event-handler vftable global installation cross-reference
+
+- Full-binary disassembly of the exact R188607 executable found a direct code reference to the RTTI-backed `CTRNetEventHandler` vftable at VA `0x141F51F08`: instruction at VA `0x141646864` computes its address with RIP-relative `lea`.
+- The same initializer sequence at VA `0x1416467E0` stores that vftable address into global pointer slot VA `0x142ADBA28` (store at `0x14164686B`). This independently confirms that the vftable is actively installed/referenced by the Client's initialization path, rather than being an orphaned RTTI/data artifact.
+- The initializer also references a separate global object region beginning at VA `0x142ADBA10`; numerous functions load that global base. Do not infer the complete C++ object layout or the network parser from this global reference alone.
+- Full `llvm-objdump` disassembly still shows no direct code references to the secondary callback pointer sequence base VA `0x141F55100`, its interior VA `0x141F55200`, or direct call/jump operands targeting Season Pass callback bodies `0x14163E470`, `0x14163E680`, and `0x14163E900`. The three callback addresses are present as data entries in the separate pointer sequence, but its consumer/registration mechanism remains unresolved.
+- Therefore the primary vftable's Hot Time Event callback mapping is structurally anchored to a real initialized `CTRNetEventHandler` interface; the secondary Season Pass callback group must remain a separate, unresolved structure until an indirect consumer or registration path is demonstrated.
+- No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No Release build, runtime test, or Live Client test was performed.
+
+
+## 2026-12-16 — CTRNetEventHandler singleton accessor and initialization chain
+
+- Followed the vftable reference one step upstream. Function VA `0x14010EF50` is a lazy singleton accessor: it returns global storage base VA `0x142ADBA10`; on first initialization it requests an allocation of `0x48B0` bytes, passes that storage to initializer VA `0x1416467E0`, then returns the global base.
+- Initializer VA `0x1416467E0` installs the RTTI-backed `CTRNetEventHandler` vftable address `0x141F51F08` into global pointer slot VA `0x142ADBA28` (global base + `0x18`). This confirms an active singleton/embedded-object initialization path for the typed event-handler interface. The exact enclosing object/member layout is not inferred from this alone.
+- The Hot Time Event vftable slots 165–170 mapped in the preceding note therefore belong to an initialized `CTRNetEventHandler` callback interface, not an unreferenced table.
+- The secondary callback pointer sequence at VA `0x141F55100` remains unconnected to this singleton by any direct code reference found in the full disassembly. Do not merge that sequence into the primary vftable or claim its owner/consumer is known.
+- This still does not locate raw ACK 1330/1743 parsers or their registration/dispatch. Collection Helper raw615/raw312 remains separate and unresolved. No production Server implementation or runtime test was performed.
+
+
+## 2026-12-16 — Hot Time Event boundary and multi-interface singleton clarification
+
+- Rechecked the six Hot Time Event entries in the RTTI-backed `CTRNetEventHandler` vftable against the exact Client strings and disassembly. Their wrapper bodies use the common diagnostic-registration helper `0x1419D0120`, then route into typed application-side routines (for example `0x1411C5BC0`, `0x1411C5EA0`, `0x1411B75E0`, and `0x1411C5120`). These are post-parse callback paths; they do not read a network packet opcode or establish a wire layout.
+- Important subsystem boundary: the binary also contains distinct `HotTimeEventManager`, `CTRHotTimeEventAdminDlg`, and `CTRHotTimeEventUserDlg` symbols/resources. The six Hot Time callback names must not be presented as proof of the Lobby Event Channel Renewal / Season Pass packet path. No direct relationship between these Hot Time callbacks and the Season Pass UI resource `script/EventChannelRenewal/SeasonPass/EventChannelSeasonPass.data` has been established. Keep Hot Time Event and Season Pass investigations separate.
+- Clarified the singleton initializer at `0x1416467E0`: the storage base `0x142ADBA10` is initialized with several interface/vtable pointers at offsets +0x00, +0x08, +0x10, and +0x18; the RTTI-backed `CTRNetEventHandler` vftable `0x141F51F08` is installed at +0x18. Thus +0x18 is one interface pointer within a larger initialized object, not evidence that the whole object consists solely of `CTRNetEventHandler`. The lazy accessor `0x14010EF50` reserves `0x48B0` bytes and calls this initializer.
+- The Season Pass application callback `0x14163E470` remains downstream UI/model logic: it receives a vector-like range, uses the Season Pass manager/UI model, and updates UI state. Its 24-byte iteration stride is not a raw ACK 1330 wire record size. The corresponding reward callback `0x14163E680` likewise remains post-parse reconciliation logic; its 48-byte stride is not a raw ACK 1743 wire record size.
+- Opcode-name strings `eServer_NEW_SEASON_PASS_USER_INFO_ACK`, `eServer_NEW_SEASON_PASS_REWARD_ACK`, `eServer_NEW_SEASON_PASS_USER_INFO_REQ`, and `eServer_NEW_SEASON_PASS_REWARD_REQ` are present in the Client's opcode-name string pool. They are not direct parser xrefs by themselves; no raw ACK reader or opcode-to-parser registration was proven by their presence. Keep the packet parser and dispatch chain open.
+- No production Server source, opcode map, SQL/schema/migration, runtime configuration, or DB changed. No Release build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Keep Season Pass 1330/1743 as the primary Lobby Event Channel Renewal trace: identify the raw packet receive dispatcher and parser registration, not the downstream UI callback group.
+2. Treat Hot Time Event callbacks as a separate event subsystem unless a concrete cross-reference proves a shared packet route.
+3. Continue Collection Helper 615/312 independently; do not infer it from ordinary Collection Mission handlers.
+
+
+## 2026-12-16 — Recovered R188607 EventChannel opcode inventory from current Client CSV
+
+- Located and materialized the exact Library file `trgame_unpacked_opcode(2).csv` (111,373 bytes, 2,458 rows including header; 2,457 opcode entries). This is the current December 12 snapshot, not the older `(1)` or unnumbered November snapshots. Its rows explicitly include Opcode, Name, and Wire columns.
+- Confirmed the EventChannel Renewal protocol families and exact logical opcode/name pairs from this CSV:
+  - Season Pass: request 1199 `eServer_NEW_SEASON_PASS_USER_INFO_REQ` -> ACK 1330 `eServer_NEW_SEASON_PASS_USER_INFO_ACK` (Wire annotation `b4 b4`); request 1000 `eServer_NEW_SEASON_PASS_REWARD_REQ` -> ACK 1743 `eServer_NEW_SEASON_PASS_REWARD_ACK` (Wire annotation `b4`).
+  - Schedule Reward: request 799 `eServer_EVENT_CHANNEL_SCHEDULE_REWARD_GET_USER_INFO_REQ` -> ACK 1007 `...GET_USER_INFO_ACK`; request 1579 `...RECEIVE_REWARD_REQ` -> ACK 927 `...RECEIVE_REWARD_ACK`.
+  - Event points: request 1811 `...GET_USER_POINT_REQ` -> ACK 1277 `...GET_USER_POINT_ACK`; request 1070 `...USE_DAY_PERIOD_POINT_REQ` -> ACK 450 `...USE_DAY_PERIOD_POINT_ACK`; request 726 `...USE_EVENT_PERIOD_POINT_REQ` -> ACK 2036 `...USE_EVENT_PERIOD_POINT_ACK`.
+  - Team Lucky Bag: request 1227 `...GET_TEAM_LUCKYBAG_REQ` -> ACK 1237 `...GET_TEAM_LUCKYBAG_ACK`; request 1797 `...GET_TEAM_LUCKYBAG_MATERIAL_REQ` -> ACK 748 `...GET_TEAM_LUCKYBAG_MATERIAL_ACK`.
+  - Daily Event Mission: request 1123 `eServer_ONEDAY_MISSION_GET_EVENT_MISSION_STATUS_REQ` -> ACK 756 `...STATUS_ACK`; failed ACK 1625 `...STATUS_FAILED_ACK`.
+  - Collection Helper is a separate family: request 615 `eServer_COLLECTION_HELPER_MISSION_GET_USER_MISSION_REQ` -> ACK 312 `...GET_USER_MISSION_ACK`; failed ACK 2051 `...GET_USER_MISSION_FAILED_ACK`.
+- This CSV inventory confirms names and opcode IDs only; it does not establish payload field order, ACK parser implementation, runtime dispatch registration, or database semantics. The Wire column annotations such as `b4 b4` are preserved as metadata and are not interpreted as application payload layouts.
+- Separately, the Hot Time family has its own opcode names (for example Delete request 57 / ACK 599, Setting request 1564 / ACK 1841, Apply request 1764 / ACK 1872, Apply Failed ACK 1760). Keep these distinct from the EventChannel Renewal Season Pass, Schedule Reward, points, and Daily Event Mission families.
+- No Server production source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No Release build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Use this exact EventChannel opcode inventory to trace each request sender and ACK parser independently, starting with Season Pass 1330/1743 and Daily Event Mission 1123/756/1625.
+2. Then trace Schedule Reward 799/1007 and 1579/927, point operations, and Team Lucky Bag.
+3. Keep Collection Helper 615/312/2051 isolated from ordinary Collection Mission and from the EventChannel families above.
+
+
+## 2026-12-16 — Daily Event Mission status request body recovered
+
+- Re-opened the exact R188607 Client executable `trgame_unpacked(1).exe` from the current conversation upload and traced the code path that emits Client opcode `0x0463` (decimal 1123), whose current opcode CSV name is `eServer_ONEDAY_MISSION_GET_EVENT_MISSION_STATUS_REQ`.
+- The enclosing function is VA `0x140703250`–`0x140703624`. In the packet-building path it initializes a packet buffer, writes the 16-bit opcode `0x0463` at the packet's opcode position, advances by two bytes, then writes one 32-bit integer with constant value `6`. It advances by four bytes and sends through `0x1406E8F90`.
+- Therefore the observed application body for this request path is exactly one Int32 value `6` (four bytes), following the two-byte opcode. This is stronger than the CSV name alone and is a confirmed outbound request serializer observation.
+- The semantic meaning of the value `6` is **unknown**. Do not label it as a mission category, event ID, season, or mode without further evidence. The enclosing function's higher-level owner/caller semantics are also not yet proven.
+- This does not identify the receive-side parser or registration for ACK 756 (`0x02F4`) or failed ACK 1625 (`0x0659`). It does not prove the Server's expected response body or the runtime Event UI flow.
+- No production Server source, opcode map, SQL/schema/migration, runtime configuration, or DB changed. No Release build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Trace the request's higher-level caller/registration to identify why the Client sends value 6, without assigning semantics prematurely.
+2. Trace raw ACK 756 and failed ACK 1625 receive-side parser/dispatch independently of the outbound request.
+3. Continue Season Pass ACK 1330/1743 parser registration and keep Schedule Reward, Event Point, Team Lucky Bag, and Collection Helper as separate families.
+
+
+## 2026-12-16 — Daily Event Mission request call-site and receive-side boundary
+
+- A full-image disassembly pass over the exact R188607 executable found exactly one direct code call to the request serializer at VA `0x140703250`: call site VA `0x141513D6D`, with RCX receiving the caller's object/context pointer. This narrows the known direct caller to a single path in the inspected image; it does not identify a public method name or prove the higher-level UI owner.
+- The caller routine begins at VA `0x1415134E0` and is itself called from VA `0x141514298`. Its surrounding setup references the resources `script/tblEventItemExchangeInfo.txt` and `script/tblEventItemExchangeRequiredItemInfo.txt`, and it issues other requests in the same routine. This is useful call-context evidence only: it is not sufficient to classify the status request's Int32 `6` as an item-exchange category or to equate this path with EventChannelRenewal bootstrap.
+- The same binary contains opcode-name strings for `eServer_ONEDAY_MISSION_GET_EVENT_MISSION_STATUS_ACK` (raw 756) and `...STATUS_FAILED_ACK` (raw 1625), and a nearby diagnostic string `CTRNetEventHandler::onRecvOneDayMissionUserMissionDeleteNotify`. The latter is explicitly a delete-notify callback, not evidence of the status ACK parser. Another nearby string, `CTRNetEventHandler::onRecvMissionUserListOK`, is likewise not enough to identify raw 756 handling.
+- A full disassembly search did not find a direct immediate comparison against raw 756 in the inspected code; occurrences of `0x659` (1625) found in generic container/hash-table bounds/error paths are not packet-dispatch proof and must not be misclassified as its ACK parser.
+- **Receive-side status ACK 756 and failed ACK 1625 parsers remain unresolved.** Do not infer wire layouts from the callback names, string table, or request body.
+- No production Server source, opcode map, SQL/schema/migration, runtime configuration, or DB changed. No Release build, runtime test, or Live Client test was performed.
+
+
+## 2026-12-16 — OneDayMission delete-notify callback anchored to primary handler vftable
+
+- Rechecked the RTTI-backed primary `CTRNetEventHandler` vftable at VA `0x141F51F08` against the exact R188607 executable. The vftable's function-pointer array begins at raw file offset `0x1F51308`.
+- The entry at zero-based slot `254` (raw file offset `0x1F51AF8`) points to wrapper VA `0x1415EC6F0`. Its disassembly loads the method-name string `CTRNetEventHandler::onRecvOneDayMissionUserMissionDeleteNotify` at VA `0x141F429C8`, then passes the callback arguments through the common diagnostic helper before forwarding to downstream application logic.
+- This structurally anchors the **delete-notify callback** to the active primary `CTRNetEventHandler` interface. It does not identify the parser for Daily Event Mission status ACK 756 or failed ACK 1625. Do not treat slot 254 as either status ACK handler.
+- Nearby primary-vftable entries include the Collection Helper adapter at slot 262 (wrapper `0x1415ECB20`) and its failure adapter at slot 263 (wrapper `0x1415ECB40`), consistent with keeping Collection Helper's callback path separate. These adapters are also post-parse callback paths, not raw ACK readers.
+- No direct parser/dispatcher registration for raw 756, 1625, 1330, or 1743 was established in this pass. The actual receive-side opcode-to-parser path remains unresolved.
+- No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No Release build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Trace the primary handler's receive/dispatch mechanism beyond the vftable callbacks and identify where the raw opcode selects a parser.
+2. Keep Daily Event Mission status ACK 756/1625 distinct from the confirmed delete-notify callback at slot 254.
+3. Trace Season Pass ACK 1330/1743 through the same receive/dispatch mechanism; do not infer wire layout from the post-parse Season Pass callbacks.
+
+
+## 2026-12-16 — Event Receive dispatcher traced to raw parsers and callback slots
+
+- Re-generated a full disassembly of the exact R188607 executable and followed the Client's CNetClientManager::dispatchPacket switch. The dispatcher reads the 16-bit packet opcode, range-checks opcode - 2, then indexes a relative-offset jump table based at VA 0x1406E5B88. This establishes a concrete raw-opcode-to-handler dispatch layer rather than relying on callback-name proximity.
+- The verified jump-table entries for the current Event investigation are:
+  - raw 756 -> case VA 0x1406CFC4D;
+  - raw 1625 -> case VA 0x1406CFCA1;
+  - raw 1330 -> case VA 0x1406E5623;
+  - raw 1743 -> case VA 0x1406E563B.
+- **Daily Event Mission status ACK 756:** the dispatcher case constructs a result object via 0x140786D70, calls parser 0x140761FA0, then invokes the event-listener virtual slot at byte offset 0x7E0 (slot 252). The parser reads, in order, 4 bytes, 4 bytes, 1 byte (normalized as a boolean), 8 bytes, 8 bytes, then calls 0x1406BC330 to read a length-prefixed string: a 16-bit byte length followed by that many bytes. The parser's fields' business meanings remain unknown. The slot-252 target in the primary handler vftable is wrapper 0x1415EC610; its higher-level semantic method name has not yet been proven.
+- **Daily Event Mission failed ACK 1625:** the dispatcher case calls 0x1402DDEB0, which explicitly sets the generic reader length to 2 bytes and jumps to 0x1402DF230; the result is sign-extended from Int16 to Int32 and passed through event-listener virtual slot byte offset 0x7E8 (slot 253). The corresponding primary handler vftable target is wrapper 0x1415EC6E0, which tail-jumps to 0x141736FE0. Do not infer the failure field's semantic name from its width alone.
+- The already-identified OneDayMission delete-notify wrapper remains slot 254 (0x1415EC6F0). This confirms that delete-notify is a separate callback from the status ACK success/failure slots 252 and 253.
+- **Season Pass User Info ACK 1330:** dispatcher case 0x1406E5623 calls parser 0x1407BDEF0. It consumes two leading Int32 values; the first is read but overwritten before it is used, while the second controls the number of repeated entries. Each repeated entry is parsed by 0x1407C7F00. That helper reads fields of widths 4, 4, 1, 1, 8, 8, and 4 bytes, then a nested count followed by repeated 3-byte entries (1+1+1). It builds an in-memory structured collection; field meanings are still unknown. The parser then calls virtual slot byte offset 0x33A8 (slot 1653), whose vftable target is 0x14163E470, the named application callback CTRNetEventHandler::OnRecvNewSeasonPassUserInfoAck.
+- **Season Pass Reward ACK 1743:** dispatcher case 0x1406E563B calls parser 0x1407BE020. It first reads an Int32 result value. If nonzero, it calls virtual slot byte offset 0x33B8 (slot 1655), whose target is 0x14163E900 / CTRNetEventHandler::OnRecvNewSeasonPassFailed. On the success path it reads an Int32 count, then consumes exactly 20 bytes per repeated record, followed by one additional structured collection parsed through 0x1407C7F00; it then calls virtual slot byte offset 0x33B0 (slot 1654), target 0x14163E680 / CTRNetEventHandler::OnRecvNewSeasonPassRewardAck. This resolves an important layer distinction: the parser's repeated wire records are 20 bytes, while the downstream application callback's 48-byte model iteration stride is not a wire-record size.
+- **Correction to the earlier callback-table interpretation:** the Season Pass targets at raw file offsets 0x1F546B0, 0x1F546B8, and 0x1F546C0 are slots 1653–1655 of the same long RTTI-backed primary CTRNetEventHandler vftable beginning at VA 0x141F51F08. The earlier note treating the pointer region around VA 0x141F55100 as a separate, unconnected callback sequence was incorrect; that region is within the extended primary vftable array. The direct virtual calls at offsets 0x33A8, 0x33B0, and 0x33B8, together with the exact slot target pointers and callback method strings, establish the connection.
+- Evidence boundary: the raw dispatch and parser paths above are confirmed by the Client's jump-table entries, direct call targets, byte-read widths, and matching vftable slots. The semantic names of Daily Event Mission success/failure fields, Season Pass record fields, and the meaning of the leading User Info Int32 remain unknown. Do not derive Server SQL semantics or write production handlers from unlabelled fields alone.
+- No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No Release build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Trace the outbound request and surrounding UI flow for Daily Event Mission raw 1123, then compare it against the now-confirmed raw 756/1625 receive parsers without assigning meaning to value 6 prematurely.
+2. Continue the same dispatcher-to-parser method for Schedule Reward (799/1007 and 1579/927), Event Points (1811/1277, 1070/450, 726/2036), and Team Lucky Bag (1227/1237 and 1797/748).
+3. Keep Collection Helper 615/312/2051 as a separate protocol family until its own request and receive parser paths are traced.
+
+
+## 2026-12-16 — Event ACK coverage matrix and raw 1123 caller context
+
+- Enumerated the exact relevant entries in the CNetClientManager::dispatchPacket relative jump table at VA 0x1406E5B88. The shared fallback target is VA 0x1406E59D7. Its code calls the diagnostic formatter with the literal format string "[%s]Unknown. protocol=%s" (string VA 0x141D47D38), so an entry resolving to this target is an unhandled-protocol fallback in this dispatcher, not a typed parser.
+- Current receive-side coverage in this dispatcher:
+  - Season Pass ACK 1330 and 1743: typed parser cases, traced in the preceding note.
+  - Daily Event Mission ACK 756 and failed ACK 1625: typed parser cases, traced in the preceding note.
+  - Schedule Reward ACK 1007 and 927: both resolve to the Unknown.protocol fallback.
+  - Event Point ACK 1277, 450, and 2036: all resolve to the Unknown.protocol fallback.
+  - Team Lucky Bag ACK 1237 and 748: both resolve to the Unknown.protocol fallback.
+  - Collection Helper ACK 312 and failed ACK 2051 have separate typed cases (0x1406D01A5 and 0x1406D026F respectively); this remains a separate family, not ordinary Collection Mission or EventChannel Renewal.
+- This matrix is scoped to the inspected CNetClientManager::dispatchPacket route. It proves those ACK IDs do not have typed cases in this dispatcher; it does not rule out an alternate channel/dispatcher until that possibility is checked. Do not implement these as if their parsers had been found.
+- Revisited the unique direct caller of the raw 1123 request serializer at VA 0x140703250. Its call site is 0x141513D6D inside routine 0x1415136E0. Immediately beforehand, the same routine writes opcode 0x03B1 (945, eServer_MISSION_USER_MISSION_LIST_REQ) and sends it through 0x1406E8F90. The routine also references and loads script/tblEventItemExchangeInfo.txt and script/tblEventItemExchangeRequiredItemInfo.txt (string VAs 0x141F7B388 and 0x141F7B3B0). It is called from 0x141649B7F.
+- This surrounding evidence strongly associates the raw1123 request path with an Event Item Exchange / mission-list context, rather than proving it is the EventChannel Renewal Daily Mission page. Keep this as Strongly Supported context, not a final UI ownership claim. The request body remains one Int32 value 6 and the meaning of 6 remains unknown.
+- The fact that raw1123 is itself mapped to the Unknown.protocol fallback in the receive dispatcher is expected for an outbound request; its response route is raw756, whose parser is now confirmed.
+- No production Server source, opcode map, SQL/schema/migration, runtime configuration, or DB changed. No Release build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Check whether the Schedule Reward, Event Point, and Team Lucky Bag ACKs have an alternate active receive dispatcher/channel, or whether these CSV entries are simply unsupported by the R188607 Client's main AgentServer dispatcher.
+2. Trace the EventChannelRenewal DailyMission script callbacks and their active C++ bindings independently of the Event Item Exchange raw1123 request path.
+3. Continue the EventChannel Renewal UI coverage matrix from resources and confirmed request/ACK pairs; do not create Server handlers for fallback ACKs until an alternate parser or authoritative protocol contract is found.
+
+
+## 2026-12-16 — Daily Mission resource and native class evidence
+
+- Re-inspected the exact R188607 executable's embedded resource/string region for EventChannel Daily Mission. The resource entry EventChannelDailyMission.data is at file offset 0x1CDBB48; it contains UI keys including MissionType, ActionDisBtn, ActionDisBtn2, ActionBtn2, EndDate, DetailBtn, Item%02d, PointLine%d, and the script callback key IEventChannelRenewalDailyMission::onRecvAnniversaryReceiveRewards. It also references GUI resource gui2/2022_Dimension/Lobby/2022_Dimension_Mission_ItemList.gui.
+- The binary's RTTI/type-name area independently contains .?AVIEventChannelRenewalDailyMission@@ and .?AVCTREventChannelRenewalDailyMissionPiece@@. It also contains native callable/binder signatures for CTREventChannelRenewalDailyMissionPiece::operator()(CGUIControl*) (including the std::bind-related signature records). This supports the existence of a native Daily Mission interface and a GUI-piece click/callback object in addition to the script resource.
+- This is a resource/class linkage finding, not proof that script callback onRecvAnniversaryReceiveRewards is the receiver for raw ACK 756. The only confirmed raw 756 parser remains 0x140761FA0 and its virtual dispatch slot 252; the slot target wrapper's higher-level semantic method name is still unresolved. Keep the script callback and native network callback as separate layers until a concrete registration/call chain connects them.
+- The Event Item Exchange association for the raw1123 request remains Strongly Supported by its unique caller's adjacent raw945 Mission User Mission List request and references to tblEventItemExchangeInfo.txt / tblEventItemExchangeRequiredItemInfo.txt. The Daily Mission resource finding does not override that caller context; it instead demonstrates that the Client contains a separate EventChannel Daily Mission UI component whose exact network binding still needs to be traced.
+- No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No Release build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Trace the native IEventChannelRenewalDailyMission / CTREventChannelRenewalDailyMissionPiece construction and vtable/callback binding to identify which network callback updates the Daily Mission UI.
+2. Check whether the 1007/927, 1277/450/2036, and 1237/748 ACKs are intentionally absent from the main AgentServer dispatch or handled by another transport/interface.
+3. Continue from the confirmed EventChannel Renewal bootstrap and Season Pass request path; avoid implementing unlabelled ACK families until a parser or authoritative protocol contract is found.
+
+
+## 2026-12-16 — Daily Mission RTTI and native vtable anchor extended
+
+- Re-materialized the exact Library copy of `trgame_unpacked(1).exe` (50,590,720 bytes; the same R188607 binary snapshot used by the preceding audit) and regenerated its disassembly for this pass.
+- Resolved the RTTI TypeDescriptor name `.?AVIEventChannelRenewalDailyMission@@` at file offset `0x2926B10` (VA `0x142927710`). Its RTTI Complete Object Locator records point to the same TypeDescriptor at three subobject offsets: 0, 0x10, and 0x18. This is consistent with a multiple-inheritance/native-interface object layout; it does not by itself identify the semantic role of each base subobject.
+- The primary vftable associated with the offset-0 COL is at VA `0x141CDC8D0` (file offset `0x1CDBCD0`). Constructor-like routine `0x1401A3870` writes this vftable pointer to the object; the routine `0x1401A3890` also initializes the same vftable and allocates/initializes an object region of 0x18 bytes when requested. The substantial routine beginning `0x1401A38D0` operates on the object and associated event/mission data. Additional RTTI COL/vftable locations are VA `0x141CDC928` (subobject offset 0x10) and VA `0x141CDC990` (subobject offset 0x18).
+- This strengthens the native-class anchor for `IEventChannelRenewalDailyMission` beyond the earlier TypeDescriptor and binder-signature evidence. However, the class's exact C++ method names are not recovered from this vftable, and no direct call/registration chain from its methods to raw ACK 756 parser `0x140761FA0` or callback slot 252 has been demonstrated. Do not identify the script callback `onRecvAnniversaryReceiveRewards` as the ACK 756 handler yet.
+- The current analysis does not establish that Schedule Reward ACKs 1007/927, Event Point ACKs 1277/450/2036, or Team Lucky Bag ACKs 1237/748 are handled by another dispatcher. Their main `CNetClientManager::dispatchPacket` entries still resolve to `Unknown.protocol`; alternate-channel coverage remains an open question.
+- No Server production source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Follow callers/constructors of the `IEventChannelRenewalDailyMission` vtable and its subobject vtables to recover the native registration path and identify any network callback bridge.
+2. Trace candidate alternate receive dispatchers/interfaces independently for Schedule Reward, Event Point, and Team Lucky Bag; do not treat main-dispatcher fallback as proof of global absence.
+3. Keep the EventChannel Daily Mission resource callback, native class, and raw 756 parser as three separate evidence nodes until a concrete edge connects them.
+
+
+## 2026-12-16 — Daily Mission native object constructor and ACK756 callback boundary
+
+- Extended the native RTTI trace from the vftable to a concrete constructor-like routine at VA `0x1401A43E0`. It installs the three related vftable address points at object offsets `+0x00`, `+0x10`, and `+0x18` (VA address points `0x141CDC9A0`, `0x141CDC938`, and `0x141CDC8E0`) and initializes a larger object region (allocation size observed as `0x1F0`). This matches the three COL subobject offsets previously found for the `IEventChannelRenewalDailyMission` TypeDescriptor. This is strong native object-layout evidence, not yet proof of the exact script binding registration.
+- Method VA `0x1401A3890` references the GUI resource string at VA `0x141CDC820`, which is exactly `gui2/2022_Dimension/Lobby/2022_Dimension_Mission_ItemList.gui`, and reads adjacent mission UI keys including `Item%02d` and `PointLine%d`. A second routine at `0x1403F47B8` also references the same GUI resource. This ties the native Daily Mission implementation area to the embedded Mission Item List GUI resource more directly than the previous RTTI-only evidence.
+- Rechecked the raw 756 callback-slot wrapper at VA `0x1415EC610` (primary handler slot 252). It copies the parsed result structure into an application object and branches on the first Int32 values 3, 4, 5, and 6. For value 6 it performs several global event/UI-state checks and may call VA `0x1413CC990`; other values skip that branch. These are observed branch values only: their semantic names are unknown, and the wrapper's behavior does not yet prove a connection to the `IEventChannelRenewalDailyMission` object or the script callback `onRecvAnniversaryReceiveRewards`.
+- Therefore the evidence graph now has a firmer native Daily Mission object/GUI edge and a separately inspected ACK756 slot-252 application edge, but the edge between those two remains **unproven**. Do not wire ACK756 directly to the Daily Mission handler based only on these adjacent findings.
+- No Server production source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Identify the registration/factory table that constructs the object at `0x1401A43E0` and the script binding for `IEventChannelRenewalDailyMission`.
+2. Trace the downstream behavior of `0x1413CC990` and determine whether any of its manager/UI objects are shared with the Daily Mission native object; do not assume that they are.
+3. Continue checking alternate receive interfaces for the Schedule Reward, Event Point, and Team Lucky Bag families.
+
+
+## 2026-12-16 — Refined ACK756 slot-252 branch and Daily Mission constructor boundary
+
+- Re-opened the exact raw756 slot-252 wrapper at VA `0x1415EC610`. It copies the parsed result's first Int32 to an application object, then tests values 3, 4, 5, and 6. Values 3–6 pass through the common record-copy path; only value 6 enters an additional guarded branch.
+- The value-6 branch calls a global state accessor at `0x1413AA930`, checks a state object at offset `+0x70`, checks a state integer at `+0x7C == 3`, then checks another object pointer at `+0x5120` and a flag at `+0x18`. If all checks pass, it tail-jumps to `0x1413CC990` with `this = globalObject + 0x5038` and an integer loaded from `globalObject + 0x512C`.
+- Routine `0x1413CC990` is also called from a separate routine at `0x1413CDB5B`; its body operates on a manager-like object with fields at `+0xE8`, `+0xF4`, `+0xF8`, and `+0x100`, and iterates 12-byte entries. This supports describing it as a state/list update path, but its business-level identity remains unknown. The presence of this call from ACK756 slot252 is not proof that it updates the EventChannel Daily Mission object.
+- Clarified the Daily Mission object construction path: constructor-like routine `0x1401A43E0` installs vtable address points at object offsets `+0x00`, `+0x10`, and `+0x18`, initializes subobjects, and is reached by a tail jump from `0x1401A7D90` (after adjusting RCX by `-0x10`). This is a constructor/helper relationship, not yet a discovered global factory or script registration table. The primary offset-0 vtable setup routines at `0x1401A3870` / `0x1401A3890` remain separate.
+- Evidence boundary remains: ACK756 slot252 -> guarded value-6 state/list update is confirmed; Daily Mission native object -> its GUI/resource relationship is supported; the connection between those two nodes remains unproven. Do not label value 6 as a mission type or anniversary event ID without further evidence.
+- No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build or runtime test was performed.
+
+### Next investigation
+
+1. Identify the global state accessor and the owner/type of the object at `globalObject + 0x5038` used by ACK756's value-6 branch; compare its RTTI/vtable and 12-byte list element semantics before linking it to Daily Mission.
+2. Trace the caller of the constructor helper at `0x1401A7D90` upward to find the owner/factory and any script binding registration for the Daily Mission class.
+3. Continue alternate receive-path checks for Schedule Reward, Event Point, and Team Lucky Bag ACK families.
+
+
+## 2026-12-16 — ACK756 value-6 target RTTI resolves to User Book Mission UI
+
+- Re-opened the exact R188607 Client binary and followed the value-6 branch from raw ACK 756's primary handler slot-252 wrapper. The wrapper obtains the application singleton through accessor VA `0x1413AA930`, checks its state fields, then calls VA `0x1413CC990` with `this = singleton + 0x5038` and an integer loaded from singleton offset `+0x512C`.
+- The owner of the `+0x5038` subobject is now identified from its actual constructor/vftable RTTI, not inferred from nearby EventChannel strings:
+  - Singleton initializer VA `0x1413A9DE0` initializes the object rooted at VA `0x142B51FB0`; accessor `0x1413AA930` uses the thread-local initialization guard and returns that singleton address.
+  - The singleton construction path at VA `0x1413AA800` passes `this + 0x5038` to constructor helper VA `0x1413CB520`.
+  - `0x1413CB520` installs vftable address point VA `0x141F19FD8`; its preceding Complete Object Locator is VA `0x141F19FD0`.
+  - That COL references TypeDescriptor VA `0x142969ED8`, whose exact decorated name is `.?AVCTRUserBookMissionBaseDlg@@`.
+- Therefore the ACK756 slot-252 value-6 branch calls into a subobject whose runtime type is `CTRUserBookMissionBaseDlg`. This is a confirmed User Book Mission UI/state path. It is **not** evidence that ACK756's parser callback is the EventChannel Renewal Daily Mission callback.
+- This resolves the earlier unknown owner/type of `singleton + 0x5038` and corrects any implication that the value-6 state/list update should be linked to `IEventChannelRenewalDailyMission`. Keep these evidence nodes separate:
+  - raw ACK 756 parser -> primary handler slot 252 -> value-6 branch -> `CTRUserBookMissionBaseDlg`: confirmed.
+  - `IEventChannelRenewalDailyMission` native class/resource -> Mission Item List GUI: independently supported.
+  - raw ACK 756 -> EventChannel Renewal Daily Mission script callback `onRecvAnniversaryReceiveRewards`: still unproven.
+- The method at VA `0x1413CC990` accesses the target object's `+0xE8` member and invokes UI/control-related helpers. Its full business semantics and any 12-byte collection element interpretation are not yet established; do not assign names to those fields.
+- No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Trace the remaining methods/vtable entries of `CTRUserBookMissionBaseDlg` and determine what exact UI state the ACK756 value-6 branch updates; do not conflate User Book Mission with EventChannel Daily Mission.
+2. Continue resolving the factory/registration path for `IEventChannelRenewalDailyMission` and its script callback binding.
+3. Check alternate receive interfaces for Schedule Reward ACKs 1007/927, Event Point ACKs 1277/450/2036, and Team Lucky Bag ACKs 1237/748 before classifying them as globally unsupported.
+
+
+## 2026-12-16 — Alternate Client dispatcher scope checked for Event ACK families
+
+- Enumerated the other Client-side methods whose embedded names contain `dispatchPacket`, then inspected their actual function bodies rather than treating the names as proof of an alternate Event route.
+- `CCommunityClient::dispatchPacket` is the function beginning at VA `0x1406B72E0` (its function range is present in the PE exception table). It reads a 16-bit opcode and uses two relative jump-table checks: the first accepts the range 1–18; the second compares against maximum `0x4E` (78). This dispatcher therefore cannot be the receive route for Event ACK IDs 450, 748, 927, 1007, 1237, 1277, or 2036.
+- `CTCPClientManager::dispatchPacket` is the function beginning at VA `0x1407DE3E0`. Its body manages a queued/buffered TCP work item (state checks and queue bookkeeping around object offsets `+0x27C0` through `+0x27D8`); it does not read a 16-bit application opcode and index an Event ACK parser table. It is not an alternate application-level Event dispatcher.
+- This narrows the alternate-route question: the known Community dispatcher is excluded by its opcode range, and the TCP manager method is a lower transport/queue layer. The previously inspected primary `CNetClientManager::dispatchPacket` remains the only identified application-level dispatcher relevant to the Event ACK IDs in this audit. Its typed cases remain Season Pass 1330/1743 and Daily/Event-Mission 756/1625; Schedule Reward, Event Point, and Team Lucky Bag ACKs still resolve to its Unknown.protocol fallback.
+- Scope caveat: this does not prove global absence of every possible forwarded/custom route. The embedded symbol `FORWARDTO::PacketHandler::onDispatchPacket` is a separate lead and should be checked before closing the alternate-route investigation. Do not implement the fallback ACK families as unsupported solely from this pass.
+- No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Inspect `FORWARDTO::PacketHandler::onDispatchPacket` and its callers to determine whether it is a client receive path, server-side forwarding path, or unrelated transport handler.
+2. Continue the EventChannel Daily Mission native factory/script-binding trace independently of the User Book Mission callback branch.
+3. Once alternate dispatch scope is closed, trace each remaining ACK family only if an active parser or direct sender/callback chain is found; otherwise record the client-side support boundary explicitly.
+
+
+## 2026-12-16 — Correction: Daily Mission GUI resource VA and owning routine
+
+- Corrected a prior address attribution after checking the exact binary's file-offset-to-VA mapping and the disassembly of the full native routine.
+- The embedded strings are:
+  - `Item%02d`: file offset `0x1CDBC20`, VA `0x141CDC820`.
+  - `gui2/2022_Dimension/Lobby/2022_Dimension_Mission_ItemList.gui`: file offset `0x1CDBC30`, VA `0x141CDC830`.
+  - `PointLine%d`: file offset `0x1CDBC70`, VA `0x141CDC870`.
+- Therefore VA `0x141CDC820` is the `Item%02d` formatting key, **not** the GUI path. The GUI path is at VA `0x141CDC830`.
+- The small routine at VA `0x1401A3890` only installs the primary vftable `0x141CDC8D0` and optionally allocates a 0x18-byte object; it does not itself load or reference the GUI path. The substantial routine beginning at VA `0x1401A38D0` uses the mission UI keys and, near its tail (VA `0x1401A42FC` onward), copies the GUI path string at `0x141CDC830` into a string/object that it initializes.
+- This correction does not weaken the Daily Mission native/resource relationship; it makes the address and owning routine precise. Preserve the earlier evidence boundary: no direct raw ACK756-to-EventChannel Daily Mission callback connection has been proven.
+- No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build or runtime test was performed.
+
+
+## 2026-12-16 — FORWARDTO alternate path classified as a separate protobuf transport
+
+- Inspected the exact R188607 binary string/resource region and the associated code references for `FORWARDTO::PacketHandler`.
+- The binary contains a distinct ForwardTo protocol implementation and generated protobuf metadata:
+  - `ForwardToMessageData.proto` and `ForwardToTcpSession.cpp` source-path strings.
+  - `FORWARDTO::TcpSession` methods for decrypting/encrypting, parsing, packet send, heartbeat, and key exchange.
+  - `FORWARDTO::PacketHandler` methods `onDispatchPacket`, `unpacking`, `processPacket`, `packing`, `isEncrypt`, and `registerHandler`.
+  - Distinct command namespace and validation strings `CMD::ECMD_IsValid`, `EDISPATCH`, `DISPATCH_DIRECT`, `DISPATCH_QUEUE`, plus protobuf message names `FORWARDTO.DATA.ECHO` and `FORWARDTO.DATA.ECHO_ACK`.
+- This is a separate ForwardTo/TCP/protobuf message transport. The presence of `PacketHandler::onDispatchPacket` does not make it an alternate dispatcher for the game's 16-bit `eServer_*` opcodes. No evidence found in this pass that game ACK IDs 450, 748, 927, 1007, 1237, 1277, or 2036 are registered or decoded by ForwardTo.
+- Keep the conclusion bounded: this excludes FORWARDTO as a demonstrated alternate parser for those game ACKs; it does not prove that no application-level bridge can ever relay game-related state through a protobuf message. Such a bridge would require a concrete send/receive call chain or message schema field evidence.
+- Additional callback-binding caution: the Daily Mission resource string `IEventChannelRenewalDailyMission::onRecvAnniversaryReceiveRewards` has a code xref from VA `0x1401A5EA3`, but that call passes the string into generic diagnostic/error helper VA `0x1419D0120`. The helper checks global diagnostic state and emits an error/report path; this xref alone is **not** a script registration or callback-binding proof. Retain the UI resource/native class evidence, but do not promote the callback string to a confirmed runtime binding without finding its registration/dispatch site.
+- No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build or runtime test was performed.
+
+### Next investigation
+
+1. Trace the `FORWARDTO::PacketHandler::registerHandler` registration table and protobuf message handlers only to close whether any game-state bridge exists; do not treat its command IDs as game opcodes.
+2. Search for the actual Daily Mission script/native binding registration independently of diagnostic string references; inspect vtable methods and the factory owner of constructor helper `0x1401A7D90`.
+3. Continue alternate receive-path checks only where a concrete application-level dispatcher or bridge is identified.
+
+
+## 2026-12-16 — Daily Mission native object construction chain narrowed
+
+- Re-checked the exact R188607 .text disassembly and all direct code references to the Daily Mission native vftable address points and constructor helpers.
+- VA 0x1401A7D90 is a five-byte tail-jump thunk to 0x1401A43E0; it is not an independently observed factory body.
+- VA 0x1401A43E0 installs three Daily Mission-related vftable address points (0x141CDC9A0, 0x141CDC938, 0x141CDC8E0) at object offsets +0, +0x10, and +0x18, sets a pointer at +0x1B0, initializes nested members, and returns the supplied object. This is constructor evidence.
+- VA 0x1401A38D0 is called directly at 0x1401A4EF4 from the larger routine 0x1401A4E80. The caller iterates a collection of integer values, passes each value as the second argument to 0x1401A38D0, then performs a virtual operation on the corresponding +0x30 child slot. The loop is bounded by 0xF0 bytes with 0x18-byte stride (16 entries). This is consistent with a parent object creating/initializing a fixed set of child controls/components; the integer is an input selector/ID, but its exact meaning is not established.
+- The substantial routine 0x1401A38D0 resolves several script/UI resources and invokes generic script/control initialization helpers. Its resource references include Daily Mission keys and the GUI path 0x141CDC830. Together with the constructor/vftable evidence, this supports a native Daily Mission UI component and a child-control construction path.
+- The observed direct code references still do not identify a global factory registration, prove the script callback string IEventChannelRenewalDailyMission::onRecvAnniversaryReceiveRewards is bound, or connect raw ACK756/1625 to this EventChannel component. The callback-string xref previously traced into diagnostic reporting remains non-binding evidence.
+- Evidence classification: native component and constructor = Confirmed; parent child-control creation path = Strongly Supported; exact factory registry, callback registration, and ACK-to-component connection = Unknown.
+- No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build or runtime test was performed.
+
+### Next investigation
+
+1. Trace the owner/creator of the parent object used by 0x1401A4E80 and determine where its 16 child selector values originate.
+2. Inspect the vftable methods for address points 0x141CDC9A0, 0x141CDC938, and 0x141CDC8E0 to identify lifecycle/event methods and any real callback binder.
+3. Keep ACK756/1625 separate until a direct dispatcher-to-component callback chain is established.
+
+
+## 2026-12-16 — Daily Mission vtable methods and child selector source traced
+
+- Read the exact .rdata pointer arrays at the three constructor-installed address points from the R188607 PE image, rather than relying only on code xrefs.
+- Address point 0x141CDC9A0 begins with constructor 0x1401A43E0 and includes method 0x1401A5A90; the rest of its slots are mostly shared/no-op or inherited implementations. Address point 0x141CDC938 includes 0x1401A4990, 0x1401A4AD0, 0x1401A4AF0, 0x1401A4E70, plus shared methods. Address point 0x141CDC8E0 contains the corresponding secondary-interface methods including 0x1401A5D60, 0x1401A5E60, 0x1401A5F10 and related inherited entries. The constructor installs these at object offsets +0, +0x10, and +0x18 respectively.
+- The parent method 0x1401A4E80 obtains an integer vector by calling 0x1401ED7B0 with parent field +0x190 as input. It then iterates the returned vector while iterating child slots at parent +0x28 with 0x18-byte stride, invoking 0x1401A38D0 on each child slot with the corresponding vector integer as EDX. The loop is capped at 0xF0 bytes (16 slots) and also respects the returned vector length. Therefore the child selector values are data-derived from the parent +0x190 configuration/state through 0x1401ED7B0, not a fixed list of 16 hardcoded selector constants in this loop.
+- The parent setup routine 0x1401A44F0 stores its R9D argument at object +0x148, initializes a related object via 0x1401A6120, and creates a child/collection object. This is consistent with the same component family but does not yet identify the global GUI factory or the upstream caller that supplies its arguments. Direct code calls to 0x1401A44F0 were not found; its address is present in the component vtable, so it is likely reached virtually.
+- Method 0x1401A5E60 computes a count from a vector of 24-byte elements, then passes the callback-like string at 0x141CDC7C0 into generic helper 0x1419D0120. The method then branches into state/update work. This reinforces that the callback string is used in a diagnostic/report helper at this site; it is not proof of script callback registration.
+- Method 0x1401A5A90 performs control/identifier validation against a global registry and handles named cases, but the examined body does not provide a script callback binder for onRecvAnniversaryReceiveRewards. Do not label this as a callback registration routine.
+- Evidence classification: exact vtable layouts and child selector source = Confirmed; association of parent setup with the Daily Mission UI component = Strongly Supported; upstream factory registration, script callback binding, and raw ACK756/1625 delivery = Unknown.
+- No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build or runtime test was performed.
+
+### Next investigation
+
+1. Trace the virtual call path into parent setup 0x1401A44F0 and identify the upstream owner/factory that supplies the parent +0x190 selector source.
+2. Inspect helper 0x1401ED7B0 and its backing data to decode what the returned selector integers represent; do not assume they are mission IDs until their data source is established.
+3. Continue to keep ACK756/1625 separate until a direct network dispatcher-to-component callback chain is proven.
+
+
+## 2026-12-16 — Selector helper implementation characterized
+
+- Further disassembly of helper 0x1401ED7B0 shows it is not a simple hardcoded selector-array getter. It initializes an output collection, traverses a global ordered/tree-like registry, compares a registry node field at +0x1C against the 32-bit key passed in EDX, and builds/updates a result collection from matching registry entries. It also reads associated entry fields (including +0x20 and +0x30) while filtering/constructing the output.
+- In the Daily Mission parent method 0x1401A4E80, EDX is loaded from parent +0x190 before calling 0x1401ED7B0; the output collection is then used to configure up to 16 child slots. This confirms the child selectors are dynamically derived from a registry query keyed by parent +0x190, but the semantic meaning of the key and registry entries remains unknown.
+- The same helper 0x1401ED7B0 has additional callers at 0x1404032F8 and 0x1404047D1, showing it is shared infrastructure rather than a Daily Mission-specific parser or callback binder.
+- Evidence classification: registry traversal/filtering behavior = Confirmed; interpretation as Daily Mission child-control configuration = Strongly Supported; business meaning of key/entries and relationship to network Event ACKs = Unknown.
+- No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build or runtime test was performed.
+
+### Next investigation
+
+1. Identify the global registry accessed by 0x1401ED7B0 and its node type/registration sites, then decode the selector key and entry fields from actual data.
+2. Trace the upstream virtual lifecycle path into the Daily Mission parent setup, without conflating resource construction with network callback registration.
+3. Keep ACK756/1625 separate until a direct network dispatcher-to-component callback chain is proven.
+
+
+## 2026-12-16 — Daily Mission selector registry owner identified as CMissionMsgDispatcher
+
+- Continued the R188607 Client reverse-engineering from the previously characterized helper VA `0x1401ED7B0`, following its global accessor and backing object rather than stopping at the generic tree traversal.
+- The helper obtains its global object from accessor VA `0x141722140`. That accessor lazily initializes a singleton rooted at VA `0x142B648D0`; the singleton's vftable address point is VA `0x141F65028`.
+- Parsed the Complete Object Locator immediately preceding that vftable (`0x141F65020`). Its TypeDescriptor resolves to the exact decorated RTTI name `.?AVCMissionMsgDispatcher@@`. Therefore the global object used by `0x1401ED7B0` is a `CMissionMsgDispatcher` instance, not an anonymous Daily Mission-only registry.
+- The singleton constructor path includes VA `0x141721E00`, which installs the `CMissionMsgDispatcher` vftable and accesses the same singleton. A separate initializer at VA `0x141C56FD0` passes the singleton address to that constructor path. This supports the singleton ownership chain; it does not by itself establish which application feature registered every entry.
+- Revisited the helper's actual lookup sequence:
+  - It uses the caller's 32-bit selector as a filter against a field at offset `+0x1C` in a record returned through the dispatcher's nested ordered-map structure.
+  - Before that comparison, it resolves a record using a key stored at offset `+0x20` in an outer tree node, then reads additional record state (including `+0x30`) to decide whether to add a selector to the output vector.
+  - The Daily Mission parent at VA `0x1401A4E80` supplies its own field `+0x190` as this selector and uses the returned integers to configure child controls. Thus the parent queries a shared mission-message-dispatch registry; it does not read a fixed list of mission IDs from its own resource.
+- Evidence classification:
+  - `0x141722140` singleton -> `CMissionMsgDispatcher` RTTI/vftable: **Confirmed**.
+  - `0x1401ED7B0` querying the dispatcher's nested ordered-map records and filtering on record `+0x1C`: **Confirmed**.
+  - Daily Mission parent `+0x190` being the query selector used to derive child-control configuration: **Confirmed**.
+  - Business meaning of the selector, outer map key, record fields, and whether the returned values are mission type IDs, message IDs, or UI registration keys: **Unknown**. Do not assign semantic names yet.
+  - This still does not connect ACK756/1625 to the EventChannel Daily Mission script callback.
+- No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or database changed. No build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Trace the registration/insertion paths that populate the `CMissionMsgDispatcher` nested maps, including the meaning of record fields `+0x1C`, `+0x20`, and `+0x30`.
+2. Trace where the Daily Mission parent field `+0x190` is initialized and identify the source of its selector key.
+3. Use the resulting concrete registry evidence to decide whether this native UI component consumes mission message registrations or a more generic UI category; do not equate it with the Daily Event Mission network ACK family without a direct call chain.
+
+
+## 2026-12-16 — Daily Mission parent selector resolved to script property MissionType
+
+- Continued tracing the source of the selector passed by the EventChannel Renewal Daily Mission parent into `CMissionMsgDispatcher`.
+- In the native Daily Mission component initialization routine around VA `0x1401A38D0`, the parent field `+0x190` is first initialized to `-1` at VA `0x1401A429F`.
+- The same routine later reads a script/UI property using the exact key string `MissionType` at VA `0x141CDC778` (key reference at VA `0x141CDC778`; associated script key/value read helper calls at `0x1401A640B` and `0x1419503B0`). The resulting integer is stored directly into parent field `+0x190` at VA `0x1401A6418`.
+- The parent method `0x1401A4E80` loads that exact field into EDX and passes it to `0x1401ED7B0`. The latter queries the `CMissionMsgDispatcher` registry and filters records on the mission-type field at record offset `+0x1C`.
+- This closes the selector's source: the query key is the Daily Mission resource's configured **MissionType** value, not an arbitrary guessed ID and not a fixed list compiled into the parent. The returned integers are then used to initialize the corresponding child controls. Do not rename those returned integers as mission IDs or packet IDs until their record semantics are independently established.
+- Evidence classification:
+  - Parent `+0x190` is assigned from the script property `MissionType`: **Confirmed**.
+  - The parent passes that value to the shared `CMissionMsgDispatcher` registry query: **Confirmed**.
+  - Registry record `+0x1C` is the field compared against this MissionType value: **Confirmed**.
+  - Meaning of registry record `+0x20`, `+0x30`, and the integers returned for child-control setup: **Unknown**.
+  - Any link from this UI selector registry to raw ACK756/1625 or the Anniversary reward callback: **Unproven**.
+- No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or database changed. No build or runtime test was performed.
+
+### Next investigation
+
+1. Trace the registration/insertion sites that populate `CMissionMsgDispatcher` records and decode the meaning of fields `+0x20` and `+0x30`.
+2. Inspect the exact EventChannel Renewal Daily Mission resource data/configuration to determine the runtime MissionType value only if the serialized resource representation can be read without guessing.
+3. Keep the native Daily Mission component and network ACK756/1625 routes separate until a direct dispatch/callback chain is found.
+
+
+## 2026-12-16 — CMissionMsgDispatcher's native mission-data loading path separated from EventChannel networking
+
+- Continued the R188607 Client analysis from the confirmed `CMissionMsgDispatcher` singleton and inspected its RTTI-backed virtual methods, constructor, and nearby loader/error strings.
+- The binary embeds the following explicit native loader/resource identities in the same mission subsystem:
+  - `CMissionMsgDispatcher::loadInfoFile`
+  - `script/mission/EssenMissionInfo.txt`
+  - `script/mission/EssenMissionConditionGroup.txt`
+  - `script/mission/EssenMissionConditionGroupList.txt`
+  - `script/mission/EssenMissionRewardInfo.txt`
+  - `CMissionConditionInfoLoader::loadMissionInfo`
+  - `CMissionConditionInfoLoader::loadConditionInfo`
+- Code references to the `CMissionMsgDispatcher::loadInfoFile` diagnostic label occur in the singleton's loader/error handling region. This establishes that the dispatcher is part of the Client's general Essen mission metadata subsystem, with file-backed mission/condition/reward definitions. It is not a class that can be assumed to be exclusive to EventChannel Renewal Daily Mission.
+- The RTTI-backed object at VA `0x142B648D0` is initialized by accessor `0x141722140`; constructor `0x141721E00` installs the vftable address point `0x141F65028`, initializes several collections/subobjects, and invokes its subordinate initialization path. The vtable includes mission-subsystem methods, while the resource/error strings identify the data-loading role.
+- The virtual method at VA `0x141729ED0` accepts a tagged data block whose leading 32-bit tag must equal `0x0B`; it then parses a vector of 24-byte records and dispatches on a per-record tag/value through helper `0x14172A370`. The latter validates/dispatches a bounded code range (1–25) into a small number of branches, including a path that checks application singleton state and calls a virtual method on a nested object. This is evidence of typed mission-data/message registration processing, but the exact meaning of the record tags and nested callback is not yet established.
+- The constructor and loader evidence clarifies the scope of the earlier selector discovery:
+  - Daily Mission UI resource property `MissionType` is definitely the key passed into `CMissionMsgDispatcher`'s shared registry query.
+  - The queried registry belongs to the general mission dispatcher, which also loads Essen mission/condition/reward metadata.
+  - This makes a shared mission-metadata/message-dispatch role more plausible than an EventChannel-exclusive registry, but does **not** prove the Daily Mission Renewal UI and the Essen mission loader share the same business records in every runtime mode.
+- Evidence classification:
+  - `CMissionMsgDispatcher` owns the singleton and has explicit Essen mission metadata loaders/resources: **Confirmed**.
+  - Its tagged type-11 virtual path parses fixed-stride records and performs typed dispatch: **Confirmed**.
+  - Interpretation of those records as registrations for a particular Daily Mission UI callback or as network ACK dispatch entries: **Unknown**.
+  - A direct connection from raw ACK756/1625 to `IEventChannelRenewalDailyMission::onRecvAnniversaryReceiveRewards`: **Still unproven**.
+- No Production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or database changed. No build or runtime test was performed.
+
+### Next investigation
+
+1. Trace the caller/loader that supplies tagged type-11 blocks to `CMissionMsgDispatcher` and identify their source files/data structures.
+2. Identify the exact field semantics in the 24-byte records and the typed dispatch codes without assigning business names from numeric values alone.
+3. Independently trace the EventChannel Renewal Daily Mission factory/script binding and ACK756/1625 route; do not infer the network callback from the shared mission subsystem's existence.
+4. After closing that separation, continue the other Event ACK families only through concrete receive interfaces and parser/callback evidence.
+
+
+## 2026-12-16 — CMissionMsgDispatcher type-11 virtual slot and typed-record dispatch narrowed
+
+- Re-generated the R188607 .text disassembly from the supplied executable and rechecked the dispatcher's RTTI-backed vftable at VA 0x141F65028.
+- The vftable entry at byte offset +0x68 is VA 0x141729ED0; the preceding entry at +0x60 is VA 0x141729EC0. The constructor at 0x141721E00 installs this vftable. This pins the previously observed tagged type-11 parser to a concrete virtual interface slot, rather than an unrelated free-standing helper.
+- Method 0x141729ED0 rejects input unless the first DWORD is 0x0B, reads the next DWORD as a selector passed to 0x14172A370, and iterates a vector whose element stride is 24 bytes. For each record, it examines the leading DWORD and uses additional DWORDs from the record when constructing its output list. Visible branches explicitly distinguish leading values 0x64 (100), 0x2BC (700), and 0xC8 (200); this is a structural observation only, not a semantic naming of those values.
+- Helper 0x14172A370 traverses an ordered tree rooted through the dispatcher object's subobject at +0x18, compares the requested selector against a node field at +0x1C, reads a value at +0x20, and dispatches that value through a bounded 1–25 jump table. One branch consults application singleton state and, after several guarded lookups, invokes a nested object's virtual slot +0x18. The exact business meaning of the code values and nested call remains unknown.
+- The vftable's nearby .rdata also contains the exact script/mission/EssenMissionInfo.txt path and CMissionMsgDispatcher::loadInfoFile diagnostic label, consistent with the already-established general Essen mission metadata scope. This still does not identify the caller that supplies a type-11 block or prove that the nested callback is the EventChannel Renewal Daily Mission reward callback.
+- Evidence classification:
+  - Type-11 parser is a CMissionMsgDispatcher virtual method at vftable slot +0x68: **Confirmed**.
+  - Type-11 input contains a 24-byte-stride record vector and performs typed dispatch based on record fields: **Confirmed**.
+  - Semantic labels for record values 100/200/700, dispatch codes 1–25, and the nested virtual callback: **Unknown**.
+  - Source/loader call site supplying type-11 blocks and any network ACK756/1625 connection: **Unknown / unproven**.
+- No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or database changed. No build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Trace the call sites that invoke vtable slot +0x68 on CMissionMsgDispatcher instances and identify the tagged block producer.
+2. Decode the 24-byte record fields and the 1–25 dispatch table by following each branch to its concrete state/object effect; do not infer names from numeric constants.
+3. Continue independent tracing of the EventChannel Daily Mission factory/script callback and ACK756/1625 receive route.
+
+## 2026-12-16 — Correction: CMissionMsgDispatcher type-11 vtable offset and record stride
+
+- Revalidated the vftable directly from the executable's .rdata bytes at address point VA 0x141F65028. The entry at address point +0x58 is VA 0x141729EC0 (a short tag-check/thunk), and the entry at address point +0x60 is VA 0x141729ED0 (the full vector-processing method). The previous note that identified +0x68 as the type-11 method was an address-point indexing error; +0x68 actually points to a generic stub at VA 0x140029BC0. Treat +0x60 as the confirmed slot for 0x141729ED0.
+- Corrected the source-record stride. Method 0x141729ED0 computes the input element count using the end-minus-begin byte length and the multiply/shift sequence for division by 20, and advances the source pointer by 0x14 bytes per iteration. Therefore the input records are **20 bytes**, not 24 bytes as previously documented. The 24-byte claim is superseded and must not be used in any parser design.
+- Per 20-byte record, the visible code reads the leading DWORD at +0x00, a repeat/count DWORD at +0x08, and a value DWORD at +0x0C. The DWORD at +0x04 and trailing DWORD at +0x10 are not yet assigned semantics. The parser builds an intermediate vector of 8-byte pairs. Visible leading tags are transformed as follows: 100 -> 100; 700 -> 700; 200 -> 300; 500 -> 400; 400 -> 200. The count/value fields are used to repeat/populate the intermediate pairs. These are structural transformations only; do not label the tags as mission IDs or reward types.
+- After building the intermediate vector, the method applies the result of the CMissionMsgDispatcher tree lookup (bounded codes 1–25) through a second switch. Observed mappings are: code 1 -> 13; 2 -> fallback 17; 3 -> 28; 4–6 -> 33; 7–9 -> 73; 10–13 -> 76; 14–16 -> 95; 17–23 -> fallback 17; 24 -> 183; 25 -> 221. It then passes the intermediate vector and mapped value to helper 0x140D67B80. These numeric values remain unnamed because their business meaning is not established.
+- The helper 0x14172A370 searches the dispatcher's tree rooted at object +0x18, compares the selector against node +0x1C, reads the node's code at +0x20, and uses that code in its own small switch. Only codes 1 and 3–6 take the branch that consults the application singleton and may call a nested object's virtual +0x18; code 2 and codes 7–25 return zero in the inspected implementation. The nested callback's business role remains unknown.
+- Additional cross-check: method 0x141726C30 iterates another dispatcher-owned ordered collection at object +0x70, copies two DWORD fields from each node into a 8-byte local record, and calls 0x1417256E0; after the loop it reports through diagnostic helper 0x1419D0120 and string VA 0x141F658D8. This is a separate observed dispatcher path and is not proof that it supplies the type-11 payload.
+- Evidence classification:
+  - Full type-11 method address and vtable slot +0x60: **Confirmed**.
+  - Input record stride of 20 bytes and visible field accesses at +0x00, +0x08, +0x0C: **Confirmed**.
+  - Previous 24-byte stride and +0x68 slot: **Superseded / incorrect**.
+  - Numeric tag transformations and dispatch-code mapping above: **Confirmed as code behavior; business semantics Unknown**.
+  - Producer/caller of type-11 blocks and direct relation to EventChannel Renewal Daily Mission or ACK756/1625: **Still Unknown / unproven**.
+- No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or database changed. No build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Trace the actual caller of CMissionMsgDispatcher vtable slot +0x60 and the producer of the tagged type-11 block; avoid treating the separate 0x141726C30 diagnostic/collection path as that caller.
+2. Trace the origin and semantics of the tree node fields +0x1C and +0x20, then follow the nested virtual call only as far as its concrete implementation permits.
+3. Continue the independent EventChannel Renewal Daily Mission factory/script-binding and ACK756/1625 route investigation.
+
+## 2026-12-16 — Clarification to the type-11 selector-code branch map
+
+- A final branch-table cross-check clarifies the helper 0x14172A370 behavior recorded immediately above. Selector code 1 and codes 3–6 take the short branch at 0x14172A3EA (application accessor 0x140089930 followed by 0x141813360). Code 2 takes the zero-return branch at 0x14172A44F. Codes 7–25 take the guarded branch at 0x14172A3FF; that branch checks application state and nested pointers and may invoke the nested object's virtual slot +0x18. If its guards fail, it returns zero; if the call path succeeds, it returns the original selector code.
+- This corrects the preceding sentence that had attributed the guarded nested-object branch to codes 1 and 3–6. The accurate distinction is: 1 and 3–6 -> short accessor/helper path; 2 -> zero; 7–25 -> guarded nested-object path. No business meaning is assigned to any code.
+
+## 2026-12-16 — Type-11 record field-use correction from fresh R188607 disassembly
+
+- Re-materialized the exact Library Client artifact `trgame_unpacked(1).exe` (50,590,720 bytes) and regenerated the complete `.text` disassembly with `llvm-objdump`. The binary SHA-256 matches the previously audited artifact: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Re-read the full body of `CMissionMsgDispatcher` method VA `0x141729ED0`, including every branch over the 20-byte-stride source vector. The earlier summary that called source DWORD `+0x0C` the visible value field is not supported by this method's actual loads and is superseded below.
+- Per iteration, the method loads a 16-byte window from the current record base and advances the record pointer by `0x14` (20) bytes. The visible code reads the tag at `+0x00`; it does **not** visibly load the DWORD at `+0x0C` or the trailing DWORD at `+0x10` in this parser path. Do not assign semantics to either field from this method.
+- The value/count use is tag-dependent:
+  - For leading tag `100`, DWORD `+0x08` is tested as a positive repeat count; DWORD `+0x04` is paired with the normalized tag `100`, and that pair is appended once per repeat.
+  - For leading tag `700`, the pair uses normalized tag `700` and DWORD `+0x08` as its paired value.
+  - For leading tags `200`, `500`, and `400`, the normalized tags are respectively `300`, `400`, and `200`; the paired value is read from DWORD `+0x08` for the first two, and from DWORD `+0x04` for tag `400`.
+  - The intermediate vector therefore contains 8-byte pairs, but the second DWORD is not a single uniform source offset across all tag variants. Preserve this conditional distinction; do not flatten it into a generic `count/value` record model.
+- The 20-byte stride remains confirmed. The source DWORDs at `+0x0C` and `+0x10` remain unassigned/unused in the inspected method. This does not prove that other consumers never use them.
+- The selector lookup and downstream mapped values remain as previously documented; no business semantics are assigned to the numeric tags or outputs.
+- Investigation boundary: this pass did not identify a proven external caller of vtable slot `+0x60`, nor the producer of its type-11 block. It also did not connect the type-11 path to EventChannel Renewal Daily Mission or ACK756/1625.
+- No Production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Continue tracing the producer/caller of the tagged type-11 block, keeping the distinct per-tag field use above intact.
+2. Continue the independent EventChannel Renewal Daily Mission UI/factory and ACK756/1625 receiver investigation.
+3. Only after a direct receive-to-component chain is established, proceed to the remaining EventChannel ACK families.
+
+
+## 2026-12-16 — Type-11 virtual-dispatch caller candidate
+
+- A focused scan of the fresh full .text disassembly found an indirect-call site at VA 0x141B98C4F: the caller loads the object vptr from [RBX], prepares two local 16-byte records as RDX and R8, then invokes virtual slot +0x60 via call [RAX+0x60].
+- This call is inside helper VA 0x141B982A0, reached from multiple typed-value conversion helpers. The same helper contains adjacent dispatch paths for virtual slots +0x68 and +0x70, supporting the interpretation that it is a generic typed-record conversion/dispatch layer.
+- The call-site argument shape is compatible with the already identified CMissionMsgDispatcher slot +0x60 method (RDX points to a 16-byte tag/selector descriptor; R8 points to a 16-byte record window). This is a Strongly Supported candidate call path, not yet a confirmed call to CMissionMsgDispatcher: the dynamic vtable value of RBX at this site has not been proven to be dispatcher vtable 0x141F65028, and the originating caller/context remains to be traced.
+- The call site narrows the search to the generic typed-value conversion path. It does not yet identify the source file/loader instance producing the mission Type-11 vector, nor prove that the Type-11 payload originates from EssenMissionInfo.txt or is used by EventChannel Renewal Daily Mission.
+- No change to the previously corrected 20-byte record stride or tag-dependent field use. No business semantics assigned.
+- No Production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Trace the object passed as RBX to helper 0x141B982A0 and establish whether its runtime vtable can be CMissionMsgDispatcher at the +0x60 call.
+2. Trace the upstream caller/context and the producer of the tagged 20-byte vector.
+3. Keep this generic metadata path separate from the EventChannel Renewal Daily Mission/ACK756 investigation until a direct chain is found.
+
+
+## 2026-12-16 — Re-trace of the 0x141B98C4F virtual +0x60 candidate
+
+- Regenerated the complete .text disassembly from the exact supplied Client binary (SHA-256 unchanged: 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4).
+- Re-opened the complete routine containing VA 0x141B98C4F. The indirect call is real: it loads a vptr from the object passed in R8/RBX and invokes slot +0x60; RDX and R8 at that call are pointers to two local 16-byte descriptors.
+- The call is inside routine VA 0x141B989F0, which first reads a type discriminator at descriptor offset +0x08 and branches through a type-dispatch table. The +0x60 call is one branch of this generic typed-object conversion routine; adjacent branches invoke slots +0x68 and +0x70. This establishes a generic interface conversion/dispatch context, not a mission-specific call by itself.
+- Traced the direct caller to VA 0x141B39D2B in routine VA 0x141B39CE0. That caller prepares a descriptor from fields of its own object, passes its subobject at +0x38 as the conversion destination, and passes the incoming source object through R8. The source object's dynamic vptr at the +0x60 call remains unresolved.
+- The static CMissionMsgDispatcher vtable address point 0x141F65028 still has 0x141729ED0 at slot +0x60, but no evidence yet proves that the source object at 0x141B98C4F has this vtable or derives from that dispatcher. The call site therefore remains a candidate interface match only.
+- Important boundary: this trace does not prove that the call processes the 20-byte Type-11 vector. It narrows the candidate to a generic typed-object conversion path and identifies the immediate caller, but does not establish the runtime type, the tagged-block producer, the EssenMissionInfo loader, or any EventChannel/network ACK relationship.
+- Evidence classification: indirect slot +0x60 call and its generic typed-conversion context **Confirmed**; immediate caller 0x141B39D2B **Confirmed**; runtime source vtable == CMissionMsgDispatcher **Unknown**; Type-11 producer/20-byte block connection **Unknown**; EventChannel Renewal Daily Mission or ACK756/1625 connection **Unproven**.
+- No Production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Trace the incoming source object to routine 0x141B39CE0 and identify its concrete constructor/vtable lineage.
+2. Determine which descriptor discriminator selects the +0x60 branch and whether that branch can receive the CMissionMsgDispatcher object type.
+3. Continue independently tracing the EventChannel Renewal Daily Mission factory/script callback and ACK756/1625 receiver; do not merge the two paths without a direct chain.
+
+
+## 2026-12-16 — RTTI classification of the +0x60 conversion candidate
+
+- Continued the previous re-trace by mapping the RTTI Complete Object Locator pointers adjacent to the relevant function-pointer region in .rdata. The referenced TypeDescriptors decode to exact decorated names:
+  - .?AVDataPiece@converter@util@protobuf@google@@
+  - .?AVDefaultValueObjectWriter@converter@util@protobuf@google@@
+  - .?AVNode@DefaultValueObjectWriter@converter@util@protobuf@google@@
+- The immediate caller routine VA 0x141B39CE0 and neighboring methods lie in this Google Protobuf util::converter RTTI/vtable region. This is strong evidence that the observed +0x60 indirect call is part of a generic Protobuf object-writer/data conversion path, not a mission-specific registration call by itself.
+- The prior candidate at 0x141B98C4F must therefore be downgraded as evidence for the Type-11 CMissionMsgDispatcher path. The call itself and the generic conversion context are Confirmed; the source object's exact dynamic vtable at runtime remains unobserved. There is no proven connection to CMissionMsgDispatcher, its 20-byte Type-11 vector, EssenMissionInfo.txt, EventChannel Renewal Daily Mission, or ACK756/1625.
+- This does not disprove that Protobuf may be used somewhere in a mission metadata loading pipeline; it only means this call site is not sufficient to establish that relationship. Keep the Type-11 producer/caller search open and do not use this call site as its confirmed caller.
+- Evidence classification: nearby RTTI identifies Google Protobuf converter types Confirmed; the +0x60 call belongs to a generic conversion/interface dispatch region Strongly Supported; this is the CMissionMsgDispatcher Type-11 caller Not established / likely unrelated; EventChannel networking relationship Unproven.
+- No Production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Resume the Type-11 producer search from the CMissionMsgDispatcher constructor/loader and typed metadata input, excluding the Google Protobuf converter call site unless a direct object/type chain later proves it relevant.
+2. Independently trace the EventChannel Renewal Daily Mission factory/script binding and ACK756/1625 receive route.
+3. Once a direct EventChannel component/receiver chain is established or the path is demonstrably exhausted, continue Schedule Reward, Event Point, and Team Lucky Bag receive-side audits.
+
+
+## 2026-12-16 — Anniversary Receive Reward ACK771 receive path
+
+- Correctly indexed the main CNetClientManager::dispatchPacket relative jump table: the switch subtracts 2 from the 16-bit opcode before indexing table base image RVA 0x6E5B88. Therefore ACK771 uses table index 769 and enters case label VA 0x1406DAFA1. This corrects the earlier exploratory table lookup that used the raw opcode as the index.
+- ACK771 is a typed case in this main receive dispatcher. Its case calls parser VA 0x14078BB10 with the input packet reader and listener context; it does not go to the Unknown.protocol fallback.
+- Parser 0x14078BB10 reads a leading byte. If it is zero, it additionally reads two 32-bit values, another byte, a 32-bit repeat count, and that many 32-bit values. For each repeated value it constructs a 20-byte record with observed fields: DWORD +0x00 = 100; DWORD +0x04 = repeated value; DWORD +0x08 = 1; QWORD +0x0C = 0x7FFFFFFF. It later reads another 32-bit value and conditionally copies a block of fields from the listener/context object before dispatch. If the leading byte is nonzero, the parser takes a shorter path. Do not assign business semantics to these fields yet.
+- At the end of this parser, it invokes the listener object's virtual slot at byte offset 0x1118 (slot index 547), passing the leading byte as EDX and the resulting vector-like range as R8. In the RTTI-backed primary CTRNetEventHandler vftable at VA 0x141F51F08, slot 547 resolves to wrapper VA 0x1415DE500. Thus ACK771 -> parser 0x14078BB10 -> CTRNetEventHandler slot547/wrapper 0x1415DE500 is Confirmed.
+- Wrapper 0x1415DE500 receives the same status/vector-shaped arguments and iterates the records at 20-byte stride while notifying several global observer/manager interfaces. The exact subscriber registration and the final component invoked from those observer lists remain unresolved.
+- Separately, native Daily Mission interface IEventChannelRenewalDailyMission has an RTTI-backed secondary vtable address point at VA 0x141CDC8E0. Its slot +0x18 points to method VA 0x1401A5E60 (the method identified by callback string IEventChannelRenewalDailyMission::onRecvAnniversaryReceiveRewards). That method also receives a status value in EDX and a vector-like range in R8, calculates its element count using 20-byte stride, and calls a generic reporting/helper path. The method signature/stride is structurally compatible with the ACK771 wrapper arguments.
+- Evidence boundary: ACK771 receive/parser/wrapper route **Confirmed**; Daily Mission callback's 20-byte vector/status signature **Confirmed**; ACK771 wrapper -> this exact IEventChannelRenewalDailyMission method **Strongly Supported by signature/stride and event naming, but direct subscriber call/registration is not yet proven**. Do not yet state that ACK771 definitively drives this UI callback.
+- The opcode CSV lists ANNIVERSARY_RECEIVE_REWARD_REQ=1033 and ANNIVERSARY_RECEIVE_REWARD_ACK=771; 1033 is an outbound request and should not be expected as an incoming typed case. CSV Wire=b1 is not the complete parser schema; the disassembly shows additional reads on the zero-status path.
+- The parser-generated 20-byte records resemble the 20-byte tag/value records previously observed in the Type-11 method (tag 100, value at +4, count at +8), but that structural resemblance alone does not connect ACK771 to CMissionMsgDispatcher or its Type-11 loader.
+- No Production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Trace the observer-list registrations used by wrapper 0x1415DE500 and prove or disprove whether an IEventChannelRenewalDailyMission subobject is registered as a subscriber.
+2. Trace the outbound ANNIVERSARY_RECEIVE_REWARD_REQ=1033 sender and its caller/UI context, then compare the request fields with ACK771 parser behavior.
+3. Keep Type-11 CMissionMsgDispatcher metadata and ACK771's structurally similar 20-byte records separate unless a direct caller/data path is demonstrated.
+
+
+## 2026-12-16 — ACK771 fan-out wrapper and Daily Mission callback separation
+
+- Re-inspected the full ACK771 wrapper VA 0x1415DE500. It walks the input vector using 20-byte records and fans each record/status pair into multiple independently stored observer/interface slots:
+  - global interface pointer slot VA 0x142AE03C8, virtual slot +0x38;
+  - global interface pointer slot VA 0x142AE03D0, virtual slot +0x10;
+  - TLS-backed/singleton accessor VA 0x1403113F0, returned object's virtual slot +0x28;
+  - after the record loop, another global manager obtained via VA 0x14018DF50, with a nested object at +0x08 and virtual slot +0x40, plus another nested object at +0x10 and virtual slot +0x18;
+  - the wrapper also calls the +0x30 virtual slot on a global interface at VA 0x142AE03E0.
+- The wrapper's final path performs a keyed lookup through manager VA 0x14018DF50 and helper VA 0x1405D21D0 using the ACK status and a thread-local value, then consults another global object from VA 0x14003B050. This is a generic observer/registry routing path; the exact runtime subscriber objects and their class identities are not statically established by this trace.
+- The three global interface slots at 0x142AE03C8/0x142AE03D0/0x142AE03E0 are initialized/cleared by common manager setup and contain dynamically assigned pointers. Their initializers do not statically install the Daily Mission interface address point. No static relocation/reference to the Daily Mission callback method was found outside its own interface vtable entry at VA 0x141CDC8F8.
+- Re-inspected Daily Mission callback VA 0x1401A5E60: it receives a status DWORD and vector range, computes the record count using 20-byte stride, calls generic helper 0x1419D0120 with strings at 0x141CDC6F8 and 0x141CDC7C0, and on status==0 executes additional state/UI update calls using its parent object fields +0x148, +0x14C and +0x17C. This confirms the callback is a real Daily Mission component method, but does not prove it is registered in the ACK771 wrapper's observer registry.
+- The Daily Mission constructor VA 0x1401A43E0 installs the three interface vtable address points 0x141CDC9A0, 0x141CDC938 and 0x141CDC8E0 at object offsets +0, +0x10 and +0x18. Its only direct code xref remains the adjustment thunk at 0x1401A7D90 (which subtracts 0x10 from RCX then tail-jumps to the constructor); the upstream factory/registration that invokes this thunk is still unresolved.
+- Evidence classification: ACK771 wrapper's 20-byte record fan-out into multiple observer interfaces **Confirmed**; Daily Mission callback implementation and 20-byte stride **Confirmed**; existence of a generic keyed observer/registry path **Confirmed**; identity of any ACK771 observer as IEventChannelRenewalDailyMission **Unknown**; direct ACK771 -> Daily Mission callback chain **Not yet proven**.
+- Important caution: matching 20-byte stride and status argument are not sufficient to merge two interfaces. Do not implement a direct ACK771-to-DailyMission call or server behavior on this basis.
+- No Production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Identify concrete classes and registration sites that populate global observer slots 0x142AE03C8/0x142AE03D0/0x142AE03E0 and the keyed registry owned by 0x14018DF50; compare their vtables against the Daily Mission interface only after class identity is established.
+2. Trace the Daily Mission constructor thunk 0x1401A7D90 into its runtime factory/registration path.
+3. Trace outbound ANNIVERSARY_RECEIVE_REWARD_REQ=1033 sender/caller independently; do not infer it is the request corresponding to this Renewal UI callback solely from the shared Anniversary label.
+
+
+## 2026-12-16 — Daily Mission GetBtn outbound request 1033 identified
+
+- Re-traced the only serializer body that writes opcode 0x0409 (decimal 1033) in the R188607 Client. Builder VA 0x14070BB30 writes the 16-bit opcode 1033, then two 32-bit caller-supplied values (EDX and R9D), then one caller-supplied byte (R8B), and submits the packet through the normal send path at 0x1406E8F90. This is a confirmed application-body layout for this builder; the business meaning of the three values remains unknown.
+- Found a direct call to this builder inside the native EventChannel Renewal Daily Mission code region: VA 0x1401A5C09, within routine VA 0x1401A5A90. The caller first compares the UI action string against the exact resource string "GetBtn" (VA 0x141CD0B44), and only on that matching action invokes builder 0x14070BB30. It supplies EDX from the component object's +0x160 field, R9D from +0x164, and R8B=0xFF. The action key is also present in the Renewal Daily Mission UI resource. This establishes that the Renewal Daily Mission GetBtn UI action sends ANNIVERSARY_RECEIVE_REWARD_REQ opcode 1033; it is no longer merely an inference from the shared Anniversary name.
+- The request builder is shared by other callers in unrelated code regions, so the opcode alone does not identify a single UI. The callsite at 0x1401A5C09 is the concrete Daily Mission ownership evidence. The two integer fields and byte flag are still semantically unnamed; do not label them as mission ID, reward ID, or selection without additional evidence.
+- Revisited the ACK771 wrapper/registry question. Daily Mission constructor 0x1401A43E0 calls TLS-backed manager accessor 0x14018DF50 at 0x1401A4631, then stores the address this+0x08 into the returned manager's +0x10 field. ACK771 wrapper 0x1415DE500 later obtains the same manager through 0x14018DF50 and invokes virtual slot +0x18 on the object stored at manager+0x10. This is a concrete constructor-to-registry-slot correspondence and strengthens the hypothesis that the Daily Mission object participates in this ACK771 fan-out path. However, the exact dynamic vptr/interface represented by this+0x08 at runtime has not been established, so the final virtual target is not yet proven to be Daily Mission callback 0x1401A5E60. Keep the direct ACK771 -> Daily Mission callback classification **Strongly Supported, not Confirmed** until that interface identity is resolved.
+- This does not connect the unrelated CMissionMsgDispatcher Type-11 metadata parser to ACK771. Keep those investigations separate.
+- Evidence classification: 1033 builder opcode/body widths and send path **Confirmed**; Daily Mission GetBtn -> request 1033 callsite **Confirmed**; meanings of the two Int32 fields and trailing byte **Unknown**; Daily Mission constructor registration into manager+0x10 **Confirmed**; ACK771 wrapper virtual dispatch through that same manager+0x10 slot **Confirmed**; runtime identity of the stored this+0x08 interface and exact call to 0x1401A5E60 **Strongly Supported / not yet proven**.
+- No Production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Resolve the interface/vptr at Daily Mission object offset +0x08 and determine whether manager+0x10's ACK771 virtual slot +0x18 lands on the Daily Mission reward callback or another subobject method.
+2. Trace request 1033's two integer fields and byte flag back to their UI/model initialization without assigning semantics prematurely.
+3. Continue the remaining Event ACK receive families (Schedule Reward, Event Points, Team Lucky Bag) after closing or bounding this direct Renewal Daily Mission ACK path.
+
+
+## 2026-12-16 — Request 1033 payload values tied to Daily Mission UI properties
+
+- Followed the Daily Mission component's property initialization routine VA 0x1401A6380. It reads the exact UI/script properties "ObjectNum" (key VA 0x141CDBDD8) and "ActionNum" (key VA 0x141CDBDE8), then stores the returned Int32 values into component fields +0x160 and +0x164 respectively (stores at 0x1401A643D and 0x1401A6462).
+- The GetBtn request call at 0x1401A5C09 reads those same component fields into EDX and R9D, and passes byte 0xFF in R8B to builder 0x14070BB30. Therefore the confirmed request 1033 application body is: Int32 ObjectNum, Int32 ActionNum, UInt8 0xFF for this Daily Mission GetBtn path. The first two field semantics are grounded in the actual resource property names; the trailing byte remains an unnamed constant/flag.
+- Nearby property initialization also loads "ActionItem" into a separate component field +0x168, but the observed GetBtn request call does not pass that field. Do not substitute ActionItem for either request integer.
+- Evidence classification: ObjectNum -> field +0x160 and ActionNum -> field +0x164 **Confirmed**; GetBtn sends those fields in request 1033 **Confirmed**; meaning of trailing 0xFF **Unknown**; ActionItem field +0x168 is separate from the observed request args **Confirmed**.

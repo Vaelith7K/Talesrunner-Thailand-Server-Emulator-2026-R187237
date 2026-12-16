@@ -284,11 +284,19 @@ SELECT t1.fdCharacter AS `character`,
   IFNULL(t1.fdACHead,0) AS acHead, IFNULL(t1.fdACFace,0) AS acFace, IFNULL(t1.fdACHand,0) AS acHand,
   IFNULL(t1.fdACBack,0) AS acBack, IFNULL(t1.fdACNeck,0) AS acNeck, IFNULL(t1.fdPet,0) AS pet,
   IFNULL(t1.fdExpansion,0) AS expansion, IFNULL(t1.fdACWrist,0) AS acWrist, IFNULL(t1.fdACBooster,0) AS acBooster, IFNULL(t1.fdPart,0) AS acTail,
+  IFNULL(t1.fdGHead,0) AS gHead, IFNULL(t1.fdGAccHand,0) AS gAccHand,
+  IFNULL(t1.fdGAccFoot,0) AS gAccFoot, IFNULL(t1.fdGTopBody,0) AS gTopBody,
+  IFNULL(t1.fdGAccPose,0) AS gAccPose, IFNULL(t1.fdGAccBack,0) AS gAccBack,
+  IFNULL(t1.fdGAccEvent,0) AS gAccEvent, IFNULL(t1.fdEFHeadBack,0) AS efHeadBack,
   IFNULL(t2.fdCharacter, t1.fdCharacter) AS cos_character,
   IFNULL(t2.fdHead,0) AS cos_head, IFNULL(t2.fdTopBody,0) AS cos_topBody, IFNULL(t2.fdDownBody,0) AS cos_downBody, IFNULL(t2.fdFoot,0) AS cos_foot,
   IFNULL(t2.fdACHead,0) AS cos_acHead, IFNULL(t2.fdACFace,0) AS cos_acFace, IFNULL(t2.fdACHand,0) AS cos_acHand,
   IFNULL(t2.fdACBack,0) AS cos_acBack, IFNULL(t2.fdACNeck,0) AS cos_acNeck, IFNULL(t2.fdPet,0) AS cos_pet,
   IFNULL(t2.fdExpansion,0) AS cos_expansion, IFNULL(t2.fdACWrist,0) AS cos_acWrist, IFNULL(t2.fdACBooster,0) AS cos_acBooster, IFNULL(t2.fdPart,0) AS cos_acTail,
+  IFNULL(t2.fdGHead,0) AS cos_gHead, IFNULL(t2.fdGAccHand,0) AS cos_gAccHand,
+  IFNULL(t2.fdGAccFoot,0) AS cos_gAccFoot, IFNULL(t2.fdGTopBody,0) AS cos_gTopBody,
+  IFNULL(t2.fdGAccPose,0) AS cos_gAccPose, IFNULL(t2.fdGAccBack,0) AS cos_gAccBack,
+  IFNULL(t2.fdGAccEvent,0) AS cos_gAccEvent, IFNULL(t2.fdEFHeadBack,0) AS cos_efHeadBack,
   IFNULL(t3.fdCostumeMode,0) AS costumeMode
 FROM tblAvatarCharacterSetting t1
 LEFT JOIN UserCostumeCharacterSetting t2 ON t1.fdUserNum=t2.fdUserNum AND t1.fdCharacter=t2.fdCharacter
@@ -334,6 +342,14 @@ LIMIT 1", conn))
 			info.m_acWrist = ToUShort(r, p + "acWrist");
 			info.m_acBooster = ToUShort(r, p + "acBooster");
 			info.m_accTail = ToUShort(r, p + "acTail");
+			info.m_ghead = ToUShort(r, p + "gHead");
+			info.m_gaccHand = ToUShort(r, p + "gAccHand");
+			info.m_gaccFoot = ToUShort(r, p + "gAccFoot");
+			info.m_gTopBody = ToUShort(r, p + "gTopBody");
+			info.m_gaccPose = ToUShort(r, p + "gAccPose");
+			info.m_gaccBack = ToUShort(r, p + "gAccBack");
+			info.m_gaccEvent = ToUShort(r, p + "gAccEvent");
+			info.m_efHeadBack = ToUShort(r, p + "efHeadBack");
 		}
 
 		private static ushort ToUShort(MySqlDataReader r, string col)

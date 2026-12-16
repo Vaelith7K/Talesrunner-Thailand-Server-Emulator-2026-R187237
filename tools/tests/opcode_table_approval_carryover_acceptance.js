@@ -308,12 +308,18 @@ refusal('rx-non-numeric-operand', repl(pristine, 'ApprovedRxEntries',
 refusal('rx-ambiguous-key', seededRx([[858, 653], [858, 429]]),
 	'is approved twice with different targets',
 	'the RX resolver throws Ambiguous mapping on this set, so the server would not boot');
-refusal('rx-chain', seededRx([[858, 653], [653, 425]]),
-	'653 is itself an approved key',
-	"the resolver's chain guard throws on this set");
-refusal('tx-chain', seededBoth(CRITICAL_RX, REPLY_TX.concat([[71, 914]])),
-	'ApprovedTxEntries: 1555 -> 71 chains',
-	'the Divination row cannot co-activate with GET_AVATAR_ACK in one TX proposal');
+check('C-chain RX output/input overlap is accepted under one-shot resolution', () => {
+	const f = p('c_rx_one_shot.cs'); const fixture = seededRx([[858, 653], [653, 425]]);
+	fs.writeFileSync(f, fixture); const r = runGen(f);
+	assert.strictEqual(r.code, 0, 'stderr:\\n' + r.stderr);
+	assert.deepStrictEqual(pairsOf(r.out, 'ApprovedRxEntries'), [[858, 653], [653, 425]]);
+});
+check('C-chain TX output/input overlap is accepted under one-shot resolution', () => {
+	const f = p('c_tx_one_shot.cs'); const fixture = seededBoth(CRITICAL_RX, REPLY_TX.concat([[71, 914]]));
+	fs.writeFileSync(f, fixture); const r = runGen(f);
+	assert.strictEqual(r.code, 0, 'stderr:\\n' + r.stderr);
+	assert.deepStrictEqual(pairsOf(r.out, 'ApprovedTxEntries'), REPLY_TX.concat([[71, 914]]));
+});
 refusal('out-of-domain', seededRx([[9000, 70000]]),
 	'is outside ushort',
 	'a 16-bit opcode is the whole domain of this table');

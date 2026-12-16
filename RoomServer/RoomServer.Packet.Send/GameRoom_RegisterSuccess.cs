@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_RegisterSuccess(int itemnum, long storage_id, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_MASTER_REGISTER_REWARD_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_MASTER_REGISTER_REWARD_ACK);
 			ns.Write(0);
 			ns.Write(itemnum);
 			ns.Write(storage_id);

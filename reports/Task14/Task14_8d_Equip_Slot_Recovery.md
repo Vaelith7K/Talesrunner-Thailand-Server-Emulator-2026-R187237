@@ -1,5 +1,8 @@
 # Task 14.8-D — Equipment Slot Corruption (a Costume value reaching an Avatar slot): trace, fix, regression and retest packet
 
+> **Historical report — superseded for current SaveCharSetting wire analysis.** The SaveCharSetting tail-offset interpretation, parser-guard conclusions, old binary/build status, and retest steps in this November 2026 report are not the current R187237 wire contract. The uploaded Client binary and 13 retained raw frames were re-audited in [Task14.8f](evidence/Task14_8f_R187237_SaveCharSetting_client_disassembly.md) and [Task14.8g](evidence/Task14_8g_SaveCharSetting_flags_and_persistence_audit_20261212.md). The corrected contract is `mode + three change flags`, then `Real Map -> Costume Map -> Diff Vector`; the old `[mode][skipped][3 bools]` interpretation is invalid. Current source correction is commit `7c206ff8ebd753949ce8b1a30fc5c9fbad8d06b7`. Do not use the old build timestamps or guard-retest instructions as current acceptance status.
+
+
 **Level 4 — built, not booted, and therefore NOT Live Client Verified.** The Owner's answer to the Task 14.8
 checkpoint was `BUG` with a follow-up directive (`# TASK 14.8-C FOLLOW-UP — EQUIPMENT SLOT CORRUPTION`). This
 document answers that directive. Nothing here is claimed as verified on the Client: no Client was started, no

@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_ChangeStatus(byte pos, int code, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_USER_STATE);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_USER_STATE);
 			ns.Write(pos);
 			ns.Write(code);
 			_ = last;

@@ -29,6 +29,15 @@ namespace LocalCommons.Network
 
 		public byte[] XorKey { get; set; }
 
+		// True only when this packet's leading ushort is a client/room inner opcode.
+		public bool IsRoomOpcodePacket { get; private set; }
+
+		public void WriteRoomOpcode(ushort logicalOpcode)
+		{
+			IsRoomOpcodePacket = true;
+			ns.WriteOP(logicalOpcode);
+		}
+
 		public PacketWriter UnderlyingStream => ns;
 
 		protected NetPacket()

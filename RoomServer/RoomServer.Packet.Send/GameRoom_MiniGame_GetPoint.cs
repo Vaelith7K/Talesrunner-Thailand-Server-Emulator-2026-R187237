@@ -8,7 +8,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_MiniGame_GetPoint(Account User, int nowpoint, int getpoint, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_MULTIMINIGAME_UPDATE_USER_POINT_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_MULTIMINIGAME_UPDATE_USER_POINT_ACK);
 			ns.Write(User.RoomPos);
 			ns.Write(nowpoint);
 			ns.Write(getpoint);

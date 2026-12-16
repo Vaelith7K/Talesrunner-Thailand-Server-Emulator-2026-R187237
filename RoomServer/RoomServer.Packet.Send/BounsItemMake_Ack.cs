@@ -8,7 +8,7 @@ namespace RoomServer.Packet.Send
 	{
 		public BounsItemMake_Ack(int objectid, Dictionary<int, int> bonus, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_ASSAULT_MODE_GET_OBJECT_REWARD_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_ASSAULT_MODE_GET_OBJECT_REWARD_ACK);
 			ns.Write(objectid);
 			ns.Write(bonus.Count);
 			foreach (KeyValuePair<int, int> bonu in bonus)

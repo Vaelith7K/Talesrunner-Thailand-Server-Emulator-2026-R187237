@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_PickMapItem(byte roompos, int itemid, int itemtype, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_EAT_ITEM_FOR_MAP_GENERATE_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_EAT_ITEM_FOR_MAP_GENERATE_ACK);
 			ns.Write(roompos);
 			ns.Write(1);
 			ns.Write(itemid);

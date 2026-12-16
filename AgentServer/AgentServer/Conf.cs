@@ -198,24 +198,21 @@ namespace AgentServer
 		/// Task 12 — client protocol profile selected for this instance (Strategy A:
 		/// one client version per server). Loaded in Boot() before the listener starts.
 		/// </summary>
-		public static string ClientProfileId = "R187237";
+		public static string ClientProfileId = "R188607";
 
 		/// <summary>
-		/// Task 12 — gate for the Agent outer RX opcode resolver (raw R187237 wire ->
-		/// logical enum). TRUE from Task 13 Increment 24, where the owner authorized exactly
-		/// 217->716, 858->653, 1761->1129 and 1800->1203; those four are the whole content of
-		/// R187237OpcodeTable.ApprovedRxEntries, so opening this gate translates nothing else.
-		/// This declaration is only the shipped default: Form1.ReadSettings re-reads it from
-		/// settings.ini [Server] EnableRxTranslation on every start, and a missing key yields
-		/// false, so what a running server does is decided by that key, not by this line.
+		/// Gate for Agent outer RX translation (raw ClientProfileId wire -> legacy logical enum).
+		/// Defaults on for full-manifest compatibility testing; an explicit false in settings.ini
+		/// disables translation. When broad mode is on, the resolver uses the selected profile's reshuffled outer eServer
+		/// manifest rows (633 for R187237; 708 for R188607), not only ApprovedRxEntries.
 		/// </summary>
 		public static bool EnableRxTranslation = true;
 
 		/// <summary>
 		/// Task 12 — gate for the Agent outer TX opcode resolver (logical enum -> raw
-		/// R187237 wire) at egress. TRUE from Task 13 Increment 24, where the owner authorized
-		/// exactly 815->377 and 1555->71; those two are the whole content of
-		/// R187237OpcodeTable.ApprovedTxEntries, so opening this gate rewrites nothing else.
+		/// selected ClientProfileId wire) at egress. TRUE from Task 13 Increment 24. R187237 keeps its existing approved pairs in R187237OpcodeTable.ApprovedTxEntries.
+		/// R188607 starts with empty narrow approval lists; its broad test set is selected only
+		/// when EnableBroadSystemMappings is true.
 		/// As with RX, this declaration is only the shipped default: Form1.ReadSettings re-reads
 		/// it from settings.ini [Server] EnableTxTranslation on every start and a missing key
 		/// yields false, so a running server is gated by that key.
@@ -223,15 +220,12 @@ namespace AgentServer
 		public static bool EnableTxTranslation = true;
 
 		/// <summary>
-		/// Test configuration for the owner's broad-enablement pass: which mapping table the two
-		/// resolvers are fed. False (the shipped default) resolves only the owner's authorized pairs.
-		/// True resolves the part of the R187237 manifest that the resolvers' own chain guards accept,
-		/// so the legacy systems beyond Login and Lobby dispatch on their real opcodes. It selects a
-		/// table, not a decision to translate: EnableRxTranslation / EnableTxTranslation still gate both
-		/// directions, and the authorized pairs are a subset of what this mode adds.
-		/// settings.ini [Server] EnableBroadSystemMappings; a missing key yields false.
+		/// Use every non-identity mapping in the selected ClientProfileId name-matched outer eServer manifest.
+		/// This is the compatibility-test default: it exposes all named routes so live tests can
+		/// identify handler/body gaps. It does not certify packet semantics. Set false to return
+		/// to the narrow operator approval lists. Missing settings.ini key defaults to true.
 		/// </summary>
-		public static bool EnableBroadSystemMappings = false;
+		public static bool EnableBroadSystemMappings = true;
 
 		/// <summary>
 		/// Task 12 Increment 7 (B-14) — opt-in full-body protocol capture. FALSE by default:

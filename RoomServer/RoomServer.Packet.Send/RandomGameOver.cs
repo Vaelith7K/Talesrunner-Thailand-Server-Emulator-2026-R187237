@@ -8,7 +8,7 @@ namespace RoomServer.Packet.Send
 	{
 		public RandomGameOver(byte channelCheckPoint, byte byGameIndex, List<byte> ranklist, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_SURVIVAL_RANDOM_GAMEOVER_CHECK_POINT_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_SURVIVAL_RANDOM_GAMEOVER_CHECK_POINT_ACK);
 			ns.Write(channelCheckPoint);
 			ns.Write(byGameIndex);
 			ns.Write(ranklist.Count);

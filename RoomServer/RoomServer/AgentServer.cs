@@ -167,6 +167,22 @@ namespace RoomServer
 
 		private void Handle_RoomPacket(int Session, byte[] data)
 		{
+			if (data == null || data.Length < 2)
+			{
+				return;
+			}
+			ushort wireOpcode = (ushort)(data[0] | (data[1] << 8));
+			ushort translatedOpcode;
+			if (!RoomOpcodeTranslator.TryTranslateRx(wireOpcode, out translatedOpcode))
+			{
+				// Unknown profile-specific inner opcodes must not fall through as legacy values:
+				// 20 client-only eRoom_* symbols share numbers with unrelated legacy handlers.
+				Log.Warning("Unmapped {0} room opcode ignored raw={1} session={2} bytes={3}", Conf.ClientProfileId, wireOpcode, Session, data.Length);
+				return;
+			}
+			data = (byte[])data.Clone();
+			data[0] = (byte)(translatedOpcode & 0xFF);
+			data[1] = (byte)(translatedOpcode >> 8);
 			PacketReader packetReader = new PacketReader(data, 0);
 			short num = packetReader.ReadLEInt16();
 			byte last = packetReader.Buffer.LastOrDefault();
@@ -467,8 +483,11 @@ namespace RoomServer
 				case RoomOpcodes.eRoom_INGAME_SPECIAL_ABILITY_REMOVE_REQ:
 				GameModeHandle.ItemRacing_RemoveAbility(value, packetReader, last);
 				break;
+				case RoomOpcodes.eRoom_GUILDMATCH_MY_PARTYINFO_REQ:
+				GuildMatchHandle.Handle_MyPartyInfoRequest(value, packetReader, last);
+				break;
 				case RoomOpcodes.eRoom_GUILDMATCH_OTHER_PARTYINFO_REQ:
-				RoomServerHandle.Handle_ChangeGuildMatchRoomName(value, packetReader, last);
+				GuildMatchHandle.Handle_OtherPartyInfoRequest(value, packetReader, last);
 				break;
 				case RoomOpcodes.eRoom_GUILDMATCH_REGIST_MATCH_REQ:
 				RoomServerHandle.Handle_StartGuildMatching(value, packetReader, last);
@@ -535,7 +554,17 @@ namespace RoomServer
 				case RoomOpcodes.eRoom_ABUSING_USER_LIST_REQ:
 				case RoomOpcodes.eRoom_CURRENT_RACE_LENGTH_REQ:
 				case RoomOpcodes.eRoom_HACKING_TOOL_CHECK_POINT_REQ:
-				break;
+					Log.Information("Room opcode intentionally ignored user={0} room={1} opcode={2} name={3} bytes={4}",
+						value.UserNum, value.CurrentRoomId, num, Enum.GetName(typeof(RoomOpcodes), (RoomOpcodes)num), data.Length);
+					break;
+				default:
+					// The profile translator already resolved this client opcode. Keep unsupported
+					// requests visible without guessing an ACK or mutating room/game state.
+					Log.Warning("Unhandled mapped room opcode profile={0} user={1} room={2} opcode={3} name={4} bytes={5} remaining={6}",
+						Conf.ClientProfileId, value.UserNum, value.CurrentRoomId, num,
+						Enum.GetName(typeof(RoomOpcodes), (RoomOpcodes)num) ?? "UNKNOWN",
+						data.Length, packetReader.Remaining);
+					break;
 			}
 		}
 
@@ -558,7 +587,14 @@ namespace RoomServer
 		private void Handle_Agent_To_RoomUser_Me(PacketReader reader)
 		{
 			int key = reader.ReadLEInt32();
-			reader.ReadLEInt32();
+			int roomId = reader.ReadLEInt32();
+			if (key == -1)
+			{
+				ushort bridgeLength = reader.ReadLEUInt16();
+				byte[] bridgePayload = reader.ReadByteArray(bridgeLength);
+				GuildMatchHandle.Handle_AgentMyPartyInfoRequest(roomId, bridgePayload);
+				return;
+			}
 			if (CurrentAccounts.TryGetValue(key, out var value))
 			{
 				Rooms.GetRoom(value.CurrentRoomId);

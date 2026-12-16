@@ -643,14 +643,27 @@ namespace AgentServer
 				{
 					Conf.ClientProfileId = iniData["Server"]["ClientProfileId"].Replace(" ", "");
 				}
-				Conf.EnableRxTranslation = iniData["Server"].ContainsKey("EnableRxTranslation")
-					&& Convert.ToBoolean(iniData["Server"]["EnableRxTranslation"].Replace(" ", ""));
-				Conf.EnableTxTranslation = iniData["Server"].ContainsKey("EnableTxTranslation")
-					&& Convert.ToBoolean(iniData["Server"]["EnableTxTranslation"].Replace(" ", ""));
-				// The broad-enablement test switch selects which existing table the two gates feed; it
-				// translates nothing by itself, so an absent key keeps the authorized pairs.
-				Conf.EnableBroadSystemMappings = iniData["Server"].ContainsKey("EnableBroadSystemMappings")
-					&& Convert.ToBoolean(iniData["Server"]["EnableBroadSystemMappings"].Replace(" ", ""));
+				if (!string.Equals(Conf.ClientProfileId, "R187237", StringComparison.OrdinalIgnoreCase)
+					&& !string.Equals(Conf.ClientProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+				{
+					throw new InvalidOperationException("Unsupported ClientProfileId: " + Conf.ClientProfileId);
+				}
+				// Preserve the full-compatibility defaults when a key is absent; explicit false remains supported.
+				if (iniData["Server"].ContainsKey("EnableRxTranslation"))
+				{
+					Conf.EnableRxTranslation = Convert.ToBoolean(iniData["Server"]["EnableRxTranslation"].Replace(" ", ""));
+				}
+				if (iniData["Server"].ContainsKey("EnableTxTranslation"))
+				{
+					Conf.EnableTxTranslation = Convert.ToBoolean(iniData["Server"]["EnableTxTranslation"].Replace(" ", ""));
+				}
+
+				// Full-manifest compatibility testing is the default. An explicit false in settings.ini
+				// restores the narrow approval lists; an absent key keeps the source default (true).
+				if (iniData["Server"].ContainsKey("EnableBroadSystemMappings"))
+				{
+					Conf.EnableBroadSystemMappings = Convert.ToBoolean(iniData["Server"]["EnableBroadSystemMappings"].Replace(" ", ""));
+				}
 				// useLoginTrafficManager had a key in settings.ini and a reader in LoginTrafficManager.Init
 				// but no assignment here, so the queue could never be turned on from configuration.
 				Conf.useLoginTrafficManager = iniData["Server"].ContainsKey("useLoginTrafficManager")
@@ -674,18 +687,18 @@ namespace AgentServer
 				Log.Information("Loading Settings.ini........Done");
 				Log.Information("ProtocolDebug={0}", Conf.ProtocolDebug);
 				Log.Information("ProtocolCaptureFullBody={0} ProtocolCaptureMaxBytes={1} ProtocolDumpMaxFileBytes={2} ProtocolDumpKeepRotations={3}", Conf.ProtocolCaptureFullBody, Conf.ProtocolCaptureMaxBytes, Conf.ProtocolDumpMaxFileBytes, Conf.ProtocolDumpKeepRotations);
-				Log.Information("wireNameTable={0} rows={1}", global::AgentServer.Network.ProtocolDump.NameTablePath, global::AgentServer.Network.ProtocolDump.NameTableRowCount);
+				Log.Information("wireNameTable={0} rows={1} error={2}", global::AgentServer.Network.ProtocolDump.NameTablePath, global::AgentServer.Network.ProtocolDump.NameTableRowCount, global::AgentServer.Network.ProtocolDump.NameTableError);
 				Log.Information("EnableXignCode={0}", Conf.EnableXignCode);
 				Log.Information("ClientProfileId={0} EnableRxTranslation={1} EnableTxTranslation={2} EnableTimedOutCheck={3} TimedOutCheckTime={4}", Conf.ClientProfileId, Conf.EnableRxTranslation, Conf.EnableTxTranslation, Conf.EnableTimedOutCheck, Conf.TimedOutCheckTime);
 				// The deployed server states its own mapping state, so a live session can be read from the log
 				// rather than from the source. authorizedTranslatePairs is the resolver's own count of the pairs
 				// that translate (an identity pair would not appear in it); the resolvers' manifest factory is
 				// used instead of the manifest type because this operator-facing file carries no build token.
-				Log.Information("EnableBroadSystemMappings={0} useLoginTrafficManager={1} authorizedTranslatePairs=rx:{2}/tx:{3} mappingPairsBroad=rx:{4}/tx:{5} manifestRowsExcludedByChainGuard=rx:{6}/tx:{7} broadDemandSeeded=rx:{8}/tx:{9}",
-					Conf.EnableBroadSystemMappings, Conf.useLoginTrafficManager, global::AgentServer.Structuring.Opcode.OpcodeRxResolver.FromManifest(false).Count, global::AgentServer.Structuring.Opcode.OpcodeTxResolver.FromManifest(false).Count,
-					global::AgentServer.Structuring.Opcode.BroadTestMappingSet.RxEntries.Count, global::AgentServer.Structuring.Opcode.BroadTestMappingSet.TxEntries.Count,
-					global::AgentServer.Structuring.Opcode.BroadTestMappingSet.ExcludedRxCount, global::AgentServer.Structuring.Opcode.BroadTestMappingSet.ExcludedTxCount,
-					global::AgentServer.Structuring.Opcode.BroadTestMappingSet.DemandedRxPairs.Count, global::AgentServer.Structuring.Opcode.BroadTestMappingSet.DemandedTxPairs.Count);
+				Log.Information("EnableBroadSystemMappings={0} useLoginTrafficManager={1} authorizedTranslatePairs=rx:{2}/tx:{3} mappingPairsBroad=rx:{4}/tx:{5} manifestRowsExcluded=rx:{6}/tx:{7} broadDemandSeeded=rx:{8}/tx:{9}",
+					Conf.EnableBroadSystemMappings, Conf.useLoginTrafficManager, global::AgentServer.Structuring.Opcode.OpcodeRxResolver.FromManifest(false, Conf.ClientProfileId).Count, global::AgentServer.Structuring.Opcode.OpcodeTxResolver.FromManifest(false, Conf.ClientProfileId).Count,
+					(Conf.ClientProfileId == "R188607" ? global::AgentServer.Structuring.Opcode.R188607BroadTestMappingSet.RxEntries.Count : global::AgentServer.Structuring.Opcode.BroadTestMappingSet.RxEntries.Count), (Conf.ClientProfileId == "R188607" ? global::AgentServer.Structuring.Opcode.R188607BroadTestMappingSet.TxEntries.Count : global::AgentServer.Structuring.Opcode.BroadTestMappingSet.TxEntries.Count),
+					(Conf.ClientProfileId == "R188607" ? global::AgentServer.Structuring.Opcode.R188607BroadTestMappingSet.ExcludedRxCount : global::AgentServer.Structuring.Opcode.BroadTestMappingSet.ExcludedRxCount), (Conf.ClientProfileId == "R188607" ? global::AgentServer.Structuring.Opcode.R188607BroadTestMappingSet.ExcludedTxCount : global::AgentServer.Structuring.Opcode.BroadTestMappingSet.ExcludedTxCount),
+					(Conf.ClientProfileId == "R188607" ? global::AgentServer.Structuring.Opcode.R188607BroadTestMappingSet.DemandedRxPairs.Count : global::AgentServer.Structuring.Opcode.BroadTestMappingSet.DemandedRxPairs.Count), (Conf.ClientProfileId == "R188607" ? global::AgentServer.Structuring.Opcode.R188607BroadTestMappingSet.DemandedTxPairs.Count : global::AgentServer.Structuring.Opcode.BroadTestMappingSet.DemandedTxPairs.Count));
 				Log.Information("Relay advertise IP for LOGIN_OK: {0}:{1}", Conf.GetRelayAdvertiseIP(), Conf.RelayPort);
 				string buildStamp = GetAssemblyBuildStamp();
 				Log.Information("ServerBuild={0}", buildStamp);

@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public NewTeamLeader(int leaderpos, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_RABBIT_TURTLE_CHANGE_LEADER);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_RABBIT_TURTLE_CHANGE_LEADER);
 			ns.Write(leaderpos);
 			_ = last;
 		}

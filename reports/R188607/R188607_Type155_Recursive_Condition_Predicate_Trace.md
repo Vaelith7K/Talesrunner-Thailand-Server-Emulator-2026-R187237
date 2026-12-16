@@ -1,0 +1,131 @@
+# R188607 Helper Type155 — Recursive Condition Predicate and Resource Crosswalk
+
+Date: 2026-12-15
+Client: `trgame_unpacked(1).exe`
+Client SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`
+Server branch: `work/r187237-room-inner-opcode-compat`
+Research repository: `Vaelith7K/TalesRunner-R188607-Server-Research`
+Research revision: `3b0f4718fc57ba9b1a8ab00085fc4f95aa56654f`
+
+## 1. Helper resource crosswalk
+
+The Helper resource join was repeated from the raw R188607 resources:
+
+| Resource | Blob SHA | Relevant result |
+|---|---|---|
+| `script/mission/levelmission/essencollectionhelpermissioninfo.txt` | `5f115adf89abef74c815b5898b1a74f920f99857` | 103 Helper missions |
+| `script/mission/essenmissionconditiongrouplist.txt` | `63760bde61c1836a1bbe0880357c5fddbc4286bb` | Mission-to-group mapping |
+| `script/mission/essenmissionconditiongroup.txt` | `153ac214aa96134edf33c6b3d32bf4758f303804` | Condition records |
+| `script/mission/essenmissionconditiongroupdesc.txt` | `d7e8c5b938f7d69339f04da4e0677497b8bd8d86` | Human-readable group descriptions |
+| `script/mission/tblembleminfo.txt` | `a4a0a507f4f5c273006143832a92ee942dcaed91` | 1,420 EmblemInfo records |
+
+Among all 103 Helper mission condition groups, Type155 occurs exactly once:
+
+- MissionID: `23769`
+- GroupNum: `13360`
+- ConditionNum: `62333`
+- Type: `155`
+- OperatorType: `2`
+- GoalPoint: `2100000000`
+- Accumulative: `true`
+- Group description: `칭호 %d개 획득` (“Acquire %d titles”)
+
+The human-readable objective is therefore a title-acquisition objective. The very large condition GoalPoint above is the raw resource value; it must not be replaced with a guessed target of 2. The StepInfo/resource path remains a separate source for step targets.
+
+## 2. EmblemInfo field used by Type155
+
+The EmblemInfo copy routine at `0x1410453C0` copies these adjacent fields from each parsed record:
+
+- byte at record +`0x38`
+- DWORD at record +`0x3C`
+- DWORD at record +`0x40`
+- DWORD at record +`0x44`
+
+Cross-checking the parsed field order with the `tblEmblemInfo.txt` header identifies +`0x38` as `fdType`, +`0x3C` as `fdHiddenRank`, and +`0x40` as `fdItemNum`. Type155's enumerator reads +`0x3C`, so its lookup key is `fdHiddenRank`; it does not directly read `fdItemNum` at this lookup site.
+
+The CSV header has an empty unnamed column after `fdName`, but data rows omit that empty field. A positional split against the header therefore shifts labels: the boolean-looking value is `fdType`, not `fdHiddenRank`. Re-parsing the 1,420 data rows with quote-aware CSV handling and reconciling the copy offsets shows `fdHiddenRank` is a numeric item-descriptor key; no row has `fdHiddenRank=1`. Example EmblemInfo row 1 has `fdHiddenRank=7538` and `fdItemNum=7526`. This field mapping is metadata evidence only and does not establish per-user ownership.
+
+## 3. Exact Type155 enumeration join
+
+The actual Type155 evaluator case at `0x1417321CA` calls `CTREmblemManager::0x14104B110` and returns the resulting vector size.
+
+The enumerator `0x14104B110` performs this sequence:
+
+1. Walk the EmblemInfo metadata tree owned by `CTREmblemManager` at object offset +`0x10`.
+2. For each metadata record, read DWORD +`0x3C` (the resource field `fdHiddenRank`).
+3. Search the secondary tree rooted at `0x14298A300` using that DWORD as the key.
+4. Read the linked object at tree-node +`0x28`. If its record type at +`0x20` equals 3, require a non-null pointer at +`0xB0` and use that pointer as the condition object.
+5. Call recursive predicate `0x140CB7B10` on the selected condition object.
+6. Append the original EmblemInfo metadata record pointer only when the predicate returns true.
+7. Return the number of appended metadata records to Type155.
+
+This is a filtered EmblemInfo metadata count. It is not a direct count of the separate raw1778 acquisition-user-list records, and the function does not directly read `fdItemNum` or an acquired-emblem identifier at the lookup site.
+
+## 4. Recursive predicate control flow at 0x140CB7B10
+
+The function is recursive and shared: a static call-site scan found 239 direct relative-call references in the Client .text section. It is not an Emblem-only or Type155-only routine.
+
+Verified structural branches:
+
+- When DWORD [object +`0x20`] equals 4, the function walks the child-pointer vector at +`0xD0` through +`0xD8`, recursively evaluates non-null children, and short-circuits true when a child returns true and that child’s byte at +`0x56` is zero. If no child meets that branch, this path returns false.
+- Other branches inspect the pointer at +`0x138`, including a special branch when the pointed record’s DWORD at +`0x04` equals `0x438`. These paths consult thread-local helper/container state and keyed tree lookups using fields including +`0x1C`.
+- Additional branches inspect the pointer/vector structures at +`0xB0`, +`0xB8`, and +`0xC0`, perform keyed lookups, and call shared helper routines including `0x1412887B0`, `0x14128B280`, and `0x141288B00`.
+- The predicate returns a Boolean. Its full condition-type semantics, field names, and exact mapping from those structures to user-owned state are not established.
+
+Do not label the predicate “owned by user” or translate its result into a Server inventory count without proving the secondary tree’s data owner and the meaning of the linked condition objects.
+
+## 5. Ownership and Server boundary
+
+Previously established RTTI identifies the secondary tree owner as the `CClientItemList` object rooted at `0x14298A2E0`, with its tree at +`0x20` / root `0x14298A300`. That class has item-definition loaders such as `_loadItemDesc`, `_loadItemDescEx`, and `_loadFarmItem`. The tree is therefore not proven to be a per-user ownership table. The predicate may still consult account/runtime state indirectly; that dependency remains open.
+
+The separate raw1778 `EMBLEM_ACQUISITION_USER_LIST_ACK` callback updates a different current-context collection. No direct call or pointer linkage from Type155's enumerator to that collection was found. Keep these paths separate.
+
+Server source review remains unchanged:
+
+- Current and legacy Server have `eServer_EMBLEM_ACQUIRE_REQ -> usp_emblem_AcquireEmblem`, but that mutation call is opaque and does not provide a verified user-owned Emblem list/count query.
+- The legacy Emblem User Info List response is a fixed placeholder and contains no per-user SQL read.
+- Routine-name inventory mentions `usp_emblem_GetEmblemUserInfo` and `usp_emblem_GetEmblemInfo`, but no CREATE definitions, result columns, or transitive table schema were available in the inspected sources.
+- No authoritative Server-side Type155 progress source is established.
+
+## 6. Implementation decision
+
+Type155 remains blocked for authoritative Server progress. The objective label says “Acquire %d titles”, but the Client implementation currently proven is “count EmblemInfo metadata rows whose `fdHiddenRank` key resolves to a linked condition object that passes the shared recursive predicate.” These descriptions may be related, but they are not yet proven equivalent.
+
+Next decisive evidence:
+
+1. Identify the exact loader and data rows that populate the secondary `CClientItemList +0x20` tree for keys used by `fdHiddenRank`.
+2. Recover the semantic field mapping and recursive condition types consumed by `0x140CB7B10`.
+3. Prove which parts of that predicate depend on account-owned state versus static metadata.
+4. Inspect actual SQL definitions and table schema for the Emblem routines before designing a read model or additive migration.
+5. Trace the Server success boundary for title acquisition and determine whether it can maintain a durable, idempotent per-user count.
+
+No production C#, opcode, SQL, migration, configuration, or database changes were made. No DB execution, Build, Runtime, packet capture, or Live Client test was performed.
+
+
+## 7. Follow-up: Type155 hidden-rank key resolves to ItemEX row 7538 (runtime object still under trace)
+
+The prior boolean interpretation of `fdHiddenRank` and the later ItemEX-row-1 interpretation are both withdrawn. The first was a CSV header/data alignment error; the second used the wrong numeric key.
+
+- Quote-aware parsing of all 1,420 `tblEmblemInfo.txt` records confirms `fdHiddenRank` is numeric. No EmblemInfo record has `fdHiddenRank=1`. EmblemInfo row 1 has `fdHiddenRank=7538` and `fdItemNum=7526`.
+- ItemEX loader `0x140CC3430` uses the `CClientItemList +0x20` keyed tree and reads its key from the ItemEX `fdNum` column. Research `script/clientiteminfo/tblavataritemdescex.txt` (blob SHA `fc51cef7123a7fdd398a7faf2b7c05a3e6ae8b92`) contains the exact row `7538,10877,10727,false,0,1`: `fdNum=7538`, `fdVirtualItemDescNum=10877`, `fdSupplyItemDescNum=10727`, `fdHasExpireTime=false`, `fdExpireMinute=0`, `fdCount=1`. This is a direct key match between EmblemInfo row 1's `fdHiddenRank` and an ItemEX record loaded into the secondary tree.
+- The referenced base ItemDesc rows are also present in `script/clientiteminfo/tblavataritemdesc.txt` (blob SHA `cf0cca0a8ff569c4d12c6db1e54141f198caa9d3`): row 10877 is `fdType=4`, category 90002, name `หมิงหมิงหมีเหลือง`; row 10727 is `fdType=3`, category 0, name `เสื้อฮู้ดกันหนาวสีเหลือง 30 วัน`. The supply descriptor's type-3 value is consistent with the enumerator's type-3 special case, but does not prove that the runtime object type at +0x20 is copied from this field.
+- Base ItemDesc loader path `0x140CD0C40`, called while loading `tblAvatarItemDesc.txt`, inserts its parsed item-number values through a separate `CClientItemList +0x60` tree. The ItemEX loader uses `CClientItemList +0x20`. Therefore base ItemDesc row 7538 (which also exists and has a similar Emblem name) is not evidence for the +0x20 lookup; ItemEX row 7538 is the relevant key candidate.
+- The inspected ItemEX loader slice did not expose a direct write to the linked object's +0xB0 condition pointer. The exact object returned at tree-node +0x28, how it relates to VirtualItemDesc/SupplyItemDesc, and where its +0xB0 condition object is constructed remain unresolved.
+- The predicate's account-state dependencies and equivalence to durable user-owned title count remain unresolved. Do not implement Type155 as an owned-title count yet.
+
+Next: trace the ItemEX row 7538 value/object construction and its relationship to ItemDesc 10877/10727; identify the +0xB0 condition-object constructor and then trace the predicate's keyed account-state reads. Keep the raw1778 acquisition-user-list path separate until a direct dependency is proven.
+
+
+## 8. Predicate account-state lookup path — 2026-12-15
+
+Further disassembly narrows the recursive predicate from a generic boolean evaluator to an item-condition/account-state evaluator. This still does not prove that the condition means “owns the Emblem/title”; it proves that keyed state records are consulted.
+
+- Type155 enumerator `0x14104B110` calls predicate `0x140CB7B10` for each EmblemInfo candidate after resolving its `fdHiddenRank` key through the secondary ItemEX tree.
+- In predicate `0x140CB7B10`, the nested-condition loop reads each child record's condition type as `WORD [child+0]` and condition key as `DWORD [child+0x1C]`. It calls `0x141288B00` with those values and a state context obtained from `0x1412887B0` (other branches use `0x14128B280` / `0x14128B630`).
+- Wrapper `0x1412889F0` independently confirms the lookup route: it searches `CClientItemList +0x20` by the supplied ItemEX key, reads the value at tree-node `+0x28`, and when its `+0x20` type is 3, unwraps the non-null `+0xB0` object. It then forwards the unwrapped object's `WORD [0]` and `DWORD [+0x1C]` into `0x141288B00`.
+- Helper `0x141288B00` maps the condition-type word to a 0x30-byte slot in the state context, looks up the ItemEX key in `CClientItemList +0x20`, and, when the slot's `+0x28` map is present, calls `0x141287860` to find a keyed record. A returned record passes the direct-count branch only when `DWORD [record+0x1A] > 0` (subject to the descriptor condition fields at `+0x4C` / `+0x2`).
+- If that per-type record path is unavailable, `0x141288B00` checks the context flag at `+0xE70`; when the fallback is enabled it searches two separate keyed trees at `+0xE78` and `+0xE88` for the same ItemEX key. The helpers `0x141288A80` and `0x141288AC0` perform these two membership checks.
+- This is strong evidence that the recursive predicate evaluates ItemEX-keyed item/account state (including a positive count path and two membership paths), not only static EmblemInfo metadata. The exact meaning of the condition-type enum, the two fallback trees, the `+0x1A` count field, and the type-3 `+0xB0` object remain unlabelled. Do not equate these checks with durable title ownership without mapping the resource semantics.
+- For EmblemInfo row 1, the ItemEX key is 7538, whose ItemEX row references VirtualItemDesc10877 and SupplyItemDesc10727. The predicate's actual child condition records may contain additional keys/types; the current evidence does not prove that the `fdHiddenRank` value itself is the final inventory item key passed to `0x141288B00`.
+
+Next: map the condition-type word and the `+0x1C` key fields to the `EssenCollectiveRequiredCondition` / `ScriptCollectiveAttrConditionDesc` resource data if those resource files can be obtained, then trace where the type-3 `+0xB0` object is attached to ItemEX values. Keep ownership/title semantics as unresolved until that crosswalk is proven.
