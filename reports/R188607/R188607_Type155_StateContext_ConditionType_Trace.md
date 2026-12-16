@@ -437,3 +437,24 @@ Each is constructed through `0x140029AF0`; the initializer then proceeds through
 There is now a proven consumer-side path from a global Type-3 descriptor (`0x14298A300`) into `0x140CB7B10`, plus a confirmed initialization cluster for the three CollectiveAttr/RequiredCondition Client resources. This narrows the next task to identifying which parser/resource populates the global registry and whether that loader has any concrete connection to the Type155 State Map writer or the separate TLS context `+0x08) membership map. No Server authority, persistence, or SQL schema can yet be inferred.
 
 Binary evidence: `/mnt/data/files/trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. No production source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/Live Client test.
+
+
+## 28. The three Collective resources dispatch to distinct parser entrypoints
+
+The initialization frame at `0x141908003` was followed through the dispatcher call `0x140CE5200` to resolve which parser receives each path. The local string objects are passed as pointers in the dispatch descriptor; the dispatcher invokes separate functions for each field:
+
+| Client resource path | Caller local object | Dispatcher field | Parser entrypoint | Parser signature evidence |
+|---|---:|---:|---:|---|
+| `ScriptCollectiveAttrConditionDesc.txt` | `[rsp+0x3C8]` | `[rbp+0xA0]` | `0x140CCD270` | 3-column regex at `0x141CD19C8`; diagnostic/header `[columnNum Max Over]` at `0x141CD19E0` |
+| `EssenCollectiveAttr.txt` | `[rsp+0x3E8]` | `[rbp+0xA8]` | `0x140CCDFB0` | 2-column regex at `0x141CD18F8` |
+| `EssenCollectiveRequiredCondition.txt` | `[rsp+0x408]` | `[rbp+0xC0]` | `0x140CCFF80` | 3-column regex at `0x141CD19C8`; diagnostic/header `[columnNum Max Over]` at `0x141CD19E0` |
+
+This corrects an important possible over-grouping: although the paths are initialized together, they do **not** all enter the same parser. `EssenCollectiveAttr.txt` is handled by a distinct parser using a two-column pattern; the description and required-condition resources enter separate parser functions using the three-column pattern. The three-column pattern and header are shared by the latter two, but that alone does not prove identical record schema or output destination.
+
+The dispatcher call order also shows these are separate stages within one bulk resource-init routine, not a single combined parse. Static inspection of the parser bodies so far has not established a direct write to global tree `0x14298A300` or the TLS-accessed context `+0x08` root. Their temporary trees and TLS parser outputs must remain distinct until a concrete transfer/insertion edge is found.
+
+### Updated conclusion
+
+The likely loader investigation can now be split accurately: trace `0x140CCD270` for ScriptCollectiveAttrConditionDesc, `0x140CCDFB0` for EssenCollectiveAttr, and `0x140CCFF80` for EssenCollectiveRequiredCondition independently. The common initialization wrapper is `0x140CE5200`; it is a dispatcher, not evidence that these resource tables share one output registry. No proven connection yet to Type155's 0x24-byte State Map source records, global registry population, or TLS context `+0x08).
+
+Binary evidence: `/mnt/data/files/trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. No production source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/Live Client test.
