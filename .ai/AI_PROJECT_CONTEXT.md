@@ -2059,3 +2059,18 @@ Evidence boundary:
 
 No production code, mapping, SQL, runtime config, or DB was changed. No build or live-client test was run.
 
+## 2026-12-16 — R188607 Anniversary TX ACK collision confirmed from generated profile table
+
+A further cross-check of the exact generated R188607 mapping table establishes a concrete egress mismatch, not merely a source enum-name discrepancy:
+
+- Client manifest CSV identifies raw wire 771 as eServer_ANNIVERSARY_RECEIVE_REWARD_ACK.
+- Server legacy ReceiveReward ACK serializer writes logical opcode 1027, eServer_ANNIVERSARY_GET_REWARD_GRADE_LIST_ACK.
+- R188607OpcodeTable currently contains the broad name-matched pair raw399 -> logical1027 (entry eServer_ANNIVERSARY_GET_REWARD_GRADE_LIST_ACK, raw399, logical1027). It contains no Anniversary ACK entry mapping logical1027 to raw771.
+- R188607OpcodeTable.ApprovedTxEntries is empty. The generated broad table is separate and its matching entry resolves logical1027 to raw399. The normal SendAsync(NetPacket) path applies the selected TX resolver exactly once before framing/encryption.
+- Therefore, when broad mappings are enabled, the existing ReceiveReward serializer's logical1027 is translated to raw399, not the R188607 Client's named raw771 ACK. With conservative approved mappings, no TX mapping is applied and the logical opcode remains 1027. Neither current path produces raw771 for this ACK.
+- This is consistent with the previously established RX mismatch: raw1033 is mapped to logical1462 and reaches the legacy ReceiveReward handler, but its response path does not match the R188607 client ACK identity.
+
+Do not simply add logical1027 -> raw771 to the shared manifest yet. ACK771 is a typed client receive case with a parser and observer fan-out already studied, but its exact payload/field semantics and dynamic subscriber are not fully established; the legacy ACK payload (status byte, object number, grade byte, reward item number) must be compared against the parser's actual expected wire structure before any mapping or serializer is approved.
+
+The R188607 opcode table's broad name-intersection is not authoritative protocol equivalence: same/related names do not prove same payload contract. No mapping or production code was changed.
+
