@@ -2872,3 +2872,13 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - Investigated candidate updater 0x14195B18F -> 0x141972BD0. It rebuilds/merges context maps at +0x28 and +0x38, not +0x08; do not conflate these structures. Parser outputs at +0x88, +0xB8, and +0xD0 remain separate as well.
 - Added report section 22 and updated continuity notes only. No production source, opcode map, SQL/schema/migration, runtime configuration or DB changed. No Release build, runtime launch, packet capture or live Client test.
 - Next: classify the other lookup callers and identify actual insertion/write sites for the context+0x08 root, then trace its source resource and semantic owner. Keep RequiredCondition-to-Type3 and Emblem claims blocked until an explicit data-flow edge is found.
+
+
+## 2026-12-16 — Type155 +0x08 map payload and cross-map reader traced
+
+- Inspected helper `0x141970A30`: it looks up the same context+0x08 ordered tree used by the Type-3 predicate, copies matched-node DWORD fields at +0x28/+0x2C/+0x30, and copies a vector range at +0x38 to the caller. The tree node therefore carries scalar payload plus a vector, not only the pair array.
+- Traced `0x141971600`: it iterates a separate context+0x28 tree and calls `0x141970A30` to read corresponding keys from context+0x08, then compares/uses the returned vector. This is a cross-read, not proof that +0x28 populates +0x08.
+- Caller `0x140CB5F28..0x140CB5FBA` first calls `0x141972BD0` (which updates +0x28/+0x38), then `0x141971600`, then `0x141972660`. No +0x08 insertion is visible in this path.
+- Corrected terminology: `0x1419708C0` is TLS-mediated and returns a static context base at `0x142B665B0`; the disassembly proves TLS-mediated access/initialization, not a distinct per-thread allocation. Treat prior “per-thread map” wording as “TLS-accessed context map” unless separate allocation is proven.
+- Added report section 23 and continuity notes only. No production source, opcode map, SQL/schema/migration, runtime configuration or DB changed. No Release build, runtime launch, packet capture or live Client test.
+- Next: trace actual insertion sites into the context+0x08 root and classify callers of `0x141970A30` / `0x141970950`; keep resource owner, schema, Emblem semantics, and Server persistence unresolved.
