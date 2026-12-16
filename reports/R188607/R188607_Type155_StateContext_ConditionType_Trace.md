@@ -532,3 +532,31 @@ Established: the Client Emblem manager's +0xE0 vector index can drive +0xD0 miss
 Not established: semantic names for the IDs, vector elements, sentinel record, or nested fields; whether every Emblem mission row follows this branch; any direct connection to global Type-3 registry `0x14298A300`; any direct connection to TLS context +0x08; or any connection to the 0x24-byte Type155 State Map source records / writer `0x141602530`. The descriptor in this path is retrieved from the secondary object's +0x20 tree, which must remain distinct from the global registry unless a further dataflow edge is proven.
 
 Binary evidence: `/mnt/data/files/trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. No production Server source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/packet/Live Client test.
+
+## 32. Emblem mission rows: the +0xE0 index is keyed by one parsed field and stores +0xD0 record IDs
+
+A second pass through the complete loader 0x141045E60 and the Emblem consumers resolves the relationship between the two indexes more precisely.
+
+### Parsed fields and index construction
+
+- The loader requires exactly seven row tokens. It converts four token positions through CRT atoi: token index 3 is stored in local [rsp+0x50]; token index 4 in [rsp+0x58]; token index 5 in [rsp+0x54]; and token index 6 in [rsp+0x5C].
+- The +0xD0 tree is keyed by token index 3 ([rsp+0x50]). Its 24-byte payload begins at node +0x28 and receives the four parsed DWORDs in this in-memory order: token 3 at payload +0x00, token 5 at +0x04, token 4 at +0x08, and token 6 at +0x0C. The following QWORD at payload +0x10 is initialized from a separate local value; its later runtime population is described below. The domain names of these columns remain unknown.
+- The +0xE0 tree is keyed by token index 5 ([rsp+0x54]). 0x1403CA410 finds/inserts that key, and 0x140048940 appends token index 3 ([rsp+0x50]) to the associated DWORD vector.
+- Therefore the proven relation is token-5 value -> vector of token-3 IDs, and each vector ID is a key into the same manager's +0xD0 tree. This is the concrete meaning of the +0xE0-to-+0xD0 index edge at the structural level; it is not yet a semantic label such as category, mission group, or emblem ID.
+
+### Special payload state and runtime pointer
+
+- 0x1410477D0 returns the +0xD0 payload. If payload +0x10 is null while payload +0x00 is nonzero, it resolves a pointer through 0x141722140 and 0x141726D80, then stores that pointer at payload +0x10. Thus payload +0x10 is a runtime-resolved pointer field, not another directly parsed integer column.
+- Consumer 0x141048740 iterates the +0xE0 vector and resolves each token-3 ID through +0xD0. It branches on payload +0x0C (the parsed token-6 DWORD):
+  - 0xFFFFFFFF: follows the runtime pointer at payload +0x10, reads the pointed object's +0x98 DWORD vector, and resolves those nested IDs through another Client manager/index chain. A nested record is accepted only when its kind DWORD at +0x08 is 0x0C; its DWORD at +0x10 is then passed to 0x141047460, which can reach the Type-3 descriptor and recursive evaluator.
+  - 1: adjusts the local vector-count threshold before the routine continues.
+  - Other values: the routine performs an additional lookup in a separate Client manager tree and counts successful matches before deciding its Boolean result.
+- A related predicate at 0x1410481F0 also uses the +0xD0 payload: payload +0x0C equal to zero returns true immediately; otherwise it uses payload +0x04 (the parsed token-5 value) to find the corresponding +0xE0 vector and checks its referenced +0xD0 records against a separate manager tree, including a record-state comparison at node +0x30 == 2. This is further evidence that the four parsed values control distinct branches, but their domain labels are still not proven.
+
+### Updated boundary
+
+The loader and consumers now establish the following structural schema: token 3 is the +0xD0 record key; token 5 groups token-3 IDs in +0xE0; token 4 and token 6 are additional per-record values; and payload +0x10 is lazily resolved runtime state. Token indices 0–2 have not been assigned semantics by this pass. The special token-6 value 0xFFFFFFFF selects a nested-object/vector path that eventually reaches the Type-3 evaluator.
+
+This still does not prove the text-column names, the exact business meaning of the IDs or flags, a connection to global Type-3 registry 0x14298A300, TLS context +0x08, or Type155's 0x24-byte State Map records / writer 0x141602530. No Server or SQL changes are justified yet.
+
+Binary evidence: /mnt/data/files/trgame_unpacked(1).exe, SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. Static disassembly only; no Build/runtime/packet/Live Client test.
