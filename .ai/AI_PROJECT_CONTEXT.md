@@ -2201,3 +2201,12 @@ The R188607 opcode table's broad name-intersection is not authoritative protocol
 - `0x14060B450` returns the matched registry node's `+0x40` field through an output pointer; the inspected `0x1419C7E60` caller does not consume that payload on the success path. Its type and insertion/population path remain unknown.
 - Continue Type155 research by tracing registry insertion and the successful `CPropertyCollectiveRequiredConditionTable` lifecycle, then connect parsed resource data to the Type-3 descriptor and 0x24-byte state-record provider. Do not infer Emblem ownership or Server persistence from path registration/existence checks.
 - Evidence report: `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md` section 15. No production source or SQL changes; no Build/runtime/Live Client test.
+
+
+## Type155 registry payload follow-up — 2026-12-16
+
+- The value at registry node `+0x40` is consumed as a numeric record index in at least two generic resource paths, not as a universal pointer.
+- One consumer (`0x14060B350`) indexes a context array bounded by `+0x1A0/+0x1A8` with `0xE5`-byte records. Another (`0x141A60500`) indexes a different array in the same offset range with `0x11D`-byte records. Both validate index bounds before copying a fixed-size record into a generic resource object builder.
+- The `0x14002AC30` caller's failure literal is `CTextFileToPackage - "%s"`; this is a generic text-to-package path and is not proven to be the required-condition loader.
+- Do not associate either record format with `EssenCollectiveRequiredCondition.txt` or Type155 until the table owner/parser and Type-3 descriptor link are proven. Continue tracing registry insertion and the required-condition table's successful load lifecycle.
+- Evidence: `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md` section 16.
