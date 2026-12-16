@@ -1782,3 +1782,14 @@ This pass re-fetched the active branch source and revalidated the three selected
 ### Engineering decision
 
 No production code, opcode approval/mapping, SQL/schema, runtime configuration, or database changed. No build, runtime, packet-capture, or live Client test was performed. Keep Rank 1 open; these three subflows are not yet end-to-end complete. Continue with Client receive/parser ownership and authoritative Server/DB progress and reward sources before implementation.
+
+
+## 2026-12-17 — Collection and Daily Mission family separation revalidation
+
+A further source pass checked the ordinary Collection Mission and ordinary OneDay Mission routes against the EventChannel Renewal paths to prevent accidental reuse of similarly named legacy systems.
+
+- R188607 raw1647 `COLLECTION_MISSION_GET_USER_MISSION_REQ` maps to logical1083 and has a dedicated ClientConnection case calling `Mission.Handle_CollectionMissionInfo`. That handler reads exactly one Int32 collection type and sends `CollectionMissionInfo_ACK` whether the type is known or unknown (unknown types are logged). This is **not** the Collection Helper raw615 -> logical1747 path, whose current default dispatch returns an empty map via PackedAckMap. The two Collection families must remain separate.
+- R188607 raw1186 `ONEDAY_MISSION_GET_USER_ONEDAY_MISSION_REQ` maps to logical1848 and calls `Mission.Handle_GetUserDailyMissionInfo`. The handler reads a count followed by that many Int32 values and sends the ordinary `GetUserDailyMission_ACK`. The finish-count request raw1431 -> logical1484 separately calls `Handle_GetDailyMissionFinishedInfo` and returns `DailyMissionFinishedInfo_ACK`.
+- These ordinary Daily Mission routes are distinct from EventChannel Renewal GetBtn raw1033 -> logical1462 -> legacy Anniversary handler, and from Daily Event Mission status raw1123 -> logical205 -> `UnknownHandle.Handle_FF5602` (User Book Mission callback path). Names containing “Daily/Event/Mission” are not sufficient to merge the routes.
+- Existing ordinary Collection Mission handler/serializer existence does not prove the EventChannel Renewal Collection Helper user-list or reward-step protocol. Do not route raw615 or raw1651 to these older handlers without Client payload equivalence and authoritative state/reward evidence.
+- Source revalidation only; no production code, opcode table, SQL/schema, runtime configuration, or DB changed. No Release build, runtime, packet capture, or Live Client test was performed.
