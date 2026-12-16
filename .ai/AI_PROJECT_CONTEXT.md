@@ -2192,3 +2192,12 @@ The R188607 opcode table's broad name-intersection is not authoritative protocol
 - `0x1419C7E60` uses `0x140608F30` and `0x14060B450` to perform a generic path registry lookup against a tree at context `+0x1B8`, followed by path-shape checks and an indirect callback via `0x141C66318`. This is not yet a proven file parser.
 - The registry lookup returns a node-associated `+0x40` field; its type and callback semantics are unresolved. The required-condition failure helper `0x141C15820` logs a selected path and cleans up object field `+0x1D8`, so it remains diagnostic/cleanup evidence only.
 - Continue by resolving the registry node `+0x40` payload and indirect callback slot, then connect the successful parser to the Type-3 descriptor and State Map writer. Type155/Emblem ownership and Server persistence remain unproven. No production code/SQL/mapping/config changed; no Build/runtime test.
+
+
+## Type155 resource path investigation — 2026-12-16 update
+
+- The indirect call at Client VA `0x141C66318` is not a Type155 callback. It is an Import Address Table entry resolving to `GetFileAttributesA`; `0x1419C7E60` passes a path pointer and treats `0xFFFFFFFF` (`INVALID_FILE_ATTRIBUTES`) as failure.
+- The generic path routine therefore does an in-memory path-key registry lookup followed, on the fallback branch, by an OS filesystem-attribute/existence check. Neither operation is the text parser or Type-3 descriptor constructor.
+- `0x14060B450` returns the matched registry node's `+0x40` field through an output pointer; the inspected `0x1419C7E60` caller does not consume that payload on the success path. Its type and insertion/population path remain unknown.
+- Continue Type155 research by tracing registry insertion and the successful `CPropertyCollectiveRequiredConditionTable` lifecycle, then connect parsed resource data to the Type-3 descriptor and 0x24-byte state-record provider. Do not infer Emblem ownership or Server persistence from path registration/existence checks.
+- Evidence report: `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md` section 15. No production source or SQL changes; no Build/runtime/Live Client test.
