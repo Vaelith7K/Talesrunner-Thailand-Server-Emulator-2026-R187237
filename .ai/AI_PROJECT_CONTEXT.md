@@ -2074,3 +2074,11 @@ Do not simply add logical1027 -> raw771 to the shared manifest yet. ACK771 is a 
 
 The R188607 opcode table's broad name-intersection is not authoritative protocol equivalence: same/related names do not prove same payload contract. No mapping or production code was changed.
 
+
+
+## 2026-12-16 — ACK771 zero-status payload width mismatch
+
+- Client parser 0x14078BB10 zero-status branch reads UInt8 status, DWORD, DWORD, UInt8, DWORD count, count repeated DWORD values, and one trailing DWORD. Each repeated DWORD is normalized into a 20-byte in-memory record. For count=0, minimum consumed body is 18 bytes including status.
+- Nonzero status bypasses the success payload reads and dispatches an empty record range with status.
+- Legacy Server Anniversary_ReceiveReward_ACK emits 10 bytes total (status + Int32 + UInt8 + Int32), so it cannot satisfy ACK771's zero-status parse structure. This is a confirmed payload mismatch in addition to logical1027 -> raw399 vs required Client raw771.
+- Parser field semantics and ACK771 wrapper runtime observer remain unknown. No production changes/build/live test.
