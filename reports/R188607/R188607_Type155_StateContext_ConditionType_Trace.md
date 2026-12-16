@@ -574,3 +574,29 @@ To avoid conflating descriptor kind 3 with a condition-node type, the entry of r
 The proven Emblem route resolves a kind-3 descriptor wrapper, unwraps +0xB0, then enters a recursive evaluator that dispatches on the unwrapped node's +0x20 value. Kind 4 is a recursive child-container form with a per-child +0x56 gate. This distinction is important for future Type155 work: descriptor kind 3, evaluator node kind 4, and Type155's external condition-type identifiers must remain separate namespaces unless a concrete mapping is found.
 
 Binary evidence: /mnt/data/files/trgame_unpacked(1).exe, SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. Static disassembly only; no Build/runtime/packet/Live Client test.
+## 34. State Map writer input is a separate 0x24-byte record collection grouped by DWORD +0x06
+
+A focused re-disassembly of 0x141602530 and its builder 0x141287BB0 clarifies the exact record transformation used by the per-condition-type state map.
+
+### Writer dispatch and per-type slot selection
+
+- 0x141602530 receives the condition-type value in DX and a source-vector pointer in R8. It obtains the shared state context through 0x1412887B0, resets the selected type map through 0x141288DA0, and then calls 0x141287BB0 to rebuild the selected slot from the supplied source vector.
+- For condition types 55–200, the slot address is computed as shared-context base + type * 0x30. For types 201–222, the storage region at base +0xA78 is indexed by (type - 201) * 0x30, while the rebuild destination is normalized to slot (type - 146), i.e. slots 55–76. This confirms Type155 is within the direct 55–200 range; it is not in the 201–222 normalization branch.
+- The function pointer for 0x141602530 is present at entry 20 (byte offset +0xA0) in the contiguous pointer array beginning at 0x141F52960. No direct CALL xref to this target was found in the code scan; the exact dispatcher/owner and the producer of R8 remain unresolved. Do not label the array a vtable or assign a class name without RTTI/constructor evidence.
+
+### Builder 0x141287BB0: source-record grouping
+
+- The builder copies the supplied source vector into the selected slot's record vector. The loop advances source records by exactly 0x24 bytes, so the input element stride is 36 bytes.
+- For each record, it reads an unaligned DWORD key at record +0x06. It allocates a 0x30-byte ordered-tree node, stores that key at node +0x20, and stores the record's index in the copied vector at node +0x28. The slot therefore contains both the original 0x24-byte record vector and an ordered index from key (+0x06) to record index.
+- Duplicate-key handling is delegated to 0x141287D80/0x1412878E0. The helper also reads a DWORD at record +0x1A and uses its positive/non-positive state to select the record-copy/update path. This is a structural field observation only; do not call it a count/threshold until the record schema is identified.
+- The map builder does not unwrap Type-3 descriptors or directly invoke the recursive condition evaluator in the examined path. It is a per-type index over opaque 0x24-byte records.
+
+### Relationship to the Emblem mission resource
+
+The Emblem mission loader 0x141045E60 constructs a separate manager-owned +0xD0 index from a 24-byte parsed payload and a +0xE0 token-5-to-token-3-ID vector. The State Map builder instead consumes 36-byte records and indexes them by DWORD +0x06. No conversion, shared owner, shared vector, or call edge connecting those two structures has been identified. Their similar use of ordered trees is not sufficient to merge them.
+
+### Updated boundary
+
+We now know the State Map's input record stride, key offset, index-node value, per-type slot arithmetic, and the separation from the Emblem mission loader's 24-byte payload. The missing edge is upstream: identify the owner/dispatcher that selects pointer-array entry 20 and supplies the R8 record vector for Type155, then compare the resulting records with the Emblem/Type-3 descriptor source. Until that is established, no Server or SQL implementation should be inferred.
+
+Binary evidence: /mnt/data/files/trgame_unpacked(1).exe, SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. Static disassembly only; no Build/runtime/packet/Live Client test.
