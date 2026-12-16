@@ -2862,3 +2862,13 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - `0x140CB5B50` iterates candidate DWORDs from its descriptor/vector and calls the same predicate.
 - Important offset correction: this predicate reads the tree root at TLS context `+0x08`; exact RequiredCondition parser `0x140CCFF80` adopts its local tree at TLS `+0xD0`. Nearby parser `0x140CCFBF9` writes to TLS `+0xB8`, and parser near `0x140CC8F6D` writes another region near `+0x88`. These are distinct structures; the producer for TLS+`0x08` is not identified. Do not claim RequiredCondition parser directly supplies the predicate tree.
 - Updated report section 21 and continuity docs. No production source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No build/runtime/live-client test.
+
+
+## 2026-12-16 — Type155 context-root initialization and adjacent map updater separated
+
+- Re-fetched current branch docs and verified the active branch head before continuing; branch is work/r187237-room-inner-opcode-compat, HEAD dfe126951bd551985ecca23e62c36afb599b9321.
+- Inspected 0x1419708C0 / 0x1419705A0: the accessor uses a TLS slot and returns the context base at 0x142B665B0; its initializer allocates multiple independent ordered-tree sentinel roots, including the root pointer at context+0x08. This proves initialization only, not entry population or semantic ownership.
+- Rechecked direct 0x141970950 callsites. The Type-3 predicate uses the +0x08 root; other callers include 0x140114A6C, 0x1401165AF, 0x14011AB3C, 0x1405C5261, 0x1411E6FDA, and 0x1412C0E8A. No producer was proven.
+- Investigated candidate updater 0x14195B18F -> 0x141972BD0. It rebuilds/merges context maps at +0x28 and +0x38, not +0x08; do not conflate these structures. Parser outputs at +0x88, +0xB8, and +0xD0 remain separate as well.
+- Added report section 22 and updated continuity notes only. No production source, opcode map, SQL/schema/migration, runtime configuration or DB changed. No Release build, runtime launch, packet capture or live Client test.
+- Next: classify the other lookup callers and identify actual insertion/write sites for the context+0x08 root, then trace its source resource and semantic owner. Keep RequiredCondition-to-Type3 and Emblem claims blocked until an explicit data-flow edge is found.
