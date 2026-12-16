@@ -231,3 +231,18 @@ Further disassembly narrowed the generic path after resource-path registration:
 ### Revised conclusion
 
 The investigation has progressed from a string xref to a generic resource-registry lookup/validation path, but **the type-specific load callback and successful parser are still unknown**. The returned registry node field at `+0x40`, indirect callback slot `0x141C66318`, and the object lifecycle around the required-condition table are now concrete follow-up targets. Do not equate generic path lookup with successful resource parsing, and do not claim a Type155/Emblem association or Server persistence from these Client-only routines.
+
+
+## 15. Correction: the indirect slot is the Windows file-attributes API, not a resource callback
+
+A recheck of the indirect call at `0x141C66318` resolves the ambiguity left in section 14:
+
+- At `0x1419C8081`, the caller passes the normalized path pointer in `RCX` to the function pointer stored at `0x141C66318`. It compares the returned `EAX` against `0xFFFFFFFF`; a non-`0xFFFFFFFF` result is treated as success, while `0xFFFFFFFF` is treated as failure.
+- The pointer slot lies in the executable's Import Address Table range (`.rdata`, IAT RVA `0x1C66000`). Its on-disk thunk resolves to the import-by-name record for `GetFileAttributesA` (hint `0x025C`), matching the one-argument path signature and `INVALID_FILE_ATTRIBUTES` failure sentinel.
+- The same IAT slot is called at multiple independent sites (including `0x1402E4B48`, `0x14041BE8C`, `0x14060D30F`, `0x14083B9D3`, `0x140855BB4`, `0x14085609F`, and `0x140FCA74C`), consistent with a shared imported OS API rather than a Type155-specific callback.
+- Therefore `0x1419C7E60`'s final branch is a filesystem-attribute/existence check. It is not the successful text-file parser, a Type-3 descriptor factory, or a resource-specific host callback.
+- The earlier registry lookup through `0x14060B450` remains separately confirmed: it searches the tree at context `+0x1B8` and writes the matched node's `+0x40` value to the output pointer. In the inspected `0x1419C7E60` caller, that output value is not dereferenced; a registry hit takes the early-success branch. The meaning and population of the node payload remain unresolved.
+
+### Updated conclusion
+
+The generic path is now narrowed to (1) an in-memory path-key registry lookup and (2) a fallback `GetFileAttributesA` check. This closes the identity of the indirect slot but does **not** identify the type-specific parser, successful table loader, Type-3 descriptor constructor, or source-record provider. Continue by tracing the registry tree's insertion/population path and the required-condition table object's successful load lifecycle; do not treat filesystem existence as proof that the text file was parsed.
