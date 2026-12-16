@@ -2236,3 +2236,10 @@ The R188607 opcode table's broad name-intersection is not authoritative protocol
 - Three regex captures are confirmed, but their semantic mapping to node fields is unknown. `0x14008F9B0` and `0x1400D7BB0` are generic temporary-state initializers, not proven Type155 constructors. `0x140CE5200` treats loader false as a resource-initialization failure.
 - Do not claim RequiredCondition schema, CPropertyCollectiveRequiredConditionTable ownership, Type-3 descriptor creation, Emblem ownership, State Map source-record provider or Server persistence. No production source or SQL changes; no build/runtime/live-client verification.
 - Next: trace the ordered tree's post-parse consumer/adoption path and resolve the IAT conversion target before attempting the Type-3/State Map linkage.
+
+
+## Type155 RequiredCondition parser import resolution — 2026-12-16
+
+- PE import-table parsing resolved IAT VA `0x141C67320` to CRT `atoi` from `api-ms-win-crt-convert-l1-1-0.dll` (hint 80). The row-tree insertion callsite `0x140CD13B1` uses its EAX result as the DWORD key stored at node `+0x1C`.
+- The exact source-column meaning and other capture mappings remain unknown; do not equate this integer key with an Emblem ID or condition type without a consumer-side proof. See Type155 trace report section 20.
+- No production source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No build/runtime/live-client verification.
