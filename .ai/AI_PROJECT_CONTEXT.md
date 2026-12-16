@@ -2381,3 +2381,8 @@ The R188607 opcode table's broad name-intersection is not authoritative protocol
 - Inspected neighboring executable method `0x1415EEED0` (one of the table's early function entries). It gets the CClientItemList singleton through `0x140031CD0`, searches member +0x20 using its input ID, unwraps kind-3 value through +0xB0, and branches on descriptor WORD[+0x02] (including 0xB1). It then calls other subsystem methods. This is another Type-3 registry consumer, not a writer.
 - This confirms the global registry is consumed by more than the Emblem/State Map path, but does not reveal who inserts descriptors. Continue searching for a producer/loader that passes the global +0x20 tree to an insertion helper, not merely another lookup consumer.
 - No production changes or runtime tests.
+
+
+## Type155 follow-up boundary — 2026-12-17
+
+The indirect-call scan produced a false lead at Client VA `0x1407A1303`. Its surrounding diagnostic identifies a `CNetClientManager::Server_SHU_PROTOCOL` deserialization path; its R8 qword is read from a stream field, and the dispatch object's vptr is not tied to `0x141F52960`. Do not treat the matching `+0xA0` offset as proof that this calls `0x141602530`. The State Map batch-vector producer and dispatch owner remain unresolved. See the Type155 trace report's latest section for the exclusion evidence.
