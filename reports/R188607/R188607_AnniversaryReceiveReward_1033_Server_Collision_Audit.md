@@ -139,3 +139,28 @@ The legacy and current Anniversary.cs / AnniversaryHolder.cs files are byte-iden
 
 No production code, opcode mapping, SQL, database or runtime configuration was changed. No build or live-client test was run.
 
+
+
+## 10. ACK771 success-branch wire width is incompatible with the legacy ACK body
+
+A focused re-disassembly of Client parser VA 0x14078BB10 establishes the read order on its leading-status-zero branch:
+
+1. Read one leading UInt8 status.
+2. When status is zero, read DWORD A (4 bytes), DWORD B (4 bytes), and one UInt8 field.
+3. Read a DWORD repeat count N.
+4. Read N repeated DWORD values (4 bytes each). Each value is normalized into a 20-byte in-memory record: DWORD 100, the repeated value, DWORD 1, and QWORD 0x7FFFFFFF.
+5. Read one additional DWORD after the repeated list. If it equals 4, the parser copies an extended block from its listener/context object (source offsets beginning at +0x5440) and passes that state through helper 0x1406B1BE0; this branch does not read another variable-length packet block at that point.
+6. Dispatch the status and vector-like range through listener virtual slot +0x1118 (slot 547).
+
+For N=0, the zero-status branch still consumes at least 18 bytes including the leading status: 1 + 4 + 4 + 1 + 4 + 4. The legacy Server Anniversary_ReceiveReward_ACK body is only 10 bytes total: status byte + Int32 object number + UInt8 grade + Int32 reward item number. It cannot satisfy the Client parser's minimum zero-status read sequence. The two 32-bit fields, one-byte field, count, and post-list DWORD have not been semantically identified; do not relabel them as object/action/reward fields without further evidence.
+
+On a nonzero leading status, the parser skips the zero-status payload reads and dispatches an empty repeated-record range with that status. This is a distinct parse path; the business meaning of each status remains unknown.
+
+Updated evidence boundary:
+- **Confirmed:** zero-status read widths/order and 20-byte normalized record construction at 0x14078BB10.
+- **Confirmed:** minimum zero-status parse consumption is 18 bytes when N=0.
+- **Confirmed:** legacy Server ACK serializer emits 10 bytes total (status + 4 + 1 + 4).
+- **Confirmed:** the legacy ACK body is structurally too short for Client ACK771's zero-status branch, independently of the already-confirmed opcode mismatch.
+- **Unknown:** semantic identity of parser fields, whether the trailing DWORD's value 4 is a particular mode/selector, and the runtime observer selected by wrapper 0x1415DE500.
+
+No production code, opcode mapping, SQL/schema/migration, runtime configuration or DB was changed. No build or live-client test was performed.
