@@ -2257,3 +2257,11 @@ The R188607 opcode table's broad name-intersection is not authoritative protocol
 - Report section 22 records that accessor 0x1419708C0 uses a TLS slot and returns the context base at 0x142B665B0; initializer 0x1419705A0 allocates multiple independent tree sentinels, including the root pointer at context+0x08. This confirms initialization, not entry population or semantic owner.
 - Type-3 predicate lookup uses context+0x08. The adjacent updater 0x14195B18F -> 0x141972BD0 operates on context+0x28 and context+0x38 instead. Keep these separate from parser outputs at +0x88, +0xB8 and +0xD0.
 - Other direct lookup callsites were enumerated, but no context+0x08 entry producer was proven. Continue tracing insertion/write sites and classify lookup callers before assigning resource/schema meaning. No production or SQL changes; no build/runtime/live-client verification.
+
+
+### Type155 +0x08 map payload follow-up — 2026-12-16
+
+- Report section 23: helper 0x141970A30 reads context+0x08 tree nodes, returning DWORD payload at +0x28/+0x2C/+0x30 and copying the vector at +0x38. Type-3 predicate scans pair elements from the same lookup family, but pair semantics remain unnamed.
+- 0x141971600 iterates a separate context+0x28 tree and cross-reads matching keys from context+0x08 through 0x141970A30. Caller 0x140CB5F28..0x140CB5FBA updates +0x28/+0x38 first, then runs this cross-read; no +0x08 insertion is proven.
+- Terminology: 0x1419708C0 is TLS-mediated and returns a static context base; current evidence does not prove a distinct per-thread allocation. Use “TLS-accessed context map,” not definitively “per-thread map.”
+- Continue tracing actual +0x08 insertion sites and lookup-helper callers. No production/SQL changes or build/runtime/live-client verification.
