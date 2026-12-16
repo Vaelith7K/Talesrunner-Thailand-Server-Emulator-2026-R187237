@@ -458,3 +458,29 @@ The dispatcher call order also shows these are separate stages within one bulk r
 The likely loader investigation can now be split accurately: trace `0x140CCD270` for ScriptCollectiveAttrConditionDesc, `0x140CCDFB0` for EssenCollectiveAttr, and `0x140CCFF80` for EssenCollectiveRequiredCondition independently. The common initialization wrapper is `0x140CE5200`; it is a dispatcher, not evidence that these resource tables share one output registry. No proven connection yet to Type155's 0x24-byte State Map source records, global registry population, or TLS context `+0x08).
 
 Binary evidence: `/mnt/data/files/trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. No production source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/Live Client test.
+
+
+## 29. Collective parser outputs: EssenCollectiveAttr builds an object-owned keyed three-slot table
+
+The parser bodies were followed beyond their regex setup to identify concrete output writes. This establishes resource-local data structures, but still does not identify the producer of the global Type-3 registry at `0x14298A300`.
+
+### EssenCollectiveAttr.txt — parser `0x140CCDFB0`
+
+- The bulk dispatcher `0x140CE5200` invokes this parser with the shared resource-loader object in RCX and the path/string descriptor in RDX. The parser preserves that object in R13.
+- After splitting each row with the two-column regex at `0x141CD18F8`, it converts both fields through the CRT `atoi` IAT at `0x141C67320`.
+- The first integer is decomposed: for a positive value, integer division by 10 becomes the ordered-tree key; the remainder modulo 10 selects a one-based slot. For a non-positive value, the code uses the fallback key held in R14D.
+- It calls `0x1403CA410` with the address of loader-object member `R13+0x80` and the computed key. The helper searches/inserts an ordered-tree node (40h-byte allocation; key at node +0x20; payload begins at +0x28) and returns the payload address.
+- It calls `0x140220060` to ensure the payload vector has three 8-byte elements, then writes the second parsed integer into the selected slot at `vector_begin + (abs(first_integer) % 10 - 1) * 8`. The selected index is bounds-checked against the vector length before the write.
+- Therefore, the proven output shape is an object-owned ordered map from a derived integer key to a three-element integer vector, populated by the two-column resource parser. This is structural evidence only; do not assign domain names to the key/slots or infer that this is the Type155/Emblem registry.
+
+### ScriptCollectiveAttrConditionDesc.txt — parser `0x140CCD270`
+
+- The same dispatcher passes the same loader object as RCX. This parser uses its own three-column regex and its own local parsing/temporary structures.
+- In the later row-processing path, it looks up the integer key R14D in an ordered tree reached indirectly through loader-object member `[R13+0x20]`. A matched node's payload pointer at +0x28 is advanced by `0x118`; the parsed integer in EBX is then passed by address to helper `0x140048940` for insertion/update.
+- This is a separate object member and update path from EssenCollectiveAttr's `R13+0x80` map. It does not establish a direct write to `0x14298A300`, TLS context +0x08, or the Type155 0x24-byte State Map records. The exact payload type and three source-column semantics remain unresolved.
+
+### Boundary of the finding
+
+The two parsers are now distinguished not only by their regex widths but by their output destinations and write patterns: EssenCollectiveAttr populates the loader object's +0x80 keyed three-slot table; ScriptCollectiveAttrConditionDesc consults the loader object's +0x20 tree and updates a nested payload field. No direct handoff from either member to the global tree `0x14298A300` was observed in these function bodies. Continue tracing consumers of loader-object +0x20/+0x80 and the separate RequiredCondition parser outputs before connecting any of them to Type155.
+
+Binary evidence: `/mnt/data/files/trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. No production Server source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/packet/Live Client test.
