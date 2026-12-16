@@ -2442,3 +2442,18 @@ A fresh instruction-level recheck of the executable disassembly found that the e
 This correction does not change the established reader-side evidence: RTTI identifies CClientItemList; its +0x20 member is the shared Type-3 descriptor registry; Emblem and State Map consumers query it and unwrap kind-3 descriptors through +0xB0. The State Map batch writer `0x141602530` and its R8 source-vector producer also remain unresolved.
 
 Binary SHA-256: 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. Static disassembly and pdata-guided call grouping only; no Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Client test.
+
+
+## 2026-12-17 — Reclassification of string comparison and RB-tree replacement helpers; writer search remains open
+
+A further pass tested the suspected helper at 0x140036910 and the generic tree operation at 0x1400E8BC0 against their complete instruction bodies. This narrows the helper search but does not yet identify the shared Type-3 registry writer.
+
+- 0x140036910 is a lexicographic string comparator. It reads MSVC-style string length/capacity fields at +0x18 and +0x10, obtains the character buffer using the small-string/heap distinction, compares the common prefix through 0x141BD2FE8, then resolves equal-prefix results by length. It does not traverse or mutate a tree and is rejected as an RB-tree insertion candidate.
+- 0x1400E8BC0 is not an insertion routine. It accepts destination/source tree wrappers in RCX/RDX; if distinct, it recursively destroys the destination's existing nodes through 0x140031E10, resets its sentinel, clears the destination count, and calls 0x140031F80 to transfer the source tree's root/extrema state. Its established role is tree replacement/move-assignment, not insertion.
+- A pdata-guided direct-call scan found 11 functions that call both CClientItemList accessor 0x140031CD0 and 0x1400E8BC0. These are accessor + tree-replacement candidates, not evidence of insertion. In inspected examples, the destination is a stack-local tree (for example, 0x1412891E0) or a distinct owner member (for example, 0x14100D0B0 uses [RDI+0x990]); neither call demonstrates a write to CClientItemList+0x20.
+- The previous 18-function accessor + 0x14002A880 set remains reclassified as accessor + reference-count increment. It is not an insertion-site list. The 11-function accessor + 0x1400E8BC0 set is a separate candidate list and must not be conflated with it.
+- The _loadItemDesc code around 0x140CC2Fxx also provides a verified example of manual RB-tree mutation in a different owner: it allocates a node, initializes its left/right/parent/sentinel fields, then updates root/extrema links in the input object's +0x30 tree. This is a useful structural signature for future searches, but it is not the CClientItemList +0x20 destination.
+
+Next search should follow actual node-link/root/extrema writes and prove that the destination tree pointer originates from CClientItemList+0x20. No Type-3 writer, State Map batch-vector producer, or dispatch owner is identified by this pass. No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Client test.
+
+Binary SHA-256: 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. Static disassembly and pdata-guided callsite analysis only.
