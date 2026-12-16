@@ -2759,3 +2759,11 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - No production code, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build or Client runtime tests.
 - Next: trace the vtable object/registration containing `0x141602530`, identify the source vector passed in R8, map the source record fields to the server response that fills them, and test whether the context is cleared/rebuilt across login/account transitions.
 
+
+
+## 2026-12-16 — Type155 condition decrement caller context expanded
+
+- Disassembled the second direct caller region beginning at `0x1415DBF10`. It builds a three-WORD lookup key from saved input values, resolves a resource record through `0x140CE57E0`, follows `record+0x28` to a descriptor, and unwraps `descriptor+0xB0` when descriptor kind is 3.
+- It then forwards descriptor WORD `+0` and DWORD `+0x1C` to `0x141288820`, mutating the shared Client condition-state count. Follow-up object/state checks and `0x1412940B0` are visible after the mutation.
+- This improves the callsite context but does not establish the meaning of the three-WORD key, Type155/Emblem ownership, packet origin, or durable Server persistence. No production code/SQL/mapping/config changed; no Build or runtime tests.
+- Detailed evidence: `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md` section 10.
