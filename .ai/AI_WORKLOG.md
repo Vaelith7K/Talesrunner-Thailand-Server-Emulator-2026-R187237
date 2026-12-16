@@ -3253,3 +3253,13 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - Decision: do not implement generic EventChannel request/ACK handlers or approve mappings from enum names alone. Continue with concrete Lobby navigation and Client-proven nested Auction / Season Pass paths; first establish a real UI action -> request serialization -> network send for any generic candidate before implementation.
 - Static revalidation only. No production source, opcode mapping/approval, SQL/schema/migration, runtime config, or DB changed. No Release build or Live Client test. Rank 1 remains active; Rank 2 not started.
 - Audit update commit: `f977ab592f5f6e336db08cbe3d1b655df2ff1ec0`.
+
+
+## 2026-12-17 — EventChannelRenewal TR Auction / Server collision gate
+
+- Confirmed R188607 EventChannelRenewal Auction UI reaches named TR Auction request builders; outer raw 2170 carries nested request commands 4/6/8/10/12/14, with receive ACK commands 5/7/9/11/13/15.
+- Parser read-shapes: ACK 9/11/13/15 have a DWORD status; ACK 5 has conditional 8-byte data for status 1 or 6 plus trailing 4+8 bytes; ACK 7 has a DWORD count, 21-byte entries, and trailing 4+8 bytes. Do not fabricate empty ACKs for the variable/structured responses.
+- Re-fetched active branch source confirms raw 2170 currently identity-resolves to logical 2170, which is the legacy Thank Offering protocol switch. Existing raw2162→logical2170 mapping must remain unchanged.
+- Safe future boundary: dedicated R188607 raw2170 interception before legacy dispatch, separate TR Auction nested parser/ACK serializers; never route raw2170 through Thank Offering and never steal raw2162.
+- Server data/persistence/business semantics and complete Auction ACK schemas remain incomplete. No production code, mapping, SQL/schema, config or DB changed; no Release build or Live Client test.
+- Rank 1 remains open; structure remains 3/6. Rank 2 not started.
