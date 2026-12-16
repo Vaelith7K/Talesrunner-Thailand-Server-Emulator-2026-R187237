@@ -2846,3 +2846,10 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - Dispatcher `0x140CE5200` treats a false result from `0x140CCFF80` as a resource initialization failure; a true result proceeds to subsequent loaders. No direct named owner or Type-3 descriptor handoff is proven.
 - Updated the Type155 trace report, this worklog and project context only. No production source, opcode map, SQL/schema/migration, runtime configuration or DB changed. No Release build, runtime launch, packet capture or live Client test.
 - Next: trace the ordered tree's post-parse consumer/adoption path, resolve the IAT conversion target, and connect any resulting records to the RequiredCondition table lifecycle and Type-3 descriptor. Keep Emblem ownership and Server persistence open.
+
+
+## 2026-12-16 — Type155 follow-up: resolve RequiredCondition parser conversion import
+
+- Parsed the PE import descriptors and FirstThunk entries for the SHA-verified Client binary. Resolved IAT VA `0x141C67320` to CRT `atoi` from `api-ms-win-crt-convert-l1-1-0.dll` (hint 80).
+- Confirmed the relevant row-tree callsite `0x140CD13B1` receives the conversion result in EAX, moves it to EBX, and writes EBX into the inserted node's DWORD key at `+0x1C`. The same IAT is called at several token-processing sites in the parser.
+- This resolves the import identity and the key's conversion primitive, but not the source-column/domain meaning or the other field mappings. Updated report section 20 and continuity notes only. No production source/SQL changes; no build, runtime or live-client test.
