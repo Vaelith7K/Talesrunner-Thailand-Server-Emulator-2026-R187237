@@ -1061,3 +1061,18 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 1. Check whether the Schedule Reward, Event Point, and Team Lucky Bag ACKs have an alternate active receive dispatcher/channel, or whether these CSV entries are simply unsupported by the R188607 Client's main AgentServer dispatcher.
 2. Trace the EventChannelRenewal DailyMission script callbacks and their active C++ bindings independently of the Event Item Exchange raw1123 request path.
 3. Continue the EventChannel Renewal UI coverage matrix from resources and confirmed request/ACK pairs; do not create Server handlers for fallback ACKs until an alternate parser or authoritative protocol contract is found.
+
+
+## 2026-12-16 — Daily Mission resource and native class evidence
+
+- Re-inspected the exact R188607 executable's embedded resource/string region for EventChannel Daily Mission. The resource entry EventChannelDailyMission.data is at file offset 0x1CDBB48; it contains UI keys including MissionType, ActionDisBtn, ActionDisBtn2, ActionBtn2, EndDate, DetailBtn, Item%02d, PointLine%d, and the script callback key IEventChannelRenewalDailyMission::onRecvAnniversaryReceiveRewards. It also references GUI resource gui2/2022_Dimension/Lobby/2022_Dimension_Mission_ItemList.gui.
+- The binary's RTTI/type-name area independently contains .?AVIEventChannelRenewalDailyMission@@ and .?AVCTREventChannelRenewalDailyMissionPiece@@. It also contains native callable/binder signatures for CTREventChannelRenewalDailyMissionPiece::operator()(CGUIControl*) (including the std::bind-related signature records). This supports the existence of a native Daily Mission interface and a GUI-piece click/callback object in addition to the script resource.
+- This is a resource/class linkage finding, not proof that script callback onRecvAnniversaryReceiveRewards is the receiver for raw ACK 756. The only confirmed raw 756 parser remains 0x140761FA0 and its virtual dispatch slot 252; the slot target wrapper's higher-level semantic method name is still unresolved. Keep the script callback and native network callback as separate layers until a concrete registration/call chain connects them.
+- The Event Item Exchange association for the raw1123 request remains Strongly Supported by its unique caller's adjacent raw945 Mission User Mission List request and references to tblEventItemExchangeInfo.txt / tblEventItemExchangeRequiredItemInfo.txt. The Daily Mission resource finding does not override that caller context; it instead demonstrates that the Client contains a separate EventChannel Daily Mission UI component whose exact network binding still needs to be traced.
+- No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No Release build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Trace the native IEventChannelRenewalDailyMission / CTREventChannelRenewalDailyMissionPiece construction and vtable/callback binding to identify which network callback updates the Daily Mission UI.
+2. Check whether the 1007/927, 1277/450/2036, and 1237/748 ACKs are intentionally absent from the main AgentServer dispatch or handled by another transport/interface.
+3. Continue from the confirmed EventChannel Renewal bootstrap and Season Pass request path; avoid implementing unlabelled ACK families until a parser or authoritative protocol contract is found.
