@@ -3281,3 +3281,15 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - These references corroborate compiled UI-resource paths but do not prove Lobby click callback → EventChannelRenewal UI transition or complete bootstrap. Do not mark Lobby Navigation complete; structural inventory remains 3/6 and Rank 1 remains open.
 - Static audit only; no production code, opcode mapping, SQL/schema, config or DB changed. No Release build or Live Client test.
 - Audit commit: `ff0c6f402325a0873f6de6e6c47e864265018f6a`.
+
+
+## 2026-12-17 — LobbyEvent control and EventChannelRenewal class trace (with VA correction)
+
+- Revalidated the R188607 executable artifact (50,590,720 bytes; SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`).
+- Corrected the previous note's address attribution: the literal `script/EventChannelRenewal/Main/EventChannelRenewalUI.data` begins at VA `0x141CE34D8`, not `0x141CE40D8`. The latter is pointer/vtable-like read-only data; ranges 0x1401F28E0, 0x1401F5FF0, 0x1401FAB60 are not path-string xrefs and must not be cited as such.
+- Confirmed Lobby strings `gui\\lobby\\event.png` (0x141ED5E60), `EventMainImg` (0x141ED5E78), and `LobbyEvent` (0x141ED5E88). Function 0x141069550..0x141069B84 constructs these controls in switch cases 26/27; the actual LobbyEvent control-name reference is at 0x14106975F and event.png asset copy at 0x14106979B. Higher-level dispatcher 0x141626490..0x1416266E1 calls the constructor at 0x141626518 with the Lobby-owned subobject [rdi+0x3EA8].
+- Confirmed EventChannelRenewal class registration routine 0x1401EB7A0..0x1401EBA9E references `CTREventChannelRenewalUI::community_onRecvJoinMe` at 0x141CE3398 and passes class ID 0xE1 to helper 0x1419D01C0; it also checks entries 0xFA2 and 0xFA3. 0xE1 is a class-registration ID, not a network opcode.
+- Confirmed the real resource path reference at 0x1401EBF00 inside routine 0x1401EBB50..0x1401EC55C, referencing path literal 0x141CE34D8. This separately establishes the EventChannelRenewal UI resource-loading path.
+- The LobbyEvent control and EventChannelRenewal class/resource paths are independently proven, but the click/command binding connecting them remains missing. Do not mark Lobby Navigation complete; structure remains 3/6 and Rank 1 remains open.
+- Static binary analysis only; no production source, opcode mapping, SQL/schema, config or DB changed. No Release build or Live Client test.
+- Audit update commit: `1d9ec535bd6ae09fd42c136e9cc59067a94721d8`.
