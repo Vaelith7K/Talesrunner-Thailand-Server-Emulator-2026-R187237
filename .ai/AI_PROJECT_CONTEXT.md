@@ -2250,3 +2250,10 @@ The R188607 opcode table's broad name-intersection is not authoritative protocol
 - Type-3 caller `0x1411EFD0B` invokes `0x140CB5A50` using object field `+0x1C` and a candidate DWORD; `0x140CB5B50` iterates candidate DWORDs and reuses that predicate. The predicate performs a TLS ordered-tree lookup and scans 8-byte pairs, returning the sign bit of the second DWORD when the first DWORD matches.
 - Keep the tree sources separate: predicate lookup uses TLS context `+0x08`; exact RequiredCondition loader `0x140CCFF80` adopts to TLS `+0xD0`; another parser writes `+0xB8`, and another writes near `+0x88`. The producer of TLS+`0x08` remains unknown, so no direct RequiredCondition-to-Type3 predicate claim is allowed yet.
 - See report section 21. No production or SQL changes; no build/runtime/live-client verification.
+
+
+### Type155 context-root follow-up — 2026-12-16
+
+- Report section 22 records that accessor 0x1419708C0 uses a TLS slot and returns the context base at 0x142B665B0; initializer 0x1419705A0 allocates multiple independent tree sentinels, including the root pointer at context+0x08. This confirms initialization, not entry population or semantic owner.
+- Type-3 predicate lookup uses context+0x08. The adjacent updater 0x14195B18F -> 0x141972BD0 operates on context+0x28 and context+0x38 instead. Keep these separate from parser outputs at +0x88, +0xB8 and +0xD0.
+- Other direct lookup callsites were enumerated, but no context+0x08 entry producer was proven. Continue tracing insertion/write sites and classify lookup callers before assigning resource/schema meaning. No production or SQL changes; no build/runtime/live-client verification.
