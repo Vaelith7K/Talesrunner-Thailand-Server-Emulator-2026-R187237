@@ -2597,3 +2597,14 @@ Next:
 1. Continue from the Lobby Event resource/manager boundary and inspect any concrete UI/script-to-network bridge for Schedule Reward, Event User Point and Team Lucky Bag.
 2. Search for a server-side legacy implementation only after identifying a matching packet contract; keep legacy sources read-only and adapt into new files only when the schema is supported.
 3. Preserve the distinction between typed event dispatch and opaque FORWARDTO broadcast payloads.
+
+
+### 2026-12-16 — Daily Mission 1033 / legacy Anniversary route incompatibility
+
+- Confirmed Client Daily Mission GetBtn sends raw request1033 with a 9-byte application body: Int32 ObjectNum, Int32 ActionNum, UInt8 0xFF (builder 0x14070BB30; direct GetBtn callsite 0x1401A5C09; property initialization 0x1401A6380).
+- Current R188607 RX manifest maps raw1033 -> logical1462. ClientConnection dispatches logical1462 to Anniversary.Handle_ReceiveReward, whose current parser reads only Int32 + UInt8 and passes them to usp_anniversaryReceiveReward. For the observed Client body this misreads ActionNum's low byte as grade and leaves four bytes unconsumed.
+- Existing success serializer writes logical1027 eServer_ANNIVERSARY_GET_REWARD_GRADE_LIST_ACK, mapped to raw399. The Client's named receive ACK for this request family is raw771 eServer_ANNIVERSARY_RECEIVE_REWARD_ACK; no matching Server enum/serializer exists in the inspected Opcodes.cs/source route.
+- ACK771 is typed in the Client main dispatcher and parser 0x14078BB10 reads repeated 20-byte records on its zero branch. Daily Mission callback 0x1401A5E60 has the same record stride and the callback name IEventChannelRenewalDailyMission::onRecvAnniversaryReceiveRewards, but the runtime observer recipient of wrapper 0x1415DE500 is not yet proven to be that method.
+- This is a confirmed Server/Client request-body mismatch and wrong success-ACK family in the existing legacy Anniversary path. Do not patch the legacy handler in place or guess ACK771 body semantics. Resolve the dynamic callback recipient, full ACK schema and DB/idempotency contract first.
+- Keep USERPOINT_VER2 raw1127/ACK364, Stock Exchange 2168 nested20/21, and SEASON_CHANNEL_SCHEDULE raw2116/ACK2125 distinct from EventChannel UserPoint 1811/1277 and Schedule Reward 799/1579. Raw799/1811/1227 also have legacy identity collisions documented in the collision addendum.
+- Full focused audit: reports/R188607/R188607_AnniversaryReceiveReward_1033_Server_Collision_Audit.md. No production code, mapping, SQL, schema, runtime configuration, or DB changed; no build/live-client test.
