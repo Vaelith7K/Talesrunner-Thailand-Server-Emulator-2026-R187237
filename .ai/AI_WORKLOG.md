@@ -2712,3 +2712,16 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - Inspected generic Mission.Handle_UpdateMission and MissionHolder.UpdateByCondition. Kind15 persists client-supplied achieved points through the existing mission procedure except Type154, which is recomputed from authoritative Individual Game Record distance. There is no Type155-specific recomputation in the current source. This is conditional only: active DB registration of Helper Mission 23769 / condition 62333 as kind15 and loading into User.Mission.MissionInfo are not proven.
 - No active SQL definitions or DB schema for the Emblem acquisition/list routines were found in this repository. No source, opcode, SQL, migration, runtime config or DB changed; no build or live-client test.
 - Full evidence: `reports/R188607/R188607_Type155_Server_Emblem_Progress_Boundary.md`.
+
+
+## 2026-12-16 — Type155 state-context and condition-type dispatch trace
+
+- Revalidated Library Client binary `trgame_unpacked(1).exe` SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Traced `0x1412887B0` / initializer `0x141288440`: thread-local initialization guard returns a process-global condition-state context at `0x142B43090`. It initializes 55 slots at stride `0x30), then 22 more slots at stride `0x30), plus keyed fallback trees at context offsets `+0xE78) and `+0xE88); flag `+0xE70) gates fallback use. This is a global Client cache/context; its user/account ownership and reset lifecycle are not proven.
+- Disassembled `0x141288B00`: condition type selects a 0x30-byte slot (type 1 -> context `+0x30); types 201–222 are normalized to indices 55–76. It looks up the condition key in the selected slot map and tests the returned 0x24-byte record's DWORD `+0x1A) for a positive value. Type-3 descriptors are unwrapped through non-null `+0xB0); descriptor fields `+0x4C) and WORD `+0x2) gate the direct-count branch.
+- `0x1412889F0` resolves a descriptor through the ItemEX-keyed tree, reads WORD `[descriptor+0]` and DWORD `[descriptor+0x1C]`, and forwards them to the condition-state evaluator. Research resource `essencollectiverequiredcondition.txt` has 11 rows with `fdConditionType=1` and values 1–11. This makes the resource pair a strongly supported candidate crosswalk, but the resource-loader-to-descriptor constructor link and Type155 child-key linkage remain unproven.
+- `0x141288820` is a separate state mutation/decrement path used by other Client workflows; it updates the same record count under descriptor flag conditions. It is not the Type155 Boolean evaluator and does not identify the Server persistence owner.
+- Detailed evidence and disassembly boundaries: `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md`.
+- No production C#, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build, DB runtime, Client runtime, packet capture or Live Client test.
+- Next: trace the type-3 `+0xB0) descriptor constructor/attachment; trace population/reset/lifetime of per-type state maps across account changes; link Type155 ItemEX records to actual child condition keys; then inspect active Emblem SQL definitions and the Server acquisition write boundary before any Type155 implementation.
+
