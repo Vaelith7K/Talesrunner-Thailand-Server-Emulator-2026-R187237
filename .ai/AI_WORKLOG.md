@@ -2616,3 +2616,29 @@ Next:
 - Daily Mission construction path stores this+0x08 in that same manager slot at 0x1401A4631; cleanup at 0x1401A49A7 clears it. Daily Mission interface address point 0x141CDC8E0 has slot+0x18 -> 0x1401A5E60.
 - Found a separate CProcessBottomInterface-backed registration path around 0x14018F038 that stores rdi+0x20 into the same manager+0x10. Its RTTI-backed vtable address point 0x141CDBF10 has slot+0x18 -> 0x14018F4F0.
 - This confirms a dynamic shared interface slot with competing runtime targets. It does not prove which target is active when ACK771 arrives; the Daily Mission link remains Unknown/not proven. Next evidence must establish object lifetime/order at receive time or use a runtime trace. Do not hardwire ACK771 to 0x1401A5E60.
+
+## 2026-12-16 — Legacy Anniversary handler and metadata contract separation
+
+### Source files inspected
+- AgentServer/AgentServer.Packet/Anniversary.cs
+- AgentServer/AgentServer.Holders/AnniversaryHolder.cs
+- AgentServer/AgentServer.Structuring.Park/AnniversaryAction.cs
+- AgentServer/AgentServer.Structuring.Park/AnniversaryEvent.cs
+- AgentServer/AgentServer.Packet.Send/Anniversary_ReceiveReward_ACK.cs
+- AgentServer/AgentServer.Packet.Send/Anniversary_ObjectAction_ACK.cs
+- AgentServer/AgentServer.Packet.Send/Anniversary_AddObjectValue_ACK.cs
+- AgentServer/AgentServer.Packet.Send/Anniversary_InegratedRewardGiv.cs
+- AgentServer/AgentServer.Network.Connection/ClientConnection.cs
+
+### Confirmed findings
+- Legacy Handle_ObjectAction reads 3 Int32 values (12 bytes): object number, action number, count. It verifies EventInfo membership and invokes usp_anniversaryAction with user number, luck, anniversary number, object number, action number and count. Positive result fans out AddObjectValue ACK, IntegratedReward ACK, and optionally ObjectAction ACK.
+- Legacy metadata loader queries EssenAnniversaryAction columns fdActionNum/fdActionType/fdActionValue and EssenAnniversaryEvent columns fdAnniversaryNum/fdObjectNum/fdActionNum/fdConditionNum/fdReactionNum.
+- Legacy Handle_ReceiveReward is a separate path: Int32 + UInt8, calls usp_anniversaryReceiveReward, then its ACK serializer writes logical 1027 (eServer_ANNIVERSARY_GET_REWARD_GRADE_LIST_ACK).
+- ClientConnection.HandleReceived has separate switch cases for logical ObjectAction and logical ReceiveReward; R188607 raw1033 maps to logical1462 ReceiveReward and therefore reaches the latter, not ObjectAction.
+- The SQL procedure definitions and DDL were not present in the recursively inspected repository tree. Transaction, locking, duplicate-claim protection and inventory persistence remain unknown.
+
+### Decision
+Do not route R188607 raw1033 into legacy ObjectAction as a quick fix. Its 12-byte three-Int32 contract and multi-ACK behavior do not match the Client GetBtn 9-byte body (ObjectNum, ActionNum, 0xFF). Keep both legacy paths intact pending verified R188607 contract and DB evidence.
+
+No source, opcode mapping, SQL, database or runtime configuration was changed. No build or live-client test was performed.
+
