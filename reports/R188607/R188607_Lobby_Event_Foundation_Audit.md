@@ -1681,3 +1681,13 @@ The wrapper target was narrowed to a shared runtime interface pointer:
 - Consequently, the ACK771 wrapper dispatches through a dynamically registered interface; the existence of the Daily Mission registration path is not sufficient to prove it is the active target at ACK time.
 
 Evidence classification: wrapper slot behavior and both registration paths are **Confirmed**; runtime ordering/lifetime and the actual ACK771 target are **Unknown**. The ACK771 -> Daily Mission callback claim remains **Not Proven**. A runtime trace or stronger object-lifetime proof is required before implementation.
+
+## 2026-12-16 — Legacy Anniversary Server source cross-check
+
+- The checked-in Server has two separate legacy Anniversary operations. ObjectAction reads three Int32 values and invokes usp_anniversaryAction using the EssenAnniversaryEvent / EssenAnniversaryAction metadata; it may send AddObjectValue, IntegratedRewardGiveReward and ObjectAction ACKs.
+- ReceiveReward is a separate Int32 + UInt8 parser invoking usp_anniversaryReceiveReward. The active ClientConnection switch routes logical1462 (the R188607 raw1033 mapping) to this ReceiveReward parser, not ObjectAction.
+- The existing ReceiveReward ACK serializer writes logical1027 (GET_REWARD_GRADE_LIST_ACK), while the Client manifest names raw771 as RECEIVE_REWARD_ACK. This reinforces the request/response contract collision.
+- The branch contains no SQL/schema source defining the Anniversary procedures or metadata tables; transaction and duplicate-claim semantics remain unknown.
+- Do not redirect raw1033 to ObjectAction or borrow its stored procedure: its 12-byte body and multi-ACK side effects are not the observed R188607 9-byte GetBtn contract.
+- No production source, opcode map, SQL, DB or runtime configuration changed; no build/live test.
+
