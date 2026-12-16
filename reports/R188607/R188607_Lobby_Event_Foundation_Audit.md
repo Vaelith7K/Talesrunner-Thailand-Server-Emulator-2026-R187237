@@ -1615,3 +1615,24 @@ The CSV provides opcode names/IDs, not payload definitions.
 No proven native ownership path exists yet for these three families in the inspected R188607 binary. Do not implement server handlers by borrowing generic Lucky Bag, Point Gathering, Stock Exchange, or Daily Mission logic. Payload layouts, callback targets, DB semantics and server behavior remain Unknown. Stronger evidence required: captured live packets with full bodies and a traced alternate dispatch/registration chain, or an authoritative protocol declaration/source path.
 
 Scope limitation: this is a static binary/resource scan, not a proof that no dynamic bridge or alternate transport exists. No production source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build or live-client test.
+
+
+## 2026-12-16 — Alternate transport audit: FORWARDTO
+
+### Confirmed schema and ownership evidence
+
+- Embedded schema source labels identify ForwardToMessageData.proto (file offset 0x1CB2BD2) and ForwardToMessageCmd.proto (0x1CB3502).
+- The FORWARDTO command enum is separate from eServer application opcodes. Its named values are: NONE; EXCHANGE_KEY_1/2/3; HEARTBEAT_1/2/3; ECHO; ECHO_ACK; REGIST; REGIST_ACK; BROADCAST; BROADCAST_NOTIFY; BROADCAST_OTHER; BROADCAST_CHAT; BROADCAST_CHAT_NOTIFY; BROADCAST_CHAT_OTHER.
+- REGIST message fields: servernum, roomkind, roomhandle, gameindex, userhandle.
+- Broadcast message variants expose generic data bytes; chat variants also expose gameindex/teamchat information.
+- Native symbols include ClientForwardToManager::Start(..., eRoomKind, ..., gameindex, ...) and FORWARDTO::ClientTcpSession. Native registration methods are FORWARDTO::TcpSession::onRegisterHandlers and ClientTcpSession::onRegisterHandlers_SocketThread / onRegisterHandlers_MainThread. PacketHandler registration uses FORWARDTO::CMD::ECMD plus EDISPATCH rather than the main eServer opcode dispatcher.
+- This supports classifying FORWARDTO as a separate room/session-forwarding channel, not a typed alternate EventChannel dispatcher. None of its named commands or schema fields identify Schedule Reward, EventChannel User Point or Team Lucky Bag operations.
+
+### Evidence boundary
+
+- Confirmed: separate FORWARDTO command namespace and protobuf schema; room/session registration fields; separate native registration path.
+- Confirmed: no typed EventChannel opcode/command mapping appears in the embedded FORWARDTO schema or the inspected registration path.
+- Unknown: whether any arbitrary EventChannel-related bytes could ever be tunneled inside the generic BROADCAST data field. Its payload is opaque, so this static pass cannot exclude every possible use of that field.
+- Therefore the previous Unknown.protocol findings remain valid only for the inspected main CNetClientManager::dispatchPacket; do not broaden them into a claim of global unsupported status.
+
+No production handler, opcode mapping, SQL/schema/migration, runtime configuration, DB change, build, runtime test or live-client test was performed.
