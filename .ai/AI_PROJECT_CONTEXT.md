@@ -2119,3 +2119,14 @@ The R188607 opcode table's broad name-intersection is not authoritative protocol
 - Generic `Mission.Handle_UpdateMission` accepts kind, mission number, condition/value pairs and validates condition membership. For kind 15, `MissionHolder.UpdateByCondition` persists supplied achieved points except for the existing Type154 authoritative Individual Game Record recomputation. No Type155-specific recomputation exists in the inspected source. This is conditional: mission 23769 / condition 62333 has not yet been proven to be loaded as kind 15 into the user's active mission collection.
 - Do not treat the legacy Emblem acquisition procedure or fixed Emblem list ACK as proof of Type155 ownership/progress. Obtain the active R188607 SQL definitions/schema and prove mission-kind registration plus Client account-state ownership before designing a Type155 server-side progress source.
 - Detailed evidence: `reports/R188607/R188607_Type155_Server_Emblem_Progress_Boundary.md`.
+
+
+## Type155 continuation checkpoint — 2026-12-16
+
+- Latest focused evidence: `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md`.
+- Client condition evaluator uses a process-global condition-state context at VA `0x142B43090`, initialized through a thread-local guard. Context contains per-type 0x30-byte slots and fallback keyed trees at `+0xE78)/`+0xE88); this does not establish per-user ownership or persistence.
+- Condition type 1 selects slot `+0x30`; condition key is looked up in its map. The positive-count branch tests record DWORD `+0x1A), with type-3 descriptor unwrap through `+0xB0). Resource `EssenCollectiveRequiredCondition` type/value fields are a strongly supported but not yet proven source for descriptor offsets `+0)/`+0x1C).
+- Keep Type155 blocked from production implementation. Do not infer that the global cache represents owned Emblems/titles. Do not add a Server SQL read model until the Client state owner and successful Server acquisition persistence boundary are proven.
+- Immediate next research batch: identify the type-3 `+0xB0` descriptor constructor and ItemEX attachment path; trace population and reset of the global per-type maps across account/session transitions; crosswalk actual Type155 candidate ItemEX rows to child condition keys; then inspect active Emblem SQL definitions and C# write integration.
+- No production code, opcode mapping, SQL/schema/migration, runtime configuration or DB was changed in this investigation. No Build, DB runtime, Client runtime or Live Client test was performed.
+
