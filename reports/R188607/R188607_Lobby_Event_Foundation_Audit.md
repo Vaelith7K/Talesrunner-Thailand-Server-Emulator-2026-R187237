@@ -1742,3 +1742,21 @@ A read-only scan of TRTH_SERVER_2021/main/database/tr_game_db.sql (MySQL 10.4.24
 - Current NewSeasonPass DB schema, data domains, and reward-claim procedure contract remain unknown until an export from the actual R188607 database is available. Do not create or adapt modern Season Pass SQL from the 2022 dump.
 
 No SQL or C# was copied from the legacy repository; it remains read-only reference only.
+
+
+## 17. 2026-12-17 — GET_AVATAR_ITEM_ONE response callback field-use refinement
+
+A focused re-check of the exact R188607 Client binary refined the previously recorded raw-691 callback evidence. This is a Client callback/state-consumption trace; it must not be mistaken for a complete raw packet parser trace.
+
+- The R188607 opcode CSV identifies raw 542 as `GET_AVATAR_ITEM_ONE_REQ`, raw 691 as `GET_AVATAR_ITEM_ONE_ACK` with a 36-byte record annotation, and raw 1839 as the separate failed-ACK name.
+- The main Client packet-dispatch jump-table entry for raw 691 reaches a callback-forwarding block that loads a listener virtual slot at byte offset `0xB18` and passes a structured collection pointer. The forwarding block itself does not show the byte-by-byte construction of that collection.
+- The callback routine at VA `0x141602EC0` consumes a structured item record. Confirmed field accesses include: a WORD at `+0x00`, a WORD at `+0x02`, a DWORD at `+0x06`, a DWORD at `+0x1A`, and a byte at `+0x22`. In particular, the DWORD at `+0x06` is used as a lookup key against the shared Client item-descriptor registry; a matching Type-3 descriptor may be unwrapped through its `+0xB0` payload. The callback also uses the `+0x02` WORD and `+0x22` byte in subsequent state/branch logic. Do not assign further business labels to fields solely from these accesses.
+- The Server serializer `AgentServer/AgentServer.Packet.Send/GET_AVATAR_ITEM_ONE_ACK.cs` writes one 36-byte record in this order: character u16, position u16, kind u16, itemDescNum i32, expireTime i64, gotTime i64, count i32, exp i32, hasExpireTime u8, using u8. This matches the manifest's per-record width annotation and the Client callback's observed offsets for the fields it reads.
+- **Remaining boundary:** the raw-691 callback-forwarding target and the nearby 36-byte collection-building code must not be conflated without a complete control/data-flow link. The exact receive-side raw-691 byte parser and whether a count/header is present before the record remain to be established. Therefore this pass strengthens the record/callback compatibility evidence but does not certify the complete ACK wire contract or runtime behavior.
+
+No production Server source, opcode table, SQL/schema/migration, runtime configuration, or DB changed. No Release build or live Client test was performed.
+
+### Next Lobby Event work
+1. Close the raw-691 parser-to-callback data-flow link and verify whether the 36-byte serializer is the complete expected response body.
+2. Continue the EventChannel Renewal selected-category paths in dependency order: Daily Mission, Season Pass, and Collection; keep provisional Daily Event Mission status and unhandled Collection Helper separate.
+3. Keep Schedule Reward, Event Point, Team Lucky Bag, Auction and Exchange blocked until their actual R188607 entry/receive paths and payload contracts are proven.
