@@ -2911,3 +2911,14 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - Revisited `0x141908003`: it initializes the three Client resource paths `EssenCollectiveRequiredCondition.txt`, `EssenCollectiveAttr.txt`, and `ScriptCollectiveAttrConditionDesc.txt` in one sequence. This does not prove shared parser or output tree, nor a link to the global tree or TLS context `+0x08`.
 - Updated report sections 26–27 and continuity docs only. No production source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/packet/live-client test.
 - Next: trace parser/loader consumers for `ScriptCollectiveAttrConditionDesc.txt` and `EssenCollectiveAttr.txt`, identify actual insertions into `0x14298A300`, and keep TLS context `+0x08` population as a separate workstream until an explicit data-flow edge is found.
+
+
+## 2026-12-16 — Collective resource dispatch split into three parser entrypoints
+
+- Followed initialization function `0x141908003` through bulk dispatcher `0x140CE5200` and resolved path-to-parser mapping:
+  - `ScriptCollectiveAttrConditionDesc.txt` local object `[rsp+0x3C8]` -> dispatcher field `[rbp+0xA0]` -> parser `0x140CCD270`, 3-column regex `0x141CD19C8`, header `[columnNum Max Over]`.
+  - `EssenCollectiveAttr.txt` local object `[rsp+0x3E8]` -> `[rbp+0xA8]` -> parser `0x140CCDFB0`, 2-column regex `0x141CD18F8`.
+  - `EssenCollectiveRequiredCondition.txt` local object `[rsp+0x408]` -> `[rbp+0xC0]` -> parser `0x140CCFF80`, 3-column regex `0x141CD19C8`, header `[columnNum Max Over]`.
+- This corrects the earlier broad grouping: shared initialization does not mean one parser. The two 3-column parsers are distinct entrypoints; shared regex/header does not establish same output structure. The EssenCollectiveAttr parser is separately 2-column.
+- Static parser-body review did not yet prove direct insertion into global tree `0x14298A300` or TLS context `+0x08`. Continue parser-specific tracing and look for an explicit handoff/insertion edge.
+- Updated report section 28 and continuity docs only. No production source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/packet/live-client test.
