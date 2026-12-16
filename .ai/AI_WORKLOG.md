@@ -2608,3 +2608,11 @@ Next:
 - This is a confirmed Server/Client request-body mismatch and wrong success-ACK family in the existing legacy Anniversary path. Do not patch the legacy handler in place or guess ACK771 body semantics. Resolve the dynamic callback recipient, full ACK schema and DB/idempotency contract first.
 - Keep USERPOINT_VER2 raw1127/ACK364, Stock Exchange 2168 nested20/21, and SEASON_CHANNEL_SCHEDULE raw2116/ACK2125 distinct from EventChannel UserPoint 1811/1277 and Schedule Reward 799/1579. Raw799/1811/1227 also have legacy identity collisions documented in the collision addendum.
 - Full focused audit: reports/R188607/R188607_AnniversaryReceiveReward_1033_Server_Collision_Audit.md. No production code, mapping, SQL, schema, runtime configuration, or DB changed; no build/live-client test.
+
+
+### 2026-12-16 — ACK771 observer slot follow-up
+
+- Traced ACK771 wrapper 0x1415DE500: manager accessor 0x14018DF50 -> manager+0x10 -> virtual slot +0x18.
+- Daily Mission construction path stores this+0x08 in that same manager slot at 0x1401A4631; cleanup at 0x1401A49A7 clears it. Daily Mission interface address point 0x141CDC8E0 has slot+0x18 -> 0x1401A5E60.
+- Found a separate CProcessBottomInterface-backed registration path around 0x14018F038 that stores rdi+0x20 into the same manager+0x10. Its RTTI-backed vtable address point 0x141CDBF10 has slot+0x18 -> 0x14018F4F0.
+- This confirms a dynamic shared interface slot with competing runtime targets. It does not prove which target is active when ACK771 arrives; the Daily Mission link remains Unknown/not proven. Next evidence must establish object lifetime/order at receive time or use a runtime trace. Do not hardwire ACK771 to 0x1401A5E60.
