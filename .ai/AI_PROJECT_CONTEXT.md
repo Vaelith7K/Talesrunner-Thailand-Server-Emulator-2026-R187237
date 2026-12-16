@@ -2088,3 +2088,9 @@ The R188607 opcode table's broad name-intersection is not authoritative protocol
 - R188607 raw1199 -> logical1805 reaches CompetitionEventHandle.Handle_NewSeasonPassUserInfo; its ACK logical1723 -> raw1330. Server UserInfo serializer row layout (DWORD,DWORD,byte,byte,QWORD,QWORD,nested-count DWORD) matches Client parser 0x1407BDEF0 / helper 0x1407C7F00 read widths and order, with nested-count=0. The helper treats both bytes as booleans (==1); DB value domain and live acceptance remain unverified.
 - Season Pass reward request raw1000 Client body is 7 bytes (Int32, byte3, caller byte, byte0). No matching Server request enum/handler/mapping exists; raw1000 remains logical1000, the legacy ARCHIVE_ARTIFACT_EXCHANGE_ACK ID, with no inbound switch case. Client ACK1743 expects DWORD result; success then count + 20-byte repeated records + structured block; Server has no matching ACK enum/serializer/TX route.
 - Keep this separate from CompetitionEvent PointReward raw1898/logical1804 and ACK logical1253/raw377. No production changes/build/live test.
+
+## 2026-12-16 — Daily Event Mission Status 1123 is distinct from EventChannel Renewal Daily Mission
+
+- R188607 raw1123 -> logical205 -> UnknownHandle.Handle_FF5602. Client request body is Int32 constant6; Server echoes group and sends logical ACK1395 -> raw756 with 27-byte body: group DWORD + 23 zero bytes.
+- Client ACK756 parser reads DWORD, DWORD, byte, QWORD, QWORD, length-prefixed string; the 27-byte Server body fits with an empty string. ACK756 wrapper's value6 branch reaches RTTI-backed CTRUserBookMissionBaseDlg / helper 0x1413CC990.
+- This is a User Book Mission status path, not EventChannel Renewal Daily Mission raw1033/ACK771 callback 0x1401A5E60. Server body shape is aligned but actual status content remains zero/empty. ACK1625 failure semantics and Server failure serializer remain unverified. No production changes/build/live test.
