@@ -1912,3 +1912,15 @@ A further source-level check of the active R188607 profile resolves an important
 5. Add automated tests for: raw2170 interception; raw2162 still reaches Thank Offering; broad TX mapping of logical2170 remains raw2162 for Thank Offering; raw Auction ACK bypass remains raw2170; other Client profiles retain current behavior.
 
 No production source, opcode table, mapping approval, SQL/schema/migration, runtime configuration or DB changed. No Release build or Live Client test was performed. Rank 1 remains open; structural inventory remains **3/6**.
+
+
+## 2026-12-17 — Lobby Event UI resource-reference re-audit (navigation still unproven)
+
+The R188607 executable was rematerialized from the Library and revalidated against the recorded artifact identity (50,590,720 bytes; SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`). A fresh .text disassembly was generated for this pass.
+
+- The exact Client resource path `script/EventChannelRenewal/Main/EventChannelRenewalUI.data` is present in the executable's read-only data at VA `0x141CE40D8`; the associated control/class string `EventChannelRenewalUI` is at `0x141CE40C0`.
+- The resource-path literal is referenced from three distinct pdata-bounded code regions: `0x1401F28E0..0x1401F3933`, `0x1401F5FF0..0x1401F68D4`, and `0x1401FAB60..0x1401FB0EA`. Each region copies the same 0x3A-byte path into a local string/object before continuing through helper calls. This corroborates multiple compiled code paths associated with the EventChannelRenewal UI resource, beyond the mere presence of the file-name string.
+- The Lobby visual-resource identifiers `EventMainImg` and `LobbyEvent` are also present; the latter is used as a control/name string alongside the asset path `gui\\lobby\\event.png`. The inspected references are not sufficient to prove that a user click on this Lobby control invokes the EventChannelRenewal UI, nor do they establish the complete state transition, gating conditions, or network bootstrap.
+- Consequently this pass does **not** promote Lobby Navigation to a completed structural component. The required proof remains: Lobby control callback → EventChannelRenewal UI open/manager entry → concrete request or local bootstrap → server/client state path. Structural count stays **3/6**; Rank 1 remains open.
+
+Static binary inspection only. No production source, opcode mapping/approval, SQL/schema/migration, runtime configuration or DB changed. No Release build or Live Client test was performed.
