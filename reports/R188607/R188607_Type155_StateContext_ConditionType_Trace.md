@@ -484,3 +484,25 @@ The parser bodies were followed beyond their regex setup to identify concrete ou
 The two parsers are now distinguished not only by their regex widths but by their output destinations and write patterns: EssenCollectiveAttr populates the loader object's +0x80 keyed three-slot table; ScriptCollectiveAttrConditionDesc consults the loader object's +0x20 tree and updates a nested payload field. No direct handoff from either member to the global tree `0x14298A300` was observed in these function bodies. Continue tracing consumers of loader-object +0x20/+0x80 and the separate RequiredCondition parser outputs before connecting any of them to Type155.
 
 Binary evidence: `/mnt/data/files/trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. No production Server source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/packet/Live Client test.
+
+
+## 30. A separate Emblem-specific mission resource has its own two manager indexes
+
+The Client has a distinct Emblem resource path, separate from the CollectiveAttr/RequiredCondition group:
+
+- Resource: `script/mission/EssenEmblemMissionInfo.txt` (string at `0x141ECCB60`).
+- Loader: `0x141045E60`, invoked from the Emblem-manager initialization routine at `0x141043D0E`.
+- The enclosing initializer `0x141043B80` creates ordered-tree sentinels in object fields +0xD0 and +0xE0 before calling the loader. Nearby diagnostics include `CTREmblemManager::loadEmblemMissionInfoFile...`, identifying the owner family.
+
+### Parser data flow
+
+- The loader tokenizes each row and checks that the token vector contains exactly seven elements (the byte-range length is divided by the 0x18-byte token stride and compared with 7). Its regex object is initialized from the pattern at `0x141E80FD8`; the pattern itself has four capture groups, so do not mistake the regex capture count for the later row-token count.
+- Several fields are converted through the CRT `atoi` IAT at `0x141C67320`.
+- The parsed DWORD in EBX is used as the key in the ordered tree at manager +0xD0. New nodes are 0x40 bytes; key is stored at +0x20 and the parsed payload copied into +0x28 (16 bytes) and +0x38 (8 bytes), giving a 24-byte payload adjacent to the key.
+- A second index is built in manager +0xE0: helper `0x1403CA410` receives the address of +0xE0 and the DWORD at local +0x54 as its key; the returned payload is passed to `0x140048940` with the DWORD at local +0x50. The helper is the same generic find/insert ordered-tree routine previously identified in the EssenCollectiveAttr parser, but the owning object and destination tree are different.
+
+### Boundary of the finding
+
+This proves that the Client's Emblem mission-info loader maintains two manager-owned ordered indexes. It does not yet identify the semantic names of the seven fields or either key, and it does not prove a path from these indexes to the Type155 State Map writer `0x141602530`, global Type-3 registry `0x14298A300`, TLS context +0x08, or recursive evaluator `0x140CB7B10`. The Emblem mission resource should therefore be investigated as a separate candidate source, not merged with the CollectiveAttr parsers merely because both use integer-keyed trees.
+
+Binary evidence: `/mnt/data/files/trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. No production Server source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/packet/Live Client test.
