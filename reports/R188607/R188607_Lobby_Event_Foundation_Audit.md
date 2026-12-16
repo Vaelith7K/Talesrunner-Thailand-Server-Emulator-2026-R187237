@@ -1516,3 +1516,19 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 - The GetBtn request call at 0x1401A5C09 reads those same component fields into EDX and R9D, and passes byte 0xFF in R8B to builder 0x14070BB30. Therefore the confirmed request 1033 application body is: Int32 ObjectNum, Int32 ActionNum, UInt8 0xFF for this Daily Mission GetBtn path. The first two field semantics are grounded in the actual resource property names; the trailing byte remains an unnamed constant/flag.
 - Nearby property initialization also loads "ActionItem" into a separate component field +0x168, but the observed GetBtn request call does not pass that field. Do not substitute ActionItem for either request integer.
 - Evidence classification: ObjectNum -> field +0x160 and ActionNum -> field +0x164 **Confirmed**; GetBtn sends those fields in request 1033 **Confirmed**; meaning of trailing 0xFF **Unknown**; ActionItem field +0x168 is separate from the observed request args **Confirmed**.
+
+
+## 2026-12-16 — Correction: ACK771 manager slot stores address of Daily Mission +0x08 field, not a proven interface subobject
+
+- Re-examined the Daily Mission constructor chain and ACK771 wrapper at instruction level. Constructor VA 0x1401A41B0 calls common base initializer VA 0x1419D1C50 with RCX=this. That initializer writes a base vptr at object+0x00 and explicitly zeroes the DWORD at object+0x08. The derived initialization then installs additional vptr address points at object+0x10 and object+0x18.
+- Constructor VA 0x1401A43E0 later calls manager accessor 0x14018DF50 and stores the ADDRESS this+0x08 into manager+0x10. It does not store the object's +0x18 interface pointer. Therefore the earlier shorthand that this registration was itself a proven Daily Mission interface-subobject registration was too strong.
+- ACK771 wrapper VA 0x1415DE500 obtains manager+0x10, treats the stored address as an object/interface pointer, loads a qword from that address as a vptr, and dispatches virtual slot +0x18. Since the base initializer sets object+0x08 to zero, this field must be populated/overlaid by another initialization or runtime step before this wrapper path is safely invoked. That population path has not yet been identified.
+- Updated evidence boundary: same manager accessor and same manager field are **Confirmed**; Daily Mission constructor stores address of its +0x08 field there **Confirmed**; ACK771 wrapper dereferences that stored address and calls virtual +0x18 **Confirmed**; field's runtime contents/vptr and final method identity **Unknown**; ACK771 -> Daily Mission method 0x1401A5E60 **Not proven**. The prior Strongly Supported label should be withdrawn until the field population and runtime vptr are traced.
+- This correction does not affect the independently confirmed Daily Mission GetBtn -> request 1033 path and its ObjectNum/ActionNum/0xFF application body.
+- No Production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Find all writes/initializers that populate the qword at Daily Mission object+0x08 after the base constructor zeroes it; determine whether this is a callback interface pointer or another registration token.
+2. Trace the actual dynamic vptr reached by ACK771 manager+0x10 slot +0x18; only then classify the callback recipient.
+3. Continue independent receive-side investigation of Schedule Reward, Event Point and Team Lucky Bag ACK families.
