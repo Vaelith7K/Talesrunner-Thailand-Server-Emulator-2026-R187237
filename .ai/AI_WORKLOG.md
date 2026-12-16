@@ -2546,3 +2546,13 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 1. Find all writes/initializers that populate the qword at Daily Mission object+0x08 after the base constructor zeroes it; determine whether this is a callback interface pointer or another registration token.
 2. Trace the actual dynamic vptr reached by ACK771 manager+0x10 slot +0x18; only then classify the callback recipient.
 3. Continue independent receive-side investigation of Schedule Reward, Event Point and Team Lucky Bag ACK families.
+
+
+## 2026-12-16 — Further correction: base initializer writes a 32-bit registry key at object+0x08
+
+- A direct re-read of initializer 0x1419D1C50 shows the earlier wording "explicitly zeroes the DWORD at object+0x08" described only its first initialization instruction, not its final state. The initializer first writes zero at +0x08, then obtains a 32-bit value from a thread/global registry path and stores that value back to +0x08 at 0x1419D1CD0. Therefore object+0x08 is not left zero after this initializer; it holds a 32-bit value.
+- The initializer then calls 0x1419D2370 with the global manager/registry, the address of the 32-bit value, and the object pointer. That helper uses the value (masked to 15 bits) as an index and stores the object pointer into a registry array. This establishes object+0x08 as a registry/index key in this base-initializer path, not a proven interface vptr.
+- Separately, constructor path 0x1401A43E0 calls manager accessor 0x14018DF50 and stores address this+0x08 into manager+0x10. ACK771 wrapper 0x1415DE500 later loads the pointer from manager+0x10, reads a qword at that address as though it were a vptr, and calls slot +0x18. The static traces now show a mismatch between the base initializer's 32-bit key interpretation and the ACK771 wrapper's apparent interface-pointer use. Do not resolve this mismatch by assuming the field is zero or assuming it is a valid vptr.
+- Important unresolved possibilities include distinct construction/initialization paths, an overlay/subobject interpretation, or a later overwrite of the key field. No writer that transforms this field into a valid interface pointer has yet been proven. The runtime identity of the ACK771 recipient remains **Unknown / not proven**.
+- This correction supersedes the previous note's claim that the base initializer leaves +0x08 zero. The direct ACK771 -> Daily Mission callback chain remains unproven.
+- No production source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build/runtime test performed.
