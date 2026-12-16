@@ -1854,3 +1854,31 @@ A cross-check of the existing R188607 Client bootstrap/dispatch audit against th
 ### Verification boundary
 
 This is a static source/binary audit revalidation based on the already-identified R188607 executable and active-branch documents. No new runtime capture was made. No production C# source, opcode table/approval, SQL/schema/migration, runtime configuration, or DB changed. No Release build or live Client test was performed. Rank 1 remains active; Rank 2 has not started.
+
+
+## 2026-12-17 — EventChannelRenewal TR Auction protocol and Server collision gate
+
+A focused Client/Server cross-check closes the nested TR Auction command pairing and identifies the exact Server dispatch collision. This is a static audit; no production handler or mapping was changed.
+
+### Client protocol confirmed
+
+- The R188607 `CTREventChannelRenewalAuction` initialization path reaches named request builders `request_AuctionUnRegist` and `request_GetAuctionInfo`; the UI also reaches `request_AuctionJoin`.
+- All six named request builders submit outer raw opcode **2170 (0x087A)** through the common Client network submission routine.
+- Request command / receive ACK command pairs are **4→5 (GetAuctionInfo), 6→7 (AttendanceResult), 8→9 (GetRewarded), 10→11 (Register), 12→13 (Join), 14→15 (Unregister)**.
+- The nested receive parser at VA `0x1407bcf20` reads a 32-bit inner command and dispatches commands 5–24 through its jump table. ACKs 9, 11, 13 and 15 read a 32-bit result/status after the command; zero takes the success callback and nonzero takes the error callback. ACK 5 has a conditional 8-byte field for status 1 or 6 followed by 4+8 trailing bytes. ACK 7 reads a DWORD count, then 21 bytes per entry (five DWORDs and one byte), followed by 4+8 trailing bytes.
+- The exact business meanings of the structured ACK fields, status enum values, Auction catalog, persistence and transaction semantics remain unknown. Do not replace ACK 5 or 7 with empty responses.
+
+### Current Server route and collision
+
+- Active branch source was re-fetched: `ClientConnection.cs` blob `2f3881b3d8c952a2b98d73d5d8a270fee59238f5`; `R188607OpcodeTable.cs` blob `6addd0d07a046d9fd8a578e39dd7d2519d7fef76`.
+- The R188607 RX resolver currently has no dedicated raw-2170 Auction interception. With no approved raw-2170 mapping, it preserves raw 2170 as logical 2170.
+- The legacy opcode enum uses logical 2170 for `eServer_THANK_OFFERING_PROTOCOL`; its current switch reads a 32-bit nested command and skips four more bytes before entering the Thank Offering command switch.
+- The existing R188607 mapping raw **2162→logical 2170** must remain intact for the legacy Thank Offering path. A global remap of 2170 or alteration of 2162 would risk breaking that path.
+- Therefore the safe future implementation boundary is a narrowly scoped **R188607 raw-2170 interception before legacy RX resolution/dispatch**, with its own nested TR Auction parser and response serializers. It must not route raw 2170 through Thank Offering, and it must not steal raw 2162.
+- This is only a routing design gate. Full Auction ACK semantics, server-side data/persistence contracts, and Release/live Client acceptance are still missing; no production change is justified yet.
+
+### Rank 1 impact
+
+This materially improves the protocol evidence for the Lobby Event → Auction Quick Win, but does not close Lobby navigation, Event list/detail, EventChannel generic request/ACK, or runtime acceptance. Structural count remains **3/6**; Rank 1 remains open and Rank 2 has not started.
+
+No production C# source, opcode mapping/approval, SQL/schema/migration, runtime configuration or DB changed. No Release build, runtime capture, or Live Client test was performed.
