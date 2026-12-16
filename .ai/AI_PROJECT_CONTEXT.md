@@ -1962,3 +1962,9 @@ The exact R188607 Client contains EventChannelDailyMission.data (file offset 0x1
 
 - The Renewal Daily Mission component's GetBtn action is now confirmed to call the shared request builder 0x14070BB30, which emits opcode 1033 followed by Int32(EDX), Int32(R9D), and UInt8(R8B). The direct callsite is 0x1401A5C09 in routine 0x1401A5A90, gated by the exact UI action string "GetBtn". Caller values originate from component offsets +0x160 and +0x164; byte is 0xFF. Their business meanings remain unknown.
 - ACK771 path remains a separate evidence question. Constructor 0x1401A43E0 registers this+0x08 into manager 0x14018DF50 at +0x10, and ACK771 wrapper 0x1415DE500 dispatches through that same manager slot +0x10 at virtual +0x18. This is a strong structural match, but the dynamic interface/vptr at this+0x08 is not yet identified; do not claim the final target is 0x1401A5E60 until proven.
+
+
+## 2026-12-16 — Request 1033 field-name confirmation
+
+- Daily Mission property loader VA 0x1401A6380 maps UI/script key "ObjectNum" to component +0x160 and "ActionNum" to +0x164. Its GetBtn handler VA 0x1401A5A90 sends those values as the two Int32 fields of request 1033 via builder 0x14070BB30, followed by constant byte 0xFF. A nearby separate property "ActionItem" populates +0x168 and is not passed by this GetBtn call.
+- Thus request 1033 payload for this path is confirmed as Int32 ObjectNum, Int32 ActionNum, UInt8 0xFF; the trailing byte's business meaning remains unknown.
