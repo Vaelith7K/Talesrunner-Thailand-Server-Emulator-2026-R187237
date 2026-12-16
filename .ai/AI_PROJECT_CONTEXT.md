@@ -2166,3 +2166,9 @@ The R188607 opcode table's broad name-intersection is not authoritative protocol
 - Section 10 of `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md` expands the second direct caller of `0x141288820`: routine `0x1415DBF10` builds a three-WORD lookup key, resolves a resource record via `0x140CE57E0`, follows `record+0x28`, unwraps Type-3 descriptor `+0xB0`, then passes descriptor WORD `+0` and DWORD `+0x1C` to the shared Client state mutation helper.
 - This is still generic Client condition-state mutation evidence. It does not prove Type155/Emblem caller identity, the key's semantic fields, packet origin, or Server persistence. Keep implementation blocked until those links and the active SQL write boundary are proven.
 - No production code, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build or runtime test.
+
+
+### Type155 caller lookup interpretation correction — 2026-12-16
+
+- Section 11 of `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md` corrects a potential conflation in section 10: the initial `DX/R8W/R9W` tuple at `0x1415DBF10` is only used for preliminary resource lookups. The descriptor passed to `0x141288820` is obtained later from a separate ordered-tree lookup keyed by DWORD `[rbp+0x40]` (fifth stack argument), then node `+0x28`.
+- Do not attribute the decrement descriptor to the initial three-WORD tuple. The fifth argument, second tree owner and Type155/Emblem relationship are unresolved. No production code/SQL/mapping/config changed; no Build/runtime test.
