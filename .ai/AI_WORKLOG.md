@@ -2922,3 +2922,12 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - This corrects the earlier broad grouping: shared initialization does not mean one parser. The two 3-column parsers are distinct entrypoints; shared regex/header does not establish same output structure. The EssenCollectiveAttr parser is separately 2-column.
 - Static parser-body review did not yet prove direct insertion into global tree `0x14298A300` or TLS context `+0x08`. Continue parser-specific tracing and look for an explicit handoff/insertion edge.
 - Updated report section 28 and continuity docs only. No production source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/packet/live-client test.
+
+
+## 2026-12-16 — Collective parser output structures traced beyond regex dispatch
+
+- Followed `0x140CCDFB0` through its actual row writes. It converts the two CSV fields with CRT atoi; for positive first-column values, divides by 10 for an ordered-map key and uses abs(value)%10 as a one-based vector slot. It finds/inserts through `0x1403CA410` in the loader object's +0x80 tree, ensures a three-element vector through `0x140220060`, and stores the second integer in the selected slot. This is a loader-object-owned keyed three-slot table, not a proven Type155 registry.
+- Followed `0x140CCD270`'s separate update path: it searches a tree reached via loader-object +0x20, then updates a matched payload field at +0x118 via `0x140048940`. This is distinct from the +0x80 EssenCollectiveAttr table.
+- These are output-structure proofs, not semantic labels. Neither body establishes a direct write to global tree `0x14298A300`, TLS context +0x08, or Type155's 0x24-byte State Map source records. Keep source-column meanings and downstream consumers open.
+- Updated report section 29 and continuity notes only. No production Server source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/packet/Live Client test.
+- Next: trace readers of the loader object's +0x20 and +0x80 members; separately trace the RequiredCondition parser's resource outputs and identify the global Type-3 registry insertion/owner. Do not merge these resource tables based on common dispatcher ownership alone.
