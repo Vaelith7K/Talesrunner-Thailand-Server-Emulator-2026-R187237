@@ -3034,3 +3034,11 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - The inspected function body contains no call to CClientItemList singleton accessor `0x140031CD0` and no direct reference to global Type-3 tree root `0x14298A300`. It therefore does not establish population of CClientItemList member +0x20. The +0x138 farm-item record path is a distinct data structure in this routine.
 - This is a bounded exclusion, not proof that no other CClientItemList loader populates +0x20. Continue looking for a loader that demonstrably inserts into the +0x20 ordered tree or passes that root to a tree insertion helper.
 - Binary SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Static disassembly only; no Server source, opcode, SQL/schema/migration, runtime configuration or DB changes; no Build/runtime/packet/Live Client test.
+
+
+## 2026-12-17 — Excluded _loadItemDescEx as a proven shared Type-3 registry writer
+
+- Followed CClientItemList diagnostic `_loadItemDescEx itemType != 1 ItemNum=[%d]` at VA `0x141E81318` to reference at `0x140CC0E83`.
+- The traced loader path accesses a per-item/per-descriptor ordered tree via `[r13+0x20]`, performs key lookup, and follows its payload. It does not use the CClientItemList singleton accessor `0x140031CD0` in the inspected path.
+- Bounded scan of the traced path found no direct reference to global Type-3 root `0x14298A300` and no call to `0x140031CD0`; consequently this candidate is not demonstrated to populate CClientItemList+0x20. This is a negative boundary only; other loaders may still be the writer.
+- Shared Type-3 registry population and the Type155 State Map batch writer's R8 source-vector producer remain open. No production Server/opcode/SQL/schema/migration/config/DB changes and no build/runtime/packet/Live Client tests.
