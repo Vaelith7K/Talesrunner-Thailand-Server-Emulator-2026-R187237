@@ -1326,3 +1326,24 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 2. Identify the exact field semantics in the 24-byte records and the typed dispatch codes without assigning business names from numeric values alone.
 3. Independently trace the EventChannel Renewal Daily Mission factory/script binding and ACK756/1625 route; do not infer the network callback from the shared mission subsystem's existence.
 4. After closing that separation, continue the other Event ACK families only through concrete receive interfaces and parser/callback evidence.
+
+
+## 2026-12-16 — CMissionMsgDispatcher type-11 virtual slot and typed-record dispatch narrowed
+
+- Re-generated the R188607 .text disassembly from the supplied executable and rechecked the dispatcher's RTTI-backed vftable at VA 0x141F65028.
+- The vftable entry at byte offset +0x68 is VA 0x141729ED0; the preceding entry at +0x60 is VA 0x141729EC0. The constructor at 0x141721E00 installs this vftable. This pins the previously observed tagged type-11 parser to a concrete virtual interface slot, rather than an unrelated free-standing helper.
+- Method 0x141729ED0 rejects input unless the first DWORD is 0x0B, reads the next DWORD as a selector passed to 0x14172A370, and iterates a vector whose element stride is 24 bytes. For each record, it examines the leading DWORD and uses additional DWORDs from the record when constructing its output list. Visible branches explicitly distinguish leading values 0x64 (100), 0x2BC (700), and 0xC8 (200); this is a structural observation only, not a semantic naming of those values.
+- Helper 0x14172A370 traverses an ordered tree rooted through the dispatcher object's subobject at +0x18, compares the requested selector against a node field at +0x1C, reads a value at +0x20, and dispatches that value through a bounded 1–25 jump table. One branch consults application singleton state and, after several guarded lookups, invokes a nested object's virtual slot +0x18. The exact business meaning of the code values and nested call remains unknown.
+- The vftable's nearby .rdata also contains the exact script/mission/EssenMissionInfo.txt path and CMissionMsgDispatcher::loadInfoFile diagnostic label, consistent with the already-established general Essen mission metadata scope. This still does not identify the caller that supplies a type-11 block or prove that the nested callback is the EventChannel Renewal Daily Mission reward callback.
+- Evidence classification:
+  - Type-11 parser is a CMissionMsgDispatcher virtual method at vftable slot +0x68: **Confirmed**.
+  - Type-11 input contains a 24-byte-stride record vector and performs typed dispatch based on record fields: **Confirmed**.
+  - Semantic labels for record values 100/200/700, dispatch codes 1–25, and the nested virtual callback: **Unknown**.
+  - Source/loader call site supplying type-11 blocks and any network ACK756/1625 connection: **Unknown / unproven**.
+- No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or database changed. No build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Trace the call sites that invoke vtable slot +0x68 on CMissionMsgDispatcher instances and identify the tagged block producer.
+2. Decode the 24-byte record fields and the 1–25 dispatch table by following each branch to its concrete state/object effect; do not infer names from numeric constants.
+3. Continue independent tracing of the EventChannel Daily Mission factory/script callback and ACK756/1625 receive route.
