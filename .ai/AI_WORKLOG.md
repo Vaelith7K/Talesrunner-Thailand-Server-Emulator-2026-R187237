@@ -2959,3 +2959,9 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - 0x1410477D0 lazily resolves payload +0x10 when null and payload +0x00 is nonzero. 0x141048740 uses payload +0x0C: 0xFFFFFFFF follows +0x10 to an object +0x98 DWORD vector, resolves nested IDs, requires nested record kind 0x0C, then passes its DWORD +0x10 to 0x141047460 / Type-3 evaluator. Value 1 changes a count threshold; other values enter a separate manager lookup path.
 - 0x1410481F0 is a related predicate: payload +0x0C == 0 returns true; otherwise payload +0x04 is used to search +0xE0 and referenced records are checked against another manager tree (including node +0x30 == 2).
 - Token indexes 0–2 and semantic field names remain unknown. No production Server source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. Static binary analysis only; no Build/runtime/packet/Live Client test.
+## 2026-12-16 — Type-3 wrapper and evaluator node-kind distinction
+
+- Re-disassembled 0x140CB7B10. The Emblem helper's kind-3 value is unwrapped through +0xB0 before entering the evaluator; it is a descriptor wrapper discriminator at this boundary, not the evaluator node kind itself.
+- The evaluator dispatches on unwrapped node DWORD +0x20. Kind 4 is a recursive child-pointer container over [node+0xD0,node+0xD8). It returns true when a child recursively succeeds and child byte +0x56 is zero; otherwise continues and returns false if no child passes. Avoid assigning AND/OR or semantic meaning to +0x56.
+- Non-kind-4 branches use node +0x138, discriminator 0x438, other trees and shared state helpers; full kind mapping remains open. Keep descriptor kind 3, evaluator kind 4, and external Type155 condition IDs distinct.
+- No production source, opcode mapping, SQL/schema/migration, runtime config or DB changed. Static binary analysis only; no Build/runtime/packet/Live Client test.
