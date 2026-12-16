@@ -1965,3 +1965,24 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 1. Keep Season Pass 1330/1743 as the primary Lobby Event Channel Renewal trace: identify the raw packet receive dispatcher and parser registration, not the downstream UI callback group.
 2. Treat Hot Time Event callbacks as a separate event subsystem unless a concrete cross-reference proves a shared packet route.
 3. Continue Collection Helper 615/312 independently; do not infer it from ordinary Collection Mission handlers.
+
+
+## 2026-12-16 — Recovered R188607 EventChannel opcode inventory from current Client CSV
+
+- Located and materialized the exact Library file `trgame_unpacked_opcode(2).csv` (111,373 bytes, 2,458 rows including header; 2,457 opcode entries). This is the current December 12 snapshot, not the older `(1)` or unnumbered November snapshots. Its rows explicitly include Opcode, Name, and Wire columns.
+- Confirmed the EventChannel Renewal protocol families and exact logical opcode/name pairs from this CSV:
+  - Season Pass: request 1199 `eServer_NEW_SEASON_PASS_USER_INFO_REQ` -> ACK 1330 `eServer_NEW_SEASON_PASS_USER_INFO_ACK` (Wire annotation `b4 b4`); request 1000 `eServer_NEW_SEASON_PASS_REWARD_REQ` -> ACK 1743 `eServer_NEW_SEASON_PASS_REWARD_ACK` (Wire annotation `b4`).
+  - Schedule Reward: request 799 `eServer_EVENT_CHANNEL_SCHEDULE_REWARD_GET_USER_INFO_REQ` -> ACK 1007 `...GET_USER_INFO_ACK`; request 1579 `...RECEIVE_REWARD_REQ` -> ACK 927 `...RECEIVE_REWARD_ACK`.
+  - Event points: request 1811 `...GET_USER_POINT_REQ` -> ACK 1277 `...GET_USER_POINT_ACK`; request 1070 `...USE_DAY_PERIOD_POINT_REQ` -> ACK 450 `...USE_DAY_PERIOD_POINT_ACK`; request 726 `...USE_EVENT_PERIOD_POINT_REQ` -> ACK 2036 `...USE_EVENT_PERIOD_POINT_ACK`.
+  - Team Lucky Bag: request 1227 `...GET_TEAM_LUCKYBAG_REQ` -> ACK 1237 `...GET_TEAM_LUCKYBAG_ACK`; request 1797 `...GET_TEAM_LUCKYBAG_MATERIAL_REQ` -> ACK 748 `...GET_TEAM_LUCKYBAG_MATERIAL_ACK`.
+  - Daily Event Mission: request 1123 `eServer_ONEDAY_MISSION_GET_EVENT_MISSION_STATUS_REQ` -> ACK 756 `...STATUS_ACK`; failed ACK 1625 `...STATUS_FAILED_ACK`.
+  - Collection Helper is a separate family: request 615 `eServer_COLLECTION_HELPER_MISSION_GET_USER_MISSION_REQ` -> ACK 312 `...GET_USER_MISSION_ACK`; failed ACK 2051 `...GET_USER_MISSION_FAILED_ACK`.
+- This CSV inventory confirms names and opcode IDs only; it does not establish payload field order, ACK parser implementation, runtime dispatch registration, or database semantics. The Wire column annotations such as `b4 b4` are preserved as metadata and are not interpreted as application payload layouts.
+- Separately, the Hot Time family has its own opcode names (for example Delete request 57 / ACK 599, Setting request 1564 / ACK 1841, Apply request 1764 / ACK 1872, Apply Failed ACK 1760). Keep these distinct from the EventChannel Renewal Season Pass, Schedule Reward, points, and Daily Event Mission families.
+- No Server production source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No Release build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Use this exact EventChannel opcode inventory to trace each request sender and ACK parser independently, starting with Season Pass 1330/1743 and Daily Event Mission 1123/756/1625.
+2. Then trace Schedule Reward 799/1007 and 1579/927, point operations, and Team Lucky Bag.
+3. Keep Collection Helper 615/312/2051 isolated from ordinary Collection Mission and from the EventChannel families above.
