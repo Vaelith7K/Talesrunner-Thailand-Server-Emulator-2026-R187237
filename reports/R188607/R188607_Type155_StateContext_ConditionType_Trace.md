@@ -197,3 +197,22 @@ A fresh inspection of `.rdata` around VA `0x141F52960` confirms a contiguous seq
 - `0x141602530` itself uses the condition type in `DX` and source-record pointer in `R8`, performs per-type reset/rebuild, and then calls notification/update routines. Its first argument is not materially consumed in the inspected body.
 
 Revised conclusion: `0x141602530` is a **confirmed function-pointer-table target** and a confirmed state-map reset/rebuild routine. Its dispatch mechanism, table owner, and relationship to a C++ virtual method remain **unknown**. Do not use the term “vtable method” as a proven fact until a constructor/RTTI/indirect-call chain identifies it.
+
+
+## 13. Required-condition resource xref: registration and diagnostic paths are not the loader
+
+A focused string-xref pass on the SHA-verified Client binary found only these direct code references for the exact resource/error strings:
+
+- Resource path string `script\\ClientItemInfo\\EssenCollectiveRequiredCondition.txt` is at VA `0x141D87610`, with one direct RIP-relative reference at `0x141908003`.
+- At that site, the code passes a stack-local string object at `[rsp+0x408]`, the resource-path pointer, and length `0x3A` to `0x140029AF0`. Disassembly of `0x140029AF0` shows a string assignment/copy helper (small-string/heap allocation and byte copy), not a file parser or descriptor constructor.
+- The reference occurs inside a large static initialization routine that registers/initializes many unrelated script-resource path strings through the same helper. It establishes that this resource path is part of the Client's resource-path registration set; it does not show file opening, row parsing, or population of Type-3 descriptors.
+- Diagnostic string `PropertyCollectiveRequiredConditionLoadFailed - %s` is at VA `0x141E80E60`, referenced at `0x141C15842`. The surrounding code selects a stored/default path string and passes it with the diagnostic format to `0x14002AEC0`; it then updates an object member's vtable/cleanup state. This is an error/diagnostic path, not evidence of the successful load pipeline.
+- RTTI-like name strings for `CPropertyCollectiveRequiredConditionTable`, `CCollectiveAttrBuilder`, `IntCollectiveRequiredConditionCheck`, and `CCollectiveAttrConditionCheck` are present in the image's data section. This pass found no direct disassembly xref to those name addresses and no constructor/indirect-dispatch chain linking them to the Type-3 child descriptor at `+0xB0`.
+
+### Revised boundary
+
+**Confirmed:** the required-condition resource path is registered as a Client script resource; the named load-failure diagnostic exists and is used in an error-reporting path.
+
+**Not confirmed:** the loader/parser, parsed row layout, allocation/constructor for the Type-3 descriptor, source-record vector provider, association with Type155/Emblem, or Server persistence. Do not treat resource registration or an error string as proof of successful load semantics.
+
+Next investigation should move from string-only xrefs to the resource-table object lifecycle: identify the owner/constructor of the registered path entry, the generic resource-load dispatcher that consumes it, and the type-specific parse callback. Keep the Type155/Emblem ownership claim open until that chain reaches the condition descriptor and state-map provider.
