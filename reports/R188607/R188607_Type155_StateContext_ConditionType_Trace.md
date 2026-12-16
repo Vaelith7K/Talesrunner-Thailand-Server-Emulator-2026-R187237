@@ -359,3 +359,20 @@ A follow-up pass examined the context getter/initializer and the other direct ca
 The context+0x08 tree is a real, separately initialized ordered-map member used by the Type-3 predicate, not an alias of the RequiredCondition parser's +0xD0 tree or the nearby +0x28/+0x38 state maps. Its entry producer, resource path, row schema, and semantic owner remain unknown. Continue by classifying the other lookup callers and tracing the +0x08 member's insertion/write sites before making any RequiredCondition/Emblem connection. No Server implementation or SQL work is justified by this evidence alone.
 
 Binary evidence: /mnt/data/files/trgame_unpacked(1).exe, SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. No production source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/Live Client test.
+
+
+## 23. The +0x08 map has a richer node payload and is cross-read by a context-map reconciliation routine
+
+A further pass followed the helper that reads the Type-3 predicate's map and one of its higher-level callers.
+
+- `0x141970A30` is a second lookup helper over the same `context+0x08` red-black tree. It searches by the supplied DWORD key, then copies three DWORD payload members from the matched node offsets `+0x28`, `+0x2C`, and `+0x30`; it also copies the node's vector range at `+0x38` into a caller-provided vector. This confirms the tree node contains more than the pair vector used by `0x140CB5A50`.
+- `0x141971600` iterates entries in a separate context tree at `+0x28`, obtains each entry key, and calls `0x141970A30` against the `+0x08` tree. It then compares/uses the returned vector against another local vector and performs additional collection/merge work. This is a concrete cross-read from the `+0x28` map into the `+0x08` map, not evidence that the `+0x28` map populates `+0x08`.
+- Caller `0x140CB5F28..0x140CB5FBA` first invokes `0x141972BD0` to rebuild the `+0x28`/`+0x38` context members, then calls `0x141971600`, and subsequently invokes `0x141972660` using a key at an object field `+0x1C`. This makes the ordering explicit: the observed updater handles the other maps before the cross-read routine consults `+0x08`; no write into the `+0x08` root is visible in this path.
+- The payload structure now observed for a `+0x08` tree node is: ordered key at `+0x20`; three DWORD fields at `+0x28/+0x2C/+0x30`; a vector-like range at `+0x38` (begin/end stored in the usual adjacent pointer members). The Type-3 predicate's 8-byte pair scan is consistent with consuming elements from this vector, but the pair members' domain meanings remain unknown.
+- Terminology correction: `0x1419708C0` is TLS-mediated and its initialization path returns a static context base at `0x142B665B0`. The current disassembly proves TLS-slot-mediated initialization/access, not that the returned context storage is a distinct per-thread allocation. Earlier references to the map as definitively per-thread should be read as “TLS-accessed context map” unless a separate per-thread allocation path is proven.
+
+### Revised conclusion
+
+The `context+0x08` map's node layout and one cross-map consumer are now better characterized. Its entries still have no proven resource producer, row schema, semantic table owner, or Emblem association. The `+0x28` map is demonstrably consulted by a routine that reads `+0x08`, but it is not demonstrated to be the producer of `+0x08`. Continue by tracing the actual insertion sites for the `+0x08` root and classifying callers of the shared lookup helpers. Do not implement Server or SQL behavior from these structures alone.
+
+Binary evidence: `/mnt/data/files/trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. No production source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/Live Client test.
