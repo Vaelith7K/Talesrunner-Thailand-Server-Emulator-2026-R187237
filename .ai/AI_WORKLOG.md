@@ -1986,3 +1986,19 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 1. Use this exact EventChannel opcode inventory to trace each request sender and ACK parser independently, starting with Season Pass 1330/1743 and Daily Event Mission 1123/756/1625.
 2. Then trace Schedule Reward 799/1007 and 1579/927, point operations, and Team Lucky Bag.
 3. Keep Collection Helper 615/312/2051 isolated from ordinary Collection Mission and from the EventChannel families above.
+
+
+## 2026-12-16 — Daily Event Mission status request body recovered
+
+- Re-opened the exact R188607 Client executable `trgame_unpacked(1).exe` from the current conversation upload and traced the code path that emits Client opcode `0x0463` (decimal 1123), whose current opcode CSV name is `eServer_ONEDAY_MISSION_GET_EVENT_MISSION_STATUS_REQ`.
+- The enclosing function is VA `0x140703250`–`0x140703624`. In the packet-building path it initializes a packet buffer, writes the 16-bit opcode `0x0463` at the packet's opcode position, advances by two bytes, then writes one 32-bit integer with constant value `6`. It advances by four bytes and sends through `0x1406E8F90`.
+- Therefore the observed application body for this request path is exactly one Int32 value `6` (four bytes), following the two-byte opcode. This is stronger than the CSV name alone and is a confirmed outbound request serializer observation.
+- The semantic meaning of the value `6` is **unknown**. Do not label it as a mission category, event ID, season, or mode without further evidence. The enclosing function's higher-level owner/caller semantics are also not yet proven.
+- This does not identify the receive-side parser or registration for ACK 756 (`0x02F4`) or failed ACK 1625 (`0x0659`). It does not prove the Server's expected response body or the runtime Event UI flow.
+- No production Server source, opcode map, SQL/schema/migration, runtime configuration, or DB changed. No Release build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Trace the request's higher-level caller/registration to identify why the Client sends value 6, without assigning semantics prematurely.
+2. Trace raw ACK 756 and failed ACK 1625 receive-side parser/dispatch independently of the outbound request.
+3. Continue Season Pass ACK 1330/1743 parser registration and keep Schedule Reward, Event Point, Team Lucky Bag, and Collection Helper as separate families.
