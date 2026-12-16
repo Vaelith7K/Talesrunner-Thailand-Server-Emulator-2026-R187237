@@ -2159,3 +2159,10 @@ The R188607 opcode table's broad name-intersection is not authoritative protocol
 - This proves a Client-side state-map writer/rebuilder, not that the map represents owned Emblems or is authoritative server state. Do not implement Type155 persistence from it alone.
 - Next: trace the vtable owner/registration and source vector provider; map its 0x24-byte records to the server response; trace reset/rebuild timing across login and account transitions.
 
+
+
+### Type155 decrement caller context refinement — 2026-12-16
+
+- Section 10 of `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md` expands the second direct caller of `0x141288820`: routine `0x1415DBF10` builds a three-WORD lookup key, resolves a resource record via `0x140CE57E0`, follows `record+0x28`, unwraps Type-3 descriptor `+0xB0`, then passes descriptor WORD `+0` and DWORD `+0x1C` to the shared Client state mutation helper.
+- This is still generic Client condition-state mutation evidence. It does not prove Type155/Emblem caller identity, the key's semantic fields, packet origin, or Server persistence. Keep implementation blocked until those links and the active SQL write boundary are proven.
+- No production code, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build or runtime test.
