@@ -2485,3 +2485,23 @@ The unpacked R188607 executable was rematerialized and its SHA-256 rechecked as 
 - No member of the 34-function triage set is promoted to a Type-3 writer based on this filter alone. The true +0x20 writer remains unresolved. The list is retained to guide future bounded inspection and avoid repeating the whole scan.
 
 No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Client test. Static binary analysis only.
+
+
+## 2026-12-17 — Verified generic RB-tree insertion/rebalance primitive
+
+A direct inspection of the previously unclassified call target 0x14002D220 established that it is a generic ordered red-black-tree node insertion and rebalance routine (not the earlier mistaken 0x14002A880 refcount helper).
+
+Instruction evidence in 0x14002D220:
+- Treats the tree header as RCX and insertion position/sentinel context as RDX; the candidate node is reached through RDX+0x10.
+- Writes parent/child links at node offsets +0x00, +0x08, +0x10; updates tree header root/extrema; uses byte +0x18 as red/black color and byte +0x19 as sentinel marker.
+- Increments tree size at header +0x08 and performs balancing rotations through 0x14002D600 and 0x14002D660.
+- Therefore this is a verified generic tree insertion primitive with a node/header layout distinct from any assumption that every 0x30-byte allocation is its node.
+
+Important exclusions from initial caller triage:
+- 0x1402045E0 calls 0x14002D160, which recursively destroys/frees a subtree; it is not an insertion caller.
+- 0x140C2F5B0 calls 0x14002D220 to insert into a tree header at caller object +0x40. The adjacent 0x140C2F620 routine separately queries CClientItemList+0x20 and unwraps kind-3 descriptors; adjacency does not prove that the +0x40 tree is the global Type-3 registry.
+- 0x140C2D300-range code contains insertion calls and a later CClientItemList accessor call, but the inspected callsite dataflow does not yet establish that the inserted tree header is the CClientItemList+0x20 root. Keep it as a candidate, not a proven writer.
+
+A callsite intersection scan found 2 functions where a call to 0x14002D220 occurs near a direct call to 0x140031CD0; neither is promoted to a Type-3 Registry writer without proof that the RCX tree header at the insertion call resolves to 0x14298A300 (CClientItemList+0x20). The generic insertion primitive is now identified, so subsequent work should trace its RCX argument and caller's object/root ownership, rather than search blindly for tree-link writes.
+
+No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Client test. Static binary analysis only.
