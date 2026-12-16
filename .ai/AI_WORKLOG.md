@@ -2160,3 +2160,19 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 1. Trace the remaining methods/vtable entries of `CTRUserBookMissionBaseDlg` and determine what exact UI state the ACK756 value-6 branch updates; do not conflate User Book Mission with EventChannel Daily Mission.
 2. Continue resolving the factory/registration path for `IEventChannelRenewalDailyMission` and its script callback binding.
 3. Check alternate receive interfaces for Schedule Reward ACKs 1007/927, Event Point ACKs 1277/450/2036, and Team Lucky Bag ACKs 1237/748 before classifying them as globally unsupported.
+
+
+## 2026-12-16 — Alternate Client dispatcher scope checked for Event ACK families
+
+- Enumerated the other Client-side methods whose embedded names contain `dispatchPacket`, then inspected their actual function bodies rather than treating the names as proof of an alternate Event route.
+- `CCommunityClient::dispatchPacket` is the function beginning at VA `0x1406B72E0` (its function range is present in the PE exception table). It reads a 16-bit opcode and uses two relative jump-table checks: the first accepts the range 1–18; the second compares against maximum `0x4E` (78). This dispatcher therefore cannot be the receive route for Event ACK IDs 450, 748, 927, 1007, 1237, 1277, or 2036.
+- `CTCPClientManager::dispatchPacket` is the function beginning at VA `0x1407DE3E0`. Its body manages a queued/buffered TCP work item (state checks and queue bookkeeping around object offsets `+0x27C0` through `+0x27D8`); it does not read a 16-bit application opcode and index an Event ACK parser table. It is not an alternate application-level Event dispatcher.
+- This narrows the alternate-route question: the known Community dispatcher is excluded by its opcode range, and the TCP manager method is a lower transport/queue layer. The previously inspected primary `CNetClientManager::dispatchPacket` remains the only identified application-level dispatcher relevant to the Event ACK IDs in this audit. Its typed cases remain Season Pass 1330/1743 and Daily/Event-Mission 756/1625; Schedule Reward, Event Point, and Team Lucky Bag ACKs still resolve to its Unknown.protocol fallback.
+- Scope caveat: this does not prove global absence of every possible forwarded/custom route. The embedded symbol `FORWARDTO::PacketHandler::onDispatchPacket` is a separate lead and should be checked before closing the alternate-route investigation. Do not implement the fallback ACK families as unsupported solely from this pass.
+- No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Inspect `FORWARDTO::PacketHandler::onDispatchPacket` and its callers to determine whether it is a client receive path, server-side forwarding path, or unrelated transport handler.
+2. Continue the EventChannel Daily Mission native factory/script-binding trace independently of the User Book Mission callback branch.
+3. Once alternate dispatch scope is closed, trace each remaining ACK family only if an active parser or direct sender/callback chain is found; otherwise record the client-side support boundary explicitly.
