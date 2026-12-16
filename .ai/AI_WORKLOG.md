@@ -2002,3 +2002,13 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 1. Trace the request's higher-level caller/registration to identify why the Client sends value 6, without assigning semantics prematurely.
 2. Trace raw ACK 756 and failed ACK 1625 receive-side parser/dispatch independently of the outbound request.
 3. Continue Season Pass ACK 1330/1743 parser registration and keep Schedule Reward, Event Point, Team Lucky Bag, and Collection Helper as separate families.
+
+
+## 2026-12-16 — Daily Event Mission request call-site and receive-side boundary
+
+- A full-image disassembly pass over the exact R188607 executable found exactly one direct code call to the request serializer at VA `0x140703250`: call site VA `0x141513D6D`, with RCX receiving the caller's object/context pointer. This narrows the known direct caller to a single path in the inspected image; it does not identify a public method name or prove the higher-level UI owner.
+- The caller routine begins at VA `0x1415134E0` and is itself called from VA `0x141514298`. Its surrounding setup references the resources `script/tblEventItemExchangeInfo.txt` and `script/tblEventItemExchangeRequiredItemInfo.txt`, and it issues other requests in the same routine. This is useful call-context evidence only: it is not sufficient to classify the status request's Int32 `6` as an item-exchange category or to equate this path with EventChannelRenewal bootstrap.
+- The same binary contains opcode-name strings for `eServer_ONEDAY_MISSION_GET_EVENT_MISSION_STATUS_ACK` (raw 756) and `...STATUS_FAILED_ACK` (raw 1625), and a nearby diagnostic string `CTRNetEventHandler::onRecvOneDayMissionUserMissionDeleteNotify`. The latter is explicitly a delete-notify callback, not evidence of the status ACK parser. Another nearby string, `CTRNetEventHandler::onRecvMissionUserListOK`, is likewise not enough to identify raw 756 handling.
+- A full disassembly search did not find a direct immediate comparison against raw 756 in the inspected code; occurrences of `0x659` (1625) found in generic container/hash-table bounds/error paths are not packet-dispatch proof and must not be misclassified as its ACK parser.
+- **Receive-side status ACK 756 and failed ACK 1625 parsers remain unresolved.** Do not infer wire layouts from the callback names, string table, or request body.
+- No production Server source, opcode map, SQL/schema/migration, runtime configuration, or DB changed. No Release build, runtime test, or Live Client test was performed.
