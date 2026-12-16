@@ -700,3 +700,16 @@ A neighboring method at `0x1415EEED0` was also inspected. It obtains the CClient
 The additional consumer strengthens the conclusion that CClientItemList +0x20 is a shared descriptor registry used across multiple client subsystems. It does not narrow the writer to a particular resource or Emblem row. The two unresolved upstream edges remain (1) the actual insertion/loader that populates +0x20 and (2) the caller/dispatch source that provides the R8 vector to `0x141602530`.
 
 Binary evidence: `/mnt/data/files/trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Static disassembly only; no Server/SQL/build/runtime/packet changes or tests.
+
+## 40. A matching +0xA0 protocol callsite is not the State Map batch-writer caller
+
+A new scan of indirect calls through `[vptr+0xA0]` found a superficially matching call at `0x1407A1303`, which passes a DWORD in EDX and a qword in R8. Further tracing rejects it as evidence for the Type155 State Map batch writer:
+
+- The surrounding code references the diagnostic string at `0x141D80908`, `CNetClientManager::Server_SHU_PROTOCOL`, and is part of a server-protocol deserialization/dispatch path.
+- The R8 value is loaded from local `[rbp-0x80]` after an eight-byte stream read. It is not proven to be a pointer to the 0x24-byte State Map source-record vector.
+- The dispatch object is obtained from `[r14+0x98B0]`; its vptr is loaded from the object and called at +0xA0. No constructor, RTTI, or object-layout evidence ties this vptr to the function-pointer array at `0x141F52960`.
+- Consequently, a matching virtual-slot offset is not enough to identify a call to `0x141602530`. This candidate is excluded pending a direct vptr/table identity edge.
+
+A broader scan found many other +0xA0 indirect calls, but this pass did not identify a caller that simultaneously (1) uses the verified `0x141F52960` table, and (2) supplies a verified R8 pointer to the batch source vector. The actual State Map batch-vector producer and dispatch owner remain unresolved.
+
+Binary SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Static disassembly only; no Server/SQL/build/runtime/packet changes or tests.
