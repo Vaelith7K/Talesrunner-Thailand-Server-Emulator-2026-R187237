@@ -310,3 +310,17 @@ A deeper pass through the body of `0x140CCFF80` and its two immediately invoked 
 The exact RequiredCondition file reaches a generic three-capture resource parser whose temporary output includes an integer-keyed ordered tree with a floating-point payload field. This is a stronger structural description than the prior generic CSV finding, but it is **not** a recovered RequiredCondition schema: column-to-field mapping, numeric conversion API identity, final table object, Type-3 descriptor construction, State Map source-record provider, Emblem ownership and Server persistence all remain unproven. Continue tracing the tree after the parser returns and identify the object/member that adopts or transforms it; do not implement server behavior from this generic row shape.
 
 Binary evidence remains `/mnt/data/files/trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. No production source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/Live Client test.
+
+
+## 20. Correction: the parser's integer conversion target is the CRT `atoi` import
+
+The previously unresolved IAT target used by the row parser has now been resolved from the PE import tables of the same SHA-verified Client binary:
+
+- IAT slot VA `0x141C67320` maps to import `atoi` from `api-ms-win-crt-convert-l1-1-0.dll` (hint 80). This is not an inferred symbol name; the slot was matched against the import descriptor's FirstThunk entries.
+- The parser calls this slot at multiple token-processing sites, including `0x140CD13B1`. At that callsite, the returned EAX is copied to EBX and then written to the ordered-tree node's DWORD key at `+0x1C`.
+- This resolves the conversion API for that key path: it is an `atoi`-style C-string-to-int conversion, not an unresolved generic numeric conversion. It does not resolve which source column the token represents in the RequiredCondition schema, nor whether the other fields are converted or interpreted the same way.
+- Section 19's statement that the exact imported symbol remained unresolved is superseded by this section. The three-capture pattern, the integer-keyed tree, and the floating-point-sized node payload remain as previously described; their semantic column mapping is still unknown.
+
+### Updated conclusion
+
+The RequiredCondition parser's ordered-tree key is now proven to come from the Client CRT `atoi` import at IAT `0x141C67320`. This narrows the low-level conversion behavior but still does not identify the key's domain meaning, the other capture semantics, the final table owner, Type-3 descriptor creation, State Map record provider, Emblem ownership or Server persistence. No server implementation should be based on the `atoi` finding alone.
