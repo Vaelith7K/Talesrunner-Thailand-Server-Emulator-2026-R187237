@@ -260,3 +260,18 @@ The opaque value returned by `0x14060B450` can now be characterized more precise
 ### Revised interpretation
 
 For these consumers, registry node `+0x40` is a **numeric record index**, and the associated context determines which fixed-record array and stride apply. This explains why the field must not be described as a universal object pointer. The two observed formats (`0xE5` and `0x11D`) are generic resource records; neither has yet been tied to `EssenCollectiveRequiredCondition.txt`, the `CPropertyCollectiveRequiredConditionTable` lifecycle, or Type-3 condition descriptors. The registry tree's insertion logic and the actual required-condition successful parser remain open.
+
+
+## 17. Generic resource-path registration/insertion routine identified; required-condition entry link remains open
+
+A disassembly pass over the large static resource-path initializer (`0x141906630..0x1419098B2`) identified a concrete generic registration routine at `0x1419C7800`. The evidence clarifies how resource-path entries are created and indexed, but does not yet prove that the exact required-condition path is submitted through this routine.
+
+- `0x1419C7800(parent, path)` first scans the parent's existing resource-entry pointer vector (`parent+0xD8..+0xE0`) and compares the incoming path against each entry's string member at `entry+0x20`. A matching path is treated as already registered.
+- For a new path, it allocates and zero-initializes a `0x1C8`-byte resource-entry object. It initializes that object's internal tree sentinel at `entry+0x1B8`, initializes its other owned members, and calls `0x141A5F920(entry, path, metadata)` to populate the entry's path/metadata members and resource-specific data fields. The exact semantic type of every metadata field is not fully established.
+- It appends the new entry pointer to the parent's vector. It then constructs a separate red-black-tree node containing a copy of the path key and the new entry pointer at node `+0x40`, and inserts it into the parent's path-keyed tree using `0x14002A880`. The comparison/search path uses `0x140036910`. This distinguishes the parent's path registry from the newly created entry object's own internal tree at `+0x1B8`.
+- The path-keyed insertion and vector append are visible in the same routine; its destructor counterpart begins at `0x1419C7DD0` and tears down the internal tree and owned members of the `0x1C8` entry.
+- The required-condition path string xref at `0x141908003` remains a string-object initialization inside the same broad static initializer. This pass did not show that the corresponding local string is passed as the `path` argument to `0x1419C7800`. The observed direct calls to `0x1419C7800` in this initializer use other nearby path literals, so do not claim that the required-condition table is registered through this exact callsite yet.
+
+### Revised conclusion
+
+The generic resource manager's path-entry creation and outer path-key registry insertion are now identified. The per-entry `+0x1B8` tree is a distinct nested structure and should not be conflated with the parent's path-keyed registry. This does **not** identify the required-condition file's successful parser, prove that its local path string becomes a registered entry, or connect its parsed rows to Type-3 condition descriptors. Next, trace the initializer's local resource descriptors through the later setup/loader calls and identify which `0x1419C7800` registration (if any) owns `EssenCollectiveRequiredCondition.txt`; then trace that entry's successful load dispatch.
