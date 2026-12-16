@@ -2185,3 +2185,10 @@ The R188607 opcode table's broad name-intersection is not authoritative protocol
 - The exact Client path `script\\ClientItemInfo\\EssenCollectiveRequiredCondition.txt` is referenced at `0x141908003` and copied into a string object through `0x140029AF0`. This is one entry in a broad static script-resource path initialization routine, not a demonstrated parser/loader.
 - `PropertyCollectiveRequiredConditionLoadFailed - %s` is referenced at `0x141C15842` from an error/diagnostic path that selects a stored/default resource path. This does not prove successful parsing or descriptor construction.
 - RTTI-like names for the required-condition table, collective builder and condition-check classes are present, but their constructor/dispatch ownership and link to Type-3 descriptor `+0xB0` remain unproven. Continue tracing the generic resource dispatcher and type-specific parse callback before making Type155/Emblem or Server-persistence claims. No production code/SQL/mapping/config changed; no Build/runtime test.
+
+
+### Type155 generic resource registry path — 2026-12-16
+
+- `0x1419C7E60` uses `0x140608F30` and `0x14060B450` to perform a generic path registry lookup against a tree at context `+0x1B8`, followed by path-shape checks and an indirect callback via `0x141C66318`. This is not yet a proven file parser.
+- The registry lookup returns a node-associated `+0x40` field; its type and callback semantics are unresolved. The required-condition failure helper `0x141C15820` logs a selected path and cleans up object field `+0x1D8`, so it remains diagnostic/cleanup evidence only.
+- Continue by resolving the registry node `+0x40` payload and indirect callback slot, then connect the successful parser to the Type-3 descriptor and State Map writer. Type155/Emblem ownership and Server persistence remain unproven. No production code/SQL/mapping/config changed; no Build/runtime test.
