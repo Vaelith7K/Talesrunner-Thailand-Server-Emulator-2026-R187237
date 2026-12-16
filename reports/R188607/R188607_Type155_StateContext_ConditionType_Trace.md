@@ -663,3 +663,23 @@ The separate TLS context returned by 0x1419708C0 (context base 0x142B665B0, memb
 The CClientItemList +0x20 tree's sentinel initialization is now proven, but its actual data population/loader is still unresolved. The RequiredCondition parser's TLS outputs at +0x88/+0xB8/+0xD0 are not proven to populate this tree. Do not assign CPropertyCollectiveRequiredConditionTable as the owner: RTTI for the initialized object identifies CClientItemList.
 
 Binary evidence: /mnt/data/files/trgame_unpacked(1).exe, SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. Static disassembly and RTTI inspection only; no Build/runtime/packet/Live Client test.
+
+
+## 38. The named CClientItemList _loadItemDesc path is not proven to populate the global Type-3 registry
+
+The global registry owner is known from Section 37, but its writer remains the key upstream gap. This pass followed a plausible candidate: the function containing the diagnostic string `CClientItemList::_loadItemDesc duplication!!! itemNum=[%d]`.
+
+### Function identification and local data structures
+
+- The diagnostic string is referenced at `0x140CC338A` inside function `0x140CC1520`; the PE exception-function table gives the extent `0x140CC1520..0x140CC342E`.
+- At entry, RCX is saved as R13 and RDX as RBX. The routine parses the supplied input and uses nested ordered trees associated with its own object at `R13+0x30`, together with temporary stack-local trees.
+- The inspected body allocates and links local tree nodes and calls `0x14002A880` with a local tree pointer. Other record/tree helper calls include `0x140CE75B0`, `0x140CE76E0`, and `0x140CE9030`.
+- No call to the CClientItemList singleton accessor `0x140031CD0` and no direct reference to global root `0x14298A300` appears in this function body.
+
+### Boundary and consequence
+
+This is a useful exclusion: the existence of an `_loadItemDesc` diagnostic and ordered-tree insertions does not establish that this routine populates the CClientItemList +0x20 Type-3 registry. The inspected insertions belong to its local/nested data structures. Do not use this function as the missing Type-3 registry writer without an additional cross-object dataflow edge.
+
+This does not prove that no other CClientItemList method or resource-loader path populates +0x20. The global tree's actual writer remains unresolved. Separately, the batch State Map writer `0x141602530` still receives its 0x24-byte source-record vector in R8, but the producer and the owner/dispatcher for pointer-array entry 20 (+0xA0 at `0x141F52960`) remain unknown.
+
+Binary evidence: `/mnt/data/files/trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Static disassembly only; no Server source, opcode, SQL, schema, runtime configuration or DB changes; no Build/runtime/packet/Live Client test.
