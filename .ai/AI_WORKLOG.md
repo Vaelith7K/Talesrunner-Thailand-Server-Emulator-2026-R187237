@@ -3234,3 +3234,13 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - Confirmed invalid/zero/reversed event times are replaced with a broad 2025–2037 window and Free/Plus levels are directly cast to byte; actual DB types/values and authoritative event windows remain unverified.
 - No production source, opcode mapping, SQL/schema, runtime configuration or DB changed. No build/live Client test performed.
 - Audit commit: `ac9d9d03e5d20daededa5f92eb78f466c65c4c75`.
+
+
+## 2026-12-17 — GET_AVATAR_ITEM_ONE TX/RX mapping activation cross-check
+
+- Verified the active branch ref through GitHub Git Data: `work/r187237-room-inner-opcode-compat` points to commit `091a22c8fef92187bcde11bb09ec616966bacff4` before this documentation update.
+- Re-read `R188607OpcodeTable.cs`, `R188607BroadTestMappingSet.cs`, `ProtocolProfile.cs`, `OpcodeTxResolver.cs`, `ClientConnection.cs`, and `GET_AVATAR_ITEM_ONE_ACK.cs` at that branch.
+- Confirmed raw542 -> logical1324 and raw691 -> logical587 are table candidates. Conservative approved RX/TX lists are empty. Broad mapping mode derives inverse TX pairs from all non-identity table rows, and the ClientConnection outer send path applies `Profile.Tx.Resolve`; therefore the configured broad-mapping mode activates logical587 -> raw691 and raw542 -> logical1324. Conservative manifest mode leaves them untranslated.
+- The existing ACK serializer writes a 36-byte item record after logical opcode587. The previous Client callback trace matches several field offsets, but exact raw691 parser framing/count-prefix and parser-to-callback ownership remain unresolved.
+- No production source, opcode approval, SQL/schema/migration, runtime config, or DB changed. No build/runtime/live Client test performed. Rank 1 remains active; Rank 2 has not started.
+- Audit update commit created in this pass: `f5bfbbad284a6ed2fe22b4cdd8866d5a385f5054`.
