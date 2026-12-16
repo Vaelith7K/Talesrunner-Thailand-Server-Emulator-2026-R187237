@@ -2789,3 +2789,11 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - The failure diagnostic `PropertyCollectiveRequiredConditionLoadFailed - %s` is referenced at `0x141C15842` from a path-selection/error-reporting sequence. Neither xref exposes successful file parsing or Type-3 descriptor construction.
 - RTTI-like names for `CPropertyCollectiveRequiredConditionTable`, `CCollectiveAttrBuilder`, `IntCollectiveRequiredConditionCheck`, and `CCollectiveAttrConditionCheck` are present, but this pass did not establish direct xrefs or an ownership/constructor chain to the Type-3 child descriptor.
 - Report section 13 records the evidence boundary. No production source, opcode, SQL, migration, runtime configuration or DB changed. No Build/runtime/Live Client test.
+
+
+## 2026-12-16 — Type155 generic resource registry path traced
+
+- Disassembled `0x1419C7E60`: it obtains a registry/context via `0x140608F30`, calls `0x14060B450` for path-key lookup in a tree at context `+0x1B8`, then performs path-shape checks and an indirect callback via slot `0x141C66318`. Evidence supports generic registry/path validation, not a proven text parser.
+- `0x14060B450` returns an associated node field `+0x40` on a path-key hit; the meaning/type of that field and the indirect callback target remain unresolved.
+- `0x141C15820` is the required-condition load-failure diagnostic/cleanup helper: it chooses an object-stored path at `+0x1D8` or a default, logs, and clears the stored field. It is not evidence of successful parsing.
+- Report section 14 records the narrowed call path and remaining targets. No production source, opcode, SQL, migration, runtime configuration or DB changed. No Build/runtime/Live Client test.
