@@ -82,3 +82,13 @@ Next:
 - Static disassembly with GNU `objdump`; no runtime instrumentation.
 - No production C#, opcode, SQL/schema/migration, runtime configuration or DB changes.
 - No Build, DB runtime, Client runtime, packet capture or Live Client test.
+
+
+## 7. Follow-up on the type-3 `+0xB0` pointer — candidate rejected as direct proof
+
+Additional read-only disassembly found:
+- `0x140CBED00` lazily allocates a `0x188)-byte object when its input object's `+0xB0` pointer is null, initializes it through `0x140CB6540`, stores it at parent `+0xB0), and fills string fields at child offsets `+0x28) and `+0x68) using resource string IDs `0x13E5) and `0x13E4).
+- The only direct callsites found in this binary are `0x1410B3FF8` and `0x1417EE0D0`. Both obtain the parent through a string-keyed resource lookup for `guiEx\\itemimage\\etc\\Random_Item.png`, then store the returned child pointer in a UI/render object at `+0x3F8).
+
+This establishes that a `+0xB0) lazy-child pattern exists in a GUI resource path, but it does **not** prove that this is the same parent class or child descriptor used by the Type155 predicate. Treat it as a class-layout lead only; do not label it as the Type155 descriptor constructor. The actual constructor/attachment path remains open.
+
