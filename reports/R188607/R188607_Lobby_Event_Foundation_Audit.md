@@ -1669,3 +1669,15 @@ No production handler, opcode mapping, SQL/schema/migration, runtime configurati
 Do not route this R188607 GetBtn request through the existing legacy Anniversary parser or simply swap the response opcode. First prove ACK771's dynamic recipient and complete field schema, then establish the correct ObjectNum/ActionNum reward-state and DB transaction/idempotency contract. No production code, opcode mapping, SQL/schema/migration, runtime config, DB, build, or live-client test changed.
 
 See reports/R188607/R188607_AnniversaryReceiveReward_1033_Server_Collision_Audit.md for the focused evidence record.
+
+
+## 2026-12-16 — ACK771 dynamic observer slot follow-up
+
+The wrapper target was narrowed to a shared runtime interface pointer:
+
+- Wrapper 0x1415DE500 calls accessor 0x14018DF50, loads manager+0x10, then calls virtual slot +0x18.
+- Daily Mission construction path stores this+0x08 into manager+0x10 at 0x1401A4631; cleanup 0x1401A49A7 clears the slot. Daily Mission address point 0x141CDC8E0 has slot+0x18 -> callback 0x1401A5E60.
+- A separate CProcessBottomInterface-backed path around 0x14018F038 stores rdi+0x20 into the same manager+0x10 slot. Its RTTI-backed vtable address point 0x141CDBF10 (file offset 0x1CDB310) has slot+0x18 -> 0x14018F4F0.
+- Consequently, the ACK771 wrapper dispatches through a dynamically registered interface; the existence of the Daily Mission registration path is not sufficient to prove it is the active target at ACK time.
+
+Evidence classification: wrapper slot behavior and both registration paths are **Confirmed**; runtime ordering/lifetime and the actual ACK771 target are **Unknown**. The ACK771 -> Daily Mission callback claim remains **Not Proven**. A runtime trace or stronger object-lifetime proof is required before implementation.
