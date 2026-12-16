@@ -3271,3 +3271,13 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - Confirmed broad mapping derives TX inverse pairs from all non-identity table rows, so logical2170→raw2162. A TR Auction ACK sent through ordinary SendAsync would therefore be rewritten to Thank Offering raw2162.
 - Existing SendAsyncRaw calls EncryptPacket(payload,false), bypassing outer TX remap while retaining transport framing/encryption; this is the correct future seam for raw2170 Auction ACKs after schemas/semantics are proven.
 - Documented architecture/test contract in Lobby Event Foundation Audit. No production code, mapping, SQL/schema, config or DB changed; no Release/live test. Rank 1 open, structure 3/6.
+
+
+## 2026-12-17 — Lobby Event UI resource-reference re-audit
+
+- Rematerialized and revalidated the R188607 executable (50,590,720 bytes; SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`); generated a fresh .text disassembly.
+- Confirmed exact UI resource path `script/EventChannelRenewal/Main/EventChannelRenewalUI.data` at VA `0x141CE40D8`, with control/class string `EventChannelRenewalUI` at `0x141CE40C0`.
+- The path literal is referenced by three pdata-bounded code regions: `0x1401F28E0..0x1401F3933`, `0x1401F5FF0..0x1401F68D4`, and `0x1401FAB60..0x1401FB0EA`. Each copies the 0x3A-byte path into a local string/object. Also confirmed Lobby visual identifiers `EventMainImg`, `LobbyEvent`, and `gui\\lobby\\event.png`.
+- These references corroborate compiled UI-resource paths but do not prove Lobby click callback → EventChannelRenewal UI transition or complete bootstrap. Do not mark Lobby Navigation complete; structural inventory remains 3/6 and Rank 1 remains open.
+- Static audit only; no production code, opcode mapping, SQL/schema, config or DB changed. No Release build or Live Client test.
+- Audit commit: `ff0c6f402325a0873f6de6e6c47e864265018f6a`.
