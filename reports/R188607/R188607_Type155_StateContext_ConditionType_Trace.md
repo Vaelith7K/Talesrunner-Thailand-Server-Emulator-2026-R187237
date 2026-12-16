@@ -410,3 +410,30 @@ The global tree at `0x14298A300` was followed into another consumer to character
 The Type-3 descriptor representation now has two separate consumer traces: CharacterSlot item-info formatting (`0x1411E6EC0` -> `0x1411E72F0`) and Client object-state adoption (`0x1400C635A` -> `0x1416FA9F0` -> `0x1416FB630`). Both consult the global tree rooted at `0x14298A300` and recognize kind 3 / child `+0xB0`. This materially narrows the Type-3 consumer side. The producer of the global registry, its resource/table schema, its relation to the Type155 `0x24`-byte state records, and the separate TLS `context+0x08` map producer remain unproven. No production Server or SQL work is justified yet.
 
 Binary evidence: `/mnt/data/files/trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. No production source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/Live Client test.
+
+
+## 26. Global Type-3 registry consumer reaches the recursive condition evaluator
+
+A further consumer establishes a direct edge from the global ordered tree at `0x14298A300` to the recursive condition evaluator already studied for Type155:
+
+- Caller `0x14115D798` invokes `0x140589830` with the object stored at manager field `+0xAD78`. The caller lazily creates that object through `0x140585CB0` when the field is null; immediately beforehand it also invokes `0x140589530` with `-1`.
+- In `0x140589830`, a local ordered tree is traversed. For each local node, the DWORD at node `+0x1C` is used as the key in the global tree rooted at `0x14298A300`. The matched global node's value pointer is read at `+0x28`; kind `+0x20 == 3` unwraps its child at `+0xB0`.
+- The resulting descriptor is passed to `0x140CB7B10`, the recursive condition-node evaluator. If the evaluator returns true, the routine takes the success path; otherwise it continues traversing and eventually emits a failure diagnostic.
+- This is a stronger bridge between the global Type-3 descriptor registry and condition evaluation than the previously traced UI/adoption consumers. It proves that at least one global-registry Type-3 descriptor is used as an evaluator input. It does **not** prove that the global tree is populated from Type155's 0x24-byte source records, that it is the State Map written by `0x141602530`, or that its descriptor semantics are Emblem-specific.
+- A full static xref scan found numerous direct readers of `0x14298A300`; the direct global-address references observed in those consumers are loads/comparisons, not an identified store/insertion site. The global tree's population/loader remains unresolved.
+
+## 27. Collective-attribute resource paths are initialized together
+
+Re-examining the static resource initializer around `0x141908003` shows three separate Client resource-path string objects initialized in the same routine:
+
+- `script\\ClientItemInfo\\EssenCollectiveRequiredCondition.txt` (length `0x3A`)
+- `script\\ClientItemInfo\\EssenCollectiveAttr.txt` (length `0x2D`)
+- `script\\ClientItemInfo\\ScriptCollectiveAttrConditionDesc.txt` (length `0x3B`)
+
+Each is constructed through `0x140029AF0`; the initializer then proceeds through the resource-dispatch path previously traced for RequiredCondition. This establishes that the three named Client resources participate in one initialization sequence, but it does not establish that they share one parser, one output tree, or that any of them directly populates `0x14298A300` or TLS context `+0x08`. Keep the RequiredCondition parser's TLS outputs at `+0x88`, `+0xB8`, and `+0xD0` distinct until a concrete data-flow edge proves otherwise.
+
+### Updated conclusion
+
+There is now a proven consumer-side path from a global Type-3 descriptor (`0x14298A300`) into `0x140CB7B10`, plus a confirmed initialization cluster for the three CollectiveAttr/RequiredCondition Client resources. This narrows the next task to identifying which parser/resource populates the global registry and whether that loader has any concrete connection to the Type155 State Map writer or the separate TLS context `+0x08) membership map. No Server authority, persistence, or SQL schema can yet be inferred.
+
+Binary evidence: `/mnt/data/files/trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. No production source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/Live Client test.
