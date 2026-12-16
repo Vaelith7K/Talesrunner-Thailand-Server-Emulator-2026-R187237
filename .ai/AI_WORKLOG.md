@@ -2853,3 +2853,12 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - Parsed the PE import descriptors and FirstThunk entries for the SHA-verified Client binary. Resolved IAT VA `0x141C67320` to CRT `atoi` from `api-ms-win-crt-convert-l1-1-0.dll` (hint 80).
 - Confirmed the relevant row-tree callsite `0x140CD13B1` receives the conversion result in EAX, moves it to EBX, and writes EBX into the inserted node's DWORD key at `+0x1C`. The same IAT is called at several token-processing sites in the parser.
 - This resolves the import identity and the key's conversion primitive, but not the source-column/domain meaning or the other field mappings. Updated report section 20 and continuity notes only. No production source/SQL changes; no build, runtime or live-client test.
+
+
+## 2026-12-16 — Type155 caller-side condition predicate and TLS offset separation
+
+- Traced caller `0x1411EFD0B`: it loads `[r12+0x1C]` and calls `0x140CB5A50` with object `[rsi+0x140]`; then calls `0x140CB5B50` with the same object and a local descriptor/vector pointer. A later branch in the same routine checks descriptor kind `+0x20 == 3` and unwraps child `+0xB0`.
+- `0x140CB5A50` uses `0x1419708C0` and `0x141970950` to look up a per-thread ordered tree keyed by object `+0x1C`. It scans returned 8-byte pairs: first DWORD equals the candidate; bit 31 of the second DWORD determines the Boolean result.
+- `0x140CB5B50` iterates candidate DWORDs from its descriptor/vector and calls the same predicate.
+- Important offset correction: this predicate reads the tree root at TLS context `+0x08`; exact RequiredCondition parser `0x140CCFF80` adopts its local tree at TLS `+0xD0`. Nearby parser `0x140CCFBF9` writes to TLS `+0xB8`, and parser near `0x140CC8F6D` writes another region near `+0x88`. These are distinct structures; the producer for TLS+`0x08` is not identified. Do not claim RequiredCondition parser directly supplies the predicate tree.
+- Updated report section 21 and continuity docs. No production source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No build/runtime/live-client test.
