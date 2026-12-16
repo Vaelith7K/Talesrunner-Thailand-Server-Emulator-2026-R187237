@@ -1565,3 +1565,19 @@ The raw1123 request serializer has one direct caller at 0x141513D6D inside routi
 ## Daily Mission native/resource linkage — 2026-12-16
 
 The exact R188607 Client contains EventChannelDailyMission.data (file offset 0x1CDBB48), with callback key IEventChannelRenewalDailyMission::onRecvAnniversaryReceiveRewards, UI keys such as MissionType/ActionBtn/EndDate/DetailBtn, and GUI path gui2/2022_Dimension/Lobby/2022_Dimension_Mission_ItemList.gui. RTTI/type-name records include .?AVIEventChannelRenewalDailyMission@@ and .?AVCTREventChannelRenewalDailyMissionPiece@@, plus a native CTREventChannelRenewalDailyMissionPiece::operator()(CGUIControl*) binder signature. This confirms the native Daily Mission component exists, but does not yet connect the script callback to raw ACK 756's parser/callback slot. Keep those layers distinct. The raw1123 caller still strongly suggests Event Item Exchange / mission-list context based on its adjacent raw945 send and tblEventItemExchange resources; do not collapse it into the EventChannel Daily Mission UI without a call chain.
+
+
+## 2026-12-16 — Daily Mission RTTI and native vtable anchor extended
+
+- Re-materialized the exact Library copy of `trgame_unpacked(1).exe` (50,590,720 bytes; the same R188607 binary snapshot used by the preceding audit) and regenerated its disassembly for this pass.
+- Resolved the RTTI TypeDescriptor name `.?AVIEventChannelRenewalDailyMission@@` at file offset `0x2926B10` (VA `0x142927710`). Its RTTI Complete Object Locator records point to the same TypeDescriptor at three subobject offsets: 0, 0x10, and 0x18. This is consistent with a multiple-inheritance/native-interface object layout; it does not by itself identify the semantic role of each base subobject.
+- The primary vftable associated with the offset-0 COL is at VA `0x141CDC8D0` (file offset `0x1CDBCD0`). Constructor-like routine `0x1401A3870` writes this vftable pointer to the object; the routine `0x1401A3890` also initializes the same vftable and allocates/initializes an object region of 0x18 bytes when requested. The substantial routine beginning `0x1401A38D0` operates on the object and associated event/mission data. Additional RTTI COL/vftable locations are VA `0x141CDC928` (subobject offset 0x10) and VA `0x141CDC990` (subobject offset 0x18).
+- This strengthens the native-class anchor for `IEventChannelRenewalDailyMission` beyond the earlier TypeDescriptor and binder-signature evidence. However, the class's exact C++ method names are not recovered from this vftable, and no direct call/registration chain from its methods to raw ACK 756 parser `0x140761FA0` or callback slot 252 has been demonstrated. Do not identify the script callback `onRecvAnniversaryReceiveRewards` as the ACK 756 handler yet.
+- The current analysis does not establish that Schedule Reward ACKs 1007/927, Event Point ACKs 1277/450/2036, or Team Lucky Bag ACKs 1237/748 are handled by another dispatcher. Their main `CNetClientManager::dispatchPacket` entries still resolve to `Unknown.protocol`; alternate-channel coverage remains an open question.
+- No Server production source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Follow callers/constructors of the `IEventChannelRenewalDailyMission` vtable and its subobject vtables to recover the native registration path and identify any network callback bridge.
+2. Trace candidate alternate receive dispatchers/interfaces independently for Schedule Reward, Event Point, and Team Lucky Bag; do not treat main-dispatcher fallback as proof of global absence.
+3. Keep the EventChannel Daily Mission resource callback, native class, and raw 756 parser as three separate evidence nodes until a concrete edge connects them.
