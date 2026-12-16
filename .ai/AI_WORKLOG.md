@@ -2781,3 +2781,11 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - Inspected `.rdata` around `0x141F52960`: `0x141602530` is present at `0x141F52A00` (`+0xA0`) in a contiguous array of 8-byte code pointers. The preceding QWORD resolves to code `0x1415EEE80`, not an MSVC Complete Object Locator; no direct code reference to the candidate array start and no direct CALL to `0x141602530` were found.
 - Therefore retain `0x141602530` as a confirmed function-pointer-table target/state-map reset-rebuild routine, but do not claim a conventional C++ vtable, virtual method, class owner or dispatch contract. Section 12 of the report records this qualification.
 - No production source, opcode, SQL, migration, runtime configuration or DB changed. No Build/runtime tests.
+
+
+## 2026-12-16 — Type155 required-condition resource xref narrowed
+
+- Exact path `script\\ClientItemInfo\\EssenCollectiveRequiredCondition.txt` has one direct code xref at `0x141908003`; it passes the path and length `0x3A` to `0x140029AF0` for string construction/copy. The xref sits in a broad static resource-path initialization routine alongside many unrelated resource paths.
+- The failure diagnostic `PropertyCollectiveRequiredConditionLoadFailed - %s` is referenced at `0x141C15842` from a path-selection/error-reporting sequence. Neither xref exposes successful file parsing or Type-3 descriptor construction.
+- RTTI-like names for `CPropertyCollectiveRequiredConditionTable`, `CCollectiveAttrBuilder`, `IntCollectiveRequiredConditionCheck`, and `CCollectiveAttrConditionCheck` are present, but this pass did not establish direct xrefs or an ownership/constructor chain to the Type-3 child descriptor.
+- Report section 13 records the evidence boundary. No production source, opcode, SQL, migration, runtime configuration or DB changed. No Build/runtime/Live Client test.
