@@ -2041,3 +2041,21 @@ The exact R188607 Client contains EventChannelDailyMission.data (file offset 0x1
 - Daily Mission construction path 0x1401A4631 stores this+0x08 into the same manager+0x10 slot; cleanup 0x1401A49A7 clears it. Its interface address point 0x141CDC8E0 slot+0x18 is callback 0x1401A5E60.
 - A separate CProcessBottomInterface-backed path around 0x14018F038 stores rdi+0x20 into the same manager+0x10 slot. RTTI/vtable address point 0x141CDBF10 has slot+0x18 -> 0x14018F4F0.
 - Therefore the wrapper target is a dynamic interface pointer; static registration proves Daily Mission is a candidate but does not prove it is active when ACK771 arrives. Preserve Unknown status for the final ACK771 -> Daily Mission link pending runtime/lifetime proof.
+
+## 2026-12-16 — Legacy Anniversary Server contract separation follow-up
+
+A source-level inspection of the current AgentServer branch clarifies the two distinct legacy Anniversary request paths:
+
+- AgentServer/AgentServer.Packet/Anniversary.cs::Handle_ObjectAction reads three Int32 values: objectNum, actionNum, and count. It checks AnniversaryHolder.EventInfo for an AnniversaryNum entry containing the requested ActionNum, then calls usp_anniversaryAction(userNum, lucky, anniversaryNum, objectNum, actionNum, count). On positive result it sends ANNIVERSARY_ADD_OBJECT_VALUE_ACK, INTEGRATED_REWARD_GIVE_REWARD_ACK, and optionally ANNIVERSARY_OBJECT_ACTION_ACK.
+- AnniversaryHolder.LoadAnniversaryInfo loads action metadata from EssenAnniversaryAction(fdActionNum, fdActionType, fdActionValue) and event relationships from EssenAnniversaryEvent(fdAnniversaryNum, fdObjectNum, fdActionNum, fdConditionNum, fdReactionNum).
+- The distinct Handle_ReceiveReward path reads Int32 + UInt8 and calls usp_anniversaryReceiveReward(userNum, anniversaryNum, grade). It emits Anniversary_ReceiveReward_ACK, whose serializer actually writes logical eServer_ANNIVERSARY_GET_REWARD_GRADE_LIST_ACK (1027), not the R188607 raw ACK771 name.
+- ClientConnection.HandleReceived dispatches logical eServer_ANNIVERSARY_OBJECT_ACTION_REQ to Handle_ObjectAction, while logical eServer_ANNIVERSARY_RECEIVE_REWARD_REQ (1462, reached by raw1033 mapping) dispatches to Handle_ReceiveReward. Thus the existing 12-byte ObjectAction parser is not the handler currently reached by R188607 raw1033.
+
+Evidence boundary:
+- Confirmed from checked-in C# source: old ObjectAction request width, metadata tables/columns, stored-procedure parameter names, and ACK fan-out.
+- Confirmed from checked-in C# source: ReceiveReward is a separate Int32+UInt8 route and separate stored procedure.
+- Unknown: actual SQL procedure definitions, transaction/locking/idempotency, table DDL/foreign keys, and reward inventory side effects. The repository tree scan did not find SQL source files or schema scripts for these Anniversary procedures/tables.
+- Do not repurpose Handle_ObjectAction for raw1033 solely because its request uses ObjectNum/ActionNum-like fields. Its third Int32 count and its distinct event/action metadata + multi-ACK contract differ from the R188607 Client's observed 9-byte GetBtn request.
+
+No production code, mapping, SQL, runtime config, or DB was changed. No build or live-client test was run.
+
