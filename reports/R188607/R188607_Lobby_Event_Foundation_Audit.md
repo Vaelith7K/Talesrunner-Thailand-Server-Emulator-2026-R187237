@@ -1508,3 +1508,11 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 1. Resolve the interface/vptr at Daily Mission object offset +0x08 and determine whether manager+0x10's ACK771 virtual slot +0x18 lands on the Daily Mission reward callback or another subobject method.
 2. Trace request 1033's two integer fields and byte flag back to their UI/model initialization without assigning semantics prematurely.
 3. Continue the remaining Event ACK receive families (Schedule Reward, Event Points, Team Lucky Bag) after closing or bounding this direct Renewal Daily Mission ACK path.
+
+
+## 2026-12-16 — Request 1033 payload values tied to Daily Mission UI properties
+
+- Followed the Daily Mission component's property initialization routine VA 0x1401A6380. It reads the exact UI/script properties "ObjectNum" (key VA 0x141CDBDD8) and "ActionNum" (key VA 0x141CDBDE8), then stores the returned Int32 values into component fields +0x160 and +0x164 respectively (stores at 0x1401A643D and 0x1401A6462).
+- The GetBtn request call at 0x1401A5C09 reads those same component fields into EDX and R9D, and passes byte 0xFF in R8B to builder 0x14070BB30. Therefore the confirmed request 1033 application body is: Int32 ObjectNum, Int32 ActionNum, UInt8 0xFF for this Daily Mission GetBtn path. The first two field semantics are grounded in the actual resource property names; the trailing byte remains an unnamed constant/flag.
+- Nearby property initialization also loads "ActionItem" into a separate component field +0x168, but the observed GetBtn request call does not pass that field. Do not substitute ActionItem for either request integer.
+- Evidence classification: ObjectNum -> field +0x160 and ActionNum -> field +0x164 **Confirmed**; GetBtn sends those fields in request 1033 **Confirmed**; meaning of trailing 0xFF **Unknown**; ActionItem field +0x168 is separate from the observed request args **Confirmed**.
