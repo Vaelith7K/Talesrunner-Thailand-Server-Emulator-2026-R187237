@@ -2972,3 +2972,11 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - Builder copies 0x24-byte records, indexes them by DWORD at +0x06, and stores each record's copied-vector index in ordered-tree node +0x28 (key at node +0x20). Duplicate-key handling also reads record +0x1A, semantic meaning unresolved.
 - Function pointer 0x141602530 is at entry 20/+0xA0 in array 0x141F52960. No direct CALL xref; array owner/dispatcher and R8 producer remain unknown.
 - Confirmed no proven dataflow edge from Emblem loader's 24-byte +0xD0 payload / +0xE0 index into this separate 36-byte State Map record vector. No production Server, opcode mapping, SQL/schema/migration, runtime config or DB changed. Static disassembly only; no Build/runtime/packet/Live Client test.
+## 2026-12-16 — Emblem evaluator to per-type State Map bridge
+
+- Followed 0x140CB7B10's helper calls and confirmed the qualifying non-kind-4 leaf path calls 0x1412889F0 with shared state context and node DWORD +0x1C.
+- 0x1412889F0 searches secondary object +0x20 by that key, unwraps a kind-3 descriptor via +0xB0, and forwards descriptor WORD[0] plus DWORD[+0x1C] to 0x141288820.
+- 0x141288820 selects the State Map slot from descriptor WORD[0], finds the record by descriptor DWORD[+0x1C] using 0x141287860, then mutates record +0x1A and sometimes byte +0x22 based on descriptor +0x55/+0x56/+0x8A. 0x141288B00 reads the same map record and can test +0x1A > 0.
+- 0x141287860 returns the actual 0x24-byte record from the slot vector using the map node's +0x28 index; the record key is DWORD +0x06. This closes the descriptor -> condition type/key -> State Map record consumer chain.
+- Emblem helper 0x141047460 obtains a Type-3 descriptor from the same secondary object +0x20 tree and enters evaluator 0x140CB7B10. This establishes Emblem -> evaluator -> State Map consumer-side dataflow. If descriptor WORD[0] is 155, it routes to direct slot base +155*0x30; no specific Emblem row/action is proven to supply 155 yet.
+- Upstream source-vector producer for writer 0x141602530 is still unknown. No production Server source, opcode mapping, SQL/schema/migration, runtime config or DB changed. Static binary analysis only; no Build/runtime/packet/Live Client test.
