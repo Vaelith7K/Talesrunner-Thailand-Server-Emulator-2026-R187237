@@ -3195,3 +3195,13 @@ A separate accessor/helper intersection scan (CClientItemList accessor 0x140031C
 Next: broaden the writer search beyond known helper names by tracing all resource-load dispatches and candidate functions that initialize/replace the CClientItemList+0x20 header or link nodes into its sentinel/root. Do not promote any resource-loader object's +0x20/+0x30 tree without receiver identity proving it is the singleton.
 
 No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Client test. Static binary analysis only.
+
+
+## 2026-12-17 — Lobby Event continuation: raw 691 callback audit
+
+- Re-verified current branch HEAD before research: `e9ab389e7fba741439d052b71f6f2c355987a59a`.
+- Rechecked the R188607 Client SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Refined `GET_AVATAR_ITEM_ONE_ACK` raw-691 callback consumption: Client callback VA `0x141602EC0` reads item record fields at offsets +0x00, +0x02, +0x06, +0x1A and +0x22; +0x06 is used as a Client item-descriptor-registry lookup key. The Server serializer emits a 36-byte record with matching field widths/order for the known NetItemInfo fields.
+- Important unresolved point: raw-691 dispatch reaches a callback-forwarding block, but this pass did not prove the exact byte-parser-to-callback data-flow or whether a count/header precedes the record. Do not claim the complete wire contract or change the serializer until that link is closed.
+- Updated `reports/R188607/R188607_Lobby_Event_Foundation_Audit.md` with the evidence and boundary. No Production Server code, opcode map, SQL/schema/migration, runtime configuration, or DB changed. No build or live Client test was performed.
+- Active foundation remains **Rank 1 — Lobby Core + Lobby Event**. Rank 2 has not started.
