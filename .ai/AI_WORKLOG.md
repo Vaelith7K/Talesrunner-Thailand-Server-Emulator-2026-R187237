@@ -2409,3 +2409,19 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 1. Continue tracing the producer/caller of the tagged type-11 block, keeping the distinct per-tag field use above intact.
 2. Continue the independent EventChannel Renewal Daily Mission UI/factory and ACK756/1625 receiver investigation.
 3. Only after a direct receive-to-component chain is established, proceed to the remaining EventChannel ACK families.
+
+
+## 2026-12-16 — Type-11 virtual-dispatch caller candidate
+
+- A focused scan of the fresh full .text disassembly found an indirect-call site at VA 0x141B98C4F: the caller loads the object vptr from [RBX], prepares two local 16-byte records as RDX and R8, then invokes virtual slot +0x60 via call [RAX+0x60].
+- This call is inside helper VA 0x141B982A0, reached from multiple typed-value conversion helpers. The same helper contains adjacent dispatch paths for virtual slots +0x68 and +0x70, supporting the interpretation that it is a generic typed-record conversion/dispatch layer.
+- The call-site argument shape is compatible with the already identified CMissionMsgDispatcher slot +0x60 method (RDX points to a 16-byte tag/selector descriptor; R8 points to a 16-byte record window). This is a Strongly Supported candidate call path, not yet a confirmed call to CMissionMsgDispatcher: the dynamic vtable value of RBX at this site has not been proven to be dispatcher vtable 0x141F65028, and the originating caller/context remains to be traced.
+- The call site narrows the search to the generic typed-value conversion path. It does not yet identify the source file/loader instance producing the mission Type-11 vector, nor prove that the Type-11 payload originates from EssenMissionInfo.txt or is used by EventChannel Renewal Daily Mission.
+- No change to the previously corrected 20-byte record stride or tag-dependent field use. No business semantics assigned.
+- No Production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Trace the object passed as RBX to helper 0x141B982A0 and establish whether its runtime vtable can be CMissionMsgDispatcher at the +0x60 call.
+2. Trace the upstream caller/context and the producer of the tagged 20-byte vector.
+3. Keep this generic metadata path separate from the EventChannel Renewal Daily Mission/ACK756 investigation until a direct chain is found.
