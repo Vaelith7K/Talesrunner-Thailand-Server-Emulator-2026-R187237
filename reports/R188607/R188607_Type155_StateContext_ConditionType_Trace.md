@@ -506,3 +506,29 @@ The Client has a distinct Emblem resource path, separate from the CollectiveAttr
 This proves that the Client's Emblem mission-info loader maintains two manager-owned ordered indexes. It does not yet identify the semantic names of the seven fields or either key, and it does not prove a path from these indexes to the Type155 State Map writer `0x141602530`, global Type-3 registry `0x14298A300`, TLS context +0x08, or recursive evaluator `0x140CB7B10`. The Emblem mission resource should therefore be investigated as a separate candidate source, not merged with the CollectiveAttr parsers merely because both use integer-keyed trees.
 
 Binary evidence: `/mnt/data/files/trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. No production Server source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/packet/Live Client test.
+
+
+## 31. Emblem manager +0xE0 and +0xD0 indexes feed a recursive condition-evaluation path
+
+This section records a concrete consumer-side chain from the Emblem mission resource indexes to the Client's recursive condition evaluator. It is stronger than the earlier resource-only evidence, but still does not identify every field's domain meaning.
+
+### Index-to-index flow
+
+- `0x141048740` receives the Emblem manager object in RCX and an identifier in EDX. It searches the manager's +0xE0 ordered tree using that identifier. The matched node's payload at +0x28 is copied as a DWORD vector through `0x1400F6410`.
+- It iterates the vector and calls `0x1410477D0(manager, id)` for each DWORD. That helper searches the manager's +0xD0 ordered tree and returns the matched payload at node +0x28. Therefore the +0xE0 index values are used as lookup keys into the +0xD0 index populated by `0x141045E60`.
+- In the branch where the +0xD0 payload has DWORD `0xFFFFFFFF` at +0x0C, the consumer follows payload +0x10 to an object and reads its +0x98 vector of DWORD IDs. Each nested ID is resolved through a further Client-side index. The matched record is checked for kind `0x0C`; its DWORD at +0x10 is then passed to `0x141047460` with the Emblem manager.
+
+### Descriptor resolution and evaluator
+
+- `0x141047460(manager, candidate)` searches the manager's +0x10 ordered tree by the candidate DWORD. If found, it reads the tree payload at +0x28 and extracts a secondary key at payload +0x3C.
+- It obtains a secondary object through `0x140031CD0`, searches that object's ordered tree at +0x20 with the secondary key, and reads the matched node's value pointer at +0x28.
+- When that value has descriptor kind DWORD +0x20 equal to 3, the helper unwraps the child pointer at +0xB0 and tail-jumps to `0x140CB7B10`, the previously identified recursive condition-node evaluator. If lookup/descriptor resolution fails, the helper returns false.
+- Caller `0x141041A50` obtains the manager via singleton accessor `0x141043A30`, invokes `0x141047460` using an ID at caller object +0xA0, and later invokes `0x141048740` with that same ID. This confirms these helpers are used in the Emblem-manager operation path.
+
+### What is and is not established
+
+Established: the Client Emblem manager's +0xE0 vector index can drive +0xD0 mission-record lookups, which can lead through a nested ID/index chain to a Type-3 descriptor and the recursive condition evaluator. This is a concrete source-to-consumer chain within the Emblem manager family.
+
+Not established: semantic names for the IDs, vector elements, sentinel record, or nested fields; whether every Emblem mission row follows this branch; any direct connection to global Type-3 registry `0x14298A300`; any direct connection to TLS context +0x08; or any connection to the 0x24-byte Type155 State Map source records / writer `0x141602530`. The descriptor in this path is retrieved from the secondary object's +0x20 tree, which must remain distinct from the global registry unless a further dataflow edge is proven.
+
+Binary evidence: `/mnt/data/files/trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. No production Server source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/packet/Live Client test.
