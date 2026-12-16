@@ -324,3 +324,21 @@ The previously unresolved IAT target used by the row parser has now been resolve
 ### Updated conclusion
 
 The RequiredCondition parser's ordered-tree key is now proven to come from the Client CRT `atoi` import at IAT `0x141C67320`. This narrows the low-level conversion behavior but still does not identify the key's domain meaning, the other capture semantics, the final table owner, Type-3 descriptor creation, State Map record provider, Emblem ownership or Server persistence. No server implementation should be based on the `atoi` finding alone.
+
+
+## 21. Type-3 condition caller reaches a TLS ordered-map predicate; do not conflate its map with RequiredCondition loader output
+
+A caller-side trace now connects the previously observed Type-3 descriptor layout to an ordered-map-backed condition predicate:
+
+- At `0x1411EFD0B`, the caller loads a DWORD from `[r12+0x1C]` and passes it to `0x140CB5A50`; RCX is the object at `[rsi+0x140]`. Immediately after, it calls `0x140CB5B50` with the same object and a pointer to a separate local descriptor/vector at `[rbp+0xB0]`.
+- `0x140CB5A50` obtains the per-thread context through `0x1419708C0`, performs an ordered-tree lookup through `0x141970950` using the DWORD at `[object+0x1C]` as the tree key, and then scans an 8-byte-stride pair array returned by the lookup. For each pair it compares the first DWORD with the incoming candidate DWORD; on a match it derives the Boolean result from bit 31 of the pair's second DWORD. This is a concrete Client-side membership/flag predicate, not yet a semantic name for the pair fields.
+- `0x140CB5B50` performs the same tree lookup using `[object+0x1C]`, iterates the descriptor's DWORD values, and calls `0x140CB5A50` for each candidate. Its caller at `0x1411EFD25` supplies a pointer to the local descriptor data. This establishes a nested check path around the same ordered-map-backed predicate.
+- In the same caller, a later lookup follows an ordered-tree node's value pointer; when its descriptor kind at `+0x20` equals 3, it unwraps the child pointer at `+0xB0`. This is consistent with the already observed Type-3 descriptor convention, but it does not prove the semantic class name by itself.
+
+### Critical offset distinction
+
+The RequiredCondition path parser `0x140CCFF80` transfers its local ordered tree into the thread-local context subobject at `TLS+0xD0` (computed as returned context pointer +`0x98`+`0x38`). The Type-3 predicate `0x140CB5A50` instead calls the generic tree lookup with the context base itself; that lookup reads the tree root at `context+0x08`. These are distinct offsets and therefore cannot currently be claimed to be the same map. A neighboring resource parser `0x140CCFBF9` transfers another tree to `context+0xB8`; another parser near `0x140CC8F6D` writes to a separate context region near `context+0x88`. The Type-3 predicate's `context+0x08` tree producer remains to be identified.
+
+### Revised conclusion
+
+We now have a direct Client-side link from a Type-3 caller to an ordered-map-backed predicate and a detailed description of the predicate's pair scan. However, the tree used by that predicate is at `TLS+0x08`, not the `TLS+0xD0` tree populated by the exact RequiredCondition path loader. Do not merge these paths or label the map's pair fields until the producer of `TLS+0x08` and its resource path are proven. Emblem ownership, Type-3 class identity, server authority and persistence remain unproven.
