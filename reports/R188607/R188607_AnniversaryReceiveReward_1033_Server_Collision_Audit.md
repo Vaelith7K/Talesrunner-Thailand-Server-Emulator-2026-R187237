@@ -103,3 +103,23 @@ Updated evidence boundary:
 - **Not proven:** ACK771 always reaches Daily Mission callback 0x1401A5E60.
 
 This narrows the problem to runtime registration/lifetime or a concrete call-path condition, not merely an absent static xref. A live trace or stronger construction/ownership chain is still required. Do not patch the handler based on the candidate pointer alone.
+
+## 8. Legacy Server Anniversary paths — ObjectAction is not a safe substitute
+
+A direct source inspection of the active branch separates the legacy Anniversary server operations:
+
+- Anniversary.Handle_ObjectAction reads three Int32 fields (12 bytes): object number, action number and count. It checks the loaded EssenAnniversaryEvent relationships, then invokes usp_anniversaryAction with user number, user luck, anniversary number, object number, action number and count. Positive results can emit three distinct response families: AddObjectValue ACK, IntegratedRewardGiveReward ACK, and ObjectAction ACK.
+- AnniversaryHolder.LoadAnniversaryInfo reads action definitions from EssenAnniversaryAction(fdActionNum, fdActionType, fdActionValue) and event definitions from EssenAnniversaryEvent(fdAnniversaryNum, fdObjectNum, fdActionNum, fdConditionNum, fdReactionNum).
+- The R188607 raw1033 mapping resolves to logical1462 ReceiveReward, and the active ClientConnection.HandleReceived switch dispatches that logical opcode to Anniversary.Handle_ReceiveReward, not Handle_ObjectAction.
+- Handle_ReceiveReward reads only Int32 + UInt8 and invokes usp_anniversaryReceiveReward(userNum, anniversaryNum, grade). Its existing ACK serializer writes logical1027 (eServer_ANNIVERSARY_GET_REWARD_GRADE_LIST_ACK), not the Client's named raw ACK771.
+
+This confirms the existing raw1033 collision is not fixed by redirecting it to the old ObjectAction routine. The ObjectAction contract is 12 bytes and carries a third Int32 count, with a different stored procedure and multi-ACK side effects; R188607 GetBtn's observed body is 9 bytes (ObjectNum, ActionNum, 0xFF).
+
+### Database evidence still missing
+
+The recursively inspected branch tree contains no checked-in SQL/schema file defining usp_anniversaryAction, usp_anniversaryReceiveReward, EssenAnniversaryAction or EssenAnniversaryEvent. Therefore their transaction boundaries, row locks, unique constraints, reward inventory mutations and duplicate-claim protections are not established. C# call parameter names and table column names are not a substitute for procedure definitions or live schema inspection.
+
+### Updated implementation guardrail
+
+Do not repurpose Handle_ObjectAction, change the old Anniversary parser, or write a new SQL procedure from the current evidence. First obtain authoritative SQL definitions/schema (or a sanitized schema/procedure export) and finish the ACK771 callback/field contract. Preserve the legacy handlers and stored procedures unchanged as reference.
+
