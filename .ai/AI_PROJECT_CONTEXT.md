@@ -2130,3 +2130,11 @@ The R188607 opcode table's broad name-intersection is not authoritative protocol
 - Immediate next research batch: identify the type-3 `+0xB0` descriptor constructor and ItemEX attachment path; trace population and reset of the global per-type maps across account/session transitions; crosswalk actual Type155 candidate ItemEX rows to child condition keys; then inspect active Emblem SQL definitions and C# write integration.
 - No production code, opcode mapping, SQL/schema/migration, runtime configuration or DB was changed in this investigation. No Build, DB runtime, Client runtime or Live Client test was performed.
 
+
+
+### Type155 descriptor lead qualification — 2026-12-16
+
+- `0x140CBED00` is a confirmed lazy initializer for a parent `+0xB0) child object of size 0x188, but its two direct callers resolve the parent through the GUI resource key `guiEx\\itemimage\\etc\\Random_Item.png` and consume the child as UI/render metadata.
+- Do **not** treat this as the Type155 condition descriptor constructor. It is only a structural lead; the actual Type155 descriptor constructor/attachment remains unknown.
+- Updated evidence: `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md`.
+
