@@ -1574,3 +1574,14 @@ The +0x08 field evidence must be separated by constructor path:
 Scope: fallback result applies only to the inspected main dispatcher. It does not prove the opcodes are globally unsupported or exclude a separate transport/bridge path.
 
 No Production Server handler, mapping, SQL/schema/migration, runtime configuration, DB change, build, or live-client test was performed.
+
+### Follow-up correction — Daily Mission vtable evidence
+
+Raw vtable data refines the constructor-path analysis:
+
+- `0x141CDC9A0[0] = 0x1401A43E0`: 0x1401A43E0 is a primary-interface virtual slot-0 method, not a proven constructor.
+- `0x141CDC938[0] = 0x1401A7D8C`: adjustment thunk subtracts 0x10 from RCX then jumps to 0x1401A43E0.
+- `0x141CDC8E0[3] = 0x1401A5E60`: Daily Mission interface method at slot +0x18.
+- Slot-0 method 0x1401A43E0 installs/reinstalls vptrs and stores address this+0x08 in manager 0x14018DF50 +0x10. It does not call common initializer 0x1419D1C50.
+- Constructor 0x1401A41B0 calls 0x1419D1C50, which writes a 32-bit registry/index key at object+0x08. The precise object lifecycle, any later overwrite, and runtime qword at +0x08 are unresolved.
+- ACK771 wrapper dispatches slot +0x18 on the dereferenced manager target. The matching slot offset and presence of 0x1401A5E60 in the Daily Mission vtable do not prove the runtime target uses that vtable. ACK771 -> Daily Mission callback remains Unknown / not proven.
