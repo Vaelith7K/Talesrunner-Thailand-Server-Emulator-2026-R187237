@@ -2400,3 +2400,17 @@ The named `CClientItemList::_loadFarmItem` candidate at Client VA `0x140CC6670..
 - A bounded scan of this loader path found no call to `0x140031CD0` and no direct reference to global Type-3 root `0x14298A300`. It therefore is not established as the writer of CClientItemList singleton member +0x20. Its local item/descriptor tree must not be conflated with the shared Type-3 registry.
 - This is another bounded candidate exclusion, not proof that no other loader populates the global registry. The writer and State Map R8 source-vector producer remain unresolved.
 - No Server source, opcode mapping, SQL/schema/migration, runtime config or DB changed. Static disassembly only; no Build/runtime/packet/Live Client test.
+
+
+## Type155 shared-registry writer search — accessor callsite triage — 2026-12-17
+
+- Generated a fresh full executable disassembly from the verified Library binary and enumerated direct calls to CClientItemList singleton accessor `0x140031CD0`: 1,863 direct callsites in the disassembly. This is a callsite inventory, not a proof that every indirect access is represented.
+- Triage of accessor callsites adjacent to generic ordered-tree insertion helper `0x14002A880` produced six clusters. The inspected paths do not establish insertion into CClientItemList member +0x20:
+  - `0x14012FEF0` obtains singleton member +0x20 for a key lookup, then allocates/builds a temporary local tree rooted in its input object's own fields and inserts into that local tree.
+  - `0x1405C95A0` likewise reads singleton member +0x20 and unwraps a Type-3 payload, but its later ordered-tree insertion targets a separate tree reached through the caller object's +0xB0 field.
+  - `0x1405C9760` is a second routine in the same region: it reads singleton member +0x20 and builds local temporary ordered-tree state; its subsequent tree operations are on local/manager-owned objects, not the global +0x20 root.
+  - `0x1405D02F5` is a reader of other CClientItemList member +0xA0: it calls `0x140CE6E00`, which searches `[CClientItemList+0xA0]` and checks/copies associated vector data. It does not insert into member +0x20.
+  - `0x1417DA617` passes the singleton to `0x140CC5380`; that helper searches an object-owned +0x30 tree and builds a temporary result vector. It does not target the shared +0x20 registry.
+  - `0x1418DAED0` reads a different CClientItemList member at +0x148 and inserts a node into that member's nested +0x18 tree; this is not +0x20.
+- Therefore this pass adds no confirmed global +0x20 writer. It strengthens the need to distinguish the singleton's +0x20, +0xA0, and +0x148 trees from similarly shaped local ordered trees. The actual Type-3 registry population path remains unresolved.
+- Binary SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Static disassembly only; no Server source, opcode mapping, SQL/schema/migration, runtime config or DB changes; no Build/runtime/packet/Live Client test.
