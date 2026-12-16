@@ -2361,3 +2361,25 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 1. Trace the call sites that invoke vtable slot +0x68 on CMissionMsgDispatcher instances and identify the tagged block producer.
 2. Decode the 24-byte record fields and the 1–25 dispatch table by following each branch to its concrete state/object effect; do not infer names from numeric constants.
 3. Continue independent tracing of the EventChannel Daily Mission factory/script callback and ACK756/1625 receive route.
+
+## 2026-12-16 — Correction: CMissionMsgDispatcher type-11 vtable offset and record stride
+
+- Revalidated the vftable directly from the executable's .rdata bytes at address point VA 0x141F65028. The entry at address point +0x58 is VA 0x141729EC0 (a short tag-check/thunk), and the entry at address point +0x60 is VA 0x141729ED0 (the full vector-processing method). The previous note that identified +0x68 as the type-11 method was an address-point indexing error; +0x68 actually points to a generic stub at VA 0x140029BC0. Treat +0x60 as the confirmed slot for 0x141729ED0.
+- Corrected the source-record stride. Method 0x141729ED0 computes the input element count using the end-minus-begin byte length and the multiply/shift sequence for division by 20, and advances the source pointer by 0x14 bytes per iteration. Therefore the input records are **20 bytes**, not 24 bytes as previously documented. The 24-byte claim is superseded and must not be used in any parser design.
+- Per 20-byte record, the visible code reads the leading DWORD at +0x00, a repeat/count DWORD at +0x08, and a value DWORD at +0x0C. The DWORD at +0x04 and trailing DWORD at +0x10 are not yet assigned semantics. The parser builds an intermediate vector of 8-byte pairs. Visible leading tags are transformed as follows: 100 -> 100; 700 -> 700; 200 -> 300; 500 -> 400; 400 -> 200. The count/value fields are used to repeat/populate the intermediate pairs. These are structural transformations only; do not label the tags as mission IDs or reward types.
+- After building the intermediate vector, the method applies the result of the CMissionMsgDispatcher tree lookup (bounded codes 1–25) through a second switch. Observed mappings are: code 1 -> 13; 2 -> fallback 17; 3 -> 28; 4–6 -> 33; 7–9 -> 73; 10–13 -> 76; 14–16 -> 95; 17–23 -> fallback 17; 24 -> 183; 25 -> 221. It then passes the intermediate vector and mapped value to helper 0x140D67B80. These numeric values remain unnamed because their business meaning is not established.
+- The helper 0x14172A370 searches the dispatcher's tree rooted at object +0x18, compares the selector against node +0x1C, reads the node's code at +0x20, and uses that code in its own small switch. Only codes 1 and 3–6 take the branch that consults the application singleton and may call a nested object's virtual +0x18; code 2 and codes 7–25 return zero in the inspected implementation. The nested callback's business role remains unknown.
+- Additional cross-check: method 0x141726C30 iterates another dispatcher-owned ordered collection at object +0x70, copies two DWORD fields from each node into a 8-byte local record, and calls 0x1417256E0; after the loop it reports through diagnostic helper 0x1419D0120 and string VA 0x141F658D8. This is a separate observed dispatcher path and is not proof that it supplies the type-11 payload.
+- Evidence classification:
+  - Full type-11 method address and vtable slot +0x60: **Confirmed**.
+  - Input record stride of 20 bytes and visible field accesses at +0x00, +0x08, +0x0C: **Confirmed**.
+  - Previous 24-byte stride and +0x68 slot: **Superseded / incorrect**.
+  - Numeric tag transformations and dispatch-code mapping above: **Confirmed as code behavior; business semantics Unknown**.
+  - Producer/caller of type-11 blocks and direct relation to EventChannel Renewal Daily Mission or ACK756/1625: **Still Unknown / unproven**.
+- No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or database changed. No build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Trace the actual caller of CMissionMsgDispatcher vtable slot +0x60 and the producer of the tagged type-11 block; avoid treating the separate 0x141726C30 diagnostic/collection path as that caller.
+2. Trace the origin and semantics of the tree node fields +0x1C and +0x20, then follow the nested virtual call only as far as its concrete implementation permits.
+3. Continue the independent EventChannel Renewal Daily Mission factory/script-binding and ACK756/1625 route investigation.
