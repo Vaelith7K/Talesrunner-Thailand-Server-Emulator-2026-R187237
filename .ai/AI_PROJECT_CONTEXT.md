@@ -2373,3 +2373,11 @@ The R188607 opcode table's broad name-intersection is not authoritative protocol
 - The CClientItemList vftable at `0x141E80C70` and its methods were rechecked: `0x140CC5180` is a +0x20 registry consumer; this pass did not identify a writer. The separate State Map batch writer's R8 source vector and its dispatch owner also remain unresolved.
 - Next investigation: trace other CClientItemList initialization/load entry points and the resource-loader dispatch paths that can reach registry insertion; independently identify the caller/dispatch path for pointer-array entry 20 (`0x141602530`) and the R8 producer. Do not infer a Type155 source from Emblem rows alone.
 - No Server source, opcode mapping, SQL/schema/migration, runtime config or DB changed. Static disassembly only; no Build/runtime/packet/Live Client test.
+
+
+## Additional registry consumer / dispatch boundary — 2026-12-17
+
+- Rechecked the function-pointer table containing `0x141602530` and `0x141602EC0`: the qword entries at `0x141F52A00` and `0x141F52A10` contain those exact function VAs. Thus the earlier entry20/+0xA0 and entry22/+0xB0 identification relative to table base `0x141F52960` is byte-verified. Do not confuse nearby data at `0x141F52960` with the table's owner/RTTI; the owner and callsites remain unresolved.
+- Inspected neighboring executable method `0x1415EEED0` (one of the table's early function entries). It gets the CClientItemList singleton through `0x140031CD0`, searches member +0x20 using its input ID, unwraps kind-3 value through +0xB0, and branches on descriptor WORD[+0x02] (including 0xB1). It then calls other subsystem methods. This is another Type-3 registry consumer, not a writer.
+- This confirms the global registry is consumed by more than the Emblem/State Map path, but does not reveal who inserts descriptors. Continue searching for a producer/loader that passes the global +0x20 tree to an insertion helper, not merely another lookup consumer.
+- No production changes or runtime tests.
