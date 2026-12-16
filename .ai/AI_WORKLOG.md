@@ -2767,3 +2767,10 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - It then forwards descriptor WORD `+0` and DWORD `+0x1C` to `0x141288820`, mutating the shared Client condition-state count. Follow-up object/state checks and `0x1412940B0` are visible after the mutation.
 - This improves the callsite context but does not establish the meaning of the three-WORD key, Type155/Emblem ownership, packet origin, or durable Server persistence. No production code/SQL/mapping/config changed; no Build or runtime tests.
 - Detailed evidence: `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md` section 10.
+
+
+## 2026-12-16 — Correction to Type155 caller lookup interpretation
+
+- Rechecked `0x1415DBF10` line by line. Its initial `DX/R8W/R9W` three-WORD tuple is used for preliminary resource-tree lookups through `0x140CE57E0` and fallback `0x140CC5200`.
+- The descriptor actually passed to `0x141288820` is obtained later from a separate ordered-tree lookup keyed by DWORD `[rbp+0x40]` (fifth stack-passed argument), then from node `+0x28`; it is not proven to be selected by the initial three-WORD tuple. Section 11 in the trace records this correction.
+- Fifth-argument semantics, second-tree ownership and Type155/Emblem linkage remain unknown. No production source, opcode, SQL, migration, configuration or DB changed; no Build/runtime test.
