@@ -2296,3 +2296,10 @@ The R188607 opcode table's broad name-intersection is not authoritative protocol
 - Report section 28 maps the bulk dispatcher `0x140CE5200` to distinct parser functions: ScriptCollectiveAttrConditionDesc -> `0x140CCD270` (3-column regex); EssenCollectiveAttr -> `0x140CCDFB0` (2-column regex); EssenCollectiveRequiredCondition -> `0x140CCFF80` (3-column regex).
 - The latter two 3-column parsers share the regex at `0x141CD19C8` and diagnostic/header `[columnNum Max Over]` at `0x141CD19E0`; shared parser signature does not prove identical output schema. The 2-column EssenCollectiveAttr parser is distinct.
 - No direct insertion/write to global tree `0x14298A300` or TLS context `+0x08` has been established. Trace each parser independently; no production/SQL changes or build/runtime/live-client verification.
+
+
+### Type155 follow-up — Collective parser output structures traced (2026-12-16)
+
+- Report section 29 follows parser output writes, not just regexes. `0x140CCDFB0` (EssenCollectiveAttr) parses two integers; the first is split into a derived tree key (positive value / 10) and a one-based slot (absolute value % 10), the second is stored in a three-element vector payload under the loader object's +0x80 ordered map. Helpers: `0x1403CA410` (find/insert keyed node) and `0x140220060` (ensure vector size 3).
+- `0x140CCD270` (ScriptCollectiveAttrConditionDesc) uses a separate loader-object +0x20 tree; its matched payload at +0x28 is advanced by +0x118 and updated through `0x140048940`. Keep this distinct from EssenCollectiveAttr's +0x80 table.
+- Neither parser body proves a write to global Type-3 tree `0x14298A300`, TLS context +0x08, or the Type155 0x24-byte State Map records. Key/slot and three-column field semantics remain unnamed. No production/SQL/opcode changes; no build/runtime/packet/Live Client validation.
