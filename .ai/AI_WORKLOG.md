@@ -2725,3 +2725,12 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - No production C#, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build, DB runtime, Client runtime, packet capture or Live Client test.
 - Next: trace the type-3 `+0xB0) descriptor constructor/attachment; trace population/reset/lifetime of per-type state maps across account changes; link Type155 ItemEX records to actual child condition keys; then inspect active Emblem SQL definitions and the Server acquisition write boundary before any Type155 implementation.
 
+
+
+## 2026-12-16 — Type155 +0xB0 constructor lead qualification
+
+- Follow-up disassembly found `0x140CBED00`, which lazily allocates a 0x188-byte child object and stores it at parent `+0xB0); child initialization is `0x140CB6540`, with two string fields populated from resource IDs `0x13E5` and `0x13E4`.
+- Its only direct callsites are `0x1410B3FF8` and `0x1417EE0D0`; both resolve the parent through a string-keyed lookup for `guiEx\\itemimage\\etc\\Random_Item.png` and store the returned child into a UI/render object at `+0x3F8`.
+- This is not proof of the Type155 condition descriptor constructor. It demonstrates a similar +0xB0 lazy-child pattern in GUI resource metadata; treat it only as a layout lead and keep the real Type155 parent/child constructor unknown.
+- Appended qualification to `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md`. No production code, SQL, mappings or runtime files changed; no Build or runtime tests.
+
