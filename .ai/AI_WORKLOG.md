@@ -2901,3 +2901,13 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - This is a second consumer-side Type-3 descriptor adoption path associated with global tree `0x14298A300`, alongside CharacterSlot item-info formatting. It does not call `0x140CB5A50` or populate TLS context+0x08; keep descriptor adoption separate from membership predicate data flow.
 - The global tree's producer/loader/schema, its relation to the State Map writer, and the TLS +0x08 map producer remain unknown. Added report section 25 and continuity notes only. No production source, opcode map, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/packet/live-client test.
 - Next: trace the global tree `0x14298A300` insertion/initialization path, identify the secondary object's tree owner, and separately find writes to the TLS-accessed context+0x08 map. Do not infer Server authority or persistence from Client consumers.
+
+
+## 2026-12-16 — Global Type-3 descriptor connected to condition evaluator; resource initialization cluster identified
+
+- Traced caller `0x14115D798` into `0x140589830`. The callee traverses a local ordered tree, looks up each node's DWORD key at `+0x1C` in global tree `0x14298A300`, unwraps a kind-3 descriptor's child at `+0xB0`, and calls recursive evaluator `0x140CB7B10`. This is a direct consumer-side edge from the global Type-3 registry to condition evaluation.
+- The caller lazily creates the object at manager field `+0xAD78` through `0x140585CB0`; it also calls `0x140589530` before the evaluator routine. The owning class and exact semantic role remain unnamed.
+- A full static scan found numerous readers of `0x14298A300`, but no direct global-address store/insertion site. Its loader/population and relation to Type155's 0x24-byte State Map records remain unresolved.
+- Revisited `0x141908003`: it initializes the three Client resource paths `EssenCollectiveRequiredCondition.txt`, `EssenCollectiveAttr.txt`, and `ScriptCollectiveAttrConditionDesc.txt` in one sequence. This does not prove shared parser or output tree, nor a link to the global tree or TLS context `+0x08`.
+- Updated report sections 26–27 and continuity docs only. No production source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/packet/live-client test.
+- Next: trace parser/loader consumers for `ScriptCollectiveAttrConditionDesc.txt` and `EssenCollectiveAttr.txt`, identify actual insertions into `0x14298A300`, and keep TLS context `+0x08` population as a separate workstream until an explicit data-flow edge is found.
