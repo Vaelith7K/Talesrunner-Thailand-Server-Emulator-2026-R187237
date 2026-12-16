@@ -123,3 +123,19 @@ The recursively inspected branch tree contains no checked-in SQL/schema file def
 
 Do not repurpose Handle_ObjectAction, change the old Anniversary parser, or write a new SQL procedure from the current evidence. First obtain authoritative SQL definitions/schema (or a sanitized schema/procedure export) and finish the ACK771 callback/field contract. Preserve the legacy handlers and stored procedures unchanged as reference.
 
+## 9. Additional confirmed TX mismatch: legacy ACK logical 1027 does not become Client raw 771
+
+The R188607 generated opcode table and egress path were inspected:
+
+- The R188607 Client opcode inventory identifies raw771 as eServer_ANNIVERSARY_RECEIVE_REWARD_ACK.
+- The existing Server Anniversary_ReceiveReward_ACK serializer writes logical1027 (eServer_ANNIVERSARY_GET_REWARD_GRADE_LIST_ACK).
+- The generated R188607 name-intersection table currently pairs raw399 with logical1027. It does not contain an Anniversary logical1027 -> raw771 TX mapping.
+- ApprovedTxEntries in R188607OpcodeTable is empty. In broad mapping mode, the generated inverse mapping sends logical1027 as raw399; in conservative mode, the opcode remains logical1027. ClientConnection.SendAsync(NetPacket) applies the selected TX resolver once before framing/encryption.
+- Thus the current legacy ReceiveReward response cannot emit the Client's raw771 ACK identity through either of these current mapping modes.
+
+This is an independently confirmed egress mismatch. It must not be fixed by adding a mapping alone: ACK771's Client parser reads a status-led variable/repeated record structure and dispatches through a listener/observer fan-out, while the legacy Server serializer body is status byte + Int32 object number + UInt8 grade + Int32 rewardItemNum. Their field-level compatibility and actual Daily Mission observer target remain unproven.
+
+The legacy and current Anniversary.cs / AnniversaryHolder.cs files are byte-identical to the read-only TRTH_SERVER_2021 source versions checked for comparison. The current Anniversary_ReceiveReward_ACK serializer differs from the 2021 original only by omitting the trailing last byte; the current outer framing/encryption path appends its own framing marker, so this difference is not treated as proof of the R188607 ACK incompatibility. The opcode identity and body layout remain the actual blockers.
+
+No production code, opcode mapping, SQL, database or runtime configuration was changed. No build or live-client test was run.
+
