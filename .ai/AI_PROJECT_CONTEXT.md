@@ -2280,3 +2280,12 @@ The R188607 opcode table's broad name-intersection is not authoritative protocol
 - Report section 25: caller 0x1400C635A searches global tree 0x14298A300 and passes matched node value +0x28 to 0x1416FA9F0. That routine stores the value at target object +0x400, searches a secondary object's tree at +0x20 using suppliedValue+0x1C, unwraps kind-3 descriptor child +0xB0 from matched node value +0x28, stores the descriptor at target +0x3F8, and continues through 0x1416FB630.
 - This is a second Type-3 consumer/adoption path alongside CharacterSlot item-info formatting. It does not populate or query the TLS context+0x08 membership map through 0x140CB5A50. Keep both chains separate.
 - The global registry producer/schema, secondary object tree owner, relationship to State Map writer, and TLS +0x08 insertion source remain unresolved. No production/SQL changes or Build/runtime/live-client verification.
+
+
+### Type155 follow-up — global Type-3 descriptor reaches evaluator (2026-12-16)
+
+- Report section 26: `0x14115D798` calls `0x140589830` on manager object field `+0xAD78`. That routine walks a local ordered tree, looks up each key (`+0x1C`) in global tree `0x14298A300`, unwraps kind-3 descriptor child `+0xB0`, and passes it to recursive evaluator `0x140CB7B10`.
+- This proves a global-registry Type-3 descriptor can be an evaluator input. It does not prove source-table identity with Type155's 0x24-byte records, State Map writer `0x141602530`, Emblem-specific semantics, or Server persistence.
+- Static direct xrefs to `0x14298A300` show many consumers but no identified direct store/insertion site; loader/population remains open.
+- Report section 27: `0x141908003` initializes three resource paths in one sequence: `EssenCollectiveRequiredCondition.txt`, `EssenCollectiveAttr.txt`, and `ScriptCollectiveAttrConditionDesc.txt`. Shared initialization sequence does not prove shared parser/output tree or a link to `0x14298A300` / TLS context `+0x08`.
+- No production/SQL/opcode changes; no build/runtime/Live Client verification.
