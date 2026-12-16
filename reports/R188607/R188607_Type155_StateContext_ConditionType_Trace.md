@@ -394,3 +394,19 @@ This pass classified a previously open direct lookup caller and followed the des
 We now have a direct same-function data-flow from the `context+0x08` membership lookup to a separate Type-3 descriptor lookup and formatter in the CharacterSlot item-info UI routine, whose GUI construction also contains the `EmblemRank` field. This narrows the investigation toward Emblem-adjacent item-info/condition presentation. It remains Client-only correlation: no exact Emblem table row-to-map producer, semantic pair names, Server authority, or persistence path is proven. Continue tracing the insertion path for `context+0x08`, the owner/loader of `0x14298A300`, and the call chain that supplies the item-info object. No Server or SQL implementation is justified yet.
 
 Binary evidence: `/mnt/data/files/trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. No production source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/Live Client test.
+
+
+## 25. A second global-registry consumer adopts Type-3 child descriptors into a Client object
+
+The global tree at `0x14298A300` was followed into another consumer to characterize what its `+0x28` value is used for.
+
+- In caller `0x1400C635A`, a DWORD is selected from a client-side record/vector and used to search the global tree rooted at `0x14298A300`. If a node matches, its value pointer at `+0x28` is passed with a target Client object to `0x1416FA9F0`.
+- `0x1416FA9F0` stores that supplied value pointer at target object `+0x400`, then obtains a secondary object via `0x140031CD0`. It searches the secondary object's ordered tree at `+0x20`, keyed by `[suppliedValue+0x1C]`. The matched node's value pointer at `+0x28` is checked for descriptor kind `+0x20 == 3`; on that case the child pointer at `+0xB0` is unwrapped. The resulting descriptor pointer is stored on the target object at `+0x3F8`, and the routine calls `0x1416FB630` to continue applying/updating the object state.
+- This is a second concrete consumer-side Type-3 descriptor adoption path associated with the global registry at `0x14298A300`. It shows the Type-3 descriptor is not only formatted in the CharacterSlot item-info UI path; another Client object update path stores it into object state. It still does not identify the table loader, prove that this global tree is the `0x141602530` State Map, or establish the source of the TLS `context+0x08` membership vector.
+- The `0x1416FA9F0` path does not call `0x140CB5A50` and does not populate `context+0x08`; keep the descriptor adoption chain distinct from the membership predicate chain. The common Type-3 descriptor convention is evidence of shared representation, not proof of a shared source table.
+
+### Revised conclusion
+
+The Type-3 descriptor representation now has two separate consumer traces: CharacterSlot item-info formatting (`0x1411E6EC0` -> `0x1411E72F0`) and Client object-state adoption (`0x1400C635A` -> `0x1416FA9F0` -> `0x1416FB630`). Both consult the global tree rooted at `0x14298A300` and recognize kind 3 / child `+0xB0`. This materially narrows the Type-3 consumer side. The producer of the global registry, its resource/table schema, its relation to the Type155 `0x24`-byte state records, and the separate TLS `context+0x08` map producer remain unproven. No production Server or SQL work is justified yet.
+
+Binary evidence: `/mnt/data/files/trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. No production source, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No Build/runtime/Live Client test.
