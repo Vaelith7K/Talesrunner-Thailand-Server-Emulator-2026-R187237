@@ -2443,3 +2443,22 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 1. Trace the incoming source object to routine 0x141B39CE0 and identify its concrete constructor/vtable lineage.
 2. Determine which descriptor discriminator selects the +0x60 branch and whether that branch can receive the CMissionMsgDispatcher object type.
 3. Continue independently tracing the EventChannel Renewal Daily Mission factory/script callback and ACK756/1625 receiver; do not merge the two paths without a direct chain.
+
+
+## 2026-12-16 — RTTI classification of the +0x60 conversion candidate
+
+- Continued the previous re-trace by mapping the RTTI Complete Object Locator pointers adjacent to the relevant function-pointer region in .rdata. The referenced TypeDescriptors decode to exact decorated names:
+  - .?AVDataPiece@converter@util@protobuf@google@@
+  - .?AVDefaultValueObjectWriter@converter@util@protobuf@google@@
+  - .?AVNode@DefaultValueObjectWriter@converter@util@protobuf@google@@
+- The immediate caller routine VA 0x141B39CE0 and neighboring methods lie in this Google Protobuf util::converter RTTI/vtable region. This is strong evidence that the observed +0x60 indirect call is part of a generic Protobuf object-writer/data conversion path, not a mission-specific registration call by itself.
+- The prior candidate at 0x141B98C4F must therefore be downgraded as evidence for the Type-11 CMissionMsgDispatcher path. The call itself and the generic conversion context are Confirmed; the source object's exact dynamic vtable at runtime remains unobserved. There is no proven connection to CMissionMsgDispatcher, its 20-byte Type-11 vector, EssenMissionInfo.txt, EventChannel Renewal Daily Mission, or ACK756/1625.
+- This does not disprove that Protobuf may be used somewhere in a mission metadata loading pipeline; it only means this call site is not sufficient to establish that relationship. Keep the Type-11 producer/caller search open and do not use this call site as its confirmed caller.
+- Evidence classification: nearby RTTI identifies Google Protobuf converter types Confirmed; the +0x60 call belongs to a generic conversion/interface dispatch region Strongly Supported; this is the CMissionMsgDispatcher Type-11 caller Not established / likely unrelated; EventChannel networking relationship Unproven.
+- No Production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build, runtime test, or Live Client test was performed.
+
+### Next investigation
+
+1. Resume the Type-11 producer search from the CMissionMsgDispatcher constructor/loader and typed metadata input, excluding the Google Protobuf converter call site unless a direct object/type chain later proves it relevant.
+2. Independently trace the EventChannel Renewal Daily Mission factory/script binding and ACK756/1625 receive route.
+3. Once a direct EventChannel component/receiver chain is established or the path is demonstrably exhausted, continue Schedule Reward, Event Point, and Team Lucky Bag receive-side audits.
