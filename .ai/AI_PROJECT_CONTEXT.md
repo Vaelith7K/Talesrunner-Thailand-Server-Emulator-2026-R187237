@@ -2094,3 +2094,11 @@ The R188607 opcode table's broad name-intersection is not authoritative protocol
 - R188607 raw1123 -> logical205 -> UnknownHandle.Handle_FF5602. Client request body is Int32 constant6; Server echoes group and sends logical ACK1395 -> raw756 with 27-byte body: group DWORD + 23 zero bytes.
 - Client ACK756 parser reads DWORD, DWORD, byte, QWORD, QWORD, length-prefixed string; the 27-byte Server body fits with an empty string. ACK756 wrapper's value6 branch reaches RTTI-backed CTRUserBookMissionBaseDlg / helper 0x1413CC990.
 - This is a User Book Mission status path, not EventChannel Renewal Daily Mission raw1033/ACK771 callback 0x1401A5E60. Server body shape is aligned but actual status content remains zero/empty. ACK1625 failure semantics and Server failure serializer remain unverified. No production changes/build/live test.
+
+## 2026-12-16 — Legacy SQL reference findings and limits
+
+- Read-only source: Vaelith7K/TRTH_SERVER_2021/main/database/tr_game_db.sql, Navicat dump MySQL 10.4.24 dated 2022-03-07. Historical reference only, not the current R188607 DB schema.
+- Legacy Anniversary DDL includes EssenAnniversaryAction/Event/Reaction/Reward, GameDataAnniversary, UserAnniversaryInfo and UserAnniversaryReceivedReward. UserAnniversaryReceivedReward has composite PK (fdUserNum,fdAnniversaryNum,fdGrade).
+- Legacy usp_anniversaryReceiveReward checks threshold and existing claim, inserts the claim, calls usp_giveItemByDescNum, then returns rewardItemNum. It has no explicit transaction around claim+grant and does not check @ret; old C# treats a returned rewardItemNum as success. Do not copy it unchanged. Old ReceiveReward parser is Int32+UInt8 (5 bytes), while R188607 raw1033 sends Int32+Int32+UInt8 (9 bytes); old ObjectAction reads 12 bytes.
+- Legacy SQL has only older Competition Event Season Pass support (fdReceivedSeasonPassRewardLevel / usp_competitionEvent_pointReward); no modern EssenNewSeasonPass, UserNewSeasonPassPoint, or UserNewSeasonPassReward definitions. The current NewSeasonPass query requires an actual R188607 DB schema export.
+- No legacy source/SQL copied or changed; no active production changes/build/live test.
