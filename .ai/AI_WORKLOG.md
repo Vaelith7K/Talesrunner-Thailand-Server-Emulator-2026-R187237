@@ -2657,3 +2657,13 @@ Do not add logical1027 -> raw771 or rewrite the ACK body until the exact ACK771 
 
 No production code, mapping, SQL, DB or runtime configuration changed. No build/live-client test.
 
+
+
+## 2026-12-16 — ACK771 zero-status payload width mismatch confirmed
+
+- Re-disassembled Client parser 0x14078BB10 and confirmed its zero-status branch reads: leading UInt8 status; DWORD; DWORD; UInt8; DWORD repeat count; N repeated DWORD values; then one additional DWORD. Repeated values are normalized into 20-byte in-memory records [DWORD 100, value DWORD, DWORD 1, QWORD 0x7FFFFFFF].
+- If N=0, the parser still consumes at least 18 bytes including status (1+4+4+1+4+4). If the final DWORD equals 4, it copies extended fields from the parser/listener context through helper 0x1406B1BE0; no additional variable-length packet read occurs in that branch.
+- A nonzero leading status bypasses those zero-status reads and dispatches an empty record range with the status.
+- Existing legacy Server Anniversary_ReceiveReward_ACK emits only 10 bytes total: status + Int32 + UInt8 + Int32. It cannot satisfy ACK771's minimum zero-status read sequence. This proves a body-width/structure mismatch in addition to the already-confirmed TX opcode mismatch.
+- Field semantics and the runtime target of ACK771 wrapper 0x1415DE500 remain unknown. Do not assign meanings or patch the serializer/mapping based on widths alone.
+- No production code, mapping, SQL/schema/migration, runtime config or DB changed. No build or live-client test.
