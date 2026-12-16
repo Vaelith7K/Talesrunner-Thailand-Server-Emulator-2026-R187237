@@ -2667,3 +2667,12 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - Existing legacy Server Anniversary_ReceiveReward_ACK emits only 10 bytes total: status + Int32 + UInt8 + Int32. It cannot satisfy ACK771's minimum zero-status read sequence. This proves a body-width/structure mismatch in addition to the already-confirmed TX opcode mismatch.
 - Field semantics and the runtime target of ACK771 wrapper 0x1415DE500 remain unknown. Do not assign meanings or patch the serializer/mapping based on widths alone.
 - No production code, mapping, SQL/schema/migration, runtime config or DB changed. No build or live-client test.
+
+## 2026-12-16 — Season Pass UserInfo shape cross-check and reward-claim gap
+
+- Confirmed R188607 raw1199 -> logical1805 and active ClientConnection dispatch to CompetitionEventHandle.Handle_NewSeasonPassUserInfo. It sends NewSeasonPass_UserInfoAck logical1723 -> raw1330.
+- Re-disassembled raw ACK1330 parser 0x1407BDEF0 and helper 0x1407C7F00. Parser reads leading DWORD, count DWORD, then per row DWORD + DWORD + byte + byte + QWORD + QWORD + nested-count DWORD + nested 3-byte records. Server NewSeasonPass_UserInfoAck writes exactly these widths/order, including nested-count=0; body is structurally aligned. Helper normalizes the two bytes to booleans by testing ==1; DB value domain not verified. No runtime/live-client proof.
+- Found raw Season Pass reward request 1000 builder 0x14075A4A0 writes 7-byte body (Int32, UInt8 constant3, UInt8 caller value, UInt8 constant0). Current profile has no raw1000 Season Pass mapping; raw1000 falls through as logical1000, which is legacy eServer_ARCHIVE_ARTIFACT_EXCHANGE_ACK. No matching Season Pass request enum/dispatch case exists.
+- Client ACK1743 parser 0x1407BE020 reads DWORD result; on zero reads count, count 20-byte records, then a structured block via 0x1407C7F00 and calls success slot +0x33B0; nonzero calls failure slot +0x33B8. Current Server has no Season Pass reward ACK enum/serializer/TX mapping.
+- Keep raw1000 Season Pass reward distinct from raw1898 -> logical1804 CompetitionEvent PointReward; the latter's Handler_PointReward and ACK logical1253/raw377 are a different family.
+- No production code, mapping, SQL/schema, runtime config or DB changed. No build/live test.
