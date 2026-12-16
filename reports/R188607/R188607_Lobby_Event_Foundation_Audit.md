@@ -1719,3 +1719,15 @@ Evidence classification: wrapper slot behavior and both registration paths are *
 - Confirmed: Client ACK1743 parser structure; no matching Server ACK enum/serializer/TX route exists in the inspected branch.
 - Unknown: semantic meaning/validation of the reward request's Int32 and UInt8 values; ACK1743 record-field semantics; reward catalog and duplicate-claim/idempotency DB behavior; DB value domain for the two UserInfo byte fields.
 - No production code, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No build or live-client test.
+
+## 2026-12-16 — Daily Event Mission Status 1123 route and ACK756 body cross-check
+
+- R188607 profile maps raw request1123 to logical205 (eServer_ONEDAY_MISSION_GET_EVENT_MISSION_STATUS_REQ). ClientConnection dispatches logical205 to UnknownHandle.Handle_FF5602.
+- The Client request builder 0x140703250 writes one Int32 constant 6 in the application body. Handle_FF5602 reads one Int32 as group (defaulting to zero only if fewer than four bytes remain), then sends OnedayMission_EventStatusAck.
+- The Server serializer writes logical ACK1395 (eServer_ONEDAY_MISSION_GET_EVENT_MISSION_STATUS_ACK), which the R188607 profile maps to raw ACK756. Its body is the echoed group DWORD followed by 23 zero bytes (27 bytes total).
+- Client raw ACK756 parser 0x140761FA0 reads DWORD +0, DWORD +4, UInt8 +8 (normalized to bool), QWORD +0x10, QWORD +0x18, then a length-prefixed string at +0x20. The 27-byte Server body is width-compatible with these reads when the string length is zero: group, zero, zero, zero, zero, empty string.
+- The ACK756 wrapper 0x1415EC610 checks the first DWORD; value 6 enters a guarded path to the RTTI-backed CTRUserBookMissionBaseDlg object and helper 0x1413CC990. This identifies the observed Client callback as a User Book Mission path, not the EventChannel Renewal Daily Mission callback 0x1401A5E60.
+- Therefore raw1123/ACK756 is a distinct Daily Event Mission / User Book Mission status route. Do not merge it with EventChannel Renewal Daily Mission GetBtn raw1033/ACK771, even though both are mission/event-related.
+- The current response is structurally aligned but sends only zeroed/empty status fields; it does not prove that actual event mission status rows, completion state, or rewards are loaded. Client ACK1625 failure path remains separate: it reads a signed Int16 and calls listener slot +0x7E8; its business semantics and a matching Server failure serializer remain unverified.
+- No production code, opcode mapping, SQL/schema/migration, runtime configuration or DB changed. No build or live-client test.
+
