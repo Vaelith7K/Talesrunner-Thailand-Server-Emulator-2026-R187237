@@ -2987,3 +2987,11 @@ No production code, mapping, SQL, DB or runtime configuration changed. No build/
 - Batch rebuild 0x141602530 is pointer-array entry 20 (+0xA0). Both paths share the 0x24-byte record layout, key +0x06 and shared State Map context. Exact dispatch owner and batch R8 source vector remain unknown.
 - 0x141602EC0 and Emblem helper 0x141047460 both access secondary object +0x20 via 0x140031CD0 and use the same kind-3/+0xB0 descriptor convention. This strengthens the shared Type-3 registry link, but does not prove a specific Emblem row/action supplies Type155.
 - No production source, opcode mapping, SQL/schema/migration, runtime config or DB changed. Static binary analysis only; no Build/runtime/packet/Live Client test.
+## 2026-12-16 — CClientItemList owns the shared Type-3 registry
+
+- Followed 0x140031CD0: TLS-mediated lazy accessor returns static object base 0x14298A2E0 and initializes it via 0x140CBDAA0 when required.
+- Initializer writes vftable 0x141E80C70 and creates multiple RB-tree sentinels. Object +0x20 root is 0x14298A300. RTTI Complete Object Locator for that vftable resolves TypeDescriptor `CClientItemList`.
+- Corrected earlier uncertainty: the secondary object's +0x20 tree used by Emblem helper 0x141047460, State Map helpers 0x141288820/0x1412889F0/0x141288B00, and individual record processor 0x141602EC0 is exactly global tree 0x14298A300 (CClientItemList +0x20).
+- CClientItemList method 0x140CC5180 searches +0x20 and unwraps kind-3 descriptor +0xB0 before reading descriptor +0x98 bit 6. 0x140CBCE0E is another consumer path through 0x140CC5800 and evaluator 0x140CB7B10.
+- This supersedes Section 31's former 'not proven same as global tree' boundary. The separate TLS context from 0x1419708C0 / 0x142B665B0 +0x08 remains distinct. Population routine for CClientItemList +0x20 still unknown; RequiredCondition parser outputs are not yet connected.
+- No production source, opcode mapping, SQL/schema/migration, runtime config or DB changed. Static disassembly/RTTI only; no Build/runtime/packet/Live Client test.
