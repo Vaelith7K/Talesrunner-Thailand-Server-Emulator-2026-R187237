@@ -2227,3 +2227,21 @@ No production code, protocol mapping, SQL, migration, config, DB, build, runtime
 1. Trace the owner/creator of the parent object used by 0x1401A4E80 and determine where its 16 child selector values originate.
 2. Inspect the vftable methods for address points 0x141CDC9A0, 0x141CDC938, and 0x141CDC8E0 to identify lifecycle/event methods and any real callback binder.
 3. Keep ACK756/1625 separate until a direct dispatcher-to-component callback chain is established.
+
+
+## 2026-12-16 — Daily Mission vtable methods and child selector source traced
+
+- Read the exact .rdata pointer arrays at the three constructor-installed address points from the R188607 PE image, rather than relying only on code xrefs.
+- Address point 0x141CDC9A0 begins with constructor 0x1401A43E0 and includes method 0x1401A5A90; the rest of its slots are mostly shared/no-op or inherited implementations. Address point 0x141CDC938 includes 0x1401A4990, 0x1401A4AD0, 0x1401A4AF0, 0x1401A4E70, plus shared methods. Address point 0x141CDC8E0 contains the corresponding secondary-interface methods including 0x1401A5D60, 0x1401A5E60, 0x1401A5F10 and related inherited entries. The constructor installs these at object offsets +0, +0x10, and +0x18 respectively.
+- The parent method 0x1401A4E80 obtains an integer vector by calling 0x1401ED7B0 with parent field +0x190 as input. It then iterates the returned vector while iterating child slots at parent +0x28 with 0x18-byte stride, invoking 0x1401A38D0 on each child slot with the corresponding vector integer as EDX. The loop is capped at 0xF0 bytes (16 slots) and also respects the returned vector length. Therefore the child selector values are data-derived from the parent +0x190 configuration/state through 0x1401ED7B0, not a fixed list of 16 hardcoded selector constants in this loop.
+- The parent setup routine 0x1401A44F0 stores its R9D argument at object +0x148, initializes a related object via 0x1401A6120, and creates a child/collection object. This is consistent with the same component family but does not yet identify the global GUI factory or the upstream caller that supplies its arguments. Direct code calls to 0x1401A44F0 were not found; its address is present in the component vtable, so it is likely reached virtually.
+- Method 0x1401A5E60 computes a count from a vector of 24-byte elements, then passes the callback-like string at 0x141CDC7C0 into generic helper 0x1419D0120. The method then branches into state/update work. This reinforces that the callback string is used in a diagnostic/report helper at this site; it is not proof of script callback registration.
+- Method 0x1401A5A90 performs control/identifier validation against a global registry and handles named cases, but the examined body does not provide a script callback binder for onRecvAnniversaryReceiveRewards. Do not label this as a callback registration routine.
+- Evidence classification: exact vtable layouts and child selector source = Confirmed; association of parent setup with the Daily Mission UI component = Strongly Supported; upstream factory registration, script callback binding, and raw ACK756/1625 delivery = Unknown.
+- No production Server source, opcode mapping, SQL/schema/migration, runtime configuration, or DB changed. No build or runtime test was performed.
+
+### Next investigation
+
+1. Trace the virtual call path into parent setup 0x1401A44F0 and identify the upstream owner/factory that supplies the parent +0x190 selector source.
+2. Inspect helper 0x1401ED7B0 and its backing data to decode what the returned selector integers represent; do not assume they are mission IDs until their data source is established.
+3. Continue to keep ACK756/1625 separate until a direct network dispatcher-to-component callback chain is proven.
