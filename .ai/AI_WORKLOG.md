@@ -3878,3 +3878,12 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Cross-checked R187237 translator comments against enum names: 259 exact `eRoom_*` symbols plus FarmCraft are mapped; seven remain intentionally unmapped (the ambiguous 1297 notify plus `eRoom_EnterEvent`, `eRoom_GetBox`, `eRoom_GetBox2`, `eRoom_GiveUP`, `eRoom_UserGetItemInfo`, and `eRoom_RX_1824`). No speculative aliases added.
 - Reconfirmed the three FarmCraft RoomServer serializers use ordinary `ns.WriteOP(RoomOpcodes.eServer_FARM_CRAFT_PROTOCOL)`, while Room-inner serializers use `WriteRoomOpcode`; this preserves the distinct outer-TX versus packed-inner-RX boundary.
 - Source inspection only. No Node execution, C# build, CI, or live-client validation was run.
+
+
+### 2026-12-18 — Complete RoomServer packet serializer inventory
+- Scanned all 234 C# files in `RoomServer/RoomServer.Packet.Send` for `WriteRoomOpcode` and direct `WriteOP` calls.
+- Room-inner serializers use the explicit `WriteRoomOpcode` marker. The only direct `WriteOP(RoomOpcodes.eServer_FARM_CRAFT_PROTOCOL)` cross-namespace case is the three known FarmCraft response serializers; this is the already-documented outer-TX path, not a missing Room-inner marker.
+- Checked all 69 distinct outer `Opcodes.eServer_*` symbols found in the serializer inventory against AgentServer `Opcodes.cs`, `R187237OpcodeTable.cs`, and `R188607OpcodeTable.cs`: all 69 exist in the shared enum and both Profile tables. No missing outer opcode symbol found in this serializer set.
+- Audited all four dynamic `GameRoom_RoomOptionAck` call sites in `RoomServerHandle.cs`; each passes an explicit logical `RoomOpcodes.eRoom_*` ACK symbol (title, password, item mode, stepping mode), so they flow through the same Profile-aware Room-inner TX mapping.
+- Combined with the prior enum collision audit, no new mapping defect was established in the 234-file send-serializer inventory. Remaining seven Room enum symbols are unused/unmatched by current mapping and remain intentionally fail-closed pending packet/client evidence.
+- Source inspection only. No Node acceptance execution, C# build, CI, or live-client validation was performed.
