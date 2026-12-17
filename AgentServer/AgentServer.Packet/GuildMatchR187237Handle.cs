@@ -20,14 +20,19 @@ namespace AgentServer.Packet
 	/// </summary>
 	public static class GuildMatchR187237Handle
 	{
+
+		private static string GetProfileId(ClientConnection client)
+		{
+			return client != null && client.Profile != null ? client.Profile.ProfileId : string.Empty;
+		}
 		public static void Handle_GetGuildInfoRequest(ClientConnection client, byte[] packet, byte last)
 		{
-			ushort requestWire = string.Equals(Conf.ClientProfileId, "R188607", StringComparison.OrdinalIgnoreCase) ? (ushort)1378 : (ushort)1642;
-			ushort ackWire = string.Equals(Conf.ClientProfileId, "R188607", StringComparison.OrdinalIgnoreCase) ? (ushort)1447 : (ushort)646;
+			ushort requestWire = string.Equals(GetProfileId(client), "R188607", StringComparison.OrdinalIgnoreCase) ? (ushort)1378 : (ushort)1642;
+			ushort ackWire = string.Equals(GetProfileId(client), "R188607", StringComparison.OrdinalIgnoreCase) ? (ushort)1447 : (ushort)646;
 			int bodyBytes = GetBodyLength(packet);
 			if (bodyBytes != 0)
 			{
-				Log.Warning("GuildMatch GET_GUILD_INFO_REQ profile={0} raw={1} invalidFrameOrBodyLength={2} user={3} guild={4}", Conf.ClientProfileId, requestWire, bodyBytes, GetUserNum(client), GetGuildNum(client));
+				Log.Warning("GuildMatch GET_GUILD_INFO_REQ profile={0} raw={1} invalidFrameOrBodyLength={2} user={3} guild={4}", GetProfileId(client), requestWire, bodyBytes, GetUserNum(client), GetGuildNum(client));
 				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "GET_GUILD_INFO_ACK_REJECTED", requestWire, bodyBytes, "reason=malformed_request_body");
 				return;
 			}
@@ -156,7 +161,7 @@ namespace AgentServer.Packet
 		// to RoomServer; it owns the live room master/name/guild snapshot.
 		public static void Handle_MyPartyInfoRequest(ClientConnection client, byte[] packet, byte last)
 		{
-			ushort requestWire = string.Equals(Conf.ClientProfileId, "R188607", StringComparison.OrdinalIgnoreCase) ? (ushort)191 : (ushort)920;
+			ushort requestWire = string.Equals(GetProfileId(client), "R188607", StringComparison.OrdinalIgnoreCase) ? (ushort)191 : (ushort)920;
 			int bodyBytes = GetBodyLength(packet);
 			Account account = client != null ? client.CurrentAccount : null;
 			if (bodyBytes != 0 || account == null || account.RoomServerID <= 0 ||
@@ -278,7 +283,7 @@ namespace AgentServer.Packet
 
 		public static void Handle_Protocol(ClientConnection client, byte[] packet, byte last)
 		{
-			ushort protocolWire = string.Equals(Conf.ClientProfileId, "R188607", StringComparison.OrdinalIgnoreCase) ? (ushort)561 : (ushort)1306;
+			ushort protocolWire = string.Equals(GetProfileId(client), "R188607", StringComparison.OrdinalIgnoreCase) ? (ushort)561 : (ushort)1306;
 			int bodyBytes = GetBodyLength(packet);
 			if (TryHandleR188607Protocol(client, packet, last, bodyBytes))
 			{
@@ -355,7 +360,7 @@ namespace AgentServer.Packet
 			if (bodyBytes == 12 || bodyBytes == 20)
 			{
 				Log.Warning("GuildMatch PROTOCOL non-mode request withheld profile={0} raw={1} bodyBytes={2} protocolValue={3}",
-					Conf.ClientProfileId, protocolWire, bodyBytes, ReadUInt64LE(packet, 2));
+					GetProfileId(client), protocolWire, bodyBytes, ReadUInt64LE(packet, 2));
 				return;
 			}
 
@@ -363,7 +368,7 @@ namespace AgentServer.Packet
 			string protocolValueLabel = bodyBytes == 8 ? GetProtocolValueLabel(packet) : "unavailable";
 			Log.Warning(
 				"GuildMatch PROTOCOL profile={0} raw={1} user={2} guild={3} bodyBytes={4} expectedBodyBytes=8 protocolValue={5} bodyWordsLE16={6} body={7}; legacy TalesKnight dispatch bypassed",
-				Conf.ClientProfileId, protocolWire, GetUserNum(client), GetGuildNum(client), bodyBytes,
+				GetProfileId(client), protocolWire, GetUserNum(client), GetGuildNum(client), bodyBytes,
 				protocolValueLabel, bodyWords, GetBodyHex(packet));
 			string protocolValue = bodyBytes == 8 ? GetProtocolModeValue(packet).ToString(System.Globalization.CultureInfo.InvariantCulture) : "invalid";
 			Account account = client != null ? client.CurrentAccount : null;
@@ -388,7 +393,7 @@ namespace AgentServer.Packet
 				}
 			}
 			string dispatch = modeCached ? "mode_cached" : "mode_ignored_previous_preserved";
-			Log.Information("GuildMatch PROTOCOL profile={0} user={1} previousProtocolValue={2} receivedProtocolValue={3} resultingProtocolValue={4} protocolRevision={5} dispatch={6}", Conf.ClientProfileId, GetUserNum(client), previousProtocolValue, protocolValue, account != null ? account.GuildMatchType : 0, protocolRevision, dispatch);
+			Log.Information("GuildMatch PROTOCOL profile={0} user={1} previousProtocolValue={2} receivedProtocolValue={3} resultingProtocolValue={4} protocolRevision={5} dispatch={6}", GetProfileId(client), GetUserNum(client), previousProtocolValue, protocolValue, account != null ? account.GuildMatchType : 0, protocolRevision, dispatch);
 			GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "1306_HANDLER_REACHED", protocolWire, bodyBytes, "protocolValue=" + protocolValue + ";previousProtocolValue=" + previousProtocolValue + ";resultingProtocolValue=" + (account != null ? account.GuildMatchType : 0) + ";protocolRevision=" + protocolRevision + ";dispatch=" + dispatch);
 		}
 
@@ -397,7 +402,7 @@ namespace AgentServer.Packet
 		// used an 8-byte header for the same command family; that path remains below.
 		private static bool TryHandleR188607Protocol(ClientConnection client, byte[] packet, byte last, int bodyBytes)
 		{
-			if (!string.Equals(Conf.ClientProfileId, "R188607", StringComparison.OrdinalIgnoreCase)
+			if (!string.Equals(GetProfileId(client), "R188607", StringComparison.OrdinalIgnoreCase)
 				|| bodyBytes < 10 || packet == null || packet[2] != 6 || packet[3] != 0
 				|| ReadInt32LE(packet, 4) != 0)
 			{
