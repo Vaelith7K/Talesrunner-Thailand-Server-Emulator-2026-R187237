@@ -3461,3 +3461,17 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - Essen mission loader `0x141045E60` again confirms exactly seven tokens (24-byte descriptors). Indices 3,4,5,6 are converted through `0x141C67320` and stored into four DWORD temporaries at stack offsets `+0x50,+0x58,+0x54,+0x5C`, respectively.
 - Expanded `reports/R188607/R188607_Emblem_Loader_Schema_Trace.md` with the indexed field evidence and explicit unresolved boundaries.
 - No production code, opcode mapping, SQL/schema, config, or DB changes. No Release build or live Client test. Rank 1 remains open; structural inventory remains 3/6.
+
+## 2026-12-17 — Emblem loader third-pass: duplicate policies and Essen row storage
+
+### Confirmed from R188607 disassembly
+- PositionInfo (0x1410454B0) appends each five-DWORD/20-byte row to its manager collection before the tree lower-bound lookup. An equal-key candidate follows the existing-node path and does not allocate a new tree node or overwrite the existing payload. This supports first-wins behavior in the tree index; the separate row collection is not the same store.
+- EssenEmblemMissionInfo (0x141045E60) uses token index 3 as its ordered-tree key: the value at [rsp+0x50] is loaded into EBX at 0x14104666F and passed to the duplicate diagnostic string loadEmblemMissionInfoFile_Duplication_MissionNum[%d].
+- Essen converted-field mapping is index 3 -> [rsp+0x50], index 4 -> [rsp+0x58], index 5 -> [rsp+0x54], index 6 -> [rsp+0x5C]. For a unique key, a 0x40-byte node is allocated; key at +0x20, 24-byte payload at +0x28..+0x3F (four converted DWORDs plus zero-initialized eight-byte tail).
+- On duplicate Essen mission key, the diagnostic branch jumps over both tree insertion and the later manager +0xE0 collection update. Thus duplicate mission rows are rejected from both observed stores. This differs from PositionInfo's separate row-collection append.
+- Semantic names for columns 0–2 and 4–6 remain unknown. No packet-handler, opcode, SQL, reward persistence, or full mission-state-machine proof yet.
+
+### Actions / boundary
+- Updated reports/R188607/R188607_Emblem_Loader_Schema_Trace.md with the PositionInfo tree duplicate policy and Essen mission record layout/duplicate behavior.
+- Static Client analysis only. No production C#, opcode mapping, SQL/schema, DB, config, Release build, runtime, or Live Client changes/tests.
+- Rank 1 remains open; structural inventory remains 3/6. This adds evidence within Rank 1 and does not advance to Rank 2.
