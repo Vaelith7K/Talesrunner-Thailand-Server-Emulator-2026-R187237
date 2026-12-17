@@ -3331,3 +3331,12 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - The LobbyEvent period comparison is inclusive: lower-bound > now or upper-bound < now returns false. Constructor 0x1410761F0 calls visual-update routines 0x141076510 and 0x141076560 only when the helper returns true. This proves a date gate on follow-up UI updates, not actual rendered visibility or click binding.
 - Updated the Lobby/Event audit with parser, clock, and comparison semantics. Still no generic Lobby GUI action-binding resource, so the LobbyEvent-to-command/UI transition remains unresolved.
 - Static executable analysis only. No production C#, opcode mapping, SQL/schema/migration, config, database, Release build, runtime, or Live Client changes/tests. Rank 1 remains open; structural inventory remains 3/6.
+
+
+## 2026-12-17 — Generic Lobby GUI resource-path load found in R188607 executable
+
+- A byte-string scan found gui\\lobby\\lobby.gui at raw offset 0x1EF9618, VA 0x141EFA218 after applying the verified +0xC00 PE mapping delta.
+- Xref at 0x14123C4B3 in Lobby UI setup copies the path into a string object and calls resource loader/helper 0x1413E1CA0 at 0x14123C4F0. Its returned object is stored at [rsi+0xF90]. This confirms the Lobby initialization flow requests/loads the generic Lobby GUI resource.
+- The same Lobby UI class initialization sequence calls the LobbyEvent control constructor at 0x14123D5B3. This correlates Lobby GUI loading and LobbyEvent construction in the same setup flow, but it does not disclose the GUI action binding.
+- Correction: the executable contains a referenced path string/load call; what remains missing is the extracted gui\\lobby\\lobby.gui serialized contents/action-binding data. The research repo still has no matching extracted resource. Do not infer LobbyEvent -> Popup_PierootPartyBtn, CLobbyEventPopupDlg, or CTREventChannelRenewalUI.
+- Audit/worklog updated. No production source, opcode mapping, SQL/schema/migration, runtime config, or database changed. No Release build/runtime/Live Client test. Rank 1 remains open; structure remains 3/6.
