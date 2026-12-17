@@ -2106,3 +2106,16 @@ A full executable disassembly/xref pass found a distinct manual-open callback pa
 - The `CTRLobbyUI` `EventChannelBtn` command branch at `0x141242FC5` still does not directly call `0x14102B520`, `openEventChannel`, or the EventChannel UI constructor. It performs its own Lobby/UI state cleanup and invokes generic state routines. No direct or data-driven binding from `EventChannelBtn` or `LobbyEvent` to `0x14102B520` has been established.
 
 **Conclusion:** the Client contains a concrete manual EventChannel open callback (`0x14102B520`) and a corresponding Lobby callback (`0x14102B500`), but the control-to-callback binding is still the missing link. This narrows the next investigation to the class/vtable/resource binding that selects these callbacks; it does not yet prove Lobby button navigation works.
+
+
+### 2026-12-17 — EventChannelBtn branch's exact Lobby state effect
+
+A focused pass over the complete `CTRLobbyUI` command-handler function `0x141242760..0x1412440AA` established the state value written by the `EventChannelBtn` branch:
+
+- The handler initializes nonvolatile register `r13d` to zero at `0x1412427A1`; no instruction in this function writes a different value to `r13d` before the `EventChannelBtn` branch.
+- After matching `EventChannelBtn` at `0x141242FC5`, the branch first calls the Lobby subobject reset helper `0x141061A80` with `this+0x2D10`.
+- It checks current Lobby state at `this+0xF40`; if the value is `9`, it exits the branch without the subsequent transition sequence. Otherwise it stores `r13d` (therefore exactly `0`) into `this+0xF40` at `0x141242FF8`.
+- It then runs Lobby state/UI refresh and cleanup calls: optional cleanup on `this+0x2CF8`, `0x141244960`, updates the `+0x2C70` control state, updates `+0x2C80` if present, clears the popup holder at `+0xF98`, clears associated control objects, calls `0x141244ED0(this, true)`, conditionally updates `+0xEC8`, then calls generic state-dispatch routine `0x14164B5B0`.
+- This is a concrete reset to Lobby UI state value 0, guarded by current state != 9. The inspected branch still does not set EventChannel manager byte `+0x38`, call `0x14102B520`, call `openEventChannel`, or construct `CTREventChannelRenewalUI` directly.
+
+**Interpretation boundary:** the exact local UI state effect is established; the semantic label for state 0 and whether later indirect state processing can cause a channel transition remain unproven. Do not label this branch as a working EventChannel navigation action without a trace through the generic state dispatcher or a live Client observation.
