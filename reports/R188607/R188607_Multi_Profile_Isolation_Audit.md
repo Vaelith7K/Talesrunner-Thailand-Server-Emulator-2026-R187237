@@ -460,35 +460,39 @@ Adding Farm Craft as another outer mapping with logical 2166 would create a dupl
 Verification: source paths and table rows were re-fetched from the branch and traced statically. No Node acceptance execution, C# build, CI, or live-client validation is claimed.
 
 
-## Farm Craft Room-inner TX follow-up — 2026-12-18
+## Farm Craft dual-boundary Profile mapping — 2026-12-18
 
-### Confirmed symbol and namespace
+### Evidence and actual packet paths
 
-The earlier "outer-TX" classification was incorrect. `eServer_FARM_CRAFT_PROTOCOL` is declared in `RoomServer/RoomServer.Structuring.Opcode/RoomOpcodes.cs` with legacy logical value `2166`. It is therefore part of the RoomServer inner-opcode namespace in this codebase, despite its `eServer_` prefix.
+`eServer_FARM_CRAFT_PROTOCOL` is declared in `RoomServer/RoomServer.Structuring.Opcode/RoomOpcodes.cs` as logical opcode `2166`. The exact native client values are now confirmed from both profile CSV sources:
 
-The R188607 client TSV contains the symbol at native wire opcode `2158`:
-- `tools/trgame_client_opcodes_R188607.tsv`: `2158 eServer_FARM_CRAFT_PROTOCOL`.
+| Profile | Native wire | Shared logical |
+|---|---:|---:|
+| R187237 | 2166 | 2166 |
+| R188607 | 2158 | 2166 |
 
-### Translator state
+This symbol crosses **two distinct boundaries**, which explains why inspecting only its enum namespace gave an incomplete answer:
 
-- `R188607RoomOpcodeTranslator.cs` has no mapping for logical `2166` and no mapping named `eServer_FARM_CRAFT_PROTOCOL`.
-- `R187237RoomOpcodeTranslator.cs` also has no mapping for logical `2166`; its generator comments state that unmatched legacy RoomOpcodes remain untranslated.
-- The AgentServer outer opcode tables are not the relevant mapping layer for this symbol. The earlier inspection of `AgentServer...Opcodes.cs` did not answer the RoomServer inner mapping question.
-- The exact serializer/handler call site that emits this Room opcode has not yet been located. Code search did not return indexed results, which is a search limitation rather than proof of no usage.
+1. **Client → RoomServer (packed Room RX).** The client sends its inner packet in the profile-specific packed Room outer envelope (R187237 outer 1885; R188607 outer 824). `GameRoomHandle.Handle_PackedRoomWrap` forwards the inner bytes as `RM_Packet`. `RoomServer.AgentServer.Handle_RoomPacket` resolves the inner opcode with the session's `ProtocolProfileId` through `RoomOpcodeTranslator.TryTranslateRx`, then dispatches `RoomOpcodes.eServer_FARM_CRAFT_PROTOCOL` to the FarmCraft subcommand switch. Before this change, the missing Room RX mapping caused this request to be dropped fail-closed.
+2. **RoomServer → Client (outer TX).** The FarmCraft response serializers `GetFarmCraftMapData`, `FarmCraft_ModifyFarmMapOK`, and `GetCurrentMapFarmCraftItem` call `ns.WriteOP(RoomOpcodes.eServer_FARM_CRAFT_PROTOCOL)`; they do not call `WriteRoomOpcode`. Consequently `Account.SendAsync(NetPacket)` does not wrap them in the private RMI envelope or use Room-inner TX. It forwards raw bytes to AgentServer, whose non-RMI receive branch calls `ClientConnection.SendAsync(byte[])` and the Profile-selected outer `Profile.Tx.Resolve`. This boundary needs the AgentServer outer TX mapping. The AgentServer-side ShopBuy serializer uses the same logical symbol.
 
-### Safe conclusion
+### Implemented mappings
 
-- Legacy Room logical value `2166` and R188607 wire value `2158` are both confirmed.
-- R187237 client wire value for this symbol is **not confirmed**. The legacy logical value `2166` must not be assumed to be the R187237 wire value merely because the numbers match.
-- Both current Room TX translators lack a mapping for logical `2166`; the current fail-closed path therefore drops a packet sent through Room inner TX with this opcode.
-- Do not map R187237 `2166 -> 2166` without TSV/client evidence. Do not map R188607 `2166 -> 2158` until the exact packet direction, serializer usage and intended R188607 wire semantics are verified.
-- Do not change AgentServer outer TX tables or use `SendAsyncRaw` to work around this Room-inner issue.
+- Added shared logical enum symbol `eServer_FARM_CRAFT_PROTOCOL = 2166` to AgentServer `Opcodes.cs`. The declaration has no trailing inline comment so both table generators parse it.
+- **R187237 Agent outer table:** identity row `2166 -> 2166`; no approval-list pair is needed for identity.
+- **R188607 Agent outer table:** `2158 -> 2166` RX and `2166 -> 2158` TX. Both are explicit entries in the Profile's approved lists and remain gated by the runtime RX/TX translation flags.
+- **R187237 Room inner table:** identity RX/TX `2166 <-> 2166`.
+- **R188607 Room inner table:** RX `2158 -> 2166`; TX `2166 -> 2158`.
+- Room translator count is now 260 symbols per Profile (259 exact `eRoom_*` matches plus the FarmCraft cross-namespace alias), 520 RX/TX dictionary pairs per Profile.
 
-### Next evidence required
+### Generator and manifest integrity corrections
 
-1. Locate every source use of `eServer_FARM_CRAFT_PROTOCOL` and `WriteRoomOpcode(2166)`, including generated/legacy serializer classes.
-2. Determine whether this is a RoomServer-to-client packet, an internal RoomServer control packet, or a wrapper with a different boundary.
-3. Confirm the R187237 wire symbol/value from the actual R187237 TSV/client evidence.
-4. If it is client-facing, add explicit per-profile Room-inner TX mappings only after proving both profile wire values; retain fail-closed behavior for any profile without evidence.
+- Fixed `tools/gen_r187237_opcode_table.js` to read `csv/archive/R187237/trgame_unpacked_opcode.csv`. It previously read the R188607 current CSV despite its R187237 header, which could silently regenerate the wrong wire numbers.
+- Exact comparison against the archived R187237 CSV found one additional stale omission, `eServer_MISSION_USER_MISSION_UPDATE_FAILED_ACK` (`1841 -> 257`); restored it to the R187237 generated table.
+- R187237 Agent manifest now has 738 rows: 104 identity and 634 reshuffled.
+- R188607 Agent manifest now has 729 rows: 18 identity and 711 reshuffled. Its generator also preserves the pre-existing reviewed Game Option alias (`1652 -> 653`) instead of dropping it on regeneration.
+- Updated generator mutation mirror to copy the archived R187237 CSV and updated acceptance expectations for both manifests and FarmCraft paths.
 
-Verification boundary: source inspection only. No Node acceptance execution, C# build, CI, or live-client validation was performed.
+### Verification boundary
+
+Static source/table consistency checks passed for the evidence-derived values, generated-table row sets, mapping uniqueness, Profile-specific Room RX/TX pairs, and updated acceptance assertions. The Node acceptance scripts, generator execution, C# build, CI, and live-client test have **not** been run in this environment. Do not treat source inspection as runtime validation.
