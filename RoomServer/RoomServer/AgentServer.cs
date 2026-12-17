@@ -171,13 +171,23 @@ namespace RoomServer
 			{
 				return;
 			}
+			if (!CurrentAccounts.TryGetValue(Session, out var value))
+			{
+				return;
+			}
+			string profileId = value.ProtocolProfileId;
+			if (!RoomOpcodeTranslator.IsSupportedProfile(profileId))
+			{
+				Log.Error("Room RX dropped: missing or unsupported session profile={0} session={1} bytes={2}", profileId, Session, data.Length);
+				return;
+			}
 			ushort wireOpcode = (ushort)(data[0] | (data[1] << 8));
 			ushort translatedOpcode;
-			if (!RoomOpcodeTranslator.TryTranslateRx(wireOpcode, out translatedOpcode))
+			if (!RoomOpcodeTranslator.TryTranslateRx(profileId, wireOpcode, out translatedOpcode))
 			{
 				// Unknown profile-specific inner opcodes must not fall through as legacy values:
 				// 20 client-only eRoom_* symbols share numbers with unrelated legacy handlers.
-				Log.Warning("Unmapped {0} room opcode ignored raw={1} session={2} bytes={3}", Conf.ClientProfileId, wireOpcode, Session, data.Length);
+				Log.Warning("Unmapped {0} room opcode ignored raw={1} session={2} bytes={3}", profileId, wireOpcode, Session, data.Length);
 				return;
 			}
 			data = (byte[])data.Clone();
@@ -186,10 +196,6 @@ namespace RoomServer
 			PacketReader packetReader = new PacketReader(data, 0);
 			short num = packetReader.ReadLEInt16();
 			byte last = packetReader.Buffer.LastOrDefault();
-			if (!CurrentAccounts.TryGetValue(Session, out var value))
-			{
-				return;
-			}
 			if (num == (short)RoomOpcodes.eRoom_REQUEST_START_COUNTING_REQ
 				|| num == (short)RoomOpcodes.eRoom_START_LOADING_REQ
 				|| num == (short)RoomOpcodes.eRoom_START_GAME_REQ
