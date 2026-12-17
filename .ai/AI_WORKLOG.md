@@ -3903,3 +3903,14 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Fixed `GameRoom_GameResult2` to call `WriteRoomOpcode(eRoom_GAME_RESULT_RANK, semantic symbol)`, then append the original payload body from offset 2. This preserves the body bytes and routes the packet through the existing session-profile Room TX translator and private RMI envelope.
 - Added static acceptance assertions proving the serializer marks the inner opcode, copies only the body, and both normal and mini-game result paths use this serializer.
 - No protocol mapping values changed. Source-level reasoning only; Node acceptance, C# build, CI, and live-client tests have not been run.
+
+
+### 2026-12-18 — Lobby Event bootstrap and mission foundation audit
+- Confirmed `MissionHolder.LoadMissionDataInfo()` runs in the DB initialization task before `AutoEnableServerWhenDatabaseReady()` sets the server ready gate. It loads daily mission schedules, collection mission definitions, quest-to-mission links, and active `EssenQuestEventInfo` quest IDs.
+- Confirmed login bootstrap sends four quest/event packets after nickname and farm bootstrap: `QuestUserInfo_ACK` (account quest rows), `QuestEventNotify_ACK` (active quest IDs from `MissionHolder.QuestEventInfo`), `GetLobbyQuestUserInfo` (currently a fixed 9-byte body), and `GetLobbyQuestEventNotify` (currently a hardcoded four-ID body). They are sent only after the account has a nickname.
+- Confirmed both quest event notification serializers and the two Lobby Quest serializers have Profile opcode-table entries for R187237 and R188607; native wire values differ by Profile and existing outer TX resolver handles them.
+- Daily mission requests are routed to the real `Mission` handlers for list and finish-count data. Event daily mission status request is routed to `UnknownHandle.Handle_FF5602`, which echoes the group ID and sends a provisional 23-byte zero-filled body; the ACK source explicitly says field layout is not measured. Do not replace with guessed DB fields until packet/client evidence establishes the structure.
+- Collection Helper request (logical 1747) is captured by `PackedAckMap` before `LobbyUnhandledHandle` and currently receives a generic one-int empty ACK. It is not a functional Collection Helper data implementation.
+- `MissionHolder.QuestEventInfo` is loaded from `EssenQuestEventInfo where fdIsUse=1` and consumed by `QuestEventNotify_ACK`; no separate caller was found for this loader data outside that login push.
+- Next Foundation work: obtain/inspect client-side event status and collection-helper response layouts, then replace the provisional status ACK and empty Collection Helper ACK with data-backed handlers. Do not invent field layouts or change login burst ordering without capture evidence.
+- Source inspection only; no Node acceptance execution, C# build, CI, database runtime, or live-client validation was performed.
