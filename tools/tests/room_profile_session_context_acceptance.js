@@ -40,6 +40,7 @@ const r188Outer = read('AgentServer/AgentServer.Structuring.Opcode/R188607Opcode
 const loadBalanceHash = read('LoadBalanceServer/LoadBalanceServer.Packet/CommonHandle.cs');
 const loginHandle = read('AgentServer/AgentServer.Packet/LoginHandle.cs');
 const sessionGenerator = read('AgentServer/AgentServer.Function/Session.cs');
+const guildMatchAdapter = read('AgentServer/AgentServer.Packet/GuildMatchR187237Handle.cs');
 
 assert(account.includes('public string ProtocolProfileId { get; set; }'),
   'Room Account stores the protocol profile on the individual session');
@@ -70,6 +71,10 @@ assert(clientConnection.includes('ClientConnection(IActorRef client, EndPoint re
 assert(agentRoomDispatch.includes('Client.Profile.ProfileId') &&
   !agentRoomDispatch.includes('Conf.ClientProfileId'),
   'Agent packed-room special dispatch uses the owning connection profile');
+assert(guildMatchAdapter.includes('GetProfileId(client)') &&
+  guildMatchAdapter.includes('client.Profile.ProfileId') &&
+  !guildMatchAdapter.includes('Conf.ClientProfileId'),
+  'GuildMatch raw-wire adapter reads the immutable owning connection profile, not mutable global config');
 
 assert(r187Outer.includes('new Entry("eServer_LOGIN_AUTH_REQ", 15, 15)') &&
   r188Outer.includes('new Entry("eServer_LOGIN_AUTH_REQ", 15, 15)') &&
