@@ -32,9 +32,13 @@ ok(roomDispatch.includes('case RoomOpcodes.eServer_FARM_CRAFT_PROTOCOL:')&&roomD
 const legacyTable=read('AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs');
 ok(legacyTable.includes('new Entry("eServer_FARM_CRAFT_PROTOCOL", 2166, 2166)'),'R187237 Farm Craft remains identity-mapped at wire 2166');
 const room=read('RoomServer/RoomServer.Structuring.Opcode/R188607RoomOpcodeTranslator.cs');
-ok(/MatchedEntryCount\s*=\s*259/.test(room),'Room mapping count');
+ok(/MatchedEntryCount\s*=\s*260/.test(room),'Room mapping count');
+ok(room.includes('{ 2158, 2166 }, // eServer_FARM_CRAFT_PROTOCOL')&&room.includes('{ 2166, 2158 }, // eServer_FARM_CRAFT_PROTOCOL'),'R188607 packed Room Farm Craft RX/TX mapping');
+const legacyRoom=read('RoomServer/RoomServer.Structuring.Opcode/R187237RoomOpcodeTranslator.cs');
+ok(/MatchedEntryCount\s*=\s*260/.test(legacyRoom)&&legacyRoom.includes('{ 2166, 2166 }, // eServer_FARM_CRAFT_PROTOCOL'),'R187237 packed Room Farm Craft identity mapping');
+ok(read('tools/gen_r188607_room_opcode_translator.js').includes("entries.push({name:'eServer_FARM_CRAFT_PROTOCOL',raw:2158,logical:2166})'),'R188607 Room translator generator preserves Farm Craft alias');
 const roomPairs=[...room.matchAll(/\{\s*(\d+),\s*(\d+)\s*\}/g)];
-ok(roomPairs.length===518,'Room RX/TX entry count: '+roomPairs.length);
+ok(roomPairs.length===520,'Room RX/TX entry count: '+roomPairs.length);
 ok(read('AgentServer/AgentServer.Structuring.Opcode/ProtocolProfile.cs').includes('FromBroadTestManifest(rxTranslationEnabled, profileId)'),'Agent profile selection');
 ok(read('RoomServer/RoomServer.Structuring.Opcode/RoomOpcodeTranslator.cs').includes('R188607RoomOpcodeTranslator.TryTranslateTx'),'Room TX profile selection');
 ok(read('AgentServer/AgentServer.Network/ProtocolDump.cs').includes('trgame_client_opcodes_R188607.tsv'),'Profile-specific ProtocolDump names');
