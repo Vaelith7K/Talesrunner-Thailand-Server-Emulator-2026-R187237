@@ -11,10 +11,13 @@ ok(new Set(rows.map(x=>x[0])).size===rows.length,'R188607 raw opcode uniqueness'
 ok(new Set(rows.map(x=>x[1])).size===rows.length,'R188607 packet name uniqueness');
 const table=read('AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs');
 const agent=[...table.matchAll(/new Entry\("([^"]+)",\s*(\d+),\s*(\d+)\)/g)];
-ok(agent.length===726,'Agent mapping count: '+agent.length);
-ok(agent.filter(x=>x[2]!==x[3]).length===708,'Agent reshuffled count');
+ok(agent.length===727,'Agent mapping count: '+agent.length);
+ok(agent.filter(x=>x[2]!==x[3]).length===709,'Agent reshuffled count');
 ok(new Set(agent.map(x=>x[2])).size===agent.length,'Agent raw uniqueness');
 ok(new Set(agent.map(x=>x[3])).size===agent.length,'Agent logical uniqueness');
+const farmCraft=agent.find(x=>x[1]==='2158'&&x[2]==='2166');
+ok(!!farmCraft,'R188607 Farm Craft wire 2158 -> logical 2166');
+ok(table.includes('ApprovedRxEntries = new List<KeyValuePair<ushort,ushort>>{new KeyValuePair<ushort,ushort>(2158,2166)}')&&table.includes('ApprovedTxEntries = new List<KeyValuePair<ushort,ushort>>{new KeyValuePair<ushort,ushort>(2166,2158)}'),'R188607 Farm Craft RX/TX activation pairs');
 const room=read('RoomServer/RoomServer.Structuring.Opcode/R188607RoomOpcodeTranslator.cs');
 ok(/MatchedEntryCount\s*=\s*259/.test(room),'Room mapping count');
 const roomPairs=[...room.matchAll(/\{\s*(\d+),\s*(\d+)\s*\}/g)];
