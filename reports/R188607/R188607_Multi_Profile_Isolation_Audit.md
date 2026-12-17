@@ -552,3 +552,12 @@ Because `Account.SendAsync(NetPacket)` only applies Room-inner translation and R
 Added static acceptance assertions for the marked opcode, body-only copy, and both call sites. No opcode mapping table changes were needed.
 
 Verification is source-level only. The Node acceptance script has not been executed; no C# build, CI, or live-client test has been run.
+
+
+## Lobby Event packet-schema blockers and request guard — 2026-12-18
+
+- Event Mission Status logical request 205 is routed to `UnknownHandle.Handle_FF5602`. The handler now rejects missing-account or truncated requests with fewer than four body bytes; it no longer invents group=0. Valid requests retain the observed-length response.
+- Event Status ACK remains **not schema-verified**. The current group+23-byte tail yields a 29-byte packet, matching the observed parser consumption from the oversized probe; the exact meaning and population of the 23 tail bytes remain unknown. The current padded response is a probe-compatible placeholder, not a completed event implementation.
+- Collection Helper logical request 1747 -> ACK 1976 is intercepted in `PackedAckMap` and emits a generic one-int empty ACK. It has no account-backed mission data. Do not substitute the separate Collection Mission data source (`EssenCollectionMissionInfo`, logical request 1083) or the separate Item Collection renewal protocol.
+- Login event/quest bootstrap currently mixes a DB-derived active quest list (`QuestEventNotify_ACK`) with a fixed four-ID lobby event notify and a nine-zero-byte Lobby Quest User Info message. Their client-side field semantics have not been verified for R188607; preserve them as distinct messages until client evidence is available.
+- Acceptance script now statically checks the malformed-request guard and explicitly asserts the unresolved ACK/stub status. No Node execution, C# build, CI, DB runtime, or live-client validation performed.
