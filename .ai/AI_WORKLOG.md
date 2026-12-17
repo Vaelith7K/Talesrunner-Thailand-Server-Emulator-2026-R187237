@@ -3940,3 +3940,10 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - `LoadMissionDataInfo` now loads this list during DB initialization. `GetLobbyQuestEventNotify` now serializes flag=1, the active count, and each active type, preserving the existing packet opcode and last-byte behavior (this serializer did not write last before the change either).
 - Added static acceptance assertions for DB filters, loader invocation, dynamic serialization, and exclusion of the fixed four-ID payload.
 - This closes only the Lobby Quest Event Type Notify bootstrap subcomponent. It does not resolve the separate Event Mission Status ACK field layout, Collection Helper user-data schema, or the fixed Lobby Quest User Info payload. Source-level only; no Node execution, C# build, DB runtime, CI, or live-client validation.
+
+
+### 2026-12-18 — Type155 numeric namespace collision ruled out
+- Rechecked Research resource `script/mission/essenemblemmissioninfo.txt` (SHA `c4c8143192a587845e238896a1708f449f85f877`): row `4973,0,155,0` maps Emblem mission 4973 to Emblem identifier 155; this resource has no Helper mission 23769 row.
+- Cross-joined EmblemInfo `fdNum=155` (“รักผู้ส่งสาร”) to its corrected `fdHiddenRank=41013`, `fdItemNum=41014`, then confirmed ItemEX rows 41013 and 41014 exist (SHA `fc51cef7123a7fdd398a7faf2b7c05a3e6ae8b92`). This is an Emblem metadata-to-ItemEX resource join only.
+- Disambiguation: EmblemMissionInfo `fdEmblemNum=155` is not the Helper mission condition code `Type=155` for mission 23769 / group 13360 / condition 62333. No linkage between Emblem mission 4973 and Helper mission 23769 is established; no user ownership or progress semantics are inferred.
+- Updated `reports/R188607/R188607_Type155_Collective_Condition_Resource_Crosswalk.md` with the bounded result. No Production C#, opcode, SQL/schema, migration, config or DB changes; no Build/runtime/packet/Live Client test.
