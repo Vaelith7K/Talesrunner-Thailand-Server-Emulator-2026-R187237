@@ -161,3 +161,19 @@ assert(gameResultSerializer.includes('WriteRoomOpcode((ushort)RoomOpcodes.eRoom_
   gameModeResult.includes('new GameRoom_GameResult2(item4, room.Result)') &&
   gameRoomEventResult.includes('new GameRoom_GameResult2(item18, room.Result)'),
   'Game Result rank payload is marked as Room-inner TX, translated per session profile, and preserves the generated body without duplicating its logical opcode');
+
+
+const missionHandler = read('AgentServer/AgentServer.Packet/Mission.cs');
+const missionManager = read('AgentServer/AgentServer.Holders/MissionManager.cs');
+const dailyInitStart = missionHandler.indexOf('public static void EnsureUserDailyMissionLoaded');
+const dailyInitEnd = missionHandler.indexOf('public static void Handle_GetDailyMissionFinishedInfo', dailyInitStart);
+const dailyInit = missionHandler.slice(dailyInitStart, dailyInitEnd);
+assert(missionHandler.includes('EnsureUserDailyMissionLoaded(currentAccount)') &&
+  dailyInit.includes('lock (User.missionLock)') &&
+  dailyInit.includes('User.DailyMission.MissionInfo.IsEmpty') &&
+  dailyInit.includes('mission_AddUserOneDayMissionList(User, 3, GetLevelGroup(User.Level))') &&
+  dailyInit.includes('ConditionInfo.TryGetValue') &&
+  dailyInit.includes('ConditionInfo.TryAdd') &&
+  missionManager.includes('Mission.EnsureUserDailyMissionLoaded(item, reload: true)') &&
+  !missionManager.includes('Mission.mission_AddUserOneDayMissionList(item'),
+  'daily mission request initializes an empty account snapshot using the existing DB-backed initializer, and midnight reload reuses the same locked condition hydrator');
