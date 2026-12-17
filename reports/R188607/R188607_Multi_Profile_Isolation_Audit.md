@@ -169,3 +169,49 @@ This is a fail-closed guard for a session-key collision; it does not prove colli
 2. Replace the single-listener startup with a profile-bound listener group only after configuration explicitly maps each endpoint to one profile.
 3. Preserve global account-capacity and duplicate-login semantics deliberately; route broadcasts to all listener children while keeping profile-specific packet/handler behavior inside each connection.
 4. Audit every AgentServer/RoomServer/LoadBalance broadcast, reload, logout, and notification path before activating a second listener.
+
+## Follow-up implementation — Session generator and listener routing audit (2026-12-17)
+
+### Session generation finding
+
+File: `AgentServer/AgentServer.Function/Session.cs`
+
+- The previous implementation instantiated `new Random()` inside every `Session.Generate` call and immediately drew three values.
+- On older .NET Framework runtimes, time-seeded `Random` instances created within the same clock tick can repeat sequences. Rapid connection acceptance could therefore produce avoidable repeated session candidates.
+- Updated the generator to reuse one static `Random` protected by a lock. This removes per-connection time-based reseeding and makes concurrent calls safe.
+- The generator retains the existing integer composition and ServerID byte placement. This is a collision-risk reduction, **not** a uniqueness guarantee. Random collisions remain possible; the LoginHandle fail-closed registry reservation added earlier remains necessary.
+
+### Listener and LoadBalance routing findings
+
+Files:
+- `AgentServer/AgentServer/Form1.cs`
+- `AgentServer/AgentServer/AgentServer.cs`
+- `AgentServer/AgentServer.Network.Connection/ClientConnection.cs`
+- `LoadBalanceServer/LoadBalanceServer/AgentServer.cs`
+- `AgentServer/AgentServer.Structuring/ServerStatus.cs`
+
+Confirmed:
+1. `Conf.AgentPort2` is read from INI, but startup creates only one client listener on `Conf.AgentPort`. The second configured port is not activated by this startup path.
+2. `AgentServer(EndPoint, profileId)` creates child ClientConnections with a listener-bound profile, but the process still has one static `ServerActor`, one static `LBServerActor`, and one process-wide `CurrentAccounts` dictionary keyed by an integer session.
+3. Session generation is random and does not encode a profile identity. The Account registry and all online-count calculations currently aggregate across every connection in that Agent process.
+4. `LoadBalanceServer.AgentServer` registers Agent actor references in `_agentClients`. It broadcasts `AccountCheckRequest`, `AccountCheckResponse`, reloads, notifications and disconnect requests to every registered Agent actor. Online totals are summed across registered Agent actors.
+5. The current `AccountCheckRequest` includes Session, UID and ServerID but no ClientProfileId or unique listener identity. Simply registering two profile listeners from the same Agent process would not give LoadBalance a safe way to route a response to the originating profile listener.
+6. Agent disconnect calls `LoginTrafficManager.Logout(..., bSendToAllAgentServer: true)`, removes the session from the global dictionary and publishes process-wide online counts. Any listener-group conversion must preserve exactly-once cleanup and correct aggregate counts.
+
+### Implemented session generator correction
+
+- `Session.Generate` now uses a single synchronized Random instance rather than constructing a time-seeded Random for each connection.
+- `tools/tests/room_profile_session_context_acceptance.js` now asserts this invariant and the previously added fail-closed registry reservation.
+- The generated integer format is intentionally unchanged. A future profile-aware session key must be designed with the full Agent/LoadBalance/Room protocol contract in view; this patch does not change session wire identity.
+
+### Remaining hard blockers before a second listener
+
+- Decide and implement a stable listener identity/profile routing contract for Agent-to-LoadBalance requests and responses.
+- Decide whether Session IDs are globally unique across Agent processes or only within one Agent process; the current generator does not prove uniqueness.
+- Preserve the global account capacity, duplicate-login policy and online-count aggregation while ensuring the same account check response is not incorrectly consumed by a different profile listener.
+- Route process-wide broadcasts deliberately to all listener actors, but keep per-connection packet dispatch and profile-dependent serialization inside the owning listener's children.
+- Audit every message type accepted by `AgentServer` and every sender/receiver path before changing Form1 startup.
+
+### Verification boundary
+
+GitHub source fetch confirmed the Session generator and acceptance assertion changes. The acceptance script was not executed in this pass; no C# build, CI run or live client test is claimed.
