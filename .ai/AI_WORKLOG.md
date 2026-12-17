@@ -3340,3 +3340,12 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - The same Lobby UI class initialization sequence calls the LobbyEvent control constructor at 0x14123D5B3. This correlates Lobby GUI loading and LobbyEvent construction in the same setup flow, but it does not disclose the GUI action binding.
 - Correction: the executable contains a referenced path string/load call; what remains missing is the extracted gui\\lobby\\lobby.gui serialized contents/action-binding data. The research repo still has no matching extracted resource. Do not infer LobbyEvent -> Popup_PierootPartyBtn, CLobbyEventPopupDlg, or CTREventChannelRenewalUI.
 - Audit/worklog updated. No production source, opcode mapping, SQL/schema/migration, runtime config, or database changed. No Release build/runtime/Live Client test. Rank 1 remains open; structure remains 3/6.
+
+
+## 2026-12-17 — StartEventChannel automatic UI-routing semantics resolved
+
+- Traced the EventChannelRenewal manager singleton at global 0x142B045F0 (vtable 0x141CE3650), initialized by 0x1401E9840. It loads script/EventChannelRenewal/EventChannelData.data and reads boolean key StartEventChannel (key VA 0x141CE3200; path VA 0x141CE3218).
+- The parsed flag is stored at manager offset +0x39 (global 0x142B04629). Transition routine 0x141653447 reads that byte: true calls CTRNetPlayManager::openEventChannel at 0x14164CF00; false calls CTRNetPlayManager::openLobby at 0x14164CE90.
+- openEventChannel constructs CTREventChannelRenewalUI via 0x1401F2550 and installs it as current UI. Thus StartEventChannel is an automatic initial UI-routing switch, not an established manual-entry lock.
+- The selected R188607 EventChannelData manifest sets StartEventChannel=false, so the automatic transition chooses ordinary Lobby rather than auto-opening EventChannelRenewal UI. This resolves the earlier uncertainty about the flag's automatic-start semantics.
+- Do not flip the flag as a workaround. Manual EventChannelBtn/LobbyEvent action paths remain separately unresolved. No production code, manifest/config, opcode, SQL/schema, or DB changed; no Release/runtime/Live Client test. Rank 1 remains open; structural inventory remains 3/6.
