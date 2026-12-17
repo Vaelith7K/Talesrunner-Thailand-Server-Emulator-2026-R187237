@@ -3793,3 +3793,12 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - A lexical brace-balance check returned zero imbalance for both GuildMatch adapters, the ACK serializer, ClientConnection and the acceptance script.
 - GitHub Actions reported no push workflow runs for the checked HEAD. The committed Node acceptance script has not been executed, and no C# build, CI pass or live-client test is claimed.
 - The GuildMatch_GetRankMyGuild, GuildMatch_GetRankRange, and GameRoom_JoinGuildMatch serializers emit logical opcodes through the profile-selected TX resolver; they do not select raw Profile opcodes internally. The GuildMatch Get Guild Info ACK was the serializer found to be doing a global Profile lookup and is now explicit-opcode driven.
+
+
+### 2026-12-17 — RoomServer runtime Profile consistency guard
+- Continued the Profile-boundary audit across AgentServer -> RoomServer session creation and RoomServer inner-opcode RX/TX.
+- Confirmed AgentServer writes the immutable connection Profile into the private versioned Agent->Room envelope; RoomServer stores it on the per-session Account and uses that session value for inner-opcode RX and TX.
+- Found a deployment-consistency gap: RoomServer validated that the incoming session Profile was supported, but did not require it to match RoomServer's own startup `Conf.ClientProfileId`. A mismatched AgentServer/RoomServer configuration could therefore admit a foreign-profile session into a runtime intended to serve one Profile.
+- Added a fail-closed equality check (case-insensitive) against RoomServer startup configuration before assigning `User.ProtocolProfileId`. This does not alter the private envelope layout, listener topology, port configuration, opcode tables, or shared business handlers.
+- Extended `tools/tests/room_profile_session_context_acceptance.js` with a static assertion for the mismatch guard. Static source validation only; Node acceptance execution, C# build, CI and live-client validation remain outstanding.
+- Audit observation retained: RoomServer's inner TX translator intentionally preserves legacy enum values that have no exact profile CSV symbol (the R187237 generated table documents seven such entries); do not globally convert these to drops without a per-opcode compatibility review.
