@@ -351,3 +351,18 @@ The earlier ListenerId/multi-listener recommendations remain in this document so
 - Added the new source to the explicit AgentServer project Compile list and added static acceptance assertions for the parser boundary and blocked fallback.
 - Verification is source-level only. No C# build, Node acceptance execution, CI or live-client test is claimed.
 - Remaining audit items include other mixed-profile handlers/serializers and the process-global profile choice inside GuildMatchProtocolTrace file naming. The latter is diagnostic routing, not a packet dispatch decision, but should be changed to use the connection/runtime profile when practical.
+
+
+## GuildMatch request/ACK boundary hardening — 2026-12-17
+
+- R188607 raw GuildMatch request IDs 561, 1378 and 191 now dispatch from `ClientConnection` to `GuildMatchR188607Handle`; the R187237 raw IDs 1306, 1642 and 920 dispatch to `GuildMatchR187237Handle`.
+- Shared Get Guild Info / My Party Info operation bodies accept explicit wire IDs from the selected adapter. No profile-specific request ID is inferred from mutable global configuration in the shared operation.
+- Both profile adapters reject direct calls for a connection carrying the other profile.
+- Removed global profile selection from `GuildMatchGetGuildInfoAck`: the raw opcode is now an explicit constructor argument supplied by the selected adapter path. This closes a packet serializer path that previously reread `Conf.ClientProfileId` after the request had already been dispatched.
+- The R187237 adapter no longer contains the R188607 occupation-rank parser or invokes the R188607 parser. R188607 unmatched protocol requests remain fail-closed.
+- Static acceptance assertions were extended. Source re-fetch confirms the intended dispatch and explicit ACK opcode injection. No Node test execution, C# build, CI or live-client test has been performed.
+
+### Remaining
+- GameRoom's packed-room and GuildMatch enter-room handlers share body parsing where current source evidence indicates the same layout across both profiles; only their wire IDs differ. Keep proven shared layout logic, and audit any future wire-specific differences separately.
+- GuildMatch trace file naming still reads startup global profile configuration for diagnostic filenames only; the one-profile-per-runtime design makes this runtime-consistent, and it does not select packet handlers or wire opcodes.
+- Audit other serializers for any remaining profile-specific raw opcode decisions before marking this pass complete.
