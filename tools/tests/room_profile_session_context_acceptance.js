@@ -149,3 +149,15 @@ if (process.exitCode) {
 } else {
   console.log('Room per-session profile context acceptance PASSED');
 }
+
+
+const gameResultSerializer = read('RoomServer/RoomServer.Packet.Send/GameRoom_GameResult2.cs');
+const gameModeResult = read('RoomServer/RoomServer.Packet/GameModeHandle.cs');
+const gameRoomEventResult = read('RoomServer/RoomServer.Packet/GameRoomEvent.cs');
+assert(gameResultSerializer.includes('WriteRoomOpcode((ushort)RoomOpcodes.eRoom_GAME_RESULT_RANK') &&
+  gameResultSerializer.includes('nameof(RoomOpcodes.eRoom_GAME_RESULT_RANK)') &&
+  gameResultSerializer.includes('ns.Write(result, 2, result.Length - 2)') &&
+  !gameResultSerializer.includes('ns.Write(result, 0, result.Length)') &&
+  gameModeResult.includes('new GameRoom_GameResult2(item4, room.Result)') &&
+  gameRoomEventResult.includes('new GameRoom_GameResult2(item18, room.Result)'),
+  'Game Result rank payload is marked as Room-inner TX, translated per session profile, and preserves the generated body without duplicating its logical opcode');
