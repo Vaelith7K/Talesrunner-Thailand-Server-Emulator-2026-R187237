@@ -61,7 +61,7 @@ The manager insertion path is visible around `0x141045181..0x1410451A8`: it call
 
 ## 4. What remains unresolved
 
-- `tblEmblemPositionInfo.txt` loader `0x1410454B0`: its internal indexed/keyed lookup and duplicate handling still need to be mapped; no fixed column count is claimed here.
+- `tblEmblemPositionInfo.txt` loader `0x1410454B0`: it splits rows on commas, requires at least 5 tokens (token descriptors are 32-byte apart), and converts the first five tokens through the same indirect scalar-conversion slot at `0x141C67320`. The five 32-bit results are assembled into a 20-byte row record. The row is inserted/located in a key-ordered tree using the first DWORD as the search key. The disassembly checks a minimum of five tokens, not an exact five-token width; any additional tokens are not shown being consumed by this five-field record path.
 - Semantic names for the 20 EmblemInfo fields and 7 Essen mission fields.
 - Exact column-to-record-offset crosswalk for EmblemInfo.
 - Essen mission row insertion/storage layout and its link to mission challenge/acquisition state.
