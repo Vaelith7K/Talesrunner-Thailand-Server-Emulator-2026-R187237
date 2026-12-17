@@ -3802,3 +3802,10 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Added a fail-closed equality check (case-insensitive) against RoomServer startup configuration before assigning `User.ProtocolProfileId`. This does not alter the private envelope layout, listener topology, port configuration, opcode tables, or shared business handlers.
 - Extended `tools/tests/room_profile_session_context_acceptance.js` with a static assertion for the mismatch guard. Static source validation only; Node acceptance execution, C# build, CI and live-client validation remain outstanding.
 - Audit observation retained: RoomServer's inner TX translator intentionally preserves legacy enum values that have no exact profile CSV symbol (the R187237 generated table documents seven such entries); do not globally convert these to drops without a per-opcode compatibility review.
+
+
+### 2026-12-17 — Fail-closed Room TX mapping
+- Continued the RoomServer serializer/TX audit and confirmed that RX already drops unmapped wire opcodes, but TX previously returned the original legacy logical packet unchanged when a Profile-specific mapping was absent.
+- This fallback could put a server-internal legacy opcode on the client wire, violating Profile translation. Changed the unmapped TX path to log and return null, so both NetPacket and byte-array room-inner sends are dropped rather than emitted untranslated.
+- Corrected the R187237 generated translator header count: 267 legacy enum members versus 259 exact mapped symbols leaves 8 unmapped members (the prior comment said 7).
+- Added static acceptance coverage for fail-closed TX behavior. No Node execution, C# build, CI, or live-client test is claimed.
