@@ -4,7 +4,7 @@ namespace RoomServer.Structuring.Opcode
 {
  public static class R188607RoomOpcodeTranslator
  {
-  public const int MatchedEntryCount = 259;
+  public const int MatchedEntryCount = 260;
   private static readonly Dictionary<ushort,ushort> WireToLegacy = new Dictionary<ushort,ushort>
   {
    { 45, 973 }, // eRoom_LEAVE_BATON_TOUCH_AREA_REQ
@@ -231,6 +231,7 @@ namespace RoomServer.Structuring.Opcode
    { 2004, 1333 }, // eRoom_MAKE_ITEM_FOR_MAP_GENERATE_ACK
    { 2008, 466 }, // eRoom_CORUN_MODE_TRIGGER_CHECK_IN_OBJECT_EVENT_REQ
    { 2041, 1273 }, // eRoom_SELECT_RANDOM_INSTANCE_TEAM_ACK
+   { 2158, 2166 }, // eServer_FARM_CRAFT_PROTOCOL (packed Room protocol alias)
    { 2198, 2203 }, // eRoom_Runlympic_RACE_END_REQ
    { 2199, 2204 }, // eRoom_Runlympic_RACE_END_ACK
    { 2217, 2222 }, // eRoom_INGAME_SPECIAL_ABILITY_ACQUIRE_REQ
@@ -528,6 +529,7 @@ namespace RoomServer.Structuring.Opcode
    { 2303, 2298 }, // eRoom_RUMBLE_GARDEN_ACTION_ACK
    { 2304, 2299 }, // eRoom_RUMBLE_GARDEN_GOALIN_REQ
    { 2305, 2300 }, // eRoom_RUMBLE_GARDEN_GOALIN_ACK
+   { 2166, 2158 }, // eServer_FARM_CRAFT_PROTOCOL (packed Room protocol alias)
   };
   public static bool TryTranslateRx(ushort wireOpcode,out ushort legacyOpcode)=>WireToLegacy.TryGetValue(wireOpcode,out legacyOpcode);
   public static bool TryTranslateTx(ushort legacyOpcode,out ushort wireOpcode)=>LegacyToWire.TryGetValue(legacyOpcode,out wireOpcode);
