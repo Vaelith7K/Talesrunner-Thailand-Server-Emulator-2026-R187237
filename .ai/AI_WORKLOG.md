@@ -3549,3 +3549,16 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 ### Follow-up verification — 2026-12-17
 - Re-ran the full cross-service source checks after the explicit Agent listener constructor changes: 18/18 passed.
 - These are manual checks against fetched GitHub source. The Node test is committed and wired into the manual workflow, but no Actions run, Release build, or live client test is claimed.
+
+
+## 2026-12-17 — Agent listener fan-out and Lobby Event bootstrap audit
+
+- Confirmed the current Agent startup still creates one client listener in `ServerStatus.ServerActor` on `Conf.AgentPort`.
+- Confirmed `ClientConnection.CurrentAccounts` is a process-static session-keyed registry; online counts and logout updates are sent through the single global `ServerStatus.LBServerActor`.
+- Confirmed `ServerStatus.ServerActor` is a single global actor reference. A second profile listener would require listener/profile-aware fan-out and account lifecycle handling, not only another constructor call.
+- Classified `MissionHolder`, `EventPickBoardHolder` and `AnniversaryHolder` as process-static definition/cache holders. They may be shareable only after verifying their source data is profile-neutral; do not assume user progress or reward state is safe to share.
+- Confirmed `ShowPage` only returns configured web URLs; it is not the Lobby Event data bootstrap. Event UI requests are separate opcode flows.
+- Confirmed `OnedayMission_EventStatusAck` still uses a guessed/padded 23-byte body and its own comment marks the layout as unmeasured. Do not treat this as a correct production serializer until packet evidence/disassembly establishes the real layout.
+- Confirmed DailyMissionInfo (zero 64-bit body) and GetUserDailyMission_ACK (mission definitions + finish counts) are distinct response paths.
+- Updated `reports/R188607/R188607_Multi_Profile_Isolation_Audit.md` with the findings and safe implementation order.
+- No production source was changed in this pass; no C# build, CI run or live client test is claimed.
