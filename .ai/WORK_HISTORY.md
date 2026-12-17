@@ -1,0 +1,58 @@
+# WORK HISTORY — R188607 Server Emulator
+
+Last consolidated: 2026-12-18  
+This is a concise milestone index. Full evidence and chronology remain in `.ai/AI_WORKLOG.md` and focused reports.
+
+## 2026-12-18
+
+### Daily Mission initialization
+- Added on-demand per-account Daily Mission snapshot initialization for first request.
+- Uses the existing stored procedure and shared initialization helper; midnight reload reuses the same path.
+- Added static acceptance assertions for initialization, account locking, DB initializer reuse, condition hydration and midnight reload.
+- Verification boundary: Node acceptance execution, C# build, CI, DB runtime and live-client validation not performed.
+
+### Event Mission Status guard
+- Traced logical request `eServer_ONEDAY_MISSION_GET_EVENT_MISSION_STATUS_REQ=205` through ClientConnection to `UnknownHandle.Handle_FF5602`.
+- Replaced fabricated group=0 behavior for truncated bodies with authenticated/current-account and minimum 32-bit group validation; malformed requests are logged/dropped.
+- Observed ACK body constraint: 27 bytes (group plus 23 padding bytes) matches current 29-byte consumption; semantics of the 23 bytes remain unknown.
+- Added static assertions. No execution/build/DB/live-client verification.
+
+### Lobby Quest Event Type Notify
+- Compared R188607 with R186937 reference source.
+- Replaced fixed event type IDs with active distinct `fdQuestType` rows from `essenlobbyquesttypeinfo`, filtered by active flag, DB time window and valid types 1–3; type 4 is Max sentinel.
+- Loader runs during mission data initialization; serializer sends active count and values.
+- This closes only the Event Type Notify bootstrap subcomponent, not Event Mission Status ACK, Collection Helper user data or fixed Lobby Quest User Info.
+- Static source assertions only; no runtime DB/build/live-client verification.
+
+### Type155 namespace disambiguation
+- Cross-checked EmblemMissionInfo EmblemNum 155 against Helper mission 23769 Type 155.
+- Confirmed these are distinct numeric namespaces; no linkage or user ownership semantics inferred.
+- Updated Type155 resource crosswalk. No production code/SQL/opcode change.
+
+### Type155 / condition registry investigation
+- Continued static disassembly and resource analysis.
+- Confirmed EmblemInfo hidden-rank lookup into `CClientItemList+0x20`; type-3 values may expose a condition object through +0xB0.
+- Crosswalked 305 ItemEX keys against EmblemInfo hidden-rank keys; this is key intersection, not a progress count.
+- Linked resource schemas expose condition type/value candidates, but attachment to Type155 runtime object remains unproven.
+- Ruled out several misleading helpers and per-object/resource-loader trees as proof of the global registry writer.
+- Current blocker: actual writer/constructor populating global `CClientItemList+0x20` and producer of +0xB0 condition pointer.
+
+## Earlier milestones retained in focused reports
+
+- Multi-profile session-context implementation and isolation audit: `reports/R188607/R188607_Multi_Profile_Isolation_Audit.md`.
+- Whole-server service/domain architecture inventory: `reports/R188607/R188607_Whole_Server_Architecture_Inventory.md`.
+- Lobby Event investigation, including EventChannel command/callback distinctions and unresolved GUI action binding: `reports/R188607/R188607_Lobby_Event_Foundation_Audit.md`.
+- Reward Step request/ACK research and Helper reward cross-check are documented in the corresponding R188607 reports; implementation/grant transaction remains unverified.
+- MyRoom investigations and prior user constraints are preserved in historical context/worklog and related reports; consult them before modifying MyRoom. Preserve stats support and avoid reverting the old behavior wholesale.
+
+## Change discipline
+
+For every future milestone, record:
+- date and exact repository branch,
+- files changed and commit,
+- what evidence was established,
+- what remains unknown,
+- whether changes are docs, source, tests, SQL, config or data,
+- exact verification performed and not performed.
+
+Do not promote static inspection to runtime verification.
