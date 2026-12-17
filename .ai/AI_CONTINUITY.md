@@ -14,10 +14,11 @@
 Continue from the exact evidence state in:
 1. `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md`
 2. `reports/R188607/R188607_Type155_Collective_Condition_Resource_Crosswalk.md`
+3. `reports/R188607/R188607_Type155_Collective_Builder_Ownership_Trace.md`
 
-Do not restart prior scans. Core unresolved task: prove the real constructor/population path and receiver identity for global `CClientItemList+0x20` (root `0x14298A300`), then trace its ItemEX-linked runtime value (+0x28), type (+0x20), condition pointer (+0xB0), and Collective resource attachment. Next resolve predicate child producer, fallback trees +0xE78/+0xE88 and +0x1A count. Only after proving Client data ownership inspect Emblem SQL/server acquisition writes. No production Type155 C#/SQL/opcode changes until semantics are proven.
+Do not restart prior scans. Core unresolved task: prove the real constructor/population path and receiver identity for global `CClientItemList+0x20` (root `0x14298A300`), then trace its ItemEX-linked runtime value (+0x28), type (+0x20), condition pointer (+0xB0), and predicate-child producer. Separately proven: `ScriptCollectiveAttrConditionDesc` populates `CClientItemList+0x90`; `EssenCollectiveAttr` and `EssenCollectiveRequiredCondition` populate distinct `CCollectiveAttrBuilder` trees at subobject +0x20/+0x38. Their attachment to an ItemEX node remains unproven. Next resolve fallback trees +0xE78/+0xE88 and +0x1A count. Only after proving Client data ownership inspect Emblem SQL/server acquisition writes. No production Type155 C#/SQL/opcode changes until semantics are proven.
 
-Important guardrails: Emblem identifier 155 is not Helper condition Type 155; key intersection is not ownership/progress; +0xB0 attachment remains unproven. Previously rejected helper paths and evidence are documented in the focused reports—do not repeat them.
+Important guardrails: Emblem identifier 155 is not Helper condition Type 155; matching keys/resource names are not ownership/progress; do not conflate `CClientItemList+0x20` with `CCollectiveAttrBuilder+0x20`; ItemEX +0xB0 attachment remains unproven. Previously rejected helper paths and evidence are documented in the focused reports—do not repeat them.
 
 ## Next workstreams
 - P1 Lobby Event: `reports/R188607/R188607_Lobby_Event_Foundation_Audit.md`. Prove GUI action/live callback, 23-byte Event Status ACK semantics, fixed User Info payload, request-handler-ACK/DB matrix; then Collection Helper Foundation.
@@ -34,7 +35,7 @@ Important guardrails: Emblem identifier 155 is not Helper condition Type 155; ke
 
 ## New-chat protocol
 1. Read only this file.
-2. Resume Type155 from the two focused reports above; load only relevant sections.
+2. Resume Type155 from the three focused reports above; load only relevant sections.
 3. Search worklog only for a specific missing historical detail.
 4. Update focused evidence/report and indexes only when a milestone changes the resume point.
 5. Keep chat output to concise milestones. Distinguish static analysis, source assertions, build, DB runtime and live-client evidence.
