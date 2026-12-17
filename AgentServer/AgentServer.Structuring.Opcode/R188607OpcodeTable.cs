@@ -279,7 +279,6 @@ namespace AgentServer.Structuring.Opcode
    // Explicit legacy-handler alias: the R188607 request name differs from the Agent enum name
    // eServer_GetGameOption (653); ClientConnection dispatches 653 to Handle_GetGameOption.
    // Its paired R188607 GET_ACK is independently mapped above to logical 815.
-   new Entry("eServer_GAME_OPTION_GET_REQ (alias eServer_GetGameOption)", 1652, 653),
    new Entry("eServer_COMBINATION_SHOP_EXCHANGE_ACK", 818, 338),
    new Entry("eServer_ALCHEMIST_HISTORY_ACK", 819, 556),
    new Entry("eServer_TALESKNIGNT_MYGROUP_NAME_UPDATE_REQ", 826, 769),
@@ -536,6 +535,7 @@ namespace AgentServer.Structuring.Opcode
    new Entry("eServer_COLLECTION_MISSION_GET_USER_MISSION_REQ", 1647, 1083),
    new Entry("eServer_EMBLEM_ACQUIRE_ACK", 1648, 1021),
    new Entry("eServer_REPORT_SYSTEM_USER_REPORT_INFO_ACK", 1649, 2036),
+   new Entry("eServer_GAME_OPTION_GET_REQ (alias eServer_GetGameOption)", 1652, 653),
    new Entry("eServer_STANDBY_PURCHASE_DICISION_GET_LIST_REQ", 1653, 1743),
    new Entry("eServer_RACE_LENGTH_REQ", 1660, 409),
    new Entry("eServer_COMPETITION_EVENT_PARTY_JOIN_ACK", 1661, 401),
