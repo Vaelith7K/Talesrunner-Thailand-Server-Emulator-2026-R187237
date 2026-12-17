@@ -32,7 +32,49 @@ namespace AgentServer.Packet
 			{
 				reader.ReadLEInt32();
 			}
+			EnsureUserDailyMissionLoaded(currentAccount);
 			Client.SendAsync(new GetUserDailyMission_ACK(currentAccount, last));
+		}
+
+		/// <summary>
+		/// Ensures the per-account daily mission snapshot exists before it is serialized.
+		/// The midnight reload and a normal login/request use the same DB-backed initializer.
+		/// </summary>
+		public static void EnsureUserDailyMissionLoaded(Account User, bool reload = false)
+		{
+			if (User == null) return;
+			lock (User.missionLock)
+			{
+				if (reload)
+				{
+					User.DailyMission.MissionInfo.Clear();
+				}
+				if (User.DailyMission.MissionInfo.IsEmpty)
+				{
+					mission_AddUserOneDayMissionList(User, 3, GetLevelGroup(User.Level));
+				}
+				foreach (KeyValuePair<int, MissionInfo> mission in User.DailyMission.MissionInfo)
+				{
+					if (!MissionHolder.ConditionGroupInfo.TryGetValue(mission.Key, out int group)
+						|| !MissionHolder.ConditionInfo.TryGetValue(group, out List<MissionConditionData> definitions))
+					{
+						continue;
+					}
+					foreach (MissionConditionData definition in definitions.Where(item => item.accumulative))
+					{
+						mission.Value.ConditionInfo.TryAdd(definition.conditionNum, new MissionConditionInfo
+						{
+							missionNum = mission.Key,
+							conditionNum = definition.conditionNum,
+							achievedPoint = 0
+						});
+					}
+				}
+				if (reload)
+				{
+					User.DailyMission.FinishedInfo.MissionFinishedInfo[3] = 0;
+				}
+			}
 		}
 
 		public static void Handle_GetDailyMissionFinishedInfo(ClientConnection Client, byte last)
