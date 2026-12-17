@@ -15,7 +15,7 @@ namespace AgentServer
 	public class AgentServer : ReceiveActor
 	{
 		private readonly IActorRef _manager = UntypedActor.Context.System.Tcp();
-		private readonly string _profileId;
+		private readonly ProtocolProfile _profile;
 
 		public AgentServer(EndPoint endpoint)
 			: this(endpoint, Conf.ClientProfileId)
@@ -29,13 +29,13 @@ namespace AgentServer
 			{
 				throw new System.ArgumentException("A client listener requires an explicit protocol profile.", nameof(profileId));
 			}
-			// Validate the profile before binding the listener; unknown profiles never inherit a default.
-			ProtocolProfile.Create(profileId, false, false, false);
-			_profileId = profileId.Trim();
+			// Build and validate the immutable runtime profile before binding the single listener.
+			// Every accepted connection receives this exact snapshot; no per-connection config reread.
+			_profile = ProtocolProfile.Create(profileId.Trim(), Conf.EnableRxTranslation, Conf.EnableTxTranslation, Conf.EnableBroadSystemMappings);
 			_manager.Tell(new Tcp.Bind(base.Self, endpoint));
 			Receive(delegate(Tcp.Connected connected)
 			{
-				IActorRef actorRef = UntypedActor.Context.ActorOf(Props.Create(() => new ClientConnection(Sender, connected.RemoteAddress, _profileId)));
+				IActorRef actorRef = UntypedActor.Context.ActorOf(Props.Create(() => new ClientConnection(Sender, connected.RemoteAddress, _profile)));
 				base.Sender.Tell(new Tcp.Register(actorRef));
 				actorRef.Tell(new ClientConnection.Net_OnConnection());
 				if (!ServerStatus.isReady)
