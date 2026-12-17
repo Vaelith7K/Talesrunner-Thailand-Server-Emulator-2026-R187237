@@ -50,6 +50,16 @@
 - Reward Step ACK/grant transaction remains unimplemented/unverified; do not reuse legacy grant SQL without proof.
 - Multi-profile isolation and per-session profile context have dedicated reports; preserve those boundaries.
 
+## Compact project documents (use these instead of loading history)
+
+- `.ai/MASTER_PROGRESS.md` — current status and evidence boundary by workstream.
+- `.ai/SYSTEM_INVENTORY.md` — service/domain inventory and audit coverage.
+- `.ai/WORK_HISTORY.md` — concise milestone chronology; full detail remains in AI_WORKLOG.
+- `.ai/NEXT_TASKS.md` — prioritized execution queue and stop conditions.
+- `.ai/TECHNICAL_FINDINGS.md` — confirmed findings, unresolved points and anti-regression rules.
+
+These five documents were added on 2026-12-18. Treat them as a navigational index, not a replacement for focused technical evidence reports.
+
 ## Chat/context minimization protocol
 For every new chat:
 1. Read this file first.
