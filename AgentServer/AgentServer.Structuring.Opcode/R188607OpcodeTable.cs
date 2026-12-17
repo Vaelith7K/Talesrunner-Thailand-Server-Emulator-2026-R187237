@@ -693,6 +693,7 @@ namespace AgentServer.Structuring.Opcode
    new Entry("eServer_SEASON_CHANNEL_NEXT_SCHEDULE_ACK", 2119, 2127),
    new Entry("eServer_SEASON_CHANNEL_RANKER_REWARD_REQ", 2120, 2128),
    new Entry("eServer_SEASON_CHANNEL_RANKER_REWARD_ACK", 2121, 2129),
+   new Entry("eServer_FARM_CRAFT_PROTOCOL", 2158, 2166),
    new Entry("eServer_DEV_FESTIVAL_PROTOCOL", 2159, 2167),
    new Entry("eServer_TALES_MARBLE_PROTOCOL", 2161, 2169),
    new Entry("eServer_THANK_OFFERING_PROTOCOL", 2162, 2170),
@@ -742,7 +743,8 @@ namespace AgentServer.Structuring.Opcode
    new Entry("eServer_EXAM_DATA_PRIOR_REQ", 2485, 2480),
    new Entry("eServer_EXAM_DATA_PRIOR_ACK", 2486, 2481),
   }.AsReadOnly();
-  public static readonly IReadOnlyList<KeyValuePair<ushort,ushort>> ApprovedRxEntries = new List<KeyValuePair<ushort,ushort>>().AsReadOnly();
-  public static readonly IReadOnlyList<KeyValuePair<ushort,ushort>> ApprovedTxEntries = new List<KeyValuePair<ushort,ushort>>().AsReadOnly();
+  // Evidence-backed Farm Craft alias; logical 2166 maps to native R188607 wire 2158.
+  public static readonly IReadOnlyList<KeyValuePair<ushort,ushort>> ApprovedRxEntries = new List<KeyValuePair<ushort,ushort>>{new KeyValuePair<ushort,ushort>(2158,2166)}.AsReadOnly();
+  public static readonly IReadOnlyList<KeyValuePair<ushort,ushort>> ApprovedTxEntries = new List<KeyValuePair<ushort,ushort>>{new KeyValuePair<ushort,ushort>(2166,2158)}.AsReadOnly();
  }
 }
