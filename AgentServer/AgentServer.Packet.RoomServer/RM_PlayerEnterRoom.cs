@@ -150,6 +150,9 @@ namespace AgentServer.Packet.RoomServer
 			}
 			ns.Write(User.TopRank);
 			User.avatarLock.encode(ns);
+			// Internal Agent->Room envelope extension. This is not a client packet.
+			ns.Write(0x31465250); // 'PRF1' profile-context marker
+			ns.WriteAnsiFixed_intSize(User.Connection.Profile.ProfileId);
 			ns.Write(roomid);
 			ns.WriteAnsiFixed_intSize(pw);
 			ns.Write(roomkind);
