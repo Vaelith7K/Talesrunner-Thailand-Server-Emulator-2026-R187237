@@ -7,7 +7,7 @@ Method: static PE64 disassembly, xrefs, pdata function-boundary checks, RTTI/COL
 
 ## Finding
 
-The three Collective-related resources are not loaded into the global `CClientItemList+0x20` tree at `0x14298A300`. They populate distinct structures owned by a `CCollectiveAttrBuilder` subobject in a separate global composite, while `ScriptCollectiveAttrConditionDesc.txt` populates a separate `CClientItemList+0x90` string map.
+The three Collective-related resources are not loaded into the global `CClientItemList+0x20` tree at `0x14298A300`. They populate distinct structures owned by a `CCollectiveAttrBuilder` subobject in a separate global composite, while `ScriptCollectiveAttrConditionDesc.txt` populates the separate resource-registry object's `+0x90` nested keyed structure.
 
 This is an ownership distinction, not proof that Type155 does or does not consume those structures. The ItemEX descriptor's `+0xB0` attachment to the builder remains unproven.
 
@@ -25,7 +25,7 @@ The master loader `0x140CE5200` calls the following parser functions with the co
 
 ### 1. ScriptCollectiveAttrConditionDesc
 
-At `0x140CCE960`, the receiver is preserved in `r15`. The parser forms `r14 = r15 + 0x90` (`0x140CCEEF0`) and performs an ordered-tree lookup against that header. On a missing outer key it allocates a `0x38` node, stores the integer key at node `+0x20`, and initializes a nested tree object referenced from node `+0x28`. The parser then calls `0x1400A2AB0` to obtain/create a nested keyed value and copies the parsed string into that value. The nearby call to `0x14002A880` (`0x140CCEFD4`) only increments the qword at its RCX object's `+0x08`; its complete body is `inc [rcx+8]; ret`, so it is not the outer tree's link/rebalance insertion routine. The exact outer-node relinking helper is not yet isolated.
+The master dispatcher `0x140CE5200` receives the TLS-guarded resource-registry object at `0x142B66750` from accessor `0x1419D2E20`; it passes that same receiver to `0x140CCE960`. At parser entry the receiver is preserved in `r15`. The parser forms `r14 = r15 + 0x90` (`0x140CCEEF0`) and performs an ordered-tree lookup against that header. On a missing outer key it allocates a `0x38` node, stores the integer key at node `+0x20`, and initializes a nested tree object referenced from node `+0x28`. The parser then calls `0x1400A2AB0` to obtain/create a nested keyed value and copies the parsed string into that value. The nearby call to `0x14002A880` (`0x140CCEFD4`) only increments the qword at its RCX object's `+0x08`; its complete body is `inc [rcx+8]; ret`, so it is not the outer tree's link/rebalance insertion routine. The exact outer-node relinking helper is not yet isolated.
 
 The proven destination is the parser's nested keyed structure rooted from **resource-registry object `0x142B66750 + 0x90` (`0x142B667E0`)**, not the `CClientItemList+0x20` ItemEX registry. Its two-key-plus-string shape is consistent with the resource schema `fdConditionType,fdConditionValue,fdDesc`, but exact field-to-offset semantics remain strongly supported rather than independently proven. This parser does not directly establish a Type155 predicate-child array.
 
