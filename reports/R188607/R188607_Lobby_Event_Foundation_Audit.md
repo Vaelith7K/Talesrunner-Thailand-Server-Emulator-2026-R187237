@@ -1970,3 +1970,55 @@ A separate pass inspected the extracted R188607 EventChannelRenewal resource man
 - `StartEventChannel=false` is a manifest value. Its precise gating semantics and whether it suppresses auto-start, manual UI opening, or another behavior have not been established from the data file alone.
 - This pass does not identify the LobbyEvent click callback or prove the transition to class ID 0xE1. It narrows the expected bootstrap state and prevents treating Auction resources as an active menu route without a caller trace.
 - No production code, opcode mapping/approval, SQL/schema/migration, runtime configuration or DB changed. No Release build or Live Client test was performed. Lobby Navigation remains incomplete; structural inventory remains **3/6** and Rank 1 remains open.
+
+
+## 2026-12-17 — PE section-mapping correction and LobbyEvent action-path re-audit
+
+This section supersedes earlier VA attribution in this report wherever a raw file offset was treated directly as an image VA. The R188607 PE `.rdata` section has VirtualAddress `0x1C66000` and PointerToRawData `0x1C65400`; for bytes in this section, the runtime VA is `ImageBase + VirtualAddress + (file_offset - PointerToRawData)`. The difference is `0xC00`. Recomputed addresses below were checked against the executable's section headers and disassembly.
+
+### Correct LobbyEvent control construction
+
+The four relevant strings are at these actual runtime VAs:
+
+- Raw file offset `0x1ED5E60` → VA `0x141ED6A60`: `gui\\lobby\\event.png`
+- Raw file offset `0x1ED5E78` → VA `0x141ED6A78`: `EventMainImg`
+- Raw file offset `0x1ED5E88` → VA `0x141ED6A88`: `LobbyEvent`
+- Raw file offset `0x1ED5E98` → VA `0x141ED6A98`: `EventTextImg`
+
+The actual constructor/helper is `0x1410761F0..0x141076455`. It references the above strings, creates the `gui\\lobby\\event.png` control, and resolves/registers the named image children. The `CTRLobbyUI` virtual method `0x14123C0A0..0x14123E3C4` calls this helper during Lobby UI setup. A second callsite exists at `0x1410A2B26`.
+
+Important correction: the previously cited function `0x141069550..0x141069B84` is not the LobbyEvent constructor. Its referenced resource is the unrelated `gui2\\SnowQueen\\Park\\SnowQueen_Join.gui` path. Withdraw that function as LobbyEvent evidence.
+
+### CTRLobbyUI command handling and the legacy Popup_ route
+
+RTTI and constructor evidence identify the parent class as `CTRLobbyUI`. Its embedded member at offset `+0x2CA8` is a `CLobbyEventPopupDlg` command-target object. The popup class has a command handler at `0x14122EEF0..0x14122F1FE`; inspected branches handle popup-internal controls such as `GoParkBtn_` and close behavior. This proves the popup class is present in the Lobby UI object, but does not by itself prove that the LobbyEvent control opens it.
+
+The `CTRLobbyUI` command handler `0x141242760..0x1412440AA` contains two distinct routes:
+
+- `EventChannelBtn` is a separate named control handled at approximately `0x141242F3C`. This branch runs channel/UI-state helpers and resets event-page state. It is not the `LobbyEvent` control, and the inspected branch does not directly call the `CTREventChannelRenewalUI` constructor/factory.
+- A generic command prefix `Popup_` is handled at approximately `0x141243251`. The prefix string is at VA `0x141CFC6C4`. The handler strips the six-character prefix and passes the suffix to `0x141246A20`.
+
+`0x141246A20..0x141246C24` accepts the suffix `PierootPartyBtn` (string at VA `0x141EFA8F8`) and loads `script\\jsonEventPageInfo.txt` (string at VA `0x141ED5578`). The corresponding research-repository resource contains a GUI path `gui2\\PierootParty\\Lobby\\PierootParty_Lobby.gui`. This is evidence of a legacy, data-driven Lobby event-page route, not evidence that it opens EventChannelRenewal.
+
+The likely command form for that data entry is `Popup_PierootPartyBtn`; however, the actual binding from the `LobbyEvent` control to this command is not yet proven. The `gui\\lobby\\lobby.gui` resource/action binding is not present in the R188607 research-repository tree, and the executable's `LobbyEvent` identifier is only directly referenced by its control construction/update path. Do not claim the missing click edge from this evidence alone.
+
+### Corrected CTREventChannelRenewalUI identity and resource evidence
+
+The actual RTTI TypeDescriptor string `.?AVCTREventChannelRenewalUI@@` is at raw file offset `0x2927940`, mapping to VA `0x142928530`. Its primary vtable address point is `0x141CE36A0`. The class has a real constructor at `0x1401F2550..0x1401F278E` and destructor at `0x1401F2790..0x1401F28BA`.
+
+The resource path `script/EventChannelRenewal/Main/EventChannelRenewalUI.data` is at raw file offset `0x1CE34D8`, mapping to VA `0x141CE40D8`. It is referenced by code in `0x1401F28E0`, `0x1401F5FF0`, and `0x1401FAB60`; these are genuine resource-path references and must not be dismissed as unrelated pointer/vtable data.
+
+The string `CTREventChannelRenewalUI::community_onRecvJoinMe` is at raw file offset `0x1CE3398`, mapping to VA `0x141CE3F98`. Its use in `0x1401F4AD0` is method/callback diagnostic evidence, not proof of the class-registration mechanism.
+
+The constructor is called from factory/state paths at `0x141608610`, `0x14164CF00`, and `0x141652840`. These prove that the Client can instantiate this UI class through those paths, but no inspected call chain yet connects the `LobbyEvent` control or the `Popup_` route to those factories.
+
+Withdraw the earlier attribution of class ID `0xE1` to `CTREventChannelRenewalUI`. The previous attribution relied on mis-mapped string VAs; the cited registration routine does not establish that this UI class is registered under `0xE1`. Treat that ID association as unverified until independently traced.
+
+### Current conclusion and remaining evidence
+
+- LobbyEvent control construction in `CTRLobbyUI` is confirmed.
+- `CTRLobbyUI` has a separate `EventChannelBtn` route and a generic `Popup_` route that loads legacy event-page JSON.
+- A `CLobbyEventPopupDlg` member exists in `CTRLobbyUI`, but the exact activation edge from `LobbyEvent` to that popup is not yet proven.
+- `CTREventChannelRenewalUI` exists, loads its own resource, and is instantiated by separate factory/state paths; no proven edge from `LobbyEvent` to that class has been found.
+- The decisive missing artifact is the R188607 `gui\\lobby\\lobby.gui` file or the extracted GUI resource bundle containing its control/action bindings. The current research repository does not contain that generic Lobby GUI resource.
+- No production C# handler, opcode mapping, SQL/schema, migration, or database was changed. No Release build, runtime test, or live Client test is claimed.
