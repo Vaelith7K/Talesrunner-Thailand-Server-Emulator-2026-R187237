@@ -30,12 +30,12 @@ let out = [
   '  public sealed class Entry { public readonly string Name; public readonly ushort RawWire; public readonly ushort Logical; public readonly bool Identity; public Entry(string n,ushort r,ushort l){Name=n;RawWire=r;Logical=l;Identity=r==l;} }',
   '  public static readonly IReadOnlyList<Entry> All = new List<Entry>',
   '  {',
-].join('\\n') + '\\n';
-for (const e of entries) out += '   new Entry("'+e.name+'", '+e.raw+', '+e.logical+'),\\n';
-out += '  }.AsReadOnly();\\n';
-out += '  // Evidence-backed Farm Craft alias; logical 2166 maps to native R188607 wire 2158.\\n';
-out += '  public static readonly IReadOnlyList<KeyValuePair<ushort,ushort>> ApprovedRxEntries = '+rxInit+';\\n';
-out += '  public static readonly IReadOnlyList<KeyValuePair<ushort,ushort>> ApprovedTxEntries = '+txInit+';\\n';
-out += ' }\\n}\\n';
+].join('\n') + '\n';
+for (const e of entries) out += '   new Entry("'+e.name+'", '+e.raw+', '+e.logical+'),\n';
+out += '  }.AsReadOnly();\n';
+out += '  // Evidence-backed Farm Craft alias; logical 2166 maps to native R188607 wire 2158.\n';
+out += '  public static readonly IReadOnlyList<KeyValuePair<ushort,ushort>> ApprovedRxEntries = '+rxInit+';\n';
+out += '  public static readonly IReadOnlyList<KeyValuePair<ushort,ushort>> ApprovedTxEntries = '+txInit+';\n';
+out += ' }\n}\n';
 fs.writeFileSync(path.join(root,'AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs'),out,'utf8');
 console.log('R188607 Agent entries',entries.length,'reshuffled',entries.filter(x=>x.raw!==x.logical).length,'reviewed aliases',approved.length);
