@@ -291,3 +291,29 @@ The earlier sections titled **“Required architecture correction,” “Remaini
 ### Historical note
 
 The earlier ListenerId/multi-listener recommendations remain in this document solely as an audit trail of the superseded analysis. They are not requirements, blockers, or approved implementation tasks. No additional ports, listeners, ListenerId protocol fields, or LoadBalance profile routing should be introduced for the current target.
+
+
+## Startup profile snapshot implementation — 2026-12-17
+
+### Source change
+- `AgentServer/AgentServer/AgentServer.cs`: the listener now creates one immutable `ProtocolProfile` from the selected startup profile and the RX/TX/broad-mapping settings before sending `Tcp.Bind`. The same `ProtocolProfile` object is passed to every accepted `ClientConnection` child.
+- `AgentServer/AgentServer.Network.Connection/ClientConnection.cs`: added a constructor accepting the immutable `ProtocolProfile` object, rejects null, and stores that exact object. The existing two-argument and string-profile constructors remain as compatibility entry points and create their own snapshots for any non-listener callers.
+- This removes per-connection rereads of mutable global RX/TX/broad-mapping configuration on the normal Agent listener path. The selected profile and mapping gates are now frozen for the lifetime of that listener/runtime.
+
+### Startup ordering confirmed
+- `Form1.BeginBoot()` calls `Boot()` and returns on failure before creating the ActorSystem and client listener.
+- `Boot()` reads `settings.ini`, validates `ClientProfileId` against the supported R187237/R188607 IDs, and reads the RX/TX/broad-mapping gates.
+- `Form1` creates one `AgentServer` actor on `Conf.AgentPort`; no second profile listener is created. `AgentPort2` is read from settings but is not used to start another profile listener in this startup path.
+- The listener constructor independently validates the selected profile through `ProtocolProfile.Create` before binding.
+
+### Regression assertion
+- Updated `tools/tests/room_profile_session_context_acceptance.js` to assert that the listener creates one profile snapshot before binding, passes that exact object to every accepted child, and that ClientConnection stores it rather than rebuilding it from global config.
+- Re-fetched all three changed files from the branch after commit. Equivalent in-memory source assertions passed **6/6**.
+
+### Verification boundary
+- Commits: `73aa5a82d44d56e36e23798771242d6cc385676d` (listener snapshot), `3f60f5987e2f56faf35613886d8535b3b3fc92ee` (connection accepts shared snapshot), `6b9b35cf05687ef9e92c59185044ed01c0d5ee59` (acceptance assertion).
+- GitHub fetch confirmed the committed source and test changes. The committed Node acceptance script was **not executed** in this environment; only equivalent in-memory source assertions were evaluated. No C# build, CI run or live-client test is claimed.
+
+### Next
+- Continue the bounded audit for profile-dependent handler/serializer fallbacks and any packet-path reads of global `Conf.ClientProfileId`.
+- Then resume Foundation work at Lobby Core + Lobby Event; do not expand into multi-listener routing.
