@@ -398,3 +398,37 @@ The eight unmatched legacy enum members were checked against the R188607 opcode 
 This classification supersedes earlier notes that treated all eight entries as generic legacy values or suggested preserving unmapped TX packets. The fail-closed TX change remains correct: the active RandomGameOver notify currently has no proven R188607 wire mapping and is dropped rather than leaking legacy opcode 1297. The Farm Craft and Tower Event entries are not candidates for this Room-inner translator because their observed serializers use the outer opcode writer.
 
 Scope limitation: this was a targeted classification of the eight unmatched symbols and their directly related handlers/serializers, not yet a complete repository-wide enumeration of every `WriteRoomOpcode` call site. Continue the serializer scan before declaring the Room TX audit complete. No opcode mappings were added in this pass.
+
+
+### Correction — aliased Room logical opcode 1297 (2026-12-18)
+
+A deeper serializer audit found a semantic collision missed by the prior unmatched-symbol classification. `RoomOpcodes.cs` contains two distinct enum symbols with the same numeric value:
+
+- `eRoom_SURVIVAL_RANDOM_GAMEOVER_CHECK_POINT_ACK = 1297`
+- `eRoom_SURVIVAL_RANDOM_GAMEOVER_NOTIFY = 1297`
+
+The generated profile TX dictionaries are keyed by the numeric legacy opcode. Both profiles already have a mapping for logical 1297, but that mapping is specifically the checkpoint ACK:
+
+- R187237: logical 1297 -> wire 1494
+- R188607: logical 1297 -> wire 988
+
+Therefore the earlier note that the Notify packet would be dropped by the unmapped-TX path was incorrect. Before this correction, `RandomGameOver_Die2` could be silently serialized as the Checkpoint ACK wire opcode. This is a semantic packet corruption, not a missing numeric mapping.
+
+#### Implemented correction
+- `NetPacket` now carries an optional semantic `RoomOpcodeSymbol` alongside the logical ushort, and exposes a symbol-aware `WriteRoomOpcode(ushort, string)` overload.
+- `RandomGameOver` explicitly labels its packet as `eRoom_SURVIVAL_RANDOM_GAMEOVER_CHECK_POINT_ACK`.
+- `RandomGameOver_Die2` explicitly labels its packet as `eRoom_SURVIVAL_RANDOM_GAMEOVER_NOTIFY`.
+- `Account.TranslateRoomInnerTx` now rejects logical opcode 1297 unless the semantic symbol is exactly the checkpoint ACK. The Notify packet is dropped because no matching profile wire symbol has been proven. Raw byte-array sends carrying 1297 are also dropped because they have no semantic identity.
+- Existing numeric mapping remains unchanged for the proven checkpoint ACK. No guessed wire mapping was added for Notify.
+- The static acceptance script now asserts symbol metadata propagation, explicit serializer identities, and fail-closed behavior for Notify/unlabelled raw bytes.
+
+#### Broader serializer scan
+- Enumerated all 234 C# files under `RoomServer/RoomServer.Packet.Send`; direct `WriteRoomOpcode` call sites were inspected across the set.
+- Inspected the RoomServer packet handler, internal RoomServer packet and Account/NormalRoom source paths; no additional `WriteRoomOpcode` call sites were found outside the serializer directory.
+- The enum has 268 entries and exactly one duplicated numeric value: 1297. This establishes the known numeric alias set in the current `RoomOpcodes.cs`.
+- Dynamic `GameRoom_RoomOptionAck` continues to receive a logical opcode from its caller; its normal title/password/item/step-on ACK values are distinct. Any future caller passing an aliased logical value must supply semantic identity through the new overload.
+
+#### Verification boundary
+- GitHub source re-fetch confirms the changed NetPacket metadata, Account guard, both explicit serializer labels, and acceptance assertions.
+- Static source assertions were inspected only; the Node acceptance script was not executed. No C# build, CI, or live-client test is claimed.
+- Remaining unknown: the correct R188607 wire opcode for Random Game Over Notify. Resolve only from a client opcode table entry or packet capture proving the same semantic event; do not alias to Checkpoint ACK.
