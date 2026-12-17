@@ -254,3 +254,40 @@ No listener fan-out or LoadBalance message schema was changed in this audit. Cha
 ### Verification boundary
 
 This entry records source inspection from the named branch and blob revisions above. No C# build, acceptance-script execution, CI run or live mixed-profile test was performed in this pass.
+
+
+## Superseding architecture decision — single-profile runtime (2026-12-17)
+
+The earlier sections titled **“Required architecture correction,” “Remaining hard blockers before a second listener,”** and **“Architecture decision required before implementation”** describe a multi-profile / multi-listener target. Those recommendations are **superseded and must not be implemented**. They were based on an incorrect interpretation of the deployment requirement.
+
+### Correct target
+
+- One running AgentServer runtime selects exactly one Client Profile at startup (for example, R188607).
+- That runtime starts its existing single client-facing listener on the configured Agent port. Do not create one listener or port per profile; do not enable AgentPort2 for profile routing.
+- All client connections accepted by that runtime inherit the same selected, immutable profile snapshot.
+- To run another client version, start a separate server deployment/runtime with that version selected in its startup configuration. Simultaneous mixed-profile admission inside one runtime is out of scope unless the user explicitly changes this requirement.
+- Keep RX/TX mappings, profile-specific dispatch, parsers, ACK construction/serialization, validation and protocol-dependent session interpretation isolated behind the selected profile. Never fall through to another profile's handler as a compatibility fallback.
+- Shared process-wide Account registries, ServerActor/LBServerActor references, global online counts and broadcast paths are acceptable within this single-profile runtime when their semantics are otherwise correct. They do not need ListenerId partitioning merely to support multiple client versions across separate deployments.
+- Existing LoadBalance broadcasts to registered Agent actors are cluster-wide Agent operations, not profile-selection or per-profile listener routing. Preserve their current semantics unless a separately demonstrated cluster correctness defect requires a change.
+- Session collision protection and safe account lifecycle handling remain valid correctness concerns, but they do not justify adding ListenerId, composite profile/session routing, or multiple listeners. Keep the existing wire/session contract unless evidence demonstrates a real defect.
+
+### Source evidence rechecked
+
+- `AgentServer/AgentServer/AgentServer.cs` has an explicit-profile constructor. It validates the requested profile before binding and passes the same `_profileId` to every accepted child `ClientConnection`.
+- `AgentServer/AgentServer/Form1.cs` is the startup owner and creates the one client listener; the runtime is not required to start a listener per profile.
+- `AgentServer/AgentServer.Structuring.Opcode/ProtocolProfile.cs` documents Strategy A as one client version per server instance and an immutable connection snapshot. This matches the corrected deployment model.
+- `AgentServer/AgentServer/Conf.cs` stores one `ClientProfileId` for the runtime. Profile selection belongs at startup, not per incoming connection.
+- `LoadBalanceServer/LoadBalanceServer/AgentServer.cs` broadcasts account-check and other cluster messages across registered Agent actors and aggregates online counts. This is existing Agent-cluster behavior, not evidence that one Agent runtime needs multiple profile listeners.
+- `AgentServer/AgentServer.Function/Session.cs` uses a synchronized shared Random instance. This reduces repeated time-seeded sequences but does not mathematically guarantee uniqueness; retain the fail-closed `CurrentAccounts.TryAdd` guard and assess session generation on its own merits.
+
+### Work-plan correction
+
+1. Remove ListenerId, listener-group, per-profile port, multi-listener fan-out and multi-profile-in-one-runtime routing from the implementation backlog.
+2. Audit and enforce startup profile selection: validate the configured ID once before listener startup; reject unknown/empty IDs; ensure every child connection receives that exact profile snapshot.
+3. Trace the active RX/TX and dispatch/serializer paths to verify strict isolation for the selected profile, with no cross-profile fallback or packet-path reread of mutable global profile configuration.
+4. Keep shared runtime registries and global Agent/LBS actors as they are unless a concrete lifecycle or correctness bug is independently demonstrated.
+5. Return to the agreed Foundation priority after this bounded profile-boundary check: Lobby Core + Lobby Event first, then the remaining account, inventory, economy and event foundations.
+
+### Historical note
+
+The earlier ListenerId/multi-listener recommendations remain in this document solely as an audit trail of the superseded analysis. They are not requirements, blockers, or approved implementation tasks. No additional ports, listeners, ListenerId protocol fields, or LoadBalance profile routing should be introduced for the current target.
