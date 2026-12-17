@@ -181,3 +181,29 @@ The source temporary passed to the manager helper at 0x14104BC30 is based at [rs
 
 - Input-column semantic labels, indices 0–2 roles, the shared string-comparison constant's meaning, and the full downstream consumers remain unresolved.
 - No server-side packet mapping, handler, database schema/procedure, reward persistence, or end-to-end mission behavior is proven by this Client loader trace.
+## 9. Fifth-pass: Essen mission records are consumed by runtime condition evaluation
+
+### 9.1 Mission-condition lookup (`0x141048510`)
+
+- This helper receives the Emblem manager pointer and a DWORD key. It searches the manager's `+0xE0` ordered tree using that key and, when found, copies the vector stored at the tree payload (`node +0x28`) into a temporary DWORD list.
+- It iterates the resulting DWORD identifiers and queries the manager's `+0xD0` ordered tree through helper `0x1410477D0`. For a returned payload, it tests the DWORD at payload `+0x08` against value 1.
+- For the matching branch, it obtains another global manager through `0x141722140`, searches its `+0x20` tree using the payload's first DWORD, and checks the resulting node's DWORD at `+0x30` against value 2. The helper combines these lookups into a Boolean return.
+- The data flow proves that the Essen `+0xE0` records are not passive configuration: their associated identifier vectors are consumed by a runtime condition-check path. The business meaning of the identifiers and status values (1 and 2) is not yet proven; do not label them as specific item/reward/status types.
+
+### 9.2 Mission processing caller (`0x141055410`)
+
+- Function `0x141055410` traverses a collection of mission-like records and uses a loop counter bounded by `0x0B` (11 iterations).
+- For a record whose byte at `+0x50` is clear, it passes the DWORD at record `+0x28` as the key to `0x141048510`.
+- When the condition helper returns true, the caller invokes `0x1410519B0` with the current record context and associated parameters. When false, it follows a separate call path with a value sourced from record `+0x6C`.
+- This establishes a concrete consumer chain: Essen mission record key/identifier vector -> runtime condition evaluation -> mission processing/update routine. The exact side effects inside `0x1410519B0` are still being traced; this is not yet proof of server persistence or reward grant.
+
+### 9.3 Emblem challenge dialog lookup (`0x14104C3F0`)
+
+- The routine contains the exact diagnostic string `CTREmblemMissionChallenge::showDialog No Info EmblemMissionNum=[%d]` at the missing-information path (`0x14104CD03..0x14104CD0C`).
+- It reads the mission number from the dialog/object field `[this+0x7C]`, uses it in a keyed-tree lookup, and branches through helper checks before constructing the dialog content. If the required information path fails, it emits the diagnostic with that mission number.
+- This ties the Client's challenge-dialog path to a mission-number keyed lookup, but does not yet identify the server request/ACK that supplies the user-specific challenge state.
+
+### 9.4 Evidence boundary
+
+- We now have a loader-to-consumer connection for Essen mission records and a separate challenge-dialog lookup keyed by mission number.
+- Still unresolved: exact semantic labels for all Essen columns, full side effects of `0x1410519B0`, user-specific mission progress acquisition, packet dispatch/serialization, server handlers, DB persistence, and reward grant semantics.
