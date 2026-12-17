@@ -3293,3 +3293,12 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - The LobbyEvent control and EventChannelRenewal class/resource paths are independently proven, but the click/command binding connecting them remains missing. Do not mark Lobby Navigation complete; structure remains 3/6 and Rank 1 remains open.
 - Static binary analysis only; no production source, opcode mapping, SQL/schema, config or DB changed. No Release build or Live Client test.
 - Audit update commit: `1d9ec535bd6ae09fd42c136e9cc59067a94721d8`.
+
+
+## 2026-12-17 — EventChannelRenewal active manifest / Auction menu boundary
+
+- Inspected the extracted R188607 resource manifests: EventChannelData selects channel entry 3 (2023_DimensionTryOut) and declares `StartEventChannel=false`; Main UI and Lobby manifests also select entry 3.
+- The selected EventChannelCategory set 3 contains Lobby, Daily Mission, Season Pass, and Collection entries only; it has no Auction category entry.
+- Auction resource manifests exist separately, but `eventchannelauction.data` and `eventchannelauctionresult.data` select presentation config 2 pointing to 2025 Atelier GUI assets. This does not establish that Auction is reachable through the currently selected LobbyEvent/EventChannel category path.
+- Treat the false start flag's precise behavior and the channel/Auction config mismatch as unresolved until actual executable callsites/runtime state are traced. Do not patch either config or infer a navigation path.
+- This is static resource-manifest inspection only. No production source, opcode mapping, SQL/schema, runtime config, or DB changed; no Release build or Live Client test. Lobby Navigation remains incomplete, structure remains 3/6, Rank 2 not started.
