@@ -2149,3 +2149,18 @@ A further trace links the named `EventChannelBtn` control to the Lobby object an
 **Conclusion boundary:** the SubLobbyFrame/EventChannelBtn resource control and its Lobby command branch are now linked. The branch's downstream helper is a themed Lobby-background dispatcher; this closes the earlier uncertainty about whether that helper itself opens EventChannelRenewal. It does not establish the separate `LobbyEvent` action binding or a working manual EventChannel entry. The extracted `gui\\lobby\\lobby.gui` action-binding data or a live Client callback trace is still needed.
 
 No production code, opcode mapping, SQL/schema/migration, configuration, or database changed. No Release build, runtime test, or Live Client test is claimed. Rank 1 remains open; structural inventory remains 3/6.
+
+
+### 2026-12-17 — CTRLobbyUI generic `LobbyBtn` command reaches EventChannel open callback
+
+A deeper trace of the fallback command dispatcher found a concrete code-level route into EventChannelRenewal, separate from the explicit `EventChannelBtn` command branch:
+
+- The `CTRLobbyUI` command handler `0x141242760..0x1412440AA` falls through to helper `0x1410269C0` at callsite `0x141243B62`, passing the current Lobby UI object (`r14`) and the command-name pair.
+- Helper `0x1410269C0` has an exact 8-character command comparison against `LobbyBtn` (string VA `0x141EC8538`). If the current UI object's DWORD at offset `+0xD4` equals `1` (and the earlier guard conditions pass), it invokes the object's virtual slot at vtable offset `+0x408`.
+- The verified `CTRLobbyUI` primary vtable at VA `0x141EFB498` has `0x14102B520` at that slot (index 129). This is the manual EventChannel callback already disassembled: it sets EventChannel manager byte `+0x38=1` and tail-calls `CTRNetPlayManager::openEventChannel` at `0x14164CF00`.
+- Therefore the executable has a concrete conditional route: `CTRLobbyUI` command `LobbyBtn` -> generic command helper -> CTRLobbyUI virtual slot 129 -> manual EventChannelRenewal open. The route is conditional on the UI object's `+0xD4 == 1` state and the helper's preceding checks.
+- The same helper separately recognizes `RenewalChannelBtn` (18-character command) and constructs a `yesno.gui` confirmation path; do not conflate that route with `LobbyBtn` or assume its confirmation callback is the same EventChannel callback.
+
+**Critical boundary:** this proves a code-level command-to-callback route for the literal command `LobbyBtn`; it does not prove which Lobby GUI control emits that command. In particular, it does not yet prove `LobbyEvent` -> `LobbyBtn`, and `LobbyBtn` is distinct from both `LobbyEvent` and `SubLobbyFrame/EventChannelBtn`. A recursive tree check of the R188607 research repository (5,557 paths) found no root `gui/lobby/lobby.gui`; code searches also found no extracted binding resource containing `LobbyBtn` or `RenewalChannelBtn`. The generic Lobby GUI action-binding content or live Client command trace is still required to identify the originating control.
+
+No production code, opcode mapping, SQL/schema/migration, configuration, or database changed. No Release build, runtime test, or Live Client test is claimed. Rank 1 remains open; structural inventory remains 3/6.
