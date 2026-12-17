@@ -32,6 +32,9 @@ namespace AgentServer.Holders
 
 		public static HashSet<int> QuestEventInfo = new HashSet<int>();
 
+		/// <summary>Active lobby quest event types (1-3); type 4 is the client enum sentinel.</summary>
+		public static List<int> LobbyQuestEventTypes = new List<int>();
+
 		public static DateTime EndReloadTime = DateTime.Now;
 
 		private static IActorRef MissionActor;
@@ -89,6 +92,7 @@ namespace AgentServer.Holders
 				Mission_LoadToDayMissionInfo();
 				Mission_LoadQuestMissionInfo();
 				Mission_LoadQuestEventInfo();
+				Mission_LoadLobbyQuestEventTypes();
 				Log.Information("Load MissionDataInfo Done!");
 			}
 			catch (Exception ex)
@@ -620,6 +624,37 @@ namespace AgentServer.Holders
 			catch (Exception ex)
 			{
 				Log.Error("Mission_LoadQuestEventInfo Error:{0}", ex.Message);
+			}
+		}
+
+		private static void Mission_LoadLobbyQuestEventTypes()
+		{
+			LobbyQuestEventTypes.Clear();
+			try
+			{
+				using (MySqlConnection mySqlConnection = new MySqlConnection(Conf.Connstr))
+				{
+					mySqlConnection.Open();
+					using MySqlCommand mySqlCommand = new MySqlCommand(
+						"SELECT fdQuestType FROM essenlobbyquesttypeinfo " +
+						"WHERE fdActive=1 AND NOW() BETWEEN fdStartTime AND fdEndTime " +
+						"AND fdQuestType>=1 AND fdQuestType<4 ORDER BY fdQuestType",
+						mySqlConnection);
+					using MySqlDataReader reader = mySqlCommand.ExecuteReader();
+					while (reader.Read())
+					{
+						int type = Convert.ToInt32(reader["fdQuestType"]);
+						if (!LobbyQuestEventTypes.Contains(type))
+						{
+							LobbyQuestEventTypes.Add(type);
+						}
+					}
+				}
+				Log.Information("Load LobbyQuestEventTypes Done count={0}", LobbyQuestEventTypes.Count);
+			}
+			catch (Exception ex)
+			{
+				Log.Error("Mission_LoadLobbyQuestEventTypes Error:{0}", ex.Message);
 			}
 		}
 	}
