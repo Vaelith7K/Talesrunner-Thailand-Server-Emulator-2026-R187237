@@ -523,3 +523,15 @@ All **234** C# files under `RoomServer/RoomServer.Packet.Send` were scanned for 
 - All four dynamic `GameRoom_RoomOptionAck` call sites were checked. They explicitly pass the logical Room symbol for title, password, item mode, and stepping mode ACKs, so dynamic construction does not bypass Profile-aware TX translation.
 
 No new mapping change was justified by this inventory. The seven unmatched Room enum members remain fail-closed pending evidence; the duplicate 1297 Notify remains intentionally dropped. Verification is source/static inspection only; no Node acceptance run, C# build, CI, or live-client validation is claimed.
+
+
+## Room dispatch versus Profile RX mapping audit — 2026-12-18
+
+Compared all **118** `case RoomOpcodes.*` labels in `RoomServer/RoomServer/AgentServer.cs` with the R187237 and R188607 Room RX translators:
+
+- **112** cases are mapped in both Room Profiles.
+- The remaining **six** are not missing Room mappings. Five legacy Tower Event aliases share their numeric values with outer AgentServer request symbols: `eRoom_EnterEvent=2104`, `eRoom_GetBox=2106`, `eRoom_GetBox2=2108`, `eRoom_GiveUP=2109`, and `eRoom_UserGetItemInfo=2111`. The sixth, `eRoom_RX_1824=2213`, aliases outer `eServer_SUBJECTKING_QUESTION_REQ`.
+- `ClientConnection` has dedicated outer dispatch cases for all six requests. The outer Profile RX tables translate R188607 native opcodes to these shared outer logical IDs; R187237 retains identity values. The old RoomServer switch labels are therefore duplicate legacy aliases and cannot be reached through the current fail-closed Room RX translation.
+- These six symbols must remain excluded from Room translators. Adding them would incorrectly conflate outer packets with packed Room-inner packets or create duplicate dispatch paths.
+
+All 118 dispatch labels are now classified: 112 true Room-inner cases and six outer-protocol aliases. Source inspection only; no Node acceptance execution, C# build, CI, or live-client validation is claimed.
