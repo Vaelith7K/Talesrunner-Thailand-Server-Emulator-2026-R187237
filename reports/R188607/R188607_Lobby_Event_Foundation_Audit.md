@@ -2054,3 +2054,15 @@ A further disassembly pass resolved the date-token format and the clock abstract
 - The constructor 0x1410761F0 calls this helper and only calls its subsequent visual-update routines 0x141076510 and 0x141076560 when the returned Boolean is true. This establishes that the period gate controls whether those follow-up visual updates execute. It still does not prove the actual rendered visibility state or the LobbyEvent click/action binding.
 
 **Evidence boundary:** the compiled gate and date-token format are now established, but the current live clock branch, timezone interpretation, actual UI visibility, and click binding remain unverified. No code or configuration should be changed on this basis.
+
+
+### 2026-12-17 — Generic Lobby GUI resource-path load confirmed in executable
+
+A direct byte-string scan of the uploaded R188607 executable found the exact ASCII path gui\\lobby\\lobby.gui at raw offset 0x1EF9618, mapped using the verified PE section delta to VA 0x141EFA218. Disassembly xref search found a code reference at 0x14123C4B3 inside the Lobby UI setup routine:
+
+- The routine copies the path into a local string object and calls 0x1413E1CA0 at 0x14123C4F0, passing the Lobby-owned context and an output slot.
+- The returned object is stored at [rsi+0xF90], establishing that the Lobby setup path actually requests/loads the generic gui\\lobby\\lobby.gui resource. This is stronger than merely finding an unreferenced path literal.
+- The same Lobby UI class setup sequence separately calls the LobbyEvent control constructor at 0x14123D5B3 (and another callsite exists at 0x1410A2B26). This places generic Lobby GUI resource loading and LobbyEvent control construction within the same Lobby UI initialization flow.
+- The executable contains the path string and its load call, but not the GUI resource's serialized action-binding contents as a standalone embedded file. The research repository also still lacks the extracted gui\\lobby\\lobby.gui file. Therefore this closes the question of whether the executable references/loads the generic Lobby GUI resource, but it does not reveal which action is bound to LobbyEvent.
+
+**Correction to evidence wording:** the generic Lobby GUI path is present in the executable as a referenced resource path. The missing artifact is the extracted resource content/action-binding data, not the path reference itself. Continue to avoid asserting LobbyEvent -> Popup_PierootPartyBtn, CLobbyEventPopupDlg, or CTREventChannelRenewalUI until that binding is read or runtime-dispatched.
