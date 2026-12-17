@@ -138,3 +138,46 @@ Loader `0x141045E60` calculates token count from 24-byte descriptors and accepts
 
 - Loader structure now establishes exact row widths (20 / at-least-5 / 7), partial conversion crosswalks, record storage, and two distinct duplicate-key policies.
 - It still does not establish the server packet handler, opcode values, database procedures/schema, reward persistence, or complete mission state machine. Static Client loader evidence is not a substitute for server-side protocol/persistence proof.
+## 8. Fourth-pass: EmblemInfo complete stored-column crosswalk and duplicate policy
+
+### 8.1 Stored column-to-record crosswalk
+
+The source temporary passed to the manager helper at 0x14104BC30 is based at [rsp+0xC0]. The record copy routine 0x1410453C0 reads that same source layout. Comparing the indexed extraction sites against the copy offsets establishes the following stored-column crosswalk:
+
+| Input token index | Source temporary | Destination record offset | Stored representation |
+|---:|---:|---:|---|
+| 3 | [rsp+0xC0] | +0x00 | DWORD; also the manager tree key |
+| 4 | [rsp+0xC8] | +0x08 | string-like object |
+| 5 | [rsp+0xE8] | +0x28 | BYTE; derived from a string comparison path |
+| 6 | [rsp+0x10C] | +0x4C | WORD |
+| 7 | [rsp+0xEC] | +0x2C | DWORD |
+| 8 | [rsp+0xF4] | +0x34 | DWORD |
+| 9 | [rsp+0xF0] | +0x30 | DWORD |
+| 10 | [rsp+0xF8] | +0x38 | BYTE; derived from a string comparison path |
+| 11 | [rsp+0xFC] | +0x3C | DWORD |
+| 12 | [rsp+0x100] | +0x40 | DWORD |
+| 13 | [rsp+0x104] | +0x44 | DWORD |
+| 14 | [rsp+0x108] | +0x48 | DWORD |
+| 15 | [rsp+0x110] | +0x50 | string-like object |
+| 16 | [rsp+0x130] | +0x70 | string-like object |
+| 17 | [rsp+0x10E] | +0x4E | BYTE |
+| 18 | [rsp+0x150] | +0x90 | DWORD, with an additional conditional normalization before copy |
+| 19 | [rsp+0x154] | +0x94 | DWORD |
+
+- Input token indices 0–2 are not copied into the 0x98-byte record by 0x1410453C0 and are not part of the indexed stored-field crosswalk established here. Their role remains open.
+- For index 5 and index 10, the loader compares the token text against a shared constant via the indirect string-compare slot at 0x141C67570 and stores the Boolean result in the corresponding BYTE field. The constant's semantic meaning is not assigned here.
+- Index 17 is converted through a one-byte temporary and copied to record +0x4E. Index 18 is converted to DWORD, then normalized to value 2 when the record's +0x00 key is <= 0x174; otherwise its converted value is retained.
+- This is a structural field crosswalk, not a semantic naming of the columns. No labels such as emblem type, category, rarity, or reward are inferred.
+
+### 8.2 EmblemInfo tree key and duplicate policy
+
+- The manager helper 0x14104BC30 receives the manager tree and the source record. It searches using the DWORD at source +0x00 (token index 3).
+- On an equal key, the helper returns the existing tree node and marks the result as an existing entry; it does not allocate another node.
+- The caller at 0x141045181..0x1410451A8 unconditionally takes the returned node pointer, adds +0x28, and calls 0x1410453C0 to copy the newly parsed record. Therefore a duplicate EmblemInfo key updates/overwrites the existing node payload: **last parsed row wins** for the indexed record.
+- For a new key, the helper allocates a 0xC0-byte tree node, stores the key at node +0x20, and reserves the record payload beginning at +0x28. The copy routine writes a record of at least 0x98 bytes into that payload.
+- This differs from EssenEmblemMissionInfo duplicate handling (duplicate mission rows are rejected) and PositionInfo tree behavior (equal key reuses the existing tree node without overwriting its tree payload).
+
+### 8.3 Remaining boundaries
+
+- Input-column semantic labels, indices 0–2 roles, the shared string-comparison constant's meaning, and the full downstream consumers remain unresolved.
+- No server-side packet mapping, handler, database schema/procedure, reward persistence, or end-to-end mission behavior is proven by this Client loader trace.
