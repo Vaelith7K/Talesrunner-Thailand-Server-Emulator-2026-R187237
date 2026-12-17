@@ -7,7 +7,9 @@ const byName=new Map();for(const line of lines.slice(1)){if(!line.trim())continu
 const en={};for(const m of fs.readFileSync(path.join(root,'RoomServer/RoomServer.Structuring.Opcode/RoomOpcodes.cs'),'utf8').matchAll(/^\s*([A-Za-z0-9_]+)\s*=\s*(\d+)\s*,?\s*$/gm))en[m[1]]=Number(m[2]);
 const entries=Object.entries(en).filter(([n])=>n.startsWith('eRoom_')&&byName.has(n)).map(([name,logical])=>({name,raw:byName.get(name),logical}));
 // Farm Craft is a shared server-protocol symbol carried inside the packed Room envelope.
-entries.push({name:'eServer_FARM_CRAFT_PROTOCOL',raw:2158,logical:2166});
+const farmCraftWire = byName.get('eServer_FARM_CRAFT_PROTOCOL');
+if (farmCraftWire !== 2158) throw new Error('Unexpected R188607 Farm Craft wire opcode: ' + farmCraftWire);
+entries.push({name:'eServer_FARM_CRAFT_PROTOCOL',raw:farmCraftWire,logical:2166});
 entries.sort((a,b)=>a.raw-b.raw);
 if(new Set(entries.map(x=>x.raw)).size!==entries.length||new Set(entries.map(x=>x.logical)).size!==entries.length)throw new Error('R188607 Room mapping collision');
 let out='// GENERATED from R188607 CSV.\nusing System.Collections.Generic;\nnamespace RoomServer.Structuring.Opcode\n{\n public static class R188607RoomOpcodeTranslator\n {\n  public const int MatchedEntryCount = '+entries.length+';\n  private static readonly Dictionary<ushort,ushort> WireToLegacy = new Dictionary<ushort,ushort> {\n';
