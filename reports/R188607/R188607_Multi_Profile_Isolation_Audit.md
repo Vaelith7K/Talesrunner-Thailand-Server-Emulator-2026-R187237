@@ -374,3 +374,10 @@ The earlier ListenerId/multi-listener recommendations remain in this document so
 - Gap found and closed: the Room parser previously accepted either supported Profile even if it differed from RoomServer's own startup `Conf.ClientProfileId`. The parser now rejects that mismatch before binding the session Profile, preserving the one-Profile-per-deployment rule and catching Agent/RoomServer configuration drift.
 - Static acceptance coverage now asserts the mismatch rejection. No Node execution, C# build, CI pass, or live-client test is claimed.
 - Compatibility note: the generated R187237 inner-opcode table documents seven legacy enum values with no exact CSV symbol; current TX behavior intentionally leaves such values unchanged. Review those individually before changing the fallback policy.
+
+
+### Fail-closed Room TX mapping (2026-12-17)
+- RX translation is already fail-closed. The audit found TX was asymmetric: when a logical opcode had no mapping for the session Profile, RoomServer logged a warning but returned the original logical packet, potentially leaking a legacy enum value to the client.
+- Changed the unmapped TX path to return null after logging. Both NetPacket sends marked as room-inner and raw byte-array room-inner sends pass through this method, so unsupported output is dropped before wrapping/forwarding.
+- Updated the R187237 translator header count to 8 unmapped enum members (267 enum symbols, 259 mapped symbols).
+- Static acceptance now checks that unmapped TX is dropped. Runtime/build validation remains outstanding.
