@@ -3746,3 +3746,21 @@ This pass re-fetched the relevant source files and updated the architecture docu
 1. Extract the R188607 raw-wire parser into a dedicated R188607 adapter, preserving its existing body-length checks, wire IDs, traces and withheld-search behavior. Keep proven guild rank retrieval in the shared `GuildMatchHandle` service layer.
 2. Add an acceptance assertion that the R187237 adapter has no R188607 parser implementation and that the dispatcher routes by the immutable connection Profile.
 3. Recheck all profile-specific dispatch/serializer paths, then resume Lobby Core + Lobby Event Foundation work.
+
+
+## GuildMatch R188607 parser isolation — 2026-12-17
+
+### Implemented
+- Moved the R188607 occupation-rank wire parser and its byte-reading/user-diagnostic helpers into `AgentServer/AgentServer.Packet/GuildMatchR188607Handle.cs`.
+- `GuildMatchR187237Handle.Handle_Protocol` delegates R188607 packets to the dedicated handler. If the R188607 parser does not recognize a packet, the adapter now logs and returns; it cannot fall through to the R187237 8-byte-header parser or legacy mode parser.
+- Shared rank retrieval/ACK business operations remain in `GuildMatchHandle.cs`; the extracted handler retains the existing 6-byte header validation, body lengths, rank range checks, wire IDs in trace metadata, and deliberate search-ACK withholding.
+- Added the new source file to the explicit legacy `AgentServer.csproj` Compile list. This is required because the project does not use SDK-style implicit source inclusion.
+- Updated the static acceptance script to assert the dedicated parser and the blocked cross-profile fallback.
+
+### Verification boundary
+- Commits: `5dbe1cb7d3245a3742e3dd5b95ccefe635326b9a` (new adapter), `53188f399fa10e226c51102d07c15e9504f4f0fc` (route parser), `0e08c42f6a8d540c5afeb08e28299e418c009c6d` (initial assertion), `8ef04d4896b241bb4668071f54c15fea69d4790e` (fail-closed profile dispatch), `2a29329ec8df0a11851c6f66bff21e2e6f09b208` (project compile inclusion), `32937218c2f3f73be7b56cac7fedd8e11b3a23b7` (fallback assertion).
+- GitHub source fetch confirms the R187237 file no longer contains the R188607 parser method, the new class exposes `TryHandle`, and the project explicitly compiles the new file.
+- The Node acceptance script, C# build, CI and live-client tests have **not** been run. Do not report runtime success until those checks are executed.
+
+### Next
+- Continue the bounded audit of other profile-dependent dispatch and ACK serializers, including global trace-path selection. Then resume Lobby Core + Lobby Event Foundation work; do not expand runtime topology or add per-profile listeners.
