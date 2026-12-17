@@ -423,6 +423,7 @@ check('E05 the shipped manifest is still 737 rows with 104 identity', () => {
 	const identity = pristine.split('\n').filter(l => /new Entry\("[^"]+", (\d+), \1\)/.test(l));
 	assert.strictEqual(rows.length, 737);
 	assert.strictEqual(identity.length, 104);
+	assert.ok(pristine.includes('new Entry("eServer_FARM_CRAFT_PROTOCOL", 2166, 2166)'), 'R187237 Farm Craft identity row is present');
 });
 
 fs.rmSync(tmp, { recursive: true, force: true });
