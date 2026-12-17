@@ -32,6 +32,9 @@ const account = read('RoomServer/RoomServer.Structuring/Account.cs');
 const parser = read('RoomServer/RoomServer.Packet/GameRoomHandle.cs');
 const roomAgent = read('RoomServer/RoomServer/AgentServer.cs');
 const translator = read('RoomServer/RoomServer.Structuring.Opcode/RoomOpcodeTranslator.cs');
+const unmappedTxStart = account.indexOf('if (!global::RoomServer.Structuring.Opcode.RoomOpcodeTranslator.TryTranslateTx');
+const unmappedTxEnd = account.indexOf('byte[] translated', unmappedTxStart);
+const unmappedTxBranch = account.slice(unmappedTxStart, unmappedTxEnd);
 const agentListener = read('AgentServer/AgentServer/AgentServer.cs');
 const clientConnection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
 const agentRoomDispatch = read('AgentServer/AgentServer.Packet/GameRoomHandle.cs');
@@ -63,9 +66,9 @@ assert(roomAgent.indexOf('CurrentAccounts.TryGetValue(Session, out var value)') 
   'Room RX resolves the owning session before profile-specific opcode translation');
 assert(account.includes('RoomOpcodeTranslator.TryTranslateTx(ProtocolProfileId, logicalOpcode, out ushort wireOpcode)') &&
   account.includes('RoomOpcodeTranslator.IsSupportedProfile(ProtocolProfileId)') &&
-  account.includes('Unmapped room TX opcode dropped') &&
-  account.includes('return null;') &&
-  !account.includes('Unmapped room TX opcode profile={0} logical={1}, user={2}, session={3}", ProtocolProfileId, logicalOpcode, UserNum, Session);\\n\\t\\t\\t\\treturn packet;'),
+  unmappedTxBranch.includes('Unmapped room TX opcode dropped') &&
+  unmappedTxBranch.includes('return null;') &&
+  !unmappedTxBranch.includes('return packet;'),
   'Room TX uses the same session profile and drops both unsupported-profile and unmapped logical opcodes');
 assert(translator.includes('TryTranslateRx(string profileId') &&
   translator.includes('TryTranslateTx(string profileId') &&
