@@ -215,3 +215,42 @@ Confirmed:
 ### Verification boundary
 
 GitHub source fetch confirmed the Session generator and acceptance assertion changes. The acceptance script was not executed in this pass; no C# build, CI run or live client test is claimed.
+
+
+## Follow-up audit — LoadBalance request routing and listener ownership (2026-12-17)
+
+### Source files re-fetched from the working branch
+
+- `LoadBalanceServer/LoadBalanceServer/AgentServer.cs` (blob `f157b835f77032ebb02c6b57c705b68f3d3a15fd`)
+- `AgentServer/AgentServer.Network.Connection/ClientConnection.cs` (blob `7e003cb6ea0df2c32ad23b617edf695d5e740bd9`)
+- `AgentServer/AgentServer.Structuring/ServerStatus.cs` (blob `be0e61198ce4c7ec9eb88255da8c6b2e59935d91`)
+- `AgentServer/AgentServer/AgentServer.cs` (blob `5041766fcaf230c85106e22c92217ec1b807c86c`)
+- `AgentServer/AgentServer.Packet/LoginHandle.cs` (blob `25fd58bb34f01cf58d77a09e42347ac6f79fadff`)
+
+### Confirmed routing behavior
+
+1. LoadBalance registers each Agent actor in `_agentClients` keyed by the actor reference after receiving `AgentToLBSRequest`; the registration response carries only the Agent port.
+2. `AccountCheckRequest` is broadcast to every registered Agent actor. `AccountCheckResponse` is also broadcast to every registered Agent actor. The inspected message-handling code does not select a destination by ProfileId or listener identity.
+3. `OnlineUserUpdate` updates per-Agent actor counts and broadcasts the aggregate `TotalLoginUser` count to every registered Agent actor. This is a deliberate global aggregate and should remain global unless product semantics explicitly change.
+4. Other messages including reloads, notifications, guild operations and `DisconnectUser` are broadcast to every Agent actor. These must be classified as global fan-out versus account/session-targeted messages; do not blanket-filter all messages by profile.
+5. Agent `ClientConnection` still owns one process-static `CurrentAccounts` dictionary keyed by integer session. Connection construction and disconnect publish counts from that registry to the single `ServerStatus.LBServerActor` reference.
+6. Disconnect calls `LoginTrafficManager.Logout(session, userId, bSendToAllAgentServer: true)`, removes the session from the shared dictionary, and then publishes online counts. Any listener-group conversion must preserve exactly-once logout and avoid removing a different listener's account when keys collide.
+7. The explicit-profile `AgentServer(EndPoint, profileId)` constructor correctly creates each child `ClientConnection` with the listener's profile, and rejects an empty/invalid profile before binding. However, this constructor does not establish listener identity for LoadBalance, change the global Account registry, or replace the single static `ServerActor`/broadcast ownership model.
+8. Login reservation now checks `CurrentAccounts.TryAdd` and fails authentication if the reservation fails. This is a useful fail-closed guard, but it is not a global uniqueness guarantee for the random session generator and does not solve profile/listener routing.
+
+### Architecture decision required before implementation
+
+- Introduce an explicit ListenerId (or equivalent immutable registration identity) at Agent listener startup and register it with LoadBalance together with the profile identity and endpoint metadata.
+- Account-check requests must carry a correlation/owner identity sufficient for the response to return only to the originating listener. Do not infer ownership from ProfileId alone if multiple listeners may serve the same profile.
+- Preserve broadcast semantics for truly global configuration/reload messages. For account/session-targeted operations, route by explicit owner identity or a globally unique session contract.
+- Keep online totals globally aggregated if that is the intended UI/server behavior, while exposing per-listener counts internally for diagnostics and lifecycle correctness.
+- Replace the single static listener reference with a listener-group abstraction only after all current send/broadcast call sites have been classified. Child connections must remain bound to their immutable ProtocolProfile.
+- Decide session identity semantics explicitly: either enforce process-wide unique session IDs with collision-safe allocation, or use a composite internal key (ListenerId + Session) while preserving any legacy wire Session contract expected by RoomServer and LoadBalance.
+
+### Implementation boundary
+
+No listener fan-out or LoadBalance message schema was changed in this audit. Changing the LBS message contract without inspecting all producers/consumers in the NetMsg projects and RoomServer would risk breaking Agent startup, account checks and logout. The next source pass must trace `AccountCheckRequest`, `AccountCheckResponse`, `AgentToLBSRequest`, `DisconnectUser` and `LoginTrafficManager.Logout` definitions and all call sites before implementing the routing contract.
+
+### Verification boundary
+
+This entry records source inspection from the named branch and blob revisions above. No C# build, acceptance-script execution, CI run or live mixed-profile test was performed in this pass.
