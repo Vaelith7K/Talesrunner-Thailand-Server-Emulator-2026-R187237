@@ -1,4 +1,4 @@
-// GENERATED from csv/trgame_unpacked_opcode.csv (R187237 native wire) intersected with
+// GENERATED from csv/archive/R187237/trgame_unpacked_opcode.csv (R187237 native wire) intersected with
 // AgentServer.Structuring.Opcode.Opcodes (R186632 logical). Evidence-derived; do not hand-edit.
 // Name-keyed manifest for Task 12-A.1. RawWire = R187237 client wire; Logical = server enum value.
 // Regenerate with tools/gen_r187237_opcode_table.js. Classification: Identity (raw==logical) or Reshuffled.
