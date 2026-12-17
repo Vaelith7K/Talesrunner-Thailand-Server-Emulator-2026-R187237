@@ -108,6 +108,6 @@ The exact Client resource argument-to-parser mapping and destination owners are 
 | `EssenCollectiveAttr.txt` | `0x140CCF1F0` | `CCollectiveAttrBuilder+0x20` tree in separate global composite |
 | `EssenCollectiveRequiredCondition.txt` | `0x140CCFF80` | `CCollectiveAttrBuilder+0x38` tree in separate global composite |
 
-The previous crosswalk's resource-schema and EmblemInfo/ItemEX key-intersection facts remain unchanged. However, the earlier statement that it was unknown whether the Collective resources were parsed into a separate manager can now be narrowed: two resources populate the separate Collective builder; the description resource populates CClientItemList +0x90. None of these parser destinations is CClientItemList +0x20.
+The previous crosswalk's resource-schema and EmblemInfo/ItemEX key-intersection facts remain unchanged. However, the earlier statement that it was unknown whether the Collective resources were parsed into a separate manager can now be narrowed: two resources populate the separate Collective builder; the description resource targets resource-registry +0x90 (`0x142B667E0`), not CClientItemList. None of these parser destinations is CClientItemList +0x20.
 
 **Still unknown:** whether the ItemEX Type-3 descriptor's +0xB0 child references any of these maps/checkers; whether Type155 uses the Collective builder's condition checker; the actual +0x20 registry writer; and the durable Server-side source of the progress count. Do not treat the 305-key EmblemInfo/ItemEX intersection as progress or ownership.
