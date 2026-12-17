@@ -75,3 +75,39 @@ The manager insertion path is visible around `0x141045181..0x1410451A8`: it call
 - No runtime instrumentation or live Client test was performed.
 - No production server code, opcode mapping, SQL/schema, DB, or runtime configuration was changed.
 - This is a structural/schema discovery milestone, not proof of end-to-end Emblem support.
+
+
+## 6. Deeper parser details recovered (second pass)
+
+### 6.1 EmblemInfo token-to-temporary-field evidence
+
+The 20-field validation is based on a 24-byte token descriptor stride. In the indexed extraction path, the loader explicitly routes these token indices through the indirect converter at `0x141C67320`:
+
+- index 3 -> DWORD temporary at stack `[rsp+0xC0]`
+- index 6 -> WORD temporary at `[rsp+0x10C]`
+- index 7 -> DWORD temporary at `[rsp+0xEC]`
+- index 8 -> DWORD temporary at `[rsp+0xF4]`
+- index 9 -> DWORD temporary at `[rsp+0xF0]`
+- index 11 -> DWORD temporary at `[rsp+0xFC]`
+- index 12 -> DWORD temporary at `[rsp+0x100]`
+- index 13 -> DWORD temporary at `[rsp+0x104]`
+- index 14 -> DWORD temporary at `[rsp+0x108]`
+- index 18 -> DWORD temporary at `[rsp+0x150]`
+- index 19 -> DWORD temporary at `[rsp+0x154]`
+
+The loader has separate string-copy / byte-processing paths for other token positions; do not infer their semantic labels from this alone. This list is a confirmed subset of the 20-column conversion crosswalk, not a complete semantic schema.
+
+### 6.2 PositionInfo row and index structure
+
+Loader `0x1410454B0`:
+
+- The parser splits the line on comma (byte `0x2C`).
+- Token descriptors are exactly `0x20` bytes apart; the parsed descriptor span is divided by `0x20`.
+- It rejects rows with fewer than five tokens.
+- It reads token indices 0–4, converts each through `0x141C67320`, and writes five DWORDs at temporary offsets `+0x00,+0x04,+0x08,+0x0C,+0x10`.
+- The first DWORD is the search key for a balanced tree. Tree nodes hold the key at node `+0x20`; the inserted node is allocated as `0x40` bytes.
+- The five-DWORD row is stored as a 20-byte element in a manager-owned contiguous collection. The loader uses a key-based lookup/insertion path as well as the collection storage path. Do not yet assume duplicate-key replacement semantics; the exact equal-key branch is still being followed.
+
+### 6.3 Essen mission row width re-confirmed
+
+Loader `0x141045E60` calculates token count from 24-byte descriptors and accepts exactly seven. The parser retrieves indices 3, 4, 5, and 6 through `0x141C67320`, storing the converted 32-bit values in four adjacent DWORD temporaries at `[rsp+0x50]`, `[rsp+0x58]`, `[rsp+0x54]`, and `[rsp+0x5C]` (the physical order is not the logical token order; the extraction sites must be read individually). No semantic labels are assigned yet.
