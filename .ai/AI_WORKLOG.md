@@ -3512,3 +3512,24 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - Updated `reports/R188607/R188607_Emblem_Loader_Schema_Trace.md` with the first direct Essen loader-to-runtime-consumer chain and challenge-dialog lookup evidence.
 - No semantic labels assigned to condition IDs/status values. `0x1410519B0` side effects, user progress input, protocol dispatch, server handlers, DB persistence, and reward grant remain pending.
 - No production C#, opcode mapping, SQL/schema, DB, config, build, or runtime/Live Client changes/tests. Rank 1 remains open; structural inventory remains 3/6.
+
+## 2026-12-17 — Agent-to-Room per-session profile context implementation
+
+### Source implementation
+- Added private `PRF1` marker + `ClientConnection.Profile.ProfileId` to all three Agent-to-Room user-entry envelopes: normal room enter, room create, and farm/public-farm entry.
+- The shared RoomServer `EnterRoomGetUserInfo` parser validates the marker, length and supported profile ID, then stores it on that RoomServer Account.
+- RoomServer inner RX now resolves the session Account before selecting the profile translator.
+- RoomServer inner TX uses the same session profile and drops output when the profile is missing/unsupported; it no longer silently uses the process-global default.
+- Room opcode translator now requires an explicit profile ID and no longer reads `RoomServer.Conf.ClientProfileId`.
+- Corrected Room GuildMatch TX logging to report the session profile.
+- Added `tools/tests/room_profile_session_context_acceptance.js` and wired it into the existing manual compatibility workflow.
+
+### Verification
+- Executed source-level acceptance assertions against the current GitHub file contents: 9/9 passed.
+- The workflow remains manually triggered. No full Release build, process startup, DB test, or live client test is claimed.
+
+### Remaining architecture boundary
+- AgentServer still creates each ClientConnection profile from process-global `Conf.ClientProfileId`; simultaneous mixed-profile admission is not implemented yet.
+- The inspected Agent startup exposes one client listener on `Conf.AgentPort`; `AgentPort2` is not a second profile-specific client listener in that path.
+- LoadBalanceServer's client-facing socket performs the hash-check handshake and does not currently classify/route client profile.
+- Next: prove a safe profile-selection mechanism before outer Agent parsing. Do not sniff arbitrary opcodes; evaluate a reliable handshake discriminator or explicit profile-specific listener routing. Then make outer RX/TX, dispatch, parsers, ACK serializers and validation profile-scoped.
