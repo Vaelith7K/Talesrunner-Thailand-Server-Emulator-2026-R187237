@@ -6,8 +6,8 @@ using Serilog;
 namespace AgentServer.Packet
 {
 	/// <summary>
-	/// R188607-only wire parser for GuildMatch occupation-rank protocol packets.
-	/// Profile-neutral rank/database operations remain in GuildMatchHandle.
+	/// R188607-only raw-wire adapter for GuildMatch requests. Profile-neutral rank/database and
+	/// shared request operations remain in the GuildMatch shared core.
 	/// </summary>
 	public static class GuildMatchR188607Handle
 	{
