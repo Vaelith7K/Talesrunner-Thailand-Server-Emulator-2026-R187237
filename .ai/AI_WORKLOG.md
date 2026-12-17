@@ -3533,3 +3533,14 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - The inspected Agent startup exposes one client listener on `Conf.AgentPort`; `AgentPort2` is not a second profile-specific client listener in that path.
 - LoadBalanceServer's client-facing socket performs the hash-check handshake and does not currently classify/route client profile.
 - Next: prove a safe profile-selection mechanism before outer Agent parsing. Do not sniff arbitrary opcodes; evaluate a reliable handshake discriminator or explicit profile-specific listener routing. Then make outer RX/TX, dispatch, parsers, ACK serializers and validation profile-scoped.
+
+
+## 2026-12-17 — Explicit Agent listener profile binding
+
+- Added `AgentServer(EndPoint, profileId)`; the listener validates the profile and passes it into every accepted ClientConnection.
+- Added `ClientConnection(..., profileId)`; the existing constructor remains as a compatibility delegate to the single-profile settings value.
+- Profile-specific outer special cases in ClientConnection and packed-room special dispatch now read the immutable connection Profile snapshot, not process-global `Conf.ClientProfileId`.
+- The current Form1 still starts only one configured listener. This is a constructor/dispatch foundation, not yet simultaneous mixed-profile admission.
+- Confirmed R187237 and R188607 outer opcode manifests both use raw/logical 15/15 for LOGIN_AUTH_REQ and 1/1 for LOGIN_REQ. LoadBalance hash-check handler reads two integers and a hash string but no profile identifier. Do not sniff a profile from these shared opcodes; LOGIN_REQ protocol version has not been proven unique.
+- Extended `tools/tests/room_profile_session_context_acceptance.js` and kept it in the manual CI workflow. Source-level assertions against the current committed source passed 14/14 before the additional login-discriminator checks; those new checks are included in the script but no CI execution has yet been observed.
+- Next: determine whether LOGIN_REQ's protocol-version field is actually distinct using comparable R187237/R188607 packet evidence. If not, implement explicit profile-bound listener routing and wire each listener into deployment/configuration; then audit remaining profile-dependent Agent handlers/serializers before enabling concurrent profiles.
