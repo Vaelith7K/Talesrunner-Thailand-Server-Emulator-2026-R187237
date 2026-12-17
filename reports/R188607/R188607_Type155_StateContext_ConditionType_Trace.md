@@ -901,7 +901,7 @@ The exact mapping was re-derived from the path-string construction sites, the ca
 
 | Resource path VA | Caller local / stack argument | Dispatcher load and parser call | Proven destination |
 |---|---|---|---|
-| `0x141D873B0` — `ScriptCollectiveAttrConditionDesc.txt` | local `[rsp+0x3C8]`, passed at caller `[rsp+0xA0]` | `0x140CE5354` loads `[rbp+0xB0]` and calls `0x140CCE960` | `CClientItemList+0x90` key-to-string tree |
+| `0x141D873B0` — `ScriptCollectiveAttrConditionDesc.txt` | local `[rsp+0x3C8]`, passed at caller `[rsp+0xA0]` | `0x140CE5354` loads `[rbp+0xB0]` and calls `0x140CCE960` | `CClientItemList+0x90` nested keyed description structure |
 | `0x141D875E0` — `EssenCollectiveAttr.txt` | local `[rsp+0x3E8]`, passed at caller `[rsp+0xA8]` | `0x140CE536B` loads `[rbp+0xB8]` and calls `0x140CCF1F0` | global `CCollectiveAttrBuilder` subobject `+0x20` tree |
 | `0x141D87610` — `EssenCollectiveRequiredCondition.txt` | local `[rsp+0x408]`, passed at caller `[rsp+0xB0]` | `0x140CE537F` loads `[rbp+0xC0]` and calls `0x140CCFF80` | global `CCollectiveAttrBuilder` subobject `+0x38` tree |
 
@@ -909,7 +909,7 @@ The stack mapping follows the dispatcher's frame: after `push rbp; mov rbp,rsp`,
 
 ### Parser output ownership
 
-- `0x140CCE960` preserves the CClientItemList receiver and uses `r15+0x90) as its ordered-tree header. It inserts a `0x38)-byte node keyed by DWORD at node `+0x20), with a string payload at `+0x28). This is the `ScriptCollectiveAttrConditionDesc` output map at CClientItemList `+0x90), not the Type-3 registry at `+0x20`.
+- `0x140CCE960` preserves the CClientItemList receiver and uses `r15+0x90` as its ordered-tree header. It looks up an outer key and, on a missing key, allocates a `0x38`-byte node with the key at node `+0x20` and a nested tree object referenced from node `+0x28`. It then calls `0x1400A2AB0` to obtain/create a nested keyed value and copies the parsed string into that value. The nearby `0x14002A880` call only increments the qword at its RCX object's `+0x08` (`inc [rcx+8]; ret`); it is not the outer tree insertion/rebalance routine. The exact outer-node relinking helper is not yet isolated. This is the `ScriptCollectiveAttrConditionDesc` parser's nested keyed structure at CClientItemList `+0x90`, not the Type-3 registry at `+0x20`.
 - `0x140CCF1F0` calls `0x1419708C0`, forms the global `CCollectiveAttrBuilder` subobject at composite base `+0x98), and resets/populates its tree at subobject `+0x20) (`0x142B66668`). This is the actual `EssenCollectiveAttr` parser.
 - `0x140CCFF80` calls the same accessor and resets/populates the builder tree at subobject `+0x38) (`0x142B66680`). This is the actual `EssenCollectiveRequiredCondition` parser.
 
