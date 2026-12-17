@@ -3611,3 +3611,25 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - Define listener identity/profile routing for LoadBalance account-check request/response.
 - Establish session uniqueness scope and exactly-once logout/account-registry cleanup.
 - Audit every message type received by AgentServer and every global broadcast before enabling AgentPort2 or another profile listener.
+
+
+## 2026-12-17 — LoadBalance request routing and listener ownership audit
+
+### Source re-check
+- Re-fetched the active branch versions of `LoadBalanceServer/LoadBalanceServer/AgentServer.cs`, `AgentServer/AgentServer.Network.Connection/ClientConnection.cs`, `AgentServer/AgentServer.Structuring/ServerStatus.cs`, `AgentServer/AgentServer/AgentServer.cs`, and `AgentServer/AgentServer.Packet/LoginHandle.cs`.
+- Confirmed LoadBalance registers Agent actors by actor reference and responds to registration with the Agent port only.
+- Confirmed `AccountCheckRequest` and `AccountCheckResponse` are both broadcast to every registered Agent actor. The inspected routing path has no ProfileId or listener-owner target selection.
+- Confirmed global broadcasts also include reload/notification/guild messages and `DisconnectUser`; these require per-message classification rather than blanket profile filtering.
+- Confirmed `OnlineUserUpdate` stores per-Agent counts and distributes the aggregate `TotalLoginUser` count globally.
+- Confirmed ClientConnection uses a process-static session-keyed Account dictionary and one static LB actor reference; disconnect performs all-Agent logout, removes the session and republishes aggregate counts.
+- Confirmed explicit-profile AgentServer construction passes its immutable profile to child ClientConnections but does not yet provide listener identity to LoadBalance or partition account ownership.
+
+### Decision / next implementation prerequisite
+- Define ListenerId separately from ProfileId; multiple listeners may share one profile, so ProfileId alone is insufficient as an account-check response target.
+- Trace all NetMsg LBS definitions/producers/consumers and LoginTrafficManager logout call sites before changing message schemas.
+- Preserve global online totals and true global configuration broadcasts, while routing account-check responses and session-targeted actions to the originating listener/owner.
+- Decide whether session IDs are globally unique or whether the internal registry needs a composite owner/session key; preserve legacy wire session semantics until RoomServer/LBS contracts are fully traced.
+
+### Change and verification
+- Updated `reports/R188607/R188607_Multi_Profile_Isolation_Audit.md` with this evidence and the required architecture decision.
+- No production source or LBS message schema was changed. No C# build, acceptance test execution, CI run or live client test was performed.
