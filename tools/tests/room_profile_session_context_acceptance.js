@@ -80,6 +80,11 @@ assert(guildMatchAdapter.includes('GetProfileId(client)') &&
   guildMatchAdapter.includes('client.Profile.ProfileId') &&
   !guildMatchAdapter.includes('Conf.ClientProfileId'),
   'GuildMatch raw-wire adapter reads the immutable owning connection profile, not mutable global config');
+assert(guildMatchAdapter.includes('private static bool IsR187237(ClientConnection client)') &&
+  guildMatchAdapter.includes('if (!IsR187237(client)) return;') &&
+  guildMatchR188607.includes('private static bool IsR188607(ClientConnection client)') &&
+  guildMatchR188607.includes('if (!IsR188607(client)) return;'),
+  'Both GuildMatch profile adapters reject calls from a connection owned by the other profile');
 
 const guildMatchR188607 = read('AgentServer/AgentServer.Packet/GuildMatchR188607Handle.cs');
 assert(!guildMatchAdapter.includes('TryHandleR188607Protocol') &&
