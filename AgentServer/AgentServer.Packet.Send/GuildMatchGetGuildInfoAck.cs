@@ -9,10 +9,9 @@ namespace AgentServer.Packet.Send
 	/// </summary>
 	public sealed class GuildMatchGetGuildInfoAck : NetPacket
 	{
-		public GuildMatchGetGuildInfoAck(int matchType, int failedReason, byte last)
+		public GuildMatchGetGuildInfoAck(ushort ackOpcode, int matchType, int failedReason, byte last)
 		{
-			ushort ackOpcode = string.Equals(global::AgentServer.Conf.ClientProfileId, "R188607", System.StringComparison.OrdinalIgnoreCase) ? (ushort)1447 : (ushort)646;
-				ns.WriteOP((short)ackOpcode);
+			ns.WriteOP((short)ackOpcode);
 			ns.Write(matchType);
 			ns.Write(failedReason);
 			ns.Write(last);
