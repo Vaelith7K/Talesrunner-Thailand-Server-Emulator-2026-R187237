@@ -649,6 +649,14 @@ namespace RoomServer.Packet
 				{
 					throw new InvalidOperationException("Unsupported Agent->Room ClientProfileId: " + profileId);
 				}
+				// AgentServer and RoomServer are one deployment of one client Profile.
+				// Reject configuration drift instead of allowing a foreign-profile session
+				// to enter this RoomServer runtime.
+				if (!string.Equals(profileId, global::RoomServer.Conf.ClientProfileId, StringComparison.OrdinalIgnoreCase))
+				{
+					throw new InvalidOperationException("Agent->Room ClientProfileId mismatch: agent=" + profileId +
+						"; roomServer=" + global::RoomServer.Conf.ClientProfileId);
+				}
 				User.ProtocolProfileId = profileId;
 				User.GetMyLevel();
 				User.charAbilityAttrMakeAttr();
