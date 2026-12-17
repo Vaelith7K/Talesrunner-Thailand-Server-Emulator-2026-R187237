@@ -11,12 +11,13 @@ ok(new Set(rows.map(x=>x[0])).size===rows.length,'R188607 raw opcode uniqueness'
 ok(new Set(rows.map(x=>x[1])).size===rows.length,'R188607 packet name uniqueness');
 const table=read('AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs');
 const agent=[...table.matchAll(/new Entry\("([^"]+)",\s*(\d+),\s*(\d+)\)/g)];
-ok(agent.length===727,'Agent mapping count: '+agent.length);
-ok(agent.filter(x=>x[2]!==x[3]).length===709,'Agent reshuffled count');
+ok(agent.length===729,'Agent mapping count: '+agent.length);
+ok(agent.filter(x=>x[2]!==x[3]).length===711,'Agent reshuffled count');
 ok(new Set(agent.map(x=>x[2])).size===agent.length,'Agent raw uniqueness');
 ok(new Set(agent.map(x=>x[3])).size===agent.length,'Agent logical uniqueness');
 const farmCraft=agent.find(x=>x[2]==='2158'&&x[3]==='2166');
 ok(!!farmCraft,'R188607 Farm Craft wire 2158 -> logical 2166');
+ok(agent.some(x=>x[1]==='eServer_GAME_OPTION_GET_REQ (alias eServer_GetGameOption)'&&x[2]==='1652'&&x[3]==='653'),'R188607 reviewed Game Option alias remains generated');
 ok(table.includes('ApprovedRxEntries = new List<KeyValuePair<ushort,ushort>>{new KeyValuePair<ushort,ushort>(2158,2166)}')&&table.includes('ApprovedTxEntries = new List<KeyValuePair<ushort,ushort>>{new KeyValuePair<ushort,ushort>(2166,2158)}'),'R188607 Farm Craft RX/TX activation pairs');
 const roomFarmCraft=read('RoomServer/RoomServer.Packet.Send/GetFarmCraftMapData.cs')+read('RoomServer/RoomServer.Packet.Send/FarmCraft_ModifyFarmMapOK.cs')+read('RoomServer/RoomServer.Packet.Send/GetCurrentMapFarmCraftItem.cs');
 const agentFarmCraft=read('AgentServer/AgentServer.Packet.Send/GetCurrentMapFarmCraftItem_Sho.cs');
