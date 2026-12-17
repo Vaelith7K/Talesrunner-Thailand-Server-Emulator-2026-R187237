@@ -920,3 +920,23 @@ The earlier sections 28–29 must not be used to claim that `0x140CCD270` / `0x1
 This correction proves that the three named resources are distributed across two owners: resource-registry `+0x90` and the separate CCollectiveAttrBuilder subobject's `+0x20` / `+0x38` trees. It does **not** prove that any of those records are attached to a Type-3 ItemEX node or its `+0xB0` child. The CClientItemList `+0x20` registry writer and ItemEX `+0xB0` constructor remain unresolved.
 
 Detailed function/receiver evidence: `reports/R188607/R188607_Type155_Collective_Builder_Ownership_Trace.md`. Binary SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Static disassembly only; no Build/runtime/packet/Live Client test.
+
+
+## 2026-12-18 — Separate ItemDescEx registry tree from CClientItemList runtime tree
+
+A second receiver distinction is now established. The ItemDescEx resource parser and the runtime Type-3 lookup do **not** use the same tree owner:
+
+| Path | Receiver / tree | Evidence |
+|---|---|---|
+| ItemDescEx resource path `script\\ClientItemInfo\\tblAvatarItemDescEx.txt` (string VA `0x141D87220`) | Resource-registry object `0x142B66750`, member `+0x20` at `0x142B66770` | Caller `0x1419086D2` passes the path in dispatcher stack argument 5; `0x140CE5200` forwards that argument to parser `0x140CC1520`. Parser receiver is the registry object and it builds its `+0x20` tree using `0x14002A880` at `0x140CC2D64` / `0x140CC30AB`. |
+| Runtime Type-3 lookup | CClientItemList singleton `0x14298A2E0`, member `+0x20` at `0x14298A300` | `0x1411E8600`, only in its `r9d==6` branch, obtains CClientItemList, looks up the DWORD at input `+0x1C` in the `+0x20` tree, reads the descriptor pointer at node `+0x28`, checks descriptor type `+0x20 == 3`, then reads its condition pointer at `+0xB0`. |
+
+The ItemDescEx parser's descriptor payload supports type values 3 and 4 and accesses the condition pointer field in its type-specific branches. This establishes a resource-registry-side ItemDescEx map containing descriptor objects; it does **not** establish that those nodes or objects are copied/aliased into the CClientItemList tree.
+
+The two trees are distinct addresses, have distinct receiver identities, and must remain separate in all analysis. The currently missing proof is the transfer/population path for CClientItemList `+0x20`: identify the writer or copy/alias operation that makes the Type-3 descriptor available to `0x1411E8600`. Do not assume the ItemDescEx registry tree is the writer merely because its payloads share the `+0x20` type and `+0xB0` condition-pointer layout.
+
+### RB-tree helper correction
+
+Earlier notes describing `0x14002A880` as only `inc [rcx+8]; ret` were incorrect and are superseded. Its body is a generic red-black-tree insertion/rebalance routine. The call at `0x140CCEFD4` in the ScriptCollectiveAttr parser uses it to link the outer node into resource-registry `+0x90`; `0x1400A2AB0` uses the same helper for nested key/value insertion. The helper's shared use by other trees does not identify their owner; the receiver/header argument must be traced at each callsite.
+
+Static disassembly only; no Build/runtime/packet/Live Client test.
