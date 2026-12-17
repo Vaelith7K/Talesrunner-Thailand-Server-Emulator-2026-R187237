@@ -535,3 +535,20 @@ Compared all **118** `case RoomOpcodes.*` labels in `RoomServer/RoomServer/Agent
 - These six symbols must remain excluded from Room translators. Adding them would incorrectly conflate outer packets with packed Room-inner packets or create duplicate dispatch paths.
 
 All 118 dispatch labels are now classified: 112 true Room-inner cases and six outer-protocol aliases. Source inspection only; no Node acceptance execution, C# build, CI, or live-client validation is claimed.
+
+
+## Game Result Room-inner TX boundary defect — fixed 2026-12-18
+
+### Finding
+
+The two Room result builders, `GameModeHandle.GenResult_ForMiniGameMode` and `GameRoomEvent.GenResult`, construct a byte array beginning with logical `eRoom_GAME_RESULT_RANK=96`. Both send it through `GameRoom_GameResult2`. That serializer previously copied the entire byte array into an ordinary, unmarked `NetPacket`.
+
+Because `Account.SendAsync(NetPacket)` only applies Room-inner translation and RMI wrapping when `IsRoomOpcodePacket` is true, this payload bypassed the Room session Profile mapping and was forwarded as if it were an outer packet. The required native Room wire opcodes are **1006 for R187237** and **924 for R188607**, not logical 96.
+
+### Fix
+
+`GameRoom_GameResult2` now marks `eRoom_GAME_RESULT_RANK` with `WriteRoomOpcode` and copies only the original payload body (offset 2 onward). The logical opcode is emitted once by the marker method; the rest of the generated payload remains byte-for-byte unchanged. Both mini-game and standard game-result paths continue to use this serializer.
+
+Added static acceptance assertions for the marked opcode, body-only copy, and both call sites. No opcode mapping table changes were needed.
+
+Verification is source-level only. The Node acceptance script has not been executed; no C# build, CI, or live-client test has been run.
