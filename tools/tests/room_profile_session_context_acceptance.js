@@ -40,6 +40,11 @@ const r188Outer = read('AgentServer/AgentServer.Structuring.Opcode/R188607Opcode
 const loadBalanceHash = read('LoadBalanceServer/LoadBalanceServer.Packet/CommonHandle.cs');
 const loginHandle = read('AgentServer/AgentServer.Packet/LoginHandle.cs');
 const sessionGenerator = read('AgentServer/AgentServer.Function/Session.cs');
+const guildMatchAckSerializer = read('AgentServer/AgentServer.Packet.Send/GuildMatchGetGuildInfoAck.cs');
+assert(guildMatchAdapter.includes('new GuildMatchGetGuildInfoAck(ackWire, matchType, 0, last)') &&
+  guildMatchAckSerializer.includes('GuildMatchGetGuildInfoAck(ushort ackOpcode, int matchType, int failedReason, byte last)') &&
+  !guildMatchAckSerializer.includes('Conf.ClientProfileId'),
+  'GuildMatch ACK serializer receives an explicit profile-selected wire opcode and never reads mutable global profile config');
 const guildMatchAdapter = read('AgentServer/AgentServer.Packet/GuildMatchR187237Handle.cs');
 
 assert(account.includes('public string ProtocolProfileId { get; set; }'),
@@ -76,14 +81,19 @@ assert(guildMatchAdapter.includes('GetProfileId(client)') &&
   !guildMatchAdapter.includes('Conf.ClientProfileId'),
   'GuildMatch raw-wire adapter reads the immutable owning connection profile, not mutable global config');
 
+const clientConnection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
 const guildMatchR188607 = read('AgentServer/AgentServer.Packet/GuildMatchR188607Handle.cs');
-assert(guildMatchAdapter.includes('GuildMatchR188607Handle.TryHandle(client, packet, last, bodyBytes)') &&
-  !guildMatchAdapter.includes('TryHandleR188607Protocol') &&
-  guildMatchAdapter.includes('if (isR188607)') &&
-  guildMatchAdapter.includes('legacy_fallback=blocked') &&
+assert(!guildMatchAdapter.includes('TryHandleR188607Protocol') &&
+  !guildMatchAdapter.includes('GuildMatchR188607Handle.TryHandle') &&
+  !guildMatchAdapter.includes('R188607_OCCUPATION_RANK_UNHANDLED') &&
   guildMatchR188607.includes('public static bool TryHandle(') &&
-  guildMatchR188607.includes('R188607_OCCUPATION_RANK_MY_GUILD'),
-  'R188607 occupation-rank parser is isolated and unmatched R188607 packets cannot fall through to R187237 parsing');
+  guildMatchR188607.includes('public static void HandleProtocol(') &&
+  guildMatchR188607.includes('Handle_GetGuildInfoRequestCore') &&
+  guildMatchR188607.includes('Handle_MyPartyInfoRequestCore') &&
+  clientConnection.includes('GuildMatchR188607Handle.HandleProtocol') &&
+  clientConnection.includes('GuildMatchR188607Handle.Handle_GetGuildInfoRequest') &&
+  clientConnection.includes('GuildMatchR188607Handle.Handle_MyPartyInfoRequest'),
+  'R188607 GuildMatch raw requests dispatch only through its dedicated adapter; shared business operations remain behind neutral core methods');
 
 assert(r187Outer.includes('new Entry("eServer_LOGIN_AUTH_REQ", 15, 15)') &&
   r188Outer.includes('new Entry("eServer_LOGIN_AUTH_REQ", 15, 15)') &&
