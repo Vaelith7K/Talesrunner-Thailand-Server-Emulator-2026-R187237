@@ -11,7 +11,7 @@
 #          approval lists empty — because that is the bug this increment fixed, and a suite that stays green
 #          while the generator silently discards an activation would be worse than no suite at all. The
 #          generator copy runs inside a mirror whose csv/ and Opcodes.cs are byte-copies of the real inputs,
-#          so it computes the same 737-row manifest and only the carry-over logic differs.
+#          so it computes the same 738-row manifest and only the carry-over logic differs.
 #   Part 2 breaks one shipped fact under the rehearsal's own authorities — the descriptor register, the
 #          capture artifact, Conf, the generated table, the dispatcher text — inside a mirror and requires
 #          the rehearsal to go red.
