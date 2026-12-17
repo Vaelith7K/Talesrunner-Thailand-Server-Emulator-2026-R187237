@@ -2119,3 +2119,18 @@ A focused pass over the complete `CTRLobbyUI` command-handler function `0x141242
 - This is a concrete reset to Lobby UI state value 0, guarded by current state != 9. The inspected branch still does not set EventChannel manager byte `+0x38`, call `0x14102B520`, call `openEventChannel`, or construct `CTREventChannelRenewalUI` directly.
 
 **Interpretation boundary:** the exact local UI state effect is established; the semantic label for state 0 and whether later indirect state processing can cause a channel transition remain unproven. Do not label this branch as a working EventChannel navigation action without a trace through the generic state dispatcher or a live Client observation.
+
+
+### 2026-12-17 — CTRLobbyUI inherits the manual EventChannel callbacks
+
+A focused RTTI/vtable pass resolves the class ownership of the previously found manual-open callback pair:
+
+- MSVC RTTI for `CTRLobbyUI` identifies its primary base as `CTRCommonUIBase`; its hierarchy also includes `CGUIButtonEventNotify` and the other previously listed interface bases. The `CTRLobbyUI` primary vtable address point is VA `0x141EFB498`.
+- The `CTRCommonUIBase` primary vtable address point is VA `0x141EC8D40`. Its slots 128 and 129 contain `0x14102B500` and `0x14102B520`, respectively.
+- The `CTRLobbyUI` primary vtable at `0x141EFB498` contains the same pair at slots 128 and 129. Thus these callbacks are inherited virtual methods available through the actual Lobby UI class, not merely unrelated methods found in EventChannel or room classes.
+- Constructor path `0x14123B720` calls `CTRCommonUIBase` constructor `0x141025540`; the Lobby constructor then installs its own primary vtable at `0x141EFB498`. This independently confirms the inheritance/vtable relationship.
+- Callback bodies remain as previously traced: `0x14102B500` sets EventChannel manager byte `+0x38=0` and opens Lobby; `0x14102B520` sets `+0x38=1` and opens EventChannelRenewal.
+
+**Evidence boundary:** this proves that CTRLobbyUI inherits both manual mode-switch callbacks. It does not prove that the `LobbyEvent` control, the separate `EventChannelBtn` command branch, or any particular `lobby.gui` control binding invokes slot 129. The inspected `EventChannelBtn` handler still performs its own state reset and does not directly call either callback. The extracted `gui\\lobby\\lobby.gui` action-binding content or a live Client callback trace remains necessary to close the control-to-callback edge.
+
+No production code, opcode mapping, SQL/schema/migration, configuration, or database changed. No Release build, runtime test, or Live Client test is claimed. Rank 1 remains open; structural inventory remains 3/6.
