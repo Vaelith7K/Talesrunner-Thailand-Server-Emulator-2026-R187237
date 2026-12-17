@@ -58,13 +58,15 @@ assert(translator.includes('TryTranslateRx(string profileId') &&
   !translator.includes('Conf.ClientProfileId'),
   'Room opcode translator requires an explicit profile and never reads process-global config');
 
-assert(agentListener.includes('AgentServer(EndPoint endpoint, string profileId)') &&
-  agentListener.includes('new ClientConnection(Sender, connected.RemoteAddress, _profileId)'),
-  'AgentServer can bind a client listener to an explicit profile');
-assert(clientConnection.includes('ClientConnection(IActorRef client, EndPoint remote, string profileId)') &&
-  clientConnection.includes('ProtocolProfile.Create(profileId,') &&
+assert(agentListener.includes('private readonly ProtocolProfile _profile;') &&
+  agentListener.includes('ProtocolProfile.Create(profileId.Trim(), Conf.EnableRxTranslation, Conf.EnableTxTranslation, Conf.EnableBroadSystemMappings)') &&
+  agentListener.includes('new ClientConnection(Sender, connected.RemoteAddress, _profile)'),
+  'AgentServer builds one immutable profile snapshot before binding and passes it to every accepted connection');
+assert(clientConnection.includes('ClientConnection(IActorRef client, EndPoint remote, ProtocolProfile profile)') &&
+  clientConnection.includes('Profile = profile;') &&
+  clientConnection.includes('ClientConnection(IActorRef client, EndPoint remote, string profileId)') &&
   clientConnection.includes('Profile.ProfileId'),
-  'ClientConnection snapshots the listener-selected profile and uses the snapshot in dispatch');
+  'ClientConnection retains the exact listener-owned profile object; dispatch reads its profile identity');
 assert(agentRoomDispatch.includes('Client.Profile.ProfileId') &&
   !agentRoomDispatch.includes('Conf.ClientProfileId'),
   'Agent packed-room special dispatch uses the owning connection profile');
