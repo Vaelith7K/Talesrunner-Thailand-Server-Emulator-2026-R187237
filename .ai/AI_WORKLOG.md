@@ -3723,3 +3723,26 @@ This pass re-fetched the relevant source files and updated the architecture docu
 ### Next
 - Continue auditing for other packet handlers/serializers that read `Conf.ClientProfileId` or combine profile-specific parsing in one file.
 - Then complete the profile adapter boundary in a bounded batch and return to Lobby Event Foundation work.
+
+
+## Runtime Profile snapshot documentation + handler-boundary audit — 2026-12-17
+
+### Documentation corrected
+- `AgentServer/AgentServer.Structuring.Opcode/ProtocolProfile.cs` XML documentation now describes one immutable **runtime-level** snapshot created by the single Agent listener and shared by accepted ClientConnection instances. It no longer describes a new snapshot being created at each connection construction.
+- Commit: `e5fc8b36bb1a96e27bd677082d2001a505f71a78`.
+
+### Handler-boundary finding
+- Rechecked `GuildMatchR187237Handle.cs`: it has no remaining `Conf.ClientProfileId` reads after the earlier correction, but still contains an R188607-specific parser (`TryHandleR188607Protocol`) alongside R187237 parsing. Thus mutable global profile coupling is fixed in this adapter, but strict per-profile parser-file isolation is not complete.
+- `GuildMatchHandle.cs` contains profile-neutral guild-rank/business operations and does not inspect `Conf.ClientProfileId` or branch on ProfileId in the reviewed file. These operations are candidates for shared domain logic, while wire parsing and ACK wire serialization remain in profile-specific adapters.
+- The R188607 occupation-rank parser was not moved in this pass because its exact dependency boundary and trace/helper visibility need to be established before extracting it; a blind copy risks duplicating business logic or changing provisional packet behavior.
+
+### Current status
+- Runtime startup Profile snapshot: implemented and source-checked.
+- GuildMatch reads of mutable global ClientProfileId: removed and regression assertion added.
+- GuildMatch parser isolation: outstanding; R188607 raw parser still nested in the R187237-named adapter.
+- No C# build, acceptance script execution, CI run or live-client test is claimed.
+
+### Next
+1. Extract the R188607 raw-wire parser into a dedicated R188607 adapter, preserving its existing body-length checks, wire IDs, traces and withheld-search behavior. Keep proven guild rank retrieval in the shared `GuildMatchHandle` service layer.
+2. Add an acceptance assertion that the R187237 adapter has no R188607 parser implementation and that the dispatcher routes by the immutable connection Profile.
+3. Recheck all profile-specific dispatch/serializer paths, then resume Lobby Core + Lobby Event Foundation work.
