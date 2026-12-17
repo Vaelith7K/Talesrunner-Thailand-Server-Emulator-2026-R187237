@@ -99,3 +99,45 @@ The initial audit above is a snapshot of revision `2d2a500...`. Since then, the 
 - Implementation details and verification boundary: `reports/R188607/R188607_Agent_Room_PerSession_Profile_Context_Implementation.md`.
 
 This closes the previously identified Agent-to-Room session-context gap. It does **not** close mixed-profile admission at AgentServer: Agent ClientConnection still snapshots the process-global profile, and the inspected startup has one client listener. Outer Agent RX/TX and profile-specific handler/serializer separation remain outstanding.
+
+
+## Follow-up audit — Agent listener fan-out and shared runtime state (2026-12-17)
+
+This pass inspected the current branch's Agent listener startup, connection lifecycle, and the shared event holders. It identifies additional blockers that must be addressed before enabling a second profile listener.
+
+### Confirmed listener and account registry coupling
+
+1. `Form1` creates the client listener as `ServerStatus.ServerActor` using only `Conf.AgentPort`. It separately creates the RoomServer and LoadBalance actors. The inspected startup does not create a second client-facing listener.
+2. `ClientConnection.CurrentAccounts` is a process-static `ConcurrentDictionary<int, Account>`, keyed by the generated session integer. Connection creation and disconnect publish online counts from this one global collection to `ServerStatus.LBServerActor`.
+3. `ServerStatus.ServerActor` is a single process-static actor reference. Existing global send/broadcast paths therefore have no explicit profile target. A second listener cannot safely be introduced by only constructing another `AgentServer(endpoint, profileId)`: connection admission, global fan-out, account enumeration, online counts and logout/notification paths must first be made listener/profile aware.
+4. The session integer is generated from `Session.Generate(ServerStatus.MyAgentID)`; the current source uses a process-global registry and does not attach the profile to its key. A composite identity (profile + session) or globally unique session contract must be established before splitting or sharing registries across listeners.
+
+### Event-domain shared holders
+
+The following event/mission holders are process-static and are loaded once during startup:
+
+- `MissionHolder`: mission condition maps, collection mission map, daily mission definitions, quest maps, quest-event set, reload state and a mission actor reference.
+- `EventPickBoardHolder`: dice-board set, event-pick-board definitions, basic-info map and HuMong pick-board data.
+- `AnniversaryHolder`: anniversary action and event definitions.
+
+These are currently global configuration/cache objects, not proof by themselves of cross-user reward leakage. Their DB source and semantics may be profile-neutral and shareable. Before multi-profile admission, each holder must be classified field-by-field as either (a) verified profile-neutral game data that may be shared, or (b) profile-specific definitions/state that must be partitioned by profile. User progress and reward claims must remain keyed to the correct account/database contract.
+
+### Lobby Event bootstrap findings
+
+- `LobbyHandle.Handle_ShowPage` reads a web-page type, marks account economy fields for refresh, and sends `ShowPage`. `ShowPage` only returns a configured URL for web-page types 0, 1, 2, 3, 6 and 27. It is not an Event data bootstrap packet.
+- The Event/Mission UI is driven by separate request opcodes routed in `ClientConnection`: daily mission list, finished count, event mission status, optional mission info, collection mission info, mission add/remove/update/complete/reward, attendance, event pick-board, competition schedule/points, season pass and anniversary requests.
+- `OnedayMission_EventStatusAck` currently documents its body as unmeasured: it echoes the group and appends 23 bytes of padding based on prior Overpop/RemainSize observations. Its own source explicitly says field meanings remain unknown. This must not be treated as a production-correct Event status serializer. Next work must recover the actual response layout from client packet evidence or disassembly before replacing the placeholder.
+- `DailyMissionInfo` returns a zero 64-bit body, whereas `GetUserDailyMission_ACK` serializes the account's mission definitions and finish counts. These are different ACK paths and should not be conflated during bootstrap work.
+- Attendance, Event Pick Board, Competition Event, Season Pass and Anniversary have concrete handler paths, but presence of a handler is not evidence that all request/response bodies, DB procedures, schedule gating or reward transaction semantics are complete.
+
+### Revised safe implementation order
+
+1. Finish the Agent admission/fan-out/account-registry design for profile-bound listeners. Do not enable a second listener until all process-global routing paths are classified.
+2. Introduce profile-scoped outer dispatcher/handler/serializer selection; no shared profile-dependent handler fallback.
+3. Keep verified profile-neutral event definition caches shared only after schema and source-table equivalence are established. Partition profile-specific definitions and all protocol-specific session state.
+4. Recover the true Event Mission Status ACK layout. Do not extend or reinterpret the current padded placeholder by guesswork.
+5. Implement and validate Lobby Event bootstrap as a request/response sequence, then proceed through Daily Mission/Event Status, Collection Helper, Season Pass and Schedule/Point/Lucky Bag.
+
+### Verification boundary
+
+This pass is a source inspection only. No production source was changed in this follow-up, no C# build or GitHub Actions run was performed, and no live R188607 client test was run. The findings above are architecture blockers and implementation evidence, not a claim that multi-profile admission or Lobby Event is complete.
