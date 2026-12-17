@@ -25,7 +25,7 @@ The master loader `0x140CE5200` calls the following parser functions with the co
 
 ### 1. ScriptCollectiveAttrConditionDesc
 
-At `0x140CCE960`, the receiver is preserved in `r15`. The parser forms `r14 = r15 + 0x90` (`0x140CCEEF0`) and performs a tree lookup/insertion against that header. On a missing key it allocates a `0x38` node, stores the integer key at node `+0x20`, initializes the payload string at node `+0x28`, and inserts it with `0x14002A880` (`0x140CC EFD4`, address normalized: `0x140CC EFD4`).
+At `0x140CCE960`, the receiver is preserved in `r15`. The parser forms `r14 = r15 + 0x90` (`0x140CCEEF0`) and performs a tree lookup/insertion against that header. On a missing key it allocates a `0x38` node, stores the integer key at node `+0x20`, initializes the payload string at node `+0x28`, and inserts it with `0x14002A880` (`0x140CCEFD4`).
 
 Therefore this resource populates a key-to-string map at **CClientItemList+0x90**, not the `+0x20` ItemEX registry. This parser does not directly establish a Type155 predicate-child array.
 
