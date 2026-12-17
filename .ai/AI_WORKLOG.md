@@ -3633,3 +3633,43 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 ### Change and verification
 - Updated `reports/R188607/R188607_Multi_Profile_Isolation_Audit.md` with this evidence and the required architecture decision.
 - No production source or LBS message schema was changed. No C# build, acceptance test execution, CI run or live client test was performed.
+
+
+## 2026-12-17 — Architecture correction: one selected profile per runtime
+
+### User clarification
+The user clarified that server startup selects only one Client Profile. There is no requirement to serve multiple profiles concurrently from one runtime, so creating separate ports/listeners per profile is unnecessary and incorrect for the current target.
+
+### Decision (supersedes earlier listener-routing proposals)
+- One AgentServer runtime selects one `ClientProfileId` at startup and starts one client-facing listener on the configured Agent port.
+- Every accepted connection inherits the same immutable profile snapshot from that runtime.
+- A different client version is served by a separately started server deployment/runtime with its own startup-selected profile; mixed-profile admission in one runtime is out of scope.
+- Maintain strict profile-specific RX/TX mapping, dispatcher, parser, ACK builder/serializer, validation and protocol-dependent session handling. Never use another profile's handler as fallback.
+- Shared Account registry, actor references, online counts and global broadcast paths are acceptable inside one single-profile runtime when otherwise correct.
+- LoadBalance broadcasts across registered Agent actors are cluster-wide Agent behavior, not profile/listener routing. Do not add ListenerId or per-profile routing to those messages for this requirement.
+- Session collision handling remains a separate correctness concern; it does not justify multi-listener or profile-keyed routing.
+
+### Rechecked source evidence
+- `AgentServer/AgentServer/AgentServer.cs`: explicit-profile constructor validates the selected profile and passes that same profile ID to all accepted ClientConnection children.
+- `AgentServer/AgentServer/Form1.cs`: startup creates one client-facing listener.
+- `AgentServer/AgentServer/Conf.cs`: one runtime-level `ClientProfileId` setting.
+- `AgentServer/AgentServer.Structuring.Opcode/ProtocolProfile.cs`: immutable profile snapshot and Strategy A one-client-version-per-server-instance documentation already match the intended model.
+- `LoadBalanceServer/LoadBalanceServer/AgentServer.cs`: cluster broadcasts and aggregate online counts are existing global Agent behavior; no listener identity is needed for profile selection.
+- `AgentServer/AgentServer.Function/Session.cs`: synchronized shared Random generator is present; it reduces time-seeded repetition but does not guarantee uniqueness. Keep fail-closed account reservation as a separate safeguard.
+
+### Explicitly removed from actionable backlog
+- ListenerId / listener group abstractions.
+- One port or listener per profile, AgentPort2 profile fan-out, or multiple listeners in one runtime.
+- Per-profile LoadBalance account-check routing and profile-aware global registry partitioning.
+- Composite ListenerId + Session identity introduced solely for multiple listeners.
+
+Earlier work-log entries documenting those proposals remain as historical context only and are superseded by this decision. Do not implement them.
+
+### Next engineering actions
+1. Finish a bounded audit of startup ProfileId validation and ensure the exact selected profile is snapshotted into every connection before packet handling.
+2. Verify RX/TX, dispatcher, parser and serializer boundaries are selected-profile-specific and do not fall back across profiles or reread mutable global profile settings in packet paths.
+3. Keep shared runtime services global unless a concrete correctness defect is found.
+4. Resume Foundation priority at Lobby Core + Lobby Event; do not let the architecture audit displace Event bootstrap work.
+
+### Verification boundary
+This pass re-fetched the relevant source files and updated the architecture documentation only. It did not change production C# source, run a build, execute acceptance tests, run CI, or perform a live client test.
