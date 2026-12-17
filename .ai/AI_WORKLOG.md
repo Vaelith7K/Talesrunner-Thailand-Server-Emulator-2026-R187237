@@ -3839,3 +3839,13 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Tower Event outer request routing was separately confirmed in ClientConnection and both Profile manifests; it is not a Room-inner translator concern.
 - Do not add a second mapping for logical 2166: OpcodeTxResolver rejects conflicting duplicate logical keys, and the numeric value belongs to another R188607 symbol. A proper fix needs a unique shared internal Farm Craft logical ID (or explicit semantic envelope), mapped to R187237 wire 2166 and R188607 wire 2158, while preserving the existing owner-approved R187237 TX activation boundary. No code mapping was added pending a safe activation design.
 - Source-level investigation only. No Node execution, C# build, CI or live-client test was performed.
+
+
+## 2026-12-18 — Farm Craft outer-TX evidence correction
+
+- Confirmed `eServer_FARM_CRAFT_PROTOCOL` is present in the R188607 TSV at wire opcode `2158`.
+- Confirmed the generated `R188607OpcodeTable` intersects native client symbols with the Server `Opcodes` enum. Farm Craft is absent from that table because no matching Server enum symbol exists; R188607 `ApprovedTxEntries` is empty and broad TX entries are derived only from the generated table.
+- Confirmed `Opcodes.cs` has no `FARM_CRAFT` symbol. The R187237 generated table also has no Farm Craft symbol.
+- Therefore a server logical TX mapping cannot be safely inferred from wire opcode 2158. No source mapping was added. Earlier wording that called this a confirmed Farm Craft TX defect is narrowed: the wire symbol is known, but the server packet serializer and forwarding path remain unlocated.
+- Next: locate the actual Farm Craft handler/serializer, trace RoomServer-to-AgentServer forwarding and the final SendAsync boundary, then choose a typed profile-aware wire representation only if evidence requires it.
+- Verification: source inspection only; no Node test execution, C# build, CI, or live-client test.
