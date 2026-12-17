@@ -7,7 +7,7 @@ Method: static PE64 disassembly, xrefs, pdata function-boundary checks, RTTI/COL
 
 ## Finding
 
-The three Collective-related resources are not loaded into the global `CClientItemList+0x20` tree at `0x14298A300`. They populate distinct structures owned by a `CCollectiveAttrBuilder` subobject in a separate global composite, while `ScriptCollectiveAttrConditionDesc.txt` populates the separate resource-registry object's `+0x90` nested keyed structure.
+The three Collective-related resources are not loaded into the global `CClientItemList+0x20` tree at `0x14298A300`. `ScriptCollectiveAttrConditionDesc.txt` targets the separate TLS-guarded resource-registry object at `0x142B66750`, member `+0x90`; `EssenCollectiveAttr.txt` and `EssenCollectiveRequiredCondition.txt` populate the distinct `CCollectiveAttrBuilder` subobject's `+0x20` and `+0x38` trees in another global composite.
 
 This is an ownership distinction, not proof that Type155 does or does not consume those structures. The ItemEX descriptor's `+0xB0` attachment to the builder remains unproven.
 
