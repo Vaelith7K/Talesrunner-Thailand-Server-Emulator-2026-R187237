@@ -3406,3 +3406,27 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - Same helper recognizes `RenewalChannelBtn` and builds a separate `yesno.gui` confirmation route; do not conflate it with `LobbyBtn`.
 - Binding boundary remains: no proof that LobbyEvent or SubLobbyFrame/EventChannelBtn emits `LobbyBtn`. Research repository recursive tree (5,557 paths) contains no root `gui/lobby/lobby.gui`; code search found no extracted LobbyBtn/RenewalChannelBtn binding. Need the resource action-binding data or live Client command trace.
 - Static binary/RTTI analysis only. No production code, opcode, SQL/schema, config, DB, Release build, runtime, or Live Client changes/tests. Rank 1 remains open; structural count remains 3/6.
+
+
+## 2026-12-17 — Emblem loader row-width and record-layout trace
+
+### Confirmed from the R188607 Client binary
+- Revalidated `trgame_unpacked(1).exe` SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Initialization `0x141043C70` calls the Emblem loaders in this order:
+  1. `0x141043D80` — `script/mission/tblEmblemInfo.txt`
+  2. `0x1410454B0` — `script/mission/tblEmblemPositionInfo.txt`
+  3. `0x141045E60` — `script/mission/EssenEmblemMissionInfo.txt`
+  4. `0x14104A1A0` — CharTitleInfo loader.
+- `tblEmblemInfo.txt` loader `0x141043D80` computes the number of parsed field descriptors (24-byte stride), requires at least two, and then enforces exact equality with 20. Other widths take the failure/cleanup path.
+- `EssenEmblemMissionInfo.txt` loader `0x141045E60` likewise computes field count using 24-byte descriptors and enforces exactly 7 fields. Indices 3–6 are individually retrieved and passed through the same indirect scalar-conversion slot at `0x141C67320`, whose 32-bit results are stored in the temporary row.
+- Copy routine `0x1410453C0`, used on the EmblemInfo manager insertion path, copies a record with fields at offsets `+0x00`, `+0x08`, `+0x28..`, `+0x50`, `+0x70`, and `+0x90/+0x94`; the copied object extent is at least `0x98` bytes. The exact input-column-to-member crosswalk remains pending.
+- The EmblemInfo insertion path is visible around `0x141045181..0x1410451A8`, where the manager collection helper is called and the record copy routine follows.
+
+### Durable research artifact
+- Added `reports/R188607/R188607_Emblem_Loader_Schema_Trace.md` to the active branch. It records the fixed row widths, record layout evidence, and unresolved schema/protocol questions.
+
+### Not done / verification boundary
+- No production C#, opcode mapping, SQL/schema, DB, or runtime configuration was changed.
+- No Release build or live Client test was run.
+- `tblEmblemPositionInfo.txt` internal key/duplicate behavior, semantic column names, exact EmblemInfo column crosswalk, Essen mission persistence, and server-side protocol ownership remain open.
+- Rank 1 remains open; structural inventory remains 3/6. This loader discovery is additional evidence within the existing Rank 1 work, not a reason to advance to Rank 2.
