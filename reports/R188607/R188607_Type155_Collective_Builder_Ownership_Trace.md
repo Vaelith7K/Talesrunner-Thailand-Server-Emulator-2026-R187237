@@ -27,7 +27,7 @@ The master loader `0x140CE5200` calls the following parser functions with the co
 
 At `0x140CCE960`, the receiver is preserved in `r15`. The parser forms `r14 = r15 + 0x90` (`0x140CCEEF0`) and performs an ordered-tree lookup against that header. On a missing outer key it allocates a `0x38` node, stores the integer key at node `+0x20`, and initializes a nested tree object referenced from node `+0x28`. The parser then calls `0x1400A2AB0` to obtain/create a nested keyed value and copies the parsed string into that value. The nearby call to `0x14002A880` (`0x140CCEFD4`) only increments the qword at its RCX object's `+0x08`; its complete body is `inc [rcx+8]; ret`, so it is not the outer tree's link/rebalance insertion routine. The exact outer-node relinking helper is not yet isolated.
 
-The proven destination is the parser's nested keyed structure rooted from **CClientItemList+0x90**, not the `+0x20` ItemEX registry. Its two-key-plus-string shape is consistent with the resource schema `fdConditionType,fdConditionValue,fdDesc`, but exact field-to-offset semantics remain strongly supported rather than independently proven. This parser does not directly establish a Type155 predicate-child array.
+The proven destination is the parser's nested keyed structure rooted from **resource-registry object `0x142B66750 + 0x90` (`0x142B667E0`)**, not the `CClientItemList+0x20` ItemEX registry. Its two-key-plus-string shape is consistent with the resource schema `fdConditionType,fdConditionValue,fdDesc`, but exact field-to-offset semantics remain strongly supported rather than independently proven. This parser does not directly establish a Type155 predicate-child array.
 
 ### 2. EssenCollectiveAttr
 
@@ -58,14 +58,15 @@ The virtual evaluator `0x1419837F0` iterates packed 64-bit entries from a suppli
 |---|---|---|
 | Global CClientItemList object | `0x14298A2E0` | Client item-list singleton |
 | CClientItemList `+0x20` root | `0x14298A300` | Target Type155/ItemEX registry; population still unresolved |
-| CClientItemList `+0x90` tree | `0x14298A370` | ScriptCollectiveAttrConditionDesc nested keyed description structure |
+| TLS-guarded resource-registry object | `0x142B66750` | Returned by `0x1419D2E20`; passed as RCX to `0x140CE5200` |
+| Resource-registry `+0x90` tree | `0x142B667E0` | ScriptCollectiveAttrConditionDesc nested keyed description structure |
 | Global Collective composite | `0x142B665B0` | Returned by `0x1419708C0` |
 | CCollectiveAttrBuilder subobject | `0x142B66648` | Composite `+0x98`; distinct object |
 | Builder tree `+0x20` | `0x142B66668` | EssenCollectiveAttr data |
 | Builder tree `+0x38` | `0x142B66680` | EssenCollectiveRequiredCondition data |
 | Builder condition checker `+0x08` | `0x142B66650` | CCollectiveAttrConditionCheck pointer |
 
-The addresses and receiver arithmetic are distinct. Do not treat a matching resource key, shared concept/name, or helper condition ID as proof that a Collective record is attached to an ItemEX node in `CClientItemList+0x20`.
+The addresses and receiver arithmetic are distinct. `0x140CE5200` receives the resource-registry object returned by `0x1419D2E20`, not the CClientItemList singleton. Do not treat a matching resource key, shared concept/name, or helper condition ID as proof that a Collective record is attached to an ItemEX node in `CClientItemList+0x20`.
 
 ## Next proof obligations
 
