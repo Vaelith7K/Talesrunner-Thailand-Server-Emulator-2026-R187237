@@ -305,7 +305,7 @@ namespace RoomServer.Structuring
 					: logicalOpcode;
 				Serilog.Log.Information(
 					"GuildMatch ROOM_TX_QUEUED profile={0} user={1} session={2} room={3} roomKind=79 packetKind={4} logicalOpcode={5} outputOpcode={6} bytes={7}",
-					global::RoomServer.Conf.ClientProfileId, UserNum, Session, CurrentRoomId, packet.IsRoomOpcodePacket ? "inner" : "outer",
+					ProtocolProfileId, UserNum, Session, CurrentRoomId, packet.IsRoomOpcodePacket ? "inner" : "outer",
 					logicalOpcode, outputOpcode, bytes.Length);
 			}
 			AgentConnect.Tell(bytes);
