@@ -111,5 +111,32 @@ namespace AgentServer.Packet
 				}
 		
 				
+		public static void Handle_GetGuildInfoRequest(ClientConnection client, byte[] packet, byte last)
+		{
+			if (!IsR188607(client)) return;
+			GuildMatchR187237Handle.Handle_GetGuildInfoRequestCore(client, packet, last, 1378, 1447, "R188607");
+		}
+
+		public static void Handle_MyPartyInfoRequest(ClientConnection client, byte[] packet, byte last)
+		{
+			if (!IsR188607(client)) return;
+			GuildMatchR187237Handle.Handle_MyPartyInfoRequestCore(client, packet, last, 191);
+		}
+
+		public static void HandleProtocol(ClientConnection client, byte[] packet, byte last)
+		{
+			if (!IsR188607(client)) return;
+			int bodyBytes = GetBodyLength(packet);
+			if (TryHandle(client, packet, last, bodyBytes)) return;
+			Log.Warning("R188607 GuildMatch protocol packet not recognized user={0} guild={1} bodyBytes={2}; legacy profile parser bypassed", GetUserNum(client), GetGuildNum(client), bodyBytes);
+			GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null,
+				"R188607_OCCUPATION_RANK_UNHANDLED", 561, bodyBytes, "reason=profile_parser_no_match;legacy_fallback=blocked");
+		}
+
+		private static bool IsR188607(ClientConnection client)
+		{
+			return client != null && client.Profile != null && string.Equals(client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase);
+		}
+
 	}
 }
