@@ -86,12 +86,22 @@ namespace AgentServer.Network.Connections
 		}
 
 		public ClientConnection(IActorRef client, EndPoint remote)
-			: this(client, remote, Conf.ClientProfileId)
+			: this(client, remote, ProtocolProfile.Create(Conf.ClientProfileId, Conf.EnableRxTranslation, Conf.EnableTxTranslation, Conf.EnableBroadSystemMappings))
 		{
 		}
 
 		public ClientConnection(IActorRef client, EndPoint remote, string profileId)
+			: this(client, remote, ProtocolProfile.Create(profileId, Conf.EnableRxTranslation, Conf.EnableTxTranslation, Conf.EnableBroadSystemMappings))
 		{
+		}
+
+		/// <summary>Creates a connection using the immutable profile selected by its owning listener.</summary>
+		public ClientConnection(IActorRef client, EndPoint remote, ProtocolProfile profile)
+		{
+			if (profile == null)
+			{
+				throw new ArgumentNullException(nameof(profile));
+			}
 			ClientConnection clientConnection = this;
 			UntypedActor.Context.Watch(client);
 			_connection = client;
@@ -100,7 +110,7 @@ namespace AgentServer.Network.Connections
 			Log.Information("Client: {0} connected", IP);
 			DDOS_Filter(IP, 1);
 			session = Session.Generate(ServerStatus.MyAgentID);
-			Profile = ProtocolProfile.Create(profileId, Conf.EnableRxTranslation, Conf.EnableTxTranslation, Conf.EnableBroadSystemMappings);
+			Profile = profile;
 			ConnectionId = ProtocolDump.NewConnectionId();
 			Account account2 = (CurrentAccount = new Account
 			{
