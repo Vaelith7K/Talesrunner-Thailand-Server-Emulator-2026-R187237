@@ -2022,3 +2022,22 @@ Withdraw the earlier attribution of class ID `0xE1` to `CTREventChannelRenewalUI
 - `CTREventChannelRenewalUI` exists, loads its own resource, and is instantiated by separate factory/state paths; no proven edge from `LobbyEvent` to that class has been found.
 - The decisive missing artifact is the R188607 `gui\\lobby\\lobby.gui` file or the extracted GUI resource bundle containing its control/action bindings. The current research repository does not contain that generic Lobby GUI resource.
 - No production C# handler, opcode mapping, SQL/schema, migration, or database was changed. No Release build, runtime test, or live Client test is claimed.
+
+
+## 2026-12-17 — LobbyEvent period-gate and action-binding boundary
+
+A focused re-read of the R188607 executable's LobbyEvent helper establishes an additional control-visibility condition:
+
+- The LobbyEvent control constructor `0x1410761F0..0x141076455` calls helper `0x1410765C0` with the control name `LobbyEvent` at VA `0x141ED6A88`.
+- In `0x1410765C0..0x14107717F`, the exact `LobbyEvent` string branch compares the control name and constructs lower/upper date bounds from the literal tokens `20060929000000` and `20061014000000` (runtime VAs `0x141ED6B38` and `0x141ED6B68`). It then compares the current time value against those bounds and returns a Boolean used by the constructor before the control's follow-up visual update calls.
+- This proves LobbyEvent has a compiled, name-specific period gate in addition to its image/control construction. The literal values are recorded as raw date tokens; do not infer calendar/timezone semantics or claim that the control is currently hidden without validating the date parser and runtime clock source.
+- Other neighboring branches in the same helper contain distinct names and separate date tokens (including `TREvent`, `EXEvent`, `PROom4`, `LunarNewYear`, and `WhiteDay`); they are not interchangeable with LobbyEvent's gate.
+
+### Click/command binding remains unresolved
+
+- The executable command handler accepts a generic `Popup_` prefix and routes suffix `PierootPartyBtn` to `jsonEventPageInfo.txt`, but the research repository does not contain `gui\\lobby\\lobby.gui` or an equivalent generic Lobby GUI action-binding file.
+- Global repository searches for `gui\\lobby\\lobby.gui`, `Popup_PierootPartyBtn`, and the `LobbyEvent`/image identifier combination found no matching source resource. This absence is a repository-coverage limitation, not proof the Client package lacks the resource.
+- Therefore do not claim that clicking LobbyEvent dispatches `Popup_PierootPartyBtn`, opens `CLobbyEventPopupDlg`, or opens `CTREventChannelRenewalUI`. The name-specific period gate is not a click binding.
+- No implementation is authorized by this evidence. The next useful input is the extracted generic Lobby GUI/action-binding resource (or its containing resource package), after which the button's command can be matched against the existing `CTRLobbyUI` command handler.
+
+No production C#, opcode mapping, SQL/schema/migration, runtime configuration, or database changed. No Release build, runtime test, or Live Client test is claimed. Rank 1 remains open; structural inventory remains 3/6.
