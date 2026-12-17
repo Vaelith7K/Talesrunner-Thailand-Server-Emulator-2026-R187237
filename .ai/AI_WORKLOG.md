@@ -3322,3 +3322,12 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - The generic CTRLobbyUI command handler supports `Popup_` and `PierootPartyBtn` routes, but the research tree lacks generic `gui\\lobby\\lobby.gui` action-binding data. Global repository search did not locate it. Thus no proof that LobbyEvent dispatches `Popup_PierootPartyBtn`, opens CLobbyEventPopupDlg, or opens CTREventChannelRenewalUI.
 - Audit updated with the new period gate and explicit evidence boundary. No production code, opcode, SQL/schema, config, DB, build, runtime, or live Client changes/tests.
 - Rank 1 remains open; structural inventory remains 3/6.
+
+
+## 2026-12-17 — LobbyEvent date parser and clock-source confirmation
+
+- Disassembled date parser 0x141939F00 called by the exact LobbyEvent branch. It validates a 14-digit YYYYMMDDHHMMSS token, decodes date/time fields, validates month 1–12 and time fields 0–59, and converts through a Windows time-conversion API. Full month-specific day validation and timezone policy are not established.
+- Traced current-time acquisition: helper 0x140ECD820 returns a lazy-initialized clock object. When active, its base/offset/rate/clamp fields produce the current internal time; when inactive, the LobbyEvent helper uses fallback 0x1400374D0, which obtains Windows system FILETIME and converts it to the internal scale. The live active/inactive branch and timezone are not known.
+- The LobbyEvent period comparison is inclusive: lower-bound > now or upper-bound < now returns false. Constructor 0x1410761F0 calls visual-update routines 0x141076510 and 0x141076560 only when the helper returns true. This proves a date gate on follow-up UI updates, not actual rendered visibility or click binding.
+- Updated the Lobby/Event audit with parser, clock, and comparison semantics. Still no generic Lobby GUI action-binding resource, so the LobbyEvent-to-command/UI transition remains unresolved.
+- Static executable analysis only. No production C#, opcode mapping, SQL/schema/migration, config, database, Release build, runtime, or Live Client changes/tests. Rank 1 remains open; structural inventory remains 3/6.
