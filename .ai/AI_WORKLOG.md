@@ -3859,3 +3859,14 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - The earlier check of AgentServer `Opcodes.cs` was the wrong namespace and did not resolve the Room-inner mapping. The serializer/call site emitting this opcode remains unlocated.
 - No code mapping change was made. Next trace exact uses of `eServer_FARM_CRAFT_PROTOCOL` / `WriteRoomOpcode(2166)`, identify direction and packet boundary, then verify R187237 wire value before any profile-specific mapping.
 - Source inspection only; no Node test execution, C# build, CI, or live-client test.
+
+
+## 2026-12-18 — Farm Craft dual-boundary Profile mapping implemented
+
+- Confirmed the native symbol from both CSVs: R187237 wire 2166, R188607 wire 2158; shared Room logical ID 2166.
+- Traced inbound: profile-specific packed Room outer envelope (R187237 1885 / R188607 824) -> `GameRoomHandle.Handle_PackedRoomWrap` -> `RM_Packet` -> session-profile `RoomOpcodeTranslator.TryTranslateRx` -> RoomServer FarmCraft subcommand dispatch. Added Room RX/TX mappings for both Profiles (R187237 identity 2166; R188607 2158 <-> 2166).
+- Traced outbound separately: FarmCraft serializers use `ns.WriteOP`, not `WriteRoomOpcode`; RoomServer Account therefore forwards these as non-RMI raw bytes. AgentServer's non-RMI receive branch calls `ClientConnection.SendAsync(byte[])`, which applies the Profile outer TX resolver. Added shared AgentServer logical enum `eServer_FARM_CRAFT_PROTOCOL=2166`, R187237 identity manifest row, and R188607 approved RX/TX pair (2158 -> 2166; 2166 -> 2158), gated by existing translation flags.
+- Corrected R187237 table generator input from `csv/trgame_unpacked_opcode.csv` (R188607) to `csv/archive/R187237/trgame_unpacked_opcode.csv`. Exact table comparison also found and restored omitted R187237 row `eServer_MISSION_USER_MISSION_UPDATE_FAILED_ACK` (wire 1841, logical 257).
+- R187237 Agent manifest: 738 entries / 104 identity / 634 reshuffled. R188607 Agent manifest: 729 entries / 18 identity / 711 reshuffled. Preserved existing R188607 Game Option cross-name alias in its generator. Room translators: 260 mappings per Profile / 520 RX+TX dictionary pairs.
+- Updated R187237 carryover and mutation-control fixtures, R188607 profile acceptance assertions, and the Multi Profile Isolation Audit.
+- Static source/table consistency checks passed. No Node acceptance execution, generator execution, C# build, CI, or live-client validation was performed.
