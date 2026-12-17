@@ -3562,3 +3562,27 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - Confirmed DailyMissionInfo (zero 64-bit body) and GetUserDailyMission_ACK (mission definitions + finish counts) are distinct response paths.
 - Updated `reports/R188607/R188607_Multi_Profile_Isolation_Audit.md` with the findings and safe implementation order.
 - No production source was changed in this pass; no C# build, CI run or live client test is claimed.
+
+
+## 2026-12-17 — Fail-closed Agent session registry reservation
+
+### Source trace
+- `AgentServer/AgentServer.Packet/LoginHandle.cs` authenticated login path previously ignored the Boolean result of `ClientConnection.CurrentAccounts.TryAdd(Client.session, ...)`.
+- If the process-wide session key was already occupied, the new Account was not registered but the handler could still send a successful login-auth ACK.
+- `AgentServer/AgentServer.Network.Connection/ClientConnection.cs` allocates the session via `Session.Generate(ServerStatus.MyAgentID)`; `Form1.cs` still starts one listener on `Conf.AgentPort` and stores it in the single static `ServerStatus.ServerActor`.
+- `ServerStatus.ServerActor` and `LBServerActor` remain process-static actor references. The global Account registry is also used by admin enumeration, duplicate-login checks, online counts and disconnect cleanup.
+
+### Implementation
+- Updated `AgentServer/AgentServer.Packet/LoginHandle.cs`: build the authenticated Account as a candidate, insert it first, and assign it to `Client.CurrentAccount` only after successful `TryAdd`.
+- On failed reservation, the handler now flips the auth result to false, marks the connection placeholder Account blocked, logs session/profile/IP context, and sends the existing failed auth ACK path.
+- Updated `tools/tests/room_profile_session_context_acceptance.js` with a source assertion for the fail-closed reservation behavior.
+
+### Verification boundary
+- GitHub fetch confirmed the new source block and updated acceptance script are present.
+- The acceptance script was not executed in this pass. No C# build, CI run, or live client test is claimed.
+- This guards against silent registry reservation failure; it does not prove Session.Generate uniqueness and does not implement or enable a second listener.
+
+### Next
+- Trace `Session.Generate` and all actor fan-out/reload/logout routes.
+- Design the profile-bound listener group and broadcast contract before changing startup.
+- Keep profile-specific dispatcher/handler/serializer boundaries independent; do not use the global registry as a substitute for profile isolation.
