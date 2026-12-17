@@ -240,7 +240,7 @@ namespace RoomServer.Structuring
 			return false;
 		}
 
-		private byte[] TranslateRoomInnerTx(byte[] packet)
+		private byte[] TranslateRoomInnerTx(byte[] packet, string logicalOpcodeSymbol = null)
 		{
 			if (packet == null || packet.Length < 2)
 			{
@@ -250,6 +250,16 @@ namespace RoomServer.Structuring
 			if (!global::RoomServer.Structuring.Opcode.RoomOpcodeTranslator.IsSupportedProfile(ProtocolProfileId))
 			{
 				Serilog.Log.Error("Room TX dropped: missing or unsupported session profile={0} user={1} session={2}", ProtocolProfileId, UserNum, Session);
+				return null;
+			}
+			// RoomOpcodes contains two different semantic symbols with logical value 1297.
+			// Never infer which packet it is from the ushort alone: only the checkpoint ACK
+			// has a proven wire mapping. The notify packet and unlabelled raw-byte sends fail closed.
+			if (logicalOpcode == 1297 && !string.Equals(logicalOpcodeSymbol,
+				"eRoom_SURVIVAL_RANDOM_GAMEOVER_CHECK_POINT_ACK", StringComparison.Ordinal))
+			{
+				Serilog.Log.Warning("Ambiguous room TX opcode dropped profile={0} logical={1} symbol={2} user={3} session={4}",
+					ProtocolProfileId, logicalOpcode, logicalOpcodeSymbol ?? string.Empty, UserNum, Session);
 				return null;
 			}
 			if (!global::RoomServer.Structuring.Opcode.RoomOpcodeTranslator.TryTranslateTx(ProtocolProfileId, logicalOpcode, out ushort wireOpcode))
@@ -291,7 +301,7 @@ namespace RoomServer.Structuring
 			bool isGuildMatchRoom = currentRoom != null && currentRoom.RoomKindID == 79;
 			if (packet.IsRoomOpcodePacket)
 			{
-				bytes = TranslateRoomInnerTx(bytes);
+				bytes = TranslateRoomInnerTx(bytes, packet.RoomOpcodeSymbol);
 				if (bytes == null) return;
 				bytes = WrapRoomInnerPacket(bytes);
 			}
