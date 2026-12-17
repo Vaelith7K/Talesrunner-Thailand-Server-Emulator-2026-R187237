@@ -36,6 +36,9 @@ namespace RoomServer.Structuring
 
 		public int Session { get; set; }
 
+		/// <summary>Immutable client protocol profile captured from the Agent-to-Room enter-session envelope.</summary>
+		public string ProtocolProfileId { get; set; } = string.Empty;
+
 		public int ServerID { get; set; }
 
 		public int UserNum { get; set; }
@@ -244,9 +247,14 @@ namespace RoomServer.Structuring
 				return packet;
 			}
 			ushort logicalOpcode = BitConverter.ToUInt16(packet, 0);
-			if (!global::RoomServer.Structuring.Opcode.RoomOpcodeTranslator.TryTranslateTx(logicalOpcode, out ushort wireOpcode))
+			if (!global::RoomServer.Structuring.Opcode.RoomOpcodeTranslator.IsSupportedProfile(ProtocolProfileId))
 			{
-				Serilog.Log.Warning("Unmapped legacy room TX opcode passed through profile={0} logical={1} user={2} session={3}", global::RoomServer.Conf.ClientProfileId, logicalOpcode, UserNum, Session);
+				Serilog.Log.Error("Room TX dropped: missing or unsupported session profile={0} user={1} session={2}", ProtocolProfileId, UserNum, Session);
+				return null;
+			}
+			if (!global::RoomServer.Structuring.Opcode.RoomOpcodeTranslator.TryTranslateTx(ProtocolProfileId, logicalOpcode, out ushort wireOpcode))
+			{
+				Serilog.Log.Warning("Unmapped room TX opcode profile={0} logical={1} user={2} session={3}", ProtocolProfileId, logicalOpcode, UserNum, Session);
 				return packet;
 			}
 			byte[] translated = new byte[packet.Length];
@@ -281,7 +289,9 @@ namespace RoomServer.Structuring
 			bool isGuildMatchRoom = currentRoom != null && currentRoom.RoomKindID == 79;
 			if (packet.IsRoomOpcodePacket)
 			{
-				bytes = WrapRoomInnerPacket(TranslateRoomInnerTx(bytes));
+				bytes = TranslateRoomInnerTx(bytes);
+				if (bytes == null) return;
+				bytes = WrapRoomInnerPacket(bytes);
 			}
 			if (isStartLoadingAck)
 			{
@@ -304,7 +314,9 @@ namespace RoomServer.Structuring
 		// Byte-array sends from the RoomServer are client room-inner packets forwarded by Agent.
 		public void SendAsync(byte[] msg)
 		{
-			AgentConnect.Tell(WrapRoomInnerPacket(TranslateRoomInnerTx(msg)));
+			byte[] translated = TranslateRoomInnerTx(msg);
+			if (translated == null) return;
+			AgentConnect.Tell(WrapRoomInnerPacket(translated));
 		}
 
 		public void SelectRelayTeam(byte relayteampos)
