@@ -3870,3 +3870,11 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - R187237 Agent manifest: 738 entries / 104 identity / 634 reshuffled. R188607 Agent manifest: 729 entries / 18 identity / 711 reshuffled. Preserved existing R188607 Game Option cross-name alias in its generator. Room translators: 260 mappings per Profile / 520 RX+TX dictionary pairs.
 - Updated R187237 carryover and mutation-control fixtures, R188607 profile acceptance assertions, and the Multi Profile Isolation Audit.
 - Static source/table consistency checks passed. No Node acceptance execution, generator execution, C# build, CI, or live-client validation was performed.
+
+
+### 2026-12-18 — Room opcode collision and serializer boundary audit
+- Parsed the complete `RoomOpcodes.cs` enum (268 declarations): 266 `eRoom_*` symbols, the packed protocol wrapper, and the FarmCraft alias. Only one duplicate numeric value exists: logical 1297 is shared by `eRoom_SURVIVAL_RANDOM_GAMEOVER_CHECK_POINT_ACK` and `eRoom_SURVIVAL_RANDOM_GAMEOVER_NOTIFY`.
+- Verified both 1297 serializers carry explicit semantic symbols through `NetPacket.WriteRoomOpcode(logicalOpcode, logicalSymbol)`. `Account.TranslateRoomInnerTx` permits only the checkpoint ACK mapping and drops the notify/unlabelled case. No additional numeric collision was found.
+- Cross-checked R187237 translator comments against enum names: 259 exact `eRoom_*` symbols plus FarmCraft are mapped; seven remain intentionally unmapped (the ambiguous 1297 notify plus `eRoom_EnterEvent`, `eRoom_GetBox`, `eRoom_GetBox2`, `eRoom_GiveUP`, `eRoom_UserGetItemInfo`, and `eRoom_RX_1824`). No speculative aliases added.
+- Reconfirmed the three FarmCraft RoomServer serializers use ordinary `ns.WriteOP(RoomOpcodes.eServer_FARM_CRAFT_PROTOCOL)`, while Room-inner serializers use `WriteRoomOpcode`; this preserves the distinct outer-TX versus packed-inner-RX boundary.
+- Source inspection only. No Node execution, C# build, CI, or live-client validation was run.
