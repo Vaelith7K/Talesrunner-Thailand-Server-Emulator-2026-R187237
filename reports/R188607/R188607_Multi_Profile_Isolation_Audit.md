@@ -496,3 +496,18 @@ This symbol crosses **two distinct boundaries**, which explains why inspecting o
 ### Verification boundary
 
 Static source/table consistency checks passed for the evidence-derived values, generated-table row sets, mapping uniqueness, Profile-specific Room RX/TX pairs, and updated acceptance assertions. The Node acceptance scripts, generator execution, C# build, CI, and live-client test have **not** been run in this environment. Do not treat source inspection as runtime validation.
+
+
+## Room opcode collision and serializer-boundary audit — 2026-12-18
+
+A full enum-level check was performed after the FarmCraft dual-boundary mapping was implemented:
+
+- `RoomOpcodes.cs` contains 268 declarations: 266 `eRoom_*` symbols, `eRoomProtocol_WRAP`, and the cross-namespace `eServer_FARM_CRAFT_PROTOCOL` alias.
+- Exactly one duplicate logical numeric value exists: **1297**, shared by `eRoom_SURVIVAL_RANDOM_GAMEOVER_CHECK_POINT_ACK` and `eRoom_SURVIVAL_RANDOM_GAMEOVER_NOTIFY`.
+- Both corresponding serializers pass explicit semantic symbols to `NetPacket.WriteRoomOpcode(logicalOpcode, logicalSymbol)`. `Account.TranslateRoomInnerTx` only permits the proven checkpoint-ACK mapping and drops the notify or unlabelled 1297 packet. No other duplicate numeric value was found.
+- R187237 has 259 exact `eRoom_*` mappings plus the FarmCraft alias. Seven symbols intentionally remain unmapped: `eRoom_SURVIVAL_RANDOM_GAMEOVER_NOTIFY`, `eRoom_EnterEvent`, `eRoom_GetBox`, `eRoom_GetBox2`, `eRoom_GiveUP`, `eRoom_UserGetItemInfo`, and `eRoom_RX_1824`. No guessed mappings were added.
+- The FarmCraft serializer path remains distinct from packed Room-inner TX: its three RoomServer serializers use ordinary `ns.WriteOP`, while normal Room-inner serializers mark packets with `WriteRoomOpcode`. Do not collapse these paths.
+
+This addendum supersedes the earlier provisional FarmCraft notes in this report that stated its serializer/forwarding path was not located or that the FarmCraft mapping was absent. The later **Farm Craft dual-boundary Profile mapping** section is the current evidence-backed status.
+
+Verification remains source-level only. No Node acceptance execution, C# build, CI, or live-client validation is claimed.
