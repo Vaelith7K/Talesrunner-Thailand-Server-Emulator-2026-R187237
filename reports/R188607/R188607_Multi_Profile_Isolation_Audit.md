@@ -381,3 +381,20 @@ The earlier ListenerId/multi-listener recommendations remain in this document so
 - Changed the unmapped TX path to return null after logging. Both NetPacket sends marked as room-inner and raw byte-array room-inner sends pass through this method, so unsupported output is dropped before wrapping/forwarding.
 - Updated the R187237 translator header count to 8 unmapped enum members (267 enum symbols, 259 mapped symbols).
 - Static acceptance now checks that unmapped TX is dropped. Runtime/build validation remains outstanding.
+
+
+### Unmapped Room opcode classification — 2026-12-17
+
+The eight unmatched legacy enum members were checked against the R188607 opcode TSV and the corresponding RoomServer handlers/serializers. They are not a blanket request to add eight translator rows:
+
+| Legacy enum symbol | Classification | Decision |
+|---|---|---|
+| `eRoom_SURVIVAL_RANDOM_GAMEOVER_NOTIFY` | **Active Room-inner TX.** `RandomGameOver_Die2` emits it with `WriteRoomOpcode`, reached from `NormalRoom.RandomGameOverNotify`. The R188607 TSV has no same-name notify symbol; it has separate checkpoint and race-length request/ACK symbols only. | Keep unmapped and fail closed. Do not alias it to checkpoint ACK (the legacy numeric value 1297 is shared by that different enum member) or infer a replacement from nearby numbers. Requires packet capture/client evidence to identify a valid R188607 equivalent. |
+| `eServer_FARM_CRAFT_PROTOCOL` | **Outer packet, not Room-inner.** Farm-craft serializers call `ns.WriteOP(RoomOpcodes.eServer_FARM_CRAFT_PROTOCOL)`, not `WriteRoomOpcode`. R188607 TSV contains `eServer_FARM_CRAFT_PROTOCOL` at wire opcode 2158. | Exclude from Room-inner translator. Its normal outer-opcode path must be audited separately if profile translation is required there. |
+| `eRoom_EnterEvent` | Legacy Tower Event enum name. Current `TowerEvent.cs` sends `TowerEvent_Enter_ACK`, whose serializer writes `eServer_TOWER_OF_ORDEAL_EVENT_ENTER_ACK` using `ns.WriteOP`. | Do not add a Room-inner alias; Tower Event is using the outer server-opcode family. |
+| `eRoom_GetBox`, `eRoom_GetBox2`, `eRoom_GiveUP`, `eRoom_UserGetItemInfo` | Legacy Tower Event enum names. Current handler responses use the `eServer_TOWER_OF_ORDEAL_EVENT_*` serializers with `ns.WriteOP`; the R188607 TSV has distinct outer request/ACK entries for get item, quiz box, give-up and box-list operations. | Exclude from Room-inner translator. Preserve outer opcode handling and verify request dispatch in the outer packet router as a separate audit. |
+| `eRoom_RX_1824` | No active serializer/handler use was found in the targeted source paths inspected in this pass. | Leave unmapped; do not invent an alias. Retain as unresolved legacy enum until a concrete call site or capture is found. |
+
+This classification supersedes earlier notes that treated all eight entries as generic legacy values or suggested preserving unmapped TX packets. The fail-closed TX change remains correct: the active RandomGameOver notify currently has no proven R188607 wire mapping and is dropped rather than leaking legacy opcode 1297. The Farm Craft and Tower Event entries are not candidates for this Room-inner translator because their observed serializers use the outer opcode writer.
+
+Scope limitation: this was a targeted classification of the eight unmatched symbols and their directly related handlers/serializers, not yet a complete repository-wide enumeration of every `WriteRoomOpcode` call site. Continue the serializer scan before declaring the Room TX audit complete. No opcode mappings were added in this pass.
