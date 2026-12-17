@@ -96,3 +96,10 @@ The two checked-in outer opcode manifests currently assign identical initial log
 The LoadBalance hash-check handler reads two 32-bit values and a length-prefixed hash string, then returns the hash-check result. It does not read or retain a ClientProfileId. Therefore, the first login/auth opcode alone is not a safe profile discriminator. The parsed LOGIN_REQ protocol-version field has not been proven unique between these two client builds and must not be treated as a discriminator without comparative packet evidence.
 
 The static acceptance script now checks these shared login opcodes and the absence of a profile field in the current LoadBalance hash handler, in addition to the Agent/Room profile-context path.
+
+
+## Follow-up static verification
+
+After the explicit Agent listener constructor was added, the complete cross-service source assertions were re-run against the latest GitHub file contents: **18/18 passed**. These checks cover the three entry-envelope writers, Room parser/session storage, Room RX/TX profile selection, explicit Agent listener profile propagation, per-connection snapshot use, and the shared initial login opcodes / missing LoadBalance profile discriminator.
+
+This is a manual source-level verification. The committed Node test has not yet been executed by GitHub Actions, and no C# build or live client test has been run.
