@@ -111,3 +111,13 @@ The exact Client resource argument-to-parser mapping and destination owners are 
 The previous crosswalk's resource-schema and EmblemInfo/ItemEX key-intersection facts remain unchanged. However, the earlier statement that it was unknown whether the Collective resources were parsed into a separate manager can now be narrowed: two resources populate the separate Collective builder; the description resource targets resource-registry +0x90 (`0x142B667E0`), not CClientItemList. None of these parser destinations is CClientItemList +0x20.
 
 **Still unknown:** whether the ItemEX Type-3 descriptor's +0xB0 child references any of these maps/checkers; whether Type155 uses the Collective builder's condition checker; the actual +0x20 registry writer; and the durable Server-side source of the progress count. Do not treat the 305-key EmblemInfo/ItemEX intersection as progress or ownership.
+
+
+## 8. 2026-12-18 Type-3 runtime tree owner separation
+
+Do not conflate the ItemDescEx resource tree with the runtime Type-3 tree:
+
+- ItemDescEx path `tblAvatarItemDescEx.txt` is passed to parser `0x140CC1520`, which receives the resource-registry object `0x142B66750` and builds its `+0x20` map at `0x142B66770`.
+- Runtime Type-3 lookup in `0x1411E8600` reads the separate CClientItemList `+0x20` tree at `0x14298A300`, using input `+0x1C` as the lookup key and descriptor `+0x28` / type `+0x20 == 3` / condition pointer `+0xB0`.
+
+A copy, alias, or independent writer connecting these owners remains unproven. The ItemDescEx map is a plausible upstream data source, not a proven CClientItemList writer.
