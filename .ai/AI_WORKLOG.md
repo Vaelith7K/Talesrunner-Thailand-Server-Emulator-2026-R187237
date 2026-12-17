@@ -3438,3 +3438,26 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - It retrieves token positions 0, 1, 2, 3, and 4 at offsets `+0x00`, `+0x20`, `+0x40`, `+0x60`, and `+0x80`, passing each through indirect scalar-conversion slot `0x141C67320`.
 - The five 32-bit results form a 20-byte record. The first DWORD is used as the key in a key-ordered tree; the remaining four DWORDs are stored as the row payload. Extra tokens beyond the first five are not shown being consumed by this row-record path.
 - Updated `reports/R188607/R188607_Emblem_Loader_Schema_Trace.md` with this evidence. Semantic labels and duplicate-key behavior remain unresolved.
+
+
+### Second-pass Emblem loader extraction — indexed field evidence
+
+- Re-opened the exact binary and disassembled full loader ranges rather than relying on the prior summary.
+- EmblemInfo loader `0x141043D80` uses 24-byte token descriptors and exact 20-token validation. Confirmed token indices routed through indirect converter `0x141C67320` and destination temporaries:
+  - 3 -> DWORD `[rsp+0xC0]`
+  - 6 -> WORD `[rsp+0x10C]`
+  - 7 -> DWORD `[rsp+0xEC]`
+  - 8 -> DWORD `[rsp+0xF4]`
+  - 9 -> DWORD `[rsp+0xF0]`
+  - 11 -> DWORD `[rsp+0xFC]`
+  - 12 -> DWORD `[rsp+0x100]`
+  - 13 -> DWORD `[rsp+0x104]`
+  - 14 -> DWORD `[rsp+0x108]`
+  - 18 -> DWORD `[rsp+0x150]`
+  - 19 -> DWORD `[rsp+0x154]`
+- Other EmblemInfo token positions follow separate string-copy or byte-processing paths. Their semantics remain unknown; do not label fields based on guessed offsets.
+- PositionInfo loader `0x1410454B0` splits by comma byte `0x2C`, uses 0x20-byte token descriptors, and rejects fewer than five tokens. It converts indices 0–4 through `0x141C67320` into five DWORDs (20-byte row). First DWORD is used as key in a balanced tree (node key at `+0x20`; node allocation `0x40` bytes) and rows are also stored in a manager-owned contiguous collection.
+- Equal-key replacement semantics in the PositionInfo tree are not yet claimed; continue inspecting the equal-key branch before deciding.
+- Essen mission loader `0x141045E60` again confirms exactly seven tokens (24-byte descriptors). Indices 3,4,5,6 are converted through `0x141C67320` and stored into four DWORD temporaries at stack offsets `+0x50,+0x58,+0x54,+0x5C`, respectively.
+- Expanded `reports/R188607/R188607_Emblem_Loader_Schema_Trace.md` with the indexed field evidence and explicit unresolved boundaries.
+- No production code, opcode mapping, SQL/schema, config, or DB changes. No Release build or live Client test. Rank 1 remains open; structural inventory remains 3/6.
