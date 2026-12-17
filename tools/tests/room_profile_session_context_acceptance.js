@@ -32,6 +32,9 @@ const account = read('RoomServer/RoomServer.Structuring/Account.cs');
 const parser = read('RoomServer/RoomServer.Packet/GameRoomHandle.cs');
 const roomAgent = read('RoomServer/RoomServer/AgentServer.cs');
 const translator = read('RoomServer/RoomServer.Structuring.Opcode/RoomOpcodeTranslator.cs');
+const agentListener = read('AgentServer/AgentServer/AgentServer.cs');
+const clientConnection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
+const agentRoomDispatch = read('AgentServer/AgentServer.Packet/GameRoomHandle.cs');
 
 assert(account.includes('public string ProtocolProfileId { get; set; }'),
   'Room Account stores the protocol profile on the individual session');
@@ -49,6 +52,17 @@ assert(translator.includes('TryTranslateRx(string profileId') &&
   translator.includes('TryTranslateTx(string profileId') &&
   !translator.includes('Conf.ClientProfileId'),
   'Room opcode translator requires an explicit profile and never reads process-global config');
+
+assert(agentListener.includes('AgentServer(EndPoint endpoint, string profileId)') &&
+  agentListener.includes('new ClientConnection(Sender, connected.RemoteAddress, _profileId)'),
+  'AgentServer can bind a client listener to an explicit profile');
+assert(clientConnection.includes('ClientConnection(IActorRef client, EndPoint remote, string profileId)') &&
+  clientConnection.includes('ProtocolProfile.Create(profileId,') &&
+  clientConnection.includes('Profile.ProfileId'),
+  'ClientConnection snapshots the listener-selected profile and uses the snapshot in dispatch');
+assert(agentRoomDispatch.includes('Client.Profile.ProfileId') &&
+  !agentRoomDispatch.includes('Conf.ClientProfileId'),
+  'Agent packed-room special dispatch uses the owning connection profile');
 
 if (process.exitCode) {
   console.error('Room per-session profile context acceptance FAILED');
