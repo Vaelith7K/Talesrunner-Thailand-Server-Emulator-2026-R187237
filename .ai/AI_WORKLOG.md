@@ -3699,3 +3699,27 @@ This pass re-fetched the relevant source files and updated the architecture docu
 ### Next
 - Continue the bounded audit for profile-dependent handler/serializer fallbacks and any packet-path reads of global `Conf.ClientProfileId`.
 - Then resume Foundation work at Lobby Core + Lobby Event; do not expand into multi-listener routing.
+
+
+## GuildMatch profile-source isolation correction — 2026-12-17
+
+### Confirmed issue
+- `AgentServer/AgentServer.Packet/GuildMatchR187237Handle.cs` contained nine reads of process-global `Conf.ClientProfileId` to choose request/ACK wire IDs, protocol branches and diagnostics.
+- The file currently contains both R187237 and R188607 raw-wire paths despite its R187237-specific class/file name. This is a remaining profile-handler organization issue; it must not be mistaken for fully separated profile adapters.
+
+### Implemented correction
+- Added a local `GetProfileId(ClientConnection client)` accessor and replaced all nine global profile reads with the owning connection's immutable `client.Profile.ProfileId` snapshot.
+- Null/missing connection profile returns an empty ID; existing profile-specific comparisons then fail closed rather than silently selecting R187237 through global defaults.
+- Updated `tools/tests/room_profile_session_context_acceptance.js` to assert that this adapter reads the connection snapshot and contains no `Conf.ClientProfileId` dependency.
+
+### Remaining separation work
+- This patch removes mutable global profile reads but does **not** complete the requested per-profile handler-file split. The shared `GuildMatchR187237Handle` still contains R188607-specific branches and is misleadingly named. Before claiming strict handler separation, split profile-specific wire parsing/dispatch/ACK serialization into distinct R187237 and R188607 adapters while sharing only proven profile-neutral guild business operations.
+- Do not blindly clone the entire handler: first classify which packet layouts/ACKs are proven identical and which are version-specific. Preserve the existing provisional/unverified ACK warnings.
+
+### Verification boundary
+- Commit: `ebf27b66fd79070a3f1a4ef4c6dbd572d2ad7f72` (connection snapshot source), followed by `808b554d783e91a83f3e3873d38157d25b15ea48` (acceptance assertion).
+- GitHub fetch confirmed the source and acceptance-script edits. No execution of the committed Node script, C# build, CI run or live-client test is claimed.
+
+### Next
+- Continue auditing for other packet handlers/serializers that read `Conf.ClientProfileId` or combine profile-specific parsing in one file.
+- Then complete the profile adapter boundary in a bounded batch and return to Lobby Event Foundation work.
