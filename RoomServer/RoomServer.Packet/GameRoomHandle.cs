@@ -632,6 +632,24 @@ namespace RoomServer.Packet
 				int topRank = reader.ReadLEInt32();
 				User.TopRank = topRank;
 				User.avatarLock.decode(reader);
+				// Read the versioned internal Agent->Room profile context. Reject legacy or
+				// malformed envelopes rather than silently falling back to process-wide config.
+				uint profileContextMarker = reader.ReadLEUInt32();
+				if (profileContextMarker != 0x31465250)
+				{
+					throw new InvalidOperationException("Missing Agent->Room profile context marker");
+				}
+				int profileLength = reader.ReadLEInt16();
+				if (profileLength <= 0 || profileLength > 32)
+				{
+					throw new InvalidOperationException("Invalid Agent->Room profile context length");
+				}
+				string profileId = reader.ReadBig5StringSafe(profileLength);
+				if (!RoomServer.Structuring.Opcode.RoomOpcodeTranslator.IsSupportedProfile(profileId))
+				{
+					throw new InvalidOperationException("Unsupported Agent->Room ClientProfileId: " + profileId);
+				}
+				User.ProtocolProfileId = profileId;
 				User.GetMyLevel();
 				User.charAbilityAttrMakeAttr();
 				return true;
