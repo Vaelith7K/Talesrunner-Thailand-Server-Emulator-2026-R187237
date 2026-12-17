@@ -196,3 +196,16 @@ assert(packedAckMap.includes('eServer_COLLECTION_HELPER_MISSION_GET_USER_MISSION
   packedAckMap.includes('eServer_COLLECTION_HELPER_MISSION_GET_USER_MISSION_ACK, 1') &&
   packedAckMap.includes('new PackedEmptyAck(ack, last, ints)'),
   'Collection Helper remains explicitly classified as generic one-int ACK stub until its response schema is measured');
+
+
+const missionHolder = read('AgentServer/AgentServer.Holders/MissionHolder.cs');
+const lobbyQuestEventNotify = read('AgentServer/AgentServer.Packet.Send/GetLobbyQuestEventNotify.cs');
+assert(missionHolder.includes('public static List<int> LobbyQuestEventTypes') &&
+  missionHolder.includes('Mission_LoadLobbyQuestEventTypes();') &&
+  missionHolder.includes('FROM essenlobbyquesttypeinfo') &&
+  missionHolder.includes('fdActive=1 AND NOW() BETWEEN fdStartTime AND fdEndTime') &&
+  missionHolder.includes('fdQuestType>=1 AND fdQuestType<4 ORDER BY fdQuestType') &&
+  lobbyQuestEventNotify.includes('ns.Write(MissionHolder.LobbyQuestEventTypes.Count)') &&
+  lobbyQuestEventNotify.includes('foreach (int type in MissionHolder.LobbyQuestEventTypes)') &&
+  !lobbyQuestEventNotify.includes('010400000001000000020000000300000004000000'),
+  'Lobby Quest Event Notify uses DB-active event types 1-3 and excludes the client enum sentinel 4 instead of a fixed four-type payload');
