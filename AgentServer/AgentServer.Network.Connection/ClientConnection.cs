@@ -661,17 +661,17 @@ namespace AgentServer.Network.Connections
 				// These R188607 GuildMatch request opcodes are absent from the legacy enum.
 				if (isR188607Profile && wire == 561 && CurrentAccount != null && CurrentAccount.isLogin)
 				{
-					GuildMatchR187237Handle.Handle_Protocol(this, packetReader.Buffer, b);
+					GuildMatchR188607Handle.HandleProtocol(this, packetReader.Buffer, b);
 					return;
 				}
 				if (isR188607Profile && wire == 1378 && CurrentAccount != null && CurrentAccount.isLogin)
 				{
-					GuildMatchR187237Handle.Handle_GetGuildInfoRequest(this, packetReader.Buffer, b);
+					GuildMatchR188607Handle.Handle_GetGuildInfoRequest(this, packetReader.Buffer, b);
 					return;
 				}
 				if (isR188607Profile && wire == 191 && CurrentAccount != null && CurrentAccount.isLogin)
 				{
-					GuildMatchR187237Handle.Handle_MyPartyInfoRequest(this, packetReader.Buffer, b);
+					GuildMatchR188607Handle.Handle_MyPartyInfoRequest(this, packetReader.Buffer, b);
 					return;
 				}
 				// R187237 room traffic uses raw outer opcode 1885 as a packed room envelope.
