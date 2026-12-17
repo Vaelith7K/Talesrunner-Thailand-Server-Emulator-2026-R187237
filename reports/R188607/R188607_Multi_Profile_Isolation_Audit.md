@@ -432,3 +432,29 @@ Therefore the earlier note that the Notify packet would be dropped by the unmapp
 - GitHub source re-fetch confirms the changed NetPacket metadata, Account guard, both explicit serializer labels, and acceptance assertions.
 - Static source assertions were inspected only; the Node acceptance script was not executed. No C# build, CI, or live-client test is claimed.
 - Remaining unknown: the correct R188607 wire opcode for Random Game Over Notify. Resolve only from a client opcode table entry or packet capture proving the same semantic event; do not alias to Checkpoint ACK.
+
+
+### Outer TX collision — RoomServer Farm Craft opcode (2026-12-18)
+
+Following the Room-inner serializer scan, the outer packet path was traced end-to-end for Farm Craft. This revealed a separate R188607 outer-TX namespace collision:
+
+1. RoomServer Farm Craft serializers `FarmCraft_ModifyFarmMapOK`, `GetFarmCraftMapData`, and `GetCurrentMapFarmCraftItem` write `RoomOpcodes.eServer_FARM_CRAFT_PROTOCOL` with `ns.WriteOP`. The RoomServer enum currently assigns this symbol logical value **2166**.
+2. `RoomServer.Account.SendAsync(NetPacket)` forwards this outer packet to AgentServer without applying the Room-inner translator.
+3. AgentServer `ClientConnection.SendAsync(byte[])` calls `EncryptPacket(packet, true)`, which resolves the first ushort through the connection's Profile TX resolver.
+4. R188607's outer opcode manifest assigns logical **2166** to the different symbol `eServer_TRIPLE_BBOB_PROTOCOL`, mapping it to wire **2174**. The broad R188607 resolver is built from the full `R188607OpcodeTable.All` list.
+5. The R188607 TSV identifies `eServer_FARM_CRAFT_PROTOCOL` at wire **2158**. That symbol is absent from the AgentServer outer `Opcodes.cs` enum and from both AgentServer outer opcode tables.
+
+Therefore, with R188607 broad TX translation active, the three RoomServer Farm Craft outer packets are at risk of being rewritten from logical 2166 to wire 2174 (Triple Bbob) instead of Farm Craft wire 2158. This is a distinct namespace collision: the same numeric value is being used by RoomServer's Farm Craft outer symbol and AgentServer's R188607 Triple Bbob logical symbol. The R187237 table has Triple Bbob as identity 2174, and the currently approved R187237 TX set does not map 2166, so this specific collision is R188607-specific.
+
+#### Evidence and scope
+- `RoomServer/RoomServer.Packet.Send/FarmCraft_ModifyFarmMapOK.cs`, `GetFarmCraftMapData.cs`, and `GetCurrentMapFarmCraftItem.cs` write the Farm Craft outer opcode.
+- `RoomServer/RoomServer.Structuring.Opcode/RoomOpcodes.cs` and the byte-identical AgentServer RoomOpcodes copy declare Farm Craft as 2166.
+- `AgentServer/AgentServer.Network.Connection/ClientConnection.cs` outer byte-array send calls `EncryptPacket(packet, true)`; that method resolves the leading opcode through `Profile.Tx.Resolve`.
+- `AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs` contains `eServer_TRIPLE_BBOB_PROTOCOL` raw 2166 -> logical 2174; `R188607BroadTestMappingSet` inverts all manifest entries for TX.
+- `tools/trgame_client_opcodes_R188607.tsv` contains `eServer_FARM_CRAFT_PROTOCOL` raw wire 2158. The R187237 TSV contains it at 2166.
+- Tower Event is different: its requests are explicitly dispatched by outer `eServer_TOWER_OF_ORDEAL_EVENT_*` cases in ClientConnection, and the two outer manifests contain the corresponding names. Its old `eRoom_*` aliases are not Room-inner mappings.
+
+#### Do not patch by numeric substitution
+Adding Farm Craft as another outer mapping with logical 2166 would create a duplicate logical key and fail resolver construction (or be semantically ambiguous). A correct fix needs a distinct shared internal logical ID for Farm Craft (or an equivalent explicit semantic envelope) and profile-specific TX entries: R187237 wire 2166, R188607 wire 2158. Any such change must preserve the R187237 owner-approved TX activation boundary; do not silently widen `ApprovedTxEntries`. No code mapping was added in this pass.
+
+Verification: source paths and table rows were re-fetched from the branch and traced statically. No Node acceptance execution, C# build, CI, or live-client validation is claimed.
