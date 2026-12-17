@@ -85,3 +85,17 @@ Target model:
 - It does not claim a live mixed-profile server test has been performed.
 - It does not claim any source implementation has been changed to support simultaneous mixed profiles.
 - It does not claim a successful Release build or live R188607/R187237 client validation.
+
+
+## Follow-up implementation status — 2026-12-17
+
+The initial audit above is a snapshot of revision `2d2a500...`. Since then, the Room inner protocol boundary has been changed:
+
+- Agent-to-Room room-enter, room-create and farm-entry envelopes now carry a private `PRF1` profile context.
+- RoomServer stores the profile on the session Account.
+- Room inner RX/TX translation now uses the owning session profile; the translator no longer reads process-global `Conf.ClientProfileId`.
+- Missing/unsupported profile context is rejected/dropped instead of falling back.
+- Static acceptance test `tools/tests/room_profile_session_context_acceptance.js` is added to the manual CI workflow.
+- Implementation details and verification boundary: `reports/R188607/R188607_Agent_Room_PerSession_Profile_Context_Implementation.md`.
+
+This closes the previously identified Agent-to-Room session-context gap. It does **not** close mixed-profile admission at AgentServer: Agent ClientConnection still snapshots the process-global profile, and the inspected startup has one client listener. Outer Agent RX/TX and profile-specific handler/serializer separation remain outstanding.
