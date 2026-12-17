@@ -2092,3 +2092,17 @@ A re-read of the full command handler `0x141242760..0x1412440AA` corrects the ne
 - The distinct generic `Popup_` prefix branch remains at `0x141243251`, strips six characters and calls `0x141246A20`. That helper recognizes suffix `PierootPartyBtn` and loads `script\\jsonEventPageInfo.txt`; this is a legacy data-driven page route, not proof of the LobbyEvent control's binding.
 
 **Evidence correction:** withdraw any wording that placed the `EventChannelBtn` comparison at `0x141242F3C`. The exact comparison address is `0x141242FC5`; `0x141242F3C` belongs to `RunChannelBtn`. No LobbyEvent -> Popup_ binding or manual EventChannelRenewal opening is yet proven.
+
+
+### 2026-12-17 — Separate manual EventChannel open callback exists; Lobby binding remains unproven
+
+A full executable disassembly/xref pass found a distinct manual-open callback path, separate from the `StartEventChannel` automatic-start flag:
+
+- Function `0x14102B520` obtains the EventChannel manager singleton (`0x1401E9D00`), sets byte offset `+0x38` to `1`, obtains the current NetPlay manager (`0x14010EF50`), and tail-jumps to `CTRNetPlayManager::openEventChannel` at `0x14164CF00`.
+- Its adjacent counterpart `0x14102B500` sets the same manager byte `+0x38` to `0` and tail-jumps to `openLobby` at `0x14164CE90`.
+- The manual-mode byte at `+0x38` is distinct from the manifest `StartEventChannel` byte at `+0x39` read by transition routine `0x141653447`. Do not conflate the manual callback's mode selection with the automatic-start configuration.
+- Both `0x1416094FD` and `0x141652CE3` are additional constructor callsites for `CTREventChannelRenewalUI` (`0x1401F2550`); their surrounding code checks manager byte `+0x38` before constructing/installing that UI. This independently supports the `+0x38` manual/current-mode flag's role in UI installation.
+- `0x14102B500` and `0x14102B520` appear as adjacent entries in 55 repeated vtable-like tables in `.rdata`, indicating shared callback methods are present in multiple UI/control classes. However, this alone does not identify which concrete control binds either callback.
+- The `CTRLobbyUI` `EventChannelBtn` command branch at `0x141242FC5` still does not directly call `0x14102B520`, `openEventChannel`, or the EventChannel UI constructor. It performs its own Lobby/UI state cleanup and invokes generic state routines. No direct or data-driven binding from `EventChannelBtn` or `LobbyEvent` to `0x14102B520` has been established.
+
+**Conclusion:** the Client contains a concrete manual EventChannel open callback (`0x14102B520`) and a corresponding Lobby callback (`0x14102B500`), but the control-to-callback binding is still the missing link. This narrows the next investigation to the class/vtable/resource binding that selects these callbacks; it does not yet prove Lobby button navigation works.
