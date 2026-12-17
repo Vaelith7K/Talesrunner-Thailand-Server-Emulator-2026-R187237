@@ -3377,3 +3377,12 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - Then it refreshes Lobby UI/control state (`0x141244960`, `+0x2C70`, optional `+0x2C80`), clears popup holder `+0xF98` and associated controls, invokes `0x141244ED0(this,true)`, optionally updates `+0xEC8`, and calls generic dispatcher `0x14164B5B0`.
 - This proves a guarded local Lobby state reset to 0, not direct EventChannel opening. It does not set manager `+0x38`, call `0x14102B520`, `openEventChannel`, or construct `CTREventChannelRenewalUI` in this branch. Meaning of state 0 and indirect dispatcher outcome remain unknown.
 - No production source/config/opcode/SQL/DB changes and no runtime/Live Client test. Rank 1 remains open; structural count 3/6.
+
+
+## 2026-12-17 — CTRLobbyUI EventChannel callback inheritance confirmed
+
+- Parsed MSVC RTTI and vtable references for `CTRLobbyUI` and `CTRCommonUIBase`. CTRLobbyUI's hierarchy includes CTRCommonUIBase; its primary vtable is at VA `0x141EFB498`. CTRCommonUIBase's primary vtable is at VA `0x141EC8D40`.
+- Both primary vtables contain `0x14102B500` / `0x14102B520` at virtual slots 128/129. Constructor `0x14123B720` calls CTRCommonUIBase constructor `0x141025540`, then installs the CTRLobbyUI primary vtable. This proves the manual open-Lobby/open-EventChannel callbacks are inherited and available on CTRLobbyUI.
+- Callback bodies retain the known semantics: manager byte +0x38=0 then openLobby; +0x38=1 then openEventChannel. This is distinct from StartEventChannel +0x39.
+- Critical boundary: no proof yet that LobbyEvent or EventChannelBtn invokes slot 129; the EventChannelBtn command branch still performs its own state reset. Need extracted lobby.gui action binding or a live Client callback trace.
+- Static executable/RTTI analysis only. No production C#, opcode, SQL/schema, config, DB, Release build, runtime, or Live Client changes/tests. Rank 1 remains open; structural count remains 3/6.
