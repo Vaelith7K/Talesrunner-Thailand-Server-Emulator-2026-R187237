@@ -1,0 +1,57 @@
+'use strict';
+
+// Static acceptance checks for per-session Room profile propagation.
+// The marker is part of the private Agent<->Room packet, never a client wire packet.
+const fs = require('fs');
+const path = require('path');
+const root = path.resolve(__dirname, '../..');
+const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+
+function assert(condition, message) {
+  if (!condition) {
+    console.error('FAIL: ' + message);
+    process.exitCode = 1;
+  }
+}
+
+const marker = '0x31465250';
+const writers = [
+  'AgentServer/AgentServer.Packet.RoomServer/RM_PlayerEnterRoom.cs',
+  'AgentServer/AgentServer.Packet.RoomServer/RM_SendPlayerInfo.cs',
+  'AgentServer/AgentServer.Packet.RoomServer/RM_CreateFarmRoom_PlayerInfo.cs'
+];
+for (const file of writers) {
+  const source = read(file);
+  const markerAt = source.indexOf('ns.Write(' + marker + ')');
+  const profileAt = source.indexOf('ns.WriteAnsiFixed_intSize(User.Connection.Profile.ProfileId)');
+  assert(markerAt >= 0 && profileAt > markerAt,
+    file + ' writes the versioned profile context from the owning ClientConnection');
+}
+
+const account = read('RoomServer/RoomServer.Structuring/Account.cs');
+const parser = read('RoomServer/RoomServer.Packet/GameRoomHandle.cs');
+const roomAgent = read('RoomServer/RoomServer/AgentServer.cs');
+const translator = read('RoomServer/RoomServer.Structuring.Opcode/RoomOpcodeTranslator.cs');
+
+assert(account.includes('public string ProtocolProfileId { get; set; }'),
+  'Room Account stores the protocol profile on the individual session');
+assert(parser.includes('reader.ReadLEUInt32()') && parser.includes('profileContextMarker != ' + marker) &&
+  parser.includes('User.ProtocolProfileId = profileId'),
+  'Room enter parser validates the private profile marker and binds the profile to the session');
+assert(roomAgent.indexOf('CurrentAccounts.TryGetValue(Session, out var value)') <
+  roomAgent.indexOf('RoomOpcodeTranslator.TryTranslateRx(profileId, wireOpcode, out translatedOpcode)') &&
+  roomAgent.includes('RoomOpcodeTranslator.IsSupportedProfile(profileId)'),
+  'Room RX resolves the owning session before profile-specific opcode translation');
+assert(account.includes('RoomOpcodeTranslator.TryTranslateTx(ProtocolProfileId, logicalOpcode, out ushort wireOpcode)') &&
+  account.includes('RoomOpcodeTranslator.IsSupportedProfile(ProtocolProfileId)'),
+  'Room TX uses the same session profile and drops output when the profile is absent/unsupported');
+assert(translator.includes('TryTranslateRx(string profileId') &&
+  translator.includes('TryTranslateTx(string profileId') &&
+  !translator.includes('Conf.ClientProfileId'),
+  'Room opcode translator requires an explicit profile and never reads process-global config');
+
+if (process.exitCode) {
+  console.error('Room per-session profile context acceptance FAILED');
+} else {
+  console.log('Room per-session profile context acceptance PASSED');
+}
