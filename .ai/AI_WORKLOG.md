@@ -3887,3 +3887,11 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Audited all four dynamic `GameRoom_RoomOptionAck` call sites in `RoomServerHandle.cs`; each passes an explicit logical `RoomOpcodes.eRoom_*` ACK symbol (title, password, item mode, stepping mode), so they flow through the same Profile-aware Room-inner TX mapping.
 - Combined with the prior enum collision audit, no new mapping defect was established in the 234-file send-serializer inventory. Remaining seven Room enum symbols are unused/unmatched by current mapping and remain intentionally fail-closed pending packet/client evidence.
 - Source inspection only. No Node acceptance execution, C# build, CI, or live-client validation was performed.
+
+
+### 2026-12-18 — Room dispatch cases versus Profile RX mappings
+- Parsed all 118 `case RoomOpcodes.*` labels in `RoomServer.AgentServer.Handle_RoomPacket` and compared them with both Profile Room RX translators. 112 dispatch symbols have mappings in both Profiles; six are absent from both.
+- The six unmapped cases are not missing Room mappings: five Tower Event aliases (`eRoom_EnterEvent=2104`, `eRoom_GetBox=2106`, `eRoom_GetBox2=2108`, `eRoom_GiveUP=2109`, `eRoom_UserGetItemInfo=2111`) numerically alias AgentServer outer `eServer_TOWER_OF_ORDEAL_EVENT_*` request symbols; the remaining `eRoom_RX_1824=2213` aliases outer `eServer_SUBJECTKING_QUESTION_REQ`.
+- Confirmed `ClientConnection` has dedicated outer dispatch cases for all six semantic requests (Tower Event five operations and Subject King request). The outer Profile RX table maps R188607 native IDs to the shared outer logical IDs; R187237 identities remain unchanged. The RoomServer cases are legacy duplicate aliases and are unreachable through the current fail-closed Room RX translator. Do not add these as Room mappings or double-dispatch them.
+- Result: all 118 Room dispatch cases are now classified; 112 are actual Room-inner mapped cases and six are outer-protocol aliases intentionally excluded from Room translators.
+- Source inspection only; no Node acceptance execution, C# build, CI, or live-client validation.
