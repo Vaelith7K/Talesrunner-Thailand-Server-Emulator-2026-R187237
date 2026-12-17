@@ -3914,3 +3914,5 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - `MissionHolder.QuestEventInfo` is loaded from `EssenQuestEventInfo where fdIsUse=1` and consumed by `QuestEventNotify_ACK`; no separate caller was found for this loader data outside that login push.
 - Next Foundation work: obtain/inspect client-side event status and collection-helper response layouts, then replace the provisional status ACK and empty Collection Helper ACK with data-backed handlers. Do not invent field layouts or change login burst ordering without capture evidence.
 - Source inspection only; no Node acceptance execution, C# build, CI, database runtime, or live-client validation was performed.
+
+- Clarification: `eServer_COLLECTION_MISSION_GET_USER_MISSION_REQ` (logical 1083) is a different, already data-backed protocol. It routes to `Mission.Handle_CollectionMissionInfo` and serializes the `EssenCollectionMissionInfo`-derived list via `CollectionMissionInfo_ACK`. Do not confuse it with Collection Helper (logical 1747), which is still the generic empty-ACK stub.
