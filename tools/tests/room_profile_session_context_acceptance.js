@@ -76,6 +76,13 @@ assert(guildMatchAdapter.includes('GetProfileId(client)') &&
   !guildMatchAdapter.includes('Conf.ClientProfileId'),
   'GuildMatch raw-wire adapter reads the immutable owning connection profile, not mutable global config');
 
+const guildMatchR188607 = read('AgentServer/AgentServer.Packet/GuildMatchR188607Handle.cs');
+assert(guildMatchAdapter.includes('GuildMatchR188607Handle.TryHandle(client, packet, last, bodyBytes)') &&
+  !guildMatchAdapter.includes('TryHandleR188607Protocol') &&
+  guildMatchR188607.includes('public static bool TryHandle(') &&
+  guildMatchR188607.includes('R188607_OCCUPATION_RANK_MY_GUILD'),
+  'R188607 occupation-rank wire parsing is isolated in its dedicated profile handler while shared rank operations remain reusable');
+
 assert(r187Outer.includes('new Entry("eServer_LOGIN_AUTH_REQ", 15, 15)') &&
   r188Outer.includes('new Entry("eServer_LOGIN_AUTH_REQ", 15, 15)') &&
   r187Outer.includes('new Entry("eServer_LOGIN_REQ", 1, 1)') &&
