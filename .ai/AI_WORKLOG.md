@@ -3830,3 +3830,12 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Extended static acceptance assertions to cover the metadata, explicit identities, and ambiguous-value drop behavior.
 - Re-fetched changed sources and both profile translators. Confirmed R187237 1297->1494 and R188607 1297->988 mappings are for Checkpoint ACK only.
 - No Node execution, C# build, CI, or live-client validation was run. Next required evidence is a genuine R188607 Notify opcode from the client table or a packet capture.
+
+
+### 2026-12-18 — Discover R188607 Farm Craft outer TX collision
+- Traced Farm Craft responses end-to-end: RoomServer serializers write outer `eServer_FARM_CRAFT_PROTOCOL` (not `WriteRoomOpcode`); RoomServer Account forwards the outer bytes to AgentServer; AgentServer ClientConnection.SendAsync(byte[]) applies the connection Profile's outer TX resolver before socket output.
+- Confirmed RoomServer's duplicated `RoomOpcodes.eServer_FARM_CRAFT_PROTOCOL` currently has logical value 2166. R188607 outer manifest has `eServer_TRIPLE_BBOB_PROTOCOL` raw 2166 -> logical 2174; its broad TX map inverts this to logical 2166 -> wire 2174. R188607 TSV has Farm Craft at wire 2158, but the symbol is absent from AgentServer's outer Opcodes enum and outer table. This means R188607 Farm Craft responses can be translated as Triple Bbob (2174), not Farm Craft (2158).
+- R187237 differs: its Triple Bbob entry is identity 2174, and 2166 is not in the currently approved TX set, so Farm Craft 2166 passes through unchanged to its R187237 wire value.
+- Tower Event outer request routing was separately confirmed in ClientConnection and both Profile manifests; it is not a Room-inner translator concern.
+- Do not add a second mapping for logical 2166: OpcodeTxResolver rejects conflicting duplicate logical keys, and the numeric value belongs to another R188607 symbol. A proper fix needs a unique shared internal Farm Craft logical ID (or explicit semantic envelope), mapped to R187237 wire 2166 and R188607 wire 2158, while preserving the existing owner-approved R187237 TX activation boundary. No code mapping was added pending a safe activation design.
+- Source-level investigation only. No Node execution, C# build, CI or live-client test was performed.
