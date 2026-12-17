@@ -62,8 +62,11 @@ assert(roomAgent.indexOf('CurrentAccounts.TryGetValue(Session, out var value)') 
   roomAgent.includes('RoomOpcodeTranslator.IsSupportedProfile(profileId)'),
   'Room RX resolves the owning session before profile-specific opcode translation');
 assert(account.includes('RoomOpcodeTranslator.TryTranslateTx(ProtocolProfileId, logicalOpcode, out ushort wireOpcode)') &&
-  account.includes('RoomOpcodeTranslator.IsSupportedProfile(ProtocolProfileId)'),
-  'Room TX uses the same session profile and drops output when the profile is absent/unsupported');
+  account.includes('RoomOpcodeTranslator.IsSupportedProfile(ProtocolProfileId)') &&
+  account.includes('Unmapped room TX opcode dropped') &&
+  account.includes('return null;') &&
+  !account.includes('Unmapped room TX opcode profile={0} logical={1}, user={2}, session={3}", ProtocolProfileId, logicalOpcode, UserNum, Session);\\n\\t\\t\\t\\treturn packet;'),
+  'Room TX uses the same session profile and drops both unsupported-profile and unmapped logical opcodes');
 assert(translator.includes('TryTranslateRx(string profileId') &&
   translator.includes('TryTranslateTx(string profileId') &&
   !translator.includes('Conf.ClientProfileId'),
