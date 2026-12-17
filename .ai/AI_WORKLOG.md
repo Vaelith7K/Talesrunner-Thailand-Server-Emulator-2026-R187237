@@ -3386,3 +3386,13 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - Callback bodies retain the known semantics: manager byte +0x38=0 then openLobby; +0x38=1 then openEventChannel. This is distinct from StartEventChannel +0x39.
 - Critical boundary: no proof yet that LobbyEvent or EventChannelBtn invokes slot 129; the EventChannelBtn command branch still performs its own state reset. Need extracted lobby.gui action binding or a live Client callback trace.
 - Static executable/RTTI analysis only. No production C#, opcode, SQL/schema, config, DB, Release build, runtime, or Live Client changes/tests. Rank 1 remains open; structural count remains 3/6.
+
+
+## 2026-12-17 — EventChannelBtn control path and background dispatcher traced
+
+- Lobby setup builds `SubLobbyFrame/EventChannelBtn` (VA `0x141EFA3C0`) at `0x14123CCB1`, looks it up through `0x1416D72A0`, and stores the control pointer at `CTRLobbyUI+0xEC8`. It is distinct from the separately constructed `LobbyEvent` control.
+- The `EventChannelBtn` command branch at `0x141242FC5` resets/refreshes Lobby state and calls `0x14164B5B0` at `0x141243094`.
+- Traced `0x14164B5B0`: it dispatches current theme/mode values `0x34..0x55` to themed Lobby background GUI resources. Confirmed resource families include 2019 Frontier, Developer Festival, 2020 Chaser/HC Festival/Underworld, 2021 TR Dream/Emotion Island/Eclipse, 2023 BowNavi/Blossom/Desert Kingdom, 2024 Nightmare/Last Chaos, and 2025 Animal Village/Atelier. The same helper is called during Lobby setup at `0x14123E051` and another Lobby path at `0x14123F1ED`.
+- This closes the earlier uncertainty: the helper is a Lobby background/theme refresh dispatcher, not evidence that EventChannelBtn opens EventChannelRenewal. The branch does not call callback `0x14102B520`, `openEventChannel`, or the EventChannelRenewal UI constructor.
+- CTRLobbyUI still inherits manual open-Lobby/open-EventChannel callbacks at vtable slots 128/129, but no binding from EventChannelBtn or LobbyEvent to slot 129 is proven. Need extracted `gui\\lobby\\lobby.gui` action bindings or live Client callback trace.
+- Static executable analysis only. No production code, opcode, SQL/schema, config, DB, Release build, runtime, or Live Client changes/tests. Rank 1 remains open; structural count remains 3/6.
