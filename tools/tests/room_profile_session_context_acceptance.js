@@ -40,12 +40,12 @@ const r188Outer = read('AgentServer/AgentServer.Structuring.Opcode/R188607Opcode
 const loadBalanceHash = read('LoadBalanceServer/LoadBalanceServer.Packet/CommonHandle.cs');
 const loginHandle = read('AgentServer/AgentServer.Packet/LoginHandle.cs');
 const sessionGenerator = read('AgentServer/AgentServer.Function/Session.cs');
+const guildMatchAdapter = read('AgentServer/AgentServer.Packet/GuildMatchR187237Handle.cs');
 const guildMatchAckSerializer = read('AgentServer/AgentServer.Packet.Send/GuildMatchGetGuildInfoAck.cs');
 assert(guildMatchAdapter.includes('new GuildMatchGetGuildInfoAck(ackWire, matchType, 0, last)') &&
   guildMatchAckSerializer.includes('GuildMatchGetGuildInfoAck(ushort ackOpcode, int matchType, int failedReason, byte last)') &&
   !guildMatchAckSerializer.includes('Conf.ClientProfileId'),
   'GuildMatch ACK serializer receives an explicit profile-selected wire opcode and never reads mutable global profile config');
-const guildMatchAdapter = read('AgentServer/AgentServer.Packet/GuildMatchR187237Handle.cs');
 
 assert(account.includes('public string ProtocolProfileId { get; set; }'),
   'Room Account stores the protocol profile on the individual session');
@@ -81,7 +81,6 @@ assert(guildMatchAdapter.includes('GetProfileId(client)') &&
   !guildMatchAdapter.includes('Conf.ClientProfileId'),
   'GuildMatch raw-wire adapter reads the immutable owning connection profile, not mutable global config');
 
-const clientConnection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
 const guildMatchR188607 = read('AgentServer/AgentServer.Packet/GuildMatchR188607Handle.cs');
 assert(!guildMatchAdapter.includes('TryHandleR188607Protocol') &&
   !guildMatchAdapter.includes('GuildMatchR188607Handle.TryHandle') &&
