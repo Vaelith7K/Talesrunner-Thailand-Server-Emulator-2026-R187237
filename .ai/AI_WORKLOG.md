@@ -3475,3 +3475,28 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - Updated reports/R188607/R188607_Emblem_Loader_Schema_Trace.md with the PositionInfo tree duplicate policy and Essen mission record layout/duplicate behavior.
 - Static Client analysis only. No production C#, opcode mapping, SQL/schema, DB, config, Release build, runtime, or Live Client changes/tests.
 - Rank 1 remains open; structural inventory remains 3/6. This adds evidence within Rank 1 and does not advance to Rank 2.
+## 2026-12-17 — EmblemInfo stored-column crosswalk and duplicate update semantics
+
+### Confirmed from R188607 disassembly
+- Correlated the EmblemInfo parser's source temporary base ([rsp+0xC0]) with copy routine 0x1410453C0 and recovered the stored input-column crosswalk:
+  - index 3 -> record +0x00 DWORD/tree key
+  - index 4 -> +0x08 string-like
+  - index 5 -> +0x28 BYTE (string-comparison-derived)
+  - index 6 -> +0x4C WORD
+  - index 7 -> +0x2C DWORD
+  - index 8 -> +0x34 DWORD
+  - index 9 -> +0x30 DWORD
+  - index 10 -> +0x38 BYTE (string-comparison-derived)
+  - index 11/12/13/14 -> +0x3C/+0x40/+0x44/+0x48 DWORDs
+  - index 15 -> +0x50 string-like; index 16 -> +0x70 string-like
+  - index 17 -> +0x4E BYTE
+  - index 18/19 -> +0x90/+0x94 DWORDs. Index 18 is normalized to 2 when key +0x00 <= 0x174.
+- Input indices 0–2 are not copied by 0x1410453C0; their role is not yet established. These offsets are structural mappings, not semantic field labels.
+- Manager helper 0x14104BC30 indexes EmblemInfo by source DWORD +0x00 (input token 3). On equal key it returns the existing node. The caller then unconditionally copies the new parsed payload to node +0x28 using 0x1410453C0. Thus duplicate EmblemInfo keys are updated in place and the last parsed row wins.
+- New EmblemInfo tree nodes are 0xC0 bytes with key at +0x20 and record payload at +0x28 (copy extent at least 0x98 bytes).
+- Duplicate policy contrast is now explicit: EmblemInfo = existing payload overwritten; PositionInfo = existing tree payload retained while row collection append is separate; Essen mission = duplicate row rejected from both observed stores.
+
+### Actions / boundary
+- Updated reports/R188607/R188607_Emblem_Loader_Schema_Trace.md with the full stored-column crosswalk and EmblemInfo duplicate semantics.
+- No semantic column names, server handlers/opcodes, SQL/database persistence, rewards, or full state machine are claimed. No production source or runtime settings changed; no build or live Client test.
+- Rank 1 remains open; structural inventory remains 3/6.
