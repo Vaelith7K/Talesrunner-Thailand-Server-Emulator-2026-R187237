@@ -25,13 +25,20 @@ namespace AgentServer.Packet
 		{
 			return client != null && client.Profile != null ? client.Profile.ProfileId : string.Empty;
 		}
+		private static bool IsR187237(ClientConnection client)
+		{
+			return client != null && client.Profile != null && string.Equals(client.Profile.ProfileId, "R187237", StringComparison.OrdinalIgnoreCase);
+		}
+
 		public static void Handle_GetGuildInfoRequest(ClientConnection client, byte[] packet, byte last)
 		{
+			if (!IsR187237(client)) return;
 			Handle_GetGuildInfoRequestCore(client, packet, last, 1642, 646, "R187237");
 		}
 
 		public static void Handle_MyPartyInfoRequest(ClientConnection client, byte[] packet, byte last)
 		{
+			if (!IsR187237(client)) return;
 			Handle_MyPartyInfoRequestCore(client, packet, last, 920);
 		}
 
@@ -103,6 +110,7 @@ namespace AgentServer.Packet
 		// arbitrary qword or route a PartyID from another RoomServer.
 		public static void Handle_MatchActionRequest(ClientConnection client, byte[] packet, byte last)
 		{
+			if (!IsR187237(client)) return;
 			int bodyBytes = GetBodyLength(packet);
 			if (bodyBytes != 10)
 			{
@@ -193,6 +201,7 @@ namespace AgentServer.Packet
 		// Room state is diagnostic only: this callback can race asynchronous room state.
 		public static void Handle_GetPartyIdRequest(ClientConnection client, byte[] packet, byte last)
 		{
+			if (!IsR187237(client)) return;
 			int bodyBytes = GetBodyLength(packet);
 			if (bodyBytes < 0)
 			{
@@ -290,6 +299,7 @@ namespace AgentServer.Packet
 
 		public static void Handle_Protocol(ClientConnection client, byte[] packet, byte last)
 		{
+			if (!IsR187237(client)) return;
 			const ushort protocolWire = 1306;
 			int bodyBytes = GetBodyLength(packet);
 			if (bodyBytes == 12 || bodyBytes == 20)
