@@ -254,8 +254,10 @@ namespace RoomServer.Structuring
 			}
 			if (!global::RoomServer.Structuring.Opcode.RoomOpcodeTranslator.TryTranslateTx(ProtocolProfileId, logicalOpcode, out ushort wireOpcode))
 			{
-				Serilog.Log.Warning("Unmapped room TX opcode profile={0} logical={1} user={2} session={3}", ProtocolProfileId, logicalOpcode, UserNum, Session);
-				return packet;
+				// Never leak a legacy logical opcode onto the client wire. A missing
+				// Profile mapping is unsupported output and must fail closed.
+				Serilog.Log.Warning("Unmapped room TX opcode dropped profile={0} logical={1} user={2} session={3}", ProtocolProfileId, logicalOpcode, UserNum, Session);
+				return null;
 			}
 			byte[] translated = new byte[packet.Length];
 			Buffer.BlockCopy(packet, 0, translated, 0, packet.Length);
