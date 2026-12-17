@@ -3302,3 +3302,14 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - Auction resource manifests exist separately, but `eventchannelauction.data` and `eventchannelauctionresult.data` select presentation config 2 pointing to 2025 Atelier GUI assets. This does not establish that Auction is reachable through the currently selected LobbyEvent/EventChannel category path.
 - Treat the false start flag's precise behavior and the channel/Auction config mismatch as unresolved until actual executable callsites/runtime state are traced. Do not patch either config or infer a navigation path.
 - This is static resource-manifest inspection only. No production source, opcode mapping, SQL/schema, runtime config, or DB changed; no Release build or Live Client test. Lobby Navigation remains incomplete, structure remains 3/6, Rank 2 not started.
+
+
+## 2026-12-17 — LobbyEvent / EventChannelRenewal VA re-audit
+
+- Recomputed R188607 PE section mapping. The .rdata raw-file-to-VA delta is +0xC00; earlier raw-offset-as-VA references in the Lobby/Event audit were wrong and have been superseded in `reports/R188607/R188607_Lobby_Event_Foundation_Audit.md`.
+- Correct LobbyEvent construction: `gui\\lobby\\event.png`, `EventMainImg`, `LobbyEvent`, and `EventTextImg` map to VAs 0x141ED6A60/0x141ED6A78/0x141ED6A88/0x141ED6A98. Helper 0x1410761F0 is called from CTRLobbyUI setup method 0x14123C0A0. The previously cited 0x141069550 helper is unrelated SnowQueen Join UI and is withdrawn as LobbyEvent evidence.
+- CTRLobbyUI command handling confirms a generic `Popup_` prefix route; suffix `PierootPartyBtn` loads `script\\jsonEventPageInfo.txt` and legacy GUI path `gui2\\PierootParty\\Lobby\\PierootParty_Lobby.gui`. This is a candidate legacy event-popup path, but the missing `gui\\lobby\\lobby.gui` resource prevents proving that the LobbyEvent control is bound to `Popup_PierootPartyBtn`.
+- `EventChannelBtn` is a separate Lobby control from `LobbyEvent`. Its inspected handler does not directly call the CTREventChannelRenewalUI factory.
+- CTREventChannelRenewalUI RTTI, primary vtable, constructor, and resource path are confirmed independently. Resource path VA is 0x141CE40D8 and is referenced by functions 0x1401F28E0, 0x1401F5FF0, and 0x1401FAB60. Factory/state paths instantiate the class, but no LobbyEvent-to-factory edge is proven.
+- Withdraw prior attribution of class ID 0xE1 to CTREventChannelRenewalUI; the earlier claim depended on the bad VA mapping and is unverified.
+- No production code/opcode/SQL/database changes, Release build, runtime test, or live Client test.
