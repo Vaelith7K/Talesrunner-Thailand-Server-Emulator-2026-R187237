@@ -41,6 +41,7 @@ const loadBalanceHash = read('LoadBalanceServer/LoadBalanceServer.Packet/CommonH
 const loginHandle = read('AgentServer/AgentServer.Packet/LoginHandle.cs');
 const sessionGenerator = read('AgentServer/AgentServer.Function/Session.cs');
 const guildMatchAdapter = read('AgentServer/AgentServer.Packet/GuildMatchR187237Handle.cs');
+const guildMatchR188607 = read('AgentServer/AgentServer.Packet/GuildMatchR188607Handle.cs');
 const guildMatchAckSerializer = read('AgentServer/AgentServer.Packet.Send/GuildMatchGetGuildInfoAck.cs');
 assert(guildMatchAdapter.includes('new GuildMatchGetGuildInfoAck(ackWire, matchType, 0, last)') &&
   guildMatchAckSerializer.includes('GuildMatchGetGuildInfoAck(ushort ackOpcode, int matchType, int failedReason, byte last)') &&
@@ -86,7 +87,6 @@ assert(guildMatchAdapter.includes('private static bool IsR187237(ClientConnectio
   guildMatchR188607.includes('if (!IsR188607(client)) return;'),
   'Both GuildMatch profile adapters reject calls from a connection owned by the other profile');
 
-const guildMatchR188607 = read('AgentServer/AgentServer.Packet/GuildMatchR188607Handle.cs');
 assert(!guildMatchAdapter.includes('TryHandleR188607Protocol') &&
   !guildMatchAdapter.includes('GuildMatchR188607Handle.TryHandle') &&
   !guildMatchAdapter.includes('R188607_OCCUPATION_RANK_UNHANDLED') &&
