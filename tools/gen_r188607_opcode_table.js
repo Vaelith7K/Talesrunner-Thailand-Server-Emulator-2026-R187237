@@ -7,7 +7,20 @@ const byName=new Map(),wires=new Set();for(const line of lines.slice(1)){if(!lin
 const en={};for(const m of fs.readFileSync(path.join(root,'AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs'),'utf8').matchAll(/^\s*([A-Za-z0-9_]+)\s*=\s*(\d+)\s*,?\s*$/gm))en[m[1]]=Number(m[2]);
 const entries=Object.entries(en).filter(([n])=>n.startsWith('eServer_')&&byName.has(n)).map(([name,logical])=>({name,raw:byName.get(name),logical})).sort((a,b)=>a.raw-b.raw);
 if(new Set(entries.map(x=>x.raw)).size!==entries.length||new Set(entries.map(x=>x.logical)).size!==entries.length)throw new Error('R188607 mapping collision');
-let out='// GENERATED from R188607 CSV. Approval lists intentionally empty.\nusing System.Collections.Generic;\nnamespace AgentServer.Structuring.Opcode\n{\n public static class R188607OpcodeTable\n {\n  public const string ProfileId = "R188607";\n  public sealed class Entry { public readonly string Name; public readonly ushort RawWire; public readonly ushort Logical; public readonly bool Identity; public Entry(string n,ushort r,ushort l){Name=n;RawWire=r;Logical=l;Identity=r==l;} }\n  public static readonly IReadOnlyList<Entry> All = new List<Entry>\n  {\n';
-for(const e of entries)out+='   new Entry("'+e.name+'", '+e.raw+', '+e.logical+'),\n';
-out+='  }.AsReadOnly();\n  public static readonly IReadOnlyList<KeyValuePair<ushort,ushort>> ApprovedRxEntries = new List<KeyValuePair<ushort,ushort>>().AsReadOnly();\n  public static readonly IReadOnlyList<KeyValuePair<ushort,ushort>> ApprovedTxEntries = new List<KeyValuePair<ushort,ushort>>().AsReadOnly();\n }\n}\n';
-fs.writeFileSync(path.join(root,'AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs'),out,'utf8');console.log('R188607 Agent entries',entries.length,'reshuffled',entries.filter(x=>x.raw!==x.logical).length);
+// Only explicitly reviewed protocol aliases are activated by this manifest generator.
+// Farm Craft is a shared logical symbol declared by both server layers: R188607 wire 2158,
+// logical 2166. RX and TX remain gated by the runtime translation flags.
+const APPROVED_PROTOCOL_SYMBOLS = new Set(['eServer_FARM_CRAFT_PROTOCOL']);
+const approved = entries.filter(e => APPROVED_PROTOCOL_SYMBOLS.has(e.name));
+if (approved.length !== APPROVED_PROTOCOL_SYMBOLS.size) throw new Error('Missing reviewed R188607 protocol symbol');
+const rxInit = approved.length
+  ? 'new List<KeyValuePair<ushort,ushort>>{'+approved.map(e=>'new KeyValuePair<ushort,ushort>('+e.raw+','+e.logical+')').join(',')+'}.AsReadOnly()'
+  : 'new List<KeyValuePair<ushort,ushort>>().AsReadOnly()';
+const txInit = approved.length
+  ? 'new List<KeyValuePair<ushort,ushort>>{'+approved.map(e=>'new KeyValuePair<ushort,ushort>('+e.logical+','+e.raw+')').join(',')+'}.AsReadOnly()'
+  : 'new List<KeyValuePair<ushort,ushort>>().AsReadOnly()';
+let out='// GENERATED from R188607 CSV. Reviewed protocol aliases only in approval lists.\\nusing System.Collections.Generic;\\nnamespace AgentServer.Structuring.Opcode\\n{\\n public static class R188607OpcodeTable\\n {\\n  public const string ProfileId = "R188607";\\n  public sealed class Entry { public readonly string Name; public readonly ushort RawWire; public readonly ushort Logical; public readonly bool Identity; public Entry(string n,ushort r,ushort l){Name=n;RawWire=r;Logical=l;Identity=r==l;} }\\n  public static readonly IReadOnlyList<Entry> All = new List<Entry>\\n  {\\n';
+for(const e of entries)out+='   new Entry("'+e.name+'", '+e.raw+', '+e.logical+'),\\n';
+out+='  }.AsReadOnly();\\n  // Evidence-backed Farm Craft alias; logical 2166 maps to native R188607 wire 2158.\\n  public static readonly IReadOnlyList<KeyValuePair<ushort,ushort>> ApprovedRxEntries = '+rxInit+';\\n  public static readonly IReadOnlyList<KeyValuePair<ushort,ushort>> ApprovedTxEntries = '+txInit+';\\n }\\n}\\n';
+fs.writeFileSync(path.join(root,'AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs'),out,'utf8');
+console.log('R188607 Agent entries',entries.length,'reshuffled',entries.filter(x=>x.raw!==x.logical).length,'reviewed aliases',approved.length);
