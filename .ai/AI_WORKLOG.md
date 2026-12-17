@@ -3916,3 +3916,11 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Source inspection only; no Node acceptance execution, C# build, CI, database runtime, or live-client validation was performed.
 
 - Clarification: `eServer_COLLECTION_MISSION_GET_USER_MISSION_REQ` (logical 1083) is a different, already data-backed protocol. It routes to `Mission.Handle_CollectionMissionInfo` and serializes the `EssenCollectionMissionInfo`-derived list via `CollectionMissionInfo_ACK`. Do not confuse it with Collection Helper (logical 1747), which is still the generic empty-ACK stub.
+
+
+### 2026-12-18 — Initialize per-account Daily Mission data on demand
+- Source trace found that `Account.DailyMission.MissionInfo` starts empty. The normal login path did not call `mission_AddUserOneDayMissionList`; the only prior caller was the midnight `MissionManager` loop, which repopulates accounts already online at the reload boundary. New logins after that boundary could reach `GetUserDailyMission_ACK` with an empty in-memory list.
+- Added `Mission.EnsureUserDailyMissionLoaded`: under the account's existing `missionLock`, it calls the existing DB-backed `usp_mission_AddUserOneDayMissionList` initializer only when the account list is empty, then hydrates the same accumulative condition rows previously built by `MissionManager`. Uses `TryAdd` to keep repeated requests safe.
+- `Handle_GetUserDailyMissionInfo` now ensures the per-account snapshot exists before serializing the ACK. Midnight `MissionManager` now calls the same helper with `reload:true`, preserving its clear/reload/finished-count reset behavior and eliminating duplicate initialization logic.
+- Extended static acceptance assertions for first-request initialization, account locking, DB initializer reuse, condition hydration, and shared midnight reload path.
+- No SQL definition was found in the accessible Library; the implementation reuses the existing stored procedure and existing midnight caller rather than inventing a new schema or procedure. Node acceptance execution, C# build, CI, database runtime, and live-client validation have not been performed.
