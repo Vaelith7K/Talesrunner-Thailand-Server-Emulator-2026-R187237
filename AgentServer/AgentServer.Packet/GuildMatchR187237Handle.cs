@@ -27,12 +27,20 @@ namespace AgentServer.Packet
 		}
 		public static void Handle_GetGuildInfoRequest(ClientConnection client, byte[] packet, byte last)
 		{
-			ushort requestWire = string.Equals(GetProfileId(client), "R188607", StringComparison.OrdinalIgnoreCase) ? (ushort)1378 : (ushort)1642;
-			ushort ackWire = string.Equals(GetProfileId(client), "R188607", StringComparison.OrdinalIgnoreCase) ? (ushort)1447 : (ushort)646;
-			int bodyBytes = GetBodyLength(packet);
+			Handle_GetGuildInfoRequestCore(client, packet, last, 1642, 646, "R187237");
+		}
+
+		public static void Handle_MyPartyInfoRequest(ClientConnection client, byte[] packet, byte last)
+		{
+			Handle_MyPartyInfoRequestCore(client, packet, last, 920);
+		}
+
+		internal static void Handle_GetGuildInfoRequestCore(ClientConnection client, byte[] packet, byte last, ushort requestWire, ushort ackWire, string profileName)
+		{
+						int bodyBytes = GetBodyLength(packet);
 			if (bodyBytes != 0)
 			{
-				Log.Warning("GuildMatch GET_GUILD_INFO_REQ profile={0} raw={1} invalidFrameOrBodyLength={2} user={3} guild={4}", GetProfileId(client), requestWire, bodyBytes, GetUserNum(client), GetGuildNum(client));
+				Log.Warning("GuildMatch GET_GUILD_INFO_REQ profile={0} raw={1} invalidFrameOrBodyLength={2} user={3} guild={4}", profileName, requestWire, bodyBytes, GetUserNum(client), GetGuildNum(client));
 				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null, "GET_GUILD_INFO_ACK_REJECTED", requestWire, bodyBytes, "reason=malformed_request_body");
 				return;
 			}
@@ -49,7 +57,7 @@ namespace AgentServer.Packet
 			int protocolRevisionAtAck = account.GuildMatchProtocolRevision;
 			if (matchType != 4 && matchType != 9)
 			{
-				Log.Warning("R187237 GuildMatch GET_GUILD_INFO_REQ has no cached protocol mode user={0} guild={1} mode={2} protocolRevision={3}", account.UserNum, account.GuildNum, matchType, protocolRevisionAtAck);
+				Log.Warning("{0} GuildMatch GET_GUILD_INFO_REQ has no cached protocol mode user={1} guild={2} mode={3} protocolRevision={4}", profileName, account.UserNum, account.GuildNum, matchType, protocolRevisionAtAck);
 				GuildMatchProtocolTrace.Event(client.ConnectionId, "GET_GUILD_INFO_ACK_REJECTED", requestWire, bodyBytes, "reason=mode_missing;mode=" + matchType + ";protocolRevision=" + protocolRevisionAtAck);
 				return;
 			}
@@ -59,7 +67,7 @@ namespace AgentServer.Packet
 			{
 				if (!GuildHandle.GetGuildInfo(account.NickName, out guildInfo) || guildInfo.guildNum != account.GuildNum || string.IsNullOrWhiteSpace(guildInfo.guildName))
 				{
-					Log.Warning("R187237 GuildMatch GET_GUILD_INFO_REQ could not load guild name user={0} guild={1}", account.UserNum, account.GuildNum);
+					Log.Warning("{0} GuildMatch GET_GUILD_INFO_REQ could not load guild name user={1} guild={2}", profileName, account.UserNum, account.GuildNum);
 					GuildMatchProtocolTrace.Event(client.ConnectionId, "GET_GUILD_INFO_ACK_REJECTED", requestWire, bodyBytes, "reason=guild_data_missing_or_mismatched");
 					return;
 				}
@@ -159,10 +167,9 @@ namespace AgentServer.Packet
 		// R187237 outer eServer_GUILDMATCH_MY_PARTYINFO_REQ wire 920 has no
 		// request body. Forward only the authenticated user's current room identity
 		// to RoomServer; it owns the live room master/name/guild snapshot.
-		public static void Handle_MyPartyInfoRequest(ClientConnection client, byte[] packet, byte last)
+		internal static void Handle_MyPartyInfoRequestCore(ClientConnection client, byte[] packet, byte last, ushort requestWire)
 		{
-			ushort requestWire = string.Equals(GetProfileId(client), "R188607", StringComparison.OrdinalIgnoreCase) ? (ushort)191 : (ushort)920;
-			int bodyBytes = GetBodyLength(packet);
+						int bodyBytes = GetBodyLength(packet);
 			Account account = client != null ? client.CurrentAccount : null;
 			if (bodyBytes != 0 || account == null || account.RoomServerID <= 0 ||
 				account.CurrentRoomId <= 0 || account.Session <= 0)
@@ -283,24 +290,8 @@ namespace AgentServer.Packet
 
 		public static void Handle_Protocol(ClientConnection client, byte[] packet, byte last)
 		{
-			ushort protocolWire = string.Equals(GetProfileId(client), "R188607", StringComparison.OrdinalIgnoreCase) ? (ushort)561 : (ushort)1306;
+			const ushort protocolWire = 1306;
 			int bodyBytes = GetBodyLength(packet);
-			bool isR188607 = string.Equals(GetProfileId(client), "R188607", StringComparison.OrdinalIgnoreCase);
-			if (isR188607)
-			{
-				if (GuildMatchR188607Handle.TryHandle(client, packet, last, bodyBytes))
-				{
-					return;
-				}
-
-				// Fail closed for R188607: never reinterpret its packet using the R187237
-				// 8-byte occupation-rank header or legacy mode parser.
-				Log.Warning("R188607 GuildMatch protocol packet not recognized user={0} guild={1} bodyBytes={2}; legacy profile parser bypassed",
-					GetUserNum(client), GetGuildNum(client), bodyBytes);
-				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null,
-					"R188607_OCCUPATION_RANK_UNHANDLED", protocolWire, bodyBytes, "reason=profile_parser_no_match;legacy_fallback=blocked");
-				return;
-			}
 			if (bodyBytes == 12 || bodyBytes == 20)
 			{
 				ulong requestValue = ReadUInt64LE(packet, 2);
