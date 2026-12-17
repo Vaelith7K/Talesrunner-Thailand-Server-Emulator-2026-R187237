@@ -1,5 +1,5 @@
 // Generated from tools/trgame_client_opcodes.tsv (R187237) by exact eRoom_* symbol match
-// against RoomOpcodes.cs. 259 exact, unique name/value pairs; 8 legacy enum members
+// against RoomOpcodes.cs. 259 exact eRoom pairs plus the Farm Craft protocol alias; 7 legacy enum members
 // have no exact symbol in the R187237 CSV and deliberately remain untranslated.
 using System.Collections.Generic;
 
@@ -7,7 +7,7 @@ namespace RoomServer.Structuring.Opcode
 {
     public static class R187237RoomOpcodeTranslator
     {
-        public const int MatchedEntryCount = 259;
+        public const int MatchedEntryCount = 260;
 
         // Client wire opcode -> legacy RoomOpcodes value used by existing handlers.
         private static readonly Dictionary<ushort, ushort> WireToLegacy = new Dictionary<ushort, ushort>
@@ -271,6 +271,7 @@ namespace RoomServer.Structuring.Opcode
             { 2303, 2303 }, // eRoom_RUMBLE_GARDEN_ACTION_ACK
             { 2304, 2304 }, // eRoom_RUMBLE_GARDEN_GOALIN_REQ
             { 2305, 2305 }, // eRoom_RUMBLE_GARDEN_GOALIN_ACK
+            { 2166, 2166 }, // eServer_FARM_CRAFT_PROTOCOL (packed Room protocol alias)
         };
 
         // Legacy RoomOpcodes value -> R187237 client wire opcode.
@@ -535,6 +536,7 @@ namespace RoomServer.Structuring.Opcode
             { 2303, 2303 }, // eRoom_RUMBLE_GARDEN_ACTION_ACK
             { 2304, 2304 }, // eRoom_RUMBLE_GARDEN_GOALIN_REQ
             { 2305, 2305 }, // eRoom_RUMBLE_GARDEN_GOALIN_ACK
+            { 2166, 2166 }, // eServer_FARM_CRAFT_PROTOCOL (packed Room protocol alias)
         };
 
         public static bool TryTranslateRx(ushort wireOpcode, out ushort legacyOpcode)
