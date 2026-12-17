@@ -366,3 +366,11 @@ The earlier ListenerId/multi-listener recommendations remain in this document so
 - GameRoom's packed-room and GuildMatch enter-room handlers share body parsing where current source evidence indicates the same layout across both profiles; only their wire IDs differ. Keep proven shared layout logic, and audit any future wire-specific differences separately.
 - GuildMatch trace file naming still reads startup global profile configuration for diagnostic filenames only; the one-profile-per-runtime design makes this runtime-consistent, and it does not select packet handlers or wire opcodes.
 - Audit other serializers for any remaining profile-specific raw opcode decisions before marking this pass complete.
+
+
+### RoomServer runtime Profile consistency guard (2026-12-17)
+- AgentServer's `RM_SendPlayerInfo` / enter-room envelopes carry the immutable connection Profile ID under the private `PRF1` marker; RoomServer validates the marker and stores the Profile on the session Account.
+- RoomServer RX resolves the session Account before translating the client inner opcode; TX uses the same session Profile. The translator itself is explicit-profile and does not read global configuration.
+- Gap found and closed: the Room parser previously accepted either supported Profile even if it differed from RoomServer's own startup `Conf.ClientProfileId`. The parser now rejects that mismatch before binding the session Profile, preserving the one-Profile-per-deployment rule and catching Agent/RoomServer configuration drift.
+- Static acceptance coverage now asserts the mismatch rejection. No Node execution, C# build, CI pass, or live-client test is claimed.
+- Compatibility note: the generated R187237 inner-opcode table documents seven legacy enum values with no exact CSV symbol; current TX behavior intentionally leaves such values unchanged. Review those individually before changing the fallback policy.
