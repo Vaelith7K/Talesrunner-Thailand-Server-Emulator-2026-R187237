@@ -141,3 +141,31 @@ These are currently global configuration/cache objects, not proof by themselves 
 ### Verification boundary
 
 This pass is a source inspection only. No production source was changed in this follow-up, no C# build or GitHub Actions run was performed, and no live R188607 client test was run. The findings above are architecture blockers and implementation evidence, not a claim that multi-profile admission or Lobby Event is complete.
+
+## Follow-up implementation — Agent login session reservation (2026-12-17)
+
+### Additional source trace
+- `AgentServer/AgentServer.Packet/LoginHandle.cs` creates the authenticated Account after credential verification and inserts it into `ClientConnection.CurrentAccounts` using `TryAdd(Client.session, ...)`.
+- Before this change, the boolean result from `TryAdd` was ignored. The handler could continue to send a successful `LOGIN_AUTH_ACK_THAI` even when the process-wide session registry did not accept the new Account.
+- `AgentServer/AgentServer.Network.Connection/ClientConnection.cs` generates the session before login using `Session.Generate(ServerStatus.MyAgentID)`; the same static registry is read for online counts, duplicate-login checks, and disconnect cleanup.
+- `AgentServer/AgentServer.Structuring/ServerStatus.cs` confirms `ServerActor` and `LBServerActor` are single static actor references.
+- `AgentServer/AgentServer/Form1.cs` currently creates exactly one client listener at startup at `Conf.AgentPort`, stores it in `ServerStatus.ServerActor`, and enumerates the global Account registry for administrative actions and online counts.
+
+### Implemented correction
+File: `AgentServer/AgentServer.Packet/LoginHandle.cs`
+- Construct the authenticated Account as a local candidate.
+- Assign it to `Client.CurrentAccount` only after `CurrentAccounts.TryAdd` succeeds.
+- If reservation fails, set the login-auth result to false, mark the connection's placeholder Account blocked, and log the duplicate session reservation with session/profile/IP context.
+- The existing auth ACK now reflects the failed reservation because the result flag is changed before ACK construction.
+
+This is a fail-closed guard for a session-key collision; it does not prove collisions have occurred, nor does it establish that the session generator is globally unique. It preserves the existing process-wide Account registry and does not enable multiple listeners.
+
+### Acceptance coverage
+- Extended `tools/tests/room_profile_session_context_acceptance.js` with a static assertion that login auth checks the `TryAdd` result, only assigns the authenticated Account after successful reservation, and marks the failed reservation path blocked.
+- This is a source-level assertion only. The script has not yet been executed in this pass; no build, CI run, or live client test is claimed.
+
+### Remaining multi-profile blockers
+1. Verify the full `Session.Generate` implementation and uniqueness scope before relying on a process-wide integer key across profile listeners.
+2. Replace the single-listener startup with a profile-bound listener group only after configuration explicitly maps each endpoint to one profile.
+3. Preserve global account-capacity and duplicate-login semantics deliberately; route broadcasts to all listener children while keeping profile-specific packet/handler behavior inside each connection.
+4. Audit every AgentServer/RoomServer/LoadBalance broadcast, reload, logout, and notification path before activating a second listener.
