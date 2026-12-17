@@ -11,7 +11,7 @@
 #          approval lists empty — because that is the bug this increment fixed, and a suite that stays green
 #          while the generator silently discards an activation would be worse than no suite at all. The
 #          generator copy runs inside a mirror whose csv/ and Opcodes.cs are byte-copies of the real inputs,
-#          so it computes the same 735-row manifest and only the carry-over logic differs.
+#          so it computes the same 737-row manifest and only the carry-over logic differs.
 #   Part 2 breaks one shipped fact under the rehearsal's own authorities — the descriptor register, the
 #          capture artifact, Conf, the generated table, the dispatcher text — inside a mirror and requires
 #          the rehearsal to go red.
@@ -35,7 +35,7 @@ GENDIR="$WORK/gen"
 OP=AgentServer/AgentServer.Structuring.Opcode
 CONN=AgentServer/AgentServer.Network.Connection/ClientConnection.cs
 CONF=AgentServer/AgentServer/Conf.cs
-CSV=csv/trgame_unpacked_opcode.csv
+CSV=csv/archive/R187237/trgame_unpacked_opcode.csv
 ENUM="$OP/Opcodes.cs"
 REGISTER="$OP/LoginPathRegister.cs"
 MANIFEST="$OP/R187237OpcodeTable.cs"
@@ -54,7 +54,7 @@ ALL=("${COMPILED[@]}" "$TEXT_ONLY" "$CSUITE" tools/tests/AuthorizationArgs.cs to
 sha() { sha256sum "$1" | cut -d' ' -f1; }
 
 rm -rf "$WORK"
-mkdir -p "$REPO/tools/tests" "$REPO/reports/Task12/evidence" "$REPO/bin" "$GENDIR/tools" "$GENDIR/csv" \
+mkdir -p "$REPO/tools/tests" "$REPO/reports/Task12/evidence" "$REPO/bin" "$GENDIR/tools" "$GENDIR/csv/archive/R187237" \
 	"$GENDIR/AgentServer/AgentServer.Structuring.Opcode"
 cp -a AgentServer "$REPO/AgentServer"
 cp -f "$CAPTURE" "$REPO/$CAPTURE"
