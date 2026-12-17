@@ -268,7 +268,7 @@ namespace AgentServer.Packet
 
 		public static void Handle_PackedRoomWrap(ClientConnection Client, PacketReader reader, byte last)
 		{
-			bool isR188607Profile = string.Equals(Conf.ClientProfileId, "R188607", StringComparison.OrdinalIgnoreCase);
+			bool isR188607Profile = string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase);
 			ushort outerWire = isR188607Profile ? (ushort)824 : (ushort)1885;
 			ushort registrationWire = isR188607Profile ? (ushort)1326 : (ushort)1348;
 			ushort matchActionWire = isR188607Profile ? (ushort)1909 : (ushort)1266;
@@ -500,7 +500,7 @@ namespace AgentServer.Packet
 			bool targetPasswordWouldReject = targetRoom != null &&
 				currentAccount.Attribute == 0 && targetRoom.Password != forwardedPassword;
 
-			ushort enterGuildMatchWire = string.Equals(Conf.ClientProfileId, "R188607", StringComparison.OrdinalIgnoreCase) ? (ushort)1253 : (ushort)295;
+			ushort enterGuildMatchWire = string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase) ? (ushort)1253 : (ushort)295;
 			GuildMatchProtocolTrace.Event(Client.ConnectionId, "ENTER_ROOM_GUILDMATCH_RESOLUTION_DIAGNOSTIC", enterGuildMatchWire,
 				reader.Size - 3,
 				"partyInfoState=" + partyInfoState +
