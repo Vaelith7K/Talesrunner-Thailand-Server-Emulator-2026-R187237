@@ -3764,3 +3764,24 @@ This pass re-fetched the relevant source files and updated the architecture docu
 
 ### Next
 - Continue the bounded audit of other profile-dependent dispatch and ACK serializers, including global trace-path selection. Then resume Lobby Core + Lobby Event Foundation work; do not expand runtime topology or add per-profile listeners.
+
+
+## GuildMatch profile adapter completion increment — 2026-12-17
+
+### Additional mixed-profile paths separated
+- The ClientConnection receive dispatcher now sends R188607 raw 561 (GuildMatch protocol), 1378 (Get Guild Info), and 191 (My Party Info) to public entry points on `GuildMatchR188607Handle`. The R187237 raw 1306/1642/920 paths remain on `GuildMatchR187237Handle`.
+- R188607 adapter now owns the fail-closed protocol entry point and its Get Guild Info / My Party Info wire entry points. The R187237 adapter no longer embeds an R188607 parser or chooses R188607 request IDs.
+- The common Get Guild Info and My Party Info operation bodies were factored into internal methods that accept explicit request/ACK wire IDs. Shared guild lookup, validation, state transition, RoomServer forwarding and diagnostic behavior remain common; profile-specific raw wire values are supplied by each adapter.
+- R187237 public entry points now check the connection's immutable Profile and return if called for another profile. R188607 entry points perform the equivalent check.
+- Found and removed a second mutable-global Profile dependency: `GuildMatchGetGuildInfoAck` previously chose raw ACK 646/1447 using `Conf.ClientProfileId`. Its constructor now requires an explicit `ushort ackOpcode`, supplied by the profile adapter's shared core. The serializer no longer reads global profile configuration.
+- Acceptance script now asserts both adapter boundaries, explicit ACK opcode injection, and absence of the global profile lookup in the ACK serializer.
+
+### Verification boundary
+- Commits: `f0ebe08dd0fd9118be59483b1ff5d0458f3fc64c` (shared operation core + R187237 parser split), `ef805708b1bd6d434d4c833c9890471a90a38eca` (R188607 adapter entry points), `188a33567e4f21a589c566ba035e66ae0fe9b89d` (ClientConnection dispatch), `484ad6d93e1d585b890b6f7c503b5a128404eb5e` (explicit ACK opcode), `cd5ba9102d02743521eabd3df3211e3977e15684` (serializer), `939f9c84a6d8ac5243233d383862cc077b921c46` (initial assertions), `6ba92197c9e9d2729ace77325ad6119e33b64740` and `9d7e2cf462154a92a84b5a5c2c1e403f2486ad14` (acceptance assertion ordering and cross-profile guards), `cb04287135b7e012882fc4d243519fa6e6b0da9b` (R187237 fail-closed guards), `0b6e42b52334c4a932b007680e7939753da4fe95` (adapter guard assertions).
+- GitHub source re-fetch confirms R187237 and R188607 entry points are routed to their respective classes; the R187237 adapter has no R188607 parser call; the ACK serializer has no `Conf.ClientProfileId` reference and requires an explicit raw opcode.
+- Static source checks only. The committed Node acceptance script, C# build, CI and live-client tests have not been executed.
+
+### Remaining audit
+- `GameRoomHandle.Handle_PackedRoomWrap` and `Handle_EnterRoomForGuild` contain profile-dependent wire IDs but share a packet body layout that the source comments identify as verified for both clients. Keep their business/layout logic shared unless new evidence shows a wire-layout difference; consider moving the wire-ID selection into explicit profile descriptors rather than cloning the shared handler.
+- `GuildMatchProtocolTrace` selects diagnostic filenames from startup `Conf.ClientProfileId`. This is consistent with the enforced one-profile-per-runtime startup model and does not influence packet dispatch or ACK serialization; it is diagnostic-only.
+- Continue checking the remaining raw GuildMatch ACK constructors and other version-specific serializers for process-global profile reads before declaring the profile boundary audit complete.
