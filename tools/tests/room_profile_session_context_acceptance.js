@@ -35,6 +35,9 @@ const translator = read('RoomServer/RoomServer.Structuring.Opcode/RoomOpcodeTran
 const agentListener = read('AgentServer/AgentServer/AgentServer.cs');
 const clientConnection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
 const agentRoomDispatch = read('AgentServer/AgentServer.Packet/GameRoomHandle.cs');
+const r187Outer = read('AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs');
+const r188Outer = read('AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs');
+const loadBalanceHash = read('LoadBalanceServer/LoadBalanceServer.Packet/CommonHandle.cs');
 
 assert(account.includes('public string ProtocolProfileId { get; set; }'),
   'Room Account stores the protocol profile on the individual session');
@@ -63,6 +66,15 @@ assert(clientConnection.includes('ClientConnection(IActorRef client, EndPoint re
 assert(agentRoomDispatch.includes('Client.Profile.ProfileId') &&
   !agentRoomDispatch.includes('Conf.ClientProfileId'),
   'Agent packed-room special dispatch uses the owning connection profile');
+
+assert(r187Outer.includes('new Entry("eServer_LOGIN_AUTH_REQ", 15, 15)') &&
+  r188Outer.includes('new Entry("eServer_LOGIN_AUTH_REQ", 15, 15)') &&
+  r187Outer.includes('new Entry("eServer_LOGIN_REQ", 1, 1)') &&
+  r188Outer.includes('new Entry("eServer_LOGIN_REQ", 1, 1)'),
+  'the initial login/auth wire opcodes are identical across the two known profiles and cannot alone identify a profile');
+assert(!loadBalanceHash.includes('ClientProfileId') && loadBalanceHash.includes('reader.ReadInt32()') &&
+  loadBalanceHash.includes('reader.ReadBig5StringSafe(fixedLength)'),
+  'LoadBalance hash-check handshake currently does not carry an explicit profile identifier');
 
 if (process.exitCode) {
   console.error('Room per-session profile context acceptance FAILED');
