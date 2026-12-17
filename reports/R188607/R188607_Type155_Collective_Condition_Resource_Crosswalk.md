@@ -96,3 +96,18 @@ A separate Emblem mission resource was cross-checked to prevent a numeric collis
 - The Helper mission resource independently identifies mission 23769 / group 13360 / condition 62333 / `Type=155` as the “Acquire %d titles” condition. The integer 155 in `EssenEmblemMissionInfo.fdEmblemNum` is an Emblem identifier, while 155 in `EssenMissionConditionGroup.Type` is a condition-type code. Their equal numeric value is not a dataflow edge.
 
 **Conclusion:** the Emblem 155 row provides another concrete EmblemInfo → ItemEX resource join, but it does not connect Emblem mission 4973 to Helper mission 23769 or prove that this Emblem contributes to Type155's user-progress result. Keep the two 155 namespaces separate. No ownership or Server persistence semantics are inferred from this crosswalk.
+
+
+## 7. 2026-12-18 Client parser ownership correction
+
+The exact Client resource argument-to-parser mapping and destination owners are now verified from the R188607 binary. The new detailed trace is `reports/R188607/R188607_Type155_Collective_Builder_Ownership_Trace.md`; it supersedes any earlier assumption that the three resources share one parser or all populate one Type-3 descriptor table.
+
+| Resource | Actual parser | Destination owner |
+|---|---:|---|
+| `ScriptCollectiveAttrConditionDesc.txt` | `0x140CCE960` | `CClientItemList+0x90` key-to-string tree |
+| `EssenCollectiveAttr.txt` | `0x140CCF1F0` | `CCollectiveAttrBuilder+0x20` tree in separate global composite |
+| `EssenCollectiveRequiredCondition.txt` | `0x140CCFF80` | `CCollectiveAttrBuilder+0x38` tree in separate global composite |
+
+The previous crosswalk's resource-schema and EmblemInfo/ItemEX key-intersection facts remain unchanged. However, the earlier statement that it was unknown whether the Collective resources were parsed into a separate manager can now be narrowed: two resources populate the separate Collective builder; the description resource populates CClientItemList +0x90. None of these parser destinations is CClientItemList +0x20.
+
+**Still unknown:** whether the ItemEX Type-3 descriptor's +0xB0 child references any of these maps/checkers; whether Type155 uses the Collective builder's condition checker; the actual +0x20 registry writer; and the durable Server-side source of the progress count. Do not treat the 305-key EmblemInfo/ItemEX intersection as progress or ownership.
