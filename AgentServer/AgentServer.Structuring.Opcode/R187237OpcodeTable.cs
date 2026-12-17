@@ -617,6 +617,7 @@ namespace AgentServer.Structuring.Opcode
 			new Entry("eServer_SHOP_NEW_GIFT_FOR_YOU_ACK", 1828, 1759),
 			new Entry("eServer_SHOP_USER_VIP_LEVEL_REQ", 1835, 250),
 			new Entry("eServer_MESSAGE_READ_REQ", 1838, 1947),
+			new Entry("eServer_MISSION_USER_MISSION_UPDATE_FAILED_ACK", 1841, 257),
 			new Entry("eServer_LOBBY_QUEST_REMOVE_REQ", 1843, 1079),
 			new Entry("eServer_GET_AVATAR_ITEM_LIST_ACK", 1847, 530),
 			new Entry("eServer_FISHING_FARM_MASTER_REWARD_REQ", 1852, 1031),
