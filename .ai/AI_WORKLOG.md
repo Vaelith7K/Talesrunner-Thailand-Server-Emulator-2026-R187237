@@ -3313,3 +3313,12 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - CTREventChannelRenewalUI RTTI, primary vtable, constructor, and resource path are confirmed independently. Resource path VA is 0x141CE40D8 and is referenced by functions 0x1401F28E0, 0x1401F5FF0, and 0x1401FAB60. Factory/state paths instantiate the class, but no LobbyEvent-to-factory edge is proven.
 - Withdraw prior attribution of class ID 0xE1 to CTREventChannelRenewalUI; the earlier claim depended on the bad VA mapping and is unverified.
 - No production code/opcode/SQL/database changes, Release build, runtime test, or live Client test.
+
+
+## 2026-12-17 — LobbyEvent period-gate trace
+
+- Re-read the exact R188607 LobbyEvent control constructor and helper. Constructor 0x1410761F0 calls name-specific helper 0x1410765C0 with `LobbyEvent`; the matching branch builds period bounds from raw tokens `20060929000000` through `20061014000000`, compares the current time value, and returns a Boolean used before visual update calls.
+- This is a compiled period/visibility gate, not a click binding. Do not infer Gregorian/timezone semantics or current visibility without confirming parser and clock source.
+- The generic CTRLobbyUI command handler supports `Popup_` and `PierootPartyBtn` routes, but the research tree lacks generic `gui\\lobby\\lobby.gui` action-binding data. Global repository search did not locate it. Thus no proof that LobbyEvent dispatches `Popup_PierootPartyBtn`, opens CLobbyEventPopupDlg, or opens CTREventChannelRenewalUI.
+- Audit updated with the new period gate and explicit evidence boundary. No production code, opcode, SQL/schema, config, DB, build, runtime, or live Client changes/tests.
+- Rank 1 remains open; structural inventory remains 3/6.
