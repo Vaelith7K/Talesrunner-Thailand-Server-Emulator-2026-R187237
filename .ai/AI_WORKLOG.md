@@ -3430,3 +3430,11 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - No Release build or live Client test was run.
 - `tblEmblemPositionInfo.txt` internal key/duplicate behavior, semantic column names, exact EmblemInfo column crosswalk, Essen mission persistence, and server-side protocol ownership remain open.
 - Rank 1 remains open; structural inventory remains 3/6. This loader discovery is additional evidence within the existing Rank 1 work, not a reason to advance to Rank 2.
+
+
+### Follow-up — Emblem position row parser recovered
+- Continued through loader `0x1410454B0` for `tblEmblemPositionInfo.txt`.
+- The row is split on comma delimiters. The loader counts 32-byte token descriptors and requires at least five tokens; this is a minimum-width check, not an exact-five-column check.
+- It retrieves token positions 0, 1, 2, 3, and 4 at offsets `+0x00`, `+0x20`, `+0x40`, `+0x60`, and `+0x80`, passing each through indirect scalar-conversion slot `0x141C67320`.
+- The five 32-bit results form a 20-byte record. The first DWORD is used as the key in a key-ordered tree; the remaining four DWORDs are stored as the row payload. Extra tokens beyond the first five are not shown being consumed by this row-record path.
+- Updated `reports/R188607/R188607_Emblem_Loader_Schema_Trace.md` with this evidence. Semantic labels and duplicate-key behavior remain unresolved.
