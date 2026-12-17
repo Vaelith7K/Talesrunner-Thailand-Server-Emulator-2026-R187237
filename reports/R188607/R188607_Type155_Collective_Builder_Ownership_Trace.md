@@ -31,11 +31,11 @@ The proven destination is the parser's nested keyed structure rooted from **CCli
 
 ### 2. EssenCollectiveAttr
 
-At `0x140CCFBF9`, the parser calls `0x1419708C0`, which returns the separate global composite base `0x142B665B0`. It forms the `CCollectiveAttrBuilder` subobject at base `+0x98 = 0x142B66648`, then targets its member tree at subobject `+0x20 = 0x142B66668` (`0x140CCFC05`–`0x140CCFC30`). The parser resets and repopulates this tree; it does not use `0x14298A300`.
+At `0x140CCFBF9`, the parser calls `0x1419708C0`, which returns the separate global composite base `0x142B665B0`. It forms the `CCollectiveAttrBuilder` subobject at base `+0x98 = 0x142B66648`, then targets its member tree at subobject `+0x20 = 0x142B66668` (`0x140CCFC05`–`0x140CCFC30`). The parser recursively clears the existing destination tree with `0x140280320`, then deep-clones its parser-local tree into the builder tree through `0x1407D5050`. The clone routine allocates `0x40`-byte nodes, copies the DWORD key at node `+0x20`, and copies a three-qword vector payload spanning `+0x28..+0x38`. This is a tree replacement/copy path, not direct row-by-row insertion into the destination. It does not use `0x14298A300`.
 
 ### 3. EssenCollectiveRequiredCondition
 
-At `0x140CD08B8`, the parser calls the same accessor `0x1419708C0`, forms the same builder subobject at `0x142B66648`, then targets its member tree at subobject `+0x38 = 0x142B66680` (`0x140CD08C4`–`0x140CD08EF`). This is likewise distinct from `CClientItemList+0x20`.
+At `0x140CD08B8`, the parser calls the same accessor `0x1419708C0`, forms the same builder subobject at `0x142B66648`, then targets its member tree at subobject `+0x38 = 0x142B66680` (`0x140CD08C4`–`0x140CD08EF`). The parser recursively clears the existing destination with `0x140171080`, then deep-clones its parser-local tree through `0x141975630`; that clone copies the DWORD key at node `+0x20` and the payload object beginning at `+0x28`. This is likewise distinct from `CClientItemList+0x20`.
 
 ## Collective builder class and condition checker
 
