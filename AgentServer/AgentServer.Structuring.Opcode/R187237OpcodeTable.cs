@@ -705,6 +705,7 @@ namespace AgentServer.Structuring.Opcode
 			new Entry("eServer_SEASON_CHANNEL_NEXT_SCHEDULE_ACK", 2127, 2127),
 			new Entry("eServer_SEASON_CHANNEL_RANKER_REWARD_REQ", 2128, 2128),
 			new Entry("eServer_SEASON_CHANNEL_RANKER_REWARD_ACK", 2129, 2129),
+			new Entry("eServer_FARM_CRAFT_PROTOCOL", 2166, 2166),
 			new Entry("eServer_DEV_FESTIVAL_PROTOCOL", 2167, 2167),
 			new Entry("eServer_TALES_MARBLE_PROTOCOL", 2169, 2169),
 			new Entry("eServer_THANK_OFFERING_PROTOCOL", 2170, 2170),
