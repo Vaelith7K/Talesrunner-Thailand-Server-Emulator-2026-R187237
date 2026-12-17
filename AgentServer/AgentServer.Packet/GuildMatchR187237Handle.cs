@@ -14,9 +14,9 @@ using Serilog;
 namespace AgentServer.Packet
 {
 	/// <summary>
-	/// Raw-wire entry points for versioned R187237/R188607 GuildMatch packets that do not share
-	/// the legacy outer-opcode namespace. The 646 success ACK is provisional:
-	/// its exact client-side field reads and accepted semantics remain unverified.
+	/// R187237-only raw-wire entry points for GuildMatch packets outside the legacy outer-opcode
+	/// namespace. Profile-neutral request operations are delegated to shared core methods; the
+	/// 646 success ACK remains provisional and its client-side semantics are unverified.
 	/// </summary>
 	public static class GuildMatchR187237Handle
 	{
