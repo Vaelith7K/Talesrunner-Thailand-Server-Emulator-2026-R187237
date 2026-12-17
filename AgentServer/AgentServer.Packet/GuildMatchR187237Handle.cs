@@ -285,8 +285,20 @@ namespace AgentServer.Packet
 		{
 			ushort protocolWire = string.Equals(GetProfileId(client), "R188607", StringComparison.OrdinalIgnoreCase) ? (ushort)561 : (ushort)1306;
 			int bodyBytes = GetBodyLength(packet);
-			if (GuildMatchR188607Handle.TryHandle(client, packet, last, bodyBytes))
+			bool isR188607 = string.Equals(GetProfileId(client), "R188607", StringComparison.OrdinalIgnoreCase);
+			if (isR188607)
 			{
+				if (GuildMatchR188607Handle.TryHandle(client, packet, last, bodyBytes))
+				{
+					return;
+				}
+
+				// Fail closed for R188607: never reinterpret its packet using the R187237
+				// 8-byte occupation-rank header or legacy mode parser.
+				Log.Warning("R188607 GuildMatch protocol packet not recognized user={0} guild={1} bodyBytes={2}; legacy profile parser bypassed",
+					GetUserNum(client), GetGuildNum(client), bodyBytes);
+				GuildMatchProtocolTrace.Event(client != null ? client.ConnectionId : null,
+					"R188607_OCCUPATION_RANK_UNHANDLED", protocolWire, bodyBytes, "reason=profile_parser_no_match;legacy_fallback=blocked");
 				return;
 			}
 			if (bodyBytes == 12 || bodyBytes == 20)
