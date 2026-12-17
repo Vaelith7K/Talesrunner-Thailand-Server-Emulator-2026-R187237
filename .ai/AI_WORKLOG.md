@@ -3785,3 +3785,11 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - `GameRoomHandle.Handle_PackedRoomWrap` and `Handle_EnterRoomForGuild` contain profile-dependent wire IDs but share a packet body layout that the source comments identify as verified for both clients. Keep their business/layout logic shared unless new evidence shows a wire-layout difference; consider moving the wire-ID selection into explicit profile descriptors rather than cloning the shared handler.
 - `GuildMatchProtocolTrace` selects diagnostic filenames from startup `Conf.ClientProfileId`. This is consistent with the enforced one-profile-per-runtime startup model and does not influence packet dispatch or ACK serialization; it is diagnostic-only.
 - Continue checking the remaining raw GuildMatch ACK constructors and other version-specific serializers for process-global profile reads before declaring the profile boundary audit complete.
+
+
+### Final source-level verification — 2026-12-17
+- Re-fetched the current R187237/R188607 adapters, ClientConnection dispatch, ACK serializer, project file and acceptance script from the branch.
+- Ten targeted source assertions passed: R187237 adapter guard; no R188607 parser in R187237 adapter; R188607 adapter owns its protocol/GetGuildInfo/MyPartyInfo entry points; ClientConnection routes R188607 raw wires to the dedicated adapter; ACK serializer accepts explicit wire opcode; shared core injects the opcode; project Compile inclusion; acceptance declaration uniqueness; and test coverage references.
+- A lexical brace-balance check returned zero imbalance for both GuildMatch adapters, the ACK serializer, ClientConnection and the acceptance script.
+- GitHub Actions reported no push workflow runs for the checked HEAD. The committed Node acceptance script has not been executed, and no C# build, CI pass or live-client test is claimed.
+- The GuildMatch_GetRankMyGuild, GuildMatch_GetRankRange, and GameRoom_JoinGuildMatch serializers emit logical opcodes through the profile-selected TX resolver; they do not select raw Profile opcodes internally. The GuildMatch Get Guild Info ACK was the serializer found to be doing a global Profile lookup and is now explicit-opcode driven.
