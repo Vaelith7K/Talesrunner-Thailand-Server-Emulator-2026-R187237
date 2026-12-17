@@ -177,3 +177,22 @@ assert(missionHandler.includes('EnsureUserDailyMissionLoaded(currentAccount)') &
   missionManager.includes('Mission.EnsureUserDailyMissionLoaded(item, reload: true)') &&
   !missionManager.includes('Mission.mission_AddUserOneDayMissionList(item'),
   'daily mission request initializes an empty account snapshot using the existing DB-backed initializer, and midnight reload reuses the same locked condition hydrator');
+
+
+const eventStatusHandler = read('AgentServer/AgentServer.Packet/UnknownHandle.cs');
+const eventStatusAck = read('AgentServer/AgentServer.Packet.Send/OnedayMission_EventStatusAck.cs');
+const packedAckMap = read('AgentServer/AgentServer.Packet/PackedAckMap.cs');
+const eventStatusMethod = eventStatusHandler.slice(
+  eventStatusHandler.indexOf('public static void Handle_FF5602'),
+  eventStatusHandler.indexOf('public static void Handle_FF5902'));
+assert(eventStatusMethod.includes('Client.CurrentAccount == null || reader.Remaining < 4') &&
+  eventStatusMethod.includes('return;') &&
+  eventStatusMethod.includes('int group = reader.ReadLEInt32()') &&
+  eventStatusMethod.includes('new OnedayMission_EventStatusAck(group, last)') &&
+  eventStatusAck.includes('Layout not measured yet') &&
+  eventStatusAck.includes('ns.Fill(23)'),
+  'event mission status rejects truncated requests and preserves explicit unmeasured-ACK warning rather than fabricating group zero');
+assert(packedAckMap.includes('eServer_COLLECTION_HELPER_MISSION_GET_USER_MISSION_REQ') &&
+  packedAckMap.includes('eServer_COLLECTION_HELPER_MISSION_GET_USER_MISSION_ACK, 1') &&
+  packedAckMap.includes('new PackedEmptyAck(ack, last, ints)'),
+  'Collection Helper remains explicitly classified as generic one-int ACK stub until its response schema is measured');
