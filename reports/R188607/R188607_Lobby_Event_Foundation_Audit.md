@@ -2066,3 +2066,16 @@ A direct byte-string scan of the uploaded R188607 executable found the exact ASC
 - The executable contains the path string and its load call, but not the GUI resource's serialized action-binding contents as a standalone embedded file. The research repository also still lacks the extracted gui\\lobby\\lobby.gui file. Therefore this closes the question of whether the executable references/loads the generic Lobby GUI resource, but it does not reveal which action is bound to LobbyEvent.
 
 **Correction to evidence wording:** the generic Lobby GUI path is present in the executable as a referenced resource path. The missing artifact is the extracted resource content/action-binding data, not the path reference itself. Continue to avoid asserting LobbyEvent -> Popup_PierootPartyBtn, CLobbyEventPopupDlg, or CTREventChannelRenewalUI until that binding is read or runtime-dispatched.
+
+
+### 2026-12-17 — StartEventChannel automatic UI routing semantics resolved
+
+A deeper trace of the EventChannelRenewal manager singleton resolves the meaning of the selected manifest's StartEventChannel=false flag:
+
+- The manager singleton is lazily initialized by 0x1401E9840 at global object 0x142B045F0 with vtable 0x141CE3650. Its constructor loads the resource path script/EventChannelRenewal/EventChannelData.data and reads the boolean key StartEventChannel.
+- The key and resource path are referenced at VAs 0x141CE3200 and 0x141CE3218. The parsed boolean is stored in the manager object's byte at offset +0x39 (global address 0x142B04629).
+- The transition routine at 0x141653447 reads that exact manager byte. If true, it calls CTRNetPlayManager::openEventChannel at 0x14164CF00; if false, it calls CTRNetPlayManager::openLobby at 0x14164CE90.
+- openEventChannel constructs CTREventChannelRenewalUI through constructor 0x1401F2550 and installs it as the current UI. openLobby takes the ordinary Lobby route.
+- Therefore StartEventChannel is confirmed as an automatic initial UI-routing switch. For the currently selected R188607 EventChannelData manifest, StartEventChannel=false means this automatic transition chooses the normal Lobby rather than auto-opening CTREventChannelRenewalUI.
+
+**Important boundary:** this does not prove that manual Lobby controls are blocked when StartEventChannel=false. It only proves the automatic startup/transition branch. The separate EventChannelBtn and LobbyEvent control paths still require their own action/command trace. Do not change the manifest flag to true as a workaround; that would change initial navigation rather than prove the intended LobbyEvent action.
