@@ -3586,3 +3586,28 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - Trace `Session.Generate` and all actor fan-out/reload/logout routes.
 - Design the profile-bound listener group and broadcast contract before changing startup.
 - Keep profile-specific dispatcher/handler/serializer boundaries independent; do not use the global registry as a substitute for profile isolation.
+
+
+## 2026-12-17 — Agent session generator and LoadBalance listener routing
+
+### Confirmed findings
+- `AgentServer/AgentServer.Function/Session.cs` previously constructed a new time-seeded `Random` for every session. This can repeat sequences when connections are accepted in the same clock tick on older .NET Framework runtimes.
+- `AgentServer/AgentServer/Form1.cs` reads `Conf.AgentPort2` from INI but creates only one client-facing listener on `Conf.AgentPort` in the inspected startup path.
+- `AgentServer/AgentServer/AgentServer.cs` already has an explicit-profile listener constructor, but Form1 does not start a second listener.
+- `LoadBalanceServer/LoadBalanceServer/AgentServer.cs` keeps registered Agent actor references and broadcasts account-check requests/responses and multiple control messages to every registered Agent actor. Online counts are summed across Agent actors.
+- `AccountCheckRequest` carries Session, UID and ServerID but no profile/listener identity. A second profile listener cannot safely consume account-check responses without a routing contract.
+- The process-wide Account registry and online-count updates are currently keyed/aggregated by integer Session, and disconnect broadcasts logout across Agent servers.
+
+### Implementation
+- Changed `Session.Generate` to reuse one static `Random` guarded by a lock. Existing integer composition and ServerID placement remain unchanged.
+- This removes per-connection time-based reseeding and serializes concurrent RNG access. It does **not** guarantee uniqueness; collisions remain possible and the fail-closed `CurrentAccounts.TryAdd` guard remains required.
+- Extended `tools/tests/room_profile_session_context_acceptance.js` to assert the synchronized shared RNG invariant.
+
+### Verification boundary
+- GitHub fetch confirmed the updated Session source and acceptance test are present.
+- Static acceptance script was not run; no C# build, CI run, or live client test is claimed.
+
+### Next
+- Define listener identity/profile routing for LoadBalance account-check request/response.
+- Establish session uniqueness scope and exactly-once logout/account-registry cleanup.
+- Audit every message type received by AgentServer and every global broadcast before enabling AgentPort2 or another profile listener.
