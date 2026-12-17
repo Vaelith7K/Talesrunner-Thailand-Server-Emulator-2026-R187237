@@ -1,0 +1,82 @@
+# R188607 Type155 — Collective Builder Ownership Trace
+
+Date: 2026-12-18
+Target binary: `trgame_unpacked(1).exe`
+SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`
+Method: static PE64 disassembly, xrefs, pdata function-boundary checks, RTTI/COL/vftable crosswalk. No live-client runtime validation was performed.
+
+## Finding
+
+The three Collective-related resources are not loaded into the global `CClientItemList+0x20` tree at `0x14298A300`. They populate distinct structures owned by a `CCollectiveAttrBuilder` subobject in a separate global composite, while `ScriptCollectiveAttrConditionDesc.txt` populates a separate `CClientItemList+0x90` string map.
+
+This is an ownership distinction, not proof that Type155 does or does not consume those structures. The ItemEX descriptor's `+0xB0` attachment to the builder remains unproven.
+
+## Resource dispatch chain
+
+The master loader `0x140CE5200` calls the following parser functions with the corresponding path arguments:
+
+| Resource | Loader | Evidence |
+|---|---:|---|
+| `script\\ClientItemInfo\\ScriptCollectiveAttrConditionDesc.txt` | `0x140CCE960` | Master loader arg 21: `0x140CE5354`; path string VA `0x141D873B0`; caller stack setup `0x141908067` |
+| `script\\ClientItemInfo\\EssenCollectiveAttr.txt` | `0x140CCF1F0` | Master loader arg 22: `0x140CE536B`; path string VA `0x141D875E0`; caller stack setup `0x141908035` |
+| `script\\ClientItemInfo\\EssenCollectiveRequiredCondition.txt` | `0x140CCFF80` | Master loader arg 23: `0x140CE537F`; path string VA `0x141D87610`; caller stack setup `0x141908003` |
+
+## Exact receiver and destination structures
+
+### 1. ScriptCollectiveAttrConditionDesc
+
+At `0x140CCE960`, the receiver is preserved in `r15`. The parser forms `r14 = r15 + 0x90` (`0x140CCEEF0`) and performs a tree lookup/insertion against that header. On a missing key it allocates a `0x38` node, stores the integer key at node `+0x20`, initializes the payload string at node `+0x28`, and inserts it with `0x14002A880` (`0x140CC EFD4`, address normalized: `0x140CC EFD4`).
+
+Therefore this resource populates a key-to-string map at **CClientItemList+0x90**, not the `+0x20` ItemEX registry. This parser does not directly establish a Type155 predicate-child array.
+
+### 2. EssenCollectiveAttr
+
+At `0x140CCFBF9`, the parser calls `0x1419708C0`, which returns the separate global composite base `0x142B665B0`. It forms the `CCollectiveAttrBuilder` subobject at base `+0x98 = 0x142B66648`, then targets its member tree at subobject `+0x20 = 0x142B66668` (`0x140CCFC05`–`0x140CCFC30`). The parser resets and repopulates this tree; it does not use `0x14298A300`.
+
+### 3. EssenCollectiveRequiredCondition
+
+At `0x140CD08B8`, the parser calls the same accessor `0x1419708C0`, forms the same builder subobject at `0x142B66648`, then targets its member tree at subobject `+0x38 = 0x142B66680` (`0x140CD08C4`–`0x140CD08EF`). This is likewise distinct from `CClientItemList+0x20`.
+
+## Collective builder class and condition checker
+
+RTTI TypeDescriptors and COL/vftable entries identify:
+- `CCollectiveAttrBuilder`
+- `CPropertyCollectiveAttrTable`
+- `CPropertyCollectiveRequiredConditionTable`
+- `CCollectiveAttrConditionCheck`
+- `IntCollectiveRequiredConditionCheck`
+
+The builder subobject's vftable address point is `0x14252F9A8`; constructor `0x141974A80` initializes its member trees at `+0x20` and `+0x38`. Method `0x141974B30` reads both trees to build/aggregate an attribute result. A runtime caller at `0x1419733A0` passes a receiver at `rbx+0x98` to this method; the caller path is separate from the static resource-map population path.
+
+A separate parser path at `0x140CC91C0` obtains the global composite through `0x1419708C0` and stores a `CCollectiveAttrConditionCheck` object at composite `+0xA0` (the builder subobject's `+0x08`). It creates the object with vtable `0x142530AE8` and callback `0x140CBDA90` (`0x140CCA026`–`0x140CCA040`). The callback at `0x140CBDA90` returns true only when its integer argument equals `1`.
+
+The virtual evaluator `0x1419837F0` iterates packed 64-bit entries from a supplied vector and invokes the callback stored at checker object `+0x08`. This proves a generic condition-checking mechanism exists in the Collective builder path. It does **not** prove that Helper condition Type155 uses this checker or callback.
+
+## Ownership separation
+
+| Structure | Address / owner | Proven use |
+|---|---|---|
+| Global CClientItemList object | `0x14298A2E0` | Client item-list singleton |
+| CClientItemList `+0x20` root | `0x14298A300` | Target Type155/ItemEX registry; population still unresolved |
+| CClientItemList `+0x90` tree | `0x14298A370` | ScriptCollectiveAttrConditionDesc key-to-string map |
+| Global Collective composite | `0x142B665B0` | Returned by `0x1419708C0` |
+| CCollectiveAttrBuilder subobject | `0x142B66648` | Composite `+0x98`; distinct object |
+| Builder tree `+0x20` | `0x142B66668` | EssenCollectiveAttr data |
+| Builder tree `+0x38` | `0x142B66680` | EssenCollectiveRequiredCondition data |
+| Builder condition checker `+0x08` | `0x142B66650` | CCollectiveAttrConditionCheck pointer |
+
+The addresses and receiver arithmetic are distinct. Do not treat a matching resource key, shared concept/name, or helper condition ID as proof that a Collective record is attached to an ItemEX node in `CClientItemList+0x20`.
+
+## Next proof obligations
+
+1. Identify the constructor and population writer for the actual global `CClientItemList+0x20` tree at `0x14298A300`; preserve receiver identity through callers.
+2. Trace ItemEX node payload `+0x28`, type field `+0x20`, and condition pointer `+0xB0`; prove whether any field points to the Collective builder/checker structures above.
+3. Resolve fallback trees `+0xE78/+0xE88` and `+0x1A` count semantics using the actual ItemEX owner.
+4. Only after the Client data owner and Type155 semantics are proven, inspect Emblem SQL and server acquisition writes.
+
+## Explicit non-conclusions
+
+- Emblem identifier 155 is not established as Helper condition Type155.
+- The Collective builder/checker is not yet proven to be the Type155 predicate implementation.
+- The Collective resource records are not proven to attach to the ItemEX node's `+0xB0`.
+- No C#, SQL, opcode, or production behavior changes are justified by this report.
