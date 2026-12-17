@@ -1,22 +1,36 @@
 using System;
 namespace RoomServer.Structuring.Opcode
 {
-    /// <summary>Version-selected Room inner eRoom_* translator for both RX and TX.</summary>
+    /// <summary>
+    /// Profile-specific Room inner opcode translation. Callers must supply the profile
+    /// captured for the owning session; process-global configuration is never consulted.
+    /// </summary>
     public static class RoomOpcodeTranslator
     {
-        public static bool TryTranslateRx(ushort wireOpcode, out ushort logicalOpcode)
+        public static bool IsSupportedProfile(string profileId)
         {
-            string profile = global::RoomServer.Conf.ClientProfileId;
-            if (string.Equals(profile, "R188607", StringComparison.OrdinalIgnoreCase)) return R188607RoomOpcodeTranslator.TryTranslateRx(wireOpcode, out logicalOpcode);
-            if (string.Equals(profile, "R187237", StringComparison.OrdinalIgnoreCase)) return R187237RoomOpcodeTranslator.TryTranslateRx(wireOpcode, out logicalOpcode);
-            logicalOpcode = 0; return false;
+            return string.Equals(profileId, "R188607", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(profileId, "R187237", StringComparison.OrdinalIgnoreCase);
         }
-        public static bool TryTranslateTx(ushort logicalOpcode, out ushort wireOpcode)
+
+        public static bool TryTranslateRx(string profileId, ushort wireOpcode, out ushort logicalOpcode)
         {
-            string profile = global::RoomServer.Conf.ClientProfileId;
-            if (string.Equals(profile, "R188607", StringComparison.OrdinalIgnoreCase)) return R188607RoomOpcodeTranslator.TryTranslateTx(logicalOpcode, out wireOpcode);
-            if (string.Equals(profile, "R187237", StringComparison.OrdinalIgnoreCase)) return R187237RoomOpcodeTranslator.TryTranslateTx(logicalOpcode, out wireOpcode);
-            wireOpcode = 0; return false;
+            if (string.Equals(profileId, "R188607", StringComparison.OrdinalIgnoreCase))
+                return R188607RoomOpcodeTranslator.TryTranslateRx(wireOpcode, out logicalOpcode);
+            if (string.Equals(profileId, "R187237", StringComparison.OrdinalIgnoreCase))
+                return R187237RoomOpcodeTranslator.TryTranslateRx(wireOpcode, out logicalOpcode);
+            logicalOpcode = 0;
+            return false;
+        }
+
+        public static bool TryTranslateTx(string profileId, ushort logicalOpcode, out ushort wireOpcode)
+        {
+            if (string.Equals(profileId, "R188607", StringComparison.OrdinalIgnoreCase))
+                return R188607RoomOpcodeTranslator.TryTranslateTx(logicalOpcode, out wireOpcode);
+            if (string.Equals(profileId, "R187237", StringComparison.OrdinalIgnoreCase))
+                return R187237RoomOpcodeTranslator.TryTranslateTx(logicalOpcode, out wireOpcode);
+            wireOpcode = 0;
+            return false;
         }
     }
 }
