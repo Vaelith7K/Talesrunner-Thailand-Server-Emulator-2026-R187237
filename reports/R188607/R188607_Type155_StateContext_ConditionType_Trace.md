@@ -891,3 +891,32 @@ A separate accessor/helper intersection scan (CClientItemList accessor 0x140031C
 Next: broaden the writer search beyond known helper names by tracing all resource-load dispatches and candidate functions that initialize/replace the CClientItemList+0x20 header or link nodes into its sentinel/root. Do not promote any resource-loader object's +0x20/+0x30 tree without receiver identity proving it is the singleton.
 
 No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Client test. Static binary analysis only.
+
+
+## 2026-12-18 — Correction: exact Collective resource argument-to-parser mapping
+
+The parser mapping in sections 28–29 was based on an incorrect stack-argument offset calculation. Those sections' association of `0x140CCD270` with `ScriptCollectiveAttrConditionDesc.txt` and `0x140CCDFB0` with `EssenCollectiveAttr.txt` is withdrawn. The parser-body observations about those functions may still describe their own data paths, but they do not belong to the three named Collective resources.
+
+The exact mapping was re-derived from the path-string construction sites, the caller's argument vector at `0x1419086D2`, and the dispatcher's actual Windows x64 stack loads:
+
+| Resource path VA | Caller local / stack argument | Dispatcher load and parser call | Proven destination |
+|---|---|---|---|
+| `0x141D873B0` — `ScriptCollectiveAttrConditionDesc.txt` | local `[rsp+0x3C8]`, passed at caller `[rsp+0xA0]` | `0x140CE5354` loads `[rbp+0xB0]` and calls `0x140CCE960` | `CClientItemList+0x90` key-to-string tree |
+| `0x141D875E0` — `EssenCollectiveAttr.txt` | local `[rsp+0x3E8]`, passed at caller `[rsp+0xA8]` | `0x140CE536B` loads `[rbp+0xB8]` and calls `0x140CCF1F0` | global `CCollectiveAttrBuilder` subobject `+0x20` tree |
+| `0x141D87610` — `EssenCollectiveRequiredCondition.txt` | local `[rsp+0x408]`, passed at caller `[rsp+0xB0]` | `0x140CE537F` loads `[rbp+0xC0]` and calls `0x140CCFF80` | global `CCollectiveAttrBuilder` subobject `+0x38` tree |
+
+The stack mapping follows the dispatcher's frame: after `push rbp; mov rbp,rsp`, dispatcher `[rbp+0xB0]`, `[rbp+0xB8]`, and `[rbp+0xC0]` correspond to the caller's outgoing stack argument slots `[rsp+0xA0]`, `[rsp+0xA8]`, and `[rsp+0xB0]`, respectively. These are arguments 21–23 under the Windows x64 calling convention.
+
+### Parser output ownership
+
+- `0x140CCE960` preserves the CClientItemList receiver and uses `r15+0x90) as its ordered-tree header. It inserts a `0x38)-byte node keyed by DWORD at node `+0x20), with a string payload at `+0x28). This is the `ScriptCollectiveAttrConditionDesc` output map at CClientItemList `+0x90), not the Type-3 registry at `+0x20`.
+- `0x140CCF1F0` calls `0x1419708C0`, forms the global `CCollectiveAttrBuilder` subobject at composite base `+0x98), and resets/populates its tree at subobject `+0x20) (`0x142B66668`). This is the actual `EssenCollectiveAttr` parser.
+- `0x140CCFF80` calls the same accessor and resets/populates the builder tree at subobject `+0x38) (`0x142B66680`). This is the actual `EssenCollectiveRequiredCondition` parser.
+
+### Consequence and evidence boundary
+
+The earlier sections 28–29 must not be used to claim that `0x140CCD270` / `0x140CCDFB0` parse these three resources. Their output structures at loader-object members `+0x20) / `+0x80) remain observations about different dispatcher arguments and require their own resource identities.
+
+This correction proves that the three named resources are distributed across two owners: CClientItemList `+0x90) and the separate CCollectiveAttrBuilder subobject's `+0x20) / `+0x38) trees. It does **not** prove that any of those records are attached to a Type-3 ItemEX node or its `+0xB0) child. The CClientItemList `+0x20) registry writer and ItemEX `+0xB0) constructor remain unresolved.
+
+Detailed function/receiver evidence: `reports/R188607/R188607_Type155_Collective_Builder_Ownership_Trace.md`. Binary SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Static disassembly only; no Build/runtime/packet/Live Client test.
