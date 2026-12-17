@@ -2079,3 +2079,16 @@ A deeper trace of the EventChannelRenewal manager singleton resolves the meaning
 - Therefore StartEventChannel is confirmed as an automatic initial UI-routing switch. For the currently selected R188607 EventChannelData manifest, StartEventChannel=false means this automatic transition chooses the normal Lobby rather than auto-opening CTREventChannelRenewalUI.
 
 **Important boundary:** this does not prove that manual Lobby controls are blocked when StartEventChannel=false. It only proves the automatic startup/transition branch. The separate EventChannelBtn and LobbyEvent control paths still require their own action/command trace. Do not change the manifest flag to true as a workaround; that would change initial navigation rather than prove the intended LobbyEvent action.
+
+
+### 2026-12-17 — Corrected CTRLobbyUI command-handler branch attribution
+
+A re-read of the full command handler `0x141242760..0x1412440AA` corrects the nearby branch attribution:
+
+- The string comparison at `0x141242F3C` is against `RunChannelBtn` (string VA `0x141EFA660`), not `EventChannelBtn`.
+- The actual `EventChannelBtn` comparison occurs at `0x141242FC5` against string VA `0x141EFA650`.
+- On a match, the handler enters `0x141242FD9` and performs Lobby/UI cleanup and state reset: calls helper `0x141061A80` with the Lobby subobject at `+0x2D10`, clears/resets state associated with `+0xF40`, updates controls/state objects at `+0x2C70` and `+0x2C80`, clears the popup/UI objects at `+0xF98`, and invokes additional state/UI routines including `0x141244ED0` and `0x1416D4610`. It then calls `0x14010EF50` and `0x14164B5B0`.
+- The inspected branch does not directly call `CTRNetPlayManager::openEventChannel` (`0x14164CF00`) nor construct `CTREventChannelRenewalUI` (`0x1401F2550`). The final calls enter generic manager/state routines; their exact relationship to opening EventChannelRenewal is not established by this branch alone.
+- The distinct generic `Popup_` prefix branch remains at `0x141243251`, strips six characters and calls `0x141246A20`. That helper recognizes suffix `PierootPartyBtn` and loads `script\\jsonEventPageInfo.txt`; this is a legacy data-driven page route, not proof of the LobbyEvent control's binding.
+
+**Evidence correction:** withdraw any wording that placed the `EventChannelBtn` comparison at `0x141242F3C`. The exact comparison address is `0x141242FC5`; `0x141242F3C` belongs to `RunChannelBtn`. No LobbyEvent -> Popup_ binding or manual EventChannelRenewal opening is yet proven.
