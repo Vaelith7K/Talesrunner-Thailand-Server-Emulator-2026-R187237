@@ -1947,3 +1947,26 @@ This pass rematerialized the exact R188607 executable and followed the Lobby con
 Lobby Navigation remains **not complete**. Do not promote the structural count based on control construction plus an independently registered UI class. Structural inventory remains **3/6**; Rank 1 remains open. Next trace target is the control binding/activation path for the `LobbyEvent` GUI control, then the UI manager transition to the registered EventChannelRenewal class.
 
 Static binary analysis only. No production source, opcode mapping/approval, SQL/schema/migration, runtime configuration or DB changed. No Release build or Live Client test was performed.
+
+
+## 2026-12-17 — EventChannelRenewal selected-config and Auction availability boundary
+
+A separate pass inspected the extracted R188607 EventChannelRenewal resource manifests in the R188607 research repository. This is resource/configuration evidence, not executable click-path or runtime proof.
+
+### Selected EventChannelRenewal configuration
+
+- `script/eventchannelrenewal/eventchanneldata.data` declares `StartEventChannel=false` and `SelectIndex="3"`. The selected channel entry 3 is `2023_DimensionTryOut`, with ChannelRoomMode 71, RoomMode 250, CompetitionType 24, PartyTypeMin 102, PartyTypeMax 105, ExchangeType 433, and RewardType1/2/3 all 305.
+- `script/eventchannelrenewal/main/eventchannelrenewalui.data` and `eventchannelrenewallobby.data` also select entry 3. The selected main GUI is `gui2/2023_DimensionTryOut/Lobby/2023_DimensionTryOut_Main.gui`; selected Lobby GUI is `gui2/2023_DimensionTryOut/Lobby/2023_DimensionTryOut_Lobby.gui`.
+- `script/eventchannelrenewal/eventchannelcategory.data` selects category set 3. Its declared entries are Lobby (Class 20001/SubClass 2), Daily Mission (20011/SubClass 1/Data 2), Season Pass (20016/SubClass 1/Data 4 and 5), and Collection (20009/SubClass 2/Data 8). This selected category set does **not** declare an Auction entry.
+
+### Auction resource is not proof of active Lobby navigation
+
+- `script/eventchannelrenewal/auction/eventchannelauction.data` independently exists and selects Auction presentation config 2, which points to 2025 Atelier Auction GUI resources. The result manifest also selects config 2 and points to 2025 Atelier result GUI resources.
+- Auction's presence in the extracted resource tree therefore proves packaged Auction UI/config assets, but the selected EventChannel category set 3 does not expose Auction as one of its declared entries. Do not infer that the current LobbyEvent → EventChannelRenewal route opens Auction from this resource presence alone.
+- The mismatch between selected EventChannel channel 3 (2023 DimensionTryOut) and Auction presentation config 2 (2025 Atelier) is a configuration boundary to resolve from actual Client callsites / runtime state, not a value to normalize or patch by guess.
+
+### Interpretation and implementation gate
+
+- `StartEventChannel=false` is a manifest value. Its precise gating semantics and whether it suppresses auto-start, manual UI opening, or another behavior have not been established from the data file alone.
+- This pass does not identify the LobbyEvent click callback or prove the transition to class ID 0xE1. It narrows the expected bootstrap state and prevents treating Auction resources as an active menu route without a caller trace.
+- No production code, opcode mapping/approval, SQL/schema/migration, runtime configuration or DB changed. No Release build or Live Client test was performed. Lobby Navigation remains incomplete; structural inventory remains **3/6** and Rank 1 remains open.
