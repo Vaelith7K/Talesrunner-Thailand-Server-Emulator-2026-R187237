@@ -341,3 +341,13 @@ The earlier ListenerId/multi-listener recommendations remain in this document so
 ### Next
 - Continue auditing for other packet handlers/serializers that read `Conf.ClientProfileId` or combine profile-specific parsing in one file.
 - Then complete the profile adapter boundary in a bounded batch and return to Lobby Event Foundation work.
+
+
+## GuildMatch parser boundary — 2026-12-17
+
+- Extracted the R188607 occupation-rank parser into `GuildMatchR188607Handle.cs`; the R187237-named adapter no longer contains that parser implementation.
+- The shared rank query/ACK operations remain in `GuildMatchHandle.cs`.
+- R188607 dispatch is fail-closed: when the dedicated parser does not recognize a packet, it returns without attempting the R187237 8-byte-header parser or legacy mode parser. This prevents cross-profile fallback within this protocol handler.
+- Added the new source to the explicit AgentServer project Compile list and added static acceptance assertions for the parser boundary and blocked fallback.
+- Verification is source-level only. No C# build, Node acceptance execution, CI or live-client test is claimed.
+- Remaining audit items include other mixed-profile handlers/serializers and the process-global profile choice inside GuildMatchProtocolTrace file naming. The latter is diagnostic routing, not a packet dispatch decision, but should be changed to use the connection/runtime profile when practical.
