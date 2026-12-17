@@ -36,7 +36,7 @@ const root = path.resolve(__dirname, "..");
 const SHIPPED_TABLE = "AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs";
 const target = process.argv[2] ? path.resolve(process.argv[2]) : path.join(root, SHIPPED_TABLE);
 
-const csv = fs.readFileSync(path.join(root, "csv/trgame_unpacked_opcode.csv"), "utf8").split(/\r?\n/).filter(Boolean);
+const csv = fs.readFileSync(path.join(root, "csv/archive/R187237/trgame_unpacked_opcode.csv"), "utf8").split(/\r?\n/).filter(Boolean);
 const enumSrc = fs.readFileSync(path.join(root, "AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs"), "utf8");
 const en = {};
 for (const m of enumSrc.matchAll(/^\s*([A-Za-z0-9_]+)\s*=\s*(\d+)\s*,?\s*$/gm)) en[m[1]] = parseInt(m[2]);
