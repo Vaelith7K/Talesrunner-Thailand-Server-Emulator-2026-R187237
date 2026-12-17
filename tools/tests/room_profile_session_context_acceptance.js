@@ -29,6 +29,9 @@ for (const file of writers) {
 }
 
 const account = read('RoomServer/RoomServer.Structuring/Account.cs');
+const netPacket = read('RoomServer/LocalCommons.Network/NetPacket.cs');
+const randomGameOverCheckpoint = read('RoomServer/RoomServer.Packet.Send/RandomGameOver.cs');
+const randomGameOverNotify = read('RoomServer/RoomServer.Packet.Send/RandomGameOver_Die2.cs');
 const parser = read('RoomServer/RoomServer.Packet/GameRoomHandle.cs');
 const roomAgent = read('RoomServer/RoomServer/AgentServer.cs');
 const translator = read('RoomServer/RoomServer.Structuring.Opcode/RoomOpcodeTranslator.cs');
@@ -50,6 +53,17 @@ assert(guildMatchAdapter.includes('new GuildMatchGetGuildInfoAck(ackWire, matchT
   guildMatchAckSerializer.includes('GuildMatchGetGuildInfoAck(ushort ackOpcode, int matchType, int failedReason, byte last)') &&
   !guildMatchAckSerializer.includes('Conf.ClientProfileId'),
   'GuildMatch ACK serializer receives an explicit profile-selected wire opcode and never reads mutable global profile config');
+
+assert(netPacket.includes('public string RoomOpcodeSymbol { get; private set; }') &&
+  netPacket.includes('WriteRoomOpcode(ushort logicalOpcode, string logicalSymbol)') &&
+  randomGameOverCheckpoint.includes('nameof(RoomOpcodes.eRoom_SURVIVAL_RANDOM_GAMEOVER_CHECK_POINT_ACK)') &&
+  randomGameOverNotify.includes('nameof(RoomOpcodes.eRoom_SURVIVAL_RANDOM_GAMEOVER_NOTIFY)') &&
+  account.includes('logicalOpcode == 1297') &&
+  account.includes('"eRoom_SURVIVAL_RANDOM_GAMEOVER_CHECK_POINT_ACK"') &&
+  account.includes('Ambiguous room TX opcode dropped') &&
+  account.includes('TranslateRoomInnerTx(bytes, packet.RoomOpcodeSymbol)') &&
+  account.includes('TranslateRoomInnerTx(msg)'),
+  'aliased logical opcode 1297 requires semantic identity; checkpoint ACK is explicitly identified while notify and unlabelled raw bytes fail closed');
 
 assert(account.includes('public string ProtocolProfileId { get; set; }'),
   'Room Account stores the protocol profile on the individual session');
