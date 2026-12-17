@@ -3500,3 +3500,15 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - Updated reports/R188607/R188607_Emblem_Loader_Schema_Trace.md with the full stored-column crosswalk and EmblemInfo duplicate semantics.
 - No semantic column names, server handlers/opcodes, SQL/database persistence, rewards, or full state machine are claimed. No production source or runtime settings changed; no build or live Client test.
 - Rank 1 remains open; structural inventory remains 3/6.
+## 2026-12-17 — Essen mission runtime consumer and challenge-dialog lookup
+
+### Confirmed from R188607 disassembly
+- `0x141048510` consumes the Essen manager `+0xE0` ordered tree: lookup by DWORD key, copy the associated DWORD vector from node payload `+0x28`, then iterate identifiers.
+- Each identifier is queried through Emblem manager helper `0x1410477D0` against the `+0xD0` tree. The returned payload's DWORD `+0x08` is compared to 1. A matching path also queries a global manager from `0x141722140`, searches its `+0x20` tree by the payload's first DWORD, and checks node DWORD `+0x30 == 2`. The helper returns a Boolean. Exact business semantics of these IDs/flags remain unknown.
+- Caller `0x141055410` loops over mission-like records with an upper bound of 11 iterations. For records with byte `+0x50` clear, it passes record DWORD `+0x28` to `0x141048510`; on true it calls `0x1410519B0`, otherwise a separate path uses record DWORD `+0x6C`.
+- `0x14104C3F0` contains the exact `CTREmblemMissionChallenge::showDialog No Info EmblemMissionNum=[%d]` diagnostic. It reads the challenge mission number from `[this+0x7C]`, performs a keyed-tree lookup and helper checks, and emits the diagnostic when the required info path is unavailable.
+
+### Actions / boundary
+- Updated `reports/R188607/R188607_Emblem_Loader_Schema_Trace.md` with the first direct Essen loader-to-runtime-consumer chain and challenge-dialog lookup evidence.
+- No semantic labels assigned to condition IDs/status values. `0x1410519B0` side effects, user progress input, protocol dispatch, server handlers, DB persistence, and reward grant remain pending.
+- No production C#, opcode mapping, SQL/schema, DB, config, build, or runtime/Live Client changes/tests. Rank 1 remains open; structural inventory remains 3/6.
