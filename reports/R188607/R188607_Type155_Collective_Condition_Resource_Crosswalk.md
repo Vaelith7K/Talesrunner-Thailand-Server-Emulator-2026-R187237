@@ -84,3 +84,15 @@ Do not convert the 305-key intersection into a progress count. Do not implement 
 - Client binary constructor/data-flow proof: not completed in this increment.
 - Server implementation / SQL / DB: unchanged.
 - Build, runtime and live-client verification: not performed.
+
+
+## 6. Namespace disambiguation: ConditionType 155 vs EmblemNum 155
+
+A separate Emblem mission resource was cross-checked to prevent a numeric collision from being treated as a Type155 linkage:
+
+- Research resource `script/mission/essenemblemmissioninfo.txt` (blob SHA `c4c8143192a587845e238896a1708f449f85f877`) has columns `fdMissionNum,fdType,fdEmblemNum,fdRequiredPoint`. Its row `4973,0,155,0` maps Emblem mission 4973 to Emblem identifier 155. The resource contains no row for Helper mission 23769.
+- In `script/mission/tblembleminfo.txt` (blob SHA `a4a0a507f4f5c273006143832a92ee942dcaed91`), Emblem `fdNum=155` is the title `รักผู้ส่งสาร`; the corrected header/data alignment gives `fdHiddenRank=41013` and `fdItemNum=41014`.
+- UTF-16LE ItemEX resource `script/clientiteminfo/tblavataritemdescex.txt` (blob SHA `fc51cef7123a7fdd398a7faf2b7c05a3e6ae8b92`) contains `fdNum=41013` row `41013,76183,76177,false,0,100` and `fdNum=41014` row `41014,76185,76184,false,0,1`. This verifies the Emblem 155 metadata-to-ItemEX key join for this one Emblem record.
+- The Helper mission resource independently identifies mission 23769 / group 13360 / condition 62333 / `Type=155` as the “Acquire %d titles” condition. The integer 155 in `EssenEmblemMissionInfo.fdEmblemNum` is an Emblem identifier, while 155 in `EssenMissionConditionGroup.Type` is a condition-type code. Their equal numeric value is not a dataflow edge.
+
+**Conclusion:** the Emblem 155 row provides another concrete EmblemInfo → ItemEX resource join, but it does not connect Emblem mission 4973 to Helper mission 23769 or prove that this Emblem contributes to Type155's user-progress result. Keep the two 155 namespaces separate. No ownership or Server persistence semantics are inferred from this crosswalk.
