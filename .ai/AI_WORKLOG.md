@@ -3809,3 +3809,13 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - This fallback could put a server-internal legacy opcode on the client wire, violating Profile translation. Changed the unmapped TX path to log and return null, so both NetPacket and byte-array room-inner sends are dropped rather than emitted untranslated.
 - Corrected the R187237 generated translator header count: 267 legacy enum members versus 259 exact mapped symbols leaves 8 unmapped members (the prior comment said 7).
 - Added static acceptance coverage for fail-closed TX behavior. No Node execution, C# build, CI, or live-client test is claimed.
+
+
+### 2026-12-17 — Classification of eight unmapped Room enum symbols
+- Re-fetched the current branch sources and classified the eight unmatched legacy enum members against the R188607 TSV and directly related handlers/serializers.
+- Confirmed `eRoom_SURVIVAL_RANDOM_GAMEOVER_NOTIFY` is an active Room-inner TX emitted by `RandomGameOver_Die2` via `WriteRoomOpcode`, through `NormalRoom.RandomGameOverNotify`. R188607 TSV contains no same-name notify symbol; only checkpoint and race-length variants are present. No semantically equivalent wire opcode is proven, so this packet remains unmapped and is dropped by the fail-closed TX path. Do not alias by numeric value: legacy 1297 also belongs to the distinct checkpoint ACK enum member.
+- Confirmed `eServer_FARM_CRAFT_PROTOCOL` is written with `ns.WriteOP` by Farm Craft serializers, not `WriteRoomOpcode`; the R188607 TSV has the outer opcode symbol at 2158. It is outside the Room-inner translator.
+- Confirmed current Tower Event responses use `eServer_TOWER_OF_ORDEAL_EVENT_*` outer opcodes via `ns.WriteOP`; the legacy `eRoom_EnterEvent`, `eRoom_GetBox`, `eRoom_GetBox2`, `eRoom_GiveUP`, and `eRoom_UserGetItemInfo` enum names are not reasons to add Room-inner mappings.
+- `eRoom_RX_1824` had no active use in the targeted paths inspected; it remains unresolved and unmapped.
+- Updated the Profile isolation audit with the classification and explicitly superseded older blanket statements about all eight entries. No translator rows were added.
+- Scope remains targeted, not a complete repository-wide scan of all `WriteRoomOpcode` call sites. No Node test, C# build, CI or live-client test was run in this pass.
