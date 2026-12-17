@@ -3819,3 +3819,14 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - `eRoom_RX_1824` had no active use in the targeted paths inspected; it remains unresolved and unmapped.
 - Updated the Profile isolation audit with the classification and explicitly superseded older blanket statements about all eight entries. No translator rows were added.
 - Scope remains targeted, not a complete repository-wide scan of all `WriteRoomOpcode` call sites. No Node test, C# build, CI or live-client test was run in this pass.
+
+
+### 2026-12-18 — Fix duplicate Room logical opcode 1297
+- Full scan of the 234 `RoomServer.Packet.Send` C# files plus RoomServer handler/internal packet paths found one numeric alias in `RoomOpcodes.cs`: both `eRoom_SURVIVAL_RANDOM_GAMEOVER_CHECK_POINT_ACK` and `eRoom_SURVIVAL_RANDOM_GAMEOVER_NOTIFY` equal 1297. No other duplicate enum values were found among 268 parsed enum members.
+- Critical correction to the earlier audit: TX translation is keyed by ushort, and both profile dictionaries already map 1297 as the checkpoint ACK (R187237 wire 1494; R188607 wire 988). Thus `RandomGameOver_Die2` was not dropped as previously assumed; it could be mis-translated as the checkpoint ACK. The earlier claim that this packet was safely dropped was wrong.
+- Added semantic opcode identity metadata to `NetPacket` via `RoomOpcodeSymbol` and a symbol-aware `WriteRoomOpcode(ushort, string)` overload.
+- Updated `RandomGameOver` to explicitly identify the checkpoint ACK and `RandomGameOver_Die2` to explicitly identify the Notify symbol.
+- Updated `Account.TranslateRoomInnerTx` to fail closed for logical 1297 unless the semantic identity is exactly the checkpoint ACK. The Notify serializer and raw byte-array sends without symbol metadata are dropped. The existing proven checkpoint mapping is retained; no wire alias was guessed.
+- Extended static acceptance assertions to cover the metadata, explicit identities, and ambiguous-value drop behavior.
+- Re-fetched changed sources and both profile translators. Confirmed R187237 1297->1494 and R188607 1297->988 mappings are for Checkpoint ACK only.
+- No Node execution, C# build, CI, or live-client validation was run. Next required evidence is a genuine R188607 Notify opcode from the client table or a packet capture.
