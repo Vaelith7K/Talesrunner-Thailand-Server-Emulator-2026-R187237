@@ -53,6 +53,10 @@ assert(account.includes('public string ProtocolProfileId { get; set; }'),
 assert(parser.includes('reader.ReadLEUInt32()') && parser.includes('profileContextMarker != ' + marker) &&
   parser.includes('User.ProtocolProfileId = profileId'),
   'Room enter parser validates the private profile marker and binds the profile to the session');
+assert(parser.includes('global::RoomServer.Conf.ClientProfileId') &&
+  parser.includes('Agent->Room ClientProfileId mismatch') &&
+  parser.includes('StringComparison.OrdinalIgnoreCase'),
+  'Room enter parser rejects Agent/RoomServer profile drift instead of admitting a foreign-profile session');
 assert(roomAgent.indexOf('CurrentAccounts.TryGetValue(Session, out var value)') <
   roomAgent.indexOf('RoomOpcodeTranslator.TryTranslateRx(profileId, wireOpcode, out translatedOpcode)') &&
   roomAgent.includes('RoomOpcodeTranslator.IsSupportedProfile(profileId)'),
