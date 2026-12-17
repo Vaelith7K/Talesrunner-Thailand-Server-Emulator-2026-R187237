@@ -3349,3 +3349,12 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - openEventChannel constructs CTREventChannelRenewalUI via 0x1401F2550 and installs it as current UI. Thus StartEventChannel is an automatic initial UI-routing switch, not an established manual-entry lock.
 - The selected R188607 EventChannelData manifest sets StartEventChannel=false, so the automatic transition chooses ordinary Lobby rather than auto-opening EventChannelRenewal UI. This resolves the earlier uncertainty about the flag's automatic-start semantics.
 - Do not flip the flag as a workaround. Manual EventChannelBtn/LobbyEvent action paths remain separately unresolved. No production code, manifest/config, opcode, SQL/schema, or DB changed; no Release/runtime/Live Client test. Rank 1 remains open; structural inventory remains 3/6.
+
+
+## 2026-12-17 — Corrected Lobby command-handler branch attribution
+
+- Corrected prior nearby-address attribution: `0x141242F3C` compares `RunChannelBtn` (VA `0x141EFA660`); `EventChannelBtn` is compared at `0x141242FC5` (VA `0x141EFA650`).
+- `EventChannelBtn` match enters `0x141242FD9`, performs Lobby/UI cleanup and state resets (including state `+0xF40`, controls/subobjects `+0x2C70`, `+0x2C80`, popup/UI object `+0xF98`), then calls generic state/UI routines `0x14010EF50` and `0x14164B5B0`.
+- This branch does not directly call `CTRNetPlayManager::openEventChannel` (`0x14164CF00`) or construct `CTREventChannelRenewalUI` (`0x1401F2550`). Do not claim manual EventChannel entry is proven from this branch.
+- The separate `Popup_` prefix branch at `0x141243251` still routes to `0x141246A20`; its `PierootPartyBtn` case loads `script\\jsonEventPageInfo.txt`, which is legacy data-driven routing and is not linked to LobbyEvent absent the GUI action-binding resource.
+- No production code/config/opcode/SQL/DB changes and no build/runtime/live test. Rank 1 remains open; structural count remains 3/6.
