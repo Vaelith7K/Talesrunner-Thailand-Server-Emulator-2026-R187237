@@ -3895,3 +3895,11 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Confirmed `ClientConnection` has dedicated outer dispatch cases for all six semantic requests (Tower Event five operations and Subject King request). The outer Profile RX table maps R188607 native IDs to the shared outer logical IDs; R187237 identities remain unchanged. The RoomServer cases are legacy duplicate aliases and are unreachable through the current fail-closed Room RX translator. Do not add these as Room mappings or double-dispatch them.
 - Result: all 118 Room dispatch cases are now classified; 112 are actual Room-inner mapped cases and six are outer-protocol aliases intentionally excluded from Room translators.
 - Source inspection only; no Node acceptance execution, C# build, CI, or live-client validation.
+
+
+### 2026-12-18 — Fix unmarked Game Result inner payload
+- Found two raw Room-inner builders in `GameModeHandle.GenResult_ForMiniGameMode` and `GameRoomEvent.GenResult`. Both produce a payload beginning with logical `eRoom_GAME_RESULT_RANK=96`, then pass it to `GameRoom_GameResult2`.
+- `GameRoom_GameResult2` previously copied the complete byte array into an unmarked `NetPacket`. `Account.SendAsync(NetPacket)` therefore treated it as an outer packet and skipped session Room TX translation / RMI wrapping. This bypassed the profile-specific Room mapping (R187237 logical 96 -> wire 1006; R188607 logical 96 -> wire 924), and could emit opcode 96 at the wrong protocol boundary.
+- Fixed `GameRoom_GameResult2` to call `WriteRoomOpcode(eRoom_GAME_RESULT_RANK, semantic symbol)`, then append the original payload body from offset 2. This preserves the body bytes and routes the packet through the existing session-profile Room TX translator and private RMI envelope.
+- Added static acceptance assertions proving the serializer marks the inner opcode, copies only the body, and both normal and mini-game result paths use this serializer.
+- No protocol mapping values changed. Source-level reasoning only; Node acceptance, C# build, CI, and live-client tests have not been run.
