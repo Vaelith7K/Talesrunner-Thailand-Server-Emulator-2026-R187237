@@ -3,6 +3,7 @@ using AgentServer.Network.Connections;
 using AgentServer.Packet.Send;
 using AgentServer.Structuring;
 using AgentServer.Structuring.Mission;
+using AgentServer.Structuring.Opcode;
 using Akka.Actor;
 using Akka.IO;
 using LocalCommons.Network;
@@ -14,13 +15,27 @@ namespace AgentServer
 	public class AgentServer : ReceiveActor
 	{
 		private readonly IActorRef _manager = UntypedActor.Context.System.Tcp();
+		private readonly string _profileId;
 
 		public AgentServer(EndPoint endpoint)
+			: this(endpoint, Conf.ClientProfileId)
 		{
+		}
+
+		/// <summary>Creates a client listener bound to one explicit protocol profile.</summary>
+		public AgentServer(EndPoint endpoint, string profileId)
+		{
+			if (string.IsNullOrWhiteSpace(profileId))
+			{
+				throw new System.ArgumentException("A client listener requires an explicit protocol profile.", nameof(profileId));
+			}
+			// Validate the profile before binding the listener; unknown profiles never inherit a default.
+			ProtocolProfile.Create(profileId, false, false, false);
+			_profileId = profileId.Trim();
 			_manager.Tell(new Tcp.Bind(base.Self, endpoint));
 			Receive(delegate(Tcp.Connected connected)
 			{
-				IActorRef actorRef = UntypedActor.Context.ActorOf(Props.Create(() => new ClientConnection(Sender, connected.RemoteAddress)));
+				IActorRef actorRef = UntypedActor.Context.ActorOf(Props.Create(() => new ClientConnection(Sender, connected.RemoteAddress, _profileId)));
 				base.Sender.Tell(new Tcp.Register(actorRef));
 				actorRef.Tell(new ClientConnection.Net_OnConnection());
 				if (!ServerStatus.isReady)
