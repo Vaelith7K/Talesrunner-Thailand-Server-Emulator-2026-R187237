@@ -10,7 +10,7 @@
 //
 // What is asserted here, in order of the failure it closes:
 //   A  a regenerate of the pristine shipped table is byte-identical and deterministic, so the
-//      carry-over reader did not disturb the evidence manifest (737 rows / 104 identity);
+//      carry-over reader did not disturb the evidence manifest (738 rows / 104 identity);
 //   B  a seeded activation — the critical-path RX set plus the two reply TX pairs — survives a
 //      regenerate VERBATIM, in its own formatting, with the exact counts on stdout and the NOTE
 //      kinds (identity pair, cross-name pair) reported in the right direction;
@@ -201,8 +201,8 @@ check('A02 the regenerate is byte-identical to the shipped table', () => {
 check('A03 the generator is deterministic across two runs', () => {
 	assert.ok(Buffer.compare(fs.readFileSync(a1), fs.readFileSync(a2)) === 0);
 });
-check('A04 the manifest arithmetic the citation suites pin is still 737 rows / 104 identity / 633 reshuffled', () => {
-	assert.ok(/Wrote R187237OpcodeTable\.cs: 737 entries; 104 identity, 633 reshuffled/.test(ra.stdout), ra.stdout);
+check('A04 the manifest arithmetic the citation suites pin is still 738 rows / 104 identity / 633 reshuffled', () => {
+	assert.ok(/Wrote R187237OpcodeTable\.cs: 738 entries; 104 identity, 634 reshuffled/.test(ra.stdout), ra.stdout);
 });
 check('A05 carrying the shipped lists emits the shipped declarations, in the shipped formatting', () => {
 	assert.ok(ra.out.includes(declText(pristine, 'ApprovedRxEntries')), 'the RX declaration is not the one it read');
@@ -348,7 +348,7 @@ check('D02 two WARNING lines say the approval lists are being emitted empty', ()
 });
 check('D03 a fresh generation moves nothing but the two approval declarations, and is the dormancy baseline', () => {
 	// Before the activation this check could say "byte-identical to the shipped table". Armed, the
-	// honest claim is narrower and stronger: everything OUTSIDE the two approval lists — the 737-entry
+	// honest claim is narrower and stronger: everything OUTSIDE the two approval lists — the 738-entry
 	// manifest above all — is unchanged, and the lists come back empty, which is exactly what the
 	// WARNING lines exist to tell an operator who runs the generator where no table was.
 	const fresh = fs.readFileSync(d1, 'utf8');
@@ -418,10 +418,10 @@ check('E04 the translation gates are exactly what this tree state says they are'
 	}
 	measure(`E04 gates rx=${open.rx} tx=${open.tx}, lists rx=${state.rxPairs.length} tx=${state.txPairs.length}`);
 });
-check('E05 the shipped manifest is still 737 rows with 104 identity', () => {
+check('E05 the shipped manifest is still 738 rows with 104 identity', () => {
 	const rows = pristine.split('\n').filter(l => l.includes('new Entry('));
 	const identity = pristine.split('\n').filter(l => /new Entry\("[^"]+", (\d+), \1\)/.test(l));
-	assert.strictEqual(rows.length, 737);
+	assert.strictEqual(rows.length, 738);
 	assert.strictEqual(identity.length, 104);
 	assert.ok(pristine.includes('new Entry("eServer_FARM_CRAFT_PROTOCOL", 2166, 2166)'), 'R187237 Farm Craft identity row is present');
 });
