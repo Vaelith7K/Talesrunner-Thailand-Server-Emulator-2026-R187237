@@ -76,7 +76,7 @@ namespace AgentServer.Packet
 
 			// R187237 raw 646 / R188607 raw 1447 share this provisional two-Int32 ACK body.
 			// The raw opcode is selected by GuildMatchGetGuildInfoAck and bypasses the legacy TX map.
-			bool submitted = client.SendAsyncRaw(new GuildMatchGetGuildInfoAck(matchType, 0, last));
+			bool submitted = client.SendAsyncRaw(new GuildMatchGetGuildInfoAck(ackWire, matchType, 0, last));
 			if (submitted)
 			{
 				lock (account.GuildMatchWaitingRoomLock)
