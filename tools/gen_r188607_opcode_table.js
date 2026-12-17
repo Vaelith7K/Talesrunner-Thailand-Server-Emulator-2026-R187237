@@ -19,8 +19,23 @@ const rxInit = approved.length
 const txInit = approved.length
   ? 'new List<KeyValuePair<ushort,ushort>>{'+approved.map(e=>'new KeyValuePair<ushort,ushort>('+e.logical+','+e.raw+')').join(',')+'}.AsReadOnly()'
   : 'new List<KeyValuePair<ushort,ushort>>().AsReadOnly()';
-let out='// GENERATED from R188607 CSV. Reviewed protocol aliases only in approval lists.\nusing System.Collections.Generic;\nnamespace AgentServer.Structuring.Opcode\n{\n public static class R188607OpcodeTable\n {\n  public const string ProfileId = "R188607";\n  public sealed class Entry { public readonly string Name; public readonly ushort RawWire; public readonly ushort Logical; public readonly bool Identity; public Entry(string n,ushort r,ushort l){Name=n;RawWire=r;Logical=l;Identity=r==l;} }\n  public static readonly IReadOnlyList<Entry> All = new List<Entry>\n  {\n';
-for(const e of entries)out+='   new Entry("'+e.name+'", '+e.raw+', '+e.logical+'),\n';
-out+='  }.AsReadOnly();\n  // Evidence-backed Farm Craft alias; logical 2166 maps to native R188607 wire 2158.\n  public static readonly IReadOnlyList<KeyValuePair<ushort,ushort>> ApprovedRxEntries = '+rxInit+';\n  public static readonly IReadOnlyList<KeyValuePair<ushort,ushort>> ApprovedTxEntries = '+txInit+';\n }\n}\n';
+let out = [
+  '// GENERATED from R188607 CSV. Reviewed protocol aliases only in approval lists.',
+  'using System.Collections.Generic;',
+  'namespace AgentServer.Structuring.Opcode',
+  '{',
+  ' public static class R188607OpcodeTable',
+  ' {',
+  '  public const string ProfileId = "R188607";',
+  '  public sealed class Entry { public readonly string Name; public readonly ushort RawWire; public readonly ushort Logical; public readonly bool Identity; public Entry(string n,ushort r,ushort l){Name=n;RawWire=r;Logical=l;Identity=r==l;} }',
+  '  public static readonly IReadOnlyList<Entry> All = new List<Entry>',
+  '  {',
+].join('\\n') + '\\n';
+for (const e of entries) out += '   new Entry("'+e.name+'", '+e.raw+', '+e.logical+'),\\n';
+out += '  }.AsReadOnly();\\n';
+out += '  // Evidence-backed Farm Craft alias; logical 2166 maps to native R188607 wire 2158.\\n';
+out += '  public static readonly IReadOnlyList<KeyValuePair<ushort,ushort>> ApprovedRxEntries = '+rxInit+';\\n';
+out += '  public static readonly IReadOnlyList<KeyValuePair<ushort,ushort>> ApprovedTxEntries = '+txInit+';\\n';
+out += ' }\\n}\\n';
 fs.writeFileSync(path.join(root,'AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs'),out,'utf8');
 console.log('R188607 Agent entries',entries.length,'reshuffled',entries.filter(x=>x.raw!==x.logical).length,'reviewed aliases',approved.length);
