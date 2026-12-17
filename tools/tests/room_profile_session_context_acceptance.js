@@ -38,6 +38,7 @@ const agentRoomDispatch = read('AgentServer/AgentServer.Packet/GameRoomHandle.cs
 const r187Outer = read('AgentServer/AgentServer.Structuring.Opcode/R187237OpcodeTable.cs');
 const r188Outer = read('AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs');
 const loadBalanceHash = read('LoadBalanceServer/LoadBalanceServer.Packet/CommonHandle.cs');
+const loginHandle = read('AgentServer/AgentServer.Packet/LoginHandle.cs');
 
 assert(account.includes('public string ProtocolProfileId { get; set; }'),
   'Room Account stores the protocol profile on the individual session');
@@ -75,6 +76,12 @@ assert(r187Outer.includes('new Entry("eServer_LOGIN_AUTH_REQ", 15, 15)') &&
 assert(!loadBalanceHash.includes('ClientProfileId') && loadBalanceHash.includes('reader.ReadInt32()') &&
   loadBalanceHash.includes('reader.ReadBig5StringSafe(fixedLength)'),
   'LoadBalance hash-check handshake currently does not carry an explicit profile identifier');
+
+assert(loginHandle.includes('if (ClientConnection.CurrentAccounts.TryAdd(Client.session, authenticatedAccount))') &&
+  loginHandle.includes('flag = false;') &&
+  loginHandle.includes('Client.CurrentAccount.isBlocked = true;') &&
+  loginHandle.indexOf('Client.CurrentAccount = authenticatedAccount;') > loginHandle.indexOf('TryAdd(Client.session, authenticatedAccount)'),
+  'Agent login auth fails closed when the process-wide session registry cannot reserve the connection session');
 
 if (process.exitCode) {
   console.error('Room per-session profile context acceptance FAILED');
