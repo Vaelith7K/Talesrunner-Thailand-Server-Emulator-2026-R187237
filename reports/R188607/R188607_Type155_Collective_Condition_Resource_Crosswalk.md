@@ -104,7 +104,7 @@ The exact Client resource argument-to-parser mapping and destination owners are 
 
 | Resource | Actual parser | Destination owner |
 |---|---:|---|
-| `ScriptCollectiveAttrConditionDesc.txt` | `0x140CCE960` | `CClientItemList+0x90` key-to-string tree |
+| `ScriptCollectiveAttrConditionDesc.txt` | `0x140CCE960` | `CClientItemList+0x90` nested keyed description structure |
 | `EssenCollectiveAttr.txt` | `0x140CCF1F0` | `CCollectiveAttrBuilder+0x20` tree in separate global composite |
 | `EssenCollectiveRequiredCondition.txt` | `0x140CCFF80` | `CCollectiveAttrBuilder+0x38` tree in separate global composite |
 
