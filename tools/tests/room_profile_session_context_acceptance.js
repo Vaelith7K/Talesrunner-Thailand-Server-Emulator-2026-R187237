@@ -39,6 +39,7 @@ const r187Outer = read('AgentServer/AgentServer.Structuring.Opcode/R187237Opcode
 const r188Outer = read('AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs');
 const loadBalanceHash = read('LoadBalanceServer/LoadBalanceServer.Packet/CommonHandle.cs');
 const loginHandle = read('AgentServer/AgentServer.Packet/LoginHandle.cs');
+const sessionGenerator = read('AgentServer/AgentServer.Function/Session.cs');
 
 assert(account.includes('public string ProtocolProfileId { get; set; }'),
   'Room Account stores the protocol profile on the individual session');
@@ -82,6 +83,12 @@ assert(loginHandle.includes('if (ClientConnection.CurrentAccounts.TryAdd(Client.
   loginHandle.includes('Client.CurrentAccount.isBlocked = true;') &&
   loginHandle.indexOf('Client.CurrentAccount = authenticatedAccount;') > loginHandle.indexOf('TryAdd(Client.session, authenticatedAccount)'),
   'Agent login auth fails closed when the process-wide session registry cannot reserve the connection session');
+
+assert(sessionGenerator.includes('private static readonly Random RandomSource = new Random();') &&
+  sessionGenerator.includes('private static readonly object RandomLock = new object();') &&
+  sessionGenerator.includes('lock (RandomLock)') &&
+  !sessionGenerator.includes('Random random = new Random();'),
+  'Agent session generation reuses one synchronized RNG instead of reseeding Random for every connection');
 
 if (process.exitCode) {
   console.error('Room per-session profile context acceptance FAILED');
