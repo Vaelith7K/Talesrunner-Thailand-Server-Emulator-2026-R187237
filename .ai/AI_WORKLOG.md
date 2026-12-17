@@ -3358,3 +3358,13 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - This branch does not directly call `CTRNetPlayManager::openEventChannel` (`0x14164CF00`) or construct `CTREventChannelRenewalUI` (`0x1401F2550`). Do not claim manual EventChannel entry is proven from this branch.
 - The separate `Popup_` prefix branch at `0x141243251` still routes to `0x141246A20`; its `PierootPartyBtn` case loads `script\\jsonEventPageInfo.txt`, which is legacy data-driven routing and is not linked to LobbyEvent absent the GUI action-binding resource.
 - No production code/config/opcode/SQL/DB changes and no build/runtime/live test. Rank 1 remains open; structural count remains 3/6.
+
+
+## 2026-12-17 — Manual EventChannel callback path found
+
+- Disassembly of `0x14102B520`: obtains manager `0x1401E9D00`, sets manager byte `+0x38 = 1`, obtains current NetPlay manager `0x14010EF50`, then tail-calls `CTRNetPlayManager::openEventChannel` at `0x14164CF00`.
+- Adjacent `0x14102B500` sets the same manager byte `+0x38 = 0` and tail-calls `openLobby` at `0x14164CE90`.
+- This manual/current-mode byte `+0x38` is distinct from the manifest `StartEventChannel` byte `+0x39` used by automatic transition routine `0x141653447`.
+- Additional `CTREventChannelRenewalUI` constructor callsites at `0x1416094FD` and `0x141652CE3` check manager byte `+0x38` before constructing/installing the UI, supporting the manual/current-mode interpretation.
+- The callback pair occurs as adjacent entries in 55 repeated vtable-like `.rdata` tables, but the concrete control binding is not yet identified. `CTRLobbyUI::EventChannelBtn` at `0x141242FC5` still does not directly call this callback, `openEventChannel`, or the UI constructor; `LobbyEvent` binding is also unproven.
+- No production source, opcode, SQL/schema, manifest/config, or DB changes; no Release/runtime/Live Client test. Rank 1 remains open; structural inventory remains 3/6.
