@@ -3849,3 +3849,13 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Therefore a server logical TX mapping cannot be safely inferred from wire opcode 2158. No source mapping was added. Earlier wording that called this a confirmed Farm Craft TX defect is narrowed: the wire symbol is known, but the server packet serializer and forwarding path remain unlocated.
 - Next: locate the actual Farm Craft handler/serializer, trace RoomServer-to-AgentServer forwarding and the final SendAsync boundary, then choose a typed profile-aware wire representation only if evidence requires it.
 - Verification: source inspection only; no Node test execution, C# build, CI, or live-client test.
+
+
+## 2026-12-18 — Farm Craft namespace correction
+
+- Corrected the previous outer-TX classification: `eServer_FARM_CRAFT_PROTOCOL` is declared in `RoomServer.Structuring.Opcode.RoomOpcodes` as legacy Room logical opcode `2166`. Its `eServer_` prefix does not make it an AgentServer outer packet.
+- R188607 TSV confirms wire opcode `2158` for the symbol, but `R188607RoomOpcodeTranslator` has no logical-2166 mapping. `R187237RoomOpcodeTranslator` also has no mapping for logical 2166. Thus current Room-inner TX fails closed for this opcode.
+- R187237 wire value is not established. Do not assume logical 2166 is also the R187237 wire value; require its client TSV or packet evidence.
+- The earlier check of AgentServer `Opcodes.cs` was the wrong namespace and did not resolve the Room-inner mapping. The serializer/call site emitting this opcode remains unlocated.
+- No code mapping change was made. Next trace exact uses of `eServer_FARM_CRAFT_PROTOCOL` / `WriteRoomOpcode(2166)`, identify direction and packet boundary, then verify R187237 wire value before any profile-specific mapping.
+- Source inspection only; no Node test execution, C# build, CI, or live-client test.
