@@ -603,6 +603,7 @@ namespace AgentServer.Structuring.Opcode
 		eServer_SEASON_CHANNEL_NEXT_SCHEDULE_ACK = 2127,
 		eServer_SEASON_CHANNEL_RANKER_REWARD_REQ = 2128,
 		eServer_SEASON_CHANNEL_RANKER_REWARD_ACK = 2129,
+		eServer_FARM_CRAFT_PROTOCOL = 2166, // Shared Farm Craft protocol logical ID; wire value is Profile-specific.
 		DEPRECATED__eServer_PROFILE_GET_ACK = 2159,
 		eServer_DEV_FESTIVAL_PROTOCOL = 2167,
 		eServer_TALES_MARBLE_PROTOCOL = 2169,
