@@ -3368,3 +3368,12 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - Additional `CTREventChannelRenewalUI` constructor callsites at `0x1416094FD` and `0x141652CE3` check manager byte `+0x38` before constructing/installing the UI, supporting the manual/current-mode interpretation.
 - The callback pair occurs as adjacent entries in 55 repeated vtable-like `.rdata` tables, but the concrete control binding is not yet identified. `CTRLobbyUI::EventChannelBtn` at `0x141242FC5` still does not directly call this callback, `openEventChannel`, or the UI constructor; `LobbyEvent` binding is also unproven.
 - No production source, opcode, SQL/schema, manifest/config, or DB changes; no Release/runtime/Live Client test. Rank 1 remains open; structural inventory remains 3/6.
+
+
+## 2026-12-17 — EventChannelBtn state reset traced
+
+- In `CTRLobbyUI` handler `0x141242760..0x1412440AA`, `r13d` is initialized to zero at `0x1412427A1` and is not assigned another value before the `EventChannelBtn` branch.
+- After the exact `EventChannelBtn` comparison at `0x141242FC5`, branch calls `0x141061A80(this+0x2D10)`, checks `this+0xF40`, returns early if state equals 9, otherwise stores exactly zero to `this+0xF40` at `0x141242FF8`.
+- Then it refreshes Lobby UI/control state (`0x141244960`, `+0x2C70`, optional `+0x2C80`), clears popup holder `+0xF98` and associated controls, invokes `0x141244ED0(this,true)`, optionally updates `+0xEC8`, and calls generic dispatcher `0x14164B5B0`.
+- This proves a guarded local Lobby state reset to 0, not direct EventChannel opening. It does not set manager `+0x38`, call `0x14102B520`, `openEventChannel`, or construct `CTREventChannelRenewalUI` in this branch. Meaning of state 0 and indirect dispatcher outcome remain unknown.
+- No production source/config/opcode/SQL/DB changes and no runtime/Live Client test. Rank 1 remains open; structural count 3/6.
