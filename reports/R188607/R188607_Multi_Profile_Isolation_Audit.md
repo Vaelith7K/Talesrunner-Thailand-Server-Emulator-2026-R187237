@@ -511,3 +511,15 @@ A full enum-level check was performed after the FarmCraft dual-boundary mapping 
 This addendum supersedes the earlier provisional FarmCraft notes in this report that stated its serializer/forwarding path was not located or that the FarmCraft mapping was absent. The later **Farm Craft dual-boundary Profile mapping** section is the current evidence-backed status.
 
 Verification remains source-level only. No Node acceptance execution, C# build, CI, or live-client validation is claimed.
+
+
+## Complete RoomServer packet serializer inventory — 2026-12-18
+
+All **234** C# files under `RoomServer/RoomServer.Packet.Send` were scanned for `WriteRoomOpcode` and direct `WriteOP` packet-opcode writes.
+
+- Room-inner serializers consistently mark their logical opcode with `WriteRoomOpcode`, feeding the owning session's Profile-specific Room-inner TX translation.
+- The only direct `WriteOP(RoomOpcodes.eServer_FARM_CRAFT_PROTOCOL)` exception is the three FarmCraft response serializers already documented above. These are outer FarmCraft protocol packets and correctly use the separate AgentServer outer TX boundary; they are not an unmarked Room-inner send.
+- The 69 distinct outer `Opcodes.eServer_*` symbols found in this serializer inventory were cross-checked against AgentServer `Opcodes.cs` and both Profile opcode tables. **All 69 are present in the shared enum, R187237 table, and R188607 table.** No missing outer symbol was found in this inventory.
+- All four dynamic `GameRoom_RoomOptionAck` call sites were checked. They explicitly pass the logical Room symbol for title, password, item mode, and stepping mode ACKs, so dynamic construction does not bypass Profile-aware TX translation.
+
+No new mapping change was justified by this inventory. The seven unmatched Room enum members remain fail-closed pending evidence; the duplicate 1297 Notify remains intentionally dropped. Verification is source/static inspection only; no Node acceptance run, C# build, CI, or live-client validation is claimed.
