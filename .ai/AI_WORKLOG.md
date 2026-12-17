@@ -3544,3 +3544,8 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - Confirmed R187237 and R188607 outer opcode manifests both use raw/logical 15/15 for LOGIN_AUTH_REQ and 1/1 for LOGIN_REQ. LoadBalance hash-check handler reads two integers and a hash string but no profile identifier. Do not sniff a profile from these shared opcodes; LOGIN_REQ protocol version has not been proven unique.
 - Extended `tools/tests/room_profile_session_context_acceptance.js` and kept it in the manual CI workflow. Source-level assertions against the current committed source passed 14/14 before the additional login-discriminator checks; those new checks are included in the script but no CI execution has yet been observed.
 - Next: determine whether LOGIN_REQ's protocol-version field is actually distinct using comparable R187237/R188607 packet evidence. If not, implement explicit profile-bound listener routing and wire each listener into deployment/configuration; then audit remaining profile-dependent Agent handlers/serializers before enabling concurrent profiles.
+
+
+### Follow-up verification — 2026-12-17
+- Re-ran the full cross-service source checks after the explicit Agent listener constructor changes: 18/18 passed.
+- These are manual checks against fetched GitHub source. The Node test is committed and wired into the manual workflow, but no Actions run, Release build, or live client test is claimed.
