@@ -86,6 +86,11 @@ namespace AgentServer.Network.Connections
 		}
 
 		public ClientConnection(IActorRef client, EndPoint remote)
+			: this(client, remote, Conf.ClientProfileId)
+		{
+		}
+
+		public ClientConnection(IActorRef client, EndPoint remote, string profileId)
 		{
 			ClientConnection clientConnection = this;
 			UntypedActor.Context.Watch(client);
@@ -95,7 +100,7 @@ namespace AgentServer.Network.Connections
 			Log.Information("Client: {0} connected", IP);
 			DDOS_Filter(IP, 1);
 			session = Session.Generate(ServerStatus.MyAgentID);
-			Profile = ProtocolProfile.Create(Conf.ClientProfileId, Conf.EnableRxTranslation, Conf.EnableTxTranslation, Conf.EnableBroadSystemMappings);
+			Profile = ProtocolProfile.Create(profileId, Conf.EnableRxTranslation, Conf.EnableTxTranslation, Conf.EnableBroadSystemMappings);
 			ConnectionId = ProtocolDump.NewConnectionId();
 			Account account2 = (CurrentAccount = new Account
 			{
@@ -584,7 +589,7 @@ namespace AgentServer.Network.Connections
 				}
 				num = packetReader.ReadLEUInt16();
 				ushort wire = num;
-				bool isR188607SpecialRawOpcode = string.Equals(Conf.ClientProfileId, "R188607", StringComparison.OrdinalIgnoreCase)
+				bool isR188607SpecialRawOpcode = string.Equals(Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase)
 					&& (wire == 824 || wire == 561 || wire == 1378 || wire == 191);
 				bool rxMappingApplied;
 				num = Profile.Rx.Resolve(wire, out rxMappingApplied);
@@ -634,8 +639,8 @@ namespace AgentServer.Network.Connections
 						CurrentAccount.SequenceNum = (byte)((b > 128) ? 1 : (b = (byte)(b * 2)));
 					}
 				}
-				bool isR187237Profile = string.Equals(Conf.ClientProfileId, "R187237", StringComparison.OrdinalIgnoreCase);
-				bool isR188607Profile = string.Equals(Conf.ClientProfileId, "R188607", StringComparison.OrdinalIgnoreCase);
+				bool isR187237Profile = string.Equals(Profile.ProfileId, "R187237", StringComparison.OrdinalIgnoreCase);
+				bool isR188607Profile = string.Equals(Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase);
 				// R188607 uses outer 824 for packed Room traffic; the first two body bytes
 				// are translated by the profile-selected RoomServer inner-opcode table.
 				if (isR188607Profile && wire == 824 && CurrentAccount != null && CurrentAccount.isLogin && CurrentAccount.InGame)
