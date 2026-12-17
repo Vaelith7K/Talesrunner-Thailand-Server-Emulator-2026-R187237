@@ -45,10 +45,18 @@ namespace AgentServer.Packet
 
 		public static void Handle_FF5602(ClientConnection Client, PacketReader reader, byte last)
 		{
-			_ = Client.CurrentAccount;
-			int group = reader.Remaining >= 4 ? reader.ReadLEInt32() : 0;
-			Log.Information("EventMissionStatus group={Group}", group);
-			// Answering with the FAILED reply left the event mission panel empty.
+			if (Client.CurrentAccount == null || reader.Remaining < 4)
+			{
+				Log.Warning("EventMissionStatus request rejected: accountMissing={AccountMissing} remaining={Remaining} user={User}",
+					Client.CurrentAccount == null, reader.Remaining,
+					Client.CurrentAccount != null ? Client.CurrentAccount.UserID : "?");
+				return;
+			}
+			int group = reader.ReadLEInt32();
+			Log.Information("EventMissionStatus group={Group} remainingAfterGroup={Remaining} user={User}",
+				group, reader.Remaining, Client.CurrentAccount.UserID);
+			// The ACK's field layout is still unmeasured. Keep the observed-size response
+			// for valid requests, but never invent group 0 for a truncated request.
 			Client.SendAsync(new OnedayMission_EventStatusAck(group, last));
 		}
 
