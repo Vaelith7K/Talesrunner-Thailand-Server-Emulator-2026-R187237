@@ -111,3 +111,30 @@ Loader `0x1410454B0`:
 ### 6.3 Essen mission row width re-confirmed
 
 Loader `0x141045E60` calculates token count from 24-byte descriptors and accepts exactly seven. The parser retrieves indices 3, 4, 5, and 6 through `0x141C67320`, storing the converted 32-bit values in four adjacent DWORD temporaries at `[rsp+0x50]`, `[rsp+0x58]`, `[rsp+0x54]`, and `[rsp+0x5C]` (the physical order is not the logical token order; the extraction sites must be read individually). No semantic labels are assigned yet.
+
+## 7. Third-pass: PositionInfo duplicate-key behavior and Essen mission record
+
+### 7.1 PositionInfo duplicate-key behavior (0x1410454B0)
+
+- The five-DWORD PositionInfo row is first appended to the manager-owned contiguous row collection (20-byte element path around 0x1410459B8..0x1410459DF) before the tree lookup/insertion branch.
+- The tree search is a lower-bound traversal using the first DWORD as key (node key at +0x20). When the candidate node has the same key, control takes the existing-node path at 0x141045A29..0x141045AA3; it does not allocate a new 0x40-byte node or copy a replacement payload into that node.
+- Therefore the evidence supports first-wins tree lookup for duplicate keys, while the row collection append occurs separately and can still retain the later 20-byte row. Do not describe this as replacing the earlier tree entry.
+- The equality conclusion is limited to the tree index. The contiguous collection is a distinct storage path and must not be conflated with the tree's one-node-per-key behavior.
+
+### 7.2 EssenEmblemMissionInfo record layout and duplicate handling (0x141045E60)
+
+- Exact seven-token validation is at 0x141046380..0x141046384. The four converted token values are:
+  - token index 3 -> DWORD [rsp+0x50]
+  - token index 4 -> DWORD [rsp+0x58]
+  - token index 5 -> DWORD [rsp+0x54]
+  - token index 6 -> DWORD [rsp+0x5C]
+- The manager's ordered-tree key is loaded from [rsp+0x50] at 0x14104666F, so token index 3 is the mission-number/key field used by the duplicate check. The duplicate diagnostic call at 0x1410466A7..0x1410466B0 passes that key to the loadEmblemMissionInfoFile_Duplication_MissionNum[%d] format string at VA 0x141ECCC00.
+- For a non-duplicate key, the loader allocates a 0x40-byte tree node at 0x14104674D..0x141046752, writes the key at node +0x20, and copies the 24-byte temporary payload from [rsp+0x50..0x67] into node +0x28..+0x3F. The payload consists of the four converted DWORD values followed by the zero-initialized eight-byte tail. Thus the tree node carries the mission key plus the four converted values; the key is also repeated as the first DWORD of the payload.
+- The loader then updates a second manager-owned collection through calls around 0x141046795..0x1410467AE (manager +0xE0 path). The collection helper's complete container semantics are not yet named, but the call is reached only on the non-duplicate path.
+- If the mission key already exists, the duplicate-log branch jumps to 0x1410467B4, bypassing both the tree-node allocation/insertion and the subsequent manager collection calls. This is stronger than the PositionInfo behavior: duplicate Essen mission keys are rejected from both observed stores.
+- Semantic names/types for the remaining three unconverted columns (indices 0–2), and the semantic labels for converted indices 4–6, remain unresolved. Do not infer them from their positions.
+
+### 7.3 Current evidence boundary
+
+- Loader structure now establishes exact row widths (20 / at-least-5 / 7), partial conversion crosswalks, record storage, and two distinct duplicate-key policies.
+- It still does not establish the server packet handler, opcode values, database procedures/schema, reward persistence, or complete mission state machine. Static Client loader evidence is not a substitute for server-side protocol/persistence proof.
