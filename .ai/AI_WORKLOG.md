@@ -3396,3 +3396,13 @@ No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Clie
 - This closes the earlier uncertainty: the helper is a Lobby background/theme refresh dispatcher, not evidence that EventChannelBtn opens EventChannelRenewal. The branch does not call callback `0x14102B520`, `openEventChannel`, or the EventChannelRenewal UI constructor.
 - CTRLobbyUI still inherits manual open-Lobby/open-EventChannel callbacks at vtable slots 128/129, but no binding from EventChannelBtn or LobbyEvent to slot 129 is proven. Need extracted `gui\\lobby\\lobby.gui` action bindings or live Client callback trace.
 - Static executable analysis only. No production code, opcode, SQL/schema, config, DB, Release build, runtime, or Live Client changes/tests. Rank 1 remains open; structural count remains 3/6.
+
+
+## 2026-12-17 — CTRLobbyUI LobbyBtn command-to-EventChannel route found
+
+- Traced CTRLobbyUI command-handler fallback callsite `0x141243B62` into generic helper `0x1410269C0`, passing the Lobby UI object and command name.
+- Helper recognizes exact command `LobbyBtn` (string VA `0x141EC8538`). When object field `+0xD4 == 1` and preceding guards pass, it invokes virtual slot offset `+0x408` (vtable index 129).
+- CTRLobbyUI primary vtable `0x141EFB498` resolves slot 129 to `0x14102B520`; that callback sets EventChannel manager `+0x38=1` and calls `openEventChannel` `0x14164CF00`. Thus a conditional, concrete code-level route exists: CTRLobbyUI command `LobbyBtn` -> slot 129 -> EventChannelRenewal open.
+- Same helper recognizes `RenewalChannelBtn` and builds a separate `yesno.gui` confirmation route; do not conflate it with `LobbyBtn`.
+- Binding boundary remains: no proof that LobbyEvent or SubLobbyFrame/EventChannelBtn emits `LobbyBtn`. Research repository recursive tree (5,557 paths) contains no root `gui/lobby/lobby.gui`; code search found no extracted LobbyBtn/RenewalChannelBtn binding. Need the resource action-binding data or live Client command trace.
+- Static binary/RTTI analysis only. No production code, opcode, SQL/schema, config, DB, Release build, runtime, or Live Client changes/tests. Rank 1 remains open; structural count remains 3/6.
