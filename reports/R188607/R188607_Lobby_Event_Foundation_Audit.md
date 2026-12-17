@@ -2041,3 +2041,16 @@ A focused re-read of the R188607 executable's LobbyEvent helper establishes an a
 - No implementation is authorized by this evidence. The next useful input is the extracted generic Lobby GUI/action-binding resource (or its containing resource package), after which the button's command can be matched against the existing `CTRLobbyUI` command handler.
 
 No production C#, opcode mapping, SQL/schema/migration, runtime configuration, or database changed. No Release build, runtime test, or Live Client test is claimed. Rank 1 remains open; structural inventory remains 3/6.
+
+
+### 2026-12-17 — LobbyEvent date-token parser and runtime clock source
+
+A further disassembly pass resolved the date-token format and the clock abstraction used by the LobbyEvent period gate:
+
+- The name-specific LobbyEvent branch at 0x141076882..0x1410768B8 passes the two 14-character numeric tokens 20060929000000 and 20061014000000 to parser 0x141939F00.
+- Parser 0x141939F00 explicitly checks all 14 characters are decimal digits, decodes year/month/day/hour/minute/second fields, validates month in 1–12 and hour/minute/second in 0–59, and converts the resulting date-time structure through an imported Windows time-conversion function. The token format is therefore YYYYMMDDHHMMSS; the previous uncertainty about whether the tokens were arbitrary identifiers is resolved. The parser's visible checks do not establish full month-specific day validation or timezone policy.
+- The helper obtains the current time through 0x140ECD820, a lazy-initialized clock object. When its active flag is set, it computes a current value from the object's base/offset/rate/clamp fields. When inactive, the caller falls back to 0x1400374D0, which obtains a Windows system FILETIME through an indirect API call and converts it to the same internal time scale. This is a clock abstraction with a system-clock fallback; the disassembly does not establish which branch is active in a particular live session or the timezone used by the Windows conversion.
+- At 0x141076C62..0x141076C7C, the helper returns false when the lower bound is greater than the current value or the upper bound is less than the current value; otherwise it proceeds through the true return path. The bounds are therefore inclusive in the internal comparison.
+- The constructor 0x1410761F0 calls this helper and only calls its subsequent visual-update routines 0x141076510 and 0x141076560 when the returned Boolean is true. This establishes that the period gate controls whether those follow-up visual updates execute. It still does not prove the actual rendered visibility state or the LobbyEvent click/action binding.
+
+**Evidence boundary:** the compiled gate and date-token format are now established, but the current live clock branch, timezone interpretation, actual UI visibility, and click binding remain unverified. No code or configuration should be changed on this basis.
