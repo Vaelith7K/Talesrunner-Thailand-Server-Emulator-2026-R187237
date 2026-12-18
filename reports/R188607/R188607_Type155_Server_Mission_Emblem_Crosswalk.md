@@ -336,3 +336,8 @@ Future workflow: inspect `database/reference-dumps/README.md` first, search the 
 ## 19. Recursive predicate and resource-map trace (2026-12-18)
 
 See the focused report `reports/R188607/R188607_Type155_RecursivePredicate_ResourceMap_Trace.md` for the R188607 executable SHA-256, full ItemDescEx/EmblemInfo resource counts, 305-key intersection, ItemDescEx loader structure, Type-3 recursive branch map, singleton fallback-map ownership, and the separate global/auxiliary condition-map initialization. The report deliberately leaves the parsed CSV-column mapping, target descriptor rows, fallback-map population sources, and exact resource-name binding unresolved. No production code was changed and no build, DB runtime, or live Client test was performed.
+
+
+## 20. Type155 fallback maps: writer path and MyRoom Favor Slot association (2026-12-18)
+
+The focused recursive-predicate report §10 now identifies writers for singleton maps +0xE78/+0xE88. +0xE78 is replaced from a supplied tree by 0x1415D04C0; +0xE88 is rebuilt from DWORD vectors by 0x1415D0530 and has a key-removal path at 0x1415D06D0. The removal path references CTRMyRoomFavorSlotInfoManager FAVOR_SLOT result-reason strings, associating +0xE88 with MyRoom Favor Slot handling. The DWORD key meaning and upstream packet/callback source remain unresolved. Since Type155 checks these maps by linked descriptor key +0x1C, special Type155 conditions may depend on MyRoom Favor Slot state. Static analysis only; no implementation/build/runtime/live-client verification.
