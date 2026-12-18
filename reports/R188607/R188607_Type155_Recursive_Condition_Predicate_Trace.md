@@ -158,3 +158,10 @@ Important limit: `0x141602530` is the only identified writer into `0x141287BB0`,
 A separate Type-3 consumer path (`0x1411E8600` / `0x1411EA6C0`) reads UI property keys including `EmblemRank`, `SetMemberItemDesc`, `Price`, `Desc`, `Exp`, `Image`, and `subDesc` through a `CGUIDialog` object. This confirms an Emblem-related display consumer for Type-3-linked metadata, but does not by itself prove player-owned Emblem persistence or that this UI path is the Type155 evaluator. Keep it separate from the `0x14104B110` Type155 evaluator path.
 
 Static disassembly only. No server code, SQL, build, DB runtime, packet capture, or live-client verification was performed.
+
+
+## Superseding correction — Type-3 predicate checks Avatar Item ownership, not Type155 progress
+
+The earlier interpretation of `0x141602530` / `0x141287BB0` as a Type155 progress State Map writer is withdrawn. Client switch `0x1406C7380` dispatches raw opcode `0x0733` (1843) to `GET_AVATAR_ITEMS_ACK` parser case `0x1406D5DDD`; negative Position calls `CTRNetEventHandler` vtable slot 351 (`+0xAF8`) at `0x141602530` with Character ID in DX and the 0x24-byte `NetItemInfo` vector in R8. The R188607 table maps this to RawWire 1843 / Logical 1435.
+
+Server `GET_AVATAR_ITEMS_ACK.cs`, `NetItemInfo.cs`, and `ItemKeyInfo.cs` establish the record layout: ItemDescNum at +0x06 and `m_count` at +0x1A. Consequently `0x141287BB0` builds a per-character Avatar Item index, and `0x141288B00` tests whether the requested item count is positive. The descriptor WORD passed to this branch is strongly supported as Character ID, and DWORD +0x1C as ItemDescNum. The Type-3 Emblem predicate is therefore an inventory ownership/availability query. It is not proof of Helper Mission Condition Type155 progress or a Type155 progress source. See `R188607_Type155_StateContext_ConditionType_Trace.md` Section 41 for full disassembly and source references.
