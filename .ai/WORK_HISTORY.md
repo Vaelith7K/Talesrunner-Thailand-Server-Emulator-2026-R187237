@@ -156,3 +156,11 @@ Do not promote static inspection to runtime verification.
 - Found a Nov 25 Navicat protocol trace showing `SHOW CREATE PROCEDURE usp_getCharacterAvatarItem`, a call with `(-1,-1)` selectors, and a read-only owned-character query joining `tblAvatarUserCharacter`, `EssenAvatarItemCPKRef`, and `tblAvatarItemDesc`. The trace does not include the returned CREATE body.
 - C# currently calls `usp_emblem_AcquireEmblem` only; Emblem Event/User Info request handlers remain static ACKs and do not call the listed GetEmblem procedures. The DB procedure names are leads only; no semantics or writes are inferred.
 - Updated Server/Emblem crosswalk, AI continuity and NEXT_TASKS. No live DB query or mutation was executed.
+
+
+## 2026-12-18 — Emblem Event/User Info ACK consumers separated from Type155
+
+- Client `EMBLEM_EVENT_LIST_ACK` (RawWire 1056 / Logical 1648) parses a record vector and dispatches CTRNetEventHandler slot 267 to `0x1415ECBF0` -> `CTREmblemManager` handler `0x141049100`, which accesses the manager event tree at `+0xD0`.
+- Client `EMBLEM_USER_INFO_LIST_ACK` (RawWire 939 / Logical 1571) parses user-info records into a separate object buffer at `+0x93D8`; its final callback slot 268 targets `0x140029BC0` (`ret 0`).
+- Type155 evaluator enumerates the static `tblEmblemInfo` tree at `CTREmblemManager+0x10`, not the Emblem event tree at `+0xD0` or the separate user-info buffer. The Server placeholder ACKs remain a separate Emblem UI gap and are not proven inputs to Type155 achievedPoint.
+- Added Section 15 to Server/Emblem crosswalk. No production code/SQL changes or runtime tests.
