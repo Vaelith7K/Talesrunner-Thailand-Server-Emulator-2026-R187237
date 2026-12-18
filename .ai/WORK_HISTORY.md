@@ -56,3 +56,13 @@ For every future milestone, record:
 - exact verification performed and not performed.
 
 Do not promote static inspection to runtime verification.
+
+
+## 2026-12-18 — Type155 ItemDesc registry writer confirmed
+
+- Branch: `work/r187237-room-inner-opcode-compat`.
+- Updated focused Type155 state trace, Collective crosswalk, builder ownership trace, AI continuity and NEXT_TASKS.
+- Evidence: `tblAvatarItemDesc.txt` parser `0x140CC1520` inserts descriptors into CClientItemList+0x20 using `0x14002A880`; ItemDescEx parser `0x140CC02E0` links a second descriptor at descriptor+0xB0. Corrected dispatcher receiver and Collective parser ownership attribution.
+- Remaining: decode ItemDescEx keys/link semantics; trace Type-3 consumer to State Map producer `0x141602530`; prove or reject relation to Helper condition Type155 and Emblem identifier 155.
+- Verification: static disassembly only. No source/SQL/config edits, build, DB runtime, packet test or live-client test.
+- GitHub documentation commits: 7500be9570d12931a2832b646cecdd69119e76f3, b04177d93ca4c5f79de90615edc5284af23eb981, 67430d106f1338825070128885cda7bb3baa0412, bf5205e75edea9f1e8828165a240ab1f68177d7c, 1e83a93737265166ec995111ec63900df2be63ae.
