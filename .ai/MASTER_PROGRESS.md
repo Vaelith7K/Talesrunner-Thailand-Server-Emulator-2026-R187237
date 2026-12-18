@@ -41,7 +41,7 @@ Within Lobby Core + Lobby Event:
 | Daily Mission | First-request per-account initialization path implemented | Static acceptance assertions added; execution/build/DB/live-client verification not performed |
 | Event Mission Status | Defensive malformed-request guard implemented | ACK body length constrained to 27 bytes; 23-byte field semantics unknown |
 | Collection Helper | Incomplete foundation | REQ 1747 still generic empty ACK; do not conflate with Collection Mission REQ 1083 |
-| Type155 | Client evaluator resolved; Server authority unresolved | Type155 counts qualifying EmblemInfo rows via Type-3 predicates and per-character Avatar Item inventory. Server kind-15 path does not recalculate Type155; establish authoritative Emblem metadata + inventory source before implementation |
+| Type155 | Client evaluator resolved; Server authority unresolved | Type155 counts qualifying EmblemInfo rows via recursive Type-3 predicates, using per-character Avatar Item inventory plus descriptor-specific fallback/auxiliary maps. Server kind-15 path does not recalculate Type155; establish authoritative Emblem metadata + inventory source before implementation |
 | Reward Step | Not implemented | ACK framing partially traced; grant/persistence transaction and trailing record fields unresolved |
 | MyRoom | Historical priority and prior investigations exist | Do not assume complete; consult project history/focused MyRoom reports before touching |
 | Inventory / Item lifecycle | Existing legacy source handlers exist | Must inventory actual R188607 dispatch reachability, DB writes and client verification |
