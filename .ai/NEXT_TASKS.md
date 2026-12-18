@@ -78,3 +78,5 @@ Source: `reports/R188607/R188607_Whole_Server_Architecture_Inventory.md`
 - Verified ItemHolder's DB catalog loads `itemdescnum/type/supplyItemDescNum`; type-3 conversion returns supply descriptor. This is only the virtual-to-supply half, not the missing Emblem fdNum/virtual lookup and final descriptor ItemNum crosswalk.
 - Verified current PC Room item-info response class is an empty five-byte stub, with no identified active sender/request handler. Do not reintroduce legacy login stubs or guess packet width/order.
 - Evidence report: `reports/R188607/R188607_Type155_RecursivePredicate_ResourceMap_Trace.md` §§43–48. No production source/opcode/SQL changes; static source inspection only.
+
+- Reuse candidate identified: `ShopItemTable.getRealItemDataFromItemDescNum` resolves a descriptor through `m_iSupplyItemDescNum`; verify exact Emblem fdNum -> virtual descriptor and final base ItemNum/inventory key before using it in Type155. It is only the Type-3 descriptor stage, not the recursive ownership predicate. See report §49.
