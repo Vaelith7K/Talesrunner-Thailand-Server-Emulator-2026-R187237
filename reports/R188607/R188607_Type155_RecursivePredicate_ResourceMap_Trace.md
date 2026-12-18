@@ -1371,3 +1371,22 @@ This is an address correction only. The method bodies still establish bulk-copy 
 3. Keep the descriptor linked-byte `+0x04` unresolved until its base ItemDesc structure field can be named from direct parser/consumer evidence.
 
 No Research resources were downloaded or copied. No production C# or SQL changed. No build, database execution, or live Client test was performed.
+
+
+## 72. Adjacent dispatch callbacks separated from the +0x30 map mutators (2026-12-19)
+
+The pointer slots immediately following the two map methods were inspected to avoid attributing unrelated lifecycle state to the Type155 map:
+
+- Slot `0x141F54C98` points to `0x141632560`.
+- Slot `0x141F54CA0` points to `0x141632600`.
+- `0x141632560` obtains the singleton returned by `0x1410C BBC0` (actual function address `0x1410CBBC0`, global object pointer `0x142B37470`), calls `0x140C6A600` on the separate global object at `0x14298BC48`, then writes zero to byte offset `+0x2279` of the first object.
+- `0x141632600` performs the corresponding write of one to byte `+0x2279`, but only when its integer argument equals `0x0E`; it also calls `0x140C6A600` on `0x14298BC48`.
+- `0x140C6A600` itself consults an object at offset `+0x1F0` of its argument, checks a state DWORD at `+0x248`, and dispatches three virtual methods at vtable offsets `+0x20`, `+0x50`, and `+0x80`. This is a separate stateful object interaction.
+
+These callbacks share the dispatch table region with the +0x30 bulk-copy/upsert entries, but their observed writes target byte `+0x2279` on the `0x142B37470` object, not manager tree nodes. There is no evidence in these bodies that they insert, remove, or mutate the Type155 manager's `+0x30` entries. Keep them as a separate lifecycle/state lead; do not interpret argument `0x0E` as a Type155 category or map key.
+
+### Follow-up
+
+Trace the object at `0x142B37470` and the separate `0x14298BC48` state object only if an indirect-call/caller relationship ties them to the producer of the source tree or 16-byte records. Priority remains locating the source-tree caller and the record producer for `0x141632380` / `0x141632410`.
+
+No Research resources were downloaded or copied. No production C# or SQL changed. No build, database execution, or live Client test was performed.
