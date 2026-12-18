@@ -1136,3 +1136,16 @@ This corrects the prior statement that the resource could not be found in the us
 The large ItemDesc resource is UTF-16 encoded and its full content exceeds the connector's single-response size limit. A short line-range/base64 probe exposed the beginning of the header but was insufficient to recover positional column 20 in full. Therefore the human-readable name of base ItemDesc token index 20 remains unverified; do not guess it. Next use the known repository blob and a bounded retrieval/extraction method to recover the full header and representative base rows, then map Type4 child eligibility byte +0x56 against exact R188607 rows.
 
 No Server code or SQL changed in this correction. This is a source-of-truth and research-continuity correction.
+
+
+## 63. Shared Avatar inventory repository source review (2026-12-19)
+
+A read-back audit of the current branch reviewed `CharacterAvatarItemRepository.cs`, the extracted caller in `ItemHandle.cs`, `MySqlCommandHelper.cs`, the project compile item, and the source acceptance script.
+
+- The repository owns the same `usp_getCharacterAvatarItem` command and parameters `usernum`, `pcharacter`, and `position`; it maps `itemdescnum`, `character`, `position`, `kind`, `count`, `exp`, `using`, `gotDateTime`, and nullable `expireTime` to `NetItemInfo`.
+- `ItemHandle.getCharacterAvatarItem` now delegates to the repository while retaining request normalization, owned-character filtering, the initial empty ACK, page splitting, and packet serialization in the handler.
+- `AgentServer/AgentServer.csproj` explicitly compiles `AgentServer.Database\\CharacterAvatarItemRepository.cs`; the source acceptance test's expected project include path matches the actual project entry.
+- The repository uses the existing `MySqlCommandHelper` implementation; its `GetDateTime` and `IsDBNull` paths resolve result columns by name. No new SQL projection or transaction was introduced by the extraction.
+- This is a source review only. The Node acceptance script was not executed, the C# solution was not built, and no DB or Client test was run. Do not mark the repository refactor runtime-verified.
+
+No Type155 evaluator is present yet. The exact R188607 base ItemDesc header/column-20 name and complete Type4 child graph remain blocked on obtaining the full UTF-16LE blob bytes; connector line probes are truncated. No production behavior changed in this review.
