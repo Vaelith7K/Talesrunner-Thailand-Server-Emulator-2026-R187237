@@ -398,3 +398,9 @@ See recursive predicate report §35.
 The Client GET_USERSLOT_INFO_ACK callback at vtable `+0x1900 -> 0x141611AD0` processes complete `0x190)-byte slot records, refreshes both Avatar halves at offsets `+0x28` and `+0xD8`, and forwards a deep copy to the Favor Slot UI/state manager `0x140FEA7A0`. It does not project a DWORD vector or call the +0xE88 writer `0x1415D0530`. The SET ACK adapter `0x1416118A0` likewise merges records by slot number only.
 
 Therefore `usp_myRoomGetUserSlotInfo` / GET_USERSLOT_INFO_ACK is not the direct producer of the membership ItemNum set through this callback path. MyRoom UI still consumes +0xE88 to guard membership items (§25), but the producer is separate. This rejects the proposed slot-ACK -> +0xE88 vector chain from the earlier open question. See recursive report §36.
+
+## 27. Candidate Type-3 supply-descriptor equivalence
+
+Client `CClientItemList::_loadItemDescEx` stores a second resolved ItemDesc pointer at the first descriptor's `+0xB0` (`0x140CC0F0A)); the Type155 Type-3 path follows this link before reading ItemNum. Server `ItemDataFromDatabase` already models `m_iType` and `m_iSupplyItemDescNum`, and `getRealItemNum()` / `getSupplyItemNum()` choose the supply descriptor when type is 3. `ItemHolder.LoadItemInfo` fills those fields from `usp_getItemDescNum` result columns.
+
+This is a strong candidate for Client +0xB0 == Server `m_iSupplyItemDescNum`, but the exact Client CSV token/column mapping is not proven. Verify against `tblAvatarItemDescEx` resource row and `SHOW CREATE PROCEDURE usp_getItemDescNum` before using it in Type155. The linked supply descriptor's ItemNum-to-inventory key mapping remains a separate proof obligation. See recursive report §37.
