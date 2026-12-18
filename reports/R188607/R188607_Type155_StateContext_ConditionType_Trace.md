@@ -986,3 +986,29 @@ The TLS resource-registry object `0x142B66750` returned by `0x1419D2E20` is real
 4. Only after the client data path is semantically proven, inspect authoritative Server/DB acquisition paths. No production C#, SQL, opcode or mapping changes yet.
 
 Static disassembly only; no build, runtime, packet capture, DB integration, or live-client test was performed.
+
+
+## 41. Critical correction — `0x141602530` is the Avatar Items ACK handler, not a Type155 progress-map writer
+
+Re-opening the exact R188607 Client binary and following the indirect call at `0x1406D5F5D` resolves the earlier ambiguity. The previous Sections 34–36 incorrectly classified `0x141602530` / `0x141287BB0` as the producer of the Type155 per-condition progress State Map. That attribution is superseded.
+
+### Packet identity and dispatch
+- The Client's large packet switch begins at `0x1406C7380`. It reads the 16-bit wire opcode and dispatches `0x0733` (decimal 1843) to case label `0x1406D5DDD`.
+- `R188607OpcodeTable.cs` identifies RawWire 1843 / Logical 1435 as `eServer_GET_AVATAR_ITEMS_ACK` (source blob `45e3ddf9190643dbafbbf5c4470da8b28145bb34`).
+- The case parses a header containing a WORD Character ID, DWORD Position, BYTE remain-page, WORD start index, WORD item count, then a sequence of 0x24-byte item records. The parsed records are appended to the object's vector at `R13+0x5560` by `0x1406C2A20`.
+- The parser branches on the Position sign. For negative Position it loads the callback from `[vptr+0xAF8]` and calls it at `0x1406D5F5D`, passing Character ID in DX and the parsed item vector in R8. The vtable entry is `0x141602530`.
+- RTTI identifies the vtable at VA `0x141F51F08` as `CTRNetEventHandler`, derived from `IntNetListener`. The callback is slot 351 (byte offset `+0xAF8`). The adjacent `0x141602950` callback is selected for the non-negative Position branch. The vtable pointer is initialized in the static/global initialization routine around `0x141646864`.
+
+### 0x24-byte record semantics corroborated by Server source
+- `GET_AVATAR_ITEMS_ACK.cs` (blob `e9aa78169921d03ba407f4547115c4e3c6e609cb`) serializes each item in this order: Character WORD, Position WORD, Kind WORD, ItemDescNum DWORD, expireTime Int64, tGot Int64, count Int32, exp Int32, hasExpireTime BYTE, using BYTE.
+- `NetItemInfo.cs` (blob `f154b3d81168a5a46a0335c1b4f4fff8bac8f9bc`) and `ItemKeyInfo.cs` (blob `52f21f33b9e9c90dfba5bacaf1fbd6aba6b1c01f`) confirm the same fields. This yields exactly 0x24 bytes: ItemDescNum at +0x06 and `m_count` at +0x1A.
+- `0x141287BB0` copies these 0x24-byte `NetItemInfo` records and builds an RB index keyed by DWORD +0x06 (ItemDescNum), with the record ordinal at node +0x28. It is an Avatar Item index builder, not a Type155 progress-record builder.
+- `0x141288B00` takes the Character ID in DX and ItemDescNum in R8D, selects that character's indexed Avatar Item list, resolves the ItemDesc/Type-3 descriptor, and checks DWORD +0x1A (item count) > 0. The +0x1A positive check is an item-ownership/count check, not mission progress.
+- `0x141288820` is part of the same per-character item-state mutation family; its count-field operations must be interpreted as item quantity operations, not mission progress, unless another independent caller proves otherwise.
+
+### Consequence for Type155
+The Emblem Type-3 predicate path is now best classified as an item-ownership/availability query against the per-character Avatar Item cache. The WORD at Type-3 descriptor +0 is passed as Character ID in this branch, and DWORD +0x1C is passed as ItemDescNum; this interpretation is strongly supported by the packet call contract and record layout. It is not evidence that the WORD is Helper Mission `fdType`, nor that the records represent Type155 progress.
+
+Therefore the following prior claims are withdrawn: `0x141602530` is the Type155 State Map writer; record +0x1A is a progress counter; and its R8 vector is the Type155 source. The actual Client path and authoritative progress source for Helper Mission Condition Type 155 remain unresolved. Keep Emblem identifier 155, Helper Mission Condition Type 155, and Avatar Character ID as separate namespaces.
+
+Verification: static PE disassembly plus GitHub source inspection of the R188607 opcode table, ACK serializer, `NetItemInfo`, and `ItemKeyInfo`. No Client runtime, packet capture, Server build, DB runtime, or live-client test.
