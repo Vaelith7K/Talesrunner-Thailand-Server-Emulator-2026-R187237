@@ -81,3 +81,17 @@ The addresses and receiver arithmetic are distinct. `0x140CE5200` receives the r
 - The Collective builder/checker is not yet proven to be the Type155 predicate implementation.
 - The Collective resource records are not proven to attach to the ItemEX node's `+0xB0`.
 - No C#, SQL, opcode, or production behavior changes are justified by this report.
+
+
+## 2026-12-18 — Receiver identity correction and Type-3 registry writer found
+
+The earlier statement that `0x140CE5200` receives TLS resource-registry `0x142B66750` from `0x1419D2E20` is superseded. At its sole direct caller `0x1419086D2`, RCX is the return from `0x140031CD0`, i.e. CClientItemList singleton `0x14298A2E0`. The constructor installs vftable `0x141E80C70`; RTTI identifies `.?AVCClientItemList@@`.
+
+The unresolved CClientItemList +0x20 writer is now proven:
+- `0x140CC1520` receives `tblAvatarItemDesc.txt`; it sets R13=RCX, takes `R13+0x20` at `0x140CC2C85`, builds node key/value at node +0x20/+0x28, and calls RB insertion helper `0x14002A880` at `0x140CC2D64` with RCX=the +0x20 tree header.
+- Descriptor +0x1C is Item ID; descriptor +0x20 is the row's type. Type 3 skips the secondary +0x30 path.
+- `0x140CC02E0` receives `tblAvatarItemDescEx.txt`, searches the same +0x20 tree for two keys, then stores the second descriptor pointer into the first descriptor's +0xB0 if that field is null.
+
+The Collective ownership split is refined: `ScriptCollectiveAttrConditionDesc.txt` parser `0x140CCE960` uses CClientItemList+0x90; `EssenCollectiveAttr.txt` and `EssenCollectiveRequiredCondition.txt` parsers `0x140CCF1F0` and `0x140CCFF80` still use the separate CCollectiveAttrBuilder composite via `0x1419708C0`. Keep the two Collective builder trees separate from CClientItemList+0x20 until a consumer path proves a link.
+
+Next: decode the ItemDescEx two-key relation and trace the +0xB0 linked descriptor through Type-3 consumers into the State Map producer. Type155/Emblem semantics remain unproven; no Server/DB changes are authorized yet. Static disassembly only.
