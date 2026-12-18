@@ -66,3 +66,13 @@ Do not promote static inspection to runtime verification.
 - Remaining: decode ItemDescEx keys/link semantics; trace Type-3 consumer to State Map producer `0x141602530`; prove or reject relation to Helper condition Type155 and Emblem identifier 155.
 - Verification: static disassembly only. No source/SQL/config edits, build, DB runtime, packet test or live-client test.
 - GitHub documentation commits: 7500be9570d12931a2832b646cecdd69119e76f3, b04177d93ca4c5f79de90615edc5284af23eb981, 67430d106f1338825070128885cda7bb3baa0412, bf5205e75edea9f1e8828165a240ab1f68177d7c, 1e83a93737265166ec995111ec63900df2be63ae.
+
+
+## 2026-12-18 — Type155 predicate data path connected to ItemDesc registry and state map
+
+- Added the Type-3 registry writer and ItemDescEx link provenance to the focused Type155 reports.
+- Confirmed Type155 evaluator `0x14104B110` joins Emblem metadata Item ID (+0x3C) to CClientItemList+0x20, requires Type-3/+0xB0, then invokes recursive predicate `0x140CB7B10`.
+- Predicate queries the per-type player condition-state map through `0x141288B00`; record lookup is through `0x141287860`, with the positive-progress gate at record+0x1A.
+- `0x141602530` remains the only identified indexed-map population path via `0x141287BB0`; active caller and packet field mapping for Type155 remain unresolved.
+- Updated AI_CONTINUITY and NEXT_TASKS. Static disassembly only; no production C#/SQL/config changes, build, DB runtime, packet capture or live-client verification.
+- GitHub documentation commits: 059421275ae10aa38f5e90cb900f16b201bd22eb, 9bd492f07262c82db4d909ac2922da6b1a14c0a3, 27a5a2ea1dccfe2d42854ffbc92be416629535da, f70e36cd6a193ad9d0ddb952e3d81d185ee38333.
