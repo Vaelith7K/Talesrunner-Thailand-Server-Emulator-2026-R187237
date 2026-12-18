@@ -143,3 +143,32 @@ Source blobs:
 ### Next
 
 Keep P0 focused on the Client ACK consumers and the active indexed State Map writer. Do not implement against the legacy Collection Mission path until a proven Client data-flow edge connects it to the Type155 record source.
+
+## 8. Client binary re-opened — indexed State Map writer input contract
+
+The exact uploaded `trgame_unpacked(1).exe` was reopened for this pass. It is PE32+ x64, 50,590,720 bytes, SHA-256:
+`9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+This matches the previously analyzed R188607 client binary identity.
+
+### Confirmed input-to-map copy
+
+Static disassembly confirms the following call chain and data contract:
+
+- `0x141602530` preserves incoming R8 in RSI, computes the per-condition state-map slot from the WORD condition type in DX, and calls `0x141287BB0` with RCX = destination slot and RDX = the original R8 value.
+- `0x141287BB0` treats RDX as a vector-like source object (begin/end pointers at +0/+8), copies its contents into the destination slot's vector at destination+8, and rebuilds the destination RB tree at destination+0x20.
+- The copy/iteration arithmetic is based on a `0x24`-byte record stride. For each copied record, the builder reads a DWORD key at record+`0x06`, allocates a 0x30-byte RB node, stores that key at node+0x20, and stores the record ordinal at node+0x28.
+- This confirms that `0x141602530` is not the producer of the record vector: it receives the vector through R8 and indexes/copies it into the per-type map. The upstream owner/populator of R8 is still unresolved.
+- The function pointer value `0x141602530` occurs in a contiguous pointer table in the Client read-only data at file offset `0x1F51E00` (VA `0x141F52A00`). The active code path that selects this table entry, the table owner, and the packet field that selects Type155 remain unproven.
+
+### ACK-consumer boundary
+
+The binary contains the protocol-name strings `eServer_EMBLEM_EVENT_LIST_ACK` and `eServer_EMBLEM_USER_INFO_LIST_ACK`, plus related request/failure names. It also contains failure-log call sites for Emblem user-info/acquisition-related callbacks. The string references found in this pass identify logging/error paths only; they do not yet establish the successful ACK consumer or prove that either ACK supplies the R8 vector.
+
+### Revised next proof
+
+1. Find the active dispatch/table owner and the upstream function that supplies R8 to `0x141602530`.
+2. Trace the source vector back to its producer and classify whether it comes from an ACK, a resource loader, or a Client-side state builder.
+3. Decode the record fields beyond the proven +0x06 key and +0x1A progress gate; only then map the producer to Server mission/Emblem persistence.
+4. Keep production implementation blocked until the producer and Type155 dispatch are proven.
+
+Verification for this section: static PE inspection/disassembly only. No Client execution, packet capture, Server code changes, SQL changes, build, or live-client test.
