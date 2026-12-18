@@ -70,3 +70,11 @@ Source: `reports/R188607/R188607_Whole_Server_Architecture_Inventory.md`
 - Do not change opcode mappings, SQL schema or production behavior based only on numeric coincidence or resource-key intersection.
 - Do not introduce separate profile ports; current operating model selects one profile/server instance at a time.
 - Do not report completion percentages without defining denominator and evidence threshold.
+
+
+### 2026-12-19 source-trace refinement
+- Verified Keep-item storage list is loaded on demand by `usp_storage_getKeepingItemList` via MyRoomHandle/ShopHandle; it is distinct from the Client +0xE88 membership ItemNum tree unless a separate producer/join is proven. Do not reuse it as Type155 ownership.
+- Verified Type155 server trust gap: kind-15 update only recomputes type 154; Type155 is still accepted from client. ConditionDBCheck's explicit type list excludes 155. Keep this as P0 and fail closed when authoritative calculation is added.
+- Verified ItemHolder's DB catalog loads `itemdescnum/type/supplyItemDescNum`; type-3 conversion returns supply descriptor. This is only the virtual-to-supply half, not the missing Emblem fdNum/virtual lookup and final descriptor ItemNum crosswalk.
+- Verified current PC Room item-info response class is an empty five-byte stub, with no identified active sender/request handler. Do not reintroduce legacy login stubs or guess packet width/order.
+- Evidence report: `reports/R188607/R188607_Type155_RecursivePredicate_ResourceMap_Trace.md` §§43–48. No production source/opcode/SQL changes; static source inspection only.
