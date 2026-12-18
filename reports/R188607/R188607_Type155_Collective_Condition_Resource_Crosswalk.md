@@ -121,3 +121,20 @@ Do not conflate the ItemDescEx resource tree with the runtime Type-3 tree:
 - Runtime Type-3 lookup in `0x1411E8600` reads the separate CClientItemList `+0x20` tree at `0x14298A300`, using input `+0x1C` as the lookup key and descriptor `+0x28` / type `+0x20 == 3` / condition pointer `+0xB0`.
 
 A copy, alias, or independent writer connecting these owners remains unproven. The ItemDescEx map is a plausible upstream data source, not a proven CClientItemList writer.
+
+
+## 2026-12-18 — Superseding correction: ItemDesc and ItemDescEx receiver mapping
+
+The previous Section 8 attribution of `tblAvatarItemDescEx.txt` to parser `0x140CC1520` and TLS resource-registry receiver `0x142B66750` is incorrect. The caller at `0x1419086D2` passes CClientItemList singleton `0x14298A2E0` to dispatcher `0x140CE5200`:
+
+- `tblAvatarItemDesc.txt` (dispatcher arg1) -> `0x140CC1520` -> inserts descriptor nodes into CClientItemList `+0x20` via `0x14002A880`.
+- `tblAvatarItemDescEx.txt` (dispatcher arg5) -> `0x140CC02E0` -> searches the same CClientItemList `+0x20` tree twice and attaches the second descriptor pointer at the first descriptor's `+0xB0`.
+
+This proves the writer and ItemDescEx link; it is not a copy/alias from the TLS resource-registry tree. The TypeDescriptor/RTTI for vftable `0x141E80C70` confirms the receiver class as `CClientItemList`.
+
+The Collective mapping is refined as follows:
+- `ScriptCollectiveAttrConditionDesc.txt` -> `0x140CCE960` -> CClientItemList `+0x90` (receiver-relative; not TLS resource-registry `+0x90`).
+- `EssenCollectiveAttr.txt` -> `0x140CCF1F0` -> separate CCollectiveAttrBuilder composite via `0x1419708C0`.
+- `EssenCollectiveRequiredCondition.txt` -> `0x140CCFF80` -> separate CCollectiveAttrBuilder composite via `0x1419708C0`.
+
+The TLS resource-registry at `0x142B66750` remains a separate object but is not the receiver of the `0x140CE5200` call at `0x1419086D2`. The semantic relation between the ItemDescEx +0xB0 link, Collective builder, State Map, Type155 and Emblem remains open.
