@@ -121,3 +121,12 @@ Do not promote static inspection to runtime verification.
 - Adjacent target `0x141602950` is a companion per-type State Map mutation path; `0x141602EC0` consumes a 0x24-byte record, reads key +0x06 and progress +0x1A, and performs Type-3 descriptor lookup. The upstream R8 vector provider and active dispatch remain unresolved.
 - Emblem ACK protocol strings/failure logs still do not prove a successful ACK parser or relation to R8.
 - Updated the Type155 crosswalk, NEXT_TASKS and AI_CONTINUITY. Documentation only; no production C#/SQL/opcode/config changes, no build, no packet capture, no Client runtime or live-server verification.
+
+
+## 2026-12-18 — Critical Type155 attribution correction: Avatar Items ACK identified
+
+- Re-opened the exact R188607 Client EXE and followed the indirect call at `0x1406D5F5D` into `CTRNetEventHandler` vtable slot 351 (`+0xAF8`) / target `0x141602530`.
+- The Client packet switch `0x1406C7380` dispatches wire opcode `0x0733` (1843) to parser case `0x1406D5DDD`; R188607OpcodeTable maps RawWire 1843 / Logical 1435 to `eServer_GET_AVATAR_ITEMS_ACK`.
+- Server serializer `GET_AVATAR_ITEMS_ACK.cs`, `NetItemInfo.cs`, and `ItemKeyInfo.cs` confirm the 0x24-byte record layout: ItemDescNum at +0x06 and item count (`m_count`) at +0x1A. `0x141287BB0` builds a per-character Avatar Item index; `0x141288B00` checks per-character item ownership/count.
+- Therefore previous attribution of `0x141602530` / `0x141287BB0` as Type155 progress State Map writer, and +0x1A as progress, is withdrawn. The Emblem Type-3 predicate branch is an inventory ownership/availability check, not proof of Helper Mission Condition Type155 progress.
+- Updated Type155 StateContext trace, Recursive Predicate trace, Server/Emblem crosswalk, AI_CONTINUITY and NEXT_TASKS. Documentation only; no production C#/SQL/opcode/config changes, no build, no packet capture, no Client runtime or live-server verification.
