@@ -3953,3 +3953,9 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Re-disassembled Client predicate 0x140CB7B10 from the uploaded R188607 binary. Confirmed the non-Type4 +0x138 branch is distinct from the +0xE78 PC Room and +0xE88 KeepItemList fallbacks and is evaluated before normal +0xB0 linked recursion.
 - The +0x138 pointer's record DWORD +0x04 selects between a 0x438 branch (descriptor ItemNum lookup, Type3 +B0 resolution, then a second lookup in auxiliary bundle sub-tree +0x30) and an alternate primary-tree lookup. The bundle initializer creates four tree headers at offsets +0x00/+0x18/+0x30/+0x40. Null +0x138 instead selects between an unnamed +0x4C / WORD +0x02==0x00C8 gate and ordinary Avatar-cache helper path.
 - Added detailed evidence and boundaries to RecursivePredicate report §59 and .ai/NEXT_TASKS.md. No resource/DB/Server producer has yet been tied to these auxiliary maps; no production code or SQL changed. Static disassembly only; no DB runtime, build, or live Client verification.
+
+
+### 2026-12-19 — Type155 auxiliary bundle cross-callers traced
+- Full binary xref scan found additional consumers of 0x14128B8D0. Helper 0x14128C360 counts primary-list entries by record DWORD +0x30 == supplied key (callers include 0x1405AD6F8). Helper 0x14128C690 scans the primary list, resolves record +0x30 through separate global tree 0x14298A300, and tests a linked Type3 descriptor's nested +0x138 record DWORD +0x04 == 0x3F2 (callers include 0x14040E894 and four other sites).
+- These are distinct from the Type155 predicate's 0x438 sub-branch. The auxiliary bundle is shared by multiple Client code paths; its primary-list population/resource owner and the semantics of record +0x30 remain unresolved. No Server producer/SQL bridge established.
+- Added RecursivePredicate report §60 and NEXT_TASKS entry. Static binary analysis only; no production code/SQL changes, DB execution, build, or live Client test.
