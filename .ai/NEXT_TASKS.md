@@ -110,13 +110,13 @@ Source: `reports/R188607/R188607_Whole_Server_Architecture_Inventory.md`
 
 ### Type155 remaining metadata gate (2026-12-19; recursive report §55)
 - Client source is `script/mission/tblEmblemInfo.txt` via `CTREmblemManager::loadEmblemInfoFile`; `EssenEmblemMissionInfo.txt` and `tblEmblemPositionInfo.txt` are separate resources.
-- Type155 enumerates EmblemInfo rows, reads hiddenRank at `+0x3C`, resolves ItemDescEx Type3 + `+0xB0`, and counts rows whose linked base ItemDesc passes the recursive ownership predicate.
+- Type155 enumerates Client EmblemInfo resource rows, reads a 32-bit lookup key at record `+0x3C` (resource header labels it `fdHiddenRank`), resolves ItemDescEx Type3 + `+0xB0`, and counts rows whose linked base ItemDesc passes the recursive ownership predicate. This Client resource key is not yet bridged to the SQL `tblEmblemInfo` row.
 - Current Server has no EmblemInfo resource loader and its Emblem Event/User Info ACK handlers are static placeholders. Procedure-name evidence lists `usp_emblem_GetEmblemInfo`, `usp_emblem_GetEmblemUserInfo`, `usp_mission_LoadEmblemMissionInfo`, but their bodies/output columns are not available in the repo and no C# callsites exist.
-- Next required source is the current R188607 definition of `usp_emblem_GetEmblemInfo` and `usp_mission_LoadEmblemMissionInfo`; if neither exposes the static rows, obtain `SHOW CREATE TABLE tblEmblemInfo` and `tblAvatarItemDescEx`. Do not guess a table/procedure schema or use stale data.
+- The live definitions for `usp_emblem_GetEmblemInfo`, `tblEmblemInfo`, and `tblAvatarItemDescEx` have now been supplied; do not request them again. Next compare the SQL Emblem 155 row and ItemEX rows for keys 41013 and DB `fdItemNum` using the query in recursive report §56. Then prove whether any current SQL/resource bridge exists for the Client resource key. `usp_emblem_GetEmblemInfo` omits `fdHiddenRank` and returns DB `fdItemNum AS itemNum` only.
 
 
 ### Type155 live Emblem SQL correction (2026-12-19)
 - User supplied `usp_emblem_GetEmblemInfo`, `tblEmblemInfo`, and `tblAvatarItemDescEx` definitions. The procedure projects `fdItemNum AS itemNum` and omits `fdHiddenRank`.
 - `tblEmblemInfo.fdHiddenRank` is `tinyint(1)`; it cannot contain 41013. The earlier mapping of Client Emblem record DWORD +0x3C to DB `fdHiddenRank` is invalidated. `fdItemNum` is the strongest candidate for the DWORD used as ItemDescEx `fdNum`, but prove the Client resource parser/column mapping before implementation.
 - ItemDescEx `fdNum` is not unique; PK is `(fdVirtualItemDescNum,fdSupplyItemDescNum)`. Detect duplicate matches for any lookup by `fdNum`.
-- Next: run the narrowly scoped Emblem 155 join query in recursive report §56 to verify `fdItemNum` -> ItemEX matches and duplicates. Then prove the Client field mapping from parser/resource layout and continue the already established Type-3 ownership path. Do not re-ask for the three CREATE definitions.
+- Next: run the narrowly scoped Emblem 155 query in recursive report §56. It returns the SQL row plus ItemEX matches for both Client resource key 41013 and SQL `fdItemNum`, exposing any duplicate `fdNum` rows. Then prove the Client resource-to-SQL bridge before building the Emblem enumerator. Do not re-ask for the three CREATE definitions.
