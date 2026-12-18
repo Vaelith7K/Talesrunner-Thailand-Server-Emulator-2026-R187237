@@ -10,12 +10,12 @@ Source of truth:
 - `reports/R188607/R188607_Type155_Collective_Condition_Resource_Crosswalk.md`
 
 Tasks:
-1. Decode the two ItemDescEx keys and the semantic role of the descriptor pointer attached at +0xB0; determine which Type-3 records consume it.
-2. Trace Type-3 consumers (`0x1411E8600`, `0x1411EA6C0`, `0x1416FA9F0`) into the State Map producer path, especially `0x141602530`.
-3. Trace CClientItemList `+0x90` ConditionDesc data and the separate CCollectiveAttrBuilder trees; prove or reject any link to Type155 predicates.
-4. Identify the producer of predicate child WORD type and DWORD +0x1C key/value.
-5. Resolve fallback trees +0xE78/+0xE88 and +0x1A count semantics.
-6. Only then inspect authoritative Emblem SQL and Server acquisition writes. No Type155 implementation until source semantics are proven.
+1. Find the active caller/dispatch path for indexed condition-state writer `0x141602530`; prove which packet field supplies condition type and whether Type155 (0x9B) reaches it.
+2. Decode the 0x24-byte state-map record semantics: confirm the meaning of key at +0x06 and positive-progress DWORD at +0x1A; trace the network/server source of these records.
+3. Finish the recursive predicate `0x140CB7B10` branch map, including Type-4 child recursion, fallback trees and thresholds; preserve the distinction between Helper condition Type155 and Emblem metadata IDs.
+4. Trace the Emblem metadata loader for `tblEmblemInfo.txt` and verify the +0x3C Item ID field and its authoritative data source.
+5. Trace CClientItemList `+0x90` ConditionDesc data and separate CCollectiveAttrBuilder trees only where a consumer proves a link to Type155.
+6. Only then inspect authoritative Server/DB progress and Emblem acquisition writes. No Type155 implementation until source semantics and active packet path are proven.
 
 ## P1 — Lobby Event Foundation
 
