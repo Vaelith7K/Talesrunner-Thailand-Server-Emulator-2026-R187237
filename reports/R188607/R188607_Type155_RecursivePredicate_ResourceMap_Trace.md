@@ -291,3 +291,26 @@ The neighboring SET ACK adapter `0x1416118A0` forwards slot number, dual-Avatar+
 **Still unresolved:** which caller supplies the DWORD vector to `CTRNetEventHandler::[vtable+0x350]` (`0x1415D0530`), what semantic domain those DWORDs represent, and which caller supplies the tree to `[vtable+0x338]` (`0x1415D04C0`). The fact that the same class owns both the MyRoom ACK callbacks and the +0xE78/+0xE88 writer methods does not prove the ACK record fields are the source of those trees. Do not equate the vector keys with slot numbers or Avatar ItemDescNums without a caller/dataflow proof.
 
 Static disassembly only of executable SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. No production code, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client test was changed/performed.
+
+
+## 17. First upstream +0xE88 vector source: ZombieMode processor (2026-12-18)
+
+A call-site search for the `CTRNetEventHandler` vtable +0x350 writer found a concrete vector source in the in-game ZombieMode processor:
+
+- Constructor `0x14058B100` references the class label `CTRInGameModeProcessorImpl_ZombieMode` (data VA `0x141D3A460`) and initializes four adjacent `0x40`-byte bucket elements beginning at processor offset `+0x258` (array stride `0x40`, count 4).
+- The element constructor `0x141A344A0` initializes a composite bucket: a vector at element offset `+0x00`, a linked-list sentinel at `+0x08`, and a second vector at `+0x18`. The matching destructor `0x141A344D0` destroys these members. The vector at offset `+0x00` is the one consumed by the +0xE88 writer as DWORD elements.
+- Method `0x14058E470` refreshes the selected in-game object (including `0x14058E5D0`), checks the helper at `0x14058EAC0` (the `_checkRaceLength`-labelled path), and, when the state gate allows an update, loads the current thread context via `0x14002F710` and dispatches through handler vtable slot `+0x350`.
+- The second argument is selected directly from the ZombieMode processor's bucket array:
+
+  `processor_this + 0x258 + (DWORD[selectedObject + 0xBC] * 0x40)`
+
+  The selected object's `+0xBC` value therefore chooses one of the four bucket vectors. Its enum/domain meaning is not yet established.
+- This call-site slot matches the RTTI-identified `CTRNetEventHandler` vtable `0x141F51F08`, where `+0x350 -> 0x1415D0530`. That writer deep-copies the supplied DWORD vector via `0x1400D8AA0` and inserts each DWORD unchanged as a key in singleton `+0xE88`.
+
+### Consequence and remaining boundary
+
+This is the first identified upstream source for the vector consumed by the +0xE88 writer: a per-category vector owned by `CTRInGameModeProcessorImpl_ZombieMode`. It is a separate path from MyRoom GET_USERSLOT_INFO_ACK. The MyRoom ACK callback remains proven to process and forward full slot records, but does not itself build this DWORD vector or directly call `0x1415D0530`.
+
+**Still unknown:** where/how the four ZombieMode bucket vectors are populated; what the selector at the source object's `+0xBC` means; and the semantic domain of the DWORD keys (do not label them as player IDs, slot numbers, Avatar ItemDescNums, or any other identifier without tracing their insertion into the bucket). The +0xE78 source tree and its actual caller also remain unresolved.
+
+Static disassembly only of executable SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. No production code, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client test was changed/performed.
