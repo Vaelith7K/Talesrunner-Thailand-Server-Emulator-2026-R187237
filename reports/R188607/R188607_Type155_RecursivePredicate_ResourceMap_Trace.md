@@ -822,3 +822,20 @@ Evidence boundary:
 4. The remaining next step is to identify the owner/type and caller contract for the `+0xDD0` virtual slot, then trace any outbound network action from the On/Off path. Keep the authoritative PC Room ItemNum query and selector-byte semantics open until that call path or live DB definition is found.
 
 Static disassembly of the user-supplied R188607 executable only. No production source, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client behavior was changed or tested.
+
+
+## 44. RTTI identifies the PC Room toggle virtual-handler owner as CTRLobbyUI (2026-12-19)
+
+The previous section's vtable ownership uncertainty is narrowed by parsing the Microsoft RTTI Complete Object Locator immediately preceding the vftable at `0x141EF B478` (address normalized below):
+
+- The vftable pointer installed at object offset `+0xDD0` by constructor-like routine `0x14123BC10` is `0x141EFB478`.
+- Its preceding RTTI locator is at `0x141EFB470`; the locator's TypeDescriptor RVA resolves to Client VA `0x142965AA0`.
+- The TypeDescriptor name is exactly `.?AVCTRLobbyUI@@`.
+- The locator's offset field is `0xDD0`, matching the subobject offset where the constructor installs this vftable.
+- Therefore the virtual method at `0x141240210` is the first virtual entry of a `CTRLobbyUI` subobject, and the On/Off name handling belongs to the Lobby UI class rather than an unidentified generic class.
+
+The inspected body of `0x141240210` performs UI-control-name comparisons and UI-object lookup/state work; no packet writer or network send call appears in that method body. This strengthens the conclusion that the currently resolved On/Off path is Lobby UI control handling, but does not establish what a subsequent user click sends or whether another callback is registered elsewhere.
+
+Next: trace the actual click/event binding for the `CTRLobbyUI` On/Off controls and inspect all outbound calls from that event path. Do not treat the UI handler itself as the PC Room ItemNum-list producer, and do not infer a RawWire opcode from its UI strings.
+
+Static PE/RTTI and disassembly analysis only; no production code, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client behavior was changed or tested.
