@@ -516,3 +516,28 @@ The direction ambiguity in §25 is narrowed by a same-dispatcher control case:
 - No matching AgentServer TX sender or authoritative PC Room data source has been located. The missing work is now specifically the Server-side TX producer/body and the selector/key persistence domain, not merely direction discovery.
 
 This cross-check does not name the one-byte selector or the second-DWORD item key. Static disassembly and source cross-check only; no runtime/build/DB changes or tests.
+
+## 27. Existing zero-record serializers for PC Room and Membership (2026-12-18)
+
+The checked-in Server already contains two small placeholder serializers matching the Client's two fallback-map packet headers:
+
+### PC Room / Client +0xE78
+
+- `AgentServer.Packet.Send.LoginUnknownResponse1` writes `Opcodes.eServer_GET_PCROOMITEM_INFO` (logical 6), then calls `PacketWriter.Fill(5)`.
+- `PacketWriter.Fill(int)` extends the stream with a new zero-initialized byte array. Thus the five body bytes are exactly `00 00 00 00 00`.
+- The Client RawWire 6 parser reads a one-byte selector followed by a four-byte record count before processing any two-DWORD entries (§24). The placeholder therefore encodes selector=0, count=0, and no PC Room keys; it is a zero-record response, not a populated entitlement list.
+- The R188607 opcode manifest maps RawWire 6 -> Logical 6.
+
+### Membership / Client +0xE88
+
+- `AgentServer.Packet.Send.LoginUnknownResponse3` writes `Opcodes.eServer_GET_MEMBERSHIPITEM_INFO` (logical 712), then writes Int32 count=0.
+- The R188607 opcode manifest maps RawWire 430 -> Logical 712. The Client GET membership parser reads a count followed by two-DWORD records; this serializer therefore carries no membership keys and would rebuild an empty +0xE88 set if delivered.
+- REMOVE membership RawWire 1601 still has no logical enum or R188607 manifest mapping; do not add one based on the existence of this GET placeholder.
+
+### Call-path boundary
+
+The inspected `LoginHandle`, `LoginTrafficManager`, `FirstLoginHandle`, `ClientConnection`, `LobbyHandle`, `LobbyUnhandledHandle`, and `UnknownHandle` sources contain no references to either `LoginUnknownResponse1` or `LoginUnknownResponse3`. This is a scoped negative result, not proof that no other source file can instantiate them. Their actual dispatch/send callsites and trigger conditions remain unlocated.
+
+This narrows both data-provenance investigations: the current source has serializers for empty PC Room and Membership lists, but no demonstrated active send path and no authoritative data query. Next, find their callsites (if any), then locate the real PC Room and KeepItemList membership owners. Do not turn these zero-list placeholders into the final implementation.
+
+Static source inspection and Client disassembly only. No production code, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client change/test was performed.
