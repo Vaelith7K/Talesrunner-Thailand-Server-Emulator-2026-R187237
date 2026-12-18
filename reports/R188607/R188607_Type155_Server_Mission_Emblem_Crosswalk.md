@@ -629,3 +629,22 @@ Interpretation:
 Next proof: inspect the 44 exact Emblem keys, ItemDescEx virtual/supply descriptor numbers, and the Type-4 descriptor child representation in the active R188607 schema/resource. Then map each child through the same recursive evaluator and child `+0x56 == 0` rule. No Server code or SQL was changed from this aggregate.
 
 Verification: user-supplied live DB query result; no build or live Client test.
+
+## 41. Server Type-4 catalog representation is not yet the Client recursive child graph (2026-12-19)
+
+Current branch source `AgentServer/AgentServer.Holders/ItemHolder.cs` (blob `672927467194adac3992a1f4d83627efb2769574`) was inspected.
+
+Confirmed in `ItemHolder.LoadItemInfo()`:
+- `usp_getItemDescNum` rows populate `ItemDataFromDatabase`, including `m_iType` and `m_iSupplyItemDescNum`.
+- For `m_iType == 4`, the loader appends the single `m_iSupplyItemDescNum` value to `m_packageItemNums`.
+- Type 4 is also included in `ItemPCKDict` population alongside types 1 and 2.
+- This is a Server catalog/package representation. The inspected method does not construct a recursive child collection corresponding to Client descriptor object range `[+0xD0,+0xD8)` or expose the Client child flag byte `+0x56`.
+
+Boundary:
+- Do not equate `m_packageItemNums` with the Client Type-4 recursive child vector without proving the SQL/resource producer, child ordering, and the `+0x56 == 0` filter semantics.
+- Do not assume the one `m_iSupplyItemDescNum` entry is the complete child list.
+- The 44 Type-102 `fdType=4` rows remain unresolved candidates. The Client recursive branch is confirmed, but the Server-side child graph source and exact mapping are not.
+
+Next source/DB proof: inspect the exact `usp_getItemDescNum` projection and its joins for Type-4 rows, plus any authoritative package/child relation used by the R188607 Client resource. Then compare those child descriptors to the Client recursive branch on representative Type-102 rows. No production behavior was changed.
+
+Verification: GitHub source inspection only; no SQL runtime, build, or live Client test.
