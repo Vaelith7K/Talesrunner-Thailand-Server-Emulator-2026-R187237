@@ -47,7 +47,7 @@ Concrete first record:
 
 The existing disassembly trace establishes that Type155's enumerator reads EmblemInfo record +0x3C (`fdHiddenRank`), searches the `CClientItemList +0x20` tree by that key, reads the linked value at tree-node +0x28, and for runtime record type 3 follows a non-null +0xB0 pointer as a condition object.
 
-The exact construction and ownership of that +0xB0 object are still unresolved. The ItemEX row's SupplyItemDesc reference and its type-3 ItemDesc value are a useful lead, not proof of the pointer's source or semantics.
+The +0xB0 attachment itself is now proven: `0x140CC02E0` parses `tblAvatarItemDescEx.txt`, resolves two ItemDesc keys in the same CClientItemList+0x20 tree, and attaches the second descriptor pointer at the first descriptor+0xB0. The exact field-to-key mapping (including whether the second key is always `SupplyItemDesc`) remains to be fully decoded.
 
 ## 3. Condition field crosswalk — evidence classification
 
@@ -64,8 +64,10 @@ Classification:
 - **CONFIRMED:** EmblemInfo `fdHiddenRank` keys intersect ItemEX `fdNum`; row 7538 is an exact verified example.
 - **STRONGLY SUPPORTED, not yet proven:** predicate child WORD/DWORD fields correspond to `fdConditionType` / `fdConditionValue`.
 - **UNKNOWN:** whether the +0xB0 condition object is populated from `EssenCollectiveRequiredCondition`, `EssenCollectiveAttr`, another ItemEX-linked resource, or a separate runtime structure.
-- **UNKNOWN:** whether Type155's Boolean result is durable Emblem ownership, possession of a supporting ItemEX/SupplyItemDesc, a Collective Attribute state, or a combination of these.
-- **UNKNOWN:** the semantic owner and field meaning of the predicate's +0xE78 / +0xE88 fallback trees and the +0x1A count field.
+- **CONFIRMED:** Type155 `getAchievedPoint` counts EmblemInfo rows whose `fdHiddenRank` key resolves to a Type-3 descriptor and whose linked predicate succeeds.
+- **CONFIRMED:** the per-character Avatar Item leaf checks ItemDescNum and `NetItemInfo.m_count` (+0x1A); this is the inventory input to the predicate, not a mission progress counter.
+- **UNKNOWN:** exact nested Type-3 child-condition field semantics and whether any `CCollectiveAttrBuilder` tree contributes to the child predicate.
+- **UNKNOWN:** semantic owner and field meaning of the predicate's +0xE78 / +0xE88 fallback trees.
 
 Do not convert the 305-key intersection into a progress count. Do not implement Type155 as an owned-emblem count based on these resources alone.
 
@@ -95,12 +97,12 @@ A separate Emblem mission resource was cross-checked to prevent a numeric collis
 - UTF-16LE ItemEX resource `script/clientiteminfo/tblavataritemdescex.txt` (blob SHA `fc51cef7123a7fdd398a7faf2b7c05a3e6ae8b92`) contains `fdNum=41013` row `41013,76183,76177,false,0,100` and `fdNum=41014` row `41014,76185,76184,false,0,1`. This verifies the Emblem 155 metadata-to-ItemEX key join for this one Emblem record.
 - The Helper mission resource independently identifies mission 23769 / group 13360 / condition 62333 / `Type=155` as the “Acquire %d titles” condition. The integer 155 in `EssenEmblemMissionInfo.fdEmblemNum` is an Emblem identifier, while 155 in `EssenMissionConditionGroup.Type` is a condition-type code. Their equal numeric value is not a dataflow edge.
 
-**Conclusion:** the Emblem 155 row provides another concrete EmblemInfo → ItemEX resource join, but it does not connect Emblem mission 4973 to Helper mission 23769 or prove that this Emblem contributes to Type155's user-progress result. Keep the two 155 namespaces separate. No ownership or Server persistence semantics are inferred from this crosswalk.
+**Conclusion:** the Emblem 155 row provides a concrete `fdHiddenRank` → ItemDescEx key join, but this alone does not prove that this specific row passes the Type-3 predicate and contributes to Helper mission 23769's Type155 count. Keep Emblem mission identifier 155 and Helper condition Type155 separate. No durable Server persistence semantics are inferred from this individual row.
 
 
 ## 7. 2026-12-18 Client parser ownership correction
 
-The exact Client resource argument-to-parser mapping and destination owners are now verified from the R188607 binary. The new detailed trace is `reports/R188607/R188607_Type155_Collective_Builder_Ownership_Trace.md`; it supersedes any earlier assumption that the three resources share one parser or all populate one Type-3 descriptor table.
+The exact Client resource argument-to-parser mapping and destination owners are verified from the R188607 binary. Type155's direct Emblem-count evaluator is now proven in `R188607_Type155_StateContext_ConditionType_Trace.md` Section 42; this resource report remains focused on whether the separate Collective builder feeds the Type-3 child predicate.
 
 | Resource | Actual parser | Destination owner |
 |---|---:|---|
@@ -110,7 +112,7 @@ The exact Client resource argument-to-parser mapping and destination owners are 
 
 The previous crosswalk's resource-schema and EmblemInfo/ItemEX key-intersection facts remain unchanged. However, the earlier statement that it was unknown whether the Collective resources were parsed into a separate manager can now be narrowed: two resources populate the separate Collective builder; the description resource targets resource-registry +0x90 (`0x142B667E0`), not CClientItemList. None of these parser destinations is CClientItemList +0x20.
 
-**Still unknown:** whether the ItemEX Type-3 descriptor's +0xB0 child references any of these maps/checkers; whether Type155 uses the Collective builder's condition checker; the actual +0x20 registry writer; and the durable Server-side source of the progress count. Do not treat the 305-key EmblemInfo/ItemEX intersection as progress or ownership.
+**Still unknown:** whether the ItemDescEx +0xB0 linked descriptor references any Collective builder/checker map; whether Type155's Type-3 predicate consumes the Collective builder's condition checker; and the durable Server-side source for reproducing the Emblem-count result. The 305-key intersection is a candidate key set, not itself the progress count; only rows passing the Type-3 predicate contribute.
 
 
 ## 8. 2026-12-18 Type-3 runtime tree owner separation
@@ -137,4 +139,4 @@ The Collective mapping is refined as follows:
 - `EssenCollectiveAttr.txt` -> `0x140CCF1F0` -> separate CCollectiveAttrBuilder composite via `0x1419708C0`.
 - `EssenCollectiveRequiredCondition.txt` -> `0x140CCFF80` -> separate CCollectiveAttrBuilder composite via `0x1419708C0`.
 
-The TLS resource-registry at `0x142B66750` remains a separate object but is not the receiver of the `0x140CE5200` call at `0x1419086D2`. The semantic relation between the ItemDescEx +0xB0 link, Collective builder, State Map, Type155 and Emblem remains open.
+The TLS resource-registry at `0x142B66750` remains a separate object but is not the receiver of the `0x140CE5200` call at `0x1419086D2`. The ItemDescEx +0xB0 link is part of the proven Type155 Type-3 evaluator path; whether its child references the separate Collective builder/checker remains open. The per-character Avatar Item cache is the inventory leaf, not a mission State Map.
