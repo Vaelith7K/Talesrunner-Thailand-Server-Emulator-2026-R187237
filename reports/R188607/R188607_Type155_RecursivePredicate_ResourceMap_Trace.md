@@ -672,3 +672,21 @@ A second Client consumer establishes a concrete MyRoom use for the KeepItemList 
 Next: identify the authoritative membership item source and the exact Server-side ItemNum query. Keep this MyRoom consumer path separate from MyRoom Favorites/slot persistence.
 
 Static Client disassembly only. No production code, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client change/test was performed.
+
+## 36. MyRoom GET slot ACK is not the +0xE88 membership-list producer
+
+The previously open question from §§12, 15 and 16 is resolved for the checked Client path:
+
+- GET_USERSLOT_INFO_ACK parser clones the complete `0x190)-byte slot records, then calls `CTRNetEventHandler` vtable `+0x1900 -> 0x141611AD0`.
+- `0x141611AD0` iterates each record and refreshes Avatar data for both halves at record offsets `+0x28` and `+0xD8` through `0x140EBE960`. It then deep-copies the full slot-record vector and forwards it to `0x140FEA7A0`, the Favor Slot UI/state manager path.
+- The callback/record-clone path does not extract DWORD keys, does not construct a DWORD vector, and does not call the +0xE88 rebuild writer `0x1415D0530`. The SET ACK adapter `0x1416118A0` likewise merges a full slot record by slot number; it does not call the +0xE88 writer.
+- Therefore `usp_myRoomGetUserSlotInfo` -> GET_USERSLOT_INFO_ACK is **not the direct producer** of the +0xE88 membership ItemNum list through the inspected callback path. Slot number and Avatar half data must not be used as the membership key source.
+- This does not mean MyRoom slots are unrelated to membership UI: MyRoom UI consumes the +0xE88 set as a membership-item guard (§35). The producer and consumer are distinct paths.
+
+This closes the specific proposed chain from §12.5:
+
+`GET_USERSLOT_INFO_ACK parser -> +0x1900 callback -> +0xE88 DWORD vector -> 0x1415D0530`
+
+The chain is rejected for the inspected R188607 Client callback implementation. Continue with the actual RawWire 430 GET membership packet producer and authoritative Server/DB source.
+
+Static Client disassembly only. No production code, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client change/test was performed.
