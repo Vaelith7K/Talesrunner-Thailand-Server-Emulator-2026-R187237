@@ -162,3 +162,6 @@ Source: `reports/R188607/R188607_Whole_Server_Architecture_Inventory.md`
 - Client Type155 helper requires an ItemDescEx lookup hit; it does not fall back to Base ItemDesc when that lookup misses. Therefore all 1,115 no-ItemDescEx Emblems are excluded from the Type155 candidate vector. The 305 matches are an upper bound only, not achievedPoint.
 - Next user DB validation: execute the read-only virtual Type-3 / supply descriptor existence aggregate recorded in crosswalk §38. Then continue binary mapping of all recursive predicate branches before designing Server implementation.
 
+
+
+- **Type155 live Type-102 gate (2026-12-19):** User aggregate: Type102 has 305 Emblem rows, all 305 uniquely match ItemDescEx, 261 resolve to virtual base descriptor `fdType=3`, and all 305 have a supply descriptor row. The remaining 44 are unresolved because the aggregate does not distinguish missing virtual rows from non-Type3 rows. Next classify those 44; the 261 are still only upper-bound candidates pending non-null `+0xB0` link and recursive ownership predicate. Evidence: crosswalk report §39. No production code change.
