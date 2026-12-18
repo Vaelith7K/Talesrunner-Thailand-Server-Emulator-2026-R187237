@@ -1271,3 +1271,21 @@ The two Type155-relevant structures are now better bounded:
 The producer and lifecycle of `+0x30` entries, plus the external source and schema of `+0x00` records, remain unresolved. This is not yet enough to build equivalent Server state. Continue tracing the virtual interface caller and the source of both record collections before implementation.
 
 No production C# or SQL changed. No resource files downloaded/copied. No build, DB execution, or live Client test was performed.
+
+
+## 68. Constructor revalidation: all four manager trees eagerly receive sentinels (2026-12-19)
+
+A direct re-disassembly of the accessor/initializer `0x14128B8D0` corrects one statement in §66. The initializer does **not** leave the `+0x30` and `+0x40` tree roots zero/lazy. It allocates and installs sentinel nodes for all four ordered-tree containers:
+
+| Manager offset | Root global | Sentinel allocation | Observed container size | Current interpretation |
+|---|---|---:|---:|---|
+| `+0x00` | `0x142B43F60` | `0x48` bytes | `0x48` | ItemNum-keyed descriptor-record map (producer traced in §67) |
+| `+0x18` | `0x142B43F78` | `0x38` bytes | `0x38` | Semantics still unresolved |
+| `+0x30` | `0x142B43F90` | `0x30` bytes | `0x30` | Byte-keyed counter/category map used by Type155 0x438 predicate |
+| `+0x40` | `0x142B43FA0` | `0x30` bytes | `0x30` | Snapshot/restore clone of `+0x30` (see §67) |
+
+The constructor sequence at `0x14128B914–0x14128B9C9` calls the allocator with those sizes, self-links each sentinel's `+0x00/+0x08/+0x10` pointers, writes the red-black sentinel marker at `+0x18`, and stores each sentinel pointer in the corresponding manager field. It separately zeroes manager state bytes at `+0x10` and `+0x28`. The process-wide manager is lazily constructed as a whole through the TLS initialization guard, but once constructed each of its four tree containers already has a valid empty sentinel.
+
+Therefore the precise distinction is: the `+0x30` tree is **empty except for its sentinel until populated**, not an uninitialized/null tree. The same applies to `+0x40`; its later use as a snapshot copy remains as described in §67. This does not identify who inserts ordinary category nodes into `+0x30`, nor the semantics of `+0x18`.
+
+Evidence: disassembly of the uploaded binary at `0x14128B8D0–0x14128B9F8` and destructor/cleanup routine `0x141C541A0`. No Research resource was downloaded or copied. No production code, SQL, build, DB, or live Client test was changed/performed.
