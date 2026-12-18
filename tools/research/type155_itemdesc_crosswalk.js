@@ -6,6 +6,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
+const os = require("node:os");
 const assert = require("node:assert/strict");
 
 function parseCsv(text) {
@@ -81,7 +82,26 @@ function selfTest() {
   assert.equal(rows[2][1], "A,B");
   assert.equal(rows[2][2], "line1\nline2");
   assert.equal(rows[3][1], 'C"D');
-  console.log("PASS Type155 UTF-16LE CSV parser self-test");
+
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "type155-resource-test-"));
+  try {
+    const baseHeaders = ["fdItemNum", ...Array.from({ length: 19 }, (_, i) => "col" + (i + 1)), "flag20"];
+    const baseText = "_talesrunner_\\r\\n//" + baseHeaders.join(",") + "\\r\\n123," +
+      Array.from({ length: 19 }, () => "x").join(",") + ",TRUE\\r\\n";
+    const baseFile = path.join(temp, "base.txt");
+    fs.writeFileSync(baseFile, Buffer.from("\\uFEFF" + baseText, "utf16le"));
+    const baseTable = readTable(baseFile, ["fdItemNum", "flag20"]);
+    assert.equal(baseTable.headers[20], "flag20");
+    assert.equal(baseTable.records[0].flag20, "TRUE");
+
+    const emblemFile = path.join(temp, "emblem.txt");
+    fs.writeFileSync(emblemFile, Buffer.from("\\uFEFF//fdNum,fdItemNum,fdName\\r\\n1,123,Emblem\\r\\n", "utf8"));
+    const emblemTable = readTable(emblemFile, ["fdNum", "fdItemNum"]);
+    assert.equal(emblemTable.records[0].fdName, "Emblem");
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+  console.log("PASS Type155 CSV parser, UTF-16LE ItemDesc, UTF-8 EmblemInfo, and header-index self-test");
 }
 
 function main() {
