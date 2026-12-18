@@ -120,3 +120,9 @@ Source: `reports/R188607/R188607_Whole_Server_Architecture_Inventory.md`
 - SQL `tblEmblemInfo.fdHiddenRank` is `tinyint(1)` and cannot contain 41013. This is a mismatch between the SQL table and the separate Client `script/mission/tblEmblemInfo.txt` resource, not proof that the Client resource label is wrong. The Client copy routine `0x1410453C0` copies a DWORD at +0x3C and evaluator `0x14104B1A2` reads it. Prior Client resource data lists Emblem 155 `fdItemNum=41014`, so SQL/procedure `itemNum` is not the Client key 41013. Keep sources separate until the bridge is proven.
 - ItemDescEx `fdNum` is not unique; PK is `(fdVirtualItemDescNum,fdSupplyItemDescNum)`. Detect duplicate matches for any lookup by `fdNum`.
 - Next: run the narrowly scoped Emblem 155 query in recursive report §56. It returns the SQL row plus ItemEX matches for both Client resource key 41013 and SQL `fdItemNum`, exposing any duplicate `fdNum` rows. Then prove the Client resource-to-SQL bridge before building the Emblem enumerator. Do not re-ask for the three CREATE definitions.
+
+
+### Type155 live DB bridge confirmed for Emblem 155 (2026-12-19)
+- Executed SQL row: `fdNum=155, fdHiddenRank=1, fdItemNum=41013`; matching ItemDescEx row: `fdNum=41013, fdVirtualItemDescNum=76183, fdSupplyItemDescNum=76177, fdHasExpireTime=0, fdExpireMinute=0, fdCount=100`.
+- Confirmed for Emblem 155: use SQL `tblEmblemInfo.fdItemNum` as ItemDescEx `fdNum` lookup key. SQL `fdHiddenRank` is a flag and is not the 41013 key. This supersedes stale claims that SQL `fdItemNum=41014`.
+- The focused query returned one ItemEX match for key 41013, but global `fdNum` uniqueness remains unproven (DDL has no unique index). Next obtain full `usp_emblem_GetEmblemInfo` result set and validate every `itemNum` against ItemDescEx for exactly one row; then implement enumerator. Do not ask for DDL again or repeat the one-row query.
