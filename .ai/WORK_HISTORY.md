@@ -104,3 +104,12 @@ Do not promote static inspection to runtime verification.
 - No proven link to Emblem User Info ACK, `usp_emblem_AcquireEmblem`, Client Condition Type155 or the 0x24-byte state records. Added explicit boundary to the focused crosswalk.
 - Documentation only; no production source/SQL/opcode changes, build, DB runtime or live-client verification.
 - GitHub documentation commit: 4d624815a22c676f4a33db021a0088b98797b737.
+
+## 2026-12-18 — Client Type155 indexed State Map input contract confirmed
+
+- Reopened the exact uploaded `trgame_unpacked(1).exe`; PE32+ x64, 50,590,720 bytes, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`, matching the previously analyzed client.
+- Confirmed `0x141602530` preserves incoming R8 and passes it as RDX to `0x141287BB0`, with the per-condition destination slot as RCX.
+- Confirmed `0x141287BB0` copies a vector-like source (begin/end pointers) into the destination state-map vector, iterating records at 0x24-byte stride and building an RB index from each record DWORD at +0x06; the tree stores the record ordinal at node+0x28.
+- This narrows the unknown: `0x141602530` is an indexed-map consumer/copy path, not the source-vector producer. The R8 provider, active dispatch/table owner, and Type155 packet field remain unresolved.
+- Found protocol-name strings for Emblem Event List/User Info List ACK and failure callback logging references; these references alone do not prove a successful ACK consumer or relation to R8.
+- Updated the focused crosswalk, NEXT_TASKS and AI continuity. Documentation only; no production C#/SQL/opcode/config edits, no build, no runtime, no packet capture, and no live-client verification.
