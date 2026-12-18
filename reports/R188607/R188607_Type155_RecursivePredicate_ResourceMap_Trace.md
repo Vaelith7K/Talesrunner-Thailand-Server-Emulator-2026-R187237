@@ -471,3 +471,20 @@ A source-level cross-check ruled out the checked-in MyRoom Favorites implementat
 This is a negative crosswalk for the current checked-in source, not proof that no other DB-side relation exists. The authoritative KeepItemList table/procedure and transaction path remain unknown.
 
 Static source inspection only. No production code, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client change/test was performed.
+
+## 24. +0xE78 source resolved to the PC Room item-info packet (2026-12-18)
+
+- R188607OpcodeTable identifies RawWire 6 / Logical 6 as `eServer_GET_PCROOMITEM_INFO`; `Opcodes.cs` declares the same logical opcode. Client switch table `0x1406C74F6–0x1406C7509` dispatches packet ID 6 to parser branch `0x1406C7D47`.
+- The parser reads a one-byte selector and stores its zero-extended value in `CNetClientManager+0x1F8` (`0x1406C7D79–0x1406C7D86`). It then reads a count and two-DWORD records. For each record it compares DWORD 1 against that selector and appends DWORD 2 unchanged to a vector only when equal (`0x1406C7DB0–0x1406C7E16`).
+- The parser dispatches the filtered vector through `CTRNetEventHandler` vtable slot `+0x338` (`0x1406C7E18–0x1406C7E36`). RTTI/vtable resolution maps this slot to `0x1415D04C0`, which obtains the shared Client manager and passes the vector to the tree-replacement helper for manager offset `+0xE78` (`0x1415D04C0–0x1415D04DD`).
+- The replacement helper receives the DWORD vector and replaces the `+0xE78` ordered tree. The human-readable semantic name of the one-byte selector and second-DWORD key remains unresolved; do not rename them to a character ID or ItemDescNum without a source/resource join.
+- The executable also contains `MYROOM_PCROOM_ITEM_MSG`, `PremiumPCRoomBonusKeepNet`, `PcRoomCount`, `PcroomBuff`, and PC Room UI/resource strings. These corroborate the PC Room feature context, but do not define the two packet fields.
+- This is distinct from membership RawWire 430/1601: those branches use manager offset `+0x6944`, build/erase the `+0xE88` KeepItemList tree, and label its key Keep ItemNum. The PC Room packet uses `+0x1F8`, vtable slot `+0x338`, and the separate `+0xE78` tree.
+
+### Server boundary
+
+- The R188607 opcode manifest includes RawWire 6 -> Logical 6, and `LoginPathRegister.cs` records `eServer_GET_PCROOMITEM_INFO` with `no capture` and `BodyStatus.Partial`.
+- No PC Room handler/sender or authoritative SQL owner was found in the inspected AgentServer packet/source paths. The opcode enum and manifest row do not prove that the current Server responds with the required record body.
+- Next: trace the producer of RawWire 6, identify the selector and second-DWORD key from Client resource/caller context, then locate the Server-side PC Room entitlement/item source. Keep this path separate from KeepItemList membership.
+
+Static Client disassembly and checked-in Server source inspection only. No production code, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client change/test was performed.
