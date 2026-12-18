@@ -893,3 +893,21 @@ A further source check found `ShopItemTable.getRealItemDataFromItemDescNum(int, 
 This gives the Server an existing descriptor-level equivalent to the Client's Type-3 second-link traversal at +0xB0. It narrows the implementation gap: Type155 does not need a new generic Type-3 resolver if the verified Emblem fdNum -> virtual descriptor lookup can be added and the final base descriptor's numeric ItemNum/Server inventory key equivalence is proven. Do not assume this resolver alone implements the whole recursive predicate: it does not query EmblemInfo, does not enumerate ownership sources, and does not traverse membership/PC Room trees.
 
 Source: `AgentServer/TRCommon/ShopItemTable.cs`, method `getRealItemDataFromItemDescNum` (current branch blob SHA `a06e21b3012af8865e7721390ca128feffb883ff`). Static source inspection only.
+
+
+## 50. Important identifier-domain correction: Server resolver returns an ItemDescNum record, not proven Client ItemNum
+
+A strict field-name and packet-layout audit narrows the claim in §§46 and 49:
+
+1. `ItemHolder.LoadItemInfo` executes `usp_getItemDescNum`, reads its `itemdescnum` result column into local `num`, uses `num` as the dictionary key, and assigns it to `ItemDataFromDatabase.m_iItemDescNum`. The same row's `supplyItemDescNum` is stored in `m_iSupplyItemDescNum`.
+2. `ShopItemTable.getRealItemDataFromItemDescNum` follows `m_iSupplyItemDescNum` as another key in the same `m_itemDescNumToItemData` dictionary and returns the resulting `ItemDataFromDatabase` row. It is a descriptor-catalog resolver; its return object exposes `m_iItemDescNum`, not a separate verified `ItemNum` field.
+3. `GET_AVATAR_ITEMS_ACK` serializes `NetItemInfo.m_iItemDescNum` as the DWORD in each Avatar Item record. Client's Type155 fallback predicate, however, compares the linked ItemDescEx record's `+0x1C` value, explicitly named by the Client resource parser diagnostic as `ItemNum`, against the +0xE78/+0xE88 fallback trees.
+4. The Server source therefore proves the Avatar inventory packet key is ItemDescNum and the catalog supply link is another ItemDescNum dictionary key. It does **not** by itself prove that either key is numerically equal to the Client ItemNum used by the fallback trees. Historical SQL cross-checks are comparative only and cannot close the current R188607 database mapping.
+
+This supersedes any reading of §49 that treats the existing resolver as already proven to return the exact Client ItemNum domain. Reuse is still a candidate only after the current R188607 `usp_getItemDescNum` definition and its source columns are verified, and the relevant `tblAvatarItemDescEx`/base `tblAvatarItemDesc` rows establish the exact numeric equality. In particular, do not implement Type155 by comparing Client ItemNum directly to `NetItemInfo.m_iItemDescNum` or `m_iSupplyItemDescNum` solely because the values share an integer representation.
+
+### Updated minimum crosswalk required before production implementation
+
+`EmblemInfo.fdHiddenRank` -> `ItemEX.fdNum` -> `ItemEX.fdVirtualItemDescNum` -> `ItemEX.fdSupplyItemDescNum` -> base descriptor row -> Client ItemNum (+0x1C) -> Server Avatar inventory key (`NetItemInfo.m_iItemDescNum`).
+
+Every edge must be demonstrated against the active R188607 resource/schema/data, not inferred from matching names or integer values. The current checked-in repository still lacks the main-game SQL payload (the 175,143,181-byte LFS object is not present as SQL text), so this is a schema/data blocker. No production source, SQL, opcode, packet layout, runtime config, build, DB runtime, packet capture, or Live Client behavior was changed/tested.
