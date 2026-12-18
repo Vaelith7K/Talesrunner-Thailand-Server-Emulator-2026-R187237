@@ -57,7 +57,7 @@ The virtual evaluator `0x1419837F0` iterates packed 64-bit entries from a suppli
 | Structure | Address / owner | Proven use |
 |---|---|---|
 | Global CClientItemList object | `0x14298A2E0` | Client item-list singleton |
-| CClientItemList `+0x20` root | `0x14298A300` | Target Type155/ItemEX registry; population still unresolved |
+| CClientItemList `+0x20` root | `0x14298A300` | Type-3 ItemDesc registry; writer is `0x140CC1520`, with ItemDescEx +0xB0 attachment by `0x140CC02E0` |
 | TLS-guarded resource-registry object | `0x142B66750` | Returned by `0x1419D2E20`; passed as RCX to `0x140CE5200` |
 | Resource-registry `+0x90` tree | `0x142B667E0` | ScriptCollectiveAttrConditionDesc nested keyed description structure |
 | Global Collective composite | `0x142B665B0` | Returned by `0x1419708C0` |
@@ -70,10 +70,11 @@ The addresses and receiver arithmetic are distinct. `0x140CE5200` receives the r
 
 ## Next proof obligations
 
-1. Identify the constructor and population writer for the actual global `CClientItemList+0x20` tree at `0x14298A300`; preserve receiver identity through callers.
-2. Trace ItemEX node payload `+0x28`, type field `+0x20`, and condition pointer `+0xB0`; prove whether any field points to the Collective builder/checker structures above.
-3. Resolve fallback trees `+0xE78/+0xE88` and `+0x1A` count semantics using the actual ItemEX owner.
-4. Only after the Client data owner and Type155 semantics are proven, inspect Emblem SQL and server acquisition writes.
+1. The `CClientItemList+0x20` writer and ItemDescEx `+0xB0` attachment are now proven (`0x140CC1520` / `0x140CC02E0`). Continue mapping the two-key ItemDescEx relation to exact `SupplyItemDesc`/descriptor fields.
+2. Type155 `getAchievedPoint` case 155 at `0x1417321CA` is proven to count Emblem metadata records whose linked Type-3 predicate succeeds. Verify the exact EmblemInfo `fdHiddenRank` → ItemDesc lookup and nested Type-3 child semantics.
+3. Resolve predicate fallback trees `+0xE78/+0xE88`; the Avatar Item record DWORD +0x1A is confirmed `NetItemInfo.m_count`, not mission progress.
+4. Determine whether the separate Collective builder/checker structures contribute to the Type-3 child predicate; do not infer from shared condition labels.
+5. Establish the Server-side authoritative mirror of EmblemInfo, ItemDescEx and per-character inventory before implementing Type155.
 
 ## Explicit non-conclusions
 
@@ -94,4 +95,4 @@ The unresolved CClientItemList +0x20 writer is now proven:
 
 The Collective ownership split is refined: `ScriptCollectiveAttrConditionDesc.txt` parser `0x140CCE960` uses CClientItemList+0x90; `EssenCollectiveAttr.txt` and `EssenCollectiveRequiredCondition.txt` parsers `0x140CCF1F0` and `0x140CCFF80` still use the separate CCollectiveAttrBuilder composite via `0x1419708C0`. Keep the two Collective builder trees separate from CClientItemList+0x20 until a consumer path proves a link.
 
-Next: decode the ItemDescEx two-key relation and trace the +0xB0 linked descriptor through Type-3 consumers into the State Map producer. Type155/Emblem semantics remain unproven; no Server/DB changes are authorized yet. Static disassembly only.
+Next: decode the ItemDescEx two-key relation and nested Type-3 child semantics used by the proven Type155 Emblem-count evaluator. The Client evaluator is established; Server-side authoritative data/procedure remains unproven. Static disassembly only.
