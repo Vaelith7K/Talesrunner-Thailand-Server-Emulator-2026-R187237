@@ -1118,3 +1118,21 @@ The existing `ItemHandle.getCharacterAvatarItem` now delegates only the DB read/
 The new source file is included in `AgentServer.csproj`. A source acceptance script was added at `tools/tests/type155_avatar_inventory_repository_acceptance.js`. Equivalent in-tool source assertions passed for procedure/parameter/field preservation, expiry handling, handler delegation, packet-policy retention, and project inclusion. The committed Node script itself has not been executed.
 
 Boundary: this is a behavior-preserving data-access extraction only. It does not implement Type155, alter SQL, infer expiry/count ownership semantics, or add any new packet path. No C# build, DB runtime, or live Client test has been performed. Before the Type155 evaluator consumes this repository, validate the stored-procedure output against a live account with representative items across multiple characters and expiry/count states.
+
+
+## 62. Corrected authoritative R188607 resource location (2026-12-19)
+
+The exact Client resource source for this investigation is the user's research repository:
+`https://github.com/Vaelith7K/TalesRunner-R188607-Server-Research`
+
+The repository tree confirms these exact R188607 resources:
+- `script/clientiteminfo/tblavataritemdesc.txt` — 60,536,284 bytes; Git blob `cf0cca0a8ff569c4d12c6db1e54141f198caa9d3`.
+- `script/clientiteminfo/tblavataritemdescex.txt` — 4,668,280 bytes; Git blob `fc51cef7123a7fdd398a7faf2b7c05a3e6ae8b92`.
+- `script/mission/tblembleminfo.txt` — 645,430 bytes; Git blob `a4a0a507f4f5c273006143832a92ee942dcaed91`.
+- `script/mission/essenemblemmissioninfo.txt` — 10,188 bytes; Git blob `c4c8143192a587845e238896a1708f449f85f877`.
+
+This corrects the prior statement that the resource could not be found in the user's materials: the previous search only checked ChatGPT Library and did not consult the known R188607 Research repository. That negative conclusion is withdrawn. The repository is now the authoritative source for subsequent exact-resource work.
+
+The large ItemDesc resource is UTF-16 encoded and its full content exceeds the connector's single-response size limit. A short line-range/base64 probe exposed the beginning of the header but was insufficient to recover positional column 20 in full. Therefore the human-readable name of base ItemDesc token index 20 remains unverified; do not guess it. Next use the known repository blob and a bounded retrieval/extraction method to recover the full header and representative base rows, then map Type4 child eligibility byte +0x56 against exact R188607 rows.
+
+No Server code or SQL changed in this correction. This is a source-of-truth and research-continuity correction.
