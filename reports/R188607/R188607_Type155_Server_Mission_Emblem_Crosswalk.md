@@ -172,3 +172,17 @@ The binary contains the protocol-name strings `eServer_EMBLEM_EVENT_LIST_ACK` an
 4. Keep production implementation blocked until the producer and Type155 dispatch are proven.
 
 Verification for this section: static PE inspection/disassembly only. No Client execution, packet capture, Server code changes, SQL changes, build, or live-client test.
+
+## 9. Client callback-table cross-check — adjacent State Map paths
+
+A second focused disassembly pass checked direct references to `0x141602530` and compared adjacent callback targets.
+
+- The exact 8-byte absolute address of `0x141602530` occurs once in the image, at file offset `0x1F51E00`, corresponding to read-only-data VA `0x141F52A00`. A whole-image disassembly grep found no direct `call` or `jmp` targeting `0x141602530`; this is consistent with an indirect callback/table dispatch, but does not identify the table owner or prove a C++ vtable.
+- Adjacent pointer slots include `0x141602950` immediately before the target and `0x141602D40`, `0x141602EC0`, `0x141603C70`, and later functions after it. Do not assign semantic names to this table until its owning object and registration/dispatch code are found.
+- `0x141602950` is a companion state-map mutation path: it takes the condition-type WORD in DX, an input value in R8D and an R9 pointer; it resolves the same per-type slot from the global state-map manager, calls `0x141288160` when the slot's tree is present, then calls `0x141287E30` and related map-maintenance paths before setting the slot state flag. Its exact semantic name remains unknown.
+- `0x141602EC0` independently consumes a pointer to a 0x24-byte record: it reads the DWORD key at +0x06, uses the same per-type state-map slot and Type-3 descriptor lookup (`0x140CC5800`), and reads the progress-related DWORD at +0x1A. This is a record consumer/evaluator path, not evidence of the R8 vector producer.
+- Protocol-name strings for the two Emblem ACKs remain unlinked to successful parser call sites. String presence and failure-log paths are not enough to claim ACK-to-vector provenance.
+
+### Updated proof boundary
+
+The new evidence narrows the dispatch question: `0x141602530` is stored as a single function pointer in read-only data and is not reached by an ordinary direct call in the disassembly. The adjacent methods support a shared State Map callback-family hypothesis, but class/table ownership and the actual caller remain unresolved. No claim is made that this is a confirmed vtable or that the Emblem ACKs provide R8.
