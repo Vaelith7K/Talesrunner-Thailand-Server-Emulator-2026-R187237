@@ -726,3 +726,26 @@ Keep these identifiers separate:
 Next: obtain `SHOW CREATE TABLE tblAvatarItemDesc`, `SHOW CREATE PROCEDURE usp_getItemDescNum`, and the exact resource row for ItemDescNum/key 76177; then verify whether the Client +0xB0 pointer equals Server `m_iSupplyItemDescNum`.
 
 Static Client disassembly, supplied SQL definition, and current Server source only; no DB runtime or code change.
+
+## 39. Exact Type155 lookup chain: fdHiddenRank -> ItemEX fdNum -> supply descriptor -> ItemNum
+
+The Type155 lookup key and the final membership key are now separated precisely:
+
+- In Client Type155 helper `0x14104B110`, EmblemInfo record DWORD `+0x3C` (`fdHiddenRank`) is loaded into EDX and used to search the `CClientItemList +0x20` ordered tree at global `0x14298A300`. The tree value is the ItemEX/descriptor record. The code checks the resolved record's type at `+0x20`; for Type 3 it follows the non-null pointer at `+0xB0`, then calls recursive predicate `0x140CB7B10`.
+- The Client resource crosswalk identifies the `tblAvatarItemDescEx.txt` first field as `fdNum`; 305 of 1,419 distinct EmblemInfo `fdHiddenRank` values intersect ItemEX `fdNum`. Concrete example: Emblem row 155 has `fdHiddenRank=41013`; ItemEX row `fdNum=41013` is `41013,76183,76177,false,0,100`. Thus the Type155 lookup key is **ItemEX fdNum**, not the Emblem ID 155, Emblem reward ItemNum 41014, or final fallback ItemNum.
+- The ItemEX row's `fdVirtualItemDescNum=76183` and `fdSupplyItemDescNum=76177` are the two base descriptor keys. Client `_loadItemDescEx` resolves two descriptors and attaches the second pointer at the first descriptor's `+0xB0` (`0x140CC0F0A)). The strongest current mapping is virtual descriptor 76183 -> supply descriptor 76177; Type155 follows this link when the resolved virtual record is Type 3.
+- The recursive Type-3 predicate then reads the **linked descriptor's** DWORD `+0x1C`, which Client `_loadItemDesc` / `_loadItemDescEx` diagnostics explicitly name ItemNum (§31). That linked descriptor ItemNum is the final key tested against `+0xE78` PC Room and `+0xE88` KeepItemList sets. It is not 41013, 76177, or 41014 by definition; the base descriptor row must supply its ItemNum.
+- Server-side historical cross-check: public `arstacth/TR_SERVER_20210601` `usp_getItemDescNum` selects `tblAvatarItemDesc.fdItemNum AS itemdescnum`, `fdType AS type`, and `tblAvatarItemDescEx.fdSupplyItemDescNum AS supplyItemDescNum`, joining ItemDescEx on `fdItemNum = fdVirtualItemDescNum`. The current Server `ItemDataFromDatabase` fields/methods mirror these result columns and Type-3 supply selection. The public `arstacth/TalesLand_Server` DDL defines `tblAvatarItemDesc.fdItemNum` as its primary key and ItemDescEx with `fdVirtualItemDescNum` / `fdSupplyItemDescNum` as the composite primary key.
+- The historical TalesLand SQL data has 2,227 ItemDescEx rows and all 2,227 `fdNum` values are distinct, despite no unique constraint on `fdNum` in that older DDL. This supports the Client's fdNum-keyed tree but is not proof of R188607 database uniqueness.
+
+### Consequence for the Server Type155 evaluator
+
+Required lookup chain:
+
+`tblEmblemInfo.fdHiddenRank` -> `tblAvatarItemDescEx.fdNum` -> `fdVirtualItemDescNum` -> (Type-3 supply link) `fdSupplyItemDescNum` -> base `tblAvatarItemDesc.fdItemNum` / Server `m_iSupplyItemDescNum` -> Client/DB ItemNum key at descriptor `+0x1C`.
+
+The current Server's `usp_getItemDescNum`-backed `ItemDataFromDatabase` model already provides virtual ItemDescNum -> supply ItemDescNum, but it does not expose the ItemEX `fdNum` -> virtual descriptor lookup as a separate index. A Type155 implementation therefore needs a proven `fdHiddenRank` -> ItemEX fdNum lookup before it can reuse the supply resolver. Do not use Emblem `fdItemNum` (41014) as a substitute for `fdHiddenRank` (41013).
+
+R188607 DDL/data still required to verify ItemEX fdNum uniqueness, the base ItemDesc row for 76177, and exact current `usp_getItemDescNum` behavior. Historical public DB dumps are comparison evidence only.
+
+Static Client disassembly, resource crosswalk, historical public SQL and current Server source only; no live DB or code change.
