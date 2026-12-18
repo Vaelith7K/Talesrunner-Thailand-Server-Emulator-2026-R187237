@@ -911,3 +911,20 @@ This supersedes any reading of §49 that treats the existing resolver as already
 `EmblemInfo.fdHiddenRank` -> `ItemEX.fdNum` -> `ItemEX.fdVirtualItemDescNum` -> `ItemEX.fdSupplyItemDescNum` -> base descriptor row -> Client ItemNum (+0x1C) -> Server Avatar inventory key (`NetItemInfo.m_iItemDescNum`).
 
 Every edge must be demonstrated against the active R188607 resource/schema/data, not inferred from matching names or integer values. The current checked-in repository still lacks the main-game SQL payload (the 175,143,181-byte LFS object is not present as SQL text), so this is a schema/data blocker. No production source, SQL, opcode, packet layout, runtime config, build, DB runtime, packet capture, or Live Client behavior was changed/tested.
+
+
+## 51. Exact Server producer for the Client Type155 Avatar-item cache identified
+
+The R188607 Server's inbound Client request path that produces the Avatar-item records consumed by the Client Type155 predicate is now traced:
+
+1. `ItemHandle.Handle_GetAvatarItems` reads the requested Character WORD and Position DWORD, performs expired-item refresh, then calls `getCharacterAvatarItem(User, charid, position, last)`.
+2. On the first receive (`User.isRecvAllofCharItem == false`), the method deliberately widens the query to `charid=-1, position=-1`, so the initial response loads the full character-item set rather than only the requested subset.
+3. It executes `usp_getCharacterAvatarItem(usernum, pcharacter, position)`. Each result row is mapped to `NetItemInfo`: `itemdescnum`, `character`, `position`, `kind`, `count`, `exp`, `using`, `gotDateTime`, and optional `expireTime`.
+4. Rows are grouped by character. The method separately calls `GetOwnedCharacterIds(userNum)`, whose visible SQL derives character IDs from `tblAvatarUserCharacter` joined to `EssenAvatarItemCPKRef` and `tblAvatarItemDesc`; rows are filtered against that owned-character set before `GET_AVATAR_ITEMS_ACK` is sent.
+5. `GET_AVATAR_ITEMS_ACK` serializes the `NetItemInfo.m_iItemDescNum` field as the DWORD in the Client's 0x24-byte record. This is the exact Server path feeding the Client Avatar-item cache used by the Type155 Type-3 ownership leaf.
+
+This narrows the authoritative inventory-source boundary to `usp_getCharacterAvatarItem` and the associated item rows, rather than the separate `usp_getActiveFuncItem` functional-item refresh or MyRoom storage list. The C# call contract and result-column mapping are confirmed; the SQL body, underlying tables/joins, duplicate behavior, and whether `itemdescnum` equals the Client ItemNum (+0x1C) remain unverified. A prior DB traffic text artifact contains a `SHOW CREATE PROCEDURE usp_getCharacterAvatarItem` request and a CALL with `(1,-1,-1)`, but not the returned CREATE body, so it cannot close that gap.
+
+Next: obtain the actual active R188607 `SHOW CREATE PROCEDURE usp_getCharacterAvatarItem` and relevant table definitions, then compare a controlled known Emblem 155 row through `fdHiddenRank=41013 -> ItemEX fdNum -> virtual/supply descriptor -> base ItemNum` against the `itemdescnum` emitted by this procedure. Only this comparison can settle whether the current Avatar inventory path already uses the Client Type155 ItemNum domain or needs an explicit conversion.
+
+Static Server source inspection plus prior SQL traffic-text inspection only. No SQL procedure body was recovered or executed; no production source, SQL, opcode, packet layout, runtime config, build, DB runtime, packet capture, or Live Client behavior was changed/tested.
