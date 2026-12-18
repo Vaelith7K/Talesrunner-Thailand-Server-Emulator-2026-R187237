@@ -106,3 +106,10 @@ Source: `reports/R188607/R188607_Whole_Server_Architecture_Inventory.md`
 3. Preserve Type-4 child recursion (`+0xD0/+0xD8`) and child `+0x56 == 0` success filter where active Emblem rows use that branch. Preserve Type-3 `+0xB0` resolution and the special `+0x138` branch only if its exact Server data equivalent is established.
 4. Current Server has no active producers for Client fallback sets `+0xE78` (PC Room) / `+0xE88` (KeepItemList); these are checked only after normal Avatar ownership fails and gate `+0xE70` is clear. Keep them empty for current Server behavior unless a producer is implemented; do not fake DB tables or values. If enabling PC Room/membership later, add their real producers and ItemNum lookup.
 5. Replace client-trusted Type155 achievedPoint in MissionHolder only after the shared inventory service and Emblem evaluator have focused tests for ordinary inventory, character scoping, Type-3 links, Type-4 children, duplicate metadata, count/expiry, missing descriptors and fail-closed DB errors. Then add Type155 to the authoritative DB-check path.
+
+
+### Type155 remaining metadata gate (2026-12-19; recursive report §55)
+- Client source is `script/mission/tblEmblemInfo.txt` via `CTREmblemManager::loadEmblemInfoFile`; `EssenEmblemMissionInfo.txt` and `tblEmblemPositionInfo.txt` are separate resources.
+- Type155 enumerates EmblemInfo rows, reads hiddenRank at `+0x3C`, resolves ItemDescEx Type3 + `+0xB0`, and counts rows whose linked base ItemDesc passes the recursive ownership predicate.
+- Current Server has no EmblemInfo resource loader and its Emblem Event/User Info ACK handlers are static placeholders. Procedure-name evidence lists `usp_emblem_GetEmblemInfo`, `usp_emblem_GetEmblemUserInfo`, `usp_mission_LoadEmblemMissionInfo`, but their bodies/output columns are not available in the repo and no C# callsites exist.
+- Next required source is the current R188607 definition of `usp_emblem_GetEmblemInfo` and `usp_mission_LoadEmblemMissionInfo`; if neither exposes the static rows, obtain `SHOW CREATE TABLE tblEmblemInfo` and `tblAvatarItemDescEx`. Do not guess a table/procedure schema or use stale data.
