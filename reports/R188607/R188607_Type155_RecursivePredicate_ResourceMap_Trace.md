@@ -711,7 +711,7 @@ The +0xB0 candidate from §37 now has an independent Server SQL cross-check:
 
 - The supplied `usp_emblem_AcquireEmblem` definition resolves an optional supply descriptor through `tblAvatarItemDescEx.fdVirtualItemDescNum -> fdSupplyItemDescNum`; duplicate detection checks both the Emblem item and its supply item.
 - The current Server `ItemDataFromDatabase` exposes `m_iSupplyItemDescNum`; `getRealItemNum()` and `getSupplyItemNum()` return this field for Type 3. `ItemHolder.LoadItemInfo` fills it from the `supplyItemDescNum` result of `usp_getItemDescNum`.
-- The research crosswalk has a concrete Type155 candidate: Emblem metadata row `fdNum=155`, `fdHiddenRank=41013`, `fdItemNum=41014`; the ItemDescEx row keyed `41013` has candidate `fdVirtualItemDescNum=76183` and `fdSupplyItemDescNum=76177`.
+- The Client resource crosswalk has Emblem row `fdNum=155`, `fdHiddenRank=41013`, `fdItemNum=41014`; live SQL row has `fdHiddenRank=1`, `fdItemNum=41013`. The cross-source key correspondence is SQL `fdItemNum` -> Client resource `fdHiddenRank` / ItemEX `fdNum` for this emblem; Client resource `fdItemNum=41014` remains the separate reward item.
 - Client `_loadItemDescEx` resolves two ItemDesc descriptors and stores the second at the first descriptor's `+0xB0` (`0x140CC0F0A`). Type155 follows +0xB0 for Type 3 before reading the linked descriptor's ItemNum. The SQL virtual->supply chain and Server Type-3 supply resolver make the strongest current candidate that the linked descriptor is the supply descriptor (candidate key 76177), not the virtual descriptor (76183).
 - This remains a candidate because the exact Client CSV token mapping and the matching base `tblAvatarItemDesc` row for 76177 are not available. Do not yet claim that 76177 is the final ItemNum; it is the candidate linked descriptor's ItemDescNum/key. Its ItemNum must be read from the base ItemDesc row at descriptor `+0x1C`.
 
@@ -744,7 +744,7 @@ Required lookup chain:
 
 `tblEmblemInfo.fdHiddenRank` -> `tblAvatarItemDescEx.fdNum` -> `fdVirtualItemDescNum` -> (Type-3 supply link) `fdSupplyItemDescNum` -> base `tblAvatarItemDesc.fdItemNum` / Server `m_iSupplyItemDescNum` -> Client/DB ItemNum key at descriptor `+0x1C`.
 
-The current Server's `usp_getItemDescNum`-backed `ItemDataFromDatabase` model already provides virtual ItemDescNum -> supply ItemDescNum, but it does not expose the ItemEX `fdNum` -> virtual descriptor lookup as a separate index. A Type155 implementation therefore needs a proven `fdHiddenRank` -> ItemEX fdNum lookup before it can reuse the supply resolver. Do not use Emblem `fdItemNum` (41014) as a substitute for `fdHiddenRank` (41013).
+The current Server's `usp_getItemDescNum`-backed `ItemDataFromDatabase` model already provides virtual ItemDescNum -> supply ItemDescNum, but it does not expose the ItemEX `fdNum` -> virtual descriptor lookup as a separate index. A Type155 implementation therefore needs a proven `fdHiddenRank` -> ItemEX fdNum lookup before it can reuse the supply resolver. For Client resource semantics, keep reward `fdItemNum=41014` separate from lookup `fdHiddenRank=41013`. In the live SQL mirror row, the field carrying that lookup key is named `fdItemNum=41013`; do not map SQL `fdHiddenRank=1` to ItemEX.
 
 R188607 DDL/data still required to verify ItemEX fdNum uniqueness, the base ItemDesc row for 76177, and exact current `usp_getItemDescNum` behavior. Historical public DB dumps are comparison evidence only.
 
