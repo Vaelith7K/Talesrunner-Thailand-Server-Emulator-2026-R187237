@@ -86,16 +86,16 @@ function selfTest() {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "type155-resource-test-"));
   try {
     const baseHeaders = ["fdItemNum", ...Array.from({ length: 19 }, (_, i) => "col" + (i + 1)), "flag20"];
-    const baseText = "_talesrunner_\\r\\n//" + baseHeaders.join(",") + "\\r\\n123," +
-      Array.from({ length: 19 }, () => "x").join(",") + ",TRUE\\r\\n";
+    const baseText = "_talesrunner_\r\n//" + baseHeaders.join(",") + "\r\n123," +
+      Array.from({ length: 19 }, () => "x").join(",") + ",TRUE\r\n";
     const baseFile = path.join(temp, "base.txt");
-    fs.writeFileSync(baseFile, Buffer.from("\\uFEFF" + baseText, "utf16le"));
+    fs.writeFileSync(baseFile, Buffer.from("\uFEFF" + baseText, "utf16le"));
     const baseTable = readTable(baseFile, ["fdItemNum", "flag20"]);
     assert.equal(baseTable.headers[20], "flag20");
     assert.equal(baseTable.records[0].flag20, "TRUE");
 
     const emblemFile = path.join(temp, "emblem.txt");
-    fs.writeFileSync(emblemFile, Buffer.from("\\uFEFF//fdNum,fdItemNum,fdName\\r\\n1,123,Emblem\\r\\n", "utf8"));
+    fs.writeFileSync(emblemFile, Buffer.from("\uFEFF//fdNum,fdItemNum,fdName\r\n1,123,Emblem\r\n", "utf8"));
     const emblemTable = readTable(emblemFile, ["fdNum", "fdItemNum"]);
     assert.equal(emblemTable.records[0].fdName, "Emblem");
   } finally {
