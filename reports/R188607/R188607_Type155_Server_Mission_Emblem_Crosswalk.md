@@ -471,3 +471,19 @@ The supplied ItemDescEx DDL has composite PK `(fdVirtualItemDescNum,fdSupplyItem
 The user's executed query returned: Emblem 155, SQL `fdHiddenRank=1`, SQL `fdItemNum=41013`, ItemDescEx `fdNum=41013`, virtual descriptor 76183, supply descriptor 76177, `fdHasExpireTime=0`, `fdExpireMinute=0`, `fdCount=100`. Client resource data for the same Emblem row separately has `fdHiddenRank=41013` and reward `fdItemNum=41014`. Therefore the cross-source mapping for Emblem 155 is SQL `fdItemNum` -> Client resource `fdHiddenRank` -> ItemDescEx `fdNum`; SQL `fdHiddenRank=1` is not the lookup key, and Client resource `fdItemNum=41014` remains the separate reward ItemNum. This confirms the SQL lookup key bridge for this row.
 
 The query returned one row for ItemEX key 41013; global uniqueness is still not guaranteed by DDL because `fdNum` is not unique. Validate every Emblem row from `CALL usp_emblem_GetEmblemInfo();` against ItemDescEx and reject ambiguous/missing links. Catalog count/expiry columns do not replace runtime inventory semantics. No production code/build/live-client test was performed in this evidence update.
+
+
+## 34. Live Emblem 155 bridge: distinguish SQL and Client resource field names (2026-12-19)
+
+The user's live SQL query returned Emblem 155: SQL fdHiddenRank=1, SQL fdItemNum=41013, ItemDescEx fdNum=41013, virtual 76183, supply 76177, fdHasExpireTime=0, fdExpireMinute=0, fdCount=100.
+
+This reconciles the apparent conflict:
+- SQL tblEmblemInfo.fdHiddenRank is TINYINT and stores the flag value 1.
+- SQL tblEmblemInfo.fdItemNum is INT and stores 41013. This is the value that matches ItemDescEx fdNum and the Client evaluator's DWORD lookup key.
+- The separate Client resource script/mission/tblEmblemInfo.txt labels its record DWORD at +0x3C fdHiddenRank; for Emblem 155 that Client-resource value is 41013. The matching field label does not mean the SQL and Client resource schemas use the same column definition.
+- Client resource fdItemNum=41014 is the Emblem reward item, not the ItemDescEx lookup key.
+- ItemDescEx key 41013 resolves virtual descriptor 76183 and supply descriptor 76177; the Type-3 link then resolves the base ItemDesc ItemNum used by the recursive ownership predicate.
+
+Thus the Emblem 155 bridge is confirmed as SQL fdItemNum=41013 -> Client resource lookup DWORD 41013 -> ItemDescEx fdNum=41013 -> linked supply/base ItemNum 76177. Supersede §32's caution that the relation is unresolved and §33's incorrect interpretation that the Client resource fdHiddenRank and SQL fdItemNum were unrelated. Keep SQL fdHiddenRank=1 distinct from the Client resource key.
+
+This is one-row evidence only. The ItemDescEx DDL still does not enforce fdNum uniqueness; validate all Emblem catalog keys for exactly one match before implementing a dictionary lookup. No production code/build/runtime/live-client test occurred in this update.
