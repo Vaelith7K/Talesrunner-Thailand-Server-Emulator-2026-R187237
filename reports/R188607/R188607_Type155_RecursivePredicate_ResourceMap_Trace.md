@@ -1020,3 +1020,21 @@ WHERE e.fdNum = 155;
 ```
 
 Keep the Client resource fact (`fdHiddenRank=41013` in the researched resource) separate from the SQL table fact (`fdHiddenRank TINYINT`). Do not assume the SQL column is the source or mirror of the Client resource field. No production code/build/runtime test was performed in this milestone. No production code/build/runtime test was performed in this milestone.
+
+
+## 57. Live Emblem 155 row confirms SQL fdItemNum bridge (2026-12-19)
+
+The user executed the §56 query against the active R188607 database and returned exactly one row:
+
+| emblemNum | dbHiddenRank | dbItemNum | itemExNum | virtual | supply | hasExpire | expireMinute | count |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 155 | 1 | 41013 | 41013 | 76183 | 76177 | 0 | 0 | 100 |
+
+This resolves the earlier apparent mismatch for Emblem 155:
+- SQL `tblEmblemInfo.fdHiddenRank=1` is a small flag, not the ItemDescEx lookup key.
+- SQL `tblEmblemInfo.fdItemNum=41013` matches `tblAvatarItemDescEx.fdNum=41013` and the Client evaluator's 32-bit lookup key 41013. Therefore for Emblem 155 the SQL bridge is `fdItemNum -> ItemDescEx.fdNum`; the prior report note that SQL `fdItemNum` was not 41013 (and the stale resource crosswalk value 41014) is superseded and must not be used.
+- ItemEX resolves virtual key 76183 and supply key 76177; Client Type-3 link resolves the supply descriptor as the base ItemNum.
+- The query returned one matching row for key 41013. This establishes no duplicate in this particular result, but does not establish global uniqueness of ItemDescEx.fdNum because the DDL still has no unique index on it.
+- Catalog metadata is `fdHasExpireTime=0`, `fdExpireMinute=0`, `fdCount=100`; runtime inventory count/expiry semantics still come from the Client ownership leaf and Server Avatar inventory result, not these catalog values alone.
+
+The live Emblem 155 SQL-to-Client key bridge is now confirmed for this row. Next obtain the full result set from `CALL usp_emblem_GetEmblemInfo();` (or equivalent SELECT from `tblEmblemInfo`) and validate that each returned `itemNum` has exactly one ItemDescEx `fdNum` row before implementing the Emblem enumerator. Do not request the three DDL definitions or repeat the single-row query.
