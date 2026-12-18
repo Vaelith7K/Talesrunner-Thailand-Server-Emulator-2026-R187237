@@ -137,3 +137,11 @@ Source: `reports/R188607/R188607_Whole_Server_Architecture_Inventory.md`
 - Existing inventory query and mapping are in `AgentServer/AgentServer.Packet/ItemHandle.cs` private `getCharacterAvatarItem`: `usp_getCharacterAvatarItem` -> per-character `NetItemInfo` rows -> `GET_AVATAR_ITEMS_ACK`.
 - Fields include ItemDescNum, character, position, kind, count, exp, using, gotDateTime and optional expireTime. Initial all-item request uses char=-1/position=-1; character grouping and owned-character filtering occur before ACK send.
 - Static item catalog in `ItemHolder.LoadItemInfo` is not user ownership. Next safe refactor is a shared read-only inventory repository while preserving the packet path exactly; then build Type155 predicate and tests. Do not make Type155 DB-check authoritative before this is tested.
+
+## Type155 / Type101 continuation — 2026-12-19
+
+- Correct the prior per-type grouping summary: the claimed Type101 Base ItemDesc count of 1,274 was mathematically impossible and is withdrawn. The authoritative user aggregate for all Emblem rows missing ItemDescEx is 1,115 total = 969 Base ItemDesc matches + 146 missing both. Do not reuse the invalid per-type figures.
+- For the 146 Type101 rows missing both ItemDescEx and Base ItemDesc, the user checked Temp, Attr, Comment, RealTimeInfo, and LevelLimit tables; result was 146 total and zero matches in every auxiliary table.
+- Continue with Client binary Type101-specific resource/manager/branch tracing. Do not force the Type155 ItemDescEx chain onto Type101, create synthetic inventory records, or implement until its ownership predicate/key source is established.
+- The detailed evidence and caveats are in reports/R188607/R188607_Type155_Server_Mission_Emblem_Crosswalk.md §36.
+
