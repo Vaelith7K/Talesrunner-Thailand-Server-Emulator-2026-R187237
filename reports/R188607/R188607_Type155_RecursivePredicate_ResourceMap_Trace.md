@@ -397,3 +397,27 @@ The packet's first DWORD is compared with manager field `+0x6944`, but that fiel
 4. Keep the `+0xE78` tree source and four auxiliary bundle maps as separate unresolved Type155 inputs.
 
 Static Client disassembly and Server source inspection only. No production code, SQL, opcode mapping, or runtime configuration changed; no build, DB runtime, packet capture, or Live Client test was performed.
+
+## 20. Server-side membership packet capability and ItemSetDesc candidate audit (2026-12-18)
+
+### R188607 TX opcode mapping boundary
+
+- `AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs` blob SHA `4b9d6f3cc60e6a556f192017f983e60075578292` declares `eServer_GET_MEMBERSHIPITEM_INFO = 712`; it does not declare `eServer_REMOVE_MEMBERSHIPITEM_INFO`.
+- `R188607OpcodeTable.cs` blob SHA `45e3ddf9190643dbafbbf5c4470da8b28145bb34` contains exactly the membership mapping `eServer_GET_MEMBERSHIPITEM_INFO`, RawWire 430 -> Logical 712. No REMOVE membership entry exists in that logical manifest.
+- `R188607BroadTestMappingSet.cs` blob SHA `77fff48476b8aaf90d25d97b514a4e0d1148d273` derives TX mappings solely from `R188607OpcodeTable.All`. Thus the broad TX resolver can translate logical 712 to raw 430 when enabled, but has no mapping for raw 1601 / REMOVE because the logical opcode is absent. This is a protocol-manifest gap, not evidence that the Client does not support REMOVE.
+- `LoginUnknownResponse3.cs` blob SHA `8808310ee5e044efe5d98f0e9ebadf031c67a621` serializes GET membership opcode followed by a zero count. `LoginHandle.cs` SHA `25fd58bb34f01cf58d77a09e42347ac6f79fadff` and `LoginTrafficManager.cs` SHA `31bfe041b50a6889586c8a4d418dcb4b5ba4267d` contain no reference to this sender or membership opcode. The previously inspected login path therefore does not send even this empty placeholder; do not claim GET membership is active at login.
+
+### ItemSetDesc candidate: proven separate equipment-set subsystem
+
+- `ItemHolder.LoadItemSetInfo` (AgentServer blob SHA `672927467194adac3992a1f4d83627efb2769574`) reads `iteminfo/tblavataritemsetdesc.txt` and `tblavataritemsetattr.txt`, constructs group/member/active/composite-count and attribute-application dictionaries, then passes them to `SetItemDescTableEx` and `SetItemAttrTable`.
+- `SetItemDescTableEx.cs` blob SHA `4b56f58f0fa00c91026fad91ed0fa5098a5a8826` builds `m_memberToGroupTable` from member ItemDescNum and uses currently worn Avatar slots (`AvatarInfo.getItemPart` / `ShopItemTable.getItemDescNumFromCPK`) to calculate set-bonus abilities. It is an equipment set-bonus calculator. No KeepItemList membership packet, KeepItemNum collection, or membership persistence appears in this class.
+- `SetMemberItemDesc.cs` SHA `ad0b7991ade01810d8e345f3a2426d7199e9b4d2` contains only `m_memberItemDescNum` and `m_active`, consistent with the equipment set-bonus path.
+- `Myroom_GetStorageKeepingList.cs` (SHA `6230206a75dd889bcfd07330b0a9083c9c96bb73`) serializes `eServer_STORAGE_ITEM_LIST_ACK` with uniqueNum/itemNum/dateTime. RoomServer `GameRoom_DeleteKeepItem.cs` and `GameRoom_LockKeepItem.cs` use `eServer_STORAGE_ITEM_UPDATE` (blobs `09995c83b1c9e9eb7bff04e9643c1cd872f5bfcf` and `13dd0356d492a63829beb3f237d39787f1955352`). These are the storage-keeping feature and remain distinct from the Client `GET/REMOVE_MEMBERSHIPITEM_INFO` packet family.
+
+### Conclusion / next trace
+
+The existing ItemSetDesc resource loader is **not** authoritative evidence for KeepItemList membership. Keep it as a separate Avatar equipment-set feature. The R188607 server has a logical/TX mapping for GET membership only; REMOVE has no logical enum or profile manifest entry. The empty GET serializer is currently unreferenced in the inspected login flow. No database owner, membership table/procedure, or acquisition/removal transaction has been established. Do not add guessed SQL, senders, enum values, or opcode mappings.
+
+Next: inspect the full R188607 Client opcode/resource context for both membership packets, identify the source of the two DWORD fields and the lifecycle events that populate/remove them; then search authoritative main-game DB payload/live schema for the corresponding persistence owner. Only after field/domain and transaction ownership are proven should GET/REMOVE senders and profile-specific TX mappings be implemented.
+
+Static Client disassembly and GitHub Server source inspection only. No production code, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client test was changed/performed.
