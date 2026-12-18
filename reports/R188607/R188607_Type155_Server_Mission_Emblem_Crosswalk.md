@@ -381,3 +381,14 @@ Current R188607 source and the user's `TRKR_SERVER_20261007` comparison source c
 - The user-supplied SQL capture for `usp_myRoomGetCharacterSetting` compares `EssenAvatarItemCPKRef.fdItemNum` directly with `tblAvatarUserCharacter.fdItemDescNum`.
 
 Strong candidate only: `Client ItemNum -> tblAvatarItemDesc.fdItemNum -> inventory fdItemDescNum`. This could mean the Server's current `m_iItemDescNum` already holds the numeric ItemNum required by Type155. The full `tblAvatarItemDesc` DDL, `usp_getItemDescNum` definition and one matched Client resource/DB row are still required before treating this equality as proven. Do not add a duplicate field or compare these values until that validation is complete.
+
+## 25. Confirmed MyRoom consumer for KeepItemList membership
+
+The Client has a direct MyRoom UI consumer of the +0xE88 membership set, distinct from MyRoom Favorites/slot persistence:
+
+- Recursive predicate `0x140CB82D0` looks up descriptor ItemNum (`+0x1C`) in singleton `+0xE88`, recursing through Type-4 child descriptors and linked descriptors as needed.
+- MyRoom UI callsite `0x1412B302A` invokes this predicate for the selected item; on a true result it loads `MYROOM_MEMBERSHIP_ITEM_MSG` and calls the UI message callback. Additional external predicate callsites exist at `0x1411EDD93` and `0x1412B4939`.
+- Therefore +0xE88 is consumed by MyRoom membership-item handling. This does **not** prove that `UserMyRoomFavorite`, FAVOR_SLOT, `usp_myRoomGetUserSlotInfo`, or other slot/favorite procedures are its data source. Keep the consumer and producer questions separate.
+- Historical TR_SERVER_20210601 login code sent the GET_MEMBERSHIPITEM_INFO zero-list packet during login (§33), consistent with this Client consumer; current R188607 login burst omits it. Actual current trigger/data source still unresolved.
+
+See recursive predicate report §35.
