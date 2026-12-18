@@ -31,7 +31,7 @@ Purpose: quick evidence index to avoid repeating reverse engineering. Focused re
 - 305 ItemEX keys intersect EmblemInfo hidden-rank keys among 1,419 unique keys. This does not establish ownership or progress.
 - Candidate resource schemas expose `fdConditionType` / `fdConditionValue`, strongly resembling the predicate child's WORD +0 / DWORD +0x1C pair; mapping is not yet proven.
 - Type155 `getAchievedPoint` case 155 at `0x1417321CA` calls Emblem metadata walker `0x14104B110` and counts rows whose linked Type-3 predicate `0x140CB7B10` succeeds. Type155 achievedPoint is therefore an EmblemInfo predicate-match count.
-- The Type-3 predicate's normal leaf queries per-character Avatar Item cache; `GET_AVATAR_ITEMS_ACK` RawWire 1843 / Logical 1435 populates it via `0x141602530`/`0x141287BB0`. `NetItemInfo` ItemDescNum is +0x06 and `m_count` is +0x1A. Special descriptors also query context maps +0xE78/+0xE88 and auxiliary global maps at `0x142B43F40`/`0x142B43F60`; Type-4 and nested child vectors recurse. The cache is an input, not the Type155 progress store.
+- The Type-3 predicate's normal leaf queries per-character Avatar Item cache; `GET_AVATAR_ITEMS_ACK` RawWire 1843 / Logical 1435 populates it via `0x141602530`/`0x141287BB0`. `NetItemInfo` ItemDescNum is +0x06 and `m_count` is +0x1A. Special descriptors also query context maps +0xE78/+0xE88 and auxiliary global maps at `0x142B43F40`/`0x142B43F60`; Type-4 and nested child vectors recurse. The +0xE88 map is the Client KeepItemList membership-item set, maintained by GET/REMOVE_MEMBERSHIPITEM_INFO; its key domain is not yet proven to equal ItemDescEx `fdNum` or EmblemInfo `fdHiddenRank`. The +0xE78 tree and auxiliary maps remain separate unresolved inputs. The Avatar cache is an input, not the Type155 progress store.
 - Client mission return path: `MISSION_USER_MISSION_UPDATE_ACK` RawWire 1749 / Logical 1903 -> parser `0x1406CF1CA` -> `CTRNetEventHandler` slot 234 / `0x1415EB460` -> `0x141725F10` mission condition update. Server `UpdateMission_ACK.cs` returns kind, missionNum, conditionNum, achievedPoint as four Int32 values.
 - Server gap: `MissionHolder.UpdateByCondition` has kind-15 / Type154 authoritative override only; Type155 currently follows generic client-supplied achievedPoint. Server `ItemHandle` loads inventory via `usp_getCharacterAvatarItem`, but proc definition and server EmblemInfo mirror are not found in tracked migrations/source.
 - Several candidate helpers were disqualified: refcount helper is not insertion; tree replacement/deep-copy is not insertion; specialized resource-loader trees are distinct from the global singleton root.
@@ -43,6 +43,7 @@ Purpose: quick evidence index to avoid repeating reverse engineering. Focused re
 
 ## Important negative findings / anti-regression rules
 - Do not count the 305 key intersections as Type155 progress by themselves; only EmblemInfo rows whose Type-3 predicate passes contribute to the Client Type155 result.
+- Do not associate the +0xE88 KeepItemList membership-item set with MyRoom Favor Slot records; GET/REMOVE_MEMBERSHIPITEM_INFO is the direct Client packet path. Do not equate KeepItemNum with ItemDescEx `fdNum` or EmblemInfo `fdHiddenRank` until authoritative source data proves it.
 - Do not equate Emblem ID 155 with Helper Condition Type 155.
 - Do not treat Event Type Notify as Event Mission Status.
 - Do not treat Collection Mission as Collection Helper.
@@ -52,7 +53,7 @@ Purpose: quick evidence index to avoid repeating reverse engineering. Focused re
 - Do not claim C# build, DB runtime or live-client compatibility without observed evidence.
 
 ## Evidence locations
-- Type155: `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md`, `reports/R188607/R188607_Type155_Collective_Condition_Resource_Crosswalk.md`
+- Type155: `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md`, `reports/R188607/R188607_Type155_Collective_Condition_Resource_Crosswalk.md`, `reports/R188607/R188607_Type155_RecursivePredicate_ResourceMap_Trace.md`
 - Event: `reports/R188607/R188607_Lobby_Event_Foundation_Audit.md`
 - Multi-profile: `reports/R188607/R188607_Multi_Profile_Isolation_Audit.md`
 - Architecture: `reports/R188607/R188607_Whole_Server_Architecture_Inventory.md`
