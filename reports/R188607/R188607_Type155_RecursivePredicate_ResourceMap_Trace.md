@@ -581,3 +581,22 @@ A second PC Room packet branch clarifies the shared Client state byte:
 - The shared +0x1F8 field is therefore a PC Room-associated selector/status byte used by both response branches, but its semantic name and relationship to `usp_login.regpcroom` remain unproven. Do not equate it to the DB parameter or to the PC Room item-set keys.
 
 No production code, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client change/test was performed.
+
+## 31. Type155 fallback key domain explicitly named ItemNum (2026-12-18)
+
+The previously unresolved meaning of the linked ItemDesc field at `+0x1C` is now named by the Client itself:
+
+- The executable contains the resource path `script\\ClientItemInfo\\tblAvatarItemDescEx.txt` at VA `0x141D87220`, loaded by the CClientItemList resource-path setup around `0x141908387`.
+- The row parser `0x140CC02E0` contains the diagnostic string `CClientItemList::_loadItemDescEx itemType != 1 ItemNum=[%d]` at VA `0x141E81318`.
+- In the diagnostic branch `0x140CC0E80–0x140CC0E8A`, the parser checks the descriptor's DWORD at `+0x20` (itemType) and, for the non-1 branch, reads the DWORD at `+0x1C` and passes it as the `ItemNum` formatting argument. This directly names descriptor `+0x1C` as **ItemNum**.
+- The Type155 caller `0x1412889F0` passes the linked Type-3 descriptor's `+0x1C` DWORD to the fallback predicate `0x141288B00`. The predicate compares that value against both the `+0xE78` PC Room tree and the `+0xE88` KeepItemList tree.
+- Therefore both fallback sets store keys in the Client **ItemNum** domain. The PC Room packet's second DWORD and the Membership KeepItemNum key must match ItemNum; they are not slot numbers or ItemDescNum values in this predicate contract.
+
+Still unresolved:
+- Which exact CSV token/column in `tblAvatarItemDescEx.txt` populates descriptor `+0x1C`; the current disassembly proves the runtime field's name but not its source token index.
+- Which SQL column/table supplies the PC Room and KeepItemList ItemNum collections.
+- Whether MyRoom FAVOR_SLOT is the authoritative producer of +0xE88 values. The FAVOR_SLOT string cross-reference remains a feature association, not a proven packet-to-slot data path. Server slot records and Client fallback ItemNum keys must not be equated without the missing conversion/join.
+
+This supersedes the earlier report statements that the fallback key might be an ItemDescNum, slot number, or unnamed descriptor key. The confirmed runtime key domain is ItemNum; only the exact resource-column and DB provenance remain open.
+
+Static Client disassembly only. No production code, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client change/test was performed.
