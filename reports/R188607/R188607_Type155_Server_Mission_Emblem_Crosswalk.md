@@ -487,3 +487,16 @@ This reconciles the apparent conflict:
 Thus the Emblem 155 bridge is confirmed as SQL fdItemNum=41013 -> Client resource lookup DWORD 41013 -> ItemDescEx fdNum=41013 -> linked supply/base ItemNum 76177. Supersede §32's caution that the relation is unresolved and §33's incorrect interpretation that the Client resource fdHiddenRank and SQL fdItemNum were unrelated. Keep SQL fdHiddenRank=1 distinct from the Client resource key.
 
 This is one-row evidence only. The ItemDescEx DDL still does not enforce fdNum uniqueness; validate all Emblem catalog keys for exactly one match before implementing a dictionary lookup. No production code/build/runtime/live-client test occurred in this update.
+
+## 35. Server Avatar inventory source audit for Type155 evaluator (2026-12-19)
+
+R188607 source audit confirms that the current Avatar cache feed can be reused without inventing a new inventory query:
+
+- `AgentServer/AgentServer.Packet/ItemHandle.cs`, private `getCharacterAvatarItem(Account,int,int,byte)`, calls `usp_getCharacterAvatarItem` with `usernum`, `pcharacter`, and `position`. On initial all-character load it changes the query filters to `-1,-1`.
+- It maps each returned row into `NetItemInfo`: `itemdescnum` -> `m_iItemDescNum`; `character` -> `m_character`; `position` -> `m_position`; `kind` -> `m_kind`; `count` -> `m_count`; `exp` -> `m_exp`; `using` -> `m_bUsing`; `gotDateTime` -> `m_tGot`; nullable `expireTime` -> `m_bHasExpireTime` / `m_expireTime`.
+- It groups rows by character before serializing `GET_AVATAR_ITEMS_ACK`. That ACK sends the same ItemDescNum, character, count, exp, use flag, got timestamp and expiry timestamp fields to the Client Avatar-item cache.
+- `GetOwnedCharacterIds` is a separate query used to filter which character groups are sent. It should not be mistaken for the inventory ownership predicate itself.
+- `ItemHolder.LoadItemInfo` independently loads static descriptor metadata through `usp_getItemDescNum`; `EnsurePackedItemCpkRef` seeds CPK rows from `tblAvatarItemDesc.fdItemNum`. This is catalog metadata/lookup, not a replacement for per-user inventory rows.
+- `MySqlCommandHelper` owns a DB connection/reader and exposes the typed getters used above. A reusable service can be extracted at the DB/repository boundary, but must not change the existing initial-load filters, character grouping, owned-character filter, paging, or ACK serialization.
+
+Implementation guardrails: preserve the complete per-character row identity and count. Do not aggregate duplicate rows across characters or reduce to account-wide ownership. Keep expiry fields available; the existing ACK path forwards them but does not filter expired rows here, and the Client recursive leaf's exact count/expiry decision must govern the evaluator. Fail closed on DB errors rather than interpreting an empty result as no owned Emblems. No production source was changed and no build/runtime test was performed.
