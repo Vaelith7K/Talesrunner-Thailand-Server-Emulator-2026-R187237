@@ -314,3 +314,30 @@ This is the first identified upstream source for the vector consumed by the +0xE
 **Still unknown:** where/how the four ZombieMode bucket vectors are populated; what the selector at the source object's `+0xBC` means; and the semantic domain of the DWORD keys (do not label them as player IDs, slot numbers, Avatar ItemDescNums, or any other identifier without tracing their insertion into the bucket). The +0xE78 source tree and its actual caller also remain unresolved.
 
 Static disassembly only of executable SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. No production code, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client test was changed/performed.
+
+## 18. Revalidate ZombieMode +0x350 dispatch: bucket is composite state, not yet a proven DWORD vector (2026-12-18)
+
+A deeper constructor/helper pass exposes an unresolved type mismatch in the proposed Section 17 chain. Section 17's claim that the four ZombieMode bucket elements are DWORD vectors and that the observed virtual call is the confirmed +0xE88 writer must be treated as **unverified** until the dynamic target and argument layout are reconciled.
+
+### Confirmed structure evidence
+
+- ZombieMode constructor 0x14058B100 initializes four elements at this +0x258, each 0x40 bytes, through array initializer 0x141BCE594, passing element constructor 0x141A344A0 and destructor 0x141A344D0.
+- Element constructor 0x141A344A0 calls 0x1403C7B80 and 0x141A35010. The first helper initializes a scalar at element +0x00 (initial value 1.0f), a linked-list sentinel at +0x08, a three-pointer container/hash-table header at +0x18, and metadata at +0x30/+0x38. The second helper reads the scalar and element +0x10/+0x38 to calculate/check a ratio. This is a composite state element, not evidence of a plain std::vector<DWORD> at element offset +0x00.
+- In 0x14058E200, the selected element pointer is computed as processor_this + 0x258 + (selectedObject[+0xBC] * 0x40). The routine obtains a source object through the selected object's state chain and calls 0x1419E2670(source, selectedElement).
+- 0x1419E2670 reads and clears four source members at +0x3F8, +0x400, +0x408, and +0x410, then invokes 0x141A34AE0 for each member. The latter helper hashes a string-like key and searches the destination element's container at +0x18, returning the mapped value through the supplied output/member pointer. This is a key-lookup/enrichment path; it does not establish construction of a DWORD vector.
+- 0x14058E470 later performs an indirect call through the object loaded from the thread-context +0xA0 field, with the selected +0x258 + index*0x40 element pointer as the second argument.
+
+### Required correction to Section 17
+
+The callsite's virtual slot offset +0x350 alone does not prove that its dynamic target is CTRNetEventHandler vtable 0x141F51F08 / function 0x1415D0530. That target, if used, expects a DWORD-vector argument (it reads begin/end pointers and iterates 32-bit elements); the observed ZombieMode argument points to the composite 0x40-byte element described above. The dynamic vtable identity at this exact callsite and the exact argument contract therefore need to be resolved before connecting this call to singleton +0xE88.
+
+Accordingly, Section 17's 'first upstream +0xE88 vector source' conclusion is downgraded: the ZombieMode path is a relevant four-way category/state lookup path, but is **not yet a proven source** of the +0xE88 DWORD vector. Do not use it to assign semantic meaning to +0xE88 keys or change Server behavior.
+
+### Next trace
+
+1. Resolve the runtime/static object identity returned by the thread-context lookup and loaded from context +0xA0 at 0x14058E470; prove its vtable pointer at this callsite rather than matching only slot offset.
+2. Reconcile the 0x40-byte ZombieMode element layout with the second-argument contract of the actual dynamic target.
+3. Continue tracing the four source members and their upstream population only after the dispatch contract is known.
+4. Keep the +0xE78 tree source as a separate unresolved path.
+
+Static disassembly only of executable SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. No Server production code, SQL, opcode mapping, or runtime configuration was changed; no build, DB runtime, packet capture, or Live Client test was performed.
