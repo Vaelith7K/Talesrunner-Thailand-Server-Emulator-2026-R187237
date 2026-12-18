@@ -165,3 +165,5 @@ Source: `reports/R188607/R188607_Whole_Server_Architecture_Inventory.md`
 
 
 - **Type155 live Type-102 gate (2026-12-19):** User aggregate: Type102 has 305 Emblem rows, all 305 uniquely match ItemDescEx, 261 resolve to virtual base descriptor `fdType=3`, and all 305 have a supply descriptor row. The remaining 44 are unresolved because the aggregate does not distinguish missing virtual rows from non-Type3 rows. Next classify those 44; the 261 are still only upper-bound candidates pending non-null `+0xB0` link and recursive ownership predicate. Evidence: crosswalk report §39. No production code change.
+
+- **Type102 Type-4 split (2026-12-19):** User follow-up confirms the 44 non-Type3 virtual descriptors are all `OTHER_TYPE_4`; 261 are `TYPE_3`; zero virtual descriptors are missing. Do not discard the 44. Client recursive predicate `0x140CB7B10` has a Type4 child traversal (`+0xD0/+0xD8`) and child `+0x56==0` success filter. Still prove the exact descriptor layer and child data source before translating this into Server logic. Crosswalk report §40.
