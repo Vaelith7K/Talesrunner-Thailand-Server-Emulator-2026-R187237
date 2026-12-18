@@ -132,3 +132,8 @@ Source: `reports/R188607/R188607_Whole_Server_Architecture_Inventory.md`
 - Live query confirms SQL tblEmblemInfo.fdItemNum=41013 joins tblAvatarItemDescEx.fdNum=41013; Client resource record DWORD +0x3C is the corresponding key (resource field label fdHiddenRank). SQL fdHiddenRank=1 is only a TINYINT flag. Client reward fdItemNum=41014 is distinct.
 - ItemDescEx resolves virtual 76183 -> supply 76177 -> Client base ItemDesc ItemNum 76177. No generic ID conversion remains for this example.
 - Next: validate the complete Emblem catalog result set against ItemDescEx for zero/multiple matches, then extract the existing Avatar inventory DB/result mapping into a shared read-only service and implement/test recursive evaluator. Do not ask the user to repeat the one-row query or DDL.
+
+### Type155 implementation prep: inventory source audited (2026-12-19)
+- Existing inventory query and mapping are in `AgentServer/AgentServer.Packet/ItemHandle.cs` private `getCharacterAvatarItem`: `usp_getCharacterAvatarItem` -> per-character `NetItemInfo` rows -> `GET_AVATAR_ITEMS_ACK`.
+- Fields include ItemDescNum, character, position, kind, count, exp, using, gotDateTime and optional expireTime. Initial all-item request uses char=-1/position=-1; character grouping and owned-character filtering occur before ACK send.
+- Static item catalog in `ItemHolder.LoadItemInfo` is not user ownership. Next safe refactor is a shared read-only inventory repository while preserving the packet path exactly; then build Type155 predicate and tests. Do not make Type155 DB-check authoritative before this is tested.
