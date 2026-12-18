@@ -17,7 +17,7 @@ Tasks:
 4. Verify the exact `tblEmblemInfo.txt` fields and Type-3 linked descriptor semantics against actual resource rows; quantify which Emblem records contribute to Type155.
 5. Trace CClientItemList `+0x90` ConditionDesc data and separate CCollectiveAttrBuilder trees only where a consumer proves a link to Type155.
 6. Server source crosswalk: `Mission.Handle_UpdateMission` accepts conditionNum/achievedPoint pairs; kind 15 currently has a Type154 authoritative Individual Record override only. Type155 follows generic client-supplied progress. `Handle_AcquireEmblem` calls `usp_emblem_AcquireEmblem` separately; Emblem Event List/User Info requests still route to static placeholder ACKs. Do not reuse these paths without proving schema and ownership.
-7. Implement no Type155 logic until the server-side equivalent of the Client Emblem metadata + Type-3 inventory count is grounded in authoritative SQL/resource sources and tests.
+7. Implement no Type155 logic until the server-side equivalent of the Client EmblemInfo `fdHiddenRank` enumeration + full recursive Type-3 predicate (Avatar Item cache, fallback sets and auxiliary maps) is grounded in authoritative SQL/resource sources and tests.
 
 ## P1 — Lobby Event Foundation
 
