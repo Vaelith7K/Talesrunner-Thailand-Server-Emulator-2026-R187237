@@ -3966,3 +3966,9 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Updated ItemHandle.getCharacterAvatarItem to call the shared service. Kept the existing packet handler's first-full-inventory request behavior, owned-character filtering, empty ACK, paging, and packet serialization in place. Added the new source file to AgentServer.csproj.
 - Added a source acceptance script at tools/tests/type155_avatar_inventory_repository_acceptance.js to assert the procedure parameters/result fields, expiry mapping, handler delegation, and preservation of packet responsibilities.
 - This is only a code-structure extraction; no ownership semantics, SQL, mission progress, or opcode behavior changed. Acceptance script has not been executed and no C# build, DB runtime, or live Client test has been performed.
+
+
+### 2026-12-19 — Corrected R188607 resource repository source
+- User clarified that exact tblAvatarItemDesc data is in Vaelith7K/TalesRunner-R188607-Server-Research. Confirmed repository access and exact resource paths/blob IDs. The earlier statement that the file was unavailable was wrong because only ChatGPT Library had been searched.
+- Added report §62 and NEXT_TASKS correction. Full ItemDesc UTF-16 resource is 60.5 MB and cannot be returned in one connector response; bounded retrieval still needed to recover full header and sample rows. Do not guess the name for positional token index 20.
+- No Server code or SQL changed.
