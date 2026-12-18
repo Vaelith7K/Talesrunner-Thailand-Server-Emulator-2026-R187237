@@ -1080,3 +1080,20 @@ Boundary / next proof:
 - Do not add an inventory-only Type155 implementation while this path's applicability to active Emblem descriptors remains unknown.
 
 Verification: direct `llvm-objdump` disassembly of the uploaded binary at `0x140CB7B10–0x140CB7FE2` and `0x14128B8D0–0x14128B9F8`. Static binary analysis only; no production code/SQL changes, no DB execution, no build, and no live Client test.
+
+
+## 60. Cross-callers of the +0x138 auxiliary bundle expose additional lookup semantics (2026-12-19)
+
+The full disassembly xref scan found additional consumers of the same bundle accessor `0x14128B8D0`. These callers do not identify the underlying gameplay owner, but they show that the bundle is shared by more than the Type155 recursive predicate.
+
+- Helper `0x14128C360` checks the bundle's enabled byte at `+0x10`, iterates the primary linked list, and counts records whose DWORD at record `+0x30` equals the supplied key. The count is returned as an integer. It is called by several independent sites, including `0x1405AD6F8`; the caller passes the current descriptor ItemNum from `+0x1C`. This is not a boolean inventory lookup and must not be replaced with one.
+- Helper `0x14128C690` is another consumer of the bundle's primary list. For each entry it looks up the entry's DWORD `+0x30` in a separate global tree rooted at `0x14298A300`; when the result resolves to a Type-3 descriptor with non-null `+0xB0`, it follows that link and checks whether its `+0x138` record exists and has DWORD `+0x04 == 0x3F2`. It returns true on the first matching entry. Observed callers include `0x14040E894`, `0x140E0EEAA`, `0x140F0B412`, `0x14133717F`, and `0x14169C6ED`.
+- The Type155 predicate's `0x438` branch is therefore one consumer of a broader auxiliary descriptor/map family. The `0x3F2` comparison is observed in a separate helper and is not evidence that Type155 should also test `0x3F2`.
+- The cross-reference scan found numerous calls to the bundle initializer/accessor, but no direct resource path or authoritative Server DB producer was established. The separate tree at `0x14298A300` also remains unnamed.
+
+Next:
+- Inspect the call-site callers and the population path that inserts primary-list records; specifically determine what the record DWORD `+0x30` represents and whether the values are Emblem-related, character-related, or a broader item metadata catalog.
+- Keep the known `0x438` and `0x3F2` checks separate until their source structures and call-site purposes are proven.
+- No Type155 production implementation should consume this auxiliary bundle until its membership/eligibility semantics and active Emblem applicability are resolved.
+
+Verification: direct `llvm-objdump` xref scan and disassembly of `0x14128C360`, `0x14128C690`, plus caller sites. Static binary analysis only; no production code/SQL changes, DB execution, build, or live Client test.
