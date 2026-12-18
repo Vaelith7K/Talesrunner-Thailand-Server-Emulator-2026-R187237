@@ -1023,7 +1023,7 @@ The correction in Section 41 identifies the Avatar Item cache correctly. A furth
 ### Type dispatch and Type155 case
 - `0x14172DC30` is the Client `getAchievedPoint` routine. It resolves the condition definition by conditionNum through `0x1417218C0`, then dispatches on the definition's DWORD type field at `+0x08`. The descriptor layout used here is consistent with Server `MissionConditionData` (`type`, `operatorType`, `goalPoint` at the corresponding fields).
 - The dispatch covers types 2 through 157 (`0x9D`). Type 155 (`0x9B`) uses table index 153, dispatch selector 77, and target `0x1417321CA`.
-- Type155 case `0x1417321CA` calls `0x141043A30` to obtain the Emblem metadata manager, calls `0x14104B110` to fill a temporary vector with matching Emblem metadata records, then calls `0x14034FCD0` to return the vector length (`(end-begin)/8`). Therefore Type155 achievedPoint is the count of Emblem metadata entries whose linked condition predicate succeeds.
+- Type155 case `0x1417321CA` calls `0x141043A30` to obtain the `CTREmblemManager` singleton at `0x142B2F4F0` (RTTI vtable `0x141ECCFA8`), calls `0x14104B110` to fill a temporary vector with matching Emblem metadata records, then calls `0x14034FCD0` to return the vector length (`(end-begin)/8`). The manager initializer at `0x141043B80` loads `script/mission/tblEmblemInfo.txt` through parser `0x141043D80`. Therefore Type155 achievedPoint is the count of Emblem metadata entries whose linked condition predicate succeeds.
 
 ### Emblem metadata → Type-3 predicate → Avatar Item cache
 - `0x14104B110` iterates the Emblem metadata manager's ordered records. For each record it reads EmblemInfo `fdHiddenRank` at metadata `+0x3C` and uses it as the lookup key, looks up that ID in global `CClientItemList+0x20`, requires descriptor Type 3 and a non-null linked descriptor at `+0xB0`, then calls recursive predicate `0x140CB7B10`.
@@ -1038,3 +1038,16 @@ The correction in Section 41 identifies the Avatar Item cache correctly. A furth
 
 ### Corrected proof boundary
 Confirmed: Type155 = count of Emblem metadata rows whose Type-3 linked predicate succeeds; that predicate uses the per-character Avatar Item inventory cache. Not confirmed: the exact business label of every Type-3 subcondition, the full authoritative SQL result shape behind `usp_getCharacterAvatarItem`, or any Server-side Emblem metadata mirror. No production code/SQL changes, build, DB runtime or live-client test.
+
+
+## 43. Type-3 recursive predicate branch map — inventory and auxiliary-map paths
+
+Additional disassembly of the cold fragments reached from `0x140CB7B10` shows that the Type-3 predicate is not a single inventory lookup. The Type155 evaluator counts EmblemInfo rows whose full predicate succeeds, so every branch below can affect the result.
+
+- **Type-4 group branch:** recursively evaluates child descriptors from the vector at descriptor `+0xD0` (begin/end at `+0xD0/+0xD8`). A successful child is gated by a byte flag at child `+0x56`; exact flag meaning and AND/OR business semantics are not yet named.
+- **Normal per-character item branch:** obtains the shared item context via `0x1412887B0`, then `0x1412889F0` resolves the descriptor key in `CClientItemList+0x20`, follows a Type-3 descriptor's linked `+0xB0` child and calls `0x141288B00`. The leaf selects a per-character Avatar Item index by Character ID and looks up ItemDescNum; record `NetItemInfo.m_count` at `+0x1A` must be positive.
+- **Context fallback sets:** `0x141288A80` and `0x141288AC0` test DWORD keys against the two ordered maps at shared-context offsets `+0xE78` and `+0xE88`. These are membership checks, not progress counters; exact source/meaning of the two sets remains unresolved.
+- **Auxiliary global map branch:** when descriptor `+0x4C` is nonzero or WORD `+0x02` equals `0xC8`, the predicate uses accessor `0x14128B280` (global map header at `0x142B43F40`) and membership helper `0x14128B630` (64-bit key lookup). A related accessor `0x14128B8D0` initializes a separate map bundle at `0x142B43F60` with additional headers at `+0x18`, `+0x30`, and `+0x48`; the special `+0x138`/`0x438` branch reaches this bundle. The semantic owner of these global maps is not yet proven; do not label them CollectiveAttr without a caller/resource proof.
+- **Nested child vectors:** non-Type-4 descriptors can recurse through child vectors beginning at `+0xB0` and `+0xB8`; child entries reuse the item/fallback selection rules. Exact vector schema and child flag semantics remain open.
+
+Server implication: a faithful Type155 server implementation cannot be reduced to counting inventory rows alone. It must reproduce the EmblemInfo `fdHiddenRank` lookup, Type-3 linked descriptor, recursive group/child logic, and the relevant fallback/auxiliary maps from authoritative sources. No implementation is authorized until those map sources and semantics are grounded.
