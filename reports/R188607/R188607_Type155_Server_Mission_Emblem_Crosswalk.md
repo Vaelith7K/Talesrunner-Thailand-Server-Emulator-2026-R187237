@@ -543,3 +543,48 @@ Combined with the user's live SQL results, the 146 rows where tblEmblemInfo.fdTy
 - Implementation consequence: a Server Type155 mirror must reproduce the Client's ItemDescEx lookup + Type-3 + linked-descriptor gate. It must not add the 146 Type101 rows by looking only at tblEmblemUserInfo ownership, Emblem acquisition records, or auxiliary item tables.
 
 Disassembly slice: 0x14104B110–0x14104B34F; key read at 0x14104B1A2; ItemDescEx descriptor type check at 0x14104B1FA; linked +0xB0 check at 0x14104B200–0x14104B20A; recursive predicate call at 0x14104B210; append occurs only after predicate success at 0x14104B21D onward. Verification: static disassembly plus user-supplied SQL metadata/results. No production source, SQL, build, DB runtime, or live Client behavior changed/tested.
+
+
+## 38. Full Emblem catalog gate: only the 305 ItemDescEx matches can reach the Type-3 check (2026-12-19)
+
+The user's live SQL aggregate over all 1,420 tblEmblemInfo rows returned:
+
+- total Emblem rows: 1,420
+- exactly one matching tblAvatarItemDescEx row by Emblem fdItemNum -> ItemDescEx fdNum: 305
+- no ItemDescEx match: 1,115
+- duplicate ItemDescEx matches: 0
+
+Of the 1,115 rows without ItemDescEx, 969 have a row in base tblAvatarItemDesc and 146 have no base row either. The later Type101-specific query confirmed that those 146 Type101 rows also have no match in Temp, Attr, Comment, RealTimeInfo, or LevelLimit.
+
+Combining this DB result with the Client helper disassembly (§37) gives a stricter conclusion than the Type101-only observation: **all 1,115 Emblem rows without ItemDescEx are skipped by the current Client Type155 enumerator**, even when a same-number Base ItemDesc exists. The helper does not fall back to the base ItemDesc tree when its ItemDescEx lookup misses. The 969 Base ItemDesc matches therefore do not make those Emblems Type155 candidates.
+
+The 305 exact ItemDescEx matches are only the upper-bound candidate set. They still must pass the Client's next checks: the resolved virtual ItemDesc record must be Type 3, its +0xB0 linked descriptor must be non-null, and the recursive predicate must return true. No count of successful candidates or achievedPoint can be derived from 305 alone.
+
+### Next exact DB validation
+
+Use the following read-only query to measure the ItemDescEx Type-3 and linked-descriptor gates for the 305 matches. It deliberately pre-aggregates ItemDescEx by fdNum so duplicate keys cannot multiply Emblem rows:
+
+```sql
+SELECT
+    e.fdType AS emblemType,
+    COUNT(*) AS matchedEmblemRows,
+    SUM(CASE WHEN x.matchCount = 1 THEN 1 ELSE 0 END) AS uniqueItemExRows,
+    SUM(CASE WHEN v.fdItemNum IS NOT NULL AND v.fdType = 3 THEN 1 ELSE 0 END) AS virtualType3Rows,
+    SUM(CASE WHEN s.fdItemNum IS NOT NULL THEN 1 ELSE 0 END) AS supplyDescriptorRows
+FROM tblEmblemInfo e
+JOIN (
+    SELECT fdNum, COUNT(*) AS matchCount,
+           MAX(fdVirtualItemDescNum) AS virtualNum,
+           MAX(fdSupplyItemDescNum) AS supplyNum
+    FROM tblAvatarItemDescEx
+    GROUP BY fdNum
+) x ON x.fdNum = e.fdItemNum AND x.matchCount = 1
+LEFT JOIN tblAvatarItemDesc v ON v.fdItemNum = x.virtualNum
+LEFT JOIN tblAvatarItemDesc s ON s.fdItemNum = x.supplyNum
+GROUP BY e.fdType
+ORDER BY e.fdType;
+```
+
+Note: `MAX` is safe here only after `matchCount=1`; the query is diagnostic and does not yet validate the Client's exact runtime tree collision behavior or recursive ownership result. It checks virtual descriptor type and supply-row existence, not the full recursive predicate.
+
+Verification: user-supplied live aggregate results plus fresh static disassembly of the exact R188607 Client. No production source, SQL, build, DB runtime, or live Client behavior changed/tested.
