@@ -940,3 +940,49 @@ The two trees are distinct addresses, have distinct receiver identities, and mus
 Earlier notes describing `0x14002A880` as only `inc [rcx+8]; ret` were incorrect and are superseded. Its body is a generic red-black-tree insertion/rebalance routine. The call at `0x140CCEFD4` in the ScriptCollectiveAttr parser uses it to link the outer node into resource-registry `+0x90`; `0x1400A2AB0` uses the same helper for nested key/value insertion. The helper's shared use by other trees does not identify their owner; the receiver/header argument must be traced at each callsite.
 
 Static disassembly only; no Build/runtime/packet/Live Client test.
+
+
+## 2026-12-18 — CClientItemList Type-3 registry writer and ItemDescEx link confirmed (supersedes prior owner attribution)
+
+### Correct loader receiver and argument mapping
+
+The caller at `0x1419086D2` passes the object returned by `0x140031CD0` as RCX to dispatcher `0x140CE5200`. The accessor returns `0x14298A2E0`; its constructor `0x140CBDAA0` installs vftable `0x141E80C70`. RTTI for that vftable resolves to `.?AVCClientItemList@@` (TypeDescriptor `0x1429552F8`, COL `0x142649878`). Therefore the dispatcher receiver is the CClientItemList singleton, not TLS resource-registry `0x142B66750`.
+
+At the same callsite:
+- RDX / dispatcher argument 1 is `script\\ClientItemInfo\\tblAvatarItemDesc.txt` and is forwarded to parser `0x140CC1520`.
+- Stack argument 5 is `script\\ClientItemInfo\\tblAvatarItemDescEx.txt` and is forwarded to parser `0x140CC02E0`.
+- Collective arguments 21–23 are respectively `ScriptCollectiveAttrConditionDesc.txt`, `EssenCollectiveAttr.txt`, and `EssenCollectiveRequiredCondition.txt`, forwarded to `0x140CCE960`, `0x140CCF1F0`, and `0x140CCFF80`.
+
+### Confirmed writer for CClientItemList +0x20
+
+Parser `0x140CC1520` sets R13=RCX (CClientItemList). It parses the base `tblAvatarItemDesc.txt` records and then:
+- `0x140CC2C85`: LEA RSI,[R13+0x20], selecting the actual CClientItemList +0x20 tree header.
+- `0x140CC2D26–0x140CC2D29`: writes the new node key at Node+0x20 and the descriptor pointer at Node+0x28.
+- `0x140CC2D64`: calls generic RB-tree insertion helper `0x14002A880` with RCX=RSI, i.e. CClientItemList+0x20.
+- The descriptor record carries Item ID at descriptor+0x1C and type at descriptor+0x20. The type is read from the parsed row; `0x140CC2D69` tests type == 3. Type-3 records branch to `0x140CC31BD`, skipping the secondary +0x30 map path used by other records.
+
+This proves the writer and its input source. The earlier statement that the +0x20 tree's writer/copy/alias was unknown is superseded. It also explains why searching only for stores to absolute global `0x14298A300` missed the writer: insertion mutates the member tree through the receiver-relative pointer.
+
+### Confirmed ItemDescEx attachment into the same tree
+
+Parser `0x140CC02E0` receives `tblAvatarItemDescEx.txt` and also sets R13=RCX (the same CClientItemList receiver). It performs two lookups in `[R13+0x20]`:
+- First parsed key: obtains descriptor pointer from node+0x28 into RSI.
+- Second parsed key: obtains another descriptor pointer from node+0x28 into RBX.
+- At `0x140CC0F00–0x140CC0F0A`, it checks `[RSI+0xB0] == 0` and stores RBX into `[RSI+0xB0]`.
+
+Thus ItemDescEx attaches a pointer to a second descriptor in the same CClientItemList +0x20 registry at the first descriptor's +0xB0. The pointer attachment itself is now proven; the exact semantic meaning of the two keys and which type-3 records consume this link remain to be proven. Do not yet label +0xB0 as a specific Emblem or player-owned payload.
+
+### Collective receiver correction
+
+`ScriptCollectiveAttrConditionDesc.txt` is passed to `0x140CCE960`, whose receiver is also CClientItemList; the parser uses `R15+0x90`, so its destination is CClientItemList+0x90, not TLS resource-registry+0x90 at `0x142B667E0`. The other two Collective parsers remain separate: `0x140CCF1F0` and `0x140CCFF80` call accessor `0x1419708C0` and populate the separate CCollectiveAttrBuilder composite. Keep these owners distinct.
+
+The TLS resource-registry object `0x142B66750` returned by `0x1419D2E20` is real but is not the receiver passed to this `0x140CE5200` dispatch call. Prior statements assigning that receiver to `0x142B66750`, and assigning the ItemDescEx path to `0x140CC1520`, are superseded by the register/stack mapping above.
+
+### Next proof obligations
+
+1. Decode the two ItemDescEx keys and determine the semantic role of the descriptor link at +0xB0.
+2. Trace Type-3 consumers (`0x1411E8600`, `0x1411EA6C0`, and `0x1416FA9F0`) from the linked descriptor into the State Map producer path, especially `0x141602530`.
+3. Prove whether Helper condition Type155, Collective builder predicates, and Emblem identifier 155 are related; do not infer from matching numbers.
+4. Only after the client data path is semantically proven, inspect authoritative Server/DB acquisition paths. No production C#, SQL, opcode or mapping changes yet.
+
+Static disassembly only; no build, runtime, packet capture, DB integration, or live-client test was performed.
