@@ -3947,3 +3947,9 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Cross-joined EmblemInfo `fdNum=155` (“รักผู้ส่งสาร”) to its corrected `fdHiddenRank=41013`, `fdItemNum=41014`, then confirmed ItemEX rows 41013 and 41014 exist (SHA `fc51cef7123a7fdd398a7faf2b7c05a3e6ae8b92`). This is an Emblem metadata-to-ItemEX resource join only.
 - Disambiguation: EmblemMissionInfo `fdEmblemNum=155` is not the Helper mission condition code `Type=155` for mission 23769 / group 13360 / condition 62333. No linkage between Emblem mission 4973 and Helper mission 23769 is established; no user ownership or progress semantics are inferred.
 - Updated `reports/R188607/R188607_Type155_Collective_Condition_Resource_Crosswalk.md` with the bounded result. No Production C#, opcode, SQL/schema, migration, config or DB changes; no Build/runtime/packet/Live Client test.
+
+
+### 2026-12-19 — Type155 non-Type-4 auxiliary ownership branch narrowed
+- Re-disassembled Client predicate 0x140CB7B10 from the uploaded R188607 binary. Confirmed the non-Type4 +0x138 branch is distinct from the +0xE78 PC Room and +0xE88 KeepItemList fallbacks and is evaluated before normal +0xB0 linked recursion.
+- The +0x138 pointer's record DWORD +0x04 selects between a 0x438 branch (descriptor ItemNum lookup, Type3 +B0 resolution, then a second lookup in auxiliary bundle sub-tree +0x30) and an alternate primary-tree lookup. The bundle initializer creates four tree headers at offsets +0x00/+0x18/+0x30/+0x40. Null +0x138 instead selects between an unnamed +0x4C / WORD +0x02==0x00C8 gate and ordinary Avatar-cache helper path.
+- Added detailed evidence and boundaries to RecursivePredicate report §59 and .ai/NEXT_TASKS.md. No resource/DB/Server producer has yet been tied to these auxiliary maps; no production code or SQL changed. Static disassembly only; no DB runtime, build, or live Client verification.
