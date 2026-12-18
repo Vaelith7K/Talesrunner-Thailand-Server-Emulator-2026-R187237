@@ -44,6 +44,7 @@ Purpose: quick evidence index to avoid repeating reverse engineering. Focused re
 ## Important negative findings / anti-regression rules
 - Do not count the 305 key intersections as Type155 progress by themselves; only EmblemInfo rows whose Type-3 predicate passes contribute to the Client Type155 result.
 - Do not associate the +0xE88 KeepItemList membership-item set with MyRoom Favor Slot records; GET/REMOVE_MEMBERSHIPITEM_INFO is the direct Client packet path. Do not equate KeepItemNum with ItemDescEx `fdNum` or EmblemInfo `fdHiddenRank` until authoritative source data proves it.
+- Server candidate data path, not yet linked: `ItemHolder.LoadItemSetInfo` loads `tblavataritemsetdesc.txt` / `tblavataritemsetattr.txt` into `SetItemDescTableEx`; `SetMemberItemDesc.m_memberItemDescNum` is compared with Avatar ItemDescNum by `makeSetItemAbilities`. Do not assume these values populate KeepItemList until a packet/data ownership path is proven. RoomServer storage `STORAGE_ITEM_UPDATE` is a separate packet path.
 - Do not equate Emblem ID 155 with Helper Condition Type 155.
 - Do not treat Event Type Notify as Event Mission Status.
 - Do not treat Collection Mission as Collection Helper.
