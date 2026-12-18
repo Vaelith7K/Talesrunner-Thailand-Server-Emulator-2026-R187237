@@ -1,0 +1,110 @@
+# R188607 Type155 — Recursive Predicate and Resource-Map Trace
+
+Date: 2026-12-18  
+Target client: R188607  
+Repository work branch: `work/r187237-room-inner-opcode-compat`  
+Scope: static reverse-engineering only; no server production code changes.
+
+## 1. Exact artifacts inspected
+
+- User-supplied `trgame_unpacked(1).exe`
+  - SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`
+  - Size: 49 MiB.
+- Research repository resource `script/clientiteminfo/tblavataritemdescex.txt`
+  - Git blob SHA: `fc51cef7123a7fdd398a7faf2b7c05a3e6ae8b92`
+  - UTF-16LE text.
+- Research repository resource `script/mission/tblembleminfo.txt`
+  - Git blob SHA: `a4a0a507f4f5c273006143832a92ee942dcaed91`
+  - UTF-8 text.
+- Research repository resource `script/clientiteminfo/tblavataritemdesc.txt`
+  - Git blob SHA: `cf0cca0a8ff569c4d12c6db1e54141f198caa9d3`
+  - UTF-16BE text; target descriptor rows have not yet been recovered.
+
+## 2. Resource-level crosswalk (not a completion count)
+
+The ItemDescEx header is:
+
+`fdNum,fdVirtualItemDescNum,fdSupplyItemDescNum,fdHasExpireTime,fdExpireMinute,fdCount`
+
+Counts from the complete ItemDescEx and EmblemInfo resources:
+- ItemDescEx rows: **76,539**.
+- EmblemInfo rows: **1,420**.
+- Distinct numeric `fdHiddenRank` keys: **1,419**.
+- Distinct `fdHiddenRank` values also present as ItemDescEx `fdNum`: **305**.
+- Example matching ItemDescEx row: `7538,10877,10727,false,0,1`.
+
+The 305 intersections prove a resource-key relationship only. They do **not** prove that 305 Emblems pass Type155, nor do they prove which ItemDescEx columns are consumed as the two descriptor-tree lookup keys. Do not turn this intersection into achievedPoint or an implementation rule.
+
+## 3. ItemDescEx loader structure
+
+Static disassembly of the Client ItemDescEx loader around `0x140CC02E0` shows:
+1. It parses row text into numeric lookup values and performs two lookups in the ItemDesc registry tree.
+2. The first resolved descriptor is tested for `fdType == 4`. That path traverses its child vector fields at `+0xD0/+0xD8`.
+3. The non-Type-4 path resolves a second descriptor and attaches its pointer to the first descriptor at `+0xB0`; the linked object's child vector fields are then consulted/copied by later predicate logic.
+
+This is the structural origin of the `+0xB0` relationship consumed by the Type155 predicate. The exact correspondence between the parsed numeric values and the named CSV columns (`fdNum`, `fdVirtualItemDescNum`, `fdSupplyItemDescNum`) remains unproven from the current disassembly slice. The exact target descriptor rows in `tblAvatarItemDesc.txt` also remain outstanding. Do not label 7538 -> 10877 or 10727 as the proven link until both are established.
+
+## 4. Type155 recursive predicate branch map
+
+Existing Type155 enumerator evidence remains:
+- Evaluator: `0x14172DC30`; Type155 dispatch: `0x1417321CA`.
+- It enumerates Emblem metadata, reads `fdHiddenRank` at metadata `+0x3C`, resolves the ItemDesc registry entry, requires Type 3 and a non-null linked descriptor at `+0xB0`, then calls `0x140CB7B10`.
+- The resulting achievedPoint is the number of Emblem metadata rows whose predicate returns true, not the number of matching ItemDescEx keys.
+
+Newly rechecked predicate details:
+- `0x140CB7B10` is recursive. Type 4 uses the child vector at `+0xD0/+0xD8`; non-Type-4 conditions can inspect `+0x138`, `+0xB0/+0xB8`, and the normal Avatar Item path.
+- Special gates include descriptor `+0x4C`, WORD `+0x02`, and child `+0x56`. These are branch selectors/limits, not generic ownership flags; their complete semantics are still being traced.
+- The ordinary leaf path obtains the Avatar Item state manager through `0x1412887B0`, then uses `0x1412889F0` -> `0x141288B00`.
+- `0x141288B00` resolves the descriptor in the ItemDesc registry, computes a character-indexed record, checks the per-character Avatar Item tree at record `+0x28`, and uses the ItemInfo count at `+0x1A`. For a Type-3 descriptor it follows the linked descriptor at `+0xB0`. Descriptor bytes `+0x55/+0x56` affect the count/result handling.
+- If the normal cache path is unavailable and manager byte `+0xE70` is clear, `0x141288B00` tests two fallback sets at manager `+0xE78` and `+0xE88`, via `0x141288A80` and `0x141288AC0`. Both helpers are ordered-tree membership tests using the key stored at tree node `+0x1C`.
+
+## 5. Fallback map ownership and initialization
+
+The singleton accessor `0x1412887B0` uses TLS index `0x2C` and returns the singleton rooted at `0x142B43090`. Its constructor is `0x141288440`.
+
+Constructor evidence:
+- It initializes ordered-tree headers at absolute addresses `0x142B43F08`, `0x142B43F18`, and `0x142B43F28`.
+- Relative to singleton base `0x142B43090`, these are offsets `+0xE78`, `+0xE88`, and `+0xE98`.
+- The Type155 leaf helpers explicitly query only `+0xE78` and `+0xE88`; `+0xE98` is initialized but is not part of those two helper calls.
+
+This proves the fallback sets belong to the Client's shared Avatar Item/state manager singleton, not to the Emblem DB tables and not to `CCollectiveAttrBuilder`. Their **population sources and semantic names remain unresolved**. The next reverse-engineering step is to trace the insertion/update writers for the `+0xE78` and `+0xE88` trees.
+
+## 6. Separate global and auxiliary condition maps
+
+- Global ordered set at `0x142B43F40`: accessor/initializer `0x14128B280`; generic vector-to-tree population routine `0x14128B320`; membership routine `0x14128B630`. The population routine is reached from loader callback `0x1415D0EC0` and inserts DWORD keys from its supplied vector. The exact resource-name-to-callback association still needs a direct cross-reference before treating the EndGameBonus label as fully proven.
+- Auxiliary bundle rooted at `0x142B43F60`: initializer `0x14128B8D0` creates separate tree headers at `0x142B43F60`, `0x142B43F78`, `0x142B43F90`, and `0x142B43FA0`.
+- In `0x140CB7B10`, a descriptor with non-null `+0x138` enters this auxiliary branch. The special descriptor field `+0x04 == 0x438` selects a lookup in the bundle's `+0x30` tree; the alternate branch tests the primary tree at bundle base. This is a distinct map family from the singleton fallback trees at `+0xE78/+0xE88`.
+
+No map should be renamed Collective/EndGameBonus or merged with another map solely from address proximity. Continue tracing each loader and consumer independently.
+
+## 7. Server-side implications and blockers
+
+Already established server facts remain in `R188607_Type155_Server_Mission_Emblem_Crosswalk.md`:
+- Server kind 15 has an authoritative Type154 override; Type155 still accepts client-supplied achievedPoint.
+- Avatar Item ACK populates the per-character cache, but that alone does not provide all special fallback maps or recursive condition semantics.
+- Emblem acquisition, Emblem rank points, Emblem catalog/user-info and Type155 progress are separate paths.
+
+Before implementation, resolve:
+1. Exact ItemDescEx parsed-token -> CSV-column mapping.
+2. Target ItemDesc rows and types for the 305 intersections, especially Type155 candidates.
+3. Writers/loaders and semantic meaning of singleton fallback maps `+0xE78/+0xE88`.
+4. Exact source-resource binding for the global `0x142B43F40` set.
+5. Each auxiliary bundle tree's population source and consumer coverage.
+6. Main `tr_game_db_utf8mb4.sql` payload; the supplied attachment remains only an LFS pointer in the archived evidence.
+
+## 8. Evidence grade
+
+| Evidence | Status |
+|---|---|
+| Client executable hash and static disassembly | Inspected |
+| ItemDescEx / EmblemInfo resource schema and key intersection | Inspected |
+| ItemDescEx target descriptor column mapping | Not proven |
+| Fallback map owner/initialization | Static ownership/initialization proven |
+| Fallback map population and semantics | Not proven |
+| EndGameBonus resource-name binding | Not proven in this pass |
+| Server implementation | Not changed |
+| Build / unit test / DB runtime / live Client | Not run |
+
+## 9. Next task
+
+Continue P0 Type155 by tracing insertion/update writers for singleton maps `+0xE78` and `+0xE88`, then identify the four auxiliary bundle tree writers. In parallel, resolve ItemDescEx's two parsed lookup columns against target descriptor rows. Keep all work static and evidence-led until the full predicate inputs can be reproduced server-side.
