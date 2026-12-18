@@ -1289,3 +1289,35 @@ The constructor sequence at `0x14128B914–0x14128B9C9` calls the allocator with
 Therefore the precise distinction is: the `+0x30` tree is **empty except for its sentinel until populated**, not an uninitialized/null tree. The same applies to `+0x40`; its later use as a snapshot copy remains as described in §67. This does not identify who inserts ordinary category nodes into `+0x30`, nor the semantics of `+0x18`.
 
 Evidence: disassembly of the uploaded binary at `0x14128B8D0–0x14128B9F8` and destructor/cleanup routine `0x141C541A0`. No Research resource was downloaded or copied. No production code, SQL, build, DB, or live Client test was changed/performed.
+
+
+## 69. Type155 +0x30 map update/reset paths and exclusion of adjacent singleton trees (2026-12-19)
+
+This pass re-opened the uploaded unpacked Client binary (same SHA-256 recorded in §66) and traced the concrete call sites and nearby manager helpers. This is static disassembly only.
+
+### Confirmed update semantics for the Type155 manager +0x30 tree
+
+The manager returned by `0x14128B8D0` is rooted at global slot `0x142B43F60`; its `+0x30` tree root is the slot at `0x142B43F90`. The Type155-related operations found against this exact manager are:
+
+- `0x14128D2C0`: search `manager+0x30` by byte key at node `+0x1C`; if present, add the caller-supplied increment to DWORD `node+0x28`.
+  - Direct call sites: `0x1408A4BDA` and `0x140C326B3`; both pass increment 1 and caller-object bytes `+0x7A` and `+0x97`, respectively.
+- `0x14128D080`: search the same tree by byte key `node+0x1C`; if present, write the caller's two DWORD values to `node+0x34` and `node+0x38`. Its direct call site is `0x1410DADF9`, passing the byte key in DL and two caller-derived DWORD values in R8D/R9D.
+- `0x1410DEAD0`: after calling `0x140C6A600`, obtains the same manager, walks every ordinary node in `manager+0x30`, and clears DWORD `node+0x28` to zero. It then returns through the common state-update tail. This is a bulk counter reset over an already-populated tree; it does not create nodes.
+
+Together these paths establish at least three distinct payload fields on the +0x30 nodes: the incremented/reset counter at +0x28 and two separately updated DWORD fields at +0x34/+0x38. The predicate at `0x140CB7BBA–0x140CB7C72` still only checks node existence for its byte key; it does not inspect these payload values.
+
+### Important exclusion: adjacent singleton at 0x142B43F40
+
+A nearby accessor `0x14128B280` returns a different singleton rooted at global slot `0x142B43F40`, not the Type155 manager at `0x142B43F60`. Its helper `0x14128B6D0` operates on that separate singleton's own qword-keyed tree:
+- node key is a QWORD at `+0x20`;
+- payload/counter is a DWORD at `+0x2C`;
+- insertion allocates 0x30-byte nodes;
+- existing and new counts are capped at 99.
+
+The `0x14128B6D0` insertion/update path is reached by callers including `0x1410DA904`, `0x140FCD944`, and `0x141264F18`. It is not an insertion routine for Type155 manager tree `+0x30`: it uses a different singleton address, a QWORD key, a different node layout, and a different counter offset. Keep it out of the Type155 state model unless independent evidence later links the two systems.
+
+### Current implementation boundary
+
+We now know how the Type155 manager +0x30 nodes are updated and how their +0x28 counter is reset, but the insertion/initialization producer for ordinary nodes in this exact tree remains unlocated. The +0x34/+0x38 values' meaning also remains unknown. Do not infer category labels from the call-site object offsets or from the adjacent qword-keyed singleton. Continue tracing the manager's +0x30 node producer and the source of its initial key/value set; then map the linked descriptor byte +0x04 to the exact Type3 resource field before implementing Server logic.
+
+No Research resource was downloaded or copied. No production C# or SQL changed. No build, database execution, or live Client test was performed.
