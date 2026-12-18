@@ -3959,3 +3959,10 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Full binary xref scan found additional consumers of 0x14128B8D0. Helper 0x14128C360 counts primary-list entries by record DWORD +0x30 == supplied key (callers include 0x1405AD6F8). Helper 0x14128C690 scans the primary list, resolves record +0x30 through separate global tree 0x14298A300, and tests a linked Type3 descriptor's nested +0x138 record DWORD +0x04 == 0x3F2 (callers include 0x14040E894 and four other sites).
 - These are distinct from the Type155 predicate's 0x438 sub-branch. The auxiliary bundle is shared by multiple Client code paths; its primary-list population/resource owner and the semantics of record +0x30 remain unresolved. No Server producer/SQL bridge established.
 - Added RecursivePredicate report §60 and NEXT_TASKS entry. Static binary analysis only; no production code/SQL changes, DB execution, build, or live Client test.
+
+
+### 2026-12-19 — Shared Avatar inventory reader extracted for Type155
+- Added AgentServer.Database.CharacterAvatarItemRepository.LoadCharacterAvatarItems(userNum, character, position) and moved the existing usp_getCharacterAvatarItem stored-procedure mapping into this read-only service.
+- Updated ItemHandle.getCharacterAvatarItem to call the shared service. Kept the existing packet handler's first-full-inventory request behavior, owned-character filtering, empty ACK, paging, and packet serialization in place. Added the new source file to AgentServer.csproj.
+- Added a source acceptance script at tools/tests/type155_avatar_inventory_repository_acceptance.js to assert the procedure parameters/result fields, expiry mapping, handler delegation, and preservation of packet responsibilities.
+- This is only a code-structure extraction; no ownership semantics, SQL, mission progress, or opcode behavior changed. Acceptance script has not been executed and no C# build, DB runtime, or live Client test has been performed.
