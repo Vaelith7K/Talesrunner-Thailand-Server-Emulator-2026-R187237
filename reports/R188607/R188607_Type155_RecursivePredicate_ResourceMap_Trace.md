@@ -222,3 +222,19 @@ This proves that the SET ACK callback is maintaining the Client-side MyRoom slot
 The GET_USERSLOT_INFO_ACK callback at vtable `+0x1900` remains unresolved. The SET callback's merge helper does not itself call `0x1415D0530` and therefore cannot be used as evidence for the +0xE88 vector contents. Continue resolving the +0x1900 implementation and trace all callers/registration paths for `0x1415D0530` and `0x1415D04C0`.
 
 No production code, SQL, opcode mapping, or runtime configuration was changed. Static disassembly only; no build, DB runtime, packet capture, or Live Client test was performed.
+
+
+## 14. +0xE88 DWORD-vector key insertion semantics (2026-12-18)
+
+A further pass over the complete rebuild routine at `0x1415D0530` and its companion erase routine at `0x1415D06D0` narrows the remaining question:
+
+- The rebuild routine computes the input vector length in DWORD units (`(end - begin) / 4`) and reads each element as an unmodified 32-bit value.
+- For each value, it searches the ordered tree rooted at singleton `+0xE88` by comparing the DWORD against the tree node key at offset `+0x1C`.
+- When absent, it allocates a node and writes the same DWORD into the node key fields at offsets `+0x1C` and `+0x20`, then inserts the node into the tree. No slot-number extraction, Avatar-field decoding, ItemDescNum translation, or other key conversion occurs inside this writer.
+- The companion erase routine likewise reads each input DWORD and searches the `+0xE88` tree using that value.
+
+### Narrow conclusion
+
+The vector supplied to `0x1415D0530` already contains the final tree keys. This establishes the insertion semantics, but not the domain meaning of those keys. The vector producer is therefore the decisive unresolved point: trace its caller/callback and identify the exact source field(s) before assigning the keys to MyRoom slot numbers, Avatar Item IDs, or another identifier domain.
+
+This is static disassembly of the user-supplied executable only. It does not establish a live packet flow or runtime population. No Server production code, SQL, opcode mapping, or runtime configuration was changed; no build, DB runtime, or Live Client test was performed.
