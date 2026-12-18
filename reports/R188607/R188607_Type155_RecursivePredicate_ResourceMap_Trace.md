@@ -590,7 +590,7 @@ The previously unresolved meaning of the linked ItemDesc field at `+0x1C` is now
 - The row parser `0x140CC02E0` contains the diagnostic string `CClientItemList::_loadItemDescEx itemType != 1 ItemNum=[%d]` at VA `0x141E81318`.
 - In the diagnostic branch `0x140CC0E80–0x140CC0E8A`, the parser checks the descriptor's DWORD at `+0x20` (itemType) and, for the non-1 branch, reads the DWORD at `+0x1C` and passes it as the `ItemNum` formatting argument. This directly names descriptor `+0x1C` as **ItemNum**.
 - The Type155 caller `0x1412889F0` passes the linked Type-3 descriptor's `+0x1C` DWORD to the fallback predicate `0x141288B00`. The predicate compares that value against both the `+0xE78` PC Room tree and the `+0xE88` KeepItemList tree.
-- Therefore both fallback sets store keys in the Client **ItemNum** domain. The PC Room packet's second DWORD and the Membership KeepItemNum key must match ItemNum; they are not slot numbers or ItemDescNum values in this predicate contract.
+- Therefore both fallback sets store keys in the Client **ItemNum** domain. The PC Room packet's second DWORD and the Membership KeepItemNum key must match ItemNum; they are not slot numbers in this predicate contract. This proves the Client field label/domain is ItemNum; it does not yet prove whether a Server database column or inventory ItemDescNum uses the same numeric values.
 
 Still unresolved:
 - Which exact CSV token/column in `tblAvatarItemDescEx.txt` populates descriptor `+0x1C`; the current disassembly proves the runtime field's name but not its source token index.
@@ -600,3 +600,19 @@ Still unresolved:
 This supersedes the earlier report statements that the fallback key might be an ItemDescNum, slot number, or unnamed descriptor key. The confirmed runtime key domain is ItemNum; only the exact resource-column and DB provenance remain open.
 
 Static Client disassembly only. No production code, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client change/test was performed.
+
+
+## 32. Server ItemNum / ItemDescNum bridge remains a separate proof obligation (2026-12-18)
+
+The Client-side name resolution in §31 must not be overread as proof that the Server's ItemDescNum is numerically different. A user-supplied Navicat SQL capture and the current Server item model expose a partial DB-side bridge:
+
+- In `ข้อความที่วาง (1)(20261212-064400).txt`, the `usp_myRoomGetCharacterSetting` body selects `EssenAvatarItemCPKRef.fdItemNum` into `charItemNum`, then checks whether `tblAvatarUserCharacter.fdItemDescNum = charItemNum`. This proves that this particular DB CPK/character lookup compares an `fdItemNum` value directly with an inventory `fdItemDescNum` value. It does not prove a universal mapping for every ItemDesc row or that the Client descriptor `+0x1C` is exactly that column.
+- `ItemHolder.LoadItemInfo` calls `usp_getItemDescNum` and populates `ItemDataFromDatabase.m_iItemDescNum`, `m_iType`, and `m_iSupplyItemDescNum` from result columns `itemdescnum`, `type`, and `supplyItemDescNum`. The `ItemDataFromDatabase` class has no explicit `m_iItemNum` field.
+- `ShopItemTable.getItemDescNumFromCPK` maps character/position/kind to an ItemDescNum; `getItemDataFromItemDescNum` and `getRealItemDataFromItemDescNum` remain keyed by ItemDescNum and resolve the supply descriptor for type 3.
+- Separately, `ItemHolder` fills `EssenAvatarItemCPKRef` from `tblAvatarItemDesc.fdItemNum`, `fdCharacter`, `fdPosition`, and `fdItemKind`. This makes `tblAvatarItemDesc.fdItemNum` a concrete Server-side item/CPK key source, but the actual table definition and the mapping to Client ItemDesc `+0x1C` are not available in the accessible main SQL dump.
+
+Implementation consequence:
+- The Client fallback-set key is named ItemNum. The current Server inventory model is descriptor-number-centric and does not expose a separate ItemNum property. A Server Type155 evaluator must not blindly compare a fallback ItemNum with `m_iItemDescNum`; it needs an explicit, schema-backed ItemNum join/map or a query returning the correct key.
+- Do not claim ItemNum and ItemDescNum are different numeric domains either: the cited character CPK procedure demonstrates at least one DB path where `fdItemNum` is compared directly to `fdItemDescNum`. The exact resource/DB relationship must be proven against `tblAvatarItemDesc` and the target ItemDesc rows.
+
+Static source plus supplied SQL text inspection only; no live DB query, SQL change, production code change, build, or Client test.
