@@ -488,3 +488,19 @@ Static source inspection only. No production code, SQL, opcode mapping, runtime 
 - Next: trace the producer of RawWire 6, identify the selector and second-DWORD key from Client resource/caller context, then locate the Server-side PC Room entitlement/item source. Keep this path separate from KeepItemList membership.
 
 Static Client disassembly and checked-in Server source inspection only. No production code, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client change/test was performed.
+
+## 25. Type155 fallback key contract and PC Room direction boundary (2026-12-18)
+
+Further tracing of the consumer at `0x1412889F0 -> 0x141288B00` establishes the exact Client-side lookup contract:
+
+- `0x1412889F0` receives an initial ItemDesc lookup key, resolves its descriptor in the Client ItemDesc tree, and follows the linked descriptor at `+0xB0` when the resolved descriptor is Type 3.
+- It then passes the linked descriptor's DWORD at `+0x1C` (as the third argument, R8D) to `0x141288B00`. This is the exact numeric key tested against both fallback trees. The source column/resource name represented by descriptor `+0x1C` is still not mapped to ItemDescEx CSV columns.
+- `0x141288B00` first attempts the ordinary per-character Avatar Item cache. Only when that path does not produce a matching item record, and manager byte `+0xE70` is clear, does it test the fallback trees. It checks `+0xE78` first; a hit returns true immediately. If `+0xE78` misses, it checks `+0xE88`; a hit also returns true. Thus these are alternative fallback membership sources (logical OR), not two independent required conditions.
+- Combined with §24, the `+0xE78` PC Room packet's second DWORD must be in the same numeric domain as the linked ItemDesc descriptor's `+0x1C` value for this predicate path to match. This is a proven equality/use contract, but not yet a proven database-column or item-number name. The `+0xE88` KeepItemList keys are checked against that same descriptor field, even though their Client diagnostic names them Keep ItemNum.
+
+Direction caveat for RawWire 6:
+- Client disassembly proves that the Client packet dispatcher has a parser for packet ID 6 and that its body populates `+0xE78`.
+- The checked-in AgentServer `LoginPathRegister.cs` labels descriptor (6,6) as `Rx`, `NameMatched`, `BodyStatus.Partial`, with no capture. This is only the current static register classification; it does not establish the actual wire direction or prove an implemented Server response. The register itself contains documented direction conflicts for other opcodes when captures disagree.
+- Therefore RawWire 6's producer, actual direction, selector name, and persistence source remain unresolved. Do not infer a Server TX sender from the Client parser or infer an AgentServer RX request from the register row alone.
+
+No production code, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client test was changed/performed.
