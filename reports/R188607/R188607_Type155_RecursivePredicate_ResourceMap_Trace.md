@@ -457,3 +457,17 @@ The Library SQL artifacts were also rechecked against this task: `make_db.sql` o
 4. Do not implement a sender, SQL routine, or RawWire 1601 TX mapping until the key domain, first-field filter and persistence transaction are established.
 
 Static disassembly and artifact inspection only. No production code, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client change/test was performed.
+
+## 23. MyRoom Favorites are a separate packet and persistence path (2026-12-18)
+
+A source-level cross-check ruled out the checked-in MyRoom Favorites implementation as the currently proven owner of Client KeepItemList membership packets:
+
+- `MyRoomHandle.Handle_GetFavoriteList` calls `usp_myRoom_GetFavorite` and sends `Myroom_FavoriteList`.
+- `Handle_AddFavorite` / `Handle_RemoveFavorite` require `activeItem.HasItem(num)`, call `usp_myRoom_ModifyFavorite(userNum, itemNum, type)`, then send their corresponding ACK serializers.
+- The serializers use the separate `eServer_MYROOM_ACK` outer opcode and MyRoom subprotocols: LIST_FAVORITES_ACK = 75, ADD_FAVORITES_ACK = 77, REMOVE_FAVORITES_ACK = 79. The MyRoom protocol enum defines their requests as 74, 76 and 78.
+- This differs from the Client membership packet pair RawWire 430 / 1601, which is parsed by the general `CNetClientManager::dispatchPacket` path and invokes the `CTRNetEventHandler` KeepItemList rebuild/erase callbacks. No call edge from the MyRoom Favorites handlers or their SQL routines to those membership packet serializers was found in the inspected source.
+- The existence of `UserMyRoomFavorite` (also referenced by the inventory expiration-cleanup procedure extract) is therefore not evidence that it owns `CKeepItemList` membership records. Keep the Favorites list, storage-keeping, and membership-item set as separate systems.
+
+This is a negative crosswalk for the current checked-in source, not proof that no other DB-side relation exists. The authoritative KeepItemList table/procedure and transaction path remain unknown.
+
+Static source inspection only. No production code, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client change/test was performed.
