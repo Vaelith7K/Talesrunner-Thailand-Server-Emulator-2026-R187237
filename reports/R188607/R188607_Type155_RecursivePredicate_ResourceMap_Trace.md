@@ -826,7 +826,7 @@ Static disassembly of the user-supplied R188607 executable only. No production s
 
 ## 44. RTTI identifies the PC Room toggle virtual-handler owner as CTRLobbyUI (2026-12-19)
 
-The previous section's vtable ownership uncertainty is narrowed by parsing the Microsoft RTTI Complete Object Locator immediately preceding the vftable at `0x141EF B478` (address normalized below):
+The previous section's vtable ownership uncertainty is narrowed by parsing the Microsoft RTTI Complete Object Locator immediately preceding the vftable at `0x141EFB478` (address normalized below):
 
 - The vftable pointer installed at object offset `+0xDD0` by constructor-like routine `0x14123BC10` is `0x141EFB478`.
 - Its preceding RTTI locator is at `0x141EFB470`; the locator's TypeDescriptor RVA resolves to Client VA `0x142965AA0`.
