@@ -520,3 +520,26 @@ The result was totalMissing=146, with all five found* counts equal to zero. This
 - Next: trace the Type101 Client resource/manager and all Emblem Type-specific branches around 0x14104B110; do not manufacture Avatar inventory rows or map Type101 to Type155's ItemDescEx chain without binary proof.
 
 Verification: user-provided SQL metadata and query output; no SQL was executed by the assistant, no production source changed, no build or live-client test performed.
+
+
+## 37. Type101 146-row absence is a hard exclusion from the current Client Type155 count (2026-12-19)
+
+The exact R188607 executable was rematerialized from the user's Library and re-hashed: SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. A fresh disassembly of Type155 helper 0x14104B110 confirms its loop and filter:
+
+1. It iterates every EmblemInfo record in the Emblem metadata RB tree (the iterator obtains each record pointer; the record key used for the ItemDescEx lookup is the DWORD at record-data +0x3C).
+2. It searches the ItemDescEx registry tree using that +0x3C DWORD.
+3. A missing ItemDescEx node is skipped.
+4. A found node must have descriptor type 3; the helper then follows its non-null +0xB0 linked descriptor and calls recursive predicate 0x140CB7B10.
+5. Only when that predicate succeeds does the helper append the EmblemInfo record to the result vector.
+
+Critically, this helper does not read or branch on the EmblemInfo fdType field. The `type == 3` comparison is the resolved ItemDescEx descriptor type, not `tblEmblemInfo.fdType` (and not mission condition Type 155). The helper therefore applies one descriptor-backed ownership rule across the EmblemInfo collection; it is not a Type101-specific alternate evaluator.
+
+Combined with the user's live SQL results, the 146 rows where tblEmblemInfo.fdType=101 have no ItemDescEx match, no Base ItemDesc match, and no match in Temp, Attr, Comment, RealTimeInfo, or LevelLimit. On the currently proven Client Type155 path, these 146 records are skipped before the recursive ownership predicate and cannot contribute to Type155 achievedPoint.
+
+### Boundary / implication
+
+- Confirmed for this Client Type155 calculation: the 146 Type101 records do not enter the qualifying Emblem vector because their lookup key has no ItemDescEx row.
+- Not established: whether those Type101 Emblems are displayed/acquired through a separate Client path, another resource tree, or another server data source. This finding must not be generalized to every Emblem UI or acquisition behavior.
+- Implementation consequence: a Server Type155 mirror must reproduce the Client's ItemDescEx lookup + Type-3 + linked-descriptor gate. It must not add the 146 Type101 rows by looking only at tblEmblemUserInfo ownership, Emblem acquisition records, or auxiliary item tables.
+
+Disassembly slice: 0x14104B110–0x14104B34F; key read at 0x14104B1A2; ItemDescEx descriptor type check at 0x14104B1FA; linked +0xB0 check at 0x14104B200–0x14104B20A; recursive predicate call at 0x14104B210; append occurs only after predicate success at 0x14104B21D onward. Verification: static disassembly plus user-supplied SQL metadata/results. No production source, SQL, build, DB runtime, or live Client behavior changed/tested.
