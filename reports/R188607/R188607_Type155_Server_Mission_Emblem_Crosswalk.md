@@ -443,3 +443,17 @@ The first link is supported by the Client resource parser's explicit `ItemNum` l
 Remaining narrow validation: obtain/verify the exact current R188607 `usp_getItemDescNum` projection if different from the historical projection; inspect the base `tblAvatarItemDesc` row for descriptor key 76177 to get the exact final ItemNum for Emblem 155; confirm current ItemDescEx `fdNum` uniqueness. Do not reopen the whole ItemNum-vs-ItemDescNum investigation. This does not identify the persistent source of the Client +0xE88 KeepItemList or +0xE78 PC Room trees.
 
 The Dec 18 SQL body for `usp_getCharacterAvatarItem` was already supplied by the user and is summarized in §§16–17; the older statement in recursive report §51 that its body was unavailable is superseded. SQL was inspected as text, not executed.
+
+
+## 31. Client base ItemDesc tree key closes the Emblem 155 ItemNum conversion (2026-12-19)
+
+The R188607 binary shows that ItemDescEx link values are resolved directly against the Client base ItemDesc tree:
+
+- ItemDescEx parser `0x140CC02E0` converts the linked descriptor key to `EDI`, searches the base ItemDesc tree at manager `+0x20` by `[node+0x20]`, and attaches the matched base descriptor pointer at ItemDescEx `+0xB0` (`0x140CC0CE2–0x140CC0F11`).
+- Base resource is `script\\ClientItemInfo\\tblAvatarItemDesc.txt` (VA `0x141D86680`). Its parser converts the base row key to a DWORD and uses it as the base ItemDesc tree key (`0x140CC388E–0x140CC3943`). The matching Client duplicate diagnostic names this key `itemNum` (`CClientItemList::_loadItemDesc duplication!!! itemNum=[%d]`, VA `0x141E80388`). Client ItemDescEx parser also labels its linked descriptor DWORD `+0x1C` as ItemNum (§31 of the recursive trace).
+- Consequently the ItemDescEx virtual/supply descriptor keys are the keys of the base ItemDesc ItemNum tree. For Emblem 155, ItemEX `fdNum=41013` maps virtual key 76183 and supply key 76177; the Type-3 `+0xB0` pointer resolves through the supply key. **The final linked Client ItemNum is 76177.**
+- Server `m_iSupplyItemDescNum` already holds the same `fdSupplyItemDescNum` key, and the supplied SQL/current C# CPK path ties Avatar inventory keys to base `fdItemNum`. No additional `ItemNum` property or conversion table is needed for this link.
+
+This supersedes the remaining-row requirement in §30 that asked to read base descriptor row 76177 merely to discover its ItemNum. The exact key is established by the Client tree lookup and diagnostic. Still obtain active R188607 DDL/data when available for runtime schema validation, but do not block source-level implementation on a second generic ID mapping.
+
+The two separate fallback domains remain open: Client +0xE88 KeepItemList and +0xE78 PC Room. Their producers and authoritative Server/DB sources must be traced independently; the ordinary Avatar inventory key bridge does not identify those lists.
