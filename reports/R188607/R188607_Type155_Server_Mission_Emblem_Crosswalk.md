@@ -588,3 +588,23 @@ ORDER BY e.fdType;
 Note: `MAX` is safe here only after `matchCount=1`; the query is diagnostic and does not yet validate the Client's exact runtime tree collision behavior or recursive ownership result. It checks virtual descriptor type and supply-row existence, not the full recursive predicate.
 
 Verification: user-supplied live aggregate results plus fresh static disassembly of the exact R188607 Client. No production source, SQL, build, DB runtime, or live Client behavior changed/tested.
+
+
+## 39. Live DB result — Emblem Type 102 descriptor gate (2026-12-19)
+
+The user executed the §38 grouped aggregate for Emblem Type 102. Result columns were:
+
+| emblemType | matchedEmblemRows | uniqueItemExRows | virtualType3Rows | supplyDescriptorRows |
+|---:|---:|---:|---:|---:|
+| 102 | 305 | 305 | 261 | 305 |
+
+Interpretation:
+- All 305 Type 102 Emblem rows in this result have exactly one `tblAvatarItemDescEx.fdNum` match.
+- 261 of those rows resolve to an existing virtual base descriptor whose `fdType = 3`.
+- All 305 have an existing supply descriptor row according to the query's `s.fdItemNum IS NOT NULL` test.
+- The remaining 44 are **not yet classified**: the aggregate's `virtualType3Rows` combines missing virtual rows and existing virtual rows with a non-3 `fdType`. Do not label all 44 as malformed or as definitely skipped until that split is queried.
+- Even the 261 Type-3 rows are only candidates: Client helper `0x14104B110` also requires a non-null ItemDescEx `+0xB0` link and a positive recursive ownership result.
+
+Next diagnostic query groups Type 102 by `MISSING_VIRTUAL`, `TYPE_3`, or `OTHER_TYPE_n`; it is recorded in the continuation chat. No Server code or SQL was changed based on this aggregate.
+
+Verification: user-supplied live DB query result; no Server build or live Client verification.
