@@ -27,10 +27,12 @@ Purpose: quick evidence index to avoid repeating reverse engineering. Focused re
 - Collection Mission REQ 1083 and Item Collection renewal are separate systems and cannot stand in for Collection Helper.
 - Helper mission 23769 / group 13360 / condition 62333 uses Type 155 (“Acquire %d titles”).
 - EmblemMissionInfo `fdEmblemNum=155` is a different namespace. Numeric equality is not a linkage.
-- EmblemInfo `fdHiddenRank` is read at record +0x3C and used to search `CClientItemList+0x20`; linked value at node +0x28 is inspected, and type-3 runtime values may expose a condition object at +0xB0.
+- EmblemInfo `fdHiddenRank` at record +0x3C is the key searched in `CClientItemList+0x20`; Type-3 descriptor with linked +0xB0 child is evaluated by the Type155 branch.
 - 305 ItemEX keys intersect EmblemInfo hidden-rank keys among 1,419 unique keys. This does not establish ownership or progress.
 - Candidate resource schemas expose `fdConditionType` / `fdConditionValue`, strongly resembling the predicate child's WORD +0 / DWORD +0x1C pair; mapping is not yet proven.
-- Global registry writer, +0xB0 constructor/producer, fallback map semantics and +0x1A count remain unresolved.
+- Type155 `getAchievedPoint` case 155 at `0x1417321CA` calls Emblem metadata walker `0x14104B110` and counts rows whose linked Type-3 predicate `0x140CB7B10` succeeds. Type155 achievedPoint is therefore an EmblemInfo predicate-match count.
+- The Type-3 predicate's inventory leaf queries per-character Avatar Item cache; `GET_AVATAR_ITEMS_ACK` RawWire 1843 / Logical 1435 populates it via `0x141602530`/`0x141287BB0`. `NetItemInfo` ItemDescNum is +0x06 and `m_count` is +0x1A. This cache is an input, not the Type155 progress store.
+- Server gap: `MissionHolder.UpdateByCondition` has kind-15 / Type154 authoritative override only; Type155 currently follows generic client-supplied achievedPoint. Server `ItemHandle` loads inventory via `usp_getCharacterAvatarItem`, but proc definition and server EmblemInfo mirror are not found in tracked migrations/source.
 - Several candidate helpers were disqualified: refcount helper is not insertion; tree replacement/deep-copy is not insertion; specialized resource-loader trees are distinct from the global singleton root.
 
 ### Reward Step
@@ -39,7 +41,7 @@ Purpose: quick evidence index to avoid repeating reverse engineering. Focused re
 - New ACK header/parser semantics and authoritative reward grant/persistence transaction remain unproven. Do not reuse old grant SQL blindly.
 
 ## Important negative findings / anti-regression rules
-- Do not count the 305 key intersections as Type155 progress.
+- Do not count the 305 key intersections as Type155 progress by themselves; only EmblemInfo rows whose Type-3 predicate passes contribute to the Client Type155 result.
 - Do not equate Emblem ID 155 with Helper Condition Type 155.
 - Do not treat Event Type Notify as Event Mission Status.
 - Do not treat Collection Mission as Collection Helper.
