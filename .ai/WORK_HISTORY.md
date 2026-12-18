@@ -87,3 +87,11 @@ Do not promote static inspection to runtime verification.
 - The procedure definition is not present in tracked migrations; its DB side effects remain unknown.
 - Updated AI_CONTINUITY and NEXT_TASKS. Documentation only; no production source, SQL, opcode or config changes. No build, DB runtime, packet capture or live-client verification.
 - GitHub documentation commit: 781c0a24e247587f029b0a7a7868d69531523369.
+
+
+### Type155 — Server Emblem request dispatch crosswalk
+- Traced `ClientConnection.cs`: `EMBLEM_ACQUIRE_REQ` routes to `Mission.Handle_AcquireEmblem`; `EMBLEM_EVENT_LIST_REQ` and `EMBLEM_USER_INFO_LIST_REQ` route to `UnknownHandle.Handle_FF6602/FF6802`.
+- The two Emblem list handlers currently send static `UnknownPacket12/13` ACK bodies (one Int32 zero; one fixed 20-byte payload) and do not load per-account Emblem state in the inspected C# path.
+- Added these findings and the next Client ACK-consumer proof obligation to `R188607_Type155_Server_Mission_Emblem_Crosswalk.md` and NEXT_TASKS.
+- Documentation only. No production source, SQL, opcode or config changes; no build, DB runtime, packet capture or live-client verification.
+- GitHub documentation commit: 2155fcf12ed963443bd5a0c85852cbb9213d4e70.
