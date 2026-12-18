@@ -123,3 +123,19 @@ The callback table at `0x141F51600` contains entries for `0x1415D04C0`, `0x1415D
 Type155's ordinary Type-3 predicate checks both `+0xE78` and `+0xE88` using the linked descriptor's key at `+0x1C`. Therefore special Type155 conditions can depend on the Client's MyRoom Favor Slot-associated state, in addition to the normal per-character Avatar Item cache. The Server equivalent must account for this path if the target descriptor uses it; the mere existence of the path does not mean every Type155 Emblem does.
 
 This materially narrows the next task: trace the upstream source/callback and payload schema for the two methods, then crosswalk the MyRoom Favor Slot data path to the server's existing MyRoom slot procedures and packet handlers. No source-code or SQL behavior changes are authorized until that relationship is proven.
+
+
+## 11. Server MyRoom slot wire/data crosswalk — candidate upstream source
+
+The Server branch has a concrete MyRoom slot data path that is relevant to the Client callback association, but it is not yet proven to be the exact vector consumed by `0x1415D0530`:
+
+- `AgentServer/AgentServer.Packet/MyRoomHandle.cs` (blob `92b716f042dfb41bed334b274f2d95ac39e82d19`) implements `Handle_GetUserSlotInfo`; it calls `MyRoomGetUserSlotInfo` and sends `Myroom_GetSlotInfoOK`.
+- The same file implements `Handle_SetSlotItemSetting`; the wire row contains a Real Avatar half, optional Costume Avatar half, optional costume-mode byte, slot number, and slot name. It persists the Real half through `usp_myRoomSetSlotItemSetting` and the Costume half/mode in `UserMyRoomSlotSettingInfo` in the same transaction.
+- Its `MyRoomGetUserSlotInfo` helper calls `usp_myRoomGetUserSlotInfo` and reads `fdSlotNum`, `fdSlotName`, Real Avatar fields, Costume Avatar fields, and `costumeMode`.
+- `AgentServer/AgentServer.Packet.Send/Myroom_GetSlotInfoOK.cs` (blob `1a5365a87fadb6546e884aa5366ce2540e559c8b`) serializes a count followed by each slot number, slot name, 15 wear fields + 7 accessory fields + EF + dye padding for the Real half, the same fields for the Costume half, and costume mode.
+- `AgentServer/AgentServer.Packet.Send/Myroom_SetSlotItemSettingOK.cs` (blob `0e8ec0ac1dff0e4e0afe042b8a47d51ece70018a`) serializes the same two Avatar halves and mode for a single slot.
+- `AgentServer/AgentServer.Structuring.Opcode/eMyRoomProtocol.cs` (blob `cb35f5c06ee25b3986e522fdc2d734522963c9c8`) assigns GET_USERSLOT_INFO_REQ/ACK/FAILED to 69/70/71 and PAY_MYROOMSLOT_RESULT_ACK to 73.
+
+This makes the MyRoom slot response a plausible upstream source for the Client's DWORD vector and the FAVOR_SLOT callbacks. However, the current static trace has not yet connected the ACK parser to `0x1415D0530`, nor shown whether the vector consists of slot numbers, ItemDescNums flattened from avatar fields, or another key. The server has a `Myroom_BuyMyRoomSlotOK` ACK serializer, but no matching pay-slot handler was found in the inspected `MyRoomHandle.cs` excerpt; do not infer purchase-path completion from the ACK class alone.
+
+Next, identify the Client's GET_USERSLOT_INFO_ACK / SET_SLOTITEM_SETTING_ACK parser and prove the exact values it places into `+0xE88`. Only then decide whether the Server Type155 predicate must query slot entitlement rows, avatar item values from saved presets, or both.
