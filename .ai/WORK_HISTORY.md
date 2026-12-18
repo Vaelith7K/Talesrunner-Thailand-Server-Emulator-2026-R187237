@@ -76,3 +76,14 @@ Do not promote static inspection to runtime verification.
 - `0x141602530` remains the only identified indexed-map population path via `0x141287BB0`; active caller and packet field mapping for Type155 remain unresolved.
 - Updated AI_CONTINUITY and NEXT_TASKS. Static disassembly only; no production C#/SQL/config changes, build, DB runtime, packet capture or live-client verification.
 - GitHub documentation commits: 059421275ae10aa38f5e90cb900f16b201bd22eb, 9bd492f07262c82db4d909ac2922da6b1a14c0a3, 27a5a2ea1dccfe2d42854ffbc92be416629535da, f70e36cd6a193ad9d0ddb952e3d81d185ee38333.
+
+
+## 2026-12-18 — Type155 Server mission / Emblem path crosswalk
+
+- Added `reports/R188607/R188607_Type155_Server_Mission_Emblem_Crosswalk.md`.
+- Source audit: `Mission.Handle_UpdateMission` validates mission condition/value pairs against loaded definitions and delegates persistence to `MissionHolder.UpdateByCondition`.
+- `MissionHolder.UpdateByCondition` contains a specific kind-15 / condition type 154 Individual Game Record path; the inspected methods do not establish an equivalent Type155 path.
+- `Mission.Handle_AcquireEmblem` calls `usp_emblem_AcquireEmblem` with user number, Emblem number and rankResult=true; this C# path does not populate Client 0x24-byte condition-state records.
+- The procedure definition is not present in tracked migrations; its DB side effects remain unknown.
+- Updated AI_CONTINUITY and NEXT_TASKS. Documentation only; no production source, SQL, opcode or config changes. No build, DB runtime, packet capture or live-client verification.
+- GitHub documentation commit: 781c0a24e247587f029b0a7a7868d69531523369.
