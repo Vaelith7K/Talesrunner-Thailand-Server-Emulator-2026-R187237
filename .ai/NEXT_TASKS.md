@@ -11,7 +11,7 @@ Source of truth:
 - `reports/R188607/R188607_Type155_Server_Mission_Emblem_Crosswalk.md`
 
 Tasks:
-1. Continue from the confirmed `0x141602530` input contract: it receives an R8 vector of 0x24-byte records and passes it to `0x141287BB0` for copying/indexing. Resolve the indirect callback/table owner for `0x141602530` (sole pointer at read-only-data VA `0x141F52A00`, file offset `0x1F51E00`), find the upstream R8 producer, and prove which packet field supplies condition type and whether Type155 (0x9B) reaches it.
+1. Do NOT treat `0x141602530` / `0x141287BB0` as the Type155 progress writer. Their proven caller is `GET_AVATAR_ITEMS_ACK` (RawWire 1843 / Logical 1435), carrying 0x24-byte `NetItemInfo` Avatar Item records; +0x06 is ItemDescNum and +0x1A is item count. Trace Helper Mission Condition Type155 (fdType 155) independently: locate its actual Client parser/consumer, packet field and authoritative progress source.
 2. Keep the Avatar Item cache separate: the Type-3 predicate path checks per-character item ownership using Character ID and ItemDescNum. Trace Helper Condition Type155 semantics separately; do not map Avatar Item count to mission progress.
 3. Finish the recursive predicate `0x140CB7B10` branch map, including Type-4 child recursion, fallback trees and thresholds; preserve the distinction between Helper condition Type155 and Emblem metadata IDs.
 4. Trace the Emblem metadata loader for `tblEmblemInfo.txt` and verify the +0x3C Item ID field and its authoritative data source.
