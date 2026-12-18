@@ -1321,3 +1321,33 @@ The `0x14128B6D0` insertion/update path is reached by callers including `0x1410D
 We now know how the Type155 manager +0x30 nodes are updated and how their +0x28 counter is reset, but the insertion/initialization producer for ordinary nodes in this exact tree remains unlocated. The +0x34/+0x38 values' meaning also remains unknown. Do not infer category labels from the call-site object offsets or from the adjacent qword-keyed singleton. Continue tracing the manager's +0x30 node producer and the source of its initial key/value set; then map the linked descriptor byte +0x04 to the exact Type3 resource field before implementing Server logic.
 
 No Research resource was downloaded or copied. No production C# or SQL changed. No build, database execution, or live Client test was performed.
+
+
+## 70. Corrected D080 attribution and located the Type155 +0x30 population path (2026-12-19)
+
+This section supersedes the D080-to-+0x30 attribution in §69. Re-reading the actual function prologue and its tree base shows that `0x14128D080` starts from `[rcx]`, searches the manager's **+0x00** tree by the QWORD key at node `+0x20`, and writes payload DWORDs at node `+0x34` and `+0x38`. Its caller `0x1410DADF9` passes the manager base directly. It does **not** search manager tree `+0x30`, and its two payload writes must not be attributed to the byte-keyed Type155 +0x30 map. The +0x30 counter operations remain `0x14128D2C0` (+0x28 increment) and `0x1410DEAD0` (+0x28 reset).
+
+### Exact +0x30 tree population interface
+
+A vtable located at `0x141F55078` contains methods `0x141632380` and `0x141632410` (among adjacent methods in the same table). These two virtual methods operate on the Type155 manager returned by `0x14128B8D0`:
+
+- `0x141632380` receives an external tree/container pointer in RDX, saves it as the source, and bulk-copies it into manager tree `+0x30` via `0x140EBCCF0`. If the manager's `+0x38` size field is zero, it first copies the incoming source into `+0x40`; if `+0x38` is nonzero, it clears the current `+0x30` tree before copying the new source. This establishes an actual population/replacement path for the live byte-keyed map and a conditional initial snapshot path. The caller that supplies this source container remains to be located.
+- `0x141632410` receives a record pointer in RDX and upserts that record into both manager trees `+0x30` and `+0x40`. Each lookup uses the record's first byte as key. If the key already exists, it writes the record DWORD at `+0x04` into node DWORD `+0x24`; if missing, it calls `0x14128DDE0` to create the node. The same update/insert logic is then applied to the snapshot tree `+0x40`.
+
+### New-node layout in 0x14128DDE0
+
+The insertion helper is passed a tree container pointer, an output pair, and the source record pointer. For a missing byte key it allocates a 0x30-byte node and writes:
+- source record byte `+0x00` -> node byte `+0x1C` (tree key);
+- source record QWORD `+0x04` -> node QWORD `+0x20`;
+- source record DWORD `+0x0C` -> node DWORD `+0x28`;
+- initializes RB-tree links/sentinel metadata and inserts through `0x14002A880`.
+
+This provides the first concrete producer and raw record-to-node mapping for the Type155 manager's +0x30 byte-keyed tree. The external source collection's semantic field names, producer/caller, and the meaning of linked descriptor byte `+0x04` remain unresolved. Do not infer names or gameplay labels from offsets alone.
+
+### Corrected current state
+
+- Manager `+0x00`: ItemNum/QWORD-keyed record map. `0x14128D080` updates its payload fields `+0x34/+0x38`; §67's external 32-byte record loader remains its bulk producer.
+- Manager `+0x30`: byte-keyed map. `0x141632380` bulk-copies a source tree; `0x141632410` upserts individual records through `0x14128DDE0`; `0x14128D2C0` increments node `+0x28`; `0x1410DEAD0` resets node `+0x28`.
+- Manager `+0x40`: snapshot/restore tree for `+0x30`, also updated by the record upsert method.
+
+No Research resource was downloaded or copied. No production C# or SQL changed. No build, DB execution, or live Client test was performed.
