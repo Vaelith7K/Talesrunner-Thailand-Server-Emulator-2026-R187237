@@ -110,8 +110,8 @@ The prior boolean interpretation of `fdHiddenRank` and the later ItemEX-row-1 in
 - ItemEX loader `0x140CC3430` uses the `CClientItemList +0x20` keyed tree and reads its key from the ItemEX `fdNum` column. Research `script/clientiteminfo/tblavataritemdescex.txt` (blob SHA `fc51cef7123a7fdd398a7faf2b7c05a3e6ae8b92`) contains the exact row `7538,10877,10727,false,0,1`: `fdNum=7538`, `fdVirtualItemDescNum=10877`, `fdSupplyItemDescNum=10727`, `fdHasExpireTime=false`, `fdExpireMinute=0`, `fdCount=1`. This is a direct key match between EmblemInfo row 1's `fdHiddenRank` and an ItemEX record loaded into the secondary tree.
 - The referenced base ItemDesc rows are also present in `script/clientiteminfo/tblavataritemdesc.txt` (blob SHA `cf0cca0a8ff569c4d12c6db1e54141f198caa9d3`): row 10877 is `fdType=4`, category 90002, name `หมิงหมิงหมีเหลือง`; row 10727 is `fdType=3`, category 0, name `เสื้อฮู้ดกันหนาวสีเหลือง 30 วัน`. The supply descriptor's type-3 value is consistent with the enumerator's type-3 special case, but does not prove that the runtime object type at +0x20 is copied from this field.
 - Base ItemDesc loader path `0x140CD0C40`, called while loading `tblAvatarItemDesc.txt`, inserts its parsed item-number values through a separate `CClientItemList +0x60` tree. The ItemEX loader uses `CClientItemList +0x20`. Therefore base ItemDesc row 7538 (which also exists and has a similar Emblem name) is not evidence for the +0x20 lookup; ItemEX row 7538 is the relevant key candidate.
-- The inspected ItemEX loader slice did not expose a direct write to the linked object's +0xB0 condition pointer. The exact object returned at tree-node +0x28, how it relates to VirtualItemDesc/SupplyItemDesc, and where its +0xB0 condition object is constructed remain unresolved.
-- The predicate's account-state dependencies and equivalence to durable user-owned title count remain unresolved. Do not implement Type155 as an owned-title count yet.
+- The linked +0xB0 descriptor attachment is now proven: `0x140CC02E0` parses `tblAvatarItemDescEx.txt`, performs two lookups in CClientItemList+0x20 and attaches the second descriptor pointer at the first descriptor+0xB0. The exact ItemDescEx field-to-key mapping (including the SupplyItemDesc relation) remains unresolved.
+- Type155's Client result is now proven to be the count of EmblemInfo rows whose linked Type-3 predicate succeeds. The exact nested Type-3 child semantics and the Server-side authoritative equivalent remain unresolved; do not reduce it to a simple owned-title count.
 
 Next: trace the ItemEX row 7538 value/object construction and its relationship to ItemDesc 10877/10727; identify the +0xB0 condition-object constructor and then trace the predicate's keyed account-state reads. Keep the raw1778 acquisition-user-list path separate until a direct dependency is proven.
 
@@ -128,7 +128,7 @@ Further disassembly narrows the recursive predicate from a generic boolean evalu
 - This is strong evidence that the recursive predicate evaluates ItemEX-keyed item/account state (including a positive count path and two membership paths), not only static EmblemInfo metadata. The exact meaning of the condition-type enum, the two fallback trees, the `+0x1A` count field, and the type-3 `+0xB0` object remain unlabelled. Do not equate these checks with durable title ownership without mapping the resource semantics.
 - For EmblemInfo row 1, the ItemEX key is 7538, whose ItemEX row references VirtualItemDesc10877 and SupplyItemDesc10727. The predicate's actual child condition records may contain additional keys/types; the current evidence does not prove that the `fdHiddenRank` value itself is the final inventory item key passed to `0x141288B00`.
 
-Next: map the condition-type word and the `+0x1C` key fields to the `EssenCollectiveRequiredCondition` / `ScriptCollectiveAttrConditionDesc` resource data if those resource files can be obtained, then trace where the type-3 `+0xB0` object is attached to ItemEX values. Keep ownership/title semantics as unresolved until that crosswalk is proven.
+Next: map the Type-3 descriptor WORD +0 and DWORD +0x1C to the exact ItemDescEx resource columns; current call contract indicates Character ID and ItemDescNum in the Avatar Item ownership leaf. Decode the recursive child flags and fallback trees, then establish the Server-side EmblemInfo + inventory equivalent. The +0xB0 attachment itself is proven.
 
 
 ## 2026-12-18 — Type-3 registry writer and predicate/state-map data path update
@@ -143,7 +143,7 @@ The two lookup keys are read from parsed row vector elements at offsets +0x60 an
 
 ### Type155 evaluator join and recursive predicate
 
-The already-traced Type155 evaluator `0x14104B110` walks Emblem metadata entries, reads Item ID at metadata+0x3C, resolves that ID through CClientItemList+0x20, requires a Type-3 descriptor and non-null +0xB0 link, then invokes recursive predicate `0x140CB7B10`. Qualifying Emblem metadata pointers are accumulated in the output vector. This preserves the important distinction: Helper condition Type155 is the condition/evaluator type; Emblem metadata IDs are data keys and must not be equated with the number 155.
+The already-traced Type155 evaluator `0x14104B110` walks Emblem metadata entries, reads EmblemInfo `fdHiddenRank` at metadata+0x3C, resolves that key through CClientItemList+0x20, requires a Type-3 descriptor and non-null +0xB0 link, then invokes recursive predicate `0x140CB7B10`. Qualifying Emblem metadata pointers are accumulated in the output vector. This preserves the important distinction: Helper condition Type155 is the condition/evaluator type; Emblem metadata IDs are data keys and must not be equated with the number 155.
 
 ### Predicate lookup into player condition-state maps
 
