@@ -541,3 +541,17 @@ The inspected `LoginHandle`, `LoginTrafficManager`, `FirstLoginHandle`, `ClientC
 This narrows both data-provenance investigations: the current source has serializers for empty PC Room and Membership lists, but no demonstrated active send path and no authoritative data query. Next, find their callsites (if any), then locate the real PC Room and KeepItemList membership owners. Do not turn these zero-list placeholders into the final implementation.
 
 Static source inspection and Client disassembly only. No production code, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client change/test was performed.
+
+## 28. Membership record DWORD-1 filter baseline resolves to zero (2026-12-18)
+
+A full-image RTTI/vtable cross-check identifies the dispatcher object and narrows the first membership-record DWORD filter:
+
+- RTTI for `CNetClientManager` resolves four MSVC subobject vtables at object offsets 0, 8, 0x10 and 0x18. The vtable at `0x141D78028` (the +8 subobject) has `0x1406C7380` as its first entry; this is the Client `CNetClientManager::dispatchPacket` routine containing the RawWire 430/1601 parser branches.
+- The corresponding global manager storage is initialized from `0x142A9C6E0` by the static initializer at `0x1406C4AC0`; it writes the four class vptrs at offsets 0, 8, 0x10 and 0x18. The dispatch subobject therefore uses the +8 base adjustment when interpreting its `this` pointer.
+- For that observed global instance, the memory corresponding to dispatch `this + 0x6944` (global base + 0x694C = `0x142AA302C`) is zero in the executable's initial data image.
+- A full disassembly search for displacement `0x6944` finds only the three parser references already identified: GET compares DWORD 1 to this field; REMOVE compares DWORD 1 to this field; REMOVE then writes zero. No nonzero direct store to this field exists in the executable's disassembly.
+- Consequently, the observed global dispatcher's membership parser baseline accepts only records whose first DWORD is **0**. This narrows the wire filter behavior, but does not identify the first DWORD's semantic label. Indirect alias writes or whole-object copy paths are not excluded by the direct-reference audit, so do not yet call the field a reserved value or a specific user/character/category ID.
+
+Next: search for indirect/bulk initialization of the manager subobject and obtain a real GET/REMOVE packet capture to determine whether the first DWORD is always zero on the wire or varies with another runtime instance. The second DWORD remains the Keep ItemNum key; its exact database/resource column is still unresolved.
+
+Static PE/RTTI/disassembly analysis only. No production code, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client change/test was performed.
