@@ -704,3 +704,25 @@ Implementation implication:
 - The Server should not invent a new Type-3 traversal if `getRealItemNum()` already models the linked supply descriptor. First prove that the Client +0xB0 target is the same value as `m_iSupplyItemDescNum`, then prove how that supply descriptor's ItemNum maps to the membership/PC Room key. The DB `usp_getItemDescNum` body and `tblAvatarItemDesc` DDL are still required.
 
 Static Client disassembly and Server source only; no SQL, production code, opcode map, build, DB runtime, or Live Client test was changed/performed.
+
+## 38. Emblem SQL and Server model corroborate the Type-3 supply-link candidate
+
+The +0xB0 candidate from §37 now has an independent Server SQL cross-check:
+
+- The supplied `usp_emblem_AcquireEmblem` definition resolves an optional supply descriptor through `tblAvatarItemDescEx.fdVirtualItemDescNum -> fdSupplyItemDescNum`; duplicate detection checks both the Emblem item and its supply item.
+- The current Server `ItemDataFromDatabase` exposes `m_iSupplyItemDescNum`; `getRealItemNum()` and `getSupplyItemNum()` return this field for Type 3. `ItemHolder.LoadItemInfo` fills it from the `supplyItemDescNum` result of `usp_getItemDescNum`.
+- The research crosswalk has a concrete Type155 candidate: Emblem metadata row `fdNum=155`, `fdHiddenRank=41013`, `fdItemNum=41014`; the ItemDescEx row keyed `41013` has candidate `fdVirtualItemDescNum=76183` and `fdSupplyItemDescNum=76177`.
+- Client `_loadItemDescEx` resolves two ItemDesc descriptors and stores the second at the first descriptor's `+0xB0` (`0x140CC0F0A`). Type155 follows +0xB0 for Type 3 before reading the linked descriptor's ItemNum. The SQL virtual->supply chain and Server Type-3 supply resolver make the strongest current candidate that the linked descriptor is the supply descriptor (candidate key 76177), not the virtual descriptor (76183).
+- This remains a candidate because the exact Client CSV token mapping and the matching base `tblAvatarItemDesc` row for 76177 are not available. Do not yet claim that 76177 is the final ItemNum; it is the candidate linked descriptor's ItemDescNum/key. Its ItemNum must be read from the base ItemDesc row at descriptor `+0x1C`.
+
+Keep these identifiers separate:
+- Emblem metadata ID: 155.
+- Emblem hidden-rank lookup key: 41013.
+- Emblem reward ItemNum: 41014.
+- ItemDescEx virtual descriptor candidate: 76183.
+- ItemDescEx supply descriptor candidate: 76177.
+- Type155 fallback key: ItemNum at the linked runtime descriptor `+0x1C`.
+
+Next: obtain `SHOW CREATE TABLE tblAvatarItemDesc`, `SHOW CREATE PROCEDURE usp_getItemDescNum`, and the exact resource row for ItemDescNum/key 76177; then verify whether the Client +0xB0 pointer equals Server `m_iSupplyItemDescNum`.
+
+Static Client disassembly, supplied SQL definition, and current Server source only; no DB runtime or code change.
