@@ -1097,3 +1097,24 @@ Next:
 - No Type155 production implementation should consume this auxiliary bundle until its membership/eligibility semantics and active Emblem applicability are resolved.
 
 Verification: direct `llvm-objdump` xref scan and disassembly of `0x14128C360`, `0x14128C690`, plus caller sites. Static binary analysis only; no production code/SQL changes, DB execution, build, or live Client test.
+
+
+## 61. Shared Server Avatar inventory reader extracted without changing packet policy (2026-12-19)
+
+A narrow Server refactor now makes the existing per-character Avatar inventory read reusable by a future authoritative Type155 evaluator.
+
+Added `AgentServer.Database.CharacterAvatarItemRepository.LoadCharacterAvatarItems(userNum, character, position)`:
+- Calls the existing `usp_getCharacterAvatarItem` procedure with the same three parameters: `usernum`, `pcharacter`, and `position`.
+- Preserves the exact existing `NetItemInfo` projection: ItemDescNum, character, position, kind, count, exp, using flag, got timestamp, nullable expire timestamp, and `m_bHasExpireTime`.
+- Groups returned rows by `m_character`, matching the previous `ItemHandle.getCharacterAvatarItem` dictionary shape.
+
+The existing `ItemHandle.getCharacterAvatarItem` now delegates only the DB read/mapping to this repository. It still owns:
+- first-request full inventory behavior (`isRecvAllofCharItem`);
+- `GetOwnedCharacterIds` filtering and requested-character inclusion;
+- empty ACK behavior;
+- 1,630-item page splitting and start-index calculation;
+- `GET_AVATAR_ITEMS_ACK` serialization.
+
+The new source file is included in `AgentServer.csproj`. A source acceptance script was added at `tools/tests/type155_avatar_inventory_repository_acceptance.js`. Equivalent in-tool source assertions passed for procedure/parameter/field preservation, expiry handling, handler delegation, packet-policy retention, and project inclusion. The committed Node script itself has not been executed.
+
+Boundary: this is a behavior-preserving data-access extraction only. It does not implement Type155, alter SQL, infer expiry/count ownership semantics, or add any new packet path. No C# build, DB runtime, or live Client test has been performed. Before the Type155 evaluator consumes this repository, validate the stored-procedure output against a live account with representative items across multiple characters and expiry/count states.
