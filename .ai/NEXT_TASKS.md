@@ -154,3 +154,11 @@ Source: `reports/R188607/R188607_Whole_Server_Architecture_Inventory.md`
 - Separate Type101 Emblem UI/acquisition semantics remain open; do not generalize the Type155 filter to all Emblem behavior.
 - Detailed proof: reports/R188607/R188607_Type155_Server_Mission_Emblem_Crosswalk.md §37.
 
+
+
+### Full Emblem catalog gate — 2026-12-19
+
+- The user's live aggregate confirms 1,420 Emblem rows: 305 unique ItemDescEx matches, 1,115 without ItemDescEx, and zero duplicate fdNum matches in this Emblem join. Of the 1,115 misses, 969 have a Base ItemDesc row and 146 have no Base ItemDesc row.
+- Client Type155 helper requires an ItemDescEx lookup hit; it does not fall back to Base ItemDesc when that lookup misses. Therefore all 1,115 no-ItemDescEx Emblems are excluded from the Type155 candidate vector. The 305 matches are an upper bound only, not achievedPoint.
+- Next user DB validation: execute the read-only virtual Type-3 / supply descriptor existence aggregate recorded in crosswalk §38. Then continue binary mapping of all recursive predicate branches before designing Server implementation.
+
