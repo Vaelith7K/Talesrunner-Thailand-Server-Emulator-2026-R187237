@@ -680,3 +680,20 @@ What is still unknown: the human-readable column name for positional index 20 in
 Next: obtain the exact R188607 `tblAvatarItemDescEx.txt` resource/header (or a matching authoritative schema) and map positional column 20 by name; then reconstruct the child rows for representative Type-102 Emblems and compare them to the 44 Type-4 candidates. No production code or SQL changed.
 
 Verification: static disassembly of uploaded binary SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; literal bytes verified through PE section mapping. No SQL runtime, build, or live Client test.
+
+
+## 44. Correction: +0x56 TRUE flag belongs to base tblAvatarItemDesc, not ItemDescEx (2026-12-19)
+
+A direct re-disassembly of the uploaded R188607 executable corrected the attribution made in §43.
+
+- The parser at `0x140CC2200–0x140CC2463` is part of the base ItemDesc row parser, not the ItemDescEx parser. Its surrounding field sequence writes DWORDs into base descriptor offsets `+0x14,+0x18,+0x48,+0x4C,+0x50` and boolean bytes `+0x54,+0x55,+0x56,+0x60`.
+- At `0x140CC2367` it selects positional token index `0x14` (20); at `0x140CC23BF` it writes the result of comparing that token to the literal at `0x141CEABB0` into descriptor byte `+0x56`. The literal resolves to ASCII `TRUE`; the `sete` means exact string equality produces byte 1.
+- The base resource is `script/ClientItemInfo/tblAvatarItemDesc.txt` (resource-path evidence around VA `0x141D86680`; parser/loader path around `0x140CC3430`). It is **not** `tblAvatarItemDescEx.txt`.
+- The ItemDescEx resource has a separate six-column header: `fdNum,fdVirtualItemDescNum,fdSupplyItemDescNum,fdHasExpireTime,fdExpireMinute,fdCount`. Therefore §43's statement that column index 20 belongs to ItemDescEx is withdrawn. Do not use that attribution.
+- The recursive Type-4 child evaluator still tests the resolved base descriptor's byte `+0x56 == 0`; the boolean is therefore sourced from the base ItemDesc resource row attached to that child, not from the 6-column ItemDescEx row.
+
+What remains open: the human-readable field name at positional index 20 in the exact R188607 `tblAvatarItemDesc.txt` header. The resource path and positional index are proven, but the target Client resource/header has not been recovered in this work session. Do not infer the field name from SQL column names or from a different Client revision.
+
+Next: recover the exact R188607 base ItemDesc resource/header; map index 20 by name; then use the already-proven ItemDescEx virtual/supply keys to retrieve the corresponding base rows for representative Type-102 Type-4 children. No production code or SQL changed.
+
+Verification: direct `llvm-objdump` disassembly of uploaded binary SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; ASCII literal verified from PE image. Static analysis only; no DB runtime, build, or live Client test.
