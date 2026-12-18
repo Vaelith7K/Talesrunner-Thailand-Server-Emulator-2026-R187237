@@ -341,3 +341,13 @@ Accordingly, Section 17's 'first upstream +0xE88 vector source' conclusion is do
 4. Keep the +0xE78 tree source as a separate unresolved path.
 
 Static disassembly only of executable SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. No Server production code, SQL, opcode mapping, or runtime configuration was changed; no build, DB runtime, packet capture, or Live Client test was performed.
+
+### 18.1. Virtual slot +0x350 is reused; slot-offset matching is insufficient
+
+A second independent callsite confirms that +0x350 is not a globally unique function signature:
+
+- At 0x140501148, the Client calls vtable slot +0x350 on the object in RDI after setting RCX=this and carrying a DWORD player index in EDX. The call returns a Boolean used as a gate. No DWORD-vector pointer is passed.
+- This is a distinct callsite/object path from ZombieMode 0x14058E591, where the second argument is the selected 0x40-byte bucket element.
+- Therefore, the fact that the CTRNetEventHandler vtable has 0x1415D0530 at +0x350 cannot identify the target of another object's +0x350 call. The callsite's actual object vtable must be resolved.
+
+This strengthens the Section 18 correction: the ZombieMode dispatch must not be counted as an upstream +0xE88 vector producer until its exact vtable is established.
