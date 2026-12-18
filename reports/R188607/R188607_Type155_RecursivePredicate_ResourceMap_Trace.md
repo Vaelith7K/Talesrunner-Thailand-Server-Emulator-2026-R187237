@@ -1379,7 +1379,7 @@ The pointer slots immediately following the two map methods were inspected to av
 
 - Slot `0x141F54C98` points to `0x141632560`.
 - Slot `0x141F54CA0` points to `0x141632600`.
-- `0x141632560` obtains the singleton returned by `0x1410C BBC0` (actual function address `0x1410CBBC0`, global object pointer `0x142B37470`), calls `0x140C6A600` on the separate global object at `0x14298BC48`, then writes zero to byte offset `+0x2279` of the first object.
+- `0x141632560` obtains the singleton returned by `0x1410CBBC0` (actual function address `0x1410CBBC0`, global object pointer `0x142B37470`), calls `0x140C6A600` on the separate global object at `0x14298BC48`, then writes zero to byte offset `+0x2279` of the first object.
 - `0x141632600` performs the corresponding write of one to byte `+0x2279`, but only when its integer argument equals `0x0E`; it also calls `0x140C6A600` on `0x14298BC48`.
 - `0x140C6A600` itself consults an object at offset `+0x1F0` of its argument, checks a state DWORD at `+0x248`, and dispatches three virtual methods at vtable offsets `+0x20`, `+0x50`, and `+0x80`. This is a separate stateful object interaction.
 
