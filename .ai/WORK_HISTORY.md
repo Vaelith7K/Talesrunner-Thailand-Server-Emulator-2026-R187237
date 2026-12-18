@@ -164,3 +164,11 @@ Do not promote static inspection to runtime verification.
 - Client `EMBLEM_USER_INFO_LIST_ACK` (RawWire 939 / Logical 1571) parses user-info records into a separate object buffer at `+0x93D8`; its final callback slot 268 targets `0x140029BC0` (`ret 0`).
 - Type155 evaluator enumerates the static `tblEmblemInfo` tree at `CTREmblemManager+0x10`, not the Emblem event tree at `+0xD0` or the separate user-info buffer. The Server placeholder ACKs remain a separate Emblem UI gap and are not proven inputs to Type155 achievedPoint.
 - Added Section 15 to Server/Emblem crosswalk. No production code/SQL changes or runtime tests.
+
+
+## 2026-12-18 — Identified Type-3 predicate's EndGameBonus auxiliary map
+
+- The Type-3 predicate special branch at descriptor `+0x4C` / WORD `+0x02 == 0xC8` queries global map `0x142B43F40` through `0x14128B280` / `0x14128B630`.
+- Traced a population path labeled `EndGameBonus`: caller `0x1415D0E89` passes the `EndGameBonus` resource label into `0x1415D0EC0`, which uses `0x14128B280` and map builder `0x14128B320`. Therefore this auxiliary map is associated with EndGameBonus data; it is not proven to be CollectiveAttr.
+- A separate map bundle at `0x142B43F60` is accessed through `0x14128B8D0` by the special `+0x138` / `0x438` predicate branch; its owner remains unresolved.
+- Updated StateContext Section 43, Server crosswalk Section 12, AI continuity, NEXT_TASKS and work history. No production changes or runtime tests.
