@@ -1,5 +1,7 @@
 # R188607 Type155 — Collective Condition Resource Crosswalk
 
+> **Current state:** Type155 Client evaluation is proven to count EmblemInfo rows whose `fdHiddenRank` key resolves through CClientItemList+0x20 to a Type-3 descriptor and successful linked predicate. The per-character Avatar Item cache is an input; it is not the progress store. This report now focuses on whether the separate Collective builder/checker contributes to the linked Type-3 child schema and on Server-side authoritative data.
+
 - Target Client: R188607
 - Server branch: `work/r187237-room-inner-opcode-compat`
 - Research resource repository: `Vaelith7K/TalesRunner-R188607-Server-Research`, branch `main`
