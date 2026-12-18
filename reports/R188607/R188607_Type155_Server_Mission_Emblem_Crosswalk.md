@@ -608,3 +608,24 @@ Interpretation:
 Next diagnostic query groups Type 102 by `MISSING_VIRTUAL`, `TYPE_3`, or `OTHER_TYPE_n`; it is recorded in the continuation chat. No Server code or SQL was changed based on this aggregate.
 
 Verification: user-supplied live DB query result; no Server build or live Client verification.
+
+## 40. Live DB result — Type 102 Type-4 virtual descriptors (2026-12-19)
+
+The user classified all 305 Type-102 Emblem rows after the §39 aggregate. Result:
+
+| Virtual descriptor status | Rows |
+|---|---:|
+| `fdType = 3` | 261 |
+| `fdType = 4` | 44 |
+| Missing virtual descriptor | 0 |
+| **Total** | **305** |
+
+Interpretation:
+- The 44 rows are not missing virtual descriptors; they resolve to base descriptors with `fdType = 4`.
+- They must not be discarded merely because they are not Type 3. The Client recursive predicate `0x140CB7B10` has a Type-4 branch that traverses child descriptors in the `[+0xD0, +0xD8)` range and only treats a recursive child result as successful when child byte `+0x56 == 0`.
+- The existing aggregate only establishes the virtual descriptor type. It does not establish child count, child descriptor links, recursive success, or the final Emblem ownership result for these 44 rows.
+- The Client Emblem enumerator's outer ItemDescEx gate still requires its resolved ItemDescEx descriptor type check and non-null `+0xB0` link. Confirm the exact object/descriptor layer for the Type-4 rows before translating the child traversal into SQL; do not assume the base virtual row's `fdType=4` alone proves the outer gate.
+
+Next proof: inspect the 44 exact Emblem keys, ItemDescEx virtual/supply descriptor numbers, and the Type-4 descriptor child representation in the active R188607 schema/resource. Then map each child through the same recursive evaluator and child `+0x56 == 0` rule. No Server code or SQL was changed from this aggregate.
+
+Verification: user-supplied live DB query result; no build or live Client test.
