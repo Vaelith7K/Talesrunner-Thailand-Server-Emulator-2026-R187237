@@ -67,7 +67,7 @@ Constructor evidence:
 - Relative to singleton base `0x142B43090`, these are offsets `+0xE78`, `+0xE88`, and `+0xE98`.
 - The Type155 leaf helpers explicitly query only `+0xE78` and `+0xE88`; `+0xE98` is initialized but is not part of those two helper calls.
 
-This proves the fallback sets belong to the Client's shared Avatar Item/state manager singleton, not to the Emblem DB tables and not to `CCollectiveAttrBuilder`. Their population writers are now identified: `0x1415D04C0` replaces `+0xE78` from a source tree; `0x1415D0530` rebuilds `+0xE88` from a DWORD vector; and `0x1415D06D0` removes keys from `+0xE88`. The erase path logs MyRoom Favor Slot result-reason strings, tying the `+0xE88` update family to MyRoom Favor Slot handling. Exact payload meaning and upstream packet/callback ownership remain unresolved; see §10.
+This proves the fallback sets belong to the Client's shared Avatar Item/state manager singleton, not to the Emblem DB tables and not to `CCollectiveAttrBuilder`. Their population writers are now identified: `0x1415D04C0` replaces `+0xE78` from a source tree; `0x1415D0530` rebuilds `+0xE88` from a DWORD vector; and `0x1415D06D0` removes keys from `+0xE88`. Correction (2026-12-18; see §19): the `+0xE88` erase method references `CKeepItemList::deleteMembershipItem` strings, not FAVOR_SLOT strings. The `+0xE88` state is a KeepItemList membership-item set; MyRoom Favor Slot methods are a separate path. Exact payload meaning and upstream packet/callback ownership remain unresolved; see §10.
 
 ## 6. Separate global and auxiliary condition maps
 
@@ -107,7 +107,7 @@ Before implementation, resolve:
 
 ## 9. Next task
 
-Continue P0 Type155 by tracing the upstream callers and payload meanings for the MyRoom Favor Slot-associated `+0xE88` writer and its companion `+0xE78` tree-copy writer. Then identify writers for the four auxiliary bundle trees. In parallel, resolve ItemDescEx's two parsed lookup columns against target descriptor rows. Keep all work static and evidence-led until the full predicate inputs can be reproduced server-side.
+Continue P0 Type155 by tracing the authoritative Server data source and key semantics for the KeepItemList membership-item `+0xE88` set, and the separate `+0xE78` tree-copy writer. Then identify writers for the four auxiliary bundle trees. In parallel, resolve ItemDescEx's two parsed lookup columns against target descriptor rows. Keep all work static and evidence-led until the full predicate inputs can be reproduced server-side.
 
 
 ## 10. Newly identified fallback-map writers and MyRoom Favor Slot association
@@ -116,11 +116,11 @@ The fallback maps are not read-only placeholders; Client code has explicit updat
 
 - `0x1415D04C0` obtains the singleton via `0x1412887B0`, sets destination to singleton `+0xE78`, and tail-calls `0x14012C060` with the supplied source tree. `0x14012C060` clears the destination tree and copies the source nodes. This proves a full map-replacement writer for `+0xE78`; the producer and key/value meaning of the source tree are not yet identified.
 - `0x1415D0530` obtains a DWORD vector from its input using `0x1400D8AA0`, clears singleton `+0xE88` via `0x1400E9430`, then inserts the vector's DWORD values into the ordered tree. Tree keys are stored at node `+0x1C`.
-- `0x1415D06D0` copies an incoming DWORD vector, searches each key in singleton `+0xE88`, and erases matching nodes via `0x14015B390`. Missing-key handling references the Client strings `FAVOR_SLOT_RESULT_FAILED_REASON_UNKNOWN` and `FAVOR_SLOT_RESULT_FAILED_REASON_INSERT_FAILED_SLOT`.
+- `0x1415D06D0` copies an incoming DWORD vector, searches each key in singleton `+0xE88`, and erases matching nodes via `0x14015B390`. Its logging references `CKeepItemList::deleteMembershipItem` strings (`Not Keep ItemNum`, `Remain Count`), confirming KeepItemList membership-item semantics.
 
-The callback table at `0x141F51600` contains entries for `0x1415D04C0`, `0x1415D0530`, and `0x1415D06D0`. The strings used by the erase path are within the `CTRMyRoomFavorSlotInfoManager` message family (including `onRecvMyRoomPayMyRoomSlotResultFailed`). This associates the `+0xE88` rebuild/erase path with MyRoom Favor Slot handling and places the `+0xE78` tree-copy method in the same callback table. It is not yet proven whether the DWORDs are slot IDs, ItemDescNums, or another MyRoom key; do not hardcode that interpretation.
+RTTI identifies vtable `0x141F51F08` as `CTRNetEventHandler`; its relevant entries are `+0x338 -> 0x1415D04C0` (`+0xE78` replacement), `+0x350 -> 0x1415D0530` (`+0xE88` rebuild), and `+0x358 -> 0x1415D06D0` (`+0xE88` erase). The FAVOR_SLOT strings belong to separate MyRoom manager methods around `0x141299...` and the SET ACK callback path; they do not establish the owner of `+0xE88`. The GET/REMOVE membership-item packet source is documented in §19.
 
-Type155's ordinary Type-3 predicate checks both `+0xE78` and `+0xE88` using the linked descriptor's key at `+0x1C`. Therefore special Type155 conditions can depend on the Client's MyRoom Favor Slot-associated state, in addition to the normal per-character Avatar Item cache. The Server equivalent must account for this path if the target descriptor uses it; the mere existence of the path does not mean every Type155 Emblem does.
+Type155's ordinary Type-3 predicate checks both `+0xE78` and `+0xE88` using the linked descriptor's key at `+0x1C`. Therefore special Type155 conditions can depend on the Client's KeepItemList membership-item state, in addition to the normal per-character Avatar Item cache. The Server equivalent must account for this path if the target descriptor uses it; the mere existence of the path does not mean every Type155 Emblem does.
 
 This materially narrows the next task: trace the upstream source/callback and payload schema for the two methods, then crosswalk the MyRoom Favor Slot data path to the server's existing MyRoom slot procedures and packet handlers. No source-code or SQL behavior changes are authorized until that relationship is proven.
 
@@ -136,7 +136,7 @@ The Server branch has a concrete MyRoom slot data path that is relevant to the C
 - `AgentServer/AgentServer.Packet.Send/Myroom_SetSlotItemSettingOK.cs` (blob `0e8ec0ac1dff0e4e0afe042b8a47d51ece70018a`) serializes the same two Avatar halves and mode for a single slot.
 - `AgentServer/AgentServer.Structuring.Opcode/eMyRoomProtocol.cs` (blob `cb35f5c06ee25b3986e522fdc2d734522963c9c8`) assigns GET_USERSLOT_INFO_REQ/ACK/FAILED to 69/70/71 and PAY_MYROOMSLOT_RESULT_ACK to 73.
 
-This makes the MyRoom slot response a plausible upstream source for the Client's DWORD vector and the FAVOR_SLOT callbacks. However, the current static trace has not yet connected the ACK parser to `0x1415D0530`, nor shown whether the vector consists of slot numbers, ItemDescNums flattened from avatar fields, or another key. The server has a `Myroom_BuyMyRoomSlotOK` ACK serializer, but no matching pay-slot handler was found in the inspected `MyRoomHandle.cs` excerpt; do not infer purchase-path completion from the ACK class alone.
+This MyRoom slot response is a separate Client record/UI path, not the source of the `+0xE88` membership-item vector. The GET/SET ACK parsers process full slot records and do not project the DWORD vector passed to the `+0xE88` writer; §19 identifies the separate GET/REMOVE_MEMBERSHIPITEM_INFO packet path. Keep this crosswalk for MyRoom implementation work, but do not use it to infer Type155 membership-item keys.
 
 Next, identify the Client's GET_USERSLOT_INFO_ACK / SET_SLOTITEM_SETTING_ACK parser and prove the exact values it places into `+0xE88`. Only then decide whether the Server Type155 predicate must query slot entitlement rows, avatar item values from saved presets, or both.
 
@@ -147,7 +147,7 @@ The R188607 executable's string table contains the central `CNetClientManager::_
 
 A separate Client function at `0x1411558D0` indexes a per-slot array rooted at object `+0x1380`, using a `0x368`-byte stride and reading a field at per-entry `+0x358`. This is consistent with a cached MyRoom slot-record array, but it is not yet the ACK parser and does not prove the contents of the DWORD vector passed to `0x1415D0530`.
 
-Working hypothesis (not implementation-ready): the `+0xE88` DWORD set may contain ItemDescNums flattened from the Real/Costume Avatar fields of saved MyRoom presets. This is a better fit than assuming the DWORDs are slot numbers because Type155 passes the same linked-descriptor key into the normal Avatar Item lookup and both fallback-set lookups. Still, the Client parser path must prove whether the vector contains avatar item IDs, slot numbers, or another key. Keep this as a hypothesis only.
+Superseded by §19: the `+0xE88` vector is populated through the GET_MEMBERSHIPITEM_INFO packet path, not by flattening MyRoom Real/Costume Avatar records. The exact semantic domain of the raw KeepItemNum keys (including whether they equal ItemDescEx `fdNum` / EmblemInfo `fdHiddenRank`) remains to be proven against authoritative Server/resource data.
 
 
 ## 12. R188607 Client MyRoom slot ACK parser — wire-to-record boundary (2026-12-18)
@@ -351,3 +351,48 @@ A second independent callsite confirms that +0x350 is not a globally unique func
 - Therefore, the fact that the CTRNetEventHandler vtable has 0x1415D0530 at +0x350 cannot identify the target of another object's +0x350 call. The callsite's actual object vtable must be resolved.
 
 This strengthens the Section 18 correction: the ZombieMode dispatch must not be counted as an upstream +0xE88 vector producer until its exact vtable is established.
+
+
+## 19. GET/REMOVE_MEMBERSHIPITEM_INFO directly maintain the +0xE88 KeepItemList set (2026-12-18)
+
+### 19.1 Client packet IDs and parser branches
+
+The R188607 opcode table `tools/trgame_client_opcodes_R188607.tsv` (blob SHA `32dad2c7b2b50c2722244571ded5dd295989d280`) names the relevant server-to-client packets:
+
+- Raw opcode `430` (`0x1AE`): `eServer_GET_MEMBERSHIPITEM_INFO`.
+- Raw opcode `1601` (`0x641`): `eServer_REMOVE_MEMBERSHIPITEM_INFO`.
+
+Both branches are in the statically identified `CNetClientManager::dispatchPacket` function at `0x1406C7380`. Its jump table at `0x1406E5B88` maps subprotocol `0x1AE` to GET branch `0x1406C7EB9` and `0x641` to REMOVE branch `0x1406C7F94`.
+
+Both branches implement the same record projection:
+
+1. Initialize a 24-byte `std::vector<DWORD>` on the stack (`0x140048810` initializes it; `0x140048940` appends a DWORD).
+2. Read a 32-bit record count via `0x1406BC2C0`.
+3. For each record, read two DWORDs via `0x1406BAD10`.
+4. Compare the first DWORD against the `CNetClientManager` field at `+0x6944`; only matching records contribute.
+5. Append the second DWORD unchanged to the vector.
+6. GET dispatches that vector through the interface pointer at `CNetClientManager+0x6610`, vtable slot `+0x350`. REMOVE dispatches the vector through the same interface's slot `+0x358` (and clears the `+0x6944` field after processing).
+
+The relevant RTTI-identified `CTRNetEventHandler` vtable at `0x141F51F08` maps `+0x350 -> 0x1415D0530` (rebuild singleton `+0xE88` from the supplied DWORD vector) and `+0x358 -> 0x1415D06D0` (erase matching keys from `+0xE88`). The exact dynamic vtable pointer stored at `CNetClientManager+0x6610` is not independently resolved at this dispatch site, so the class identity is a strong static correspondence rather than runtime proof; the paired GET/REMOVE signatures and writer behavior align.
+
+### 19.2 +0xE88 ownership and key semantics
+
+The erase routine `0x1415D06D0` references the Client log strings `CKeepItemList::deleteMembershipItem Not Keep ItemNum=[%d]` and `Remain Count=[%d]`. This identifies singleton `+0xE88` as the Client KeepItemList membership-item set. The earlier association of this set with MyRoom FAVOR_SLOT result strings was incorrect: those FAVOR_SLOT strings are referenced by separate MyRoom manager functions around `0x141299...`; the MyRoom SET ACK callback `0x141298280` is a separate record-merge path.
+
+The packet's first DWORD is compared with manager field `+0x6944`, but that field's semantic name is not resolved. The second DWORD is passed raw into the KeepItemList key set. Its exact domain (for example, whether it is ItemDescEx `fdNum`, a Keep ItemNum alias, or another descriptor key) must still be proven against authoritative Server/resource data. Do not infer the domain solely from numeric intersections with EmblemInfo `fdHiddenRank`.
+
+### 19.3 Current Server gap
+
+- `AgentServer/AgentServer.Packet.Send/LoginUnknownResponse3.cs` (blob SHA `8808310ee5e044efe5d98f0e9ebadf031c67a621`) writes `eServer_GET_MEMBERSHIPITEM_INFO` followed by `ns.Write(0)`: an empty count placeholder.
+- The inspected `LoginHandle` -> `LoginTrafficManager.LoginProcess` path does not send `LoginUnknownResponse3`; no active send site was found in that login flow. No `REMOVE_MEMBERSHIPITEM_INFO` sender class/path was found in the current AgentServer/RoomServer source tree.
+- `SetMemberItemDesc` / `SetItemDescTableEx` are set-item group descriptor structures; no caller/data link from them to the KeepItemList packet has been proven. Do not conflate the two systems.
+- The available Library copy of `tr_game_db_utf8mb4.sql` is a 134-byte Git LFS pointer for a 175,143,181-byte payload; the actual main schema is unavailable in this session. The small `make_db.sql` and `tr_game_db_log_utf8mb4.sql` files do not establish a KeepItemList table or procedure. No membership table/procedure name is asserted.
+
+### 19.4 Next steps
+
+1. Find the authoritative Server data owner and SQL/resource source for KeepItemList membership items, including the meaning of the pair's first DWORD and the raw second DWORD key.
+2. Trace login/acquisition/removal flows and implement GET/REMOVE packet senders only after the table/procedure and transaction ownership are proven.
+3. Verify whether KeepItemList keys match ItemDescEx `fdNum` / EmblemInfo `fdHiddenRank`; only then integrate this fallback into the Server Type155 predicate.
+4. Keep the `+0xE78` tree source and four auxiliary bundle maps as separate unresolved Type155 inputs.
+
+Static Client disassembly and Server source inspection only. No production code, SQL, opcode mapping, or runtime configuration changed; no build, DB runtime, packet capture, or Live Client test was performed.
