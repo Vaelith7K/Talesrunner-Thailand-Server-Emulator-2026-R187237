@@ -16,7 +16,7 @@ Tasks:
 3. Finish the recursive predicate `0x140CB7B10` branch map, including Type-4 child recursion, fallback trees and thresholds; preserve the distinction between Helper condition Type155 and Emblem metadata IDs.
 4. Trace the Emblem metadata loader for `tblEmblemInfo.txt` and verify the +0x3C Item ID field and its authoritative data source.
 5. Trace CClientItemList `+0x90` ConditionDesc data and separate CCollectiveAttrBuilder trees only where a consumer proves a link to Type155.
-6. Server source crosswalk: `Mission.Handle_UpdateMission` has kind-15 / Type-154 Individual Record handling; `Handle_AcquireEmblem` calls `usp_emblem_AcquireEmblem` separately. Do not assume either is the Type155 State Map source. Inspect the procedure definitions and trace the Type155 state-record producer before selecting a Server path.
+6. Server source crosswalk: `Mission.Handle_UpdateMission` has kind-15 / Type-154 Individual Record handling; `Handle_AcquireEmblem` calls `usp_emblem_AcquireEmblem` separately. `EMBLEM_EVENT_LIST_REQ` and `EMBLEM_USER_INFO_LIST_REQ` currently route to static placeholder ACKs (`UnknownPacket12/13`). Decode the Client ACK consumers before deciding whether these are the Emblem user-state source. Do not assume any of these paths is the Type155 State Map source. Inspect procedure definitions and trace the Type155 state-record producer before selecting a Server path.
 7. Only then inspect authoritative Server/DB progress and Emblem acquisition writes. No Type155 implementation until source semantics and active packet path are proven.
 
 ## P1 — Lobby Event Foundation
