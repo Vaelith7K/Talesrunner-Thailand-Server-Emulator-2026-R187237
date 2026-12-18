@@ -1167,7 +1167,7 @@ A bounded retrieval limitation was converted into a reproducible GitHub Actions 
 - `.github/workflows/r188607-type155-resource-crosswalk.yml` downloads the three authoritative resources from `Vaelith7K/TalesRunner-R188607-Server-Research`, runs the extractor, and publishes JSON/CSV artifacts.
 
 ### Execution status / boundary
-- The workflow was observed on push. Earlier attempts completed as failures with zero reported job steps; the latest run for commit `e908e959c17b2f9444f48684a1b08dde82b65d53` was queued at last observation. No artifact or extracted header has been obtained yet.
+- The workflow was observed on push for commits `2545761`, `29d6373`, `1c60ce7`, `e908e95`, and `dd2ada4`. The four most recent runs completed with `failure`; GitHub's job payloads report `runner_id: 0` and empty `steps`, and the logs endpoint returned no content. This does not identify a script/parser failure; the job did not expose an executed step or usable runner log. No artifact or extracted header has been obtained.
 - Therefore field index 20 remains unnamed, and the 44 Type102 Type4 graph is not yet reconstructed. The extractor's join path is a transparent candidate crosswalk, not yet accepted as the final Client runtime child-graph semantics.
 - No production C# or SQL changed. No build, DB execution, or live Client test was performed.
 
