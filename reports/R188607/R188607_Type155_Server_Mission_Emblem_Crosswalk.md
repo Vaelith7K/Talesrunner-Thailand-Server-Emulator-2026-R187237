@@ -331,3 +331,8 @@ The eight tables are `log_buyitem`, `log_capsulemachineresult`, `log_gameroomres
 The supplied `tr_game_db_utf8mb4.sql` attachment was available in the execution workspace only as a 134-byte Git LFS pointer, not as the declared 175,143,181-byte SQL payload. Pointer metadata: OID/SHA-256 `0777dd38e1bfa7884d05abf82eb3d3a7f5f82439f265d2390d94b5e1d0a08076`, declared size 175,143,181 bytes. Its SQL was therefore **not** inspected or copied to GitHub in this commit. Do not mistake the LFS pointer for the database dump or claim that its tables/procedures are absent. The README in `database/reference-dumps/` records this limitation and the integrity hashes.
 
 Future workflow: inspect `database/reference-dumps/README.md` first, search the actual main-database dump when its SQL payload is available, and only then request any remaining live DB definitions. These are static export artifacts, not live DB runtime verification; no database was connected to or modified.
+
+
+## 19. Recursive predicate and resource-map trace (2026-12-18)
+
+See the focused report `reports/R188607/R188607_Type155_RecursivePredicate_ResourceMap_Trace.md` for the R188607 executable SHA-256, full ItemDescEx/EmblemInfo resource counts, 305-key intersection, ItemDescEx loader structure, Type-3 recursive branch map, singleton fallback-map ownership, and the separate global/auxiliary condition-map initialization. The report deliberately leaves the parsed CSV-column mapping, target descriptor rows, fallback-map population sources, and exact resource-name binding unresolved. No production code was changed and no build, DB runtime, or live Client test was performed.
