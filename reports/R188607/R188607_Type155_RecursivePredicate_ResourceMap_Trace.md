@@ -761,3 +761,17 @@ Read-only schema search of public comparison dumps:
 This is negative evidence from older public comparison databases only. It does not prove the R188607 database lacks a differently named Membership/PC Room source. It does reinforce that `userstoragekeepingitem` and storage-keeping transactions must not be repurposed as the +0xE88 membership catalog without a direct dataflow join.
 
 No target source, SQL, opcode map, or runtime config changed.
+
+## 41. Historical PC Room lucky-bonus placeholder has a body-width mismatch
+
+The historical RawWire 7 serializer must not be copied into R188607 without correction/validation:
+
+- Client RawWire 7 parser at `0x1406C7E67–0x1406C7E86` calls byte-read helper `0x1406BC2F0`, zero-extends the single byte, and stores it at `CNetClientManager+0x1F8`.
+- Both current and historical Server `PacketWriter.Write(int)` implementations write exactly four bytes. Historical `LoginUnknownResponse2` calls `ns.Write(0)`, so its payload is Int32 zero (four bytes), then appends the trailing `last` sequence byte.
+- The Client dispatch common epilogue at `0x1406E5A11` checks the packet reader's remaining byte count via `0x14076ABD0` and has a `Remain Packet. protocol=%s RemainSize=%d, PacketSize=%d type=%s` diagnostic. The RawWire 7 handler itself consumes only one payload byte; absent another consumer, the historical Int32 body leaves three payload bytes before the sequence byte.
+- By contrast, historical PC Room item-info RawWire 6 `Fill(5)` matches the Client's one-byte selector + four-byte count parser, and Membership RawWire 430 Int32 count zero matches the Client's four-byte count parser.
+- Therefore historical LoginUnknownResponse2 is not a proven correct RawWire 7 body. Its four-byte zero may have caused a remaining-packet diagnostic or relied on a different wrapper behavior; no packet capture/runtime test establishes which. Current stub also writes Int32 zero and discards `last`, and is not called by LoginProcess.
+
+Do not send this stub or infer its body width from the historical implementation. Obtain a current RawWire 7 capture or authoritative serializer contract; if a zero-byte status is intended, the byte width and sequence handling must match the Client parser exactly.
+
+Static disassembly and Server PacketWriter source comparison only; no code, SQL, packet map, build, DB runtime or Live Client test.
