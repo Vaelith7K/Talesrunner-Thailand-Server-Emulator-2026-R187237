@@ -1,6 +1,6 @@
 # R188607 Type155 — Server Mission / Emblem Persistence Crosswalk
 
-> **Superseding correction:** The prior Sections 8–9 identification of `0x141602530` as a Type155 State Map consumer/writer is withdrawn. The exact call is from `GET_AVATAR_ITEMS_ACK` and carries `NetItemInfo` avatar inventory records. See Section 10 below.
+> **Superseding correction:** The Client State Map interpretation in the earlier sections is obsolete. `0x141602530` is the `GET_AVATAR_ITEMS_ACK` Avatar Item cache updater, while Type155 itself is the Emblem metadata count evaluator described in Sections 10–11. Server source findings in Sections 1–7 remain valid unless explicitly superseded.
 
 - Date: 2026-12-18
 - Branch: `work/r187237-room-inner-opcode-compat`
@@ -25,7 +25,7 @@
 
 It rejects non-positive counts and counts exceeding the remaining packet bytes. It then resolves the mission's condition group through `MissionHolder.ConditionGroupInfo`, validates every supplied condition number against the loaded definitions, rejects duplicate condition numbers, and passes the accepted dictionary to `MissionHolder.UpdateByCondition`. Per-condition ACKs are sent only when the corresponding persisted result is returned.
 
-This is a concrete Client-reported mission-progress path with server-side definition validation and persistence delegation. It does not identify the Type155 Client State Map batch writer's packet source: the packet fields here are mission kind, mission number, condition number and value, and no proven data-flow maps any of them to the Client's 0x24-byte State Map source vector or its condition-type WORD.
+This is a concrete Client-reported mission-progress path with server-side definition validation and persistence delegation. The Client Type155 evaluator is now identified separately: it computes an Emblem metadata predicate-match count; this ACK/request pair carries mission kind, mission number, condition number and achievedPoint.
 
 ## 2. Existing server special handling is for Condition Type 154, not proven Type 155
 
@@ -44,7 +44,7 @@ Bounded conclusion: the current inspected mission persistence code contains a sp
 - `emblemNum = emblemNum`
 - `rankResult = true`
 
-The inspected C# method does not construct or update the Client's 0x24-byte condition-state records, does not pass a condition type or condition key, and does not hydrate the Client's State Map. The stored-procedure definition is not present in the tracked `database/migrations` directory (which currently contains only the two MyRoom migrations); therefore the procedure's internal tables, side effects and transaction semantics remain unknown from this repository inspection.
+The inspected C# method does not calculate the Type155 Emblem metadata predicate-match count. The stored-procedure definition is not present in the tracked `database/migrations` directory (which currently contains only the two MyRoom migrations); therefore the procedure's internal tables, side effects and transaction semantics remain unknown from this repository inspection.
 
 The ACK serializer writes the Emblem acquire ACK opcode and the Emblem number. This is an acquisition confirmation, not evidence of the Type155 progress payload.
 
@@ -67,7 +67,7 @@ This is a Server-side mission-definition schema. The Client Type-3 descriptor ev
 | Domain | Confirmed | Still unknown |
 |---|---|---|
 | Client Emblem evaluator | Emblem manager resolves a Type-3 descriptor and reaches recursive condition evaluation / per-type State Map | Which Emblem rows/actions supply condition type 155 and the exact condition keys |
-| Client State Map | Batch rebuild accepts 0x24-byte records; condition type is WORD +0; record key DWORD +0x06; progress-related DWORD +0x1A is read/mutated | Active dispatch owner, network field/vector provider, record semantics |
+| Client Avatar Item cache | `GET_AVATAR_ITEMS_ACK` populates per-character 0x24-byte `NetItemInfo` records; ItemDescNum +0x06; `m_count` +0x1A. Type155 uses this cache as an inventory input to its Type-3 predicate. | Exact fallback tree semantics and Server-side Emblem metadata mirror |
 | Server mission progress | `Handle_UpdateMission` validates condition IDs and delegates persistence; kind 15 has explicit Type-154 Individual Record handling | Whether Type155 should arrive through this request, another packet, or a non-mission service |
 | Server Emblem acquisition | `Handle_AcquireEmblem` calls `usp_emblem_AcquireEmblem` and conditionally ACKs | Procedure definition, DB ownership, relation to Emblem mission evaluation and Type155 State Map |
 | DB definitions | Mission definition tables and columns are read in C# | Actual stored-procedure definitions and authoritative source for the Client's 0x24-byte records |
@@ -109,7 +109,7 @@ Source blobs:
 
 ### Revised next proof
 
-1. Decode the Client consumers of `EMBLEM_EVENT_LIST_ACK` and `EMBLEM_USER_INFO_LIST_ACK`; determine whether either response initializes Emblem mission manager indexes, user-owned Emblem state, or the 0x24-byte State Map source records.
+1. Decode the Client consumers of `EMBLEM_EVENT_LIST_ACK` and `EMBLEM_USER_INFO_LIST_ACK`; determine whether either response initializes Emblem mission manager indexes or user-owned Emblem state. Do not assume either ACK feeds the Type155 EmblemInfo predicate count.
 2. Separately continue tracing the active Client dispatch for `0x141602530` and its R8 record-vector provider.
 3. Inspect `usp_emblem_AcquireEmblem` and the relevant DB progress definitions when their authoritative SQL source is available.
 
@@ -144,9 +144,9 @@ Source blobs:
 
 ### Next
 
-Keep P0 focused on the Client ACK consumers and the active indexed State Map writer. Do not implement against the legacy Collection Mission path until a proven Client data-flow edge connects it to the Type155 record source.
+Keep P0 focused on the proven Type155 EmblemInfo/Type-3 evaluator and the missing Server-authoritative equivalent. Do not implement against the legacy Collection Mission path without a proven data-flow edge.
 
-## 8. Client binary re-opened — indexed State Map writer input contract
+## 8. [SUPERSEDED] Earlier indexed State Map writer hypothesis
 
 The exact uploaded `trgame_unpacked(1).exe` was reopened for this pass. It is PE32+ x64, 50,590,720 bytes, SHA-256:
 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
@@ -175,7 +175,7 @@ The binary contains the protocol-name strings `eServer_EMBLEM_EVENT_LIST_ACK` an
 
 Verification for this section: static PE inspection/disassembly only. No Client execution, packet capture, Server code changes, SQL changes, build, or live-client test.
 
-## 9. Client callback-table cross-check — adjacent State Map paths
+## 9. [SUPERSEDED] Earlier callback-table State Map hypothesis
 
 A second focused disassembly pass checked direct references to `0x141602530` and compared adjacent callback targets.
 
@@ -200,14 +200,14 @@ That packet case reads Character ID (WORD), Position (DWORD), remain-page (BYTE)
 
 `0x141288B00` selects the per-character list using the WORD Character ID and looks up ItemDescNum; its positive test on record +0x1A is an item-ownership/count check. The Type-3 predicate itself is an inventory ownership/availability check; Section 11 proves Type155 directly invokes it while counting qualifying EmblemInfo rows. The descriptor WORD is strongly supported as Character ID in this path; do not equate it with Helper Mission `fdType`.
 
-Withdrawn conclusions: `0x141602530` is not accepted as the Type155 progress writer; the R8 vector is not the Type155 source; and +0x1A is not a progress counter. The actual Helper Mission Condition Type155 Client path and authoritative progress source remain unproven. Emblem identifier 155, Helper Mission Condition Type 155, and Avatar Character ID remain separate namespaces.
+Withdrawn conclusions: `0x141602530` is not the Type155 progress writer; the R8 vector is not the Type155 progress value; and +0x1A is not a mission progress counter. Section 11 resolves the Type155 Client evaluator; only the Server-authoritative equivalent and DB/resource inputs remain unresolved. Emblem identifier 155, Helper Mission Condition Type 155, and Avatar Character ID remain separate namespaces.
 
 Verification: static PE disassembly and GitHub source inspection only; no Client runtime, packet capture, Server build, DB runtime or live-client test.
 
 
 ## 11. Type155 Client evaluator and Server authority gap
 
-Client `getAchievedPoint` at `0x14172DC30` resolves the mission condition definition by conditionNum and dispatches on the definition type at `+0x08`. Type 155 (`0x9B`) dispatches to `0x1417321CA`. That case obtains the Emblem metadata manager (`0x141043A30`), calls `0x14104B110` to append each Emblem metadata record whose Item ID (`+0x3C`) resolves to a Type-3 ItemDesc with a non-null `+0xB0` linked descriptor and whose recursive predicate `0x140CB7B10` succeeds, then `0x14034FCD0` returns the vector length. Thus Type155 achievedPoint is the count of Emblem metadata entries satisfying their Type-3 predicate.
+Client `getAchievedPoint` at `0x14172DC30` resolves the mission condition definition by conditionNum and dispatches on the definition type at `+0x08`. Type 155 (`0x9B`) dispatches to `0x1417321CA`. That case obtains the Emblem metadata manager (`0x141043A30`), calls `0x14104B110` to append each Emblem metadata record whose EmblemInfo `fdHiddenRank` (`+0x3C`) resolves to a Type-3 ItemDesc with a non-null `+0xB0` linked descriptor and whose recursive predicate `0x140CB7B10` succeeds, then `0x14034FCD0` returns the vector length. Thus Type155 achievedPoint is the count of Emblem metadata entries satisfying their Type-3 predicate.
 
 The predicate checks item ownership through the per-character Avatar Item cache. Its network population path is `GET_AVATAR_ITEMS_ACK` RawWire 1843 / Logical 1435 -> Client parser case `0x1406D5DDD` -> `CTRNetEventHandler` slot 351 / `0x141602530` -> `0x141287BB0`; record +0x06 is ItemDescNum and +0x1A is `NetItemInfo.m_count`. `0x141602530` is therefore an Avatar Item cache writer/updater, not a Type155 progress-map writer; it is nevertheless an upstream input to the Type155 evaluator.
 
