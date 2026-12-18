@@ -974,3 +974,24 @@ A fresh disassembly of `0x140CB7B10` and its leaf helpers now narrows the remain
 **Implementation consequence:** the server-side Type155 calculation should consume the same per-character Avatar item records that `ItemHandle.getCharacterAvatarItem` currently reads from `usp_getCharacterAvatarItem`, preserve descriptor character and count/expiry semantics, and evaluate the Emblem/ItemDescEx links. Extract the inventory read/mapping into a reusable read-only service instead of copying a second, potentially divergent SQL mapping. Preserve type-4 child recursion and `+0x56` filtering wherever the active Emblem rows reach that branch. Do not add new SQL tables or a second ItemNum mapping.
 
 Evidence: R188607 executable SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; disassembly ranges above; current `ItemHandle.cs` lines 819–944; existing reports §§5, 10, 19, 25–28, 53. Static analysis only; no production source/SQL/opcode/config change, no build, no DB execution and no live-client verification.
+
+
+## 55. Emblem metadata source is a Client mission resource; Server mirror is currently absent
+
+The same R188607 binary contains the exact Client resource paths:
+
+- `script/mission/tblEmblemInfo.txt`
+- `script/mission/tblEmblemPositionInfo.txt`
+- `script/mission/EssenEmblemMissionInfo.txt`
+
+It also contains `CTREmblemManager::loadEmblemInfoFile`. The Type155 helper `0x14104B110` iterates the EmblemInfo record vector, reads each record's hidden-rank/ItemDescEx key at `+0x3C`, resolves that key in the ItemDescEx tree, requires the ItemDescEx record to be Type 3 with a non-null `+0xB0` supply descriptor, then calls the recursive ownership predicate with that linked base ItemDesc pointer. The helper appends each EmblemInfo record whose predicate succeeds; the caller consumes the resulting vector/count. This confirms the Type155 total is a count of EmblemInfo records whose linked supply descriptor is owned, not the number of raw inventory rows.
+
+Current Server-side evidence:
+
+- The current branch has no tracked copies of the three Client mission resource files and no `EmblemInfo`/`EmblemPositionInfo` loader in `MissionHolder`.
+- The DB procedure-name artifact lists `usp_emblem_GetEmblemInfo`, `usp_emblem_GetEmblemUserInfo`, and `usp_mission_LoadEmblemMissionInfo`, but the current Server C# does not call these procedures. `UnknownHandle.Handle_FF6602` / `Handle_FF6802` still return fixed Emblem Event/User Info ACK payloads.
+- Do not assume `usp_mission_LoadEmblemMissionInfo` is the `tblEmblemInfo` mirror: the Client loads `EssenEmblemMissionInfo.txt` separately from `tblEmblemInfo.txt`. Their purposes and output columns must be confirmed from the live definitions.
+
+**Narrow DB blocker:** to implement the authoritative EmblemInfo enumerator without inventing columns or importing stale data, inspect the current R188607 definitions of `usp_emblem_GetEmblemInfo` and `usp_mission_LoadEmblemMissionInfo` (and, if those procedures do not expose the static rows, `SHOW CREATE TABLE tblEmblemInfo` plus `tblAvatarItemDescEx`). The existing Type155 ownership leaf and ItemNum key are now source-traced; the remaining unknown is the authoritative Server-side source/shape of the EmblemInfo row vector. The full 175 MB DB dump remains a Git LFS pointer in the repository, not a readable SQL payload.
+
+Evidence: R188607 executable SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; strings `script/mission/tblEmblemInfo.txt`, `script/mission/tblEmblemPositionInfo.txt`, `script/mission/EssenEmblemMissionInfo.txt`, `CTREmblemManager::loadEmblemInfoFile`; Client helper `0x14104B110`; current branch tree and `MissionHolder.cs`; stored-procedure name list from the user's prior DB export. No DB execution/build/live-client test.
