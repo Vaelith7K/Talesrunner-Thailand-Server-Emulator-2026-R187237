@@ -457,3 +457,10 @@ The R188607 binary shows that ItemDescEx link values are resolved directly again
 This supersedes the remaining-row requirement in §30 that asked to read base descriptor row 76177 merely to discover its ItemNum. The exact key is established by the Client tree lookup and diagnostic. Still obtain active R188607 DDL/data when available for runtime schema validation, but do not block source-level implementation on a second generic ID mapping.
 
 The two separate fallback domains remain open: Client +0xE88 KeepItemList and +0xE78 PC Room. Their producers and authoritative Server/DB sources must be traced independently; the ordinary Avatar inventory key bridge does not identify those lists.
+
+
+## 32. Live Emblem DDL supplied — field and key correction (2026-12-19)
+
+The user supplied the live R188607 procedure/table definitions. `usp_emblem_GetEmblemInfo` projects `fdItemNum AS itemNum` but omits `fdHiddenRank`. In `tblEmblemInfo`, `fdHiddenRank` is `tinyint(1)` and `fdItemNum` is `int(11)`. Since the Client Type155 enumerator reads a 32-bit DWORD at Emblem record data offset +0x3C and uses it to search ItemDescEx, the old report wording that this DWORD is `fdHiddenRank` is contradicted by the supplied SQL type: 41013 cannot fit in signed TINYINT. `fdItemNum` is the strongest candidate for that DWORD and is exposed by the procedure as `itemNum`, but the Client resource parser/column-to-offset mapping still needs direct confirmation. Treat this as a correction to the earlier field label, not yet as final proof of the mapping.
+
+The supplied ItemDescEx DDL has composite PK `(fdVirtualItemDescNum,fdSupplyItemDescNum)`; `fdNum` is not unique and is not indexed in this schema. Any server lookup by `fdNum` must detect duplicates rather than assume one row. The concrete join query for Emblem 155 is recorded in recursive report §56. No production code, build, DB execution, or live Client test was performed.
