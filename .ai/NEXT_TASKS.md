@@ -192,3 +192,12 @@ Source: `reports/R188607/R188607_Whole_Server_Architecture_Inventory.md`
 
 
 - **Authoritative R188607 resource repo corrected (2026-12-19):** Use https://github.com/Vaelith7K/TalesRunner-R188607-Server-Research as the source for exact Client data. Confirmed tree contains script/clientiteminfo/tblavataritemdesc.txt (60,536,284 bytes; blob cf0cca0a8ff569c4d12c6db1e54141f198caa9d3), tblavataritemdescex.txt (4,668,280 bytes), and Emblem resources. Earlier claim that the resource was unavailable is withdrawn; it came from checking Library only. Full UTF-16 resource exceeds one connector response; recover header and rows with bounded extraction. Positional base ItemDesc token index 20 still unnamed until exact header is recovered. See RecursivePredicate report §62.
+
+
+### R188607 Base ItemDesc resource retrieval refinement (2026-12-19)
+- Reconfirmed authoritative research repository: `Vaelith7K/TalesRunner-R188607-Server-Research`, default branch `main`.
+- Exact resource path: `script/clientiteminfo/tblavataritemdesc.txt`, blob SHA `cf0cca0a8ff569c4d12c6db1e54141f198caa9d3`; size previously recorded as 60,536,284 bytes. ItemDescEx path blob SHA `fc51cef7123a7fdd398a7faf2b7c05a3e6ae8b92`.
+- Base resource is UTF-16LE with BOM and CRLF. Its first lines decode as `_talesrunner_` then header prefix `fdItemNum,fdBillingItemID,fdType,fdCharacter,fdPosition,fdItemKind,fdGameMoney,fdFarmPoint,fdCash,fdGuildPoint,fdContributionPoint,fdItemName,fdItemCategory,fd...`.
+- GitHub connector's UTF-8 fetch correctly rejects this binary-encoded text. Base64 mode can retrieve bounded line requests, but returned content is truncated to a short prefix (e.g. line 2 only returns the first 45 decoded bytes); it is insufficient to recover the complete header or any full row. Direct raw.githubusercontent.com retrieval was attempted from the runtime but DNS/network access is unavailable. Do not infer column 20's name from this prefix or from another revision.
+- ItemDescEx is also UTF-16LE; its exact six-column header is independently confirmed from the bounded bytes: `fdNum,fdVirtualItemDescNum,fdSupplyItemDescNum,fdHasExpireTime,fdExpireMinute,fdCount`.
+- Next retrieval path: use an environment/tool that can export the exact blob bytes or retrieve a complete Git blob/raw resource; then decode UTF-16LE and parse CSV preserving quoted commas. Until then, continue only binary-level parser/callsite tracing and do not claim index 20's field name. No production behavior changed in this retrieval pass.
