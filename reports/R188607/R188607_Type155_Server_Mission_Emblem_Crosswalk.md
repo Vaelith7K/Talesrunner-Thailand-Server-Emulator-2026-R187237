@@ -251,3 +251,50 @@ Client ACK consumers were also mapped to avoid treating the placeholder Emblem p
 - Therefore the Server's current static placeholder ACKs for Emblem Event List and User Info List remain an Emblem UI/data gap, but they are not the proven input to Type155 achievedPoint. Type155's proven inputs are `tblEmblemInfo` metadata and the linked Type-3 predicate data/cache.
 
 No claim is made that the database procedures `usp_emblem_GetEmblemInfo` or `usp_emblem_GetEmblemUserInfo` correspond one-to-one to these packets; their SQL bodies are still required.
+
+
+## 16. Live SQL definitions supplied — Emblem routines and Avatar Item query (2026-12-18)
+
+The user supplied complete live `SHOW CREATE PROCEDURE` output for all five requested routines. This supersedes Section 14's statement that only procedure names/traces were available. SQL text was reviewed as supplied; no procedure was executed and no database was modified.
+
+### `usp_getCharacterAvatarItem(usernum, pcharacter, position)`
+
+- Reads the union of `tblAvatarUser` and `tblAvatarUserCharacter` for the requested user, selecting ItemDescNum, count, expiry, acquisition time, exp and using state.
+- Inner-joins `EssenAvatarItemCPKRef` by ItemDescNum and returns its `fdChar`, `fdPos`, and `fdKind` as character/position/kind.
+- `pcharacter=-1` returns all mapped character/position rows; otherwise `position<0` filters by character; otherwise filters by both character and position.
+- This establishes a concrete SQL source for the Server's Avatar Item response and shows that both account-level and character-level inventory rows can contribute to the Client's per-character cache after CPK mapping. It does **not** establish that every ItemDescEx virtual/supply relationship is represented by the same key, nor does it supply the Type155 auxiliary maps.
+
+### `usp_emblem_AcquireEmblem(userNum, emblemNum, rankResult)`
+
+- Resolves `fdType`, `fdItemNum`, `fdFarmItemNum`, and acquisition notice rank from `tblEmblemInfo`; resolves an optional supply descriptor through `tblAvatarItemDescEx.fdVirtualItemDescNum -> fdSupplyItemDescNum`.
+- Duplicate detection checks `tblAvatarUser` for either the Emblem item or its supply item (with expiry condition for supply). It does not query `tblAvatarUserCharacter` in this check.
+- Enforces/updates the global `GameDataEmblemIssue` count, then updates an existing `tblEmblemUserInfo` row (rank for non-expirable items; acquired count/expiry/date for expirable items) and grants `itemNum` plus optional `farmItemNum` via `usp_giveItemByDescNum`.
+- On grant failure it rolls back and returns error code 4 or 5; after commit it deletes matching user mission rows and may append an acquisition notice. It returns `ret, irank`.
+- The input `rankResult` is declared but never referenced in the supplied body. The `tblEmblemUserInfo` operation is UPDATE-only in this routine; no INSERT is shown. This does not prove the row is never created elsewhere.
+- The procedure does not itself calculate Helper mission Condition Type155. It is a title/item acquisition mutation path and a candidate event boundary for durable item ownership, but its Emblem ID, `fdItemNum`, `fdFarmItemNum`, `fdHiddenRank`, and Client Type-3 descriptor keys remain distinct fields until joined by authoritative resource/schema evidence.
+
+### `usp_emblem_AddUserEmblemPoint(userNum, emblemNum, rank, OUT ret)`
+
+- Reads the rank-point formula from `tblEmblemPointInfo`: first-rank points, delta, and base floor.
+- Computes `max(basePoint, firstRankPoint - deltaPoint * (rank - 1))`; inserts or increments `tblEmblemPointUserInfo` and its count.
+- This is a separate Emblem point aggregate, not the Type155 predicate count or the per-Emblem user-info row.
+
+### Emblem read procedures
+
+- `usp_emblem_GetEmblemInfo()` returns Emblem catalog fields from `tblEmblemInfo` joined to `GameDataEmblemIssue`: num, name, hidden, level/type/concept, item/farm item, display metadata, remaining issue count, issued count and acquisition notice rank. It does **not** return `fdHiddenRank` in its current result projection.
+- `usp_emblem_GetEmblemUserInfo(userNum)` returns per-user rows from `tblEmblemUserInfo`: emblemNum, missionPoint, rank, acquiredCount, expired.
+- Neither routine directly returns the Type155 filtered count. The catalog procedure's omission of `fdHiddenRank` from its result means it cannot be reused unchanged as the complete Client Type155 enumeration input; the underlying table may still contain the column.
+
+### Consequence and remaining proof
+
+The Avatar Item SQL path is now established, and Emblem acquisition demonstrably grants item descriptors that can enter the inventory path. However, a faithful Type155 calculation still requires the exact `tblEmblemInfo.fdHiddenRank` -> ItemDescEx/type-3 descriptor -> recursive predicate mapping, including character/item keys, expiry/count behavior, fallback sets, and auxiliary maps. The supplied SQL does not identify the persistent source of the two fallback sets or the global auxiliary maps. No C# or SQL change is justified yet.
+
+Next read-only schema/source evidence:
+- `SHOW CREATE TABLE tblEmblemInfo;`
+- `SHOW CREATE TABLE tblAvatarItemDescEx;`
+- `SHOW CREATE TABLE EssenAvatarItemCPKRef;`
+- `SHOW CREATE TABLE tblEmblemUserInfo;`
+- `SHOW CREATE TABLE GameDataEmblemIssue;`
+- `SHOW CREATE PROCEDURE usp_giveItemByDescNum;`
+
+Capture the live definitions before proposing any implementation. In particular, verify the real key/unique constraints and whether other routines create `tblEmblemUserInfo` rows. No DB runtime test, Build, or Live Client verification has been performed.
