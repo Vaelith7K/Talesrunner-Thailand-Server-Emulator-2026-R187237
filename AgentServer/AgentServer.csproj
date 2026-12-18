@@ -134,6 +134,7 @@
     <Compile Include="AgentServer.Database\DBHelp.cs" />
     <Compile Include="AgentServer.Database\DBInit.cs" />
     <Compile Include="AgentServer.Database\MySqlCommandHelper.cs" />
+    <Compile Include="AgentServer.Database\CharacterAvatarItemRepository.cs" />
     <Compile Include="AgentServer.Dialog\GMTool.cs">
       <SubType>Form</SubType>
     </Compile>
