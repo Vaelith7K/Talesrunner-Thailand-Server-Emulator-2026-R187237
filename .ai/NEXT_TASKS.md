@@ -145,3 +145,12 @@ Source: `reports/R188607/R188607_Whole_Server_Architecture_Inventory.md`
 - Continue with Client binary Type101-specific resource/manager/branch tracing. Do not force the Type155 ItemDescEx chain onto Type101, create synthetic inventory records, or implement until its ownership predicate/key source is established.
 - The detailed evidence and caveats are in reports/R188607/R188607_Type155_Server_Mission_Emblem_Crosswalk.md §36.
 
+
+
+### Type155 binary gate clarified — 2026-12-19
+
+- Fresh disassembly of 0x14104B110 proves it iterates EmblemInfo records without reading EmblemInfo fdType; it looks up the record DWORD at +0x3C in ItemDescEx, skips missing keys, requires the resolved ItemDescEx descriptor type to be 3 and a non-null +0xB0 link, then appends only when recursive predicate 0x140CB7B10 succeeds.
+- The 146 Type101 records with no ItemDescEx/Base ItemDesc/auxiliary-table matches are excluded from this Client Type155 count before the recursive ownership predicate. Do not synthesize ownership rows or count these 146 through a different table in the Type155 mirror.
+- Separate Type101 Emblem UI/acquisition semantics remain open; do not generalize the Type155 filter to all Emblem behavior.
+- Detailed proof: reports/R188607/R188607_Type155_Server_Mission_Emblem_Crosswalk.md §37.
+
