@@ -504,3 +504,15 @@ Direction caveat for RawWire 6:
 - Therefore RawWire 6's producer, actual direction, selector name, and persistence source remain unresolved. Do not infer a Server TX sender from the Client parser or infer an AgentServer RX request from the register row alone.
 
 No production code, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client test was changed/performed.
+
+## 26. RawWire 6 direction cross-check against the Client login-ACK receive path (2026-12-18)
+
+The direction ambiguity in §25 is narrowed by a same-dispatcher control case:
+
+- Client dispatcher switch entry RawWire 2 reaches `0x1406D1A4F`, which calls Client login-ACK parser `0x1407902C0`. That parser consumes login response fields and initializes Client session state.
+- The Server source/manifest identifies RawWire 2 `eServer_LOGIN_OK_ACK` as a TX packet, and `LoginTrafficManager.Login` sends its login response. This establishes that the Client `CNetClientManager::dispatchPacket` switch being traced is processing Server-to-Client traffic.
+- RawWire 6 reaches another case in that same dispatcher and populates the PC Room fallback map. Therefore the best-supported direction for the RawWire 6 body observed in the Client parser is **Server -> Client**.
+- This conflicts with the static `LoginPathRegister.cs` row `Rx(6,6,...)`. That row has only `NameMatched`, `BodyStatus.Partial`, and no capture; it is not sufficient to override the executable's receive-path evidence. Treat the register direction for raw 6 as a classification defect/unverified entry, not as proof of a Client-to-Server request.
+- No matching AgentServer TX sender or authoritative PC Room data source has been located. The missing work is now specifically the Server-side TX producer/body and the selector/key persistence domain, not merely direction discovery.
+
+This cross-check does not name the one-byte selector or the second-DWORD item key. Static disassembly and source cross-check only; no runtime/build/DB changes or tests.
