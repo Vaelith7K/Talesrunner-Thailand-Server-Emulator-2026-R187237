@@ -839,3 +839,44 @@ The inspected body of `0x141240210` performs UI-control-name comparisons and UI-
 Next: trace the actual click/event binding for the `CTRLobbyUI` On/Off controls and inspect all outbound calls from that event path. Do not treat the UI handler itself as the PC Room ItemNum-list producer, and do not infer a RawWire opcode from its UI strings.
 
 Static PE/RTTI and disassembly analysis only; no production code, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client behavior was changed or tested.
+
+
+## 45. Keep-item storage ownership is a DB procedure result, not an Account KeepItemList cache (2026-12-19)
+
+The AgentServer source path for the lobby/MyRoom storage-keeping list is now resolved:
+
+1. `MyRoomHandle.Handle_GetStorageItemList` reads the list selector; selector `0` calls `ShopHandle.storage_getKeepingItemList(currentAccount.UserNum, out KeepList)`, then serializes the result with `Myroom_GetStorageKeepingList`.
+2. `ShopHandle.storage_getKeepingItemList` executes stored procedure `usp_storage_getKeepingItemList(userNum)`.
+3. The procedure returns two result sets. Result set 1 is mapped to `UserStorageItemAttr(uniqueNum, type, value)`. Result set 2 is mapped to `UserStorageItemInfo(uniqueNum, itemNum, dateTime)`.
+4. The method excludes any storage row whose matching attributes contain `type == 2 && value == 1f`; remaining rows are appended to the outbound KeepList.
+5. `Myroom_GetStorageKeepingList` serializes count followed by each row's `uniqueNum`, `itemNum`, `dateTime`, and a trailing zero field.
+
+This proves the server's KeepList for this request is materialized from the database procedure on demand; the current `Account` class does not hold a corresponding persistent `KeepItemList` property. It does **not** prove that Type155's recursive predicate reads this storage list: no call edge from this MyRoom storage query to Mission/Emblem progress was found. Keep storage as a separately sourced ownership domain until an actual predicate/DB join is demonstrated.
+
+## 46. Item descriptor to supplied ItemNum mapping is explicit in the server item catalog
+
+The server loads `usp_getItemDescNum` into `ItemHolder.LoadItemInfo`. Each returned `itemdescnum` becomes `ItemDataFromDatabase.m_iItemDescNum`; the same row supplies `type` and `supplyItemDescNum`, with the latter stored as `m_iSupplyItemDescNum`.
+
+The current `ItemDataFromDatabase` conversion contract is explicit:
+- `getSupplyItemNum()`: type 1 returns 0; type 3 returns `m_iSupplyItemDescNum`; other types return `m_iItemDescNum`.
+- `getRealItemNum()`: types 1, 2, and 4 return `m_iItemDescNum`; type 3 returns `m_iSupplyItemDescNum`; default returns `m_iItemDescNum`.
+
+This confirms that type-3 virtual descriptors use their DB-provided supply descriptor as their real/supplied item number. It does not establish the separate Emblem `fdHiddenRank → ItemEX.fdNum → virtual descriptor` relation, nor prove which of these conversion helpers the Type155 client recursive predicate uses. Do not substitute a generic type-3 conversion for the missing Emblem metadata crosswalk.
+
+## 47. Type155 server update path currently trusts client progress except the Type154 special case
+
+Source trace of `Mission.Handle_UpdateMission` and `MissionHolder.UpdateByCondition` shows:
+- `Handle_UpdateMission` validates that the mission and each condition ID exist, then passes the client-provided condition values to `UpdateByCondition`.
+- For mission kind 15, `UpdateByCondition` only replaces the client value with a server query when the condition definition type is exactly 154. That special case reads `usp_IndividualRecordGetGame.fdDistance`, scales it by `/ 100`, and fails closed if the query fails.
+- Other kind-15 condition types, including Type155, flow through using the client-provided `condition.Value` and are persisted by `mission_ConditionUpdateAchievedPoints`.
+- `ConditionDBCheck` currently sends only condition types 12, 22, 26, 28, 37, 51, 75, 78, 94, and 113 to `usp_mission_ConditionDBCheck`; it does not include type 155.
+
+This is a concrete server-side trust boundary/gap: Type155 has no corresponding server-authoritative override in the current kind-15 update path. It is not yet safe to implement the override because the Emblem/ownership resource crosswalk and recursive predicate semantics remain incomplete. Keep the client-supplied Type155 value untrusted; the next implementation should compute it from verified server-owned sources rather than adding a DB-check type by guesswork.
+
+## 48. Existing PC Room item-info response is an empty fixed-length stub
+
+`AgentServer.Packet.Send.LoginUnknownResponse1` writes `eServer_GET_PCROOMITEM_INFO` and then fills five bytes; it has no item list, ItemNum, or database lookup. The sibling `LoginUnknownResponse2` similarly returns a zero byte for `eServer_GET_PCROOMUSER_LUCKY_BONUS`.
+
+No call site for `LoginUnknownResponse1` was established in the inspected `LoginHandle`, `LobbyHandle`, or `LoginTrafficManager` sources, and no matching PC Room request handler was found in the inspected AgentServer packet handlers. Thus the repo contains a named PC Room response stub, but not a proven implementation of the PC Room ItemNum source or the lobby On/Off request path. The client-side `CTRLobbyUI` handler established in sections 43–44 remains UI-only evidence.
+
+Static source inspection only. No SQL procedure body was available in the checked-out repository payload, and no live DB/runtime/build/packet-capture/Live Client test was performed. No production source, packet layout, opcode mapping, or runtime configuration was changed.
