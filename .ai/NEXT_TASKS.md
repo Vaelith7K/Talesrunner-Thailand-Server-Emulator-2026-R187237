@@ -8,6 +8,7 @@ Work branch: `work/r187237-room-inner-opcode-compat`
 Source of truth:
 - `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md`
 - `reports/R188607/R188607_Type155_Collective_Condition_Resource_Crosswalk.md`
+- `reports/R188607/R188607_Type155_Server_Mission_Emblem_Crosswalk.md`
 
 Tasks:
 1. Find the active caller/dispatch path for indexed condition-state writer `0x141602530`; prove which packet field supplies condition type and whether Type155 (0x9B) reaches it.
@@ -15,7 +16,8 @@ Tasks:
 3. Finish the recursive predicate `0x140CB7B10` branch map, including Type-4 child recursion, fallback trees and thresholds; preserve the distinction between Helper condition Type155 and Emblem metadata IDs.
 4. Trace the Emblem metadata loader for `tblEmblemInfo.txt` and verify the +0x3C Item ID field and its authoritative data source.
 5. Trace CClientItemList `+0x90` ConditionDesc data and separate CCollectiveAttrBuilder trees only where a consumer proves a link to Type155.
-6. Only then inspect authoritative Server/DB progress and Emblem acquisition writes. No Type155 implementation until source semantics and active packet path are proven.
+6. Server source crosswalk: `Mission.Handle_UpdateMission` has kind-15 / Type-154 Individual Record handling; `Handle_AcquireEmblem` calls `usp_emblem_AcquireEmblem` separately. Do not assume either is the Type155 State Map source. Inspect the procedure definitions and trace the Type155 state-record producer before selecting a Server path.
+7. Only then inspect authoritative Server/DB progress and Emblem acquisition writes. No Type155 implementation until source semantics and active packet path are proven.
 
 ## P1 — Lobby Event Foundation
 
