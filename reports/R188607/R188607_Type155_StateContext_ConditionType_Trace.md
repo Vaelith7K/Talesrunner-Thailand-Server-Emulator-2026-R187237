@@ -1,5 +1,7 @@
 # R188607 Type155 — State Context and Condition-Type Dispatch Trace
 
+> **Correction notice:** The earlier interpretation of `0x141602530` / `0x141287BB0` as a Type155 progress writer is superseded by Section 41. The verified path is `GET_AVATAR_ITEMS_ACK` -> per-character Avatar Item cache; record +0x1A is `NetItemInfo.m_count`. Read Section 41 before relying on Sections 34–36.
+
 - Target Client: R188607
 - Client binary: `trgame_unpacked(1).exe`
 - SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`
