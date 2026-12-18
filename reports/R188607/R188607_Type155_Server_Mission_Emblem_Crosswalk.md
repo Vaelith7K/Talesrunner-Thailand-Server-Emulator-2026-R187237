@@ -500,3 +500,23 @@ R188607 source audit confirms that the current Avatar cache feed can be reused w
 - `MySqlCommandHelper` owns a DB connection/reader and exposes the typed getters used above. A reusable service can be extracted at the DB/repository boundary, but must not change the existing initial-load filters, character grouping, owned-character filter, paging, or ACK serialization.
 
 Implementation guardrails: preserve the complete per-character row identity and count. Do not aggregate duplicate rows across characters or reduce to account-wide ownership. Keep expiry fields available; the existing ACK path forwards them but does not filter expired rows here, and the Client recursive leaf's exact count/expiry decision must govern the evaluator. Fail closed on DB errors rather than interpreting an empty result as no owned Emblems. No production source was changed and no build/runtime test was performed.
+
+## 36. Type101 146-row descriptor absence extended to auxiliary tables (2026-12-19)
+
+The user supplied the live INFORMATION_SCHEMA.COLUMNS inventory for the Emblem and Avatar Item descriptor tables, then executed a cross-check for tblEmblemInfo.fdType = 101 rows with no matching tblAvatarItemDescEx.fdNum and no matching base tblAvatarItemDesc.fdItemNum. The query also checked these five auxiliary tables by fdItemNum:
+
+- tblAvatarItemDescTemp
+- tblAvatarItemDescAttr
+- tblAvatarItemDescComment
+- tblAvatarItemDesc_RealTimeInfo
+- tblAvatarItemDescLevelLimit
+
+The result was totalMissing=146, with all five found* counts equal to zero. This confirms that none of those 146 candidate item keys appears in any of the five auxiliary tables checked. It does not prove that the Client has no alternate Emblem ownership path: resource files, another DB table/service, or a different key domain remain possible. The query's joins may multiply source Emblem rows if an auxiliary table has multiple rows per fdItemNum; the zero match counts are still meaningful, but future per-type totals should use pre-aggregated/EXISTS checks to avoid join multiplication.
+
+### Updated evidence boundary
+
+- Confirmed: 146 Type101 Emblem rows are absent from ItemDescEx and Base ItemDesc (prior live aggregate); the user's new query additionally found no rows in Temp, Attr, Comment, RealTimeInfo, or LevelLimit.
+- Not confirmed: whether Type101 uses a separate Client resource tree, an alternate ownership predicate, an alternate key, or a different server-side source.
+- Next: trace the Type101 Client resource/manager and all Emblem Type-specific branches around 0x14104B110; do not manufacture Avatar inventory rows or map Type101 to Type155's ItemDescEx chain without binary proof.
+
+Verification: user-provided SQL metadata and query output; no SQL was executed by the assistant, no production source changed, no build or live-client test performed.
