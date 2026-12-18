@@ -428,3 +428,18 @@ The Client Type155 evaluator uses EmblemInfo `fdHiddenRank` as an ItemEX key fir
 Historical Server cross-check: public `TR_SERVER_20210601` `usp_getItemDescNum` selects `tblAvatarItemDesc.fdItemNum AS itemdescnum` and `tblAvatarItemDescEx.fdSupplyItemDescNum AS supplyItemDescNum`, joining ItemDescEx on `fdItemNum = fdVirtualItemDescNum`. Current `ItemDataFromDatabase` mirrors this virtual->supply mapping. Public `TalesLand_Server` DDL has base `fdItemNum` as PK and ItemDescEx virtual/supply pair as composite PK; historical data had 2,227 distinct fdNum values although fdNum was not constrained unique.
 
 Required Server lookup: `tblEmblemInfo.fdHiddenRank -> tblAvatarItemDescEx.fdNum -> fdVirtualItemDescNum -> fdSupplyItemDescNum -> linked base ItemDesc ItemNum`. Current Server's ItemDataFromDatabase provides the virtual->supply mapping but not the fdNum->virtual index. Current R188607 DDL/data and base row for 76177 remain required; public older SQL is comparative only.
+
+
+## 30. Corrected ItemNum / Avatar-cache crosswalk (2026-12-19)
+
+Sections 16–17 already contain the user's complete `usp_getCharacterAvatarItem` body and its `tblAvatarUser UNION tblAvatarUserCharacter` plus `EssenAvatarItemCPKRef` join. Sections 23–24 also contain the direct SQL equality `tblAvatarUserCharacter.fdItemDescNum = EssenAvatarItemCPKRef.fdItemNum` and the current C# CPK seed from `tblAvatarItemDesc.fdItemNum`. Those findings mean the later generic identifier-domain gate was overstated.
+
+The practical bridge is now:
+
+`Client ItemDesc +0x1C ItemNum` -> `tblAvatarItemDesc.fdItemNum` / `EssenAvatarItemCPKRef.fdItemNum` -> inventory `fdItemDescNum` -> `usp_getCharacterAvatarItem.itemdescnum` -> `NetItemInfo.m_iItemDescNum` -> `GET_AVATAR_ITEMS_ACK`.
+
+The first link is supported by the Client resource parser's explicit `ItemNum` label and Server CPK fill from base `fdItemNum`; the inventory equality and procedure join are directly shown in the supplied SQL; the final C# mapping and packet serialization are source-verified. The historical `usp_getItemDescNum` projection also aliases base `fdItemNum` as `itemdescnum`. Thus the ordinary Avatar-inventory key does not need a newly invented conversion field.
+
+Remaining narrow validation: obtain/verify the exact current R188607 `usp_getItemDescNum` projection if different from the historical projection; inspect the base `tblAvatarItemDesc` row for descriptor key 76177 to get the exact final ItemNum for Emblem 155; confirm current ItemDescEx `fdNum` uniqueness. Do not reopen the whole ItemNum-vs-ItemDescNum investigation. This does not identify the persistent source of the Client +0xE88 KeepItemList or +0xE78 PC Room trees.
+
+The Dec 18 SQL body for `usp_getCharacterAvatarItem` was already supplied by the user and is summarized in §§16–17; the older statement in recursive report §51 that its body was unavailable is superseded. SQL was inspected as text, not executed.
