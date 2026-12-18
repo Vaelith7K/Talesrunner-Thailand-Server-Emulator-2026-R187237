@@ -1,5 +1,7 @@
 # R188607 Helper Type155 — Recursive Condition Predicate and Resource Crosswalk
 
+> **Current correction:** Type155 is now directly resolved at `getAchievedPoint` case `0x1417321CA`: it counts EmblemInfo rows whose `fdHiddenRank` key resolves to a Type-3 descriptor with a successful recursive predicate. `0x141602530` is only the upstream Avatar Item cache updater (`GET_AVATAR_ITEMS_ACK`), not the Type155 progress writer. The exact Type-3 child schema and Server-authoritative equivalent remain open; see the final sections and StateContext report Sections 41–42.
+
 Date: 2026-12-15
 Client: `trgame_unpacked(1).exe`
 Client SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`
