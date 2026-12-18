@@ -1178,3 +1178,57 @@ The static reverse-engineering findings remain valid only to their stated eviden
 Next work is binary-first and Server-source-first: continue tracing the Client's 16-byte child-reference builder, the auxiliary ownership maps, and the exact Type155 predicate gates; inspect the Research repository in place only where bounded views expose relevant metadata. Continue auditing the Server's authoritative DB projections and inventory state without changing production behavior until the full predicate inputs are established.
 
 No resource files were downloaded or copied by this corrective pass. No production C# or SQL changed. No build, DB execution, or live Client test was performed.
+
+
+## 66. Type155 auxiliary manager: concrete 0x438 lookup and counter path (2026-12-19)
+
+This pass used the already-uploaded `trgame_unpacked(1).exe` binary (50,590,720 bytes; SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`). No Research-repository resource files were downloaded or copied.
+
+### Manager object and map roles
+
+The accessor at `0x14128B8D0` returns the process-wide auxiliary manager rooted at `0x142B43F60`. Its initializer constructs four ordered-tree containers at offsets `+0x00`, `+0x18`, `+0x30`, and `+0x40` (the first two eagerly allocate sentinel nodes; the latter two are zero-initialized/lazily populated). Destructor/clear paths and lookup loops use the red-black-tree sentinel convention (node flag at `+0x19`, links at `+0x00/+0x08/+0x10`).
+
+The Type155-relevant lookups establish these specific roles:
+- Manager tree `+0x00`: lookup key is ItemNum / descriptor ItemNum. In the Type155 path, the matched node's `+0x28` contains a descriptor pointer; the node key is at `+0x20`.
+- Manager tree `+0x30`: lookup key is a byte taken from a linked Type3 descriptor at `+0x04`. Its matching node carries a counter at `+0x28`.
+- The other trees (`+0x18`, `+0x40`) are present in the same manager, but their complete key/value semantics are not yet established. Do not assume they are part of the Type155 predicate merely because they share the manager.
+
+### Exact 0x438 branch
+
+At `0x140CB7BBA–0x140CB7C72`, the recursive ownership predicate handles a non-Type4 descriptor whose `+0x138` auxiliary pointer is non-null and whose auxiliary record has DWORD `+0x04 == 0x438`:
+
+1. Call `0x14128B8D0` to obtain the manager.
+2. Search manager tree `+0x00` using the current descriptor's ItemNum at `+0x1C`.
+3. Require a matching node and a non-null descriptor pointer at node `+0x28`.
+4. If that descriptor is Type3, follow its linked descriptor pointer at `+0xB0`; require the link.
+5. Read the linked descriptor's byte at `+0x04`.
+6. Search manager tree `+0x30` by that byte. The branch returns true only when the matching tree node exists.
+
+This is a distinct auxiliary-state gate. It is not the ordinary Avatar inventory count check, and it is not justified to implement it as “owns the item” alone. The meaning and authoritative Server source of the manager's two maps remain unresolved.
+
+### Helper that resolves 0x438-tagged descriptors
+
+`0x14128D0D0` builds a temporary list of descriptors filtered by auxiliary record type `0x438` (via `0x140CC5380`), then checks each candidate's `+0x138` pointer, follows Type3 `+0xB0` where applicable, and compares the linked descriptor's byte `+0x04` with the caller-supplied byte. On a match it returns the linked descriptor's ItemNum at `+0x1C`; otherwise it returns `-1`.
+
+This proves that the 0x438 family is enumerated by a descriptor-backed filter and keyed using a byte on the linked Type3 descriptor. It does not identify the human-readable meaning of that byte or the 0x438 auxiliary record.
+
+### Counter update path
+
+`0x14128D2C0` searches manager tree `+0x30` by the supplied byte and, when found, adds the supplied increment to the matching node's DWORD counter at `+0x28`. The two direct call sites found in this binary are:
+- `0x1408A4BDA`: increments by 1 using the byte at caller object `+0x7A`.
+- `0x140C326B3`: increments by 1 using the byte at caller object `+0x97`.
+
+Both surrounding paths first inspect the same tree's entry data and compare a stored 64-bit threshold/value against a caller-side count before updating. This is evidence of a runtime counter/threshold map, not proof of an Emblem-specific or Type155-specific gameplay label. The Type155 predicate only checks whether the matching category node exists; it does not itself read the counter value.
+
+### Remaining uncertainty and implementation boundary
+
+Still unknown:
+- who creates/inserts the manager `+0x00` ItemNum-to-descriptor entries;
+- who creates the manager `+0x30` category nodes and initializes their threshold/counter values;
+- what the linked descriptor byte `+0x04` represents;
+- whether a particular Emblem155 chain reaches the 0x438 branch or another `+0x138` auxiliary branch;
+- how this process-wide state is represented or reconstructed on the Server.
+
+Therefore no Type155 production evaluator or SQL change is justified yet. Continue tracing the two map producers and the descriptor auxiliary-record construction path, then reconcile the exact state lifecycle with Server inventory/character state. Preserve the normal Avatar ownership fallback separately from this manager gate.
+
+No production C# or SQL changed. No build, database execution, or live Client test was performed.
