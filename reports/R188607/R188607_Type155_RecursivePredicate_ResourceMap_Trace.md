@@ -658,3 +658,17 @@ Remaining proof:
 4. Only then mark the Client ItemNum and Server ItemDescNum numeric domains as equivalent for Type155.
 
 Static Client disassembly, current Server source, comparison Server source and supplied SQL text only; no live DB runtime or code change.
+
+## 35. +0xE88 membership set is directly consumed by MyRoom UI
+
+A second Client consumer establishes a concrete MyRoom use for the KeepItemList set, separate from the previously rejected FAVOR_SLOT ownership hypothesis:
+
+- Recursive predicate `0x140CB82D0` checks a descriptor. For non-Type-4 descriptors it obtains the shared manager via `0x1412887B0`, reads manager tree `+0xE88`, and searches it using descriptor DWORD `+0x1C` (ItemNum). For Type-4 descriptors it recursively checks child descriptors at `+0xD0/+0xD8); other branches can follow the linked descriptor at `+0xB0`.
+- MyRoom UI path `0x1412B302A` calls `0x140CB82D0` on the selected item's descriptor. If the predicate returns true, the path loads the Client string `MYROOM_MEMBERSHIP_ITEM_MSG` and invokes the UI message callback. Thus the +0xE88 membership set controls a MyRoom membership-item message/guard.
+- The full disassembly has two additional external callsites to this predicate at `0x1411EDD93` and `0x1412B4939`, in addition to the recursive self-call at `0x140CB8319`. These provide additional MyRoom/item-action consumer paths; their exact UI action labels are not yet resolved.
+- This is a direct **consumer** link from the +0xE88 KeepItemList membership set into MyRoom UI. It does not establish that MyRoom FAVOR_SLOT tables or `usp_myRoomGetUserSlotInfo` populate the set. The FAVOR_SLOT methods remain separate until a producer-side dataflow join is found.
+- Together with the historical login sequence in §33, this explains why the older Server sent GET_MEMBERSHIPITEM_INFO during login: the Client uses the resulting list to gate/display MyRoom membership-item behavior. It still does not prove the correct server table/query or whether R188607 should restore that old send timing.
+
+Next: identify the authoritative membership item source and the exact Server-side ItemNum query. Keep this MyRoom consumer path separate from MyRoom Favorites/slot persistence.
+
+Static Client disassembly only. No production code, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client change/test was performed.
