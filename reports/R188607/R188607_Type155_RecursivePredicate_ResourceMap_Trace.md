@@ -421,3 +421,18 @@ The existing ItemSetDesc resource loader is **not** authoritative evidence for K
 Next: inspect the full R188607 Client opcode/resource context for both membership packets, identify the source of the two DWORD fields and the lifecycle events that populate/remove them; then search authoritative main-game DB payload/live schema for the corresponding persistence owner. Only after field/domain and transaction ownership are proven should GET/REMOVE senders and profile-specific TX mappings be implemented.
 
 Static Client disassembly and GitHub Server source inspection only. No production code, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client test was changed/performed.
+
+## 21. KeepItemList key label and per-character filtering: tighter Client-side boundary (2026-12-18)
+
+Further disassembly of the two +0xE88 writers and their related strings tightens the field contract without resolving the database source:
+
+- `0x1415D0530` rebuilds the `+0xE88` ordered set from the supplied DWORD vector. Each DWORD is read unchanged and inserted as the tree key at node offset `+0x1C`.
+- `0x1415D06D0` reads each supplied DWORD unchanged, searches the same `+0xE88` tree by that value, and erases a matching node. On a miss it logs `CKeepItemList::deleteMembershipItem Not Keep ItemNum=[%d]`; after the loop it logs `Remain Count=[%d]`. This is direct naming evidence that the key domain is called **Keep ItemNum** by the Client implementation. It still does not prove whether Keep ItemNum is numerically identical to ItemDescEx `fdNum`, inventory `fdItemNum`, or another server-side identifier.
+- The R188607 executable also contains RTTI name `SHU_SYSTEM::CClientKeepItemList` and log string `CKeepItemList::setThisCharOnceRecvItemList_AlreadyRecv[%d]`. The latter string is referenced by the Avatar-item event callback at `0x141602530`, which receives a WORD character ID in DX. This corroborates that Client KeepItemList has per-character receive-state behavior, but does not prove that the first DWORD in GET/REMOVE membership records is that character ID.
+- In both membership parser branches, the first DWORD is compared against `CNetClientManager+0x6944`; only the second DWORD enters the KeepItemList key vector. The first field's semantic identity remains unresolved. REMOVE clears `+0x6944` after filtering; no other direct write to this field was found in the inspected disassembly references.
+
+### Updated proof boundary
+
+Confirmed: packet record layout is two DWORDs; first DWORD is a filter key matched against manager field `+0x6944`; second DWORD is the raw Keep ItemNum key inserted/erased unchanged in the Client KeepItemList set. Unresolved: semantic name/source of `+0x6944`, server table/procedure owning Keep ItemNum, mapping from Keep ItemNum to inventory/descriptor identifiers, and the acquisition/removal transaction paths. Do not substitute the per-character Avatar inventory query or equipment-set resource loader without a source-to-packet proof.
+
+Static disassembly only of the supplied executable SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. No Server production code, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client test was changed/performed.
