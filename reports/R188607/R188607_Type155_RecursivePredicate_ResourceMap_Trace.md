@@ -1038,3 +1038,25 @@ This resolves the earlier apparent mismatch for Emblem 155:
 - Catalog metadata is `fdHasExpireTime=0`, `fdExpireMinute=0`, `fdCount=100`; runtime inventory count/expiry semantics still come from the Client ownership leaf and Server Avatar inventory result, not these catalog values alone.
 
 The live Emblem 155 SQL-to-Client key bridge is now confirmed for this row. Next obtain the full result set from `CALL usp_emblem_GetEmblemInfo();` (or equivalent SELECT from `tblEmblemInfo`) and validate that each returned `itemNum` has exactly one ItemDescEx `fdNum` row before implementing the Emblem enumerator. Do not request the three DDL definitions or repeat the single-row query.
+
+
+## 58. Emblem 155 SQL-to-Client key mapping confirmed (2026-12-19)
+
+The user executed the §56 focused query and returned:
+
+| emblemNum | dbHiddenRank | dbItemNum | itemExNum | virtual | supply | hasExpire | expireMinute | count |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 155 | 1 | 41013 | 41013 | 76183 | 76177 | 0 | 0 | 100 |
+
+Interpretation, reconciling the live SQL schema with the Client resource:
+- SQL tblEmblemInfo.fdHiddenRank=1 is a TINYINT flag; it is not the lookup key.
+- SQL tblEmblemInfo.fdItemNum=41013 is the 32-bit field that matches both ItemDescEx fdNum=41013 and the DWORD read by the Client Type155 enumerator at EmblemInfo record data +0x3C.
+- The Client resource script/mission/tblEmblemInfo.txt labels its corresponding DWORD at +0x3C as fdHiddenRank; this is a separate resource schema/column mapping, not SQL tblEmblemInfo.fdHiddenRank.
+- Client resource reward fdItemNum=41014 is a distinct field and must not be substituted for the ItemDescEx key.
+- ItemDescEx resolves fdVirtualItemDescNum=76183 and fdSupplyItemDescNum=76177; the Type-3 linked descriptor resolves through supply key 76177 to the base ItemDesc ItemNum used by the recursive predicate.
+
+Therefore the Emblem 155 cross-source bridge is now confirmed: SQL fdItemNum=41013 -> Client resource DWORD key 41013 -> ItemDescEx fdNum=41013 -> linked supply ItemNum 76177. This corrects the prior §56/§57 wording that treated the SQL fdItemNum and Client resource key as unrelated. The SQL fdHiddenRank=1 and Client resource fdHiddenRank=41013 are not the same schema field despite sharing a label.
+
+The returned result proves one matching ItemDescEx row for Emblem 155 only. It does not prove global uniqueness of fdNum, nor validate every Emblem catalog row. fdCount=100 and no-expiry metadata are ItemDescEx catalog properties; they do not replace runtime Avatar inventory count/expiry semantics.
+
+Next: validate all itemNum values returned by CALL usp_emblem_GetEmblemInfo() against ItemDescEx with duplicate/missing detection; then proceed to shared Avatar inventory service and authoritative recursive evaluator. No production C# changes, build, DB write, or live-client test occurred in this evidence update.
