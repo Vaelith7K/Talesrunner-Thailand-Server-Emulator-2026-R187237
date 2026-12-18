@@ -57,3 +57,5 @@ Purpose: quick evidence index to avoid repeating reverse engineering. Focused re
 - Multi-profile: `reports/R188607/R188607_Multi_Profile_Isolation_Audit.md`
 - Architecture: `reports/R188607/R188607_Whole_Server_Architecture_Inventory.md`
 - Full chronology: `.ai/AI_WORKLOG.md`
+
+- Type-3 predicate auxiliary state: global map `0x142B43F40` is associated with an `EndGameBonus` data path (`0x1415D0E89` -> `0x1415D0EC0` -> `0x14128B280`/`0x14128B320`) and is queried by special Type-3 descriptors through `0x14128B630`. A second bundle at `0x142B43F60` is queried by the `+0x138`/`0x438` branch; owner remains unknown. Do not label either map CollectiveAttr without evidence.
