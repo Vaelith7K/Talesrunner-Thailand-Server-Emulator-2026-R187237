@@ -509,3 +509,14 @@ Disassembly now confirms that the recursive predicate is not a metadata-only boo
 - For EmblemInfo row1, `fdHiddenRank=7538` matches ItemEX row7538 (Virtual10877 / Supply10727). The current evidence does not prove that 7538 is the final key passed to `0x141288B00`; nested condition records may supply other keys/types.
 
 Next: obtain and cross-reference `EssenCollectiveRequiredCondition.txt` / `ScriptCollectiveAttrConditionDesc.txt` or their equivalent resource data, map condition-type and key fields, and trace the type-3 `+0xB0` attachment. Keep Type155's server-side ownership semantics unresolved until then.
+
+
+## 2026-12-18 — Base ItemDesc writer and ItemDescEx link provenance confirmed
+
+The dispatcher call at `0x1419086D2` passes the CClientItemList singleton returned by `0x140031CD0` to `0x140CE5200`. Argument mapping is confirmed from the outgoing stack setup: `tblAvatarItemDesc.txt` -> parser `0x140CC1520`; `tblAvatarItemDescEx.txt` -> parser `0x140CC02E0`.
+
+Parser `0x140CC1520` writes the global CClientItemList `+0x20` RB-tree: it sets RSI=R13+0x20 and calls `0x14002A880` with that tree header. Node+0x20 is the Item ID key and Node+0x28 is the descriptor pointer. Descriptor+0x1C holds Item ID; descriptor+0x20 holds type. Type-3 rows skip the secondary +0x30 map.
+
+Parser `0x140CC02E0` resolves two keys from `tblAvatarItemDescEx.txt` against the same tree. For non-Type-4 records (including Type 3), it attaches the second descriptor pointer at the first descriptor's +0xB0 if null. Type-4 rows use a separate branch. The keys come from row-vector elements +0x60 and +0x78 (columns 5 and 6, 1-based); header names remain unknown without the source table.
+
+This closes the previously open CClientItemList+0x20 writer and the source of its Type-3-linked +0xB0 descriptor pointer. It does not close the active network writer for player condition-state maps: `0x141602530` remains the only identified function that populates the indexed map used by predicate helper `0x141288B00`, but its active caller and packet field mapping remain unresolved. See the recursive predicate trace for the full Type155 -> Emblem metadata -> Type3 descriptor -> state-map lookup chain.
