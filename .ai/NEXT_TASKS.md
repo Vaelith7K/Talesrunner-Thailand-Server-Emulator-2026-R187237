@@ -80,3 +80,5 @@ Source: `reports/R188607/R188607_Whole_Server_Architecture_Inventory.md`
 - Evidence report: `reports/R188607/R188607_Type155_RecursivePredicate_ResourceMap_Trace.md` §§43–48. No production source/opcode/SQL changes; static source inspection only.
 
 - Reuse candidate identified: `ShopItemTable.getRealItemDataFromItemDescNum` resolves a descriptor through `m_iSupplyItemDescNum`; verify exact Emblem fdNum -> virtual descriptor and final base ItemNum/inventory key before using it in Type155. It is only the Type-3 descriptor stage, not the recursive ownership predicate. See report §49.
+
+- **Identifier-domain gate (report §50):** before Type155 production code, prove active R188607 `usp_getItemDescNum` and ItemDescEx/base rows bridge Client fallback ItemNum (+0x1C) to `NetItemInfo.m_iItemDescNum`; existing `getRealItemDataFromItemDescNum` only resolves descriptor keys and does not prove ItemNum equality. Do not conflate ItemNum, ItemDescNum, ItemEX fdNum, virtual descriptor and supply descriptor.
