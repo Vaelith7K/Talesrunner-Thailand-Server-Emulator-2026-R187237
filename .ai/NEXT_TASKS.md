@@ -11,13 +11,13 @@ Source of truth:
 - `reports/R188607/R188607_Type155_Server_Mission_Emblem_Crosswalk.md`
 
 Tasks:
-1. Do NOT treat `0x141602530` / `0x141287BB0` as the Type155 progress writer. Their proven caller is `GET_AVATAR_ITEMS_ACK` (RawWire 1843 / Logical 1435), carrying 0x24-byte `NetItemInfo` Avatar Item records; +0x06 is ItemDescNum and +0x1A is item count. Trace Helper Mission Condition Type155 (fdType 155) independently: locate its actual Client parser/consumer, packet field and authoritative progress source.
-2. Keep the Avatar Item cache separate: the Type-3 predicate path checks per-character item ownership using Character ID and ItemDescNum. Trace Helper Condition Type155 semantics separately; do not map Avatar Item count to mission progress.
-3. Finish the recursive predicate `0x140CB7B10` branch map, including Type-4 child recursion, fallback trees and thresholds; preserve the distinction between Helper condition Type155 and Emblem metadata IDs.
-4. Trace the Emblem metadata loader for `tblEmblemInfo.txt` and verify the +0x3C Item ID field and its authoritative data source.
+1. Client Type155 evaluator is resolved: `getAchievedPoint` type 155 (`0x9B`) at `0x1417321CA` counts Emblem metadata rows whose Type-3 predicate succeeds. `0x141602530` only populates the upstream per-character Avatar Item cache from `GET_AVATAR_ITEMS_ACK`. Focus now on Server authority: `MissionHolder.UpdateByCondition` kind 15 only overrides Type154; Type155 accepts client achievedPoint. Find the authoritative Emblem metadata + item inventory source and design a server-side equivalent.
+2. Trace the exact Server-side `tblEmblemInfo`/ItemDescEx metadata mirror and `usp_getCharacterAvatarItem` data contract. Its procedure definition is absent from tracked migrations; do not assume `usp_emblem_AcquireEmblem` is equivalent.
+3. Finish the Type-3 predicate branch map only where it affects the Type155 count: child recursion, fallback trees and thresholds. Preserve the separation between Emblem metadata ID 155, Helper condition Type155 and Avatar Character ID.
+4. Verify the exact `tblEmblemInfo.txt` fields and Type-3 linked descriptor semantics against actual resource rows; quantify which Emblem records contribute to Type155.
 5. Trace CClientItemList `+0x90` ConditionDesc data and separate CCollectiveAttrBuilder trees only where a consumer proves a link to Type155.
-6. Server source crosswalk: `Mission.Handle_UpdateMission` has kind-15 / Type-154 Individual Record handling; `Handle_AcquireEmblem` calls `usp_emblem_AcquireEmblem` separately. `EMBLEM_EVENT_LIST_REQ` and `EMBLEM_USER_INFO_LIST_REQ` currently route to static placeholder ACKs (`UnknownPacket12/13`). Decode the Client ACK consumers before deciding whether these are the Emblem user-state source. Do not assume any of these paths is the Type155 State Map source. Inspect procedure definitions and trace the Type155 state-record producer before selecting a Server path.
-7. Only then inspect authoritative Server/DB progress and Emblem acquisition writes. No Type155 implementation until source semantics and active packet path are proven.
+6. Server source crosswalk: `Mission.Handle_UpdateMission` accepts conditionNum/achievedPoint pairs; kind 15 currently has a Type154 authoritative Individual Record override only. Type155 follows generic client-supplied progress. `Handle_AcquireEmblem` calls `usp_emblem_AcquireEmblem` separately; Emblem Event List/User Info requests still route to static placeholder ACKs. Do not reuse these paths without proving schema and ownership.
+7. Implement no Type155 logic until the server-side equivalent of the Client Emblem metadata + Type-3 inventory count is grounded in authoritative SQL/resource sources and tests.
 
 ## P1 — Lobby Event Foundation
 
