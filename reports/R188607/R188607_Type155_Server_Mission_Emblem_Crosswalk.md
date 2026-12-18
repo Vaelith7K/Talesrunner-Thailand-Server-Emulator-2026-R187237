@@ -298,3 +298,20 @@ Next read-only schema/source evidence:
 - `SHOW CREATE PROCEDURE usp_giveItemByDescNum;`
 
 Capture the live definitions before proposing any implementation. In particular, verify the real key/unique constraints and whether other routines create `tblEmblemUserInfo` rows. No DB runtime test, Build, or Live Client verification has been performed.
+
+
+## 17. Server Avatar Item response path cross-check (source SHA verified)
+
+The supplied `usp_getCharacterAvatarItem` body matches the current AgentServer reader contract:
+
+- `ItemHandle.Handle_GetAvatarItems` reads Character ID (UInt16) and Position (Int32), performs the existing expired active-item check, then calls `getCharacterAvatarItem`.
+- `getCharacterAvatarItem` calls the stored procedure with `usernum`, `pcharacter`, and `position`; maps the returned `itemdescnum`, `character`, `position`, `kind`, `count`, `exp`, `using`, `gotDateTime`, and nullable `expireTime` into `NetItemInfo`; groups records by character; and emits `GET_AVATAR_ITEMS_ACK` pages (up to 1,630 records per page).
+- `GET_AVATAR_ITEMS_ACK` serializes each record in this order: Character, Position, Kind (three WORDs), ItemDescNum (DWORD), ExpireTime, GotTime, Count, Exp (DWORDs), HasExpireTime, Using (booleans). This matches the Client cache record contract already traced: ItemDescNum at +0x06 and count at +0x1A in the 0x24-byte record.
+- `GetOwnedCharacterIds` is a separate filter built from `tblAvatarUserCharacter` and character-position-zero mappings. It is not the per-item ownership lookup itself and should not be confused with the SQL procedure's union of account and character inventory.
+
+Source blobs at the inspected branch revision:
+- `AgentServer/AgentServer.Packet/ItemHandle.cs`: `5a2af748a7bcc32b1a73d6c0bfb2eaf5c04ed286`
+- `AgentServer/AgentServer.Packet.Send/GET_AVATAR_ITEMS_ACK.cs`: `e9aa78169921d03ba407f4547115c4e3c6e609cb`
+- `AgentServer/TRCommon/NetItemInfo.cs`: `f154b3d81168a5a46a0335c1b4f4fff8bac8f9bc`
+
+This establishes the Server DB -> C# object -> ACK record path for the normal Avatar Item cache. It still does not establish the exact ItemDescEx linked-descriptor key semantics or the Client's auxiliary Type-3 state maps, so it is necessary but not sufficient for authoritative Type155 parity. Static source review only; no build, DB runtime, packet capture, or Live Client verification.
