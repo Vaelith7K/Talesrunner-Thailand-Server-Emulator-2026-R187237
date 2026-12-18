@@ -110,3 +110,36 @@ Source blobs:
 1. Decode the Client consumers of `EMBLEM_EVENT_LIST_ACK` and `EMBLEM_USER_INFO_LIST_ACK`; determine whether either response initializes Emblem mission manager indexes, user-owned Emblem state, or the 0x24-byte State Map source records.
 2. Separately continue tracing the active Client dispatch for `0x141602530` and its R8 record-vector provider.
 3. Inspect `usp_emblem_AcquireEmblem` and the relevant DB progress definitions when their authoritative SQL source is available.
+
+
+## 7. Separate Server Collection Mission path — not proven Emblem / Type155 state
+
+A further source pass traced the existing `COLLECTION_MISSION_GET_USER_MISSION_REQ` path to prevent conflating the Server's legacy Collection Mission feature with the Client's Emblem Type-3 evaluator or the `CCollectiveAttrBuilder` resource structures.
+
+### Request and ACK
+
+- `ClientConnection` routes `eServer_COLLECTION_MISSION_GET_USER_MISSION_REQ` to `Mission.Handle_CollectionMissionInfo`.
+- The handler reads one LE Int32 `collectionType`, then sends `CollectionMissionInfo_ACK(collectionType)`.
+- The ACK writes: opcode, `collectionType`, entry count, then for each configured mission writes three Int32 values: `collectionType`, `missionNum`, and literal zero.
+- Unknown collection types receive the same ACK class with count zero.
+
+### Server definition and user-state source
+
+- `MissionHolder.Mission_LoadCollectionMissionInfo` loads `fdCollectionNum`, `fdMissionNum`, and `fdType` from `EssenCollectionMissionInfo`; it groups mission numbers by `fdType`.
+- `MissionHolder.optional_collectionMission_Load(Account)` iterates those configured types and calls `usp_collectionMission_GetUserMission` with `userNum`, fixed `missionKind=11`, and `collectionType`.
+- Returned rows are added to `User.Mission.MissionInfo` using `missionNum`, `missionKind`, and `challengeState`; the method sets a fixed `challengeExpireTime` value. The inspected method returns false even after a successful read, so its boolean result is not a reliable success indicator.
+- The ACK serializer shown above enumerates the static configured `MissionHolder.CollectionMissionInfo` definitions; it does not serialize the loaded per-user mission rows in the inspected constructor.
+
+### Boundary
+
+This is a distinct legacy Collection Mission request and configuration path. The inspected source does not link it to `EMBLEM_USER_INFO_LIST_ACK`, `usp_emblem_AcquireEmblem`, Client Condition Type 155, or the 0x24-byte Client State Map records. It must not be used as a substitute Emblem state source without a Client-side consumer and data-key proof.
+
+Source blobs:
+- `Mission.cs`: `2c00b4952e74e4e192347c8e242284b87ae79ac3`
+- `MissionHolder.cs`: `3c37e93ddfa1c2ca76d1bab5ddc68a55bbbae9d2`
+- `CollectionMissionInfo_ACK.cs`: `b5b0a010520433f39348ef11a71652cbadd5b040`
+- `CollectionMission.cs`: `3e8589618ba04829213894f94b19bf9aba44f12c`
+
+### Next
+
+Keep P0 focused on the Client ACK consumers and the active indexed State Map writer. Do not implement against the legacy Collection Mission path until a proven Client data-flow edge connects it to the Type155 record source.
