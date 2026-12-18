@@ -555,3 +555,16 @@ A full-image RTTI/vtable cross-check identifies the dispatcher object and narrow
 Next: search for indirect/bulk initialization of the manager subobject and obtain a real GET/REMOVE packet capture to determine whether the first DWORD is always zero on the wire or varies with another runtime instance. The second DWORD remains the Keep ItemNum key; its exact database/resource column is still unresolved.
 
 Static PE/RTTI/disassembly analysis only. No production code, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client change/test was performed.
+
+## 29. Active login burst omits both map placeholders; usp_login receives regpcroom=-1 (2026-12-18)
+
+A full pass over `LoginTrafficManager.LoginProcess` narrows the PC Room and Membership send lifecycle:
+
+- The active login burst sends LoginUserInfo, farm info, Quest user/event info, SHU item/status data, user points and guild user info, among other packets. It does not instantiate or send `LoginUnknownResponse1` (PC Room RawWire 6), `LoginUnknownResponse2` (PC Room lucky bonus), or `LoginUnknownResponse3` (Membership RawWire 430).
+- The `RequestLogin` path invokes `usp_login` with parameters `servernum`, `userid`, `authnum=-1`, `loginkey=123456`, `regpcroom=-1`, and `ip`. This is the only concrete PC Room-related login input found in the inspected Server source, but the stored-procedure body/result contract is not present in the accessible SQL artifacts.
+- Do not infer that `regpcroom=-1` means "not a PC Room", a selector value, or a membership state solely from its name/value. The five-byte PC Room placeholder body still encodes selector=0/count=0 and is not connected to this DB parameter.
+- This confirms that the two zero-list serializers are not part of the current `LoginProcess` send burst. Their callsites, any later trigger, and the actual PC Room/KeepItemList data producers remain unresolved.
+
+Next: obtain the authoritative `usp_login` definition and its result/table dependencies; trace any PC Room post-login request/response path separately from the initial login burst; then identify the real membership list query/transaction. No placeholder should be treated as active support.
+
+Static Server source inspection only. No SQL, production code, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client change/test was performed.
