@@ -803,3 +803,22 @@ Interpretation boundary:
 This narrows the Client feature-context search but does not close the PC Room data-provenance blocker. Next trace the lobby toggle/guide callback and the PC Room shop class initialization/request paths, then join any discovered Client state to the existing Server `usp_login(regpcroom)` result only after its live/starter definition is available.
 
 Static binary string/RTTI inspection only. No production source, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client behavior was changed or tested.
+
+
+## 43. PC Room lobby toggle control xrefs narrow the UI callback path (2026-12-19)
+
+The R188607 executable SHA-256 remains `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. A second disassembly pass resolved code references to the exact lobby toggle resource strings:
+
+- `PcRoomOnBtn` at Client VA `0x141CE41B0` is referenced from `0x1401F3545`, `0x1401F4736`, `0x1401F4801`, `0x14123DC8D`, `0x141240296`, and `0x141240361`.
+- `PcRoomOffBtn` at Client VA `0x141CE41A0` is referenced from `0x1401F35B6`, `0x1401F475F`, `0x1401F482A`, `0x14123DD04`, `0x1412402BF`, and `0x14124038A`.
+- `PCRoomOnGuideDlg` at Client VA `0x141CE3FD0` is referenced from `0x1401F4965`, `0x141240300`, and `0x1412404C5` (plus nearby vectorized references at `0x1401F47A0` and `0x1412404C5`).
+
+A method at `0x141240210` reads a supplied UI/control record, branches on its action argument, compares the supplied control name against the exact 11-character `PcRoomOnBtn` and 12-character `PcRoomOffBtn` strings, and then performs a lookup against an object reached through `this-0xDB8`. Its function address is installed as the first entry of a vtable pointer stored at object offset `+0xDD0` by constructor-like routine `0x14123BC10`. This establishes a concrete virtual UI-control handler path for the On/Off control names. Separate code at `0x14123DC8D` / `0x14123DD04` also constructs UI lookups using those names and passes them through UI state helpers.
+
+Evidence boundary:
+1. The code references and virtual slot establish UI-side control dispatch/state handling, not a Server request sender.
+2. No packet writer, network event dispatch, RawWire opcode, or call to the PC Room fallback-tree writer `0x1415D04C0` was established from these sites.
+3. The guide dialog references likewise do not yet prove which click/action opens the dialog or whether it triggers a server exchange.
+4. The remaining next step is to identify the owner/type and caller contract for the `+0xDD0` virtual slot, then trace any outbound network action from the On/Off path. Keep the authoritative PC Room ItemNum query and selector-byte semantics open until that call path or live DB definition is found.
+
+Static disassembly of the user-supplied R188607 executable only. No production source, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client behavior was changed or tested.
