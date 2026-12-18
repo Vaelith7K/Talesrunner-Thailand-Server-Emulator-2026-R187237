@@ -67,7 +67,7 @@ Constructor evidence:
 - Relative to singleton base `0x142B43090`, these are offsets `+0xE78`, `+0xE88`, and `+0xE98`.
 - The Type155 leaf helpers explicitly query only `+0xE78` and `+0xE88`; `+0xE98` is initialized but is not part of those two helper calls.
 
-This proves the fallback sets belong to the Client's shared Avatar Item/state manager singleton, not to the Emblem DB tables and not to `CCollectiveAttrBuilder`. Their **population sources and semantic names remain unresolved**. The next reverse-engineering step is to trace the insertion/update writers for the `+0xE78` and `+0xE88` trees.
+This proves the fallback sets belong to the Client's shared Avatar Item/state manager singleton, not to the Emblem DB tables and not to `CCollectiveAttrBuilder`. Their population writers are now identified: `0x1415D04C0` replaces `+0xE78` from a source tree; `0x1415D0530` rebuilds `+0xE88` from a DWORD vector; and `0x1415D06D0` removes keys from `+0xE88`. The erase path logs MyRoom Favor Slot result-reason strings, tying the `+0xE88` update family to MyRoom Favor Slot handling. Exact payload meaning and upstream packet/callback ownership remain unresolved; see §10.
 
 ## 6. Separate global and auxiliary condition maps
 
@@ -107,4 +107,19 @@ Before implementation, resolve:
 
 ## 9. Next task
 
-Continue P0 Type155 by tracing insertion/update writers for singleton maps `+0xE78` and `+0xE88`, then identify the four auxiliary bundle tree writers. In parallel, resolve ItemDescEx's two parsed lookup columns against target descriptor rows. Keep all work static and evidence-led until the full predicate inputs can be reproduced server-side.
+Continue P0 Type155 by tracing the upstream callers and payload meanings for the MyRoom Favor Slot-associated `+0xE88` writer and its companion `+0xE78` tree-copy writer. Then identify writers for the four auxiliary bundle trees. In parallel, resolve ItemDescEx's two parsed lookup columns against target descriptor rows. Keep all work static and evidence-led until the full predicate inputs can be reproduced server-side.
+
+
+## 10. Newly identified fallback-map writers and MyRoom Favor Slot association
+
+The fallback maps are not read-only placeholders; Client code has explicit update callbacks:
+
+- `0x1415D04C0` obtains the singleton via `0x1412887B0`, sets destination to singleton `+0xE78`, and tail-calls `0x14012C060` with the supplied source tree. `0x14012C060` clears the destination tree and copies the source nodes. This proves a full map-replacement writer for `+0xE78`; the producer and key/value meaning of the source tree are not yet identified.
+- `0x1415D0530` obtains a DWORD vector from its input using `0x1400D8AA0`, clears singleton `+0xE88` via `0x1400E9430`, then inserts the vector's DWORD values into the ordered tree. Tree keys are stored at node `+0x1C`.
+- `0x1415D06D0` copies an incoming DWORD vector, searches each key in singleton `+0xE88`, and erases matching nodes via `0x14015B390`. Missing-key handling references the Client strings `FAVOR_SLOT_RESULT_FAILED_REASON_UNKNOWN` and `FAVOR_SLOT_RESULT_FAILED_REASON_INSERT_FAILED_SLOT`.
+
+The callback table at `0x141F51600` contains entries for `0x1415D04C0`, `0x1415D0530`, and `0x1415D06D0`. The strings used by the erase path are within the `CTRMyRoomFavorSlotInfoManager` message family (including `onRecvMyRoomPayMyRoomSlotResultFailed`). This associates the `+0xE88` rebuild/erase path with MyRoom Favor Slot handling and places the `+0xE78` tree-copy method in the same callback table. It is not yet proven whether the DWORDs are slot IDs, ItemDescNums, or another MyRoom key; do not hardcode that interpretation.
+
+Type155's ordinary Type-3 predicate checks both `+0xE78` and `+0xE88` using the linked descriptor's key at `+0x1C`. Therefore special Type155 conditions can depend on the Client's MyRoom Favor Slot-associated state, in addition to the normal per-character Avatar Item cache. The Server equivalent must account for this path if the target descriptor uses it; the mere existence of the path does not mean every Type155 Emblem does.
+
+This materially narrows the next task: trace the upstream source/callback and payload schema for the two methods, then crosswalk the MyRoom Favor Slot data path to the server's existing MyRoom slot procedures and packet handlers. No source-code or SQL behavior changes are authorized until that relationship is proven.
