@@ -12,7 +12,7 @@ Source of truth:
 
 Tasks:
 1. Continue from the confirmed `0x141602530` input contract: it receives an R8 vector of 0x24-byte records and passes it to `0x141287BB0` for copying/indexing. Resolve the indirect callback/table owner for `0x141602530` (sole pointer at read-only-data VA `0x141F52A00`, file offset `0x1F51E00`), find the upstream R8 producer, and prove which packet field supplies condition type and whether Type155 (0x9B) reaches it.
-2. Decode the 0x24-byte state-map record semantics: confirm the meaning of key at +0x06 and positive-progress DWORD at +0x1A; trace the network/server source of these records.
+2. Keep the Avatar Item cache separate: the Type-3 predicate path checks per-character item ownership using Character ID and ItemDescNum. Trace Helper Condition Type155 semantics separately; do not map Avatar Item count to mission progress.
 3. Finish the recursive predicate `0x140CB7B10` branch map, including Type-4 child recursion, fallback trees and thresholds; preserve the distinction between Helper condition Type155 and Emblem metadata IDs.
 4. Trace the Emblem metadata loader for `tblEmblemInfo.txt` and verify the +0x3C Item ID field and its authoritative data source.
 5. Trace CClientItemList `+0x90` ConditionDesc data and separate CCollectiveAttrBuilder trees only where a consumer proves a link to Type155.
