@@ -834,38 +834,7 @@ ORDER BY CASE WHEN T2.fdChar=@c THEN 0 ELSE 1 END, T1.fdItemDescNum", conn);
 			bool flag = false;
 			try
 			{
-				using MySqlCommandHelper mySqlCommandHelper = new MySqlCommandHelper("usp_getCharacterAvatarItem");
-				mySqlCommandHelper.AddParamInt("usernum", User.UserNum);
-				mySqlCommandHelper.AddParamInt("pcharacter", charid);
-				mySqlCommandHelper.AddParamInt("position", position);
-				mySqlCommandHelper.Execute();
-				while (mySqlCommandHelper.HasResult())
-				{
-					NetItemInfo netItemInfo = new NetItemInfo();
-					netItemInfo.m_iItemDescNum = mySqlCommandHelper.GetInt("itemdescnum");
-					netItemInfo.m_character = mySqlCommandHelper.GetInt("character");
-					netItemInfo.m_position = mySqlCommandHelper.GetInt("position");
-					netItemInfo.m_kind = mySqlCommandHelper.GetInt("kind");
-					netItemInfo.m_count = mySqlCommandHelper.GetInt("count");
-					netItemInfo.m_exp = mySqlCommandHelper.GetInt("exp");
-					netItemInfo.m_bUsing = mySqlCommandHelper.GetBoolean("using");
-					netItemInfo.m_tGot = mySqlCommandHelper.GetDateTime("gotDateTime", 0L);
-					if (mySqlCommandHelper.IsDBNull("expireTime"))
-					{
-						netItemInfo.m_bHasExpireTime = false;
-					}
-					else
-					{
-						netItemInfo.m_bHasExpireTime = true;
-						netItemInfo.m_expireTime = mySqlCommandHelper.GetDateTime("expiretime", 0L);
-					}
-					if (dictionary.ContainsKey(netItemInfo.m_character))
-					{
-						dictionary[netItemInfo.m_character].Add(netItemInfo);
-						continue;
-					}
-					dictionary.Add(netItemInfo.m_character, new List<NetItemInfo> { netItemInfo });
-				}
+				dictionary = CharacterAvatarItemRepository.LoadCharacterAvatarItems(User.UserNum, charid, position);
 				flag = true;
 			}
 			catch (Exception ex)
