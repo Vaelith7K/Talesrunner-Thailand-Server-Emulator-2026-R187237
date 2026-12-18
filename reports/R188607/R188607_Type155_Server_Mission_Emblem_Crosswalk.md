@@ -230,3 +230,14 @@ The exact semantic owner of the auxiliary global maps, the +0x4C / WORD+0x02 spe
 The Research resource `script/mission/tblembleminfo.txt` (blob `a4a0a507f4f5c273006143832a92ee942dcaed91`) has row `fdNum=155` with `fdHiddenRank=41013` and `fdItemNum=41014`. Its description identifies a separate Emblem reward associated with helping Lua and receiving at least ten Cupid arrows. The Type155 evaluator reads metadata `+0x3C` (`fdHiddenRank`), so this row's lookup key is `41013`, not its `fdNum` 155 and not its `fdItemNum` 41014.
 
 The resource crosswalk records an ItemDescEx row keyed `41013` with linked descriptor candidates `VirtualItemDesc=76183` and `SupplyItemDesc=76177`; this is a useful join candidate for the runtime `+0xB0` attachment, but exact field-to-runtime-key mapping and whether this particular row passes the full Type-3 predicate still require confirmation. Therefore Emblem record 155 is one candidate row in the Type155 enumeration, not proof that Helper Mission Type155 means Emblem ID 155 or that this row always contributes to achievedPoint.
+
+
+## 14. User database artifacts reveal Emblem procedures, but not their definitions
+
+Library DB artifacts add a concrete lead that was not visible in the tracked repository:
+- A stored-procedure name inventory for `tr_game_db` lists `usp_emblem_AcquireEmblem`, `usp_emblem_AddUserEmblemPoint`, `usp_emblem_GetEmblemInfo`, `usp_emblem_GetEmblemUserInfo`, and `usp_getCharacterAvatarItem`.
+- A separate Nov 25 Navicat protocol trace shows `SHOW CREATE PROCEDURE usp_getCharacterAvatarItem` and a call using the all-character/all-item selector values `(-1, -1)`, plus a read-only query that derives owned character IDs from `tblAvatarUserCharacter`, `EssenAvatarItemCPKRef`, and `tblAvatarItemDesc`.
+- These artifacts contain procedure names and execution traces, not the returned `SHOW CREATE` bodies. They do not establish the procedures' table writes, result columns, transaction behavior, or whether the Emblem procedures expose the same data counted by Client Type155.
+- In the inspected C# source, `Mission.Handle_AcquireEmblem` calls only `usp_emblem_AcquireEmblem`; `EMBLEM_EVENT_LIST_REQ` and `EMBLEM_USER_INFO_LIST_REQ` still route to static placeholder ACK serializers and do not call `usp_emblem_GetEmblemInfo` / `usp_emblem_GetEmblemUserInfo`.
+
+Next database proof: obtain the live `SHOW CREATE PROCEDURE` bodies for the five routines above, then trace every table/result shape. Do not infer that `usp_emblem_GetEmblemInfo` or `usp_emblem_GetEmblemUserInfo` is the Type155 count source solely from its name. No live DB query or mutation was executed in this session.
