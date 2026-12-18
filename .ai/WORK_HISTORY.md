@@ -113,3 +113,11 @@ Do not promote static inspection to runtime verification.
 - This narrows the unknown: `0x141602530` is an indexed-map consumer/copy path, not the source-vector producer. The R8 provider, active dispatch/table owner, and Type155 packet field remain unresolved.
 - Found protocol-name strings for Emblem Event List/User Info List ACK and failure callback logging references; these references alone do not prove a successful ACK consumer or relation to R8.
 - Updated the focused crosswalk, NEXT_TASKS and AI continuity. Documentation only; no production C#/SQL/opcode/config edits, no build, no runtime, no packet capture, and no live-client verification.
+
+## 2026-12-18 — Type155 indirect callback and adjacent consumer cross-check
+
+- Re-scanned the exact uploaded EXE (same SHA-256 as the previous pass).
+- The absolute pointer to `0x141602530` occurs once at read-only-data VA `0x141F52A00` / file offset `0x1F51E00`; no direct call/jmp xref to that target was found in whole-image disassembly. This supports an indirect callback/table path but does not prove a C++ vtable or identify the owner.
+- Adjacent target `0x141602950` is a companion per-type State Map mutation path; `0x141602EC0` consumes a 0x24-byte record, reads key +0x06 and progress +0x1A, and performs Type-3 descriptor lookup. The upstream R8 vector provider and active dispatch remain unresolved.
+- Emblem ACK protocol strings/failure logs still do not prove a successful ACK parser or relation to R8.
+- Updated the Type155 crosswalk, NEXT_TASKS and AI_CONTINUITY. Documentation only; no production C#/SQL/opcode/config changes, no build, no packet capture, no Client runtime or live-server verification.
