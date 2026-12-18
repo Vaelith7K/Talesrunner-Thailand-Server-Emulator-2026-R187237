@@ -1351,3 +1351,23 @@ This provides the first concrete producer and raw record-to-node mapping for the
 - Manager `+0x40`: snapshot/restore tree for `+0x30`, also updated by the record upsert method.
 
 No Research resource was downloaded or copied. No production C# or SQL changed. No build, DB execution, or live Client test was performed.
+
+
+## 71. Exact dispatch-table pointer locations for the +0x30 map methods (2026-12-19)
+
+A byte-level check of the uploaded executable (SHA-256 remains `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`) corrected the address used to describe the function-pointer table in §70.
+
+- The 8-byte pointer to method `0x141632380` is stored at VA `0x141F54C78` (file offset `0x1F54078`).
+- The 8-byte pointer to method `0x141632410` is stored at VA `0x141F54C88` (file offset `0x1F54088`).
+- The intervening pointer at `0x141F54C80` targets `0x1416323F0`, a logging/diagnostic wrapper visible between the two methods.
+- The earlier phrase “vtable at `0x141F55078`” was an incorrect location. Do not use that address as the table location. The current evidence establishes the exact pointer slots above; it does not yet establish the owning C++ class/type name or the callsite that supplies the source container to `0x141632380`.
+
+This is an address correction only. The method bodies still establish bulk-copy of an incoming tree into manager `+0x30`, and per-record upsert into `+0x30` and snapshot `+0x40`. No semantic field names are inferred from the raw record offsets.
+
+### Next trace targets
+
+1. Identify the owner/initializer and indirect-call sites associated with the dispatch entries at `0x141F54C78` and `0x141F54C88`; locate the caller that supplies the source tree to `0x141632380`.
+2. Trace the producer of the 16-byte record consumed by `0x141632410`, including where its byte key and DWORD at `+0x04` are assigned.
+3. Keep the descriptor linked-byte `+0x04` unresolved until its base ItemDesc structure field can be named from direct parser/consumer evidence.
+
+No Research resources were downloaded or copied. No production C# or SQL changed. No build, database execution, or live Client test was performed.
