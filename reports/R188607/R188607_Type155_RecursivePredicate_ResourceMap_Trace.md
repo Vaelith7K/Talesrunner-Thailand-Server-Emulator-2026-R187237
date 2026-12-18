@@ -1232,3 +1232,42 @@ Still unknown:
 Therefore no Type155 production evaluator or SQL change is justified yet. Continue tracing the two map producers and the descriptor auxiliary-record construction path, then reconcile the exact state lifecycle with Server inventory/character state. Preserve the normal Avatar ownership fallback separately from this manager gate.
 
 No production C# or SQL changed. No build, database execution, or live Client test was performed.
+
+
+## 67. Auxiliary manager map producer and +0x40 snapshot (2026-12-19)
+
+Further binary tracing establishes how two manager maps are maintained.
+
+### Manager tree +0x00 producer
+
+`0x14128C830` consumes an array/vector of 32-byte records and inserts them into the manager's `+0x00` red-black tree:
+- record first QWORD is used as the tree key;
+- the record's 32-byte payload is copied into the tree node beginning at `+0x28`;
+- newly allocated tree nodes are 0x48 bytes and are inserted through the RB-tree insertion helper `0x14002A880`;
+- the `r8b` argument selects the existing-key update/handling path.
+
+Two methods in a vtable at `0x141F53220` call this producer with `r8=0`:
+- `0x1415E3B80`
+- `0x1415E3C00`
+
+The same vtable contains `0x1415E3B50`, which clears the `+0x00` tree and clears manager state byte `+0x10`, and `0x1415E3BC0`, which sets that byte when the incoming root matches the manager's current root. These methods show that the ItemNum-to-record map is populated from an external 32-byte record collection and has an explicit clear/ready lifecycle. The origin and semantic schema of that collection are not yet identified; no direct C++ call sites were found, consistent with virtual dispatch.
+
+### Manager tree +0x40 is a snapshot of +0x30
+
+`0x140EBCCF0` clears its destination tree and clones the source tree into it. Relevant callers pass:
+- destination `manager + 0x40`, source `manager + 0x30` to snapshot the category/counter map;
+- destination `manager + 0x30`, source `manager + 0x40` in a restore path.
+
+The reverse-copy caller `0x140C2CB24` also clears manager state byte `+0x90` after restoring. Other snapshot call sites include `0x1408A47E0`, `0x140C2C9C7`, `0x140C2CDAB`, and `0x1415E4359`.
+
+This corrects the earlier open question about the role of the fourth tree: `+0x40` is used as a cloned snapshot of the `+0x30` map, not as an independently established Type155 lookup source. The Type155 predicate still queries the live `+0x30` tree.
+
+### Consequence for Server design
+
+The two Type155-relevant structures are now better bounded:
+- `+0x00`: externally supplied 32-byte records indexed by ItemNum, with a clear/ready lifecycle.
+- `+0x30`: byte-keyed category/counter map; `+0x40` is its snapshot/restore copy.
+
+The producer and lifecycle of `+0x30` entries, plus the external source and schema of `+0x00` records, remain unresolved. This is not yet enough to build equivalent Server state. Continue tracing the virtual interface caller and the source of both record collections before implementation.
+
+No production C# or SQL changed. No resource files downloaded/copied. No build, DB execution, or live Client test was performed.
