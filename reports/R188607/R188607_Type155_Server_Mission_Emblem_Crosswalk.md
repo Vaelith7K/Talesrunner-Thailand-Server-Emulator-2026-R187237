@@ -203,3 +203,16 @@ That packet case reads Character ID (WORD), Position (DWORD), remain-page (BYTE)
 Withdrawn conclusions: `0x141602530` is not accepted as the Type155 progress writer; the R8 vector is not the Type155 source; and +0x1A is not a progress counter. The actual Helper Mission Condition Type155 Client path and authoritative progress source remain unproven. Emblem identifier 155, Helper Mission Condition Type 155, and Avatar Character ID remain separate namespaces.
 
 Verification: static PE disassembly and GitHub source inspection only; no Client runtime, packet capture, Server build, DB runtime or live-client test.
+
+
+## 11. Type155 Client evaluator and Server authority gap
+
+Client `getAchievedPoint` at `0x14172DC30` resolves the mission condition definition by conditionNum and dispatches on the definition type at `+0x08`. Type 155 (`0x9B`) dispatches to `0x1417321CA`. That case obtains the Emblem metadata manager (`0x141043A30`), calls `0x14104B110` to append each Emblem metadata record whose Item ID (`+0x3C`) resolves to a Type-3 ItemDesc with a non-null `+0xB0` linked descriptor and whose recursive predicate `0x140CB7B10` succeeds, then `0x14034FCD0` returns the vector length. Thus Type155 achievedPoint is the count of Emblem metadata entries satisfying their Type-3 predicate.
+
+The predicate checks item ownership through the per-character Avatar Item cache. Its network population path is `GET_AVATAR_ITEMS_ACK` RawWire 1843 / Logical 1435 -> Client parser case `0x1406D5DDD` -> `CTRNetEventHandler` slot 351 / `0x141602530` -> `0x141287BB0`; record +0x06 is ItemDescNum and +0x1A is `NetItemInfo.m_count`. `0x141602530` is therefore an Avatar Item cache writer/updater, not a Type155 progress-map writer; it is nevertheless an upstream input to the Type155 evaluator.
+
+The mission progress return path is `MISSION_USER_MISSION_UPDATE_ACK` RawWire 1749 / Logical 1903 -> Client parser case `0x1406CF1CA` -> `CTRNetEventHandler` slot 234 / `0x1415EB460` -> `0x141725F10`, which updates mission condition state. Server `UpdateMission_ACK.cs` serializes kind, missionNum, conditionNum and achievedPoint as four Int32 values (16 bytes). `Mission.Handle_UpdateMission` accepts conditionNum/value pairs. In inspected `MissionHolder.UpdateByCondition`, kind 15 has an authoritative calculation only for Type154; Type155 is not recalculated and currently follows the generic client-supplied achievedPoint path. `ConditionDBCheck` likewise has no Type155 case in the inspected switch.
+
+Server `ItemHandle.Handle_GetAvatarItems` loads Avatar Item rows via `usp_getCharacterAvatarItem`, but its stored-procedure definition is absent from tracked migrations. No server-side `tblEmblemInfo.txt` loader or equivalent Type155 Emblem-count calculation was found in the inspected source. The next task is to establish the authoritative Server-side Emblem metadata + inventory calculation; do not implement by trusting the Client value or by reusing `usp_emblem_AcquireEmblem` without proving its schema/semantics.
+
+Static binary/source analysis only; no Client runtime, packet capture, DB runtime, build or live test.
