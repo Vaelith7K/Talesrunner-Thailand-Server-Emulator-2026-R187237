@@ -1149,3 +1149,26 @@ A read-back audit of the current branch reviewed `CharacterAvatarItemRepository.
 - This is a source review only. The Node acceptance script was not executed, the C# solution was not built, and no DB or Client test was run. Do not mark the repository refactor runtime-verified.
 
 No Type155 evaluator is present yet. The exact R188607 base ItemDesc header/column-20 name and complete Type4 child graph remain blocked on obtaining the full UTF-16LE blob bytes; connector line probes are truncated. No production behavior changed in this review.
+
+
+## 64. Reproducible mixed-encoding R188607 resource crosswalk pipeline (2026-12-19)
+
+A bounded retrieval limitation was converted into a reproducible GitHub Actions extraction path rather than continuing to infer the missing base-resource header.
+
+### Encoding evidence
+- Base `tblavataritemdesc.txt` and `tblavataritemdescex.txt` are UTF-16LE resources.
+- The exact `script/mission/tblembleminfo.txt` header was retrieved through the GitHub blob line-anchor endpoint. It begins `//fdNum,fdName,,fdHidden,fdLevel,fdLevelType,fdConcept,fdType,fdHiddenRank,fdItemNum,...`; the file is UTF-8 with BOM, not UTF-16LE. The header comment prefix must be stripped before mapping columns.
+- This corrects the initial extractor assumption that all three resources shared UTF-16LE encoding.
+
+### Added analysis tooling
+- `tools/research/type155_itemdesc_crosswalk.js` decodes UTF-16LE and UTF-8 BOM resources, parses quoted CSV fields (including embedded newlines), detects commented header rows, records the exact Base ItemDesc field name at positional index 20, and emits JSON/CSV crosswalk output.
+- The extractor joins EmblemInfo `fdItemNum` to ItemDescEx `fdNum`, then traces `fdVirtualItemDescNum` and `fdSupplyItemDescNum` to Base ItemDesc rows. It emits explicit missing-row indicators and the known `TRUE`/non-`TRUE` predicate value rather than silently discarding unresolved rows.
+- Its self-test covers quoted commas, doubled quotes, embedded newlines, UTF-16LE BOM, UTF-8 BOM, commented headers, and field-index-20 preservation.
+- `.github/workflows/r188607-type155-resource-crosswalk.yml` downloads the three authoritative resources from `Vaelith7K/TalesRunner-R188607-Server-Research`, runs the extractor, and publishes JSON/CSV artifacts.
+
+### Execution status / boundary
+- The workflow was observed on push. Earlier attempts completed as failures with zero reported job steps; the latest run for commit `e908e959c17b2f9444f48684a1b08dde82b65d53` was queued at last observation. No artifact or extracted header has been obtained yet.
+- Therefore field index 20 remains unnamed, and the 44 Type102 Type4 graph is not yet reconstructed. The extractor's join path is a transparent candidate crosswalk, not yet accepted as the final Client runtime child-graph semantics.
+- No production C# or SQL changed. No build, DB execution, or live Client test was performed.
+
+Next: obtain a completed workflow run/artifact, verify the resource checksums and field-index-20 name, then reconcile the emitted child rows against the binary's 16-byte child-reference builder before implementing Server logic.
