@@ -353,7 +353,19 @@ The focused Client trace now resolves the key ambiguity left open in §§20–21
 
 - `CClientItemList::_loadItemDescEx` parser `0x140CC02E0` logs descriptor DWORD `+0x1C` as `ItemNum` in the branch at `0x140CC0E80–0x140CC0E8A`; DWORD `+0x20` is checked as `itemType`.
 - Type155 caller `0x1412889F0` passes the linked Type-3 descriptor's `+0x1C` value to predicate `0x141288B00`, which checks both fallback maps `+0xE78` and `+0xE88`.
-- Thus the Client fallback maps are keyed by **ItemNum**, not slot numbers or ItemDescNum. This corrects the unresolved-key language in §20 and the candidate possibilities in §21.
+- Thus the Client fallback maps are keyed by **ItemNum**, not slot numbers. The relationship between this Client ItemNum value and any Server/DB ItemDescNum column remains unproven; do not assume either equality or inequality. This corrects the unresolved-key language in §20 and the candidate possibilities in §21.
 - The earlier MyRoom FAVOR_SLOT association for +0xE88 remains a candidate feature association only. Server GET_USERSLOT_INFO / SET_SLOTITEM_SETTING data has not been joined to the Client ItemNum key, and the ACK/parser call path is still unproven. Do not assume those SQL rows directly populate the map.
 
 Exact CSV token index for ItemNum and the authoritative PC Room/Membership SQL owner remain unresolved. See recursive predicate report §31.
+
+
+## 23. Server ItemNum / ItemDescNum mapping boundary
+
+The Client key name is now proven as ItemNum (§22), but the Server-side numeric mapping is not fully resolved:
+
+- The user-supplied SQL text `ข้อความที่วาง (1)(20261212-064400).txt` shows `usp_myRoomGetCharacterSetting` selecting `EssenAvatarItemCPKRef.fdItemNum` and comparing it directly with `tblAvatarUserCharacter.fdItemDescNum`. This proves equality in that specific character CPK lookup only; it does not by itself establish that every Client ItemNum is identical to the Server inventory ItemDescNum.
+- `ItemHolder.LoadItemInfo` consumes `usp_getItemDescNum` outputs into `ItemDataFromDatabase.m_iItemDescNum`, `m_iType`, and `m_iSupplyItemDescNum`. `ItemDataFromDatabase` has no explicit ItemNum property. `ShopItemTable` maps CPK to ItemDescNum and resolves type-3 supply descriptors using ItemDescNum keys.
+- `ItemHolder` also populates `EssenAvatarItemCPKRef` from `tblAvatarItemDesc.fdItemNum` plus character/position/kind fields. This is a candidate Server-side bridge, but the accessible SQL does not include the complete `tblAvatarItemDesc` schema or the target resource-row join.
+- Therefore the implementation requirement is an explicit, authoritative ItemNum-to-Server-inventory mapping. Do not blindly compare Client ItemNum keys with `NetItemInfo.m_iItemDescNum`; also do not assume they differ numerically. The full `tblAvatarItemDesc` definition and ItemDescEx linked-descriptor row mapping are still required.
+
+This qualifies §22: ItemNum is the proven Client semantic label; its numeric equivalence to Server ItemDescNum is a separate DB/resource proof obligation.
