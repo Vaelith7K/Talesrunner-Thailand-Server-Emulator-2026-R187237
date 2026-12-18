@@ -568,3 +568,16 @@ A full pass over `LoginTrafficManager.LoginProcess` narrows the PC Room and Memb
 Next: obtain the authoritative `usp_login` definition and its result/table dependencies; trace any PC Room post-login request/response path separately from the initial login burst; then identify the real membership list query/transaction. No placeholder should be treated as active support.
 
 Static Server source inspection only. No SQL, production code, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client change/test was performed.
+
+## 30. PC Room RawWire 7 shares the selector byte and inbound dispatcher (2026-12-18)
+
+A second PC Room packet branch clarifies the shared Client state byte:
+
+- R188607 declares `eServer_GET_PCROOMUSER_LUCKY_BONUS = 7`; the manifest maps RawWire 7 -> Logical 7. `LoginPathRegister.cs` labels both raw 6 and raw 7 as Rx/NameMatched/BodyStatus.Partial/no capture.
+- In the same `CNetClientManager::dispatchPacket` switch used for inbound Login ACK RawWire 2 and PC Room item-info RawWire 6, RawWire 7 enters parser branch `0x1406C7E67`. That branch reads one byte, stores it into the same `CNetClientManager+0x1F8` field used by RawWire 6, then invokes event-handler vtable slot `+0x340`.
+- The RTTI-identified `CTRNetEventHandler` vtable `0x141F51F08` maps slot `+0x340` to `0x1415D04F0`; that method sets a separate byte at its owning object offset `+0x8E8` and conditionally invokes another callback. The dynamic vtable pointer at this dispatch site is not independently resolved, so retain this as a strong static correspondence, not runtime proof.
+- Since RawWire 7 is another case in the same Client inbound dispatcher as RawWire 2 login ACK and RawWire 6, the best-supported direction for both PC Room packets is Server -> Client. The LoginPathRegister Rx classifications for 6 and 7 are unverified/likely direction defects, not proof of Client -> Server requests.
+- Server placeholder `LoginUnknownResponse2` writes logical opcode 7 followed by Int32 zero. The Client branch is observed consuming one byte into +0x1F8; trailing-byte handling is not established here. This placeholder is not sent by the inspected `LoginProcess` burst (§29).
+- The shared +0x1F8 field is therefore a PC Room-associated selector/status byte used by both response branches, but its semantic name and relationship to `usp_login.regpcroom` remain unproven. Do not equate it to the DB parameter or to the PC Room item-set keys.
+
+No production code, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client change/test was performed.
