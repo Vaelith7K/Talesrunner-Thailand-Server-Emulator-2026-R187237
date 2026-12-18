@@ -148,3 +148,59 @@ The R188607 executable's string table contains the central `CNetClientManager::_
 A separate Client function at `0x1411558D0` indexes a per-slot array rooted at object `+0x1380`, using a `0x368`-byte stride and reading a field at per-entry `+0x358`. This is consistent with a cached MyRoom slot-record array, but it is not yet the ACK parser and does not prove the contents of the DWORD vector passed to `0x1415D0530`.
 
 Working hypothesis (not implementation-ready): the `+0xE88` DWORD set may contain ItemDescNums flattened from the Real/Costume Avatar fields of saved MyRoom presets. This is a better fit than assuming the DWORDs are slot numbers because Type155 passes the same linked-descriptor key into the normal Avatar Item lookup and both fallback-set lookups. Still, the Client parser path must prove whether the vector contains avatar item IDs, slot numbers, or another key. Keep this as a hypothesis only.
+
+
+## 12. R188607 Client MyRoom slot ACK parser — wire-to-record boundary (2026-12-18)
+
+The exact Client executable was rematerialized from the user's Library and re-hashed before analysis:
+
+- `trgame_unpacked(1).exe` SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4` (matches §§1 and 19).
+- Static disassembly: GNU `objdump -d -Mintel`; no Client execution or runtime instrumentation.
+
+### 12.1 MyRoom protocol dispatcher
+
+- Dispatcher function: `0x14071B2C0`; it reads the 16-bit MyRoom subprotocol and dispatches through a relative jump table at RVA `0x71CB58`.
+- The table resolves subprotocol 67 (`SET_SLOTITEM_SETTING_ACK`) to `0x14071C745`.
+- It resolves subprotocol 70 (`GET_USERSLOT_INFO_ACK`) to `0x14071C829`.
+- These values agree with the Server enum in `AgentServer/AgentServer.Structuring.Opcode/eMyRoomProtocol.cs` (blob `cb35f5c06ee25b3986e522fdc2d734522963c9c8`).
+
+### 12.2 GET_USERSLOT_INFO_ACK (subprotocol 70)
+
+The parser at `0x14071C829` establishes this record sequence:
+
+1. Read a 32-bit slot-record count.
+2. For each record, read a 32-bit slot number.
+3. Decode the slot-name string through helper `0x1406BC330`.
+4. Read a fixed `0x161`-byte payload.
+5. Store the decoded record in a Client-side vector using a `0x190`-byte record stride.
+6. Pass the completed vector to the event-handler virtual callback at vtable offset `+0x1900` (call through `[vtable+0x1900]`).
+
+The fixed payload size is `0x161 = 2 * 0xB0 + 1`: two 0xB0-byte Avatar halves followed by one byte. This is structurally consistent with the Server's Real Avatar + Costume Avatar + costume-mode serializer. The Server serializer also writes the dye-padding bytes inside each 0xB0 half.
+
+### 12.3 SET_SLOTITEM_SETTING_ACK (subprotocol 67)
+
+The parser at `0x14071C745` reads a 32-bit slot number, decodes the slot name, reads the same `0x161)-byte dual-Avatar-plus-mode payload, and dispatches it through the event-handler virtual callback at vtable offset `+0x18F8`. This independently confirms that the SET ACK echoes the same dual-half slot representation.
+
+### 12.4 What this proves — and what it does not
+
+**CONFIRMED by static Client disassembly:**
+- The Client's GET slot-info ACK is not a bare list of slot IDs. Each record carries slot number, slot name, Real Avatar half, Costume Avatar half, and costume-mode byte.
+- The Client constructs a vector of these complete records and hands it to a distinct event-handler callback.
+- The Server's `Myroom_GetSlotInfoOK` serializer writes the corresponding slot number/name, both Avatar halves, and mode. Server source blob SHA: `1a5365a87fadb6546e884aa5366ce2540e559c8b`.
+- The Server `MyRoomHandle.Handle_GetUserSlotInfo` path calls `usp_myRoomGetUserSlotInfo`, reads `fdSlotNum`, `fdSlotName`, Real/Costume Avatar fields and `costumeMode`, then sends that serializer. Source blob SHA: `92b716f042dfb41bed334b274f2d95ac39e82d19`.
+
+**STILL UNKNOWN:**
+- The concrete function behind event-handler vtable offset `+0x1900), and whether it derives a DWORD vector from the Real/Costume Avatar fields.
+- Whether that callback invokes `0x1415D0530` (the +0xE88 set rebuild writer), and exactly which field values become keys.
+- Whether slot number, flattened Avatar Item IDs, or a filtered subset is used. Do not infer the key type from the payload shape alone.
+- The source tree supplied to `0x1415D04C0) (+0xE78 replacement) remains unresolved.
+
+### 12.5 Next step
+
+Resolve the event-handler implementation for vtable slot `+0x1900` and trace its downstream calls/data transformations. Specifically prove or reject the chain:
+
+`GET_USERSLOT_INFO_ACK parser -> event-handler +0x1900 -> DWORD-vector construction -> 0x1415D0530 -> singleton +0xE88`.
+
+Then trace the +0xE78 source tree separately. Only after both Client keys and payload semantics are proven should the corresponding Server MyRoom preset rows be considered for Type155 parity.
+
+No production code, SQL, opcode mapping, or runtime configuration was changed. No build, DB runtime, packet capture, or Live Client test was performed.
