@@ -404,3 +404,14 @@ Therefore `usp_myRoomGetUserSlotInfo` / GET_USERSLOT_INFO_ACK is not the direct 
 Client `CClientItemList::_loadItemDescEx` stores a second resolved ItemDesc pointer at the first descriptor's `+0xB0` (`0x140CC0F0A)); the Type155 Type-3 path follows this link before reading ItemNum. Server `ItemDataFromDatabase` already models `m_iType` and `m_iSupplyItemDescNum`, and `getRealItemNum()` / `getSupplyItemNum()` choose the supply descriptor when type is 3. `ItemHolder.LoadItemInfo` fills those fields from `usp_getItemDescNum` result columns.
 
 This is a strong candidate for Client +0xB0 == Server `m_iSupplyItemDescNum`, but the exact Client CSV token/column mapping is not proven. Verify against `tblAvatarItemDescEx` resource row and `SHOW CREATE PROCEDURE usp_getItemDescNum` before using it in Type155. The linked supply descriptor's ItemNum-to-inventory key mapping remains a separate proof obligation. See recursive report §37.
+
+## 28. Stronger Type-3 supply-link candidate from Emblem SQL
+
+The Client +0xB0 second-descriptor link (§27) is strongly consistent with the Server's Emblem and inventory supply paths:
+
+- Supplied `usp_emblem_AcquireEmblem` resolves an optional supply descriptor through `tblAvatarItemDescEx.fdVirtualItemDescNum -> fdSupplyItemDescNum`.
+- Server `ItemDataFromDatabase.getRealItemNum()` and `getSupplyItemNum()` choose `m_iSupplyItemDescNum` when `m_iType == 3`; `ItemHolder.LoadItemInfo` populates this from `usp_getItemDescNum.supplyItemDescNum`.
+- For the Type155 candidate Emblem row, `fdHiddenRank=41013` resolves to an ItemDescEx row with candidate Virtual descriptor 76183 and Supply descriptor 76177. The best current hypothesis is that the Client Type-3 `+0xB0` pointer is the supply descriptor 76177, matching Server `m_iSupplyItemDescNum`.
+- This is not final proof: 76177 is a descriptor key, not yet the final ItemNum. The linked descriptor's ItemNum must be read from its `tblAvatarItemDesc` row/Client descriptor `+0x1C`. The exact Client CSV token mapping and DB procedure output mapping remain to be verified.
+
+Keep Emblem ID 155, hidden-rank key 41013, Emblem reward ItemNum 41014, virtual descriptor 76183, supply descriptor 76177, and runtime fallback ItemNum separate. See recursive report §38.
