@@ -315,3 +315,19 @@ Source blobs at the inspected branch revision:
 - `AgentServer/TRCommon/NetItemInfo.cs`: `f154b3d81168a5a46a0335c1b4f4fff8bac8f9bc`
 
 This establishes the Server DB -> C# object -> ACK record path for the normal Avatar Item cache. It still does not establish the exact ItemDescEx linked-descriptor key semantics or the Client's auxiliary Type-3 state maps, so it is necessary but not sufficient for authoritative Type155 parity. Static source review only; no build, DB runtime, packet capture, or Live Client verification.
+
+
+## 18. User-supplied database exports archived in GitHub (2026-12-18)
+
+The user supplied three database artifacts for repository-backed future investigation. The accessible SQL was inspected and committed as source evidence under `database/reference-dumps/`:
+
+| Archived file | SHA-256 | Result |
+|---|---|---|
+| `20260923_make_db.sql` | `8c438cca5648e00e8c951b353762be6f458fcd0491d79d7a10b1885e5136b513` | Creates `tr_game_db` and `tr_game_db_log`, both utf8mb4 / utf8mb4_general_ci. |
+| `20260923_tr_game_db_log_utf8mb4.sql` | `ced6d1670697a365a337c4c01179a7da715714137a3dc5f14b7c80b377b0fae1` | Navicat export of `tr_game_db_log`, dated 2026-09-23 02:08:33, server version 10.4.28; defines eight log tables and contains no row inserts/data. |
+
+The eight tables are `log_buyitem`, `log_capsulemachineresult`, `log_gameroomresult`, `log_giftitem`, `log_shoutitem`, `log_useluckybag`, `log_usergameresult`, and `log_userloginandlogout`. This log schema is not evidence for the main `tr_game_db` schema and cannot establish presence/absence of Emblem tables or procedures.
+
+The supplied `tr_game_db_utf8mb4.sql` attachment was available in the execution workspace only as a 134-byte Git LFS pointer, not as the declared 175,143,181-byte SQL payload. Pointer metadata: OID/SHA-256 `0777dd38e1bfa7884d05abf82eb3d3a7f5f82439f265d2390d94b5e1d0a08076`, declared size 175,143,181 bytes. Its SQL was therefore **not** inspected or copied to GitHub in this commit. Do not mistake the LFS pointer for the database dump or claim that its tables/procedures are absent. The README in `database/reference-dumps/` records this limitation and the integrity hashes.
+
+Future workflow: inspect `database/reference-dumps/README.md` first, search the actual main-database dump when its SQL payload is available, and only then request any remaining live DB definitions. These are static export artifacts, not live DB runtime verification; no database was connected to or modified.
