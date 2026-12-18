@@ -241,3 +241,13 @@ Library DB artifacts add a concrete lead that was not visible in the tracked rep
 - In the inspected C# source, `Mission.Handle_AcquireEmblem` calls only `usp_emblem_AcquireEmblem`; `EMBLEM_EVENT_LIST_REQ` and `EMBLEM_USER_INFO_LIST_REQ` still route to static placeholder ACK serializers and do not call `usp_emblem_GetEmblemInfo` / `usp_emblem_GetEmblemUserInfo`.
 
 Next database proof: obtain the live `SHOW CREATE PROCEDURE` bodies for the five routines above, then trace every table/result shape. Do not infer that `usp_emblem_GetEmblemInfo` or `usp_emblem_GetEmblemUserInfo` is the Type155 count source solely from its name. No live DB query or mutation was executed in this session.
+
+
+## 15. Emblem ACK consumers are separate from the Type155 metadata enumerator
+
+Client ACK consumers were also mapped to avoid treating the placeholder Emblem packets as the Type155 input:
+- `EMBLEM_EVENT_LIST_ACK` is RawWire 1056 / Logical 1648. Client parser case `0x1406D0280` builds an event-record vector and dispatches `CTRNetEventHandler` slot 267 (`+0x858`) to `0x1415ECBF0`, which calls `CTREmblemManager` and forwards the vector to `0x141049100`. The manager helper `0x1410477D0` searches the event tree at manager `+0xD0`. This is the Emblem event-list map, distinct from the static `tblEmblemInfo` metadata tree at manager `+0x10` enumerated by Type155.
+- `EMBLEM_USER_INFO_LIST_ACK` is RawWire 939 / Logical 1571. Client parser case `0x1406D0338` parses user-info records and writes them into a separate client object buffer at `+0x93D8`; its final callback slot 268 (`+0x860`) resolves to `0x140029BC0` (`ret 0`). It does not call the Type155 `CTREmblemManager` metadata enumerator in the observed path.
+- Therefore the Server's current static placeholder ACKs for Emblem Event List and User Info List remain an Emblem UI/data gap, but they are not the proven input to Type155 achievedPoint. Type155's proven inputs are `tblEmblemInfo` metadata and the linked Type-3 predicate data/cache.
+
+No claim is made that the database procedures `usp_emblem_GetEmblemInfo` or `usp_emblem_GetEmblemUserInfo` correspond one-to-one to these packets; their SQL bodies are still required.
