@@ -369,3 +369,15 @@ The Client key name is now proven as ItemNum (§22), but the Server-side numeric
 - Therefore the implementation requirement is an explicit, authoritative ItemNum-to-Server-inventory mapping. Do not blindly compare Client ItemNum keys with `NetItemInfo.m_iItemDescNum`; also do not assume they differ numerically. The full `tblAvatarItemDesc` definition and ItemDescEx linked-descriptor row mapping are still required.
 
 This qualifies §22: ItemNum is the proven Client semantic label; its numeric equivalence to Server ItemDescNum is a separate DB/resource proof obligation.
+
+## 24. Candidate numeric bridge from Client ItemNum to Server inventory
+
+Current R188607 source and the user's `TRKR_SERVER_20261007` comparison source converge on a strong candidate mapping:
+
+- Client resource `tblAvatarItemDesc.txt` is loaded by CClientItemList; its descriptor `+0x1C` is explicitly logged as `itemnum` by `CClientItemList::_loadItemDesc`.
+- Server `ItemHolder` populates `EssenAvatarItemCPKRef.fdItemNum` from `tblAvatarItemDesc.fdItemNum`.
+- Server `MyRoom_GetCharacterList` and `ItemHandle` join `tblAvatarUserCharacter.fdItemDescNum` to `EssenAvatarItemCPKRef.fdItemNum` and `tblAvatarItemDesc.fdItemNum`. The TRKR comparison source contains the same join.
+- The TRKR comparison source additionally joins `tblUserFarmItemInfo.fdItemDescNum` to `tblAvatarItemDescAttr.fdItemNum`.
+- The user-supplied SQL capture for `usp_myRoomGetCharacterSetting` compares `EssenAvatarItemCPKRef.fdItemNum` directly with `tblAvatarUserCharacter.fdItemDescNum`.
+
+Strong candidate only: `Client ItemNum -> tblAvatarItemDesc.fdItemNum -> inventory fdItemDescNum`. This could mean the Server's current `m_iItemDescNum` already holds the numeric ItemNum required by Type155. The full `tblAvatarItemDesc` DDL, `usp_getItemDescNum` definition and one matched Client resource/DB row are still required before treating this equality as proven. Do not add a duplicate field or compare these values until that validation is complete.
