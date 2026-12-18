@@ -30,6 +30,9 @@ Important guardrails: Emblem identifier 155 is not Helper condition Type 155; ma
 - P2 architecture: `reports/R188607/R188607_Whole_Server_Architecture_Inventory.md`. Trace service/session ownership, profile propagation, dispatch matrix, DB transactions, then broaden CI.
 - MyRoom is not the current active task. If resumed, preserve stats and prior SaveCharSetting constraints; avoid unrelated edits.
 
+## Database reference evidence
+- User-supplied database artifacts are archived under `database/reference-dumps/`; read its `README.md` before requesting or searching SQL evidence. The database-creation script and `tr_game_db_log` schema dump are committed with SHA-256 provenance. The supplied 175,143,181-byte `tr_game_db` attachment arrived in this workspace only as an LFS pointer (OID `0777dd38e1bfa7884d05abf82eb3d3a7f5f82439f265d2390d94b5e1d0a08076`), so its SQL payload has not yet been inspected or archived; do not claim that the main game schema is absent based on this pointer.
+
 ## Compact indexes
 - `.ai/NEXT_TASKS.md`: prioritized queue and stop conditions.
 - `.ai/MASTER_PROGRESS.md`: workstream status/evidence boundaries.
