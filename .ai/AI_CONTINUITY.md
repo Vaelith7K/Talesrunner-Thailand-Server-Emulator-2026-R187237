@@ -36,7 +36,7 @@ Important guardrails: Emblem identifier 155 is not Helper condition Type 155; ma
 
 ## New-chat protocol
 1. Read only this file.
-2. Resume Type155 from the three focused reports above; load only relevant sections.
+2. Resume Type155 from the four focused reports above; load only relevant sections.
 3. Search worklog only for a specific missing historical detail.
 4. Update focused evidence/report and indexes only when a milestone changes the resume point.
 5. Keep chat output to concise milestones. Distinguish static analysis, source assertions, build, DB runtime and live-client evidence.
