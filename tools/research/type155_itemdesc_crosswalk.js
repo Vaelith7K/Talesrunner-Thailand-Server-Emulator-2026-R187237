@@ -35,15 +35,15 @@ function decodeResource(file) {
   // ItemDesc/ItemDescEx are UTF-16LE; EmblemInfo is UTF-8 with BOM.
   let text;
   if (buffer.length >= 3 && buffer[0] === 0xEF && buffer[1] === 0xBB && buffer[2] === 0xBF) {
-    text = buffer.toString("utf8").replace(/^\\uFEFF/, "");
+    text = buffer.toString("utf8").replace(/^\uFEFF/, "");
   } else if (buffer.length >= 2 && buffer[0] === 0xFF && buffer[1] === 0xFE) {
-    text = buffer.toString("utf16le").replace(/^\\uFEFF/, "");
+    text = buffer.toString("utf16le").replace(/^\uFEFF/, "");
   } else {
     const sample = buffer.subarray(0, Math.min(buffer.length, 512));
     let oddNulls = 0;
     for (let i = 1; i < sample.length; i += 2) if (sample[i] === 0) oddNulls++;
     text = oddNulls > sample.length / 8 ? buffer.toString("utf16le") : buffer.toString("utf8");
-    text = text.replace(/^\\uFEFF/, "");
+    text = text.replace(/^\uFEFF/, "");
   }
   return text;
 }
@@ -52,13 +52,13 @@ function readTable(file, requiredHeaders) {
   const rows = parseCsv(decodeResource(file));
   const required = requiredHeaders.map(x => x.toLowerCase());
   const headerIndex = rows.findIndex(row => {
-    const values = row.map((x, i) => (i === 0 ? x.replace(/^\\/\\//, "") : x).trim().toLowerCase());
+    const values = row.map((x, i) => (i === 0 ? x.replace(/^\/\//, "") : x).trim().toLowerCase());
     return required.every(x => values.includes(x));
   });
   if (headerIndex < 0) {
     throw new Error("Could not find header (" + requiredHeaders.join(",") + ") in " + file);
   }
-  const headers = rows[headerIndex].map(x => x.trim().replace(/^\uFEFF/, ""));
+  const headers = rows[headerIndex].map((x, i) => (i === 0 ? x.replace(/^\/\//, "") : x).trim().replace(/^\uFEFF/, ""));
   const records = rows.slice(headerIndex + 1)
     .filter(row => row.some(value => value.trim() !== ""))
     .map(row => Object.fromEntries(headers.map((h, i) => [h, row[i] ?? ""])));
