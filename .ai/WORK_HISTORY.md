@@ -148,3 +148,11 @@ Do not promote static inspection to runtime verification.
 - Corrected the EmblemInfo field: the Type155 walker uses `fdHiddenRank` at metadata `+0x3C` as the lookup key into CClientItemList+0x20; it is not `fdItemNum` or a generic Item ID field.
 - Mapped the Type-3 predicate branches: normal per-character Avatar Item leaf via `0x1412889F0` -> `0x141288B00`; fallback membership maps at shared context +0xE78/+0xE88 via `0x141288A80`/`0x141288AC0`; auxiliary global maps at `0x142B43F40` and `0x142B43F60` via `0x14128B280`/`0x14128B8D0`; Type-4 and nested child vectors at +0xD0/+0xB0/+0xB8; flags +0x4C, WORD+0x02, child+0x56. Exact map ownership/flag semantics remain open; do not label auxiliary maps CollectiveAttr without proof.
 - Updated StateContext Section 43, Server/Emblem crosswalk Section 12, Recursive Predicate report, AI continuity, NEXT_TASKS and TECHNICAL_FINDINGS. No production code/SQL changes, no build, no DB runtime, no packet capture or live-client test.
+
+
+## 2026-12-18 — User DB Library artifacts identify Emblem procedure candidates
+
+- Searched the user's Library for the actual `usp_getCharacterAvatarItem` and Emblem stored-procedure definitions. Found a Nov 7 `tr_game_db` procedure-name inventory listing `usp_emblem_AcquireEmblem`, `usp_emblem_AddUserEmblemPoint`, `usp_emblem_GetEmblemInfo`, `usp_emblem_GetEmblemUserInfo`, and `usp_getCharacterAvatarItem`.
+- Found a Nov 25 Navicat protocol trace showing `SHOW CREATE PROCEDURE usp_getCharacterAvatarItem`, a call with `(-1,-1)` selectors, and a read-only owned-character query joining `tblAvatarUserCharacter`, `EssenAvatarItemCPKRef`, and `tblAvatarItemDesc`. The trace does not include the returned CREATE body.
+- C# currently calls `usp_emblem_AcquireEmblem` only; Emblem Event/User Info request handlers remain static ACKs and do not call the listed GetEmblem procedures. The DB procedure names are leads only; no semantics or writes are inferred.
+- Updated Server/Emblem crosswalk, AI continuity and NEXT_TASKS. No live DB query or mutation was executed.
