@@ -9,7 +9,7 @@ Active Client profile: **R188607**
 
 The project is in source adaptation and protocol-compatibility work for R188607. The server has a broad legacy foundation, but a source file or packet serializer existing does not mean the feature is correctly dispatched, persisted, or verified against the live Client. Track those evidence levels separately.
 
-**Current resume task:** Type155 / Collection Helper condition data provenance. Continue from `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md` and `reports/R188607/R188607_Type155_Collective_Condition_Resource_Crosswalk.md`.
+**Current resume task:** Server-authoritative Type155 calculation. Client evaluator is proven: Type155 counts EmblemInfo rows whose linked Type-3 predicate succeeds; predicate's inventory leaf uses per-character Avatar Item cache. Server `MissionHolder.UpdateByCondition` only has a Type154 authoritative override for kind 15, so Type155 currently follows client-supplied achievedPoint. Continue from the Type155 StateContext and Server/Emblem crosswalk reports.
 
 ## Current foundation order
 
@@ -41,7 +41,7 @@ Within Lobby Core + Lobby Event:
 | Daily Mission | First-request per-account initialization path implemented | Static acceptance assertions added; execution/build/DB/live-client verification not performed |
 | Event Mission Status | Defensive malformed-request guard implemented | ACK body length constrained to 27 bytes; 23-byte field semantics unknown |
 | Collection Helper | Incomplete foundation | REQ 1747 still generic empty ACK; do not conflate with Collection Mission REQ 1083 |
-| Type155 | Active reverse-engineering | Condition registry writer and runtime condition-object provenance unresolved; no server implementation justified yet |
+| Type155 | Client evaluator resolved; Server authority unresolved | Type155 counts qualifying EmblemInfo rows via Type-3 predicates and per-character Avatar Item inventory. Server kind-15 path does not recalculate Type155; establish authoritative Emblem metadata + inventory source before implementation |
 | Reward Step | Not implemented | ACK framing partially traced; grant/persistence transaction and trailing record fields unresolved |
 | MyRoom | Historical priority and prior investigations exist | Do not assume complete; consult project history/focused MyRoom reports before touching |
 | Inventory / Item lifecycle | Existing legacy source handlers exist | Must inventory actual R188607 dispatch reachability, DB writes and client verification |
