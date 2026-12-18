@@ -415,3 +415,16 @@ The Client +0xB0 second-descriptor link (§27) is strongly consistent with the S
 - This is not final proof: 76177 is a descriptor key, not yet the final ItemNum. The linked descriptor's ItemNum must be read from its `tblAvatarItemDesc` row/Client descriptor `+0x1C`. The exact Client CSV token mapping and DB procedure output mapping remain to be verified.
 
 Keep Emblem ID 155, hidden-rank key 41013, Emblem reward ItemNum 41014, virtual descriptor 76183, supply descriptor 76177, and runtime fallback ItemNum separate. See recursive report §38.
+
+## 29. Type155 key chain is a two-stage lookup, not a direct ItemNum lookup
+
+The Client Type155 evaluator uses EmblemInfo `fdHiddenRank` as an ItemEX key first:
+
+1. `0x14104B110` reads EmblemInfo `+0x3C` and searches the Client `CClientItemList +0x20` tree by that value. Resource crosswalk identifies this tree key as ItemEX `fdNum`; 305 EmblemInfo hidden-rank keys intersect ItemEX fdNum values.
+2. Example Emblem 155: `fdHiddenRank=41013` -> ItemEX row `fdNum=41013`, with `fdVirtualItemDescNum=76183` and `fdSupplyItemDescNum=76177`.
+3. Client ItemEX loader attaches the second resolved descriptor at the first descriptor's `+0xB0`; Type155 follows this for Type 3. The linked descriptor's `+0x1C` is the final ItemNum tested against +0xE78/+0xE88.
+4. Therefore Emblem `fdHiddenRank` 41013 is not itself the final fallback ItemNum, and neither ItemEX supply descriptor key 76177 nor Emblem reward ItemNum 41014 should be substituted without reading the linked base descriptor's ItemNum.
+
+Historical Server cross-check: public `TR_SERVER_20210601` `usp_getItemDescNum` selects `tblAvatarItemDesc.fdItemNum AS itemdescnum` and `tblAvatarItemDescEx.fdSupplyItemDescNum AS supplyItemDescNum`, joining ItemDescEx on `fdItemNum = fdVirtualItemDescNum`. Current `ItemDataFromDatabase` mirrors this virtual->supply mapping. Public `TalesLand_Server` DDL has base `fdItemNum` as PK and ItemDescEx virtual/supply pair as composite PK; historical data had 2,227 distinct fdNum values although fdNum was not constrained unique.
+
+Required Server lookup: `tblEmblemInfo.fdHiddenRank -> tblAvatarItemDescEx.fdNum -> fdVirtualItemDescNum -> fdSupplyItemDescNum -> linked base ItemDesc ItemNum`. Current Server's ItemDataFromDatabase provides the virtual->supply mapping but not the fdNum->virtual index. Current R188607 DDL/data and base row for 76177 remain required; public older SQL is comparative only.
