@@ -258,3 +258,36 @@ The parser-to-callback path is now bounded more precisely:
 There is no DWORD-key projection in the parser or clone helper. If the callback ultimately supplies the vector to `0x1415D0530`, that conversion must occur inside the callback or a downstream routine. The concrete +0x1900 implementation and exact producer of the +0xE88 DWORD vector remain unresolved. The separate +0xE78 tree source is also unresolved.
 
 Static disassembly only; no production code, SQL, opcode mapping, runtime configuration, build, DB runtime, or Live Client test was changed/performed.
+
+
+## 16. Resolve CTRNetEventHandler MyRoom ACK vtable targets (2026-12-18)
+
+The vtable containing the previously identified ACK callbacks is now identified by RTTI, rather than inferred only from call signatures:
+
+- Vtable address: `0x141F51F08`.
+- Its MSVC Complete Object Locator points to TypeDescriptor name `.?AVCTRNetEventHandler@@` (class `CTRNetEventHandler`).
+- Relevant vtable entries:
+  - `+0x338 -> 0x1415D04C0`: replaces singleton tree `+0xE78` from a supplied tree.
+  - `+0x350 -> 0x1415D0530`: rebuilds singleton set/tree `+0xE88` from a supplied DWORD vector.
+  - `+0x358 -> 0x1415D06D0`: erases +0xE88 keys from a supplied DWORD vector.
+  - `+0x18F8 -> 0x1416118A0`: SET_SLOTITEM_SETTING_ACK adapter.
+  - `+0x1900 -> 0x141611AD0`: GET_USERSLOT_INFO_ACK adapter.
+  - `+0x1908 -> 0x141611D20`: MYROOM_PAY_MYROOMSLOT_RESULT_ACK adapter.
+
+### GET_USERSLOT_INFO_ACK callback body
+
+Function `0x141611AD0` is the concrete target called by the parser's vtable `+0x1900` entry. It:
+
+1. Receives the cloned vector of `0x190)-byte MyRoom slot records.
+2. Iterates the records and calls `0x140EBE960` for each of the two Avatar halves at record offsets `+0x28` and `+0xD8`, enriching/refreshing their Avatar item data.
+3. Deep-copies the complete record vector using `0x140767C50` and forwards it to `0x140FEA7A0` for the Favor Slot UI/state manager's record-vector replacement. That path copies full records (helper `0x14129A230`) and refreshes slot UI state (including `0x140FE9400`).
+
+The neighboring SET ACK adapter `0x1416118A0` forwards slot number, dual-Avatar+mode payload and slot name to `0x141298280`, which merges the local record by slot number. The PAY result adapter `0x141611D20` forwards its result to `0x141299180`.
+
+### What this resolves / does not resolve
+
+**Confirmed:** the GET ACK callback implementation and the identity of the vtable class are now established. The MyRoom GET ACK path retains and forwards complete slot records; its parser/clone/callback path does not itself project a DWORD vector or directly call the +0xE88 rebuild writer `0x1415D0530`. The SET and PAY ACK adapters likewise have distinct slot-record/result handling paths.
+
+**Still unresolved:** which caller supplies the DWORD vector to `CTRNetEventHandler::[vtable+0x350]` (`0x1415D0530`), what semantic domain those DWORDs represent, and which caller supplies the tree to `[vtable+0x338]` (`0x1415D04C0`). The fact that the same class owns both the MyRoom ACK callbacks and the +0xE78/+0xE88 writer methods does not prove the ACK record fields are the source of those trees. Do not equate the vector keys with slot numbers or Avatar ItemDescNums without a caller/dataflow proof.
+
+Static disassembly only of executable SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. No production code, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client test was changed/performed.
