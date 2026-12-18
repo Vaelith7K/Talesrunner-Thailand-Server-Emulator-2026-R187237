@@ -1,5 +1,7 @@
 # R188607 Type155 — Server Mission / Emblem Persistence Crosswalk
 
+> **Superseding correction:** The prior Sections 8–9 identification of `0x141602530` as a Type155 State Map consumer/writer is withdrawn. The exact call is from `GET_AVATAR_ITEMS_ACK` and carries `NetItemInfo` avatar inventory records. See Section 10 below.
+
 - Date: 2026-12-18
 - Branch: `work/r187237-room-inner-opcode-compat`
 - Scope: read-only source audit of the current AgentServer mission and Emblem paths against the Client-side Type-3 / condition-state evidence.
@@ -186,3 +188,18 @@ A second focused disassembly pass checked direct references to `0x141602530` and
 ### Updated proof boundary
 
 The new evidence narrows the dispatch question: `0x141602530` is stored as a single function pointer in read-only data and is not reached by an ordinary direct call in the disassembly. The adjacent methods support a shared State Map callback-family hypothesis, but class/table ownership and the actual caller remain unresolved. No claim is made that this is a confirmed vtable or that the Emblem ACKs provide R8.
+
+
+## 10. Critical correction — the 0x24-byte vector is Avatar Item inventory, not Type155 progress
+
+The Client opcode switch at `0x1406C7380` dispatches wire opcode `0x0733` (1843) to `0x1406D5DDD`. The R188607 opcode table identifies RawWire 1843 / Logical 1435 as `eServer_GET_AVATAR_ITEMS_ACK` (`R188607OpcodeTable.cs`, blob `45e3ddf9190643dbafbbf5c4470da8b28145bb34`).
+
+That packet case reads Character ID (WORD), Position (DWORD), remain-page (BYTE), start-index (WORD), item-count (WORD), then appends 0x24-byte item records into `R13+0x5560` via `0x1406C2A20`. For negative Position it calls `CTRNetEventHandler` vtable slot 351 (`+0xAF8`) at `0x1406D5F5D`, targeting `0x141602530`, with Character ID in DX and the vector in R8. RTTI identifies the vtable as `CTRNetEventHandler : IntNetListener`; vtable VA `0x141F51F08`.
+
+`GET_AVATAR_ITEMS_ACK.cs` (blob `e9aa78169921d03ba407f4547115c4e3c6e609cb`) serializes each `NetItemInfo` as Character WORD, Position WORD, Kind WORD, ItemDescNum DWORD, expireTime Int64, tGot Int64, count Int32, exp Int32, hasExpireTime BYTE, using BYTE. `NetItemInfo.cs` (blob `f154b3d81168a5a46a0335c1b4f4fff8bac8f9bc`) and `ItemKeyInfo.cs` (blob `52f21f33b9e9c90dfba5bacaf1fbd6aba6b1c01f`) corroborate the fields. Therefore record +0x06 is ItemDescNum and +0x1A is item count (`m_count`). `0x141287BB0` builds an index over these Avatar Item records, not mission progress.
+
+`0x141288B00` selects the per-character list using the WORD Character ID and looks up ItemDescNum; its positive test on record +0x1A is an item-ownership/count check. The Emblem Type-3 predicate path is therefore best classified as an inventory ownership/availability check, not a Type155 mission-progress map. The descriptor WORD is strongly supported as Character ID in this path; do not equate it with Helper Mission `fdType`.
+
+Withdrawn conclusions: `0x141602530` is not accepted as the Type155 progress writer; the R8 vector is not the Type155 source; and +0x1A is not a progress counter. The actual Helper Mission Condition Type155 Client path and authoritative progress source remain unproven. Emblem identifier 155, Helper Mission Condition Type 155, and Avatar Character ID remain separate namespaces.
+
+Verification: static PE disassembly and GitHub source inspection only; no Client runtime, packet capture, Server build, DB runtime or live-client test.
