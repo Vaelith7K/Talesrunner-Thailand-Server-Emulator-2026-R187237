@@ -775,3 +775,31 @@ The historical RawWire 7 serializer must not be copied into R188607 without corr
 Do not send this stub or infer its body width from the historical implementation. Obtain a current RawWire 7 capture or authoritative serializer contract; if a zero-byte status is intended, the byte width and sequence handling must match the Client parser exactly.
 
 Static disassembly and Server PacketWriter source comparison only; no code, SQL, packet map, build, DB runtime or Live Client test.
+
+
+## 42. Independent R188607 binary scan: PC Room UI/resource context (2026-12-19)
+
+The exact user-supplied executable was rematerialized and rechecked before this pass:
+
+- File: `trgame_unpacked(1).exe`
+- SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`
+- Size: 50,590,720 bytes
+- The hash matches the binary already recorded in the earlier Type155 milestones; this is a reinspection of the same R188607 artifact, not a new Client build.
+
+A full printable-string scan confirms several distinct PC Room feature surfaces in this Client:
+
+- Lobby guide/toggle UI: `PCRoomOnGuideDlg`, `gui/lobby/PCRoom_GuideDlg.gui`, `PcRoomOffBtn`, `PcRoomOnBtn`, and `gui/lobby/PcRoomBtnDlg.gui`.
+- Shop classes in RTTI: `CTRShopDialogCategoryPCRoom`, `CTRShopDialogGoodsListPCRoom`, and `CTRShopDialogGoodsListPiecePCRoom`.
+- Mission/bonus UI: `PcRoomCount`, `PcroomBuff`, `PcRoomBtn`, `NewMark_Pcroom`, and `MSG_MISSION_PCROOM_RESET_MENT` occur with the UserBook mission UI strings.
+- Separate PC Room consumers/features: `MYROOM_PCROOM_ITEM_MSG`, `RENEWAL_SHOP_CATEGORY_NAME_PC_ROOM`, `PremiumPCRoomBonusKeepNet`, `MSG_PCROOM_TIME_ALM`, and `MSG_PCROOM_EXPIRATION`.
+
+Interpretation boundary:
+
+1. These strings establish that PC Room state is consumed by lobby toggle/guide UI, a dedicated shop category/list, mission counters/buffs, and MyRoom item messaging. They do **not** identify the two-DWORD RawWire 6 record's first field, the selector byte's exact business meaning, or the SQL table/procedure that owns the ItemNum list.
+2. The nearby `PremiumPCRoomBonusKeepNet` string is in the fishing keep-net feature string region; do not treat it as the Type155 fallback-list source.
+3. The existence of PC Room shop classes does not prove that the RawWire 6 list is the shop catalog. The packet's proven contract remains selector BYTE + count DWORD + (filter DWORD, ItemNum DWORD) records, with matching selector values filtered into Client +0xE78.
+4. No matching authoritative Server query/sender has been found. Current `LoginUnknownResponse1` remains a five-zero-byte placeholder and current `LoginTrafficManager.LoginProcess` does not send it.
+
+This narrows the Client feature-context search but does not close the PC Room data-provenance blocker. Next trace the lobby toggle/guide callback and the PC Room shop class initialization/request paths, then join any discovered Client state to the existing Server `usp_login(regpcroom)` result only after its live/starter definition is available.
+
+Static binary string/RTTI inspection only. No production source, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client behavior was changed or tested.
