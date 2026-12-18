@@ -1014,3 +1014,27 @@ The Emblem Type-3 predicate path is now best classified as an item-ownership/ava
 Therefore the following prior claims are withdrawn: `0x141602530` is the Type155 State Map writer; record +0x1A is a progress counter; and its R8 vector is the Type155 source. The actual Client path and authoritative progress source for Helper Mission Condition Type 155 remain unresolved. Keep Emblem identifier 155, Helper Mission Condition Type 155, and Avatar Character ID as separate namespaces.
 
 Verification: static PE disassembly plus GitHub source inspection of the R188607 opcode table, ACK serializer, `NetItemInfo`, and `ItemKeyInfo`. No Client runtime, packet capture, Server build, DB runtime, or live-client test.
+
+
+## 42. Type155 evaluator resolved — Emblem metadata count through Type-3 inventory predicates
+
+The correction in Section 41 identifies the Avatar Item cache correctly. A further pass through `CTRGameMissionConditionManager::getAchievedPoint` now establishes that this cache is a direct input to the Type155 evaluator, not an unrelated path.
+
+### Type dispatch and Type155 case
+- `0x14172DC30` is the Client `getAchievedPoint` routine. It resolves the condition definition by conditionNum through `0x1417218C0`, then dispatches on the definition's DWORD type field at `+0x08`. The descriptor layout used here is consistent with Server `MissionConditionData` (`type`, `operatorType`, `goalPoint` at the corresponding fields).
+- The dispatch covers types 2 through 157 (`0x9D`). Type 155 (`0x9B`) uses table index 153, dispatch selector 77, and target `0x1417321CA`.
+- Type155 case `0x1417321CA` calls `0x141043A30` to obtain the Emblem metadata manager, calls `0x14104B110` to fill a temporary vector with matching Emblem metadata records, then calls `0x14034FCD0` to return the vector length (`(end-begin)/8`). Therefore Type155 achievedPoint is the count of Emblem metadata entries whose linked condition predicate succeeds.
+
+### Emblem metadata → Type-3 predicate → Avatar Item cache
+- `0x14104B110` iterates the Emblem metadata manager's ordered records. For each record it reads Item ID at metadata `+0x3C`, looks up that ID in global `CClientItemList+0x20`, requires descriptor Type 3 and a non-null linked descriptor at `+0xB0`, then calls recursive predicate `0x140CB7B10`.
+- When the predicate succeeds, `0x14104B110` appends the Emblem metadata record pointer to the output vector. `0x14034FCD0` counts those appended records. This directly connects Helper Mission condition type 155 to Emblem metadata and the Type-3 predicate.
+- The Type-3 predicate's item-ownership leaf queries the per-character Avatar Item cache via `0x141288B00` / `0x141287860`. That cache is populated from `GET_AVATAR_ITEMS_ACK` (RawWire 1843 / Logical 1435) through `CTRNetEventHandler` slot 351 / `0x141602530`; `NetItemInfo` ItemDescNum is +0x06 and `m_count` is +0x1A. Thus the Avatar Item ACK path is an upstream inventory source for Type155, but `0x141602530` itself is not a Type155 progress writer.
+
+### Mission update round-trip and Server authority gap
+- Client `MISSION_USER_MISSION_UPDATE_ACK` is RawWire 1749 / Logical 1903. Its parser case `0x1406CF1CA` reads two 8-byte values and dispatches through `CTRNetEventHandler` vtable slot 234 (`+0x750`) to `0x1415EB460`, which calls `0x141725F10` to update the mission condition state. `0x141725F10` resolves mission/condition definitions and applies the configured operator/goal comparison; the Type field range check permits 155.
+- Server `UpdateMission_ACK.cs` serializes the same 16-byte tuple as four Int32 fields: kind, missionNum, conditionNum, achievedPoint. `Mission.Handle_UpdateMission` accepts conditionNum/achievedPoint pairs and delegates to `MissionHolder.UpdateByCondition`.
+- In inspected `MissionHolder.UpdateByCondition`, kind 15 has an authoritative override only for definition type 154 (Individual Game Record distance / 100). Type155 is not specially recalculated; it follows the generic path using the client-supplied achievedPoint. `ConditionDBCheck` also has no Type155 case in the inspected switch.
+- Server `ItemHandle.Handle_GetAvatarItems` loads per-character item rows through `usp_getCharacterAvatarItem`, but the procedure definition is not present in tracked migrations. No server-side `tblEmblemInfo.txt` loader or equivalent Emblem metadata calculation was found in the inspected source. This is the remaining authority gap: the Client calculation is now understood, but Server-side equivalent data/procedure and validation are not yet established.
+
+### Corrected proof boundary
+Confirmed: Type155 = count of Emblem metadata rows whose Type-3 linked predicate succeeds; that predicate uses the per-character Avatar Item inventory cache. Not confirmed: the exact business label of every Type-3 subcondition, the full authoritative SQL result shape behind `usp_getCharacterAvatarItem`, or any Server-side Emblem metadata mirror. No production code/SQL changes, build, DB runtime or live-client test.
