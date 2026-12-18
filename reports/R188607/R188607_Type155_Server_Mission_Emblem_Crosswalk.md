@@ -346,3 +346,14 @@ The focused recursive-predicate report §10 now identifies writers for singleton
 ## 21. Candidate server source for MyRoom Favor Slot fallback state (2026-12-18)
 
 The focused Type155 report §11 crosswalks the Client FAVOR_SLOT-associated +0xE88 updater with Server MyRoom slot data: GET_USERSLOT_INFO returns slot number/name plus Real and Costume Avatar fields and mode; SET_SLOTITEM_SETTING persists those preset rows. This is a candidate upstream source only. The Client ACK parser has not yet been connected to 0x1415D0530, so it remains unknown whether the DWORD map stores slot numbers, flattened ItemDescNums, or another key. Do not implement a Type155 database query until this wire-to-map key is proven.
+
+## 22. Corrected fallback-map key domain: ItemNum (2026-12-18)
+
+The focused Client trace now resolves the key ambiguity left open in §§20–21:
+
+- `CClientItemList::_loadItemDescEx` parser `0x140CC02E0` logs descriptor DWORD `+0x1C` as `ItemNum` in the branch at `0x140CC0E80–0x140CC0E8A`; DWORD `+0x20` is checked as `itemType`.
+- Type155 caller `0x1412889F0` passes the linked Type-3 descriptor's `+0x1C` value to predicate `0x141288B00`, which checks both fallback maps `+0xE78` and `+0xE88`.
+- Thus the Client fallback maps are keyed by **ItemNum**, not slot numbers or ItemDescNum. This corrects the unresolved-key language in §20 and the candidate possibilities in §21.
+- The earlier MyRoom FAVOR_SLOT association for +0xE88 remains a candidate feature association only. Server GET_USERSLOT_INFO / SET_SLOTITEM_SETTING data has not been joined to the Client ItemNum key, and the ACK/parser call path is still unproven. Do not assume those SQL rows directly populate the map.
+
+Exact CSV token index for ItemNum and the authoritative PC Room/Membership SQL owner remain unresolved. See recursive predicate report §31.
