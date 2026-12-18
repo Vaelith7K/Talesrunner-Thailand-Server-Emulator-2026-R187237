@@ -1010,11 +1010,12 @@ The user supplied the live R188607 definitions of `usp_emblem_GetEmblemInfo`, `t
 Immediate verification query for the concrete Emblem 155 row (one result row if unambiguous; multiple rows expose duplicate ItemEX keys):
 
 ```sql
-SELECT e.fdNum AS emblemNum, e.fdHiddenRank, e.fdItemNum,
-       x.fdNum AS itemExNum, x.fdVirtualItemDescNum, x.fdSupplyItemDescNum,
+SELECT e.fdNum AS emblemNum, e.fdHiddenRank AS dbHiddenRank,
+       e.fdItemNum AS dbItemNum, x.fdNum AS itemExNum,
+       x.fdVirtualItemDescNum, x.fdSupplyItemDescNum,
        x.fdHasExpireTime, x.fdExpireMinute, x.fdCount
 FROM tblEmblemInfo e
-LEFT JOIN tblAvatarItemDescEx x ON x.fdNum = e.fdItemNum
+LEFT JOIN tblAvatarItemDescEx x ON x.fdNum IN (41013, e.fdItemNum)
 WHERE e.fdNum = 155;
 ```
 
