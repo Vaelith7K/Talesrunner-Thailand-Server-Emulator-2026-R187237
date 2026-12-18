@@ -18,7 +18,7 @@ Scope: static reverse-engineering only; no server production code changes.
   - UTF-8 text.
 - Research repository resource `script/clientiteminfo/tblavataritemdesc.txt`
   - Git blob SHA: `cf0cca0a8ff569c4d12c6db1e54141f198caa9d3`
-  - UTF-16BE text; target descriptor rows have not yet been recovered.
+  - UTF-16LE text; target descriptor rows have not yet been recovered.
 
 ## 2. Resource-level crosswalk (not a completion count)
 
@@ -1151,24 +1151,30 @@ A read-back audit of the current branch reviewed `CharacterAvatarItemRepository.
 No Type155 evaluator is present yet. The exact R188607 base ItemDesc header/column-20 name and complete Type4 child graph remain blocked on obtaining the full UTF-16LE blob bytes; connector line probes are truncated. No production behavior changed in this review.
 
 
-## 64. Reproducible mixed-encoding R188607 resource crosswalk pipeline (2026-12-19)
+## 64. Withdrawn resource-download pipeline (2026-12-19)
 
-A bounded retrieval limitation was converted into a reproducible GitHub Actions extraction path rather than continuing to infer the missing base-resource header.
+The initial attempt to overcome the connector's bounded-text limitation introduced:
+- `tools/research/type155_itemdesc_crosswalk.js`
+- `.github/workflows/r188607-type155-resource-crosswalk.yml`
 
-### Encoding evidence
-- Base `tblavataritemdesc.txt` and `tblavataritemdescex.txt` are UTF-16LE resources.
-- The exact `script/mission/tblembleminfo.txt` header was retrieved through the GitHub blob line-anchor endpoint. It begins `//fdNum,fdName,,fdHidden,fdLevel,fdLevelType,fdConcept,fdType,fdHiddenRank,fdItemNum,...`; the file is UTF-8 with BOM, not UTF-16LE. The header comment prefix must be stripped before mapping columns.
-- This corrects the initial extractor assumption that all three resources shared UTF-16LE encoding.
+The workflow explicitly downloaded the Client resource files from the separate R188607 Research repository into a runner workspace, then attempted to publish derived artifacts. This approach is withdrawn. The Client resource repository is an inspection/reference source only; its game files are not to be copied, downloaded into the Server repository, staged as CI artifacts, or made build/runtime dependencies.
 
-### Added analysis tooling
-- `tools/research/type155_itemdesc_crosswalk.js` decodes UTF-16LE and UTF-8 BOM resources, parses quoted CSV fields (including embedded newlines), detects commented header rows, records the exact Base ItemDesc field name at positional index 20, and emits JSON/CSV crosswalk output.
-- The extractor joins EmblemInfo `fdItemNum` to ItemDescEx `fdNum`, then traces `fdVirtualItemDescNum` and `fdSupplyItemDescNum` to Base ItemDesc rows. It emits explicit missing-row indicators and the known `TRUE`/non-`TRUE` predicate value rather than silently discarding unresolved rows.
-- Its self-test covers quoted commas, doubled quotes, embedded newlines, UTF-16LE BOM, UTF-8 BOM, commented headers, and field-index-20 preservation.
-- `.github/workflows/r188607-type155-resource-crosswalk.yml` downloads the three authoritative resources from `Vaelith7K/TalesRunner-R188607-Server-Research`, runs the extractor, and publishes JSON/CSV artifacts.
+The workflow never produced a usable artifact: the observed recent runs failed before any runner step (`runner_id: 0`, empty step lists, no usable logs). No claim is made that the extractor ran against the authoritative resources. The extractor was only preparatory tooling and is not evidence of a completed crosswalk.
 
-### Execution status / boundary
-- The workflow was observed on push for commits `2545761`, `29d6373`, `1c60ce7`, `e908e95`, and `dd2ada4`. The four most recent runs completed with `failure`; GitHub's job payloads report `runner_id: 0` and empty `steps`, and the logs endpoint returned no content. This does not identify a script/parser failure; the job did not expose an executed step or usable runner log. No artifact or extracted header has been obtained.
-- Therefore field index 20 remains unnamed, and the 44 Type102 Type4 graph is not yet reconstructed. The extractor's join path is a transparent candidate crosswalk, not yet accepted as the final Client runtime child-graph semantics.
-- No production C# or SQL changed. No build, DB execution, or live Client test was performed.
+## 65. Research handling boundary and next Type155 work (2026-12-19)
 
-Next: obtain a completed workflow run/artifact, verify the resource checksums and field-index-20 name, then reconcile the emitted child rows against the binary's 16-byte child-reference builder before implementing Server logic.
+User clarification: files in `Vaelith7K/TalesRunner-R188607-Server-Research` are retained for viewing/reference because they are game files. Do not download or copy those resources for processing, and do not create CI workflows that fetch them. Read metadata, repository text views, bounded excerpts, headers, and other already-visible evidence in place. If a required field or row cannot be inspected through those views, mark it unresolved rather than building a file-export pipeline.
+
+The previous §64 workflow approach and the extractor's dependency on local resource copies are withdrawn. The following files were removed from the Server working branch:
+- `.github/workflows/r188607-type155-resource-crosswalk.yml`
+- `tools/research/type155_itemdesc_crosswalk.js`
+
+The static reverse-engineering findings remain valid only to their stated evidence grade. In particular:
+- Base ItemDesc and ItemDescEx are UTF-16LE; EmblemInfo is UTF-8 with BOM.
+- Base ItemDesc positional column 20 remains unnamed from the currently visible evidence.
+- The 44 Type102 Type4 child graph remains unreconstructed.
+- Do not infer missing row values or child links from SQL schema, another Client revision, or the candidate CSV join alone.
+
+Next work is binary-first and Server-source-first: continue tracing the Client's 16-byte child-reference builder, the auxiliary ownership maps, and the exact Type155 predicate gates; inspect the Research repository in place only where bounded views expose relevant metadata. Continue auditing the Server's authoritative DB projections and inventory state without changing production behavior until the full predicate inputs are established.
+
+No resource files were downloaded or copied by this corrective pass. No production C# or SQL changed. No build, DB execution, or live Client test was performed.
