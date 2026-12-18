@@ -204,3 +204,21 @@ Resolve the event-handler implementation for vtable slot `+0x1900` and trace its
 Then trace the +0xE78 source tree separately. Only after both Client keys and payload semantics are proven should the corresponding Server MyRoom preset rows be considered for Type155 parity.
 
 No production code, SQL, opcode mapping, or runtime configuration was changed. No build, DB runtime, packet capture, or Live Client test was performed.
+
+
+## 13. MyRoom SET ACK callback and slot-record merge helper (2026-12-18)
+
+Follow-up static disassembly of the same R188607 executable establishes a concrete neighboring callback path:
+
+- The Client SET_SLOTITEM_SETTING_ACK parser at `0x14071C745` calls the event object's vtable slot `+0x18F8` with arguments: slot number in EDX, the decoded `0x161)-byte dual-Avatar+mode payload in R8, and slot-name string in R9.
+- Function `0x141298280` consumes exactly that signature (`this, slot number, payload, slot name`). Its logging references resolve to the string `CTRMyRoomFavorSlotInfoManager::onRecvMyRoomSetSlotItemSetting` at VA `0x141F020E8`. This is strong signature/name corroboration for the +0x18F8 implementation.
+- It calls helper `0x141299C70` to locate the slot record by slot number in a vector whose records have `0x190)-byte stride. The helper at `0x141297AD0` iterates the vector, compares the first DWORD of each record against the requested slot number, and returns the matching record address.
+- On a match, `0x141298280` copies the dual-Avatar payload into the matched record beginning at record offset `+0x28); on a miss, it creates a new record, copies the payload, and inserts the record in slot-number order. It also preserves/copies the slot-name string and logs the slot update result.
+
+### Implications
+
+This proves that the SET ACK callback is maintaining the Client-side MyRoom slot-record vector keyed by **slot number**. It does **not** prove that slot number is the key inserted into singleton `+0xE88`: the +0xE88 rebuild writer `0x1415D0530` accepts a separate DWORD vector and its producer is still unknown.
+
+The GET_USERSLOT_INFO_ACK callback at vtable `+0x1900` remains unresolved. The SET callback's merge helper does not itself call `0x1415D0530` and therefore cannot be used as evidence for the +0xE88 vector contents. Continue resolving the +0x1900 implementation and trace all callers/registration paths for `0x1415D0530` and `0x1415D04C0`.
+
+No production code, SQL, opcode mapping, or runtime configuration was changed. Static disassembly only; no build, DB runtime, packet capture, or Live Client test was performed.
