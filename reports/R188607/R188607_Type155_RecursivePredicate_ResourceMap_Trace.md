@@ -436,3 +436,24 @@ Further disassembly of the two +0xE88 writers and their related strings tightens
 Confirmed: packet record layout is two DWORDs; first DWORD is a filter key matched against manager field `+0x6944`; second DWORD is the raw Keep ItemNum key inserted/erased unchanged in the Client KeepItemList set. Unresolved: semantic name/source of `+0x6944`, server table/procedure owning Keep ItemNum, mapping from Keep ItemNum to inventory/descriptor identifiers, and the acquisition/removal transaction paths. Do not substitute the per-character Avatar inventory query or equipment-set resource loader without a source-to-packet proof.
 
 Static disassembly only of the supplied executable SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. No Server production code, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client test was changed/performed.
+
+## 22. CNetClientManager +0x6944 direct-access audit (2026-12-18)
+
+A full-image disassembly pass over the supplied R188607 executable (SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`) searched for direct memory operands using displacement `0x6944`:
+
+- GET membership parser branch at `0x1406C7F24–0x1406C7F2F` reads the DWORD at `CNetClientManager+0x6944` and compares it with the first DWORD of each 8-byte record before appending the second DWORD to the GET key vector.
+- REMOVE membership parser branch at `0x1406C8004–0x1406C8012` performs the same comparison against the first DWORD of each record.
+- After REMOVE filtering, `0x1406C803C–0x1406C8044` explicitly writes zero to `CNetClientManager+0x6944`, then dispatches the second-DWORD vector to the membership erase callback.
+- These are the only direct `0x6944` displacement references found in the full disassembly text. This narrows the observed behavior to a parser-side filter value that is consumed by both packet branches and reset after REMOVE. It does **not** identify the field's semantic name or prove how a nonzero value could be established; initialization, bulk-copy, aliasing, or indirect setter paths are not excluded by this direct-reference search.
+- Therefore the first DWORD in the membership pair remains unnamed. Do not label it Character ID, User ID, server number, or any other semantic key without a producer-side dataflow proof.
+
+The Library SQL artifacts were also rechecked against this task: `make_db.sql` only creates the two schemas; `tr_game_db_log_utf8mb4.sql` contains eight log tables; and `tr_game_db_utf8mb4.sql` is still a 134-byte Git LFS pointer declaring a 175,143,181-byte object. These files do not expose the authoritative main-game membership schema. The tracked `Task14_1_inventory_stored_procedures.sql` is an inventory-procedure evidence extract, not a complete main database dump; its references to `UserMyRoomFavorite` occur in expired-item cleanup and do not establish KeepItemList membership ownership.
+
+### Next trace
+
+1. Find the producer/initializer or bulk-copy path for `CNetClientManager+0x6944` and identify the first DWORD's semantic source.
+2. Trace the packet sender/Server owner for GET/REMOVE membership and the raw Keep ItemNum key.
+3. Keep Emblem acquisition, Avatar inventory, MyRoom favorites, storage-keeping and Avatar equipment-set bonuses separate unless a concrete source-to-packet link is found.
+4. Do not implement a sender, SQL routine, or RawWire 1601 TX mapping until the key domain, first-field filter and persistence transaction are established.
+
+Static disassembly and artifact inspection only. No production code, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client change/test was performed.
