@@ -95,3 +95,12 @@ Do not promote static inspection to runtime verification.
 - Added these findings and the next Client ACK-consumer proof obligation to `R188607_Type155_Server_Mission_Emblem_Crosswalk.md` and NEXT_TASKS.
 - Documentation only. No production source, SQL, opcode or config changes; no build, DB runtime, packet capture or live-client verification.
 - GitHub documentation commit: 2155fcf12ed963443bd5a0c85852cbb9213d4e70.
+
+
+### Type155 — separate Collection Mission source audit
+- Traced `COLLECTION_MISSION_GET_USER_MISSION_REQ` → `Mission.Handle_CollectionMissionInfo` → `CollectionMissionInfo_ACK`.
+- Static definitions load from `EssenCollectionMissionInfo`; per-user mission rows are fetched via `usp_collectionMission_GetUserMission` with missionKind 11.
+- The inspected ACK emits configured collection mission numbers and a zero field; it does not serialize the loaded per-user rows in this serializer.
+- No proven link to Emblem User Info ACK, `usp_emblem_AcquireEmblem`, Client Condition Type155 or the 0x24-byte state records. Added explicit boundary to the focused crosswalk.
+- Documentation only; no production source/SQL/opcode changes, build, DB runtime or live-client verification.
+- GitHub documentation commit: 4d624815a22c676f4a33db021a0088b98797b737.
