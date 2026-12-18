@@ -10,9 +10,9 @@ Source of truth:
 - `reports/R188607/R188607_Type155_Collective_Condition_Resource_Crosswalk.md`
 
 Tasks:
-1. Find the actual constructor/population path for global `CClientItemList+0x20` (root `0x14298A300`), proving receiver identity and node insertion. Avoid repeating already-rejected helper scans.
-2. Trace construction of the linked runtime value (+0x28), especially type field +0x20 and condition pointer +0xB0.
-3. Trace loaders for the three Collective Condition resources and prove whether records attach to that runtime object.
+1. Decode the two ItemDescEx keys and the semantic role of the descriptor pointer attached at +0xB0; determine which Type-3 records consume it.
+2. Trace Type-3 consumers (`0x1411E8600`, `0x1411EA6C0`, `0x1416FA9F0`) into the State Map producer path, especially `0x141602530`.
+3. Trace CClientItemList `+0x90` ConditionDesc data and the separate CCollectiveAttrBuilder trees; prove or reject any link to Type155 predicates.
 4. Identify the producer of predicate child WORD type and DWORD +0x1C key/value.
 5. Resolve fallback trees +0xE78/+0xE88 and +0x1A count semantics.
 6. Only then inspect authoritative Emblem SQL and Server acquisition writes. No Type155 implementation until source semantics are proven.
