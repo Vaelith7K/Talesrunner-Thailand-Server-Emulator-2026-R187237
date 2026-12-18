@@ -634,3 +634,27 @@ Implication for the next trace:
 - The correct fix depends on the current Client's login-session expectations and the authoritative PC Room/Membership data source. Do not re-add the old empty placeholders merely to mirror historical behavior.
 
 No target branch source was changed by this comparison; no SQL, opcode map, runtime configuration, build, DB runtime, packet capture, or Live Client test was performed.
+
+## 34. Strong candidate bridge: Client ItemNum -> DB fdItemNum -> inventory fdItemDescNum
+
+The current Server and the user's named comparison repository `TRKR_SERVER_20261007` provide a stronger, but still schema-unverified, bridge:
+
+- Client resource path `script\\ClientItemInfo\\tblAvatarItemDesc.txt` is present in the R188607 executable at VA `0x141D87280`. The `CClientItemList::_loadItemDesc` duplicate diagnostic at `0x140CC338A` reads descriptor DWORD `+0x1C` and labels it `itemnum`; the separate `_loadItemDescEx` diagnostic names the same offset ItemNum (§31).
+- Current R188607 `ItemHolder` populates `EssenAvatarItemCPKRef(fdItemNum, fdChar, fdPos, fdKind)` from `tblAvatarItemDesc(fdItemNum, fdCharacter, fdPosition, fdItemKind)`.
+- Current R188607 `MyRoom_GetCharacterList` joins `tblAvatarUserCharacter.fdItemDescNum` to both `EssenAvatarItemCPKRef.fdItemNum` and `tblAvatarItemDesc.fdItemNum`. Current `ItemHandle` uses the same join for character item selection. The named comparison repository `TRKR_SERVER_20261007` has the same join pattern.
+- The comparison repository also joins `tblUserFarmItemInfo.fdItemDescNum` to `tblAvatarItemDescAttr.fdItemNum`, further showing that the Server's `fdItemDescNum` inventory value is used as a lookup key in the `fdItemNum` namespace.
+- The supplied SQL capture `ข้อความที่วาง (1)(20261212-064400).txt` independently shows `usp_myRoomGetCharacterSetting` comparing `EssenAvatarItemCPKRef.fdItemNum` directly to `tblAvatarUserCharacter.fdItemDescNum` (§32).
+
+This makes the following mapping a strong candidate, not yet a final schema proof:
+
+`Client ItemDesc +0x1C (ItemNum)` -> `tblAvatarItemDesc.fdItemNum` -> `tblAvatarUserCharacter.fdItemDescNum`.
+
+If confirmed, the Server's existing `m_iItemDescNum` inventory key may already carry the same numeric value needed by the Type155 ItemNum predicate, despite the differing field names. Do not add a duplicate ItemNum field or compare values until the missing DDL and stored-procedure mapping are checked.
+
+Remaining proof:
+1. Obtain `SHOW CREATE TABLE tblAvatarItemDesc` and confirm the primary/unique key and field semantics for `fdItemNum`.
+2. Obtain `SHOW CREATE PROCEDURE usp_getItemDescNum` and confirm whether returned `itemdescnum` is `tblAvatarItemDesc.fdItemNum`.
+3. Compare one known Client `tblAvatarItemDesc.txt` row's ItemNum with the matching DB `fdItemNum` and an inventory `fdItemDescNum`.
+4. Only then mark the Client ItemNum and Server ItemDescNum numeric domains as equivalent for Type155.
+
+Static Client disassembly, current Server source, comparison Server source and supplied SQL text only; no live DB runtime or code change.
