@@ -1060,3 +1060,23 @@ Therefore the Emblem 155 cross-source bridge is now confirmed: SQL fdItemNum=410
 The returned result proves one matching ItemDescEx row for Emblem 155 only. It does not prove global uniqueness of fdNum, nor validate every Emblem catalog row. fdCount=100 and no-expiry metadata are ItemDescEx catalog properties; they do not replace runtime Avatar inventory count/expiry semantics.
 
 Next: validate all itemNum values returned by CALL usp_emblem_GetEmblemInfo() against ItemDescEx with duplicate/missing detection; then proceed to shared Avatar inventory service and authoritative recursive evaluator. No production C# changes, build, DB write, or live-client test occurred in this evidence update.
+
+## 59. Non-Type-4 +0x138 auxiliary predicate branch narrowed by fresh disassembly (2026-12-19)
+
+A fresh direct disassembly of the uploaded R188607 executable SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4` rechecked `0x140CB7B10` and its auxiliary-map initializer. This adds control-flow detail but does not identify the gameplay/resource owner of the auxiliary maps.
+
+- The Type-4 branch is evaluated first and returns success when any recursive child succeeds and that child's base ItemDesc byte `+0x56` is zero (`0x140CB7B22–0x140CB7B93`, success epilogue `0x140CB7FD3`).
+- For non-Type-4 descriptors, a non-null pointer at descriptor `+0x138` takes a separate auxiliary-map branch before the normal `+0xB0` linked-descriptor recursion (`0x140CB7BA4–0x140CB7D43`). This is not the PC Room `+0xE78` or KeepItemList `+0xE88` fallback.
+- Within that branch, the pointed record's DWORD at `+0x04` is compared with constant `0x438`. On equality, the code initializes/accesses the bundle rooted at `0x142B43F60`, searches a descriptor-keyed tree using the current descriptor DWORD `+0x1C`, requires the found value to be Type 3 with non-null `+0xB0`, and then performs a second lookup in the bundle's sub-tree at offset `+0x30`, keyed by a byte from that linked descriptor (`0x140CB7BBA–0x140CB7C6F`).
+- When the pointed record's DWORD `+0x04` is not `0x438`, the code instead checks the primary tree exposed by the same bundle, using the current descriptor DWORD `+0x1C`; it also checks the bundle's initialized/enabled byte before searching (`0x140CB7C7C–0x140CB7D07`). The exact record semantics and gameplay meaning of this map remain unknown.
+- If the auxiliary branch does not succeed, control continues into the descriptor's `+0xB0` linked/vector path (`0x140CB7D3B` onward). Thus the auxiliary result is an additional success path, not a replacement for the normal ownership path.
+- If `+0x138` is null, the routine has another special gate using descriptor DWORD `+0x4C` and WORD `+0x02` (constant `0x00C8`) before selecting the ordinary Avatar-cache lookup helpers (`0x140CB7D09–0x140CB7D38`). These flags are still unnamed and must not be translated into Server rules by guesswork.
+
+The auxiliary bundle initializer `0x14128B8D0` allocates four separate tree headers at bundle offsets `+0x00`, `+0x18`, `+0x30`, and `+0x40` (global addresses `0x142B43F60`, `0x142B43F78`, `0x142B43F90`, and `0x142B43FA0`). This confirms a four-tree bundle; it does not establish that all four trees are populated or used by Type155. The `0x438` branch directly consults the `+0x30` tree; the alternate branch consults the primary tree.
+
+Boundary / next proof:
+- Keep this branch separate from `+0xE78` and `+0xE88`; no SQL table, Server producer, or resource name has yet been tied to the auxiliary bundle.
+- Trace all xrefs/population paths for the four bundle trees and identify the resource/manager that writes their entries. Map the `0x438` record field and the descriptor `+0x4C` / WORD `+0x02` gate before deciding whether these branches can be active for the Type-102 Emblem candidates.
+- Do not add an inventory-only Type155 implementation while this path's applicability to active Emblem descriptors remains unknown.
+
+Verification: direct `llvm-objdump` disassembly of the uploaded binary at `0x140CB7B10–0x140CB7FE2` and `0x14128B8D0–0x14128B9F8`. Static binary analysis only; no production code/SQL changes, no DB execution, no build, and no live Client test.
