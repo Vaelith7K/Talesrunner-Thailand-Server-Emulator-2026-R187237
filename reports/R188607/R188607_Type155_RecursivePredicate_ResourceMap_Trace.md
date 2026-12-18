@@ -139,3 +139,12 @@ The Server branch has a concrete MyRoom slot data path that is relevant to the C
 This makes the MyRoom slot response a plausible upstream source for the Client's DWORD vector and the FAVOR_SLOT callbacks. However, the current static trace has not yet connected the ACK parser to `0x1415D0530`, nor shown whether the vector consists of slot numbers, ItemDescNums flattened from avatar fields, or another key. The server has a `Myroom_BuyMyRoomSlotOK` ACK serializer, but no matching pay-slot handler was found in the inspected `MyRoomHandle.cs` excerpt; do not infer purchase-path completion from the ACK class alone.
 
 Next, identify the Client's GET_USERSLOT_INFO_ACK / SET_SLOTITEM_SETTING_ACK parser and prove the exact values it places into `+0xE88`. Only then decide whether the Server Type155 predicate must query slot entitlement rows, avatar item values from saved presets, or both.
+
+
+### 11.1 Additional Client-side slot-cache evidence
+
+The R188607 executable's string table contains the central `CNetClientManager::_onRecvMyRoomProtocol` name and the MyRoom subprotocol names `GET_USERSLOT_INFO_ACK`, `SET_SLOTITEM_SETTING_ACK`, and `MYROOM_PAY_MYROOMSLOT_RESULT_ACK`, as well as the `CTRMyRoomFavorSlotInfoManager` method-name family.
+
+A separate Client function at `0x1411558D0` indexes a per-slot array rooted at object `+0x1380`, using a `0x368`-byte stride and reading a field at per-entry `+0x358`. This is consistent with a cached MyRoom slot-record array, but it is not yet the ACK parser and does not prove the contents of the DWORD vector passed to `0x1415D0530`.
+
+Working hypothesis (not implementation-ready): the `+0xE88` DWORD set may contain ItemDescNums flattened from the Real/Costume Avatar fields of saved MyRoom presets. This is a better fit than assuming the DWORDs are slot numbers because Type155 passes the same linked-descriptor key into the normal Avatar Item lookup and both fallback-set lookups. Still, the Client parser path must prove whether the vector contains avatar item IDs, slot numbers, or another key. Keep this as a hypothesis only.
