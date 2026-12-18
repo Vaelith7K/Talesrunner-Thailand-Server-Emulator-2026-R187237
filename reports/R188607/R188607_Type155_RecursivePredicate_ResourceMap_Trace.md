@@ -616,3 +616,21 @@ Implementation consequence:
 - Do not claim ItemNum and ItemDescNum are different numeric domains either: the cited character CPK procedure demonstrates at least one DB path where `fdItemNum` is compared directly to `fdItemDescNum`. The exact resource/DB relationship must be proven against `tblAvatarItemDesc` and the target ItemDesc rows.
 
 Static source plus supplied SQL text inspection only; no live DB query, SQL change, production code change, build, or Client test.
+
+## 33. Historical login burst proves the three placeholders once had an active send position (2026-12-18)
+
+A read-only comparison against public historical source `arstacth/TR_SERVER_20210601` (main, file revision `bb8a465571e327031d3238d4fba43f7c1721152f`) establishes an earlier login sequence:
+
+- Its `LoginTrafficManager.LoginProcess` sends `LoginUnknownResponse1`, `LoginUnknownResponse2`, and `LoginUnknownResponse3` immediately after `LoginUserInfo` and the HackTools byte packet, before GameServerSetting.
+- Historical serializer bodies:
+  - PC Room item info: logical opcode 6, `Fill(5)`, then trailing `last` byte.
+  - PC Room lucky bonus: logical opcode 7, Int32 zero, then trailing `last` byte.
+  - Membership info: logical opcode 712, Int32 zero count, then trailing `last` byte.
+- In the current R188607 branch, the same three serializer classes remain but their constructors discard `last` (`_ = last`), and current `LoginTrafficManager.LoginProcess` omits all three sends. The later public `arstacth/TalesLand_Server` source also retains the stub classes but its LoginProcess omits them, matching the current branch.
+- This is evidence of a historical active send position and zero-list placeholder bodies, not proof that the R188607 Client still requires the old sequence or that empty lists are correct for current data. The old source is a comparative reference only; do not copy its login burst or trailing-byte behavior into R188607 without current packet capture and protocol validation.
+
+Implication for the next trace:
+- There are now two distinct facts: the current R188607 Client still has inbound parsers for RawWire 6/7/430; the current Server login burst does not send the corresponding placeholder serializers, although an older Server version did.
+- The correct fix depends on the current Client's login-session expectations and the authoritative PC Room/Membership data source. Do not re-add the old empty placeholders merely to mirror historical behavior.
+
+No target branch source was changed by this comparison; no SQL, opcode map, runtime configuration, build, DB runtime, packet capture, or Live Client test was performed.
