@@ -129,3 +129,32 @@ Further disassembly narrows the recursive predicate from a generic boolean evalu
 - For EmblemInfo row 1, the ItemEX key is 7538, whose ItemEX row references VirtualItemDesc10877 and SupplyItemDesc10727. The predicate's actual child condition records may contain additional keys/types; the current evidence does not prove that the `fdHiddenRank` value itself is the final inventory item key passed to `0x141288B00`.
 
 Next: map the condition-type word and the `+0x1C` key fields to the `EssenCollectiveRequiredCondition` / `ScriptCollectiveAttrConditionDesc` resource data if those resource files can be obtained, then trace where the type-3 `+0xB0` object is attached to ItemEX values. Keep ownership/title semantics as unresolved until that crosswalk is proven.
+
+
+## 2026-12-18 — Type-3 registry writer and predicate/state-map data path update
+
+### Type-3 registry writer and ItemDescEx source
+
+The dispatcher `0x140CE5200` at caller `0x1419086D2` receives the CClientItemList singleton from `0x140031CD0` (`0x14298A2E0`). Its base item table path `tblAvatarItemDesc.txt` is routed to `0x140CC1520`; this parser inserts descriptor nodes into receiver `+0x20` via `0x14002A880`. Node key is descriptor Item ID (descriptor+0x1C); node value is descriptor pointer (node+0x28); descriptor type is at descriptor+0x20. Type 3 rows bypass the secondary +0x30 path.
+
+The `tblAvatarItemDescEx.txt` path is routed to `0x140CC02E0`. It resolves two item keys against the same +0x20 tree. For non-Type-4 descriptors (including Type 3), if the first descriptor's +0xB0 is null, it stores the second descriptor pointer there. Type 4 takes a separate branch that populates other descriptor data; do not generalize the +0xB0 assignment to Type 4.
+
+The two lookup keys are read from parsed row vector elements at offsets +0x60 and +0x78 (0-based columns 4 and 5; 1-based columns 5 and 6). Column header names are not available in the uploaded EXE, so semantic labels for the two keys remain unconfirmed. The +0xB0 field is a pointer to another descriptor in the same registry, not itself the final Type-3 property payload.
+
+### Type155 evaluator join and recursive predicate
+
+The already-traced Type155 evaluator `0x14104B110` walks Emblem metadata entries, reads Item ID at metadata+0x3C, resolves that ID through CClientItemList+0x20, requires a Type-3 descriptor and non-null +0xB0 link, then invokes recursive predicate `0x140CB7B10`. Qualifying Emblem metadata pointers are accumulated in the output vector. This preserves the important distinction: Helper condition Type155 is the condition/evaluator type; Emblem metadata IDs are data keys and must not be equated with the number 155.
+
+### Predicate lookup into player condition-state maps
+
+The recursive predicate `0x140CB7B10` calls `0x141288B00` through the wrapper `0x1412889F0` to test condition entries. `0x141288B00` selects a per-type map from the user-state manager using the condition type, resolves the referenced item through CClientItemList+0x20, follows Type-3/+0xB0 metadata, and looks up the matching record. The record lookup helper `0x141287860` returns the indexed record; the predicate tests the DWORD at record+0x1A for a positive value.
+
+The only statically identified population path for this indexed per-type map is `0x141602530`, which receives a condition type in DX and a record-vector pointer in R8, then calls `0x141287BB0` to rebuild the per-type index. `0x141287BB0` copies/indexes records of stride `0x24`, using a DWORD key at record+0x06 and storing the record index in RB-tree node+0x28. The exact semantic label of the +0x06 key and +0x1A value is not yet proven; current evidence only establishes their use as lookup key and positive-progress gate.
+
+Important limit: `0x141602530` is the only identified writer into `0x141287BB0`, but its active caller/dispatch and the packet field that supplies condition type 155 are not yet confirmed. Do not present the writer as runtime-verified or map the server packet from the function body alone.
+
+### Separate UI consumer clue — do not conflate
+
+A separate Type-3 consumer path (`0x1411E8600` / `0x1411EA6C0`) reads UI property keys including `EmblemRank`, `SetMemberItemDesc`, `Price`, `Desc`, `Exp`, `Image`, and `subDesc` through a `CGUIDialog` object. This confirms an Emblem-related display consumer for Type-3-linked metadata, but does not by itself prove player-owned Emblem persistence or that this UI path is the Type155 evaluator. Keep it separate from the `0x14104B110` Type155 evaluator path.
+
+Static disassembly only. No server code, SQL, build, DB runtime, packet capture, or live-client verification was performed.
