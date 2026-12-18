@@ -880,3 +880,16 @@ This is a concrete server-side trust boundary/gap: Type155 has no corresponding 
 No call site for `LoginUnknownResponse1` was established in the inspected `LoginHandle`, `LobbyHandle`, or `LoginTrafficManager` sources, and no matching PC Room request handler was found in the inspected AgentServer packet handlers. Thus the repo contains a named PC Room response stub, but not a proven implementation of the PC Room ItemNum source or the lobby On/Off request path. The client-side `CTRLobbyUI` handler established in sections 43–44 remains UI-only evidence.
 
 Static source inspection only. No SQL procedure body was available in the checked-out repository payload, and no live DB/runtime/build/packet-capture/Live Client test was performed. No production source, packet layout, opcode mapping, or runtime configuration was changed.
+
+
+## 49. ShopItemTable already exposes a real-descriptor resolver matching the Type-3 supply-link stage
+
+A further source check found `ShopItemTable.getRealItemDataFromItemDescNum(int, out ItemDataFromDatabase)`:
+- It first looks up the supplied descriptor key in `m_itemDescNumToItemData`.
+- If the row has no `m_iSupplyItemDescNum`, or is type 4, it returns that row.
+- Otherwise, it looks up `m_iSupplyItemDescNum` in the same item catalog and returns the resolved row.
+- The resolved row's own `m_iItemDescNum` is therefore the supply descriptor key for a virtual row with a valid supply mapping.
+
+This gives the Server an existing descriptor-level equivalent to the Client's Type-3 second-link traversal at +0xB0. It narrows the implementation gap: Type155 does not need a new generic Type-3 resolver if the verified Emblem fdNum -> virtual descriptor lookup can be added and the final base descriptor's numeric ItemNum/Server inventory key equivalence is proven. Do not assume this resolver alone implements the whole recursive predicate: it does not query EmblemInfo, does not enumerate ownership sources, and does not traverse membership/PC Room trees.
+
+Source: `AgentServer/TRCommon/ShopItemTable.cs`, method `getRealItemDataFromItemDescNum` (current branch blob SHA `a06e21b3012af8865e7721390ca128feffb883ff`). Static source inspection only.
