@@ -648,3 +648,18 @@ Boundary:
 Next source/DB proof: inspect the exact `usp_getItemDescNum` projection and its joins for Type-4 rows, plus any authoritative package/child relation used by the R188607 Client resource. Then compare those child descriptors to the Client recursive branch on representative Type-102 rows. No production behavior was changed.
 
 Verification: GitHub source inspection only; no SQL runtime, build, or live Client test.
+
+## 42. Client Type-4 child graph is assembled from the ItemDescEx resource path (2026-12-19)
+
+Fresh static analysis of the exact uploaded R188607 Client binary (SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`) narrows the missing Type-4 source:
+
+- The binary contains the resource path `script\\ClientItemInfo\\tblAvatarItemDescEx.txt`; its address is `0x141D87220`, referenced by the resource-path construction code at `0x141908387`.
+- The ItemDescEx parsing/processing path around `0x140CC0C E6–0x140CC0F88` branches on descriptor type at object `+0x20). The Type-4 branch checks a child-count/value at descriptor `+0x4C`, processes the corresponding parsed child-key sequence, and appends it to the descriptor's vector at `+0xD0`; a second vector at `+0xE8` is also initialized/processed. The parent Type-4 path also examines auxiliary data at `+0x138`; if its nested descriptor is not type 1 it emits `CClientItemList::_loadItemDescEx itemType != 1 ItemNum=[%d]`.
+- Helper `0x140CBF000`, called from `0x1415D2AB7`, walks 16-byte child-reference records. It uses the first DWORD as a key into the ItemDescEx descriptor tree, and carries the record's bytes at offsets `+4` and `+5` plus DWORD `+8` into the constructed child/index record (observed stores include descriptor offsets `+0x57`, `+0x58`, and `+0x98`). This is a concrete Client-side child-reference/index construction path, not evidence that the Server's single `supplyItemDescNum` is equivalent.
+- The recursive ownership predicate's child filter remains byte `+0x56 == 0`. The builder code above writes adjacent bytes `+0x57` and `+0x58`, not `+0x56`; therefore the origin/meaning of the filter byte is still unresolved and must not be inferred from those two copied bytes.
+
+Implication: the Client Type-4 graph is backed by the `tblAvatarItemDescEx.txt` resource processing path and a multi-record child-reference/index builder. The current Server catalog loader does not expose that graph. This materially strengthens the case that `m_packageItemNums` is not a safe substitute, but does not yet provide a complete text-column-to-runtime-field mapping or prove the relationship between every Type-102 virtual descriptor and its resource row.
+
+Next: recover the exact `tblAvatarItemDescEx.txt` token-to-field crosswalk for the child-reference list and the origin of child byte `+0x56`; then compare a representative subset of the 44 Type-102 Type-4 Emblems against the Client resource records. Keep production implementation blocked until those mappings and the Server-side data source are proven.
+
+Verification: static disassembly of the uploaded binary only. No SQL runtime, Server build, production code change, or live Client test.
