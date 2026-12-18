@@ -84,3 +84,29 @@ This is a Server-side mission-definition schema. The Client Type-3 descriptor ev
 - The existence of `usp_emblem_AcquireEmblem` does not prove that it populates Client condition-state records.
 - The kind-15 Type-154 special case does not prove that Type155 uses the same request or persistence path.
 - No Type155 production implementation is justified by this source audit alone.
+
+
+## 6. Emblem lobby request dispatch currently terminates in static placeholder ACKs
+
+The R188607 server dispatch switch in `AgentServer/AgentServer.Network.Connection/ClientConnection.cs` (blob SHA `385c1f7e1fe028c47331530b4db5550fad0b5a1f`) routes:
+- `eServer_EMBLEM_ACQUIRE_REQ` to `Mission.Handle_AcquireEmblem`.
+- `eServer_EMBLEM_EVENT_LIST_REQ` to `UnknownHandle.Handle_FF6602`.
+- `eServer_EMBLEM_USER_INFO_LIST_REQ` to `UnknownHandle.Handle_FF6802`.
+
+The latter two handlers currently send fixed serializers:
+- `UnknownPacket12` writes `eServer_EMBLEM_EVENT_LIST_ACK` followed by a single Int32 zero; it ignores the `last` argument.
+- `UnknownPacket13` writes `eServer_EMBLEM_USER_INFO_LIST_ACK` followed by the fixed 20-byte hex payload `010000002900000001000000E03700000100009F`; it also ignores `last`.
+
+This is a concrete server-side limitation in the Emblem lobby data path: the Event List and User Info List requests are not currently backed by per-account Emblem data in these handlers. It is a strong next area to inspect against the Client's Emblem manager loader and consumer paths, but the fixed ACK byte layout and its semantic fields are not decoded here. Do not repurpose these payloads as the Type155 0x24-byte State Map records without Client ACK-consumer evidence.
+
+Source blobs:
+- `ClientConnection.cs`: `385c1f7e1fe028c47331530b4db5550fad0b5a1f`
+- `UnknownHandle.cs`: `98d06cb954faba4699dbb99dbaa8aab2b102a0f6`
+- `UnknownPacket12.cs`: `b7b3666b61e0c93dc02080d9cc2579b8e35a6e7c`
+- `UnknownPacket13.cs`: `555a20b0d0ffad800fc1d616d49ccf1064df5c40`
+
+### Revised next proof
+
+1. Decode the Client consumers of `EMBLEM_EVENT_LIST_ACK` and `EMBLEM_USER_INFO_LIST_ACK`; determine whether either response initializes Emblem mission manager indexes, user-owned Emblem state, or the 0x24-byte State Map source records.
+2. Separately continue tracing the active Client dispatch for `0x141602530` and its R8 record-vector provider.
+3. Inspect `usp_emblem_AcquireEmblem` and the relevant DB progress definitions when their authoritative SQL source is available.
