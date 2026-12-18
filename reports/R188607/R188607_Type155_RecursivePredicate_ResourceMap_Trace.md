@@ -690,3 +690,17 @@ This closes the specific proposed chain from §12.5:
 The chain is rejected for the inspected R188607 Client callback implementation. Continue with the actual RawWire 430 GET membership packet producer and authoritative Server/DB source.
 
 Static Client disassembly only. No production code, SQL, opcode mapping, runtime configuration, build, DB runtime, packet capture, or Live Client change/test was performed.
+
+## 37. Client Type-3 +0xB0 link has a strong Server supply-descriptor analogue
+
+A source-structure comparison narrows the likely Type-3 link used by the Type155 predicate:
+
+- In Client `CClientItemList::_loadItemDescEx` parser `0x140CC02E0`, the non-Type-4 branch resolves a second ItemDesc object. When found, `0x140CC0F0A` stores that object pointer at the first descriptor's `+0xB0`. The Type155 caller follows this `+0xB0` pointer when the first descriptor has Type 3, then reads the linked descriptor's ItemNum at `+0x1C`.
+- Server `ItemDataFromDatabase` contains `m_iItemDescNum`, `m_iType`, and `m_iSupplyItemDescNum`. Its `getSupplyItemNum()` and `getRealItemNum()` methods both select `m_iSupplyItemDescNum` when `m_iType == 3`; otherwise they return `m_iItemDescNum` (with `getSupplyItemNum()` returning 0 for Type 1).
+- `ItemHolder.LoadItemInfo` populates these fields from `usp_getItemDescNum` result columns `itemdescnum`, `type`, and `supplyItemDescNum`. This gives the Server an existing Type-3 supply-descriptor resolver structurally consistent with the Client's +0xB0 link.
+- Strong candidate mapping: Client first descriptor = virtual/primary ItemDesc; Client +0xB0 linked descriptor = supply ItemDesc; Server equivalent = `m_iSupplyItemDescNum` for Type 3. The exact mapping of the Client row's parsed second key to `fdSupplyItemDescNum` is not yet proven from the CSV header/row, so do not treat this as final.
+
+Implementation implication:
+- The Server should not invent a new Type-3 traversal if `getRealItemNum()` already models the linked supply descriptor. First prove that the Client +0xB0 target is the same value as `m_iSupplyItemDescNum`, then prove how that supply descriptor's ItemNum maps to the membership/PC Room key. The DB `usp_getItemDescNum` body and `tblAvatarItemDesc` DDL are still required.
+
+Static Client disassembly and Server source only; no SQL, production code, opcode map, build, DB runtime, or Live Client test was changed/performed.
