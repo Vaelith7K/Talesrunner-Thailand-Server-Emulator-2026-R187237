@@ -392,3 +392,9 @@ The Client has a direct MyRoom UI consumer of the +0xE88 membership set, distinc
 - Historical TR_SERVER_20210601 login code sent the GET_MEMBERSHIPITEM_INFO zero-list packet during login (§33), consistent with this Client consumer; current R188607 login burst omits it. Actual current trigger/data source still unresolved.
 
 See recursive predicate report §35.
+
+## 26. Reject MyRoom slot ACK as the direct +0xE88 producer
+
+The Client GET_USERSLOT_INFO_ACK callback at vtable `+0x1900 -> 0x141611AD0` processes complete `0x190)-byte slot records, refreshes both Avatar halves at offsets `+0x28` and `+0xD8`, and forwards a deep copy to the Favor Slot UI/state manager `0x140FEA7A0`. It does not project a DWORD vector or call the +0xE88 writer `0x1415D0530`. The SET ACK adapter `0x1416118A0` likewise merges records by slot number only.
+
+Therefore `usp_myRoomGetUserSlotInfo` / GET_USERSLOT_INFO_ACK is not the direct producer of the membership ItemNum set through this callback path. MyRoom UI still consumes +0xE88 to guard membership items (§25), but the producer is separate. This rejects the proposed slot-ACK -> +0xE88 vector chain from the earlier open question. See recursive report §36.
