@@ -749,3 +749,15 @@ The current Server's `usp_getItemDescNum`-backed `ItemDataFromDatabase` model al
 R188607 DDL/data still required to verify ItemEX fdNum uniqueness, the base ItemDesc row for 76177, and exact current `usp_getItemDescNum` behavior. Historical public DB dumps are comparison evidence only.
 
 Static Client disassembly, resource crosswalk, historical public SQL and current Server source only; no live DB or code change.
+
+## 40. Public historical database comparison does not expose a Membership/PC Room owner
+
+Read-only schema search of public comparison dumps:
+
+- `arstacth/TR_SERVER_20210601/database/tr_game_db.sql` contains a `userstoragekeepingitem` table, but no obvious table or procedure named for MembershipItem, KeepItemList, PC Room, or Noblesse membership was found in the inspected schema/procedure ranges.
+- `arstacth/TalesLand_Server/database/talesland_db.sql` exposes the base ItemDesc and ItemDescEx tables and related Emblem/Avatar schema, but the inspected dump contains no obvious Membership/PC Room/KeepItemList table or procedure name.
+- The historical Server login burst's Membership serializer sends only an empty count (zero); it does not reveal a data source. The current branch's `Myroom_GetStorageKeepingList` and RoomServer storage-keeping handlers use a distinct storage-keeping packet/transaction path.
+
+This is negative evidence from older public comparison databases only. It does not prove the R188607 database lacks a differently named Membership/PC Room source. It does reinforce that `userstoragekeepingitem` and storage-keeping transactions must not be repurposed as the +0xE88 membership catalog without a direct dataflow join.
+
+No target source, SQL, opcode map, or runtime config changed.
