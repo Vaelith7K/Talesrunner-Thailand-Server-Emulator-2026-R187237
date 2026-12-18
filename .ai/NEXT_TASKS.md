@@ -126,3 +126,9 @@ Source: `reports/R188607/R188607_Whole_Server_Architecture_Inventory.md`
 - Executed SQL row: `fdNum=155, fdHiddenRank=1, fdItemNum=41013`; matching ItemDescEx row: `fdNum=41013, fdVirtualItemDescNum=76183, fdSupplyItemDescNum=76177, fdHasExpireTime=0, fdExpireMinute=0, fdCount=100`.
 - Confirmed for Emblem 155: use SQL `tblEmblemInfo.fdItemNum` as ItemDescEx `fdNum` lookup key. SQL `fdHiddenRank` is a flag and is not the 41013 key. This supersedes stale claims that SQL `fdItemNum=41014`.
 - The focused query returned one ItemEX match for key 41013, but global `fdNum` uniqueness remains unproven (DDL has no unique index). Next obtain full `usp_emblem_GetEmblemInfo` result set and validate every `itemNum` against ItemDescEx for exactly one row; then implement enumerator. Do not ask for DDL again or repeat the one-row query.
+
+
+### Type155 Emblem 155 bridge resolved (2026-12-19)
+- Live query confirms SQL tblEmblemInfo.fdItemNum=41013 joins tblAvatarItemDescEx.fdNum=41013; Client resource record DWORD +0x3C is the corresponding key (resource field label fdHiddenRank). SQL fdHiddenRank=1 is only a TINYINT flag. Client reward fdItemNum=41014 is distinct.
+- ItemDescEx resolves virtual 76183 -> supply 76177 -> Client base ItemDesc ItemNum 76177. No generic ID conversion remains for this example.
+- Next: validate the complete Emblem catalog result set against ItemDescEx for zero/multiple matches, then extract the existing Avatar inventory DB/result mapping into a shared read-only service and implement/test recursive evaluator. Do not ask the user to repeat the one-row query or DDL.
