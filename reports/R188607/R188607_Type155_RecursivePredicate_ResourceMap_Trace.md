@@ -995,3 +995,27 @@ Current Server-side evidence:
 **Narrow DB blocker:** to implement the authoritative EmblemInfo enumerator without inventing columns or importing stale data, inspect the current R188607 definitions of `usp_emblem_GetEmblemInfo` and `usp_mission_LoadEmblemMissionInfo` (and, if those procedures do not expose the static rows, `SHOW CREATE TABLE tblEmblemInfo` plus `tblAvatarItemDescEx`). The existing Type155 ownership leaf and ItemNum key are now source-traced; the remaining unknown is the authoritative Server-side source/shape of the EmblemInfo row vector. The full 175 MB DB dump remains a Git LFS pointer in the repository, not a readable SQL payload.
 
 Evidence: R188607 executable SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; strings `script/mission/tblEmblemInfo.txt`, `script/mission/tblEmblemPositionInfo.txt`, `script/mission/EssenEmblemMissionInfo.txt`, `CTREmblemManager::loadEmblemInfoFile`; Client helper `0x14104B110`; current branch tree and `MissionHolder.cs`; stored-procedure name list from the user's prior DB export. No DB execution/build/live-client test.
+
+
+## 56. R188607 live Emblem SQL schema correction (2026-12-19)
+
+The user supplied the live R188607 definitions of `usp_emblem_GetEmblemInfo`, `tblEmblemInfo`, and `tblAvatarItemDescEx`. These definitions materially correct the earlier field-name attribution in §§4/55:
+
+- `tblEmblemInfo.fdHiddenRank` is `tinyint(1)`, while `fdItemNum` is `int(11)`. A value such as 41013 cannot be stored in signed MySQL `TINYINT` (range -128..127). Therefore the earlier statement that the 32-bit value read by the Client at EmblemInfo record offset +0x3C is `fdHiddenRank` is **not established and is likely a field-name misattribution**.
+- The Client code at `0x14104B1A2` reads a DWORD from the Emblem record's data pointer at +0x3C and uses it as the key into the ItemDescEx registry. The strongest schema candidate is `tblEmblemInfo.fdItemNum`, because it is the 32-bit item key and `usp_emblem_GetEmblemInfo` returns it as `itemNum`; however, the exact Client resource/parser field mapping still must be proven before treating this as final.
+- `usp_emblem_GetEmblemInfo` returns `fdItemNum AS itemNum`, but does not return `fdHiddenRank`. It can supply the candidate lookup key if the mapping is confirmed; it is not a direct mirror of every EmblemInfo field.
+- `tblAvatarItemDescEx` has composite primary key `(fdVirtualItemDescNum, fdSupplyItemDescNum)`. `fdNum` is neither a primary key nor declared unique, and it has no dedicated index in the supplied DDL. A server loader must not assume one row per `fdNum`; it must detect zero/multiple matches and fail closed or preserve the Client's actual selection semantics once proven.
+- The ItemDescEx schema confirms `fdHasExpireTime`, `fdExpireMinute`, and `fdCount` are catalog metadata, not proof of runtime inventory expiry/count semantics by themselves.
+
+Immediate verification query for the concrete Emblem 155 row (one result row if unambiguous; multiple rows expose duplicate ItemEX keys):
+
+```sql
+SELECT e.fdNum AS emblemNum, e.fdHiddenRank, e.fdItemNum,
+       x.fdNum AS itemExNum, x.fdVirtualItemDescNum, x.fdSupplyItemDescNum,
+       x.fdHasExpireTime, x.fdExpireMinute, x.fdCount
+FROM tblEmblemInfo e
+LEFT JOIN tblAvatarItemDescEx x ON x.fdNum = e.fdItemNum
+WHERE e.fdNum = 155;
+```
+
+Do not use the prior `fdHiddenRank=41013` label as a DB fact until the Client resource column mapping is reconciled. No production code/build/runtime test was performed in this milestone.
