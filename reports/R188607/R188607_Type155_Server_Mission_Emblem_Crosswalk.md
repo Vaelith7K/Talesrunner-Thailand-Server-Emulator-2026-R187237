@@ -341,3 +341,8 @@ See the focused report `reports/R188607/R188607_Type155_RecursivePredicate_Resou
 ## 20. Type155 fallback maps: writer path and MyRoom Favor Slot association (2026-12-18)
 
 The focused recursive-predicate report §10 now identifies writers for singleton maps +0xE78/+0xE88. +0xE78 is replaced from a supplied tree by 0x1415D04C0; +0xE88 is rebuilt from DWORD vectors by 0x1415D0530 and has a key-removal path at 0x1415D06D0. The removal path references CTRMyRoomFavorSlotInfoManager FAVOR_SLOT result-reason strings, associating +0xE88 with MyRoom Favor Slot handling. The DWORD key meaning and upstream packet/callback source remain unresolved. Since Type155 checks these maps by linked descriptor key +0x1C, special Type155 conditions may depend on MyRoom Favor Slot state. Static analysis only; no implementation/build/runtime/live-client verification.
+
+
+## 21. Candidate server source for MyRoom Favor Slot fallback state (2026-12-18)
+
+The focused Type155 report §11 crosswalks the Client FAVOR_SLOT-associated +0xE88 updater with Server MyRoom slot data: GET_USERSLOT_INFO returns slot number/name plus Real and Costume Avatar fields and mode; SET_SLOTITEM_SETTING persists those preset rows. This is a candidate upstream source only. The Client ACK parser has not yet been connected to 0x1415D0530, so it remains unknown whether the DWORD map stores slot numbers, flattened ItemDescNums, or another key. Do not implement a Type155 database query until this wire-to-map key is proven.
