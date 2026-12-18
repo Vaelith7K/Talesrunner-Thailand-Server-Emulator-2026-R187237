@@ -238,3 +238,23 @@ A further pass over the complete rebuild routine at `0x1415D0530` and its compan
 The vector supplied to `0x1415D0530` already contains the final tree keys. This establishes the insertion semantics, but not the domain meaning of those keys. The vector producer is therefore the decisive unresolved point: trace its caller/callback and identify the exact source field(s) before assigning the keys to MyRoom slot numbers, Avatar Item IDs, or another identifier domain.
 
 This is static disassembly of the user-supplied executable only. It does not establish a live packet flow or runtime population. No Server production code, SQL, opcode mapping, or runtime configuration was changed; no build, DB runtime, or Live Client test was performed.
+
+
+## 15. GET_USERSLOT_INFO_ACK vector handoff is a record clone, not a key projection (2026-12-18)
+
+A closer read of the GET ACK tail and helper `0x140767C50` establishes what happens immediately before the unresolved vtable callback:
+
+- After parsing all records, the ACK handler loads the event object from `[CNetClientManager + 0x6618]` and reads its vtable entry at `+0x1900`.
+- Before invoking that entry, it calls `0x140767C50(destination, parsedRecords)`.
+- `0x140767C50` computes the source record count as byte length divided by `0x190`, allocates a destination buffer of `count * 0x190`, and copies each complete `0x190)-byte record using `0x14077C600`. It does not read/extract the slot number, either Avatar half, or costume-mode byte into a DWORD vector.
+- The virtual callback is then invoked with `this = event object` and `rdx = pointer to the cloned full-record vector`.
+
+### Consequence for the Type155 trace
+
+The parser-to-callback path is now bounded more precisely:
+
+`GET_USERSLOT_INFO_ACK parser -> parsed vector of 0x190-byte slot records -> full-record deep-copy helper 0x140767C50 -> event callback vtable +0x1900`.
+
+There is no DWORD-key projection in the parser or clone helper. If the callback ultimately supplies the vector to `0x1415D0530`, that conversion must occur inside the callback or a downstream routine. The concrete +0x1900 implementation and exact producer of the +0xE88 DWORD vector remain unresolved. The separate +0xE78 tree source is also unresolved.
+
+Static disassembly only; no production code, SQL, opcode mapping, runtime configuration, build, DB runtime, or Live Client test was changed/performed.
