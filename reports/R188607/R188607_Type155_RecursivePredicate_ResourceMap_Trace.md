@@ -1002,7 +1002,7 @@ Evidence: R188607 executable SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d
 The user supplied the live R188607 definitions of `usp_emblem_GetEmblemInfo`, `tblEmblemInfo`, and `tblAvatarItemDescEx`. These definitions materially correct the earlier field-name attribution in §§4/55:
 
 - `tblEmblemInfo.fdHiddenRank` is `tinyint(1)`, while `fdItemNum` is `int(11)`. A value such as 41013 cannot be stored in signed MySQL `TINYINT` (range -128..127). This is a schema mismatch, but it does not by itself disprove the Client resource field label: the Client loads `script/mission/tblEmblemInfo.txt`, not this SQL table. The Client record copy routine `0x1410453C0` copies a DWORD at +0x3C, and evaluator `0x14104B1A2` reads that same DWORD. The resource/parser column mapping must be proven independently; do not relabel it `fdItemNum` from SQL DDL alone.
-- The Client code at `0x14104B1A2` reads a DWORD from the Emblem record's data pointer at +0x3C and uses it as the key into the ItemDescEx registry. `tblEmblemInfo.fdItemNum` is a separate 32-bit DB field returned as `itemNum`; the prior Client resource crosswalk lists Emblem 155 `fdItemNum=41014` while the Client Type155 lookup value is 41013. Thus the procedure's `itemNum` must not be substituted for the Client lookup key. The Client resource and DB table are not yet shown to be field-for-field mirrors.
+- The Client code at `0x14104B1A2` reads a DWORD from the Emblem record's data pointer at +0x3C and uses it as the key into the ItemDescEx registry. `tblEmblemInfo.fdItemNum` is a separate 32-bit DB field returned as `itemNum`; the The live DB row supplied later confirms Emblem 155 `fdItemNum=41013`, matching Client lookup key 41013 and ItemDescEx `fdNum=41013` (see §57). The old 41014 crosswalk value is superseded.
 - `usp_emblem_GetEmblemInfo` returns `fdItemNum AS itemNum`, but does not return `fdHiddenRank`. It supplies the DB `fdItemNum` field only; it does not supply the Client resource's 41013 lookup value based on current evidence.
 - `tblAvatarItemDescEx` has composite primary key `(fdVirtualItemDescNum, fdSupplyItemDescNum)`. `fdNum` is neither a primary key nor declared unique, and it has no dedicated index in the supplied DDL. A server loader must not assume one row per `fdNum`; it must detect zero/multiple matches and fail closed or preserve the Client's actual selection semantics once proven.
 - The ItemDescEx schema confirms `fdHasExpireTime`, `fdExpireMinute`, and `fdCount` are catalog metadata, not proof of runtime inventory expiry/count semantics by themselves.
@@ -1019,7 +1019,7 @@ LEFT JOIN tblAvatarItemDescEx x ON x.fdNum IN (41013, e.fdItemNum)
 WHERE e.fdNum = 155;
 ```
 
-Keep the Client resource fact (`fdHiddenRank=41013` in the researched resource) separate from the SQL table fact (`fdHiddenRank TINYINT`). Do not assume the SQL column is the source or mirror of the Client resource field. No production code/build/runtime test was performed in this milestone. No production code/build/runtime test was performed in this milestone.
+Keep SQL `fdHiddenRank=1` separate from the 32-bit lookup key: the live Emblem 155 row confirms SQL `fdItemNum=41013 -> ItemDescEx.fdNum=41013` (see §57). The previous 41014 note is superseded. No production code/build/runtime test was performed in this milestone. No production code/build/runtime test was performed in this milestone.
 
 
 ## 57. Live Emblem 155 row confirms SQL fdItemNum bridge (2026-12-19)
