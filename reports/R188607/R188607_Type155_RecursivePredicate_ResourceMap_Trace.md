@@ -2331,3 +2331,24 @@ Next:
 4. Continue Event manager +`0x30` reset/delete and ACK ordering analysis separately; User Info +`0x93D8` is a different object/member.
 5. Decode User Info/Event trailing DWORDs and crosswalk only exact R188607 resource data with current R188607 DB DDL/routines. Exclude 2021-only `UserEmblemAcquisitionList` and legacy procedure behavior.
 6. No production C#/SQL/opcode/config changes until ownership, lifecycle, field semantics, and current DB data owners are proven. No build/DB runtime/live Client test in §102.
+
+
+### 2026-12-19 User Info reset-member write and state cleanup boundary (§103)
+
+Fresh inspection of the exact recovered R188607 executable and the complete `0x1406C61A0` body refines the +`0x93D8` lifecycle claim:
+
+- The only write to object+`0x93D8` inside `0x1406C61A0` is a **single-byte** zero store at `0x1406C66B8` (`mov byte ptr [rsi+0x93D8],0`). It is not a qword tree-header reset and does not itself unlink/free RB-tree nodes.
+- The same routine does perform explicit cleanup of other independently addressed members: for example object+`0x98E8` is conditionally traversed/destroyed and its pointer nulled; object+`0x98F0` and object+`0x98F8` have separate cleanup paths; object+`0x94D0` is passed to `0x140071FE0`. These are different offsets and cannot be treated as cleanup of +`0x93D8`.
+- The routine also initializes numerous flags/scalars and invokes other member initializers. Its broad reset/initialization role is clear from its body, but the single-byte +`0x93D8` store does not establish the full RB-tree lifecycle.
+- Full-disassembly direct-call scan finds only two direct callsites for `0x1406C61A0`: `0x1406C5B48` and `0x14070F945`. This narrows the direct-call graph but does not exclude indirect calls or prove when the containing state object is associated with a user/account.
+- The earlier §102 PE mapping remains correct: the lone raw pointer to `0x14070F930` is at `.rdata` VA `0x141D78278`. However, the constructor `0x1406C4AC0` and `0x1406C6800` store `0x141D782A8` and `0x141D78288`, not `0x141D78278`; adjacency is not ownership evidence. The dispatch-table-like region still needs a proven table boundary and indirect callsite.
+
+**Conclusion:** object+`0x93D8` is explicitly touched by the broad state initializer only as a byte write in the inspected body. No tree clear, node destruction, or map replacement is proven. Keep User Info insertion-if-absent semantics and the unresolved reset/lifecycle question separate. No production code/SQL/opcode/config changes; no build, DB runtime, or live Client test.
+
+Next:
+1. Identify the type/table boundary containing `0x141D78278` and find code that loads/calls this entry indirectly.
+2. Trace the two direct callers of `0x1406C61A0` and their object construction/ownership context; distinguish static initialization from runtime transition without assigning login/account meaning prematurely.
+3. Search all generic tree destruction/clear helpers for an exact object+`0x93D8` argument or a proven containing-object destructor; byte store at +`0x93D8` is not cleanup evidence.
+4. Continue Event manager +`0x30` clear/delete and ACK ordering independently.
+5. Decode User Info/Event trailing DWORDs and crosswalk exact R188607 resources to current R188607 DB DDL/routines only. Exclude 2021-only `UserEmblemAcquisitionList` and legacy procedure behavior.
+6. No speculative production C#/SQL/opcode/config changes, build, DB runtime, or live Client test before evidence closes these contracts.
