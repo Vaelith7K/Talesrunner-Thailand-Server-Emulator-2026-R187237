@@ -2352,3 +2352,25 @@ Next:
 4. Continue Event manager +`0x30` clear/delete and ACK ordering independently.
 5. Decode User Info/Event trailing DWORDs and crosswalk exact R188607 resources to current R188607 DB DDL/routines only. Exclude 2021-only `UserEmblemAcquisitionList` and legacy procedure behavior.
 6. No speculative production C#/SQL/opcode/config changes, build, DB runtime, or live Client test before evidence closes these contracts.
+
+
+## §104 — Recheck of the +0x93D8 field against the containing-object cleanup path (2026-12-19)
+
+Static disassembly follow-up using the supplied R188607 Client executable (SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`):
+
+- The broad cleanup routine around `0x1406C6E4F–0x1406C6E79` loads the qword at `object+0x93C8`, obtains its internal `+0x8` pointer for the tree cleanup helper, and calls `0x1400A4A60` with RCX and RDX both set to `object+0x93C8`. It then frees the pointer stored at `object+0x93C8` with size `0x60`.
+- This is materially different from saying the routine passes `object+0x93D8` directly to the tree cleanup helper. The cleanup target is `+0x93C8`; `+0x93D8` is an address 0x10 bytes inside that 0x60-byte allocation if the pointer/allocation relationship is the expected one. The exact internal layout and whether this embedded field is the User Info RB-tree remain unproven.
+- In the same cleanup body, `object+0x93E0` is separately passed to `0x14002D080`. Keep this distinct from the `+0x93C8` allocation and from the byte write at `+0x93D8`.
+- The other observed cleanup calls remain distinct: `+0x98E8` uses `0x1406C6790`; `+0x98F0` uses `0x140CFA6E0` before freeing 0x128 bytes; `+0x98F8` uses `0x140D29C60` before freeing 0x270 bytes; and `+0x94D0` is passed to `0x140071FE0`.
+- The call at `0x1406C5B48` is inside a large initialization routine that also initializes many global/static containers and calls `0x1406C61A0` with RCX=R14. This is evidence of a broad initialization path, not sufficient evidence by itself to label it as login/account/session setup.
+- The second direct caller at `0x14070F945` remains a separate runtime-capable method: it calls `0x1406C61A0`, checks `object+0x6638`, then conditionally proceeds through `0x1407DD4D0`. Its semantic ownership and dispatch route remain unresolved.
+- No direct call to `0x1400A4A60` with an explicitly computed `object+0x93D8` was established in this pass. Do not upgrade the previous conclusion into “User Info map is cleared”; the newly observed `+0x93C8` cleanup may be relevant to its containing allocation, but the internal field mapping still needs proof.
+
+**Updated conclusion:** a containing allocation at `+0x93C8` is explicitly cleaned up in the broad object cleanup routine, but the relationship between its embedded `+0x93D8` field and the User Info map parser's RB-tree remains unresolved. The one-byte write at `+0x93D8` is still not itself proof of map reset. No production code/SQL/opcode/config changes; no build, DB runtime, or live Client test.
+
+Next:
+1. Resolve the allocation and internal member layout for `object+0x93C8`, including whether the parser's map header at `+0x93D8` is part of it.
+2. Identify the type/table boundary and indirect callsite for `0x14070F930`; trace the runtime caller's object ownership.
+3. Continue Event manager `+0x30` reset/delete and ACK ordering independently.
+4. Decode User Info/Event trailing DWORDs and crosswalk exact R188607 resources to the current R188607 DB DDL/routines.
+5. Apply the compatibility-first schema rule: retain verified working schema/contracts; alter only gaps demonstrated by Client R188607 evidence. Historical 2021 material remains reference-only, never an assumed target contract.
