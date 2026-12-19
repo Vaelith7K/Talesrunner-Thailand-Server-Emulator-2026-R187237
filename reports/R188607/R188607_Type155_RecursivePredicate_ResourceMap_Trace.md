@@ -2213,3 +2213,31 @@ This pass revisited the +0x93D8 member from §91–§93 and traced its insertion
 - Do not map the four DWORDs to DB columns, account keys, rank, expiry, or acquisition state without further R188607 evidence.
 
 Verification: exact recovered executable SHA-256 as recorded in §91; disassembly of 0x1406D0338–0x1406D0526, helper 0x140762040, initialization/reset 0x1406C61A0, routine 0x14070F930, presence check 0x1407108B8, and full exact-offset xref scan. Static analysis only. No production C#/SQL/opcode/config change, build, DB runtime, or Live Client test.
+
+
+## §98 — User Info map container layout recheck and Event-tree mutation boundary (2026-12-19)
+
+This pass rechecked the exact object offsets behind the User Info ACK insertion helper and searched all direct references to the global Event tree root.
+
+### 98.1 User Info +0x93D8 is a tree-container object, not a four-DWORD flag
+
+- The ACK parser at 0x1406D03DB passes RCX = packet-context object +0x93D8 to 0x140762040. The helper immediately reads qword [RCX] as its tree header/sentinel pointer, then searches the RB tree using DWORD0 of the incoming record.
+- For a missing key, it allocates a 0x30-byte node, stores DWORD0 at node+0x1C, copies the remaining 12 bytes at node+0x20, and links the node into the tree. The node's complete 16-byte logical value is therefore the key DWORD plus the copied 12-byte tail. Existing keys return the existing node; this helper does not create a duplicate key.
+- This makes +0x93D8 the address of a tree-container object, not a scalar field holding one of the four wire DWORDs. The actual root/header is reached through the first qword of that container.
+- The earlier §97 description of 0x1407108B8 as a generic presence/initialization check should be read narrowly: it compares the low byte at +0x93D8 before later traversing a different tree at +0x93C8. It does not inspect any User Info record field or prove account/session reset semantics. No reset timing is established by that comparison.
+- The 0x1406C61A0 call from 0x14070F930 remains an object initialization/reset call at a broad state-object level; this pass did not prove that it specifically clears the +0x93D8 tree nodes. Do not claim that it is an account-change or reconnect reset.
+
+### 98.2 Event manager +0x30 direct mutation search
+
+- A full-disassembly scan for the global Event tree address 0x142B2F520 finds its direct initialization in 0x1410437E0 and its process-shutdown destruction in 0x141C52783. No other instruction directly materializes that global address.
+- The Event manager accessor 0x141043A30 has many callers across Client code, but the only proven record-level getter and updater remain 0x141047780 and 0x141049100. The updater is still insert-or-overwrite; the getter performs keyed lookup.
+- Generic tree-destruction helper 0x1400CD2B0 has many unrelated callsites throughout the executable. A call to this generic helper is not evidence that the Event tree is being cleared unless the caller's RCX is proven to be manager+0x30. No runtime callsite with that proven argument was found beyond static teardown.
+- This narrows, but does not eliminate, the possibility of an indirect/virtual clear path: a manager method could pass the member address through a register or wrapper. No such runtime clear path is proven in this pass.
+
+### 98.3 Current boundary
+
+- User Info remains a separate Client-object-owned RB tree of 16-byte records keyed by DWORD0. The remaining three DWORDs have no proven field-level meaning.
+- Event remains a process-global Emblem-manager RB tree, updated by keyed insert/overwrite. Runtime deletion/reset and delta-versus-snapshot semantics remain unresolved.
+- Keep all production implementation blocked on the exact R188607 record data owner and lifecycle contract. Do not introduce guessed DB fields or stale-key deletion behavior.
+
+Verification: exact recovered executable SHA-256 as recorded in §91; focused disassembly of 0x1406D03DB–0x1406D0521 and 0x140762040–0x140762140; full-disassembly exact-address scan for 0x142B2F520 and callsite audit for 0x1400CD2B0. Static analysis only. No production C#/SQL/opcode/config change, build, DB runtime, or Live Client test.
