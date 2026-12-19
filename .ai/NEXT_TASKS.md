@@ -428,3 +428,19 @@ Next:
 4. Crosswalk records to current R188607 resource data and live DB DDL/routines; do not use 2021-only UserEmblemAcquisitionList or its legacy routine body.
 5. Keep Event presence state, User Info keyed state, Acquire notification, Emblem presentation, and Type155 recursive ownership count separate. No guessed schema or production changes before proof.
 6. No production C#/SQL/opcode/config changes, build, DB runtime, or Live Client test in §97.
+
+
+### 2026-12-19 User Info container layout and Event direct-mutation boundary (§98)
+
+- User Info ACK parser passes object+0x93D8 as a tree-container object to 0x140762040. The helper reads its first qword as tree header/sentinel, keys by DWORD0, and stores the remaining 12 bytes in a 0x30-byte RB-tree node. This is a 16-byte logical record, not a scalar field at +0x93D8.
+- 0x1407108B8's byte check at +0x93D8 precedes traversal of a different +0x93C8 tree; it does not read User Info fields or prove a session/account reset. 0x1406C61A0 is called as broad state-object initialization/reset, but clearing +0x93D8 nodes specifically is not proven.
+- Direct global Event tree root 0x142B2F520 references resolve to initialization and process-shutdown destruction only. Generic 0x1400CD2B0 has many unrelated callsites; no runtime Event-tree clear call with proven RCX=manager+0x30 found.
+- Event getter/updater remain 0x141047780/0x141049100. Delta-versus-snapshot and indirect clear paths remain open. Details: report §98. Static only; no production changes/build/DB runtime/live Client test.
+
+Next:
+1. Identify the packet-context state object's RTTI/vtable and lifecycle for User Info tree +0x93D8; trace the broad reset method without assuming it clears that tree.
+2. Trace wrappers/virtual methods that could mutate Event manager +0x30 indirectly; prove the exact tree argument at each callsite.
+3. Resolve Event ACK delta-versus-snapshot through packet ordering and Client state transitions; do not infer from the insert-or-overwrite updater alone.
+4. Crosswalk User Info/Event records to exact R188607 resource data and current DB DDL/routines; no 2021-only UserEmblemAcquisitionList or legacy procedure behavior.
+5. Keep Event presence state, User Info keyed state, Acquire notification, Emblem presentation, and Type155 recursive ownership count separate. No guessed schema or production changes before proof.
+6. No production C#/SQL/opcode/config changes, build, DB runtime, or Live Client test in §98.
