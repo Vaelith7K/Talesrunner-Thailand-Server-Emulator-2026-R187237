@@ -231,3 +231,12 @@ Source: `reports/R188607/R188607_Whole_Server_Architecture_Inventory.md`
 
 
 - **Adjacent dispatch callbacks isolated from Type155 map mutation (2026-12-19; RecursivePredicate report §72):** Neighboring dispatch slots `0x141F54C98` / `0x141F54CA0` point to `0x141632560` / `0x141632600`. They toggle byte `+0x2279` on object `0x142B37470` (via accessor `0x1410CBBC0`); the second only sets it when argument is `0x0E`. Both call `0x140C6A600` on separate object `0x14298BC48`, whose own virtual callbacks are at vtable offsets +0x20/+0x50/+0x80. No direct write to Type155 manager `+0x30` nodes was observed. Keep this separate from the map producer; do not treat 0x0E as a Type155 key. See report §72. Next priority remains source-tree caller and 16-byte record producer. Static binary analysis only; no production changes/build/DB/live-client test.
+
+
+### Type155 continuation — FarmCraft map source (2026-12-19)
+
+- Newly resolved diagnostic names for the Type155 manager \`+0x30\` mutators: \`0x141632380\` is \`CTRNetEventHandler::OnRecvFarmCraft_GetUserItemInfo\`; \`0x141632410\` is \`CTRNetEventHandler::OnRecvFarmCraft_UpdateUserItemInfo\`.
+- GET callback bulk-copies the incoming tree into manager \`+0x30\` (and conditionally snapshots to \`+0x40\`); UPDATE callback upserts a 16-byte record into both trees.
+- This establishes FarmCraft network-event provenance for the byte-keyed map, but not the semantic meaning of its byte key / QWORD / DWORD fields, nor their equivalence to linked Type3 descriptor byte \`+0x04\`.
+- Next P0: trace FarmCraft ACK/subprotocol parser, source-tree and update-record wire layouts, and Server FarmCraft DB projection. Keep raw offsets/widths until proven; do not infer category names or implement Type155 yet.
+- Evidence: RecursivePredicate report §73. No Research resource copied; no production changes/build/DB/live-client test.
