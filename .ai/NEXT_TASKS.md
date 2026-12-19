@@ -233,10 +233,12 @@ Source: `reports/R188607/R188607_Whole_Server_Architecture_Inventory.md`
 - **Adjacent dispatch callbacks isolated from Type155 map mutation (2026-12-19; RecursivePredicate report §72):** Neighboring dispatch slots `0x141F54C98` / `0x141F54CA0` point to `0x141632560` / `0x141632600`. They toggle byte `+0x2279` on object `0x142B37470` (via accessor `0x1410CBBC0`); the second only sets it when argument is `0x0E`. Both call `0x140C6A600` on separate object `0x14298BC48`, whose own virtual callbacks are at vtable offsets +0x20/+0x50/+0x80. No direct write to Type155 manager `+0x30` nodes was observed. Keep this separate from the map producer; do not treat 0x0E as a Type155 key. See report §72. Next priority remains source-tree caller and 16-byte record producer. Static binary analysis only; no production changes/build/DB/live-client test.
 
 
-### Type155 continuation — callback attribution correction (2026-12-19; RecursivePredicate report §74)
+### Type155 continuation — FarmCraft callback ownership confirmed; §74 withdrawn (2026-12-19; RecursivePredicate report §75)
 
-- Withdraw the §73 attribution: methods 0x141632380 / 0x141632410 are **not proven FarmCraft callbacks**. Their RIP-relative log string targets are 0x141F4BDB0 = "_ENOUGH_ITEM_COUNT" and 0x141F4BE28 = "_PROCEEDING_QUEST", not the FarmCraft callback names.
-- Actual FarmCraft success-name strings reside at 0x141F4B1B0 and 0x141F4B228; their direct references from the Type155 map mutators were not found. Failure-name references observed elsewhere do not establish that these map methods belong to FarmCraft.
-- Keep only the structural facts for manager +0x30: 0x141632380 bulk-copies an incoming tree and conditionally snapshots +0x40; 0x141632410 upserts a raw record into both trees. Source/callback identity remains unresolved.
-- Next P0: identify owning vtable/class and indirect callers; trace actual RDX source tree and update-record pointer. Keep fields as raw offsets only. Trace FarmCraft success callbacks separately; do not conflate them with Type155 absent direct dataflow proof.
-- Evidence and correction: RecursivePredicate report §74. No Research resources copied; no production changes/build/DB/live-client test.
+- **Withdraw §74.** It misread raw file offsets as VAs and omitted the PE `.rdata` section translation. The section maps VA base 0x141C66000 to raw offset 0x1C65400.
+- The LEA at 0x141632392 targets VA 0x141F4BDB0 -> raw offset 0x1F4B1B0, whose bytes are `CTRNetEventHandler::OnRecvFarmCraft_GetUserItemInfo`.
+- The LEA at 0x14163241D targets VA 0x141F4BE28 -> raw offset 0x1F4B228, whose bytes are `CTRNetEventHandler::OnRecvFarmCraft_UpdateUserItemInfo`.
+- Therefore §73's callback attribution is restored: 0x141632380 is the FarmCraft GET callback and bulk-copies the source tree into manager +0x30 (with conditional +0x40 snapshot); 0x141632410 is the FarmCraft UPDATE callback and upserts the raw record into +0x30/+0x40.
+- Owning callback class is directly identified as `CTRNetEventHandler`. Still unresolved: exact ACK parser/source-tree producer, 16-byte record field names, authoritative Server FarmCraft query/lifecycle, and relationship between the record key and linked Type3 descriptor byte +0x04.
+- Next P0: trace both FarmCraft ACK parser paths into these callbacks; preserve raw record offsets +0x00/+0x04/+0x0C until parser proves names; cross-check Server FarmCraft handlers/procedures and prove key equality with Type3 descriptor byte +0x04 before naming the Type155 0x438 semantics.
+- Evidence: RecursivePredicate report §75. No Research resources copied; no production changes/build/DB/live-client test.
