@@ -1412,3 +1412,27 @@ Next:
 4. Only after the wire key is known, compare it against the linked Type3 descriptor byte at `+0x04` and establish whether the Type155 `0x438` branch is intentionally checking FarmCraft state.
 
 Verification: direct disassembly of `0x141632380–0x141632532` and byte inspection of strings at `0x141F4BDB0` / `0x141F4BDE8` in the user-supplied executable (SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`). No Research resources were downloaded/copied. No production C# or SQL changed. No build, DB execution, or live Client test was performed.
+
+## 74. Critical correction: §73 FarmCraft callback attribution was false (2026-12-19)
+
+A byte-level verification of the exact string targets in the instructions at 0x141632380 and 0x141632410 found that §73 used incorrect VA-to-string attribution. **Withdraw §73's claim that these two map-mutator methods are FarmCraft callbacks.**
+
+The actual RIP-relative targets are:
+- 0x141632392 computes 0x141F4BDB0, whose bytes decode to the literal _ENOUGH_ITEM_COUNT.
+- 0x14163241D computes 0x141F4BE28, whose bytes decode to the literal _PROCEEDING_QUEST.
+
+Neither string is a FarmCraft callback name. The strings CTRNetEventHandler::OnRecvFarmCraft_GetUserItemInfo and CTRNetEventHandler::OnRecvFarmCraft_UpdateUserItemInfo are at different file offsets / VAs (0x141F4B1B0 and 0x141F4B228 respectively). A full disassembly string-reference search found:
+- 0x1416310AE references GetUserItemInfo_Failed at 0x141F4B170;
+- 0x14162BD74 references UpdateUserItemInfo_Failed at 0x141F4B1E8;
+- no direct references from 0x141632380 / 0x141632410 to the successful FarmCraft callback-name strings were established.
+
+The earlier method-body facts remain valid: 0x141632380 bulk-copies an incoming tree into manager +0x30 and conditionally snapshots it into +0x40; 0x141632410 upserts a record into both trees. But the diagnostic strings do not identify these methods as FarmCraft callbacks, and no semantic source/protocol can be assigned from that evidence. The report's §73 is retained as history but is superseded in full by this correction.
+
+### Corrected next steps
+
+1. Find the actual owning vtable/class and indirect callers for slots 0x141F54C78 / 0x141F54C88; do not infer ownership from adjacent diagnostic strings.
+2. Trace the source-tree argument passed to 0x141632380 and the record pointer passed to 0x141632410 from their real callsites.
+3. Keep the update record layout as raw observed bytes: key byte at source +0x00; QWORD at +0x04; DWORD at +0x0C. The insertion helper copies these into node +0x1C, +0x20, and +0x28; the existing-key path writes source DWORD +0x04 to node +0x24. These are structural facts, not named FarmCraft fields.
+4. Separately trace the true FarmCraft success callbacks from their own string references and determine whether they populate a different structure. Do not connect them to Type155 unless a concrete dataflow/call path proves it.
+
+Verification: llvm-objdump of 0x141632380–0x141632532, byte inspection at file offsets 0x1F4BDB0, 0x1F4BE28, 0x1F4B1B0, 0x1F4B228, and full disassembly search for RIP-relative references to the FarmCraft success/failure name strings. Uploaded binary SHA-256 remains 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. No Research resources copied. No production C#/SQL, build, DB, or live Client test performed.
