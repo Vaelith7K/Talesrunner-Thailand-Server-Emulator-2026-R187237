@@ -175,3 +175,33 @@ The checked-in R188607 client opcode CSV provides one additional narrow fact:
 Treat raw 2168 as a dedicated outer Stock Exchange protocol with a 4-byte annotated field. Do not equate that field with a specific enum or one of the ten subcommand groups until its native read/dispatch callsite is traced. The ten-group count and the 16/24/20-byte ACK record sizes remain separate previously established evidence; they do not decode the outer field.
 
 No command constants, packet structs, DB objects, handler routes, or guessed ACKs were added in this increment.
+
+## 11. Adjacent outer-protocol routing comparison
+
+A focused source comparison was made against the R188607-adjacent Item Collection protocol and the existing Capsule Machine V2 protocol. This identifies the Server's outer-protocol dispatch shape, but neither feature is a substitute implementation for Stock Exchange.
+
+### Item Collection (client raw 2169)
+
+- The R188607 opcode table maps client raw opcode `2169` named `eServer_ItemCollection_PROTOCOL` to Server logical opcode `2177`.
+- `ClientConnection` dispatches logical `eServer_ItemCollection_PROTOCOL` to `LobbyHandle.Handle_ItemCollectionProtocol`.
+- The handler reads a 32-bit `inner` discriminator, then an optional 32-bit `theme`, and branches on observed inner values. Inner 4 performs the month-reward claim path; inner 2/3 or theme 0 selects the user-info path; other themes return a collection-value response.
+- This is direct evidence that a named outer protocol can carry multiple nested operations and that the profile raw-wire-to-logical mapping is distinct from the inner discriminator.
+- It does not prove Stock Exchange uses the same field order, discriminator values, or ACK layout. The Item Collection `inner` and `theme` fields must not be copied into opcode 2168.
+
+### Capsule Machine V2 (logical outer 2179)
+
+- The Server dispatches `eServer_CapsuleMachineV2Protocol` (logical 2179) to `ParkHandle.Handle_CapsuleMachineV2Protocol`.
+- Its dedicated ACK serializers write the outer protocol followed by nested command values (the inspected Info, PickUp, and GiveReward ACK classes use 5, 7, and 11 respectively), then command-specific bodies.
+- Its holder loads capsule reward definitions through `usp_capsuleMachineGetMachineInfo` and constructs in-memory machine/reward records. This is a distinct feature-specific data path.
+- These files demonstrate an established pattern for a dedicated nested protocol: one outer dispatch entry, a feature-specific handler, per-command serializers, and a feature-specific data holder. They do not establish Stock Exchange command IDs or payload formats.
+
+### Stock Exchange routing result
+
+- The current R188607 table has the Item Collection mapping `2169 → 2177`, but no mapping for raw 2168.
+- The inspected `ClientConnection` named dispatch cases include Item Collection and Capsule Machine V2, but no Stock Exchange outer protocol case.
+- `LobbyUnhandledHandle` also has no Stock Exchange case. Its generic ignored-opcode fallback is not a valid implementation path for market operations.
+- `Opcodes.cs` names 2169 and 2170 as other logical protocol identifiers (`Tales Marble` and `Thank Offering`), while Item Collection's dedicated logical ID is 2177. Numeric adjacency or enum values cannot be used to infer Stock Exchange routing.
+
+### Implementation consequence
+
+The comparison supports a dedicated Stock Exchange architecture only at the high level: profile-aware outer mapping, explicit dispatch, nested command handling, feature-specific serializers, and an independently evidenced persistence layer. It does not justify borrowing Item Collection's two-int header or Capsule Machine's command numbers and packet bodies. Raw 2168 remains unrouted, and implementation remains gated on native Stock Exchange request/receive callsites and verified transaction semantics. No production code or SQL was changed in this increment; no build or live-client test was performed.
