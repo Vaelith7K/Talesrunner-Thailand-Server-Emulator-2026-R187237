@@ -2540,3 +2540,41 @@ Next:
 5. Keep User Info, Event, Acquire notification, Emblem presentation, and Type155 ownership count distinct; verify R188607 DB contracts before changes.
 
 No production code/SQL/opcode/config changes; no build, DB runtime, or live Client test.
+
+
+## §112 — TLS RelayAbuse registry: two independently confirmed keys and shared lookup structure (2026-12-20)
+
+The full executable disassembly and exact PE .rdata bytes reveal that the TLS registry at TLS-object +`0x93C8` is queried by at least two separate code paths with two distinct string keys. Both paths call TLS accessor `0x14003B050`, then perform an ordered-tree lookup using the same node layout and string comparator `0x141BD2FE8`.
+
+### Key A: RelayAbuseCheckType
+
+- Consumer function `0x140710800` checks the incoming object's byte flag at +`0x93D8` and, if enabled, obtains the TLS object through `0x14003B050`.
+- It constructs a string from .rdata VA `0x141D4F428`; the exact NUL-terminated bytes at the corresponding PE file offset `0x1D4E828` are `RelayAbuseCheckType`.
+- It searches the TLS object's +`0x93C8` tree. Each node's key is a string-like object at node+`0x20`; its length/capacity fields are read and compared using `0x141BD2FE8`.
+- On a matching node, it reads the node's associated qword at node+`0x30` into RDI and then performs a second comparison against the literal at `0x141D4F1D0` (`not found ServerSettingKey : %s(default:%s)`) through helper `0x14002AEC0`; it subsequently calls an indirect function at `0x141C67320`. The precise value type and meaning of this second-stage comparison remain unresolved.
+
+### Key B: RelayAbuseCheckCount
+
+- A second consumer path in the `0x1407DBFxx–0x1407DCxxx` region independently obtains the same TLS object through `0x14003B050` and searches its +`0x93C8` tree.
+- It constructs the key from .rdata VA `0x141D4CD70`; exact PE bytes at file offset `0x1D4C170` are `RelayAbuseCheckCount`.
+- This lookup uses the same node+`0x20` string-like key, node+`0x30` associated qword, and comparator `0x141BD2FE8`.
+- The same function region also performs a separate lookup for `RelayAbuseCheckType` (same literal VA `0x141D4F428`), showing that both named keys are consumed within the same broader code path, not merely found as unrelated strings.
+- No writer for either key has yet been proven. The existence of two lookup keys does not establish that the registry contains only these two keys.
+
+### Registry structure and lifecycle reconciliation
+
+- TLS accessor `0x14003B050` allocates the `0xADA0`-byte per-thread object, invokes constructor `0x1406C4AC0`, registers callback `0x141C4C420`, and returns the TLS object.
+- Constructor initializes member +`0x93C8` through generic sentinel-tree initializer `0x14008EE60`.
+- Registered destructor `0x1406C6800` reads the sentinel from `[R14+0x93C8]` at `0x1406C6E4F`, calls `0x1400A4A60` with the member address at `0x1406C6E68`, then frees the 0x60-byte sentinel at `0x1406C6E79`. The destructor also cleans a separate +`0x98A8` tree. Both are distinct TLS members.
+- The TLS registry is distinct from the ACK parser's +`0x93D8` RB-tree slot. The incoming-object +`0x93D8` byte flag in `0x140710800` is also a separate object context.
+
+**Current defensible interpretation:** the TLS object owns a per-thread ordered registry keyed by strings. At least two keys, `RelayAbuseCheckType` and `RelayAbuseCheckCount`, are queried by Client code. Nodes contain a string-like key at +`0x20` and an associated qword at +`0x30`; value semantics and insertion/update producers remain unproven. The key names strongly indicate relay-abuse checking/counting configuration, but the report does not assign exact policy or server behavior without writer/value evidence.
+
+Next investigation batch:
+1. Trace construction and mutation of TLS registry nodes: locate callsites passing TLS-object +`0x93C8` to generic RB-tree insertion/erase helpers, and recover the associated qword's type and ownership.
+2. Follow the two key consumers through their indirect calls and downstream data paths to establish how the values affect relay-abuse checks and counters.
+3. Identify the object type owning the +`0x93D8` enable byte and trace who sets it; keep it distinct from the TLS registry.
+4. In parallel, continue the independent ACK-side map lifecycle and Event manager +`0x30` clear/delete/ACK ordering. No conclusions should be transferred between these systems by offset similarity.
+5. Only after these Client contracts are established, compare with current R188607 Server source/DB and identify proven gaps. Do not use 2021 schema as specification.
+
+No production code/SQL/opcode/config changes; no build, DB runtime, or live Client test.
