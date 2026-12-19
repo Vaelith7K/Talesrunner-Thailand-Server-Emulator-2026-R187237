@@ -395,3 +395,20 @@ Next:
 4. Trace User Info +0x93D8 owner/lifecycle separately; do not conflate it with global Event manager +0x30.
 5. Crosswalk Client records/resources to live R188607 DB DDL and current routine bodies; never use 2021-only UserEmblemAcquisitionList or its legacy procedure body.
 6. No guessed schema or production code/SQL/opcode/config changes before the wire semantics and data owner are proven. No build/DB runtime/Live Client test in §95.
+
+
+### 2026-12-19 Event updater Thread-Local registration trace (§96)
+
+- Conditional helper 0x1419D2AA0 searches two current-thread pointer collections and registers the supplied manager pointer in the second collection when not already present. Companion 0x1419D2B30 nulls a matching slot. TLS accessor 0x14002F9B0 obtains the registry; thread-exit callback 0x141C4C1B0 destroys its container objects.
+- Both helpers have many unrelated Client callsites and are generic Thread-Local pointer-registration/cleanup bookkeeping, not Event-specific routines. They do not access or mutate manager+0x30 or Event record payloads.
+- In Event updater 0x141049100, the prelude registers the manager pointer when the Event tree is non-empty and incoming records exist. Exact reason for this condition is still unknown; it is not a tree clear.
+- Event updater remains insert-or-overwrite; absent keys are not deleted by this routine. Delta-versus-snapshot and alternate runtime erase/reset paths remain unresolved.
+- Details: report §96. Static disassembly only; no production changes/build/DB runtime/live Client test.
+
+Next:
+1. Trace generic tree erase/clear helpers and all alternate call paths capable of mutating global Emblem manager +0x30; distinguish unrelated tree instances by proven base pointer.
+2. Trace repeated Event ACK dispatch ordering and any manager replacement/reinitialization before parser invocation; resolve delta vs snapshot without assuming semantics.
+3. Continue User Info +0x93D8 owner/lifecycle and indirect reader audit separately.
+4. Crosswalk Event/User Info records to current R188607 resources and live DB DDL/routines; do not use 2021-only UserEmblemAcquisitionList or legacy routine body.
+5. Keep Event presence state, User Info keyed state, Acquire notification, Emblem presentation, and Type155 recursive ownership count separate. No guessed schema or production changes before proof.
+6. No production C#/SQL/opcode/config changes, build, DB runtime, or Live Client test in §96.
