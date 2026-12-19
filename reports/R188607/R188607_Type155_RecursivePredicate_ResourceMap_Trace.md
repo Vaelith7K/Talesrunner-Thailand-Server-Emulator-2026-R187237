@@ -1436,3 +1436,29 @@ The earlier method-body facts remain valid: 0x141632380 bulk-copies an incoming 
 4. Separately trace the true FarmCraft success callbacks from their own string references and determine whether they populate a different structure. Do not connect them to Type155 unless a concrete dataflow/call path proves it.
 
 Verification: llvm-objdump of 0x141632380–0x141632532, byte inspection at file offsets 0x1F4BDB0, 0x1F4BE28, 0x1F4B1B0, 0x1F4B228, and full disassembly search for RIP-relative references to the FarmCraft success/failure name strings. Uploaded binary SHA-256 remains 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. No Research resources copied. No production C#/SQL, build, DB, or live Client test performed.
+
+
+## 75. Restore FarmCraft callback attribution; §74 VA/file-offset correction (2026-12-19)
+
+A fresh PE-section-aware byte check of the exact uploaded executable (SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`) proves that §74 incorrectly treated file offsets as virtual addresses when identifying the FarmCraft strings. **Withdraw §74's claim that the two map-mutator methods are not FarmCraft callbacks. The original §73 attribution is restored and confirmed.**
+
+The relevant PE mapping is the `.rdata` section: VA base `0x141C66000`, raw file offset `0x1C65400`. Therefore:
+- The RIP-relative LEA at `0x141632392` targets VA `0x141F4BDB0`, which maps to raw file offset `0x1F4B1B0`. The bytes at that raw offset decode to `CTRNetEventHandler::OnRecvFarmCraft_GetUserItemInfo`.
+- The RIP-relative LEA at `0x14163241D` targets VA `0x141F4BE28`, which maps to raw file offset `0x1F4B228`. The bytes at that raw offset decode to `CTRNetEventHandler::OnRecvFarmCraft_UpdateUserItemInfo`.
+
+The earlier §74 strings `_ENOUGH_ITEM_COUNT` and `_PROCEEDING_QUEST` were obtained by reading raw offsets `0x1F4BDB0` and `0x1F4BE28` as though those numbers were VAs. That omitted the `.rdata` VA-to-raw translation and read unrelated locations. The actual FarmCraft strings are not at VAs `0x141F4B1B0` / `0x141F4B228`; those were also raw-offset/VA conflations.
+
+### Restored conclusion
+
+- `0x141632380` is the `CTRNetEventHandler::OnRecvFarmCraft_GetUserItemInfo` callback. It receives the source tree in RDX and bulk-copies it into manager `+0x30`, with the conditional `+0x40` snapshot behavior already described in §70.
+- `0x141632410` is the `CTRNetEventHandler::OnRecvFarmCraft_UpdateUserItemInfo` callback. It receives the update record in RDX and upserts it into manager `+0x30` and snapshot `+0x40` using the raw layout already recorded in §70.
+- This directly establishes FarmCraft event-handler ownership of the Type155 manager `+0x30` map population/update path. It does not yet name the record fields or prove the gameplay meaning of the linked Type3 descriptor byte `+0x04`; those remain raw structural values until the FarmCraft ACK parser and Server payload are traced.
+
+### Corrected next steps
+
+1. Trace the FarmCraft GET_USER_ITEM_INFO ACK parser and its source-tree construction into `0x141632380`, including the tree key comparator and value layout.
+2. Trace the FarmCraft UPDATE_USER_ITEM_INFO ACK parser and exact 16-byte record construction into `0x141632410`; preserve source offsets `+0x00`, `+0x04`, and `+0x0C` until named by direct parser evidence.
+3. Cross-check the corresponding Server FarmCraft handlers/procedures and identify the authoritative source/query and session lifecycle for these records.
+4. Compare the proven FarmCraft record key with the linked Type3 descriptor byte at `+0x04`; only then name the Type155 `0x438` branch's category/key semantics.
+
+Verification: PE-aware VA-to-file mapping and byte inspection of the two actual RIP-relative targets, plus disassembly of `0x141632380–0x141632532`. No Research resources downloaded/copied. No production C#/SQL changes, build, DB execution, or live Client test.
