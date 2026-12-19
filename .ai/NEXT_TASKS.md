@@ -285,3 +285,10 @@ Source: `reports/R188607/R188607_Whole_Server_Architecture_Inventory.md`
 - **Critical legacy boundary:** user confirmed `UserEmblemAcquisitionList` is a 2021-only table, not R188607. The supplied `usp_emblem_AcquireEmblem` body that references it has unverified/legacy provenance and must be excluded from the R188607 design. Never create/restore that table or transplant that routine. Re-establish Emblem acquisition/user-info persistence from Client R188607 contract + current Server callsites + current R188607 DB evidence.
 - Do not infer R188607 procedure dependencies from any SQL body whose provenance is not proven. Separate user-supplied live output from old-database artifacts and label provenance explicitly.
 - No production C#/SQL/opcode/config change was made in §88; no build/DB/live-client test.
+
+
+### 2026-12-19 current Emblem handler cross-check (§89)
+- Current branch `Mission.Handle_AcquireEmblem` reads an LE Int32 Emblem number and calls `usp_emblem_AcquireEmblem(userNum, emblemNum, rankResult=true)`; it sends `AcquireEmblem_ACK` only on `ret == 0`. This confirms a current C# callsite, **not** the provenance or validity of the stored procedure body.
+- The only supplied `usp_emblem_AcquireEmblem` body references `UserEmblemAcquisitionList`, explicitly identified by the user as a 2021-only table. Treat that body as unverified/legacy and do not use it as R188607 behavior. Current C# -> routine dependency is an integration item to revalidate against the actual R188607 DB; never create the 2021 table.
+- Existing `CharacterAvatarItemRepository.LoadCharacterAvatarItems` maps the current C# inventory result fields; this can be considered for the ordinary Type155 ownership leaf only. It does not cover Emblem enumeration, ItemDescEx key lookup, Type4 child recursion, or auxiliary Client manager maps.
+- P0 next: trace R188607 Client Emblem acquire request/ACK and user-owned Emblem display data separately; identify current R188607 DB owners; only then replace/implement handler and SQL. No production changes until then.
