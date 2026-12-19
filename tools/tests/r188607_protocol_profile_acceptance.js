@@ -45,6 +45,13 @@ for (const [name, raw, logical] of eventChannelRenewal) {
 ok(eventChannelRenewal.every(x => rows.some(r => r[1] === x[0] && Number(r[0]) === x[1])),
    'EventChannelRenewal raw wires match the R188607 client opcode CSV');
 
+const broadEventMap = read('AgentServer/AgentServer.Structuring.Opcode/R188607BroadTestMappingSet.cs');
+ok(broadEventMap.includes('foreach(var e in R188607OpcodeTable.All)') &&
+   broadEventMap.includes('AddUnique(rx,e.RawWire,e.Logical,"RX")') &&
+   broadEventMap.includes('AddUnique(tx,e.Logical,e.RawWire,"TX")'),
+   'R188607 broad RX/TX maps derive from the complete profile table');
+
+
 ok(table.includes('ApprovedRxEntries = new List<KeyValuePair<ushort,ushort>>{new KeyValuePair<ushort,ushort>(2158,2166)}')&&table.includes('ApprovedTxEntries = new List<KeyValuePair<ushort,ushort>>{new KeyValuePair<ushort,ushort>(2166,2158)}'),'R188607 Farm Craft RX/TX activation pairs');
 const roomFarmCraft=read('RoomServer/RoomServer.Packet.Send/GetFarmCraftMapData.cs')+read('RoomServer/RoomServer.Packet.Send/FarmCraft_ModifyFarmMapOK.cs')+read('RoomServer/RoomServer.Packet.Send/GetCurrentMapFarmCraftItem.cs');
 const agentFarmCraft=read('AgentServer/AgentServer.Packet.Send/GetCurrentMapFarmCraftItem_Sho.cs');
