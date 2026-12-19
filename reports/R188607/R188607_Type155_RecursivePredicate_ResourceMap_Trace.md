@@ -1920,3 +1920,84 @@ User-supplied R188607 schema evidence establishes current objects including `tbl
 ### 90.5 Verification boundary
 
 This pass used checked-in R188607 Server source/opcode table, R188607 Research resources, and prior exact-EXE static-disassembly findings preserved in earlier sections. The original EXE is not mounted in the current working container, so no new disassembly is claimed. No production C#/SQL/opcode/config change, build, DB runtime, or live Client test was performed.
+
+## §91 — R188607 Emblem ACK consumers decoded from the recovered Client (2026-12-19)
+
+The previously uploaded trgame_unpacked(1).exe was recovered from the user's Library and revalidated before this pass:
+- File size: 50,590,720 bytes.
+- SHA-256: 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4.
+- This is the same executable hash used by the earlier Type155 disassembly sections. The following are fresh traces against that exact binary.
+
+### 91.1 ACK dispatch targets
+
+The Client CNetClientManager::dispatchPacket switch at 0x1406C7380 uses the relative jump table at 0x1406E5B88, indexed by raw opcode minus 2. Re-reading the exact table entries gives:
+
+| Raw ACK | Logical ACK | Dispatch target |
+|---:|---:|---:|
+| 939 | 254 — EMBLEM_USER_INFO_LIST_ACK | 0x1406D0338 |
+| 1056 | 567 — EMBLEM_EVENT_LIST_ACK | 0x1406D0280 |
+| 1648 | 1021 — EMBLEM_ACQUIRE_ACK | 0x1406D0465 |
+
+This independently confirms the three ACK routes are separate Client parsers.
+
+### 91.2 User Info List ACK — count plus 16-byte records
+
+At 0x1406D0338:
+1. Initializes a record vector.
+2. Reads a 32-bit record count through 0x1406BC2C0.
+3. For each entry, 0x140761F60 sets the generic packet reader length to 0x10; exactly 16 bytes are consumed.
+4. The 16-byte record is copied into a vector by 0x1407685C0.
+5. The record's first DWORD is used as the key when updating the Client manager tree at manager offset +0x93D8; 0x140762040 creates/updates a node and copies the remaining 12 bytes into its stored record.
+6. After processing the list, dispatch calls interface vtable slot +0x860.
+
+The RTTI-identified CTRNetEventHandler vtable at 0x141F51F08 has a ret-only implementation (0x140029BC0) at slot +0x860. The exact dynamic vtable pointer at this dispatch site is not independently proven, so classify the no-op callback correspondence as strong static evidence; the count and 16-byte record parser are directly established.
+
+Confirmed wire framing: DWORD count + count × 16-byte records. The first DWORD is a record key; the other three DWORDs are stored but their semantic labels remain unknown. The existing Server fixed 20-byte ACK body is not compatible with this framing unless its five DWORDs are intentionally a count plus one record; no such interpretation is established. The handler must not be changed until the current Server serializer is compared field-by-field with this parser.
+
+### 91.3 Event List ACK — count plus 24-byte records, applied to Emblem manager
+
+At 0x1406D0280:
+1. Reads a 32-bit record count.
+2. For each entry, 0x140761DF0 sets the generic packet reader length to 0x18; exactly 24 bytes are consumed.
+3. 0x140083040 appends the complete 24-byte record to a vector (copy of 16 bytes plus 8 bytes; vector stride advances by 0x18).
+4. Dispatch invokes interface vtable slot +0x858.
+
+The matching CTRNetEventHandler vtable entry at 0x141F51F08 + 0x858 resolves to 0x1415ECBF0. That method obtains the Emblem manager through 0x141043A30 and forwards the vector to 0x141049100.
+
+The consumer 0x141049100:
+- Iterates 24-byte records (stride 0x18).
+- Uses the first DWORD as a key in the Emblem manager's tree at manager offset +0x30.
+- Creates or updates a per-Emblem node; the key is stored at node +0x20, and the remaining 20 bytes are copied to node +0x28 through +0x3F.
+
+Confirmed wire framing: DWORD count + count × 24-byte records. The first DWORD is an Emblem-manager key; the remaining five DWORDs are persisted into that Emblem entry. Their exact semantic labels and the UI consumers of those five values are still unknown. This is a distinct data path from the User Info List ACK and from Type155's EmblemInfo ownership enumeration.
+
+### 91.4 Acquire ACK — one 16-byte record and UI notification
+
+At 0x1406D0465:
+1. Reads a 16-byte record through 0x140761F60.
+2. Uses the record's first DWORD as a key to update the Client manager tree at offset +0x93D8, through the same record-copy and keyed-node update helpers used by the User Info List path.
+3. Calls interface vtable slot +0x870, passing the first DWORD.
+
+The matching CTRNetEventHandler vtable entry at 0x141F51F08 + 0x870 resolves to 0x1415ECCF0. That callback forwards notification code 0xF1 and the first DWORD to the Client notification dispatcher at 0x1407211A0.
+
+Confirmed wire framing: exactly one 16-byte record (four DWORDs), not a count-prefixed array. The first DWORD identifies the Emblem entry and is also used for the acquisition notification. The remaining three DWORDs are stored in the per-Emblem manager map; this trace does not establish their meanings.
+
+This validates the current Server ACK's total 16-byte width (requested Emblem number plus three Int32 values) against the Client parser, but it does not validate the semantics or correctness of the three constant values. Do not infer grant/rank/expiry meanings from their current value of 1.
+
+### 91.5 Corrected Server compatibility conclusions
+
+- EMBLEM_USER_INFO_LIST_ACK: Client expects a count and 16-byte records. The current Server's fixed 20-byte body must be treated as an unverified placeholder, not a valid decoded response.
+- EMBLEM_EVENT_LIST_ACK: Client expects a count and 24-byte records. The current one-zero-Int32 Server response is structurally valid only as an empty list; it does not supply any Event records.
+- EMBLEM_ACQUIRE_ACK: Client expects one 16-byte record. Current Server width matches, but the three trailing fields remain semantically unknown.
+- User Info and Acquire update the Client manager map at +0x93D8; Event List updates a separate Emblem-manager tree at +0x30. Do not combine these into one SQL result or one serializer.
+- The User Info and Event list callback implementations above are tied to the RTTI-identified CTRNetEventHandler vtable; because the dispatch object's live vtable pointer is not independently read at the callsite, callback identity remains strong static correspondence. Packet lengths, record strides, keyed update operations, and the Acquire notification code are directly visible in the dispatch/parser code.
+
+### 91.6 Next evidence gates
+
+1. Trace the readers of the User Info map at CNetClientManager +0x93D8 and the Event Emblem-manager node fields +0x28..+0x3F to assign exact names to all record DWORDs.
+2. Trace the Client UI/data consumers of notification 0xF1 and prove the acquisition ACK preconditions and state transition. Do not infer DB grant side effects from the notification.
+3. Compare the current Server User Info placeholder serializer and the supplied live R188607 Emblem schema with the now-proven 16-byte record layout. Obtain the actual current data source/column semantics before implementing records.
+4. For Event List, identify the authoritative R188607 event/emblem-state source and populate the 24-byte records only after the five trailing fields are mapped.
+5. Keep Type155 ownership counting separate. The Event list's 24-byte records do not replace Type155's EmblemInfo -> ItemDescEx -> recursive ownership filter.
+
+Verification: fresh llvm-objdump disassembly and direct relative jump-table decoding from the recovered executable SHA-256 above. No production C#/SQL/opcode/config change, DB runtime, build, or live Client test was performed.
