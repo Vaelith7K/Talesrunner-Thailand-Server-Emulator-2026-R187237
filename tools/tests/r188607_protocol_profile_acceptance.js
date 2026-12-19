@@ -11,13 +11,40 @@ ok(new Set(rows.map(x=>x[0])).size===rows.length,'R188607 raw opcode uniqueness'
 ok(new Set(rows.map(x=>x[1])).size===rows.length,'R188607 packet name uniqueness');
 const table=read('AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs');
 const agent=[...table.matchAll(/new Entry\("([^"]+)",\s*(\d+),\s*(\d+)\)/g)];
-ok(agent.length===729,'Agent mapping count: '+agent.length);
+ok(agent.length===743,'Agent mapping count: '+agent.length);
 ok(agent.filter(x=>x[2]!==x[3]).length===711,'Agent reshuffled count');
 ok(new Set(agent.map(x=>x[2])).size===agent.length,'Agent raw uniqueness');
 ok(new Set(agent.map(x=>x[3])).size===agent.length,'Agent logical uniqueness');
 const farmCraft=agent.find(x=>x[2]==='2158'&&x[3]==='2166');
 ok(!!farmCraft,'R188607 Farm Craft wire 2158 -> logical 2166');
 ok(agent.some(x=>x[1]==='eServer_GAME_OPTION_GET_REQ (alias eServer_GetGameOption)'&&x[2]==='1652'&&x[3]==='653'),'R188607 reviewed Game Option alias remains generated');
+
+const eventChannelRenewal = [
+  ['eServer_EVENT_CHANNEL_USE_EVENT_PERIOD_POINT_REQ', 726, 3000],
+  ['eServer_EVENT_CHANNEL_SCHEDULE_REWARD_GET_USER_INFO_REQ', 799, 3001],
+  ['eServer_EVENT_CHANNEL_USE_DAY_PERIOD_POINT_REQ', 1070, 3002],
+  ['eServer_EVENT_CHANNEL_GET_TEAM_LUCKYBAG_REQ', 1227, 3003],
+  ['eServer_EVENT_CHANNEL_SCHEDULE_REWARD_RECEIVE_REWARD_REQ', 1579, 3004],
+  ['eServer_EVENT_CHANNEL_GET_TEAM_LUCKYBAG_MATERIAL_REQ', 1797, 3005],
+  ['eServer_EVENT_CHANNEL_GET_USER_POINT_REQ', 1811, 3006],
+  ['eServer_EVENT_CHANNEL_USE_DAY_PERIOD_POINT_ACK', 450, 3007],
+  ['eServer_EVENT_CHANNEL_GET_TEAM_LUCKYBAG_MATERIAL_ACK', 748, 3008],
+  ['eServer_EVENT_CHANNEL_SCHEDULE_REWARD_RECEIVE_REWARD_ACK', 927, 3009],
+  ['eServer_EVENT_CHANNEL_SCHEDULE_REWARD_GET_USER_INFO_ACK', 1007, 3010],
+  ['eServer_EVENT_CHANNEL_GET_TEAM_LUCKYBAG_ACK', 1237, 3011],
+  ['eServer_EVENT_CHANNEL_GET_USER_POINT_ACK', 1277, 3012],
+  ['eServer_EVENT_CHANNEL_USE_EVENT_PERIOD_POINT_ACK', 2036, 3013]
+];
+const opcodeEnum = read('AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs');
+for (const [name, raw, logical] of eventChannelRenewal) {
+  ok(table.includes('new Entry("'+name+'", '+raw+', '+logical+')'),
+     'R188607 EventChannelRenewal mapping '+name+' '+raw+' -> '+logical);
+  ok(new RegExp('\\\\b'+name+'\\\\s*=\\\\s*'+logical+'\\\\b').test(opcodeEnum),
+     'EventChannelRenewal logical enum '+name);
+}
+ok(eventChannelRenewal.every(x => rows.some(r => r[1] === x[0] && Number(r[2]) === x[1])),
+   'EventChannelRenewal raw wires match the R188607 client opcode CSV');
+
 ok(table.includes('ApprovedRxEntries = new List<KeyValuePair<ushort,ushort>>{new KeyValuePair<ushort,ushort>(2158,2166)}')&&table.includes('ApprovedTxEntries = new List<KeyValuePair<ushort,ushort>>{new KeyValuePair<ushort,ushort>(2166,2158)}'),'R188607 Farm Craft RX/TX activation pairs');
 const roomFarmCraft=read('RoomServer/RoomServer.Packet.Send/GetFarmCraftMapData.cs')+read('RoomServer/RoomServer.Packet.Send/FarmCraft_ModifyFarmMapOK.cs')+read('RoomServer/RoomServer.Packet.Send/GetCurrentMapFarmCraftItem.cs');
 const agentFarmCraft=read('AgentServer/AgentServer.Packet.Send/GetCurrentMapFarmCraftItem_Sho.cs');
