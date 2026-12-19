@@ -527,3 +527,13 @@ Next:
 - `0x140710800` checks byte flag +0x93D8 on incoming R14, then calls the TLS accessor; its RBX TLS return object owns the +0x93C8 tree. Thus this TLS tree is distinct from the ACK parser's +0x93D8 RB-tree slot.
 - ACK-side map lifecycle remains unresolved. Next: inspect TLS constructor/destructor semantics and separately trace ACK object's map construction/destruction; continue Event manager independently.
 - Compatibility-first schema policy retained. No production changes/build/DB runtime/live Client test.
+
+
+## Continuation update — §109 TLS tree construction/destruction (2026-12-20)
+
+- TLS object base 0x142A9C6E0; its +0x93C8 member is 0x142AA5AA8.
+- Constructor 0x1406C4AC0 passes that member to generic initializer 0x14008EE60. The helper zeros the first two qwords, allocates a 0x60-byte sentinel, self-links its three tree links, writes marker 0x0101 at +0x18, and stores the sentinel pointer in member[0].
+- TLS destructor 0x1406C6800 walks nodes, frees optional 0x10-byte payload allocations and 0x30-byte nodes, resets sentinel links/count, destroys the header and frees its 0x60-byte sentinel. This proves a concrete TLS container cleanup path, not its semantic purpose.
+- 0x14008EE60 is generic; additional callers at 0x1400A1931 and 0x1406C5A3B exist. Do not assign meaning based on helper name/shape alone.
+- ACK parser +0x93D8 map remains distinct and its lifecycle unresolved. Next: identify TLS tree users and payload types, then ACK map owner/constructor/destructor; continue Event lifecycle independently.
+- No production changes/build/DB runtime/live Client test.
