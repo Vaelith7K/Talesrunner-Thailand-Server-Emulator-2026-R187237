@@ -292,3 +292,13 @@ Source: `reports/R188607/R188607_Whole_Server_Architecture_Inventory.md`
 - The only supplied `usp_emblem_AcquireEmblem` body references `UserEmblemAcquisitionList`, explicitly identified by the user as a 2021-only table. Treat that body as unverified/legacy and do not use it as R188607 behavior. Current C# -> routine dependency is an integration item to revalidate against the actual R188607 DB; never create the 2021 table.
 - Existing `CharacterAvatarItemRepository.LoadCharacterAvatarItems` maps the current C# inventory result fields; this can be considered for the ordinary Type155 ownership leaf only. It does not cover Emblem enumeration, ItemDescEx key lookup, Type4 child recursion, or auxiliary Client manager maps.
 - P0 next: trace R188607 Client Emblem acquire request/ACK and user-owned Emblem display data separately; identify current R188607 DB owners; only then replace/implement handler and SQL. No production changes until then.
+
+
+### 2026-12-19 Emblem wire-path split and DB evidence gate (§90)
+- R188607 wire paths are separate: raw 48/logical 110 User Info List; raw 146/logical 1615 Event List; raw 1366/logical 995 Acquire. TX: logical 254/raw 939 User Info ACK; 567/1056 Event ACK; 1021/1648 Acquire ACK. Do not conflate packets.
+- User Info and Event ACKs are static placeholders (20-byte body and one zero Int32). Acquire ACK writes Emblem number plus three constant Int32 ones; their meanings are not decoded.
+- Client loaders are separate for EmblemInfo (exact 20 fields), PositionInfo (at least 5), EssenEmblemMissionInfo (exact 7, keyed by token index 3), and CharTitleInfo. Keep metadata, position, mission challenge and per-user state separate.
+- Type155 counts EmblemInfo rows passing the ItemDescEx Type-3 recursive ownership predicate; it is not any of those ACK payloads.
+- Current Server repo has no tracked Emblem SQL migration/procedure. Main game DB dump is an LFS pointer; the 2026-09-23 dump is log DB only. This does not prove live DB absence. Revalidate complete R188607 DDL/procedure provenance before SQL changes.
+- Continue with successful Client ACK consumer and framing analysis, then map exact R188607 resources to current R188607 DB. Never use 2021 `UserEmblemAcquisitionList` or its legacy routine body.
+- No production changes/build/DB runtime/live Client test. Original EXE not mounted in active container; no new disassembly claimed.
