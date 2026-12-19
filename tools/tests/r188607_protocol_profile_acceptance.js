@@ -39,7 +39,7 @@ const opcodeEnum = read('AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs')
 for (const [name, raw, logical] of eventChannelRenewal) {
   ok(table.includes('new Entry("'+name+'", '+raw+', '+logical+')'),
      'R188607 EventChannelRenewal mapping '+name+' '+raw+' -> '+logical);
-  ok(new RegExp('\\\\b'+name+'\\\\s*=\\\\s*'+logical+'\\\\b').test(opcodeEnum),
+  ok(new RegExp('\\b'+name+'\\s*=\\s*'+logical+'\\b').test(opcodeEnum),
      'EventChannelRenewal logical enum '+name);
 }
 ok(eventChannelRenewal.every(x => rows.some(r => r[1] === x[0] && Number(r[2]) === x[1])),
