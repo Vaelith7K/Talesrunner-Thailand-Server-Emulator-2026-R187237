@@ -579,3 +579,11 @@ Next:
 - Another consumer at 0x1406BE860 stores the resolved value at owner +0x110 while its caller iterates per-entry records; this is not a proven TLS-tree writer.
 - Direct literal references examined for RelayAbuseCheckType/Count are readers/setting resolvers. The insertion producer and mapped-value layout for TLS +0x93C8 remain unknown. Same-offset fields in unrelated objects must not be conflated.
 - Next: identify actual TLS +0x93C8 insertion callers; trace setting getter 0x141C67320 and its source; follow RelayAbuseCheckType and incoming-object +0x93D8 gate; continue ACK-side map and Event manager independently. No production changes/build/DB runtime/live Client test.
+
+
+## Continuation update — §115 RelayAbuse settings have distinct typed uses
+
+- In consumer 0x1407DBEC0, `RelayAbuseCheckType` is looked up in TLS +0x93C8, resolved through indirect getter 0x141C67320, then masked with `and value, 1` and used as a branch gate. It is consumed as a low-bit boolean enable flag; native storage type/text syntax remains unknown.
+- The same routine separately looks up `RelayAbuseCheckCount`; its getter result is sign-extended as an integer. A later path uses it as a multiplier for a 10,000-unit elapsed-time threshold. This does not prove it is a literal event count.
+- The getter implementation/backing configuration and TLS registry insertion/update writer remain unresolved. Keep incoming-object +0x93D8 gate, TLS +0x93C8 registry, and ACK-side +0x93D8 map distinct.
+- Next: identify registry writer/value layout, resolve setting getter/source, trace timestamp +0x34 and gate owner/setter; continue ACK and Event independently. No production changes/build/DB runtime/live Client test.
