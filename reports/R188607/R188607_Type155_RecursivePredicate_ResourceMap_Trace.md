@@ -2159,3 +2159,30 @@ Therefore, do not interpret this conditional call as Event-tree clearing. It is 
 - Do not implement server-side stale-key retention or snapshot clearing based on assumption. The Server response contract needs this behavior resolved from Client call paths and actual R188607 data semantics.
 
 Verification: fresh llvm-objdump of the recovered executable SHA-256 in §91; focused disassembly of 0x141049100–0x1410492B5, 0x141047780, 0x1419D2AA0, 0x14002F9B0, and generic list helper 0x141BB4350. Full disassembly has 7,720,498 lines. Static analysis only; no production C#/SQL/opcode/config change, build, DB runtime, or Live Client test.
+
+
+## §96 — Event updater prelude is auxiliary Thread-Local registration, not Event-tree mutation (2026-12-19)
+
+This pass traced the conditional call from §95 into 0x1419D2AA0 and compared its use across the Client executable.
+
+### 96.1 The helper operates on two Thread-Local pointer collections
+
+- 0x1419D2AA0 obtains the current thread's registry through 0x14002F9B0, then searches two pointer ranges in that registry for the supplied object pointer.
+- If the pointer is not already present in either range, it appends the pointer to the second range. It does not receive an Event key or record vector, and it does not access the Emblem manager's +0x30 tree.
+- The companion 0x1419D2B30 searches the same two ranges and nulls a matching pointer slot; it does not traverse an Event tree.
+- The TLS accessor uses the Windows thread environment block and slot index 0x2C, and returns the initialized registry object. Its thread-exit callback at 0x141C4C1B0 destroys the registry's two container objects. This supports describing the structure as a Thread-Local pointer-registration/cleanup registry; the exact higher-level meaning of each registered object remains unknown.
+
+### 96.2 The helper is generic, not Emblem-specific
+
+- The full disassembly contains many callsites to 0x1419D2AA0 and 0x1419D2B30 across unrelated code regions, including paired registration/unregistration patterns. The helper is therefore a general Client lifetime/Thread-Local bookkeeping utility, not an Event-specific clear routine.
+- Event updater 0x141049100 invokes 0x1419D2AA0(manager) only when the Event tree is already non-empty and the incoming record vector is non-empty. In this context, the manager pointer is being registered in the current thread's auxiliary registry before keyed record processing.
+- Neither 0x1419D2AA0 nor 0x1419D2B30 reads/writes manager+0x30, Event keys, or the 20-byte Event payloads. No evidence that either helper erases or resets Event nodes was found.
+
+### 96.3 Updated interpretation and remaining unknowns
+
+- The §95 conditional prelude is now identified as Thread-Local pointer registration, not an Event-tree reset. Its conditional placement may be associated with the manager's use/lifetime on the current thread, but the precise reason for checking non-empty Event state remains unproven.
+- Event updater semantics remain unchanged: insert missing keys and overwrite existing payloads; no removal of omitted keys in this routine.
+- The protocol-level delta-versus-snapshot question remains open. Continue searching for other callers of generic tree erase/clear routines, manager replacement/reinitialization, and packet ordering around repeated Event ACKs.
+- Do not infer per-account/session lifecycle or implement stale-key deletion from this registration behavior.
+
+Verification: exact recovered executable SHA-256 as recorded in §91; disassembly of 0x14002F9B0, 0x1419D2AA0–0x1419D2B30, TLS callback 0x141C4C1B0, Event updater 0x141049100, and full-disassembly xref counts for both helpers. Static analysis only. No production C#/SQL/opcode/config change, build, DB runtime, or Live Client test.
