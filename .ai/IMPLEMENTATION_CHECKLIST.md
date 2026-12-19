@@ -24,8 +24,10 @@ Branch: `work/r187237-room-inner-opcode-compat`
 ## ยังไม่แก้ / ต้องพัฒนาเพิ่ม
 
 1. **Lobby Core + Lobby Event**
-   - EventChannelRenewal R188607 ยังไม่มี Request/ACK routing และ Handler ที่ยืนยันแล้ว
-   - Event list/detail และข้อมูลที่ UI ต้องใช้ยังไม่ครบ
+   - EventChannelRenewal ยังไม่เสร็จและยังเปิดหน้ายืนยันผลกับ Client ไม่ได้
+   - ตรวจพบว่า Request เริ่มต้น 2 เส้นทางมีของรองรับอยู่แล้ว: `GET_AVATAR_ITEM_ONE` (raw 542) และ `NEW_SEASON_PASS_USER_INFO` (raw 1199) พร้อม Handler/ACK mapping ใน Server; ยังไม่ได้ยืนยันด้วยการทดสอบ Client รอบ Event UI
+   - Request/ACK เฉพาะ EventChannelRenewal อีก 7 คู่ (raw 726, 799, 1070, 1227, 1579, 1797, 1811 และ ACK 450, 748, 927, 1007, 1237, 1277, 2036) ยังไม่มี route/handler ที่ยืนยันครบ
+   - Event UI control-to-open path และข้อมูลที่ต้องใช้แสดงหน้าหลักยังต้องปิดงาน
    - Auction System ต้องแยกจาก TR Auction และ Nickname Auction ก่อนทำ Handler
 
 2. **Account / Player Data Foundation**
