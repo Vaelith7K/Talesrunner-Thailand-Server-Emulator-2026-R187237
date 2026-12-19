@@ -518,3 +518,12 @@ Next:
 - Cleanup at 0x1406C6E4F–0x1406C6E79 is a separate +0x93C8 pointer-field context; no proven link to the object returned by 0x14003B050 or to the ACK map.
 - Next: identify 0x14003B050 return object/manager; independently trace ACK owner and actual map construction/destruction. Continue Event lifecycle separately.
 - Preserve compatible DB schema and behavior; change only R188607-proven gaps. No production changes/build/DB runtime/live Client test.
+
+
+## Continuation update — §108 TLS tree ownership (2026-12-20)
+
+- `0x14003B050` is confirmed as a TLS accessor using TLS slot 0x2C. It allocates 0xADA0 bytes on first access, constructs via `0x1406C4AC0`, registers callback `0x141C4C420`, and returns the per-thread object.
+- TLS callback `0x141C4C420` tail-jumps to `0x1406C6800`; its cleanup sequence at `0x1406C6E4F–0x1406C6E79` destroys the tree referenced by TLS-object +0x93C8 and frees its 0x60-byte allocation.
+- `0x140710800` checks byte flag +0x93D8 on incoming R14, then calls the TLS accessor; its RBX TLS return object owns the +0x93C8 tree. Thus this TLS tree is distinct from the ACK parser's +0x93D8 RB-tree slot.
+- ACK-side map lifecycle remains unresolved. Next: inspect TLS constructor/destructor semantics and separately trace ACK object's map construction/destruction; continue Event manager independently.
+- Compatibility-first schema policy retained. No production changes/build/DB runtime/live Client test.
