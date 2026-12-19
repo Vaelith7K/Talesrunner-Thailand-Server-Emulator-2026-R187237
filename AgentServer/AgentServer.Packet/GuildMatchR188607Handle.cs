@@ -13,7 +13,7 @@ namespace AgentServer.Packet
 	{
 		public static bool TryHandle(ClientConnection client, byte[] packet, byte last, int bodyBytes)
 				{
-					if (!string.Equals(GetProfileId(client), "R188607", StringComparison.OrdinalIgnoreCase)
+					if (!string.Equals((client != null && client.Profile != null ? client.Profile.ProfileId : null), "R188607", StringComparison.OrdinalIgnoreCase)
 						|| bodyBytes < 10 || packet == null || packet[2] != 6 || packet[3] != 0
 						|| ReadInt32LE(packet, 4) != 0)
 					{
