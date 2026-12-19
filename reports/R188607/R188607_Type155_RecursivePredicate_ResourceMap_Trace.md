@@ -1562,3 +1562,25 @@ Next:
 4. Only then map the exact inputs/outputs onto the Server's existing Emblem and Status pipeline. Do not change production C#/SQL before that mapping is supported.
 
 Verification: llvm-objdump disassembly of 0x1400F3200–0x1400F4557, 0x14020F0BC–0x14020F381, 0x1404364C0–0x14043659E, and 0x140437790–0x140437849. Static analysis only. No Research resources downloaded/copied; no production C#/SQL changes, build, DB execution, or live Client test.
+
+
+## 80. Clarify Type155's domain: mission-condition evaluator, not a third Emblem subsystem (2026-12-19)
+
+The phrase “Status-calculation path” in §78–79 needs a strict boundary. It describes the caller's record/progress evaluation path and must not be read as evidence that Type155 is a third component of the Emblem feature or that it calculates the Character's Emblem-derived combat stats.
+
+The established Client mission crosswalk in R188607_Type155_Server_Emblem_Progress_Boundary.md records mission 23769 / group 13360 / condition 62333 as condition type 155, operator 2, with objective text “칭호 %d개 획득” (“Acquire %d titles”). Combined with the direct Type155 evaluator callsites and the EmblemInfo-backed enumeration helper, the working interpretation is that Type155 is a mission-condition evaluator associated with counting acquired titles/Emblems, while Emblem itself retains the two user-defined sides: display/presentation and Emblem-derived Character Status. The Type155 evaluator's exact return semantics and the precise relation between its enumerated rows and the mission's progress value still require direct confirmation; do not overstate the result as a complete count until the return path is traced.
+
+Corrections to interpretation:
+- Do not call Type155 a third Emblem subsystem.
+- Do not describe the evaluator as calculating Emblem combat stats solely because one caller is in a status/progress-record routine.
+- “Status” in the caller description is currently only a record-processing/progress context label; it is not proof of the Emblem-derived Character Status calculation.
+- Keep the proven mechanics: EmblemInfo enumeration filters descriptor-backed rows using Type3/Type4 ownership logic; Type155 evaluator is called by two record-processing routines and its result participates in a threshold/record calculation.
+- Keep separate the Emblem feature's two sides (display and Character Status) from the mission condition Type155 that may consume Emblem/title acquisition state.
+
+Next:
+1. Trace Type155 evaluator return construction at 0x14172DC30 and prove whether it returns the number of qualifying EmblemInfo rows, a boolean, or another aggregate.
+2. Trace the caller's record schema and final progress write/update path to confirm how the result becomes Type155 condition progress for mission 23769 / condition 62333.
+3. Identify which EmblemInfo enumeration consumer supplies the title count and whether it is the same list used by display or a separate filtered collection.
+4. Compare the proven Client calculation with Server MissionHolder.UpdateByCondition and determine the exact authoritative Type155 implementation gap. Do not modify production code/SQL until the result semantics and persistence path are proven.
+
+This section narrows and supersedes any reading of §§78–79 that Type155 is itself the Emblem Status/stat-calculation subsystem. The direct-call evidence remains valid; the subsystem interpretation is corrected. Static analysis only; no Research resources copied, no production changes/build/DB/live test.
