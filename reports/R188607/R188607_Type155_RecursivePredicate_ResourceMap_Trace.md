@@ -2629,3 +2629,36 @@ Next:
 4. Keep ACK-side map ownership and Event manager clear/ACK ordering as independent investigations.
 
 No production code/SQL/opcode/config changes; no build, DB runtime, or live Client test.
+
+
+## §115 — RelayAbuseCheckType is consumed as a boolean gate; Count is a separate interval value (2026-12-20)
+
+The full body of consumer function `0x1407DBEC0` confirms that the two TLS registry keys have different typed uses within one RelayAbuse-related routine. This resolves the earlier ambiguity about whether both values were numeric counters.
+
+### Type setting
+
+- The routine obtains the TLS object via `0x14003B050` and looks up `RelayAbuseCheckType` in its +`0x93C8` tree.
+- It resolves the setting through the indirect getter at `0x141C67320` (call at `0x1407DC0F9`). Immediately afterward it executes `and ebx, 1` at `0x1407DC101` and branches on the resulting bit at `0x1407DC1B7`.
+- Thus this consumer uses the low bit of the resolved value as an enable/disable boolean gate. The source representation and accepted textual values are not yet established; do not assert it is stored as a native bool.
+
+### Count setting
+
+- In the same routine, a separate lookup obtains `RelayAbuseCheckCount` and resolves it through the same getter (call at `0x1407DC359`). The result is sign-extended from EAX into RBX at `0x1407DC35F`.
+- A later path resolves the same setting into EDI and computes `elapsed = currentClock - callerObject[+0x34]`; it compares elapsed against `setting × 10,000` and returns whether elapsed is below that threshold (`0x1407DC7CE–0x1407DC7E5`).
+- Therefore the key named Count is an integer setting used as a time-window multiplier in this consumer. It is not evidence of a count of abuse events. Its other uses may include additional policy or bookkeeping; those remain to be traced.
+
+### Scope and limitations
+
+- Both settings are read from the same per-thread TLS registry, but their consumers do not establish how values are inserted or updated there.
+- The setting getter at `0x141C67320` remains an indirect target whose implementation and backing configuration source have not been resolved.
+- The incoming-object +`0x93D8` byte checked by `0x140710800` remains separate from the TLS registry member +`0x93C8` and from the unrelated ACK-side map offset.
+
+**Updated interpretation:** `RelayAbuseCheckType` is used as a low-bit boolean enable gate; `RelayAbuseCheckCount` is read as a signed integer and, in at least one path, scales a 10,000-unit elapsed-time threshold. This is the first verified typed distinction between the two settings, not a complete specification of the Relay Abuse system.
+
+Next:
+1. Identify the actual TLS registry insertion/update path and the value representation stored beside each SSO key.
+2. Resolve the indirect setting getter and its source/config initialization.
+3. Trace the caller-owned timestamp field +`0x34` and the RelayAbuseCheckType gate owner/setter.
+4. Continue ACK-side map and Event manager lifecycle independently.
+
+No production code/SQL/opcode/config changes; no build, DB runtime, or live Client test.
