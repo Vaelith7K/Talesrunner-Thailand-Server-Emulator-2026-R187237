@@ -88,3 +88,20 @@ Therefore no production handler, SQL procedure, or guessed empty ACK should be a
 - Network callbacks from GUI controls: not yet proven.
 - Server code/SQL changes: none in this trace.
 - Build/runtime validation: not performed.
+
+
+## 6. Existing Server RX routing audit
+
+The current Server branch was inspected after the GUI trace:
+
+- `R188607OpcodeTable.cs` contains the legacy Exchange entries:
+  - raw wire 65 → logical `eServer_EXCHANGE_SYSTEM_GET_USE_INFO_REQ` (logical 1422);
+  - raw wire 1855 → logical `eServer_EXCHANGE_SYSTEM_EXCHANGE_REQ` (logical 351).
+- The table has no raw-wire 2168 entry.
+- `ClientConnection` dispatches the two legacy logical Exchange opcodes to `ExchangeHandle.Handle_GetExchangeSystemInfo` and `ExchangeHandle.Handle_ExchangeItem`.
+- After named dispatch, unrecognized packets proceed to `PackedAckMap.TrySendEmptyAck`, then `LobbyUnhandledHandle.TryHandle`, and finally the unhandled-opcode logging/dump path.
+- No dedicated Stock Exchange handler for raw 2168 was found in the inspected routing files.
+
+This confirms a concrete server gap: raw 2168 is not currently routed as the R188607 Stock Exchange protocol by the opcode table or the inspected named dispatch cases. It must not be “fixed” by reusing the legacy Exchange handler: that handler implements a different request/response family and calls legacy exchange procedures.
+
+This is a routing inventory only. Before adding a dedicated 2168 route, the ten nested command layouts and their matching response serializers must be tied to actual Client request/receive callsites. No 2168 mapping or dispatch code was added in this increment.
