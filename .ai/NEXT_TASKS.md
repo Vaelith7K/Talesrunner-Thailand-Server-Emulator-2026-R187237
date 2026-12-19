@@ -554,3 +554,13 @@ Next:
 - Function 0x140710800 gates lookup on incoming-object byte +0x93D8, then obtains TLS object and searches its +0x93C8 tree. Search key resolves from executable .rdata VA 0x141D4F428 to literal RelayAbuseCheckType. Node key is string-like at node+0x20 and compared with 0x141BD2FE8. This is a first concrete semantic key; full value schema/writer set unknown.
 - Keep incoming-object +0x93D8 byte flag distinct from TLS object's +0x93C8 tree and ACK parser +0x93D8 RB-tree slot.
 - Next: trace TLS registry writers/readers/value layout; identify incoming object/flag owner; independently continue ACK map lifecycle and Event clear/ordering. No production changes/build/DB runtime/live Client test.
+
+
+## Continuation update — §112 TLS RelayAbuse registry keys and shared layout
+
+- Full R188607 executable contains exactly two `RelayAbuse` literals: `RelayAbuseCheckType` at .rdata VA 0x141D4F428 / file offset 0x1D4E828, and `RelayAbuseCheckCount` at .rdata VA 0x141D4CD70 / file offset 0x1D4C170.
+- `0x140710800` uses RelayAbuseCheckType to query TLS-object +0x93C8 after checking a byte gate on its incoming object at +0x93D8.
+- A second path in 0x1407DBFxx–0x1407DCxxx queries RelayAbuseCheckCount and separately RelayAbuseCheckType from the same TLS +0x93C8 registry. Both use string-like node key at +0x20, associated qword at +0x30, and comparator 0x141BD2FE8.
+- RelayAbuseCheckType consumer then compares node-associated qword through helper 0x14002AEC0 against literal at 0x141D4F1D0 (`not found ServerSettingKey : %s(default:%s)`) and calls indirect target 0x141C67320. Value semantics remain unresolved.
+- Lifecycle reconciled: TLS constructor 0x1406C4AC0 initializes +0x93C8 via 0x14008EE60; registered destructor 0x1406C6800 cleans +0x93C8 via 0x1400A4A60 and frees 0x60-byte sentinel. Separate +0x98A8 tree also cleaned. ACK parser +0x93D8 map remains unrelated.
+- Next: locate registry node writers/erase operations and value ownership; follow both consumers' indirect/downstream calls; identify incoming +0x93D8 byte-gate owner; continue ACK map and Event tree independently. No production changes/build/DB runtime/live Client test.
