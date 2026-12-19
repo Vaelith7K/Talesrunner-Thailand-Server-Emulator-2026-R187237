@@ -2508,3 +2508,35 @@ Next:
 4. Decode wire record semantics and R188607 DB contracts only after object and call paths are proven.
 
 No production code/SQL/opcode/config changes; no build, DB runtime, or live Client test.
+
+
+## §111 — Reconciliation of TLS +0x93C8 ownership, destructor, and first identified key (2026-12-20)
+
+A fresh instruction-level reread of the complete function bodies corrects §110. The claim in §110 that destructor `0x1406C6800` does not access TLS-object +`0x93C8` is **incorrect and withdrawn**. The earlier §108–§109 cleanup conclusion was right; §110's attempted reversal came from stopping the destructor inspection before its later member cleanup block.
+
+### Constructor and destructor are matched
+
+- TLS accessor `0x14003B050` creates the object at `0x142A9C6E0`, calls constructor `0x1406C4AC0`, registers callback `0x141C4C420`, and stores the returned object in TLS slot `0x2C`.
+- Constructor `0x1406C4AC0` sets RCX to `0x142AA5AA8` (object +`0x93C8`) at `0x1406C56D3`, then calls `0x14008EE60` at `0x1406C56DA`. This initializes the sentinel-based container.
+- Callback `0x141C4C420` transfers to destructor `0x1406C6800` with the TLS object as RCX/R14.
+- Destructor `0x1406C6800` explicitly reads the sentinel pointer from `[R14+0x93C8]` at `0x1406C6E4F`, passes the member address to `0x1400A4A60` at `0x1406C6E68` for tree/node cleanup, then passes the sentinel pointer to the allocator free routine with size `0x60` at `0x1406C6E79`. This **does** prove destruction of the +`0x93C8` tree by the TLS destructor.
+- The destructor separately cleans +`0x98A8` earlier in the function. The +`0x98A8` and +`0x93C8` trees are two distinct members, both cleaned in this destructor. §110's claim that only +`0x98A8` is cleaned is withdrawn.
+
+### First identified key and consumer
+
+- Function `0x140710800` checks a byte flag at incoming object +`0x93D8` (`0x1407108B8`). If set, it calls TLS accessor `0x14003B050` at `0x1407108C5` and obtains the TLS object.
+- It then searches the TLS object's +`0x93C8` tree at `0x140710949`. The search compares the node's string-like key at node+`0x20` using string comparison helper `0x141BD2FE8`.
+- The search key is initialized from the R188607 executable's .rdata VA `0x141D4F428`; direct PE file extraction resolves the literal to `RelayAbuseCheckType` (NUL-terminated). This is the first concrete semantic label for a key stored in the TLS tree.
+- If the matching path succeeds, the function proceeds through further relay/session-related checks and a per-record loop. This supports describing the path as a RelayAbuseCheckType lookup in a per-thread string-keyed registry. It does **not** yet establish the complete value schema, all writers, or user/account ownership. Do not infer those.
+- The incoming object's +`0x93D8` byte flag is a gate for this lookup; it is not the TLS tree pointer. The TLS tree is on the object returned by `0x14003B050`.
+
+**Corrected conclusion:** the TLS +`0x93C8` container is initialized by the TLS constructor and destroyed by the registered TLS destructor. At least one key is definitively `RelayAbuseCheckType`, accessed by a routine gated by a separate object's +`0x93D8` byte. This TLS registry is not the ACK parser's +`0x93D8` map. The exact map value representation and full writer set remain under investigation.
+
+Next:
+1. Trace every direct/indirect writer and reader of the TLS +`0x93C8` registry, beginning with `RelayAbuseCheckType`; identify value layout and whether other string keys exist.
+2. Identify the incoming object type in `0x140710800` and what controls its +`0x93D8` byte flag; do not conflate it with TLS object.
+3. Continue ACK parser object ownership and +`0x93D8` map lifecycle independently.
+4. Continue Event manager +`0x30` clear/delete and ACK ordering independently.
+5. Keep User Info, Event, Acquire notification, Emblem presentation, and Type155 ownership count distinct; verify R188607 DB contracts before changes.
+
+No production code/SQL/opcode/config changes; no build, DB runtime, or live Client test.
