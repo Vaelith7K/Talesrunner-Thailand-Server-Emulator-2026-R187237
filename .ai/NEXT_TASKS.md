@@ -302,3 +302,21 @@ Source: `reports/R188607/R188607_Whole_Server_Architecture_Inventory.md`
 - Current Server repo has no tracked Emblem SQL migration/procedure. Main game DB dump is an LFS pointer; the 2026-09-23 dump is log DB only. This does not prove live DB absence. Revalidate complete R188607 DDL/procedure provenance before SQL changes.
 - Continue with successful Client ACK consumer and framing analysis, then map exact R188607 resources to current R188607 DB. Never use 2021 `UserEmblemAcquisitionList` or its legacy routine body.
 - No production changes/build/DB runtime/live Client test. Original EXE not mounted in active container; no new disassembly claimed.
+
+
+### 2026-12-19 Emblem ACK Client parser closure (§91)
+
+Recovered and SHA-256 revalidated Library EXE trgame_unpacked(1).exe (9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4). Fresh dispatch-table and parser trace proves:
+
+- Raw ACK 939 / logical 254 User Info: DWORD count + count × 16-byte records. First DWORD keys the Client manager map at +0x93D8; remaining three DWORDs are stored, labels unknown. Current fixed 20-byte placeholder is not a decoded serializer.
+- Raw ACK 1056 / logical 567 Event List: DWORD count + count × 24-byte records. First DWORD keys an Emblem-manager entry; remaining five DWORDs are copied to that entry. Current one-zero-Int32 response is structurally only an empty list. Exact field labels unknown.
+- Raw ACK 1648 / logical 1021 Acquire: exactly one 16-byte record (four DWORDs), not count-prefixed. First DWORD keys the +0x93D8 map and is passed to Client notification code 0xF1; trailing three DWORD semantics remain unknown. Current Server's 16-byte total width matches, but its three constants are not semantically validated.
+- User Info and Acquire share the Client manager map at +0x93D8; Event List updates a separate Emblem-manager tree at +0x30. Keep all three ACKs and DB owners separate.
+- Fresh evidence and limitations: reports/R188607/R188607_Type155_RecursivePredicate_ResourceMap_Trace.md §91.
+
+Next:
+1. Trace readers/consumers of User Info map +0x93D8 and Event Emblem nodes +0x28..+0x3F; name every DWORD before implementing serializers.
+2. Trace notification 0xF1 and acquisition preconditions; do not infer grants/rank/expiry from ACK constants.
+3. Crosswalk exact record fields to current R188607 DB tables/procedures and only then implement User Info/Event read handlers.
+4. Continue Type155 recursive ownership/server-authority work separately; ACK record lists are not substitutes for its EmblemInfo -> ItemDescEx -> ownership predicate.
+5. No production C#/SQL/opcode/config change, build, DB runtime or live Client test in §91.
