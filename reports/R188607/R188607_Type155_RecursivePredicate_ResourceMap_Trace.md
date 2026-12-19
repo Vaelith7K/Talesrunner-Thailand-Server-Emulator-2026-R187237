@@ -1738,3 +1738,75 @@ SHOW CREATE PROCEDURE usp_emblem_AcquireEmblem;
 Then capture `SHOW CREATE TABLE` for every table referenced by the returned procedure bodies. Separately inspect the exact Server Emblem user-info caller and obtain the definition of the routine it actually invokes; do not assume `usp_emblem_GetEmblemInfo` is the live per-user read path merely because a similarly named routine exists.
 
 Verification: GitHub code-search and Library semantic/exact-text search only. No live DB connection, SQL execution, C#/SQL production edit, build, or live Client test. This section records a bounded evidence search; it does not claim the routines are absent from the active database.
+
+
+## 86. Live R188607 Stored Procedure bodies supplied by user: overwrite semantics and Emblem acquisition path (2026-12-19)
+
+The user supplied the complete `SHOW CREATE PROCEDURE` output for both `usp_mission_ConditionUpdateAchievedPoints` and `usp_emblem_AcquireEmblem`. These are live-DB definition evidence supplied directly in the conversation; they supersede §85's earlier statement that the bodies were not yet available.
+
+### 86.1 Mission progress persistence: exact behavior
+
+Procedure signature:
+
+`usp_mission_ConditionUpdateAchievedPoints(userNum, strMissionNumList, strConditionNumList, strValueList)`
+
+For each parsed mission/condition/value tuple, it reads `EssenMissionInfo.fdKind`. The write branch is:
+
+- Kinds 3, 4, 5, 6: `UserMissionConditionOneDayInfo`
+- Any other `missionKind > 0`: `UserMissionConditionInfo`
+- Kind 0 or missing/non-positive kind: no persistent row update/insert, although the tuple is still inserted into the temporary `tresult` result set.
+
+The UPDATE in both branches is an unconditional replacement:
+
+`SET fdAchievedPoint = achievedPoint`
+
+If `ROW_COUNT() = 0`, the procedure INSERTs a new row with the supplied value. There is no `fdAccumulative` lookup, no addition to the existing point value, no `GREATEST(old,new)`, no explicit maximum clamp, and no Type155-specific branch in the supplied body.
+
+Cross-reference with §84:
+- Mission 23769 has `fdKind=15`.
+- Condition 62333 in its group is Type155, goal 2,100,000,000, and `fdAccumulative=true`.
+- Therefore, when Mission 23769 is processed by this procedure, its progress is routed to `UserMissionConditionInfo` and the supplied candidate value replaces the stored `fdAchievedPoint`. The resource's accumulative flag is not enforced by this stored procedure.
+- Combined with §82, the current Server's kind-15 path passes the Client-supplied Type155 value to this procedure without a Type155 authoritative recomputation. This is now a confirmed trust-boundary gap at the Server caller + SQL persistence layer, not merely an unknown persistence behavior.
+
+Important parsing detail: the procedure's WHILE condition is `INSTR(strConditionNumList, ',') > 0`; it extracts only tokens terminated by commas. It therefore expects comma-terminated lists (including a trailing comma for the final tuple) or a final unterminated token will not be processed. Verify the Server serializer's exact string construction before deciding whether this causes a live omission.
+
+Important UPDATE/INSERT caveat: `ROW_COUNT()` immediately follows UPDATE. Under MySQL changed-row semantics, an UPDATE that matches an existing row but sets the same value can report zero changed rows; the procedure would then attempt INSERT. Whether that can cause duplicate-key errors or is masked by connection flags depends on the actual table keys and client connection behavior. Do not call this a confirmed defect until the table DDL and connection flags are checked.
+
+### 86.2 Emblem acquisition procedure: what it owns
+
+The supplied `usp_emblem_AcquireEmblem(userNum, emblemNum, rankResult)` body establishes:
+
+1. It reads Emblem metadata (`fdType`, `fdItemNum`, `fdFarmItemNum`, notice rank limit) from `tblEmblemInfo`.
+2. It checks duplicate ownership in `tblAvatarUser`. If `tblAvatarItemDescEx` has a supply descriptor for the Emblem's virtual item, the duplicate check uses that supply descriptor and requires a non-expired/null-expiry inventory row; otherwise it checks the Emblem item number directly.
+3. It maintains global issue count/rank in `GameDataEmblemIssue`, with Emblem-type-specific issuance limits.
+4. Inside a transaction it updates an existing `tblEmblemUserInfo` row (rank/count/expired/acquired date fields depending on expiry status), then grants the Emblem item through `usp_giveItemByDescNum`; it may also grant `fdFarmItemNum`. A grant failure rolls back the transaction.
+5. After commit it deletes matching rows from `UserMissionInfo` joined through `EssenEmblemMissionInfo`, then may append a row to `UserEmblemAcquisitionList` for the acquisition notice.
+6. The supplied body does not directly write `UserMissionConditionInfo` or `UserMissionConditionOneDayInfo`. It does not itself calculate the Type155 count or write Type155 achieved points.
+7. The `rankResult` input parameter is declared but is not referenced in the supplied procedure body.
+8. The `tblEmblemUserInfo` operation shown is UPDATE-only; no INSERT into that table appears in this body. Whether another path pre-creates the row must be established separately.
+
+### 86.3 Critical distinctions / boundaries
+
+- Emblem `fdType` from `tblEmblemInfo` is distinct from the ItemDescEx descriptor type 3 requirement in the Client Type155 evaluator. Do not conflate them.
+- The acquisition routine's duplicate-ownership check and item grant path are not the same thing as the Client Type155 recursive ownership evaluator. In particular, the procedure's use of the ItemDescEx supply descriptor is a useful mapping point, but it does not prove equivalence for PC Room / KeepItemList auxiliary ownership or Type4 child recursion.
+- Deleting `UserMissionInfo` after Emblem acquisition is an explicit side effect, but it does not establish that achieved-condition rows are deleted or reset; the supplied body contains no such deletion.
+- The procedure body does not prove the exact read path used by the Server's Emblem user-info request.
+
+### 86.4 Required next evidence
+
+Obtain read-only `SHOW CREATE TABLE` output for:
+- `UserMissionConditionInfo`
+- `UserMissionConditionOneDayInfo`
+- `EssenMissionInfo`
+- `tblAvatarUser`
+- `tblEmblemUserInfo`
+- `GameDataEmblemIssue`
+- `UserMissionInfo`
+- `EssenEmblemMissionInfo`
+- `UserEmblemAcquisitionList`
+- `tblAvatarItemDescEx`
+- `tblEmblemInfo`
+
+Also inspect the Server-side serializer that constructs the four procedure arguments and the exact Emblem user-info request caller. Confirm whether the comma-delimited lists include trailing commas, whether the connection uses FOUND_ROWS semantics, and whether the Emblem user-info path reads `tblEmblemUserInfo` or another routine/table.
+
+No production C#/SQL changes, live procedure calls, build, or live Client test were performed for this section. The only new live-DB evidence here is the procedure-definition text supplied by the user.
