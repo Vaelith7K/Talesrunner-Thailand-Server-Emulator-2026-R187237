@@ -66,8 +66,8 @@ namespace AgentServer.Packet
 						{
 							mission.Value.ConditionInfo.Add(definition.conditionNum, new MissionConditionInfo
 							{
-							missionNum = mission.Key,
-							conditionNum = definition.conditionNum,
+								missionNum = mission.Key,
+								conditionNum = definition.conditionNum,
 								achievedPoint = 0
 							});
 						}
