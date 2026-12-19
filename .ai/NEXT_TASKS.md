@@ -235,8 +235,8 @@ Source: `reports/R188607/R188607_Whole_Server_Architecture_Inventory.md`
 
 ### Type155 continuation — FarmCraft map source (2026-12-19)
 
-- Newly resolved diagnostic names for the Type155 manager \`+0x30\` mutators: \`0x141632380\` is \`CTRNetEventHandler::OnRecvFarmCraft_GetUserItemInfo\`; \`0x141632410\` is \`CTRNetEventHandler::OnRecvFarmCraft_UpdateUserItemInfo\`.
-- GET callback bulk-copies the incoming tree into manager \`+0x30\` (and conditionally snapshots to \`+0x40\`); UPDATE callback upserts a 16-byte record into both trees.
-- This establishes FarmCraft network-event provenance for the byte-keyed map, but not the semantic meaning of its byte key / QWORD / DWORD fields, nor their equivalence to linked Type3 descriptor byte \`+0x04\`.
+- Newly resolved diagnostic names for the Type155 manager `+0x30` mutators: `0x141632380` is `CTRNetEventHandler::OnRecvFarmCraft_GetUserItemInfo`; `0x141632410` is `CTRNetEventHandler::OnRecvFarmCraft_UpdateUserItemInfo`.
+- GET callback bulk-copies the incoming tree into manager `+0x30` (and conditionally snapshots to `+0x40`); UPDATE callback upserts a 16-byte record into both trees.
+- This establishes FarmCraft network-event provenance for the byte-keyed map, but not the semantic meaning of its byte key / QWORD / DWORD fields, nor their equivalence to linked Type3 descriptor byte `+0x04`.
 - Next P0: trace FarmCraft ACK/subprotocol parser, source-tree and update-record wire layouts, and Server FarmCraft DB projection. Keep raw offsets/widths until proven; do not infer category names or implement Type155 yet.
 - Evidence: RecursivePredicate report §73. No Research resource copied; no production changes/build/DB/live-client test.
