@@ -338,3 +338,21 @@ Next:
 3. Keep Emblem display state, Event state, Acquire notification and Type155 ownership counting separate.
 4. Implement only after all record fields and current R188607 data owners are proven; no guessed field names or SQL columns.
 5. No production code/SQL/opcode/config changes, build, DB runtime, or Live Client test in §92.
+
+
+### 2026-12-19 Event UI gate / User Info map reader audit (§93)
+
+Fresh full-disassembly follow-up, same recovered R188607 Client executable SHA-256 recorded in §91:
+
+- Event getter 0x141047780 is used inside three Emblem/UI processing routines. Callers look up the current Emblem using their respective record keys (offsets +0xA0, +0xC18, and +0xBF8) and retain the returned payload pointer as a presence gate in broader presentation/eligibility logic.
+- Those callers also consult independent Emblem state helpers. Event-state presence is one input, not a complete ownership/unlock decision. No caller reads any of the five DWORDs in the Event tail.
+- User Info map +0x93D8 has a proven parser write path and Acquire ACK update path. A fresh full-text search found no second direct address-taking/read xref for this member. This does not rule out indirect/generic tree access, but no semantic consumer for its four DWORDs is proven.
+- Do not invent Event/User Info field labels or SQL mappings. Preserve only proven record widths/keying until exact R188607 DB/resource owners are established.
+- Details: report §93. Static disassembly only; no production changes/build/DB runtime/live Client test.
+
+Next:
+1. Trace Emblem manager construction/destruction and indirect/generic consumers of User Info map +0x93D8; determine whether any actual reader exists.
+2. Continue tracing Event-state lifecycle and all alternate paths that can populate/clear the +0x30 keyed tree.
+3. Crosswalk exact Client resources to current R188607 DB DDL/procedure bodies; do not use 2021-only UserEmblemAcquisitionList or its legacy routine body.
+4. Keep Emblem presentation, Event presence state, User Info keyed state, Acquire notification, and Type155 recursive ownership count separate.
+5. Implement only after field semantics and current R188607 data owners are proven. No production code/SQL/opcode/config changes, build, DB runtime, or Live Client test in §93.
