@@ -412,3 +412,19 @@ Next:
 4. Crosswalk Event/User Info records to current R188607 resources and live DB DDL/routines; do not use 2021-only UserEmblemAcquisitionList or legacy routine body.
 5. Keep Event presence state, User Info keyed state, Acquire notification, Emblem presentation, and Type155 recursive ownership count separate. No guessed schema or production changes before proof.
 6. No production C#/SQL/opcode/config changes, build, DB runtime, or Live Client test in §96.
+
+
+### 2026-12-19 User Info keyed-map insertion and limited reader audit (§97)
+
+- User Info ACK parser inserts 16-byte records into the Client state object's +0x93D8 keyed tree. DWORD0 is the key; a 0x30-byte node stores the full 16-byte record at +0x20. Four DWORD meanings remain unknown.
+- Initialization/reset routine 0x1406C61A0 writes zero to the member and is called from static initialization and 0x14070F930. This does not yet prove per-account reset timing or that existing nodes are individually freed there.
+- Routine 0x140710800 only tests +0x93D8 presence before using a separate +0x93C8 tree; it does not read the User Info record fields. No other direct field-level reader found in exact-offset scan.
+- Keep this Client state-object tree separate from global Event manager +0x30. Details: report §97. Static only; no production changes/build/DB runtime/live Client test.
+
+Next:
+1. Identify the large Client state object's RTTI/type and trace callers of 0x14070F930 to establish when the +0x93D8 member is initialized/reset (login, account change, reconnect, or other lifecycle).
+2. Continue searching generic/indirect consumers of the User Info tree, especially uses of its returned node/value pointer; do not infer field semantics from presence-only checks.
+3. Continue Event manager +0x30 alternate erase/reset path and repeated ACK ordering analysis; helper 0x1419D2AA0 is Thread-Local registration, not Event clear.
+4. Crosswalk records to current R188607 resource data and live DB DDL/routines; do not use 2021-only UserEmblemAcquisitionList or its legacy routine body.
+5. Keep Event presence state, User Info keyed state, Acquire notification, Emblem presentation, and Type155 recursive ownership count separate. No guessed schema or production changes before proof.
+6. No production C#/SQL/opcode/config changes, build, DB runtime, or Live Client test in §97.
