@@ -1462,3 +1462,28 @@ The earlier §74 strings `_ENOUGH_ITEM_COUNT` and `_PROCEEDING_QUEST` were obtai
 4. Compare the proven FarmCraft record key with the linked Type3 descriptor byte at `+0x04`; only then name the Type155 `0x438` branch's category/key semantics.
 
 Verification: PE-aware VA-to-file mapping and byte inspection of the two actual RIP-relative targets, plus disassembly of `0x141632380–0x141632532`. No Research resources downloaded/copied. No production C#/SQL changes, build, DB execution, or live Client test.
+
+
+## 76. Initial Server FarmCraft surface cross-check (2026-12-19)
+
+After restoring the Client callback attribution in §75, the current Server branch was checked for an explicitly corresponding FarmCraft user-item-info request/response path. This is a source-surface audit, not proof that no generic/delegated path exists anywhere.
+
+Observed current Server structures:
+- Outer Room opcode `eServer_FARM_CRAFT_PROTOCOL` is 2166 in both AgentServer and RoomServer `RoomOpcodes.cs`.
+- RoomServer `eFarmCraftProtocol.cs` explicitly names only inner values 2 (`ModifyFarmMapInfo_REQ`), 5 (`ReloadMapInfo_REQ`), 6 (`SaveUserFarmSlotInfo_REQ`), 7 (`ChangeFarmMapTypeBySlot_REQ`), and 8 (`ChangeFarmTypeByItem_REQ`). It has no named GET_USER_ITEM_INFO or UPDATE_USER_ITEM_INFO operation.
+- RoomServer `FarmProtocol.cs` covers the separate ordinary Farm subprotocol (map-object, slot, farm item and related requests); its explicit enum does not name the two Client callback methods.
+- Current AgentServer `FarmHandle.cs` and RoomServer `FarmHandle.cs` expose ordinary Farm and FarmCraft map/slot handling. The inspected FarmCraft-related senders include map-data response, current-map item counts, and modify-map ACK; no explicit method named for the two Client user-item-info callbacks was found in these files.
+- AgentServer `FarmHolder.LoadFarmItemInfo()` loads `tblfarmitem(fdAvatarItemDescNum, fdFarmItemPosition)`; this is a distinct farm-item catalog lookup and is not evidence for the Client +0x30 category/counter map or its 16-byte update record.
+- The R188607 client opcode TSV contains the outer opcode 2158? No: the authored Server outer opcode is 2166; the TSV row for 2158 is unrelated. Do not infer a wire ID for the two inner callbacks from this source enum alone.
+
+### Current conclusion and boundary
+
+The Client-side FarmCraft provenance of manager +0x30 is proven by §75. The current Server's visible FarmCraft protocol surface does not yet expose a corresponding named GET/UPDATE user-item-info path. The exact transport/domain for the Client callbacks, their incoming wire schemas, and the authoritative Server producer remain unresolved. Do not route them through ordinary `tblfarmitem`, Farm map objects, or Farm slot procedures by name similarity.
+
+### Next trace
+
+1. Resolve the Client event dispatch/ACK parser that calls these two `CTRNetEventHandler` methods and record its actual protocol ID and payload layout.
+2. Check the current Server's generic/delegated dispatch paths for that proven ID, then trace the corresponding data source or document the missing implementation.
+3. Only after the source payload is identified, compare its byte key to linked Type3 descriptor byte +0x04 and define the Server-side source/lifecycle for Type155's 0x438 gate.
+
+Evidence: current branch source files `RoomServer/RoomServer.Structuring.Opcode/eFarmCraftProtocol.cs`, `RoomServer/RoomServer.Structuring.Opcode/FarmProtocol.cs`, AgentServer/RoomServer `RoomOpcodes.cs`, AgentServer/RoomServer `FarmHandle.cs`, `AgentServer/AgentServer.Holders/FarmHolder.cs`, and `tools/trgame_client_opcodes_R188607.tsv`. No Research resources copied. No production source/SQL changed; no build, DB execution, or live Client test.
