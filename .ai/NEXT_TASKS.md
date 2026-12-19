@@ -461,3 +461,12 @@ Next:
 4. Decode User Info/Event trailing DWORD semantics and crosswalk exact R188607 resources with current DB DDL/routines. Exclude 2021-only UserEmblemAcquisitionList and legacy procedure behavior.
 5. Keep User Info, Event presence, Acquire notification, Emblem presentation, and Type155 ownership count distinct. No guessed schema or production changes before proof.
 6. No production C#/SQL/opcode/config changes, build, DB runtime, or Live Client test in §101.
+
+
+## Current continuation — R188607 Type155 / Emblem (2026-12-19, §102)
+
+- Verified report §101 is present on the active branch; do not duplicate it.
+- Appended report §102: corrected PE raw-offset-to-VA mapping for the sole `0x14070F930` pointer occurrence (`.rdata` VA `0x141D78278`); surrounding region is dispatch-table-like, but table owner/type/caller remain unproven. Nearby constructor vtable pointers are different addresses and are not evidence of ownership.
+- Next P0: identify the exact table/RTTI and indirect callsite for `0x14070F930`; then prove whether object+`0x93D8` is reset/freed by its lifecycle owner. Continue Event manager +`0x30` reset/ACK delta-vs-snapshot analysis independently.
+- Maintain strict separation: User Info map, Event presence tree, Acquire replacement/notification, Emblem presentation, and Type155 recursive ownership count.
+- Client R188607 is the primary specification. Do not use 2021-only `UserEmblemAcquisitionList` or legacy SP semantics. No guessed SQL/C# changes; no build, DB runtime, or live Client test claimed.
