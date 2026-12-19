@@ -2186,3 +2186,30 @@ This pass traced the conditional call from §95 into 0x1419D2AA0 and compared it
 - Do not infer per-account/session lifecycle or implement stale-key deletion from this registration behavior.
 
 Verification: exact recovered executable SHA-256 as recorded in §91; disassembly of 0x14002F9B0, 0x1419D2AA0–0x1419D2B30, TLS callback 0x141C4C1B0, Event updater 0x141049100, and full-disassembly xref counts for both helpers. Static analysis only. No production C#/SQL/opcode/config change, build, DB runtime, or Live Client test.
+
+
+## §97 — User Info keyed map: exact insertion shape and limited presence consumer (2026-12-19)
+
+This pass revisited the +0x93D8 member from §91–§93 and traced its insertion helper and all exact-offset references in the recovered executable.
+
+### 97.1 ACK parser inserts the complete 16-byte wire record into a keyed tree
+
+- The User Info ACK parser path around 0x1406D0338 iterates the decoded record vector and passes each record through 0x140762040 with RCX = object +0x93D8.
+- Helper 0x140762040 performs a red-black-tree search using DWORD0 as the key. For a missing key it allocates a 0x30-byte node, stores the key at node+0x1C, and copies the 16-byte record into node+0x20..+0x2F. Existing keys are not duplicated by this insertion helper; the helper returns the existing node and an inserted/existing indicator.
+- The tree therefore retains the full four-DWORD/16-byte User Info record as its value, with DWORD0 also duplicated as the tree key. This agrees with the wire parser's count + 16-byte record framing from §91. The meanings of the four DWORDs remain unknown.
+
+### 97.2 Owner/reset boundary and one limited consumer
+
+- The member is stored at object offset +0x93D8. Initialization/reset routine 0x1406C61A0 writes zero to its first byte while initializing a much larger Client state object. It is called both from the object's static initialization path and from 0x14070F930. This establishes an initialization/reset touchpoint, but does not prove that existing tree nodes are individually freed at that point or identify the account/session transition that triggers it.
+- A separate routine at 0x140710800 tests byte [object+0x93D8] for nonzero before proceeding into a different tree at +0x93C8. This is a presence/initialization gate only: that routine does not search the +0x93D8 tree, read its four-DWORD values, or establish their semantics.
+- A full exact-offset scan found no other direct readers of +0x93D8 values beyond the parser insertion and this presence check. Generic/indirect consumers remain possible, so the conclusion is limited to direct xrefs.
+- The +0x93D8 tree belongs to the large Client state object used by the ACK parser; it is not the process-global Event tree at Emblem manager +0x30. Keep the two ownership/lifecycle paths separate.
+
+### 97.3 Updated User Info conclusions
+
+- User Info records are keyed by DWORD0 and retained as complete 16-byte values in a Client-object-owned tree.
+- A reset/initialization routine touches the member, but exact reset timing and per-user lifetime remain unresolved.
+- The only additional direct consumer identified so far checks member presence; no field-level consumer for DWORD1–DWORD3 has been proven.
+- Do not map the four DWORDs to DB columns, account keys, rank, expiry, or acquisition state without further R188607 evidence.
+
+Verification: exact recovered executable SHA-256 as recorded in §91; disassembly of 0x1406D0338–0x1406D0526, helper 0x140762040, initialization/reset 0x1406C61A0, routine 0x14070F930, presence check 0x1407108B8, and full exact-offset xref scan. Static analysis only. No production C#/SQL/opcode/config change, build, DB runtime, or Live Client test.
