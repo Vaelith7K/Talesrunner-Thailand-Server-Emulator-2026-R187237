@@ -1619,3 +1619,46 @@ This matches the R188607 mission crosswalk for mission 23769 / group 13360 / con
 4. Keep the Emblem display and Emblem-derived Character Status paths separate from the Type155 mission-condition count.
 
 Verification: disassembly of 0x14172DC30 and exact type-155 dispatch branch 0x1417321CA–0x1417321EF; direct helper disassembly of 0x14034FCD0 confirms vector-size semantics. Uploaded executable SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. Static analysis only; no Research resources copied, no production C#/SQL changes, build, DB execution, or live Client test.
+
+
+## 82. Server mission update trust boundary and Emblem acquisition are separate paths (2026-12-19)
+
+A fresh read of the current branch's Mission.cs, MissionHolder.cs, UpdateMission_ACK.cs, AcquireEmblem_ACK.cs, and CharacterAvatarItemRepository.cs establishes a concrete Server gap and keeps Emblem acquisition separate from Type155's Client count evaluator.
+
+### 82.1. Client-reported mission progress path
+
+Mission.Handle_UpdateMission parses:
+- kind (LE Int32)
+- missionNum (LE Int32)
+- condition count (LE Int32)
+- repeated conditionNum / value Int32 pairs
+
+It validates the mission's loaded condition group and rejects duplicate/unknown condition IDs, then delegates to MissionHolder.UpdateByCondition.
+
+In MissionHolder.UpdateByCondition, the kind == 15 path accepts supplied condition values for the mission's conditions and persists them through mission_ConditionUpdateAchievedPoints. The one explicit authoritative recomputation exception in this branch is condition type 154: it reads usp_IndividualRecordGetGame.fdDistance, converts distance / 100, and fails closed if that read fails. No Type155-specific recomputation exists in this inspected branch.
+
+**Confirmed gap:** if mission 23769 / condition 62333 is actually loaded and updated through kind == 15, the current inspected code persists the client-supplied Type155 value rather than recomputing the Type155 EmblemInfo count. The mission-kind registration and live DB row are not yet proven, so this is a conditional finding, not a claim that all Type155 updates necessarily pass through kind 15.
+
+### 82.2. Existing Emblem acquisition path is distinct
+
+Mission.Handle_AcquireEmblem reads an Emblem number and calls usp_emblem_AcquireEmblem(userNum, emblemNum, rankResult=true). It sends AcquireEmblem_ACK only when the returned ret equals zero. The ACK writes the requested Emblem number and three literal Int32 values of 1.
+
+The inspected C# does not use this method to calculate Type155 progress. The procedure body and its durable table writes are not present in the current checked-in migration files, so its data ownership, transaction and relationship to the Client's ItemDescEx ownership predicate remain unknown. Do not equate an Emblem acquisition row with a Type155-qualified row without proving the SQL and Client data flow.
+
+### 82.3. Existing inventory data source
+
+CharacterAvatarItemRepository.LoadCharacterAvatarItems calls usp_getCharacterAvatarItem(userNum, character, position) and materializes NetItemInfo records keyed by character. It preserves m_iItemDescNum, character, position, kind, count, expiry and using state. Prior Client analysis identifies the per-character Avatar Item cache as one normal leaf source used by the recursive ownership predicate, but the Client also has auxiliary/fallback branches. Therefore this repository is a useful normal-inventory source, not yet a complete Type155 ownership implementation.
+
+### 82.4. Server Emblem lobby response boundary
+
+The existing EMBLEM_USER_INFO_LIST_REQ and EMBLEM_EVENT_LIST_REQ handlers are static placeholder ACKs (fixed 20-byte body and a zero Int32 respectively), not per-user Emblem-state reads. This remains a separate Emblem display/event data-path gap; do not confuse those fixed ACK bodies with Type155's computed count or the Client's internal 0x24-byte condition-state records.
+
+### 82.5. Next proof obligations
+
+1. Establish the actual Server mission kind and DB definition rows for mission 23769 / group 13360 / condition 62333. Do not assume kind 15 from the existing Type154 special case.
+2. Obtain the authoritative SQL body/schema for usp_emblem_AcquireEmblem and the per-user Emblem list read path; determine whether they store manually acquired Emblems or merely gate/record acquisition.
+3. Map the Client predicate's normal Avatar Item cache and auxiliary branches to Server-owned tables/collections. Keep CharacterAvatarItemRepository as only the normal inventory candidate until the auxiliary paths are resolved.
+4. Trace all callers of Handle_UpdateMission/UpdateByCondition and establish whether Type155 can arrive through another mission kind or service.
+5. Implement a server recomputation only after mission kind, data ownership, and all Type3/Type4/auxiliary semantics are established.
+
+Verification: GitHub source inspection on branch work/r187237-room-inner-opcode-compat; no live SQL procedure body execution, no DB access, no C# or SQL production edit, no build or live Client test.
