@@ -376,3 +376,22 @@ Next:
 4. Crosswalk Client record/resource data to live R188607 DB DDL and current routine bodies. Never use 2021-only UserEmblemAcquisitionList or its legacy procedure body.
 5. Keep Event presence state, User Info keyed state, Acquire notification, Emblem presentation, and Type155 ownership count separate. No guessed schema or production changes before proof.
 6. No production C#/SQL/opcode/config changes, build, DB runtime, or Live Client test in §94.
+
+
+### 2026-12-19 Event ACK refresh/update semantics (§95)
+
+Fresh exact-EXE disassembly (SHA-256 in §91; full output 7,720,498 lines) of 0x141049100 and conditional helper 0x1419D2AA0:
+
+- Event updater checks manager+0x38 (non-empty/count field for tree at +0x30), then iterates incoming 24-byte records.
+- Each record uses DWORD0 as Emblem key. Existing node gets its 20-byte tail overwritten; missing key allocates/inserts a 0x40-byte node. The updater itself does not traverse/remove keys absent from the incoming vector and does not reset the Event tree before iteration.
+- If tree is non-empty, updater calls 0x1419D2AA0(manager). The helper manipulates auxiliary thread-local/global intrusive-list links and does not reference/traverse/reset manager+0x30. Its exact registration-list purpose is not yet proven; do not call it an Event-tree clear.
+- Thus 0x141049100 alone is incremental insert-or-overwrite, not snapshot replacement. Whether the wire ACK is a delta or another Client path clears the tree before snapshot remains unresolved.
+- Details: report §95. Static only; no production changes/build/DB runtime/live Client test.
+
+Next:
+1. Trace why Event updater conditionally calls 0x1419D2AA0 when tree count is nonzero; identify the auxiliary list and any relationship to session/manager lifecycle without assuming it clears Event nodes.
+2. Search indirect/virtual Event-tree clear/erase paths and Client call sequences before each Event ACK parser invocation.
+3. Determine whether Event ACK is additive delta or full snapshot and what removes keys omitted from later ACKs.
+4. Trace User Info +0x93D8 owner/lifecycle separately; do not conflate it with global Event manager +0x30.
+5. Crosswalk Client records/resources to live R188607 DB DDL and current routine bodies; never use 2021-only UserEmblemAcquisitionList or its legacy procedure body.
+6. No guessed schema or production code/SQL/opcode/config changes before the wire semantics and data owner are proven. No build/DB runtime/Live Client test in §95.
