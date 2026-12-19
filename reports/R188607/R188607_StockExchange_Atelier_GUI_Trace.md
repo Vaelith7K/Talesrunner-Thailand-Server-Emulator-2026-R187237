@@ -142,3 +142,21 @@ These controls prove the existence of distinct user-visible actions (browse/sear
 The R188607 research repository snapshot used for this pass contains 1,330 tracked tree entries, including 710 GUI resources, but no tracked executable, no `.data` files, and no opcode/packet/protocol CSV/TSV/TXT/MD/JSON artifact. The active conversation attachment list and accessible Library listing also did not expose `trgame_unpacked(1).exe`.
 
 Consequently, the current evidence set is sufficient to map GUI workflow surfaces, but not to disassemble the R188607 client or prove the ten nested 2168 command layouts. This is an evidence-availability limitation, not proof that the client lacks those callsites. Do not substitute 2021 server schema or legacy Exchange code. Resume native tracing when the R188607 executable (or an equivalent extracted packet-builder/callsite report) is available in the active workspace.
+
+## 9. Server-side legacy Exchange separation audit
+
+A follow-up audit of the current Server branch confirms another important separation boundary:
+
+- `ItemHolder.LoadExchangeSystemInfo()` loads only `iteminfo/essenexchangesystemnameinfo.txt` into `ExchangeSystemInfo`, keyed by an integer system number and a Boolean enable flag. It does not load `EssenStockExchangeItemInfo.txt`, nor any Stock Exchange listing/search/transaction catalog.
+- The existing `ExchangeHandle.Handle_GetExchangeSystemInfo` reads one 32-bit system number and returns the legacy `eServer_EXCHANGE_SYSTEM_GET_USE_INFO_ACK` response.
+- The existing `ExchangeHandle.Handle_ExchangeItem` reads three 32-bit values (system key, exchange ID, count), calls `usp_exchangeSystem_ExchangeEx`, and emits the legacy `eServer_EXCHANGE_SYSTEM_EXCHANGE_ACK` packet.
+- The legacy `ExchangeItem` response serializes a reward-like list of `type/id/count` records, followed by the requested count and a trailing integer. It is not evidence of the 2168 Stock Exchange list, sell, buy, cancel, delivery, or settlement payloads.
+- A repository-wide source-tree path audit found no dedicated Stock Exchange handler, Stock Exchange catalog loader, or Stock Exchange SQL/procedure implementation in the current branch. The only relevant production files are the legacy Exchange holder/handler/ACK path and unrelated exchange-named features.
+
+### Consequence
+
+Do not route raw 2168 to `ExchangeHandle`, reuse `usp_exchangeSystem_ExchangeEx`, or interpret `ExchangeSystemInfo` as the new market catalog. The new Stock Exchange needs its own profile-aware dispatch, request/ACK serializers, authoritative persistence model, and transaction layer after the native R188607 packet callsites and server-side DB definitions are established.
+
+### Current implementation gate
+
+The current evidence is enough to rule out the legacy handler as a compatible implementation. It is not enough to write a safe 2168 handler: the native command discriminator, per-command request fields, response layouts, and transaction/locking rules remain unproven. No production code or SQL was changed during this audit, and no build or live-client test was performed.
