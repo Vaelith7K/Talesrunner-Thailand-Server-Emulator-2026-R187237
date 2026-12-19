@@ -2001,3 +2001,63 @@ This validates the current Server ACK's total 16-byte width (requested Emblem nu
 5. Keep Type155 ownership counting separate. The Event list's 24-byte records do not replace Type155's EmblemInfo -> ItemDescEx -> recursive ownership filter.
 
 Verification: fresh llvm-objdump disassembly and direct relative jump-table decoding from the recovered executable SHA-256 above. No production C#/SQL/opcode/config change, DB runtime, build, or live Client test was performed.
+
+
+## §92 — Event ACK state consumers and Acquire notification boundary (2026-12-19)
+
+This pass continues from the exact Client executable hash recorded in §91. It traces the Event manager's keyed node lookup and the Acquire callback's downstream notification wrapper.
+
+### 92.1 Event List records are retained as a keyed 24-byte state node
+
+The Event ACK parser calls the interface slot +0x858, whose RTTI-correlated callback at 0x1415ECBF0 forwards the vector to 0x141049100.
+
+At 0x141049100:
+- Iteration stride is 0x18 bytes (24 bytes).
+- Input DWORD [record+0] is used as the ordered-tree key.
+- A new 0x40-byte tree node is allocated; key is written at node+0x20.
+- The full 20-byte tail [record+4..record+0x17] is copied to node+0x28..node+0x3F.
+- The tree is the Emblem manager's member at +0x30.
+
+The getter at 0x141047780 searches that +0x30 tree by DWORD key and returns node+0x28 when found, otherwise null. This proves the 20-byte tail is stored intact as the Event-state payload; it does not assign names to its five DWORDs.
+
+### 92.2 Current direct consumers use Event-node presence, not decoded tail fields
+
+Only three direct callsites of 0x141047780 were found in the full executable disassembly:
+- 0x141041B16
+- 0x1413B1AE7
+- 0x1413B25E8
+
+Each saves the returned pointer and later tests it for null/non-null. In these callsites, no DWORD at node+0x28, +0x2C, +0x30, +0x34, or +0x38 is read. Thus the observed use is an Emblem-keyed Event-state existence gate. The five stored DWORDs may be consumed elsewhere through another access path, but no such direct field reader was established in this pass.
+
+Do not mistake the manager's separate +0xE0 tree for this Event-state tree: helper 0x141048740 searches +0xE0, iterates a separate DWORD vector, and validates its keys through Emblem metadata at +0xD0. That path is distinct from the +0x30 Event ACK state tree.
+
+### 92.3 Acquire ACK notification does not carry the Emblem key into the notification payload
+
+The Acquire ACK parser at 0x1406D0465 reads one 16-byte record and updates the Client manager's keyed record map at +0x93D8. It then invokes interface slot +0x870 with the record's first DWORD.
+
+The RTTI-correlated callback at 0x1415ECCF0 sets R8D to 0xF1 and tail-calls 0x1407211A0, while forwarding the original key in EDX. The wrapper 0x1407211A0 uses RCX as its manager/context and R8D as the notification code; it does not read EDX. It constructs and sends an internal notification packet containing:
+- 16-bit code 0x005E;
+- 16-bit zero field;
+- DWORD notification code 0x000000F1.
+
+Therefore, the Emblem key is used for the keyed map update, but it is not included in the notification packet produced by this wrapper. The notification is a generic code-0xF1 signal, not proof of a per-Emblem UI event or a grant/rank transition.
+
+### 92.4 User Info record layout: byte width is 16, with a duplicated key in the stored node
+
+The User Info parser at 0x1406D0338:
+- Reads a DWORD count.
+- Calls 0x140761F60, which sets the generic packet reader length to 0x10.
+- Copies each 16-byte input record into a vector.
+- Builds a temporary keyed value with the first DWORD as the tree key and copies the original 16-byte record as the value payload.
+- Inserts/updates the keyed tree through 0x140762040 at the Client manager field +0x93D8.
+
+The keyed node therefore retains the original four DWORD record (the first DWORD is also repeated as the tree key). The exact labels/meaning of all four record DWORDs remain unknown. No authoritative SQL mapping can be inferred from their storage representation.
+
+### 92.5 Implementation boundary
+
+- Event ACK's first DWORD is an Emblem key; the remaining five DWORDs are opaque retained state. Current direct consumers establish presence checks only.
+- User Info ACK's record is 16 bytes/four DWORDs; the first DWORD is the map key and the complete record is retained as the value.
+- Acquire ACK's 16-byte record updates that same User Info keyed map; its callback emits generic internal notification 0xF1 and does not include the key in the wrapper-generated notification packet.
+- These Client storage shapes still do not identify current R188607 DB columns or procedure contracts. Do not add guessed C# models, SQL projections, or field names.
+
+Verification: full executable disassembly scan plus focused disassembly of 0x1406D0338–0x1406D0465, 0x140761F60, 0x140762030, 0x140762040, 0x141047780, 0x141048740, 0x141049100, 0x1415ECCF0, and 0x1407211A0. No production C#/SQL/opcode/config change, build, DB runtime, or Live Client test.
