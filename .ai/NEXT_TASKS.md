@@ -479,3 +479,13 @@ Next:
 - §102 pointer mapping remains valid; constructors reference neighboring `0x141D782A8`/`0x141D78288`, not target `0x141D78278`. Do not infer table ownership from adjacency.
 - Next: identify target table/indirect caller; trace the two initializer callers and exact object ownership; prove any +`0x93D8` tree destructor/reset by exact argument. Continue Event +`0x30` independently.
 - R188607 Client remains primary; no 2021-only table/procedure assumptions. No production changes/build/DB runtime/live Client test.
+
+
+## Continuation update — §104 (2026-12-19)
+
+- New static evidence: cleanup routine passes `object+0x93C8` to `0x1400A4A60` and frees the allocation stored there with size 0x60. This is not a direct cleanup call on `object+0x93D8`; +0x93D8 may be an embedded member but its exact relationship to the User Info RB-tree remains unproven.
+- The initializer caller at `0x1406C5B48` is part of a broad initialization routine that also initializes many global/static containers. Do not label it login/account/session setup without stronger evidence.
+- The runtime-capable caller at `0x14070F945` still requires ownership/dispatch tracing.
+- Next P0: resolve +0x93C8 allocation layout and +0x93D8 embedded map relationship; identify indirect dispatch/table owner for `0x14070F930`; continue Event manager +0x30 reset/ACK ordering.
+- Schema policy: use current schema where compatible; preserve verified working systems; change only structures/contracts shown by R188607 Client evidence to be incompatible or incomplete. 2021 references are not authoritative R188607 requirements.
+- No production changes/build/DB runtime/live Client test claimed.
