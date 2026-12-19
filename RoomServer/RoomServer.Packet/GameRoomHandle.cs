@@ -645,7 +645,7 @@ namespace RoomServer.Packet
 					throw new InvalidOperationException("Invalid Agent->Room profile context length");
 				}
 				string profileId = reader.ReadBig5StringSafe(profileLength);
-				if (!RoomServer.Structuring.Opcode.RoomOpcodeTranslator.IsSupportedProfile(profileId))
+				if (!global::RoomServer.Structuring.Opcode.RoomOpcodeTranslator.IsSupportedProfile(profileId))
 				{
 					throw new InvalidOperationException("Unsupported Agent->Room ClientProfileId: " + profileId);
 				}
