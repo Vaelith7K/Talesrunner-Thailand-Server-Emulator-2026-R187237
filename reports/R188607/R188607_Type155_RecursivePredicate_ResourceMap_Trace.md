@@ -1947,7 +1947,7 @@ At 0x1406D0338:
 2. Reads a 32-bit record count through 0x1406BC2C0.
 3. For each entry, 0x140761F60 sets the generic packet reader length to 0x10; exactly 16 bytes are consumed.
 4. The 16-byte record is copied into a vector by 0x1407685C0.
-5. The record's first DWORD is used as the key when updating the Client manager tree at manager offset +0x93D8; 0x140762040 creates/updates a node and copies the remaining 12 bytes into its stored record.
+5. The record's first DWORD is used as the ordered key in the Client manager tree at manager offset +0x93D8. The parser first builds a 20-byte temporary value (key DWORD followed by the complete 16-byte wire record) through 0x140762030; 0x140762040 stores that full 16-byte wire record, including DWORD0, at node+0x20..+0x2F. For an already-present key this helper returns the existing node without replacing its payload.
 6. After processing the list, dispatch calls interface vtable slot +0x860.
 
 The RTTI-identified CTRNetEventHandler vtable at 0x141F51F08 has a ret-only implementation (0x140029BC0) at slot +0x860. The exact dynamic vtable pointer at this dispatch site is not independently proven, so classify the no-op callback correspondence as strong static evidence; the count and 16-byte record parser are directly established.
@@ -2080,7 +2080,7 @@ No caller reads the five DWORDs in the Event payload. The record's first DWORD i
 
 ### 93.2 User Info keyed map: confirmed write path, no direct read xref found
 
-The User Info parser at 0x1406D0338 constructs a four-DWORD record and inserts it into the ordered tree rooted at Client manager member +0x93D8 through helper 0x140762040. The insertion helper uses DWORD0 as its ordered key and stores the remaining 16-byte record payload at node+0x20.
+The User Info parser at 0x1406D0338 constructs a four-DWORD/16-byte wire record, then builds a 20-byte tree input containing DWORD0 as the separate ordered key plus the complete 16-byte wire record as payload. Helper 0x140762040 stores that full payload at node+0x20..+0x2F; DWORD0 is therefore duplicated as the tree key and as the first DWORD of the stored payload.
 
 A fresh full-disassembly search for direct references to the +0x93D8 member finds the parser's address-taking use plus unrelated byte-field accesses in different object contexts. No second direct address-taking/read callsite for this map member was established in the executable. This does not prove the map is never consumed: generic tree traversal, an indirect method, or a different manager/context path may access it without embedding the same member offset. It does mean that no concrete User Info field consumer or semantic interpretation can currently be claimed.
 
@@ -2195,7 +2195,7 @@ This pass revisited the +0x93D8 member from §91–§93 and traced its insertion
 ### 97.1 ACK parser inserts the complete 16-byte wire record into a keyed tree
 
 - The User Info ACK parser path around 0x1406D0338 iterates the decoded record vector and passes each record through 0x140762040 with RCX = object +0x93D8.
-- Helper 0x140762040 performs a red-black-tree search using DWORD0 as the key. For a missing key it allocates a 0x30-byte node, stores the key at node+0x1C, and copies the 16-byte record into node+0x20..+0x2F. Existing keys are not duplicated by this insertion helper; the helper returns the existing node and an inserted/existing indicator.
+- Helper 0x140762040 performs a red-black-tree search using DWORD0 as the key. For a missing key it allocates a 0x30-byte node, stores the key at node+0x1C, and copies the complete 16-byte wire record into node+0x20..+0x2F. If the key already exists, it returns the existing node with an existing/not-inserted indicator and does not overwrite the stored payload.
 - The tree therefore retains the full four-DWORD/16-byte User Info record as its value, with DWORD0 also duplicated as the tree key. This agrees with the wire parser's count + 16-byte record framing from §91. The meanings of the four DWORDs remain unknown.
 
 ### 97.2 Owner/reset boundary and one limited consumer
@@ -2222,7 +2222,7 @@ This pass rechecked the exact object offsets behind the User Info ACK insertion 
 ### 98.1 User Info +0x93D8 is a tree-container object, not a four-DWORD flag
 
 - The ACK parser at 0x1406D03DB passes RCX = packet-context object +0x93D8 to 0x140762040. The helper immediately reads qword [RCX] as its tree header/sentinel pointer, then searches the RB tree using DWORD0 of the incoming record.
-- For a missing key, it allocates a 0x30-byte node, stores DWORD0 at node+0x1C, copies the remaining 12 bytes at node+0x20, and links the node into the tree. The node's complete 16-byte logical value is therefore the key DWORD plus the copied 12-byte tail. Existing keys return the existing node; this helper does not create a duplicate key.
+- For a missing key, it allocates a 0x30-byte node, stores DWORD0 at node+0x1C, copies the complete 16-byte wire record at node+0x20, and links the node into the tree. The node therefore holds a separate 4-byte ordered key plus a 16-byte value that itself begins with the same key DWORD. Existing keys return the existing node without overwriting its stored value.
 - This makes +0x93D8 the address of a tree-container object, not a scalar field holding one of the four wire DWORDs. The actual root/header is reached through the first qword of that container.
 - The earlier §97 description of 0x1407108B8 as a generic presence/initialization check should be read narrowly: it compares the low byte at +0x93D8 before later traversing a different tree at +0x93C8. It does not inspect any User Info record field or prove account/session reset semantics. No reset timing is established by that comparison.
 - The 0x1406C61A0 call from 0x14070F930 remains an object initialization/reset call at a broad state-object level; this pass did not prove that it specifically clears the +0x93D8 tree nodes. Do not claim that it is an account-change or reconnect reset.
@@ -2280,3 +2280,33 @@ Verification: exact executable SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c
 - No production implementation should be based on an assumed reset or per-user lifetime.
 
 Verification: executable SHA-256 \`9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4\`; full-disassembly inspection around \`0x1406C66B8\` and \`0x1406C6E4F–0x1406C6E85\`; focused disassembly \`0x1405CB370–0x1405CB3B6\` and \`0x14012BE80–0x14012BF89\`. Static only; no production changes/build/DB runtime/live Client test.
+
+
+
+## §101 — User Info insertion versus Acquire replacement semantics (2026-12-19)
+
+### 101.1 Corrected tree value width: 16-byte wire value plus separate 4-byte tree key
+- Both ACK paths use generic record builder 0x140762030 followed by tree helper 0x140762040.
+- 0x140762030 writes the first DWORD from its RDX input to the start of a temporary structure, then copies 16 bytes from its R8 input to temporary offset +4. At both User Info and Acquire callsites, RDX and R8 point to the same parsed 16-byte wire record. The temporary is therefore 20 bytes: DWORD0 as the separate tree key, followed by the complete original 16-byte wire record.
+- 0x140762040 reads the separate key at temporary+0, stores it at RB-tree node+0x1C, and copies the full 16-byte payload at temporary+4 into node+0x20..+0x2F. Thus the node contains a 4-byte ordered key plus a complete 16-byte wire value; the wire value includes its own DWORD0. Earlier descriptions that said only the remaining 12 bytes were copied are corrected here.
+- The four DWORD meanings remain unknown. This is a storage-layout clarification, not a semantic decode.
+
+### 101.2 User Info ACK is insert-if-absent, not an overwrite
+- User Info loop parses each 16-byte record, constructs the 20-byte key+value temporary through 0x140762030, and calls 0x140762040 with the map at object+0x93D8.
+- In 0x140762040, when lower-bound search finds an existing exact key, the helper takes the existing-node branch at 0x1407620A3–0x1407620B2, returns the existing node and an inserted=false indicator, and does not copy the new payload into that node.
+- For a missing key, it allocates a 0x30-byte node, stores key at +0x1C and all 16 wire bytes at +0x20, then links the node.
+- Therefore repeated User Info ACK records with an already-present key do not refresh that record through this path. This does not prove whether the packet is intended as a one-time list, whether a separate reset occurs before a new list, or whether another indirect mutation exists.
+
+### 101.3 Acquire ACK explicitly erases an existing key before reinserting
+- Acquire ACK parses one 16-byte record into the local record buffer. The first DWORD is passed as the search key to 0x1405CB370 at 0x1406D04B5, which returns the lower-bound candidate node/sentinel.
+- The parser obtains the map's header/sentinel pointer via 0x14012BE80 at 0x1406D04C5, then 0x140072310 compares the candidate pointer with that sentinel pointer.
+- If the candidate is not the sentinel (an existing key was found), the parser calls 0x1403F25F0 at 0x1406D04F1 with that candidate. The helper unlinks/rebalances the RB-tree node through 0x14002D220 and frees the 0x30-byte node. The path then constructs the 20-byte key+full-wire-value input and calls 0x140762040 to insert the new record.
+- This establishes replace-by-key behavior for Acquire ACK, in contrast to User Info ACK's insert-if-absent behavior. It does not identify the three trailing DWORD semantics or prove why the two ACK paths intentionally differ.
+
+### 101.4 Consequences for lifecycle and Server contract
+- User Info's insert-if-absent behavior makes the unresolved +0x93D8 reset/clear lifecycle materially important: a subsequent packet with the same key will not refresh the old value unless another path first removes it.
+- No such +0x93D8 reset has yet been proven. The single-byte initialization store and the cleanup of adjacent +0x93C8/+0x93E0 remain insufficient to claim a User Info map clear (§100).
+- Event ACK remains a separate manager tree whose updater overwrites an existing key's 20-byte tail. Do not conflate Event upsert, User Info insert-if-absent, and Acquire erase-then-insert.
+- Server handler/DB work remains blocked on authoritative R188607 data ownership, lifecycle, and field meanings. No guessed table or 2021 procedure should be introduced.
+
+Verification: exact executable SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4; focused disassembly 0x1406D03CB–0x1406D03E7, 0x1406D04A2–0x1406D0526, 0x140762030–0x140762125, 0x1403F25F0–0x1403F2674, and 0x14002D220–0x14002D357. Static only; no production changes/build/DB runtime/live Client test.
