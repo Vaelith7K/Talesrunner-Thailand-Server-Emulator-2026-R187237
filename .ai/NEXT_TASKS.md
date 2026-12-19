@@ -564,3 +564,10 @@ Next:
 - RelayAbuseCheckType consumer then compares node-associated qword through helper 0x14002AEC0 against literal at 0x141D4F1D0 (`not found ServerSettingKey : %s(default:%s)`) and calls indirect target 0x141C67320. Value semantics remain unresolved.
 - Lifecycle reconciled: TLS constructor 0x1406C4AC0 initializes +0x93C8 via 0x14008EE60; registered destructor 0x1406C6800 cleans +0x93C8 via 0x1400A4A60 and frees 0x60-byte sentinel. Separate +0x98A8 tree also cleaned. ACK parser +0x93D8 map remains unrelated.
 - Next: locate registry node writers/erase operations and value ownership; follow both consumers' indirect/downstream calls; identify incoming +0x93D8 byte-gate owner; continue ACK map and Event tree independently. No production changes/build/DB runtime/live Client test.
+
+
+## Continuation update — §113 TLS registry node-layout correction
+
+- Corrected §112: node+0x30 is NOT an associated qword. Lookup code treats node+0x20 as a 0x20-byte SSO string object; node+0x30 is its size/length (offset +0x10), and node+0x38 is capacity (+0x18). Capacity >15 causes loading heap pointer from node+0x20.
+- Both RelayAbuseCheckType and RelayAbuseCheckCount lookup paths use this same string layout and comparator 0x141BD2FE8. The two key findings remain valid; mapped value offset/type are unknown.
+- Next: recover node allocation/layout and actual insertion/update callsites for TLS +0x93C8; trace writers for both keys. Continue ACK map and Event manager independently. No production changes/build/DB runtime/live Client test.
