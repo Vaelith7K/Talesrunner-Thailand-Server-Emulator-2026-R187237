@@ -446,18 +446,18 @@ Next:
 6. No production C#/SQL/opcode/config changes, build, DB runtime, or Live Client test in §98.
 
 
-### 2026-12-19 User Info owner initialization/reset call-chain recheck (§99)
+### 2026-12-19 User Info container reset-byte and adjacent teardown recheck (§100)
 
-- `0x1406C61A0` is called from static initialization and from `0x14070F930`; the latter's real account/session context remains unidentified.
-- The initializer resets a byte at object+`0x93D8`, but no proven tree-node destructor/erase call for that member was found in this pass. This byte write does not prove User Info RB-tree clearing.
-- The ACK parser still inserts into the keyed tree at object+`0x93D8`. The exact relationship between the reset byte and tree header remains unresolved; no account-change/reconnect lifecycle conclusion is permitted.
-- No direct static callsite for `0x14070F930` beyond its declaration was found; indirect/callback invocation remains possible. Three remaining User Info DWORD meanings remain unknown.
-- Details: report §99. Static only; no production changes/build/DB runtime/live Client test.
+- The write at `0x1406C66B8` is a single-byte zero store to object+`0x93D8`, while the parser treats +`0x93D8` as an RB-tree container whose first qword is its header/sentinel. The byte store is not proof of qword reset or node deletion.
+- The same broad routine explicitly tears down the adjacent +`0x93C8` tree through `0x1400A4A60` and separately handles +`0x93E0`; no equivalent +`0x93D8` teardown argument is proven in that routine. Other cleanup paths remain possible.
+- User Info ACK and Acquire ACK use the same +`0x93D8` keyed map. This does not establish per-account lifetime or record field semantics.
+- The generic `0x1405CB370` helper is an RB-tree lower-bound/search routine, not a lifecycle or semantic decoder.
+- Details: report §100. Static only; no production changes/build/DB runtime/live Client test.
 
 Next:
-1. Identify indirect/callback/vtable references to `0x14070F930` and determine the concrete state-object owner and transition context.
-2. Resolve whether object+`0x93D8` has a separate tree destructor/clear path; prove exact member address at the callsite before attributing generic tree helpers.
+1. Identify indirect/callback/vtable references to `0x14070F930` and the concrete state-object owner/transition context.
+2. Find all constructors/destructors or generic cleanup callsites that pass the exact address object+`0x93D8`; distinguish same-object member offsets from unrelated RB trees.
 3. Continue Event manager +0x30 indirect erase/reset and packet-order analysis; do not infer delta/snapshot from the updater alone.
-4. Crosswalk User Info/Event records to exact R188607 resource data and current DB DDL/routines; exclude 2021-only `UserEmblemAcquisitionList` and its legacy procedure behavior.
+4. Decode User Info record tail DWORDs and crosswalk Event/User Info records to exact R188607 resources and current DB DDL/routines. Exclude 2021-only `UserEmblemAcquisitionList` and legacy procedure behavior.
 5. Keep User Info, Event presence, Acquire notification, Emblem presentation, and Type155 ownership count distinct. No guessed schema or production changes before proof.
-6. No production C#/SQL/opcode/config changes, build, DB runtime, or Live Client test in §99.
+6. No production C#/SQL/opcode/config changes, build, DB runtime, or Live Client test in §100.
