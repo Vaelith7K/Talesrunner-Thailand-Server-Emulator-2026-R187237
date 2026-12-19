@@ -499,3 +499,12 @@ Next:
 - Prior embedded-member hypothesis is withdrawn. Next P0 is the exact lifecycle/destructor of the +0x93D8 map root; continue Event +0x30 independently.
 - Schema compatibility policy remains: retain verified working structures/contracts; extend or change only gaps proven against Client R188607. Historical 2021 material is reference-only.
 - Static Client disassembly only; no production code/SQL/opcode/config changes, build, DB runtime, or live Client test.
+
+
+## Continuation update — §106 object identity qualification (2026-12-20)
+
+- Narrowed §105: ACK User Info/Acquire paths use +0x93D8 as an RB-tree root/header pointer slot in their ACK-side object context.
+- Separately, `0x140710800` reads byte [R14+0x93D8], and `0x1406C61A0` writes a byte at its own +0x93D8. Matching offsets do not prove same C++ object type/member. Their relationship to the ACK-side map is unresolved pending RTTI/vtable/constructor/call-graph evidence.
+- The +0x93C8 cleanup remains unrelated absent proof of object identity and exact map argument. Do not claim User Info map lifecycle is solved.
+- P0: identify object types for ACK RBX, initializer RCX, byte-check R14, and cleanup R14; then trace actual ACK-map destructor/clear if present. Continue Event +0x30 independently.
+- Schema compatibility-first policy retained: preserve verified working schema/contracts; extend only demonstrated Client R188607 gaps. No production changes/build/DB runtime/live Client test.
