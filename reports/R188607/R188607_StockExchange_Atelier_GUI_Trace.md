@@ -205,3 +205,30 @@ A focused source comparison was made against the R188607-adjacent Item Collectio
 ### Implementation consequence
 
 The comparison supports a dedicated Stock Exchange architecture only at the high level: profile-aware outer mapping, explicit dispatch, nested command handling, feature-specific serializers, and an independently evidenced persistence layer. It does not justify borrowing Item Collection's two-int header or Capsule Machine's command numbers and packet bodies. Raw 2168 remains unrouted, and implementation remains gated on native Stock Exchange request/receive callsites and verified transaction semantics. No production code or SQL was changed in this increment; no build or live-client test was performed.
+
+## 12. Mandatory ClientProfile isolation for implementation
+
+Stock Exchange must be implemented as a profile-specific protocol, not as a universal handler that guesses packet layouts from the incoming bytes.
+
+### Existing Server pattern verified
+
+- `ClientConnection` owns a `ProtocolProfile` selected from `Conf.ClientProfileId` at connection construction.
+- The receive path already contains explicit R188607-only raw-wire adapters for GuildMatch (`GuildMatchR188607Handle`) before the normal logical-opcode switch. The adapter checks `client.Profile.ProfileId` and refuses packets for other profiles.
+- A separate `GuildMatchR187237Handle` exists and performs its own profile guard. Its shared-core delegation is explicit and passes profile-specific request/ACK wire IDs. This is the established precedent for keeping profile-specific packet entry points isolated while sharing only proven profile-neutral operations.
+- `SendAsyncRaw` exists for already-resolved client wire opcodes, allowing a profile-specific serializer/adapter to avoid applying the legacy TX translation a second time.
+- The regular `ProtocolProfile` RX/TX resolver and `R188607OpcodeTable` are selected by profile; a new protocol must not silently add a raw mapping that changes another profile's wire behavior.
+
+### Stock Exchange profile contract
+
+The implementation plan for outer raw 2168 is therefore:
+
+1. Add a dedicated `StockExchangeR188607Handle` (or equivalently explicit R188607-only entry point) guarded by `client.Profile.ProfileId == "R188607"`.
+2. Route raw 2168 only through the R188607-specific path after the outer field and nested discriminator are proven from the R188607 native client. Do not dispatch it to a shared/legacy Exchange handler.
+3. Keep R187237 and every other client profile on their own mappings and handler paths. A future profile gets its own adapter and packet evidence; it does not inherit the R188607 parser by default.
+4. Keep request parsing and ACK serialization profile-specific. Any shared business/service layer may be extracted only after the wire-independent semantics and persistence contract are demonstrated to match; packet structs, command numbers, and serializers remain profile-owned unless equivalence is proven.
+5. Make outgoing Stock Exchange ACK opcode selection profile-aware and ensure raw sends bypass TX translation only when the serializer has already selected the correct native wire opcode.
+6. Add tests that assert R188607 packets are accepted only by the R188607 adapter, other profiles do not enter it, profile-specific raw mappings do not collide, and malformed/unknown nested commands never fall through to legacy Exchange handling.
+
+### Current status
+
+This is an implementation constraint and architecture decision grounded in the existing profile-specific GuildMatch pattern. It is not a claim that Stock Exchange has been implemented. No Stock Exchange production handler, mapping, packet serializer, or SQL has been added; native 2168 command layouts remain unproven.
