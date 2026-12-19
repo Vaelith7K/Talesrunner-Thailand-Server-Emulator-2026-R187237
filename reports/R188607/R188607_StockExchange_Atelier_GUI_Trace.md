@@ -160,3 +160,18 @@ Do not route raw 2168 to `ExchangeHandle`, reuse `usp_exchangeSystem_ExchangeEx`
 ### Current implementation gate
 
 The current evidence is enough to rule out the legacy handler as a compatible implementation. It is not enough to write a safe 2168 handler: the native command discriminator, per-command request fields, response layouts, and transaction/locking rules remain unproven. No production code or SQL was changed during this audit, and no build or live-client test was performed.
+
+## 10. Native opcode-table signature check
+
+The checked-in R188607 client opcode CSV provides one additional narrow fact:
+
+- The exact row is `2168,eServer_StockExchangeSystem_PROTOCOL,b4`.
+- The immediately adjacent outer protocol rows include `2166,eServer_TRIPLE_BBOB_PROTOCOL,b4`, `2167,eServer_DeliverySystem_PROTOCOL,`, `2169,eServer_ItemCollection_PROTOCOL,b4`, and `2170,eServer_TR_Auction_PROTOCOL,b4`.
+- In this CSV, `b4` is the recorded 4-byte signature annotation for the outer protocol entry. It is consistent with a 32-bit outer-protocol selector/command field, but the CSV row alone does not name that field, establish signedness, or reveal the nested command values and payload layouts.
+- The opcode name and annotation are present in `csv/trgame_unpacked_opcode.csv` and the generated `tools/trgame_client_opcodes_R188607.tsv`. This is client opcode metadata, not a server implementation or a decoded request schema.
+
+### Safe protocol boundary
+
+Treat raw 2168 as a dedicated outer Stock Exchange protocol with a 4-byte annotated field. Do not equate that field with a specific enum or one of the ten subcommand groups until its native read/dispatch callsite is traced. The ten-group count and the 16/24/20-byte ACK record sizes remain separate previously established evidence; they do not decode the outer field.
+
+No command constants, packet structs, DB objects, handler routes, or guessed ACKs were added in this increment.
