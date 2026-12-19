@@ -1503,3 +1503,26 @@ Keep only the narrow binary facts as unassigned observations: the methods at `0x
 4. Revisit the 0x438 auxiliary gate and linked descriptor byte +0x04 from the Farm-specific producer path.
 
 This section supersedes the Type155/FarmCraft attribution in §§75–76. The PE string-address correction itself remains a valid correction to the string lookup, but it does not establish subsystem ownership for Type155. No Research resources copied; no production C#/SQL changes, build, DB execution, or live Client test.
+
+
+## 78. Type155 role correction: direct status-calculation callsite (2026-12-19)
+
+The prior conversational description of Type155 as an Emblem unlock/eligibility or display-only mechanism is withdrawn. Static cross-reference analysis of the supplied R188607 Client executable establishes that Type155 evaluator `0x14172DC30` is called directly from `0x1400F440C`, inside a routine that iterates status-related records and compares the evaluator result against a per-record target value (the surrounding code reads a record field at `+0x04` and branches on the calculated result). This is direct evidence that Type155 participates in the **status-calculation path**.
+
+Relevant evidence:
+- Direct callsite: `0x1400F440C -> 0x14172DC30`.
+- Before the call, caller obtains a descriptor/record context and passes its associated key as EDX; RCX is the evaluator context object. The return value is retained as an integer and compared with the current record's DWORD at `+0x04`.
+- Emblem enumerator `0x14104B110` has two direct callers observed at `0x140436557` and `0x1404377BF`. Both call it with a vector/output argument and then transfer the resulting collection into another object. This is a separate collection path; do not label it display-only or stat-only until its owning object and downstream consumers are identified.
+- The evaluator also has another direct caller at `0x14020F31B`; its enclosing routine remains to be characterized.
+
+### Corrected working model
+
+Emblem has the two user-established functional sides: (1) presentation/display and (2) Status calculation. The Type155 evaluator is now directly tied to side (2). The EmblemInfo enumeration helper is proven to filter EmblemInfo rows using descriptor and ownership rules, but the exact relationship of its two callers to the display side versus status-side data preparation is not yet proven. Do not describe Type155 as an unlock/claim mechanic.
+
+### Next trace
+
+1. Fully characterize the enclosing routines at `0x1400F440C` and `0x14020F31B`, including the input record schema, how Type155 output contributes to the final Status value, and where that final value is consumed.
+2. Trace the two callers of `0x14104B110` at `0x140436557` and `0x1404377BF` to identify the owning Emblem collection(s) and distinguish display preparation from status calculation without guessing.
+3. Map the resulting Client Status inputs to the Server's existing EmblemInfo and status pipeline; determine the precise missing implementation only after the Client dataflow is established.
+
+Evidence: direct-call xref scan and PE disassembly of the uploaded executable SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Static analysis only. No Research resources copied; no production C#/SQL changed, build, DB execution, or live Client test.
