@@ -1394,21 +1394,21 @@ No Research resources were downloaded or copied. No production C# or SQL changed
 
 ## 73. +0x30 map dispatch methods are named FarmCraft network callbacks (2026-12-19)
 
-A targeted reinspection of the logging arguments inside the two map-mutator methods at \`0x141632380\` and \`0x141632410\` resolves their qualified callback names from the exact R188607 executable:
+A targeted reinspection of the logging arguments inside the two map-mutator methods at `0x141632380` and `0x141632410` resolves their qualified callback names from the exact R188607 executable:
 
-- \`0x141632380\` passes the string at \`0x141F4BDB0\` to the common logger. The string is exactly \`CTRNetEventHandler::OnRecvFarmCraft_GetUserItemInfo\`.
-- \`0x141632410\` passes the string at \`0x141F4BDE8\`. The string is exactly \`CTRNetEventHandler::OnRecvFarmCraft_UpdateUserItemInfo\`.
-- The method bodies match the previously traced behavior: the GET callback bulk-copies the supplied source tree into manager \`+0x30\` (and conditionally snapshots it to \`+0x40\`); the UPDATE callback upserts a 16-byte record into both \`+0x30\` and \`+0x40\`.
-- The names are direct diagnostic strings embedded at the exact callsites, not inferred from neighboring feature strings. They establish that these map population methods are FarmCraft network-event callbacks owned by \`CTRNetEventHandler\`.
+- `0x141632380` passes the string at `0x141F4BDB0` to the common logger. The string is exactly `CTRNetEventHandler::OnRecvFarmCraft_GetUserItemInfo`.
+- `0x141632410` passes the string at `0x141F4BDE8`. The string is exactly `CTRNetEventHandler::OnRecvFarmCraft_UpdateUserItemInfo`.
+- The method bodies match the previously traced behavior: the GET callback bulk-copies the supplied source tree into manager `+0x30` (and conditionally snapshots it to `+0x40`); the UPDATE callback upserts a 16-byte record into both `+0x30` and `+0x40`.
+- The names are direct diagnostic strings embedded at the exact callsites, not inferred from neighboring feature strings. They establish that these map population methods are FarmCraft network-event callbacks owned by `CTRNetEventHandler`.
 
 ### Consequence and boundary
 
-The Type155 \`+0x30\` byte-keyed map is populated/updated by the Client's FarmCraft GetUserItemInfo / UpdateUserItemInfo event path. This is a much narrower feature provenance than the earlier generic “external category map” description. It also suggests the byte key and associated DWORD/QWORD payload are part of FarmCraft user-item state, but their semantic field names and relation to the linked Type3 descriptor byte \`+0x04\` are **not yet proven**. Do not rename the byte to a FarmCraft category, item type, or ownership flag without tracing the FarmCraft ACK parser and its source record layout.
+The Type155 `+0x30` byte-keyed map is populated/updated by the Client's FarmCraft GetUserItemInfo / UpdateUserItemInfo event path. This is a much narrower feature provenance than the earlier generic “external category map” description. It also suggests the byte key and associated DWORD/QWORD payload are part of FarmCraft user-item state, but their semantic field names and relation to the linked Type3 descriptor byte `+0x04` are **not yet proven**. Do not rename the byte to a FarmCraft category, item type, or ownership flag without tracing the FarmCraft ACK parser and its source record layout.
 
 Next:
-1. Resolve the FarmCraft subprotocol/packet dispatch path that invokes \`CTRNetEventHandler::OnRecvFarmCraft_GetUserItemInfo\` and \`CTRNetEventHandler::OnRecvFarmCraft_UpdateUserItemInfo\`.
+1. Resolve the FarmCraft subprotocol/packet dispatch path that invokes `CTRNetEventHandler::OnRecvFarmCraft_GetUserItemInfo` and `CTRNetEventHandler::OnRecvFarmCraft_UpdateUserItemInfo`.
 2. Trace the Client ACK parser's construction of the source tree and 16-byte update record, recording each field's exact wire offset/width and the tree key comparator.
 3. Cross-check the Server's FarmCraft request/response handlers and stored procedures for the corresponding authoritative state. Do not use unrelated MyRoom/PC Room membership data as the producer of this map.
-4. Only after the wire key is known, compare it against the linked Type3 descriptor byte at \`+0x04\` and establish whether the Type155 \`0x438\` branch is intentionally checking FarmCraft state.
+4. Only after the wire key is known, compare it against the linked Type3 descriptor byte at `+0x04` and establish whether the Type155 `0x438` branch is intentionally checking FarmCraft state.
 
-Verification: direct disassembly of \`0x141632380–0x141632532\` and byte inspection of strings at \`0x141F4BDB0\` / \`0x141F4BDE8\` in the user-supplied executable (SHA-256 \`9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4\`). No Research resources were downloaded/copied. No production C# or SQL changed. No build, DB execution, or live Client test was performed.
+Verification: direct disassembly of `0x141632380–0x141632532` and byte inspection of strings at `0x141F4BDB0` / `0x141F4BDE8` in the user-supplied executable (SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`). No Research resources were downloaded/copied. No production C# or SQL changed. No build, DB execution, or live Client test was performed.
