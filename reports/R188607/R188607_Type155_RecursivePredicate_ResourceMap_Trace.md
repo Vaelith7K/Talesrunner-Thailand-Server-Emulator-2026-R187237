@@ -2241,3 +2241,16 @@ This pass rechecked the exact object offsets behind the User Info ACK insertion 
 - Keep all production implementation blocked on the exact R188607 record data owner and lifecycle contract. Do not introduce guessed DB fields or stale-key deletion behavior.
 
 Verification: exact recovered executable SHA-256 as recorded in §91; focused disassembly of 0x1406D03DB–0x1406D0521 and 0x140762040–0x140762140; full-disassembly exact-address scan for 0x142B2F520 and callsite audit for 0x1400CD2B0. Static analysis only. No production C#/SQL/opcode/config change, build, DB runtime, or Live Client test.
+
+
+### 2026-12-19 User Info owner initialization/reset call-chain recheck (§99)
+
+Fresh exact-EXE trace (SHA-256 verified against §91):
+
+- The broad state initializer at `0x1406C61A0` is called from the large static initialization routine at `0x1406C5B48` and from `0x14070F945` (inside routine `0x14070F930`). This confirms two call contexts: process/static initialization and a later reinitialization path. It does **not** establish that the latter is login, logout, account switch, reconnect, or a per-user boundary.
+- The initializer touches many distant state-object members and resets a byte at object+`0x93D8` to zero at `0x1406C66B8`. In this pass, no destructor/erase call with a proven argument of object+`0x93D8` was found in that initializer. The byte write alone does not prove that RB-tree nodes are freed or that the User Info map is cleared; do not equate it with a container teardown.
+- The parser still passes object+`0x93D8` to the keyed-tree insertion helper at `0x1406D03DB`. The apparent tension between a byte reset in the broad initializer and the helper's tree-header access remains unresolved at the exact object-layout level. Treat +`0x93D8` as the parser's tree-container address per §98, but do not assign lifecycle semantics to the byte reset.
+- `0x14070F930` invokes the initializer and then evaluates other state/argument-dependent branches, including a call through `0x1407DD4D0` and cleanup/notification helper `0x140029DD0`. Its callsite context is not independently identified as an account/session transition. A direct-call/reference scan found no additional static direct callsite for `0x14070F930`; a callback/vtable/indirect invocation remains possible but unproven.
+- Consequently, this pass narrows the initialization call graph but does not resolve the User Info map's account/session lifetime, nor prove that existing User Info nodes are erased during reinitialization. No field semantics for the remaining three record DWORDs are established.
+
+Verification: exact executable SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; focused disassembly `0x1406C5A80–0x1406C6743` and `0x14070F930–0x14070F9BA`; full-disassembly xref scan for `0x14070F930` and object offset `+0x93D8`. Static only; no production changes/build/DB runtime/live Client test.
