@@ -2310,3 +2310,24 @@ Verification: executable SHA-256 \`9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff
 - Server handler/DB work remains blocked on authoritative R188607 data ownership, lifecycle, and field meanings. No guessed table or 2021 procedure should be introduced.
 
 Verification: exact executable SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4; focused disassembly 0x1406D03CB–0x1406D03E7, 0x1406D04A2–0x1406D0526, 0x140762030–0x140762125, 0x1403F25F0–0x1403F2674, and 0x14002D220–0x14002D357. Static only; no production changes/build/DB runtime/live Client test.
+
+
+### 2026-12-19 User Info state initializer indirect-reference audit (§102)
+
+Fresh PE-layout verification and exact-EXE full-disassembly cross-check for the unresolved function pointer `0x14070F930`:
+
+- Re-parsed the PE section table rather than treating the raw file offset as a virtual address. The sole raw occurrence of the little-endian pointer `0x14070F930` is at file offset `0x1D77678`, which maps into `.rdata` at VA `0x141D78278` (RVA `0x1D78278`). This corrects the earlier unverified address interpretation.
+- The surrounding `.rdata` region is a dense sequence of function pointers from `0x1406EAA40` through several `0x1406EE...` routines; the target is followed by data pointer `0x1425D3CE8`, then more function pointers. This is consistent with an indirect-dispatch/function table region, but its owning type/table boundary is not yet proven.
+- Full-disassembly text contains no direct call or address-taking reference to `0x14070F930`; its only raw pointer occurrence is the `.rdata` entry above. Therefore the caller is likely indirect if this entry is active, but the exact callsite and dispatch index are not established.
+- Nearby constructor `0x1406C4AC0` stores distinct table addresses `0x141D782A8` and `0x141D78288` into static object `0x142A9C6E0` fields. Those are not the target entry address `0x141D78278`; adjacency alone does not prove that the constructor owns or dispatches the `0x14070F930` entry. A second initializer `0x1406C6800` likewise stores `0x141D782A8` / `0x141D78288` into an object, not `0x141D78278`.
+- The function body at `0x14070F930` still calls broad initializer `0x1406C61A0`, tests object+ `0x6638`, then invokes `0x1407DD4D0`; on success it writes bytes at +`0x28` and +`0x9369`. No account/login/reconnect label is justified by these facts. The +`0x93D8` tree reset/clear semantics remain unproven.
+
+**Conclusion:** this pass corrects the PE address and confirms a single indirect-table-like pointer occurrence, but it does not identify the table owner, virtual slot, caller, or lifecycle meaning. Do not treat the nearby constructor tables as the owner without a matching object/vtable proof. No production code, SQL, opcode, or config was changed; no build, DB runtime, or live Client test was performed.
+
+Next:
+1. Identify the exact table boundary/RTTI or registration metadata surrounding `0x141D78278`; prove whether it is a vftable, callback table, or another dispatch structure.
+2. Trace indirect reads/calls that can select the entry, then establish the concrete owner and call context of `0x14070F930`.
+3. Determine whether `0x1406C61A0` actually destroys/resets the RB tree at object+`0x93D8`, or merely initializes adjacent state; do not infer from the one-byte write.
+4. Continue Event manager +`0x30` reset/delete and ACK ordering analysis separately; User Info +`0x93D8` is a different object/member.
+5. Decode User Info/Event trailing DWORDs and crosswalk only exact R188607 resource data with current R188607 DB DDL/routines. Exclude 2021-only `UserEmblemAcquisitionList` and legacy procedure behavior.
+6. No production C#/SQL/opcode/config changes until ownership, lifecycle, field semantics, and current DB data owners are proven. No build/DB runtime/live Client test in §102.
