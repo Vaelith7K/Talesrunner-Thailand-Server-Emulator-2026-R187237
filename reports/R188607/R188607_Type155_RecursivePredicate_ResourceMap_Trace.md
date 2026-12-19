@@ -1709,3 +1709,32 @@ Therefore the Server source-level gap is now directly tied to the R188607 resour
 ### Verification / remaining boundary
 
 Research file blob SHAs: `essenmissioninfo.txt` `adcd2afaf3971d40261bd04ce7c2b0b61eef3851`; `essenmissionconditiongrouplist.txt` `63760bde61c1836a1bbe0880357c5fddbc4286bb`; `essenmissionconditiongroup.txt` `153ac214aa96134edf33c6b3d32bf4758f303804`. UTF-16LE decoding was used for the two mission/condition data files; row values above were read from the exact matching records. Server source files were re-read at the current branch head. No live DB query, stored-procedure execution, production C#/SQL edit, build, or Client test was performed. Next proof is the active DB mission registration/progress procedure body and then the authoritative Type155 ownership sources; implementation remains blocked until those data sources and all predicate branches are covered.
+
+
+
+## 85. Follow-up repository and Library search: progress/acquisition routine bodies remain unverified (2026-12-19)
+
+A targeted follow-up searched the current Server repository for the exact routine names `usp_mission_ConditionUpdateAchievedPoints` and `usp_emblem_AcquireEmblem`, and searched the user's Library for SQL definitions / CREATE PROCEDURE bodies for those routines. No matching routine body was returned by the repository code search or the relevant Library search results.
+
+The most relevant older Library SQL artifact surfaced by semantic search, `ข้อความที่วาง (2)(6).txt`, is a Shu database recovery proposal/diagnostic artifact. Exact text searches within that file returned no occurrence of either Type155 routine. It is therefore not a source for the missing mission-progress or Emblem-acquisition procedure contracts. Other surfaced Library artifacts are project instructions and investigation notes, not SQL routine definitions.
+
+### What this does and does not establish
+
+- The available checked-in/retrieved evidence still does not expose the body, parameter contract, transaction behavior, or target tables of `usp_mission_ConditionUpdateAchievedPoints`.
+- The available checked-in/retrieved evidence still does not expose the body or durable ownership tables of `usp_emblem_AcquireEmblem`.
+- A repository code-search miss and Library search miss do **not** prove that either routine is absent from the live R188607 database. The active database may contain routines not represented in the tracked SQL files or currently indexed Library artifacts.
+- Consequently, it remains unproven whether the mission progress procedure enforces accumulative/max semantics, rejects decreases, clamps values, or writes any durable progress table. The C# caller's submitted value must not be described as the final persisted value until the routine body is inspected.
+- No SQL/C# changes should be made on the basis of these search misses.
+
+### Next exact read-only evidence
+
+Request the following from the active R188607 database (definition metadata only; do not CALL either routine):
+
+```sql
+SHOW CREATE PROCEDURE usp_mission_ConditionUpdateAchievedPoints;
+SHOW CREATE PROCEDURE usp_emblem_AcquireEmblem;
+```
+
+Then capture `SHOW CREATE TABLE` for every table referenced by the returned procedure bodies. Separately inspect the exact Server Emblem user-info caller and obtain the definition of the routine it actually invokes; do not assume `usp_emblem_GetEmblemInfo` is the live per-user read path merely because a similarly named routine exists.
+
+Verification: GitHub code-search and Library semantic/exact-text search only. No live DB connection, SQL execution, C#/SQL production edit, build, or live Client test. This section records a bounded evidence search; it does not claim the routines are absent from the active database.
