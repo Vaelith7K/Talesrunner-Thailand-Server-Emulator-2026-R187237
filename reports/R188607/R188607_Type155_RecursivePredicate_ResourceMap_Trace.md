@@ -2578,3 +2578,27 @@ Next investigation batch:
 5. Only after these Client contracts are established, compare with current R188607 Server source/DB and identify proven gaps. Do not use 2021 schema as specification.
 
 No production code/SQL/opcode/config changes; no build, DB runtime, or live Client test.
+
+
+## §113 — Correction to TLS registry node layout: +0x30 is string length, not value (2026-12-20)
+
+A closer field-offset audit of the lookup loops in §112 identifies an important structural misinterpretation. The §112 description of node+`0x30` as an “associated qword” is withdrawn. Both lookup implementations treat node+`0x20` as a 0x20-byte string object, and node+`0x30` is the string's size/length member, not a separate value pointer.
+
+Evidence in `0x140710800`:
+- `lea rcx,[rbx+0x20]` selects the string object.
+- `cmp qword ptr [rcx+0x18],0xF` tests its capacity to decide inline versus heap-backed storage.
+- If capacity is greater than 15, `mov rcx,[rcx]` loads the heap string pointer.
+- `mov rdi,[rbx+0x30]` reads the string length (string object offset +0x10).
+- That pointer/length pair is passed to comparator `0x141BD2FE8`.
+
+The `0x1407DBFxx–0x1407DCxxx` lookup uses the same layout: it takes node+`0x20` as the string object, reads node+`0x30` as length, checks capacity at node+`0x38`, and compares against the requested key. This is standard small-string-optimized string handling, not evidence of an associated qword value at +0x30.
+
+**Corrected interpretation:** the proven node payload begins with a string key object at node+`0x20`; its length is node+`0x30` and capacity is node+`0x38`. The location and type of any mapped value, if the tree stores key/value pairs, remain unknown and must be recovered from the insertion/update code. §112's statement that an associated qword is stored at node+`0x30` is withdrawn. The two named keys and their lookup consumers remain valid findings.
+
+Next:
+1. Recover full node allocation size and field layout from insertion helper(s), including any mapped value beyond the string key.
+2. Trace actual insertion/update callsites using TLS object +`0x93C8` and prove who creates the two keys.
+3. Follow consumer branches and indirect calls only after key/value boundaries are established.
+4. Continue ACK map and Event manager lifecycle independently.
+
+No production code/SQL/opcode/config changes; no build, DB runtime, or live Client test.
