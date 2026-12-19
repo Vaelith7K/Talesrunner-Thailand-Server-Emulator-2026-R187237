@@ -1474,7 +1474,7 @@ Observed current Server structures:
 - RoomServer `FarmProtocol.cs` covers the separate ordinary Farm subprotocol (map-object, slot, farm item and related requests); its explicit enum does not name the two Client callback methods.
 - Current AgentServer `FarmHandle.cs` and RoomServer `FarmHandle.cs` expose ordinary Farm and FarmCraft map/slot handling. The inspected FarmCraft-related senders include map-data response, current-map item counts, and modify-map ACK; no explicit method named for the two Client user-item-info callbacks was found in these files.
 - AgentServer `FarmHolder.LoadFarmItemInfo()` loads `tblfarmitem(fdAvatarItemDescNum, fdFarmItemPosition)`; this is a distinct farm-item catalog lookup and is not evidence for the Client +0x30 category/counter map or its 16-byte update record.
-- The R188607 client opcode TSV contains the outer opcode 2158? No: the authored Server outer opcode is 2166; the TSV row for 2158 is unrelated. Do not infer a wire ID for the two inner callbacks from this source enum alone.
+- The R188607 Client opcode TSV maps RawWire 2158 to logical `eServer_FARM_CRAFT_PROTOCOL`; the Server-side outer enum value is 2166. This is the outer FarmCraft protocol mapping only and does not identify the inner IDs or payload schemas of the two user-item-info callbacks.
 
 ### Current conclusion and boundary
 
