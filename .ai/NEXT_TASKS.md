@@ -470,3 +470,12 @@ Next:
 - Next P0: identify the exact table/RTTI and indirect callsite for `0x14070F930`; then prove whether object+`0x93D8` is reset/freed by its lifecycle owner. Continue Event manager +`0x30` reset/ACK delta-vs-snapshot analysis independently.
 - Maintain strict separation: User Info map, Event presence tree, Acquire replacement/notification, Emblem presentation, and Type155 recursive ownership count.
 - Client R188607 is the primary specification. Do not use 2021-only `UserEmblemAcquisitionList` or legacy SP semantics. No guessed SQL/C# changes; no build, DB runtime, or live Client test claimed.
+
+
+## Current continuation — R188607 Type155 / Emblem (2026-12-19, §103)
+
+- §103 narrows the User Info map reset claim: `0x1406C61A0` writes only one byte at object+`0x93D8`; it does not prove qword tree reset or node cleanup. Other cleanup calls target distinct members (+`0x98E8`, +`0x98F0`, +`0x98F8`, +`0x94D0`).
+- Only two direct calls to `0x1406C61A0` were found (`0x1406C5B48`, `0x14070F945`); object lifecycle and indirect callers remain unresolved.
+- §102 pointer mapping remains valid; constructors reference neighboring `0x141D782A8`/`0x141D78288`, not target `0x141D78278`. Do not infer table ownership from adjacency.
+- Next: identify target table/indirect caller; trace the two initializer callers and exact object ownership; prove any +`0x93D8` tree destructor/reset by exact argument. Continue Event +`0x30` independently.
+- R188607 Client remains primary; no 2021-only table/procedure assumptions. No production changes/build/DB runtime/live Client test.
