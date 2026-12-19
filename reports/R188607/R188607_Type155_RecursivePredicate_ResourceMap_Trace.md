@@ -2602,3 +2602,30 @@ Next:
 4. Continue ACK map and Event manager lifecycle independently.
 
 No production code/SQL/opcode/config changes; no build, DB runtime, or live Client test.
+
+
+## §114 — RelayAbuseCheckCount consumer semantics: configured value scales a time window (2026-12-20)
+
+A deeper trace of the second RelayAbuse consumer establishes one concrete use of the value returned for `RelayAbuseCheckCount`. This narrows the meaning of the setting without claiming that its name describes a literal event counter.
+
+### Confirmed consumer path
+
+- Function `0x1407DC570` is called from `0x140710D1E`. It obtains the TLS object through `0x14003B050`, searches the TLS-object +`0x93C8` registry for `RelayAbuseCheckCount`, and then resolves the associated setting through the indirect getter at `0x141C67320` (call at `0x1407DC701`). The getter's EAX result is retained as a signed integer in EDI.
+- Later in the same function, it reads a prior DWORD timestamp/value from the object supplied by its caller at `[object+0x34]` (loaded at `0x1407DC7CE`), calls the clock provider at `0x141C671F8` (`0x1407DC7D5`), and computes current clock value minus that stored value.
+- It multiplies the setting result by `0x2710` (10,000 decimal) at `0x1407DC7DD`, compares the elapsed value against that product at `0x1407DC7E3`, and returns the unsigned-less-than result at `0x1407DC7E5`.
+
+**Defensible semantic statement:** in this consumer, the integer returned for `RelayAbuseCheckCount` is a multiplier for a 10,000-unit elapsed-time threshold. The function returns true when the measured elapsed value is below `setting × 10,000`. This is evidence of a time-window / interval parameter in this code path, not proof of a literal count threshold. The clock unit, configuration source, valid range, default, and relationship to the other RelayAbuse checks remain unverified.
+
+### Additional key-use boundary
+
+- The other direct `RelayAbuseCheckCount` literal references at `0x1406BE97E` and `0x1407DC21A` also occur in lookup/setting-resolution code. The first path stores the resolved signed integer into an owning object at +`0x110`; its caller `0x1406C0700` iterates per-entry records and invokes the initializer for those records. This is a separate consumer of the same setting, not a proven writer to the TLS registry.
+- The examined direct references to `RelayAbuseCheckType` and `RelayAbuseCheckCount` are consumers. No code that inserts either key into TLS-object +`0x93C8` has yet been identified. Do not claim the tree's writer set or mapped-value layout from these readers.
+- The TLS tree's +`0x93C8` destructor path remains proven; the incoming-object +`0x93D8` byte gate in `0x140710800` remains a distinct object field. Neither is evidence about the ACK-side +`0x93D8` map.
+
+Next:
+1. Identify the generic tree insertion helper and callers using the TLS object's actual +`0x93C8` member address; distinguish unrelated objects that happen to use the same displacement.
+2. Trace the setting getter at `0x141C67320` and its initialization/source to determine whether it parses a string, returns a typed setting, or resolves a server-setting entry.
+3. Continue the RelayAbuseCheckType downstream path and identify the owner/setter of the incoming object's +`0x93D8` gate.
+4. Keep ACK-side map ownership and Event manager clear/ACK ordering as independent investigations.
+
+No production code/SQL/opcode/config changes; no build, DB runtime, or live Client test.
