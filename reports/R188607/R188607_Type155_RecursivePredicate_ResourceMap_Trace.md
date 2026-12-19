@@ -2254,3 +2254,29 @@ Fresh exact-EXE trace (SHA-256 verified against §91):
 - Consequently, this pass narrows the initialization call graph but does not resolve the User Info map's account/session lifetime, nor prove that existing User Info nodes are erased during reinitialization. No field semantics for the remaining three record DWORDs are established.
 
 Verification: exact executable SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; focused disassembly `0x1406C5A80–0x1406C6743` and `0x14070F930–0x14070F9BA`; full-disassembly xref scan for `0x14070F930` and object offset `+0x93D8`. Static only; no production changes/build/DB runtime/live Client test.
+
+
+## §100 — User Info container reset-byte and adjacent tree teardown recheck (2026-12-19)
+
+### 100.1 The +0x93D8 write is a byte write, not a demonstrated tree reset
+- In broad state routine \`0x1406C61A0\`, instruction \`0x1406C66B8\` writes one zero byte to [object+0x93D8] (using the object base retained in RSI).
+- The ACK parser later passes the address \`object+0x93D8\` to \`0x140762040\`, whose first operation reads a qword from that address as the RB-tree header/sentinel pointer (§98).
+- Therefore the initializer's one-byte store must not be described as clearing the qword tree header or freeing its nodes. It changes only the least-significant byte of the qword. Given the alignment of ordinary RB-tree node/header allocations, that byte may already be zero; static evidence here does not establish the actual runtime value before the store.
+- This refines §99: the byte write is not evidence of a User Info map reset, and it does not establish a session/account boundary.
+
+### 100.2 The same broad routine tears down the adjacent +0x93C8 structure, not +0x93D8
+- In the tail of \`0x1406C61A0\`, code at \`0x1406C6E4F–0x1406C6E79\` passes \`object+0x93C8\` to generic tree cleanup \`0x1400A4A60\` and then frees a \`0x60\`-byte allocation associated with that member.
+- The adjacent \`object+0x93E0\` is separately passed to \`0x14002D080\`. No equivalent cleanup call with a proven argument of \`object+0x93D8\` appears in this routine's teardown sequence.
+- This is a useful negative boundary: the routine explicitly handles +0x93C8 and +0x93E0, while the User Info ACK tree at +0x93D8 is not shown being torn down here. It does not prove that +0x93D8 has no cleanup elsewhere, or that it leaks; other ownership/destructor paths remain possible.
+
+### 100.3 Shared User Info / Acquire map behavior remains distinct from lifecycle
+- User Info ACK parser uses \`0x140762040\` to insert records into the tree at \`object+0x93D8\` (§98).
+- Acquire ACK parser also derives the same \`object+0x93D8\` address before its keyed lookup/update path (§91). This supports the established shared keyed-map relationship between User Info and Acquire ACK records; it does not establish that the map is per-account or process-global.
+- Generic helper \`0x1405CB370\` is a keyed RB-tree lower-bound/search helper; it compares the incoming DWORD key against node key at \`node+0x1C\` and returns the candidate/sentinel position. It does not itself define record-field semantics or lifecycle.
+
+### 100.4 Result and remaining boundary
+- The earlier claim that the initializer resets a byte at +0x93D8 is retained as a literal instruction observation, but its interpretation is narrowed: it is not a tree clear.
+- The state object's ownership, caller context for \`0x14070F930\`, actual destructor/erase path for +0x93D8, and the three non-key User Info DWORD meanings remain unresolved.
+- No production implementation should be based on an assumed reset or per-user lifetime.
+
+Verification: executable SHA-256 \`9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4\`; full-disassembly inspection around \`0x1406C66B8\` and \`0x1406C6E4F–0x1406C6E85\`; focused disassembly \`0x1405CB370–0x1405CB3B6\` and \`0x14012BE80–0x14012BF89\`. Static only; no production changes/build/DB runtime/live Client test.
