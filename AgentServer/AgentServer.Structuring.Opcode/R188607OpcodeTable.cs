@@ -742,6 +742,20 @@ namespace AgentServer.Structuring.Opcode
    new Entry("eServer_GUG_GET_USER_ACK", 2473, 2468),
    new Entry("eServer_EXAM_DATA_PRIOR_REQ", 2485, 2480),
    new Entry("eServer_EXAM_DATA_PRIOR_ACK", 2486, 2481),
+   new Entry("eServer_EVENT_CHANNEL_USE_EVENT_PERIOD_POINT_REQ", 726, 3000),
+   new Entry("eServer_EVENT_CHANNEL_SCHEDULE_REWARD_GET_USER_INFO_REQ", 799, 3001),
+   new Entry("eServer_EVENT_CHANNEL_USE_DAY_PERIOD_POINT_REQ", 1070, 3002),
+   new Entry("eServer_EVENT_CHANNEL_GET_TEAM_LUCKYBAG_REQ", 1227, 3003),
+   new Entry("eServer_EVENT_CHANNEL_SCHEDULE_REWARD_RECEIVE_REWARD_REQ", 1579, 3004),
+   new Entry("eServer_EVENT_CHANNEL_GET_TEAM_LUCKYBAG_MATERIAL_REQ", 1797, 3005),
+   new Entry("eServer_EVENT_CHANNEL_GET_USER_POINT_REQ", 1811, 3006),
+   new Entry("eServer_EVENT_CHANNEL_USE_DAY_PERIOD_POINT_ACK", 450, 3007),
+   new Entry("eServer_EVENT_CHANNEL_GET_TEAM_LUCKYBAG_MATERIAL_ACK", 748, 3008),
+   new Entry("eServer_EVENT_CHANNEL_SCHEDULE_REWARD_RECEIVE_REWARD_ACK", 927, 3009),
+   new Entry("eServer_EVENT_CHANNEL_SCHEDULE_REWARD_GET_USER_INFO_ACK", 1007, 3010),
+   new Entry("eServer_EVENT_CHANNEL_GET_TEAM_LUCKYBAG_ACK", 1237, 3011),
+   new Entry("eServer_EVENT_CHANNEL_GET_USER_POINT_ACK", 1277, 3012),
+   new Entry("eServer_EVENT_CHANNEL_USE_EVENT_PERIOD_POINT_ACK", 2036, 3013),
   }.AsReadOnly();
   // Evidence-backed Farm Craft alias; logical 2166 maps to native R188607 wire 2158.
   public static readonly IReadOnlyList<KeyValuePair<ushort,ushort>> ApprovedRxEntries = new List<KeyValuePair<ushort,ushort>>{new KeyValuePair<ushort,ushort>(2158,2166)}.AsReadOnly();
