@@ -1584,3 +1584,38 @@ Next:
 4. Compare the proven Client calculation with Server MissionHolder.UpdateByCondition and determine the exact authoritative Type155 implementation gap. Do not modify production code/SQL until the result semantics and persistence path are proven.
 
 This section narrows and supersedes any reading of §§78–79 that Type155 is itself the Emblem Status/stat-calculation subsystem. The direct-call evidence remains valid; the subsystem interpretation is corrected. Static analysis only; no Research resources copied, no production changes/build/DB/live test.
+
+
+## 81. Type155 return semantics proven: count of qualifying EmblemInfo rows (2026-12-19)
+
+The Type155 dispatch target was re-disassembled directly, resolving the main open question from §80.
+
+### Exact dispatch and return path
+
+- The evaluator at 0x14172DC30 reads the condition type from the condition record at [record +0x08], subtracts 2, and dispatches through the indexed jump table at 0x1417324A8 / 0x1417325E8.
+- For condition type 155, the table resolves to branch 0x1417321CA. This is the exact Type155 case, not a nearby case inferred from function order.
+- Branch 0x1417321CA obtains the Emblem manager through 0x141043A30, calls the EmblemInfo enumerator 0x14104B110 with an output vector, then calls 0x14034FCD0 on that vector.
+- 0x14034FCD0 is directly verified as a vector-size helper: it returns (end pointer - begin pointer) / 8.
+- The Type155 branch moves that vector size into the evaluator's result register, destroys the temporary vector, and returns through the evaluator's common epilogue at 0x14173093F / 0x141730942.
+
+### Proven Type155 meaning
+
+**Type155 returns the number of EmblemInfo records that pass the Client's descriptor-backed enumeration/ownership filter.** The filter is not a simple count of rows in EmblemInfo: 0x14104B110 iterates EmblemInfo records, resolves their ItemDescEx-linked descriptor, requires the descriptor type check and linked descriptor, and only appends records when recursive ownership predicate 0x140CB7B10 succeeds. That predicate preserves both normal Type3 and special recursive Type4 behavior, plus the additional auxiliary branches already documented.
+
+This matches the R188607 mission crosswalk for mission 23769 / group 13360 / condition 62333: condition type 155, operator 2, objective “칭호 %d개 획득” (“Acquire %d titles”). The Type155 condition's measured value is therefore the count of currently qualifying/acquired titles according to the Client EmblemInfo + ItemDesc/ItemDescEx ownership rules. The mission's operator/target then determines whether that count satisfies the condition.
+
+### Consequence for the Emblem model and Server work
+
+- Emblem remains the two-part feature described by the user: display/presentation and Emblem-derived Character Status.
+- Type155 is not a third Emblem subsystem and does not itself calculate Emblem-derived Character Status. It is a mission-condition evaluator that counts qualifying EmblemInfo/title entries.
+- Type3 is the normal descriptor path; Type4 is the special recursive descriptor path. Both contribute to the Type155 count when the recursive predicate succeeds.
+- Server implementation must compute the same count from the authoritative per-character/account Emblem/title ownership state and matching descriptor relationships. Merely loading EmblemInfo rows or trusting a client-submitted progress value is insufficient to reproduce the Client calculation.
+
+### Remaining Server mapping
+
+1. Identify the authoritative Server-side Emblem/title ownership state corresponding to the Client predicate, including any non-inventory auxiliary ownership sources.
+2. Map the exact ItemDescEx -> base ItemDesc relationships for all counted EmblemInfo rows, preserving Type3 and Type4 semantics.
+3. Trace the mission 23769 / condition 62333 update path and replace/augment client-supplied Type155 progress only after the Server can recompute this count authoritatively.
+4. Keep the Emblem display and Emblem-derived Character Status paths separate from the Type155 mission-condition count.
+
+Verification: disassembly of 0x14172DC30 and exact type-155 dispatch branch 0x1417321CA–0x1417321EF; direct helper disassembly of 0x14034FCD0 confirms vector-size semantics. Uploaded executable SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. Static analysis only; no Research resources copied, no production C#/SQL changes, build, DB execution, or live Client test.
