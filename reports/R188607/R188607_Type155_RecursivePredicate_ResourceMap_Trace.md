@@ -1526,3 +1526,39 @@ Emblem has the two user-established functional sides: (1) presentation/display a
 3. Map the resulting Client Status inputs to the Server's existing EmblemInfo and status pipeline; determine the precise missing implementation only after the Client dataflow is established.
 
 Evidence: direct-call xref scan and PE disassembly of the uploaded executable SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Static analysis only. No Research resources copied; no production C#/SQL changed, build, DB execution, or live Client test.
+
+
+## 79. Type155 status-path callsites and EmblemInfo collection consumers (2026-12-19)
+
+A fresh disassembly pass on the exact uploaded R188607 executable (SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4) expanded the direct-call evidence from §78. This confirms that Type155 is used as a calculation inside status-related record processing; it is not a standalone Emblem unlock/display test.
+
+### Status calculation callsite A — 0x1400F4230
+
+- Enclosing routine begins at 0x1400F4230 and calls Type155 evaluator at 0x1400F440C.
+- It iterates DWORD keys from a vector returned by 0x141726FE0, resolves each key through a descriptor tree, and checks descriptor state before entering the calculation loop.
+- For a selected per-status record, the caller loads the record's DWORD at +0x08 into EDX and passes the record-associated context object (loaded from an object field at +0x10) in RCX to 0x14172DC30.
+- The integer return is retained and compared against the current record's DWORD at +0x04. The comparison controls whether this record satisfies the current calculation branch. The routine also has a special record-type branch for value 0x47, where it obtains a float-derived value through 0x1417292B0 and converts it to an integer before the same comparison.
+- If the vector is empty, or no qualifying record is processed, the routine falls back to 0x1400F3200 and compares that result with the same per-record threshold. This establishes that Type155 is one calculation path within a larger status-condition evaluation routine, not the whole Emblem subsystem.
+
+### Status calculation callsite B — 0x14020F31B
+
+- Enclosing routine starts at 0x14020F0BC; it iterates DWORD keys from a vector stored at object offset +0x98 and resolves them through a descriptor tree.
+- In the record-dispatch portion, it obtains the associated context pointer from record +0x10, checks it for null, loads record DWORD +0x04 into EDX, and calls 0x14172DC30 at 0x14020F31B.
+- The following instructions load record DWORD +0x10 into the local result register, and the enclosing routine continues its record processing. The complete downstream interpretation of this second call's result still needs tracing; do not assume it is an Emblem display path.
+
+### EmblemInfo enumeration helper consumers
+
+- Caller 0x140436557 builds an EmblemInfo-derived collection using 0x14104B110, then passes the returned collection to 0x1400E7AC0 with destination object field +0x20. A second collection is built by 0x14104B3D0 and passed to the same destination object's field +0x38. This routine owns at least two adjacent collections, but their user-facing labels/semantics are not identified by the callsite alone.
+- Caller 0x1404377BF likewise builds a collection using 0x14104B110 and assigns it to destination field +0x20; it then builds a second collection via 0x14104B3D0 and assigns that to field +0x38. The two callers therefore share the same paired collection-building pattern. This is not enough to label one as display and the other as Status; that distinction must come from the owning objects' readers/consumers.
+
+### Updated conclusion and next trace
+
+The user-defined two-part Emblem model remains the correct framing: (1) display/presentation and (2) Status calculation. Type155 evaluator is directly present in the Status-calculation path. The EmblemInfo enumeration helper produces a collection consumed by two owners, each of which also builds a parallel collection; the exact relationship of those collections to the display side versus Status side remains unproven. Do not describe Type155 as unlocking/claiming Emblems.
+
+Next:
+1. Trace the reads/consumers of the two owner fields +0x20 and +0x38 populated by the EmblemInfo enumerator callers at 0x140436557 and 0x1404377BF; identify which is presentation and which feeds Status, if either.
+2. Finish the downstream dataflow from the second evaluator caller 0x14020F31B, including the meaning of the selected record's +0x04 and +0x10 fields.
+3. Finish the first caller's record schema and trace how the Type155 integer result contributes to the final Status output.
+4. Only then map the exact inputs/outputs onto the Server's existing Emblem and Status pipeline. Do not change production C#/SQL before that mapping is supported.
+
+Verification: llvm-objdump disassembly of 0x1400F3200–0x1400F4557, 0x14020F0BC–0x14020F381, 0x1404364C0–0x14043659E, and 0x140437790–0x140437849. Static analysis only. No Research resources downloaded/copied; no production C#/SQL changes, build, DB execution, or live Client test.
