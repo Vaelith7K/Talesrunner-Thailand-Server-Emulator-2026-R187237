@@ -105,3 +105,33 @@ The current Server branch was inspected after the GUI trace:
 This confirms a concrete server gap: raw 2168 is not currently routed as the R188607 Stock Exchange protocol by the opcode table or the inspected named dispatch cases. It must not be “fixed” by reusing the legacy Exchange handler: that handler implements a different request/response family and calls legacy exchange procedures.
 
 This is a routing inventory only. Before adding a dedicated 2168 route, the ten nested command layouts and their matching response serializers must be tied to actual Client request/receive callsites. No 2168 mapping or dispatch code was added in this increment.
+
+
+## 7. Detailed GUI workflow evidence
+
+A second pass extracted the complete printable control-name/resource-string inventory from all ten exchange GUI files. The following workflow surfaces are now established from Client resources:
+
+| Surface | Client controls / labels observed | What the GUI establishes |
+|---|---|---|
+| Main Exchange | `PrevBtn`, `NextBtn`, `PageText`, `Name`, `RecentPrice`, `LowestPrice`, `ItemDlg01..10`, `ItemSearch`, `SearchBtn`, `RefreshBtn`, `SalesTableBtn`, `SellBtn` | A paged item catalogue with name/search and price sorting/filter controls, refresh, entry to sales table, and sell flow. |
+| Sales table | `ItemDlg01..08`, `Record`, `PrevBtn`, `NextBtn` | A separate paged sales-list surface with a record-history entry point. |
+| Sales-table item dialog | `ItemName`, `ItemPrice`, `ItemPrice2`, `CancleBtn`, `GetBtn`, `ExpirationBtn` | Per-listing details and distinct cancel, get/claim, and expiration-related UI actions. The precise meaning/packet mapping of each action still needs code-callsite proof. |
+| Record popup | `ItemDlg01..08`, `Record`, `PrevBtn`, `NextBtn` | A separate paged record/history surface. |
+| Record item dialog | `ItemName`, `ItemPrice`, `ItemPrice2`, `CancleBtn`, `GetBtn`, `ExpirationBtn` | Reuses the same visible item-action vocabulary in the record detail surface. |
+| Sell flow | `SellingPrice`, `LowestPrice`, `Limit` (default text `00 / 20`), `Commission` (default text `10%`), `RealTakePrice`, `SellBtn`, `ItemDlg01..20` | Sell submission has a price input, a 20-slot display/limit, a commission display, and a calculated take-home amount. The displayed 10% is a GUI default/label, not sufficient proof of server-side fee rules. |
+| Buy confirmation | `GoodsName`, `MyPoint`, `Price1`, `Price2`, `Buy`, `Cancel` | A purchase confirmation surface compares the user's points with a price and exposes confirm/cancel actions. |
+| Sell OK | `SellBtn`, `ItemName`, `LowestPrice`, `RealTakePrice`, `SellingPrice` | A post-sell/result surface shows the submitted price and take-home price. |
+| OK popup | `buyBtn`, `buyBtnCopy` | Generic confirmation/continuation controls; exact command association not established. |
+
+### Resource dependency correction
+
+The 2025 Atelier parent GUI embeds legacy 2022 JSCompany item-dialog resources for repeated item slots. The 2025 Atelier resource tree also contains corresponding 2025 item-dialog variants, including:
+- `2025_atelier_exchange_itemdlg.gui`
+- `2025_atelier_exchange_salestablepopup_itemdlg.gui`
+- `2025_atelier_exchange_salestablepopup_recordpopup_itemdlg.gui`
+
+This means the parent GUI includes mixed-generation nested-resource references. Do not normalize all embedded references to 2025 paths in a client patch or server-side assumption; preserve the actual R188607 resource references.
+
+### Protocol boundary
+
+These controls prove the existence of distinct user-visible actions (browse/search, sort/filter, refresh, open sales table, sell, buy confirmation, record/history, cancel, get/claim, and expiration-related display/action). They do not prove that each action is a separate subcommand. One UI action may share a command with another action or carry an operation discriminator in the body. The ten known nested command groups must still be enumerated from the native Client packet construction and receive code, not inferred from GUI labels.
