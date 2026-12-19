@@ -1683,3 +1683,29 @@ The trace does contain ordinary character-avatar reads, including a call request
 To close the DB-side gaps without guessing, obtain from the actual R188607 database: (1) the mission/group/condition rows including the mission's kind/type and the condition's type/operator/target; (2) `SHOW CREATE PROCEDURE usp_emblem_AcquireEmblem`; (3) `SHOW CREATE PROCEDURE usp_emblem_GetEmblemInfo` if that routine exists, plus the actual procedure called by the Server's Emblem user-info request; and (4) `SHOW CREATE TABLE` for every table referenced by those procedure bodies. Capture definitions only; do not CALL potentially stateful procedures as part of this investigation. If the live names differ, use the exact names discovered from the C# caller and DB metadata.
 
 Verification: Library activity-trace inspection and current-branch report review only. No live DB connection, no SQL execution, no production C#/SQL edit, no build, and no Client test. This section narrows the earlier §82 unknowns; it does not resolve them.
+
+
+## 84. R188607 mission resources prove Type155 mission kind and exact condition tuple (2026-12-19)
+
+The Research repository's exact R188607 mission resources were inspected directly from branch `main`:
+
+- `script/mission/essenmissioninfo.txt` (UTF-16LE): row `23769,15,...` proves Mission 23769 is configured with `fdKind=15`.
+- `script/mission/essenmissionconditiongrouplist.txt`: row `27539,23769,13360` maps Mission 23769 to Group 13360.
+- `script/mission/essenmissionconditiongroup.txt` (UTF-16LE): row `62333,13360,155,2,2100000000,true` proves Condition 62333 belongs to Group 13360, has condition `fdType=155`, operator type 2, goal point 2,100,000,000, and `fdAccumulative=true`.
+
+This closes the previous resource-level uncertainty in §82/§83: Mission 23769 is not merely a possible kind-15 mission; its R188607 client configuration explicitly sets kind 15. The condition is also explicitly accumulative. This does not, by itself, prove that a particular live account has mission 23769 loaded in `User.Mission.MissionInfo`; the Server's `UpdateByCondition` requires that per-user entry and requires its runtime `MissionKind` to equal the supplied kind.
+
+### Consequence for the inspected Server path
+
+The exact C# path was re-read:
+
+1. `Mission.Handle_UpdateMission` parses kind, mission number, and condition/value pairs, validates condition membership against loaded `ConditionGroupInfo` / `ConditionInfo`, then calls `MissionHolder.UpdateByCondition`.
+2. The kind-15 branch requires the user's mission entry and matching `MissionKind=15`.
+3. The only special authoritative recomputation in that branch is condition type 154. Condition 62333 is type 155, so it does not enter the Type154 exception.
+4. For condition 62333, the incoming client value is passed into `mission_ConditionUpdateAchievedPoints`; no Type155 predicate recomputation is present in the inspected branch. The code's accumulative definition is loaded, but this branch does not apply a general Type155 monotonic/max rule before submitting the value.
+
+Therefore the Server source-level gap is now directly tied to the R188607 resource definition: if Mission 23769 is loaded for the account and the Client submits its normal kind-15 update, the inspected Server path does not derive the Type155 count from authoritative EmblemInfo + ItemDescEx + ownership state. It accepts the supplied achievedPoint as the candidate persistence value (subject to the stored procedure's still-unverified behavior). Do not claim that the DB ultimately persists arbitrary decreases until `usp_mission_ConditionUpdateAchievedPoints` is inspected.
+
+### Verification / remaining boundary
+
+Research file blob SHAs: `essenmissioninfo.txt` `adcd2afaf3971d40261bd04ce7c2b0b61eef3851`; `essenmissionconditiongrouplist.txt` `63760bde61c1836a1bbe0880357c5fddbc4286bb`; `essenmissionconditiongroup.txt` `153ac214aa96134edf33c6b3d32bf4758f303804`. UTF-16LE decoding was used for the two mission/condition data files; row values above were read from the exact matching records. Server source files were re-read at the current branch head. No live DB query, stored-procedure execution, production C#/SQL edit, build, or Client test was performed. Next proof is the active DB mission registration/progress procedure body and then the authoritative Type155 ownership sources; implementation remains blocked until those data sources and all predicate branches are covered.
