@@ -232,3 +232,26 @@ The implementation plan for outer raw 2168 is therefore:
 ### Current status
 
 This is an implementation constraint and architecture decision grounded in the existing profile-specific GuildMatch pattern. It is not a claim that Stock Exchange has been implemented. No Stock Exchange production handler, mapping, packet serializer, or SQL has been added; native 2168 command layouts remain unproven.
+
+
+## 13. Receive-pipeline and fail-closed routing audit
+
+A further source audit traced the actual receive boundary and the profile-specific adapter pattern more precisely.
+
+### Receive boundary facts
+
+- `ClientConnection` snapshots one immutable `ProtocolProfile` when the connection is constructed. `HandleReceived` reads the incoming 16-bit raw wire opcode, resolves it through `Profile.Rx.Resolve(wire, ...)`, records raw/logical provenance, and then performs profile-specific raw-wire interceptions before entering the ordinary logical-opcode switch.
+- The R188607 GuildMatch adapters are called by explicit raw-wire checks in that pre-switch section. Each adapter also validates the connection's profile internally. This gives two barriers: the connection dispatch guard and the handler guard.
+- R187237 has separate raw-wire checks and a separate adapter. Its raw values are not routed through the R188607 adapter. The source therefore provides a concrete two-profile pattern suitable for Stock Exchange.
+- The existing `SendAsyncRaw` path writes a packet without applying the outer TX opcode resolver a second time. Its use is appropriate only after a profile-specific serializer has already placed the correct raw wire opcode in the packet. Normal `SendAsync` remains the logical-opcode path and applies `Profile.Tx.Resolve`.
+
+### Why the generic fallback is not a safe Stock Exchange implementation
+
+- The ordinary lobby unhandled path contains many explicit cases, including feature-specific handlers, empty ACK compatibility stubs, and ignored notifications. Its default branch logs the opcode and consumes the remaining body; it does not implement an unknown nested protocol.
+- `PackedAckMap` is also not a suitable Stock Exchange route: it maps known logical request opcodes to ACK opcodes and emits generic packed responses. It has no native 2168 Stock Exchange request/ACK contract.
+- Consequently, leaving raw 2168 to reach a generic fallback would at best consume it without the required market behavior. Adding it to a generic empty-ACK map would be unsafe because the Stock Exchange is a nested protocol with unverified command-specific bodies and state transitions.
+- The safe future route is an explicit R188607 raw-2168 interception before the legacy logical switch, guarded by `Profile.ProfileId == "R188607"`. The handler must validate the complete outer header, command discriminator, body length, and command-specific fields before any state mutation. Unknown or malformed commands must be logged and rejected/consumed deliberately, never delegated to legacy `ExchangeHandle` or a generic ACK stub.
+
+### Evidence boundary
+
+This audit verifies the server-side routing mechanics and identifies the exact insertion boundary. It does not identify the Stock Exchange's inner command values, request layouts, ACK layouts, or transaction rules. Those remain gated on R188607 client-native callsite evidence. No production handler, opcode mapping, serializer, database object, or guessed packet structure was added in this increment.
