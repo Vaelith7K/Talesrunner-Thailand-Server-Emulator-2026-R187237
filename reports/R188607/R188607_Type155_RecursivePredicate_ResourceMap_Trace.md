@@ -1662,3 +1662,24 @@ The existing EMBLEM_USER_INFO_LIST_REQ and EMBLEM_EVENT_LIST_REQ handlers are st
 5. Implement a server recomputation only after mission kind, data ownership, and all Type3/Type4/auxiliary semantics are established.
 
 Verification: GitHub source inspection on branch work/r187237-room-inner-opcode-compat; no live SQL procedure body execution, no DB access, no C# or SQL production edit, no build or live Client test.
+
+
+## 83. Available DB evidence classified: SQL activity trace is not routine definition (2026-12-19)
+
+A Library search for `usp_emblem_AcquireEmblem`, `CREATE PROCEDURE usp_emblem_AcquireEmblem`, and `usp_emblem_GetEmblemInfo` surfaced the user's 2026-11-25 file `ข้อความที่วาง (1)(20261125-112241).txt`. Reading the file shows it is a captured MySQL client/session activity trace, not a schema dump or stored-procedure-definition export. Its visible records include procedure-discovery/SHOW CREATE requests for many unrelated routines and selected executed SELECT statements, but no request or returned body for `usp_emblem_AcquireEmblem` or `usp_emblem_GetEmblemInfo`.
+
+The trace does contain ordinary character-avatar reads, including a call request for `usp_getCharacterAvatarItem(1, -1, -1)`, and SELECTs against `tblAvatarUserCharacter` / `EssenAvatarItemCPKRef`. This is consistent with the already identified normal Avatar inventory path, but does not establish the complete Type155 ownership predicate or any Emblem acquisition persistence. The file also includes user/account query material and is treated only as a private diagnostic artifact; no account values are reproduced here.
+
+### Evidence boundary
+
+- The activity trace does **not** prove that the Emblem routines are absent from the live database; it only shows that this captured session artifact does not contain their definitions or requests.
+- It does **not** expose the actual body, parameters, return contract, transaction behavior, or target tables of `usp_emblem_AcquireEmblem`.
+- It does **not** expose the actual per-user Emblem-list procedure or establish which DB table is the authoritative source for Type155-qualified title ownership.
+- The presence of `usp_getCharacterAvatarItem` and avatar-table SELECTs is not proof that ordinary inventory alone reproduces Client Type155, because the Client predicate has separately proven auxiliary manager branches.
+- No mission definition/kind rows for mission 23769 / group 13360 / condition 62333 are present in this trace.
+
+### Next targeted evidence request (read-only)
+
+To close the DB-side gaps without guessing, obtain from the actual R188607 database: (1) the mission/group/condition rows including the mission's kind/type and the condition's type/operator/target; (2) `SHOW CREATE PROCEDURE usp_emblem_AcquireEmblem`; (3) `SHOW CREATE PROCEDURE usp_emblem_GetEmblemInfo` if that routine exists, plus the actual procedure called by the Server's Emblem user-info request; and (4) `SHOW CREATE TABLE` for every table referenced by those procedure bodies. Capture definitions only; do not CALL potentially stateful procedures as part of this investigation. If the live names differ, use the exact names discovered from the C# caller and DB metadata.
+
+Verification: Library activity-trace inspection and current-branch report review only. No live DB connection, no SQL execution, no production C#/SQL edit, no build, and no Client test. This section narrows the earlier §82 unknowns; it does not resolve them.
