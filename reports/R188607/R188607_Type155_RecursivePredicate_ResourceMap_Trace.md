@@ -1810,3 +1810,39 @@ Obtain read-only `SHOW CREATE TABLE` output for:
 Also inspect the Server-side serializer that constructs the four procedure arguments and the exact Emblem user-info request caller. Confirm whether the comma-delimited lists include trailing commas, whether the connection uses FOUND_ROWS semantics, and whether the Emblem user-info path reads `tblEmblemUserInfo` or another routine/table.
 
 No production C#/SQL changes, live procedure calls, build, or live Client test were performed for this section. The only new live-DB evidence here is the procedure-definition text supplied by the user.
+
+
+## §88 — Mission update serialization and legacy Emblem routine provenance boundary (2026-12-19)
+
+### 88.1 Current Server serializer rechecked from the active branch
+
+Inspected the current branch source directly:
+- `AgentServer/AgentServer.Packet/Mission.cs` (blob `2c00b4952e74e4e192347c8e242284b87ae79ac3`).
+- `AgentServer/AgentServer.Holders/MissionHolder.cs` (blob `3c37e93ddfa1c2ca76d1bab5ddc68a55bbbae9d2`).
+
+The kind-15 `MissionHolder.UpdateByCondition` path serializes all three comma-delimited lists with a trailing comma for every tuple:
+- `missionNums += $"{missionNum},"
+- `conditionNums += $"{condition.Key},"
+- `points += $"{achievedPoint},"
+
+Therefore the supplied `usp_mission_ConditionUpdateAchievedPoints` parser loop that consumes comma-terminated tokens is compatible with the current C# caller's list format. The previously open trailing-comma/truncation concern is closed for this caller; do not report it as a bug.
+
+The current code also skips persistence when the incoming achieved point equals the already loaded value and returns that existing value in `mcinfo`. This avoids the no-change UPDATE / `ROW_COUNT()=0` duplicate-insert edge for unchanged values on this call path. It does not resolve the broader DDL/connection semantics for other callers.
+
+### 88.2 Type155 authority gap remains confirmed in current Server source
+
+For `kind == 15`, current code only replaces the incoming value with an authoritative value when the condition definition is Type154 and the Individual Record distance read succeeds. All other condition types, including Type155, still use the client-supplied value before calling `Mission.mission_ConditionUpdateAchievedPoints`. The active source path is therefore still not server-authoritative for Type155.
+
+This is a source-level finding. Do not add a Type155 override until the Client ownership inputs can be reproduced from R188607-owned data and the current Server's exact DB source has been established.
+
+### 88.3 Legacy Emblem procedure must not be treated as R188607 schema evidence
+
+The user explicitly corrected that `UserEmblemAcquisitionList` belongs to the 2021 database and is not part of R188607. Consequently, the supplied `usp_emblem_AcquireEmblem` body that references that table has **unverified/legacy provenance** and is excluded from the R188607 implementation contract. Its statements about grants, rank, deletion, notices, or table dependencies must not be used to design R188607 handlers or SQL.
+
+Do not create `UserEmblemAcquisitionList`, restore a 2021 table, or transplant that procedure. Obtain the actual R188607 Emblem request/response contract and current R188607-owned persistence source from Client R188607 behavior, current Server callsites, and current DB evidence. If no corresponding current table/procedure exists, design the required R188607 data model from the proven Client contract rather than reviving the legacy one.
+
+### 88.4 Current implementation gate
+
+Still not safe to implement Type155 persistence/recomputation because the full Client predicate inputs are not yet all mapped to authoritative R188607 Server data. In particular, the ordinary Avatar inventory path is only one branch; Type4 recursion and auxiliary manager maps need exact current producers and row/key semantics. Keep the production C# and SQL unchanged until those inputs and their lifecycle are established.
+
+No production C#/SQL/opcode/config change, build, DB runtime, or live Client test was performed in this pass.
