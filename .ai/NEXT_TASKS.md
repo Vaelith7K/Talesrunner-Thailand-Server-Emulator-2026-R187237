@@ -320,3 +320,21 @@ Next:
 3. Crosswalk exact record fields to current R188607 DB tables/procedures and only then implement User Info/Event read handlers.
 4. Continue Type155 recursive ownership/server-authority work separately; ACK record lists are not substitutes for its EmblemInfo -> ItemDescEx -> ownership predicate.
 5. No production C#/SQL/opcode/config change, build, DB runtime or live Client test in §91.
+
+
+### 2026-12-19 Event state consumer / Acquire notification trace (§92)
+
+Fresh exact-EXE follow-up, same SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4:
+
+- Event ACK 24-byte records are inserted into Emblem manager tree +0x30, keyed by DWORD0. A 0x40-byte node stores the 20-byte tail at +0x28..+0x3F. Getter 0x141047780 returns the payload pointer for a matching key.
+- Three direct getter callsites (0x141041B16, 0x1413B1AE7, 0x1413B25E8) only test returned pointer for null/non-null. Current proven use is Event-state existence gating; five DWORD semantics remain opaque. Do not confuse separate manager +0xE0 table with Event tree +0x30.
+- User Info parser reads 16-byte/four-DWORD records. The original 16-byte record is retained as the keyed value; its first DWORD is duplicated as tree key. All four field labels remain unknown.
+- Acquire ACK updates that same keyed User Info map, then callback emits generic internal notification code 0xF1 via packet code 0x005E. The wrapper ignores forwarded EDX (Emblem key), so the generated notification payload does not contain that key.
+- Full details and static-only boundary: reports/R188607/R188607_Type155_RecursivePredicate_ResourceMap_Trace.md §92.
+
+Next:
+1. Trace all alternate readers/UI consumers of User Info map +0x93D8 and Event node tail; current direct consumers do not name the fields.
+2. Determine authoritative R188607 DB/resource owner for each record field from current schema and Client resource, not legacy 2021 artifacts.
+3. Keep Emblem display state, Event state, Acquire notification and Type155 ownership counting separate.
+4. Implement only after all record fields and current R188607 data owners are proven; no guessed field names or SQL columns.
+5. No production code/SQL/opcode/config changes, build, DB runtime, or Live Client test in §92.
