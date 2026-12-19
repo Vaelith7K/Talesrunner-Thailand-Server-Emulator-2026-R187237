@@ -2485,3 +2485,26 @@ Next:
 4. Decode User Info/Event wire fields and verify R188607 database contracts before proposing any changes.
 
 No production code/SQL/opcode/config changes; no build, DB runtime, or live Client test.
+
+
+## §110 — Correction: TLS destructor does not prove cleanup of the +0x93C8 member (2026-12-20)
+
+A direct re-check of the complete disassembly around constructor `0x1406C4AC0`, destructor `0x1406C6800`, and their exact member references narrows the §108–§109 conclusion. The earlier statement that destructor `0x1406C6800` walks and frees the tree initialized at TLS-object `+0x93C8` was not supported by the actual instructions and is withdrawn.
+
+Verified facts:
+
+- TLS accessor `0x14003B050` allocates `0xADA0` bytes at `0x142A9C6E0`, invokes constructor `0x1406C4AC0`, registers callback `0x141C4C420`, and stores the object in TLS slot `0x2C`.
+- Constructor `0x1406C4AC0` initializes a container member at `0x142AA5AA8`, exactly TLS-object base + `0x93C8`, by calling generic initializer `0x14008EE60` at `0x1406C56DA`. The helper initializes a sentinel-based tree header.
+- Callback `0x141C4C420` transfers to `0x1406C6800`. That destructor definitely destroys other members, including a tree rooted through TLS-object +`0x98A8` (node/payload cleanup and 0x60-byte sentinel free in `0x1406C6874–0x1406C6965`), plus numerous separately addressed members.
+- The inspected body of `0x1406C6800` does not contain a corresponding access to TLS-object +`0x93C8`. Therefore its TLS callback registration does **not** establish that the +0x93C8 tree is destroyed by this destructor. The +0x93C8 member may be handled elsewhere, may have a distinct lifecycle, or may be left unhandled; current static evidence does not decide among these.
+- Generic initializer `0x14008EE60` has additional callers at `0x1400A1931` and `0x1406C5A3B`; the latter initializes a separate global member at `0x142AA5FE0`, not the TLS +`0x93C8` member. These callsites must not be conflated.
+
+**Corrected conclusion:** the TLS object contains a sentinel-based container at +`0x93C8`, initialized by `0x14008EE60`. The registered TLS destructor `0x1406C6800` is proven to clean other object members, including +`0x98A8`, but cleanup of +`0x93C8` remains unproven. §109's assertion that the +`0x93C8` tree was freed by this destructor is withdrawn. The ACK-side +`0x93D8` map remains a separate unresolved object context.
+
+Next:
+1. Search every access to TLS object +`0x93C8` through the object returned by `0x14003B050`, not merely displacement matches across unrelated objects; identify its lookup/insert/erase helpers and any destructor/clear caller.
+2. Trace the two other generic initializer callsites and identify their actual member owners, keeping the global +`0x142AA5FE0` container separate.
+3. Continue ACK map owner/lifecycle and Event manager clear/ordering independently.
+4. Decode wire record semantics and R188607 DB contracts only after object and call paths are proven.
+
+No production code/SQL/opcode/config changes; no build, DB runtime, or live Client test.
