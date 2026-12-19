@@ -2394,3 +2394,24 @@ Next:
 3. Continue Event manager +0x30 clear/delete and ACK ordering independently.
 4. Decode User Info/Event trailing DWORD semantics and crosswalk exact R188607 resources to current schema/procedure contracts.
 5. Apply compatibility-first schema policy: preserve verified working schema and behavior; extend or alter only proven R188607 incompatibilities. 2021 material remains reference-only.
+
+
+## §106 — Object-identity qualification for the +0x93D8 field (2026-12-20)
+
+A further disassembly cross-check requires narrowing §105. The numeric member offset alone does not prove that every function using `+0x93D8` receives the same C++ object type or the same object instance.
+
+- In the User Info ACK parser path (`0x1406D03DB–0x1406D03E2`), the parser obtains a pointer in `RBX`, computes `RBX+0x93D8`, and passes that address to `0x140762040`. The helper dereferences `[RCX]` as an RB-tree header/root pointer, traverses nodes, and may insert a new node. In this call context, the field at `RBX+0x93D8` is therefore used as an RB-tree root/header pointer slot.
+- The Acquire ACK path (`0x1406D049B–0x1406D0526`) computes the same offset from its own object pointer and uses it for lookup, removal, and insertion. This proves shared field usage within those two ACK paths; it does not, by offset alone, prove the complete lifetime relationship to other functions.
+- Separately, function `0x140710800` uses `R14+0x93D8` as a **byte flag** at `0x1407108B8` (`cmp byte ptr [r14+0x93D8],0`). Function `0x1406C61A0` also performs a byte write at its own `RCX+0x93D8` at `0x1406C66B8`. These operations cannot be reconciled with the ACK helper's qword RB-tree use unless the relevant object identities/layouts and call relationships are proven. Do not assume they are the same member merely because the displacement matches.
+- The cleanup routine at `0x1406C6E4F–0x1406C6E79` cleans the allocation referenced by its own `R14+0x93C8` field. It does not pass `R14+0x93D8` to the cleanup helper. This remains a separate fact and does not establish destruction of the ACK map.
+
+**Correction to §105:** withdraw the broad statement that the User Info/Acquire map pointer at `object+0x93D8` has been proven to be the same field initialized/checked by `0x1406C61A0` and `0x140710800`. The ACK parser's RB-tree use is established in its own context; the byte-flag use is established in its own context; their object-type identity is unresolved. The previous claim that the map root lifecycle is definitively the lifecycle of the +0x93D8 field across all these methods is too strong.
+
+**Current safe conclusion:** User Info and Acquire ACK handlers share a keyed RB-tree slot at offset +0x93D8 within their ACK-side object context. The initializer/byte-check and destructor contexts need RTTI/vtable/call-graph proof before being connected to that map. No map reset/destruction claim is made. No production C#/SQL/opcode/config changes; no build, DB runtime, or live Client test.
+
+Next:
+1. Identify and compare the concrete object types/constructors/vtables for ACK parser's `RBX`, initializer's `RCX`, byte-check function's `R14`, and cleanup function's `R14`.
+2. Trace the actual destructor or clear path for the ACK-side RB-tree, if one exists; do not substitute the +0x93C8 cleanup.
+3. Continue Event manager +0x30 clear/delete and ACK ordering independently.
+4. Decode User Info/Event trailing DWORDs and map only verified Client fields to current DB contracts.
+5. Preserve compatible schema/handlers; alter or extend only when R188607 evidence demonstrates a gap.
