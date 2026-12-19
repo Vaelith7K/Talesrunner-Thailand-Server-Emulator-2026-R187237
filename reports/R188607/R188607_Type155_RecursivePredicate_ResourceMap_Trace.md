@@ -2358,15 +2358,15 @@ Next:
 
 Static disassembly follow-up using the supplied R188607 Client executable (SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`):
 
-- The broad cleanup routine around `0x1406C6E4F–0x1406C6E79` loads the qword at `object+0x93C8`, obtains its internal `+0x8` pointer for the tree cleanup helper, and calls `0x1400A4A60` with RCX and RDX both set to `object+0x93C8`. It then frees the pointer stored at `object+0x93C8` with size `0x60`.
-- This is materially different from saying the routine passes `object+0x93D8` directly to the tree cleanup helper. The cleanup target is `+0x93C8`; `+0x93D8` is an address 0x10 bytes inside that 0x60-byte allocation if the pointer/allocation relationship is the expected one. The exact internal layout and whether this embedded field is the User Info RB-tree remain unproven.
+- The broad cleanup routine around `0x1406C6E4F–0x1406C6E79` loads the qword pointer stored at `object+0x93C8`, obtains the target allocation's `+0x8` pointer for the tree cleanup helper, and calls `0x1400A4A60` with RCX and RDX both set to the **address of the parent object's `+0x93C8` pointer field**. It then frees the allocation referenced by that field with size `0x60`.
+- Correction established in §105: `object+0x93D8` is a separate field address in the parent object, 0x10 bytes after the `+0x93C8` pointer field. It is **not** 0x10 bytes inside the heap allocation referenced by `object+0x93C8`. The two fields must not be conflated. The `+0x93C8` cleanup therefore does not prove that the User Info map at `+0x93D8` is destroyed.
 - In the same cleanup body, `object+0x93E0` is separately passed to `0x14002D080`. Keep this distinct from the `+0x93C8` allocation and from the byte write at `+0x93D8`.
 - The other observed cleanup calls remain distinct: `+0x98E8` uses `0x1406C6790`; `+0x98F0` uses `0x140CFA6E0` before freeing 0x128 bytes; `+0x98F8` uses `0x140D29C60` before freeing 0x270 bytes; and `+0x94D0` is passed to `0x140071FE0`.
 - The call at `0x1406C5B48` is inside a large initialization routine that also initializes many global/static containers and calls `0x1406C61A0` with RCX=R14. This is evidence of a broad initialization path, not sufficient evidence by itself to label it as login/account/session setup.
 - The second direct caller at `0x14070F945` remains a separate runtime-capable method: it calls `0x1406C61A0`, checks `object+0x6638`, then conditionally proceeds through `0x1407DD4D0`. Its semantic ownership and dispatch route remain unresolved.
 - No direct call to `0x1400A4A60` with an explicitly computed `object+0x93D8` was established in this pass. Do not upgrade the previous conclusion into “User Info map is cleared”; the newly observed `+0x93C8` cleanup may be relevant to its containing allocation, but the internal field mapping still needs proof.
 
-**Updated conclusion:** a containing allocation at `+0x93C8` is explicitly cleaned up in the broad object cleanup routine, but the relationship between its embedded `+0x93D8` field and the User Info map parser's RB-tree remains unresolved. The one-byte write at `+0x93D8` is still not itself proof of map reset. No production code/SQL/opcode/config changes; no build, DB runtime, or live Client test.
+**Updated conclusion (superseded by §105):** the allocation referenced by the independent `+0x93C8` pointer field is explicitly cleaned up. This does not establish cleanup of the separate User Info map field at `+0x93D8`. The one-byte write at `+0x93D8` is still not itself proof of a complete map reset. No production code/SQL/opcode/config changes; no build, DB runtime, or live Client test.
 
 Next:
 1. Resolve the allocation and internal member layout for `object+0x93C8`, including whether the parser's map header at `+0x93D8` is part of it.
@@ -2374,3 +2374,23 @@ Next:
 3. Continue Event manager `+0x30` reset/delete and ACK ordering independently.
 4. Decode User Info/Event trailing DWORDs and crosswalk exact R188607 resources to the current R188607 DB DDL/routines.
 5. Apply the compatibility-first schema rule: retain verified working schema/contracts; alter only gaps demonstrated by Client R188607 evidence. Historical 2021 material remains reference-only, never an assumed target contract.
+
+
+## §105 — Corrected distinction between the +0x93C8 allocation and User Info map field (2026-12-20)
+
+Static disassembly recheck against the supplied R188607 Client executable (SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`) establishes that the two offsets are independent parent-object fields; §104's suggestion that +0x93D8 might be embedded inside the allocation referenced by +0x93C8 was incorrect and is superseded here.
+
+- User Info ACK parser path at `0x1406D03DB–0x1406D03E2` computes `RCX = object + 0x93D8` and passes it to `0x140762040`. The helper at `0x140762040` loads `[RCX]` as the RB-tree root/header pointer, then reads its `+0x8` sentinel link and traverses nodes. This confirms that `object+0x93D8` is the address of the User Info map's root/header pointer field, not an interior offset into the separate allocation referenced by `object+0x93C8`.
+- The Acquire ACK path at `0x1406D049B–0x1406D04B5` independently computes `object+0x93D8` and passes that same map field to the lookup/replacement path. This corroborates the User Info/Acquire shared map ownership already established in §101.
+- The initializer at `0x1406C66B8` still performs only a byte write to `object+0x93D8` (zero in this caller). It does not show a qword root-pointer reset, sentinel reinitialization, or node destruction. A byte-level null/presence check also appears at `0x1407108B8`; it does not establish lifecycle cleanup.
+- Separately, the cleanup routine at `0x1406C6E4F–0x1406C6E79` dereferences the pointer stored at `object+0x93C8`, passes the address of that pointer field and the allocation's internal tree pointer to `0x1400A4A60`, then frees the referenced 0x60-byte allocation. The cleanup helper walks/frees its own 0x60-byte nodes. This cleanup is about the allocation referenced by +0x93C8; it is not cleanup of the distinct User Info map pointer field at +0x93D8.
+- Therefore the prior proposed +0x93C8-to-+0x93D8 embedded-member relationship is withdrawn. User Info map clear/reset remains unresolved; no evidence in this pass proves a qword reset or destructor for the map field.
+
+**Corrected conclusion:** User Info and Acquire use the map pointer field at `object+0x93D8`; the separately cleaned allocation is referenced by `object+0x93C8`. Keep their lifecycles separate. Do not claim the User Info map is cleared by the +0x93C8 cleanup. No production code/SQL/opcode/config changes; no build, DB runtime, or live Client test.
+
+Next:
+1. Trace initialization and destruction of the actual map root pointer at +0x93D8, including indirect cleanup or containing-object destructor paths; require exact argument/member evidence.
+2. Resolve the owner and indirect dispatch path for `0x14070F930`; the method body and its caller context remain insufficient to assign account/session semantics.
+3. Continue Event manager +0x30 clear/delete and ACK ordering independently.
+4. Decode User Info/Event trailing DWORD semantics and crosswalk exact R188607 resources to current schema/procedure contracts.
+5. Apply compatibility-first schema policy: preserve verified working schema and behavior; extend or alter only proven R188607 incompatibilities. 2021 material remains reference-only.
