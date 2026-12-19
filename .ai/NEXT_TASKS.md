@@ -489,3 +489,13 @@ Next:
 - Next P0: resolve +0x93C8 allocation layout and +0x93D8 embedded map relationship; identify indirect dispatch/table owner for `0x14070F930`; continue Event manager +0x30 reset/ACK ordering.
 - Schema policy: use current schema where compatible; preserve verified working systems; change only structures/contracts shown by R188607 Client evidence to be incompatible or incomplete. 2021 references are not authoritative R188607 requirements.
 - No production changes/build/DB runtime/live Client test claimed.
+
+
+## Continuation update — §105 correction (2026-12-20)
+
+- Corrected §104: `object+0x93D8` is a separate parent-object field from the pointer stored at `object+0x93C8`; it is not an embedded member inside the heap allocation referenced by +0x93C8.
+- User Info ACK parser at `0x1406D03DB` passes `object+0x93D8` to `0x140762040`; that helper loads the map root/header pointer from `[RCX]` and traverses the RB tree. Acquire ACK path independently uses the same field. This confirms +0x93D8 is the User Info/Acquire map pointer field.
+- Cleanup at `0x1406C6E4F–0x1406C6E79` applies to the separate allocation referenced by +0x93C8 and does not prove User Info map destruction. The byte write at +0x93D8 remains insufficient proof of a complete root reset or node cleanup.
+- Prior embedded-member hypothesis is withdrawn. Next P0 is the exact lifecycle/destructor of the +0x93D8 map root; continue Event +0x30 independently.
+- Schema compatibility policy remains: retain verified working structures/contracts; extend or change only gaps proven against Client R188607. Historical 2021 material is reference-only.
+- Static Client disassembly only; no production code/SQL/opcode/config changes, build, DB runtime, or live Client test.
