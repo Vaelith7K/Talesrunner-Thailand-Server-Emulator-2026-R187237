@@ -62,12 +62,15 @@ namespace AgentServer.Packet
 					}
 					foreach (MissionConditionData definition in definitions.Where(item => item.accumulative))
 					{
-						mission.Value.ConditionInfo.TryAdd(definition.conditionNum, new MissionConditionInfo
+						if (!mission.Value.ConditionInfo.ContainsKey(definition.conditionNum))
 						{
+							mission.Value.ConditionInfo.Add(definition.conditionNum, new MissionConditionInfo
+							{
 							missionNum = mission.Key,
 							conditionNum = definition.conditionNum,
-							achievedPoint = 0
-						});
+								achievedPoint = 0
+							});
+						}
 					}
 				}
 				if (reload)
