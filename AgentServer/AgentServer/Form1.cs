@@ -668,6 +668,16 @@ namespace AgentServer
 				// but no assignment here, so the queue could never be turned on from configuration.
 				Conf.useLoginTrafficManager = iniData["Server"].ContainsKey("useLoginTrafficManager")
 					&& Convert.ToBoolean(iniData["Server"]["useLoginTrafficManager"].Replace(" ", ""));
+
+				// R188607 compatibility test policy: every Agent runtime must use the complete
+				// profile manifest in both directions. Do not let a stale/local settings.ini
+				// silently narrow or disable mappings between test runs.
+				if (string.Equals(Conf.ClientProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+				{
+					Conf.EnableRxTranslation = true;
+					Conf.EnableTxTranslation = true;
+					Conf.EnableBroadSystemMappings = true;
+				}
 				// Task 12 Increment 7: body capture is opt-in; absent keys keep the defaults
 				// (capture OFF, 64 KiB cap, 8 MiB per dump file, 4 rotations).
 				Conf.ProtocolCaptureFullBody = iniData["Server"].ContainsKey("ProtocolCaptureFullBody")
