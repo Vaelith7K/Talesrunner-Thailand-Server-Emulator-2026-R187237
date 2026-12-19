@@ -1846,3 +1846,33 @@ Do not create `UserEmblemAcquisitionList`, restore a 2021 table, or transplant t
 Still not safe to implement Type155 persistence/recomputation because the full Client predicate inputs are not yet all mapped to authoritative R188607 Server data. In particular, the ordinary Avatar inventory path is only one branch; Type4 recursion and auxiliary manager maps need exact current producers and row/key semantics. Keep the production C# and SQL unchanged until those inputs and their lifecycle are established.
 
 No production C#/SQL/opcode/config change, build, DB runtime, or live Client test was performed in this pass.
+
+
+## §89 — Current Server Emblem entry point versus unproven legacy SQL routine (2026-12-19)
+
+### 89.1 Current branch callsites
+
+Rechecked the current branch tree and source:
+- `AgentServer/AgentServer.Packet/Mission.cs` (blob `2c00b4952e74e4e192347c8e242284b87ae79ac3`): `Handle_AcquireEmblem` reads one LE Int32 Emblem number, calls private `emblem_AcquireEmblem`, and sends `AcquireEmblem_ACK` only when that method returns true.
+- The private method executes stored procedure name `usp_emblem_AcquireEmblem` with `userNum`, `emblemNum`, and `rankResult=true`; it expects a result row with `ret == 0`.
+- `AgentServer/AgentServer.Holders/ItemHolder.cs` loads the Server item catalog through its configured item-info procedure and materializes `m_iItemDescNum`, `m_iType`, and `m_iSupplyItemDescNum`. Type 3 real-item resolution returns `m_iSupplyItemDescNum`; Type 4 currently adds its one `m_iSupplyItemDescNum` to `m_packageItemNums`. This is not yet equivalent to the Client's complete recursive Type4 child graph.
+- `AgentServer/AgentServer.Database/CharacterAvatarItemRepository.cs` calls `usp_getCharacterAvatarItem` and maps `itemdescnum`, character, position, kind, count, expiry and using-state into `NetItemInfo`.
+
+### 89.2 Integration conclusion
+
+The current Server source contains an Emblem acquisition entry point, but that fact alone does not validate its database contract. The only routine body previously supplied for `usp_emblem_AcquireEmblem` references `UserEmblemAcquisitionList`, which the user has explicitly identified as a 2021-only table absent from R188607. That routine body therefore cannot be accepted as the R188607 implementation of the current callsite. Its provenance must be proven independently before any behavior is attributed to the current DB.
+
+The safe conclusion is an **unverified Server-to-DB dependency at the current Emblem acquisition callsite**, not permission to recreate the legacy table or transplant the routine. Do not change the current handler's grant/transaction/ACK behavior until the R188607 Client request/ACK semantics and current R188607 data ownership are fully mapped.
+
+### 89.3 Type155 reuse boundary
+
+The existing Avatar inventory repository is a plausible reusable read-only source for the ordinary per-character ownership leaf. It does not provide the EmblemInfo enumeration, ItemDescEx `fdNum -> virtual -> supply` index, Type4 recursive child graph, or Client auxiliary manager maps by itself. Do not implement Type155 as a simple `COUNT(*)` over Avatar inventory or as a count of Emblem DB rows.
+
+### 89.4 Next implementation gate
+
+1. Trace the exact R188607 Client Emblem acquire request and ACK parser, including whether it grants inventory items or only updates Emblem state.
+2. Trace Client EmblemInfo resource loading and the actual user-owned Emblem presentation data path separately from Type155's descriptor-backed ownership filter.
+3. Establish which R188607 Server tables/procedures currently own those data and whether the current acquisition routine is present and compatible; do not use the 2021 routine body as evidence.
+4. Build the R188607 DB model and handler/ACK implementation from those proven contracts, then add Type155's authoritative evaluator using the same verified ownership services.
+
+No production C#/SQL/opcode/config change, build, DB runtime, or live Client test was performed in this pass.
