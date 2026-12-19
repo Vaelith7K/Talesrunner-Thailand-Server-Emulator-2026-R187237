@@ -356,3 +356,23 @@ Next:
 3. Crosswalk exact Client resources to current R188607 DB DDL/procedure bodies; do not use 2021-only UserEmblemAcquisitionList or its legacy routine body.
 4. Keep Emblem presentation, Event presence state, User Info keyed state, Acquire notification, and Type155 recursive ownership count separate.
 5. Implement only after field semantics and current R188607 data owners are proven. No production code/SQL/opcode/config changes, build, DB runtime, or Live Client test in §93.
+
+
+### 2026-12-19 Event manager singleton lifecycle (§94)
+
+Fresh static trace from the exact recovered R188607 Client executable SHA-256 recorded in §91:
+
+- Event callback 0x1415ECBF0 obtains its manager through 0x141043A30, then inserts the 24-byte Event records through 0x141049100.
+- 0x141043A30 is a thread-safe/thread-local-guarded accessor returning the process-global Emblem manager rooted at 0x142B2F4F0. Its Event keyed tree at manager +0x30 is global address 0x142B2F520.
+- Static initializer 0x1410437E0 initializes the manager and +0x30 tree. Static termination routine 0x141C52600 explicitly destroys the +0x30 tree via 0x1400CD2B0.
+- This proves process-global manager ownership and process-shutdown cleanup only. It does not prove runtime clearing on account changes/reconnects or per-user persistence semantics. No runtime reset path was identified in §94.
+- User Info +0x93D8 remains a separate packet-context map; do not conflate it with Event manager +0x30.
+- Details: report §94. Static analysis only; no production changes/build/DB runtime/live Client test.
+
+Next:
+1. Trace runtime calls into the global Event manager's +0x30 tree clear/erase paths, especially account/session transitions and refresh handling.
+2. Identify exact RTTI/type ownership of global Emblem manager and map the adjacent +0x10/+0x20/+0x40/+0x50/+0x80 structures only when their use is relevant to Event/User Info.
+3. Trace User Info +0x93D8 owner/lifecycle separately; determine whether any generic tree reader consumes its values.
+4. Crosswalk Client record/resource data to live R188607 DB DDL and current routine bodies. Never use 2021-only UserEmblemAcquisitionList or its legacy procedure body.
+5. Keep Event presence state, User Info keyed state, Acquire notification, Emblem presentation, and Type155 ownership count separate. No guessed schema or production changes before proof.
+6. No production C#/SQL/opcode/config changes, build, DB runtime, or Live Client test in §94.
