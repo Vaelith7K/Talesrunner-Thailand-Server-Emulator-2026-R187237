@@ -2442,3 +2442,24 @@ Next:
 5. Decode User Info/Event record fields and map only verified R188607 semantics to current DB contracts; preserve schema already compatible with Client.
 
 No production code/SQL/opcode/config changes; no build, DB runtime, or live Client test.
+
+
+## §108 — TLS ownership and destructor of the separate +0x93C8 tree (2026-12-20)
+
+The object identity chain for the tree used by `0x140710800` is now substantially resolved:
+
+- `0x14003B050` is a TLS accessor. It reads the thread-local storage index from `[0x142A9C6D0]`, obtains the current thread's TLS vector via `gs:[0x58]`, and returns the pointer stored at TLS slot `0x2C` when already initialized.
+- On first access, it allocates `0xADA0` bytes, invokes constructor `0x1406C4AC0` on that allocation, registers TLS destructor callback `0x141C4C420`, stores the constructed pointer in TLS slot `0x2C`, and returns it.
+- Callback `0x141C4C420` loads the TLS object address `0x142A9C6E0` and tail-jumps to `0x1406C6800`. The latter contains the cleanup sequence at `0x1406C6E4F–0x1406C6E79`, which walks/cleans the tree header referenced by TLS-object `+0x93C8` and frees its 0x60-byte allocation. This establishes that the +0x93C8 cleanup belongs to the TLS object constructed by `0x1406C4AC0`, and is run through its registered TLS destructor callback.
+- In `0x140710800`, the incoming `R14` object's `+0x93D8` is checked as a byte flag. The function then calls `0x14003B050`; the returned TLS object is held in `RBX`, and its `+0x93C8` tree is traversed. Therefore the tree is not on the incoming R14 object. The TLS ownership and destructor path are now linked.
+- The ACK parser's `+0x93D8` RB-tree slot remains a separate context: no evidence ties its parser object to this TLS object, and no constructor/destructor for that ACK map has yet been found.
+
+**Updated conclusion:** the +0x93C8 tree is a per-thread TLS-owned structure with a registered destructor path; it is not the ACK-side User Info/Acquire map. The byte flag at incoming-object +0x93D8 gates the operation that later consults the TLS tree. The ACK-side +0x93D8 map lifecycle remains unresolved independently.
+
+Next:
+1. Inspect constructor `0x1406C4AC0` and destructor `0x1406C6800` around the +0x93C8 member to identify tree construction semantics and the owning TLS class, without assigning user/account semantics absent evidence.
+2. Identify the ACK parser's owning object and its actual +0x93D8 map construction/destruction; trace the parser's object acquisition chain and RTTI/vtable.
+3. Trace Event manager +0x30 clear/delete and ACK ordering independently.
+4. Decode User Info/Event record fields and map only verified R188607 semantics to current DB contracts. Preserve working schema; change only proven gaps.
+
+No production code/SQL/opcode/config changes; no build, DB runtime, or live Client test.
