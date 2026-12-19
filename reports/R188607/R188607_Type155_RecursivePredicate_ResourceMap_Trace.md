@@ -2415,3 +2415,30 @@ Next:
 3. Continue Event manager +0x30 clear/delete and ACK ordering independently.
 4. Decode User Info/Event trailing DWORDs and map only verified Client fields to current DB contracts.
 5. Preserve compatible schema/handlers; alter or extend only when R188607 evidence demonstrates a gap.
+
+
+## §107 — Complete static cross-reference of displacement +0x93D8 (2026-12-20)
+
+The full disassembly was searched for every instruction encoding that references displacement `+0x93D8` in the supplied executable. Four occurrences are present, comprising three code sites (the User Info and Acquire sites are separate instructions):
+
+1. `0x1406C66B8`: `mov byte ptr [rsi+0x93D8], bpl` in the initializer/cleanup-related routine `0x1406C61A0`. This is a one-byte write in that routine's object context.
+2. `0x1406D03DB`: `lea rcx,[rbx+0x93D8]` in the User Info ACK parser, immediately before the RB-tree insertion helper `0x140762040`.
+3. `0x1406D049B`: `add rbx,0x93D8` in the Acquire ACK parser, then the address is passed to map lookup/replacement helpers.
+4. `0x1407108B8`: `cmp byte ptr [r14+0x93D8],dil` in `0x140710800`, a byte-flag check.
+
+The ACK paths therefore have two references to +0x93D8 used as an RB-tree field address; the other two sites use a byte at that displacement. This is a direct representation-width conflict (qword pointer slot versus byte flag) across separate code contexts. It is not valid to merge these into one lifecycle or declare the byte writer/checker to initialize the ACK map without proving the concrete object identity. The full-disassembly occurrence count also shows no additional direct +0x93D8 references beyond these sites in this image; this does not exclude indirect member access or different offsets through adjusted base pointers.
+
+A further useful distinction inside `0x140710800`: after checking the byte flag on its incoming `R14` object, it calls `0x14003B050` and receives a separate pointer in `RBX`; only that returned object is then accessed at `RBX+0x93C8` as a tree header/root. The tree walk compares a string-like node payload and reads a node-associated qword, but field semantics remain unidentified. Thus the +0x93C8 tree used in this function is on the returned object, not the incoming object whose +0x93D8 byte flag was checked.
+
+The cleanup routine `0x1406C6E4F–0x1406C6E79` operates on its own incoming `R14+0x93C8` pointer field and frees the referenced 0x60-byte allocation after invoking its cleanup helper. The matching displacement alone is insufficient to equate this with the tree at the separate object returned by `0x14003B050`; the object types and identities are not yet linked.
+
+**Updated conclusion:** the ACK-side map at +0x93D8 remains proven only within the ACK parser's object context. The initializer and byte-checker treat +0x93D8 as a byte flag in their respective contexts. The +0x93C8 cleanup belongs to another pointer-field context and cannot be used to infer ACK-map destruction. This resolves the representation conflict by keeping the object contexts separate, not by assuming a shared C++ class layout.
+
+Next:
+1. Identify the return object and class/manager returned by `0x14003B050`, and trace construction/initialization of its +0x93C8 tree.
+2. Identify the ACK parser's owning object via its acquisition path and RTTI/vtable; locate its actual +0x93D8 RB-tree constructor/destructor/clear operations.
+3. Resolve whether `0x1406C61A0` and `0x140710800` share a byte-flag object type; do not equate it to the ACK parser object.
+4. Continue Event manager +0x30 clear/delete and ACK ordering independently.
+5. Decode User Info/Event record fields and map only verified R188607 semantics to current DB contracts; preserve schema already compatible with Client.
+
+No production code/SQL/opcode/config changes; no build, DB runtime, or live Client test.
