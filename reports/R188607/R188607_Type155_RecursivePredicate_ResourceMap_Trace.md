@@ -1487,3 +1487,19 @@ The Client-side FarmCraft provenance of manager +0x30 is proven by §75. The cur
 3. Only after the source payload is identified, compare its byte key to linked Type3 descriptor byte +0x04 and define the Server-side source/lifecycle for Type155's 0x438 gate.
 
 Evidence: current branch source files `RoomServer/RoomServer.Structuring.Opcode/eFarmCraftProtocol.cs`, `RoomServer/RoomServer.Structuring.Opcode/FarmProtocol.cs`, AgentServer/RoomServer `RoomOpcodes.cs`, AgentServer/RoomServer `FarmHandle.cs`, `AgentServer/AgentServer.Holders/FarmHolder.cs`, and `tools/trgame_client_opcodes_R188607.tsv`. No Research resources copied. No production source/SQL changed; no build, DB execution, or live Client test.
+
+
+## 77. Scope correction: FarmCraft callback strings are not Type155/Farm provenance (2026-12-19)
+
+**Withdraw the Type155 ownership attribution introduced in §75 and the Server gap framing in §76.** Those sections overreached from callback-name strings. The two methods may indeed be named `CTRNetEventHandler::OnRecvFarmCraft_GetUserItemInfo` and `CTRNetEventHandler::OnRecvFarmCraft_UpdateUserItemInfo`, but that naming alone does not prove that their +0x30 manager map is the map used by Type155 in the Farm subsystem under investigation. The prior analysis conflated FarmCraft with Farm and is not valid evidence for Type155's Farm data source.
+
+Keep only the narrow binary facts as unassigned observations: the methods at `0x141632380` and `0x141632410` manipulate manager offsets `+0x30` and `+0x40` using a source tree and a raw update record. Their relationship to Type155's Farm path is **unproven**. The string targets identify FarmCraft-named callbacks, not the ownership/domain of the Type155 path being researched. §§75–76 must not be used to assert that Type155 is driven by FarmCraft, that FarmCraft supplies its 0x438 gate, or that the current Server lacks a Type155 Farm handler.
+
+### Corrected scope and next steps
+
+1. Resume from the actual Farm subsystem paths and Type155 evaluator/callers. Identify the Farm-owned manager/container and the exact dataflow into the Type155 predicate; do not start from the FarmCraft callback methods.
+2. Trace the Farm-specific protocol dispatch, parser, and data producers independently. Confirm exact opcode and object ownership from direct references/callers, not nearby strings or shared manager layouts.
+3. Only reconnect the FarmCraft methods if a direct caller/dataflow proves they supply the same Farm-owned records consumed by Type155. Until then, treat them as a separate subsystem and exclude them from Type155 conclusions.
+4. Revisit the 0x438 auxiliary gate and linked descriptor byte +0x04 from the Farm-specific producer path.
+
+This section supersedes the Type155/FarmCraft attribution in §§75–76. The PE string-address correction itself remains a valid correction to the string lookup, but it does not establish subsystem ownership for Type155. No Research resources copied; no production C#/SQL changes, build, DB execution, or live Client test.
