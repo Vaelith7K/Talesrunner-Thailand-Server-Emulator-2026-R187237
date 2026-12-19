@@ -42,7 +42,7 @@ for (const [name, raw, logical] of eventChannelRenewal) {
   ok(new RegExp('\\b'+name+'\\s*=\\s*'+logical+'\\b').test(opcodeEnum),
      'EventChannelRenewal logical enum '+name);
 }
-ok(eventChannelRenewal.every(x => rows.some(r => r[1] === x[0] && Number(r[2]) === x[1])),
+ok(eventChannelRenewal.every(x => rows.some(r => r[1] === x[0] && Number(r[0]) === x[1])),
    'EventChannelRenewal raw wires match the R188607 client opcode CSV');
 
 ok(table.includes('ApprovedRxEntries = new List<KeyValuePair<ushort,ushort>>{new KeyValuePair<ushort,ushort>(2158,2166)}')&&table.includes('ApprovedTxEntries = new List<KeyValuePair<ushort,ushort>>{new KeyValuePair<ushort,ushort>(2166,2158)}'),'R188607 Farm Craft RX/TX activation pairs');
