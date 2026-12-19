@@ -571,3 +571,11 @@ Next:
 - Corrected §112: node+0x30 is NOT an associated qword. Lookup code treats node+0x20 as a 0x20-byte SSO string object; node+0x30 is its size/length (offset +0x10), and node+0x38 is capacity (+0x18). Capacity >15 causes loading heap pointer from node+0x20.
 - Both RelayAbuseCheckType and RelayAbuseCheckCount lookup paths use this same string layout and comparator 0x141BD2FE8. The two key findings remain valid; mapped value offset/type are unknown.
 - Next: recover node allocation/layout and actual insertion/update callsites for TLS +0x93C8; trace writers for both keys. Continue ACK map and Event manager independently. No production changes/build/DB runtime/live Client test.
+
+
+## Continuation update — §114 RelayAbuseCheckCount time-window use
+
+- Traced consumer `0x1407DC570` (called by `0x140710D1E`): looks up `RelayAbuseCheckCount` in TLS-object +0x93C8, obtains a signed integer through the indirect setting getter at 0x141C67320, computes current clock minus a stored DWORD at caller-object +0x34, multiplies the setting by 0x2710 (10,000), and returns whether elapsed is below that product. This code path uses the setting as a time-window multiplier, not a proven literal count threshold. Clock units/default/range/source remain unresolved.
+- Another consumer at 0x1406BE860 stores the resolved value at owner +0x110 while its caller iterates per-entry records; this is not a proven TLS-tree writer.
+- Direct literal references examined for RelayAbuseCheckType/Count are readers/setting resolvers. The insertion producer and mapped-value layout for TLS +0x93C8 remain unknown. Same-offset fields in unrelated objects must not be conflated.
+- Next: identify actual TLS +0x93C8 insertion callers; trace setting getter 0x141C67320 and its source; follow RelayAbuseCheckType and incoming-object +0x93D8 gate; continue ACK-side map and Event manager independently. No production changes/build/DB runtime/live Client test.
