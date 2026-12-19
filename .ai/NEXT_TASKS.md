@@ -537,3 +537,11 @@ Next:
 - 0x14008EE60 is generic; additional callers at 0x1400A1931 and 0x1406C5A3B exist. Do not assign meaning based on helper name/shape alone.
 - ACK parser +0x93D8 map remains distinct and its lifecycle unresolved. Next: identify TLS tree users and payload types, then ACK map owner/constructor/destructor; continue Event lifecycle independently.
 - No production changes/build/DB runtime/live Client test.
+
+
+## Continuation update — §110 correction to TLS +0x93C8 lifecycle
+
+- Corrected §109: TLS destructor 0x1406C6800 is registered via callback 0x141C4C420, but its inspected body does not access TLS-object +0x93C8. Its explicit tree cleanup is for +0x98A8, not +0x93C8. Do not claim the +0x93C8 tree is destroyed by this callback.
+- TLS constructor 0x1406C4AC0 initializes +0x93C8 at 0x142AA5AA8 via 0x14008EE60; sentinel-based container initialization is proven, destruction is not.
+- Generic initializer caller 0x1406C5A3B initializes a different global member 0x142AA5FE0; do not conflate with TLS +0x93C8. Caller 0x1400A1931 also needs owner identification.
+- Next: trace accesses to +0x93C8 specifically through the TLS accessor return object and find actual clear/destructor path; continue ACK map and Event lifecycle separately. No production changes/build/DB runtime/live Client test.
