@@ -2094,3 +2094,33 @@ The Acquire ACK parser writes its single 16-byte record into this same keyed map
 - Do not implement guessed serializers or SQL joins. Continue by tracing Client manager lifecycle/indirect tree consumers and correlating the exact Client resource records with live R188607 DB DDL and routine bodies supplied from that DB.
 
 Verification: fresh full llvm-objdump disassembly of the recovered executable SHA-256 recorded in §91; focused ranges around 0x141041A50, 0x1413B19xx, 0x1413B24xx, 0x140762030, and 0x140762040; full-text direct-reference search for 0x93D8. Static analysis only. No production C#/SQL/opcode/config change, build, DB runtime, or Live Client test.
+
+
+## §94 — Event manager singleton lifecycle and Event-tree teardown (2026-12-19)
+
+This pass follows the Event ACK callback through its manager accessor and the manager's static initialization/termination paths.
+
+### 94.1 Event callback resolves a process-global Emblem manager
+
+The Event callback at 0x1415ECBF0 calls 0x141043A30 to obtain its manager/context, then calls 0x141049100 with that object and the decoded 24-byte record vector. The accessor at 0x141043A30 uses a thread-local initialization guard and returns the static object rooted at 0x142B2F4F0. The Event tree used by 0x141049100 is at manager +0x30, i.e. global address 0x142B2F520.
+
+The static initializer at 0x1410437E0 initializes this object and several adjacent manager-owned containers. In particular, it creates the +0x30 tree sentinel at 0x142B2F520 (40-byte tree header/node allocation pattern) before publishing the initialized object through the accessor guard. This establishes the Event-state tree as part of a process-global Client Emblem manager, not a per-character object or a transient parser-local container.
+
+### 94.2 Event tree has process-shutdown cleanup, but no runtime clear path is proven
+
+The static termination routine at 0x141C52600 restores the object's vtable pointers and destroys its owned containers. It explicitly calls 0x1400CD2B0 with RCX = 0x142B2F520, the Event tree root at manager +0x30. This is consistent with destruction of the Event tree during static-object teardown.
+
+This is process-lifetime cleanup evidence only. It does not show when or whether the Client clears Event entries during account changes, reconnects, lobby transitions, or refreshes. No runtime clear/reset callsite for the +0x30 tree was identified in this pass. Likewise, no per-user keying or persistence semantics can be inferred merely from the manager's global lifetime.
+
+### 94.3 User Info map remains a separate, unresolved object path
+
+The User Info map updated by the ACK parser at packet-handler/context offset +0x93D8 is not the Event manager's +0x30 tree. Do not conflate their lifetimes or ownership. The Event callback's accessor resolves the global Emblem manager described above; the User Info parser's +0x93D8 insertion occurs on its packet context and has not yet been traced to an equivalent named singleton or a concrete semantic reader.
+
+### 94.4 Implementation consequences
+
+- The Event ACK tree is a process-global Client-side Emblem manager structure keyed by Emblem number. Server-side implementation should preserve the Client's keyed state semantics, but must still source the records from verified R188607 data.
+- The tree is destroyed at Client process shutdown. Runtime refresh/reset behavior remains unknown; do not assume records are session-only, account-only, or permanent.
+- User Info +0x93D8 is a separate state path. Its owner and lifecycle remain open.
+- No guessed DB table, column, account key, or expiry rule is authorized by these lifecycle facts.
+
+Verification: fresh disassembly of 0x1410437E0, 0x141043A30, 0x1415ECBF0, 0x141049100, and 0x141C52600–0x141C527A8 from the recovered executable SHA-256 recorded in §91; global-reference scan for 0x142B2F4F0 and 0x142B2F520. Static analysis only. No production C#/SQL/opcode/config change, build, DB runtime, or Live Client test.
