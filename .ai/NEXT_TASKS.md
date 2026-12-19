@@ -545,3 +545,12 @@ Next:
 - TLS constructor 0x1406C4AC0 initializes +0x93C8 at 0x142AA5AA8 via 0x14008EE60; sentinel-based container initialization is proven, destruction is not.
 - Generic initializer caller 0x1406C5A3B initializes a different global member 0x142AA5FE0; do not conflate with TLS +0x93C8. Caller 0x1400A1931 also needs owner identification.
 - Next: trace accesses to +0x93C8 specifically through the TLS accessor return object and find actual clear/destructor path; continue ACK map and Event lifecycle separately. No production changes/build/DB runtime/live Client test.
+
+
+## Continuation update — §111 reconciled TLS tree lifecycle and identified key
+
+- Corrected §110: destructor 0x1406C6800 DOES access TLS-object +0x93C8 at 0x1406C6E4F, invokes 0x1400A4A60 at 0x1406C6E68, and frees the 0x60-byte sentinel at 0x1406C6E79. The earlier §110 withdrawal is itself withdrawn. Destructor cleans both +0x98A8 and +0x93C8 as distinct members.
+- Constructor 0x1406C4AC0 initializes +0x93C8 at 0x142AA5AA8 through 0x14008EE60. TLS accessor 0x14003B050 registers callback 0x141C4C420 to destructor 0x1406C6800.
+- Function 0x140710800 gates lookup on incoming-object byte +0x93D8, then obtains TLS object and searches its +0x93C8 tree. Search key resolves from executable .rdata VA 0x141D4F428 to literal RelayAbuseCheckType. Node key is string-like at node+0x20 and compared with 0x141BD2FE8. This is a first concrete semantic key; full value schema/writer set unknown.
+- Keep incoming-object +0x93D8 byte flag distinct from TLS object's +0x93C8 tree and ACK parser +0x93D8 RB-tree slot.
+- Next: trace TLS registry writers/readers/value layout; identify incoming object/flag owner; independently continue ACK map lifecycle and Event clear/ordering. No production changes/build/DB runtime/live Client test.
