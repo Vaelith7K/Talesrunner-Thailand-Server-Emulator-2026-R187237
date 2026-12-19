@@ -587,3 +587,11 @@ Next:
 - The same routine separately looks up `RelayAbuseCheckCount`; its getter result is sign-extended as an integer. A later path uses it as a multiplier for a 10,000-unit elapsed-time threshold. This does not prove it is a literal event count.
 - The getter implementation/backing configuration and TLS registry insertion/update writer remain unresolved. Keep incoming-object +0x93D8 gate, TLS +0x93C8 registry, and ACK-side +0x93D8 map distinct.
 - Next: identify registry writer/value layout, resolve setting getter/source, trace timestamp +0x34 and gate owner/setter; continue ACK and Event independently. No production changes/build/DB runtime/live Client test.
+
+
+## Continuation update — §116 TLS RelayAbuse registry node layout (2026-12-20)
+
+- Confirmed from Client consumers that TLS +0x93C8 tree nodes use key SSO string at node+0x20 and mapped ServerSetting-key SSO string at node+0x40. Both Type and Count consumers pass node+0x40 to indirect getter 0x141C67320.
+- Independent destructor evidence: 0x1400A4A60 destroys string objects at node+0x40 and node+0x20, then frees exactly 0x60 bytes. Thus node layout is a 0x60-byte node with two 0x20-byte string objects; mapped value is a string, not a qword.
+- Resolved settings still have distinct consumer semantics: Type low-bit gate; Count signed integer used as a time-window multiplier. Text syntax, getter implementation/config source, and insertion/update writer remain unknown.
+- Next: locate two-string node insertion and TLS +0x93C8 writer; resolve getter 0x141C67320/source; trace incoming +0x93D8 gate owner; continue ACK map and Event lifecycle independently. No production changes/build/DB runtime/live Client test.
