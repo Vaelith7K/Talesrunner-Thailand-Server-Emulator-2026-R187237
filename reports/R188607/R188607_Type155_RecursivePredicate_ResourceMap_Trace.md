@@ -2124,3 +2124,38 @@ The User Info map updated by the ACK parser at packet-handler/context offset +0x
 - No guessed DB table, column, account key, or expiry rule is authorized by these lifecycle facts.
 
 Verification: fresh disassembly of 0x1410437E0, 0x141043A30, 0x1415ECBF0, 0x141049100, and 0x141C52600–0x141C527A8 from the recovered executable SHA-256 recorded in §91; global-reference scan for 0x142B2F4F0 and 0x142B2F520. Static analysis only. No production C#/SQL/opcode/config change, build, DB runtime, or Live Client test.
+
+
+## §95 — Event ACK refresh/update semantics and conditional prelude (2026-12-19)
+
+This pass re-disassembled the Event ACK updater 0x141049100 and the helper it conditionally invokes before processing a non-empty Event tree.
+
+### 95.1 Event ACK updater performs keyed insert-or-overwrite, not a snapshot replacement
+
+At 0x141049100:
+- RCX is the global Emblem manager returned by 0x141043A30; RDX is the vector of 24-byte Event records.
+- It checks qword [manager+0x38] before iterating. This is the Event tree's non-empty/count field adjacent to the tree header at manager+0x30.
+- For each 24-byte record, it searches the tree at manager+0x30 using DWORD0 as the key.
+- If the key is absent, it allocates a 0x40-byte node, stores the key at node+0x20, initializes the tree links, and inserts it.
+- Whether newly inserted or already present, it copies the record's 20-byte tail to node+0x28..+0x3F. Existing keys are therefore overwritten in place; new keys are added.
+- The routine's loop is driven by the incoming vector count. It does not walk the pre-existing tree to remove keys omitted from the incoming vector, and it does not explicitly reset the +0x30 tree before this loop.
+
+Consequently, 0x141049100 by itself implements incremental keyed merge/update, not a complete replacement of the Event map from a snapshot. If the protocol sends a full snapshot, some separate clear/reset step would be required to remove stale keys; this pass did not establish such a step.
+
+### 95.2 The conditional helper is not proven to clear the Event tree
+
+When [manager+0x38] is nonzero, 0x141049100 calls 0x1419D2AA0 with the manager pointer before entering the record loop.
+
+The helper's body obtains thread-local/global intrusive-list sentinels through 0x14002F9B0 and calls generic list-link manipulation helpers. It does not reference the Event tree member at manager+0x30, nor does its body traverse the Event tree nodes or reset its root/count fields. Its behavior is consistent with unlinking the supplied manager/context from an auxiliary linked structure, but the semantic identity of that auxiliary registration list is not proven here.
+
+Therefore, do not interpret this conditional call as Event-tree clearing. It is a distinct prelude whose exact purpose remains open. The fact that it runs only when the Event tree is non-empty is a control-flow correlation, not proof that it removes old Event keys.
+
+### 95.3 Refresh/lifecycle conclusion
+
+- Event ACK duplicate keys overwrite their existing 20-byte payload; new keys are inserted.
+- Keys absent from a later ACK are not deleted by 0x141049100 itself.
+- No separate runtime reset/erase path for manager+0x30 has yet been identified.
+- This leaves one important protocol question unresolved: whether Event ACK is an additive delta, whether a different Client path clears the tree before a snapshot, or whether the server must preserve/clear state according to a session lifecycle event not yet traced.
+- Do not implement server-side stale-key retention or snapshot clearing based on assumption. The Server response contract needs this behavior resolved from Client call paths and actual R188607 data semantics.
+
+Verification: fresh llvm-objdump of the recovered executable SHA-256 in §91; focused disassembly of 0x141049100–0x1410492B5, 0x141047780, 0x1419D2AA0, 0x14002F9B0, and generic list helper 0x141BB4350. Full disassembly has 7,720,498 lines. Static analysis only; no production C#/SQL/opcode/config change, build, DB runtime, or Live Client test.
