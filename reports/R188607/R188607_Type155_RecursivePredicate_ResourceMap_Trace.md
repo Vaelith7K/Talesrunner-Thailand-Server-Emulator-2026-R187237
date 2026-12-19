@@ -1876,3 +1876,47 @@ The existing Avatar inventory repository is a plausible reusable read-only sourc
 4. Build the R188607 DB model and handler/ACK implementation from those proven contracts, then add Type155's authoritative evaluator using the same verified ownership services.
 
 No production C#/SQL/opcode/config change, build, DB runtime, or live Client test was performed in this pass.
+
+
+## §90 — R188607 Emblem wire-path and implementation boundary (2026-12-19)
+
+### 90.1 Three distinct Client wire paths
+
+| Client raw | Logical opcode | Request | Active Server route | Existing response |
+|---:|---:|---|---|---|
+| 48 | 110 | `EMBLEM_USER_INFO_LIST_REQ` | `UnknownHandle.Handle_FF6802` | `EMBLEM_USER_INFO_LIST_ACK`, fixed 20-byte body |
+| 146 | 1615 | `EMBLEM_EVENT_LIST_REQ` | `UnknownHandle.Handle_FF6602` | `EMBLEM_EVENT_LIST_ACK`, one zero Int32 |
+| 1366 | 995 | `EMBLEM_ACQUIRE_REQ` | `Mission.Handle_AcquireEmblem` | `EMBLEM_ACQUIRE_ACK` only if DB call returns `ret=0`; serializer writes requested Emblem number followed by three constant Int32 values of 1 |
+
+TX mappings: logical 254 -> raw 939 (User Info ACK), 567 -> raw 1056 (Event List ACK), 1021 -> raw 1648 (Acquire ACK). These are separate protocol operations. Do not merge their payloads or assume acquisition ACK is the User Info List response.
+
+### 90.2 Client-side data ownership
+
+The R188607 Client static loader trace confirms separate loaders:
+- `script/mission/tblEmblemInfo.txt` via `0x141043D80`;
+- `script/mission/tblEmblemPositionInfo.txt` via `0x1410454B0`;
+- `script/mission/EssenEmblemMissionInfo.txt` via `0x141045E60`;
+- followed by a separate CharTitleInfo loader.
+
+EmblemInfo requires exactly 20 fields and stores a structured metadata record. EssenEmblemMissionInfo requires exactly seven fields and is keyed by the mission-number field at input token index 3. Runtime code consumes these mission-number keyed records in a separate mission-condition path. Emblem metadata, Emblem position metadata, Emblem mission challenge metadata and per-user state are separate data domains.
+
+Type155 remains the distinct metadata-filter count: enumerate EmblemInfo records and count those whose ItemDescEx-backed Type-3 recursive ownership predicate succeeds. It is not the User Info List response, Event List response, or acquisition ACK payload.
+
+### 90.3 Current repository DB evidence is insufficient for safe Emblem SQL
+
+The active Server branch contains no tracked Emblem SQL migration or stored-procedure definition. The repository `database/reference-dumps/README.md` says the large `tr_game_db_utf8mb4.sql` payload is only an LFS pointer (175,143,181 bytes); the included 2026-09-23 dump is the separate `tr_game_db_log` schema, not game Emblem schema evidence. This is a repository evidence limitation, not proof that the live R188607 DB lacks those objects.
+
+User-supplied R188607 schema evidence establishes current objects including `tblEmblemInfo`, `tblEmblemUserInfo`, `GameDataEmblemIssue`, and `EssenEmblemMissionInfo`; complete DDL and current Emblem procedure bodies must be revalidated from the actual R188607 DB before replacement SQL is written. The 2021-only `UserEmblemAcquisitionList` and unproven legacy `usp_emblem_AcquireEmblem` body remain excluded.
+
+### 90.4 Implementation order (Client contract first)
+
+1. Decode successful Client consumers for User Info List ACK and Event List ACK, including exact count/record framing and field offsets. Static strings/failure logs do not prove these layouts.
+2. Crosswalk Client resource fields to actual R188607 DB `tblEmblemInfo` and `EssenEmblemMissionInfo` definitions, keeping resource metadata distinct from per-user state.
+3. Decode successful acquisition ACK consumer and Client-side preconditions. Do not infer grant/rank side effects from three constant ACK integers.
+4. Implement dedicated R188607 read handlers and serializers only after ACK layouts are proven.
+5. Implement authoritative Type155 count using exact Client EmblemInfo filter and recursive ItemDescEx/Avatar ownership rules, then feed it into existing mission update response/persistence. Preserve accumulative semantics server-side.
+6. Only after contracts are proven, add additive R188607 SQL or use verified existing objects. Never restore 2021 schema objects.
+
+### 90.5 Verification boundary
+
+This pass used checked-in R188607 Server source/opcode table, R188607 Research resources, and prior exact-EXE static-disassembly findings preserved in earlier sections. The original EXE is not mounted in the current working container, so no new disassembly is claimed. No production C#/SQL/opcode/config change, build, DB runtime, or live Client test was performed.
