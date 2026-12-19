@@ -508,3 +508,13 @@ Next:
 - The +0x93C8 cleanup remains unrelated absent proof of object identity and exact map argument. Do not claim User Info map lifecycle is solved.
 - P0: identify object types for ACK RBX, initializer RCX, byte-check R14, and cleanup R14; then trace actual ACK-map destructor/clear if present. Continue Event +0x30 independently.
 - Schema compatibility-first policy retained: preserve verified working schema/contracts; extend only demonstrated Client R188607 gaps. No production changes/build/DB runtime/live Client test.
+
+
+## Continuation update — §107 full +0x93D8 cross-reference (2026-12-20)
+
+- Full-disassembly scan found four instruction sites referencing +0x93D8: initializer byte write at 0x1406C66B8; User Info ACK RB-tree field address at 0x1406D03DB; Acquire ACK RB-tree field address at 0x1406D049B; byte-flag check at 0x1407108B8.
+- This is a representation-width conflict across code contexts. ACK handlers use +0x93D8 as an RB-tree pointer slot; initializer/checker use a byte. Do not assume same object type or lifecycle absent object-identity proof.
+- In 0x140710800, incoming R14's +0x93D8 is a byte flag. The tree at +0x93C8 is accessed on a distinct RBX pointer returned by 0x14003B050, not on incoming R14. This corrects any suggestion that the incoming byte-flag object itself owns that +0x93C8 tree.
+- Cleanup at 0x1406C6E4F–0x1406C6E79 is a separate +0x93C8 pointer-field context; no proven link to the object returned by 0x14003B050 or to the ACK map.
+- Next: identify 0x14003B050 return object/manager; independently trace ACK owner and actual map construction/destruction. Continue Event lifecycle separately.
+- Preserve compatible DB schema and behavior; change only R188607-proven gaps. No production changes/build/DB runtime/live Client test.
