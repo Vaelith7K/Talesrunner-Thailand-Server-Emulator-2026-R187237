@@ -2662,3 +2662,29 @@ Next:
 4. Continue ACK-side map and Event manager lifecycle independently.
 
 No production code/SQL/opcode/config changes; no build, DB runtime, or live Client test.
+
+
+## §116 — TLS RelayAbuse registry node stores two SSO strings (2026-12-20)
+
+A renewed pass over the R188607 executable identifies the actual value field used by the RelayAbuse consumers and independently confirms the complete node allocation shape.
+
+### Confirmed node layout
+
+- The consumer at `0x140710800` searches the TLS object's +`0x93C8` tree for `RelayAbuseCheckType`. After a key match, it addresses node+`0x40` and passes that string object to the indirect setting getter at `0x141C67320` (`0x140710A42–0x140710A4C`). The node's key remains the SSO string object at node+`0x20`.
+- The combined consumer `0x1407DBEC0` repeats the same pattern for both `RelayAbuseCheckType` and `RelayAbuseCheckCount`: key comparison uses node+`0x20`; after a match, it uses node+`0x40` as the setting-key string passed to the same getter (`0x1407DC0B2–0x1407DC0F9` and `0x1407DC312–0x1407DC359`).
+- The recursive tree cleanup helper `0x1400A4A60` independently confirms the allocation shape: for each non-sentinel node it invokes the string destructor `0x140029DD0` on node+`0x40` and node+`0x20`, then frees exactly `0x60` bytes (`0x1400A4AA5–0x1400A4ABF`).
+- Therefore this tree node is a 0x60-byte allocation containing two 0x20-byte SSO string objects: key at +`0x20`, mapped setting-key string at +`0x40`. The earlier uncertainty about the mapped value being an opaque qword is resolved: for these consumers, the mapped value is a string object, not an integer/bool stored directly in the node.
+
+### Semantic boundary
+
+- `RelayAbuseCheckType` and `RelayAbuseCheckCount` are registry keys whose mapped strings are subsequently resolved by the indirect ServerSetting getter. The resolved return values are still consumed differently: Type through its low bit; Count as a signed integer/time-window multiplier in the already documented path.
+- This does not establish the accepted textual format of the mapped setting strings, the getter implementation, the source file/config loader, or the code that inserts/updates registry nodes.
+- The generic lookup helper `0x1400677E0` is a lower-bound tree lookup and does not itself prove insertion. The actual TLS +`0x93C8` writer and any update/erase path remain open.
+
+Next:
+1. Trace the two-string node insertion/initialization helper and locate callsites that populate the TLS object's +`0x93C8` tree.
+2. Resolve indirect getter `0x141C67320` and its ServerSetting source/config path.
+3. Identify the incoming-object +`0x93D8` byte-gate owner/setter.
+4. Continue ACK-side map lifecycle and Event manager clear/ACK ordering independently.
+
+No production code/SQL/opcode/config changes; no build, DB runtime, or live Client test.
