@@ -2463,3 +2463,25 @@ Next:
 4. Decode User Info/Event record fields and map only verified R188607 semantics to current DB contracts. Preserve working schema; change only proven gaps.
 
 No production code/SQL/opcode/config changes; no build, DB runtime, or live Client test.
+
+
+## §109 — TLS +0x93C8 tree construction and node layout (2026-12-20)
+
+The TLS constructor's initialization of its +0x93C8 member is now directly traced:
+
+- TLS object base is the global allocation at `0x142A9C6E0`; member address `0x142AA5AA8` is exactly base + `0x93C8`.
+- Constructor `0x1406C4AC0` passes `0x142AA5AA8` to helper `0x14008EE60` at `0x1406C56D3–0x1406C56DA`.
+- `0x14008EE60` initializes the member's first two qwords to zero, allocates a 0x60-byte sentinel/header, initializes its three link qwords to self-references, writes the marker word `0x0101` at +0x18, and stores the allocated sentinel pointer in member[0]. This establishes an explicitly initialized empty tree/container-like structure at the TLS member.
+- TLS destructor `0x1406C6800` walks the sentinel-rooted nodes. For each node it frees a non-null payload pointer at node+0x28 (size 0x10), then frees the 0x30-byte node; after traversal it resets sentinel links to self and size/count to zero, invokes `0x14002D080` on the sentinel header, and frees the 0x60-byte sentinel. This is a concrete per-thread cleanup path for this TLS container.
+- Two additional callers of `0x14008EE60` exist (`0x1400A1931`, `0x1406C5A3B`, plus the constructor call already noted); their object fields are not yet identified. The helper is therefore a generic empty-tree/container initializer, not by itself a semantic label for the TLS tree.
+- The destructor's node payload free and 0x30-byte node free are structural observations only. No user/account/session meaning for the stored keys or payloads is established by this routine alone.
+
+**Updated conclusion:** the TLS object's +0x93C8 member is a dynamically allocated, sentinel-based tree initialized by `0x14008EE60` and explicitly destroyed by the registered TLS destructor path. It is distinct from the ACK parser's +0x93D8 keyed map. The semantic purpose of the TLS tree and the ACK map lifecycle remain separate unresolved questions.
+
+Next:
+1. Trace all callers of the TLS tree's lookup/insert helpers and the key/payload types to identify what this per-thread registry stores; avoid inferring session/account identity from TLS alone.
+2. Trace ACK parser object acquisition, map constructor and destructor independently; identify RTTI/vtable owner of its +0x93D8 field.
+3. Continue Event manager +0x30 clear/delete and ACK ordering independently.
+4. Decode User Info/Event wire fields and verify R188607 database contracts before proposing any changes.
+
+No production code/SQL/opcode/config changes; no build, DB runtime, or live Client test.
