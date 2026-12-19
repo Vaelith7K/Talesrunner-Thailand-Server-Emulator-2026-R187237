@@ -135,3 +135,10 @@ This means the parent GUI includes mixed-generation nested-resource references. 
 ### Protocol boundary
 
 These controls prove the existence of distinct user-visible actions (browse/search, sort/filter, refresh, open sales table, sell, buy confirmation, record/history, cancel, get/claim, and expiration-related display/action). They do not prove that each action is a separate subcommand. One UI action may share a command with another action or carry an operation discriminator in the body. The ten known nested command groups must still be enumerated from the native Client packet construction and receive code, not inferred from GUI labels.
+
+
+## 8. Evidence availability for native packet-callsite tracing
+
+The R188607 research repository snapshot used for this pass contains 1,330 tracked tree entries, including 710 GUI resources, but no tracked executable, no `.data` files, and no opcode/packet/protocol CSV/TSV/TXT/MD/JSON artifact. The active conversation attachment list and accessible Library listing also did not expose `trgame_unpacked(1).exe`.
+
+Consequently, the current evidence set is sufficient to map GUI workflow surfaces, but not to disassemble the R188607 client or prove the ten nested 2168 command layouts. This is an evidence-availability limitation, not proof that the client lacks those callsites. Do not substitute 2021 server schema or legacy Exchange code. Resume native tracing when the R188607 executable (or an equivalent extracted packet-builder/callsite report) is available in the active workspace.
