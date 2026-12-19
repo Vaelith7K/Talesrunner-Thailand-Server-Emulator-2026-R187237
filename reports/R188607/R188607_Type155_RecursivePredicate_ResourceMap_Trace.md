@@ -2061,3 +2061,36 @@ The keyed node therefore retains the original four DWORD record (the first DWORD
 - These Client storage shapes still do not identify current R188607 DB columns or procedure contracts. Do not add guessed C# models, SQL projections, or field names.
 
 Verification: full executable disassembly scan plus focused disassembly of 0x1406D0338–0x1406D0465, 0x140761F60, 0x140762030, 0x140762040, 0x141047780, 0x141048740, 0x141049100, 0x1415ECCF0, and 0x1407211A0. No production C#/SQL/opcode/config change, build, DB runtime, or Live Client test.
+
+
+## §93 — Event-state UI gates and User Info map reader audit (2026-12-19)
+
+This pass follows the three direct Event getter callsites in their surrounding Client UI-building routines and rechecks every direct executable reference to the User Info keyed-map member.
+
+### 93.1 Event state is consulted while building Emblem presentation entries
+
+The Event getter at 0x141047780 is called from three Emblem/UI processing routines:
+- 0x141041A50, using the DWORD at the current Emblem record +0xA0 as lookup key;
+- 0x1413B19xx (callsite 0x1413B1AE7), using the DWORD at the current record +0xC18;
+- 0x1413B24xx (callsite 0x1413B25E8), also using the current record +0xBF8.
+
+In each caller, the returned Event-state payload pointer is retained as a local value and subsequent control flow uses its presence/absence as one input to presentation/eligibility decisions. The same routines also consult other independent state helpers (including 0x141047460, 0x141048F20, 0x141048740, and 0x141055C90); therefore the Event lookup is one gate among several, not a complete Emblem ownership or availability verdict.
+
+No caller reads the five DWORDs in the Event payload. The record's first DWORD is demonstrably the lookup key; the tail remains opaque. The three caller-side offsets differ because the routines operate on different Client-side Emblem/UI record shapes; do not normalize them into a guessed DB column or one universal field offset.
+
+### 93.2 User Info keyed map: confirmed write path, no direct read xref found
+
+The User Info parser at 0x1406D0338 constructs a four-DWORD record and inserts it into the ordered tree rooted at Client manager member +0x93D8 through helper 0x140762040. The insertion helper uses DWORD0 as its ordered key and stores the remaining 16-byte record payload at node+0x20.
+
+A fresh full-disassembly search for direct references to the +0x93D8 member finds the parser's address-taking use plus unrelated byte-field accesses in different object contexts. No second direct address-taking/read callsite for this map member was established in the executable. This does not prove the map is never consumed: generic tree traversal, an indirect method, or a different manager/context path may access it without embedding the same member offset. It does mean that no concrete User Info field consumer or semantic interpretation can currently be claimed.
+
+The Acquire ACK parser writes its single 16-byte record into this same keyed map and invokes the generic 0xF1 notification path described in §92. The notification wrapper still ignores the forwarded Emblem key. Thus the current evidence establishes map population and generic notification, but not a named UI reaction to any of the four User Info DWORDs.
+
+### 93.3 Consequences for Server implementation
+
+- Event ACK can be modeled structurally as count + 24-byte records, but its five tail DWORDs must remain opaque until their R188607 data owner is identified. Current UI evidence justifies preserving the keyed presence state, not inventing field meanings.
+- User Info ACK can be modeled structurally as count + 16-byte records, with the original four-DWORD record retained. No field names, status semantics, or SQL source columns are proven.
+- Acquire ACK's 16-byte shape is confirmed, but the trailing three DWORDs and the server-side transition that should populate them remain unresolved.
+- Do not implement guessed serializers or SQL joins. Continue by tracing Client manager lifecycle/indirect tree consumers and correlating the exact Client resource records with live R188607 DB DDL and routine bodies supplied from that DB.
+
+Verification: fresh full llvm-objdump disassembly of the recovered executable SHA-256 recorded in §91; focused ranges around 0x141041A50, 0x1413B19xx, 0x1413B24xx, 0x140762030, and 0x140762040; full-text direct-reference search for 0x93D8. Static analysis only. No production C#/SQL/opcode/config change, build, DB runtime, or Live Client test.
