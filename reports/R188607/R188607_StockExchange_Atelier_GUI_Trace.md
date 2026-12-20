@@ -2757,3 +2757,11 @@ This section supersedes the incorrect vtable association in Sections 89–90. Th
 - The five dwords are structurally confirmed, but their business meanings are not. The examined parser copies them without semantic transformation, and the collection refresh path consumes the collection/count rather than assigning names to individual fields. Do not label them as item number, quantity, price, timestamp, listing ID, or state yet.
 - The RecordBtn literal has not yet been tied to the UserFinishList method by a proven event-dispatch chain. The next trace must resolve the control registration or runtime callback that invokes the FinishList object's vtable slot +0x10.
 - No handler, DB schema, migration, or acceptance source was changed. No C# build, DB migration execution, packet replay, or live-client test was performed.
+
+## 97. R188607 — disambiguate StockExchange "Record" label from unrelated Guild RecordBtn
+
+- The string literal `Record` is present at file offset 0x1cdca74. Its neighboring strings/data identify the StockExchange resource cluster: `script/EventChannelRenewal/Exchange/EventChannelExchangeSell.data`, `ItemPrice`, `ItemPrice2`, `Record`, and `script/EventChannelRenewal/Exchange/EventChannelExchangeSales.data`. This supports that the word Record occurs in StockExchange ExchangeSell resource data, but it does not by itself identify a clickable control or its callback.
+- The literal `RecordBtn` at file offset 0x1ee0548 is in a separate Guild UI resource cluster, adjacent to `TotalRankBtn1`, `TotalRankBtn2`, `RecordBtn2`, Guild rank labels, and Guild GUI paths. It is not safe to treat that string as a StockExchange button name.
+- The `OnGoods_NewRecordBtn` literal at file offset 0x1ce7f00 is another separate goods/new-record event string and has no proven link to StockExchange UserFinishList.
+- Therefore Section 96 remains valid for the UserFinishList request method (outer 2168 / inner 16) and its selector-17 ACK (20-byte records), but the exact StockExchange UI control/event that invokes the request remains unresolved. Do not call it RecordBtn based on the Guild resource literal.
+- No handler, DB schema, migration, or acceptance source was changed. No C# build, DB migration execution, packet replay, or live-client test was performed.
