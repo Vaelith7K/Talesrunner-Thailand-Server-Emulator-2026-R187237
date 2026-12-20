@@ -2291,3 +2291,16 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 - Rechecked the constructor's vptr assignment, vtable slot target, main dispatcher this-adjustment, GetBtn callsite, Ment2 callback registration context, selected-row copy, and Buy callback reads.
 - No Stock Exchange handler, DB schema, stored procedure, or business rule was changed. No C# build, packet replay, DB integration test, or live-client test was performed.
+
+## 76. MyPoint display is derived from two user-data keys, not directly from Account.TR
+
+- The Stock Exchange UI control key `MyPoint` is referenced at VA `0x141cd90d0). In the display-update path at `0x1401aff2b), the client obtains the current user object, accesses its user-data store at offset `+0x98a8), reads key `0x4b1), then reads key `0x4b2), adds the two returned values, converts the sum to text, and sets the MyPoint control.
+- The `UserPointReceiveOK` callback at `0x1401bec90) also accesses keys `0x4b1` and `0x4b2` during its post-ACK refresh path before it removes the matching SellList row and refreshes the UI.
+- This establishes the visible MyPoint value as the sum of two user-data entries, `userData[0x4b1] + userData[0x4b2]`. The client evidence examined so far does not name the individual key semantics or prove that either one is the normal `Account.TR` balance.
+- For the R188607 implementation, preserve the two keys separately or integrate with the matching R188607 user-data store. Do not substitute `Account.TR` or invent a single wallet column without proving the key mapping.
+- The actual persistence location and the server-side update path for these user-data keys remain unresolved; this is now a DB-integration dependency for command 20 (UserPointReceive), not a reason to reuse the 2021 Exchange schema.
+
+### Verification and limits
+
+- Rechecked the MyPoint UI lookup, both user-data key reads, integer addition, and the corresponding key reads in the UserPointReceiveOK callback.
+- No Stock Exchange handler, DB schema, stored procedure, or business rule was changed. No C# build, packet replay, DB integration test, or live-client test was performed.
