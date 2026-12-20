@@ -2150,24 +2150,24 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 ### Callback context adjustment
 
-- Nested event dispatcher `0x1401a98d0` sets `rdi = RCX` and `r15 = RCX - 8` at `0x1401a9912)–`0x1401a9915`.
+- Nested event dispatcher `0x1401a98d0` sets `rdi = RCX` and `r15 = RCX - 8` at `0x1401a9912`–`0x1401a9915`.
 - When it registers the `Ment1` callback, it stores `r15` as the callback context at `0x1401a9d2a`. Therefore callback `0x1401abf40` receives the component base at `r15`, while the event-dispatcher's UI fields accessed through `rdi` are eight bytes later. This adjustment is essential to interpreting the request fields correctly.
 
 ### Third command-10 argument is SellingPrice
 
 - The sell-form UI uses the exact control key `SellingPrice` at `0x141cdd268`.
-- In the nested `SellBtn` branch, the handler reads/parses the price text, converts it to an integer through the numeric parser at `0x141c67320`, stores the result at `rdi + 0x290) (`0x1401a9bbf`), and checks it against the configured minimum/maximum fields at `rdi + 0x280) and `rdi + 0x284`.
+- In the nested `SellBtn` branch, the handler reads/parses the price text, converts it to an integer through the numeric parser at `0x141c67320`, stores the result at `rdi + 0x290` (`0x1401a9bbf`), and checks it against the configured minimum/maximum fields at `rdi + 0x280` and `rdi + 0x284`.
 - Because callback base `r15 = rdi - 8`, the stored price is exactly callback field `r15 + 0x298`. The callback reads that field as its third request argument. This resolves the third command-10 u32 as the entered SellingPrice, rather than an unknown reserved value.
 
 ### Second argument is itemNum
 
-- The selected-item handler `0x1401aa7f0` receives the same callback base `r15), selects a 24-byte row from the component's item vector, and copies the row's first dword to `r15 + 0x29c` at `0x1401aa879)–`0x1401aa87d`.
-- It uses that same first dword for the item-description lookup and the DetailInfo request at `0x1401aaa82)–`0x1401aaa91`. This establishes the second command-10 argument (`r15 + 0x29c`) as the selected `itemNum`.
+- The selected-item handler `0x1401aa7f0` receives the same callback base `r15`, selects a 24-byte row from the component's item vector, and copies the row's first dword to `r15 + 0x29c` at `0x1401aa879`–`0x1401aa87d`.
+- It uses that same first dword for the item-description lookup and the DetailInfo request at `0x1401aaa82`–`0x1401aaa91`. This establishes the second command-10 argument (`r15 + 0x29c`) as the selected `itemNum`.
 
 ### First argument: inventory-entry qword, semantic name still open
 
-- The selected-item handler copies the qword at row offset `+0x10` into `r15 + 0x2a0` at `0x1401aa884)–`0x1401aa889`. The command-10 callback sends the low u32 of this field as argument one.
-- The 24-byte row is assembled by `0x1401a93d0`: it matches an inventory entry by its dword at the position used as `itemNum), copies a 16-byte metadata record into the first 16 bytes, and copies the qword immediately preceding that inventory entry's `itemNum` dword into row offset `+0x10`.
+- The selected-item handler copies the qword at row offset `+0x10` into `r15 + 0x2a0` at `0x1401aa884`–`0x1401aa889`. The command-10 callback sends the low u32 of this field as argument one.
+- The 24-byte row is assembled by `0x1401a93d0`: it matches an inventory entry by its dword at the position used as `itemNum`, copies a 16-byte metadata record into the first 16 bytes, and copies the qword immediately preceding that inventory entry's `itemNum` dword into row offset `+0x10`.
 - This makes the first request field an inventory-entry instance/key candidate. The native evidence examined so far does not prove its canonical server-side name or whether it is exactly the same identifier called `piece` in other UI paths; keep it as `inventoryEntryKey` in protocol notes until the identity join is proven.
 
 ### Command-10 body contract now established at the UI boundary
