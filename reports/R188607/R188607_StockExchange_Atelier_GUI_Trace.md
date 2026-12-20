@@ -2626,11 +2626,34 @@ A targeted re-read of the native disassembly around `0x140152770`, `0x14019C0D0`
   - tail-jumps to `0x14019c2d0`.
 - The neighboring thunk `0x1401a384c` subtracts `0x8` from RCX and also tail-jumps to `0x14019c2d0`. Its pointer appears in a separate vtable region; it is not the +0x10 slot of `0x141cdc610`.
 - Constructor-like routine `0x14019c2d0` installs vptrs at offsets 0, +8, +0x18 and +0x28 of its adjusted RCX. Therefore the thunk's `this-0x18` adjustment is part of a distinct interface/base-subobject layout.
-- The separate table containing the `0x1401b3f40` pointer is at a different PE location (pointer qword file offset `0x1cdc020`, mapping to VA `0x141ce1e20`); it is not the `0x141cdc610` table installed by the 0x328-byte allocator branch.
+- The separate table containing the `0x1401b3f40` pointer is at a different PE location (pointer qword file offset `0x1cdc020`, mapping to VA `0x141cdcc20`); it is not the `0x141cdc610` table installed by the 0x328-byte allocator branch.
 - The SalesTableBtn event dispatcher still performs an indirect call through the object at `owner+0x348`, loading its vptr and invoking slot +0x10. No evidence in this trace establishes that this receiver is the 0x328-byte allocation or that its vptr is `0x141cdc610`.
 
 ### Conclusion / boundary
 - The 0x328-byte object and its `0x141cdc610` interface table are now distinguished from the separate vtable region containing `0x1401b3f40`.
 - The adjustor thunk proves an interface-subobject offset for the constructor-like `0x14019c2d0`; it does **not** prove a relationship to StockExchange's `owner+0x348` receiver.
 - SalesTableBtn's concrete callback remains unresolved. Do not map it to Inner Command 14/16 or alter the server handler/DB until the actual receiver construction/registration or runtime callback target is proven.
+- No handler, DB schema, migration, acceptance test, C# build, packet replay, or live-client test was changed/run in this section.
+
+
+## 92. R188607 — distinguish generic UI factory type 0x2714 from StockExchange SalesTableBtn
+
+### Factory dispatch evidence
+- Generic UI-object lookup is `0x140151260`; it first checks the per-owner object registry and, when absent, calls allocator dispatcher `0x140152770` with the requested numeric type.
+- Allocator dispatcher `0x140152770` subtracts base type `0x2710` and selects a dedicated constructor branch. Exact type `0x2714` reaches the `0x328-byte allocation branch at `0x1401527b6`, which calls `0x14019c0d0`.
+- A concrete callsite for type `0x2714` exists in the separate UI event routine around `0x1401c8412–0x1401c8431`:
+  - it compares the resource name `CurriculumBtn` (literal at `0x141cde6d8`);
+  - requests type `0x2714` through `0x140151260`;
+  - then calls `0x14019c540` on the returned object.
+- This is a separate GUI path from the StockExchange event dispatcher `0x1401b3f40`. It demonstrates that the 0x328-byte/type-0x2714 object is used by at least one non-StockExchange UI control path; it does not establish that StockExchange owns or embeds it.
+- In the StockExchange dispatcher, the `SalesTableBtn` branch remains the distinct indirect call at `0x1401b4141`: receiver address `owner+0x348`, vptr loaded from that address, slot `+0x10`. No observed type-0x2714 factory request is tied to this branch.
+- The nearby StockExchange dispatcher branch at `0x1401b445a–0x1401b4487` requests type `0x2710`, then calls slot `+0x88` on the object at returned pointer minus `0x10`; that branch is reached through a different resource-name comparison and is not the `SalesTableBtn` branch.
+
+### Corrected address note
+- Section 91's qword mapping is consistent with Section 89: file offset `0x1cdc020` maps to VA `0x141cdcc20` under the PE `.rdata` section mapping.
+- The qword at file offset `0x1cdc020` is a stored function pointer to `0x1401b3f40`; it is not, by itself, evidence of the vtable address installed at `owner+0x348`.
+
+### Conclusion / next trace
+- The type-0x2714 / 0x328-byte object is now positively associated with a separate `CurriculumBtn` construction path, not with `SalesTableBtn`.
+- SalesTableBtn's receiver construction and concrete callback target remain unresolved. Continue tracing the StockExchange owner class construction/child registration and the source of its field at `+0x348`; do not infer a request opcode or change handler/DB.
 - No handler, DB schema, migration, acceptance test, C# build, packet replay, or live-client test was changed/run in this section.
