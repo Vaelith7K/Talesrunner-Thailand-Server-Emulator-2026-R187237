@@ -1249,3 +1249,41 @@ All three use the interface object stored at dispatcher_this + 0x6618. The concr
 - Confirmed the 4+4+8+4+4 24-byte loop and callback slot +0x3298 for selector 15.
 - Confirmed both callbacks receive the constructed container after the parser loop.
 - No server code or DB changed. No C# build, DB integration test, packet replay, or live-client test was performed.
+
+
+## 36. Downstream Stock Exchange UI callback audit
+
+A follow-up pass used the named R188607 UI event strings as xref anchors. This identifies the UI-facing callback methods and their argument/container shapes. These are downstream UI callbacks; they do not replace the native ACK parser contract in Sections 30–35.
+
+### Scalar and list callbacks
+
+| UI event string | Native xref / wrapper | UI-facing input proven |
+|---|---:|---|
+| `OnRecvStockExchangeSystem_List (%d)(%d)(%d)` | `0x1401bd870` | Two u32 values plus a container pointer; the method derives the record count from a 16-byte record array. |
+| `OnRecvStockExchangeSystem_ContentInfo (%d)(%d)(%d)(%d)` | `0x1401bdd20` | Pointer to four consecutive u32 values; the method reads offsets +0, +4, +8, +12. |
+| `OnRecvStockExchangeSystem_UserBuyOK (%d)(%d)` | wrapper `0x14163c3a0` -> UI method `0x1401bdef0` | Two u32 values. |
+| `OnRecvStockExchangeSystem_UserSellOK (%d)(%d)` | wrapper `0x14163c3d0` -> UI method `0x1401be4f0` | Two u32 values. |
+| `OnRecvStockExchangeSystem_UserSellCount (%d)` | `0x14163c400` | One u32 value; stored in the UI object's field at +0x88. |
+| `OnRecvStockExchangeSystem_UserSellList (%d)` | `0x14163c4c0` | Container pointer; count is derived using a 24-byte row stride. |
+| `OnRecvStockExchangeSystem_UserFinishList (%d)` | `0x14163c600` | Container pointer; count is derived using a 20-byte row stride. |
+
+The list callback evidence is consistent with, but independently downstream from, the ACK parser record widths already established: List 16 bytes, SellList 24 bytes, and FinishList 20 bytes. It does not establish semantic names for individual record fields.
+
+### Cancel and point-receive UI callbacks
+
+- `OnRecvStockExchangeSystem_UserSellCancelOK (%d)` is referenced by UI method `0x1401be840`; wrapper `0x14163c710` forwards one u32 to it. The UI method searches its 24-byte-row collection by the row's first u32 and removes the matching row.
+- `OnRecvStockExchangeSystem_UserPointReceiveOK (%d)(%d)` is referenced by UI method `0x1401bec90`; wrapper `0x14163c730` forwards two u32 values to it. The UI method also searches a 24-byte-row collection using the first u32 and removes the matching row. The second u32 is passed to the event logger; no additional business meaning is assigned here.
+- These UI callbacks are registered in a separate native callback/function table. Their existence proves the UI-facing signatures, but does not by itself prove which concrete implementation occupies the Stock Exchange protocol interface's virtual slots.
+
+### Reconciliation with POINT_RECEIVE_ACK selector 21
+
+The native packet dispatcher still reads status plus three success u32 values and invokes interface vtable slot +0x32A8 with all three values in wire order. The UI event method named `OnRecvStockExchangeSystem_UserPointReceiveOK` accepts two u32 values. The intermediate bridge that converts the three-value interface callback into the two-value UI event remains unresolved.
+
+Do not truncate selector 21 to two values, infer that the third is unused, or map the request's `piece`/`index` fields onto ACK values without finding that bridge. This section narrows the open item to the concrete callback implementation/adapter between vtable slot +0x32A8 and the two-argument UI event.
+
+### Verification and limits
+
+- Located each exact `OnRecvStockExchangeSystem_...` string in the R188607 executable and resolved its code xref.
+- Inspected the UI methods/wrappers at `0x1401bd870`, `0x1401bdd20`, `0x1401bdef0`, `0x1401be4f0`, `0x14163c400`, `0x14163c4c0`, `0x14163c600`, `0x1401be840`, and `0x1401bec90`.
+- Confirmed the cancel and point-receive UI row-removal key is the first u32 of the 24-byte row.
+- No business meaning was assigned to opaque values. No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
