@@ -2168,7 +2168,7 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 - The selected-item handler copies the qword at row offset `+0x10` into `r15 + 0x2a0` at `0x1401aa884`–`0x1401aa889`. The command-10 callback sends the low u32 of this field as argument one.
 - The 24-byte row is assembled by `0x1401a93d0`: it matches an inventory entry by its dword at the position used as `itemNum`, copies a 16-byte metadata record into the first 16 bytes, and copies the qword immediately preceding that inventory entry's `itemNum` dword into row offset `+0x10`.
-- This makes the first request field an inventory-entry instance/key candidate. The native evidence examined so far does not prove its canonical server-side name or whether it is exactly the same identifier called `piece` in other UI paths; keep it as `inventoryEntryKey` in protocol notes until the identity join is proven.
+- This makes the first request field an inventory-entry instance/key candidate. The native evidence examined so far does not prove its canonical server-side name or whether it is exactly the same identifier called `piece` in other UI paths; keep it as `uniqueNumLow32` in protocol notes until the identity join is proven.
 
 ### Command-10 body contract now established at the UI boundary
 
@@ -2199,7 +2199,7 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 ### Safe conclusion
 
 - Command-10 arg0 originates from the leading qword of a cached player-inventory record; it is not read from `tblAvatarItemDesc` and is not the selected itemNum.
-- The native code establishes this as an inventory-entry key/instance candidate, but the inspected functions do not expose a canonical field name or prove equivalence with the `piece` value used by command 18/20. Keep the neutral protocol name `inventoryEntryKey` until a producer/consumer cross-reference proves the shared identity.
+- The native code establishes this as an inventory-entry key/instance candidate, but the inspected functions do not expose a canonical field name or prove equivalence with the `piece` value used by command 18/20. Keep the neutral protocol name `uniqueNumLow32` until a producer/consumer cross-reference proves the shared identity.
 - This is enough to preserve the field losslessly in a new R188607 server model, but not enough to invent its SQL column name, uniqueness scope, or DB relationship.
 
 ### Verification and limits
@@ -2251,7 +2251,7 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 ### Source changes on the work branch
 
 - `AgentServer/AgentServer.Packet/StockExchangeR188607Handle.cs` now logs command 8 using the evidence-backed labels `listRowKey` and `fdItemNum` (row dwords `+0x00` and `+0x08`).
-- Command 10 now logs `inventoryEntryKey`, `fdItemNum`, and `sellingPrice` in wire order. The first field remains explicitly neutral because the native trace has not proven its canonical DB identity.
+- Command 10 now logs `uniqueNumLow32`, `fdItemNum`, and `sellingPrice` in wire order. The first field remains explicitly neutral because the native trace has not proven its canonical DB identity.
 - `tools/tests/r188607_stock_exchange_protocol_acceptance.js` now asserts these named field logs in addition to the raw opcode, profile guard, frame accounting, request lengths, and no-fabricated-ACK conditions.
 - The adapter remains deliberately fail-closed: it validates and logs the R188607 request contracts but does not mutate inventory, points, listings, or issue success/error ACKs. No 2021 Exchange handler or stored procedure is referenced.
 
@@ -2263,7 +2263,7 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 ### Current implementation boundary
 
 - The request parser now has useful field-level observability for Buy and Sell, but a real service/DB transaction is still pending.
-- Before adding persistence, the remaining protocol-critical gaps are the canonical identity of `inventoryEntryKey` and server-side business semantics for the remaining response fields. Keep those values lossless and do not fabricate a legacy DB mapping.
+- Before adding persistence, the remaining protocol-critical gaps are the canonical identity of `uniqueNumLow32` and server-side business semantics for the remaining response fields. Keep those values lossless and do not fabricate a legacy DB mapping.
 
 ## 75. Proven same-object join between GetBtn row selection and the Ment2 Buy callback
 
@@ -2312,7 +2312,7 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 - Consequently:
   - UserBuyItem arg1 is the selected LIST row's item-description key, `fdItemNum` (row dword `+0x08`).
   - UserSellItem arg1 is the selected inventory item's `fdItemNum` (the selected row's first dword).
-- The Stock Exchange adapter log labels were updated accordingly: command 8 logs `listRowKey` + `fdItemNum`; command 10 logs `inventoryEntryKey` + `fdItemNum` + `sellingPrice`. The acceptance source checks were updated to assert these exact labels.
+- The Stock Exchange adapter log labels were updated accordingly: command 8 logs `listRowKey` + `fdItemNum`; command 10 logs `uniqueNumLow32` + `fdItemNum` + `sellingPrice`. The acceptance source checks were updated to assert these exact labels.
 - This is R188607 client resource evidence from the Research repository. It is not a 2021 database schema or stored procedure, and it does not justify importing any legacy Exchange table design.
 
 ### Verification and limits
@@ -2394,3 +2394,21 @@ The corrected function-pointer region was inspected further to determine whether
 - Confirmed: the neighboring numeric dispatcher, its local selector jump table, the RCX adjustment thunks, and the exact call mechanics in the two button branches.
 - Not confirmed: common class identity, the runtime vptr installed on the `+0x790` / `+0x348` receivers, the concrete virtual targets, or the constructor / factory path for the owner passed to `0x1401B3F40`.
 - No server handler, database schema, migration, or acceptance source was changed. No C# build, DB migration execution, packet replay, or live-client test was performed.
+
+## 81. UserSellItem arg0 is the low 32 bits of the selected storage item's uniqueNum
+
+- The Stock Exchange sell-inventory vector is owned by the UI object at offsets `+0x270/+0x278), with 24-byte destination rows. Builder `0x1401a9403) iterates source records at 40-byte stride and materializes each eligible item into a 24-byte row.
+- During row construction, the source record's first qword (source offset `+0x00)) is copied to destination row `+0x10); the source dword at `+0x08) is copied to destination row `+0x00). The row's remaining 12 bytes are derived item data whose full semantics are not yet assigned.
+- Selection method `0x1401aa7f0) stores row dword `+0x00) into UI object `+0x29c), and row qword `+0x10) into UI object `+0x2a0). It also resolves the item description from the first dword.
+- Sell serializer `0x140758a40) reads a **dword** from UI offset `+0x2a0), then sends it as command-10 arg0; it sends UI `+0x29c) as arg1 and UI `+0x298) as arg2. Thus command 10 is:
+  - arg0: `uniqueNumLow32` (low 32 bits of the selected source qword)
+  - arg1: `fdItemNum`
+  - arg2: `sellingPrice`
+- This source-record field order strongly matches the existing server model `UserStorageItemInfo` (`long uniqueNum`, then `int itemNum`). This model match supports the names but is not being used as a substitute for the R188607 client trace.
+- The protocol truncates the 64-bit source key to 32 bits. The server must validate the submitted low32 value against the authenticated user's item records and the submitted `fdItemNum`; it must not treat the packet value as a complete 64-bit uniqueNum. Whether the client guarantees unique low32 values remains unresolved and must be checked before designing the final ownership/listing key.
+- The handler log and acceptance assertion were renamed from the provisional `inventoryEntryKey` label to `uniqueNumLow32`.
+
+### Verification and limits
+
+- Rechecked the 40-byte source stride, 24-byte destination stride, source/destination offsets, selection stores, serializer argument order, and the server model's matching first fields. Fetched the updated handler and acceptance script from GitHub.
+- The full upstream packet that populates the 40-byte source cache and the high-dword uniqueness guarantee remain unresolved. No Stock Exchange listing/ownership schema or transaction logic was added; no C# build, DB integration, packet replay, or live-client test was performed.
