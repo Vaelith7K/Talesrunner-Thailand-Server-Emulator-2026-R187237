@@ -1649,3 +1649,30 @@ This proves a client-side ordering key for FinishList rows, not the semantic ide
 - Inspected FinishList wrapper `0x14163c4c0` from record copy through its call to `0x1401c1200`.
 - Inspected `0x1401c1200` and its 20-byte record sort paths, including first-dword comparisons and whole-record moves.
 - No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
+
+
+## 50. SELL_LIST final-dword alarm-count consumer
+
+The helper `0x1401b60a0`, which is called during SellList UI refresh and after SellList row-removal callbacks, was traced to determine how the final dword of each 24-byte row is used.
+
+### Confirmed behavior
+
+- The helper obtains the SellList collection from the UI object at offsets `+0x50` (begin) and `+0x58` (end).
+- It iterates the collection with a 24-byte stride.
+- For each row, it compares the dword at row offset `+0x14` with the literal value `3`.
+- It increments a local count for each matching row.
+- That count is passed to the native UI string-formatting helper and used to update a displayed UI element.
+- The same helper is reached from the SellList callback refresh path and from the point-receive row-removal path, so the displayed count is recalculated from the current collection rather than trusted as a separate ACK scalar.
+
+### Safe interpretation
+
+The final SellList dword is a discriminator used to count rows whose value equals 3 for the UI's alarm-count display. This matches the previously observed `SalesTable_Alarm` / `AlarmNumber` UI surface, but it does not prove that the wire value itself is a Boolean, enum, or server status code. Keep it as `rowDword5` with the observed comparison rule; do not encode a server-side enum name or transaction rule from this UI behavior alone.
+
+The qword at row offset `+0x10` remains semantically unresolved by this helper.
+
+### Verification
+
+- Inspected `0x1401b60a0` and its SellList collection iteration.
+- Confirmed the 24-byte stride, comparison at `+0x14`, equality value 3, count accumulation, and formatting-helper call.
+- Cross-checked callers at `0x1401b32d4`, `0x1401bede5`, and callback wrapper `0x14163c6e2`.
+- No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
