@@ -2002,3 +2002,23 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 - Searched the full native disassembly for exact references to `0x141cd2698` and `0x141cdd788`; inspected the corresponding UI-name lookup sequences and the constructor paths around `0x140152e4b` and `0x14018ec10`.
 - No Stock Exchange handler, DB schema, stored procedure, or business rule was changed. No C# build, packet replay, DB integration test, or live-client test was performed.
+
+## 65. Address-mapping correction for the function-pointer-table cross-reference
+
+### Correction to Sections 63–64
+
+- The earlier VA annotation for the qword at file offset `0x1cdc020` was incorrect. The executable's `.rdata` mapping is VMA `0x141c66000`, raw file offset `0x1c65400`; therefore file offset `0x1cdc020` maps to VA `0x141cdcc20`, not VA `0x141cdc020`.
+- The qword at file offset `0x1cdc020` does contain `0x1401b3f40`, but its correct address is `0x141cdcc20`. The constructors previously cited store `0x141cdc028` and `0x141cdc018`; those map to different file offsets (`0x1cdb428` and `0x1cdb418`) and are not adjacent to, or evidence for, the table containing `0x1401b3f40`.
+- Consequently, the claimed relationship between the function-pointer table at file offset `0x1cdc020` and those constructor vptr assignments is withdrawn. The qword's presence proves only that the function address occurs in static data at that file offset; it does not establish a vtable or a connection to the SalesTable button receivers.
+- The exact VA `0x141cdcc20` has no direct code-reference hit in the full disassembly search. Nearby code references around `0x141cdccd8` / `0x141cd cce8` are separate addresses and do not bridge this gap.
+
+### Updated evidence boundary
+
+- Retain the proven facts from Sections 61–62: the SellBtn and ExpirationBtn branches form receiver addresses `this + 0x790` and `this + 0x348`, respectively, dereference each receiver's first qword, and invoke its vtable-like slot `+0x10`.
+- Do not call the table at file offset `0x1cdc020` a confirmed vtable, and do not connect it to the constructors at `0x140152e81` or `0x14018ec2c`.
+- Any future object-identity claim must be rebuilt from the corrected PE file-offset-to-VA mapping and a same-object chain. No handler or DB implementation decision may rely on the withdrawn adjacency inference.
+
+### Verification and limits
+
+- Recomputed the mapping using the executable's section headers (`.rdata`: VMA `0x141c66000`, size `0x00c79000`) and raw offset `0x1c65400`; inspected the qwords around file offset `0x1cdc020`; searched the full disassembly for the corrected VA `0x141cdcc20`.
+- No Stock Exchange handler, DB schema, stored procedure, or business rule was changed. No C# build, packet replay, DB integration test, or live-client test was performed.
