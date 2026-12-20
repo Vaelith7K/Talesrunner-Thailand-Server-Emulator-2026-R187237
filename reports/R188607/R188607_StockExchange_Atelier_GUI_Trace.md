@@ -912,3 +912,33 @@ A resource-name cross-check found a client file named `script/essenauctioncommis
 - Research repository file `script/essenauctioncommission.txt` fetched and its header and operation rows inspected.
 - No values from this file were copied into Stock Exchange logic or configuration.
 - No production server code or SQL was changed; no C# build, database test, packet replay, or live-client test was performed.
+
+
+## 28. USER_SELL_LIST_ACK record parser offset confirmation
+
+The native parser at 0x1407bbd60 was re-read directly from the executable to confirm the exact record offsets, independently of the earlier size-level summary.
+
+### Parser contract
+
+After the leading 32-bit status field:
+- On nonzero status, the parser follows the generic error callback and does not parse the success record array.
+- On zero status, it reads a 32-bit record count.
+- For each record it reads, in order:
+  - offset +0: 32-bit value;
+  - offset +4: 32-bit value;
+  - offset +8: 64-bit value;
+  - offset +16: 32-bit value;
+  - offset +20: 32-bit value.
+- The parser advances its destination vector by exactly 24 bytes per record.
+- The parsed vector is delivered to the Stock Exchange UI callback through the client callback interface.
+
+### Interpretation boundary
+
+This proves the wire record layout and field widths, but not the business labels of the five fields. In particular, do not yet label the first field as a listing ID, the 64-bit field as a price, or the last field as a state enum. Existing client consumers prove the first field is used as a row matching key and the last field is compared with value 3 for one alarm-count path; they do not prove canonical server-side names or all possible values.
+
+### Verification
+
+- Native parser 0x1407bbd60 inspected from status read through count loop and callback delivery.
+- Record read widths and 24-byte destination stride verified from native instructions.
+- No schema, enum, or transaction semantics inferred; no server code or SQL changed.
+- No C# build, database test, packet replay, or live-client test was performed.
