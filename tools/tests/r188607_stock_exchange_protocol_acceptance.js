@@ -43,6 +43,10 @@ ok(handler.includes('ReadUInt16LE(packet, 14)'), 'Search uses a 16-bit string le
 ok(handler.includes('bodyBytes != SearchFixedBodyBytes + searchBytes'), 'Search body length must match its prefix');
 ok(handler.includes('reason=no_stock_exchange_service'), 'unimplemented business operations are explicitly withheld');
 
+ok(handler.includes('fields = " listRowKey=" + ReadUInt32LE(packet, 6) + " itemNumLookupKey=" + ReadUInt32LE(packet, 10)'), 'UserBuyItem logs selected LIST row key and itemNum lookup key');
+ok(handler.includes('fields = " inventoryEntryKey=" + ReadUInt32LE(packet, 6)'), 'UserSellItem logs the inventory-entry key candidate');
+ok(handler.includes('" itemNum=" + ReadUInt32LE(packet, 10)'), 'UserSellItem logs selected itemNum');
+ok(handler.includes('" sellingPrice=" + ReadUInt32LE(packet, 14)'), 'UserSellItem logs the parsed SellingPrice');
 ok(handler.includes('fields = " piece=" + ReadUInt32LE(packet, 6)'), 'UserSellCancel logs the native-confirmed piece field');
 ok(handler.includes('fields = " piece=" + ReadUInt32LE(packet, 6) + " index=" + ReadUInt32LE(packet, 10)'), 'UserPointReceive logs native-confirmed piece/index fields');
 
