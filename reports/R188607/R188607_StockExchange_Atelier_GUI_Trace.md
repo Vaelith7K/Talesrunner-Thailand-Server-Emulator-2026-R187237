@@ -1860,3 +1860,26 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 - Cross-checked request methods `0x1401bd160` and the command-16 request block at `0x1401ac28e` onward.
 - Confirmed pending flags `+0xA3) / `+0xA2), request log strings, and command values 14 / 16 with no serialized arguments.
 - No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
+
+
+## 58. BUY/SELL request callback registration versus SalesTable button dispatch
+
+### BUY_ITEM request callback registration
+
+- UI construction path `0x1401b0f75` builds a callback descriptor containing function pointer `0x1401b13d0` and context pointer `rdi`.
+- The descriptor is registered through `0x1401a81f0` against the UI object at `rdi + 0x70`, using the constructed UI child descriptor whose lookup string is `Ment2` (`0x141cd0c30`).
+- Callback `0x1401b13d0` reads request arguments from its context object at `+0x18` and `+0x20`, then emits command 8 with those two u32 values (Section 56).
+- Separately, the SalesTable event dispatcher compares the literal `BuyBtn` at `0x141cd268c`. That branch parses the row's `index` field and calls `0x1401af130` to act on the selected 16-byte collection row. This is a distinct observed path; do not equate it with the command-8 transaction callback without further proof.
+
+### SELL_ITEM request callback registration
+
+- UI construction path around `0x1401a9cfc` builds a callback descriptor containing function pointer `0x1401abf40` and registers it through `0x1401a81f0` against the UI object at `rdi + 0x2A0`.
+- The associated child lookup string is `Ment1` (`0x141cd0bcc`). Callback `0x1401abf40` reads three dwords from its context at offsets `+0x298`, `+0x29C`, and `+0x2A0`, then emits command 10 in that order (Section 56's request layout cross-check; the callback's actual serializer argument order is arg0=`+0x2A0`, arg1=`+0x29C`, arg2=`+0x298`).
+- Separately, the SalesTable event dispatcher compares literal `SellBtn` at `0x141cd2698` and invokes the virtual callback at the object stored in `rbx + 0x790` (vtable slot `+0x10`). The concrete target behind that virtual callback is not resolved in this pass.
+- Therefore, the callback-registration evidence confirms the existence and UI-node association of command-8 and command-10 callbacks, but it does **not** yet prove that `BuyBtn` dispatches to `0x1401b13d0` or `SellBtn` dispatches to `0x1401abf40`. Keep those associations unresolved until the virtual/event binding chain is traced end-to-end.
+
+### Evidence and limits
+
+- Inspected `0x1401b0f75`–`0x1401b0fa3`, `0x1401a9cfc`–`0x1401a9d4a`, `0x1401abf40`, `0x1401b13d0`, and SalesTable dispatcher `0x1401b40ee`–`0x1401b41f7`.
+- Verified the literal strings `Ment1`, `Ment2`, `BuyBtn`, and `SellBtn` from the R188607 executable.
+- No DB schema, stored procedure, server handler, or business rule was inferred from these UI callback registrations. No C# build, DB integration test, packet replay, or live-client test was performed.
