@@ -2120,3 +2120,28 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 - Re-read the actual null-terminated strings at `0x141cdd700` and `0x141cdd788`; inspected the corresponding comparison/call sites in `0x1401ae620` and `0x1401b3f40`; checked the command-18 call at `0x1401aeba3` and command-14 call at `0x1401ad1ac`.
 - No Stock Exchange handler, DB schema, stored procedure, or business rule was changed. No C# build, packet replay, DB integration test, or live-client test was performed.
+
+## 69. Confirmed the CancleBtn confirmation callback and its command-18 parity with ExpirationBtn
+
+### CancleBtn -> yes/no dialog -> UserSellCancel
+
+- In dispatcher `0x1401ae620`, the nine-character `CancleBtn` branch compares against the exact literal at `0x141cd8748` (the client spelling is `CancleBtn`, not `CancelBtn`).
+- The branch resolves the row values named `piece` (`0x141cd22cc`) and `itemNum` (`0x141cdd6f8`), then stores them at owner offsets `+0x430` and `+0x434`.
+- It constructs a confirmation dialog using resource `gui\\yesno.gui` and the dialog key `ExchangeCancel`. The callback descriptor contains `0x1401ae5f0`; the callback context is passed as `r15 - 8` at `0x1401aea5d)–`0x1401aea6c`.
+- Confirmation callback `0x1401ae5f0` reads the saved values at its context offsets `+0x438` and `+0x43c` (equivalent to the dispatcher's original `+0x430` and `+0x434` after the -8 adjustment), obtains the client context, and tail-jumps to `0x1401bd2b0` with `piece`, `itemNum`, and Boolean false.
+
+### ExpirationBtn -> direct UserSellCancel
+
+- The separate 13-character `ExpirationBtn` branch compares the literal at `0x141cdd700` and reads the same named values `piece` and `itemNum`.
+- It calls `0x1401bd2b0` directly at `0x1401aeba3` with `piece`, `itemNum`, and Boolean true; it does not use the `ExchangeCancel` confirmation callback.
+
+### Server-visible equivalence
+
+- Both paths converge on the same wrapper `0x1401bd2b0` (command 18, UserSellCancel). The wrapper serializes only the first u32, `piece`; `itemNum` and the Boolean remain local UI arguments.
+- Therefore the server receives identical command-18 body structure for CancleBtn-confirmed and ExpirationBtn-direct routes. It cannot infer which UI route initiated the request from the packet body alone.
+- This further supports keeping the two UI flows distinct in client documentation while implementing one command-18 server contract.
+
+### Verification and limits
+
+- Inspected the `CancleBtn` branch, exact `piece` / `itemNum` resource names, yes/no dialog resource and key, callback descriptor/context adjustment, callback `0x1401ae5f0`, and direct ExpirationBtn callsite `0x1401aeba3`.
+- No Stock Exchange handler, DB schema, stored procedure, or business rule was changed. No C# build, packet replay, DB integration test, or live-client test was performed.
