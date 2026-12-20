@@ -2805,3 +2805,16 @@ This section supersedes the incorrect vtable association in Sections 89–90. Th
 - ItemPrice / ItemPrice2 are exact Client property names. They do not, by themselves, establish whether either value represents a sale price, fee, total, remainder, or another business quantity.
 - The exact StockExchange GUI event/control that invokes UserFinishList remains unresolved; the unrelated Guild RecordBtn string is still excluded. No handler or DB schema change is justified by this UI-field trace alone.
 - No C# build, DB migration execution, packet replay, or live-client test was performed.
+
+
+## 100. R188607 — FinishList subobject/vtable layout and request-vs-refresh separation
+
+- Re-read the native vtable at VA 0x141cdd118 directly from the executable image. Its relevant entries are +0x10 → 0x1401ac080, +0x18 → 0x1401ac430, and +0x20 → 0x1401ac4a0. This confirms these are three distinct virtual methods on the FinishList subobject, not interchangeable callbacks.
+- +0x10 is the request method: it performs the pending check and sends outer 2168 / inner 16 (Section 96).
+- +0x18 is a separate lifecycle/cleanup method. Its body at 0x1401ac430 performs UI/resource teardown and clears local child state; it does not serialize UserFinishList.
+- +0x20 is the collection refresh method. It obtains manager+0x38, calculates the number of 20-byte rows, stores the collection/count in the UI object, then delegates to the UI container refresh path (Section 96).
+- Parent constructor 0x1401acc00 initializes the FinishList subobject at parent+0x1f8 with vtable 0x141cdd118. It also initializes a separate sibling UI subobject at parent+0x3f0 with a different vtable (0x141cdca28). The +0x1f8 relationship is now structurally confirmed; it does not, by itself, identify the resource control or event that invokes virtual slot +0x10.
+- The native FinishList row materializer 0x1401ac500 reads record offsets +0x04, +0x08, and +0x0C for item-map lookup / ItemPrice / ItemPrice2. No read of +0x00 or +0x10 occurs in this materializer. The refresh method at +0x20 consumes collection bounds/count, not individual record fields. This narrows where those two fields are not consumed, but does not prove they are unused elsewhere.
+- A separate neighboring SalesTable row materializer (0x1401adb60 onward) uses a 24-byte stride and reads offsets +0x10 and +0x14 from its own record type. That is a distinct SellList data structure; its field accesses must not be transferred to the 20-byte FinishList record merely because both screens reuse the ItemPrice/ItemPrice2 UI property strings.
+- The exact StockExchange resource event/control that invokes FinishList virtual slot +0x10 remains unresolved. No link to Guild RecordBtn is asserted. Continue by tracing the parent UI's resource binding and event-registration data rather than guessing from similarly named controls.
+- No handler, DB schema, migration, or acceptance source was changed. No C# build, DB migration execution, packet replay, or live-client test was performed.
