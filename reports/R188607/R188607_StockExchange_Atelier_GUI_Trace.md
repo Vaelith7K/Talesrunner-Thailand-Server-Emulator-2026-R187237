@@ -1432,3 +1432,27 @@ Therefore, the traced GUI sell-submit path supplies zero as command-10 arg2 afte
 - Searched the full R188607 disassembly for direct references to `[base+0x298]` and inspected the constructor and sell-submit callsite.
 - Confirmed the zero initialization at `0x1401a93a0` and serializer argument register order at `0x1401abf83`–`0x1401abfb5`.
 - Reconfirmed no direct semantic label for the third command-10 field. No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
+
+
+## 42. LIST_ACK UI collection merge and state behavior
+
+The UI consumer at `0x1401bd870` was re-read beyond its event log and record-count calculation. This establishes how the 16-byte LIST_ACK rows are applied to the client-side collection, without assigning business names to the fields.
+
+### Confirmed behavior
+
+- The callback receives two u32 scalar arguments in EDX and R8D plus a container pointer in R9.
+- It computes incoming row count as `(end - begin) / 16`.
+- It stores the first scalar (EDX) in UI object field +0x14 and the second scalar (R8D) in +0x10.
+- If the second scalar equals 1, it replaces the current 16-byte-row collection with the incoming collection.
+- Otherwise, it merges incoming rows into the existing collection by comparing the first u32 of each 16-byte row. A match replaces the existing 16-byte row; a non-match appends a new row.
+- The UI then refreshes the related view/state. The code path also updates a count derived from the resulting collection size.
+
+### Interpretation boundary
+
+The equality check against 1 is a client-side collection update mode, not proof of a server-side category, page number, or transaction state. The two scalar fields remain unnamed. The first u32 in each row is only proven to be the UI merge key; it must not be labeled item number or listing ID without a separate consumer or resource mapping.
+
+### Verification
+
+- Inspected the full UI callback body `0x1401bd870` from argument capture through collection replacement/merge and refresh.
+- Confirmed the 16-byte stride, scalar storage offsets, replacement condition, first-u32 matching, and append/replace behavior.
+- No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
