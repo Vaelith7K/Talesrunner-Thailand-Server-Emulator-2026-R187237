@@ -2397,3 +2397,28 @@ Research does not contain `gui/lobby/lobby.gui` or `script/EventChannelListInfo.
 - Confirmed Event Channel entries are distributed among unrelated protocol entries, rather than grouped in a dedicated contiguous Event Channel block. Examples (file offset -> registry VA): GET_USER_POINT_REQ 0x1D5BAC0 -> 0x141D5C6C0; GET_TEAM_LUCKYBAG_REQ 0x1D59640 -> 0x141D5A240; USE_DAY_PERIOD_POINT_REQ 0x1D58C70 -> 0x141D59870; SCHEDULE_REWARD_GET_USER_INFO_REQ 0x1D57B80 -> 0x141D58780; SCHEDULE_REWARD_RECEIVE_REWARD_REQ 0x1D5AC40 -> 0x141D5B840; USE_EVENT_PERIOD_POINT_ACK 0x1D5C8D0 -> 0x141D5D4D0.
 - A static scan of .text for direct RIP-relative references into these specific registry record addresses did not identify a direct consumer. This does not rule out base-plus-index, indirect, or generated lookup access. The record order must not be treated as a protocol ID/opcode, and the 32-bit field is only string length.
 - The protocol-name registry alone therefore cannot resolve wire opcode or call site. Continue by locating the Client's actual protocol dispatch/serialization tables and cross-checking the corresponding handler/send call paths; keep Event Channel request names as symbol evidence only. No production Server source/opcode mapping/SQL/config changed; no build/live test.
+
+
+## R188607 Event Channel opcode mapping recovered from profile-matched opcode CSV
+
+- Recovered the previously uploaded Library artifact `trgame_unpacked_opcode(2).csv` and compared all three available opcode CSVs. The selected `(2)` file contains 2,457 rows and has SHA-256 `0e79f33d391291d48376bb6585e6e6ed52a30c317ec1ab5ccc363ba32cc0397b`. This row count matches the configured R188607 `wireNameTable` count (2,457) recorded earlier.
+- The two other CSVs (`trgame_unpacked_opcode.csv` and `(1).csv`) are byte-identical 2,450-row tables (SHA-256 `bcc1fdfa3c40485a216cc2f54d398556bca64ffa90e3359b3df0b34a7e1198f0`) and contain different Event Channel opcode assignments. They are treated as a distinct/older mapping and are not used as the R188607 basis.
+- The 2,457-row table maps these Event Channel symbols to opcodes:
+  - 1811 GET_USER_POINT_REQ; 1277 GET_USER_POINT_ACK.
+  - 1227 GET_TEAM_LUCKYBAG_REQ; 1237 GET_TEAM_LUCKYBAG_ACK.
+  - 1070 USE_DAY_PERIOD_POINT_REQ; 450 USE_DAY_PERIOD_POINT_ACK.
+  - 726 USE_EVENT_PERIOD_POINT_REQ; 2036 USE_EVENT_PERIOD_POINT_ACK.
+  - 799 SCHEDULE_REWARD_GET_USER_INFO_REQ; 1007 SCHEDULE_REWARD_GET_USER_INFO_ACK.
+  - 1579 SCHEDULE_REWARD_RECEIVE_REWARD_REQ; 927 SCHEDULE_REWARD_RECEIVE_REWARD_ACK.
+  - 1797 GET_TEAM_LUCKYBAG_MATERIAL_REQ; 748 GET_TEAM_LUCKYBAG_MATERIAL_ACK.
+- Important cross-check: the six request opcodes 726, 799, 1070, 1227, 1579, and 1811 match the raw opcode numbers previously observed as absent in the supplied Event-opening capture. This makes the 2,457-row mapping consistent with the R188607 runtime/profile evidence; it does **not** prove those requests are emitted during initial Atelier page opening.
+- The 2,450-row table instead maps the same symbols to different values (e.g. GET_USER_POINT_REQ 322, GET_TEAM_LUCKYBAG_REQ 1106, USE_DAY_PERIOD_POINT_REQ 884, and SCHEDULE_REWARD_GET_USER_INFO_REQ 1404). Do not mix these values into R188607 handlers.
+- The selected CSV's `Wire` column is empty for these entries. Opcode identity is now established by the profile-matched name table, but payload serialization, ACK body layouts, request timing, and database/state effects remain unresolved. Do not implement handlers or ACK payloads from the opcode list alone.
+- The supplied R188607 executable was re-materialized and its SHA-256 verified as `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`, matching the previously recorded executable identity. No production C#, SQL/schema, or runtime configuration was changed; no build or live Client test was performed.
+
+#### Next proof targets
+1. Use the selected 2,457-row opcode map for all subsequent R188607 protocol cross-references; reject the 2,450-row mapping for implementation.
+2. Locate native send/serialize call sites for the six request opcodes and recover payload fields/ordering from the Client code.
+3. Locate ACK dispatch/deserialize call sites and recover exact ACK structures before adding Server handlers.
+4. Determine whether any of these requests are part of the top-level Atelier bootstrap or only later feature interactions (points, lucky bag, period-point use, schedule rewards).
+5. Continue tracing the separate page-open route for catalogue Type 47; do not equate these feature requests with the page bootstrap without a call/data-flow edge.
