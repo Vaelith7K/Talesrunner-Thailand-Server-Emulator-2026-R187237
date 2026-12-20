@@ -261,9 +261,10 @@ namespace AgentServer.Packet
 			int type = reader.ReadLEInt32();
 			bool found = MissionHolder.CollectionMissionInfo.TryGetValue(type, out List<int> missions);
 			int missionCount = found && missions != null ? missions.Count : 0;
-			Log.Information("CollectionMission info userNum={UserNum} type={Type} found={Found} missions={MissionCount}",
-				account != null ? account.UserNum : 0, type, found, missionCount);
-			Client.SendAsync(new CollectionMissionInfo_ACK(type, last));
+			bool userMissionLoaded = MissionHolder.optional_collectionMission_Load(account, type);
+			Log.Information("CollectionMission info userNum={UserNum} type={Type} found={Found} missions={MissionCount} userMissionLoaded={UserMissionLoaded}",
+				account != null ? account.UserNum : 0, type, found, missionCount, userMissionLoaded);
+			Client.SendAsync(new CollectionMissionInfo_ACK(account, type, last));
 		}
 
 		public static void Handle_AcquireEmblem(ClientConnection Client, PacketReader reader, byte last)
