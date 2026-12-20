@@ -6,7 +6,7 @@ namespace AgentServer.Packet.Send
 {
 	public sealed class CollectionMissionInfo_ACK : NetPacket
 	{
-		public CollectionMissionInfo_ACK(int type, byte last)
+		public CollectionMissionInfo_ACK(Account account, int type, byte last)
 		{
 			ns.WriteOP(Opcodes.eServer_COLLECTION_MISSION_GET_USER_MISSION_ACK);
 			ns.Write(type);
@@ -17,7 +17,12 @@ namespace AgentServer.Packet.Send
 				{
 					ns.Write(type);
 					ns.Write(item);
-					ns.Write(0);
+					int challengeState = 0;
+					if (account != null && account.Mission.MissionInfo.TryGetValue(item, out var userMission))
+					{
+						challengeState = userMission.challengeState;
+					}
+					ns.Write(challengeState);
 				}
 			}
 			else
