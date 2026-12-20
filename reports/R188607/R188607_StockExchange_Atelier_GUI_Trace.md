@@ -1516,3 +1516,32 @@ These wrapper bodies independently confirm the record strides from the packet pa
 - Confirmed /20 and /24 row counts, separate UI collection offsets +0x38 and +0x50, and pending flags +0xA2 and +0xA3.
 - Did not assign business names to record fields or infer transaction semantics from helper names.
 - No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
+
+
+## 45. LIST_INFO request argument provenance and UI paging state
+
+The command-4 GUI caller at `0x1401bcdc0` and serializer at `0x1407584a0` were compared to resolve the sources and order of its two u32 request arguments.
+
+### Confirmed wire argument order
+
+The serializer writes:
+1. command = 4;
+2. first argument from EDX;
+3. second argument from R8D.
+
+The GUI caller sources these values as follows:
+- First argument = UI object field +0x10. In the normal non-reset path it sends the stored value plus one.
+- Second argument = UI object field +0x08, sent unchanged.
+- When the caller's reset boolean is true, it first sets field +0x10 to 1 and sends that value, while still sending field +0x08 unchanged.
+- The same command-4 serializer is used by both the normal ListInfo path and the refresh path.
+
+### Safe interpretation
+
+Field +0x10 behaves as a one-based request position/counter in this UI path because the normal caller increments it before serialization and the reset path explicitly sets it to 1. Field +0x08 is a persistent selector/filter input passed unchanged. Neither field has a proven user-facing semantic label in the inspected code, so they remain `listArg0` and `listArg1` in the protocol contract rather than being named page, category, tab, or item type.
+
+### Verification
+
+- Inspected caller `0x1401bcdc0` including reset and non-reset branches.
+- Inspected serializer `0x1407584a0`, confirming command 4 followed by EDX then R8D.
+- Confirmed both caller branches use the same serializer and preserve the +0x08 value.
+- No server-side meaning, DB key, or transaction rule was inferred. No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
