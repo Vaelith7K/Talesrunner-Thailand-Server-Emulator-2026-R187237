@@ -111,7 +111,7 @@ namespace AgentServer.Packet
 					fields = " listRowKey=" + ReadUInt32LE(packet, 6) + " fdItemNum=" + ReadUInt32LE(packet, 10);
 					break;
 				case 10:
-					fields = " inventoryEntryKey=" + ReadUInt32LE(packet, 6)
+					fields = " uniqueNumLow32=" + ReadUInt32LE(packet, 6)
 						+ " fdItemNum=" + ReadUInt32LE(packet, 10)
 						+ " sellingPrice=" + ReadUInt32LE(packet, 14);
 					break;
