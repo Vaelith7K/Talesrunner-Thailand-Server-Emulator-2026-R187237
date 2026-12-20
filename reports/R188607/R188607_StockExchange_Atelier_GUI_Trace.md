@@ -2294,7 +2294,7 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 ## 76. MyPoint display is derived from two user-data keys, not directly from Account.TR
 
-- The Stock Exchange UI control key `MyPoint` is referenced at VA `0x141cd90d0`.  In the display-update path at `0x1401aff2b`,  the client obtains the current user object, accesses its user-data store at offset `+0x98a8`,  reads key `0x4b1`,  then reads key `0x4b2`,  adds the two returned values, converts the sum to text, and sets the MyPoint control.
+- The Stock Exchange UI control key `MyPoint` is referenced at VA `0x141cd90d0`. In the display-update path at `0x1401aff2b`, the client obtains the current user object, accesses its user-data store at offset `+0x98a8`, reads key `0x4b1`,  then reads key `0x4b2`,  adds the two returned values, converts the sum to text, and sets the MyPoint control.
 - The `UserPointReceiveOK` callback at `0x1401bec90` also accesses keys `0x4b1` and `0x4b2` during its post-ACK refresh path before it removes the matching SellList row and refreshes the UI.
 - This establishes the visible MyPoint value as the sum of two user-data entries, `userData[0x4b1] + userData[0x4b2]`. The client evidence examined so far does not name the individual key semantics or prove that either one is the normal `Account.TR` balance.
 - For the R188607 implementation, preserve the two keys separately or integrate with the matching R188607 user-data store. Do not substitute `Account.TR` or invent a single wallet column without proving the key mapping.
@@ -2331,4 +2331,17 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 ### Verification and limits
 
 - Confirmed both logical/raw mappings in `R188607OpcodeTable.cs`, the native three-u32 request serializer and caller, and the existing server ACK serializer.
+- No Stock Exchange handler, DB schema, stored procedure, or business rule was changed. No C# build, packet replay, DB integration test, or live-client test was performed.
+
+## 79. MyPoint backing object identified as CGameUserPointManagement
+
+- The object reached from the current-user object at offset `+0x98a8) uses vtable `0x141f5a310). Its MSVC RTTI Complete Object Locator at `0x14268a4e0) resolves to type descriptor `.?AVCGameUserPointManagement@USER@@`.
+- The vtable's getter at slot `+0x08) resolves a point-type key and returns the corresponding two-dword value record. The Stock Exchange MyPoint display path at `0x1401aff2b) calls this getter for keys `0x4b1) and `0x4b2), reads the second dword from each record, and adds them for the displayed total.
+- The map lookup helper `0x141678570) creates a 16-byte value payload initialized to zero; the getter returns the payload address. Thus the manager maintains two 32-bit values per point-type key, and MyPoint consumes the second.
+- The existing server `GetUserPoint.cs` ACK field order is `type`, `totlapoint`, `currentpoint`. This is structurally consistent with the two-value point record, with MyPoint consuming the currentpoint field.
+- This still does not prove that the client `USERPOINT_VER2_ACK` parser writes these exact fields into this manager. The parser's receive-side dataflow remains open; do not yet trigger this ACK from StockExchange command 20.
+
+### Verification and limits
+
+- Resolved the manager's RTTI from the vtable's Complete Object Locator, inspected the getter and map-record initialization, and rechecked the MyPoint key reads.
 - No Stock Exchange handler, DB schema, stored procedure, or business rule was changed. No C# build, packet replay, DB integration test, or live-client test was performed.
