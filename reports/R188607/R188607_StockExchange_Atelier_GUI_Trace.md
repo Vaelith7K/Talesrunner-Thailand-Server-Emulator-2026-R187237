@@ -2022,3 +2022,39 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 - Recomputed the mapping using the executable's section headers (`.rdata`: VMA `0x141c66000`, size `0x00c79000`) and raw offset `0x1c65400`; inspected the qwords around file offset `0x1cdc020`; searched the full disassembly for the corrected VA `0x141cdcc20`.
 - No Stock Exchange handler, DB schema, stored procedure, or business rule was changed. No C# build, packet replay, DB integration test, or live-client test was performed.
+
+## 66. Recovered the SalesTable dispatcher owner and both button receiver targets
+
+### Corrected same-object chain
+
+- Factory path `0x140152fc4` allocates `0xb00` bytes and calls `0x1401b1450` with the allocated object as RCX.
+- Constructor `0x1401b1450` installs a secondary-base vptr at outer-object offset `+0x08`: it writes `0x141cdcbf8` there at `0x1401b1486`–`0x1401b148d`.
+- The vtable-like table beginning at `0x141cdcbf8` contains `0x1401b3f40` at slot offset `+0x28` (qword at `0x141cdcc20`). This is the event-dispatch method previously inspected. The adjusted `this` passed to it is the secondary-base address (outer object + `0x08`), consistent with the `this)-relative offsets used by the method.
+- Therefore the two branch receivers translate to actual outer-object offsets:
+  - SellBtn: dispatcher `this + 0x790` = outer object `+0x798`.
+  - ExpirationBtn: dispatcher `this + 0x348` = outer object `+0x350`.
+
+### SellBtn receiver: concrete slot target
+
+- Constructor `0x1401b1450` initializes the in-place object at outer offset `+0x798` beginning at `0x1401b1628`. It writes vptr `0x141cdd028` at `0x1401b1641`–`0x1401b1648`.
+- The qword at `0x141cdd038`, which is vptr slot `+0x10`, is `0x1401a8860`.
+- Thus the SellBtn branch's indirect call at `0x1401b4108` resolves statically to `0x1401a8860` for this constructed object.
+- The object is also torn down through the matching outer-object destructor path: `0x1401b1830` calls `0x1401a8780` on outer offset `+0x798`.
+
+### ExpirationBtn receiver: concrete slot target
+
+- Constructor `0x1401b1450` initializes the in-place object at outer offset `+0x350` by calling `0x1401acbf0` at `0x1401b161b)–`0x1401b1622`.
+- `0x1401acbf0` installs vptr `0x141cdcd50` at the receiver's start. Its slot `+0x10`, qword at `0x141cdcd60`, is `0x1401aced0`.
+- Thus the ExpirationBtn branch's indirect call at `0x1401b4141` resolves statically to `0x1401aced0` for this constructed object.
+- The corresponding destructor path calls `0x1401ace40` on outer offset `+0x350`.
+
+### What this does and does not establish
+
+- The previous unresolved boundary is materially narrowed: the SalesTable event-dispatcher's owner class, secondary-base adjustment, both receiver object offsets, and both virtual-call targets are now linked by constructor/vtable evidence rather than offset similarity.
+- The target functions `0x1401a8860` (SellBtn) and `0x1401aced0` (ExpirationBtn) contain substantial UI child/resource initialization logic. Their exact user-action semantics and any relationship to command 10 / command 18 still require tracing; the fact that these are the branch targets does not by itself prove a network request.
+- Do not yet map SellBtn to UserSellItem or ExpirationBtn to UserSellCancel. The next step is to trace the two target methods and their subsequent event/action paths to the already-established request serializers, if such a path exists.
+
+### Verification and limits
+
+- Rechecked the PE section mapping, constructor `0x1401b1450`, allocation factory `0x140152fc4`, vtable qwords at `0x141cdcbf8`, `0x141cdd028`, and `0x141cdcd50`, and destructor paths.
+- No Stock Exchange handler, DB schema, stored procedure, or business rule was changed. No C# build, packet replay, DB integration test, or live-client test was performed.
