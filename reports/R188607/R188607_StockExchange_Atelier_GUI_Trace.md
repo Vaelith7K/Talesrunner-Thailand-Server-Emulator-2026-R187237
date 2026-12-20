@@ -2765,3 +2765,18 @@ This section supersedes the incorrect vtable association in Sections 89–90. Th
 - The `OnGoods_NewRecordBtn` literal at file offset 0x1ce7f00 is another separate goods/new-record event string and has no proven link to StockExchange UserFinishList.
 - Therefore Section 96 remains valid for the UserFinishList request method (outer 2168 / inner 16) and its selector-17 ACK (20-byte records), but the exact StockExchange UI control/event that invokes the request remains unresolved. Do not call it RecordBtn based on the Guild resource literal.
 - No handler, DB schema, migration, or acceptance source was changed. No C# build, DB migration execution, packet replay, or live-client test was performed.
+
+## 98. R188607 — partial FinishList row-field data-flow from the native UI materializer
+
+- FinishList UI row materialization is handled by method 0x1401ac500. Its third argument is used as a row index; the method multiplies it by 20 (index × 5 × 4) to address the corresponding 20-byte record in the collection at UI object +0x1e8.
+- Record dword at +0x04 is loaded at 0x1401ac577 and passed to helper 0x140cc57c0. The returned object is then used while resolving the row's ItemName property (property-name literal assembled at 0x1401ac5fc–0x1401ac60a). This is strong evidence that +0x04 is an item-description lookup key and is likely the item number, but the field should remain provisionally named until the helper's exact contract is independently verified.
+- Record dword at +0x08 is loaded at 0x1401ac6af, converted to text by 0x1400e7700, and assigned through the UI object's property setter at vtable slot +0x30. The property-name literal is "Item" (stack literal at 0x1401ac5a4–0x1401ac5ab). This confirms that +0x08 is displayed through the UI property named Item; it does not prove whether the value is quantity, price, or another numeric attribute.
+- The difference between record dwords +0x08 and +0x0C is computed at 0x1401ac791–0x1401ac79b, converted to text, and passed to the same UI property setter. The destination property key is not conclusively resolved from this path, so retain the arithmetic as observed and do not name it as remaining quantity/price.
+- In this materializer, no read of record dword +0x00 or +0x10 was observed. That does not mean those fields are unused globally; they may be used by selection, actions, or another UI path.
+- Updated field-evidence table (zero-based offsets):
+  - +0x00: no semantic consumer established in this materializer.
+  - +0x04: item-description lookup key; likely item number, provisional.
+  - +0x08: rendered as UI property "Item".
+  - +0x0C: subtracted from +0x08; result rendered through another UI property whose key is unresolved.
+  - +0x10: no semantic consumer established in this materializer.
+- This narrows the five-u32 FinishList record without inventing business semantics. No server handler, DB schema, migration, acceptance source, build, DB test, packet replay, or live-client test was changed/run.
