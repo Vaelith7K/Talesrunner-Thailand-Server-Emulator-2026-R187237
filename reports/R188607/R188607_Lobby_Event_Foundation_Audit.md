@@ -2216,3 +2216,36 @@ The supplied 22:16:52–22:17:22 log contains neither raw 542 nor raw 1199. The 
 - Continue by resolving the actual LobbyEvent command binding or observing its runtime callback, then distinguish whether it enters the legacy popup route or calls the EventChannelRenewal open callback. Use raw 1199 only as a marker that Main UI initialization has begun; do not add a fabricated ACK or change StartEventChannel as a workaround.
 
 No production source, opcode mapping, SQL/schema, or runtime configuration changed. No Release build or live Client test is claimed.
+
+
+## 2026-12-20 — Correction: LobbyBtn route, selected UI resources, and withdrawn raw-1199 inference
+
+This section corrects the immediately preceding Main UI initialization-marker note. **Do not use the absence of raw 1199 in the supplied log as proof that the visible Lobby Event's first-open path was not reached.** Raw 542 and raw 1199 were established in a separate EventChannelRenewal Main UI initialization routine, but neither is established as the first-open request for the Lobby Event shell/central-content route observed by the owner. The prior statement that raw 1199 is an unconditional marker for this specific Lobby Event navigation is withdrawn. The log's absence of these opcodes is not causal evidence for the blank central panel.
+
+### Strongest proven navigation route so far
+
+The existing disassembly establishes a conditional code-level route for the literal command `LobbyBtn`:
+
+`CTRLobbyUI command handler` → `0x1410269C0` → condition `CTRLobbyUI+0xD4 == 1` (plus earlier guards) → virtual slot `+0x408` / slot 129 → `0x14102B520` → EventChannel manager byte `+0x38=1` → `CTRNetPlayManager::openEventChannel` (`0x14164CF00`) → construction/install of `CTREventChannelRenewalUI`.
+
+This proves what happens if the generic command `LobbyBtn` reaches the helper while its conditions pass. It does **not** prove that the named `LobbyEvent` banner emits `LobbyBtn`. Keep the following controls/routes distinct:
+
+- `LobbyEvent`: named banner/control constructed in Lobby setup; its action binding remains unknown.
+- `LobbyBtn`: generic command recognized by `0x1410269C0`, conditionally invoking virtual slot 129 and opening EventChannelRenewal.
+- `SubLobbyFrame/EventChannelBtn`: separate concrete Lobby control whose command branch resets local Lobby state; no direct openEventChannel call was established there.
+- `RunChannelBtn`: another distinct command.
+- `Popup_PierootPartyBtn`: legacy JSON-driven page route loaded through `script/jsoneventpageinfo.txt`; its GUI lists Story/navigation controls and is not evidence of the EventChannelRenewal Main UI.
+
+### Selected R188607 resources rechecked
+
+- `script/eventchannelrenewal/eventchanneldata.data`: `SelectIndex=3`, `eventChannelName=2023_DimensionTryOut`, `StartEventChannel=false`.
+- `script/eventchannelrenewal/main/eventchannelrenewallobby.data`: selected Lobby GUI is `gui2/2023_DimensionTryOut/Lobby/2023_DimensionTryOut_Lobby.gui`.
+- `script/eventchannelrenewal/main/eventchannelrenewalui.data`: selected Main GUI is `gui2/2023_DimensionTryOut/Lobby/2023_DimensionTryOut_Main.gui`; tab/subtab GUI paths are also selected; `DefaultCategoryIndex=1`, `CollectionCategoryIndex=3`, `RequestItem=103528`.
+- `script/eventchannelrenewal/eventchannelcategory.data` index 3 defines the available Lobby, Daily Mission, Season Pass, and Collection categories. These manifests define the selected Client UI assets and category set, but do not provide the LobbyEvent action binding or the central-content data source.
+- `script/jsoneventpageinfo.txt` contains a legacy `PierootParty_Lobby.gui` entry with story/navigation buttons. It is a separate legacy Popup_ route.
+
+### Missing artifact and next investigation
+
+The Research repository currently contains the EventChannelRenewal data manifests and legacy event JSON, but no extracted root `gui\\lobby\\lobby.gui` serialized action-binding resource and no selected `2023_DimensionTryOut` GUI files. The executable confirms it loads the generic Lobby GUI resource; the missing evidence is its serialized action binding, not the executable's resource-path reference. The exact edge `LobbyEvent` → `LobbyBtn` (or another command) remains unknown. Next, obtain/inspect that resource bundle or a runtime Client command trace; then follow `openEventChannel` through its actual state/network receive path and identify the parser/data source that fills the selected Main UI's central content. Keep raw 2372 as a separate unproven lead; do not implement a guessed handler/ACK.
+
+No production C#, opcode mapping, SQL/schema, or runtime configuration changed. No build or live Client test is claimed.
