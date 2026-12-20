@@ -2521,3 +2521,21 @@ The distinct `ExpirationBtn` branch was followed in the other UI event dispatche
 - Confirmed: the exact ExpirationBtn string comparison, branch, wrapper call target, wrapper argument registers, and command-18 serialization behavior already established for `0x1401BD2B0`.
 - Not confirmed: the business meaning of the local `piece` / second argument beyond the existing client-side field use, the server-side cancel semantics, or any database key/column mapping.
 - No server handler, database schema, migration, or acceptance source was changed. No C# build, DB migration execution, packet replay, or live-client test was performed.
+
+
+## 86. SellBtn click registration is directly connected to UserSellItem / inner command 10
+
+A separate native UI setup routine contains the exact `SellBtn` resource comparison and constructs the callback object used for that button. This closes the SellBtn-to-wire-request path independently of the unresolved virtual receiver in `0x1401B3F40`:
+
+- Setup routine `0x1401A98D0` compares the resolved UI event/resource name with the exact `SellBtn` string at VA `0x141CD2698` (branch at `0x1401A9AF2`). The branch then enters the sell-button setup path.
+- In that path, the routine constructs a callback descriptor containing the function pointer **`0x1401ABF40`** (stored at `0x1401A9CFC`). It passes the descriptor to registration helper **`0x1401A81F0`** with the UI owner's registration subobject at `owner+0x2A0` (call at `0x1401A9D4A`). The helper stores/creates the registration object and returns a handle retained by the setup object.
+- Callback `0x1401ABF40` reads the three stored values at offsets `+0x298`, `+0x29C`, and `+0x2A0` from its callback owner, checks the pending/eligibility state, and calls native serializer **`0x140758A40`**.
+- Serializer `0x140758A40` is the already traced Stock Exchange **UserSellItem** request serializer: inner command **10**, followed by three u32 arguments. The observed callback register setup supplies the stored values in the serializer's argument order.
+- Therefore the native UI setup provides a direct chain: **SellBtn resource → callback descriptor targeting `0x1401ABF40` → registration helper `0x1401A81F0` → UserSellItem serializer `0x140758A40` → inner command 10**. This does not depend on guessing the virtual target of the separate SellBtn branch in `0x1401B3F40`.
+- Keep the two observations distinct: `0x1401B3F40` also dispatches the name `SellBtn` to receiver `owner+0x790` via virtual slot `+0x10`; the callback-registration chain above proves the button's command-10 path, but it does not identify that receiver's virtual target or prove that both code paths are the same event layer.
+
+### Evidence boundary
+
+- Confirmed: SellBtn string comparison, callback descriptor target, registration helper call and owner subobject argument, callback's three stored values, and command-10 serializer target.
+- Not confirmed: the semantic names of the three stored values beyond the existing positional client fields, the runtime target of the `owner+0x790` virtual call in `0x1401B3F40`, or whether that virtual call performs additional UI work before/after the registered callback.
+- No server handler, database schema, migration, or acceptance source was changed. No C# build, DB migration execution, packet replay, or live-client test was performed.
