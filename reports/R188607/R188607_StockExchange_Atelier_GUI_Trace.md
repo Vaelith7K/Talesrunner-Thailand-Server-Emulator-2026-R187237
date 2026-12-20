@@ -425,3 +425,121 @@ eventchannelexchangeyesno.data contains trailing commas after object properties,
 - eventchannelexchangeyesno.data trailing-comma syntax was recorded; source untouched.
 - No server code, SQL, opcode mapping, GUI resource, or production handler was changed.
 - This resource audit still does not expose Stock Exchange packet subcommands, request/ACK layouts, callback addresses, or server transaction semantics.
+
+
+## 18. R188607 native executable: outer protocol ID, request subcommands, and ACK dispatch
+
+A previously referenced Library executable, trgame_unpacked(1).exe, was located and inspected directly. This is the first native-code evidence in this report; the conclusions below come from the executable's protocol-name table and x64 disassembly, not from legacy server/database code.
+
+### Executable identity and reproducibility
+
+- Input file: trgame_unpacked(1).exe
+- Size: 50,590,720 bytes
+- SHA-256: 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4
+- Format: PE32+ / x86-64, 7 sections
+- PE timestamp: 2026-12-08 00:15:38 UTC
+- Embedded CodeView PDB path: D:\\_TH\\res\\exec\\trGame.pdb (PDB itself was not present in the Library)
+- The executable was inspected in place; it was not modified.
+
+### Outer protocol ID confirmed by the executable's native name table
+
+The executable contains a contiguous protocol-name table of 2,506 entries, beginning with index 0 eServer_DUMMY. Each entry is a pointer/length pair. The table entry at index 2168 is exactly eServer_StockExchangeSystem_PROTOCOL.
+
+Adjacent native table entries:
+- 2166: eServer_TRIPLE_BBOB_PROTOCOL
+- 2167: eServer_DeliverySystem_PROTOCOL
+- 2168: eServer_StockExchangeSystem_PROTOCOL
+- 2169: eServer_ItemCollection_PROTOCOL
+- 2170: eServer_TR_Auction_PROTOCOL
+
+This independently matches the checked-in R188607 client opcode CSV row 2168,eServer_StockExchangeSystem_PROTOCOL,b4. The native name-table index, CSV opcode row, and protocol-name string agree: Stock Exchange outer protocol ID is 2168. The b4 CSV annotation remains metadata; the disassembly below independently shows the nested command selector is read as a 4-byte value.
+
+### Nested request command IDs and serialized request bodies
+
+The client request serializers build a buffer whose first field is a 32-bit command selector. The following values are written as 32-bit little-endian integers unless otherwise noted.
+
+| Request operation | Inner command | Body written after command | Native serializer / caller evidence |
+|---|---:|---|---|
+| Search | 3 | Two zero-valued 32-bit fields, then a string encoded as a 16-bit byte-length followed by that many bytes | Serializer 0x140758670; Search caller 0x1401b4c30 |
+| ListInfo / ListInfoRefresh | 4 | Two 32-bit fields | Serializer 0x1407584a0; callers 0x1401bcde2 and 0x1401b3f40 |
+| DetailInfo | 6 | One 32-bit field | Caller/serializer 0x1401bce60 |
+| UserBuyItem | 8 | Two 32-bit fields | Serializer 0x140758870; caller 0x1401b13d0 |
+| UserSellItem | 10 | Three 32-bit fields | Serializer 0x140758a40; caller 0x1401abf40 |
+| UserSellCount | 12 | No additional body field | Caller/serializer 0x1401bd010 |
+| UserSellList | 14 | No additional body field | Caller/serializer 0x1401bd160 |
+| UserFinishList | 16 | No additional body field | Caller/serializer 0x1401ac080 |
+| UserSellCancel | 18 | One 32-bit field | Caller/serializer 0x1401bd2b0 |
+| UserPointReceive | 20 | Two 32-bit fields | Serializer 0x140758c70; caller 0x1401ae620 |
+
+For Search, the shared string writer at 0x1406bc430 explicitly writes a 16-bit length before copying the bytes. The character encoding of those bytes is not established by this pass. The two preceding zero-valued fields are confirmed serialized values; their business meanings are not established.
+
+The ListInfo and ListInfoRefresh UI paths both call the same command-4 serializer. Their two transmitted values are preserved as opaque 32-bit fields here; their business meanings and range constraints require further consumer/server evidence.
+
+### Nested ACK command dispatch confirmed
+
+The native receive dispatcher at 0x1407bb5b0 reads the first four bytes of the Stock Exchange protocol body as a 32-bit selector. It subtracts 2 and dispatches through a bounded jump table covering selector values 2 through 21. Only the following ten values have handlers:
+
+| ACK operation | Inner command | Native parser / dispatch evidence |
+|---|---:|---|
+| NOTIFY | 2 | Dispatcher branch 0x1407bb60c |
+| LIST_ACK | 5 | Dispatcher calls parser 0x1407bb9c0 |
+| CONTENT_ACK | 7 | Dispatcher branch 0x1407bb65c |
+| USER_BUY_ACK | 9 | Dispatcher branch 0x1407bb6fa |
+| USER_SELL_ACK | 11 | Dispatcher branch 0x1407bb76f |
+| USER_SELL_COUNT_ACK | 13 | Dispatcher branch 0x1407bb7e4 |
+| USER_FINISH_LIST_ACK | 15 | Dispatcher calls parser 0x1407bbb80 |
+| USER_SELL_LIST_ACK | 17 | Dispatcher calls parser 0x1407bbd60 |
+| USER_SELL_CANCEL_ACK | 19 | Dispatcher branch 0x1407bb863 |
+| POINT_RECEIVE_ACK | 21 | Dispatcher branch 0x1407bb8c2 |
+
+Other selector values in the checked range route to the dispatcher's default path; they are not evidence of additional supported commands. The native handler names are referenced by the dispatcher as CNetClientManager::StockExchangeSystem_Protocol_<operation>.
+
+### ACK body structure confirmed by native parsers
+
+All of these ACK parsers read a 32-bit result/status field immediately after the inner selector. A nonzero status takes the shared error callback path. On the zero-status path, the following fields are consumed:
+
+| ACK operation | Successful body after status | Record stride |
+|---|---|---:|
+| NOTIFY | No additional field read by this parser | N/A |
+| LIST_ACK | Two 32-bit metadata fields, a 32-bit record count, then four 32-bit fields per record | 16 bytes |
+| CONTENT_ACK | Four 32-bit fields | N/A |
+| USER_BUY_ACK | Two 32-bit fields | N/A |
+| USER_SELL_ACK | Two 32-bit fields | N/A |
+| USER_SELL_COUNT_ACK | One 32-bit field | N/A |
+| USER_FINISH_LIST_ACK | 32-bit record count, then five 32-bit fields per record | 20 bytes |
+| USER_SELL_LIST_ACK | 32-bit record count, then fields sized 4 + 4 + 8 + 4 + 4 bytes per record | 24 bytes |
+| USER_SELL_CANCEL_ACK | One 32-bit field | N/A |
+| POINT_RECEIVE_ACK | Three 32-bit fields | N/A |
+
+The LIST_ACK parser is at 0x1407bb9c0; it reads the 16-byte entries and advances its output vector by 0x10. USER_FINISH_LIST_ACK at 0x1407bbb80 reads five 32-bit values and advances by 0x14. USER_SELL_LIST_ACK at 0x1407bbd60 reads a 4-byte, 4-byte, 8-byte, 4-byte, 4-byte sequence and advances by 0x18. These are native-confirmed record widths; field meanings, signedness for each individual field, and business semantics remain open.
+
+### Confirmed versus unresolved
+
+Confirmed from this executable:
+- Outer protocol name-table index 2168 is eServer_StockExchangeSystem_PROTOCOL.
+- Request inner selectors and serialized field widths listed above.
+- Search's string prefix is a 16-bit length.
+- Receive dispatcher reads a 32-bit inner selector and handles the ten ACK selector values listed above.
+- LIST_ACK, USER_FINISH_LIST_ACK, and USER_SELL_LIST_ACK record strides are 16, 20, and 24 bytes respectively.
+- Error handling is status-first and branches to a shared error callback when status is nonzero.
+
+Still unresolved:
+- Business meaning, signedness, valid ranges, and database identity of each opaque request/ACK field.
+- Search string encoding and normalization rules.
+- Which exact user-visible search/list interactions share the LIST_ACK response.
+- Whether command 2 NOTIFY is unsolicited-only or also answers a request.
+- Detailed semantics of each ACK record field and lifecycle transitions for listing, delivery, expiration, cancellation, and point settlement.
+- Server-side persistence schema and transaction/locking rules.
+
+### Implementation consequence
+
+The previous blocker “no native packet-callsite evidence” is now partially closed. The R188607 wire adapter can be designed against confirmed command IDs and field widths, but production state mutation/SQL must still wait for field semantics, server-side validation rules, and lifecycle behavior. Implement only a StockExchangeR188607Handle entry guarded by client.Profile.ProfileId == "R188607"; keep packet parsers, serializers, ACK builders, and mappings profile-owned. Do not route raw 2168 through the legacy Exchange handler and do not reuse 2021 database definitions.
+
+### Verification
+
+- Native executable SHA-256 recorded above.
+- Native protocol-name table index 2168 and adjacent entries read directly from the PE.
+- Request serializers and callers inspected at the addresses listed above.
+- Receive dispatcher and three variable-record ACK parsers inspected directly.
+- No production C# code, SQL, opcode mapping, or GUI resource was changed in this increment.
+- No build or live-client runtime test was performed.
