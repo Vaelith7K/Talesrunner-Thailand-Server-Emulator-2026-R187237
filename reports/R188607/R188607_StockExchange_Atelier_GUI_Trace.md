@@ -942,3 +942,44 @@ This proves the wire record layout and field widths, but not the business labels
 - Record read widths and 24-byte destination stride verified from native instructions.
 - No schema, enum, or transaction semantics inferred; no server code or SQL changed.
 - No C# build, database test, packet replay, or live-client test was performed.
+
+
+
+## 29. USER_SELL_ITEM request arguments and the third UI field
+
+The command-10 serializer at 0x140758a40 and its only discovered GUI callsite at 0x1401abf40 were traced together, including the object initialization and row-selection routine.
+
+### Confirmed wire order
+
+The serializer writes four consecutive 32-bit values:
+- command = 10;
+- argument 1 = caller's EDX value;
+- argument 2 = caller's R8D value;
+- argument 3 = caller's R9D value.
+
+At the GUI callsite:
+- argument 1 is copied from UI object offset +0x2A0 (low 32 bits);
+- argument 2 is copied from UI object offset +0x29C;
+- argument 3 is copied from UI object offset +0x298.
+
+### What populates those UI fields
+
+- The UI object constructor at 0x1401a9320 initializes +0x298 and +0x2A0 to zero.
+- The row-selection routine at 0x1401aa7f0 writes the selected row's first 32-bit value to +0x29C and the selected row's 64-bit value at row offset +0x10 to +0x2A0.
+- In the inspected code for this object class, no direct write to +0x298 was found after its constructor initialization. The command-10 callsite therefore reads the field that the observed initialization leaves at zero.
+- This is a statement about the inspected native code path, not a proven global invariant: an indirect write through an untraced UI binding or another runtime path has not been ruled out.
+
+### Interpretation boundary
+
+The third command-10 argument must not be named price, quantity, fee, or item type based on current evidence. The current trace only establishes that it is read from +0x298, initialized to zero, and not directly populated by the selected-row routine. The first and second arguments also remain opaque protocol values; the +0x2A0 source is a 64-bit selected-row field whose low 32 bits are serialized.
+
+### Related command-8 observation
+
+The only discovered GUI callsite for command 8 (UserBuyItem) is 0x1401b1430. It passes two 32-bit values sourced from a separate UI object at offsets +0x18 and +0x20. The serializer at 0x140758870 writes command 8 followed by those two values. Their business meanings are not established by this callsite and remain opaque.
+
+### Verification
+
+- Native constructor 0x1401a9320, row-selection routine 0x1401aa7f0, command-10 callsite 0x1401abf40, and serializer 0x140758a40 inspected.
+- Command-10 argument order verified from register spills and serializer stores.
+- Command-8 callsite 0x1401b1430 and serializer 0x140758870 inspected for argument provenance.
+- No SQL or production service behavior was inferred from these opaque fields. No C# build, DB test, packet replay, or live-client test was performed.
