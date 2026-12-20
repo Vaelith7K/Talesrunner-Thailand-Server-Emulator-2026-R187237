@@ -4036,3 +4036,5 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Atelier's Event Channel Type is 47, outside that switch range. Do not interpret this callee as the Atelier loader or as a Server packet path.
 - The EventChannelBtn name-match branch is confirmed, but the actual Atelier page transition/data-loader and its first network action remain unresolved. No Server source/opcode/SQL/config change; no build/live test.
 - Audit updated at commit `43129fa17c05fa4fba37436f9b14e03b2b930ed1`.
+
+- Followed the EventChannelBtn dispatcher registration: function entry VA `0x141242760`, static code-pointer reference at VA `0x141EFA8C0` (file offset `0x1EFA8C0`). This proves a static registration/reference but not the owner class, serialized control binding, or click-to-Type-47 path. EventChannelBtn still has no proven packet send edge. Next trace is registration owner and catalogue Type 47 selection; no production Server changes/build/live test.
