@@ -16,16 +16,16 @@ namespace AgentServer.Packet
 		private const int SearchFixedBodyBytes = 14;
 		private const int MaximumSearchBytes = 0xFF36;
 
-		public static void HandleProtocol(ClientConnection client, byte[] packet, byte last)
+		public static void HandleProtocol(ClientConnection client, byte[] packet)
 		{
 			int bodyBytes = GetBodyLength(packet);
-			if (!TryHandle(client, packet, last, bodyBytes))
+			if (!TryHandle(client, packet, bodyBytes))
 			{
 				return;
 			}
 		}
 
-		public static bool TryHandle(ClientConnection client, byte[] packet, byte last, int bodyBytes)
+		public static bool TryHandle(ClientConnection client, byte[] packet, int bodyBytes)
 		{
 			if (!IsR188607(client))
 			{
