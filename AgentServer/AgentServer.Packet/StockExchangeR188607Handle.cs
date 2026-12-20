@@ -108,11 +108,12 @@ namespace AgentServer.Packet
 					fields = " arg0=" + ReadUInt32LE(packet, 6);
 					break;
 				case 8:
-					fields = " arg0=" + ReadUInt32LE(packet, 6) + " arg1=" + ReadUInt32LE(packet, 10);
+					fields = " listRowKey=" + ReadUInt32LE(packet, 6) + " itemNumLookupKey=" + ReadUInt32LE(packet, 10);
 					break;
 				case 10:
-					fields = " arg0=" + ReadUInt32LE(packet, 6) + " arg1=" + ReadUInt32LE(packet, 10)
-						+ " arg2=" + ReadUInt32LE(packet, 14);
+					fields = " inventoryEntryKey=" + ReadUInt32LE(packet, 6)
+						+ " itemNum=" + ReadUInt32LE(packet, 10)
+						+ " sellingPrice=" + ReadUInt32LE(packet, 14);
 					break;
 				case 18:
 					fields = " piece=" + ReadUInt32LE(packet, 6);
