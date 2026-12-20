@@ -1918,3 +1918,13 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 - The branch ordering and literal-name lengths distinguish the two controls. The earlier report's original SellBtn +0x790 statement was correct; the previous Section 60 statement assigning +0x348 to SellBtn was incorrect.
 - The concrete vtable targets for these two subobjects remain unresolved. In particular, this does not yet prove that SellBtn dispatches to the separately registered Ment1 / command-10 callback.
 - Verification: re-read the complete dispatcher range 0x1401b4000–0x1401b4300 from the supplied R188607 executable, including both name comparisons and their respective virtual calls. No server code, SQL, or database schema was changed. No C# build, packet replay, DB integration, or live-client test was performed.
+
+
+## 61. Virtual-call target resolution boundary for SalesTable buttons
+
+- Re-disassembly of the complete dispatcher confirms the two indirect calls are structurally distinct: SellBtn reaches `call qword ptr [rax + 0x10]` at `0x1401b4108` with RCX = `rbx + 0x790`; ExpirationBtn reaches the same vtable slot at `0x1401b4141` with RCX = `rbx + 0x348`.
+- At each callsite, RAX is loaded from the first qword of the selected receiver immediately before the indirect call. The callsite therefore proves the receiver subobject and virtual slot, but it does not encode a fixed direct-call target.
+- Static disassembly of this dispatcher alone cannot establish the concrete runtime vtable pointer stored at either receiver. The +0x790 and +0x348 values are receiver offsets within the dispatcher-owned object; they must not be mistaken for command IDs, request fields, or proof that either receiver is the separately registered Ment1 callback object.
+- The known command-10 callback remains the separately registered Ment1 path at 0x1401abf40. Its three serialized values remain ordered from context offsets +0x2A0, +0x29C, +0x298. No evidence in this pass joins either SalesTable virtual call to that callback.
+- Next resolution requirement: trace the construction/assignment of the SalesTable dispatch object's +0x790 and +0x348 receiver pointers in the StockExchange-specific object lifecycle, then identify the runtime class/vtable initialization and slot +0x10 implementation. Do not bridge to command 10 until that chain reaches the callback or serializer.
+- Verification: re-read the R188607 executable disassembly at 0x1401b40ee–0x1401b4146 and confirmed both indirect-call instruction sequences and receiver register setup. No server code, SQL, or DB schema was changed. No C# build, packet replay, DB integration, or live-client test was performed.
