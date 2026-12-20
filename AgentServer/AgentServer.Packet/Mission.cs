@@ -257,15 +257,13 @@ namespace AgentServer.Packet
 
 		public static void Handle_CollectionMissionInfo(ClientConnection Client, PacketReader reader, byte last)
 		{
-			_ = Client.CurrentAccount;
-			int num = reader.ReadLEInt32();
-			if (MissionHolder.CollectionMissionInfo.ContainsKey(num))
-			{
-				Client.SendAsync(new CollectionMissionInfo_ACK(num, last));
-				return;
-			}
-			Client.SendAsync(new CollectionMissionInfo_ACK(num, last));
-			Log.Debug("Unknown collection Mission Type: {0}", num);
+			Account account = Client.CurrentAccount;
+			int type = reader.ReadLEInt32();
+			bool found = MissionHolder.CollectionMissionInfo.TryGetValue(type, out List<int> missions);
+			int missionCount = found && missions != null ? missions.Count : 0;
+			Log.Information("CollectionMission info userNum={UserNum} type={Type} found={Found} missions={MissionCount}",
+				account != null ? account.UserNum : 0, type, found, missionCount);
+			Client.SendAsync(new CollectionMissionInfo_ACK(type, last));
 		}
 
 		public static void Handle_AcquireEmblem(ClientConnection Client, PacketReader reader, byte last)
