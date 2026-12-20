@@ -2354,3 +2354,12 @@ Research does not contain `gui/lobby/lobby.gui` or `script/EventChannelListInfo.
 2. Reverse the `0x14164B5B0` jump-table cases relevant to EventChannel mode and identify whether it creates a Lobby subview, room selection, or network action.
 3. Trace how Event Channel catalogue type 47 / index 45 is consumed, and connect it to the Atelier GUI loader and the first actual network operation.
 4. Keep the `LobbyBtn` → `openEventChannel` route separate until an explicit call/data-flow edge proves otherwise.
+
+
+### 2026-12-21 — Follow-through on EventChannelBtn callee: UI mode-label routine, not packet evidence
+
+- Followed the EventChannelBtn branch call to `0x14164B5B0`. Its entry obtains a Client mode/type value, subtracts `0x34`, bounds-checks through `0x55`, and dispatches to local branches through a relative jump table at VA `0x14164C698`.
+- The jump-table cases build localized string values and pass them to a UI text/control setter via the control object at `[rbx+0xA8]`. The inspected cases do not construct or send a network packet. This routine is therefore a Client-side UI label/update helper, not a Server protocol contract.
+- The switch range is decimal 52–85; the Atelier catalogue's Event Channel Type is 47. Therefore this switch cannot be used as direct proof of the Atelier type-47 loader or its network bootstrap.
+- Corrected interpretation: the EventChannelBtn name-match branch is real, but the call to `0x14164B5B0` is not the missing openEventChannel edge. The actual page transition and data-loader path remain to be identified.
+- No Server source, opcode mapping, SQL/schema, or runtime config changed; no build/live test performed.
