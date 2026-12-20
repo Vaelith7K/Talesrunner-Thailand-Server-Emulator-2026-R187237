@@ -2574,3 +2574,21 @@ A fresh full-image disassembly and raw PE cross-reference pass was performed aga
 - Negative result: no direct relative callsite to `0x1401B3F40`, and no static initializer reference establishing `0x141CDC020` as the owner or `owner+0x348` vptr.
 - Still unresolved: the runtime owner instance passed to `0x1401B3F40`, the writer of its `+0x348` subobject/vptr, and the concrete slot-`+0x10` target. No Stock Exchange command (14, 16, or otherwise) is attributed to SalesTableBtn.
 - No handler, database, migration, or acceptance code was changed. No C# build, database migration execution, packet replay, or live-client test was performed.
+
+## 89. Corrected PE VA mapping for the SalesTableBtn function table; a vtable candidate is now identified
+
+This section corrects the address conversion written in Section 88. The raw file offset and VA must not be treated as the same address.
+
+- The qword containing function pointer `0x1401B3F40` is at **file offset `0x1CDC020`**, which maps through the PE `.rdata` section to **VA `0x141CDCC20`** (not VA `0x141CDC020`). Section 88's references to VA `0x141CDC020` are incorrect and are superseded here.
+- The table entry at VA `0x141CDCC20` is `0x1401B3F40`. The neighboring entries include `0x14002F640` at VA `0x141CDCC28`, `0x141CDCC30`, and `0x141CDCC38`; `0x1401B4AC0` at `0x141CDCC40`; and `0x1401B4900` at `0x141CDCC60`.
+- Two code paths install a pointer to VA `0x141CDC610` into an object subobject at offset `+0x28`: constructor-like routine `0x14019C0D0` at `0x14019C134` and routine `0x14019C2D0` at `0x14019C30A`. Since `0x141CDC610 + 0x10 = 0x141CDCC20`, the virtual slot at offset `+0x10` in that table resolves to **`0x1401B3F40`**.
+- This is a concrete **candidate vtable target** for a slot-`+0x10` dispatch. It is materially stronger than inferring a target from neighboring table entries. However, the examined constructor `0x14019C0D0` is called by allocation path `0x1401527B6`–`0x1401527DB`, which allocates exactly `0x328` bytes. The `0x1401B3F40` dispatcher reads owner offsets `+0x348` and `+0x790`; therefore that particular 0x328-byte allocation cannot be asserted to be the large owner passed to `0x1401B3F40`. The shared vtable candidate does not prove shared object identity.
+- The two RIP-relative references found by the earlier scan are to VA `0x141CDC620`, not `0x141CDC020`. They occur at `0x14019C129` and `0x14019C2FF`, assigning the pointer to object offset `+0x18`. They are separate from the `+0x28` pointer to `0x141CDC610` described above.
+
+### Corrected result and remaining proof
+
+- Confirmed: correct file-offset-to-VA mapping; the table at `0x141CDC610` has `0x1401B3F40` at slot `+0x10`; two initializer paths install that table at an object offset `+0x28`.
+- Candidate only: `0x1401B3F40` is a possible slot-`+0x10` target for a class using this table.
+- Not proven: that the object initialized by `0x14019C0D0` or `0x14019C2D0` is the SalesTableBtn receiver at `owner+0x348`, or that its vptr is the runtime vptr read at `0x1401B413E`.
+- Next step: follow the larger owner allocation and the write to its `+0x348` subobject, then compare the runtime vptr value against `0x141CDC610`. Until that same-object link is established, do not claim the SalesTableBtn virtual target or map it to a Stock Exchange command.
+- No handler, database, migration, or acceptance code was changed. No C# build, database migration execution, packet replay, or live-client test was performed.
