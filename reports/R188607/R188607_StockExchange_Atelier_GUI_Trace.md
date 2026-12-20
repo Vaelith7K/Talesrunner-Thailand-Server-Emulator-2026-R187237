@@ -636,3 +636,35 @@ Do not implement these categories by copying legacy 2021 procedures. Use them as
 - No numeric error-code mapping or authoritative server fee/listing policy inferred.
 - No server code, SQL, opcode table, or client resource changed.
 - No build or live-client test was performed.
+
+
+## 20. Sell-list record consumer: native status discriminator and SalesTable alarm
+
+A follow-up trace connected the 24-byte USER_SELL_LIST_ACK records to the client UI consumer.
+
+### Native consumer path
+
+1. The receive parser at 0x1407bbd60 decodes each USER_SELL_LIST_ACK record as 4 + 4 + 8 + 4 + 4 bytes (24 bytes).
+2. The callback at 0x14163c600 computes the vector count using a 24-byte stride and copies the records into client state.
+3. It then invokes 0x1401b60a0 to refresh the SalesTable alarm indicator.
+4. That consumer iterates the stored 24-byte records in 0x18-byte steps and tests the final 32-bit field at offset +0x14 against the literal value 3.
+5. Each matching record increments a counter. The consumer resolves the SalesTable_Alarm GUI control and its AlarmNumber child, then updates the visible count/indicator based on that counter.
+
+### What this proves
+
+- The final 32-bit field of the 24-byte sell-list record is consumed by the UI as a status discriminator.
+- Records whose final field equals 3 contribute to the SalesTable alarm count.
+- The 24-byte record is not merely copied as opaque display data; at least its final field controls a visible UI count.
+
+### What remains unknown
+
+- The business meaning of status value 3 (for example, whether it means completed, claimable, pending receipt, or another state) is not established by this comparison alone.
+- The meanings and signedness of the first five bytes/words/fields remain unresolved.
+- The alarm count must not be reinterpreted as the user's total active listing count or server-side listing limit without further evidence.
+
+### Verification
+
+- USER_SELL_LIST_ACK parser, callback, vector-copy helper, and SalesTable_Alarm consumer inspected in the native executable.
+- Record stride and final-field offset verified directly from the disassembly.
+- No status enum name, SQL column, or server transaction state was invented.
+- No production server code or SQL was changed; no build or live-client test was performed.
