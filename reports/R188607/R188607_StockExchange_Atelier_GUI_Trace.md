@@ -1883,3 +1883,28 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 - Inspected `0x1401b0f75`–`0x1401b0fa3`, `0x1401a9cfc`–`0x1401a9d4a`, `0x1401abf40`, `0x1401b13d0`, and SalesTable dispatcher `0x1401b40ee`–`0x1401b41f7`.
 - Verified the literal strings `Ment1`, `Ment2`, `BuyBtn`, and `SellBtn` from the R188607 executable.
 - No DB schema, stored procedure, server handler, or business rule was inferred from these UI callback registrations. No C# build, DB integration test, packet replay, or live-client test was performed.
+
+
+## 59. SalesTable BuyBtn is a detail-selection action, not command-8 purchase
+
+### BuyBtn event path
+
+- The SalesTable dispatcher at `0x1401b4164` matches the six-character control name `BuyBtn`.
+- It reads the row-associated `index` field (string reference `0x141cd0cac`; companion field lookup at `0x141cd0cb1`), converts it to a signed index, and bounds-checks it against the current 16-byte row collection at UI offsets `+0x268` / `+0x270`.
+- On a valid index it computes the selected row pointer and calls `0x1401af130` with the detail-panel context at `rbx + 0x280` and that row pointer.
+- `0x1401af130` copies the selected 16-byte row into its context, reads its first u32, and calls `0x1401bce60`. That method serializes command 6 (`DetailInfo`) with the first u32. The path therefore selects a row and requests its detail; it does not serialize command 8.
+
+### Distinction from command-8 callback
+
+- The separately registered callback `0x1401b13d0` is registered during the `Ment2` child setup path at `0x1401b0f75`–`0x1401b0fa3`; it reads two u32 values from its callback context at `+0x18` and `+0x20` and serializes command 8 (`UserBuyItem`).
+- This confirms that command 8 has a distinct callback path from the SalesTable `BuyBtn` row-selection path. The observed registration is associated with `Ment2`; do not rename it to `BuyBtn` or assume a direct binding between the two without tracing the UI resource/event bridge.
+
+### SellBtn event boundary
+
+- The SalesTable dispatcher matches the seven-character literal `SellBtn` and invokes the virtual method at vtable offset `+0x10` on the subobject at `rbx + 0x790`.
+- This pass did not resolve the runtime vtable target for that subobject. It is therefore not yet proven that this event invokes the separately registered command-10 callback `0x1401abf40` (the `Ment1` child callback). Keep the SellBtn-to-command-10 association open.
+
+### Evidence and limits
+
+- Inspected dispatcher `0x1401b4164`–`0x1401b41f7`, detail-selection handler `0x1401af130`, `DetailInfo` serializer path `0x1401bce60`, and command-8 callback registration/callback `0x1401b0f75`–`0x1401b0fa3` / `0x1401b13d0`.
+- This is a client-side control-flow finding only. It does not define server-side purchase validation, transaction semantics, or database columns. No C# build, DB integration test, packet replay, or live-client test was performed.
