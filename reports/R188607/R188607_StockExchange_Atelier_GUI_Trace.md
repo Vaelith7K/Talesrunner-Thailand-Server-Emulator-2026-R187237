@@ -2335,9 +2335,9 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 ## 79. MyPoint backing object identified as CGameUserPointManagement
 
-- The object reached from the current-user object at offset `+0x98a8) uses vtable `0x141f5a310). Its MSVC RTTI Complete Object Locator at `0x14268a4e0) resolves to type descriptor `.?AVCGameUserPointManagement@USER@@`.
-- The vtable's getter at slot `+0x08) resolves a point-type key and returns the corresponding two-dword value record. The Stock Exchange MyPoint display path at `0x1401aff2b) calls this getter for keys `0x4b1) and `0x4b2), reads the second dword from each record, and adds them for the displayed total.
-- The map lookup helper `0x141678570) creates a 16-byte value payload initialized to zero; the getter returns the payload address. Thus the manager maintains two 32-bit values per point-type key, and MyPoint consumes the second.
+- The object reached from the current-user object at offset `+0x98a8` uses vtable `0x141f5a310`. Its MSVC RTTI Complete Object Locator at `0x14268a4e0` resolves to type descriptor `.?AVCGameUserPointManagement@USER@@`.
+- The vtable's getter at slot `+0x08` resolves a point-type key and returns the corresponding two-dword value record. The Stock Exchange MyPoint display path at `0x1401aff2b` calls this getter for keys `0x4b1` and `0x4b2`,  reads the second dword from each record, and adds them for the displayed total.
+- The map lookup helper `0x141678570` creates a 16-byte value payload initialized to zero; the getter returns the payload address. Thus the manager maintains two 32-bit values per point-type key, and MyPoint consumes the second.
 - The existing server `GetUserPoint.cs` ACK field order is `type`, `totlapoint`, `currentpoint`. This is structurally consistent with the two-value point record, with MyPoint consuming the currentpoint field.
 - This still does not prove that the client `USERPOINT_VER2_ACK` parser writes these exact fields into this manager. The parser's receive-side dataflow remains open; do not yet trigger this ACK from StockExchange command 20.
 
