@@ -2192,3 +2192,27 @@ This comparison changes the investigation boundary:
 - Keep the seven known EventChannelRenewal action handlers as a separate follow-up implementation track; they are not a substitute for page bootstrap.
 
 **Evidence classification:** the R187237-vs-R188607 behavior is owner-reported runtime evidence; the 22:16:52–22:17:22 packet observations are from the supplied log; the conditional `LobbyBtn` route is from the existing static disassembly trace. The exact Event first-open network request, response parser and central-content data source remain unknown. No production code, SQL, opcode mapping or runtime configuration was changed in this update.
+
+
+## 2026-12-20 — Main UI initialization marker vs Lobby Event shell
+
+This follow-up reconciles the R187237 owner comparison with the previously established R188607 Client request path. It does not assume that the visible Lobby Event shell and the EventChannelRenewal Main UI are the same UI object or navigation route.
+
+### Confirmed Main UI request sequence
+
+- The active Research resources select SelectIndex="3" for EventChannelRenewal Main and Lobby, with the selected channel 2023_DimensionTryOut.
+- The selected Main UI entry points to gui2/2023_DimensionTryOut/Lobby/2023_DimensionTryOut_Main.gui and sets RequestItem=103528.
+- Client routine 0x1401F28E0 is the EventChannelRenewal Main UI initialization path. After local resource/category setup, it conditionally sends raw 542 GET_AVATAR_ITEM_ONE_REQ with one Int32 from the loaded RequestItem, gated by manager byte +0x78 != 0 and a positive item value. It then sends raw 1199 NEW_SEASON_PASS_USER_INFO_REQ with no application payload; this second send is unconditional within the observed initialization routine.
+- The active Server already has the raw 542 → logical 1324 route to ItemHandle.Handle_GetAvatarItemOne and raw 1199 → logical 1805 route to CompetitionEventHandle.Handle_NewSeasonPassUserInfo, with existing ACK serializers and TX mappings. No duplicate bootstrap Handler is justified.
+
+### Reinterpretation of the supplied R188607 log
+
+The supplied 22:16:52–22:17:22 log contains neither raw 542 nor raw 1199. The absence of raw 542 is not decisive because its Client send is conditional. The absence of raw 1199 is more informative: if this log covers the Main UI initialization moment and records the relevant RX traffic, the unconditional raw-1199 send block was not reached. Alternative explanations remain that the capture window missed the UI initialization moment or that the relevant RX row was filtered/not captured. This observation is a marker for whether the EventChannelRenewal Main UI initialization ran; it is not evidence that raw 1199 is the click-time request and does not explain why the LobbyEvent control failed to reach that initialization.
+
+### Navigation boundary and next action
+
+- The owner's R187237 result is specifically that the Lobby Event page shell renders while activity functions do not work. This is not proof that the R187237 shell route is the same as the R188607 EventChannelRenewal Main UI route.
+- R188607 static evidence independently identifies the LobbyEvent control constructor, a generic legacy Popup_ route, and EventChannelRenewal UI factory/open paths. The decisive click/action-binding edge remains unavailable because the extracted gui\\lobby\\lobby.gui action-binding resource is not present in the Research tree.
+- Continue by resolving the actual LobbyEvent command binding or observing its runtime callback, then distinguish whether it enters the legacy popup route or calls the EventChannelRenewal open callback. Use raw 1199 only as a marker that Main UI initialization has begun; do not add a fabricated ACK or change StartEventChannel as a workaround.
+
+No production source, opcode mapping, SQL/schema, or runtime configuration changed. No Release build or live Client test is claimed.
