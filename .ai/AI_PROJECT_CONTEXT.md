@@ -2553,3 +2553,11 @@ A separate accessor/helper intersection scan (CClientItemList accessor 0x140031C
 Next: broaden the writer search beyond known helper names by tracing all resource-load dispatches and candidate functions that initialize/replace the CClientItemList+0x20 header or link nodes into its sentinel/root. Do not promote any resource-loader object's +0x20/+0x30 tree without receiver identity proving it is the singleton.
 
 No Server/opcode/SQL/schema/config/DB changes; no Build/runtime/packet/Live Client test. Static binary analysis only.
+
+
+## Current Event focus — R188607 / 2025 Atelier (2026-12-20)
+- Active target is 2025 Atelier, not 2023_DimensionTryOut. EventChannelPPVer2Data ActiveIndex=3 / HarvestType386 / PuzzleKind37 / PGNum87; EventChannelGameRoomUI index8 / TeamIndex148 / room kinds392–400; Daily Mission type67 / HarvestType386 / PuzzleKind33 / PGNum82.
+- Atelier collection groups: Category group21/type175, Bundle group22, My Atelier group23/type187. Supplied capture showed ItemCollection_PROTOCOL inner2 themes13,21,22,23,24 and 33 CollectionMission requests.
+- Fixed ItemCollection nonzero inner2 theme routing to theme-value ACK; added CollectionMission request and startup type175 availability logs. Commits at current branch HEAD 2953d6cfcf460ce8873c536bf153372770ae5201.
+- Full Event page not yet runtime-verified. Root Lobby GUI action binding remains unknown because Research lacks gui/lobby/lobby.gui and script/EventChannelListInfo.txt. Do not treat LobbyBtn/openEventChannel as proof that LobbyEvent invokes it; do not switch to EventChannelRenewal/2023.
+- No build/live Client test claimed. Next: run updated Client/Server and inspect theme-value/type175 logs; obtain root Lobby GUI to prove entry binding.
