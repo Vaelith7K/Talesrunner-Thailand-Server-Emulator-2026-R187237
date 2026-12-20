@@ -1676,3 +1676,28 @@ The qword at row offset `+0x10` remains semantically unresolved by this helper.
 - Confirmed the 24-byte stride, comparison at `+0x14`, equality value 3, count accumulation, and formatting-helper call.
 - Cross-checked callers at `0x1401b32d4`, `0x1401bede5`, and callback wrapper `0x14163c6e2`.
 - No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
+
+
+## 51. SELL_LIST final-dword sort-priority checks
+
+The SellList collection's native ordering helpers were inspected after identifying the final-dword alarm counter in Section 50.
+
+### Confirmed behavior
+
+- The 24-byte-row ordering path at `0x1401b75d0` compares the final dword at row offset `+0x14` for the current and neighboring records.
+- The comparison has explicit branches for values `2`, `3`, and `4`; records carrying these values receive special handling during the ordering operation rather than being treated as undifferentiated values.
+- The helper moves complete 24-byte records, preserving the qword at `+0x10` and the other dwords while changing row order.
+- A related 24-byte ordering helper around `0x1401b9aa0` also contains explicit comparisons against `2`, `3`, and `4` at offset `+0x14`.
+
+### Interpretation boundary
+
+The final dword therefore participates in both UI alarm counting (value 3) and client-side row ordering (special handling for 2/3/4). This supports treating it as a state/category-like discriminator in research notes, but does not reveal the server enum names, lifecycle transitions, or exact user-facing labels for values 2, 3, and 4. No enum or DB constraint should be created from these comparisons alone.
+
+The qword at row offset `+0x10` is preserved during row moves and compaction, but its business meaning remains unresolved.
+
+### Verification
+
+- Inspected the SellList 24-byte sorting path at `0x1401b75d0` and related helper `0x1401b9aa0`.
+- Confirmed explicit comparisons of the final dword against 2, 3, and 4, and whole-record movement at 24-byte stride.
+- Cross-checked value 3 against the independent alarm-count consumer in Section 50.
+- No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
