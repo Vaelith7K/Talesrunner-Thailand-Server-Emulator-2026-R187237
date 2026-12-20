@@ -2257,7 +2257,7 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 ### Source-level verification
 
-- Fetched the latest handler, ClientConnection dispatch, AgentServer project file, and R188607 opcode table from the work branch and ran 11 in-memory source assertions against them: **11/11 passed**.
+- Fetched the latest handler, ClientConnection dispatch, AgentServer project file, and R188607 opcode table from the work branch and ran 12 in-memory source assertions against them: **12/12 passed**.
 - This was a source-level check only. The repository's Node acceptance script was not executed, and no C# build, live client test, packet replay, or DB integration test was run.
 
 ### Current implementation boundary
