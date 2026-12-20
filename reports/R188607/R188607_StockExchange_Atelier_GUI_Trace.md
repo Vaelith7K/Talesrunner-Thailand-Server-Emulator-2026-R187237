@@ -1193,3 +1193,59 @@ The earlier observation of a UI-level UserPointReceiveOK method receiving two va
 - Inspected the sole setter body at 0x1406c3ad0 and searched the full disassembly for direct call/jump references to it; none were present.
 - Inspected forwarding thunks that dereference +0x6618; they did not resolve the concrete callback class.
 - No request/response field semantics, DB schema, or transaction behavior inferred. No code or DB changed. No C# build, DB integration test, packet replay, or live-client test was performed.
+
+
+
+## 35. SELL_LIST_ACK and FINISH_LIST_ACK callback interface signatures
+
+A focused comparison of the two native record parsers now establishes not only their record strides, but also the distinct virtual callback slots used to deliver their completed arrays to the Stock Exchange interface.
+
+### FINISH_LIST_ACK (selector 17)
+
+Parser: 0x1407bbb80.
+
+On success, the parser reads a u32 record count, then repeats this 20-byte record layout:
+
+| Record offset | Wire type | Parser destination |
+|---:|---|---|
+| +0 | u32 | local -0x38 |
+| +4 | u32 | local -0x34 |
+| +8 | u32 | local -0x30 |
+| +12 | u32 | local -0x2c |
+| +16 | u32 | local -0x28 |
+
+After constructing the array, it calls the interface object's vtable slot at byte offset +0x3290, passing the array/container pointer. The parser does not expose semantic field names.
+
+### SELL_LIST_ACK (selector 15)
+
+Parser: 0x1407bbd60.
+
+On success, the parser reads a u32 record count, then repeats this 24-byte record layout:
+
+| Record offset | Wire type | Parser destination |
+|---:|---|---|
+| +0 | u32 | local -0x38 |
+| +4 | u32 | local -0x34 |
+| +8 | u64 | local -0x30 |
+| +16 | u32 | local -0x28 |
+| +20 | u32 | local -0x24 |
+
+After constructing the array, it calls the interface object's vtable slot at byte offset +0x3298, passing the array/container pointer. The u64 at +8 is read as one 64-bit field; it must not be split into two independently named values without consumer evidence.
+
+### Callback boundary and unresolved semantics
+
+The native callback contracts are now distinct:
+
+- FINISH_LIST_ACK: array of 20-byte records -> interface vtable slot +0x3290.
+- SELL_LIST_ACK: array of 24-byte records -> interface vtable slot +0x3298.
+- POINT_RECEIVE_ACK: three success u32 values -> interface vtable slot +0x32A8.
+
+All three use the interface object stored at dispatcher_this + 0x6618. The concrete vtable implementation and semantic field names remain unresolved. In particular, the record keys/IDs, timestamps, prices, item identifiers, and status meanings must not be inferred from offsets alone.
+
+### Verification
+
+- Re-read parser bodies at 0x1407bbb80 and 0x1407bbd60.
+- Confirmed the five-u32 20-byte loop and callback slot +0x3290 for selector 17.
+- Confirmed the 4+4+8+4+4 24-byte loop and callback slot +0x3298 for selector 15.
+- Confirmed both callbacks receive the constructed container after the parser loop.
+- No server code or DB changed. No C# build, DB integration test, packet replay, or live-client test was performed.
