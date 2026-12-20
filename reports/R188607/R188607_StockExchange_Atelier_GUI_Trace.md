@@ -775,3 +775,45 @@ All 19 source-level assertions passed. The committed JavaScript acceptance scrip
 ### Next implementation gate
 
 Before enabling transactions or returning ACKs, continue native tracing of the opaque fields and numeric result-code mapping, then design an R188607-owned persistence/service layer from R188607 client evidence. The 2021 database must not be used as a substitute. Only after those rules are known should this adapter dispatch to a transaction service and emit profile-owned raw 2168 ACKs.
+
+
+## 23. ACK status handling and sell-request argument provenance cross-check
+
+A further pass over the native Stock Exchange ACK dispatcher and request serializer callsites narrows the response contract without inventing a server result enum.
+
+### ACK status behavior
+
+- The outer Stock Exchange ACK dispatcher reads the first 32-bit value for each response selector as its status/result field.
+- For the simple NOTIFY branch, status zero selects the success callback; any nonzero value selects the generic client error callback.
+- For structured response branches, the dispatcher routes to the response parser. Those parsers likewise inspect the leading status value before reading the success-only body.
+- The observed failure path uses the client's generic error callback/message route. This native path does not establish a table of distinct numeric error values or a stable mapping from server values to localized error keys.
+- Therefore the server contract should initially model only the proven wire behavior: a 32-bit status field, zero as the success branch, nonzero as the failure branch. Do not invent named result constants or return values until another client path proves them.
+
+### Sell request field order
+
+The command-10 serializer at 0x140758a40 writes:
+1. command selector 10;
+2. the first 32-bit argument;
+3. the second 32-bit argument;
+4. the third 32-bit argument.
+
+Its UI callsite at 0x1401abf40 loads those arguments from the caller object and passes them in this order:
+- argument 0 = 32-bit value at object offset +0x2A0;
+- argument 1 = 32-bit value at object offset +0x29C;
+- argument 2 = 32-bit value at object offset +0x298.
+
+This confirms the order already recorded in Section 21. It does not establish which value is item identity, quantity, price, or another field. The server adapter must continue treating these values as opaque until their producers/consumers are traced.
+
+### Implementation consequence
+
+- A future R188607 ACK serializer can represent the leading status as a 32-bit field and must include the success body only on the success path required by that ACK selector.
+- Nonzero status values can use the native failure branch, but the server must not claim specific meanings for individual nonzero values without further evidence.
+- The command-10 request must preserve the exact three-value order above. No SQL column mapping is authorized by this trace.
+
+### Verification
+
+- Native dispatcher at 0x1407bb5b0 inspected across its command-selection and status branches.
+- Command-10 serializer at 0x140758a40 inspected; its three 32-bit writes and selector value 10 were verified.
+- Command-10 caller at 0x1401abf40 inspected; object offsets and argument order were verified.
+- No result-code enum, item/quantity/price meaning, database schema, or transaction policy was inferred.
+- No production server code or SQL was changed; no C# build, database test, packet replay, or live-client test was performed.
