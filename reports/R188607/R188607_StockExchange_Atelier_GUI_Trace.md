@@ -2464,15 +2464,15 @@ Further disassembly around `0x1401B3F40` identified a neighboring method family 
 
 ### Client wire contract
 
-- Request serializer `0x14074a9d0` writes raw wire opcode `962` and exactly one uint32 argument. Call sites pass values `0` and `1); their business meaning is not yet proven. The R188607 table maps raw `962` to server logical `988`.
-- Client receive parser `0x1407a2840` handles `STORAGE_ITEM_LIST_ACK` raw wire `732), mapped to server logical `993`. Its ACK body is:
+- Request serializer `0x14074a9d0` writes raw wire opcode `962` and exactly one uint32 argument. Call sites pass values `0` and `1`; their business meaning is not yet proven. The R188607 table maps raw `962` to server logical `988`.
+- Client receive parser `0x1407a2840` handles `STORAGE_ITEM_LIST_ACK` raw wire `732`, mapped to server logical `993`. Its ACK body is:
   1. `messageCode` uint32
   2. `status` uint32
   3. `itemCount` uint32
   4. For each item: `uniqueNum` uint64, `itemNum` uint32, `dateTime` uint64, `attrCount` uint32
   5. For each attribute: `attrType` uint32, `attrValue` float32
 - `messageCode=0` is the no-message path. Values 1–12 are mapped by the client to localized `ITEM_STORAGE_*` messages. `status=0` enters the normal item-list path; nonzero status takes a separate client branch.
-- The client materializes each item as a 40-byte object: uniqueNum at `+0x00), itemNum at `+0x08), dateTime at `+0x10), and an attribute map beginning at `+0x18). Each attribute is keyed by uint32 type and stores a float32 value.
+- The client materializes each item as a 40-byte object: uniqueNum at `+0x00`, itemNum at `+0x08`, dateTime at `+0x10`, and an attribute map beginning at `+0x18`. Each attribute is keyed by uint32 type and stores a float32 value.
 
 ### Server-side changes committed
 
