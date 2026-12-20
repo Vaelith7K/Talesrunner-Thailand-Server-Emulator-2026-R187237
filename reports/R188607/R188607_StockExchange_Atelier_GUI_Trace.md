@@ -1358,3 +1358,33 @@ The selector-to-slot mapping is consistent with the jump-table branches in Secti
 - Inspected the wrapper methods at `0x14163c320`, `0x14163c340`, `0x14163c380`, `0x14163c3a0`, `0x14163c3d0`, `0x14163c400`, `0x14163c4c0`, `0x14163c600`, `0x14163c710`, and `0x14163c730`.
 - Confirmed that all ten valid selector branches resolve to the matching concrete callback target; selector 21's third success value is not forwarded by its wrapper.
 - No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
+
+
+## 39. USER_BUY_ACK and USER_SELL_ACK downstream argument use
+
+After resolving the callback vtable, the two scalar success callbacks were followed into their UI methods.
+
+### USER_BUY_ACK (selector 9, slot +0x3278)
+
+- Concrete wrapper: `0x14163c3a0`; UI method: `0x1401bdef0`.
+- The UI method receives two u32 values and logs both under `OnRecvStockExchangeSystem_UserBuyOK (%d)(%d)`.
+- It then passes the first u32 unchanged to the native DetailInfo request serializer at `0x1401bce60` (command 6).
+- The second u32 is not used by the observed follow-up DetailInfo request path; no business name is assigned to either value.
+- This proves the first USER_BUY_ACK value is reused as the DetailInfo request argument. It does not by itself prove whether that value is a listing key, item number, or another identifier.
+
+### USER_SELL_ACK (selector 11, slot +0x3280)
+
+- Concrete wrapper: `0x14163c3d0`; UI method: `0x1401be4f0`.
+- The UI method receives and logs two u32 values under `OnRecvStockExchangeSystem_UserSellOK (%d)(%d)`.
+- The observed continuation clears the sell-success UI state and refreshes UI components; neither scalar is assigned a business meaning by this path.
+
+### Interpretation boundary
+
+These are client-side callback-consumer facts only. Do not use them to invent server-side listing IDs, item IDs, prices, or transaction result enums. The first buy-ACK value is only proven to be the value sent back in a subsequent DetailInfo request.
+
+### Verification
+
+- Inspected wrapper targets +0x3278 and +0x3280 in the resolved callback vtable.
+- Inspected UI methods `0x1401bdef0` and `0x1401be4f0`.
+- Cross-checked the first USER_BUY_ACK value against DetailInfo serializer `0x1401bce60`.
+- No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
