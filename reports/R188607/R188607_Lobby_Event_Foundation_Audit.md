@@ -2320,3 +2320,21 @@ Research does not contain `gui/lobby/lobby.gui` or `script/EventChannelListInfo.
 1. Run updated Server with R188607 and inspect theme-value logs and type-175 DB availability.
 2. If type 175 is absent, derive its mission mapping from R188607 Client evidence, not a 2021 DB.
 3. Inspect the missing root Lobby GUI action binding to close the Event entry route.
+
+
+### 2026-12-21 — Corrected Research paths and confirmed 2025 Atelier Lobby catalogue entry
+
+- Re-fetched Research branch `main` at commit `9be91d63932e102f3f6e887f44d81dd665279d94`. The exact path is lowercase `script/eventchannellistinfo.txt`, not `script/EventChannelListInfo.txt`; the prior 404 was a case-sensitive path mismatch, not a missing resource. File blob SHA: `dc0c791fc8dc394cb2e49cf7dbb3dd3521e8e3c6`.
+- The file contains `2025Atelier,45,47`: Event Channel list order/index 45 and `EVENT_CHANNEL_TYPE` 47. This is direct Client resource evidence that 2025 Atelier is registered in the general Event Channel catalogue. It does not by itself define the click callback or any Server packet body.
+- The user has uploaded `gui/lobby/lobby.gui` to Research. Readback SHA: `e953f3c82345410055149b2c73b13e2387805e8d`. Binary string extraction confirms two `EventChannelBtn` control names and a `NewImg2025_Atelier` image entry. The serialized GUI still does not expose a readable action/command binding from these strings; do not claim that the button emits `LobbyBtn` or opens a specific native route.
+- The actual Atelier page resource is `gui3/2025_atelier/lobby/2025_atelier_lobby.gui` (blob SHA `5282d6ebec169a4de6b76452642d3c81837b2216`). Its binary control names include `MissionBtn`, `CollectionBtn`, `SeasonPassBtn`, `ExchangeBtn`, `AuctionBtn`, `ArtDrawingBtn`, and `LotteryBtn`. This confirms the 2025 Atelier page's local UI composition, not its network bootstrap contract.
+- Confirmed path casing for 2025 resources in Research: `script/eventchannel/winter2025/atelier_leaflet.txt`, `atelier_seasonpassdata.data`, and `atelier_roominfo.txt`. The season-pass data itself contains several uppercase `EventChannel/Winter2025` and `2025_Atelier` resource references; keep the literal Client values when tracing its loader and do not silently rewrite resource strings.
+- The 2025 Atelier list registration (type 47), the PPv2 active selector (ActiveIndex 3), and the Atelier page's local buttons are distinct layers. Do not conflate these with the legacy EventChannelRenewal seven-request capture handler (raw 726, 799, 1070, 1227, 1579, 1797, 1811); no evidence currently establishes those seven requests as the top-level Event Channel open/bootstrap for Atelier.
+- Reaffirm the native route boundary: the generic `LobbyBtn` command route to `CTRNetPlayManager::openEventChannel` is conditional. The helper's `[object+0xD4] == 1` branch jumps away from the callback; the earlier claim that this condition could allow the route is withdrawn. More importantly, no evidence yet connects the visible `EventChannelBtn` or `NewImg2025_Atelier` controls to the literal `LobbyBtn` command.
+- No Server source, opcode mapping, SQL/schema, or runtime configuration was changed in this investigation. No build or live Client test was run. The Event page remains unverified at runtime.
+
+#### Next proof boundary
+1. Resolve the serialized `EventChannelBtn` / `NewImg2025_Atelier` action binding or obtain a runtime command trace when the Event Channel entry is activated.
+2. Tie the selected catalogue type 47 / order 45 to the Client's native open callback and identify the first request, if any, emitted by that exact path.
+3. Trace the 2025 Atelier page's initialization and data loaders independently from the EventChannelRenewal legacy subsystem.
+4. Only then add a profile-specific Server handler for a packet whose raw opcode, payload, ACK parser, and state effect are proven from R188607 Client evidence.
