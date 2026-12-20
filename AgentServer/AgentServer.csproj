@@ -135,6 +135,7 @@
     <Compile Include="AgentServer.Database\DBInit.cs" />
     <Compile Include="AgentServer.Database\MySqlCommandHelper.cs" />
     <Compile Include="AgentServer.Database\R188607UserPointRepository.cs" />
+    <Compile Include="AgentServer.Database\R188607StorageItemRepository.cs" />
     <Compile Include="AgentServer.Database\CharacterAvatarItemRepository.cs" />
     <Compile Include="AgentServer.Dialog\GMTool.cs">
       <SubType>Form</SubType>
@@ -445,6 +446,7 @@
     <Compile Include="AgentServer.Packet.Send\GetUserInfo.cs" />
     <Compile Include="AgentServer.Packet.Send\GetUserMissionInfo_ACK.cs" />
     <Compile Include="AgentServer.Packet.Send\GetUserPoint.cs" />
+    <Compile Include="AgentServer.Packet.Send\StorageItemListAck.cs" />
     <Compile Include="AgentServer.Packet.Send\GetWaitAcceptFriendList_7407.cs" />
     <Compile Include="AgentServer.Packet.Send\GET_ACTIVE_FUNC_ITEM_ACK.cs" />
     <Compile Include="AgentServer.Packet.Send\GET_ACTIVE_FUNC_ITEM_IN_POSITI.cs" />
@@ -819,6 +821,7 @@
     <Compile Include="AgentServer.Packet\GuildMatchR187237Handle.cs" />
     <Compile Include="AgentServer.Packet\GuildMatchR188607Handle.cs" />
     <Compile Include="AgentServer.Packet\StockExchangeR188607Handle.cs" />
+    <Compile Include="AgentServer.Packet\R188607StorageItemListHandle.cs" />
     <Compile Include="AgentServer.Packet\GuildPlantHandle.cs" />
     <Compile Include="AgentServer.Packet\HotTimeHandle.cs" />
     <Compile Include="AgentServer.Packet\ItemHandle.cs" />
@@ -1030,6 +1033,7 @@
     <Compile Include="AgentServer.Structuring.User\UserLoginInfo.cs" />
     <Compile Include="AgentServer.Structuring.User\UserStorageItemAttr.cs" />
     <Compile Include="AgentServer.Structuring.User\UserStorageItemInfo.cs" />
+    <Compile Include="AgentServer.Structuring.User\R188607StorageItemRecord.cs" />
     <Compile Include="AgentServer.Structuring\Account.cs" />
     <Compile Include="AgentServer.Structuring\ConnectionInfo.cs" />
     <Compile Include="AgentServer.Structuring\CurThankOfferingInfo.cs" />
