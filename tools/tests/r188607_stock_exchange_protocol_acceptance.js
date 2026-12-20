@@ -42,6 +42,10 @@ for (const [command, bytes] of [[4,12],[6,8],[8,12],[10,16],[12,4],[14,4],[16,4]
 ok(handler.includes('ReadUInt16LE(packet, 14)'), 'Search uses a 16-bit string length');
 ok(handler.includes('bodyBytes != SearchFixedBodyBytes + searchBytes'), 'Search body length must match its prefix');
 ok(handler.includes('reason=no_stock_exchange_service'), 'unimplemented business operations are explicitly withheld');
+
+ok(handler.includes('fields = " piece=" + ReadUInt32LE(packet, 6)'), 'UserSellCancel logs the native-confirmed piece field');
+ok(handler.includes('fields = " piece=" + ReadUInt32LE(packet, 6) + " index=" + ReadUInt32LE(packet, 10)'), 'UserPointReceive logs native-confirmed piece/index fields');
+
 ok(!handler.includes('ExchangeHandle') && !handler.includes('usp_exchangeSystem_'),
    'new Stock Exchange adapter does not call legacy Exchange handlers/procedures');
 ok(!handler.includes('SendAsync(') && !handler.includes('SendAsyncRaw('),
