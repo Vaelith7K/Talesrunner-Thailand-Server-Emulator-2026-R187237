@@ -42,7 +42,7 @@ assert(!capture.includes("new StorageItemListAck"), "capture handler must not fa
 
 assert(connection.includes("wire == 962") && connection.includes("R188607StorageItemListHandle.HandleProtocol"), "raw request interception missing");
 assert(opcodes.includes('new Entry("eServer_STORAGE_ITEM_LIST_REQ", 962, 988)'), "request raw/logical mapping mismatch");
-assert(opcodes.includes('new Entry("eServer_STORAGE_ITEM_LIST_ACK", 993, 732)'), "ACK raw/logical mapping mismatch");
+assert(opcodes.includes('new Entry("eServer_STORAGE_ITEM_LIST_ACK", 732, 993)'), "ACK raw/logical mapping mismatch");
 
 for (const file of [
   "AgentServer.Database\\R188607StorageItemRepository.cs",
