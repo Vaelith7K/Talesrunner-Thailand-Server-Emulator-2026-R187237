@@ -2286,3 +2286,37 @@ The presence of the 2025_Atelier GUI family and the independently selected 2025_
 5. Revisit prior conclusions that were derived solely from the 2023_DimensionTryOut manifest selection; retain only binary-level facts that are independent of the wrong resource target.
 
 No production C#, SQL/schema, opcode mappings, or runtime configuration changed in this correction. No build or live Client test is claimed.
+
+
+## 2025 Atelier R188607 selector and request-path findings (2026-12-20)
+
+### Active Client selectors
+
+- `script/eventchannel/eventchannelppver2data.data`: ActiveIndex=3; entry 3 selects `gui3/2025_Atelier/Lobby/2025_Atelier_`, HarvestType=386, PuzzleKind=37, PGNum=87.
+- `script/eventchannel/eventchannelgameroomui.data`: entry 8 selects 2025 Atelier lobby background/game-room GUI, TeamIndex1=148, room kinds 392–400.
+- Daily Mission: ActiveIndex=6, MissionType=67, HarvestType=386, PuzzleKind=33, PGNum=82. Atelier Collection Category: Group=21, CollectionType=175; Bundle group=22; My Atelier group=23, CollectionType=187; ArtDrawing CombinationShop COLLECTION_TYPE=1; TradingPost HarvestType=386.
+- Client binary contains `CCTREventChannelScenarioWinter2025` and references to Atelier Collection, TradingPost, Leaflet, SeasonPass, roominfo and mapDropList resources. These establish a real R188607 2025 Atelier feature family; they do not make 2023_DimensionTryOut active.
+
+### Observed requests and corrected ACK routing
+
+The supplied Client capture contains ItemCollection_PROTOCOL requests with inner=2 and themes 13,21,22,23,24, plus 33 CollectionMission requests. The previous `LobbyHandle.Handle_ItemCollectionProtocol` condition (`theme <= 0 || inner == 2 || inner == 3`) routed every nonzero inner=2 theme to aggregate USER_INFO. The condition is now `theme <= 0 || inner == 3`; nonzero inner=2 themes reach the existing theme-value ACK path, and the handler logs inner/theme/value. This is a confirmed response-routing correction for the observed Atelier collection groups, not proof that the whole Event page is open.
+
+The CollectionMission handler now logs request type/found/count; MissionHolder logs loaded rows/types and whether `EssenCollectionMissionInfo.fdType=175` exists. The active DB's actual type-175 row count remains unverified until the updated Server runs against the user's R188607 DB. No DB schema or rows were fabricated or changed.
+
+### Top-level Lobby route remains unresolved
+
+Research does not contain `gui/lobby/lobby.gui` or `script/EventChannelListInfo.txt`. Binary analysis confirms a generic `LobbyBtn` command can call `CTRNetPlayManager::openEventChannel`, but does not prove the visible `LobbyEvent` control emits `LobbyBtn`. Keep that edge unresolved until the R188607 root Lobby GUI asset or equivalent runtime command evidence is available. Do not use EventChannelRenewal/2023 as a substitute.
+
+### Changes and verification
+
+- `AgentServer/AgentServer.Packet/LobbyHandle.cs`: nonzero ItemCollection theme routing corrected; theme-value log added.
+- `AgentServer/AgentServer.Packet/Mission.cs`: CollectionMission request logging added.
+- `AgentServer/AgentServer.Holders/MissionHolder.cs`: startup type-175 availability logging added.
+- Commits: `6910d7a9dcda0eb9504cf2109ce5c135d92ef2f9`, `39d49f20644a0a5c77a736aabfa8f6a6841820f1`, `2953d6cfcf460ce8873c536bf153372770ae5201`; readback verified at HEAD `2953d6cfcf460ce8873c536bf153372770ae5201`.
+- Static source checks passed. No build or live Client test has been performed.
+
+### Next
+
+1. Run updated Server with R188607 and inspect theme-value logs and type-175 DB availability.
+2. If type 175 is absent, derive its mission mapping from R188607 Client evidence, not a 2021 DB.
+3. Inspect the missing root Lobby GUI action binding to close the Event entry route.
