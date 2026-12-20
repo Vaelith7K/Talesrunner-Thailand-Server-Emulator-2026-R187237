@@ -1914,7 +1914,7 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 - The prior Section 60 correction was mistaken because it attributed the +0x348 branch to SellBtn without first checking the branch's control-name comparison. This section supersedes that incorrect correction.
 - At 0x1401b40ee, the dispatcher compares a 7-character control name against the literal SellBtn at 0x141cd2698. On a match, it forms the virtual-call receiver with lea rcx, [rbx + 0x790] at 0x1401b40fe, loads its vtable pointer, and calls slot +0x10 at 0x1401b4108. Thus SellBtn uses subobject offset +0x790.
-- The separate branch at 0x1401b411e compares a 13-character control name against ExpirationBtn at 0x141cdd788. On a match, it forms the receiver with lea rcx, [rbx + 0x348] at 0x1401b4137 and calls vtable slot +0x10 at 0x1401b4141. Thus SalesTableBtn uses subobject offset +0x348.
+- The separate branch at 0x1401b411e compares a 13-character control name against SalesTableBtn at 0x141cdd788. On a match, it forms the receiver with lea rcx, [rbx + 0x348] at 0x1401b4137 and calls vtable slot +0x10 at 0x1401b4141. Thus SalesTableBtn uses subobject offset +0x348.
 - The branch ordering and literal-name lengths distinguish the two controls. The earlier report's original SellBtn +0x790 statement was correct; the previous Section 60 statement assigning +0x348 to SellBtn was incorrect.
 - The concrete vtable targets for these two subobjects remain unresolved. In particular, this does not yet prove that SellBtn dispatches to the separately registered Ment1 / command-10 callback.
 - Verification: re-read the complete dispatcher range 0x1401b4000–0x1401b4300 from the supplied R188607 executable, including both name comparisons and their respective virtual calls. No server code, SQL, or database schema was changed. No C# build, packet replay, DB integration, or live-client test was performed.
@@ -2059,7 +2059,7 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 - Rechecked the PE section mapping, constructor `0x1401b1450`, allocation factory `0x140152fc4`, vtable qwords at `0x141cdcbf8`, `0x141cdd028`, and `0x141cdcd50`, and destructor paths.
 - No Stock Exchange handler, DB schema, stored procedure, or business rule was changed. No C# build, packet replay, DB integration test, or live-client test was performed.
 
-## 67. Traced the nested SellBtn action to UserSellItem and ExpirationBtn to UserSellList
+## 67. Traced the nested SellBtn action to UserSellItem and SalesTableBtn to UserSellList
 
 ### Nested SellBtn -> Ment1 -> command 10
 
