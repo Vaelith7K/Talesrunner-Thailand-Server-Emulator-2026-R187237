@@ -1910,10 +1910,11 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 - This is a client-side control-flow finding only. It does not define server-side purchase validation, transaction semantics, or database columns. No C# build, DB integration test, packet replay, or live-client test was performed.
 
 
-## 60. Correction: SellBtn virtual-dispatch subobject offset
+## 60. Re-audit: distinguish SellBtn and ExpirationBtn virtual dispatch
 
-- Re-inspection of the R188607 native dispatcher at `0x1401b40ee`–`0x1401b41f7` confirms that the `SellBtn` branch reaches its virtual call at `0x1401b4141`.
-- The receiver is formed immediately before the call by `lea rcx, [rbx + 0x348]`; the call is `call qword ptr [rax + 0x10]` after loading the vtable pointer from that receiver.
-- Therefore the correct subobject offset for this dispatch path is `+0x348`. Any earlier reference in this report to `rbx + 0x790` for the SellBtn virtual dispatch is superseded and corrected to `rbx + 0x348`.
-- This corrects the receiver offset only. The concrete vtable target and any relationship to the separately registered `Ment1` / command-10 callback remain unresolved.
-- Verification used a fresh disassembly of the supplied R188607 executable around `0x1401b4000`–`0x1401b4300`; no server code, SQL, or database schema was changed. No C# build, packet replay, DB integration, or live-client test was performed.
+- The prior Section 60 correction was mistaken because it attributed the +0x348 branch to SellBtn without first checking the branch's control-name comparison. This section supersedes that incorrect correction.
+- At 0x1401b40ee, the dispatcher compares a 7-character control name against the literal SellBtn at 0x141cd2698. On a match, it forms the virtual-call receiver with lea rcx, [rbx + 0x790] at 0x1401b40fe, loads its vtable pointer, and calls slot +0x10 at 0x1401b4108. Thus SellBtn uses subobject offset +0x790.
+- The separate branch at 0x1401b411e compares a 13-character control name against ExpirationBtn at 0x141cdd788. On a match, it forms the receiver with lea rcx, [rbx + 0x348] at 0x1401b4137 and calls vtable slot +0x10 at 0x1401b4141. Thus ExpirationBtn uses subobject offset +0x348.
+- The branch ordering and literal-name lengths distinguish the two controls. The earlier report's original SellBtn +0x790 statement was correct; the previous Section 60 statement assigning +0x348 to SellBtn was incorrect.
+- The concrete vtable targets for these two subobjects remain unresolved. In particular, this does not yet prove that SellBtn dispatches to the separately registered Ment1 / command-10 callback.
+- Verification: re-read the complete dispatcher range 0x1401b4000–0x1401b4300 from the supplied R188607 executable, including both name comparisons and their respective virtual calls. No server code, SQL, or database schema was changed. No C# build, packet replay, DB integration, or live-client test was performed.
