@@ -543,3 +543,96 @@ The previous blocker “no native packet-callsite evidence” is now partially c
 - Receive dispatcher and three variable-record ACK parsers inspected directly.
 - No production C# code, SQL, opcode mapping, or GUI resource was changed in this increment.
 - No build or live-client runtime test was performed.
+
+
+## 19. R188607 Stock Exchange client rules, lifecycle labels, and localized result categories
+
+The selected client string resource script/eventchannelrenewal/string/eventchannelstring.data was inspected directly and cross-checked against native executable references. This adds client-defined user-facing validation categories and several numeric parameters without treating localized text as a server database schema.
+
+### Resource identity
+
+- Path: script/eventchannelrenewal/string/eventchannelstring.data
+- Git blob SHA: 0e67de1a669752e446e54d3e23c9e75d7bf2361d
+- Contains 33 keys matching StockExchange / MessageFailedStockExchange / FailedStockExchange.
+- The same key family is not present in the two older spring/winter string-resource variants inspected in this pass.
+
+### Client-defined marketplace lifecycle and user messages
+
+The resource defines these visible success/status labels:
+- StockExchangeBuy: purchase completed.
+- StockExchangeSell: sale listing registered.
+- StockExchangeCancel: cancellation completed.
+- StockExchangeExpiration: item reclaimed/returned.
+- StockExchangeReceive: proceeds received.
+- StockExchangeEtc: other.
+- StockExchangeWaiting: waiting.
+- StockExchangeTimeOver: time expired.
+- StockExchangeBuyCancel: item has already been sold.
+
+These labels establish client-visible transaction categories, not the server's exact database state enum or transition table.
+
+### Client-visible validation/error categories
+
+The resource contains these named result-message categories:
+- MessageFailedStockExchangeSystem_Result_DB_Error
+- MessageFailedStockExchangeSystem_Result_MaxSlot
+- MessageFailedStockExchangeSystem_Result_Invalid_Price
+- MessageFailedStockExchangeSystem_Result_Invalid_Item
+- MessageFailedStockExchangeSystem_Result_Invalid_Fees
+- MessageFailedStockExchangeSystem_Result_Invalid_Storage
+- MessageFailedStockExchangeSystem_Result_EndTime
+- MessageFailedStockExchangeSystem_Result_RESET
+- MessageFailedStockExchangeSystem_Result_Maginot_Line
+
+The Thai message values correspond to generic DB failure, insufficient delivery/storage slots, invalid price, ineligible item, invalid fee data, item missing from storage, expired time, processing/reset, and a pre-receive settlement step. These are localization keys and text values only. This pass did not identify the numeric result codes that select each key, nor prove which operations can return each category.
+
+Other client-visible guards/messages:
+- Market unavailable: MessageFailedStockExchangeSystemUse.
+- Outside operating hours: MessageFailedStockExchangeSystemTime; its displayed hours are 08:00 through 04:00 the following day.
+- Search requires more than four characters: FailedStockExchangeSearch.
+- Empty search result: FailedStockExchangeSearchEmpty.
+- Search result limit message: FailedStockExchangeSearchFull, which states that only the latest 100 items are displayed and asks for a more specific query.
+- Buying one's own listing is disallowed: FailedStockExchangeBuyMyItem.
+- Insufficient Maou: FailedStockExchangeBuyMoney.
+- FailedStockExchangeExpiredItem is named as an expired-item error, but its actual Thai message says fees were updated and asks the user to wait and retry. Preserve the key/message distinction; do not infer a precise server result meaning from the key name.
+
+The search-length and result-limit messages align with the main selector-2 config values RequestSize=50 and SearchSize=100 only in part: SearchSize=100 is consistent with the displayed 100-result limit. The four-character minimum is an additional client-side validation rule found in the string resource; it is not encoded by SearchSize.
+
+### Numeric client resource values
+
+The same resource contains:
+- StockExchangeDeliveryTime1 = 100
+- StockExchangeDeliveryTime2 = 1
+- StockExchangeDeliveryMin = 10
+- StockExchangeDeliveryMax = 14400
+
+The numeric values are recorded exactly. Their time units and whether they are authoritative server constraints are not established from the resource alone.
+
+The native function at 0x1401af130 reads the keys StockExchangeDeliveryTime1 and StockExchangeDeliveryTime2 and uses the resulting integers in a duration conversion of the form inputValue / DeliveryTime1 * DeliveryTime2 before applying another clamp. This proves these two values participate in a client-side duration calculation; it does not establish the units or server-side accepted range. The DeliveryMin/DeliveryMax keys were not mapped to a native consumer in this pass.
+
+### Fee and sell-count configuration lookup
+
+The native sell-dialog setup function at 0x1401ad750 looks up the named key StockExchangeFee and parses a numeric value from the generic resource/config lookup path. The value is used in the sell-dialog setup flow. The numeric value itself was not found in the seven Exchange .data resources or the inspected eventchannelstring.data, so its authoritative source remains unresolved.
+
+The same function reads the current sell-count value from the client manager state at offset +0x88 and passes it into the sell-dialog UI flow. The GUI's Limit display defaults to 00 / 20, but neither the GUI default nor the current-count field proves that 20 is the authoritative server limit. The key StockExchangeSellCount exists in the executable, but its full lookup/consumer chain was not resolved in this pass.
+
+The separate GUI field Commission and its displayed default must not be used as a substitute for the unresolved numeric StockExchangeFee source. Likewise, do not hardcode 10% from a GUI label.
+
+### Operating-hours and client-side checks
+
+The operating-hours message is explicitly 08:00 to 04:00 on the following day. The executable references MessageFailedStockExchangeSystemUse and MessageFailedStockExchangeSystemTime in the Stock Exchange UI flow, confirming these are active client-facing error paths. The server must independently validate operating hours using its own clock/time-zone policy; do not trust a client-provided open/closed flag.
+
+### Server implementation implications
+
+These client resources suggest the future server service needs explicit validation/result categories for item eligibility, inventory/storage presence, price bounds, fee consistency, available delivery slots, end-time/expiry, operating hours, own-listing purchase, and insufficient currency. They do not define the SQL schema, numeric error codes, fee formula, listing limit, or transaction isolation rules.
+
+Do not implement these categories by copying legacy 2021 procedures. Use them as a checklist to continue tracing the R188607 client and then design profile-specific request validation and server-owned persistence. Keep all unknown numeric limits and field meanings unresolved until supported by R188607 evidence.
+
+### Verification
+
+- eventchannelstring.data fetched from Research main and blob SHA recorded above.
+- All 33 matching StockExchange-related keys extracted from the parsed resource.
+- Native references to StockExchangeFee, DeliveryTime1, DeliveryTime2, MinMaxGameMoney2, search guards, buy-money guard, and market-time/use messages mapped to their containing functions.
+- No numeric error-code mapping or authoritative server fee/listing policy inferred.
+- No server code, SQL, opcode table, or client resource changed.
+- No build or live-client test was performed.
