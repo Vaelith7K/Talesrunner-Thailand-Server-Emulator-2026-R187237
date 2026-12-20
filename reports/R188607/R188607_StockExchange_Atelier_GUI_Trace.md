@@ -332,3 +332,48 @@ For the future R188607 handler, treat fdItemNum as a client catalog key only aft
 - 57,937 data records and 57,937 unique first-field IDs: confirmed.
 - No packet layouts, marketplace lifecycle, or server DB schema inferred from this catalog.
 - No production code, SQL, or opcode mapping changed.
+
+
+## 16. Binary GUI resource dependency and nested-dialog audit
+
+The 2025 Atelier GUI assets were fetched as their original binary payloads (not text-converted previews) and their embedded ASCII resource strings were inspected. This pass adds a concrete dependency map for the selected GUI family and identifies legacy-named nested resources that remain embedded inside 2025 Atelier parents.
+
+### Parent GUI identity and nested dialog references
+
+| Selected 2025 Atelier file | Embedded dialog identity | Nested SubDlgRoute / child resource evidence |
+|---|---|---|
+| 2025_atelier_exchange.gui | 2025_Atelier_Exchange | ItemDlg01 routes to gui3/2025_atelier/lobby/2025_atelier_exchange_itemdlg.gui; ItemDlg02–10 include gui2/2022_jscompany/2022_jscompany_exchange_itemdlg.gui references |
+| 2025_atelier_exchange_salestablepopup.gui | 2022_JSCompany_Exchange_SalesTablePopup | ItemDlg01 routes to gui3/2025_atelier/lobby/2025_atelier_exchange_salestablepopup_itemdlg.gui; ItemDlg02–08 include gui2/2022_jscompany/2022_jscompany_exchange_salestablepopup_itemdlg.gui references |
+| 2025_atelier_exchange_salestablepopup_recordpopup.gui | 2022_JSCompany_Exchange_SalesTablePopup | ItemDlg01 routes to gui3/2025_atelier/lobby/2025_atelier_exchange_salestablepopup_recordpopup_itemdlg.gui; ItemDlg02–08 include the legacy gui2/2022_jscompany/2022_jscompany_exchange_salestablepopup_itemdlg.gui reference |
+| 2025_atelier_exchange_sellok.gui | 2025_Atelier_Exchange_SellOk | ItemDlg01–20 include gui2/2022_jscompany/lobby/2022_jscompany_exchange_sellok_itemdlg.gui |
+| 2025_atelier_exchange_buyok.gui | 2022_JSCompany_Exchange_BuyOk | No separate child-dialog route was found in the extracted resource strings |
+| 2025_atelier_exchange_okpopup.gui | 2025_Atelier_Exchange_OKPopup | No separate child-dialog route was found in the extracted resource strings |
+
+The GUI resource filenames and embedded dialog identities are not always aligned: the SalesTablePopup and BuyOk resources are stored under 2025 Atelier filenames but retain 2022 JSCompany embedded dialog identity strings. This is a resource-level naming/compatibility fact, not proof that the feature is routed to the 2022 server protocol.
+
+### Action/control surface cross-check
+
+The binary resources independently expose these control names:
+- Main Exchange: PrevBtn, NextBtn, PageText, Name, RecentPrice, LowestPrice, ItemDlg01–10, ItemSearch, SearchBtn, RefreshBtn, SalesTableBtn, SellBtn, and MinMaxRefreshBtn.
+- Sales table and record popup: ItemDlg01–08, Record, PrevBtn, NextBtn, and PageText.
+- Sales-table item dialog: ItemName, ItemPrice, ItemPrice2, CancleBtn, GetBtn, and ExpirationBtn.
+- Sell flow: SellingPrice, LowestPrice, Limit, Commission, RealTakePrice, SellBtn, and ItemDlg01–20.
+- Buy confirmation: GoodsName, MyPoint, Price1, Price2, buyBtn, and Cancel.
+- Result popup: buyBtn and CloseBtn.
+
+These strings establish serialized GUI control identifiers and embedded child-resource references. They do not establish native callback function names, packet command IDs, or request/ACK layouts. In particular, the labels Commission and Limit are UI fields only and do not independently prove server-side fee or listing-limit policy.
+
+### Interpretation and implementation guardrails
+
+1. Keep the 2025 Atelier parent resources and their explicit child-resource references intact when reconstructing the client workflow. Do not assume all repeated item slots use the same child GUI: the first slot often references a gui3/2025_atelier child while subsequent slots reference a gui2/2022_jscompany child.
+2. Do not rename or normalize embedded dialog identities based only on the outer filename. Runtime GUI compatibility may depend on those serialized identities and route keys.
+3. Do not treat legacy GUI child assets as evidence to reuse the legacy Exchange server handler, opcodes, or 2021 database schema. UI asset reuse and wire-protocol reuse are separate questions.
+4. The controls indicate available user actions and displayed values, but native client callsites are still required to map each action to a Stock Exchange subcommand and its packet body.
+
+### Verification
+
+- Six principal 2025 Atelier GUI binaries and six related child-dialog binaries were fetched from Research main and inspected in original binary form.
+- Exact embedded identity strings, control names, and child-resource path strings were recorded above.
+- No GUI binary was modified.
+- No server code, SQL, opcode table, or production handler was changed.
+- No native callback mapping, packet layout, build, or live-client test was claimed.
