@@ -711,3 +711,67 @@ These are callsite provenance observations, not stable C# field names. Do not as
 - USER_BUY_ACK callback inspected through its follow-up DetailInfo request.
 - UserBuyItem and UserSellItem request callsites inspected for argument source offsets and serialization order.
 - No server-side schema or field meaning was invented; no production server code or SQL was changed.
+
+
+## 22. First R188607-only server adapter increment: exact request framing, fail-closed
+
+The native request contract is now represented in a dedicated server adapter. This is deliberately a protocol-parsing increment, not a claim that Stock Exchange transactions are implemented.
+
+### Files changed
+
+- Added AgentServer/AgentServer.Packet/StockExchangeR188607Handle.cs.
+- Added a raw-wire dispatch in AgentServer/AgentServer.Network.Connection/ClientConnection.cs.
+- Added the new source file to AgentServer/AgentServer.csproj.
+- Added tools/tests/r188607_stock_exchange_protocol_acceptance.js.
+
+### Routing and profile isolation
+
+- ClientConnection intercepts raw outer wire opcode 2168 only when the connection's immutable ProtocolProfile is R188607 and the account is logged in.
+- The interception occurs before the shared logical Opcodes switch.
+- The adapter independently checks ProfileId == R188607 and verifies the packet's raw outer opcode is 2168.
+- Raw 2168 was intentionally not inserted into R188607OpcodeTable.cs or any shared logical opcode enum. This preserves the dedicated raw-protocol boundary and prevents accidental cross-profile dispatch.
+- R187237 and all other profiles retain their existing routing.
+
+### Request parser contract
+
+The adapter validates the native-confirmed request command and exact body length:
+- command 3 Search: minimum 14-byte fixed body, two 32-bit reserved values, 16-bit string byte length, exact remaining byte count, and the native writer's maximum length bound.
+- command 4 ListInfo: 12-byte body.
+- command 6 DetailInfo: 8-byte body.
+- command 8 UserBuyItem: 12-byte body.
+- command 10 UserSellItem: 16-byte body.
+- command 12 UserSellCount: 4-byte body.
+- command 14 UserSellList: 4-byte body.
+- command 16 UserFinishList: 4-byte body.
+- command 18 UserSellCancel: 8-byte body.
+- command 20 UserPointReceive: 12-byte body.
+
+Opaque request integers are logged as unsigned 32-bit values; the adapter does not assign unproven item/listing/price semantics. Search bytes are not decoded because the client string encoding is not yet proven.
+
+### Deliberate fail-closed behavior
+
+The adapter currently logs valid request shapes as withheld with reason no_stock_exchange_service. It does not:
+- call legacy ExchangeHandle or legacy usp_exchangeSystem procedures;
+- mutate inventory, storage, currency, listings, or delivery state;
+- emit a generic/empty ACK or a fabricated success/error ACK;
+- assume a database schema or map unknown request commands to another handler.
+
+Malformed known requests and unknown selectors are consumed and logged by the R188607 adapter so they cannot fall through to the legacy logical switch or generic empty-ACK path. This is intentionally nonfunctional from the player's perspective until the service and persistence contract are completed.
+
+### Static verification
+
+A GitHub read-back of the handler, ClientConnection route, project include, opcode table, and acceptance script was used to run 19 source-level assertions in the current branch context:
+- profile and outer-opcode guards;
+- all ten native request command selectors;
+- all nine fixed request-body lengths;
+- Search's 16-bit length prefix and exact body accounting;
+- raw 2168 interception before the logical switch;
+- explicit project compile include;
+- absence of a shared 2168 opcode mapping;
+- absence of legacy Exchange calls and fabricated ACK sends.
+
+All 19 source-level assertions passed. The committed JavaScript acceptance script is also present, but it was not executed by Node in this environment. No C# build, database integration test, packet replay, or live-client test was performed.
+
+### Next implementation gate
+
+Before enabling transactions or returning ACKs, continue native tracing of the opaque fields and numeric result-code mapping, then design an R188607-owned persistence/service layer from R188607 client evidence. The 2021 database must not be used as a substitute. Only after those rules are known should this adapter dispatch to a transaction service and emit profile-owned raw 2168 ACKs.
