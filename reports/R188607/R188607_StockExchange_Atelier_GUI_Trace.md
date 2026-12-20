@@ -2395,12 +2395,12 @@ The corrected function-pointer region was inspected further to determine whether
 - Not confirmed: common class identity, the runtime vptr installed on the `+0x790` / `+0x348` receivers, the concrete virtual targets, or the constructor / factory path for the owner passed to `0x1401B3F40`.
 - No server handler, database schema, migration, or acceptance source was changed. No C# build, DB migration execution, packet replay, or live-client test was performed.
 
-## 81. UserSellItem arg0 is the low 32 bits of the selected storage item's uniqueNum
+## 83. UserSellItem arg0 is the low 32 bits of the selected storage item's uniqueNum
 
-- The Stock Exchange sell-inventory vector is owned by the UI object at offsets `+0x270/+0x278`, with 24-byte destination rows. Builder `0x1401a9403` iterates source records at 40-byte stride and materializes each eligible item into a 24-byte row.
-- During row construction, the source record's first qword (source offset `+0x00` is copied to destination row `+0x10`; the source dword at `+0x08` is copied to destination row `+0x00`. The row's remaining 12 bytes are derived item data whose full semantics are not yet assigned.
-- Selection method `0x1401aa7f0` stores row dword `+0x00` into UI object `+0x29c`,  and row qword `+0x10` into UI object `+0x2a0`. It also resolves the item description from the first dword.
-- Sell serializer `0x140758a40` reads a **dword** from UI offset `+0x2a0`,  then sends it as command-10 arg0; it sends UI `+0x29c` as arg1 and UI `+0x298` as arg2. Thus command 10 is:
+- The Stock Exchange sell-inventory vector is held at UI object offsets `+0x270/+0x278), with 24-byte destination rows. Builder `0x1401a9403` iterates 40-byte source records and materializes eligible items into those 24-byte rows. The source cache is reached through current-user cache getter `0x14074cc30`, which owns a vector with 40-byte elements at user offset `+0x97f8`.
+- During row construction, the source record's first qword at offset `+0x00` is copied to destination row `+0x10`; the source dword at offset `+0x08` is copied to destination row `+0x00`. The row's remaining 12 bytes are derived item data whose full semantics are not yet assigned.
+- Selection method `0x1401aa7f0` stores row dword `+0x00` into UI object `+0x29c`, and row qword `+0x10` into UI object `+0x2a0`. It resolves the item description from the first dword.
+- Sell serializer `0x140758a40` reads a **dword** from UI offset `+0x2a0`, then sends it as command-10 arg0; it sends UI `+0x29c` as arg1 and UI `+0x298` as arg2. Thus command 10 is:
   - arg0: `uniqueNumLow32` (low 32 bits of the selected source qword)
   - arg1: `fdItemNum`
   - arg2: `sellingPrice`
