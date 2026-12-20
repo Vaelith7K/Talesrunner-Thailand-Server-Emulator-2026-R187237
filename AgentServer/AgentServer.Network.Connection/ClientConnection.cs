@@ -656,7 +656,7 @@ namespace AgentServer.Network.Connections
 				// it deliberately withholds state mutation and fabricated ACKs until persistence rules exist.
 				if (isR188607Profile && wire == 2168 && CurrentAccount != null && CurrentAccount.isLogin)
 				{
-					StockExchangeR188607Handle.HandleProtocol(this, packetReader.Buffer, b);
+					StockExchangeR188607Handle.HandleProtocol(this, packetReader.Buffer);
 					return;
 				}
 				// R188607 uses outer 824 for packed Room traffic; the first two body bytes
