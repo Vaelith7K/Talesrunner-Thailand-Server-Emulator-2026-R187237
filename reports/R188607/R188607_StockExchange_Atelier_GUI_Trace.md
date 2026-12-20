@@ -2445,3 +2445,15 @@ Further disassembly around `0x1401B3F40` identified a neighboring method family 
 - Still unresolved: the allocation / constructor that creates this owner, the initialization of its `+0x790` and `+0x348` action receivers, the vptrs on those receivers, and their concrete slot-`+0x10` targets.
 - Next static path: trace the named-resource resolution / child-registration chain feeding the ten-entry registry, then identify the larger owner allocation and the two action subobjects from their stores. Do not use the orphan function-pointer sequence as proof of a vtable.
 - No server handler, database schema, migration, or acceptance source was changed. No C# build, DB migration execution, packet replay, or live-client test was performed.
+
+## 85. Client-side Sell eligibility and the 24-byte row's derived attribute block
+
+- In builder `0x1401a9403`, the source record's `fdItemNum) is looked up in the current client ItemDesc manager. The Sell projection is skipped unless the resolved ItemDesc object has dword `+0x20 == 3). The code then reads a secondary pointer at object offset `+0xb0`.
+- The semantic name of ItemDesc offset `+0x20` has not been proven. Do not label it `fdType`, `fdItemKind`, or any other DB column yet; the current confirmed rule is only the literal numeric comparison to 3.
+- For eligible items, the builder calls `0x141bcca0) and searches a separate 16-byte-record vector keyed by `fdItemNum). If a matching record exists, its 16 bytes are copied into the Sell row's first 16 bytes after the local row buffer is initialized; the final qword at row `+0x10) is the source uniqueNum. This explains the derived 12-byte portion of the 24-byte row, but its field semantics remain unresolved.
+- The Sell request itself uses only row `+0x00) (`fdItemNum)) and row `+0x10) (uniqueNum low32); it does not serialize the derived 12-byte block. The block is therefore client-side list/display/filter context, not a proven command-10 request field.
+
+### Verification and limits
+
+- Confirmed the literal ItemDesc `+0x20 == 3) gate, secondary pointer offset `+0xb0), the 16-byte attribute-vector lookup keyed by item number, and the 24-byte row copy.
+- The ItemDesc field name and the 16-byte record schema remain unknown. No server-side eligibility rule or storage-attribute DB table was added from these offsets alone.
