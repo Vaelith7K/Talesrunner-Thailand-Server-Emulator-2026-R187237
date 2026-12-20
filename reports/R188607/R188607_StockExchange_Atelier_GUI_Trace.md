@@ -2539,3 +2539,21 @@ A separate native UI setup routine contains the exact `SellBtn` resource compari
 - Confirmed: SellBtn string comparison, callback descriptor target, registration helper call and owner subobject argument, callback's three stored values, and command-10 serializer target.
 - Not confirmed: the semantic names of the three stored values beyond the existing positional client fields, the runtime target of the `owner+0x790` virtual call in `0x1401B3F40`, or whether that virtual call performs additional UI work before/after the registered callback.
 - No server handler, database schema, migration, or acceptance source was changed. No C# build, DB migration execution, packet replay, or live-client test was performed.
+
+
+## 87. SalesTableBtn remains a virtual-dispatch action; the SellBtn registration object is not its proven callback
+
+The callback setup and constructor candidates were compared directly against the SalesTableBtn branch to avoid conflating separate UI paths:
+
+- In `0x1401B3F40`, the SalesTableBtn name comparison is the exact 13-byte string at `0x141CDD788`. On match, the dispatcher forms `owner+0x348`, loads the qword at that address as a vptr, and calls slot `+0x10` (`0x1401B4137`–`0x1401B4141`). This is a virtual dispatch on the `owner+0x348` subobject; the target is runtime-vptr dependent.
+- The SellBtn setup path in `0x1401A98D0` registers callback `0x1401ABF40` through helper `0x1401A81F0`, passing `owner+0x2A0` as the registration receiver. That is a different owner offset from SalesTableBtn's `owner+0x348` receiver. No static instruction in the examined setup path assigns the SellBtn callback descriptor to `owner+0x348`.
+- The only direct code reference to the SalesTableBtn string found in the full disassembly is the comparison at `0x1401B4127`. No separate named-resource setup routine or callback descriptor targeting the SalesTableBtn receiver was identified by exact-string xref.
+- Constructor candidate `0x14018EC10` is not accepted as the owner constructor: its sole direct callsite `0x14018EAEF` passes an allocated object into it; the constructor installs vptrs at offsets `0`, `+0x08`, `+0x18`, `+0x20`, and `+0x28`, and initializes sentinel fields at `+0x34C`, `+0x354`, `+0x35C`, and `+0x364`. The observed code does not establish that this object is the owner used by `0x1401B3F40`, nor that its `+0x348) address is a callback subobject. Its apparent proximity in layout is insufficient to bind the two.
+- The exact button/request chain now proven for SellBtn (Section 86) cannot be transferred to SalesTableBtn. In particular, do not claim SalesTableBtn issues command 14 (UserSellList), command 16 (UserFinishList), or any other Stock Exchange command until the concrete slot-`+0x10` target is found.
+
+### Evidence boundary and next target
+
+- Confirmed: SalesTableBtn dispatches virtually through `owner+0x348`; SellBtn registration uses `owner+0x2A0`; the exact SalesTableBtn string has one direct code xref in the disassembly; and the examined `0x14018EC10` constructor is not linked to the event owner.
+- Unresolved: the runtime vptr stored at `owner+0x348`, its slot-`+0x10` implementation, the code that initializes that subobject, and whether its action requests command 14, command 16, or another command.
+- Next trace: locate the owner instance passed to `0x1401B3F40` from its event-registration callsite, then follow the write to `owner+0x348` and resolve that object's vtable slot `+0x10`. Do not infer the target from adjacent function-pointer tables.
+- No server handler, database schema, migration, or acceptance source was changed. No C# build, DB migration execution, packet replay, or live-client test was performed.
