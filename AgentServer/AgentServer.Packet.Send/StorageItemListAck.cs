@@ -15,7 +15,7 @@ namespace AgentServer.Packet.Send
             int messageCode,
             int status,
             IList<R188607StorageItemRecord> items)
-            : base(1, Opcodes.eServer_STORAGE_ITEM_LIST_ACK)
+            : base((byte)1, (int)Opcodes.eServer_STORAGE_ITEM_LIST_ACK)
         {
             IList<R188607StorageItemRecord> safeItems =
                 items ?? new List<R188607StorageItemRecord>();
