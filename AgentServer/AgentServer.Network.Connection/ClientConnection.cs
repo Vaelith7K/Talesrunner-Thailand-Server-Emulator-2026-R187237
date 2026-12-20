@@ -659,6 +659,13 @@ namespace AgentServer.Network.Connections
 					StockExchangeR188607Handle.HandleProtocol(this, packetReader.Buffer);
 					return;
 				}
+				// R188607 STORAGE_ITEM_LIST_REQ is raw wire 962 with one uint32 mode argument.
+				// Capture only until the two observed modes are assigned server-side semantics.
+				if (isR188607Profile && wire == 962 && CurrentAccount != null && CurrentAccount.isLogin)
+				{
+					R188607StorageItemListHandle.HandleProtocol(this, packetReader.Buffer);
+					return;
+				}
 				// R188607 uses outer 824 for packed Room traffic; the first two body bytes
 				// are translated by the profile-selected RoomServer inner-opcode table.
 				if (isR188607Profile && wire == 824 && CurrentAccount != null && CurrentAccount.isLogin && CurrentAccount.InGame)
