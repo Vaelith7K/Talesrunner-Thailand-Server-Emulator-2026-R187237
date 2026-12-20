@@ -2780,3 +2780,28 @@ This section supersedes the incorrect vtable association in Sections 89–90. Th
   - +0x0C: subtracted from +0x08; result rendered through another UI property whose key is unresolved.
   - +0x10: no semantic consumer established in this materializer.
 - This narrows the five-u32 FinishList record without inventing business semantics. No server handler, DB schema, migration, acceptance source, build, DB test, packet replay, or live-client test was changed/run.
+
+
+## 99. R188607 — FinishList ItemPrice/ItemPrice2 properties and integer-map lookup contract
+
+### Corrected native row materializer property mapping
+- Re-examining the complete row materializer 0x1401ac500 and the referenced read-only data strings resolves the two numeric display properties that Section 98 left unnamed.
+- Record dword +0x08 is loaded at 0x1401ac6af, converted to text by 0x1400e7700, then assigned through the UI object's vtable slot +0x30. The property key is the native string ItemPrice, sourced from 0x141cdd658 (file offset 0x1cdca58). Therefore +0x08 is displayed as ItemPrice; this is a UI label/data-flow fact, not proof of the underlying business unit.
+- The code loads +0x08 and subtracts +0x0C at 0x1401ac791–0x1401ac79b, converts the result to text, and assigns it through the same property setter. The property key is ItemPrice2, sourced from 0x141cdd668 (file offset 0x1cdca68). Therefore (+0x08 - +0x0C) is displayed as ItemPrice2.
+- Correction to Section 98: its statement that +0x08 is rendered as property Item was inaccurate. Item is the child/control property used to obtain the row's nested item UI object; +0x08 is rendered as ItemPrice. The other property assignment is ItemName, not a generic Item value.
+
+### Helper 0x140cc57c0 contract
+- At 0x1401ac57f, the row's +0x04 dword is passed in EDX and a container/object is passed in RCX to helper 0x140cc57c0.
+- The helper reads a tree/container sentinel from [RCX+0x20], follows node links, compares the requested EDX key against a node key at [node+0x20], and on a successful match returns the mapped pointer at [node+0x28]; on a miss it returns null. The traversal is an ordered integer-key map lookup, not a conversion or arithmetic operation.
+- The returned pointer is then used to populate the nested Item UI control, while the row's +0x08 value is separately rendered as ItemPrice and the row's +0x08-minus-+0x0C result as ItemPrice2.
+- This confirms +0x04 is an integer-map lookup key for the nested item UI data. The helper alone does not identify the map's domain or prove a business-level field name such as item number; retain item-map key as the safe label until the map population/owner is traced.
+
+### Current FinishList record field map (20-byte row; five u32)
+- +0x00: no semantic consumer established yet.
+- +0x04: integer-key map lookup used to resolve the nested Item UI data; likely item identifier, but exact domain remains provisional.
+- +0x08: displayed as ItemPrice.
+- +0x0C: subtracted from +0x08; the difference is displayed as ItemPrice2.
+- +0x10: no semantic consumer established yet.
+- ItemPrice / ItemPrice2 are exact Client property names. They do not, by themselves, establish whether either value represents a sale price, fee, total, remainder, or another business quantity.
+- The exact StockExchange GUI event/control that invokes UserFinishList remains unresolved; the unrelated Guild RecordBtn string is still excluded. No handler or DB schema change is justified by this UI-field trace alone.
+- No C# build, DB migration execution, packet replay, or live-client test was performed.
