@@ -2422,3 +2422,20 @@ Research does not contain `gui/lobby/lobby.gui` or `script/EventChannelListInfo.
 3. Locate ACK dispatch/deserialize call sites and recover exact ACK structures before adding Server handlers.
 4. Determine whether any of these requests are part of the top-level Atelier bootstrap or only later feature interactions (points, lucky bag, period-point use, schedule rewards).
 5. Continue tracing the separate page-open route for catalogue Type 47; do not equate these feature requests with the page bootstrap without a call/data-flow edge.
+
+
+## Correction: native references to Event Channel numeric values are not yet packet send/serialize evidence
+
+- Followed the previously noted native addresses in the verified R188607 EXE. The instruction at VA `0x141041FA2` loads immediate `0x2D6` (726) into EDX, then calls `0x1419D3A10`; this helper performs a hash-table lookup using the numeric key and returns a string value (or the supplied fallback). The caller then measures/copies the returned string into a local string object. This is a lookup/string-resolution path, not proof of packet construction or network transmission.
+- At VA `0x141240F97`, `0x42E` (1070) is compared against the table's capacity/size field at `[rax+0x28]`, then used in hash-slot calculation. It is not loaded as a request opcode argument to a send routine. The surrounding code later passes a resolved string into another helper.
+- At VA `0x14167C677`, `0x705` (1797) is likewise used in the same hash-table lookup/slot calculation pattern; the returned string is then passed indirectly to a virtual call. This establishes a lookup path only, not that the number is sent on the wire at this call site.
+- At VA `0x1417281A6`, `0x4FD` (1277) is passed to the same `0x1419D3A10` helper, followed by measuring/copying the returned string. Again, this is numeric-key-to-string lookup behavior, not an identified packet sender.
+- Helper `0x1419D3A10` implementation: it checks the supplied key against the table boundary, computes a masked slot from the table base and key, loads a slot pointer, checks slot occupancy, and returns the stored string (or fallback). The adjacent routine beginning `0x1419D3A50` is a separate routine and has not yet been fully semantically identified.
+- Important correction to the immediately preceding investigation note: these native immediates must **not** be described as send/serialize call sites. They are evidence that numeric values are used as keys in a Client hash lookup which resolves strings. The profile-matched CSV still establishes the R188607 name-to-opcode mapping, but the native references above do not independently prove wire dispatch or payload format.
+- No production Server code, opcode mapping, SQL/schema, or runtime config changed. No build or live Client test was performed.
+
+#### Revised next proof targets
+1. Identify the caller and data structure feeding the numeric-key-to-string helper, including whether it is a debug/protocol-name map or a distinct registry.
+2. Find the actual network packet construction/send path by following known Client network manager send functions and their callers, not by treating hash lookup keys as send arguments.
+3. Trace ACK opcode dispatch into the Client receive/deserialize path and recover exact payload layouts.
+4. Preserve the R188607 2,457-row opcode CSV as the mapping source; keep all payload and page-bootstrap claims unproven until call/data-flow evidence is found.
