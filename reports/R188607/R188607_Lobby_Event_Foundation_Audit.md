@@ -2338,3 +2338,19 @@ Research does not contain `gui/lobby/lobby.gui` or `script/EventChannelListInfo.
 2. Tie the selected catalogue type 47 / order 45 to the Client's native open callback and identify the first request, if any, emitted by that exact path.
 3. Trace the 2025 Atelier page's initialization and data loaders independently from the EventChannelRenewal legacy subsystem.
 4. Only then add a profile-specific Server handler for a packet whose raw opcode, payload, ACK parser, and state effect are proven from R188607 Client evidence.
+
+
+### 2026-12-21 — Native Lobby control dispatch: EventChannelBtn branch isolated
+
+- Re-inspected the exact R188607 executable (SHA-256 remains `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`). Native code at VA `0x141242FC5` compares a runtime control/command string against the literal `EventChannelBtn` (string VA `0x141EFA650`, Client GUI resource occurrence). This is stronger than resource-string presence: the Client has a dedicated name-match branch for EventChannelBtn in its Lobby/UI command dispatch.
+- On a match, that branch proceeds through the UI/state path around `0x141242FD9–0x141243099`: it invokes UI cleanup/transition helpers, checks the current state field at `[r14+0xF40]`, and calls `0x14164B5B0`. The branch does **not** directly call `CTRNetPlayManager::openEventChannel` at `0x14164CF00`.
+- `0x14164B5B0` begins by reading a Client mode/type value, bounds-checking a 0x34–0x55 range, and dispatching through a jump table. Its exact semantic name and its relationship to the 2025 Atelier content are not yet established. Do not label it as the EventChannelRenewal opener or as a Server request without further tracing.
+- The generic literal `LobbyBtn` route remains separate: helper `0x1410269C0` → callback `0x14102B520` → `CTRNetPlayManager::openEventChannel` `0x14164CF00`, subject to its own guards. No evidence yet connects the visible `EventChannelBtn` branch to that generic route.
+- The executable contains two EventChannelBtn strings; the second occurrence is the one referenced by the name-match code above. The visible Lobby resource contains two controls with that name in its serialized resource. The mapping between the two GUI controls and this single native branch, including whether both use the same callback, is not yet proven.
+- No production Server C#, opcode mapping, SQL/schema, or runtime configuration changed. No build or live Client test was performed. This finding narrows the Client-side route but does not yet explain the blank 2025 Atelier central panel.
+
+#### Follow-up
+1. Identify the caller and class/state semantics for the dispatcher containing `0x141242FC5`.
+2. Reverse the `0x14164B5B0` jump-table cases relevant to EventChannel mode and identify whether it creates a Lobby subview, room selection, or network action.
+3. Trace how Event Channel catalogue type 47 / index 45 is consumed, and connect it to the Atelier GUI loader and the first actual network operation.
+4. Keep the `LobbyBtn` → `openEventChannel` route separate until an explicit call/data-flow edge proves otherwise.
