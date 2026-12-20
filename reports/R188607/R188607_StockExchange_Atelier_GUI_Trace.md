@@ -2557,3 +2557,20 @@ The callback setup and constructor candidates were compared directly against the
 - Unresolved: the runtime vptr stored at `owner+0x348`, its slot-`+0x10` implementation, the code that initializes that subobject, and whether its action requests command 14, command 16, or another command.
 - Next trace: locate the owner instance passed to `0x1401B3F40` from its event-registration callsite, then follow the write to `owner+0x348` and resolve that object's vtable slot `+0x10`. Do not infer the target from adjacent function-pointer tables.
 - No server handler, database schema, migration, or acceptance source was changed. No C# build, DB migration execution, packet replay, or live-client test was performed.
+
+## 88. Revalidated SalesTableBtn owner dispatch: no direct call edge or proven vptr initializer
+
+A fresh full-image disassembly and raw PE cross-reference pass was performed against the stored R188607 executable `trgame_unpacked(1).exe` (50,590,720 bytes). This pass was used to test whether the SalesTableBtn virtual target can be recovered from static callsites or the previously noted adjacent function-pointer table.
+
+- The dispatcher entry remains `0x1401B3F40`. It preserves the incoming `RCX` in `RBX`, then uses that same owner base for both named branches: `SellBtn` forms `owner+0x790` at `0x1401B40FE`; `SalesTableBtn` forms `owner+0x348` at `0x1401B4137`. Each branch loads the qword at the subobject address as a vptr and calls slot `+0x10`.
+- A byte-level scan of the executable `.text` section for direct relative `CALL rel32` / `JMP rel32` instructions targeting `0x1401B3F40` found no direct call edge. The function is therefore not statically reached through an ordinary direct call in this image; its invocation is consistent with an indirect/event-dispatch path, but this scan alone does not identify the registration site.
+- The qword at file offset `0x1CDC020` is the sole raw occurrence of function address `0x1401B3F40`. It is a function-pointer-table entry, not proof that the table itself is installed at `owner+0x348`.
+- RIP-relative code references in `.text` to the neighboring table addresses resolve to `0x141CDC028` and `0x141CDC018` in two previously examined initialization paths (`0x140152E8B` / `0x140152E96`, and `0x14018EC39` / `0x14018EC44`). No corresponding code reference to `0x141CDC020` was found in that pass. These initializers therefore cannot be promoted to the SalesTableBtn owner constructor or its `+0x348` vptr writer.
+- The function-pointer table also contains entries for `0x1401B4AC0` and `0x1401B4900` at file offsets `0x1CDC040` and `0x1CDC060`. Adjacency is not a valid basis for assigning either function to the SalesTableBtn receiver.
+
+### Result and next trace boundary
+
+- Reconfirmed: one dispatcher owner base is used to derive the two receiver addresses; SalesTableBtn is the `+0x348` virtual call; the target is read dynamically from that receiver's vptr.
+- Negative result: no direct relative callsite to `0x1401B3F40`, and no static initializer reference establishing `0x141CDC020` as the owner or `owner+0x348` vptr.
+- Still unresolved: the runtime owner instance passed to `0x1401B3F40`, the writer of its `+0x348` subobject/vptr, and the concrete slot-`+0x10` target. No Stock Exchange command (14, 16, or otherwise) is attributed to SalesTableBtn.
+- No handler, database, migration, or acceptance code was changed. No C# build, database migration execution, packet replay, or live-client test was performed.
