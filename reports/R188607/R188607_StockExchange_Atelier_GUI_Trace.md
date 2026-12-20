@@ -2504,3 +2504,20 @@ A direct decode of the exact string operands in `0x1401B3F40` exposes an importa
 - Confirmed from native string operands and branch-local address formation: the two names and their receiver offsets above.
 - Not confirmed: the concrete virtual targets at either receiver's slot `+0x10`, whether SalesTableBtn triggers any Stock Exchange protocol command, or how the separate ExpirationBtn UI path connects to the Stock Exchange request wrappers.
 - No server handler, database schema, migration, or acceptance source was changed. No C# build, DB migration execution, packet replay, or live-client test was performed.
+
+
+## 85. Separate ExpirationBtn event path resolved to the command-18 cancel wrapper
+
+The distinct `ExpirationBtn` branch was followed in the other UI event dispatcher, rather than inferred from the `0x1401B3F40` button branches:
+
+- The event dispatcher begins at `0x1401AE620`. Its string comparison at `0x1401AEB20` uses VA `0x141CDD700`, the 13-byte string **`ExpirationBtn`**.
+- On a match, the branch reaches `0x1401AEB9B`–`0x1401AEBA3`: it obtains the current user/context object, sets `R9B=1`, moves the two local values into `R8D` and `EDX`, then calls `0x1401BD2B0`.
+- `0x1401BD2B0` is the previously traced `UserSellCancel` wrapper. Its wire serializer emits inner command **18** and only the first u32 argument (`EDX`, the local `piece` value); the second value and boolean remain local UI arguments and are not serialized.
+- This closes the UI-event-to-request-wrapper path for ExpirationBtn: **ExpirationBtn → UserSellCancel wrapper `0x1401BD2B0` → inner command 18**, with the wire body carrying one u32. It does not change the earlier wire-layout finding.
+- The separate `0x1401B3F40` event dispatcher has **SellBtn → owner+0x790** and **SalesTableBtn → owner+0x348**. Its `+0x348` receiver must not be conflated with ExpirationBtn. The ExpirationBtn path belongs to the distinct dispatcher at `0x1401AE620`.
+
+### Evidence boundary
+
+- Confirmed: the exact ExpirationBtn string comparison, branch, wrapper call target, wrapper argument registers, and command-18 serialization behavior already established for `0x1401BD2B0`.
+- Not confirmed: the business meaning of the local `piece` / second argument beyond the existing client-side field use, the server-side cancel semantics, or any database key/column mapping.
+- No server handler, database schema, migration, or acceptance source was changed. No C# build, DB migration execution, packet replay, or live-client test was performed.
