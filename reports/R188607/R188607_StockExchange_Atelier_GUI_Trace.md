@@ -895,3 +895,20 @@ The current raw interception was cross-checked against the actual AgentServer Pa
 - AgentServer/LocalCommons.Network/PacketReader.cs inspected; Buffer property and constructor/decrypt behavior verified.
 - No code change was required by this audit.
 - No C# build, packet replay, or live-client test was performed.
+
+
+## 27. Separate Auction commission resource is not Stock Exchange fee evidence
+
+A resource-name cross-check found a client file named `script/essenauctioncommission.txt` in the R188607 Research repository. It was inspected to avoid accidentally treating any commission table as the Stock Exchange fee source.
+
+- The file header identifies `fdKind, fdNoTicket, fdBasicTicket, fdPremiumTicket, fdGiftSender, fdGiftMemo`.
+- Its rows describe Auction registration, bidding outcomes, and Auction gift/commission messages. The commission columns vary by ticket tier and operation.
+- Its GUI/resource context is the Auction feature, not the Stock Exchange marketplace protocol (outer raw opcode 2168).
+- Therefore none of its percentage values may be used as `StockExchangeFee`, marketplace listing commission, sell payout, or Stock Exchange DB policy.
+- The native Stock Exchange lookup key `StockExchangeFee` remains unresolved as to its numeric source. The separate Auction resource is explicitly excluded from the evidence set.
+
+### Verification
+
+- Research repository file `script/essenauctioncommission.txt` fetched and its header and operation rows inspected.
+- No values from this file were copied into Stock Exchange logic or configuration.
+- No production server code or SQL was changed; no C# build, database test, packet replay, or live-client test was performed.
