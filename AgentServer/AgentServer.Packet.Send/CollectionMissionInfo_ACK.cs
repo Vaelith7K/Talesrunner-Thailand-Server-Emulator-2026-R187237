@@ -1,4 +1,5 @@
 using AgentServer.Holders;
+using AgentServer.Structuring;
 using AgentServer.Structuring.Opcode;
 using LocalCommons.Network;
 
