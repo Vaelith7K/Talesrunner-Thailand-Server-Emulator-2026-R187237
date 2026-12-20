@@ -2459,3 +2459,31 @@ Further disassembly around `0x1401B3F40` identified a neighboring method family 
 
 - Confirmed the literal ItemDesc offset `+0x20 == 3` gate, secondary pointer offset `+0xb0`, the 16-byte attribute-vector lookup keyed by item number, and the 24-byte row construction.
 - The ItemDesc field name and the 16-byte record schema remain unknown. No server-side eligibility rule or storage-attribute DB table was added from these offsets alone.
+
+## 86. Native ItemStorage request/ACK contract and R188607 server foundation
+
+### Client wire contract
+
+- Request serializer `0x14074a9d0` writes raw wire opcode `962` and exactly one uint32 argument. Call sites pass values `0` and `1); their business meaning is not yet proven. The R188607 table maps raw `962` to server logical `988`.
+- Client receive parser `0x1407a2840` handles `STORAGE_ITEM_LIST_ACK` raw wire `732), mapped to server logical `993`. Its ACK body is:
+  1. `messageCode` uint32
+  2. `status` uint32
+  3. `itemCount` uint32
+  4. For each item: `uniqueNum` uint64, `itemNum` uint32, `dateTime` uint64, `attrCount` uint32
+  5. For each attribute: `attrType` uint32, `attrValue` float32
+- `messageCode=0` is the no-message path. Values 1–12 are mapped by the client to localized `ITEM_STORAGE_*` messages. `status=0` enters the normal item-list path; nonzero status takes a separate client branch.
+- The client materializes each item as a 40-byte object: uniqueNum at `+0x00), itemNum at `+0x08), dateTime at `+0x10), and an attribute map beginning at `+0x18). Each attribute is keyed by uint32 type and stores a float32 value.
+
+### Server-side changes committed
+
+- Added migration `database/migrations/20261220_02_r188607_user_storage_items.sql` with isolated tables `R188607_UserStorageItem` and `R188607_UserStorageItemAttr`. The item table stores full 64-bit uniqueNum plus a unique per-user low32 key, itemNum, and dateTime. The attribute table stores uint32 attrType and float32 attrValue.
+- The per-user unique low32 index is deliberate: command 10 sends only the low 32 bits of uniqueNum, so the server must not allow two owned items to resolve to the same submitted key.
+- Added `R188607StorageItemRecord` DTOs, `R188607StorageItemRepository` (list read, low32+itemNum ownership lookup, upserts, delete), and `StorageItemListAck` serializer using the native field order and logical opcode `993`, which the profile TX map emits as raw `732`.
+- Added profile-guarded raw request capture for `962` in `ClientConnection`. It validates a four-byte body, reads the mode at packet offset 2, logs observed mode 0/1, and deliberately sends no ACK until mode semantics and the storage service are ready.
+- This work does not reuse the legacy `StorageUserCountAck` path or its `userstoragekeepingitem`, `userstorageitemattr`, and `usp_storage_getUserDesc` SQL dependencies.
+
+### Verification and limits
+
+- Fetched all new files and project/connection readbacks from the GitHub branch. Ran 23 in-memory source assertions: **23/23 passed**.
+- The acceptance script was added but has not been executed. The SQL migration has not been run against MariaDB; C# has not been built; no live-client request or ACK replay has been performed.
+- Request mode 0/1 semantics, status nonzero meanings, and the source of storage items/attributes in the database remain open. The ACK serializer and repository are committed foundations, not yet connected to the capture-only request handler.
