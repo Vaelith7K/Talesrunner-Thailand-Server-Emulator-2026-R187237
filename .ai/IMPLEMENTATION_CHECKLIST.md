@@ -26,7 +26,9 @@ Branch: `work/r187237-room-inner-opcode-compat`
 1. **Lobby Core + Lobby Event**
    - EventChannelRenewal ยังไม่เสร็จและยังเปิดหน้ายืนยันผลกับ Client ไม่ได้
    - ตรวจพบว่า Request เริ่มต้น 2 เส้นทางมีของรองรับอยู่แล้ว: `GET_AVATAR_ITEM_ONE` (raw 542) และ `NEW_SEASON_PASS_USER_INFO` (raw 1199) พร้อม Handler/ACK mapping ใน Server; ยังไม่ได้ยืนยันด้วยการทดสอบ Client รอบ Event UI
-   - Request/ACK เฉพาะ EventChannelRenewal อีก 7 คู่ (raw 726, 799, 1070, 1227, 1579, 1797, 1811 และ ACK 450, 748, 927, 1007, 1237, 1277, 2036) ยังไม่มี route/handler ที่ยืนยันครบ
+   - EventChannelRenewal 7 คู่มี logical opcode 3000–3013 และ R188607 raw mapping ใน broad test set แล้ว; เพิ่ม raw-wire capture handler ที่ ClientConnection route ไปยัง `EventChannelRenewalR188607Handle` เพื่อบันทึก request ทั้ง 7 และ expected ACK คู่กันแล้ว (capture-only: ยังไม่ส่ง ACK และยังไม่ทำ DB/state mutation)
+   - Request raw: 726, 799, 1070, 1227, 1579, 1797, 1811; paired ACK raw: 2036, 1007, 450, 1237, 927, 748, 1277
+   - Request/ACK payload contracts และ Client-acceptable ACK serializers ยังไม่ยืนยันครบ; ต้องใช้ Client test/capture ปิดรายละเอียดก่อนเพิ่ม response body
    - Event UI control-to-open path และข้อมูลที่ต้องใช้แสดงหน้าหลักยังต้องปิดงาน
    - Auction System ต้องแยกจาก TR Auction และ Nickname Auction ก่อนทำ Handler
 
