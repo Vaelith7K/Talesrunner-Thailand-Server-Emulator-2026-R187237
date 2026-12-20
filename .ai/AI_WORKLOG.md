@@ -4029,3 +4029,10 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - `0x14164B5B0` dispatches on a Client mode/type value in range 0x34–0x55 via a jump table. Semantics and relationship to Atelier still unresolved; do not infer a network packet from this routine.
 - No production code/opcode/SQL/config changes, build, or live Client test. Audit report updated at commit `61702177b5af34a57ea8826b0eb7d12674415686`.
 - Next: identify dispatcher caller/class and state semantics; reverse relevant `0x14164B5B0` switch cases; trace type 47/index 45 into Atelier GUI loader and first network action; do not merge with `LobbyBtn` route absent a proven edge.
+
+
+### 2026-12-21 — EventChannelBtn callee disambiguation
+- Followed `0x14164B5B0` called by the native `EventChannelBtn` branch. It dispatches Client mode values 52–85 through jump table VA `0x14164C698` and writes localized strings into a UI control via `[rbx+0xA8]`; inspected cases show a UI text/label update routine, not packet construction/transmission.
+- Atelier's Event Channel Type is 47, outside that switch range. Do not interpret this callee as the Atelier loader or as a Server packet path.
+- The EventChannelBtn name-match branch is confirmed, but the actual Atelier page transition/data-loader and its first network action remain unresolved. No Server source/opcode/SQL/config change; no build/live test.
+- Audit updated at commit `43129fa17c05fa4fba37436f9b14e03b2b930ed1`.
