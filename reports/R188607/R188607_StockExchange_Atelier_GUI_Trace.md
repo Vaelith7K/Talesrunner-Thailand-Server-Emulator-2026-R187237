@@ -2250,8 +2250,8 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 ### Source changes on the work branch
 
-- `AgentServer/AgentServer.Packet/StockExchangeR188607Handle.cs` now logs command 8 using the evidence-backed labels `listRowKey` and `itemNumLookupKey` (row dwords `+0x00` and `+0x08`).
-- Command 10 now logs `inventoryEntryKey`, `itemNum`, and `sellingPrice` in wire order. The first field remains explicitly neutral because the native trace has not proven its canonical DB identity.
+- `AgentServer/AgentServer.Packet/StockExchangeR188607Handle.cs` now logs command 8 using the evidence-backed labels `listRowKey` and `fdItemNum` (row dwords `+0x00` and `+0x08`).
+- Command 10 now logs `inventoryEntryKey`, `fdItemNum`, and `sellingPrice` in wire order. The first field remains explicitly neutral because the native trace has not proven its canonical DB identity.
 - `tools/tests/r188607_stock_exchange_protocol_acceptance.js` now asserts these named field logs in addition to the raw opcode, profile guard, frame accounting, request lengths, and no-fabricated-ACK conditions.
 - The adapter remains deliberately fail-closed: it validates and logs the R188607 request contracts but does not mutate inventory, points, listings, or issue success/error ACKs. No 2021 Exchange handler or stored procedure is referenced.
 
@@ -2304,3 +2304,18 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 - Rechecked the MyPoint UI lookup, both user-data key reads, integer addition, and the corresponding key reads in the UserPointReceiveOK callback.
 - No Stock Exchange handler, DB schema, stored procedure, or business rule was changed. No C# build, packet replay, DB integration test, or live-client test was performed.
+
+## 77. Confirmed the item-number wire field against the R188607 client resource table
+
+- The R188607 Research repository contains `script/clientiteminfo/tblavataritemdesc.txt` (blob SHA `cf0cca0a8ff569c4d12c6db1e54141f198caa9d3`). The file is UTF-16LE; its header begins `fdItemNum,fdBillingItemID,fdType,...`.
+- This confirms the client item-description lookup key used by the Exchange UI is the `fdItemNum` column, not `fdBillingItemID`.
+- Consequently:
+  - UserBuyItem arg1 is the selected LIST row's item-description key, `fdItemNum` (row dword `+0x08)).
+  - UserSellItem arg1 is the selected inventory item's `fdItemNum` (the selected row's first dword).
+- The Stock Exchange adapter log labels were updated accordingly: command 8 logs `listRowKey` + `fdItemNum`; command 10 logs `inventoryEntryKey` + `fdItemNum` + `sellingPrice`. The acceptance source checks were updated to assert these exact labels.
+- This is R188607 client resource evidence from the Research repository. It is not a 2021 database schema or stored procedure, and it does not justify importing any legacy Exchange table design.
+
+### Verification and limits
+
+- Re-read the UTF-16LE client-resource header and fetched the updated handler and acceptance test from the work branch.
+- The adapter remains parse/log-only. No Stock Exchange database schema or transaction logic was added; no C# build, Node acceptance-script execution, packet replay, DB integration test, or live-client test was performed.
