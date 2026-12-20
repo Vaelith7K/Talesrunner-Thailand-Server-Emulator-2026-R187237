@@ -303,3 +303,32 @@ The catalog and seven config files are client resources. They must be used to un
 - Main selector, sibling selector values, GUI paths, request/search sizes, fee item value, and reward type: read directly from the client resources.
 - No Stock Exchange production handler, opcode mapping, SQL procedure, or database schema was changed.
 - No native packet-callsite trace, build, or live-client test was performed.
+
+
+## 15. Stock Exchange catalog format and row-count verification
+
+The exact catalog file was fetched from the R188607 Research repository as base64 and decoded as UTF-16LE. Its byte size and Git blob match the current tree metadata:
+
+- Path: script/eventchannelrenewal/exchange/essenstockexchangeiteminfo.txt
+- Size: 2,355,392 bytes
+- Blob SHA: bfe32177752da946aeb14fc782790772ca8c2de2
+- Physical non-empty lines: 57,938, consisting of one header/comment line and 57,937 item records.
+- Header: //fdItemNum,fdItemName
+- Item records are comma-delimited with the item name quoted; names may contain non-ASCII Korean text and must be decoded with the file's UTF-16LE encoding.
+- The first field is a numeric fdItemNum. All 57,937 item records have distinct first-field IDs (no duplicate item IDs found in this pass).
+
+The prior shorthand “57,937 rows” is clarified here: it means 57,937 data records, plus the single header/comment line. A naive split on commas reports extra apparent columns when a quoted item name contains a comma; the file is a two-field CSV, not a variable-width table.
+
+### Server-side implications
+
+This catalog is a client-side item-number/name lookup for the Stock Exchange resource set. It does not contain listing IDs, seller/buyer identities, quantities, prices, listing states, timestamps, commission rules, or settlement records. It therefore cannot serve as the marketplace transaction database schema and must not be used to invent SQL tables or procedures.
+
+For the future R188607 handler, treat fdItemNum as a client catalog key only after the packet callsite confirms the field's meaning and width. Validate incoming item IDs against the authoritative server item inventory/eligibility rules rather than trusting a client-provided catalog name. No item listing or transaction should be persisted solely from this text catalog.
+
+### Verification status
+
+- UTF-16LE decode: confirmed.
+- Header and two-field CSV structure: confirmed.
+- 57,937 data records and 57,937 unique first-field IDs: confirmed.
+- No packet layouts, marketplace lifecycle, or server DB schema inferred from this catalog.
+- No production code, SQL, or opcode mapping changed.
