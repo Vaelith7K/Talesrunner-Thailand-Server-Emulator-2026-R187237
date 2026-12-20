@@ -2271,7 +2271,7 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 - The main event dispatcher `0x1401b3f40` is invoked on the secondary base at outer-object `+0x08`; its RBX therefore represents outer-object `+0x08`.
 - On the GetBtn branch, the callsite at `0x1401b41f0` forms RCX as `rbx + 0x280`, which is outer-object `+0x288`, and calls `0x1401af130`.
-- The parent constructor `0x1401b1450` initializes the subobject at outer-object `+0x288` with vptr `0x141cdcb70` at `0x1401b15b0`. Its vtable slot `+0x28` is `0x1401b08c0` (qword at `0x141cdcb98`.
+- The parent constructor `0x1401b1450` initializes the subobject at outer-object `+0x288` with vptr `0x141cdcb70` at `0x1401b15b0`. Its vtable slot `+0x28` is `0x1401b08c0` (qword at `0x141cdcb98`).
 - The `0x1401b08c0` virtual method calls `0x1401b0ad0` with the same subobject pointer. `0x1401b0ad0` registers the `Ment2` callback `0x1401b13d0` and stores that same pointer as callback context at `0x1401b0f88`. Thus the callback context is outer-object `+0x288`, not a separate guessed object.
 
 ### Row-to-wire field alignment
