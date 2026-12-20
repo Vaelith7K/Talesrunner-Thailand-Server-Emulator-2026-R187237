@@ -1778,3 +1778,85 @@ This proves both visible controls reach the same nested request serializer throu
 - Confirmed the parsed `piece` / `itemNum` values and wrapper argument registers at callsite `0x1401aeba3`.
 - Cross-checked wrapper `0x1401bd2b0` and the command-18 one-u32 serialization.
 - No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
+
+
+## 55. SalesTable row-action dispatcher field-to-request matrix
+
+Sections 52–54 establish the three native SalesTable button routes. This section consolidates the proven wire behavior and distinguishes local-only values.
+
+| GUI control | Native branch | Parsed / retained values | Nested request | Serialized body after command |
+|---|---|---|---:|---|
+| `GetBtn` | `0x1401ae620` | `piece`, `index` | 20 | `piece` u32, `index` u32 |
+| `CancleBtn` | `0x1401ae620`, then confirmation callback `0x1401ae5f0` | `piece`, `itemNum` | 18 | `piece` u32 only |
+| `ExpirationBtn` | `0x1401ae620` | `piece`, `itemNum` | 18 | `piece` u32 only |
+
+### Important protocol distinction
+
+- The Get action carries two request values, both serialized.
+- Both cancellation routes reach the same command-18 serializer and serialize only `piece`.
+- The second value named `itemNum` is retained/passed by the UI wrapper but is not present in the command-18 request body.
+- The Boolean passed by the two command-18 UI routes differs (false for the confirmation callback and true for the ExpirationBtn route), but the wrapper does not serialize it. The Server therefore cannot distinguish these two UI paths from the command-18 body alone.
+
+This matrix is suitable for the Client-side wire contract. It is not a server-side business-rule specification.
+
+### Verification
+
+- Cross-checked Sections 52, 53, and 54 against the native dispatcher, wrapper, and serializer bodies.
+- Confirmed exact UI control-name literals and the command-20 / command-18 wire payloads.
+- No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
+
+
+## 56. USER_BUY_ITEM request caller field provenance
+
+The command-8 serializer caller at `0x1401b13d0` was inspected to identify the exact source of its two u32 arguments.
+
+### Confirmed caller behavior
+
+- The caller obtains the Stock Exchange UI object and reads:
+  - first request value from UI object offset `+0x18`;
+  - second request value from UI object offset `+0x20`.
+- It checks the UI object's readiness and pending-buy flag at offset `+0x9F`, sets the pending flag, and stores the first value into UI object offset `+0x1C`.
+- It logs `request_StockExchangeSystem_UserBuyItem (%d)(%d)`.
+- It invokes serializer `0x140758870` with the two values in order.
+- The serializer writes nested command 8 followed by two u32 values.
+
+### Interpretation boundary
+
+The two wire values are now tied to stable UI object fields `+0x18` and `+0x20`. The first value is also the value retained in `+0x1C` for the pending buy flow. The earlier BUY_ACK → DetailInfo continuity remains valid for the first ACK value, but neither request argument is assigned a database column name or business identity here.
+
+The Buy confirmation GUI contains the visible `buyBtn`, `MyPoint`, `Price1`, and `Price2` controls. This pass proves the command-8 request caller and its argument sources; it does not yet prove the exact binding from the literal `buyBtn` resource control to this caller.
+
+### Verification
+
+- Inspected caller `0x1401b13d0` through its call to `0x140758870`.
+- Confirmed reads from UI offsets `+0x18` and `+0x20`, pending flag `+0x9F), and retained first value at `+0x1C`.
+- Cross-checked serializer `0x140758870` and its command-8/two-u32 output.
+- No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
+
+
+## 57. USER_SELL_LIST and USER_FINISH_LIST request trigger sites
+
+The two list-fetch request callsites were rechecked against their native request log strings and pending flags.
+
+### USER_SELL_LIST (command 14)
+
+- The sales-table UI construction path at `0x1401ad1ac` finishes preparing its eight repeated item-dialog slots and calls `0x1401bd160`.
+- The request method sets pending flag `+0xA3), logs `request_StockExchangeSystem_UserSellLIst`, and writes command 14 with no additional request fields.
+- This is a parameterless list-fetch request from the Client's current SalesTable UI path.
+
+### USER_FINISH_LIST (command 16)
+
+- The separate UI construction path at `0x1401ac080` prepares its repeated item-dialog slots and then reaches the request method that sets pending flag `+0xA2).
+- That request method logs `request_StockExchangeSystem_UserFinishLIst` and writes command 16 with no additional request fields.
+- The corresponding ACK is selector 17 with 20-byte records, stored in the separate FinishList collection at UI offset `+0x38), as documented in Section 44.
+
+### Interpretation boundary
+
+Both commands are parameterless fetches in the observed R188607 client. Their pending flags and ACK collections are separate. The UI construction evidence supports distinct active-list and finish-list surfaces, but this pass does not assign server-side query filters, ownership rules, or pagination semantics to either request.
+
+### Verification
+
+- Inspected callsites `0x1401ad1ac` and `0x1401ac080`.
+- Cross-checked request methods `0x1401bd160` and the command-16 request block at `0x1401ac28e` onward.
+- Confirmed pending flags `+0xA3) / `+0xA2), request log strings, and command values 14 / 16 with no serialized arguments.
+- No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
