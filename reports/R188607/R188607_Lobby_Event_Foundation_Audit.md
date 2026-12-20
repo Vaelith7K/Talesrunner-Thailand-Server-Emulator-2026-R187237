@@ -2249,3 +2249,40 @@ This proves what happens if the generic command `LobbyBtn` reaches the helper wh
 The Research repository currently contains the EventChannelRenewal data manifests and legacy event JSON, but no extracted root `gui\\lobby\\lobby.gui` serialized action-binding resource and no selected `2023_DimensionTryOut` GUI files. The executable confirms it loads the generic Lobby GUI resource; the missing evidence is its serialized action binding, not the executable's resource-path reference. The exact edge `LobbyEvent` → `LobbyBtn` (or another command) remains unknown. Next, obtain/inspect that resource bundle or a runtime Client command trace; then follow `openEventChannel` through its actual state/network receive path and identify the parser/data source that fills the selected Main UI's central content. Keep raw 2372 as a separate unproven lead; do not implement a guessed handler/ACK.
 
 No production C#, opcode mapping, SQL/schema, or runtime configuration changed. No build or live Client test is claimed.
+
+
+## 2026-12-20 — User correction: R188607 Event target is 2025_Atelier, not 2023_DimensionTryOut
+
+The user had already explicitly established that the active R188607 Event content is **2025_atelier**. The previous audit incorrectly promoted the values in the older EventChannelRenewal manifests (SelectIndex=3 / 2023_DimensionTryOut) into the active target configuration. That inference is withdrawn. Do not use 2023_DimensionTryOut as the implementation target or as proof of the active R188607 Lobby Event content.
+
+### Rechecked Research repository evidence
+
+The Research repository tree at commit `3b0f4718fc57ba9b1a8ab00085fc4f95aa56654f` contains a substantial `gui3/2025_atelier/` resource family, including:
+- `gui3/2025_atelier/lobby/2025_atelier_lobby.gui`
+- `gui3/2025_atelier/lobby/2025_atelier_mission.gui`
+- `gui3/2025_atelier/lobby/2025_atelier_seasonpass.gui`
+- `gui3/2025_atelier/lobby/2025_atelier_collection_base.gui` and related collection resources
+- `gui3/2025_atelier/lobby/2025_atelier_tradingpost.gui`
+- `gui3/2025_atelier/lobby/2025_atelier_auctionpopup.gui` and related auction resources
+- `gui3/2025_atelier/lobby/2025_atelier_myatelier.gui`
+- `gui3/2025_atelier/background/bg_2025_atelier_lobby.gui`
+
+Additional independent script references to 2025 Atelier were confirmed:
+- `script/eventchannel/dailymission/eventchanneldailymission.data`: `ActiveIndex=6`, with `GuiPrefix=gui3/2025_Atelier/Lobby/2025_Atelier_`, `MissionType=67`, `HarvestType=386`, `PuzzleKind=33`, `PGNum=82`.
+- `script/eventchannelrenewal/auction/eventchannelauction.data`: `SelectIndex=2`, whose main/ready/bidding/end/exit GUI paths point to `gui3/2025_Atelier/Lobby/2025_Atelier_...`.
+
+### Correct evidence boundary
+
+The files `script/eventchannelrenewal/eventchanneldata.data`, `main/eventchannelrenewallobby.data`, `main/eventchannelrenewalui.data`, and `eventchannelcategory.data` in the Research snapshot still literally contain index 3 / 2023_DimensionTryOut. They are evidence of a legacy/configuration branch present in the repository, but they are **not sufficient evidence that this is the active R188607 Event experience**. The prior section titled “Selected R188607 resources rechecked” incorrectly described those values as the selected active Event resources; its active-target conclusion is superseded by this correction.
+
+The presence of the 2025_Atelier GUI family and the independently selected 2025_Atelier Daily Mission/Auction resources supports the user's stated target. It does not yet prove which top-level Lobby control opens which 2025_Atelier GUI, nor the exact server request/response contracts for each feature. Keep those questions open and investigate using 2025_Atelier resources and the R188607 Client binary. Do not switch back to 2023 because an unrelated/older manifest has SelectIndex=3.
+
+### Required next investigation
+
+1. Trace the R188607 Lobby Event entry against the 2025_Atelier Lobby GUI/resource family, not the 2023_DimensionTryOut Main GUI.
+2. Identify the 2025_Atelier page's actual resource/script loaders and the local configuration files that select its feature pages.
+3. Follow the 2025_Atelier Mission, Season Pass, Collection, Trading Post/Auction, and My Atelier pages to their Client request serializers and receive parsers.
+4. Compare those exact R188607 Client contracts with existing Server routes before implementing handlers. No 2021 database schema/logic is to be used as a substitute.
+5. Revisit prior conclusions that were derived solely from the 2023_DimensionTryOut manifest selection; retain only binary-level facts that are independent of the wrong resource target.
+
+No production C#, SQL/schema, opcode mappings, or runtime configuration changed in this correction. No build or live Client test is claimed.
