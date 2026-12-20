@@ -2426,3 +2426,22 @@ The corrected function-pointer region was inspected further to determine whether
 
 - Resolved the item-storage manager RTTI, user-object offset, 40-byte source vector, 24-byte Sell UI projection, and both storage protocol mappings from the R188607 client/profile sources.
 - The exact receive parser and full wire record encoding for `STORAGE_ITEM_LIST_ACK` have not yet been traced. No legacy storage SQL was copied, and no R188607 storage DB schema was added in this step.
+
+
+## 83. The event owner exposes a child-control registry, but the candidate function table is still unbound
+
+Further disassembly around `0x1401B3F40` identified a neighboring method family that clarifies the owner layout without yet resolving its constructor:
+
+- `0x1401B3AC0` accepts the owner in RCX and a child index in RDX. It requires the owner context pointer at `+0x20`, bounds the index to 0–9, loads a child pointer from `owner + 0x170 + index*8`, and if non-null invokes that child's vtable slot `+0x08` with EDX cleared. This is direct evidence that this method treats the owner as holding a ten-entry child-object registry beginning at `+0x170`.
+- `0x1401B32F0` also checks `owner+0x20` and accesses child pointers through the same `+0x170 + index*8` layout. It resolves named UI resources through `0x1416D6E10`, then invokes methods on the resolved child objects. This is consistent with UI composition / child-control setup for the same layout family; it does not alone prove the exact runtime class identity.
+- `0x1401B3B00` checks the same context pointer and uses owner fields `+0x28`, `+0x30`, and `+0x38` while resolving child UI elements and invoking their virtual methods. The repeated layout and shared resource resolver strengthen the conclusion that these routines operate on a common UI-owner structure.
+- The SellBtn / ExpirationBtn name dispatcher `0x1401B3F40` uses that same owner context at `+0x20`, but its two action branches form receiver addresses `owner+0x790` and `owner+0x348` and call slot `+0x10` on those receiver objects.
+- The candidate function-pointer sequence at file offset `0x1CDC020` contains `0x1401B3F40`, `0x1401B3AC0`, and `0x1401B32F0` as separate entries. However, a raw-byte scan found no stored pointer to the candidate table address `0x141CDCC20` (nor to nearby candidate bases `0x141CDCC18`, `0x141CDCC28`, or `0x141CDCC00`). No constructor store or direct code reference currently binds this sequence to the owner. It remains an unbound candidate function table, not proven to be the owner's vtable.
+
+### Evidence boundary and next trace target
+
+- Confirmed: a ten-entry child registry at owner offset `+0x170`, the index bounds in `0x1401B3AC0`, repeated use of the `+0x20` context pointer, and resource-based child resolution in the neighboring methods.
+- Strong structural inference only: `0x1401B32F0`, `0x1401B3AC0`, `0x1401B3B00`, and `0x1401B3F40` belong to a related UI-owner method family. Exact class identity is not proven.
+- Still unresolved: the allocation / constructor that creates this owner, the initialization of its `+0x790` and `+0x348` action receivers, the vptrs on those receivers, and their concrete slot-`+0x10` targets.
+- Next static path: trace the named-resource resolution / child-registration chain feeding the ten-entry registry, then identify the larger owner allocation and the two action subobjects from their stores. Do not use the orphan function-pointer sequence as proof of a vtable.
+- No server handler, database schema, migration, or acceptance source was changed. No C# build, DB migration execution, packet replay, or live-client test was performed.
