@@ -983,3 +983,30 @@ The only discovered GUI callsite for command 8 (UserBuyItem) is 0x1401b1430. It 
 - Command-10 argument order verified from register spills and serializer stores.
 - Command-8 callsite 0x1401b1430 and serializer 0x140758870 inspected for argument provenance.
 - No SQL or production service behavior was inferred from these opaque fields. No C# build, DB test, packet replay, or live-client test was performed.
+
+
+
+## 30. POINT_RECEIVE_ACK selector 21 parser correction
+
+A fresh instruction-by-instruction pass over the native ACK dispatcher at 0x1407bb5b0 corrected the earlier summary of selector 21.
+
+### Confirmed selector-21 read sequence
+
+The dispatcher reads the 32-bit selector first. For selector 21:
+- It reads a 32-bit status value.
+- If status is nonzero, it invokes the generic error callback and returns from this branch without reading success fields.
+- If status is zero, it reads three additional consecutive 32-bit values from the packet.
+- It invokes the UI callback through vtable slot +0x32A8, passing those three values in order as the callback's three 32-bit arguments.
+
+Therefore the success payload for POINT_RECEIVE_ACK is **three u32 values after the status**, not two. The prior summary in the ACK-layout overview that described only two success u32 values was incomplete and is superseded by this section.
+
+### What remains unknown
+
+The three values' business meanings are not established by the dispatcher alone. Prior UI observations that UserPointReceiveOK accepts two values must be rechecked against the actual callback implementation and its call chain; they must not be used to truncate or reinterpret the wire payload. The third value may be consumed by a wrapper or callback layer not yet traced.
+
+### Verification
+
+- Native dispatcher 0x1407bb5b0 branch for selector 21 inspected from status read through success callback.
+- Confirmed one status read, three success-field reads, and callback vtable slot +0x32A8.
+- This corrects the earlier two-field success-payload statement; no server implementation or SQL was changed.
+- No C# build, DB test, packet replay, or live-client test was performed.
