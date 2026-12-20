@@ -668,3 +668,46 @@ A follow-up trace connected the 24-byte USER_SELL_LIST_ACK records to the client
 - Record stride and final-field offset verified directly from the disassembly.
 - No status enum name, SQL column, or server transaction state was invented.
 - No production server code or SQL was changed; no build or live-client test was performed.
+
+
+## 21. Listing-row identity cross-check through cancel and proceeds callbacks
+
+A further native callback trace links the one-field cancel request and two-field proceeds request to the 24-byte sell-list records.
+
+### Row-key use in successful callbacks
+
+- USER_SELL_CANCEL_ACK command 19 supplies one 32-bit value to the client callback at 0x1401be840.
+- That callback scans the client's stored sell-list vector in 0x18-byte steps and compares the ACK value with the first 32-bit field at record offset +0x00.
+- On a match, the callback removes that 24-byte record from the local vector, refreshes the SalesTable UI, and requests DetailInfo again using the current selected-detail key.
+- POINT_RECEIVE_ACK command 21 supplies three 32-bit values to the callback at 0x1401bec90. Its first value is likewise compared with the first 32-bit field of each 24-byte sell-list record; a match is removed from the local vector before the UI refresh.
+- The USER_BUY_ACK success callback at 0x1401bdef0 receives two 32-bit values and issues a DetailInfo request using its first value. The second value's business meaning remains unresolved.
+
+### Strongest safe interpretation
+
+The first 32-bit field of the 24-byte USER_SELL_LIST_ACK record is a client-side row identity/key: it is used to locate and remove a specific row after cancellation or proceeds receipt. The one-field USER_SELL_CANCEL request (command 18) is consistent with this identity usage, but this pass does not prove the database column name or guarantee that the value is a globally unique listing ID rather than another server-defined row key.
+
+For the 24-byte sell-list record, the currently established layout is therefore:
+- offset +0x00: 32-bit row identity/key (client matching behavior confirmed)
+- offset +0x04: 32-bit opaque field
+- offset +0x08: 64-bit opaque field
+- offset +0x10: 32-bit opaque field
+- offset +0x14: 32-bit status discriminator (value 3 contributes to SalesTable_Alarm count)
+
+The cancel/receive callbacks confirm the first field's matching role and the prior UI trace confirms the final field's status role. The three middle fields remain opaque.
+
+### Request argument provenance
+
+Native UI callsites also show:
+- UserBuyItem command 8 serializes two 32-bit values sourced from the caller's object offsets +0x18 and +0x20, in that order.
+- UserSellItem command 10 serializes three 32-bit values sourced from the caller's object offsets +0x2a0, +0x29c, and +0x298, in that order.
+- UserPointReceive command 20 serializes two 32-bit values prepared by its UI selection path; their business meanings are not yet proven.
+- UserSellCancel command 18 serializes one 32-bit value. Its success callback uses the corresponding one-field value to remove the matching sell-list row.
+
+These are callsite provenance observations, not stable C# field names. Do not assign item number, listing ID, price, quantity, or currency semantics until a further native consumer or server contract confirms them.
+
+### Verification
+
+- USER_SELL_CANCEL_ACK callback and POINT_RECEIVE_ACK callback inspected through their sell-list vector matching/removal paths.
+- USER_BUY_ACK callback inspected through its follow-up DetailInfo request.
+- UserBuyItem and UserSellItem request callsites inspected for argument source offsets and serialization order.
+- No server-side schema or field meaning was invented; no production server code or SQL was changed.
