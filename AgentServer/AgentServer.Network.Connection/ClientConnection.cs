@@ -651,6 +651,16 @@ namespace AgentServer.Network.Connections
 				}
 				bool isR187237Profile = string.Equals(Profile.ProfileId, "R187237", StringComparison.OrdinalIgnoreCase);
 				bool isR188607Profile = string.Equals(Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase);
+				// First-pass EventChannelRenewal capture: route by the verified R188607
+				// raw Client opcode before the legacy logical switch. Payload serializers
+				// and ACK bodies remain deliberately withheld until their Client contract
+				// is verified; this path proves which requests the Event UI actually emits.
+				if (isR188607Profile && CurrentAccount != null && CurrentAccount.isLogin
+					&& EventChannelRenewalR188607Handle.Handles(wire))
+				{
+					EventChannelRenewalR188607Handle.Handle(this, wire, packetReader.Buffer, b);
+					return;
+				}
 				// R188607 Stock Exchange is a dedicated raw outer protocol. Its handler is
 				// profile-guarded and currently validates/captures the proven request contract only;
 				// it deliberately withholds state mutation and fabricated ACKs until persistence rules exist.
