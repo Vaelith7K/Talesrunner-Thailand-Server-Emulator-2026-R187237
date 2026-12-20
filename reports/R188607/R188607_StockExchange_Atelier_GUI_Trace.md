@@ -2412,3 +2412,17 @@ The corrected function-pointer region was inspected further to determine whether
 
 - Rechecked the 40-byte source stride, 24-byte destination stride, source/destination offsets, selection stores, serializer argument order, and the server model's matching first fields. Fetched the updated handler and acceptance script from GitHub.
 - The full upstream packet that populates the 40-byte source cache and the high-dword uniqueness guarantee remain unresolved. No Stock Exchange listing/ownership schema or transaction logic was added; no C# build, DB integration, packet replay, or live-client test was performed.
+
+## 84. Stock Exchange Sell depends on the separate R188607 ItemStorage list
+
+- The current-user object exposes an item-storage manager at offset `+0x97f8) through getter `0x14074cc30`. RTTI for its vtable resolves to `.?AVCTRItemStorageManager@ItemStorage@@`.
+- That manager owns a first vector with 40-byte source records. The Stock Exchange sell-list builder `0x1401a9403` consumes those records and converts eligible entries into the 24-byte rows used by the Sell UI.
+- R188607 protocol mappings include `eServer_STORAGE_ITEM_LIST_REQ` logical 962 / raw 988 and `eServer_STORAGE_ITEM_LIST_ACK` logical 732 / raw 993. This is a separate storage protocol dependency; it is not the StockExchange outer opcode 2168.
+- The client source record's first qword and following dword align with the existing server `UserStorageItemInfo` model's `long uniqueNum` and `int itemNum). This is a field-order cross-check only; it does not authorize reusing a legacy database table.
+- Existing server file `StorageUserCountAck.cs` is for `STORAGE_USER_COUNT_ACK`, not `STORAGE_ITEM_LIST_ACK`. It queries legacy `userstoragekeepingitem`, `userstorageitemattr`, and `usp_storage_getUserDesc`; none of those SQL dependencies are to be reused for R188607.
+- Conclusion: a client-correct R188607 storage-item list source is a prerequisite for a fully working Sell flow. The server currently has a matching in-memory model, but the native R188607 storage-list ACK serializer/handler and its new database source still need implementation.
+
+### Verification and limits
+
+- Resolved the item-storage manager RTTI, user-object offset, 40-byte source vector, 24-byte Sell UI projection, and both storage protocol mappings from the R188607 client/profile sources.
+- The exact receive parser and full wire record encoding for `STORAGE_ITEM_LIST_ACK` have not yet been traced. No legacy storage SQL was copied, and no R188607 storage DB schema was added in this step.
