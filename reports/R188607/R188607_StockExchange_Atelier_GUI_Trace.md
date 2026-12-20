@@ -2609,3 +2609,28 @@ A targeted re-read of the native disassembly around `0x140152770`, `0x14019C0D0`
 - Not proven: the allocated 0x328-byte object is embedded at `owner+0x320`, is the dispatcher owner itself, or supplies the runtime vptr loaded from `owner+0x348`.
 - Next trace: identify the owner allocation/registration that receives this 0x328-byte object or stores its interface pointer, and trace the exact pointer passed as RCX to `0x1401B3F40`. The SalesTableBtn command mapping remains unresolved.
 - No server handler, database schema, migration, or acceptance source was changed. No C# build, database migration execution, packet replay, or live-client test was performed.
+
+
+## 91. R188607 — verify adjustor-thunk/vtable identity for the 0x328-byte object
+
+### Evidence from native executable
+- Rechecked the executable `trgame_unpacked(1).exe` and full disassembly generated from that exact file.
+- The allocator dispatch at `0x140152770` selects the 0x328-byte allocation branch when its selector resolves to case value 5:
+  - allocate `0x328` bytes at `0x1401527b6`;
+  - zero the full `0x328` region at `0x1401527c3–0x1401527d8`;
+  - call constructor `0x14019c0d0` with the allocation base as RCX at `0x1401527db`.
+- Constructor `0x14019c0d0` installs its own vptrs at offsets 0, +8, +0x18 and +0x28. At `this+0x28` it writes vtable address `0x141cdc610`.
+- Correct PE mapping for `0x141cdc610`: file offset `0x1cdba10`. The qword at vtable slot +0x10 is `0x1401a3858`.
+- `0x1401a3858` is an adjustor thunk:
+  - subtracts `0x18` from RCX;
+  - tail-jumps to `0x14019c2d0`.
+- The neighboring thunk `0x1401a384c` subtracts `0x8` from RCX and also tail-jumps to `0x14019c2d0`. Its pointer appears in a separate vtable region; it is not the +0x10 slot of `0x141cdc610`.
+- Constructor-like routine `0x14019c2d0` installs vptrs at offsets 0, +8, +0x18 and +0x28 of its adjusted RCX. Therefore the thunk's `this-0x18` adjustment is part of a distinct interface/base-subobject layout.
+- The separate table containing the `0x1401b3f40` pointer is at a different PE location (pointer qword file offset `0x1cdc020`, mapping to VA `0x141ce1e20)); it is not the `0x141cdc610` table installed by the 0x328-byte allocator branch.
+- The SalesTableBtn event dispatcher still performs an indirect call through the object at `owner+0x348`, loading its vptr and invoking slot +0x10. No evidence in this trace establishes that this receiver is the 0x328-byte allocation or that its vptr is `0x141cdc610`.
+
+### Conclusion / boundary
+- The 0x328-byte object and its `0x141cdc610` interface table are now distinguished from the separate vtable region containing `0x1401b3f40`.
+- The adjustor thunk proves an interface-subobject offset for the constructor-like `0x14019c2d0`; it does **not** prove a relationship to StockExchange's `owner+0x348` receiver.
+- SalesTableBtn's concrete callback remains unresolved. Do not map it to Inner Command 14/16 or alter the server handler/DB until the actual receiver construction/registration or runtime callback target is proven.
+- No handler, DB schema, migration, acceptance test, C# build, packet replay, or live-client test was changed/run in this section.
