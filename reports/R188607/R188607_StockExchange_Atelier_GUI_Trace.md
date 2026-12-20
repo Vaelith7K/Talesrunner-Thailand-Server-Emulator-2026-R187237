@@ -1388,3 +1388,23 @@ These are client-side callback-consumer facts only. Do not use them to invent se
 - Inspected UI methods `0x1401bdef0` and `0x1401be4f0`.
 - Cross-checked the first USER_BUY_ACK value against DetailInfo serializer `0x1401bce60`.
 - No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
+
+
+## 40. USER_SELL_CANCEL caller field provenance
+
+The command-18 wrapper's previously established one-u32 wire layout was cross-checked against the second GUI caller at `0x1401aeba3`.
+
+- This caller resolves the UI field named `piece` and places its integer value in EDX, the wrapper's first argument.
+- It separately resolves the UI field named `itemNum` and places that value in R8D, the wrapper's second argument.
+- It passes a true boolean in R9B.
+- The wrapper at `0x1401bd2b0` serializes only EDX after command 18. The `itemNum` value and boolean remain local UI state and are not written to the request packet.
+- The other caller at `0x1401ae616` passes values from object offsets +0x438 and +0x43C with a false boolean; those two source fields remain unnamed.
+
+The selector-19 ACK callback at vtable slot +0x32A0 receives one u32 and the UI method `0x1401be840` removes the 24-byte SellList row whose first u32 matches that value. This is consistent with the request's `piece` value being the cancel lookup key used by this GUI path, but the protocol field remains named `piece` in the evidence; do not rename it to listing ID without further proof.
+
+### Verification
+
+- Re-read GUI caller `0x1401aeb44` through `0x1401aeba3` and resolved the literal UI field strings `piece` and `itemNum`.
+- Cross-checked caller register assignments against wrapper `0x1401bd2b0` and its single serialized u32.
+- Cross-checked selector-19 callback slot +0x32A0 and row removal in `0x1401be840`.
+- No business meaning beyond the literal UI field name and observed row-match behavior was inferred. No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
