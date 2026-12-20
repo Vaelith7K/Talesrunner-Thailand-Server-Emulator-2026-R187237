@@ -1044,3 +1044,72 @@ The native dispatcher proves the callback ABI but does not identify the semantic
 - Confirmed local read order, Windows x64 callback register order (EDX/R8D/R9D), and virtual slot byte offset +0x32A8.
 - Confirmed outgoing command-20 serializer at 0x140758c70 writes command 20 followed by two u32 arguments.
 - No field semantics, SQL schema, or transaction behavior inferred. No code or DB changed; no C# build, DB test, packet replay, or live-client test was performed.
+
+
+
+## 31. Native ACK jump-table audit and selector 15/17 correction
+
+The dispatcher jump table at 0x1407bb964 was decoded from the executable's raw bytes and correlated with each target block. This resolves an ordering error in the earlier ACK selector summary.
+
+### Confirmed valid selector-to-parser mapping
+
+The dispatcher reads a 32-bit selector, subtracts 2, bounds-checks the result against 0x13, and indexes a 20-entry relative jump table. The valid entries observed are:
+
+| Selector | Native dispatch target | Confirmed parser/callback path |
+|---:|---:|---|
+| 2 | 0x1407bb60c | NOTIFY; status only |
+| 5 | 0x1407bb64c | LIST_ACK parser at 0x1407bb9c0 |
+| 7 | 0x1407bb65c | CONTENT_ACK; status plus four u32 values |
+| 9 | 0x1407bb6fa | USER_BUY_ACK; status plus two u32 values |
+| 11 | 0x1407bb76f | USER_SELL_ACK; status plus two u32 values |
+| 13 | 0x1407bb7e4 | USER_SELL_COUNT_ACK; status plus one u32 value |
+| 15 | 0x1407bb853 | USER_SELL_LIST_ACK parser at 0x1407bbd60; 24-byte records |
+| 17 | 0x1407bb843 | USER_FINISH_LIST_ACK parser at 0x1407bbb80; 20-byte records |
+| 19 | 0x1407bb863 | USER_SELL_CANCEL_ACK; status plus one u32 value |
+| 21 | 0x1407bb8c2 | POINT_RECEIVE_ACK; status plus three u32 values |
+
+All other table entries in the 2..21 range dispatch to the default/ignore path. This section supersedes the earlier selector 15/17 assignment: **15 is SELL_LIST_ACK (24-byte rows), and 17 is FINISH_LIST_ACK (20-byte rows).** The parser function bodies themselves remain unchanged; the correction is the selector-to-parser association.
+
+### Selector 21 and selector 19 are distinct
+
+The raw table confirms selector 19 targets 0x1407bb863, a one-value success callback path, while selector 21 targets 0x1407bb8c2, a three-value success callback path. The two cases are not aliases. Selector 21 reads three success u32 values and calls vtable slot +0x32A8; selector 19 reads one success u32 and calls slot +0x32A0.
+
+### Verification
+
+- Raw 80-byte jump-table range at file offset corresponding to VA 0x1407bb964 decoded as 20 signed 32-bit relative entries.
+- Each non-default target was correlated with the dispatcher assembly and the relevant helper parser.
+- SELL_LIST_ACK target 0x1407bbd60 and FINISH_LIST_ACK target 0x1407bbb80 confirmed from their respective 24-byte and 20-byte record loops.
+- No production handler or SQL was changed. No C# build, DB test, packet replay, or live-client test was performed.
+
+
+## 32. USER_POINT_RECEIVE request fields and USER_SELL_CANCEL wrapper payload
+
+Further native caller tracing resolved the two command-20 request field sources and clarified which command-18 wrapper arguments actually enter its packet buffer.
+
+### USER_POINT_RECEIVE command 20
+
+The GUI callsite at 0x1401ae7f2 calls the serializer at 0x140758c70 with two u32 values:
+- First serialized argument: value obtained by looking up the UI field named `piece`.
+- Second serialized argument: value obtained by looking up the UI field named `index`.
+
+The field names are literal strings referenced by the caller. The callsite resolves each field through the same UI value-access path, converts the result to an integer, then passes the two integers in `piece`, `index` order. The request wire layout remains command u32 followed by those two u32 values.
+
+This identifies the request field names, but does not yet prove the server-side meaning or the relationship between these two request values and the three success values returned by POINT_RECEIVE_ACK selector 21.
+
+### USER_SELL_CANCEL command 18
+
+The wrapper at 0x1401bd2b0 accepts three caller arguments, but the inspected packet-building path serializes only:
+- command = 18;
+- one u32 value from the first argument (EDX).
+
+The second u32 argument and third boolean argument are stored in local UI state fields (+0x98 and +0x94 on the wrapper's state object); they are not written into the command-18 packet body in this path. Two caller paths were found, including 0x1401ae616 and 0x1401aeba3, which supply different local-state values while using the same one-u32 wire request.
+
+This supersedes any interpretation that the command-18 wire body contains all three wrapper arguments. The exact business name of the serialized u32 remains unproven; it is only safe to describe it as the single cancel-request key/value pending further row-consumer tracing.
+
+### Verification
+
+- Command-20 GUI caller at 0x1401ae620..0x1401ae7f7 inspected; string references at 0x141cd22cc and 0x141cd0cac resolve to `piece` and `index`.
+- Command-20 serializer at 0x140758c70 cross-checked against caller argument order.
+- Command-18 wrapper at 0x1401bd2b0 inspected from argument capture through command and payload writes; only EDX is copied into the packet body.
+- Command-18 callsites at 0x1401ae616 and 0x1401aeba3 inspected.
+- No server-side semantics or SQL schema were inferred from these UI values. No C# build, DB test, packet replay, or live-client test was performed.
