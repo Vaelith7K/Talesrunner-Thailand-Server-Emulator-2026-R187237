@@ -1908,3 +1908,12 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 - Inspected dispatcher `0x1401b4164`–`0x1401b41f7`, detail-selection handler `0x1401af130`, `DetailInfo` serializer path `0x1401bce60`, and command-8 callback registration/callback `0x1401b0f75`–`0x1401b0fa3` / `0x1401b13d0`.
 - This is a client-side control-flow finding only. It does not define server-side purchase validation, transaction semantics, or database columns. No C# build, DB integration test, packet replay, or live-client test was performed.
+
+
+## 60. Correction: SellBtn virtual-dispatch subobject offset
+
+- Re-inspection of the R188607 native dispatcher at `0x1401b40ee`–`0x1401b41f7` confirms that the `SellBtn` branch reaches its virtual call at `0x1401b4141`.
+- The receiver is formed immediately before the call by `lea rcx, [rbx + 0x348]`; the call is `call qword ptr [rax + 0x10]` after loading the vtable pointer from that receiver.
+- Therefore the correct subobject offset for this dispatch path is `+0x348`. Any earlier reference in this report to `rbx + 0x790` for the SellBtn virtual dispatch is superseded and corrected to `rbx + 0x348`.
+- This corrects the receiver offset only. The concrete vtable target and any relationship to the separately registered `Ment1` / command-10 callback remain unresolved.
+- Verification used a fresh disassembly of the supplied R188607 executable around `0x1401b4000`–`0x1401b4300`; no server code, SQL, or database schema was changed. No C# build, packet replay, DB integration, or live-client test was performed.
