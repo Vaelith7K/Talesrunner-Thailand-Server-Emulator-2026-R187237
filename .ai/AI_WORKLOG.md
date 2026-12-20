@@ -4052,3 +4052,12 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Selected the 2,457-row table for R188607. Confirmed: GET_USER_POINT 1811/1277; GET_TEAM_LUCKYBAG 1227/1237; USE_DAY_PERIOD_POINT 1070/450; USE_EVENT_PERIOD_POINT 726/2036; SCHEDULE_REWARD_GET_USER_INFO 799/1007; SCHEDULE_REWARD_RECEIVE_REWARD 1579/927; GET_TEAM_LUCKYBAG_MATERIAL 1797/748 (REQ/ACK).
 - The six request opcodes 726, 799, 1070, 1227, 1579, 1811 align with the R188607 raw opcode values previously observed in the user's capture as not present during that Event-opening interval. This validates mapping consistency, but not whether these requests are sent during initial Atelier page opening.
 - The CSV Wire column is blank for these symbols; payload layout, ACK serialization, timing, and DB effects remain unproven. No production C#/opcode mapping/SQL/config change, no build, and no live Client test. Audit updated with the version comparison, complete opcode pairs, caveats, and next proof targets.
+
+
+### 2026-12-21 — Corrected native Event Channel numeric-reference interpretation
+- Re-opened and disassembled the exact R188607 EXE around the previously identified numeric constants. At VA 0x141041FA2, 726 is passed to helper 0x1419D3A10; that helper performs a hash-table numeric-key lookup and returns a string, after which the caller measures/copies the string. This is not packet send evidence.
+- At VA 0x141240F97, 1070 is compared with a table size/capacity field and used in hash-slot calculation, not passed to a network sender.
+- At VA 0x14167C677, 1797 is used in the same hash lookup pattern; a resolved string is subsequently passed through an indirect call. This does not prove a wire send.
+- At VA 0x1417281A6, 1277 is passed to the same numeric-key-to-string helper and the returned string is copied. This is also lookup behavior.
+- Helper 0x1419D3A10 checks table bounds, calculates a masked slot, loads an occupied entry, and returns the stored string or fallback. The preceding interpretation of these sites as native packet send/serialize call sites is withdrawn. They show a numeric-key string lookup only.
+- Audit updated with this correction and revised proof targets. R188607 opcode CSV mapping remains established by profile-matched table evidence, but payload layout, ACK deserialization, and network send path remain unproven. No production Server code/opcode map/SQL/config change, build, or live Client test.
