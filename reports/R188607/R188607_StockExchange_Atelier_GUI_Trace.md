@@ -2190,9 +2190,9 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 ### Inventory cache record layout used by the sell form
 
-- `0x14074cc30` obtains the player's cached inventory object from the player structure at offset `+0x97f8`. Its item-entry vector uses a `0x28-byte record stride.
-- `0x140e0c390` copies those `0x28-byte records into the temporary vector consumed by the Stock Exchange sell-form builder.
-- In `0x1401a93d0`, the loop advances by `0x28 bytes. It addresses each record's dword at offset `+0x08` as the item-number key for matching against the other item metadata collection, while retaining the qword at record offset `+0x00`.
+- `0x14074cc30` obtains the player's cached inventory object from the player structure at offset `+0x97f8`. Its item-entry vector uses a `0x28`-byte record stride.
+- `0x140e0c390` copies those `0x28`-byte records into the temporary vector consumed by the Stock Exchange sell-form builder.
+- In `0x1401a93d0`, the loop advances by `0x28` bytes. It addresses each record's dword at offset `+0x08` as the item-number key for matching against the other item metadata collection, while retaining the qword at record offset `+0x00`.
 - When a match is found, it creates the Stock Exchange row by copying the matched 16-byte metadata record into row offsets `+0x00..+0x0f`, then copying the inventory record's leading qword into row offset `+0x10`.
 - The selected-item handler later copies that row qword to component state `+0x2a0`, and command-10 callback sends its low 32 bits as arg0.
 
@@ -2211,22 +2211,22 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 ### Ment2 callback and command 8
 
-- The Buy callback is `0x1401b13d0`. It reads two u32 values from its callback context at offsets `+0x18` and `+0x20), checks the pending guard at `+0x9f), logs `request_StockExchangeSystem_UserBuyItem (%d)(%d)` (string at `0x141cddd78)), marks the request pending, and calls serializer `0x140758870` (command 8, UserBuyItem).
-- Its callback descriptor is registered on the UI child named `Ment2` (string at `0x141cd0c30)) through `0x1401a81f0` at `0x1401b0f70)–`0x1401b0fa3). The descriptor stores callback `0x1401b13d0` and the owner context pointer.
+- The Buy callback is `0x1401b13d0`. It reads two u32 values from its callback context at offsets `+0x18` and `+0x20`, checks the pending guard at `+0x9f`, logs `request_StockExchangeSystem_UserBuyItem (%d)(%d)` (string at `0x141cddd78`), marks the request pending, and calls serializer `0x140758870` (command 8, UserBuyItem).
+- Its callback descriptor is registered on the UI child named `Ment2` (string at `0x141cd0c30`) through `0x1401a81f0` at `0x1401b0f70`–`0x1401b0fa3`. The descriptor stores callback `0x1401b13d0` and the owner context pointer.
 
 ### Selected-row source
 
-- The selected-row method `0x1401af130` receives a pointer to a 16-byte row in RDX and copies all 16 bytes into its component state at `+0x18) with `movups` at `0x1401af207)–`0x1401af20a`.
-- It then reads the row's first u32 and calls `0x1401bce60` (DetailInfo, command 6) with that value at `0x1401af20e)–`0x1401af218`.
-- This establishes that the first two u32 values consumed by the Buy callback have a direct candidate source in the selected 16-byte row: row dword `+0x00) becomes component `+0x18), and row dword `+0x04) becomes component `+0x20). The first dword is independently confirmed as the DetailInfo lookup key.
-- The 16-byte row's other fields remain as previously documented: row `+0x08) feeds the item-description lookup, and row `+0x0c) feeds numeric formatting. Do not assign semantic names to row `+0x04) or the buy arg1 yet.
+- The selected-row method `0x1401af130` receives a pointer to a 16-byte row in RDX and copies all 16 bytes into its component state at `+0x18` with `movups` at `0x1401af207`–`0x1401af20a`.
+- It then reads the row's first u32 and calls `0x1401bce60` (DetailInfo, command 6) with that value at `0x1401af20e`–`0x1401af218`.
+- This establishes that the first two u32 values consumed by the Buy callback have a direct candidate source in the selected 16-byte row: row dword `+0x00` becomes component `+0x18`, and row dword `+0x04` becomes component `+0x20`. The first dword is independently confirmed as the DetailInfo lookup key.
+- The 16-byte row's other fields remain as previously documented: row `+0x08` feeds the item-description lookup, and row `+0x0c` feeds numeric formatting. Do not assign semantic names to row `+0x04` or the buy arg1 yet.
 
 ### Buy request contract at the client boundary
 
 | Wire argument | Current proven source | Safe label |
 |---|---|---|
-| arg0 (u32) | selected LIST row dword `+0x00); also sent as DetailInfo key | `listRowKey` |
-| arg1 (u32) | selected LIST row dword `+0x04) | `listRowField1` |
+| arg0 (u32) | selected LIST row dword `+0x00`; also sent as DetailInfo key | `listRowKey` |
+| arg1 (u32) | selected LIST row dword `+0x04` | `listRowField1` |
 
 - The direct dataflow from row copy to callback context is consistent with the two methods operating on the same component context, but the static evidence inspected so far does not independently prove that the `0x1401af130` receiver and the `Ment2` registration receiver are the identical object instance. Preserve the raw field mapping; do not overstate the object join.
 - The 16-byte row is the client-side ListAck row, not a 2021 database row. Its first two dwords are the exact two values sent by command 8.
