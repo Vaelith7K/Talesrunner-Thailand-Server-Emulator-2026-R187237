@@ -1595,3 +1595,57 @@ No business meanings are assigned to offsets `+0x04`, `+0x0C`, `+0x10`, or `+0x1
 - Inspected the full materializer body from `0x1401b0050` through `0x1401b0621`.
 - Confirmed the load from row offset `+0x08`, its use in the resource/item-description lookup path, and its forwarding into widget construction.
 - This is native Client UI evidence only. No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
+
+
+## 48. SELL_LIST first-16-byte UI field consumption
+
+A second pass followed the row widget's post-materialization update helper, `0x1401afa50`. The helper receives the widget object populated from the first 16 bytes of the 24-byte SellList row.
+
+### Confirmed field-level operations
+
+| SellList row offset | Widget field | Observed operation |
+|---:|---:|---|
+| `+0x00` | widget `+0x18` | Used as a key in an ordered-tree lookup before a related UI object/callback is invoked. Independently, this is the collection match/removal key established by the cancel and point-receive callbacks. |
+| `+0x04` | widget `+0x1C` | Tested as a signed value for positive/non-positive branching; the positive branch selects one of two UI formatting/update paths. |
+| `+0x08` | widget `+0x20` | Used as the item-description/resource lookup key in the row-materialization path (Section 47). |
+| `+0x0C` | widget `+0x24` | Passed as a numeric argument to the UI string-formatting helper. |
+| `+0x10`, `+0x14` | Not copied into this widget's first-16-byte payload | These trailing two dwords are not consumed by the specific 16-byte widget update path inspected here; they remain present in the 24-byte collection and may be used by other paths. |
+
+### Interpretation boundary
+
+The native code proves distinct uses for the first four dwords, but does not establish their business names. In particular:
+- A positive-value branch does not prove that offset `+0x04` is quantity, price, or status.
+- A numeric formatting argument does not prove that offset `+0x0C` is a price or timestamp.
+- The ordered-tree lookup for offset `+0x00` does not establish a database identifier type.
+- Offset `+0x08` is an item-description lookup key, but the server-side column name remains unproven.
+
+Do not create SQL columns or transaction rules from these UI operations alone.
+
+### Verification
+
+- Inspected row widget materializer `0x1401b0050`, which copies the first 16 bytes to widget offset `+0x18`.
+- Inspected post-materialization helper `0x1401afa50`, including reads of widget offsets `+0x18`, `+0x1C`, `+0x20`, and `+0x24`.
+- Cross-checked the item lookup use at SellList row offset `+0x08` against Section 47.
+- No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
+
+
+## 49. FINISH_LIST row ordering behavior
+
+The FinishList callback's refresh helper was followed to determine whether the 20-byte records are transformed before the UI refresh.
+
+### Confirmed behavior
+
+- Selector 17's callback wrapper `0x14163c4c0` copies the incoming 20-byte records into the UI-owned collection at object offset `+0x38`.
+- It then calls `0x1401c1200` with the collection bounds and count.
+- The helper operates on a 20-byte stride and orders the records by comparing the first u32 at offset `+0x00`. Its insertion/heap-sort paths consistently compare that first dword and move the complete 20-byte record as a unit.
+- The ordering is ascending by the first u32 under the observed signed comparisons. The remaining four dwords are preserved with each row and are not used as the sort key in this helper.
+
+### Interpretation boundary
+
+This proves a client-side ordering key for FinishList rows, not the semantic identity of that key. Do not call it a finish timestamp, item number, listing ID, or status without a separate producer/consumer proof. The other four fields remain opaque in this pass.
+
+### Verification
+
+- Inspected FinishList wrapper `0x14163c4c0` from record copy through its call to `0x1401c1200`.
+- Inspected `0x1401c1200` and its 20-byte record sort paths, including first-dword comparisons and whole-record moves.
+- No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
