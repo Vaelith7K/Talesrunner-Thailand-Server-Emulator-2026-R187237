@@ -2127,7 +2127,7 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 - In dispatcher `0x1401ae620`, the nine-character `CancleBtn` branch compares against the exact literal at `0x141cd8748` (the client spelling is `CancleBtn`, not `CancelBtn`).
 - The branch resolves the row values named `piece` (`0x141cd22cc`) and `itemNum` (`0x141cdd6f8`), then stores them at owner offsets `+0x430` and `+0x434`.
-- It constructs a confirmation dialog using resource `gui\\yesno.gui` and the dialog key `ExchangeCancel`. The callback descriptor contains `0x1401ae5f0`; the callback context is passed as `r15 - 8` at `0x1401aea5d)–`0x1401aea6c`.
+- It constructs a confirmation dialog using resource `gui\\yesno.gui` and the dialog key `ExchangeCancel`. The callback descriptor contains `0x1401ae5f0`; the callback context is passed as `r15 - 8` at `0x1401aea5d`–`0x1401aea6c`.
 - Confirmation callback `0x1401ae5f0` reads the saved values at its context offsets `+0x438` and `+0x43c` (equivalent to the dispatcher's original `+0x430` and `+0x434` after the -8 adjustment), obtains the client context, and tail-jumps to `0x1401bd2b0` with `piece`, `itemNum`, and Boolean false.
 
 ### ExpirationBtn -> direct UserSellCancel
@@ -2184,4 +2184,25 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 ### Verification and limits
 
 - Rechecked the adjusted `this` pointers, callback descriptor context, SellingPrice parser/store and min/max comparisons, selected-item row extraction, inventory-row construction, and command-10 callback register order.
+- No Stock Exchange handler, DB schema, stored procedure, or business rule was changed. No C# build, packet replay, DB integration test, or live-client test was performed.
+
+## 71. Inventory-key provenance for command-10 arg0
+
+### Inventory cache record layout used by the sell form
+
+- `0x14074cc30` obtains the player's cached inventory object from the player structure at offset `+0x97f8`. Its item-entry vector uses a `0x28)-byte record stride.
+- `0x140e0c390` copies those `0x28)-byte records into the temporary vector consumed by the Stock Exchange sell-form builder.
+- In `0x1401a93d0`, the loop advances by `0x28) bytes. It addresses each record's dword at offset `+0x08) as the item-number key for matching against the other item metadata collection, while retaining the qword at record offset `+0x00`.
+- When a match is found, it creates the Stock Exchange row by copying the matched 16-byte metadata record into row offsets `+0x00..+0x0f), then copying the inventory record's leading qword into row offset `+0x10).
+- The selected-item handler later copies that row qword to component state `+0x2a0), and command-10 callback sends its low 32 bits as arg0.
+
+### Safe conclusion
+
+- Command-10 arg0 originates from the leading qword of a cached player-inventory record; it is not read from `tblAvatarItemDesc` and is not the selected itemNum.
+- The native code establishes this as an inventory-entry key/instance candidate, but the inspected functions do not expose a canonical field name or prove equivalence with the `piece` value used by command 18/20. Keep the neutral protocol name `inventoryEntryKey` until a producer/consumer cross-reference proves the shared identity.
+- This is enough to preserve the field losslessly in a new R188607 server model, but not enough to invent its SQL column name, uniqueness scope, or DB relationship.
+
+### Verification and limits
+
+- Rechecked the player cache accessor, `0x28)-stride copy helper, Stock Exchange inventory-row builder, selected-item extraction, and command-10 callback use.
 - No Stock Exchange handler, DB schema, stored procedure, or business rule was changed. No C# build, packet replay, DB integration test, or live-client test was performed.
