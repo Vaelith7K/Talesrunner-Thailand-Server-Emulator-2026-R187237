@@ -2218,20 +2218,30 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 - The selected-row method `0x1401af130` receives a pointer to a 16-byte row in RDX and copies all 16 bytes into its component state at `+0x18` with `movups` at `0x1401af207`–`0x1401af20a`.
 - It then reads the row's first u32 and calls `0x1401bce60` (DetailInfo, command 6) with that value at `0x1401af20e`–`0x1401af218`.
-- This establishes that the first two u32 values consumed by the Buy callback have a direct candidate source in the selected 16-byte row: row dword `+0x00` becomes component `+0x18`, and row dword `+0x04` becomes component `+0x20`. The first dword is independently confirmed as the DetailInfo lookup key.
-- The 16-byte row's other fields remain as previously documented: row `+0x08` feeds the item-description lookup, and row `+0x0c` feeds numeric formatting. Do not assign semantic names to row `+0x04` or the buy arg1 yet.
+- This establishes that the first two u32 values consumed by the Buy callback have a direct candidate source in the selected 16-byte row: row dword `+0x00` becomes component `+0x18`, and row dword `+0x08` becomes component `+0x20`. Row dword `+0x04` is stored at component `+0x1c` and is not read by the Buy callback. The first dword is independently confirmed as the DetailInfo lookup key.
+- The 16-byte row's other fields remain as previously documented: row `+0x08` feeds the item-description lookup, and row `+0x0c` feeds numeric formatting. Do not assign a semantic name to row `+0x04`; it is not one of the two BuyBtn wire arguments.
 
 ### Buy request contract at the client boundary
 
 | Wire argument | Current proven source | Safe label |
 |---|---|---|
 | arg0 (u32) | selected LIST row dword `+0x00`; also sent as DetailInfo key | `listRowKey` |
-| arg1 (u32) | selected LIST row dword `+0x04` | `listRowField1` |
+| arg1 (u32) | selected LIST row dword `+0x08`; used for item-description lookup | `itemNum` lookup key |
 
 - The direct dataflow from row copy to callback context is consistent with the two methods operating on the same component context, but the static evidence inspected so far does not independently prove that the `0x1401af130` receiver and the `Ment2` registration receiver are the identical object instance. Preserve the raw field mapping; do not overstate the object join.
-- The 16-byte row is the client-side ListAck row, not a 2021 database row. Its first two dwords are the exact two values sent by command 8.
+- The 16-byte row is the client-side ListAck row, not a 2021 database row. Its dwords at offsets `+0x00` and `+0x08` are the two values sent by command 8.
 
 ### Verification and limits
 
 - Rechecked callback registration, callback register order, selected-row copy, DetailInfo call, and the existing 16-byte ListAck row consumer.
 - No Stock Exchange handler, DB schema, stored procedure, or business rule was changed. No C# build, packet replay, DB integration test, or live-client test was performed.
+
+## 73. BuyBtn field alignment correction: command 8 sends row dwords +0 and +8
+
+- Re-aligning the 16-byte copy at `0x1401af20a` with the Buy callback reads at `0x1401b13e7) and `0x1401b13ed` shows the second argument is component offset `+0x20), which corresponds to source row offset `+0x08), not source row offset `+0x04`.
+- The callback's exact reads are:
+  - `+0x18` -> selected LIST row dword `+0x00` (also the DetailInfo key).
+  - `+0x20` -> selected LIST row dword `+0x08` (the item-description lookup key / itemNum candidate).
+- Source row dword `+0x04) lands at component offset `+0x1c) and is not read by this Buy callback. Source row dword `+0x0c) lands at component offset `+0x24).
+- Therefore the command-8 body is `command=8, listRowKey=row[0], itemNumLookupKey=row[2]`. Do not use row dword `+0x04) as Buy arg1.
+- This correction supersedes the row+4 statement in the earlier draft of Section 72; Section 72's table and prose have been corrected accordingly. The receiver-identity caveat remains: the static evidence is consistent with, but does not independently prove, that the selected-row method and Ment2 callback registration use the identical object instance.
