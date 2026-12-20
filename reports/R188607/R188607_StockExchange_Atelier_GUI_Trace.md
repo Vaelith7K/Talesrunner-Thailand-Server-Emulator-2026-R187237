@@ -846,3 +846,32 @@ The selected-item path feeding the Sell UI was traced one step earlier than the 
 - Command-10 callsite 0x1401abf40 and serializer 0x140758a40 cross-checked.
 - No item/price/quantity/listing-ID labels or database mappings were inferred.
 - No production server code or SQL was changed; no C# build, database test, packet replay, or live-client test was performed.
+
+
+## 25. Search string writer and R188607 research-repository database inventory
+
+### Search string serialization helper
+
+- The command-3 serializer calls the native string writer at 0x1406bc430.
+- That helper obtains the source std::string byte length, rejects lengths greater than or equal to 0xFF37, writes the length as a 16-bit value, and copies exactly that many bytes from the std::string data pointer into the request buffer.
+- The helper does not perform a visible character-set conversion in this path; it copies the std::string bytes as-is.
+- This confirms the wire representation is a 16-bit byte count followed by raw string bytes. It does not identify the encoding used when the UI search text becomes that std::string, so the server must not assume UTF-8, ANSI, or UTF-16 without tracing the producer.
+
+### Research repository inventory
+
+- The full recursive tree of Vaelith7K/TalesRunner-R188607-Server-Research was checked.
+- It contains no files with a .sql extension.
+- The Stock Exchange-specific resource in that repository remains the client item-name catalog at script/eventchannelrenewal/exchange/essenstockexchangeiteminfo.txt; it is not a marketplace transaction schema.
+- Consequently, the research repository currently provides client resource evidence but no R188607-owned database DDL or stored-procedure contract. No 2021 SQL has been substituted for this missing evidence.
+
+### Implementation consequence
+
+- Keep Search parsing byte-oriented until the UI string producer proves the encoding.
+- The R188607 marketplace database must be designed as a new schema from client-proven behavior and explicit server-side invariants; do not import 2021 table/procedure names or semantics.
+- Before database-backed operations are enabled, finish tracing the sell-price input producer, buy/sell result callback arguments, and remaining listing-row fields.
+
+### Verification
+
+- Native helper 0x1406bc430 inspected; 16-bit length write, byte-count bound, and raw byte-copy call verified.
+- R188607 Research repository recursive tree checked; no SQL files were present in the returned complete tree (truncated=false).
+- No production server code or SQL was changed; no C# build, database test, packet replay, or live-client test was performed.
