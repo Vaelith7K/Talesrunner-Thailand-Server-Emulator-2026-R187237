@@ -2706,3 +2706,33 @@ This section supersedes the incorrect vtable association in Sections 89–90. Th
 - Confirmed: the SalesTableBtn action requests UserSellList; the corresponding selector-15 ACK supplies 24-byte rows; those rows are stored in the manager SellList collection and passed to the SalesTable child refresh method.
 - Still unresolved: semantic names for the six row fields, the business meaning of each row state/value, and the full user-action rules for cancel/get/expiration. Do not label the fields as listing ID, price, quantity, expiry, or status without further native evidence.
 - No handler, DB schema, migration, or acceptance source was changed. No C# build, DB migration execution, packet replay, or live-client test was performed.
+
+
+## 95. R188607 — SalesTable GetBtn, CancleBtn, and ExpirationBtn request paths
+
+### GetBtn → UserPointReceive (command 20)
+- In item-action dispatcher 0x1401ae620, the resource-name comparison at 0x1401ae714–0x1401ae73a matches the six-byte literal GetBtn at 0x141cd0b44.
+- The branch reads the row properties named piece (string at 0x141cd22cc) and index (string at 0x141cd0cac), converts both to u32 values, and logs request_StockExchangeSystem_UserPointReceive (%d)(%d) (literal at 0x141cdda10).
+- It then calls serializer 0x140758c70 at 0x1401ae7e4–0x1401ae7f2 with edx=piece and r8d=index.
+- Serializer 0x140758c70 initializes outer opcode 0x878 (2168), writes inner selector 0x14 (20), then writes piece and index as two u32 values before sending through 0x1406e8f90. The complete request body is 12 bytes: command u32 + piece u32 + index u32.
+- This proves GetBtn is the UI action that issues UserPointReceive; the field names piece/index are native string/property names, not inferred labels.
+
+### ExpirationBtn → UserSellCancel (command 18)
+- In the same item-action dispatcher, the 13-byte resource name ExpirationBtn is matched at 0x1401aeb18–0x1401aeb2e.
+- The branch reads piece and itemNum, then calls wrapper 0x1401bd2b0 at 0x1401aeb93–0x1401aeba3 with the two values and a true flag.
+- Wrapper 0x1401bd2b0 sends outer opcode 2168 / inner command 18 and serializes only the first u32 (piece). The additional itemNum/flag values are retained as local UI state; they are not extra request-body fields.
+
+### CancleBtn → confirmation dialog → UserSellCancel (command 18)
+- The resource name at 0x141cd8748 is CancleBtn (the Client resource spelling), matched in the branch at 0x1401ae814–0x1401ae82a.
+- That branch reads piece and itemNum and stores them at owner offsets +0x430 and +0x434 (0x1401ae863 and 0x1401ae89a), then builds a confirmation dialog rather than immediately sending a packet.
+- The dialog callback record stores function pointer 0x1401ae5f0 at 0x1401ae9e7. The registration call at 0x1401aea5d–0x1401aea6c passes context owner-0x08. Callback 0x1401ae5f0 reads context offsets +0x438/+0x43c, which correspond to the stored owner fields +0x430/+0x434 after that -8 adjustment, and forwards them to wrapper 0x1401bd2b0.
+- Therefore CancleBtn is a confirmation-gated UserSellCancel path, while ExpirationBtn invokes the same command-18 wrapper directly. Both serialize the piece value only. The semantic distinction between the two UI actions should be preserved even though they converge on the same wire command.
+
+### ACK correlation
+- Command 18 receives ACK selector 19; its callback wrapper 0x14163c710 forwards the first ACK u32 to UI method 0x1401be840, which removes the matching row from the SellList collection.
+- Command 20 receives ACK selector 21; wrapper 0x14163c730 forwards the first two ACK u32 values to UI method 0x1401bec90. The UI method uses the first value to find/remove the matching SellList row; the second is included in the event log. The wrapper does not forward the third ACK u32 to that UI method.
+- The precise business meaning of piece, index, and the ACK values beyond these observed data-flow roles remains unproven. Do not rename them to listing ID, payout amount, item number, or price without additional evidence.
+
+### Implementation boundary
+- Confirmed UI/request mapping: GetBtn → command 20 UserPointReceive (piece,index); ExpirationBtn → command 18 UserSellCancel (piece); CancleBtn → confirmation then command 18 UserSellCancel (piece).
+- These mappings do not establish authoritative DB procedures, balance/settlement rules, ownership checks, or server-side transaction semantics. No handler, DB schema, migration, or acceptance source was changed. No C# build, DB migration execution, packet replay, or live-client test was performed.
