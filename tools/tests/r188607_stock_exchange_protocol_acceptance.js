@@ -44,7 +44,7 @@ ok(handler.includes('bodyBytes != SearchFixedBodyBytes + searchBytes'), 'Search 
 ok(handler.includes('reason=no_stock_exchange_service'), 'unimplemented business operations are explicitly withheld');
 
 ok(handler.includes('fields = " listRowKey=" + ReadUInt32LE(packet, 6) + " fdItemNum=" + ReadUInt32LE(packet, 10)'), 'UserBuyItem logs selected LIST row key and itemNum lookup key');
-ok(handler.includes('fields = " inventoryEntryKey=" + ReadUInt32LE(packet, 6)'), 'UserSellItem logs the inventory-entry key candidate');
+ok(handler.includes('fields = " uniqueNumLow32=" + ReadUInt32LE(packet, 6)'), 'UserSellItem logs the inventory-entry key candidate');
 ok(handler.includes('" fdItemNum=" + ReadUInt32LE(packet, 10)'), 'UserSellItem logs selected itemNum');
 ok(handler.includes('" sellingPrice=" + ReadUInt32LE(packet, 14)'), 'UserSellItem logs the parsed SellingPrice');
 ok(handler.includes('fields = " piece=" + ReadUInt32LE(packet, 6)'), 'UserSellCancel logs the native-confirmed piece field');
