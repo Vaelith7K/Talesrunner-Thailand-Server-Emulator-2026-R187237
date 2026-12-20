@@ -2063,16 +2063,16 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 ### Nested SellBtn -> Ment1 -> command 10
 
-- The SellBtn component's secondary subobject at outer-object offset `+0x7a0` has vptr `0x141cdcf38`, installed by the parent constructor `0x1401b1450` at `0x1401b1661). Its vtable slot `+0x28` is the qword at `0x141cdcf60`, which points to `0x1401a98d0`.
-- `0x1401a98d0` is the nested UI-name event dispatcher for this SellBtn component. It adjusts RCX back by 8 bytes to the component at outer offset `+0x798), and its branch at `0x1401a9af2) compares the seven-byte event name against the exact `SellBtn` string at `0x141cd2698`.
-- On that branch, it resolves the child named `Ment1` (string at `0x141cd0bcc`, length 5) and builds a callback registration descriptor containing function pointer `0x1401abf40`. It passes the descriptor and the component's callback registry at `+0x2a0) to registration helper `0x1401a81f0`.
-- Callback `0x1401abf40` reads three values from its component state at offsets `+0x298`, `+0x29c`, and `+0x2a0`; checks the local readiness/pending guards; logs the exact diagnostic key `request_StockExchangeSystem_UserSellItem (%d)(%d)(%d)` (string at `0x141cddc78)); and calls native serializer `0x140758a40` with those three values.
+- The SellBtn component's secondary subobject at outer-object offset `+0x7a0` has vptr `0x141cdcf38`, installed by the parent constructor `0x1401b1450` at `0x1401b1661`. Its vtable slot `+0x28` is the qword at `0x141cdcf60`, which points to `0x1401a98d0`.
+- `0x1401a98d0` is the nested UI-name event dispatcher for this SellBtn component. It adjusts RCX back by 8 bytes to the component at outer offset `+0x798`, and its branch at `0x1401a9af2` compares the seven-byte event name against the exact `SellBtn` string at `0x141cd2698`.
+- On that branch, it resolves the child named `Ment1` (string at `0x141cd0bcc`, length 5) and builds a callback registration descriptor containing function pointer `0x1401abf40`. It passes the descriptor and the component's callback registry at `+0x2a0` to registration helper `0x1401a81f0`.
+- Callback `0x1401abf40` reads three values from its component state at offsets `+0x298`, `+0x29c`, and `+0x2a0`; checks the local readiness/pending guards; logs the exact diagnostic key `request_StockExchangeSystem_UserSellItem (%d)(%d)(%d)` (string at `0x141cddc78`); and calls native serializer `0x140758a40` with those three values.
 - Serializer `0x140758a40` is the already-identified command-10 `UserSellItem` serializer. This establishes the concrete nested UI action path: SellBtn event -> resolve Ment1 -> register `0x1401abf40` -> command 10. It also explains why the root SellBtn receiver's `0x1401a8860` method is UI/form initialization rather than the packet sender itself.
 
 ### ExpirationBtn -> UserSellList request
 
-- The root event dispatcher branch at `0x1401b4127) resolves `ExpirationBtn`, invokes the receiver at outer-object offset `+0x350), and its constructed vptr resolves slot `+0x10` to `0x1401aced0`.
-- After its UI child setup loop, `0x1401aced0` obtains the current client context through `0x1401bcca0` and directly calls `0x1401bd160` at `0x1401ad1a4)–`0x1401ad1ac`.
+- The root event dispatcher branch at `0x1401b4127` resolves `ExpirationBtn`, invokes the receiver at outer-object offset `+0x350`, and its constructed vptr resolves slot `+0x10` to `0x1401aced0`.
+- After its UI child setup loop, `0x1401aced0` obtains the current client context through `0x1401bcca0` and directly calls `0x1401bd160` at `0x1401ad1a4`–`0x1401ad1ac`.
 - `0x1401bd160` is the parameterless `UserSellList` request path (command 14) already documented in Section 57. Therefore ExpirationBtn triggers the user's sell-list fetch; it is not the UserSellCancel command.
 - Keep the distinct `CancleBtn` path separate. Its confirmation/action route is handled by the other branch and must not be conflated with ExpirationBtn.
 
@@ -2093,5 +2093,5 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 ### Verification and limits
 
-- Rechecked constructor-installed vptr `0x141cdcf38`, its slot target `0x1401a98d0), the SellBtn event comparison, Ment1 child lookup and callback registration, the command-10 callback/serializer callsite, and the ExpirationBtn command-14 callsite.
+- Rechecked constructor-installed vptr `0x141cdcf38`, its slot target `0x1401a98d0`, the SellBtn event comparison, Ment1 child lookup and callback registration, the command-10 callback/serializer callsite, and the ExpirationBtn command-14 callsite.
 - No Stock Exchange handler, DB schema, stored procedure, or business rule was changed. No C# build, packet replay, DB integration test, or live-client test was performed.
