@@ -817,3 +817,32 @@ This confirms the order already recorded in Section 21. It does not establish wh
 - Command-10 caller at 0x1401abf40 inspected; object offsets and argument order were verified.
 - No result-code enum, item/quantity/price meaning, database schema, or transaction policy was inferred.
 - No production server code or SQL was changed; no C# build, database test, packet replay, or live-client test was performed.
+
+
+## 24. Command-10 selected-item producer path: inventory row provenance
+
+The selected-item path feeding the Sell UI was traced one step earlier than the command-10 serializer callsite.
+
+### Native selection behavior
+
+- The selection routine at 0x1401aa7f0 receives a row index and bounds-checks it against a vector whose element stride is 0x18 bytes.
+- It derives the selected row address as vector base + index * 0x18.
+- The 32-bit value at selected-row offset +0x08 is passed to the item-description lookup path, which is then used to populate the Sell UI's ItemName control. This establishes that this selected-row field is used as the item lookup key in the client.
+- The routine copies the selected row's first 32-bit value (offset +0x00) into the UI object's field at +0x29C.
+- It copies the selected row's 64-bit value at offset +0x10 into the UI object's field at +0x2A0.
+- The later command-10 callsite sends object +0x2A0 (low 32 bits), object +0x29C, and object +0x298 as arguments 0, 1, and 2 respectively (see Section 23).
+
+### What this establishes and what it does not
+
+- The Sell UI selection is backed by a 24-byte client-side row structure.
+- The selected row's +0x08 field is used as the item-description lookup key.
+- The row's +0x00 and +0x10 fields are copied into the object later used to prepare the sell request.
+- The third command-10 argument comes from object +0x298; its producer was not identified in this trace.
+- This does not yet prove the server meaning of any of the three command-10 arguments, nor whether the 24-byte selection row is identical to the separate 24-byte USER_SELL_LIST_ACK record described in Sections 20–21. Do not merge those two layouts based on equal stride alone.
+
+### Verification
+
+- Selection routine 0x1401aa7f0 inspected from row-index validation through item-description lookup and field copies.
+- Command-10 callsite 0x1401abf40 and serializer 0x140758a40 cross-checked.
+- No item/price/quantity/listing-ID labels or database mappings were inferred.
+- No production server code or SQL was changed; no C# build, database test, packet replay, or live-client test was performed.
