@@ -2439,3 +2439,17 @@ Research does not contain `gui/lobby/lobby.gui` or `script/EventChannelListInfo.
 2. Find the actual network packet construction/send path by following known Client network manager send functions and their callers, not by treating hash lookup keys as send arguments.
 3. Trace ACK opcode dispatch into the Client receive/deserialize path and recover exact payload layouts.
 4. Preserve the R188607 2,457-row opcode CSV as the mapping source; keep all payload and page-bootstrap claims unproven until call/data-flow evidence is found.
+
+
+## 10. Correction — dispatcher registration pointer address was misidentified
+
+A fresh PE file-offset check of the exact R188607 executable disproves the prior statement that VA `0x141EFA8C0` contains a static code-pointer reference to dispatcher function `0x141242760`.
+
+- `.rdata` starts at VA `0x141C66000`, file offset `0x1C65400`.
+- VA `0x141EFA8C0` therefore corresponds to file offset `0x1EFA8C0`.
+- The bytes at that location decode as the ASCII string `GoBuff` (followed by padding), not the 8-byte address of `0x141242760`.
+- The earlier raw byte search reported file offset `0x1EFA8C0` as a hit for the numeric function address, but that was an offset/VA coordinate mix-up. It is not a pointer xref and cannot establish dispatcher registration ownership.
+
+Withdraw the previous claim that a static registration reference at VA `0x141EFA8C0` was found. The dispatcher function at VA `0x141242760` and its `EventChannelBtn` name-match branch remain independently observed, but the registration owner/class and serialized control-action binding remain unknown. Continue by locating genuine code references using the corrected VA-to-file-offset conversion and inspecting candidate registration tables before asserting an owner.
+
+No production Server source, opcode mapping, SQL/schema, or runtime configuration changed. No build or live Client test was performed.
