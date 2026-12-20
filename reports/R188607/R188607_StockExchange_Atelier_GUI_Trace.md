@@ -2204,7 +2204,7 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 ### Verification and limits
 
-- Rechecked the player cache accessor, `0x28-stride copy helper, Stock Exchange inventory-row builder, selected-item extraction, and command-10 callback use.
+- Rechecked the player cache accessor, `0x28`-stride copy helper, Stock Exchange inventory-row builder, selected-item extraction, and command-10 callback use.
 - No Stock Exchange handler, DB schema, stored procedure, or business rule was changed. No C# build, packet replay, DB integration test, or live-client test was performed.
 
 ## 72. Traced the BuyBtn request values back to the selected 16-byte LIST row
@@ -2238,10 +2238,29 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 ## 73. BuyBtn field alignment correction: command 8 sends row dwords +0 and +8
 
-- Re-aligning the 16-byte copy at `0x1401af20a` with the Buy callback reads at `0x1401b13e7) and `0x1401b13ed` shows the second argument is component offset `+0x20), which corresponds to source row offset `+0x08), not source row offset `+0x04`.
+- Re-aligning the 16-byte copy at `0x1401af20a` with the Buy callback reads at `0x1401b13e7` and `0x1401b13ed` shows the second argument is component offset `+0x20`, which corresponds to source row offset `+0x08`, not source row offset `+0x04`.
 - The callback's exact reads are:
   - `+0x18` -> selected LIST row dword `+0x00` (also the DetailInfo key).
   - `+0x20` -> selected LIST row dword `+0x08` (the item-description lookup key / itemNum candidate).
-- Source row dword `+0x04) lands at component offset `+0x1c) and is not read by this Buy callback. Source row dword `+0x0c) lands at component offset `+0x24).
-- Therefore the command-8 body is `command=8, listRowKey=row[0], itemNumLookupKey=row[2]`. Do not use row dword `+0x04) as Buy arg1.
+- Source row dword `+0x04` lands at component offset `+0x1c` and is not read by this Buy callback. Source row dword `+0x0c` lands at component offset `+0x24).
+- Therefore the command-8 body is `command=8, listRowKey=row[0], itemNumLookupKey=row[2]`. Do not use row dword `+0x04` as Buy arg1.
 - This correction supersedes the row+4 statement in the earlier draft of Section 72; Section 72's table and prose have been corrected accordingly. The receiver-identity caveat remains: the static evidence is consistent with, but does not independently prove, that the selected-row method and Ment2 callback registration use the identical object instance.
+
+## 74. R188607 adapter logging updated to preserve the newly resolved request fields
+
+### Source changes on the work branch
+
+- `AgentServer/AgentServer.Packet/StockExchangeR188607Handle.cs` now logs command 8 using the evidence-backed labels `listRowKey` and `itemNumLookupKey` (row dwords `+0x00) and `+0x08)).
+- Command 10 now logs `inventoryEntryKey`, `itemNum`, and `sellingPrice` in wire order. The first field remains explicitly neutral because the native trace has not proven its canonical DB identity.
+- `tools/tests/r188607_stock_exchange_protocol_acceptance.js` now asserts these named field logs in addition to the raw opcode, profile guard, frame accounting, request lengths, and no-fabricated-ACK conditions.
+- The adapter remains deliberately fail-closed: it validates and logs the R188607 request contracts but does not mutate inventory, points, listings, or issue success/error ACKs. No 2021 Exchange handler or stored procedure is referenced.
+
+### Source-level verification
+
+- Fetched the latest handler, ClientConnection dispatch, AgentServer project file, and R188607 opcode table from the work branch and ran 11 in-memory source assertions against them: **11/11 passed**.
+- This was a source-level check only. The repository's Node acceptance script was not executed, and no C# build, live client test, packet replay, or DB integration test was run.
+
+### Current implementation boundary
+
+- The request parser now has useful field-level observability for Buy and Sell, but a real service/DB transaction is still pending.
+- Before adding persistence, the remaining protocol-critical gaps are the canonical identity of `inventoryEntryKey`, semantic naming of Buy's `listRowKey` / `itemNumLookupKey` relationship, and server-side business semantics for the remaining response fields. Keep those values lossless and do not fabricate a legacy DB mapping.
