@@ -255,3 +255,51 @@ A further source audit traced the actual receive boundary and the profile-specif
 ### Evidence boundary
 
 This audit verifies the server-side routing mechanics and identifies the exact insertion boundary. It does not identify the Stock Exchange's inner command values, request layouts, ACK layouts, or transaction rules. Those remain gated on R188607 client-native callsite evidence. No production handler, opcode mapping, serializer, database object, or guessed packet structure was added in this increment.
+
+
+## 14. Full Research-repository resource-tree correction and Atelier selector proof
+
+A later direct recursive-tree query against the current main branch of TalesRunner-R188607-Server-Research returned 5,557 tracked entries (not the earlier 1,330-entry snapshot). This exposed a stale limitation statement in Section 8: the current tree does contain the Stock Exchange .data configuration files and catalog. Section 8's older tree count and “no .data files” statement must be read as a historical snapshot observation, not the current repository state. The executable/native callsite limitation remains separate.
+
+### Exact Stock Exchange resource paths confirmed
+
+All seven configuration resources are under script/eventchannelrenewal/exchange/:
+
+| Resource | Git blob SHA |
+|---|---|
+| eventchannelexchange.data | 23624a2a54c49513ee4fd5f19d281c63b51fc72c |
+| eventchannelexchangebuy.data | 3198f354015b44c25012d35711054c46d306b7cb |
+| eventchannelexchangedata.data | 4032b7b60b7416de41ea853f1bf9fc7eed19f929 |
+| eventchannelexchangefinish.data | 2b21df25745685762a800d09e6a34a91ed646f30 |
+| eventchannelexchangesales.data | 6f87ad05e2010ec2a77ead38eb7589ec86f59404 |
+| eventchannelexchangesell.data | 1eb499417e5dc57e4690adf5b4462f8d82ebd673 |
+| eventchannelexchangeyesno.data | c3ffdf0e00313a2e2e50fd40f064b23aa283708f |
+
+The catalog is script/eventchannelrenewal/exchange/essenstockexchangeiteminfo.txt, UTF-16LE, 2,355,392 bytes, blob SHA bfe32177752da946aeb14fc782790772ca8c2de2. The previously recorded 57,937-row / two-column catalog count remains the working inventory result; this pass independently reconfirmed the exact current path and blob.
+
+### Selector and configuration values confirmed from the actual R188607 resources
+
+The main eventchannelexchange.data explicitly contains:
+- SelectIndex = "2";
+- entry "1" points to the 2022 JSCompany Exchange GUI;
+- entry "2" points to gui3/2025_Atelier/Lobby/2025_Atelier_Exchange.gui;
+- entry "3" points to the 2026 21st Anniversary Exchange GUI;
+- for entry "2": FeeItemNum = 0, RequestSize = 50, and SearchSize = 100.
+
+The sibling buy, sales, finish/record, sell-result, and yes/no configuration resources also use SelectIndex = "2" and explicitly select the 2025 Atelier GUI path for their entry "2". This corroborates that the R188607 client selects the 2025 Atelier GUI set consistently across these Stock Exchange surfaces. It also proves the 2025 GUI selection is not inferred merely from the directory name.
+
+eventchannelexchangedata.data separately contains RewardType = 414. This remains a client resource value; it is not evidence of a server DB column or a packet command.
+
+### What this adds — and what it does not
+
+This closes the resource-path/configuration gap and gives a reproducible mapping between selector index 2 and the 2025 Atelier Stock Exchange GUI family. It does not reveal nested command numbers, request field layouts, ACK bodies, server-side fee policy, listing lifecycle, or database transaction semantics. In particular, FeeItemNum = 0 in this selected client config supersedes any assumption that the old selector-1 fee item applies to R188607; it does not establish whether a server-side commission exists by another mechanism.
+
+The catalog and seven config files are client resources. They must be used to understand the R188607 feature and item universe, not treated as a substitute for native packet callsites or a live R188607 server schema. Do not use the legacy 2021 database as implementation evidence.
+
+### Verification
+
+- Current Research main recursive tree: 5,557 entries; not truncated.
+- Seven configuration files: fetched and inspected from current main.
+- Main selector, sibling selector values, GUI paths, request/search sizes, fee item value, and reward type: read directly from the client resources.
+- No Stock Exchange production handler, opcode mapping, SQL procedure, or database schema was changed.
+- No native packet-callsite trace, build, or live-client test was performed.
