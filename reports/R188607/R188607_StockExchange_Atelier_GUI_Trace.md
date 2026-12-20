@@ -372,7 +372,7 @@ These strings establish serialized GUI control identifiers and embedded child-re
 
 ### Verification
 
-- Six principal 2025 Atelier GUI binaries and six related child-dialog binaries were fetched from Research main and inspected in original binary form.
+- Six principal 2025 Atelier GUI binaries and four related child-dialog binaries were fetched from Research main and inspected in original binary form.
 - Exact embedded identity strings, control names, and child-resource path strings were recorded above.
 - No GUI binary was modified.
 - No server code, SQL, opcode table, or production handler was changed.
