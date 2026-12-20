@@ -2345,3 +2345,17 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 - Resolved the manager's RTTI from the vtable's Complete Object Locator, inspected the getter and map-record initialization, and rechecked the MyPoint key reads.
 - No Stock Exchange handler, DB schema, stored procedure, or business rule was changed. No C# build, packet replay, DB integration test, or live-client test was performed.
+
+## 80. Added the first R188607-owned user-point persistence layer
+
+- Added migration `database/migrations/20261220_01_r188607_user_point_balance.sql`, creating `R188607_UserPointBalance` with `fdUserNum`, `fdPointType`, `fdTotalPoint`, and `fdCurrentPoint), plus timestamps and a composite primary key on user + point type.
+- The column types are signed 32-bit integers to match the existing server `Account.UserNum` and `GetUserPoint` serializer's `int` fields. The client point manager stores the same 32-bit values.
+- Added `AgentServer/AgentServer.Database/R188607UserPointRepository.cs` with parameterized text-SQL methods `TryGet`, `Upsert`, and `GetClientMyPointTotal`. The latter sums `fdCurrentPoint` for the two client MyPoint keys (`0x4B1` and `0x4B2`) using unchecked 32-bit arithmetic to match the client display.
+- Added the repository to `AgentServer/AgentServer.csproj` and created `tools/tests/r188607_user_point_balance_acceptance.js`.
+- This is an isolated R188607 table; it has no foreign key to an unverified account/inventory schema and does not call any 2021 Exchange procedure. It stores generic point types, not just the two currently displayed by Stock Exchange.
+
+### Verification and limits
+
+- Fetched the committed migration, repository, project file, ACK serializer, opcode table, and acceptance script from the work branch. Ran 15 in-memory source assertions: **15/15 passed**.
+- The Node acceptance script itself has not been executed. The SQL migration has not been run against MariaDB, the C# project has not been built, and no live-client or packet replay test has been performed.
+- The repository is not yet wired into StockExchange command 20 or USERPOINT_VER2_REQ. The client ACK parser's update call still needs to be traced before sending USERPOINT_VER2_ACK from a Stock Exchange transaction.
