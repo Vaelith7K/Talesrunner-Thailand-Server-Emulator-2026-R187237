@@ -1154,3 +1154,42 @@ No server code change was required. The current R188607 adapter's fixed request 
 - Current `StockExchangeR188607Handle.cs` and its static acceptance script fetched from the target branch and inspected.
 - Fixed body lengths and byte offsets compared with native request serializers and GUI wrapper callsites.
 - No code was changed in this audit. No C# build, DB integration test, packet replay, or live-client test was performed.
+
+
+
+## 34. POINT_RECEIVE_ACK callback ABI and interface-resolution boundary
+
+A focused re-read of the native dispatcher block for selector 21 confirms the exact register-level callback ABI. This narrows the remaining work from packet layout to resolving the concrete callback implementation and its downstream UI consumers.
+
+### Three success values and call order
+
+At selector-21 dispatch target 0x1407bb8c2:
+
+1. The dispatcher reads the status u32. A nonzero status follows the generic error callback path.
+2. On success, it reads three consecutive u32 values into locals at RBP-0x30, RBP-0x2c, and RBP-0x28.
+3. Immediately before the virtual call, it loads:
+   - EDX from RBP-0x30 (first success value);
+   - R8D from RBP-0x2c (second success value);
+   - R9D from RBP-0x28 (third success value).
+4. RCX is the interface object loaded from dispatcher_this + 0x6618. The dispatcher calls that object's vtable entry at byte offset +0x32A8.
+
+This is a direct three-u32 callback, in wire order. It is not a two-field callback at the packet-dispatch boundary.
+
+### Setter/interface investigation
+
+The field at dispatcher_this + 0x6618 is populated through a small setter at 0x1406c3ad0, whose only instruction is a pointer store to [RCX+0x6618]. The executable contains that function address in a function-pointer table, but no direct call instruction to the setter was found in the full disassembly. Numerous forwarding thunks in the 0x1406e9a60–0x1406ebxxx region dereference the same +0x6618 field and dispatch through other vtable offsets; those thunks establish that this is a shared interface/delegate object, but do not identify the concrete Stock Exchange callback class.
+
+The callback implementation is therefore still unresolved. Do not name the three values or map them to the request's `piece` and `index` fields until the concrete implementation or its consumers are found.
+
+### Reconciliation with earlier UI observations
+
+The earlier observation of a UI-level UserPointReceiveOK method receiving two values is not the dispatcher contract. It may be a downstream wrapper or a different UI callback. The native receive boundary is unambiguous: selector 21 supplies three success u32 values to virtual slot +0x32A8. Any two-value UI observation must be traced through the interface implementation before being treated as equivalent.
+
+### Verification and limits
+
+- Re-read dispatcher instructions 0x1407bb8c2–0x1407bb93f in the supplied R188607 executable.
+- Confirmed the three sequential u32 reads, their local offsets, and the EDX/R8D/R9D call argument order.
+- Confirmed the callback receiver is loaded from [dispatcher_this+0x6618] and the virtual slot is +0x32A8.
+- Inspected the sole setter body at 0x1406c3ad0 and searched the full disassembly for direct call/jump references to it; none were present.
+- Inspected forwarding thunks that dereference +0x6618; they did not resolve the concrete callback class.
+- No request/response field semantics, DB schema, or transaction behavior inferred. No code or DB changed. No C# build, DB integration test, packet replay, or live-client test was performed.
