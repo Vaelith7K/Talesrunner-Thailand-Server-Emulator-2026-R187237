@@ -1545,3 +1545,27 @@ Field +0x10 behaves as a one-based request position/counter in this UI path beca
 - Inspected serializer `0x1407584a0`, confirming command 4 followed by EDX then R8D.
 - Confirmed both caller branches use the same serializer and preserve the +0x08 value.
 - No server-side meaning, DB key, or transaction rule was inferred. No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
+
+
+## 46. BUY_ACK → DetailInfo → CONTENT_ACK UI key continuity
+
+The previously observed BUY_ACK follow-up was correlated with the DetailInfo request handler and the CONTENT_ACK UI consumer.
+
+### Confirmed client flow
+
+1. USER_BUY_ACK selector 9 reaches wrapper `0x14163c3a0` and UI method `0x1401bdef0`.
+2. The UI method passes the first BUY_ACK u32 unchanged to DetailInfo request command 6.
+3. DetailInfo method `0x1401bce60` stores that request value into both UI object fields +0x18 and +0x1C, marks its pending-detail flag at +0x9E, and serializes command 6 followed by that same u32.
+4. CONTENT_ACK UI method `0x1401bdd20` later uses the value in +0x18 as its row-match key in the non-positive first-field branch, then resets +0x18 to zero. In its positive branch, the first incoming u32 is used as the match key instead.
+
+### What this establishes
+
+The first BUY_ACK value is not merely logged: it becomes the DetailInfo request value and is retained as the UI's pending content key. The CONTENT_ACK consumer uses that retained value to locate a row in the 16-byte list collection when processing its removal branch.
+
+This proves a client-side key continuity across BUY_ACK, DetailInfo, and CONTENT_ACK. It does **not** prove the server-side entity type represented by the key. Keep it semantically opaque; do not name it listing ID, item ID, or transaction ID until another native producer or resource binding proves that identity.
+
+### Verification
+
+- Inspected BUY_ACK UI method `0x1401bdef0`, DetailInfo method `0x1401bce60`, and CONTENT_ACK UI method `0x1401bdd20`.
+- Confirmed first BUY_ACK value is passed unchanged to command 6, stored at +0x18/+0x1C, and +0x18 is later used for the CONTENT_ACK row lookup.
+- No server-side field semantics, SQL schema, or transaction rule was inferred. No server code, SQL, or database schema was changed in this research step. No C# build, DB integration test, packet replay, or live-client test was performed.
