@@ -1456,3 +1456,29 @@ The equality check against 1 is a client-side collection update mode, not proof 
 - Inspected the full UI callback body `0x1401bd870` from argument capture through collection replacement/merge and refresh.
 - Confirmed the 16-byte stride, scalar storage offsets, replacement condition, first-u32 matching, and append/replace behavior.
 - No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
+
+
+## 43. CONTENT_ACK four-field UI state transition
+
+The UI method at `0x1401bdd20`, which receives the four-u32 CONTENT_ACK payload through the resolved +0x3270 callback, was traced through its collection update logic.
+
+### Confirmed field handling
+
+- The method receives a pointer to four consecutive u32 values and reads offsets +0, +4, +8, and +12.
+- All four values are included in the UI event log in their original order.
+- The first value at +0 is used as the branch discriminator for collection handling:
+  - If it is positive, the method searches the UI's 16-byte-row collection for a row whose first u32 matches this value and replaces that row with the first 16 bytes of the incoming four-u32 structure.
+  - If it is not positive, the method searches using the current key stored in UI object field +0x18 and removes the matching 16-byte row, if found.
+- After either branch, the method resets UI object field +0x18 to zero and copies all 16 bytes of the incoming structure to UI object offset +0x68.
+- The method then refreshes the related view/state and clears its pending content state flag.
+
+### Interpretation boundary
+
+This is a client-side state transition, not a server-side definition of the four fields. The first value behaves as an update/remove discriminator in this UI method, but it is not proven to be a status code, listing ID, item ID, or result enum. The remaining three values are stored and logged as opaque u32 values. Do not derive database columns or transaction rules from these offsets alone.
+
+### Verification
+
+- Inspected the full method at `0x1401bdd20` from four-field reads through row search/replace/remove and UI refresh.
+- Confirmed 16-byte collection stride, match-key comparisons, +0x18 reset, and 16-byte copy to +0x68.
+- Cross-checked the callback route from selector 7 through vtable slot +0x3270 to the four-field UI consumer.
+- No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
