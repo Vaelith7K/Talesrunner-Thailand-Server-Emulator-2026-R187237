@@ -1482,3 +1482,37 @@ This is a client-side state transition, not a server-side definition of the four
 - Confirmed 16-byte collection stride, match-key comparisons, +0x18 reset, and 16-byte copy to +0x68.
 - Cross-checked the callback route from selector 7 through vtable slot +0x3270 to the four-field UI consumer.
 - No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
+
+
+## 44. FINISH_LIST_ACK and SELL_LIST_ACK UI collection materialization
+
+The concrete callback wrappers at `0x14163c4c0` and `0x14163c600` were inspected beyond their event-log calls to establish how each ACK record array is installed into the client UI state.
+
+### FINISH_LIST_ACK (selector 17)
+
+- Wrapper: `0x14163c4c0`; receives the 20-byte-row container.
+- Computes row count from `(end - begin) / 20`.
+- Clears the UI object's pending FinishList flag at offset +0xA2.
+- Copies the incoming records into the UI-owned collection beginning at object offset +0x38.
+- Calls the associated UI refresh/materialization helper with the resulting collection and count.
+- The record fields are not individually renamed by this wrapper.
+
+### SELL_LIST_ACK (selector 15)
+
+- Wrapper: `0x14163c600`; receives the 24-byte-row container.
+- Computes row count from `(end - begin) / 24`.
+- Clears the UI object's pending SellList flag at offset +0xA3.
+- Copies the incoming records into the UI-owned collection beginning at object offset +0x50.
+- Calls the associated UI refresh/materialization helper.
+- The record fields are not individually renamed by this wrapper.
+
+### Reconciliation
+
+These wrapper bodies independently confirm the record strides from the packet parsers and show that FinishList and SellList are stored in separate UI collections. The later cancel and point-receive UI methods operate on the SellList collection at +0x50 using its first u32 as the row-match key. No corresponding field-level consumer mapping for the 20-byte FinishList rows is established here.
+
+### Verification and limits
+
+- Inspected wrappers `0x14163c4c0` and `0x14163c600` from container argument through row-count calculation, UI flag update, collection copy, and refresh call.
+- Confirmed /20 and /24 row counts, separate UI collection offsets +0x38 and +0x50, and pending flags +0xA2 and +0xA3.
+- Did not assign business names to record fields or infer transaction semantics from helper names.
+- No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
