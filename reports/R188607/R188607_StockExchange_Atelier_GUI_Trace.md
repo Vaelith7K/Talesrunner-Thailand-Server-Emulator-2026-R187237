@@ -2218,7 +2218,7 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 - The selected-row method `0x1401af130` receives a pointer to a 16-byte row in RDX and copies all 16 bytes into its component state at `+0x18` with `movups` at `0x1401af207`–`0x1401af20a`.
 - It then reads the row's first u32 and calls `0x1401bce60` (DetailInfo, command 6) with that value at `0x1401af20e`–`0x1401af218`.
-- This establishes that the first two u32 values consumed by the Buy callback have a direct candidate source in the selected 16-byte row: row dword `+0x00` becomes component `+0x18`, and row dword `+0x08` becomes component `+0x20`. Row dword `+0x04` is stored at component `+0x1c` and is not read by the Buy callback. The first dword is independently confirmed as the DetailInfo lookup key.
+- This establishes the first two u32 values consumed by the Buy callback from the selected 16-byte row: row dword `+0x00` becomes component `+0x18`, and row dword `+0x08` becomes component `+0x20`. Row dword `+0x04` is stored at component `+0x1c` and is not read by the Buy callback. The first dword is independently confirmed as the DetailInfo lookup key.
 - The 16-byte row's other fields remain as previously documented: row `+0x08` feeds the item-description lookup, and row `+0x0c` feeds numeric formatting. Do not assign a semantic name to row `+0x04`; it is not one of the two BuyBtn wire arguments.
 
 ### Buy request contract at the client boundary
@@ -2228,7 +2228,7 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 | arg0 (u32) | selected LIST row dword `+0x00`; also sent as DetailInfo key | `listRowKey` |
 | arg1 (u32) | selected LIST row dword `+0x08`; used for item-description lookup | `itemNum` lookup key |
 
-- The direct dataflow from row copy to callback context is consistent with the two methods operating on the same component context, but the static evidence inspected so far does not independently prove that the `0x1401af130` receiver and the `Ment2` registration receiver are the identical object instance. Preserve the raw field mapping; do not overstate the object join.
+- The same-object join is confirmed by the adjusted-this and constructor/vtable chain documented in Section 75.
 - The 16-byte row is the client-side ListAck row, not a 2021 database row. Its dwords at offsets `+0x00` and `+0x08` are the two values sent by command 8.
 
 ### Verification and limits
@@ -2244,7 +2244,7 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
   - `+0x20` -> selected LIST row dword `+0x08` (the item-description lookup key / itemNum candidate).
 - Source row dword `+0x04` lands at component offset `+0x1c` and is not read by this Buy callback. Source row dword `+0x0c` lands at component offset `+0x24`.
 - Therefore the command-8 body is `command=8, listRowKey=row[0], itemNumLookupKey=row[2]`. Do not use row dword `+0x04` as Buy arg1.
-- This correction supersedes the row+4 statement in the earlier draft of Section 72; Section 72's table and prose have been corrected accordingly. The receiver-identity caveat remains: the static evidence is consistent with, but does not independently prove, that the selected-row method and Ment2 callback registration use the identical object instance.
+- This correction supersedes the row+4 statement in the earlier draft of Section 72; Section 72's table and prose have been corrected accordingly. The same-object join is confirmed by the constructor/vtable chain in Section 75.
 
 ## 74. R188607 adapter logging updated to preserve the newly resolved request fields
 
@@ -2263,4 +2263,31 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 ### Current implementation boundary
 
 - The request parser now has useful field-level observability for Buy and Sell, but a real service/DB transaction is still pending.
-- Before adding persistence, the remaining protocol-critical gaps are the canonical identity of `inventoryEntryKey`, semantic naming of Buy's `listRowKey` / `itemNumLookupKey` relationship, and server-side business semantics for the remaining response fields. Keep those values lossless and do not fabricate a legacy DB mapping.
+- Before adding persistence, the remaining protocol-critical gaps are the canonical identity of `inventoryEntryKey` and server-side business semantics for the remaining response fields. Keep those values lossless and do not fabricate a legacy DB mapping.
+
+## 75. Proven same-object join between GetBtn row selection and the Ment2 Buy callback
+
+### Parent and subobject identity
+
+- The main event dispatcher `0x1401b3f40` is invoked on the secondary base at outer-object `+0x08); its RBX therefore represents outer-object `+0x08`.
+- On the GetBtn branch, the callsite at `0x1401b41f0) forms RCX as `rbx + 0x280`, which is outer-object `+0x288), and calls `0x1401af130`.
+- The parent constructor `0x1401b1450` initializes the subobject at outer-object `+0x288) with vptr `0x141cdcb70` at `0x1401b15b0). Its vtable slot `+0x28) is `0x1401b08c0` (qword at `0x141cdcb98`).
+- The `0x1401b08c0` virtual method calls `0x1401b0ad0` with the same subobject pointer. `0x1401b0ad0` registers the `Ment2` callback `0x1401b13d0` and stores that same pointer as callback context at `0x1401b0f88). Thus the callback context is outer-object `+0x288), not a separate guessed object.
+
+### Row-to-wire field alignment
+
+- `0x1401af130` receives the selected 16-byte LIST row and copies it to `this + 0x18). Because its `this) is outer-object `+0x288), the row is stored at outer-object `+0x2a0).
+- Buy callback `0x1401b13d0` reads callback-context offsets `+0x18) and `+0x20). Since its context is the same outer-object `+0x288), these are exactly the first and third dwords of the copied row:
+  - callback `+0x18` = outer `+0x2a0` = row dword `+0x00`.
+  - callback `+0x20` = outer `+0x2a8` = row dword `+0x08`.
+- This closes the previous identity gap. Command 8 sends row dword `+0x00) (listRowKey / DetailInfo key) and row dword `+0x08) (itemNum lookup key). Row dword `+0x04) and row dword `+0x0c) are not the two Buy request arguments.
+
+### Result
+
+- The command-8 argument mapping in Sections 72–73 is now confirmed by a complete same-object chain: parent constructor -> secondary-base vptr -> GetBtn selection method -> copied LIST row -> Ment2 callback context -> UserBuyItem serializer.
+- No further semantic alias is needed for the two wire values beyond `listRowKey` and `itemNumLookupKey`; preserve the exact u32 values.
+
+### Verification and limits
+
+- Rechecked the constructor's vptr assignment, vtable slot target, main dispatcher this-adjustment, GetBtn callsite, Ment2 callback registration context, selected-row copy, and Buy callback reads.
+- No Stock Exchange handler, DB schema, stored procedure, or business rule was changed. No C# build, packet replay, DB integration test, or live-client test was performed.
