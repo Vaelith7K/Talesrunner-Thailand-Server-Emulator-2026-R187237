@@ -4020,3 +4020,12 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Do not equate the 7 raw EventChannelRenewal request capture routes with top-level Atelier entry/bootstrap; no proven link. Correct native guard interpretation: helper condition `[object+0xD4] == 1` branches away from the generic `LobbyBtn` callback. The visible EventChannelBtn -> LobbyBtn edge remains unproven.
 - Audit report updated in commit `d4d0b1b2ed81b92ea73376f2fc5415e190175a27`. No production C#/opcode/SQL/config changes, build, or live Client test performed.
 - Next: resolve EventChannelBtn serialized action binding or runtime callback; tie type 47 to the exact native open path; trace the 2025 Atelier initialization/data loaders independently; implement only proven R188607 request/ACK contracts.
+
+
+### 2026-12-21 — Native EventChannelBtn dispatch branch
+- Exact R188607 Client executable SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Native Lobby/UI dispatcher at VA `0x141242FC5` compares the runtime control name against `EventChannelBtn` (string VA `0x141EFA650`). This confirms a dedicated Client name-match branch, not merely an unused GUI string.
+- The matching branch proceeds through UI transition/cleanup code and calls `0x14164B5B0`; it does not directly call `CTRNetPlayManager::openEventChannel` at `0x14164CF00`. The latter remains a separate generic `LobbyBtn` route via `0x14102B520`, with its own guards.
+- `0x14164B5B0` dispatches on a Client mode/type value in range 0x34–0x55 via a jump table. Semantics and relationship to Atelier still unresolved; do not infer a network packet from this routine.
+- No production code/opcode/SQL/config changes, build, or live Client test. Audit report updated at commit `61702177b5af34a57ea8826b0eb7d12674415686`.
+- Next: identify dispatcher caller/class and state semantics; reverse relevant `0x14164B5B0` switch cases; trace type 47/index 45 into Atelier GUI loader and first network action; do not merge with `LobbyBtn` route absent a proven edge.
