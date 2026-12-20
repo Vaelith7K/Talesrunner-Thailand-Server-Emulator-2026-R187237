@@ -2487,3 +2487,20 @@ Further disassembly around `0x1401B3F40` identified a neighboring method family 
 - Fetched all new files and project/connection readbacks from the GitHub branch. Ran 23 in-memory source assertions: **23/23 passed**.
 - The acceptance script was added but has not been executed. The SQL migration has not been run against MariaDB; C# has not been built; no live-client request or ACK replay has been performed.
 - Request mode 0/1 semantics, status nonzero meanings, and the source of storage items/attributes in the database remain open. The ACK serializer and repository are committed foundations, not yet connected to the capture-only request handler.
+
+
+## 84. Corrected button-name attribution: the +0x348 receiver belongs to SalesTableBtn, not ExpirationBtn
+
+A direct decode of the exact string operands in `0x1401B3F40` exposes an important naming error in earlier notes. This section supersedes the attribution of the `owner+0x348` call as an ExpirationBtn action:
+
+- At `0x1401B40EE`, the dispatcher compares the event name against the string at VA `0x141CD2698`, which decodes to **`SellBtn`**. On a match, it forms `owner+0x790` and invokes that receiver's vtable slot `+0x10` at `0x1401B4110`.
+- At `0x1401B4127`, the dispatcher compares against VA `0x141CDD788`, which decodes to **`SalesTableBtn`**. On a match, it forms `owner+0x348` and invokes that receiver's vtable slot `+0x10` at `0x1401B4141`.
+- The string **`ExpirationBtn`** is a different resource at VA `0x141CDD700`. It is referenced by a separate UI-control resolution path around `0x1401AE475` (13-byte resource lookup through `0x1416D6C70`) and a separate name comparison around `0x1401AEB20`. Those references do not occur in the `0x1401B3F40` SellBtn / SalesTableBtn branches.
+- Therefore, the established button-to-receiver mapping is **SellBtn → owner+0x790** and **SalesTableBtn → owner+0x348**. Do not label the latter receiver as ExpirationBtn. The ExpirationBtn path is distinct and its eventual callback / request relationship still needs its own trace.
+- The earlier Section 59/60/61/62/63/82/83 wording that associated the `+0x348` receiver with ExpirationBtn should be treated as superseded by this direct string-operand decode.
+
+### Evidence boundary
+
+- Confirmed from native string operands and branch-local address formation: the two names and their receiver offsets above.
+- Not confirmed: the concrete virtual targets at either receiver's slot `+0x10`, whether SalesTableBtn triggers any Stock Exchange protocol command, or how the separate ExpirationBtn UI path connects to the Stock Exchange request wrappers.
+- No server handler, database schema, migration, or acceptance source was changed. No C# build, DB migration execution, packet replay, or live-client test was performed.
