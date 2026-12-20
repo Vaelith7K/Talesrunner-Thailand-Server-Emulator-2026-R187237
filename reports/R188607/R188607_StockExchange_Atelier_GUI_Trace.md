@@ -377,3 +377,51 @@ These strings establish serialized GUI control identifiers and embedded child-re
 - No GUI binary was modified.
 - No server code, SQL, opcode table, or production handler was changed.
 - No native callback mapping, packet layout, build, or live-client test was claimed.
+
+
+## 17. Full selector-2 configuration audit and resource-path casing
+
+All seven Stock Exchange configuration resources were fetched again as UTF-8 text and parsed with trailing-comma tolerance where required. This pass compares selector entries 1, 2, and 3 instead of only reading the active selector.
+
+### Selector matrix
+
+| Resource | Active selector | Selector 2 GUI / piece | Selector-2 feature values |
+|---|---:|---|---|
+| eventchannelexchange.data | 2 | Main Exchange + ItemDlg | FeeItemNum=0; RequestSize=50; SearchSize=100; GuideName="null" |
+| eventchannelexchangesales.data | 2 | SalesTablePopup + ItemDlg | GUI references only |
+| eventchannelexchangesell.data | 2 | SellOk + ItemDlg | GUI references only |
+| eventchannelexchangebuy.data | 2 | BuyOk | GUI reference only |
+| eventchannelexchangefinish.data | 2 | SalesTablePopup_RecordPopup + ItemDlg | GUI references only |
+| eventchannelexchangeyesno.data | 2 | OKPopup | GUI reference only |
+| eventchannelexchangedata.data | N/A | No GUI selector object | RewardType=414 |
+
+For the five selector-indexed GUI families that define entries 1, 2, and 3, selector 2 consistently selects the 2025 Atelier paths; the yes/no file defines selectors 2 and 3 and selects 2. All six GUI configuration files set SelectIndex to the string "2". The separate data file contains only RewardType=414.
+
+### Legacy-versus-selected values
+
+The main Exchange config provides a direct selector comparison:
+- Selector 1 (2022 JSCompany): FeeItemNum=101099, RequestSize=50, SearchSize=100.
+- Selector 2 (2025 Atelier): FeeItemNum=0, RequestSize=50, SearchSize=100.
+- Selector 3 (2026 21st Anniversary): FeeItemNum=0, RequestSize=50, SearchSize=100.
+
+Therefore the selected R188607 client configuration does not specify the old selector-1 fee item 101099. This is stronger than merely observing a zero in isolation, but it still only establishes the selected client resource value; it does not prove the server's complete commission/fee policy. The GUI labels Commission and Limit remain display/input controls, not authoritative business rules.
+
+### Resource path case comparison
+
+Every selector-2 GUI and piece path was compared with the tracked Research repository tree. The referenced paths resolve to tracked files when compared case-insensitively, but the stored path strings use mixed-case directory/file names (for example, gui3/2025_Atelier/Lobby/2025_Atelier_Exchange.gui) while the tracked tree stores lowercase names (gui3/2025_atelier/lobby/2025_atelier_exchange.gui). This casing difference applies to the selector-2 GUI family and its piece resources.
+
+This is a repository/resource-path casing observation only. Do not rewrite client resources or infer a server-side path-resolution rule from it. Windows client filesystem lookup is commonly case-insensitive, whereas a case-sensitive environment would require deliberate normalization if these paths were ever resolved there. Any server loader behavior must be verified from its own code and runtime.
+
+### Source-format note
+
+eventchannelexchangeyesno.data contains trailing commas after object properties, so strict JSON.parse rejects the raw text. The values above were read using a trailing-comma-tolerant parse; the source file was not modified. Do not “fix” or reserialize this client resource as part of server implementation.
+
+### Verification and boundaries
+
+- All seven config resources were fetched from Research main and their current blob SHAs matched the previously recorded values.
+- Six GUI selector files report SelectIndex="2".
+- All selector-2 GUI/piece references matched tracked paths case-insensitively; none matched exact tracked path casing.
+- Selector 1/2/3 main Exchange FeeItemNum and shared request/search sizes were compared directly.
+- eventchannelexchangeyesno.data trailing-comma syntax was recorded; source untouched.
+- No server code, SQL, opcode mapping, GUI resource, or production handler was changed.
+- This resource audit still does not expose Stock Exchange packet subcommands, request/ACK layouts, callback addresses, or server transaction semantics.
