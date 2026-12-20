@@ -2448,12 +2448,13 @@ Further disassembly around `0x1401B3F40` identified a neighboring method family 
 
 ## 85. Client-side Sell eligibility and the 24-byte row's derived attribute block
 
-- In builder `0x1401a9403`, the source record's `fdItemNum) is looked up in the current client ItemDesc manager. The Sell projection is skipped unless the resolved ItemDesc object has dword `+0x20 == 3). The code then reads a secondary pointer at object offset `+0xb0`.
-- The semantic name of ItemDesc offset `+0x20` has not been proven. Do not label it `fdType`, `fdItemKind`, or any other DB column yet; the current confirmed rule is only the literal numeric comparison to 3.
-- For eligible items, the builder calls `0x141bcca0) and searches a separate 16-byte-record vector keyed by `fdItemNum). If a matching record exists, its 16 bytes are copied into the Sell row's first 16 bytes after the local row buffer is initialized; the final qword at row `+0x10) is the source uniqueNum. This explains the derived 12-byte portion of the 24-byte row, but its field semantics remain unresolved.
-- The Sell request itself uses only row `+0x00) (`fdItemNum)) and row `+0x10) (uniqueNum low32); it does not serialize the derived 12-byte block. The block is therefore client-side list/display/filter context, not a proven command-10 request field.
+- In builder `0x1401a9403`, the source record's `fdItemNum` is looked up in the current client ItemDesc manager. The Sell projection is skipped unless the resolved ItemDesc object has dword `+0x20` equal to the literal value `3`. The code then reads a secondary pointer at object offset `+0xb0`.
+- The semantic name of ItemDesc offset `+0x20` has not been proven. Do not label it `fdType`, `fdItemKind`, or any other DB column yet; the confirmed rule is only the literal numeric comparison to 3.
+- For eligible items, the builder calls `0x141bcca0` and searches a separate vector of 16-byte records keyed by `fdItemNum`. If a matching record exists, its 16 bytes are copied into a temporary 16-byte buffer. The builder overwrites the first dword with `fdItemNum`, then appends the source uniqueNum qword as the destination row's final qword.
+- The resulting 24-byte Sell row is therefore: `fdItemNum` (4 bytes), 12 derived bytes from the matching attribute record, and uniqueNum (8 bytes). The semantics of those 12 derived bytes remain unresolved.
+- The Sell request itself uses only row offset `+0x00` (`fdItemNum`) and row offset `+0x10` (uniqueNum low32); it does not serialize the derived 12-byte block. That block is client-side list/display/filter context, not a proven command-10 request field.
 
 ### Verification and limits
 
-- Confirmed the literal ItemDesc `+0x20 == 3) gate, secondary pointer offset `+0xb0), the 16-byte attribute-vector lookup keyed by item number, and the 24-byte row copy.
+- Confirmed the literal ItemDesc offset `+0x20 == 3` gate, secondary pointer offset `+0xb0`, the 16-byte attribute-vector lookup keyed by item number, and the 24-byte row construction.
 - The ItemDesc field name and the 16-byte record schema remain unknown. No server-side eligibility rule or storage-attribute DB table was added from these offsets alone.
