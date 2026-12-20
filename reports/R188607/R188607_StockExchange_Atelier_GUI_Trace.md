@@ -2592,3 +2592,20 @@ This section corrects the address conversion written in Section 88. The raw file
 - Not proven: that the object initialized by `0x14019C0D0` or `0x14019C2D0` is the SalesTableBtn receiver at `owner+0x348`, or that its vptr is the runtime vptr read at `0x1401B413E`.
 - Next step: follow the larger owner allocation and the write to its `+0x348` subobject, then compare the runtime vptr value against `0x141CDC610`. Until that same-object link is established, do not claim the SalesTableBtn virtual target or map it to a Stock Exchange command.
 - No handler, database, migration, or acceptance code was changed. No C# build, database migration execution, packet replay, or live-client test was performed.
+
+## 90. Constructor-layout correlation and adjustor-thunk boundary for the SalesTableBtn receiver
+
+A targeted re-read of the native disassembly around `0x140152770`, `0x14019C0D0`, `0x14019C2D0`, and the adjacent thunks establishes the following:
+
+- Allocation path `0x1401527B6` requests exactly `0x328` bytes, zeroes that allocation, and calls constructor `0x14019C0D0` with the returned pointer as `this`.
+- Constructor `0x14019C0D0` installs several interface/base vptrs at offsets `0`, `+0x08`, `+0x18`, and `+0x28`. In particular, it writes table VA `0x141CDC610` at object offset `+0x28`. That table's slot `+0x10` resolves to `0x1401B3F40`.
+- The constructor then initializes embedded containers and fields through offsets at least `+0x320`; the requested allocation size is `0x328`. This is a self-contained 0x328-byte object. The `+0x28` vptr therefore cannot be directly equated with the dispatcher receiver at `owner+0x348` without a separate owner/subobject relationship.
+- Constructor-like routine `0x14019C2D0` also installs the same vptr table at its own `this+0x28`, but is reached in the examined code through two adjustor thunks: `0x1401A384C` subtracts 8 from RCX; `0x1401A385C` subtracts 0x18 from RCX; both tail-jump to `0x14019C2D0`. This is evidence of multiple-inheritance/interface subobject adjustment for callers of those thunks, not proof that either adjusted object is the Stock Exchange owner.
+- The direct allocation/constructor chain above creates an object whose own `+0x28) virtual slot can dispatch to `0x1401B3F40`. It does **not** prove that the SalesTableBtn receiver at `owner+0x348` points to that table; the required assignment or enclosing-object allocation has not been located.
+
+### Result
+
+- Confirmed: the `0x1401B3F40` table candidate is installed at `this+0x28` by two constructor paths; one path is backed by a concrete 0x328-byte allocation; two adjustor thunks alter RCX by 8 and 0x18 before entering the second constructor.
+- Not proven: the allocated 0x328-byte object is embedded at `owner+0x320`, is the dispatcher owner itself, or supplies the runtime vptr loaded from `owner+0x348`.
+- Next trace: identify the owner allocation/registration that receives this 0x328-byte object or stores its interface pointer, and trace the exact pointer passed as RCX to `0x1401B3F40`. The SalesTableBtn command mapping remains unresolved.
+- No server handler, database schema, migration, or acceptance source was changed. No C# build, database migration execution, packet replay, or live-client test was performed.
