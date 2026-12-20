@@ -2242,7 +2242,7 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 - The callback's exact reads are:
   - `+0x18` -> selected LIST row dword `+0x00` (also the DetailInfo key).
   - `+0x20` -> selected LIST row dword `+0x08` (the item-description lookup key / itemNum candidate).
-- Source row dword `+0x04` lands at component offset `+0x1c` and is not read by this Buy callback. Source row dword `+0x0c` lands at component offset `+0x24).
+- Source row dword `+0x04` lands at component offset `+0x1c` and is not read by this Buy callback. Source row dword `+0x0c` lands at component offset `+0x24`.
 - Therefore the command-8 body is `command=8, listRowKey=row[0], itemNumLookupKey=row[2]`. Do not use row dword `+0x04` as Buy arg1.
 - This correction supersedes the row+4 statement in the earlier draft of Section 72; Section 72's table and prose have been corrected accordingly. The receiver-identity caveat remains: the static evidence is consistent with, but does not independently prove, that the selected-row method and Ment2 callback registration use the identical object instance.
 
