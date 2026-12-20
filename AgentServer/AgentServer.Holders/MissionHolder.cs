@@ -453,6 +453,7 @@ namespace AgentServer.Holders
 		private static void Mission_LoadCollectionMissionInfo()
 		{
 			CollectionMissionInfo.Clear();
+			int loadedRows = 0;
 			try
 			{
 				using MySqlConnection mySqlConnection = new MySqlConnection(Conf.Connstr);
@@ -469,12 +470,16 @@ namespace AgentServer.Holders
 						v.Add(missionNum);
 						return v;
 					});
+					loadedRows++;
 				}
 			}
 			catch (Exception ex)
 			{
 				Log.Error("Mission_LoadCollectionMissionInfo Error:{0}", ex.Message);
 			}
+			CollectionMissionInfo.TryGetValue(175, out List<int> atelierType175);
+			Log.Information("Mission_LoadCollectionMissionInfo rows={Rows} types={Types} atelierType175={AtelierType175}",
+				loadedRows, CollectionMissionInfo.Count, atelierType175 != null ? atelierType175.Count : 0);
 		}
 
 		public static void Mission_LoadToDayMissionInfo(bool init = true)
