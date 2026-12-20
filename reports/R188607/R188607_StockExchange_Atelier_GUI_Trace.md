@@ -1264,8 +1264,8 @@ A follow-up pass used the named R188607 UI event strings as xref anchors. This i
 | `OnRecvStockExchangeSystem_UserBuyOK (%d)(%d)` | wrapper `0x14163c3a0` -> UI method `0x1401bdef0` | Two u32 values. |
 | `OnRecvStockExchangeSystem_UserSellOK (%d)(%d)` | wrapper `0x14163c3d0` -> UI method `0x1401be4f0` | Two u32 values. |
 | `OnRecvStockExchangeSystem_UserSellCount (%d)` | `0x14163c400` | One u32 value; stored in the UI object's field at +0x88. |
-| `OnRecvStockExchangeSystem_UserSellList (%d)` | `0x14163c4c0` | Container pointer; count is derived using a 24-byte row stride. |
-| `OnRecvStockExchangeSystem_UserFinishList (%d)` | `0x14163c600` | Container pointer; count is derived using a 20-byte row stride. |
+| `OnRecvStockExchangeSystem_UserSellList (%d)` | `0x14163c600` | Container pointer; count is derived using a 24-byte row stride. |
+| `OnRecvStockExchangeSystem_UserFinishList (%d)` | `0x14163c4c0` | Container pointer; count is derived using a 20-byte row stride. |
 
 The list callback evidence is consistent with, but independently downstream from, the ACK parser record widths already established: List 16 bytes, SellList 24 bytes, and FinishList 20 bytes. It does not establish semantic names for individual record fields.
 
@@ -1287,3 +1287,39 @@ Do not truncate selector 21 to two values, infer that the third is unused, or ma
 - Inspected the UI methods/wrappers at `0x1401bd870`, `0x1401bdd20`, `0x1401bdef0`, `0x1401be4f0`, `0x14163c400`, `0x14163c4c0`, `0x14163c600`, `0x1401be840`, and `0x1401bec90`.
 - Confirmed the cancel and point-receive UI row-removal key is the first u32 of the 24-byte row.
 - No business meaning was assigned to opaque values. No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
+
+
+## 37. Concrete Stock Exchange callback vtable resolved
+
+The callback interface investigation is now resolved for the four high-offset callbacks. A large native function-pointer table in the R188607 executable begins at file offset `0x1f51308` (VA `0x141f51f08`). Its entries at the exact byte offsets used by the ACK dispatcher match the Stock Exchange UI callback wrappers:
+
+| ACK virtual slot | Table target | Resolved callback |
+|---:|---:|---|
+| +0x3290 | `0x14163c4c0` | `OnRecvStockExchangeSystem_UserFinishList`; 20-byte rows |
+| +0x3298 | `0x14163c600` | `OnRecvStockExchangeSystem_UserSellList`; 24-byte rows |
+| +0x32A0 | `0x14163c710` | `OnRecvStockExchangeSystem_UserSellCancelOK`; one u32 |
+| +0x32A8 | `0x14163c730` | `OnRecvStockExchangeSystem_UserPointReceiveOK`; forwards two u32 values |
+
+The table-slot matches independently validate the selector-to-callback associations recorded in Sections 31 and 35: selector 17 uses +0x3290 (FinishList), selector 15 uses +0x3298 (SellList), selector 19 uses +0x32A0 (SellCancel), and selector 21 uses +0x32A8 (PointReceive).
+
+### POINT_RECEIVE_ACK three-to-two argument bridge
+
+The concrete method at table slot +0x32A8 is `0x14163c730`. Its native instructions:
+1. Preserve the incoming EDX and R8D values.
+2. Call the current Stock Exchange UI-object accessor at `0x1401bcca0`.
+3. Restore those two values into EDX and R8D.
+4. Tail-call UI method `0x1401bec90`.
+5. It does not read, save, forward, or otherwise use the incoming R9D value.
+
+This resolves the apparent mismatch: the packet dispatcher correctly reads three success u32 values and calls +0x32A8 with all three, while the concrete callback implementation intentionally forwards only the first two to the two-argument `OnRecvStockExchangeSystem_UserPointReceiveOK` UI method. The third ACK value is ignored by this callback implementation. Do not remove it from the wire parser; it remains part of the native selector-21 ACK layout.
+
+The downstream UI method `0x1401bec90` uses its first forwarded value to find/remove a row by the row's first u32. The second is included in the named event log; no further business meaning is established by this code path. The request fields `piece` and `index` are still not proven to be the same values as either ACK field.
+
+### Verification
+
+- Read the function-pointer table at file offset `0x1f51308` and confirmed exact targets at +0x3290, +0x3298, +0x32A0, and +0x32A8.
+- Cross-checked each table target against its named UI event string and the corresponding function body.
+- Re-read `0x14163c730`: it forwards EDX/R8D to `0x1401bec90` and does not use R9D.
+- Reconciled the three-u32 selector-21 packet parser with the two-u32 UI event method without changing the packet layout.
+- Corrected the SellList/FinishList wrapper address labels in Section 36; the parser/slot mapping in Sections 31 and 35 was already correct.
+- No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
