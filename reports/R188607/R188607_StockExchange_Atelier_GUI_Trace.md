@@ -1981,3 +1981,24 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 - Inspected `0x1401b3eb0`, direct callers at `0x1401bdcd7` and `0x1401bde60`, dispatcher entry `0x1401b3f40`, its SellBtn/ExpirationBtn branches, the qword reference to `0x1401b3f40`, and constructor/initializer references to `0x141cdc028` / `0x141cdc018`.
 - No StockExchange server handler, DB schema, stored procedure, or business rule was changed. No C# build, packet replay, DB integration test, or live-client test was performed.
+
+## 64. SellBtn string cross-references do not identify the SalesTable receiver object
+
+### Additional cross-reference audit
+
+- The exact string object used by the SalesTable branch for `SellBtn` is at `0x141cd2698`. Full-disassembly references also occur in functions around `0x14010854e`, `0x140108f0f`, `0x1401a9af2`, `0x1401aafd7`, `0x1401ab5ac`, and `0x1401aba98`, in addition to the comparison at `0x1401b40ee`.
+- These other sites construct or look up UI-name strings and resolve child objects through the generic UI lookup helpers. The repeated use of the same literal means a string xref alone is not a unique registration edge from the SalesTable event dispatcher to a particular object.
+- The `ExpirationBtn` string address `0x141cdd788` has only the observed comparison reference at `0x1401b4127` in the full disassembly search. This does not reveal where the receiver at `rbx + 0x348` is created or assigned.
+- The nearby constructor at `0x140152e4b` allocates `0x3a0` bytes and initializes its own vptrs/subobjects. The constructor path at `0x14018eae0` calls `0x14018ec10`, which initializes fields through approximately `+0x368`. Neither path, as inspected, establishes an object large enough to be the complete `this` owner used by `0x1401b3f40`, whose handler accesses the receiver at `+0x790`. They therefore cannot be promoted to the SalesTable owner constructor without an additional parent/subobject identity chain.
+- The earlier table observation also remains bounded: code stores the nearby address points `0x141cdc028` and `0x141cdc018`; the qword at `0x141cdc020` containing `0x1401b3f40` is adjacent, but there is no proof that either stored address point belongs to the event-dispatch owner or to either button receiver.
+
+### Current conclusion
+
+- The static evidence still proves the UI event names and the two receiver offsets, and it proves that each receiver invokes its own vtable slot `+0x10`.
+- It does not prove the concrete target of either indirect call, the class/constructor of the owner, or any link from SellBtn to the command-10 serializer. The repeated `SellBtn` string references are generic UI-name lookups, not sufficient registration evidence.
+- Keep command mapping and server-side sell behavior unimplemented until the same-object runtime construction/registration chain is recovered. Do not infer DB fields or business semantics from these GUI references.
+
+### Verification and limits
+
+- Searched the full native disassembly for exact references to `0x141cd2698` and `0x141cdd788`; inspected the corresponding UI-name lookup sequences and the constructor paths around `0x140152e4b` and `0x14018ec10`.
+- No Stock Exchange handler, DB schema, stored procedure, or business rule was changed. No C# build, packet replay, DB integration test, or live-client test was performed.
