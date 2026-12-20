@@ -4038,3 +4038,5 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Audit updated at commit `43129fa17c05fa4fba37436f9b14e03b2b930ed1`.
 
 - Followed the EventChannelBtn dispatcher registration: function entry VA `0x141242760`, static code-pointer reference at VA `0x141EFA8C0` (file offset `0x1EFA8C0`). This proves a static registration/reference but not the owner class, serialized control binding, or click-to-Type-47 path. EventChannelBtn still has no proven packet send edge. Next trace is registration owner and catalogue Type 47 selection; no production Server changes/build/live test.
+
+- R188607 EXE string inventory confirms non-Renewal Event Channel protocol symbols (GET_USER_POINT, GET_TEAM_LUCKYBAG, USE_DAY_PERIOD_POINT, SCHEDULE_REWARD_GET_USER_INFO / RECEIVE_REWARD request/ack families) alongside separate EventChannelRenewal symbols and Atelier Winter2025 resource paths. This proves Client vocabulary exists, not that these requests bootstrap the Atelier page. Do not add handlers/ACKs until call sites, payloads, and opcode mapping are proven. Audit updated with this distinction; no production change/build/live test.
