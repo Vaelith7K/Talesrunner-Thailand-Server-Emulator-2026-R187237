@@ -875,3 +875,23 @@ The selected-item path feeding the Sell UI was traced one step earlier than the 
 - Native helper 0x1406bc430 inspected; 16-bit length write, byte-count bound, and raw byte-copy call verified.
 - R188607 Research repository recursive tree checked; no SQL files were present in the returned complete tree (truncated=false).
 - No production server code or SQL was changed; no C# build, database test, packet replay, or live-client test was performed.
+
+
+## 26. Server receive-buffer audit for raw 2168 frame offsets
+
+The current raw interception was cross-checked against the actual AgentServer PacketReader implementation to ensure the handler's offset-zero parsing is consistent with the receive pipeline.
+
+### Confirmed receive-buffer behavior
+
+- ClientConnection constructs PacketReader directly over the decrypted frame byte array.
+- PacketReader.Buffer returns its complete backing byte array (m_Data), not a slice beginning at the current read cursor.
+- HandleReceived reads the outer 16-bit opcode, advancing PacketReader's cursor, but the byte array returned by Buffer still begins at offset zero.
+- The receive pipeline obtains the final byte of that same buffer as the sequence value before raw dispatch.
+- Therefore the raw Stock Exchange adapter correctly reads the outer opcode at offset 0 and treats the final byte as the sequence trailer; its current body accounting (packet.Length - 3) excludes the two-byte outer opcode and one-byte sequence trailer.
+
+### Verification
+
+- AgentServer/AgentServer.Network.Connection/ClientConnection.cs inspected around decrypt, outer opcode read, sequence validation, and raw 2168 interception.
+- AgentServer/LocalCommons.Network/PacketReader.cs inspected; Buffer property and constructor/decrypt behavior verified.
+- No code change was required by this audit.
+- No C# build, packet replay, or live-client test was performed.
