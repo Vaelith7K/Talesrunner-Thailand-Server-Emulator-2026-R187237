@@ -2164,3 +2164,31 @@ A deeper trace of the fallback command dispatcher found a concrete code-level ro
 **Critical boundary:** this proves a code-level command-to-callback route for the literal command `LobbyBtn`; it does not prove which Lobby GUI control emits that command. In particular, it does not yet prove `LobbyEvent` -> `LobbyBtn`, and `LobbyBtn` is distinct from both `LobbyEvent` and `SubLobbyFrame/EventChannelBtn`. A recursive tree check of the R188607 research repository (5,557 paths) found no root `gui/lobby/lobby.gui`; code searches also found no extracted binding resource containing `LobbyBtn` or `RenewalChannelBtn`. The generic Lobby GUI action-binding content or live Client command trace is still required to identify the originating control.
 
 No production code, opcode mapping, SQL/schema/migration, configuration, or database changed. No Release build, runtime test, or Live Client test is claimed. Rank 1 remains open; structural inventory remains 3/6.
+
+
+
+### 2026-12-20 — Owner runtime comparison: R187237 renders the Lobby Event shell; R188607 does not
+
+The owner clarified an important control observation:
+
+- With the R187237 client/profile, the Lobby Event page itself can load/render, but the activity UI functions do not work.
+- With the current R188607 client/profile, the Lobby Event frame is visible but its central content area is blank (screenshot supplied 2026-12-20).
+- The R188607 log supplied with that screenshot covers 22:16:52–22:17:22. It contains ordinary Lobby traffic and no RX entries for the seven EventChannelRenewal action requests listed in §3.2 (726, 799, 1070, 1227, 1579, 1797, 1811).
+
+This comparison changes the investigation boundary:
+
+1. **Do not treat the seven EventChannelRenewal action requests as the page bootstrap.** Their names describe operations such as using event-period points, retrieving schedule-reward user info, using day-period points, retrieving team lucky-bag data/materials, receiving schedule rewards, and retrieving user points. Their absence in this log only establishes that these actions were not sent during the captured interval. It does not establish that the Event page's initial load request is missing.
+2. **Separate shell rendering from activity functionality.** R187237 rendering the page shell is evidence that local UI/resource loading can succeed independently of the activity action handlers. It does not prove the R187237 server implements the R188607 EventChannelRenewal feature, and it must not be used as an R188607 packet/DB contract.
+3. **Revisit the first-open path.** The exact first-open network request and the data source that populates the central content remain unidentified. The already traced `LobbyBtn` → CTRLobbyUI virtual slot 129 → `CTRNetPlayManager::openEventChannel` path is conditional on the Lobby UI object's state and still lacks proof of which GUI action binding emits `LobbyBtn`. Continue from that point instead of assuming the seven action opcodes are bootstrap.
+4. **Treat raw 2372 separately.** The supplied log contains `SHOWLESS_POPUP_WINDOW_SET_TIME_REQ` raw 2372 (11-byte packet) and the current server ignores it. No evidence currently connects this request to the Event page's blank central content; do not claim it is causal without tracing its Client receiver/callback.
+5. The previous observation that raw 542 and raw 1199 were absent must not be used as proof of an Event bootstrap failure. They are not established as the first-open request for this Lobby Event path.
+
+### Updated next investigation sequence
+
+- Trace the concrete `LobbyEvent` control/action binding to the existing conditional `LobbyBtn` command route, including the `+0xD4 == 1` gate.
+- Follow `CTRNetPlayManager::openEventChannel` through the actual manager/network state transition and identify any server-bound request using the packet submission path, not numeric-immediate guesses.
+- Identify the Client receive-side data source/parser that fills the central Event Lobby content.
+- Only then decide whether R188607 needs a new raw route, a valid response/data set, or a local UI-state prerequisite.
+- Keep the seven known EventChannelRenewal action handlers as a separate follow-up implementation track; they are not a substitute for page bootstrap.
+
+**Evidence classification:** the R187237-vs-R188607 behavior is owner-reported runtime evidence; the 22:16:52–22:17:22 packet observations are from the supplied log; the conditional `LobbyBtn` route is from the existing static disassembly trace. The exact Event first-open network request, response parser and central-content data source remain unknown. No production code, SQL, opcode mapping or runtime configuration was changed in this update.
