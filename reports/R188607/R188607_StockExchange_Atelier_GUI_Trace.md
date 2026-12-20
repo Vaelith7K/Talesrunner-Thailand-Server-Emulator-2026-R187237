@@ -1701,3 +1701,80 @@ The qword at row offset `+0x10` is preserved during row moves and compaction, bu
 - Confirmed explicit comparisons of the final dword against 2, 3, and 4, and whole-record movement at 24-byte stride.
 - Cross-checked value 3 against the independent alarm-count consumer in Section 50.
 - No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
+
+
+## 52. SalesTable GetBtn → USER_POINT_RECEIVE command mapping
+
+The SalesTable row click dispatcher at `0x1401ae620` was correlated with its native control-name string and the request serializer.
+
+### Confirmed event path
+
+- The dispatcher compares the clicked control name against the literal `GetBtn` (six characters; string VA `0x141cd0b44`).
+- On a match, it extracts the row-associated values under the literal field names `piece` (VA `0x141cd22cc`) and `index` (VA `0x141cd0cac`).
+- It stores the parsed values in the UI object at offsets `+0x430` and `+0x434`, respectively.
+- It logs `request_StockExchangeSystem_UserPointReceive (%d)(%d)` and calls serializer `0x140758c70`.
+- Serializer `0x140758c70` writes nested command 20 followed by the two u32 arguments in order: `piece`, then `index`.
+
+### Confirmed mapping
+
+`GetBtn` → command 20 `USER_POINT_RECEIVE` → wire body: command u32, piece u32, index u32.
+
+This is direct Client callsite evidence for the two request fields. It does not yet establish how the server validates the pair or how the three-u32 POINT_RECEIVE_ACK values are derived.
+
+### Verification
+
+- Inspected dispatcher `0x1401ae620` and literal string `GetBtn`.
+- Resolved the field-name literals `piece` and `index` and the request log string.
+- Cross-checked serializer `0x140758c70` and its command/argument write order.
+- No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
+
+
+## 53. SalesTable CancleBtn → confirmation dialog → USER_SELL_CANCEL
+
+The `CancleBtn` branch in the same row click dispatcher was followed through its confirmation callback.
+
+### Confirmed event path
+
+- The dispatcher compares the clicked control name against the literal `CancleBtn` (nine characters; string VA `0x141cd8748`).
+- On a match, it extracts `piece` and `itemNum` from the row-associated UI data and stores them in the dialog-owner object at offsets `+0x430` and `+0x434`.
+- It constructs the confirmation dialog and registers callback `0x1401ae5f0`.
+- The confirmation callback reads the saved values from object offsets `+0x438` and `+0x43C`, passes them as the first and second wrapper arguments, and passes Boolean false as the third local argument.
+- The wrapper `0x1401bd2b0` writes nested command 18 and only the first u32 (`piece`) into the request body. The second u32 (`itemNum`) and Boolean are not serialized.
+
+### Confirmed mapping
+
+`CancleBtn` is a confirmation-gated route to command 18 `USER_SELL_CANCEL`. The packet body contains command 18 plus `piece` only. The dialog retains `itemNum` as local UI context; it is not a second wire field.
+
+The UI spelling is literally `CancleBtn` in this Client build. Preserve that spelling in evidence notes rather than silently normalizing it.
+
+### Verification
+
+- Inspected dispatcher `0x1401ae620`, the `CancleBtn` string comparison, parsed fields, and confirmation-dialog construction.
+- Inspected callback `0x1401ae5f0` and its loads from owner offsets `+0x438` and `+0x43C`.
+- Cross-checked wrapper `0x1401bd2b0`, including command 18 and the single serialized u32.
+- No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
+
+
+## 54. SalesTable ExpirationBtn → USER_SELL_CANCEL direct route
+
+The `ExpirationBtn` branch was separately traced; it does not use the same confirmation-dialog callback as `CancleBtn`.
+
+### Confirmed event path
+
+- The dispatcher compares the clicked control name against the literal `ExpirationBtn` (13 characters; string VA `0x141cdd700`).
+- On a match, it reads the row-associated `piece` and `itemNum` values using the corresponding literal field names.
+- It calls wrapper `0x1401bd2b0` with `piece` as argument 1, `itemNum` as argument 2, and Boolean true as argument 3.
+- The wrapper writes command 18 and argument 1 only. The `itemNum` and Boolean true remain local UI state and do not appear in the serialized request.
+
+### Confirmed mapping
+
+`ExpirationBtn` → command 18 `USER_SELL_CANCEL`, direct route with no `CancleBtn` confirmation callback. Its wire payload is still command 18 plus `piece` only.
+
+This proves both visible controls reach the same nested request serializer through different UI paths. It does not establish whether the server treats the two user actions differently; the Boolean distinguishing them is not serialized by this wrapper.
+
+### Verification
+
+- Inspected dispatcher `0x1401ae620` and the `ExpirationBtn` string comparison.
+- Confirmed the parsed `piece` / `itemNum` values and wrapper argument registers at callsite `0x1401aeba3`.
+- Cross-checked wrapper `0x1401bd2b0` and the command-18 one-u32 serialization.
+- No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
