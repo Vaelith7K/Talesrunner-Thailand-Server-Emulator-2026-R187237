@@ -2657,3 +2657,32 @@ A targeted re-read of the native disassembly around `0x140152770`, `0x14019C0D0`
 - The type-0x2714 / 0x328-byte object is now positively associated with a separate `CurriculumBtn` construction path, not with `SalesTableBtn`.
 - SalesTableBtn's receiver construction and concrete callback target remain unresolved. Continue tracing the StockExchange owner class construction/child registration and the source of its field at `+0x348`; do not infer a request opcode or change handler/DB.
 - No handler, DB schema, migration, acceptance test, C# build, packet replay, or live-client test was changed/run in this section.
+
+
+## 93. R188607 — SalesTableBtn callback and UserSellList request proven; Sections 89–90 corrected
+
+This section supersedes the incorrect vtable association in Sections 89–90. The earlier analysis confused two separate .rdata tables. Re-reading the exact constructor stores and qword contents establishes the correct object chain.
+
+### Correct vtable/object relationship
+- The StockExchange owner-side interface table is 0x141cdcbf8. Constructor 0x1401b1830 writes this table pointer to this+0x08 at 0x1401b1855.
+- The table qword at 0x141cdcc20 is at slot offset +0x28 from 0x141cdcbf8 and contains function pointer 0x1401b3f40. Thus 0x1401b3f40 is an owner-interface virtual method at slot +0x28, not slot +0x10 of the 0x328-byte object table.
+- Inside 0x1401b3f40, RCX/owner is the secondary interface subobject at outer-object offset +0x08. The SalesTableBtn branch forms owner+0x348 at 0x1401b4137.
+- The same constructor 0x1401b1830 forms this+0x350 at 0x1401b1889 and calls child constructor 0x1401ace40. Because owner is this+0x08, this is exactly the child address owner+0x348 used by the SalesTableBtn branch.
+- Child constructor 0x1401ace40 installs vtable 0x141cdcd50 at the child base (0x1401ace4a–0x1401ace54). The qword at 0x141cdcd60 (vtable slot +0x10) is 0x1401aced0.
+- Therefore the exact SalesTableBtn virtual call at 0x1401b4141 resolves to callback 0x1401aced0. Both the receiver construction and slot target are tied to the same owner constructor and child offset.
+
+### Callback-to-request chain
+- Callback 0x1401aced0 performs the SalesTable UI setup/materialization path. After processing the eight-entry UI collection, it sets the child state field at this+0x40 to 8, obtains the StockExchange manager through 0x1401bcca0, and calls 0x1401bd160 at 0x1401ad1a4–0x1401ad1ac.
+- Request routine 0x1401bd160 checks the StockExchange manager state and pending flag +0xA3; initializes an outgoing message with outer opcode 0x878 (decimal 2168) at 0x1401bd1ce–0x1401bd1d8; writes inner selector 0x0E (decimal 14) at 0x1401bd1f8–0x1401bd205; and sends the constructed message through 0x1406e8f90 at 0x1401bd212–0x1401bd21a.
+- This is the previously traced UserSellList request path. Its pending flag +0xA3 and inner selector 14 agree with the native StockExchange request map. The outgoing body for this operation is the 4-byte inner selector; no additional request fields are written by this routine.
+- Proven native path: SalesTableBtn → owner vtable slot +0x28 → 0x1401b3f40 → child at owner+0x348 → child vtable slot +0x10 → 0x1401aced0 → 0x1401bd160 → outer opcode 2168 / inner command 14 (UserSellList).
+
+### Explicit correction to earlier sections
+- Sections 89–90 incorrectly stated that table 0x141cdc610 had 0x1401b3f40 at slot +0x10. This is false. The qword at 0x141cdc620 is 0x1401a3858, the adjustor thunk previously identified. The 0x328-byte/type-0x2714 object vtable and adjustor-thunk analysis are separate from the StockExchange owner and SalesTableBtn child.
+- The actual owner-side table is 0x141cdcbf8, where 0x1401b3f40 is at slot +0x28. The SalesTableBtn child has its own table 0x141cdcd50, where 0x1401aced0 is at slot +0x10.
+- The type-0x2714 / 0x328-byte object remains associated with the separate CurriculumBtn factory path documented in Section 92; it is not the SalesTableBtn child.
+
+### Result / implementation boundary
+- Confirmed: SalesTableBtn exact callback is 0x1401aced0; it initiates UserSellList (inner command 14) under outer raw opcode 2168.
+- This closes the SalesTableBtn request mapping. It does not by itself implement or validate the server response, listing-row semantics, database operations, or GUI runtime behavior.
+- No handler, DB schema, migration, or acceptance source was changed in this section. No C# build, DB migration execution, packet replay, or live-client test was performed.
