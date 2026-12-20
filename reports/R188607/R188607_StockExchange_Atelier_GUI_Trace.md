@@ -2250,7 +2250,7 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 ### Source changes on the work branch
 
-- `AgentServer/AgentServer.Packet/StockExchangeR188607Handle.cs` now logs command 8 using the evidence-backed labels `listRowKey` and `itemNumLookupKey` (row dwords `+0x00) and `+0x08)).
+- `AgentServer/AgentServer.Packet/StockExchangeR188607Handle.cs` now logs command 8 using the evidence-backed labels `listRowKey` and `itemNumLookupKey` (row dwords `+0x00` and `+0x08`).
 - Command 10 now logs `inventoryEntryKey`, `itemNum`, and `sellingPrice` in wire order. The first field remains explicitly neutral because the native trace has not proven its canonical DB identity.
 - `tools/tests/r188607_stock_exchange_protocol_acceptance.js` now asserts these named field logs in addition to the raw opcode, profile guard, frame accounting, request lengths, and no-fabricated-ACK conditions.
 - The adapter remains deliberately fail-closed: it validates and logs the R188607 request contracts but does not mutate inventory, points, listings, or issue success/error ACKs. No 2021 Exchange handler or stored procedure is referenced.
