@@ -1010,3 +1010,37 @@ The three values' business meanings are not established by the dispatcher alone.
 - Confirmed one status read, three success-field reads, and callback vtable slot +0x32A8.
 - This corrects the earlier two-field success-payload statement; no server implementation or SQL was changed.
 - No C# build, DB test, packet replay, or live-client test was performed.
+
+
+## 31. POINT_RECEIVE_ACK callback ABI and request/response asymmetry
+
+The selector-21 branch was checked again at the machine-instruction level to record the exact callback argument order, not just the number of fields.
+
+### Exact callback argument order
+
+In dispatcher 0x1407bb5b0, the selector-21 success branch begins at 0x1407bb8f4:
+1. The first post-status u32 is read into the local at RBP-0x28.
+2. The second post-status u32 is read into the local at RBP-0x2C.
+3. The third post-status u32 is read into the local at RBP-0x30.
+4. Immediately before the virtual call, the dispatcher loads:
+   - EDX from RBP-0x28 (first wire value);
+   - R8D from RBP-0x2C (second wire value);
+   - R9D from RBP-0x30 (third wire value).
+5. It calls the callback object's vtable entry at byte offset +0x32A8.
+
+Thus the callback receives the three success values in the same order in which they occur on the wire. The callback target is selected dynamically through the interface object at dispatcher_this + 0x6618; the concrete implementation has not yet been resolved.
+
+### Request/response asymmetry
+
+The outgoing UserPointReceive request (command 20) is serialized with two u32 arguments after the command. The incoming POINT_RECEIVE_ACK (selector 21) has one status u32 and, on success, three u32 callback values. These are separate directions and separate layouts. The two request arguments must not be reused as a template for the three-field ACK.
+
+### Remaining trace boundary
+
+The native dispatcher proves the callback ABI but does not identify the semantic names of the three values or the concrete virtual implementation. The earlier observation that a UI method named/identified as UserPointReceiveOK consumes two values is not sufficient to override the wire parser: it may refer to a different UI layer or a downstream method after a wrapper. Its exact call chain remains an open research item.
+
+### Verification
+
+- Re-read dispatcher instructions 0x1407bb8f4 through 0x1407bb93f.
+- Confirmed local read order, Windows x64 callback register order (EDX/R8D/R9D), and virtual slot byte offset +0x32A8.
+- Confirmed outgoing command-20 serializer at 0x140758c70 writes command 20 followed by two u32 arguments.
+- No field semantics, SQL schema, or transaction behavior inferred. No code or DB changed; no C# build, DB test, packet replay, or live-client test was performed.
