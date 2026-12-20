@@ -51,7 +51,7 @@ const route = connection.indexOf('isR188607Profile && wire == 2168');
 const legacySwitch = connection.indexOf('switch ((Opcodes)num)');
 ok(route >= 0 && legacySwitch >= 0 && route < legacySwitch,
    'raw 2168 is intercepted before the logical opcode switch');
-ok(connection.includes('StockExchangeR188607Handle.HandleProtocol(this, packetReader.Buffer, b)'),
+ok(connection.includes('StockExchangeR188607Handle.HandleProtocol(this, packetReader.Buffer)'),
    'ClientConnection dispatches raw 2168 to the R188607 adapter');
 ok(connection.includes('wire == 2168);'), 'raw 2168 is marked as a profile-specific special opcode for diagnostics');
 ok(project.includes('AgentServer.Packet\\StockExchangeR188607Handle.cs'),
