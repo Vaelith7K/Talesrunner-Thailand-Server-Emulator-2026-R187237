@@ -4061,3 +4061,10 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - At VA 0x1417281A6, 1277 is passed to the same numeric-key-to-string helper and the returned string is copied. This is also lookup behavior.
 - Helper 0x1419D3A10 checks table bounds, calculates a masked slot, loads an occupied entry, and returns the stored string or fallback. The preceding interpretation of these sites as native packet send/serialize call sites is withdrawn. They show a numeric-key string lookup only.
 - Audit updated with this correction and revised proof targets. R188607 opcode CSV mapping remains established by profile-matched table evidence, but payload layout, ACK deserialization, and network send path remain unproven. No production Server code/opcode map/SQL/config change, build, or live Client test.
+
+
+### 2026-12-21 — Corrected EventChannelBtn dispatcher registration xref coordinate
+- Rechecked the exact R188607 PE section mapping: `.rdata` VA base 0x141C66000 maps to file offset 0x1C65400. VA 0x141EFA8C0 maps to file offset 0x1EFA8C0.
+- Bytes at that location are ASCII `GoBuff` plus padding, not a qword pointer to dispatcher function 0x141242760. The earlier raw-byte search hit file offset 0x1EFA8C0 and mistakenly treated it as a VA pointer xref. Withdraw the claimed static registration reference and any inference about owner/class from it.
+- The function at VA 0x141242760 and its EventChannelBtn name-match branch remain observed independently. Registration owner and serialized action binding remain unresolved. Future xref scans must convert VA/file offsets explicitly and validate candidate bytes before interpreting them as pointers.
+- Audit correction committed as 07408fa2488b319bb707c86034118000e9545a7c. No production C#/opcode/SQL/config changes, build, or live Client test.
