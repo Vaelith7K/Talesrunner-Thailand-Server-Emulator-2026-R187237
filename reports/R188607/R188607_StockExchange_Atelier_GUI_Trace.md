@@ -2323,10 +2323,10 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 ## 78. Separate USERPOINT_VER2 protocol discovered as a possible MyPoint refresh dependency
 
 - The R188607 opcode table maps `eServer_USERPOINT_VER2_REQ` logical `1127` to raw `1924`, and `eServer_USERPOINT_VER2_ACK` logical `364` to raw `1010`.
-- Native request serializer `0x14070ae80` writes raw opcode `0x784` followed by three u32 values. Its observed caller at `0x141404cbf` is gated by UI event value `0x193) and supplies three values from that UI object's state.
+- Native request serializer `0x14070ae80` writes raw opcode `0x784` followed by three u32 values. Its observed caller at `0x141404cbf` is gated by UI event value `0x193` and supplies three values from that UI object's state.
 - Server source `AgentServer/AgentServer.Packet.Send/GetUserPoint.cs` serializes the ACK as three u32 values: `type`, `totlapoint`, and `currentpoint`. Its fourth constructor argument `last` is currently ignored.
 - This is a separate protocol from the StockExchange outer opcode 2168 and its inner command 20 (UserPointReceive). The inspected caller is not in the StockExchange UI handler, and the client ACK parser has not yet been traced to the MyPoint user-data map.
-- It is therefore a candidate dependency for refreshing the MyPoint values at keys `0x4b1` and `0x4b2), but do not send this ACK from StockExchange command 20 or equate its three fields with the command-20 ACK until the client receive path proves that relationship.
+- It is therefore a candidate dependency for refreshing the MyPoint values at keys `0x4b1` and `0x4b2`, but do not send this ACK from StockExchange command 20 or equate its three fields with the command-20 ACK until the client receive path proves that relationship.
 
 ### Verification and limits
 
