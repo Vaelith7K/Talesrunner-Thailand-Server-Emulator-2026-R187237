@@ -1955,3 +1955,29 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 - Re-read disassembly around `0x1401b3b00`–`0x1401b4141`; searched the full disassembly for `+0x790` and `+0x348` memory operands; scanned the executable for absolute qword references to `0x1401b3b00` and `0x1401b3eb0`.
 - No StockExchange server handler, DB schema, stored procedure, or business rule was changed. No C# build, packet replay, DB integration test, or live-client test was performed.
+
+
+## 63. Separate the collection-maintenance helper from the SalesTable event dispatcher
+
+### Function identity correction
+
+- Function `0x1401b3eb0` is not the virtual target of either SalesTable button. It is reached by direct calls from `0x1401bdcd7` and `0x1401bde60`.
+- Its body checks the object field at `+0x28`; when populated, it accesses the collection at `+0x270`, derives a 16-byte element count, stores the derived count at `+0x38`, and calls follow-up object/collection maintenance routines (`0x1401b5d10` and `0x140281530`). This is collection-maintenance behavior, not a button event callback.
+- Consequently, `0x1401b3eb0` must not be treated as the implementation behind SellBtn or ExpirationBtn. The previous section's unresolved virtual slot remains unresolved.
+
+### Dispatcher and vtable evidence
+
+- The name-based event dispatcher containing the SellBtn and ExpirationBtn branches begins at `0x1401b3f40`; the actual button branches are within `0x1401b40ee`–`0x1401b4141`.
+- A static qword scan found the address of `0x1401b3f40` in a read-only function-pointer table at file offset `0x1cdc020` (VA `0x141cdc020`). Two constructor/initializer paths at `0x140152e81`–`0x140152ea8` and `0x14018ec2c`–`0x14018ec65` assign nearby table addresses `0x141cdc028` and `0x141cdc018` into objects.
+- These are valid class/vtable-related cross-references for the dispatcher function's broader code neighborhood, but the inspected constructor objects are not yet proven to be the SalesTable dispatcher owner: their initialization paths do not establish the required owner identity or a store to the exact `rbx + 0x790` / `rbx + 0x348` receiver subobjects.
+- The table hit therefore does not resolve the SellBtn/ExpirationBtn virtual slot target. It must not be used to claim that `0x1401b3f40` is itself the virtual callback stored at either receiver; it is the function containing the string-based event dispatch branches.
+
+### Next trace boundary
+
+- Continue from the construction and registration of the actual object passed as RCX to `0x1401b3f40`. The necessary proof is a same-object chain: constructor/allocation -> initialization of the two receiver subobjects -> vtable pointer at each receiver -> slot `+0x10` target -> callback or serializer.
+- Do not infer a connection from adjacent vtable table entries, similar object offsets, or unrelated constructor references.
+
+### Verification and limits
+
+- Inspected `0x1401b3eb0`, direct callers at `0x1401bdcd7` and `0x1401bde60`, dispatcher entry `0x1401b3f40`, its SellBtn/ExpirationBtn branches, the qword reference to `0x1401b3f40`, and constructor/initializer references to `0x141cdc028` / `0x141cdc018`.
+- No StockExchange server handler, DB schema, stored procedure, or business rule was changed. No C# build, packet replay, DB integration test, or live-client test was performed.
