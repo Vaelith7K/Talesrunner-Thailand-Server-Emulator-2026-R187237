@@ -311,12 +311,13 @@ namespace AgentServer.Holders
 			return false;
 		}
 
-		public static void optional_collectionMission_Load(Account User)
+		public static bool optional_collectionMission_Load(Account User, int collectionType)
 		{
-			foreach (int key in CollectionMissionInfo.Keys)
+			if (User == null)
 			{
-				collectionMission_GetUserMission(User, key);
+				return false;
 			}
+			return collectionMission_GetUserMission(User, collectionType);
 		}
 
 		private static void optionalMission_addUserMission(int UserNum, string requestMissionNumList)
@@ -365,7 +366,8 @@ namespace AgentServer.Holders
 						MissionNum = @int,
 						MissionKind = mySqlDataReader.GetInt32("missionKind"),
 						challengeState = mySqlDataReader.GetInt32("challengeState"),
-						challengeExpireTime = challengeExpireTime
+						challengeExpireTime = challengeExpireTime,
+						collectionType = collectionType
 					};
 					User.Mission.MissionInfo.AddOrUpdate(@int, info, delegate(int k, MissionInfo v)
 					{
@@ -373,12 +375,13 @@ namespace AgentServer.Holders
 						return v;
 					});
 				}
+				return true;
 			}
 			catch (Exception ex)
 			{
 				Log.Error("usp_collectionMission_GetUserMission Error:{0}", ex.Message);
+				return false;
 			}
-			return false;
 		}
 
 		private static void LoadSchedule()
