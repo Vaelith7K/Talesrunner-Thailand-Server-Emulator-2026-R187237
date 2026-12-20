@@ -1323,3 +1323,38 @@ The downstream UI method `0x1401bec90` uses its first forwarded value to find/re
 - Reconciled the three-u32 selector-21 packet parser with the two-u32 UI event method without changing the packet layout.
 - Corrected the SellList/FinishList wrapper address labels in Section 36; the parser/slot mapping in Sections 31 and 35 was already correct.
 - No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
+
+
+## 38. Full native ACK selector-to-vtable callback map
+
+With the concrete callback vtable table identified, the ACK dispatcher can now be cross-checked across the complete set of valid selectors. The vtable array begins at file offset `0x1f51308` (VA `0x141f51f08`). The slot targets below were read directly from that table and compared with the dispatcher branches and wrapper bodies.
+
+| ACK selector | ACK type | Dispatcher vtable slot | Concrete table target | UI-facing callback |
+|---:|---|---:|---:|---|
+| 2 | NOTIFY | +0x3260 | `0x14163c320` | Notify wrapper; no payload args |
+| 5 | LIST_ACK | +0x3268 | `0x14163c340` | `OnRecvStockExchangeSystem_List`; two u32 values plus 16-byte-row container |
+| 7 | CONTENT_ACK | +0x3270 | `0x14163c380` | `OnRecvStockExchangeSystem_ContentInfo`; pointer to four u32 values |
+| 9 | USER_BUY_ACK | +0x3278 | `0x14163c3a0` | `OnRecvStockExchangeSystem_UserBuyOK`; two u32 values |
+| 11 | USER_SELL_ACK | +0x3280 | `0x14163c3d0` | `OnRecvStockExchangeSystem_UserSellOK`; two u32 values |
+| 13 | USER_SELL_COUNT_ACK | +0x3288 | `0x14163c400` | `OnRecvStockExchangeSystem_UserSellCount`; one u32 value |
+| 15 | USER_SELL_LIST_ACK | +0x3298 | `0x14163c600` | `OnRecvStockExchangeSystem_UserSellList`; 24-byte-row container |
+| 17 | USER_FINISH_LIST_ACK | +0x3290 | `0x14163c4c0` | `OnRecvStockExchangeSystem_UserFinishList`; 20-byte-row container |
+| 19 | USER_SELL_CANCEL_ACK | +0x32A0 | `0x14163c710` | `OnRecvStockExchangeSystem_UserSellCancelOK`; one u32 value |
+| 21 | POINT_RECEIVE_ACK | +0x32A8 | `0x14163c730` | `OnRecvStockExchangeSystem_UserPointReceiveOK`; forwards two u32 values and ignores R9D |
+
+The selector-to-slot mapping is consistent with the jump-table branches in Section 31. The table targets also match the named UI callback strings and the wrapper argument handling. This confirms the callback route for all ten valid selectors, including the previously unresolved selector-21 bridge.
+
+### Important distinctions
+
+- Selector 15 is SellList and uses +0x3298; selector 17 is FinishList and uses +0x3290. The two are not interchangeable.
+- Selector 19 is Cancel and uses +0x32A0; selector 21 is PointReceive and uses +0x32A8. Their callback signatures and payloads differ.
+- Selector 21 retains three u32 success values at the packet boundary. Only the concrete UI callback wrapper drops the third value before invoking the two-argument UI method.
+- The table resolves callback routing and argument forwarding, not the business names of opaque scalar values or the server-side transaction rules.
+
+### Verification
+
+- Re-read dispatcher jump-table targets for selectors 2, 5, 7, 9, 11, 13, 15, 17, 19, and 21.
+- Read the corresponding vtable entries at +0x3260 through +0x32A8 from the same table base.
+- Inspected the wrapper methods at `0x14163c320`, `0x14163c340`, `0x14163c380`, `0x14163c3a0`, `0x14163c3d0`, `0x14163c400`, `0x14163c4c0`, `0x14163c600`, `0x14163c710`, and `0x14163c730`.
+- Confirmed that all ten valid selector branches resolve to the matching concrete callback target; selector 21's third success value is not forwarded by its wrapper.
+- No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
