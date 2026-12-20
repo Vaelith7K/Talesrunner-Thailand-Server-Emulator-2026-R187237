@@ -2736,3 +2736,24 @@ This section supersedes the incorrect vtable association in Sections 89–90. Th
 ### Implementation boundary
 - Confirmed UI/request mapping: GetBtn → command 20 UserPointReceive (piece,index); ExpirationBtn → command 18 UserSellCancel (piece); CancleBtn → confirmation then command 18 UserSellCancel (piece).
 - These mappings do not establish authoritative DB procedures, balance/settlement rules, ownership checks, or server-side transaction semantics. No handler, DB schema, migration, or acceptance source was changed. No C# build, DB migration execution, packet replay, or live-client test was performed.
+
+## 96. R188607 — UserFinishList request and 20-byte FinishList ACK consumer traced
+
+### Native request serializer path
+- The FinishList UI-side object uses vtable address 0x141cdd118. Its slot +0x10 resolves to method 0x1401ac080. The constructor at 0x1401ac010 installs that vtable at its object base; a second instance/subobject is initialized with the same vtable at 0x1401accb2–0x1401accd1.
+- Within method 0x1401ac080, after the eight-entry UI collection/materialization loop, the code obtains the StockExchange manager through 0x1401bcca0, checks pending flag manager+0xA2, and sets that flag before sending.
+- The request builder initializes outer opcode 0x878 (decimal 2168) at 0x1401ac2c7–0x1401ac2d0, writes inner selector 0x10 (decimal 16) at 0x1401ac2f3–0x1401ac2ff, then sends through 0x1406e8f90 at 0x1401ac308–0x1401ac312.
+- No request parameters are appended after the selector. The complete UserFinishList request body is exactly one u32: command 16. The native request log string at 0x141cddce0 is request_StockExchangeSystem_UserFinishLIst (Client spelling/case retained).
+- This proves the native UserFinishList request method and wire format. The literal resource name RecordBtn exists in the executable string data, but this static trace did not find a direct xref from that literal to method 0x1401ac080. Do not yet state that a specific RecordBtn click is the direct caller until its event registration/callback chain is resolved.
+
+### FinishList ACK parser and UI consumer
+- ACK selector 17 dispatches to parser 0x1407bbb80. It reads a 4-byte status first; on success it reads a count and loops over records.
+- Each record is parsed as five consecutive u32 values at parser addresses 0x1407bbc1c–0x1407bbc71. The parser writes the first four dwords as a 16-byte block and the fifth at record+0x10, then advances destination by 0x14 (20 bytes). This establishes the 20-byte wire-record stride and five-u32 layout.
+- The parser calls receive callback slot +0x3290 at 0x1407bbcb2–0x1407bbcb9, corresponding to wrapper 0x14163c4c0.
+- Wrapper 0x14163c4c0 computes count using the 20-byte stride, clears manager pending flag +0xA2, replaces manager FinishList collection at manager+0x38, and calls the UI refresh/materialization path. This agrees with FinishList collection consumer method 0x1401ac4a0: it obtains manager+0x38, calculates element count using the 20-byte stride (reciprocal multiply by 0x6666666666666667), stores the collection/count into the UI object, then refreshes the associated UI container.
+- Confirmed round trip: UserFinishList request (outer 2168 / inner 16 / one u32) → FinishList ACK selector 17 → status + count + 20-byte records (five u32 each) → manager collection +0x38 → FinishList UI collection refresh.
+
+### Field semantics / implementation boundary
+- The five dwords are structurally confirmed, but their business meanings are not. The examined parser copies them without semantic transformation, and the collection refresh path consumes the collection/count rather than assigning names to individual fields. Do not label them as item number, quantity, price, timestamp, listing ID, or state yet.
+- The RecordBtn literal has not yet been tied to the UserFinishList method by a proven event-dispatch chain. The next trace must resolve the control registration or runtime callback that invokes the FinishList object's vtable slot +0x10.
+- No handler, DB schema, migration, or acceptance source was changed. No C# build, DB migration execution, packet replay, or live-client test was performed.
