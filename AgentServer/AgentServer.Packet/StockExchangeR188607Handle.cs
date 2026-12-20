@@ -115,10 +115,10 @@ namespace AgentServer.Packet
 						+ " arg2=" + ReadUInt32LE(packet, 14);
 					break;
 				case 18:
-					fields = " arg0=" + ReadUInt32LE(packet, 6);
+					fields = " piece=" + ReadUInt32LE(packet, 6);
 					break;
 				case 20:
-					fields = " arg0=" + ReadUInt32LE(packet, 6) + " arg1=" + ReadUInt32LE(packet, 10);
+					fields = " piece=" + ReadUInt32LE(packet, 6) + " index=" + ReadUInt32LE(packet, 10);
 					break;
 			}
 
