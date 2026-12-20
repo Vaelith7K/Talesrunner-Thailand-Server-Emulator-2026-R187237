@@ -1910,11 +1910,11 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 - This is a client-side control-flow finding only. It does not define server-side purchase validation, transaction semantics, or database columns. No C# build, DB integration test, packet replay, or live-client test was performed.
 
 
-## 60. Re-audit: distinguish SellBtn and ExpirationBtn virtual dispatch
+## 60. Re-audit: distinguish SellBtn and SalesTableBtn virtual dispatch
 
 - The prior Section 60 correction was mistaken because it attributed the +0x348 branch to SellBtn without first checking the branch's control-name comparison. This section supersedes that incorrect correction.
 - At 0x1401b40ee, the dispatcher compares a 7-character control name against the literal SellBtn at 0x141cd2698. On a match, it forms the virtual-call receiver with lea rcx, [rbx + 0x790] at 0x1401b40fe, loads its vtable pointer, and calls slot +0x10 at 0x1401b4108. Thus SellBtn uses subobject offset +0x790.
-- The separate branch at 0x1401b411e compares a 13-character control name against ExpirationBtn at 0x141cdd788. On a match, it forms the receiver with lea rcx, [rbx + 0x348] at 0x1401b4137 and calls vtable slot +0x10 at 0x1401b4141. Thus ExpirationBtn uses subobject offset +0x348.
+- The separate branch at 0x1401b411e compares a 13-character control name against ExpirationBtn at 0x141cdd788. On a match, it forms the receiver with lea rcx, [rbx + 0x348] at 0x1401b4137 and calls vtable slot +0x10 at 0x1401b4141. Thus SalesTableBtn uses subobject offset +0x348.
 - The branch ordering and literal-name lengths distinguish the two controls. The earlier report's original SellBtn +0x790 statement was correct; the previous Section 60 statement assigning +0x348 to SellBtn was incorrect.
 - The concrete vtable targets for these two subobjects remain unresolved. In particular, this does not yet prove that SellBtn dispatches to the separately registered Ment1 / command-10 callback.
 - Verification: re-read the complete dispatcher range 0x1401b4000–0x1401b4300 from the supplied R188607 executable, including both name comparisons and their respective virtual calls. No server code, SQL, or database schema was changed. No C# build, packet replay, DB integration, or live-client test was performed.
@@ -1922,7 +1922,7 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 ## 61. Virtual-call target resolution boundary for SalesTable buttons
 
-- Re-disassembly of the complete dispatcher confirms the two indirect calls are structurally distinct: SellBtn reaches `call qword ptr [rax + 0x10]` at `0x1401b4108` with RCX = `rbx + 0x790`; ExpirationBtn reaches the same vtable slot at `0x1401b4141` with RCX = `rbx + 0x348`.
+- Re-disassembly of the complete dispatcher confirms the two indirect calls are structurally distinct: SellBtn reaches `call qword ptr [rax + 0x10]` at `0x1401b4108` with RCX = `rbx + 0x790`; SalesTableBtn reaches the same vtable slot at `0x1401b4141` with RCX = `rbx + 0x348`.
 - At each callsite, RAX is loaded from the first qword of the selected receiver immediately before the indirect call. The callsite therefore proves the receiver subobject and virtual slot, but it does not encode a fixed direct-call target.
 - Static disassembly of this dispatcher alone cannot establish the concrete runtime vtable pointer stored at either receiver. The +0x790 and +0x348 values are receiver offsets within the dispatcher-owned object; they must not be mistaken for command IDs, request fields, or proof that either receiver is the separately registered Ment1 callback object.
 - The known command-10 callback remains the separately registered Ment1 path at 0x1401abf40. Its three serialized values remain ordered from context offsets +0x2A0, +0x29C, +0x298. No evidence in this pass joins either SalesTable virtual call to that callback.
@@ -1934,10 +1934,10 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 ### Dispatcher ownership
 
-- Re-read the function beginning at `0x1401b3b00`. It preserves the incoming object pointer in RBX, reads the object's resource/context pointer at `+0x20`, and resolves child UI objects through framework helpers such as `0x1416d6e10` and `0x1416d6c70`. The SellBtn and ExpirationBtn branches later form receivers relative to this same RBX-owned dispatcher object.
+- Re-read the function beginning at `0x1401b3b00`. It preserves the incoming object pointer in RBX, reads the object's resource/context pointer at `+0x20`, and resolves child UI objects through framework helpers such as `0x1416d6e10` and `0x1416d6c70`. The SellBtn and SalesTableBtn branches later form receivers relative to this same RBX-owned dispatcher object.
 - The exact button branches remain:
   - SellBtn: `rbx + 0x790`, virtual slot `+0x10`, callsite `0x1401b4108`.
-  - ExpirationBtn: `rbx + 0x348`, virtual slot `+0x10`, callsite `0x1401b4141`.
+  - SalesTableBtn: `rbx + 0x348`, virtual slot `+0x10`, callsite `0x1401b4141`.
 
 ### Cross-reference result
 
@@ -1967,10 +1967,10 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 ### Dispatcher and vtable evidence
 
-- The name-based event dispatcher containing the SellBtn and ExpirationBtn branches begins at `0x1401b3f40`; the actual button branches are within `0x1401b40ee`–`0x1401b4141`.
+- The name-based event dispatcher containing the SellBtn and SalesTableBtn branches begins at `0x1401b3f40`; the actual button branches are within `0x1401b40ee`–`0x1401b4141`.
 - A static qword scan found the address of `0x1401b3f40` in a read-only function-pointer table at file offset `0x1cdc020` (VA `0x141cdc020`). Two constructor/initializer paths at `0x140152e81`–`0x140152ea8` and `0x14018ec2c`–`0x14018ec65` assign nearby table addresses `0x141cdc028` and `0x141cdc018` into objects.
 - These are valid class/vtable-related cross-references for the dispatcher function's broader code neighborhood, but the inspected constructor objects are not yet proven to be the SalesTable dispatcher owner: their initialization paths do not establish the required owner identity or a store to the exact `rbx + 0x790` / `rbx + 0x348` receiver subobjects.
-- The table hit therefore does not resolve the SellBtn/ExpirationBtn virtual slot target. It must not be used to claim that `0x1401b3f40` is itself the virtual callback stored at either receiver; it is the function containing the string-based event dispatch branches.
+- The table hit therefore does not resolve the SellBtn/SalesTableBtn virtual slot target. It must not be used to claim that `0x1401b3f40` is itself the virtual callback stored at either receiver; it is the function containing the string-based event dispatch branches.
 
 ### Next trace boundary
 
@@ -1979,7 +1979,7 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 ### Verification and limits
 
-- Inspected `0x1401b3eb0`, direct callers at `0x1401bdcd7` and `0x1401bde60`, dispatcher entry `0x1401b3f40`, its SellBtn/ExpirationBtn branches, the qword reference to `0x1401b3f40`, and constructor/initializer references to `0x141cdc028` / `0x141cdc018`.
+- Inspected `0x1401b3eb0`, direct callers at `0x1401bdcd7` and `0x1401bde60`, dispatcher entry `0x1401b3f40`, its SellBtn/SalesTableBtn branches, the qword reference to `0x1401b3f40`, and constructor/initializer references to `0x141cdc028` / `0x141cdc018`.
 - No StockExchange server handler, DB schema, stored procedure, or business rule was changed. No C# build, packet replay, DB integration test, or live-client test was performed.
 
 ## 64. SellBtn string cross-references do not identify the SalesTable receiver object
@@ -1988,7 +1988,7 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 - The exact string object used by the SalesTable branch for `SellBtn` is at `0x141cd2698`. Full-disassembly references also occur in functions around `0x14010854e`, `0x140108f0f`, `0x1401a9af2`, `0x1401aafd7`, `0x1401ab5ac`, and `0x1401aba98`, in addition to the comparison at `0x1401b40ee`.
 - These other sites construct or look up UI-name strings and resolve child objects through the generic UI lookup helpers. The repeated use of the same literal means a string xref alone is not a unique registration edge from the SalesTable event dispatcher to a particular object.
-- The `ExpirationBtn` string address `0x141cdd788` has only the observed comparison reference at `0x1401b4127` in the full disassembly search. This does not reveal where the receiver at `rbx + 0x348` is created or assigned.
+- The `SalesTableBtn` string address `0x141cdd788` has only the observed comparison reference at `0x1401b4127` in the full disassembly search. This does not reveal where the receiver at `rbx + 0x348` is created or assigned.
 - The nearby constructor at `0x140152e4b` allocates `0x3a0` bytes and initializes its own vptrs/subobjects. The constructor path at `0x14018eae0` calls `0x14018ec10`, which initializes fields through approximately `+0x368`. Neither path, as inspected, establishes an object large enough to be the complete `this` owner used by `0x1401b3f40`, whose handler accesses the receiver at `+0x790`. They therefore cannot be promoted to the SalesTable owner constructor without an additional parent/subobject identity chain.
 - The earlier table observation also remains bounded: code stores the nearby address points `0x141cdc028` and `0x141cdc018`; the qword at `0x141cdc020` containing `0x1401b3f40` is adjacent, but there is no proof that either stored address point belongs to the event-dispatch owner or to either button receiver.
 
@@ -2014,7 +2014,7 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 ### Updated evidence boundary
 
-- Retain the proven facts from Sections 61–62: the SellBtn and ExpirationBtn branches form receiver addresses `this + 0x790` and `this + 0x348`, respectively, dereference each receiver's first qword, and invoke its vtable-like slot `+0x10`.
+- Retain the proven facts from Sections 61–62: the SellBtn and SalesTableBtn branches form receiver addresses `this + 0x790` and `this + 0x348`, respectively, dereference each receiver's first qword, and invoke its vtable-like slot `+0x10`.
 - Do not call the table at file offset `0x1cdc020` a confirmed vtable, and do not connect it to the constructors at `0x140152e81` or `0x14018ec2c`.
 - Any future object-identity claim must be rebuilt from the corrected PE file-offset-to-VA mapping and a same-object chain. No handler or DB implementation decision may rely on the withdrawn adjacency inference.
 
@@ -2032,7 +2032,7 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 - The vtable-like table beginning at `0x141cdcbf8` contains `0x1401b3f40` at slot offset `+0x28` (qword at `0x141cdcc20`). This is the event-dispatch method previously inspected. The adjusted `this` passed to it is the secondary-base address (outer object + `0x08`), consistent with the `this`-relative offsets used by the method.
 - Therefore the two branch receivers translate to actual outer-object offsets:
   - SellBtn: dispatcher `this + 0x790` = outer object `+0x798`.
-  - ExpirationBtn: dispatcher `this + 0x348` = outer object `+0x350`.
+  - SalesTableBtn: dispatcher `this + 0x348` = outer object `+0x350`.
 
 ### SellBtn receiver: concrete slot target
 
@@ -2041,7 +2041,7 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 - Thus the SellBtn branch's indirect call at `0x1401b4108` resolves statically to `0x1401a8860` for this constructed object.
 - The object is also torn down through the matching outer-object destructor path: `0x1401b1830` calls `0x1401a8780` on outer offset `+0x798`.
 
-### ExpirationBtn receiver: concrete slot target
+### SalesTableBtn receiver: concrete slot target
 
 - Constructor `0x1401b1450` initializes the in-place object at outer offset `+0x350` by calling `0x1401acbf0` at `0x1401b161b`–0x1401b1622`.
 - `0x1401acbf0` installs vptr `0x141cdcd50` at the receiver's start. Its slot `+0x10`, qword at `0x141cdcd60`, is `0x1401aced0`.
@@ -2051,8 +2051,8 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 ### What this does and does not establish
 
 - The previous unresolved boundary is materially narrowed: the SalesTable event-dispatcher's owner class, secondary-base adjustment, both receiver object offsets, and both virtual-call targets are now linked by constructor/vtable evidence rather than offset similarity.
-- The target functions `0x1401a8860` (SellBtn) and `0x1401aced0` (ExpirationBtn) contain substantial UI child/resource initialization logic. Their exact user-action semantics and any relationship to command 10 / command 18 still require tracing; the fact that these are the branch targets does not by itself prove a network request.
-- Do not yet map SellBtn to UserSellItem or ExpirationBtn to UserSellCancel. The next step is to trace the two target methods and their subsequent event/action paths to the already-established request serializers, if such a path exists.
+- The target functions `0x1401a8860` (SellBtn) and `0x1401aced0` (SalesTableBtn) contain substantial UI child/resource initialization logic. Their exact user-action semantics and any relationship to command 10 / command 18 still require tracing; the fact that these are the branch targets does not by itself prove a network request.
+- Do not yet map SellBtn to UserSellItem or SalesTableBtn to UserSellList. The next step is to trace the two target methods and their subsequent event/action paths to the already-established request serializers, if such a path exists.
 
 ### Verification and limits
 
@@ -2069,12 +2069,12 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 - Callback `0x1401abf40` reads three values from its component state at offsets `+0x298`, `+0x29c`, and `+0x2a0`; checks the local readiness/pending guards; logs the exact diagnostic key `request_StockExchangeSystem_UserSellItem (%d)(%d)(%d)` (string at `0x141cddc78`); and calls native serializer `0x140758a40` with those three values.
 - Serializer `0x140758a40` is the already-identified command-10 `UserSellItem` serializer. This establishes the concrete nested UI action path: SellBtn event -> resolve Ment1 -> register `0x1401abf40` -> command 10. It also explains why the root SellBtn receiver's `0x1401a8860` method is UI/form initialization rather than the packet sender itself.
 
-### ExpirationBtn -> UserSellList request
+### SalesTableBtn -> UserSellList request
 
-- The root event dispatcher branch at `0x1401b4127` resolves `ExpirationBtn`, invokes the receiver at outer-object offset `+0x350`, and its constructed vptr resolves slot `+0x10` to `0x1401aced0`.
+- The root event dispatcher branch at `0x1401b4127` resolves `SalesTableBtn`, invokes the receiver at outer-object offset `+0x350`, and its constructed vptr resolves slot `+0x10` to `0x1401aced0`.
 - After its UI child setup loop, `0x1401aced0` obtains the current client context through `0x1401bcca0` and directly calls `0x1401bd160` at `0x1401ad1a4`–`0x1401ad1ac`.
-- `0x1401bd160` is the parameterless `UserSellList` request path (command 14) already documented in Section 57. Therefore ExpirationBtn triggers the user's sell-list fetch; it is not the UserSellCancel command.
-- Keep the distinct `CancleBtn` path separate. Its confirmation/action route is handled by the other branch and must not be conflated with ExpirationBtn.
+- `0x1401bd160` is the parameterless `UserSellList` request path (command 14) already documented in Section 57. Therefore SalesTableBtn triggers the user's sell-list fetch; it is not the UserSellCancel command.
+- Keep the distinct `CancleBtn` path separate. Its confirmation/action route is handled by the other branch and must not be conflated with SalesTableBtn.
 
 ### SellBtn / command mapping now supported
 
@@ -2083,15 +2083,40 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 | Root SellBtn event | `0x1401b3f40` -> receiver `outer + 0x798` -> `0x1401a8860` | Initializes the sell form/component |
 | Nested SellBtn event | `0x1401a98d0` -> resolves `Ment1` -> registers `0x1401abf40` | Connects the actual form action |
 | Ment1 action | `0x1401abf40` -> `0x140758a40` | Sends UserSellItem, command 10 |
-| ExpirationBtn event | `0x1401b3f40` -> receiver `outer + 0x350` -> `0x1401aced0` -> `0x1401bd160` | Requests UserSellList, command 14 |
+| SalesTableBtn event | `0x1401b3f40` -> receiver `outer + 0x350` -> `0x1401aced0` -> `0x1401bd160` | Requests UserSellList, command 14 |
 
 ### Implementation implications
 
 - The earlier concern that SellBtn had no command-10 path is resolved: the path is nested, and the packet sender is attached to `Ment1`, not directly to the root SellBtn receiver.
 - The exact command-10 three-value order remains the previously established order from the callback state and serializer: `+0x2a0` (arg0), `+0x29c` (arg1), `+0x298` (arg2). Do not rename these values as item/price/quantity until the UI data producers and serializer field meanings are proven.
-- ExpirationBtn's command-14 fetch is distinct from the CancleBtn command-18 cancellation path and from the command-16 finish-list fetch.
+- SalesTableBtn's command-14 fetch is distinct from the CancleBtn command-18 cancellation path and from the command-16 finish-list fetch.
 
 ### Verification and limits
 
-- Rechecked constructor-installed vptr `0x141cdcf38`, its slot target `0x1401a98d0`, the SellBtn event comparison, Ment1 child lookup and callback registration, the command-10 callback/serializer callsite, and the ExpirationBtn command-14 callsite.
+- Rechecked constructor-installed vptr `0x141cdcf38`, its slot target `0x1401a98d0`, the SellBtn event comparison, Ment1 child lookup and callback registration, the command-10 callback/serializer callsite, and the SalesTableBtn command-14 callsite.
+- No Stock Exchange handler, DB schema, stored procedure, or business rule was changed. No C# build, packet replay, DB integration test, or live-client test was performed.
+
+## 68. Corrected button-name collision: SalesTableBtn is not ExpirationBtn
+
+### Exact string identity
+
+- The literal at VA `0x141cdd788` is `SalesTableBtn`, not `ExpirationBtn`. The earlier Sections 60–67 incorrectly labeled this one address as ExpirationBtn; those labels have been corrected to SalesTableBtn wherever they referred to the dispatcher at `0x1401b3f40`.
+- The actual `ExpirationBtn` literal is a different string at VA `0x141cdd700`. The separate item-dialog dispatcher is `0x1401ae620); its branch at `0x1401aeb02) compares the 13-character ExpirationBtn name and reaches the direct command-18 call at `0x1401aeba3).
+- The actual `SalesTableBtn` branch is in the main Exchange dispatcher `0x1401b3f40), at `0x1401b411e)–`0x1401b4141`. It forms receiver `outer + 0x350), resolves slot `+0x10) to `0x1401aced0), and that target calls `0x1401bd160` (UserSellList, command 14).
+
+### Correct separation of the UI routes
+
+| Button / UI context | Native path | Protocol effect |
+|---|---|---|
+| SellBtn (main Exchange) | `0x1401b3f40` -> sell form component; nested SellBtn -> Ment1 -> `0x1401abf40` | UserSellItem, command 10 |
+| SalesTableBtn (main Exchange) | `0x1401b3f40` -> `0x1401aced0` -> `0x1401bd160` | UserSellList, command 14 |
+| ExpirationBtn (sales-table item dialog) | `0x1401ae620` -> `0x1401bd2b0` | UserSellCancel, command 18; wire body carries `piece` only |
+| CancleBtn (sales-table item dialog) | Separate confirmation route documented in Section 53 | UserSellCancel, command 18; same wire shape, local Boolean differs |
+
+- This resolves the apparent conflict between Sections 54 and 67: Section 54 was referring to the real ExpirationBtn literal and its command-18 route; the later Section 67 had mistakenly assigned the SalesTableBtn branch and command-14 fetch to that name.
+- Keep the two command-18 UI routes separate in client analysis, but the server cannot distinguish them from the command-18 body alone because the wrapper serializes only `piece`.
+
+### Verification and limits
+
+- Re-read the actual null-terminated strings at `0x141cdd700` and `0x141cdd788`; inspected the corresponding comparison/call sites in `0x1401ae620` and `0x1401b3f40`; checked the command-18 call at `0x1401aeba3` and command-14 call at `0x1401ad1ac`.
 - No Stock Exchange handler, DB schema, stored procedure, or business rule was changed. No C# build, packet replay, DB integration test, or live-client test was performed.
