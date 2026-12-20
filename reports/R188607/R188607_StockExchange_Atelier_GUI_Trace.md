@@ -2348,7 +2348,7 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 ## 80. Added the first R188607-owned user-point persistence layer
 
-- Added migration `database/migrations/20261220_01_r188607_user_point_balance.sql`, creating `R188607_UserPointBalance` with `fdUserNum`, `fdPointType`, `fdTotalPoint`, and `fdCurrentPoint), plus timestamps and a composite primary key on user + point type.
+- Added migration `database/migrations/20261220_01_r188607_user_point_balance.sql`, creating `R188607_UserPointBalance` with `fdUserNum`, `fdPointType`, `fdTotalPoint`, and `fdCurrentPoint`, plus timestamps and a composite primary key on user + point type.
 - The column types are signed 32-bit integers to match the existing server `Account.UserNum` and `GetUserPoint` serializer's `int` fields. The client point manager stores the same 32-bit values.
 - Added `AgentServer/AgentServer.Database/R188607UserPointRepository.cs` with parameterized text-SQL methods `TryGet`, `Upsert`, and `GetClientMyPointTotal`. The latter sums `fdCurrentPoint` for the two client MyPoint keys (`0x4B1` and `0x4B2`) using unchecked 32-bit arithmetic to match the client display.
 - Added the repository to `AgentServer/AgentServer.csproj` and created `tools/tests/r188607_user_point_balance_acceptance.js`.
