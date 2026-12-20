@@ -2363,3 +2363,12 @@ Research does not contain `gui/lobby/lobby.gui` or `script/EventChannelListInfo.
 - The switch range is decimal 52–85; the Atelier catalogue's Event Channel Type is 47. Therefore this switch cannot be used as direct proof of the Atelier type-47 loader or its network bootstrap.
 - Corrected interpretation: the EventChannelBtn name-match branch is real, but the call to `0x14164B5B0` is not the missing openEventChannel edge. The actual page transition and data-loader path remain to be identified.
 - No Server source, opcode mapping, SQL/schema, or runtime config changed; no build/live test performed.
+
+
+## EventChannelBtn dispatcher registration follow-through
+
+- Re-disassembled the containing Client function from its entry at VA `0x141242760`. The function receives the Lobby/UI object in `rcx`, a secondary pointer in `rdx`, and a third argument in `r8`; the earlier EventChannelBtn string comparison is inside this same dispatcher body.
+- A static 8-byte code pointer to `0x141242760` exists in the Client's read-only data at VA `0x141EFA8C0` (file offset `0x1EFA8C0`). The surrounding entries include other code pointers and common helper addresses. This establishes a static registration/reference to the dispatcher, but does not by itself identify the owning class, UI control binding, or the caller that activates the EventChannelBtn branch.
+- The function's EventChannelBtn branch performs Lobby/UI state cleanup and transition calls, then invokes `0x14164B5B0` (already established as a UI mode-label helper). No packet construction or send call has been demonstrated in this branch.
+- Do not infer that the two serialized `EventChannelBtn` controls in `gui/lobby/lobby.gui` both map to this branch, or that either maps to `LobbyBtn` / `CTRNetPlayManager::openEventChannel`. The serialized binding and subsequent Event Channel selection route remain unresolved.
+- Next evidence target: identify the registration table's owner and the downstream catalogue selection path for `2025Atelier,45,47`; only then trace the Type 47 page loader and its first network operation. No production Server code, opcode map, SQL/schema, or runtime config changed; no build or live Client test performed.
