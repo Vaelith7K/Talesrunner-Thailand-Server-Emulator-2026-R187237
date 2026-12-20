@@ -2626,7 +2626,7 @@ A targeted re-read of the native disassembly around `0x140152770`, `0x14019C0D0`
   - tail-jumps to `0x14019c2d0`.
 - The neighboring thunk `0x1401a384c` subtracts `0x8` from RCX and also tail-jumps to `0x14019c2d0`. Its pointer appears in a separate vtable region; it is not the +0x10 slot of `0x141cdc610`.
 - Constructor-like routine `0x14019c2d0` installs vptrs at offsets 0, +8, +0x18 and +0x28 of its adjusted RCX. Therefore the thunk's `this-0x18` adjustment is part of a distinct interface/base-subobject layout.
-- The separate table containing the `0x1401b3f40` pointer is at a different PE location (pointer qword file offset `0x1cdc020`, mapping to VA `0x141ce1e20)); it is not the `0x141cdc610` table installed by the 0x328-byte allocator branch.
+- The separate table containing the `0x1401b3f40` pointer is at a different PE location (pointer qword file offset `0x1cdc020`, mapping to VA `0x141ce1e20`); it is not the `0x141cdc610` table installed by the 0x328-byte allocator branch.
 - The SalesTableBtn event dispatcher still performs an indirect call through the object at `owner+0x348`, loading its vptr and invoking slot +0x10. No evidence in this trace establishes that this receiver is the 0x328-byte allocation or that its vptr is `0x141cdc610`.
 
 ### Conclusion / boundary
