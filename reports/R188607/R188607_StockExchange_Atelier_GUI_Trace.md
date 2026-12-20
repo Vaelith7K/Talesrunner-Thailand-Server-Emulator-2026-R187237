@@ -2686,3 +2686,23 @@ This section supersedes the incorrect vtable association in Sections 89–90. Th
 - Confirmed: SalesTableBtn exact callback is 0x1401aced0; it initiates UserSellList (inner command 14) under outer raw opcode 2168.
 - This closes the SalesTableBtn request mapping. It does not by itself implement or validate the server response, listing-row semantics, database operations, or GUI runtime behavior.
 - No handler, DB schema, migration, or acceptance source was changed in this section. No C# build, DB migration execution, packet replay, or live-client test was performed.
+
+
+## 94. R188607 — UserSellList ACK is routed into the same SalesTable child refresh method
+
+### Receive/parser path
+- ACK selector 15 is dispatched to the UserSellList ACK parser at 0x1407bbd60 (selector jump-table entry at 0x1407bb853).
+- The parser reads status first. On success it reads a count and constructs a collection of 24-byte records; each record is read as four 4-byte fields, one 8-byte field, and one final 4-byte field (24-byte stride).
+- After parsing, it obtains the StockExchange callback object from the receive context at +0x6618 and invokes vtable slot +0x3298 at 0x1407bbe8f–0x1407bbe9d. The target previously resolved for that slot is wrapper 0x14163c600.
+
+### Callback-to-popup refresh path
+- Wrapper 0x14163c600 calls the same StockExchange manager getter 0x1401bcca0, computes the incoming row count using a 24-byte stride, and clears manager pending flag +0xA3.
+- It replaces the manager-owned SellList collection at manager+0x50 with the parsed records, then calls the child object at manager+0x350 through its vtable slot +0x20 (0x14163c6e7–0x14163c6f1).
+- The SalesTable child constructor 0x1401ace40 installs vtable 0x141cdcd50. Its slot +0x20 is 0x1401ad350. This is the same child subobject constructed at outer-object+0x350 / owner+0x348 in Section 93.
+- Refresh method 0x1401ad350 reads the manager SellList collection, calculates the row count from the 24-byte records, and performs the SalesTable UI materialization/update path. It references the child UI data source and iterates its item/control collection; it is not another packet serializer.
+- Thus the response path rejoins the exact child that issued the request: outer opcode 2168 / command 14 request → selector 15 ACK parser → 24-byte SellList records → callback wrapper 0x14163c600 → SalesTable child vtable slot +0x20 → 0x1401ad350 refresh.
+
+### Confirmed vs unresolved
+- Confirmed: the SalesTableBtn action requests UserSellList; the corresponding selector-15 ACK supplies 24-byte rows; those rows are stored in the manager SellList collection and passed to the SalesTable child refresh method.
+- Still unresolved: semantic names for the six row fields, the business meaning of each row state/value, and the full user-action rules for cancel/get/expiration. Do not label the fields as listing ID, price, quantity, expiry, or status without further native evidence.
+- No handler, DB schema, migration, or acceptance source was changed. No C# build, DB migration execution, packet replay, or live-client test was performed.
