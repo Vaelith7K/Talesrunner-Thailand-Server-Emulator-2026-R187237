@@ -2359,3 +2359,21 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 - Fetched the committed migration, repository, project file, ACK serializer, opcode table, and acceptance script from the work branch. Ran 15 in-memory source assertions: **15/15 passed**.
 - The Node acceptance script itself has not been executed. The SQL migration has not been run against MariaDB, the C# project has not been built, and no live-client or packet replay test has been performed.
 - The repository is not yet wired into StockExchange command 20 or USERPOINT_VER2_REQ. The client ACK parser's update call still needs to be traced before sending USERPOINT_VER2_ACK from a Stock Exchange transaction.
+
+
+## 81. Corrected address mapping for the SellBtn / ExpirationBtn dispatcher cross-reference
+
+A re-check of the PE section mapping found an address-space mix-up in the earlier Section 63 notes. The raw file offset and VA had been treated as if they were numerically interchangeable. This section supersedes the table-address and constructor-association statements in Section 63:
+
+- The qword containing the pointer to event-dispatch function `0x1401B3F40` is at **file offset `0x1CDC020`**, which maps through the `.rdata` section to **VA `0x141CDCC20`**. It is not at VA `0x141CDC020`.
+- The adjacent entries in this function-pointer table include `0x1401B4AC0` at file offset `0x1CDC040`, `0x1401B4900` at `0x1CDC060`, `0x1401BCBD0` at `0x1CDC078`, `0x1401BCB88` at `0x1CDC080`, `0x1401B3AC0` at `0x1CDC088`, and `0x1401B32F0` at `0x1CDC090`. These are observed table entries only; their common class/interface ownership is not established by this scan.
+- The constructor paths previously cited in Section 63 write pointers to **VA `0x141CDC028`** and **VA `0x141CDC018`**. Under the correct section mapping, those are different locations (file offsets `0x1CDB428` and `0x1CDB418` respectively), not the table containing `0x1401B3F40`.
+- The `0x14018EC10` initializer is reached by `0x14018EAEF` after allocation of a `0x3A0` object. It initializes several subobject vptrs, including the separate `0x141CDC028` and `0x141CDC018` tables. This does **not** prove that the initialized object is the owner of the `+0x790` / `+0x348` receivers in the SellBtn / ExpirationBtn event dispatcher.
+- A raw pointer scan finds `0x1401B3F40` at file offset `0x1CDC020` as a single occurrence. No direct code xref or stored pointer to the corrected table VA `0x141CDCC20` was found in the current static scan. The constructor-to-receiver same-object chain therefore remains open.
+
+### Updated evidence boundary
+
+- Confirmed: the exact function-pointer-table file offset, its correctly mapped VA, the listed qword targets, and the separate addresses written by the `0x14018EC10` initializer.
+- Retracted: any implication that the `0x14018EC10` constructor or its `0x141CDC018/028` vptrs identify the owner of the `+0x790` and `+0x348` subobjects.
+- Still unresolved: which concrete object receives `0x1401B3F40`, how its `+0x790` and `+0x348` members are initialized, and which concrete virtual targets those two vtable-slot-`+0x10` calls reach at runtime.
+- No handler, database, migration, or acceptance source was changed. No C# build, DB migration execution, packet replay, or live-client test was performed as part of this trace correction.
