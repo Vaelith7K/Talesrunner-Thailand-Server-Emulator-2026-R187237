@@ -600,7 +600,7 @@ namespace AgentServer.Network.Connections
 				num = packetReader.ReadLEUInt16();
 				ushort wire = num;
 				bool isR188607SpecialRawOpcode = string.Equals(Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase)
-					&& (wire == 824 || wire == 561 || wire == 1378 || wire == 191);
+					&& (wire == 824 || wire == 561 || wire == 1378 || wire == 191 || wire == 2168);
 				bool rxMappingApplied;
 				num = Profile.Rx.Resolve(wire, out rxMappingApplied);
 				ProtocolDump.Rx(wire, num, packetReader.Buffer, CurrentAccount.isLogin, IP, ConnectionId, rxMappingApplied);
@@ -651,6 +651,14 @@ namespace AgentServer.Network.Connections
 				}
 				bool isR187237Profile = string.Equals(Profile.ProfileId, "R187237", StringComparison.OrdinalIgnoreCase);
 				bool isR188607Profile = string.Equals(Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase);
+				// R188607 Stock Exchange is a dedicated raw outer protocol. Its handler is
+				// profile-guarded and currently validates/captures the proven request contract only;
+				// it deliberately withholds state mutation and fabricated ACKs until persistence rules exist.
+				if (isR188607Profile && wire == 2168 && CurrentAccount != null && CurrentAccount.isLogin)
+				{
+					StockExchangeR188607Handle.HandleProtocol(this, packetReader.Buffer, b);
+					return;
+				}
 				// R188607 uses outer 824 for packed Room traffic; the first two body bytes
 				// are translated by the profile-selected RoomServer inner-opcode table.
 				if (isR188607Profile && wire == 824 && CurrentAccount != null && CurrentAccount.isLogin && CurrentAccount.InGame)
