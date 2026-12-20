@@ -2377,3 +2377,20 @@ A re-check of the PE section mapping found an address-space mix-up in the earlie
 - Retracted: any implication that the `0x14018EC10` constructor or its `0x141CDC018/028` vptrs identify the owner of the `+0x790` and `+0x348` subobjects.
 - Still unresolved: which concrete object receives `0x1401B3F40`, how its `+0x790` and `+0x348` members are initialized, and which concrete virtual targets those two vtable-slot-`+0x10` calls reach at runtime.
 - No handler, database, migration, or acceptance source was changed. No C# build, DB migration execution, packet replay, or live-client test was performed as part of this trace correction.
+
+
+## 82. Neighboring event-dispatch methods around the SellBtn name dispatcher
+
+The corrected function-pointer region was inspected further to determine whether neighboring entries expose a concrete owner or constructor chain.
+
+- The qword at file offset `0x1CDC020` points to `0x1401B3F40`, the name-based event dispatcher containing the `SellBtn` and `ExpirationBtn` string comparisons.
+- Nearby entries include `0x1401B4AC0` at file offset `0x1CDC040` and `0x1401B4900` at `0x1CDC060`. The latter is a separate event-dispatch routine: it checks the same kind of object readiness field at `this+0x20`, adjusts RCX by `-8`, then dispatches on the numeric value in EDX through a local jump table. One branch invokes a virtual method at slot `+0x18` on the adjusted object. This is consistent with a neighboring event-method family, but it does not establish that the table is a vtable for the Stock Exchange owner.
+- The table also contains small adjustor thunks such as `0x1401BCB88` (subtract 8 from RCX, then jump to `0x1401B3250`) and `0x1401BCBD0` (subtract 8 from RCX, then jump to `0x1401B32F0`). These show that the region includes methods adapting a subobject pointer to another implementation, but they do not identify the concrete allocation or prove that either thunk is the target of the SellBtn / ExpirationBtn calls.
+- The `0x1401B3F40` pointer appears once as a raw qword in the executable. No RIP-relative code reference to the corrected table base `0x141CDCC00` or the entry address `0x141CDCC20` was found. No constructor store of either address was identified. The function-pointer region therefore cannot yet be tied to a runtime object from static references alone.
+- Reinspection of `0x1401B3F40` confirms its first argument is retained as the event-owner object in RBX; it reads the owner's `+0x20` context pointer and later forms the two receiver addresses `owner+0x790` and `owner+0x348`. The indirect calls still load each receiver's first qword as a vtable pointer and invoke slot `+0x10`; the concrete slot targets remain unknown.
+
+### Evidence boundary
+
+- Confirmed: the neighboring numeric dispatcher, its local selector jump table, the RCX adjustment thunks, and the exact call mechanics in the two button branches.
+- Not confirmed: common class identity, the runtime vptr installed on the `+0x790` / `+0x348` receivers, the concrete virtual targets, or the constructor / factory path for the owner passed to `0x1401B3F40`.
+- No server handler, database schema, migration, or acceptance source was changed. No C# build, DB migration execution, packet replay, or live-client test was performed.
