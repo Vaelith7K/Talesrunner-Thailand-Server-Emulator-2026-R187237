@@ -1408,3 +1408,27 @@ The selector-19 ACK callback at vtable slot +0x32A0 receives one u32 and the UI 
 - Cross-checked caller register assignments against wrapper `0x1401bd2b0` and its single serialized u32.
 - Cross-checked selector-19 callback slot +0x32A0 and row removal in `0x1401be840`.
 - No business meaning beyond the literal UI field name and observed row-match behavior was inferred. No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
+
+
+## 41. USER_SELL_ITEM third argument full-image field audit
+
+A full-disassembly cross-reference pass revisited the UI object's +0x298 field used as the third USER_SELL_ITEM argument.
+
+- The constructor path at `0x1401a9320` clears ECX and stores that zero qword into `[rbx+0x298]` at `0x1401a93a0`; it also clears `[rbx+0x2a0]`.
+- The sell-submit path at `0x1401abf40` reads:
+  - ESI from `[rbx+0x298]`;
+  - EBP from `[rbx+0x29c]`;
+  - EBX from `[rbx+0x2a0]`.
+- After the UI validation and state checks, it calls the command-10 serializer `0x140758a40` with:
+  - arg0 = low u32 from +0x2A0;
+  - arg1 = u32 from +0x29C;
+  - arg2 = u32 from +0x298.
+- In the full disassembly, the direct object-field reference to +0x298 in this UI class is the constructor initialization and this sell-submit read; no other direct write to that field was found.
+
+Therefore, the traced GUI sell-submit path supplies zero as command-10 arg2 after normal construction, unless an indirect/runtime binding path changes the field. Keep the wire field in the parser, but do not name it or assume every possible client path must always send zero until indirect writes and alternate UI paths are ruled out.
+
+### Verification
+
+- Searched the full R188607 disassembly for direct references to `[base+0x298]` and inspected the constructor and sell-submit callsite.
+- Confirmed the zero initialization at `0x1401a93a0` and serializer argument register order at `0x1401abf83`–`0x1401abfb5`.
+- Reconfirmed no direct semantic label for the third command-10 field. No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
