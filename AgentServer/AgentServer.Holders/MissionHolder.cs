@@ -247,6 +247,7 @@ namespace AgentServer.Holders
 			}
 			case 2:
 			case 3:
+			case 11:
 			case 15:
 			{
 				mcinfo = new List<MissionConditionInfo>();
@@ -369,6 +370,21 @@ namespace AgentServer.Holders
 						challengeExpireTime = challengeExpireTime,
 						collectionType = collectionType
 					};
+					// Collection missions use the same condition catalogue as other missions.
+					// Hydrate accumulative condition state so Type 175 can accept server-side progress updates.
+					if (ConditionGroupInfo.TryGetValue(info.MissionNum, out int groupNum) &&
+						ConditionInfo.TryGetValue(groupNum, out List<MissionConditionData> conditions))
+					{
+						foreach (MissionConditionData condition in conditions.Where(x => x.accumulative))
+						{
+							info.ConditionInfo.TryAdd(condition.conditionNum, new MissionConditionInfo
+							{
+								missionNum = info.MissionNum,
+								conditionNum = condition.conditionNum,
+								achievedPoint = 0
+							});
+						}
+					}
 					User.Mission.MissionInfo.AddOrUpdate(@int, info, delegate(int k, MissionInfo v)
 					{
 						v = info;
