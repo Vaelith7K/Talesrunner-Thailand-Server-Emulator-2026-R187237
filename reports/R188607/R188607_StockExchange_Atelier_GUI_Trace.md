@@ -1113,3 +1113,44 @@ This supersedes any interpretation that the command-18 wire body contains all th
 - Command-18 wrapper at 0x1401bd2b0 inspected from argument capture through command and payload writes; only EDX is copied into the packet body.
 - Command-18 callsites at 0x1401ae616 and 0x1401aeba3 inspected.
 - No server-side semantics or SQL schema were inferred from these UI values. No C# build, DB test, packet replay, or live-client test was performed.
+
+
+
+## 33. Existing R188607 raw request adapter cross-check against native request writers
+
+The current server adapter's fixed-body sizes and field extraction were audited against the native request writers after the command-18 and command-20 caller traces.
+
+### Fixed request sizes
+
+The native command prefix and argument writers agree with the current adapter's expected body sizes:
+
+| Request command | Native body layout | Body bytes | Current adapter |
+|---:|---|---:|---|
+| 4 ListInfo | command u32 + 2 × u32 | 12 | 12 |
+| 6 DetailInfo | command u32 + 1 × u32 | 8 | 8 |
+| 8 UserBuyItem | command u32 + 2 × u32 | 12 | 12 |
+| 10 UserSellItem | command u32 + 3 × u32 | 16 | 16 |
+| 12 UserSellCount | command u32 | 4 | 4 |
+| 14 UserSellList | command u32 | 4 | 4 |
+| 16 UserFinishList | command u32 | 4 | 4 |
+| 18 UserSellCancel | command u32 + 1 × u32 | 8 | 8 |
+| 20 UserPointReceive | command u32 + 2 × u32 | 12 | 12 |
+
+Search command 3 remains variable length: command u32, two reserved u32 values, a u16 byte length, then exactly that many raw string bytes. The adapter's 14-byte fixed prefix and exact total-length check match this layout.
+
+### Field extraction audit
+
+- Command 18 extracts only the single serialized u32 request value. The other two values accepted by the native UI wrapper are local state and are not part of the wire body.
+- Command 20 extracts two u32 values in the native `piece`, `index` order.
+- Command 10 continues to parse three u32 values without assigning unsupported business names.
+- Command 8 continues to parse two u32 values without assigning unsupported business names.
+
+### Result
+
+No server code change was required. The current R188607 adapter's fixed request lengths and extraction offsets match the native evidence for all nine fixed-size commands, and its Search framing matches the native variable-length writer. This is a source-level contract audit only; it does not establish transaction rules or authorize database mutation.
+
+### Verification
+
+- Current `StockExchangeR188607Handle.cs` and its static acceptance script fetched from the target branch and inspected.
+- Fixed body lengths and byte offsets compared with native request serializers and GUI wrapper callsites.
+- No code was changed in this audit. No C# build, DB integration test, packet replay, or live-client test was performed.
