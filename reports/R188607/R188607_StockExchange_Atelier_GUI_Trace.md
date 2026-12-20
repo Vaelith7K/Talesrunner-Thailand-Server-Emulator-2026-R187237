@@ -1928,3 +1928,30 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 - The known command-10 callback remains the separately registered Ment1 path at 0x1401abf40. Its three serialized values remain ordered from context offsets +0x2A0, +0x29C, +0x298. No evidence in this pass joins either SalesTable virtual call to that callback.
 - Next resolution requirement: trace the construction/assignment of the SalesTable dispatch object's +0x790 and +0x348 receiver pointers in the StockExchange-specific object lifecycle, then identify the runtime class/vtable initialization and slot +0x10 implementation. Do not bridge to command 10 until that chain reaches the callback or serializer.
 - Verification: re-read the R188607 executable disassembly at 0x1401b40ee–0x1401b4146 and confirmed both indirect-call instruction sequences and receiver register setup. No server code, SQL, or DB schema was changed. No C# build, packet replay, DB integration, or live-client test was performed.
+
+
+## 62. StockExchange button receiver lifecycle cross-reference audit
+
+### Dispatcher ownership
+
+- Re-read the function beginning at `0x1401b3b00`. It preserves the incoming object pointer in RBX, reads the object's resource/context pointer at `+0x20`, and resolves child UI objects through framework helpers such as `0x1416d6e10` and `0x1416d6c70`. The SellBtn and ExpirationBtn branches later form receivers relative to this same RBX-owned dispatcher object.
+- The exact button branches remain:
+  - SellBtn: `rbx + 0x790`, virtual slot `+0x10`, callsite `0x1401b4108`.
+  - ExpirationBtn: `rbx + 0x348`, virtual slot `+0x10`, callsite `0x1401b4141`.
+
+### Cross-reference result
+
+- A full-disassembly cross-reference search for memory operands at `+0x790` found the SalesTable address formation at `0x1401b40fe`, several unrelated scalar-field uses, and pointer-field uses in other functions/classes. It did not reveal a StockExchange-specific store that assigns the runtime object pointer to this dispatcher's `rbx + 0x790` receiver.
+- The `+0x348` offset is even more common across unrelated code. Its occurrences cannot be attributed to this SalesTable owner based on offset equality alone. No StockExchange-specific constructor/store chain for `rbx + 0x348` was established.
+- Searching the executable for absolute qword references to the dispatcher function entry `0x1401b3b00` and helper entry `0x1401b3eb0` found no static pointer occurrences. This is consistent with the event dispatcher being reached through a virtual/framework callback path, but does not identify that path or the runtime class.
+- The cross-reference audit therefore does not resolve either subobject's concrete vtable, nor the implementation at slot `+0x10`. In particular, there is still no evidence connecting SellBtn's `+0x790` receiver to the Ment1 callback at `0x1401abf40` or command-10 serializer.
+  
+### Consequence for server implementation
+
+- Do not implement a SellBtn-to-command-10 mapping, infer sell arguments from the receiver offsets, or design Stock Exchange database columns from these UI offsets. The request serializer and packet body evidence already documented elsewhere remain the only safe protocol basis.
+- The next native-analysis target is the runtime UI object creation/binding path: identify the event-dispatch virtual registration for the function at `0x1401b3b00`, then follow the concrete owner object's initialization of the `+0x790` and `+0x348` subobjects and their vtable pointers. If those values are populated indirectly by a generic resource loader, the resource binding and runtime object type must be recovered rather than guessed from field offsets.
+
+### Verification and limits
+
+- Re-read disassembly around `0x1401b3b00`–`0x1401b4141`; searched the full disassembly for `+0x790` and `+0x348` memory operands; scanned the executable for absolute qword references to `0x1401b3b00` and `0x1401b3eb0`.
+- No StockExchange server handler, DB schema, stored procedure, or business rule was changed. No C# build, packet replay, DB integration test, or live-client test was performed.
