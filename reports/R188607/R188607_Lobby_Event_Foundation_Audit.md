@@ -2381,3 +2381,11 @@ Research does not contain `gui/lobby/lobby.gui` or `script/EventChannelListInfo.
 - The binary also embeds the Atelier-specific Winter2025 resource paths (CombinationShop, MyAtelierCollectionData, Collection_Main, TradingPostData, Leaflet, SeasonPassData, roominfo, mapDropList) and Atelier GUI paths. This confirms the Client ships Atelier resource and protocol vocabulary, but symbol presence alone does not prove which messages are sent when the top-level page opens, nor their payload layouts or opcode numbers.
 - No direct code/data-flow edge from the EventChannelBtn dispatcher to these protocol symbols has been established. Do not add handlers or ACKs from this inventory alone. Next trace: locate call sites for the non-Renewal Event Channel request symbols and determine which Atelier GUI/data initialization path invokes them; verify payload and opcode against R188607 client evidence before implementation.
 - No Server production source, opcode mapping, SQL/schema, or runtime config changed; no build/live test performed.
+
+
+## Event Channel symbol-table field disambiguation (important correction)
+
+- Located six non-Renewal Event Channel symbol strings in the Client's .rdata and their corresponding 16-byte metadata entries in the adjacent string registry. Each entry is an 8-byte pointer to the symbol string followed by a 32-bit integer and padding.
+- The integer is the ASCII symbol-name length, not a network opcode: GET_USER_POINT_REQ has value 40 and its exact string length is 40; GET_TEAM_LUCKYBAG_REQ = 43; USE_DAY_PERIOD_POINT_REQ = 46; SCHEDULE_REWARD_GET_USER_INFO_REQ = 55; SCHEDULE_REWARD_RECEIVE_REWARD_REQ = 56; USE_EVENT_PERIOD_POINT_ACK = 48. Neighboring unrelated protocol entries follow the same exact length rule (e.g. eServer_DISCONNECT_USER_REQ = 27).
+- Therefore these registry integers must not be reported or implemented as opcode values. The registry proves symbol registration/name metadata only. No packet ID, call site, or request payload has been recovered from this table.
+- Next reverse-engineering step is to trace the generic protocol-name registry/dispatch mechanism and the relevant Event Channel request call sites, then resolve actual opcode and serialization from Client code. No production Server source/opcode map/SQL/config changed; no build/live test.
