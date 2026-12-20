@@ -1963,7 +1963,7 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 - Function `0x1401b3eb0` is not the virtual target of either SalesTable button. It is reached by direct calls from `0x1401bdcd7` and `0x1401bde60`.
 - Its body checks the object field at `+0x28`; when populated, it accesses the collection at `+0x270`, derives a 16-byte element count, stores the derived count at `+0x38`, and calls follow-up object/collection maintenance routines (`0x1401b5d10` and `0x140281530`). This is collection-maintenance behavior, not a button event callback.
-- Consequently, `0x1401b3eb0` must not be treated as the implementation behind SellBtn or ExpirationBtn. The previous section's unresolved virtual slot remains unresolved.
+- Consequently, `0x1401b3eb0` must not be treated as the implementation behind SellBtn or SalesTableBtn. The previous section's unresolved virtual slot remains unresolved.
 
 ### Dispatcher and vtable evidence
 
@@ -2045,7 +2045,7 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 - Constructor `0x1401b1450` initializes the in-place object at outer offset `+0x350` by calling `0x1401acbf0` at `0x1401b161b`–0x1401b1622`.
 - `0x1401acbf0` installs vptr `0x141cdcd50` at the receiver's start. Its slot `+0x10`, qword at `0x141cdcd60`, is `0x1401aced0`.
-- Thus the ExpirationBtn branch's indirect call at `0x1401b4141` resolves statically to `0x1401aced0` for this constructed object.
+- Thus the SalesTableBtn branch's indirect call at `0x1401b4141` resolves statically to `0x1401aced0` for this constructed object.
 - The corresponding destructor path calls `0x1401ace40` on outer offset `+0x350`.
 
 ### What this does and does not establish
@@ -2101,8 +2101,8 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 ### Exact string identity
 
 - The literal at VA `0x141cdd788` is `SalesTableBtn`, not `ExpirationBtn`. The earlier Sections 60–67 incorrectly labeled this one address as ExpirationBtn; those labels have been corrected to SalesTableBtn wherever they referred to the dispatcher at `0x1401b3f40`.
-- The actual `ExpirationBtn` literal is a different string at VA `0x141cdd700`. The separate item-dialog dispatcher is `0x1401ae620); its branch at `0x1401aeb02) compares the 13-character ExpirationBtn name and reaches the direct command-18 call at `0x1401aeba3).
-- The actual `SalesTableBtn` branch is in the main Exchange dispatcher `0x1401b3f40), at `0x1401b411e)–`0x1401b4141`. It forms receiver `outer + 0x350), resolves slot `+0x10) to `0x1401aced0), and that target calls `0x1401bd160` (UserSellList, command 14).
+- The actual `ExpirationBtn` literal is a different string at VA `0x141cdd700`. The separate item-dialog dispatcher is `0x1401ae620`; its branch at `0x1401aeb02` compares the 13-character ExpirationBtn name and reaches the direct command-18 call at `0x1401aeba3`.
+- The actual `SalesTableBtn` branch is in the main Exchange dispatcher `0x1401b3f40`, at `0x1401b411e`–`0x1401b4141`. It forms receiver `outer + 0x350`, resolves slot `+0x10` to `0x1401aced0`, and that target calls `0x1401bd160` (UserSellList, command 14).
 
 ### Correct separation of the UI routes
 
