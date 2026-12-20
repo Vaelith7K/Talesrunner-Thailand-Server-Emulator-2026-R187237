@@ -2269,18 +2269,18 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 ### Parent and subobject identity
 
-- The main event dispatcher `0x1401b3f40` is invoked on the secondary base at outer-object `+0x08); its RBX therefore represents outer-object `+0x08`.
-- On the GetBtn branch, the callsite at `0x1401b41f0) forms RCX as `rbx + 0x280`, which is outer-object `+0x288), and calls `0x1401af130`.
-- The parent constructor `0x1401b1450` initializes the subobject at outer-object `+0x288) with vptr `0x141cdcb70` at `0x1401b15b0). Its vtable slot `+0x28) is `0x1401b08c0` (qword at `0x141cdcb98`).
-- The `0x1401b08c0` virtual method calls `0x1401b0ad0` with the same subobject pointer. `0x1401b0ad0` registers the `Ment2` callback `0x1401b13d0` and stores that same pointer as callback context at `0x1401b0f88). Thus the callback context is outer-object `+0x288), not a separate guessed object.
+- The main event dispatcher `0x1401b3f40` is invoked on the secondary base at outer-object `+0x08`; its RBX therefore represents outer-object `+0x08`.
+- On the GetBtn branch, the callsite at `0x1401b41f0` forms RCX as `rbx + 0x280`, which is outer-object `+0x288`, and calls `0x1401af130`.
+- The parent constructor `0x1401b1450` initializes the subobject at outer-object `+0x288` with vptr `0x141cdcb70` at `0x1401b15b0`. Its vtable slot `+0x28` is `0x1401b08c0` (qword at `0x141cdcb98`.
+- The `0x1401b08c0` virtual method calls `0x1401b0ad0` with the same subobject pointer. `0x1401b0ad0` registers the `Ment2` callback `0x1401b13d0` and stores that same pointer as callback context at `0x1401b0f88`. Thus the callback context is outer-object `+0x288`, not a separate guessed object.
 
 ### Row-to-wire field alignment
 
-- `0x1401af130` receives the selected 16-byte LIST row and copies it to `this + 0x18). Because its `this) is outer-object `+0x288), the row is stored at outer-object `+0x2a0).
-- Buy callback `0x1401b13d0` reads callback-context offsets `+0x18) and `+0x20). Since its context is the same outer-object `+0x288), these are exactly the first and third dwords of the copied row:
+- `0x1401af130` receives the selected 16-byte LIST row and copies it to `this + 0x18`. Because its `this` is outer-object `+0x288`, the row is stored at outer-object `+0x2a0`.
+- Buy callback `0x1401b13d0` reads callback-context offsets `+0x18` and `+0x20`. Since its context is the same outer-object `+0x288`, these are exactly the first and third dwords of the copied row:
   - callback `+0x18` = outer `+0x2a0` = row dword `+0x00`.
   - callback `+0x20` = outer `+0x2a8` = row dword `+0x08`.
-- This closes the previous identity gap. Command 8 sends row dword `+0x00) (listRowKey / DetailInfo key) and row dword `+0x08) (itemNum lookup key). Row dword `+0x04) and row dword `+0x0c) are not the two Buy request arguments.
+- This closes the previous identity gap. Command 8 sends row dword `+0x00` (listRowKey / DetailInfo key) and row dword `+0x08` (itemNum lookup key). Row dword `+0x04` and row dword `+0x0c` are not the two Buy request arguments.
 
 ### Result
 
