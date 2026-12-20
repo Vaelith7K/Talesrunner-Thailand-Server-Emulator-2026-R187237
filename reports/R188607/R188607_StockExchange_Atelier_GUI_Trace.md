@@ -1569,3 +1569,29 @@ This proves a client-side key continuity across BUY_ACK, DetailInfo, and CONTENT
 - Inspected BUY_ACK UI method `0x1401bdef0`, DetailInfo method `0x1401bce60`, and CONTENT_ACK UI method `0x1401bdd20`.
 - Confirmed first BUY_ACK value is passed unchanged to command 6, stored at +0x18/+0x1C, and +0x18 is later used for the CONTENT_ACK row lookup.
 - No server-side field semantics, SQL schema, or transaction rule was inferred. No server code, SQL, or database schema was changed in this research step. No C# build, DB integration test, packet replay, or live-client test was performed.
+
+
+## 47. SELL_LIST row item-lookup consumer trace
+
+The SellList row-materialization path was followed beyond the collection copy to identify one field's concrete downstream use.
+
+### Confirmed consumer path
+
+- The SellList UI callback at `0x1401bd870` builds/materializes the visible row through helper `0x1401b0050`, passing the row pointer.
+- In `0x1401b0050`, the dword at row offset `+0x08` is loaded into `r13d`.
+- That value is used as the key for a Client-side resource/item-description lookup. The resulting lookup object/string is then passed into the row-widget construction helper at `0x141920e30`.
+- The same routine passes the resolved item-description data and row-derived values into the UI widget setup path. This is more specific than the earlier wrapper-only evidence: offset `+0x08` is not merely copied as opaque row data; it actively participates in resolving the displayed item's description/resource.
+- The SellList collection's first dword remains independently used as the row-match/removal key by the cancel and point-receive consumers, as documented in Sections 36 and 44.
+
+### Safe interpretation
+
+Offset `+0x08` is an item-description lookup key in the native UI materialization path. This strongly associates it with the displayed item identity, but this pass does not yet prove the exact server-side column name or whether the wire value is identical to a canonical `ItemNum` in every transaction path. Keep the protocol field named `rowDword2` / `itemLookupKey` in research notes rather than promoting it to a database schema contract.
+
+No business meanings are assigned to offsets `+0x04`, `+0x0C`, `+0x10`, or `+0x14` by this finding. In particular, do not label them price, quantity, status, timestamp, or owner without tracing their individual UI consumers.
+
+### Verification and limits
+
+- Inspected `0x1401bd870` and its call to row materializer `0x1401b0050`.
+- Inspected the full materializer body from `0x1401b0050` through `0x1401b0621`.
+- Confirmed the load from row offset `+0x08`, its use in the resource/item-description lookup path, and its forwarding into widget construction.
+- This is native Client UI evidence only. No server code, SQL, or database schema was changed. No C# build, DB integration test, packet replay, or live-client test was performed.
