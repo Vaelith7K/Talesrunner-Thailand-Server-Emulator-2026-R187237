@@ -63,9 +63,9 @@ R188607 PPv2 selects `PGNum=87`. Client `essenpointgathering.txt` row 87 is “A
 
 ## Immediate next work
 
-1. Root AuctionBtn is a local AuctionIsUse-gated controller open. Bidding subdialog buyBtn → AuctionJoin cmd12 is source-traced; resolve opaque +0xE0/+0xEC argument semantics and register/join DB transaction/status mapping. Continue with CloseBtn and remaining popup children, then SeasonPassBtn, ExchangeBtn, CollectionBtn, MyAtelierBtn and ArtDrawing subcontrols.
+1. Root AuctionBtn is a local AuctionIsUse-gated controller open. Bidding subdialog buyBtn → AuctionJoin cmd12 is source-traced; resolve opaque +0xE0/+0xEC argument semantics and register/join DB transaction/status mapping. Continue CloseBtn/popup children, then SeasonPassBtn and ExchangeBtn virtual/controller targets, CollectionBtn click-to-vtable timing, and ArtDrawing Category/Bundle/Action subcontrols. MyAtelier individual reward inner6 is now capture-only pending DB/ACK contract.
 2. Trace the SeasonPass controller virtual callbacks and the Exchange generic-controller target.
-3. Close CollectionBtn and MyAtelierBtn outbound calls, then trace ArtDrawing Category/Bundle/Action buttons past its conditional Group23 request.
+3. Resolve the CollectionBtn click-to-vtable edge; MyAtelier GetBtn raw2169/inner6 is already intercepted, so focus there on reward data/transaction/ACK7 rather than another outbound route. Then trace ArtDrawing Category/Bundle/Action beyond the Group23 query.
 4. Resolve raw2184 ACK row semantics, Server DB owner and expiry rules before implementing response rows/rewards.
 5. Resolve raw2170 TR Auction ACK payloads and current R188607 persistence/data source before enabling Auction feature responses.
 
