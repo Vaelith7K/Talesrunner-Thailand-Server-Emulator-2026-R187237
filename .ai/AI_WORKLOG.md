@@ -4118,3 +4118,12 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Type47 activation already emitted GetAuctionInfo raw2170/cmd4 at `0x14016D07C`; AuctionResultBtn remains a separate raw2170/cmd6 AttendanceResult action. Do not add duplicate GetAuctionInfo to AuctionBtn or infer join/register actions from BiddingBtn naming.
 - Updated Control Separation report, feature matrix, continuity, next tasks and Master Progress. Remaining work is the `buyBtn` callback and further independent SeasonPass/Exchange/Collection/MyAtelier/ArtDrawing child callbacks.
 - Static Client binary/resource inspection only; no Release build, DB runtime or Live Client validation.
+
+
+### 2026-12-21 — AuctionReadyPopup buyBtn sends TR Auction AuctionRegist
+- The Type47 child-command dispatcher at `0x14016F6C0` recognizes `AuctionAdmitBtn` at `0x14016FDDD`, opens/initializes the Atelier AuctionReadyPopup, and builds a callback descriptor whose function pointer is `0x140170D20`.
+- That callback descriptor is registered under child control name `buyBtn` through helper `0x140181800` on dialog owner +0x290.
+- Callback `0x140170D20` obtains the Client network manager, initializes outer opcode `0x087A` (raw2170 TR Auction), writes nested command10, and submits to common send routine `0x1406E8F90`; it serializes no arguments. This is nested command10 AuctionRegist; expected nested ACK is command11 from the already traced Client TR Auction parser.
+- Correct separation: clicking AuctionAdmitBtn opens ReadyPopup locally; clicking its buyBtn sends AuctionRegist. Root AuctionBtn (AuctionIsUse gate, local controller open) does not send a packet; Type47 activation separately sends GetAuctionInfo cmd4; AuctionResultBtn separately sends AttendanceResult cmd6; BiddingBtn callback remains a local state/UI flow in the inspected body.
+- R188607 raw2170 capture adapter already captures command10 and logs expected ACK11; it does not send ACK while authoritative Auction data/response semantics remain unimplemented. No opcode map or DB schema change.
+- Updated Control Separation report, Feature Request Matrix and Continuity. Static Client binary analysis only; no Release build, DB runtime or Live Client test.
