@@ -855,3 +855,34 @@ Added tools/tests/type155_farmcraft_snapshot_lifecycle_acceptance.js and inserte
 Build/runtime status: the workflow is manual (workflow_dispatch) and was not run in this increment. No Windows MSBuild result, live procedure execution, SQL migration, packet capture, or live Client result is claimed. The single-row sub-op-1 AgentServer serializer still has no confirmed caller in the source paths audited; this increment relies on the full snapshot path and does not wire speculative incremental updates.
 
 Source commits: 8c6eafd69095b8a70e8bc450523f6c1b804d2cb6 (Farm entry), cf9e7eb342592430718b2bc2d7b2d12201a49085 (formatting), 16b3080e55bdb40985e2c4cbf776ae2969e7497a (map-save refresh), db2751492eba2b012e5dbbd019eb5d69f8a29721 (acceptance test), fc266c10471ebe2c6ce5e3646ac010c1ca2a039b (manual workflow integration).
+
+## 50. Correction: ItemDescEx is not the Type155 enumerator's initial lookup tree (2026-12-21)
+
+A fresh direct disassembly of the exact R188607 executable changes the interpretation of the live Emblem/ItemDescEx aggregates in §§37–40 and the outer-gate description in §45.
+
+### Client's actual initial lookup
+
+Type155 enumerator 0x14104B110 reads EmblemInfo record +0x3C (the Client resource field fdItemNum) at 0x14104B1A2. At 0x14104B1A6 it searches RB-tree root 0x14298A300. This root is the Base ItemDesc manager's +0x20 tree: accessor 0x140031CD0 returns manager object 0x14298A2E0, and the manager's tree member resolves to 0x14298A300. The lookup key is therefore the Emblem fdItemNum in the Base ItemDesc tree.
+
+After finding the Base ItemDesc payload, the enumerator checks that descriptor's type at +0x20:
+- Type 3: follow the Base ItemDesc descriptor's +0xB0 linked pointer; skip the Emblem only if that link is null; otherwise pass the linked descriptor to recursive predicate 0x140CB7B10.
+- Any type other than 3: pass the original Base ItemDesc descriptor directly to recursive predicate 0x140CB7B10.
+- Missing initial Base ItemDesc tree key: skip before recursion.
+
+This is not a Type-3 test on an ItemDescEx tree payload. ItemDescEx participates earlier during Client resource loading by constructing the Base ItemDesc relation graph: fdVirtualItemDescNum is the related descriptor pointer used for the non-Type-4 +0xB0 relation and Type-4 +0xD0 child vector; fdSupplyItemDescNum is the separate scalar at +0x90.
+
+### Reinterpretation of the live DB counts
+
+The user's active DB aggregate (1,420 Emblems; 305 unique ItemDescEx fdNum matches; 1,115 without an ItemDescEx match; zero duplicate matches in that result) remains valid as a census of ItemDescEx relation rows. It does **not** establish that only 305 Emblems enter Type155.
+
+- Of the 1,115 rows without ItemDescEx, 969 have a Base ItemDesc row. These cannot be classified as automatically skipped: a non-Type-3 Base ItemDesc is sent directly into the recursive predicate, while a Type-3 parent needs its +0xB0 relation and will fail that gate if the link is null. A Type-4 parent also requires its Client child vector to be built for its recursive branch to succeed.
+- The 146 Emblem rows previously checked as absent from both Base ItemDesc and ItemDescEx (and the five named auxiliary descriptor tables) remain excluded from this enumerator because their initial Base ItemDesc lookup misses. This specific 146-row result is not generalized to all Type101 Emblem behavior.
+- The 261 Type-3 / 44 Type-4 result from the prior ItemDescEx join classifies the Base ItemDesc reached through fdVirtualItemDescNum for those matched rows. It does not give the parent Base ItemDesc type at Emblem fdItemNum, which is the first type comparison in the Type155 enumerator.
+
+### Required query boundary
+
+Before implementing the authoritative Emblem catalog list, measure the active DB's Base ItemDesc parent type for every `tblEmblemInfo.fdItemNum`, then separately measure ItemDescEx relation cardinality and the linked target type. The ItemDescEx table's current DDL does not make fdNum unique, so the diagnostic must count matches and label ambiguous keys instead of picking one row. Do not use the 305 ItemDescEx match count as the total Type155 candidate count.
+
+This correction supersedes the lookup-tree and missing-ItemDescEx skip interpretations in §§37–38 and the object-layer wording in §45. It does not invalidate the Emblem155 field identity or row bridge in §47: Emblem 155 still reads fdItemNum=41013 as its initial Base ItemDesc key, and its ItemDescEx row 41013 -> virtual 76183 / supply 76177 remains the loader relation for that descriptor.
+
+Evidence: uploaded R188607 Client SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4; Type155 enumerator 0x14104B110–0x14104B34F; Base ItemDesc manager accessor 0x140031CD0 and manager tree root 0x14298A300; `_loadItemDescEx` relation parser 0x140CC0CEA–0x140CC0F39; user-supplied active DB counts recorded in §§38–40 and resource/SQL bridge in §§33–34, 47. Static disassembly and prior user-supplied DB results only; no active DB query, production source/SQL change, build, or live Client test was performed in this correction.
