@@ -204,3 +204,21 @@ Safe boundary:
 | CollectionType 187 schedule equals PGNum87 schedule | No; separate resource and identifier |
 | Auction timing values are seconds | Strong field/context indication; timer implementation unverified |
 | Live Client selection/date display | Not tested |
+
+
+### Atelier TR Auction — BiddingPrice input constraint
+
+Source: `gui3/2025_atelier/lobby/2025_atelier_auctionpopup.gui`  
+Client blob SHA: `d9ca496c3f9a4bc808e9bb8894331e972749371f`
+
+The Client GUI resource contains an `Edit` control named `BiddingPrice`. Its property stream includes:
+
+| Control | Property | Raw value | Interpretation / evidence |
+|---|---|---:|---|
+| `BiddingPrice` | `MaxNumChars` | `20` (`Int32`, bytes `14 00 00 00`) | Maximum input length configured by the Client GUI resource: 20 characters. |
+| `BiddingPrice` | `PasswordMode` | `0` | Raw disabled/false-like value; exact Client property semantics should follow GUI control implementation. |
+| `BiddingPrice` | `TextOptionOffset` | bytes `00 00 80 3F` | IEEE-754 bit pattern for `1.0`; the property meaning/units are not established here. |
+
+Client use cross-check: the Bidding popup callback at `0x140189D10` obtains the numeric value from the `BiddingPrice` edit-control path, performs a comparison against a dialog field at object offset `+0xE4`, stores the parsed value at `+0xEC`, and passes that value as the **second Int32** to the raw2170 nested command-12 request builder `0x140759C90` (callsite `0x14018A24E`). The first Int32 is read from dialog object offset `+0xE0`; its business meaning is not yet proven. The code's comparison makes the local bound check visible, but the authoritative source/meaning of the bound at `+0xE4` remains unresolved.
+
+This is a Client-side input constraint, not proof of Server-side validation. The Server must validate the value independently once the authoritative auction price/cost rules are established. Do not assume the 20-character text limit is itself a numeric price maximum or a DB column width.
