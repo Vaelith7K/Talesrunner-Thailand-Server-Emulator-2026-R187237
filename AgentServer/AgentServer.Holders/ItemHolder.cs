@@ -19,6 +19,16 @@ using Weighted_Randomizer;
 
 namespace AgentServer.Holders
 {
+	public sealed class ItemDescExRelationData
+	{
+		public int m_iItemDescNum;
+		public int m_iVirtualItemDescNum;
+		public int m_iSupplyItemDescNum;
+		public bool m_bHasExpireTime;
+		public int m_iExpireMinute;
+		public int m_iCount;
+	}
+
 	public static class ItemHolder
 	{
 		public static NestedDictionary<ushort, byte, ushort, int> ItemPCKDict = new NestedDictionary<ushort, byte, ushort, int>();
@@ -30,6 +40,15 @@ namespace AgentServer.Holders
 
 
 		public static ConcurrentDictionary<int, bool> ExchangeSystemInfo { get; } = new ConcurrentDictionary<int, bool>();
+
+		/// <summary>
+		/// Raw R188607 ItemDescEx rows grouped by their fdNum (the current Base ItemDesc key).
+		/// Preserve every row: fdNum is not unique and Type-4 descriptors may have multiple virtual child edges.
+		/// fdSupplyItemDescNum is retained as a separate scalar, never substituted for fdVirtualItemDescNum.
+		/// </summary>
+		public static ConcurrentDictionary<int, List<ItemDescExRelationData>> ItemDescExRelationsByItemDescNum { get; } = new ConcurrentDictionary<int, List<ItemDescExRelationData>>();
+
+		public static bool ItemDescExRelationsLoaded { get; private set; }
 
 
 		public static ConcurrentDictionary<int, List<int>> ItemSetDesc { get; } = new ConcurrentDictionary<int, List<int>>();
@@ -123,6 +142,7 @@ namespace AgentServer.Holders
 				Log.Error("usp_getItemDescNum Error:{0} iItemDescNum:{1}", ex.ToString(), num);
 			}
 			Log.Information("Load ItemDescNum Count : {0}", dictionary.Count);
+			LoadItemDescExRelations();
 			try
 			{
 				using MySqlCommandHelper mySqlCommandHelper2 = new MySqlCommandHelper("usp_farmGetItemInfo");
@@ -161,6 +181,63 @@ namespace AgentServer.Holders
 			ShopItemTable.onRecvItemDataFromDB(dictionary, dictionary2, dictionary3);
 			EnsurePackedItemCpkRef();
 			LoadAlchemistData();
+		}
+
+		/// <summary>
+		/// Loads the R188607 six-column ItemDescEx relation resource mirror.
+		/// This is data capture only: no first-link selection or ownership result is inferred here.
+		/// </summary>
+		private static void LoadItemDescExRelations()
+		{
+			ItemDescExRelationsLoaded = false;
+			ItemDescExRelationsByItemDescNum.Clear();
+			Dictionary<int, List<ItemDescExRelationData>> relations = new Dictionary<int, List<ItemDescExRelationData>>();
+			int rowCount = 0;
+			try
+			{
+				using (MySqlConnection connection = new MySqlConnection(Conf.Connstr))
+				{
+					connection.Open();
+					using (MySqlCommand command = new MySqlCommand(
+						"SELECT fdNum, fdVirtualItemDescNum, fdSupplyItemDescNum, fdHasExpireTime, fdExpireMinute, fdCount "
+						+ "FROM tblAvatarItemDescEx "
+						+ "ORDER BY fdNum, fdVirtualItemDescNum, fdSupplyItemDescNum", connection))
+					using (MySqlDataReader reader = command.ExecuteReader())
+					{
+						while (reader.Read())
+						{
+							ItemDescExRelationData relation = new ItemDescExRelationData
+							{
+								m_iItemDescNum = Convert.ToInt32(reader["fdNum"]),
+								m_iVirtualItemDescNum = Convert.ToInt32(reader["fdVirtualItemDescNum"]),
+								m_iSupplyItemDescNum = Convert.ToInt32(reader["fdSupplyItemDescNum"]),
+								m_bHasExpireTime = Convert.ToBoolean(reader["fdHasExpireTime"]),
+								m_iExpireMinute = Convert.ToInt32(reader["fdExpireMinute"]),
+								m_iCount = Convert.ToInt32(reader["fdCount"])
+							};
+							if (!relations.TryGetValue(relation.m_iItemDescNum, out List<ItemDescExRelationData> rows))
+							{
+								rows = new List<ItemDescExRelationData>();
+								relations.Add(relation.m_iItemDescNum, rows);
+							}
+							rows.Add(relation);
+							rowCount++;
+						}
+					}
+				}
+				foreach (KeyValuePair<int, List<ItemDescExRelationData>> entry in relations)
+				{
+					ItemDescExRelationsByItemDescNum.TryAdd(entry.Key, entry.Value);
+				}
+				ItemDescExRelationsLoaded = true;
+				Log.Information("Load ItemDescEx relation rows={0} parentKeys={1}; all rows preserved", rowCount, relations.Count);
+			}
+			catch (Exception ex)
+			{
+				ItemDescExRelationsByItemDescNum.Clear();
+				ItemDescExRelationsLoaded = false;
+				Log.Warning("Load ItemDescEx relations failed; Type155 descriptor relation data is unavailable: {0}", ex.Message);
+			}
 		}
 
 		private static void EnsurePackedItemCpkRef()
