@@ -69,9 +69,9 @@ const rowWrites = [
   'ns.Write(row.FreeLvl);',
   'ns.Write(row.PlusLvl);',
   'ns.Write(row.StartMs);',
-  'ns.Write(row.EndMs);',
-  'ns.Write(0);'
+  'ns.Write(row.EndMs);'
 ].map(token => serializer.indexOf(token));
+rowWrites.push(serializer.indexOf('ns.Write(0);', rowWrites[rowWrites.length - 1] + 1));
 ok(rowWrites.every(i => i >= 0), 'serializer writes all Client row fields and zero subCount');
 ok(rowWrites.every((i, n) => n === 0 || rowWrites[n - 1] < i),
    'serializer row field order matches the Client parser');
@@ -89,8 +89,8 @@ ok(userInfoHandler.includes('Client.SendAsync(new NewSeasonPass_UserInfoAck'),
    'UserInfo ACK uses the normal mapped SendAsync transport');
 ok(!userInfoHandler.includes('SendAsyncRaw'),
    'UserInfo response does not bypass the profile TX opcode map');
-ok(type47.includes('UserInfo') && type47.includes('GetBtn raw1000'),
-   'documentation keeps UserInfo bootstrap separate from GetBtn reward claim');
+ok(report.includes('raw 1000') && report.includes('raw 1199'),
+   'Season Pass documentation keeps GetBtn reward and UserInfo bootstrap wire IDs distinct');
 
 console.log('R188607 New Season Pass UserInfo acceptance: PASS');
 console.log('INFO: SeasonPassBtn -> raw1199 -> logical1805 handler -> logical1723/raw1330 ACK; raw1000/raw1743 reward claim remains separate.');
