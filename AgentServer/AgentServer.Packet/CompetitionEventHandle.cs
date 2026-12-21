@@ -157,8 +157,18 @@ namespace AgentServer.Packet
 		public static void SendAlreadyJoinedAtLogin(ClientConnection Client, byte last)
 		{
 			Account account = Client?.CurrentAccount;
-			if (account == null || account.PartyType <= 0)
+			if (account == null)
 			{
+				return;
+			}
+			if (account.PartyType <= 0)
+			{
+				if (string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+				{
+					Log.Information(
+						"R188607 Type47 gate context queued user={UserNum} partyType={PartyType} partyUserInfoSent=false reason=no-persisted-party",
+						account.UserNum, account.PartyType);
+				}
 				return;
 			}
 			int sub = account.SubPartyType > 0 ? account.SubPartyType : EnsureDefaultSubParty(account.PartyType);
