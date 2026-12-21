@@ -79,3 +79,15 @@ The existing `UserPointGathering(fdUserNum, fdPGNum, fdPoint, fdAccPoint)` usage
 - **Not performed:** Release build, DB runtime inspection, packet capture, or live R188607 Client test.
 
 No production Server behavior was changed in this increment. The capture-only guard remains in place.
+
+
+## 6. Important selection correction: enabled row 82 is not selected PGNum 87
+
+The main resource contains two different Atelier entries that must not be conflated:
+
+- PGNum 82: `2025 테일즈 아틀리에 뽑기판 1차` (2025 Tales Atelier lottery board 1), `fdUsing=true`, configured through 2026-12-22 07:00.
+- PGNum 87: `아틀리에 이벤트 뽑기판` (Atelier Event Lottery Board), `fdUsing=false`, configured through 2026-02-11 06:00.
+
+The already-traced R188607 PPv2 resource selection is **PGNum 87**. Therefore row 82 being enabled does not mean the MissionBtn/LotteryBtn UI is selecting row 82, and it does not justify substituting PGNum 82 into the raw2184 command-0 request. Conversely, the PGNum87 resource's expired/disabled state remains a real Client-side configuration constraint for the traced PPv2 path. The two entries may have different board/reward purposes; their IDs and reward tables must remain distinct.
+
+This cross-check does not establish why the Client PPv2 still references PGNum87, whether another resource/version is loaded at runtime, or whether a server-side schedule is intended to override the Client resource. Resolve those questions by tracing the exact PPv2 PGNum read/use and live resource selection; do not silently switch the request to 82 or force-enable 87.
