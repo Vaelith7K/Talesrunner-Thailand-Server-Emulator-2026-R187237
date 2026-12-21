@@ -4068,3 +4068,11 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Bytes at that location are ASCII `GoBuff` plus padding, not a qword pointer to dispatcher function 0x141242760. The earlier raw-byte search hit file offset 0x1EFA8C0 and mistakenly treated it as a VA pointer xref. Withdraw the claimed static registration reference and any inference about owner/class from it.
 - The function at VA 0x141242760 and its EventChannelBtn name-match branch remain observed independently. Registration owner and serialized action binding remain unresolved. Future xref scans must convert VA/file offsets explicitly and validate candidate bytes before interpreting them as pointers.
 - Audit correction committed as 07408fa2488b319bb707c86034118000e9545a7c. No production C#/opcode/SQL/config changes, build, or live Client test.
+
+
+### 2026-12-21 — Correction: GoToPark_169 is not the Event Channel button
+- User explicitly corrected that `GoToPark_169` is another Lobby button, not the Event Channel button. Withdraw the previous report's association of `GoToPark_169` with the Type 47 Event Channel.
+- Park raw requests 296 (`PARK_ROOM_LIST_REQ`) and 545 (`MAKE_PARK_ROOM_REQ`) are unrelated to the top-level 2025 Atelier Event Channel entry. Do not use them as its bootstrap or room-join contract.
+- Keep `EventChannelBtn` distinct from `GoToPark_169`, generic `LobbyBtn`, `Popup_PierootPartyBtn`, and EventChannelRenewal's seven request/ACK pairs. The exact EventChannelBtn callback/action binding to catalogue type 47 remains unresolved.
+- Removed the incorrect `R188607_Atelier_Type47_GoToPark_Server_Route_Audit.md` report and replaced it with `reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md`. Updated Continuity and Master Progress to remove GoToPark/Park opcode assumptions from the Type 47 workstream.
+- No Production Server handler, opcode mapping, SQL/schema, DB, build, or live Client state was changed by this correction.
