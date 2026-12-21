@@ -1,0 +1,206 @@
+# R188607 Configurable Event Parameters — PointGathering and Atelier
+
+- Recorded: 2026-12-22
+- Server repository: Vaelith7K/Talesrunner-Thailand-Server-Emulator-2026-R187237
+- Server branch: work/r187237-room-inner-opcode-compat
+- Client research repository: Vaelith7K/TalesRunner-R188607-Server-Research (main)
+- Scope: checked-in Client configuration for PointGathering and directly related 2025 Atelier feature panels.
+- Evidence: static resource/source inspection only. This report does not prove live runtime selection, Server DB contents, or current activity eligibility.
+
+## 1. Purpose and reporting rule
+
+Configuration values are part of the feature contract. Dates, enable flags, PGNum/CollectionType identifiers, thresholds, reward-group IDs, probabilities, limits, item costs, auction timings, and request/search caps can change behavior even when packet code is unchanged.
+
+This file is deliberately separate from the general G01 status report. It records exact values and source ownership. Do not change a value solely because it appears here; first prove the intended Client behavior, Server compatibility, and deployment decision.
+
+## 2. PointGathering master resource
+
+Source: script/content/pointgathering/essenpointgathering.txt  
+Client blob SHA: f62921377038b36405ef7127f72ade33885e6770
+
+Header:
+~~~
+fdNum,fdName,fdType,fdSourceItemNum,fdCount,fdBeginDateTime,fdEndDateTime,fdUsing,fdBoundsOver,fdRewardReceiveLimitCount,fdRewardCheckItemNum,fdLimitAccPoint
+~~~
+
+### Field inventory
+
+| Field | Meaning suggested by name | Evidence limit |
+|---|---|---|
+| fdNum | PGNum / PointGathering identifier | Exact identifier; Server DB key crosswalk not proven. |
+| fdName | Display name | Exact resource text. |
+| fdType | Numeric feature type | Numeric value proven; enum meanings unresolved. |
+| fdSourceItemNum | Source/required item identifier | Number proven; zero sentinel meaning unresolved. |
+| fdCount | Count associated with the row | Number proven; behavior depends on type/caller. |
+| fdBeginDateTime | Configured start datetime | Exact text proven; timezone/inclusivity unknown. |
+| fdEndDateTime | Configured end datetime | Exact text proven; timezone/inclusivity unknown. |
+| fdUsing | Enable/use flag | Boolean proven; possible additional Client gates not ruled out. |
+| fdBoundsOver | Bounds-related flag | Boolean proven; exact rule unresolved. Do not infer from the English-like name. |
+| fdRewardReceiveLimitCount | Reward receive limit count | Number proven; zero sentinel meaning unresolved. |
+| fdRewardCheckItemNum | Reward-check item number | Number proven; zero sentinel meaning unresolved. |
+| fdLimitAccPoint | Accumulated-point limit | Number proven; -1 sentinel meaning unresolved. |
+
+### Relevant raw rows
+
+| PGNum | Client name | Type | Source item | Count | Begin | End | Using | Bounds flag | Receive limit | Check item | Accumulation limit |
+|---:|---|---:|---:|---:|---|---|---|---|---:|---:|---:|
+| 82 | 2025 Tales Atelier Lottery Board 1 | 1 | 0 | 1 | 2025-11-01 00:00:00 | 2026-12-22 07:00:00 | true | true | 0 | 0 | -1 |
+| 83 | 2025 Tales Atelier Lottery Board 2 | 1 | 0 | 1 | 2024-11-01 00:00:00 | 2024-12-30 06:00:00 | false | true | 0 | 0 | -1 |
+| 84 | 2025 Tales Atelier Lottery Board 3 | 1 | 0 | 1 | 2024-12-01 00:00:00 | 2025-01-14 06:00:00 | false | true | 0 | 0 | -1 |
+| 85 | New Year Fireworks Event | 1 | 0 | 1 | 2025-12-01 00:00:00 | 2026-02-11 06:00:00 | false | true | 0 | 0 | -1 |
+| 86 | 2025 Tales Atelier Lottery Board 4 | 1 | 0 | 1 | 2024-12-01 00:00:00 | 2025-01-28 06:00:00 | false | true | 0 | 0 | -1 |
+| 87 | Atelier Event Lottery Board | 1 | 0 | 1 | 2025-12-01 00:00:00 | 2026-02-11 06:00:00 | false | true | 0 | 0 | -1 |
+| 88 | 2025 Tales Atelier Lottery Board 5 | 1 | 0 | 1 | 2025-12-01 00:00:00 | 2026-02-11 06:00:00 | false | true | 0 | 0 | -1 |
+| 89 | Mythology Event — Apocrypha: Sorrow | 7 | 135232 | 1 | 2026-01-01 00:00:00 | 2199-03-11 00:00:00 | false | false | 0 | 0 | 100 |
+| 90 | Mythology Event — Apocrypha (combined) | 1 | 0 | 1 | 2026-01-01 00:00:00 | 2199-03-11 00:00:00 | false | true | 0 | 0 | -1 |
+
+Guardrails:
+- PGNum 82 and PGNum 87 are different boards. Their IDs, dates, enable flags, and reward groups must not be mixed.
+- PGNum 82 is marked fdUsing=true; PGNum 87 is marked fdUsing=false.
+- The resource does not establish that PGNum 82 replaces PGNum 87.
+- fdType is kept numeric until its Client enum/dispatcher is traced.
+- fdBoundsOver=true, receive limit 0, reward-check item 0, and accumulation limit -1 are raw values. Their exact runtime behavior is not proven.
+
+## 3. Date discrepancy — 11 February versus 12 February 2026
+
+The raw PGNum 87 row stores:
+~~~
+2025-12-01 00:00:00,2026-02-11 06:00:00,false,true,0,0,-1
+~~~
+
+Therefore the checked-in PointGathering resource says the end datetime is **2026-02-11 06:00:00**. In day-month-year notation that is **11-02-2026 06:00**, not 12-02-2026.
+
+The exact same end datetime appears on PGNum 85 and PGNum 88. PGNum 82 instead ends at 2026-12-22 07:00:00.
+
+There is no timezone column or timezone annotation in this resource. Thus:
+- Do not label the timestamps UTC, Korea time, Thailand time, or local machine time without separate Client-code/runtime proof.
+- Do not add one day based on an assumed inclusive-date display rule.
+- Do not explain a 12-02-2026 display as timezone conversion: that explanation has not been established.
+- The resource does not establish whether fdEndDateTime is inclusive, exclusive, or a maintenance cutoff.
+- If a live Client screen, another resource, or a Server log shows 12-02-2026, retain that second source and trace its parser, formatter, and timezone conversion before reconciling the difference.
+
+**Finding:** this inspected master file proves 11 February 2026 at 06:00 for PGNum 87. It does not prove 12 February 2026. The origin of a separate 12-02-2026 display remains unresolved until its exact screen/file/log is identified.
+
+## 4. Point thresholds and reward-group mappings
+
+Source: script/content/pointgathering/essenpointgathering_stepreward.txt  
+Client blob SHA: 983e19c83c04045d595c5dd2d9f76e038ca545b7  
+Header: fdPGNum,fdPoint,fdRewardGroupID
+
+| PGNum | Point thresholds | Reward-group IDs |
+|---:|---|---|
+| 82 | 10,20,30,40,50,60,70,80,90,100,110,120,130 | 11948–11960 in matching order |
+| 83 | 10–130, step 10 | 12068–12080 in matching order |
+| 84 | 10–130, step 10 | 12110–12122 in matching order |
+| 86 | 10–130, step 10 | 12312–12324 in matching order |
+| 87 | 50,100,150,200,250,300,350,400,450,500,600 | 12345–12355 in matching order |
+| 88 | 10–130, step 10 | 12358–12370 in matching order |
+
+These values are reward-group identifiers, not proven item numbers. Resolve the contents of groups 11948–11960 and 12345–12355 before constructing ACK reward pairs or granting inventory.
+
+Additional nearby examples:
+- PGNum 85 uses 30-point steps from 30 through 750, then 800; reward-group IDs 12140–12165.
+- PGNum 89 has thresholds 25, 50, 70, and 100 mapped to groups 12392–12395.
+- PGNum 90 has a 100-point row mapped to group 12396, followed by rows with group ID 0. Do not assume group zero is grantable.
+
+## 5. Other PointGathering resource tables and absences
+
+| Resource | Blob SHA | Header / purpose | PGNum 82/87 evidence |
+|---|---|---|---|
+| essenpointgathering_defaultreward.txt | 214c9ec7a0f82ef7c6ff4895a3d87d2392563d77 | fdNum,fdDefaultRewardGroupNum | No 82/87 row. Existing mappings include 7→4002, 14→4468, 15→4469, 16→4470, 52→8403. |
+| essenpointgathering_levelup.txt | a914554396054d8519d16aa5b6a42a4f608491d0 | fdPGNum,fdLevel,fdPoint | No 82/87 row; rows exist for PGNum 1,2,6,17,23,54. |
+| essenpointgathering_levelupreward.txt | dc4fd94168dc0420b577f3d756b8c79a294f542d | fdPGNum,fdLevel,fdItemNum,fdRatio | No 82/87 row in checked-in file. |
+| essenpointgathering_levelupsource.txt | e42362f42b388665c052ab3de7fbf648e490660a | fdPGNum,fdLevel,fdItemNum,fdCount | No 82/87 row in checked-in file. |
+| essenpointgathering_logic_pointadd.txt | 238872fb2f4efedd14c5a1f26d79dc575dfb6ce7 | Point ranges, default group, success/super-success probabilities and reward-point ranges | No 82/87 row; separate examples include PGNum 7 and 89. |
+| essenpointgathering_specialstepreward.txt | 2f862d81dd5fbb474f49685c3b52042be96bfd63 | fdPGNum,fdPoint,fdRewardGroupID | Only PGNum 67 appears; no 82/87 row. |
+| essenpointgathering_specialsteprewardcharge.txt | d93060843f1c5e383027238b85c19b4fef54e5b7 | fdPGNum,fdMaxCount,fdConsumeItemNum,fdBonusChargeCountProbability,fdDailyChargeCount,fdStartDatetime | Only PGNum 67: max 5, item 128082, bonus probability 0.05, daily count 2, start 2025-07-23 05:00:00. Not applicable to 82/87 based on this file. |
+| essenpointgathering_specialsteprewardchargelogic.txt | 943603ff31dbc8d61fbd4f9b5293fbbf961436c9 | fdPGNum,fdAccChargeCount,fdConsumeCount | Only PGNum 67: accumulated counts 0→cost 1; 1–5→10; 6–10→30; 11–15→50; 16 and 9999→70. Do not apply to 82/87. |
+| scriptpointgathering.txt | 450714dd34ecb97c914f919ecef4b00aef5e6322 | fdPGNum,fdDesc; Client explanatory text | Descriptions exist for PGNum 2 (underground exploration), 6 (reroll up to 10 times), 54 (add Songpyeon ingredient up to 5 times), and 64 (carrot points), not 82/87. |
+
+The checked-in resources show step-reward mappings for Atelier PGNum 82/87 but no corresponding level-up, default-reward, point-add-probability, special-step, or charge entries for those IDs in the inspected files. This is an absence in these files, not proof that no other Client resource or code path exists. Do not invent missing reward or probability rows.
+
+## 6. Related Atelier panel configuration — separate IDs/schedules
+
+These are related Client panels, but they are not the PointGathering PGNum 87 schedule.
+
+### My Atelier collection
+Source: script/eventchannel/winter2025/atelier_myateliercollectiondata.data  
+Blob SHA: 38c3aac03da4566b097f218723e800dfdb4e3031
+
+- CollectionGroup = 23
+- GetRewardIndividual = true
+- HARVEST_ITEM_TYPE = 386
+- Tab 1 CollectionType = 187
+- Tab schedule = 2023-06-01 00:00:00 through 2027-09-13 06:00:00
+- DefaultTab = 1; grade levels 1–6.
+
+This confirms Client-side configuration for individual My Atelier reward collection. It does not prove the Server reward source, selected-row argument semantics, atomic claim transaction, or inner7 ACK fields.
+
+### Atelier Collection Category
+Source: script/eventchannel/winter2025/atelier_collection_category.data  
+Blob SHA: b4175e65528d38bb091671dc4defe2776e642a3e
+
+- CollectionGroup = 21
+- Tab 1 CollectionType = 175
+- Schedule = 2025-12-09 00:00:00 through 2027-06-11 05:00:00
+- Guide text gives point weights: Rare 1, Unique 3, Legendary 5, Prestige 10.
+
+This is not CollectionType 187. Keep its identifier and schedule separate from My Atelier individual reward claims and PGNum 87.
+
+### Atelier TR Auction timing
+Source: script/eventchannelrenewal/auction/eventchannelauction.data  
+Blob SHA: 9b83d371e68576dd5a3ae503de37c10928998119
+
+- SelectIndex = 2 selects the Atelier auction GUI set.
+- Entry 2: JoinWaitTime = 5, BiddingTime = 10, BreakTime = 5.
+- Values are interpreted as seconds from field names and GUI timer context; confirm exact Client timer use before changing.
+- Entry 1 is the older 2022 Dimension configuration and has BiddingTime = 30. Do not borrow it for Atelier.
+
+### Atelier Exchange panel
+Source: script/eventchannelrenewal/exchange/eventchannelexchange.data  
+Blob SHA: 23624a2a54c49513ee4fd5f19d281c63b51fc72c
+
+- SelectIndex = 2 selects Atelier entry 2.
+- Entry 2: FeeItemNum = 0, RequestSize = 50, SearchSize = 100.
+- Entry 1 is the older 2022 JS Company market; entry 3 is a separate 2026 anniversary GUI. Keep all configuration sets distinct.
+- Separate file script/eventchannelrenewal/exchange/eventchannelexchangedata.data has RewardType = 414; its role in Atelier exchange settlement still needs Client/Server crosswalk proof.
+
+## 7. Server comparison and safe change boundary
+
+Server source: AgentServer/AgentServer.Packet/PointGatheringR188607Handle.cs  
+The R188607 adapter captures raw outer opcode 2184 before generic dispatch. It currently recognizes nested command argument widths: command 0→4 bytes, 2→8, 5→8, 7→4, 9→8. It consumes the request without ACK or DB mutation. Its frame length calculation now excludes the 2-byte outer opcode and 1-byte trailing sequence byte.
+
+Older Server path: CompetitionEventHandle.Handle_PointGatheringMyInfo reads one Int32 PGNum and queries UserPointGathering(fdUserNum,fdPGNum,fdPoint,fdAccPoint), then sends PointGathering_MyInfoAck. That is a separate legacy logical opcode contract. Do not route raw2184 to it unless the R188607 Client parser and byte layout are proven equivalent.
+
+Safe boundary:
+- Do not replace PGNum 87 with 82 just because 82 is enabled.
+- Do not force-enable Client resource rows without explicit proof/decision.
+- Do not grant reward-group IDs as if they were item IDs.
+- Do not infer zero/-1 sentinel semantics or timezone.
+- Trace raw2184 ACK dispatchers and commands 0/2/5/7/9 field-by-field, then map to an authoritative R188607 schema and idempotent transaction.
+- Preserve profile isolation and the shared opcode map.
+
+## 8. Required follow-up
+
+1. Identify the exact Client runtime resource/version used by the Atelier Mission/Lottery button and prove which PGNum it reads.
+2. Trace Client datetime parsing, comparison, timezone, and display formatting for fdBeginDateTime/fdEndDateTime.
+3. Trace raw2184 ACK dispatcher/parser for commands 0/2/5/7/9.
+4. Resolve reward groups 11948–11960 and 12345–12355 to actual contents.
+5. Determine whether PGNum 87 is intentionally expired/disabled, a stale PPv2 selection, or a resource/version mismatch.
+6. Inspect R188607 Server DB structures before creating progress/reward persistence. The 2021 DB remains comparison-only.
+7. When more configurable parameters are found in any system, add them to that system's separate detailed parameter report and cross-link it from the owning status report.
+
+## 9. Evidence status
+
+| Claim | Status |
+|---|---|
+| PGNum 87 raw end is 2026-02-11 06:00:00 | Confirmed in checked-in Client resource |
+| PGNum 87 fdUsing=false | Confirmed |
+| PGNum 82 is different and fdUsing=true | Confirmed |
+| PGNum 87 should display 12-02-2026 | Not proven; that value is absent from the inspected master row |
+| Resource timezone | Unknown |
+| fdBoundsOver semantics and zero/-1 sentinels | Unknown |
+| Raw2184 response/persistence | Unresolved |
+| CollectionType 187 schedule equals PGNum87 schedule | No; separate resource and identifier |
+| Auction timing values are seconds | Strong field/context indication; timer implementation unverified |
+| Live Client selection/date display | Not tested |
