@@ -21,7 +21,7 @@ Do not start Type155, Type49, MyRoom, PC Room, Emblem, or unrelated system imple
    - Keep already-handled ItemCollection theme reads on the existing path.
 
 3. **G01-003 — PointGathering and TR Auction**
-   - Resolve raw2184 PointGathering command0 response/data/schedule.
+   - Resolve raw2184 PointGathering command0 response/data/schedule against the Client nested ACK parser and resource family. Client resources expose board identity/lifecycle, default reward groups, level thresholds, point-add logic, step/special-step rewards and charge rules; entry 82 is enabled through 2026-12-22 07:00 in the checked-in resource, but this is not Server DB proof. Keep raw2184 capture-only; do not reuse the older CompetitionEvent PointGathering_MyInfoAck without proving wire/body equivalence. See `reports/R188607/R188607_PointGathering_Client_Resource_Crosscheck.md`.
    - Resolve TR Auction raw2170 commands and ACK/data/transaction semantics individually (cmd4, cmd6, cmd10/ACK11, cmd12/ACK13).
    - Preserve capture-only guards until response contracts and authoritative data are proven.
 
