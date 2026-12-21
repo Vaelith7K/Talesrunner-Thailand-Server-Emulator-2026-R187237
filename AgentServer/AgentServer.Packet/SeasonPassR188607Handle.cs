@@ -36,17 +36,17 @@ namespace AgentServer.Packet
 
 			// Decrypted frame: 2-byte outer opcode + body + 1-byte sequence.
 			int bodyBytes = Math.Max(0, packet.Length - 3);
-			int argument0 = bodyBytes >= 4 ? ReadInt32LE(packet, 2) : int.MinValue;
-			int selector = bodyBytes >= 5 ? packet[6] : -1;
-			int flag = bodyBytes >= 6 ? packet[7] : -1;
+			int passKind = bodyBytes >= 4 ? ReadInt32LE(packet, 2) : int.MinValue;
+			int protocolByte = bodyBytes >= 5 ? packet[6] : -1;
+			int groupIndex = bodyBytes >= 6 ? packet[7] : -1;
 			int trailingValue = bodyBytes >= 7 ? packet[8] : -1;
 			int lastByte = packet.Length >= 3 ? packet[packet.Length - 1] : -1;
 			bool shapeMatches = bodyBytes == ExpectedBodyBytes;
-			bool constantsMatch = selector == 3 && trailingValue == 0;
+			bool constantsMatch = protocolByte == 3 && trailingValue == 0;
 
 			Log.Warning(
-				"R188607 NewSeasonPass GetBtn request captured userNum={UserNum} rawOuter=1000 argument0={Argument0} selector={Selector} flag={Flag} trailingValue={TrailingValue} expectedResponseRaw=1743 bodyBytes={BodyBytes} expectedBodyBytes={ExpectedBodyBytes} shapeMatch={ShapeMatch} constantsMatch={ConstantsMatch} packetBytes={PacketBytes} lastByte={LastByte} ackSent=false reason=season-pass-reward-data-and-transaction-pending packet={PacketHex}",
-				client.CurrentAccount.UserNum, argument0, selector, flag, trailingValue,
+				"R188607 NewSeasonPass GetBtn request captured userNum={UserNum} rawOuter=1000 passKind={PassKind} protocolByte={ProtocolByte} groupIndex={GroupIndex} trailingValue={TrailingValue} expectedResponseRaw=1743 bodyBytes={BodyBytes} expectedBodyBytes={ExpectedBodyBytes} shapeMatch={ShapeMatch} constantsMatch={ConstantsMatch} packetBytes={PacketBytes} lastByte={LastByte} ackSent=false reason=season-pass-reward-data-and-transaction-pending packet={PacketHex}",
+				client.CurrentAccount.UserNum, passKind, protocolByte, groupIndex, trailingValue,
 				bodyBytes, ExpectedBodyBytes, shapeMatches, constantsMatch, packet.Length,
 				lastByte, BitConverter.ToString(packet));
 
