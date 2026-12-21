@@ -30,7 +30,9 @@ Do not start Type155, Type49, MyRoom, PC Room, Emblem, or unrelated system imple
    - Preserve capture-only guards until the data source, business rules and transaction behavior are proven. Keep raw2170 separate from raw2162→logical2170 Thank Offering; future ACKs must use the raw-send transport seam.
 
 4. **G01-004 — My Atelier individual reward**
-   - Resolve CollectionType187 reward data source, selected-row argument meaning, atomic claim rules, and exact inner7 EVENT_REWARD_ACK fields.
+   - **Client parser milestone:** inner7 `EVENT_REWARD_ACK` is status Int32, then on success a count Int32 followed by `count` pairs of Int32 values (8 bytes per pair). A one-pair result calls vtable slot `+0x3310`; zero/multiple-pair results call `+0x3318`. The callback pair values are forwarded into Client keyed state, but their business meanings are not proven. See `R188607_Lobby_Event_Control_Separation_Type47.md` §My Atelier EVENT_REWARD_ACK inner7.
+   - **Request contract already traced:** inner6 sends selected-row DWORD from row `+0x80`, second Int32 zero, and flag 1. Selected-row DWORD semantic remains unresolved. Server acceptance test now asserts the argument offsets and trailing sequence-byte frame accounting.
+   - **Still open:** CollectionType187 reward data source, selected-row argument meaning, atomic claim rules, authoritative reward rows, duplicate protection and status/error semantics.
    - Keep current R188607 inner6 capture-only guard fail-closed until evidence supports implementation.
 
 5. **G01-005 — Remaining Lobby Event controls and mission status**
