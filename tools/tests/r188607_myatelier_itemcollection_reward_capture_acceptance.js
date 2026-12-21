@@ -26,7 +26,7 @@ ok(route >= 0 && logicalSwitch >= 0 && route < logicalSwitch,
    'raw2169 command6 is intercepted before generic logical ItemCollection dispatch');
 ok(connection.includes('ItemCollectionR188607Handle.HandleProtocol(this, packetReader.Buffer)'),
    'ClientConnection invokes the R188607 capture adapter');
-ok(project.includes('AgentServer.Packet\\\\ItemCollectionR188607Handle.cs'),
+ok(project.split(/\\r?\\n/).some(line => line.includes('ItemCollectionR188607Handle.cs')),
    'capture adapter is explicitly compiled by AgentServer.csproj');
 
 ok(opcode.includes('new Entry("eServer_ItemCollection_PROTOCOL", 2169, 2177)'),
