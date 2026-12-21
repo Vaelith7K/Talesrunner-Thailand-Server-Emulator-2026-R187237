@@ -16,6 +16,17 @@ namespace AgentServer.Packet.Send
 	public sealed class LoginUserInfo : NetPacket
 	{
 		public LoginUserInfo(Account User, UserLoginInfo logininfo, byte last)
+			: this(User, logininfo, last, 0)
+		{
+		}
+
+		/// <summary>
+		/// R188607 LOGIN_OK body bytes 169-170 are read into CNetClientManager+0x9788.
+		/// The 2025 Atelier Type47 Client gate accepts Event Channel TeamIndex1 148
+		/// (range 148-149). Keep this profile-specific value in the aligned high word
+		/// of the existing 32-bit reserve; the preceding 4-byte Client field remains 0.
+		/// </summary>
+		public LoginUserInfo(Account User, UserLoginInfo logininfo, byte last, ushort eventChannelTeamIndex)
 		{
 			ns.WriteOP(Opcodes.eServer_LOGIN_OK_ACK);
 			long value = 0L;
@@ -46,7 +57,11 @@ namespace AgentServer.Packet.Send
 			// The old byte 1 plus PartyType 0x8C made that value 0x8C00000000000100.
 			ns.Write((byte)0);
 			ns.Write(0);
-			ns.Write(0);
+			// The Client consumes the high UInt16 of this final reserve at body offset
+			// 169 as CNetClientManager+0x9788; the low UInt16 remains part of the
+			// preceding four-byte field read and must stay zero.
+			ns.Write((int)eventChannelTeamIndex << 16);
+			Serilog.Log.Information("LOGIN_OK event channel context teamIndex={TeamIndex}", eventChannelTeamIndex);
 			ns.Write(nowMs);
 			ns.Write(User.GameOption);
 			// R186632 reads this marker as UInt16. Writing it as Int32 shifted
