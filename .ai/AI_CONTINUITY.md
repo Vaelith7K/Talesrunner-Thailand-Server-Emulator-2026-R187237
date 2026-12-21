@@ -253,3 +253,11 @@ R188607 `ItemHandle.getCharacterAvatarItem` is the existing `usp_getCharacterAva
 ### R188607 Group21 Atelier refresh requests (2026-12-21)
 - Client callbacks `OnRecvContentsMileageReceiveReward` and `onRecvMissionGiveRewardOK` both issue builder `0x1407592B0` with theme21/flag0: ItemCollection raw2169 / inner2 / theme21 / flag0. This is a post-notification refresh request, separate from initial Type47 Group23 and MyAtelier Group23.
 - Atelier Collection Category is Group21 / CollectionType175. Existing Server `Handle_ItemCollectionProtocol` nonzero-theme path covers this request shape; no new handler required.
+
+
+### R188607 PointGathering Client resource cross-check (2026-12-22)
+- Checked the Research repo's Client resources: `essenpointgathering.txt`, defaultreward, levelup, levelupreward, levelupsource, logic_pointadd, step/special-step reward and charge files, plus Team PointGathering data.
+- Main board resource schema includes event ID/type/source item/count, begin/end, using flag, bounds-over, reward limit, reward-check item and accumulated-point limit. Atelier row 82 is marked using and ends 2026-12-22 07:00 in the checked-in Client resource; rows 83–88 are separate historical boards. This is Client configuration only, not proof of current Server DB state or reward availability.
+- The raw2184 adapter currently captures command0/2/5/7/9 and sends no ACK. Do not equate this with the older Competition Event PointGatheringMyInfo handler: that separate logical route reads UserPointGathering counters and emits PointGathering_MyInfoAck(pgNum, point, accPoint); no raw2184 Client parser/body equivalence has been proven.
+- PointGathering is multi-table/data-driven (board lifecycle, default reward groups, level thresholds, reward/source items, point-add probability/ranges, step/special-step and charge rules). Do not fabricate one-row responses or infer the new protocol's persistence from the older two-counter table.
+- Focused report: `reports/R188607/R188607_PointGathering_Client_Resource_Crosscheck.md`. Production Server behavior unchanged; no Release build, DB runtime, packet capture or live Client test.
