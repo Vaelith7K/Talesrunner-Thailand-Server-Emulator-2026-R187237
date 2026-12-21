@@ -142,3 +142,15 @@ The Collective mapping is refined as follows:
 - `EssenCollectiveRequiredCondition.txt` -> `0x140CCFF80` -> separate CCollectiveAttrBuilder composite via `0x1419708C0`.
 
 The TLS resource-registry at `0x142B66750` remains a separate object but is not the receiver of the `0x140CE5200` call at `0x1419086D2`. The ItemDescEx +0xB0 link is part of the proven Type155 Type-3 evaluator path; whether its child references the separate Collective builder/checker remains open. The per-character Avatar Item cache is the inventory leaf, not a mission State Map.
+
+## 9. Correction: EmblemInfo fdItemNum and Base ItemDesc first lookup
+
+The earlier §2 label of the Emblem resource key as `fdHiddenRank` is withdrawn. The exact R188607 Emblem loader token-to-record crosswalk establishes that Emblem record +0x3C is `fdItemNum`; the resource `fdHiddenRank` flag is a separate boolean stored at +0x38.
+
+Emblem 155 in `script/mission/tblEmblemInfo.txt` has `fdHiddenRank=true`, `fdItemNum=41013`, and `fdFarmItemNum=41014`. The Type155 enumerator reads +0x3C, so its initial key is `fdItemNum=41013`, not the hidden-rank flag and not the reward/farm item 41014. The live SQL mirror row likewise has `fdHiddenRank=1` (boolean) and `fdItemNum=41013`.
+
+The enumerator's first lookup is not an ItemDescEx tree lookup: 0x14104B1A6 searches CClientItemList/Base ItemDesc manager tree root 0x14298A300. The matched parent descriptor's type at +0x20 controls the next step: Type 3 follows a non-null +0xB0 relation, while non-Type-3 descriptors are passed directly to recursive predicate 0x140CB7B10. ItemDescEx rows build those +0xB0 / Type-4 +0xD0 relations using fdVirtualItemDescNum; fdSupplyItemDescNum is separate scalar data.
+
+This supersedes §2's description of the lookup as `fdHiddenRank -> ItemEX fdNum` and the old assumption that the enumerator initially searched an ItemDescEx-owned tree. The numeric bridge 41013 remains correct; only the source field name and first-tree identity are corrected.
+
+Evidence: Research `tblEmblemInfo.txt` blob `a4a0a507f4f5c273006143832a92ee942dcaed91`; loader token-to-record crosswalk report §10; Type155 enumerator 0x14104B1A2–0x14104B210; Base ItemDesc manager accessor 0x140031CD0; uploaded Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Static analysis only; no active DB query, code change, build or live Client test.
