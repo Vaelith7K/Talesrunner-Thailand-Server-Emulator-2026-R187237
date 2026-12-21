@@ -22,7 +22,7 @@ Keep `GoToPark_169`, `AuctionBtn`, `AuctionAdmitBtn`, `AuctionResultBtn`, `ArtDr
 | `AuctionResultBtn` | Dispatcher branch at `0x14016FFAA` builds command and submits at `0x1406E8F90` | Outer raw 2170 TR Auction; nested command 6 (AttendanceResult); no arguments; expected nested ACK 7 | R188607 raw-2170 capture-only route `TRAuctionR188607Handle`; ACK semantics/data source pending |
 | `ArtDrawingBtn` | Dispatcher creates ArtDrawing controller and invokes `0x140166860`; shared routine checks controller field +0x260 | If +0x260 == 1, it calls ItemCollection builder `0x1407592B0` with nested command 2, theme 23, flag 0; outer raw 2169 | Existing ItemCollection handler/serializer supports this inner/theme response shape; do not claim unconditional send or infer the state meaning |
 | `AuctionBtn` | Actual command string at VA `0x141EC2D98`; dispatcher `0x140FC41DC` compares it inside `0x140FC3BF0..0x140FC5EDD`. It checks `AuctionIsUse` (default `false`) through `0x140C8A500`, then creates/reuses the local Auction controller via `0x140C89460` | Local UI/controller open only; no direct TR Auction request builder in this branch. Type47 activation already sends GetAuctionInfo (raw2170/cmd4). Later Bidding/Ready/Confirm sub-actions remain open | No new Server behavior; preserve activation-time TR Auction capture for cmd4 |
-| `AuctionAdmitBtn` | Separate child control opens/uses `2025_Atelier_AuctionReadyPopup.gui` through UI helpers `0x140181510` / `0x140181800` | The immediate dispatcher/UI setup path has no direct packet builder/send | Unknown later popup action; no ACK assumed |
+| `AuctionAdmitBtn` → popup `buyBtn` | `AuctionAdmitBtn` opens Atelier AuctionReadyPopup and registers callback `0x140170D20` under child name `buyBtn` via `0x140181800` | Clicking popup `buyBtn` sends raw2170 / TR Auction nested command10 (AuctionRegist) / no arguments; expected nested ACK11 | Captured by `TRAuctionR188607Handle`; response/DB contract still pending |
 | `SeasonPassBtn` | Dispatcher wires a child controller via virtual methods; controller vtable has ItemLottery-related methods | No direct R188607 request/send serializer from this click path established | Existing SeasonPass handlers must not be treated as proven reachable from this button yet |
 | `ExchangeBtn` | Dispatcher resolves generic controller key `0x4E2A` then invokes an indirect method | No direct packet builder/send identified at this dispatch edge | Keep separate from raw 2168 Stock Exchange and raw 2170 TR Auction |
 | `CollectionBtn` | Opens a distinct Collection controller; its local open handler contains UI/page setup calls | The exact edge from this control to a specific raw2169 nested command is not closed | Existing ItemCollection protocol may be reused only for the confirmed inner/theme body |
@@ -41,6 +41,7 @@ Keep `GoToPark_169`, `AuctionBtn`, `AuctionAdmitBtn`, `AuctionResultBtn`, `ArtDr
 - No duplicate ItemCollection handler was added.
 
 ### TR Auction — raw 2170
+- **AuctionRegist source is proven:** AuctionAdmitBtn opens ReadyPopup and registers child `buyBtn` with callback `0x140170D20`; the callback writes outer2170/nested10, sends no args, and submits to the network manager. Expected nested ACK is11. This is separate from activation-time cmd4 and AuctionResultBtn cmd6.
 
 - Client uses raw outer 2170 for nested TR Auction.
 - R188607 Server legacy mapping uses raw 2162 → logical 2170 for Thank Offering. Do not change this map or capture raw2162.
@@ -60,7 +61,7 @@ R188607 PPv2 selects `PGNum=87`. Client `essenpointgathering.txt` row 87 is “A
 
 ## Immediate next work
 
-1. Trace the actual `AuctionBtn` callback and the click handlers inside `AuctionReadyPopup`; keep `AuctionAdmitBtn` and `AuctionResultBtn` separate.
+1. Root AuctionBtn is source-traced to the `AuctionIsUse` setting gate and local controller creation. Trace the remaining `BiddingBtn`, `CloseBtn`, ReadyPopup `buyBtn` follow-on UI callbacks, and other dialog children; preserve AuctionRegist cmd10 as a separate proven request.
 2. Trace the SeasonPass controller virtual callbacks and the Exchange generic-controller target.
 3. Close CollectionBtn and MyAtelierBtn outbound calls, then trace ArtDrawing Category/Bundle/Action buttons past its conditional Group23 request.
 4. Resolve raw2184 ACK row semantics, Server DB owner and expiry rules before implementing response rows/rewards.
