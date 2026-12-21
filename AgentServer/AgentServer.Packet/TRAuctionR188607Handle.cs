@@ -43,13 +43,15 @@ namespace AgentServer.Packet
 			string expectedAckPayloadShape = ExpectedAckPayloadShape(command);
 			int knownArgumentBytes = ExpectedArgumentBytes(command);
 			int bytesAfterCommand = Math.Max(0, bodyBytes - 4);
+			int argument0 = command == 12 && bytesAfterCommand >= 4 ? ReadInt32LE(decryptedPacket, 6) : int.MinValue;
+			int biddingPrice = command == 12 && bytesAfterCommand >= 8 ? ReadInt32LE(decryptedPacket, 10) : int.MinValue;
 			string hex = BitConverter.ToString(decryptedPacket);
 			int lastByte = decryptedPacket[packetBytes - 1];
 
 			Log.Warning(
-				"R188607 TR_Auction request captured userNum={UserNum} rawOuter=2170 command={Command} expectedAckCommand={ExpectedAckCommand} expectedAckPayloadShape={ExpectedAckPayloadShape} knownArgumentBytes={KnownArgumentBytes} bytesAfterCommand={BytesAfterCommand} packetBytes={PacketBytes} bodyBytes={BodyBytes} lastByte={LastByte} ackSent=false reason=auction-server-data-contract-pending packet={PacketHex}",
+				"R188607 TR_Auction request captured userNum={UserNum} rawOuter=2170 command={Command} expectedAckCommand={ExpectedAckCommand} expectedAckPayloadShape={ExpectedAckPayloadShape} knownArgumentBytes={KnownArgumentBytes} bytesAfterCommand={BytesAfterCommand} argument0={Argument0} biddingPrice={BiddingPrice} packetBytes={PacketBytes} bodyBytes={BodyBytes} lastByte={LastByte} ackSent=false reason=auction-server-data-contract-pending packet={PacketHex}",
 				client.CurrentAccount.UserNum, command, expectedAckCommand, expectedAckPayloadShape, knownArgumentBytes,
-				bytesAfterCommand, packetBytes, bodyBytes, lastByte, hex);
+				bytesAfterCommand, argument0, biddingPrice, packetBytes, bodyBytes, lastByte, hex);
 
 			// No ACK is emitted here. In particular, GetAuctionInfo (ACK command 5)
 			// has conditional and trailing fields whose semantics are not yet backed
@@ -73,6 +75,14 @@ namespace AgentServer.Packet
 				default:
 					return "unknown";
 			}
+		}
+
+		private static int ReadInt32LE(byte[] packet, int offset)
+		{
+			return packet[offset]
+				| (packet[offset + 1] << 8)
+				| (packet[offset + 2] << 16)
+				| (packet[offset + 3] << 24);
 		}
 
 		private static int ExpectedAckCommand(int requestCommand)
