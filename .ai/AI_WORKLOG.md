@@ -4127,3 +4127,11 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Correct separation: clicking AuctionAdmitBtn opens ReadyPopup locally; clicking its buyBtn sends AuctionRegist. Root AuctionBtn (AuctionIsUse gate, local controller open) does not send a packet; Type47 activation separately sends GetAuctionInfo cmd4; AuctionResultBtn separately sends AttendanceResult cmd6; BiddingBtn callback remains a local state/UI flow in the inspected body.
 - R188607 raw2170 capture adapter already captures command10 and logs expected ACK11; it does not send ACK while authoritative Auction data/response semantics remain unimplemented. No opcode map or DB schema change.
 - Updated Control Separation report, Feature Request Matrix and Continuity. Static Client binary analysis only; no Release build, DB runtime or Live Client test.
+
+
+### 2026-12-21 — TR Auction Register ACK command11 read-shape confirmed
+- The Client nested TR Auction receive parser `0x1407bcf20` dispatches ACK command11 to branch `0x1407bd014`, which reads exactly one Int32 result/status after the nested command.
+- Nonzero status reaches generic Auction error callback slot `+0x3338`; zero reaches success callback slot `+0x3348`. Do not assign named error enum values without Client enum/string evidence.
+- This makes the command11 wire body read-shape known: 4-byte result/status only after inner command11. It does not supply the authoritative meaning of each result, nor prove the Server registration transaction or DB owner.
+- Client resource config `script/eventchannelrenewal/auction/eventchannelauction.data` selects index2 and Atelier Auction GUI resources; `BiddingTime=10`, `JoinWaitTime=5`, `BreakTime=5`. Client `script/essenauctioncommission.txt` has RegisterFailed/RegisterSuccess commission/deposit text and rates, but these static Client tables are not a substitute for the current R188607 Server DB schema or transaction logic.
+- Server raw2170 adapter continues to capture cmd10 and withhold ACK; no DB model or success/failure status has been fabricated. Static inspection only; no Release build, DB runtime or Live Client test.
