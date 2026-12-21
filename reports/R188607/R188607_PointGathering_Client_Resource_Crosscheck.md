@@ -120,3 +120,27 @@ Focused static acceptance assertions were added for all three corrected calculat
 ## 9. Detailed configurable-parameter inventory
 
 The detailed raw-value inventory for PointGathering and the related Atelier panels is maintained separately at [`R188607_PointGathering_Configurable_Parameters.md`](R188607_PointGathering_Configurable_Parameters.md). Keep that parameter report separate from this protocol cross-check. It records exact Client resource paths/blob SHAs, schedule fields, active flags, PGNum-specific reward thresholds/groups, related Atelier Collection/Auction/Exchange settings, and unresolved date/time semantics. In particular, the PGNum87 resource row is `2026-02-11 06:00:00`; it does not itself prove a `12-02-2026` display.
+
+
+## 10. Raw-2184 Client protocol deep dive — 2026-12-22
+
+The earlier statement in §§3–5 that the raw2184 ACK opcode/body was not established is now partially superseded by a direct disassembly of the uploaded R188607 executable. The detailed parser and request analysis is recorded in the separate report [`R188607_PointGathering_Raw2184_Client_Protocol_Deep_Dive.md`](R188607_PointGathering_Raw2184_Client_Protocol_Deep_Dive.md).
+
+New confirmed Client evidence:
+
+- The unpacked executable SHA-256 is `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- The PointGathering outer receiver is raw 2184; its nested receive dispatcher is at `0x1407B5F30`.
+- The Type47 Mission initializer and Lottery initializer both issue nested command 0 with one Int32 argument observed as zero.
+- For these command-0 UI paths, the Client receive dispatcher has command-1 parser `0x1407B6290`. Its successful body is `status Int32 + header Int32 + recordCount Int32 + variable records`; each record has five Int32 fields, one UInt16, a count-prefixed Int32 key list, two bytes and a final Int32. The Client allocates an internal 0x58-byte record object and indexes it by the first Int32.
+- The nested key list is resolved through a Client-side resource lookup. It is not yet proven to contain inventory item numbers or reward IDs.
+- The Client receive dispatcher has additional parsers for selectors 2–9. Their structural read shapes and callback slots are recorded in the deep-dive report. Same-numbered outbound/inbound selectors must not be assumed to be a request/ACK pair.
+- Other confirmed outgoing builders are command 2 (8 argument bytes), command 5 (8), command 7 (4), and command 9 (8). Their response pairings remain unresolved.
+
+Server change in this increment: the R188607 raw2184 capture handler now logs `expectedResponseCommand=1` for request command 0. It records `-1` for other commands until their response pairings are proven. It still sends no ACK and performs no DB mutation.
+
+Updated evidence boundary:
+
+- **Confirmed:** Type47 command-0 caller path and the command-1 success/error parser schema described above.
+- **Confirmed:** raw2184 receive selector dispatch for Client selectors 1–9 and the other parser read shapes at the level recorded in the deep-dive report.
+- **Still unknown:** semantic names of command-1 row fields, the nested key domain, the authoritative R188607 progress catalogue, DB persistence, reward claim rules, and command 2/5/7/9 response pairing.
+- **Not performed:** local/GitHub Actions acceptance execution, Release build, Server DB runtime inspection, packet capture, or live R188607 Client validation.
