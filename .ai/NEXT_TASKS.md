@@ -12,7 +12,7 @@ Do not start Type155, Type49, MyRoom, PC Room, Emblem, or unrelated system imple
 
 1. **G01-001 — Event Channel entry and gate**
    - Prove the Lobby GUI callback for `EventChannelBtn` and keep it separate from `GoToPark_169`.
-   - Resolve the Client manager +0x9788 gate (accepted values 148/149) to the actual R188607 Server LOGIN_OK source/field.
+   - Resolve the final writer/value for Client manager +0x9788 (accepted values 148/149). Server source tracing found that login-time PartyUserInfo can overwrite the initial LOGIN_OK value using persisted UserCompetitionEventPartyInfo.fdPartyType; an R188607-only diagnostic now records the exact PartyType queued. Verify runtime value/order before changing either packet.
    - Do not reapply the withdrawn incorrect reserve-field patch or fabricate TeamIndex.
 
 2. **G01-002 — Type47 activation / Event page bootstrap**
