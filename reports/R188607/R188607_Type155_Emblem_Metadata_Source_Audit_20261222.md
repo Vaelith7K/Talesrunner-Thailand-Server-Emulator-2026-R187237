@@ -63,3 +63,26 @@ After that loader is in place, the next step is to implement the descriptor grap
 - No live DB call, build, CI run, or client runtime test was performed.
 
 This report records the newly established metadata source and the next bounded implementation step; it does not claim Type155 is implemented.
+
+
+## 6. ItemDescEx Type-3 key-flow clarification (2026-12-22)
+
+A direct re-read of the Client parser and the Research repository's full ItemDescEx header narrows the meaning of the three Emblem-155 relation numbers. The header order is:
+
+`fdNum, fdVirtualItemDescNum, fdSupplyItemDescNum, fdHasExpireTime, fdExpireMinute, fdCount`.
+
+In the Client parser:
+
+1. The first numeric key is converted into `ebx` and used to resolve the parent Base ItemDesc record (`rsi`). For Emblem 155's row, this is `fdNum=41013`.
+2. The second numeric key is converted into `edi` and used to resolve the related Base ItemDesc record (`rbx`). For this row, this is `fdVirtualItemDescNum=76183`.
+3. When the parent is not Type-4, the parser sets parent `+0xB0` to that resolved related descriptor if the link is empty, then appends the parent descriptor pointer to the related descriptor's reverse-parent vector at `+0xB8`.
+4. The parser then copies the related descriptor's first three WORDs into the parent descriptor. It does not overwrite the parent descriptor's DWORD at `+0x1C` in this sequence.
+5. The Type155 non-Type-4 predicate iterates those reverse-parent candidates and passes candidate DWORD `+0x1C` to the normal per-character Avatar cache leaf `0x141288B00`.
+
+**Derived, conditional result:** if Base ItemDesc 41013 is Type-3, the Client follows its +0xB0 link to descriptor 76183, but the reverse-parent candidate retains the original ItemNum 41013 at +0x1C. The normal Avatar-cache leaf therefore tests candidate ItemNum 41013. The third ItemDescEx field, `fdSupplyItemDescNum=76177`, is not the key passed by this Type-3 reverse-parent path to the Avatar-cache leaf.
+
+This corrects the earlier assistant-side hypothesis that 76177 was necessarily the Client's Type155 inventory lookup key. That hypothesis is not supported by the direct Type-3 parser sequence above. Keep 76177 as a distinct supply field; do not replace 41013 with it in the Type-3 candidate path.
+
+**Still required:** the active R188607 Base ItemDesc type/flag rows for 41013, 76183 and 76177 were not present in the retrieved owner-provided query output. Until the type of parent 41013 is confirmed, the Type-3 conditional result must not be presented as the confirmed Emblem-155 runtime branch. If 41013 is Type-4, the Type-4 child-vector path applies instead and requires its own complete mapping.
+
+Evidence: R188607 Client SHA-256 recorded above; parser first/second key conversion and lookup at `0x140CC09E5–0x140CC0A7B` and `0x140CC0C87–0x140CC0D37`; Type-3 link/reverse-parent construction at `0x140CC0EF7–0x140CC0F39`; normal cache leaf `0x141288B00`; Type155 reverse-parent route `0x140CB7D72–0x140CB7E41`; Research repository `script/clientiteminfo/tblavataritemdescex.txt` header and Emblem 155 row.
