@@ -17,6 +17,18 @@ jobs:
         with:
           node-version: 20
 
+      - name: Validate R188607 Event Channel raw request capture
+        run: node tools/tests/r188607_event_channel_capture_acceptance.js
+
+      - name: Validate R188607 PointGathering raw dispatch isolation
+        run: node tools/tests/r188607_pointgathering_raw_dispatch_acceptance.js
+
+      - name: Validate R188607 TR Auction raw dispatch isolation
+        run: node tools/tests/r188607_tr_auction_raw_dispatch_acceptance.js
+
+      - name: Validate R188607 My Atelier reward capture isolation
+        run: node tools/tests/r188607_myatelier_itemcollection_reward_capture_acceptance.js
+
       - name: Validate Type155 FarmCraft snapshot lifecycle
         run: node tools/tests/type155_farmcraft_snapshot_lifecycle_acceptance.js
 
