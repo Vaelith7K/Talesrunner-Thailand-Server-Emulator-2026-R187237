@@ -1051,3 +1051,30 @@ Additional disassembly of the cold fragments reached from `0x140CB7B10` shows th
 - **Nested child vectors:** non-Type-4 descriptors can recurse through child vectors beginning at `+0xB0` and `+0xB8`; child entries reuse the item/fallback selection rules. Exact vector schema and child flag semantics remain open.
 
 Server implication: a faithful Type155 server implementation cannot be reduced to counting inventory rows alone. It must reproduce the EmblemInfo `fdHiddenRank` lookup, Type-3 linked descriptor, recursive group/child logic, and the relevant fallback/auxiliary maps from authoritative sources. No implementation is authorized until those map sources and semantics are grounded.
+
+## 44. Correction: Type155 uses EmblemInfo fdItemNum at +0x3C and a conditional Base ItemDesc dispatch
+
+A fresh disassembly/resource crosswalk supersedes the Type155 field and outer-dispatch interpretation in §42.
+
+### Correct EmblemInfo field
+
+For the R188607 Client resource `script/mission/tblEmblemInfo.txt`, the DWORD at Emblem record +0x3C is `fdItemNum`, not `fdHiddenRank`. Emblem 155 has `fdHiddenRank=true` (boolean display/visibility flag), `fdItemNum=41013`, and `fdFarmItemNum=41014`. The parser stores the boolean `fdHiddenRank` at +0x38 and the DWORD `fdItemNum` at +0x3C. In the active SQL mirror, `fdHiddenRank=1` is the boolean and `fdItemNum=41013` is the corresponding lookup key.
+
+### Correct enumerator root and dispatch
+
+`0x14104B1A2` reads `fdItemNum=41013`; `0x14104B1A6` searches global root `0x14298A300`. The root is CClientItemList/Base ItemDesc manager member +0x20, obtained from accessor `0x140031CD0` returning manager `0x14298A2E0`. The matched node payload is a Base ItemDesc descriptor.
+
+The Type comparison at `0x14104B1FA` is on that Base ItemDesc parent at descriptor +0x20:
+- Parent Type 3: follow parent +0xB0 and require a non-null linked descriptor before recursion.
+- Parent non-Type-3: pass the original parent descriptor directly to recursive predicate `0x140CB7B10`.
+- Missing Base ItemDesc tree entry: no recursive call for that Emblem.
+
+ItemDescEx does not supply the initial tree lookup. Its loader attaches relations between Base ItemDesc records: `fdNum` selects the current parent; `fdVirtualItemDescNum` selects the related Base ItemDesc pointer; Type-3/non-Type-4 parents receive the +0xB0 relation, while Type-4 parents collect related child pointers at +0xD0. `fdSupplyItemDescNum` is a separate scalar and is not the relation pointer.
+
+### Correct count interpretation
+
+Type155 achievedPoint counts Emblem records whose Base ItemDesc lookup and conditional recursive predicate return success. It is not yet proven to be a Type-3-only count. The old 305 ItemDescEx matches are a relation-row census, not the full initial candidate gate; the 1,115 rows without ItemDescEx cannot all be declared skipped. Of those, 969 had a Base ItemDesc row and require parent-type classification; only the 146 with no Base ItemDesc row are excluded before recursion by the initial tree lookup.
+
+This supersedes §42's claims that +0x3C is `fdHiddenRank`, that the initial tree entry is ItemDescEx, and that every Emblem must first pass an ItemDescEx Type-3/+0xB0 gate. The inventory leaf and generic kind-15 Server authority gap in §42 remain relevant, but the metadata gate must be restated as above.
+
+Evidence: uploaded Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; Emblem enumerator `0x14104B110–0x14104B34F`; Base ItemDesc manager accessor `0x140031CD0`; resource row Emblem 155 in blob `a4a0a507f4f5c273006143832a92ee942dcaed91`; loader mapping in recursive trace §§123–124. Static analysis plus prior user-supplied SQL counts; no active DB execution, C#/SQL change, build, or live-client test was performed.
