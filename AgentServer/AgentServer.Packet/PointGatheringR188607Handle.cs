@@ -40,6 +40,7 @@ namespace AgentServer.Packet
 				: -1;
 			int argumentBytes = Math.Max(0, bodyBytes - 4);
 			int expectedArgumentBytes = ExpectedArgumentBytes(command);
+			int expectedResponseCommand = ExpectedResponseCommand(command);
 			int firstArgument = argumentBytes >= 4
 				? decryptedPacket[6] | (decryptedPacket[7] << 8) |
 				  (decryptedPacket[8] << 16) | (decryptedPacket[9] << 24)
@@ -51,13 +52,21 @@ namespace AgentServer.Packet
 			int lastByte = decryptedPacket[packetBytes - 1];
 
 			Log.Warning(
-				"R188607 PointGathering request captured userNum={UserNum} rawOuter=2184 command={Command} firstArgument={FirstArgument} argumentBytes={ArgumentBytes} expectedArgumentBytes={ExpectedArgumentBytes} shape={Shape} packetBytes={PacketBytes} bodyBytes={BodyBytes} lastByte={LastByte} ackSent=false reason=point-gathering-data-contract-pending packet={PacketHex}",
+				"R188607 PointGathering request captured userNum={UserNum} rawOuter=2184 command={Command} firstArgument={FirstArgument} argumentBytes={ArgumentBytes} expectedArgumentBytes={ExpectedArgumentBytes} expectedResponseCommand={ExpectedResponseCommand} shape={Shape} packetBytes={PacketBytes} bodyBytes={BodyBytes} lastByte={LastByte} ackSent=false reason=point-gathering-data-contract-pending packet={PacketHex}",
 				client.CurrentAccount.UserNum, command, firstArgument, argumentBytes,
-				expectedArgumentBytes, shape, packetBytes, bodyBytes, lastByte, hex);
+				expectedArgumentBytes, expectedResponseCommand, shape, packetBytes, bodyBytes, lastByte, hex);
 
 			// The Client's ACK-1 parser requires a nontrivial list of records and
 			// nested item data. Do not send an empty/guessed ACK or mutate PG progress.
 			return true;
+		}
+
+		private static int ExpectedResponseCommand(int requestCommand)
+		{
+			// MissionBtn and LotteryBtn both send command 0; the R188607 Client
+			// receive dispatcher handles command 1 with the matching user-info parser.
+			// Other request builders do not yet have a proven one-to-one ACK mapping.
+			return requestCommand == 0 ? 1 : -1;
 		}
 
 		private static int ExpectedArgumentBytes(int command)
