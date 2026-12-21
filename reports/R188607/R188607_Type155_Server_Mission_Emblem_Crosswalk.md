@@ -835,3 +835,23 @@ The current RoomServer code already reads and sends the FarmCraft snapshot throu
 The two Type155 auxiliary lookups can use current Server Farm/FarmCraft data contracts as their input sources. The next implementation audit should confirm whether the initial FarmCraft snapshot is sent before any Type155 update that may need it, and whether sub-op 1 updates the map after FarmCraft item changes. Do not create new tables, copy 2021 schema, or substitute FarmCraft ItemKind count values for Avatar inventory.
 
 Evidence: current branch `AgentServer/AgentServer.Packet/FarmHandle.cs`, `AgentServer/AgentServer.Packet.Send/FarmItemList.cs`, `AgentServer/AgentServer.Packet/FarmRoomHandle.cs`, `AgentServer/AgentServer.Packet.Send/GetCurrentMapFarmCraftItem_ShopBuy.cs`, `RoomServer/RoomServer.Packet/FarmRoomHandle.cs`, `RoomServer/RoomServer.Packet.Send/GetCurrentMapFarmCraftItem.cs`, and recursive Client trace §121. Source review only; no SQL procedure execution, build, or live Client test was performed.
+
+## 49. Server FarmCraft snapshot lifecycle correction (2026-12-21)
+
+The Type155 +0x138 branch tagged 0x438 consults the Client FarmCraft ItemKind map at auxiliary manager +0x30. Section 48 identified its current data contract but found that RoomServer sent an empty FarmCraft item list on Farm entry and did not refresh the list after a map save.
+
+### Source changes on the current branch
+
+- RoomServer/RoomServer.Packet/FarmHandle.cs: four private/public Farm create/join paths that previously sent new List<FarmCraftMapItem>() now call FarmRoomHandle.GetCurrentMapFarmCraftItemInfo(FarmUniqueNum,-1) and serialize the DB-backed result through the existing GetCurrentMapFarmCraftItem sub-op-0 packet.
+- RoomServer/RoomServer.Packet/FarmRoomHandle.cs: after usp_FarmCraft_ModifyFarmMapInfo succeeds and updated compressed map data has been broadcast, the handler reloads the current FarmCraft ItemKind rows and broadcasts a complete GetCurrentMapFarmCraftItem snapshot to all players in the Farm room.
+- Handle_ChangeFarmMapTypeBySlot_New already used the same query/snapshot path and was left intact.
+
+No new SQL, table, column, opcode, or packet format was added. The implementation reuses usp_FarmCraft_GetCurrentFarmItemInfo and the existing snapshot serializer.
+
+### Acceptance
+
+Added tools/tests/type155_farmcraft_snapshot_lifecycle_acceptance.js and inserted it into the manual R187237 Room compatibility workflow. A source-level verification against the latest branch passed all 7 assertions covering the four entry callsites, removal of empty snapshots, the existing map-type-switch path, post-save snapshot refresh ordering, room-wide broadcast, and the existing wire fields.
+
+Build/runtime status: the workflow is manual (workflow_dispatch) and was not run in this increment. No Windows MSBuild result, live procedure execution, SQL migration, packet capture, or live Client result is claimed. The single-row sub-op-1 AgentServer serializer still has no confirmed caller in the source paths audited; this increment relies on the full snapshot path and does not wire speculative incremental updates.
+
+Source commits: 8c6eafd69095b8a70e8bc450523f6c1b804d2cb6 (Farm entry), cf9e7eb342592430718b2bc2d7b2d12201a49085 (formatting), 16b3080e55bdb40985e2c4cbf776ae2969e7497a (map-save refresh), db2751492eba2b012e5dbbd019eb5d69f8a29721 (acceptance test), fc266c10471ebe2c6ce5e3646ac010c1ca2a039b (manual workflow integration).
