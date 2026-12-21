@@ -18,10 +18,13 @@ namespace AgentServer.Packet.Send
 	}
 
 	/// <summary>
-	/// Wire 1323 from debug_trgame 0x786220 / row 0x7914E0:
-	/// discarded i32 + count i32 + rows:
-	/// i32 i32 u8 u8 i64 i64 + subCount i32 + (u8 u8 u8)*subCount.
-	/// No trailer.
+	/// R188607 New Season Pass UserInfo ACK: logical opcode 1723 is translated
+	/// to raw Client opcode 1330 by the R188607 TX profile. The Client parser
+	/// reads status Int32 + row count Int32, then each row as:
+	/// Kind Int32, Group Int32, two flag bytes, StartMs Int64, EndMs Int64,
+	/// subCount Int32 and subCount repetitions of three bytes. This Server
+	/// currently emits subCount=0 for every row. The Client adds its trailing
+	/// TCP sequence byte in transport framing; no application trailer is written.
 	/// </summary>
 	public sealed class NewSeasonPass_UserInfoAck : NetPacket
 	{
