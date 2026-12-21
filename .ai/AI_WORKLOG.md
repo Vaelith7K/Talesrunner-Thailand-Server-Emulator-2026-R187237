@@ -4185,3 +4185,10 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Existing Client binary evidence establishes that the PartyUserInfo receive parser writes PartyType to CNetClientManager+0x9788, the same field used by Type47's 148/149 gate. Therefore LOGIN_OK is not necessarily the final writer; the subsequent PartyUserInfo can overwrite it.
 - Added an R188607-only diagnostic immediately before the login-time PartyUserInfo send, recording user, PartyType, SubPartyType and source label. No packet bytes, DB rows or gameplay behavior changed.
 - Updated G01-001 queue and Type47 control-separation report. Static Server source + previously established Client disassembly evidence only. Runtime PartyType value/order, Release build and live Client gate result remain unverified.
+
+### 2026-12-22 — PointGathering Client resource cross-check
+- Inspected the checked-in R188607 Client PointGathering resource family in the Research repo: main board catalogue, default reward, level/level-up reward/source, point-add probability logic, step/special-step reward and charge resources, descriptions and Team PointGathering definitions.
+- Confirmed the main board catalogue's schema and Atelier row 82's enabled/time-window values (ends 2026-12-22 07:00 in the resource); rows 83–88 are distinct board entries, not interchangeable schedule rows. These are Client resource facts only, not proof of Server-side data or availability.
+- Compared the raw2184 capture adapter with the older Competition Event PointGatheringMyInfo route. The latter reads UserPointGathering counters and emits PointGathering_MyInfoAck; no Client parser equivalence supports reusing it for raw2184. Keep raw2184 fail-closed.
+- Added `reports/R188607/R188607_PointGathering_Client_Resource_Crosscheck.md` and updated NEXT_TASKS/AI_CONTINUITY. No production handler, ACK, SQL or DB change.
+- Static Client resource + Server source inspection only. No build, DB runtime, packet capture or live Client verification.
