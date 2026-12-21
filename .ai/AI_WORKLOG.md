@@ -4192,3 +4192,9 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Compared the raw2184 capture adapter with the older Competition Event PointGatheringMyInfo route. The latter reads UserPointGathering counters and emits PointGathering_MyInfoAck; no Client parser equivalence supports reusing it for raw2184. Keep raw2184 fail-closed.
 - Added `reports/R188607/R188607_PointGathering_Client_Resource_Crosscheck.md` and updated NEXT_TASKS/AI_CONTINUITY. No production handler, ACK, SQL or DB change.
 - Static Client resource + Server source inspection only. No build, DB runtime, packet capture or live Client verification.
+
+
+### 2026-12-22 — G01 acceptance checks integrated into compatibility workflow
+- Extended the existing manual GitHub Actions workflow with four focused R188607 tests: EventChannelRenewal capture, PointGathering raw dispatch, TR Auction raw dispatch, and My Atelier individual reward capture.
+- The tests protect the known raw/logical split and ensure incomplete response contracts remain fail-closed rather than emitting guessed ACKs or DB mutations.
+- No production packet behavior changed in this batch. Workflow remains manual and was not dispatched; CI execution, Release build and live Client verification remain pending.
