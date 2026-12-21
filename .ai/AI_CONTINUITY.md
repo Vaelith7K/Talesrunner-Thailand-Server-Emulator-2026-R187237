@@ -267,3 +267,9 @@ R188607 `ItemHandle.getCharacterAvatarItem` is the existing `usp_getCharacterAva
 - The Client resource contains distinct Atelier rows: PGNum82 is enabled through 2026-12-22 07:00; PGNum87 (Atelier Event Lottery Board) is disabled and ended 2026-02-11 06:00.
 - The already-traced Type47 PPv2 selection is PGNum87. Do not substitute enabled PGNum82 into MissionBtn/LotteryBtn or force-enable PGNum87. The enabled row is not proof that the selected PPv2 board is active.
 - Added the correction to PointGathering cross-check §6 and the Atelier Feature Request Matrix. Runtime resource/version and server schedule are still unverified.
+
+
+### R188607 G01 acceptance workflow integration (2026-12-22)
+- Added four existing focused Node acceptance scripts to `.github/workflows/r187237-room-compat-build.yml`: EventChannelRenewal raw request capture, PointGathering raw dispatch isolation, TR Auction raw dispatch isolation, and My Atelier ItemCollection command-6 reward capture isolation.
+- These checks assert profile/raw-opcode interception before generic logical dispatch, request/ACK command associations, preservation of the shared opcode map, and fail-closed behavior (no fabricated ACK/DB writes) while the wire/data contracts remain unproven.
+- The workflow remains `workflow_dispatch` only. The workflow was updated but not dispatched or executed in this turn; no CI pass, Release build or live Client result is claimed.
