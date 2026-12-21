@@ -2808,3 +2808,43 @@ Therefore +0x4C and +0x56 are independent inputs: +0x4C controls whether the chi
 The current Server ItemHolder still exposes only one m_iSupplyItemDescNum in m_packageItemNums for Type 4. It does not currently expose the Client Base ItemDesc token-16 value, the parser-owned Type-4 child-record sequence, or the resulting pointer vector at +0xD0. A production Type155 evaluator must not infer those structures from m_packageItemNums. The normal Avatar-inventory leaf remains reusable through CharacterAvatarItemRepository, but Type-4 parity is still blocked on mapping the parsed child sequence and its referenced Base ItemDesc rows to verified R188607 Server data.
 
 Evidence: uploaded Client SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4; Base ItemDesc parser 0x140CC213E–0x140CC2171 and 0x140CC22B5–0x140CC23BF; descriptor parser 0x140CC0CEA–0x140CC0EA0; recursive Type-4 evaluator 0x140CB7B50–0x140CB7B76. Static disassembly only. No production C#/SQL, build, DB runtime, packet capture, or live Client behavior was changed/tested.
+
+## 120. Exact Type-3 Avatar-cache leaf: character scope, +0x4C/+0x02 gates, and count (2026-12-21)
+
+A fresh re-disassembly of the Type155 recursive predicate's common Avatar leaf and its caller closes a detail that §54 left at a broader level. This section records control flow only; the meanings of the descriptor gates remain unnamed.
+
+### 120.1 Descriptor resolution and character-specific cache selection
+
+At 0x141288B00:
+- The function resolves the supplied ItemNum in the Client base ItemDesc tree.
+- If the resolved descriptor type DWORD at +0x20 is 3, it follows the linked descriptor pointer at +0xB0 and fails when that pointer is null.
+- It then selects a per-character Avatar cache slot from the caller-supplied character/position context. It requires the selected slot's cache pointer at slot +0x28 to be non-null before calling 0x141287860 to locate the requested ItemNum.
+- A cache hit returns an ItemInfo pointer; the ordinary predicate then applies the descriptor gates below.
+
+This is not an account-wide aggregate. Character and position context are part of selecting the cache partition; the linked descriptor ItemNum is the lookup key.
+
+### 120.2 Exact result logic after a cache hit
+
+After 0x141287860 returns an ItemInfo pointer, the leaf examines the resolved linked/base descriptor:
+
+| Descriptor condition | Client action after ItemInfo cache hit |
+|---|---|
+| DWORD +0x4C > 0 | Require ItemInfo DWORD +0x1A > 0 |
+| DWORD +0x4C == 0 and WORD +0x02 == 0x00C8 | Require ItemInfo DWORD +0x1A > 0 |
+| DWORD +0x4C == 0 and WORD +0x02 != 0x00C8 | Return success on the cache hit without the +0x1A positive-count check |
+
+The ItemInfo quantity is read at +0x1A. The Client tests it as a signed DWORD (`cmp ... ,0` followed by `setg`), so the two positive-count branches require strictly greater than zero, not merely a present row. The descriptor fields at +0x4C and word +0x02 are proven gates; their business meanings remain unnamed.
+
+### 120.3 Fallback occurs only after the ordinary cache lookup misses
+
+When the character-specific Avatar cache slot is absent or 0x141287860 returns no ItemInfo, the leaf checks the manager byte at +0xE70. If this byte is set, it returns false without consulting the two fallback sets. If clear, it checks ItemNum membership in +0xE78 first and then +0xE88; either hit returns true.
+
+This confirms the fallback order and the OR relation: they are not additional requirements after an Avatar hit, and they are not both required. Their producer/schema remains separate and unresolved as recorded in §54.
+
+### 120.4 Server repository mapping and safe parity boundary
+
+The existing Server `CharacterAvatarItemRepository` maps `usp_getCharacterAvatarItem.count` to `NetItemInfo.m_count`, and `GET_AVATAR_ITEMS_ACK` serializes that as the Client cache quantity field. This is the correct existing data-access source for building the normal per-character Avatar-cache mirror. The evaluator must still preserve the Client's character/position partition and the descriptor gates above; an account-wide `COUNT(DISTINCT ItemNum)` is not equivalent.
+
+Do not invent expiry filtering from this leaf: the inspected successful-cache branch shown here reads the ItemInfo count at +0x1A and applies the descriptor gates, but does not test a timestamp/expiry field in this function. Do not invent semantics for +0x4C or +0x02; preserve them as explicit descriptor fields until their resource meanings are independently mapped.
+
+Evidence: uploaded R188607 Client SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4; leaf 0x141288B00–0x141288C4D, cache lookup helper call 0x141287860, fallback calls 0x141288A80 and 0x141288AC0; current branch `CharacterAvatarItemRepository.cs`, `ItemHandle.cs`, and `GET_AVATAR_ITEMS_ACK.cs`. Static source/disassembly review only; no DB execution, C# build, or live Client test was performed.
