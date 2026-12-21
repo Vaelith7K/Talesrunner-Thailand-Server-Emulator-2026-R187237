@@ -207,3 +207,32 @@ The source temporary passed to the manager helper at 0x14104BC30 is based at [rs
 
 - We now have a loader-to-consumer connection for Essen mission records and a separate challenge-dialog lookup keyed by mission number.
 - Still unresolved: exact semantic labels for all Essen columns, full side effects of `0x1410519B0`, user-specific mission progress acquisition, packet dispatch/serialization, server handlers, DB persistence, and reward grant semantics.
+## 10. EmblemInfo +0x3C is fdItemNum: verified against the R188607 resources
+
+The earlier structural crosswalk in §8 can now be semantically named for the field used by Type155:
+
+- `tblEmblemInfo.txt` Emblem row 155 contains `fdNum=155`, `fdItemNum=41013`, and `fdFarmItemNum=41014`.
+- The record copy layout in §3 places parser token index 11 at Emblem record offset `+0x3C`.
+- The Type155 enumerator at `0x14104B1A2` reads the DWORD at Emblem record `+0x3C`, then uses it as the key into the ItemDescEx descriptor tree at `0x14298A300`.
+- The R188607 `tblAvatarItemDescEx.txt` resource contains `41013,76183,76177,false,0,100` and separately `41014,76185,76184,false,0,1`.
+
+This establishes the actual field semantics for the Type155 first-stage lookup: **Emblem `fdItemNum`**, not `fdFarmItemNum`. It also independently validates the earlier live SQL bridge where Emblem 155's `fdItemNum=41013` matches ItemDescEx `fdNum=41013`.
+
+The parser's internal token-index namespace starts at 3 for the first Emblem row value (`fdNum`) and reaches token index 11 for the ninth row value (`fdItemNum`). The origin of the three-index offset is an internal parser detail and is not assigned a business meaning here.
+
+| Emblem resource field | Value for Emblem 155 | Type155 / ItemDescEx behavior |
+|---|---:|---|
+| `fdNum` | 155 | Emblem tree key |
+| `fdItemNum` | 41013 | Read from record `+0x3C`; ItemDescEx lookup key |
+| `fdFarmItemNum` | 41014 | Not used by this Type155 lookup; separate ItemDescEx row |
+
+### ItemDescEx resource rows
+
+| `fdNum` | `fdVirtualItemDescNum` | `fdSupplyItemDescNum` | `fdHasExpireTime` | `fdExpireMinute` | `fdCount` |
+|---:|---:|---:|---|---:|---:|
+| 41013 | 76183 | 76177 | false | 0 | 100 |
+| 41014 | 76185 | 76184 | false | 0 | 1 |
+
+The two rows must remain distinct. The second row is associated with `fdFarmItemNum` and is not substituted for the ItemDescEx key used by the Type155 Emblem enumerator.
+
+Source files: Research repository `script/mission/tblEmblemInfo.txt` and `script/clientiteminfo/tblavataritemdescex.txt` (blob IDs in §47 of the Server/Mission crosswalk), plus the uploaded R188607 Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. This is static resource/disassembly evidence; it does not identify the base descriptor type or establish the Type-4 child graph for Emblem 155.
