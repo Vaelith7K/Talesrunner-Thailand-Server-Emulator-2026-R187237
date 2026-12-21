@@ -12,6 +12,9 @@ const project = read('AgentServer/AgentServer.csproj');
 const table = read('AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs');
 const opcode = read('AgentServer/AgentServer.Structuring.Opcode/Opcodes.cs');
 const userInfoAck = read('AgentServer/AgentServer.Packet.Send/NewSeasonPass_UserInfoAck.cs');
+const shopHandle = read('AgentServer/AgentServer.Packet/ShopHandle.cs');
+const unknownHandle = read('AgentServer/AgentServer.Packet/UnknownHandle.cs');
+const unknownWishAck = read('AgentServer/AgentServer.Packet.Send/UnknownPacket3.cs');
 
 ok(handler.includes('RawOuterOpcode = 1000'), 'adapter is limited to raw Season Pass GetBtn opcode 1000');
 ok(handler.includes('ExpectedBodyBytes = 7'), 'Client GetBtn body is exactly seven bytes after the outer opcode');
@@ -53,6 +56,35 @@ ok(table.includes('new Entry("eServer_NEW_SEASON_PASS_USER_INFO_REQ", 1199, 1805
    'existing Season Pass UserInfo request/ACK mappings remain unchanged');
 ok(userInfoAck.includes('Opcodes.eServer_NEW_SEASON_PASS_USER_INFO_ACK'),
    'existing Season Pass UserInfo serializer remains separate from the Reward ACK');
+
+// UpgradeBtn invokes the generic Shop service. Preserve all four existing
+// R188607 raw Shop request mappings and their current handler registrations.
+for (const [name, raw, logical] of [
+  ['eServer_SHOP_CATEGORY_REQ', 1689, 1292],
+  ['eServer_SHOP_DISPLAY_LIST_REQ', 806, 1560],
+  ['eServer_SHOP_USER_BUY_COUNT_LIST_REQ', 677, 75],
+  ['eServer_SHOP_USER_WISH_LIST_REQ', 1389, 1767]
+]) {
+  ok(table.includes('new Entry("'+name+'", '+raw+', '+logical+')'),
+     'UpgradeBtn Shop bootstrap mapping '+raw+' -> '+logical);
+}
+ok(connection.includes('ShopHandle.Handle_GetShopCategoryList(this, b)'),
+   'Shop category bootstrap reaches its existing Server handler');
+ok(connection.includes('ShopHandle.Handle_GetShopDisplayList(this, b)'),
+   'Shop display bootstrap reaches its existing Server handler');
+ok(connection.includes('ShopHandle.Handle_GetUserBuyList(this, packetReader, b)'),
+   'Shop user purchase-count request reaches its existing Server handler');
+ok(connection.includes('UnknownHandle.Handle_FFCF01(this, b)'),
+   'Shop wishlist request stays on its existing placeholder route');
+ok(shopHandle.includes('Client.SendAsync(new GetShopCategoryList(last))'),
+   'existing Shop category handler sends its current ACK');
+ok(shopHandle.includes('Client.SendAsync(new GetShopDisplayItemList(last))') &&
+   shopHandle.includes('Client.SendAsync(new GetShopBuyAddSellPriceList(last))'),
+   'existing Shop display handler sends the catalogue support ACK set');
+ok(unknownHandle.includes('Client.SendAsync(new UnknownPacket3(last))') &&
+   unknownWishAck.includes('ns.WriteOP(Opcodes.eServer_SHOP_USER_WISH_LIST_ACK)') &&
+   unknownWishAck.includes('ns.Write(0L)'),
+   'wishlist route remains the known empty placeholder response, not a fabricated catalogue');
 
 console.log('R188607 New Season Pass reward raw-1000 capture acceptance: PASS');
 console.log('INFO: raw 1000 GetBtn is consumed for capture only; raw 1743 Reward ACK and persistence remain unimplemented.');
