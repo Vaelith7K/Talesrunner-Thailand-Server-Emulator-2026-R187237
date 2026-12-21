@@ -2968,3 +2968,43 @@ The exact Client callback target label for the bulk path is OnRecvFarmCraft_GetU
 - The workflow is workflow_dispatch-only; it was not dispatched in this pass. A full Windows MSBuild build, SQL procedure runtime, packet capture, and live Client test remain unperformed. Source-level checks are not a substitute for those validations.
 
 Relevant source commits: FarmHandle snapshot-on-entry 8c6eafd69095b8a70e8bc450523f6c1b804d2cb6; FarmRoomHandle snapshot-after-save 16b3080e55bdb40985e2c4cbf776ae2969e7497a; acceptance test db2751492eba2b012e5dbbd019eb5d69f8a29721; workflow hook fc266c10471ebe2c6ce5e3646ac010c1ca2a039b. No SQL schema/procedure body was changed.
+
+## 123. Correction: Type155 enumerator starts from the Base ItemDesc tree, then follows the ItemDescEx-built relation (2026-12-21)
+
+A fresh disassembly of the uploaded R188607 executable corrects the initial tree identity recorded in §§37–40, §117, and §119. The Type155 Emblem enumerator does **not** start by searching an ItemDescEx tree. It searches the Client's Base ItemDesc tree directly.
+
+### 123.1 Root identity is the Base ItemDesc manager
+
+At 0x14104B1A2 the enumerator reads the EmblemInfo record DWORD at +0x3C. At 0x14104B1A6 it obtains the RB-tree root pointer 0x14298A300 and searches it using that DWORD as the key; the tree node key is at node +0x20 and the record payload pointer is at node +0x28.
+
+The object identity is independently established by Base ItemDesc manager accessor 0x140031CD0: the accessor returns manager object 0x14298A2E0, whose ordered tree is at manager +0x20 = 0x14298A300. Its lazy initializer constructs this manager at the same address. Therefore the root used by the Type155 enumerator is the Base ItemDesc tree, not a separate ItemDescEx tree.
+
+### 123.2 Exact enumerator branch
+
+After a successful Base ItemDesc tree lookup, the enumerator loads the descriptor payload and checks its DWORD type at descriptor +0x20:
+
+- If the Base ItemDesc type equals 3, it follows that descriptor's +0xB0 linked descriptor pointer. A null pointer skips the Emblem. A non-null pointer is passed to recursive predicate 0x140CB7B10.
+- If the Base ItemDesc type is not 3, it passes the original Base ItemDesc descriptor pointer directly to 0x140CB7B10. This is not an ItemDescEx type test.
+- If the initial Base ItemDesc tree lookup misses, the Emblem is skipped before recursion.
+
+The recursive predicate still applies its own descriptor-type branches, including the Type-4 child vector at +0xD0 and the non-Type-4 ownership/auxiliary paths already documented in §§54, 117–122.
+
+### 123.3 Where ItemDescEx actually participates
+
+`tblAvatarItemDescEx.txt` is used by `_loadItemDescEx` to build relationships between Base ItemDesc records. For a row keyed by fdNum, the parser resolves the current Base ItemDesc descriptor; fdVirtualItemDescNum resolves the related Base ItemDesc descriptor. Depending on the current descriptor type, the parser populates the current record's +0xB0 link (non-Type-4 relation path) or appends the target descriptor pointer to the Type-4 +0xD0 child vector. fdSupplyItemDescNum is a separate scalar field at +0x90; it is not the pointer used for those graph edges.
+
+Thus the Emblem's +0x3C fdItemNum is the initial **Base ItemDesc key**. A matching ItemDescEx row may construct the relation needed by a Type-3 or Type-4 descriptor, but existence of that ItemDescEx row is not the enumerator's initial lookup condition.
+
+### 123.4 Reinterpret the historical DB aggregates
+
+The live DB result of 1,420 Emblems / 305 exact ItemDescEx fdNum matches / 1,115 without an ItemDescEx match is still valid as an ItemDescEx relationship census. It is **not** a Client Type155 candidate gate by itself.
+
+- The 969 Emblem rows without ItemDescEx but with a Base ItemDesc row cannot be declared skipped solely from the missing ItemDescEx row. Their route depends on the Base ItemDesc parent type: a Type-3 parent needs a non-null +0xB0 relation; a non-Type-3 parent is sent directly to the recursive predicate. Type-4 success still depends on its populated child vector.
+- The 146 rows previously reported as having neither a Base ItemDesc row nor any of the five checked auxiliary descriptor rows remain excluded from this Client enumerator: they cannot be found in the initial Base ItemDesc tree. This conclusion is specific to those 146 missing Base ItemDesc keys and does not validate other Emblem UI/acquisition paths.
+- The 305 matched ItemDescEx rows can still provide important relation data. The 261/44 breakdown previously measured the type of the Base ItemDesc reached by fdVirtualItemDescNum, not the type compared at the enumerator's initial lookup. Do not label those counts as the parent-type distribution until a separate query measures Base ItemDesc type at Emblem fdItemNum.
+
+### 123.5 Required live DB split before server implementation
+
+Use a read-only aggregate over the active R188607 database to classify the **parent** descriptor at Emblem fdItemNum separately from the ItemDescEx linked target. The query must detect ambiguous ItemDescEx fdNum values rather than hide duplicates with an unconditional MAX. Then report parent Base ItemDesc type, relation-match cardinality, and linked target type as separate dimensions. Until that result exists, do not assert a total number of Emblems that enter the recursive predicate or hard-code 305 as the complete candidate count.
+
+Evidence: uploaded Client SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4; enumerator 0x14104B110–0x14104B34F (initial key read 0x14104B1A2; Base ItemDesc tree root 0x14298A300 at 0x14104B1A6; descriptor type test 0x14104B1FA; +0xB0 follow 0x14104B200–0x14104B20A; recursive call 0x14104B210); Base ItemDesc manager accessor 0x140031CD0 returns manager 0x14298A2E0 and its +0x20 tree is 0x14298A300; `_loadItemDescEx` parser relation construction at 0x140CC0CEA–0x140CC0F39. Static disassembly only. No production C#/SQL, build, DB runtime, packet capture, or live Client behavior was changed/tested.
