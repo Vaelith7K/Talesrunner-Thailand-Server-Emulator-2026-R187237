@@ -40,20 +40,39 @@ namespace AgentServer.Packet
 				  (decryptedPacket[4] << 16) | (decryptedPacket[5] << 24)
 				: -1;
 			int expectedAckCommand = ExpectedAckCommand(command);
+			string expectedAckPayloadShape = ExpectedAckPayloadShape(command);
 			int knownArgumentBytes = ExpectedArgumentBytes(command);
 			int bytesAfterCommand = Math.Max(0, bodyBytes - 4);
 			string hex = BitConverter.ToString(decryptedPacket);
 			int lastByte = decryptedPacket[packetBytes - 1];
 
 			Log.Warning(
-				"R188607 TR_Auction request captured userNum={UserNum} rawOuter=2170 command={Command} expectedAckCommand={ExpectedAckCommand} knownArgumentBytes={KnownArgumentBytes} bytesAfterCommand={BytesAfterCommand} packetBytes={PacketBytes} bodyBytes={BodyBytes} lastByte={LastByte} ackSent=false reason=auction-ack-semantic-contract-pending packet={PacketHex}",
-				client.CurrentAccount.UserNum, command, expectedAckCommand, knownArgumentBytes,
+				"R188607 TR_Auction request captured userNum={UserNum} rawOuter=2170 command={Command} expectedAckCommand={ExpectedAckCommand} expectedAckPayloadShape={ExpectedAckPayloadShape} knownArgumentBytes={KnownArgumentBytes} bytesAfterCommand={BytesAfterCommand} packetBytes={PacketBytes} bodyBytes={BodyBytes} lastByte={LastByte} ackSent=false reason=auction-server-data-contract-pending packet={PacketHex}",
+				client.CurrentAccount.UserNum, command, expectedAckCommand, expectedAckPayloadShape, knownArgumentBytes,
 				bytesAfterCommand, packetBytes, bodyBytes, lastByte, hex);
 
 			// No ACK is emitted here. In particular, GetAuctionInfo (ACK command 5)
 			// has conditional and trailing fields whose semantics are not yet backed
 			// by the active R188607 DB model. An empty or guessed ACK can corrupt UI state.
 			return true;
+		}
+
+		private static string ExpectedAckPayloadShape(int requestCommand)
+		{
+			switch (requestCommand)
+			{
+				case 4:
+					return "status:int32; optional:int64 when status=1|6; state:int32; time:int64";
+				case 6:
+					return "status:int32; on-success count:int32; rows[count]{type:int32; take:uint8; bid:int32; item:int32; bidCost:int32; minCost:int32; maxCost:int32}";
+				case 8:
+				case 10:
+				case 12:
+				case 14:
+					return "status:int32";
+				default:
+					return "unknown";
+			}
 		}
 
 		private static int ExpectedAckCommand(int requestCommand)
