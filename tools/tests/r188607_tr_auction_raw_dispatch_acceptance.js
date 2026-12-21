@@ -29,6 +29,13 @@ ok(handler.includes('rows[count]{type:int32; take:uint8; bid:int32; item:int32; 
 ok(handler.includes('expectedAckPayloadShape={ExpectedAckPayloadShape}'),
    'capture log records the expected Client ACK layout');
 
+ok(handler.includes('ReadInt32LE(decryptedPacket, 6)'),
+   'Join request argument 0 is decoded from the first Int32 position');
+ok(handler.includes('ReadInt32LE(decryptedPacket, 10)'),
+   'Join request BiddingPrice is decoded from the second Int32 position');
+ok(handler.includes('biddingPrice={BiddingPrice}'),
+   'raw capture records the second request argument as BiddingPrice');
+
 ok(handler.includes('requestCommand == 12 ? 8 : 0'), 'Join request has two Int32 arguments; others have none');
 ok(handler.includes('int bodyBytes = Math.Max(0, packetBytes - 3);'),
    'TR Auction body length excludes both the 2-byte opcode and trailing sequence byte');
