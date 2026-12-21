@@ -4100,3 +4100,12 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Server behavior changes already present: profile-guarded raw2170 TR Auction and raw2184 PointGathering capture-only adapters intercept before legacy logical dispatch, preserve Thank Offering raw2162→logical2170 and ItemCollection raw2169→logical2177, and deliberately send no ACK while data/response semantics are not proven. Both files are explicitly included in AgentServer.csproj; static acceptance scripts were added but not run.
 - R188607 Client resource PGNum87 is marked fdUsing=false and ends 2026-02-11 06:00:00; no permission to force-enable it or populate rewards from static resource alone. No DB/schema writes were made.
 - Static Client binary/resource and Server source inspection only. No Release build, DB runtime or live Client test was performed.
+
+
+### 2026-12-21 — Type47 activation-time request burst confirmed; prior no-send statement withdrawn
+- Revalidated the `CTRWinterChannel2025Dlg` activation method `0x14016CCC0` as the selected vtable slot +8 and checked its complete control flow.
+- After the TeamIndex gate succeeds, callsite `0x14016D06F` invokes `0x1407592B0` with `edx=0x17` and `r8d=0`: raw outer2169 ItemCollection, nested command2, theme23, flag0. Callsite `0x14016D07C` then invokes `0x140759B70`: raw outer2170 TR Auction, nested command4 GetAuctionInfo, no arguments.
+- The optional child lookup branch at `0x14016D03C..0x14016D05C` has a null path that jumps directly to `0x14016D05F`, the ItemCollection builder callsite. Thus both requests are emitted by Type47 activation after the gate; the ItemCollection request is not dependent on an optional child being present.
+- The prior statement in this worklog and intermediate report version claiming activation has no direct packet sends is withdrawn. The activation burst is not inferred from EventChannelRenewal; it is directly visible in the Type47 activation function body.
+- Corrected R188607_Lobby_Event_Control_Separation_Type47.md, R188607_Atelier_Type47_Feature_Request_Matrix.md, AI_CONTINUITY.md, NEXT_TASKS.md and MASTER_PROGRESS.md so all resume references reflect this route.
+- Static binary evidence only. No Release build, DB runtime or live Client test.
