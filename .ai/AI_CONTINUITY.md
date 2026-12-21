@@ -205,7 +205,7 @@ R188607 `ItemHandle.getCharacterAvatarItem` is the existing `usp_getCharacterAva
 ### R188607 AuctionReadyPopup buyBtn → AuctionRegist protocol traced (2026-12-21)
 - The Type47 UI command dispatcher at `0x14016F6C0` compares `AuctionAdmitBtn` at `0x14016FDDD`; that action constructs/opens the Atelier AuctionReadyPopup, then creates a callback descriptor whose function pointer is `0x140170D20` and binds it to child control name `buyBtn` via helper `0x140181800`.
 - The registered `buyBtn` callback `0x140170D20` obtains the Client network manager, initializes outer opcode `0x087A` (raw2170 TR Auction), writes nested command10, and submits through `0x1406E8F90`. No arguments are serialized. The already decoded TR Auction request/ACK dispatcher defines command10 as AuctionRegist with expected nested ACK command11.
-- This is the first actual child-action request found inside the AuctionReadyPopup. It is separate from AuctionBtn root controller opening (AuctionIsUse setting gate, no packet), Type47 activation command4 GetAuctionInfo, AuctionResultBtn command6 AttendanceResult, and BiddingBtn local UI/state handler. Do not conflate these actions.
+- This is the ReadyPopup child-action request. It is separate from AuctionBtn root controller opening (AuctionIsUse setting gate, no packet), Type47 activation command4 GetAuctionInfo, AuctionResultBtn command6 AttendanceResult, and the separate Bidding subdialog buyBtn → AuctionJoin cmd12 (callback `0x140189D10`). Do not conflate these actions.
 - The R188607 raw2170 capture handler already logs command10 and expected ACK11. It deliberately sends no response until authoritative Auction DB/schema/ACK payload is recovered. Static Client binary evidence only; no build/runtime/live Client test.
 
 
