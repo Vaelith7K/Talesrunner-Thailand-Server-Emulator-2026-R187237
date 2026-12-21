@@ -4109,3 +4109,12 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - The prior statement in this worklog and intermediate report version claiming activation has no direct packet sends is withdrawn. The activation burst is not inferred from EventChannelRenewal; it is directly visible in the Type47 activation function body.
 - Corrected R188607_Lobby_Event_Control_Separation_Type47.md, R188607_Atelier_Type47_Feature_Request_Matrix.md, AI_CONTINUITY.md, NEXT_TASKS.md and MASTER_PROGRESS.md so all resume references reflect this route.
 - Static binary evidence only. No Release build, DB runtime or live Client test.
+
+
+### 2026-12-21 — AuctionBtn and Auction dialog child callbacks traced
+- Correct command identity: root AuctionBtn string VA `0x141EC2D98`; branch comparison at `0x140FC41DC` inside `0x140FC3BF0..0x140FC5EDD`. It enters setting lookup `AuctionIsUse` with default string `false` via `0x140C8A500`; enabled path creates/reuses a 0x288-byte local Auction controller and initializes it using `0x140C89460`. No direct TR Auction builder or common network sender appears in this branch.
+- Corrected false xref: VA `0x141CD9D28` is `AuctionBtnDis` (disabled state), copied at setup site `0x14016DF18`; it is not the AuctionBtn command string.
+- Auction dialog setup `0x140184190..0x140184CEE` binds `CloseBtn` to handler `0x140185D10`, `BiddingBtn` to `0x140185E70`. CloseBtn opens/uses the AuctionReadyPopup resource through local helpers and resolves child `buyBtn`. BiddingBtn checks a manager map/points/state and creates/opens local dialog UI. Neither callback contains a direct TR Auction request builder or common sender in the traced path.
+- Type47 activation already emitted GetAuctionInfo raw2170/cmd4 at `0x14016D07C`; AuctionResultBtn remains a separate raw2170/cmd6 AttendanceResult action. Do not add duplicate GetAuctionInfo to AuctionBtn or infer join/register actions from BiddingBtn naming.
+- Updated Control Separation report, feature matrix, continuity, next tasks and Master Progress. Remaining work is the `buyBtn` callback and further independent SeasonPass/Exchange/Collection/MyAtelier/ArtDrawing child callbacks.
+- Static Client binary/resource inspection only; no Release build, DB runtime or Live Client validation.
