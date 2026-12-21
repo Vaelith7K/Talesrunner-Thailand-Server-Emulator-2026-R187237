@@ -10,14 +10,15 @@
 - One selected profile/server instance at a time; support multiple profiles in server architecture with isolated per-profile handlers/mappings. Do not add profile-specific ports without evidence.
 - Work in large coherent batches; report only milestones/blockers. Never claim tests/build/runtime/live-client validation unless observed.
 
-## Resume now: Lobby Event Type 47 (P0; updated 2026-12-21)
+## Resume now: Lobby Event Type 47 — 2025 Atelier (P0; corrected 2026-12-21)
 
-- The active task is the R188607 Lobby Event / 2025 Atelier entry (catalogue row `2025Atelier,45,47`), not Type155.
-- Resume from `reports/R188607/R188607_Atelier_Type47_GoToPark_Server_Route_Audit.md` and the existing `reports/R188607/R188607_Lobby_Event_Foundation_Audit.md`; do not repeat the completed EventChannelBtn or legacy EventChannelRenewal scans.
-- The actual visible Atelier Lobby control is `GoToPark_169`, associated with the 2025 Atelier artwork. The Client has a native `GoToPark` command-prefix dispatch branch; its dynamic callback target is not yet resolved.
-- R188607 Park requests raw 296 (`PARK_ROOM_LIST_REQ`) and raw 545 (`MAKE_PARK_ROOM_REQ`) are absent from Server RX routing. Generic room-list/create handlers exist, but do not alias raw 545 until its request body is proven compatible.
-- Keep `EventChannelBtn`, generic `openEventChannel`, EventChannelRenewal's seven requests, and 2025 Atelier Type 47 as separate paths unless a direct edge is proven.
-- Work in large batches; report only milestones. No guessed payload/ACKs, no legacy 2021 DB implementation assumptions, and no claims of build/live verification without evidence.
+- Active task: open the R188607 Lobby Event / 2025 Atelier Event Channel (catalogue row `2025Atelier,45,47`). Do not resume Type155 as the active task.
+- **Important control separation:** `GoToPark_169` is a separate Park-related Lobby button, not the Event Channel button. The previous attribution of GoToPark_169 to Type 47 was wrong and is withdrawn. Park requests raw 296 / 545 are unrelated to the Event Channel bootstrap.
+- Continue from `reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md` and `reports/R188607/R188607_Lobby_Event_Foundation_Audit.md`.
+- Keep `EventChannelBtn`, `GoToPark_169`, generic `LobbyBtn`, `Popup_PierootPartyBtn`, and EventChannelRenewal's seven request/ACK pairs as distinct paths. Do not connect them without a proven callback/data-flow edge.
+- Native `EventChannelBtn` name-match at VA `0x141242FC5` is confirmed; its inspected callee `0x14164B5B0` is a local UI label/mode helper, not proven as the Type 47 opener or network sender. Generic `LobbyBtn` → `openEventChannel` remains a separate conditional route with no proven EventChannelBtn edge.
+- Next: resolve the actual EventChannelBtn action binding/callback and follow it to catalogue index 45 / Type 47, Atelier Lobby resource load, and first real network request. Reuse existing handlers only after matching R188607 raw opcode, request body, ACK serializer and Client receive parser.
+- Work in large coherent batches; report only milestones. No guessed payloads/ACKs, no 2021 DB implementation assumptions, and no claims of build/live verification without evidence.
 
 ## Archived / paused workstream: Type155 (do not resume as the active task)
 Continue from the exact evidence state in:
