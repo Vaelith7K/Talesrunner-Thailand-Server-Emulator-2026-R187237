@@ -4135,3 +4135,12 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - This makes the command11 wire body read-shape known: 4-byte result/status only after inner command11. It does not supply the authoritative meaning of each result, nor prove the Server registration transaction or DB owner.
 - Client resource config `script/eventchannelrenewal/auction/eventchannelauction.data` selects index2 and Atelier Auction GUI resources; `BiddingTime=10`, `JoinWaitTime=5`, `BreakTime=5`. Client `script/essenauctioncommission.txt` has RegisterFailed/RegisterSuccess commission/deposit text and rates, but these static Client tables are not a substitute for the current R188607 Server DB schema or transaction logic.
 - Server raw2170 adapter continues to capture cmd10 and withhold ACK; no DB model or success/failure status has been fabricated. Static inspection only; no Release build, DB runtime or Live Client test.
+
+
+### 2026-12-21 — Bidding subdialog buyBtn → TR Auction Join cmd12 traced
+- Full callback `0x140189D10` was disassembled to its exception-function boundary `0x14018A2CE`. It conditionally updates context state and then calls `CNetClientManager::request_AuctionJoin` builder `0x140759C90` at callsite `0x14018A24E`.
+- Builder arguments are passed as `edx=[context+0xE0]` and `r8d=[context+0xEC]`; both are Int32. The already verified builder serializes outer raw2170, nested command12 and those two Int32 values (12 bytes total including opcode+command). The business meaning of either argument is still unknown; do not assign names or database keys from offsets alone.
+- `BiddingBtn` handler `0x140185E70` registers its own distinct child named `buyBtn` to callback `0x140189D10` on owner+0x2B0 at `0x1401863B9`. This differs from the AuctionAdmitBtn ReadyPopup buyBtn callback `0x140170D20`, which sends AuctionRegist command10/no args.
+- Client TR Auction ACK parser command13 (`0x1407BD33C`) reads one Int32 result/status; nonzero routes to generic error callback+0x3338, zero routes to Join success callback+0x33A0. The semantic result enum and transaction state are unresolved.
+- Updated Type47 Control Separation report, Feature Request Matrix and Continuity. Server capture adapter already handles raw2170 cmd12, records expected ACK13 and 8 argument bytes; no Server DB schema or ACK response was fabricated.
+- Static Client binary/source inspection only; no Release build, DB runtime or live Client test.
