@@ -868,3 +868,51 @@ This is diagnostic metadata only. Raw outer opcode 2170 remains R188607-only cap
 ### Updated implementation boundary
 
 The Client parser shapes are now sufficiently specific to write byte-accurate serializers for ACK5 and ACK7, but not to produce truthful Server data. Before enabling responses, still resolve the R188607 authoritative Auction state/time source, active schedule/state enum, attendance row source, bid/item/cost meaning, result status codes, transaction behavior, and failure rules. Keep ACK9/11/13/15 as status-only protocol shapes; their success/error semantics and DB operations remain feature-specific and unproven. Preserve raw 2162 → logical 2170 Thank Offering and use raw-send transport for any future raw-2170 ACK.
+
+
+## 30. TR Auction Join request — BiddingPrice field traced from the Atelier GUI
+
+This section extends §§11–14 and §29 with the Client-side source of the second Int32 in `request_AuctionJoin` (raw outer 2170 / nested command 12). It does not establish the Server's authoritative bid validation or settlement rules.
+
+### GUI resource and input constraint
+
+- Resource: `gui3/2025_atelier/lobby/2025_atelier_auctionpopup.gui`
+- Client blob SHA: `d9ca496c3f9a4bc808e9bb8894331e972749371f`
+- Control: `Edit` named `BiddingPrice`
+- `MaxNumChars`: 20 (Int32; raw bytes `14 00 00 00`)
+- `PasswordMode`: 0
+- `TextOptionOffset`: raw bytes `00 00 80 3F` (IEEE-754 1.0); its GUI property meaning is not established by this trace.
+
+The detailed raw values and the Server/client configuration boundary are recorded in the separate parameter report [`R188607_PointGathering_Configurable_Parameters.md`](R188607_PointGathering_Configurable_Parameters.md), section “Atelier TR Auction — BiddingPrice input constraint”.
+
+### UI callback → validation → request builder
+
+The Bidding popup child `buyBtn` callback is at `0x140189D10`. Its request path reaches callsite `0x14018A24E`, which invokes the named `CNetClientManager::request_AuctionJoin` builder at `0x140759C90`.
+
+The callback does the following:
+
+1. Uses the Edit-control value path at `0x141c67320` to obtain an integer from the `BiddingPrice` input.
+2. Stores the parsed value temporarily at callback context `+0xE8`.
+3. Compares it with the 32-bit value at callback context `+0xE4`. The comparison gates the send path; the exact semantic source of `+0xE4` is not yet identified, so it is recorded as a local upper-bound candidate rather than a confirmed price limit.
+4. Checks the pending flag at context `+0xF0`; if already pending, the callback does not issue another Join request. Otherwise it sets the flag.
+5. Copies the parsed `BiddingPrice` value into context `+0xEC` and passes it as the **second** Int32 argument (`r8d`) to the request builder.
+6. Passes the separate Int32 at context `+0xE0` as the **first** request argument (`edx`). The business meaning of this first value remains unknown.
+
+Therefore the concrete Join request body after the nested command is:
+
+| Position | Width | Source | Meaning / confidence |
+|---|---:|---|---|
+| Argument 0 | Int32 (4 bytes) | Bidding dialog context `+0xE0` | Opaque value; source/meaning not yet identified |
+| Argument 1 | Int32 (4 bytes) | Parsed `BiddingPrice` Edit value, staged at context `+0xEC` | Confirmed to originate from the user-entered BiddingPrice field |
+
+The command-12 wire shape remains 8 argument bytes after the 4-byte nested selector. The Server capture adapter now logs both values, labelling the second as `biddingPrice`; this is diagnostic only and does not authorize a bid or mutate state.
+
+### Implementation boundary
+
+- **CONFIRMED:** the GUI control exists, `MaxNumChars=20`, the callback parses the control's value, the parsed value is the second Int32 sent in command 12, and the callback guards duplicate pending submissions.
+- **STRONGLY SUPPORTED:** context `+0xE4` is an upper-bound value because the parsed value is compared against it before the send branch. Its origin and authoritative semantics are not yet identified.
+- **UNKNOWN:** first argument `+0xE0` meaning; source/unit of the `+0xE4` bound; allowed price increments, minimum/maximum values, currency/item cost, Server-side eligibility/ownership checks, Auction DB schema and transaction/settlement behavior.
+- `MaxNumChars=20` is only a GUI text-length setting. It is not a proven numeric maximum, currency precision, database column width or server validation rule.
+- Server must independently validate a received bid against authoritative R188607 auction state and pricing rules. Do not trust Client-side input validation and do not use the logged value as a charge/grant instruction.
+
+No Auction ACK was enabled and no SQL, database mutation, Release build, GitHub Actions run or live Client test was performed by this static trace.
