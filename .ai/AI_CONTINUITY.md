@@ -1,3 +1,13 @@
+# AUTHORITATIVE SCOPE OVERRIDE — 2026-12-22
+
+**Read `.ai/WORK_REGISTRY.md` before using any task list in this continuity file.** The project now has exactly nine primary work groups. **Only G01 Lobby Event is active for implementation.** G02–G09 are registered/queued and must not be started in parallel. Type155, Type49, MyRoom, PC Room, Emblem and other named topics below are preserved historical evidence and future owned work, not permission to resume them now.
+
+The active task queue is `.ai/NEXT_TASKS.md`; the previous 92 KB queue is preserved at `.ai/archive/NEXT_TASKS_pre_registry_20261222.md`. If older text below says P1/P2, lists next workstreams, or appears to conflict with the registry, treat it as historical technical continuity only. The registry and active queue control scope and priority.
+
+G01 implementation must not disturb unrelated groups. Keep `EventChannelBtn` distinct from `GoToPark_169`. Check the live branch HEAD before edits. Preserve all historical reports and corrections.
+
+---
+
 # AI Continuity — R188607
 
 > Compact resume pointer. Read this file first; load only the active workstream's report. GitHub is the project memory/archive.
