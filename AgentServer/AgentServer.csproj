@@ -822,6 +822,7 @@
     <Compile Include="AgentServer.Packet\GuildMatchR188607Handle.cs" />
     <Compile Include="AgentServer.Packet\StockExchangeR188607Handle.cs" />
     <Compile Include="AgentServer.Packet\TRAuctionR188607Handle.cs" />
+    <Compile Include="AgentServer.Packet\PointGatheringR188607Handle.cs" />
     <Compile Include="AgentServer.Packet\R188607StorageItemListHandle.cs" />
     <Compile Include="AgentServer.Packet\EventChannelRenewalR188607Handle.cs" />
     <Compile Include="AgentServer.Packet\GuildPlantHandle.cs" />
