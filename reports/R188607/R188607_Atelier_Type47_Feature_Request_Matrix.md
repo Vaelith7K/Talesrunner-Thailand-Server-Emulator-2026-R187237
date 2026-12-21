@@ -1,0 +1,71 @@
+# R188607 2025 Atelier Type47 — Feature Request Matrix
+
+- Date: 2026-12-21
+- Client Profile: R188607
+- Client SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`
+- Server branch: `work/r187237-room-inner-opcode-compat`
+- Primary route report: `R188607_Lobby_Event_Control_Separation_Type47.md`
+
+## Ground rules
+
+The top-level `EventChannelBtn` → catalogue Type47 → `CTRWinterChannel2025Dlg` path is a local Client UI transition with a TeamIndex gate. It does not itself submit the feature requests below. Every row is treated as a separate action path; nearby names, related GUI files and shared classes do not prove the same business request.
+
+Keep `GoToPark_169`, `AuctionBtn`, `AuctionAdmitBtn`, `AuctionResultBtn`, `ArtDrawingBtn`, `SeasonPassBtn`, `ExchangeBtn`, `CollectionBtn`, `MyAtelierBtn`, `MissionBtn` and `LotteryBtn` distinct.
+
+## Feature matrix
+
+| Control / action | Proven Client path | Wire contract proven | Server status |
+|---|---|---|---|
+| `MissionBtn` | Type47 dispatcher `0x14016F630` → mission dialog at +0x248 → initializer `0x14020FF90` → builder `0x140756F00` → send `0x1406E8F90` | Outer raw 2184 PointGathering; nested command 0; one Int32 argument = 0 | R188607 capture-only route `PointGatheringR188607Handle`; ACK/data model not implemented |
+| `LotteryBtn` | Same dispatcher; lottery dialog at +0x250; initializer callsite `0x14022523E` calls `0x140756F00` | Outer raw 2184; nested command 0; one Int32 argument = 0 | Same capture-only handler; no invented Lottery ACK |
+| `AuctionResultBtn` | Dispatcher branch at `0x14016FFAA` builds command and submits at `0x1406E8F90` | Outer raw 2170 TR Auction; nested command 6 (AttendanceResult); no arguments; expected nested ACK 7 | R188607 raw-2170 capture-only route `TRAuctionR188607Handle`; ACK semantics/data source pending |
+| `ArtDrawingBtn` | Dispatcher creates ArtDrawing controller and invokes `0x140166860`; shared routine checks controller field +0x260 | If +0x260 == 1, it calls ItemCollection builder `0x1407592B0` with nested command 2, theme 23, flag 0; outer raw 2169 | Existing ItemCollection handler/serializer supports this inner/theme response shape; do not claim unconditional send or infer the state meaning |
+| `AuctionBtn` | Root GUI has a separate AuctionBtn control; native UI setup code contains its string reference at `0x14016DF18` and resolves the child control | Click-to-request callback has not been traced | Unknown; no new Server behavior |
+| `AuctionAdmitBtn` | Separate child control opens/uses `2025_Atelier_AuctionReadyPopup.gui` through UI helpers `0x140181510` / `0x140181800` | The immediate dispatcher/UI setup path has no direct packet builder/send | Unknown later popup action; no ACK assumed |
+| `SeasonPassBtn` | Dispatcher wires a child controller via virtual methods; controller vtable has ItemLottery-related methods | No direct R188607 request/send serializer from this click path established | Existing SeasonPass handlers must not be treated as proven reachable from this button yet |
+| `ExchangeBtn` | Dispatcher resolves generic controller key `0x4E2A` then invokes an indirect method | No direct packet builder/send identified at this dispatch edge | Keep separate from raw 2168 Stock Exchange and raw 2170 TR Auction |
+| `CollectionBtn` | Opens a distinct Collection controller; its local open handler contains UI/page setup calls | The exact edge from this control to a specific raw2169 nested command is not closed | Existing ItemCollection protocol may be reused only for the confirmed inner/theme body |
+| `MyAtelierBtn` | Opens a separate My Atelier controller object | No direct send path proven at the click/open edge | Needs its own callback/request trace |
+
+## Server protocol split already committed
+
+### ItemCollection — raw 2169
+
+- R188607 opcode manifest mapping: raw 2169 → logical 2177, `ItemCollection_PROTOCOL`.
+- Existing receive route: `ClientConnection` → `LobbyHandle.Handle_ItemCollectionProtocol`.
+- For the established `inner=2` and nonzero theme path, the corrected handler selects the existing theme-value ACK; `PackedItemCollectionValueAck` emits nested inner command 5.
+- The Type47/ArtDrawing shared controller's conditional request is `inner=2, theme=23, flag=0`. This matches Atelier My Atelier Collection Group 23 in Client resources. This establishes server response-path compatibility, not that every Collection/ArtDrawing click sends this exact request.
+- No duplicate ItemCollection handler was added.
+
+### TR Auction — raw 2170
+
+- Client uses raw outer 2170 for nested TR Auction.
+- R188607 Server legacy mapping uses raw 2162 → logical 2170 for Thank Offering. Do not change this map or capture raw2162.
+- `TRAuctionR188607Handle` intercepts only raw 2170 under ProfileId R188607, before the shared logical switch. It logs nested command, expected ACK command, argument-byte count and packet bytes; it deliberately sends no ACK until response and DB semantics are proven.
+- Confirmed nested pairs: 4→5 GetAuctionInfo; 6→7 AttendanceResult; 8→9 GetRewarded; 10→11 Register; 12→13 Join (two Int32 arguments); 14→15 Unregister.
+
+### PointGathering — raw 2184
+
+- MissionBtn and LotteryBtn send outer raw 2184, nested command 0 and Int32 argument 0.
+- The Client receive dispatcher routes response command 1 to a nested parser that reads list/count structures and builds 0x58-byte records. Field meanings and authoritative Server data source remain unresolved.
+- Other named Client request builders have been observed for nested commands 2, 5, 7 and 9 with different argument widths, but their business semantics are not yet assigned.
+- `PointGatheringR188607Handle` intercepts raw 2184 only for R188607, logs body shape and sends no ACK. Do not substitute the separate PointGathering MyInfo raw 1425/1684 or Competition Event team-point raw 1826/1632.
+
+## Client resource caveat — PGNum 87
+
+R188607 PPv2 selects `PGNum=87`. Client `essenpointgathering.txt` row 87 is “Atelier Event Lottery Board”, but `fdUsing=false` and the resource period ended 2026-02-11 06:00:00. Step rewards for PGNum 87 use thresholds 50–600 and reward groups 12345–12355. This is static Client data only; it does not prove live Server DB rows or justify forcing the expired event on.
+
+## Immediate next work
+
+1. Trace the actual `AuctionBtn` callback and the click handlers inside `AuctionReadyPopup`; keep `AuctionAdmitBtn` and `AuctionResultBtn` separate.
+2. Trace the SeasonPass controller virtual callbacks and the Exchange generic-controller target.
+3. Close CollectionBtn and MyAtelierBtn outbound calls, then trace ArtDrawing Category/Bundle/Action buttons past its conditional Group23 request.
+4. Resolve raw2184 ACK row semantics, Server DB owner and expiry rules before implementing response rows/rewards.
+5. Resolve raw2170 TR Auction ACK payloads and current R188607 persistence/data source before enabling Auction feature responses.
+
+## Verification boundary
+
+- Static Client binary/resource and Server source inspection only.
+- The TR Auction and PointGathering capture handlers are profile-guarded and added to `AgentServer.csproj`.
+- Static acceptance scripts exist for raw2170/raw2184 and ItemCollection route compatibility; they were not executed.
+- No Release build, database runtime test or live Client test has been performed.
