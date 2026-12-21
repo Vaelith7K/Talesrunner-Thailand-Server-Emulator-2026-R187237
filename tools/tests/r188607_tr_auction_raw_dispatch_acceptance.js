@@ -21,6 +21,10 @@ for (const [req, res] of [[4,5],[6,7],[8,9],[10,11],[12,13],[14,15]]) {
   ok(handler.includes('case '+req+': return '+res+';'), 'nested request/ACK pair '+req+' -> '+res);
 }
 ok(handler.includes('requestCommand == 12 ? 8 : 0'), 'Join request has two Int32 arguments; others have none');
+ok(handler.includes('int bodyBytes = Math.Max(0, packetBytes - 3);'),
+   'TR Auction body length excludes both the 2-byte opcode and trailing sequence byte');
+ok(handler.includes('int bytesAfterCommand = Math.Max(0, bodyBytes - 4);'),
+   'nested argument-size validation excludes the command and TCP sequence byte');
 ok(!handler.includes('SendAsync(') && !handler.includes('SendAsyncRaw('),
    'adapter must not fabricate a TR Auction ACK');
 
