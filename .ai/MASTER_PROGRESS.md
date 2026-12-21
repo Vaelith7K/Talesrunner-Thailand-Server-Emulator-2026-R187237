@@ -9,7 +9,7 @@ Active Client profile: **R188607**
 
 The project is in source adaptation and protocol-compatibility work for R188607. The server has a broad legacy foundation, but a source file or packet serializer existing does not mean the feature is correctly dispatched, persisted, or verified against the live Client. Track those evidence levels separately.
 
-**Current resume task:** R188607 Lobby Event — 2025 Atelier Event Channel Type 47. `GoToPark_169` is a separate Park-related button and is not the Event Channel entry; Park requests raw 296/545 are unrelated and withdrawn from the Type 47 workstream. The actual EventChannelBtn click-to-Type-47 callback remains unresolved. Continue from `reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md` and `reports/R188607/R188607_Lobby_Event_Foundation_Audit.md`. Type155 is paused; do not resume it as the active task.
+**Current resume task:** R188607 Lobby Event — 2025 Atelier Event Channel Type 47. The native `EventChannelBtn` → catalogue Type47 → `CTRWinterChannel2025Dlg` construction/activation path is now confirmed by static Client trace; `GoToPark_169` is a separate Park control. The Type47 gate requires Client manager +0x9788 = 148 or 149; Atelier resource TeamIndex1=148. Server LOGIN_OK now sends 148 for R188607, but a later retained PartyUserInfo ACK with a different PartyType can overwrite it (warning added). Next live-test the gate, then identify the first Atelier feature request; page activation itself has no direct send. See `reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md`. Type155 remains paused.
 
 ## Current foundation order
 
@@ -37,7 +37,7 @@ Within Lobby Core + Lobby Event:
 | Workstream | Current state | Evidence / remaining |
 |---|---|---|
 | Multi-profile architecture | Per-session profile context implementation and audit exist | Continue auditing all connection/bridge paths and static mutable state; see Multi Profile Isolation Audit |
-| Lobby Event bootstrap | Partial foundation implemented | Active Lobby Quest Event Type Notify is DB-driven; Event Status ACK semantics and GUI entry/binding remain unresolved |
+| Lobby Event Type47 | Callback path and activation gate source-traced; LOGIN_OK context source change committed | EventChannelBtn → Type47 → Atelier dialog confirmed statically. Gate consumes +0x9788=148/149; PartyUserInfo can override. First Atelier feature request and live gate test remain open |
 | Daily Mission | First-request per-account initialization path implemented | Static acceptance assertions added; execution/build/DB/live-client verification not performed |
 | Event Mission Status | Defensive malformed-request guard implemented | ACK body length constrained to 27 bytes; 23-byte field semantics unknown |
 | Collection Helper | Incomplete foundation | REQ 1747 still generic empty ACK; do not conflate with Collection Mission REQ 1083 |
