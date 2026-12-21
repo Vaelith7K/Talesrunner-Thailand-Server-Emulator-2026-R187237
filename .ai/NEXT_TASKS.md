@@ -12,13 +12,13 @@ Source of truth:
 
 1. Keep Lobby controls separate: `EventChannelBtn` is the Event Channel control; `GoToPark_169` is a different Park-related button. Park raw 296/545 are unrelated.
 2. **Completed by static trace:** `EventChannelBtn` → selector population/selection → Type47 factory → `CTRWinterChannel2025Dlg` constructor/activation. After gate pass, activation itself sends raw2169 / ItemCollection inner2 theme23 flag0, then raw2170 / TR Auction command4 GetAuctionInfo.
-3. **Source change committed:** for ProfileId R188607, LOGIN_OK writes Atelier `TeamIndex1=148` into Client manager +0x9788 (body bytes 169–170). The Type47 gate accepts 148/149. A later PartyUserInfo ACK can override it with persisted PartyType; a warning exposes this case. Do not falsify/suppress party membership.
-4. **Feature request routes partially traced:** MissionBtn and LotteryBtn → raw 2184 PointGathering command 0 / argument 0; AuctionResultBtn → raw 2170 TR Auction command 6; ArtDrawingBtn controller conditionally → raw 2169 ItemCollection command 2 / theme 23. See `reports/R188607/R188607_Atelier_Type47_Feature_Request_Matrix.md`.
+3. **Login gate delivery unresolved:** Client reads a UInt16 into +0x9788 and Type47 accepts 148/149 (Atelier TeamIndex1=148). The proposed Server reserve-field write was at the wrong offset and has been fully reverted. Find the actual Server LOGIN_OK field source/offset; do not modify Party membership or fabricate a value.
+4. **Feature request routes partially traced:** MissionBtn/LotteryBtn → raw2184 PointGathering cmd0/arg0; AuctionResultBtn → raw2170 TR Auction cmd6; ArtDrawingBtn → raw2161 / logical2169 TalesMarble cmd2 / Int32 arg23 / byte flag0 when `COLLECTION_TYPE=1`. This is not ItemCollection raw2169. Existing DiceBoard FillGauge request parser and ACK shape are incompatible with the ArtDrawing contract; recover both before adding a profile-specific handler. See the Feature Request Matrix.
    - This activation-time pair is separate from MissionBtn/LotteryBtn PointGathering raw2184 command0, AuctionResultBtn TR Auction command6, and ArtDrawingBtn's conditional ItemCollection request.
 5. R188607 raw 2170 and raw 2184 have guarded capture-only adapters before the shared logical dispatch; they intentionally send no ACK while payload response/DB semantics are incomplete. Preserve raw2162 → logical2170 Thank Offering and raw2169 → logical2177 ItemCollection.
 6. Resolve PointGathering response schema/data owner and expired PGNum87 schedule; complete TR Auction ACK and authoritative persistence/data contract. Do not force-enable PG87 or invent reward rows.
 7. Root AuctionBtn is a local AuctionIsUse-gated controller open (no packet). AuctionAdmitBtn ReadyPopup buyBtn sends TR Auction raw2170/cmd10 AuctionRegist/no args (ACK11 status Int32). BiddingBtn subdialog buyBtn sends raw2170/cmd12 AuctionJoin with two Int32 values from context +0xE0/+0xEC (ACK13 status Int32). Capture adapter already covers both; next resolve those opaque argument meanings and the authoritative register/join DB transaction/result semantics. Then trace CloseBtn follow-ons and SeasonPass/Exchange/Collection/MyAtelier/ArtDrawing child callbacks.
-8. Live-test LOGIN_OK TeamIndex 148 and whether PartyUserInfo overwrites it; then build and live-test Lobby → Event Channel → 2025 Atelier after feature contracts are grounded.
+8. Resolve the actual Server LOGIN_OK field that populates Client manager +0x9788; then live-test the Type47 activation gate and subsequent PartyUserInfo/PartyJoin timing. Build/live-test Lobby → Event Channel → Atelier only after the gate source and feature packet contracts are grounded.
 
 **Do not resume Type155 as P0.** Type155 remains documented historical work and is paused while Lobby Event Type 47 is the active priority.
 
@@ -580,3 +580,10 @@ Next:
 - Independent destructor evidence: 0x1400A4A60 destroys string objects at node+0x40 and node+0x20, then frees exactly 0x60 bytes. Thus node layout is a 0x60-byte node with two 0x20-byte string objects; mapped value is a string, not a qword.
 - Resolved settings still have distinct consumer semantics: Type low-bit gate; Count signed integer used as a time-window multiplier. Text syntax, getter implementation/config source, and insertion/update writer remain unknown.
 - Next: locate two-string node insertion and TLS +0x93C8 writer; resolve getter 0x141C67320/source; trace incoming +0x93D8 gate owner; continue ACK map and Event lifecycle independently. No production changes/build/DB runtime/live Client test.
+
+
+### Immediate ArtDrawing/TalesMarble contract task (2026-12-21)
+- Resource `script/eventchannel/winter2025/atelier_combinationshop.data` sets `COLLECTION_TYPE=1` for ArtDrawing; controller +0x260 gate is therefore configured to pass.
+- Client request: outer logical2169 → R188607 raw2161, nested FILL_GAUGE_REQ=2, Int32 arg23, byte flag0.
+- Server currently dispatches logical2169/cmd2 to DiceBoardHandle.Handle_DiceBoard_FillGauge which reads more Int32 fields than the Client sends. Legacy FillGauge ACK emits three Int32 result fields; Client parser 0x1407B14CE reads four. Do not ship or reuse that legacy path as the ArtDrawing response.
+- Next: recover arg23/flag semantics, fourth response field and authoritative R188607 state source; only then add profile-specific raw2161 handling. Preserve ItemCollection raw2169→logical2177.
