@@ -41,7 +41,8 @@ namespace AgentServer.Packet
 			}
 
 			int packetBytes = decryptedPacket != null ? decryptedPacket.Length : 0;
-			int bodyBytes = Math.Max(0, packetBytes - 2);
+			// The decrypted frame ends with the TCP sequence byte; exclude opcode and sequence.
+			int bodyBytes = Math.Max(0, packetBytes - 3);
 			string hex = decryptedPacket == null ? string.Empty : BitConverter.ToString(decryptedPacket);
 			ushort expectedAck = ExpectedAck(rawOpcode);
 
