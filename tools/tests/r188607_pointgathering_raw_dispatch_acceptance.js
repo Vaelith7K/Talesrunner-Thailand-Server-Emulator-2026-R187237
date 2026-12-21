@@ -28,6 +28,10 @@ ok(project.includes('AgentServer.Packet\\PointGatheringR188607Handle.cs'),
    'PointGathering adapter is included in AgentServer.csproj');
 ok(!/new Entry\("[^"]+",\s*2184,/.test(table),
    'raw 2184 is not added to the shared opcode map');
+ok(handler.includes('int bodyBytes = Math.Max(0, packetBytes - 3);'),
+   'PointGathering body length excludes both the 2-byte opcode and trailing sequence byte');
+ok(handler.includes('int argumentBytes = Math.Max(0, bodyBytes - 4);'),
+   'nested argument-size validation excludes the command and TCP sequence byte');
 ok(handler.includes('command={Command}') && handler.includes('argumentBytes={ArgumentBytes}'),
    'capture records nested command and argument-size diagnostics');
 ok(!handler.includes('SendAsync(') && !handler.includes('SendAsyncRaw('),
