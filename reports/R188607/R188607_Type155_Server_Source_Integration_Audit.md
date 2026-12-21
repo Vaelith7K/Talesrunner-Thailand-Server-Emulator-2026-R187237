@@ -110,3 +110,14 @@ The callback targets and raw-wire receiver bodies listed as unresolved in the ea
 The receiver vtable at `0x141F51F08` is RTTI-confirmed as `CTRNetEventHandler`. Full packet layout, selectors, filters, and current Server zero-record placeholder parity are documented in [R188607_Type155_Fallback_Packet_Receiver_Crosswalk_20261222.md](R188607_Type155_Fallback_Packet_Receiver_Crosswalk_20261222.md).
 
 **Remaining blocker:** authoritative active R188607 DB/source for the PC Room and Membership item keys, plus the server send lifecycle. The Client receiver contract is no longer the blocker. The production implementation remains intentionally untouched until these sources are proven.
+
+
+## 7. Emblem candidate catalog and Type-3 key-flow update (2026-12-22)
+
+The active R188607 database's owner-verified `usp_emblem_GetEmblemInfo()` is the Emblem candidate catalog source. It returns the catalog from `tblEmblemInfo` with `GameDataEmblemIssue` data. Emblem 155 has `fdItemNum=41013`; `fdHiddenRank=1` is a separate field and must not be used as the candidate key. The matching ItemDescEx row is `41013,76183,76177,0,0,100` (fdNum, virtual, supply, expiry flag, expiry minutes, count).
+
+Direct Client parser tracing establishes the conditional Type-3 path: the first ItemDescEx key resolves the parent descriptor (fdNum 41013), the second resolves the related descriptor (fdVirtualItemDescNum 76183), and the non-Type-4 branch links parent +0xB0 to the related descriptor while adding the original parent to the related descriptor's reverse-parent vector. The reverse-parent candidate retains its original ItemNum at +0x1C, which is passed to the Avatar-cache leaf. Thus, **if Base ItemDesc 41013 is Type-3**, the normal Avatar inventory candidate key is 41013, not the separate supply value 76177. The active Base ItemDesc type row for 41013 has not yet been supplied, so this remains conditional rather than a confirmed Emblem-155 runtime branch.
+
+The current Server still has no EmblemInfo catalog loader: `MissionHolder.LoadMissionDataInfo()` does not load it, and `ItemHolder.LoadItemInfo()` only loads Base ItemDesc, raw ItemDescEx relations, and Farm data. The bounded next implementation component is an R188607-profile-gated loader for `usp_emblem_GetEmblemInfo()`; the Type-3/Type-4 graph and fallback data must remain separate until their Client semantics are complete.
+
+Detailed evidence and the implementation boundary are recorded in [R188607_Type155_Emblem_Metadata_Source_Audit_20261222.md](R188607_Type155_Emblem_Metadata_Source_Audit_20261222.md). The packet receiver correction remains in [R188607_Type155_Fallback_Packet_Receiver_Crosswalk_20261222.md](R188607_Type155_Fallback_Packet_Receiver_Crosswalk_20261222.md).
