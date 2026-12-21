@@ -29,6 +29,9 @@ jobs:
       - name: Validate R188607 My Atelier reward capture isolation
         run: node tools/tests/r188607_myatelier_itemcollection_reward_capture_acceptance.js
 
+      - name: Validate R188607 Season Pass reward request capture
+        run: node tools/tests/r188607_season_pass_reward_capture_acceptance.js
+
       - name: Validate Type155 FarmCraft snapshot lifecycle
         run: node tools/tests/type155_farmcraft_snapshot_lifecycle_acceptance.js
 
