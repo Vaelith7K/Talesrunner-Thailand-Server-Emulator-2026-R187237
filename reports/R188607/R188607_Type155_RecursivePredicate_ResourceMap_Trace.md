@@ -3025,3 +3025,41 @@ Together with §123, the complete starting chain for Emblem 155 is: Emblem recor
 This supersedes the older references in §§1, 10, 39, 45, 47, and related notes that called the Client resource +0x3C lookup field `fdHiddenRank`. The SQL column named `fdHiddenRank` remains a tiny boolean and must not be mapped to 41013.
 
 Evidence: Research blob `tblEmblemInfo.txt` `a4a0a507f4f5c273006143832a92ee942dcaed91`; Emblem loader token-to-record crosswalk §8 and this report §10; uploaded Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; disassembly 0x14104B1A2 plus enumerator branch documented in §123; user-supplied active SQL Emblem 155 row in crosswalk §§33–34. No DB query, production source/SQL, build, or live Client test was performed in this correction.
+
+## 125. Type-3 +0xB0 relation feeds reverse-parent +0xB8 ownership candidates (2026-12-21)
+
+A fresh instruction-level trace of recursive predicate `0x140CB7B10`, Type-3 leaf `0x1412889F0`, and Avatar-cache leaf `0x141288B00` clarifies how the ItemDescEx relation participates in the ownership lookup.
+
+### 125.1 Loader creates both directions of the relation
+
+For a non-Type-4 current Base ItemDesc descriptor, the ItemDescEx loader resolves the referenced Base ItemDesc pointer and, when current `+0xB0` is null, stores that target pointer at current `+0xB0` (`0x140CC0F00–0x140CC0F11`). It then appends the current parent descriptor pointer to the target descriptor's reverse-parent vector at `+0xB8` (`0x140CC0F11–0x140CC0F1D`).
+
+For the Emblem 155 ItemDescEx row, the first key is 41013 and the referenced virtual descriptor key is 76183. The resulting relation is therefore between the Base ItemDesc parent 41013 and the Base ItemDesc target 76183. The target's `+0xB8` reverse-parent vector is where the parent candidate is exposed to the Type-3 evaluator.
+
+### 125.2 Recursive Type-3 branch evaluates reverse-parent candidates
+
+When recursive predicate `0x140CB7B10` reaches a non-Type-4 descriptor, after its separate `+0x138` auxiliary branch it follows the descriptor's `+0xB0` pointer. For a non-null linked descriptor, it iterates that linked descriptor's `[+0xB8,+0xC0)` reverse-parent vector (loop `0x140CB7D72–0x140CB7E41`). Each candidate is an alternative: one successful candidate returns true; it does not require every candidate to be owned.
+
+For each normal inventory candidate, the predicate passes:
+- candidate character selector: WORD at candidate `+0x00`;
+- candidate ItemNum: DWORD at candidate `+0x1C`;
+- account/per-character Avatar cache context from helper `0x1412887B0`;
+to helper `0x141288B00` (`0x140CB7DAE–0x140CB7DB8`).
+
+If the candidate descriptor has `+0x4C > 0` or its WORD at `+0x02` is nonzero, the code instead takes the distinct auxiliary lookup path through `0x14128B280` / ordered-map membership. That path must not be silently merged with the ordinary Avatar cache.
+
+### 125.3 Avatar-cache leaf preserves the candidate ItemNum and count
+
+`0x141288B00` receives the candidate ItemNum in `r8d`, copies it to `ebx`, resolves that ItemNum in the Base ItemDesc tree, and follows a Type-3 `+0xB0` pointer for descriptor gating when present (`0x141288B66–0x141288BC7`). The inventory cache lookup at `0x141288BD3–0x141288BDD` receives the original candidate key in `ebx` together with the character-specific cache selector. A hit is accepted only when the cache ItemInfo count at `+0x1A` is positive (`0x141288BF5–0x141288BFC`), subject to the preceding descriptor gates.
+
+If the ordinary Avatar cache lookup misses, the Client checks manager byte `+0xE70`; only when clear does it try ItemNum fallback map `+0xE78`, then `+0xE88` (`0x141288C0C–0x141288C2D`). Both are OR fallbacks and use the same candidate ItemNum. These maps remain separate from the per-character Avatar cache and from the Type-4 child vector.
+
+### 125.4 Consequence for Emblem 155 and fdSupplyItemDescNum
+
+For Emblem 155, the first-stage Emblem key is Base ItemDesc ItemNum 41013. Its ItemDescEx relation exposes Base ItemDesc target 76183 through the `+0xB0` / `+0xB8` graph. The Type-3 evaluator can therefore reach a reverse-parent inventory candidate whose ItemNum is 41013, preserving the Emblem's own key and character selector.
+
+The ItemDescEx resource's third value `fdSupplyItemDescNum=76177` is **not** the ItemNum argument visibly passed from the reverse-parent candidate into `0x141288B00`; that argument is read from candidate Base ItemDesc `+0x1C`. Do not substitute 76177 for the candidate key in the Type155 ownership query merely because Server `ItemDataFromDatabase.getRealItemNum()` maps Type 3 to `m_iSupplyItemDescNum`. That Server helper is used by existing shop/item logic; its semantics are not proof of the Client Type155 predicate's cache key.
+
+This does not mean the Client never consumes `fdSupplyItemDescNum` elsewhere. Its complete use outside the inspected Type155 relation/ownership path remains a separate question. The Type155 implementation should mirror the actual Base ItemDesc graph and preserve the candidate's own `+0x1C` ItemNum, rather than flattening every relation to the SQL supply number.
+
+Evidence: uploaded R188607 Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; ItemDescEx loader `0x140CC0EF7–0x140CC0F1D`; recursive predicate `0x140CB7D43–0x140CB7ED6`; cache leaf `0x1412889F0–0x141288A7C` and `0x141288B00–0x141288C52`; user Research ItemDescEx row 41013 -> 76183 / 76177. Static disassembly/source inspection only; no active DB query, build, SQL execution or live Client test.
