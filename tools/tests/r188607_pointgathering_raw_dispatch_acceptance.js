@@ -14,6 +14,11 @@ const table = read('AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTabl
 ok(handler.includes('return rawOpcode == 2184'), 'PointGathering adapter is restricted to raw 2184');
 ok(handler.includes('Profile.ProfileId, "R188607"'), 'adapter is guarded by R188607 profile');
 ok(handler.includes('ackSent=false'), 'adapter explicitly withholds unverified ACKs');
+ok(handler.includes('return requestCommand == 0 ? 1 : -1;'),
+   'only the proven Mission/Lottery command-0 => Client receive command-1 pairing is recorded');
+ok(handler.includes('expectedResponseCommand={ExpectedResponseCommand}'),
+   'capture logs the source-grounded response selector without guessing other command pairs');
+
 for (const [command, bytes] of [[0,4],[2,8],[5,8],[7,4],[9,8]]) {
   ok(handler.includes('case '+command+': return '+bytes+';'),
      'known nested request builder shape '+command+' => '+bytes+' argument bytes');
