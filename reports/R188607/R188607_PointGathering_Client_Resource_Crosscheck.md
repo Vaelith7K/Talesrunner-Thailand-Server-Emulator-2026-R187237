@@ -102,3 +102,16 @@ The existing manual compatibility workflow now invokes the focused R188607 accep
 - My Atelier ItemCollection inner6 reward-claim isolation.
 
 These are static source acceptance checks. They protect route ordering, profile isolation, known request/ACK command associations and the rule that incomplete response contracts must not produce guessed ACKs or DB mutations. Their inclusion in the workflow does not mean they have passed in GitHub Actions: the workflow is still manual and was not dispatched in this change.
+
+
+## 8. Packet-frame accounting correction — 2026-12-22
+
+A follow-up source audit found that the capture adapters for raw2184 PointGathering, raw2170 TR Auction, and EventChannelRenewal were counting the final TCP sequence byte as part of the nested request body. The already-existing R188607 ItemCollection inner6 adapter explicitly treats the decrypted frame as:
+
+- 2-byte outer opcode;
+- nested command and request arguments;
+- 1-byte trailing sequence value.
+
+The three adapters have now been aligned to compute `bodyBytes = packetBytes - 3`. This corrects the captured argument-width diagnostics: PointGathering command0's four-byte argument and TR Auction command12's two Int32 arguments are no longer reported one byte too long. The EventChannelRenewal body-size log is corrected by the same framing rule.
+
+Focused static acceptance assertions were added for all three corrected calculations. These checks are wired into the manual workflow, but have not yet been executed by GitHub Actions or a local build in this increment. This is a diagnostic/validation correction only; it does not change ACK behavior, persistence, or the unresolved response contracts.
