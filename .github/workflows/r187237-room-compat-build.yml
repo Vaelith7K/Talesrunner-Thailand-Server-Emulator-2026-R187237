@@ -17,6 +17,9 @@ jobs:
         with:
           node-version: 20
 
+      - name: Validate Type155 FarmCraft snapshot lifecycle
+        run: node tools/tests/type155_farmcraft_snapshot_lifecycle_acceptance.js
+
       - name: Validate opcode generator carry-over and one-shot overlap cases
         run: node tools/tests/opcode_table_approval_carryover_acceptance.js
 
