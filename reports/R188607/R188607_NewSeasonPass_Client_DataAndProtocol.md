@@ -296,3 +296,72 @@ This section corrects the callback interpretation in §5 based on the complete d
 - The metadata block also carries two boolean-normalized bytes, two Int64 values and a count-prefixed list of 3-byte subrecords; their semantic names remain unknown.
 
 Therefore, the key/state lookup belongs to the first two Int32 fields of the metadata block, not to the first two fields of each 20-byte reward row. Keep the row vector fields opaque until their downstream manager callbacks and data-source crosswalks are decoded. This correction supersedes the previous ambiguous wording in §5; no Server response behavior was changed.
+
+## 11. SeasonPassBtn → New Season Pass UserInfo bootstrap — raw 1199 / ACK 1330
+
+A separate Client disassembly pass traced the **SeasonPassBtn** action through the V2 Season Pass dialog and into its actual network request. This closes the request side of the normal UserInfo bootstrap. It is distinct from the reward-claim GetBtn raw1000 / Reward ACK raw1743 protocol and from the UpgradeBtn Shop bootstrap in §9.
+
+### Client button → controller → request sender
+
+- Parent Type47 child-command dispatcher: `0x14016F630`.
+- Exact `SeasonPassBtn` string comparison: `0x14016F8FD`.
+- The branch obtains its dialog/controller interface from the Type47 object at `+0x78`, invokes the interface vtable slot `+0x8`, then continues local UI setup through the interface's `+0x30` thunk.
+- The invoked `+0x8` implementation resolves to `0x1401E4A40`. This routine initializes the Season Pass V2 dialog/level view and reaches the network sender at callsite `0x1401E55CE`.
+- The sender is `0x14075A410`. It writes the outer Client opcode `1199` (`0x04AF`) through `0x1406BB240`, then submits through the common Client network queue `0x1406E8F90`.
+
+The sender writes **no application arguments** after the two-byte opcode. The trailing sequence value belongs to Client transport framing. Therefore the SeasonPassBtn UserInfo bootstrap is an empty-body raw1199 request, not raw1000 GetBtn and not a Shop request.
+
+### Client response dispatch and parser
+
+The main Client receive jump table routes raw outer **1330** to target `0x1406E5623`, which calls parser `0x1407BDEF0`. The parser reads a leading Int32 status/result value and then an Int32 row count; the inspected path continues into the row loop without a separate status-based branch in this function.
+
+For each row, helper `0x1407C7F00` reads the following wire fields in order:
+
+| Wire field | Width | Client handling |
+|---|---:|---|
+| Kind | Int32 | Copied into the Client row object |
+| Group | Int32 | Copied into the Client row object |
+| Free-track flag | Byte | Normalized to Boolean using `byte == 1` |
+| Plus-track flag | Byte | Normalized to Boolean using `byte == 1` |
+| StartMs | Int64 | Copied into the Client row object |
+| EndMs | Int64 | Copied into the Client row object |
+| subCount | Int32 | Number of following compact subrecords |
+| subrecords | `subCount × 3 bytes` | Each record is parsed as three individual bytes into Client keyed state |
+
+The wire row size is **30 bytes plus three bytes per subrecord**. The Client builds an internal row structure with a **0x30-byte (48-byte) memory stride**; that internal allocation/stride is not the wire row size and must not be serialized as 48 bytes.
+
+The parser finishes by invoking the `CTRNetEventHandler` vtable slot `+0x33A8`, whose entry at the established vtable address point `0x141F51F08` resolves to `0x14163E470` (`OnRecvNewSeasonPassUserInfoAck`). That callback replaces the local Season Pass row state under Client manager offset `+0xA8`, notifies manager interfaces through vtable slots `+0x460` and `+0x500`, and looks up the internal factory key `0x4E30` before calling the returned object's `+0x40` method. The factory key is a Client object identifier, not a wire opcode, PassKind or database key.
+
+### Existing R188607 Server path matches the outer request/ACK route
+
+No new production handler or opcode mapping was necessary for this request:
+
+| Direction | Client raw | R188607 logical | Existing Server path |
+|---|---:|---:|---|
+| UserInfo request | 1199 | 1805 | `ClientConnection` → `CompetitionEventHandle.Handle_NewSeasonPassUserInfo` |
+| UserInfo ACK | 1330 | 1723 | `NewSeasonPass_UserInfoAck` through normal `Client.SendAsync` TX translation |
+
+The existing handler ignores the empty request body, loads rows for the authenticated account with `LoadNewSeasonPassRows(userNum)`, and sends `NewSeasonPass_UserInfoAck`. The serializer writes:
+
+1. logical ACK opcode 1723 (the R188607 TX mapping emits raw1330);
+2. status Int32 = 0;
+3. row count Int32;
+4. per row: Kind Int32, Group Int32, FreeLvl byte, PlusLvl byte, StartMs Int64, EndMs Int64, subCount Int32 = 0.
+
+This is a **30-byte wire row** with no subrecords, matching the Client parser's field order and widths for the zero-subCount case. `SendAsync` is important here: it applies the existing profile TX map from logical1723 to raw1330. Do not change the shared table or convert this UserInfo ACK to `SendAsyncRaw`. Raw1743 is the separate Reward ACK and has its own TX collision; its transport rule remains as documented in §5.
+
+The prior C# XML summary incorrectly labelled this response “Wire 1323”. That comment has been corrected to R188607 raw1330 / logical1723. The new static acceptance test verifies the UserInfo request mapping, Server dispatch, row-field write order, zero subCount and normal mapped SendAsync. It is wired into the existing manual compatibility workflow; it has not yet been executed by GitHub Actions or locally.
+
+### Remaining data-type and runtime checks
+
+- The Client treats both per-row flag bytes as true **only when the wire byte equals 1**. The current Server query reads columns named `fdFreeSPRewardLvl` and `fdPlusSPRewardLvl` and serializes the resulting bytes directly as these two flags. The column names suggest level values, but no current R188607 schema/row export was available in this pass to prove whether the stored values are strictly 0/1. **Do not normalize or clamp these fields speculatively.** Inspect the live schema and representative rows before changing their source or wire values.
+- The current Server serializer emits `subCount=0` for every UserInfo row. The Client parser can consume three-byte subrecords, but the meaning and authoritative source for these subrecords are not established from the current Server schema. Empty subrecord lists are structurally supported by the parser; whether the feature expects per-level state to be populated is still a runtime/data question.
+- The current SQL also selects Point, UsePeriod and AccEnable, but this serializer does not put those three values into the UserInfo row body. Do not append them: they are not part of the traced Client row layout.
+- The Client resource's Kind19/Group1 configuration does not, by itself, prove that the runtime UserInfo request's PassKind/Group values are 19/1. The empty-body UserInfo request asks for the server's current row catalogue; keep it separate from the raw1000 GetBtn request which carries its own PassKind and GroupIndex fields.
+
+### Evidence and verification boundary
+
+- **Confirmed by static Client disassembly:** SeasonPassBtn branch → V2 dialog method → raw1199 sender; raw1330 receive jump-table target → parser `0x1407BDEF0`; 30-byte base row plus 3-byte subrecords; callback `0x14163E470`.
+- **Confirmed by Server source:** raw1199→logical1805 and raw1330↔logical1723 profile mappings; existing logical request handler; existing ACK serializer row-field order; normal `SendAsync` TX path.
+- **Still unknown:** live DB types/values for the two flag bytes, business semantics/source for 3-byte subrecords, and whether the currently returned empty subCount is sufficient to populate all Season Pass view state.
+- **Not performed:** live DB inspection, local Node test execution, GitHub Actions run, Release build, packet capture or live R188607 Client test.
