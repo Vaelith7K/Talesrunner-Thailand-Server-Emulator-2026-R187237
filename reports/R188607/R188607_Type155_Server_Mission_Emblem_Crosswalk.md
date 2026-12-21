@@ -759,3 +759,32 @@ mission_GetMissionUserConditionInfo loads persisted rows for User.Mission missio
 Mission.Handle_AcquireEmblem calls usp_emblem_AcquireEmblem and sends AcquireEmblem_ACK. This is an acquisition mutation/ACK path, not evidence that Type155's descriptor-backed owned-Emblem count should read tblEmblemUserInfo or use the acquisition procedure's return value.
 
 Evidence: current branch AgentServer/AgentServer.Packet/Mission.cs (mission load/update/acquisition handlers), MissionHolder.cs (kind-15 Type154-only server recomputation), and the existing Type155 Client disassembly. Source inspection only; no live procedure execution, DB mutation, build, or live Client test in this evidence update.
+
+## 47. Emblem 155 confirms fdItemNum-to-ItemDescEx key bridge (2026-12-21)
+
+A direct read of the R188607 Client resources resolves the Emblem record member used by Type155.
+
+### Resource values
+
+`script/mission/tblEmblemInfo.txt` row `fdNum=155` has:
+- `fdItemNum=41013`
+- `fdFarmItemNum=41014`
+
+The Client EmblemInfo record layout maps parser token index 11 to byte offset `+0x3C`; the Type155 enumerator reads this member at `0x14104B1A2` and uses it as the lookup key into the ItemDescEx descriptor tree at `0x14298A300`.
+
+`script/clientiteminfo/tblavataritemdescex.txt` contains these exact rows:
+
+| fdNum | fdVirtualItemDescNum | fdSupplyItemDescNum | fdHasExpireTime | fdExpireMinute | fdCount |
+|---:|---:|---:|---|---:|---:|
+| 41013 | 76183 | 76177 | false | 0 | 100 |
+| 41014 | 76185 | 76184 | false | 0 | 1 |
+
+Therefore, for Type155 Emblem enumeration, the key is **Emblem `fdItemNum` (41013)**. The `fdFarmItemNum` (41014) resolves to a separate ItemDescEx row and is not the key read at Emblem record `+0x3C`. This confirms the existing live SQL bridge `tblEmblemInfo.fdItemNum -> tblAvatarItemDescEx.fdNum`; it also prevents accidentally counting the farm reward descriptor as the Emblem's Type155 descriptor.
+
+### What this establishes and what it does not
+
+- Established: the Type155 Emblem record's `+0x3C` member is `fdItemNum`; Emblem 155 resolves to ItemDescEx `fdNum=41013`, virtual descriptor 76183, supply descriptor 76177.
+- Not established: whether virtual descriptor 76183 is Type 3 or Type 4 in the exact Client resource snapshot, its complete Type-4 child vector if applicable, or whether its recursive ownership predicate returns true.
+- The Research repository's Emblem resource reports 372 rows with `fdType=102`, while the user's active DB aggregate recorded 305 Type-102 rows. Do not merge these counts: they come from different sources/snapshots. The per-row Emblem 155 key bridge above matches, but this does not reconcile catalog-wide dataset differences.
+
+Evidence: `tblEmblemInfo.txt` Research blob `a4a0a507f4f5c273006143832a92ee942dcaed91`; `tblAvatarItemDescEx.txt` Research blob `fc51cef7123a7fdd398a7faf2b7c05a3e6ae8b92`; uploaded Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; user-supplied live SQL result recorded in §33. No production code, SQL, build, DB runtime, or live Client test was changed/performed by this documentation update.
