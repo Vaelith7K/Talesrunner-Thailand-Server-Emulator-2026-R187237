@@ -2940,3 +2940,31 @@ Supersede the incorrect +0x00 wording in §66 and the earlier generic auxiliary-
 The Client map producers are identified, and the existing Server exposes the initial Farm item list and FarmCraft item-info snapshot queries/serializers. This means the Type155 Server evaluator can be designed around existing Farm and FarmCraft data sources rather than inventing a new ownership table for these two +0x138 cases. Remaining checks include the exact lifecycle/coverage of the FarmCraft sub-op-1 update sender, whether every candidate Emblem's descriptor reaches one of these branches, and full Type-4/+0xB8 vector parity.
 
 Evidence: uploaded Client SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4; Type155 predicate 0x140CB7BA4–0x140CB7D3B; Base ItemDesc manager accessor 0x140031CD0; auxiliary accessor 0x14128B8D0; Farm callbacks 0x1415E3B50/0x1415E3B80/0x1415E3BC0; FarmCraft callbacks 0x141632380/0x141632410; tree insertion helpers 0x14128C830/0x14128DDE0; current Server files `AgentServer/AgentServer.Packet/FarmHandle.cs`, `AgentServer/AgentServer.Packet.Send/FarmItemList.cs`, `RoomServer/RoomServer.Packet/FarmRoomHandle.cs`, and the FarmCraft packet serializers. Static disassembly and repository source review only; no DB execution, production C#/SQL edit, build, or live Client test.
+
+## 122. FarmCraft ItemKind snapshot lifecycle corrected in RoomServer (2026-12-21)
+
+Section 121 proved that Type155's 0x438 auxiliary branch reads FarmCraft ItemKind membership from auxiliary-manager tree +0x30, populated by the Client's FarmCraft GetUserItemInfo / UpdateUserItemInfo callback family. The current Server source audit then found that the full snapshot sender existed but the normal Farm-entry path supplied an empty list.
+
+### Before the correction
+
+- RoomServer FarmHandle had four private/public Farm create/join callsites that sent GetCurrentMapFarmCraftItem with an empty List<FarmCraftMapItem>. That packet is FarmCraft protocol sub-op 0 and serializes count=0, so the Client had no FarmCraft ItemKind rows to install from those Farm-entry responses.
+- RoomServer FarmRoomHandle.Handle_ChangeFarmMapTypeBySlot_New already called usp_FarmCraft_GetCurrentFarmItemInfo(FarmIndex,-1) and sent a populated GetCurrentMapFarmCraftItem snapshot. This explains why the +0x30 map could appear after changing map type even though it was empty on normal entry.
+- Handle_FarmCraft_ModifyFarmMapInfo persisted updated FarmCraft map data and broadcast the compressed map, but did not refresh the per-ItemKind snapshot consumed by the Type155 auxiliary map.
+
+### Server correction committed
+
+1. All four private/public Farm entry paths now call FarmRoomHandle.GetCurrentMapFarmCraftItemInfo(FarmUniqueNum,-1) and send the returned records instead of a canned empty list. The existing procedure and serializer are reused; no new schema/procedure/wire format was introduced.
+2. After FarmCraft_ModifyFarmMapInfo succeeds and the updated map data is broadcast, RoomServer reloads GetCurrentMapFarmCraftItemInfo(room.FarmIndex,-1) and sends the full sub-op-0 snapshot to every player currently in the Farm room. This lets the Client refresh its keyed ItemKind map after map changes, including an empty snapshot when the FarmCraft map is cleared.
+3. The existing ChangeFarmMapTypeBySlot_New full snapshot path remains intact.
+
+### Client-state alignment
+
+The exact Client callback target label for the bulk path is OnRecvFarmCraft_GetUserItemInfo at 0x141632380; it consumes a keyed tree-like state and replaces/refreshes auxiliary +0x30 from the supplied snapshot (with auxiliary +0x40 preserved as the previous snapshot). The single-item update callback OnRecvFarmCraft_UpdateUserItemInfo at 0x141632410 updates the same +0x30 map by a byte ItemKind key. The Server's full serializer writes FarmCraft protocol sub-op 0, result 0, count, and repeated ItemKind byte / TotalCount DWORD / UsedCount DWORD records. The existing AgentServer single-row sub-op-1 serializer remains present, but a concrete live caller for it is still not proven; the new refresh uses the proven full-snapshot sender instead.
+
+### Verification and boundary
+
+- Source-level acceptance against the latest GitHub branch passed 7/7 checks: four populated Farm-entry paths, no empty entry snapshot remaining, map-type switch snapshot retained, successful map modification reloads the snapshot after SQL persistence, snapshot is broadcast to all room players, and the unchanged sub-op-0 body retains ItemKind/TotalCount/UsedCount fields.
+- Added tools/tests/type155_farmcraft_snapshot_lifecycle_acceptance.js and wired it into the manual workflow .github/workflows/r187237-room-compat-build.yml.
+- The workflow is workflow_dispatch-only; it was not dispatched in this pass. A full Windows MSBuild build, SQL procedure runtime, packet capture, and live Client test remain unperformed. Source-level checks are not a substitute for those validations.
+
+Relevant source commits: FarmHandle snapshot-on-entry 8c6eafd69095b8a70e8bc450523f6c1b804d2cb6; FarmRoomHandle snapshot-after-save 16b3080e55bdb40985e2c4cbf776ae2969e7497a; acceptance test db2751492eba2b012e5dbbd019eb5d69f8a29721; workflow hook fc266c10471ebe2c6ce5e3646ac010c1ca2a039b. No SQL schema/procedure body was changed.
