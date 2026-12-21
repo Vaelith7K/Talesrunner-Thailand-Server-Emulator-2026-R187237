@@ -2688,3 +2688,47 @@ Next:
 4. Continue ACK-side map lifecycle and Event manager clear/ACK ordering independently.
 
 No production code/SQL/opcode/config changes; no build, DB runtime, or live Client test.
+
+## 117. Type155 Emblem enumerator routes Type-4 records directly; +0x138 remains a separate auxiliary predicate (2026-12-21)
+
+A fresh direct disassembly of the uploaded R188607 Client (trgame_unpacked(1).exe, SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4) corrects the earlier outer-gate interpretation in §§38–40 and §55.
+
+### 117.1 The Type-3 link check is conditional, not a universal Emblem gate
+
+In the Type155 Emblem enumerator around 0x14104B1FA–0x14104B210:
+
+- It reads the resolved ItemDescEx record pointer from the tree payload at +0x28.
+- It compares that record's type DWORD at +0x20 to 3.
+- Only when the type equals 3 does it replace the pointer with the linked descriptor at +0xB0; if that link is null, this candidate is skipped.
+- When the type is not 3, execution jumps directly to the recursive predicate with the original resolved record pointer.
+
+Consequently, the 44 Type-102 Emblems whose resolved virtual descriptor is Type 4 are **not excluded by the Type-3 link check**. They are passed to the recursive predicate as Type-4 records. For the previously supplied Type-102 aggregate, the routing population is therefore 261 Type-3 candidates (subject to the non-null +0xB0 requirement) and 44 Type-4 candidates (subject to the recursive Type-4 child predicate), after the 305 exact ItemDescEx matches. The 305 count is not the number of Emblems that finally pass ownership.
+
+### 117.2 Type-4 recursion and the ItemDescEx parser are a real Client path
+
+Recursive predicate 0x140CB7B10 branches first on descriptor type:
+
+- Type 4 iterates the pointer vector [+0xD0,+0xD8).
+- Each child is recursively evaluated.
+- A successful child only makes the Type-4 parent succeed when that child's base ItemDesc byte +0x56 is zero.
+- This Type-4 branch returns its own result; it does not fall through into the non-Type-4 auxiliary/inventory logic.
+
+The ItemDescEx parser around 0x140CC0CEA–0x140CC0EB6 has a distinct Type-4 branch. It resolves a base ItemDesc record from the ItemDesc tree, checks the resolved record's child/count field at +0x4C, handles the nested +0x138 case when that field is absent, and appends/copies descriptor-vector data into the current record's +0xD0 and +0xE8 members. This supports the conclusion that the Type-4 recursive vector is constructed during the Client ItemDescEx load path. It does **not** yet provide a safe mapping from every source column/DB row to every final child pointer, nor does it prove that Server m_packageItemNums is equivalent.
+
+The child exclusion flag remains the separate base-resource field established in §44: positional column index 20 of script/ClientItemInfo/tblAvatarItemDesc.txt is compared to the literal TRUE and stored at descriptor byte +0x56. Its human-readable column name remains unresolved.
+
+### 117.3 The non-Type-4 +0x138 auxiliary path is separate from PC Room/KeepItemList
+
+For non-Type-4 descriptors, the recursive predicate examines descriptor pointer +0x138 before its ordinary ownership path. The nested record's DWORD at +0x04 is compared to 0x438:
+
+- The 0x438 branch resolves the descriptor key from the current descriptor's +0x1C through the Client ItemDesc manager and uses a per-thread auxiliary registry obtained from 0x14128B8D0.
+- The alternate branch also consults that registry family but follows a different member/lookup path.
+- The initializer for 0x14128B8D0 creates several separate tree roots under the per-thread object. Their semantic names, population sources, and relationship to Emblem acquisition are not established here.
+
+This is not the Type-4 child vector and is not either ItemNum fallback tree +0xE78 (PC Room) or +0xE88 (KeepItemList). Do not count a hit in the auxiliary registry as Avatar inventory ownership, and do not merge these structures into the two fallback sets.
+
+### 117.4 Server implementation boundary
+
+The Server still lacks a proven equivalent of the Client's complete Type-4 descriptor graph and the non-Type-4 +0x138 auxiliary registry. The currently available Type-4 m_packageItemNums population (one m_iSupplyItemDescNum value) is not evidence of parity with the Client vector at +0xD0. The Type155 recomputation must remain blocked until the relevant Type-4 row/child mapping and any applicable auxiliary branch are established against the active R188607 data.
+
+No production C# or SQL was changed in this analysis increment. This section records direct static Client disassembly only; it is not a DB runtime, Server build, packet, or live-Client test.
