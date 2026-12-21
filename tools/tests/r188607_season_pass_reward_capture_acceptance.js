@@ -44,9 +44,9 @@ ok(table.includes('new Entry("eServer_ARCHIVE_ARTIFACT_EXCHANGE_ACK", 1151, 1000
    'legacy logical 1000 retains its existing raw-1151 TX mapping');
 ok(table.includes('new Entry("eServer_STANDBY_PURCHASE_DICISION_GET_LIST_REQ", 1653, 1743)'),
    'logical 1743 retains its existing raw-1653 Standby Purchase Decision mapping');
-ok(!/new Entry\("[^"]+",\\s*1000,/.test(table),
+ok(!/new Entry\("[^"]+",\s*1000,/.test(table),
    'raw 1000 is not inserted into the shared RX/TX opcode table');
-ok(!/new Entry\("[^"]+",\\s*1743,/.test(table),
+ok(!/new Entry\("[^"]+",\s*1743,/.test(table),
    'raw 1743 is not inserted into the shared opcode table');
 ok(table.includes('new Entry("eServer_NEW_SEASON_PASS_USER_INFO_REQ", 1199, 1805)') &&
    table.includes('new Entry("eServer_NEW_SEASON_PASS_USER_INFO_ACK", 1330, 1723)'),
