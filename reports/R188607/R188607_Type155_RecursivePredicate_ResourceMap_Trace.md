@@ -2732,3 +2732,41 @@ This is not the Type-4 child vector and is not either ItemNum fallback tree +0xE
 The Server still lacks a proven equivalent of the Client's complete Type-4 descriptor graph and the non-Type-4 +0x138 auxiliary registry. The currently available Type-4 m_packageItemNums population (one m_iSupplyItemDescNum value) is not evidence of parity with the Client vector at +0xD0. The Type155 recomputation must remain blocked until the relevant Type-4 row/child mapping and any applicable auxiliary branch are established against the active R188607 data.
 
 No production C# or SQL was changed in this analysis increment. This section records direct static Client disassembly only; it is not a DB runtime, Server build, packet, or live-Client test.
+
+## 118. Non-Type-4 ownership traversal checks linked and local candidate vectors (2026-12-21)
+
+The full re-read of recursive predicate 0x140CB7B10 shows additional candidate traversal after the Type-4 and +0x138 branches. The previous §54 describes the ownership leaf and fallback order but does not spell out both descriptor-vector layers.
+
+### 118.1 Linked descriptor's vector is evaluated first
+
+For a non-Type-4 descriptor, after the +0x138 auxiliary attempt has not returned success:
+
+- The predicate reads the linked descriptor pointer at current descriptor +0xB0.
+- If present, it traverses that linked descriptor's vector [+0xB8,+0xC0) (loop beginning 0x140CB7D72).
+- Each non-null candidate is checked through one of the inventory/auxiliary leaf paths. The choice is gated by candidate DWORD +0x4C and candidate word +0x02 == 0x00C8; the code does not treat every candidate as an unconditional raw ItemNum.
+- If the linked descriptor's vector does not produce success, the linked descriptor itself is checked through a corresponding gated leaf path (0x140CB7E47–0x140CB7ECE).
+
+The code returns immediately when a candidate leaf returns true. This is an OR-style search over the traversed alternatives, not a requirement that every descriptor in the vector be owned.
+
+### 118.2 The current descriptor's own vector is then evaluated
+
+If the linked-descriptor route does not return true, the predicate traverses the current descriptor's own vector [+0xB8,+0xC0) (loop beginning 0x140CB7EF8). Each non-null candidate is likewise routed according to +0x4C and the word at +0x02, then checked using the character-aware inventory/cache path or its separate auxiliary lookup. A successful leaf returns true; exhaustion returns false.
+
+### 118.3 Leaf helpers preserve character and descriptor metadata
+
+The disassembly confirms that the common inventory helpers are not account-wide item-count queries:
+
+- 0x1412889F0 resolves a candidate key in the Client ItemDesc tree, follows a Type-3 +0xB0 link when applicable, and forwards the resolved descriptor's character selector (word +0x00) and ItemNum (+0x1C) to 0x141288820.
+- 0x141288B00 also resolves the descriptor key and Type-3 link, then queries the character-indexed Avatar Item cache via 0x141287860. It tests descriptor gates including +0x4C / word +0x02 and the cached ItemInfo count at +0x1A. When the normal cache lookup misses, its fallback remains the +0xE70 gate followed by +0xE78 and +0xE88 membership checks already recorded in §54.
+- The path using 0x14128B280 is a distinct auxiliary map lookup. Its data owner/population source is not yet established; it must not be treated as an Avatar Item cache hit.
+
+### 118.4 Server parity implications
+
+The Server's reusable CharacterAvatarItemRepository supplies the normal per-character inventory rows, but it does not provide the Client descriptor graph, the +0xB8 candidate vectors, or the +0x138 / 0x14128B280 auxiliary registries. ItemHolder's one-value Type-4 m_packageItemNums representation remains insufficient. A Type155 implementation must preserve:
+1. Type-4 child recursion and +0x56 exclusion.
+2. Non-Type-4 linked-descriptor traversal.
+3. Both linked and current descriptor candidate vectors.
+4. The descriptor's character selector and item-count gates.
+5. Separate auxiliary lookups and the two explicit membership fallbacks.
+
+No claim is made here that all candidate vectors represent a particular business concept (for example, crafting ingredients or package contents); only their memory layout and control flow are established. No production C# or SQL was changed, and no DB/runtime or live-Client test was performed.
