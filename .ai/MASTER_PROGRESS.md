@@ -9,7 +9,7 @@ Active Client profile: **R188607**
 
 The project is in source adaptation and protocol-compatibility work for R188607. The server has a broad legacy foundation, but a source file or packet serializer existing does not mean the feature is correctly dispatched, persisted, or verified against the live Client. Track those evidence levels separately.
 
-**Current resume task:** R188607 Lobby Event — 2025 Atelier Event Channel Type 47. The native `EventChannelBtn` → catalogue Type47 → `CTRWinterChannel2025Dlg` construction/activation path is now confirmed by static Client trace; `GoToPark_169` is a separate Park control. The Type47 gate requires Client manager +0x9788 = 148 or 149; Atelier resource TeamIndex1=148. Server LOGIN_OK now sends 148 for R188607, but a later retained PartyUserInfo ACK with a different PartyType can overwrite it (warning added). Next live-test the gate, then identify the first Atelier feature request; page activation itself has no direct send. See `reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md`. Type155 remains paused.
+**Current resume task:** R188607 Lobby Event — 2025 Atelier Event Channel Type 47. `EventChannelBtn` → Type47 → `CTRWinterChannel2025Dlg` is source-traced; `GoToPark_169` is a separate Park control. Type47 gate requires manager +0x9788 = 148/149; server LOGIN_OK supplies 148 for R188607, but PartyUserInfo can overwrite it. Child requests traced: MissionBtn/LotteryBtn → PointGathering raw2184 command0; AuctionResultBtn → TR Auction raw2170 command6; ArtDrawing controller conditionally → ItemCollection raw2169 inner2/theme23. Raw2170 and raw2184 capture routes are in Server source, no ACKs yet. See `reports/R188607/R188607_Atelier_Type47_Feature_Request_Matrix.md`. Remaining AuctionBtn/Admit, SeasonPass, Exchange, Collection/MyAtelier subpage callbacks; resolve response/data contracts and live-test/build. Type155 remains paused.
 
 ## Current foundation order
 
@@ -37,7 +37,7 @@ Within Lobby Core + Lobby Event:
 | Workstream | Current state | Evidence / remaining |
 |---|---|---|
 | Multi-profile architecture | Per-session profile context implementation and audit exist | Continue auditing all connection/bridge paths and static mutable state; see Multi Profile Isolation Audit |
-| Lobby Event Type47 | Callback path and activation gate source-traced; LOGIN_OK context source change committed | EventChannelBtn → Type47 → Atelier dialog confirmed statically. Gate consumes +0x9788=148/149; PartyUserInfo can override. First Atelier feature request and live gate test remain open |
+| Lobby Event Type47 | Top-level path/gate and several child request paths source-traced; raw2170/raw2184 capture routes committed | Mission/Lottery→PointGathering 2184 cmd0; AuctionResult→TR Auction 2170 cmd6; ArtDrawing may request ItemCollection 2169 inner2/theme23. ACK/data contracts, remaining controls, PartyUserInfo overwrite and live test remain open |
 | Daily Mission | First-request per-account initialization path implemented | Static acceptance assertions added; execution/build/DB/live-client verification not performed |
 | Event Mission Status | Defensive malformed-request guard implemented | ACK body length constrained to 27 bytes; 23-byte field semantics unknown |
 | Collection Helper | Incomplete foundation | REQ 1747 still generic empty ACK; do not conflate with Collection Mission REQ 1083 |
