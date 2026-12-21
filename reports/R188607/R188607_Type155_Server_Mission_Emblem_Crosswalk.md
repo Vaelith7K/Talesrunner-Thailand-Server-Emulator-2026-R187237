@@ -697,3 +697,34 @@ What remains open: the human-readable field name at positional index 20 in the e
 Next: recover the exact R188607 base ItemDesc resource/header; map index 20 by name; then use the already-proven ItemDescEx virtual/supply keys to retrieve the corresponding base rows for representative Type-102 Type-4 children. No production code or SQL changed.
 
 Verification: direct `llvm-objdump` disassembly of uploaded binary SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; ASCII literal verified from PE image. Static analysis only; no DB runtime, build, or live Client test.
+
+## 45. Corrected Type155 Emblem dispatch: Type 4 is routed into recursive evaluation (2026-12-21)
+
+The previous §§38–41 correctly established the Type-102 data split (305 exact ItemDescEx matches; 261 virtual Type-3 descriptors; 44 virtual Type-4 descriptors), but their interpretation of the Client's outer Type-3 gate was incomplete. Fresh direct disassembly of the exact R188607 executable corrects that boundary.
+
+### Client control flow
+
+At 0x14104B1FA–0x14104B210, the Type155 Emblem enumerator reads the resolved ItemDescEx descriptor from the tree payload (+0x28), then compares its type at +0x20:
+
+- Type 3: follow +0xB0; skip only if that linked descriptor pointer is null; otherwise call the recursive predicate with the linked descriptor.
+- Not Type 3: call the recursive predicate with the original resolved descriptor pointer. This includes Type 4.
+
+The recursive predicate 0x140CB7B10 handles Type 4 directly by traversing the descriptor child vector [+0xD0,+0xD8). A recursive child success is accepted by the Type-4 parent only when the child's base descriptor byte +0x56 is zero. The Type-4 branch is an independent path and returns its own result.
+
+### Reinterpreting the supplied Type-102 aggregate
+
+| Virtual descriptor type | Rows | Client route |
+|---|---:|---|
+| Type 3 | 261 | Requires a non-null +0xB0 link before recursive evaluation |
+| Type 4 | 44 | Passed directly to the Type-4 recursive child evaluator |
+| **Total matched ItemDescEx candidates** | **305** | Upper-bound candidate population, not final owned-Emblem count |
+
+Therefore the 44 Type-4 rows must **not** be classified as skipped solely because they are not Type 3. Conversely, the 305 rows still do not establish how many Emblems pass: Type-3 links, Type-4 child vectors, child +0x56 filtering, any applicable non-Type-4 +0x138 branch, and per-character inventory/count rules remain relevant.
+
+### Implementation boundary retained
+
+The current Server's ItemHolder still models Type 4 by adding one supply descriptor to m_packageItemNums. That is not proven equivalent to the Client's recursive child vector at +0xD0. The non-Type-4 +0x138 auxiliary registry is also separate from the PC Room (+0xE78) and KeepItemList (+0xE88) fallback sets, and its Server producer has not been identified. No Type155 production evaluator should use the current one-item Type-4 package list as a substitute for the Client graph.
+
+This section supersedes only the prior implication that Type-4 Emblems are excluded by the Type-3 +0xB0 gate. It does not change the supplied SQL counts or close the remaining recursive-resource mapping.
+
+Evidence: uploaded R188607 Client SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4; direct disassembly of 0x14104B1FA–0x14104B210 and 0x140CB7B10; user-supplied live Type-102 aggregate in §§39–40. No production C#, SQL, build, DB runtime, or live Client test was performed in this correction.
