@@ -1,41 +1,23 @@
 # NEXT TASKS — R188607
 
-Last consolidated: 2026-12-18  
+Last consolidated: 2026-12-21  
 Work branch: `work/r187237-room-inner-opcode-compat`
 
-## P0 — Resume immediately: Type155 data provenance
+## P0 — Resume immediately: Lobby Event Type 47 / 2025 Atelier
 
 Source of truth:
-- `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md`
-- `reports/R188607/R188607_Type155_Collective_Condition_Resource_Crosswalk.md`
-- `reports/R188607/R188607_Type155_Server_Mission_Emblem_Crosswalk.md`
-- `reports/R188607/R188607_Type155_RecursivePredicate_ResourceMap_Trace.md`
+- `reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md`
+- `reports/R188607/R188607_Lobby_Event_Foundation_Audit.md`
+- `.ai/AI_CONTINUITY.md`
 
-### Proven Client contract
-1. Type155 evaluator enumerates Client EmblemInfo resource rows. It reads a 32-bit key at record data `+0x3C`, searches Client `CClientItemList +0x20` by that value (ItemEX `fdNum`), then requires Type 3, non-null `+0xB0`, and recursive predicate success. The researched Client resource labels this key `fdHiddenRank`; do not equate it with SQL `tblEmblemInfo.fdHiddenRank` (`TINYINT`) until the Client-resource/DB bridge is proven.
-2. The ItemEX row provides `fdVirtualItemDescNum` and `fdSupplyItemDescNum`; Client `_loadItemDescEx` resolves both and attaches the second at `+0xB0`. Concrete Client-resource candidate: key 41013 -> ItemEX `fdNum=41013`, virtual descriptor 76183, supply descriptor 76177. Keep the Client resource field label separate from the SQL `fdHiddenRank` column.
-3. The final Type155 fallback key is the linked descriptor's DWORD `+0x1C), explicitly named **ItemNum** by Client `CClientItemList::_loadItemDesc` / `_loadItemDescEx` diagnostics. Do not substitute Emblem ID 155, hidden-rank/ItemEX key 41013, reward ItemNum 41014, or supply descriptor key 76177.
-4. The Type-3 predicate checks ordinary per-character Avatar Item cache first, then (when allowed by manager `+0xE70`) checks `+0xE78` then `+0xE88` as OR fallbacks.
-5. `+0xE88` is the KeepItemList membership ItemNum set. RawWire 430 GET reads count + two-DWORD records, filters DWORD 1 against `CNetClientManager+0x6944`, and stores DWORD 2 unchanged. RawWire 1601 REMOVE applies the same filter and erases DWORD 2. Observed `+0x6944` baseline is zero; no nonzero direct store was found, and its semantic label remains unknown.
-6. +0xE88 is consumed by MyRoom UI: predicate `0x140CB82D0` checks linked ItemNum against +0xE88; MyRoom UI `0x1412B302A` displays `MYROOM_MEMBERSHIP_ITEM_MSG` when true. This is a consumer link, not a producer link. MyRoom GET_USERSLOT_INFO_ACK callback `0x141611AD0` clones full `0x190)-byte slot records and forwards them to Favor Slot UI; it does not call +0xE88 writer `0x1415D0530`. Favorites/slot persistence, storage-keeping, and Avatar equipment-set bonuses remain separate.
-7. `+0xE78` is the PC Room item-info tree populated by Client RawWire 6 `eServer_GET_PCROOMITEM_INFO`: selector BYTE + count DWORD + two-DWORD records; record DWORD 1 is compared with shared Client manager byte `+0x1F8`, DWORD 2 is stored as tree key. RawWire 7 `eServer_GET_PCROOMUSER_LUCKY_BONUS` also writes `+0x1F8`. Both are Server->Client by same-dispatcher cross-check against login ACK RawWire 2; LoginPathRegister's Rx classification for 6/7 is unverified/likely wrong.
-8. Strong Server ItemNum bridge: public historical `usp_getItemDescNum` selects `tblAvatarItemDesc.fdItemNum AS itemdescnum` and `fdSupplyItemDescNum AS supplyItemDescNum`; current Server `ItemDataFromDatabase` mirrors these fields. Current `ItemHolder` fills `EssenAvatarItemCPKRef` from `tblAvatarItemDesc.fdItemNum`, and MyRoom/Item handlers join it to inventory `fdItemDescNum`. Supplied SQL for `usp_myRoomGetCharacterSetting` compares those values directly. Thus `m_iItemDescNum` may already carry the Client ItemNum numeric value; do not add a duplicate field. R188607 DDL and a matched base descriptor row are still required.
-9. Historical public ItemEX DDL has composite PK `(fdVirtualItemDescNum, fdSupplyItemDescNum)`, no unique constraint on `fdNum`, but historical data had 2,227 rows with 2,227 distinct `fdNum` values. Client resource crosswalk has 305 EmblemInfo lookup-key / ItemEX `fdNum` intersections (the resource header labels the key `fdHiddenRank`; SQL mirror remains unresolved). Verify current R188607 uniqueness before using `fdNum` as a DB lookup key.
+1. Keep Lobby controls separate: `EventChannelBtn` is the Event Channel control; `GoToPark_169` is a different Park-related button. Do not use Park raw opcodes 296/545 as Event Channel bootstrap/Join evidence.
+2. Trace the actual `EventChannelBtn` action binding/callback into the R188607 Event Channel type 47 / catalogue index 45 route.
+3. Follow the callback through 2025 Atelier Lobby GUI initialization and identify the first actual network request (if any).
+4. Map that request to an existing R188607 Server handler/serializer or implement only the proven missing contract. Do not fabricate ACK bodies.
+5. Then validate the Atelier Lobby feature pages (Mission, Collection, Season Pass, Exchange, Auction, ArtDrawing, Lottery) as separate request/response paths.
+6. Build and live-test Lobby → Event Channel → 2025 Atelier only after the bootstrap contract is source-grounded.
 
-### Current Server lifecycle gap
-10. Current R188607 retains `LoginUnknownResponse1/2/3` zero-list serializers but constructors discard `last`; current `LoginTrafficManager.LoginProcess` omits all three. Historical `TR_SERVER_20210601` sent them after LoginUserInfo + HackTools and before GameServerSetting (PC Room Fill(5), PC Room bonus Int32 0, Membership count 0, each followed by `last`). Later `TalesLand_Server` also omits them. Historical order is comparison only; do not restore empty packets without current protocol/data proof.
-11. `LoginTrafficManager.RequestLogin` calls `usp_login(... regpcroom=-1 ...)`; meaning and result/table dependencies unknown. No current active PC Room/Membership sender or authoritative query was found. RawWire 430 -> Logical 712 exists in the R188607 opcode manifest; RawWire 1601 has no logical enum/manifest entry.
-12. ZombieMode's +0x350 call remains withdrawn as a +0xE88 producer: its argument is a composite 0x40-byte state element and dynamic vtable is unproven.
-
-### Immediate research tasks
-1. **Main SQL payload recovery status (checked 2026-12-19): BLOCKED from current sources.** The Library copy `tr_game_db_utf8mb4.sql` is exactly 134 bytes (LFS pointer only); the expected main-dump path is not present in the target branch tree (GitHub file lookup returns 404). The only committed reference-dump files are `20260923_make_db.sql` and `20260923_tr_game_db_log_utf8mb4.sql`. Do not repeat the same branch-path lookup or infer that game tables are absent. If the raw 175,143,181-byte SQL payload becomes available, archive it with SHA-256 and search it first. Until then, use only the narrowly scoped live definitions in item 2. Older public SQL dumps remain comparison evidence, not R188607 authority.
-2. If LFS recovery is impossible, request only the missing live definitions: `SHOW CREATE TABLE tblAvatarItemDesc`, `SHOW CREATE TABLE tblAvatarItemDescEx`, `SHOW CREATE PROCEDURE usp_getItemDescNum`, `SHOW CREATE PROCEDURE usp_login`, and the authoritative table/procedure that produces membership ItemNum rows and PC Room ItemNum rows. Existing five Emblem procedures and supplied MyRoom CPK SQL have already been reviewed; do not ask the user to repeat them.
-3. Prove the full Type155 chain from the Client EmblemInfo resource's 32-bit key at record +0x3C -> ItemDescEx `fdNum` -> virtual/supply descriptor -> linked base descriptor ItemNum (+0x1C) -> Server Avatar inventory key. Do not write this as SQL `tblEmblemInfo.fdHiddenRank` until the separate resource-to-DB mapping is proven. For Emblem 155, verify ItemEX row 41013 / virtual 76183 / supply 76177 and check duplicate matches because current DDL does not make `fdNum` unique.
-4. Find the authoritative KeepItemList membership table/query and acquisition/removal transaction. The Client +0xE88 consumer is MyRoom membership-item handling, but MyRoom slot ACK and Favorites procedures are not its direct producer. Identify what the first DWORD filter means (baseline zero; semantics unresolved).
-5. Find the authoritative PC Room ItemNum source and the meaning of selector/status byte `+0x1F8`. RawWire 7 Client parser consumes one byte, while historical/current `LoginUnknownResponse2` writes Int32 zero (four bytes) and the Client dispatch epilogue checks remaining packet bytes; do not copy this stub without capture/contract. Inspect `usp_login.regpcroom` only after obtaining its definition. Current Server's zero-list stubs are not active in LoginProcess.
-6. Continue Type155 server authority: `MissionHolder.UpdateByCondition` kind 15 only overrides Type154; Type155 accepts client achievedPoint. Current Server model can resolve virtual ItemDesc -> supply ItemDesc via `m_iSupplyItemDescNum`, but it lacks an explicit ItemEX `fdNum` -> virtual descriptor index. Establish this DB-backed lookup plus the full recursive predicate (Avatar Item cache, +0xE78 PC Room and +0xE88 membership sets) before implementation.
-7. Verify exact `tblEmblemInfo.txt` fields and quantify which Emblem rows contribute to Type155. Continue ConditionDesc/CollectiveAttrBuilder tracing only where a consumer proves a link.
-8. No production code, SQL, opcode map, or runtime config changes until source/query ownership, key conversion, lifecycle, and tests are grounded.
+**Do not resume Type155 as P0.** Type155 remains documented historical work and is paused while Lobby Event Type 47 is the active priority.
 
 ## P1 — Lobby Event Foundation
 
