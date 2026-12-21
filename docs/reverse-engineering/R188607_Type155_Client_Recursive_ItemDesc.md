@@ -22,7 +22,7 @@ Therefore Type 155 is a **count of qualifying item-descriptor entries** produced
 
 ## Enumeration filter
 
-The enumeration routine at `0x14104B110` iterates the client item-list entries. For each candidate it resolves the corresponding descriptor and invokes `0x140CB7B10`. Only candidates for which that predicate returns true are appended to the output vector.
+The enumeration routine at `0x14104B110` walks the active client item list through the object at `[context + 0x10]`, then iterates its entries. For each entry it takes the descriptor pointer at `entry + 0x28`, reads the candidate key at `entry + 0x64` (the disassembly computes `r13 = entry + 0x28`, then reads `[r13 + 0x3C]`), and performs a lookup in the global descriptor tree rooted at `0x14298A300`. A missing tree entry or null descriptor pointer is skipped. If the resolved descriptor has type 3, the enumerator substitutes the pointer at descriptor `+0xB0` and skips the candidate if that pointer is null. It then invokes `0x140CB7B10` on the resulting descriptor. Only candidates for which the predicate returns true are appended to the output vector. The vector stores the `entry + 0x28` pointer (`r13`), not the descriptor pointer passed to the predicate.
 
 The routine's output is consequently a filtered list of item descriptor pointers, and Type 155 returns its length.
 
@@ -55,7 +55,7 @@ The latter paths contain additional list and metadata comparisons and are not ye
 
 The recursive function's explicit special case is Type 4. Type 3 does not enter that recursive branch and therefore must not be modelled as the same child-graph type. The Type 155 enumeration still calls the predicate for each candidate, so Type 3 candidates are evaluated through the non-Type-4 path.
 
-This supports the Client distinction that Type 3 is the ordinary path and Type 4 is the special recursive-child path. It does **not** yet establish all non-Type-4 metadata semantics.
+This supports a more precise distinction: Type 4 is the explicit recursive-child branch inside the predicate; Type 3 is specially unwrapped by the *enumerator* through its `+0xB0` pointer before the predicate is called. The predicate itself sees the unwrapped object and applies the non-Type-4 logic unless that object's own type is 4. Therefore a Server implementation must preserve both stages and must not flatten Type 3 and Type 4 into one rule. It does **not** yet establish all non-Type-4 metadata semantics.
 
 ## Server implementation boundary
 
@@ -80,3 +80,28 @@ The Client's `tblAvatarItemDesc` / `tblAvatarItemDescEx` data should remain the 
 | `0x14034FCD0` | Vector pointer-count helper: `(end - begin) / 8` |
 | `0x141043A30` | Obtains item-list/context used by Type 155 enumeration |
 
+
+
+## Follow-up disassembly: enumerator pre-processing (confirmed)
+
+A second pass over `0x14104B110` established that Type 3 handling occurs before the recursive predicate, not inside the predicate's Type 4 branch:
+
+- The active item-list object is obtained from `[rcx + 0x10]`, then dereferenced.
+- The loop entry pointer is advanced by a fixed `+0x28`; the candidate lookup key is read at `entry + 0x64`.
+- The key is looked up in the global tree rooted at `0x14298A300`.
+- The resolved descriptor pointer is read from the tree node at `+0x28`.
+- If the resolved descriptor's type at `+0x20` is 3, the enumerator replaces the predicate input with the pointer at descriptor `+0xB0`. A null replacement is rejected.
+- The predicate is then called with that resolved/replaced pointer.
+- On success, the output vector receives the original loop entry's `entry + 0x28` pointer, not the transformed predicate input.
+
+This matters for the Server data model: Type 3 is a wrapper/unwrapping case in the enumeration stage, whereas Type 4 is a recursive child-list case in the predicate stage. The distinction is now directly supported by the call-site disassembly.
+
+## Non-Type-4 predicate: further confirmed structure
+
+The remaining body of `0x140CB7B10` contains three ordered fallback layers after the `+0x138` test:
+
+1. **Primary metadata path (`+0x138` non-null):** the routine branches on the pointed object's DWORD at `+0x04`. The `0x438` case performs a lookup keyed by the current descriptor's DWORD at `+0x1C`, then resolves a byte key from a nested descriptor and tests it against a metadata tree. The other case walks a linked/tree structure and compares the current descriptor's `+0x1C` key against stored DWORD keys.
+2. **Secondary list path (`+0xB0` non-null):** iterates the pointer vector at `[list + 0xB8, list + 0xC0)`. Each non-null entry is checked using either a helper keyed by its word at `+0x00` and DWORD at `+0x1C`, or a byte-key tree lookup derived from the entry's DWORD at `+0x1C`. A match short-circuits true.
+3. **Tertiary vector path:** iterates the descriptor's pointer vector at `[descriptor + 0xB8, descriptor + 0xC0)`, applying the corresponding helper/tree membership checks. A match returns true; exhausting the vector returns false.
+
+The exact semantic names and the helper contracts at `0x1412887B0`, `0x1412889F0`, `0x14128B280`, `0x14128B630`, and `0x141288B00` still require caller/callee analysis. The offsets above are observed memory accesses, not asserted C# field names.
