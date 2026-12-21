@@ -37,7 +37,7 @@ ok(table.includes('new Entry("eServer_THANK_OFFERING_PROTOCOL", 2162, 2170)'),
    'legacy Thank Offering remains mapped from raw 2162');
 ok(table.includes('new Entry("eServer_ItemCollection_PROTOCOL", 2169, 2177)'),
    'raw 2169 continues to map to ItemCollection logical 2177');
-ok(!/new Entry\("[^"]+",\\s*2170,/.test(table),
+ok(!/new Entry\("[^"]+",\s*2170,/.test(table),
    'raw 2170 is not added to the shared opcode map');
 
 ok(lobby.includes('case Opcodes.eServer_ItemCollection_PROTOCOL:') ||
