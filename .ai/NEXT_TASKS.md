@@ -21,7 +21,9 @@ Do not start Type155, Type49, MyRoom, PC Room, Emblem, or unrelated system imple
    - Keep already-handled ItemCollection theme reads on the existing path.
 
 3. **G01-003 — PointGathering and TR Auction**
-   - Resolve raw2184 PointGathering command0 response/data/schedule against the Client nested ACK parser and resource family. Client resources expose board identity/lifecycle, default reward groups, level thresholds, point-add logic, step/special-step rewards and charge rules; entry 82 is enabled through 2026-12-22 07:00 in the checked-in resource, but this is not Server DB proof. Keep raw2184 capture-only; do not reuse the older CompetitionEvent PointGathering_MyInfoAck without proving wire/body equivalence. See `reports/R188607/R188607_PointGathering_Client_Resource_Crosscheck.md`.
+   - **Client parser milestone:** R188607 raw2184 command-0 Mission/Lottery request and command-1 response parser are now traced from the uploaded executable. Command-1's variable record layout and nested Client lookup-key list are documented in `reports/R188607/R188607_PointGathering_Raw2184_Client_Protocol_Deep_Dive.md`. The Server capture adapter logs the proven `0 → 1` response selector but remains fail-closed.
+   - **Still open:** semantic names for command-1 fields and nested keys, authoritative R188607 progress catalogue/data source, per-user persistence, reward semantics, and transaction rules. Other outgoing commands 2/5/7/9 have known request shapes, but their response pairings are not assumed. Keep raw2184 separate from legacy `CompetitionEventHandle.Handle_PointGatheringMyInfo` and its `PointGathering_MyInfoAck` contract.
+   - Client resource and configurable-value inventory: `reports/R188607/R188607_PointGathering_Client_Resource_Crosscheck.md` and `reports/R188607/R188607_PointGathering_Configurable_Parameters.md`.
    - Resolve TR Auction raw2170 commands and ACK/data/transaction semantics individually (cmd4, cmd6, cmd10/ACK11, cmd12/ACK13).
    - Preserve capture-only guards until response contracts and authoritative data are proven.
 
