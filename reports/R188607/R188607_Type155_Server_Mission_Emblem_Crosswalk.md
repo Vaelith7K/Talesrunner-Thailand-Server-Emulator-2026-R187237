@@ -788,3 +788,23 @@ Therefore, for Type155 Emblem enumeration, the key is **Emblem `fdItemNum` (4101
 - The Research repository's Emblem resource reports 372 rows with `fdType=102`, while the user's active DB aggregate recorded 305 Type-102 rows. Do not merge these counts: they come from different sources/snapshots. The per-row Emblem 155 key bridge above matches, but this does not reconcile catalog-wide dataset differences.
 
 Evidence: `tblEmblemInfo.txt` Research blob `a4a0a507f4f5c273006143832a92ee942dcaed91`; `tblAvatarItemDescEx.txt` Research blob `fc51cef7123a7fdd398a7faf2b7c05a3e6ae8b92`; uploaded Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; user-supplied live SQL result recorded in §33. No production code, SQL, build, DB runtime, or live Client test was changed/performed by this documentation update.
+
+
+## 48. fdVirtualItemDescNum is the recursive edge; fdSupplyItemDescNum is a distinct scalar
+
+Direct Client loader tracing resolves a critical ambiguity in the Type155 server mapping.
+
+`CClientItemList::_loadItemDescEx` consumes `script\\ClientItemInfo\\tblAvatarItemDescEx.txt`. For each row, `fdNum` selects the current descriptor and `fdVirtualItemDescNum` selects the related descriptor:
+
+| Current descriptor type | Client relation created from `fdVirtualItemDescNum` |
+|---|---|
+| Type 4 | Target pointer appended to parent `+0xD0`; parent appended to target reverse vector `+0xE8` |
+| Non-Type-4 | First target pointer stored in parent `+0xB0`; parent appended to target reverse vector `+0xB8` |
+
+The third column `fdSupplyItemDescNum` is parsed as a scalar at descriptor `+0x90`; it is not the `+0xD0` pointer target. The fourth column `fdHasExpireTime` is parsed into byte `+0x8A`.
+
+For Emblem 155, `fdItemNum=41013` resolves the ItemDescEx row `41013,76183,76177,false,0,100`. The Client's virtual descriptor relationship is therefore `41013 -> 76183`; `76177` is the separate supply descriptor. The Server's `ItemHolder.LoadItemInfo()` reads `supplyItemDescNum` into `m_iSupplyItemDescNum` and adds it to `m_packageItemNums` for Type 4, so this list alone cannot reproduce the Client Type-4 child graph.
+
+Implementation consequence: the next Server change should model the ItemDescEx virtual edges separately from supply/package items, preserving multiple rows/edges per current `fdNum`. Do not route Type155 recursion through `m_packageItemNums` as a substitute. The live DB's exact `fdNum` multiplicity and the target Type/character/position/kind gates must be validated before a production evaluator is added.
+
+Evidence: uploaded Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; disassembly `0x141908387`, `0x140CE5200`, `0x140CC02E0`, `0x140CC0E8F–0x140CC0FC2`; R188607 table schema snapshot; Server `ItemHolder.cs` lines 58–93.
