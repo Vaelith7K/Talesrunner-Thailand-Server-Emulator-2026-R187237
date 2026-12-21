@@ -3008,3 +3008,20 @@ The live DB result of 1,420 Emblems / 305 exact ItemDescEx fdNum matches / 1,115
 Use a read-only aggregate over the active R188607 database to classify the **parent** descriptor at Emblem fdItemNum separately from the ItemDescEx linked target. The query must detect ambiguous ItemDescEx fdNum values rather than hide duplicates with an unconditional MAX. Then report parent Base ItemDesc type, relation-match cardinality, and linked target type as separate dimensions. Until that result exists, do not assert a total number of Emblems that enter the recursive predicate or hard-code 305 as the complete candidate count.
 
 Evidence: uploaded Client SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4; enumerator 0x14104B110–0x14104B34F (initial key read 0x14104B1A2; Base ItemDesc tree root 0x14298A300 at 0x14104B1A6; descriptor type test 0x14104B1FA; +0xB0 follow 0x14104B200–0x14104B20A; recursive call 0x14104B210); Base ItemDesc manager accessor 0x140031CD0 returns manager 0x14298A2E0 and its +0x20 tree is 0x14298A300; `_loadItemDescEx` parser relation construction at 0x140CC0CEA–0x140CC0F39. Static disassembly only. No production C#/SQL, build, DB runtime, packet capture, or live Client behavior was changed/tested.
+
+## 124. EmblemInfo +0x3C field-name correction: fdItemNum, not fdHiddenRank (2026-12-21)
+
+The exact R188607 resource row and the parser/copy crosswalk resolve the Client EmblemInfo member name used by the Type155 initial Base ItemDesc lookup. The DWORD at Emblem record +0x3C is `fdItemNum`. It is not the resource's `fdHiddenRank` flag.
+
+For Client resource row Emblem 155:
+- `fdHiddenRank=true` is the boolean at Emblem record +0x38.
+- `fdItemNum=41013` is the DWORD at Emblem record +0x3C and is the Type155 initial Base ItemDesc tree key.
+- `fdFarmItemNum=41014` is a separate field/reward descriptor and is not the key read at +0x3C.
+
+This agrees with the active SQL row previously supplied by the user: SQL `tblEmblemInfo.fdHiddenRank=1` is the boolean flag; SQL `fdItemNum=41013` carries the key corresponding to Client-resource `fdItemNum=41013`. The Research resource uses its own 18-column header, including a blank third header column, and its row's `fdHiddenRank` and `fdItemNum` must not be swapped.
+
+Together with §123, the complete starting chain for Emblem 155 is: Emblem record `fdItemNum=41013` -> Base ItemDesc tree lookup key 41013 -> inspect that parent Base ItemDesc's type; if Type 3, follow its `+0xB0` link built by ItemDescEx, otherwise pass the parent directly to the recursive predicate. The ItemDescEx row `41013,76183,76177,false,0,100` supplies relation data for this Base ItemDesc; it is not the initial search tree.
+
+This supersedes the older references in §§1, 10, 39, 45, 47, and related notes that called the Client resource +0x3C lookup field `fdHiddenRank`. The SQL column named `fdHiddenRank` remains a tiny boolean and must not be mapped to 41013.
+
+Evidence: Research blob `tblEmblemInfo.txt` `a4a0a507f4f5c273006143832a92ee942dcaed91`; Emblem loader token-to-record crosswalk §8 and this report §10; uploaded Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; disassembly 0x14104B1A2 plus enumerator branch documented in §123; user-supplied active SQL Emblem 155 row in crosswalk §§33–34. No DB query, production source/SQL, build, or live Client test was performed in this correction.
