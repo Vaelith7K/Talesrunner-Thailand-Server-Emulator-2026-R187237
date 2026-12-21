@@ -156,3 +156,21 @@ This means the value read from LOGIN_OK is not necessarily the final value at th
 R188607 Type47 gate context queued user=... partyType=... subPartyType=... source=UserCompetitionEventPartyInfo
 
 Use that log together with a live Client trace to establish the final writer/value before any gate change. This is instrumentation only; packet bytes, DB rows and gameplay behavior are unchanged. No build or live Client verification is claimed.
+
+### My Atelier EVENT_REWARD_ACK inner7 — parser-to-callback follow-up (2026-12-22)
+
+A direct disassembly of the R188607 Client parser at `0x1407BCAE0` extends the previously recorded inner6 → inner7 path. The exact parser read sequence is:
+
+1. Read `status` as Int32. A nonzero status routes to shared error callback slot `+0x32E8` with the `EVENT_REWARD_ACK` error string at `0x141D80BF8`.
+2. On status zero, read `count` as Int32.
+3. Read `count` records, each exactly two Int32 values (8 bytes per record).
+4. Materialize an internal 0x28-byte linked-list node for each pair; the Client copies the first value to node offset `+0x1C` and the second to `+0x20`.
+5. If the resulting collection contains exactly one pair, dispatch callback slot `+0x3310` with status and the two values in registers. If the collection contains zero or multiple pairs, dispatch callback slot `+0x3318` with status and the collection pointer.
+
+The vtable address point used for the corresponding `CTRNetEventHandler` callback interface is `0x141F51F08`; the entries at `+0x3310` and `+0x3318` resolve to forwarding routines `0x14163CCA0` and `0x14163CD00` respectively. Both paths ultimately iterate/forward the pair data into the Client's internal keyed manager helper at `0x140120790`. That helper updates local keyed state and invokes a further virtual callback on its associated object. The final UI object's business meaning is not established by this pass.
+
+**What this now proves:** inner7 is not just a status/count header; on success it carries a list of `(Int32, Int32)` pairs, and the Client has a distinct callback path depending on whether the result contains exactly one pair or a collection. Zero-pair success is structurally allowed by the parser and follows the collection-pointer callback branch.
+
+**What remains unknown:** semantic names/units of both pair values, which DB reward rows produce them, selected-row argument `+0x2748` meaning, error/result enum, whether one pair versus many changes UI/claim semantics, and the atomic persistence/duplicate-claim contract. The pairs must not yet be interpreted as `(itemNum, count)`, `(rewardID, quantity)`, or any other business tuple without a data-source crosswalk.
+
+The server-side `ItemCollectionR188607Handle` remains capture-only for raw2169/inner6. It still sends no ACK and performs no DB mutation. A future Serializer can reproduce the proven `status:Int32 + count:Int32 + count×(Int32,Int32)` shape, but the Server must first establish which truthful rows to return and how the reward claim transaction is committed.
