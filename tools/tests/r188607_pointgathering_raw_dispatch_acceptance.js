@@ -1,0 +1,37 @@
+// Static acceptance for the R188607 Atelier PointGathering capture route.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const root = path.resolve(__dirname, '../..');
+function read(p) { return fs.readFileSync(path.join(root, p), 'utf8'); }
+function ok(value, message) { if (!value) throw new Error(message); }
+
+const handler = read('AgentServer/AgentServer.Packet/PointGatheringR188607Handle.cs');
+const connection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
+const project = read('AgentServer/AgentServer.csproj');
+const table = read('AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs');
+
+ok(handler.includes('return rawOpcode == 2184'), 'PointGathering adapter is restricted to raw 2184');
+ok(handler.includes('Profile.ProfileId, "R188607"'), 'adapter is guarded by R188607 profile');
+ok(handler.includes('ackSent=false'), 'adapter explicitly withholds unverified ACKs');
+for (const [command, bytes] of [[0,4],[2,8],[5,8],[7,4],[9,8]]) {
+  ok(handler.includes('case '+command+': return '+bytes+';'),
+     'known nested request builder shape '+command+' => '+bytes+' argument bytes');
+}
+const route = connection.indexOf('isR188607Profile && wire == 2184');
+const logicalSwitch = connection.indexOf('switch ((Opcodes)num)');
+ok(route >= 0 && logicalSwitch >= 0 && route < logicalSwitch,
+   'raw 2184 is intercepted before generic logical dispatch');
+ok(connection.includes('PointGatheringR188607Handle.HandleProtocol(this, packetReader.Buffer)'),
+   'ClientConnection invokes the profile-specific capture adapter');
+ok(project.includes('AgentServer.Packet\\PointGatheringR188607Handle.cs'),
+   'PointGathering adapter is included in AgentServer.csproj');
+ok(!/new Entry\("[^"]+",\s*2184,/.test(table),
+   'raw 2184 is not added to the shared opcode map');
+ok(handler.includes('command={Command}') && handler.includes('argumentBytes={ArgumentBytes}'),
+   'capture records nested command and argument-size diagnostics');
+ok(!handler.includes('SendAsync(') && !handler.includes('SendAsyncRaw('),
+   'adapter does not fabricate PointGathering response rows');
+
+console.log('R188607 PointGathering raw dispatch acceptance: PASS');
+console.log('INFO: raw 2184 is intercepted for capture only; response rows and reward persistence remain unimplemented.');
