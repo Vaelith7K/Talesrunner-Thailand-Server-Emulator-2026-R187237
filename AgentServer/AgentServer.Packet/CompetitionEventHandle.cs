@@ -164,16 +164,7 @@ namespace AgentServer.Packet
 			int sub = account.SubPartyType > 0 ? account.SubPartyType : EnsureDefaultSubParty(account.PartyType);
 			account.SubPartyType = sub;
 			account.CompetitionEventJoinAckSent = true;
-			if (string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase)
-				&& account.PartyType != 148)
-			{
-				// PartyUserInfo ACK writes PartyType into Client global +0x9788. The
-				// 2025 Atelier Type47 page gate expects TeamIndex1=148, so an older
-				// retained party (for example 140) will overwrite LOGIN_OK's 148.
-				Log.Warning("R188607 login PartyUserInfo will override Atelier Type47 context user={0} partyType={1} expectedTeamIndex=148",
-					account.UserNum, account.PartyType);
-			}
-			competitionEvent_partyUserInfo(account.UserNum, out _, out var info);
+competitionEvent_partyUserInfo(account.UserNum, out _, out var info);
 			Client.SendAsync(new CompetitionEvent_PartyUserInfo(account.PartyType, sub, info, last));
 			Client.SendAsync(new CompetitionEvent_RoomKindPlayerNum(last));
 			Client.SendAsync(new SEASON_CHANNEL_SCHEDULE_ACK(last));
