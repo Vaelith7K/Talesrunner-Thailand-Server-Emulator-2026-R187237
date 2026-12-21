@@ -33,7 +33,8 @@ namespace AgentServer.Packet
 			}
 
 			int packetBytes = decryptedPacket.Length;
-			int bodyBytes = Math.Max(0, packetBytes - 2);
+			// The decrypted frame ends with the TCP sequence byte; exclude opcode and sequence.
+			int bodyBytes = Math.Max(0, packetBytes - 3);
 			int command = bodyBytes >= 4
 				? decryptedPacket[2] | (decryptedPacket[3] << 8) |
 				  (decryptedPacket[4] << 16) | (decryptedPacket[5] << 24)
