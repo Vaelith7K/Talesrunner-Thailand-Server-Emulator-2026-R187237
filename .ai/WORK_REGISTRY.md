@@ -1,0 +1,183 @@
+# R188607 MASTER WORK REGISTRY — Nine Primary Work Groups
+
+Last consolidated: 2026-12-22
+Repository: `Vaelith7K/Talesrunner-Thailand-Server-Emulator-2026-R187237`
+Active branch: `work/r187237-room-inner-opcode-compat`
+Target Client: **R188607** (the historical R187237 repository/branch name is not the target Client version).
+
+## Purpose and authority
+
+This is the canonical work-scope and task-ownership register for future sessions. It replaces scattered active task lists as the source of truth for **what work exists, which group owns it, what is in/out of scope, and what may be worked on now**.
+
+Exactly nine primary groups are maintained. Old task details, findings, packet traces, reports, and chronology are preserved in their existing files. The pre-consolidation task queue is preserved verbatim at `.ai/archive/NEXT_TASKS_pre_registry_20261222.md`. Archiving does not mean completed or deleted.
+
+## Global execution rules
+
+1. **Current execution priority: Group 01 — Lobby Event only.** Other groups are registered for scope ownership and future sequencing; do not start unrelated implementation or let incidental findings divert the active task.
+2. Group boundaries are organizational, not permission to modify adjacent systems. A Lobby Event change must be limited to the smallest proven integration surface and must preserve already-working behavior.
+3. Do not modify Group 02–09 production code, SQL, opcode maps, configuration, or shared infrastructure unless a concrete dependency is proven necessary for Group 01, the change is minimal, and its impact is documented. Prefer adapters/isolated handlers and tests.
+4. R188607 Client binary/resources are the primary specification. 2021 server/database material is comparison-only and must not be used as the implementation source of truth.
+5. Keep `EventChannelBtn`, `GoToPark_169`, Lobby Event page, Emblem Event List, and other event-like labels distinct. Event Channel is not GoToPark.
+6. Type155, Type49, Emblem, PC Room, Membership, MyRoom, and all other named features remain owned by the group mapping below. Their old research remains available; they are not independent top-level active queues.
+7. Evidence levels must be explicit: static Client analysis, source inspection, source assertion, executed test, build verified, DB/runtime verified, and live R188607 Client verified. Never promote one level to another without evidence.
+8. Every task has one owning group and a stable ID. Cross-group dependencies are references, not duplicate tasks. New discoveries are recorded under the owning group; do not create a tenth primary group.
+9. Preserve existing files and reports. Update this registry and the relevant group's focused report only when scope/status/evidence materially changes.
+
+## The nine primary groups
+
+### G01 — Lobby Event (ACTIVE; highest priority)
+**Goal:** Make the R188607 Lobby Event experience work end-to-end without regressing the normal Lobby.
+
+**In scope**
+- Lobby Event entry and GUI control binding.
+- Event Channel activation and its Client gate/data delivery.
+- Event page/bootstrap and Event Channel feature panels.
+- Daily Mission / Event Mission Status and Lobby Quest Event notifications.
+- 2025 Atelier / Type47: activation, ItemCollection Group21/23, PointGathering, TR Auction, My Atelier reward claim, and related UI actions.
+- Event-specific data, schedule, status, reward reads/claims, and the exact DB transactions needed by proven R188607 contracts.
+- Request → dispatch → handler → ACK → Client parser → DB/data source acceptance path.
+
+**Explicit exclusions / distinctions**
+- `GoToPark_169` and Park opcodes are separate from Event Channel.
+- Emblem Event List/User Info is not automatically the same as Lobby Event.
+- Type155 and Type49 are not part of G01 merely because they were discussed near Event work.
+- Do not invent schedule rows, rewards, ACK fields, or LOGIN_OK gate values.
+
+**Known starting evidence / open items**
+- Type47 path source-traced: `EventChannelBtn` → selector → Type47 factory → `CTRWinterChannel2025Dlg`.
+- Client gate reads manager +0x9788 and accepts 148/149; actual Server LOGIN_OK field source remains unresolved. Prior incorrect reserve-field patch was reverted; do not reapply.
+- Activation after gate sends raw2169 / ItemCollection inner2 theme23 flag0 and raw2170 / TR Auction command4.
+- ArtDrawing uses existing ItemCollection Group23 theme-value handling.
+- My Atelier GetBtn sends raw2169 inner6; Client expects inner7 EVENT_REWARD_ACK. Server capture-only guard exists; reward data/transaction/ACK semantics unresolved.
+- PointGathering raw2184 and TR Auction raw2170 are capture-only where contracts remain incomplete.
+- Existing source reports: `reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md`, `reports/R188607/R188607_Lobby_Event_Foundation_Audit.md`, and `.ai/AI_CONTINUITY.md`.
+
+**Acceptance gates**
+1. Prove GUI entry action and Event Channel are distinct from GoToPark.
+2. Resolve LOGIN_OK gate source using R188607 evidence.
+3. Resolve each required request/ACK and data source; no generic ACK masquerading as feature success.
+4. Build and test the exact changed paths.
+5. Verify Lobby → Event Channel → Event page/feature actions with live R188607 Client and record evidence.
+
+### G02 — Account / Player Data
+**Goal:** Correct identity, session, player profile, character ownership, and shared player-state lifecycle.
+
+**In scope:** login/authentication, account and character identity, player bootstrap, session/reconnect, player-state repositories, user-info synchronization, account-scoped reads/writes, data ownership and transaction boundaries.
+
+**Out of scope:** Event-specific presentation/reward logic (G01/G05), item lifecycle (G03), and cross-service transport mechanics (G09), except documented interfaces.
+
+**Acceptance gates:** request-to-data map; identity/ownership checks; transaction and failure-path tests; reconnect/session tests; R188607 compatibility evidence.
+
+### G03 — Inventory / Item Lifecycle
+**Goal:** Make item ownership and lifecycle authoritative and consistent.
+
+**In scope:** inventory load, add/remove/move, equip/unequip, consume, expiry/count, storage, item descriptor resolution, reward item grants, item ownership caches, Type3/Type4 item representation where applicable.
+
+**Owned named work:** Type3/Type4 item handling; item descriptor/ItemDescEx crosswalk; inventory ownership and item lifecycle. Type155's inventory predicate dependency belongs here, while Type155 mission-condition behavior belongs to G05.
+
+**Acceptance gates:** proven R188607 item keys/layouts; persistence and atomicity tests; count/expiry/duplicate/ownership tests; packet and live Client verification.
+
+### G04 — Currency / Economy
+**Goal:** Ensure all currencies, balances, costs, and spending are consistent and transaction-safe.
+
+**In scope:** currency/point balances, earn/spend, shop cost validation, transaction atomicity, rollback, balance synchronization, auditability.
+
+**Acceptance gates:** identify all writers/readers; no negative/race/double-spend paths; transaction tests; packet-to-DB-to-Client balance verification.
+
+### G05 — Event / Reward Framework
+**Goal:** Provide reusable event state, mission-condition, participation, and reward transaction foundations that are not specific to Lobby Event UI.
+
+**In scope:** event schedule/state framework, mission condition evaluation, reward-step claims, reward duplication prevention, shared event data and reusable grant orchestration.
+
+**Owned named work:** Type155 authoritative mission condition; Type49 after its Client role is proven; Reward Step; Emblem acquisition/user/event data when it is a mission/reward domain rather than Lobby Event UI. Keep Emblem presentation/user-info protocol distinct from Type155 predicate.
+
+**Boundary with G01:** Lobby Event UI, Event Channel activation, Type47 feature routing, and Event-page bootstrap remain G01. Reusable mission/reward engines and generic condition persistence are G05. G05 work is paused while G01 is active unless a minimal proven G01 dependency is required.
+
+**Acceptance gates:** Client-derived condition semantics; authoritative server calculation; atomic/idempotent claims; exact ACK parsing; DB integration and live-client evidence.
+
+### G06 — Character / Avatar / Stats
+**Goal:** Keep character state, equipment, costume, appearance, and derived stats correct.
+
+**In scope:** character settings, MyRoom, avatar/costume slots, equip state, character stats, synchronization, character-specific item ownership view.
+
+**Owned named work:** MyRoom SaveCharSetting and costume-mode behavior, avatar slot mapping, stat recalculation and item presentation. Preserve existing stats support; no blanket revert.
+
+**Acceptance gates:** R188607 slot/payload evidence; normal/costume path tests; DB round-trip; stat consistency; live Client verification.
+
+### G07 — Social / Community
+**Goal:** Correct friend, guild, membership, and community-service behavior.
+
+**In scope:** friend relationships, guild membership and permissions, community agent routing, social state and notifications.
+
+**Owned named work:** guild/community protocols and membership. PC Room is NOT automatically a social membership feature; PC Room entitlement/runtime state is assigned to G02 unless Client evidence proves another owner.
+
+**Acceptance gates:** service-routing proof, permission checks, DB consistency, reconnect/state sync, R188607 packet tests.
+
+### G08 — Room / Gameplay
+**Goal:** Correct room lifecycle, game modes, player synchronization, results, and gameplay outcomes.
+
+**In scope:** room create/join/leave, room state, gameplay packet flows, game-mode logic, result calculation, gameplay rewards handoff.
+
+**Explicit distinction:** GoToPark and Park travel are not Lobby Event Channel. Park navigation is assigned here only if it is part of the room/gameplay world-navigation flow; otherwise its actual service owner must be proven before assignment.
+
+**Acceptance gates:** request/ACK/state-transition matrix, multi-player synchronization, result/reward integrity, live R188607 tests.
+
+### G09 — Platform / Protocol / Operations
+**Goal:** Maintain reliable cross-cutting server operation without leaking behavior between profiles or services.
+
+**In scope:** opcode translation/dispatch infrastructure, ClientProfile isolation, LoadBalance/Agent/Room/Relay/Community service topology, transport framing, connection lifecycle, logging, startup/configuration, CI/build/deployment/operations.
+
+**Owned named work:** multi-profile isolation, protocol capture infrastructure, relay/network routing, full solution build and deployment hardening.
+
+**Acceptance gates:** profile isolation tests; service bridge tests; clean startup/reconnect; complete applicable build/CI; operational recovery and logging evidence.
+
+## Canonical task board (only nine top-level rows)
+
+| ID | Primary group | Active state | Execution rule |
+|---|---|---|---|
+| G01 | Lobby Event | **ACTIVE — work first** | Only production implementation currently authorized |
+| G02 | Account / Player Data | REGISTERED — queued | No unrelated implementation during G01 |
+| G03 | Inventory / Item Lifecycle | REGISTERED — queued | No unrelated implementation during G01 |
+| G04 | Currency / Economy | REGISTERED — queued | No unrelated implementation during G01 |
+| G05 | Event / Reward Framework | REGISTERED — queued | No unrelated implementation during G01 |
+| G06 | Character / Avatar / Stats | REGISTERED — queued | No unrelated implementation during G01 |
+| G07 | Social / Community | REGISTERED — queued | No unrelated implementation during G01 |
+| G08 | Room / Gameplay | REGISTERED — queued | No unrelated implementation during G01 |
+| G09 | Platform / Protocol / Operations | REGISTERED — queued | Only minimal proven G01 dependencies allowed |
+
+## Task registration format
+
+Every new task must be recorded under one group using:
+- **Task ID:** e.g. `G01-004`
+- **Title / exact behavior**
+- **Client evidence:** file/resource, function/callsite, raw/logical opcode, payload/parser as applicable
+- **Server surface:** dispatch, handler, serializer, DB procedure/table, service
+- **Current state:** unverified / traced / capture-only / implemented / tested / build-verified / DB-runtime-verified / live-client-verified
+- **Dependencies:** IDs in other groups; do not duplicate their task
+- **Change boundary:** exact files/paths allowed to change
+- **Acceptance evidence:** test command/output, build, DB and live Client result
+- **Historical references:** report/worklog links
+
+Do not create new top-level groups. Do not mark an entire group complete because one subtask works.
+
+## Update protocol for every future session
+
+1. Read this file first.
+2. Read `.ai/NEXT_TASKS.md` for the current active task only.
+3. Read `.ai/AI_CONTINUITY.md` and the focused report for the owning group.
+4. Check current branch HEAD before writing.
+5. Work only within the active group's change boundary.
+6. Update task status and evidence here; preserve chronology in `.ai/AI_WORKLOG.md`.
+7. If a discovery belongs to another group, register/link it there as queued and return to the active group. Do not switch scope.
+8. Update `.ai/MASTER_PROGRESS.md` and `.ai/SYSTEM_INVENTORY.md` only when the group/status boundary changes.
+
+## Preserved historical sources
+
+- Full pre-consolidation task queue: `.ai/archive/NEXT_TASKS_pre_registry_20261222.md`
+- Detailed chronological work: `.ai/AI_WORKLOG.md`
+- Cross-session technical continuity: `.ai/AI_CONTINUITY.md`
+- Project-wide findings: `.ai/AI_PROJECT_CONTEXT.md`, `.ai/TECHNICAL_FINDINGS.md`
+- Detailed research reports: `reports/R188607/`
+- Previous checklist and historical progress: Git history and archived task queue.
+
+The registry is a scope index, not a replacement for the underlying evidence. Preserve contradictions and corrections in the original chronological reports; do not silently rewrite history.
