@@ -164,7 +164,7 @@ namespace AgentServer.Packet
 			int sub = account.SubPartyType > 0 ? account.SubPartyType : EnsureDefaultSubParty(account.PartyType);
 			account.SubPartyType = sub;
 			account.CompetitionEventJoinAckSent = true;
-competitionEvent_partyUserInfo(account.UserNum, out _, out var info);
+			competitionEvent_partyUserInfo(account.UserNum, out _, out var info);
 			Client.SendAsync(new CompetitionEvent_PartyUserInfo(account.PartyType, sub, info, last));
 			Client.SendAsync(new CompetitionEvent_RoomKindPlayerNum(last));
 			Client.SendAsync(new SEASON_CHANNEL_SCHEDULE_ACK(last));
