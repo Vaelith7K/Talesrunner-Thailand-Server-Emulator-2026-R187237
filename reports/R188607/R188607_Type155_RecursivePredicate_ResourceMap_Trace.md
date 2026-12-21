@@ -3063,3 +3063,56 @@ The ItemDescEx resource's third value `fdSupplyItemDescNum=76177` is **not** the
 This does not mean the Client never consumes `fdSupplyItemDescNum` elsewhere. Its complete use outside the inspected Type155 relation/ownership path remains a separate question. The Type155 implementation should mirror the actual Base ItemDesc graph and preserve the candidate's own `+0x1C` ItemNum, rather than flattening every relation to the SQL supply number.
 
 Evidence: uploaded R188607 Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; ItemDescEx loader `0x140CC0EF7–0x140CC0F1D`; recursive predicate `0x140CB7D43–0x140CB7ED6`; cache leaf `0x1412889F0–0x141288A7C` and `0x141288B00–0x141288C52`; user Research ItemDescEx row 41013 -> 76183 / 76177. Static disassembly/source inspection only; no active DB query, build, SQL execution or live Client test.
+
+## 126. Base ItemDesc flags now named; Type-3 inventory and auxiliary routes separated (2026-12-21)
+
+The R188607 Base ItemDesc resource header has now been recovered from `script/clientiteminfo/tblavataritemdesc.txt`. The positional fields that drive the recursive predicate are no longer unnamed:
+
+| Resource token index (zero-based) | Base descriptor offset | R188607 field | Observed predicate use |
+|---:|---:|---|---|
+| 4 | `+0x02` (WORD) | `fdPosition` | Candidate routing: value `200` selects the per-character Avatar-cache branch; it is also one of the positive-count gates after a cache hit. |
+| 16 | `+0x4C` (DWORD) | `fdNotDeleteWhenExpired` | Candidate routing: nonzero selects the per-character Avatar-cache branch; a cache hit on this branch also requires cached count `+0x1A > 0`. |
+| 20 | `+0x56` (byte) | `fdShowShop` | Type-4 child acceptance filter: a recursively successful child contributes only when this byte is zero, i.e. the resource token is not exactly `TRUE`. |
+
+The parser writes token index 16 to `+0x4C` at `0x140CC213E–0x140CC2171`; it writes token index 20 to `+0x56` using an exact comparison against the literal `TRUE` at `0x140CC2367–0x140CC23BF`. These are independent descriptor fields. In particular, Type-4's `+0x56 == 0` rule is a **not-shown-in-shop filter** (`fdShowShop=false`), not a generic inventory-ownership flag.
+
+### 126.1 Exact reverse-parent candidate branch
+
+Within the non-Type-4 recursive path, after reaching the linked descriptor's reverse-parent vector `[+0xB8,+0xC0)`, each candidate is selected independently:
+
+- Candidate `fdNotDeleteWhenExpired` (`+0x4C`) nonzero **or** candidate `fdPosition` (`+0x02`) equal to `0xC8` (200): use the normal character-scoped Avatar Item cache leaf `0x141288B00` with candidate character WORD `+0x00` and candidate ItemNum DWORD `+0x1C`.
+- Otherwise: take the distinct auxiliary-map branch through accessor `0x14128B280` / membership helper `0x14128B630`. Do not turn this into an Avatar-cache query or interpret it as an unconditional inventory requirement.
+
+The normal cache leaf resolves the candidate's ItemNum through the Base ItemDesc manager and selects the per-character cache partition. When a cache entry exists, the positive-count test is conditional:
+
+- `fdNotDeleteWhenExpired != 0`: require cache `m_count` at `+0x1A` to be strictly greater than zero.
+- `fdNotDeleteWhenExpired == 0` and `fdPosition == 200`: also require cache `m_count > 0`.
+- `fdNotDeleteWhenExpired == 0` and `fdPosition != 200`: a cache entry is sufficient; this branch does not require a positive count.
+
+On a normal cache miss/absent cache slot, the leaf checks shared-context byte `+0xE70`; when clear, ItemNum membership in `+0xE78` and then `+0xE88` are OR fallbacks. The two fallback sets are separate from the per-character Avatar cache and from the Type-4 child vector.
+
+### 126.2 Client callback writers for the two fallback sets
+
+Static callback tracing identifies separate Client-side mutation points:
+
+- `0x1415D04C0` inserts a single supplied ItemNum into shared-context tree `+0xE78`.
+- `0x1415D04F0` sets byte `+0x8E8 = 1`, then conditionally calls `0x141658650` depending on owner-state byte/field `+0x240`.
+- `0x1415D0530` rebuilds shared-context tree `+0xE88` from a supplied `std::vector<int>`: it clears the tree and inserts each ItemNum.
+- `0x1415D06D0` removes supplied ItemNums from `+0xE88`. Its diagnostics explicitly include `CKeepItemList::deleteMembershipItem` and `Remain Count`, tying this set to KeepItemList/Membership-item state.
+
+The pointer targets are found in Client callback/function-pointer data, but the exact incoming network request/ACK opcode, serialized body, account identity and authoritative R188607 database producer have not yet been proven. The current Server has opcode symbols for `GET_PCROOMITEM_INFO` (logical 6) and `GET_MEMBERSHIPITEM_INFO` (logical 712; raw 430 in the generated profile mapping), but `ClientConnection` has no dedicated dispatch handlers for those two families in the inspected branch. Do not add a guessed ACK or populate either set from a guessed table.
+
+### 126.3 Current Server data parity
+
+The normal Avatar-cache input is already available through `CharacterAvatarItemRepository.LoadCharacterAvatarItems` and `usp_getCharacterAvatarItem`; the Server maps its `count` field to `NetItemInfo.m_count`. `ItemHolder.LoadItemInfo` also already hydrates Base ItemDesc `fdPosition`, `fdNotDeleteWhenExpired`, and `fdShowShop` (`m_bShowInShop`) from its existing `usp_getItemDescNum` result.
+
+This turn added a read-only raw ItemDescEx relation loader to `ItemHolder` (commit `e77378f0d81fff71270c67fc912f70de0e33e607`). It selects all six R188607 ItemDescEx columns, groups by `fdNum`, preserves every relation row in a list, and retains `fdVirtualItemDescNum` separately from `fdSupplyItemDescNum`. It reports an explicit loaded flag and clears partial data on read failure. It does **not** choose a Type-3 first-link target, evaluate Type-4 children, construct a Type155 ownership result, or change mission progress.
+
+### 126.4 Stop conditions before implementing the evaluator
+
+1. Obtain the active R188607 parent Base ItemDesc type distribution and the per-Emblem relation counts using crosswalk §51; then inspect Emblem155's parent and all its actual relation rows.
+2. Trace the exact Client caller/registration and body for PC Room list replacement (`+0xE78`) and Membership/KeepItemList snapshot/update (`+0xE88`), including the `+0xE70` readiness/enable state and the `+0x8E8` mutation callback.
+3. Identify the authoritative R188607 server-side producer/table/procedure for both sets. Keep them separate; do not substitute `tblAvatarUser`, Farm item list, FarmCraft ItemKind counts, or the old 2021 membership schema.
+4. Only then wire a fail-closed Type155 evaluator into the existing kind-15 update path before persistence. Until both fallback sets and the Type-4 child graph are covered, a partial count would not be Client-equivalent and must not overwrite persisted condition progress.
+
+Evidence: uploaded Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; Base ItemDesc parser `0x140CC213E–0x140CC2171`, `0x140CC2367–0x140CC23BF`; recursive predicate `0x140CB7B50–0x140CB7B76` and reverse-parent route `0x140CB7D72–0x140CB7E41`; cache leaf `0x141288B00–0x141288C52`; callback targets `0x1415D04C0`, `0x1415D04F0`, `0x1415D0530`, `0x1415D06D0`; current Server `ItemHolder.cs` and `CharacterAvatarItemRepository.cs`. Static disassembly/source inspection only; no active DB query, C# build, workflow run, DB runtime, packet capture or live Client test.
