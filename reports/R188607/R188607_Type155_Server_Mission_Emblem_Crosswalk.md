@@ -956,3 +956,33 @@ On a normal-cache miss, `0x141288B00` checks the `+0xE70` enable byte and then O
 Implementation guardrail: a Type155 Server evaluator must retain relation direction, reverse-parent candidate identity, character selector, positive count gate, the alternate auxiliary map, and the two conditional fallback sets. It must not replace this with a scalar `fdSupplyItemDescNum` ownership check or account-wide distinct ItemNum count.
 
 Evidence: R188607 Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; loader `0x140CC0F00–0x140CC0F1D`; predicate `0x140CB7D72–0x140CB7E41`; leaves `0x1412889F0–0x141288A7C`, `0x141288B00–0x141288C52`; current Server `ItemDataFromDatabase.getRealItemNum()` and `ItemHolder.LoadItemInfo()`. Source/disassembly only; no production changes or runtime tests.
+
+## 53. ItemDescEx relation loader added; remaining Client ownership sources are still explicit blockers
+
+The current branch now loads the raw R188607 ItemDescEx relation rows at startup through `ItemHolder.LoadItemDescExRelations()` after the existing Base ItemDesc loader. The query reads exactly:
+
+```sql
+SELECT fdNum, fdVirtualItemDescNum, fdSupplyItemDescNum, fdHasExpireTime, fdExpireMinute, fdCount
+FROM tblAvatarItemDescEx
+ORDER BY fdNum, fdVirtualItemDescNum, fdSupplyItemDescNum;
+```
+
+Rows are grouped by `fdNum` into `List<ItemDescExRelationData>`; no key is overwritten and no Type-3 link is chosen at load time. Virtual descriptor IDs and supply descriptor IDs remain separate scalar fields. `ItemDescExRelationsLoaded` indicates whether the read completed; the loader clears partial data and sets the flag false on failure.
+
+Source commits:
+- `e77378f0d81fff71270c67fc912f70de0e33e607` — ItemHolder raw relation model/loader.
+- `551313027ff2c3e0b6077fa3d9df2b2c3f8f0de5` — source-level acceptance script `tools/tests/type155_itemdesc_ex_relation_loader_acceptance.js`.
+- `e92c958bb9228b94cc39ee4794db174822f49b65` — manual workflow hook for the acceptance script.
+
+Post-update source-text checks against the GitHub readback passed 7/7: six relation fields represented, exact SQL projection present, duplicate `fdNum` rows preserved, loader invoked from `LoadItemInfo`, failure path clears/marks unavailable, existing Base ItemDesc fields `showshop`/`notDeleteWhenExpired` are loaded, and the manual workflow includes the new script. This is not execution of the Node script, not a C# build, and not a DB/runtime test; the Windows workflow remains workflow_dispatch-only and was not dispatched.
+
+New Client field mapping from the exact R188607 Base ItemDesc resource:
+- token 20 -> `fdShowShop` -> descriptor byte `+0x56`; Type-4 accepts a recursively successful child only when `fdShowShop` is false.
+- token 16 -> `fdNotDeleteWhenExpired` -> descriptor DWORD `+0x4C`.
+- token 4 -> `fdPosition` -> descriptor WORD `+0x02`; value 200 (`0xC8`) is a separate route/count gate.
+
+The normal Type-3 reverse-parent path now has a sharper server parity target: when candidate `fdNotDeleteWhenExpired` is nonzero or `fdPosition=200`, Client uses character-scoped Avatar cache with ItemNum at candidate `+0x1C`; cache `m_count>0` is required only when `fdNotDeleteWhenExpired` is nonzero or position is 200. Other reverse-parent candidates use the separate auxiliary map at `0x14128B280`. Cache misses then reach the distinct shared fallback sets +0xE78/+0xE88 only when `+0xE70` is clear.
+
+Still blocked: Client callback targets for PC Room and Membership/KeepItemList maps are found, but their exact request registration, wire body, server-side authoritative tables/procedures and lifecycle are not yet proved. Current Server opcodes name `GET_PCROOMITEM_INFO` and `GET_MEMBERSHIPITEM_INFO`, but the active ClientConnection dispatch does not yet route them to dedicated data handlers. No ACK/data provider has been guessed or added. Type155 evaluator is not yet wired to kind15; generic client-supplied progress remains the existing Server behavior.
+
+Next proof sequence: classify Base ItemDesc parent types and relation rows (use §51 SQL), inspect Emblem 155 exact parent/children, then trace PC Room/Membership request/ACK and the authoritative R188607 DB producer for +0xE78/+0xE88. Only after all Client branches and Type-4 child graph are represented should the evaluator be integrated before the existing kind-15 persistence call.
