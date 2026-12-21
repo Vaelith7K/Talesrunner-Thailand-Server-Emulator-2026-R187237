@@ -17,7 +17,7 @@ Source of truth:
    - This activation-time pair is separate from MissionBtn/LotteryBtn PointGathering raw2184 command0, AuctionResultBtn TR Auction command6, and ArtDrawingBtn's conditional ItemCollection request.
 5. R188607 raw 2170 and raw 2184 have guarded capture-only adapters before the shared logical dispatch; they intentionally send no ACK while payload response/DB semantics are incomplete. Preserve raw2162 → logical2170 Thank Offering and raw2169 → logical2177 ItemCollection.
 6. Resolve PointGathering response schema/data owner and expired PGNum87 schedule; complete TR Auction ACK and authoritative persistence/data contract. Do not force-enable PG87 or invent reward rows.
-7. Trace remaining AuctionBtn/AuctionAdmit popup controls, SeasonPassBtn, ExchangeBtn, CollectionBtn, MyAtelierBtn and ArtDrawing subcontrols. Keep each click path distinct.
+7. Root AuctionBtn command path is traced: Client setting AuctionIsUse (default false) gates local controller creation; no packet send occurs there. Continue with CloseBtn/ReadyPopup buyBtn and BiddingBtn child actions, then SeasonPassBtn, ExchangeBtn, CollectionBtn, MyAtelierBtn and ArtDrawing subcontrols.
 8. Live-test LOGIN_OK TeamIndex 148 and whether PartyUserInfo overwrites it; then build and live-test Lobby → Event Channel → 2025 Atelier after feature contracts are grounded.
 
 **Do not resume Type155 as P0.** Type155 remains documented historical work and is paused while Lobby Event Type 47 is the active priority.
