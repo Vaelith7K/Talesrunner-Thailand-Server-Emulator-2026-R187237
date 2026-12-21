@@ -2770,3 +2770,41 @@ The Server's reusable CharacterAvatarItemRepository supplies the normal per-char
 5. Separate auxiliary lookups and the two explicit membership fallbacks.
 
 No claim is made here that all candidate vectors represent a particular business concept (for example, crafting ingredients or package contents); only their memory layout and control flow are established. No production C# or SQL was changed, and no DB/runtime or live-Client test was performed.
+
+## 119. Type-4 child-vector construction uses a separate Base ItemDesc +0x4C gate (2026-12-21)
+
+A fresh direct disassembly pass over the same uploaded R188607 executable separates two independent Base ItemDesc fields used by the Type-4 recursive path. This is important because the existing +0x56 child exclusion is not the gate that creates the child vector.
+
+### 119.1 The +0x4C field is populated from Base ItemDesc token index 16
+
+The Base ItemDesc parser slice at 0x140CC213E–0x140CC2171:
+- Selects the positional token with parser index 0x10 (16 decimal) when present.
+- Converts that token through the Client scalar converter at 0x141C67320.
+- Stores the DWORD into the Base ItemDesc record at +0x4C.
+
+The neighboring parser assignments confirm the record layout is not an arbitrary inferred offset: token index 0x11 is stored at +0x50; index 0x12 is compared with the literal TRUE and stored at +0x54; index 0x13 is compared with TRUE and stored at +0x55; index 0x14 is compared with TRUE and stored at +0x56. The human-readable field name for index 16 is still not established from the bounded resource view and is intentionally left unnamed.
+
+### 119.2 Type-4 branch tests the resolved descriptor's +0x4C before constructing +0xD0
+
+In the ItemDescEx/descriptor-link parser at 0x140CC0CEA–0x140CC0EA0:
+- The parser resolves the current/related Base ItemDesc records through the manager's ordered descriptor tree.
+- It branches on the current parent descriptor type at parent +0x20. When that type is 4, it inspects the separately resolved descriptor pointer's DWORD at +0x4C.
+- Only when that DWORD is greater than zero does the parser copy the parsed record sequence held in stack vector [rsp+0xB0, rsp+0xB8) into the Type-4 parent's child vector at +0xD0 (and only when that destination vector is currently empty).
+- The same branch has a distinct +0x138 auxiliary-data path when the resolved descriptor +0x4C value is zero; if that auxiliary record exists, type 1 is handled by its string/scalar path, while non-type-1 records produce the diagnostic CClientItemList::_loadItemDescEx itemType != 1 ItemNum=[%d].
+
+This establishes a separate child-vector build gate and shows that Type-4 graph construction is not simply 'all rows with type 4 use the single supply ItemNum'. It does not yet identify the human-readable name of Base ItemDesc token index 16 or the exact source-column semantics of every element in [rsp+0xB0, rsp+0xB8). The vector is a parser-owned sequence of 12-byte entries; its input/record semantics must not be invented from the memory layout alone.
+
+### 119.3 Keep the two Type-4 predicates separate
+
+| Client field | Resource origin | Observed use |
+|---|---|---|
+| Base descriptor +0x4C | Base ItemDesc parser token index 16 | Build gate: when positive, the parsed child-record sequence can populate the parent Type-4 +0xD0 vector |
+| Base descriptor +0x56 | Base ItemDesc parser token index 20, exact string comparison to TRUE | Recursive child eligibility: a successful child is accepted only when this byte is zero |
+
+Therefore +0x4C and +0x56 are independent inputs: +0x4C controls whether the child list is assembled; +0x56 controls whether a recursively successful child is eligible to make its Type-4 parent succeed. Do not collapse them into one boolean, reuse the +0x56 TRUE flag as a child-count gate, or mistake ItemDescEx's six SQL/resource columns for Base ItemDesc positional fields.
+
+### 119.4 Server implementation boundary
+
+The current Server ItemHolder still exposes only one m_iSupplyItemDescNum in m_packageItemNums for Type 4. It does not currently expose the Client Base ItemDesc token-16 value, the parser-owned Type-4 child-record sequence, or the resulting pointer vector at +0xD0. A production Type155 evaluator must not infer those structures from m_packageItemNums. The normal Avatar-inventory leaf remains reusable through CharacterAvatarItemRepository, but Type-4 parity is still blocked on mapping the parsed child sequence and its referenced Base ItemDesc rows to verified R188607 Server data.
+
+Evidence: uploaded Client SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4; Base ItemDesc parser 0x140CC213E–0x140CC2171 and 0x140CC22B5–0x140CC23BF; descriptor parser 0x140CC0CEA–0x140CC0EA0; recursive Type-4 evaluator 0x140CB7B50–0x140CB7B76. Static disassembly only. No production C#/SQL, build, DB runtime, packet capture, or live Client behavior was changed/tested.
