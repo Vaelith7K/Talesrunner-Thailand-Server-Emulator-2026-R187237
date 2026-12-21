@@ -20,6 +20,9 @@ jobs:
       - name: Validate Type155 FarmCraft snapshot lifecycle
         run: node tools/tests/type155_farmcraft_snapshot_lifecycle_acceptance.js
 
+      - name: Validate Type155 ItemDescEx relation loader
+        run: node tools/tests/type155_itemdesc_ex_relation_loader_acceptance.js
+
       - name: Validate opcode generator carry-over and one-shot overlap cases
         run: node tools/tests/opcode_table_approval_carryover_acceptance.js
 
