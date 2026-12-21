@@ -312,6 +312,20 @@ namespace AgentServer.Holders
 			return false;
 		}
 
+		public static void optional_collectionMission_Load(Account User)
+		{
+			if (User == null)
+			{
+				return;
+			}
+
+			// Preserve the login-time behavior: load every configured collection type.
+			foreach (int collectionType in CollectionMissionInfo.Keys)
+			{
+				optional_collectionMission_Load(User, collectionType);
+			}
+		}
+
 		public static bool optional_collectionMission_Load(Account User, int collectionType)
 		{
 			if (User == null)
@@ -377,12 +391,15 @@ namespace AgentServer.Holders
 					{
 						foreach (MissionConditionData condition in conditions.Where(x => x.accumulative))
 						{
-							info.ConditionInfo.TryAdd(condition.conditionNum, new MissionConditionInfo
+							if (!info.ConditionInfo.ContainsKey(condition.conditionNum))
 							{
-								missionNum = info.MissionNum,
-								conditionNum = condition.conditionNum,
-								achievedPoint = 0
-							});
+								info.ConditionInfo.Add(condition.conditionNum, new MissionConditionInfo
+								{
+									missionNum = info.MissionNum,
+									conditionNum = condition.conditionNum,
+									achievedPoint = 0
+								});
+							}
 						}
 					}
 					User.Mission.MissionInfo.AddOrUpdate(@int, info, delegate(int k, MissionInfo v)
