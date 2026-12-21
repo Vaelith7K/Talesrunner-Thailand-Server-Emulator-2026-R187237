@@ -138,7 +138,13 @@ namespace AgentServer.Holders
 			// ladder there still comes from script\essenlevelinfo.txt, which holds
 			// only 32 rows for kind 12 and is why every level above Infinity III
 			// repeats 195,000.
-			Client.SendAsync(new LoginUserInfo(currentAccount, logininfo, last));
+			// R188607 currently selects the 2025 Atelier Event Channel entry (Type 47).
+			// Its client resource uses TeamIndex1=148; LOGIN_OK's +0x9788 context must
+			// be initialized before any optional PartyUserInfo ACK can update that union.
+			ushort eventChannelTeamIndex = string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase)
+				? (ushort)148
+				: (ushort)0;
+			Client.SendAsync(new LoginUserInfo(currentAccount, logininfo, last, eventChannelTeamIndex));
 			// Already on Animal Village team: store party on client before EventChannel click.
 			CompetitionEventHandle.SendAlreadyJoinedAtLogin(Client, last);
 			// Do not send opcode 5. Empty ADD_HACKING_TOOL_HASH_ACK still hits Recv HackingTool
