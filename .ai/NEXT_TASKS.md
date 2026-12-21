@@ -36,7 +36,7 @@ Do not start Type155, Type49, MyRoom, PC Room, Emblem, or unrelated system imple
 
 6. **G01-006 — Integration verification**
    - Build the exact changed solution/configuration.
-   - Run focused acceptance tests.
+   - Run focused acceptance tests, including the four R188607 Lobby Event capture/dispatch checks now wired into the manual compatibility workflow (EventChannelRenewal, PointGathering, TR Auction and My Atelier claim isolation).
    - Test clean server startup and live R188607 path: Lobby → Event Channel → Event page → feature actions.
    - Record each evidence level; no completion claim without live Client evidence.
 
