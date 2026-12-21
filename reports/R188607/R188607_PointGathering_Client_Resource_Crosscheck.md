@@ -115,3 +115,8 @@ A follow-up source audit found that the capture adapters for raw2184 PointGather
 The three adapters have now been aligned to compute `bodyBytes = packetBytes - 3`. This corrects the captured argument-width diagnostics: PointGathering command0's four-byte argument and TR Auction command12's two Int32 arguments are no longer reported one byte too long. The EventChannelRenewal body-size log is corrected by the same framing rule.
 
 Focused static acceptance assertions were added for all three corrected calculations. These checks are wired into the manual workflow, but have not yet been executed by GitHub Actions or a local build in this increment. This is a diagnostic/validation correction only; it does not change ACK behavior, persistence, or the unresolved response contracts.
+
+
+## 9. Detailed configurable-parameter inventory
+
+The detailed raw-value inventory for PointGathering and the related Atelier panels is maintained separately at [`R188607_PointGathering_Configurable_Parameters.md`](R188607_PointGathering_Configurable_Parameters.md). Keep that parameter report separate from this protocol cross-check. It records exact Client resource paths/blob SHAs, schedule fields, active flags, PGNum-specific reward thresholds/groups, related Atelier Collection/Auction/Exchange settings, and unresolved date/time semantics. In particular, the PGNum87 resource row is `2026-02-11 06:00:00`; it does not itself prove a `12-02-2026` display.
