@@ -792,3 +792,79 @@ The correct future boundary is a dedicated R188607 raw-opcode interception for o
 - `AgentServer.Packet/ExchangeHandle.cs`, `AgentServer.Packet/ItemTradeHandle.cs`, `AgentServer.Holders/ItemTradingHolder.cs`: separate existing feature implementations.
 
 No production Server code, opcode table, SQL, configuration, Release build, or live Client test was changed/performed by this audit.
+
+
+## 29. TR Auction ACK 5 / ACK 7 — callback binding and corrected wire schemas (2026-12-22)
+
+A second parser-to-vtable pass used the SHA-256-identified R188607 executable (`9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`) to follow the two variable-length TR Auction responses beyond the nested dispatcher. This section supersedes the **ACK 7 row in §14** where it says five Int32 values + one byte (21 bytes) and callback slot `+0x3360`, and supersedes the trailing-scalar description for ACK 7. The exact helper and callback code show a different layout.
+
+### Callback vtable cross-check
+
+The `CTRNetEventHandler` vtable address point is `0x141f51f08`. The function pointers at the slots used by the TR Auction parser resolve as follows:
+
+| Vtable slot | Target function | Named Client callback / behavior |
+|---:|---:|---|
+| `+0x3338` | shared error callback | `CNetClientManager` TR Auction error path; receives the command-specific ACK error string |
+| `+0x3340` | `0x14163d520` | `CTRNetEventHandler::OnRecvGetAuctionInfo` |
+| `+0x3348` | `0x14163d580` | `CTRNetEventHandler::OnRecvUnRegist` |
+| `+0x3350` | `0x14163d660` | `CTRNetEventHandler::OnRecvRegist` |
+| `+0x3380` | `0x14163dd80` | `CTRNetEventHandler::OnRecvGetAttendanceResult` |
+| `+0x3388` | `0x14163df50` | `CTRNetEventHandler::OnRecvGetRewarded` |
+| `+0x33A0` | `0x14163e390` | `CTRNetEventHandler::OnRecvJoin` |
+
+The function pointers were read from the vtable data at the exact offsets calculated from the address point; callback names were independently verified from the strings referenced in each function body. In particular, ACK 7's helper ends by calling `+0x3380`, not `+0x3360`.
+
+### ACK 5 — GetAuctionInfo
+
+Parser branch: `0x1407bcf7d`. Outbound request command 4 → receive command 5.
+
+The receive parser reads this body after nested command 5:
+
+1. `status`: Int32.
+2. `optionalValue`: Int64 only when `status` is 1 or 6.
+3. `state`: Int32.
+4. `time`: Int64.
+
+It invokes callback slot `+0x3340` with the status, optional Int64 (zero-initialized if the conditional read is skipped), and pointer to the trailing state/time pair. The target callback `0x14163d520` is named `OnRecvGetAuctionInfo`; its log format records the status and optional 64-bit value. It then forwards the trailing Int32/Int64 pair into the local `CTREventAuctionManager::setAuctionState` path, whose diagnostic format explicitly labels the values `state(%d), time(%I64d)`.
+
+**Confirmed meanings:** trailing Int32 = Auction state; trailing Int64 = Auction time. **Still unknown:** the semantic meaning and unit/epoch of the conditional optional Int64; allowed state enum values; how the Server should derive the state/time and schedule; exact meaning of status values beyond the parser's `1`/`6` conditional-read behavior. Do not substitute local wall-clock time or invent state enum values.
+
+### ACK 7 — AttendanceResult
+
+Parser helper: `0x1407bd6c0`. Outbound request command 6 → receive command 7.
+
+The helper reads:
+
+1. `status`: Int32. Nonzero routes to shared error slot `+0x3338` with `CNetClientManager::TR_Auction_Protocol_GET_ATTENDANCE_RESULT_ACK`.
+2. On status zero, `count`: Int32.
+3. `count` records. Each record is **25 bytes**, in this exact wire order:
+
+| Within each record | Type | Width | Evidence / Client interpretation |
+|---:|---|---:|---|
+| 0 | Int32 | 4 | Copied to the Client record's `type` field (`+0x38`) |
+| 4 | Byte | 1 | Normalized to boolean (`byte == 1`) and copied to `take` (`+0x3C`) |
+| 5 | Int32 | 4 | Bid key/value; copied to the tree key and the `bid` / `order` fields |
+| 9 | Int32 | 4 | `item` field |
+| 13 | Int32 | 4 | `bidCost` field |
+| 17 | Int32 | 4 | `minCost` field |
+| 21 | Int32 | 4 | `maxCost` field |
+
+The parser creates an internal Client record with fields read by the callback at offsets `+0x1C` through `+0x3C`. The callback log string at `0x141f4dbd0` labels those values, in order, as `bid`, `order`, `item`, `bidCost`, `minCost`, `maxCost`, `rank`, `type`, and `take`. The Client duplicates the bid value into its `bid` and `order` slots and initializes the `rank` slot to zero; those two internal values are not two separate wire Int32s. The `type` and `take` internal fields come from the first Int32 and Boolean byte respectively. This distinction is important: the wire record is six Int32 values plus one byte, not nine serialized fields.
+
+After constructing the list, the helper calls vtable slot `+0x3380` with the list pointer. It does **not** read a trailing Int32 and Int64 after the records. The target callback `0x14163dd80` is named `OnRecvGetAttendanceResult`; it iterates the Client records and emits the named field log above, then forwards the result to an internal Auction manager object identified by factory key `0x4E2E` (20014). That factory key is a Client object/factory identifier, not a wire opcode or DB key.
+
+**Confirmed:** status/count framing, 25-byte row wire layout, boolean normalization, internal field mapping, callback slot and local callback name. **Still unknown:** the business validation and meaning of `type`, whether the duplicated `bid`/`order` value has distinct Server-side semantics, ranking rules, authoritative item catalogue/cost source, and how the Client manager mutates UI state after the callback. No Server DB table or settlement rule is established by this callback.
+
+### Server capture diagnostic updated
+
+`TRAuctionR188607Handle` now records a parser-derived expected ACK body shape alongside the request/ACK command association:
+
+- request 4 → ACK 5: status Int32, conditional Int64 for statuses 1/6, state Int32, time Int64;
+- request 6 → ACK 7: status Int32, success count Int32, then 25-byte rows in the order above;
+- requests 8/10/12/14 → ACK 9/11/13/15: status Int32 only.
+
+This is diagnostic metadata only. Raw outer opcode 2170 remains R188607-only capture; no Auction ACK is sent and no DB mutation is performed. A focused static acceptance assertion now protects the ACK5/ACK7 shape strings. The test has not been executed in GitHub Actions or locally, and no Release build or live Client test has been performed.
+
+### Updated implementation boundary
+
+The Client parser shapes are now sufficiently specific to write byte-accurate serializers for ACK5 and ACK7, but not to produce truthful Server data. Before enabling responses, still resolve the R188607 authoritative Auction state/time source, active schedule/state enum, attendance row source, bid/item/cost meaning, result status codes, transaction behavior, and failure rules. Keep ACK9/11/13/15 as status-only protocol shapes; their success/error semantics and DB operations remain feature-specific and unproven. Preserve raw 2162 → logical 2170 Thank Offering and use raw-send transport for any future raw-2170 ACK.
