@@ -30,6 +30,9 @@ if (!connection.includes("EventChannelRenewalR188607Handle.Handles(wire)")) {
 if (!connection.includes("EventChannelRenewalR188607Handle.Handle(this, wire, packetReader.Buffer, b)")) {
   throw new Error("ClientConnection capture handler invocation missing");
 }
+if (!handler.includes("int bodyBytes = Math.Max(0, packetBytes - 3);")) {
+  throw new Error("EventChannelRenewal body length must exclude the opcode and trailing sequence byte");
+}
 if (!handler.includes("ackSent=false")) {
   throw new Error("Capture-only/no-ACK behavior must remain explicit until ACK body contracts are verified");
 }
