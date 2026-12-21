@@ -20,6 +20,15 @@ ok(handler.includes('ackSent=false'), 'adapter explicitly withholds unverified A
 for (const [req, res] of [[4,5],[6,7],[8,9],[10,11],[12,13],[14,15]]) {
   ok(handler.includes('case '+req+': return '+res+';'), 'nested request/ACK pair '+req+' -> '+res);
 }
+ok(handler.includes('private static string ExpectedAckPayloadShape(int requestCommand)'),
+   'capture adapter exposes the Client-parser-derived ACK body contract');
+ok(handler.includes('status:int32; optional:int64 when status=1|6; state:int32; time:int64'),
+   'GetAuctionInfo ACK shape includes conditional Int64 plus state/time fields');
+ok(handler.includes('rows[count]{type:int32; take:uint8; bid:int32; item:int32; bidCost:int32; minCost:int32; maxCost:int32}'),
+   'AttendanceResult ACK shape includes the 25-byte Client row layout');
+ok(handler.includes('expectedAckPayloadShape={ExpectedAckPayloadShape}'),
+   'capture log records the expected Client ACK layout');
+
 ok(handler.includes('requestCommand == 12 ? 8 : 0'), 'Join request has two Int32 arguments; others have none');
 ok(handler.includes('int bodyBytes = Math.Max(0, packetBytes - 3);'),
    'TR Auction body length excludes both the 2-byte opcode and trailing sequence byte');
