@@ -96,3 +96,17 @@ The Type-3 relation direction and reverse-parent candidate identity must also be
 - No C# source was changed, no SQL was changed, no build was run, and no live Client/server test was performed.
 
 This report is an integration-state audit, not an implementation-complete claim.
+
+
+## 6. 2026-12-22 receiver crosswalk update (supersedes callback TODOs above)
+
+The callback targets and raw-wire receiver bodies listed as unresolved in the earlier next-work sequence have now been traced in the R188607 Client executable. Do not continue from those TODOs as though the callback mapping were still unknown.
+
+- Raw 6 `eServer_GET_PCROOMITEM_INFO`: parser `0x1406C7D47`; filtered DWORD keys are passed through `CTRNetEventHandler` vtable slot `+0x338` to `0x1415D04C0`, which replaces the Type155 context set at `+0xE78`.
+- Raw 430 `eServer_GET_MEMBERSHIPITEM_INFO`: parser `0x1406C7EB9`; filtered DWORD keys are passed through vtable slot `+0x350` to `0x1415D0530`, which replaces the set at `+0xE88`.
+- Raw 1601 `eServer_REMOVE_MEMBERSHIPITEM_INFO`: parser `0x1406C7F94`; filtered DWORD keys are passed through vtable slot `+0x358` to `0x1415D06D0`, which removes keys from `+0xE88`.
+- The one-byte callback previously associated with Membership is raw 434, `eRoom_SURVIVAL_RANDOM_GAMEOVER_RACE_LENGTH_FAILED_ACK`, and uses a different object at `[client+0x6618]`. It is unrelated to Type155 fallback sets.
+
+The receiver vtable at `0x141F51F08` is RTTI-confirmed as `CTRNetEventHandler`. Full packet layout, selectors, filters, and current Server zero-record placeholder parity are documented in [R188607_Type155_Fallback_Packet_Receiver_Crosswalk_20261222.md](R188607_Type155_Fallback_Packet_Receiver_Crosswalk_20261222.md).
+
+**Remaining blocker:** authoritative active R188607 DB/source for the PC Room and Membership item keys, plus the server send lifecycle. The Client receiver contract is no longer the blocker. The production implementation remains intentionally untouched until these sources are proven.
