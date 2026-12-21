@@ -105,3 +105,25 @@ The remaining body of `0x140CB7B10` contains three ordered fallback layers after
 3. **Tertiary vector path:** iterates the descriptor's pointer vector at `[descriptor + 0xB8, descriptor + 0xC0)`, applying the corresponding helper/tree membership checks. A match returns true; exhausting the vector returns false.
 
 The exact semantic names and the helper contracts at `0x1412887B0`, `0x1412889F0`, `0x14128B280`, `0x14128B630`, and `0x141288B00` still require caller/callee analysis. The offsets above are observed memory accesses, not asserted C# field names.
+
+
+## Helper-chain refinement: condition/item lookup contracts
+
+Disassembly of the called helpers confirms that the non-Type-4 paths are not simple membership tests against one flat item-number list.
+
+### `0x1412889F0` and `0x141288820`
+
+- `0x1412889F0` performs a tree lookup using its second argument, obtains a descriptor pointer from the matched node, and applies the same Type 3 `+0xB0` unwrapping rule before forwarding the descriptor's WORD at `+0x00` and DWORD at `+0x1C`.
+- It forwards those values to `0x141288820`. The latter selects a per-WORD bucket in a table rooted in the object returned by `0x140031CD0`. WORD values in the range `0xC9..0xDE` are remapped by subtracting `0x92` before computing the bucket offset; other values use the original WORD. Each bucket is 0x30 bytes.
+- The selected bucket must have a non-null pointer at `+0x28`. The helper `0x141287860` is then called with the bucket and the DWORD key; a null result rejects the lookup.
+- For a successful record, descriptor bytes `+0x55`, `+0x56`, and `+0x8A` govern follow-up behavior. In the observed branches, a positive DWORD at returned-record `+0x1A` is decremented and written back (clamped at zero); one branch calls `0x1412879D0` instead. These are stateful client-side checks, not a pure read-only predicate.
+
+### `0x141288B00`
+
+- This helper also selects a 0x30-byte bucket using the WORD key, with a range-dependent remapping rule, and resolves a descriptor by the DWORD key.
+- If the bucket has a non-null pointer at `+0x28`, it calls `0x141287860`. A returned record is accepted only when its DWORD at `+0x1A` is positive, subject to a descriptor-field gate: `descriptor[+0x4C] > 0` or `descriptor[+0x02] != 0x00C8`.
+- If that direct lookup does not produce a qualifying record, the helper checks the client-state byte at object offset `+0xE70`; when the byte permits fallback, it calls `0x141288A80` and then `0x141288AC0`.
+
+### Interpretation boundary
+
+The helper chain shows that these paths consult per-category client state and may mutate a progress-like field. The exact user-facing meaning of the WORD category, DWORD key, returned-record `+0x1A`, and descriptor flags is not established by the disassembly alone. Do not rename them as “emblem”, “owned”, “equipped”, or “mission count” fields without matching call-site/data evidence. This also means a Server port must separate a pure eligibility predicate from any stateful client-side condition/progress side effects rather than copying the helper behavior wholesale.
