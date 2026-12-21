@@ -17,10 +17,11 @@ ok(handler.includes('RawOuterOpcode = 1000'), 'adapter is limited to raw Season 
 ok(handler.includes('ExpectedBodyBytes = 7'), 'Client GetBtn body is exactly seven bytes after the outer opcode');
 ok(handler.includes('Profile.ProfileId, "R188607"'), 'adapter is profile guarded');
 ok(handler.includes('ReadInt32LE(packet, 2)'), 'first request argument is read at body offset 0');
-ok(handler.includes('selector = bodyBytes >= 5 ? packet[6] : -1'), 'selector byte is read after the Int32 argument');
-ok(handler.includes('flag = bodyBytes >= 6 ? packet[7] : -1'), 'flag byte is read after selector');
+ok(handler.includes('passKind = bodyBytes >= 4 ? ReadInt32LE(packet, 2) : int.MinValue'), 'request Int32 is identified as the Client PassKind property');
+ok(handler.includes('protocolByte = bodyBytes >= 5 ? packet[6] : -1'), 'fixed protocol byte is read after PassKind');
+ok(handler.includes('groupIndex = bodyBytes >= 6 ? packet[7] : -1'), 'GroupIndex property byte is read after the protocol byte');
 ok(handler.includes('trailingValue = bodyBytes >= 7 ? packet[8] : -1'), 'trailing constant byte is read at the final body offset');
-ok(handler.includes('selector == 3 && trailingValue == 0'), 'the verified Client constants are checked separately from the opaque flag');
+ok(handler.includes('protocolByte == 3 && trailingValue == 0'), 'the fixed Client protocol bytes are checked separately from PassKind and GroupIndex');
 ok(handler.includes('packet.Length - 3'), 'frame accounting excludes the 2-byte opcode and trailing sequence byte');
 ok(handler.includes('expectedResponseRaw=1743'), 'capture records the Client response outer opcode');
 ok(handler.includes('ackSent=false'), 'adapter is capture-only');
