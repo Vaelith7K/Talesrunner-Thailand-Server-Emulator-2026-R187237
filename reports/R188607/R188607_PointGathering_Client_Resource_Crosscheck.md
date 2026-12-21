@@ -1,0 +1,81 @@
+# R188607 PointGathering Client Resource Cross-Check — 2026-12-22
+
+- Server repository: `Vaelith7K/Talesrunner-Thailand-Server-Emulator-2026-R187237`
+- Server branch: `work/r187237-room-inner-opcode-compat`
+- Client research repository: `Vaelith7K/TalesRunner-R188607-Server-Research` (main)
+- Target: R188607 Client resources and Server PointGathering raw protocol adapter
+- Scope: correlate the current Server capture-only raw2184 handler with the checked-in Client PointGathering data resources. This is static resource/source inspection only.
+
+## 1. Server protocol state
+
+The active Server has a profile-guarded raw outer opcode 2184 adapter. It parses the nested command as Int32 and records known request argument widths:
+
+| Nested command | Request arguments after command | Total argument bytes |
+|---:|---|---:|
+| 0 | one Int32 | 4 |
+| 2 | two Int32 | 8 |
+| 5 | two Int32 | 8 |
+| 7 | one Int32 | 4 |
+| 9 | two Int32 | 8 |
+
+The adapter returns handled and deliberately sends no ACK. Its comment states that the Client ACK-1 parser requires a nontrivial record list and nested item data. The route is intercepted before generic logical dispatch, and the raw opcode is not added to the shared opcode map. The capture-only behavior is correct as a safety boundary; request/ACK IDs alone do not establish response serialization.
+
+The older `CompetitionEventHandle.Handle_PointGatheringMyInfo` is a separate logical Competition Event request. It reads one Int32 PG number and returns `PointGathering_MyInfoAck(pgNum, point, accPoint)` from `UserPointGathering`. This existing three-value counter ACK is not evidence that it matches the raw2184 nested command-0 ACK parser. Do not route raw2184 to that handler without a Client parser/body equivalence proof.
+
+## 2. Client resource files present
+
+The R188607 research repository contains the following PointGathering resources:
+
+- `script/content/pointgathering/essenpointgathering.txt`
+- `essenpointgathering_defaultreward.txt`
+- `essenpointgathering_levelup.txt`
+- `essenpointgathering_levelupreward.txt`
+- `essenpointgathering_levelupsource.txt`
+- `essenpointgathering_logic_pointadd.txt`
+- `essenpointgathering_specialstepreward.txt`
+- `essenpointgathering_specialsteprewardcharge.txt`
+- `essenpointgathering_specialsteprewardchargelogic.txt`
+- `essenpointgathering_stepreward.txt`
+- `scriptpointgathering.txt`
+- Team PointGathering resources under `script/content/teampointgathering/`.
+
+The main resource schema is:
+`fdNum, fdName, fdType, fdSourceItemNum, fdCount, fdBeginDateTime, fdEndDateTime, fdUsing, fdBoundsOver, fdRewardReceiveLimitCount, fdRewardCheckItemNum, fdLimitAccPoint`.
+
+The checked-in Client data includes Atelier entries 82–88. Entry 82 is named 2025 Tales Atelier lottery board 1, has `fdUsing=true`, and its resource interval ends at 2026-12-22 07:00. Entries 83–88 are separate Atelier boards with different historical intervals and are not enabled in the checked-in resource. This is Client-side resource evidence only; it does not prove a matching Server DB row, per-user state, reward inventory, or that the current local time has passed the Client gate.
+
+The resource contains other event IDs with `fdUsing=false`, including many old seasonal entries. Do not force-enable them. The Client resource's enabled flag and time bounds are part of the feature's local eligibility/configuration and should not be replaced by guessed Server rows.
+
+## 3. Data-model implications
+
+The PointGathering feature is data-driven and not reducible to a single current-point counter. The resource family separates:
+- board/event identity and lifecycle fields;
+- default reward group;
+- level thresholds and level-up reward/source items;
+- point-add probability/range logic;
+- step and special-step rewards;
+- charge/retry behavior;
+- localized explanatory text;
+- team-level PointGathering definitions and reward/rank data.
+
+Therefore, a valid raw2184 command-0 response may need to serialize a Client-defined collection of board/progress/reward records, not just the two integers returned by the older Competition Event MyInfo ACK. The exact response fields and the command-to-resource-table mapping are still not established by this cross-check.
+
+The existing `UserPointGathering(fdUserNum, fdPGNum, fdPoint, fdAccPoint)` usage proves only a per-user counter source for the older Competition Event path. It does not prove storage for retry counts, selected reward state, claimed rewards, special-step charges, or team progress. No new SQL or data writes are justified by the current evidence.
+
+## 4. Work implications
+
+1. Keep raw2184 capture-only until the R188607 Client nested ACK dispatcher and parser for each relevant command are traced field by field.
+2. Trace the exact Client command-0 request caller from MissionBtn/LotteryBtn into the ACK parser and UI state update. Identify whether command0 asks for one PGNum or a broader user-info catalogue.
+3. Crosswalk the parser's record fields to the Client resource tables listed above; static table presence alone is not a wire schema.
+4. Inspect current R188607 Server DB table/procedure definitions before adding any persistence. Do not use 2021 procedures as the implementation contract.
+5. Keep legacy Competition Event PointGathering handlers separate unless packet-level equivalence is proven.
+6. Keep raw2184 interception profile-specific and before generic dispatch. Do not change global opcode mappings.
+
+## 5. Evidence and verification boundary
+
+- **Confirmed:** checked-in Client resource file names, field header, Atelier row 82 lifecycle values, other inactive historical rows, and the active Server capture adapter's request-width guards.
+- **Confirmed:** older Competition Event MyInfo handler reads `UserPointGathering` counters and emits its own ACK class.
+- **Not proven:** raw2184 ACK opcode/body, command-0 catalogue/progress semantics, command2/5/7/9 response bodies, authoritative R188607 persistence model, claim transaction rules, or UI completion.
+- **Not performed:** Release build, DB runtime inspection, packet capture, or live R188607 Client test.
+
+No production Server behavior was changed in this increment. The capture-only guard remains in place.
