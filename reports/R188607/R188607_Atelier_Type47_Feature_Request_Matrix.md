@@ -101,3 +101,9 @@ R188607 PPv2 selects `PGNum=87`. Client `essenpointgathering.txt` row 87 is “A
 
 - `CTRWinterChannel2025Dlg` callback `OnRecvContentsMileageReceiveReward` and `onRecvMissionGiveRewardOK` both call `0x1407592B0` with theme21/flag0. This is a post-notification refresh request: ItemCollection raw2169 / inner2 / theme21 / flag0.
 - Resource metadata assigns Group21 to Atelier Collection Category/CollectionType175. The current Server theme-value handler already routes nonzero theme21 through `CountOwnedCollectionTheme(userNum,21)` and the existing value ACK; it is separate from My Atelier's configured Group23 and from the inner6 individual reward action.
+
+
+### 2026-12-22 PointGathering resource-ID distinction
+- The Client main catalogue contains PGNum82 (2025 Tales Atelier lottery board 1), enabled through 2026-12-22 07:00, and PGNum87 (Atelier Event Lottery Board), disabled/expired at 2026-02-11 06:00. They are separate resource records and their reward tables must not be mixed.
+- The PPv2 path already traced for this Type47 UI selects PGNum87. The enabled PGNum82 row does not change that proven selection and must not be substituted into MissionBtn/LotteryBtn command0 or used to justify forcing PGNum87 on.
+- See `R188607_PointGathering_Client_Resource_Crosscheck.md` §6. Static Client resource evidence only; actual runtime resource selection/server schedule remains unverified.
