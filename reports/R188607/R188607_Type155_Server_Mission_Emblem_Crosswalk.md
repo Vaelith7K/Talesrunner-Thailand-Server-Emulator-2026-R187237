@@ -808,3 +808,30 @@ For Emblem 155, `fdItemNum=41013` resolves the ItemDescEx row `41013,76183,76177
 Implementation consequence: the next Server change should model the ItemDescEx virtual edges separately from supply/package items, preserving multiple rows/edges per current `fdNum`. Do not route Type155 recursion through `m_packageItemNums` as a substitute. The live DB's exact `fdNum` multiplicity and the target Type/character/position/kind gates must be validated before a production evaluator is added.
 
 Evidence: uploaded Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; disassembly `0x141908387`, `0x140CE5200`, `0x140CC02E0`, `0x140CC0E8F–0x140CC0FC2`; R188607 table schema snapshot; Server `ItemHolder.cs` lines 58–93.
+
+## 48. Current Server Farm and FarmCraft sources map to distinct Type155 +0x138 branches (2026-12-21)
+
+The corrected Client disassembly in recursive trace §121 identifies two independently keyed auxiliary-state paths. Both have current Server-side source code, but they are not interchangeable.
+
+### Non-0x438 branch — Farm item list
+
+The Client's auxiliary +0x00 tree is cleared by its Farm GetFarmItemList Begin callback, populated by its OK callback from 32-byte records, and marked ready by its All callback. Type155 scans those tree records and compares node +0x30 (source record +0x08 low DWORD) with the current descriptor ItemNum.
+
+The current AgentServer implementation already provides the matching data and wire row:
+- `FarmHandle.Handle_GetFarmItemList` calls `usp_Farm_GetFarmItemList` and maps the result fields to `FarmItem` (FarmItemID, ItemDescNum, Exp, View, ExpireDateTime).
+- `FarmItemList` serializes each row as Int64 FarmItemID, Int32 ItemDescNum, Int32 Exp, Int32 View, Int32 constant, Int64 ExpireDateTime — 32 bytes.
+- The Client field it tests at source offset +0x08 is therefore the serialized `ItemDescNum` value, compared directly with descriptor ItemNum.
+
+Thus the non-0x438 Type155 +0x138 path does not require a new SQL table or an Emblem-specific ownership record. It needs the Farm item list's descriptor-number membership semantics and the Client's readiness/response lifecycle preserved. The current Server read and packet serializer exist; their live stored-procedure body/runtime values were not executed during this pass.
+
+### 0x438 branch — FarmCraft ItemKind map
+
+The Client's auxiliary +0x30 tree is written by `OnRecvFarmCraft_GetUserItemInfo` and `OnRecvFarmCraft_UpdateUserItemInfo`; these callbacks invoke the same `0x14128B8D0` accessor as Type155 and update the same +0x30 member. Type155 checks membership of the linked Base ItemDesc byte +0x04 in this byte-keyed map.
+
+The current RoomServer code already reads and sends the FarmCraft snapshot through `usp_FarmCraft_GetCurrentFarmItemInfo` and `GetCurrentMapFarmCraftItem` (FarmCraft protocol sub-op 0), with each row containing ItemKind, TotalCount, and UsedCount. An AgentServer serializer `GetCurrentMapFarmCraftItem_ShopBuy` also exists for sub-op 1 and writes the same fields for one updated ItemKind. The exact caller wiring of that incremental sender was not established in this source pass, so do not mark incremental refresh parity as verified yet.
+
+### Implication
+
+The two Type155 auxiliary lookups can use current Server Farm/FarmCraft data contracts as their input sources. The next implementation audit should confirm whether the initial FarmCraft snapshot is sent before any Type155 update that may need it, and whether sub-op 1 updates the map after FarmCraft item changes. Do not create new tables, copy 2021 schema, or substitute FarmCraft ItemKind count values for Avatar inventory.
+
+Evidence: current branch `AgentServer/AgentServer.Packet/FarmHandle.cs`, `AgentServer/AgentServer.Packet.Send/FarmItemList.cs`, `AgentServer/AgentServer.Packet/FarmRoomHandle.cs`, `AgentServer/AgentServer.Packet.Send/GetCurrentMapFarmCraftItem_ShopBuy.cs`, `RoomServer/RoomServer.Packet/FarmRoomHandle.cs`, `RoomServer/RoomServer.Packet.Send/GetCurrentMapFarmCraftItem.cs`, and recursive Client trace §121. Source review only; no SQL procedure execution, build, or live Client test was performed.
