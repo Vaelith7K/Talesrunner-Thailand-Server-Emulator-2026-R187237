@@ -8,7 +8,7 @@ namespace AgentServer.Packet
 	/// R188607-only capture for the Atelier New Season Pass GetBtn request.
 	///
 	/// The Client submits raw outer opcode 1000 with a 7-byte body:
-	/// Int32 argument, byte selector 3, byte flag and trailing zero byte.
+	/// PassKind Int32, fixed byte 3, GroupIndex byte and trailing zero byte.
 	/// The Client consumes the reward result on raw outer opcode 1743. That
 	/// ACK has a variable row list plus an additional metadata/subrecord block.
 	/// Its data source and claim transaction are not established, so capture
