@@ -728,3 +728,34 @@ The current Server's ItemHolder still models Type 4 by adding one supply descrip
 This section supersedes only the prior implication that Type-4 Emblems are excluded by the Type-3 +0xB0 gate. It does not change the supplied SQL counts or close the remaining recursive-resource mapping.
 
 Evidence: uploaded R188607 Client SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4; direct disassembly of 0x14104B1FA–0x14104B210 and 0x140CB7B10; user-supplied live Type-102 aggregate in §§39–40. No production C#, SQL, build, DB runtime, or live Client test was performed in this correction.
+
+## 46. Existing Server mission-kind-15 load and Type155 update trust boundary (2026-12-21)
+
+The current Server already has a general user-mission load path that includes mission kind 15; a separate Type155-specific mission loader is not required on the evidence currently available.
+
+### Existing load path
+
+- Client request handler Mission.Handle_GetUserMissionInfo calls mission_GetMissionUserInfo and then serializes GetUserMissionInfo_ACK.
+- mission_GetMissionUserInfo executes usp_mission_GetMissionUserInfo and places returned missions into User.Mission.MissionInfo for every mission kind other than 3 (daily) and 9 (optional). Thus kind 15 is included when returned by the live procedure.
+- It then calls mission_GetMissionUserConditionInfo, which executes usp_mission_GetMissionUserConditionInfo and hydrates persisted condition rows into User.Mission.MissionInfo when the corresponding mission number is present.
+- mission_AddUserMissionList, used by Handle_AddChallengingMission, also initializes zero-valued state for each accumulative condition when a challenge is successfully added.
+- The one-argument MissionHolder.optional_collectionMission_Load(Account) overload added in commit 0ce9e792 is a separate kind-11 collection mission loader. It must not be mistaken for the kind-15 mission loader.
+
+### Existing update path
+
+Mission.Handle_UpdateMission reads kind, mission number, condition count and condition/value pairs. It validates the submitted condition IDs against the loaded static ConditionInfo catalogue, then calls MissionHolder.UpdateByCondition. The current kind-15 branch has a server-derived recalculation for Type 154 only; Type 155 still follows the generic submitted-value path. The current SQL update procedure persists values returned by that handler.
+
+This yields two concrete implementation guardrails:
+
+1. Do not add a second mission-kind-15 loading path unless live DB evidence shows the existing procedure omits the relevant mission.
+2. When the Type155 evaluator is complete, integrate it in the existing kind-15 update branch before persistence, using mission/condition definition type 155 to select the server calculation. Do not change the generic condition wire schema or use Emblem acquisition ACKs as the Type155 count.
+
+### Initialization edge that remains to verify
+
+mission_GetMissionUserConditionInfo loads persisted rows for User.Mission missions but does not create missing zero-valued accumulative condition entries for all kinds in the same way the DailyMission loop does. mission_AddUserMissionList initializes accumulative state when a challenge is added. Whether mission 23769 / condition 62333 is already persisted/initialized for existing accounts depends on the active R188607 procedure/data path and must be checked before treating a missing in-memory state as a Client packet error. The Type155 computation itself should return a deterministic value independent of whether a zero row existed before loading.
+
+### Separate Emblem acquisition path
+
+Mission.Handle_AcquireEmblem calls usp_emblem_AcquireEmblem and sends AcquireEmblem_ACK. This is an acquisition mutation/ACK path, not evidence that Type155's descriptor-backed owned-Emblem count should read tblEmblemUserInfo or use the acquisition procedure's return value.
+
+Evidence: current branch AgentServer/AgentServer.Packet/Mission.cs (mission load/update/acquisition handlers), MissionHolder.cs (kind-15 Type154-only server recomputation), and the existing Type155 Client disassembly. Source inspection only; no live procedure execution, DB mutation, build, or live Client test in this evidence update.
