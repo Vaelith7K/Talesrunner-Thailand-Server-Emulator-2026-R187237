@@ -250,3 +250,15 @@ The item-manager initialization passes `script\\ClientItemInfo\\tblAvatarItemDes
 For Emblem155, the exact row `41013,76183,76177,false,0,100` therefore has distinct virtual-link ID `76183` and supply ID `76177`. This means the Server's `m_packageItemNums` value sourced from `supplyItemDescNum` cannot stand in for the Client's recursive virtual-link graph.
 
 Evidence: uploaded R188607 Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; call chain `0x141908387 -> 0x140CE5200 -> 0x140CC02E0`; relation construction at `0x140CC0E8F–0x140CC0F39`; boolean parse at `0x140CC0F8D–0x140CC0FC2`.
+
+## 12. Type155 initial lookup root and EmblemInfo field identity correction
+
+The EmblemInfo +0x3C member identified in §10 is `fdItemNum`; it is not `fdHiddenRank`. In Client resource row 155, `fdHiddenRank=true` is the boolean stored at +0x38, `fdItemNum=41013` is the DWORD stored at +0x3C, and `fdFarmItemNum=41014` is separate.
+
+The Type155 enumerator reads +0x3C at `0x14104B1A2`, then searches root `0x14298A300` at `0x14104B1A6`. This is the Base ItemDesc tree at CClientItemList manager `0x14298A2E0` member +0x20 (accessor `0x140031CD0`), not an ItemDescEx tree. It resolves the parent Base ItemDesc by Emblem `fdItemNum`; only after this lookup does the enumerator inspect parent descriptor type and optionally follow +0xB0 for Type 3.
+
+ItemDescEx remains a relation builder, not the initial lookup index. Its `fdVirtualItemDescNum` field resolves the related Base ItemDesc descriptor pointer used for +0xB0 or Type-4 +0xD0 edges; `fdSupplyItemDescNum` is a separate scalar at +0x90. See recursive trace §§123–124 and Server/Mission crosswalk §§50–51 for the full correction and diagnostic.
+
+This supersedes any remaining description in this loader report that says the Type155 enumerator searches the ItemDescEx tree at 0x14298A300. The resource/parser identity in §10 and relation-field mapping in §11 remain valid.
+
+Evidence: uploaded Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; enumerator 0x14104B1A2–0x14104B210; Base ItemDesc manager accessor 0x140031CD0; Research resource blob `a4a0a507f4f5c273006143832a92ee942dcaed91`. Static disassembly/resource inspection only; no production code, SQL, build or live test.
