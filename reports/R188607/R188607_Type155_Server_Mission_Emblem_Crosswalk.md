@@ -934,3 +934,25 @@ This query does not calculate ownership or the final Type155 count. It only sepa
 Once this aggregate is available, run a second narrow detail query for Emblem 155 only to report parent `fdType`, relation count, each `fdVirtualItemDescNum` target and its `fdType`, and the corresponding `fdSupplyItemDescNum`. No Emblem count should be hard-coded to 305 until the parent-route population and recursive graph are reconstructed.
 
 Status: diagnostic prepared but not executed; all live DB counts mentioned in §§33–40 remain user-supplied prior results. No schema or production code changed.
+
+## 52. Type-3 reverse-parent +0xB8 determines the Avatar-cache candidate key (2026-12-21)
+
+The Type155 ownership chain is more specific than a simple `virtual -> supply` lookup. Direct disassembly establishes a bidirectional ItemDesc relation and a character-aware reverse-parent evaluation.
+
+### Resource loader relation
+
+For a non-Type-4 current Base ItemDesc, the ItemDescEx loader resolves the second descriptor key and attaches that target Base ItemDesc pointer at current `+0xB0` if the slot is empty. It appends the current parent descriptor pointer into the target's `+0xB8` reverse-parent vector. For Emblem 155, the relation is parent ItemNum 41013 -> referenced target descriptor 76183; the target keeps the reverse-parent entry for parent 41013.
+
+### Client Type-3 recursive ownership path
+
+Recursive predicate `0x140CB7B10` follows the current descriptor's non-null `+0xB0` pointer and iterates the linked target's `[+0xB8,+0xC0)` reverse-parent candidates (`0x140CB7D72–0x140CB7E41`). The normal inventory path passes each candidate's character WORD at `+0x00` and ItemNum DWORD at `+0x1C` to `0x141288B00`. The loop is OR-style: a single successful candidate returns true.
+
+`0x141288B00` retains the passed candidate ItemNum in `ebx`, resolves it in the Base ItemDesc tree, follows Type-3 `+0xB0` for descriptor gating, and calls the per-character Avatar-cache lookup with the original `ebx` key. It accepts a cache hit only when ItemInfo count at `+0x1A` is greater than zero. A separate auxiliary path is selected when candidate `+0x4C > 0` or candidate WORD `+0x02` is nonzero; this uses `0x14128B280` rather than the normal Avatar cache.
+
+Therefore the SQL supply key must not be substituted for the reverse-parent candidate ItemNum. Emblem 155's candidate key can be the parent descriptor's own ItemNum 41013. The ItemDescEx resource's separate scalar `fdSupplyItemDescNum=76177` is not the value read from candidate `+0x1C` in this ownership call path.
+
+On a normal-cache miss, `0x141288B00` checks the `+0xE70` enable byte and then ORs membership in fallback maps `+0xE78` (PC Room) and `+0xE88` (KeepItemList). These maps are independent of the per-character Avatar cache, and the exact server population sources remain a separate requirement.
+
+Implementation guardrail: a Type155 Server evaluator must retain relation direction, reverse-parent candidate identity, character selector, positive count gate, the alternate auxiliary map, and the two conditional fallback sets. It must not replace this with a scalar `fdSupplyItemDescNum` ownership check or account-wide distinct ItemNum count.
+
+Evidence: R188607 Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; loader `0x140CC0F00–0x140CC0F1D`; predicate `0x140CB7D72–0x140CB7E41`; leaves `0x1412889F0–0x141288A7C`, `0x141288B00–0x141288C52`; current Server `ItemDataFromDatabase.getRealItemNum()` and `ItemHolder.LoadItemInfo()`. Source/disassembly only; no production changes or runtime tests.
