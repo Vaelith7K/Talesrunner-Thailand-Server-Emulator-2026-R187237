@@ -261,3 +261,9 @@ R188607 `ItemHandle.getCharacterAvatarItem` is the existing `usp_getCharacterAva
 - The raw2184 adapter currently captures command0/2/5/7/9 and sends no ACK. Do not equate this with the older Competition Event PointGatheringMyInfo handler: that separate logical route reads UserPointGathering counters and emits PointGathering_MyInfoAck(pgNum, point, accPoint); no raw2184 Client parser/body equivalence has been proven.
 - PointGathering is multi-table/data-driven (board lifecycle, default reward groups, level thresholds, reward/source items, point-add probability/ranges, step/special-step and charge rules). Do not fabricate one-row responses or infer the new protocol's persistence from the older two-counter table.
 - Focused report: `reports/R188607/R188607_PointGathering_Client_Resource_Crosscheck.md`. Production Server behavior unchanged; no Release build, DB runtime, packet capture or live Client test.
+
+
+### PointGathering PGNum82 vs PGNum87 distinction (2026-12-22)
+- The Client resource contains distinct Atelier rows: PGNum82 is enabled through 2026-12-22 07:00; PGNum87 (Atelier Event Lottery Board) is disabled and ended 2026-02-11 06:00.
+- The already-traced Type47 PPv2 selection is PGNum87. Do not substitute enabled PGNum82 into MissionBtn/LotteryBtn or force-enable PGNum87. The enabled row is not proof that the selected PPv2 board is active.
+- Added the correction to PointGathering cross-check §6 and the Atelier Feature Request Matrix. Runtime resource/version and server schedule are still unverified.
