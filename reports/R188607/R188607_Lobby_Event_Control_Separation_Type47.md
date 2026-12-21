@@ -140,3 +140,19 @@ The `EventChannelBtn` match at `0x141242FC5` continues into selector population 
 - Client response command7 parser `0x1407BCAE0` reads status Int32; on success it reads a count Int32 and repeated `(Int32,Int32)` pairs, forwarding one row via callback slot +0x3310 or multiple rows via +0x3318. The parser is identified as `EVENT_REWARD_ACK`; keep it distinct from the similarly named `EAT_MAP_ITEM_ACK` string elsewhere in the binary.
 - Existing Server `LobbyHandle.Handle_ItemCollectionProtocol` would otherwise treat inner6 as a nonzero theme and emit generic ACK5. A ProfileId=R188607 capture guard now intercepts only raw2169/inner6 before the shared switch, records argument/flag/body shape and deliberately emits no ACK until the individual-reward DB transaction and ACK payload are proven. Added to `AgentServer.csproj` plus static acceptance script; the test script was not executed and no build/live test is claimed.
 - Group read/query is a separate request: MyAtelier vtable wrapper `0x1401FEA30` calls shared ItemCollection builder with configured Group23 (inner2/theme23). The reward GetBtn inner6 claim must not be mixed with this theme-value read.
+
+## 2026-12-22 follow-up — Server PartyUserInfo can overwrite the Type47 gate field
+
+A source-level trace now connects the Server's persisted Competition Event party state to a second Client writer of the Type47 gate field:
+
+1. LoginTrafficManager.LoginProcess calls CompetitionEventHandle.LoadPartyOntoAccount(currentAccount) before sending LoginUserInfo.
+2. LoadPartyOntoAccount calls TryLoadExistingParty, which reads fdPartyType and fdSubPartyType from UserCompetitionEventPartyInfo for the account.
+3. After LoginUserInfo, LoginTrafficManager calls SendAlreadyJoinedAtLogin.
+4. SendAlreadyJoinedAtLogin sends CompetitionEvent_PartyUserInfo(account.PartyType, sub, ...); that serializer writes PartyType as the first Int16 after the status field.
+5. The previously traced Client PartyUserInfo receive parser writes PartyType into CNetClientManager+0x9788, the same field checked by Type47 activation. PartyJoin also has a Client receive path that writes its PartyType there.
+
+This means the value read from LOGIN_OK is not necessarily the final value at the time the user clicks EventChannelBtn. A later PartyUserInfo packet can overwrite it. The exact runtime value still depends on the user's persisted fdPartyType; static source does not prove it equals 148 or 149. Do not patch LOGIN_OK or force a PartyType. A profile-scoped diagnostic was added immediately before the login-time PartyUserInfo send:
+
+R188607 Type47 gate context queued user=... partyType=... subPartyType=... source=UserCompetitionEventPartyInfo
+
+Use that log together with a live Client trace to establish the final writer/value before any gate change. This is instrumentation only; packet bytes, DB rows and gameplay behavior are unchanged. No build or live Client verification is claimed.
