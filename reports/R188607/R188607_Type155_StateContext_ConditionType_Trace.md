@@ -1078,3 +1078,33 @@ Type155 achievedPoint counts Emblem records whose Base ItemDesc lookup and condi
 This supersedes §42's claims that +0x3C is `fdHiddenRank`, that the initial tree entry is ItemDescEx, and that every Emblem must first pass an ItemDescEx Type-3/+0xB0 gate. The inventory leaf and generic kind-15 Server authority gap in §42 remain relevant, but the metadata gate must be restated as above.
 
 Evidence: uploaded Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; Emblem enumerator `0x14104B110–0x14104B34F`; Base ItemDesc manager accessor `0x140031CD0`; resource row Emblem 155 in blob `a4a0a507f4f5c273006143832a92ee942dcaed91`; loader mapping in recursive trace §§123–124. Static analysis plus prior user-supplied SQL counts; no active DB execution, C#/SQL change, build, or live-client test was performed.
+
+
+## 54. Auxiliary Client map packet dispatch cross-check (2026-12-22)
+
+A fresh pass over the exact Client packet dispatch switch 0x1406C7380 confirms that the two auxiliary-state sources must be investigated as separate packet families. This is a dispatch/parser observation only; it does not yet prove the callback's backing database or the complete map population lifecycle.
+
+### Raw 6 — eServer_GET_PCROOMITEM_INFO
+
+- The R188607 opcode table maps raw/logical 6 to eServer_GET_PCROOMITEM_INFO.
+- The packet switch's jump-table entry for opcode 6 reaches parser block 0x1406C7D47.
+- The block reads a 16-byte fixed header, a BYTE value, then a variable-length collection of records. Each collection record is parsed as two DWORD values. The parser compares the first DWORD with the header's DWORD selector and, for matching records, appends the record data to a temporary collection.
+- The completed collection is passed through the client object's virtual callback at vtable offset +0x338.
+
+This gives a concrete Client response parser and callback for the PCROOM item-info family. The callback's internal map target still needs to be traced from the receiver vtable and its population method before treating this packet as the definitive writer for the predicate's +0xE78 fallback map.
+
+### Raw 430 — eServer_GET_MEMBERSHIPITEM_INFO
+
+- The R188607 opcode table maps raw 430 to logical 712, eServer_GET_MEMBERSHIPITEM_INFO.
+- The packet switch entry reaches 0x1406DEDE6, which delegates to 0x1407AA0E0.
+- 0x1407AA0E0 reads exactly one BYTE from the packet and dispatches it through the client object's virtual callback at vtable offset +0x1AB8.
+
+The parser proves a one-byte membership-item-info response path. It does not, by itself, prove that this byte populates the predicate's +0xE88 KeepItemList map; that callback must be followed before binding the names.
+
+### Server-side consequence
+
+The current Server branch's opcode table contains these symbolic opcode definitions, but the inspected AgentServer ClientConnection dispatch has no dedicated data-producing handler for either eServer_GET_PCROOMITEM_INFO or eServer_GET_MEMBERSHIPITEM_INFO. Existing MachineKeepItem/storage save-item handling is a different path and is not evidence for either Client auxiliary map.
+
+Do not substitute the storage save-item list for MembershipItemInfo. Do not add speculative packet serializers or DB reads. Next, resolve the two Client virtual callbacks (+0x338, +0x1AB8) to their receiver methods, determine the exact item-key source and lifecycle, then compare with the current R188607 Server request/ACK route and database contract.
+
+Evidence: uploaded Client SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4; dispatch switch 0x1406C7380; raw-6 parser 0x1406C7D47–0x1406C7E42; raw-430 parser 0x1406DEDE6 / helper 0x1407AA0E0; branch file AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs; AgentServer/AgentServer.Network.Connection/ClientConnection.cs; AgentServer/AgentServer.Packet.Send/MachineKeepItem.cs. Static disassembly and source inspection only; no production code, SQL, build, runtime or live-client test.
