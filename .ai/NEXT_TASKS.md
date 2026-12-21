@@ -11,9 +11,10 @@ Source of truth:
 - `.ai/AI_CONTINUITY.md`
 
 1. Keep Lobby controls separate: `EventChannelBtn` is the Event Channel control; `GoToPark_169` is a different Park-related button. Park raw 296/545 are unrelated.
-2. **Completed by static trace:** `EventChannelBtn` → selector population/selection → Type47 factory → `CTRWinterChannel2025Dlg` constructor/activation. Top-level activation itself does not directly send the feature packets.
+2. **Completed by static trace:** `EventChannelBtn` → selector population/selection → Type47 factory → `CTRWinterChannel2025Dlg` constructor/activation. After gate pass, activation itself sends raw2169 / ItemCollection inner2 theme23 flag0, then raw2170 / TR Auction command4 GetAuctionInfo.
 3. **Source change committed:** for ProfileId R188607, LOGIN_OK writes Atelier `TeamIndex1=148` into Client manager +0x9788 (body bytes 169–170). The Type47 gate accepts 148/149. A later PartyUserInfo ACK can override it with persisted PartyType; a warning exposes this case. Do not falsify/suppress party membership.
 4. **Feature request routes partially traced:** MissionBtn and LotteryBtn → raw 2184 PointGathering command 0 / argument 0; AuctionResultBtn → raw 2170 TR Auction command 6; ArtDrawingBtn controller conditionally → raw 2169 ItemCollection command 2 / theme 23. See `reports/R188607/R188607_Atelier_Type47_Feature_Request_Matrix.md`.
+   - This activation-time pair is separate from MissionBtn/LotteryBtn PointGathering raw2184 command0, AuctionResultBtn TR Auction command6, and ArtDrawingBtn's conditional ItemCollection request.
 5. R188607 raw 2170 and raw 2184 have guarded capture-only adapters before the shared logical dispatch; they intentionally send no ACK while payload response/DB semantics are incomplete. Preserve raw2162 → logical2170 Thank Offering and raw2169 → logical2177 ItemCollection.
 6. Resolve PointGathering response schema/data owner and expired PGNum87 schedule; complete TR Auction ACK and authoritative persistence/data contract. Do not force-enable PG87 or invent reward rows.
 7. Trace remaining AuctionBtn/AuctionAdmit popup controls, SeasonPassBtn, ExchangeBtn, CollectionBtn, MyAtelierBtn and ArtDrawing subcontrols. Keep each click path distinct.
