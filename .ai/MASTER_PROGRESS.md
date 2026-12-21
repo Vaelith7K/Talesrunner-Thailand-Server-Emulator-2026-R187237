@@ -1,6 +1,6 @@
 # MASTER PROGRESS — TalesRunner Server Emulator
 
-Last consolidated: 2026-12-18  
+Last consolidated: 2026-12-21  
 Repository: `Vaelith7K/Talesrunner-Thailand-Server-Emulator-2026-R187237`  
 Branch: `work/r187237-room-inner-opcode-compat`  
 Active Client profile: **R188607**
@@ -9,7 +9,7 @@ Active Client profile: **R188607**
 
 The project is in source adaptation and protocol-compatibility work for R188607. The server has a broad legacy foundation, but a source file or packet serializer existing does not mean the feature is correctly dispatched, persisted, or verified against the live Client. Track those evidence levels separately.
 
-**Current resume task:** Server-authoritative Type155 calculation. Client evaluator is proven: Type155 counts EmblemInfo rows whose linked Type-3 predicate succeeds; predicate's inventory leaf uses per-character Avatar Item cache. Server `MissionHolder.UpdateByCondition` only has a Type154 authoritative override for kind 15, so Type155 currently follows client-supplied achievedPoint. Continue from the Type155 StateContext and Server/Emblem crosswalk reports.
+**Current resume task:** R188607 Lobby Event — 2025 Atelier Event Channel Type 47. The active Lobby entry is the `GoToPark_169` control associated with the Atelier artwork, not the separate `EventChannelBtn` branch. The focused audit found Park-specific raw requests 296 (`PARK_ROOM_LIST_REQ`) and 545 (`MAKE_PARK_ROOM_REQ`) in the Client manifest but no corresponding Server RX routes. Generic room-list/create foundations exist; request-body compatibility and ACK sequence are not yet proven. Continue from `reports/R188607/R188607_Atelier_Type47_GoToPark_Server_Route_Audit.md`. Type155 is paused; do not resume it as the active task.
 
 ## Current foundation order
 
@@ -41,7 +41,7 @@ Within Lobby Core + Lobby Event:
 | Daily Mission | First-request per-account initialization path implemented | Static acceptance assertions added; execution/build/DB/live-client verification not performed |
 | Event Mission Status | Defensive malformed-request guard implemented | ACK body length constrained to 27 bytes; 23-byte field semantics unknown |
 | Collection Helper | Incomplete foundation | REQ 1747 still generic empty ACK; do not conflate with Collection Mission REQ 1083 |
-| Type155 | Client evaluator resolved; Server authority unresolved | Type155 counts qualifying EmblemInfo rows via recursive Type-3 predicates, using per-character Avatar Item inventory plus descriptor-specific fallback/auxiliary maps. Server kind-15 path does not recalculate Type155; establish authoritative Emblem metadata + inventory source before implementation |
+| Type155 | Paused / historical workstream | Client evaluator and prior Server authority gap are documented; resume only after the active Lobby Event / Type 47 task is completed or explicitly reprioritized |
 | Reward Step | Not implemented | ACK framing partially traced; grant/persistence transaction and trailing record fields unresolved |
 | MyRoom | Historical priority and prior investigations exist | Do not assume complete; consult project history/focused MyRoom reports before touching |
 | Inventory / Item lifecycle | Existing legacy source handlers exist | Must inventory actual R188607 dispatch reachability, DB writes and client verification |
@@ -67,7 +67,8 @@ Current 2026-12-18 changes are source-level implementations plus static acceptan
 
 - Whole server inventory: `reports/R188607/R188607_Whole_Server_Architecture_Inventory.md`
 - Multi-profile: `reports/R188607/R188607_Multi_Profile_Isolation_Audit.md`
-- Lobby Event: `reports/R188607/R188607_Lobby_Event_Foundation_Audit.md`
+- Lobby Event foundation: `reports/R188607/R188607_Lobby_Event_Foundation_Audit.md`
+- Atelier Type 47 / GoToPark route: `reports/R188607/R188607_Atelier_Type47_GoToPark_Server_Route_Audit.md`
 - Type155 primary: `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md`
 - Type155 resource crosswalk: `reports/R188607/R188607_Type155_Collective_Condition_Resource_Crosswalk.md`
 - Chronology: `.ai/AI_WORKLOG.md`
