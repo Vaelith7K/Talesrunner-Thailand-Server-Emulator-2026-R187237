@@ -91,12 +91,6 @@ The `EventChannelBtn` match at `0x141242FC5` continues into selector population 
 `AuctionResultBtn` is not `AuctionAdmitBtn`; the two child controls named `buyBtn` are also distinct: ReadyPopup `buyBtn` → AuctionRegist cmd10, while Bidding subdialog `buyBtn` → AuctionJoin cmd12 with two Int32 arguments (`+0xE0`, `+0xEC`, semantics unknown). Root `AuctionBtn` is a third, distinct control. Do not infer a shared action because these controls live in adjacent UI code or use related Auction GUI resources.
 
 
-### Bidding subdialog buyBtn → AuctionJoin request path (2026-12-21)
-- The `BiddingBtn` handler at `0x140185E70` registers its own child control named `buyBtn` on dialog owner +0x2B0 at callsite `0x1401863B9`; its callback descriptor points to `0x140189D10`. This is a different `buyBtn`/different popup callback from the AuctionAdmitBtn → ReadyPopup `buyBtn` → `0x140170D20` path.
-- Callback `0x140189D10` conditionally updates its own controller state (`+0xF0`, `+0xEC`) and then calls the verified `CNetClientManager::request_AuctionJoin` builder `0x140759C90` at callsite `0x14018A24E`. It passes two Int32 arguments in `edx` and `r8d`, loaded respectively from context fields `+0xE0` and `+0xEC`. The argument semantics are not established; do not assign field names by inference.
-- The Client builder serializes outer raw2170, nested command12 (AuctionJoin), followed by these two 32-bit arguments. Client ACK command13 parser branch `0x1407BD33C` reads one Int32 result/status; nonzero→generic error callback slot +0x3338, zero→Join success callback slot +0x33A0.
-- Keep four distinct TR Auction operations separate: Type47 activation GetAuctionInfo command4; AuctionResultBtn AttendanceResult command6; ReadyPopup buyBtn AuctionRegist command10/no args; Bidding subdialog buyBtn AuctionJoin command12/two Int32 args.
-
 ### AuctionReadyPopup buyBtn request path (2026-12-21)
 - The Type47 child-command dispatcher function `0x14016F6C0` compares `AuctionAdmitBtn` at `0x14016FDDD`. It creates/opens the AuctionReadyPopup through local UI helpers and then creates a callback descriptor with function pointer `0x140170D20`, registering it under child name `buyBtn` by calling `0x140181800` on dialog owner +0x290.
 - Callback `0x140170D20` calls the Client network manager, initializes outer opcode `0x087A` (= raw2170 TR Auction), writes nested command10 and submits through `0x1406E8F90`. It writes no arguments. Per the independently traced TR Auction nested request/ACK table, command10 is AuctionRegist and its expected nested ACK is11.
