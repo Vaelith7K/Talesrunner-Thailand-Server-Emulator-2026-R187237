@@ -886,3 +886,51 @@ Before implementing the authoritative Emblem catalog list, measure the active DB
 This correction supersedes the lookup-tree and missing-ItemDescEx skip interpretations in §§37–38 and the object-layer wording in §45. It does not invalidate the Emblem155 field identity or row bridge in §47: Emblem 155 still reads fdItemNum=41013 as its initial Base ItemDesc key, and its ItemDescEx row 41013 -> virtual 76183 / supply 76177 remains the loader relation for that descriptor.
 
 Evidence: uploaded R188607 Client SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4; Type155 enumerator 0x14104B110–0x14104B34F; Base ItemDesc manager accessor 0x140031CD0 and manager tree root 0x14298A300; `_loadItemDescEx` relation parser 0x140CC0CEA–0x140CC0F39; user-supplied active DB counts recorded in §§38–40 and resource/SQL bridge in §§33–34, 47. Static disassembly and prior user-supplied DB results only; no active DB query, production source/SQL change, build, or live Client test was performed in this correction.
+
+## 51. Read-only diagnostic to classify the parent Base ItemDesc route separately from ItemDescEx relations
+
+After §50, the missing DB dimension is the type of the **parent** Base ItemDesc at Emblem `fdItemNum`. The prior 261 Type-3 / 44 Type-4 result measured the virtual target descriptor type from ItemDescEx; it did not measure the parent descriptor type compared by the Type155 enumerator.
+
+Run this read-only aggregate in the active R188607 game database. It uses only the known columns `tblEmblemInfo.fdNum/fdType/fdItemNum`, `tblAvatarItemDesc.fdItemNum/fdType`, and `tblAvatarItemDescEx.fdNum`. It counts ItemDescEx relation rows without collapsing multiple `fdNum` rows into one: multiple rows may be intentional child edges for a Type-4 parent and must not be called duplicates automatically.
+
+```sql
+SELECT
+    q.emblemType,
+    q.parentType,
+    q.clientParentRoute,
+    q.itemExRelationRows,
+    COUNT(*) AS emblemRows
+FROM (
+    SELECT
+        e.fdNum AS emblemNum,
+        e.fdType AS emblemType,
+        b.fdType AS parentType,
+        COALESCE(x.relationRows, 0) AS itemExRelationRows,
+        CASE
+            WHEN b.fdItemNum IS NULL THEN 'MISSING_BASE_ITEMDESC'
+            WHEN b.fdType = 3 AND COALESCE(x.relationRows, 0) = 0 THEN 'TYPE3_NO_B0_RELATION'
+            WHEN b.fdType = 3 AND x.relationRows = 1 THEN 'TYPE3_SINGLE_B0_RELATION'
+            WHEN b.fdType = 3 AND x.relationRows > 1 THEN 'TYPE3_MULTIPLE_RELATIONS_REVIEW_ORDER'
+            WHEN b.fdType = 4 AND COALESCE(x.relationRows, 0) = 0 THEN 'TYPE4_EMPTY_CHILD_VECTOR'
+            WHEN b.fdType = 4 THEN 'TYPE4_CHILD_VECTOR_ROWS'
+            ELSE CONCAT('DIRECT_BASE_TYPE_', b.fdType)
+        END AS clientParentRoute
+    FROM tblEmblemInfo AS e
+    LEFT JOIN tblAvatarItemDesc AS b
+        ON b.fdItemNum = e.fdItemNum
+    LEFT JOIN (
+        SELECT fdNum, COUNT(*) AS relationRows
+        FROM tblAvatarItemDescEx
+        GROUP BY fdNum
+    ) AS x
+        ON x.fdNum = e.fdItemNum
+) AS q
+GROUP BY q.emblemType, q.parentType, q.clientParentRoute, q.itemExRelationRows
+ORDER BY q.emblemType, q.parentType, q.clientParentRoute, q.itemExRelationRows;
+```
+
+This query does not calculate ownership or the final Type155 count. It only separates: (1) initial Base ItemDesc lookup missing, (2) Type-3 parent with/without an ItemDescEx relation capable of setting +0xB0, (3) Type-4 parent with/without child-edge rows, and (4) non-Type-3/non-Type-4 parents routed directly to the recursive predicate. For Type-3 rows with more than one relation row, the exact first-link/order behavior must be compared with Client resource order before selecting a linked target. For Type-4 rows, the relationship rows represent child candidates; preserve every target and its Base ItemDesc +0x56 flag.
+
+Once this aggregate is available, run a second narrow detail query for Emblem 155 only to report parent `fdType`, relation count, each `fdVirtualItemDescNum` target and its `fdType`, and the corresponding `fdSupplyItemDescNum`. No Emblem count should be hard-coded to 305 until the parent-route population and recursive graph are reconstructed.
+
+Status: diagnostic prepared but not executed; all live DB counts mentioned in §§33–40 remain user-supplied prior results. No schema or production code changed.
