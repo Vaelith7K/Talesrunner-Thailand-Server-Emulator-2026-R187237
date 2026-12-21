@@ -91,3 +91,14 @@ The main resource contains two different Atelier entries that must not be confla
 The already-traced R188607 PPv2 resource selection is **PGNum 87**. Therefore row 82 being enabled does not mean the MissionBtn/LotteryBtn UI is selecting row 82, and it does not justify substituting PGNum 82 into the raw2184 command-0 request. Conversely, the PGNum87 resource's expired/disabled state remains a real Client-side configuration constraint for the traced PPv2 path. The two entries may have different board/reward purposes; their IDs and reward tables must remain distinct.
 
 This cross-check does not establish why the Client PPv2 still references PGNum87, whether another resource/version is loaded at runtime, or whether a server-side schedule is intended to override the Client resource. Resolve those questions by tracing the exact PPv2 PGNum read/use and live resource selection; do not silently switch the request to 82 or force-enable 87.
+
+
+## 7. Regression gate added to the consolidated workflow
+
+The existing manual compatibility workflow now invokes the focused R188607 acceptance scripts for:
+- EventChannelRenewal raw request capture;
+- PointGathering raw2184 dispatch isolation;
+- TR Auction raw2170 dispatch isolation;
+- My Atelier ItemCollection inner6 reward-claim isolation.
+
+These are static source acceptance checks. They protect route ordering, profile isolation, known request/ACK command associations and the rule that incomplete response contracts must not produce guessed ACKs or DB mutations. Their inclusion in the workflow does not mean they have passed in GitHub Actions: the workflow is still manual and was not dispatched in this change.
