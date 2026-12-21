@@ -1,78 +1,76 @@
 # MASTER PROGRESS — TalesRunner Server Emulator
 
-Last consolidated: 2026-12-21  
-Repository: `Vaelith7K/Talesrunner-Thailand-Server-Emulator-2026-R187237`  
-Branch: `work/r187237-room-inner-opcode-compat`  
+Last consolidated: 2026-12-22
+Repository: `Vaelith7K/Talesrunner-Thailand-Server-Emulator-2026-R187237`
+Branch: `work/r187237-room-inner-opcode-compat`
 Active Client profile: **R188607**
 
-## Executive state
+## Canonical work organization
 
-The project is in source adaptation and protocol-compatibility work for R188607. The server has a broad legacy foundation, but a source file or packet serializer existing does not mean the feature is correctly dispatched, persisted, or verified against the live Client. Track those evidence levels separately.
+The project is organized into exactly **nine primary work groups**. The canonical scope/ownership register is `.ai/WORK_REGISTRY.md`; the only active implementation queue is `.ai/NEXT_TASKS.md`.
 
-**Current resume task:** R188607 Lobby Event — 2025 Atelier Event Channel Type 47. `EventChannelBtn` → Type47 → `CTRWinterChannel2025Dlg` is source-traced; `GoToPark_169` is a separate Park control. Client activation gate consumes manager +0x9788 and accepts 148/149, but the Server LOGIN_OK field source is unresolved; the proposed TeamIndex write targeted the wrong reserve offset and has been reverted. After gate pass, activation sends ItemCollection raw2169/inner2/theme23 and TR Auction raw2170/cmd4. ArtDrawing and MyAtelier Group23 read actions use existing ItemCollection theme-value handling; MyAtelier GetBtn sends raw2169/inner6 and now has a ProfileId=R188607 capture-only guard because Client expects EVENT_REWARD_ACK inner7, not generic ACK5. CollectionType187 reward source/transaction and ACK7 rows remain unresolved. Mission/Lottery raw2184 and TR Auction raw2170 are also capture-only. Next resolve the MyAtelier individual reward source/ACK, PointGathering response contract, TR Auction data/ACK contract, and LOGIN_OK gate field. Type155 remains paused.
+**Current execution priority: G01 — Lobby Event.** G02–G09 are registered scope groups, not parallel active implementation queues. Type155, Type49, MyRoom, PC Room, Emblem and other named topics remain preserved as owned sub-work under their group; they are not deleted, but they must not divert work from G01.
 
-## Current foundation order
+## Nine primary groups
 
-1. Cross-cutting service topology, startup/session lifecycle, profile isolation.
-2. Lobby Core + Lobby Event.
-3. Account / Player Data.
-4. Inventory + Item Lifecycle.
-5. Currency + Economy Transaction.
-6. Event / Reward Framework.
-7. Character / Avatar / Stat.
-8. Social / Community.
-9. Room / Gameplay.
-10. Relay, deployment, operational hardening and full-system verification are cross-cutting gates.
+1. G01 Lobby Event — ACTIVE; work first.
+2. G02 Account / Player Data — queued.
+3. G03 Inventory / Item Lifecycle — queued.
+4. G04 Currency / Economy — queued.
+5. G05 Event / Reward Framework — queued.
+6. G06 Character / Avatar / Stats — queued.
+7. G07 Social / Community — queued.
+8. G08 Room / Gameplay — queued.
+9. G09 Platform / Protocol / Operations — queued.
 
-Within Lobby Core + Lobby Event:
-1. Event Lobby Bootstrap
-2. Daily Mission / Event Status
-3. Collection Helper Foundation
-4. Season Pass
-5. Schedule / Point / Lucky Bag
-6. Consolidated changes + full build + live Client test
+## G01 current technical state
 
-## Status by active workstream
+- Type47 control path source-traced: `EventChannelBtn` → selector population/selection → Type47 factory → `CTRWinterChannel2025Dlg`.
+- `GoToPark_169` is a separate Park control; never conflate it with Event Channel.
+- Client activation gate reads manager +0x9788 and accepts 148/149. The actual Server LOGIN_OK field source remains unresolved. The previous wrong reserve-field patch was reverted and must not be reapplied.
+- After gate pass, activation sends raw2169 / ItemCollection inner2 theme23 flag0 and raw2170 / TR Auction command4.
+- ArtDrawing and Group23 read requests use the existing ItemCollection theme-value path.
+- My Atelier GetBtn sends raw2169/inner6; Client expects inner7 EVENT_REWARD_ACK. Server has a ProfileId=R188607 capture-only guard; reward source/transaction/ACK semantics remain unresolved.
+- PointGathering raw2184 and TR Auction raw2170 remain capture-only where contracts are incomplete.
+- No full Build/live Client completion is claimed.
 
-| Workstream | Current state | Evidence / remaining |
+## Other group state (registered, not active)
+
+| Group | Known work owned by group | Execution state |
 |---|---|---|
-| Multi-profile architecture | Per-session profile context implementation and audit exist | Continue auditing all connection/bridge paths and static mutable state; see Multi Profile Isolation Audit |
-| Lobby Event Type47 | Control/activation path source-traced; several feature requests mapped; MyAtelier individual reward fail-closed guard added | EventChannelBtn → Type47 → Atelier confirmed. Gate needs +0x9788=148/149 but Server field source open. Activation raw2169 ItemCollection/theme23 + raw2170 TR Auction/cmd4. ArtDrawing + MyAtelier Group23 reads use existing theme-value path. MyAtelier GetBtn raw2169/inner6 is intercepted; Client expects ACK7 status/count/reward pairs, but CollectionType187 reward transaction/data source is unknown. PointGathering/TR Auction also capture-only. No build/live-client verification |
-| Daily Mission | First-request per-account initialization path implemented | Static acceptance assertions added; execution/build/DB/live-client verification not performed |
-| Event Mission Status | Defensive malformed-request guard implemented | ACK body length constrained to 27 bytes; 23-byte field semantics unknown |
-| Collection Helper | Incomplete foundation | REQ 1747 still generic empty ACK; do not conflate with Collection Mission REQ 1083 |
-| Type155 | Paused / historical workstream | Client evaluator and prior Server authority gap are documented; resume only after the active Lobby Event / Type 47 task is completed or explicitly reprioritized |
-| Reward Step | Not implemented | ACK framing partially traced; grant/persistence transaction and trailing record fields unresolved |
-| MyRoom | Historical priority and prior investigations exist | Do not assume complete; consult project history/focused MyRoom reports before touching |
-| Inventory / Item lifecycle | Existing legacy source handlers exist | Must inventory actual R188607 dispatch reachability, DB writes and client verification |
-| Currency / Economy | Existing legacy source foundation | Transaction correctness and R188607 compatibility need audit |
-| Character / Avatar / Stat | Existing legacy source foundation and historical MyRoom/stat work | Preserve stat support; verify item-slot and profile-specific paths |
-| Social / Community | Community service exists | Full handler/data/persistence inventory still required |
-| Room / Gameplay | RoomServer and packet handlers exist | Full protocol coverage and R188607 runtime verification still required |
-| Build / CI / deployment | Partial workflow coverage | Existing CI does not establish full solution build; expand after baseline audit |
+| G02 Account / Player Data | Account/session/player state; PC Room entitlement source pending ownership proof | Queued |
+| G03 Inventory / Item Lifecycle | Type3/Type4, item descriptor crosswalk, inventory ownership/lifecycle | Queued |
+| G04 Currency / Economy | Currency/point balances, spend/earn transactions | Queued |
+| G05 Event / Reward Framework | Type155 authoritative condition, Type49 pending Client classification, Reward Step, reusable reward/Emblem mission data | Queued |
+| G06 Character / Avatar / Stats | MyRoom, SaveCharSetting, costume, avatar and stat preservation | Queued |
+| G07 Social / Community | Friend, Guild, community membership and routing | Queued |
+| G08 Room / Gameplay | Room lifecycle, game modes, results, Park navigation only if proven part of this domain | Queued |
+| G09 Platform / Protocol / Operations | Profile isolation, opcode/transport infrastructure, Relay, startup, CI/deployment | Queued |
 
 ## Verification rules
 
 Use explicit labels:
-- **Static analysis:** source/binary/resource inspection only.
-- **Source assertions:** tests/scripts added but not necessarily executed.
-- **Test executed:** include command and observed result.
-- **Build verified:** identify exact configuration and successful output.
-- **DB/runtime verified:** actual DB/server run evidence.
-- **Live Client verified:** actual R188607 interaction evidence.
+- Static analysis
+- Source inspection / source assertions
+- Test executed (include command and observed result)
+- Build verified (exact configuration and output)
+- DB/runtime verified
+- Live R188607 Client verified
 
-Current 2026-12-18 changes are source-level implementations plus static acceptance assertions unless a later worklog entry explicitly records stronger evidence. Do not claim complete systems from partial subcomponents.
+A handler or serializer existing in source is not proof of reachability or compatibility. Do not report completion percentages without a defined denominator and evidence threshold.
 
-## Canonical detail reports
+## Canonical detail sources
 
+- Scope and task ownership: `.ai/WORK_REGISTRY.md`
+- Active tasks: `.ai/NEXT_TASKS.md`
 - Whole server inventory: `reports/R188607/R188607_Whole_Server_Architecture_Inventory.md`
 - Multi-profile: `reports/R188607/R188607_Multi_Profile_Isolation_Audit.md`
 - Lobby Event foundation: `reports/R188607/R188607_Lobby_Event_Foundation_Audit.md`
-- Atelier Type 47 control separation: `reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md`
-- Type155 primary: `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md`
-- Type155 resource crosswalk: `reports/R188607/R188607_Type155_Collective_Condition_Resource_Crosswalk.md`
-- Chronology: `.ai/AI_WORKLOG.md`
+- Type47 control separation: `reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md`
+- Detailed chronological work: `.ai/AI_WORKLOG.md`
+- Cross-session technical continuity: `.ai/AI_CONTINUITY.md`
+- Previous detailed task queue (preserved): `.ai/archive/NEXT_TASKS_pre_registry_20261222.md`
 
-## Continuation
+## Session startup
 
-Read `.ai/AI_CONTINUITY.md` first. Then open only the focused report for the active task. Update this dashboard only when a meaningful status/evidence boundary changes.
+Read `.ai/WORK_REGISTRY.md` first, then `.ai/NEXT_TASKS.md`, then `.ai/AI_CONTINUITY.md` and the focused G01 report. Check branch HEAD before every write. Work only on G01 until it passes its acceptance gates or the user explicitly changes priority.
