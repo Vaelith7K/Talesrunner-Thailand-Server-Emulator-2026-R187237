@@ -36,7 +36,9 @@ Do not start Type155, Type49, MyRoom, PC Room, Emblem, or unrelated system imple
    - Keep current R188607 inner6 capture-only guard fail-closed until evidence supports implementation.
 
 5. **G01-005 — Remaining Lobby Event controls and mission status**
-   - Trace SeasonPassBtn, ExchangeBtn, CollectionBtn and remaining child actions from R188607 Client callsites.
+   - **Season Pass GetBtn protocol milestone:** Client `GetBtn` sends raw outer 1000 with `PassKind:Int32`, constant byte 3, `GroupIndex:Byte`, trailing byte 0. Client expects raw1743 Reward ACK: status, count, 20-byte rows, then one metadata block (two Int32, two bool bytes, two Int64, subCount and 3-byte subrecords). R188607 raw1000 is now intercepted before the legacy switch and remains capture-only. See `R188607_NewSeasonPass_Client_DataAndProtocol.md`.
+   - **Season Pass data milestone:** Atelier Kind19/Group1 has Free and Plus reward tracks, 50 levels each; all 100 reward-map entries resolve to Client reward-detail rows. Ticket items are 132379/132380, CompetitionEventType34. This does not prove the live DB transaction or meaning of every ACK field. Keep raw1000 capture-only until PassKind/GroupIndex runtime mapping, authoritative user state and duplicate-safe claim transaction are proven.
+   - Trace the remaining SeasonPassBtn child actions, ExchangeBtn, CollectionBtn and other feature callbacks from R188607 Client callsites.
    - Resolve Event Mission Status ACK field semantics and Lobby Quest User Info payload.
    - Do not conflate Emblem Event List/User Info with Lobby Event.
 
