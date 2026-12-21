@@ -2848,3 +2848,31 @@ The existing Server `CharacterAvatarItemRepository` maps `usp_getCharacterAvatar
 Do not invent expiry filtering from this leaf: the inspected successful-cache branch shown here reads the ItemInfo count at +0x1A and applies the descriptor gates, but does not test a timestamp/expiry field in this function. Do not invent semantics for +0x4C or +0x02; preserve them as explicit descriptor fields until their resource meanings are independently mapped.
 
 Evidence: uploaded R188607 Client SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4; leaf 0x141288B00–0x141288C4D, cache lookup helper call 0x141287860, fallback calls 0x141288A80 and 0x141288AC0; current branch `CharacterAvatarItemRepository.cs`, `ItemHandle.cs`, and `GET_AVATAR_ITEMS_ACK.cs`. Static source/disassembly review only; no DB execution, C# build, or live Client test was performed.
+
+
+## 119. `_loadItemDescEx` constructs Type-3 link and Type-4 child edges from fdVirtualItemDescNum
+
+Direct caller tracing now names the exact resource consumed by the descriptor-relation parser.
+
+- The large item-manager initializer at `0x141906630–0x1419098B2` constructs the resource path `script\\ClientItemInfo\\tblAvatarItemDescEx.txt` at `0x141908387` (string at `0x141D87220`) and passes its parsed string object as the fifth argument to `0x140CE5200`.
+- `0x140CE5200` calls `0x140CC02E0` with that fifth argument. The parser's error string at `0x141E81318` names `CClientItemList::_loadItemDescEx`, confirming that `0x140CC02E0` processes `tblAvatarItemDescEx.txt`.
+- For each parsed row, the parser resolves the first numeric key to the current base ItemDesc record (`rsi`) and the second numeric key to a referenced ItemDesc record (`rbx`). It branches on the current record's type DWORD at `+0x20`.
+
+### Resource-field mapping
+
+The six resource columns in the R188607 schema are `fdNum`, `fdVirtualItemDescNum`, `fdSupplyItemDescNum`, `fdHasExpireTime`, `fdExpireMinute`, and `fdCount`.
+
+- The first token (`fdNum`) selects the current descriptor record.
+- The second token (`fdVirtualItemDescNum`) selects the referenced descriptor pointer. For current Type 4 records, the parser appends this target pointer to the current record's vector `+0xD0`, and appends the current parent pointer to the target's reverse-reference vector `+0xE8` (`0x140CC0E8F–0x140CC0EB6`). For non-Type-4 records, it fills current `+0xB0` if empty and appends the current record to the target's reverse vector `+0xB8` (`0x140CC0EF7–0x140CC0F39`); it also copies the target's character/position/kind words into the current record.
+- The third token (`fdSupplyItemDescNum`) is parsed separately and stored as the scalar descriptor field at `+0x90` under the parser's type/count gates. It is not the pointer appended to the Type-4 `+0xD0` vector.
+- The fourth token is compared with the literal `TRUE` and stored as the boolean at `+0x8A` (`0x140CC0F8D–0x140CC0FC2`).
+
+### Consequence for the Server model
+
+`ItemHolder.LoadItemInfo()` currently assigns `m_iSupplyItemDescNum` from the stored-procedure column `supplyItemDescNum` and, for Type 4, adds that value to `m_packageItemNums`. This is the third `fdSupplyItemDescNum` field. It does **not** reproduce the Client's Type-4 child edge, which is built from the second field `fdVirtualItemDescNum` and stored as a descriptor pointer in `+0xD0`.
+
+For Emblem 155, the resource row `41013,76183,76177,false,0,100` therefore represents: ItemDescEx key `41013`; virtual descriptor link `76183`; supply descriptor scalar `76177`; HasExpireTime `false`; expire minute `0`; count `100`. The Type155 recursive graph must use `76183` for the virtual relation, not substitute `76177` just because the Server has `m_packageItemNums`.
+
+This closes the source-field identity for the two relation families. It does not yet prove the live Type155 candidate's final inventory result: the resolved target's `fdType`, child +0x56 flag, deeper descriptor edges, per-character inventory count consumption, auxiliary paths, and fallback membership still need to be implemented and tested.
+
+Evidence: uploaded Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; direct disassembly `0x141908387`, `0x140CE5200`, `0x140CC02E0`, `0x140CC0CEA–0x140CC0FC2`; resource schema snapshot for `tblAvatarItemDescEx`; Server `AgentServer.Holders/ItemHolder.cs` lines 58–93.
