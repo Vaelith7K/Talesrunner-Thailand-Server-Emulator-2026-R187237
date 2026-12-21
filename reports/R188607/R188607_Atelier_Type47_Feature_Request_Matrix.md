@@ -8,7 +8,7 @@
 
 ## Ground rules
 
-The top-level `EventChannelBtn` → catalogue Type47 → `CTRWinterChannel2025Dlg` path is a local Client UI transition with a TeamIndex gate. It does not itself submit the feature requests below. Every row is treated as a separate action path; nearby names, related GUI files and shared classes do not prove the same business request.
+The top-level `EventChannelBtn` → catalogue Type47 → `CTRWinterChannel2025Dlg` path includes a TeamIndex gate and, once it passes, an automatic two-request initialization burst. These two sends belong to the Type47 activation method itself; they are separate from subsequent click actions on AuctionBtn, AuctionResultBtn, ArtDrawingBtn or other controls. Every row is treated as a separate action path.
 
 Keep `GoToPark_169`, `AuctionBtn`, `AuctionAdmitBtn`, `AuctionResultBtn`, `ArtDrawingBtn`, `SeasonPassBtn`, `ExchangeBtn`, `CollectionBtn`, `MyAtelierBtn`, `MissionBtn` and `LotteryBtn` distinct.
 
@@ -16,6 +16,7 @@ Keep `GoToPark_169`, `AuctionBtn`, `AuctionAdmitBtn`, `AuctionResultBtn`, `ArtDr
 
 | Control / action | Proven Client path | Wire contract proven | Server status |
 |---|---|---|---|
+| Type47 dialog activation (`CTRWinterChannel2025Dlg` vtable slot +8, method `0x14016CCC0`) | After the TeamIndex gate passes, activation calls request builders `0x1407592B0` then `0x140759B70` | First raw 2169 / ItemCollection inner2 / theme23 / flag0; second raw 2170 / TR Auction nested command4 (GetAuctionInfo), no args. The optional preceding child lookup can be null and still branches to the ItemCollection builder; both requests are on the activation path | Raw 2169 uses existing ItemCollection handler/serializer; raw 2170 is captured by `TRAuctionR188607Handle` without ACK until Auction response/data semantics are grounded |
 | `MissionBtn` | Type47 dispatcher `0x14016F630` → mission dialog at +0x248 → initializer `0x14020FF90` → builder `0x140756F00` → send `0x1406E8F90` | Outer raw 2184 PointGathering; nested command 0; one Int32 argument = 0 | R188607 capture-only route `PointGatheringR188607Handle`; ACK/data model not implemented |
 | `LotteryBtn` | Same dispatcher; lottery dialog at +0x250; initializer callsite `0x14022523E` calls `0x140756F00` | Outer raw 2184; nested command 0; one Int32 argument = 0 | Same capture-only handler; no invented Lottery ACK |
 | `AuctionResultBtn` | Dispatcher branch at `0x14016FFAA` builds command and submits at `0x1406E8F90` | Outer raw 2170 TR Auction; nested command 6 (AttendanceResult); no arguments; expected nested ACK 7 | R188607 raw-2170 capture-only route `TRAuctionR188607Handle`; ACK semantics/data source pending |
@@ -34,7 +35,7 @@ Keep `GoToPark_169`, `AuctionBtn`, `AuctionAdmitBtn`, `AuctionResultBtn`, `ArtDr
 - R188607 opcode manifest mapping: raw 2169 → logical 2177, `ItemCollection_PROTOCOL`.
 - Existing receive route: `ClientConnection` → `LobbyHandle.Handle_ItemCollectionProtocol`.
 - For the established `inner=2` and nonzero theme path, the corrected handler selects the existing theme-value ACK; `PackedItemCollectionValueAck` emits nested inner command 5.
-- The Type47/ArtDrawing shared controller's conditional request is `inner=2, theme=23, flag=0`. This matches Atelier My Atelier Collection Group 23 in Client resources. This establishes server response-path compatibility, not that every Collection/ArtDrawing click sends this exact request.
+- The Type47 activation method itself automatically sends `inner=2, theme=23, flag=0` on raw2169 after the gate passes. ArtDrawing has a separate controller path that can also issue the same request conditionally when its internal +0x260 field equals1. This matches Atelier My Atelier Collection Group23 in Client resources. Server response-path compatibility is established; do not conflate the activation send with later Collection/ArtDrawing click actions.
 - No duplicate ItemCollection handler was added.
 
 ### TR Auction — raw 2170
@@ -66,6 +67,8 @@ R188607 PPv2 selects `PGNum=87`. Client `essenpointgathering.txt` row 87 is “A
 ## Verification boundary
 
 - Static Client binary/resource and Server source inspection only.
+- Type47 activation-time raw2169 inner2/theme23 and raw2170 command4 requests are confirmed at callsites `0x14016D06F` and `0x14016D07C` inside activation method `0x14016CCC0`.
+
 - The TR Auction and PointGathering capture handlers are profile-guarded and added to `AgentServer.csproj`.
 - Static acceptance scripts exist for raw2170/raw2184 and ItemCollection route compatibility; they were not executed.
 - No Release build, database runtime test or live Client test has been performed.
