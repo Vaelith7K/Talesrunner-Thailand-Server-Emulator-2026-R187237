@@ -11,12 +11,13 @@ Source of truth:
 - `.ai/AI_CONTINUITY.md`
 
 1. Keep Lobby controls separate: `EventChannelBtn` is the Event Channel control; `GoToPark_169` is a different Park-related button. Park raw 296/545 are unrelated.
-2. **Completed by static trace:** `EventChannelBtn` → selector population/selection → Type47 factory → `CTRWinterChannel2025Dlg` constructor/activation.
-3. **Source change committed:** for ProfileId R188607, LOGIN_OK writes Atelier `TeamIndex1=148` into Client manager +0x9788 (body bytes 169–170). The Type47 gate accepts 148/149. A later PartyUserInfo ACK can override the value with persisted PartyType; a warning now exposes this case. Do not falsify or suppress party data without live evidence.
-4. Live-test login and Type47 page activation; inspect whether PartyUserInfo overrides the field and whether the page gate passes.
-5. Identify the first actual packet sent by an Atelier sub-feature button (Mission, Collection, Season Pass, Exchange, Auction, ArtDrawing, Lottery). The Type47 page activation function itself does not send a packet.
-6. Match each proven request to R188607 raw opcode, body, Client receive parser and Server ACK serializer; implement only exact contracts.
-7. Build and live-test Lobby → Event Channel → 2025 Atelier and its first feature path.
+2. **Completed by static trace:** `EventChannelBtn` → selector population/selection → Type47 factory → `CTRWinterChannel2025Dlg` constructor/activation. Top-level activation itself does not directly send the feature packets.
+3. **Source change committed:** for ProfileId R188607, LOGIN_OK writes Atelier `TeamIndex1=148` into Client manager +0x9788 (body bytes 169–170). The Type47 gate accepts 148/149. A later PartyUserInfo ACK can override it with persisted PartyType; a warning exposes this case. Do not falsify/suppress party membership.
+4. **Feature request routes partially traced:** MissionBtn and LotteryBtn → raw 2184 PointGathering command 0 / argument 0; AuctionResultBtn → raw 2170 TR Auction command 6; ArtDrawingBtn controller conditionally → raw 2169 ItemCollection command 2 / theme 23. See `reports/R188607/R188607_Atelier_Type47_Feature_Request_Matrix.md`.
+5. R188607 raw 2170 and raw 2184 have guarded capture-only adapters before the shared logical dispatch; they intentionally send no ACK while payload response/DB semantics are incomplete. Preserve raw2162 → logical2170 Thank Offering and raw2169 → logical2177 ItemCollection.
+6. Resolve PointGathering response schema/data owner and expired PGNum87 schedule; complete TR Auction ACK and authoritative persistence/data contract. Do not force-enable PG87 or invent reward rows.
+7. Trace remaining AuctionBtn/AuctionAdmit popup controls, SeasonPassBtn, ExchangeBtn, CollectionBtn, MyAtelierBtn and ArtDrawing subcontrols. Keep each click path distinct.
+8. Live-test LOGIN_OK TeamIndex 148 and whether PartyUserInfo overwrites it; then build and live-test Lobby → Event Channel → 2025 Atelier after feature contracts are grounded.
 
 **Do not resume Type155 as P0.** Type155 remains documented historical work and is paused while Lobby Event Type 47 is the active priority.
 
