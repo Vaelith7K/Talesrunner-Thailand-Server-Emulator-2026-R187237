@@ -661,6 +661,16 @@ namespace AgentServer.Network.Connections
 					ItemCollectionR188607Handle.HandleProtocol(this, packetReader.Buffer);
 					return;
 				}
+				// R188607 New Season Pass GetBtn is raw outer 1000. It collides with
+				// the legacy logical ARCHIVE_ARTIFACT_EXCHANGE_ACK value; intercept the
+				// original wire opcode before the shared switch. Reward ACK 1743 is also
+				// not sent through the shared TX map because 1743 maps to raw 1653.
+				if (isR188607Profile && CurrentAccount != null && CurrentAccount.isLogin
+					&& SeasonPassR188607Handle.Handles(wire))
+				{
+					SeasonPassR188607Handle.HandleProtocol(this, packetReader.Buffer);
+					return;
+				}
 				// First-pass EventChannelRenewal capture: route by the verified R188607
 				// raw Client opcode before the legacy logical switch. Payload serializers
 				// and ACK bodies remain deliberately withheld until their Client contract
