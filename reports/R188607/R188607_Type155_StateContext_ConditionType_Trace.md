@@ -1108,3 +1108,40 @@ The current Server branch's opcode table contains these symbolic opcode definiti
 Do not substitute the storage save-item list for MembershipItemInfo. Do not add speculative packet serializers or DB reads. Next, resolve the two Client virtual callbacks (+0x338, +0x1AB8) to their receiver methods, determine the exact item-key source and lifecycle, then compare with the current R188607 Server request/ACK route and database contract.
 
 Evidence: uploaded Client SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4; dispatch switch 0x1406C7380; raw-6 parser 0x1406C7D47–0x1406C7E42; raw-430 parser 0x1406DEDE6 / helper 0x1407AA0E0; branch file AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs; AgentServer/AgentServer.Network.Connection/ClientConnection.cs; AgentServer/AgentServer.Packet.Send/MachineKeepItem.cs. Static disassembly and source inspection only; no production code, SQL, build, runtime or live-client test.
+
+
+## 55. PC Room and Membership ACK receiver boundary — Client callback ABI confirmed
+
+A focused second pass over the exact R188607 executable resolves the callback call sites more precisely. It also corrects the earlier shorthand that treated both callbacks as if they belonged to one receiver object.
+
+### RawWire 6 — `eServer_GET_PCROOMITEM_INFO`
+
+- Client dispatch case target: `0x1406C7D47`.
+- The parser constructs a temporary collection at `[rsp+0x3918]`. It reads the fixed header and variable record collection before the dispatch tail.
+- At `0x1406C7E18..0x1406C7E38`, it loads the receiver from `[client+0x6610]`, reads that object's vtable pointer, loads vtable slot `+0x338`, and calls it with the parsed collection pointer in RDX.
+- This is a one-argument collection callback on the object stored at Client offset `+0x6610`. It is not the same receiver used by the Membership parser.
+- The callback target's concrete method body and the downstream write to predicate context tree `+0xE78` are still not resolved. Do not label the callback as the PC Room fallback-map writer yet.
+
+### RawWire 430 → Logical 712 — `eServer_GET_MEMBERSHIPITEM_INFO`
+
+- Client dispatch case target: `0x1406DEDE6`, which calls `0x1407AA0E0`.
+- `0x1407AA0E0` reads exactly one BYTE into a local at `[rsp+0x30]`.
+- At `0x1407AA0FF..0x1407AA113`, it loads a different receiver from `[client+0x6618]`, reads that object's vtable pointer, and tail-dispatches through slot `+0x1AB8`, passing the byte in EDX.
+- This is a one-byte callback on the object stored at Client offset `+0x6618`; it is not a collection callback and not the `+0x6610` object used by RawWire 6.
+- The callback target's concrete method body and any write to predicate context tree `+0xE88` remain unresolved. The opcode name alone is not sufficient proof that the destination is the KeepItemList fallback tree.
+
+### Server integration consequence
+
+- The branch's R188607 opcode table declares RawWire 6 → Logical 6 and RawWire 430 → Logical 712.
+- `ClientConnection` has a request handler for Logical 80 (`GET_AVATAR_ITEMS_REQ`), which feeds the Avatar Item cache used by Type155, but no corresponding inbound request dispatch for Logical 6 or Logical 712 was found in the inspected dispatch switch.
+- The inspected tracked Server source contains no dedicated outbound packet serializer for either `GET_PCROOMITEM_INFO` or `GET_MEMBERSHIPITEM_INFO`. The opcode enum/table entries alone do not send either packet and do not populate the two predicate fallback sets.
+- Therefore the current Server cannot claim complete parity for the Type155 fallback branches. Implementing a guessed response from `MachineKeepItem`, set-item metadata, or generic inventory rows would be incorrect: those are not yet proven to be the Client's two callback inputs.
+- Required next proof is the vtable owner/initializer for objects at Client offsets `+0x6610` and `+0x6618`, followed by the concrete methods in slots `+0x338` and `+0x1AB8`. Only after those methods reveal the key/value schema and lifetime can the matching R188607 Server serializers and authoritative data providers be designed.
+
+### Reproducible static evidence
+
+- Raw 6 callback: `0x1406C7E18..0x1406C7E38`.
+- Raw 430 dispatch: `0x1406DEDE6..0x1406DEDF9`.
+- Raw 430 parser and virtual tail-call: `0x1407AA0E0..0x1407AA113`.
+- Binary: uploaded `trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Static disassembly and tracked-source inspection only. No runtime packet capture or live Client test was performed.
