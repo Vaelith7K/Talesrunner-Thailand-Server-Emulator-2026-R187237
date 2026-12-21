@@ -236,3 +236,17 @@ The parser's internal token-index namespace starts at 3 for the first Emblem row
 The two rows must remain distinct. The second row is associated with `fdFarmItemNum` and is not substituted for the ItemDescEx key used by the Type155 Emblem enumerator.
 
 Source files: Research repository `script/mission/tblEmblemInfo.txt` and `script/clientiteminfo/tblavataritemdescex.txt` (blob IDs in §47 of the Server/Mission crosswalk), plus the uploaded R188607 Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. This is static resource/disassembly evidence; it does not identify the base descriptor type or establish the Type-4 child graph for Emblem 155.
+
+
+## 11. `_loadItemDescEx` proves which ItemDescEx field becomes the recursive edge
+
+The item-manager initialization passes `script\\ClientItemInfo\\tblAvatarItemDescEx.txt` to `CClientItemList::_loadItemDescEx` (`0x140CC02E0`). The loader parses row fields in order and builds two different relation shapes:
+
+- `fdNum` selects the current base ItemDesc record.
+- `fdVirtualItemDescNum` selects a referenced base ItemDesc record. If the current descriptor is Type 4, the referenced pointer is appended to parent `+0xD0` and the parent is added to child `+0xE8`. For non-Type-4, the referenced pointer is stored in parent `+0xB0` (first link) and the parent is added to target `+0xB8`.
+- `fdSupplyItemDescNum` is parsed as an integer scalar at `+0x90`; it is not the child pointer inserted into Type-4 `+0xD0`.
+- `fdHasExpireTime` is parsed as TRUE/FALSE into byte `+0x8A`.
+
+For Emblem155, the exact row `41013,76183,76177,false,0,100` therefore has distinct virtual-link ID `76183` and supply ID `76177`. This means the Server's `m_packageItemNums` value sourced from `supplyItemDescNum` cannot stand in for the Client's recursive virtual-link graph.
+
+Evidence: uploaded R188607 Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; call chain `0x141908387 -> 0x140CE5200 -> 0x140CC02E0`; relation construction at `0x140CC0E8F–0x140CC0F39`; boolean parse at `0x140CC0F8D–0x140CC0FC2`.
