@@ -600,7 +600,7 @@ namespace AgentServer.Network.Connections
 				num = packetReader.ReadLEUInt16();
 				ushort wire = num;
 				bool isR188607SpecialRawOpcode = string.Equals(Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase)
-					&& (wire == 824 || wire == 561 || wire == 1378 || wire == 191 || wire == 2168);
+					&& (wire == 824 || wire == 561 || wire == 1378 || wire == 191 || wire == 2168 || wire == 2170);
 				bool rxMappingApplied;
 				num = Profile.Rx.Resolve(wire, out rxMappingApplied);
 				ProtocolDump.Rx(wire, num, packetReader.Buffer, CurrentAccount.isLogin, IP, ConnectionId, rxMappingApplied);
@@ -664,6 +664,16 @@ namespace AgentServer.Network.Connections
 				// R188607 Stock Exchange is a dedicated raw outer protocol. Its handler is
 				// profile-guarded and currently validates/captures the proven request contract only;
 				// it deliberately withholds state mutation and fabricated ACKs until persistence rules exist.
+				// R188607 raw 2170 is the Client TR_Auction nested protocol. The legacy
+				// logical opcode 2170 is Thank Offering, reached through raw 2162 in the
+				// profile manifest. Intercept raw 2170 before the shared logical switch so
+				// it can never be parsed as Thank Offering. ACKs remain withheld until the
+				// Auction payload/DB contract is source-grounded.
+				if (isR188607Profile && wire == 2170 && CurrentAccount != null && CurrentAccount.isLogin)
+				{
+					TRAuctionR188607Handle.HandleProtocol(this, packetReader.Buffer);
+					return;
+				}
 				if (isR188607Profile && wire == 2168 && CurrentAccount != null && CurrentAccount.isLogin)
 				{
 					StockExchangeR188607Handle.HandleProtocol(this, packetReader.Buffer);
