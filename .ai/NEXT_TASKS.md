@@ -10,12 +10,13 @@ Source of truth:
 - `reports/R188607/R188607_Lobby_Event_Foundation_Audit.md`
 - `.ai/AI_CONTINUITY.md`
 
-1. Keep Lobby controls separate: `EventChannelBtn` is the Event Channel control; `GoToPark_169` is a different Park-related button. Do not use Park raw opcodes 296/545 as Event Channel bootstrap/Join evidence.
-2. Trace the actual `EventChannelBtn` action binding/callback into the R188607 Event Channel type 47 / catalogue index 45 route.
-3. Follow the callback through 2025 Atelier Lobby GUI initialization and identify the first actual network request (if any).
-4. Map that request to an existing R188607 Server handler/serializer or implement only the proven missing contract. Do not fabricate ACK bodies.
-5. Then validate the Atelier Lobby feature pages (Mission, Collection, Season Pass, Exchange, Auction, ArtDrawing, Lottery) as separate request/response paths.
-6. Build and live-test Lobby → Event Channel → 2025 Atelier only after the bootstrap contract is source-grounded.
+1. Keep Lobby controls separate: `EventChannelBtn` is the Event Channel control; `GoToPark_169` is a different Park-related button. Park raw 296/545 are unrelated.
+2. **Completed by static trace:** `EventChannelBtn` → selector population/selection → Type47 factory → `CTRWinterChannel2025Dlg` constructor/activation.
+3. **Source change committed:** for ProfileId R188607, LOGIN_OK writes Atelier `TeamIndex1=148` into Client manager +0x9788 (body bytes 169–170). The Type47 gate accepts 148/149. A later PartyUserInfo ACK can override the value with persisted PartyType; a warning now exposes this case. Do not falsify or suppress party data without live evidence.
+4. Live-test login and Type47 page activation; inspect whether PartyUserInfo overrides the field and whether the page gate passes.
+5. Identify the first actual packet sent by an Atelier sub-feature button (Mission, Collection, Season Pass, Exchange, Auction, ArtDrawing, Lottery). The Type47 page activation function itself does not send a packet.
+6. Match each proven request to R188607 raw opcode, body, Client receive parser and Server ACK serializer; implement only exact contracts.
+7. Build and live-test Lobby → Event Channel → 2025 Atelier and its first feature path.
 
 **Do not resume Type155 as P0.** Type155 remains documented historical work and is paused while Lobby Event Type 47 is the active priority.
 
