@@ -651,6 +651,16 @@ namespace AgentServer.Network.Connections
 				}
 				bool isR187237Profile = string.Equals(Profile.ProfileId, "R187237", StringComparison.OrdinalIgnoreCase);
 				bool isR188607Profile = string.Equals(Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase);
+				// R188607 My Atelier individual reward: raw ItemCollection 2169 / inner 6.
+				// Its Client consumes EVENT_REWARD_ACK inner 7 (status + count + reward pairs),
+				// unlike the generic theme-value ACK inner 5. Capture before logical 2177
+				// dispatch so it cannot receive an incompatible fallback response.
+				if (isR188607Profile && CurrentAccount != null && CurrentAccount.isLogin
+					&& ItemCollectionR188607Handle.Handles(wire, packetReader.Buffer))
+				{
+					ItemCollectionR188607Handle.HandleProtocol(this, packetReader.Buffer);
+					return;
+				}
 				// First-pass EventChannelRenewal capture: route by the verified R188607
 				// raw Client opcode before the legacy logical switch. Payload serializers
 				// and ACK bodies remain deliberately withheld until their Client contract
