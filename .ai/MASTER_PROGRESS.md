@@ -9,7 +9,7 @@ Active Client profile: **R188607**
 
 The project is in source adaptation and protocol-compatibility work for R188607. The server has a broad legacy foundation, but a source file or packet serializer existing does not mean the feature is correctly dispatched, persisted, or verified against the live Client. Track those evidence levels separately.
 
-**Current resume task:** R188607 Lobby Event — 2025 Atelier Event Channel Type 47. The active Lobby entry is the `GoToPark_169` control associated with the Atelier artwork, not the separate `EventChannelBtn` branch. The focused audit found Park-specific raw requests 296 (`PARK_ROOM_LIST_REQ`) and 545 (`MAKE_PARK_ROOM_REQ`) in the Client manifest but no corresponding Server RX routes. Generic room-list/create foundations exist; request-body compatibility and ACK sequence are not yet proven. Continue from `reports/R188607/R188607_Atelier_Type47_GoToPark_Server_Route_Audit.md`. Type155 is paused; do not resume it as the active task.
+**Current resume task:** R188607 Lobby Event — 2025 Atelier Event Channel Type 47. `GoToPark_169` is a separate Park-related button and is not the Event Channel entry; Park requests raw 296/545 are unrelated and withdrawn from the Type 47 workstream. The actual EventChannelBtn click-to-Type-47 callback remains unresolved. Continue from `reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md` and `reports/R188607/R188607_Lobby_Event_Foundation_Audit.md`. Type155 is paused; do not resume it as the active task.
 
 ## Current foundation order
 
@@ -68,7 +68,7 @@ Current 2026-12-18 changes are source-level implementations plus static acceptan
 - Whole server inventory: `reports/R188607/R188607_Whole_Server_Architecture_Inventory.md`
 - Multi-profile: `reports/R188607/R188607_Multi_Profile_Isolation_Audit.md`
 - Lobby Event foundation: `reports/R188607/R188607_Lobby_Event_Foundation_Audit.md`
-- Atelier Type 47 / GoToPark route: `reports/R188607/R188607_Atelier_Type47_GoToPark_Server_Route_Audit.md`
+- Atelier Type 47 control separation: `reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md`
 - Type155 primary: `reports/R188607/R188607_Type155_StateContext_ConditionType_Trace.md`
 - Type155 resource crosswalk: `reports/R188607/R188607_Type155_Collective_Condition_Resource_Crosswalk.md`
 - Chronology: `.ai/AI_WORKLOG.md`
