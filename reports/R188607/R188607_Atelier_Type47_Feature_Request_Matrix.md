@@ -63,7 +63,7 @@ R188607 PPv2 selects `PGNum=87`. Client `essenpointgathering.txt` row 87 is “A
 
 ## Immediate next work
 
-1. Root AuctionBtn is source-traced to the `AuctionIsUse` setting gate and local controller creation. Trace the remaining `BiddingBtn`, `CloseBtn`, ReadyPopup `buyBtn` follow-on UI callbacks, and other dialog children; preserve AuctionRegist cmd10 as a separate proven request.
+1. Root AuctionBtn is a local AuctionIsUse-gated controller open. Bidding subdialog buyBtn → AuctionJoin cmd12 is source-traced; resolve opaque +0xE0/+0xEC argument semantics and register/join DB transaction/status mapping. Continue with CloseBtn and remaining popup children, then SeasonPassBtn, ExchangeBtn, CollectionBtn, MyAtelierBtn and ArtDrawing subcontrols.
 2. Trace the SeasonPass controller virtual callbacks and the Exchange generic-controller target.
 3. Close CollectionBtn and MyAtelierBtn outbound calls, then trace ArtDrawing Category/Bundle/Action buttons past its conditional Group23 request.
 4. Resolve raw2184 ACK row semantics, Server DB owner and expiry rules before implementing response rows/rewards.
