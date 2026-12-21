@@ -102,7 +102,7 @@ namespace RoomServer.Packet
 				if (roominfo.IsMaster || User.MyFarmUniqueNum == User.CurrentFarmUniqueNum)
 				{
 					FarmRoomHandle.GetCurrentMapFarmCraftItemInfo(FarmUniqueNum, -1, out var farmcraftmapitem);
-								User.SendAsync(new GetCurrentMapFarmCraftItem(farmcraftmapitem, last));
+					User.SendAsync(new GetCurrentMapFarmCraftItem(farmcraftmapitem, last));
 				}
 			}
 		}
@@ -183,7 +183,7 @@ namespace RoomServer.Packet
 						if (User.MyFarmUniqueNum == User.CurrentFarmUniqueNum)
 						{
 							FarmRoomHandle.GetCurrentMapFarmCraftItemInfo(FarmUniqueNum, -1, out var farmcraftmapitem);
-								User.SendAsync(new GetCurrentMapFarmCraftItem(farmcraftmapitem, last));
+							User.SendAsync(new GetCurrentMapFarmCraftItem(farmcraftmapitem, last));
 						}
 						Rooms.PublicFarmRoom.TryAdd(normalRoom.ID, normalRoom);
 					}
@@ -202,7 +202,7 @@ namespace RoomServer.Packet
 			if (User.MyFarmUniqueNum == User.CurrentFarmUniqueNum)
 			{
 				FarmRoomHandle.GetCurrentMapFarmCraftItemInfo(FarmUniqueNum, -1, out var farmcraftmapitem);
-								User.SendAsync(new GetCurrentMapFarmCraftItem(farmcraftmapitem, last));
+				User.SendAsync(new GetCurrentMapFarmCraftItem(farmcraftmapitem, last));
 			}
 			Rooms.PublicFarmRoom.TryAdd(normalRoom.ID, normalRoom);
 		}
