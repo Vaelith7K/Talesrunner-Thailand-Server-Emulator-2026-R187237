@@ -76,3 +76,15 @@ Do not equate `usp_emblem_AcquireEmblem` with the Client Type155 predicate until
 - Current branch source inspected: `ClientConnection.cs`, `R188607OpcodeTable.cs`, `UnknownHandle.cs`, `UnknownPacket12.cs`, `UnknownPacket13.cs`, `Mission.cs`, `MissionHolder.cs`, `AcquireEmblem_ACK.cs`.
 - Source inspection only; no SQL procedure body or active DB schema available in the repository.
 - No build, SQL runtime, DB, packet capture or live Client test performed.
+
+## 7. Corrected Client Type155 Emblem metadata gate
+
+The previous §4 described the Client evaluator as an ItemEX-keyed predicate. Direct disassembly correction now establishes that its first lookup is against the Base ItemDesc tree.
+
+The Type155 enumerator reads EmblemInfo record +0x3C, which the R188607 Client resource crosswalk identifies as `fdItemNum` (Emblem 155 value 41013). It looks up that key in CClientItemList/Base ItemDesc tree root 0x14298A300. It then checks the parent Base ItemDesc type: Type 3 follows +0xB0 and requires a non-null link; any non-Type-3 parent is passed directly to recursive predicate 0x140CB7B10. The recursive result determines whether the Emblem metadata row contributes to achievedPoint.
+
+ItemDescEx is the relation source that constructs parent +0xB0 links and Type-4 +0xD0 child vectors; it is not the initial Type155 lookup tree. Consequently, the earlier 305 ItemDescEx match count is not the total candidate population, and the 1,115 rows without ItemDescEx cannot all be classified as skipped without knowing their Base ItemDesc parent type. The 146 rows previously shown to have no Base ItemDesc row remain excluded at the initial tree lookup.
+
+The generic kind-15 Server update trust-boundary finding in §§3–4 remains: current Server source specially recomputes Type154 but still accepts submitted Type155 progress. The exact server-side recomputation input must now mirror the Base ItemDesc parent-type dispatch plus the ItemDescEx relation graph, inventory cache, Farm/FarmCraft auxiliary state, and the other recursive branches.
+
+This supersedes §4's term 'ItemEX-keyed predicate' and the prior safe-next-step wording that treated ItemDescEx as the initial lookup. No production code/SQL/build/runtime/live Client test was performed in this report correction.
