@@ -2876,3 +2876,67 @@ For Emblem 155, the resource row `41013,76183,76177,false,0,100` therefore repre
 This closes the source-field identity for the two relation families. It does not yet prove the live Type155 candidate's final inventory result: the resolved target's `fdType`, child +0x56 flag, deeper descriptor edges, per-character inventory count consumption, auxiliary paths, and fallback membership still need to be implemented and tested.
 
 Evidence: uploaded Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; direct disassembly `0x141908387`, `0x140CE5200`, `0x140CC02E0`, `0x140CC0CEA–0x140CC0FC2`; resource schema snapshot for `tblAvatarItemDescEx`; Server `AgentServer.Holders/ItemHolder.cs` lines 58–93.
+
+## 121. Two +0x138 branches consume distinct Farm and FarmCraft maps (2026-12-21)
+
+A fresh full disassembly pass corrected the object boundary in §66. The Type155 predicate's +0x138 path does **not** use one interchangeable auxiliary map. It branches on the nested DWORD at +0x04 and reads two different trees in the same auxiliary-manager object, while the 0x438 branch also uses a separate Base ItemDesc manager for its descriptor lookup.
+
+### 121.1 Exact object identities
+
+| Object | Accessor / address | Relevant member | Purpose in Type155 |
+|---|---|---|---|
+| Auxiliary Farm/FarmCraft state | 0x14128B8D0 returns object rooted at 0x142B43F60 | +0x00 tree, +0x10 ready byte, +0x30 tree, +0x40 snapshot | Owns the two state maps used by the +0x138 branches |
+| Base ItemDesc manager | 0x140031CD0 returns object rooted at 0x14298A2E0 | +0x20 tree at 0x14298A300 | Resolves the current descriptor ItemNum and its Type-3 +0xB0 link for the 0x438 branch |
+
+The distinction is material: the 0x438 branch does **not** look up the current ItemNum in the auxiliary object's +0x00 tree. It resolves that ItemNum through the separate Base ItemDesc manager's +0x20 tree, then queries auxiliary manager +0x30 by a byte from the resolved descriptor.
+
+### 121.2 Non-0x438 branch: auxiliary +0x00 is the Farm GetFarmItemList map
+
+When descriptor +0x138 is non-null and its nested DWORD +0x04 is not 0x438, the recursive predicate:
+1. Calls 0x14128B8D0 to obtain the auxiliary object.
+2. Requires the auxiliary object's byte +0x10 to be set; otherwise this branch returns false.
+3. Traverses the RB tree rooted at auxiliary object +0x00.
+4. Compares each node's DWORD at node +0x30 with the current Base ItemDesc ItemNum at descriptor +0x1C. A match returns true; no match returns false for this auxiliary attempt.
+
+The exact Client producer lifecycle is present in the same binary:
+- 0x1415E3B50 is labelled by its diagnostic string as onRecvFarmGetFarmItemListBegin. It calls 0x14128B8D0, clears the tree rooted at auxiliary +0x00 through 0x1407D8540, and sets auxiliary byte +0x10 to zero.
+- 0x1415E3B80 is labelled onRecvFarmGetFarmItemListOK. It calls 0x14128B8D0 and 0x14128C830 with r8b=0; 0x14128C830 consumes 32-byte source records and inserts/updates the auxiliary +0x00 tree. The callback then continues its Farm-list processing path.
+- 0x1415E3BC0 is labelled onRecvFarmGetFarmItemListAll. It compares the supplied source/root pointer with auxiliary object +0x08 and sets auxiliary byte +0x10 to one on a match.
+
+The producer record is 32 bytes. In 0x14128C830, source QWORD +0x00 is used as the RB-tree key and the full 32-byte record is copied into the node payload beginning at node +0x28. The Type155 predicate checks the DWORD at node +0x30, which is the low DWORD of source QWORD +0x08. It compares this value to the current descriptor ItemNum. This is the Farm item descriptor-number membership field, not the FarmItemID tree key.
+
+### 121.3 The 32-byte record matches the current Server FarmItemList serializer
+
+The current R188607 Server source exposes the matching wire record:
+- AgentServer FarmHandle.Handle_GetFarmItemList calls usp_Farm_GetFarmItemList and maps each row into FarmItem.FarmItemID, ItemDescNum, Exp, View, and ExpireDateTime.
+- AgentServer.Packet.Send.FarmItemList writes, per row: Int64 FarmItemID, Int32 ItemDescNum, Int32 Exp, Int32 View, Int32 constant 559370416, and Int64 ExpireDateTime. Total: 32 bytes.
+- The Client Type155 branch's source+0x08 low DWORD therefore corresponds exactly to the Server-emitted ItemDescNum field. This is the row field compared with Base ItemDesc ItemNum at runtime.
+
+This closes the earlier uncertainty about the non-0x438 +0x138 branch's data source: it is driven by the Farm GetFarmItemList state, whose Server read path is already present in the current branch. The +0x10 ready gate is significant; the Client only uses the tree after the Farm item-list begin/OK/all sequence has completed.
+
+### 121.4 0x438 branch: auxiliary +0x30 is a FarmCraft ItemKind map
+
+When the nested DWORD at descriptor +0x138/+0x04 equals 0x438, the predicate follows a separate path:
+1. Call 0x14128B8D0 and preserve the auxiliary object.
+2. Call 0x140031CD0 to obtain the separate Base ItemDesc manager; search its tree at +0x20 by current descriptor ItemNum (+0x1C).
+3. Require a matching descriptor pointer in the tree payload at node +0x28. If its type at +0x20 is 3, follow the linked descriptor +0xB0 and require a non-null link.
+4. Read the resolved descriptor byte at +0x04.
+5. Search the auxiliary object's +0x30 RB tree using that byte as the key. A matching node makes the 0x438 auxiliary predicate succeed; the Type155 path only checks key membership here, not the node's stored counts.
+
+The direct writer/callback cross-reference for this exact auxiliary +0x30 member is now resolved:
+- 0x141632380's diagnostic target resolves to `CTRNetEventHandler::OnRecvFarmCraft_GetUserItemInfo`. It calls the same 0x14128B8D0 accessor and populates auxiliary +0x30 from the received keyed tree; it also maintains +0x40 as the snapshot/restore copy.
+- 0x141632410's diagnostic target resolves to `CTRNetEventHandler::OnRecvFarmCraft_UpdateUserItemInfo`. It calls the same 0x14128B8D0 accessor and updates the same +0x30 keyed tree; the update record's first byte is the key written at node +0x1C.
+- The Type155 predicate reads linked Base ItemDesc byte +0x04 and searches this same byte-keyed node field. This ties the callback-fed FarmCraft ItemKind map directly to the Type155 0x438 gate by shared object identity, shared tree offset, and matching key width—not merely by callback names.
+
+The Client-side FarmCraft snapshot/update payload family is represented in the current Server branch by RoomServer's GetCurrentMapFarmCraftItem packet (outer FARM_CRAFT_PROTOCOL, sub-op 0), which writes a count followed by ItemKind byte, TotalCount Int32, UsedCount Int32 rows. RoomServer FarmRoomHandle.GetCurrentMapFarmCraftItemInfo obtains these values from usp_FarmCraft_GetCurrentFarmItemInfo. The separate AgentServer packet GetCurrentMapFarmCraftItem_ShopBuy writes sub-op 1 plus one ItemKind/TotalCount/UsedCount update. This matches the semantic payload fields of the Client FarmCraft map; full direct caller wiring for the sub-op-1 sender must still be audited before treating incremental-update parity as complete.
+
+### 121.5 Corrected interpretation and implementation consequence
+
+Supersede the incorrect +0x00 wording in §66 and the earlier generic auxiliary-map descriptions in §§117.3/118.4 as follows:
+- Non-0x438 +0x138 uses auxiliary +0x00 Farm item-list membership, keyed by FarmItemID but matched by the row's ItemDescNum field at node +0x30.
+- 0x438 +0x138 uses the separate Base ItemDesc manager to resolve the current ItemNum, then auxiliary +0x30 FarmCraft ItemKind membership keyed by the linked descriptor's byte +0x04.
+- Do not combine the two maps, and do not treat either as Avatar inventory or as PC Room/KeepItemList fallback.
+
+The Client map producers are identified, and the existing Server exposes the initial Farm item list and FarmCraft item-info snapshot queries/serializers. This means the Type155 Server evaluator can be designed around existing Farm and FarmCraft data sources rather than inventing a new ownership table for these two +0x138 cases. Remaining checks include the exact lifecycle/coverage of the FarmCraft sub-op-1 update sender, whether every candidate Emblem's descriptor reaches one of these branches, and full Type-4/+0xB8 vector parity.
+
+Evidence: uploaded Client SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4; Type155 predicate 0x140CB7BA4–0x140CB7D3B; Base ItemDesc manager accessor 0x140031CD0; auxiliary accessor 0x14128B8D0; Farm callbacks 0x1415E3B50/0x1415E3B80/0x1415E3BC0; FarmCraft callbacks 0x141632380/0x141632410; tree insertion helpers 0x14128C830/0x14128DDE0; current Server files `AgentServer/AgentServer.Packet/FarmHandle.cs`, `AgentServer/AgentServer.Packet.Send/FarmItemList.cs`, `RoomServer/RoomServer.Packet/FarmRoomHandle.cs`, and the FarmCraft packet serializers. Static disassembly and repository source review only; no DB execution, production C#/SQL edit, build, or live Client test.
