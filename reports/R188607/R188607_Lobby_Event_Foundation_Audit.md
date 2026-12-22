@@ -2475,3 +2475,39 @@ No production Server source, opcode mapping, SQL/schema, or runtime configuratio
 - No production handler, opcode mapping, database, or shared dispatch change is justified by this GUI artifact alone.
 - G01-002 remains blocked at the visible Lobby control → native Event Channel entry edge. The next proof must come from the GUI format's event-binding registry/companion metadata, native control-registration code matching the exact control identity, or a runtime command trace captured when EventChannelBtn is clicked.
 - Existing Type47 gate and downstream request traces remain independent; this finding does not change the 148/149 gate or the 2025 Atelier type-47 mapping.
+
+
+## 2026-12-22 — R188607 Event Channel wire opcode crosswalk and resource-family separation
+
+### Seven captured wire requests are named EVENT_CHANNEL, not EVENT_CHANNEL_RENEWAL
+Re-read the exact active profile table `AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs` (blob `2c7f9b517a28e46d7102e0ef1e192976aa0afab6`) and matched the raw wire values against the existing capture handler. The exact table entries are:
+
+| Request raw | Client opcode name | Logical | Paired ACK raw | ACK opcode name | ACK logical |
+|---:|---|---:|---:|---|---:|
+| 726 | `eServer_EVENT_CHANNEL_USE_EVENT_PERIOD_POINT_REQ` | 3000 | 2036 | `eServer_EVENT_CHANNEL_USE_EVENT_PERIOD_POINT_ACK` | 3013 |
+| 799 | `eServer_EVENT_CHANNEL_SCHEDULE_REWARD_GET_USER_INFO_REQ` | 3001 | 1007 | `eServer_EVENT_CHANNEL_SCHEDULE_REWARD_GET_USER_INFO_ACK` | 3010 |
+| 1070 | `eServer_EVENT_CHANNEL_USE_DAY_PERIOD_POINT_REQ` | 3002 | 450 | `eServer_EVENT_CHANNEL_USE_DAY_PERIOD_POINT_ACK` | 3007 |
+| 1227 | `eServer_EVENT_CHANNEL_GET_TEAM_LUCKYBAG_REQ` | 3003 | 1237 | `eServer_EVENT_CHANNEL_GET_TEAM_LUCKYBAG_ACK` | 3011 |
+| 1579 | `eServer_EVENT_CHANNEL_SCHEDULE_REWARD_RECEIVE_REWARD_REQ` | 3004 | 927 | `eServer_EVENT_CHANNEL_SCHEDULE_REWARD_RECEIVE_REWARD_ACK` | 3009 |
+| 1797 | `eServer_EVENT_CHANNEL_GET_TEAM_LUCKYBAG_MATERIAL_REQ` | 3005 | 748 | `eServer_EVENT_CHANNEL_GET_TEAM_LUCKYBAG_MATERIAL_ACK` | 3008 |
+| 1811 | `eServer_EVENT_CHANNEL_GET_USER_POINT_REQ` | 3006 | 1277 | `eServer_EVENT_CHANNEL_GET_USER_POINT_ACK` | 3012 |
+
+**Correction:** the checked-in handler filename/class `EventChannelRenewalR188607Handle` is a local routing label. The profile opcode manifest classifies all seven operations as `eServer_EVENT_CHANNEL_*`; it does not name them `EVENT_CHANNEL_RENEWAL`. Do not use the handler's class name as evidence of the Client subsystem name.
+
+### Important raw/logical collision is correctly intercepted before the shared logical switch
+- Raw 1463 is `eServer_CHANNEL_INFO_REQ` → logical 1811.
+- Raw 1811 is `eServer_EVENT_CHANNEL_GET_USER_POINT_REQ` → logical 3006.
+- These are different wire requests. The profile-specific capture branch checks the original `wire` value before the shared logical switch, so raw 1811 is captured as the Event Channel user-point request and raw 1463 remains on `LobbyHandle.Handle_GetOfficialCompetitionOpenTime`.
+- This is a real collision hazard if someone later routes by logical 1811 or moves the capture below the shared switch. Keep the pre-dispatch raw interception.
+
+### Resource-family separation: 2025 Atelier versus EventChannelRenewal config
+- The Research `script/eventchannelrenewal/eventchanneldata.data` (blob `004ac561da69279b16b1d4b0989e06493ca57cea`) and `main/eventchannelrenewallobby.data` (blob `4e65b7ea2bac75aee1c7282f1d67f18acf1cb149`) select index 3 and define only the older `2023_DimensionTryOut` entry as index 3. The matching `eventchannelrenewalui.data` (blob `edcf16351dee66a11a8b6f979d742a8abeb194ee`) likewise points index 3 at `gui2/2023_DimensionTryOut/Lobby/2023_DimensionTryOut_Main.gui`.
+- Separately, the verified R188607 `script/eventchannel/winter2025/atelier_roominfo.txt` defines Atelier room kinds 392–400 and 402; `atelier_roomentryinfo.txt` defines the Join_2 entry condition; `script/eventchannelrenewal/roomgui/eventchannelgameroomui.data` entry key 8 points to `gui3/2025_Atelier/gameroom/gameroom_2025_Atelier.gui` with `TeamIndex1=148`. The root lobby's visual Atelier tile resolves to `NewImg2025_Atelier`; the destination event UI is under `gui3/2025_atelier/lobby/`.
+- The `gui3/2025_atelier/lobby/2025_atelier_lobby.gui` blob `5282d6ebec169a4de6b76452642d3c81837b2216` contains distinct controls `ShopBtn`, `MissionBtn`, `CollectionBtn`, `PawnShopBtn`, `SeasonPassBtn`, `ExchangeBtn`, `AuctionAdmitBtn`, `AuctionResultBtn`, `LotteryBtn`, and `AuctionBtn`.
+- **Interpretation boundary:** the legacy `eventchannelrenewal*.data` selection index 3 is not evidence that 2025 Atelier should load the 2023 DimensionTryOut GUI. The resource sets establish two different UI/config families. Do not change SelectIndex or copy the old renewal GUI paths to fix Atelier.
+
+### Implementation consequence / next evidence
+- Preserve the raw-wire pre-dispatch capture route for the seven EVENT_CHANNEL operations.
+- The next implementation task is to source the request payload and ACK body contracts for these operations from the R188607 Client parser/disassembly or a real packet capture, then add profile-specific serializers and data sources. Do not send guessed ACKs.
+- Separately, the root Lobby EventChannelBtn → native callback edge remains unresolved; the 2025 Atelier destination GUI control inventory does not prove the root click callback.
+- No production handler, opcode table, SQL, or dispatch behavior changed in this audit.

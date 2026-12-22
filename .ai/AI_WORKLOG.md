@@ -4331,3 +4331,12 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - No production code, opcode map, SQL, or shared infrastructure changed. No build or live Client test was performed.
 - Updated `reports/R188607/R188607_Lobby_Event_Foundation_Audit.md` and the G01-002 active task note with exact artifact/revision/offset evidence.
 - Continue G01-002 by resolving GUI event-binding registry/companion metadata or native control registration, then connect the exact click action to the traced Type47 selector/gate. Do not infer a LobbyBtn edge or conflate it with GoToPark_169.
+
+
+## 2026-12-22 — G01-002 Event Channel opcode/resource-family crosswalk
+
+- Re-read the seven raw IDs in `R188607OpcodeTable.cs` and resolved every request/ACK name and logical ID. All seven are `eServer_EVENT_CHANNEL_*` entries (requests logical 3000–3006); the handler's `EventChannelRenewal` class name is not the Client protocol namespace.
+- Verified raw 1463 `CHANNEL_INFO_REQ` → logical 1811 separately from raw 1811 `EVENT_CHANNEL_GET_USER_POINT_REQ` → logical 3006. Existing ClientConnection raw-wire interception is above the shared logical switch and correctly protects this collision.
+- Compared the old `script/eventchannelrenewal/*.data` configuration family (SelectIndex 3 → 2023_DimensionTryOut GUI) with R188607 winter2025 Atelier room data and `gui3/2025_atelier/lobby/2025_atelier_lobby.gui`. Confirmed they are separate resource families; the old SelectIndex 3 is not a valid Atelier bootstrap setting.
+- Extracted Atelier lobby control inventory: ShopBtn, MissionBtn, CollectionBtn, PawnShopBtn, SeasonPassBtn, ExchangeBtn, AuctionAdmitBtn, AuctionResultBtn, LotteryBtn, AuctionBtn. This is destination UI inventory, not proof of the root EventChannelBtn callback.
+- No production behavior changed. Next: source all seven payload/ACK contracts from Client parser/disassembly or actual capture; separately resolve root Lobby EventChannelBtn callback. No guessed ACKs.
