@@ -4375,3 +4375,20 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Corrected the inline ClientConnection comment: this route proves which raw requests reach the R188607 connection, not which Event UI page/control emitted them.
 - Recorded the conditional consequence only: if one of these requests occurs during page bootstrap, the no-ACK route may explain a waiting/blank UI, but the causal link requires an action-correlated capture and Client ACK parser contract.
 - No dispatch predicate, opcode mapping, packet behavior, serializer, or DB code changed.
+
+
+## 2026-12-22 — G01-001 exact login PartyType serialization re-audit
+
+Re-read current branch source for `LoginTrafficManager.cs`, `LoginUserInfo.cs`, `CompetitionEvent_PartyUserInfo.cs`, and `CompetitionEventHandle.cs`.
+
+### Confirmed source details
+- Login order is `LoadPartyOntoAccount` → send `LoginUserInfo` (LOGIN_OK) → `SendAlreadyJoinedAtLogin`.
+- `LoginUserInfo` does not directly serialize `User.PartyType`; it has no `ns.Write(User.PartyType)`. Do not characterize the persisted PartyType as a LOGIN_OK payload field.
+- `CompetitionEvent_PartyUserInfo` explicitly serializes status Int32, PartyType Int16, SubPartyType Int16, then count and row data. The login replay passes the loaded account PartyType into this serializer.
+- If PartyType is non-positive, `SendAlreadyJoinedAtLogin` logs `partyUserInfoSent=false reason=no-persisted-party` for R188607 and returns without the PartyUserInfo replay or the two following party/map packets.
+- If PartyType is positive, the current diagnostic logs the exact queued PartyType/SubPartyType immediately before sending PartyUserInfo.
+
+### Effect on G01-001
+This confirms that the persisted PartyType is supplied through the post-LOGIN_OK PartyUserInfo replay, not a direct PartyType field in LoginUserInfo. The no-party path does not send that replay. The actual Client manager +0x9788 value at EventChannelBtn click remains unverified until the runtime diagnostic and Client receive/click order are correlated.
+
+No production source, packet ordering, DB row, opcode map or runtime setting was changed. No build or live-client result is claimed. Detailed parameter evidence appended to `reports/R188607/R188607_Type47_Gate_Configurable_Parameters.md` §8.

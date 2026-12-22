@@ -128,3 +128,56 @@ No field should be rewritten or defaulted to 148/149 to make the UI pass. Captur
 The repository's `database/reference-dumps/README.md` (Server branch revision 8c7c39547a8e5806c59a6d61b4d75777c59a5656; blob SHA 10f6d59d7ca4dac782a01da5fadac1266ebee498) states that the supplied main `tr_game_db_utf8mb4.sql` is present only as a Git LFS pointer, not as SQL payload. Its LFS object SHA-256 is `0777dd38e1bfa7884d05abf82eb3d3a7f5f82439f265d2390d94b5e1d0a08076`, declared size 175,143,181 bytes. The supplied `20260923_tr_game_db_log_utf8mb4.sql` is a separate log database schema export with eight log-table definitions and no row data; it cannot establish `UserCompetitionEventPartyInfo` or `EssenCompetitionEventSubParty` schema/data. `20260923_make_db.sql` only creates the two databases.
 
 Therefore the Server source query is confirmed, but table definition, indexes, row values, and procedure/runtime state remain unverified. Do not treat the LFS pointer metadata as DB schema evidence and do not use the log schema as a substitute. The active branch does not contain accessible SQL payload for the main game database.
+
+
+## 8. 2026-12-22 — Exact login serialization and gate replay re-audit
+
+This pass re-read the current branch source files, not only the earlier report excerpts:
+
+- `AgentServer/AgentServer.Holders/LoginTrafficManager.cs`
+- `AgentServer/AgentServer.Packet.Send/LoginUserInfo.cs`
+- `AgentServer/AgentServer.Packet.Send/CompetitionEvent_PartyUserInfo.cs`
+- `AgentServer/AgentServer.Packet/CompetitionEventHandle.cs`
+
+### Exact execution order
+
+The current login path is:
+
+1. `CompetitionEventHandle.LoadPartyOntoAccount(currentAccount)`
+2. `Client.SendAsync(new LoginUserInfo(...))`
+3. `CompetitionEventHandle.SendAlreadyJoinedAtLogin(Client,last)`
+
+The persisted party lookup therefore completes before LOGIN_OK is constructed, and the PartyUserInfo replay is queued after LOGIN_OK.
+
+### LOGIN_OK versus PartyUserInfo payload provenance
+
+The current `LoginUserInfo` constructor writes its LOGIN_OK fields explicitly. It does **not** serialize `User.PartyType` as a named/direct field; there is no `ns.Write(User.PartyType)` in this serializer. The packet contains several unrelated scalar fields and padding, including the documented zero byte/zero Int32 region around the former malformed HackAlarm slot. Do not treat those zero values as a deliberate Type47 PartyType assignment.
+
+By contrast, `CompetitionEvent_PartyUserInfo` explicitly writes:
+
+1. logical opcode `eServer_COMPETITION_EVENT_PARTY_USER_INFO_ACK`
+2. status Int32 = 0
+3. PartyType Int16
+4. SubPartyType Int16
+5. row count Int32
+6. row data / trailing count fields
+
+The login replay passes `account.PartyType` and the resolved sub-party value directly into this serializer. This is the concrete Server packet carrying the persisted PartyType value into the Client after LOGIN_OK.
+
+### No-party and existing-party branches
+
+`SendAlreadyJoinedAtLogin` has two distinct outcomes:
+
+- If `account.PartyType <= 0`, it logs `partyUserInfoSent=false reason=no-persisted-party` for R188607 and returns without sending PartyUserInfo, RoomKindPlayerNum or SeasonChannelSchedule.
+- If PartyType is positive, it resolves SubPartyType if needed, loads the party-user rows, logs the exact queued PartyType/SubPartyType, then sends PartyUserInfo followed by RoomKindPlayerNum and SeasonChannelSchedule.
+
+This makes the no-persisted-party branch materially different from the existing-party branch. A user with no qualifying persisted party row does not receive the login replay that supplies the persisted PartyType. That is a confirmed source behavior; whether another Client packet has already populated +0x9788 for that account is still a separate Client/runtime question.
+
+### Updated evidence boundary
+
+- **Confirmed by current Server source:** the exact login call order, the explicit PartyType field in PartyUserInfo, and the early return/no-send behavior when PartyType is non-positive.
+- **Confirmed by serializer readback:** LoginUserInfo does not directly write `User.PartyType`; do not describe the PartyType replay as a LOGIN_OK field.
+- **Still unknown:** the live account's selected `UserCompetitionEventPartyInfo` row, its fdPartyType value, whether PartyUserInfo is received before the click, and the other Client-side writer(s) of manager +0x9788.
+- **No production change made:** no PartyType was forced, no packet order was altered, and no DB row was inserted or updated. The current R188607 diagnostic remains observational only.
+
+This finding narrows G01-001: the next decisive runtime evidence is the R188607 login diagnostic for the actual test account, correlated with the Client's PartyUserInfo receive and EventChannelBtn click. It does not justify changing LOGIN_OK or manufacturing a party row.
