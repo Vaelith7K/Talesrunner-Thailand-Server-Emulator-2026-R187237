@@ -306,7 +306,7 @@ R188607 `ItemHandle.getCharacterAvatarItem` is the existing `usp_getCharacterAva
 
 ### R188607 G01 PointGathering config lineage and legacy-data boundary (2026-12-22)
 - Type47 parent constructor callsite `0x14016C2ED` → loader `0x1402289A0` reads `EventChannelPPVer2Data.data` (ActiveIndex3; PGNum87/PuzzleKind37/HarvestType386). Child Mission constructor `0x14020FD30` → loader `0x140213AD0` at `0x14020FE8B` reads `EventChannelDailyMission.data` (ActiveIndex6; PGNum82/MissionType67/HarvestType386). These are distinct config paths. Mission initializer raw2184 command0 arg0=0 does not itself supply PGNum.
-- Static Client PGNum82 step rewards: thresholds 10–140 map to groups11948–11961. No claim that these rows are currently backed by Server DB or can be used to implement rewards.
+- Static Client PGNum82 step rewards: thresholds 10–130 map to groups11948–11960. No claim that these rows are currently backed by Server DB or can be used to implement rewards.
 - Server repository has a separate legacy `CompetitionEventHandle.Handle_PointGatheringMyInfo` that reads `UserPointGathering(fdPoint,fdAccPoint)` and emits compact `PointGathering_MyInfoAck`. This is not the raw2184 command1 variable-record/nested-key ACK. Candidate cross-check only; no raw2184 server data/claim source was established, and no live DB schema was inspected.
 - Detailed crosswalk: `reports/R188607/R188607_Type47_Mission_vs_PPVer2_PointGathering_Config_Lineage.md`. Raw2184 remains capture-only.
 
