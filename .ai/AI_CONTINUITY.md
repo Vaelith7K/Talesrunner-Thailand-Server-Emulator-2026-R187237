@@ -450,3 +450,14 @@ R188607 `ItemHandle.getCharacterAvatarItem` is the existing `usp_getCharacterAva
 - Added `AtelierCategoryGroup21R188607Handle` for exact logged-in R188607 raw2169/inner2/group21/flag0, mapping CollectionGroup21→CollectionType175, counting distinct owned active fdID values, and reusing existing inner5/status0/value ACK. Invalid user/DB failures withhold ACK.
 - Inserted before inner6/generic dispatch, added explicit project compile include, focused Node acceptance and manual-workflow step. Group23 adapter, Generic LobbyHandle, opcode table, other profiles and reward claims remain unchanged.
 - No Node execution, Windows Release build, deployed DB query, GitHub Actions run or live Client display/refresh test is claimed.
+
+## 2026-12-23 — G01 OneDayMission Event Status parser and fail-closed selector guard
+
+- Client binary SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8dff4382358b241713057a4; Research main 9be91d63932e102f3f6e887f44d81dd665279d94.
+- Request builder 0x140703250 writes raw1123 (0x463) then Int32 selector6 and calls send helper 0x1406E8F90.
+- Raw756 receive branch 0x1406CFC4D parses type:Int32/value:Int32/flag:Byte/valueA:Int64/valueB:Int64/UInt16 length/string bytes through 0x140761FA0 and 0x1406BC330, then calls CTRNetEventHandler slot252. Fixed minimum body is 27 bytes.
+- Callback 0x1415EC610 accepts type3 or 4–6 and type6 conditionally enters a special UI update path at 0x1413CC990. Raw1625 branch reads signed Int16 before slot253; failure semantics are unresolved.
+- Corrected prior interpretation: existing Server body group+23 zeros is parser-sized (type6/value0/false/Int640/Int640/empty string), but its response values are not authoritative and type6 can trigger special UI behavior.
+- Added OneDayMissionEventStatusR188607Handle to intercept only logged-in R188607 raw1123/selector6 before logical205. It logs connection/session and schema, sends no ACK, performs no DB lookup, and withholds malformed matching frames. Other profiles/selectors keep their existing path.
+- Updated ACK serializer comments without changing any bytes; updated existing Event Mission Status acceptance script to protect the parser schema and fail-closed route. The existing workflow already runs that script.
+- Added protocol report and separate Client resource parameter inventory. No SQL, opcode map, logical enum, generic handler behavior or other group was changed. No Node execution, GitHub Actions run, Windows build, deployed DB check or live R188607 Client validation is claimed.

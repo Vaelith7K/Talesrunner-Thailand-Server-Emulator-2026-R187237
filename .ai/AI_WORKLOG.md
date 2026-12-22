@@ -4548,3 +4548,11 @@ No production source, packet ordering, DB row, opcode map or runtime setting was
 - Added R188607-only `AtelierCategoryGroup21R188607Handle`, mapping Group21→CollectionType175, counting distinct owned fdID values and reusing the existing inner5 ACK. Invalid user number/DB errors withhold ACK. Generic handler, Group23 adapter, opcode map and other profiles remain unchanged.
 - Added project compile entry, source acceptance test, manual workflow step, §14 configurable parameters and links in G01 status/matrix/task/continuity/worklog.
 - Verification remains GitHub source write/readback and static assertions only; no Node run, Windows build, deployed DB query, GitHub Actions run or live R188607 test is claimed.
+
+## 2026-12-23 — G01 OneDayMission Event Status parser closure and selector-6 guard
+
+- Revalidated the supplied R188607 executable SHA and disassembled request builder, raw756 parser, string reader and callback. raw1123 request sends Int32 selector6; raw756 body schema is type:Int32/value:Int32/flag:Byte/valueA:Int64/valueB:Int64/UInt16 length/string. The 27-byte body is the fixed minimum, not a size mismatch.
+- Callback slot252 accepts type3 or 4–6 and type6 can trigger an additional UI update under Client state guards. The old Server's echoed selector6+zero-filled body therefore enters a meaningful type6 route without any supported response values.
+- Added an R188607-only raw1123/selector6 capture guard before logical205 so that no speculative type6 ACK or DB read is emitted. Generic legacy fallback remains for other profiles/selector variants.
+- Failure raw1625 parser width (signed Int16) recorded; error semantics remain unresolved. Client OneDayMission catalogue field inventory/distribution is documented separately; do not assume fdKind is the ACK type or infer Server state from static catalogue rows.
+- Added protocol and configurable-parameter reports; updated G01 status, NEXT_TASKS, continuity and worklog. Verification is GitHub source/readback only; no local Node test, Actions, build, DB or live Client run.
