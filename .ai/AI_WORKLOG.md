@@ -4556,3 +4556,11 @@ No production source, packet ordering, DB row, opcode map or runtime setting was
 - Added an R188607-only raw1123/selector6 capture guard before logical205 so that no speculative type6 ACK or DB read is emitted. Generic legacy fallback remains for other profiles/selector variants.
 - Failure raw1625 parser width (signed Int16) recorded; error semantics remain unresolved. Client OneDayMission catalogue field inventory/distribution is documented separately; do not assume fdKind is the ACK type or infer Server state from static catalogue rows.
 - Added protocol and configurable-parameter reports; updated G01 status, NEXT_TASKS, continuity and worklog. Verification is GitHub source/readback only; no local Node test, Actions, build, DB or live Client run.
+
+
+## 2026-12-23 — G01 Type47 PointGathering resource selectors and master-row availability flags
+
+- Re-read Research main `9be91d63932e102f3f6e887f44d81dd665279d94` resources and exact blob SHAs: PPVer2 `554b99e1cdf11ab114a4cb92739d4beb857b9578` (ActiveIndex `"3"`, Parent PGNum87/PuzzleKind37/HarvestType386); DailyMission `a888ce1f0d510fb910494b4290567e756b5f76c9` (ActiveIndex `"6"`, child PGNum82/MissionType67/PuzzleKind33/HarvestType386); master PointGathering `f62921377038b36405ef7127f72ade33885e6770` (82 fdUsing=true/end 2026-12-22 07:00; 87 fdUsing=false/end 2026-02-11 06:00).
+- The distinction is source-level only: different Client loaders select the Parent and child contexts; raw2184 command0 still carries Int32 zero and has no proven PGNum mapping. The parent raw2169/group23 and raw2170/command4 startup pair are also independent.
+- Added selector parameter table and complete provenance/unknowns/impact guardrails to configurable report §16; linked from the binary lineage and G01 status reports and recorded in NEXT_TASKS/continuity.
+- No Server implementation, DB contract, SQL, ACK, opcode map or configuration was changed. Static evidence/document write-readback only; no Node run, Actions run, Windows build, live DB or live Client validation is claimed.

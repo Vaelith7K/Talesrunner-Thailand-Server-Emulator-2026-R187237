@@ -70,3 +70,8 @@ The current Server repository does contain a separate legacy counter path:
 This proves an existing **two-counter per-user read** is available in the repo, but it does not prove it supplies the raw2184 nested command1 records. The raw2184 Client parser requires header/count and variable row records with nested key lists, so returning the compact legacy ACK in response to raw2184 would be a wire-contract mismatch. The old query also does not by itself establish per-row mission completion, reward claim state, nested key data, board lifecycle handling, or an idempotent reward transaction.
 
 Therefore keep `UserPointGathering` noted as a possible progress source to cross-check, not as a proven full backend data source for the R188607 command1 parser. Do not wire it into `PointGatheringR188607Handle` until a Client field-to-data mapping and DB schema/claim contract are established.
+
+
+## 2026-12-23 — Parameter report cross-link
+
+The full selector-field inventory for the Parent PPVer2 and Mission DailyMission resources is now recorded in [PointGathering configurable parameters §16](R188607_PointGathering_Configurable_Parameters.md). This includes both ActiveIndex values, GUI prefix, HarvestType, PuzzleKind, MissionType and PGNum with Research blob provenance, the master-row `fdUsing`/date cross-check, and the guardrail that raw2184 arg0=0 does not encode PGNum. No new Server data mapping is implied.

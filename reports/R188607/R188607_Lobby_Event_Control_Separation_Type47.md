@@ -331,3 +331,10 @@ The Client OneDayMission catalogue and its fdMissionNum/fdKind/fdRootNum/fdRareT
 The OneDayMission Client parser is now traced: raw1123 sends Int32 selector6; raw756 body is type:Int32/value:Int32/flag:Byte/valueA:Int64/valueB:Int64/UInt16 string length/string bytes; callback slot252 accepts type3 or types4–6 and type6 has a gated UI update. Raw1625 reads signed Int16 before callback slot253, but its meaning remains unresolved. The old 27-byte response is the exact fixed prefix with an empty string, but its echoed selector6 and zero fields are not authoritative. The new R188607-only guard withholds it before logical205. See [protocol report](R188607_OneDayMission_Event_Status_Client_Protocol.md).
 
 The static OneDayMission Client catalogue is documented separately in [its configurable-parameters report](R188607_OneDayMission_Event_Status_Configurable_Parameters.md); its fdKind values overlap response types numerically, but direct mapping and per-user Server data remain unproven. No successful Event Mission Status response is claimed.
+
+
+## 2026-12-23 — Type47 Parent/Mission PointGathering selector parameters consolidated
+
+The Parent Type47 controller selects PPVer2 `ActiveIndex=3` / `PGNum=87` / `HarvestType=386` / `PuzzleKind=37`; its Mission child selects DailyMission `ActiveIndex=6` / `PGNum=82` / `MissionType=67` / `HarvestType=386` / `PuzzleKind=33`. These are separate resource selections and separate Client loader call paths. The master resource independently records PGNum87 `fdUsing=false` and PGNum82 `fdUsing=true`; both dates/flags remain raw Client configuration with unknown timezone/boundary semantics. Full field/source inventory is in [PointGathering configurable parameters §16](R188607_PointGathering_Configurable_Parameters.md) and the binary call-chain is in [the lineage report](R188607_Type47_Mission_vs_PPVer2_PointGathering_Config_Lineage.md).
+
+This does not establish live board availability or explain the blank parent Event page. Raw2184 command0 still carries arg0=0, with no proven PGNum mapping; the Server adapter remains capture-only pending the command1 data contract and authoritative per-user source.

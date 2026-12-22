@@ -461,3 +461,11 @@ R188607 `ItemHandle.getCharacterAvatarItem` is the existing `usp_getCharacterAva
 - Added OneDayMissionEventStatusR188607Handle to intercept only logged-in R188607 raw1123/selector6 before logical205. It logs connection/session and schema, sends no ACK, performs no DB lookup, and withholds malformed matching frames. Other profiles/selectors keep their existing path.
 - Updated ACK serializer comments without changing any bytes; updated existing Event Mission Status acceptance script to protect the parser schema and fail-closed route. The existing workflow already runs that script.
 - Added protocol report and separate Client resource parameter inventory. No SQL, opcode map, logical enum, generic handler behavior or other group was changed. No Node execution, GitHub Actions run, Windows build, deployed DB check or live R188607 Client validation is claimed.
+
+
+## 2026-12-23 — G01 PointGathering Parent/Mission selector values
+
+- Research repo main revision `9be91d63932e102f3f6e887f44d81dd665279d94` re-read the two resources: PPVer2 blob `554b99e1cdf11ab114a4cb92739d4beb857b9578` selects ActiveIndex string `"3"`, entry3 (Atelier prefix, HarvestType386, PuzzleKind37, PGNum87); DailyMission blob `a888ce1f0d510fb910494b4290567e756b5f76c9` selects ActiveIndex string `"6"`, entry6 (Atelier prefix, MissionType67, HarvestType386, PuzzleKind33, PGNum82).
+- Cross-checked the master row blob `f62921377038b36405ef7127f72ade33885e6770`: PGNum82 has fdUsing=true and raw end `2026-12-22 07:00:00`; PGNum87 has fdUsing=false and raw end `2026-02-11 06:00:00`. Timezone and end-boundary inclusion are not supplied.
+- Added parameter report §16 with source paths/revisions/blob SHAs, field values/types, separate parent/child callsites, UI/protocol/DB/gameplay impact and unresolved semantics. Cross-linked the lineage and G01 status reports.
+- No production code, SQL, opcode mapping or ACK behavior changed. No tests/build/Actions/deployed DB/live Client run is claimed.

@@ -514,3 +514,63 @@ See [G01 Type47 status](R188607_Lobby_Event_Control_Separation_Type47.md) and [f
 ## 15. OneDayMission Event Status — separate parameter report
 
 The OneDayMission Client catalogue is intentionally documented in its own report rather than combined with PointGathering, Atelier Group21/23 or Auction settings. See [R188607_OneDayMission_Event_Status_Configurable_Parameters.md](R188607_OneDayMission_Event_Status_Configurable_Parameters.md) for the exact source path, Research revision/blob SHA, six raw fields, row counts/distributions, unresolved enum/sentinel meanings and cross-link to the ACK parser contract.
+
+
+## 16. Type47 Parent and Mission PointGathering resource selection
+
+This section records the resource-selection parameters that choose the two separate PointGathering contexts used by the 2025 Atelier Type47 UI. They are configuration selectors, not proof of an active Server-side board or of a raw2184 request-to-PGNum mapping.
+
+### Source provenance
+
+- Research repository: `Vaelith7K/TalesRunner-R188607-Server-Research`
+- Research revision: `9be91d63932e102f3f6e887f44d81dd665279d94` (main, inspected during this update)
+- Parent resource: `script/eventchannel/eventchannelppver2data.data`, blob SHA `554b99e1cdf11ab114a4cb92739d4beb857b9578`
+- Mission resource: `script/eventchannel/dailymission/eventchanneldailymission.data`, blob SHA `a888ce1f0d510fb910494b4290567e756b5f76c9`
+- Master PointGathering rows: `script/content/pointgathering/essenpointgathering.txt`, blob SHA `f62921377038b36405ef7127f72ade33885e6770`
+
+### Selected entries and raw values
+
+| Client owner | Field | Raw value | Stored type / unit | Confirmed use and limits |
+|---|---|---:|---|---|
+| Type47 parent | `ActiveIndex` | `"3"` | JSON string; selector key | Selects entry 3 in the PPVer2 resource. |
+| Type47 parent | `GuiPrefix` | `gui3/2025_Atelier/Lobby/2025_Atelier_` | String path prefix | Selects the Atelier GUI/resource family. |
+| Type47 parent | `HarvestType` | `386` | Int32-like numeric identifier; unitless | Raw resource selector. Do not treat it as PGNum or an item number. |
+| Type47 parent | `PuzzleKind` | `37` | Int32-like numeric identifier; unitless | Parent PPVer2 configuration value. Exact Server meaning is not established. |
+| Type47 parent | `PGNum` | `87` | Int32 identifier | Selects the parent PPVer2 PointGathering context. |
+| Mission child page | `ActiveIndex` | `"6"` | JSON string; selector key | Selects entry 6 in the DailyMission resource. |
+| Mission child page | `GuiPrefix` | `gui3/2025_Atelier/Lobby/2025_Atelier_` | String path prefix | Selects the Atelier Mission GUI/resource family. |
+| Mission child page | `MissionType` | `67` | Int32-like numeric identifier; unitless | Mission page selector; Client loader copies it to the page object. |
+| Mission child page | `HarvestType` | `386` | Int32-like numeric identifier; unitless | Same raw identifier as the Parent entry; does not make the two contexts identical. |
+| Mission child page | `PuzzleKind` | `33` | Int32-like numeric identifier; unitless | Mission child configuration value; distinct from Parent value 37. |
+| Mission child page | `PGNum` | `82` | Int32 identifier | Selects the Mission child PointGathering context. |
+
+### Client call-chain evidence
+
+- Parent Type47 constructor `0x14016C2ED` calls loader `0x1402289A0`; that loader reads `EventChannelPPVer2Data` and the selected `ActiveIndex=3` entry.
+- Mission page constructor `0x14020FD30` calls loader `0x140213AD0` at `0x14020FE8B`; the loader reads `GuiPrefix`, `MissionType`, `HarvestType`, `PGNum` and `PuzzleKind`. The observed writes include page offsets `+0x1B0` (GUI prefix), `+0x1D0` (MissionType), `+0x1D4` (HarvestType), `+0x1A0` (PGNum) and `+0x188` (PuzzleKind).
+- Mission page initialization sends raw outer 2184 / nested command 0 with Int32 argument 0. That wire argument is not evidence that the Server should select PGNum 0, 82 or 87.
+- Parent Type47 activation sends raw2169 ItemCollection inner2/group23/flag0 and raw2170 TR Auction command4. Those are separate feature requests and do not encode either PGNum in their observed bodies.
+
+### Cross-check against the PointGathering master resource
+
+The same Research revision's `essenpointgathering.txt` stores different rows for these IDs:
+
+| PGNum | `fdUsing` | `fdBeginDateTime` | `fdEndDateTime` | Other raw values retained in §2 |
+|---:|---|---|---|---|
+| 82 | `true` | `2025-11-01 00:00:00` | `2026-12-22 07:00:00` | `fdType=1`, `fdCount=1`, `fdBoundsOver=true`, receive-limit 0, check-item 0, accumulation-limit -1 |
+| 87 | `false` | `2025-12-01 00:00:00` | `2026-02-11 06:00:00` | `fdType=1`, `fdCount=1`, `fdBoundsOver=true`, receive-limit 0, check-item 0, accumulation-limit -1 |
+
+The date strings use the source's `yyyy-MM-dd HH:mm:ss` format. Neither resource defines a timezone or whether the end boundary is inclusive. These values are static Client configuration only: do not convert them to a Server-local schedule, assume that a past textual date proves the installed Client's runtime state, or force-enable either row.
+
+### Meaning, impact and safety boundary
+
+- **Confirmed:** Parent and Mission child select different PGNum/PuzzleKind values through different loaders. The same GUI prefix and HarvestType 386 do not collapse them into one board.
+- **Confirmed:** PGNum82's master row has `fdUsing=true`; PGNum87's row has `fdUsing=false`. These are raw resource flags, not a live Server availability check.
+- **Confirmed:** PGNum82 step thresholds map to reward groups 11948–11960; PGNum87 thresholds map to reward groups 12345–12355 as recorded in §4. These are reward-group IDs, not proven ItemNums or raw2184 nested keys.
+- **UI effect:** the selected entry provides page GUI prefix and numeric feature selectors; the Client constructors/loaders own this resource choice.
+- **Protocol effect:** raw2184 command0 is sent by the Mission child page with argument 0. No proven request field carries PGNum82 or PGNum87. Do not hardcode either in `PointGatheringR188607Handle`.
+- **Database effect:** no verified mapping from these resource selectors to an R188607 per-user table, progress-row schema or claim transaction has been established. The existing legacy `UserPointGathering` two-counter read is not the raw2184 command1 record contract.
+- **Gameplay effect:** thresholds/reward groups define static UI/catalogue configuration; they do not prove user progress, completion, claim eligibility or an award transaction.
+- **Unresolved:** Server-side resolution of raw2184 arg0=0 to a board; semantic identity of command1 row fields and nested keys; authoritative R188607 progress/claim persistence; Client date parser/timezone/boundary rules; whether the repository's Research snapshot is exactly the resource bundle installed for the live Client.
+
+See [Type47 PointGathering resource lineage](R188607_Type47_Mission_vs_PPVer2_PointGathering_Config_Lineage.md) for the binary callsites and selection chain, and [G01 Type47 status](R188607_Lobby_Event_Control_Separation_Type47.md) for current Server behavior and the acceptance boundary.
