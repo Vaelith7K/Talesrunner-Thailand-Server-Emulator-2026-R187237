@@ -4314,3 +4314,20 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Read database/reference-dumps/README.md and confirmed the supplied main tr_game_db SQL dump is only an LFS pointer, not available SQL bytes. The declared LFS object is 175,143,181 bytes with SHA-256 0777dd38e1bfa7884d05abf82eb3d3a7f5f82439f265d2390d94b5e1d0a08076.
 - The separate 2026-09-23 tr_game_db_log dump contains eight log-table definitions and no row data; it cannot prove UserCompetitionEventPartyInfo/EssenCompetitionEventSubParty schema or rows. The make_db file only creates database names.
 - Recorded this evidence boundary in the Type47 configurable-parameter report and active task. No 2021 schema was substituted; no DB or party data was modified.
+
+
+## 2026-12-22 — G01-002 root Lobby GUI binary property re-audit
+
+### Evidence inspected
+- Re-verified active Server branch at `b003fa426a025a7da9ffbb435ace73d1c27a865d` on `work/r187237-room-inner-opcode-compat`.
+- Re-verified Research repository main at `9be91d63932e102f3f6e887f44d81dd665279d94`.
+- Fetched exact binary `gui/lobby/lobby.gui`, blob `e953f3c82345410055149b2c73b13e2387805e8d`, using base64 and decoded/scanned its byte stream.
+- Found three `EventChannelBtn` occurrences (offsets 2363, 51103, 61477). Two are ImageButton control records with ImageDown/ImageNormal/ImageOver visual properties; the third is an image filename reference.
+- Found one `NewImg2025_Atelier` occurrence (offset 97754) under an Image control.
+- Scanned likely action-binding tokens: OnClick, OnMouse, MouseClick, Click, Command, Action, Script, Callback, Function, Message, Notify. None were present as ASCII tokens in this GUI file.
+
+### Decision / boundary
+- This confirms control identity and visual composition only. It does not prove the button is inert or identify its native click callback; event bindings may be stored outside this GUI file.
+- No production code, opcode map, SQL, or shared infrastructure changed. No build or live Client test was performed.
+- Updated `reports/R188607/R188607_Lobby_Event_Foundation_Audit.md` and the G01-002 active task note with exact artifact/revision/offset evidence.
+- Continue G01-002 by resolving GUI event-binding registry/companion metadata or native control registration, then connect the exact click action to the traced Type47 selector/gate. Do not infer a LobbyBtn edge or conflate it with GoToPark_169.

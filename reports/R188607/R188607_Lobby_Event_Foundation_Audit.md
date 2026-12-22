@@ -2453,3 +2453,25 @@ A fresh PE file-offset check of the exact R188607 executable disproves the prior
 Withdraw the previous claim that a static registration reference at VA `0x141EFA8C0` was found. The dispatcher function at VA `0x141242760` and its `EventChannelBtn` name-match branch remain independently observed, but the registration owner/class and serialized control-action binding remain unknown. Continue by locating genuine code references using the corrected VA-to-file-offset conversion and inspecting candidate registration tables before asserting an owner.
 
 No production Server source, opcode mapping, SQL/schema, or runtime configuration changed. No build or live Client test was performed.
+
+
+## 2026-12-22 — Root Lobby GUI binary property re-audit for EventChannelBtn
+
+### Exact artifact and method
+- Research repository: `Vaelith7K/TalesRunner-R188607-Server-Research`; branch `main`, verified HEAD `9be91d63932e102f3f6e887f44d81dd665279d94`.
+- Exact file: `gui/lobby/lobby.gui`; blob SHA `e953f3c82345410055149b2c73b13e2387805e8d`.
+- Retrieved the binary through GitHub's base64 representation and inspected the decoded byte stream directly.
+- `EventChannelBtn` occurs three times (byte offsets 2363, 51103, 61477). The first two occurrences are serialized `ImageButton` controls with visual-state properties `ImageDown`, `ImageNormal`, and `ImageOver`; the third is part of the `1024_EventChannelBtn02.png` image-resource reference.
+- `NewImg2025_Atelier` occurs once (offset 97754), as an `Image` control using `1024_eventchannelbtn02.png`; it is not an action/command property.
+- A full ASCII-token scan found no `OnClick`, `OnMouse`, `MouseClick`, `Click`, `Command`, `Action`, `Script`, `Callback`, `Function`, `Message`, or `Notify` property names in this serialized GUI file.
+
+### Correct interpretation
+- **Confirmed:** the visible EventChannelBtn entries are serialized ImageButton controls, and NewImg2025_Atelier is a visual Image child/resource reference.
+- **Not proven:** which native Lobby callback is bound to either ImageButton, whether the control's event binding is stored in a separate resource/registry, or whether it emits the generic LobbyBtn command.
+- Absence of readable action-property tokens in this file is not proof that the button is inert. Do not add a guessed click handler or connect it to GoToPark_169.
+- The generic LobbyBtn → openEventChannel trace remains conditional and is not promoted to a confirmed EventChannelBtn edge.
+
+### Engineering consequence
+- No production handler, opcode mapping, database, or shared dispatch change is justified by this GUI artifact alone.
+- G01-002 remains blocked at the visible Lobby control → native Event Channel entry edge. The next proof must come from the GUI format's event-binding registry/companion metadata, native control-registration code matching the exact control identity, or a runtime command trace captured when EventChannelBtn is clicked.
+- Existing Type47 gate and downstream request traces remain independent; this finding does not change the 148/149 gate or the 2025 Atelier type-47 mapping.

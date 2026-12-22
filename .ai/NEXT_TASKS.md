@@ -26,6 +26,7 @@ Do not start Type155, Type49, MyRoom, PC Room, Emblem, or unrelated system imple
    - Preserve the traced Type47 path and activation requests: raw2169 ItemCollection inner2/theme23/flag0; raw2170 TR Auction command4.
    - **Separate the two Type47 PointGathering configs:** parent Type47 controller loads `EventChannelPPVer2Data.data` through `0x1402289A0` (PGNum87/PuzzleKind37); child Mission page loads `EventChannelDailyMission.data` through `0x140213AD0` (PGNum82/MissionType67/PuzzleKind33). The Mission page constructor callsite is `0x14020FE8B`; do not substitute parent PGNum87 for child Mission PGNum82.
    - The Mission page initializer sends raw2184 command0/arg0=0. That wire argument does not itself identify PGNum; server-side context resolution remains unproven. See `R188607_Type47_Mission_vs_PPVer2_PointGathering_Config_Lineage.md`.
+   - **2026-12-22 GUI binary re-audit:** Research `gui/lobby/lobby.gui` (blob `e953f3c82345410055149b2c73b13e2387805e8d`, Research main `9be91d63932e102f3f6e887f44d81dd665279d94`) was decoded and scanned. `EventChannelBtn` occurs as ImageButton controls with visual-state properties; `NewImg2025_Atelier` is an Image control. No readable click/command/script/callback property token was found. This does not prove the control is inert; the native callback edge remains unverified. See Foundation Audit §2026-12-22.
    - Establish which responses/data populate the page and what currently prevents the Event page from displaying correctly.
    - Keep already-handled ItemCollection theme reads on the existing path.
 
