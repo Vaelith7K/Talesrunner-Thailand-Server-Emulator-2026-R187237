@@ -1,5 +1,7 @@
-// GENERATED from csv/trgame_unpacked_opcode.csv (R188607 native wire) intersected with
-// AgentServer.Structuring.Opcode.Opcodes (legacy logical handler IDs). Name match is evidence only.
+// SOURCE: csv/trgame_unpacked_opcode.csv (R188607 native wire), Git blob
+// 2173d22a6af13dbc1022c03f434129183b844a8d (2,457 rows). 742 entries match the CSV
+// by exact name and raw value; one explicit GetGameOption alias is documented below.
+// Logical values are legacy AgentServer.Structuring.Opcode.Opcodes handler IDs, not Client CSV IDs.
 // R188607 approval lists intentionally start empty; broad test mappings are separately gated.
 using System.Collections.Generic;
 namespace AgentServer.Structuring.Opcode

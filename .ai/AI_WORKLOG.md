@@ -4357,3 +4357,12 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - The seven Event Channel opcode-name strings are present in the executable, but there is no evidence yet that a specific Atelier UI control emits them. The current server raw capture handler is profile-wide and cannot identify UI origin.
 - Revised the report/task wording: opcode identity remains confirmed; association with the 2025 Atelier page bootstrap or individual Atelier controls remains unproven.
 - Do not infer the 2025 Atelier page bootstrap from the old EventChannelRenewal data selection or opcode string presence. Next evidence must correlate a deliberate UI action to a raw packet/body or trace the Client callback/parser chain.
+
+
+## 2026-12-22 — R188607 opcode CSV provenance verification
+
+- Compared all 743 entries in active `R188607OpcodeTable.cs` against the tracked repository CSV `csv/trgame_unpacked_opcode.csv`, blob `2173d22a6af13dbc1022c03f434129183b844a8d`, 2,457 rows.
+- 742 rows matched exact name and raw value; zero raw mismatches. The sole non-exact name is the explicitly documented `eServer_GAME_OPTION_GET_REQ (alias eServer_GetGameOption)` raw 1652 → legacy logical 653.
+- Resolved duplicate Library CSV ambiguity: base and `(1)` are 2,450-row variants; `(2)` is 2,457 rows and agrees with the tracked repository artifact. The tracked repository file is the provenance anchor, not a similarly named local upload.
+- Corrected the header comment in `AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs` with exact source blob, row count, match count and raw-vs-logical meaning.
+- No opcode values, handler logic, ACK, SQL, or runtime behavior changed.

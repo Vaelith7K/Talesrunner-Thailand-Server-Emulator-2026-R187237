@@ -2545,3 +2545,24 @@ The executable string inventory exposes two distinct Client implementation famil
 The opcode-name strings for the seven captured `eServer_EVENT_CHANNEL_*` operations are present in the same executable, but this alone does not establish that any particular Atelier lobby control (MissionBtn, MyAtelierBtn, AuctionAdmitBtn, etc.) emits one of those requests. The current server handler captures raw opcodes globally for the R188607 profile after login; it has no UI-origin tag and cannot attribute a request to a specific control.
 
 **Revised evidence boundary:** keep the seven-request raw/logical/ACK crosswalk as valid protocol identity evidence, but mark the association to 2025 Atelier page bootstrap or individual Atelier controls as unproven. The distinct renewal and Winter2025 class/resource families make that distinction important. The next capture must correlate an explicit UI action with the outbound raw opcode and body, or the Client parser/callback call chain must prove it. Do not use the opcode name or its presence in the binary as a substitute for this link.
+
+
+## 2026-12-22 — R188607 opcode CSV provenance and complete table cross-check
+
+### Resolve duplicate Library CSV names against the repository source
+The uploaded Library contains several similarly named CSV artifacts that are **not interchangeable**:
+- `trgame_unpacked_opcode.csv` and `trgame_unpacked_opcode(1).csv`: 2,450 rows; their Event Channel raw values differ from the active R188607 table.
+- `trgame_unpacked_opcode(2).csv`: 2,457 rows; its Event Channel and Channel Info raw values match the active R188607 table.
+- The authoritative tracked project artifact is `csv/trgame_unpacked_opcode.csv`, Git blob `2173d22a6af13dbc1022c03f434129183b844a8d`, 2,457 rows. Its Event Channel raw IDs match the current profile table exactly. The similarly named local Library base file is an older/different artifact; filename alone is insufficient provenance.
+
+### Full active profile-table cross-check
+- Active `R188607OpcodeTable.cs` blob before this documentation correction: `2c7f9b517a28e46d7102e0ef1e192976aa0afab6`.
+- Parsed all 743 `Entry` rows and compared them against the tracked CSV by exact opcode name.
+- **742 entries** have an exact name match and **zero raw-value mismatches**.
+- The one non-exact name is the intentional alias `eServer_GAME_OPTION_GET_REQ (alias eServer_GetGameOption)`, raw 1652 → logical 653; this is already explicitly documented in the source comment and is not a CSV drift.
+- Therefore the active raw-wire column is supported by the tracked 2,457-row R188607 CSV. The second column is the legacy AgentServer logical handler ID and must not be compared to the Client CSV opcode value as if it were another raw mapping.
+- Event Channel/Channel Info rows revalidated: 15 request/ACK/Channel Info rows match the tracked CSV raw values exactly, including raw 1463 Channel Info Request and raw 1811 Get User Point Request. The logical column remains 1811 and 3006 respectively for the separate legacy dispatcher.
+
+### Engineering action
+- Corrected the source header comment in `R188607OpcodeTable.cs` to pin the exact tracked CSV blob, row count, 742 exact-name matches, one explicit alias, and the distinction between Client raw IDs and legacy logical handler IDs.
+- No opcode values, routing, handler behavior, ACK serializer, or database code changed.
