@@ -225,6 +225,13 @@ namespace AgentServer.Structuring
 
 		public int CurrentRoomId { get; set; }
 
+		/// <summary>Guards an in-flight Client-originated GuildMatch RoomKind79 MAKE_ROOM request until room entry, failure, or leave resolves.</summary>
+		public readonly object GuildMatchWaitingRoomLock = new object();
+		public bool GuildMatchWaitingRoomCreatePending { get; set; }
+
+		/// <summary>Agent-reserved GuildMatchRoomID returned in ACK1991 and consumed by the subsequent RoomKind79 MAKE_ROOM.</summary>
+		public int PendingGuildMatchRoomID { get; set; }
+
 		public byte RoomPos { get; set; }
 
 		public bool EndLoading { get; set; }
@@ -322,6 +329,14 @@ namespace AgentServer.Structuring
 
 		public int GuildNum { get; set; } = -1;
 
+		/// <summary>Last observed selector value from the R187237 GUILDMATCH_PROTOCOL packet; semantic meaning is not yet verified.</summary>
+		public int GuildMatchType { get; set; }
+
+		/// <summary>Monotonic per-account count of raw Guild Match Protocol packets received; diagnostic only.</summary>
+		public int GuildMatchProtocolRevision { get; set; }
+
+		public bool GuildMatchLobbyHandshakeReady { get; set; }
+
 
 		public GuildInfo GuildInfo { get; set; }
 
@@ -329,6 +344,11 @@ namespace AgentServer.Structuring
 
 
 		public int CurrentGuildMatchRoomId { get; set; }
+
+		// Preserve the source GuildMatch room identity after UserLeaveRoomOK clears current room state.
+		public int LastGuildMatchRoomId { get; set; }
+
+		public int LastGuildMatchRoomServerID { get; set; }
 
 		public bool RealItem { get; set; }
 
@@ -436,6 +456,12 @@ namespace AgentServer.Structuring
 
 		public void LeaveRoomReset()
 		{
+			lock (GuildMatchWaitingRoomLock)
+			{
+				GuildMatchWaitingRoomCreatePending = false;
+				PendingGuildMatchRoomID = 0;
+				GuildMatchLobbyHandshakeReady = false;
+			}
 			InGame = false;
 			IsReady = false;
 			RoomPos = 0;
@@ -908,6 +934,26 @@ namespace AgentServer.Structuring
 					Log.Warning("checkAvatar CPK miss c:{0} p:{1} k:{2} - keep packed kind", (int)transAvatarInfo.m_character, i, (int)cpk_type);
 				}
 			}
+			// Game Accessory and EF positions are separate zero-based CPK namespaces;
+			// validate their descriptor lookups just as the legacy Wear loop does.
+			for (int i = 0; i < 7; i++)
+			{
+				ushort kind = transAvatarInfo.GetAcc(i);
+				if (kind != 0 && kind != ushort.MaxValue
+					&& !ShopItemTable.getRealItemDataFromCPK(transAvatarInfo.m_character, (cpk_type)i, kind, out var _))
+				{
+					Log.Warning("checkAvatar GameAcc CPK miss c:{0} slot:{1} k:{2} - keep packed kind",
+						(int)transAvatarInfo.m_character, i, kind);
+				}
+			}
+			ushort efKind = transAvatarInfo.GetEF();
+			if (efKind != 0 && efKind != ushort.MaxValue
+				&& !ShopItemTable.getRealItemDataFromCPK(transAvatarInfo.m_character,
+					(cpk_type)(int)ITEM_POSITION_EF.ITEM_POSITION_EF_HEADBACK, efKind, out var _))
+			{
+				Log.Warning("checkAvatar EF CPK miss c:{0} slot:{1} k:{2} - keep packed kind",
+					(int)transAvatarInfo.m_character, (int)ITEM_POSITION_EF.ITEM_POSITION_EF_HEADBACK, efKind);
+			}
 			return result;
 		}
 
@@ -938,6 +984,7 @@ namespace AgentServer.Structuring
 				}
 			}
 			advancedAvatarInfo = advancedAvatarInfo3.ShallowCopy();
+			mixUserItemAttr();
 		}
 
 		public void ReplaceWornAvatar(AdvancedAvatarInfo avatarInfo)
@@ -961,9 +1008,10 @@ namespace AgentServer.Structuring
 			{
 				Log.Warning("ReplaceWornAvatar EnsureVisible: {0}", ex.Message);
 			}
+			mixUserItemAttr();
 		}
 
-		public void setAvatarInfoAndSendTCP(AdvancedAvatarInfo avatarInfo, bool bRequestNickName = false, bool bSaveCharInPark = false)
+		public void setAvatarInfoAndSendTCP(AdvancedAvatarInfo avatarInfo, bool bRequestNickName = false, bool bSaveCharInPark = false, bool replaceAvatarState = false)
 		{
 			if (advancedAvatarInfo is null)
 			{
@@ -976,9 +1024,22 @@ namespace AgentServer.Structuring
 			}
 			try
 			{
-				CopyItemPartsUnlessUnset(ref advancedAvatarInfo.m_realAvatarInfo, ref avatarInfo.m_realAvatarInfo);
-				CopyItemPartsUnlessUnset(ref advancedAvatarInfo.m_costumeAvatarInfo, ref avatarInfo.m_costumeAvatarInfo);
-				advancedAvatarInfo.m_bIsUseCostume = avatarInfo.m_bIsUseCostume;
+				if (replaceAvatarState)
+				{
+					// Character selection is a full state load: zero slots in the selected
+					// character's DB row must clear the previous character's worn items.
+					advancedAvatarInfo.m_realAvatarInfo = avatarInfo.m_realAvatarInfo;
+					advancedAvatarInfo.m_costumeAvatarInfo = avatarInfo.m_costumeAvatarInfo;
+					advancedAvatarInfo.m_bIsUseCostume = avatarInfo.m_bIsUseCostume;
+				}
+				else
+				{
+					// Partial avatar updates retain the legacy KEEP/zero merge semantics.
+					CopyItemPartsUnlessUnset(ref advancedAvatarInfo.m_realAvatarInfo, ref avatarInfo.m_realAvatarInfo);
+					CopyItemPartsUnlessUnset(ref advancedAvatarInfo.m_costumeAvatarInfo, ref avatarInfo.m_costumeAvatarInfo);
+					advancedAvatarInfo.m_bIsUseCostume = avatarInfo.m_bIsUseCostume;
+				}
+				mixUserItemAttr();
 			}
 			catch (Exception ex)
 			{
@@ -1065,15 +1126,11 @@ namespace AgentServer.Structuring
 			{
 				return;
 			}
-			byte key = 0;
-			if (ShopItemTable.isManCharacter(advancedAvatarInfo.m_realAvatarInfo.m_character))
-			{
-				key = 1;
-			}
-			else if (ShopItemTable.isWomanCharacter(advancedAvatarInfo.m_realAvatarInfo.m_character))
-			{
-				key = 2;
-			}
+			// Dye records are keyed by character type (0=unknown, 1=male, 2=female).
+			// Real and Costume may use different character IDs, so resolve each half
+			// independently instead of reusing the Real character's type for both.
+			byte realDyeType = GetAvatarDyeType(advancedAvatarInfo.m_realAvatarInfo.m_character);
+			byte costumeDyeType = GetAvatarDyeType(advancedAvatarInfo.m_costumeAvatarInfo.m_character);
 			for (byte b = 1; b < 15; b = (byte)(b + 1))
 			{
 				if (b == 10 || b == 11)
@@ -1085,7 +1142,7 @@ namespace AgentServer.Structuring
 				int num = ShopItemTable.getItemDescNumFromCPK(advancedAvatarInfo.m_realAvatarInfo.m_nItemPartArry[0], NetCommonFunc.getItemPositionByItemKind(b, advancedAvatarInfo.m_realAvatarInfo.m_nItemPartArry[b]), advancedAvatarInfo.m_realAvatarInfo.m_nItemPartArry[b]);
 				if (num2 >= 0 && num2 < AvatarItemDyeing.Count)
 				{
-					AvatarItemDyeing[num2] = DyedItemList != null && DyedItemList.TryGetValue(key, num, out var value) ? value : new UserItemDyeing();
+					AvatarItemDyeing[num2] = DyedItemList != null && DyedItemList.TryGetValue(realDyeType, num, out var value) ? value : new UserItemDyeing();
 				}
 			}
 			for (byte b2 = 1; b2 < 15; b2 = (byte)(b2 + 1))
@@ -1099,9 +1156,22 @@ namespace AgentServer.Structuring
 				int num = ShopItemTable.getItemDescNumFromCPK(advancedAvatarInfo.m_costumeAvatarInfo.m_nItemPartArry[0], NetCommonFunc.getItemPositionByItemKind(b2, advancedAvatarInfo.m_costumeAvatarInfo.m_nItemPartArry[b2]), advancedAvatarInfo.m_costumeAvatarInfo.m_nItemPartArry[b2]);
 				if (num3 >= 0 && num3 < AvatarItemDyeing.Count)
 				{
-					AvatarItemDyeing[num3] = DyedItemList != null && DyedItemList.TryGetValue(key, num, out var value2) ? value2 : new UserItemDyeing();
+					AvatarItemDyeing[num3] = DyedItemList != null && DyedItemList.TryGetValue(costumeDyeType, num, out var value2) ? value2 : new UserItemDyeing();
 				}
 			}
+		}
+
+		private static byte GetAvatarDyeType(ushort character)
+		{
+			if (ShopItemTable.isManCharacter(character))
+			{
+				return 1;
+			}
+			if (ShopItemTable.isWomanCharacter(character))
+			{
+				return 2;
+			}
+			return 0;
 		}
 
 		public void RefreshAvatarDyeingFromWear()
@@ -1117,6 +1187,7 @@ namespace AgentServer.Structuring
 				return;
 			}
 			activeItem.fromVector(items);
+			mixUserItemAttr();
 			List<List<NetItemInfo>> list = items.Split();
 			byte b = 0;
 			foreach (List<NetItemInfo> item in list)
@@ -1139,6 +1210,7 @@ namespace AgentServer.Structuring
 				return;
 			}
 			activeItem.replaceItemInfoByPosition(items, iPosition);
+			mixUserItemAttr();
 			List<List<NetItemInfo>> list = items.Split();
 			byte b = 0;
 			foreach (List<NetItemInfo> item in list)
@@ -1155,6 +1227,7 @@ namespace AgentServer.Structuring
 			if (bOK)
 			{
 				activeItem.replaceItemInfoByItemNum(items);
+				mixUserItemAttr();
 				Connection.SendAsync(new GET_ACTIVE_FUNC_ITEM_LIST_ACK(items, 1));
 			}
 		}
@@ -1180,6 +1253,11 @@ namespace AgentServer.Structuring
 					break;
 				case 2:
 					activeItem.updateItemOnOff_group(iItemDescNum, itemData.m_iPosition, bOnOff, out offItemInfo, out onItemInfo);
+					break;
+				default:
+					// DB accepted the toggle, so keep in-memory state aligned even for
+					// single items whose catalog OnOffType is 0.
+					activeItem.updateItemOnOff_single(iItemDescNum, bOnOff, out offItemInfo, out onItemInfo);
 					break;
 				}
 			}

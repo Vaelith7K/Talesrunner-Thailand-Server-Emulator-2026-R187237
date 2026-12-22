@@ -556,7 +556,7 @@ namespace TRCommon
 
 		public eAvatarWearStateBit checkWearThisItem(cpk_type nPosition, cpk_type nKind)
 		{
-			return (m_realAvatarInfo.isWearThisItem(nPosition, nKind) ? eAvatarWearStateBit.eAvatarWearStateBit_REAL_ONLY : eAvatarWearStateBit.eAvatarWearStateBit_NONE) | (m_costumeAvatarInfo.isWearThisItem(nPosition, nKind) ? eAvatarWearStateBit.eAvatarWearStateBit_REAL_ONLY : eAvatarWearStateBit.eAvatarWearStateBit_NONE);
+			return (m_realAvatarInfo.isWearThisItem(nPosition, nKind) ? eAvatarWearStateBit.eAvatarWearStateBit_REAL_ONLY : eAvatarWearStateBit.eAvatarWearStateBit_NONE) | (m_costumeAvatarInfo.isWearThisItem(nPosition, nKind) ? eAvatarWearStateBit.eAvatarWearStateBit_COSTUME_ONLY : eAvatarWearStateBit.eAvatarWearStateBit_NONE);
 		}
 
 		public static bool operator ==(AdvancedAvatarInfo lhs, AdvancedAvatarInfo rhs)

@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public EnterTimeSection_Ack(byte area, int remaintime, int sec, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_CORUN_MODE_ENTER_TIME_SECTION_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_CORUN_MODE_ENTER_TIME_SECTION_ACK);
 			ns.Write(area);
 			ns.Write(remaintime);
 			ns.Write(sec);

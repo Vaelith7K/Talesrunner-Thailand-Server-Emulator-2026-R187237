@@ -86,7 +86,22 @@ namespace AgentServer.Network.Connections
 		}
 
 		public ClientConnection(IActorRef client, EndPoint remote)
+			: this(client, remote, ProtocolProfile.Create(Conf.ClientProfileId, Conf.EnableRxTranslation, Conf.EnableTxTranslation, Conf.EnableBroadSystemMappings))
 		{
+		}
+
+		public ClientConnection(IActorRef client, EndPoint remote, string profileId)
+			: this(client, remote, ProtocolProfile.Create(profileId, Conf.EnableRxTranslation, Conf.EnableTxTranslation, Conf.EnableBroadSystemMappings))
+		{
+		}
+
+		/// <summary>Creates a connection using the immutable profile selected by its owning listener.</summary>
+		public ClientConnection(IActorRef client, EndPoint remote, ProtocolProfile profile)
+		{
+			if (profile == null)
+			{
+				throw new ArgumentNullException(nameof(profile));
+			}
 			ClientConnection clientConnection = this;
 			UntypedActor.Context.Watch(client);
 			_connection = client;
@@ -95,7 +110,7 @@ namespace AgentServer.Network.Connections
 			Log.Information("Client: {0} connected", IP);
 			DDOS_Filter(IP, 1);
 			session = Session.Generate(ServerStatus.MyAgentID);
-			Profile = ProtocolProfile.Create(Conf.ClientProfileId, Conf.EnableRxTranslation, Conf.EnableTxTranslation, Conf.EnableBroadSystemMappings);
+			Profile = profile;
 			ConnectionId = ProtocolDump.NewConnectionId();
 			Account account2 = (CurrentAccount = new Account
 			{
@@ -145,13 +160,49 @@ namespace AgentServer.Network.Connections
 				clientConnection.CurrentAccount.InGame = true;
 				clientConnection.CurrentAccount.RoomPos = rsp.Pos;
 				clientConnection.CurrentAccount.RoomServerID = rsp.RoomServerID;
+				int pendingGuildMatchRoomID;
+				bool guildMatchCreatePending;
+				// Capture the pre-room reservation before clearing it. UserEnterRoomOK and
+				// the RoomKind79 mirror arrive through different actor paths, so the mirror
+				// may not yet exist when this callback runs.
+				lock (clientConnection.CurrentAccount.GuildMatchWaitingRoomLock)
+				{
+					pendingGuildMatchRoomID = clientConnection.CurrentAccount.PendingGuildMatchRoomID;
+					guildMatchCreatePending = clientConnection.CurrentAccount.GuildMatchWaitingRoomCreatePending;
+					clientConnection.CurrentAccount.GuildMatchWaitingRoomCreatePending = false;
+					clientConnection.CurrentAccount.PendingGuildMatchRoomID = 0;
+					clientConnection.CurrentAccount.GuildMatchLobbyHandshakeReady = false;
+				}
+				var roomMirror = Rooms.GetRoom(rsp.RoomID);
+				bool roomMirrorIsGuildMatch = roomMirror != null &&
+					roomMirror.RoomServerID == rsp.RoomServerID && roomMirror.RoomKindID == 79;
+				int enteredGuildMatchRoomID = roomMirrorIsGuildMatch
+					? roomMirror.GuildMatchRoomID
+					: (guildMatchCreatePending && pendingGuildMatchRoomID > 0 ? pendingGuildMatchRoomID : 0);
+				clientConnection.CurrentAccount.CurrentGuildMatchRoomId = enteredGuildMatchRoomID;
+				clientConnection.CurrentAccount.LastGuildMatchRoomId = enteredGuildMatchRoomID;
+				clientConnection.CurrentAccount.LastGuildMatchRoomServerID =
+					enteredGuildMatchRoomID > 0 ? rsp.RoomServerID : 0;
 			});
 			Receive<UserLeaveRoomOK>(delegate
 			{
+				if (clientConnection.CurrentAccount.CurrentGuildMatchRoomId > 0 &&
+					clientConnection.CurrentAccount.RoomServerID > 0)
+				{
+					clientConnection.CurrentAccount.LastGuildMatchRoomId = clientConnection.CurrentAccount.CurrentGuildMatchRoomId;
+					clientConnection.CurrentAccount.LastGuildMatchRoomServerID = clientConnection.CurrentAccount.RoomServerID;
+				}
 				clientConnection.CurrentAccount.CurrentRoomId = 0;
 				clientConnection.CurrentAccount.InGame = false;
 				clientConnection.CurrentAccount.RoomPos = 0;
 				clientConnection.CurrentAccount.RoomServerID = 0;
+				clientConnection.CurrentAccount.CurrentGuildMatchRoomId = 0;
+				lock (clientConnection.CurrentAccount.GuildMatchWaitingRoomLock)
+				{
+					clientConnection.CurrentAccount.PendingGuildMatchRoomID = 0;
+					clientConnection.CurrentAccount.GuildMatchLobbyHandshakeReady = false;
+					clientConnection.CurrentAccount.GuildMatchWaitingRoomCreatePending = false;
+				}
 			});
 			Receive(delegate(UpdateItemInfo rsp)
 			{
@@ -182,11 +233,59 @@ namespace AgentServer.Network.Connections
 			});
 			Receive(delegate(NetPacket packet)
 			{
+				if (packet != null && clientConnection.CurrentAccount != null)
+				{
+					byte[] packetBytes = packet.ToArray();
+					if (packetBytes.Length >= 2 &&
+						(ushort)(packetBytes[0] | (packetBytes[1] << 8)) == (ushort)Opcodes.eServer_MAKE_ROOM_FAILED_ACK)
+					{
+						lock (clientConnection.CurrentAccount.GuildMatchWaitingRoomLock)
+						{
+							clientConnection.CurrentAccount.GuildMatchWaitingRoomCreatePending = false;
+							clientConnection.CurrentAccount.PendingGuildMatchRoomID = 0;
+							clientConnection.CurrentAccount.GuildMatchLobbyHandshakeReady = false;
+						}
+					}
+				}
 				clientConnection.SendAsync(packet);
 			});
 			Receive(delegate(byte[] packet)
 			{
-				clientConnection.SendAsync(packet);
+				bool isRoomInnerEnvelope = packet != null && packet.Length >= 6 &&
+					packet[0] == 0x52 && packet[1] == 0x4D && packet[2] == 0x49 && packet[3] == 0x31;
+				if (!isRoomInnerEnvelope && packet != null && packet.Length >= 2 &&
+					(ushort)(packet[0] | (packet[1] << 8)) == (ushort)Opcodes.eServer_MAKE_ROOM_FAILED_ACK &&
+					CurrentAccount != null)
+				{
+					lock (CurrentAccount.GuildMatchWaitingRoomLock)
+					{
+						CurrentAccount.GuildMatchWaitingRoomCreatePending = false;
+						CurrentAccount.PendingGuildMatchRoomID = 0;
+						CurrentAccount.GuildMatchLobbyHandshakeReady = false;
+					}
+					GuildMatchProtocolTrace.Event(ConnectionId, "448_GUILDMATCH_CREATE_FAILED_ACK", 448, packet.Length - 2,
+						"errorOpcode=MAKE_ROOM_FAILED_ACK;pendingCleared=true");
+				}
+				if (CurrentAccount != null && CurrentAccount.GuildNum > 0 && packet != null && packet.Length >= 2)
+				{
+					ushort receivedOpcode = isRoomInnerEnvelope
+						? (ushort)(packet[4] | (packet[5] << 8))
+						: (ushort)(packet[0] | (packet[1] << 8));
+					Log.Information(
+						"R187237 GuildMatch ROOM_FORWARD_RECEIVED user={0} connection={1} packetKind={2} opcode={3} bytes={4} room={5} inGame={6}",
+						CurrentAccount.UserNum, ConnectionId, isRoomInnerEnvelope ? "inner" : "outer",
+						receivedOpcode, packet.Length, CurrentAccount.CurrentRoomId, CurrentAccount.InGame);
+				}
+				if (isRoomInnerEnvelope)
+				{
+					byte[] roomInner = new byte[packet.Length - 4];
+					Buffer.BlockCopy(packet, 4, roomInner, 0, roomInner.Length);
+					clientConnection.SendAsyncRoomInner(roomInner);
+				}
+				else
+				{
+					clientConnection.SendAsync(packet);
+				}
 			});
 			Receive<Tcp.ConnectionClosed>(delegate
 			{
@@ -231,14 +330,68 @@ namespace AgentServer.Network.Connections
 			}
 		}
 
+		/// <summary>Submit an already-resolved client wire opcode without applying the legacy TX map.</summary>
+		public bool SendAsyncRaw(NetPacket packet)
+		{
+			try
+			{
+				if (packet == null || CurrentAccount == null || CurrentAccount.isDisconnected)
+				{
+					return false;
+				}
+
+				byte[] payload = packet.ToArray();
+				if (payload.Length < 2)
+				{
+					return false;
+				}
+
+				_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(EncryptPacket(payload, false))));
+				return true;
+			}
+			catch (Exception ex)
+			{
+				Log.Error("ClientConnection SendAsyncRaw Error:{0} isLogin:{1}", ex.ToString(), CurrentAccount != null && CurrentAccount.isLogin);
+				return false;
+			}
+		}
+
+		private void SendAsyncRoomInner(byte[] packet)
+		{
+			try
+			{
+				if (packet != null && packet.Length >= 2 && !CurrentAccount.isDisconnected)
+				{
+					ushort opcode = (ushort)(packet[0] | (packet[1] << 8));
+					byte[] array = EncryptPacket(packet, false);
+					_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(array)));
+					if (CurrentAccount.GuildNum > 0)
+					{
+						Log.Information("R187237 GuildMatch ROOM_SOCKET_WRITE_SUBMITTED user={0} connection={1} packetKind=inner opcode={2} bytes={3}",
+							CurrentAccount.UserNum, ConnectionId, opcode, packet.Length);
+					}
+				}
+			}
+			catch (Exception ex)
+			{
+				Log.Error("ClientConnection SendAsyncRoomInner Error:{0} isLogin:{1}", ex.ToString(), CurrentAccount.isLogin);
+			}
+		}
+
 		public void SendAsync(byte[] packet)
 		{
 			try
 			{
 				if (packet != null && packet.Length >= 2 && !CurrentAccount.isDisconnected)
 				{
-					byte[] array = EncryptPacket(packet);
+					ushort opcode = (ushort)(packet[0] | (packet[1] << 8));
+					byte[] array = EncryptPacket(packet, true);
 					_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(array)));
+					if (CurrentAccount.GuildNum > 0)
+					{
+						Log.Information("R187237 GuildMatch ROOM_SOCKET_WRITE_SUBMITTED user={0} connection={1} packetKind=outer opcode={2} bytes={3}",
+							CurrentAccount.UserNum, ConnectionId, opcode, packet.Length);
+					}
 				}
 			}
 			catch (Exception ex)
@@ -247,9 +400,9 @@ namespace AgentServer.Network.Connections
 			}
 		}
 
-		private byte[] EncryptPacket(byte[] packet)
+		private byte[] EncryptPacket(byte[] packet, bool applyOuterOpcodeTranslation = true)
 		{
-			if (packet != null && packet.Length >= 2)
+			if (applyOuterOpcodeTranslation && packet != null && packet.Length >= 2)
 			{
 				ushort logicalOp = (ushort)(packet[0] | (packet[1] << 8));
 				bool txMappingApplied;
@@ -266,6 +419,14 @@ namespace AgentServer.Network.Connections
 					packet = copy;
 				}
 				ProtocolDump.Tx(logicalOp, wireOp, packet, CurrentAccount != null && CurrentAccount.isLogin, ConnectionId, txMappingApplied);
+				GuildMatchProtocolTrace.Tx(logicalOp, wireOp, packet, ConnectionId);
+			}
+			// SendAsyncRaw skips the outer TX-map block above. Trace its final raw
+			// wire opcode separately so Guild Match replies still appear in S->C.
+			if (!applyOuterOpcodeTranslation && packet != null && packet.Length >= 2)
+			{
+				ushort rawWireOp = (ushort)(packet[0] | (packet[1] << 8));
+				GuildMatchProtocolTrace.Tx(rawWireOp, rawWireOp, packet, ConnectionId);
 			}
 			bool encrypt = CurrentAccount.bLogin && CurrentAccount.EncryptKey != null;
 			if (encrypt)
@@ -299,6 +460,12 @@ namespace AgentServer.Network.Connections
 				EACServer.OnLeaveGame(session);
 				LoginTrafficManager.Logout(session, CurrentAccount.UserID, bSendToAllAgentServer: true);
 				CurrentAccount.isDisconnected = true;
+				lock (CurrentAccount.GuildMatchWaitingRoomLock)
+				{
+					CurrentAccount.GuildMatchWaitingRoomCreatePending = false;
+					CurrentAccount.PendingGuildMatchRoomID = 0;
+					CurrentAccount.GuildMatchLobbyHandshakeReady = false;
+				}
 				CurrentAccounts.TryRemove(session, out var _);
 				ServerStatus.LBServerActor.Tell(new OnlineUserUpdate
 				{
@@ -432,16 +599,19 @@ namespace AgentServer.Network.Connections
 				}
 				num = packetReader.ReadLEUInt16();
 				ushort wire = num;
+				bool isR188607SpecialRawOpcode = string.Equals(Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase)
+					&& (wire == 824 || wire == 561 || wire == 1378 || wire == 191 || wire == 2168 || wire == 2170 || wire == 2184);
 				bool rxMappingApplied;
 				num = Profile.Rx.Resolve(wire, out rxMappingApplied);
 				ProtocolDump.Rx(wire, num, packetReader.Buffer, CurrentAccount.isLogin, IP, ConnectionId, rxMappingApplied);
+				GuildMatchProtocolTrace.Rx(wire, num, packetReader.Buffer, ConnectionId);
 				// Diagnostic-only (B-14): 322/1254 are client WIRE numbers (tools/trgame_client_opcodes.tsv
 				// rows 322/1254), so this spam filter stays on the raw basis; the line now prints both
 				// numeric bases and both name provenances instead of "wire / server". The map= field is
 				// the resolver's own answer (9I), not a comparison of the two numbers printed beside it.
 				if (Conf.ProtocolDebug && wire != 322 && wire != 1254)
 				{
-					Log.Warning("RX raw={0} logical={1} map={2} bytes={3} {4} login:{5} ip:{6}", wire, num, rxMappingApplied ? "yes" : "no", data.Length, ProtocolDump.Describe(wire, num), CurrentAccount.isLogin, IP);
+					Log.Warning("RX raw={0} logical={1} map={2} bytes={3} {4} login:{5} ip:{6}", wire, num, rxMappingApplied ? "yes" : (isR188607SpecialRawOpcode ? "special" : "no"), data.Length, ProtocolDump.Describe(wire, num), CurrentAccount.isLogin, IP);
 				}
 				// H-5: this frame IS the credential payload, so the hex dump is gone and only the size
 				// stays. IsSensitive judges BOTH bases, so the gate holds if RX translation is activated.
@@ -478,6 +648,148 @@ namespace AgentServer.Network.Connections
 						}
 						CurrentAccount.SequenceNum = (byte)((b > 128) ? 1 : (b = (byte)(b * 2)));
 					}
+				}
+				bool isR187237Profile = string.Equals(Profile.ProfileId, "R187237", StringComparison.OrdinalIgnoreCase);
+				bool isR188607Profile = string.Equals(Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase);
+				// R188607 My Atelier individual reward: raw ItemCollection 2169 / inner 6.
+				// Its Client consumes EVENT_REWARD_ACK inner 7 (status + count + reward pairs),
+				// unlike the generic theme-value ACK inner 5. Capture before logical 2177
+				// dispatch so it cannot receive an incompatible fallback response.
+				if (isR188607Profile && CurrentAccount != null && CurrentAccount.isLogin
+					&& ItemCollectionR188607Handle.Handles(wire, packetReader.Buffer))
+				{
+					ItemCollectionR188607Handle.HandleProtocol(this, packetReader.Buffer);
+					return;
+				}
+				// R188607 New Season Pass GetBtn is raw outer 1000. It collides with
+				// the legacy logical ARCHIVE_ARTIFACT_EXCHANGE_ACK value; intercept the
+				// original wire opcode before the shared switch. Reward ACK 1743 is also
+				// not sent through the shared TX map because 1743 maps to raw 1653.
+				if (isR188607Profile && CurrentAccount != null && CurrentAccount.isLogin
+					&& SeasonPassR188607Handle.Handles(wire))
+				{
+					SeasonPassR188607Handle.HandleProtocol(this, packetReader.Buffer);
+					return;
+				}
+				// First-pass EventChannelRenewal capture: route by the verified R188607
+				// raw Client opcode before the legacy logical switch. Payload serializers
+				// and ACK bodies remain deliberately withheld until their Client contract
+				// is verified; this path proves which requests the Event UI actually emits.
+				if (isR188607Profile && CurrentAccount != null && CurrentAccount.isLogin
+					&& EventChannelRenewalR188607Handle.Handles(wire))
+				{
+					EventChannelRenewalR188607Handle.Handle(this, wire, packetReader.Buffer, b);
+					return;
+				}
+				// R188607 Stock Exchange is a dedicated raw outer protocol. Its handler is
+				// profile-guarded and currently validates/captures the proven request contract only;
+				// it deliberately withholds state mutation and fabricated ACKs until persistence rules exist.
+				// R188607 raw 2184 is the Client PointGathering nested protocol.
+				// MissionBtn opens the Atelier PointGathering page and emits command 0;
+				// capture before the legacy switch until the exact ACK/data model exists.
+				if (isR188607Profile && wire == 2184 && CurrentAccount != null && CurrentAccount.isLogin)
+				{
+					PointGatheringR188607Handle.HandleProtocol(this, packetReader.Buffer);
+					return;
+				}
+				// R188607 raw 2170 is the Client TR_Auction nested protocol. The legacy
+				// logical opcode 2170 is Thank Offering, reached through raw 2162 in the
+				// profile manifest. Intercept raw 2170 before the shared logical switch so
+				// it can never be parsed as Thank Offering. ACKs remain withheld until the
+				// Auction payload/DB contract is source-grounded.
+				if (isR188607Profile && wire == 2170 && CurrentAccount != null && CurrentAccount.isLogin)
+				{
+					TRAuctionR188607Handle.HandleProtocol(this, packetReader.Buffer);
+					return;
+				}
+				if (isR188607Profile && wire == 2168 && CurrentAccount != null && CurrentAccount.isLogin)
+				{
+					StockExchangeR188607Handle.HandleProtocol(this, packetReader.Buffer);
+					return;
+				}
+				// R188607 STORAGE_ITEM_LIST_REQ is raw wire 962 with one uint32 mode argument.
+				// Capture only until the two observed modes are assigned server-side semantics.
+				if (isR188607Profile && wire == 962 && CurrentAccount != null && CurrentAccount.isLogin)
+				{
+					R188607StorageItemListHandle.HandleProtocol(this, packetReader.Buffer);
+					return;
+				}
+				// R188607 uses outer 824 for packed Room traffic; the first two body bytes
+				// are translated by the profile-selected RoomServer inner-opcode table.
+				if (isR188607Profile && wire == 824 && CurrentAccount != null && CurrentAccount.isLogin && CurrentAccount.InGame)
+				{
+					GameRoomHandle.Handle_PackedRoomWrap(this, packetReader, b);
+					return;
+				}
+				// These R188607 GuildMatch request opcodes are absent from the legacy enum.
+				if (isR188607Profile && wire == 561 && CurrentAccount != null && CurrentAccount.isLogin)
+				{
+					GuildMatchR188607Handle.HandleProtocol(this, packetReader.Buffer, b);
+					return;
+				}
+				if (isR188607Profile && wire == 1378 && CurrentAccount != null && CurrentAccount.isLogin)
+				{
+					GuildMatchR188607Handle.Handle_GetGuildInfoRequest(this, packetReader.Buffer, b);
+					return;
+				}
+				if (isR188607Profile && wire == 191 && CurrentAccount != null && CurrentAccount.isLogin)
+				{
+					GuildMatchR188607Handle.Handle_MyPartyInfoRequest(this, packetReader.Buffer, b);
+					return;
+				}
+				// R187237 room traffic uses raw outer opcode 1885 as a packed room envelope.
+				// It is intentionally not part of the ordinary outer RX opcode map: the first
+				// two body bytes are the R187237 room-inner wire opcode, translated by RoomServer.
+				// Dispatch only for an account already in a room; RoomServer remains fail-closed
+				// through the profile-selected RoomOpcodeTranslator.TryTranslateRx.
+				if (isR187237Profile && wire == 1885 && CurrentAccount != null && CurrentAccount.isLogin
+					&& CurrentAccount.InGame)
+				{
+					GameRoomHandle.Handle_PackedRoomWrap(this, packetReader, b);
+					return;
+				}
+				// Raw 80 is R187237 GUILDMATCH_GET_PARTY_ID_REQ. It collides with
+				// no approved logical mapping, so dispatch it explicitly before the legacy enum switch.
+				if (isR187237Profile && wire == 80 && CurrentAccount.isLogin)
+				{
+					GuildMatchR187237Handle.Handle_GetPartyIdRequest(this, packetReader.Buffer, b);
+					return;
+				}
+				// R187237 GuildMatch packets use a distinct raw-wire namespace.
+				// Intercept before the legacy logical switch: raw 1306 collides with
+				// eServer_TALESKNIGHT_ENTER_ADVENTURE_REQ in the R186632 enum.
+				if (isR187237Profile && wire == 1642 && CurrentAccount.isLogin)
+				{
+					GuildMatchR187237Handle.Handle_GetGuildInfoRequest(this, packetReader.Buffer, b);
+					return;
+				}
+				if (isR187237Profile && wire == 1306 && CurrentAccount.isLogin)
+				{
+					GuildMatchR187237Handle.Handle_Protocol(this, packetReader.Buffer, b);
+					return;
+				}
+				if (isR187237Profile && wire == 295 && CurrentAccount.isLogin)
+				{
+					// R187237 ENTER_ROOM_GUILDMATCH_REQ: dispatch to the existing
+					// guild-room entry handler instead of consuming it as unmapped.
+					GameRoomHandle.Handle_EnterRoomForGuild(this, packetReader, b);
+					return;
+				}
+				// Raw 1459 is now an approved R187237 RX mapping (1459 -> logical 1216).
+				// Let the single boundary resolver feed the existing logical switch, whose
+				// Raw 1469 is the R187237 Int16 status + Int64 PartyID Match Action.
+				// Resolve the complete PartyID against a unique same-RoomServer mirror
+				// before forwarding through the legacy RoomServer action handler.
+				if (isR187237Profile && wire == 1469 && CurrentAccount.isLogin)
+				{
+					GuildMatchR187237Handle.Handle_MatchActionRequest(this, packetReader.Buffer, b);
+					return;
+				}
+				// Raw 920 remains withheld until its body/handler contract is approved.
+				if (isR187237Profile && wire == 920 && CurrentAccount.isLogin)
+				{
+					GuildMatchR187237Handle.Handle_MyPartyInfoRequest(this, packetReader.Buffer, b);
+					return;
 				}
 				switch ((Opcodes)num)
 			{
@@ -663,6 +975,7 @@ namespace AgentServer.Network.Connections
 					break;
 				}
 				case Opcodes.eServer_GET_SERVER_TIME_REQ:
+					GuildMatchProtocolTrace.Event(ConnectionId, "217_SERVER_TIME_HANDLER_REACHED", 217, packetReader.Buffer.Length - 3, "response=raw190;bodyBytes=8");
 					LobbyHandle.HandlePingTime(this, 1, b);
 					break;
 				case Opcodes.eServer_LIVE_MSG:
@@ -1660,10 +1973,13 @@ namespace AgentServer.Network.Connections
 					GuildMatchHandle.Handle_GuildMatch_GetRankRange(this, packetReader, b);
 					break;
 				case Opcodes.eServer_GUILDMATCH_GET_LATEST_MATCH_REQ:
+					GuildMatchHandle.Handle_GuildMatch_GetLatestMatch(this, packetReader, b);
+					break;
+				case Opcodes.eServer_GUILDMATCH_RANK_MY_GUILD_REQ:
 					GuildMatchHandle.Handle_GuildMatch_GetRankMyGuild(this, packetReader, b);
 					break;
 				case Opcodes.eServer_GUILDMATCH_GET_PARTY_ID_REQ:
-					GameRoomHandle.Handle_JoinGuildMatch(this, b);
+					GameRoomHandle.Handle_JoinGuildMatch(this, CurrentAccount != null ? CurrentAccount.PendingGuildMatchRoomID : 0, b);
 					break;
 				case Opcodes.eServer_GUILDMATCH_OBSERVER_ENTER_ROOM_RESERVATION_REQ:
 					GuildMatchHandle.Handle_LookingForGuildMatch(this, packetReader, b);
@@ -1730,6 +2046,12 @@ namespace AgentServer.Network.Connections
 					break;
 				case Opcodes.eServer_TOWER_OF_ORDEAL_EVENT_GIVEUP_REQ:
 					TowerEvent.Handle_GiveUP(this, packetReader, b);
+					break;
+				case Opcodes.eServer_TOWER_OF_ORDEAL_EVENT_GETITEM_REQ:
+					TowerEvent.Handle_GetBox(this, packetReader, b);
+					break;
+				case Opcodes.eServer_TOWER_OF_ORDEAL_EVENT_GET_QUIZBOX_REQ:
+					TowerEvent.Handle_GetBox2(this, packetReader, b);
 					break;
 				case Opcodes.eServer_TOWER_OF_ORDEAL_EVENT_GetBoxList_REQ:
 					TowerEvent.Handle_UserGetItemInfo(this, packetReader, b);

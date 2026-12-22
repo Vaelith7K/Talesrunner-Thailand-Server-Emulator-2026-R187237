@@ -32,7 +32,52 @@ namespace AgentServer.Packet
 			{
 				reader.ReadLEInt32();
 			}
+			EnsureUserDailyMissionLoaded(currentAccount);
 			Client.SendAsync(new GetUserDailyMission_ACK(currentAccount, last));
+		}
+
+		/// <summary>
+		/// Ensures the per-account daily mission snapshot exists before it is serialized.
+		/// The midnight reload and a normal login/request use the same DB-backed initializer.
+		/// </summary>
+		public static void EnsureUserDailyMissionLoaded(Account User, bool reload = false)
+		{
+			if (User == null) return;
+			lock (User.missionLock)
+			{
+				if (reload)
+				{
+					User.DailyMission.MissionInfo.Clear();
+				}
+				if (User.DailyMission.MissionInfo.IsEmpty)
+				{
+					mission_AddUserOneDayMissionList(User, 3, GetLevelGroup(User.Level));
+				}
+				foreach (KeyValuePair<int, MissionInfo> mission in User.DailyMission.MissionInfo)
+				{
+					if (!MissionHolder.ConditionGroupInfo.TryGetValue(mission.Key, out int group)
+						|| !MissionHolder.ConditionInfo.TryGetValue(group, out List<MissionConditionData> definitions))
+					{
+						continue;
+					}
+					foreach (MissionConditionData definition in definitions.Where(item => item.accumulative))
+					{
+						if (!mission.Value.ConditionInfo.ContainsKey(definition.conditionNum))
+						{
+							mission.Value.ConditionInfo.Add(definition.conditionNum, new MissionConditionInfo
+							{
+								missionNum = mission.Key,
+								conditionNum = definition.conditionNum,
+								achievedPoint = 0
+							});
+						}
+					}
+				}
+				if (reload)
+				{
+					User.DailyMission.FinishedInfo.MissionFinishedInfo[3] = 0;
+				}
+			}
 		}
 
 		public static void Handle_GetDailyMissionFinishedInfo(ClientConnection Client, byte last)
@@ -212,15 +257,14 @@ namespace AgentServer.Packet
 
 		public static void Handle_CollectionMissionInfo(ClientConnection Client, PacketReader reader, byte last)
 		{
-			_ = Client.CurrentAccount;
-			int num = reader.ReadLEInt32();
-			if (MissionHolder.CollectionMissionInfo.ContainsKey(num))
-			{
-				Client.SendAsync(new CollectionMissionInfo_ACK(num, last));
-				return;
-			}
-			Client.SendAsync(new CollectionMissionInfo_ACK(num, last));
-			Log.Debug("Unknown collection Mission Type: {0}", num);
+			Account account = Client.CurrentAccount;
+			int type = reader.ReadLEInt32();
+			bool found = MissionHolder.CollectionMissionInfo.TryGetValue(type, out List<int> missions);
+			int missionCount = found && missions != null ? missions.Count : 0;
+			bool userMissionLoaded = MissionHolder.optional_collectionMission_Load(account, type);
+			Log.Information("CollectionMission info userNum={UserNum} type={Type} found={Found} missions={MissionCount} userMissionLoaded={UserMissionLoaded}",
+				account != null ? account.UserNum : 0, type, found, missionCount, userMissionLoaded);
+			Client.SendAsync(new CollectionMissionInfo_ACK(account, type, last));
 		}
 
 		public static void Handle_AcquireEmblem(ClientConnection Client, PacketReader reader, byte last)

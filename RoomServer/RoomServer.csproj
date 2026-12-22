@@ -106,7 +106,10 @@
     <Reference Include="System.IO.Compression.FileSystem" />
     <Reference Include="System.Numerics" />
     <Reference Include="System.Runtime.Serialization" />
-    <Reference Include="System.ValueTuple, Version=4.0.3.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL" />
+    <Reference Include="System.ValueTuple, Version=4.0.3.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>..\packages\System.ValueTuple.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Xml" />
     <Reference Include="System.Xml.Linq" />
@@ -275,6 +278,7 @@
     <Compile Include="RoomServer.Packet.Send\GameRoom_GoalInData.cs" />
     <Compile Include="RoomServer.Packet.Send\GameRoom_GoodsInfo.cs" />
     <Compile Include="RoomServer.Packet.Send\GameRoom_GuildMatchRoomInfo.cs" />
+    <Compile Include="RoomServer.Packet.Send\GameRoom_GuildMatchOtherPartyInfoAck.cs" />
     <Compile Include="RoomServer.Packet.Send\GameRoom_JoinGuildMatch.cs" />
     <Compile Include="RoomServer.Packet.Send\GameRoom_KickPlayer.cs" />
     <Compile Include="RoomServer.Packet.Send\GameRoom_KickPlayer2.cs" />
@@ -440,6 +444,7 @@
     <Compile Include="RoomServer.Structuring.Guild\GuildInfo2.cs" />
     <Compile Include="RoomServer.Structuring.Guild\GuildJoinRequestInfo.cs" />
     <Compile Include="RoomServer.Structuring.Guild\GuildLastMatchInfo.cs" />
+    <Compile Include="RoomServer.Structuring.Guild\GuildMatchPartyInfoSnapshot.cs" />
     <Compile Include="RoomServer.Structuring.Guild\GuildMatchRank.cs" />
     <Compile Include="RoomServer.Structuring.Guild\GuildMemberInfo.cs" />
     <Compile Include="RoomServer.Structuring.Guild\GuildProcessJoinRequestInfo.cs" />
@@ -492,6 +497,9 @@
     <Compile Include="RoomServer.Structuring.Opcode\FarmProtocol.cs" />
     <Compile Include="RoomServer.Structuring.Opcode\Opcodes.cs" />
     <Compile Include="RoomServer.Structuring.Opcode\RoomOpcodes.cs" />
+    <Compile Include="RoomServer.Structuring.Opcode\R187237RoomOpcodeTranslator.cs" />
+    <Compile Include="RoomServer.Structuring.Opcode\R188607RoomOpcodeTranslator.cs" />
+    <Compile Include="RoomServer.Structuring.Opcode\RoomOpcodeTranslator.cs" />
     <Compile Include="RoomServer.Structuring.Room\ObjectBoss.cs" />
     <Compile Include="RoomServer.Structuring.Room\RoomKindInfo.cs" />
     <Compile Include="RoomServer.Structuring.Room\RoomKind_UserMinMax.cs" />

@@ -157,14 +157,33 @@ namespace AgentServer.Packet
 		public static void SendAlreadyJoinedAtLogin(ClientConnection Client, byte last)
 		{
 			Account account = Client?.CurrentAccount;
-			if (account == null || account.PartyType <= 0)
+			if (account == null)
 			{
+				return;
+			}
+			if (account.PartyType <= 0)
+			{
+				if (string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+				{
+					Log.Information(
+						"R188607 Type47 gate context queued user={UserNum} partyType={PartyType} partyUserInfoSent=false reason=no-persisted-party",
+						account.UserNum, account.PartyType);
+				}
 				return;
 			}
 			int sub = account.SubPartyType > 0 ? account.SubPartyType : EnsureDefaultSubParty(account.PartyType);
 			account.SubPartyType = sub;
 			account.CompetitionEventJoinAckSent = true;
 			competitionEvent_partyUserInfo(account.UserNum, out _, out var info);
+			if (string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+			{
+				// Type47 reads CNetClientManager+0x9788. The Client can populate this
+				// field from PartyUserInfo after LOGIN_OK, so trace the exact value sent
+				// from the persisted UserCompetitionEventPartyInfo row without changing it.
+				Log.Information(
+					"R188607 Type47 gate context queued user={UserNum} partyType={PartyType} subPartyType={SubPartyType} source=UserCompetitionEventPartyInfo",
+					account.UserNum, account.PartyType, sub);
+			}
 			Client.SendAsync(new CompetitionEvent_PartyUserInfo(account.PartyType, sub, info, last));
 			Client.SendAsync(new CompetitionEvent_RoomKindPlayerNum(last));
 			Client.SendAsync(new SEASON_CHANNEL_SCHEDULE_ACK(last));

@@ -1,13 +1,15 @@
+using System;
+
 namespace AgentServer.Structuring.Opcode
 {
 	/// <summary>
-	/// Task 12-A.2/A.3 — immutable per-connection protocol profile (ADR-7/ADR-8).
-	/// Strategy A: one client version (R187237) per server instance, selected from
-	/// configuration at Boot() before the listener starts, then snapshotted onto each
-	/// ClientConnection at construction. The snapshot lives on the connection (not on
-	/// Account) so it survives the Account replacement at login, and is never re-read
-	/// from mutable global config per packet. A config reload affects new connections
-	/// only; existing snapshots are unchanged.
+	/// Immutable protocol profile snapshot for one AgentServer runtime (ADR-7/ADR-8).
+	/// Strategy A: one client version (R187237 or R188607) is selected from configuration
+	/// during Boot(), before the single client listener starts. The listener creates this
+	/// snapshot once and passes the same object to every ClientConnection it accepts.
+	/// The connection retains the reference (not Account) so it survives Account replacement
+	/// at login. Packet handlers must read the connection snapshot, never mutable global
+	/// profile configuration. A separate server runtime may select another client version.
 	/// </summary>
 	public sealed class ProtocolProfile
 	{
@@ -25,8 +27,8 @@ namespace AgentServer.Structuring.Opcode
 		}
 
 		/// <summary>
-		/// Build an immutable snapshot from operator configuration. Called at connection
-		/// construction; the config values were loaded in Boot() before the listener.
+		/// Build the immutable runtime snapshot from operator configuration. The listener
+		/// calls this once before binding and shares the result with accepted connections.
 		/// </summary>
 		public static ProtocolProfile Create(string profileId, bool rxTranslationEnabled, bool txTranslationEnabled)
 		{
@@ -42,9 +44,9 @@ namespace AgentServer.Structuring.Opcode
 		{
 			if (!broadSystemMappings)
 			{
-				return new ProtocolProfile(profileId, OpcodeRxResolver.FromManifest(rxTranslationEnabled), OpcodeTxResolver.FromManifest(txTranslationEnabled));
+				return new ProtocolProfile(profileId, OpcodeRxResolver.FromManifest(rxTranslationEnabled, profileId), OpcodeTxResolver.FromManifest(txTranslationEnabled, profileId));
 			}
-			return new ProtocolProfile(profileId, OpcodeRxResolver.FromBroadTestManifest(rxTranslationEnabled), OpcodeTxResolver.FromBroadTestManifest(txTranslationEnabled));
+			return new ProtocolProfile(profileId, OpcodeRxResolver.FromBroadTestManifest(rxTranslationEnabled, profileId), OpcodeTxResolver.FromBroadTestManifest(txTranslationEnabled, profileId));
 		}
 
 		/// <summary>Conservative default: no translation, legacy behavior preserved.</summary>

@@ -1,4 +1,4 @@
-// GENERATED from csv/trgame_unpacked_opcode.csv (R187237 native wire) intersected with
+// GENERATED from csv/archive/R187237/trgame_unpacked_opcode.csv (R187237 native wire) intersected with
 // AgentServer.Structuring.Opcode.Opcodes (R186632 logical). Evidence-derived; do not hand-edit.
 // Name-keyed manifest for Task 12-A.1. RawWire = R187237 client wire; Logical = server enum value.
 // Regenerate with tools/gen_r187237_opcode_table.js. Classification: Identity (raw==logical) or Reshuffled.
@@ -510,6 +510,7 @@ namespace AgentServer.Structuring.Opcode
 			new Entry("eServer_FISHING_REMOVE_FARM_MASTER_REWARD_REQ", 1532, 1872),
 			new Entry("eServer_ONEDAY_MISSION_GET_USER_ONEDAY_MISSION_ACK", 1534, 1427),
 			new Entry("eServer_STAT_SYSTEM_SET_PAGENUM_ACK", 1536, 707),
+			new Entry("eServer_GUILDMATCH_RANK_MY_GUILD_REQ", 1537, 1537),
 			new Entry("eServer_PARTY_SYSTEM_PROTOCOL", 1542, 1890),
 			new Entry("eServer_RANK_BY_NUM_REQ", 1543, 185),
 			new Entry("eServer_SELECT_START_CHARACTER_ACK", 1544, 1071),
@@ -616,6 +617,7 @@ namespace AgentServer.Structuring.Opcode
 			new Entry("eServer_SHOP_NEW_GIFT_FOR_YOU_ACK", 1828, 1759),
 			new Entry("eServer_SHOP_USER_VIP_LEVEL_REQ", 1835, 250),
 			new Entry("eServer_MESSAGE_READ_REQ", 1838, 1947),
+			new Entry("eServer_MISSION_USER_MISSION_UPDATE_FAILED_ACK", 1841, 257),
 			new Entry("eServer_LOBBY_QUEST_REMOVE_REQ", 1843, 1079),
 			new Entry("eServer_GET_AVATAR_ITEM_LIST_ACK", 1847, 530),
 			new Entry("eServer_FISHING_FARM_MASTER_REWARD_REQ", 1852, 1031),
@@ -704,6 +706,7 @@ namespace AgentServer.Structuring.Opcode
 			new Entry("eServer_SEASON_CHANNEL_NEXT_SCHEDULE_ACK", 2127, 2127),
 			new Entry("eServer_SEASON_CHANNEL_RANKER_REWARD_REQ", 2128, 2128),
 			new Entry("eServer_SEASON_CHANNEL_RANKER_REWARD_ACK", 2129, 2129),
+			new Entry("eServer_FARM_CRAFT_PROTOCOL", 2166, 2166),
 			new Entry("eServer_DEV_FESTIVAL_PROTOCOL", 2167, 2167),
 			new Entry("eServer_TALES_MARBLE_PROTOCOL", 2169, 2169),
 			new Entry("eServer_THANK_OFFERING_PROTOCOL", 2170, 2170),
@@ -766,14 +769,14 @@ namespace AgentServer.Structuring.Opcode
 		// carried verbatim through regeneration by tools/gen_r187237_opcode_table.js. Identity
 		// pairs need no translation. A pair appears here only because the owner approved that
 		// exact pair, and it takes effect only while Conf.EnableRxTranslation is on; approval is
-		// recorded in reports/Task12/Task13/, never inferred from names.
-		public static readonly IReadOnlyList<KeyValuePair<ushort, ushort>> ApprovedRxEntries = new List<KeyValuePair<ushort, ushort>> { new KeyValuePair<ushort, ushort>(217, 716), new KeyValuePair<ushort, ushort>(858, 653), new KeyValuePair<ushort, ushort>(1456, 345), new KeyValuePair<ushort, ushort>(1761, 1129), new KeyValuePair<ushort, ushort>(1800, 1203) }.AsReadOnly();
+		// recorded in reports/Task12/Task13/Task101/, never inferred from names.
+		public static readonly IReadOnlyList<KeyValuePair<ushort, ushort>> ApprovedRxEntries = new List<KeyValuePair<ushort, ushort>> { new KeyValuePair<ushort, ushort>(217, 716), new KeyValuePair<ushort, ushort>(858, 653), new KeyValuePair<ushort, ushort>(1456, 345), new KeyValuePair<ushort, ushort>(1761, 1129), new KeyValuePair<ushort, ushort>(1800, 1203), new KeyValuePair<ushort, ushort>(1459, 1216), new KeyValuePair<ushort, ushort>(448, 775), new KeyValuePair<ushort, ushort>(963, 1869), new KeyValuePair<ushort, ushort>(1113, 1513), new KeyValuePair<ushort, ushort>(970, 939) }.AsReadOnly();
 
 		// Runtime-approved TX translations (logical -> raw): the operator's activation decision,
 		// carried verbatim through regeneration by tools/gen_r187237_opcode_table.js. Identity
 		// pairs need no translation. A pair appears here only because the owner approved that
 		// exact pair, and it takes effect only while Conf.EnableTxTranslation is on; approval is
-		// recorded in reports/Task12/Task13/, never inferred from names.
-		public static readonly IReadOnlyList<KeyValuePair<ushort, ushort>> ApprovedTxEntries = new List<KeyValuePair<ushort, ushort>> { new KeyValuePair<ushort, ushort>(815, 377), new KeyValuePair<ushort, ushort>(1071, 1544), new KeyValuePair<ushort, ushort>(1555, 71) }.AsReadOnly();
+		// recorded in reports/Task12/Task13/Task101/, never inferred from names.
+		public static readonly IReadOnlyList<KeyValuePair<ushort, ushort>> ApprovedTxEntries = new List<KeyValuePair<ushort, ushort>> { new KeyValuePair<ushort, ushort>(815, 377), new KeyValuePair<ushort, ushort>(1071, 1544), new KeyValuePair<ushort, ushort>(1555, 71), new KeyValuePair<ushort, ushort>(436, 732), new KeyValuePair<ushort, ushort>(91, 1409), new KeyValuePair<ushort, ushort>(1968, 1567), new KeyValuePair<ushort, ushort>(1936, 605), new KeyValuePair<ushort, ushort>(1870, 1553), new KeyValuePair<ushort, ushort>(1258, 1462), new KeyValuePair<ushort, ushort>(723, 1715), new KeyValuePair<ushort, ushort>(1958, 1211), new KeyValuePair<ushort, ushort>(620, 1150), new KeyValuePair<ushort, ushort>(632, 1668), new KeyValuePair<ushort, ushort>(1597, 1002) }.AsReadOnly();
 	}
 }

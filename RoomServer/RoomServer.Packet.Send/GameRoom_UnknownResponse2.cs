@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_UnknownResponse2(byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_GUILD_BUF_GUILD_NUM_LIST_NOTIFY);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_GUILD_BUF_GUILD_NUM_LIST_NOTIFY);
 			ns.Write(0);
 			_ = last;
 		}

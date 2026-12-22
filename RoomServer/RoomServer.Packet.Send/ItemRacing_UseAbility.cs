@@ -10,7 +10,7 @@ namespace RoomServer.Packet.Send
 	{
 		public ItemRacing_UseAbility(Account User, int group, int ability, byte[] buffer, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_INGAME_SPECIAL_ABILITY_FIRE_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_INGAME_SPECIAL_ABILITY_FIRE_ACK);
 			ns.Write(group);
 			ns.Write(ability);
 			ns.Write(1000);

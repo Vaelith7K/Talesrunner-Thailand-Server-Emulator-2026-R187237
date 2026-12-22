@@ -53,7 +53,10 @@ namespace LoadBalanceServer
 				Log.Error("settings.ini doesn't exist!");
 				return;
 			}
-			Boot();
+			if (!Boot())
+			{
+				return;
+			}
 			Config config = ConfigurationFactory.ParseString("\r\n                                akka { \r\n                                    actor {\r\n                                        provider = remote\r\n                                    }\r\n                                    remote {\r\n                                        dot-netty.tcp {\r\n                                            port = {LBSPORT}\r\n                                            hostname = 0.0.0.0\r\n                                            public-hostname = localhost\r\n                                        }\r\n                                    }\r\n                                    loglevel = INFO,\r\n                                    log-dead-letters-during-shutdown = off,\r\n                                    log-dead-letters = 0,\r\n                                    loggers = [\"Akka.Logger.Serilog.SerilogLogger, Akka.Logger.Serilog\"]\r\n                                }".Replace("{LBSPORT}", Conf.LBSLocalPort.ToString()));
 			using ActorSystem actorSystem = ActorSystem.Create("LoadBalance", config);
 			actorSystem.ActorOf(Props.Create(() => new LoadBalance(new IPEndPoint(IPAddress.Parse(Conf.ServerIP), Conf.LoadBalanceServerPort))), "Client");

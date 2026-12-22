@@ -1,3 +1,13 @@
+-- SUPERSEDED for the Owner's LIVE database by
+-- reports/Task14/evidence/Task14_8e_Live_DB_Correction_20261211.md.
+-- DO NOT APPLY THIS FILE TO THE LIVE DATABASE.
+-- The Owner's live usp_myRoomSetCostumeCharacterSetting already accepts 0 as a clear
+-- marker; the 14-atom <> 0 diagnosis below describes only an older starter-schema dump.
+-- The confirmed live SQL typo is in usp_myRoomSetCharacterSetting (Real Avatar):
+-- transAcWrist upper-bound incorrectly compares transExpansion. The exact live CREATE
+-- wrapper/metadata must be captured before preparing a lossless replacement.
+-- No database change was made by this repository commit.
+--
 -- Task 14.8-E - the reviewable replacement for usp_myRoomSetCostumeCharacterSetting.
 -- NOT RUN BY THIS TASK. The database is read-only here: no connection was opened and no statement was
 --   executed by any tool in this repository. Applying this file is an Owner action against a database that

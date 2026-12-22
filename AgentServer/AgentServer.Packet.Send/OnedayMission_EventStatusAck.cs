@@ -4,18 +4,17 @@ using LocalCommons.Network;
 namespace AgentServer.Packet.Send
 {
 	/// <summary>
-	/// Wire 1985. The server used to answer this request with the FAILED reply, so the
-	/// event mission panel stayed empty. Layout not measured yet: send a padded tail and
-	/// read Overpop or RemainSize from the client log.
+	/// R188607 logical ACK 1395 maps to raw wire opcode 756 in R188607OpcodeTable.
+	/// The payload below is still provisional: the Client parser/body contract has not
+	/// been measured. The 23 zero bytes are retained padding, not named ACK fields.
 	/// </summary>
 	public sealed class OnedayMission_EventStatusAck : NetPacket
 	{
 		public OnedayMission_EventStatusAck(int group, byte last)
 		{
 			ns.WriteOP(Opcodes.eServer_ONEDAY_MISSION_GET_EVENT_MISSION_STATUS_ACK);
-			// Body is 27 bytes once the group is echoed: a padded 70 byte reply left
-			// RemainSize 41, and a 6 byte reply raised Overpop 6 6 4 1985. Field
-			// meanings beyond the echoed group are still unknown.
+			// Existing provisional body: echoed Int32 group + 23 zero bytes (27 body bytes).
+			// Keep this padding explicitly untyped until the R188607 Client parser is traced.
 			ns.Write(group);
 			ns.Fill(23);
 			_ = last;

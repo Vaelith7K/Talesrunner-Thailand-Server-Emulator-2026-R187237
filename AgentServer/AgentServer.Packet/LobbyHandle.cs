@@ -222,7 +222,9 @@ namespace AgentServer.Packet
 			// Packed dbgtrace: classic 683/625 are Unknown (not consumed).
 			// Bare one-int ACK is treated as invalid inner → UI stays at 99999.
 			// Open (inner 2 / theme0) needs USER_INFO_ACK inner3.
-			if (theme <= 0 || inner == 2 || inner == 3)
+			// R188607 2025 Atelier uses nonzero collection groups (21/22/23/24) with inner=2.
+			// Only theme 0 is the aggregate USER_INFO open; nonzero themes need the theme-value ACK.
+			if (theme <= 0 || inner == 3)
 			{
 				Account acc = Client.CurrentAccount;
 				RefreshCollectionProgress(acc != null ? acc.UserNum : 0, out int levelPoints);
@@ -295,7 +297,7 @@ namespace AgentServer.Packet
 			int bookValue = CountOwnedCollectionTheme(Client.CurrentAccount != null ? Client.CurrentAccount.UserNum : 0, theme);
 			if (Conf.ProtocolDebug)
 			{
-				Log.Information("ItemCollection_PROTOCOL bookValue={0} theme={1}", bookValue, theme);
+				Log.Information("ItemCollection_PROTOCOL themeValue inner={0} theme={1} bookValue={2}", inner, theme, bookValue);
 			}
 			Client.SendAsync(new PackedItemCollectionValueAck(bookValue, last));
 		}
@@ -782,7 +784,8 @@ namespace AgentServer.Packet
 					currentAccount.PackedOptionDumpUtc = DateTime.UtcNow;
 					Log.Information("GAME_OPTION_SET saved userNum={UserNum} macroBytes={MacroBytes} optionBytes={OptionBytes} extraBytes={ExtraBytes} flags={Flag1},{Flag2}",
 						currentAccount.UserNum, payload.Macros.Length, payload.Options.Length, payload.Extra.Length, payload.Flag1, payload.Flag2);
-					Client.SendAsync(new PackedEmptyAck(1816, last, 0, writeLast: false));
+					// R187237 wire 803 is eServer_GAME_OPTION_SET_ACK (CSV); 1816 is ANNIVERSARY_RECEIVE_REWARD_REQ.
+					Client.SendAsync(new PackedEmptyAck(803, last, 0, writeLast: false));
 				}
 				catch (Exception ex)
 				{

@@ -1,0 +1,188 @@
+# R188607 Lobby Event Control Separation — 2025 Atelier Type 47
+
+- Date: 2026-12-21
+- Target: R188607 Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`
+- Server repository/branch: `Vaelith7K/Talesrunner-Thailand-Server-Emulator-2026-R187237:work/r187237-room-inner-opcode-compat`
+
+## Correction: GoToPark is not the Event Channel button
+
+The previous report `R188607_Atelier_Type47_GoToPark_Server_Route_Audit.md` incorrectly treated `GoToPark_169` as the 2025 Atelier Event Channel entry. That attribution is withdrawn and the report has been removed from the active documentation.
+
+`GoToPark_169` is a separate Lobby control. Its position/resource adjacency to 2025 Atelier artwork is not proof that it opens the Event Channel. The Park-specific raw opcodes 296 (`PARK_ROOM_LIST_REQ`) and 545 (`MAKE_PARK_ROOM_REQ`) belong to the Park control path and must not be used as the Type 47 Event Channel bootstrap or Join contract.
+
+## Controls and paths that must remain separate
+
+| Control / route | What is established | What is not established |
+|---|---|---|
+| `EventChannelBtn` | The native dispatcher at VA `0x141242760` matches this control and enters the Event Channel selector flow; Type 47 selection creates and activates `CTRWinterChannel2025Dlg` | The first network request after the page opens is not yet identified |
+| `GoToPark_169` | Separate Lobby control; has its own `GoToPark` command-prefix route | Not the Event Channel button; do not associate its Park packet path with Type 47 |
+| `LobbyBtn` | Separate generic command can conditionally reach `CTRNetPlayManager::openEventChannel` | No proven edge from `EventChannelBtn` to this command |
+| `Popup_PierootPartyBtn` | Legacy JSON-driven story/navigation popup route | Not evidence of the 2025 Atelier event entry |
+| EventChannelRenewal seven requests | Raw request/ACK pairs exist in the R188607 opcode list and a capture-only Server route exists | Not proven to be Type 47 bootstrap or the EventChannelBtn click sequence |
+
+## R188607 2025 Atelier facts retained
+
+- `script/eventchannellistinfo.txt` contains `2025Atelier,45,47`: catalogue order/index 45 and Event Channel type 47.
+- `script/eventchannel/eventchannelppver2data.data` has `ActiveIndex=3`; entry 3 selects the 2025 Atelier GUI prefix, `HarvestType=386`, `PuzzleKind=37`, `PGNum=87`.
+- `script/eventchannel/dailymission/eventchanneldailymission.data` has the 2025 Atelier daily-mission GUI entry, `MissionType=67`, `HarvestType=386`, `PuzzleKind=33`, `PGNum=82`.
+- `gui3/2025_atelier/lobby/2025_atelier_lobby.gui` contains local feature controls Mission, Collection, SeasonPass, Exchange, Auction, ArtDrawing and Lottery.
+- The Lobby GUI contains separate `EventChannelBtn` and `GoToPark_169` controls. Do not collapse them into one action based on nearby serialized resource bytes.
+
+## Native branch boundary
+
+The `EventChannelBtn` match at `0x141242FC5` continues into selector population (`0x1410620D0`) and selection routing (`0x141059540`). The Type 47 selection case dispatches to object factory `0x14105ACA0`, constructs `CTRWinterChannel2025Dlg` (`0x14016BB50`), and stores it under key `0x80000`. The Type 47 selection branch writes Lobby state 9 and activates the selected page through its vtable slot +8 (`0x14016CCC0`). This is the proven EventChannelBtn → catalogue Type 47 → 2025 Atelier page path. It is independent of the generic `LobbyBtn` path and the Park control.
+
+## Type 47 page activation gate and Server context field (2026-12-21)
+- Activation-time network requests, confirmed from the exact activation body: `0x14016CCC0` → builder `0x1407592B0` at callsite `0x14016D06F` with `edx=0x17` (theme23), `r8d=0` → raw ItemCollection 2169 / nested command2 / theme23 / flag0; then builder `0x140759B70` at callsite `0x14016D07C` → raw TR Auction 2170 / nested command4 (GetAuctionInfo) / no arguments. If the optional preceding child lookup returns null, control branches directly to `0x14016D05F`, the ItemCollection builder callsite, and continues to the Auction builder. Thus both requests are emitted by Type47 activation once its gate passes; they are not inferred from AuctionBtn or ArtDrawingBtn clicks.
+
+- `CTRWinterChannel2025Dlg` constructor loads `gui3/2025_Atelier/Lobby/2025_Atelier_Lobby.gui` and stores the gate bounds `147` and `150` at object `+0x1EC`. It also stores Atelier `HarvestType=386`.
+- Its activation vtable slot +8 is Client VA `0x14016CCC0`. This calls `0x140D3F510`, then the dialog's boolean gate at vtable slot +3 (`0x140D3FFF0`). The helper compares `CNetClientManager+0x9788` strictly between the two bounds, so accepted values are exactly `148` or `149`. If the gate fails, the activation path deactivates/returns without constructing the active page controls.
+- The R188607 resource `script/eventchannel/eventchannelgameroomui.data` entry 8 is the 2025 Atelier room UI and has `TeamIndex1=148`. This is a direct resource value inside the Client's accepted gate range.
+- In the Client `LOGIN_OK_ACK` parser at `0x1407902C0`, a 16-bit value is read into `CNetClientManager+0x9788`; this is the field used by the Type47 activation gate. The Client-side read is proven, but the exact server-side source/offset carrying the required value 148 is not yet established.
+- The Client's receive parsers for Competition Event Party User Info and Party Join also write `PartyType` into `+0x9788` (and sub-party type into `+0x978A`). These are potential later writers of the gate field; their timing relative to the Type47 activation click must be verified in a live trace.
+- **Withdrawn Server patch:** a proposed edit placed `148` in a later LOGIN_OK reserve field, not the Client-read `+0x9788` field. That edit has been fully reverted from `LoginUserInfo`, `LoginTrafficManager` and `CompetitionEventHandle`; the original LOGIN_OK packet layout and PartyUserInfo login replay are restored. Do not rely on that reverted change as a fix.
+- The `CTRWinterChannel2025Dlg` activation method at `0x14016CCC0` does local GUI setup and schedule gating, then submits two **activation-time data requests**. After the gate passes it calls `0x1407592B0` with `edx=0x17` and `r8d=0`, which serializes raw 2169 / ItemCollection inner 2 / theme 23 / flag 0; it then calls `0x140759B70`, which serializes raw 2170 / TR Auction nested command 4 (GetAuctionInfo), no arguments. These are emitted by the Type47 activation method itself, not inferred from a similarly named button.
+- **Collection request path is already served by Server source:** R188607 raw 2169 → logical 2177 (`ItemCollection_PROTOCOL`) → `LobbyHandle.Handle_ItemCollectionProtocol`; `inner=2/theme=23` reaches the existing theme-value ACK path and `PackedItemCollectionValueAck` serializes nested inner 5. This is the Atelier My Atelier Collection group (Group 23) already present in the R188607 resource set. No duplicate handler was added.
+- **Auction collision fixed with a guarded capture route:** Client raw 2170 is TR Auction, but the legacy Server logical opcode 2170 is Thank Offering and is reached legitimately via R188607 raw 2162 → logical 2170. Do not alter the shared map or steal raw 2162. New `TRAuctionR188607Handle` intercepts only raw 2170 for ProfileId R188607 before the common logical switch, logs nested command/arguments and emits no ACK while the Auction DB/response semantics remain incomplete. Its request/ACK command pairs are documented in `R188607_EventChannelRenewal_Bootstrap_Trace.md` §§11–14. The Type47 `AuctionResultBtn` branch independently proves nested request command 6 (`AttendanceResult`, expected ACK command 7, no args) is submitted with outer raw 2170. The server project explicitly includes the new file; a static acceptance test was added but not executed.
+- **Mission and Lottery buttons share a proven Client request path:** `CTRWinterChannel2025Dlg` child-command dispatcher at `0x14016F630` recognizes `MissionBtn`, creates/reuses the dialog object at `+0x248` (`0x14020FD30`), then opens/initializes it through `0x14020FF90`. That initializer calls builder `0x140756F00`, which serializes raw outer opcode 2184 (`eServer_PointGathering_PROTOCOL`), nested command 0, one Int32 argument with observed value 0, and submits through `0x1406E8F90`. The same dispatcher recognizes `LotteryBtn`, creates/reuses its dialog object, and the Lottery initializer's callsite at `0x14022523E` invokes the same builder with command 0 and argument 0.
+- The Client inbound dispatcher routes outer raw 2184 to nested parser `0x1407B5F30`; response command 1 reaches parser `0x1407B6290`. That parser consumes a 32-bit status, a 32-bit control/header field, a 32-bit row count, then each row as five Int32 values, one UInt16, one nested structured record, two bytes and a trailing Int32. It builds 0x58-byte records in an ordered map rooted at Client manager `+0x9980`, keyed by the first Int32, then calls a Client event callback at vtable slot `+0x3090`. The exact semantic names for those fields are not yet assigned; do not substitute the separate `POINT_GATHERING_MY_INFO` outer request/ACK (1425/1684) or competition-event team-point request (1826/1632).
+- **PointGathering capture route added:** new `PointGatheringR188607Handle` intercepts raw 2184 only for R188607 before ordinary dispatch; it records the nested command, argument-byte count, first Int32 argument, and packet hex, and sends no ACK. Statically traced Client request builders also exist for nested commands 2 (two Int32 args), 5 (two), 7 (one), and 9 (two). Their business meanings/response contracts are not assigned by numeric coincidence. The file is included in `AgentServer.csproj`; a static acceptance test was added but not executed.
+- R188607 PPv2 selection points to `PGNum=87`. `script/content/pointgathering/essenpointgathering.txt` row 87 is titled “아틀리에 이벤트 뽑기판” (Atelier Event Lottery Board), but its `fdUsing` value is false and its configured period ended `2026-02-11 06:00:00`. Step reward data for PGNum 87 contains points 50–600 linked to reward groups 12345–12355. This is Client resource data, not proof that the current R188607 DB contains matching rows or that the expired event should be force-enabled.
+- The server does not yet have a source-grounded response/data model for raw 2184. The capture route prevents it from falling into a guessed/default response; no PointGathering progress, reward, or database mutation is implemented.
+
+## Next bounded investigation
+
+1. Resolve the actual Server LOGIN_OK field/source that supplies Client manager +0x9788=148/149; the previous reserve-field patch is reverted. Then live-test the Type47 activation gate and timing of PartyUserInfo/PartyJoin field writes.
+2. Resolve the R188607 PointGathering raw-2184 response data source/schema and expiry behavior. Do not fabricate PGNum 87 rows/rewards or force-enable its expired Client resource.
+3. Complete the TR Auction raw-2170 parser/ACK and authoritative data contract; preserve raw 2162 → logical 2170 Thank Offering.
+4. Resolve My Atelier individual-reward DB source/transaction and construct exact inner7 EVENT_REWARD_ACK; do not let inner6 use the generic theme-value ACK5 fallback. Continue tracing SeasonPass indirect virtual callbacks, Exchange, CollectionBtn timing, and ArtDrawing Category/Bundle/Action.
+5. Reuse existing Server handlers only where raw opcode, body layout, Client receive parser, response serializer and DB/state source are all matched.
+6. Build and live-test Lobby → Event Channel → 2025 Atelier after the login gate and feature contracts are grounded.
+
+## Verification boundary
+
+- Type 47 catalogue registration and Atelier resource selectors: static Client resource evidence.
+- Distinction between `GoToPark_169` and `EventChannelBtn`: corrected based on the Lobby control inventory and user's explicit correction.
+- `EventChannelBtn` native name-match branch: static Client binary evidence.
+- EventChannelBtn → Type 47 selection → `CTRWinterChannel2025Dlg` construction/activation: **confirmed by static Client code path**.
+- Type47 activation gate: `147 < CNetClientManager+0x9788 < 150`; resource TeamIndex1=148; login parser writes the field at body 169–170.
+- **No valid Server LOGIN_OK TeamIndex patch remains.** The attempted reserve-field write and warning were reverted after byte-offset review; no LOGIN_OK or PartyUserInfo behavior change remains.
+- Type47 page activation automatic sends are source-traced: raw 2169 ItemCollection (inner 2, Group 23) and raw 2170 TR Auction (command 4).
+- MissionBtn outbound request is source-traced: raw 2184 PointGathering protocol, command 0, argument 0. Client nested ACK command 1 parser/read shape is partially decoded; semantic row field names and Server DB source remain unresolved.
+- R188607 raw 2170 TR Auction and raw 2184 PointGathering capture adapters are committed, profile-guarded, compile-included and intentionally send no ACK. Static acceptance scripts were added but not executed.
+- **No Release build, DB runtime, or Live Client test is claimed.**
+
+## Further Type47 child-control routes (2026-12-21)
+
+| Atelier control | Client-side evidence | Request/Server status |
+|---|---|---|
+| `MissionBtn` | Opens mission dialog at object +0x248; initializer calls PointGathering request builder | Raw 2184, nested command 0, Int32 argument 0. Server has the R188607 capture-only route; no ACK/data model yet |
+| `LotteryBtn` | Opens lottery dialog at object +0x250; initializer calls the same PointGathering builder | Same raw 2184 / command 0 / argument 0. It is a separate user-control path to the same query, not evidence that the lottery uses a different opcode |
+| `ArtDrawingBtn` | Creates `CTRWinter2025CombinationShop`; resource `atelier_combinationshop.data` sets `COLLECTION_TYPE=1`, satisfying its +0x260 gate. Method `0x140166860` calls builder `0x1407592B0` with arg23/flag0 | The Client writes outer opcode 2169 directly into the packet buffer; send queue preserves it. R188607 receives raw2169 → logical2177 `ItemCollection_PROTOCOL`; nested inner2 / theme23 / flag0 | Existing `LobbyHandle.Handle_ItemCollectionProtocol` reads inner2 + theme23, leaves only the unused one-byte flag, then returns the existing theme-value ACK. This route is already handled; no ArtDrawing-specific handler is needed |
+| `AuctionBtn` | Actual command string `AuctionBtn` is compared at `0x140FC41DC` inside dispatcher `0x140FC3BF0..0x140FC5EDD`; it checks `AuctionIsUse` (default `false`) via `0x140C8A500` and creates/reuses the local Auction controller via `0x140C89460` | This click branch contains local controller/UI setup, not a direct TR Auction request builder. Type47 activation already sent GetAuctionInfo (raw2170/cmd4). Later Bidding/Ready/Confirm sub-actions remain separate |
+| `AuctionAdmitBtn` → popup `buyBtn` | Opens `2025_Atelier_AuctionReadyPopup.gui` and registers child `buyBtn` callback `0x140170D20` through UI helper `0x140181800` | Clicking popup `buyBtn` sends TR Auction raw2170 / nested command10 (`AuctionRegist`) / no arguments; expected nested ACK command11. `AuctionAdmitBtn` itself is the local popup-opening action |
+| `BiddingBtn` → Bidding subdialog `buyBtn` | BiddingBtn handler `0x140185E70` opens its subdialog and registers child `buyBtn` to callback `0x140189D10` at `0x1401863B9` via `0x140181800` | Clicking this separate `buyBtn` calls `request_AuctionJoin` builder `0x140759C90`: raw2170 / nested command12 / two Int32 args from callback context +0xE0 and +0xEC. Expected nested ACK command13 | Captured by `TRAuctionR188607Handle`; argument semantics and DB/response contract pending |
+| `AuctionResultBtn` | Its branch at `0x14016FFAA` writes outer 2170 and nested command 6 before the common send routine | TR Auction AttendanceResult request, no arguments; expected nested ACK command 7. Captured by `TRAuctionR188607Handle` with no speculative ACK |
+| `SeasonPassBtn` | Dispatcher `0x14016F630` matches the child at `0x14016F8FD`, obtains the V2 dialog interface, and invokes its `+0x8` method (`0x1401E4A40`) | V2 dialog initialization reaches `0x1401E55CE` → sender `0x14075A410`, which submits empty-body raw1199 New Season Pass UserInfo. Existing Server maps 1199→1805 and serves `Handle_NewSeasonPassUserInfo`; logical ACK1723 maps to raw1330. See `R188607_NewSeasonPass_Client_DataAndProtocol.md` §11 |
+| `ExchangeBtn` | Resolves generic controller key `0x4E2A` then invokes an indirect method | No packet builder identified at this callback; do not conflate with raw2168 Stock Exchange or raw2170 TR Auction |
+| `CollectionBtn` | Opens a distinct Collection controller; local setup can invoke the Group23 collection query wrapper | Group23 query is ItemCollection raw2169 / inner2 / theme23 / flag0 and uses the existing theme-value ACK path; exact button-to-vtable timing remains to be closed |
+| `MyAtelierBtn` | Constructs and initializes the My Atelier controller; resource loads CollectionGroup23, CollectionType187 and GetRewardIndividual=true | Vtable +0xB0 query wrapper uses Group23/inner2. Reward `GetBtn` is separately confirmed below as ItemCollection raw2169 / inner6 / two Int32 args / flag1; response expects inner7 EVENT_REWARD_ACK |
+
+`AuctionResultBtn` is not `AuctionAdmitBtn`; the two child controls named `buyBtn` are also distinct: ReadyPopup `buyBtn` → AuctionRegist cmd10, while Bidding subdialog `buyBtn` → AuctionJoin cmd12 with two Int32 arguments (`+0xE0`, `+0xEC`, semantics unknown). Root `AuctionBtn` is a third, distinct control. Do not infer a shared action because these controls live in adjacent UI code or use related Auction GUI resources.
+
+
+### AuctionReadyPopup buyBtn request path (2026-12-21)
+- The Type47 child-command dispatcher function `0x14016F6C0` compares `AuctionAdmitBtn` at `0x14016FDDD`. It creates/opens the AuctionReadyPopup through local UI helpers and then creates a callback descriptor with function pointer `0x140170D20`, registering it under child name `buyBtn` by calling `0x140181800` on dialog owner +0x290.
+- Callback `0x140170D20` calls the Client network manager, initializes outer opcode `0x087A` (= raw2170 TR Auction), writes nested command10 and submits through `0x1406E8F90`. It writes no arguments. Per the independently traced TR Auction nested request/ACK table, command10 is AuctionRegist and its expected nested ACK is11.
+- Thus `AuctionAdmitBtn` itself opens the Ready popup; clicking its child `buyBtn` sends the AuctionRegist request. Do not say AuctionAdmitBtn directly emits the packet, and do not conflate it with AuctionBtn (local AuctionIsUse gate) or AuctionResultBtn (cmd6 AttendanceResult).
+- The R188607 raw2170 capture adapter already captures command10 and records expected ACK command11; it still sends no ACK pending authoritative DB/response semantics. Static Client binary evidence only; no live test.
+
+### Bidding subdialog buyBtn request path (2026-12-21)
+- `BiddingBtn` handler `0x140185E70` registers a second child control named `buyBtn` on its subdialog owner +0x2B0 at callsite `0x1401863B9`; callback descriptor points to `0x140189D10`. The string is a separate `buyBtn` registration from the ReadyPopup callback `0x140170D20`.
+- Callback `0x140189D10` conditionally updates its context fields and, when the local state/threshold checks pass, calls the verified `CNetClientManager::request_AuctionJoin` builder `0x140759C90` at callsite `0x14018A24E`. It passes `edx=[context+0xE0]` and `r8d=[context+0xEC]` as the builder's two Int32 arguments.
+- The builder serializes outer raw2170 / nested command12 / two Int32 arguments (12 bytes total including the outer/nested header). The two argument semantics are not resolved; keep them as opaque values from +0xE0/+0xEC until further field tracing.
+- Client expects nested ACK command13; parser branch `0x1407BD33C` reads one Int32 result/status, with nonzero→generic error callback +0x3338 and zero→Join success callback +0x33A0. Do not assign result-code names without evidence.
+- This Bidding `buyBtn` path is separate from AuctionAdmitBtn ReadyPopup `buyBtn` (raw2170/cmd10 AuctionRegist), Type47 activation command4 GetAuctionInfo and AuctionResultBtn command6 AttendanceResult. Raw2170 capture adapter already captures command12 with expected ACK13; it sends no ACK pending authoritative DB/response semantics.
+
+
+## Corrected verification boundary
+
+- The Type47 top-level activation method `0x14016CCC0` sends an automatic two-request burst after its gate passes: raw2169 / ItemCollection inner2 theme23 flag0, then raw2170 / TR Auction command4 GetAuctionInfo. The null-child branch also reaches these builders, so these sends are not contingent on later clicking AuctionBtn or ArtDrawingBtn.
+- Proven feature action requests so far are `MissionBtn`/`LotteryBtn` → PointGathering raw2184/cmd0/arg0; AuctionResultBtn → TR Auction raw2170/cmd6; ReadyPopup buyBtn → TR Auction cmd10/no args; Bidding subdialog buyBtn → TR Auction cmd12/two Int32 args; ArtDrawingBtn's controller conditionally issues ItemCollection raw2169/logical2177 inner2/theme23/flag0.
+- The 2169/theme23 body is compatible with the existing Server ItemCollection route and nested inner5 response serializer. The exact root UI click/automatic callback provenance for every 2169 occurrence remains separate from that compatibility fact.
+- Root `AuctionBtn` is locally gated; AuctionAdmitBtn → ReadyPopup buyBtn → TR Auction cmd10 and BiddingBtn subdialog buyBtn → TR Auction cmd12 are both proven. `CloseBtn`/other popup follow-ons, SeasonPassBtn virtual targets, ExchangeBtn controller target, CollectionBtn click-to-vtable timing and ArtDrawing Category/Bundle/Action remain under callback-level tracing. My Atelier GetBtn raw2169/inner6 is source-traced and capture-guarded; remaining work is reward data/transaction/ACK7.
+- No Release build, DB/runtime test or Live Client test has been performed.
+
+### AuctionBtn click-path follow-through (2026-12-21)
+- Correct string identity: the native AuctionBtn command string is at VA `0x141EC2D98`; the previous alleged string at `0x141CD9D28` is `AuctionBtnDis`. The Lobby/Atelier setup site `0x14016DF18` copies `AuctionBtnDis`, so it must not be cited as the AuctionBtn command binding.
+- Actual click dispatcher: function `0x140FC3BF0..0x140FC5EDD` compares command length 10 and then compares the input against `AuctionBtn` at `0x140FC41DC` using helper `0x141BD2FE8`.
+- The branch calls `0x140C8A490` then `0x140C8A500`. The latter prepares a local setting lookup for key `AuctionIsUse` (12-byte key) with default string `false` (5 bytes); only its enabled path initializes/reuses a 0x288-byte Auction UI controller under the Client manager's registry and calls `0x140C89460` to initialize it. Disabled/default-false path returns without opening the controller.
+- The traced AuctionBtn command branch is local UI/controller setup. It has no direct TR Auction builder/network submission call; Type47 activation already sent raw2170 command4 GetAuctionInfo at `0x14016D07C`. Do not add a duplicate GetAuctionInfo send to AuctionBtn.
+- BiddingBtn parent handler now has a proven child `buyBtn` request: callback `0x140189D10` → AuctionJoin cmd12 with two opaque Int32 args. Other Bidding/ReadyPopup and CloseBtn follow-on actions remain separate and need tracing.
+
+
+## ArtDrawing button → ItemCollection Group 23 request (2026-12-21 correction)
+
+- R188607 resource `script/eventchannel/winter2025/atelier_combinationshop.data` selects `APPLY_GUI_TYPE=1`, GUI type 1 and `COLLECTION_TYPE=1`. Its comment identifies this as the Atelier_CombinationShop ArtDrawing type, satisfying the controller's `+0x260==1` gate.
+- `ArtDrawingBtn` creates `CTRWinter2025CombinationShop` and calls `0x140166860`. When the resource gate passes, the call at `0x140166968` invokes `0x1407592B0` with `edx=23`, `r8d=0`.
+- The builder calls `0x1406bb240` with opcode `2169`. That helper writes the passed UInt16 directly to packet-buffer data at `[buffer + offset + 8]`. The common send path `0x1406e8f90` then forwards the completed buffer into queue helper `0x1407dd820`; the inspected queue helper copies the packet bytes unchanged into its outbound queue. No rewrite from 2169 to 2161 was found in this path. This is the ArtDrawing wire raw opcode 2169, not logical 2169.
+- The R188607 Server RX table maps raw2169 to logical2177 `eServer_ItemCollection_PROTOCOL`. Keep the separate mapping raw2161 → logical2169 `eServer_TALES_MARBLE_PROTOCOL` out of this ArtDrawing route; that numeric entry belongs to a different wire value.
+- Packet body after the outer opcode is nested inner=2 (Int32), theme=23 (Int32), flag=0 (byte). Server `ClientConnection` maps raw2169 to logical2177 and reaches `LobbyHandle.Handle_ItemCollectionProtocol`. It reads inner=2 and theme=23; the single remaining byte is not consumed by this handler. Since `theme>0` and `inner!=3`, the handler calls `CountOwnedCollectionTheme(userNum,23)` and sends `PackedItemCollectionValueAck`.
+- The same `0x1407592b0` builder is also called by Type47 activation at `0x14016d06f` with the same theme23/flag0 arguments. Thus the activation-time Group23 request and the later conditional ArtDrawing click request are separate call paths that both use ItemCollection raw2169 / theme23, not TalesMarble.
+- The earlier interpretation of this builder as logical2169/TalesMarble raw2161 is withdrawn. The mismatch analysis against legacy `DiceBoardHandle.Handle_DiceBoard_FillGauge` and `DiceBoard_FillGauge_ACK` does not apply to the ArtDrawing packet and must not be used to add a separate TalesMarble handler.
+- No new Server handler, ACK serializer, opcode mapping or DB change is needed for this confirmed ArtDrawing request. Its response is already routed through the existing ItemCollection theme-value path. Verify the existing ACK against the live Client when a build/live test is next performed.
+
+### My Atelier individual reward request guard (2026-12-21)
+
+- Main page config `atelier_myateliercollectiondata.data`: `CollectionGroup=23`, `CollectionType=187`, `GetRewardIndividual=true`; GUI has child reward dialog `GetBtn` controls.
+- My Atelier main dispatcher `0x1401FEA60` handles `GetBtn` only when `[object+0x2718]==0`. It passes opaque row DWORD `[object+0x2748]` as argument0, arg1=0 and flag=1 to builder `0x140759480`. The row DWORD is written from selected record `[row+0x80]` into +0x2748 by `0x1401FF56E`; do not assume it is an ItemNum or reward ID without further proof.
+- Builder `0x140759480` writes outer raw2169, nested ItemCollection command6, two Int32 args and one byte flag. Request body shape excluding outer opcode and trailing sequence is 13 bytes.
+- Client response command7 parser `0x1407BCAE0` reads status Int32; on success it reads a count Int32 and repeated `(Int32,Int32)` pairs, forwarding one row via callback slot +0x3310 or multiple rows via +0x3318. The parser is identified as `EVENT_REWARD_ACK`; keep it distinct from the similarly named `EAT_MAP_ITEM_ACK` string elsewhere in the binary.
+- Existing Server `LobbyHandle.Handle_ItemCollectionProtocol` would otherwise treat inner6 as a nonzero theme and emit generic ACK5. A ProfileId=R188607 capture guard now intercepts only raw2169/inner6 before the shared switch, records argument/flag/body shape and deliberately emits no ACK until the individual-reward DB transaction and ACK payload are proven. Added to `AgentServer.csproj` plus static acceptance script; the test script was not executed and no build/live test is claimed.
+- Group read/query is a separate request: MyAtelier vtable wrapper `0x1401FEA30` calls shared ItemCollection builder with configured Group23 (inner2/theme23). The reward GetBtn inner6 claim must not be mixed with this theme-value read.
+
+## 2026-12-22 follow-up — Server PartyUserInfo can overwrite the Type47 gate field
+
+A source-level trace now connects the Server's persisted Competition Event party state to a second Client writer of the Type47 gate field:
+
+1. LoginTrafficManager.LoginProcess calls CompetitionEventHandle.LoadPartyOntoAccount(currentAccount) before sending LoginUserInfo.
+2. LoadPartyOntoAccount calls TryLoadExistingParty, which reads fdPartyType and fdSubPartyType from UserCompetitionEventPartyInfo for the account.
+3. After LoginUserInfo, LoginTrafficManager calls SendAlreadyJoinedAtLogin.
+4. SendAlreadyJoinedAtLogin sends CompetitionEvent_PartyUserInfo(account.PartyType, sub, ...); that serializer writes PartyType as the first Int16 after the status field.
+5. The previously traced Client PartyUserInfo receive parser writes PartyType into CNetClientManager+0x9788, the same field checked by Type47 activation. PartyJoin also has a Client receive path that writes its PartyType there.
+
+This means the value read from LOGIN_OK is not necessarily the final value at the time the user clicks EventChannelBtn. A later PartyUserInfo packet can overwrite it. The exact runtime value still depends on the user's persisted fdPartyType; static source does not prove it equals 148 or 149. Do not patch LOGIN_OK or force a PartyType. A profile-scoped diagnostic was added immediately before the login-time PartyUserInfo send:
+
+R188607 Type47 gate context queued user=... partyType=... subPartyType=... source=UserCompetitionEventPartyInfo
+
+Use that log together with a live Client trace to establish the final writer/value before any gate change. This is instrumentation only; packet bytes, DB rows and gameplay behavior are unchanged. No build or live Client verification is claimed.
+
+### My Atelier EVENT_REWARD_ACK inner7 — parser-to-callback follow-up (2026-12-22)
+
+A direct disassembly of the R188607 Client parser at `0x1407BCAE0` extends the previously recorded inner6 → inner7 path. The exact parser read sequence is:
+
+1. Read `status` as Int32. A nonzero status routes to shared error callback slot `+0x32E8` with the `EVENT_REWARD_ACK` error string at `0x141D80BF8`.
+2. On status zero, read `count` as Int32.
+3. Read `count` records, each exactly two Int32 values (8 bytes per record).
+4. Materialize an internal 0x28-byte linked-list node for each pair; the Client copies the first value to node offset `+0x1C` and the second to `+0x20`.
+5. If the resulting collection contains exactly one pair, dispatch callback slot `+0x3310` with status and the two values in registers. If the collection contains zero or multiple pairs, dispatch callback slot `+0x3318` with status and the collection pointer.
+
+The vtable address point used for the corresponding `CTRNetEventHandler` callback interface is `0x141F51F08`; the entries at `+0x3310` and `+0x3318` resolve to forwarding routines `0x14163CCA0` and `0x14163CD00` respectively. Both paths ultimately iterate/forward the pair data into the Client's internal keyed manager helper at `0x140120790`. That helper updates local keyed state and invokes a further virtual callback on its associated object. The final UI object's business meaning is not established by this pass.
+
+**What this now proves:** inner7 is not just a status/count header; on success it carries a list of `(Int32, Int32)` pairs, and the Client has a distinct callback path depending on whether the result contains exactly one pair or a collection. Zero-pair success is structurally allowed by the parser and follows the collection-pointer callback branch.
+
+**What remains unknown:** semantic names/units of both pair values, which DB reward rows produce them, selected-row argument `+0x2748` meaning, error/result enum, whether one pair versus many changes UI/claim semantics, and the atomic persistence/duplicate-claim contract. The pairs must not yet be interpreted as `(itemNum, count)`, `(rewardID, quantity)`, or any other business tuple without a data-source crosswalk.
+
+The server-side `ItemCollectionR188607Handle` remains capture-only for raw2169/inner6. It still sends no ACK and performs no DB mutation. A future Serializer can reproduce the proven `status:Int32 + count:Int32 + count×(Int32,Int32)` shape, but the Server must first establish which truthful rows to return and how the reward claim transaction is committed.
+
+
+## 2026-12-22 — Type47 root-control expansion and OneDayMission ACK opcode correction
+
+- Root GUI resource `gui3/2025_atelier/lobby/2025_atelier_lobby.gui` (Research blob `5282d6ebec169a4de6b76452642d3c81837b2216`) contains MissionBtn, CollectionBtn, PawnShopBtn, SeasonPassBtn, ExchangeBtn, AuctionAdmitBtn, AuctionResultBtn and ArtDrawingBtn. The Lottery label is `//LotteryBtn`; the Client command branch exists, but visible/active status in this root resource is not established.
+- MissionBtn opens controller +0x248 via ctor `0x14020FD30` and initializer `0x14020FF90`; the initializer sends raw2184 / command0 / Int32 0 at `0x14021085D`. Resource `2025_atelier_mission.gui` has MissionDlg01–10, RewardDlg1–4, GetBtn and AllGetBtn. Their individual click callbacks remain to be traced, so the initialization request is not a complete Mission feature implementation.
+- CollectionBtn's root branch at `0x14016F991` opens through `0x140202880` using global context `0x142A92BD8`; its Collection GUI has BundleBtn and CategoryBtn. Do not assume its invocation performs the My Atelier Group23 query until the vtable caller is proven.
+- ExchangeBtn root branch at `0x1401700A4` resolves generic UI manager key `0x4E2A`, then invokes the returned object's vtable +8 with global context `0x142A92BD8`. It has no direct packet sender at this edge. The Exchange GUI resource contains SellBtn, SalesTableBtn, SearchBtn and RefreshBtn, but no exact root-to-GUI binding or packet contract has yet been established.
+- PawnShopBtn uses generic controller key 22 and mode argument 2; it is not the ExchangeBtn/key `0x4E2A` route.
+- **Opcode correction:** Server profile mapping is raw1123→logical205 for `ONEDAY_MISSION_GET_EVENT_MISSION_STATUS_REQ`, logical1395→raw756 for its ACK, and logical1400→raw1625 for its FAILED ACK. The existing `OnedayMission_EventStatusAck` therefore travels as raw756 under R188607 TX translation. The earlier source comment “Wire 1985” was wrong; raw1985 belongs to Shop Display Date List ACK (logical1969).
+- Existing status ACK application body remains Int32 group + 23 zero bytes, totaling 27 bytes. The Client parser/body contract is not established; this correction changes documentation/guardrails only and does not reinterpret the padded tail.
+- Keep this OneDayMission status exchange separate from Type47 MissionBtn raw2184 command0, and keep Lobby Quest user-info/event-notify routes separate (raw1185/1412/1565). No evidence yet ties those protocol families to one panel or shared source.

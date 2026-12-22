@@ -8,7 +8,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_GiveUpMapItem(Dictionary<int, short> RemoveMapItems, int time, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_DROP_ITEM_FOR_MAP_GENERATE_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_DROP_ITEM_FOR_MAP_GENERATE_ACK);
 			ns.Write(RemoveMapItems.Count);
 			foreach (KeyValuePair<int, short> RemoveMapItem in RemoveMapItems)
 			{

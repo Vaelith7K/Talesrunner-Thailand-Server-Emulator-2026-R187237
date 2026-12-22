@@ -8,7 +8,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_MiniGame_602(Account User, int round, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_GAMEROUND_INFO_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_GAMEROUND_INFO_ACK);
 			ns.Write(round);
 			ns.Write(0L);
 			_ = last;

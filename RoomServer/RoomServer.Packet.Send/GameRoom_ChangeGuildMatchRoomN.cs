@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_ChangeGuildMatchRoomName(string name, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_ROOM_OPTION_MODIFY_TITLE_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_ROOM_OPTION_MODIFY_TITLE_ACK);
 			ns.WriteAnsiFixed_intSize(name);
 			_ = last;
 		}

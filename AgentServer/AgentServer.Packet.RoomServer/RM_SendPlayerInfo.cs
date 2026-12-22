@@ -9,7 +9,7 @@ namespace AgentServer.Packet.RoomServer
 {
 	public sealed class RM_SendPlayerInfo : NetPacket
 	{
-		public RM_SendPlayerInfo(Account User, RoomSettings roomsetting, int FarmUniqueNum, byte last)
+		public RM_SendPlayerInfo(Account User, RoomSettings roomsetting, int FarmUniqueNum, int reservedGuildMatchRoomID, byte last)
 		{
 			if (User.advancedAvatarInfo is null)
 			{
@@ -61,6 +61,11 @@ namespace AgentServer.Packet.RoomServer
 			{
 				ns.Write(User.advancedAvatarInfo.m_realAvatarInfo.GetWear(b));
 			}
+			for (int i = 0; i < 7; i++)
+			{
+				ns.Write(User.advancedAvatarInfo.m_realAvatarInfo.GetAcc(i));
+			}
+			ns.Write(User.advancedAvatarInfo.m_realAvatarInfo.GetEF());
 			for (int i = 0; i < 12; i++)
 			{
 				ns.Write(User.AvatarItemDyeing[i].DyeingPart);
@@ -72,6 +77,11 @@ namespace AgentServer.Packet.RoomServer
 			{
 				ns.Write(User.advancedAvatarInfo.m_costumeAvatarInfo.GetWear(b2));
 			}
+			for (int j = 0; j < 7; j++)
+			{
+				ns.Write(User.advancedAvatarInfo.m_costumeAvatarInfo.GetAcc(j));
+			}
+			ns.Write(User.advancedAvatarInfo.m_costumeAvatarInfo.GetEF());
 			for (int j = 12; j < 24; j++)
 			{
 				ns.Write(User.AvatarItemDyeing[j].DyeingPart);
@@ -154,6 +164,9 @@ namespace AgentServer.Packet.RoomServer
 			}
 			ns.Write(User.TopRank);
 			User.avatarLock.encode(ns);
+			// Internal Agent->Room profile context; must match the Room parser contract.
+			ns.Write(0x31465250); // 'PRF1' profile-context marker
+			ns.WriteAnsiFixed_intSize(User.Connection.Profile.ProfileId);
 			ns.Write(FarmUniqueNum);
 			ns.Write(roomsetting.RoomKindID);
 			ns.WriteAnsiFixed_intSize(roomsetting.Name);
@@ -162,6 +175,16 @@ namespace AgentServer.Packet.RoomServer
 			ns.Write(roomsetting.IsStepOn);
 			ns.Write(roomsetting.ItemType);
 			ns.Write(roomsetting.MapNum);
+			// Internal Agent->RoomServer extension: carry the ACK1991 reservation into
+			// NormalRoom so later MyPartyInfo publishes the exact same 64-bit PartyID.
+			if (roomsetting.RoomKindID == 79)
+			{
+				if (reservedGuildMatchRoomID <= 0)
+				{
+					throw new System.InvalidOperationException("RoomKind79 requires a captured AgentServer PartyID reservation.");
+				}
+				ns.Write(reservedGuildMatchRoomID);
+			}
 			ns.Write(last);
 		}
 	}

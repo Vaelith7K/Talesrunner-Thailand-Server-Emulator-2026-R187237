@@ -116,7 +116,7 @@ namespace AgentServer.Packet
 					new RNGCryptoServiceProvider().GetBytes(array);
 					byte[] xorKey = Encrypt.EncryptKey(array);
 					long num = Utility.CurrentTimeMilliseconds();
-					Account account2 = (Client.CurrentAccount = new Account
+					Account authenticatedAccount = new Account
 					{
 						UserID = text,
 						Connection = Client,
@@ -130,8 +130,21 @@ namespace AgentServer.Packet
 						LoginAuthPassed = true,
 						LastCheckTime = num,
 						LastPingTime = num
-					});
-					ClientConnection.CurrentAccounts.TryAdd(Client.session, Client.CurrentAccount);
+					};
+					if (ClientConnection.CurrentAccounts.TryAdd(Client.session, authenticatedAccount))
+					{
+						Client.CurrentAccount = authenticatedAccount;
+					}
+					else
+					{
+						// A session collision must fail closed. Never send a successful auth ACK
+						// for an Account that is not owned by this connection's registry entry.
+						flag = false;
+						Client.CurrentAccount.LoginAuthPassed = false;
+						Client.CurrentAccount.isBlocked = true;
+						Log.Error("Login auth rejected: duplicate session reservation session={0} profile={1} ip={2}",
+							Client.session, Client.Profile.ProfileId, Client.IP);
+					}
 				}
 				else
 				{

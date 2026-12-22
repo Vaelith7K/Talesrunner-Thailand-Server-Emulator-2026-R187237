@@ -57,7 +57,10 @@ namespace RelayServer
 				Log.Error("settings.ini doesn't exist!");
 				return;
 			}
-			Boot();
+			if (!Boot())
+			{
+				return;
+			}
 			using ActorSystem actorSystem = ActorSystem.Create("Relay", "akka { loglevel=WARNING,  loggers=[\"Akka.Logger.Serilog.SerilogLogger, Akka.Logger.Serilog\"]}");
 			IActorRef receiver = actorSystem.ActorOf(Props.Create(() => new QuartzActor()), "Quartz");
 			IActorRef handler = actorSystem.ActorOf(Props.Create(() => new Handler()));

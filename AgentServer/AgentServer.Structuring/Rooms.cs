@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 
 namespace AgentServer.Structuring
 {
@@ -8,7 +9,47 @@ namespace AgentServer.Structuring
 	{
 		public static ConcurrentDictionary<int, NormalRoom> RoomList = new ConcurrentDictionary<int, NormalRoom>();
 
-		public static int GuildMatchRoomID = 1;
+		// Partition the positive Int32 room-ID space by the AgentID assigned by
+		// RoomServer. This prevents two AgentServer processes connected to the same
+		// RoomServer from independently allocating the same GuildMatchRoomID.
+		private const int GuildMatchSequenceBits = 20;
+		private const int GuildMatchSequenceMask = (1 << GuildMatchSequenceBits) - 1;
+		private const int MaxGuildMatchAgentID = (1 << (31 - GuildMatchSequenceBits)) - 1;
+		private static int GuildMatchRoomSequence;
+		public static int GuildMatchRoomID;
+
+		public static int AllocateGuildMatchRoomID()
+		{
+			int agentId = ServerStatus.MyAgentID;
+			if (agentId <= 0 || agentId > MaxGuildMatchAgentID)
+			{
+				throw new System.InvalidOperationException("GuildMatchRoomID requires a valid RoomServer-assigned AgentID.");
+			}
+			int sequence = Interlocked.Increment(ref GuildMatchRoomSequence);
+			if (sequence <= 0 || sequence > GuildMatchSequenceMask)
+			{
+				throw new System.InvalidOperationException("GuildMatchRoomID reservation sequence exhausted for this AgentID.");
+			}
+			int id = (agentId << GuildMatchSequenceBits) | sequence;
+			if (id <= 0)
+			{
+				throw new System.InvalidOperationException("GuildMatchRoomID reservation space exhausted.");
+			}
+			ObserveGuildMatchRoomID(id);
+			return id;
+		}
+
+		public static void ObserveGuildMatchRoomID(int id)
+		{
+			if (id <= 0) return;
+			int current;
+			do
+			{
+				current = Volatile.Read(ref GuildMatchRoomID);
+				if (current >= id) return;
+			}
+			while (Interlocked.CompareExchange(ref GuildMatchRoomID, id, current) != current);
+		}
 
 		public static ConcurrentDictionary<int, NormalRoom> PublicFarmRoom { get; } = new ConcurrentDictionary<int, NormalRoom>();
 

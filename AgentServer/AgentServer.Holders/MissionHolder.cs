@@ -32,6 +32,9 @@ namespace AgentServer.Holders
 
 		public static HashSet<int> QuestEventInfo = new HashSet<int>();
 
+		/// <summary>Active lobby quest event types (1-3); type 4 is the client enum sentinel.</summary>
+		public static List<int> LobbyQuestEventTypes = new List<int>();
+
 		public static DateTime EndReloadTime = DateTime.Now;
 
 		private static IActorRef MissionActor;
@@ -89,11 +92,40 @@ namespace AgentServer.Holders
 				Mission_LoadToDayMissionInfo();
 				Mission_LoadQuestMissionInfo();
 				Mission_LoadQuestEventInfo();
+				Mission_LoadLobbyQuestEventTypes();
 				Log.Information("Load MissionDataInfo Done!");
 			}
 			catch (Exception ex)
 			{
 				Log.Error("LoadMissionDataInfo Error:{0}", ex.Message);
+			}
+		}
+
+		private static bool TryGetIndividualRecordDistance(int userNum, out int distance)
+		{
+			distance = 0;
+			try
+			{
+				using MySqlConnection mySqlConnection = new MySqlConnection(Conf.Connstr);
+				mySqlConnection.Open();
+				using MySqlCommand mySqlCommand = new MySqlCommand(string.Empty, mySqlConnection);
+				mySqlCommand.CommandType = CommandType.StoredProcedure;
+				mySqlCommand.CommandText = "usp_IndividualRecordGetGame";
+				mySqlCommand.Parameters.Add("userNum", MySqlDbType.Int32).Value = userNum;
+				using MySqlDataReader mySqlDataReader = mySqlCommand.ExecuteReader(CommandBehavior.SingleRow);
+				if (!mySqlDataReader.Read())
+				{
+					// The existing login snapshot serializer defaults an absent record to zero.
+					distance = 0;
+					return true;
+				}
+				distance = Convert.ToInt32(mySqlDataReader["fdDistance"]);
+				return true;
+			}
+			catch (Exception ex)
+			{
+				Log.Error("usp_IndividualRecordGetGame Error:{0}", ex.Message);
+				return false;
 			}
 		}
 
@@ -215,18 +247,42 @@ namespace AgentServer.Holders
 			}
 			case 2:
 			case 3:
+			case 11:
 			case 15:
 			{
 				mcinfo = new List<MissionConditionInfo>();
 				var missions = kind == 3 ? User.DailyMission.MissionInfo : User.Mission.MissionInfo;
 				if (!missions.TryGetValue(missionNum, out var mission) || mission.MissionKind != kind)
 					return false;
+				int? individualRecordAchievedPoint = null;
+				if (kind == 15 && ConditionInfo.Any(condition =>
+					ConditionInfoByConditionNum.TryGetValue(condition.Key, out var definition) && definition.type == 154))
+				{
+					if (!TryGetIndividualRecordDistance(User.UserNum, out int distance))
+					{
+						// Fail closed: never persist client-reported Type154 progress when the
+						// authoritative Individual Game Record value cannot be read.
+						return false;
+					}
+					// Client Type154 evaluator reads Individual Game Record distance and scales /100.
+					individualRecordAchievedPoint = distance / 100;
+				}
 				string missionNums = string.Empty, conditionNums = string.Empty, points = string.Empty;
 				foreach (var condition in ConditionInfo)
 				{
 					if (!mission.ConditionInfo.TryGetValue(condition.Key, out var previous))
 						continue;
-					if (previous.achievedPoint == condition.Value)
+					int achievedPoint = condition.Value;
+					if (kind == 15 && individualRecordAchievedPoint.HasValue &&
+						ConditionInfoByConditionNum.TryGetValue(condition.Key, out var definition) && definition.type == 154)
+					{
+						achievedPoint = individualRecordAchievedPoint.Value;
+						if (definition.accumulative && achievedPoint < previous.achievedPoint)
+						{
+							achievedPoint = previous.achievedPoint;
+						}
+					}
+					if (previous.achievedPoint == achievedPoint)
 					{
 						// A no-op uses the already persisted value. Avoid the legacy
 						// procedure's duplicate insert when UPDATE reports zero changes.
@@ -235,7 +291,7 @@ namespace AgentServer.Holders
 					}
 					missionNums += $"{missionNum},";
 					conditionNums += $"{condition.Key},";
-					points += $"{condition.Value},";
+					points += $"{achievedPoint},";
 				}
 				if (!string.IsNullOrEmpty(missionNums))
 				{
@@ -258,10 +314,25 @@ namespace AgentServer.Holders
 
 		public static void optional_collectionMission_Load(Account User)
 		{
-			foreach (int key in CollectionMissionInfo.Keys)
+			if (User == null)
 			{
-				collectionMission_GetUserMission(User, key);
+				return;
 			}
+
+			// Preserve the login-time behavior: load every configured collection type.
+			foreach (int collectionType in CollectionMissionInfo.Keys)
+			{
+				optional_collectionMission_Load(User, collectionType);
+			}
+		}
+
+		public static bool optional_collectionMission_Load(Account User, int collectionType)
+		{
+			if (User == null)
+			{
+				return false;
+			}
+			return collectionMission_GetUserMission(User, collectionType);
 		}
 
 		private static void optionalMission_addUserMission(int UserNum, string requestMissionNumList)
@@ -310,20 +381,40 @@ namespace AgentServer.Holders
 						MissionNum = @int,
 						MissionKind = mySqlDataReader.GetInt32("missionKind"),
 						challengeState = mySqlDataReader.GetInt32("challengeState"),
-						challengeExpireTime = challengeExpireTime
+						challengeExpireTime = challengeExpireTime,
+						collectionType = collectionType
 					};
+					// Collection missions use the same condition catalogue as other missions.
+					// Hydrate accumulative condition state so Type 175 can accept server-side progress updates.
+					if (ConditionGroupInfo.TryGetValue(info.MissionNum, out int groupNum) &&
+						ConditionInfo.TryGetValue(groupNum, out List<MissionConditionData> conditions))
+					{
+						foreach (MissionConditionData condition in conditions.Where(x => x.accumulative))
+						{
+							if (!info.ConditionInfo.ContainsKey(condition.conditionNum))
+							{
+								info.ConditionInfo.Add(condition.conditionNum, new MissionConditionInfo
+								{
+									missionNum = info.MissionNum,
+									conditionNum = condition.conditionNum,
+									achievedPoint = 0
+								});
+							}
+						}
+					}
 					User.Mission.MissionInfo.AddOrUpdate(@int, info, delegate(int k, MissionInfo v)
 					{
 						v = info;
 						return v;
 					});
 				}
+				return true;
 			}
 			catch (Exception ex)
 			{
 				Log.Error("usp_collectionMission_GetUserMission Error:{0}", ex.Message);
+				return false;
 			}
-			return false;
 		}
 
 		private static void LoadSchedule()
@@ -398,6 +489,7 @@ namespace AgentServer.Holders
 		private static void Mission_LoadCollectionMissionInfo()
 		{
 			CollectionMissionInfo.Clear();
+			int loadedRows = 0;
 			try
 			{
 				using MySqlConnection mySqlConnection = new MySqlConnection(Conf.Connstr);
@@ -414,12 +506,16 @@ namespace AgentServer.Holders
 						v.Add(missionNum);
 						return v;
 					});
+					loadedRows++;
 				}
 			}
 			catch (Exception ex)
 			{
 				Log.Error("Mission_LoadCollectionMissionInfo Error:{0}", ex.Message);
 			}
+			CollectionMissionInfo.TryGetValue(175, out List<int> atelierType175);
+			Log.Information("Mission_LoadCollectionMissionInfo rows={Rows} types={Types} atelierType175={AtelierType175}",
+				loadedRows, CollectionMissionInfo.Count, atelierType175 != null ? atelierType175.Count : 0);
 		}
 
 		public static void Mission_LoadToDayMissionInfo(bool init = true)
@@ -569,6 +665,37 @@ namespace AgentServer.Holders
 			catch (Exception ex)
 			{
 				Log.Error("Mission_LoadQuestEventInfo Error:{0}", ex.Message);
+			}
+		}
+
+		private static void Mission_LoadLobbyQuestEventTypes()
+		{
+			LobbyQuestEventTypes.Clear();
+			try
+			{
+				using (MySqlConnection mySqlConnection = new MySqlConnection(Conf.Connstr))
+				{
+					mySqlConnection.Open();
+					using MySqlCommand mySqlCommand = new MySqlCommand(
+						"SELECT fdQuestType FROM essenlobbyquesttypeinfo " +
+						"WHERE fdActive=1 AND NOW() BETWEEN fdStartTime AND fdEndTime " +
+						"AND fdQuestType>=1 AND fdQuestType<4 ORDER BY fdQuestType",
+						mySqlConnection);
+					using MySqlDataReader reader = mySqlCommand.ExecuteReader();
+					while (reader.Read())
+					{
+						int type = Convert.ToInt32(reader["fdQuestType"]);
+						if (!LobbyQuestEventTypes.Contains(type))
+						{
+							LobbyQuestEventTypes.Add(type);
+						}
+					}
+				}
+				Log.Information("Load LobbyQuestEventTypes Done count={0}", LobbyQuestEventTypes.Count);
+			}
+			catch (Exception ex)
+			{
+				Log.Error("Mission_LoadLobbyQuestEventTypes Error:{0}", ex.Message);
 			}
 		}
 	}

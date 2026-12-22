@@ -8,7 +8,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_GiveUpItem(Account User, bool realitem, byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_REMOVE_GAMEROOM_ITEM_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_REMOVE_GAMEROOM_ITEM_ACK);
 			ns.Write(User.RoomPos);
 			ns.Write(realitem);
 			_ = last;

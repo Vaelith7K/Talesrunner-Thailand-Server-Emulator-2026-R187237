@@ -7,7 +7,7 @@ namespace RoomServer.Packet.Send
 	{
 		public GameRoom_CancelGuildMatching(byte last)
 		{
-			ns.WriteOP(RoomOpcodes.eRoom_GUILDMATCH_UNREGIST_MATCH_ACK);
+			WriteRoomOpcode((ushort)RoomOpcodes.eRoom_GUILDMATCH_UNREGIST_MATCH_ACK);
 			ns.Write((byte)1);
 			_ = last;
 		}
