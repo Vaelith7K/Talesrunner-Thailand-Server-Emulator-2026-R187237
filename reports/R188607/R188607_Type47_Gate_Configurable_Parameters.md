@@ -375,3 +375,36 @@ Other Client traversal code (0x14081BB70 and 0x14081BE2F) sets bit 1 on UI nodes
 A same-connection raw2170 command4 capture now has a more precise interpretation: it proves the PartyType range passed, CTRUserInterface::loadGUI returned a non-null root, the second root-state predicate returned true, and activation reached the request stage. If the capture is absent, server-side logs alone still cannot distinguish a PartyType rejection from a root load failure, an unset root flag, an untriggered native selector, or transport loss.
 
 No Client resource, Server gameplay behavior, PartyType value, DB row, packet body, ACK or opcode mapping was changed. No Release build, Actions run or live Client test is claimed.
+
+
+## 14. 2026-12-22 — UI-root bit provenance cross-check against full Client .text
+
+The second activation predicate reads bit 1 (mask 0x2) from the DWORD at [UIRoot+0x18]. A full disassembly scan of the supplied R188607 executable .text was used to avoid assigning a meaning from one local code snippet.
+
+### Exact direct set sites found
+
+The scan for x86-64 OR-immediate instructions that set mask 0x2 at displacement +0x18 found exactly two sites in .text:
+
+| Instruction VA | Containing function range from .pdata | Operation |
+|---|---|---|
+| 0x14081BB70 | 0x14081B91A–0x14081BBCE | OR DWORD PTR [rdi+0x18], 0x2 |
+| 0x14081BE2F | 0x14081BCAC–0x14081BE70 | OR DWORD PTR [rbx+0x18], 0x2 |
+
+Both containing functions iterate UI child/node collections and compare rectangle coordinates using floating-point comparisons before reaching the bit update. The second routine clears bit 0 and sets bit 1 after the geometry-condition branch. This establishes the context of these setters, but not the identity of rdi/rbx with the root object stored at Type47 dialog +0x30.
+
+### Do not conflate the two flag masks
+
+The geometry helper 0x1416D82D0 starts by testing bit mask 0x100 at [object+0x18]. That is distinct from the 0x2 mask read by Type47 activation's 0x140D3FFF0. The helper updates rectangle coordinates and child geometry, then calls virtual +0x110; its own body contains no direct OR that sets bit 0x2.
+
+The Type47 root initializer 0x140D3F510 calls 0x1400E90F0 -> 0x1416D82D0 after storing the non-null GUI root pointer, and then performs guarded control lookups. No direct write to [UIRoot+0x18] bit 0x2 was found in that Type47 initializer.
+
+A broader scan found many tests of bit 0x2 on UI objects across the Client, confirming that the mask is a generic UI object-state bit rather than evidence of a Server-configurable setting. The two direct OR sites above are not enough to call the Type47 root flag "layout-ready", "visible", or "loaded".
+
+### Current conclusion
+
+- **Confirmed:** Type47 activation checks root pointer non-null and bit mask 0x2 at root +0x18.
+- **Confirmed:** 0x1416D82D0 tests a different mask (0x100) and does not directly set mask 0x2.
+- **Confirmed:** the full .text scan found two direct OR-immediate set sites for mask 0x2 at object +0x18; both are in UI-node geometry/rectangle processing routines.
+- **Not proven:** that either setter receives the exact root object at dialog +0x30, or that bit 0x2 has the same semantic meaning in every class using offset +0x18.
+
+This narrows the Client-side trace but does not support a Server-side flag patch. Keep the flag unnamed until the dynamic object/vtable path identifies the exact setter for the loaded Atelier root. No Server packet, DB state, resource file, PartyType value or opcode mapping was changed.

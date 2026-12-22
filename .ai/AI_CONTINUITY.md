@@ -369,3 +369,10 @@ R188607 `ItemHandle.getCharacterAvatarItem` is the existing `usp_getCharacterAva
 - 0x1416D82D0 propagates geometry but does not directly set root bit1. Other UI traversal blocks set bit1 on nodes after rectangle comparisons; exact root-node identity remains unproven, so name the state only as an unnamed flag at [UIRoot+0x18].
 - If 0x140D3FFF0 returns false, caller checks fallback [dialog+0x58] -> [fallback+0x10] -> bit1; it may call the deactivation virtual or return via epilogue. Either way it does not reach 0x14016CD22 and sends no parent activation requests.
 - Same-connection raw2170 command4 means PartyType passed, root load returned a pointer and the root-state predicate passed. No command4 capture remains ambiguous. With Client debug logs, distinguish PartyType failure (no loadGUI call), explicit CTRUserInterface::loadGUI failed! and successful load followed by a false root-state check.
+
+
+## 2026-12-22 — G01 Type47 second-guard bit provenance
+
+- Full .text scan of R188607 EXE found two direct OR-immediate stores of mask 0x2 at object +0x18: 0x14081BB70 and 0x14081BE2F. Both are in UI-node traversal/rectangle-condition routines, but dynamic object identity with [dialog+0x30] is not proven.
+- Type47 root geometry helper 0x1416D82D0 tests mask 0x100, distinct from 0x2, and does not directly set 0x2. The initializer calls it after loadGUI but no direct root mask-0x2 write is present in the traced initializer.
+- Keep the root-state flag unnamed; no Server setting is established. Next exact static trace is the dynamic root object's virtual +0x110 callback and whether it reaches either mask-0x2 setter.

@@ -125,5 +125,13 @@ ok(report.includes('fallback object at [dialog+0x58]') &&
    report.includes('either invokes virtual +0x10 to deactivate or exits through the epilogue'),
    'Type47 false-predicate behavior must preserve the disassembled fallback branch instead of assuming unconditional deactivation');
 
+
+ok(report.includes('full disassembly scan') &&
+   report.includes('0x14081BB70') &&
+   report.includes('0x14081BE2F') &&
+   report.includes('mask 0x100') &&
+   report.includes('mask 0x2'),
+   'Type47 regression guard must preserve the distinction between UI-root mask 0x2 and rectangle-helper mask 0x100');
+
 console.log('R188607 Type47 gate source-order acceptance: PASS');
 console.log('INFO: this is a static source guard only; persisted DB value and live Client timing remain unverified.');

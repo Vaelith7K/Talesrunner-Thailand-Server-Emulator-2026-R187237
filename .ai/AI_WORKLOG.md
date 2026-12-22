@@ -4460,3 +4460,13 @@ No production source, packet ordering, DB row, opcode map or runtime setting was
 - Corrected the 0x140D3FFF0 false-branch explanation: activation checks [dialog+0x58], [fallback+0x10] and nested bit1; depending on fallback state it either calls virtual +0x10 deactivate or exits through epilogue. Both false branches skip continuation 0x14016CD22 and therefore suppress raw2169/raw2170.
 - A same-connection raw2170 command4 proves PartyType comparison passed, root load returned non-null and second root-state predicate passed. Absence is ambiguous and still requires Client log evidence to identify the failing stage.
 - Added §13 to Type47 gate parameter report, corrected control-separation report and G01 task queue. No Client EXE/resource, Server production packet, PartyType value, SQL/DB row, opcode map or ACK behavior changed. No build, Actions or live Client test claimed.
+
+
+## 2026-12-22 — G01 Type47 root-state bit provenance scan
+
+- Scanned the full R188607 executable .text for direct OR-immediate setters of mask 0x2 at object displacement +0x18. Exactly two sites matched: 0x14081BB70 in function range 0x14081B91A–0x14081BBCE and 0x14081BE2F in 0x14081BCAC–0x14081BE70.
+- Both enclosing routines iterate UI-node collections and compare rectangle coordinates; the second clears bit0 and sets bit1 after its geometry-condition branch. This is evidence about UI-node processing but does not prove the target object equals Type47 [dialog+0x30].
+- Confirmed the root rectangle helper 0x1416D82D0 tests mask 0x100 at object +0x18, not mask 0x2; its body updates geometry/propagates child rectangles and calls virtual +0x110, but contains no direct OR setting mask 0x2.
+- Confirmed Type47 initializer 0x140D3F510 calls the rectangle helper after loadGUI and does not directly write root +0x18 bit 0x2 in the inspected body.
+- Broader full-.text scan found many tests of mask 0x2 on UI objects; do not assign a semantic label such as layout-ready/visible to this flag. The exact dynamic root setter remains unclosed.
+- Appended §14 to the Type47 parameter report and cross-linked it from the control report and G01 task. No production Server code, PartyType, DB rows, resources, opcode map or ACK behavior changed. No build, CI or live Client test claimed.

@@ -248,3 +248,10 @@ A successful root load sets its rectangle through 0x1400E90F0 -> 0x1416D82D0 and
 **Correction to the earlier false-guard description:** if 0x140D3FFF0 returns false, the activation caller checks a fallback object at [dialog+0x58], nested [fallback+0x10], and that object's bit1. Depending on this fallback state it either invokes virtual +0x10 to deactivate or exits through the epilogue. In both cases it fails to reach 0x14016CD22 and sends neither raw2169 Group23 nor raw2170 command4. The bit at [UIRoot+0x18] remains unnamed; similar bit stores in other UI traversal paths do not prove its exact meaning on this root.
 
 Thus a same-connection raw2170 command4 is evidence that PartyType passed, root loadGUI returned a pointer, and the second root-state predicate passed. Absence remains ambiguous. Full trace and resource cross-check are in R188607_Type47_Gate_Configurable_Parameters.md §13.
+
+
+## 2026-12-22 — Root-state bit mask cross-check
+
+The Type47 second predicate reads mask 0x2 from [UIRoot+0x18]. Full R188607 .text scan found two direct OR-immediate set sites for the same mask and offset: 0x14081BB70 and 0x14081BE2F, inside functions that iterate UI nodes and compare rectangle coordinates. Their rdi/rbx objects have not been proven to be the root returned by loadGUI.
+
+The rectangle helper 0x1416D82D0 tests mask 0x100, not 0x2, and does not directly set bit 0x2. Thus it is incorrect to infer that calling the root rectangle helper necessarily satisfies Type47's second predicate. The bit stays semantically unnamed; no Server setting or PartyType change is justified. Full evidence is in R188607_Type47_Gate_Configurable_Parameters.md §14.
