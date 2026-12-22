@@ -827,7 +827,7 @@ The receive parser reads this body after nested command 5:
 
 It invokes callback slot `+0x3340` with the status, optional Int64 (zero-initialized if the conditional read is skipped), and pointer to the trailing state/time pair. The target callback `0x14163d520` is named `OnRecvGetAuctionInfo`; its log format records the status and optional 64-bit value. It then forwards the trailing Int32/Int64 pair into the local `CTREventAuctionManager::setAuctionState` path, whose diagnostic format explicitly labels the values `state(%d), time(%I64d)`.
 
-**Confirmed meanings:** trailing Int32 = Auction state; trailing Int64 = Auction time. **Still unknown:** the semantic meaning and unit/epoch of the conditional optional Int64; allowed state enum values; how the Server should derive the state/time and schedule; exact meaning of status values beyond the parser's `1`/`6` conditional-read behavior. Do not substitute local wall-clock time or invent state enum values.
+**Confirmed meanings:** trailing Int32 = Auction state; trailing Int64 = Auction deadline/time. The Client compares the state-2 `time` value against its synchronized Server clock and formats the remaining interval as MM:SS. The active Server GET_SERVER_TIME path sends `DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()` through raw ACK1926; therefore the Auction deadline consumed by this Client must use the same absolute Unix-millisecond clock domain. Client state labels are mapped in §31. **Still unknown:** what Auction schedule/data chooses the state and deadline, the optional Int64 business meaning (it is another deadline-like value on the same clock), and status semantics beyond the parser's `1`/`6` conditional-read behavior. Do not substitute a local wall-clock or a GUI duration.
 
 ### ACK 7 — AttendanceResult
 
@@ -867,7 +867,7 @@ This is diagnostic metadata only. Raw outer opcode 2170 remains R188607-only cap
 
 ### Updated implementation boundary
 
-The Client parser shapes are now sufficiently specific to write byte-accurate serializers for ACK5 and ACK7, but not to produce truthful Server data. Before enabling responses, still resolve the R188607 authoritative Auction state/time source, active schedule/state enum, attendance row source, bid/item/cost meaning, result status codes, transaction behavior, and failure rules. Keep ACK9/11/13/15 as status-only protocol shapes; their success/error semantics and DB operations remain feature-specific and unproven. Preserve raw 2162 → logical 2170 Thank Offering and use raw-send transport for any future raw-2170 ACK.
+The Client parser shapes are now sufficiently specific to write byte-accurate serializers for ACK5 and ACK7, but not to produce truthful Server data. Before enabling responses, still resolve the R188607 authoritative Auction phase and deadline source, optional Int64 business meaning, attendance row source, bid/item/cost meaning, result status codes, transaction behavior, and failure rules. The Client clock basis is now established as synchronized Unix milliseconds, but that does not supply the runtime Auction data. Keep ACK9/11/13/15 as status-only protocol shapes; their success/error semantics and DB operations remain feature-specific and unproven. Preserve raw 2162 → logical 2170 Thank Offering and use raw-send transport for any future raw-2170 ACK.
 
 
 ## 30. TR Auction Join request — BiddingPrice field traced from the Atelier GUI
@@ -916,3 +916,25 @@ The command-12 wire shape remains 8 argument bytes after the 4-byte nested selec
 - Server must independently validate a received bid against authoritative R188607 auction state and pricing rules. Do not trust Client-side input validation and do not use the logged value as a charge/grant instruction.
 
 No Auction ACK was enabled and no SQL, database mutation, Release build, GitHub Actions run or live Client test was performed by this static trace.
+
+## 31. R188607 Server-time synchronization and TR Auction deadline domain (2026-12-23)
+
+### Server-time protocol crosswalk
+
+The R188607 manifest (`tools/trgame_client_opcodes_R188607.tsv`, blob `32dad2c7b2b50c2722244571ded5dd295989d280`) identifies `eServer_GET_SERVER_TIME_REQ` raw `762` and `eServer_GET_SERVER_TIME_ACK` raw `1926`. Server `R188607OpcodeTable.cs` (blob `72baf3793eeb60ab2081f0cf73f8970483d88a76`) maps request `762 → logical716` and ACK `logical1287 → raw1926`.
+
+On the Server, `ClientConnection` dispatches logical `eServer_GET_SERVER_TIME_REQ` to `LobbyHandle.HandlePingTime`. That method generates `DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()` and sends `PingTime`; `PingTime` writes logical ACK `eServer_GET_SERVER_TIME_ACK` followed by the Int64. The separate `eServer_GET_SERVER_TIME_ACK` serializer using `Utility.CurrentTimeMilliseconds()` is not the serializer called by this handler.
+
+### Client callback and synchronized clock
+
+The Client function `0x1415CE570` is named by its referenced diagnostic/source strings as `CTRNetEventHandler::onRecvServerTime(const __int64 &,bool)`. Its pointer occupies `CTRNetEventHandler` vtable slot `+0x2F0` (entry `0x141F521F8`, address point `0x141F51F08`). It passes the received Int64 to Clock sync routine `0x140ECD890` via Clock manager `0x140ECD820` (`0x1428F02A0`). The sync routine compares Server time with the local high-resolution counter converted to milliseconds and existing offset; it refreshes the offset when the absolute difference exceeds 100 ms.
+
+This closes the time basis: the active Server response is Unix epoch milliseconds, and the Client Clock uses that Server value as its synchronized time domain. It is not a local machine wall-clock value and must not be silently timezone-shifted.
+
+### Auction ACK5 state/deadline consumers
+
+`OnRecvGetAuctionInfo` (`0x14163D520`, callback slot `+0x3340`) writes conditional `optionalValue:Int64` to Auction manager `+0x18`, then writes `{state:Int32,time:Int64}` to `+0x20/+0x28`. The state consumer `0x14015F140` maps state 1 to `AuctionStart`, state 2 to a countdown, state 3 to `BattleState7`, state 4 to `AuctionResultWait`, state 5 to `AuctionResultEnd`, and unknown values to the `BattleState7` fallback. State 2 compares manager `+0x28` against the synchronized clock and formats the remaining milliseconds as `%02d:%02d`.
+
+Timer-update consumer `0x140184190` reads the optional Int64 from manager `+0x18`, subtracts the same synchronized clock and converts the remaining milliseconds to seconds before updating a timer control. Thus the optional field is deadline-like and shares the Unix-millisecond clock domain; its exact business meaning remains unknown.
+
+**No Server Auction implementation is enabled by this finding.** The source for current phase/state, phase schedule/deadline and optional-value meaning remains missing. `JoinWaitTime=5`, `BiddingTime=10`, and `BreakTime=5` in the selected Atelier GUI resource are raw duration settings with unknown unit; they are not Unix-millisecond timestamps. Keep `TRAuctionR188607Handle` capture-only until those data/transaction contracts are proven.

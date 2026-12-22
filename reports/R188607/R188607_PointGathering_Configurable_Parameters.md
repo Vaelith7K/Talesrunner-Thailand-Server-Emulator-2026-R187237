@@ -301,7 +301,7 @@ Source `script/eventchannelrenewal/auction/eventchannelauctionresult.data`, blob
 
 ### Dynamic protocol data still missing
 
-Client parser evidence in `R188607_EventChannelRenewal_Bootstrap_Trace.md` §29 establishes request command 4 → ACK command 5 with `status:Int32`, conditional `optionalValue:Int64` only for status 1 or 6, then `state:Int32` and `time:Int64`. The Client passes the trailing state/time pair to `CTREventAuctionManager::setAuctionState`. The semantic roles AuctionState/AuctionTime are known; the allowed state enum values, optional-value meaning, and `time` unit/epoch remain unknown.
+Client parser evidence in `R188607_EventChannelRenewal_Bootstrap_Trace.md` §29 establishes request command 4 → ACK command 5 with `status:Int32`, conditional `optionalValue:Int64` only for status 1 or 6, then `state:Int32` and `time:Int64`. The Client passes the trailing state/time pair to `CTREventAuctionManager` and reads it from the same synchronized clock domain used by `onRecvServerTime`. The state-to-UI mapping and Unix-millisecond time basis are now traced in §13; the authoritative Auction phase/deadline source, optional-value business meaning and status-result semantics remain unknown.
 
 Request command 6 → ACK command 7 is `status:Int32`, then on success `count:Int32` and `count` 25-byte records (`type:Int32`, `take:Byte`, `bid/item/bidCost/minCost/maxCost:Int32`). No authoritative attendance rows or validation source is present in the two Auction GUI JSON files. Commands 8/10/12/14 map to status-only ACK shapes; business status values and transaction rules remain unresolved.
 
@@ -342,3 +342,61 @@ Previously a query exception returned integer zero and the handler still sent st
 - Serializer field order: verified by current Server source inspection.
 - CollectionNum identity and distinct-ID precedent: verified in Server `GetOwnedRenewalCollectionIds` source; 80 unique Group23 resource IDs verified in the Research itemlist.
 - Deployed DB row cardinality, inventory duplicate distribution, live callback/UI display, Windows build and live R188607 test remain unverified.
+
+## 13. 2026-12-23 — TR Auction ACK5 state and Server-clock domain crosswalk
+
+### Source identity
+
+Client binary: Library file `trgame_unpacked(1).exe`, 50,590,720 bytes, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Client Research repository revision `9be91d63932e102f3f6e887f44d81dd665279d94`.
+
+Server repository: `Vaelith7K/Talesrunner-Thailand-Server-Emulator-2026-R187237`, branch `work/r187237-room-inner-opcode-compat`, inspected revision `bf67736dd6d1dc92ded6981812809914d1a1bf72`.
+
+| Evidence source | Blob SHA | Exact path / symbol |
+|---|---|---|
+| Client opcode manifest | `32dad2c7b2b50c2722244571ded5dd295989d280` | `tools/trgame_client_opcodes_R188607.tsv` |
+| Server opcode mapping | `72baf3793eeb60ab2081f0cf73f8970483d88a76` | `AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs` |
+| Server request dispatch | `df50608c456765f7062d2f3012540ba0dc3db6ae` | `AgentServer/AgentServer.Network.Connection/ClientConnection.cs` |
+| Server request handler | `6037d9535b17ce9926dd28dea64c204884181fdf` | `AgentServer/AgentServer.Packet/LobbyHandle.cs`, `HandlePingTime` |
+| Server active time serializer | `d6f06fab23016b09090e0176159295ec8f1d79fb` | `AgentServer/AgentServer.Packet.Send/PingTime.cs` |
+| Separate legacy serializer | `71ec687f51cd3511e05506b64cf9b5770056f530` | `AgentServer/AgentServer.Packet.Send/eServer_GET_SERVER_TIME_ACK.cs` |
+
+### GET_SERVER_TIME request → Server-time ACK
+
+The R188607 manifest names raw request `762` as `eServer_GET_SERVER_TIME_REQ` and raw ACK `1926` as `eServer_GET_SERVER_TIME_ACK`. The profile table maps `762 → logical716` and `logical1287 → raw1926`; the Server logical enum assigns `716` and `1287` to those same request/ACK names.
+
+Server receive path: `ClientConnection` case `Opcodes.eServer_GET_SERVER_TIME_REQ` calls `LobbyHandle.HandlePingTime`. That handler obtains `DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()` and calls `Client.SendAsync(new PingTime(User.bLogin, time, last))`. `PingTime` serializes logical ACK opcode `eServer_GET_SERVER_TIME_ACK` followed by that Int64. Thus the active request handler's value is Unix epoch milliseconds in UTC, not the GUI Auction timer integers.
+
+There is a separate class `eServer_GET_SERVER_TIME_ACK` whose constructor writes `Utility.CurrentTimeMilliseconds()`, but the inspected `HandlePingTime` path calls `PingTime` and passes `DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()` instead. Do not conflate the separate serializer with the active request response path.
+
+### Client receive callback and Clock synchronization
+
+Client callback: `CTRNetEventHandler::onRecvServerTime(const __int64 &, bool)` at `0x1415CE570`; its function pointer is at vtable slot `+0x2F0` (entry `0x141F521F8`, address point `0x141F51F08`). The method formats the received Int64 as seconds plus a three-digit millisecond remainder and passes its address into Clock synchronization routine `0x140ECD890` using the Clock manager returned by `0x140ECD820` (object at `0x1428F02A0`).
+
+The synchronization routine compares the incoming Server timestamp against the Client's local high-resolution timer converted to milliseconds plus its current offset. It checks whether the absolute difference exceeds `100` milliseconds; when it does, it refreshes the local counter/base and Server-time offset. The exact Boolean parameter's meaning is not assigned here.
+
+**Confirmed clock contract:** this Client clock is disciplined by the Server `GET_SERVER_TIME_ACK` value, and the active Server path supplies Unix epoch milliseconds. The clock is not simply the Client machine's local wall-clock. Server/Client timezone display settings are not part of this integer timestamp contract.
+
+### ACK5 fields consumed by the Auction manager
+
+ACK5 parser `0x1407BCF7D` reads `status:Int32`; if status is `1` or `6`, it reads `optionalValue:Int64`; then it reads `state:Int32` and `time:Int64`. The callback `OnRecvGetAuctionInfo` at `0x14163D520` stores `optionalValue` at the `CTREventAuctionManager` object `+0x18` and copies the trailing `{state,time}` 16-byte pair to `+0x20/+0x28`.
+
+The UI update consumer `0x14015F140` branches on the state field and uses the following Client-visible labels/behavior:
+
+| State Int32 | Client behavior | Evidence / limit |
+|---:|---|---|
+| `1` | `AuctionStart` text | Exact resource string and branch in the state consumer. |
+| `2` | Countdown formatted `%02d:%02d` | Subtracts synchronized Client time from manager `+0x28`, converts milliseconds to seconds, then formats minutes/seconds. This treats `time` as an absolute deadline, not raw `BiddingTime=10`. |
+| `3` | `BattleState7` text | Exact branch falls through to this named label. |
+| `4` | `AuctionResultWait` text | Exact resource string and branch. |
+| `5` | `AuctionResultEnd` text | Exact resource string and branch. |
+| Other | `BattleState7` fallback | Default branch; do not treat it as an additional valid state without Server evidence. |
+
+The optional Int64 stored at manager `+0x18` is also consumed by timer-update function `0x140184190`: it subtracts the same synchronized Client clock and converts the remaining milliseconds to seconds before updating a timer control through `0x1401874C0`. This establishes that the optional field is another deadline-like value in the same clock domain. Its business label is **not** established by this Client path.
+
+### Implementation consequence and unresolved data
+
+- ACK5 `time` and, when present, `optionalValue` must be values in the synchronized Unix-millisecond clock domain established by `GET_SERVER_TIME_ACK`; do not send a duration such as `JoinWaitTime`, `BiddingTime`, or `BreakTime` as if it were an absolute deadline.
+- The UI state mapping is now known, but the authoritative current Auction phase, phase-transition schedule, deadline derivation, optional-field business meaning, and status values remain unknown.
+- The selected Atelier GUI resource still contains raw integer `JoinWaitTime=5`, `BiddingTime=10`, `BreakTime=5` with an unspecified unit. Those values do not identify the current runtime phase or supply the Unix-millisecond deadline.
+- No matching authoritative R188607 Auction state/attendance/settlement row source was identified. ACK7 records, bid/cost validation and transaction boundaries remain unresolved.
+- Therefore `TRAuctionR188607Handle` remains capture-only. Do not synthesize ACK5/ACK7 or promote raw2170/ACK mappings from the newly established clock format alone.

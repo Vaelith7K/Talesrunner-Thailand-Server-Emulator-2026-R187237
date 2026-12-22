@@ -301,3 +301,11 @@ The uploaded R188607 Client executable (`SHA-256 9b7526b6b2bc49864e47cada8111c84
 Review of Server `GetOwnedRenewalCollectionIds` shows that `fdID` is the CollectionNum sent in `MapAddItemNotify` and is selected with `DISTINCT`. The Group23 adapter now uses `COUNT(DISTINCT i.fdID)` rather than `COUNT(*)`, so duplicate inventory copies of one descriptor do not increase the number of collected entries. Client CollectionType187 resource has 80 rows and 80 unique `fdID` values.
 
 Database errors and invalid user numbers now withhold ACK5 instead of returning a false successful zero count. A successful query with no owned collection IDs still legitimately returns status0/value0. The change is limited to R188607 raw2169/inner2/group23; generic ItemCollection and other profiles/groups remain unchanged. See [configurable-parameter and parser evidence](R188607_PointGathering_Configurable_Parameters.md) §12.
+
+## 2026-12-23 — TR Auction ACK5 state and clock-domain evidence
+
+The R188607 Client binary now closes the ACK5 time basis. Client `onRecvServerTime` (`0x1415CE570`, vtable `+0x2F0`) passes the Server Int64 into Clock sync `0x140ECD890`. The active Server request path is raw762 → logical716 → `LobbyHandle.HandlePingTime`, which obtains `DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()` and sends `PingTime`; TX logical1287 maps to raw1926. The Client clock is therefore synchronized to Unix epoch milliseconds.
+
+ACK5 callback stores optional Int64 at Auction manager `+0x18` and `{state:Int32,time:Int64}` at `+0x20/+0x28`. The Client maps states 1/2/3/4/5 to AuctionStart/countdown/BattleState7/AuctionResultWait/AuctionResultEnd (unknown values fall back to BattleState7). State2 uses `time` as an absolute synchronized-clock deadline and displays the remaining interval as MM:SS. Optional Int64 is also used by a timer consumer against the same clock, but its business purpose is still unknown. See [Bootstrap Trace §31](R188607_EventChannelRenewal_Bootstrap_Trace.md) and [Configurable Parameters §13](R188607_PointGathering_Configurable_Parameters.md).
+
+This establishes the Client's time domain and UI state interpretation, not the authoritative Server Auction state/deadline source. The GUI duration values 5/10/5 cannot be substituted for the deadline. `TRAuctionR188607Handle` remains capture-only; no ACK or DB mutation was introduced.
