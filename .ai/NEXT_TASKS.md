@@ -86,3 +86,5 @@ Do not start Type155, Type49, MyRoom, PC Room, Emblem, or unrelated system imple
 ## Nine-group board
 
 See `.ai/WORK_REGISTRY.md` for the canonical nine groups, scope ownership, exclusions, dependencies and acceptance gates. G01 is the only active implementation queue; G02–G09 remain registered and queued.
+
+   - **2026-12-22 root-bit update trace:** setter 0x14081BE2F is reached from UI-manager routine 0x140ADE1A0; its code walks UI objects and performs rectangle/state checks before setting mask 0x2 at +0x18. This suggests (but does not prove) a frame/update-order dependency for the Type47 second guard. Still open: resolve root virtual +0x110 target and prove whether the exact loaded root is in the manager collection before activation. No Server-side flag patch is justified.

@@ -255,3 +255,12 @@ Thus a same-connection raw2170 command4 is evidence that PartyType passed, root 
 The Type47 second predicate reads mask 0x2 from [UIRoot+0x18]. Full R188607 .text scan found two direct OR-immediate set sites for the same mask and offset: 0x14081BB70 and 0x14081BE2F, inside functions that iterate UI nodes and compare rectangle coordinates. Their rdi/rbx objects have not been proven to be the root returned by loadGUI.
 
 The rectangle helper 0x1416D82D0 tests mask 0x100, not 0x2, and does not directly set bit 0x2. Thus it is incorrect to infer that calling the root rectangle helper necessarily satisfies Type47's second predicate. The bit stays semantically unnamed; no Server setting or PartyType change is justified. Full evidence is in R188607_Type47_Gate_Configurable_Parameters.md §14.
+
+
+## 2026-12-22 — UI update caller traced for the root-state bit setters
+
+The two direct mask-0x2 setters are not isolated rectangle snippets. The first routine (0x14081B91A, setter 0x14081BB70) walks UI child nodes, invokes virtual +0x1A8, and compares rectangle edges before updating bit 0/bit 1 at +0x18. The second routine (0x14081BBD0, setter 0x14081BE2F) walks UI child collections and is called by broader UI-manager update routine 0x140ADE1A0 at 0x140ADE227.
+
+This provides a concrete update-path caller for the second setter, but still does not identify the Type47 loaded root as a member of that manager collection. Type47's rectangle helper 0x1416D82D0 invokes root virtual +0x110 but checks mask 0x100 and does not set mask 0x2. The exact root virtual +0x110 target and root registration path remain open.
+
+A timing dependency is now plausible: Type47's second guard may run before the UI-manager update has processed the root and set bit 0x2. This remains a hypothesis until the dynamic object identity and ordering are proven. Do not patch Server or label the flag as loaded based on this evidence.

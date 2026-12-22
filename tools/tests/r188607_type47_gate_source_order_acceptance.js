@@ -133,5 +133,7 @@ ok(report.includes('full disassembly scan') &&
    report.includes('mask 0x2'),
    'Type47 regression guard must preserve the distinction between UI-root mask 0x2 and rectangle-helper mask 0x100');
 
+
+ok(report.includes('0x140ADE1A0') && report.includes('0x14081BBD0') && report.includes('0x14081BE2F') && report.includes('hypothesis, not a confirmed root cause'), 'Type47 gate report must retain the UI-manager caller and qualify the update-order hypothesis');
 console.log('R188607 Type47 gate source-order acceptance: PASS');
 console.log('INFO: this is a static source guard only; persisted DB value and live Client timing remain unverified.');

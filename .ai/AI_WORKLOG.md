@@ -4470,3 +4470,14 @@ No production source, packet ordering, DB row, opcode map or runtime setting was
 - Confirmed Type47 initializer 0x140D3F510 calls the rectangle helper after loadGUI and does not directly write root +0x18 bit 0x2 in the inspected body.
 - Broader full-.text scan found many tests of mask 0x2 on UI objects; do not assign a semantic label such as layout-ready/visible to this flag. The exact dynamic root setter remains unclosed.
 - Appended §14 to the Type47 parameter report and cross-linked it from the control report and G01 task. No production Server code, PartyType, DB rows, resources, opcode map or ACK behavior changed. No build, CI or live Client test claimed.
+
+
+## 2026-12-22 — G01 Type47 UI-manager setter caller and activation-order hypothesis
+
+- Rematerialized the exact uploaded executable from Library and verified SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4 (50,590,720 bytes).
+- Disassembled 0x14081B91A through 0x14081BBCE: it walks UI child nodes, calls virtual +0x1A8, checks object state and compares rectangle edges; setter 0x14081BB70 clears bit0 and sets bit1 at object +0x18.
+- Disassembled 0x14081BBD0 through 0x14081BE70: it traverses UI child lists and a manager object's +0xE0 collection, invokes virtual callbacks, compares child/parent rectangles and sets bit1 at +0x18 at 0x14081BE2F.
+- Identified caller 0x140ADE1A0 -> 0x14081BBD0 at 0x140ADE227. The caller performs a broader UI-manager update pass, including virtual update calls and other UI processing before the setter routine.
+- Type47 root helper 0x1400E90F0 -> 0x1416D82D0 tests mask 0x100 and invokes root virtual +0x110; it does not set mask0x2. Root initializer does not directly set mask0x2 either.
+- Hypothesis only: Type47's second predicate could run before the manager update has processed this exact root. Not proven because root identity, manager registration and ordering remain open.
+- Added §15 and cross-links. No Server behavior/DB/packet/PartyType/opcode or Client resources changed; no build, CI or live-client test claimed.

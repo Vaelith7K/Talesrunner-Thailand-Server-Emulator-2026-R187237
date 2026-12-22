@@ -376,3 +376,11 @@ R188607 `ItemHandle.getCharacterAvatarItem` is the existing `usp_getCharacterAva
 - Full .text scan of R188607 EXE found two direct OR-immediate stores of mask 0x2 at object +0x18: 0x14081BB70 and 0x14081BE2F. Both are in UI-node traversal/rectangle-condition routines, but dynamic object identity with [dialog+0x30] is not proven.
 - Type47 root geometry helper 0x1416D82D0 tests mask 0x100, distinct from 0x2, and does not directly set 0x2. The initializer calls it after loadGUI but no direct root mask-0x2 write is present in the traced initializer.
 - Keep the root-state flag unnamed; no Server setting is established. Next exact static trace is the dynamic root object's virtual +0x110 callback and whether it reaches either mask-0x2 setter.
+
+
+## 2026-12-22 — G01 root bit setter caller and possible update-order dependency
+
+- The second mask-0x2 setter at 0x14081BE2F is in 0x14081BBD0 and is called by 0x140ADE1A0 at 0x140ADE227 during a broader UI-manager update sequence.
+- Both setters condition bit0/bit1 updates on UI-object state and rectangle comparisons. The exact root object identity is still unproven.
+- Type47's rectangle helper invokes root virtual +0x110 but uses mask0x100; no direct mask0x2 write appears in the traced root initializer.
+- Possible timing issue: Type47 second guard may execute before the UI-manager update processes the root. Hypothesis only. Continue with the root virtual +0x110 target and root registration path; do not implement Server-side workaround without proof.
