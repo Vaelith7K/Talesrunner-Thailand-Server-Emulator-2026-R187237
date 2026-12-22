@@ -13,9 +13,8 @@ namespace AgentServer.Packet.Send
 		public OnedayMission_EventStatusAck(int group, byte last)
 		{
 			ns.WriteOP(Opcodes.eServer_ONEDAY_MISSION_GET_EVENT_MISSION_STATUS_ACK);
-			// Body is 27 bytes once the group is echoed: a padded 70 byte reply left
-			// RemainSize 41, and a 6 byte reply raised Overpop 6 6 4 1985. Field
-			// meanings beyond the echoed group are still unknown.
+			// Existing provisional body: echoed Int32 group + 23 zero bytes (27 body bytes).
+			// Keep this padding explicitly untyped until the R188607 Client parser is traced.
 			ns.Write(group);
 			ns.Fill(23);
 			_ = last;
