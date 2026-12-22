@@ -144,3 +144,16 @@ Updated evidence boundary:
 - **Confirmed:** raw2184 receive selector dispatch for Client selectors 1–9 and the other parser read shapes at the level recorded in the deep-dive report.
 - **Still unknown:** semantic names of command-1 row fields, the nested key domain, the authoritative R188607 progress catalogue, DB persistence, reward claim rules, and command 2/5/7/9 response pairing.
 - **Not performed:** local/GitHub Actions acceptance execution, Release build, Server DB runtime inspection, packet capture, or live R188607 Client validation.
+
+
+## 11. Type47 Mission page vs parent PPVer2 PGNum lineage (2026-12-22)
+
+Do not treat the PPVer2 selection and the child Mission page configuration as one PGNum:
+
+- Parent Type47 controller constructor calls Client loader `0x1402289A0` at `0x14016C2ED`, which reads `script/EventChannel/EventChannelPPVer2Data.data`. Research blob `554b99e1cdf11ab114a4cb92739d4beb857b9578` has ActiveIndex3/entry3: PGNum87, HarvestType386, PuzzleKind37.
+- Mission page constructor `0x14020FD30` calls a different loader `0x140213AD0` at `0x14020FE8B`, which reads `script/EventChannel/DailyMission/EventChannelDailyMission.data`. Research blob `a888ce1f0d510fb910494b4290567e756b5f76c9` has ActiveIndex6/entry6: PGNum82, MissionType67, HarvestType386, PuzzleKind33.
+- Both config rows share the Atelier GUI prefix and HarvestType386, but their parent/child owners, loaders, PGNum and PuzzleKind differ. The child Mission page is explicitly configured with PGNum82; parent PPVer2 is separately configured with PGNum87.
+- Mission initializer `0x14020FF90` sends raw2184 nested cmd0/argument0=0. The argument value does not itself disclose the selected PGNum. The raw2184 cmd0→cmd1 parser pairing remains valid, but server resolution from arg0 to a board/progress context still needs to be proven.
+- The Client step-reward resource lists PGNum82 thresholds 10–140 mapped to reward groups11948–11961. This is not authoritative Server progress/claim data. The main Client PointGathering catalogue, reward group mapping and server-side user progress/transaction still require a Server-side source crosswalk.
+
+See `R188607_Type47_Mission_vs_PPVer2_PointGathering_Config_Lineage.md` for the separate loader addresses, object offsets, resource hashes and evidence boundary. No PGNum/date state was changed and no production Server code was altered in this milestone.
