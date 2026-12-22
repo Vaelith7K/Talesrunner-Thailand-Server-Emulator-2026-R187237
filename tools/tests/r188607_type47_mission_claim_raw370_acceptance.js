@@ -55,8 +55,8 @@ ok(profile.includes('broadSystemMappings') &&
    profile.includes('FromManifest(rxTranslationEnabled, profileId)') &&
    profile.includes('FromBroadTestManifest(rxTranslationEnabled, profileId)'),
    'ProtocolProfile keeps explicit manifest and broad-test paths distinct');
-ok(broad.includes('foreach(Entry e in R188607OpcodeTable.All)') ||
-   broad.includes('foreach (Entry e in R188607OpcodeTable.All)'),
+ok(broad.includes('foreach(var e in R188607OpcodeTable.All)') ||
+   broad.includes('foreach (var e in R188607OpcodeTable.All)'),
    'broad-test mapping is built from the full R188607 profile table');
 
 const route = connection.indexOf('case Opcodes.eServer_MISSION_GIVE_REWARD_REQ:');
