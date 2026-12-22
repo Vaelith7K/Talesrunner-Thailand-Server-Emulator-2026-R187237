@@ -237,3 +237,14 @@ The Type47 activation method 0x14016CCC0 has **two** independent local guards be
 Therefore same-connection raw2170 command4 is stronger evidence than “PartyType passed”: it means both local guards passed and Type47 activation reached its request stage. Absence is ambiguous and cannot identify which check failed.
 
 R188607 PartyType writer logs and raw2170/raw2184 packet captures now include ConnectionId and Session so those events can be correlated within one connection. This is diagnostic-only; no values, packet bytes, DB data or ACK behavior changed. See R188607_Type47_Gate_Configurable_Parameters.md §12.
+
+
+## 2026-12-22 — Root GUI load path and corrected false-guard behavior
+
+The Type47 constructor 0x14016BB50 stores the full path gui3/2025_Atelier/Lobby/2025_Atelier_Lobby.gui in dialog +0x1C8. After the PartyType range passes, 0x140D3F510 calls 0x1413E1CA0 (CTRUserInterface::loadGUI diagnostic string at 0x141F1B0A8) and stores the returned UI-root pointer at [dialog+0x30]. A null return takes the early branch at 0x140D3FC5F; child setup does not occur.
+
+A successful root load sets its rectangle through 0x1400E90F0 -> 0x1416D82D0 and proceeds with optional child lookups (TeamGauge, Sylinder, SelectMode, EventMatchTime, TeamName). The Type47 code guards these optional lookups; missing one is not by itself proven to abort the page. The Research root GUI blob and its two referenced 2024 Nightmare child GUI files exist, but the Research snapshot is not proof of the installed Client's resource state.
+
+**Correction to the earlier false-guard description:** if 0x140D3FFF0 returns false, the activation caller checks a fallback object at [dialog+0x58], nested [fallback+0x10], and that object's bit1. Depending on this fallback state it either invokes virtual +0x10 to deactivate or exits through the epilogue. In both cases it fails to reach 0x14016CD22 and sends neither raw2169 Group23 nor raw2170 command4. The bit at [UIRoot+0x18] remains unnamed; similar bit stores in other UI traversal paths do not prove its exact meaning on this root.
+
+Thus a same-connection raw2170 command4 is evidence that PartyType passed, root loadGUI returned a pointer, and the second root-state predicate passed. Absence remains ambiguous. Full trace and resource cross-check are in R188607_Type47_Gate_Configurable_Parameters.md §13.

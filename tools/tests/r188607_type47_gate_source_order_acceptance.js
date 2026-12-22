@@ -115,5 +115,15 @@ ok(pointGathering.includes('connectionId={ConnectionId} session={Session}') &&
    pointGathering.includes('client.ConnectionId, client.session, client.CurrentAccount.UserNum'),
    'raw2184 child-page capture must expose the same connection/session correlation keys');
 
+
+ok(report.includes('CTRUserInterface::loadGUI failed! %s') &&
+   report.includes('gui3/2025_Atelier/Lobby/2025_Atelier_Lobby.gui') &&
+   report.includes('0x140D3FFF0') &&
+   report.includes('0x14016CD22'),
+   'Type47 acceptance must retain the proven root-GUI load path, filename, second state predicate and request-continuation boundary');
+ok(report.includes('fallback object at [dialog+0x58]') &&
+   report.includes('either invokes virtual +0x10 to deactivate or exits through the epilogue'),
+   'Type47 false-predicate behavior must preserve the disassembled fallback branch instead of assuming unconditional deactivation');
+
 console.log('R188607 Type47 gate source-order acceptance: PASS');
 console.log('INFO: this is a static source guard only; persisted DB value and live Client timing remain unverified.');

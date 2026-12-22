@@ -4448,3 +4448,15 @@ No production source, packet ordering, DB row, opcode map or runtime setting was
 - Added ConnectionId and Session to R188607 PartyType resolution/writer logs and raw2170/raw2184 capture logs, enabling PartyUserInfo/PartyJoin writer sequence to be correlated with the same connection's Type47 activation and Mission child requests.
 - Extended r188607_type47_gate_source_order_acceptance.js to check connection/session correlation fields and capture handler formats. Static source guard; not run locally or through Actions.
 - Updated Type47 gate/configurable-parameter report, control-separation report and G01 task queue. No PartyType, packet bytes, ACKs, SQL/DB row, shared opcode map or gameplay behavior changed. No Release build or live Client test claimed.
+
+
+## 2026-12-22 — G01 Type47 root-GUI loader and activation false-branch refinement
+
+- Rechecked Type47 constructor 0x14016BB50: it writes the full path gui3/2025_Atelier/Lobby/2025_Atelier_Lobby.gui (constant 0x141CD99D8, length 0x2E) into dialog +0x1C8.
+- Traced 0x140D3F510 after its PartyType comparison. On pass it invokes 0x1413E1CA0, identified as CTRUserInterface::loadGUI by embedded diagnostic CTRUserInterface::loadGUI failed! %s. The returned pointer is stored at dialog +0x30; null goes to early return 0x140D3FC5F. This distinguishes PartyType failure (loadGUI never called) from loadGUI failure.
+- On a non-null root the Client copies dialog state to root +0x208, applies the root rectangle via 0x1400E90F0 -> 0x1416D82D0, then queries controls TeamGauge, Sylinder, SelectMode, EventMatchTime and TeamName using guarded child lookup paths.
+- 0x1416D82D0 updates/propagates rectangle geometry and calls the root vtable +0x110; its inspected body does not itself set root bit1. The stores at 0x14081BB70/0x14081BE2F set bit1 on other UI nodes after rectangle comparisons, but object identity with [dialog+0x30] is unproven. The root-state bit remains semantically unnamed.
+- Cross-checked Research root GUI blob 5282d6ebec169a4de6b76452642d3c81837b2216 and child blobs 78d0867e7c3b1492b8a81325bb0159a7675cb177 / e753f98f9fe5a4f1c8c0e88cbe96a884b562ab99. Root and referenced child GUI files are present; TeamGauge/EventMatchTime/TeamName were not printable ASCII strings in those blobs, but child lookup blocks are optional and this does not prove resource failure.
+- Corrected the 0x140D3FFF0 false-branch explanation: activation checks [dialog+0x58], [fallback+0x10] and nested bit1; depending on fallback state it either calls virtual +0x10 deactivate or exits through epilogue. Both false branches skip continuation 0x14016CD22 and therefore suppress raw2169/raw2170.
+- A same-connection raw2170 command4 proves PartyType comparison passed, root load returned non-null and second root-state predicate passed. Absence is ambiguous and still requires Client log evidence to identify the failing stage.
+- Added §13 to Type47 gate parameter report, corrected control-separation report and G01 task queue. No Client EXE/resource, Server production packet, PartyType value, SQL/DB row, opcode map or ACK behavior changed. No build, Actions or live Client test claimed.

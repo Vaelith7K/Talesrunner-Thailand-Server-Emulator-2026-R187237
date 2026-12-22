@@ -359,3 +359,13 @@ R188607 `ItemHandle.getCharacterAvatarItem` is the existing `usp_getCharacterAva
 - Latest server instrumentation commit 6b5da090c2f5a5587af742b406329dbbb986d550 adds ConnectionId and Session to R188607 PartyType resolution/writer logs and raw2170/raw2184 captures. It does not change packet bytes, PartyType or ACK behavior. The static acceptance script was extended, not executed.
 - Next test uses one connection correlation chain: PartyType resolution → all PartyJoin/PartyUserInfo writers → EventChannelBtn → raw2170 command4. If command4 appears, move to response/UI initialization; if absent, distinguish the two local guards from selector/transport using runtime Client logging. Do not force PartyType.
 - No Release build, Actions run, live DB inspection, or live Client/Server click test has been performed.
+
+
+## 2026-12-22 — G01 Type47 root-GUI loader path (latest correction)
+
+- Type47 constructor 0x14016BB50 stores exact root path gui3/2025_Atelier/Lobby/2025_Atelier_Lobby.gui at dialog +0x1C8 (constant 0x141CD99D8, length 0x2E).
+- After PartyType 148/149 passes, 0x140D3F510 invokes 0x1413E1CA0, whose embedded diagnostic identifies CTRUserInterface::loadGUI. Result pointer is stored at [dialog+0x30]; null returns early at 0x140D3FC5F. PartyType failure skips the loadGUI call entirely.
+- On success the Client sets root +0x208, applies root geometry via 0x1400E90F0 -> 0x1416D82D0, and binds/looks up optional children TeamGauge, Sylinder, SelectMode, EventMatchTime and TeamName. Root and two referenced 2024 Nightmare child GUI files exist in Research revision 9be91d63932e102f3f6e887f44f81dd665279d94; their presence is not proof of installed resource completeness.
+- 0x1416D82D0 propagates geometry but does not directly set root bit1. Other UI traversal blocks set bit1 on nodes after rectangle comparisons; exact root-node identity remains unproven, so name the state only as an unnamed flag at [UIRoot+0x18].
+- If 0x140D3FFF0 returns false, caller checks fallback [dialog+0x58] -> [fallback+0x10] -> bit1; it may call the deactivation virtual or return via epilogue. Either way it does not reach 0x14016CD22 and sends no parent activation requests.
+- Same-connection raw2170 command4 means PartyType passed, root load returned a pointer and the root-state predicate passed. No command4 capture remains ambiguous. With Client debug logs, distinguish PartyType failure (no loadGUI call), explicit CTRUserInterface::loadGUI failed! and successful load followed by a false root-state check.
