@@ -4414,3 +4414,15 @@ No production source, packet ordering, DB row, opcode map or runtime setting was
 - Explicitly classified these as repository-snapshot absences, not proof of missing files in the installed Client. No evidence yet ties them to the blank Event page.
 - Appended the dependency matrix and evidence boundary to R188607_Atelier_Type47_Feature_Request_Matrix.md. No GUI path, resource, Server code, DB or mapping changed.
 - Next discriminator remains same-session PartyType diagnostic plus raw2170 command4 capture; only if activation passes should installed-client resource resolution for BaseFrame02 be investigated.
+
+
+## 2026-12-22 — G01-001 PartyType provenance correction and R188607-only instrumentation
+
+- Re-read the whole login source chain and corrected an over-simplified provenance assumption: RequestLogin assigns Account.PartyType from usp_login.partyType before LoadPartyOntoAccount.
+- LoadPartyOntoAccount only overrides that value when the latest UserCompetitionEventPartyInfo row is found and fdPartyType > 0; no row, lookup error, or non-positive persisted value leaves the usp_login PartyType intact.
+- SendAlreadyJoinedAtLogin tests the effective Account.PartyType > 0, not whether a persisted row was found. Therefore a positive usp_login.partyType fallback can still trigger PartyUserInfo replay.
+- Added an optional trace parameter to LoadPartyOntoAccount; only LoginProcess for ProfileId R188607 enables it. The trace logs initial loginPartyType, persisted lookup success, persisted row-found, persisted value, applied flag, final effective PartyType and source.
+- Corrected the no-send diagnostic to effective-partyType-not-positive; corrected the positive send diagnostic to describe the effective account value rather than claim it always came from the persisted party row.
+- Preserved the original PartyType selection/override logic, positive-value send condition, PartyUserInfo serializer, opcode map and packet order. No DB row, PartyType or Client field was forced.
+- Extended r188607_type47_gate_source_order_acceptance.js to guard the usp_login fallback and persisted positive-override behavior. Static source test is not executed; no build/CI/live test claimed.
+- Updated Type47 gate/control reports and G01 task notes to use the corrected provenance model.

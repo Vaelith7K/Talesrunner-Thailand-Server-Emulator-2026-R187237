@@ -61,32 +61,35 @@ LIMIT 1
 
 | Field | Source | Unit / type | Confirmed use | Unknown |
 |---|---|---|---|---|
+| usp_login `partyType` | `usp_login` result | Integer (read by GetShort) | Initial value assigned to `Account.PartyType` before Competition Event lookup | Actual live value / whether this stored value is 148 or 149 |
 | fdUserNum | UserCompetitionEventPartyInfo | Account key | Filters row to the account | DB constraints/index not inspected |
-| fdPartyType | UserCompetitionEventPartyInfo | Integer | Copied into Account.PartyType and serialized as PartyType Int16 | Actual live values and whether they are 148/149 |
+| fdPartyType | UserCompetitionEventPartyInfo | Integer | Overrides Account.PartyType only when a row is returned and fdPartyType > 0; then serialized as PartyType Int16 | Actual live values and whether they are 148/149 |
 | fdSubPartyType | UserCompetitionEventPartyInfo | Integer, NULL normalized to 0 by query | Copied or resolved as sub-party type | Meaning of each sub-party value |
 | fdJoinDateTime | UserCompetitionEventPartyInfo | Datetime | Latest row selected by descending order | Timezone, precision, tie-break behavior and nullability not inspected |
 
-The code selects the latest row by `fdJoinDateTime DESC LIMIT 1`. It does not filter by a specific EventType or ClientProfile. Do not assume historical rows are interchangeable; the selected latest row is the current Server behavior and must be checked against the live schema/data before any behavior change.
+The code selects the latest row by `fdJoinDateTime DESC LIMIT 1`. It does not filter by a specific EventType or ClientProfile. Do not assume historical rows are interchangeable; the selected latest row is the current Server behavior and must be checked against the live schema/data before any behavior change. Importantly, `LoginTrafficManager.RequestLogin` has already assigned `Account.PartyType` from `usp_login.partyType`. The Competition Event lookup is a conditional override, not the sole source: if no row is returned, the lookup fails, or the returned `fdPartyType` is non-positive, the current method leaves the `usp_login` value in `Account.PartyType` unchanged.
 
 If the returned sub-party value is non-positive, `EnsureDefaultSubParty` queries `EssenCompetitionEventSubParty` by `fdMainPartyType=@p ORDER BY fdSubPartyType LIMIT 1`. The actual lookup result and meaning of zero/negative values are not established by source alone.
 
 ## 3. Login packet ordering and Client writers
 
-Server source `AgentServer/AgentServer.Holders/LoginTrafficManager.cs` (blob SHA `31bfe041b50a6889586c8a4d418dcb4b5ba4267d`) shows this order:
+Server source `AgentServer/AgentServer.Holders/LoginTrafficManager.cs` and `AgentServer/AgentServer.Packet/CompetitionEventHandle.cs` establishes this sequence and provenance:
 
-1. `CompetitionEventHandle.LoadPartyOntoAccount(currentAccount)`
-2. `LoginUserInfo` (LOGIN_OK)
-3. `CompetitionEventHandle.SendAlreadyJoinedAtLogin(Client,last)`
+1. `RequestLogin` assigns `Account.PartyType` from the `usp_login` result field named `partyType`.
+2. `LoadPartyOntoAccount` queries the latest `UserCompetitionEventPartyInfo` row. It overwrites the account value only when a row is returned with `fdPartyType > 0`. Otherwise the existing `usp_login.partyType` value is preserved.
+3. `LoginUserInfo` (LOGIN_OK) is sent.
+4. `SendAlreadyJoinedAtLogin` sends PartyUserInfo only when the effective `Account.PartyType > 0`; it does not send PartyUserInfo merely because a persisted row exists.
 
-The PartyUserInfo serializer `AgentServer/AgentServer.Packet.Send/CompetitionEvent_PartyUserInfo.cs` (blob SHA `e4ed264dbcd25aa5d69afa9f70f2a19069bd8cde`) writes status Int32, PartyType Int16, then SubPartyType Int16. The R188607 Client trace says the PartyUserInfo receive parser writes PartyType to `CNetClientManager+0x9788`, the same field used by the Type47 gate.
+The PartyUserInfo serializer `AgentServer/AgentServer.Packet.Send/CompetitionEvent_PartyUserInfo.cs` (blob SHA `e4ed264dbcd25aa5d69afa9f70f2a19069bd8cde`) writes status Int32, PartyType Int16, then SubPartyType Int16. The R188607 Client parser writes the PartyType read from PartyUserInfo to `CNetClientManager+0x9788`, the same field used by the Type47 gate. The LOGIN_OK parser also reads a 16-bit value into that field; its exact correspondence to the current Server serializer's individual source field remains a separate byte-level mapping question.
 
 Consequences:
 
-- LOGIN_OK is not necessarily the final writer of +0x9788.
-- A persisted PartyUserInfo replay can overwrite the field after LOGIN_OK.
-- If no persisted party exists, current Server code sends no PartyUserInfo replay; the Client field then retains whichever prior writer populated it.
-- Current static source does not prove that the replay packet is received before the user clicks EventChannelBtn.
-- The R188607 diagnostic records the exact PartyType queued immediately before the replay send. It is instrumentation, not a packet or DB behavior change.
+- LOGIN_OK can populate +0x9788 before any PartyUserInfo replay.
+- A PartyUserInfo replay can overwrite the field after LOGIN_OK.
+- Absence of a `UserCompetitionEventPartyInfo` row does **not** alone prove that no PartyUserInfo replay is sent: a positive `usp_login.partyType` fallback still satisfies the current send condition.
+- The replay is omitted only when the effective `Account.PartyType` is non-positive.
+- Server source proves enqueue order, not that the Client has processed the replay before EventChannelBtn is clicked.
+- The R188607-only diagnostic now records the initial `usp_login` value, lookup success/row status, whether the persisted value was applied, and the final effective PartyType. It is observational and does not change packet or DB behavior.
 
 ## 4. Configurable values versus derived state
 
@@ -103,9 +106,10 @@ Consequences:
 Confirmed:
 - Client Type47 gate accepts values 148 and 149 by strict comparison.
 - Client resource entry 8 has TeamIndex1=148.
-- Server loads persisted fdPartyType from UserCompetitionEventPartyInfo.
-- Server login sequence sends PartyUserInfo after LOGIN_OK.
+- `RequestLogin` initializes Account.PartyType from `usp_login.partyType`; a positive latest `UserCompetitionEventPartyInfo.fdPartyType` overrides it, otherwise the initial value is retained.
+- Server sends PartyUserInfo after LOGIN_OK only when the effective Account.PartyType is positive.
 - PartyUserInfo serializes PartyType as the first Int16 after status.
+- R188607 trace records lookup success, row-found state, persisted value, whether it was applied, initial login value and final effective value.
 
 Not confirmed:
 - Actual live fdPartyType/fdSubPartyType values for the account being tested.
@@ -226,3 +230,33 @@ Extended tools/tests/r188607_type47_gate_source_order_acceptance.js to assert th
 - Confirmed: LoginProcess call order; login request enters through ClientConnection's ReceiveActor; LOGIN_OK and PartyUserInfo are submitted in order to the same TCP connection actor; Type47 activation request order; raw2170 command4 is a gate-passed activation-stage discriminator.
 - Still unknown: the actual PartyType/subparty values for the test account; whether another PartyJoin write occurs before the click; whether the Client processes the PartyUserInfo packet before the click; the exact runtime reason the user's page remains blank.
 - No production packet, DB, opcode, mapping, or runtime behavior was changed. No Release build or live Client test is claimed.
+
+
+## 10. 2026-12-22 — Corrected PartyType source precedence and provenance instrumentation
+
+A re-read of the full login/account assignment path found a source precedence detail that the earlier report simplified too far:
+
+- LoginTrafficManager.RequestLogin assigns User.PartyType from mySqlCommandHelper.GetShort("partyType") returned by usp_login.
+- LoadPartyOntoAccount does not reset that value before attempting the UserCompetitionEventPartyInfo query.
+- A latest persisted row overrides the account only if it exists and fdPartyType > 0.
+- If the lookup returns no row, fails, or returns a non-positive PartyType, the pre-existing usp_login.partyType remains in Account.PartyType.
+- SendAlreadyJoinedAtLogin is gated on the effective Account.PartyType > 0, not on whether a persisted row was found. Thus a positive usp_login.partyType fallback can still cause PartyUserInfo to be sent.
+
+### R188607 diagnostic correction
+
+The R188607-only trace now captures:
+- initial usp_login.partyType;
+- whether the persisted lookup succeeded;
+- whether a persisted row was returned;
+- returned persisted PartyType (when present);
+- whether that persisted value was applied;
+- final effective Account.PartyType;
+- whether login PartyUserInfo was sent, and the reason if not.
+
+The older log wording source=UserCompetitionEventPartyInfo and reason=no-persisted-party was over-specific and has been replaced. Positive PartyUserInfo send logs identify the value as the effective account value; the preceding resolution log identifies its actual source.
+
+### Behavior boundary
+
+This is source-provenance instrumentation only. The PartyType precedence, SQL selection, Account assignment, PartyUserInfo condition, serialized bytes, LOGIN_OK content, and packet ordering are unchanged. If the persisted lookup throws, the lookup-success field is false and the existing error log remains available; that condition is not mislabeled as a confirmed no-row result.
+
+The source-order acceptance test was expanded to guard the usp_login fallback and persisted positive-override rule. It remains a static test; no build, CI run, live DB inspection, or Client login test is claimed.

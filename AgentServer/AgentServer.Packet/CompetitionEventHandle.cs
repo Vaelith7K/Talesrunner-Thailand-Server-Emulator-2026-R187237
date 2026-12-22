@@ -137,16 +137,34 @@ namespace AgentServer.Packet
 		}
 
 		/// <summary>Load joined AnimalVillage party onto the account at login so intro can skip.</summary>
-		public static void LoadPartyOntoAccount(Account account)
+		public static void LoadPartyOntoAccount(Account account, bool traceR188607Gate = false)
 		{
 			if (account == null || account.UserNum <= 0)
 			{
 				return;
 			}
-			if (TryLoadExistingParty(account.UserNum, out int party, out int sub) && party > 0)
+
+			// usp_login has already populated Account.PartyType. The persisted
+			// Competition Event row is an override only when a positive PartyType
+			// is returned; no row, lookup failure or a non-positive row preserves
+			// the usp_login value exactly as the old method did.
+			short loginPartyType = account.PartyType;
+			bool persistedPartyFound = TryLoadExistingParty(
+				account.UserNum, out int party, out int sub, out bool persistedPartyLookupSucceeded);
+			bool persistedPartyApplied = persistedPartyFound && party > 0;
+			if (persistedPartyApplied)
 			{
 				account.PartyType = (short)party;
 				account.SubPartyType = sub > 0 ? sub : EnsureDefaultSubParty(party);
+			}
+
+			if (traceR188607Gate)
+			{
+				Log.Information(
+					"R188607 Type47 PartyType resolution user={UserNum} loginPartyType={LoginPartyType} persistedPartyLookupSucceeded={PersistedPartyLookupSucceeded} persistedPartyRowFound={PersistedPartyRowFound} persistedPartyType={PersistedPartyType} persistedPartyApplied={PersistedPartyApplied} effectivePartyType={EffectivePartyType} source={Source}",
+					account.UserNum, loginPartyType, persistedPartyLookupSucceeded, persistedPartyFound,
+					persistedPartyFound ? party : 0, persistedPartyApplied, account.PartyType,
+					persistedPartyApplied ? "UserCompetitionEventPartyInfo" : "usp_login.partyType");
 			}
 		}
 
@@ -166,7 +184,7 @@ namespace AgentServer.Packet
 				if (string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
 				{
 					Log.Information(
-						"R188607 Type47 gate context queued user={UserNum} partyType={PartyType} partyUserInfoSent=false reason=no-persisted-party",
+						"R188607 Type47 gate context queued user={UserNum} effectivePartyType={PartyType} partyUserInfoSent=false reason=effective-partyType-not-positive",
 						account.UserNum, account.PartyType);
 				}
 				return;
@@ -177,11 +195,10 @@ namespace AgentServer.Packet
 			competitionEvent_partyUserInfo(account.UserNum, out _, out var info);
 			if (string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
 			{
-				// Type47 reads CNetClientManager+0x9788. The Client can populate this
-				// field from PartyUserInfo after LOGIN_OK, so trace the exact value sent
-				// from the persisted UserCompetitionEventPartyInfo row without changing it.
+				// The resolution log above identifies whether this effective value
+				// came from usp_login or an overriding persisted party row.
 				Log.Information(
-					"R188607 Type47 gate context queued user={UserNum} partyType={PartyType} subPartyType={SubPartyType} source=UserCompetitionEventPartyInfo",
+					"R188607 Type47 gate context queued user={UserNum} partyType={PartyType} subPartyType={SubPartyType} partyUserInfoSent=true source=effective-account-partyType",
 					account.UserNum, account.PartyType, sub);
 			}
 			Client.SendAsync(new CompetitionEvent_PartyUserInfo(account.PartyType, sub, info, last));
@@ -452,8 +469,15 @@ ORDER BY e.fdKind
 
 		private static bool TryLoadExistingParty(int UserNum, out int joinPartyType, out int SubPartyType)
 		{
+			return TryLoadExistingParty(UserNum, out joinPartyType, out SubPartyType, out _);
+		}
+
+		private static bool TryLoadExistingParty(
+			int UserNum, out int joinPartyType, out int SubPartyType, out bool lookupSucceeded)
+		{
 			joinPartyType = 0;
 			SubPartyType = 0;
+			lookupSucceeded = false;
 			try
 			{
 				using MySqlConnection conn = new MySqlConnection(Conf.Connstr);
@@ -465,6 +489,7 @@ ORDER BY e.fdKind
 					conn);
 				cmd.Parameters.AddWithValue("@u", UserNum);
 				using MySqlDataReader reader = cmd.ExecuteReader();
+				lookupSucceeded = true;
 				if (!reader.Read())
 				{
 					return false;
@@ -479,6 +504,7 @@ ORDER BY e.fdKind
 			}
 			catch (Exception ex)
 			{
+				lookupSucceeded = false;
 				Log.Error("TryLoadExistingParty Error:{0}", ex.Message);
 				return false;
 			}

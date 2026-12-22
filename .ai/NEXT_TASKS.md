@@ -11,8 +11,8 @@ Do not start Type155, Type49, MyRoom, PC Room, Emblem, or unrelated system imple
 ### G01 task sequence
 
 1. **G01-001 — Event Channel entry and gate**
-   - **Server source-order milestone:** LoginProcess loads persisted party state before LOGIN_OK and calls SendAlreadyJoinedAtLogin after it. CompetitionEvent_PartyUserInfo serializes status, PartyType:Int16, then SubPartyType:Int16; the R188607 Client parser writes PartyType into CNetClientManager+0x9788. The profile-scoped diagnostic records the exact queued value from UserCompetitionEventPartyInfo.
-   - Added tools/tests/r188607_type47_gate_source_order_acceptance.js to the manual workflow. It guards source ordering, persisted PartyType provenance, serializer field order, no forced LOGIN_OK 148/149, and the documented Client gate. Static source assertions were checked against current GitHub readback; the GitHub Actions workflow remains manual and was not dispatched.
+   - **Server source-order and provenance milestone:** usp_login.partyType initializes Account.PartyType; a positive latest UserCompetitionEventPartyInfo.fdPartyType overrides it, while no row/lookup error/non-positive persisted value preserves the usp_login value. PartyUserInfo replay is gated on effective Account.PartyType > 0, not row existence. The R188607-only diagnostic records both sources, lookup/row status, applied flag, final value and send decision. PartyUserInfo serializes status, PartyType:Int16, then SubPartyType:Int16; the Client writes PartyType to CNetClientManager+0x9788.
+   - Added tools/tests/r188607_type47_gate_source_order_acceptance.js to the manual workflow. It guards source ordering, usp_login fallback, persisted positive override, serializer field order, no forced LOGIN_OK 148/149, and the documented Client gate. Static source assertions were checked against current GitHub readback; the GitHub Actions workflow remains manual and was not dispatched.
    - Parameter source record: reports/R188607/R188607_Type47_Gate_Configurable_Parameters.md.
    - DB evidence boundary: the supplied main tr_game_db dump is an LFS pointer only; its SQL payload is not available in the repository. The log DB dump does not include the party tables. See reports/R188607/R188607_Type47_Gate_Configurable_Parameters.md §7.
    - **2026-12-22 TCP enqueue-order follow-through:** successful LOGIN_REQ enters LoginProcess from the ClientConnection ReceiveActor; LOGIN_OK then PartyUserInfo are submitted in call order as Tcp.Write messages to the same connection actor. This confirms Server enqueue order, not Client processing/click timing. See reports/R188607/R188607_Type47_Gate_Configurable_Parameters.md §9.
@@ -21,7 +21,7 @@ Do not start Type155, Type49, MyRoom, PC Room, Emblem, or unrelated system imple
 
 
    - Prove the Lobby GUI callback for `EventChannelBtn` and keep it separate from `GoToPark_169`.
-   - Resolve the final writer/value for Client manager +0x9788 (accepted values 148/149). Server source tracing found that login-time PartyUserInfo can overwrite the initial LOGIN_OK value using persisted UserCompetitionEventPartyInfo.fdPartyType; an R188607-only diagnostic now records the exact PartyType queued. Verify runtime value/order before changing either packet.
+   - Resolve the final writer/value for Client manager +0x9788 (accepted values 148/149). Server source tracing found that usp_login.partyType initializes Account.PartyType and a positive persisted UserCompetitionEventPartyInfo.fdPartyType can override it; PartyUserInfo can then overwrite the Client gate field after LOGIN_OK. The R188607-only diagnostic now records the full source precedence and effective value. Verify runtime value/order before changing either packet.
    - Do not reapply the withdrawn incorrect reserve-field patch or fabricate TeamIndex.
 
 2. **G01-002 — Type47 activation / Event page bootstrap**

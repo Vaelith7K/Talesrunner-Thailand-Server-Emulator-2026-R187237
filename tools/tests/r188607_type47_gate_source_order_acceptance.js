@@ -19,12 +19,29 @@ const replay = login.indexOf('CompetitionEventHandle.SendAlreadyJoinedAtLogin(Cl
 ok(load >= 0 && loginOk > load && replay > loginOk,
    'login must load persisted party state, send LOGIN_OK, then replay PartyUserInfo in that order');
 
+ok(login.includes('User.PartyType = mySqlCommandHelper.GetShort("partyType");'),
+   'usp_login partyType must be recorded as the initial Account.PartyType source');
+ok(login.includes('LoadPartyOntoAccount(currentAccount, traceR188607Type47);') &&
+   login.includes('traceR188607Type47 = string.Equals(Client.Profile.ProfileId, "R188607"'),
+   'only the R188607 login path enables detailed Type47 PartyType provenance tracing');
 ok(loginHandle.includes('LoginTrafficManager.LoginProcess(Client, last);'),
    'successful LOGIN_REQ must enter LoginProcess from the ClientConnection receive actor');
 ok(connection.includes('public class ClientConnection : ReceiveActor'),
    'login packet submissions must originate from the ClientConnection actor');
 ok(connection.includes('_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(EncryptPacket(packet.ToArray()))));'),
    'SendAsync must submit the encrypted packet to the same TCP connection actor');
+ok(event.includes('short loginPartyType = account.PartyType;') &&
+   event.includes('bool persistedPartyApplied = persistedPartyFound && party > 0;'),
+   'persisted party state must be treated as a positive override, not the only PartyType source');
+ok(event.includes('persistedPartyLookupSucceeded={PersistedPartyLookupSucceeded}') &&
+   event.includes('source={Source}') &&
+   event.includes('"UserCompetitionEventPartyInfo" : "usp_login.partyType"'),
+   'R188607 diagnostics must distinguish persisted-row override from the usp_login fallback');
+ok(event.includes('reason=effective-partyType-not-positive') &&
+   event.includes('partyUserInfoSent=true source=effective-account-partyType'),
+   'PartyUserInfo send diagnostics must describe effective Account.PartyType, not assume a DB row');
+ok(event.includes('TryLoadExistingParty(int UserNum, out int joinPartyType, out int SubPartyType, out bool lookupSucceeded)'),
+   'the R188607 trace must distinguish lookup failure from an ordinary no-row result');
 ok(event.includes('TryLoadExistingParty(account.UserNum, out int party, out int sub)'),
    'PartyType source must remain the persisted UserCompetitionEventPartyInfo lookup');
 const queryStart = event.indexOf('SELECT fdPartyType, IFNULL(fdSubPartyType,0) AS fdSubPartyType FROM UserCompetitionEventPartyInfo');

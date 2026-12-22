@@ -207,3 +207,15 @@ The source trace now provides a practical separation between a gate/entry failur
 The positive-party login path submits LOGIN_OK then PartyUserInfo to the same TCP connection actor in that order; the Client-side PartyUserInfo parser writes PartyType to the Type47 gate field. This is stronger than call-order inspection, but still does not prove when the Client processes the packet relative to a later user click or whether PartyJoin overwrites the field. The exact source and enqueue-order analysis is in R188607_Type47_Gate_Configurable_Parameters.md §9.
 
 This narrows the next test: correlate the PartyType diagnostic with the raw2170 command4 capture from the same login/session. Do not change PartyType, LOGIN_OK, or the seven generic EVENT_CHANNEL opcode routes based on static evidence alone.
+
+
+## 2026-12-22 — PartyType source-precedence correction
+
+The login-time PartyType value has two ordered sources, not one:
+
+1. usp_login.partyType initializes Account.PartyType in RequestLogin.
+2. A positive fdPartyType from the latest UserCompetitionEventPartyInfo row overrides that initial value in LoadPartyOntoAccount.
+3. If no row is returned, the lookup errors, or the returned PartyType is non-positive, the original usp_login value remains unchanged.
+4. SendAlreadyJoinedAtLogin sends PartyUserInfo when the resulting effective Account.PartyType is positive. It does not require proof that a persisted row was returned.
+
+This supersedes the earlier simplified log-source interpretation in this report: a queued PartyUserInfo value cannot be attributed to UserCompetitionEventPartyInfo without the resolution record. The R188607 diagnostic now logs the initial value, lookup success, row-found state, persisted value/application, final effective value, and send decision. No PartyType value or packet behavior was changed.
