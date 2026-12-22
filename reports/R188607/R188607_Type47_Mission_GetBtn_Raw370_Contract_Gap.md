@@ -145,3 +145,26 @@ No 2021 database object or speculative SQL was introduced.
 - **Confirmed by Research Client opcode inventory:** raw66/raw370/raw629 and separate raw1651/raw836/raw1851 names.
 - **Confirmed by Server source readback:** candidate profile entries, explicit allowlist boundary, request dispatch, mission handler/procedure parameters and result-set consumption, kind-9 hydration exclusion, existing ACK serializer.
 - **Not performed:** live DB/stored-procedure inspection, packet capture, raw629/raw66 Client parser analysis, R188607 live Client/Server run, Release build, test execution or GitHub Actions run.
+
+
+## 8. Client Mission reward callback endpoints — parser still not identified
+
+A second targeted disassembly pass resolved the Client-side success/failure callback endpoints used by the Mission reward message dispatcher:
+
+- Success endpoint 0x141726890 logs through the Client message label CMissionMsgDispatcher::onRecvMissionGiveRewardOK at 0x141F64A18.
+  - It receives a vector whose iteration stride is 8 bytes.
+  - It extracts the upper DWORD of each 8-byte entry as a lookup key, searches the dispatcher's ordered tree rooted at object +0x28 (node key at +0x1C), and performs a keyed update when an entry exists.
+  - If the optional callback object at dispatcher +0x20 is set, it forwards the vector and companion argument to callback method 0x141736190.
+- Failure endpoint 0x1417269F0 logs two DWORD values through CMissionMsgDispatcher::onRecvMissionGiveRewardFailed[%d][%d] at 0x141F64A50.
+  - It uses the second DWORD as the ordered-tree lookup key under dispatcher +0x28; if found, it updates that keyed entry.
+  - It constructs a failure notification and forwards the two-field payload to the optional callback object at dispatcher +0x20 (method 0x141734C20).
+- Adapter wrappers 0x1415EB790 and 0x1415EBFF0 respectively call those success and failure endpoints. The Client script callback name onRecvMissionGiveRewardOK is also present in the dispatcher callback-name lookup path.
+
+This establishes the downstream callback/consumer layer, not the network receive parser. It does not prove that raw629 invokes the success endpoint or raw66 invokes the failure endpoint, and it does not establish the wire record/count/status layout. The incoming parser and its request-to-response registration are still open. Do not derive the ACK body from the callback's in-memory vector.
+
+### Follow-up boundary
+
+- Raw370 request and its [9,rowKey] body are confirmed.
+- Success/failure callback endpoints and their high-level in-memory input shapes are now identified.
+- Still unresolved: raw629 parser, raw66 parser, exact parser-to-callback edges, status/result meanings, whether an error callback is selected for missing row key, and the exact match to the existing Server MissionGiveReward_ACK serializer.
+- No opcode allowlist, Server handler, ACK serializer, SQL procedure or DB schema was changed.
