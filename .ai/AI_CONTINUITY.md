@@ -309,3 +309,5 @@ R188607 `ItemHandle.getCharacterAvatarItem` is the existing `usp_getCharacterAva
 - Static Client PGNum82 step rewards: thresholds 10–140 map to groups11948–11961. No claim that these rows are currently backed by Server DB or can be used to implement rewards.
 - Server repository has a separate legacy `CompetitionEventHandle.Handle_PointGatheringMyInfo` that reads `UserPointGathering(fdPoint,fdAccPoint)` and emits compact `PointGathering_MyInfoAck`. This is not the raw2184 command1 variable-record/nested-key ACK. Candidate cross-check only; no raw2184 server data/claim source was established, and no live DB schema was inspected.
 - Detailed crosswalk: `reports/R188607/R188607_Type47_Mission_vs_PPVer2_PointGathering_Config_Lineage.md`. Raw2184 remains capture-only.
+
+- Regression guard added to `tools/tests/r188607_pointgathering_raw_dispatch_acceptance.js`: the raw2184 adapter must not hardcode PGNum82 or PGNum87. The script remains wired to the manual workflow and has not been executed.
