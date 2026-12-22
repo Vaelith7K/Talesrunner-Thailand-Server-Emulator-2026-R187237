@@ -302,3 +302,10 @@ R188607 `ItemHandle.getCharacterAvatarItem` is the existing `usp_getCharacterAva
 - Corrected OnedayMission_EventStatusAck.cs: R188607 request raw1123→logical205, success ACK logical1395→raw756, failed ACK logical1400→raw1625. The stale “Wire1985” comment was incorrect; raw1985 is Shop Display Date List ACK. Existing ACK body is still a provisional echoed Int32 group plus 23 zero bytes (27 body bytes). Client raw756 parser and the padded tail semantics remain unknown; no body modification or new DB behavior.
 - This OneDayMission Status route is not assumed to be the same feature as Type47 MissionBtn raw2184/cmd0 or Lobby Quest raw1185/1412/1565.
 - Added static test tools/tests/r188607_event_mission_status_wire_mapping_acceptance.js to the manual GitHub Actions workflow. It has not been executed; workflow has not been dispatched and no build/live Client test is claimed.
+
+
+### R188607 G01 PointGathering config lineage and legacy-data boundary (2026-12-22)
+- Type47 parent constructor callsite `0x14016C2ED` → loader `0x1402289A0` reads `EventChannelPPVer2Data.data` (ActiveIndex3; PGNum87/PuzzleKind37/HarvestType386). Child Mission constructor `0x14020FD30` → loader `0x140213AD0` at `0x14020FE8B` reads `EventChannelDailyMission.data` (ActiveIndex6; PGNum82/MissionType67/HarvestType386). These are distinct config paths. Mission initializer raw2184 command0 arg0=0 does not itself supply PGNum.
+- Static Client PGNum82 step rewards: thresholds 10–140 map to groups11948–11961. No claim that these rows are currently backed by Server DB or can be used to implement rewards.
+- Server repository has a separate legacy `CompetitionEventHandle.Handle_PointGatheringMyInfo` that reads `UserPointGathering(fdPoint,fdAccPoint)` and emits compact `PointGathering_MyInfoAck`. This is not the raw2184 command1 variable-record/nested-key ACK. Candidate cross-check only; no raw2184 server data/claim source was established, and no live DB schema was inspected.
+- Detailed crosswalk: `reports/R188607/R188607_Type47_Mission_vs_PPVer2_PointGathering_Config_Lineage.md`. Raw2184 remains capture-only.
