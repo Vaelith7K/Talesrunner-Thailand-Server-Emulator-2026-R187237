@@ -180,3 +180,9 @@ The Research repository tree at revision 9be91d63932e102f3f6e887f44d81dd665279d9
 Keep the resource dependency check separate from the Type47 gate diagnosis. First correlate the same login/session's queued PartyType with the raw2170 command4 activation capture. If command4 is observed, the Type47 gate passed and the next inspection target is the actual installed Client resource resolution/log for the root GUI's common BaseFrame02 dependency. Do not copy legacy GUI assets into the Server repository or rewrite GUI paths based only on the incomplete Research snapshot.
 
 No Client resource, Server production code, opcode mapping, database object or runtime setting was changed by this audit.
+
+## 2026-12-22 — Unified same-session diagnostics across G01 capture routes
+
+EventChannelRenewal, My Atelier inner6, Season Pass GetBtn raw1000 and Stock Exchange raw2168 now record `ConnectionId` and `Session`, matching the existing PointGathering raw2184 and TR Auction raw2170 diagnostics and the new raw370 kind-9 Mission row guard. This is metadata-only and enables a single Client connection's request sequence to be correlated across features.
+
+Keep the older EventChannelRenewal protocol/class family distinct from the 2025 Atelier GUI until a Client call edge proves the association. The raw370 kind-9 safety guard still sends no ACK and performs no DB/reward mutation; this diagnostic change does not enable any feature response.

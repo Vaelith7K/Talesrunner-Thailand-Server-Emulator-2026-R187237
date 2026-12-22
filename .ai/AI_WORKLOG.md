@@ -4502,3 +4502,10 @@ No production source, packet ordering, DB row, opcode map or runtime setting was
 - Registered the new source file in `AgentServer.csproj`; did not change opcode tables, explicit allowlists, enum values, existing ACK serializers or SQL.
 - Extended the existing raw370 static acceptance test and updated the detailed contract-gap report, active G01 task board and continuity record.
 - Verification boundary: source changes written to GitHub; no local test execution, GitHub Actions run, Windows Release build, live DB check or live R188607 Client test is claimed.
+
+## 2026-12-22 — G01 per-connection capture correlation follow-through
+
+- Rechecked the raw capture adapters and extended structured diagnostics for EventChannelRenewal, My Atelier inner6, Season Pass GetBtn raw1000 and Stock Exchange raw2168 with the same `ConnectionId`/`Session` identifiers already used by PointGathering raw2184 and TR Auction raw2170.
+- Updated the four focused static acceptance scripts to guard the correlation fields and argument ordering.
+- Preserved all capture-only/no-ACK behavior, protocol routing and DB boundaries. No EventChannelRenewal ↔ Atelier UI attribution is asserted.
+- No opcode table, Client packet bytes, database objects, ACK serializers or gameplay state changed. No GitHub Actions run, C# Release build or live test is claimed.
