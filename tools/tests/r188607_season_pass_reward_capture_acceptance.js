@@ -27,6 +27,9 @@ ok(handler.includes('trailingValue = bodyBytes >= 7 ? packet[8] : -1'), 'trailin
 ok(handler.includes('protocolByte == 3 && trailingValue == 0'), 'the fixed Client protocol bytes are checked separately from PassKind and GroupIndex');
 ok(handler.includes('packet.Length - 3'), 'frame accounting excludes the 2-byte opcode and trailing sequence byte');
 ok(handler.includes('expectedResponseRaw=1743'), 'capture records the Client response outer opcode');
+ok(handler.includes('connectionId={ConnectionId} session={Session}') &&
+   handler.includes('client.ConnectionId, client.session'),
+   'Season Pass GetBtn capture carries connection/session correlation');
 ok(handler.includes('ackSent=false'), 'adapter is capture-only');
 ok(!handler.includes('SendAsync(') && !handler.includes('SendAsyncRaw('), 'adapter sends no speculative response');
 ok(!/MySqlConnection|MySqlCommand|ExecuteNonQuery|ExecuteScalar/.test(handler), 'adapter performs no database access or mutation');

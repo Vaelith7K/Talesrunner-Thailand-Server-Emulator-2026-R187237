@@ -33,6 +33,10 @@ if (!connection.includes("EventChannelRenewalR188607Handle.Handle(this, wire, pa
 if (!handler.includes("int bodyBytes = Math.Max(0, packetBytes - 3);")) {
   throw new Error("EventChannelRenewal body length must exclude the opcode and trailing sequence byte");
 }
+if (!handler.includes("connectionId={ConnectionId} session={Session}") ||
+    !handler.includes("client.ConnectionId, client.session")) {
+  throw new Error("EventChannelRenewal capture must carry connection/session correlation");
+}
 if (!handler.includes("ackSent=false")) {
   throw new Error("Capture-only/no-ACK behavior must remain explicit until ACK body contracts are verified");
 }

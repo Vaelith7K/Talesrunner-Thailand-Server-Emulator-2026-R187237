@@ -47,8 +47,8 @@ namespace AgentServer.Packet
 			ushort expectedAck = ExpectedAck(rawOpcode);
 
 			Log.Warning(
-				"R188607 EventChannelRenewal request captured userNum={UserNum} rawReq={RawReq} expectedRawAck={ExpectedAck} packetBytes={PacketBytes} bodyBytes={BodyBytes} lastByte={LastByte} ackSent=false reason=payload-contract-pending packet={PacketHex}",
-				client.CurrentAccount.UserNum, rawOpcode, expectedAck, packetBytes, bodyBytes, last, hex);
+				"R188607 EventChannelRenewal request captured connectionId={ConnectionId} session={Session} userNum={UserNum} rawReq={RawReq} expectedRawAck={ExpectedAck} packetBytes={PacketBytes} bodyBytes={BodyBytes} lastByte={LastByte} ackSent=false reason=payload-contract-pending packet={PacketHex}",
+				client.ConnectionId, client.session, client.CurrentAccount.UserNum, rawOpcode, expectedAck, packetBytes, bodyBytes, last, hex);
 
 			// Intentionally no ACK: ACK opcode identity alone is not enough to construct
 			// a Client-acceptable body. The next Client test can now prove the request

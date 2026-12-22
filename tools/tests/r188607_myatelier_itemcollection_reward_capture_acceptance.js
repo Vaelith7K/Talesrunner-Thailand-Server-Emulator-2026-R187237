@@ -20,6 +20,9 @@ ok(handler.includes('ReadInt32LE(packet, 10)'), 'second Int32 request argument i
 ok(handler.includes('packet[14]'), 'one-byte claim flag is read after the two Int32 arguments');
 ok(handler.includes('packet.Length - 3'), 'request body size excludes outer opcode and trailing sequence byte');
 ok(handler.includes('expectedAckCommand=7'), 'diagnostic records expected EVENT_REWARD_ACK command 7');
+ok(handler.includes('connectionId={ConnectionId} session={Session}') &&
+   handler.includes('client.ConnectionId, client.session'),
+   'My Atelier capture carries connection/session correlation');
 ok(handler.includes('ackSent=false'), 'capture withholds an unverified reward ACK');
 ok(!handler.includes('SendAsync(') && !handler.includes('SendAsyncRaw('), 'capture adapter sends no ACK');
 ok(!/MySqlConnection|MySqlCommand|ExecuteNonQuery|ExecuteScalar/.test(handler), 'capture performs no DB transaction or mutation');

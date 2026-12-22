@@ -35,8 +35,8 @@ namespace AgentServer.Packet
 			if (packet == null || packet.Length < 3 || ReadUInt16LE(packet, 0) != OuterWireOpcode
 				|| bodyBytes < 4 || bodyBytes != packet.Length - 3)
 			{
-				Log.Warning("R188607 StockExchange raw packet rejected user={0} bodyBytes={1} packetBytes={2} reason=invalid_outer_frame",
-					GetUserNum(client), bodyBytes, packet != null ? packet.Length : 0);
+				Log.Warning("R188607 StockExchange raw packet rejected connectionId={ConnectionId} session={Session} userNum={UserNum} bodyBytes={BodyBytes} packetBytes={PacketBytes} reason=invalid_outer_frame",
+					GetConnectionId(client), GetSession(client), GetUserNum(client), bodyBytes, packet != null ? packet.Length : 0);
 				return true;
 			}
 
@@ -64,8 +64,8 @@ namespace AgentServer.Packet
 				case 20:
 					return HandleFixedRequest(client, packet, bodyBytes, 12, "UserPointReceive");
 				default:
-					Log.Warning("R188607 StockExchange request rejected user={0} command={1} bodyBytes={2} reason=unknown_client_command",
-						GetUserNum(client), command, bodyBytes);
+					Log.Warning("R188607 StockExchange request rejected connectionId={ConnectionId} session={Session} userNum={UserNum} command={Command} bodyBytes={BodyBytes} reason=unknown_client_command",
+						GetConnectionId(client), GetSession(client), GetUserNum(client), command, bodyBytes);
 					return true;
 			}
 		}
@@ -85,8 +85,8 @@ namespace AgentServer.Packet
 				return Reject(client, 3, bodyBytes, "invalid_search_length");
 			}
 
-			Log.Warning("R188607 StockExchange request withheld user={0} operation=Search command=3 reserved0={1} reserved1={2} searchBytes={3} reason=no_stock_exchange_service",
-				GetUserNum(client), reserved0, reserved1, searchBytes);
+			Log.Warning("R188607 StockExchange request withheld connectionId={ConnectionId} session={Session} userNum={UserNum} operation=Search command=3 reserved0={Reserved0} reserved1={Reserved1} searchBytes={SearchBytes} reason=no_stock_exchange_service",
+				GetConnectionId(client), GetSession(client), GetUserNum(client), reserved0, reserved1, searchBytes);
 			return true;
 		}
 
@@ -123,16 +123,26 @@ namespace AgentServer.Packet
 					break;
 			}
 
-			Log.Warning("R188607 StockExchange request withheld user={0} operation={1} command={2} bodyBytes={3}{4} reason=no_stock_exchange_service",
-				GetUserNum(client), operation, command, bodyBytes, fields);
+			Log.Warning("R188607 StockExchange request withheld connectionId={ConnectionId} session={Session} userNum={UserNum} operation={Operation} command={Command} bodyBytes={BodyBytes}{Fields} reason=no_stock_exchange_service",
+				GetConnectionId(client), GetSession(client), GetUserNum(client), operation, command, bodyBytes, fields);
 			return true;
 		}
 
 		private static bool Reject(ClientConnection client, uint command, int bodyBytes, string reason)
 		{
-			Log.Warning("R188607 StockExchange request rejected user={0} command={1} bodyBytes={2} reason={3}",
-				GetUserNum(client), command, bodyBytes, reason);
+			Log.Warning("R188607 StockExchange request rejected connectionId={ConnectionId} session={Session} userNum={UserNum} command={Command} bodyBytes={BodyBytes} reason={Reason}",
+				GetConnectionId(client), GetSession(client), GetUserNum(client), command, bodyBytes, reason);
 			return true;
+		}
+
+		private static string GetConnectionId(ClientConnection client)
+		{
+			return client != null ? client.ConnectionId : string.Empty;
+		}
+
+		private static int GetSession(ClientConnection client)
+		{
+			return client != null ? client.session : 0;
 		}
 
 		private static bool IsR188607(ClientConnection client)

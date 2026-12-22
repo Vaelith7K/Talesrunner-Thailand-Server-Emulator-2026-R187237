@@ -45,8 +45,8 @@ namespace AgentServer.Packet
 			bool constantsMatch = protocolByte == 3 && trailingValue == 0;
 
 			Log.Warning(
-				"R188607 NewSeasonPass GetBtn request captured userNum={UserNum} rawOuter=1000 passKind={PassKind} protocolByte={ProtocolByte} groupIndex={GroupIndex} trailingValue={TrailingValue} expectedResponseRaw=1743 bodyBytes={BodyBytes} expectedBodyBytes={ExpectedBodyBytes} shapeMatch={ShapeMatch} constantsMatch={ConstantsMatch} packetBytes={PacketBytes} lastByte={LastByte} ackSent=false reason=season-pass-reward-data-and-transaction-pending packet={PacketHex}",
-				client.CurrentAccount.UserNum, passKind, protocolByte, groupIndex, trailingValue,
+				"R188607 NewSeasonPass GetBtn request captured connectionId={ConnectionId} session={Session} userNum={UserNum} rawOuter=1000 passKind={PassKind} protocolByte={ProtocolByte} groupIndex={GroupIndex} trailingValue={TrailingValue} expectedResponseRaw=1743 bodyBytes={BodyBytes} expectedBodyBytes={ExpectedBodyBytes} shapeMatch={ShapeMatch} constantsMatch={ConstantsMatch} packetBytes={PacketBytes} lastByte={LastByte} ackSent=false reason=season-pass-reward-data-and-transaction-pending packet={PacketHex}",
+				client.ConnectionId, client.session, client.CurrentAccount.UserNum, passKind, protocolByte, groupIndex, trailingValue,
 				bodyBytes, ExpectedBodyBytes, shapeMatches, constantsMatch, packet.Length,
 				lastByte, BitConverter.ToString(packet));
 

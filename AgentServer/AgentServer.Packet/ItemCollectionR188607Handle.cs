@@ -48,8 +48,8 @@ namespace AgentServer.Packet
 			int lastByte = packet[packet.Length - 1];
 
 			Log.Warning(
-				"R188607 ItemCollection MyAtelier reward request captured userNum={UserNum} rawOuter=2169 logical=2177 command=6 expectedAckCommand=7 arg0={Arg0} arg1={Arg1} flag={Flag} bodyBytes={BodyBytes} expectedBodyBytes={ExpectedBodyBytes} shapeMatch={ShapeMatch} lastByte={LastByte} ackSent=false reason=myatelier_individual_reward_db_contract_pending packet={PacketHex}",
-				client.CurrentAccount.UserNum, arg0, arg1, flag, bodyBytes, ExpectedBodyBytes,
+				"R188607 ItemCollection MyAtelier reward request captured connectionId={ConnectionId} session={Session} userNum={UserNum} rawOuter=2169 logical=2177 command=6 expectedAckCommand=7 arg0={Arg0} arg1={Arg1} flag={Flag} bodyBytes={BodyBytes} expectedBodyBytes={ExpectedBodyBytes} shapeMatch={ShapeMatch} lastByte={LastByte} ackSent=false reason=myatelier_individual_reward_db_contract_pending packet={PacketHex}",
+				client.ConnectionId, client.session, client.CurrentAccount.UserNum, arg0, arg1, flag, bodyBytes, ExpectedBodyBytes,
 				shapeMatches, lastByte, BitConverter.ToString(packet));
 
 			// Do not let command 6 fall through to the generic nonzero-theme branch:
