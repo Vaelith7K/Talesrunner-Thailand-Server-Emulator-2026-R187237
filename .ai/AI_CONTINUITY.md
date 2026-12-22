@@ -318,3 +318,12 @@ R188607 `ItemHandle.getCharacterAvatarItem` is the existing `usp_getCharacterAva
 - Request body order: nested cmd5, arg0=Mission loader PGNum (original page object +0x1A0), arg1=integer `rewardPoint` property. The property meaning/runtime value remains open. Reward dialog resource is linked from `2025_atelier_mission.gui` to 2024 Nightmare reward dialog blob `2a7e2fc3579b0d2ff659b6c5b21ed50c2fa4bf2`.
 - Incoming selector5 parser reads status/key/value, updates keyed Client record +0x0C and calls +0x30B0. Do not assume this selector is the ACK for outbound command5; expectedResponseCommand stays -1.
 - Raw2184 Server capture now logs both Int32 args for 8-byte requests. No ACK/DB/reward implementation; see raw2184 protocol report §11.
+
+
+### R188607 G01 Type47 Mission row GetBtn / AllGetBtn raw370 (2026-12-22)
+- Mission row GetBtn callback `0x14020FC10` reads `[row+0x08]`, sends raw370 body `[Int32 9, Int32 rowKey]` via generic sender `0x1407015D0` (opcode write at `0x140701898`). Setup links the callback to the GetBtn child control.
+- AllGetBtn dispatcher `0x14021205C` iterates ten row subobjects (+0x40..+0xD0, stride0x10); helper `0x14020FAB0` sends one request per row whose Client manager state lookup returns state2.
+- Separate actions: bootstrap raw2184/cmd0; RewardBtn raw2184/cmd5; row GetBtn/AllGetBtn outer raw370. Do not conflate raw370 with raw1651/836/1851 MissionGiveRewardStep.
+- Client opcode inventory raw66 failed/raw370 request/raw629 success. R188607 table has raw370→logical733 and logical840→raw629 candidates; neither explicit pair is in ApprovedRx/ApprovedTx. Broad test map includes all table rows. No production approval added.
+- Logical733 currently invokes Mission.Handle_MissionGiveReward. It calls `usp_mission_GiveRewardEx` and returns no ACK if either result set is empty; for non-daily kinds it indexes `User.Mission.MissionInfo`. Ordinary mission user-info load excludes kind9. Generic AddChallenging may add kind9 to that dictionary, but Type47 page use of that path is unproven. raw66 Client failure and raw629 success parser/body remain unverified; no live DB procedure inspected.
+- Report: `R188607_Type47_Mission_GetBtn_Raw370_Contract_Gap.md`. Static guard `tools/tests/r188607_type47_mission_claim_raw370_acceptance.js` is wired into manual workflow but unexecuted. No production change.
