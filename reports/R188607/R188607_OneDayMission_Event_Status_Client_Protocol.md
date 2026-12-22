@@ -26,6 +26,8 @@ The receive dispatcher maps raw opcode 756 to branch 0x1406CFC4D. That branch co
 
 Parser helper 0x140761FA0 and its string helper 0x1406BC330 establish this exact body layout after outer raw756:
 
+Wire schema: type:Int32, value:Int32, flag:Byte, valueA:Int64, valueB:Int64, stringLength:UInt16, stringBytes.
+
 | Field | Offset in ACK body | Wire type | Client behavior / evidence |
 |---|---:|---|---|
 | type | 0x00 | Int32 | First record value; callback validates it before storing. |
