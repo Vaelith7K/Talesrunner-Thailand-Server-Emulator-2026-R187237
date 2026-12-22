@@ -4266,3 +4266,12 @@ This pass re-fetched the relevant source files and updated the architecture docu
 ### R188607 raw2184 PGNum regression guard (2026-12-22)
 - Extended `tools/tests/r188607_pointgathering_raw_dispatch_acceptance.js` to fail if the profile-specific capture adapter starts hardcoding either PGNum82 (child Mission config) or PGNum87 (parent PPVer2 config). This protects the config-lineage separation while the actual request-argument-to-server-context mapping remains unresolved.
 - Test is wired through the existing manual workflow via the existing PointGathering validation step. It has not been executed; no CI/test pass is claimed.
+
+
+### 2026-12-22 — G01 Mission RewardBtn request path and raw2184 command-5 capture
+- Traced Mission page secondary interface vtable `0x141CE54D8` slot +0x28 to GUI-action dispatcher `0x140211CD0`. Its RewardBtn branch uses Client property key `rewardPoint` (VA `0x141CE51A8`) via property lookup/conversion helpers, and builder callsite `0x14021204A` passes two Int32 values.
+- Resolved arg0 to the Mission page's configured PGNum: the dispatcher is invoked on the page's secondary subobject at original object +0x10; its `[r14+0x190]` field therefore maps to original page object +0x1A0, where the Mission loader stores PGNum. Arg1 is the integer value read from the named `rewardPoint` property. The numeric runtime value and semantic meaning beyond that property key remain unknown.
+- Builder `0x140757410` writes raw outer 2184, nested command5, then arg0 PGNum and arg1 rewardPoint. The 2025 Atelier Mission GUI references `2024_nightmare_missionrewarddlg.gui`; its Research blob `2a7e2fc3579b0d2ff659b6c5b21ed50c2fa4bf2` contains the RewardBtn control name.
+- Incoming selector5 parser is inline at `0x1407B5FCA`: status Int32, key Int32, value Int32, keyed record offset +0x0C update, callback slot +0x30B0. This is not yet proven to be the ACK for outbound command5. No pairing inferred; expectedResponseCommand remains -1.
+- Updated `PointGatheringR188607Handle` to capture both Int32 arguments for confirmed 8-byte request payloads. Updated static acceptance to check the second-argument capture and prohibit guessed command5 ACK pairing. Updated raw2184 deep-dive report, Type47 feature matrix and NEXT_TASKS.
+- No ACK, SQL, reward grant or transaction behavior was implemented. Acceptance and workflow remain unexecuted; no build, DB or live-client verification is claimed.
