@@ -299,9 +299,9 @@ Thus 45 is the Atelier catalogue order; **47 is the native Event Channel type ke
 The R188607 Type47 activation method is 0x14016CCC0:
 
 1. **PartyType range guard:** it calls 0x140D3F510, which reads CNetClientManager+0x9788 and requires strict lower/upper bounds 147 and 150. Only 148 or 149 pass.
-2. **Loaded UI-root flag guard:** after the comparator returns, the activation method calls virtual +0x18 at 0x14016CCEA. Its concrete target 0x140D3FFF0 reads the UI-root pointer at [dialog+0x30]; it returns false if null, otherwise returns bit 1 of the DWORD at [UIRoot+0x18]. If this check fails, the caller deactivates via virtual +0x10 at 0x14016CD1A and returns before continuing at 0x14016CD22.
+2. **Loaded UI-root flag guard:** after the comparator returns, the activation method calls virtual +0x18 at 0x14016CCEA. Its concrete target 0x140D3FFF0 reads the UI-root pointer at [dialog+0x30]; it returns false if null, otherwise returns bit 1 of the DWORD at [UIRoot+0x18]. If this check returns false, the caller does not reach success continuation 0x14016CD22. It checks fallback object [dialog+0x58], then [fallback+0x10] and bit 1 on that nested object's +0x18 field; depending on fallback state it either invokes virtual +0x10 to deactivate or exits through the epilogue. Do not describe every false result as the same deactivate call.
 
-The flag's exact business name is not established. Two Client UI-tree traversal routines set this same bit: 0x14081BB70 performs OR DWORD PTR [rdi+0x18],2; 0x14081BE2F performs OR DWORD PTR [rbx+0x18],2. Their surrounding code traverses nested UI child lists and compares child/parent rectangles before setting the flag. This supports describing bit 1 as a UI-child/layout-processing marker, but the exact object identity between those child nodes and [dialog+0x30] is not proven. Do not label it as an ACK, a Server setting, or a missing resource without runtime evidence.
+The flag's exact business name is not established. Two Client UI-tree traversal routines set this same bit: 0x14081BB70 performs OR DWORD PTR [rdi+0x18],2; 0x14081BE2F performs OR DWORD PTR [rbx+0x18],2. Their surrounding code traverses nested UI child lists and compares child/parent rectangles before setting the flag. Those other stores set the same bit on UI nodes after rectangle comparisons, but they do not prove the meaning of bit 1 on this specific root object [dialog+0x30]. The exact meaning of this root-state bit remains unknown. Do not call it layout-ready, an ACK, a Server setting, or a missing resource without stronger evidence.
 
 ### Stronger meaning of raw2170 command-4
 
@@ -321,3 +321,57 @@ The Server's R188607-only PartyType resolution/writer logs and raw2170/raw2184 c
 - **Confirmed:** exact three-column catalogue row; Type47 native dispatch branch; type-47 selector state transition; type-keyed factory table's Type47 constructor route; PartyType comparator; separate second UI-root predicate; and the activation request pair after both predicates.
 - **Strongly supported, not fully named:** bit 1 is a UI-child/layout processing marker because layout/tree routines set it after child geometry processing. Exact owner/object association to the activation's [dialog+0x30] remains open.
 - **Not performed:** local Release build, GitHub Actions run, live DB query, or live Client/Server click test. No shared opcode mapping or gameplay response behavior was changed.
+
+
+## 13. 2026-12-22 — Exact Atelier root-GUI load path and activation fallback
+
+A further disassembly traced the first local guard into the actual root-GUI loader, then checked the resources referenced by that GUI. This distinguishes a PartyType rejection from a Client-side GUI-load failure and corrects the earlier oversimplified description of the second guard's false branch.
+
+### Constructor stores the full root GUI filename
+
+The Type47 constructor 0x14016BB50 writes the exact resource path at VA 0x141CD99D8, length 0x2E, into dialog string field +0x1C8:
+
+gui3/2025_Atelier/Lobby/2025_Atelier_Lobby.gui
+
+The same constructor stores packed PartyType bounds 0x00960093 at +0x1EC. The path is not inferred from a nearby GUI name: the constructor passes this exact string and exact length to its string writer at 0x14016BD93.
+
+### PartyType pass -> CTRUserInterface::loadGUI
+
+In 0x140D3F510, after the strict PartyType range comparison succeeds, the Client calls 0x1413E1CA0 at 0x140D3F5AC. This function contains the exact diagnostic string CTRUserInterface::loadGUI failed! %s at 0x141F1B0A8 and the related loader messages : no controls. and : not a dialog. Its returned root pointer is written to [dialog+0x30] at 0x140D3F5B1.
+
+The failure/success split is explicit:
+
+- If the PartyType comparison fails, 0x140D3F510 returns before calling loadGUI.
+- If loadGUI returns null, 0x140D3F510 branches to its early return at 0x140D3F5B8 -> 0x140D3FC5F; the root-child initialization does not run.
+- If a root pointer is returned, the Client stores it at dialog +0x30, writes [UIRoot+0x208]=[dialog+0x18], sets the root rectangle, and then performs child-control lookups and setup.
+
+This creates a useful distinction for a Client log: no loadGUI attempt after a failed PartyType comparison is different from an explicit CTRUserInterface::loadGUI failed! diagnostic after PartyType has passed.
+
+### Root layout and child-control setup
+
+After the root pointer is stored, the code calls rectangle helper 0x1400E90F0 at 0x140D3F5C7. That helper calls 0x1416D82D0, which updates the root rectangle and recursively propagates geometry through child objects (0x14002FB00); it then invokes the root object's virtual +0x110 callback. The inspected body of 0x1416D82D0 does not directly set bit 1 of [UIRoot+0x18].
+
+The Type47 initializer next performs named child lookups on the loaded GUI, including TeamGauge, Sylinder, SelectMode, EventMatchTime and TeamName, through the Client's GUI-child lookup helpers. The corresponding lookups are conditional: if a child lookup or its companion dialog pointer is null, that optional binding block is skipped. Their absence cannot be declared the root-load failure without further evidence.
+
+### Research resource comparison
+
+The referenced root GUI exists in Research revision 9be91d63932e102f3f6e887f44f81dd665279d94:
+
+- Root: gui3/2025_atelier/lobby/2025_atelier_lobby.gui, blob 5282d6ebec169a4de6b76452642d3c81837b2216.
+- The root contains Sylinder and SelectMode control names and references gui3/2024_nightmare/lobby/2024_nightmare_lobby_sylinderdlg.gui and gui3/2024_nightmare/lobby/2024_nightmare_selectmodedlg.gui.
+- Those child GUI resources are present in the same Research tree (blobs 78d0867e7c3b1492b8a81325bb0159a7675cb177 and e753f98f9fe5a4f1c8c0e88cbe96a884b562ab99).
+- TeamGauge, EventMatchTime and TeamName were not found as printable ASCII names in the root or those two child GUI blobs. Because the Client guards each optional lookup before invoking its callback, this absence is not proof of a broken root GUI. It remains a name/resource cross-check, not an installed-Client file check.
+
+The common gui/Total/1024_BaseFrame02.png dependency remains absent from the Research snapshot, as recorded in the GUI dependency audit. That absence still does not establish that the installed Client lacks the shared asset.
+
+### Corrected interpretation of the second guard
+
+0x140D3FFF0 returns false when [dialog+0x30] is null or bit 1 of [UIRoot+0x18] is clear. In 0x14016CCC0, a true return reaches the activation continuation at 0x14016CD22. A false return enters an alternate branch that checks [dialog+0x58], [fallback+0x10] and that fallback object's bit 1; depending on that fallback state it either calls virtual +0x10 to deactivate or simply leaves through the epilogue. Neither false-return branch reaches 0x14016CD22 or sends the raw2169/raw2170 activation pair.
+
+Other Client traversal code (0x14081BB70 and 0x14081BE2F) sets bit 1 on UI nodes after rectangle comparisons, but the identity between those nodes and this root object remains unproven. Therefore the bit is recorded as an unnamed UI-root state flag, not definitively as a layout-ready or visibility flag.
+
+### Diagnostic consequence
+
+A same-connection raw2170 command4 capture now has a more precise interpretation: it proves the PartyType range passed, CTRUserInterface::loadGUI returned a non-null root, the second root-state predicate returned true, and activation reached the request stage. If the capture is absent, server-side logs alone still cannot distinguish a PartyType rejection from a root load failure, an unset root flag, an untriggered native selector, or transport loss.
+
+No Client resource, Server gameplay behavior, PartyType value, DB row, packet body, ACK or opcode mapping was changed. No Release build, Actions run or live Client test is claimed.
