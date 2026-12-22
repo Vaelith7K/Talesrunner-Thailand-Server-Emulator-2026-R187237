@@ -224,3 +224,16 @@ This supersedes the earlier simplified log-source interpretation in this report:
 The PartyType comparator attribution is corrected: `0x140D3F510` reads and compares manager `+0x9788`; `0x140D3FFF0` is the separate virtual `+0x18` flag check called afterwards. The exact Client writer/parser addresses and packed 147/150 bounds are recorded in `R188607_Type47_Gate_Configurable_Parameters.md` §11.
 
 Server now emits an R188607-only `TraceR188607Type47GateWrite` log immediately before all known Competition Event packets that can write the field: login PartyUserInfo, successful PartyJoin ACK, new-join follow-up PartyUserInfo, already-joined PartyUserInfo, and explicit PartyUserInfo response. The login PartyType source diagnostic records the `usp_login` initial value and positive persisted-row override separately. No packet bytes or selection behavior were changed.
+
+
+## 2026-12-22 — Correct Event Channel type key and second activation guard
+
+Atelier's row in script/eventchannellistinfo.txt is 2025Atelier,45,47: column two is catalogue order 45; column three is Event Channel type 47. Native selector population passes the record's type field to 0x141059540; its type-47 branch is 0x141059CD0 and sets Lobby state 9. Do not treat catalogue order 45 as the native type.
+
+The Type47 activation method 0x14016CCC0 has **two** independent local guards before its raw2169/Group23 and raw2170/GetAuctionInfo requests:
+- PartyType at CNetClientManager+0x9788 must be 148 or149 (0x140D3F510).
+- The follow-on virtual +0x18 target 0x140D3FFF0 requires a non-null UI-root pointer [dialog+0x30] and bit1 set in its flags at [UIRoot+0x18]. Failure deactivates the dialog and exits before the request pair. Related UI traversal code sets bit1 on child nodes after geometry traversal, but exact pointer ownership is not fully cross-referenced.
+
+Therefore same-connection raw2170 command4 is stronger evidence than “PartyType passed”: it means both local guards passed and Type47 activation reached its request stage. Absence is ambiguous and cannot identify which check failed.
+
+R188607 PartyType writer logs and raw2170/raw2184 packet captures now include ConnectionId and Session so those events can be correlated within one connection. This is diagnostic-only; no values, packet bytes, DB data or ACK behavior changed. See R188607_Type47_Gate_Configurable_Parameters.md §12.

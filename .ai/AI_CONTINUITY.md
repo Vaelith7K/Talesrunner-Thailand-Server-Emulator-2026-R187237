@@ -348,3 +348,14 @@ R188607 `ItemHandle.getCharacterAvatarItem` is the existing `usp_getCharacterAva
 - Read database/reference-dumps/README.md. The supplied main tr_game_db dump is only a Git LFS pointer (object SHA-256 0777dd38e1bfa7884d05abf82eb3d3a7f5f82439f265d2390d94b5e1d0a08076; declared 175,143,181 bytes), not accessible SQL content.
 - The 2026-09-23 log DB dump contains eight log-table definitions and no row data; it is not evidence for UserCompetitionEventPartyInfo or EssenCompetitionEventSubParty. The make_db file only creates databases.
 - Added this boundary to the Type47 gate configurable-parameter report. Party table schema, indexes and actual values remain unknown; no legacy 2021 schema was substituted.
+
+
+## 2026-12-22 — G01 Type47 native selector and second activation guard (latest)
+
+- Research script/eventchannellistinfo.txt row 2025Atelier,45,47 has catalogue order 45 and Event Channel type 47. Do not treat 45 as the type. The selector population function 0x1410620D0 loads the selected record's type DWORD from +0x40 and passes it to 0x141059540; type 47 enters branch 0x141059CD0 and sets Lobby state 9. The type-keyed factory table separately maps key47 through 0x14105941E → 0x14105ACA0 → CTRWinterChannel2025Dlg constructor 0x14016BB50.
+- Type47 activation 0x14016CCC0 has two independent guards: first 0x140D3F510 requires CNetClientManager+0x9788 between 147 and 150 (148/149); next virtual +0x18 target 0x140D3FFF0 requires [dialog+0x30] non-null and bit1 at [UIRoot+0x18]. Failure calls virtual +0x10 to deactivate before continuing to request construction.
+- Functions 0x14081BB70 and 0x14081BE2F set bit1 on UI child objects after traversal/geometry checks. This suggests a UI layout/child-processing marker, but exact identity to the activation's root pointer is still not proven.
+- Type47 sends raw2169 Group23 and raw2170 command4 only after both guards. Same-connection raw2170 command4 capture means both guards passed and activation reached its first request stage. Absence is ambiguous.
+- Latest server instrumentation commit 6b5da090c2f5a5587af742b406329dbbb986d550 adds ConnectionId and Session to R188607 PartyType resolution/writer logs and raw2170/raw2184 captures. It does not change packet bytes, PartyType or ACK behavior. The static acceptance script was extended, not executed.
+- Next test uses one connection correlation chain: PartyType resolution → all PartyJoin/PartyUserInfo writers → EventChannelBtn → raw2170 command4. If command4 appears, move to response/UI initialization; if absent, distinguish the two local guards from selector/transport using runtime Client logging. Do not force PartyType.
+- No Release build, Actions run, live DB inspection, or live Client/Server click test has been performed.

@@ -268,3 +268,56 @@ The trace helper is guarded by `ProfileId=R188607`. It does not change packet va
 ### Remaining runtime dependency
 
 The resource `TeamIndex1=148` is a Client configuration value, not proof that `usp_login.partyType` or the latest persisted `fdPartyType` equals 148/149. The main game DB dump remains an unavailable Git LFS payload; no live schema or row has been inspected. Do not force either value. Verify the emitted PartyType writer sequence and the raw2170 command4 result in the actual R188607 session.
+
+
+## 12. 2026-12-22 — Type47 selector key and two-stage activation gate
+
+The R188607 executable was rechecked around the native EventChannel selector and activation method. This closes two distinctions that matter to the blank Event page diagnosis: catalogue order is not Event Channel type, and the PartyType comparison is not the only activation guard.
+
+### Catalogue order versus Event Channel type
+
+Research resource script/eventchannellistinfo.txt (blob dc0c791fc8dc394cb2e49cf7dbb3dd3521e8e3c6) contains three fields: control/resource name, catalogue order and Event Channel type.
+
+| Name | Catalogue order | Event Channel type |
+|---|---:|---:|
+| 2025AnimalVillage | 43 | 45 |
+| 2025Conan | 44 | 46 |
+| 2025Atelier | 45 | **47** |
+
+Thus 45 is the Atelier catalogue order; **47 is the native Event Channel type key**. Parent PPVer2 ActiveIndex=3 is a separate resource selector.
+
+### Native EventChannelBtn → type-47 selector branch
+
+- The native Lobby dispatcher matches EventChannelBtn at 0x141242FC5 and proceeds into selector population through 0x1410620D0.
+- In that routine, the selected record's type DWORD is loaded from record offset +0x40 at 0x1410625C3, then passed in EDX to 0x141059540 at 0x141062651.
+- The 0x141059540 type-dispatch table was read directly from the executable. Type 47 resolves to branch 0x141059CD0; types 45 and 46 resolve to default branch 0x141059DFA. This confirms that Atelier's special selection branch is keyed by type 47, not catalogue order 45.
+- The type-47 branch validates the global UI/event context pointer at manager +0x6678, resolves selector state keyed by 47, updates the localized control text/state, and sets Lobby state [object+0xF40]=9 at 0x141059DDF. This is a local UI selection/state route, not a packet sender.
+- The same selector setup routine also calls the type-keyed object factory router 0x141059330 for its row/object records. Its dispatch table maps key 47 to 0x14105941E, which calls 0x14105ACA0; that allocates/initializes a 0x308-byte object and invokes CTRWinterChannel2025Dlg constructor 0x14016BB50, then registers it under manager key 0x80000. The factory table's type47 route is separate from the catalogue order field 45.
+
+### Activation has two independent local guards
+
+The R188607 Type47 activation method is 0x14016CCC0:
+
+1. **PartyType range guard:** it calls 0x140D3F510, which reads CNetClientManager+0x9788 and requires strict lower/upper bounds 147 and 150. Only 148 or 149 pass.
+2. **Loaded UI-root flag guard:** after the comparator returns, the activation method calls virtual +0x18 at 0x14016CCEA. Its concrete target 0x140D3FFF0 reads the UI-root pointer at [dialog+0x30]; it returns false if null, otherwise returns bit 1 of the DWORD at [UIRoot+0x18]. If this check fails, the caller deactivates via virtual +0x10 at 0x14016CD1A and returns before continuing at 0x14016CD22.
+
+The flag's exact business name is not established. Two Client UI-tree traversal routines set this same bit: 0x14081BB70 performs OR DWORD PTR [rdi+0x18],2; 0x14081BE2F performs OR DWORD PTR [rbx+0x18],2. Their surrounding code traverses nested UI child lists and compares child/parent rectangles before setting the flag. This supports describing bit 1 as a UI-child/layout-processing marker, but the exact object identity between those child nodes and [dialog+0x30] is not proven. Do not label it as an ACK, a Server setting, or a missing resource without runtime evidence.
+
+### Stronger meaning of raw2170 command-4
+
+The Type47 activation method reaches its two outbound requests only after both local guards succeed. It then sends:
+
+1. raw2169 — ItemCollection inner 2 / Group 23 / flag 0;
+2. raw2170 — TR Auction command 4 / GetAuctionInfo.
+
+A raw2170 command-4 capture on the same connection is therefore evidence that both the PartyType guard and the second UI-root flag guard passed and that activation reached its request stage. A missing command-4 capture remains ambiguous (selector click/transition, login/session state, either guard, or transport), so absence alone does not identify the failing condition.
+
+### Same-connection diagnostic correlation
+
+The Server's R188607-only PartyType resolution/writer logs and raw2170/raw2184 capture logs now include ConnectionId and connection Session. This lets login source resolution, all PartyUserInfo/PartyJoin writers, parent activation's raw2170 command4 and subsequent Mission child raw2184 requests be joined to the same connection rather than guessed from user number alone. This is instrumentation only: PartyType values, packet bytes, response behavior and DB rows are unchanged.
+
+### Verification boundary
+
+- **Confirmed:** exact three-column catalogue row; Type47 native dispatch branch; type-47 selector state transition; type-keyed factory table's Type47 constructor route; PartyType comparator; separate second UI-root predicate; and the activation request pair after both predicates.
+- **Strongly supported, not fully named:** bit 1 is a UI-child/layout processing marker because layout/tree routines set it after child geometry processing. Exact owner/object association to the activation's [dialog+0x30] remains open.
+- **Not performed:** local Release build, GitHub Actions run, live DB query, or live Client/Server click test. No shared opcode mapping or gameplay response behavior was changed.

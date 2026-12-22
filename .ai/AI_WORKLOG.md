@@ -4437,3 +4437,14 @@ No production source, packet ordering, DB row, opcode map or runtime setting was
 - Added ProfileId=R188607-only send-site trace helper at each confirmed Server writer: login PartyUserInfo, successful PartyJoin ACK, post-join PartyUserInfo, already-joined PartyUserInfo, and explicit PartyUserInfo response. It logs packet source, PartyType and SubPartyType before SendAsync; production packet bytes and order remain unchanged.
 - Updated static acceptance assertions for LOGIN_OK's zero gate slot, the following zero HackAlarm guard, and the successful PartyJoin / PartyUserInfo writer trace categories. Tests remain unexecuted; no Release build, Actions run, live DB or Client test is claimed.
 - Corrected Type47 gate parameter/control reports and `.ai` continuity/task notes. No PartyType was forced, no database row changed, and the shared opcode map was untouched.
+
+
+## 2026-12-22 — G01 Type47 selector key, second gate and connection-correlated capture
+
+- Re-disassembled EventChannelBtn selector setup and R188607 Type47 dispatch tables. Corrected the field distinction: Research 2025Atelier,45,47 is catalogue order 45, Event Channel type 47. Selector record type is loaded into EDX and passed to 0x141059540; Type47 resolves to branch 0x141059CD0 and Lobby state is set to 9. The type-keyed factory table maps type47 to 0x14105941E → 0x14105ACA0 → CTRWinterChannel2025Dlg constructor 0x14016BB50.
+- Found a second activation guard in 0x14016CCC0: after PartyType comparator 0x140D3F510, virtual +0x18 target 0x140D3FFF0 requires [dialog+0x30] non-null and flag bit1 in [UIRoot+0x18]. If false, caller deactivates via virtual +0x10 and returns before the raw2169/2170 request pair.
+- Confirmed two Client UI-tree/layout routines set bit1 on child nodes (0x14081BB70, 0x14081BE2F) after processing geometry. This supports a layout/child-processing marker interpretation, but direct pointer identity to [dialog+0x30] is not fully closed; business name remains unknown.
+- Reclassified raw2170 command4 capture: it proves both PartyType and UI-root flag checks passed and activation reached the request stage. Absence alone cannot distinguish selector/native click failure, either guard, login state or transport.
+- Added ConnectionId and Session to R188607 PartyType resolution/writer logs and raw2170/raw2184 capture logs, enabling PartyUserInfo/PartyJoin writer sequence to be correlated with the same connection's Type47 activation and Mission child requests.
+- Extended r188607_type47_gate_source_order_acceptance.js to check connection/session correlation fields and capture handler formats. Static source guard; not run locally or through Actions.
+- Updated Type47 gate/configurable-parameter report, control-separation report and G01 task queue. No PartyType, packet bytes, ACKs, SQL/DB row, shared opcode map or gameplay behavior changed. No Release build or live Client test claimed.
