@@ -384,3 +384,11 @@ R188607 `ItemHandle.getCharacterAvatarItem` is the existing `usp_getCharacterAva
 - Both setters condition bit0/bit1 updates on UI-object state and rectangle comparisons. The exact root object identity is still unproven.
 - Type47's rectangle helper invokes root virtual +0x110 but uses mask0x100; no direct mask0x2 write appears in the traced root initializer.
 - Possible timing issue: Type47 second guard may execute before the UI-manager update processes the root. Hypothesis only. Continue with the root virtual +0x110 target and root registration path; do not implement Server-side workaround without proof.
+
+
+## 2026-12-22 — G01 root descriptor and no-reuse proof (latest)
+
+- Atelier root GUI record has parent index -1, class Dialog, d8=0, d9=1. Parser 0x1416EC020 zero-initializes the 0x158-byte descriptor, stores no parent pointer +0x118, and assigns it as document root. Descriptor initializer 0x1416DC2D0 and decoder 0x1416E6E70 do not set +0x110.
+- Generic factory 0x1416DC600 checks +0x110 first and therefore takes new-object branch for this root. It writes object key back to descriptor +0x110 only after creating object. Root serialized data cannot select reuse.
+- Type2 Dialog factory 0x140194C60 calls common control constructor 0x1416D6820. The constructor sets root +0x18 = 0x2 after zeroing it, before registration. Concrete vtable +0x110 is a no-op; +0x40 subcontrol setup does not clear the bit. d9=1 reinforces/preserves it.
+- Withdraw §15's update-order idea. Fresh Atelier Dialog already satisfies the second gate under the traced constructor path. If raw2170 command4 remains absent, prioritize PartyType and loadGUI log evidence, not a frame-update patch.

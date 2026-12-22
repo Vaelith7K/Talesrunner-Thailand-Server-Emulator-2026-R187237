@@ -4481,3 +4481,16 @@ No production source, packet ordering, DB row, opcode map or runtime setting was
 - Type47 root helper 0x1400E90F0 -> 0x1416D82D0 tests mask 0x100 and invokes root virtual +0x110; it does not set mask0x2. Root initializer does not directly set mask0x2 either.
 - Hypothesis only: Type47's second predicate could run before the manager update has processed this exact root. Not proven because root identity, manager registration and ordering remain open.
 - Added §15 and cross-links. No Server behavior/DB/packet/PartyType/opcode or Client resources changed; no build, CI or live-client test claimed.
+
+
+## 2026-12-22 — G01 Type47 root descriptor and factory-reuse path closed
+
+- Rechecked full uploaded R188607 executable SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4.
+- Root GUI blob 5282d6ebec169a4de6b76452642d3c81837b2216 contains root parent index -1 at file offset 0x62, class Dialog, d8=0 and d9=1.
+- Parser 0x1416EC020 allocates a 0x158 descriptor and zeroes the complete block before initializer 0x1416DC2D0. Negative parent index takes no-parent branch and assigns root pointer at document +0x50; no parent descriptor is stored at +0x118.
+- Descriptor decode vtable +8 -> 0x1416E6E70 reads d8/d9 into +0xD8/+0xD9. Its inspected implementation does not write +0x110. Initializer also does not write +0x110. Child key helper 0x1416E7EA0 only reads parent descriptor +0x110 when a parent pointer exists; root has none.
+- Generic factory 0x1416DC600 tests descriptor +0x110 at entry; root remains zero and enters new-object branch. It only writes the newly created object's key back to descriptor +0x110 after creation at 0x1416DC8F3. Thus root cannot be reused from a serialized existing key.
+- Type2 branch 0x1416DC70B calls Dialog factory 0x140194C60, which allocates 0x2C0, calls common constructor 0x1416D6820 type2/2 and installs vtable 0x141F613F0. Base ctor zeros +0x18 then writes 0x2 at 0x1416D6949; factory calls vtable +8 with d9=1 and preserves bit2; d8=0 only clears bit0.
+- Dialog vtable +0x110 -> 0x140029BC0 (ret0); +0x40 -> 0x1416EC650, subcontrol initializer. Registration 0x141703A10 calls +0x40 after constructor; this does not clear +0x18 bit0x2.
+- Therefore the §15 frame/update-order explanation was false and is formally withdrawn. Fresh root sets the second-gate bit before registration. Continue with effective PartyType 148/149 and loadGUI failure diagnostics; no Server hack is justified.
+- Added gate report §§16–17, control-separation correction, G01 queue, continuity and static assertion updates. No Server gameplay behavior, PartyType/DB value, Client resource or opcode map changed. No build, CI or live Client test claimed.

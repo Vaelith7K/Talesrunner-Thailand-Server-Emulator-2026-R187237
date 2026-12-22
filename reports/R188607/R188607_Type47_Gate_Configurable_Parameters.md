@@ -432,8 +432,77 @@ The root initializer subsequently performs child lookups and invokes other root 
 
 ### Updated interpretation
 
-There is now a plausible sequencing dependency: the root's second predicate checks a bit that is set by UI-node rectangle/state processing elsewhere, and one setter is reached from the UI-manager update path. If Type47 activation runs before the relevant UI-manager update has processed this exact root, the second guard could be false despite a non-null root GUI. This is a hypothesis, not a confirmed root cause: the current disassembly has not proven that the Type47 root is the object passed through either setter, nor the order between manager registration/update and activation for a real session.
-
-The next static target is the root's virtual +0x110 implementation and the Type47 root registration call path. A live Client log or breakpoint trace would still be required to establish whether the manager update reaches this exact root before the predicate.
+**Superseded by §16–§17 — the proposed update-order dependency is withdrawn.** The two mask-0x2 setters described above operate on a different UI-node family. The generic Dialog factory path sets the Type47 root's bit 0x2 in its base constructor before registry insertion. The concrete Dialog root's virtual +0x110 slot is a no-op. The Atelier root descriptor also has parent index -1, a zero reuse key, and descriptor flag d9=1; it therefore takes the new-object factory path and cannot reuse a retained Dialog through that key. The two setter routines remain valid evidence for other UI node classes but must not be used to explain Type47 root readiness.
 
 No Server production code, PartyType, DB row, packet body, opcode mapping, Client resource, or GUI binary was changed. No Release build, CI run, or live Client test is claimed.
+
+
+## 16. 2026-12-22 — Root Dialog constructor sets the activation bit before registration
+
+This section supersedes the timing hypothesis withdrawn from §15. The exact generic control factory, Dialog constructor, and concrete vtable were rechecked in the SHA-256-verified R188607 executable.
+
+### Root class and numeric factory branch
+
+- The Atelier Lobby GUI root record is class name Dialog. The Client class-name resolver maps numeric control type 2 to the Dialog class.
+- Generic GUI factory 0x1416DC600 dispatches the normalized type value 2 through branch 0x1416DC70B to Dialog factory 0x140194C60.
+- Dialog factory allocates 0x2C0 bytes, zero-initializes that object, calls the common control base constructor 0x1416D6820 with type values 2/2, and then installs concrete Dialog vtable 0x141F613F0.
+
+### Exact bit-0x2 initialization
+
+The common control base constructor 0x1416D6820:
+
+1. Installs the base vtable and writes zero to DWORD object +0x18 at 0x1416D6846.
+2. Checks mask 0x100 at object +0x18 at 0x1416D6940.
+3. On this newly zeroed object the mask is clear, so it writes DWORD 0x2 to object +0x18 at 0x1416D6949.
+4. Returns to Dialog factory, which installs vtable 0x141F613F0 without clearing this bit.
+
+The Dialog root's descriptor d9 byte is 1. Generic factory 0x1416DC600 passes descriptor d9 to concrete virtual +0x8 at 0x1416DC973. For the Dialog object this slot resolves to flag setter 0x140E6B520. The bit is already set by the base constructor, so the d9=1 setter call preserves it. The factory's subsequent d8 handling changes bit 0 only and leaves bit 1 intact.
+
+### Concrete Dialog vtable and registration
+
+- Concrete vtable: 0x141F613F0.
+- Slot +0x8: 0x140E6B520, the control flag setter.
+- Slot +0x40: 0x1416EC650, the Dialog subcontrol initializer.
+- Slot +0x110: 0x140029BC0, whose body is ret 0. Therefore the Type47 root rectangle helper's virtual +0x110 call is a no-op for this concrete Dialog root.
+- Generic registrar 0x141703A10 links the new object into the GUI object/parent registry, stores its parent at object +0x80, then calls virtual +0x40. Dialog's +0x40 initializer handles the associated subcontrol at +0x200 and does not clear root +0x18 bit 0x2.
+
+The root therefore receives bit 0x2 during construction, before registration and before Type47 activation checks it. It does not wait for the two unrelated UI-manager setters documented in §14–§15.
+
+### Flag-setter behavior
+
+The Dialog vtable's +0x8 target 0x140E6B520 compares requested bit 1 with the current bit. If already equal it returns without writing. If a change is required, it protects the bit when mask 0x100 is set; otherwise it sets or clears mask 0x2. For a fresh Dialog base object, the current bit already equals the descriptor's requested d9=1, so this call is a no-op and the bit remains set.
+
+### Conclusion
+
+For the verified new-object Dialog path, the Type47 second predicate's root bit 0x2 is established before the object enters the registry. The earlier frame/update-order theory is withdrawn. The remaining possibility to check is a later Dialog-specific state mutation after creation; no such clearing path has been established in this trace. The next section closes whether this particular root descriptor can use the factory's pre-existing-object reuse path.
+
+
+## 17. 2026-12-22 — Atelier root descriptor has no parent reuse key
+
+The generic factory can reuse an existing UI object when the descriptor's DWORD at +0x110 is nonzero and resolves to a compatible registry object. The Atelier root descriptor is not eligible for that path.
+
+### Root descriptor parse
+
+- In the root record of Research resource gui3/2025_atelier/lobby/2025_atelier_lobby.gui (blob 5282d6ebec169a4de6b76452642d3c81837b2216), the parent-index DWORD at file offset 0x62 is 0xFFFFFFFF (-1).
+- The root class-name field begins at offset 0x66 and contains Dialog. Its following serialized fields include three empty strings, d8=0, d9=1, and float value 2.0.
+- Parser 0x1416EC020 sign-extends the parent index. A negative index takes the no-parent branch; it stores the new descriptor as the document root at document +0x50 and does not assign descriptor +0x118.
+- Before initialization, the parser allocates a 0x158-byte descriptor and zeroes the full block through 0x141BD2FDC. Descriptor initializer 0x1416DC2D0 initializes the fields and list pointers but does not write descriptor +0x110.
+- The descriptor decode virtual +0x8 resolves to 0x1416E6E70. It reads the three strings, d8 and d9 into descriptor offsets +0xD8 and +0xD9, then reads the following values. Its inspected body does not assign descriptor +0x110.
+- The helper at 0x1416E7EA0 obtains a child descriptor's parent key from [descriptor+0x118]+0x110. For the root there is no parent pointer, so this helper uses the global document/root context value instead; it does not write the root's own descriptor +0x110.
+
+### Factory reuse decision
+
+Generic factory 0x1416DC600 checks descriptor +0x110 at its very entry, before selecting the new-object constructor. Because the root descriptor was zero-initialized, has no parent, and the decode/initializer path does not write +0x110, the root enters the zero-key branch at 0x1416DC632. It then dispatches Dialog type 2 to 0x140194C60 and constructs a new Dialog.
+
+Only after the new object exists does the factory copy the object's registry key from object +0x50 into descriptor +0x110 at 0x1416DC8F3. Thus the key is an output of object creation, not an input carried by the Atelier root file. Child descriptors can inherit a parent key through their parent pointer, but the root itself has no parent and starts at zero.
+
+### Closed result and residual boundary
+
+- **Confirmed:** the Atelier root cannot take the pre-existing-object reuse path from its serialized descriptor; it is created as a new Dialog.
+- **Confirmed:** this new Dialog base constructor sets bit 0x2 before registration; descriptor d9=1 preserves the bit through the factory flag setter.
+- **Confirmed:** the concrete Dialog +0x110 slot is a no-op; root rectangle processing does not establish the bit.
+- **Still open:** a later external path could theoretically mutate the Dialog flag after creation, but no such Type47-specific clear has been found in the examined initialization/registration sequence. The prior UI-manager timing hypothesis is not supported.
+
+This closes the constructor/reuse branch of the second gate. For the ordinary Atelier resource path, attention should now return to the first guard's effective PartyType 148/149 and actual loadGUI diagnostics, or to a later explicit Dialog bit clear if runtime logs establish one. A raw2170 command4 capture from the same connection remains the definitive server-side discriminator that activation reached the outbound request stage.
+
+No Client EXE, GUI resource, Server production packet, database row, PartyType value, or opcode mapping was changed. No Release build, Actions run, or live Client click test is claimed.

@@ -14,8 +14,9 @@ const event = read('AgentServer/AgentServer.Packet/CompetitionEventHandle.cs');
 const serializer = read('AgentServer/AgentServer.Packet.Send/CompetitionEvent_PartyUserInfo.cs');
 const loginAck = read('AgentServer/AgentServer.Packet.Send/LoginUserInfo.cs');
 const report = read('reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md');
+const gateParams = read('reports/R188607/R188607_Type47_Gate_Configurable_Parameters.md');
 
-const load = login.indexOf('CompetitionEventHandle.LoadPartyOntoAccount(currentAccount, traceR188607Type47);');
+const load = login.indexOf('CompetitionEventHandle.LoadPartyOntoAccount(currentAccount, traceR188607Type47, Client.ConnectionId, Client.session);');
 const loginOk = login.indexOf('Client.SendAsync(new LoginUserInfo(currentAccount, logininfo, last));');
 const replay = login.indexOf('CompetitionEventHandle.SendAlreadyJoinedAtLogin(Client, last);');
 ok(load >= 0 && loginOk > load && replay > loginOk,
@@ -57,7 +58,7 @@ ok(event.includes('Client.SendAsync(new CompetitionEvent_PartyUserInfo(account.P
 ok(event.includes('R188607 Type47 PartyType resolution connectionId={ConnectionId} session={Session} user={UserNum} loginPartyType={LoginPartyType}') &&
    event.includes('effectivePartyType={EffectivePartyType} source={Source}'),
    'R188607 resolution trace must log the initial and effective PartyType plus source');
-ok(event.includes('R188607 Type47 gate context queued user={UserNum} partyType={PartyType} subPartyType={SubPartyType} partyUserInfoSent=true source=effective-account-partyType') &&
+ok(event.includes('R188607 Type47 gate context queued connectionId={ConnectionId} session={Session} user={UserNum} partyType={PartyType} subPartyType={SubPartyType} partyUserInfoSent=true source=effective-account-partyType') &&
    event.includes('partyUserInfoSent=false reason=effective-partyType-not-positive'),
    'login replay diagnostics must reflect the effective PartyType send condition');
 
@@ -134,6 +135,7 @@ ok(report.includes('full disassembly scan') &&
    'Type47 regression guard must preserve the distinction between UI-root mask 0x2 and rectangle-helper mask 0x100');
 
 
-ok(report.includes('0x140ADE1A0') && report.includes('0x14081BBD0') && report.includes('0x14081BE2F') && report.includes('hypothesis, not a confirmed root cause'), 'Type47 gate report must retain the UI-manager caller and qualify the update-order hypothesis');
+ok(gateParams.includes('0x1416D6820') && gateParams.includes('0x1416D6949') && gateParams.includes('0x141F613F0') && gateParams.includes('0x140029BC0') && gateParams.includes('the proposed update-order dependency is withdrawn'), 'Type47 gate report must document the Dialog constructor flag source, concrete vtable no-op, and withdrawal of the timing hypothesis');
+ok(gateParams.includes('parent-index DWORD at file offset 0x62 is 0xFFFFFFFF') && gateParams.includes('descriptor +0x110') && gateParams.includes('cannot take the pre-existing-object reuse path'), 'Type47 gate report must preserve the Atelier root descriptor and zero-reuse-key proof');
 console.log('R188607 Type47 gate source-order acceptance: PASS');
 console.log('INFO: this is a static source guard only; persisted DB value and live Client timing remain unverified.');
