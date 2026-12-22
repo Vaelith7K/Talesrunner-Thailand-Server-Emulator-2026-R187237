@@ -4349,3 +4349,11 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Confirmed Client strings for `SubLobbyFrame/EventChannelBtn`, `EventChannelBtn`, `CTRNetPlayManager::openEventChannel`, `CTREventChannelLoader::loadFile`, Winter2025 Atelier GUI/resource paths, and `CTREventChannelScenarioWinter2025`. These are symbol/resource presence only; no direct click-call edge claimed.
 - Materialized and parsed `trgame-loopback-20s.pcapng`: 527 packets, 523 IPv4/TCP; 262 nonzero-payload segments, 237 of those only one byte; total TCP payload 443 bytes. No complete game frame or relevant Event Channel body could be established, so this capture is excluded as protocol evidence.
 - No production code changed. Next: derive the request/ACK serializers by following Client parser/serializer call sites in the supplied executable, and resolve the root button callback independently.
+
+
+## 2026-12-22 — Corrected Client class-family attribution boundary
+
+- Extracted Client RTTI/binder strings and distinguished the legacy `CTREventChannelRenewal*` class family from `CCTREventChannelScenarioWinter2025`.
+- The seven Event Channel opcode-name strings are present in the executable, but there is no evidence yet that a specific Atelier UI control emits them. The current server raw capture handler is profile-wide and cannot identify UI origin.
+- Revised the report/task wording: opcode identity remains confirmed; association with the 2025 Atelier page bootstrap or individual Atelier controls remains unproven.
+- Do not infer the 2025 Atelier page bootstrap from the old EventChannelRenewal data selection or opcode string presence. Next evidence must correlate a deliberate UI action to a raw packet/body or trace the Client callback/parser chain.

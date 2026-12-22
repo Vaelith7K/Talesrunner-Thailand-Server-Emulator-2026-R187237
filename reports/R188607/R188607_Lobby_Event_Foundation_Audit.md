@@ -2534,3 +2534,14 @@ Re-read the exact active profile table `AgentServer/AgentServer.Structuring.Opco
 ### Next technical action
 - Use the Client binary's opcode strings as anchors to locate the actual packet serializer/parser call sites and their body reads/writes. Correlate those with the seven request/ACK definitions before implementing any serializer.
 - Continue resolving the separate root Lobby EventChannelBtn → native callback edge from Client control-registration/callback evidence.
+
+
+## 2026-12-22 — Client class-family boundary: do not attribute generic EVENT_CHANNEL packets to Atelier without runtime linkage
+
+The executable string inventory exposes two distinct Client implementation families:
+- Legacy renewal classes: `CTREventChannelRenewalManager`, `CTREventChannelRenewalUI`, `CTREventChannelRenewalAuction`, `CTREventChannelRenewalSeasonPassV2`, `CTREventChannelRenewalCollectionVer2ItemDlg`, and related RTTI/binder names.
+- Winter2025 scenario class: `CCTREventChannelScenarioWinter2025`, plus its `_endText` lambda RTTI. Atelier resource paths and `gui3/2025_Atelier/Lobby/2025_Atelier_Lobby.gui` are also present.
+
+The opcode-name strings for the seven captured `eServer_EVENT_CHANNEL_*` operations are present in the same executable, but this alone does not establish that any particular Atelier lobby control (MissionBtn, MyAtelierBtn, AuctionAdmitBtn, etc.) emits one of those requests. The current server handler captures raw opcodes globally for the R188607 profile after login; it has no UI-origin tag and cannot attribute a request to a specific control.
+
+**Revised evidence boundary:** keep the seven-request raw/logical/ACK crosswalk as valid protocol identity evidence, but mark the association to 2025 Atelier page bootstrap or individual Atelier controls as unproven. The distinct renewal and Winter2025 class/resource families make that distinction important. The next capture must correlate an explicit UI action with the outbound raw opcode and body, or the Client parser/callback call chain must prove it. Do not use the opcode name or its presence in the binary as a substitute for this link.
