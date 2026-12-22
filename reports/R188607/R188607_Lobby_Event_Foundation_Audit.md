@@ -2578,3 +2578,12 @@ This proves that one of the seven raw requests reached the R188607 server connec
 If one of these requests is emitted during Event Page bootstrap, its no-ACK behavior is a plausible direct reason for a loading state to remain incomplete. That conditional is not upgraded to a confirmed root cause until a capture correlates the request with opening the page and the Client parser identifies the required ACK body. The route itself is confirmed; the request's UI origin and bootstrap ordering are not.
 
 No dispatch condition, opcode, packet handling, or response behavior changed.
+
+
+## 2026-12-23 — correction: visible EventChannelBtn click edge remains open
+
+The root Lobby resource readback is Research `9be91d63932e102f3f6e887f44d81dd665279d94`, `gui/lobby/lobby.gui` blob `e953f3c82345410055149b2c73b13e2387805e8d` (97,865 bytes). Two `EventChannelBtn` records (offsets 2363, 51103) are ImageButtons; `NewImg2025_Atelier` (offset97754) is a visual Image. No serialized action/callback/command binding is exposed. Native CTRLobbyUI has a literal EventChannelBtn branch at `0x141242FC5`, but it only performs local state/mode-label work. The separate `LobbyBtn` → `openEventChannel` callback has no proven edge from either visible ImageButton. Therefore the click-to-selector edge is **not closed** even though the downstream `2025Atelier,45,47` → Type47 constructor/activation is proven.
+
+Channel Info raw1463 → logical1811 remains separate from raw1811 EventChannel GetUserPoint → logical3006 / raw ACK1277. Server handler for raw1463 sends raw350 with body `[1,0,0,0]`, but the Client parser for raw350 has not been verified. This is a diagnostic/evidence correction only; no production handler or packet changed.
+
+Positive runtime discriminator: correlate Client button action and `CTRUserInterface::loadGUI` diagnostics with same ConnectionId/Session Server PartyType resolution, PartyUserInfo writer/send and raw2170 command4 capture. A command4 capture establishes activation reached the request stage; its absence alone does not establish which gate failed.

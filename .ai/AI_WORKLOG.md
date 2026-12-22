@@ -4564,3 +4564,12 @@ No production source, packet ordering, DB row, opcode map or runtime setting was
 - The distinction is source-level only: different Client loaders select the Parent and child contexts; raw2184 command0 still carries Int32 zero and has no proven PGNum mapping. The parent raw2169/group23 and raw2170/command4 startup pair are also independent.
 - Added selector parameter table and complete provenance/unknowns/impact guardrails to configurable report §16; linked from the binary lineage and G01 status reports and recorded in NEXT_TASKS/continuity.
 - No Server implementation, DB contract, SQL, ACK, opcode map or configuration was changed. Static evidence/document write-readback only; no Node run, Actions run, Windows build, live DB or live Client validation is claimed.
+
+
+## 2026-12-23 — G01 correction: EventChannelBtn visible binding and Channel Info boundary
+
+- Re-read Research `9be91d63932e102f3f6e887f44d81dd665279d94` `gui/lobby/lobby.gui` blob `e953f3c82345410055149b2c73b13e2387805e8d`; two ImageButton records named `EventChannelBtn` exist, while `NewImg2025_Atelier` is only an Image element. No readable serialized click/action/callback binding was found.
+- The native dispatcher literal match at `0x141242FC5` is confirmed but is a Lobby-state/mode-label branch, not a proven entry to `openEventChannel`. The independent Type47 catalogue/factory/activation path is proven; visible click → selector remains open. Do not claim G01-001 entry path complete or associate the button with GoToPark.
+- raw1463 Channel Info → logical1811 remains separate from raw1811 EventChannel UserPoint → logical3006. The existing raw350 Server serializer body is `[1,0,0,0]`, but its Client parser is not verified.
+- G01 next step: resolve the actual visible-control callback/binding using a live Client action trace or a proven resource/native registration path, then correlate PartyType/PartyUserInfo/loadGUI/raw2170-command4 in one session. No LOGIN_OK patch or guessed ACK is justified.
+- No production change or tests/build/live validation in this documentation-only increment.
