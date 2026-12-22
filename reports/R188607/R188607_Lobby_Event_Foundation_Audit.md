@@ -2511,3 +2511,26 @@ Re-read the exact active profile table `AgentServer/AgentServer.Structuring.Opco
 - The next implementation task is to source the request payload and ACK body contracts for these operations from the R188607 Client parser/disassembly or a real packet capture, then add profile-specific serializers and data sources. Do not send guessed ACKs.
 - Separately, the root Lobby EventChannelBtn → native callback edge remains unresolved; the 2025 Atelier destination GUI control inventory does not prove the root click callback.
 - No production handler, opcode table, SQL, or dispatch behavior changed in this audit.
+
+
+## 2026-12-22 — Supplied Client executable and capture artifact cross-check
+
+### Client executable
+- Inspected the previously supplied Library artifact `trgame_unpacked(1).exe` directly (50,590,720 bytes; SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`).
+- The executable contains all 14 exact opcode-name strings for the seven Event Channel request/ACK pairs in the preceding crosswalk. Examples: `eServer_EVENT_CHANNEL_GET_USER_POINT_REQ` at file offset `0x1d65c80`, ACK at `0x1d6b190`; `eServer_EVENT_CHANNEL_GET_TEAM_LUCKYBAG_MATERIAL_REQ` at `0x1d65ac0`, ACK at `0x1d707e8`. This independently cross-checks that the names are present in the supplied Client binary, not merely invented by the server manifest.
+- The executable also contains:
+  - `SubLobbyFrame/EventChannelBtn` and `EventChannelBtn` in the LobbyUI control-name string region (offsets `0x1ef97c0`, `0x1ef9a50`).
+  - `CTRNetPlayManager::openEventChannel` at `0x1f55ae0`.
+  - `CTREventChannelLoader::loadFile` at `0x1ecdd08`.
+  - `gui3/2025_Atelier/Lobby/2025_Atelier_Lobby.gui` and the Winter2025 Atelier resource paths.
+  - `CTREventChannelScenarioWinter2025` RTTI/class-name strings.
+- These strings prove the relevant Client symbols/resources exist in this executable. They do **not**, by themselves, prove a direct call edge from EventChannelBtn to openEventChannel; no such edge is promoted without a valid disassembly/xref trace.
+
+### Capture artifact suitability
+- Inspected the supplied `trgame-loopback-20s.pcapng` (527 captured packets; 523 IPv4/TCP packets parsed).
+- It contains 262 TCP segments with nonzero payload, but 237 carry exactly one byte and the remaining application payload total is only 443 bytes across the capture. The observed loopback flows use ports 49689/49690 and 49691/49692; no complete game-protocol frame or Event Channel request/ACK body can be established from this file.
+- **Conclusion:** this capture is not suitable evidence for the seven Event Channel payload contracts or the EventChannelBtn click path. Do not use it to fabricate ACK layouts.
+
+### Next technical action
+- Use the Client binary's opcode strings as anchors to locate the actual packet serializer/parser call sites and their body reads/writes. Correlate those with the seven request/ACK definitions before implementing any serializer.
+- Continue resolving the separate root Lobby EventChannelBtn → native callback edge from Client control-registration/callback evidence.

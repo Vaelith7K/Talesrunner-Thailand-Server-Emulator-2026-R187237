@@ -4340,3 +4340,12 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Compared the old `script/eventchannelrenewal/*.data` configuration family (SelectIndex 3 → 2023_DimensionTryOut GUI) with R188607 winter2025 Atelier room data and `gui3/2025_atelier/lobby/2025_atelier_lobby.gui`. Confirmed they are separate resource families; the old SelectIndex 3 is not a valid Atelier bootstrap setting.
 - Extracted Atelier lobby control inventory: ShopBtn, MissionBtn, CollectionBtn, PawnShopBtn, SeasonPassBtn, ExchangeBtn, AuctionAdmitBtn, AuctionResultBtn, LotteryBtn, AuctionBtn. This is destination UI inventory, not proof of the root EventChannelBtn callback.
 - No production behavior changed. Next: source all seven payload/ACK contracts from Client parser/disassembly or actual capture; separately resolve root Lobby EventChannelBtn callback. No guessed ACKs.
+
+
+## 2026-12-22 — G01 Client executable and packet-capture cross-check
+
+- Materialized and inspected Library `trgame_unpacked(1).exe`: 50,590,720 bytes, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Confirmed all seven Event Channel request names and all seven paired ACK names occur as exact strings in the executable; recorded selected file offsets in Foundation Audit.
+- Confirmed Client strings for `SubLobbyFrame/EventChannelBtn`, `EventChannelBtn`, `CTRNetPlayManager::openEventChannel`, `CTREventChannelLoader::loadFile`, Winter2025 Atelier GUI/resource paths, and `CTREventChannelScenarioWinter2025`. These are symbol/resource presence only; no direct click-call edge claimed.
+- Materialized and parsed `trgame-loopback-20s.pcapng`: 527 packets, 523 IPv4/TCP; 262 nonzero-payload segments, 237 of those only one byte; total TCP payload 443 bytes. No complete game frame or relevant Event Channel body could be established, so this capture is excluded as protocol evidence.
+- No production code changed. Next: derive the request/ACK serializers by following Client parser/serializer call sites in the supplied executable, and resolve the root button callback independently.
