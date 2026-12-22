@@ -313,3 +313,32 @@ The Research file set found here contains the Atelier GUI selection/timing confi
 - Establish status enum semantics and which state transitions cause the Client callbacks/UI transitions.
 - Locate attendance records, type/take state, bid/item/cost source and settlement/transaction rules for ACK7 and the status-only commands.
 - Keep raw2170 separate from raw2162→logical2170 Thank Offering. No Auction ACK or DB mutation is implemented by this report update.
+
+## 12. 2026-12-23 — My Atelier Group23 scalar ACK and CollectionNum count semantics
+
+### R188607 Client executable evidence
+
+Client file: `trgame_unpacked(1).exe`  
+SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`  
+Parser dispatch: `0x1407BC500`; nested ItemCollection ACK command 5 branch: `0x1407BC551`.
+
+The nested receive dispatcher reads the response command as Int32 and uses a jump table. The inner5 branch reads `status:Int32` then `value:Int32`. When status is zero it invokes event-handler vtable slot `+0x3308` with `value`; when status is nonzero it routes through the ItemCollection error callback slot `+0x32E8`. RTTI/vftable cross-check resolves slot `+0x3308` to Client function `0x14163CC80`, which forwards the value into `0x1401209F0`. The callback's final visual control binding is not assigned a semantic name in this report.
+
+Server serializer `AgentServer/AgentServer.Packet.Send/PackedEmptyAck.cs` class `PackedItemCollectionValueAck` writes outer logical 2177, inner command 5, status `0`, then the supplied Int32 value. This is byte-field-order compatible with the Client inner5 parser. The R188607-only Group23 adapter reuses that serializer; it does not create a new ACK layout.
+
+### Count the collection identifier, not inventory quantity
+
+Server source `AgentServer/AgentServer.Packet/LobbyHandle.cs`, method `GetOwnedRenewalCollectionIds`, blob SHA `6037d9535b17ce9926dd28dea64c204884181fdf`, selects `DISTINCT i.fdID`. Its adjacent source comment identifies `essenitem_collectionrenewal_itemlist.fdID` as the `CollectionNum` emitted in `MapAddItemNotify`. For CollectionType187 the checked-in Client itemlist contains 80 rows, each with a unique `fdID` (80 unique values across the 80 rows). Multiple owned inventory copies of the same item descriptor must therefore not inflate the number of distinct CollectionNum entries.
+
+The dedicated Group23 query now uses `COUNT(DISTINCT i.fdID)` with the existing ownership join (`tblavataruser.fdItemDescNum = itemlist.fdItemNum`), user filter, `fdType=187` and `fdUse=1`. This change is isolated to raw2169/inner2/group23 for R188607; the generic ItemCollection query and other groups/profiles are unchanged.
+
+### Database failure behavior
+
+Previously a query exception returned integer zero and the handler still sent status-zero ACK5, making a database outage indistinguishable from a genuinely empty collection. `TryCountOwnedCollectionType` now reports failure separately. On failure or an invalid user number the R188607 handler records a correlated `ackSent=false` diagnostic and returns without queuing ACK5. A successful query that legitimately returns zero still sends status zero and value zero.
+
+### Evidence boundary
+
+- Client parser field order and callback handoff: statically verified against the SHA-identified executable.
+- Serializer field order: verified by current Server source inspection.
+- CollectionNum identity and distinct-ID precedent: verified in Server `GetOwnedRenewalCollectionIds` source; 80 unique Group23 resource IDs verified in the Research itemlist.
+- Deployed DB row cardinality, inventory duplicate distribution, live callback/UI display, Windows build and live R188607 test remain unverified.

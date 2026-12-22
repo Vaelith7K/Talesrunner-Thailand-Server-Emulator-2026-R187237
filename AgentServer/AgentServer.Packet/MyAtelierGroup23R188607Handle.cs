@@ -42,38 +42,54 @@ namespace AgentServer.Packet
 			}
 
 			int userNum = client.CurrentAccount.UserNum;
-			int itemCount = CountOwnedCollectionType(userNum, CollectionType);
-			// Preserve the existing ItemCollection theme-value ACK wire layout (inner 5).
-			// The only correction is the Client-resource-proven Group 23 -> Type 187 lookup.
+			if (!TryCountOwnedCollectionType(userNum, CollectionType, out int itemCount))
+			{
+				// A DB failure is not an empty collection. Withhold ACK5 rather than
+				// returning status=0/value=0 and making the Client display false success.
+				Log.Warning(
+					"R188607 My Atelier collection read response withheld connectionId={ConnectionId} session={Session} userNum={UserNum} collectionGroup=23 mappedCollectionType=187 ackSent=false reason=collection_count_query_failed",
+					client.ConnectionId, client.session, userNum);
+				return true;
+			}
+
+			// The Client inner5 parser reads status:Int32 then value:Int32.
+			// PackedItemCollectionValueAck writes inner5/status0/value in that order.
 			client.SendAsync(new PackedItemCollectionValueAck(itemCount, last));
 			Log.Information(
-				"R188607 My Atelier collection read connectionId={ConnectionId} session={Session} userNum={UserNum} rawOuter=2169 logical=2177 inner=2 collectionGroup=23 mappedCollectionType=187 ownedItemCount={OwnedItemCount} ackInner=5 ackQueued=true dataSource=essenitem_collectionrenewal_itemlist.fdType",
+				"R188607 My Atelier collection read connectionId={ConnectionId} session={Session} userNum={UserNum} rawOuter=2169 logical=2177 inner=2 collectionGroup=23 mappedCollectionType=187 ownedCollectionIdCount={OwnedCollectionIdCount} ackInner=5 ackStatus=0 ackQueued=true dataSource=essenitem_collectionrenewal_itemlist.fdID",
 				client.ConnectionId, client.session, userNum, itemCount);
 			return true;
 		}
 
-		private static int CountOwnedCollectionType(int userNum, int collectionType)
+		private static bool TryCountOwnedCollectionType(int userNum, int collectionType, out int itemCount)
 		{
+			itemCount = 0;
+			if (userNum <= 0)
+			{
+				return false;
+			}
+
 			try
 			{
 				using (MySqlConnection connection = new MySqlConnection(Conf.Connstr))
 				{
 					connection.Open();
 					using (MySqlCommand command = new MySqlCommand(
-						"SELECT COUNT(*) FROM essenitem_collectionrenewal_itemlist i INNER JOIN tblavataruser u ON u.fdItemDescNum = i.fdItemNum WHERE u.fdUserNum = @u AND i.fdType = @t AND i.fdUse = 1",
+						"SELECT COUNT(DISTINCT i.fdID) FROM essenitem_collectionrenewal_itemlist i INNER JOIN tblavataruser u ON u.fdItemDescNum = i.fdItemNum WHERE u.fdUserNum = @u AND i.fdType = @t AND i.fdUse = 1",
 						connection))
 					{
 						command.Parameters.AddWithValue("@u", userNum);
 						command.Parameters.AddWithValue("@t", collectionType);
 						object value = command.ExecuteScalar();
-						return value == null || value == DBNull.Value ? 0 : Convert.ToInt32(value);
+						itemCount = value == null || value == DBNull.Value ? 0 : Convert.ToInt32(value);
+						return true;
 					}
 				}
 			}
 			catch (Exception ex)
 			{
 				Log.Warning(ex, "R188607 My Atelier Group23/CollectionType187 count failed userNum={UserNum}", userNum);
-				return 0;
+				return false;
 			}
 		}
 

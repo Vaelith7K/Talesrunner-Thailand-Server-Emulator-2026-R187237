@@ -293,3 +293,11 @@ Resource audit confirms `SelectIndex="2"` selects the 2025 Atelier GUI set. Entr
 The Client ACK5 parser reads status, a conditional Int64 for status 1/6, then Auction `state:Int32` and `time:Int64`, forwarding the pair into `CTREventAuctionManager::setAuctionState`. The state/time roles are known but state enum, optional value meaning and time unit/epoch are not. Neither Auction UI JSON file supplies live state/time, attendance records or a schedule epoch. ACK7 row layout is known from the Client parser, but its authoritative records and business semantics remain unknown.
 
 `TRAuctionR188607Handle` remains capture-only. Do not construct ACK5 from JoinWait/Bidding/Break settings, use local wall-clock time, or return empty ACK7 data. No raw2170 mapping or generic ACK path changed; a live Client test, active DB model and valid transaction contract remain open.
+
+## 2026-12-23 — Group23 ACK5 Client parser and count/error handling correction
+
+The uploaded R188607 Client executable (`SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`) was disassembled around ItemCollection receive dispatch `0x1407BC500`. Inner ACK5 branch `0x1407BC551` reads `status:Int32` then `value:Int32`; status zero invokes event-handler vtable slot `+0x3308`, resolved to `0x14163CC80`, which forwards the value to `0x1401209F0`. The downstream visual-control semantic remains unidentified.
+
+Review of Server `GetOwnedRenewalCollectionIds` shows that `fdID` is the CollectionNum sent in `MapAddItemNotify` and is selected with `DISTINCT`. The Group23 adapter now uses `COUNT(DISTINCT i.fdID)` rather than `COUNT(*)`, so duplicate inventory copies of one descriptor do not increase the number of collected entries. Client CollectionType187 resource has 80 rows and 80 unique `fdID` values.
+
+Database errors and invalid user numbers now withhold ACK5 instead of returning a false successful zero count. A successful query with no owned collection IDs still legitimately returns status0/value0. The change is limited to R188607 raw2169/inner2/group23; generic ItemCollection and other profiles/groups remain unchanged. See [configurable-parameter and parser evidence](R188607_PointGathering_Configurable_Parameters.md) §12.
