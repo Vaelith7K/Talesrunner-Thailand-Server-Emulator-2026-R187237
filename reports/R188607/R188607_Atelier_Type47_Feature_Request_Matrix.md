@@ -125,3 +125,10 @@ R188607 PPv2 selects `PGNum=87`. Client `essenpointgathering.txt` row 87 is “A
 - The existing status ACK constructor still emits Int32 group + 23 zero bytes (27 application-body bytes). Only the outer wire opcode is now confirmed; the Client parser, meaning/widths of the 23-byte tail, success/error semantics and live data source remain unresolved. No ACK fields have been invented or changed in this pass.
 - Keep this OneDayMission Event Status route distinct from Type47 MissionBtn raw2184 command0 and from Lobby Quest raw1185/notification raw1412/Quest UserInfo raw1565. No source evidence yet proves they are the same panel or data model.
 - New static guard: `tools/tests/r188607_event_mission_status_wire_mapping_acceptance.js` checks only the opcode map, request dispatch/group read and current placeholder boundary; it does not claim the ACK body is correct.
+
+
+### Separate Type47 parent and Mission-page PointGathering configs
+- Parent Type47 constructor callsite `0x14016C2ED` calls PPVer2 loader `0x1402289A0` for `EventChannelPPVer2Data.data` (ActiveIndex3 → PGNum87/PuzzleKind37/HarvestType386).
+- Mission page constructor `0x14020FD30` calls the separate `0x140213AD0` loader at `0x14020FE8B` for `EventChannelDailyMission.data` (ActiveIndex6 → PGNum82/MissionType67/PuzzleKind33/HarvestType386).
+- Mission page initializer `0x14020FF90` sends raw2184 command0 with Int32 0. Do not treat that zero as PGNum or reuse parent PPVer2 PGNum87 as the Mission page's configured PGNum. Server lookup/record semantics remain unproven.
+- Detailed loader/resource crosswalk: `R188607_Type47_Mission_vs_PPVer2_PointGathering_Config_Lineage.md`.
