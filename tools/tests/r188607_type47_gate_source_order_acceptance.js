@@ -13,7 +13,7 @@ const serializer = read('AgentServer/AgentServer.Packet.Send/CompetitionEvent_Pa
 const loginAck = read('AgentServer/AgentServer.Packet.Send/LoginUserInfo.cs');
 const report = read('reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md');
 
-const load = login.indexOf('CompetitionEventHandle.LoadPartyOntoAccount(currentAccount);');
+const load = login.indexOf('CompetitionEventHandle.LoadPartyOntoAccount(currentAccount, traceR188607Type47);');
 const loginOk = login.indexOf('Client.SendAsync(new LoginUserInfo(currentAccount, logininfo, last));');
 const replay = login.indexOf('CompetitionEventHandle.SendAlreadyJoinedAtLogin(Client, last);');
 ok(load >= 0 && loginOk > load && replay > loginOk,
@@ -42,7 +42,7 @@ ok(event.includes('reason=effective-partyType-not-positive') &&
    'PartyUserInfo send diagnostics must describe effective Account.PartyType, not assume a DB row');
 ok(event.includes('TryLoadExistingParty(int UserNum, out int joinPartyType, out int SubPartyType, out bool lookupSucceeded)'),
    'the R188607 trace must distinguish lookup failure from an ordinary no-row result');
-ok(event.includes('TryLoadExistingParty(account.UserNum, out int party, out int sub)'),
+ok(event.includes('account.UserNum, out int party, out int sub, out bool persistedPartyLookupSucceeded'),
    'PartyType source must remain the persisted UserCompetitionEventPartyInfo lookup');
 const queryStart = event.indexOf('SELECT fdPartyType, IFNULL(fdSubPartyType,0) AS fdSubPartyType FROM UserCompetitionEventPartyInfo');
 const queryEnd = event.indexOf('ORDER BY fdJoinDateTime DESC LIMIT 1', queryStart);
