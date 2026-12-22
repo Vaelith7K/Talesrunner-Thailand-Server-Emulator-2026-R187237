@@ -6,6 +6,8 @@ function read(p) { return fs.readFileSync(path.join(root, p), 'utf8'); }
 function ok(value, message) { if (!value) throw new Error(message); }
 
 const login = read('AgentServer/AgentServer.Holders/LoginTrafficManager.cs');
+const auction = read('AgentServer/AgentServer.Packet/TRAuctionR188607Handle.cs');
+const pointGathering = read('AgentServer/AgentServer.Packet/PointGatheringR188607Handle.cs');
 const loginHandle = read('AgentServer/AgentServer.Packet/LoginHandle.cs');
 const connection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
 const event = read('AgentServer/AgentServer.Packet/CompetitionEventHandle.cs');
@@ -21,7 +23,7 @@ ok(load >= 0 && loginOk > load && replay > loginOk,
 
 ok(login.includes('User.PartyType = mySqlCommandHelper.GetShort("partyType");'),
    'usp_login partyType must be recorded as the initial Account.PartyType source');
-ok(login.includes('LoadPartyOntoAccount(currentAccount, traceR188607Type47);') &&
+ok(login.includes('LoadPartyOntoAccount(currentAccount, traceR188607Type47, Client.ConnectionId, Client.session);') &&
    login.includes('traceR188607Type47 = string.Equals(Client.Profile.ProfileId, "R188607"'),
    'only the R188607 login path enables detailed Type47 PartyType provenance tracing');
 ok(loginHandle.includes('LoginTrafficManager.LoginProcess(Client, last);'),
@@ -52,7 +54,7 @@ ok(event.includes('account.PartyType = (short)party;'),
    'loaded PartyType must be copied from the persisted row, not hardcoded');
 ok(event.includes('Client.SendAsync(new CompetitionEvent_PartyUserInfo(account.PartyType, sub, info, last));'),
    'login replay must serialize the account PartyType and resolved sub-party type');
-ok(event.includes('R188607 Type47 PartyType resolution user={UserNum} loginPartyType={LoginPartyType}') &&
+ok(event.includes('R188607 Type47 PartyType resolution connectionId={ConnectionId} session={Session} user={UserNum} loginPartyType={LoginPartyType}') &&
    event.includes('effectivePartyType={EffectivePartyType} source={Source}'),
    'R188607 resolution trace must log the initial and effective PartyType plus source');
 ok(event.includes('R188607 Type47 gate context queued user={UserNum} partyType={PartyType} subPartyType={SubPartyType} partyUserInfoSent=true source=effective-account-partyType') &&
@@ -74,6 +76,8 @@ ok(/ns\.Write\(\(byte\)0\);[\s\S]{0,260}?ns\.Write\(0\);[\s\S]{0,80}?ns\.Write\(
    'the following eight-byte HackAlarm guard must remain two zero Int32 values');
 ok(event.includes('private static void TraceR188607Type47GateWrite(') &&
    event.includes('client.Profile.ProfileId, "R188607"') &&
+   event.includes('connectionId={ConnectionId} session={Session}') &&
+   event.includes('client.ConnectionId, client.session') &&
    event.includes('"PartyJoin_ACK"') && event.includes('"PartyJoin_PartyUserInfo_ACK"') &&
    event.includes('"Login_PartyUserInfo_ACK"') && event.includes('"Handle_PartyUserInfo_REQ"') &&
    event.includes('"PartyJoin_alreadyJoined_PartyUserInfo_ACK"'),
@@ -102,6 +106,14 @@ ok(report.includes('0x140D3F510') && report.includes('0x00960093') &&
    report.includes('TeamIndex1=148') && report.includes('PartyUserInfo parser `0x14079CC00`') &&
    report.includes('PartyJoin ACK parser `0x14079D460`'),
    'Client comparator, packed gate bounds, Atelier resource value and packet writers must remain documented');
+
+
+ok(auction.includes('connectionId={ConnectionId} session={Session}') &&
+   auction.includes('client.ConnectionId, client.session, client.CurrentAccount.UserNum'),
+   'raw2170 TR Auction capture must expose the same connection/session correlation keys as Type47 PartyType writer logs');
+ok(pointGathering.includes('connectionId={ConnectionId} session={Session}') &&
+   pointGathering.includes('client.ConnectionId, client.session, client.CurrentAccount.UserNum'),
+   'raw2184 child-page capture must expose the same connection/session correlation keys');
 
 console.log('R188607 Type47 gate source-order acceptance: PASS');
 console.log('INFO: this is a static source guard only; persisted DB value and live Client timing remain unverified.');

@@ -49,8 +49,8 @@ namespace AgentServer.Packet
 			int lastByte = decryptedPacket[packetBytes - 1];
 
 			Log.Warning(
-				"R188607 TR_Auction request captured userNum={UserNum} rawOuter=2170 command={Command} expectedAckCommand={ExpectedAckCommand} expectedAckPayloadShape={ExpectedAckPayloadShape} knownArgumentBytes={KnownArgumentBytes} bytesAfterCommand={BytesAfterCommand} argument0={Argument0} biddingPrice={BiddingPrice} packetBytes={PacketBytes} bodyBytes={BodyBytes} lastByte={LastByte} ackSent=false reason=auction-server-data-contract-pending packet={PacketHex}",
-				client.CurrentAccount.UserNum, command, expectedAckCommand, expectedAckPayloadShape, knownArgumentBytes,
+				"R188607 TR_Auction request captured connectionId={ConnectionId} session={Session} userNum={UserNum} rawOuter=2170 command={Command} expectedAckCommand={ExpectedAckCommand} expectedAckPayloadShape={ExpectedAckPayloadShape} knownArgumentBytes={KnownArgumentBytes} bytesAfterCommand={BytesAfterCommand} argument0={Argument0} biddingPrice={BiddingPrice} packetBytes={PacketBytes} bodyBytes={BodyBytes} lastByte={LastByte} ackSent=false reason=auction-server-data-contract-pending packet={PacketHex}",
+				client.ConnectionId, client.session, client.CurrentAccount.UserNum, command, expectedAckCommand, expectedAckPayloadShape, knownArgumentBytes,
 				bytesAfterCommand, argument0, biddingPrice, packetBytes, bodyBytes, lastByte, hex);
 
 			// No ACK is emitted here. In particular, GetAuctionInfo (ACK command 5)

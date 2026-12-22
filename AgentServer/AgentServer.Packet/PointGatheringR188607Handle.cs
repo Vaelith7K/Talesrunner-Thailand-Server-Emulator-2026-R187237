@@ -56,8 +56,8 @@ namespace AgentServer.Packet
 			int lastByte = decryptedPacket[packetBytes - 1];
 
 			Log.Warning(
-				"R188607 PointGathering request captured userNum={UserNum} rawOuter=2184 command={Command} firstArgument={FirstArgument} secondArgument={SecondArgument} argumentBytes={ArgumentBytes} expectedArgumentBytes={ExpectedArgumentBytes} expectedResponseCommand={ExpectedResponseCommand} shape={Shape} packetBytes={PacketBytes} bodyBytes={BodyBytes} lastByte={LastByte} ackSent=false reason=point-gathering-data-contract-pending packet={PacketHex}",
-				client.CurrentAccount.UserNum, command, firstArgument, secondArgument, argumentBytes,
+				"R188607 PointGathering request captured connectionId={ConnectionId} session={Session} userNum={UserNum} rawOuter=2184 command={Command} firstArgument={FirstArgument} secondArgument={SecondArgument} argumentBytes={ArgumentBytes} expectedArgumentBytes={ExpectedArgumentBytes} expectedResponseCommand={ExpectedResponseCommand} shape={Shape} packetBytes={PacketBytes} bodyBytes={BodyBytes} lastByte={LastByte} ackSent=false reason=point-gathering-data-contract-pending packet={PacketHex}",
+				client.ConnectionId, client.session, client.CurrentAccount.UserNum, command, firstArgument, secondArgument, argumentBytes,
 				expectedArgumentBytes, expectedResponseCommand, shape, packetBytes, bodyBytes, lastByte, hex);
 
 			// The Client's ACK-1 parser requires a nontrivial list of records and

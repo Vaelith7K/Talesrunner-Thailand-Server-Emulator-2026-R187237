@@ -129,7 +129,7 @@ namespace AgentServer.Holders
 			getNickname(currentAccount);
 			getUserCash(currentAccount);
 			bool traceR188607Type47 = string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase);
-			CompetitionEventHandle.LoadPartyOntoAccount(currentAccount, traceR188607Type47);
+			CompetitionEventHandle.LoadPartyOntoAccount(currentAccount, traceR188607Type47, Client.ConnectionId, Client.session);
 			Client.SendAsync(new NP_Byte(DBInit.GameServerSetting));
 			// GET_LEVEL_INFO_ACK, built by DBInit.initlevel_run, is not sent.
 			// The client reads it without complaint once each entry is the eight

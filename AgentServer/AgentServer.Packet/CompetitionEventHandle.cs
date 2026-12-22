@@ -153,12 +153,13 @@ namespace AgentServer.Packet
 			}
 
 			Log.Information(
-				"R188607 Type47 gate writer queued user={UserNum} packet={PacketName} status=0 partyType={PartyType} subPartyType={SubPartyType}",
+				"R188607 Type47 gate writer queued connectionId={ConnectionId} session={Session} user={UserNum} packet={PacketName} status=0 partyType={PartyType} subPartyType={SubPartyType}",
+				client.ConnectionId, client.session,
 				client.CurrentAccount != null ? client.CurrentAccount.UserNum : 0,
 				packetName, partyType, subPartyType);
 		}
 		/// <summary>Load joined AnimalVillage party onto the account at login so intro can skip.</summary>
-		public static void LoadPartyOntoAccount(Account account, bool traceR188607Gate = false)
+		public static void LoadPartyOntoAccount(Account account, bool traceR188607Gate = false, string connectionId = null, int connectionSession = 0)
 		{
 			if (account == null || account.UserNum <= 0)
 			{
@@ -182,8 +183,8 @@ namespace AgentServer.Packet
 			if (traceR188607Gate)
 			{
 				Log.Information(
-					"R188607 Type47 PartyType resolution user={UserNum} loginPartyType={LoginPartyType} persistedPartyLookupSucceeded={PersistedPartyLookupSucceeded} persistedPartyRowFound={PersistedPartyRowFound} persistedPartyType={PersistedPartyType} persistedPartyApplied={PersistedPartyApplied} effectivePartyType={EffectivePartyType} source={Source}",
-					account.UserNum, loginPartyType, persistedPartyLookupSucceeded, persistedPartyFound,
+					"R188607 Type47 PartyType resolution connectionId={ConnectionId} session={Session} user={UserNum} loginPartyType={LoginPartyType} persistedPartyLookupSucceeded={PersistedPartyLookupSucceeded} persistedPartyRowFound={PersistedPartyRowFound} persistedPartyType={PersistedPartyType} persistedPartyApplied={PersistedPartyApplied} effectivePartyType={EffectivePartyType} source={Source}",
+					connectionId, connectionSession, account.UserNum, loginPartyType, persistedPartyLookupSucceeded, persistedPartyFound,
 					persistedPartyFound ? party : 0, persistedPartyApplied, account.PartyType,
 					persistedPartyApplied ? "UserCompetitionEventPartyInfo" : "usp_login.partyType");
 			}
@@ -205,8 +206,8 @@ namespace AgentServer.Packet
 				if (string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
 				{
 					Log.Information(
-						"R188607 Type47 gate context queued user={UserNum} effectivePartyType={PartyType} partyUserInfoSent=false reason=effective-partyType-not-positive",
-						account.UserNum, account.PartyType);
+						"R188607 Type47 gate context queued connectionId={ConnectionId} session={Session} user={UserNum} effectivePartyType={PartyType} partyUserInfoSent=false reason=effective-partyType-not-positive",
+						Client.ConnectionId, Client.session, account.UserNum, account.PartyType);
 				}
 				return;
 			}
@@ -219,8 +220,8 @@ namespace AgentServer.Packet
 				// The resolution log above identifies whether this effective value
 				// came from usp_login or an overriding persisted party row.
 				Log.Information(
-					"R188607 Type47 gate context queued user={UserNum} partyType={PartyType} subPartyType={SubPartyType} partyUserInfoSent=true source=effective-account-partyType",
-					account.UserNum, account.PartyType, sub);
+					"R188607 Type47 gate context queued connectionId={ConnectionId} session={Session} user={UserNum} partyType={PartyType} subPartyType={SubPartyType} partyUserInfoSent=true source=effective-account-partyType",
+					Client.ConnectionId, Client.session, account.UserNum, account.PartyType, sub);
 			}
 			TraceR188607Type47GateWrite(Client, account.PartyType, sub, "Login_PartyUserInfo_ACK");
 			Client.SendAsync(new CompetitionEvent_PartyUserInfo(account.PartyType, sub, info, last));
