@@ -37,9 +37,11 @@ ok(opcode.includes('new Entry("eServer_ItemCollection_PROTOCOL", 2169, 2177)'), 
 ok(!opcode.includes('2169, 175') && !opcode.includes('CollectionType = 175'), 'CollectionType mapping is not placed in opcode table');
 ok(group23.includes('CollectionGroup = 23') && group23.includes('CollectionType = 187'), 'Group23→187 mapping remains unchanged');
 ok(lobby.includes('CountOwnedCollectionTheme(') && lobby.includes('PackedItemCollectionValueAck(bookValue, last)'), 'generic ItemCollection path remains unchanged for other themes/profiles');
-ok(parameterReport.includes('CollectionGroup = 21') && parameterReport.includes('CollectionType = 175') && parameterReport.includes('fdGroup=21,fdType=175'), 'parameter report records the Client Group21/Type175 crosswalk');
+ok(parameterReport.includes('| `CollectionGroup` | `21` |') && parameterReport.includes('| `TabData[0].CollectionType` | `175` |') && parameterReport.includes('fdGroup=21,fdType=175'), 'parameter report records the Client Group21/Type175 crosswalk');
+ok(parameterReport.includes('2025-12-09 00:00:00') && parameterReport.includes('2027-06-11 05:00:00') && parameterReport.includes('Timezone and boundary inclusivity are not specified'), 'schedule values and timezone uncertainty are preserved');
+ok(parameterReport.includes('33 rows') && parameterReport.includes('33 distinct'), 'all active Type175 rows and unique CollectionNum count are documented');
 ok(statusReport.includes('Group21') && statusReport.includes('CollectionType175'), 'G01 status report records Group21 implementation');
-ok(featureMatrix.includes('CollectionGroup21') && featureMatrix.includes('CollectionType175'), 'Type47 feature matrix records Group21 route');
+ok(featureMatrix.includes('CollectionGroup=21') && featureMatrix.includes('CollectionType=175'), 'Type47 feature matrix records Group21 route');
 
 console.log('R188607 Atelier CollectionGroup21 -> CollectionType175 acceptance: PASS');
 console.log('INFO: source assertions only; deployed DB counts, Node execution, Release build and live Client ACK consumption remain unverified.');
