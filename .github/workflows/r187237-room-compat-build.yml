@@ -23,6 +23,9 @@ jobs:
       - name: Validate R188607 PointGathering raw dispatch isolation
         run: node tools/tests/r188607_pointgathering_raw_dispatch_acceptance.js
 
+      - name: Validate R188607 Type47 Mission raw370 contract gap
+        run: node tools/tests/r188607_type47_mission_claim_raw370_acceptance.js
+
       - name: Validate R188607 TR Auction raw dispatch isolation
         run: node tools/tests/r188607_tr_auction_raw_dispatch_acceptance.js
 
