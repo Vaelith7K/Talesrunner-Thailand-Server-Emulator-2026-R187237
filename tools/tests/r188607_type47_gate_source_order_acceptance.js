@@ -73,13 +73,31 @@ ok(/ns\.Write\(0\);\s*ns\.Write\(\(byte\)0\);/.test(gateBlock),
 ok(/ns\.Write\(\(byte\)0\);[\s\S]{0,260}?ns\.Write\(0\);[\s\S]{0,80}?ns\.Write\(0\);[\s\S]{0,80}?ns\.Write\(nowMs\);/.test(gateBlock),
    'the following eight-byte HackAlarm guard must remain two zero Int32 values');
 ok(event.includes('private static void TraceR188607Type47GateWrite(') &&
+   event.includes('client.Profile.ProfileId, "R188607"') &&
    event.includes('"PartyJoin_ACK"') && event.includes('"PartyJoin_PartyUserInfo_ACK"') &&
    event.includes('"Login_PartyUserInfo_ACK"') && event.includes('"Handle_PartyUserInfo_REQ"') &&
    event.includes('"PartyJoin_alreadyJoined_PartyUserInfo_ACK"'),
-   'R188607 diagnostics must identify every Server PartyType writer packet path');
-ok(event.indexOf('TraceR188607Type47GateWrite(Client, joinPartyType, SubPartyType, "PartyJoin_ACK")') <
-   event.indexOf('Client.SendAsync(new CompetitionEvent_PartyJoinOK(result, joinPartyType, SubPartyType, exinfo, last))'),
+   'R188607 diagnostics must be profile-isolated and identify every Server PartyType writer packet path');
+const partyJoinAckTrace = event.indexOf('TraceR188607Type47GateWrite(Client, joinPartyType, SubPartyType, "PartyJoin_ACK")');
+const partyJoinAckSend = event.indexOf('Client.SendAsync(new CompetitionEvent_PartyJoinOK(result, joinPartyType, SubPartyType, exinfo, last))');
+ok(partyJoinAckTrace >= 0 && partyJoinAckSend > partyJoinAckTrace,
    'successful PartyJoin ACK must be traced immediately before its send');
+const alreadyJoinedTrace = event.indexOf('TraceR188607Type47GateWrite(Client, joinPartyType, SubPartyType, "PartyJoin_alreadyJoined_PartyUserInfo_ACK")');
+const alreadyJoinedSend = event.indexOf('Client.SendAsync(new CompetitionEvent_PartyUserInfo(joinPartyType, SubPartyType, existingInfo, last))');
+ok(alreadyJoinedTrace >= 0 && alreadyJoinedSend > alreadyJoinedTrace,
+   'already-joined PartyUserInfo writer must be traced before its send');
+const newPartyInfoTrace = event.indexOf('TraceR188607Type47GateWrite(Client, joinPartyType, SubPartyType, "PartyJoin_PartyUserInfo_ACK")');
+const newPartyInfoSend = event.indexOf('Client.SendAsync(new CompetitionEvent_PartyUserInfo(joinPartyType, SubPartyType, partyUserInfo, last))');
+ok(newPartyInfoTrace >= 0 && newPartyInfoSend > newPartyInfoTrace,
+   'new-join PartyUserInfo writer must be traced before its send');
+const requestPartyInfoTrace = event.indexOf('TraceR188607Type47GateWrite(Client, partyType, SubPartyType, "Handle_PartyUserInfo_REQ")');
+const requestPartyInfoSend = event.indexOf('Client.SendAsync(new CompetitionEvent_PartyUserInfo(partyType, SubPartyType, CompetitionPartyInfo, last))');
+ok(requestPartyInfoTrace >= 0 && requestPartyInfoSend > requestPartyInfoTrace,
+   'explicit PartyUserInfo response writer must be traced before its send');
+const loginPartyInfoTrace = event.indexOf('TraceR188607Type47GateWrite(Client, account.PartyType, sub, "Login_PartyUserInfo_ACK")');
+const loginPartyInfoSend = event.indexOf('Client.SendAsync(new CompetitionEvent_PartyUserInfo(account.PartyType, sub, info, last))');
+ok(loginPartyInfoTrace >= 0 && loginPartyInfoSend > loginPartyInfoTrace,
+   'login PartyUserInfo writer must be traced before its send');
 ok(report.includes('0x140D3F510') && report.includes('0x00960093') &&
    report.includes('TeamIndex1=148') && report.includes('PartyUserInfo parser `0x14079CC00`') &&
    report.includes('PartyJoin ACK parser `0x14079D460`'),
