@@ -17,6 +17,9 @@ jobs:
         with:
           node-version: 20
 
+      - name: Validate R188607 Type47 gate source ordering
+        run: node tools/tests/r188607_type47_gate_source_order_acceptance.js
+
       - name: Validate R188607 Event Channel raw request capture
         run: node tools/tests/r188607_event_channel_capture_acceptance.js
 

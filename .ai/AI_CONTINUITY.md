@@ -329,3 +329,10 @@ R188607 `ItemHandle.getCharacterAvatarItem` is the existing `usp_getCharacterAva
 - Report: `R188607_Type47_Mission_GetBtn_Raw370_Contract_Gap.md`. Static guard `tools/tests/r188607_type47_mission_claim_raw370_acceptance.js` is wired into manual workflow but unexecuted. No production change.
 
 - Mission reward downstream Client callback endpoints: success 0x141726890 / wrapper 0x1415EB790; failure 0x1417269F0 / wrapper 0x1415EBFF0. Success receives a vector of 8-byte entries and keys the dispatcher tree from the upper DWORD; failure logs two DWORDs and looks up the second. These are consumers only, not traced raw629/raw66 receive parsers. See R188607_Type47_Mission_GetBtn_Raw370_Contract_Gap.md §8.
+
+
+### 2026-12-22 — G01-001 Type47 gate source-order guard
+- Re-read current R188607 gate evidence and Server source. LoginTrafficManager.LoginProcess loads persisted Competition Event party state before LoginUserInfo, then sends SendAlreadyJoinedAtLogin after LOGIN_OK.
+- CompetitionEventHandle.LoadPartyOntoAccount obtains PartyType from TryLoadExistingParty; the login replay serializer writes status, PartyType Int16 and SubPartyType Int16. This packet is a later Client writer of CNetClientManager+0x9788, so a LOGIN_OK reserve-field patch is not justified.
+- Added a static acceptance guard for login send ordering, persisted PartyType provenance, serializer field order, the profile-scoped diagnostic and the no-hardcoded-148/149 LOGIN_OK rule. Wired it into the existing manual workflow.
+- Remaining evidence gate: actual R188607 login diagnostic and packet timing at the EventChannelBtn click. No production packet bytes, DB values, opcode mappings or handlers changed; no build or live-client result is claimed.

@@ -1,0 +1,44 @@
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const root = path.resolve(__dirname, '../..');
+function read(p) { return fs.readFileSync(path.join(root, p), 'utf8'); }
+function ok(value, message) { if (!value) throw new Error(message); }
+
+const login = read('AgentServer/AgentServer.Holders/LoginTrafficManager.cs');
+const event = read('AgentServer/AgentServer.Packet/CompetitionEventHandle.cs');
+const serializer = read('AgentServer/AgentServer.Packet.Send/CompetitionEvent_PartyUserInfo.cs');
+const loginAck = read('AgentServer/AgentServer.Packet.Send/LoginUserInfo.cs');
+const report = read('reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md');
+
+const load = login.indexOf('CompetitionEventHandle.LoadPartyOntoAccount(currentAccount);');
+const loginOk = login.indexOf('Client.SendAsync(new LoginUserInfo(currentAccount, logininfo, last));');
+const replay = login.indexOf('CompetitionEventHandle.SendAlreadyJoinedAtLogin(Client, last);');
+ok(load >= 0 && loginOk > load && replay > loginOk,
+   'login must load persisted party state, send LOGIN_OK, then replay PartyUserInfo in that order');
+
+ok(event.includes('TryLoadExistingParty(account.UserNum, out int party, out int sub)'),
+   'PartyType source must remain the persisted UserCompetitionEventPartyInfo lookup');
+ok(event.includes('account.PartyType = (short)party;'),
+   'loaded PartyType must be copied from the persisted row, not hardcoded');
+ok(event.includes('Client.SendAsync(new CompetitionEvent_PartyUserInfo(account.PartyType, sub, info, last));'),
+   'login replay must serialize the account PartyType and resolved sub-party type');
+ok(event.includes('R188607 Type47 gate context queued user={UserNum} partyType={PartyType} subPartyType={SubPartyType} source=UserCompetitionEventPartyInfo'),
+   'R188607 diagnostic must expose the exact queued PartyType');
+ok(event.includes('partyUserInfoSent=false reason=no-persisted-party'),
+   'no-party path must remain explicit and must not fabricate a PartyUserInfo');
+
+const status = serializer.indexOf('ns.Write(0);');
+const party = serializer.indexOf('ns.Write((short)PartyType);');
+const sub = serializer.indexOf('ns.Write((short)SubPartyType);');
+ok(status >= 0 && party > status && sub > party,
+   'PartyUserInfo wire order must remain status, PartyType Int16, SubPartyType Int16');
+ok(!/ns\.Write\s*\(\s*\(short\)\s*14[89]\s*\)/.test(loginAck),
+   'LOGIN_OK must not force TeamIndex 148/149 into an unverified field');
+ok(report.includes('147 < CNetClientManager+0x9788 < 150') &&
+   report.includes('TeamIndex1=148') &&
+   report.includes('receive parsers for Competition Event Party User Info'),
+   'Client gate bounds, resource value and later PartyUserInfo writer must remain documented');
+
+console.log('R188607 Type47 gate source-order acceptance: PASS');
+console.log('INFO: this is a static source guard only; persisted DB value and live Client timing remain unverified.');

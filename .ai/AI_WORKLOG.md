@@ -4293,3 +4293,11 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Failure consumer 0x1417269F0 logs CMissionMsgDispatcher::onRecvMissionGiveRewardFailed[%d][%d], uses the second DWORD as a lookup key in the same +0x28 tree, constructs a failure notification and forwards to optional callback method 0x141734C20.
 - Adapter wrappers 0x1415EB790 and 0x1415EBFF0 call the success and failure consumers. This closes downstream consumer locations but not the network parser: raw629→success and raw66→failure edges, parser field widths/counts and status semantics remain unproven. No ACK shape was inferred from the in-memory callback structures.
 - Appended §8 to R188607_Type47_Mission_GetBtn_Raw370_Contract_Gap.md and linked callback addresses from the G01 task queue. No production Server change. No test/build/CI/DB/live-client execution performed.
+
+
+### 2026-12-22 — G01-001 Type47 gate source-order regression guard
+- Verified current Branch source at HEAD 85bf33cb33188fba8619aa9236299b0f9ab0d73b: LoginProcess loads persisted party state before LOGIN_OK and queues PartyUserInfo after LOGIN_OK.
+- Verified LoadPartyOntoAccount uses TryLoadExistingParty and copies the stored PartyType; SendAlreadyJoinedAtLogin logs the exact R188607 value and sends CompetitionEvent_PartyUserInfo(account.PartyType, sub, ...).
+- Verified serializer order is status Int32, PartyType Int16, SubPartyType Int16. Client evidence in the Type47 control report says PartyUserInfo parser writes PartyType into CNetClientManager+0x9788, which the Type47 activation gate accepts only for 148/149.
+- Added tools/tests/r188607_type47_gate_source_order_acceptance.js and wired it into the manual workflow. Static assertions were checked against current GitHub source readback; no Actions run or build is claimed.
+- No production implementation, DB, shared opcode map or ACK changed. Runtime PartyType and timing still require an actual R188607 login trace.
