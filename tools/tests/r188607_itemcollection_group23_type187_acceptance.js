@@ -24,6 +24,7 @@ ok(handler.includes('i.fdType = @t') && handler.includes('AddWithValue("@t", col
 ok(handler.includes('essenitem_collectionrenewal_itemlist') && handler.includes('tblavataruser'), 'owned collection rows are counted from the collection resource and avatar ownership');
 ok(handler.includes('new PackedItemCollectionValueAck(itemCount, last)'), 'uses the existing ItemCollection inner5 value ACK serializer');
 ok(handler.includes('connectionId={ConnectionId} session={Session}'), 'response diagnostics include connection/session identity');
+ok(handler.includes('ackQueued=true') && handler.indexOf('client.SendAsync(new PackedItemCollectionValueAck') < handler.indexOf('ackQueued=true'), 'response is logged as queued only after SendAsync is invoked');
 ok(connection.includes('MyAtelierGroup23R188607Handle.Handles(wire, packetReader.Buffer)') && connection.includes('MyAtelierGroup23R188607Handle.HandleProtocol(this, packetReader.Buffer, b)'), 'ClientConnection invokes the exact R188607 Group23 adapter');
 const groupRoute = connection.indexOf('MyAtelierGroup23R188607Handle.Handles(wire, packetReader.Buffer)');
 const individualClaimRoute = connection.indexOf('ItemCollectionR188607Handle.Handles(wire, packetReader.Buffer)');
