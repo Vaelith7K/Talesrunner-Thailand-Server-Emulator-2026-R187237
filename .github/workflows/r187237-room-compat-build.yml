@@ -38,6 +38,9 @@ jobs:
       - name: Validate R188607 My Atelier Group23 to CollectionType187 mapping
         run: node tools/tests/r188607_itemcollection_group23_type187_acceptance.js
 
+      - name: Validate R188607 Atelier Category Group21 to CollectionType175 mapping
+        run: node tools/tests/r188607_atelier_category_group21_type175_acceptance.js
+
       - name: Validate R188607 My Atelier reward capture isolation
         run: node tools/tests/r188607_myatelier_itemcollection_reward_capture_acceptance.js
 

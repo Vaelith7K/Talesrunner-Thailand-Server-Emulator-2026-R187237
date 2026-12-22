@@ -668,6 +668,14 @@ namespace AgentServer.Network.Connections
 					MyAtelierGroup23R188607Handle.HandleProtocol(this, packetReader.Buffer, b);
 					return;
 				}
+				// R188607 Atelier Collection Category refresh uses raw2169/inner2/CollectionGroup21/flag0.
+				// Client resources map Group21 to CollectionType175; never pass group21 as fdType21.
+				if (isR188607Profile && CurrentAccount != null && CurrentAccount.isLogin
+					&& AtelierCategoryGroup21R188607Handle.Handles(wire, packetReader.Buffer))
+				{
+					AtelierCategoryGroup21R188607Handle.HandleProtocol(this, packetReader.Buffer, b);
+					return;
+				}
 				// R188607 My Atelier individual reward: raw ItemCollection 2169 / inner 6.
 				// Its Client consumes EVENT_REWARD_ACK inner 7 (status + count + reward pairs),
 				// unlike the generic theme-value ACK inner 5. Capture before logical 2177
