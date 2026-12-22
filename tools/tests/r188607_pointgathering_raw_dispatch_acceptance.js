@@ -18,6 +18,11 @@ ok(handler.includes('return requestCommand == 0 ? 1 : -1;'),
    'only the proven Mission/Lottery command-0 => Client receive command-1 pairing is recorded');
 ok(handler.includes('expectedResponseCommand={ExpectedResponseCommand}'),
    'capture logs the source-grounded response selector without guessing other command pairs');
+ok(handler.includes('secondArgument={SecondArgument}') &&
+   handler.includes('int secondArgument = argumentBytes >= 8'),
+   'capture records the second Int32 for confirmed two-argument nested request builders');
+ok(handler.includes('return requestCommand == 0 ? 1 : -1;'),
+   'command 5 is not assigned an ACK merely because its Client receive selector is also 5');
 ok(!/pgNum\s*=\s*(82|87)\b/i.test(handler),
    'adapter does not hardcode either parent PPVer2 PGNum87 or Mission-page PGNum82');
 
