@@ -2566,3 +2566,15 @@ The uploaded Library contains several similarly named CSV artifacts that are **n
 ### Engineering action
 - Corrected the source header comment in `R188607OpcodeTable.cs` to pin the exact tracked CSV blob, row count, 742 exact-name matches, one explicit alias, and the distinction between Client raw IDs and legacy logical handler IDs.
 - No opcode values, routing, handler behavior, ACK serializer, or database code changed.
+
+
+## 2026-12-22 — Correct the capture-route claim to match what the server can prove
+
+Re-read the live `ClientConnection.cs` branch. The seven-opcode capture is entered only when the profile is R188607, the account exists and is logged in, and the original raw wire opcode matches the seven-value allowlist. It then calls `EventChannelRenewalR188607Handle.Handle(...)` and returns before the shared logical dispatcher. The handler logs the full decrypted frame and deliberately sends no ACK.
+
+This proves that one of the seven raw requests reached the R188607 server connection and was consumed by this handler. It does **not** prove which GUI control or page caused it. There is no UI-origin field in the handler arguments or log. The previous inline comment saying this proves what “the Event UI actually emits” overstated the evidence and has been corrected.
+
+### Runtime implication
+If one of these requests is emitted during Event Page bootstrap, its no-ACK behavior is a plausible direct reason for a loading state to remain incomplete. That conditional is not upgraded to a confirmed root cause until a capture correlates the request with opening the page and the Client parser identifies the required ACK body. The route itself is confirmed; the request's UI origin and bootstrap ordering are not.
+
+No dispatch condition, opcode, packet handling, or response behavior changed.

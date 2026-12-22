@@ -671,10 +671,10 @@ namespace AgentServer.Network.Connections
 					SeasonPassR188607Handle.HandleProtocol(this, packetReader.Buffer);
 					return;
 				}
-				// First-pass EventChannelRenewal capture: route by the verified R188607
-				// raw Client opcode before the legacy logical switch. Payload serializers
-				// and ACK bodies remain deliberately withheld until their Client contract
-				// is verified; this path proves which requests the Event UI actually emits.
+				// First-pass R188607 Event Channel capture: route by the verified raw Client
+				// opcode before the legacy logical switch. This proves which raw requests
+				// reach this profile's server connection; it does not attribute them to a
+				// specific UI control/page. Payload serializers and ACK bodies remain withheld.
 				if (isR188607Profile && CurrentAccount != null && CurrentAccount.isLogin
 					&& EventChannelRenewalR188607Handle.Handles(wire))
 				{

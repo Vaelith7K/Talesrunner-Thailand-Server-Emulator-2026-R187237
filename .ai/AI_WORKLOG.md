@@ -4366,3 +4366,12 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Resolved duplicate Library CSV ambiguity: base and `(1)` are 2,450-row variants; `(2)` is 2,457 rows and agrees with the tracked repository artifact. The tracked repository file is the provenance anchor, not a similarly named local upload.
 - Corrected the header comment in `AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs` with exact source blob, row count, match count and raw-vs-logical meaning.
 - No opcode values, handler logic, ACK, SQL, or runtime behavior changed.
+
+
+## 2026-12-22 — Corrected R188607 Event Channel capture-route evidence claim
+
+- Re-read the exact ClientConnection branch. Its predicates are R188607 profile + logged-in account + raw opcode in the seven-value allowlist; it invokes the capture handler and returns before the shared logical switch.
+- The capture handler logs the frame and intentionally sends no ACK. It has no UI-origin argument or telemetry.
+- Corrected the inline ClientConnection comment: this route proves which raw requests reach the R188607 connection, not which Event UI page/control emitted them.
+- Recorded the conditional consequence only: if one of these requests occurs during page bootstrap, the no-ACK route may explain a waiting/blank UI, but the causal link requires an action-correlated capture and Client ACK parser contract.
+- No dispatch predicate, opcode mapping, packet behavior, serializer, or DB code changed.
