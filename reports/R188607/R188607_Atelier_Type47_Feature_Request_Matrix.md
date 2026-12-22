@@ -149,3 +149,34 @@ R188607 PPv2 selects `PGNum=87`. Client `essenpointgathering.txt` row 87 is “A
 - Candidate profile raw370→logical733 and logical840→raw629 are not explicitly approved RX/TX pairs. The broad test resolver does include the full R188607 table; do not mistake that for explicit approval.
 - The existing logical733 handler reads kind9/row key, calls `usp_mission_GiveRewardEx`, then indexes `User.Mission.MissionInfo` for non-daily missions. Ordinary mission hydration excludes MissionKind9. Whether a separate kind9 add/load path is invoked by this page is unknown; no production mapping/handler change is made.
 - Detailed evidence and gaps: `R188607_Type47_Mission_GetBtn_Raw370_Contract_Gap.md`.
+
+
+## 2026-12-22 — Atelier GUI resource dependency closure audit
+
+The Research repository tree at revision 9be91d63932e102f3f6e887f44d81dd665279d94 was compared against printable resource-path strings extracted from the packed GUI files. Relative paths were normalized against each GUI's directory; embedded Windows working-copy paths were normalized to their repository-relative gui2/gui3 paths. This is a tracked-repository dependency check, not a check of the user's installed Client resource directory.
+
+| GUI surface | GUI blob SHA | Extracted resource references | Present in Research tree | References not present in Research tree |
+|---|---|---:|---:|---|
+| Atelier root lobby | 5282d6ebec169a4de6b76452642d3c81837b2216 | 9 | 8 | common gui/Total/1024_BaseFrame02.png |
+| Atelier Mission | 7ae1a6ec928541ccb3e2970a11303f87e5b3e4ea | 9 | 6 | common BaseFrame02, Frame_Bottom_CharacterInfoDlg, Total_Img02 |
+| Atelier Auction main | d9ca496c3f9a4bc808e9bb8894331e972749371f | 10 | 5 | three common GUI assets and two gui2/2022_Dimension button images |
+| Atelier Auction Bidding popup | e06af5ac3f5c9ad5ed3fca3f626f71b9cd544e6b | 4 | 1 | common BaseFrame02, common total button, gui2/2022_Dimension base image |
+| Atelier Auction Ready popup | b5bd3c112b72549b30c01a4d3d67524173041da8 | 5 | 1 | common BaseFrame02, common FrameBase image, common total button, gui2/2022_Dimension base image |
+| My Atelier | 50e093b413b4dd8640ba1df88e17254c6893cebb | 10 | 7 | three common GUI assets |
+| Atelier Season Pass | da8f4d01f9261d1643f6ca00df94fbb6e8f821ef | 12 | 7 | three common GUI assets, one gui3/2020underworld image, one gui2/2021_emotionisland item dialog |
+| Atelier Collection | 033a67b337a422898b6b5660f9d2943fb239576a | 9 | 6 | three common GUI assets |
+| Atelier Exchange | 4e9658bca31d5e18e0d1dfab5f1d4842e6bf78cf | 10 | 5 | three common GUI assets, one gui2/2022_jscompany item dialog, one legacy general-store button image |
+
+### Interpretation
+
+- The Atelier root GUI's 2025-specific local images and both referenced 2024 Nightmare GUI dependencies are present in the Research tree. Its only unresolved reference in this comparison is the generic BaseFrame02 asset.
+- The Mission GUI's 2025-specific local image references and its two 2024 Nightmare child-dialog dependencies are present. Its other unresolved references are common GUI assets, not missing 2025 Atelier Mission files.
+- Auction and Season Pass GUI files intentionally retain some older gui2 image/item-dialog references. Their absence from this Research snapshot does not prove the user's installed Client lacks them.
+- The Research repository is not a complete installed Client resource pack: common gui/Total and gui/FrameBase assets are not tracked at the referenced paths. These results must not be reported as confirmed missing files on the user's machine.
+- No evidence from this pass shows that the root Atelier GUI's 2025-specific dependency is missing. The audit therefore does not establish a resource-load failure as the reason the Event page is blank.
+
+### G01 implication
+
+Keep the resource dependency check separate from the Type47 gate diagnosis. First correlate the same login/session's queued PartyType with the raw2170 command4 activation capture. If command4 is observed, the Type47 gate passed and the next inspection target is the actual installed Client resource resolution/log for the root GUI's common BaseFrame02 dependency. Do not copy legacy GUI assets into the Server repository or rewrite GUI paths based only on the incomplete Research snapshot.
+
+No Client resource, Server production code, opcode mapping, database object or runtime setting was changed by this audit.

@@ -4403,3 +4403,14 @@ No production source, packet ordering, DB row, opcode map or runtime setting was
 - Separated parent Type47 activation (2169/2170) from MissionBtn child bootstrap (2184 command0) and the seven generic EVENT_CHANNEL manifest values (no proven Atelier outbound builder).
 - Extended tools/tests/r188607_type47_gate_source_order_acceptance.js with static assertions for the ClientConnection receive actor, successful LoginProcess call path and TCP write submission. Test not executed; no build/live test claimed.
 - Updated Type47 gate parameter and control-separation reports with exact evidence and remaining boundaries. No production code, DB, opcode, packet, runtime setting or PartyType value changed.
+
+
+## 2026-12-22 — G01-002 Atelier GUI resource dependency closure
+
+- Retrieved the packed GUI resources from Research main revision 9be91d63932e102f3f6e887f44d81dd665279d94 and extracted printable resource paths from nine Type47 GUI surfaces: root lobby, Mission, Auction main/Bidding/Ready, My Atelier, Season Pass, Collection and Exchange.
+- Normalized relative and embedded Windows paths and compared every extracted GUI/image dependency against the Research repository tree.
+- Confirmed all extracted 2025 Atelier-specific root-lobby local assets and both root 2024 Nightmare child-GUI dependencies are present in the Research tree. The root GUI's only unresolved path in this snapshot is common gui/Total/1024_BaseFrame02.png.
+- Mission's 2025 local assets and both 2024 Nightmare child dialogs are present; remaining unresolved paths are shared common GUI assets. Auction/Season Pass retain legacy gui2/2022_Dimension, gui2/2021_emotionisland and gui3/2020underworld dependencies not tracked in this Research snapshot.
+- Explicitly classified these as repository-snapshot absences, not proof of missing files in the installed Client. No evidence yet ties them to the blank Event page.
+- Appended the dependency matrix and evidence boundary to R188607_Atelier_Type47_Feature_Request_Matrix.md. No GUI path, resource, Server code, DB or mapping changed.
+- Next discriminator remains same-session PartyType diagnostic plus raw2170 command4 capture; only if activation passes should installed-client resource resolution for BaseFrame02 be investigated.
