@@ -311,3 +311,10 @@ R188607 `ItemHandle.getCharacterAvatarItem` is the existing `usp_getCharacterAva
 - Detailed crosswalk: `reports/R188607/R188607_Type47_Mission_vs_PPVer2_PointGathering_Config_Lineage.md`. Raw2184 remains capture-only.
 
 - Regression guard added to `tools/tests/r188607_pointgathering_raw_dispatch_acceptance.js`: the raw2184 adapter must not hardcode PGNum82 or PGNum87. The script remains wired to the manual workflow and has not been executed.
+
+
+### R188607 G01 Mission RewardBtn / raw2184 command5 (2026-12-22)
+- Mission secondary interface vtable `0x141CE54D8` slot +0x28 → dispatcher `0x140211CD0`; RewardBtn branch reads integer GUI property `rewardPoint` and calls raw2184 builder `0x140757410` at `0x14021204A`.
+- Request body order: nested cmd5, arg0=Mission loader PGNum (original page object +0x1A0), arg1=integer `rewardPoint` property. The property meaning/runtime value remains open. Reward dialog resource is linked from `2025_atelier_mission.gui` to 2024 Nightmare reward dialog blob `2a7e2fc3579b0d2ff659b6c5b21ed50c2fa4bf2`.
+- Incoming selector5 parser reads status/key/value, updates keyed Client record +0x0C and calls +0x30B0. Do not assume this selector is the ACK for outbound command5; expectedResponseCommand stays -1.
+- Raw2184 Server capture now logs both Int32 args for 8-byte requests. No ACK/DB/reward implementation; see raw2184 protocol report §11.
