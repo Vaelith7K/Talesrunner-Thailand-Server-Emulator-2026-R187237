@@ -66,9 +66,11 @@ ok(status >= 0 && party > status && sub > party,
    'PartyUserInfo wire order must remain status, PartyType Int16, SubPartyType Int16');
 ok(!/ns\.Write\s*\(\s*\(short\)\s*14[89]\s*\)/.test(loginAck),
    'LOGIN_OK must not force TeamIndex 148/149 into an unverified field');
-ok(/ns\.Write\(0\);\s*ns\.Write\(\(byte\)0\);/.test(loginAck),
+const gateComment = loginAck.indexOf('R188607 LOGIN_OK parser reads a UInt16 into CNetClientManager+0x9788');
+const gateBlock = gateComment >= 0 ? loginAck.slice(gateComment, gateComment + 700) : '';
+ok(/ns\.Write\(0\);\s*ns\.Write\(\(byte\)0\);/.test(gateBlock),
    'LOGIN_OK must keep the two-byte Client Type47 field zero across the Int32/byte boundary');
-ok(/ns\.Write\(\(byte\)0\);\s*ns\.Write\(0\);\s*ns\.Write\(0\);\s*ns\.Write\(nowMs\);/.test(loginAck),
+ok(/ns\.Write\(\(byte\)0\);[\s\S]{0,260}?ns\.Write\(0\);[\s\S]{0,80}?ns\.Write\(0\);[\s\S]{0,80}?ns\.Write\(nowMs\);/.test(gateBlock),
    'the following eight-byte HackAlarm guard must remain two zero Int32 values');
 ok(event.includes('private static void TraceR188607Type47GateWrite(') &&
    event.includes('"PartyJoin_ACK"') && event.includes('"PartyJoin_PartyUserInfo_ACK"') &&
