@@ -4308,3 +4308,9 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Rechecked R188607 Research resource eventchannelgameroomui.data entry 8: TeamIndex1=148 and SingleTeamCountRoomKind=392,393,394,395,396,397,398,399,400. Catalogue row 2025Atelier,45,47 is separately recorded.
 - Created reports/R188607/R188607_Type47_Gate_Configurable_Parameters.md with exact source paths, Research/Server revisions, blob SHAs, raw values, units/types, known meaning, unknowns, and links to status/task/test reports.
 - Expanded the static source-order test to guard the latest-join SQL field provenance. No SQL/DB schema or PartyType values were changed; no live DB or Client evidence is claimed.
+
+
+### 2026-12-22 — G01-001 database evidence boundary
+- Read database/reference-dumps/README.md and confirmed the supplied main tr_game_db SQL dump is only an LFS pointer, not available SQL bytes. The declared LFS object is 175,143,181 bytes with SHA-256 0777dd38e1bfa7884d05abf82eb3d3a7f5f82439f265d2390d94b5e1d0a08076.
+- The separate 2026-09-23 tr_game_db_log dump contains eight log-table definitions and no row data; it cannot prove UserCompetitionEventPartyInfo/EssenCompetitionEventSubParty schema or rows. The make_db file only creates database names.
+- Recorded this evidence boundary in the Type47 configurable-parameter report and active task. No 2021 schema was substituted; no DB or party data was modified.

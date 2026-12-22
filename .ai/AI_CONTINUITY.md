@@ -342,3 +342,9 @@ R188607 `ItemHandle.getCharacterAvatarItem` is the existing `usp_getCharacterAva
 - Added reports/R188607/R188607_Type47_Gate_Configurable_Parameters.md as the separate parameter record. It records Client gate bounds 147/150, accepted values 148/149, Atelier TeamIndex1=148, the exact UserCompetitionEventPartyInfo query and field provenance, plus login send ordering and unknown live values.
 - Client Research source revision: 9be91d63932e102f3f6e887f44d81dd665279d94; eventchannelgameroomui.data blob 59292289933525e04f2045dc4351014e89d68094; eventchannellistinfo.txt blob dc0c791fc8dc394cb2e49cf7dbb3dd3521e8e3c6.
 - The parameter report distinguishes Client constants from persisted Server state and does not claim that the live PartyType equals TeamIndex1. It preserves unresolved DB values and packet timing.
+
+
+### G01-001 database evidence boundary
+- Read database/reference-dumps/README.md. The supplied main tr_game_db dump is only a Git LFS pointer (object SHA-256 0777dd38e1bfa7884d05abf82eb3d3a7f5f82439f265d2390d94b5e1d0a08076; declared 175,143,181 bytes), not accessible SQL content.
+- The 2026-09-23 log DB dump contains eight log-table definitions and no row data; it is not evidence for UserCompetitionEventPartyInfo or EssenCompetitionEventSubParty. The make_db file only creates databases.
+- Added this boundary to the Type47 gate configurable-parameter report. Party table schema, indexes and actual values remain unknown; no legacy 2021 schema was substituted.
