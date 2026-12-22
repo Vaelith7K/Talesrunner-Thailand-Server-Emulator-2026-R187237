@@ -400,3 +400,113 @@ The optional Int64 stored at manager `+0x18` is also consumed by timer-update fu
 - The selected Atelier GUI resource still contains raw integer `JoinWaitTime=5`, `BiddingTime=10`, `BreakTime=5` with an unspecified unit. Those values do not identify the current runtime phase or supply the Unix-millisecond deadline.
 - No matching authoritative R188607 Auction state/attendance/settlement row source was identified. ACK7 records, bid/cost validation and transaction boundaries remain unresolved.
 - Therefore `TRAuctionR188607Handle` remains capture-only. Do not synthesize ACK5/ACK7 or promote raw2170/ACK mappings from the newly established clock format alone.
+
+## 14. 2026-12-23 — Atelier Collection Category Group21 → CollectionType 175 crosswalk
+
+### Client configuration and schedule
+
+Source: `script/eventchannel/winter2025/atelier_collection_category.data`  
+Client repository: `Vaelith7K/TalesRunner-R188607-Server-Research`, revision `9be91d63932e102f3f6e887f44d81dd665279d94`  
+Blob SHA: `b4175e65528d38bb091671dc4defe2776e642a3e`
+
+| Field | Exact value | Format / unit | Confirmed role and evidence limit |
+|---|---:|---|---|
+| `Gui_MainDlg` | `gui3/2025_Atelier/Lobby/2025_Atelier_Collection_Category.gui` | Resource path | Main Atelier Collection Category panel. |
+| `Gui_ItemPiece` | `gui3/2025_Atelier/Lobby/2025_Atelier_Collection_Category_ItemDlg.gui` | Resource path | Item detail piece. |
+| `Gui_RewardPiece` | `gui3/2025_Atelier/Lobby/2025_Atelier_Collection_Category_RewardDlg.gui` | Resource path | Reward detail piece. |
+| `HARVEST_ITEM_TYPE` | `386` | Integer | Exact Client value; the Server business meaning is not inferred by this read handler. |
+| `DefaultTab` | `1` | Integer | Default tab index. |
+| `CollectionGroup` | `21` | Integer | Group key sent in ItemCollection inner2 refresh requests. It is not the item-list `fdType`. |
+| `GuideBtnDesc` | `Rare : 1 / Unique : 3 / Legendary : 5 / Prestige : 10` | UI text | Exact guide text. Its matching point weights are cross-checked against the rank resource below; do not treat the string alone as a transaction rule. |
+| `RewardPointFormat` | `{}P` | UI format string | Client display format; not a Server amount or database format. |
+| `TabData[0].Index` | `1` | Integer | First tab. |
+| `TabData[0].TabBtnName` | `TabBtn1` | Control name | Selected category tab control. |
+| `TabData[0].DisableImg` | `TabBtn1DisImg` | Control name | Disabled-state image control. |
+| `TabData[0].CollectionType` | `175` | Integer | Item-list type used by this category. Keep distinct from CollectionGroup 21. |
+| `TabData[0].Schedule_Start` | `2025-12-09 00:00:00` | `yyyy-MM-dd HH:mm:ss` | Exact configured date-time string. Timezone and boundary inclusivity are not specified. |
+| `TabData[0].Schedule_End` | `2027-06-11 05:00:00` | `yyyy-MM-dd HH:mm:ss` | Exact configured date-time string. Timezone and boundary inclusivity are not specified. |
+| `TabData[0].DisMent` | empty string | String | Exact empty configured value; do not infer a fallback or unlimited meaning. |
+
+### Group/type catalog and item mapping
+
+Source: `script/collectionrenewal/essenitem_collectionrenewal_group.txt`  
+Blob SHA: `8bd49d1edf57bb9ee4a3c433e519447b9c6646df`
+
+Header: `fdGroup,fdType,fdName`. The exact row is `21,175,\"คอลเลกชั่นแชนแนลฤดูหนาว 2025 ทั้งหมด\"`; this establishes `fdGroup=21` → `fdType=175`. This Group21/Type175 pair is not the My Atelier Group23/Type187 pair documented in §10.
+
+Source: `script/collectionrenewal/essenitem_collectionrenewal_itemlist.txt`  
+Blob SHA: `ce31438e0375740a427c916f8d2d0c301b42fcad`
+
+Header: `fdItemNum,fdItemRank,fdBonusPoint,fdID,fdUse,fdType`. The Client snapshot has 33 rows with `fdType=175`; all 33 have `fdUse=true`, `fdBonusPoint=0`, and 33 distinct `fdID` CollectionNum values. The exact rows are:
+
+| fdItemNum | fdItemRank | fdBonusPoint | fdID (CollectionNum) | fdUse | fdType |
+|---:|---:|---:|---:|---|---:|
+| 128859 | 136 | 0 | 1000 | true | 175 |
+| 132442 | 136 | 0 | 1002 | true | 175 |
+| 132444 | 135 | 0 | 501 | true | 175 |
+| 132446 | 134 | 0 | 13 | true | 175 |
+| 132448 | 134 | 0 | 12 | true | 175 |
+| 132450 | 134 | 0 | 11 | true | 175 |
+| 132452 | 134 | 0 | 10 | true | 175 |
+| 132454 | 134 | 0 | 9 | true | 175 |
+| 132456 | 135 | 0 | 500 | true | 175 |
+| 132489 | 136 | 0 | 1004 | true | 175 |
+| 132491 | 136 | 0 | 1003 | true | 175 |
+| 132493 | 137 | 0 | 5003 | true | 175 |
+| 132495 | 137 | 0 | 5002 | true | 175 |
+| 132497 | 137 | 0 | 5001 | true | 175 |
+| 132499 | 137 | 0 | 5000 | true | 175 |
+| 132534 | 136 | 0 | 1011 | true | 175 |
+| 132536 | 136 | 0 | 1010 | true | 175 |
+| 132538 | 136 | 0 | 1009 | true | 175 |
+| 132540 | 136 | 0 | 1008 | true | 175 |
+| 132542 | 136 | 0 | 1007 | true | 175 |
+| 132544 | 136 | 0 | 1006 | true | 175 |
+| 132546 | 136 | 0 | 1014 | true | 175 |
+| 132548 | 136 | 0 | 1013 | true | 175 |
+| 132550 | 136 | 0 | 1012 | true | 175 |
+| 132609 | 134 | 0 | 8 | true | 175 |
+| 132611 | 134 | 0 | 7 | true | 175 |
+| 132613 | 134 | 0 | 6 | true | 175 |
+| 132615 | 134 | 0 | 5 | true | 175 |
+| 132617 | 134 | 0 | 4 | true | 175 |
+| 132619 | 134 | 0 | 3 | true | 175 |
+| 132621 | 134 | 0 | 2 | true | 175 |
+| 132623 | 134 | 0 | 1 | true | 175 |
+| 133210 | 136 | 0 | 1001 | true | 175 |
+
+Comparison: this snapshot contains only three unrelated `fdType=21` rows (`fdItemNum=113353/113355/113357`, `fdID=70/71/72`). Passing CollectionGroup 21 directly into `fdType` therefore selects the wrong legacy subset.
+
+### Rank/point cross-check
+
+Source: `script/collectionrenewal/essenitem_collectionrenewal_itemrank.txt`  
+Blob SHA: `5b464de66c18dbb1c3272a54ce260f269797d47b`
+
+| fdItemRank | fdName (resource text) | fdPoint | rows in the Type175 itemlist |
+|---:|---|---:|---:|
+| 134 | `2025 겨울 전체 컬렉션(레어)` | 1 | 13 |
+| 135 | `2025 겨울 전체 컬렉션(유니크)` | 3 | 2 |
+| 136 | `2025 겨울 전체 컬렉션(레전)` | 5 | 14 |
+| 137 | `2025 겨울 전체 컬렉션(프레)` | 10 | 4 |
+
+The rank resource's `fdPoint` values match the displayed `GuideBtnDesc` weights (Rare 1, Unique 3, Legendary 5, Prestige 10). This is a Client resource cross-check, not proof of an independent Server reward formula. The Group21 read adapter returns a count of distinct CollectionNum IDs only; it does not calculate these point values.
+
+### Client request, Server mapping and ACK behavior
+
+Client executable `trgame_unpacked(1).exe` (SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8d8ff4382358b241713057a4`) call-chain notes preserved in `.ai/AI_CONTINUITY.md`: `OnRecvContentsMileageReceiveReward` and `onRecvMissionGiveRewardOK` both call ItemCollection builder `0x1407592B0` with theme/CollectionGroup `21` and flag `0`. This is a post-notification refresh path, separate from My Atelier's initial Group23 read and from inner6 individual reward claim.
+
+Wire request: outer raw `2169` → logical ItemCollection `2177`; body `inner=2:Int32`, `CollectionGroup=21:Int32`, `flag=0:Byte`, plus the trailing sequence byte in the decrypted frame. The existing generic Server query used the group value directly as `fdType`; the new R188607-only adapter intercepts the exact 12-byte frame and maps CollectionGroup 21 to CollectionType 175.
+
+The adapter queries `COUNT(DISTINCT i.fdID)` over `essenitem_collectionrenewal_itemlist` joined to `tblavataruser` on `u.fdItemDescNum=i.fdItemNum`, filtered by user, `i.fdType=175` and `i.fdUse=1`. It queues the existing `PackedItemCollectionValueAck` inner5/status0/value response, whose status/value field order matches the Client inner5 parser documented in §12. Invalid user number or database failure is not treated as an empty collection: the adapter logs `ackSent=false` and withholds the ACK.
+
+The handler is separate from `MyAtelierGroup23R188607Handle` (Group23→Type187), the Group23 handler remains unchanged, and Generic `LobbyHandle`/other theme IDs/other profiles remain unchanged. No reward is granted and no point total is calculated by this refresh path.
+
+### Safety and unresolved meanings
+
+- Keep `CollectionGroup=21` and `CollectionType=175` as separate identifiers. Do not reuse Group23→187 or infer `fdType=21` from the raw request.
+- Do not extend the mapping to other `inner` values, flags, groups, PGNum values or client profiles.
+- The schedule strings use `yyyy-MM-dd HH:mm:ss`; timezone and inclusive/exclusive boundaries are not specified. `HARVEST_ITEM_TYPE=386` is recorded as a raw identifier only.
+- The 33-row/33-ID counts are from the checked-in Research Client resource snapshot, not the deployed Server DB. Live DB cardinality, user inventory duplicate distribution, callback/UI consumption, Windows build and live R188607 Client behavior remain unverified.
+- Individual Collection Category reward/claim flows are not implemented by this group read adapter; this handler only answers the identified Group21 refresh read.
+
+See [G01 Type47 status](R188607_Lobby_Event_Control_Separation_Type47.md) and [feature matrix](R188607_Atelier_Type47_Feature_Request_Matrix.md) for the Server route and acceptance boundary.
