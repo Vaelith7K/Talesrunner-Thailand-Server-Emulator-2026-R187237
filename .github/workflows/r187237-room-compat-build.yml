@@ -32,6 +32,9 @@ jobs:
       - name: Validate R188607 TR Auction raw dispatch isolation
         run: node tools/tests/r188607_tr_auction_raw_dispatch_acceptance.js
 
+      - name: Validate R188607 TR Auction Server clock domain
+        run: node tools/tests/r188607_tr_auction_server_clock_domain_acceptance.js
+
       - name: Validate R188607 My Atelier Group23 to CollectionType187 mapping
         run: node tools/tests/r188607_itemcollection_group23_type187_acceptance.js
 

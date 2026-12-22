@@ -4533,3 +4533,10 @@ No production source, packet ordering, DB row, opcode map or runtime setting was
 - Changed DB error/invalid user handling to withhold ACK5 with correlated `ackSent=false`; successful zero remains a valid status0/value0 response.
 - Added regression assertions for distinct-ID count and failure-return-before-send order; updated configurable parameter report §12, G01 status/matrix, task board and continuity. No shared query, ACK serializer, opcode map or DB schema changed.
 - Evidence remains static source/binary inspection and GitHub write/readback; tests have not been executed in Node/GitHub Actions, no Windows Release build, DB runtime query or live Client test is claimed.
+
+## 2026-12-23 — G01 TR Auction server-clock and ACK5 state trace
+
+- Traced Client `CTRNetEventHandler::onRecvServerTime` at `0x1415CE570`, vtable `+0x2F0`, into Clock manager `0x140ECD820` / synchronization routine `0x140ECD890`. The synchronized clock takes an Int64 Server timestamp and compares it with local high-resolution time in milliseconds.
+- Verified active Server GET_SERVER_TIME path: raw762→logical716 dispatches to `LobbyHandle.HandlePingTime`; handler uses `DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()` and sends `PingTime`; the serializer writes logical ACK1287 then Int64; profile TX map outputs raw1926. This, not the separate `eServer_GET_SERVER_TIME_ACK` serializer, is the active handler path.
+- Traced Auction ACK5 consumer: callback stores optional Int64 at manager +0x18 and state/time pair at +0x20/+0x28. State 1/2/3/4/5 display behavior mapped; state2 and optional +0x18 are consumed as deadline-like values against synchronized time. The timer displays MM:SS from millisecond deltas.
+- Updated Auction protocol trace §31, separate configurable parameter report §13, G01 status/matrix, NEXT_TASKS, continuity and worklog. Added a focused manual-workflow source-acceptance test for the Server-time path and raw mapping; no Auction ACK/handler was implemented because authoritative state/deadline data is still missing.
