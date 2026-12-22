@@ -15,6 +15,8 @@ const rxResolver = read('AgentServer/AgentServer.Structuring.Opcode/OpcodeRxReso
 const txResolver = read('AgentServer/AgentServer.Structuring.Opcode/OpcodeTxResolver.cs');
 const connection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
 const mission = read('AgentServer/AgentServer.Packet/Mission.cs');
+const rowClaim = read('AgentServer/AgentServer.Packet/Type47MissionRowClaimR188607Handle.cs');
+const project = read('AgentServer/AgentServer.csproj');
 const missionHolder = read('AgentServer/AgentServer.Holders/MissionHolder.cs');
 const rewardAck = read('AgentServer/AgentServer.Packet.Send/MissionGiveReward_ACK.cs');
 const optionalAck = read('AgentServer/AgentServer.Packet.Send/UserOptionalMissionInfo_ACK.cs');
@@ -64,10 +66,27 @@ ok(rxResolver.includes('R188607OpcodeTable.ApprovedRxEntries') &&
    txResolver.includes('R188607BroadTestMappingSet.TxEntries'),
    'RX/TX resolvers select explicit approval lists or broad-test lists separately');
 
+ok(rowClaim.includes('RawOuterOpcode = 370') && rowClaim.includes('MissionKind = 9'),
+   'fail-closed adapter is restricted to the proven raw370 mission-kind-9 request');
+ok(rowClaim.includes('ReadInt32LE(packet, 6)') && rowClaim.includes('rowKey={RowKey}'),
+   'adapter captures the second Int32 row key without assigning an unproven meaning');
+ok(rowClaim.includes('connectionId={ConnectionId} session={Session}') &&
+   rowClaim.includes('candidateRawSuccessAck=629 candidateRawFailureAck=66'),
+   'capture logs connection identity and labels raw629/raw66 as candidates only');
+ok(rowClaim.includes('ackSent=false dbMutation=false') && !rowClaim.includes('SendAsync(') &&
+   !rowClaim.includes('SendAsyncRaw(') &&
+   !/MySqlConnection|MySqlCommand|ExecuteNonQuery|ExecuteScalar|mission_GiveRewardEx/.test(rowClaim),
+   'adapter sends no ACK and performs no DB/reward mutation');
+ok(project.includes('AgentServer.Packet\\Type47MissionRowClaimR188607Handle.cs'),
+   'new raw370 guard is compiled by AgentServer.csproj');
+
+const rowGuard = connection.indexOf('Type47MissionRowClaimR188607Handle.Handles(wire, packetReader.Buffer)');
 const route = connection.indexOf('case Opcodes.eServer_MISSION_GIVE_REWARD_REQ:');
 const call = connection.indexOf('Mission.Handle_MissionGiveReward(this, packetReader, b)', route);
-ok(route >= 0 && call > route,
-   'logical733 dispatches to the existing Mission reward handler');
+ok(rowGuard >= 0 && route > rowGuard && call > route,
+   'R188607 kind-9 raw370 is intercepted before logical733 legacy Mission reward dispatch');
+ok(connection.includes('Type47MissionRowClaimR188607Handle.HandleProtocol(this, packetReader.Buffer)'),
+   'ClientConnection invokes the R188607 raw370 guard');
 
 const handlerStart = mission.indexOf('public static void Handle_MissionGiveReward');
 const handlerEnd = mission.indexOf('public static void Handle_GetGuildMissionList', handlerStart);
@@ -117,4 +136,4 @@ ok(rewardAck.includes('ns.Write(info.type)') &&
    'existing success serializer writes five Int32 values per reward item');
 
 console.log('R188607 Type47 Mission raw370 contract-gap acceptance: PASS');
-console.log('INFO: raw370/629 are candidate mappings only; not explicitly approved. Kind9 hydration, failure ACK and live DB contract remain open.');
+console.log('INFO: R188607 raw370 kind9 is captured before logical733; no mapping approval, ACK or DB mutation. raw629/raw66 parsers and live DB contract remain open.');

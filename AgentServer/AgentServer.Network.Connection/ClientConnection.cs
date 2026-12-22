@@ -651,6 +651,15 @@ namespace AgentServer.Network.Connections
 				}
 				bool isR187237Profile = string.Equals(Profile.ProfileId, "R187237", StringComparison.OrdinalIgnoreCase);
 				bool isR188607Profile = string.Equals(Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase);
+				// Type47 Mission row GetBtn / AllGetBtn uses raw370 [kind=9,rowKey].
+				// Intercept only this R188607 request before broad mapping can dispatch
+				// logical733 into the legacy MissionGiveReward stored-procedure path.
+				if (isR188607Profile && CurrentAccount != null && CurrentAccount.isLogin
+					&& Type47MissionRowClaimR188607Handle.Handles(wire, packetReader.Buffer))
+				{
+					Type47MissionRowClaimR188607Handle.HandleProtocol(this, packetReader.Buffer);
+					return;
+				}
 				// R188607 My Atelier individual reward: raw ItemCollection 2169 / inner 6.
 				// Its Client consumes EVENT_REWARD_ACK inner 7 (status + count + reward pairs),
 				// unlike the generic theme-value ACK inner 5. Capture before logical 2177

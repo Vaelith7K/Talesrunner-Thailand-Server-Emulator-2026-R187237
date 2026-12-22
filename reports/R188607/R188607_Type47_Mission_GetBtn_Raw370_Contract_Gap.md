@@ -168,3 +168,18 @@ This establishes the downstream callback/consumer layer, not the network receive
 - Success/failure callback endpoints and their high-level in-memory input shapes are now identified.
 - Still unresolved: raw629 parser, raw66 parser, exact parser-to-callback edges, status/result meanings, whether an error callback is selected for missing row key, and the exact match to the existing Server MissionGiveReward_ACK serializer.
 - No opcode allowlist, Server handler, ACK serializer, SQL procedure or DB schema was changed.
+
+## 9. 2026-12-22 — Fail-closed raw370 guard added before legacy Mission dispatch
+
+The row-level Client request contract remains the statically confirmed outer raw370 body `[Int32 9, Int32 rowKey]`. The Server-side risk was rechecked against the current branch source: when broad R188607 translation maps raw370 to logical733, `ClientConnection` dispatches `Mission.Handle_MissionGiveReward`; that handler calls `mission_GiveRewardEx` and then expects ordinary in-memory `MissionInfo` rows for non-daily kinds. Kind-9 hydration and procedure/transaction semantics remain unestablished.
+
+To prevent this unverified request from entering the generic legacy reward path, `Type47MissionRowClaimR188607Handle` now intercepts only a logged-in R188607 raw370 request whose first Int32 is exactly kind 9. It captures the 8-byte body shape and row key, labels raw629/raw66 only as candidate response IDs, and logs ConnectionId/Session. It returns without ACK, stored procedure, mission-state mutation, item grant or currency mutation. Other raw370 kinds are not captured by this guard and keep their existing path.
+
+No row was added to `ApprovedRxEntries` or `ApprovedTxEntries`; raw370→logical733 and logical840→raw629 remain unchanged candidate table entries. The raw66 failure ACK remains absent from the profile table. This is a safety boundary, not reward-claim implementation.
+
+### Verification added
+
+- The raw370 static acceptance test now checks guard scope, row-key offset, connection correlation, no ACK/DB access, project compile inclusion and interception order before logical733.
+- The GitHub manual workflow already includes the raw370 acceptance test. The workflow was not dispatched; no test execution, Windows Release build, live DB check or live R188607 Client test is claimed.
+
+**Current state:** raw370 kind-9 is fail-closed before legacy dispatch; reward ACK/data/DB implementation remains blocked on Client parser correlation and authoritative R188607 transaction evidence.

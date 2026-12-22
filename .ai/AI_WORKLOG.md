@@ -4494,3 +4494,11 @@ No production source, packet ordering, DB row, opcode map or runtime setting was
 - Dialog vtable +0x110 -> 0x140029BC0 (ret0); +0x40 -> 0x1416EC650, subcontrol initializer. Registration 0x141703A10 calls +0x40 after constructor; this does not clear +0x18 bit0x2.
 - Therefore the §15 frame/update-order explanation was false and is formally withdrawn. Fresh root sets the second-gate bit before registration. Continue with effective PartyType 148/149 and loadGUI failure diagnostics; no Server hack is justified.
 - Added gate report §§16–17, control-separation correction, G01 queue, continuity and static assertion updates. No Server gameplay behavior, PartyType/DB value, Client resource or opcode map changed. No build, CI or live Client test claimed.
+
+## 2026-12-22 — G01 raw370 row-claim fail-closed guard
+
+- Re-read the R188607 Client trace and current Server source. Type47 Mission GetBtn/AllGetBtn sends `[9,rowKey]`; logical733 dispatch can call `mission_GiveRewardEx` and then index the ordinary Mission dictionary, but kind-9 hydration and DB transaction behavior remain unproven.
+- Added `Type47MissionRowClaimR188607Handle.cs` and a logged-in R188607 raw-wire interception before logical dispatch. It matches only raw370 whose first Int32 is 9, logs rowKey/body length/candidate raw629 and raw66 plus ConnectionId/Session, then returns without ACK or DB/reward mutation.
+- Registered the new source file in `AgentServer.csproj`; did not change opcode tables, explicit allowlists, enum values, existing ACK serializers or SQL.
+- Extended the existing raw370 static acceptance test and updated the detailed contract-gap report, active G01 task board and continuity record.
+- Verification boundary: source changes written to GitHub; no local test execution, GitHub Actions run, Windows Release build, live DB check or live R188607 Client test is claimed.

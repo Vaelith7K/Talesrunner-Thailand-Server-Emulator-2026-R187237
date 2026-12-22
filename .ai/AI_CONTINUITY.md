@@ -392,3 +392,14 @@ R188607 `ItemHandle.getCharacterAvatarItem` is the existing `usp_getCharacterAva
 - Generic factory 0x1416DC600 checks +0x110 first and therefore takes new-object branch for this root. It writes object key back to descriptor +0x110 only after creating object. Root serialized data cannot select reuse.
 - Type2 Dialog factory 0x140194C60 calls common control constructor 0x1416D6820. The constructor sets root +0x18 = 0x2 after zeroing it, before registration. Concrete vtable +0x110 is a no-op; +0x40 subcontrol setup does not clear the bit. d9=1 reinforces/preserves it.
 - Withdraw §15's update-order idea. Fresh Atelier Dialog already satisfies the second gate under the traced constructor path. If raw2170 command4 remains absent, prioritize PartyType and loadGUI log evidence, not a frame-update patch.
+
+## 2026-12-22 — G01 raw370 Mission row-claim guard
+
+- Client evidence: Type47 Mission row `GetBtn` and `AllGetBtn` issue outer raw370 with body `[Int32 9, Int32 rowKey]`; AllGetBtn sends individual requests for Client state-2 rows. See `R188607_Type47_Mission_GetBtn_Raw370_Contract_Gap.md` §§1–3.
+- Reconfirmed that broad translation may route raw370→logical733 to `Mission.Handle_MissionGiveReward`, which invokes `mission_GiveRewardEx` before its kind-9 in-memory dictionary update. Kind-9 hydration and the active DB transaction are unproven.
+- Added `Type47MissionRowClaimR188607Handle` as an R188607-only raw-wire guard for kind9. It captures body shape/rowKey and candidate raw629/raw66 IDs before logical dispatch; no ACK, stored procedure, reward grant or state mutation occurs.
+- No change to `R188607OpcodeTable`, explicit allowlists, logical enums, generic ACK serializers or SQL. raw370→733/raw629 remain unapproved candidate mappings; raw66 remains absent from the profile map.
+- Added the handler to the AgentServer project compile list and extended the focused raw370 acceptance test to assert fail-closed behavior and interception order.
+- Verification boundary: GitHub source update only. No tests, Windows Release build, live DB inspection or live R188607 Client test is claimed.
+
+**Next G01 evidence work:** trace raw629/raw66 receive parsers and identify the authoritative kind-9 reward/progress data source and atomic claim boundary. Do not enable ACK or promote mappings until those contracts are proven.
