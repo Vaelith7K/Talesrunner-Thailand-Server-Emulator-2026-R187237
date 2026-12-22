@@ -117,21 +117,21 @@ ok(pointGathering.includes('connectionId={ConnectionId} session={Session}') &&
    'raw2184 child-page capture must expose the same connection/session correlation keys');
 
 
-ok(report.includes('CTRUserInterface::loadGUI failed! %s') &&
-   report.includes('gui3/2025_Atelier/Lobby/2025_Atelier_Lobby.gui') &&
-   report.includes('0x140D3FFF0') &&
-   report.includes('0x14016CD22'),
+ok(gateParams.includes('CTRUserInterface::loadGUI failed! %s') &&
+   gateParams.includes('gui3/2025_Atelier/Lobby/2025_Atelier_Lobby.gui') &&
+   gateParams.includes('0x140D3FFF0') &&
+   gateParams.includes('0x14016CD22'),
    'Type47 acceptance must retain the proven root-GUI load path, filename, second state predicate and request-continuation boundary');
 ok(report.includes('fallback object at [dialog+0x58]') &&
    report.includes('either invokes virtual +0x10 to deactivate or exits through the epilogue'),
    'Type47 false-predicate behavior must preserve the disassembled fallback branch instead of assuming unconditional deactivation');
 
 
-ok(report.includes('full disassembly scan') &&
-   report.includes('0x14081BB70') &&
-   report.includes('0x14081BE2F') &&
-   report.includes('mask 0x100') &&
-   report.includes('mask 0x2'),
+ok(gateParams.includes('full disassembly scan') &&
+   gateParams.includes('0x14081BB70') &&
+   gateParams.includes('0x14081BE2F') &&
+   gateParams.includes('mask 0x100') &&
+   gateParams.includes('mask 0x2'),
    'Type47 regression guard must preserve the distinction between UI-root mask 0x2 and rectangle-helper mask 0x100');
 
 
