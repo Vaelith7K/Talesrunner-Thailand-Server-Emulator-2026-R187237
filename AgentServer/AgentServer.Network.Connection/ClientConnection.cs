@@ -651,6 +651,15 @@ namespace AgentServer.Network.Connections
 				}
 				bool isR187237Profile = string.Equals(Profile.ProfileId, "R187237", StringComparison.OrdinalIgnoreCase);
 				bool isR188607Profile = string.Equals(Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase);
+				// R188607 OneDayMission Event Status sends raw1123 with Int32 selector 6.
+				// Intercept before logical205 reaches the legacy group+zero ACK serializer:
+				// the Client parser treats the first ACK Int32 as a type and type6 has a special UI branch.
+				if (isR188607Profile && CurrentAccount != null && CurrentAccount.isLogin
+					&& OneDayMissionEventStatusR188607Handle.Handles(wire, packetReader.Buffer))
+				{
+					OneDayMissionEventStatusR188607Handle.HandleProtocol(this, packetReader.Buffer);
+					return;
+				}
 				// Type47 Mission row GetBtn / AllGetBtn uses raw370 [kind=9,rowKey].
 				// Intercept only this R188607 request before broad mapping can dispatch
 				// logical733 into the legacy MissionGiveReward stored-procedure path.
