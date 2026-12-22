@@ -52,10 +52,12 @@ ok(event.includes('account.PartyType = (short)party;'),
    'loaded PartyType must be copied from the persisted row, not hardcoded');
 ok(event.includes('Client.SendAsync(new CompetitionEvent_PartyUserInfo(account.PartyType, sub, info, last));'),
    'login replay must serialize the account PartyType and resolved sub-party type');
-ok(event.includes('R188607 Type47 gate context queued user={UserNum} partyType={PartyType} subPartyType={SubPartyType} source=UserCompetitionEventPartyInfo'),
-   'R188607 diagnostic must expose the exact queued PartyType');
-ok(event.includes('partyUserInfoSent=false reason=no-persisted-party'),
-   'no-party path must remain explicit and must not fabricate a PartyUserInfo');
+ok(event.includes('R188607 Type47 PartyType resolution user={UserNum} loginPartyType={LoginPartyType}') &&
+   event.includes('effectivePartyType={EffectivePartyType} source={Source}'),
+   'R188607 resolution trace must log the initial and effective PartyType plus source');
+ok(event.includes('R188607 Type47 gate context queued user={UserNum} partyType={PartyType} subPartyType={SubPartyType} partyUserInfoSent=true source=effective-account-partyType') &&
+   event.includes('partyUserInfoSent=false reason=effective-partyType-not-positive'),
+   'login replay diagnostics must reflect the effective PartyType send condition');
 
 const status = serializer.indexOf('ns.Write(0);');
 const party = serializer.indexOf('ns.Write((short)PartyType);');
