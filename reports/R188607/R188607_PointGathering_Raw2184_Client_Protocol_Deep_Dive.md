@@ -237,3 +237,8 @@ The R188607 raw2184 capture adapter now decodes and logs both Int32 arguments wh
 - **Confirmed by Server source readback:** capture adapter now records both first and second Int32 argument positions for 8-byte argument payloads; `ExpectedResponseCommand(5)` remains `-1`.
 - **Still unknown:** runtime rewardPoint values, semantic meaning of rewardPoint beyond the Client property key, command5 response pairing/callback mapping, server-side authoritative reward catalogue, claim result rules, persistence and transaction semantics.
 - **Not performed:** local acceptance execution, GitHub Actions run, Release build, live DB schema inspection, packet capture or live Client/Server test.
+
+
+## 13. Do not fold Mission row GetBtn into raw2184
+
+The Type47 Mission page also emits a separate outer raw370 row claim request from GetBtn/AllGetBtn, with body `[Int32 9, Int32 rowKey]`. This is neither nested command5 RewardBtn nor the raw2184 command0 bootstrap. The full call graph, opcode translation gate and current Server kind-9 hydration gap are documented in `R188607_Type47_Mission_GetBtn_Raw370_Contract_Gap.md`.
