@@ -4517,3 +4517,10 @@ No production source, packet ordering, DB row, opcode map or runtime setting was
 - Inserted the handler before the separate My Atelier inner6 capture and generic dispatch, added its C# compile entry, static acceptance test and manual workflow step.
 - Updated the configurable parameter report with exact fields, date strings, timezone unknown, source paths/blob SHAs and cross-links; updated G01 status/matrix/task/continuity records.
 - No generic query, opcode map, shared ACK serializer, other Client profile, Group21/CollectionType175, PGNum or DB schema was altered. No build, Actions run, live database query or live Client test is claimed.
+
+## 2026-12-22 — G01 TR Auction resource audit
+
+- Re-read the two Auction JSON resources at Research main `9be91d63932e102f3f6e887f44d81dd665279d94`: Entry2/SelectIndex2 selects Atelier UI and has raw integer JoinWaitTime5/BiddingTime10/BreakTime5; Entry1 remains the legacy Dimension UI with BiddingTime30. The unit is not present, so corrected the previous report wording to `unit unverified`.
+- `eventchannelauctionresult.data` contains GUI paths only, not result state. Neither file provides dynamic `state`, `time`, epoch, attendance rows or settlement data.
+- Kept raw2170 capture-only. ACK5 state/time field roles and ACK7 25-byte row parser are Client-confirmed, but no authoritative data source/enum/transaction contract supports truthful Server responses yet.
+- Added a dedicated configurable-parameter section and linked updates to the G01 status report, feature matrix, NEXT_TASKS and continuity. No handler, opcode map, ACK serializer or database was changed.

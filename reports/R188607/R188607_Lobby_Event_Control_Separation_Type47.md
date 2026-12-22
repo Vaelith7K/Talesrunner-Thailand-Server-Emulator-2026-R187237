@@ -285,3 +285,11 @@ The Research Client resources establish a direct group/type crosswalk: `atelier_
 The previous generic ItemCollection theme path used Group23 directly as `fdType=23`, so it counted the wrong catalogue subset. Added `MyAtelierGroup23R188607Handle` for only R188607 raw2169/inner2/group23/flag0. It resolves the group to CollectionType187, counts owned rows from the collection item list, and reuses the current `PackedItemCollectionValueAck` (inner5) serializer. It is called before the separate inner6 individual-reward capture and before generic logical dispatch. Generic `LobbyHandle`, other group/theme requests, ItemCollection inner6 and the opcode table remain unchanged.
 
 The existing ACK serializer's Client consumption and actual deployed DB count still require live verification. The handler queues the existing response layout but does not establish that the My Atelier UI renders correctly on the user's current database/client. No build or live Client test is claimed.
+
+## 2026-12-22 — TR Auction configuration and runtime state source boundary
+
+Resource audit confirms `SelectIndex="2"` selects the 2025 Atelier GUI set. Entry 2 carries raw integer `JoinWaitTime=5`, `BiddingTime=10`, `BreakTime=5`; Entry 1 is the separate legacy Dimension configuration with `BiddingTime=30`. Their units are not encoded in the resource. `eventchannelauctionresult.data` supplies only the result popup GUI paths. See [configurable-parameters report](R188607_PointGathering_Configurable_Parameters.md) §11.
+
+The Client ACK5 parser reads status, a conditional Int64 for status 1/6, then Auction `state:Int32` and `time:Int64`, forwarding the pair into `CTREventAuctionManager::setAuctionState`. The state/time roles are known but state enum, optional value meaning and time unit/epoch are not. Neither Auction UI JSON file supplies live state/time, attendance records or a schedule epoch. ACK7 row layout is known from the Client parser, but its authoritative records and business semantics remain unknown.
+
+`TRAuctionR188607Handle` remains capture-only. Do not construct ACK5 from JoinWait/Bidding/Break settings, use local wall-clock time, or return empty ACK7 data. No raw2170 mapping or generic ACK path changed; a live Client test, active DB model and valid transaction contract remain open.

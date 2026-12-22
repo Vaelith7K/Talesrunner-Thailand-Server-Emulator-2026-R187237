@@ -418,3 +418,10 @@ R188607 `ItemHandle.getCharacterAvatarItem` is the existing `usp_getCharacterAva
 - Reuses existing `PackedItemCollectionValueAck` inner5. The new route executes before the separate inner6 individual-reward capture and before generic logical dispatch; other profiles and groups remain unchanged.
 - Added static acceptance coverage and a manual-workflow step; expanded the separate configurable-parameters report, G01 status report, feature matrix and worklog.
 - Live DB row count, inner5 Client parsing/display, GitHub Actions, C# Release build and live Client behavior remain unverified.
+
+## 2026-12-22 — G01 TR Auction runtime data gap
+
+- Research `eventchannelauction.data` at main revision `9be91d63932e102f3f6e887f44d81dd665279d94` selects Entry2 for Atelier and contains GUI paths plus raw integer `JoinWaitTime=5`, `BiddingTime=10`, `BreakTime=5`; units are not declared. Entry1 is a different legacy Dimension UI with BiddingTime30.
+- `eventchannelauctionresult.data` contains GUI paths only. These two resources do not provide current Auction state/time, time epoch, attendance rows or settlement records.
+- Client ACK5 parser shape is status:Int32, conditional optional:Int64 for status1/6, state:Int32, time:Int64. State/time roles are established; enum, optional value and time unit/epoch are not. ACK7 is status/count/25-byte rows; business/data source remains unknown. See Bootstrap Trace §29.
+- `TRAuctionR188607Handle` remains capture-only. Do not synthesize ACK5 from static timing settings or local wall clock, and do not return empty ACK7 rows without authoritative data.

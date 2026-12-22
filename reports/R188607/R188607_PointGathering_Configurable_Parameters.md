@@ -153,7 +153,7 @@ Blob SHA: 9b83d371e68576dd5a3ae503de37c10928998119
 
 - SelectIndex = 2 selects the Atelier auction GUI set.
 - Entry 2: JoinWaitTime = 5, BiddingTime = 10, BreakTime = 5.
-- Values are interpreted as seconds from field names and GUI timer context; confirm exact Client timer use before changing.
+- The resource stores raw integer values `5`, `10`, `5`; the unit is **unverified**. Field names indicate timing controls but do not prove seconds, ticks or another unit. No absolute start/end schedule or timezone is present in this file.
 - Entry 1 is the older 2022 Dimension configuration and has BiddingTime = 30. Do not borrow it for Atelier.
 
 ### Atelier Exchange panel
@@ -272,3 +272,44 @@ Implementation on Server branch `work/r187237-room-inner-opcode-compat`: `MyAtel
 - ACK inner5 wire shape is reused from the existing Server serializer; its live R188607 Client display behavior remains to be verified.
 
 See [G01 Type47 feature/status report](R188607_Lobby_Event_Control_Separation_Type47.md) and [feature request matrix](R188607_Atelier_Type47_Feature_Request_Matrix.md) for the implementation route and remaining runtime boundary.
+
+## 11. 2026-12-22 — TR Auction UI configuration is not a runtime state/time source
+
+### Static Client configuration
+
+Client repository `Vaelith7K/TalesRunner-R188607-Server-Research`, revision `9be91d63932e102f3f6e887f44d81dd665279d94`.
+
+Source `script/eventchannelrenewal/auction/eventchannelauction.data`, blob SHA `9b83d371e68576dd5a3ae503de37c10928998119`:
+
+| Field | Entry 1 — legacy Dimension | Entry 2 — Atelier |
+|---|---|---|
+| Selected by `SelectIndex` | Not selected when current value is `2` | `SelectIndex` is string `"2"`; this is the selected entry |
+| `ReadyGuiName` | `gui2/2022_Dimension/Lobby/2022_Dimension_TeamBattle_AuctionPopup_Ready.gui` | `gui3/2025_Atelier/Lobby/2025_Atelier_AuctionPopup_Ready.gui` |
+| `MainGuiName` | `gui2/2022_Dimension/Lobby/2022_Dimension_TeamBattle_AuctionPopup.gui` | `gui3/2025_Atelier/Lobby/2025_Atelier_AuctionPopup.gui` |
+| `BiddingGuiName` | `gui2/2022_Dimension/Lobby/2022_Dimension_TeamBattle_AuctionPopup_BiddingPopup.gui` | `gui3/2025_Atelier/Lobby/2025_Atelier_AuctionPopup_BiddingPopup.gui` |
+| `EndGuiName` | `gui2/2022_Dimension/Lobby/2022_Dimension_TeamBattle_AuctionPopup_EndPopup.gui` | `gui3/2025_Atelier/Lobby/2025_Atelier_AuctionPopup_EndPopup.gui` |
+| `ExitGuiName` | `gui2/2022_Dimension/Lobby/2022_Dimension_TeamBattle_AuctionPopup_ExitPopup.gui` | `gui3/2025_Atelier/Lobby/2025_Atelier_AuctionPopup_ExitPopup.gui` |
+| `GuideName` | `gui2/2022_Dimension/Lobby/2022_Dimension_GuidePopup.gui` | `gui3/2025_Atelier/Lobby/2022_Dimension_GuidePopup.gui` |
+| `GuideFirstIndex` | `6` | `6` |
+| `JoinWaitTime` | `5` | `5` |
+| `BiddingTime` | `30` | `10` |
+| `BreakTime` | `5` | `5` |
+
+`JoinWaitTime`, `BiddingTime` and `BreakTime` are raw integer settings. Their unit is not encoded in this resource; do not label them seconds or convert them into timestamps without a Client code-path proof. Entry 1 and Entry 2 are separate configurations; the legacy `BiddingTime=30` must not be used for the selected Atelier entry.
+
+Source `script/eventchannelrenewal/auction/eventchannelauctionresult.data`, blob SHA `2ffae9a24164b94f9e777c7d245575acc72a5b7d`: `SelectIndex="2"`; Entry 2 contains only `GuiName=gui3/2025_Atelier/Lobby/2025_Atelier_AuctionResultPopup.gui`, `PieceName=gui3/2025_Atelier/Lobby/2025_Atelier_AuctionResultPopup_ItemDlg.gui`, and `RewardPopup=gui3/2025_Atelier/Lobby/2025_Atelier_AuctionResultPopup_ReturnPopup.gui`. It provides result UI paths, not result rows, state or timing.
+
+### Dynamic protocol data still missing
+
+Client parser evidence in `R188607_EventChannelRenewal_Bootstrap_Trace.md` §29 establishes request command 4 → ACK command 5 with `status:Int32`, conditional `optionalValue:Int64` only for status 1 or 6, then `state:Int32` and `time:Int64`. The Client passes the trailing state/time pair to `CTREventAuctionManager::setAuctionState`. The semantic roles AuctionState/AuctionTime are known; the allowed state enum values, optional-value meaning, and `time` unit/epoch remain unknown.
+
+Request command 6 → ACK command 7 is `status:Int32`, then on success `count:Int32` and `count` 25-byte records (`type:Int32`, `take:Byte`, `bid/item/bidCost/minCost/maxCost:Int32`). No authoritative attendance rows or validation source is present in the two Auction GUI JSON files. Commands 8/10/12/14 map to status-only ACK shapes; business status values and transaction rules remain unresolved.
+
+The Research file set found here contains the Atelier GUI selection/timing configuration and result GUI paths, but no active server state/time row, schedule epoch, current attendance records or settlement ledger. The current Server `TRAuctionR188607Handle` therefore remains capture-only. Do not synthesize ACK5 state/time from the three static timer integers, wall-clock time, or the legacy Dimension entry. Do not emit ACK7 empty rows unless the authoritative data contract is identified.
+
+### Remaining evidence
+
+- Locate the authoritative R188607 Auction schedule/state and the exact meaning/unit/epoch of the ACK5 `time` field and optional Int64.
+- Establish status enum semantics and which state transitions cause the Client callbacks/UI transitions.
+- Locate attendance records, type/take state, bid/item/cost source and settlement/transaction rules for ACK7 and the status-only commands.
+- Keep raw2170 separate from raw2162→logical2170 Thank Offering. No Auction ACK or DB mutation is implemented by this report update.
