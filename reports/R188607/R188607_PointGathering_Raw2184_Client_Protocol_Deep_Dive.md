@@ -196,3 +196,44 @@ The current source contains a legacy `CompetitionEventHandle.Handle_PointGatheri
 This is a separate compact two-counter serializer. It is not the raw2184 command-1 parser schema documented above (status/header/count plus variable records and nested key arrays). The legacy source can be retained as a candidate progress-data cross-check, but it cannot be sent as raw2184 ACK1 without an evidenced field mapping and the matching outer/nested wire route. It also does not establish individual Mission pane completion, nested lookup keys, reward claim state or atomic claims.
 
 A static source crosswalk and the distinct PGNum loaders are recorded in `R188607_Type47_Mission_vs_PPVer2_PointGathering_Config_Lineage.md`. No Server DB table/schema/procedure for raw2184 was found in the current source tree by this pass; no live DB schema was inspected.
+
+
+## 11. Mission page RewardBtn — raw2184 command-5 request arguments
+
+A deeper trace of the Mission page's secondary GUI-action interface establishes a second PointGathering request path beyond the command-0 page bootstrap.
+
+### GUI action to request builder
+
+- Mission page constructor `0x14020FD30` initializes a secondary interface at the page object's `+0x10) subobject. Its vtable address point is `0x141CE54D8`; virtual slot `+0x28) resolves to action dispatcher `0x140211CD0`.
+- The dispatcher compares the child action name against Client string `RewardBtn` at VA `0x141CD52F8`.
+- On that branch (callsite `0x14021204A`), it reads the integer property named `rewardPoint` (Client string VA `0x141CE51A8`) via property lookup helper `0x141951940` and integer conversion helper `0x1419503B0`.
+- The property lookup result is moved into `r8d) as the second argument. The first argument is read from `[r14+0x190]`. Since the dispatcher `this) pointer is the secondary subobject at original page object `+0x10), that field resolves to original page object `+0x1A0), which the Mission configuration loader populates from the `PGNum` key.
+- The child Reward dialog resource is included by `2025_atelier_mission.gui` as `2024_nightmare_missionrewarddlg.gui`; the linked Research resource `gui3/2024_nightmare/lobby/2024_nightmare_missionrewarddlg.gui` (blob `2a7e2fc3579b0d2ff659b6c5b21ed50c2fa4bf2`) contains the `RewardBtn` action name. The Mission subdialog resource contains `GetBtn` as a separate control; do not conflate that with RewardBtn.
+
+### Wire builder
+
+Builder `0x140757410` receives `edx=PGNum` and `r8d=rewardPoint property value`. It writes:
+1. outer raw opcode `2184` (`0x0888`);
+2. nested command Int32 `5`;
+3. first Int32 argument from `edx` (Mission page PGNum);
+4. second Int32 argument from `r8d` (the `rewardPoint` property value).
+
+The nested command plus two Int32 arguments is 12 bytes; the full decrypted frame adds the 2-byte outer opcode and trailing sequence byte. The request's second field is identified by its source property name only; this trace does not prove whether it means a reward threshold, reward index, group ID or another semantic quantity, and its runtime numeric value was not fixed by the static GUI resource inspection.
+
+### Receive-side limit — do not infer command-5 ACK
+
+The raw2184 receive dispatcher has an inline **incoming selector-5** handler at `0x1407B5FCA`. It reads status Int32; on status zero, it reads a key Int32 and value Int32, updates the keyed Client record at offset `+0x0C), and invokes callback slot `+0x30B0`. This is the *incoming selector-5 parser shape*, not yet a proven response to the RewardBtn's outbound command-5 request. The parser's matching number is not sufficient evidence of a request/ACK pairing; existing adapter expectation for outbound command5 therefore remains `-1`.
+
+Do not connect the neighbouring `onRecvCompetitionEventPointGatheringRewardAck/RewardFailed` callback-name strings to this selector until the actual callback/vtable route is closed. Do not repurpose a legacy CompetitionEvent point-reward packet or its DB procedure for this raw2184 action based on the shared word “reward”.
+
+### Server capture change
+
+The R188607 raw2184 capture adapter now decodes and logs both Int32 arguments whenever an eight-argument-byte request is received. This makes the Client-confirmed `PGNum` / `rewardPoint` pair observable for command5 without naming an unverified second-field meaning, changing response pairing, emitting an ACK or mutating any data. The static acceptance test checks the second-argument capture and preserves the rule that only request command0 has a proven expected response selector.
+
+## 12. Verification boundary for Mission RewardBtn
+
+- **Confirmed by static Client disassembly:** RewardBtn action branch, `rewardPoint` property lookup/conversion, Mission PGNum field source, command5 builder and raw packet field order.
+- **Confirmed by Client resource:** the 2025 Atelier Mission page references the 2024 Nightmare reward dialog containing the RewardBtn control name.
+- **Confirmed by Server source readback:** capture adapter now records both first and second Int32 argument positions for 8-byte argument payloads; `ExpectedResponseCommand(5)` remains `-1`.
+- **Still unknown:** runtime rewardPoint values, semantic meaning of rewardPoint beyond the Client property key, command5 response pairing/callback mapping, server-side authoritative reward catalogue, claim result rules, persistence and transaction semantics.
+- **Not performed:** local acceptance execution, GitHub Actions run, Release build, live DB schema inspection, packet capture or live Client/Server test.
