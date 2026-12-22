@@ -38,7 +38,7 @@ The Type47 parent Event Channel controller and its child Mission page load **two
 
 ## PGNum82 reward configuration cross-reference
 
-The Client resource `script/content/pointgathering/essenpointgathering_stepreward.txt` (blob SHA `983e19c83c04045d595c5dd2d9f76e038ca545b7`) contains PGNum82 step thresholds beginning at 10 and continuing by 10 up to 140, mapped to reward-group IDs 11948–11961. This is static Client configuration only. It does not establish live R188607 Server tables, user progress, claimed state, reward eligibility, or transaction behavior.
+The Client resource `script/content/pointgathering/essenpointgathering_stepreward.txt` (blob SHA `983e19c83c04045d595c5dd2d9f76e038ca545b7`) contains PGNum82 step thresholds beginning at 10 and continuing by 10 up to 140, mapped to reward-group IDs 11948–11960. This is static Client configuration only. It does not establish live R188607 Server tables, user progress, claimed state, reward eligibility, or transaction behavior.
 
 The PointGathering main resource `essenpointgathering.txt` (blob SHA `f62921377038b36405ef7127f72ade33885e6770`) has a separate PGNum82 row. This note deliberately does not infer active runtime availability from dates or substitute another PGNum's records.
 
