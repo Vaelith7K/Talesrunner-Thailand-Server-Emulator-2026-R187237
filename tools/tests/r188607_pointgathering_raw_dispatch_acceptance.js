@@ -18,6 +18,8 @@ ok(handler.includes('return requestCommand == 0 ? 1 : -1;'),
    'only the proven Mission/Lottery command-0 => Client receive command-1 pairing is recorded');
 ok(handler.includes('expectedResponseCommand={ExpectedResponseCommand}'),
    'capture logs the source-grounded response selector without guessing other command pairs');
+ok(!/pgNum\s*=\s*(82|87)\b/i.test(handler),
+   'adapter does not hardcode either parent PPVer2 PGNum87 or Mission-page PGNum82');
 
 for (const [command, bytes] of [[0,4],[2,8],[5,8],[7,4],[9,8]]) {
   ok(handler.includes('case '+command+': return '+bytes+';'),
