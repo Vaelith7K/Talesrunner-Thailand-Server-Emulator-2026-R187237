@@ -408,3 +408,32 @@ A broader scan found many tests of bit 0x2 on UI objects across the Client, conf
 - **Not proven:** that either setter receives the exact root object at dialog +0x30, or that bit 0x2 has the same semantic meaning in every class using offset +0x18.
 
 This narrows the Client-side trace but does not support a Server-side flag patch. Keep the flag unnamed until the dynamic object/vtable path identifies the exact setter for the loaded Atelier root. No Server packet, DB state, resource file, PartyType value or opcode mapping was changed.
+
+
+## 15. 2026-12-22 — Trace the bit-0x2 setters into the UI update path
+
+The supplied Client executable was rematerialized from Library and rechecked by SHA-256: 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4 (50,590,720 bytes). This is a static disassembly trace, not a live runtime observation.
+
+### Setter 0x14081BB70
+
+The containing routine begins at 0x14081B91A. It obtains a UI object collection, walks the linked child list, and for each eligible child invokes virtual +0x1A8. It then checks state bits at child +0x18 and performs rectangle comparisons between the child rectangle fields (+0x10..+0x24) and another rectangle object (+0x20..+0x34). The in-bounds path clears bit 0 and sets bit 1 at child +0x18; the out-of-bounds path invokes two helper/callback functions before the same final bit update. This is conditional geometry/state processing, not a simple set-loaded operation.
+
+### Setter 0x14081BE2F
+
+The second containing routine begins at 0x14081BBD0. It walks a linked list of UI child objects and conditionally calls their virtual +0x20. It then walks the manager object's +0xE0 collection, calls each eligible object's virtual +0x1A8, checks bits 0 and 1 at +0x18, obtains a child rectangle through virtual +0x20 on a nested +0xB50 object, and compares the full rectangle edges. Its geometry branch invokes callbacks at 0x1419EF9B0 and 0x1400375A0. It clears bit 0 and sets bit 1 at +0x18 for the current object at 0x14081BE2B and 0x14081BE2F.
+
+The second routine is called by 0x140ADE1A0 at 0x140ADE227. That caller is part of a broader UI-manager update sequence: it iterates registered UI objects, calls their virtual update methods, invokes 0x14081B250, then invokes 0x14081C440, and finally invokes 0x14081BBD0 before processing additional UI state. This establishes a concrete caller for the setter, but does not prove that the Type47 loaded root is a member of the manager collection.
+
+### Relationship to Type47 root setup
+
+Type47 0x140D3F510 calls 0x1400E90F0 after loadGUI returns. 0x1400E90F0 calls 0x1416D82D0, which updates rectangle coordinates and recursively propagates them through the root's child collection, then calls the root object's virtual +0x110. The rectangle helper's mask check is 0x100, not 0x2, and it does not itself set bit 0x2.
+
+The root initializer subsequently performs child lookups and invokes other root virtual methods (including slots +0x88 and +0x1F0). It does not directly set root +0x18 bit 0x2. The dynamic target of root virtual +0x110 and the exact registration point that would place this loaded root into the UI-manager collection remain to be identified.
+
+### Updated interpretation
+
+There is now a plausible sequencing dependency: the root's second predicate checks a bit that is set by UI-node rectangle/state processing elsewhere, and one setter is reached from the UI-manager update path. If Type47 activation runs before the relevant UI-manager update has processed this exact root, the second guard could be false despite a non-null root GUI. This is a hypothesis, not a confirmed root cause: the current disassembly has not proven that the Type47 root is the object passed through either setter, nor the order between manager registration/update and activation for a real session.
+
+The next static target is the root's virtual +0x110 implementation and the Type47 root registration call path. A live Client log or breakpoint trace would still be required to establish whether the manager update reaches this exact root before the predicate.
+
+No Server production code, PartyType, DB row, packet body, opcode mapping, Client resource, or GUI binary was changed. No Release build, CI run, or live Client test is claimed.
