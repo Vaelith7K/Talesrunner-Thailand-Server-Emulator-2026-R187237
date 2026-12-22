@@ -413,7 +413,7 @@ R188607 `ItemHandle.getCharacterAvatarItem` is the existing `usp_getCharacterAva
 
 ## 2026-12-22 — G01 My Atelier Group23/CollectionType187 correction
 
-- Confirmed the Research resource crosswalk: `atelier_myateliercollectiondata.data` has CollectionGroup 23 and tab CollectionType 187; group catalogue row `fdGroup=23,fdType=187`; itemlist has 80 matching fdType187 ArtDrawing rows. fdType23 has three rows for the distinct Inferno group.
+- Confirmed the Research resource crosswalk: `atelier_myateliercollectiondata.data` has CollectionGroup 23 and tab CollectionType 187; group catalogue row `fdGroup=23,fdType=187`; itemlist has 80 matching fdType187 ArtDrawing rows. fdType23 has three rows for the distinct Inferno group. The schedule strings are `2023-06-01 00:00:00` to `2027-09-13 06:00:00` (`yyyy-MM-dd HH:mm:ss`); the Client resource does not specify timezone or boundary inclusivity.
 - Added R188607-only `MyAtelierGroup23R188607Handle` matching raw2169/inner2/group23/flag0 exactly. The DB query uses `fdType=187` after mapping, preserving the existing owned-avatar join and `fdUse=1` predicate.
 - Reuses existing `PackedItemCollectionValueAck` inner5. The new route executes before the separate inner6 individual-reward capture and before generic logical dispatch; other profiles and groups remain unchanged.
 - Added static acceptance coverage and a manual-workflow step; expanded the separate configurable-parameters report, G01 status report, feature matrix and worklog.

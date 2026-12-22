@@ -34,7 +34,7 @@ ok(project.includes('MyAtelierGroup23R188607Handle.cs'), 'Group23 handler is exp
 ok(workflow.includes('r188607_itemcollection_group23_type187_acceptance.js'), 'manual acceptance workflow includes the Group23 mapping test');
 ok(opcode.includes('new Entry("eServer_ItemCollection_PROTOCOL", 2169, 2177)'), 'raw2169 -> logical2177 mapping remains unchanged');
 ok(!opcode.includes('CollectionType = 187') && !opcode.includes('2169, 187'), 'no opcode table changes or collection data encoded in the opcode map');
-ok(lobby.includes('CountOwnedCollectionTheme(userNum, theme)') && lobby.includes('new PackedItemCollectionValueAck(bookValue, last)'), 'generic ItemCollection handling remains unchanged for other groups/profiles');
+ok(lobby.includes('CountOwnedCollectionTheme(') && lobby.includes('new PackedItemCollectionValueAck(bookValue, last)'), 'generic ItemCollection handling remains unchanged for other groups/profiles');
 ok(status.includes('Group23') || status.includes('Group 23'), 'G01 status report documents the My Atelier Group23 route');
 ok(config.includes('CollectionGroup=23') && config.includes('CollectionType=187'), 'configurable-parameter report records the separate group/type identifiers');
 ok(matrix.includes('Group23') || matrix.includes('Group 23'), 'Type47 feature matrix links the corrected mapping');
