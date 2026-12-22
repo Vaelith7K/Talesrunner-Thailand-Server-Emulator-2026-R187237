@@ -45,6 +45,10 @@ namespace AgentServer.Packet
 				? decryptedPacket[6] | (decryptedPacket[7] << 8) |
 				  (decryptedPacket[8] << 16) | (decryptedPacket[9] << 24)
 				: int.MinValue;
+			int secondArgument = argumentBytes >= 8
+				? decryptedPacket[10] | (decryptedPacket[11] << 8) |
+				  (decryptedPacket[12] << 16) | (decryptedPacket[13] << 24)
+				: int.MinValue;
 			string shape = expectedArgumentBytes < 0
 				? "unknown-command-shape"
 				: (argumentBytes == expectedArgumentBytes ? "shape-match" : "shape-mismatch");
@@ -52,8 +56,8 @@ namespace AgentServer.Packet
 			int lastByte = decryptedPacket[packetBytes - 1];
 
 			Log.Warning(
-				"R188607 PointGathering request captured userNum={UserNum} rawOuter=2184 command={Command} firstArgument={FirstArgument} argumentBytes={ArgumentBytes} expectedArgumentBytes={ExpectedArgumentBytes} expectedResponseCommand={ExpectedResponseCommand} shape={Shape} packetBytes={PacketBytes} bodyBytes={BodyBytes} lastByte={LastByte} ackSent=false reason=point-gathering-data-contract-pending packet={PacketHex}",
-				client.CurrentAccount.UserNum, command, firstArgument, argumentBytes,
+				"R188607 PointGathering request captured userNum={UserNum} rawOuter=2184 command={Command} firstArgument={FirstArgument} secondArgument={SecondArgument} argumentBytes={ArgumentBytes} expectedArgumentBytes={ExpectedArgumentBytes} expectedResponseCommand={ExpectedResponseCommand} shape={Shape} packetBytes={PacketBytes} bodyBytes={BodyBytes} lastByte={LastByte} ackSent=false reason=point-gathering-data-contract-pending packet={PacketHex}",
+				client.CurrentAccount.UserNum, command, firstArgument, secondArgument, argumentBytes,
 				expectedArgumentBytes, expectedResponseCommand, shape, packetBytes, bodyBytes, lastByte, hex);
 
 			// The Client's ACK-1 parser requires a nontrivial list of records and
