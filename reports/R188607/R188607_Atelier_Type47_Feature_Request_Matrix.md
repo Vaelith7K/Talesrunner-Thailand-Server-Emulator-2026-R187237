@@ -186,3 +186,9 @@ No Client resource, Server production code, opcode mapping, database object or r
 EventChannelRenewal, My Atelier inner6, Season Pass GetBtn raw1000 and Stock Exchange raw2168 now record `ConnectionId` and `Session`, matching the existing PointGathering raw2184 and TR Auction raw2170 diagnostics and the new raw370 kind-9 Mission row guard. This is metadata-only and enables a single Client connection's request sequence to be correlated across features.
 
 Keep the older EventChannelRenewal protocol/class family distinct from the 2025 Atelier GUI until a Client call edge proves the association. The raw370 kind-9 safety guard still sends no ACK and performs no DB/reward mutation; this diagnostic change does not enable any feature response.
+
+## 2026-12-22 — Group23/CollectionType187 read mapping
+
+Client evidence establishes `CollectionGroup=23` → `CollectionType=187` for the My Atelier main page. The 2025 Atelier group catalog maps `fdGroup=23` to `fdType=187`; the matching itemlist has 80 ArtDrawing rows with item numbers 132926–133084 and `fdType=187`. `fdType=23` belongs to an older Inferno group and has three unrelated rows. See the [configurable-parameter crosswalk](R188607_PointGathering_Configurable_Parameters.md) §10.
+
+The Server now routes only raw2169/inner2/group23/flag0 through `MyAtelierGroup23R188607Handle`, querying `fdType=187` and reusing the existing ItemCollection value ACK serializer (inner5). This does not alter the generic ItemCollection handler, opcode map, other group IDs, or the separate inner6 individual claim path. The live DB row count and Client's inner5 rendering remain unverified.

@@ -4509,3 +4509,11 @@ No production source, packet ordering, DB row, opcode map or runtime setting was
 - Updated the four focused static acceptance scripts to guard the correlation fields and argument ordering.
 - Preserved all capture-only/no-ACK behavior, protocol routing and DB boundaries. No EventChannelRenewal ↔ Atelier UI attribution is asserted.
 - No opcode table, Client packet bytes, database objects, ACK serializers or gameplay state changed. No GitHub Actions run, C# Release build or live test is claimed.
+
+## 2026-12-22 — G01 My Atelier Group23 → CollectionType187
+
+- Compared My Atelier config, group catalogue and itemlist at Research main revision `9be91d63932e102f3f6e887f44d81dd665279d94`: CollectionGroup23 maps to CollectionType/fdType187; 80 ArtDrawing items use fdType187; fdType23 contains three unrelated Inferno rows.
+- Added a profile-specific handler matching only raw2169 / inner2 / group23 / flag0 with a 12-byte decrypted frame. It counts owned fdType187 items and reuses the existing ItemCollection inner5 value ACK serializer.
+- Inserted the handler before the separate My Atelier inner6 capture and generic dispatch, added its C# compile entry, static acceptance test and manual workflow step.
+- Updated the configurable parameter report with exact fields, date strings, timezone unknown, source paths/blob SHAs and cross-links; updated G01 status/matrix/task/continuity records.
+- No generic query, opcode map, shared ACK serializer, other Client profile, Group21/CollectionType175, PGNum or DB schema was altered. No build, Actions run, live database query or live Client test is claimed.

@@ -44,7 +44,7 @@ namespace AgentServer.Packet
 			int userNum = client.CurrentAccount.UserNum;
 			int itemCount = CountOwnedCollectionType(userNum, CollectionType);
 			Log.Information(
-				"R188607 My Atelier collection read connectionId={ConnectionId} session={Session} userNum={UserNum} rawOuter=2169 logical=2177 inner=2 collectionGroup=23 mappedCollectionType=187 ownedItemCount={OwnedItemCount} ackInner=5 ackSent=true dataSource=essenitem_collectionrenewal_itemlist.fdType",
+				"R188607 My Atelier collection read connectionId={ConnectionId} session={Session} userNum={UserNum} rawOuter=2169 logical=2177 inner=2 collectionGroup=23 mappedCollectionType=187 ownedItemCount={OwnedItemCount} ackInner=5 ackQueued=true dataSource=essenitem_collectionrenewal_itemlist.fdType",
 				client.ConnectionId, client.session, userNum, itemCount);
 
 			// Preserve the existing ItemCollection theme-value ACK wire layout (inner 5).

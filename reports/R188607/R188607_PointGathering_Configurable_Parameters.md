@@ -222,3 +222,53 @@ The Client GUI resource contains an `Edit` control named `BiddingPrice`. Its pro
 Client use cross-check: the Bidding popup callback at `0x140189D10` obtains the numeric value from the `BiddingPrice` edit-control path, performs a comparison against a dialog field at object offset `+0xE4`, stores the parsed value at `+0xEC`, and passes that value as the **second Int32** to the raw2170 nested command-12 request builder `0x140759C90` (callsite `0x14018A24E`). The first Int32 is read from dialog object offset `+0xE0`; its business meaning is not yet proven. The code's comparison makes the local bound check visible, but the authoritative source/meaning of the bound at `+0xE4` remains unresolved.
 
 This is a Client-side input constraint, not proof of Server-side validation. The Server must validate the value independently once the authoritative auction price/cost rules are established. Do not assume the 20-character text limit is itself a numeric price maximum or a DB column width.
+
+## 10. 2026-12-22 — My Atelier CollectionGroup 23 → CollectionType 187 crosswalk
+
+### Client configuration values
+
+Source: `script/eventchannel/winter2025/atelier_myateliercollectiondata.data`  
+Client repository: `Vaelith7K/TalesRunner-R188607-Server-Research`, revision `9be91d63932e102f3f6e887f44d81dd665279d94`  
+Blob SHA: `38c3aac03da4566b097f218723e800dfdb4e3031`
+
+| Field | Exact value | Format / unit | Confirmed role and limits |
+|---|---:|---|---|
+| `CollectionGroup` | `23` | Int32-like JSON integer | Group key used by the My Atelier page and raw ItemCollection inner2 request. It is not the `fdType` value in the collection item list. |
+| `GetRewardIndividual` | `true` | Boolean | Client enables individual reward GetBtn behavior; this is separate from the group read. |
+| `TabData[0].Index` | `1` | Integer | First tab index. |
+| `TabData[0].CollectionType` | `187` | Integer | Collection item type used by the My Atelier tab. |
+| `TabData[0].Schedule_Start` | `2023-06-01 00:00:00` | `yyyy-MM-dd HH:mm:ss` | Exact configured start string. Timezone and boundary inclusivity are not stated by the resource. |
+| `TabData[0].Schedule_End` | `2027-09-13 06:00:00` | `yyyy-MM-dd HH:mm:ss` | Exact configured end string. Timezone and boundary inclusivity are not stated by the resource. |
+| `HARVEST_ITEM_TYPE` | `386` | Integer | Item type identifier supplied by the resource; detailed Server meaning is not inferred here. |
+| `DefaultTab` | `1` | Integer | Default selected tab. |
+| `Grade.Level` | `1`–`6` | Integer list | Six UI grade-image rectangle entries; visual mapping only, not a Server reward threshold. |
+
+GUI paths: `Gui_MainDlg=gui3/2025_Atelier/Lobby/2025_Atelier_MyAtelier.gui`; `Gui_ItemPiece=gui3/2025_Atelier/Lobby/2025_Atelier_MyAtelier_ItemDlg.gui`; `Gui_RewardPiece=gui3/2025_Atelier/Lobby/2025_Atelier_MyAtelier_RewardDlg.gui`.
+
+### Group-to-type catalogue and item rows
+
+Source: `script/collectionrenewal/essenitem_collectionrenewal_group.txt`  
+Blob SHA: `8bd49d1edf57bb9ee4a3c433e519447b9c6646df`
+
+Header is `fdGroup,fdType,fdName`. The exact row is `23,187,\"คอลเลกชั่นภาพวาดแชนแนลฤดูหนาว 2025\"`; therefore `fdGroup=23` maps to `fdType=187`. The separate old row `5,23,\"อินเฟอร์โน\"` shows that `fdType=23` belongs to a different Inferno group and must not be substituted for Group23.
+
+Source: `script/collectionrenewal/essenitem_collectionrenewal_itemlist.txt`  
+Blob SHA: `ce31438e0375740a427c916f8d2d0c301b42fcad`
+
+Header is `fdItemNum,fdItemRank,fdBonusPoint,fdID,fdUse,fdType`. In the checked-in snapshot there are 80 rows with `fdType=187`, all `fdUse=true`, for ArtDrawing item numbers `132926` through `133084` in steps of 2. There are only three `fdType=23` rows (`113395`, `113397`, `113399`), consistent with the separate Inferno entry rather than the 2025 ArtDrawing collection.
+
+### Protocol and Server effect
+
+Client path: My Atelier group read sends raw outer `2169`, inner `2`, group/theme `23`, flag `0` (then the frame sequence byte). The Server's old generic `CountOwnedCollectionTheme(userNum, theme)` passed `theme=23` straight into `essenitem_collectionrenewal_itemlist.fdType`, which queried the wrong legacy Inferno subset. The ACK was already the ItemCollection theme-value serializer `PackedItemCollectionValueAck` (logical 2177 / inner 5); its live Client consumption is still awaiting a Client test.
+
+Implementation on Server branch `work/r187237-room-inner-opcode-compat`: `MyAtelierGroup23R188607Handle` now intercepts only the exact R188607 raw2169/inner2/group23/flag0 frame (12-byte decrypted frame), maps group 23 to `CollectionType=187`, counts owned `fdType=187` rows joined to `tblavataruser`, and queues the existing inner5 value ACK. It does not change the generic handler or other profiles. Raw2169/inner6 individual reward claims remain a distinct capture-only route and are not granted by this read handler.
+
+### Safety and remaining verification
+
+- Do not treat `CollectionGroup=23` as `fdType=23`; keep group IDs, collection types and PGNum values in separate namespaces.
+- Do not apply this `23 → 187` mapping to other raw2169 inner commands, Group21/CollectionType175, PointGathering PGNum87, or another profile.
+- No timezone is declared for the schedule strings; do not assume local, UTC or server timezone.
+- No active DB row-count query or live Client comparison has been run. The 80-row/three-row counts are from the Research resource snapshot, not a claim about the deployed database.
+- ACK inner5 wire shape is reused from the existing Server serializer; its live R188607 Client display behavior remains to be verified.
+
+See [G01 Type47 feature/status report](R188607_Lobby_Event_Control_Separation_Type47.md) and [feature request matrix](R188607_Atelier_Type47_Feature_Request_Matrix.md) for the implementation route and remaining runtime boundary.
