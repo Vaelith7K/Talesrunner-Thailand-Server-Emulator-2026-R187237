@@ -56,3 +56,17 @@ The PointGathering main resource `essenpointgathering.txt` (blob SHA `f629213770
 - **Confirmed by Research resource content:** PPVer2 ActiveIndex3/PGNum87 and DailyMission ActiveIndex6/PGNum82 with their other keys.
 - **Confirmed by Server source readback:** raw2184 capture adapter still logs command0→expected command1 and sends no ACK/DB mutation.
 - **Not performed:** Release build, CI workflow execution, live database/schema inspection, packet capture or live R188607 Client run.
+
+
+## Existing Server PointGathering data path — candidate, not the raw2184 contract
+
+The current Server repository does contain a separate legacy counter path:
+
+- `CompetitionEventHandle.Handle_PointGatheringMyInfo` reads a PGNum Int32 from its own request, then calls `LoadPointGathering(userNum, pgNum)`.
+- `LoadPointGathering` executes `SELECT fdPoint, fdAccPoint FROM UserPointGathering WHERE fdUserNum=@u AND fdPGNum=@p`.
+- It responds through `PointGathering_MyInfoAck(pgNum, point, accPoint)`, a compact PGNum/two-counter ACK.
+- The same source comment says the board catalogue itself resides in Client `essenpointgathering.txt`; Server stores per-player counters in that legacy table.
+
+This proves an existing **two-counter per-user read** is available in the repo, but it does not prove it supplies the raw2184 nested command1 records. The raw2184 Client parser requires header/count and variable row records with nested key lists, so returning the compact legacy ACK in response to raw2184 would be a wire-contract mismatch. The old query also does not by itself establish per-row mission completion, reward claim state, nested key data, board lifecycle handling, or an idempotent reward transaction.
+
+Therefore keep `UserPointGathering` noted as a possible progress source to cross-check, not as a proven full backend data source for the R188607 command1 parser. Do not wire it into `PointGatheringR188607Handle` until a Client field-to-data mapping and DB schema/claim contract are established.
