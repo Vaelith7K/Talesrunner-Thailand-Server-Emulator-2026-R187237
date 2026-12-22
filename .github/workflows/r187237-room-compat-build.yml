@@ -35,6 +35,9 @@ jobs:
       - name: Validate R188607 Season Pass UserInfo route and ACK serializer
         run: node tools/tests/r188607_new_season_pass_userinfo_acceptance.js
 
+      - name: Validate R188607 Event Mission Status opcode mapping
+        run: node tools/tests/r188607_event_mission_status_wire_mapping_acceptance.js
+
       - name: Validate Type155 FarmCraft snapshot lifecycle
         run: node tools/tests/type155_farmcraft_snapshot_lifecycle_acceptance.js
 
