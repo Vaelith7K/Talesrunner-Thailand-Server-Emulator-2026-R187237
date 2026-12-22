@@ -58,6 +58,11 @@ ok(profile.includes('broadSystemMappings') &&
 ok(broad.includes('foreach(var e in R188607OpcodeTable.All)') ||
    broad.includes('foreach (var e in R188607OpcodeTable.All)'),
    'broad-test mapping is built from the full R188607 profile table');
+ok(rxResolver.includes('R188607OpcodeTable.ApprovedRxEntries') &&
+   rxResolver.includes('R188607BroadTestMappingSet.RxEntries') &&
+   txResolver.includes('R188607OpcodeTable.ApprovedTxEntries') &&
+   txResolver.includes('R188607BroadTestMappingSet.TxEntries'),
+   'RX/TX resolvers select explicit approval lists or broad-test lists separately');
 
 const route = connection.indexOf('case Opcodes.eServer_MISSION_GIVE_REWARD_REQ:');
 const call = connection.indexOf('Mission.Handle_MissionGiveReward(this, packetReader, b)', route);
