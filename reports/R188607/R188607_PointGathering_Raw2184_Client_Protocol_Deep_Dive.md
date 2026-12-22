@@ -182,7 +182,7 @@ A follow-up disassembly of the owning constructors establishes that the same Typ
 - The child Mission page constructor `0x14020FD30` calls the distinct loader `0x140213AD0` at `0x14020FE8B`. That loader reads `script/EventChannel/DailyMission/EventChannelDailyMission.data`, including `GuiPrefix`, `MissionType`, `HarvestType`, `PGNum` and `PuzzleKind`. Its checked-in resource has `ActiveIndex=6`, entry 6 `PGNum=82`, `MissionType=67`, `HarvestType=386`, `PuzzleKind=33`.
 - These are two independent config-load paths: parent PPVer2 PGNum87 vs child Mission page PGNum82. The common Atelier GUI prefix and HarvestType386 do not make the PGNum/PuzzleKind values interchangeable.
 - The Mission initializer still sends raw2184 nested command0 with argument0=0. That wire argument is not itself proof of the configured PGNum. Do not hardcode either PGNum in the server capture adapter until the R188607 request-to-server-context lookup is established.
-- The static Client step-reward resource has PGNum82 thresholds 10–140 and reward group IDs11948–11961. These are reference-only configuration values, not proof of live Server DB rows or claim state.
+- The static Client step-reward resource has PGNum82 thresholds 10–130 and reward group IDs11948–11960. These are reference-only configuration values, not proof of live Server DB rows or claim state.
 
 The full address/resource/hash crosswalk is in `R188607_Type47_Mission_vs_PPVer2_PointGathering_Config_Lineage.md`.
 
