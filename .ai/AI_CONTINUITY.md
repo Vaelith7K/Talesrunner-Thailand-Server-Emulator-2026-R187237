@@ -336,3 +336,9 @@ R188607 `ItemHandle.getCharacterAvatarItem` is the existing `usp_getCharacterAva
 - CompetitionEventHandle.LoadPartyOntoAccount obtains PartyType from TryLoadExistingParty; the login replay serializer writes status, PartyType Int16 and SubPartyType Int16. This packet is a later Client writer of CNetClientManager+0x9788, so a LOGIN_OK reserve-field patch is not justified.
 - Added a static acceptance guard for login send ordering, persisted PartyType provenance, serializer field order, the profile-scoped diagnostic and the no-hardcoded-148/149 LOGIN_OK rule. Wired it into the existing manual workflow.
 - Remaining evidence gate: actual R188607 login diagnostic and packet timing at the EventChannelBtn click. No production packet bytes, DB values, opcode mappings or handlers changed; no build or live-client result is claimed.
+
+
+### R188607 G01-001 Type47 gate parameter provenance
+- Added reports/R188607/R188607_Type47_Gate_Configurable_Parameters.md as the separate parameter record. It records Client gate bounds 147/150, accepted values 148/149, Atelier TeamIndex1=148, the exact UserCompetitionEventPartyInfo query and field provenance, plus login send ordering and unknown live values.
+- Client Research source revision: 9be91d63932e102f3f6e887f44d81dd665279d94; eventchannelgameroomui.data blob 59292289933525e04f2045dc4351014e89d68094; eventchannellistinfo.txt blob dc0c791fc8dc394cb2e49cf7dbb3dd3521e8e3c6.
+- The parameter report distinguishes Client constants from persisted Server state and does not claim that the live PartyType equals TeamIndex1. It preserves unresolved DB values and packet timing.

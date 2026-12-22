@@ -13,6 +13,7 @@ Do not start Type155, Type49, MyRoom, PC Room, Emblem, or unrelated system imple
 1. **G01-001 — Event Channel entry and gate**
    - **Server source-order milestone:** LoginProcess loads persisted party state before LOGIN_OK and calls SendAlreadyJoinedAtLogin after it. CompetitionEvent_PartyUserInfo serializes status, PartyType:Int16, then SubPartyType:Int16; the R188607 Client parser writes PartyType into CNetClientManager+0x9788. The profile-scoped diagnostic records the exact queued value from UserCompetitionEventPartyInfo.
    - Added tools/tests/r188607_type47_gate_source_order_acceptance.js to the manual workflow. It guards source ordering, persisted PartyType provenance, serializer field order, no forced LOGIN_OK 148/149, and the documented Client gate. Static source assertions were checked against current GitHub readback; the GitHub Actions workflow remains manual and was not dispatched.
+   - Parameter source record: reports/R188607/R188607_Type47_Gate_Configurable_Parameters.md.
    - **Still open:** capture the diagnostic for an actual R188607 login, establish whether persisted fdPartyType is 148 or 149 at EventChannelBtn click time, and verify the PartyUserInfo packet is received before the click. Do not patch LOGIN_OK or mutate party state to force the gate.
 
 

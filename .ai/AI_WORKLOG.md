@@ -4301,3 +4301,10 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Verified serializer order is status Int32, PartyType Int16, SubPartyType Int16. Client evidence in the Type47 control report says PartyUserInfo parser writes PartyType into CNetClientManager+0x9788, which the Type47 activation gate accepts only for 148/149.
 - Added tools/tests/r188607_type47_gate_source_order_acceptance.js and wired it into the manual workflow. Static assertions were checked against current GitHub source readback; no Actions run or build is claimed.
 - No production implementation, DB, shared opcode map or ACK changed. Runtime PartyType and timing still require an actual R188607 login trace.
+
+
+### 2026-12-22 — G01-001 Type47 gate parameter provenance
+- Inspected the exact Server TryLoadExistingParty query: UserCompetitionEventPartyInfo.fdPartyType and fdSubPartyType, filtered by fdUserNum and ordered by fdJoinDateTime DESC LIMIT 1. A non-positive sub-party value enters a separate EssenCompetitionEventSubParty fallback lookup; its result semantics remain unproven.
+- Rechecked R188607 Research resource eventchannelgameroomui.data entry 8: TeamIndex1=148 and SingleTeamCountRoomKind=392,393,394,395,396,397,398,399,400. Catalogue row 2025Atelier,45,47 is separately recorded.
+- Created reports/R188607/R188607_Type47_Gate_Configurable_Parameters.md with exact source paths, Research/Server revisions, blob SHAs, raw values, units/types, known meaning, unknowns, and links to status/task/test reports.
+- Expanded the static source-order test to guard the latest-join SQL field provenance. No SQL/DB schema or PartyType values were changed; no live DB or Client evidence is claimed.

@@ -186,3 +186,8 @@ The server-side `ItemCollectionR188607Handle` remains capture-only for raw2169/i
 - **Opcode correction:** Server profile mapping is raw1123→logical205 for `ONEDAY_MISSION_GET_EVENT_MISSION_STATUS_REQ`, logical1395→raw756 for its ACK, and logical1400→raw1625 for its FAILED ACK. The existing `OnedayMission_EventStatusAck` therefore travels as raw756 under R188607 TX translation. The earlier source comment “Wire 1985” was wrong; raw1985 belongs to Shop Display Date List ACK (logical1969).
 - Existing status ACK application body remains Int32 group + 23 zero bytes, totaling 27 bytes. The Client parser/body contract is not established; this correction changes documentation/guardrails only and does not reinterpret the padded tail.
 - Keep this OneDayMission status exchange separate from Type47 MissionBtn raw2184 command0, and keep Lobby Quest user-info/event-notify routes separate (raw1185/1412/1565). No evidence yet ties those protocol families to one panel or shared source.
+
+
+## Configurable gate parameter record
+
+See [R188607_Type47_Gate_Configurable_Parameters.md](R188607_Type47_Gate_Configurable_Parameters.md) for the exact Client gate bounds, Atelier TeamIndex1, persisted PartyType query, login packet ordering, field provenance, and unresolved live values. No LOGIN_OK value or PartyType default is changed.

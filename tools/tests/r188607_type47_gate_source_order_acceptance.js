@@ -19,6 +19,10 @@ ok(load >= 0 && loginOk > load && replay > loginOk,
 
 ok(event.includes('TryLoadExistingParty(account.UserNum, out int party, out int sub)'),
    'PartyType source must remain the persisted UserCompetitionEventPartyInfo lookup');
+const queryStart = event.indexOf('SELECT fdPartyType, IFNULL(fdSubPartyType,0) AS fdSubPartyType FROM UserCompetitionEventPartyInfo');
+const queryEnd = event.indexOf('ORDER BY fdJoinDateTime DESC LIMIT 1', queryStart);
+ok(queryStart >= 0 && queryEnd > queryStart,
+   'PartyType lookup must preserve the current latest-join row selection and field source');
 ok(event.includes('account.PartyType = (short)party;'),
    'loaded PartyType must be copied from the persisted row, not hardcoded');
 ok(event.includes('Client.SendAsync(new CompetitionEvent_PartyUserInfo(account.PartyType, sub, info, last));'),
