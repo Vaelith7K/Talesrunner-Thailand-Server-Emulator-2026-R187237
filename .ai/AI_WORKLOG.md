@@ -4392,3 +4392,14 @@ Re-read current branch source for `LoginTrafficManager.cs`, `LoginUserInfo.cs`, 
 This confirms that the persisted PartyType is supplied through the post-LOGIN_OK PartyUserInfo replay, not a direct PartyType field in LoginUserInfo. The no-party path does not send that replay. The actual Client manager +0x9788 value at EventChannelBtn click remains unverified until the runtime diagnostic and Client receive/click order are correlated.
 
 No production source, packet ordering, DB row, opcode map or runtime setting was changed. No build or live-client result is claimed. Detailed parameter evidence appended to `reports/R188607/R188607_Type47_Gate_Configurable_Parameters.md` §8.
+
+
+## 2026-12-22 — G01-001 login TCP enqueue order and Type47 activation discriminator
+
+- Followed the login flow from LoginHandle.Handle_LoginSuccess into LoginTrafficManager.LoginProcess and then into ClientConnection.SendAsync.
+- Confirmed ClientConnection is an Akka ReceiveActor; successful login invokes LoginProcess from that receive path. LoginProcess calls SendAsync(LOGIN_OK) and then SendAlreadyJoinedAtLogin; SendAsync submits the encrypted packet as Tcp.Write to the same _connection actor.
+- Therefore, for the positive-party branch, LOGIN_OK and PartyUserInfo are enqueued to the same TCP connection actor by the same sender in call order. This confirms Server write submission order, not Client processing/click timing.
+- Re-traced the Type47 activation method: after its local gate passes it sends raw2169 ItemCollection inner2/theme23/flag0 followed by raw2170 TR Auction command4. Raw2170 command4 capture is a concrete post-gate activation-stage discriminator. No capture alone remains ambiguous between failed gate, missed native selection/click, session condition or transport.
+- Separated parent Type47 activation (2169/2170) from MissionBtn child bootstrap (2184 command0) and the seven generic EVENT_CHANNEL manifest values (no proven Atelier outbound builder).
+- Extended tools/tests/r188607_type47_gate_source_order_acceptance.js with static assertions for the ClientConnection receive actor, successful LoginProcess call path and TCP write submission. Test not executed; no build/live test claimed.
+- Updated Type47 gate parameter and control-separation reports with exact evidence and remaining boundaries. No production code, DB, opcode, packet, runtime setting or PartyType value changed.

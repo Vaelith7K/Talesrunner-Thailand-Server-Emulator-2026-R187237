@@ -191,3 +191,19 @@ The server-side `ItemCollectionR188607Handle` remains capture-only for raw2169/i
 ## Configurable gate parameter record
 
 See [R188607_Type47_Gate_Configurable_Parameters.md](R188607_Type47_Gate_Configurable_Parameters.md) for the exact Client gate bounds, Atelier TeamIndex1, persisted PartyType query, login packet ordering, field provenance, and unresolved live values. No LOGIN_OK value or PartyType default is changed.
+
+
+## 2026-12-22 — Gate-to-bootstrap diagnostic separation
+
+The source trace now provides a practical separation between a gate/entry failure and a post-activation data failure:
+
+| Evidence after a deliberate EventChannelBtn click | What it establishes | What it does not establish |
+|---|---|---|
+| No raw2170 command4 capture | The known Type47 activation request stage was not observed at AgentServer | Does not by itself distinguish failed gate, failed native click/selection, connection state, or packet delivery loss |
+| Raw2170 command4 captured | Type47 activation passed its local gate and reached the GetAuctionInfo send stage | Does not prove the Auction ACK or other page data is correct |
+| Raw2169 inner2/theme23 response path | Existing ItemCollection Group23 read was routed to its established theme-value ACK | Does not prove the TR Auction panel is initialized |
+| Raw2184 command0 captured after clicking MissionBtn | Child Mission/Lottery PointGathering initialization was requested | Not evidence for parent Event Channel page bootstrap |
+
+The positive-party login path submits LOGIN_OK then PartyUserInfo to the same TCP connection actor in that order; the Client-side PartyUserInfo parser writes PartyType to the Type47 gate field. This is stronger than call-order inspection, but still does not prove when the Client processes the packet relative to a later user click or whether PartyJoin overwrites the field. The exact source and enqueue-order analysis is in R188607_Type47_Gate_Configurable_Parameters.md §9.
+
+This narrows the next test: correlate the PartyType diagnostic with the raw2170 command4 capture from the same login/session. Do not change PartyType, LOGIN_OK, or the seven generic EVENT_CHANNEL opcode routes based on static evidence alone.

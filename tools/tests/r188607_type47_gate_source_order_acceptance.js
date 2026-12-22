@@ -6,6 +6,8 @@ function read(p) { return fs.readFileSync(path.join(root, p), 'utf8'); }
 function ok(value, message) { if (!value) throw new Error(message); }
 
 const login = read('AgentServer/AgentServer.Holders/LoginTrafficManager.cs');
+const loginHandle = read('AgentServer/AgentServer.Packet/LoginHandle.cs');
+const connection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
 const event = read('AgentServer/AgentServer.Packet/CompetitionEventHandle.cs');
 const serializer = read('AgentServer/AgentServer.Packet.Send/CompetitionEvent_PartyUserInfo.cs');
 const loginAck = read('AgentServer/AgentServer.Packet.Send/LoginUserInfo.cs');
@@ -17,6 +19,12 @@ const replay = login.indexOf('CompetitionEventHandle.SendAlreadyJoinedAtLogin(Cl
 ok(load >= 0 && loginOk > load && replay > loginOk,
    'login must load persisted party state, send LOGIN_OK, then replay PartyUserInfo in that order');
 
+ok(loginHandle.includes('LoginTrafficManager.LoginProcess(Client, last);'),
+   'successful LOGIN_REQ must enter LoginProcess from the ClientConnection receive actor');
+ok(connection.includes('public class ClientConnection : ReceiveActor'),
+   'login packet submissions must originate from the ClientConnection actor');
+ok(connection.includes('_connection.Tell(Tcp.Write.Create(ByteString.FromBytes(EncryptPacket(packet.ToArray()))));'),
+   'SendAsync must submit the encrypted packet to the same TCP connection actor');
 ok(event.includes('TryLoadExistingParty(account.UserNum, out int party, out int sub)'),
    'PartyType source must remain the persisted UserCompetitionEventPartyInfo lookup');
 const queryStart = event.indexOf('SELECT fdPartyType, IFNULL(fdSubPartyType,0) AS fdSubPartyType FROM UserCompetitionEventPartyInfo');

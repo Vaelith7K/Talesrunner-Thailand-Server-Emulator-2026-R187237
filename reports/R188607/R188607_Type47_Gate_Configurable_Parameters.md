@@ -181,3 +181,48 @@ This makes the no-persisted-party branch materially different from the existing-
 - **No production change made:** no PartyType was forced, no packet order was altered, and no DB row was inserted or updated. The current R188607 diagnostic remains observational only.
 
 This finding narrows G01-001: the next decisive runtime evidence is the R188607 login diagnostic for the actual test account, correlated with the Client's PartyUserInfo receive and EventChannelBtn click. It does not justify changing LOGIN_OK or manufacturing a party row.
+
+
+## 9. 2026-12-22 — Login send-queue ordering and Event Channel activation discriminator
+
+A further source pass followed the login call beyond the static order in LoginProcess into the actual ClientConnection actor and TCP write submission.
+
+### Login request call chain
+
+1. ClientConnection is an Akka ReceiveActor.
+2. LoginHandle.Handle_LoginSuccess invokes LoginTrafficManager.LoginProcess(Client, last) synchronously from the ClientConnection receive path after the login/authentication checks.
+3. LoginProcess loads persisted party state, then calls Client.SendAsync(new LoginUserInfo(...)), then calls SendAlreadyJoinedAtLogin(Client,last).
+4. ClientConnection.SendAsync(NetPacket) serializes/encrypts the packet and submits Tcp.Write to its _connection actor via _connection.Tell(...).
+
+### Ordering consequence
+
+The LOGIN_OK and PartyUserInfo writes are submitted to the same TCP connection actor by the same ClientConnection receive actor, in the order of the two calls above. Akka's per-sender message ordering preserves that enqueue order for this sender/receiver pair, and TCP preserves byte-stream order after writes are accepted. Therefore, on the positive-party branch, PartyUserInfo is queued after LOGIN_OK; it is not merely a later source line whose order is unknown.
+
+This establishes Server enqueue order, not proof that the Client has processed PartyUserInfo before a user clicks EventChannelBtn. A subsequent PartyJoin or another Client-side writer may still change CNetClientManager+0x9788; live click timing remains unverified.
+
+### Event Channel activation discriminator
+
+The Client Type47 activation method 0x14016CCC0 executes its local GUI activation/gate first. Only after the gate passes does it submit, in order:
+
+1. raw 2169 — ItemCollection inner 2, Group 23, flag 0;
+2. raw 2170 — TR Auction nested command 4 (GetAuctionInfo).
+
+The raw 2170 R188607 capture adapter is already before the shared logical switch and logs the nested command. Therefore, an action-correlated raw2170 command-4 capture after EventChannelBtn is a concrete discriminator that the Type47 activation method passed its gate and reached its request stage. Absence of that capture alone is not proof of a gate failure: the click may not have reached the native selector, the session may not be logged in, or the packet may not have reached AgentServer.
+
+The ItemCollection request has an existing response path: raw2169 → logical2177 → LobbyHandle.Handle_ItemCollectionProtocol; inner2/theme23 returns the existing theme-value ACK (nested inner5). The TR Auction request is currently captured without ACK. Its missing ACK can leave Auction state unavailable, but the static activation method constructs/activates the page before these asynchronous request/response interactions; no evidence yet proves that the absent Auction ACK is the cause of the entire Event page being blank.
+
+### Keep the three scopes distinct
+
+- Type47 parent activation: raw2169 Group23 + raw2170 command4.
+- MissionBtn/LotteryBtn child initialization: raw2184 command0/arg0=0; this is not the parent page bootstrap.
+- The seven eServer_EVENT_CHANNEL_* manifest requests: no outbound builder or Atelier control linkage has been proven; do not treat them as the Type47 bootstrap.
+
+### Regression guard
+
+Extended tools/tests/r188607_type47_gate_source_order_acceptance.js to assert that successful login enters LoginProcess from the ClientConnection receive path, ClientConnection is a ReceiveActor, and SendAsync submits encrypted packet writes to the same TCP connection actor. This is a static source assertion; it does not claim an executed build, a live packet delivery, or Client-side processing.
+
+### Remaining evidence boundary
+
+- Confirmed: LoginProcess call order; login request enters through ClientConnection's ReceiveActor; LOGIN_OK and PartyUserInfo are submitted in order to the same TCP connection actor; Type47 activation request order; raw2170 command4 is a gate-passed activation-stage discriminator.
+- Still unknown: the actual PartyType/subparty values for the test account; whether another PartyJoin write occurs before the click; whether the Client processes the PartyUserInfo packet before the click; the exact runtime reason the user's page remains blank.
+- No production packet, DB, opcode, mapping, or runtime behavior was changed. No Release build or live Client test is claimed.
