@@ -187,3 +187,12 @@ A follow-up disassembly of the owning constructors establishes that the same Typ
 The full address/resource/hash crosswalk is in `R188607_Type47_Mission_vs_PPVer2_PointGathering_Config_Lineage.md`.
 
 Implementation remains unchanged: raw2184 request command0 logs expected command1 and sends no ACK/DB mutation. The command-1 field semantics, nested key domain, authoritative user progress, reward eligibility and transaction contract remain open.
+
+
+## 10. Existing Server counter query is not a raw2184 ACK implementation
+
+The current source contains a legacy `CompetitionEventHandle.Handle_PointGatheringMyInfo` path that accepts a PGNum Int32, reads `UserPointGathering.fdPoint/fdAccPoint` for the user and emits `PointGathering_MyInfoAck(pgNum, point, accPoint)`.
+
+This is a separate compact two-counter serializer. It is not the raw2184 command-1 parser schema documented above (status/header/count plus variable records and nested key arrays). The legacy source can be retained as a candidate progress-data cross-check, but it cannot be sent as raw2184 ACK1 without an evidenced field mapping and the matching outer/nested wire route. It also does not establish individual Mission pane completion, nested lookup keys, reward claim state or atomic claims.
+
+A static source crosswalk and the distinct PGNum loaders are recorded in `R188607_Type47_Mission_vs_PPVer2_PointGathering_Config_Lineage.md`. No Server DB table/schema/procedure for raw2184 was found in the current source tree by this pass; no live DB schema was inspected.
