@@ -511,42 +511,6 @@ The handler is separate from `MyAtelierGroup23R188607Handle` (Group23→Type187)
 
 See [G01 Type47 status](R188607_Lobby_Event_Control_Separation_Type47.md) and [feature matrix](R188607_Atelier_Type47_Feature_Request_Matrix.md) for the Server route and acceptance boundary.
 
-## 15. 2026-12-23 — OneDayMission Event Status Client resource field inventory
+## 15. OneDayMission Event Status — separate parameter report
 
-Source: script/mission/essenonedaymissiongroupinfo.txt (Research repo path; Client manager load diagnostic uses EssenOneDayMissionGroupInfo.txt).
-Client repository: Vaelith7K/TalesRunner-R188607-Server-Research
-Revision: 9be91d63932e102f3f6e887f44d81dd665279d94
-Blob SHA: fc65b24709cf6cd6723a913d2d442d693f4abc55
-Client executable: trgame_unpacked(1).exe, SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8dff4382358b241713057a4.
-
-### Header and field inventory
-
-Header: fdMissionNum,fdKind,fdRootNum,fdRareType,fdImageType,fdStateInfo.
-
-| Field | Observed raw type/format | Resource snapshot evidence | Meaning certainty / risks |
-|---|---|---|---|
-| fdMissionNum | Numeric mission identifier | 12,364 unique values, range 3829–28294 | Identifier/name confirmed by field and unique rows; no Server key crosswalk established. |
-| fdKind | Integer | 3: 1,349 rows; 4: 1,858; 5: 180; 6: 8,977 | Raw category discriminator. Do not equate it to ACK type solely because values overlap 3–6. |
-| fdRootNum | Integer | 522 distinct values; -1 occurs 3,387 times | Parent/root-like field by name only. -1 meaning is unresolved; do not infer null/unlimited/no parent without Client parser proof. |
-| fdRareType | Integer | 0: 12,154 rows; 1: 210 rows | Raw field values only. Do not infer boolean/rarity semantics from 0/1 names or values. |
-| fdImageType | Integer | 0/9,081; 1/210; 2/2,068; 4/27; 19/9; 22/7; 28/24; 29/20; 30/24; 31/14; 32/24; 33/24; 34/832 | Image/type selector candidate by name; exact enum/render meaning not fully established. |
-| fdStateInfo | Quoted UI text / format string | 17 distinct strings; frequent values include สำเร็จ (5,835), เข้าร่วม %d ครั้ง (2,926), %d ครั้ง (1,068), เล่น %d ครั้ง (636), ได้รับ %d ตัว (576), วิ่ง %d ครั้ง (415) | Raw text and %d placeholder are confirmed. Exact producer/value binding is unverified; do not treat it as a DB state field. |
-
-Row count is 12,364, and fdMissionNum is unique in this snapshot. Additional fdStateInfo values include เข้าร่วม, ชนะ %d ครั้ง, วิ่ง, เก็บเกี่ยว %d ครั้ง, เข้าร่วม%d ครั้ง, เล่น %d ครั้, %d ตัว, ชนะ, ใช้ %d ครั้ง, ของขวัญ %d ครั้ง, and เข้าร่ว; preserve their raw resource spelling.
-
-### Resource boundaries
-
-- The file has no start/end datetime, timezone, active flag, probability, reward group, currency cost or claim-limit fields in its six-column header.
-- CTROneDayMissionManager is observed loading this resource through its _loadOneDayMissionInfoList path. That proves this is a Client-side OneDayMission catalogue used by the manager; it does not by itself prove that all rows are active or tied to the raw1123/selector6 request.
-- ACK callback accepts response types 3 and 4–6, while this catalogue fdKind distribution also uses 3–6. This numeric overlap is only a cross-reference candidate; direct fdKind-to-ACK type mapping is not proven.
-- The resource is static Client metadata and contains no per-user progress/claim state. Do not build a Server success ACK from this table alone.
-
-### UI / protocol / Server effect
-
-The Client resource supplies OneDayMission catalogue/display metadata. The related raw1123/selector6 request and raw756 response parser are documented in R188607_OneDayMission_Event_Status_Client_Protocol.md. The Server does not yet have an authoritative mapping from this catalogue to response fields or per-user state. The R188607 adapter therefore captures the request and withholds ACK until a truthful response data source and field semantics are proven.
-
-Keep this inventory separate from Type47 child-page eventchanneldailymission.data (PGNum82/MissionType67/PuzzleKind33) and from the older script/eventchannelrenewal/dailymission 2023 DimensionTryOut resource. Those are different Client configuration paths.
-
-Timezone: not applicable to this six-column file because it contains no date/time field. No start/end time or sentinel meaning is inferred.
-
-See R188607_Lobby_Event_Control_Separation_Type47.md and R188607_OneDayMission_Event_Status_Client_Protocol.md.
+The OneDayMission Client catalogue is intentionally documented in its own report rather than combined with PointGathering, Atelier Group21/23 or Auction settings. See [R188607_OneDayMission_Event_Status_Configurable_Parameters.md](R188607_OneDayMission_Event_Status_Configurable_Parameters.md) for the exact source path, Research revision/blob SHA, six raw fields, row counts/distributions, unresolved enum/sentinel meanings and cross-link to the ACK parser contract.
