@@ -21,6 +21,9 @@ ok(handler.includes('expectedResponseCommand={ExpectedResponseCommand}'),
 ok(handler.includes('secondArgument={SecondArgument}') &&
    handler.includes('int secondArgument = argumentBytes >= 8'),
    'capture records the second Int32 for confirmed two-argument nested request builders');
+ok(handler.includes('decryptedPacket[10]') && handler.includes('decryptedPacket[11]') &&
+   handler.includes('decryptedPacket[12]') && handler.includes('decryptedPacket[13]'),
+   'second Int32 is decoded from packet offsets 10..13 after outer opcode, nested selector and arg0');
 ok(handler.includes('return requestCommand == 0 ? 1 : -1;'),
    'command 5 is not assigned an ACK merely because its Client receive selector is also 5');
 ok(!/pgNum\s*=\s*(82|87)\b/i.test(handler),
