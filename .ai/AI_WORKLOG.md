@@ -4261,3 +4261,8 @@ This pass re-fetched the relevant source files and updated the architecture docu
 - Checked the Server source tree and found `CompetitionEventHandle.Handle_PointGatheringMyInfo` reads the separate `UserPointGathering.fdPoint/fdAccPoint` counters and sends `PointGathering_MyInfoAck(pgNum,point,accPoint)`. That compact legacy packet is not the raw2184 command1 response (status/header/count/variable records/nested lookup keys). Record the legacy table as a possible data cross-check only; do not route it into raw2184 without a field/source proof. No live DB schema inspection was performed.
 - Added the full loader/resource/hash crosswalk in `R188607_Type47_Mission_vs_PPVer2_PointGathering_Config_Lineage.md`; linked it from the raw2184 protocol report, PointGathering resource cross-check, Type47 feature matrix and G01-002/G01-003 task list. Raw2184 adapter remains capture-only; no production ACK/data/DB behavior was changed.
 - Verification boundary: uploaded Client static disassembly and Research Client resource readback, plus static Server source/opcode readback. No static acceptance script execution, GitHub Actions run, Release build, live DB test, packet capture or live R188607 Client test.
+
+
+### R188607 raw2184 PGNum regression guard (2026-12-22)
+- Extended `tools/tests/r188607_pointgathering_raw_dispatch_acceptance.js` to fail if the profile-specific capture adapter starts hardcoding either PGNum82 (child Mission config) or PGNum87 (parent PPVer2 config). This protects the config-lineage separation while the actual request-argument-to-server-context mapping remains unresolved.
+- Test is wired through the existing manual workflow via the existing PointGathering validation step. It has not been executed; no CI/test pass is claimed.
