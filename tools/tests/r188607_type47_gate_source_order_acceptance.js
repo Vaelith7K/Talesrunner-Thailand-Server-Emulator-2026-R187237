@@ -78,10 +78,10 @@ ok(event.includes('private static void TraceR188607Type47GateWrite(') &&
 ok(event.indexOf('TraceR188607Type47GateWrite(Client, joinPartyType, SubPartyType, "PartyJoin_ACK")') <
    event.indexOf('Client.SendAsync(new CompetitionEvent_PartyJoinOK(result, joinPartyType, SubPartyType, exinfo, last))'),
    'successful PartyJoin ACK must be traced immediately before its send');
-ok(report.includes('147 < CNetClientManager+0x9788 < 150') &&
-   report.includes('TeamIndex1=148') &&
-   report.includes('receive parsers for Competition Event Party User Info'),
-   'Client gate bounds, resource value and later PartyUserInfo writer must remain documented');
+ok(report.includes('0x140D3F510') && report.includes('0x00960093') &&
+   report.includes('TeamIndex1=148') && report.includes('PartyUserInfo parser `0x14079CC00`') &&
+   report.includes('PartyJoin ACK parser `0x14079D460`'),
+   'Client comparator, packed gate bounds, Atelier resource value and packet writers must remain documented');
 
 console.log('R188607 Type47 gate source-order acceptance: PASS');
 console.log('INFO: this is a static source guard only; persisted DB value and live Client timing remain unverified.');
