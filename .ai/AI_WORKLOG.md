@@ -4524,3 +4524,12 @@ No production source, packet ordering, DB row, opcode map or runtime setting was
 - `eventchannelauctionresult.data` contains GUI paths only, not result state. Neither file provides dynamic `state`, `time`, epoch, attendance rows or settlement data.
 - Kept raw2170 capture-only. ACK5 state/time field roles and ACK7 25-byte row parser are Client-confirmed, but no authoritative data source/enum/transaction contract supports truthful Server responses yet.
 - Added a dedicated configurable-parameter section and linked updates to the G01 status report, feature matrix, NEXT_TASKS and continuity. No handler, opcode map, ACK serializer or database was changed.
+
+## 2026-12-23 — G01 My Atelier Group23 Client parser and query-safety follow-through
+
+- Disassembled the Library Client executable (`trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`). Client ItemCollection inner5 ACK branch `0x1407BC551` reads status:Int32 + value:Int32, then sends the value through callback vtable `+0x3308` to `0x14163CC80`, which forwards into `0x1401209F0`. The final UI control binding remains unnamed.
+- Confirmed Server serializer `PackedItemCollectionValueAck` emits logical2177, inner5, status0, value; its field order matches the parser.
+- Cross-checked Server `GetOwnedRenewalCollectionIds`: it selects `DISTINCT i.fdID`, and the source comment identifies fdID as MapAddItemNotify CollectionNum. The Group23 resource has 80 unique fdID values. Updated the dedicated Group23 count to `COUNT(DISTINCT i.fdID)` so duplicate inventory copies cannot inflate CollectionNum count.
+- Changed DB error/invalid user handling to withhold ACK5 with correlated `ackSent=false`; successful zero remains a valid status0/value0 response.
+- Added regression assertions for distinct-ID count and failure-return-before-send order; updated configurable parameter report §12, G01 status/matrix, task board and continuity. No shared query, ACK serializer, opcode map or DB schema changed.
+- Evidence remains static source/binary inspection and GitHub write/readback; tests have not been executed in Node/GitHub Actions, no Windows Release build, DB runtime query or live Client test is claimed.

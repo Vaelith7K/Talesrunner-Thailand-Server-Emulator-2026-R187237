@@ -196,3 +196,9 @@ The Server now routes only raw2169/inner2/group23/flag0 through `MyAtelierGroup2
 ## 2026-12-22 — TR Auction data-source audit
 
 The selected Atelier config (`SelectIndex="2"`) exposes GUI paths and raw timer integers only: JoinWaitTime 5, BiddingTime 10, BreakTime 5. The unit is not present in the file; the legacy Dimension entry has a distinct BiddingTime 30. The result config contains only GUI paths. Neither resource encodes current Auction `state/time`, a time epoch, attendance rows or settlement data. The Client ACK5 and ACK7 parser layouts are documented in `R188607_EventChannelRenewal_Bootstrap_Trace.md` §29; authoritative dynamic data and semantics remain open. See configurable-parameter report §11. Keep the R188607 raw2170 handler capture-only until those sources are established.
+
+## 2026-12-23 — Group23 ACK5 parser cross-check and collection-count safety
+
+The R188607 binary's ItemCollection nested ACK5 parser (`0x1407BC551`) reads `status:Int32` then `value:Int32`. Status zero invokes vtable slot `+0x3308` (resolved target `0x14163CC80`), which forwards the value to `0x1401209F0`; the final visual control semantic remains unnamed. Existing Server `PackedItemCollectionValueAck` sends outer logical2177 / inner5 / status0 / value in that same order.
+
+The R188607 Group23 read now counts `DISTINCT fdID` CollectionNum entries rather than raw joined inventory copies. This follows the Server's existing `GetOwnedRenewalCollectionIds` behavior, which selects distinct `fdID` and documents it as the MapAddItemNotify CollectionNum. The 80 Client Type187 rows have 80 unique fdID values. The handler also withholds ACK5 if the user number is invalid or the database query fails; only a successful empty result returns status0/value0. It remains isolated to R188607 raw2169/inner2/group23 and does not change generic ItemCollection or other profiles.

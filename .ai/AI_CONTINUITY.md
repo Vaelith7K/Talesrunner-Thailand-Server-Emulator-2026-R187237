@@ -425,3 +425,11 @@ R188607 `ItemHandle.getCharacterAvatarItem` is the existing `usp_getCharacterAva
 - `eventchannelauctionresult.data` contains GUI paths only. These two resources do not provide current Auction state/time, time epoch, attendance rows or settlement records.
 - Client ACK5 parser shape is status:Int32, conditional optional:Int64 for status1/6, state:Int32, time:Int64. State/time roles are established; enum, optional value and time unit/epoch are not. ACK7 is status/count/25-byte rows; business/data source remains unknown. See Bootstrap Trace §29.
 - `TRAuctionR188607Handle` remains capture-only. Do not synthesize ACK5 from static timing settings or local wall clock, and do not return empty ACK7 rows without authoritative data.
+
+## 2026-12-23 — G01 My Atelier Group23 ACK5 and count semantics
+
+- Client EXE SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`: ItemCollection ACK inner5 parser at `0x1407BC551` reads status:Int32 then value:Int32; status zero calls vtable `+0x3308` → `0x14163CC80` → `0x1401209F0`. The downstream visual binding is not named.
+- Server `PackedItemCollectionValueAck` writes inner5/status0/value in the parser's order. The new Group23 adapter reuses it.
+- Existing `GetOwnedRenewalCollectionIds` uses `DISTINCT i.fdID` and documents fdID as the MapAddItemNotify CollectionNum. Group23 Type187 resource has 80 rows with 80 unique fdID values; the dedicated Group23 scalar now counts distinct fdID rather than duplicate inventory instances.
+- Invalid user number or SQL failure now withholds ACK5 and logs `ackSent=false`; a successful no-owned-item query still returns status0/value0.
+- Extended the Group23 acceptance script and parameter/status reports. Other ItemCollection groups, generic handler, opcode tables and other profiles remain unchanged. No Windows build, deployed DB query or live Client run is claimed.
