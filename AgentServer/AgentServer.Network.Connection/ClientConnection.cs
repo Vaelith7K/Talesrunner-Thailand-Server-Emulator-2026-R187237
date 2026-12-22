@@ -660,6 +660,14 @@ namespace AgentServer.Network.Connections
 					Type47MissionRowClaimR188607Handle.HandleProtocol(this, packetReader.Buffer);
 					return;
 				}
+				// R188607 My Atelier main page reads CollectionGroup=23; the Client resource maps it to CollectionType=187.
+				// Intercept this exact raw2169/inner2/theme23/flag0 request before the generic query can treat group 23 as fdType 23.
+				if (isR188607Profile && CurrentAccount != null && CurrentAccount.isLogin
+					&& MyAtelierGroup23R188607Handle.Handles(wire, packetReader.Buffer))
+				{
+					MyAtelierGroup23R188607Handle.HandleProtocol(this, packetReader.Buffer, b);
+					return;
+				}
 				// R188607 My Atelier individual reward: raw ItemCollection 2169 / inner 6.
 				// Its Client consumes EVENT_REWARD_ACK inner 7 (status + count + reward pairs),
 				// unlike the generic theme-value ACK inner 5. Capture before logical 2177

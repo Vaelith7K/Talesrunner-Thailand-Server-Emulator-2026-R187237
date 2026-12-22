@@ -1,0 +1,42 @@
+// Static acceptance for the R188607 My Atelier Group 23 -> CollectionType 187 read mapping.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const root = path.resolve(__dirname, '../..');
+function read(p) { return fs.readFileSync(path.join(root, p), 'utf8'); }
+function ok(value, message) { if (!value) throw new Error(message); }
+
+const handler = read('AgentServer/AgentServer.Packet/MyAtelierGroup23R188607Handle.cs');
+const connection = read('AgentServer/AgentServer.Network.Connection/ClientConnection.cs');
+const project = read('AgentServer/AgentServer.csproj');
+const workflow = read('.github/workflows/r187237-room-compat-build.yml');
+const opcode = read('AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs');
+const lobby = read('AgentServer/AgentServer.Packet/LobbyHandle.cs');
+const status = read('reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md');
+const config = read('reports/R188607/R188607_PointGathering_Configurable_Parameters.md');
+const matrix = read('reports/R188607/R188607_Atelier_Type47_Feature_Request_Matrix.md');
+
+ok(handler.includes('RawOuterOpcode = 2169') && handler.includes('RequestInner = 2'), 'handler is restricted to raw2169 / inner2');
+ok(handler.includes('CollectionGroup = 23') && handler.includes('CollectionType = 187'), 'Client Group23 is mapped to collection type 187');
+ok(handler.includes('ExpectedPacketBytes = 12') && handler.includes('packet[10] == RequestFlag'), 'only exact inner2/theme23/flag0 frame is handled');
+ok(handler.includes('ProfileId, "R188607"'), 'handler is R188607 profile-isolated');
+ok(handler.includes('i.fdType = @t') && handler.includes('AddWithValue("@t", collectionType)'), 'database filters by CollectionType, not CollectionGroup');
+ok(handler.includes('essenitem_collectionrenewal_itemlist') && handler.includes('tblavataruser'), 'owned collection rows are counted from the collection resource and avatar ownership');
+ok(handler.includes('new PackedItemCollectionValueAck(itemCount, last)'), 'uses the existing ItemCollection inner5 value ACK serializer');
+ok(handler.includes('connectionId={ConnectionId} session={Session}'), 'response diagnostics include connection/session identity');
+ok(connection.includes('MyAtelierGroup23R188607Handle.Handles(wire, packetReader.Buffer)') && connection.includes('MyAtelierGroup23R188607Handle.HandleProtocol(this, packetReader.Buffer, b)'), 'ClientConnection invokes the exact R188607 Group23 adapter');
+const groupRoute = connection.indexOf('MyAtelierGroup23R188607Handle.Handles(wire, packetReader.Buffer)');
+const individualClaimRoute = connection.indexOf('ItemCollectionR188607Handle.Handles(wire, packetReader.Buffer)');
+const logicalSwitch = connection.indexOf('switch ((Opcodes)num)');
+ok(groupRoute >= 0 && individualClaimRoute > groupRoute && logicalSwitch > individualClaimRoute, 'Group23 read and separate inner6 claim are intercepted before generic dispatch and remain distinct');
+ok(project.includes('MyAtelierGroup23R188607Handle.cs'), 'Group23 handler is explicitly included in AgentServer.csproj');
+ok(workflow.includes('r188607_itemcollection_group23_type187_acceptance.js'), 'manual acceptance workflow includes the Group23 mapping test');
+ok(opcode.includes('new Entry("eServer_ItemCollection_PROTOCOL", 2169, 2177)'), 'raw2169 -> logical2177 mapping remains unchanged');
+ok(!opcode.includes('CollectionType = 187') && !opcode.includes('2169, 187'), 'no opcode table changes or collection data encoded in the opcode map');
+ok(lobby.includes('CountOwnedCollectionTheme(userNum, theme)') && lobby.includes('new PackedItemCollectionValueAck(bookValue, last)'), 'generic ItemCollection handling remains unchanged for other groups/profiles');
+ok(status.includes('Group23') || status.includes('Group 23'), 'G01 status report documents the My Atelier Group23 route');
+ok(config.includes('CollectionGroup=23') && config.includes('CollectionType=187'), 'configurable-parameter report records the separate group/type identifiers');
+ok(matrix.includes('Group23') || matrix.includes('Group 23'), 'Type47 feature matrix links the corrected mapping');
+
+console.log('R188607 My Atelier Group23 -> CollectionType187 acceptance: PASS');
+console.log('INFO: static source guard only; live DB row count and Client inner5 consumption remain unverified.');
