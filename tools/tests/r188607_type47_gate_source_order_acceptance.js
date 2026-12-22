@@ -66,6 +66,18 @@ ok(status >= 0 && party > status && sub > party,
    'PartyUserInfo wire order must remain status, PartyType Int16, SubPartyType Int16');
 ok(!/ns\.Write\s*\(\s*\(short\)\s*14[89]\s*\)/.test(loginAck),
    'LOGIN_OK must not force TeamIndex 148/149 into an unverified field');
+ok(/ns\.Write\(0\);\s*ns\.Write\(\(byte\)0\);/.test(loginAck),
+   'LOGIN_OK must keep the two-byte Client Type47 field zero across the Int32/byte boundary');
+ok(/ns\.Write\(\(byte\)0\);\s*ns\.Write\(0\);\s*ns\.Write\(0\);\s*ns\.Write\(nowMs\);/.test(loginAck),
+   'the following eight-byte HackAlarm guard must remain two zero Int32 values');
+ok(event.includes('private static void TraceR188607Type47GateWrite(') &&
+   event.includes('"PartyJoin_ACK"') && event.includes('"PartyJoin_PartyUserInfo_ACK"') &&
+   event.includes('"Login_PartyUserInfo_ACK"') && event.includes('"Handle_PartyUserInfo_REQ"') &&
+   event.includes('"PartyJoin_alreadyJoined_PartyUserInfo_ACK"'),
+   'R188607 diagnostics must identify every Server PartyType writer packet path');
+ok(event.indexOf('TraceR188607Type47GateWrite(Client, joinPartyType, SubPartyType, "PartyJoin_ACK")') <
+   event.indexOf('Client.SendAsync(new CompetitionEvent_PartyJoinOK(result, joinPartyType, SubPartyType, exinfo, last))'),
+   'successful PartyJoin ACK must be traced immediately before its send');
 ok(report.includes('147 < CNetClientManager+0x9788 < 150') &&
    report.includes('TeamIndex1=148') &&
    report.includes('receive parsers for Competition Event Party User Info'),

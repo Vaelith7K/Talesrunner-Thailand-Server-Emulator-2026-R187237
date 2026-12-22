@@ -77,10 +77,15 @@ namespace AgentServer.Packet
 						currentAccount.SubPartyType = SubPartyType;
 					}
 					currentAccount.CompetitionEventJoinAckSent = true;
+					TraceR188607Type47GateWrite(Client, joinPartyType, SubPartyType, "PartyJoin_alreadyJoined_PartyUserInfo_ACK");
 					Client.SendAsync(new CompetitionEvent_PartyUserInfo(joinPartyType, SubPartyType, existingInfo, last));
 					Client.SendAsync(new CompetitionEvent_RoomKindPlayerNum(last));
 					Client.SendAsync(new SEASON_CHANNEL_SCHEDULE_ACK(last));
 					return;
+				}
+				if (result == eCompetitionEventResult.eCompetitionEventResult_OK)
+				{
+					TraceR188607Type47GateWrite(Client, joinPartyType, SubPartyType, "PartyJoin_ACK");
 				}
 				Client.SendAsync(new CompetitionEvent_PartyJoinOK(result, joinPartyType, SubPartyType, exinfo, last));
 				if (result == eCompetitionEventResult.eCompetitionEventResult_OK)
@@ -93,6 +98,7 @@ namespace AgentServer.Packet
 					{
 						currentAccount.SubPartyType = SubPartyType;
 					}
+					TraceR188607Type47GateWrite(Client, joinPartyType, SubPartyType, "PartyJoin_PartyUserInfo_ACK");
 					Client.SendAsync(new CompetitionEvent_PartyUserInfo(joinPartyType, SubPartyType, partyUserInfo, last));
 					Client.SendAsync(new CompetitionEvent_RoomKindPlayerNum(last));
 					Client.SendAsync(new SEASON_CHANNEL_SCHEDULE_ACK(last));
@@ -133,9 +139,24 @@ namespace AgentServer.Packet
 				Client.SendAsync(new CompetitionEvent_RoomKindPlayerNum(last));
 				Client.SendAsync(new SEASON_CHANNEL_SCHEDULE_ACK(last));
 			}
+			TraceR188607Type47GateWrite(Client, partyType, SubPartyType, "Handle_PartyUserInfo_REQ");
 			Client.SendAsync(new CompetitionEvent_PartyUserInfo(partyType, SubPartyType, CompetitionPartyInfo, last));
 		}
 
+		private static void TraceR188607Type47GateWrite(
+			ClientConnection client, int partyType, int subPartyType, string packetName)
+		{
+			if (client == null ||
+				!string.Equals(client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+			{
+				return;
+			}
+
+			Log.Information(
+				"R188607 Type47 gate writer queued user={UserNum} packet={PacketName} status=0 partyType={PartyType} subPartyType={SubPartyType}",
+				client.CurrentAccount != null ? client.CurrentAccount.UserNum : 0,
+				packetName, partyType, subPartyType);
+		}
 		/// <summary>Load joined AnimalVillage party onto the account at login so intro can skip.</summary>
 		public static void LoadPartyOntoAccount(Account account, bool traceR188607Gate = false)
 		{
@@ -201,6 +222,7 @@ namespace AgentServer.Packet
 					"R188607 Type47 gate context queued user={UserNum} partyType={PartyType} subPartyType={SubPartyType} partyUserInfoSent=true source=effective-account-partyType",
 					account.UserNum, account.PartyType, sub);
 			}
+			TraceR188607Type47GateWrite(Client, account.PartyType, sub, "Login_PartyUserInfo_ACK");
 			Client.SendAsync(new CompetitionEvent_PartyUserInfo(account.PartyType, sub, info, last));
 			Client.SendAsync(new CompetitionEvent_RoomKindPlayerNum(last));
 			Client.SendAsync(new SEASON_CHANNEL_SCHEDULE_ACK(last));
