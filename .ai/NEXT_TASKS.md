@@ -20,9 +20,9 @@ Do not start Type155, Type49, MyRoom, PC Room, Emblem, or unrelated system imple
    - **Still open:** capture the diagnostic for an actual R188607 login, establish the PartyType actually present at click time (including any later PartyJoin writer), and correlate it with raw2170 command4 after the click. Do not patch LOGIN_OK or mutate party state to force the gate.
 
 
-   - Prove the Lobby GUI callback for `EventChannelBtn` and keep it separate from `GoToPark_169`.
-   - Resolve the final writer/value for Client manager +0x9788 (accepted values 148/149). Server source tracing found that usp_login.partyType initializes Account.PartyType and a positive persisted UserCompetitionEventPartyInfo.fdPartyType can override it; PartyUserInfo can then overwrite the Client gate field after LOGIN_OK. The R188607-only diagnostic now records the full source precedence and effective value. Verify runtime value/order before changing either packet.
-   - Do not reapply the withdrawn incorrect reserve-field patch or fabricate TeamIndex.
+   - **Client writer inventory:** manager construction initializes +0x9788 to zero; LOGIN_OK reads UInt16 zero there; successful PartyUserInfo and PartyJoin ACK parsers write PartyType to +0x9788 and SubPartyType to +0x978A. The actual comparator is 0x140D3F510; 0x140D3FFF0 is a separate flag check. Bounds 147/150 come from packed DWORD 0x00960093 at 0x14016BDB6. See `R188607_Type47_Gate_Configurable_Parameters.md` §11.
+   - **Server send tracing:** the R188607-only helper tags login PartyUserInfo, successful PartyJoin ACK, post-join PartyUserInfo, already-joined PartyUserInfo and explicit PartyUserInfo responses with their outgoing PartyType/SubPartyType.
+   - **Still open:** correlate those logs with raw2170 command4 from the same live session and establish the last successful field writer at EventChannelBtn click time. Do not force 148/149 or patch LOGIN_OK.
 
 2. **G01-002 — Type47 activation / Event page bootstrap**
    - Preserve the traced Type47 path and activation requests: raw2169 ItemCollection inner2/theme23/flag0; raw2170 TR Auction command4.

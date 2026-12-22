@@ -22,7 +22,18 @@
 8. Record significant investigation, edits, decisions, test outcomes, blockers, and next steps in `AI_WORKLOG.md` as work proceeds.
 9. Never store credentials, passwords, access tokens, private keys, or live player secrets in these notes.
 
-## Current work stream
+## Active execution override — 2026-12-22
+
+Only G01 Lobby Event is the active implementation queue. `.ai/WORK_REGISTRY.md` defines the nine groups and `.ai/NEXT_TASKS.md` is the only active task list. The older StatSystem SavePage work stream and planned P1/P2 order below are historical context, not the current priority. Continue from `.ai/AI_CONTINUITY.md` and the R188607 Type47 reports; do not start Type155 or other groups while G01 is active.
+
+### Current Type47 gate correction
+- Actual PartyType comparator: `0x140D3F510`; it reads manager `+0x9788` and checks strict bounds 147/150 from packed DWORD `0x00960093` at `0x14016BDB6`.
+- `0x140D3FFF0` is the separate follow-on vtable `+0x18` flag check, not the PartyType comparator.
+- Current LOGIN_OK writes UInt16 zero at the Client gate read; it does not send Account.PartyType there. `usp_login.partyType` initializes Account.PartyType; positive persisted fdPartyType may override; successful PartyUserInfo and PartyJoin ACKs can write the Client field.
+- R188607-only Server diagnostics tag PartyUserInfo/PartyJoin packet source, PartyType and SubPartyType. The next decisive runtime evidence is these logs correlated with raw2170 command4 from the same session.
+
+---
+## Historical prior work stream — StatSystem SavePage (not active)
 
 ### StatSystem — SavePage
 
@@ -349,7 +360,7 @@ A source file containing R188607 comments or a README naming R188607 is not suff
 
 ## Active work stream correction — R188607 Mission / Collection Helper (2026-12-15)
 
-The earlier "Current work stream" section still contains the 2026-12-13 StatSystem state and is stale. The active investigation is now the R188607 Mission / Collection Helper Reward Step path. Read the latest chronological entries in `.ai/AI_WORKLOG.md` and these reports before continuing:
+The historical StatSystem section and the older Mission / Collection Helper notes below are not the active task queue. G01 Lobby Event / Type47 is the only active implementation scope. Read `.ai/AI_CONTINUITY.md`, `.ai/WORK_REGISTRY.md`, `.ai/NEXT_TASKS.md` and the latest chronological entries in `.ai/AI_WORKLOG.md` before continuing:
 - `reports/R188607/R188607_Collection_Helper_Server_Dispatch_Gap_Audit.md`
 - `reports/R188607/R188607_Mission_Condition_Parser_Crosswalk.md`
 - `reports/R188607/R188607_Mission_Validator_Context_Pointer_Addendum.md`

@@ -134,58 +134,25 @@ The repository's `database/reference-dumps/README.md` (Server branch revision 8c
 Therefore the Server source query is confirmed, but table definition, indexes, row values, and procedure/runtime state remain unverified. Do not treat the LFS pointer metadata as DB schema evidence and do not use the log schema as a substitute. The active branch does not contain accessible SQL payload for the main game database.
 
 
-## 8. 2026-12-22 — Exact login serialization and gate replay re-audit
+## 8. 2026-12-22 — Login field alignment and effective PartyType provenance
 
-This pass re-read the current branch source files, not only the earlier report excerpts:
+The R188607 Client parser at `0x1407902C0` reads two bytes into `CNetClientManager+0x9788` at `0x140790660`. That field is the value used by the Type47 activation gate. A re-audit of the Server writer and the Client's variable-length CoupleInfo parser establishes the current byte source:
 
-- `AgentServer/AgentServer.Holders/LoginTrafficManager.cs`
-- `AgentServer/AgentServer.Packet.Send/LoginUserInfo.cs`
-- `AgentServer/AgentServer.Packet.Send/CompetitionEvent_PartyUserInfo.cs`
-- `AgentServer/AgentServer.Packet/CompetitionEventHandle.cs`
+- Before reaching the gate-field read, the Client parses the CoupleInfo structure. The parser at `0x1407618A0` calls `0x1406BC330` for the name field; that helper reads a UInt16 byte length and then exactly that many bytes.
+- Server `LoginUserInfo.WriteCoupleBlockThenRelay` writes `MateName` with `WriteAnsiFixed_intSize`, which writes the encoded byte length and the corresponding `TRAnsi.Encoding` bytes. Therefore the later gate-field location moves with the encoded MateName byte length; it is not a globally fixed absolute offset for every account.
+- Immediately after the relay block, current Server `LoginUserInfo` writes `2018008620`, Int32 zero, Boolean true, Int32 zero, Byte zero, then two more Int32 zeros and `nowMs`.
+- At the Client read position for `+0x9788`, the current Server slot is the final byte of the Int32 zero following the Boolean true plus the next Byte zero. The resulting UInt16 is zero. LOGIN_OK does not serialize `Account.PartyType` into this field.
+- The Client's next read is an eight-byte guard. The Server provides this as the following two Int32 zero writes. Keep these zeros unchanged; this is the field previously associated with the HackAlarm popup guard.
 
-### Exact execution order
+### Effective PartyType source precedence
 
-The current login path is:
+1. `RequestLogin` assigns `Account.PartyType` from the `usp_login` result field `partyType`.
+2. `LoadPartyOntoAccount` queries the latest `UserCompetitionEventPartyInfo` row and overrides the account only when a row is found and `fdPartyType > 0`.
+3. No row, lookup failure, or non-positive persisted PartyType preserves the value from `usp_login.partyType`.
+4. `SendAlreadyJoinedAtLogin` sends PartyUserInfo when the effective `Account.PartyType > 0`. A positive `usp_login` fallback therefore still triggers PartyUserInfo even when no persisted party row exists.
+5. PartyUserInfo writes status Int32=0, PartyType Int16, SubPartyType Int16. The Client parser writes PartyType into `+0x9788` only when status is zero.
 
-1. `CompetitionEventHandle.LoadPartyOntoAccount(currentAccount)`
-2. `Client.SendAsync(new LoginUserInfo(...))`
-3. `CompetitionEventHandle.SendAlreadyJoinedAtLogin(Client,last)`
-
-The persisted party lookup therefore completes before LOGIN_OK is constructed, and the PartyUserInfo replay is queued after LOGIN_OK.
-
-### LOGIN_OK versus PartyUserInfo payload provenance
-
-The current `LoginUserInfo` constructor writes its LOGIN_OK fields explicitly. It does **not** serialize `User.PartyType` as a named/direct field; there is no `ns.Write(User.PartyType)` in this serializer. The packet contains several unrelated scalar fields and padding, including the documented zero byte/zero Int32 region around the former malformed HackAlarm slot. Do not treat those zero values as a deliberate Type47 PartyType assignment.
-
-By contrast, `CompetitionEvent_PartyUserInfo` explicitly writes:
-
-1. logical opcode `eServer_COMPETITION_EVENT_PARTY_USER_INFO_ACK`
-2. status Int32 = 0
-3. PartyType Int16
-4. SubPartyType Int16
-5. row count Int32
-6. row data / trailing count fields
-
-The login replay passes `account.PartyType` and the resolved sub-party value directly into this serializer. This is the concrete Server packet carrying the persisted PartyType value into the Client after LOGIN_OK.
-
-### No-party and existing-party branches
-
-`SendAlreadyJoinedAtLogin` has two distinct outcomes:
-
-- If `account.PartyType <= 0`, it logs `partyUserInfoSent=false reason=no-persisted-party` for R188607 and returns without sending PartyUserInfo, RoomKindPlayerNum or SeasonChannelSchedule.
-- If PartyType is positive, it resolves SubPartyType if needed, loads the party-user rows, logs the exact queued PartyType/SubPartyType, then sends PartyUserInfo followed by RoomKindPlayerNum and SeasonChannelSchedule.
-
-This makes the no-persisted-party branch materially different from the existing-party branch. A user with no qualifying persisted party row does not receive the login replay that supplies the persisted PartyType. That is a confirmed source behavior; whether another Client packet has already populated +0x9788 for that account is still a separate Client/runtime question.
-
-### Updated evidence boundary
-
-- **Confirmed by current Server source:** the exact login call order, the explicit PartyType field in PartyUserInfo, and the early return/no-send behavior when PartyType is non-positive.
-- **Confirmed by serializer readback:** LoginUserInfo does not directly write `User.PartyType`; do not describe the PartyType replay as a LOGIN_OK field.
-- **Still unknown:** the live account's selected `UserCompetitionEventPartyInfo` row, its fdPartyType value, whether PartyUserInfo is received before the click, and the other Client-side writer(s) of manager +0x9788.
-- **No production change made:** no PartyType was forced, no packet order was altered, and no DB row was inserted or updated. The current R188607 diagnostic remains observational only.
-
-This finding narrows G01-001: the next decisive runtime evidence is the R188607 login diagnostic for the actual test account, correlated with the Client's PartyUserInfo receive and EventChannelBtn click. It does not justify changing LOGIN_OK or manufacturing a party row.
-
+LOGIN_OK and login-time PartyUserInfo are enqueued to the same TCP connection actor in call order. This proves Server submission order, not when the Client processes the later packet relative to a user click. The R188607-only resolution diagnostic records the initial login value, lookup success, row-found state, persisted value, whether it was applied, final effective value and source. No PartyType, packet byte, or DB row was forced or changed.
 
 ## 9. 2026-12-22 — Login send-queue ordering and Event Channel activation discriminator
 
@@ -195,7 +162,7 @@ A further source pass followed the login call beyond the static order in LoginPr
 
 1. ClientConnection is an Akka ReceiveActor.
 2. LoginHandle.Handle_LoginSuccess invokes LoginTrafficManager.LoginProcess(Client, last) synchronously from the ClientConnection receive path after the login/authentication checks.
-3. LoginProcess loads persisted party state, then calls Client.SendAsync(new LoginUserInfo(...)), then calls SendAlreadyJoinedAtLogin(Client,last).
+3. LoginProcess starts with usp_login.partyType, applies a positive latest persisted PartyType override if present, then calls Client.SendAsync(new LoginUserInfo(...)) and SendAlreadyJoinedAtLogin(Client,last).
 4. ClientConnection.SendAsync(NetPacket) serializes/encrypts the packet and submits Tcp.Write to its _connection actor via _connection.Tell(...).
 
 ### Ordering consequence
@@ -260,3 +227,44 @@ The older log wording source=UserCompetitionEventPartyInfo and reason=no-persist
 This is source-provenance instrumentation only. The PartyType precedence, SQL selection, Account assignment, PartyUserInfo condition, serialized bytes, LOGIN_OK content, and packet ordering are unchanged. If the persisted lookup throws, the lookup-success field is false and the existing error log remains available; that condition is not mislabeled as a confirmed no-row result.
 
 The source-order acceptance test was expanded to guard the usp_login fallback and persisted positive-override rule. It remains a static test; no build, CI run, live DB inspection, or Client login test is claimed.
+
+## 11. 2026-12-22 — Client Type47 gate comparator and confirmed writer inventory
+
+The SHA-256-verified R188607 executable (`9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`) was re-disassembled around the gate and direct field destinations.
+
+### Actual PartyType comparator and bounds
+
+- Type47 activation method `0x14016CCC0` calls `0x140D3F510` at callsite `0x14016CCDF`.
+- `0x140D3F510` resolves the `CNetClientManager` object through `0x14003B050`, reads the UInt16 at manager `+0x9788`, and compares it with the dialog object's bounds at `+0x1EC` and `+0x1EE`.
+- The lower comparison at `0x140D3F57E` rejects values `<= lower`; the upper comparison at `0x140D3F58B` rejects values `>= upper`.
+- Atelier dialog constructor `0x14016BB50` stores packed DWORD `0x00960093` at object `+0x1EC` (`0x14016BDB6`). In little-endian field order this is lower UInt16 `147` and upper UInt16 `150`. The only passing values are therefore `148` and `149`.
+- After this comparison, caller `0x14016CCC0` invokes the virtual method at vtable `+0x18` (`0x14016CCEA`). Its inspected target `0x140D3FFF0` checks a separate flag through object `+0x30` and bit 1 of the DWORD at `+0x18`; it is not the PartyType comparator.
+
+**Correction:** earlier wording that attributed the PartyType comparison to `0x140D3FFF0` is withdrawn. The actual comparator is `0x140D3F510`; `0x140D3FFF0` is a separate follow-on flag check.
+
+### Confirmed Client writers of manager `+0x9788`
+
+| Packet / lifecycle point | Client code | Write destination | Condition / meaning |
+|---|---:|---|---|
+| Manager construction | `0x1406C61A0`, store at `0x1406C6513` | DWORD zero to `+0x9788` | Initializes the field to zero |
+| LOGIN_OK | parser `0x1407902C0`, read at `0x140790660` | UInt16 to `+0x9788` | Current Server LoginUserInfo layout supplies zero at this slot |
+| Competition Event PartyUserInfo ACK | parser `0x14079CC00`, read at `0x14079CC4D` | UInt16 to `+0x9788`; next UInt16 to `+0x978A` | Only after status Int32 equals zero |
+| Competition Event PartyJoin ACK | parser `0x14079D460`, read at `0x14079D4C2` | UInt16 to `+0x9788`; next UInt16 to `+0x978A` | Only after result/status Int32 equals zero |
+
+The Client packet readers are calls to `0x1402DF230`; the LEA destinations above establish the manager-field writes. This inventory identifies the confirmed packet/lifecycle writers relevant to the current login and Competition Event flow. It does not claim there cannot be other writes outside the inspected packet paths.
+
+### Server send paths now traced for runtime correlation
+
+The R188607-only `TraceR188607Type47GateWrite` diagnostic records user, packet source, PartyType and SubPartyType immediately before each confirmed Server send that can write the Client field:
+
+- `Login_PartyUserInfo_ACK` — login replay after LOGIN_OK.
+- `PartyJoin_ACK` — successful first-join response; the Client PartyJoin parser writes PartyType before the subsequent PartyUserInfo packet.
+- `PartyJoin_PartyUserInfo_ACK` — follow-up after successful first join.
+- `PartyJoin_alreadyJoined_PartyUserInfo_ACK` — repeat join when an existing party row is found.
+- `Handle_PartyUserInfo_REQ` — response to an explicit PartyUserInfo request.
+
+The trace helper is guarded by `ProfileId=R188607`. It does not change packet values, order, database state, or the shared opcode table. The next runtime check must correlate these send-site logs with the same session's raw2170 command4 capture after EventChannelBtn. A command4 capture establishes that the PartyType gate passed and activation reached its request stage; no capture alone remains ambiguous.
+
+### Remaining runtime dependency
+
+The resource `TeamIndex1=148` is a Client configuration value, not proof that `usp_login.partyType` or the latest persisted `fdPartyType` equals 148/149. The main game DB dump remains an unavailable Git LFS payload; no live schema or row has been inspected. Do not force either value. Verify the emitted PartyType writer sequence and the raw2170 command4 result in the actual R188607 session.

@@ -27,7 +27,7 @@ The project is organized into exactly **nine primary work groups**. The canonica
 
 - Type47 control path source-traced: `EventChannelBtn` → selector population/selection → Type47 factory → `CTRWinterChannel2025Dlg`.
 - `GoToPark_169` is a separate Park control; never conflate it with Event Channel.
-- Client activation gate reads manager +0x9788 and accepts 148/149. The actual Server LOGIN_OK field source remains unresolved. The previous wrong reserve-field patch was reverted and must not be reapplied.
+- Client PartyType gate is `0x140D3F510`, comparing manager +0x9788 against 147/150 from packed `0x00960093` bounds; `0x140D3FFF0` is a separate flag gate. Current Server LOGIN_OK supplies UInt16 zero at +0x9788 after the variable CoupleInfo name; it does not carry Account.PartyType. Account.PartyType comes from `usp_login.partyType` unless a positive latest persisted `fdPartyType` overrides it. Successful PartyUserInfo and PartyJoin ACK parsers can overwrite the Client field; R188607 diagnostics tag each confirmed matching Server send path. See Type47 gate parameter report §11.
 - After gate pass, activation sends raw2169 / ItemCollection inner2 theme23 flag0 and raw2170 / TR Auction command4.
 - ArtDrawing and Group23 read requests use the existing ItemCollection theme-value path.
 - My Atelier GetBtn sends raw2169/inner6; Client expects inner7 EVENT_REWARD_ACK. Server has a ProfileId=R188607 capture-only guard; reward source/transaction/ACK semantics remain unresolved.

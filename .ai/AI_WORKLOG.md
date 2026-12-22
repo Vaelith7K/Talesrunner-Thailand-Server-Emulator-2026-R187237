@@ -4426,3 +4426,14 @@ No production source, packet ordering, DB row, opcode map or runtime setting was
 - Preserved the original PartyType selection/override logic, positive-value send condition, PartyUserInfo serializer, opcode map and packet order. No DB row, PartyType or Client field was forced.
 - Extended r188607_type47_gate_source_order_acceptance.js to guard the usp_login fallback and persisted positive-override behavior. Static source test is not executed; no build/CI/live test claimed.
 - Updated Type47 gate/control reports and G01 task notes to use the corrected provenance model.
+
+## 2026-12-22 — G01-001 actual Client gate comparison and confirmed field writers
+
+- Re-disassembled the SHA-256-verified R188607 executable around the Type47 gate and parser destinations. The actual comparator is `0x140D3F510`, not `0x140D3FFF0`.
+- `0x140D3F510` resolves CNetClientManager, reads UInt16 at +0x9788, and rejects values <= dialog lower bound or >= upper bound. Atelier constructor `0x14016BDB6` stores DWORD `0x00960093` at +0x1EC, i.e. lower147/upper150. Only values148/149 pass.
+- Activation caller `0x14016CCC0` then calls virtual vtable +0x18 at `0x14016CCEA`. Its inspected target `0x140D3FFF0` checks a different flag from object +0x30 / bit1 at +0x18. Corrected earlier documentation that mislabeled it as the PartyType comparator.
+- Confirmed direct Client writes: Manager constructor `0x1406C61A0` zeros +0x9788 at `0x1406C6513`; LOGIN_OK parser `0x1407902C0` reads UInt16 to +0x9788 at `0x140790660`; PartyUserInfo parser `0x14079CC00` writes +0x9788/+0x978A at `0x14079CC4D/0x14079CC62` on status0; PartyJoin ACK parser `0x14079D460` writes the same fields at `0x14079D4C2/0x14079D4E1` on success.
+- Reconciled Server LoginUserInfo: the current gate UInt16 slot is zero after the variable-length CoupleInfo.MateName field; Client helper `0x1406BC330` reads UInt16 byte length then that many encoded bytes, matching Server `WriteAnsiFixed_intSize`. LOGIN_OK does not send Account.PartyType at this offset. The following eight-byte guard remains two Int32 zeros.
+- Added ProfileId=R188607-only send-site trace helper at each confirmed Server writer: login PartyUserInfo, successful PartyJoin ACK, post-join PartyUserInfo, already-joined PartyUserInfo, and explicit PartyUserInfo response. It logs packet source, PartyType and SubPartyType before SendAsync; production packet bytes and order remain unchanged.
+- Updated static acceptance assertions for LOGIN_OK's zero gate slot, the following zero HackAlarm guard, and the successful PartyJoin / PartyUserInfo writer trace categories. Tests remain unexecuted; no Release build, Actions run, live DB or Client test is claimed.
+- Corrected Type47 gate parameter/control reports and `.ai` continuity/task notes. No PartyType was forced, no database row changed, and the shared opcode map was untouched.
