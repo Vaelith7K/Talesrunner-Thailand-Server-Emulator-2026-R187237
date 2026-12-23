@@ -1,0 +1,44 @@
+// Static evidence-boundary acceptance for the R188607 Lobby Event Channel selector.
+// This protects the distinction between a native dialog/factory capability and a
+// proven visible click-to-TypeID47 row handoff. It does not test live Client behavior.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const root = path.resolve(__dirname, '../..');
+function read(p) { return fs.readFileSync(path.join(root, p), 'utf8'); }
+function ok(value, message) { if (!value) throw new Error(message); }
+
+const status = read('reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md');
+const native = read('reports/R188607/R188607_EventChannelBtn_Native_NameDispatch_Trace.md');
+const selector = read('reports/R188607/R188607_Lobby_Channel_Selector_Configurable_Parameters.md');
+
+ok(status.includes('native `CTRLobbyUI::onButtonClick` exact-name branch activates/shows the dedicated `LobbyChannelDlgEvent.gui` child'),
+   'status report must state the statically proven native child-dialog activation edge');
+ok(status.includes('visible ImageButton → native callback registration') &&
+   status.includes('selected-row callback') && status.includes('are not proven'),
+   'status report must keep visible-control registration and selector-row handoff unresolved');
+ok(status.includes('descriptor-loader/factory/TypeID47-context architecture') &&
+   status.includes('does **not** establish that the missing `LobbyChannelDlgEvent.gui` actually declares a TypeID47 descriptor'),
+   'status report must distinguish factory/dispatch capability from actual descriptor contents');
+ok(!status.includes('This is the proven EventChannelBtn → catalogue Type47 → 2025 Atelier page path.'),
+   'stale full EventChannelBtn-to-Type47 path claim must not return');
+ok(!status.includes('- EventChannelBtn → Type 47 selection → `CTRWinterChannel2025Dlg` construction/activation: **confirmed by static Client code path**.'),
+   'verification boundary must not promote the independent factory path into a proven row selection');
+
+ok(native.includes('Branch activates `LobbyChannelDlgEvent.gui` child through mode 2'),
+   'native trace must preserve the mode-2 selector child activation evidence');
+ok(native.includes('Visible ImageButton → resolved pointer → callback registration') &&
+   native.includes('Dialog row population / selected-row callback') &&
+   native.includes('Not proven'),
+   'native trace must retain the unresolved UI registration and row-selection edges');
+ok(native.includes('Actual `LobbyChannelDlgEvent.gui` contains TypeID47 descriptor') &&
+   native.includes('Unverified; resource absent from Research snapshot'),
+   'native trace must keep TypeID47 presence in the missing descriptor file unverified');
+ok(selector.includes('actual child descriptor rows, including whether it declares TypeID47') &&
+   selector.includes('cannot yet be verified from the checked-in resource tree'),
+   'selector parameter report must retain the missing-resource boundary');
+
+ok(status.includes('`GoToPark_169`') && status.includes('must not be used as the Type 47 Event Channel bootstrap'),
+   'Park control must remain explicitly separated from EventChannelBtn');
+console.log('R188607 Event Channel selector evidence-boundary acceptance: PASS');
+console.log('INFO: static report guard only; visible click, selected row, live TypeID47 activation and Client behavior remain unverified.');

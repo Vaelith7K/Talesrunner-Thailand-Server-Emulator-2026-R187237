@@ -4685,3 +4685,23 @@ No production source, packet ordering, DB row, opcode map or runtime setting was
 - Selected TypeID47 UI action → actual visible Atelier page: not live-verified.
 - No Server production code, opcode map, SQL or runtime config changed.
 - No Node acceptance test, GitHub Actions run, Windows Release build, DB runtime query or live Client click test was performed.
+
+
+## 2026-12-23 — G01-001 selector evidence boundary correction and regression guard
+
+**Repository:** `Vaelith7K/Talesrunner-Thailand-Server-Emulator-2026-R187237`
+**Branch:** `work/r187237-room-inner-opcode-compat`
+**Base HEAD:** `0bceb1de534b0f3b94d9d0ca5148f901d44eaa75`
+
+A readback comparison found that the opening summary and Verification boundary in `R188607_Lobby_Event_Control_Separation_Type47.md` retained an earlier conclusion that treated EventChannelBtn → catalogue Type47 → Atelier page as one confirmed path. That wording was no longer consistent with the newer `R188607_EventChannelBtn_Native_NameDispatch_Trace.md` §§9–12.
+
+Updated the current report summary and next-step order to separate:
+1. Native `CTRLobbyUI::onButtonClick` exact-name branch → mode-2 activation/show of `gui\\lobby\\LobbyChannelDlgEvent.gui` (static proof).
+2. Child custom-control descriptor loader → TypeID factory; TypeID47 → `CTRWinterChannel2025Dlg`; Type47 vtable `+0x90` → active child TypeID47 dispatcher (static architecture/capability proof).
+3. Actual child descriptor list and whether TypeID47 is declared, visible ImageButton registration, selector row population, selected-row callback, and a connected row → TypeID47 invocation (not proven; the Research snapshot lacks `gui/lobby/LobbyChannelDlgEvent.gui`).
+
+The Research `main` recursive tree was checked in full (5,560 entries, not truncated). It contains `gui/lobby/lobby.gui`, `script/eventchannellistinfo.txt` and the selector parameter resource, but not the loaded child `gui/lobby/LobbyChannelDlgEvent.gui`. The catalogue row `2025Atelier,45,47` is not substituted for the missing descriptor record.
+
+Added `tools/tests/r188607_eventchannelbtn_selector_evidence_acceptance.js` and a manual compatibility-workflow step to reject regression to the stale complete-click claim. This is a static report/evidence-boundary check, not a Client behavior test. Production handlers, generic opcode translation, LOGIN_OK, PartyUserInfo serialization, SQL and database behavior were not changed.
+
+Verification boundary: GitHub source readback and static consistency assertions only. No test was executed by Node against a local checkout, no GitHub Actions run was dispatched (workflow is manual), no Windows Release build/deployed DB run/live Client click test is claimed.

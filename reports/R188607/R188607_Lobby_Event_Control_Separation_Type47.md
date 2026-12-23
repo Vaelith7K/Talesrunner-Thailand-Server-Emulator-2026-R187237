@@ -14,7 +14,7 @@ The previous report `R188607_Atelier_Type47_GoToPark_Server_Route_Audit.md` inco
 
 | Control / route | What is established | What is not established |
 |---|---|---|
-| `EventChannelBtn` | The native dispatcher at VA `0x141242760` matches this control and enters the Event Channel selector flow; Type 47 selection creates and activates `CTRWinterChannel2025Dlg` | The first network request after the page opens is not yet identified |
+| `EventChannelBtn` | The native `CTRLobbyUI::onButtonClick` exact-name branch activates/shows the dedicated `LobbyChannelDlgEvent.gui` child; separately, the Client factory supports TypeID47 → `CTRWinterChannel2025Dlg` and the catalogue contains `2025Atelier,45,47` | The visible ImageButton → native callback registration, actual child descriptor rows/TypeID47 presence, selector row population/selected-row callback, and row → TypeID47 context dispatch are not proven; no live click-to-page path is claimed |
 | `GoToPark_169` | Separate Lobby control; has its own `GoToPark` command-prefix route | Not the Event Channel button; do not associate its Park packet path with Type 47 |
 | `LobbyBtn` | Separate generic command can conditionally reach `CTRNetPlayManager::openEventChannel` | No proven edge from `EventChannelBtn` to this command |
 | `Popup_PierootPartyBtn` | Legacy JSON-driven story/navigation popup route | Not evidence of the 2025 Atelier event entry |
@@ -30,7 +30,13 @@ The previous report `R188607_Atelier_Type47_GoToPark_Server_Route_Audit.md` inco
 
 ## Native branch boundary
 
-The `EventChannelBtn` match at `0x141242FC5` continues into selector population (`0x1410620D0`) and selection routing (`0x141059540`). The Type 47 selection case dispatches to object factory `0x14105ACA0`, constructs `CTRWinterChannel2025Dlg` (`0x14016BB50`), and stores it under key `0x80000`. The Type 47 selection branch writes Lobby state 9 and activates the selected page through its vtable slot +8 (`0x14016CCC0`). This is the proven EventChannelBtn → catalogue Type 47 → 2025 Atelier page path. It is independent of the generic `LobbyBtn` path and the Park control.
+The native `CTRLobbyUI::onButtonClick` exact-name branch for `EventChannelBtn` (`0x141242FC8`) invokes the child manager at `CTRLobbyUI+0x2C70` with mode 2. The manager loads `gui\\lobby\\LobbyChannelDlgEvent.gui` through `0x141061BC0` and calls the loaded root's vtable slot `+0x8` with `true`. This proves the native handler branch activates/shows the dedicated Lobby Channel dialog; it does **not** prove that either visible Lobby ImageButton is registered to this callback.
+
+Immediately after child activation, the branch calls custom-control loader `0x1410620D0` on child context `CTRLobbyUI+0x2C80`. The loader walks 0x28-byte descriptors, reads TypeID from each record's first DWORD, resolves its GUI control from the descriptor data beginning at `+0x08`, and sends the TypeID to factory `0x141059330`. The factory's embedded table maps TypeID47 to `0x14105ACA0` → `CTRWinterChannel2025Dlg` constructor `0x14016BB50`; RTTI confirms the class derives from `CTREventChannelDlg`.
+
+The Type47 class also has a vtable `+0x90` method (`0x14016E8F0`) that reads the active Lobby Channel child context and dispatches TypeID47 through `0x141059540`. The TypeID47 branch `0x141059CD0` resolves its registered object/control, writes Lobby state `+0xF40=9`, and stores TypeID/object at context `+0x20/+0x28`. This establishes the descriptor-loader/factory/Type47-context architecture. It does **not** establish that the missing `LobbyChannelDlgEvent.gui` actually declares a TypeID47 descriptor, that a visible selector row is bound to it, or that a row click invokes vtable `+0x90`.
+
+The Research `main` tree was re-read recursively and is complete (5,560 entries, not truncated); it contains `gui/lobby/lobby.gui` but no `gui/lobby/LobbyChannelDlgEvent.gui`. Its actual descriptor rows and control names therefore cannot be checked against this snapshot. The native EventChannelBtn dialog activation, TypeID47 factory capability, catalogue row `2025Atelier,45,47`, and the still-unproven visible click/row handoff must remain separate evidence edges. The generic `LobbyBtn` path and `GoToPark_169` remain distinct.
 
 ## Type 47 page activation gate and Server context field (2026-12-21)
 - Activation-time network requests, confirmed from the exact activation body: `0x14016CCC0` → builder `0x1407592B0` at callsite `0x14016D06F` with `edx=0x17` (theme23), `r8d=0` → raw ItemCollection 2169 / nested command2 / theme23 / flag0; then builder `0x140759B70` at callsite `0x14016D07C` → raw TR Auction 2170 / nested command4 (GetAuctionInfo) / no arguments. If the optional preceding child lookup returns null, control branches directly to `0x14016D05F`, the ItemCollection builder callsite, and continues to the Auction builder. Thus both requests are emitted by Type47 activation once its gate passes; they are not inferred from AuctionBtn or ArtDrawingBtn clicks.
@@ -52,8 +58,9 @@ The `EventChannelBtn` match at `0x141242FC5` continues into selector population 
 
 ## Next bounded investigation
 
-1. Resolve the actual Server LOGIN_OK field/source that supplies Client manager +0x9788=148/149; the previous reserve-field patch is reverted. Then live-test the Type47 activation gate and timing of PartyUserInfo/PartyJoin field writes.
-2. Resolve the R188607 PointGathering raw-2184 response data source/schema and expiry behavior. Do not fabricate PGNum 87 rows/rewards or force-enable its expired Client resource.
+1. Obtain the installed-client/package copy of `gui/lobby/LobbyChannelDlgEvent.gui` (absent from the Research snapshot) and inspect its actual 0x28-byte descriptor rows, control names and whether TypeID47 is present. Trace the visible ImageButton's event-registration edge and the exact selector-row callback that invokes Type47 vtable `+0x90`; do not infer these from factory support alone.
+2. Correlate, on one live connection/session, effective `Account.PartyType` provenance (`usp_login.partyType` baseline and any positive latest persisted `fdPartyType` override), successful PartyUserInfo/PartyJoin field writers, Client `loadGUI` diagnostics and raw2170 nested command4. Keep LOGIN_OK unchanged; the current Server flow does not source the effective 148/149 value from a LOGIN_OK reserve field.
+3. Resolve the R188607 PointGathering raw-2184 response data source/schema and expiry behavior. Do not fabricate PGNum 87 rows/rewards or force-enable its expired Client resource.
 3. Complete the TR Auction raw-2170 parser/ACK and authoritative data contract; preserve raw 2162 → logical 2170 Thank Offering.
 4. Resolve My Atelier individual-reward DB source/transaction and construct exact inner7 EVENT_REWARD_ACK; do not let inner6 use the generic theme-value ACK5 fallback. Continue tracing SeasonPass indirect virtual callbacks, Exchange, CollectionBtn timing, and ArtDrawing Category/Bundle/Action.
 5. Reuse existing Server handlers only where raw opcode, body layout, Client receive parser, response serializer and DB/state source are all matched.
@@ -64,7 +71,9 @@ The `EventChannelBtn` match at `0x141242FC5` continues into selector population 
 - Type 47 catalogue registration and Atelier resource selectors: static Client resource evidence.
 - Distinction between `GoToPark_169` and `EventChannelBtn`: corrected based on the Lobby control inventory and user's explicit correction.
 - `EventChannelBtn` native name-match branch: static Client binary evidence.
-- EventChannelBtn → Type 47 selection → `CTRWinterChannel2025Dlg` construction/activation: **confirmed by static Client code path**.
+- Native `CTRLobbyUI::onButtonClick` EventChannelBtn branch → mode-2 `LobbyChannelDlgEvent.gui` child activation/show: **confirmed by static Client code path** (not a visible-click test).
+- TypeID47 factory → `CTRWinterChannel2025Dlg` construction and Type47 vtable/context-dispatch capability: **confirmed statically as an independent Client architecture path**.
+- Visible ImageButton → native callback registration; actual selector descriptor list/TypeID47 presence; row population/selected-row callback; and connected selected-row → Type47 activation: **not proven**.
 - Type47 activation gate: `147 < CNetClientManager+0x9788 < 150`; resource TeamIndex1=148; login parser writes the field at body 169–170.
 - **No valid Server LOGIN_OK TeamIndex patch remains.** The attempted reserve-field write and warning were reverted after byte-offset review; no LOGIN_OK or PartyUserInfo behavior change remains.
 - Type47 page activation automatic sends are source-traced: raw 2169 ItemCollection (inner 2, Group 23) and raw 2170 TR Auction (command 4).
@@ -413,3 +422,10 @@ The current Client disassembly extends the previous child-dialog/factory trace:
 The Research snapshot still lacks `gui/lobby/LobbyChannelDlgEvent.gui`; its actual descriptor records, control names and TypeID47 presence cannot be read from the checked-in tree. The visible ImageButton → `CTRLobbyUI::onButtonClick` registration edge and the exact selector event that invokes Type47 vtable +0x90 remain unproven. Keep the native architecture proof separate from live-click proof.
 
 Detailed call addresses, factory table, source provenance and caveats: `reports/R188607/R188607_EventChannelBtn_Native_NameDispatch_Trace.md` §§11–13 and `reports/R188607/R188607_Lobby_Channel_Selector_Configurable_Parameters.md` §8. No Server source/opcode/SQL/runtime config changed. No Node tests, Actions, Release build, DB runtime or live Client test was performed.
+
+
+## 2026-12-23 — G01-001 summary corrected to match the selector handoff trace
+
+The earlier top-level summary in this report overstated the native evidence by joining the EventChannelBtn branch, the TypeID47 factory path and the actual selector-row handoff into one confirmed path. This correction supersedes that wording. The static Client evidence proves the native EventChannelBtn handler opens/shows `LobbyChannelDlgEvent.gui` and then invokes its custom-control descriptor loader; the executable independently contains a TypeID47 factory branch, `CTRWinterChannel2025Dlg`, and a TypeID47 virtual route into the active child context. The Research snapshot does not contain the actual `LobbyChannelDlgEvent.gui`, so it cannot establish that TypeID47 appears in that descriptor list or which control/row invokes its virtual route. The visible ImageButton registration and selected-row callback remain unresolved. See [Native NameDispatch Trace](R188607_EventChannelBtn_Native_NameDispatch_Trace.md) §§3, 9–12 and [Selector Configurable Parameters](R188607_Lobby_Channel_Selector_Configurable_Parameters.md) §8.
+
+The same-session Type47 gate discriminator remains raw2170 nested command4; no live correlation exists. The existing Server PartyType source path is `usp_login.partyType` plus a positive latest persisted override and the successful PartyUserInfo/PartyJoin writers. Do not patch LOGIN_OK reserve fields.

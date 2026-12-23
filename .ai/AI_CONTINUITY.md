@@ -526,3 +526,13 @@ R188607 `ItemHandle.getCharacterAvatarItem` is the existing `usp_getCharacterAva
 - Full technical evidence: `reports/R188607/R188607_EventChannelBtn_Native_NameDispatch_Trace.md` §§11–13; parameter record §8 of `R188607_Lobby_Channel_Selector_Configurable_Parameters.md`; Control Separation and Foundation Audit appendices.
 - Updated `.ai/NEXT_TASKS.md` and `.ai/AI_WORKLOG.md` after the previous G01 checkpoint. No Server code, opcode, SQL or runtime config changed; no tests/build/Actions/DB runtime/live Client test was performed.
 - Next: acquire/recover the actual LobbyChannelDlgEvent GUI descriptor or trace its live runtime resource; map custom-control descriptor TypeID47 to concrete GUI control ID, then find the input/control callback that dispatches TypeID47 or invokes Type47 vtable slot +0x90. In parallel retain same-session PartyType/loadGUI/raw2170 logging as the activation discriminator. Never patch LOGIN_OK or force 148/149.
+
+
+## 2026-12-23 — G01-001 selector evidence boundary corrected
+
+- Reconciled the Control Separation summary against the later native disassembly trace. The old summary incorrectly joined three independent facts into a fully confirmed EventChannelBtn → Type47 row-selection path.
+- Corrected `reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md`: native `CTRLobbyUI::onButtonClick` branch → mode-2 `LobbyChannelDlgEvent.gui` child activation is statically proven; the descriptor loader and TypeID47 factory/virtual context route are statically present; actual child descriptor contents, TypeID47 presence in that child, visible ImageButton registration and selected-row callback remain unproven.
+- Confirmed the Research `main` recursive tree is complete at 5,560 entries and does not contain `gui/lobby/LobbyChannelDlgEvent.gui`. Catalogue row `2025Atelier,45,47` remains independent metadata, not descriptor evidence.
+- Added `tools/tests/r188607_eventchannelbtn_selector_evidence_acceptance.js` and wired it into the manual compatibility workflow. It is a static documentation/evidence-boundary regression guard; it does not claim runtime UI validation.
+- No production handler, packet serializer, opcode mapping, LOGIN_OK field, SQL, database behavior or Client configuration changed. No local Node test, GitHub Actions run, Windows Release build, deployed DB validation or live Client click test is claimed.
+- Next G01-001 work: recover the exact child GUI resource (or installed-client equivalent) and trace the visible button/row event-registration and TypeID47 invocation edge; correlate effective PartyType and raw2170 command4 on one live session without changing LOGIN_OK.
