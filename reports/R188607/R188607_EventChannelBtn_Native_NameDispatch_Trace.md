@@ -256,3 +256,57 @@ Do not treat factory support for TypeID47 as proof the missing dialog resource c
 - Selector row callback and selected type → manager handoff: unresolved.
 - Server source, opcode, DB and runtime configuration: unchanged.
 - Release build, runtime DB check and live R188607 Client click test: not performed.
+
+
+## 12. TypeID 47's own transition callback and selector-context dispatch
+
+A further xref pass found that TypeID 47 is not only constructible by the child descriptor loader; the resulting `CTRWinterChannel2025Dlg` class also has a virtual method that dispatches TypeID 47 back through the currently loaded Lobby Channel child context.
+
+### 12.1 Type47 vtable slot +0x90
+
+- Type47 primary vtable: `0x141CDA0D0`.
+- Entry at byte offset `+0x90`: `0x14016E8F0`.
+- Method `0x14016E8F0` first checks the optional child object at `this+0x58`; if present, it invokes that child's virtual slot `+0xA0`.
+- It then obtains the active Lobby UI singleton through `0x14123C030`, reads child `[CTRLobbyUI+0x2C80]`, then its custom context at `+0x18`, and tail-jumps to `0x141059540` with `EDX=0x2F` (decimal 47).
+
+This is an exact Type47-class → current Lobby Channel child context → TypeID47 dispatcher edge. It is stronger than simple constructor support: the Type47 object itself has a virtual route that re-enters the TypeID47 registry associated with the active Channel dialog. The specific UX label/action of vtable slot +0x90 is not named by RTTI, so do not call it the selected-row click handler without its invocation site.
+
+### 12.2 TypeID47 dispatcher effects
+
+The generic custom TypeID dispatcher `0x141059540` uses the TypeID key to find the registered object in the supplied custom context. TypeID47's relative jump-table entry selects block `0x141059CD0`.
+
+Observed TypeID47 branch behavior:
+- requires the global UI manager state at `+0x6678` to be populated;
+- calls two manager helpers with raw constants `0x55` and `0x147` (their semantic labels are not proven; do not reinterpret these as protocol opcodes);
+- looks up key `0x2F` in the custom context's secondary tree at `context+0x10` and obtains the associated registered object;
+- resolves a control/object path through `0x14002F710` and the downstream helper `0x1414004E0` when the relevant child is available;
+- updates `CTRLobbyUI+0xF40` to state value `9`;
+- stores TypeID `47` at `context+0x20` and the resolved associated object at `context+0x28`;
+- obtains a follow-on child/control reference through the context record at `+0x3C`, copies the returned geometry values, and returns success.
+
+The observable state write and context-object handoff establish that this TypeID47 branch performs a concrete Lobby UI transition/association, not only a passive type lookup. The precise user-facing name of state 9 and the meanings of helper constants 0x55/0x147 remain unassigned.
+
+### 12.3 Separate generic event callback using the current selector context
+
+A second path at `0x140D483F0–0x140D48530` was traced:
+- after processing its own GUI/event payload and invoking its own virtual control callbacks, it retrieves `[CTRLobbyUI+0x2C80]` and that child object's custom context at `+0x18`;
+- it reads a runtime DWORD from the callback/control object at `+0x124`;
+- it passes that DWORD to `0x141059540` as the custom TypeID.
+
+This proves another event-bearing Client method can route a runtime control-object TypeID through the currently loaded Lobby Channel custom context. The method's exact owning class/control and the identity of the object at `+0x124` are not established. It is therefore a useful candidate for the selector's custom-control click path, but it is not yet proven to be a particular Event Channel row or the 2025 Atelier selection.
+
+### 12.4 Updated edge status
+
+| Edge | Result |
+|---|---|
+| EventChannelBtn branch → child GUI activation | Static proof |
+| Child custom-control loader → per-record TypeID factory | Static proof |
+| Factory TypeID47 → `CTRWinterChannel2025Dlg` concrete class | Static proof |
+| Type47 vtable +0x90 → active child TypeID47 dispatcher | Static proof |
+| TypeID47 dispatcher → Lobby state 9 + context object handoff | Static proof; state label/meaning unresolved |
+| Generic callback object +0x124 → active child TypeID dispatcher | Static proof; object/row identity unresolved |
+| Actual `LobbyChannelDlgEvent.gui` contains TypeID47 descriptor | Unverified; resource absent from Research snapshot |
+| Visible channel-row click invokes Type47 vtable +0x90 | Unverified |
+| TypeID47 selection → verified EventChannel open/activation UI | Not yet proven as the complete user action |
+
+Keep the positive evidence and the remaining click edge separate. Do not report full click-to-Type47 entry as completed until the missing descriptor/callback identity is established.
