@@ -4753,3 +4753,18 @@ The current Server raw350 serializer (`GetOfficialCompetitionOpenTime.cs`, blob 
 Clarified `.ai/NEXT_TASKS.md` and the G01 Control Separation report. Added a static regression script and manual workflow step to guard the exact dispatch/body evidence boundary and preserve the two distinct request routes: raw1463 Channel Info request→logical1811; raw1811 Event Channel Get User Point request→logical3006/ACK raw1277.
 
 No production code, packet serializer, opcode table, DB schema/data, config or runtime behavior changed. GitHub readback is the only repository verification; no test execution, GitHub Actions run, Windows Release build, deployed DB test or live Client test is claimed.
+
+
+## 2026-12-23 — G01 USERPOINT_VER2 crosswalk and Client ACK parser correction
+
+Base branch HEAD: 4c714521e498673dcc434f7b242cc57398ca514e
+
+A focused reread found stale claims in StockExchange GUI trace §§78–80. R188607OpcodeTable.cs declares request raw1127→logical1924 and ACK raw364→logical1010; Opcodes.cs declares legacy logical values1924 and1010. Server ClientConnection dispatches logical1924 to LobbyHandle.Handle_GetUserPoint; GetUserPoint writes logical ACK1010, which the profile TX mapping resolves to raw364.
+
+Static disassembly of raw364 receive handler 0x140793F60 shows three four-byte reads through 0x1402DF230; the first u32 is the key in the current user's CGameUserPointManagement tree at current-user+0x98a8, and the next two u32 values are written as the entry's 8-byte payload. The handler invokes callback interface manager+0x6618 vtable slot+0x21e8. This matches the Server ACK serializer order (type,totlapoint,currentpoint).
+
+The separate Client builder 0x14070AE80 writes internal identifier1924 and three u32 values; observed caller 0x141404CBF is event0x193 and is not proven to be StockExchange. Existing Server Handle_GetUserPoint reads only one Int32 before querying usp_requestUserPoint; two trailing Client request values remain unresolved. The deployed procedure definition is not contained in the tracked SQL payload.
+
+StockExchange MyPoint reads keys 0x4b1 and 0x4b2, but no StockExchange open/refresh caller to USERPOINT_VER2 requesting those keys has been proven. StockExchange outer2168 / command20 / ACK21 is distinct and must not receive a generic raw364 ACK.
+
+Updated §§78–80 and added §78A with corrected crosswalk, parser read shape, map update and limits. Added a static regression script and manual workflow step. No production Server source, DB, mapping, serializer, migration or runtime config changed. No Node test, Actions run, C# build, deployed DB test or live Client test is claimed.

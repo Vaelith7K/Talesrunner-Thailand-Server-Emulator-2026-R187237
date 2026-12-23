@@ -2322,15 +2322,17 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 ## 78. Separate USERPOINT_VER2 protocol discovered as a possible MyPoint refresh dependency
 
-- The R188607 opcode table maps `eServer_USERPOINT_VER2_REQ` logical `1127` to raw `1924`, and `eServer_USERPOINT_VER2_ACK` logical `364` to raw `1010`.
-- Native request serializer `0x14070ae80` writes raw opcode `0x784` followed by three u32 values. Its observed caller at `0x141404cbf` is gated by UI event value `0x193` and supplies three values from that UI object's state.
-- Server source `AgentServer/AgentServer.Packet.Send/GetUserPoint.cs` serializes the ACK as three u32 values: `type`, `totlapoint`, and `currentpoint`. Its fourth constructor argument `last` is currently ignored.
-- This is a separate protocol from the StockExchange outer opcode 2168 and its inner command 20 (UserPointReceive). The inspected caller is not in the StockExchange UI handler, and the client ACK parser has not yet been traced to the MyPoint user-data map.
-- It is therefore a candidate dependency for refreshing the MyPoint values at keys `0x4b1` and `0x4b2`, but do not send this ACK from StockExchange command 20 or equate its three fields with the command-20 ACK until the client receive path proves that relationship.
+- The R188607 profile crosswalk is **request raw1127 → legacy logical1924** and **ACK raw364 → legacy logical1010**. These directions are explicit in `R188607OpcodeTable.cs`; the legacy enum values are `eServer_USERPOINT_VER2_REQ=1924` and `eServer_USERPOINT_VER2_ACK=1010` in `Opcodes.cs`. The previous sentence that reversed these pairs is incorrect and is superseded here.
+- Native request builder `0x14070ae80` writes internal opcode identifier `0x784` (decimal1924) into its packet object, followed by three u32 arguments. Its observed caller at `0x141404cbf` is gated by UI event value `0x193` and obtains the three values from that UI object's state. Do not call 1924 the R188607 raw wire ID: the Server profile RX crosswalk resolves raw1127 to logical1924. The client-side conversion from the internal builder identifier to raw1127 is not established by this callsite alone.
+- Server routing maps inbound raw1127 to logical1924 and dispatches LobbyHandle.Handle_GetUserPoint. That handler consumes the first Int32 as the point type, calls usp_requestUserPoint(userNum,rewardGroup) for normal types, and reads pointAccumulated / pointCurrent; type2100 uses a separate UserShuInfo.fdMP path. The handler consumes only that first Int32 even though the inspected native builder appends three u32 values. The meanings or intended use of the other two request values remain open; do not silently add fields or alter this shared handler from this trace alone.
+- GetUserPoint serializes logical ACK1010 as three Int32 values in order type, totlapoint, currentpoint; its last parameter is not written by this serializer. With the R188607 TX profile, logical1010 maps to raw364.
+- This is separate from StockExchange outer opcode2168 / nested command20 (UserPointReceive). The observed event-0x193 request-builder caller is not identified as a StockExchange or Type47 caller and must not be relabeled as one.
 
 ### Verification and limits
 
-- Confirmed both logical/raw mappings in `R188607OpcodeTable.cs`, the native three-u32 request serializer and caller, and the existing server ACK serializer.
+- Confirmed the profile raw/logical entries, legacy enum values, native internal request-builder ID and three-u32 writes, observed caller gate/arguments, Server dispatch/handler, procedure/result-column names, and ACK serializer field order.
+- The Client raw364 receive parser and point-manager update are traced in §§79 and 78A below; this does not establish a StockExchange command20 response.
+- The deployed definition/existence of usp_requestUserPoint is not established by the tracked SQL payload. The isolated R188607_UserPointBalance migration/repository below is not connected to this procedure or to StockExchange command20.
 - No Stock Exchange handler, DB schema, stored procedure, or business rule was changed. No C# build, packet replay, DB integration test, or live-client test was performed.
 
 ## 79. MyPoint backing object identified as CGameUserPointManagement
@@ -2338,12 +2340,12 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 - The object reached from the current-user object at offset `+0x98a8` uses vtable `0x141f5a310`. Its MSVC RTTI Complete Object Locator at `0x14268a4e0` resolves to type descriptor `.?AVCGameUserPointManagement@USER@@`.
 - The vtable getter at slot `+0x08` resolves a point-type key and returns the entry's two-u32 payload. The Stock Exchange MyPoint display path at `0x1401aff2b` calls this getter for keys `0x4b1` and `0x4b2`, reads the second dword from each payload, and adds them for the displayed total.
 - The manager setter at vtable slot `+0x18` (`0x1416786c0`) accepts a point-type key plus two u32 values and delegates storage to `0x141678750`, which writes the two values into the entry payload. The map lookup helper `0x141678570` creates a 16-byte entry with an 8-byte payload (two u32 values).
-- The existing server `GetUserPoint.cs` ACK field order is `type`, `totlapoint`, `currentpoint`. This exactly matches the manager setter's key + two-value shape; MyPoint reads the second stored value, corresponding to `currentpoint` by the server serializer's field order.
-- The ACK parser's receive-side call into this setter has not yet been directly located. The shape match is strong, but do not yet trigger this ACK from StockExchange command 20 until the parser/update path is closed.
+- The existing server GetUserPoint.cs ACK field order is type, totlapoint, currentpoint. The Client raw364 receive handler 0x140793F60 reads three consecutive 4-byte values, uses the first as the key in the current-user CGameUserPointManagement map at current-user offset +0x98a8, and writes the following two u32 values as the entry's 8-byte payload. It then invokes the callback interface at manager +0x6618, vtable slot +0x21e8. This matches the Server serializer's key + two-value field order and establishes the Client map-update path.
+- This does not prove that StockExchange opening requests keys 0x4b1 / 0x4b2, or that StockExchange command20 should trigger a USERPOINT_VER2 ACK. Keep outer2168 / inner20 / ACK21 separate.
 
 ### Verification and limits
 
-- Resolved the manager's RTTI from the vtable's Complete Object Locator, inspected the getter and map-record initialization, and rechecked the MyPoint key reads.
+- Re-read the raw364 main receive dispatch, all three 4-byte packet-reader calls, the key lookup and map payload write, callback dispatch, manager RTTI, and StockExchange MyPoint getter/key reads in the supplied Client executable.
 - No Stock Exchange handler, DB schema, stored procedure, or business rule was changed. No C# build, packet replay, DB integration test, or live-client test was performed.
 
 ## 80. Added the first R188607-owned user-point persistence layer
@@ -2358,7 +2360,7 @@ Both commands are parameterless fetches in the observed R188607 client. Their pe
 
 - Fetched the committed migration, repository, project file, ACK serializer, opcode table, and acceptance script from the work branch. Ran 15 in-memory source assertions: **15/15 passed**.
 - The Node acceptance script itself has not been executed. The SQL migration has not been run against MariaDB, the C# project has not been built, and no live-client or packet replay test has been performed.
-- The repository is not yet wired into StockExchange command 20 or USERPOINT_VER2_REQ. The client ACK parser's update call still needs to be traced before sending USERPOINT_VER2_ACK from a Stock Exchange transaction.
+- The repository is not yet wired into StockExchange command 20 or USERPOINT_VER2_REQ. The raw364 ACK parser and point-manager update are now statically traced, but no StockExchange-originated USERPOINT_VER2 request for MyPoint keys 0x4b1 / 0x4b2 has been proven. The deployed usp_requestUserPoint contract and the two trailing request u32 values remain unresolved; do not connect this repository or trigger USERPOINT_VER2 from a Stock Exchange transaction from a Stock Exchange transaction.
 
 
 ## 81. Corrected address mapping for the SellBtn / ExpirationBtn dispatcher cross-reference
@@ -2818,3 +2820,40 @@ This section supersedes the incorrect vtable association in Sections 89–90. Th
 - A separate neighboring SalesTable row materializer (0x1401adb60 onward) uses a 24-byte stride and reads offsets +0x10 and +0x14 from its own record type. That is a distinct SellList data structure; its field accesses must not be transferred to the 20-byte FinishList record merely because both screens reuse the ItemPrice/ItemPrice2 UI property strings.
 - The exact StockExchange resource event/control that invokes FinishList virtual slot +0x10 remains unresolved. No link to Guild RecordBtn is asserted. Continue by tracing the parent UI's resource binding and event-registration data rather than guessing from similarly named controls.
 - No handler, DB schema, migration, or acceptance source was changed. No C# build, DB migration execution, packet replay, or live-client test was performed.
+
+
+## 78A. 2026-12-23 — USERPOINT_VER2 raw/logical crosswalk and Client ACK parser correction
+
+The earlier §78 reversed both R188607 raw/logical pairs and described the receive-side parser as untraced. The source-backed direction is:
+
+| Client enum | R188607 raw wire | Server legacy logical | Server path |
+|---|---:|---:|---|
+| eServer_USERPOINT_VER2_REQ | 1127 | 1924 | ClientConnection → LobbyHandle.Handle_GetUserPoint |
+| eServer_USERPOINT_VER2_ACK | 364 | 1010 | GetUserPoint serializer through TX profile → Client raw364 receive handler |
+
+Crosswalk provenance: R188607OpcodeTable.cs stores RawWire and Logical separately; Opcodes.cs declares logical request1924 / ACK1010. Do not reverse those columns.
+
+### Client request side
+
+- Client internal request builder 0x14070AE80 writes internal identifier 0x784 (decimal1924) into its packet object, then appends three u32 arguments.
+- The observed caller 0x141404CBF is gated by UI event value 0x193; its arguments are read from that object's fields. This is a concrete request-builder caller, but its UI owner is not identified as StockExchange or Type47.
+- The Server profile RX crosswalk expects raw1127 to become logical1924. The internal builder identifier alone does not prove the precise Client send-side conversion to raw1127.
+- Server Handle_GetUserPoint reads one Int32 (the point type) and uses usp_requestUserPoint to obtain pointAccumulated / pointCurrent; the inspected native builder appends three u32 values. The two trailing request values remain unresolved.
+
+### ACK receive/update side
+
+- The R188607 main receive dispatcher routes raw364 to handler 0x140793F60.
+- That handler calls packet-reader 0x1402DF230 three times with r8d=4, reading three consecutive u32 values.
+- The first value is used as the point-type key in the current-user CGameUserPointManagement object reached through current-user offset +0x98a8.
+- On a matching entry, the following two u32 values are written together as the entry's 8-byte payload at entry +0x08.
+- The handler invokes the callback interface at CNetClientManager+0x6618, vtable slot +0x21e8. RTTI identifies the backing type as CGameUserPointManagement (.?AVCGameUserPointManagement@USER@@).
+- This confirms the Client raw364 parser's point-manager update path and matches the Server ACK serializer order type, totlapoint, currentpoint. Callback UI presentation and live Client behavior are not established by this static trace.
+
+### StockExchange dependency boundary
+
+- StockExchange MyPoint display at 0x1401AFF2B reads current values for point-type keys 0x4b1 and 0x4b2 from the same manager and sums the second dword of each payload.
+- No StockExchange-originated USERPOINT_VER2 request for keys 0x4b1 / 0x4b2 is proven. The observed event-0x193 caller is not assigned to the StockExchange UI.
+- StockExchange GetBtn → outer2168 / command20 (UserPointReceive) remains a distinct subprotocol. Its ACK selector21 and callback data-flow must not be replaced by a generic raw364 USERPOINT_VER2 ACK.
+- Server LobbyHandle.requestUserPoint remains dependent on usp_requestUserPoint; the tracked repository does not provide an authoritative deployed procedure definition. The isolated R188607_UserPointBalance migration/repository is not wired into this handler or the StockExchange flow.
+
+**Implementation decision:** no Server handler, serializer, DB repository, migration, opcode, or Client configuration changed. Keep USERPOINT_VER2 separate from StockExchange command20 until the exact StockExchange caller and data source are proven.

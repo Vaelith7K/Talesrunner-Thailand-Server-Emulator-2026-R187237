@@ -559,3 +559,13 @@ A final active-queue consistency scan found that the dated G01-001 paragraph in 
 - Existing Server `GetOfficialCompetitionOpenTime_ACK` serializer still writes four Int32 values `[1,0,0,0]`; no Client semantic interpretation/validation was established, so no serializer change was made.
 - raw1463 Channel Info request→logical1811 remains separate from raw1811 Event Channel Get User Point request→logical3006/raw ACK1277. The latter stays on its existing raw-wire capture route.
 - Added `tools/tests/r188607_channel_info_raw350_dispatch_acceptance.js` and a workflow step to guard this evidence boundary and preserve the unchanged Server body. This source test was not executed; no Actions, build or live Client test ran.
+
+
+## 2026-12-23 — USERPOINT_VER2 mapping and receive parser reconciled (G01)
+
+- Corrected raw/logical crosswalk: request raw1127→logical1924; ACK raw364→logical1010. Previous reversed wording was wrong.
+- Server ClientConnection routes logical1924 to LobbyHandle.Handle_GetUserPoint; that handler reads one Int32 point type, then uses usp_requestUserPoint for normal types and sends GetUserPoint(type,total,current) as logical1010 (TX profile→raw364).
+- Client raw364 handler 0x140793F60 reads three u32 fields, uses the first as a CGameUserPointManagement key and stores the following pair in the map at current-user+0x98a8, then invokes callback interface slot +0x21e8.
+- Client builder 0x14070AE80 writes internal identifier1924 and three u32 values; caller 0x141404CBF is event0x193 and is not proven to be StockExchange. Server consumes only the first request field; two trailing values remain unresolved.
+- StockExchange MyPoint reads keys 0x4b1 and 0x4b2, but no open/refresh callsite proves it requests them through USERPOINT_VER2. StockExchange outer2168 / command20 stays separate.
+- Added tools/tests/r188607_userpoint_ver2_stockexchange_separation_acceptance.js and a manual workflow step; not executed in Node or Actions. No production handler, ACK, opcode map, SQL, migration or config changed.

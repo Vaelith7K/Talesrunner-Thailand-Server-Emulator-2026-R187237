@@ -38,6 +38,9 @@ jobs:
       - name: Validate R188607 TR Auction raw dispatch isolation
         run: node tools/tests/r188607_tr_auction_raw_dispatch_acceptance.js
 
+      - name: Validate R188607 USERPOINT_VER2 crosswalk and StockExchange separation
+        run: node tools/tests/r188607_userpoint_ver2_stockexchange_separation_acceptance.js
+
       - name: Validate R188607 TR Auction Server clock domain
         run: node tools/tests/r188607_tr_auction_server_clock_domain_acceptance.js
 
