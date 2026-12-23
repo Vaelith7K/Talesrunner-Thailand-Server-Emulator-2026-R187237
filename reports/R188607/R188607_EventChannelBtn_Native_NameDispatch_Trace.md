@@ -111,6 +111,60 @@ This caller-context correction is important: EventChannelBtn → local Lobby Cha
 3. Follow that selected-row callback into `CTRNetPlayManager::openEventChannel` or its actual target; do not reuse the Logo Intro caller as a surrogate.
 4. Correlate a live click with selector population, selected type 47, PartyType at activation, `loadGUI` outcome and raw2170 command4 on the same connection/session if static registration remains opaque.
 
+
+
+## 9. Candidate GUI event-listener bridge — vtable and dispatcher evidence
+
+This section narrows the callback-registration question but deliberately does not close it without the instance-registration edge.
+
+### 9.1 CTRLobbyUI callback vtable slot
+
+- Primary `CTRLobbyUI` vtable address: `0x141EFB498`.
+- Global singleton storage: `0x142B3DDD0`; the lazy initializer writes the primary vtable pointer there at `0x14123B7A0–0x14123B7A7`.
+- Primary vtable entry at byte offset `+0x28` (slot index 5) points to `0x141242760`, the RTTI-identified `CTRLobbyUI::onButtonClick` function.
+- The lambda RTTI type recorded in §2 encodes a virtual method with Boolean return and two arguments, `CGUIControlID` and `CCommandID`.
+
+This verifies that `onButtonClick` is exposed as a virtual listener callback at slot `+0x28`, rather than merely being a standalone function whose name happens to match the control.
+
+### 9.2 Generic listener-vector broadcaster
+
+Client function `0x140031440` iterates a vector-like listener collection:
+- collection begin pointer: `[this+0x170]`;
+- collection end pointer: `[this+0x178]`;
+- each element is treated as a listener object pointer;
+- for each listener it loads the listener's vtable and calls virtual slot `+0x28`;
+- the caller's `RDX` and `R8` values are forwarded unchanged to that callback.
+
+The dispatcher is called from multiple event-bearing paths, including `0x1400308AD`, `0x1400308E9`, `0x14100DD1A`, `0x14100DD3F`, `0x14100DD64`, `0x14100DD89`, and `0x1412DBEC0`. The latter passes an event payload pointer based on `[rsi+0x108]` and a separate argument in `R8` to a listener collection at `[rsi+0x30]+0x460`.
+
+The callback slot and parameter shape are compatible with `CTRLobbyUI::onButtonClick(CG​​UIControlID,C​​CommandID)`. This makes the generic listener broadcaster a concrete candidate bridge for GUI command delivery.
+
+### 9.3 Registration edge remains unproven
+
+The static evidence does **not** yet show:
+- which exact listener-vector instance is associated with `LobbyChannelDlgEvent.gui` or the `SubLobbyFrame/EventChannelBtn` control;
+- the function that inserts the `CTRLobbyUI` singleton/pointer into that vector;
+- that the broadcaster call associated with the actual click passes the EventChannelBtn control ID and reaches the `CTRLobbyUI` singleton;
+- the visible ImageButton's runtime binding to the resolved control pointer at `CTRLobbyUI+0xEC8`.
+
+Do not mark the UI event-registration edge complete based solely on the shared vtable slot. Next trace the vector insertion/registration writer for the exact listener collection used by the Event Channel control, then correlate it with the dispatcher callsite and the listener object's identity. If that dynamic edge cannot be recovered statically, use a click-correlated runtime trace.
+
+## 10. Current proof boundary after this pass
+
+| Edge | Result |
+|---|---|
+| Lobby native lookup resolves `SubLobbyFrame/EventChannelBtn` into `CTRLobbyUI+0xEC8` | Static proof |
+| Name-dispatch branch is `CTRLobbyUI::onButtonClick` | Static proof |
+| Branch activates `LobbyChannelDlgEvent.gui` child through mode 2 | Static proof |
+| `CTRLobbyUI::onButtonClick` occupies primary vtable slot `+0x28` | Static proof |
+| Generic listener-vector broadcaster invokes slot `+0x28` forwarding two arguments | Static proof |
+| Exact listener vector contains the target `CTRLobbyUI` singleton for this control | Not proven |
+| Visible ImageButton → resolved pointer → callback registration | Not proven |
+| Dialog row population / selected-row callback | Not proven |
+| Selected type 47 → Type47 factory/manager | Not proven as a connected chain |
+
+No Server source, opcode map, SQL, runtime config or ACK behavior changed. No acceptance script, Release build or live Client click test was performed.
+
 ## 8. Verification boundary
 
 - Client artifact SHA-256: verified against the materialized executable.
