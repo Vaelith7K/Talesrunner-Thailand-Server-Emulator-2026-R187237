@@ -4635,3 +4635,53 @@ No production source, packet ordering, DB row, opcode map or runtime setting was
 - Selected type → Type47 factory/manager: not yet proven as a connected chain.
 - No Server production code/opcode/SQL/config changed.
 - No Node acceptance script, GitHub Actions workflow, Windows Release build, DB/runtime query or live R188607 Client click test was performed.
+
+
+## 2026-12-23 — G01 TypeID47 child-context transition and control-name exclusion
+
+### Client binary revalidation
+- Reused Library executable `trgame_unpacked(1).exe` (50,590,720 bytes) and independently recomputed SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Disassembly was checked with GNU `objdump -d -Mintel`; PE exception-function table ranges were used to distinguish function boundaries.
+
+### EventChannelBtn branch → descriptor loader
+- Event Channel child manager is `CTRLobbyUI+0x2C80`; constructor/loader uses exact Client path `gui\\lobby\\LobbyChannelDlgEvent.gui`.
+- In `CTRLobbyUI::onButtonClick`, after mode-2 root visibility call, callsite `0x141243039` invokes `0x1410620D0` with RCX=`[CTRLobbyUI+0x2C80]` and EDX=1.
+- Loader `0x1410620D0–0x1410629BF` uses context `[this+0x18]`, descriptor vector `+0x40/+0x48`, record stride `0x28`. It resolves each child control name from descriptor bytes starting +0x08 through `0x1416D6E10`, reads the record's first DWORD as TypeID, invokes `0x141059330`, then inserts TypeID/control association to child context map at `this+0x20` using `0x141063960`.
+- This establishes a real descriptor-driven custom control loader for the opened child. It does not reveal the actual descriptor rows because the Research snapshot lacks `gui/lobby/LobbyChannelDlgEvent.gui`.
+
+### TypeID factory table and Type47 concrete class
+- Factory `0x141059330` uses byte map at VA `0x14105950C` and relative jump table `0x1410594F8`.
+- IDs3,4,5,6,7 map to selectors 0,1,2,1,1; TypeID47 maps to selector3. IDs8–46 map selector4 to the default/failure jump target `0x1410594DC`.
+- TypeID47 branch `0x14105941E` calls allocator `0x14105ACA0`, then concrete constructor `0x14016BB50`. RTTI confirms `CTRWinterChannel2025Dlg` direct base `CTREventChannelDlg`.
+- Type47 primary vtable is `0x141CDA0D0`; slot +0x08 points to `0x14016CCC0`, which forwards callback `CGUIControlID/CCommandID` to base gate `0x140D3F510`. Constructor stores Atelier GUI path at +0x1C8 and strict PartyType bounds at +0x1EC/+0x1EE (147,150; accepts 148/149).
+- Activation method `0x14016CCC0`, when local guards pass, sends raw2169 ItemCollection inner2/theme23/flag0 at `0x14016D06F` and raw2170 TR Auction command4 at `0x14016D07C`.
+
+### Type47 virtual transition and active child context
+- Type47 vtable slot +0x90 = `0x14016E8F0`.
+- Method `0x14016E8F0–0x14016E933` invokes optional child object's vtable +0xA0 when [this+0x58] is non-null; it then obtains active Lobby UI via `0x14123C030`, reads current child `[CTRLobbyUI+0x2C80]`, then child context +0x18, and dispatches TypeID47 (EDX=0x2F) to `0x141059540`.
+- Dispatcher `0x141059540–0x141059F14` uses the context's secondary tree to look up ID47. Case block `0x141059CD0` checks UI manager +0x6678, calls helpers with constants 0x55/0x147 (semantic labels unknown), resolves associated control/object, updates `CTRLobbyUI+0xF40` to state 9, and stores TypeID/object at context +0x20/+0x28. State9's user-facing label remains unknown.
+- A separate generic event-bearing method `0x140D483F0–0x140D486A4` obtains the same active child custom context and dispatches runtime DWORD `[callbackObject+0x124]` through `0x141059540`. The callback object's class and UI control identity remain unresolved; do not attribute it to the Atelier selector row without a direct binding edge.
+- Consequently, static native code proves the conditional architecture: EventChannelBtn branch → child descriptor processing → TypeID factory support → Type47 class → Type47-owned virtual route into active child TypeID47 context/handler. It still does **not** prove the child descriptor file actually declares ID47 or which row/control invokes the Type47 virtual method.
+
+### Explicitly excluded EventBtn1–EventBtn5 lookalike
+- The literals EventBtn1–EventBtn5 are at file offsets `0x1eddc68` through `0x1eddca8` (Client VAs `0x141ede868` through `0x141ede8a8`). Their name checks are in `0x1410E2F30–0x1410E31A8`.
+- Function pointer `0x1410E2F30` appears in the vftable beginning `0x141EDE8C0` at slot +0x28. The vftable's CompleteObjectLocator at `0x14266A0F8` resolves TypeDescriptor `0x142962398`, whose exact RTTI name is `.?AVCTRFarmUIEventDlg@@`.
+- Therefore EventBtn1–EventBtn5 belong to `CTRFarmUIEventDlg` (Farm UI), not `LobbyChannelDlgEvent.gui`. They are expressly excluded as selector row evidence.
+- Separate `NpcMatchModeChannelBtn` branch remains at `CTRLobbyUI+0xEF8`; its route to `0x1410629C0` is not the EventChannelBtn child descriptor path.
+
+### Artifacts updated
+- `reports/R188607/R188607_EventChannelBtn_Native_NameDispatch_Trace.md` §§11–13.
+- `reports/R188607/R188607_Lobby_Channel_Selector_Configurable_Parameters.md` §8.
+- `reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md` new addendum.
+- `reports/R188607/R188607_Lobby_Event_Foundation_Audit.md` new addendum.
+- `.ai/NEXT_TASKS.md` refreshed with current custom TypeID47 proof and remaining click edge.
+- Prior `.ai/WORK_REGISTRY.md` entry already records the native descriptor/factory/Type47 context architecture and remaining proof boundaries.
+
+### Verification boundary and next G01 work
+- Static Client disassembly, RTTI and exact resource/callsite evidence: inspected.
+- Visible root ImageButton → runtime callback registration: unresolved.
+- `LobbyChannelDlgEvent.gui` actual descriptor list and TypeID47 presence: unresolved because the file is absent from Research snapshot.
+- Exact child control/row that triggers TypeID47 vtable +0x90 or generic callback `[object+0x124]`: unresolved.
+- Selected TypeID47 UI action → actual visible Atelier page: not live-verified.
+- No Server production code, opcode map, SQL or runtime config changed.
+- No Node acceptance test, GitHub Actions run, Windows Release build, DB runtime query or live Client click test was performed.
