@@ -356,3 +356,24 @@ Source readback only. No production source, ACK layout, opcode map, DB or Client
 A recursive, non-truncated Research tree read at revision 9be91d63932e102f3f6e887f44d81dd665279d94 confirms gui/lobby/lobby.gui is the only tracked file under gui/lobby/; there is no companion callback/GUI sidecar in that directory. Its blob e953f3c82345410055149b2c73b13e2387805e8d still contains two EventChannelBtn ImageButton records (offsets 2363 and 51103), one visual resource-name occurrence (61477), and NewImg2025_Atelier as an Image record (97754). No readable action/callback token was found in the complete decoded blob. script/eventchannellistinfo.txt blob dc0c791fc8dc394cb2e49cf7dbb3dd3521e8e3c6 retains 2025Atelier,45,47.
 
 This closes the checked-in gui/lobby/ directory inventory only. It does not establish the installed Client's native registration mechanism or the visible button's runtime callback. Do not infer a click edge or conflate the button with GoToPark.
+
+
+## 2026-12-23 — Native EventChannelBtn → LobbyChannelDlgEvent activation follow-through
+
+Client artifact SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+
+The native Event Channel control path is now traced one step farther than the previous name-match-only boundary:
+
+- `CTRLobbyUI` initialization resolves `SubLobbyFrame/EventChannelBtn` at `0x14123CCB4` through `0x1416D72A0` and stores it at `CTRLobbyUI+0xEC8`.
+- The RTTI-identified `CTRLobbyUI::onButtonClick` method contains the exact `EventChannelBtn` comparison at `0x141242FC8`; its matching branch calls the internal manager at `CTRLobbyUI+0x2C70` with mode 2 (`0x14124301A–0x141243026`).
+- That child manager is initialized at `0x14122E690`; child `+0x10` is loaded through `0x141061BC0` from the embedded path `gui\\lobby\\LobbyChannelDlgEvent.gui` (path constant VA `0x141ED5480`).
+- Manager mode 2 invokes the loaded root's vtable slot `+0x8` with Boolean true and skips the non-mode-2 child cleanup path. Therefore the native EventChannelBtn branch → dedicated Lobby Channel dialog activation is statically established.
+- The visible ImageButton → native control/event-registration edge is still not proven. Nor is the dialog's row/control binding or selected-row callback. Keep that boundary open.
+
+Additional source data now recorded in `reports/R188607/R188607_Lobby_Channel_Selector_Configurable_Parameters.md`:
+- `script/content/lobbychanneldlg_init.data` blob `c4468e7333557ed5f56ec0f571aa36c2a8710f5b` defines `NpcMatchMode="0"`; Client reads it through `0x14124AAD0` and copies it into the caller object's `+0x28`. Meaning remains unknown.
+- `script/eventchannellistinfo.txt` blob `dc0c791fc8dc394cb2e49cf7dbb3dd3521e8e3c6` retains `2025Atelier,45,47`. Client catalogue loader is constructed at `0x141058AB0`, invoked from `0x14123BB47`, and stored in global `0x142B40AD0`; later dynamic parser calls exist, but the mapping into visible dialog rows remains unresolved.
+
+Important caller-context correction: `CTRNetPlayManager::openEventChannel` at `0x14164CF00` is reached from a chain whose caller `0x1412546A0` references `CTRLogoIntroUI::onEndIntro` at `0x141EFCC68`. This is not evidence for the selector's selected-row handoff. Do not use it to close that gap.
+
+Full call addresses and verification boundary: `reports/R188607/R188607_EventChannelBtn_Native_NameDispatch_Trace.md`. No Server source, opcode, SQL or runtime config changed. No build, runtime DB test or live Client test was performed.
