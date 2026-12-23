@@ -202,7 +202,7 @@ Factory `0x141059330` indexes a TypeID translation table at VA `0x14105950C` and
 | 7 | 1 | `0x1410593F4` | `0x14105A3C0` | Same translated branch as TypeID 4 |
 | 47 | 3 | `0x14105941E` | `0x14105ACA0` | Exact table selector and call target |
 
-TypeIDs 8–46 map to selector value `4`, which fails the factory's four-entry bound check; the current executable therefore does not materialize them through these four branches. The supported TypeID list above is a code mapping, not a claim about all possible Event Channel catalogue entries.
+TypeIDs 8–46 map to selector value `4`, which indexes the fifth relative-jump-table entry at `0x141059508` and lands in the default/failure block `0x1410594DC`; the current executable therefore does not materialize them through one of the four concrete constructor branches. The supported TypeID list above is a code mapping, not a claim about all possible Event Channel catalogue entries.
 
 For TypeID 47, the factory branch at `0x14105941E–0x141059426` calls `0x14105ACA0`. That allocator creates a 0x308-byte object and invokes the concrete constructor `0x14016BB50`.
 
@@ -213,7 +213,7 @@ RTTI identifies `CTRWinterChannel2025Dlg` (TypeDescriptor at file offset `0x2925
 Constructor `0x14016BB50`:
 - installs primary vtable `0x141CDA0D0` (secondary tables at `+0x10=0x141CDA2E0` and `+0x20=0x141CDA0B0`);
 - stores GUI path `gui3/2025_Atelier/Lobby/2025_Atelier_Lobby.gui` in object field `+0x1C8`;
-- stores strict PartyType bounds in `+0x1EC/+0x1EE` by writing DWORD `0x00960093` at `0x14016BDBB6` (147 lower bound, 150 upper bound; accepted values 148 and 149).
+- stores strict PartyType bounds in `+0x1EC/+0x1EE` by writing DWORD `0x00960093` at `0x14016BDBD` (147 lower bound, 150 upper bound; accepted values 148 and 149).
 
 Primary vtable slot `+0x08` points to `0x14016CCC0`. That method forwards the received `CGUIControlID/CCommandID` arguments to common base callback `0x140D3F510`, then performs the Type47-specific root-state/activation work. The shared callback reads Client manager `+0x9788`, rejects values `<=147` or `>=150`, reads the control ID from its first callback argument, and resolves the corresponding control against the Type47 GUI path at object `+0x1C8`.
 
