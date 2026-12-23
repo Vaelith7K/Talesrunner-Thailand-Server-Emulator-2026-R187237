@@ -1,4 +1,4 @@
-# R188607 EventChannelBtn Native Name-Dispatch Trace
+# R188607 EventChannelBtn — Native Lookup, Dialog Activation and Selector Handoff Trace
 
 - Date: 2026-12-23
 - Target Client: R188607
@@ -7,57 +7,119 @@
 - Research repository: `Vaelith7K/TalesRunner-R188607-Server-Research`
 - Research revision: `9be91d63932e102f3f6e887f44d81dd665279d94`
 - Server repository/branch: `Vaelith7K/Talesrunner-Thailand-Server-Emulator-2026-R187237` / `work/r187237-room-inner-opcode-compat`
-- Scope: native Lobby UI lookup and name-dispatch evidence for the visible Event Channel control.
-- Evidence level: static PE string-xref and disassembly inspection. No runtime click trace or live Client test.
+- Scope: native Lobby Event Channel root control, Event Channel dialog visibility, catalogue resource load, and the still-open row-selection handoff.
+- Evidence level: static PE string/RTTI/disassembly and exact Research resource readback. No runtime click trace, Release build, or live Client test.
 
-## 1. Native control lookup
+## 1. Root control lookup
 
-The exact Client string `SubLobbyFrame/EventChannelBtn` is referenced by the native code at VA `0x14123CCB4`, inside the function range `0x14123C0A0–0x14123E3C4`.
+The Client string `SubLobbyFrame/EventChannelBtn` is referenced by native Lobby initialization at VA `0x14123CCB4`, inside `0x14123C0A0–0x14123E3C4`.
 
-At the reference:
-- The code builds the exact 0x1D-byte control path.
-- It passes that path to the native GUI lookup helper at `0x1416D72A0`.
-- The returned control pointer is stored in the Lobby UI object at offset `+0xEC8`.
+At `0x14123CCB1–0x14123CCD4`, the code:
+- builds the exact 0x1D-byte control path;
+- calls GUI lookup helper `0x1416D72A0`;
+- stores the returned control pointer in the Lobby UI object at offset `+0xEC8`.
 
-This establishes that the native Lobby UI initialization path looks up the named sub-control and retains its resolved control pointer. It is stronger than the prior resource-only observation, but it does not by itself prove which callback is attached to the pointer.
+This proves the native Lobby initializer resolves and retains a control pointer for the exact named Event Channel control. It does not by itself show how the GUI event system registers the callback for that pointer.
 
-## 2. Native name-dispatch branch
+## 2. Native callback method and EventChannelBtn branch
 
-The exact string `EventChannelBtn` has a code reference at VA `0x141242FC8`, inside function range `0x141242760–0x1412440AA` (range recovered from the PE exception-function table). The Client RTTI contains the exact nested lambda type string `.?AV<lambda_1>@?LO@??onButtonClick@CTRLobbyUI@@MEAA_NVCGUIControlID@@VCCommandID@@@Z@` at file offset `0x2916710`; this identifies the containing callback family as `CTRLobbyUI::onButtonClick`, whose encoded signature returns bool and takes `CGUIControlID` and `CCommandID`. Therefore the exact EventChannelBtn string comparison is in the native `CTRLobbyUI::onButtonClick` method, not merely an unrelated name-match routine.
+The exact string `EventChannelBtn` is referenced at VA `0x141242FC8`, inside the native function range `0x141242760–0x1412440AA` (range from the PE exception-function table). RTTI contains the nested lambda type `.?AV<lambda_1>@?LO@??onButtonClick@CTRLobbyUI@@MEAA_NVCGUIControlID@@VCCommandID@@@Z@` at file offset `0x2916710`, identifying this function as the `CTRLobbyUI::onButtonClick` callback family.
 
-The matching branch begins at `0x141242FD9`. Its observed direct actions include:
-- local Lobby UI cleanup through `0x141061A80`;
-- a state check/update using the Lobby UI state field at object offset `+0xF40`;
-- cleanup/update of a child component at `+0x2CF8`;
-- further local UI refresh/state helpers, including `0x141244960` and `0x141245040`.
+The exact-name comparison succeeds into the EventChannelBtn branch at `0x141242FD9`. The branch:
+- runs Lobby local cleanup/state handling;
+- checks and updates the Lobby state field at `+0xF40`;
+- closes/clears the competing child component at `+0x2CF8`;
+- calls the child-dialog manager at `CTRLobbyUI+0x2C70` with mode `2` (`0x14124301A–0x141243026));
+- performs additional local control visibility/state updates.
 
-No direct call to the named `CTRNetPlayManager::openEventChannel` symbol or `CTREventChannelLoader::loadFile` appears in this matching branch's direct call sequence. The string symbol's presence elsewhere in the executable is not evidence that this branch calls it. Indirect calls inside helpers have not been assigned an Event Channel opening meaning.
+The branch has no direct call to `CTRNetPlayManager::openEventChannel` or a raw packet builder. The fact that these method/resource names exist elsewhere in the executable is not evidence that the root branch directly invokes them.
 
-## 3. Combined conclusion
+## 3. The EventChannelBtn branch activates a dedicated Lobby Channel dialog
 
-The static evidence now establishes both:
-1. native Lobby UI initialization resolves `SubLobbyFrame/EventChannelBtn` and stores the resulting control pointer at `+0xEC8`; and
-2. the native `CTRLobbyUI::onButtonClick` method contains an exact `EventChannelBtn` branch.
+This is the key follow-through beyond the earlier cleanup-only description.
 
-Still **not proven**:
-- that the visible `EventChannelBtn` resource instance is the same object resolved by the native lookup in the active runtime layout;
-- the exact event-system registration edge from that control pointer to the `CTRLobbyUI` name-dispatch method;
-- that the name-dispatch branch opens the Event Channel selector or calls `CTRNetPlayManager::openEventChannel`;
-- that the branch's helper calls cause selector population, Type47 factory selection, or any server request.
+### 3.1 Child construction
 
-Do not wire the button to `GoToPark_169`, `openEventChannel`, `LobbyBtn`, or a guessed callback. Keep the native control registration → selector edge unresolved until a complete callback-registration chain or a click-correlated runtime trace is available.
+The Lobby UI constructs its child-dialog manager at `0x14122E690`. That manager allocates the child stored at manager offset `+0x10` and calls the generic GUI loader `0x141061BC0` during construction (`0x14122E8AC–0x14122E8C2`).
 
-## 4. Next trace
+The loader's embedded GUI path is the exact string:
 
-1. Resolve the GUI event registration path for the control pointer stored at `CTRLobbyUI+0xEC8`, including the callback target and any generic callback/lambda bridge.
-2. Trace the selector open/population method and identify whether the EventChannelBtn branch reaches it through an indirect helper.
-3. If static registration cannot be proven, use one live click-correlated trace that records control callback entry, selector construction/population, PartyType at activation, `loadGUI` outcome, and raw2170 command4 on the same connection/session.
+```text
+gui\\lobby\\LobbyChannelDlgEvent.gui
+```
 
-## 5. Verification boundary
+The path constant is at Client VA `0x141ED5480`; the loader copies it at `0x141061C32`. Its returned root is retained by the child component object.
 
-- Client SHA-256: verified against the materialized executable.
-- Native path string reference and control lookup call: statically verified.
-- EventChannelBtn name-dispatch string reference and direct branch: statically verified.
-- Callback registration edge: unresolved.
-- Selector open/population edge: unresolved.
-- Server source/build/DB/live-client behavior: unchanged and not verified by this report.
+### 3.2 Mode-2 activation
+
+The EventChannelBtn branch passes mode `2` to `0x14122EA70`. In that method:
+- it selects the child at manager offset `+0x10`;
+- reads that child's loaded GUI root from child offset `+0x10`;
+- invokes the root's vtable slot `+0x8` with the Boolean argument derived from `mode == 2`, which is true for this branch;
+- skips the non-mode-2 cleanup path for that child.
+
+The static call chain therefore establishes that the `CTRLobbyUI::onButtonClick` EventChannelBtn branch activates/shows the dedicated `LobbyChannelDlgEvent.gui` child. This is not merely the presence of an unrelated Event Channel string or a state-label update.
+
+### 3.3 What remains unresolved at the root
+
+Still not proven:
+- that the visible ImageButton instance in `gui/lobby/lobby.gui` is the exact runtime control pointer resolved at `CTRLobbyUI+0xEC8`;
+- the event-system registration edge from that control pointer to `CTRLobbyUI::onButtonClick`;
+- which controls/rows are instantiated inside `LobbyChannelDlgEvent.gui` and how their callbacks are registered;
+- which selected-row callback carries the chosen Event Channel type into the next native operation.
+
+The Research tree at the cited revision does not track `gui/lobby/LobbyChannelDlgEvent.gui`; the path is proven from the executable's loader code, not from an available checked-in copy of that GUI. Do not infer the selector's row layout from other event-channel GUI resources.
+
+## 4. Channel selector configuration and catalogue
+
+The Client reads `script/Content/LobbyChannelDlg_init.data` through `0x14124AAD0`. The Lobby initializer prepares the key `NpcMatchMode` at `0x14123FD19`, passes it to the resource lookup at `0x14123FD31`, and copies the returned string into the caller object's field `+0x28` (`0x14123FD3D–0x14123FD57`). The Research resource contains only `"NpcMatchMode":"0"`. Its semantic effect remains unknown; do not assume it disables, hides, or filters an NPC mode.
+
+The Client also embeds and loads `script/EventChannelListInfo.txt`:
+- embedded path VA: `0x141ECE950`;
+- loader/parser construction: `0x141058AB0`;
+- Lobby initialization callsite: `0x14123BB47`;
+- returned loader object stored globally at `0x142B40AD0`.
+
+Later code reads the global's nested parser and calls virtual methods at slots `+0x168` and `+0xD8` (observed at `0x141622198` and `0x141636AD7`). This confirms a native load/use path for the channel catalogue. The semantics of those virtual methods and the bridge from catalogue data into the visible selector rows are not yet named.
+
+Research source `script/eventchannellistinfo.txt`, blob `dc0c791fc8dc394cb2e49cf7dbb3dd3521e8e3c6`, contains the exact row:
+
+```text
+2025Atelier,45,47
+```
+
+The file comment defines the columns as control identifier, display order, and Event Channel type. Thus the catalogue associates `2025Atelier` with order `45` and type `47`. This is not an opcode, PartyType, TeamIndex, event schedule or reward ID.
+
+Detailed field/source/impact record: `reports/R188607/R188607_Lobby_Channel_Selector_Configurable_Parameters.md`.
+
+## 5. Separate openEventChannel method — caller context correction
+
+The executable contains the method-name string `CTRNetPlayManager::openEventChannel`; the function body is at `0x14164CF00–0x14164D23D`. One static call chain reaches it through `0x141653140`, entered from `0x1412546A0`.
+
+The caller at `0x1412546A0` references the diagnostic string `CTRLogoIntroUI::onEndIntro` at `0x141EFCC68`. This is a Logo Intro transition path. It is **not** evidence that a row click inside `LobbyChannelDlgEvent.gui` calls `openEventChannel`. Do not use this call chain as proof of the selector's selected-row handoff. A different virtual/delegate path may still reach the manager method, but that connection has not yet been recovered.
+
+This caller-context correction is important: EventChannelBtn → local Lobby Channel dialog activation is now statically traced; Lobby Channel dialog row selection → Event Channel manager handoff is still open.
+
+## 6. Control separation
+
+`GoToPark_169` remains a separate branch and must not be substituted for EventChannelBtn. The proven mode-2 child activation above is specific to the EventChannelBtn branch. Do not route this UI through Park navigation, `LobbyBtn`, or a guessed callback.
+
+## 7. Next trace
+
+1. Resolve how the control pointer at `CTRLobbyUI+0xEC8` is registered with the `CTRLobbyUI::onButtonClick` callback.
+2. Recover the `LobbyChannelDlgEvent.gui` control tree or native control-binding path, then identify the selected-row callback and its data key.
+3. Follow that selected-row callback into `CTRNetPlayManager::openEventChannel` or its actual target; do not reuse the Logo Intro caller as a surrogate.
+4. Correlate a live click with selector population, selected type 47, PartyType at activation, `loadGUI` outcome and raw2170 command4 on the same connection/session if static registration remains opaque.
+
+## 8. Verification boundary
+
+- Client artifact SHA-256: verified against the materialized executable.
+- `EventChannelBtn` control path lookup and retained pointer: statically verified.
+- `CTRLobbyUI::onButtonClick` name-dispatch branch: statically verified from the string xref and RTTI.
+- EventChannelBtn branch → mode-2 child manager → `LobbyChannelDlgEvent.gui` root activation: statically verified.
+- `NpcMatchMode="0"` resource read and storage at caller object `+0x28`: statically verified; meaning unresolved.
+- Event Channel catalogue loader and `2025Atelier,45,47` resource row: statically verified.
+- Visible control event-registration edge: unresolved.
+- Selector row callback and selected type → manager handoff: unresolved.
+- Server source, opcode, DB and runtime configuration: unchanged.
+- Release build, runtime DB check and live R188607 Client click test: not performed.
