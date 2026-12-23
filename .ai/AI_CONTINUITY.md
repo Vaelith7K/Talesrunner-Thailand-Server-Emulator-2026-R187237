@@ -545,3 +545,8 @@ R188607 `ItemHandle.getCharacterAvatarItem` is the existing `usp_getCharacterAva
 - Refreshed `R188607_Type47_Gate_Configurable_Parameters.md` Server revision and Blob SHAs to current branch HEAD `ec4d47c6932048c70d0cd3b5e130dfae62123825`: LoginTrafficManager `807b1c…`, CompetitionEventHandle `b86830…`, PartyUserInfo serializer `e4ed26…`, LOGIN_OK serializer `ddbeca…`.
 - Added acceptance assertions that reject reintroduction of the TeamIndex-gate conflation or a completed click-path claim in the Feature Matrix.
 - No runtime PartyType, LOGIN_OK bytes, PartyUserInfo body, DB data/schema, opcodes, handlers or Client config changed; no build, DB runtime or live Client test is claimed.
+
+
+## 2026-12-23 — Active NEXT_TASKS stale selector claim removed
+
+A final active-queue consistency scan found that the dated G01-001 paragraph in `.ai/NEXT_TASKS.md` still carried two superseded statements: it described the native EventChannelBtn branch as cleanup-only and called catalogue selection → Type47 construction/activation proven. The active paragraph now reflects the later disassembly: native handler branch → mode-2 child-dialog activation/descriptor loader is statically proven; the visible ImageButton registration remains unresolved; catalogue row metadata and TypeID47 factory/class/context capability are separate evidence; the actual child descriptor, row population and row-click → TypeID47 invocation remain unproven. Older chronological investigation notes are retained as historical entries, with their superseding corrections appended below them.

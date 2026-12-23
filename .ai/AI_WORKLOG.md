@@ -4724,3 +4724,14 @@ Refreshed the separate configurable-parameter report source provenance to the ex
 Extended `tools/tests/r188607_eventchannelbtn_selector_evidence_acceptance.js` with matrix and parameter-report assertions. The test remains a static Node script wired to the manual GitHub workflow; this pass did not execute it in a local checkout or dispatch Actions.
 
 No production handler, ACK, opcode map, packet serializer, LOGIN_OK byte, PartyUserInfo field, SQL schema, DB row or runtime config changed. Verification is GitHub readback plus source/document assertion construction only; no Release build, deployed DB validation or live Client test is claimed.
+
+
+## 2026-12-23 — G01 active task queue selector-claim cleanup
+
+**Base HEAD:** `cddb968cd61480341cb354e91490de1cbc3c6fc7`
+
+The current `.ai/NEXT_TASKS.md` G01-001 bullet still included an obsolete statement that the EventChannelBtn native branch performed cleanup only, plus a claim that catalogue selection `2025Atelier,45,47` → TypeID47 construction/activation was proven. That conflicted with later native disassembly and the current corrected Feature Matrix/Control Separation reports.
+
+Rewrote only that superseded sentence: native `CTRLobbyUI::onButtonClick` → mode-2 `LobbyChannelDlgEvent.gui` activation and child descriptor-loader invocation are statically proven; visible ImageButton registration, actual child descriptor/TypeID47 presence, row population and selected-row callback remain unresolved. Catalogue row metadata and executable TypeID47 factory/context architecture are recorded as independent evidence, not a completed click edge.
+
+Extended `r188607_eventchannelbtn_selector_evidence_acceptance.js` to assert the active NEXT_TASKS queue retains this boundary and rejects the old end-to-end claim. This is a source test edit only; it was not executed. No production handler, opcode, ACK, DB schema/data or runtime configuration changed.

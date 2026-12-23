@@ -13,6 +13,7 @@ const native = read('reports/R188607/R188607_EventChannelBtn_Native_NameDispatch
 const selector = read('reports/R188607/R188607_Lobby_Channel_Selector_Configurable_Parameters.md');
 const matrix = read('reports/R188607/R188607_Atelier_Type47_Feature_Request_Matrix.md');
 const gate = read('reports/R188607/R188607_Type47_Gate_Configurable_Parameters.md');
+const nextTasks = read('.ai/NEXT_TASKS.md');
 
 ok(status.includes('native `CTRLobbyUI::onButtonClick` exact-name branch activates/shows the dedicated `LobbyChannelDlgEvent.gui` child'),
    'status report must state the statically proven native child-dialog activation edge');
@@ -53,6 +54,11 @@ ok(matrix.includes('147 < CNetClientManager+0x9788 < 150') &&
 ok(gate.includes('TeamIndex1') && gate.includes('strict comparison') &&
    gate.includes('does not prove that every user\'s final manager field must be 148'),
    'parameter report must retain source-based PartyType/TeamIndex distinction');
+ok(nextTasks.includes('Static disassembly now proves that the `CTRLobbyUI::onButtonClick` exact-name branch for `EventChannelBtn` activates/shows `LobbyChannelDlgEvent.gui`') &&
+   nextTasks.includes('actual child GUI descriptor (including a TypeID47 record), selector-row population and row-click callback linking to TypeID47 are not proven') &&
+   !nextTasks.includes('Separately, catalogue selection `2025Atelier,45,47` → Type47 factory → `CTRWinterChannel2025Dlg` construction/activation is proven.'),
+   'active NEXT_TASKS must preserve the current native-dialog proof and unresolved visible selector handoff');
+
 ok(gate.includes('Server revision inspected: ec4d47c6932048c70d0cd3b5e130dfae62123825') &&
    gate.includes('807b1cb65238e99c5518e4150ed73f77210539fb') &&
    gate.includes('b86830822ffa69fa0b026a6ad04ca3d5b6b12d67'),
