@@ -499,3 +499,16 @@ R188607 `ItemHandle.getCharacterAvatarItem` is the existing `usp_getCharacterAva
 - Full evidence: `reports/R188607/R188607_EventChannelBtn_Native_NameDispatch_Trace.md`. `.ai/NEXT_TASKS.md` and `.ai/AI_WORKLOG.md` were updated.
 - No production code, ACK, SQL, opcode map, or runtime configuration changed. No build or live Client test was performed.
 - Next: trace the GUI event-registration bridge for `CTRLobbyUI+0xEC8` and selector population; otherwise obtain a click-correlated runtime trace on one connection/session.
+
+
+## 2026-12-23 — G01 EventChannelBtn native child-dialog proof
+
+- Client `trgame_unpacked(1).exe` SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- `SubLobbyFrame/EventChannelBtn` is resolved via `0x1416D72A0` at `0x14123CCB4`, stored at `CTRLobbyUI+0xEC8`. RTTI identifies the exact-name branch at `0x141242FC8` as `CTRLobbyUI::onButtonClick`.
+- The EventChannelBtn branch invokes child manager `CTRLobbyUI+0x2C70` with mode 2. Its child `+0x10` loads `gui\\lobby\\LobbyChannelDlgEvent.gui` through `0x141061BC0`; mode 2 invokes the loaded root's vtable `+0x8` with true. Native EventChannelBtn branch → Lobby Channel child dialog activation is statically proven.
+- Still open: visible ImageButton→native event registration; selector row creation/data binding; selected-row callback; selected Event Channel type → Type47 factory/manager. Do not treat the root-dialog proof as a completed visible click-to-Type47 path.
+- Separate `NpcMatchModeChannelBtn` control is resolved at `CTRLobbyUI+0xEF8` and has its own `onButtonClick` ID branch. Research `LobbyChannelDlg_init.data` sets `NpcMatchMode="0"`; Client stores it at object `+0x28` but the semantics are unknown. Detailed parameter provenance: `reports/R188607/R188607_Lobby_Channel_Selector_Configurable_Parameters.md`.
+- Client parser for `EventChannelListInfo.txt` is loaded into global `0x142B40AD0`; exact Research row `2025Atelier,45,47` remains control ID/order/type. Parser virtual calls used later are not yet mapped to selector row materialization.
+- Corrected caller context: `CTRNetPlayManager::openEventChannel` at `0x14164CF00` is reached via a direct chain from `CTRLogoIntroUI::onEndIntro` at `0x1412546A0`, not a proven selector row click. Keep that link unresolved.
+- Reports: `R188607_EventChannelBtn_Native_NameDispatch_Trace.md`, `R188607_Lobby_Channel_Selector_Configurable_Parameters.md`, plus updated Control Separation and Foundation Audit. Canonical WORK_REGISTRY and NEXT_TASKS were corrected; AI_WORKLOG has the detailed entry immediately above this continuity append.
+- No Server source, opcode, SQL or runtime config changed. No build, runtime DB, Actions or live Client test was performed.
