@@ -488,3 +488,14 @@ R188607 `ItemHandle.getCharacterAvatarItem` is the existing `usp_getCharacterAva
 - Revalidated script/eventchannellistinfo.txt blob dc0c791fc8dc394cb2e49cf7dbb3dd3521e8e3c6 exact row 2025Atelier,45,47; 45 remains catalogue order and 47 remains Event Channel type.
 - Conclusion is limited to the checked-in root GUI directory/resource. It does not prove the native registration source is absent from the Client executable or that the button is inert. Keep EventChannelBtn click → selector unresolved and distinct from GoToPark_169. No production code, opcode, packet, DB, or configuration changed.
 - Next proof target remains native control-registration/callback dataflow or a runtime trace correlating an actual EventChannelBtn click with selector/type-47 activation and the same-session PartyType/loadGUI/raw2170 logs.
+
+
+## 2026-12-23 — G01 native EventChannelBtn lookup and dispatch
+
+- Client binary SHA-256 reverified: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Native Lobby initialization resolves `SubLobbyFrame/EventChannelBtn` at `0x14123CCB4` through GUI lookup helper `0x1416D72A0`, storing the returned control pointer at object offset `+0xEC8`.
+- Native control-name dispatch routine `0x141242760–0x1412440AA` compares the exact `EventChannelBtn` string at `0x141242FC8`; the matching branch performs local Lobby cleanup/state refresh and has no direct `openEventChannel` or `CTREventChannelLoader::loadFile` call in its observed direct call sequence.
+- This does not prove the event-system registration edge from the resolved control pointer to the name-dispatch routine or selector opening. Do not treat this as live click proof or route the button to GoToPark.
+- Full evidence: `reports/R188607/R188607_EventChannelBtn_Native_NameDispatch_Trace.md`. `.ai/NEXT_TASKS.md` and `.ai/AI_WORKLOG.md` were updated.
+- No production code, ACK, SQL, opcode map, or runtime configuration changed. No build or live Client test was performed.
+- Next: trace the GUI event-registration bridge for `CTRLobbyUI+0xEC8` and selector population; otherwise obtain a click-correlated runtime trace on one connection/session.
