@@ -377,3 +377,21 @@ Additional source data now recorded in `reports/R188607/R188607_Lobby_Channel_Se
 Important caller-context correction: `CTRNetPlayManager::openEventChannel` at `0x14164CF00` is reached from a chain whose caller `0x1412546A0` references `CTRLogoIntroUI::onEndIntro` at `0x141EFCC68`. This is not evidence for the selector's selected-row handoff. Do not use it to close that gap.
 
 Full call addresses and verification boundary: `reports/R188607/R188607_EventChannelBtn_Native_NameDispatch_Trace.md`. No Server source, opcode, SQL or runtime config changed. No build, runtime DB test or live Client test was performed.
+
+
+## 2026-12-23 — Child TypeID factory and Type47 transition callback follow-through
+
+The prior addendum proved the EventChannelBtn branch activates `LobbyChannelDlgEvent.gui`. Continued Client disassembly now proves the child-dialog custom-control loader is called immediately after it is shown:
+
+- EventChannelBtn branch callsite `0x141243039`: RCX = `[CTRLobbyUI+0x2C80]`, EDX=1, target `0x1410620D0`.
+- Loader `0x1410620D0` processes descriptor records (stride 0x28), resolves a control name from record data starting +0x08, reads the first DWORD as TypeID and passes it to `0x141059330`.
+- Factory translation table `0x14105950C` and relative jump table `0x1410594F8` map descriptor TypeID47 (selector 3) to `0x14105941E` → `0x14105ACA0` → concrete constructor `0x14016BB50`.
+- RTTI confirms the resulting object is `CTRWinterChannel2025Dlg`, directly based on `CTREventChannelDlg`. Its vtable +0x08 handler `0x14016CCC0` calls the common PartyType-aware handler `0x140D3F510`; its strict bounds accept manager +0x9788 values 148/149.
+- The Type47 class vtable +0x90 entry is `0x14016E8F0`. It clears its optional child via that child object's vtable +0xA0, then obtains the active Lobby Channel child custom context at `[CTRLobbyUI+0x2C80]+0x18` and dispatches TypeID47 through `0x141059540`.
+- The TypeID47 branch in `0x141059540` is at `0x141059CD0`. It locates key 47 in the context registry, resolves associated object/control data, updates Lobby state field `+0xF40` to 9, and stores TypeID/object back at context +0x20/+0x28. The exact user-facing state label and constants used by its UI helper calls are not known.
+
+A separate event-bearing function `0x140D483F0–0x140D48530` also retrieves the current child custom context and dispatches a runtime DWORD from its callback object +0x124 through `0x141059540`. The owner/control identity of that callback object remains unassigned; it is not yet tied to the Atelier row.
+
+This establishes a substantial native architecture: EventChannelBtn → child dialog custom descriptors → TypeID factory → optional Type47 Atelier class → a Type47-owned virtual route back to the active child TypeID47 registry/dispatch. However, the Research snapshot does not contain `gui/lobby/LobbyChannelDlgEvent.gui`, so its actual descriptor rows and the control identifier linked to TypeID47 remain unavailable. The visible ImageButton event registration and the exact event invocation of Type47 vtable +0x90 also remain unproven. Do not report a verified visible row click yet.
+
+Detailed record and parameter mapping: `R188607_EventChannelBtn_Native_NameDispatch_Trace.md` §§11–12 and `R188607_Lobby_Channel_Selector_Configurable_Parameters.md` §8. No Server source, opcode, SQL, or runtime config changed. No Release build, DB runtime check, Actions or live Client test was performed.
