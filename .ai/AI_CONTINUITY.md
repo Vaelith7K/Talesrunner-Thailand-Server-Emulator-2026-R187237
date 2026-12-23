@@ -550,3 +550,12 @@ R188607 `ItemHandle.getCharacterAvatarItem` is the existing `usp_getCharacterAva
 ## 2026-12-23 — Active NEXT_TASKS stale selector claim removed
 
 A final active-queue consistency scan found that the dated G01-001 paragraph in `.ai/NEXT_TASKS.md` still carried two superseded statements: it described the native EventChannelBtn branch as cleanup-only and called catalogue selection → Type47 construction/activation proven. The active paragraph now reflects the later disassembly: native handler branch → mode-2 child-dialog activation/descriptor loader is statically proven; the visible ImageButton registration remains unresolved; catalogue row metadata and TypeID47 factory/class/context capability are separate evidence; the actual child descriptor, row population and row-click → TypeID47 invocation remain unproven. Older chronological investigation notes are retained as historical entries, with their superseding corrections appended below them.
+
+
+## 2026-12-23 — raw350 Channel Info receive dispatch traced
+
+- Client opcode manifest confirms raw350 `eServer_CHANNEL_INFO_ACK` → logical2055; main receive-dispatch table entry for opcode350 calls `0x140793E00` at branch `0x1406E4273`.
+- Direct handler `0x140793E00` does not consume its supplied packet cursor using `0x1402DF230`; it updates the pending callback/container at manager `+0x97E8` and invokes callback interface `+0x6618` vtable `+0x21E0`. Adjacent raw364 handler `0x140793F60` is a contrast that does use the packet reader for fixed-width reads.
+- Existing Server `GetOfficialCompetitionOpenTime_ACK` serializer still writes four Int32 values `[1,0,0,0]`; no Client semantic interpretation/validation was established, so no serializer change was made.
+- raw1463 Channel Info request→logical1811 remains separate from raw1811 Event Channel Get User Point request→logical3006/raw ACK1277. The latter stays on its existing raw-wire capture route.
+- Added `tools/tests/r188607_channel_info_raw350_dispatch_acceptance.js` and a workflow step to guard this evidence boundary and preserve the unchanged Server body. This source test was not executed; no Actions, build or live Client test ran.

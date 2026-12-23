@@ -429,3 +429,25 @@ Detailed call addresses, factory table, source provenance and caveats: `reports/
 The earlier top-level summary in this report overstated the native evidence by joining the EventChannelBtn branch, the TypeID47 factory path and the actual selector-row handoff into one confirmed path. This correction supersedes that wording. The static Client evidence proves the native EventChannelBtn handler opens/shows `LobbyChannelDlgEvent.gui` and then invokes its custom-control descriptor loader; the executable independently contains a TypeID47 factory branch, `CTRWinterChannel2025Dlg`, and a TypeID47 virtual route into the active child context. The Research snapshot does not contain the actual `LobbyChannelDlgEvent.gui`, so it cannot establish that TypeID47 appears in that descriptor list or which control/row invokes its virtual route. The visible ImageButton registration and selected-row callback remain unresolved. See [Native NameDispatch Trace](R188607_EventChannelBtn_Native_NameDispatch_Trace.md) §§3, 9–12 and [Selector Configurable Parameters](R188607_Lobby_Channel_Selector_Configurable_Parameters.md) §8.
 
 The same-session Type47 gate discriminator remains raw2170 nested command4; no live correlation exists. The existing Server PartyType source path is `usp_login.partyType` plus a positive latest persisted override and the successful PartyUserInfo/PartyJoin writers. Do not patch LOGIN_OK reserve fields.
+
+
+## 2026-12-23 — raw350 Channel Info ACK receive-dispatch/body-read boundary
+
+The R188607 opcode table identifies raw **350** as `eServer_CHANNEL_INFO_ACK` → logical **2055**. In the Client main receive dispatcher at `0x1406C7380`, the raw-opcode table entry for 350 reaches branch `0x1406E4273`, which calls `0x140793E00` with the packet cursor in RDX. This is a receive-dispatch proof for the raw350 entry, not a payload-schema proof.
+
+The inspected body of `0x140793E00`:
+
+- does not pass the supplied RDX packet cursor to the Client packet-reader helper `0x1402DF230` and does not read fields from that packet buffer;
+- operates on the manager's pending callback/container at `+0x97E8`, including removal/relinking operations through `0x140031E10` and `0x140150430`;
+- invokes a callback interface stored at manager `+0x6618`, virtual slot `+0x21E0`.
+
+As a control comparison, adjacent raw364 dispatch reaches `0x140793F60`, which explicitly passes its packet cursor to `0x1402DF230` for three 4-byte reads. The absence of such reader calls in the raw350 handler is therefore a concrete difference in the inspected direct receive routine. It does **not** prove that the outer ACK is semantically empty, nor does it identify the meaning of Server-written values.
+
+Server source remains unchanged: `AgentServer/AgentServer.Packet.Send/GetOfficialCompetitionOpenTime.cs` (blob `6860a7c4d354285d8bf5a6262f44c0057103deca`) writes four Int32 values `[1,0,0,0]` after the mapped ACK opcode. That is the current Server serializer shape only; the Client raw350 receive routine does not establish those four fields' meanings or validate them. Do not change the serializer or invent a new ACK body from this finding.
+
+Keep the inbound paths distinct:
+
+- raw1463 `eServer_CHANNEL_INFO_REQ` → logical1811 → `LobbyHandle.Handle_GetOfficialCompetitionOpenTime`, which consumes one Int32 and queues the current raw350 ACK;
+- raw1811 `eServer_EVENT_CHANNEL_GET_USER_POINT_REQ` → logical3006 is a different request and remains captured by raw wire before shared logical dispatch, with its Client ACK enum raw1277.
+
+**Evidence boundary:** raw350's opcode identity, receive-table entry, direct handler target and callback/container behavior are statically established. Semantic ACK fields, validation of the four-Int32 Server body, and actual Client/UI effect remain unresolved. No Server handler, ACK serializer, opcode map, DB schema/data or runtime config changed. No Node test, Actions run, Windows Release build or live Client test was executed.

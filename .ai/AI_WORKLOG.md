@@ -4735,3 +4735,21 @@ The current `.ai/NEXT_TASKS.md` G01-001 bullet still included an obsolete statem
 Rewrote only that superseded sentence: native `CTRLobbyUI::onButtonClick` → mode-2 `LobbyChannelDlgEvent.gui` activation and child descriptor-loader invocation are statically proven; visible ImageButton registration, actual child descriptor/TypeID47 presence, row population and selected-row callback remain unresolved. Catalogue row metadata and executable TypeID47 factory/context architecture are recorded as independent evidence, not a completed click edge.
 
 Extended `r188607_eventchannelbtn_selector_evidence_acceptance.js` to assert the active NEXT_TASKS queue retains this boundary and rejects the old end-to-end claim. This is a source test edit only; it was not executed. No production handler, opcode, ACK, DB schema/data or runtime configuration changed.
+
+
+## 2026-12-23 — G01-001 raw350 Channel Info receive-dispatch follow-through
+
+**Base branch HEAD:** `a42d7c5b6ec7a06e6ecc1cd0a4d40fae0f5fb75f`
+
+Inspected the supplied R188607 executable (`trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`) and followed the raw350 entry in the main Client receive dispatcher:
+
+- Opcode table: raw350 is `eServer_CHANNEL_INFO_ACK` → logical2055.
+- Main receive table: raw350 dispatch branch `0x1406E4273` calls `0x140793E00` with packet cursor in RDX.
+- The direct routine does not use packet-reader `0x1402DF230` on that cursor. It manages the pending callback/container at manager `+0x97E8` through `0x140031E10` / `0x140150430`, then calls interface at `+0x6618` vtable `+0x21E0`.
+- Adjacent raw364 receive branch calls `0x140793F60`, which does use `0x1402DF230` for three 4-byte reads; this confirms the packet-reader signature/control comparison in the same receive area.
+
+The current Server raw350 serializer (`GetOfficialCompetitionOpenTime.cs`, blob SHA `6860a7c4d354285d8bf5a6262f44c0057103deca`) writes four Int32 values `[1,0,0,0]`. The Client handler's lack of direct packet-field reads does not prove those values are accepted, semantically empty, or irrelevant to a callback downstream; payload meaning and UI effect remain unresolved. Left the ACK serializer untouched.
+
+Clarified `.ai/NEXT_TASKS.md` and the G01 Control Separation report. Added a static regression script and manual workflow step to guard the exact dispatch/body evidence boundary and preserve the two distinct request routes: raw1463 Channel Info request→logical1811; raw1811 Event Channel Get User Point request→logical3006/ACK raw1277.
+
+No production code, packet serializer, opcode table, DB schema/data, config or runtime behavior changed. GitHub readback is the only repository verification; no test execution, GitHub Actions run, Windows Release build, deployed DB test or live Client test is claimed.

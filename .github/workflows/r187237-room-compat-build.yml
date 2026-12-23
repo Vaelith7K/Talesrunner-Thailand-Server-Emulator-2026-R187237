@@ -23,6 +23,9 @@ jobs:
       - name: Validate R188607 Event Channel selector evidence boundary
         run: node tools/tests/r188607_eventchannelbtn_selector_evidence_acceptance.js
 
+      - name: Validate R188607 Channel Info raw350 receive boundary
+        run: node tools/tests/r188607_channel_info_raw350_dispatch_acceptance.js
+
       - name: Validate R188607 Event Channel raw request capture
         run: node tools/tests/r188607_event_channel_capture_acceptance.js
 
