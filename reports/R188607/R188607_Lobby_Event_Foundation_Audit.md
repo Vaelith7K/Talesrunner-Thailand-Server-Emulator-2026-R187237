@@ -2598,3 +2598,20 @@ The same Research revision contains script/eventchannellistinfo.txt (blob dc0c79
 Decoded the complete lobby.gui blob again from its base64 GitHub contents response. The exact ASCII positions remain EventChannelBtn at byte offsets 2363 and 51103 as ImageButton records, with a third occurrence at 61477 in the image-resource name 1024_EventChannelBtn02.png. NewImg2025_Atelier at 97754 is an Image record using 1024_eventchannelbtn02.png. No serialized OnClick, Click, Command, Action, Callback, Script, Message, or Notify token exists anywhere in the decoded resource.
 
 Engineering conclusion: this recheck does not close the visible-control → native callback edge and does not justify wiring the button to openEventChannel, LobbyBtn, or GoToPark_169. The next proof still requires the Client's native registration/callback path or a runtime click-correlated trace. Preserve the independent Type47 selector/factory evidence and the PartyType/loadGUI gates. No production code, opcode, packet, DB, or configuration was changed by this audit.
+
+
+## 2026-12-23 — Native Lobby Event Channel root-dialog path expanded
+
+This addendum supersedes the earlier statement that the EventChannelBtn native branch was only a Lobby-state cleanup/state-label path. Static Client disassembly now proves the branch also activates a dedicated child GUI:
+
+1. `SubLobbyFrame/EventChannelBtn` is resolved through `0x1416D72A0` at `0x14123CCB4` and stored at `CTRLobbyUI+0xEC8`.
+2. `CTRLobbyUI::onButtonClick` compares the exact name at `0x141242FC8`; the EventChannelBtn branch sends mode 2 to child manager `CTRLobbyUI+0x2C70` at `0x14124301A–0x141243026`.
+3. The child manager constructor `0x14122E690` loads child `+0x10` using `0x141061BC0` from `gui\\lobby\\LobbyChannelDlgEvent.gui` (embedded Client path at `0x141ED5480`). Mode 2 calls the loaded root's virtual slot `+0x8` with true.
+
+Thus **native handler branch → LobbyChannelDlgEvent GUI activation** is verified statically. The visible GUI resource's runtime registration to this handler, selector row materialization and row-click callback remain unresolved. This narrows the first gate substantially but does not yet prove the Event Channel type selection or Type47 manager handoff.
+
+The Client reads `script/Content/LobbyChannelDlg_init.data` key `NpcMatchMode` during Lobby initialization and stores the result at the caller object's `+0x28`; Research main `9be91d63932e102f3f6e887f44d81dd665279d94` resource blob `c4468e7333557ed5f56ec0f571aa36c2a8710f5b` contains only `NpcMatchMode="0"`. No semantics are assigned. The separate catalogue resource `script/EventChannelListInfo.txt` is loaded into global parser object `0x142B40AD0`; its Research row `2025Atelier,45,47` is documented with provenance in `R188607_Lobby_Channel_Selector_Configurable_Parameters.md`.
+
+Caller correction: the traced `CTRNetPlayManager::openEventChannel` caller chain leads through `CTRLogoIntroUI::onEndIntro`, not from a proven selector-row callback. Do not infer this method is called by selecting the 2025 Atelier row.
+
+Detailed evidence: `R188607_EventChannelBtn_Native_NameDispatch_Trace.md`. No production implementation, packet, opcode map, SQL or configuration changed. No Release build, runtime DB test or live Client test was performed.
