@@ -4573,3 +4573,13 @@ No production source, packet ordering, DB row, opcode map or runtime setting was
 - raw1463 Channel Info → logical1811 remains separate from raw1811 EventChannel UserPoint → logical3006. The existing raw350 Server serializer body is `[1,0,0,0]`, but its Client parser is not verified.
 - G01 next step: resolve the actual visible-control callback/binding using a live Client action trace or a proven resource/native registration path, then correlate PartyType/PartyUserInfo/loadGUI/raw2170-command4 in one session. No LOGIN_OK patch or guessed ACK is justified.
 - No production change or tests/build/live validation in this documentation-only increment.
+
+
+## 2026-12-23 — G01 root Lobby GUI complete-tree revalidation
+
+- Verified branch head before the audit: 95433da7dc493feb25961ecad46d7bf1bc8f18ed; target branch work/r187237-room-inner-opcode-compat.
+- Re-read Research main 9be91d63932e102f3f6e887f44d81dd665279d94 recursive tree (5,560 entries, not truncated). gui/lobby/ contains only lobby.gui; no callback or companion GUI sidecar is checked in under that directory.
+- Decoded the full gui/lobby/lobby.gui blob e953f3c82345410055149b2c73b13e2387805e8d again: two EventChannelBtn ImageButton records at offsets 2363 and 51103; a resource-name occurrence at 61477; NewImg2025_Atelier is an Image record at 97754. No readable action/callback token (OnClick, Click, Command, Action, Callback, Script, Message, Notify) occurs in the blob.
+- Revalidated script/eventchannellistinfo.txt blob dc0c791fc8dc394cb2e49cf7dbb3dd3521e8e3c6: exact row 2025Atelier,45,47 (catalogue order 45; Event Channel type 47).
+- Updated the G01 Foundation Audit, Control Separation report, NEXT_TASKS and continuity record with the exact provenance and evidence boundary. No production implementation, packet, opcode, DB, or configuration changed; no build/Actions/live Client claim is made.
+- Next: trace the native Lobby control-registration/callback dataflow in the Client binary or correlate a live EventChannelBtn click with same-session PartyType writer, loadGUI diagnostics and raw2170 command4. Do not guess a binding or route it to GoToPark.

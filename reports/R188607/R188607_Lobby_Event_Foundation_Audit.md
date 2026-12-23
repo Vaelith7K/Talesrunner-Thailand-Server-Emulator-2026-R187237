@@ -2587,3 +2587,14 @@ The root Lobby resource readback is Research `9be91d63932e102f3f6e887f44d81dd665
 Channel Info raw1463 → logical1811 remains separate from raw1811 EventChannel GetUserPoint → logical3006 / raw ACK1277. Server handler for raw1463 sends raw350 with body `[1,0,0,0]`, but the Client parser for raw350 has not been verified. This is a diagnostic/evidence correction only; no production handler or packet changed.
 
 Positive runtime discriminator: correlate Client button action and `CTRUserInterface::loadGUI` diagnostics with same ConnectionId/Session Server PartyType resolution, PartyUserInfo writer/send and raw2170 command4 capture. A command4 capture establishes activation reached the request stage; its absence alone does not establish which gate failed.
+
+
+## 2026-12-23 — Full Research tree recheck for the root EventChannelBtn resource boundary
+
+Revalidated the exact Research repository tree at main revision 9be91d63932e102f3f6e887f44d81dd665279d94 (recursive tree response was not truncated; 5,560 entries). Under gui/lobby/ the only tracked file is gui/lobby/lobby.gui (blob e953f3c82345410055149b2c73b13e2387805e8d, 97,865 bytes). No second GUI, callback, script, or sidecar file exists in that directory at this revision. This narrows the checked-in root-GUI evidence set; it does not prove that the installed Client has no external/native binding source.
+
+The same Research revision contains script/eventchannellistinfo.txt (blob dc0c791fc8dc394cb2e49cf7dbb3dd3521e8e3c6) with the exact row 2025Atelier,45,47. This independently preserves the distinction between catalogue order 45 and Event Channel type 47.
+
+Decoded the complete lobby.gui blob again from its base64 GitHub contents response. The exact ASCII positions remain EventChannelBtn at byte offsets 2363 and 51103 as ImageButton records, with a third occurrence at 61477 in the image-resource name 1024_EventChannelBtn02.png. NewImg2025_Atelier at 97754 is an Image record using 1024_eventchannelbtn02.png. No serialized OnClick, Click, Command, Action, Callback, Script, Message, or Notify token exists anywhere in the decoded resource.
+
+Engineering conclusion: this recheck does not close the visible-control → native callback edge and does not justify wiring the button to openEventChannel, LobbyBtn, or GoToPark_169. The next proof still requires the Client's native registration/callback path or a runtime click-correlated trace. Preserve the independent Type47 selector/factory evidence and the PartyType/loadGUI gates. No production code, opcode, packet, DB, or configuration was changed by this audit.

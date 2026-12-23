@@ -349,3 +349,10 @@ A same-connection/session capture of raw2170 nested command4 is still the positi
 Raw1463 is Channel Info Request → logical1811 → `LobbyHandle.Handle_GetOfficialCompetitionOpenTime`; its handler consumes one Int32 and currently serializes body `[1,0,0,0]` to raw350. The Client raw350 parser is not verified. Raw1811 is a distinct EventChannel UserPoint Request → logical3006 / ACK raw1277 and must remain intercepted by original raw wire before the shared logical switch. Keep these paths separate.
 
 Source readback only. No production source, ACK layout, opcode map, DB or Client config changed. No Node tests, Actions, Windows Release build, deployed DB or live Client run. See [Control Separation](R188607_Lobby_Event_Control_Separation_Type47.md) and [Type47 Gate parameters](R188607_Type47_Gate_Configurable_Parameters.md).
+
+
+## 2026-12-23 — Root GUI tree closure recheck
+
+A recursive, non-truncated Research tree read at revision 9be91d63932e102f3f6e887f44d81dd665279d94 confirms gui/lobby/lobby.gui is the only tracked file under gui/lobby/; there is no companion callback/GUI sidecar in that directory. Its blob e953f3c82345410055149b2c73b13e2387805e8d still contains two EventChannelBtn ImageButton records (offsets 2363 and 51103), one visual resource-name occurrence (61477), and NewImg2025_Atelier as an Image record (97754). No readable action/callback token was found in the complete decoded blob. script/eventchannellistinfo.txt blob dc0c791fc8dc394cb2e49cf7dbb3dd3521e8e3c6 retains 2025Atelier,45,47.
+
+This closes the checked-in gui/lobby/ directory inventory only. It does not establish the installed Client's native registration mechanism or the visible button's runtime callback. Do not infer a click edge or conflate the button with GoToPark.

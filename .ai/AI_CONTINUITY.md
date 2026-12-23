@@ -479,3 +479,12 @@ R188607 `ItemHandle.getCharacterAvatarItem` is the existing `usp_getCharacterAva
 - Channel Info collision remains distinct: raw1463 → logical1811 → Channel Info handler → Server serializer raw350 body `[1,0,0,0]`; Client raw350 parser not verified. Raw1811 → logical3006 is the separate EventChannel user-point request with ACK raw1277 and a profile raw-wire capture guard.
 - Activation discriminator: a same-connection/session raw2170 command4 proves both Type47 local guards and the Atelier root load were passed; without it, use PartyType resolution/writer and Client loadGUI diagnostics to distinguish the failure stage. Fresh Dialog construction sets root bit2 before registration; do not revive the withdrawn UI-frame timing theory.
 - No production code, ACK, database, opcode map or Client configuration was changed by this documentation correction. Static Client/resource inspection and GitHub source readback only; no test, Release build, runtime DB, Actions or live Client run.
+
+
+## 2026-12-23 — G01 root EventChannelBtn resource inventory revalidated
+
+- Re-read Research repository Vaelith7K/TalesRunner-R188607-Server-Research at main revision 9be91d63932e102f3f6e887f44d81dd665279d94 using its complete recursive tree (5,560 entries, not truncated). gui/lobby/lobby.gui (blob e953f3c82345410055149b2c73b13e2387805e8d) is the only tracked file under gui/lobby/; no callback/GUI sidecar is present in that directory.
+- Decoded the full GUI blob again: EventChannelBtn at offsets 2363 and 51103 are ImageButton records; offset 61477 is a resource filename occurrence; NewImg2025_Atelier at 97754 is an Image record. No readable OnClick/Click/Command/Action/Callback/Script/Message/Notify token occurs in the blob.
+- Revalidated script/eventchannellistinfo.txt blob dc0c791fc8dc394cb2e49cf7dbb3dd3521e8e3c6 exact row 2025Atelier,45,47; 45 remains catalogue order and 47 remains Event Channel type.
+- Conclusion is limited to the checked-in root GUI directory/resource. It does not prove the native registration source is absent from the Client executable or that the button is inert. Keep EventChannelBtn click → selector unresolved and distinct from GoToPark_169. No production code, opcode, packet, DB, or configuration changed.
+- Next proof target remains native control-registration/callback dataflow or a runtime trace correlating an actual EventChannelBtn click with selector/type-47 activation and the same-session PartyType/loadGUI/raw2170 logs.
