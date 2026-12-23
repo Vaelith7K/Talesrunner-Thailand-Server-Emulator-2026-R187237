@@ -4583,3 +4583,14 @@ No production source, packet ordering, DB row, opcode map or runtime setting was
 - Revalidated script/eventchannellistinfo.txt blob dc0c791fc8dc394cb2e49cf7dbb3dd3521e8e3c6: exact row 2025Atelier,45,47 (catalogue order 45; Event Channel type 47).
 - Updated the G01 Foundation Audit, Control Separation report, NEXT_TASKS and continuity record with the exact provenance and evidence boundary. No production implementation, packet, opcode, DB, or configuration changed; no build/Actions/live Client claim is made.
 - Next: trace the native Lobby control-registration/callback dataflow in the Client binary or correlate a live EventChannelBtn click with same-session PartyType writer, loadGUI diagnostics and raw2170 command4. Do not guess a binding or route it to GoToPark.
+
+
+## 2026-12-23 — G01 EventChannelBtn native lookup/name-dispatch follow-through
+
+- Re-materialized the Library executable `trgame_unpacked(1).exe` and rechecked SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Traced the exact native Lobby UI resource path `SubLobbyFrame/EventChannelBtn`: code reference at `0x14123CCB4`, within `0x14123C0A0–0x14123E3C4`; the code calls GUI lookup helper `0x1416D72A0` and stores the returned control pointer at object offset `+0xEC8`.
+- Traced the exact `EventChannelBtn` string reference at `0x141242FC8` inside the native name-dispatch routine `0x141242760–0x1412440AA`. The matching branch performs Lobby UI cleanup/state refresh. No direct call to `CTRNetPlayManager::openEventChannel` or `CTREventChannelLoader::loadFile` appears in that branch's direct call sequence.
+- This is additional static native evidence beyond the GUI resource scan: the control path is looked up and retained, and a native name-dispatch branch exists. It still does not establish the event-system registration edge from the resolved control pointer to the handler, nor selector opening. Do not route to GoToPark or invent a callback.
+- Added `reports/R188607/R188607_EventChannelBtn_Native_NameDispatch_Trace.md` and linked it from `.ai/NEXT_TASKS.md`.
+- No production code, opcode map, SQL, runtime config, or ACK behavior changed. No build, GitHub Actions run, or live Client test was performed.
+- Next G01 trace: resolve the GUI event-registration bridge for `CTRLobbyUI+0xEC8` and prove whether the callback dispatch reaches selector construction/population. If static registration remains opaque, correlate a live click with callback entry, PartyType writer, `loadGUI` outcome, and raw2170 command4 on one connection/session.
