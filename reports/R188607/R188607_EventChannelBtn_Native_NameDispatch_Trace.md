@@ -23,7 +23,7 @@ This establishes that the native Lobby UI initialization path looks up the named
 
 ## 2. Native name-dispatch branch
 
-The exact string `EventChannelBtn` has a code reference at VA `0x141242FC8`, inside function range `0x141242760–0x1412440AA`. The containing function has the control-name comparison/dispatch structure and is consistent with the `CTRLobbyUI::onButtonClick` callback family present in the Client RTTI/lambda strings.
+The exact string `EventChannelBtn` has a code reference at VA `0x141242FC8`, inside function range `0x141242760–0x1412440AA` (range recovered from the PE exception-function table). The Client RTTI contains the exact nested lambda type string `.?AV<lambda_1>@?LO@??onButtonClick@CTRLobbyUI@@MEAA_NVCGUIControlID@@VCCommandID@@@Z@` at file offset `0x2916710`; this identifies the containing callback family as `CTRLobbyUI::onButtonClick`, whose encoded signature returns bool and takes `CGUIControlID` and `CCommandID`. Therefore the exact EventChannelBtn string comparison is in the native `CTRLobbyUI::onButtonClick` method, not merely an unrelated name-match routine.
 
 The matching branch begins at `0x141242FD9`. Its observed direct actions include:
 - local Lobby UI cleanup through `0x141061A80`;
@@ -37,7 +37,7 @@ No direct call to the named `CTRNetPlayManager::openEventChannel` symbol or `CTR
 
 The static evidence now establishes both:
 1. native Lobby UI initialization resolves `SubLobbyFrame/EventChannelBtn` and stores the resulting control pointer at `+0xEC8`; and
-2. a native control-name dispatch routine contains an exact `EventChannelBtn` branch.
+2. the native `CTRLobbyUI::onButtonClick` method contains an exact `EventChannelBtn` branch.
 
 Still **not proven**:
 - that the visible `EventChannelBtn` resource instance is the same object resolved by the native lookup in the active runtime layout;
