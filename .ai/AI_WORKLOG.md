@@ -4705,3 +4705,22 @@ The Research `main` recursive tree was checked in full (5,560 entries, not trunc
 Added `tools/tests/r188607_eventchannelbtn_selector_evidence_acceptance.js` and a manual compatibility-workflow step to reject regression to the stale complete-click claim. This is a static report/evidence-boundary check, not a Client behavior test. Production handlers, generic opcode translation, LOGIN_OK, PartyUserInfo serialization, SQL and database behavior were not changed.
 
 Verification boundary: GitHub source readback and static consistency assertions only. No test was executed by Node against a local checkout, no GitHub Actions run was dispatched (workflow is manual), no Windows Release build/deployed DB run/live Client click test is claimed.
+
+
+## 2026-12-23 — G01 Feature Matrix / Type47 gate provenance reconciliation
+
+**Base branch HEAD:** `ec4d47c6932048c70d0cd3b5e130dfae62123825`
+
+A cross-report consistency pass found that `R188607_Atelier_Type47_Feature_Request_Matrix.md` still described the combined EventChannelBtn → catalogue TypeID47 path as having a “TeamIndex gate”. That statement joined the unresolved visible selector-row click path with downstream Type47 activation and used a parameter name that is not the Client comparator input.
+
+Corrected the matrix to state:
+- The native `CTRLobbyUI::onButtonClick` EventChannelBtn branch statically activates/shows `LobbyChannelDlgEvent.gui`.
+- Separately, the custom descriptor loader, TypeID47 factory, `CTRWinterChannel2025Dlg` class and Type47 vtable +0x90 context route are statically present.
+- The missing child GUI descriptor list, TypeID47 record presence, visible ImageButton registration, selector row population/binding and selected-row invocation remain unproven. Therefore the complete user-visible EventChannelBtn → Type47 page path is not claimed.
+- Once Type47 activation method `0x14016CCC0` is reached, its Client gate is `147 < CNetClientManager+0x9788 < 150` (148/149 pass), followed by loaded-root pointer/state predicates. `TeamIndex1=148` belongs to a separate `eventchannelgameroomui.data` resource entry and is not the PartyType comparator operand. The two activation-time request builders remain method-level evidence only.
+
+Refreshed the separate configurable-parameter report source provenance to the exact current Server source revision `ec4d47c…`, with blobs for LoginTrafficManager, CompetitionEventHandle, CompetitionEvent_PartyUserInfo and LoginUserInfo. This preserves the exact `usp_login.partyType` source, conditional positive persisted override, serializer ordering and unchanged LOGIN_OK zero bytes. No DB payload/schema or live values were inferred.
+
+Extended `tools/tests/r188607_eventchannelbtn_selector_evidence_acceptance.js` with matrix and parameter-report assertions. The test remains a static Node script wired to the manual GitHub workflow; this pass did not execute it in a local checkout or dispatch Actions.
+
+No production handler, ACK, opcode map, packet serializer, LOGIN_OK byte, PartyUserInfo field, SQL schema, DB row or runtime config changed. Verification is GitHub readback plus source/document assertion construction only; no Release build, deployed DB validation or live Client test is claimed.

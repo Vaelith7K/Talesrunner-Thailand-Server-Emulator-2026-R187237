@@ -536,3 +536,12 @@ R188607 `ItemHandle.getCharacterAvatarItem` is the existing `usp_getCharacterAva
 - Added `tools/tests/r188607_eventchannelbtn_selector_evidence_acceptance.js` and wired it into the manual compatibility workflow. It is a static documentation/evidence-boundary regression guard; it does not claim runtime UI validation.
 - No production handler, packet serializer, opcode mapping, LOGIN_OK field, SQL, database behavior or Client configuration changed. No local Node test, GitHub Actions run, Windows Release build, deployed DB validation or live Client click test is claimed.
 - Next G01-001 work: recover the exact child GUI resource (or installed-client equivalent) and trace the visible button/row event-registration and TypeID47 invocation edge; correlate effective PartyType and raw2170 command4 on one live session without changing LOGIN_OK.
+
+
+## 2026-12-23 — Type47 Feature Matrix and gate provenance reconciled
+
+- Corrected `R188607_Atelier_Type47_Feature_Request_Matrix.md`: the native EventChannelBtn child-dialog path and the downstream TypeID47 descriptor/factory/context architecture remain separate evidence edges; the missing selector GUI/row callback still prevents a completed visible click-to-Type47 claim.
+- Replaced the stale term `TeamIndex gate`. The activation comparison reads `CNetClientManager+0x9788` and accepts 148/149 via strict 147/150 bounds, followed by loaded-root predicates. Resource `TeamIndex1=148` is a distinct room UI parameter and is not the gate operand.
+- Refreshed `R188607_Type47_Gate_Configurable_Parameters.md` Server revision and Blob SHAs to current branch HEAD `ec4d47c6932048c70d0cd3b5e130dfae62123825`: LoginTrafficManager `807b1c…`, CompetitionEventHandle `b86830…`, PartyUserInfo serializer `e4ed26…`, LOGIN_OK serializer `ddbeca…`.
+- Added acceptance assertions that reject reintroduction of the TeamIndex-gate conflation or a completed click-path claim in the Feature Matrix.
+- No runtime PartyType, LOGIN_OK bytes, PartyUserInfo body, DB data/schema, opcodes, handlers or Client config changed; no build, DB runtime or live Client test is claimed.

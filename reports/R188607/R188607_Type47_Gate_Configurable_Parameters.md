@@ -5,7 +5,7 @@
 - Client Research revision: 9be91d63932e102f3f6e887f44d81dd665279d94
 - Server repository: Vaelith7K/Talesrunner-Thailand-Server-Emulator-2026-R187237
 - Server branch: work/r187237-room-inner-opcode-compat
-- Server revision inspected: 0b08b8433a6502a8797b46f7b856b363f9bedbf4
+- Server revision inspected: ec4d47c6932048c70d0cd3b5e130dfae62123825
 - Scope: Type47 Event Channel activation gate and the persisted party fields that can write the Client gate value.
 - Evidence level: static Client resource/disassembly report plus current Server source readback. No live DB row or live Client packet trace is included.
 
@@ -45,8 +45,8 @@ Resource entry key `8`:
 ## 2. Server-side PartyType source
 
 **Source:** `AgentServer/AgentServer.Packet/CompetitionEventHandle.cs`  
-**Server revision:** `0b08b8433a6502a8797b46f7b856b363f9bedbf4`  
-**Blob SHA:** `7d7d833fb94d0c4bd84ec191ab9993d611d5c521`
+**Server revision:** `ec4d47c6932048c70d0cd3b5e130dfae62123825`  
+**Blob SHA:** `b86830822ffa69fa0b026a6ad04ca3d5b6b12d67`
 
 Method `TryLoadExistingParty` executes:
 
@@ -73,14 +73,21 @@ If the returned sub-party value is non-positive, `EnsureDefaultSubParty` queries
 
 ## 3. Login packet ordering and Client writers
 
-Server source `AgentServer/AgentServer.Holders/LoginTrafficManager.cs` and `AgentServer/AgentServer.Packet/CompetitionEventHandle.cs` establishes this sequence and provenance:
+Server source provenance at revision `ec4d47c6932048c70d0cd3b5e130dfae62123825`:
+
+- `AgentServer/AgentServer.Holders/LoginTrafficManager.cs` — blob SHA `807b1cb65238e99c5518e4150ed73f77210539fb`; `RequestLogin` reads `usp_login.partyType` with `GetShort` into `Account.PartyType`.
+- `AgentServer/AgentServer.Packet/CompetitionEventHandle.cs` — blob SHA `b86830822ffa69fa0b026a6ad04ca3d5b6b12d67`; party lookup, conditional positive persisted override, PartyJoin/PartyUserInfo send paths, and R188607 gate-writer trace.
+- `AgentServer/AgentServer.Packet.Send/CompetitionEvent_PartyUserInfo.cs` — blob SHA `e4ed264dbcd25aa5d69afa9f70f2a19069bd8cde`; status Int32, PartyType Int16, SubPartyType Int16 serializer order.
+- `AgentServer/AgentServer.Packet.Send/LoginUserInfo.cs` — blob SHA `ddbecad132ca012ba637dbf0f5b00163478fe84e`; current LOGIN_OK serializer keeps the two bytes read into the Client gate field at zero and explicitly does not reuse the following HackAlarm guard fields for PartyType.
+
+These files establish the current source sequence and provenance; they do not establish the live account values or deployed DB schema.
 
 1. `RequestLogin` assigns `Account.PartyType` from the `usp_login` result field named `partyType`.
 2. `LoadPartyOntoAccount` queries the latest `UserCompetitionEventPartyInfo` row. It overwrites the account value only when a row is returned with `fdPartyType > 0`. Otherwise the existing `usp_login.partyType` value is preserved.
 3. `LoginUserInfo` (LOGIN_OK) is sent.
 4. `SendAlreadyJoinedAtLogin` sends PartyUserInfo only when the effective `Account.PartyType > 0`; it does not send PartyUserInfo merely because a persisted row exists.
 
-The PartyUserInfo serializer `AgentServer/AgentServer.Packet.Send/CompetitionEvent_PartyUserInfo.cs` (blob SHA `e4ed264dbcd25aa5d69afa9f70f2a19069bd8cde`) writes status Int32, PartyType Int16, then SubPartyType Int16. The R188607 Client parser writes the PartyType read from PartyUserInfo to `CNetClientManager+0x9788`, the same field used by the Type47 gate. The LOGIN_OK parser also reads a 16-bit value into that field; its exact correspondence to the current Server serializer's individual source field remains a separate byte-level mapping question.
+The PartyUserInfo serializer writes status Int32, PartyType Int16, then SubPartyType Int16. The R188607 Client parser writes the PartyType read from PartyUserInfo to `CNetClientManager+0x9788`, the same field used by the Type47 gate. The LOGIN_OK parser also reads a 16-bit value into that field; its exact correspondence to the current Server serializer's individual source field remains a separate byte-level mapping question.
 
 Consequences:
 
@@ -506,3 +513,12 @@ Only after the new object exists does the factory copy the object's registry key
 This closes the constructor/reuse branch of the second gate. For the ordinary Atelier resource path, attention should now return to the first guard's effective PartyType 148/149 and actual loadGUI diagnostics, or to a later explicit Dialog bit clear if runtime logs establish one. A raw2170 command4 capture from the same connection remains the definitive server-side discriminator that activation reached the outbound request stage.
 
 No Client EXE, GUI resource, Server production packet, database row, PartyType value, or opcode mapping was changed. No Release build, Actions run, or live Client click test is claimed.
+
+
+## 2026-12-23 — Source revision refresh and gate-vs-TeamIndex distinction
+
+The Server source provenance above was refreshed from branch HEAD `ec4d47c6932048c70d0cd3b5e130dfae62123825`, replacing the older inspected revision and blob for `CompetitionEventHandle.cs`. The `usp_login.partyType` source is now explicitly tied to `LoginTrafficManager.cs` blob `807b1cb65238e99c5518e4150ed73f77210539fb`; PartyUserInfo and LOGIN_OK serializer blobs are recorded separately.
+
+Terminology guard: the Client gate operand is `CNetClientManager+0x9788`, populated by the applicable 16-bit Client packet parser, and the Type47 comparator accepts 148/149 via strict bounds 147/150. `TeamIndex1=148` is a separate field in `script/eventchannel/eventchannelgameroomui.data` for the 2025 Atelier room UI. Do not treat the resource TeamIndex1 field as proof of a required account PartyType or as the comparator input. The Feature Request Matrix has been corrected to preserve this boundary.
+
+No PartyType value, LOGIN_OK byte, PartyUserInfo payload, DB row, SQL schema, opcode, or Client configuration was changed. The main game DB remains unavailable as a SQL payload in the tracked repository; actual deployed PartyType/schema values remain unknown. No Release build, live DB test, Actions run or live Client gate test is claimed.

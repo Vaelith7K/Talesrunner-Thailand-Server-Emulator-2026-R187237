@@ -11,6 +11,8 @@ function ok(value, message) { if (!value) throw new Error(message); }
 const status = read('reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md');
 const native = read('reports/R188607/R188607_EventChannelBtn_Native_NameDispatch_Trace.md');
 const selector = read('reports/R188607/R188607_Lobby_Channel_Selector_Configurable_Parameters.md');
+const matrix = read('reports/R188607/R188607_Atelier_Type47_Feature_Request_Matrix.md');
+const gate = read('reports/R188607/R188607_Type47_Gate_Configurable_Parameters.md');
 
 ok(status.includes('native `CTRLobbyUI::onButtonClick` exact-name branch activates/shows the dedicated `LobbyChannelDlgEvent.gui` child'),
    'status report must state the statically proven native child-dialog activation edge');
@@ -38,7 +40,26 @@ ok(selector.includes('actual child descriptor rows, including whether it declare
    selector.includes('cannot yet be verified from the checked-in resource tree'),
    'selector parameter report must retain the missing-resource boundary');
 
+ok(matrix.includes('actual `LobbyChannelDlgEvent.gui` descriptor rows') &&
+   matrix.includes('selected-row callback that invokes the TypeID47 route remain unproven'),
+   'Feature Request Matrix must preserve the unresolved visible selector-to-TypeID47 path');
+ok(!matrix.includes('The top-level `EventChannelBtn` → catalogue Type47 → `CTRWinterChannel2025Dlg` path includes a TeamIndex gate') &&
+   !matrix.includes('After the TeamIndex gate passes'),
+   'stale TeamIndex-as-Type47-gate path claim must not return');
+ok(matrix.includes('147 < CNetClientManager+0x9788 < 150') &&
+   matrix.includes('TeamIndex1=148') &&
+   matrix.includes('is not the operand of the Type47 PartyType comparator'),
+   'Feature Request Matrix must distinguish PartyType gate input from TeamIndex1 room-resource value');
+ok(gate.includes('TeamIndex1') && gate.includes('strict comparison') &&
+   gate.includes('does not prove that every user\'s final manager field must be 148'),
+   'parameter report must retain source-based PartyType/TeamIndex distinction');
+ok(gate.includes('Server revision inspected: ec4d47c6932048c70d0cd3b5e130dfae62123825') &&
+   gate.includes('807b1cb65238e99c5518e4150ed73f77210539fb') &&
+   gate.includes('b86830822ffa69fa0b026a6ad04ca3d5b6b12d67'),
+   'parameter report must identify current Server source revision and blobs');
+
 ok(status.includes('`GoToPark_169`') && status.includes('must not be used as the Type 47 Event Channel bootstrap'),
    'Park control must remain explicitly separated from EventChannelBtn');
 console.log('R188607 Event Channel selector evidence-boundary acceptance: PASS');
 console.log('INFO: static report guard only; visible click, selected row, live TypeID47 activation and Client behavior remain unverified.');
+
