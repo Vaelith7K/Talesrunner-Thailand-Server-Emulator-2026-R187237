@@ -310,3 +310,15 @@ This proves another event-bearing Client method can route a runtime control-obje
 | TypeID47 selection → verified EventChannel open/activation UI | Not yet proven as the complete user action |
 
 Keep the positive evidence and the remaining click edge separate. Do not report full click-to-Type47 entry as completed until the missing descriptor/callback identity is established.
+
+
+## 13. Explicitly excluded control-name lookalike: EventBtn1–EventBtn5 belong to Farm UI
+
+A resource/string cross-reference pass found the literals `EventBtn1` through `EventBtn5` in the same Client executable. They must **not** be used as evidence for the Lobby Channel selector's row controls.
+
+- The strings are at file offsets `0x1eddc68`, `0x1eddc78`, `0x1eddc88`, `0x1eddc98`, `0x1eddca8` (corresponding VAs `0x141ede868` through `0x141ede8a8`).
+- Native name comparisons are in function `0x1410E2F30–0x1410E31A8`; each match maps the suffix 1–5 to a local integer and calls the receiver's virtual slot +0x08, followed by helper `0x1410E3210`.
+- The function pointer `0x1410E2F30` is in the vftable at `0x141EDE8C0`, slot +0x28. The preceding CompleteObjectLocator at `0x14266A0F8` has TypeDescriptor RVA `0x02962398`, which resolves to `0x142962398` and the exact RTTI name `.?AVCTRFarmUIEventDlg@@`.
+- Therefore the `EventBtn1`–`EventBtn5` name-dispatch method is a `CTRFarmUIEventDlg` method. It is a Farm UI path, not `LobbyChannelDlgEvent.gui` or the R188607 Event Channel selector. The nearby Farm type/resource strings corroborate the RTTI result.
+
+Keep these names out of the Event Channel selector click-chain hypothesis. The selector's actual child GUI file remains absent from the Research resource tree; do not invent its row control names from the Farm dialog.
