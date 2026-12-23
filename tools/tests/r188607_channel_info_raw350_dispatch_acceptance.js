@@ -26,6 +26,17 @@ ok(report.includes('raw1463 `eServer_CHANNEL_INFO_REQ`') &&
    report.includes('raw1811 `eServer_EVENT_CHANNEL_GET_USER_POINT_REQ`') &&
    report.includes('logical3006'),
    'report must keep raw1463 Channel Info separate from raw1811 User Point');
+ok(report.includes('raw1463 sender attribution correction: RoyalRumble UI path') &&
+   report.includes('Lobby_RoyalRumble_Main.gui') &&
+   report.includes('Lobby_RoyalRumbleGuide.gui') &&
+   report.includes('Lobby_RoyalRumbleGuideDlg.gui') &&
+   report.includes('CoopDlgBack'),
+   'known raw1463 direct sender path must remain attributed to the RoyalRumble UI family');
+ok(report.includes('count:Int32 = 1') && report.includes('value[0]:UInt32 = 0') &&
+   report.includes('does not consume the following array element'),
+   'report must preserve the identified raw1463 count+array shape and Server parser gap');
+ok(report.includes('not evidence') && report.includes('EventChannelBtn') && report.includes('TypeID47'),
+   'raw1463 sender attribution must not be used as EventChannelBtn/Type47 bootstrap proof');
 
 ok(tasks.includes('Channel Info raw350 receive/body boundary') &&
    tasks.includes('four body-field semantics/validation and the UI effect are not'),

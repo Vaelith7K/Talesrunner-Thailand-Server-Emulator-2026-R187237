@@ -569,3 +569,13 @@ A final active-queue consistency scan found that the dated G01-001 paragraph in 
 - Client builder 0x14070AE80 writes internal identifier1924 and three u32 values; caller 0x141404CBF is event0x193 and is not proven to be StockExchange. Server consumes only the first request field; two trailing values remain unresolved.
 - StockExchange MyPoint reads keys 0x4b1 and 0x4b2, but no open/refresh callsite proves it requests them through USERPOINT_VER2. StockExchange outer2168 / command20 stays separate.
 - Added tools/tests/r188607_userpoint_ver2_stockexchange_separation_acceptance.js and a manual workflow step; not executed in Node or Actions. No production handler, ACK, opcode map, SQL, migration or config changed.
+
+
+## 2026-12-23 — raw1463 Channel Info sender attributed to RoyalRumble UI (G01 boundary)
+
+- Followed direct callsite `0x140D0890F` to Client builder `0x1407296B0`; it is reached via helper `0x140D08260`.
+- All three direct UI wrapper callers of that helper (`0x140D07CE2`, `0x140D07E1F`, `0x140D07F5F`) construct descriptors with `CoopDlgBack` and GUI paths under `gui/lobby/RoyalRumble/` (`Lobby_RoyalRumble_Main.gui`, `Lobby_RoyalRumbleGuide.gui`, `Lobby_RoyalRumbleGuideDlg.gui`). The known raw1463 send context is therefore RoyalRumble UI, not evidence for EventChannelBtn or TypeID47.
+- Builder serializes an Int32 vector count followed by u32 elements. The identified helper call appends a single u32 value 0, giving count=1/value[0]=0 after outer raw1463.
+- Existing Server handler reads one Int32 only (the count) and does not consume the value element before queuing raw350. The runtime effect is unknown; left handler and ACK serializer unchanged.
+- Added this distinction to the Control Separation report and active NEXT_TASKS; expanded the raw350 static guard to reject accidental re-attribution to EventChannelBtn/Type47.
+- The callback interface object behind raw350 manager+0x6618 vtable+0x21E0 remains unidentified. No production code, opcode, ACK, SQL, DB data or config changed. No Node test, Actions, build or live Client test ran.

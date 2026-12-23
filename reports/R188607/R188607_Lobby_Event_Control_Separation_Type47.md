@@ -451,3 +451,28 @@ Keep the inbound paths distinct:
 - raw1811 `eServer_EVENT_CHANNEL_GET_USER_POINT_REQ` → logical3006 is a different request and remains captured by raw wire before shared logical dispatch, with its Client ACK enum raw1277.
 
 **Evidence boundary:** raw350's opcode identity, receive-table entry, direct handler target and callback/container behavior are statically established. Semantic ACK fields, validation of the four-Int32 Server body, and actual Client/UI effect remain unresolved. No Server handler, ACK serializer, opcode map, DB schema/data or runtime config changed. No Node test, Actions run, Windows Release build or live Client test was executed.
+
+## 2026-12-23 — raw1463 sender attribution correction: RoyalRumble UI path
+
+A full direct-callsite trace of the Client request builder at `0x1407296B0` changes the attribution boundary for raw1463. Its only direct callsite found in the inspected executable is `0x140D0890F`, inside caller `0x140D08260–0x140D08A32`. That caller is reached by three UI wrapper callsites at `0x140D07CE2`, `0x140D07E1F`, and `0x140D07F5F` from routines `0x140D07C39–0x140D07D13`, `0x140D07D79–0x140D07E50`, and `0x140D07EB9–0x140D07F90`.
+
+The caller wrappers construct UI/resource descriptors containing the exact control string `CoopDlgBack` and the paths:
+
+- `gui/lobby/RoyalRumble/Lobby_RoyalRumble_Main.gui`;
+- `gui/lobby/RoyalRumble/Lobby_RoyalRumbleGuide.gui`;
+- `gui/lobby/RoyalRumble/Lobby_RoyalRumbleGuideDlg.gui`.
+
+The associated string cluster also includes `MSG_KEY_SETTING_VALUE_DUPLICATE`. These are concrete caller-context references to the RoyalRumble UI family. The known raw1463 send path therefore belongs to code that builds/updates RoyalRumble UI components; it is **not evidence** that opening `EventChannelBtn`, loading `LobbyChannelDlgEvent.gui`, or selecting TypeID47 sends raw1463. No connection from these RoyalRumble callsites to the EventChannelBtn/Type47 chain has been established.
+
+### Confirmed request body from the identified caller
+
+- Request builder `0x1407296B0` writes outer raw opcode 1463, then serializes a vector of 32-bit values: vector element count followed by each `u32` element.
+- In the identified `0x140D08260` call path, the temporary vector is initialized and helper `0x14012AD70` appends the 32-bit value `0`; the resulting vector has one element.
+- The body fields after the outer opcode in this caller are therefore `count:Int32 = 1`, then `value[0]:UInt32 = 0`. Do not assign a business meaning to that value from the numeric value alone.
+- Server `LobbyHandle.Handle_GetOfficialCompetitionOpenTime` currently calls `reader.ReadLEInt32()` once, which consumes the count `1` but does not consume the following array element `0` before queueing raw350. That is a concrete parser/body-shape gap in this known request path; its runtime effect is not established.
+
+### Implementation boundary
+
+Keep the raw1463 / raw350 Channel Info path separate from the proven EventChannelBtn → mode-2 `LobbyChannelDlgEvent.gui` activation path and the still-unproven selector-row → TypeID47 handoff. Do not use the RoyalRumble request as proof of an Atelier Event page bootstrap, and do not change the Server request parser or raw350 ACK serializer until the callback consumer and intended array semantics are proven. The raw350 receive routine still dispatches through the pending callback/container and callback interface `+0x21E0` without directly reading packet fields; the concrete callback object/consumer remains unresolved.
+
+**Verification boundary:** exact Client EXE SHA-256 remains `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. This is static callsite/resource/disassembly evidence only. No production Server code, opcode mapping, ACK serializer, database, or runtime config changed. No Node test, GitHub Actions run, Release build, or live Client click test was performed.

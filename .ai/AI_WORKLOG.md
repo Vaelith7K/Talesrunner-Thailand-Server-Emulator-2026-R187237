@@ -4768,3 +4768,16 @@ The separate Client builder 0x14070AE80 writes internal identifier1924 and three
 StockExchange MyPoint reads keys 0x4b1 and 0x4b2, but no StockExchange open/refresh caller to USERPOINT_VER2 requesting those keys has been proven. StockExchange outer2168 / command20 / ACK21 is distinct and must not receive a generic raw364 ACK.
 
 Updated §§78–80 and added §78A with corrected crosswalk, parser read shape, map update and limits. Added a static regression script and manual workflow step. No production Server source, DB, mapping, serializer, migration or runtime config changed. No Node test, Actions run, C# build, deployed DB test or live Client test is claimed.
+
+
+## 2026-12-23 — G01 raw1463 sender attribution and request-body shape traced
+
+**Base HEAD:** `fa5a4eb196077a24aaa475b31856b29b846c9c96`
+
+Inspected Client direct callsites for builder `0x1407296B0` and followed its caller `0x140D0890F` into helper `0x140D08260–0x140D08A32`. Three wrapper callers (`0x140D07CE2`, `0x140D07E1F`, `0x140D07F5F`) provide the context. Their resource descriptors contain `CoopDlgBack`, `gui/lobby/RoyalRumble/Lobby_RoyalRumble_Main.gui`, `Lobby_RoyalRumbleGuide.gui`, and `Lobby_RoyalRumbleGuideDlg.gui`, plus the `MSG_KEY_SETTING_VALUE_DUPLICATE` string cluster. This attributes the known direct raw1463 sender path to RoyalRumble UI code. It does not identify an EventChannelBtn or Atelier selector caller.
+
+Builder `0x1407296B0` serializes a 32-bit vector count and then each u32 element. In the caller helper, `0x14012AD70` is a std::vector-like 32-bit append; the temporary vector is initialized then receives one `u32(0)`. The resulting request payload after outer raw1463 is therefore `count=1`, `value[0]=0`.
+
+Server `Handle_GetOfficialCompetitionOpenTime` consumes one Int32, which matches only the count field and leaves the sole array element unread before it queues existing raw350 ACK body `[1,0,0,0]`. The Client raw350 direct receive handler still does not read its packet cursor; it updates a pending callback/container and invokes interface slot `+0x21E0`. The actual callback consumer and effect of the array element remain unresolved. No Server parser/ACK change is justified by these observations.
+
+Updated the G01 Control Separation report and NEXT_TASKS caller-attribution note, and expanded the static raw350 acceptance guard. No production code, opcode map, ACK serializer, SQL, migration, database data, or runtime config changed. The test source was not executed; no Actions run, Release build, deployed DB test, or live Client test was performed.
