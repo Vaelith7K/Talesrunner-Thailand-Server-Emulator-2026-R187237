@@ -96,4 +96,51 @@ This establishes a Client-side catalogue load and subsequent use of the loaded p
 - Which selector-row callback receives the selected Event Channel type and hands it to the native Event Channel manager?
 - Does the selected Type47 row reach `CTRNetPlayManager::openEventChannel` directly, indirectly, or through a different path?
 
+
+
+## 8. Lobby Channel child custom-control TypeID map
+
+**Client code sources:**
+- Custom-control descriptor loader: `0x1410620D0` (called from the EventChannelBtn branch at `0x141243039`).
+- Descriptor factory: `0x141059330`.
+- Translation byte table: VA `0x14105950C`.
+- Relative jump table: VA `0x1410594F8`.
+- Target Client SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+
+The loader iterates child-context descriptor records with a 0x28-byte stride. The first DWORD is read as TypeID and passed into `0x141059330`; the name/control descriptor data beginning at +0x08 is resolved in the dialog's GUI tree. After TypeID construction, the loader stores the descriptor TypeID/control association in the child object's map.
+
+| Descriptor TypeID | Translation selector | Concrete constructor branch | Result confirmed in Client | Unit / ownership | Evidence limit |
+|---:|---:|---|---|---|---|
+| 3 | 0 | `0x1410593DF` | `0x141059F60` | Integer TypeID; Client-defined | Concrete class meaning not yet mapped |
+| 4 | 1 | `0x1410593F4` | `0x14105A3C0` | Integer TypeID; Client-defined | Concrete class meaning not yet mapped |
+| 5 | 2 | `0x141059409` | `0x14105A7C0` | Integer TypeID; Client-defined | Concrete class meaning not yet mapped |
+| 6 | 1 | `0x1410593F4` | `0x14105A3C0` | Integer TypeID; Client-defined | Shares the TypeID 4 constructor route |
+| 7 | 1 | `0x1410593F4` | `0x14105A3C0` | Integer TypeID; Client-defined | Shares the TypeID 4 constructor route |
+| 47 | 3 | `0x14105941E` | `0x14105ACA0` → `0x14016BB50` | Integer TypeID; Client-defined | Creates `CTRWinterChannel2025Dlg`; does not by itself prove this descriptor exists in the missing child GUI resource |
+
+TypeIDs 8–46 map to selector 4, which targets the factory default/failure branch at `0x1410594DC`; they do not reach one of the four concrete constructor branches in this build.
+
+For TypeID47 specifically:
+- concrete object RTTI: `CTRWinterChannel2025Dlg`;
+- direct base at offset zero: `CTREventChannelDlg`;
+- primary vtable: `0x141CDA0D0`;
+- vtable slot +0x08: `0x14016CCC0`, which delegates to the common PartyType-aware callback `0x140D3F510`;
+- GUI path stored at object +0x1C8: `gui3/2025_Atelier/Lobby/2025_Atelier_Lobby.gui`;
+- strict PartyType bounds at object +0x1EC/+0x1EE: lower 147, upper 150; accepted values are 148 and 149.
+
+An additional Type47 class vtable method at slot +0x90 points to `0x14016E8F0`. This method retrieves the current `CTRLobbyUI+0x2C80` child context and calls `0x141059540` with TypeID 47. The TypeID47 dispatcher branch at `0x141059CD0` checks the active UI manager and TypeID47 registry entry, performs control/GUI lookup and updates Lobby state field `+0xF40` to 9; it also stores the TypeID and resolved object back in its custom context. This establishes a Type47-specific transition path back into the currently loaded Lobby Channel dialog context. The exact UI action represented by this method and the caller that invokes vtable slot +0x90 are not yet proven; do not label it a verified row-click callback.
+
+A separate generic event path in `0x140D483F0–0x140D48530` also obtains `CTRLobbyUI+0x2C80` custom context and dispatches a runtime DWORD from object +0x124 to `0x141059540`. Its source object/control identity is still unresolved. Do not assign this callsite to a particular selector row without a direct event binding trace.
+
+### Parameter ownership and risk
+
+| Value | Owner / changeability | Affected system | Safe handling |
+|---|---|---|---|
+| Descriptor TypeID | Client resource descriptor interpreted by fixed Client code | Dialog custom-control instantiation and event routing | Preserve the resource's exact integer; don't substitute catalogue order or raw opcode |
+| TypeID47 | Client-side factory dispatch | Constructs Atelier dialog class and exposes PartyType-gated callback | Treat as Client control type; keep distinct from PartyType 148/149 and raw opcode 47 |
+| Supported map selectors 0–3 | Embedded Client factory table | Determines constructor class | Do not add Server settings or assume DB editability |
+| TypeIDs mapping to selector 4 | Embedded Client factory table/default path | No concrete constructor branch in this build | Do not invent fallback class behavior |
+
+**Missing source boundary:** Research revision `9be91d63932e102f3f6e887f44d81dd665279d94` does not contain `gui/lobby/LobbyChannelDlgEvent.gui`. Therefore the actual child descriptor rows, including whether it declares TypeID47, and their control names cannot yet be verified from the checked-in resource tree. Catalogue row `2025Atelier,45,47` independently establishes the catalogue type but is not a replacement for that missing GUI descriptor.
+
 Cross-reference: `reports/R188607/R188607_EventChannelBtn_Native_NameDispatch_Trace.md` and `reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md`.
