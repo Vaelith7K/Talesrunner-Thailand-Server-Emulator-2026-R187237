@@ -40,7 +40,15 @@ Exact resource content:
 - The Lobby initialization callsite `0x14123FD13–0x14123FD31` passes the key and output buffer to `0x14124AAD0`.
 - After the lookup returns, the caller copies the returned string to the object field at `[rsi+0x28]` (`0x14123FD3D–0x14123FD57`).
 
-This proves the value is consumed and stored by Client initialization. The object’s complete runtime class identity and the downstream branch that interprets this string have not been established. The executable also contains the distinct key string `DirectOpenNpcMatch`; it is **not** present in this Research JSON file and must not be treated as an alias or inferred second value.
+This proves the value is consumed and stored by Client initialization. The object’s complete runtime class identity and the downstream branch that interprets this string have not been established.
+
+### Separate NpcMatchModeChannelBtn control
+
+The executable also contains a separate native control name, `NpcMatchModeChannelBtn` (literal at VA `0x141EFA300`). During the same Lobby initializer, code at `0x14123CECC–0x14123CEEF` copies this name and resolves the child through helper `0x1416D6D40`, retaining the returned pointer at `CTRLobbyUI+0xEF8`.
+
+The `CTRLobbyUI::onButtonClick` dispatch method has a separate control-ID comparison for the pointer stored at `+0xEF8` at `0x1412429FB–0x141242A12`; a match calls `0x141245C70`, then performs additional local state/visibility updates. This is a distinct control branch from the `EventChannelBtn` comparison and its mode-2 `LobbyChannelDlgEvent.gui` activation. The evidence proves a separate named control and separate local callback path, but does not assign the user-facing meaning or a server-protocol effect to it.
+
+The executable also contains the distinct literal `DirectOpenNpcMatch` at VA `0x141EFA490`; it is **not** a key in this Research JSON file. Static code copies/compares that literal in a separate path, but its relationship to `NpcMatchMode`, `NpcMatchModeChannelBtn`, and the Channel dialog has not been proved. Do not treat it as an alias or infer a second JSON setting.
 
 ## 3. Event Channel catalogue row — 2025 Atelier
 
