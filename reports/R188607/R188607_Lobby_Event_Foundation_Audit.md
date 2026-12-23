@@ -2615,3 +2615,19 @@ The Client reads `script/Content/LobbyChannelDlg_init.data` key `NpcMatchMode` d
 Caller correction: the traced `CTRNetPlayManager::openEventChannel` caller chain leads through `CTRLogoIntroUI::onEndIntro`, not from a proven selector-row callback. Do not infer this method is called by selecting the 2025 Atelier row.
 
 Detailed evidence: `R188607_EventChannelBtn_Native_NameDispatch_Trace.md`. No production implementation, packet, opcode map, SQL or configuration changed. No Release build, runtime DB test or live Client test was performed.
+
+
+## 2026-12-23 — TypeID 47 factory and child-context callback cross-reference
+
+The Lobby Event root path is now traced beyond child GUI activation:
+
+- `CTRLobbyUI::onButtonClick` EventChannelBtn branch invokes `0x1410620D0` at `0x141243039` on child `CTRLobbyUI+0x2C80` with EDX=1.
+- The loader processes 0x28-byte custom-control records, resolves their GUI control names, reads TypeID from the first DWORD and passes it to `0x141059330`.
+- Factory map table `0x14105950C` maps TypeID47 to selector 3; the jump target `0x14105941E` constructs via `0x14105ACA0` and `0x14016BB50`. RTTI identifies the class as `CTRWinterChannel2025Dlg`, direct base `CTREventChannelDlg`.
+- Type47 vtable +0x08 is `0x14016CCC0`; it calls common base callback `0x140D3F510`, which reads Client manager +0x9788 and accepts only strict 147 < PartyType < 150, then resolves the control ID against the GUI path at object +0x1C8.
+- Type47 vtable +0x90 is `0x14016E8F0`; this method obtains the active `LobbyChannelDlgEvent` child custom context at `[CTRLobbyUI+0x2C80]+0x18` and calls `0x141059540` with TypeID47. The TypeID47 dispatcher branch `0x141059CD0` searches that context for ID47, resolves its associated object/control, sets Lobby state +0xF40 to 9 and stores the TypeID/object back into the context.
+- A second callback route `0x140D483F0–0x140D48530` retrieves the same active child context and dispatches a runtime TypeID loaded from callback object +0x124. The source object/control is not yet named; do not assign it to the Atelier row.
+
+**New evidence boundary:** EventChannelBtn → child GUI → descriptor processing → TypeID factory support → Type47 class and its own TypeID47 context-dispatch method is statically established as a connected native architecture. However, the actual `LobbyChannelDlgEvent.gui` descriptor file is absent from the Research tree; the presence of TypeID47 in its descriptor list is not yet confirmed. The visible control's runtime registration to `CTRLobbyUI::onButtonClick`, the selected-row click's invocation of Type47 vtable +0x90, and the final user-visible transition are also not yet proven. Catalogue row `2025Atelier,45,47` remains independent corroborating metadata, not a substitute for the missing descriptor.
+
+Full addresses, descriptor record layout, TypeID values and exact source boundaries: `R188607_EventChannelBtn_Native_NameDispatch_Trace.md` §§11–12; configurable parameter record: `R188607_Lobby_Channel_Selector_Configurable_Parameters.md` §8. No Server implementation, opcode map, SQL or runtime config changed. No build, DB runtime or live Client validation was run.
