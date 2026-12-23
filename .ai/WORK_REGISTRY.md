@@ -45,7 +45,7 @@ Exactly nine primary groups are maintained. Old task details, findings, packet t
 - Do not invent schedule rows, rewards, ACK fields, or LOGIN_OK gate values.
 
 **Known starting evidence / open items**
-- Type47 path source-traced: `EventChannelBtn` → selector → Type47 factory → `CTRWinterChannel2025Dlg`.
+- Native entry progress: `EventChannelBtn` is looked up at `CTRLobbyUI+0xEC8`; the RTTI-identified `CTRLobbyUI::onButtonClick` branch passes mode 2 to the child manager and statically activates `LobbyChannelDlgEvent.gui`. The visible ImageButton→callback registration edge, selector row population/selection callback, and selected type→Type47 factory handoff remain unproven. The downstream catalogue row `2025Atelier,45,47` and Type47 factory/`CTRWinterChannel2025Dlg` activation are independently traced; do not collapse these into a single proven click path. See `R188607_EventChannelBtn_Native_NameDispatch_Trace.md` and `R188607_Lobby_Channel_Selector_Configurable_Parameters.md`.
 - Client gate reads manager +0x9788 and accepts 148/149; actual Server LOGIN_OK field source remains unresolved. Prior incorrect reserve-field patch was reverted; do not reapply.
 - Activation after gate sends raw2169 / ItemCollection inner2 theme23 flag0 and raw2170 / TR Auction command4.
 - ArtDrawing uses existing ItemCollection Group23 theme-value handling.
