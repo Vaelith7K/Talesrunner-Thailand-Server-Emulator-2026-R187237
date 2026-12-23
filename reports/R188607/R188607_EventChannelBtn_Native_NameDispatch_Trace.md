@@ -165,6 +165,85 @@ Do not mark the UI event-registration edge complete based solely on the shared v
 
 No Server source, opcode map, SQL, runtime config or ACK behavior changed. No acceptance script, Release build or live Client click test was performed.
 
+
+
+## 11. Child-dialog custom-control materialization and TypeID factory
+
+The EventChannelBtn branch does more than set the selector root visible. Immediately after the mode-2 visibility call, it invokes a custom-control loader on the loaded child object:
+
+- Callsite: `0x141243037–0x141243039`.
+- RCX = `[CTRLobbyUI+0x2C80]` (the loaded Event Channel dialog child object).
+- EDX = `1`.
+- Direct target: `0x1410620D0`.
+
+### 11.1 Descriptor processing
+
+Function `0x1410620D0` walks a descriptor vector through the context at `[this+0x18]`:
+
+- vector begin/end: context offsets `+0x40` / `+0x48`;
+- record stride: `0x28` bytes (the loop advances by `0x28`; the vector count is computed by division by 40);
+- first DWORD of each record: the TypeID passed to the factory;
+- record data beginning at `+0x08`: passed to GUI lookup helper `0x1416D6E10` to resolve a control in the dialog's loaded GUI tree;
+- after layout/geometry resolution, the TypeID is read at `0x1410622C6–0x1410622D1` and passed to factory `0x141059330`;
+- the loader then adds the descriptor TypeID and resolved GUI-control association to the child object's map at `this+0x20` via `0x141063960`.
+
+This proves the EventChannelBtn branch asks the opened `LobbyChannelDlgEvent` child to materialize and register the custom-control descriptors declared by that child. It does **not** reveal the actual descriptor list contents because the corresponding `LobbyChannelDlgEvent.gui` asset is not present in the Research snapshot.
+
+### 11.2 TypeID → concrete factory mapping
+
+Factory `0x141059330` indexes a TypeID translation table at VA `0x14105950C` and a relative jump table at `0x1410594F8`. It accepts the bounded TypeID domain 3 through 47, but the table maps only these observed IDs to implemented constructor branches:
+
+| Descriptor TypeID | Translation selector | Factory branch | Concrete constructor | Evidence |
+|---:|---:|---:|---:|---|
+| 3 | 0 | `0x1410593DF` | `0x141059F60` | Direct branch target |
+| 4 | 1 | `0x1410593F4` | `0x14105A3C0` | Direct branch target |
+| 5 | 2 | `0x141059409` | `0x14105A7C0` | Direct branch target |
+| 6 | 1 | `0x1410593F4` | `0x14105A3C0` | Same translated branch as TypeID 4 |
+| 7 | 1 | `0x1410593F4` | `0x14105A3C0` | Same translated branch as TypeID 4 |
+| 47 | 3 | `0x14105941E` | `0x14105ACA0` | Exact table selector and call target |
+
+TypeIDs 8–46 map to selector value `4`, which fails the factory's four-entry bound check; the current executable therefore does not materialize them through these four branches. The supported TypeID list above is a code mapping, not a claim about all possible Event Channel catalogue entries.
+
+For TypeID 47, the factory branch at `0x14105941E–0x141059426` calls `0x14105ACA0`. That allocator creates a 0x308-byte object and invokes the concrete constructor `0x14016BB50`.
+
+### 11.3 TypeID 47 is the Atelier Event Channel class
+
+RTTI identifies `CTRWinterChannel2025Dlg` (TypeDescriptor at file offset `0x2925810`) and its direct base `CTREventChannelDlg` (TypeDescriptor at `0x2925978`, base offset zero). The concrete TypeID 47 object therefore derives from the common Event Channel dialog class.
+
+Constructor `0x14016BB50`:
+- installs primary vtable `0x141CDA0D0` (secondary tables at `+0x10=0x141CDA2E0` and `+0x20=0x141CDA0B0`);
+- stores GUI path `gui3/2025_Atelier/Lobby/2025_Atelier_Lobby.gui` in object field `+0x1C8`;
+- stores strict PartyType bounds in `+0x1EC/+0x1EE` by writing DWORD `0x00960093` at `0x14016BDBB6` (147 lower bound, 150 upper bound; accepted values 148 and 149).
+
+Primary vtable slot `+0x08` points to `0x14016CCC0`. That method forwards the received `CGUIControlID/CCommandID` arguments to common base callback `0x140D3F510`, then performs the Type47-specific root-state/activation work. The shared callback reads Client manager `+0x9788`, rejects values `<=147` or `>=150`, reads the control ID from its first callback argument, and resolves the corresponding control against the Type47 GUI path at object `+0x1C8`.
+
+When the later Type47 activation predicate succeeds, the method sends the previously traced requests:
+- raw `2169`: ItemCollection inner command 2, theme/group 23, flag 0 (callsite `0x14016D06F`);
+- raw `2170`: TR Auction nested command 4 (callsite `0x14016D07C`).
+
+### 11.4 What this adds — and what it does not
+
+The native code now establishes the following conditional architecture:
+
+```text
+CTRLobbyUI::onButtonClick(EventChannelBtn)
+  → show LobbyChannelDlgEvent child (mode 2)
+  → load custom-control descriptors from the child context
+  → descriptor TypeID is passed to 0x141059330
+  → TypeID 47 branch constructs CTRWinterChannel2025Dlg
+  → Type47 callback uses CTREventChannelDlg base gate
+  → if PartyType/root predicates pass, send raw2169 + raw2170 command4
+```
+
+This is a factory/handler path, **not yet a fully proven selected-row path**. The precise limitations are:
+
+1. The Research tree has no `gui/lobby/LobbyChannelDlgEvent.gui` file, so the actual selector descriptor entries and their TypeID values cannot be read back from the current resource snapshot.
+2. The independent catalogue row `2025Atelier,45,47` confirms Atelier's catalogue type, but it does not by itself prove the child GUI contains a descriptor whose first DWORD is 47.
+3. The exact selected-row callback/callsite that activates the Type47 object through its vtable slot `+0x08` has not been tied to the dialog child map.
+4. The visible Lobby ImageButton → native callback registration edge remains separately unresolved.
+
+Do not treat factory support for TypeID47 as proof the missing dialog resource contains that descriptor, or as proof a visible selector row click has been tested. Do not assign the separate `0x1410629C0` path to EventChannel selector row selection: its known direct `CTRLobbyUI::onButtonClick` callsite at `0x14124322C` belongs to the distinct `NpcMatchModeChannelBtn` branch.
+
 ## 8. Verification boundary
 
 - Client artifact SHA-256: verified against the materialized executable.
