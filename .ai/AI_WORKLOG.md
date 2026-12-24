@@ -4842,3 +4842,15 @@ The primary root constructor chain is `CTRLobbyUI 0x14123B720` → `CTRCommonUIB
 Updated report §§8–10, G01 NEXT_TASKS, CONTINUITY and this worklog. No Server production code, opcode, ACK, SQL, database data or runtime configuration changed. No tests, Actions, Release build, deployed DB test or live Client click test were run.
 
 Next exact addresses: inspect `0x140FC0F20` and its vtable/RTTI, then identify the writer that inserts the primary `CTRLobbyUI*` (or a forwarding adapter) into the actual slot-+0x28 listener registry. Do not re-open the Capture, geometry, CTRObjectView, PC Room, New Alchemist or Trading Item Rate paths without new direct evidence.
+
+
+## 2026-12-24 — G01 BottomBar and secondary-interface callback boundary resolved
+
+Base HEAD: `add0df8264564a03f611fc051c3ff935dbe0f535`  
+Client SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`
+
+RTTI/CompleteObjectLocator follow-through of `CTRCommonUIBase` constructor's nested `this+0x100` helper confirms `0x140FC0F20` is a `CTRBottomBarDlg` constructor. It installs vtables `0x141EC2F38` (COL `0x142660910`, TypeDescriptor `0x14295ED68`) and `0x141EC2F28` (secondary offset +0x10); its hierarchy is `CTRBottomBarDlg` → `CTRCommandTarget` → `CCommandTarget`, plus `CTRDialogHandler@COMBINATION_SHOP` at nested +0x10. Thus the nested +0x100 object is another target child, not the Lobby root click-listener manager.
+
+Parsed the primary RTTI class-hierarchy descriptor for `CTRLobbyUI`: `CTRLobbyUI`/`CTRCommonUIBase`/`IntTRUserInterface`/`CTRCommandTarget`/`CCommandTarget` at offset0; `IUserInterfaceListener` at +0x10; `IntTRMessengerListener` +0xE8; `CProcessBottomInterface` +0xF0; `IntTRRhaonUserReportListener` +0xF8; `IntTask` +0xD78; `CTRLevelUpInterface` +0xD80; `CGUIButtonEventNotify` +0xDD0; `CTRDialogHandler@COMBINATION_SHOP` +0xDD8. The secondary `CTRCommonUIBase+0x10` vtable `0x141EC9180` (COL offset16) and `IntTRUserInterface+0x10` table `0x141D04018` both have slot+0x28 pointing to no-op `0x140029BC0`; the root's primary slot+0x28 remains `0x141242760` (`onButtonClick`). A valid click route must therefore preserve primary root offset0 or use a proven forwarding adapter.
+
+Updated report §11, G01 NEXT_TASKS and CONTINUITY. No Server production/protocol/SQL/DB/config changes, tests, Actions, builds or live Client tests. Next exact boundary: primary-root/adapter insertion or the post-constructor `CGUIButton+0x208` owner store in root GUI setup `0x14123C0A0–0x14123E3C4`, anchored by lookup helper `0x1416D72A0` and retained pointer `CTRLobbyUI+0xEC8`.

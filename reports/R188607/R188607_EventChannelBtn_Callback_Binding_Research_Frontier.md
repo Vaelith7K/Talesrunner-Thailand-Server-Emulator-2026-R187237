@@ -159,9 +159,37 @@ Thus `0x140031440` is a real generic slot-`+0x28` fan-out mechanism, but its loc
 
 **Resume from new frontier (do not repeat the closed candidates in §4):**
 
-1. Inspect `CTRCommonUIBase` constructor's nested subobject `this+0x100` and its initializer `0x140FC0F20` to determine the subobject RTTI and whether its later methods register/forward UI click listeners. Do not assume this helper registers the root; the current trace only proves it constructs/initializes the nested object.
-2. Trace the owner/listener registration APIs for the `IUserInterfaceListener` subobject at `CTRLobbyUI+0x10` and distinguish the listener pointer passed to the registry from the primary `CTRLobbyUI*`. Search for a concrete insertion of the primary pointer or an adapter whose `+0x28` forwards to it.
-3. For candidate layout/event methods, retain the classification rule from §9: a call to slot `+0x28` is not a click proof until its origin and actual object identity are known. Do not re-open `Capture::RenderJobCharacterExt`, the four child-geometry notifications, or `CTRObjectView` absent a new callsite.
-4. Only after that insertion/forwarding edge is found may the visible record at `lobby.gui` offset `0x962` be joined to the root lookup at `CTRLobbyUI+0xEC8` and `CTRLobbyUI::onButtonClick` at `0x141242760`.
+1. Treat `0x140FC0F20` as closed: it constructs `CTRBottomBarDlg` at `CTRLobbyUI+0x100` and registers that nested BottomBar as its own CCommandTarget. Do not reopen it as a listener manager.
+2. Trace the actual registration API/writer for the primary `CTRLobbyUI*` or a forwarding adapter into the vector used by `0x140031440` (only if a new root-associated callsite appears), or the exact setter that writes the root/adapter pointer into the button owner field `CGUIButton+0x208` after the constructor initializes it to null.
+3. Re-check the event-listener secondary base only as a pointer-adjustment question: `IUserInterfaceListener` is at `CTRLobbyUI+0x10`, and its secondary vtable slot `+0x28` is a no-op; a valid EventChannel path must preserve primary object offset 0 or explicitly forward to it.
+4. Use the root initializer/control setup around `0x14123C0A0–0x14123E3C4`, exact control lookup `0x1416D72A0`, retained pointer `CTRLobbyUI+0xEC8`, and setter/factory xrefs as the next address-level boundary. Join to `CTRLobbyUI::onButtonClick` at `0x141242760` only after a concrete runtime instance/adapter edge is found.
 
 No production Server code, opcode, request/ACK parser, SQL, DB data, or runtime configuration changed. No source tests, Actions, Release build, DB integration, or live Client test was performed in this batch.
+
+
+## 11. RTTI correction: nested +0x100 is CTRBottomBarDlg, not the Lobby listener manager
+
+The `CTRCommonUIBase` constructor's call to `0x140FC0F20` was followed through its actual vtable writes and RTTI Complete Object Locators. The helper is a constructor for a nested `CTRBottomBarDlg` object:
+
+- `CTRCommonUIBase` constructor `0x141025540` calls `0x140FC0F20` with RCX=`this+0x100`.
+- `0x140FC0F20` first calls `CCommandTarget` constructor `0x1419D1C50`, then installs primary vtable `0x141EC2F38` and secondary vtable `0x141EC2F28` at nested-object offset `+0x10`.
+- COL for primary vtable `0x141EC2F38` is `0x142660910`, with TypeDescriptor `0x14295ED68` → RTTI `.?AVCTRBottomBarDlg@@`. The secondary COL at `0x1426608C0` has offset 16 and the same type.
+- Its hierarchy descriptor at `0x142660790` lists `CTRBottomBarDlg` → `CTRCommandTarget` → `CCommandTarget`, plus `CTRDialogHandler@COMBINATION_SHOP` at nested offset +0x10. The nested BottomBar is therefore another command-target-derived UI object, not a listener manager for the primary Lobby root.
+
+The primary `CTRLobbyUI` hierarchy was re-parsed from its COL/CHD (`CTRLobbyUI` COL `0x142672540`, CHD `0x1426722A8`):
+
+| Base | Primary-object offset |
+|---|---:|
+| `CTRLobbyUI` / `CTRCommonUIBase` / `IntTRUserInterface` / `CTRCommandTarget` / `CCommandTarget` | 0 |
+| `IUserInterfaceListener` | `+0x10` |
+| `IntTRMessengerListener` | `+0xE8` (232) |
+| `CProcessBottomInterface` | `+0xF0` (240) |
+| `IntTRRhaonUserReportListener` | `+0xF8` (248) |
+| `IntTask` | `+0xD78` (3448) |
+| `CTRLevelUpInterface` | `+0xD80` (3456) |
+| `CGUIButtonEventNotify` | `+0xDD0` (3536) |
+| `CTRDialogHandler@COMBINATION_SHOP` | `+0xDD8` (3544) |
+
+The `CTRCommonUIBase` secondary vtable at `0x141EC9180` has COL offset `+0x10`; its slot `+0x28` points to `0x140029BC0`, a single `ret 0` no-op stub. The corresponding `IntTRUserInterface` secondary vtable at `0x141D04018` has the same slot `+0x28` no-op. The primary `CTRLobbyUI` vtable remains distinct: slot `+0x28` is `0x141242760` (`onButtonClick`). Therefore do not use the `IUserInterfaceListener+0x10` secondary subobject as if it were the primary button callback; a registration route must either store the primary `CTRLobbyUI*` or an adapter that explicitly forwards to it.
+
+**Updated implementation boundary:** `0x140FC0F20` is now closed as a BottomBar constructor path, not the root click registration. Continue from the primary root pointer/adapter insertion and the actual control-owner store. Do not reopen the nested BottomBar, secondary no-op vtable, or the already excluded PC Room/New Alchemist/Capture/layout candidates without a new direct xref.
