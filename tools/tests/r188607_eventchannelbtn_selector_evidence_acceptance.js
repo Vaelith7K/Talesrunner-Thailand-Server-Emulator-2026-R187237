@@ -252,49 +252,62 @@ ok(continuity.includes('Critical timing correction: selector GUI is preloaded at
 
 
 ok(selector.includes('## 9. TypeID47 pre-factory predicate') &&
-   selector.includes('useCompetitionEvent') &&
-   selector.includes('0x1410621E3') &&
-   selector.includes('atoi(value_string) == 0x22 (34 decimal)') &&
-   selector.includes('api-ms-win-crt-convert-l1-1-0.dll') &&
-   selector.includes('GS:0x58') &&
-   selector.includes('TLS vector index 0x2C'),
-   'selector parameter report must preserve the TypeID47 atoi/TLS evidence and exact numeric gate');
-ok(selector.includes('Do not set useCompetitionEvent to TRUE or write 0x22 as a presumed raw value') &&
-   selector.includes('raw string') &&
-   selector.includes('populates the TLS tree is not identified'),
-   'parameter report must not promote the accepted integer to a guessed config string or provider');
-ok(frontier.includes('## 29. TypeID47 can be skipped') &&
-   frontier.includes('atoi(value_string) == 34') &&
-   frontier.includes('thread-local object') &&
-   frontier.includes('GS:0x58') &&
-   frontier.includes('Other descriptors may still be processed'),
-   'frontier must preserve the pre-factory skip, atoi condition and thread-local tree ownership');
-ok(frontier.includes('api-ms-win-crt-convert-l1-1-0.dll') &&
-   frontier.includes('34 decimal'),
-   'frontier must retain import-table provenance and accepted integer value');
+   selector.includes('CNetClientManager') &&
+   selector.includes('0x142A9C6E0') &&
+   selector.includes('.?AVCNetClientManager@@') &&
+   selector.includes('member +0x93C8') &&
+   selector.includes('atoi(value_string) == 34 decimal (0x22)'),
+   'selector parameter report must identify the CNetClientManager singleton owner and exact atoi predicate');
+ok(selector.includes('GS:0x58') &&
+   selector.includes('MSVC thread-safe function-local-static initialization bookkeeping') &&
+   selector.includes('not a TLS object') &&
+   selector.includes('not thread-local'),
+   'parameter report must distinguish static initialization TLS bookkeeping from settings storage');
+ok(selector.includes('ATTENDANCE_TEST_MODE') &&
+   selector.includes('0x140160F43') &&
+   selector.includes('0x1400C35A0') &&
+   selector.includes('source that populates the CNetClientManager map'),
+   'parameter report must preserve independent map-reader evidence and unresolved population source');
+ok(frontier.includes('## 29. TypeID47 pre-factory useCompetitionEvent predicate') &&
+   frontier.includes('CNetClientManager') &&
+   frontier.includes('0x142A9C6E0') &&
+   frontier.includes('member +0x93C8') &&
+   frontier.includes('atoi(value_string) == 34'),
+   'frontier must preserve the corrected singleton owner and pre-factory condition');
+ok(frontier.includes('GS:0x58') &&
+   frontier.includes('static-local') &&
+   frontier.includes('ATTENDANCE_TEST_MODE') &&
+   !frontier.includes('per-thread settings map'),
+   'frontier must not describe the manager settings tree as thread-local');
 ok(native.includes('## 15. 2026-12-24') &&
-   native.includes('imported C-runtime atoi') &&
-   native.includes('atoi(value_string) == 0x22 (34 decimal)') &&
-   native.includes('registry count at +0x08 below 4'),
-   'native trace must distinguish atoi conversion from other TypeID gates');
-ok(native.includes('## 16. 2026-12-24') &&
-   native.includes('symbol atoi') &&
-   native.includes('GS:0x58') &&
-   native.includes('0x1406C4AC0'),
-   'native trace must retain exact CRT import and TLS object initialization provenance');
-ok(status.includes('Correction: useCompetitionEvent is a string parsed by CRT atoi') &&
-   status.includes('not the raw text "TRUE"') &&
-   status.includes('GS:0x58'),
-   'G01 status must preserve the corrected parsing and per-thread storage model');
-ok(nextTasks.includes('TypeID47 pre-factory gate refined') &&
-   nextTasks.includes('atoi(value_string)==34 decimal') &&
-   nextTasks.includes('GS:0x58') &&
-   nextTasks.includes('exact string/provider'),
-   'active NEXT_TASKS must resume from the runtime string/atoi result rather than inventing a setting');
-ok(continuity.includes('imported CRT atoi') &&
-   continuity.includes('atoi(value_string)==34 decimal') &&
-   continuity.includes('per-thread object'),
-   'continuity must preserve the exact import, numeric condition and TLS ownership');
+   native.includes('CNetClientManager singleton map') &&
+   native.includes('## 16. 2026-12-24') &&
+   native.includes('global storage') &&
+   native.includes('do not create separate manager instances'),
+   'native trace must record singleton/guard distinction and map consumers');
+ok(status.includes('Corrected ownership: CNetClientManager singleton, not TLS object') &&
+   status.includes('GS:0x58') &&
+   status.includes('shared settings tree'),
+   'status report must supersede the previous incorrect per-thread ownership statement');
+ok(nextTasks.includes('TypeID47 gate corrected') &&
+   nextTasks.includes('CNetClientManager') &&
+   nextTasks.includes('atoi(value_string)==34') &&
+   nextTasks.includes('populate this manager map'),
+   'active queue must resume from the singleton settings-map provider path');
+ok(continuity.includes('corrected singleton ownership') &&
+   continuity.includes('process-wide function-local static singleton') &&
+   continuity.includes('same manager map') &&
+   !continuity.includes('per-thread object returned by 0x14003B050'),
+   'continuity must carry the corrected process-wide singleton ownership');
+ok(worklog.includes('Superseding correction: useCompetitionEvent map is CNetClientManager static storage') &&
+   worklog.includes('do not allocate a per-thread object') &&
+   worklog.includes('0x142A9C6E0'),
+   'worklog must explicitly supersede the previous TLS-object interpretation');
+ok(!selector.includes('per-thread object') &&
+   !selector.includes('per-thread settings map') &&
+   !frontier.includes('per-thread object') &&
+   !native.includes('per-thread object'),
+   'active G01 reports must not retain the disproven per-thread settings-object claim');
 
 console.log('R188607 Event Channel selector evidence-boundary acceptance: PASS');
 console.log('INFO: static report guard only; visible click, selected row, live TypeID47 activation and Client behavior remain unverified.');

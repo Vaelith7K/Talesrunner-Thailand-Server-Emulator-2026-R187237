@@ -5079,3 +5079,18 @@ Created the separate configurable-parameter report `R188607_Atelier_TradingPost_
 - Exact capture: record EDX=0x2F at 0x1410621E3; tree entry/value; RCX string and EAX at 0x1410591A5; AL at 0x1410592DA; then factory registry and constructor result.
 - Updated Selector Configurable Parameters §9, Frontier §29, Native Trace §§15–16, Control Separation, NEXT_TASKS, Continuity and acceptance guard.
 - Verification: static PE import/TLS/disassembly plus GitHub readback. No Node execution, Actions, Windows build, installed Client package, DB or live Client test.
+
+
+## 2026-12-24 — Superseding correction: useCompetitionEvent map is CNetClientManager static storage
+
+The preceding import/TLS ownership entry incorrectly described the returned object as per-thread. Re-checking the actual getter and RTTI corrects that:
+- 0x14003B050 returns function-local static storage 0x142A9C6E0; 0x142A9C6D0 is the MSVC static-local guard.
+- The returned object's vtable is 0x141D78038; its CompleteObjectLocator is 0x1425D3D60; TypeDescriptor 0x14293CE20 resolves to exact RTTI .?AVCNetClientManager@@.
+- Getter instructions read GS:0x58 and TLS +0x2C only to compare/update the calling thread's static-initialization epoch via guard helpers 0x141BCDFD8 / 0x141BCDF6C. They do not allocate a per-thread object.
+- On first initialization, static storage 0x142A9C6E0 is zeroed for 0xADA0 bytes, constructor 0x1406C4AC0 runs, static destructor callback is registered, and the guard is completed.
+- The settings tree at CNetClientManager+0x93C8 is initialized/handled by the manager constructor path. It is the shared map searched by TypeID47.
+- The value still passes through imported CRT atoi (IAT 0x141C67320, callsite 0x1410591A5) and must parse to 34 decimal (0x22). That part of the previous finding remains correct.
+- Independent readers: another useCompetitionEvent read at 0x140160F43 and ATTENDANCE_TEST_MODE read at 0x1400C35A0 use the same manager member +0x93C8; both call the same atoi import.
+- Unknown remains the code/resource/packet path that populates the manager map and the live raw string. No config edit or Server change is justified.
+
+Updated authoritative docs: Selector Configurable Parameters §9, Frontier §29, Native Trace §§15–16, Control Separation, NEXT_TASKS and Continuity. No Node execution, Actions, build, DB or live Client test was performed.

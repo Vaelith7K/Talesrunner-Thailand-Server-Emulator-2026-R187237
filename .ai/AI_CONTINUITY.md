@@ -678,10 +678,12 @@ Resolver null has multiple possible sources: provider/open-read failure, non-TRG
 Full address/source record: Frontier §28 and Native NameDispatch Trace §14. Installed resource/runtime evidence is still missing; the installed Client failure branch is unverified.
 
 
-## 2026-12-24 — TypeID47 pre-factory useCompetitionEvent gate
+## 2026-12-24 — TypeID47 useCompetitionEvent gate; corrected singleton ownership
 
-A successful selector root load still does not guarantee TypeID47 construction. Child descriptor loader 0x1410620D0 skips records for missing +0x18 context, missing named child control, child +0x28 capacity >=4, or predicate AL=0 from 0x141058C50. The predicate receives descriptor TypeID in EDX at callsite 0x1410621E3.
+The settings tree searched by TypeID47 is member +0x93C8 of the CNetClientManager process-wide function-local static singleton returned by 0x14003B050 at global address 0x142A9C6E0. RTTI confirms CNetClientManager: vtable 0x141D78038, CompleteObjectLocator 0x1425D3D60, TypeDescriptor 0x14293CE20, exact name .?AVCNetClientManager@@.
 
-For TypeID47, 0x141058C50 enters 0x141059022 and looks up useCompetitionEvent (VA 0x141CD8B38) in the +0x93C8 tree of the per-thread object returned by 0x14003B050 (GS:0x58 TLS vector index 0x2C). The matching value string is passed in RCX to imported CRT atoi at 0x1410591A5 via IAT 0x141C67320; EAX is copied to EBX and the predicate accepts only atoi(value_string)==34 decimal (0x22) at 0x141059287. This is not the TRUE-string test used by another TypeID branch. The raw string, source populating the TLS tree and business meaning of 34 remain unknown. Do not set a guessed value or change Server behavior from this static evidence.
+GS:0x58 and current-thread +0x2C are MSVC static-initialization epoch bookkeeping around guard 0x142A9C6D0; they are not the settings object's storage. First-use path zeroes 0xADA0 bytes at 0x142A9C6E0, calls constructor 0x1406C4AC0, registers static destruction and completes the guard.
 
-If the predicate passes, factory 0x141059330 still checks TypeID bounds, registry count <4, registry +0x68 and existing same-TypeID entry before TypeID47 constructor 0x14105ACA0 → 0x14016BB50. Resume at installed runtime capture: predicate call/result, key-tree entry/value, factory registry state, then constructor/object registration. Exact provenance: Frontier §29, Native Trace §§15–16, Selector Configurable Parameters §9.
+TypeID47 reads key useCompetitionEvent (VA 0x141CD8B38) from CNetClientManager+0x93C8. Its associated value string is passed to imported CRT atoi at 0x1410591A5 via IAT 0x141C67320, and the predicate accepts only atoi(value_string)==34 decimal (0x22) at 0x141059287. The same manager map has another useCompetitionEvent reader at 0x140160F43 and an ATTENDANCE_TEST_MODE reader at 0x1400C35A0. These are read callsites, not the map's setter/provider.
+
+The exact setting string and source that populates the manager map remain unknown. Do not set a guessed value or change Server behavior. Resume by tracing code/resource/packet paths that populate CNetClientManager+0x93C8, then capture RCX string/EAX/AL and factory registry/constructor state. Exact references: Frontier §29, Native Trace §§15–16, Selector Configurable Parameters §9.

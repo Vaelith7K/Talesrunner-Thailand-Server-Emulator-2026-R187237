@@ -652,9 +652,9 @@ This is a static Client executable + Research resource audit. It corrects the ti
 No Server production code, opcode mapping, ACK, SQL, database, runtime configuration, or Client binary changed. No automated Node test, GitHub Actions run, Windows build, deployed DB check, or live Client test was performed.
 
 
-## 29. TypeID47 can be skipped by a distinct pre-factory useCompetitionEvent predicate
+## 29. TypeID47 pre-factory useCompetitionEvent predicate — CNetClientManager settings map
 
-A non-null selector root plus a TypeID47 descriptor is not enough to guarantee a Type47 object. The custom descriptor loader filters individual rows before and after the factory.
+A non-null selector root plus a TypeID47 descriptor is not enough to guarantee a Type47 object. The custom descriptor loader filters individual records before and after the factory.
 
 ### 29.1 Descriptor enumeration and independent skip branches
 
@@ -671,26 +671,39 @@ The descriptor loader 0x1410620D0:
 
 These are record-level skips: failure of the TypeID47 descriptor does not establish that every other custom descriptor fails.
 
-### 29.2 Thread-local setting lookup and imported atoi
+### 29.2 The setting tree belongs to CNetClientManager, not TLS
 
-For TypeID47 (0x2F), predicate 0x141058C50 branches at 0x141059022 and constructs the exact key useCompetitionEvent from Client VA 0x141CD8B38.
+The object getter 0x14003B050 returns static storage at 0x142A9C6E0. The object's type is confirmed by RTTI:
+- object vftable pointer 0x141D78038;
+- CompleteObjectLocator 0x1425D3D60;
+- TypeDescriptor 0x14293CE20;
+- exact type string .?AVCNetClientManager@@.
 
-Accessor 0x14003B050 returns a per-thread object using GS:0x58 TLS vector index 0x2C. On first use it allocates a 0xADA0-byte object, calls constructor 0x1406C4AC0 and registers thread-local destruction. The predicate searches the tree at this object's +0x93C8. It is not a process-global singleton tree.
+The getter references GS:0x58 only for the MSVC thread-safe function-local-static initialization guard. Its per-thread +0x2C epoch slot is bookkeeping, not storage for the settings map. Guard variable is at 0x142A9C6D0; the getter uses acquire/release helpers 0x141BCDFD8 / 0x141BCDF6C. First initialization zeroes static storage 0x142A9C6E0 for 0xADA0 bytes, invokes constructor 0x1406C4AC0 and registers the static destructor. The manager's setting tree is the member at +0x93C8.
 
-The associated value string is passed in RCX to imported CRT atoi at 0x1410591A5 through IAT slot VA 0x141C67320. PE import resolution identifies the symbol as atoi from api-ms-win-crt-convert-l1-1-0.dll (FirstThunk RVA 0x1C672D0, symbol index 10). atoi returns EAX, which is copied into EBX. At 0x141059287 the TypeID47 branch requires EBX == 0x22, or **34 decimal**, and returns its boolean in AL at 0x1410592DA.
+### 29.3 Imported atoi and exact TypeID47 condition
 
-The actual predicate is **atoi(value_string) == 34**. It is not a raw comparison to "TRUE" or to the text "0x22". The provider that populates the TLS key tree, exact raw string, and meaning of accepted numeric value 34 remain unknown. Do not prescribe a config edit from the key name or comparison constant alone.
+For TypeID47 (0x2F), predicate 0x141058C50 branches at 0x141059022 and constructs the exact key useCompetitionEvent from Client VA 0x141CD8B38. It searches CNetClientManager+0x93C8.
 
-### 29.3 Consequence
+The associated value string is passed in RCX to imported CRT atoi at 0x1410591A5 through IAT slot VA 0x141C67320. PE import resolution identifies symbol atoi from api-ms-win-crt-convert-l1-1-0.dll (FirstThunk RVA 0x1C672D0; symbol index 10). atoi returns EAX, which is copied into EBX. At 0x141059287 the TypeID47 branch requires EBX == 0x22, or **34 decimal**, and returns its boolean in AL at 0x1410592DA.
+
+The actual predicate is **atoi(value_string) == 34**. It is not a raw comparison to "TRUE" or the text "0x22". The raw setting string and the code/resource/packet path that populates CNetClientManager+0x93C8 remain unknown. Do not prescribe a config edit from the key name or comparison constant alone.
+
+### 29.4 Independent consumers corroborate the shared settings map
+
+- The second useCompetitionEvent consumer at 0x140160F43 obtains the same CNetClientManager singleton, searches the same +0x93C8 member for the same key literal, and calls the same atoi import at 0x1401610D5.
+- Function 0x1400C35A0 reads the separate key ATTENDANCE_TEST_MODE from the same manager tree (literal VA 0x141CCCF80) and invokes the same atoi import at 0x1400C3775. This is a second setting on the same manager map, not a TypeID47-specific data container.
+
+These are consumer callsites only. They do not show who populates the map or which value is live.
+
+### 29.5 Consequence and runtime discriminator
 
 If AL=0, loader 0x1410620D0 skips the TypeID47 record before factory 0x141059330. Other custom descriptors may still be processed. This can prevent CTRWinterChannel2025Dlg construction and its raw2169 Group23/raw2170 command4 bootstrap even though the selector root itself loaded successfully.
 
 If AL=1, factory 0x141059330 still checks TypeID bounds, registry count +0x08 <4, registry pointer +0x68, and duplicate-TypeID state. TypeID47 routes through selector 3 to 0x14105ACA0 → 0x14016BB50. A passing validator is not proof that the factory inserted a usable object.
 
-### 29.4 Correct runtime discriminator
+At callsite 0x1410621E3 confirm EDX=0x2F. Inside 0x141058C50 capture the manager pointer (expected 0x142A9C6E0), key lookup result in +0x93C8, exact value string pointer/content in RCX at 0x1410591A5, atoi EAX/EBX and final AL at 0x1410592DA. The accepted integer is 34. If AL=1, continue into factory and record registry +0x08 count, +0x68 pointer, duplicate TypeID lookup, constructor call and returned object. Only after a Type47 object is confirmed should the separate PartyType 148/149 activation gate be treated as the next step.
 
-At callsite 0x1410621E3 confirm EDX=0x2F. Inside 0x141058C50 capture the TLS object, key lookup result, exact value string pointer/content in RCX at 0x1410591A5, atoi EAX/EBX, and final AL at 0x1410592DA. The accepted integer is 34. If AL=1, continue into factory and record registry +0x08 count, +0x68 pointer, duplicate TypeID lookup, constructor call and returned object. Only after a Type47 object is confirmed should the separate PartyType 148/149 activation gate be treated as the next step.
+Full parameter ownership, raw provenance, remaining unknowns and risks are in R188607_Lobby_Channel_Selector_Configurable_Parameters.md §9. No value is guessed and no Server change is justified by this static evidence.
 
-Full source ownership, raw parameter inventory, unknowns and risk are in R188607_Lobby_Channel_Selector_Configurable_Parameters.md §9. No value is guessed and no Server change is justified by this static evidence.
-
-**Change boundary:** Client static disassembly and PE import-table analysis plus bounded GitHub source search. No runtime setting value, installed resource package, Server production code, opcode/ACK, SQL/DB, resource or Client binary changed. No Node test, Actions, Release build, deployed DB or live Client test was run.
+**Change boundary:** Client static disassembly, RTTI and PE import-table analysis plus bounded GitHub source search. No runtime setting value, installed resource package, Server production code, opcode/ACK, SQL/DB, resource or Client binary changed. No Node test, Actions, Release build, deployed DB or live Client test was run.

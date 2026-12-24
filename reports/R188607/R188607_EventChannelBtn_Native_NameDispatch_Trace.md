@@ -379,32 +379,37 @@ At 0x1410620D0:
 
 These are record-level skips, not necessarily total dialog-load errors.
 
-### 15.2 TypeID47 has a distinct settings-key predicate
+### 15.2 TypeID47 reads a string from the CNetClientManager singleton map
 
-In validator 0x141058C50, TypeID47 (0x2F) branches to 0x141059022. The code builds the exact key string useCompetitionEvent from Client VA 0x141CD8B38, obtains a thread-local object through 0x14003B050 (GS:0x58 TLS vector index 0x2C), and traverses a tree at that object's +0x93C8.
+In validator 0x141058C50, TypeID47 (0x2F) branches to 0x141059022 and constructs the exact key useCompetitionEvent from Client VA 0x141CD8B38. Accessor 0x14003B050 returns static storage at 0x142A9C6E0. RTTI confirms the concrete type is CNetClientManager: vtable 0x141D78038, CompleteObjectLocator 0x1425D3D60, TypeDescriptor 0x14293CE20, exact name .?AVCNetClientManager@@.
 
-The associated value string is passed in RCX to imported C-runtime atoi through IAT slot 0x141C67320 at 0x1410591A5; the atoi return EAX is copied into EBX. The TypeID47-specific branch requires atoi(value_string) == 0x22 (34 decimal) at 0x141059287, sets the predicate boolean with sete, and returns AL at 0x1410592DA.
+The accessor's GS:0x58 / current-thread +0x2C reads are only MSVC thread-safe function-local-static guard bookkeeping. They do not make the CNetClientManager object or its +0x93C8 settings tree thread-local. Static storage is initialized once at 0x142A9C6E0; the guard variable is 0x142A9C6D0, with acquire/release helpers 0x141BCDFD8 / 0x141BCDF6C. The manager constructor is 0x1406C4AC0.
 
-This is **not** the TRUE string comparison seen in a different TypeID branch. For TypeID47, the proven condition is the indirect accessor result equals 0x22. The imported conversion is identified; the exact raw string, provider/source file, and semantic interpretation of accepted numeric value 34 remain unknown.
+### 15.3 TypeID47 uses imported atoi; the numeric gate is 34
 
-If the predicate returns false, the descriptor is skipped before factory 0x141059330. It can therefore prevent Type47 object creation and its raw2169 Group23/raw2170 command4 bootstrap even when the child root is non-null.
+The key-associated value string is passed in RCX to imported C-runtime atoi at 0x1410591A5 through IAT slot 0x141C67320. PE import resolution maps this slot to symbol atoi from api-ms-win-crt-convert-l1-1-0.dll (FirstThunk RVA 0x1C672D0; symbol index 10). The atoi return EAX is copied into EBX. The TypeID47-specific branch requires atoi(value_string) == 0x22 (34 decimal) at 0x141059287 and returns AL at 0x1410592DA.
 
-### 15.3 Factory is another independent gate
+This is not a raw "TRUE" string comparison and not a raw comparison of text "0x22". The actual string and the code/resource/packet source that fills the manager settings map remain unknown. Do not write a guessed setting.
+
+If the predicate returns false, the descriptor is skipped before factory 0x141059330. It can prevent TypeID47 object creation and its raw2169 Group23/raw2170 command4 bootstrap even when the child root is non-null.
+
+### 15.4 Factory is another independent gate
 
 Factory 0x141059330 checks TypeID nonzero and <0x30, registry count at +0x08 below 4, registry pointer +0x68 non-null, and existing same-TypeID registration state. TypeID47 routes through table selector 3 to 0x14105ACA0 → 0x14016BB50. A passing predicate is not proof of factory insertion.
 
-Full source provenance, parameter ownership, unknown values and runtime capture sequence are in R188607_Lobby_Channel_Selector_Configurable_Parameters.md §9. No installed resource/config runtime value was available in this pass.
+## 16. 2026-12-24 — CNetClientManager tree ownership and shared setting consumers
 
+The useCompetitionEvent search tree is member +0x93C8 of the process-wide CNetClientManager static singleton, not a per-thread object:
 
-## 16. 2026-12-24 — atoi import and thread-local setting-tree ownership correction
+- Getter 0x14003B050 returns static storage 0x142A9C6E0.
+- The object is CNetClientManager by RTTI: vtable 0x141D78038; CompleteObjectLocator 0x1425D3D60; TypeDescriptor 0x14293CE20; exact name .?AVCNetClientManager@@.
+- The static guard lives at 0x142A9C6D0. The getter uses GS:0x58 and the current thread's +0x2C epoch slot as MSVC initialization bookkeeping; this is not the map's storage.
+- Initializer path zeroes 0x142A9C6E0 for 0xADA0 bytes, calls constructor 0x1406C4AC0 and registers the static destructor callback. Constructor code around 0x1406C6E58–0x1406C6E79 establishes/uses member tree +0x93C8.
+- Guard helper 0x141BCDF6C advances global epoch 0x1428E1D20 and records the new epoch for the calling thread; helper 0x141BCDFD8 performs the guard acquisition path. These TLS operations ensure a thread observes static initialization; they do not create separate manager instances.
 
-The indirect call at 0x1410591A5 was resolved through the PE import directory, not guessed from its address:
-- IAT slot VA 0x141C67320 is symbol atoi.
-- Its import descriptor is api-ms-win-crt-convert-l1-1-0.dll.
-- Descriptor FirstThunk RVA is 0x1C672D0; atoi is symbol index 10 at slot RVA 0x1C67320.
-- The code passes its local setting-value string pointer in RCX, receives the integer in EAX, copies it to EBX, and tests EBX == 0x22 at 0x141059287.
-- The exact TypeID47 preflight condition is atoi(value_string) == 34 decimal. This is not a raw string-equals-TRUE or raw string-equals-0x22 test.
+Independent map consumers:
+- useCompetitionEvent is searched from both TypeID47 preflight 0x141058C50 and another Client function at 0x140160F43; the latter also calls atoi through IAT 0x141C67320 at 0x1401610D5.
+- ATTENDANCE_TEST_MODE (literal VA 0x141CCCF80) is searched by 0x1400C35A0 against the same manager +0x93C8 tree; it also calls the same atoi import at 0x1400C3775.
+- This supports the +0x93C8 member as a shared named setting map. These callsites are readers and do not identify the setter/provider for the map or the live useCompetitionEvent string.
 
-The object returned by 0x14003B050 is thread-local, not process-global: the helper reads GS:0x58 and TLS vector index 0x2C; on first use it allocates a 0xADA0-byte object, calls constructor 0x1406C4AC0, and registers thread-local destruction. Its +0x93C8 tree is therefore per-thread storage. The object class identity and the code/resource path that populates useCompetitionEvent remain unknown.
-
-For a live capture, inspect the exact string passed to atoi at 0x1410591A5, EAX/EBX after conversion, and the final AL from 0x1410592DA. The accepted integer is 34; the raw string and its semantic meaning are not yet established.
+Correct live breakpoint: first confirm singleton pointer 0x142A9C6E0 and the +0x93C8 key lookup; inspect the exact string passed in RCX at 0x1410591A5, atoi EAX, predicate AL at 0x1410592DA, then factory registry state and constructor result. Do not set a config value from the numeric comparator alone.

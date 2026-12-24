@@ -548,21 +548,10 @@ Resolver null also does not equal "file missing": the inspected failure classes 
 Resume point: observe Lobby initialization rather than waiting until a click: 0x14123CA1F / 0x14123CA60 → 0x14122E8C2 → resolver 0x1413E1CA0 → child +0x10 write. If root is non-null, continue to the later cached-root show, descriptor vector and TypeID factory. This corrects the observation timing in Frontier §26; it does not establish which branch fails in the user's installed Client.
 
 
-## 2026-12-24 — TypeID47 pre-factory setting gate discovered
+## 2026-12-24 — Corrected ownership: CNetClientManager singleton, not TLS object
 
-The descriptor loader has record-level skip conditions after the child root is loaded: missing registry context, missing named child control, child +0x28 capacity >=4, and a TypeID predicate that returns false. The predicate is called at 0x1410621E3 before factory 0x141059330.
+A fresh disassembly/RTTI pass corrected the ownership model used in the previous addendum. Accessor 0x14003B050 returns static storage at 0x142A9C6E0; RTTI confirms this object is CNetClientManager (vtable 0x141D78038; CompleteObjectLocator 0x1425D3D60; TypeDescriptor 0x14293CE20; name .?AVCNetClientManager@@). Its +0x93C8 member is the shared settings tree searched for useCompetitionEvent.
 
-For TypeID47, predicate 0x141058C50 looks up the exact key useCompetitionEvent in a tree at the object returned by 0x14003B050 (+0x93C8), calls an indirect routine through 0x141C67320 on the associated value, and requires the returned EBX to equal 0x22 (0x141059287). This is not the TRUE string check used by another TypeID branch. The actual provider, key-associated runtime value, accessor meaning and 0x22 semantics remain unknown.
+GS:0x58 and the thread's +0x2C epoch slot are only MSVC thread-safe function-local-static initialization bookkeeping around guard 0x142A9C6D0. They do not make the manager or settings tree per-thread. The same manager map is read by a second useCompetitionEvent consumer at 0x140160F43 and by ATTENDANCE_TEST_MODE reader 0x1400C35A0.
 
-If the predicate returns false, the TypeID47 descriptor is silently skipped before factory; thus a non-null selector root still does not guarantee a CTRWinterChannel2025Dlg object or its raw2169/raw2170 activation requests. If it returns true, factory has its own registry count/pointer/duplicate gates. See Selector Configurable Parameters §9, Native Trace §15, and Frontier §29.
-
-GitHub code searches for useCompetitionEvent returned no hits in Research, active Emulator or legacy 2021 repositories. This does not prove the installed Client has no runtime source. Do not set the key to TRUE or 0x22 and do not change Server code before capturing the installed Client's lookup result and predicate AL.
-
-
-## 2026-12-24 — Correction: useCompetitionEvent is a string parsed by CRT atoi
-
-The TypeID47 pre-factory branch now has a more precise static interpretation. The call at 0x1410591A5 through IAT VA 0x141C67320 resolves to imported CRT atoi (api-ms-win-crt-convert-l1-1-0.dll). It parses the string value found for useCompetitionEvent; the predicate accepts only atoi(value_string) == 34 decimal (0x22), not the raw text "TRUE" or "0x22".
-
-The searched +0x93C8 tree belongs to a per-thread object returned by 0x14003B050 (GS:0x58 TLS vector index 0x2C), not a process-global singleton. The exact raw setting string and the source that populates the TLS tree are still unknown, as is the business meaning of accepted value 34. Do not edit a guessed setting or change Server code.
-
-The exact runtime discriminator is the RCX string and EAX from atoi, final AL from 0x1410592DA, then the factory registry/constructor result. References: Selector Configurable Parameters §9; Frontier §29; Native Trace §§15–16.
+The TypeID47 predicate itself remains: read the useCompetitionEvent string from CNetClientManager+0x93C8, call imported CRT atoi through IAT 0x141C67320 at 0x1410591A5, then require the result to equal 34 decimal (0x22) at 0x141059287. The raw string and the source that populates the manager map remain unknown. Do not set TRUE/34/0x22 by guess. Full details: Selector Configurable Parameters §9; Frontier §29; Native Trace §§15–16.
