@@ -519,3 +519,16 @@ The child descriptor loader `0x1410620D0` checks `+0x10` at `0x141062115` and ju
 This is a strong conditional Client-side explanation for a missing selector/page, not proof that the installed Client resource is absent: the null can represent a broader resolver/load/registration/construction failure, and the Research tree absence is not installed-package evidence. Full address-level trace and the exact live discriminator are in [EventChannelBtn Callback Binding Research Frontier](R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md) §26.
 
 No Server source, opcode, ACK, SQL, DB, or runtime configuration changed. No build or live Client verification is claimed.
+
+
+## 2026-12-24 — Selector asset provenance audit
+
+The selector GUI could not be recovered from any currently accessible source:
+- Exact GitHub path history for gui/lobby/LobbyChannelDlgEvent.gui is empty in both Research and active Emulator repositories.
+- Research root gui/lobby/lobby.gui has one commit (9be91d63932e102f3f6e887f44d81dd665279d94), but no history entry exists for the child selector GUI.
+- Global file search across the three accessible owner repositories (active Emulator, Research, and legacy TRTH_SERVER_2021) returns no LobbyChannelDlgEvent file; the legacy tree has 3,119 entries and no LobbyChannel/EventChannel path hit.
+- Mounted /mnt/data/r188607 contains the unpacked Client EXE and GameLauncher.zip, not an installed Client resource package. The zip is a 78-entry Launcher source bundle with qqq.mp4; it contains no game GUI/archive resource or game Game.exe. Its manifest's Game.exe record is still placeholder hash REPLACE_WITH_REAL_MD5, size 0.
+
+These are repository/workspace provenance results, not proof of the user's installed Client state. The next necessary discriminator remains the actual R188607 resource package or runtime resolver capture; do not reuse 2021 resources or invent a replacement selector descriptor. Full check details: EventChannelBtn Callback Binding Research Frontier §27.
+
+No production Server code, mapping, ACK, SQL, DB or runtime configuration changed; no build/live Client check was run.

@@ -556,3 +556,26 @@ This gives a concrete distinction for live tracing:
 The checked Research snapshot still lacks `gui/lobby/LobbyChannelDlgEvent.gui`, but no installed Client resource package or runtime resolver result is available in the current evidence set. Do not mark this conditional cause as the proven user's live failure. Obtain the installed resource or capture the resolver/root pointer and `ERR_INIT_USER_INTERFACE` behavior in the actual Client before changing resources or Server code.
 
 No Server production code, opcode map, ACK, SQL, database, runtime configuration, or Client binary was changed in this pass. No Node test, Actions run, Release build, deployed DB check, or live Client test was performed.
+
+
+## 27. Repository-history and mounted-file audit confirms the installed selector asset is still unavailable
+
+This pass checked whether the missing selector GUI could be recovered from another accessible repository, deleted path history, or an already mounted upload:
+
+| Source | Exact check | Result | Boundary |
+|---|---|---|---|
+| Research repo Vaelith7K/TalesRunner-R188607-Server-Research | GitHub path history for gui/lobby/LobbyChannelDlgEvent.gui | 0 commits | It was not found as a deleted/renamed tracked file at this exact path. |
+| Active Emulator repo Vaelith7K/Talesrunner-Thailand-Server-Emulator-2026-R187237 | GitHub path history for gui/lobby/LobbyChannelDlgEvent.gui | 0 commits | Active repo history does not provide the asset either. |
+| Research repo | Path history for gui/lobby/lobby.gui | 1 commit: 9be91d63932e102f3f6e887f44d81dd665279d94 (2026-12-20, “Add R188607 root lobby GUI”) | Confirms the checked Research lobby root GUI arrived in that single resource commit; it is not history for the child selector GUI. |
+| All repositories accessible under owner Vaelith7K | Global file search for LobbyChannelDlgEvent | 0 file hits; accessible repository list contains the active Emulator, Research, and TRTH_SERVER_2021 | No additional tracked copy was surfaced across accessible repositories. |
+| Legacy TRTH_SERVER_2021 | Searches for LobbyChannelDlgEvent, EventChannelBtn, and LobbyChannelDlg; recursive main tree | 0 search hits; 3,119 entries and no matching LobbyChannel/EventChannel paths | This older repo is not evidence for the R188607 target and must not be used as a substitute for the R188607 Client resource. |
+| Current mounted workspace /mnt/data/r188607 | File enumeration for selector GUI, GUI/archive/resource extensions and client packages | The relevant mounted files are the unpacked EXE and GameLauncher.zip; no installed Client resource package or selector GUI is present | EXE-only static analysis cannot reveal the installed resolver outcome. |
+| GameLauncher.zip | ZIP index / manifest | 78 entries; 52,727,389 bytes uncompressed; includes Launcher source/build output and qqq.mp4; no .gui, .trz, .pak, or game Game.exe asset. server/checkv/version.json declares Game.exe with hash REPLACE_WITH_REAL_MD5 and size 0. | It is a launcher project bundle, not a usable game Client/resource archive. |
+
+### Updated evidence boundary
+
+The selector asset is not merely absent from the current Research tree: it is also absent from the checked path history of both main project repositories, absent from all three repositories accessible to the connected account by file search, and absent from the currently mounted workspace. None of these checks proves the asset is missing from the user's installed Client or from an external CDN/patch package not uploaded here.
+
+Next concrete input/evidence required to close the remaining root-load branch: the actual R188607 installed resource package containing gui/lobby/LobbyChannelDlgEvent.gui, or a runtime capture showing (for the same EventChannelBtn click) the resolver return at 0x1413E1CA0, child-context +0x10, and the ERR_INIT_USER_INTERFACE path. Without one of those, do not fabricate a selector GUI, borrow a legacy 2021 resource, or change Server ACK logic to mask a pre-ACK Client resource failure.
+
+No Server code, opcode mapping, ACK, SQL, DB or runtime configuration was changed. No automated test, build or live Client validation was run.

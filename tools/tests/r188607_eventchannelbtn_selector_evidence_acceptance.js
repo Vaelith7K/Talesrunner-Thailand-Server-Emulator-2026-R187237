@@ -198,6 +198,22 @@ ok(continuity.includes('ERR_INIT_USER_INTERFACE') &&
    continuity.includes('descriptor loader 0x1410620D0 returns before factory iteration'),
    'continuity must carry the new conditional resource-load failure frontier');
 
+
+ok(frontier.includes('## 27. Repository-history and mounted-file audit confirms the installed selector asset is still unavailable') &&
+   frontier.includes('Research repo') && frontier.includes('0 commits') &&
+   frontier.includes('TRTH_SERVER_2021') && frontier.includes('3,119') &&
+   frontier.includes('REPLACE_WITH_REAL_MD5'),
+   'frontier must preserve the exact selector-resource provenance and mounted launcher-package audit');
+ok(frontier.includes('No installed Client resource package or selector GUI is present') &&
+   frontier.includes('None of these checks proves the asset is missing from the user'),
+   'frontier must distinguish workspace/repository absence from installed Client state');
+ok(nextTasks.includes('2026-12-24 selector asset source/provenance closure') &&
+   nextTasks.includes('obtain the installed R188607 resource package or live resolver capture'),
+   'active queue must keep the installed-resource/runtime capture as the next concrete discriminator');
+ok(continuity.includes('unavailable in the checked commit histories/current mounted workspace') &&
+   continuity.includes('Frontier §27'),
+   'continuity must carry repository history and mounted input boundary');
+
 console.log('R188607 Event Channel selector evidence-boundary acceptance: PASS');
 console.log('INFO: static report guard only; visible click, selected row, live TypeID47 activation and Client behavior remain unverified.');
 

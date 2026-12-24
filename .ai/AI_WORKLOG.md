@@ -5006,3 +5006,28 @@ Created the separate configurable-parameter report `R188607_Atelier_TradingPost_
 ### Change / verification boundary
 - Static Client disassembly/report/test-source update only. No Server production code, opcode, ACK, SQL, DB or runtime configuration changed.
 - Acceptance test source was extended but not executed; no Actions, Windows Release build, DB integration or live Client click test was run.
+
+
+## 2026-12-24 — G01 selector-resource provenance closure across repositories and mounted files
+
+### GitHub audit
+- GET /repos/Vaelith7K/TalesRunner-R188607-Server-Research/commits?path=gui/lobby/LobbyChannelDlgEvent.gui returned 0 commits.
+- The same exact-path history query in Vaelith7K/Talesrunner-Thailand-Server-Emulator-2026-R187237 returned 0 commits.
+- Research gui/lobby/lobby.gui has one path-history commit: 9be91d63932e102f3f6e887f44d81dd665279d94, 2026-12-20, “Add R188607 root lobby GUI”.
+- Accessible owner repositories are active Emulator, Research, and legacy TRTH_SERVER_2021. Global file search for LobbyChannelDlgEvent returned 0 hits. In the legacy repository, searches for LobbyChannelDlgEvent, EventChannelBtn, and LobbyChannelDlg returned 0 hits; its recursive main tree has 3,119 entries and no path containing LobbyChannel/EventChannel.
+- Do not use the legacy 2021 repository as evidence that the installed R188607 GUI asset is present or as a resource substitution.
+
+### Mounted workspace audit
+- /mnt/data/r188607 contains the unpacked Client executable and GameLauncher.zip; no LobbyChannelDlgEvent.gui, Client resource archive, or installed Client data package was mounted.
+- GameLauncher.zip has 78 entries, 52,727,389 uncompressed bytes, including Launcher source/build output and qqq.mp4; no .gui, .trz, .pak, or game Game.exe asset.
+- GameLauncher/server/checkv/version.json only has a placeholder Game.exe record with REPLACE_WITH_REAL_MD5 and size 0. It cannot supply the real game or resource package.
+
+### Frontier / next requirement
+- These checks prove the asset is unavailable in the accessible repositories and mounted inputs, not that the user's installed Client lacks it or that an external patch/CDN package does not supply it.
+- The remaining concrete discriminator is the installed R188607 resource package containing gui/lobby/LobbyChannelDlgEvent.gui, or same-click runtime capture of resolver 0x1413E1CA0, child root +0x10, and ERR_INIT_USER_INTERFACE.
+- Do not make a synthetic replacement or reuse 2021 GUI resources without target-Client evidence; do not patch Server ACKs for a branch that can terminate before Type47 construction/request submission.
+- Full record: reports/R188607/R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md §27.
+
+### Change / verification boundary
+- Documentation and acceptance-guard source only. No production Server code, mapping, ACK, SQL, DB or runtime configuration changed.
+- No automated test, Actions run, Windows build, deployed DB test, or live Client test was performed.
