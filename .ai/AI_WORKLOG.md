@@ -4804,3 +4804,23 @@ Recorded exclusions to prevent repeated loops: `0x141025E20` inserts New Alchemi
 Created `reports/R188607/R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md`, updated G01-001 in `.ai/NEXT_TASKS.md`, appended the same frontier to `.ai/AI_CONTINUITY.md`, and added the durable GitHub checkpoint rule to `.ai/AI_PROJECT_CONTEXT.md`. No production code, protocol, SQL, DB or config changed. No tests, Actions, build, DB integration or live Client click test was performed.
 
 Next exact work: resolve wrappers `0x1418AE1F0`, `0x141BD2FE8`, `0x1418B94F0` and indirect registration slot `0x141C67950`; follow actual script API calls/control assignment. Do not re-scan the false candidates without new direct evidence.
+
+
+## 2026-12-24 — G01 command-ID API semantics and GUI button dispatch follow-through
+
+**Base branch HEAD:** `e36090d7024f3b03d6ae4d8535dec4194b87e1ba`  
+**Client SHA-256:** `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`
+
+A second disassembly pass corrected the initial script registration table and followed the registered implementations:
+
+- `allocCommandID`: registered from `initGameScript` callsite `0x1418ABDEC` with implementation `0x1418A9CF0` and Boost.Python callable adapter `0x1418AE1F0`.
+- `setCommandID`: sole observed registration from `initGUIScript` callsite `0x1418B85D3`, implementation `0x1418B66F0`, adapter `0x1418B94F0`.
+- The common import slot `0x141C67950` resolves to Boost.Python `scope_setattr_doc`. `0x1418B6731` is an error path in `setCommandID`, referencing error text `setCommandID(%d, ) : cannot find gui control.`; it is not another registration. `0x141BD2FE8` is a VCRUNTIME `memcmp` thunk.
+
+Function `0x1418A9CF0` searches a command-name tree from manager `0x14022EB10`, returns existing node+0x40 ID, or allocates and inserts a new name/ID using manager counter+0x88 and helper `0x14191F940`. Function `0x1418B66F0` accepts control ID + command-name string, obtains the `CGUIManager` singleton via `0x141702710` (RTTI confirmed from vtable/COL; initializer `0x141702060`), resolves control by ID using tables +0x50/+0x78, checks flag `0x100` at control+0x18, resolves command name in the command-name manager and writes the resolved ID to control+0x54.
+
+The GUI control class identified by the vtable at `0x141F61800` is `CGUIFrameButton`; virtual slot +0x78 is `0x1416D9780`. That method has a command-dispatch fallback at `0x1416D97DD` into `CCommandManager::fireOnCommand` at `0x1419D20B0`. The latter resolves a command ID via its tree at manager+0x58, iterates the associated target-ID vector at node+0x28, resolves targets through `0x14022EB10`, and invokes target vtable slot+0x08. This is a real script-name → GUI-control command assignment → GUI button command-dispatch architecture.
+
+It is not yet proof of EventChannelBtn binding: the exact Lobby ImageButton control ID, call to `setCommandID`, target object identity and link to `CTRLobbyUI::onButtonClick` are still unresolved. `CCommandTarget` and `CTRCommandTarget` are distinct RTTI types; no identity is assumed. No Server production code, opcodes, ACKs, SQL, DB or runtime configuration changed. No Node test, Actions, build, DB test or live Client test was performed.
+
+The corrected frontier report and G01 task/continuity files now carry the correction and exact next addresses. Resume at `0x140132B40` (GUI control creation/ID mapping), `0x1416D9780` (CGUIFrameButton command path), `0x1419D20B0` (target dispatch) and the target-registration writers; do not redo the prior false listener/PC Room/Alchemist candidates.

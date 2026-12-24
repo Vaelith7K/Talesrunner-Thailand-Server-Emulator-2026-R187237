@@ -588,3 +588,13 @@ A final active-queue consistency scan found that the dated G01-001 paragraph in 
 - False trails already closed: New Alchemist `CTRLobbyUI+0xC90`; PC Room `+0xDD0`; Trading Item Rate `0x140132050`; generic broadcaster/layout candidates. Full reasons and exact next addresses are in `R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md` §§4–6.
 - Resume at wrapper targets `0x1418AE1F0`, `0x141BD2FE8`, `0x1418B94F0`, then map `0x141C67950` and search actual GUI-script/resource calls. Do not repeat the excluded branches without a new direct xref.
 - This checkpoint is being committed to GitHub with the report and active task queue. No production behavior or DB/config changed; no build/runtime test claimed.
+
+
+## 2026-12-24 — G01 command-ID API and GUI button dispatch traced; prior checkpoint corrected
+
+- Corrected prior API map: `setCommandID` is registered only at `initGUIScript` callsite `0x1418B85D3` (callable implementation `0x1418B66F0`, adapter `0x1418B94F0`). `0x1418B6731` is its error path referencing `setCommandID(%d, ) : cannot find gui control.` at `0x141F8BBD0`, not registration. `0x141BD2FE8` is a VCRUNTIME `memcmp` thunk, not the API adapter. Both API registrations use Boost.Python `scope_setattr_doc` import `0x141C67950`.
+- `allocCommandID` implementation `0x1418A9CF0` maps command names to stable integer IDs through manager `0x14022EB10`; existing names return node+0x40, missing names allocate through counter+0x88 and helper `0x14191F940`.
+- `setCommandID(controlId, commandName)` obtains `CGUIManager` from `0x141702710` (RTTI/vtable confirmed; initializer `0x141702060`), resolves a control through manager tables +0x50/+0x78, requires control flag 0x100 at +0x18, resolves command name and writes the resulting ID to control+0x54.
+- `CCommandManager::fireOnCommand` routine `0x1419D20B0` resolves command IDs and target-ID vectors then calls target vtable slot+0x08. A GUI-side virtual path exists in `CGUIFrameButton` (vtable `0x141F61800`, slot+0x78 target `0x1416D9780`) and calls `fireOnCommand` from `0x1416D97DD`.
+- This connects script command-name binding to generic GUI button command dispatch, but does not yet establish EventChannelBtn's actual control ID, its `setCommandID` call, target object, or any link to `CTRLobbyUI::onButtonClick`. RTTI distinguishes `CCommandTarget` from `CTRCommandTarget`; do not assume identity.
+- Resume at `0x140132B40` GUI control factory/record mapping, `CGUIFrameButton+0x78` path `0x1416D9780`, `CCommandManager::fireOnCommand` `0x1419D20B0`, and its registered target map/vector. Full correction and proof boundary are in the frontier report §§2 and6.
