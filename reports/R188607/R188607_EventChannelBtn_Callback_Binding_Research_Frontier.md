@@ -729,3 +729,31 @@ If the row is included, its actual value must still parse to 34. Actual DB row a
 Client raw1201 receiver 0x1406CC02E reads Int32 count, Int32 operation, and two 16-bit length-prefixed strings per record. Operation 1 uses 0x140518070 and 0x14002B0D0 to resolve/create the key and assign its value. Operations 2/3 share the alternate map branch; business labels remain unresolved. The current Server builder's WriteAnsiFixed_intSize name is misleading: PacketWriter implements it with a short byte count and TRAnsi encoding, same as WriteBIG5Fixed_shortSize. The two Int32 fields also match. No raw1201 serializer change is justified.
 
 Runtime discriminator: correlate DB row fdValue/fdOnlyServerSetting → outgoing raw193 → Client +0x93D0/+0x93C8 → atoi at 0x1410591A5 and AL at 0x1410592DA → factory. Static trace only; no deployed DB or live Client capture.
+
+
+## 31. ServerSetting payload is cached at AgentServer startup; admin grid edits do not refresh it
+
+The previous §30 producer→consumer chain is the correct static data path, but the operator-visible setting editor has an additional lifecycle boundary:
+
+1. AgentServer Form1.Init calls ServerSettingHolder.LoadServerSettingInfo() during startup.
+2. LoadServerSettingInfo() reads DB rows, applies its runtime upserts and calls BuildClientSettingPacket(), storing the serialized payload in DBInit.GameServerSetting.
+3. LoginTrafficManager.LoginProcess sends that existing byte array for each successful login; it does not query tblserversettinginfo again.
+4. ServerSettingManager.EditSetting() performs an UPDATE and reloads the WinForms DataGridView only. It does not invoke ServerSettingHolder.LoadServerSettingInfo(), rebuild DBInit.GameServerSetting, or send ServerSettingChange from this button path.
+
+Therefore a DB edit after AgentServer startup leaves the in-memory settings list and cached raw193 packet unchanged for later logins in the same process. Restart AgentServer after modifying/creating useCompetitionEvent or changing fdOnlyServerSetting; otherwise the next login continues using the old startup snapshot. The admin form's Success alert is not authoritative DB/runtime proof: EditSetting initializes result=0, does not assign a database affected-row result to it, and btnEdit_Click shows Success whenever that value is zero.
+
+### 31.1 R188607-only login diagnostic
+
+A per-login log was added directly before Client.SendAsync(new NP_Byte(DBInit.GameServerSetting)) in LoginTrafficManager.LoginProcess, guarded by traceR188607Type47. Marker:
+
+TraceR188607Type47ServerSetting
+
+Fields: profile, connection/session, key state (Missing / ServerOnly / ClientVisible), exact loaded value, fdOnlyServerSetting, number of Client-visible settings, logical opcode 1200 / expected R188607 raw wire 193, and cached packet byte count.
+
+The log reports the startup-loaded in-memory snapshot that built the cached packet; it is not a DB query or a Client packet capture. Correlate it with Client raw193 receive 0x1406CBC90, map-complete byte CNetClientManager+0x93D0, and TypeID47 predicate 0x1410592DA.
+
+### Evidence and change boundary
+
+- Static source basis: Form1.cs blob 3a3b99bdb2556d8a6bec578b6071d1ae4f9d1566; ServerSettingHolder.cs blob 8eac19a16e38e6f8958f842eaa03ddb4886b4706; LoginTrafficManager.cs prior blob 807b1cb65238e99c5518e4150ed73f77210539fb; ServerSettingManager.cs blob 3a58519da1d566d2481b6004db88a71ba67862f9.
+- Main DB payload remains unavailable: repository reference-dumps README documents the 175,143,181-byte tr_game_db_utf8mb4.sql as a 134-byte LFS pointer in this workspace. The included log dump contains only tr_game_db_log, not the main setting table. No row/value conclusion is made.
+- No DB row, schema, migration, packet layout, opcode or non-R188607 runtime behavior changed. The only production-code change is a read-only diagnostic in the R188607 login path.

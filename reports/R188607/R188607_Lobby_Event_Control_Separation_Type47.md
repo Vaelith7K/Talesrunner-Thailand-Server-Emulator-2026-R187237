@@ -564,3 +564,10 @@ Client raw193 receiver 0x1406CBC90 resets CNetClientManager+0x93C0, reads a four
 Server raw193/logical1200 initial settings builder sends all tblserversettinginfo rows with fdOnlyServerSetting=false before LOGIN_OK/PartyUserInfo. Current code does not seed useCompetitionEvent; it separately seeds competitionEventOn as OnlyServerSetting=true. Missing or server-only useCompetitionEvent therefore means the Client will not receive the key and the preflight falls back to "0", rejecting the descriptor. The deployed row/value remains unverified.
 
 Raw1201/logical2021 changed packet layout matches Client parser widths. WriteAnsiFixed_intSize is misleadingly named but currently writes a 16-bit encoded length, same as WriteBIG5Fixed_shortSize; no writer change is justified. See Selector Configurable Parameters §10, Native NameDispatch Trace §17, and Callback Frontier §30.
+
+
+## 2026-12-25 — Runtime visibility of the TypeID47 setting snapshot
+
+The initial raw193 settings payload is built once during AgentServer startup by Form1.Init → ServerSettingHolder.LoadServerSettingInfo → BuildClientSettingPacket → DBInit.GameServerSetting. Later logins send this cached packet. ServerSettingManager.EditSetting() changes the DB row and refreshes only its grid; it does not refresh the runtime holder/cache or send raw1201 from this edit path. Restart AgentServer after changing the row or its fdOnlyServerSetting flag.
+
+A new R188607-only login log TraceR188607Type47ServerSetting now reports whether the loaded snapshot sees useCompetitionEvent as Missing, ServerOnly or ClientVisible, plus the exact loaded value, visible-setting count and cached packet bytes. This gives an actionable server-side discriminator without guessing the DB row. The log is not a live DB query or proof of Client receipt.

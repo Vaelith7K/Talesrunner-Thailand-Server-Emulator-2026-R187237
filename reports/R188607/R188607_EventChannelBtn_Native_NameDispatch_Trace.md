@@ -430,3 +430,16 @@ R188607 raw1201 (logical2021) is eServer_GET_SERVERSETTING_INFO_CHANGED_ACK. Cli
 ServerSettingHolder.BuildClientSettingPacket writes count as Int32 and strings as two-byte length + TRAnsi bytes. ServerSettingChange writes count=1, operation=1, and strings through WriteAnsiFixed_intSize. That name is misleading: PacketWriter implements it using a short byte count and TRAnsi bytes, same as WriteBIG5Fixed_shortSize. PacketWriter.Write(int) emits four little-endian bytes. The inspected initial and changed packet layouts therefore match Client readers; no serializer mismatch was found.
 
 Server enqueues the initial settings packet before LoginUserInfo/PartyUserInfo. This is Server ordering only. Actual useCompetitionEvent DB row/value and runtime Client map entry are not available.
+
+
+## 18. 2026-12-25 — Startup snapshot and R188607 per-login setting diagnostic
+
+Form1.Init calls ServerSettingHolder.LoadServerSettingInfo() before LoginTrafficManager.Init(). That call reads the DB setting rows and builds DBInit.GameServerSetting. Each successful login then sends that cached byte array; it does not re-read the DB.
+
+The ServerSettingManager WinForms Edit path updates the DB and refreshes its own grid, but it does not reload ServerSettingHolder, rebuild DBInit.GameServerSetting, or send the changed-setting ACK from that edit path. This means a DB edit after AgentServer startup is not reflected in subsequent raw193 login payloads in the same process. Restart AgentServer after changing/creating a setting row or fdOnlyServerSetting.
+
+Added R188607-only diagnostic immediately before the login raw193 send:
+
+TraceR188607Type47ServerSetting
+
+It records the loaded useCompetitionEvent row state (Missing, ServerOnly, ClientVisible), exact in-memory value, fdOnlyServerSetting, visible-setting count, connection/session, logical1200 / expected raw193, and cached packet byte count. It is a snapshot diagnostic, not a DB query or an encrypted Client frame capture.

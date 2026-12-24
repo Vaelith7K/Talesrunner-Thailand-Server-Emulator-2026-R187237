@@ -313,3 +313,30 @@ For one R188607 login/session, correlate:
 5. If AL=1, continue to factory 0x141059330 and its registry/constructor result.
 
 This closes the static producer-to-consumer link but the deployed DB row, outgoing packet contents, runtime map entry, visible selector click and live TypeID47 activation remain unverified. No DB value is guessed and no production packet/config change is justified.
+
+
+## 10.7 Startup snapshot and admin-edit refresh boundary
+
+The settings packet is a startup snapshot, not a live query per login:
+
+- AgentServer Form1.Init calls ServerSettingHolder.LoadServerSettingInfo() during startup before LoginTrafficManager.Init(). The holder reads DB rows, performs configured upserts, and builds DBInit.GameServerSetting once.
+- Each login sends the already-built DBInit.GameServerSetting byte array. LoginTrafficManager.LoginProcess does not query tblserversettinginfo again.
+- ServerSettingManager.EditSetting() executes an UPDATE to tblserversettinginfo and refreshes only the WinForms grid. It does not call ServerSettingHolder.LoadServerSettingInfo(), replace DBInit.GameServerSetting, or send the raw1201 changed-setting packet from this edit path.
+- The settings editor's EditSetting local result remains initialized to zero and is never assigned from ExecuteReader; consequently the form's result==0 branch displays Success regardless of whether the UPDATE changed a row. This does not prove the row exists or that the runtime snapshot changed.
+
+Operational consequence: editing or inserting a useCompetitionEvent row after AgentServer startup does not update the already-loaded ServerSetting snapshot used for subsequent logins in that process. Restart AgentServer after a DB row/visibility/value change before judging the next raw193 login packet. Do not confuse an updated DB grid with a refreshed Client wire payload.
+
+## 10.8 R188607-only per-login diagnostic added
+
+Immediately before LoginTrafficManager sends DBInit.GameServerSetting, an R188607-only diagnostic now records:
+
+- profile, connection ID and session;
+- useCompetitionEvent state: Missing, ServerOnly, or ClientVisible;
+- exact value string from the startup-loaded ServerSettingList (blank only when missing);
+- fdOnlyServerSetting state;
+- count of all Client-visible settings in the same loaded snapshot;
+- logical opcode 1200 / expected R188607 raw wire 193 and cached packet byte length.
+
+Log marker: TraceR188607Type47ServerSetting.
+
+This log observes the in-memory snapshot used to build the cached raw193 packet. It is not a live DB query and does not by itself prove the encrypted frame reached the Client. The next live discriminator is to compare this line with Client raw193 parser 0x1406CBC90, map completion +0x93D0, and TypeID47 atoi predicate result. If the row was changed after boot, restart before collecting the line.

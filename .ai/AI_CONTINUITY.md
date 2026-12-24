@@ -698,3 +698,12 @@ Server ServerSettingHolder.BuildClientSettingPacket sends all tblserversettingin
 The suspected raw1201 writer mismatch is closed: WriteAnsiFixed_intSize writes a 16-bit length and TRAnsi byte encoding like WriteBIG5Fixed_shortSize; the name is misleading. Existing Server packet count/operation fields are Int32 as expected. No packet builder patch is justified.
 
 Resume from same-login correlation: tblserversettinginfo row / OnlyServer flag → outgoing raw193 pair → Client +0x93D0 / +0x93C8 map entry → atoi 0x1410591A5 / predicate AL 0x1410592DA → TypeID47 factory. Detail: Selector Parameters §10, Frontier §30, Native Trace §17.
+
+
+## 2026-12-25 — G01 cached ServerSetting snapshot and per-login diagnostic
+
+Server Setting data is loaded once during Form1.Init before LoginTrafficManager.Init. ServerSettingHolder.LoadServerSettingInfo reads DB settings and builds DBInit.GameServerSetting; each login sends that cached byte array. The ServerSettingManager.EditSetting path updates the DB and refreshes its grid only, not the in-memory holder or cached packet. Restart AgentServer after changing/creating useCompetitionEvent or changing its only-server flag.
+
+A new R188607-only login log marker TraceR188607Type47ServerSetting runs immediately before the cached settings send and records: state Missing/ServerOnly/ClientVisible, exact loaded value, fdOnlyServerSetting, Client-visible settings count, profile/connection/session, logical1200/expected raw193 and cached packet byte count. It reflects the startup-loaded snapshot, not a live DB query or Client receive. Resume with that log, then correlate Client raw193 parser 0x1406CBC90, map-complete +0x93D0, TypeID47 predicate 0x1410592DA and factory.
+
+The main tr_game_db_utf8mb4.sql remains only a 134-byte LFS pointer in the accessible workspace; its 175,143,181-byte payload is not mounted. The supplied log dump is a separate tr_game_db_log schema and is not evidence about tblserversettinginfo.

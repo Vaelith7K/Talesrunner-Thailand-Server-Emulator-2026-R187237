@@ -130,6 +130,28 @@ namespace AgentServer.Holders
 			getUserCash(currentAccount);
 			bool traceR188607Type47 = string.Equals(Client.Profile.ProfileId, "R188607", StringComparison.OrdinalIgnoreCase);
 			CompetitionEventHandle.LoadPartyOntoAccount(currentAccount, traceR188607Type47, Client.ConnectionId, Client.session);
+			if (traceR188607Type47)
+			{
+				// Log the startup-loaded snapshot used to build the cached raw193 packet.
+				// ServerSettingManager edits DB rows only; it does not refresh this in-memory snapshot.
+				SettingInfo useCompetitionSetting = ServerSettingHolder.ServerSettingList.FirstOrDefault(
+					s => string.Equals(s.Key, "useCompetitionEvent", StringComparison.OrdinalIgnoreCase));
+				string settingState = useCompetitionSetting == null
+					? "Missing"
+					: useCompetitionSetting.OnlyServerSetting ? "ServerOnly" : "ClientVisible";
+				int clientWireSettingCount = ServerSettingHolder.ServerSettingList.Count(s => !s.OnlyServerSetting);
+				int settingPacketBytes = DBInit.GameServerSetting == null ? 0 : DBInit.GameServerSetting.Length;
+				Log.Information(
+					"TraceR188607Type47ServerSetting profile={0} connection={1} session={2} key=useCompetitionEvent state={3} value={4} fdOnlyServerSetting={5} clientWireSettingCount={6} logicalOpcode=1200 expectedRaw=193 packetBytes={7}",
+					Client.Profile.ProfileId,
+					Client.ConnectionId,
+					Client.session,
+					settingState,
+					useCompetitionSetting == null ? string.Empty : (useCompetitionSetting.Value ?? string.Empty),
+					useCompetitionSetting == null ? "n/a" : useCompetitionSetting.OnlyServerSetting.ToString(),
+					clientWireSettingCount,
+					settingPacketBytes);
+			}
 			Client.SendAsync(new NP_Byte(DBInit.GameServerSetting));
 			// GET_LEVEL_INFO_ACK, built by DBInit.initlevel_run, is not sent.
 			// The client reads it without complaint once each entry is the eight

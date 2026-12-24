@@ -17,6 +17,10 @@ const nextTasks = read('.ai/NEXT_TASKS.md');
 const frontier = read('reports/R188607/R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md');
 const tradingPost = read('reports/R188607/R188607_Atelier_TradingPost_Configurable_Parameters.md');
 
+const loginManager = read('AgentServer/AgentServer.Holders/LoginTrafficManager.cs');
+const serverSettingManager = read('AgentServer/AgentServer/ServerSettingManager.cs');
+const form1 = read('AgentServer/AgentServer/Form1.cs');
+
 ok(status.includes('native `CTRLobbyUI::onButtonClick` exact-name branch activates/shows the dedicated `LobbyChannelDlgEvent.gui` child'),
    'status report must state the statically proven native child-dialog activation edge');
 ok(status.includes('visible ImageButton → native callback registration') &&
@@ -352,6 +356,34 @@ ok(worklog.includes('G01 ServerSetting raw193 producer→TypeID47 preflight cons
    worklog.includes('WriteAnsiFixed_intSize') &&
    worklog.includes('No Server source, serializer'),
    'worklog must preserve the trace and no-production-change boundary');
+
+
+const settingLogAt = loginManager.indexOf('TraceR188607Type47ServerSetting');
+const settingPacketSendAt = loginManager.indexOf('Client.SendAsync(new NP_Byte(DBInit.GameServerSetting))');
+const settingGuardAt = loginManager.lastIndexOf('if (traceR188607Type47)', settingLogAt);
+ok(settingLogAt >= 0 &&
+   settingGuardAt >= 0 &&
+   settingLogAt < settingPacketSendAt &&
+   loginManager.includes('state={3} value={4} fdOnlyServerSetting={5}') &&
+   loginManager.includes('clientWireSettingCount={6} logicalOpcode=1200 expectedRaw=193 packetBytes={7}') &&
+   loginManager.includes('"Missing"') &&
+   loginManager.includes('"ServerOnly"') &&
+   loginManager.includes('"ClientVisible"'),
+   'LoginProcess must log the loaded useCompetitionEvent snapshot only for R188607 immediately before raw193 send');
+const startupLoadAt = form1.indexOf('ServerSettingHolder.LoadServerSettingInfo()');
+const loginInitAt = form1.indexOf('LoginTrafficManager.Init()');
+ok(startupLoadAt >= 0 && loginInitAt > startupLoadAt,
+   'Form1 must load and build the settings snapshot before LoginTrafficManager starts');
+ok(serverSettingManager.includes('UPDATE tblserversettinginfo SET fdValue') &&
+   !serverSettingManager.includes('ServerSettingHolder.LoadServerSettingInfo()') &&
+   !serverSettingManager.includes('new ServerSettingChange'),
+   'ServerSettingManager edit path must remain documented as DB/grid-only and not be mistaken for runtime refresh');
+ok(frontier.includes('## 31. ServerSetting payload is cached at AgentServer startup') &&
+   frontier.includes('TraceR188607Type47ServerSetting') &&
+   frontier.includes('Restart AgentServer after modifying/creating') &&
+   selector.includes('## 10.7 Startup snapshot and admin-edit refresh boundary') &&
+   selector.includes('## 10.8 R188607-only per-login diagnostic'),
+   'reports must preserve the startup snapshot, admin-edit boundary and per-login diagnostic');
 
 console.log('R188607 Event Channel selector evidence-boundary acceptance: PASS');
 console.log('INFO: static report guard only; visible click, selected row, live TypeID47 activation and Client behavior remain unverified.');

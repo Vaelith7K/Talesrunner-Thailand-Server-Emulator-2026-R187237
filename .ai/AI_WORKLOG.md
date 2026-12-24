@@ -5108,3 +5108,34 @@ Updated authoritative docs: Selector Configurable Parameters §9, Frontier §29,
 - Source blobs: ServerSettingHolder 8eac19a16e38e6f8958f842eaa03ddb4886b4706; ServerSettingChange 918cfea2e29b5fd3f31d06d517d9791aef0863c7; PacketWriter 3d574030f8d9cd2caa92736ff3ee5127fc0e561c; LoginTrafficManager 807b1cb65238e99c5518e4150ed73f77210539fb; R188607 mapping 72baf3793eeb60ab2081f0cf73f8970483d88a76.
 - Updated Selector Parameters §10, Frontier §30, Native Trace §17, Control Separation, NEXT_TASKS, Continuity and static acceptance guard.
 - No Server source, serializer, opcode mapping, SQL/DB, config row, Client binary/resource changed. No deployed DB query, Node test, Actions, Release build or live Client validation was performed.
+
+
+## 2026-12-25 — G01: cached setting lifecycle + R188607 per-login diagnostic
+
+### Proven source lifecycle
+- AgentServer Form1.Init calls ServerSettingHolder.LoadServerSettingInfo() at source line 507 before LoginTrafficManager.Init() at line 513.
+- LoadServerSettingInfo() reads DB rows, applies explicit runtime upserts, builds the Client-visible list and stores its serialized bytes in DBInit.GameServerSetting.
+- LoginTrafficManager.LoginProcess sends that cached byte array at line 133; it does not query DB for each login.
+- ServerSettingManager.EditSetting() executes an UPDATE and refreshes only the WinForms grid. It does not call ServerSettingHolder.LoadServerSettingInfo(), rebuild the packet or send a changed ACK from this button path. Its local result variable remains zero and is not assigned from the affected-row outcome, so its Success alert is not proof of DB/runtime visibility.
+- Operational consequence: DB edits after AgentServer startup do not update the current process's cached raw193 payload; restart AgentServer after changing/creating the row or changing fdOnlyServerSetting.
+
+### Read-only R188607 diagnostic added
+In LoginTrafficManager.LoginProcess, inside the existing R188607-only traceR188607Type47 guard and immediately before sending the settings packet, emit TraceR188607Type47ServerSetting with:
+- profile, connection ID and session;
+- row state Missing / ServerOnly / ClientVisible;
+- exact loaded useCompetitionEvent string and fdOnlyServerSetting;
+- count of settings marked Client-visible;
+- logical opcode 1200 / expected R188607 raw wire 193;
+- cached DBInit.GameServerSetting byte length.
+
+The log reports the in-memory snapshot that built the cached packet. It is not a live DB query and not proof of Client frame receipt. No guessed setting value is inserted.
+
+### DB evidence boundary
+- Repository database/reference-dumps/README.md explicitly records the supplied main DB as LFS pointer only: SHA 0777dd38e1bfa7884d05abf82eb3d3a7f5f82439f265d2390d94b5e1d0a08076, declared size 175,143,181 bytes.
+- database/reference-dumps/20260923_tr_game_db_log_utf8mb4.sql contains only eight log schema tables with no rows, not the tr_game_db.tblserversettinginfo data.
+- The user Library tr_game_db_utf8mb4.sql is also only the 134-byte LFS pointer (same OID/size); no main DB SQL payload or live DB connector was available.
+- Therefore the actual useCompetitionEvent row/value remains unknown.
+
+### Verification / change boundary
+- Static source comparison and GitHub readback only. No SQL query, DDL/DML, schema/migration, Client wire layout, opcode map, config row or setting value changed.
+- Only production-code change is a read-only log under R188607 guard. No Node acceptance execution, Actions run, Windows build, DB test or live Client login was performed.
