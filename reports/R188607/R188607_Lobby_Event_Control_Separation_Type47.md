@@ -532,3 +532,17 @@ The selector GUI could not be recovered from any currently accessible source:
 These are repository/workspace provenance results, not proof of the user's installed Client state. The next necessary discriminator remains the actual R188607 resource package or runtime resolver capture; do not reuse 2021 resources or invent a replacement selector descriptor. Full check details: EventChannelBtn Callback Binding Research Frontier §27.
 
 No production Server code, mapping, ACK, SQL, DB or runtime configuration changed; no build/live Client check was run.
+
+
+## 2026-12-24 — Lobby Channel child-root preload chronology correction
+
+The selector child is initialized before EventChannelBtn is clicked:
+
+- CTRLobbyUI constructor 0x14123C0A0 resolves the main Lobby root frame ChannelModeDlgBase through 0x1416D7810 at 0x14123CA1F. A null lookup skips child-manager setup; a non-null frame supplies geometry and leads to 0x14122E690 at 0x14123CA60 for manager CTRLobbyUI+0x2C70.
+- The child manager creates its child context and calls root loader 0x141061BC0 at 0x14122E8C2; resolver 0x1413E1CA0 returns the LobbyChannelDlgEvent.gui root pointer, stored at child +0x10 by 0x141061C6C.
+- The later EventChannelBtn mode-2 call to 0x14122EA70 only shows the cached root through vtable +0x8; it does not perform the initial root load. The descriptor loader 0x1410620D0 is invoked afterward and returns before factory iteration if cached child +0x10 is null.
+- The checked Research lobby.gui blob e953f3c82345410055149b2c73b13e2387805e8d contains ChannelModeDlgBase (offset 0xACA) and a separate ChannelBonusBase (offset 0xB7A). ChannelBonusBase is a distinct layout/optional child anchor and must not be mistaken for the selector-manager preload gate.
+
+Resolver null also does not equal "file missing": the inspected failure classes include provider/open-read failure, wrong TRGUIDescFile type, version greater than loader support (+0x15C > 6), missing internal descriptor pointer, and non-Dialog resolved object. Exact error strings and callsites are documented in Native NameDispatch Trace §14 and Callback Binding Frontier §28.
+
+Resume point: observe Lobby initialization rather than waiting until a click: 0x14123CA1F / 0x14123CA60 → 0x14122E8C2 → resolver 0x1413E1CA0 → child +0x10 write. If root is non-null, continue to the later cached-root show, descriptor vector and TypeID factory. This corrects the observation timing in Frontier §26; it does not establish which branch fails in the user's installed Client.

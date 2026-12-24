@@ -214,6 +214,42 @@ ok(continuity.includes('unavailable in the checked commit histories/current moun
    continuity.includes('Frontier §27'),
    'continuity must carry repository history and mounted input boundary');
 
+
+ok(frontier.includes('## 28. Lobby Channel root is preloaded during Lobby UI initialization; mode 2 only shows it') &&
+   frontier.includes('ChannelModeDlgBase') &&
+   frontier.includes('0x14123CA1F') && frontier.includes('0x14123CA60') &&
+   frontier.includes('0x14122E8C2') && frontier.includes('0x141061C67') &&
+   frontier.includes('0x141061C6C'),
+   'frontier must prove that the selector child root is preloaded during Lobby construction through ChannelModeDlgBase');
+ok(frontier.includes('ChannelBonusBase') &&
+   frontier.includes('not the ChannelModeDlgBase gate') &&
+   frontier.includes('optional child/layout context'),
+   'frontier must keep ChannelBonusBase separate from the pre-load anchor');
+ok(frontier.includes('Unknown file type.') &&
+   frontier.includes('File version is Newer than loader.') &&
+   frontier.includes('CTRUserInterface::loadGUI failed! %s') &&
+   frontier.includes('not a dialog.') &&
+   frontier.includes('Do not report "file not found"'),
+   'frontier must preserve the resolver failure taxonomy and avoid unsupported file-not-found attribution');
+ok(native.includes('## 14. 2026-12-24') &&
+   native.includes('Mode 2 does not call 0x141061BC0') &&
+   native.includes('preloaded during Lobby initialization'),
+   'native trace must state that the click shows the cached root rather than loading it');
+ok(status.includes('Lobby Channel child-root preload chronology correction') &&
+   status.includes('observe Lobby initialization rather than waiting until a click') &&
+   status.includes('ChannelModeDlgBase') &&
+   status.includes('ChannelBonusBase'),
+   'control-separation summary must carry the corrected breakpoint timing and distinct frame anchors');
+ok(nextTasks.includes('2026-12-24 timing correction') &&
+   nextTasks.includes('Capture the resolver and child') &&
+   nextTasks.includes('during Lobby entry') &&
+   nextTasks.includes('resolver null is not synonymous with missing file'),
+   'active NEXT_TASKS must resume at Lobby initialization and avoid calling all null results missing files');
+ok(continuity.includes('Critical timing correction: selector GUI is preloaded at Lobby initialization') &&
+   continuity.includes('0x14123CA1F') && continuity.includes('0x14122E8C2') &&
+   continuity.includes('0x1413E1CA0'),
+   'continuity must preserve the corrected pre-click preload breakpoint sequence');
+
 console.log('R188607 Event Channel selector evidence-boundary acceptance: PASS');
 console.log('INFO: static report guard only; visible click, selected row, live TypeID47 activation and Client behavior remain unverified.');
 

@@ -579,3 +579,74 @@ The selector asset is not merely absent from the current Research tree: it is al
 Next concrete input/evidence required to close the remaining root-load branch: the actual R188607 installed resource package containing gui/lobby/LobbyChannelDlgEvent.gui, or a runtime capture showing (for the same EventChannelBtn click) the resolver return at 0x1413E1CA0, child-context +0x10, and the ERR_INIT_USER_INTERFACE path. Without one of those, do not fabricate a selector GUI, borrow a legacy 2021 resource, or change Server ACK logic to mask a pre-ACK Client resource failure.
 
 No Server code, opcode mapping, ACK, SQL, DB or runtime configuration was changed. No automated test, build or live Client validation was run.
+
+
+## 28. Lobby Channel root is preloaded during Lobby UI initialization; mode 2 only shows it
+
+This addendum corrects the timing implied by §26. The selector root is **not first loaded when the user clicks EventChannelBtn**. The child manager and its GUI root are initialized during CTRLobbyUI construction, provided the Lobby root contains and resolves the ChannelModeDlgBase anchor. The later EventChannelBtn branch uses mode 2 to show the already-created/cached child root. The null-resolver failure chain in §26 remains valid, but its runtime observation point must move earlier to Lobby initialization.
+
+### 28.1 Lobby root control that gates child-manager construction
+
+The native CTRLobbyUI root initializer/constructor is 0x14123C0A0. After loading the main gui\lobby\lobby.gui root, it resolves the exact control name ChannelModeDlgBase:
+
+- the name string is at Client VA 0x141EFA1E0;
+- the lookup helper 0x1416D7810 is called at 0x14123CA1F;
+- a null lookup branches from 0x14123CA33 to 0x14123CA9B, bypassing child-manager initialization;
+- on a non-null lookup, the constructor reads the control rectangle (+0xD0/+0xD4) and calls child-manager initializer 0x14122E690 at 0x14123CA60, passing the manager stored at CTRLobbyUI+0x2C70, the frame geometry and the root version.
+
+The checked Research gui/lobby/lobby.gui is blob e953f3c82345410055149b2c73b13e2387805e8d at Research main 9be91d63932e102f3f6e887f44d81dd665279d94; its decoded 99,497-byte content contains the Frame record/name ChannelModeDlgBase at byte offset 0xACA. Thus the currently checked-in root resource has the exact anchor required by this constructor branch. This does not prove the user's installed package has the same blob or that its runtime lookup succeeds.
+
+### 28.2 Child GUI load happens during Lobby initialization
+
+The manager initializer 0x14122E690 creates/initializes the child record at manager +0x10 (0x14122E801–0x14122E8AC) and calls the generic child-root loader 0x141061BC0 at 0x14122E8C2.
+
+That loader copies the embedded path gui\\lobby\\LobbyChannelDlgEvent.gui (path constant VA 0x141ED5480) and calls resolver 0x1413E1CA0 at 0x141061C67. The resolver's RAX result is stored in child-context +0x10 at 0x141061C6C. In other words, the child root is prepared and cached as part of the Lobby initialization branch, before any EventChannelBtn click is needed.
+
+### 28.3 What the later EventChannelBtn click actually does
+
+When CTRLobbyUI::onButtonClick reaches the exact-name EventChannelBtn branch, it calls 0x14122EA70 with mode 2 (0x14124301A–0x141243026). That routine selects the already-existing child at manager +0x10, reads its cached root pointer at child +0x10, and, when non-null, invokes root vtable slot +0x8 with true. Mode 2 does not call 0x141061BC0 or re-resolve the GUI path; it is a show/activate operation for the cached root.
+
+After that show operation, the parent still calls descriptor loader 0x1410620D0 at 0x141243039. Its null-root guard remains the previously documented 0x141062115–0x141062119; a null cached root returns before descriptor iteration and TypeID factory. The parent continues at 0x14124303E without checking the root or descriptor-loader result.
+
+### 28.4 Do not confuse ChannelModeDlgBase with ChannelBonusBase
+
+The two names have different jobs and must not be interchanged:
+
+- ChannelModeDlgBase is the main Lobby root anchor that gates construction of child manager CTRLobbyUI+0x2C70 and the preloaded LobbyChannelDlgEvent.gui child.
+- ChannelBonusBase is a separate frame/anchor. The checked lobby.gui has a Frame named ChannelBonusBase at byte offset 0xB7A; native main-root setup uses a distinct lookup/child-layout path around 0x14123CAE3. The selector child loader also looks up its own ChannelBonusBase only after a child root has successfully loaded (around 0x141061F37) to initialize the optional child/layout context at child +0x60. It is not the ChannelModeDlgBase gate and is not the callsite that first loads LobbyChannelDlgEvent.gui.
+
+Missing ChannelBonusBase may skip that separate subchild/layout work; it does not, by itself, establish that the selector root resolver returned null.
+
+### 28.5 Resolver null has several statically visible failure categories
+
+The resolver 0x1413E1CA0 calls resource helper 0x1416EBC10 at 0x1413E1D27. The helper setup path passes through 0x1416EBB30, generic provider routine 0x140068C50, and descriptor validation helper 0x1416EBE70. The latter checks RTTI against TRGUIDescFile (type descriptor VA 0x141F612A0) and checks the descriptor version DWORD at +0x15C.
+
+Observed failure branches include:
+
+| Failure branch | Static discriminator | Diagnostic / effect |
+|---|---|---|
+| Provider/resource open-read path returns false | 0x1416EBC10 result is false after the provider/stream path | Resolver returns null; this category is broader than a proven path-not-found event. |
+| Wrong loaded resource type | TRGUIDescFile RTTI comparison fails in 0x1416EBE70 | "Unknown file type." (string VA 0x141D8C238, referenced at 0x1416EBFE6). |
+| Descriptor version is newer than loader support | [TRGUIDescFile+0x15C] > 6 | "File version is Newer than loader." (string VA 0x141F61310, referenced at 0x1416EBFB3). |
+| Provider/helper reports success but the resolver's expected descriptor pointer is null | resolver checks its internal descriptor pointer around 0x1413E1FD6 | "CTRUserInterface::loadGUI failed! %s" (string VA 0x141F1B0A8), then null result. |
+| Resolved registry/resource object is not a Dialog | resolver's Dialog-type validation around 0x1413E2169 | "not a dialog." (string VA 0x141F1B0E0), then null result. |
+
+Therefore child-context +0x10 == 0 is a decisive root-load failure observation, but it does not by itself distinguish absent file, unmounted package, I/O/provider failure, bad descriptor type, incompatible version, missing internal resource object, or non-Dialog registry object. Do not report "file not found" unless the actual provider/index lookup or a Client diagnostic proves that exact cause.
+
+### 28.6 Correct runtime observation order
+
+For the same R188607 process/session, capture these stages in order:
+
+1. Lobby construction: CTRLobbyUI initializer 0x14123C0A0; verify ChannelModeDlgBase lookup at 0x14123CA1F, branch result, and child-manager call 0x14123CA60.
+2. Pre-click child creation: 0x14122E8C2 → 0x141061BC0; capture the exact path, child pointer, and resolver return at 0x1413E1CA0; confirm the value written to child +0x10 at 0x141061C6C.
+3. If resolver is null, capture the 0x1416EBC10 result, TRGUIDescFile RTTI/version decision (+0x15C), and which resolver diagnostic branch executes.
+4. Later click: 0x14122EA70 mode 2; confirm whether the cached root is null/non-null and whether vtable +0x8 is called.
+5. Descriptor stage after show: 0x1410620D0; if root is non-null, capture descriptor count/records and TypeID factory calls. If root is null, the null guard returns before that stage.
+
+A same-session raw2170 nested command4 still proves the Type47 activation path passed its own gate and reached request submission for that particular attempt. Its absence alone cannot distinguish PartyType rejection from preloaded-root failure; the resolver/root capture at Lobby initialization is the earlier discriminator.
+
+### Evidence and change boundary
+
+This is a static Client executable + Research resource audit. It corrects the timing of §26 and expands the resolver failure taxonomy; it does not prove the user's installed Client has a missing asset or identify which failure branch occurs live. The Research lobby.gui blob proves ChannelModeDlgBase exists in the checked snapshot only. The installed R188607 resource package/runtime capture remains unavailable.
+
+No Server production code, opcode mapping, ACK, SQL, database, runtime configuration, or Client binary changed. No automated Node test, GitHub Actions run, Windows build, deployed DB check, or live Client test was performed.

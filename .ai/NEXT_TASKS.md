@@ -6,6 +6,8 @@ Historical detailed queue preserved verbatim: `.ai/archive/NEXT_TASKS_pre_regist
 
 ## Active execution: G01 — Lobby Event ONLY
 
+> **2026-12-24 timing correction:** LobbyChannelDlgEvent.gui is preloaded during CTRLobbyUI initialization via the main Lobby root's ChannelModeDlgBase anchor (0x14123CA1F → 0x14123CA60 → 0x14122E8C2). The EventChannelBtn mode-2 branch later only shows the cached root. Capture the resolver and child +0x10 during Lobby entry, not just after clicking. Do not confuse ChannelBonusBase with ChannelModeDlgBase. Resolver null is not synonymous with missing file: distinguish provider/read, TRGUIDescFile type, version +0x15C > 6, internal descriptor pointer and non-Dialog branches. Full detail: Frontier §28 / Native Trace §14.
+
 Do not start Type155, Type49, MyRoom, PC Room, Emblem, or unrelated system implementation while G01 is active. Their findings remain preserved and are registered under their owning group in `.ai/WORK_REGISTRY.md`.
 
 ### G01 task sequence

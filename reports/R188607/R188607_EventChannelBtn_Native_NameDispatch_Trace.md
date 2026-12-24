@@ -322,3 +322,39 @@ A resource/string cross-reference pass found the literals `EventBtn1` through `E
 - Therefore the `EventBtn1`–`EventBtn5` name-dispatch method is a `CTRFarmUIEventDlg` method. It is a Farm UI path, not `LobbyChannelDlgEvent.gui` or the R188607 Event Channel selector. The nearby Farm type/resource strings corroborate the RTTI result.
 
 Keep these names out of the Event Channel selector click-chain hypothesis. The selector's actual child GUI file remains absent from the Research resource tree; do not invent its row control names from the Farm dialog.
+
+
+## 14. 2026-12-24 — Pre-click preload chronology and resolver failure taxonomy
+
+This addendum corrects the timing implied by §3.1. The child manager is constructed from the main Lobby initializer, before the user selects Event Channel. The later EventChannelBtn branch does not perform the first root load; it shows a cached child.
+
+### 14.1 Main Lobby anchor → child manager → selector root loader
+
+CTRLobbyUI constructor/root initialization is 0x14123C0A0. It resolves the exact main-root frame name ChannelModeDlgBase (Client string VA 0x141EFA1E0) through helper 0x1416D7810 at 0x14123CA1F. If that lookup is null, the branch at 0x14123CA33 skips child-manager setup. If non-null, the constructor obtains the frame geometry and calls child-manager initializer 0x14122E690 at 0x14123CA60 for CTRLobbyUI+0x2C70.
+
+Manager initialization creates the child context at manager +0x10 and invokes 0x141061BC0 at 0x14122E8C2. The loader resolves gui\\lobby\\LobbyChannelDlgEvent.gui by 0x1413E1CA0; its result is written to child context +0x10 at 0x141061C6C. Thus the selector root is preloaded during Lobby initialization, not on the later button click.
+
+The checked Research gui/lobby/lobby.gui blob e953f3c82345410055149b2c73b13e2387805e8d (Research main 9be91d63932e102f3f6e887f44d81dd665279d94) contains a Frame named ChannelModeDlgBase at byte offset 0xACA. It also separately contains a Frame named ChannelBonusBase at byte offset 0xB7A. These are distinct controls.
+
+### 14.2 Click is a cached-root show operation
+
+The EventChannelBtn branch at 0x14124301A–0x141243026 calls child-manager function 0x14122EA70 with mode 2. That path reads the already-created child and cached root at child +0x10, then invokes the root vtable slot +0x8 with true when non-null. Mode 2 does not call 0x141061BC0 and does not resolve the path again. The branch then invokes descriptor loader 0x1410620D0 at 0x141243039; its null guard still prevents descriptor iteration/TypeID factory if the cached root is null.
+
+### 14.3 ChannelBonusBase is not the preload gate
+
+ChannelBonusBase belongs to a separate layout/child path in the Lobby root and also appears as a post-root optional anchor in the selector child (0x141061F37, child context +0x60). It is not the ChannelModeDlgBase control that triggers creation of the selector child manager. A missing ChannelBonusBase is therefore not direct proof of the selector's initial root-load failure.
+
+### 14.4 Resolver failure classes
+
+The resolver 0x1413E1CA0 delegates to 0x1416EBC10 (called at 0x1413E1D27); the helper path includes provider initialization 0x1416EBB30, generic file-provider routine 0x140068C50, and TRGUIDescFile validation 0x1416EBE70. The inspected branches distinguish:
+- provider/resource open-read helper failure;
+- non-TRGUIDescFile resource ("Unknown file type.", VA 0x141D8C238);
+- descriptor version [+0x15C] > 6 ("File version is Newer than loader.", VA 0x141F61310);
+- a null expected descriptor pointer ("CTRUserInterface::loadGUI failed! %s", VA 0x141F1B0A8);
+- a resolved object that is not a Dialog ("not a dialog.", VA 0x141F1B0E0).
+
+All can yield a null GUI root. The current static evidence does not prove file-not-found or which branch occurs on the user's installed Client.
+
+Correct live breakpoint order: Lobby constructor / ChannelModeDlgBase lookup → 0x14122E8C2 child preload → 0x1413E1CA0 result and child +0x10 write → provider/type/version diagnostic → later 0x14122EA70 cached-root show → 0x1410620D0 descriptor/TypeID stage.
+
+The visible ImageButton callback registration and selector row → TypeID47 handoff remain separate, unresolved edges. No live click, user-installed resource package, or runtime trace was available in this pass.

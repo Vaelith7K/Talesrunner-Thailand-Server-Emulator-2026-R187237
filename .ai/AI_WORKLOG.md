@@ -5031,3 +5031,20 @@ Created the separate configurable-parameter report `R188607_Atelier_TradingPost_
 ### Change / verification boundary
 - Documentation and acceptance-guard source only. No production Server code, mapping, ACK, SQL, DB or runtime configuration changed.
 - No automated test, Actions run, Windows build, deployed DB test, or live Client test was performed.
+
+
+## 2026-12-24 — G01 selector child preload timing and resource-resolver failure taxonomy
+
+### Corrected native chronology
+- Main Lobby constructor/root initializer: CTRLobbyUI 0x14123C0A0.
+- Main Lobby root control ChannelModeDlgBase is looked up through 0x1416D7810 at 0x14123CA1F. Null result branches around 0x14123CA33 and skips the child manager. Non-null result uses frame geometry and invokes 0x14122E690 at 0x14123CA60 for CTRLobbyUI+0x2C70.
+- Child manager creates child context at manager +0x10, then calls root loader 0x141061BC0 at 0x14122E8C2. That loader resolves gui\\lobby\\LobbyChannelDlgEvent.gui through 0x1413E1CA0 at 0x141061C67 and stores RAX into child +0x10 at 0x141061C6C.
+- EventChannelBtn branch later calls 0x14122EA70 with mode 2; this shows the cached child root via virtual slot +0x8 and does not call the initial root loader again. It then invokes 0x1410620D0 for descriptors; if cached child +0x10 is null, the loader returns before descriptor iteration/factory.
+- Research main 9be91d63932e102f3f6e887f44d81dd665279d94, lobby.gui blob e953f3c82345410055149b2c73b13e2387805e8d, contains ChannelModeDlgBase (byte offset 0xACA) and separately ChannelBonusBase (offset 0xB7A). The latter is not the child-manager preload gate; selector-internal ChannelBonusBase setup is post-root/optional.
+### Resolver failure categories
+- Resolver 0x1413E1CA0 calls 0x1416EBC10 at 0x1413E1D27; provider initialization uses 0x1416EBB30 and generic file-provider 0x140068C50; descriptor validation uses 0x1416EBE70.
+- The inspected TRGUIDescFile RTTI check (type descriptor 0x141F612A0) can produce "Unknown file type." (0x141D8C238). Version DWORD at descriptor +0x15C greater than 6 produces "File version is Newer than loader." (0x141F61310).
+- Other resolver null branches include null expected descriptor pointer ("CTRUserInterface::loadGUI failed! %s", 0x141F1B0A8) and non-Dialog resolved object ("not a dialog.", 0x141F1B0E0). Provider/open-read false is broader than path-not-found. No exact "file missing" conclusion is supported without runtime provider/index evidence.
+### Change and verification boundary
+- Updated Frontier §28, Native Trace §14, Control Separation, NEXT_TASKS, Continuity and its static acceptance guard.
+- No Server production code, opcode/ACK, SQL/DB, runtime configuration, Client binary/resource or test data changed. No Node execution, Actions, Release build, deployed DB or live Client test was performed.

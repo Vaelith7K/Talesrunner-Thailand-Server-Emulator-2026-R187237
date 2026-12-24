@@ -667,3 +667,12 @@ A final active-queue consistency scan found that the dated G01-001 paragraph in 
 - The initializer attempts Count1–Count3 on the Type47 root. Checked Research root/Sylinder/TradingPost GUI blobs do not show these names; missing controls are skipped. This is a resource/code mismatch pending installed-resource/runtime verification, not proof of root open failure. The separate Mission counter reads local Mission record field +0x30 for states 2/5 and writes MissonCount; status labels remain unknown.
 - Server check: raw2169 Group23 → CollectionType187 ACK5 is a separate My Atelier collection read. Raw2170 command4 remains capture-only without authoritative Auction data; its missing ACK may leave Auction state unavailable but is not proven to block root activation. No server/opcode/ACK/SQL/DB/config change made.
 - No Node acceptance test, GitHub Actions, Windows Release build, deployed DB test or live R188607 Client test was run. Continue from Frontier §23 and the separate parameter report.
+
+
+## 2026-12-24 — Critical timing correction: selector GUI is preloaded at Lobby initialization
+
+Do not wait for EventChannelBtn click to set the first resource breakpoint. CTRLobbyUI constructor 0x14123C0A0 resolves ChannelModeDlgBase at 0x14123CA1F; if present, it initializes the child manager at 0x14123CA60. Manager setup calls 0x141061BC0 at 0x14122E8C2, resolving gui\\lobby\\LobbyChannelDlgEvent.gui and storing the root pointer at child-context +0x10. EventChannelBtn mode 2 later calls 0x14122EA70 to show the cached root; it does not load the file again. ChannelBonusBase is a separate layout/optional child anchor, not the manager gate.
+
+Resolver null has multiple possible sources: provider/open-read failure, non-TRGUIDescFile type, version [+0x15C] > 6, null internal descriptor pointer, or non-Dialog resolved object. Do not call it file-not-found without a runtime/index diagnostic. The actionable capture sequence begins during Lobby entry at 0x14123CA1F/0x14123CA60 and 0x14122E8C2, then resolver 0x1413E1CA0 and child +0x10; only afterward observe click mode 2 and the descriptor loader.
+
+Full address/source record: Frontier §28 and Native NameDispatch Trace §14. Installed resource/runtime evidence is still missing; the installed Client failure branch is unverified.
