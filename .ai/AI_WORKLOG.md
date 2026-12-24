@@ -4917,3 +4917,21 @@ Updated frontier report §§19–21, NEXT_TASKS and AI_CONTINUITY. No Server pro
 ## 2026-12-24 — Post-commit static guard wording alignment
 
 Readback of `eb41a04` confirmed the report and five-file checkpoint were present. Two newly added guard assertions used prose that did not exactly match the report's proof-boundary table. Updated the guard to check the literal rows `EventChannelBtn registered in that callback vector | Not found / not proven` and `EventChannelBtn visible click → primary CTRLobbyUI::onButtonClick slot +0x28 | Still unproven`. This is a static assertion text fix only; the test was not executed and no production behavior changed.
+
+
+## 2026-12-24 — G01 EventChannelBtn ControlID allocation and setCommandID follow-through
+
+**Base branch HEAD:** 4ef5a163cc1d0f99776d402c965619eed9c0cbee  
+**Client SHA-256:** 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4  
+**Research revision:** 9be91d63932e102f3f6e887f44d81dd665279d94  
+**Lobby GUI blob:** e953f3c82345410055149b2c73b13e2387805e8d.
+
+Decoded the EventChannelBtn ImageButton descriptor's first DWORD as 0. Client parser 0x1413E206E hands that DWORD to resolver/factory 0x1416DC600; factory 0x140132B40 branches on zero and allocates a runtime GUI ControlID through the manager generation/free-slot path (generation counter at manager +0x58, helper 0x140132FA0), then creates the CGUIFrameButton and attaches/registers it via 0x141703A10. The numeric runtime ID cannot be obtained from the static resource. The previously suspected 0x14440 is a geometry value, not the ID.
+
+Traced the separate GUI Script command setter: setCommandID implementation 0x1418B66F0, registered from initGUIScript at 0x1418B85D3, resolves a numeric ControlID and writes the command ID to control +0x54 at 0x1418B688D. allocCommandID implementation 0x1418A9CF0 is separately registered from initGameScript at 0x1418ABDEC. No EventChannelBtn-specific call/binding was found in the checked Research tree; this does not exclude omitted installed scripts.
+
+The command route through associated CGUIControl+0x78 → CCommandManager::fireOnCommand invokes CCommandTarget slot +0x08, not primary Lobby onButtonClick slot +0x28. The three event-3 mechanisms remain distinct: per-button vector +0x1E0, associated-control command ID +0x54, and optional owner +0x208. None is identified for the exact EventChannelBtn runtime instance yet.
+
+Files prepared for this checkpoint: Frontier §22, Control Separation cross-reference, active NEXT_TASKS update, AI_CONTINUITY and this worklog entry, plus new evidence-boundary assertions. No production Server/protocol/DB/config change. Acceptance test source is updated but was not executed; no Actions, Windows Release build, deployed DB test or live Client click test is claimed.
+
+**Resume frontier:** obtain the actual runtime EventChannelBtn object/ControlID and inspect its callback-vector count/target, final command ID, parent chain and owner pointer. Static resource inspection cannot resolve the dynamically generated ID. Full evidence: reports/R188607/R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md §22.

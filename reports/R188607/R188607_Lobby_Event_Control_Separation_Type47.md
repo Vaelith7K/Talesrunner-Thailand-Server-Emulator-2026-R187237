@@ -476,3 +476,13 @@ The associated string cluster also includes `MSG_KEY_SETTING_VALUE_DUPLICATE`. T
 Keep the raw1463 / raw350 Channel Info path separate from the proven EventChannelBtn → mode-2 `LobbyChannelDlgEvent.gui` activation path and the still-unproven selector-row → TypeID47 handoff. Do not use the RoyalRumble request as proof of an Atelier Event page bootstrap, and do not change the Server request parser or raw350 ACK serializer until the callback consumer and intended array semantics are proven. The raw350 receive routine still dispatches through the pending callback/container and callback interface `+0x21E0` without directly reading packet fields; the concrete callback object/consumer remains unresolved.
 
 **Verification boundary:** exact Client EXE SHA-256 remains `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. This is static callsite/resource/disassembly evidence only. No production Server code, opcode mapping, ACK serializer, database, or runtime config changed. No Node test, GitHub Actions run, Release build, or live Client click test was performed.
+
+## 2026-12-24 — EventChannelBtn ControlID is runtime-generated; command API kept separate
+
+The packed Research resource gui/lobby/lobby.gui (blob e953f3c82345410055149b2c73b13e2387805e8d) stores ControlID=0 in the EventChannelBtn ImageButton descriptor. Client parser 0x1413E206E passes that first DWORD into the GUI resolver; ImageButton factory 0x140132B40 treats zero as an allocation request and obtains a runtime ID from the GUI manager generation/free-slot allocator before attaching the CGUIFrameButton. Its actual numeric ID therefore cannot be inferred from the static resource. The nearby 0x14440 value is geometry, not a ControlID.
+
+The Client's setCommandID(controlId,name) is a separate GUI Script API: implementation 0x1418B66F0, registered by initGUIScript at 0x1418B85D3, and stores a resolved command ID at control +0x54. allocCommandID is separately registered from initGameScript. No EventChannelBtn call/binding was found in the checked Research snapshot. Even if a command were assigned, the normal command route targets CCommandTarget slot +0x08, not primary CTRLobbyUI::onButtonClick slot +0x28.
+
+This leaves the actual runtime ControlID, callback vector +0x1E0, final command +0x54, and special owner +0x208 unresolved for this specific button. Resume from Frontier report §22; do not repeat static attempts to extract a numeric ID from the zero-valued descriptor.
+
+Cross-reference: R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md §22. This is static Client evidence only; Server/protocol/SQL/DB/config remain unchanged and no build/live Client test is claimed.

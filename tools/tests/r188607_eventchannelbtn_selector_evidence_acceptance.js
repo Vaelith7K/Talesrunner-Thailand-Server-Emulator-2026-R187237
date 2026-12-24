@@ -85,6 +85,21 @@ ok(frontier.includes('| EventChannelBtn registered in that callback vector | Not
    'frontier must keep the specific EventChannelBtn registration edge unresolved');
 ok(status.includes('`GoToPark_169`') && status.includes('must not be used as the Type 47 Event Channel bootstrap'),
    'Park control must remain explicitly separated from EventChannelBtn');
+ok(frontier.includes('first DWORD in the EventChannelBtn ImageButton descriptor is 0') &&
+   frontier.includes('0x1413E206E') && frontier.includes('0x140132B40') &&
+   frontier.includes('ID is allocated at runtime'),
+   'frontier must prove EventChannelBtn ControlID zero is allocated by the runtime GUI manager');
+ok(frontier.includes('setCommandID') && frontier.includes('0x1418B85D3') &&
+   frontier.includes('0x1418B66F0') && frontier.includes('0x1418B688D') &&
+   frontier.includes('CCommandTarget slot +0x08'),
+   'frontier must distinguish the script command setter and CCommandTarget route from Lobby onButtonClick');
+ok(frontier.includes('EventChannelBtn calls setCommandID / receives a command ID | Not found in checked Research sources') &&
+   frontier.includes('EventChannelBtn click → primary CTRLobbyUI::onButtonClick +0x28 | Still unproven'),
+   'frontier must retain the bounded missing-script and visible-click proof boundary');
+ok(nextTasks.includes('runtime ID from the GUI-manager generation/free-slot path') &&
+   nextTasks.includes('setCommandID(controlId,name)') &&
+   nextTasks.includes('obtain the loaded EventChannelBtn instance\'s generated ControlID'),
+   'active G01 queue must resume from runtime identity instead of static ControlID guessing');
 console.log('R188607 Event Channel selector evidence-boundary acceptance: PASS');
 console.log('INFO: static report guard only; visible click, selected row, live TypeID47 activation and Client behavior remain unverified.');
 

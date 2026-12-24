@@ -349,3 +349,40 @@ The event-3 branch must not be collapsed into a single notion of 'button callbac
 4. If command-ID route is used, resolve its registered target and verify whether a concrete adapter calls primary Lobby slot `+0x28`; default CCommandTarget dispatch to slot `+0x08` is not that edge. If owner route is used, identify the exact owner object/RTTI and its handler. If callback-vector route is used, identify the callback function/closure and its target context.
 
 **Verification boundary:** Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; Research main revision `9be91d63932e102f3f6e887f44d81dd665279d94`; `gui/lobby/lobby.gui` blob `e953f3c82345410055149b2c73b13e2387805e8d`. This is static disassembly/RTTI/resource evidence only. No Server production handler, opcode, ACK, SQL, DB, runtime config, or Client state was changed. No Node test, Actions run, Release build, DB integration, or live Client click test was performed.
+
+## 22. Runtime-generated EventChannelBtn ControlID and the separate setCommandID API (2026-12-24)
+
+This pass closes the prior static-resource assumption that the visible EventChannelBtn must expose a fixed numeric ControlID. The R188607 packed Lobby resource uses a runtime-allocation sentinel for this control, so its actual numeric ID and final click bindings cannot be recovered from the resource bytes alone.
+
+### 22.1 Resource ControlID is zero; ImageButton factory allocates the runtime ID
+
+- Research gui/lobby/lobby.gui is blob e953f3c82345410055149b2c73b13e2387805e8d at Research main revision 9be91d63932e102f3f6e887f44d81dd665279d94. The first DWORD in the EventChannelBtn ImageButton descriptor is 0.
+- Generic GUI parser code at Client VA 0x1413E206E reads the descriptor's first DWORD and passes it into resolver/factory path 0x1416DC600.
+- The ImageButton construction path reaches 0x140132B40. Its zero-ID branch bypasses reuse-by-existing-ControlID and obtains a new identifier from the GUI manager's generation/free-slot allocator (generation counter at manager +0x58; free-slot helper 0x140132FA0). It then constructs the CGUIFrameButton and attaches/registers the control through 0x141703A10.
+- Therefore the static descriptor proves that EventChannelBtn's ID is allocated at runtime. A numeric value such as the neighboring geometry DWORD 0x14440 is not its ControlID; it belongs to the ImageButton geometry record. Do not hardcode a guessed ID or search the manager table using a geometry field.
+- Lobby root initializer resolves the named path SubLobbyFrame/EventChannelBtn through 0x1416D72A0 and stores the returned pointer at CTRLobbyUI+0xEC8. This remains a tree/path lookup, not a callback binder or command assignment.
+
+### 22.2 setCommandID is a separate script API, not proof of the Lobby click callback
+
+- Client registers setCommandID from initGUIScript at 0x1418B85D3; implementation is 0x1418B66F0. The function accepts a numeric control ID and command name, resolves the control through CGUIManager and writes the resolved command ID to CGUIControl+0x54 (store at 0x1418B688D). Its error/fallback path is distinct from the successful setter path.
+- allocCommandID is a separate API: implementation 0x1418A9CF0, registered from initGameScript at 0x1418ABDEC. Do not merge the two registration paths.
+- The resulting button event-3 command route goes from associated CGUIControl+0x78 into CCommandManager::fireOnCommand and then a CCommandTarget slot +0x08. That route is not the primary CTRLobbyUI::onButtonClick slot +0x28, which owns the exact-name EventChannelBtn branch.
+- No setCommandID call or script/resource binding naming EventChannelBtn was found in the checked-in Research snapshot or the inspected Lobby root-initializer range. Because the setter is a Python/GUI Script binding and the Research snapshot does not contain every installed script/package, this is a bounded absence, not proof that no installed script can call it.
+
+### 22.3 Updated proof boundary
+
+| Property / edge | Current result |
+|---|---|
+| EventChannelBtn descriptor ControlID field | Static proof: first DWORD is 0 |
+| ImageButton zero-ID handling | Static proof: runtime GUI-manager generation/free-slot allocator assigns an ID |
+| Exact numeric runtime ControlID | Unknown without the running Client instance |
+| Root name lookup | Static proof: path lookup result stored at CTRLobbyUI+0xEC8; no binding write in that sequence |
+| setCommandID(controlId,name) API | Static proof: API registration, implementation, ControlID lookup and command-ID store at +0x54 |
+| EventChannelBtn calls setCommandID / receives a command ID | Not found in checked Research sources; installed script/runtime state remains unverified |
+| EventChannelBtn callback vector +0x1E0 | Still not established for the concrete runtime object |
+| EventChannelBtn special owner +0x208 | Still not established; scanned Lobby root stores remain limited to PC Room controls |
+| EventChannelBtn click → primary CTRLobbyUI::onButtonClick +0x28 | Still unproven |
+
+**Next concrete step:** stop trying to derive a static numeric ControlID from lobby.gui. The next discriminating evidence must identify the actual runtime EventChannelBtn object and record its generated ControlID, callback-vector count/target, final command ID, associated-control parent chain, and owner pointer. This requires either an installed-client-equivalent GUI/script package that exposes the post-load binding or a runtime observation of the loaded GUI manager. Keep callback vector, command route and owner route separate; do not connect CCommandTarget slot +0x08 to Lobby root slot +0x28 by virtual-offset similarity.
+
+**Verification boundary:** Client SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4; Research revision 9be91d63932e102f3f6e887f44d81dd665279d94; Lobby GUI blob above. Static binary/resource/API disassembly only. No production Server source, opcode, handler, ACK, SQL, database row or runtime configuration changed. No Node test, GitHub Actions run, Windows Release build, deployed DB test or live Client click test was performed.
