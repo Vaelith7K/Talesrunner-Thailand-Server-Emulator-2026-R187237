@@ -187,7 +187,8 @@ ok(frontier.includes('0x141062115') && frontier.includes('0x141062119') &&
 ok(frontier.includes('0x141243039') && frontier.includes('0x14124303E') &&
    frontier.includes('without checking root/load success'),
    'frontier must keep the parent handler continuation separate from child load success');
-ok(frontier.includes('This is not proof that the installed Client currently lacks the resource') &&
+ok(frontier.includes('not proof that the installed Client currently lacks the resource') &&
+   frontier.includes('Null can represent failure to resolve/load/register/construct the GUI root') &&
    frontier.includes('resolver result is null'),
    'frontier must preserve the conditional nature of the failure cause');
 ok(nextTasks.includes('2026-12-24 conditional selector-root failure chain') &&
