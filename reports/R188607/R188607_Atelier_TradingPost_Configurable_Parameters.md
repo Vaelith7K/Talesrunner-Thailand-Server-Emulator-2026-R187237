@@ -66,7 +66,7 @@ No start/end date, schedule, timezone, probability, reward amount, transaction f
 
 Client constructor:
 - `CTRWinterChannel2025Dlg` constructor: `0x14016BB50`.
-- It passes `script/EventChannel/Winter2025/Atelier_TradingPostData.data` to JSON/data parser `0x14022A580).
+- It passes `script/EventChannel/Winter2025/Atelier_TradingPostData.data` to JSON/data parser `0x14022A580`.
 - Returned parser/config object is stored at dialog object `this+0x268` (store observed at `0x14016C180`).
 - The Research repository stores the matching file under lower-case path `script/eventchannel/winter2025/atelier_tradingpostdata.data`; source revision and blob are recorded above. Path casing differs between the native string and Git path. This alone is not evidence of a failed load on Windows.
 
@@ -127,9 +127,9 @@ This proves these display values are locally assembled from Client config and Cl
 ### 6.1 Resource cross-check and unresolved control mismatch
 
 At the same Research revision:
-- root GUI `gui3/2025_atelier/lobby/2025_atelier_lobby.gui` (blob `5282d6ebec169a4de6b76452642d3c81837b2216`) has `MissonCount`, `ItemCount1), and `ItemCount2`; no printable `Count1`, `Count2), or `Count3` names were found in the decoded root resource;
+- root GUI `gui3/2025_atelier/lobby/2025_atelier_lobby.gui` (blob `5282d6ebec169a4de6b76452642d3c81837b2216`) has `MissonCount`, `ItemCount1`, and `ItemCount2`; no printable `Count1`, `Count2`, or `Count3` names were found in the decoded root resource;
 - referenced Sylinder GUI `gui3/2024_nightmare/lobby/2024_nightmare_lobby_sylinderdlg.gui` (blob `78d0867e7c3b1492b8a81325bb0159a7675cb177`) has `Point` and `SeasonPassBtn`, but no Count1–Count3 names;
-- Trading Post GUI `gui3/2025_atelier/lobby/2025_atelier_tradingpost.gui` (blob `7e58e632b5cc14783a77c48459552890fa797ebd`) has `ItemCount`, `Tab1`, `Tab2), and `Tab3`, but no Count1–Count3 names.
+- Trading Post GUI `gui3/2025_atelier/lobby/2025_atelier_tradingpost.gui` (blob `7e58e632b5cc14783a77c48459552890fa797ebd`) has `ItemCount`, `Tab1`, `Tab2`, and `Tab3`, but no Count1–Count3 names.
 
 This is a concrete **resource/code name mismatch in the checked Research snapshot**. Because the native code skips an absent control, it is not by itself proof that Type47 root creation or page opening fails. Possible explanations such as a partial resource snapshot, runtime-generated child tree, or different installed asset are not proven. The installed Client resource resolution must be checked before modifying GUI paths or inventing controls.
 

@@ -112,7 +112,7 @@ ok(tradingPost.includes('"Type": 101') && tradingPost.includes('"ConsumeItem": 1
    tradingPost.includes('"Type": 103') && tradingPost.includes('"ConsumeItem": 132307'),
    'Trading Post report must preserve the three exact TabInfo rows and raw field values');
 ok(tradingPost.includes('0x140CBF310') &&
-   tradingPost.includes('Client inventory quantity') &&
+   tradingPost.includes('Client-side inventory-owned-item count') &&
    tradingPost.includes('key 2') && tradingPost.includes('+0x96F0') &&
    tradingPost.includes('Type values') && tradingPost.includes('101/102/103'),
    'Trading Post report must separate inventory and Client-manager count sources from unknown Type meanings');

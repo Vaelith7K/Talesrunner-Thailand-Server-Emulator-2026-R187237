@@ -230,7 +230,7 @@ The Trading Post source `script/eventchannel/winter2025/atelier_tradingpostdata.
 - Type 102 / ConsumeItem 0 / ConsumeCondition 1700;
 - Type 103 / ConsumeItem 132307 / ConsumeCondition 100.
 
-The native helper maps condition 100 to Client inventory count and condition 1700 to Client NetClientManager `+0x96F0` key 2. It does not establish Server-side costs, rewards or transaction behavior. The JSON Type values 101/102/103 remain unassigned. See [Trading Post Configurable Parameters](R188607_Atelier_TradingPost_Configurable_Parameters.md).
+The native helper maps ConsumeCondition 100 to Client inventory count and ConsumeCondition 1700 to Client NetClientManager `+0x96F0` key 2. It does not establish Server-side costs, rewards or transaction behavior. The JSON Type values 101/102/103 remain unassigned. See [Trading Post Configurable Parameters](R188607_Atelier_TradingPost_Configurable_Parameters.md).
 
 The initializer tries to update `Count1`–`Count3` on the Type47 root; the checked Research root/Sylinder/Trading Post GUI blobs do not expose those names, but the native code skips absent controls. Record this as a resource/code mismatch requiring installed-resource/runtime confirmation, not a proven reason the Event Page is blank. The local Mission counter `MissonCount` is a different path and is present in the root GUI.
 
