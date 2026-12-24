@@ -4854,3 +4854,20 @@ RTTI/CompleteObjectLocator follow-through of `CTRCommonUIBase` constructor's nes
 Parsed the primary RTTI class-hierarchy descriptor for `CTRLobbyUI`: `CTRLobbyUI`/`CTRCommonUIBase`/`IntTRUserInterface`/`CTRCommandTarget`/`CCommandTarget` at offset0; `IUserInterfaceListener` at +0x10; `IntTRMessengerListener` +0xE8; `CProcessBottomInterface` +0xF0; `IntTRRhaonUserReportListener` +0xF8; `IntTask` +0xD78; `CTRLevelUpInterface` +0xD80; `CGUIButtonEventNotify` +0xDD0; `CTRDialogHandler@COMBINATION_SHOP` +0xDD8. The secondary `CTRCommonUIBase+0x10` vtable `0x141EC9180` (COL offset16) and `IntTRUserInterface+0x10` table `0x141D04018` both have slot+0x28 pointing to no-op `0x140029BC0`; the root's primary slot+0x28 remains `0x141242760` (`onButtonClick`). A valid click route must therefore preserve primary root offset0 or use a proven forwarding adapter.
 
 Updated report §11, G01 NEXT_TASKS and CONTINUITY. No Server production/protocol/SQL/DB/config changes, tests, Actions, builds or live Client tests. Next exact boundary: primary-root/adapter insertion or the post-constructor `CGUIButton+0x208` owner store in root GUI setup `0x14123C0A0–0x14123E3C4`, anchored by lookup helper `0x1416D72A0` and retained pointer `CTRLobbyUI+0xEC8`.
+
+
+## 2026-12-24 — G01 path resolver, generic control factory and PC Room-only owner stores
+
+Base HEAD: `2bdc0a790f22c1d8a69afa076766a0acd33160c4`  
+Client SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`  
+Research revision: `9be91d63932e102f3f6e887f44d81dd665279d94`
+
+Inspected the complete `0x1416D72A0–0x1416D724C` path resolver and child lookup helpers, anchored at Lobby root callsite `0x14123CCB1–0x14123CCD4`. The path is `SubLobbyFrame/EventChannelBtn` (literal VA `0x141EFA3C0`); the resolver returns a control pointer and root stores it at `CTRLobbyUI+0xEC8`. Helper `0x1416D6C70` compares child name strings; `0x1416D6D40` and `0x1416D6E10` search alternate integer fields. The helpers inspect tree vectors/flags but do not set `button+0x208`, command ID `+0x54` or register callbacks.
+
+Followed generic control factory `0x140132B40`: it resolves the control ID through CGUIManager (`0x141702710`), calls `CGUIButton` constructor `0x1416D44B0`, installs `CGUIFrameButton` vtable `0x141F61800`, clears auxiliary members `+0x270/+0x278/+0x280/+0x288`, then calls parent-attach helper `0x141703A10`. That helper inserts the child at parent+0x78, writes parent pointer to child+0x80, links the child and invokes child slot+0x40. `CGUIFrameButton` slot+0x40 (`0x1416F32F0`) resolves the actual GUI control by ID from button+0x50, stores auxiliary refs +0x278/+0x280/+0x288, and applies a property via the resolved object vtable+0x180. It does not assign +0x208. Base `CGUIButton` ctor leaves +0x208 null.
+
+Rechecked root-init stores: `0x14123DCE5` assigns `button+0x208 = CTRLobbyUI+0xDD0` for `PcRoomOnBtn` (literal VA `0x141CE41B0`); `0x14123DD5C` makes the same owner assignment for `PcRoomOffBtn` (literal VA `0x141CE41A0`). These are the only explicit +0x208 owner stores observed in the inspected root initializer range and both are PC Room. EventChannelBtn lookup only retains the pointer in `CTRLobbyUI+0xEC8`.
+
+Created report sections §§12–15, added this frontier to NEXT_TASKS/CONTINUITY/WORKLOG. No Server production code, opcode, request/ACK parser, SQL, DB data or runtime config changed; no tests, Actions, build, database integration or live Client click test were performed.
+
+Next exact action: trace click/input event bubbling from a `CGUIFrameButton` through parent pointer +0x80 and parent tree `SubLobbyFrame` to a primary `CTRLobbyUI` callback slot +0x28. Start from child attach `0x141703A10`, generic factory `0x140132B40`, and frame-button auxiliary initializer `0x1416F32F0`; identify the actual parent vtable and event forwarding path. Do not re-open the closed PC Room, New Alchemist, BottomBar, Trading Item Rate, capture/render or layout candidates without a new direct xref.

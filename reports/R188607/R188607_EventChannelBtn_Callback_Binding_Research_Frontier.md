@@ -193,3 +193,59 @@ The primary `CTRLobbyUI` hierarchy was re-parsed from its COL/CHD (`CTRLobbyUI` 
 The `CTRCommonUIBase` secondary vtable at `0x141EC9180` has COL offset `+0x10`; its slot `+0x28` points to `0x140029BC0`, a single `ret 0` no-op stub. The corresponding `IntTRUserInterface` secondary vtable at `0x141D04018` has the same slot `+0x28` no-op. The primary `CTRLobbyUI` vtable remains distinct: slot `+0x28` is `0x141242760` (`onButtonClick`). Therefore do not use the `IUserInterfaceListener+0x10` secondary subobject as if it were the primary button callback; a registration route must either store the primary `CTRLobbyUI*` or an adapter that explicitly forwards to it.
 
 **Updated implementation boundary:** `0x140FC0F20` is now closed as a BottomBar constructor path, not the root click registration. Continue from the primary root pointer/adapter insertion and the actual control-owner store. Do not reopen the nested BottomBar, secondary no-op vtable, or the already excluded PC Room/New Alchemist/Capture/layout candidates without a new direct xref.
+
+
+## 12. Root control lookup `0x1416D72A0` is a tree/path resolver, not a callback binder
+
+A full disassembly of `0x1416D72A0–0x1416D724C` and its child search helpers was inspected, using the exact Lobby callsite for `SubLobbyFrame/EventChannelBtn` as the anchor.
+
+- At root-init callsite `0x14123CCB1–0x14123CCD4`, Lobby builds the path string from literal VA `0x141EFA3C0` (`SubLobbyFrame/EventChannelBtn`), calls `0x1416D72A0` with the GUI tree root in RCX and the temporary path string in RDX, and stores the returned pointer at `CTRLobbyUI+0xEC8`.
+- `0x1416D72A0` parses the path into components and walks the existing GUI child tree. Its child lookup helpers include `0x1416D6C70` (match child name string against the child record's string field), `0x1416D6D40` (match an additional integer/control attribute plus name), and `0x1416D6E10` (match another integer-keyed control entry). The resolver returns the found control pointer or null.
+- These helpers inspect flags and child arrays at the current GUI node (including its `+0x88/+0x98` child-vector bookkeeping and child string/ID fields). They do not write `CGUIButton+0x208`, do not write command ID `+0x54`, and do not call a listener/command registration API. The only object stores in the `0x14123CCB1` path are the returned pointer to `CTRLobbyUI+0xEC8` and temporary string cleanup.
+
+Therefore the native root lookup proves that Lobby can find and retain the named control; it does not bind its click to `CTRLobbyUI::onButtonClick`.
+
+## 13. Generic CGUIFrameButton factory/parent attach does not assign the callback owner
+
+The generic control-creation path was checked separately so the absence of a root-init setter is not mistaken for a universal constructor behavior:
+
+- Factory `0x140132B40` resolves the numeric control ID through `CGUIManager` (`0x141702710`, tables `+0x50/+0x78`) and validates control flag `0x100`.
+- It allocates the 0x290-byte frame-button object, calls base `CGUIButton` constructor `0x1416D44B0` with that control ID, installs `CGUIFrameButton` primary vtable `0x141F61800`, and initializes its auxiliary members `+0x270/+0x278/+0x280/+0x288`.
+- It then calls `0x141703A10(parent, button, resolvedControl)`. That method inserts the button pointer into the parent's child vector at `parent+0x78`, stores the parent pointer in `button+0x80`, links the child into the parent's attached-child list and calls the button's virtual slot `+0x40`.
+- The `CGUIFrameButton` slot `+0x40` implementation is `0x1416F32F0`. It reads the control ID from `button+0x50`, resolves the GUI object through `CGUIManager`/`0x140194E40`, stores auxiliary control/property objects at `button+0x278`, `+0x280`, and `+0x288`, then invokes a method through the resolved object vtable `+0x180` to apply a property. It does not write `button+0x208`.
+- Base constructor `0x1416D44B0` initializes `button+0x208` to null (instruction `0x1416D458A`). Neither the generic factory nor the parent-attach helper/slot+0x40 initializer assigns a callback owner to this field.
+
+This establishes a useful negative boundary: generic control creation/attachment supplies the parent pointer (`+0x80`) and auxiliary resource bindings, but it does not automatically populate the special owner field `+0x208`. A later parent-specific store or a separate event-routing mechanism is required.
+
+## 14. Exact root-init owner stores are PC Room only in the inspected section
+
+The root initializer range `0x14123C0A0–0x14123E3C4` was re-read around every explicit `+0x208` store:
+
+| Store | Control name | Owner written | Meaning established by string/RTTI context |
+|---|---|---|---|
+| `0x14123DCE5` | `PcRoomOnBtn` (literal VA `0x141CE41B0`) | `CTRLobbyUI+0xDD0` | `CGUIButtonEventNotify` PC Room handler |
+| `0x14123DD5C` | `PcRoomOffBtn` (literal VA `0x141CE41A0`) | `CTRLobbyUI+0xDD0` | Same PC Room handler |
+
+By contrast, the EventChannelBtn lookup at `0x14123CCB1–0x14123CCD4` only stores the returned control pointer at `CTRLobbyUI+0xEC8`; it does not write `control+0x208` in that sequence. This does not prove there is no later setter elsewhere, but it prevents the two PC Room assignments from being reused as proof for EventChannelBtn.
+
+## 15. New proof boundary and next concrete path
+
+| Edge | Status |
+|---|---|
+| `0x1416D72A0` path lookup → returned EventChannelBtn pointer | Static proof; tree lookup only |
+| Returned pointer stored at `CTRLobbyUI+0xEC8` | Static proof |
+| Path lookup attaches callback/owner | Not observed; helper is a lookup-only resolver |
+| Generic `CGUIButton` constructor → `button+0x208=null` | Static proof |
+| Generic `CGUIFrameButton` factory + parent attachment | Static proof; writes parent at +0x80 and property refs at +0x278/+0x280/+0x288 |
+| Generic factory or slot+0x40 init → owner at +0x208 | Not observed |
+| Root init `+0x208` stores | Only PcRoomOnBtn/PcRoomOffBtn → `CTRLobbyUI+0xDD0` in inspected range |
+| EventChannelBtn visible click → primary `CTRLobbyUI::onButtonClick` | Still unproven |
+
+**Resume from this exact frontier:**
+
+1. Trace the click/input event path for a `CGUIFrameButton` using its parent pointer at `+0x80`, especially whether the event bubbles through the `SubLobbyFrame` parent chain to the primary Lobby object; do not confuse slot `+0x78` command dispatch with `CTRLobbyUI::onButtonClick` at slot `+0x28`.
+2. Identify the runtime type/vtable of `SubLobbyFrame` from the GUI parser/control registry and follow the event callback of that parent. The parent child-vector attachment routine is `0x141703A10`; the control factory is `0x140132B40`; the frame-button auxiliary setup is `0x1416F32F0`.
+3. Compare a known button that reaches an `IntTRUserInterface::onButtonClick` override and trace the same input/event entry path back to the root parent. A new direct callsite or runtime event edge is required before joining it to `CTRLobbyUI`.
+4. If no bubbling route is present, search for a parent-specific primary-root/adapter store after GUI tree creation. Do not reopen PC Room, New Alchemist, BottomBar, Trading Item Rate, Capture/render or layout candidates without a new direct xref.
+
+No production Server source, opcodes, packet handlers, ACK serializers, SQL, DB data or runtime config changed. No Client execution, source tests, Actions, Release build, DB test or live click test was performed in this batch.
