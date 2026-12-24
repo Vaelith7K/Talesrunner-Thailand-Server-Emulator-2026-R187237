@@ -8,6 +8,8 @@ Historical detailed queue preserved verbatim: `.ai/archive/NEXT_TASKS_pre_regist
 
 > **2026-12-24 timing correction:** LobbyChannelDlgEvent.gui is preloaded during CTRLobbyUI initialization via the main Lobby root's ChannelModeDlgBase anchor (0x14123CA1F → 0x14123CA60 → 0x14122E8C2). The EventChannelBtn mode-2 branch later only shows the cached root. Capture the resolver and child +0x10 during Lobby entry, not just after clicking. Do not confuse ChannelBonusBase with ChannelModeDlgBase. Resolver null is not synonymous with missing file: distinguish provider/read, TRGUIDescFile type, version +0x15C > 6, internal descriptor pointer and non-Dialog branches. Full detail: Frontier §28 / Native Trace §14.
 
+> **2026-12-24 TypeID47 pre-factory gate:** a non-null selector root is not enough. Loader 0x1410620D0 can skip a descriptor for missing registry context/control, child +0x28 capacity >=4, or AL=0 from 0x141058C50. TypeID47's validator branch looks up useCompetitionEvent in a global tree and requires its indirect accessor result ==0x22; this is not a TRUE string test. Key provider/value and 0x22 meaning are unknown. Capture predicate 0x141058C50 at the TypeID47 call (0x1410621E3), then factory 0x141059330 and constructor 0x14105ACA0. Parameter details: Selector Configurable Parameters §9 / Frontier §29.
+
 Do not start Type155, Type49, MyRoom, PC Room, Emblem, or unrelated system implementation while G01 is active. Their findings remain preserved and are registered under their owning group in `.ai/WORK_REGISTRY.md`.
 
 ### G01 task sequence

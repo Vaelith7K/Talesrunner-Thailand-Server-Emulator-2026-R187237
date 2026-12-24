@@ -546,3 +546,14 @@ The selector child is initialized before EventChannelBtn is clicked:
 Resolver null also does not equal "file missing": the inspected failure classes include provider/open-read failure, wrong TRGUIDescFile type, version greater than loader support (+0x15C > 6), missing internal descriptor pointer, and non-Dialog resolved object. Exact error strings and callsites are documented in Native NameDispatch Trace §14 and Callback Binding Frontier §28.
 
 Resume point: observe Lobby initialization rather than waiting until a click: 0x14123CA1F / 0x14123CA60 → 0x14122E8C2 → resolver 0x1413E1CA0 → child +0x10 write. If root is non-null, continue to the later cached-root show, descriptor vector and TypeID factory. This corrects the observation timing in Frontier §26; it does not establish which branch fails in the user's installed Client.
+
+
+## 2026-12-24 — TypeID47 pre-factory setting gate discovered
+
+The descriptor loader has record-level skip conditions after the child root is loaded: missing registry context, missing named child control, child +0x28 capacity >=4, and a TypeID predicate that returns false. The predicate is called at 0x1410621E3 before factory 0x141059330.
+
+For TypeID47, predicate 0x141058C50 looks up the exact key useCompetitionEvent in a tree at the object returned by 0x14003B050 (+0x93C8), calls an indirect routine through 0x141C67320 on the associated value, and requires the returned EBX to equal 0x22 (0x141059287). This is not the TRUE string check used by another TypeID branch. The actual provider, key-associated runtime value, accessor meaning and 0x22 semantics remain unknown.
+
+If the predicate returns false, the TypeID47 descriptor is silently skipped before factory; thus a non-null selector root still does not guarantee a CTRWinterChannel2025Dlg object or its raw2169/raw2170 activation requests. If it returns true, factory has its own registry count/pointer/duplicate gates. See Selector Configurable Parameters §9, Native Trace §15, and Frontier §29.
+
+GitHub code searches for useCompetitionEvent returned no hits in Research, active Emulator or legacy 2021 repositories. This does not prove the installed Client has no runtime source. Do not set the key to TRUE or 0x22 and do not change Server code before capturing the installed Client's lookup result and predicate AL.

@@ -144,3 +144,84 @@ A separate generic event path in `0x140D483F0–0x140D48530` also obtains `CTRLo
 **Missing source boundary:** Research revision `9be91d63932e102f3f6e887f44d81dd665279d94` does not contain `gui/lobby/LobbyChannelDlgEvent.gui`. Therefore the actual child descriptor rows, including whether it declares TypeID47, and their control names cannot yet be verified from the checked-in resource tree. Catalogue row `2025Atelier,45,47` independently establishes the catalogue type but is not a replacement for that missing GUI descriptor.
 
 Cross-reference: `reports/R188607/R188607_EventChannelBtn_Native_NameDispatch_Trace.md` and `reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md`.
+
+
+## 9. TypeID47 pre-factory predicate — useCompetitionEvent lookup
+
+This section records a Client-side setting lookup that can prevent a TypeID47 custom-control descriptor from reaching the factory, even when the Lobby Channel GUI root is non-null. It is separate from the Type47 dialog's later PartyType 148/149 activation predicate.
+
+### 9.1 Descriptor loader order and record-level filters
+
+Client function 0x1410620D0 processes the child context's custom descriptor vector:
+
+1. Child GUI root at context +0x10 must be non-null.
+2. The custom registry/context pointer at child +0x18 must be non-null.
+3. Descriptor vector begin/end are read from registry +0x40/+0x48, with record stride 0x28 bytes.
+4. Each record's control-name descriptor begins at record +0x08 and is resolved against the GUI root by 0x1416D6E10. A null control result skips only that record and advances to the next descriptor (0x1410621CD → 0x1410623B1).
+5. The loader checks child-context +0x28 against 4; if already >=4, it skips factory handling for that record.
+6. The first DWORD in the descriptor is passed in EDX to predicate 0x141058C50 at callsite 0x1410621E3. If AL is false, the loader skips that record (0x1410621E8–0x1410621EA).
+7. Only after a true predicate does the loader continue layout setup and call factory 0x141059330 at 0x1410622D1.
+8. The loader then inserts the TypeID/control association through 0x141063960 at 0x14106235F.
+
+A non-null root is necessary, but not sufficient for TypeID47 construction. These are distinct record-level filters, not necessarily total dialog-load failures.
+
+### 9.2 Exact TypeID47 key lookup
+
+The Client function 0x141058C50 is a pre-factory boolean predicate. It rejects TypeID zero and TypeIDs >=0x30. TypeID47 (0x2F) takes a distinct branch:
+
+- The descriptor loader calls it at 0x1410621E3 with the descriptor's first DWORD (TypeID) in EDX.
+- The TypeID47 branch begins at 0x141059022.
+- That branch constructs the exact key string useCompetitionEvent from Client read-only data at VA 0x141CD8B38.
+- It obtains an object through 0x14003B050 and traverses a tree at that object's +0x93C8 to find the key.
+- The associated value is processed through an indirect call at slot 0x141C67320; returned EAX is copied into EBX.
+- At 0x141059287 the TypeID47-specific decision compares EBX with 0x22 and sets the returned boolean. AL is returned at 0x1410592DA.
+
+**Evidence boundary:** this proves a setting-tree lookup for useCompetitionEvent and a predicate condition that the intermediate accessor result equals 0x22. It does not prove the stored configuration source, the meaning/type of the indirect accessor's return, the runtime value, or the business meaning of 0x22. The comparison constant is not proven to be the raw config value, an Event Channel type, opcode, PartyType, feature-flag literal, or value to write into a file. Do not infer TRUE/false semantics from the key name.
+
+### 9.3 Rejection consequence
+
+When 0x141058C50 returns AL=0 for a TypeID47 descriptor, 0x1410620D0 branches to its record-skip path without calling 0x141059330 for that record. Other descriptors can continue through the loop. Therefore, even with a successfully loaded LobbyChannelDlgEvent.gui root, a failed TypeID47 preflight can leave the dialog without a CTRWinterChannel2025Dlg object from that descriptor. The Type47 activation function 0x14016CCC0 is then not entered through that object, so its raw2169 Group23 / raw2170 command4 bootstrap is not emitted by this descriptor route.
+
+### 9.4 Independent factory checks
+
+A true predicate is not a guarantee of object creation. Factory 0x141059330 has further checks:
+
+- TypeID is nonzero and less than 0x30.
+- Registry count at +0x08 is below 4.
+- Registry pointer at +0x68 is non-null.
+- An already-populated registration for the same TypeID can take an early-return path rather than creating another object.
+- The TypeID translation table at 0x14105950C and relative jump table at 0x1410594F8 route TypeID47 to selector 3 and constructor branch 0x14105941E → 0x14105ACA0.
+- The Type47 concrete constructor chain is 0x14105ACA0 → 0x14016BB50, creating/reusing CTRWinterChannel2025Dlg.
+
+The loader's child-context +0x28 capacity comparison and the factory registry's own +0x08 count check are separate gates.
+
+### 9.5 Parameter inventory and provenance
+
+| Parameter / datum | Raw evidence | Owner / mutability | Impact | Unknowns / safe handling |
+|---|---|---|---|---|
+| Setting key | useCompetitionEvent | Looked up by Client code in a global tree | Selects the TypeID47-specific predicate branch | Actual file/resource/script that populates the tree is not identified |
+| Key-associated value | Not available from checked resource or live process | Runtime setting data; exact owner/mutability unknown | Feeds an indirect routine whose return is tested by the predicate | Raw stored value, type and accessor semantics are unknown |
+| Predicate comparison | EBX == 0x22 at 0x141059287 | Embedded Client executable logic | Determines whether TypeID47 passes this pre-factory predicate | Meaning of 0x22 is unknown; do not set it as a config value |
+| Predicate output | AL at 0x1410592DA | Client-side boolean | False skips the TypeID47 descriptor before factory | Does not bypass capacity, registry, constructor or later PartyType gates |
+| Descriptor capacity | child context +0x28 compared with 4 at 0x1410621D6 | Client child-context state | Can skip descriptor factory path when already >=4 | Exact external label/meaning is unassigned |
+| Factory registry constraints | registry +0x08 <4; registry +0x68 non-null at 0x141059358–0x14105936A | Client registry state | Can suppress object creation after predicate success | Runtime occupancy and initialization state are not available |
+
+Source provenance:
+- Client binary SHA-256: 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4.
+- Key literal VA 0x141CD8B38; predicate 0x141058C50; TypeID47 branch 0x141059022–0x1410592DA.
+- Predicate callsite 0x1410621E3 in descriptor loader 0x1410620D0.
+- Factory 0x141059330; TypeID47 table branch 0x14105941E; constructor 0x14105ACA0 → 0x14016BB50.
+- GitHub code searches for useCompetitionEvent returned zero hits in the checked Research repository, active Emulator repository, and legacy TRTH_SERVER_2021 repository. This bounded source-index result does not prove that the installed Client or an untracked/external package has no setting provider.
+- No runtime value, configuration file path, Server-side counterpart, SQL field, DB source, unit, schedule or timezone has been identified.
+
+### 9.6 Runtime capture required before config or Server changes
+
+For one installed R188607 Client process, capture:
+
+1. At 0x1410621E3, confirm EDX=0x2F and record whether 0x141058C50 returns AL=0 or 1.
+2. Inside 0x141058C50, capture the object returned by 0x14003B050, the key lookup for useCompetitionEvent in tree +0x93C8, the associated value, indirect call result EAX/EBX and final comparison with 0x22.
+3. If AL=0, record that the TypeID47 descriptor is skipped before factory; capture other descriptor records separately.
+4. If AL=1, continue to 0x141059330 and record registry +0x08 count, +0x68 pointer, duplicate TypeID lookup and constructor branch/return.
+5. Only after a Type47 object is confirmed should the later PartyType 148/149 gate and activation requests be treated as the next gate.
+
+Do not set useCompetitionEvent to TRUE or 0x22, invent a config entry, or modify Server ACK/PartyType behavior based solely on this static predicate. The next task is to locate the runtime setting provider/value and observe the validator result, not guess a resource edit.

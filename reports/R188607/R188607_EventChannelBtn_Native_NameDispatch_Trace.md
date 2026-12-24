@@ -358,3 +358,39 @@ All can yield a null GUI root. The current static evidence does not prove file-n
 Correct live breakpoint order: Lobby constructor / ChannelModeDlgBase lookup → 0x14122E8C2 child preload → 0x1413E1CA0 result and child +0x10 write → provider/type/version diagnostic → later 0x14122EA70 cached-root show → 0x1410620D0 descriptor/TypeID stage.
 
 The visible ImageButton callback registration and selector row → TypeID47 handoff remain separate, unresolved edges. No live click, user-installed resource package, or runtime trace was available in this pass.
+
+
+## 15. 2026-12-24 — Descriptor preflight and TypeID47 useCompetitionEvent gate
+
+The non-null cached child root is only the first prerequisite. The descriptor loader contains additional record-level filters before calling the TypeID factory.
+
+### 15.1 Descriptor record processing
+
+At 0x1410620D0:
+- child root context +0x10 null returns before enumeration;
+- child custom context +0x18 null also returns before enumeration;
+- descriptor vector begin/end are read from custom context +0x40/+0x48, with record stride 0x28;
+- record control-name data begins at +0x08 and is resolved by 0x1416D6E10 against child root +0x10;
+- a missing control is skipped at 0x1410621CD → 0x1410623B1;
+- child context +0x28 is compared with 4 at 0x1410621D6–0x1410621DB; a value >=4 skips the record's factory path;
+- record first DWORD is passed as EDX to 0x141058C50 at 0x1410621E3. AL=0 skips the record at 0x1410621E8–0x1410621EA;
+- after AL=1, layout setup continues and factory 0x141059330 is called at 0x1410622D1;
+- the loader inserts the TypeID/control association through 0x141063960 at 0x14106235F.
+
+These are record-level skips, not necessarily total dialog-load errors.
+
+### 15.2 TypeID47 has a distinct settings-key predicate
+
+In validator 0x141058C50, TypeID47 (0x2F) branches to 0x141059022. The code builds the exact key string useCompetitionEvent from Client VA 0x141CD8B38, obtains an object through 0x14003B050, and traverses a tree at that object's +0x93C8.
+
+The key-associated entry is passed to an indirect call through slot 0x141C67320; EAX is copied into EBX. The TypeID47-specific branch compares EBX with 0x22 at 0x141059287, sets the predicate boolean with sete, and returns AL at 0x1410592DA.
+
+This is **not** the TRUE string comparison seen in a different TypeID branch. For TypeID47, the proven condition is the indirect accessor result equals 0x22. The raw stored value, provider/source file, accessor meaning, and semantic interpretation of 0x22 remain unknown.
+
+If the predicate returns false, the descriptor is skipped before factory 0x141059330. It can therefore prevent Type47 object creation and its raw2169 Group23/raw2170 command4 bootstrap even when the child root is non-null.
+
+### 15.3 Factory is another independent gate
+
+Factory 0x141059330 checks TypeID nonzero and <0x30, registry count at +0x08 below 4, registry pointer +0x68 non-null, and existing same-TypeID registration state. TypeID47 routes through table selector 3 to 0x14105ACA0 → 0x14016BB50. A passing predicate is not proof of factory insertion.
+
+Full source provenance, parameter ownership, unknown values and runtime capture sequence are in R188607_Lobby_Channel_Selector_Configurable_Parameters.md §9. No installed resource/config runtime value was available in this pass.

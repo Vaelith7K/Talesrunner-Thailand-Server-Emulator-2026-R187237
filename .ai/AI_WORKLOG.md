@@ -5048,3 +5048,23 @@ Created the separate configurable-parameter report `R188607_Atelier_TradingPost_
 ### Change and verification boundary
 - Updated Frontier §28, Native Trace §14, Control Separation, NEXT_TASKS, Continuity and its static acceptance guard.
 - No Server production code, opcode/ACK, SQL/DB, runtime configuration, Client binary/resource or test data changed. No Node execution, Actions, Release build, deployed DB or live Client test was performed.
+
+
+## 2026-12-24 — G01 TypeID47 descriptor preflight and useCompetitionEvent predicate
+
+### Descriptor loader 0x1410620D0
+- Child root +0x10 and custom context +0x18 must both be non-null before descriptor iteration.
+- Descriptor vector is custom context +0x40/+0x48; record stride 0x28.
+- Control name at record +0x08 is resolved through 0x1416D6E10 against the child GUI root. A null control skips only that record (0x1410621CD → 0x1410623B1).
+- Child context +0x28 is compared against 4; >=4 skips the record factory path.
+- Record first DWORD (TypeID) is passed in EDX at 0x1410621E3 to pre-factory validator 0x141058C50. AL=0 skips record. AL=1 continues layout work, then factory 0x141059330; association is inserted through 0x141063960 at 0x14106235F.
+### TypeID47-specific key
+- TypeID47 (0x2F) takes validator branch 0x141059022 and constructs exact key useCompetitionEvent from VA 0x141CD8B38.
+- Object returned from 0x14003B050 has a searched tree at +0x93C8. The associated value path invokes an indirect routine through slot 0x141C67320; EAX is copied to EBX.
+- TypeID47's final branch compares EBX == 0x22 at 0x141059287, sets AL and returns at 0x1410592DA. Do not confuse it with the literal TRUE comparison used on another TypeID path. The raw stored value, configuration provider, indirect accessor semantics and 0x22 meaning remain unknown.
+- If AL=0, the TypeID47 descriptor is skipped before factory even when the GUI root is non-null. A true validator still does not bypass factory 0x141059330 checks: TypeID range, registry +0x08 count <4, registry +0x68 non-null, duplicate-TypeID state, and constructor object pointer. TypeID47 maps to 0x14105ACA0 → 0x14016BB50.
+### Provenance / source search / boundary
+- Code searches for useCompetitionEvent: 0 hits in Research, active Emulator and legacy TRTH_SERVER_2021 repos. This is not evidence that the installed Client has no external/runtime configuration provider.
+- Detailed separate parameter record: reports/R188607/R188607_Lobby_Channel_Selector_Configurable_Parameters.md §9.
+- Updated Frontier §29, Native Trace §15, Control Separation, NEXT_TASKS, Continuity and static acceptance guard.
+- No runtime setting value, installed resource package, Server/SQL change, Node execution, Actions, Windows build, DB validation or live Client result was obtained/performed.

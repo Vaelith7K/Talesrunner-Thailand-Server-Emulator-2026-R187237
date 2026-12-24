@@ -676,3 +676,12 @@ Do not wait for EventChannelBtn click to set the first resource breakpoint. CTRL
 Resolver null has multiple possible sources: provider/open-read failure, non-TRGUIDescFile type, version [+0x15C] > 6, null internal descriptor pointer, or non-Dialog resolved object. Do not call it file-not-found without a runtime/index diagnostic. The actionable capture sequence begins during Lobby entry at 0x14123CA1F/0x14123CA60 and 0x14122E8C2, then resolver 0x1413E1CA0 and child +0x10; only afterward observe click mode 2 and the descriptor loader.
 
 Full address/source record: Frontier §28 and Native NameDispatch Trace §14. Installed resource/runtime evidence is still missing; the installed Client failure branch is unverified.
+
+
+## 2026-12-24 — TypeID47 pre-factory useCompetitionEvent gate
+
+A successful selector root load still does not guarantee TypeID47 construction. Child descriptor loader 0x1410620D0 skips records for missing +0x18 context, missing named child control, child +0x28 capacity >=4, or predicate AL=0 from 0x141058C50. The predicate receives descriptor TypeID in EDX at callsite 0x1410621E3.
+
+For TypeID47, 0x141058C50 enters 0x141059022, builds the exact key useCompetitionEvent (VA 0x141CD8B38), searches the tree at object returned by 0x14003B050 (+0x93C8), passes the associated value through the indirect routine at 0x141C67320, and accepts only when returned EBX == 0x22 (0x141059287). This is not the TRUE-string test used by another TypeID branch. Source/provider, stored value, accessor semantics and 0x22 meaning are not known. Do not set a value or make Server changes from this static evidence.
+
+If the predicate passes, factory 0x141059330 still checks TypeID bounds, registry count <4, registry +0x68 and existing same-TypeID entry before TypeID47 constructor 0x14105ACA0 → 0x14016BB50. Resume at installed runtime capture: predicate call/result, key-tree entry/value, factory registry state, then constructor/object registration. Exact provenance: Frontier §29, Native Trace §15, Selector Configurable Parameters §9.

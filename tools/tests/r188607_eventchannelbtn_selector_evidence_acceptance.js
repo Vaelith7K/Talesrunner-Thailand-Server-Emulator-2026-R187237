@@ -250,6 +250,41 @@ ok(continuity.includes('Critical timing correction: selector GUI is preloaded at
    continuity.includes('0x1413E1CA0'),
    'continuity must preserve the corrected pre-click preload breakpoint sequence');
 
+
+ok(selector.includes('## 9. TypeID47 pre-factory predicate') &&
+   selector.includes('useCompetitionEvent') &&
+   selector.includes('0x1410621E3') &&
+   selector.includes('0x141059287') &&
+   selector.includes('EBX == 0x22') &&
+   selector.includes('business meaning of 0x22 are not established'),
+   'selector parameter report must preserve the TypeID47 setting predicate and unresolved result semantics');
+ok(selector.includes('not proven to be the raw config value') &&
+   selector.includes('Do not set useCompetitionEvent to TRUE or 0x22'),
+   'parameter report must not convert the 0x22 comparison into a guessed raw config value');
+ok(frontier.includes('## 29. TypeID47 can be skipped by a distinct pre-factory useCompetitionEvent predicate') &&
+   frontier.includes('0x1410621E3') &&
+   frontier.includes('0x141058C50') &&
+   frontier.includes('0x141059330') &&
+   frontier.includes('Other custom descriptors may still be processed'),
+   'frontier must preserve record-level predicate skip before TypeID factory');
+ok(native.includes('## 15. 2026-12-24') &&
+   native.includes('TRUE string comparison seen in a different TypeID branch') &&
+   native.includes('registry count at +0x08 below 4'),
+   'native trace must separate TypeID47 predicate from other TypeID logic and factory guards');
+ok(status.includes('TypeID47 pre-factory setting gate discovered') &&
+   status.includes('not the TRUE string check used by another TypeID branch') &&
+   status.includes('Do not set the key to TRUE or 0x22'),
+   'G01 status must not promote the setting name or comparison constant into a guessed value');
+ok(nextTasks.includes('TypeID47 pre-factory gate') &&
+   nextTasks.includes('Key provider/value and 0x22 meaning are unknown') &&
+   nextTasks.includes('0x141058C50') &&
+   nextTasks.includes('0x141059330'),
+   'active NEXT_TASKS must resume from predicate result and factory registry rather than protocol edits');
+ok(continuity.includes('TypeID47 pre-factory useCompetitionEvent gate') &&
+   continuity.includes('returned EBX == 0x22') &&
+   continuity.includes('Do not set a value'),
+   'continuity must preserve the TypeID47 setting lookup and unknown value boundary');
+
 console.log('R188607 Event Channel selector evidence-boundary acceptance: PASS');
 console.log('INFO: static report guard only; visible click, selected row, live TypeID47 activation and Client behavior remain unverified.');
 
