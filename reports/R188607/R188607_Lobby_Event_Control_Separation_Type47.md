@@ -508,3 +508,14 @@ The Research recursive tree at main revision 9be91d63932e102f3f6e887f44d81dd6652
 The unresolved boundary is unchanged: static native exact-name branch → dialog activation is proven, but visible ImageButton → primary root callback, actual selector descriptors/TypeID47 presence, and row-click → Type47 context dispatch remain unproven. The missing GUI file may still exist in the installed Client package. Full address/blob/tree evidence and next steps: [EventChannelBtn Callback Binding Research Frontier](R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md) §§24–25.
 
 No Server production source, opcode, ACK, SQL, DB or runtime configuration changed. No Node test, Actions run, Release build or live Client test was performed.
+
+
+## 2026-12-24 — Conditional LobbyChannelDlgEvent root-load failure chain
+
+The Client root loader `0x141061BC0` calls resolver `0x1413E1CA0` at `0x141061C67` and stores its result at child context `+0x10` (`0x141061C6C`). If that value is null, the loader enters the `ERR_INIT_USER_INTERFACE` branch (key VA `0x141CE4118`) and passes the constructed message text to generic message-UI routine `0x14136D6B0`. That generic routine separately tries to resolve `gui\\message.gui` and instantiate a `CGUIAnimatorScaleUpFadeIn`; it is not proven to be a guaranteed modal or visible error.
+
+The child descriptor loader `0x1410620D0` checks `+0x10` at `0x141062115` and jumps to its cleanup/return at `0x141062987` if null, before descriptor iteration or factory `0x141059330`. The parent EventChannelBtn handler calls it at `0x141243039`, then resumes at `0x14124303E` without checking that root pointer or a success result. Therefore, **if** the installed Client resolver returns null, it attempts an initialization error, builds no selector descriptors/TypeID47 object from that context, and the parent continues other Lobby work. That Type47 route then cannot emit its own raw2169 Group23/raw2170 command4 bootstrap requests.
+
+This is a strong conditional Client-side explanation for a missing selector/page, not proof that the installed Client resource is absent: the null can represent a broader resolver/load/registration/construction failure, and the Research tree absence is not installed-package evidence. Full address-level trace and the exact live discriminator are in [EventChannelBtn Callback Binding Research Frontier](R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md) §26.
+
+No Server source, opcode, ACK, SQL, DB, or runtime configuration changed. No build or live Client verification is claimed.

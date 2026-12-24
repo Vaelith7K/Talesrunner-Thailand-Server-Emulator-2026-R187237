@@ -4983,3 +4983,26 @@ Created the separate configurable-parameter report `R188607_Atelier_TradingPost_
 ### Change / verification boundary
 - Documentation and static-evidence acceptance guard only; no production Server source, opcode map, request/ACK parser, SQL, DB content or runtime configuration changed.
 - No Node test execution, GitHub Actions run, Windows Release build, deployed DB check or live Client click test was performed.
+
+
+## 2026-12-24 — G01-001/002 conditional child selector-root load failure
+
+### Verified Client control flow
+- Target EXE remains SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Child context setup calls root loader `0x141061BC0` from `0x14122E8C2`.
+- Root loader calls resolver `0x1413E1CA0` at `0x141061C67`, then writes RAX to child context `+0x10` at `0x141061C6C`. Test at `0x141061CC1–0x141061CC4`: non-null branches to successful setup at `0x141061E4A`; null enters error-construction path beginning `0x141061CCA`.
+- Error key literal `ERR_INIT_USER_INTERFACE` is at VA `0x141CE4118`; constructed text is passed to `0x14136D6B0` at `0x141061DE4`.
+- Generic message routine `0x14136D6B0` independently resolves `gui\\message.gui` at `0x14136D7A7`; its non-null path locates control `Message` (VA `0x141CB55B0`), constructs `CGUIAnimatorScaleUpFadeIn` (vtable `0x141E7B860`) and passes supplied text to virtual slot +0x30. Treat as a generic animated message UI attempt, not guaranteed modal/visible error.
+- Descriptor loader `0x1410620D0`: null child context root `+0x10) is tested at `0x141062115`; branch `0x141062119) goes to common cleanup/return `0x141062987–0x1410629B8), before descriptor iteration at `0x141062170) and factory call `0x1410622D1 → 0x141059330).
+- Parent click handler `CTRLobbyUI::onButtonClick` calls child manager mode 2 at `0x14124301A–0x141243026), loads child context at `0x14124302B), checks the context object (not its root) at `0x141243032–0x141243035`, and calls descriptor loader at `0x141243039`. It resumes at `0x14124303E) without checking child root `+0x10), a return status, or a Type47 object.
+- Conditional consequence: if the installed Client resolver returns null, the selector descriptor loader returns before TypeID factory, so no TypeID47 dialog is built from that context. The Type47-specific activation requests raw2169 Group23 and raw2170 command4 are therefore not sent by this route. Parent Lobby UI work can continue regardless.
+- The null result must not be called file-not-found without runtime/resource evidence; it can represent resolution/load/registration/construction failure. Research tree absence is not proof the installed package lacks the asset.
+
+### Live discriminator and implementation boundary
+- Inspect the installed `gui/lobby/LobbyChannelDlgEvent.gui` or capture, on the same click/session, the resolver result, child-context +0x10, `ERR_INIT_USER_INTERFACE`, and whether raw2170 nested command4 is ever emitted.
+- No ACK/handler/DB patch is justified for this path while it can fail before a Type47 object is created and before raw requests are sent.
+- Full trace: `reports/R188607/R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md` §26; summary: `reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md`.
+
+### Change / verification boundary
+- Static Client disassembly/report/test-source update only. No Server production code, opcode, ACK, SQL, DB or runtime configuration changed.
+- Acceptance test source was extended but not executed; no Actions, Windows Release build, DB integration or live Client click test was run.

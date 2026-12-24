@@ -171,6 +171,32 @@ ok(!continuity.includes('continues through selector creation (0x1410620D0) and s
 ok(continuity.includes('Native handler/loader route is statically confirmed; visible click and row handoff are not') &&
    continuity.includes('Frontier §§24–25'),
    'continuity must carry the corrected proof boundary forward');
+
+ok(frontier.includes('## 26. Selector GUI resource-resolution failure suppresses the descriptor/Type47 path') &&
+   frontier.includes('0x141061C67') && frontier.includes('0x1413E1CA0') &&
+   frontier.includes('0x141061C6C') && frontier.includes('0x141CE4118') &&
+   frontier.includes('ERR_INIT_USER_INTERFACE'),
+   'frontier must preserve the child-root resolver null path and exact initialization-error key');
+ok(frontier.includes('0x141061DE4') && frontier.includes('0x14136D6B0') &&
+   frontier.includes('gui\\\\message.gui') && frontier.includes('CGUIAnimatorScaleUpFadeIn'),
+   'frontier must distinguish the generic animated message UI path from a guaranteed visible modal');
+ok(frontier.includes('0x141062115') && frontier.includes('0x141062119') &&
+   frontier.includes('0x141062987') && frontier.includes('0x1410622D1') &&
+   frontier.includes('0x141059330'),
+   'frontier must assert the descriptor loader returns before TypeID factory when child root is null');
+ok(frontier.includes('0x141243039') && frontier.includes('0x14124303E') &&
+   frontier.includes('without checking root/load success'),
+   'frontier must keep the parent handler continuation separate from child load success');
+ok(frontier.includes('This is not proof that the installed Client currently lacks the resource') &&
+   frontier.includes('resolver result is null'),
+   'frontier must preserve the conditional nature of the failure cause');
+ok(nextTasks.includes('2026-12-24 conditional selector-root failure chain') &&
+   nextTasks.includes('do not patch Server ACKs for this pre-ACK failure'),
+   'active task queue must prioritize the pre-ACK resource/runtime discriminator');
+ok(continuity.includes('ERR_INIT_USER_INTERFACE') &&
+   continuity.includes('descriptor loader 0x1410620D0 returns before factory iteration'),
+   'continuity must carry the new conditional resource-load failure frontier');
+
 console.log('R188607 Event Channel selector evidence-boundary acceptance: PASS');
 console.log('INFO: static report guard only; visible click, selected row, live TypeID47 activation and Client behavior remain unverified.');
 

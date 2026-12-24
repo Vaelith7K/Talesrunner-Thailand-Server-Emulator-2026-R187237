@@ -482,3 +482,77 @@ The correct Atelier-specific resources remain under gui3/2025_atelier/ and scrip
 **Resume from this exact boundary:** obtain the actual installed R188607 gui/lobby/LobbyChannelDlgEvent.gui resource (or a runtime dump of its loaded descriptor vector), then correlate an actual EventChannelBtn mouse-up with the generated ControlID and the specific control's callback-vector/command/owner values. Until that data exists, do not invent a selector registration or copy the PC Room owner assignment to EventChannelBtn. Keep the native dialog branch, TypeID47 factory capability, and visible click/row handoff as three separate evidence levels.
 
 **Change boundary:** this is static executable/Research resource analysis. No Server handler, opcode, ACK serializer, SQL, database, runtime configuration, or Client binary was changed. No Node acceptance test, GitHub Actions run, Windows Release build, deployed DB check, or live Client click test was performed.
+
+
+## 26. Selector GUI resource-resolution failure suppresses the descriptor/Type47 path
+
+This section connects the native EventChannelBtn name branch to the resource resolver, its null-result error path, the TypeID descriptor loader's null guard, and the parent handler's subsequent instructions. The result is a **conditional Client-side failure explanation**, not proof that the installed Client currently lacks the resource.
+
+### 26.1 Exact selector child-root creation and resolver result
+
+The child-context setup routine contains a call to root loader `0x141061BC0` at `0x14122E8C2`. The caller has allocated/initialized the child context object and passes it together with the selector resource identifier/path state. In `0x141061BC0`:
+
+1. The resolver call is `0x141061C67 → 0x1413E1CA0`.
+2. The resolver's RAX result is stored directly into child context `+0x10` at `0x141061C6C`.
+3. The loader reads child context `+0x10` and tests it at `0x141061CC1–0x141061CC4`.
+4. A non-null root branches to the successful setup path at `0x141061E4A`.
+5. A null root falls through to the error-construction path beginning at `0x141061CCA`. The error-key lookup uses the exact Client string `ERR_INIT_USER_INTERFACE` at VA `0x141CE4118`. The resulting message text is passed to `0x14136D6B0` at `0x141061DE4`.
+
+The disassembly constructs and submits an error/message string; it does not identify the resolver's null cause. Null can represent failure to resolve/load/register/construct the GUI root. The static evidence is therefore **resolver result is null → init error branch**, not specifically “file does not exist”.
+
+### 26.2 Error display is a second resource-dependent path
+
+The generic message routine `0x14136D6B0` attempts to resolve `gui\\message.gui` through the same resource resolver at `0x14136D7A7`. On its non-null path it locates the `Message` control (string VA `0x141CB55B0`), constructs a `CGUIAnimatorScaleUpFadeIn` instance (vtable `0x141E7B860`), and passes the supplied text to its virtual slot `+0x30`.
+
+This is a generic animated message-UI route, not enough evidence to call it a modal dialog or guarantee that a user sees the error. Its own GUI resource/manager path must also succeed.
+
+### 26.3 Descriptor loader refuses to run without the child root
+
+The Event Channel descriptor loader is `0x1410620D0`. At entry:
+
+- `0x141062115` compares the child context's qword `+0x10` against zero.
+- If it is null, `0x141062119` branches directly to `0x141062987`, the common cleanup/epilogue, which returns at `0x1410629B8`.
+- This branch precedes the descriptor iteration beginning at `0x141062170`, the GUI child-name resolution at `0x1410621BE–0x1410621C2`, and the TypeID factory call at `0x1410622D1` → `0x141059330`.
+
+Therefore a null child root means this loader does not enumerate descriptors or construct any custom TypeID object on that call. It cannot reach the TypeID47 factory path from a missing root.
+
+### 26.4 Parent EventChannelBtn handler does not gate its continuation on this load result
+
+In the exact-name EventChannelBtn branch in `CTRLobbyUI::onButtonClick`:
+
+- `0x14124301A–0x141243026` calls child-manager mode 2 via `0x14122EA70`.
+- The parent then loads the child-context pointer from `CTRLobbyUI+0x2C80` at `0x14124302B`, checks only whether that context object pointer itself is non-null at `0x141243032–0x141243035`, and conditionally calls `0x1410620D0` at `0x141243039`.
+- Immediately after the call returns, execution continues at `0x14124303E` and calls `0x14122C8C0`; there is no test of child context `+0x10`, loader success status, or a Type47-object result between the loader call and this continuation.
+
+This means the parent can continue other Lobby UI state work even when the selector root loader returned through its null-root path. That continuation is not proof that the selector loaded.
+
+### 26.5 Conditional causal chain and server-side consequence
+
+If the selector root resolver returns null in the user's installed R188607 Client, the statically supported chain is:
+
+1. `LobbyChannelDlgEvent.gui` root pointer is stored as null at child context `+0x10`.
+2. Client enters the `ERR_INIT_USER_INTERFACE` message-construction path.
+3. The custom descriptor loader sees `+0x10 == 0` and returns before descriptor iteration/TypeID factory.
+4. Parent Lobby click handler continues, but no selector descriptor or TypeID47 object is constructed from that context.
+5. The Type47 constructor/activation path `CTRWinterChannel2025Dlg` → `0x14016CCC0` is consequently not reached from that missing descriptor; its automatic raw2169 Group23 and raw2170 command4 requests are not emitted by this route.
+
+This gives a concrete distinction for live tracing:
+- If there is no raw2170 nested command4 from the same session, the failure may be before Type47 activation; inspect the selector root resolver result and the Client's `ERR_INIT_USER_INTERFACE` diagnostic rather than assuming an Auction ACK problem.
+- If raw2170 command4 is observed from the same session, that particular activation passed the PartyType/root gates and reached its send stage, so a missing selector-root explanation does not apply to that activation attempt.
+
+### Evidence and change boundary
+
+| Address / evidence | What is proven statically |
+|---|---|
+| `0x14122E8C2 → 0x141061BC0` | Child selector root setup calls the root loader |
+| `0x141061C67 → 0x1413E1CA0`; store at `0x141061C6C` | Resolver result becomes child-context `+0x10` |
+| `0x141061CC1–0x141061CC4`; `ERR_INIT_USER_INTERFACE` at `0x141CE4118` | Null result enters initialization-error construction |
+| `0x141061DE4 → 0x14136D6B0` | Error text is passed to generic message-UI path |
+| `0x14136D7A7`; `gui\\message.gui`; `0x141E7B860` | Generic message UI independently resolves its resource and constructs an animated message control |
+| `0x141062115–0x141062119 → 0x141062987` | Descriptor loader returns early when child-context `+0x10` is null |
+| `0x141062170`, `0x1410622D1 → 0x141059330` | Descriptor iteration and factory call occur only beyond the null guard |
+| `0x141243039 → 0x14124303E` | Parent resumes after loader without checking root/load success |
+
+The checked Research snapshot still lacks `gui/lobby/LobbyChannelDlgEvent.gui`, but no installed Client resource package or runtime resolver result is available in the current evidence set. Do not mark this conditional cause as the proven user's live failure. Obtain the installed resource or capture the resolver/root pointer and `ERR_INIT_USER_INTERFACE` behavior in the actual Client before changing resources or Server code.
+
+No Server production code, opcode map, ACK, SQL, database, runtime configuration, or Client binary was changed in this pass. No Node test, Actions run, Release build, deployed DB check, or live Client test was performed.
