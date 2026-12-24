@@ -243,3 +243,73 @@ For one installed R188607 Client process, capture:
 5. Only after a Type47 object is confirmed should the later PartyType 148/149 gate and activation requests be treated as the next gate.
 
 Do not set useCompetitionEvent to TRUE or write 0x22 as a presumed raw value; do not invent a config entry or modify Server ACK/PartyType behavior based solely on this static predicate. The next task is to locate the code/resource/packet source that populates the manager's settings map and observe the validator result, not guess a resource edit.
+
+
+## 10. Client ServerSetting ACKs populate the exact map used by the TypeID47 preflight
+
+This closes the previously unknown static transport path that populates CNetClientManager+0x93C8. It does not establish the current deployed DB row/value.
+
+### 10.1 R188607 opcode identity
+
+| Packet | R188607 raw wire | Server logical ID |
+|---|---:|---:|
+| eServer_GET_SERVERSETTING_INFO_ACK | 193 | 1200 |
+| eServer_GET_SERVERSETTING_INFO_CHANGED_ACK | 1201 | 2021 |
+
+Sources: R188607OpcodeTable.cs blob 72baf3793eeb60ab2081f0cf73f8970483d88a76; tools/trgame_client_opcodes_R188607.tsv blob 32dad2c7b2b50c2722244571ded5dd295989d280; Opcodes.cs blob 35c16f3230c5e5d26b30d286dffcc0aa50474f6b. Do not confuse raw wire values with legacy logical IDs.
+
+### 10.2 Client raw193 parser is the map producer
+
+Client receive dispatch 0x1406C7380 routes raw193 to 0x1406CBC90. That handler:
+1. Resets CNetClientManager+0x93C0 through 0x140180FA0.
+2. Reads a four-byte count through 0x1406BC2C0 (r8d=4).
+3. Reads two strings per row through 0x1406BC330. The helper consumes a two-byte length (r8d=2, movzwl), validates it against 0xFF35 and then reads that many bytes.
+4. Builds each key/value record through 0x1403D7E30 and inserts/updates the map through 0x140180610.
+5. Sets CNetClientManager+0x93D0=1 after the loop and invokes callback interface vtable +0x2B0.
+
+This is the same map object whose internal tree at CNetClientManager+0x93C8 is searched by TypeID47 preflight 0x141058C50. It is the proven Client-side population path for the named settings table used by useCompetitionEvent.
+
+### 10.3 Server initial ACK builder matches Client field widths
+
+ServerSettingHolder.cs blob 8eac19a16e38e6f8958f842eaa03ddb4886b4706 reads fdKey, fdValue and fdOnlyServerSetting from tblserversettinginfo. BuildClientSettingPacket selects OnlyServerSetting=false rows, writes logical 1200, an Int32 row count, then key/value strings with WriteBIG5Fixed_shortSize. It stores the packet in DBInit.GameServerSetting.
+
+PacketWriter.cs blob 3d574030f8d9cd2caa92736ff3ee5127fc0e561c:
+- Write(int) emits four little-endian bytes when the writer is LittleEndian=true, matching Client count parsing.
+- WriteBIG5Fixed_shortSize writes a short encoded-byte length and TRAnsi.Encoding bytes, matching the Client's two-byte length-prefixed reader.
+
+LoginTrafficManager.cs blob 807b1cb65238e99c5518e4150ed73f77210539fb sends DBInit.GameServerSetting before LoginUserInfo and before SendAlreadyJoinedAtLogin (PartyUserInfo). This proves Server enqueue order, not live Client processing or the actual map value.
+
+### 10.4 Conditional DB-row cause before TypeID47 factory
+
+LoadServerSettingInfo does not seed useCompetitionEvent. Its explicit EnsureDefaultSetting applies only to the separate competitionEventOn key with onlyServer:true, so that row is excluded from the Client wire list. Other runtime upserts cover RelayServerIP/Port, hash checks, EasyAntiCheat and HackingScreenShot, not useCompetitionEvent.
+
+LoadDBInfo has a useCompetitionEvent case that reads the DB row into Server-side ServerSettings.useCompetitionEvent. This does not imply that the row is included in the Client ACK; the wire builder independently filters OnlyServerSetting.
+
+Therefore:
+- Missing useCompetitionEvent row, or fdOnlyServerSetting=true, means raw193 does not transmit the key.
+- The Client raw193 parser clears the current map before adding transmitted rows. A later missing-key lookup constructs fallback string "0".
+- atoi("0") is not 34, so TypeID47 preflight rejects the descriptor before factory 0x141059330, even if the selector root loaded.
+- If included, the value still must parse to 34 decimal. The live value is unknown.
+
+The supplied main DB dump is only an LFS pointer; no deployed tblserversettinginfo query was available. Do not claim the user's row is missing/server-only or set value 34 by guess. competitionEventOn is a separate server-side key and is not equivalent to useCompetitionEvent.
+
+### 10.5 Changed-setting raw1201 parser and serialization cross-check
+
+Client raw1201 dispatches to 0x1406CC02E. It reads a four-byte row count with 0x1406BC2C0, a four-byte operation code per row with 0x1406BAD10, key/value strings through the same two-byte-length helper 0x1406BC330, then invokes callback interface vtable +0x2B8.
+
+Observed operation branches:
+- Operation 1 calls 0x140518070 to find/create the keyed map node, obtains the mapped string at node +0x40 and assigns the received value via 0x14002B0D0.
+- Operations 2 and 3 converge on the same native branch at 0x1406CC0AD–0x1406CC124 and use a separate map lookup/insert helper route. Their business labels and any semantic difference are not assigned.
+
+ServerSettingChange.cs blob 918cfea2e29b5fd3f31d06d517d9791aef0863c7 emits count=1, operation=1, then key/value via WriteAnsiFixed_intSize. The method name is misleading: PacketWriter.cs stores the encoded byte count in a short and calls Write(short), using the same TRAnsi.Encoding bytes as WriteBIG5Fixed_shortSize. The two integer fields are Int32 as expected. The suspected raw1201 length-prefix mismatch is not present; no packet-builder change is justified.
+
+### 10.6 Runtime discriminator
+
+For one R188607 login/session, correlate:
+1. DB row existence, fdValue and fdOnlyServerSetting.
+2. Outgoing raw193 count and the exact useCompetitionEvent pair.
+3. Client raw193 parser, map entry +0x93C8 and completion marker +0x93D0.
+4. Descriptor EDX=0x2F at 0x1410621E3; key lookup, exact string passed to atoi at 0x1410591A5, EAX/EBX and predicate AL at 0x1410592DA.
+5. If AL=1, continue to factory 0x141059330 and its registry/constructor result.
+
+This closes the static producer-to-consumer link but the deployed DB row, outgoing packet contents, runtime map entry, visible selector click and live TypeID47 activation remain unverified. No DB value is guessed and no production packet/config change is justified.

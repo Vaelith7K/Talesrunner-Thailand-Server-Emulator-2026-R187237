@@ -5094,3 +5094,17 @@ The preceding import/TLS ownership entry incorrectly described the returned obje
 - Unknown remains the code/resource/packet path that populates the manager map and the live raw string. No config edit or Server change is justified.
 
 Updated authoritative docs: Selector Configurable Parameters §9, Frontier §29, Native Trace §§15–16, Control Separation, NEXT_TASKS and Continuity. No Node execution, Actions, build, DB or live Client test was performed.
+
+
+## 2026-12-24 — G01 ServerSetting raw193 producer→TypeID47 preflight consumer closure
+
+- R188607 raw193/logical1200 is eServer_GET_SERVERSETTING_INFO_ACK; raw1201/logical2021 is eServer_GET_SERVERSETTING_INFO_CHANGED_ACK.
+- Client raw193 handler 0x1406CBC90 resets CNetClientManager+0x93C0 via 0x140180FA0, reads a 4-byte count with 0x1406BC2C0, reads two strings per row through 0x1406BC330 (2-byte length via r8d=2 / movzwl), inserts through 0x1403D7E30 / 0x140180610, sets +0x93D0=1 and calls callback vtable +0x2B0. This is the map whose internal tree +0x93C8 is read by TypeID47 preflight.
+- ServerSettingHolder reads fdKey/fdValue/fdOnlyServerSetting; BuildClientSettingPacket filters OnlyServerSetting=false and writes logical1200 + Int32 count + two UInt16-length/TRAnsi strings per row. LoginTrafficManager sends this before LoginUserInfo and SendAlreadyJoinedAtLogin.
+- LoadServerSettingInfo does not seed useCompetitionEvent. It seeds separate competitionEventOn with OnlyServerSetting=true; that key is excluded from the Client list. LoadDBInfo has a useCompetitionEvent case for ServerSettings but does not make the row wire-visible.
+- Conditional consequence: absent DB row or fdOnlyServerSetting=true omits the key; raw193 clears the Client map; lookup defaults "0"; atoi !=34; TypeID47 record is rejected before factory. Actual DB row/value is unobserved.
+- Client raw1201 parser 0x1406CC02E reads Int32 count, Int32 operation, then strings with the same UInt16-length helper. Operation 1 uses 0x140518070 and 0x14002B0D0 to resolve/create key and assign value. Operations 2/3 share the alternate branch; business labels/effect distinction remain unassigned.
+- Server ServerSettingChange writes count=1, operation=1, and WriteAnsiFixed_intSize strings. That method name is misleading: implementation uses a short byte count and TRAnsi encoding, same as WriteBIG5Fixed_shortSize. Fields match Client widths; no serializer correction made.
+- Source blobs: ServerSettingHolder 8eac19a16e38e6f8958f842eaa03ddb4886b4706; ServerSettingChange 918cfea2e29b5fd3f31d06d517d9791aef0863c7; PacketWriter 3d574030f8d9cd2caa92736ff3ee5127fc0e561c; LoginTrafficManager 807b1cb65238e99c5518e4150ed73f77210539fb; R188607 mapping 72baf3793eeb60ab2081f0cf73f8970483d88a76.
+- Updated Selector Parameters §10, Frontier §30, Native Trace §17, Control Separation, NEXT_TASKS, Continuity and static acceptance guard.
+- No Server source, serializer, opcode mapping, SQL/DB, config row, Client binary/resource changed. No deployed DB query, Node test, Actions, Release build or live Client validation was performed.

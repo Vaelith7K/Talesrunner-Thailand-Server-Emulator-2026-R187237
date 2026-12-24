@@ -707,3 +707,25 @@ At callsite 0x1410621E3 confirm EDX=0x2F. Inside 0x141058C50 capture the manager
 Full parameter ownership, raw provenance, remaining unknowns and risks are in R188607_Lobby_Channel_Selector_Configurable_Parameters.md §9. No value is guessed and no Server change is justified by this static evidence.
 
 **Change boundary:** Client static disassembly, RTTI and PE import-table analysis plus bounded GitHub source search. No runtime setting value, installed resource package, Server production code, opcode/ACK, SQL/DB, resource or Client binary changed. No Node test, Actions, Release build, deployed DB or live Client test was run.
+
+
+## 30. ServerSetting raw193 is the producer of the Client map consumed by TypeID47
+
+R188607 mapping identifies eServer_GET_SERVERSETTING_INFO_ACK as raw193/logical1200 and eServer_GET_SERVERSETTING_INFO_CHANGED_ACK as raw1201/logical2021.
+
+Client receive dispatch 0x1406C7380 routes raw193 to 0x1406CBC90. It resets CNetClientManager+0x93C0 through 0x140180FA0, reads a 4-byte count with 0x1406BC2C0, reads key/value strings using 0x1406BC330 (2-byte length prefix), constructs the pair through 0x1403D7E30, and updates the map through 0x140180610. It sets CNetClientManager+0x93D0=1 and invokes callback vtable +0x2B0. This is the exact map whose internal tree at +0x93C8 is searched by TypeID47 preflight.
+
+Server SettingHolder reads tblserversettinginfo and BuildClientSettingPacket filters OnlyServerSetting=false. It writes logical1200/raw193, an Int32 row count and key/value strings. LoginTrafficManager sends this packet before LoginUserInfo and PartyUserInfo. PacketWriter.Write(int) is four-byte little-endian; WriteBIG5Fixed_shortSize uses a 16-bit byte length and TRAnsi bytes, matching the Client parser.
+
+The Server does not seed useCompetitionEvent. It seeds separate competitionEventOn with OnlyServerSetting=true, which is filtered from the Client list. LoadDBInfo separately maps useCompetitionEvent into Server-side ServerSettings but does not bypass the Client wire filter.
+
+Conditional chain:
+- absent useCompetitionEvent DB row, or fdOnlyServerSetting=true → no key in raw193;
+- Client clears the settings map at raw193, so lookup later misses;
+- TypeID47 preflight uses default "0" and requires atoi(value)==34, thus skips before factory 0x141059330.
+
+If the row is included, its actual value must still parse to 34. Actual DB row and packet contents are unavailable. Do not assert the user's row is missing or invent a value.
+
+Client raw1201 receiver 0x1406CC02E reads Int32 count, Int32 operation, and two 16-bit length-prefixed strings per record. Operation 1 uses 0x140518070 and 0x14002B0D0 to resolve/create the key and assign its value. Operations 2/3 share the alternate map branch; business labels remain unresolved. The current Server builder's WriteAnsiFixed_intSize name is misleading: PacketWriter implements it with a short byte count and TRAnsi encoding, same as WriteBIG5Fixed_shortSize. The two Int32 fields also match. No raw1201 serializer change is justified.
+
+Runtime discriminator: correlate DB row fdValue/fdOnlyServerSetting → outgoing raw193 → Client +0x93D0/+0x93C8 → atoi at 0x1410591A5 and AL at 0x1410592DA → factory. Static trace only; no deployed DB or live Client capture.

@@ -309,6 +309,49 @@ ok(!selector.includes('per-thread object') &&
    !native.includes('per-thread object'),
    'active G01 reports must not retain the disproven per-thread settings-object claim');
 
+
+ok(selector.includes('## 10. Client ServerSetting ACKs populate the exact map used by the TypeID47 preflight') &&
+   selector.includes('raw 193') && selector.includes('raw 1201') &&
+   selector.includes('CNetClientManager+0x93C0') &&
+   selector.includes('CNetClientManager+0x93D0') &&
+   selector.includes('fdOnlyServerSetting=true') &&
+   selector.includes('does not seed') &&
+   selector.includes('Do not infer that the separate competitionEventOn seed is equivalent'),
+   'selector parameter report must connect the initial ServerSetting wire producer to the Client TypeID47 map without guessing DB contents');
+ok(selector.includes('WriteAnsiFixed_intSize') &&
+   selector.includes('actual implementation') &&
+   selector.includes('two-byte length prefix') &&
+   selector.includes('No packet-builder change is justified'),
+   'parameter report must document the resolved raw1201 string-writer naming trap');
+ok(frontier.includes('## 30. ServerSetting raw193 is the producer of the Client map consumed by TypeID47') &&
+   frontier.includes('0x1406CBC90') &&
+   frontier.includes('0x140180610') &&
+   frontier.includes('0x1410592DA') &&
+   frontier.includes('actual DB row'),
+   'frontier must record the ServerSetting raw193 producer to TypeID47 consumer chain and DB boundary');
+ok(native.includes('## 17. 2026-12-24') &&
+   native.includes('raw193') && native.includes('raw1201') &&
+   native.includes('WriteAnsiFixed_intSize') &&
+   native.includes('does not justify a change'),
+   'native trace must preserve both Client receive handlers and the writer-width cross-check');
+ok(status.includes('ServerSetting ACK feeds the exact TypeID47 Client settings map') &&
+   status.includes('fdOnlyServerSetting=true') &&
+   status.includes('deployed row/value remains unverified'),
+   'Control Separation must state the conditional DB-row impact without claiming a live DB result');
+ok(nextTasks.includes('ServerSetting producer→consumer link') &&
+   nextTasks.includes('Client +0x93D0') &&
+   nextTasks.includes('actual DB row'),
+   'active task queue must resume from DB-to-wire-to-Client map correlation');
+ok(continuity.includes('Raw193 ServerSetting ACK is the producer of TypeID47') &&
+   continuity.includes('CNetClientManager+0x93C0') &&
+   continuity.includes('fdOnlyServerSetting=true') &&
+   continuity.includes('actual deployed row/value has not been queried'),
+   'continuity must preserve the new producer-to-consumer link and data boundary');
+ok(worklog.includes('G01 ServerSetting raw193 producer→TypeID47 preflight consumer closure') &&
+   worklog.includes('WriteAnsiFixed_intSize') &&
+   worklog.includes('No Server source, serializer'),
+   'worklog must preserve the trace and no-production-change boundary');
+
 console.log('R188607 Event Channel selector evidence-boundary acceptance: PASS');
 console.log('INFO: static report guard only; visible click, selected row, live TypeID47 activation and Client behavior remain unverified.');
 

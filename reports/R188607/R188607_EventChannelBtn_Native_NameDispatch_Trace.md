@@ -413,3 +413,20 @@ Independent map consumers:
 - This supports the +0x93C8 member as a shared named setting map. These callsites are readers and do not identify the setter/provider for the map or the live useCompetitionEvent string.
 
 Correct live breakpoint: first confirm singleton pointer 0x142A9C6E0 and the +0x93C8 key lookup; inspect the exact string passed in RCX at 0x1410591A5, atoi EAX, predicate AL at 0x1410592DA, then factory registry state and constructor result. Do not set a config value from the numeric comparator alone.
+
+
+## 17. 2026-12-24 — Client raw193/raw1201 ServerSetting map readers
+
+R188607 raw193 (logical1200) is eServer_GET_SERVERSETTING_INFO_ACK. Client receive dispatch 0x1406C7380 routes it to 0x1406CBC90:
+- reset CNetClientManager+0x93C0 through 0x140180FA0;
+- read 4-byte count via 0x1406BC2C0 (r8d=4);
+- read each key/value via 0x1406BC330, which consumes a two-byte length (r8d=2, movzwl);
+- assemble through 0x1403D7E30 and update the same map through 0x140180610;
+- set manager byte +0x93D0=1 and call callback vtable +0x2B0.
+This populates the same +0x93C8 settings tree searched by TypeID47 preflight.
+
+R188607 raw1201 (logical2021) is eServer_GET_SERVERSETTING_INFO_CHANGED_ACK. Client handler 0x1406CC02E reads a 4-byte count, a 4-byte operation per row through 0x1406BAD10, two strings via the same 16-bit length helper, then calls callback vtable +0x2B8. Operation 1 (0x1406CC12B–0x1406CC154) uses 0x140518070 to find/create the keyed value and 0x14002B0D0 to assign it. Operations 2 and 3 share the alternate branch at 0x1406CC0AD–0x1406CC124; their business labels remain unassigned.
+
+ServerSettingHolder.BuildClientSettingPacket writes count as Int32 and strings as two-byte length + TRAnsi bytes. ServerSettingChange writes count=1, operation=1, and strings through WriteAnsiFixed_intSize. That name is misleading: PacketWriter implements it using a short byte count and TRAnsi bytes, same as WriteBIG5Fixed_shortSize. PacketWriter.Write(int) emits four little-endian bytes. The inspected initial and changed packet layouts therefore match Client readers; no serializer mismatch was found.
+
+Server enqueues the initial settings packet before LoginUserInfo/PartyUserInfo. This is Server ordering only. Actual useCompetitionEvent DB row/value and runtime Client map entry are not available.

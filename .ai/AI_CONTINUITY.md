@@ -687,3 +687,14 @@ GS:0x58 and current-thread +0x2C are MSVC static-initialization epoch bookkeepin
 TypeID47 reads key useCompetitionEvent (VA 0x141CD8B38) from CNetClientManager+0x93C8. Its associated value string is passed to imported CRT atoi at 0x1410591A5 via IAT 0x141C67320, and the predicate accepts only atoi(value_string)==34 decimal (0x22) at 0x141059287. The same manager map has another useCompetitionEvent reader at 0x140160F43 and an ATTENDANCE_TEST_MODE reader at 0x1400C35A0. These are read callsites, not the map's setter/provider.
 
 The exact setting string and source that populates the manager map remain unknown. Do not set a guessed value or change Server behavior. Resume by tracing code/resource/packet paths that populate CNetClientManager+0x93C8, then capture RCX string/EAX/AL and factory registry/constructor state. Exact references: Frontier §29, Native Trace §§15–16, Selector Configurable Parameters §9.
+
+
+## 2026-12-24 — Raw193 ServerSetting ACK is the producer of TypeID47's Client setting map
+
+Client raw193 receiver 0x1406CBC90 resets CNetClientManager+0x93C0, reads count:Int32, reads key/value strings via a 16-bit byte-length helper, inserts them into the manager map, and sets +0x93D0 when complete. This is the same +0x93C8 settings tree read by TypeID47 useCompetitionEvent. R188607 maps raw193/logical1200 for initial settings and raw1201/logical2021 for changed settings.
+
+Server ServerSettingHolder.BuildClientSettingPacket sends all tblserversettinginfo rows whose fdOnlyServerSetting is false before LoginUserInfo and PartyUserInfo. The Server does not seed useCompetitionEvent; competitionEventOn is a separate key seeded with OnlyServerSetting=true. If useCompetitionEvent is missing or server-only, the Client parser leaves the key absent and the TypeID47 lookup falls back to "0", failing atoi(value)==34. The actual deployed row/value has not been queried; do not assert absence or set 34 by guess.
+
+The suspected raw1201 writer mismatch is closed: WriteAnsiFixed_intSize writes a 16-bit length and TRAnsi byte encoding like WriteBIG5Fixed_shortSize; the name is misleading. Existing Server packet count/operation fields are Int32 as expected. No packet builder patch is justified.
+
+Resume from same-login correlation: tblserversettinginfo row / OnlyServer flag → outgoing raw193 pair → Client +0x93D0 / +0x93C8 map entry → atoi 0x1410591A5 / predicate AL 0x1410592DA → TypeID47 factory. Detail: Selector Parameters §10, Frontier §30, Native Trace §17.

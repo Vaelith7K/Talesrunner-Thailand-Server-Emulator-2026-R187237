@@ -555,3 +555,12 @@ A fresh disassembly/RTTI pass corrected the ownership model used in the previous
 GS:0x58 and the thread's +0x2C epoch slot are only MSVC thread-safe function-local-static initialization bookkeeping around guard 0x142A9C6D0. They do not make the manager or settings tree per-thread. The same manager map is read by a second useCompetitionEvent consumer at 0x140160F43 and by ATTENDANCE_TEST_MODE reader 0x1400C35A0.
 
 The TypeID47 predicate itself remains: read the useCompetitionEvent string from CNetClientManager+0x93C8, call imported CRT atoi through IAT 0x141C67320 at 0x1410591A5, then require the result to equal 34 decimal (0x22) at 0x141059287. The raw string and the source that populates the manager map remain unknown. Do not set TRUE/34/0x22 by guess. Full details: Selector Configurable Parameters §9; Frontier §29; Native Trace §§15–16.
+
+
+## 2026-12-24 — ServerSetting ACK feeds the exact TypeID47 Client settings map
+
+Client raw193 receiver 0x1406CBC90 resets CNetClientManager+0x93C0, reads a four-byte count, then reads key/value pairs with the two-byte-length helper 0x1406BC330 and inserts them using 0x140180610. It sets CNetClientManager+0x93D0=1. This is the exact map searched at +0x93C8 by TypeID47 useCompetitionEvent preflight.
+
+Server raw193/logical1200 initial settings builder sends all tblserversettinginfo rows with fdOnlyServerSetting=false before LOGIN_OK/PartyUserInfo. Current code does not seed useCompetitionEvent; it separately seeds competitionEventOn as OnlyServerSetting=true. Missing or server-only useCompetitionEvent therefore means the Client will not receive the key and the preflight falls back to "0", rejecting the descriptor. The deployed row/value remains unverified.
+
+Raw1201/logical2021 changed packet layout matches Client parser widths. WriteAnsiFixed_intSize is misleadingly named but currently writes a 16-bit encoded length, same as WriteBIG5Fixed_shortSize; no writer change is justified. See Selector Configurable Parameters §10, Native NameDispatch Trace §17, and Callback Frontier §30.
