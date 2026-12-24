@@ -311,17 +311,18 @@ ok(!selector.includes('per-thread object') &&
 
 
 ok(selector.includes('## 10. Client ServerSetting ACKs populate the exact map used by the TypeID47 preflight') &&
-   selector.includes('raw 193') && selector.includes('raw 1201') &&
+   selector.includes('eServer_GET_SERVERSETTING_INFO_ACK') &&
+   selector.includes('eServer_GET_SERVERSETTING_INFO_CHANGED_ACK') &&
    selector.includes('CNetClientManager+0x93C0') &&
    selector.includes('CNetClientManager+0x93D0') &&
    selector.includes('fdOnlyServerSetting=true') &&
-   selector.includes('does not seed') &&
-   selector.includes('Do not infer that the separate competitionEventOn seed is equivalent'),
+   selector.includes('does not seed useCompetitionEvent') &&
+   selector.includes('competitionEventOn is a separate server-side key and is not equivalent to useCompetitionEvent'),
    'selector parameter report must connect the initial ServerSetting wire producer to the Client TypeID47 map without guessing DB contents');
 ok(selector.includes('WriteAnsiFixed_intSize') &&
-   selector.includes('actual implementation') &&
-   selector.includes('two-byte length prefix') &&
-   selector.includes('No packet-builder change is justified'),
+   selector.includes('The method name is misleading') &&
+   selector.includes('short') &&
+   selector.includes('no packet-builder change is justified'),
    'parameter report must document the resolved raw1201 string-writer naming trap');
 ok(frontier.includes('## 30. ServerSetting raw193 is the producer of the Client map consumed by TypeID47') &&
    frontier.includes('0x1406CBC90') &&
@@ -332,7 +333,7 @@ ok(frontier.includes('## 30. ServerSetting raw193 is the producer of the Client 
 ok(native.includes('## 17. 2026-12-24') &&
    native.includes('raw193') && native.includes('raw1201') &&
    native.includes('WriteAnsiFixed_intSize') &&
-   native.includes('does not justify a change'),
+   native.includes('no serializer mismatch was found'),
    'native trace must preserve both Client receive handlers and the writer-width cross-check');
 ok(status.includes('ServerSetting ACK feeds the exact TypeID47 Client settings map') &&
    status.includes('fdOnlyServerSetting=true') &&
