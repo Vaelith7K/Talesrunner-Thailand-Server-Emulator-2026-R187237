@@ -290,3 +290,62 @@ Two more candidates were inspected to avoid re-opening them as Lobby callback pa
 4. Keep `setCommandID` / `CCommandManager::fireOnCommand` (target slot `+0x08`) separate from the primary `CTRLobbyUI::onButtonClick` route (slot `+0x28`) unless a concrete adapter is found.
 
 **Verification boundary:** exact Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; Research main revision `9be91d63932e102f3f6e887f44d81dd665279d94`. Static disassembly/RTTI/string evidence only. No Server production handler, opcode, ACK, SQL, DB, runtime configuration or Client behavior changed. No Node test, Actions run, Release build or live click test was executed.
+
+## 19. Mouse input reaches CGUIButton event code 3 on left-button-up
+
+With the keyboard-bubbling hypothesis closed in §16, the actual Windows mouse-message path was traced through the GUI manager rather than through the key-event vtable slots.
+
+- `CGUIManager` message handler `0x141702C30` decodes Windows mouse messages and calls mouse dispatcher `0x141703280` with an internal event code. The exact mapping in the inspected branch is `WM_LBUTTONDOWN (0x201) → 2`, `WM_LBUTTONUP (0x202) → 3`, `WM_LBUTTONDBLCLK (0x203) → 4`, `WM_RBUTTONDOWN (0x204) → 5`, `WM_RBUTTONUP (0x205) → 6`, and `WM_RBUTTONDBLCLK (0x206) → 7`. The earlier temporary mapping of left-button-up to 4 was incorrect; event 4 is left-button double-click.
+- Mouse dispatcher `0x141703280` resolves the hit-tested control and invokes its vtable slot `+0x48`; for `CGUIButton`, slot `+0x48` is event routine `0x1416D4740`.
+- In `0x1416D4740`, internal event 3 (left-button-up) enters the branch at `0x1416D4B14`. It clears the pressed-state word at button `+0x1FD`, validates the pressed control ID in `CGUIManager+0x2FC`, rechecks hit-test through manager `+0x90` vtable slot `+0xD8`, and then executes the activation path.
+- The event-3 activation order is material: optional manager notification using button `+0x250` (guarded by button flag `+0x201`) → invoke the button's callback vector through `0x1416DA030` → invoke the associated control object's vtable slot `+0x78` with `(commandID=button+0x54, controlID=button+0x50)` → if button `+0x208` is non-null, invoke that owner's vtable slot 0 with event code 3 and the button pointer.
+- Mouse-down event 2 uses a different branch and may notify the optional owner `+0x208` with event code 2; do not confuse down/pressed state with the completed left-button-up activation.
+
+This establishes the generic Client click path through the button event object. It does not yet identify which of its downstream routes the specific EventChannelBtn instance uses.
+
+## 20. Three separate downstream routes after a button click
+
+The event-3 branch must not be collapsed into a single notion of 'button callback'. It has three distinct mechanisms with different data and target contracts.
+
+### 20.1 Per-button callback vector
+
+- `CGUIButton` holds a callback vector at `+0x1E0` (begin/end/capacity at `+0x1E0/+0x1E8/+0x1F0`); each element occupies `0x40` bytes.
+- `0x1416D9F80(control, binder)` appends a binder/callback record to that control's vector. `0x1416DA030(control)` iterates the records and invokes the stored callback object's vtable slot `+0x10`; an empty vector returns false.
+- The native name-binding helper `0x1412480A0(provider, controlName, binder)` resolves a named control with `0x1416D6C70`; if found, it calls `0x1416D9F80` on the resolved control. This is a concrete name → resolved GUI control → per-control callback registration mechanism.
+- `CTRLobbyUI` uses this mechanism for nested Lobby UI controls: method `0x141246E50` binds `GoBuff`, `GoEveryDay`, `GoItemLottery`, and `Close` under `this+0x2E28`; method `0x141247170` binds `Yes`, `SkipBtn`, and `TutorialBtn_01` under `this+0x2E78`. These are confirmed named callback registrations, but none names `EventChannelBtn`, and the provider objects are nested child managers rather than the root's `EventChannelBtn` control.
+- Separate GUI/controller callsites also use `0x1416D9F80` (for example the `CraftBoardBtn` lookup at `0x14122A42F`); that is evidence the callback-vector system is reused by other dialogs, not evidence for the root EventChannelBtn edge.
+
+### 20.2 Associated CGUIControl command route
+
+- The pointer at `CGUIButton+0x80` used by the event-3 branch is the associated `CGUIControl` resolved from the GUI manager, not the `CTRLobbyUI` root and not the attached visual parent node. The generic factory/attach path sets it from the resolved control object.
+- The associated `CGUIControl` vtable is `0x141F60B78` (COL `0x14268E868`, RTTI `.?AVCGUIControl@@`). Its slot `+0x78` is `0x1416D9780`. That method checks flag `0x20` at control `+0x18`; when set and its own parent pointer at `+0x80` exists, it forwards the `(commandID,controlID)` pair to that parent's slot `+0x78`. Otherwise it checks the global fallback command value at `0x1428E4B7C` and dispatches a non-fallback command via `CCommandManager::fireOnCommand` at `0x1419D20B0`.
+- `fireOnCommand` resolves a command name/ID and target IDs, then invokes target slot `+0x08`. It does not invoke `CTRLobbyUI::onButtonClick` at primary root slot `+0x28`. This command route remains distinct from the name-based Lobby click handler.
+
+### 20.3 Optional special owner at CGUIButton+0x208
+
+- The event-3 branch separately checks `button+0x208`; if non-null it invokes owner vtable slot 0 with `(button, eventCode=3)`. This is the direct special-owner callback mechanism.
+- The generic `CGUIButton` constructor initializes `+0x208` to null, and the only explicit stores found in the inspected `CTRLobbyUI` root-initializer range are the PC Room assignments for `PcRoomOnBtn` / `PcRoomOffBtn` to `CTRLobbyUI+0xDD0` (§14). No EventChannelBtn owner store has been found.
+
+## 21. EventChannelBtn proof boundary after mouse-path tracing
+
+| Edge | Status |
+|---|---|
+| Windows `WM_LBUTTONUP` → internal event 3 | Static proof in `0x141702C30` |
+| Mouse dispatcher → hit-tested `CGUIButton` slot `+0x48` | Static proof (`0x141703280` → `0x1416D4740`) |
+| Event 3 → per-control callback vector | Static proof (`0x1416D4BD8` → `0x1416DA030`) |
+| Named callback attach helper | Static proof (`0x1412480A0` → `0x1416D6C70` → `0x1416D9F80`) |
+| Root nested callback registrations | Static proof for GoBuff/GoEveryDay/GoItemLottery/Close and Yes/SkipBtn/TutorialBtn_01 only |
+| EventChannelBtn registered in that callback vector | Not found / not proven |
+| Event 3 → associated `CGUIControl+0x78` | Static proof; command-ID/parent propagation route |
+| `CGUIControl+0x78` → CCommandManager target slot `+0x08` | Static proof; distinct from root `onButtonClick` |
+| Event 3 → optional owner `CGUIButton+0x208` | Static proof as generic mechanism; EventChannelBtn owner not found |
+| EventChannelBtn visible click → primary `CTRLobbyUI::onButtonClick` slot `+0x28` | Still unproven |
+
+**Resume from this exact frontier (do not repeat keyboard or layout scans):**
+
+1. Identify the actual numeric `controlID` and runtime `CGUIButton/CGUIControl` objects for `SubLobbyFrame/EventChannelBtn`. Decode the ImageButton record layout from `lobby.gui` using known named controls and the GUI parser/factory; then follow that ID through `CGUIManager` tables `+0x50/+0x78`.
+2. For that exact EventChannelBtn control, determine whether event-3 activation has a non-empty callback vector `+0x1E0`, nonzero command ID `+0x54`, or non-null special owner `+0x208`. Use a new callsite/resource binding or an instrumented live Client observation; do not infer these fields from unrelated controls.
+3. Search the GUI script/package source omitted from the Research snapshot for `setCommandID` and any native/script callback registration for the EventChannelBtn numeric ID. The Research tree currently lacks `gui/lobby/LobbyChannelDlgEvent.gui`; do not assume it contains root button bindings.
+4. If command-ID route is used, resolve its registered target and verify whether a concrete adapter calls primary Lobby slot `+0x28`; default CCommandTarget dispatch to slot `+0x08` is not that edge. If owner route is used, identify the exact owner object/RTTI and its handler. If callback-vector route is used, identify the callback function/closure and its target context.
+
+**Verification boundary:** Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; Research main revision `9be91d63932e102f3f6e887f44d81dd665279d94`; `gui/lobby/lobby.gui` blob `e953f3c82345410055149b2c73b13e2387805e8d`. This is static disassembly/RTTI/resource evidence only. No Server production handler, opcode, ACK, SQL, DB, runtime config, or Client state was changed. No Node test, Actions run, Release build, DB integration, or live Client click test was performed.

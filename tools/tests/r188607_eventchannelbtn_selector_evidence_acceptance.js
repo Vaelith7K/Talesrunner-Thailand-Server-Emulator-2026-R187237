@@ -72,9 +72,17 @@ ok(frontier.includes('Parent +0x68/+0x78 bubbling is keyboard input') &&
 ok(frontier.includes('0x14036E600') && frontier.includes('CTRSelectShopMainPopupDialog') &&
    frontier.includes('CTRCapsuleMachineV2ItemInfoDlg'),
    'frontier must retain RTTI exclusions for non-Lobby owner/command candidates');
-ok(nextTasks.includes('do not trace parent bubbling slot+0x78 as click') &&
-   nextTasks.includes('CGUIFrameButton+0x98') && nextTasks.includes('0x1416F3700'),
-   'active G01 queue must resume from the actual mouse/button methods, not keyboard bubbling');
+ok(nextTasks.includes('WM_LBUTTONUP 0x202→event3') &&
+   nextTasks.includes('CGUIControl+0x78') &&
+   nextTasks.includes('does not bind EventChannelBtn'),
+   'active G01 queue must preserve the mouse-event map and three separate downstream routes');
+ok(frontier.includes('WM_LBUTTONUP (0x202) → 3') &&
+   frontier.includes('0x1416D4BD8') && frontier.includes('0x1416DA030') &&
+   frontier.includes('0x1416D9780') && frontier.includes('0x1419D20B0'),
+   'frontier must preserve the exact click, callback-list and command dispatch callsites');
+ok(frontier.includes('No EventChannelBtn callback vector entry, command ID, or owner assignment is proven') &&
+   frontier.includes('EventChannelBtn visible click → primary `CTRLobbyUI::onButtonClick` slot `+0x28` | Still unproven'),
+   'frontier must keep the specific EventChannelBtn registration edge unresolved');
 ok(status.includes('`GoToPark_169`') && status.includes('must not be used as the Type 47 Event Channel bootstrap'),
    'Park control must remain explicitly separated from EventChannelBtn');
 console.log('R188607 Event Channel selector evidence-boundary acceptance: PASS');

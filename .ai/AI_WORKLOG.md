@@ -4894,3 +4894,21 @@ Additional candidates ruled out by RTTI/caller evidence:
 Corrected the frontier's previous next-step instruction so continuation no longer searches keyboard event bubbling as a click route. Next exact addresses: `CGUIFrameButton+0x98` → `0x1416D4EC0` and `CGUIFrameButton+0xE8` → `0x1416F3700`; enumerate their callers and trace the actual mouse/button activation path to primary `CTRLobbyUI::onButtonClick` slot +0x28 or a proven adapter. Do not reuse `setCommandID`/`fireOnCommand` slot+0x08 or root key slots as click proof.
 
 Updated the frontier report §§16–18, active NEXT_TASKS and AI_CONTINUITY. No Server production handler, opcode, ACK, SQL, DB data or runtime config changed. The acceptance script was not executed; no GitHub Actions run, C# Release build, deployed DB check or live Client click test is claimed.
+
+
+## 2026-12-24 — G01 mouse click dispatch traced; per-button callback list separated from command route
+
+**Base branch HEAD:** `cdc38400863fdf46cc4cc0db8ef4bc2572601ef7`  
+**Client SHA-256:** `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`  
+**Research revision:** `9be91d63932e102f3f6e887f44d81dd665279d94`  
+**Resource:** `gui/lobby/lobby.gui`, blob `e953f3c82345410055149b2c73b13e2387805e8d`.
+
+Static mouse-message disassembly of `0x141702C30` maps `WM_LBUTTONDOWN 0x201→2`, `WM_LBUTTONUP 0x202→3`, `WM_LBUTTONDBLCLK 0x203→4`. This corrects the temporary earlier mapping that assigned left-up to event4. Dispatcher `0x141703280` hit-tests and invokes `CGUIButton` virtual slot+0x48 (`0x1416D4740`). The event3 branch at `0x1416D4B14` validates pressed/hit-test state, invokes the callback list (`0x1416DA030`), sends command ID/control ID to associated `CGUIControl+0x78`, and then invokes optional button owner `+0x208` with code3 if present.
+
+The callback list is separate from the command/owner paths. Its vector is at control/button +0x1E0 with 0x40-byte entries; `0x1416D9F80` appends a binder, and `0x1416DA030` iterates and invokes callback objects at virtual slot+0x10. Name helper `0x1412480A0` resolves a control through `0x1416D6C70` then calls `0x1416D9F80`. In root Lobby methods, confirmed named registrations are only GoBuff/GoEveryDay/GoItemLottery/Close (under `this+0x2E28`) and Yes/SkipBtn/TutorialBtn_01 (under `this+0x2E78`). These do not bind EventChannelBtn.
+
+`CGUIButton+0x80` is the associated `CGUIControl` object from the control manager, not `CTRLobbyUI` or the visual parent. `CGUIControl` RTTI/vtable is `.?AVCGUIControl@@` / `0x141F60B78`; its slot+0x78 method `0x1416D9780` forwards `(commandID,controlID)` to its own parent when flag0x20 is set, otherwise dispatches a non-fallback command to `CCommandManager::fireOnCommand` (`0x1419D20B0`) and target slot+0x08. This does not call root `CTRLobbyUI::onButtonClick` slot+0x28. Special owner `+0x208` is a third independent route; no EventChannelBtn owner assignment has been found.
+
+The concrete EventChannelBtn callback vector contents, command ID, owner, runtime GUI control ID, and route to primary root slot+0x28 remain unresolved. Next: decode numeric control ID in the ImageButton descriptor and trace that exact ID through `CGUIManager` tables +0x50/+0x78; check its runtime +0x1E0 callback vector, +0x54 command value, associated CGUIControl parent chain, and +0x208 owner. Do not use unrelated root child callbacks or `setCommandID`/CCommandManager as proof of `onButtonClick`.
+
+Updated frontier report §§19–21, NEXT_TASKS and AI_CONTINUITY. No Server production code, opcode, ACK, SQL, database, runtime config or Client state changed. The acceptance script was edited but not executed; no Actions, Release build, deployed DB test or live Client click test is claimed.
