@@ -486,3 +486,14 @@ The Client's setCommandID(controlId,name) is a separate GUI Script API: implemen
 This leaves the actual runtime ControlID, callback vector +0x1E0, final command +0x54, and special owner +0x208 unresolved for this specific button. Resume from Frontier report §22; do not repeat static attempts to extract a numeric ID from the zero-valued descriptor.
 
 Cross-reference: R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md §22. This is static Client evidence only; Server/protocol/SQL/DB/config remain unchanged and no build/live Client test is claimed.
+
+
+## 2026-12-24 — Type47 local Trading Post/Mission initializer and asynchronous ACK boundary
+
+Type47 activation method `0x14016CCC0` calls local Trading Post initializer `0x1401708B0` after the PartyType/root-state gates and before its raw2169 Group23 and raw2170 command4 request builders. The same activation method later calls local Mission counter initializer `0x140170690`. Neither local initializer is an ACK callback or waits for a Server response.
+
+The Trading Post initializer loads three Client TabInfo rows from `script/EventChannel/Winter2025/Atelier_TradingPostData.data` (Research blob `97ddbc43cd8d4e17364da50ae22e2b26a53d8f38`). It creates `Count1`–`Count3` lookup names. Rows with ConsumeCondition 100 read Client inventory quantities for item IDs 132291 and 132307. The row with ConsumeCondition 1700 ignores ConsumeItem=0 in that branch and reads Client manager `+0x96F0` at key 2; the business meaning and authoritative Server source remain unknown. See [Trading Post Configurable Parameters](R188607_Atelier_TradingPost_Configurable_Parameters.md) §3–§9.
+
+The separate Mission initializer counts local Mission records with state field `+0x30` equal to 2 or 5 and writes `MissonCount`. The checked root GUI has `MissonCount`, `ItemCount1`, and `ItemCount2`, while the Trading Post and Sylinder resource checks did not find `Count1`–`Count3`. The native code skips a missing count control, so this is an unresolved resource/code mismatch, not evidence that the root cannot open.
+
+This reinforces the existing boundary: raw2169 Group23 ACK5 supplies the My Atelier CollectionType187 group-read value, not the Trading Post TabInfo counts; raw2170 command4's missing ACK can leave Auction state unavailable, but no source proves it prevents the parent Event page from opening. Do not change ACKs or GUI paths on this evidence alone.

@@ -4935,3 +4935,21 @@ The command route through associated CGUIControl+0x78 → CCommandManager::fireO
 Files prepared for this checkpoint: Frontier §22, Control Separation cross-reference, active NEXT_TASKS update, AI_CONTINUITY and this worklog entry, plus new evidence-boundary assertions. No production Server/protocol/DB/config change. Acceptance test source is updated but was not executed; no Actions, Windows Release build, deployed DB test or live Client click test is claimed.
 
 **Resume frontier:** obtain the actual runtime EventChannelBtn object/ControlID and inspect its callback-vector count/target, final command ID, parent chain and owner pointer. Static resource inspection cannot resolve the dynamically generated ID. Full evidence: reports/R188607/R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md §22.
+
+
+## 2026-12-24 — G01 Type47 local Trading Post data and asynchronous request boundary
+
+**Base branch HEAD:** ae77c1eccfd8a3e40707289ed0494000ee8553e6  
+**Client SHA-256:** 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4  
+**Research revision:** 9be91d63932e102f3f6e887f44d81dd665279d94  
+**Trading Post JSON blob:** 97ddbc43cd8d4e17364da50ae22e2b26a53d8f38  
+**Root GUI blob:** 5282d6ebec169a4de6b76452642d3c81837b2216  
+**Trading Post GUI blob:** 7e58e632b5cc14783a77c48459552890fa797ebd.
+
+Followed Type47 activation through the local UI initializers: `0x1401708B0` is called before raw2169 Group23 and raw2170 command4 request builders; `0x140170690` is called later in the same activation method. This is not an ACK-triggered page-open flow. The first helper parses the Trading Post TabInfo array from the object stored at Type47 +0x268; three 0x38-byte records are converted to Count1/Count2/Count3 display attempts. Native code skips a missing root control rather than failing the initializer.
+
+The JSON source has three rows: Type101 / ConsumeItem132291 / ConsumeCondition100; Type102 / ConsumeItem0 / ConsumeCondition1700; Type103 / ConsumeItem132307 / ConsumeCondition100. Native record offsets strongly support +0x30=ConsumeCondition and +0x2C=ConsumeItem. The helper's 100 branch reads Client inventory count for the supplied item ID. Its 1700 branch replaces the JSON zero with constant lookup key2 and reads Client NetClientManager +0x96F0. The semantic label/unit and Server source for that manager value remain unknown. Type values 101/102/103 are not semantically assigned by the inspected count caller.
+
+Cross-checked root, Sylinder and TradingPost GUI blobs: Count1–Count3 are not present as printable names, while the root contains MissonCount, ItemCount1 and ItemCount2; Sylinder includes Point; TradingPost has ItemCount and Tab1–Tab3. This is a resource/code mismatch in the checked Research snapshot, but the native caller tolerates missing controls; no claim that it causes the whole Event page to be blank. A separate Mission counter reads Client Mission records where field +0x30 is 2 or 5 and updates MissonCount; status labels remain unknown.
+
+Created the separate configurable-parameter report `R188607_Atelier_TradingPost_Configurable_Parameters.md` and cross-linked Frontier §23, Control Separation, Feature Matrix, NEXT_TASKS and continuity. Acceptance guard extended with source/value/branch/UI boundary assertions. No Server production code, ACK, opcode, SQL, DB or runtime config changed. Test source was updated but not executed; no Actions, Release build, deployed DB or live Client test is claimed.

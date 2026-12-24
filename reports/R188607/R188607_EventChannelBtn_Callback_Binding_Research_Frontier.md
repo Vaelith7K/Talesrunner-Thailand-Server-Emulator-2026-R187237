@@ -386,3 +386,40 @@ This pass closes the prior static-resource assumption that the visible EventChan
 **Next concrete step:** stop trying to derive a static numeric ControlID from lobby.gui. The next discriminating evidence must identify the actual runtime EventChannelBtn object and record its generated ControlID, callback-vector count/target, final command ID, associated-control parent chain, and owner pointer. This requires either an installed-client-equivalent GUI/script package that exposes the post-load binding or a runtime observation of the loaded GUI manager. Keep callback vector, command route and owner route separate; do not connect CCommandTarget slot +0x08 to Lobby root slot +0x28 by virtual-offset similarity.
 
 **Verification boundary:** Client SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4; Research revision 9be91d63932e102f3f6e887f44d81dd665279d94; Lobby GUI blob above. Static binary/resource/API disassembly only. No production Server source, opcode, handler, ACK, SQL, database row or runtime configuration changed. No Node test, GitHub Actions run, Windows Release build, deployed DB test or live Client click test was performed.
+
+
+## 23. Type47 local initializer versus asynchronous bootstrap responses; Trading Post TabInfo count sources (2026-12-24)
+
+This pass follows Type47 activation from the post-gate branch through its local UI initializers and network request builders. It distinguishes Client-side display values from Server-owned state; do not create a new ACK from the TabInfo file.
+
+### 23.1 Type47 activation order
+
+Inside `0x14016CCC0`:
+1. the PartyType comparator `0x140D3F510` reads `CNetClientManager+0x9788` and requires 148 or 149;
+2. the Type47 root is loaded and the separate root-state predicate must pass;
+3. local Trading Post count initializer `0x1401708B0` is called at `0x14016CDBD`;
+4. the method submits raw2169 ItemCollection inner2 / Group23 / flag0 at `0x14016D06F`;
+5. the method submits raw2170 TR Auction nested command4 at `0x14016D07C`;
+6. local Mission counter initializer `0x140170690` is called at `0x14016D084`.
+
+The local initializers are invoked in the activation method itself and are not called as continuations of the ItemCollection or Auction ACK parsers. The request submissions are asynchronous from the Client UI code; the inspected method does not wait for an ACK before it proceeds with its local initializer/control work. Consequently, the missing raw2170 ACK can leave Auction state unavailable, but there is no evidence that it blocks root-page activation or the two local count initializers. This does not prove every later panel action works.
+
+### 23.2 Trading Post TabInfo count path
+
+- Type47 constructor `0x14016BB50` loads `script/EventChannel/Winter2025/Atelier_TradingPostData.data` through `0x14022A580`; parsed object is stored at `this+0x268`.
+- The resource has three TabInfo rows: (Type 101, ConsumeItem 132291, ConsumeCondition 100), (Type 102, ConsumeItem 0, ConsumeCondition 1700), (Type 103, ConsumeItem 132307, ConsumeCondition 100). See the dedicated [Trading Post configurable-parameter report](R188607_Atelier_TradingPost_Configurable_Parameters.md) for raw values, blob, field provenance and caveats.
+- Initializer `0x1401708B0` traverses the parsed TabInfo vector at object `+0x1D0/+0x1D8` with a 0x38-byte record stride. Strongly supported native record mapping is `+0x30`=ConsumeCondition and `+0x2C`=ConsumeItem.
+- Helper `0x140CBF310`: condition 100 obtains Client inventory quantity for item IDs 132291 or 132307; condition 1700 ignores the JSON ConsumeItem value 0 and reads Client NetClientManager `+0x96F0` using key 2. The semantic label/unit and authoritative Server source for that key-2 value are unresolved. The condition values are branch selectors, not proven fees/thresholds.
+- The initializer formats `Count1`, `Count2`, `Count3` and attempts to set these on the loaded Type47 root. Null lookups are skipped. In checked Research GUI blobs, the root exposes `MissonCount`, `ItemCount1`, `ItemCount2`; the Sylinder GUI exposes `Point`; the Trading Post GUI exposes `ItemCount` and `Tab1`–`Tab3`. No Count1–Count3 names were found in those checked resources. Record as a code/resource mismatch, not as proof of a page-open failure.
+- The later `0x140170690` Mission counter is a separate local path: it counts Client Mission rows with field `+0x30` equal to 2 or 5 and updates the exact `MissonCount` root control. Business labels for those two row states are not proven.
+
+### 23.3 Server contract boundary
+
+- Existing raw2169 Group23 → CollectionType187 handling serves the My Atelier group read using its established ItemCollection inner5 ACK; it does not return the TabInfo counts above.
+- Raw2170 command4 remains R188607 capture-only because authoritative Auction phase/deadline/attendance data is missing. Its missing ACK can leave Auction state unavailable, but no evidence proves that the absent Auction ACK is the cause of the entire Event page being blank.
+- Raw2184 command0 remains child Mission/Lottery bootstrap, separate from the parent Type47 root and Trading Post values.
+- No production handler, opcode map, ACK, SQL, database object or runtime config is changed by this pass. Do not add a fabricated response for a value read locally from Client inventory or Client manager state.
+
+**Resume:** continue the separate EventChannelBtn visible-click → primary `CTRLobbyUI::onButtonClick` registration proof and the installed-resource/runtime check for the Count1–Count3 control-name mismatch. Keep PartyType and root-state gate diagnostics separate from asynchronous feature ACK paths.
+
+**Verification boundary:** static Client disassembly/resource evidence only. Server source was inspected but not changed. No Node test execution, Actions run, Release build, deployed DB test or live Client test was performed.

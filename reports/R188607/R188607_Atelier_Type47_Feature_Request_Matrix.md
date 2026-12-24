@@ -219,3 +219,19 @@ The active R188607 Server Time path responds to raw762 with ACK raw1926 containi
 Category Resource has `CollectionGroup=21`, tab `CollectionType=175`, and schedule `2025-12-09 00:00:00` through `2027-06-11 05:00:00` (timezone unknown). Group catalog maps `fdGroup=21` to `fdType=175`; the itemlist contains 33 active records with 33 unique `fdID` CollectionNum values. `fdType=21` is a separate legacy three-row subset. See configurable-parameter report §14 for the complete 33-row mapping, rank IDs/point values, provenance and date-time caveats.
 
 The two Client callbacks `OnRecvContentsMileageReceiveReward` and `onRecvMissionGiveRewardOK` issue the Group21 refresh via raw2169/inner2/theme21/flag0. Server now uses `AtelierCategoryGroup21R188607Handle` to map Group21→CollectionType175 and query distinct owned `fdID` values, then reuse inner5/status0/value ACK. DB errors and invalid users withhold ACK. My Atelier Group23→187 remains its own adapter; Group21 is not routed through it. No live DB or Client display is claimed.
+
+
+## 2026-12-24 — Type47 local initializer / Trading Post TabInfo boundary
+
+The Type47 activation method `0x14016CCC0` runs local Trading Post count setup `0x1401708B0` before issuing raw2169 Group23 and raw2170 command4, then runs local Mission counter setup `0x140170690` in the same activation method. This is not an ACK-triggered page-open sequence.
+
+The Trading Post source `script/eventchannel/winter2025/atelier_tradingpostdata.data` (Research main `9be91d63932e102f3f6e887f44d81dd665279d94`, blob `97ddbc43cd8d4e17364da50ae22e2b26a53d8f38`) provides three TabInfo rows:
+- Type 101 / ConsumeItem 132291 / ConsumeCondition 100;
+- Type 102 / ConsumeItem 0 / ConsumeCondition 1700;
+- Type 103 / ConsumeItem 132307 / ConsumeCondition 100.
+
+The native helper maps condition 100 to Client inventory count and condition 1700 to Client NetClientManager `+0x96F0` key 2. It does not establish Server-side costs, rewards or transaction behavior. The JSON Type values 101/102/103 remain unassigned. See [Trading Post Configurable Parameters](R188607_Atelier_TradingPost_Configurable_Parameters.md).
+
+The initializer tries to update `Count1`–`Count3` on the Type47 root; the checked Research root/Sylinder/Trading Post GUI blobs do not expose those names, but the native code skips absent controls. Record this as a resource/code mismatch requiring installed-resource/runtime confirmation, not a proven reason the Event Page is blank. The local Mission counter `MissonCount` is a different path and is present in the root GUI.
+
+No Server ACK/handler change is justified: raw2169 Group23 ACK5 serves the separate CollectionType187 read; raw2170 command4 remains capture-only pending authoritative Auction data and can leave Auction state unavailable, but its absence is not proven to block root page activation.

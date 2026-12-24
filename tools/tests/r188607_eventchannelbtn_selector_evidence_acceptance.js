@@ -15,6 +15,7 @@ const matrix = read('reports/R188607/R188607_Atelier_Type47_Feature_Request_Matr
 const gate = read('reports/R188607/R188607_Type47_Gate_Configurable_Parameters.md');
 const nextTasks = read('.ai/NEXT_TASKS.md');
 const frontier = read('reports/R188607/R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md');
+const tradingPost = read('reports/R188607/R188607_Atelier_TradingPost_Configurable_Parameters.md');
 
 ok(status.includes('native `CTRLobbyUI::onButtonClick` exact-name branch activates/shows the dedicated `LobbyChannelDlgEvent.gui` child'),
    'status report must state the statically proven native child-dialog activation edge');
@@ -100,6 +101,42 @@ ok(nextTasks.includes('runtime ID from the GUI-manager generation/free-slot path
    nextTasks.includes('setCommandID(controlId,name)') &&
    nextTasks.includes('obtain the loaded EventChannelBtn instance\'s generated ControlID'),
    'active G01 queue must resume from runtime identity instead of static ControlID guessing');
+ok(tradingPost.includes('script/eventchannel/winter2025/atelier_tradingpostdata.data') &&
+   tradingPost.includes('97ddbc43cd8d4e17364da50ae22e2b26a53d8f38') &&
+   tradingPost.includes('9be91d63932e102f3f6e887f44d81dd665279d94'),
+   'Trading Post parameter report must identify the exact Client resource, blob and Research revision');
+ok(tradingPost.includes('"Type": 101') && tradingPost.includes('"ConsumeItem": 132291') &&
+   tradingPost.includes('"ConsumeCondition": 100') &&
+   tradingPost.includes('"Type": 102') && tradingPost.includes('"ConsumeItem": 0') &&
+   tradingPost.includes('"ConsumeCondition": 1700') &&
+   tradingPost.includes('"Type": 103') && tradingPost.includes('"ConsumeItem": 132307'),
+   'Trading Post report must preserve the three exact TabInfo rows and raw field values');
+ok(tradingPost.includes('0x140CBF310') &&
+   tradingPost.includes('Client inventory quantity') &&
+   tradingPost.includes('key 2') && tradingPost.includes('+0x96F0') &&
+   tradingPost.includes('Type values') && tradingPost.includes('101/102/103'),
+   'Trading Post report must separate inventory and Client-manager count sources from unknown Type meanings');
+ok(tradingPost.includes('No start/end date, schedule, timezone') &&
+   tradingPost.includes('ConsumeItem=0') &&
+   tradingPost.includes('not an unlimited/sentinel value') &&
+   tradingPost.includes('Count1') && tradingPost.includes('Count2') && tradingPost.includes('Count3'),
+   'Trading Post report must retain missing schedule/timezone, zero-value caution and count-control naming evidence');
+ok(tradingPost.includes('0x1401708B0') &&
+   tradingPost.includes('0x140170690') &&
+   tradingPost.includes('does not block this local control setup waiting for the corresponding network responses') &&
+   tradingPost.includes('not by itself proof that Type47 root creation or page opening fails'),
+   'Trading Post report must preserve local initializer order and the asynchronous ACK/resource-mismatch boundary');
+ok(frontier.includes('## 23. Type47 local initializer versus asynchronous bootstrap responses') &&
+   frontier.includes('Trading Post configurable-parameter report') &&
+   frontier.includes('Count1') && frontier.includes('raw2170 command4'),
+   'frontier must cross-link the new TabInfo source and the Type47 local/UI initialization sequence');
+ok(status.includes('Type47 local Trading Post/Mission initializer and asynchronous ACK boundary') &&
+   status.includes('R188607_Atelier_TradingPost_Configurable_Parameters.md'),
+   'Control Separation report must link local UI counts to the separate parameter report');
+ok(matrix.includes('Type47 local initializer / Trading Post TabInfo boundary') &&
+   matrix.includes('ConsumeCondition 1700') &&
+   matrix.includes('not proven to block root page activation'),
+   'Feature Matrix must retain the local display/read and missing-Auction-ACK boundary');
 console.log('R188607 Event Channel selector evidence-boundary acceptance: PASS');
 console.log('INFO: static report guard only; visible click, selected row, live TypeID47 activation and Client behavior remain unverified.');
 
