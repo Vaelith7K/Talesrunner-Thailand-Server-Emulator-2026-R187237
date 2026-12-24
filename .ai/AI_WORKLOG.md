@@ -4824,3 +4824,21 @@ The GUI control class identified by the vtable at `0x141F61800` is `CGUIFrameBut
 It is not yet proof of EventChannelBtn binding: the exact Lobby ImageButton control ID, call to `setCommandID`, target object identity and link to `CTRLobbyUI::onButtonClick` are still unresolved. `CCommandTarget` and `CTRCommandTarget` are distinct RTTI types; no identity is assumed. No Server production code, opcodes, ACKs, SQL, DB or runtime configuration changed. No Node test, Actions, build, DB test or live Client test was performed.
 
 The corrected frontier report and G01 task/continuity files now carry the correction and exact next addresses. Resume at `0x140132B40` (GUI control creation/ID mapping), `0x1416D9780` (CGUIFrameButton command path), `0x1419D20B0` (target dispatch) and the target-registration writers; do not redo the prior false listener/PC Room/Alchemist candidates.
+
+
+## 2026-12-24 — G01 CCommandTarget registry and click-listener separation follow-through
+
+**Base branch HEAD:** `ec06e243bc453522f72591d53b27de88692b2597`  
+**Client SHA-256:** `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`
+
+Validated constructor/helper disassembly rather than relying on earlier shorthand. `IntTRUserInterface` constructor `0x1413E09B0` calls `CCommandTarget` constructor `0x1419D1C50`. The base assigns a target ID in `this+0x08` and calls `0x1419D2370` with the manager from `0x14022EB10`, pointer to the ID, and `this`. The helper maintains a dynamic pointer vector at manager `+0x40/+0x48/+0x50`, grows it as needed, and writes the target object at `begin + ((id & 0x7fff) * 8)`. Destructor `0x1419D1D00` clears the matching slot and releases ID/refcount state. This establishes CCommandTarget registration for primary `CTRLobbyUI` through the inherited base.
+
+Crucially, that registry dispatches through `CCommandManager::fireOnCommand` to target virtual slot `+0x08`; it does not dispatch to `CTRLobbyUI::onButtonClick` at slot `+0x28`. The primary Lobby vtable `0x141EFB498` has slot+0x08 `0x141028F40` (EXIT command ID0x385) and slot+0x28 `0x141242760` (exact EventChannelBtn name branch). Default `IntTRUserInterface` slot+0x28 `0x14002F620` forwards the click descriptor's first DWORD to target slot+0x08; root overrides +0x28 to implement control-name dispatch. The two mechanisms must not be conflated.
+
+Classified the discovered `0x140031440` direct callsites: `0x1400308AD/E9` are inside `0x1400305D0` called from `0x140030140`; the caller's vtable at `0x141CB5840` has COL `0x14259DAA0` and TypeDescriptor `0x1429209A0` (`Capture::RenderJobCharacterExt`), so this is capture/render notification. `0x14100DD1A–DD89` notify child objects +0x60/+0x68/+0x70/+0x78 after transformed geometry/rect updates; `0x1412DBEC0` is CTRObjectView layout. These discovered callsites do not prove EventChannelBtn click routing.
+
+The primary root constructor chain is `CTRLobbyUI 0x14123B720` → `CTRCommonUIBase 0x141025540` → `IntTRUserInterface 0x1413E09B0` → `CCommandTarget 0x1419D1C50`. `CTRCommonUIBase` initializes the nested object at `this+0x100` via `0x140FC0F20`; its exact class and relationship to user-interface listener registration remain open. No explicit primary-root insertion into the generic listener vector was observed in the inspected IntTRUserInterface constructor.
+
+Updated report §§8–10, G01 NEXT_TASKS, CONTINUITY and this worklog. No Server production code, opcode, ACK, SQL, database data or runtime configuration changed. No tests, Actions, Release build, deployed DB test or live Client click test were run.
+
+Next exact addresses: inspect `0x140FC0F20` and its vtable/RTTI, then identify the writer that inserts the primary `CTRLobbyUI*` (or a forwarding adapter) into the actual slot-+0x28 listener registry. Do not re-open the Capture, geometry, CTRObjectView, PC Room, New Alchemist or Trading Item Rate paths without new direct evidence.

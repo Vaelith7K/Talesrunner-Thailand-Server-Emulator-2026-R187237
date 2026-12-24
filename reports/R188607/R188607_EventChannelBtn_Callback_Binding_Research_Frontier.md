@@ -76,7 +76,7 @@ Research main has 5,560 entries and no `gui/lobby/LobbyChannelDlgEvent.gui`. The
 | `0x141025E20` listener insertion from Lobby initialization | Inserts lazy `CTRNewAlchemistController` at `CTRLobbyUI+0xC90`, not primary Lobby root. |
 | `CTRLobbyUI+0xDD0` / `0x141240210` | PC Room `PcRoomOffBtn/PcRoomOnBtn` handler, not EventChannelBtn. |
 | `0x140132050` owner assignment | Caller/owner is `CTRTradingItemRateDlg`, not Lobby. |
-| `0x140031440` generic listener broadcaster | Shared fan-out to slot `+0x28`; no proof its relevant vector contains the Lobby singleton for this control. |
+| `0x140031440` generic listener broadcaster | Its direct callsites in this executable were classified as capture/render or geometry/layout notifications (`0x1400308AD/E9`, `0x14100DD1A–DD89`, `0x1412DBEC0`); no direct EventChannel click caller or Lobby listener-vector membership was identified. |
 | `0x140031B80` → `0x1409FC570` | Thread-local state/resource UI processing, not the missing listener insertion. |
 | `0x1412DBEC0` / `CTRObjectView` | Layout/rect notification, not click dispatch. |
 | `CGUIButton` constructor around `0x1416D44B0` | Initializes `button+0x208` to null; any owner assignment must occur later. |
@@ -112,3 +112,56 @@ Do not re-open §4 candidates unless a new direct xref or instance-registration 
 ## 7. Change and test boundary
 
 No production Server source, opcode map, request parser, ACK serializer, SQL, DB content or runtime configuration changed. No Client code was executed. No source tests, Actions, Server build, DB integration test or live Client click test were performed in this pass. This report preserves the current frontier so continuation starts from §6 rather than repeating earlier candidate scans.
+
+
+## 8. CCommandTarget registration is not the EventChannel click-listener edge
+
+A complete reread of the CCommandTarget constructor/helper resolves what was previously only described as a target-table insertion:
+
+- `CTRLobbyUI`'s primary inheritance chain is `CTRCommonUIBase → IntTRUserInterface → CTRCommandTarget → CCommandTarget`, all at primary offset 0. The separate `IUserInterfaceListener` subobject begins at `CTRLobbyUI+0x10`; `CGUIButtonEventNotify` is another separate subobject at `+0xDD0`.
+- `IntTRUserInterface` constructor `0x1413E09B0` calls `CCommandTarget` constructor `0x1419D1C50`. The CCommandTarget constructor assigns a target ID in `this+0x08` and calls helper `0x1419D2370` with manager from `0x14022EB10`, the address of that ID, and `this` as the target pointer.
+- Helper `0x1419D2370` manages a pointer vector whose begin/end/capacity are at manager `+0x40/+0x48/+0x50`. It uses `targetId & 0x7fff` as the slot index, grows the vector when required, then stores the target object pointer at `vectorBegin + slot*8`. This is the CCommandTarget lookup table used by `CCommandManager::fireOnCommand`.
+- Destructor `0x1419D1D00` clears the corresponding target pointer slot and releases the associated ID/reference state. The constructor/destructor pair therefore confirms automatic registration and removal in the command-target table.
+
+This means the primary `CTRLobbyUI` object is automatically present in the **CCommandTarget** registry because of its base constructor. It does **not** prove the button click listener edge. `CCommandManager::fireOnCommand` resolves a target ID and invokes target virtual slot `+0x08`; it does not call the root's `onButtonClick` slot `+0x28`.
+
+The distinction is verified at the root vtable:
+
+- Primary `CTRLobbyUI` vtable `0x141EFB498`, slot `+0x08` → `0x141028F40`. This is the common Exit command path; it checks command ID `0x385` (`EXIT`) and performs Lobby exit behavior.
+- The same primary vtable slot `+0x28` → `0x141242760`, the RTTI-identified `CTRLobbyUI::onButtonClick` method with the exact `EventChannelBtn` name branch.
+- Default `IntTRUserInterface::onButtonClick` at `0x14002F620` reads the first DWORD from the click descriptor passed in R8 and forwards that value to the target object's virtual slot `+0x08`. Root `CTRLobbyUI` overrides slot `+0x28`; therefore a listener/click broadcaster must invoke slot `+0x28` on the primary Lobby pointer to reach the EventChannelBtn branch. The CCommandManager command-target table is a different mechanism.
+
+The root constructor chain inspected is `CTRLobbyUI` `0x14123B720` → `CTRCommonUIBase` `0x141025540` → `IntTRUserInterface` `0x1413E09B0` → `CCommandTarget` `0x1419D1C50`. In the inspected `IntTRUserInterface` constructor body, after the CCommandTarget base constructor it installs its two interface vtables and initializes local fields/vectors; no explicit insertion of the primary root pointer into the `0x140031440` broadcaster vector was observed. `CTRCommonUIBase` subsequently calls `0x140FC0F20` on its nested subobject at `this+0x100`; that helper initializes another CCommandTarget-derived object/fields, but it is not yet proven to register the primary root as a click listener.
+
+## 9. Direct callsite classification for generic slot-+0x28 broadcaster
+
+The direct callsite inventory for `0x140031440` was rechecked. The function itself iterates the listener-like vector at `[this+0x170, this+0x178)` and calls each element's virtual slot `+0x28`, forwarding the two arguments unchanged. However, the discovered direct callsite families are not the EventChannelBtn root click:
+
+- `0x1400308AD` and `0x1400308E9` occur inside `0x1400305D0`, called at `0x1400303D5` from `0x140030140`. The caller function's vtable/COL at `0x141CB5840` points to COL `0x14259DAA0`; the COL TypeDescriptor at `0x1429209A0` names `Capture::RenderJobCharacterExt`. This call chain updates capture/render-job geometry and fans out notifications through nested subobjects. It is not Lobby UI input.
+- `0x14100DD1A`, `0x14100DD3F`, `0x14100DD64`, and `0x14100DD89` occur in the same geometry-update routine. It computes transformed rectangle/viewport values, then notifies child objects at parent offsets `+0x60`, `+0x68`, `+0x70`, and `+0x78`, each through a child subobject at `+0x460`. These calls are layout/rect notifications, not a click-correlated EventChannelBtn dispatch.
+- `0x1412DBEC0` is the already identified `CTRObjectView` layout/rect notification path.
+
+Thus `0x140031440` is a real generic slot-`+0x28` fan-out mechanism, but its located direct uses are capture/layout notifications. No direct caller currently proves that the relevant vector contains the primary `CTRLobbyUI*` for the `EventChannelBtn` click. Do not use it as proof of the root button callback merely because its virtual slot and argument shape are compatible.
+
+## 10. Updated proof boundary and next action
+
+| Edge | Status |
+|---|---|
+| `CTRLobbyUI` automatically registers as a `CCommandTarget` at primary offset 0 | Static proof; manager+0x40 slot table keyed by ID low 15 bits |
+| `fireOnCommand` → target slot `+0x08` | Static proof; not the EventChannelBtn click callback |
+| Root primary slot `+0x08` | Static proof; handles `EXIT` ID `0x385` |
+| Root primary slot `+0x28` | Static proof; `CTRLobbyUI::onButtonClick` / EventChannelBtn name branch |
+| `IntTRUserInterface` default slot `+0x28` | Static proof; forwards descriptor DWORD to target slot `+0x08` |
+| `0x140031440` → listener slot `+0x28` | Static generic mechanism; found direct callsites are capture/layout only |
+| Primary `CTRLobbyUI*` present in the exact listener vector used for EventChannelBtn click | Not established |
+| `IUserInterfaceListener+0x10` registration/bridge to primary `onButtonClick` | Not established |
+| Visible `EventChannelBtn` ImageButton → primary `CTRLobbyUI::onButtonClick` | Not established |
+
+**Resume from new frontier (do not repeat the closed candidates in §4):**
+
+1. Inspect `CTRCommonUIBase` constructor's nested subobject `this+0x100` and its initializer `0x140FC0F20` to determine the subobject RTTI and whether its later methods register/forward UI click listeners. Do not assume this helper registers the root; the current trace only proves it constructs/initializes the nested object.
+2. Trace the owner/listener registration APIs for the `IUserInterfaceListener` subobject at `CTRLobbyUI+0x10` and distinguish the listener pointer passed to the registry from the primary `CTRLobbyUI*`. Search for a concrete insertion of the primary pointer or an adapter whose `+0x28` forwards to it.
+3. For candidate layout/event methods, retain the classification rule from §9: a call to slot `+0x28` is not a click proof until its origin and actual object identity are known. Do not re-open `Capture::RenderJobCharacterExt`, the four child-geometry notifications, or `CTRObjectView` absent a new callsite.
+4. Only after that insertion/forwarding edge is found may the visible record at `lobby.gui` offset `0x962` be joined to the root lookup at `CTRLobbyUI+0xEC8` and `CTRLobbyUI::onButtonClick` at `0x141242760`.
+
+No production Server code, opcode, request/ACK parser, SQL, DB data, or runtime configuration changed. No source tests, Actions, Release build, DB integration, or live Client test was performed in this batch.
