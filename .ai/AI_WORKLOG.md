@@ -4871,3 +4871,26 @@ Rechecked root-init stores: `0x14123DCE5` assigns `button+0x208 = CTRLobbyUI+0xD
 Created report sections §§12–15, added this frontier to NEXT_TASKS/CONTINUITY/WORKLOG. No Server production code, opcode, request/ACK parser, SQL, DB data or runtime config changed; no tests, Actions, build, database integration or live Client click test were performed.
 
 Next exact action: trace click/input event bubbling from a `CGUIFrameButton` through parent pointer +0x80 and parent tree `SubLobbyFrame` to a primary `CTRLobbyUI` callback slot +0x28. Start from child attach `0x141703A10`, generic factory `0x140132B40`, and frame-button auxiliary initializer `0x1416F32F0`; identify the actual parent vtable and event forwarding path. Do not re-open the closed PC Room, New Alchemist, BottomBar, Trading Item Rate, capture/render or layout candidates without a new direct xref.
+
+
+## 2026-12-24 — G01 click-vs-keyboard boundary correction and next input methods
+
+**Base branch HEAD:** `412b95bf0d98e1c10d58833d4ed3ce2ad98ddc55`  
+**Client SHA-256:** `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`  
+**Research revision:** `9be91d63932e102f3f6e887f44d81dd665279d94`
+
+A focused follow-through of the proposed parent-bubbling route found that the previously suggested `CGUIButton+0x80` → parent slot `+0x78` path is keyboard input, not the EventChannel click route:
+
+- `CTRLobbyUI` primary vtable slot +0x68 → thunk `0x1401F4690` → `0x1413E0C30`; the implementation compares RDX against `0x1B` (Escape) before its key handling branch.
+- `CTRLobbyUI` primary slot +0x78 → `0x141028F70`; it compares RDX with `0x7A` and logs the exact `CTRCommonUIBase::onKeyUp` context string at `0x141EC8760` (line 111).
+- `CGUIButton` slot +0x68 (`0x1416D9700`) and +0x78 (`0x1416D9780`) pass their event arguments to the parent at `button+0x80` through the corresponding parent vtable slots when flag `0x20` is set. This does not invoke primary `CTRLobbyUI::onButtonClick` at slot +0x28.
+- `CGUIFrameButton` slot +0x28 (`0x1416F3290`) delegates to optional helper `button+0x270` vtable +0x28; without helper it clears the output descriptor. Slot +0x30 (`0x1416F32C0`) similarly delegates to helper +0x30. Base button slot +0x28 `0x1414A81A0` also clears an output string; it is not the click handler.
+
+Additional candidates ruled out by RTTI/caller evidence:
+
+- `0x14036E600` has an actual owner store `[resolvedControl+0x208]=this+0x10` at `0x14036E993–0x14036E997`, but its caller `0x140375A87` belongs to `CTRSelectShopMainPopupDialog` (vtable `0x141CFAC28`, RTTI `.?AVCTRSelectShopMainPopupDialog@@`), not Lobby.
+- `0x1400EAD90` installs the `CTRCapsuleMachineV2ItemInfoDlg` primary vtable `0x141CD1240` and nested `CYesNoDialogEx<CSendToItemStorageProcess>` / `CTRCapsuleMachineV2GiftDialog` vtables. Its call to `0x1400EA070` at `0x1400EAD13` is inside that CapsuleMachine item-info dialog construction path; it is not EventChannelBtn binding evidence.
+
+Corrected the frontier's previous next-step instruction so continuation no longer searches keyboard event bubbling as a click route. Next exact addresses: `CGUIFrameButton+0x98` → `0x1416D4EC0` and `CGUIFrameButton+0xE8` → `0x1416F3700`; enumerate their callers and trace the actual mouse/button activation path to primary `CTRLobbyUI::onButtonClick` slot +0x28 or a proven adapter. Do not reuse `setCommandID`/`fireOnCommand` slot+0x08 or root key slots as click proof.
+
+Updated the frontier report §§16–18, active NEXT_TASKS and AI_CONTINUITY. No Server production handler, opcode, ACK, SQL, DB data or runtime config changed. The acceptance script was not executed; no GitHub Actions run, C# Release build, deployed DB check or live Client click test is claimed.

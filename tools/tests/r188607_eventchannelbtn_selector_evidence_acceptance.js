@@ -14,6 +14,7 @@ const selector = read('reports/R188607/R188607_Lobby_Channel_Selector_Configurab
 const matrix = read('reports/R188607/R188607_Atelier_Type47_Feature_Request_Matrix.md');
 const gate = read('reports/R188607/R188607_Type47_Gate_Configurable_Parameters.md');
 const nextTasks = read('.ai/NEXT_TASKS.md');
+const frontier = read('reports/R188607/R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md');
 
 ok(status.includes('native `CTRLobbyUI::onButtonClick` exact-name branch activates/shows the dedicated `LobbyChannelDlgEvent.gui` child'),
    'status report must state the statically proven native child-dialog activation edge');
@@ -64,6 +65,16 @@ ok(gate.includes('Server revision inspected: ec4d47c6932048c70d0cd3b5e130dfae621
    gate.includes('b86830822ffa69fa0b026a6ad04ca3d5b6b12d67'),
    'parameter report must identify current Server source revision and blobs');
 
+ok(frontier.includes('Parent +0x68/+0x78 bubbling is keyboard input') &&
+   frontier.includes('CTRCommonUIBase::onKeyUp') &&
+   frontier.includes('EventChannelBtn visible click → primary Lobby slot `+0x28` | Still unproven'),
+   'frontier must distinguish keyboard bubbling from the unresolved Lobby click callback');
+ok(frontier.includes('0x14036E600') && frontier.includes('CTRSelectShopMainPopupDialog') &&
+   frontier.includes('CTRCapsuleMachineV2ItemInfoDlg'),
+   'frontier must retain RTTI exclusions for non-Lobby owner/command candidates');
+ok(nextTasks.includes('do not trace parent bubbling slot+0x78 as click') &&
+   nextTasks.includes('CGUIFrameButton+0x98') && nextTasks.includes('0x1416F3700'),
+   'active G01 queue must resume from the actual mouse/button methods, not keyboard bubbling');
 ok(status.includes('`GoToPark_169`') && status.includes('must not be used as the Type 47 Event Channel bootstrap'),
    'Park control must remain explicitly separated from EventChannelBtn');
 console.log('R188607 Event Channel selector evidence-boundary acceptance: PASS');

@@ -249,3 +249,44 @@ By contrast, the EventChannelBtn lookup at `0x14123CCB1–0x14123CCD4` only stor
 4. If no bubbling route is present, search for a parent-specific primary-root/adapter store after GUI tree creation. Do not reopen PC Room, New Alchemist, BottomBar, Trading Item Rate, Capture/render or layout candidates without a new direct xref.
 
 No production Server source, opcodes, packet handlers, ACK serializers, SQL, DB data or runtime config changed. No Client execution, source tests, Actions, Release build, DB test or live click test was performed in this batch.
+
+
+## 16. Parent +0x68/+0x78 bubbling is keyboard input, not the EventChannel click callback
+
+The earlier §15 next action suggested tracing `CGUIFrameButton` parent bubbling through slot `+0x78` as a possible route to `CTRLobbyUI::onButtonClick`. A direct comparison of the actual root and button vtables now closes that hypothesis: these slots are keyboard-event methods, not the click callback.
+
+- Primary `CTRLobbyUI` vtable `0x141EFB498`, slot `+0x28` remains `0x141242760` (`CTRLobbyUI::onButtonClick`, exact `EventChannelBtn` string branch).
+- The same root vtable slot `+0x68` points to thunk `0x1401F4690`, which jumps to `0x1413E0C30`. That method compares the event/key argument in RDX with `0x1B` (Escape) before executing the Lobby keyboard handling path. This is a keyboard path, not the named button callback.
+- Root slot `+0x78` points to `0x141028F70`. It accepts only RDX=`0x7A`; its diagnostic call uses the exact context string `CTRCommonUIBase::onKeyUp` at VA `0x141EC8760` and source line `0x6F` (111). This is the root key-up route.
+- `CGUIButton` methods `0x1416D9700` (slot `+0x68`) and `0x1416D9780` (slot `+0x78`) check control flag `0x20`, load parent/control pointer `button+0x80`, and forward the same arguments to the corresponding parent vtable slot `+0x68` / `+0x78`. Therefore this bubbling path can carry keyboard input to the root's key handlers; it does not dispatch to root slot `+0x28`.
+- `CGUIFrameButton` slot `+0x28` (`0x1416F3290`) delegates to an optional helper at `button+0x270`, virtual slot `+0x28`; if absent it clears the output string/descriptor. Slot `+0x30` (`0x1416F32C0`) delegates to the same helper's slot `+0x30`. The base `CGUIButton` slot `+0x28` (`0x1414A81A0`) also clears the returned string. These are auxiliary getter/forwarding methods, not the EventChannel click dispatch.
+
+**Correction:** do not continue tracing parent slot `+0x78` as a path to `EventChannelBtn`. A concrete click route must independently reach primary root slot `+0x28` or a proven adapter to it.
+
+## 17. Additional owner/command candidates classified by RTTI
+
+Two more candidates were inspected to avoid re-opening them as Lobby callback paths:
+
+1. The owner-store pattern in `0x14036E600` creates a GUI root/control collection, resolves a nested control and stores `this+0x10` at `resolvedControl+0x208` (store at `0x14036E993–0x14036E997`). Its direct caller `0x140375A87` belongs to `CTRSelectShopMainPopupDialog` (caller vtable `0x141CFAC28`, RTTI `.?AVCTRSelectShopMainPopupDialog@@`). This proves a parent-specific owner-binding pattern exists elsewhere, but it is not the Lobby instance or EventChannelBtn.
+2. The command/event object builder `0x1400EAD90` installs primary vtable `0x141CD1240`, whose RTTI is `CTRCapsuleMachineV2ItemInfoDlg`; its nested vtables at `0x141CD10F0` and `0x141CD12E8` resolve to `CYesNoDialogEx<CSendToItemStorageProcess>` and `CTRCapsuleMachineV2GiftDialog`. The call at `0x1400EAD13` to generic event dispatcher `0x1400EA070` is inside this item-info dialog construction path. It is not evidence that the Lobby ImageButton uses this dispatcher.
+
+## 18. Current click-path proof boundary and next addresses
+
+| Edge | Status |
+|---|---|
+| `CGUIButton+0x80` parent bubbling via slot `+0x68/+0x78` | Confirmed keyboard-event propagation; not the EventChannel click callback |
+| `CTRLobbyUI` slot `+0x68` / `+0x78` | Escape/key-up handlers; not `onButtonClick` |
+| `CTRLobbyUI` primary slot `+0x28` → `onButtonClick` | Static method/name-branch proof; visible button invocation still unproven |
+| `CGUIFrameButton+0x28/+0x30` | Optional helper getter/forwarding methods; not owner dispatch |
+| `0x14036E600` owner store | `CTRSelectShopMainPopupDialog` only |
+| `0x1400EAD90` / `0x1400EA070` | CapsuleMachineV2 item-info construction/event path; no Lobby binding |
+| EventChannelBtn visible click → primary Lobby slot `+0x28` | Still unproven |
+
+**Resume from this frontier (do not repeat the keyboard bubbling path):**
+
+1. Inspect `CGUIFrameButton` slot `+0x98` (`0x1416D4EC0`) and slot `+0xE8` (`0x1416F3700`), then enumerate their actual input-manager callers. Identify which concrete method handles mouse/button activation rather than key-down/up.
+2. Trace the generic GUI input dispatcher from the resolved `EventChannelBtn` control ID to either a callback owner at control `+0x208` or the primary `CTRLobbyUI` listener method at slot `+0x28`. Require an instance/type link; do not infer from matching virtual offsets.
+3. Search for additional post-constructor stores to `CGUIButton+0x208` and classify each containing function by RTTI/caller. The `0x14036E600` → `CTRSelectShopMainPopupDialog` store is a comparison only.
+4. Keep `setCommandID` / `CCommandManager::fireOnCommand` (target slot `+0x08`) separate from the primary `CTRLobbyUI::onButtonClick` route (slot `+0x28`) unless a concrete adapter is found.
+
+**Verification boundary:** exact Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`; Research main revision `9be91d63932e102f3f6e887f44d81dd665279d94`. Static disassembly/RTTI/string evidence only. No Server production handler, opcode, ACK, SQL, DB, runtime configuration or Client behavior changed. No Node test, Actions run, Release build or live click test was executed.
