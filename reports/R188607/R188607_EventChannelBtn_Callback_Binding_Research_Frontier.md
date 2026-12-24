@@ -423,3 +423,62 @@ The local initializers are invoked in the activation method itself and are not c
 **Resume:** continue the separate EventChannelBtn visible-click → primary `CTRLobbyUI::onButtonClick` registration proof and the installed-resource/runtime check for the Count1–Count3 control-name mismatch. Keep PartyType and root-state gate diagnostics separate from asynchronous feature ACK paths.
 
 **Verification boundary:** static Client disassembly/resource evidence only. Server source was inspected but not changed. No Node test execution, Actions run, Release build, deployed DB test or live Client test was performed.
+
+
+## 24. The +0xDD0 button-owner route is the PC Room handler, not the Event Channel click route
+
+The previous sections distinguish three generic button-activation routes. This pass classifies the explicit CTRLobbyUI root-initializer owner stores found in the inspected Lobby setup range 0x14123C0A0–0x14123E3C4:
+
+- At 0x14123DCE5, the root initializer stores CTRLobbyUI+0xDD0 into the resolved PcRoomOnBtn control's CGUIButton+0x208.
+- At 0x14123DD5C, it stores the same CTRLobbyUI+0xDD0 subobject into the resolved PcRoomOffBtn control's CGUIButton+0x208.
+- RTTI for the root hierarchy identifies the subobject at CTRLobbyUI+0xDD0 as CGUIButtonEventNotify. The generic button activation path calls the optional owner object's vtable slot 0 when CGUIButton+0x208 is non-null; this is separate from the per-button callback vector and associated CGUIControl+0x78 command route.
+- The slot-0 implementation for this owner is 0x141240210. It reads the activated control name from the event/control object at +0x60 and contains explicit comparisons for PcRoomOnBtn and PcRoomOffBtn in its event-code 0/1 branches. The matched path performs PC Room guide/control state work; it does not call primary CTRLobbyUI::onButtonClick at slot +0x28.
+- No EventChannelBtn name comparison or Event Channel dialog action appears in this owner handler. This is a positive classification of the +0xDD0 owner route as PC Room-specific, not evidence for EventChannelBtn.
+
+This closes the tempting but incorrect shortcut of assigning the known CTRLobbyUI+0xDD0 owner pointer to EventChannelBtn. It does not prove that the EventChannelBtn has no other callback, command, or owner path; its specific runtime +0x1E0, +0x54, and +0x208 values remain unknown.
+
+### Correct root-construction identity
+
+The global CTRLobbyUI initialization routine is 0x14123B720, which initializes the global object at 0x142B3DDD0, calls CTRCommonUIBase construction at 0x141025540, and installs the primary vtable 0x141EFB498 plus the IUserInterfaceListener secondary vtable at object offset +0x10 (0x141EFAFE8). The primary root vtable slot +0x28 remains CTRLobbyUI::onButtonClick at 0x141242760; the secondary IUserInterfaceListener slot +0x28 is the no-op stub 0x140029BC0. Do not treat the secondary base as a forwarding implementation of the primary click handler.
+
+**Address-label correction:** 0x14123BC10 is the CTRLobbyUI destructor, not its constructor. The constructor/initialization routine is 0x14123B720; 0x14123BBD0 is the deleting-destructor wrapper. This corrects the address label used during the earlier scratch disassembly pass and does not change the vtable/hierarchy findings.
+
+## 25. Complete Research-tree check narrows the missing selector resource boundary
+
+The Research main revision was checked through its complete recursive Git tree, not only by searching the gui/lobby folder:
+
+- Research commit: 9be91d63932e102f3f6e887f44d81dd665279d94
+- Tree SHA: 1fd5cfd9d7b65802fa1bd1f4524e26007809ddb1
+- Recursive tree entries: 5,560.
+- gui/lobby/lobby.gui is the only tracked path under gui/lobby/.
+- gui/lobby/LobbyChannelDlgEvent.gui does not occur anywhere in the checked recursive tree, even though the Client native name-dispatch branch requests gui\lobby\LobbyChannelDlgEvent.gui.
+
+The adjacent data files do not fill that resource gap:
+
+| Research resource | Blob SHA | Exact content/evidence | What it does not prove |
+|---|---|---|---|
+| script/content/lobbychanneldlg_init.data | c4468e7333557ed5f56ec0f571aa36c2a8710f5b | JSON contains only "NpcMatchMode":"0". | No selector rows, TypeID list, control names, or TypeID47 descriptor. |
+| script/eventchannellistinfo.txt | dc0c791fc8dc394cb2e49cf7dbb3dd3521e8e3c6 | Contains 2025Atelier,45,47, the catalogue row previously traced by the native loader. | Catalogue metadata is not the missing child GUI descriptor and does not prove row population or click binding. |
+| script/eventchannelrenewal/main/eventchannelrenewallobby.data | 4e65b7ea2bac75aee1c7282f1d67f18acf1cb149 | SelectIndex 3 points at 2023_DimensionTryOut Lobby paths. | This is the older EventChannelRenewal family, not the R188607 Winter2025 Atelier GUI. |
+| script/eventchannelrenewal/main/eventchannelrenewalui.data | edcf16351dee66a11a8b6f979d742a8abeb194ee | SelectIndex 3 points at 2023_DimensionTryOut Main/Tab/SubTab paths. | It is not a substitute for the missing LobbyChannelDlgEvent.gui and not the Atelier UI configuration. |
+| script/eventchannelrenewal/eventchanneldata.data | 004ac561da69279b16b1d4b0989e06493ca57cea | SelectIndex 3 names 2023_DimensionTryOut and its separate ChannelRoomMode/RoomMode/CompetitionType values. | It must not be reused to populate TypeID47 or the Winter2025 Atelier page. |
+
+The correct Atelier-specific resources remain under gui3/2025_atelier/ and script/eventchannel/winter2025/; their presence does not supply the missing selector dialog file. This is a Research-snapshot absence only. It is not proof that the installed Client package lacks the GUI file.
+
+### Updated G01-001 proof table
+
+| Edge | Status after this pass |
+|---|---|
+| Root global construction and primary/secondary vtable identity | Static proof; constructor label corrected to 0x14123B720 |
+| Native exact-name EventChannelBtn branch → mode-2 LobbyChannelDlgEvent.gui activation | Static proof of handler behavior |
+| PC Room owner subobject CTRLobbyUI+0xDD0 and its two explicit button assignments | Static proof; PC Room-only handler 0x141240210 |
+| EventChannelBtn visible ImageButton → primary CTRLobbyUI::onButtonClick | Still unproven |
+| EventChannelBtn runtime callback vector +0x1E0, command +0x54, special owner +0x208 | Still unobserved |
+| Actual selector GUI descriptors / presence of TypeID47 row | Not verifiable from checked Research tree; file absent there |
+| Catalogue metadata 2025Atelier,45,47 | Static proof; not a descriptor or a row-click callback |
+| Selector row click → TypeID47 virtual/context dispatch | Still unproven |
+| Installed Client asset presence/content and live click behavior | Not inspected / not verified |
+
+**Resume from this exact boundary:** obtain the actual installed R188607 gui/lobby/LobbyChannelDlgEvent.gui resource (or a runtime dump of its loaded descriptor vector), then correlate an actual EventChannelBtn mouse-up with the generated ControlID and the specific control's callback-vector/command/owner values. Until that data exists, do not invent a selector registration or copy the PC Room owner assignment to EventChannelBtn. Keep the native dialog branch, TypeID47 factory capability, and visible click/row handoff as three separate evidence levels.
+
+**Change boundary:** this is static executable/Research resource analysis. No Server handler, opcode, ACK serializer, SQL, database, runtime configuration, or Client binary was changed. No Node acceptance test, GitHub Actions run, Windows Release build, deployed DB check, or live Client click test was performed.

@@ -137,6 +137,40 @@ ok(matrix.includes('Type47 local initializer / Trading Post TabInfo boundary') &
    matrix.includes('ConsumeCondition 1700') &&
    matrix.includes('not proven to block root page activation'),
    'Feature Matrix must retain the local display/read and missing-Auction-ACK boundary');
+ok(frontier.includes('## 24. The +0xDD0 button-owner route is the PC Room handler') &&
+   frontier.includes('0x141240210') &&
+   frontier.includes('PcRoomOnBtn') && frontier.includes('PcRoomOffBtn') &&
+   frontier.includes('does not call primary CTRLobbyUI::onButtonClick'),
+   'frontier must classify the +0xDD0 special owner as PC Room-only, not EventChannelBtn');
+ok(frontier.includes('Correct root-construction identity') &&
+   frontier.includes('0x14123B720') &&
+   frontier.includes('0x14123BC10') &&
+   frontier.includes('destructor, not its constructor'),
+   'frontier must preserve the corrected CTRLobbyUI construction/destruction addresses');
+ok(frontier.includes('## 25. Complete Research-tree check') &&
+   frontier.includes('5,560') &&
+   frontier.includes('gui/lobby/LobbyChannelDlgEvent.gui') &&
+   frontier.includes('lobbychanneldlg_init.data') &&
+   frontier.includes('"NpcMatchMode":"0"') &&
+   frontier.includes('2025Atelier,45,47'),
+   'frontier must retain the complete selector resource-tree boundary and exact catalogue/config evidence');
+ok(frontier.includes('eventchannelrenewallobby.data') &&
+   frontier.includes('2023_DimensionTryOut') &&
+   frontier.includes('not the Atelier UI configuration'),
+   'frontier must keep legacy EventChannelRenewal resources separate from Winter2025 Atelier');
+ok(status.includes('PC Room owner route') &&
+   status.includes('visible ImageButton → primary root callback') &&
+   status.includes('remain unproven'),
+   'status report must keep the click path unresolved and classify the PC Room owner route');
+ok(nextTasks.includes('2026-12-24 PC Room owner-route exclusion + complete selector resource-tree check') &&
+   nextTasks.includes('obtain the installed R188607 selector GUI') &&
+   nextTasks.includes('Frontier §§24–25'),
+   'active queue must resume from installed selector GUI/runtime evidence rather than repeat static scans');
+ok(!continuity.includes('continues through selector creation (0x1410620D0) and selection (0x141059540)'),
+   'continuity must not overstate visible EventChannelBtn click-to-selector proof');
+ok(continuity.includes('Native handler/loader route is statically confirmed; visible click and row handoff are not') &&
+   continuity.includes('Frontier §§24–25'),
+   'continuity must carry the corrected proof boundary forward');
 console.log('R188607 Event Channel selector evidence-boundary acceptance: PASS');
 console.log('INFO: static report guard only; visible click, selected row, live TypeID47 activation and Client behavior remain unverified.');
 

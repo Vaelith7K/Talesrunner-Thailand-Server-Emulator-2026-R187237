@@ -4953,3 +4953,33 @@ The JSON source has three rows: Type101 / ConsumeItem132291 / ConsumeCondition10
 Cross-checked root, Sylinder and TradingPost GUI blobs: Count1–Count3 are not present as printable names, while the root contains MissonCount, ItemCount1 and ItemCount2; Sylinder includes Point; TradingPost has ItemCount and Tab1–Tab3. This is a resource/code mismatch in the checked Research snapshot, but the native caller tolerates missing controls; no claim that it causes the whole Event page to be blank. A separate Mission counter reads Client Mission records where field +0x30 is 2 or 5 and updates MissonCount; status labels remain unknown.
 
 Created the separate configurable-parameter report `R188607_Atelier_TradingPost_Configurable_Parameters.md` and cross-linked Frontier §23, Control Separation, Feature Matrix, NEXT_TASKS and continuity. Acceptance guard extended with source/value/branch/UI boundary assertions. No Server production code, ACK, opcode, SQL, DB or runtime config changed. Test source was updated but not executed; no Actions, Release build, deployed DB or live Client test is claimed.
+
+
+## 2026-12-24 — G01-001 PC Room owner-route exclusion and selector resource-tree closure
+
+### Client evidence
+- Target EXE: trgame_unpacked(1).exe, 50,590,720 bytes, SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4.
+- Global CTRLobbyUI initialization is 0x14123B720, for global object 0x142B3DDD0; it calls CTRCommonUIBase at 0x141025540, then installs primary vtable 0x141EFB498 and IUserInterfaceListener secondary vtable 0x141EFAFE8 at +0x10. Primary slot +0x28 is CTRLobbyUI::onButtonClick (0x141242760); the secondary listener slot +0x28 is no-op 0x140029BC0.
+- Corrected address label: 0x14123BC10 is the destructor; constructor/initialization is 0x14123B720; deleting destructor wrapper is 0x14123BBD0.
+- The root initializer's explicit +0x208 owner assignments in 0x14123C0A0–0x14123E3C4 are limited in the inspected range to PcRoomOnBtn at 0x14123DCE5 and PcRoomOffBtn at 0x14123DD5C, both receiving owner CTRLobbyUI+0xDD0.
+- RTTI identifies +0xDD0 as CGUIButtonEventNotify. Its slot-0 implementation 0x141240210 compares the control name at +0x60 against PcRoomOnBtn and PcRoomOffBtn in its event-code 0/1 branches and runs PC Room guide/state logic. It does not dispatch primary CTRLobbyUI::onButtonClick +0x28 and contains no EventChannelBtn name route. Thus this special-owner candidate is excluded for EventChannelBtn; it does not prove EventChannelBtn has no alternate callback/command/owner binding.
+- The EventChannelBtn runtime generated ControlID, callback vector +0x1E0, command ID +0x54 and owner +0x208 remain unknown for the actual instance. Do not copy the PC Room owner assignment.
+
+### Research resource audit
+- Research main revision 9be91d63932e102f3f6e887f44d81dd665279d94; tree SHA 1fd5cfd9d7b65802fa1bd1f4524e26007809ddb1; complete recursive tree contains 5,560 entries.
+- gui/lobby/lobby.gui is the only tracked file beneath gui/lobby/; gui/lobby/LobbyChannelDlgEvent.gui is absent from the checked tree.
+- script/content/lobbychanneldlg_init.data blob c4468e7333557ed5f56ec0f571aa36c2a8710f5b contains only NpcMatchMode=0; it is not a selector descriptor list.
+- script/eventchannellistinfo.txt blob dc0c791fc8dc394cb2e49cf7dbb3dd3521e8e3c6 contains 2025Atelier,45,47; this is catalogue metadata, not proof of a TypeID47 child descriptor or selected-row callback.
+- The separate script/eventchannelrenewal resources identify/select 2023_DimensionTryOut; they must not be used as a substitute for Winter2025 Atelier selector/page resources. Active Atelier assets remain under gui3/2025_atelier and script/eventchannel/winter2025.
+- Research snapshot absence does not prove the installed Client package lacks LobbyChannelDlgEvent.gui.
+
+### Current proof boundary and next action
+- Static native exact-name branch → dedicated dialog activation remains proven.
+- TypeID47 class/factory/dispatcher capability remains proven independently.
+- Visible EventChannelBtn ImageButton → primary root callback, actual selector descriptors/TypeID47 row, and row-click → TypeID47 context dispatch remain unproven.
+- Obtain the installed Client's actual selector GUI file or runtime descriptor vector. Correlate click/mouse-up with its generated ControlID and the instance's +0x1E0/+0x54/+0x208 state. Do not infer from the PC Room owner route or TypeID47 factory capability.
+- Full address/blob/tree proof: reports/R188607/R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md §§24–25; status cross-link: reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md.
+
+### Change / verification boundary
+- Documentation and static-evidence acceptance guard only; no production Server source, opcode map, request/ACK parser, SQL, DB content or runtime configuration changed.
+- No Node test execution, GitHub Actions run, Windows Release build, deployed DB check or live Client click test was performed.

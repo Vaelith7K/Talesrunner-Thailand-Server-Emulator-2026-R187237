@@ -497,3 +497,14 @@ The Trading Post initializer loads three Client TabInfo rows from `script/EventC
 The separate Mission initializer counts local Mission records with state field `+0x30` equal to 2 or 5 and writes `MissonCount`. The checked root GUI has `MissonCount`, `ItemCount1`, and `ItemCount2`, while the Trading Post and Sylinder resource checks did not find `Count1`–`Count3`. The native code skips a missing count control, so this is an unresolved resource/code mismatch, not evidence that the root cannot open.
 
 This reinforces the existing boundary: raw2169 Group23 ACK5 supplies the My Atelier CollectionType187 group-read value, not the Trading Post TabInfo counts; raw2170 command4's missing ACK can leave Auction state unavailable, but no source proves it prevents the parent Event page from opening. Do not change ACKs or GUI paths on this evidence alone.
+
+
+## 2026-12-24 — PC Room owner route and complete selector-resource boundary
+
+A new Client disassembly pass classifies the CTRLobbyUI+0xDD0 special button owner as the CGUIButtonEventNotify PC Room handler. The root initializer stores that owner only for the resolved PcRoomOnBtn and PcRoomOffBtn controls at 0x14123DCE5 and 0x14123DD5C. Handler 0x141240210 checks those exact control names and performs PC Room state/guide work; it is not the EventChannelBtn primary callback. Do not copy this owner assignment to EventChannelBtn. Root construction identity is 0x14123B720; 0x14123BC10 is its destructor.
+
+The Research recursive tree at main revision 9be91d63932e102f3f6e887f44d81dd665279d94 contains 5,560 entries but no gui/lobby/LobbyChannelDlgEvent.gui; gui/lobby/lobby.gui is the only tracked file in that directory. lobbychanneldlg_init.data contains only NpcMatchMode=0; eventchannellistinfo.txt confirms 2025Atelier,45,47 as catalogue metadata only. The separate eventchannelrenewal resources select the older 2023_DimensionTryOut family and cannot substitute for the Winter2025 Atelier selector GUI.
+
+The unresolved boundary is unchanged: static native exact-name branch → dialog activation is proven, but visible ImageButton → primary root callback, actual selector descriptors/TypeID47 presence, and row-click → Type47 context dispatch remain unproven. The missing GUI file may still exist in the installed Client package. Full address/blob/tree evidence and next steps: [EventChannelBtn Callback Binding Research Frontier](R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md) §§24–25.
+
+No Server production source, opcode, ACK, SQL, DB or runtime configuration changed. No Node test, Actions run, Release build or live Client test was performed.
