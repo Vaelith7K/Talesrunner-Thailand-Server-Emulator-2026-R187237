@@ -20,6 +20,7 @@
 6. Do not claim a build or live-client test passed unless its output/evidence was actually observed.
 7. Preserve unrelated systems and custom helper files. Avoid broad reverts or branch switches without explicit need.
 8. Record significant investigation, edits, decisions, test outcomes, blockers, and next steps in `AI_WORKLOG.md` as work proceeds.
+- **GitHub checkpoint rule:** every substantive G01 research batch must append its evidence/frontier report and update `.ai/NEXT_TASKS.md` plus `.ai/AI_CONTINUITY.md` on this working branch before the session ends. Each checkpoint must include exact Client/research revisions, confirmed findings, ruled-out candidates, remaining proof boundary, and the next concrete address/callsite to inspect. Do not leave a completed research batch only in chat; commit and read the files back from GitHub.
 9. Never store credentials, passwords, access tokens, private keys, or live player secrets in these notes.
 
 ## Active execution override — 2026-12-22

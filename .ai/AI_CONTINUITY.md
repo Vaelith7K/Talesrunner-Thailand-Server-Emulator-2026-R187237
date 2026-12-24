@@ -579,3 +579,12 @@ A final active-queue consistency scan found that the dated G01-001 paragraph in 
 - Existing Server handler reads one Int32 only (the count) and does not consume the value element before queuing raw350. The runtime effect is unknown; left handler and ACK serializer unchanged.
 - Added this distinction to the Control Separation report and active NEXT_TASKS; expanded the raw350 static guard to reject accidental re-attribution to EventChannelBtn/Type47.
 - The callback interface object behind raw350 manager+0x6618 vtable+0x21E0 remains unidentified. No production code, opcode, ACK, SQL, DB data or config changed. No Node test, Actions, build or live Client test ran.
+
+
+## 2026-12-24 — G01 callback-binding research frontier checkpoint
+
+- Client SHA rechecked: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- New script API registration xrefs: `allocCommandID` → `initGameScript` callsite `0x1418ABDEC`; `setCommandID` → `initGameVRScript` `0x1418B6731` and `initGUIScript` `0x1418B85D3`; shared indirect registration slot `0x141C67950`. This proves API registration only, not EventChannelBtn use.
+- False trails already closed: New Alchemist `CTRLobbyUI+0xC90`; PC Room `+0xDD0`; Trading Item Rate `0x140132050`; generic broadcaster/layout candidates. Full reasons and exact next addresses are in `R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md` §§4–6.
+- Resume at wrapper targets `0x1418AE1F0`, `0x141BD2FE8`, `0x1418B94F0`, then map `0x141C67950` and search actual GUI-script/resource calls. Do not repeat the excluded branches without a new direct xref.
+- This checkpoint is being committed to GitHub with the report and active task queue. No production behavior or DB/config changed; no build/runtime test claimed.

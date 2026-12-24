@@ -4781,3 +4781,26 @@ Builder `0x1407296B0` serializes a 32-bit vector count and then each u32 element
 Server `Handle_GetOfficialCompetitionOpenTime` consumes one Int32, which matches only the count field and leaves the sole array element unread before it queues existing raw350 ACK body `[1,0,0,0]`. The Client raw350 direct receive handler still does not read its packet cursor; it updates a pending callback/container and invokes interface slot `+0x21E0`. The actual callback consumer and effect of the array element remain unresolved. No Server parser/ACK change is justified by these observations.
 
 Updated the G01 Control Separation report and NEXT_TASKS caller-attribution note, and expanded the static raw350 acceptance guard. No production code, opcode map, ACK serializer, SQL, migration, database data, or runtime config changed. The test source was not executed; no Actions run, Release build, deployed DB test, or live Client test was performed.
+
+
+## 2026-12-24 — G01 EventChannelBtn callback-binding research checkpoint
+
+Base branch HEAD: `79208442f2856e27358eade07ec1ebcf9b148942`  
+Client SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`  
+Research revision: `9be91d63932e102f3f6e887f44d81dd665279d94`
+
+Re-materialized the exact Library executable and verified its SHA. Generated PE disassembly and resolved script API string references:
+
+- `allocCommandID`: file offset `0x1F88DF8`, VA `0x141F899F8`, registration callsite `0x1418ABDEC` in `initGameScript`, preceded by wrapper `0x1418AE1F0`.
+- `setCommandID`: file offset `0x1F8AFD0`, VA `0x141F8BBD0`, registration callsite `0x1418B6731` in `initGameVRScript`, preceded by wrapper `0x141BD2FE8`.
+- `setCommandID`: file offset `0x1F8B3F0`, VA `0x141F8BFF0`, registration callsite `0x1418B85D3` in `initGUIScript`, preceded by wrapper `0x1418B94F0`.
+
+All three reach the same indirect registration slot `0x141C67950`. This proves Script API registration, not that `lobby.gui` or EventChannelBtn uses either API or that they assign `CGUIButton+0x208`.
+
+Reconfirmed Research tree 5,560 entries lacks `gui/lobby/LobbyChannelDlgEvent.gui`; `EventChannelBtn` starts at blob offset `0x962` in an ImageButton record with numeric record bytes left uninterpreted. No meaning was assigned to the catalogue row as a callback descriptor.
+
+Recorded exclusions to prevent repeated loops: `0x141025E20` inserts New Alchemist at `CTRLobbyUI+0xC90`; `CTRLobbyUI+0xDD0` / `0x141240210` is PC Room; `0x140132050` belongs to `CTRTradingItemRateDlg`; `0x140031440` is a generic listener broadcaster without the required Lobby instance edge; `0x140031B80` → `0x1409FC570` is not listener insertion; `0x1412DBEC0` is layout notification. `CGUIButton` constructor at `0x1416D44B0` initializes owner `+0x208` to null.
+
+Created `reports/R188607/R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md`, updated G01-001 in `.ai/NEXT_TASKS.md`, appended the same frontier to `.ai/AI_CONTINUITY.md`, and added the durable GitHub checkpoint rule to `.ai/AI_PROJECT_CONTEXT.md`. No production code, protocol, SQL, DB or config changed. No tests, Actions, build, DB integration or live Client click test was performed.
+
+Next exact work: resolve wrappers `0x1418AE1F0`, `0x141BD2FE8`, `0x1418B94F0` and indirect registration slot `0x141C67950`; follow actual script API calls/control assignment. Do not re-scan the false candidates without new direct evidence.
