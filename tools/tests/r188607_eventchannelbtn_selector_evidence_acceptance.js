@@ -254,36 +254,47 @@ ok(continuity.includes('Critical timing correction: selector GUI is preloaded at
 ok(selector.includes('## 9. TypeID47 pre-factory predicate') &&
    selector.includes('useCompetitionEvent') &&
    selector.includes('0x1410621E3') &&
-   selector.includes('0x141059287') &&
-   selector.includes('EBX == 0x22') &&
-   selector.includes('business meaning of 0x22 are not established'),
-   'selector parameter report must preserve the TypeID47 setting predicate and unresolved result semantics');
-ok(selector.includes('not proven to be the raw config value') &&
-   selector.includes('Do not set useCompetitionEvent to TRUE or 0x22'),
-   'parameter report must not convert the 0x22 comparison into a guessed raw config value');
-ok(frontier.includes('## 29. TypeID47 can be skipped by a distinct pre-factory useCompetitionEvent predicate') &&
-   frontier.includes('0x1410621E3') &&
-   frontier.includes('0x141058C50') &&
-   frontier.includes('0x141059330') &&
-   frontier.includes('Other custom descriptors may still be processed'),
-   'frontier must preserve record-level predicate skip before TypeID factory');
+   selector.includes('atoi(value_string) == 0x22 (34 decimal)') &&
+   selector.includes('api-ms-win-crt-convert-l1-1-0.dll') &&
+   selector.includes('GS:0x58') &&
+   selector.includes('TLS vector index 0x2C'),
+   'selector parameter report must preserve the TypeID47 atoi/TLS evidence and exact numeric gate');
+ok(selector.includes('Do not set useCompetitionEvent to TRUE or write 0x22 as a presumed raw value') &&
+   selector.includes('raw string') &&
+   selector.includes('populates the TLS tree is not identified'),
+   'parameter report must not promote the accepted integer to a guessed config string or provider');
+ok(frontier.includes('## 29. TypeID47 can be skipped') &&
+   frontier.includes('atoi(value_string) == 34') &&
+   frontier.includes('thread-local object') &&
+   frontier.includes('GS:0x58') &&
+   frontier.includes('Other descriptors may still be processed'),
+   'frontier must preserve the pre-factory skip, atoi condition and thread-local tree ownership');
+ok(frontier.includes('api-ms-win-crt-convert-l1-1-0.dll') &&
+   frontier.includes('34 decimal'),
+   'frontier must retain import-table provenance and accepted integer value');
 ok(native.includes('## 15. 2026-12-24') &&
-   native.includes('TRUE string comparison seen in a different TypeID branch') &&
+   native.includes('imported C-runtime atoi') &&
+   native.includes('atoi(value_string) == 0x22 (34 decimal)') &&
    native.includes('registry count at +0x08 below 4'),
-   'native trace must separate TypeID47 predicate from other TypeID logic and factory guards');
-ok(status.includes('TypeID47 pre-factory setting gate discovered') &&
-   status.includes('not the TRUE string check used by another TypeID branch') &&
-   status.includes('Do not set the key to TRUE or 0x22'),
-   'G01 status must not promote the setting name or comparison constant into a guessed value');
-ok(nextTasks.includes('TypeID47 pre-factory gate') &&
-   nextTasks.includes('Key provider/value and 0x22 meaning are unknown') &&
-   nextTasks.includes('0x141058C50') &&
-   nextTasks.includes('0x141059330'),
-   'active NEXT_TASKS must resume from predicate result and factory registry rather than protocol edits');
-ok(continuity.includes('TypeID47 pre-factory useCompetitionEvent gate') &&
-   continuity.includes('returned EBX == 0x22') &&
-   continuity.includes('Do not set a value'),
-   'continuity must preserve the TypeID47 setting lookup and unknown value boundary');
+   'native trace must distinguish atoi conversion from other TypeID gates');
+ok(native.includes('## 16. 2026-12-24') &&
+   native.includes('symbol atoi') &&
+   native.includes('GS:0x58') &&
+   native.includes('0x1406C4AC0'),
+   'native trace must retain exact CRT import and TLS object initialization provenance');
+ok(status.includes('Correction: useCompetitionEvent is a string parsed by CRT atoi') &&
+   status.includes('not the raw text "TRUE"') &&
+   status.includes('GS:0x58'),
+   'G01 status must preserve the corrected parsing and per-thread storage model');
+ok(nextTasks.includes('TypeID47 pre-factory gate refined') &&
+   nextTasks.includes('atoi(value_string)==34 decimal') &&
+   nextTasks.includes('GS:0x58') &&
+   nextTasks.includes('exact string/provider'),
+   'active NEXT_TASKS must resume from the runtime string/atoi result rather than inventing a setting');
+ok(continuity.includes('imported CRT atoi') &&
+   continuity.includes('atoi(value_string)==34 decimal') &&
+   continuity.includes('per-thread object'),
+   'continuity must preserve the exact import, numeric condition and TLS ownership');
 
 console.log('R188607 Event Channel selector evidence-boundary acceptance: PASS');
 console.log('INFO: static report guard only; visible click, selected row, live TypeID47 activation and Client behavior remain unverified.');

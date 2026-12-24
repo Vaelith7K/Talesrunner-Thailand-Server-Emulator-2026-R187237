@@ -557,3 +557,12 @@ For TypeID47, predicate 0x141058C50 looks up the exact key useCompetitionEvent i
 If the predicate returns false, the TypeID47 descriptor is silently skipped before factory; thus a non-null selector root still does not guarantee a CTRWinterChannel2025Dlg object or its raw2169/raw2170 activation requests. If it returns true, factory has its own registry count/pointer/duplicate gates. See Selector Configurable Parameters §9, Native Trace §15, and Frontier §29.
 
 GitHub code searches for useCompetitionEvent returned no hits in Research, active Emulator or legacy 2021 repositories. This does not prove the installed Client has no runtime source. Do not set the key to TRUE or 0x22 and do not change Server code before capturing the installed Client's lookup result and predicate AL.
+
+
+## 2026-12-24 — Correction: useCompetitionEvent is a string parsed by CRT atoi
+
+The TypeID47 pre-factory branch now has a more precise static interpretation. The call at 0x1410591A5 through IAT VA 0x141C67320 resolves to imported CRT atoi (api-ms-win-crt-convert-l1-1-0.dll). It parses the string value found for useCompetitionEvent; the predicate accepts only atoi(value_string) == 34 decimal (0x22), not the raw text "TRUE" or "0x22".
+
+The searched +0x93C8 tree belongs to a per-thread object returned by 0x14003B050 (GS:0x58 TLS vector index 0x2C), not a process-global singleton. The exact raw setting string and the source that populates the TLS tree are still unknown, as is the business meaning of accepted value 34. Do not edit a guessed setting or change Server code.
+
+The exact runtime discriminator is the RCX string and EAX from atoi, final AL from 0x1410592DA, then the factory registry/constructor result. References: Selector Configurable Parameters §9; Frontier §29; Native Trace §§15–16.

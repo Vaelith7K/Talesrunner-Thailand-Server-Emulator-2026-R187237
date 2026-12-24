@@ -654,39 +654,43 @@ No Server production code, opcode mapping, ACK, SQL, database, runtime configura
 
 ## 29. TypeID47 can be skipped by a distinct pre-factory useCompetitionEvent predicate
 
-This is the next filter after a non-null selector root and a descriptor entry. A non-null root plus a hypothetical TypeID47 descriptor does not automatically guarantee a Type47 object.
+A non-null selector root plus a TypeID47 descriptor is not enough to guarantee a Type47 object. The custom descriptor loader filters individual rows before and after the factory.
 
 ### 29.1 Descriptor enumeration and independent skip branches
 
 The descriptor loader 0x1410620D0:
 - returns before enumeration if child root +0x10 is null;
 - also returns before enumeration if child custom registry/context +0x18 is null;
-- reads the descriptor range from registry +0x40/+0x48 with record stride 0x28;
+- reads descriptor range from registry +0x40/+0x48 with record stride 0x28;
 - resolves control-name data from record +0x08 against root +0x10 via 0x1416D6E10;
 - skips a record if named-control lookup returns null (0x1410621CD → 0x1410623B1);
 - checks child context +0x28 against capacity threshold 4 at 0x1410621D6–0x1410621DB;
 - passes descriptor first DWORD (TypeID) in EDX to predicate 0x141058C50 at 0x1410621E3;
 - skips the record when predicate AL is zero (0x1410621E8–0x1410621EA);
-- only after that calls factory 0x141059330 at 0x1410622D1 and inserts the TypeID/control association through 0x141063960 at 0x14106235F.
+- only after that calls factory 0x141059330 at 0x1410622D1 and inserts TypeID/control association through 0x141063960 at 0x14106235F.
 
-The root, custom context, named control, capacity and predicate checks are separate. A root pointer alone is not sufficient.
+These are record-level skips: failure of the TypeID47 descriptor does not establish that every other custom descriptor fails.
 
-### 29.2 TypeID47-specific setting lookup
+### 29.2 Thread-local setting lookup and imported atoi
 
-For TypeID47 (0x2F), 0x141058C50 enters a dedicated branch at 0x141059022 and constructs the exact key useCompetitionEvent from Client VA 0x141CD8B38. It obtains an object via 0x14003B050 and walks a tree at object +0x93C8 for the key. The associated value is processed through an indirect call at 0x141C67320; EAX is captured in EBX. The TypeID47 branch compares EBX with 0x22 at 0x141059287 and sets the predicate boolean.
+For TypeID47 (0x2F), predicate 0x141058C50 branches at 0x141059022 and constructs the exact key useCompetitionEvent from Client VA 0x141CD8B38.
 
-Do not misread this as a simple string-equals-TRUE check. That TRUE comparison exists in another TypeID branch; the TypeID47 path instead compares the intermediate accessor result with 0x22. The underlying accessor, raw key-associated value, runtime setting provider, and semantic meaning of 0x22 remain unresolved.
+Accessor 0x14003B050 returns a per-thread object using GS:0x58 TLS vector index 0x2C. On first use it allocates a 0xADA0-byte object, calls constructor 0x1406C4AC0 and registers thread-local destruction. The predicate searches the tree at this object's +0x93C8. It is not a process-global singleton tree.
 
-GitHub code searches for useCompetitionEvent returned zero hits in Research, active Emulator and legacy TRTH_SERVER_2021. That does not prove the installed Client has no runtime setting or external provider.
+The associated value string is passed in RCX to imported CRT atoi at 0x1410591A5 through IAT slot VA 0x141C67320. PE import resolution identifies the symbol as atoi from api-ms-win-crt-convert-l1-1-0.dll (FirstThunk RVA 0x1C672D0, symbol index 10). atoi returns EAX, which is copied into EBX. At 0x141059287 the TypeID47 branch requires EBX == 0x22, or **34 decimal**, and returns its boolean in AL at 0x1410592DA.
 
-### 29.3 Consequence and runtime discriminator
+The actual predicate is **atoi(value_string) == 34**. It is not a raw comparison to "TRUE" or to the text "0x22". The provider that populates the TLS key tree, exact raw string, and meaning of accepted numeric value 34 remain unknown. Do not prescribe a config edit from the key name or comparison constant alone.
 
-If the TypeID47 predicate returns AL=0, the loader skips this descriptor and never calls 0x141059330 for it. Other custom descriptors may still be processed. This gate can suppress CTRWinterChannel2025Dlg construction and its Type47-owned raw2169 Group23/raw2170 command4 bootstrap even after the selector root loaded successfully.
+### 29.3 Consequence
 
-If AL=1, the factory still has independent checks: TypeID nonzero/<0x30, registry count at +0x08 <4, registry pointer +0x68 non-null, and duplicate-TypeID handling. TypeID47 maps through the factory table to selector 3 and 0x14105ACA0 → 0x14016BB50. A passing validator is not proof the factory inserted a usable object.
+If AL=0, loader 0x1410620D0 skips the TypeID47 record before factory 0x141059330. Other custom descriptors may still be processed. This can prevent CTRWinterChannel2025Dlg construction and its raw2169 Group23/raw2170 command4 bootstrap even though the selector root itself loaded successfully.
 
-**Next capture:** at callsite 0x1410621E3 for EDX=47, record the key lookup and indirect result inside 0x141058C50, final AL, then registry state and constructor result in 0x141059330. Only after a Type47 object is confirmed should testing proceed to the separate PartyType gate / activation method 0x14016CCC0.
+If AL=1, factory 0x141059330 still checks TypeID bounds, registry count +0x08 <4, registry pointer +0x68, and duplicate-TypeID state. TypeID47 routes through selector 3 to 0x14105ACA0 → 0x14016BB50. A passing validator is not proof that the factory inserted a usable object.
 
-Parameter ownership, raw provenance, risks and unknowns are in R188607_Lobby_Channel_Selector_Configurable_Parameters.md §9. No value is guessed and no Server change is justified by this static evidence alone.
+### 29.4 Correct runtime discriminator
 
-**Change boundary:** static Client disassembly and repository source search only. No Server production code, opcode/ACK, SQL, DB, runtime config, resource or Client binary changed. No Node test, Actions, Release build, deployed DB or live Client test was run.
+At callsite 0x1410621E3 confirm EDX=0x2F. Inside 0x141058C50 capture the TLS object, key lookup result, exact value string pointer/content in RCX at 0x1410591A5, atoi EAX/EBX, and final AL at 0x1410592DA. The accepted integer is 34. If AL=1, continue into factory and record registry +0x08 count, +0x68 pointer, duplicate TypeID lookup, constructor call and returned object. Only after a Type47 object is confirmed should the separate PartyType 148/149 activation gate be treated as the next step.
+
+Full source ownership, raw parameter inventory, unknowns and risk are in R188607_Lobby_Channel_Selector_Configurable_Parameters.md §9. No value is guessed and no Server change is justified by this static evidence.
+
+**Change boundary:** Client static disassembly and PE import-table analysis plus bounded GitHub source search. No runtime setting value, installed resource package, Server production code, opcode/ACK, SQL/DB, resource or Client binary changed. No Node test, Actions, Release build, deployed DB or live Client test was run.

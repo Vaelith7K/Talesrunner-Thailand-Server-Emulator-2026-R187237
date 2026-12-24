@@ -5068,3 +5068,14 @@ Created the separate configurable-parameter report `R188607_Atelier_TradingPost_
 - Detailed separate parameter record: reports/R188607/R188607_Lobby_Channel_Selector_Configurable_Parameters.md §9.
 - Updated Frontier §29, Native Trace §15, Control Separation, NEXT_TASKS, Continuity and static acceptance guard.
 - No runtime setting value, installed resource package, Server/SQL change, Node execution, Actions, Windows build, DB validation or live Client result was obtained/performed.
+
+
+## 2026-12-24 — G01 TypeID47 setting predicate: import/TLS ownership resolved
+
+- PE import parsing resolves the call at 0x1410591A5 / IAT VA 0x141C67320 to CRT atoi from api-ms-win-crt-convert-l1-1-0.dll (FirstThunk RVA 0x1C672D0, symbol index 10).
+- The matching useCompetitionEvent value is a string pointer passed in RCX; atoi returns EAX, copied to EBX. TypeID47 preflight requires atoi(value_string) == 0x22 (34 decimal) at 0x141059287. It is not a raw TRUE comparison or raw text comparison to "0x22".
+- The object accessor 0x14003B050 uses GS:0x58 TLS vector index 0x2C and returns a per-thread object. First-use path allocates 0xADA0 bytes, calls constructor 0x1406C4AC0 and registers thread-local destruction. The settings tree is at this per-thread object +0x93C8, not a process-global singleton.
+- Unknown: exact string bytes, source/provider populating the TLS tree, class identity and business meaning of accepted integer 34. Do not prescribe a setting edit or change Server code based on the comparator.
+- Exact capture: record EDX=0x2F at 0x1410621E3; tree entry/value; RCX string and EAX at 0x1410591A5; AL at 0x1410592DA; then factory registry and constructor result.
+- Updated Selector Configurable Parameters §9, Frontier §29, Native Trace §§15–16, Control Separation, NEXT_TASKS, Continuity and acceptance guard.
+- Verification: static PE import/TLS/disassembly plus GitHub readback. No Node execution, Actions, Windows build, installed Client package, DB or live Client test.

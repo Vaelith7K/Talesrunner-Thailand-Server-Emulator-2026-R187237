@@ -165,18 +165,19 @@ Client function 0x1410620D0 processes the child context's custom descriptor vect
 
 A non-null root is necessary, but not sufficient for TypeID47 construction. These are distinct record-level filters, not necessarily total dialog-load failures.
 
-### 9.2 Exact TypeID47 key lookup
+### 9.2 Exact TypeID47 key lookup and value conversion
 
 The Client function 0x141058C50 is a pre-factory boolean predicate. It rejects TypeID zero and TypeIDs >=0x30. TypeID47 (0x2F) takes a distinct branch:
 
 - The descriptor loader calls it at 0x1410621E3 with the descriptor's first DWORD (TypeID) in EDX.
-- The TypeID47 branch begins at 0x141059022.
-- That branch constructs the exact key string useCompetitionEvent from Client read-only data at VA 0x141CD8B38.
-- It obtains an object through 0x14003B050 and traverses a tree at that object's +0x93C8 to find the key.
-- The associated value is processed through an indirect call at slot 0x141C67320; returned EAX is copied into EBX.
-- At 0x141059287 the TypeID47-specific decision compares EBX with 0x22 and sets the returned boolean. AL is returned at 0x1410592DA.
+- The TypeID47 branch begins at 0x141059022 and constructs the exact key string useCompetitionEvent from Client read-only data at VA 0x141CD8B38.
+- Accessor 0x14003B050 returns a **thread-local object**, not a process-global singleton. It reads the GS:0x58 TLS vector at index 0x2C; first-use initialization allocates a 0xADA0-byte per-thread object, calls constructor 0x1406C4AC0, and registers thread-local destruction.
+- The key is searched in a tree at the returned TLS object's +0x93C8.
+- The associated value is a string pointer placed in RCX and passed to imported C-runtime atoi at 0x1410591A5 through IAT slot VA 0x141C67320.
+- PE import-table resolution identifies IAT slot 0x141C67320 as symbol atoi from api-ms-win-crt-convert-l1-1-0.dll (FirstThunk RVA 0x1C672D0; symbol index 10).
+- atoi returns the parsed integer in EAX; the Client copies it to EBX. At 0x141059287 it requires EBX == 0x22 and sets the returned boolean. AL is returned at 0x1410592DA.
 
-**Evidence boundary:** this proves a setting-tree lookup for useCompetitionEvent and a predicate condition that the intermediate accessor result equals 0x22. It does not prove the stored configuration source, the meaning/type of the indirect accessor's return, the runtime value, or the business meaning of 0x22. The comparison constant is not proven to be the raw config value, an Event Channel type, opcode, PartyType, feature-flag literal, or value to write into a file. Do not infer TRUE/false semantics from the key name.
+The exact TypeID47 condition is therefore **atoi(value_string) == 34 decimal (0x22)**. This is not a raw string comparison to "TRUE" and not a comparison of the raw string to "0x22". It proves the conversion function and accepted integer, but not the exact string value currently present, the source that populates the TLS tree, or the business meaning of 34.
 
 ### 9.3 Rejection consequence
 
@@ -199,9 +200,9 @@ The loader's child-context +0x28 capacity comparison and the factory registry's 
 
 | Parameter / datum | Raw evidence | Owner / mutability | Impact | Unknowns / safe handling |
 |---|---|---|---|---|
-| Setting key | useCompetitionEvent | Looked up by Client code in a global tree | Selects the TypeID47-specific predicate branch | Actual file/resource/script that populates the tree is not identified |
-| Key-associated value | Not available from checked resource or live process | Runtime setting data; exact owner/mutability unknown | Feeds an indirect routine whose return is tested by the predicate | Raw stored value, type and accessor semantics are unknown |
-| Predicate comparison | EBX == 0x22 at 0x141059287 | Embedded Client executable logic | Determines whether TypeID47 passes this pre-factory predicate | Meaning of 0x22 is unknown; do not set it as a config value |
+| Setting key | useCompetitionEvent | Looked up by Client code in the +0x93C8 tree of a per-thread runtime object | Selects the TypeID47-specific predicate branch | Actual file/resource/script/provider that populates the TLS tree is not identified |
+| Key-associated value | String entry in the TLS tree; exact raw content not available | Runtime setting data; exact owner/mutability unknown | Passed to imported atoi; predicate accepts only when atoi(value_string) returns 34 | Exact raw string, population source and business meaning remain unknown |
+| Predicate comparison | atoi(value_string) == 0x22 (34 decimal), at 0x141059287 | Embedded Client executable logic plus imported CRT conversion | Determines whether TypeID47 passes this pre-factory predicate | Meaning of setting/value 34 is unknown; do not write a guessed value into a config source |
 | Predicate output | AL at 0x1410592DA | Client-side boolean | False skips the TypeID47 descriptor before factory | Does not bypass capacity, registry, constructor or later PartyType gates |
 | Descriptor capacity | child context +0x28 compared with 4 at 0x1410621D6 | Client child-context state | Can skip descriptor factory path when already >=4 | Exact external label/meaning is unassigned |
 | Factory registry constraints | registry +0x08 <4; registry +0x68 non-null at 0x141059358–0x14105936A | Client registry state | Can suppress object creation after predicate success | Runtime occupancy and initialization state are not available |
@@ -210,6 +211,8 @@ Source provenance:
 - Client binary SHA-256: 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4.
 - Key literal VA 0x141CD8B38; predicate 0x141058C50; TypeID47 branch 0x141059022–0x1410592DA.
 - Predicate callsite 0x1410621E3 in descriptor loader 0x1410620D0.
+- Imported conversion: IAT slot VA 0x141C67320 resolves to atoi from api-ms-win-crt-convert-l1-1-0.dll; FirstThunk RVA 0x1C672D0; symbol index 10.
+- TLS accessor: 0x14003B050, GS:0x58 vector index 0x2C; TLS object constructor 0x1406C4AC0; key tree at TLS object +0x93C8.
 - Factory 0x141059330; TypeID47 table branch 0x14105941E; constructor 0x14105ACA0 → 0x14016BB50.
 - GitHub code searches for useCompetitionEvent returned zero hits in the checked Research repository, active Emulator repository, and legacy TRTH_SERVER_2021 repository. This bounded source-index result does not prove that the installed Client or an untracked/external package has no setting provider.
 - No runtime value, configuration file path, Server-side counterpart, SQL field, DB source, unit, schedule or timezone has been identified.
@@ -219,9 +222,9 @@ Source provenance:
 For one installed R188607 Client process, capture:
 
 1. At 0x1410621E3, confirm EDX=0x2F and record whether 0x141058C50 returns AL=0 or 1.
-2. Inside 0x141058C50, capture the object returned by 0x14003B050, the key lookup for useCompetitionEvent in tree +0x93C8, the associated value, indirect call result EAX/EBX and final comparison with 0x22.
+2. Inside 0x141058C50, capture the TLS object returned by 0x14003B050, the useCompetitionEvent entry in tree +0x93C8, the exact value string passed in RCX to atoi at 0x1410591A5, its EAX/EBX result, and final comparison with 0x22 (34 decimal).
 3. If AL=0, record that the TypeID47 descriptor is skipped before factory; capture other descriptor records separately.
 4. If AL=1, continue to 0x141059330 and record registry +0x08 count, +0x68 pointer, duplicate TypeID lookup and constructor branch/return.
 5. Only after a Type47 object is confirmed should the later PartyType 148/149 gate and activation requests be treated as the next gate.
 
-Do not set useCompetitionEvent to TRUE or 0x22, invent a config entry, or modify Server ACK/PartyType behavior based solely on this static predicate. The next task is to locate the runtime setting provider/value and observe the validator result, not guess a resource edit.
+Do not set useCompetitionEvent to TRUE or write 0x22 as a presumed raw value; do not invent a config entry or modify Server ACK/PartyType behavior based solely on this static predicate. The next task is to locate the runtime setting provider/value and observe the validator result, not guess a resource edit.

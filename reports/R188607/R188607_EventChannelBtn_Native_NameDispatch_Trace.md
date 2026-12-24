@@ -381,11 +381,11 @@ These are record-level skips, not necessarily total dialog-load errors.
 
 ### 15.2 TypeID47 has a distinct settings-key predicate
 
-In validator 0x141058C50, TypeID47 (0x2F) branches to 0x141059022. The code builds the exact key string useCompetitionEvent from Client VA 0x141CD8B38, obtains an object through 0x14003B050, and traverses a tree at that object's +0x93C8.
+In validator 0x141058C50, TypeID47 (0x2F) branches to 0x141059022. The code builds the exact key string useCompetitionEvent from Client VA 0x141CD8B38, obtains a thread-local object through 0x14003B050 (GS:0x58 TLS vector index 0x2C), and traverses a tree at that object's +0x93C8.
 
-The key-associated entry is passed to an indirect call through slot 0x141C67320; EAX is copied into EBX. The TypeID47-specific branch compares EBX with 0x22 at 0x141059287, sets the predicate boolean with sete, and returns AL at 0x1410592DA.
+The associated value string is passed in RCX to imported C-runtime atoi through IAT slot 0x141C67320 at 0x1410591A5; the atoi return EAX is copied into EBX. The TypeID47-specific branch requires atoi(value_string) == 0x22 (34 decimal) at 0x141059287, sets the predicate boolean with sete, and returns AL at 0x1410592DA.
 
-This is **not** the TRUE string comparison seen in a different TypeID branch. For TypeID47, the proven condition is the indirect accessor result equals 0x22. The raw stored value, provider/source file, accessor meaning, and semantic interpretation of 0x22 remain unknown.
+This is **not** the TRUE string comparison seen in a different TypeID branch. For TypeID47, the proven condition is the indirect accessor result equals 0x22. The imported conversion is identified; the exact raw string, provider/source file, and semantic interpretation of accepted numeric value 34 remain unknown.
 
 If the predicate returns false, the descriptor is skipped before factory 0x141059330. It can therefore prevent Type47 object creation and its raw2169 Group23/raw2170 command4 bootstrap even when the child root is non-null.
 
@@ -394,3 +394,17 @@ If the predicate returns false, the descriptor is skipped before factory 0x14105
 Factory 0x141059330 checks TypeID nonzero and <0x30, registry count at +0x08 below 4, registry pointer +0x68 non-null, and existing same-TypeID registration state. TypeID47 routes through table selector 3 to 0x14105ACA0 → 0x14016BB50. A passing predicate is not proof of factory insertion.
 
 Full source provenance, parameter ownership, unknown values and runtime capture sequence are in R188607_Lobby_Channel_Selector_Configurable_Parameters.md §9. No installed resource/config runtime value was available in this pass.
+
+
+## 16. 2026-12-24 — atoi import and thread-local setting-tree ownership correction
+
+The indirect call at 0x1410591A5 was resolved through the PE import directory, not guessed from its address:
+- IAT slot VA 0x141C67320 is symbol atoi.
+- Its import descriptor is api-ms-win-crt-convert-l1-1-0.dll.
+- Descriptor FirstThunk RVA is 0x1C672D0; atoi is symbol index 10 at slot RVA 0x1C67320.
+- The code passes its local setting-value string pointer in RCX, receives the integer in EAX, copies it to EBX, and tests EBX == 0x22 at 0x141059287.
+- The exact TypeID47 preflight condition is atoi(value_string) == 34 decimal. This is not a raw string-equals-TRUE or raw string-equals-0x22 test.
+
+The object returned by 0x14003B050 is thread-local, not process-global: the helper reads GS:0x58 and TLS vector index 0x2C; on first use it allocates a 0xADA0-byte object, calls constructor 0x1406C4AC0, and registers thread-local destruction. Its +0x93C8 tree is therefore per-thread storage. The object class identity and the code/resource path that populates useCompetitionEvent remain unknown.
+
+For a live capture, inspect the exact string passed to atoi at 0x1410591A5, EAX/EBX after conversion, and the final AL from 0x1410592DA. The accepted integer is 34; the raw string and its semantic meaning are not yet established.
