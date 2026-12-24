@@ -80,8 +80,8 @@ ok(frontier.includes('WM_LBUTTONUP (0x202) → 3') &&
    frontier.includes('0x1416D4BD8') && frontier.includes('0x1416DA030') &&
    frontier.includes('0x1416D9780') && frontier.includes('0x1419D20B0'),
    'frontier must preserve the exact click, callback-list and command dispatch callsites');
-ok(frontier.includes('No EventChannelBtn callback vector entry, command ID, or owner assignment is proven') &&
-   frontier.includes('EventChannelBtn visible click → primary `CTRLobbyUI::onButtonClick` slot `+0x28` | Still unproven'),
+ok(frontier.includes('| EventChannelBtn registered in that callback vector | Not found / not proven |') &&
+   frontier.includes('| EventChannelBtn visible click → primary `CTRLobbyUI::onButtonClick` slot `+0x28` | Still unproven |'),
    'frontier must keep the specific EventChannelBtn registration edge unresolved');
 ok(status.includes('`GoToPark_169`') && status.includes('must not be used as the Type 47 Event Channel bootstrap'),
    'Park control must remain explicitly separated from EventChannelBtn');

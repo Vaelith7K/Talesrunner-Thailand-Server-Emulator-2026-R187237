@@ -4912,3 +4912,8 @@ The callback list is separate from the command/owner paths. Its vector is at con
 The concrete EventChannelBtn callback vector contents, command ID, owner, runtime GUI control ID, and route to primary root slot+0x28 remain unresolved. Next: decode numeric control ID in the ImageButton descriptor and trace that exact ID through `CGUIManager` tables +0x50/+0x78; check its runtime +0x1E0 callback vector, +0x54 command value, associated CGUIControl parent chain, and +0x208 owner. Do not use unrelated root child callbacks or `setCommandID`/CCommandManager as proof of `onButtonClick`.
 
 Updated frontier report §§19–21, NEXT_TASKS and AI_CONTINUITY. No Server production code, opcode, ACK, SQL, database, runtime config or Client state changed. The acceptance script was edited but not executed; no Actions, Release build, deployed DB test or live Client click test is claimed.
+
+
+## 2026-12-24 — Post-commit static guard wording alignment
+
+Readback of `eb41a04` confirmed the report and five-file checkpoint were present. Two newly added guard assertions used prose that did not exactly match the report's proof-boundary table. Updated the guard to check the literal rows `EventChannelBtn registered in that callback vector | Not found / not proven` and `EventChannelBtn visible click → primary CTRLobbyUI::onButtonClick slot +0x28 | Still unproven`. This is a static assertion text fix only; the test was not executed and no production behavior changed.
