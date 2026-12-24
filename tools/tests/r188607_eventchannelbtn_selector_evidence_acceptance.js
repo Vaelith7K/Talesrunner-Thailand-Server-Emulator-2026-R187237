@@ -128,7 +128,7 @@ ok(tradingPost.includes('0x1401708B0') &&
    'Trading Post report must preserve local initializer order and the asynchronous ACK/resource-mismatch boundary');
 ok(frontier.includes('## 23. Type47 local initializer versus asynchronous bootstrap responses') &&
    frontier.includes('Trading Post configurable-parameter report') &&
-   frontier.includes('Count1') && frontier.includes('raw2170 command4'),
+   frontier.includes('Count1') && frontier.includes('raw2170 TR Auction nested command4'),
    'frontier must cross-link the new TabInfo source and the Type47 local/UI initialization sequence');
 ok(status.includes('Type47 local Trading Post/Mission initializer and asynchronous ACK boundary') &&
    status.includes('R188607_Atelier_TradingPost_Configurable_Parameters.md'),
