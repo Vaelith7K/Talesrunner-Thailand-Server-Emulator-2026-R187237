@@ -243,7 +243,7 @@ ok(status.includes('Lobby Channel child-root preload chronology correction') &&
 ok(nextTasks.includes('2026-12-24 timing correction') &&
    nextTasks.includes('Capture the resolver and child') &&
    nextTasks.includes('during Lobby entry') &&
-   nextTasks.includes('resolver null is not synonymous with missing file'),
+   nextTasks.includes('Resolver null is not synonymous with missing file'),
    'active NEXT_TASKS must resume at Lobby initialization and avoid calling all null results missing files');
 ok(continuity.includes('Critical timing correction: selector GUI is preloaded at Lobby initialization') &&
    continuity.includes('0x14123CA1F') && continuity.includes('0x14122E8C2') &&
