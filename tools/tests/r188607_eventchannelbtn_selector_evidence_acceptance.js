@@ -390,11 +390,12 @@ ok(frontier.includes('## 31. ServerSetting payload is cached at AgentServer star
    selector.includes('## 10.8 R188607-only per-login diagnostic'),
    'reports must preserve the startup snapshot, admin-edit boundary and per-login diagnostic');
 
-ok(frontier.includes('## 32. Native SubLobbyFrame path prefix is not present in the checked Lobby root resource') &&
+ok(frontier.includes('## 32. Historical Lobby-resource scan — SubLobbyFrame is not in lobby.gui (not the resolver root)') &&
    frontier.includes('ASCII or UTF-16LE') &&
    frontier.includes('does **not** prove the resolver returns null') &&
-   frontier.includes('actual RCX object passed to `0x1416D72A0`'),
-   'frontier must preserve the missing path-prefix observation and its non-conclusive root-identity boundary');
+   frontier.includes('Main_Frame.gui') &&
+   frontier.includes('Section §33 supersedes that open question'),
+   'frontier must preserve the Lobby resource scan while applying the resolved Main_Frame root correction');
 ok(native.includes('## 19. 2026-12-25 — Lobby resource string inventory vs SubLobbyFrame tree lookup') &&
    native.includes('97,865 bytes') &&
    native.includes('two `ImageButton` records at byte offsets 2363 and 51103') &&
@@ -420,12 +421,13 @@ ok(frontier.includes('## 33. CTRLobbyUI root identity resolved') &&
    'frontier must prove the separate Main_Frame/Lobby roots and close the earlier RCX identity question');
 ok(native.includes('## 20. 2026-12-26 — Main_Frame vs Lobby GUI root split') &&
    native.includes('0x14123CC8F') &&
+   native.includes('0x14123CBC7') &&
    native.includes('0x14123CCCF') &&
    native.includes('0x14123C244') &&
    native.includes('0x14123C4F8'),
    'native trace must keep Main_Frame path lookup and Lobby root preload in their actual this offsets');
 ok(status.includes('2026-12-26 — Root provenance correction') &&
-   status.includes('the path is walked against Main_Frame root') &&
+   status.includes('Main_Frame root') &&
    status.includes('ChannelModeDlgBase'),
    'Control Separation must replace the open root-identity frontier with the proven Main_Frame/Lobby root split');
 ok(next.includes('2026-12-26 root provenance resolved') &&
