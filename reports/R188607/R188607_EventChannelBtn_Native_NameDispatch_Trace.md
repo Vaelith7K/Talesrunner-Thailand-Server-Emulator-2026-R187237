@@ -443,3 +443,18 @@ Added R188607-only diagnostic immediately before the login raw193 send:
 TraceR188607Type47ServerSetting
 
 It records the loaded useCompetitionEvent row state (Missing, ServerOnly, ClientVisible), exact in-memory value, fdOnlyServerSetting, visible-setting count, connection/session, logical1200 / expected raw193, and cached packet byte count. It is a snapshot diagnostic, not a DB query or an encrypted Client frame capture.
+
+
+## 19. 2026-12-25 — Lobby resource string inventory vs SubLobbyFrame tree lookup
+
+The checked Research resource is `gui/lobby/lobby.gui`, Research main `9be91d63932e102f3f6e887f44d81dd665279d94`, blob `e953f3c82345410055149b2c73b13e2387805e8d`, 97,865 bytes. After whitespace-stripped base64 decode, the complete byte array was searched for ASCII and UTF-16LE strings.
+
+- `EventChannelBtn` is present in two `ImageButton` records at byte offsets 2363 and 51103; both use `1024_lobby_tab.png` for visual states. The third substring occurrence at 61477 belongs to filename `1024_EventChannelBtn02.png`, not a control.
+- `ChannelModeDlgBase` is a `Frame` name at offset 2717; `ChannelBonusBase` is a different `Frame` name at offset 2890.
+- `GoToPark_169` is present in two other `ImageButton` records at offsets 49733 and 97217, each with Park button artwork `..\\park\\2025_prewinter\\2025_prewinter_btn01.png`. This remains separate from EventChannelBtn.
+- `NewImg2025_Atelier` at offset 97754 is an `Image` record, not an action/command record. Other 2025 Atelier base-image path fields are visual properties only.
+- The complete checked blob contains no `SubLobbyFrame` / `SubLobby` literal in ASCII or UTF-16LE.
+
+Native Lobby initialization still passes `SubLobbyFrame/EventChannelBtn` into tree/path resolver `0x1416D72A0` at `0x14123CCB1` and stores the returned pointer at `CTRLobbyUI+0xEC8`. The helper's documented behavior is to split the path and walk an existing GUI child tree. The checked resource absence of the first path component creates an unresolved root-identity question, but it is **not proof** of a null return: the RCX argument may identify a different or runtime-constructed tree, or the installed package may differ from this Research snapshot.
+
+Next: capture RCX/root identity, the first `SubLobbyFrame` child lookup, the second `EventChannelBtn` lookup, final RAX and the `+0xEC8` store at Lobby initialization. Separately capture the `ChannelModeDlgBase` child-manager gate and `0x1413E1CA0` resource resolver. These two resolver paths must not be conflated. See Frontier §32.

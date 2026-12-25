@@ -5215,3 +5215,21 @@ Every exact JavaScript test body was executed in the functions V8 runtime with a
 - The static native path proves EventChannelBtn name-dispatch shows the preloaded child dialog; it does not prove visible ImageButton registration or selector-row callback → TypeID47. The child root preload/resolver must be observed during Lobby initialization (ChannelModeDlgBase → resolver `0x1413E1CA0`, child context +0x10), not first assumed to occur at the later click.
 - Correlate the same session's Server raw193 snapshot, Client receive/map-complete +0x93D0, useCompetitionEvent lookup/atoi 34 result, effective PartyType 148/149, TypeID47 factory registration, and subsequent raw2169/raw2170 requests. The deployed DB row/value is unknown; do not seed/guess it.
 - No production C#, opcode map, generic ACK, DB row, runtime configuration, or non-G01 group was changed in this milestone. Group23 documentation was corrected to match the already-present dedicated handler; Group23/Group21/inner6 tests now assert route separation.
+
+## 2026-12-25 — Lobby root GUI resource/path identity cross-check
+
+### Resource readback
+- Research repo: `Vaelith7K/TalesRunner-R188607-Server-Research`.
+- Research main: `9be91d63932e102f3f6e887f44d81dd665279d94`.
+- `gui/lobby/lobby.gui` blob: `e953f3c82345410055149b2c73b13e2387805e8d`; Git tree size and decoded byte length: 97,865.
+- Base64 response was whitespace-stripped before decoding; full decoded bytes were scanned for both ASCII and UTF-16LE names.
+- `EventChannelBtn`: two ImageButton records at offsets 2363 and 51103; both use standard `1024_lobby_tab.png` visual-state files. Offset 61477 is the substring inside filename `1024_EventChannelBtn02.png`, not a third control.
+- `ChannelModeDlgBase` and `ChannelBonusBase` are separate Frame records at name-string offsets 2717 and 2890 respectively.
+- `GoToPark_169`: two other ImageButton records at 49733 and 97217, with their own Park artwork `..\\park\\2025_prewinter\\2025_prewinter_btn01.png`. They are not EventChannelBtn.
+- `NewImg2025_Atelier` at 97754 is an Image record, not an action/command record. Separate Atelier base artwork path fields are visual properties only.
+- No `SubLobbyFrame`, `SubLobby`, or full `SubLobbyFrame/EventChannelBtn` literal was present in ASCII or UTF-16LE anywhere in the checked blob.
+
+### Interpretation and boundary
+Native initialization still builds `SubLobbyFrame/EventChannelBtn` and calls tree/path resolver `0x1416D72A0` at `0x14123CCB1`, storing the returned pointer at `CTRLobbyUI+0xEC8`. The documented resolver splits the path and walks the existing GUI child tree. The checked resource therefore does not by itself explain the first component. This does not prove null: the RCX root may be a different/dynamically assembled tree, or installed resources may differ from the Research snapshot. Do not declare the button unbound or patch Server behavior from this discrepancy.
+
+The next discriminator is the actual RCX/root identity, RTTI and owner at the callsite, followed by the lookup result for `SubLobbyFrame`, the subsequent `EventChannelBtn` lookup, final RAX and the +0xEC8 store. Separately observe ChannelModeDlgBase and the `0x1413E1CA0` resolver for `LobbyChannelDlgEvent.gui`. No production C#, opcode, ACK, DB, config or non-G01 behavior changed.

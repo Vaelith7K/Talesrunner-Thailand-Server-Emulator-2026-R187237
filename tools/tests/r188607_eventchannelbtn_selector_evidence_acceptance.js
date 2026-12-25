@@ -390,6 +390,28 @@ ok(frontier.includes('## 31. ServerSetting payload is cached at AgentServer star
    selector.includes('## 10.8 R188607-only per-login diagnostic'),
    'reports must preserve the startup snapshot, admin-edit boundary and per-login diagnostic');
 
+ok(frontier.includes('## 32. Native SubLobbyFrame path prefix is not present in the checked Lobby root resource') &&
+   frontier.includes('ASCII or UTF-16LE') &&
+   frontier.includes('does **not** prove the resolver returns null') &&
+   frontier.includes('actual RCX object passed to `0x1416D72A0`'),
+   'frontier must preserve the missing path-prefix observation and its non-conclusive root-identity boundary');
+ok(native.includes('## 19. 2026-12-25 — Lobby resource string inventory vs SubLobbyFrame tree lookup') &&
+   native.includes('97,865 bytes') &&
+   native.includes('two `ImageButton` records at byte offsets 2363 and 51103') &&
+   native.includes('no `SubLobbyFrame` / `SubLobby` literal'),
+   'native trace must carry the exact resource blob inventory and distinguish absent path text from runtime lookup outcome');
+ok(status.includes('2026-12-25 — EventChannelBtn path-prefix / root-identity boundary') &&
+   status.includes('This does **not** establish a null result') &&
+   status.includes('actual tree object passed in RCX at `0x14123CCB1`'),
+   'Control Separation must state the root-identity follow-up without asserting a resolver failure');
+ok(frontier.includes('two `GoToPark_169` ImageButton records') &&
+   frontier.includes('two `EventChannelBtn` records') &&
+   frontier.includes('not the EventChannelBtn records'),
+   'resource evidence must keep Park controls and Event Channel controls distinct');
+ok(frontier.includes('GUI child-tree lookup') &&
+   frontier.includes('separate resource-provider/type/version/dialog validation path') &&
+   frontier.includes('0x1413E1CA0'),
+   'acceptance must keep the SubLobbyFrame path resolver distinct from the LobbyChannelDlgEvent resource resolver');
 console.log('R188607 Event Channel selector evidence-boundary acceptance: PASS');
 console.log('INFO: static report guard only; visible click, selected row, live TypeID47 activation and Client behavior remain unverified.');
 

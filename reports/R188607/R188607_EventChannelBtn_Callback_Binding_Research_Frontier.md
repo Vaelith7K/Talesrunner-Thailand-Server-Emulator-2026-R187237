@@ -594,7 +594,7 @@ The native CTRLobbyUI root initializer/constructor is 0x14123C0A0. After loading
 - a null lookup branches from 0x14123CA33 to 0x14123CA9B, bypassing child-manager initialization;
 - on a non-null lookup, the constructor reads the control rectangle (+0xD0/+0xD4) and calls child-manager initializer 0x14122E690 at 0x14123CA60, passing the manager stored at CTRLobbyUI+0x2C70, the frame geometry and the root version.
 
-The checked Research gui/lobby/lobby.gui is blob e953f3c82345410055149b2c73b13e2387805e8d at Research main 9be91d63932e102f3f6e887f44d81dd665279d94; its decoded 99,497-byte content contains the Frame record/name ChannelModeDlgBase at byte offset 0xACA. Thus the currently checked-in root resource has the exact anchor required by this constructor branch. This does not prove the user's installed package has the same blob or that its runtime lookup succeeds.
+The checked Research gui/lobby/lobby.gui is blob e953f3c82345410055149b2c73b13e2387805e8d at Research main 9be91d63932e102f3f6e887f44d81dd665279d94; its decoded 97,865-byte content contains the Frame record/name ChannelModeDlgBase at byte offset 0xACA. Thus the currently checked-in root resource has the exact anchor required by this constructor branch. This does not prove the user's installed package has the same blob or that its runtime lookup succeeds.
 
 ### 28.2 Child GUI load happens during Lobby initialization
 
@@ -757,3 +757,58 @@ The log reports the startup-loaded in-memory snapshot that built the cached pack
 - Static source basis: Form1.cs blob 3a3b99bdb2556d8a6bec578b6071d1ae4f9d1566; ServerSettingHolder.cs blob 8eac19a16e38e6f8958f842eaa03ddb4886b4706; LoginTrafficManager.cs prior blob 807b1cb65238e99c5518e4150ed73f77210539fb; ServerSettingManager.cs blob 3a58519da1d566d2481b6004db88a71ba67862f9.
 - Main DB payload remains unavailable: repository reference-dumps README documents the 175,143,181-byte tr_game_db_utf8mb4.sql as a 134-byte LFS pointer in this workspace. The included log dump contains only tr_game_db_log, not the main setting table. No row/value conclusion is made.
 - No DB row, schema, migration, packet layout, opcode or non-R188607 runtime behavior changed. The only production-code change is a read-only diagnostic in the R188607 login path.
+
+
+## 32. Native SubLobbyFrame path prefix is not present in the checked Lobby root resource
+
+This is a resource/native-path consistency observation, **not** a conclusion that the lookup fails.
+
+### 32.1 Exact Research resource provenance and byte inventory
+
+- Research repository: `Vaelith7K/TalesRunner-R188607-Server-Research`
+- Revision: `9be91d63932e102f3f6e887f44d81dd665279d94`
+- Resource: `gui/lobby/lobby.gui`
+- Blob SHA: `e953f3c82345410055149b2c73b13e2387805e8d`
+- Git tree size and independently decoded byte length: **97,865 bytes**.
+- The base64 response was whitespace-stripped before decoding; the decoded length matches the Git tree size. The complete byte array was searched for ASCII and UTF-16LE spellings.
+
+Exact string observations (offsets below are zero-based byte positions of the ASCII name/file-name strings, not GUI-manager ControlIDs):
+
+| Resource string | Byte offset(s) | Serialized type / context | What is established |
+|---|---:|---|---|
+| `EventChannelBtn` | 2363, 51103 | Two `ImageButton` records | Two serialized controls with visual-state properties. Both use `1024_lobby_tab.png` for Down/Normal/Over artwork. |
+| `1024_EventChannelBtn02.png` | 61472 | Image filename (the substring `EventChannelBtn` begins at 61477) | Asset-name occurrence, not a third ImageButton. |
+| `ChannelModeDlgBase` | 2717 | `Frame` record name | The named parent anchor exists in this checked resource. |
+| `ChannelBonusBase` | 2890 | Separate `Frame` record name | A different frame/anchor; do not substitute it for ChannelModeDlgBase. |
+| `GoToPark_169` | 49733, 97217 | Two `ImageButton` records | Separate Park controls, not the EventChannelBtn records. Their own Down/Normal/Over image properties reference `..\\park\\2025_prewinter\\2025_prewinter_btn01.png`. |
+| `NewImg2025_Atelier` | 97754 | `Image` record | A visual Image control, not an action binding. Its image file is `1024_eventchannelbtn02.png`. |
+
+Other ImageFile properties in this Lobby resource reference `..\\..\\gui3\\2025_atelier\\lobby\\2025_atelier_lobby_base02.png`. These are visual-resource fields; they do not identify a click callback, command ID or server action. The Park button name/records and the EventChannelBtn name/records remain separate. No numeric control ID should be inferred from the `_169` suffix; the EventChannelBtn ImageButton's first DWORD remains zero and the runtime GUI manager allocates its ControlID.
+
+### 32.2 The unresolved first component in the native tree path
+
+The executable's Lobby initializer builds the exact path `SubLobbyFrame/EventChannelBtn` at `0x14123CCB1–0x14123CCD4`, calls tree/path resolver `0x1416D72A0`, and stores the returned pointer at `CTRLobbyUI+0xEC8`. The checked `lobby.gui` blob contains both `EventChannelBtn` records, but the complete decoded byte array contains **no** literal `SubLobbyFrame` or `SubLobby` in either ASCII or UTF-16LE. No case-variant full path is present either.
+
+The resolver disassembly recorded in §12 splits the supplied path and walks an existing GUI child tree by child names/entries. This creates an unresolved identity question: which exact tree root is passed in RCX at the `0x1416D72A0` call, and where does the first component `SubLobbyFrame` exist at runtime? Possibilities such as a different root object, a runtime-created/attached frame, or a mismatch between the checked Research blob and the installed package remain **unverified**. The absence of the name from this one checked resource blob does **not** prove the resolver returns null.
+
+### 32.3 Keep the two resolver paths separate
+
+There are two distinct operations and breakpoints:
+
+1. **Control-tree lookup:** `0x1416D72A0` at `0x14123CCB1` resolves `SubLobbyFrame/EventChannelBtn` and writes the result to `CTRLobbyUI+0xEC8`. This is a GUI child-tree lookup, not the child-dialog resource loader and not a callback binder.
+2. **Child-dialog resource load:** during Lobby construction, `0x14122E8C2 → 0x141061BC0 → 0x1413E1CA0` resolves `gui\\lobby\\LobbyChannelDlgEvent.gui`; its result is stored at the child context `+0x10). This is a separate resource-provider/type/version/dialog validation path.
+
+Do not use a null result from one path as evidence about the other.
+
+### 32.4 Next concrete discriminator
+
+For one R188607 Client Lobby initialization:
+
+1. At `0x14123CCB1`, capture the actual RCX object passed to `0x1416D72A0`, its RTTI/type, owning UI/resource identity and the value of the root argument before the call.
+2. Step the component walk for `SubLobbyFrame`, recording each child-vector/name lookup and the pointer returned for the first component.
+3. Then record the `EventChannelBtn` component lookup, the final RAX pointer and the store to `CTRLobbyUI+0xEC8`; compare it with the actual hit-tested ImageButton instance.
+4. Independently record `ChannelModeDlgBase` lookup at `0x14123CA1F`, child-manager initialization at `0x14122E8C2`, and the later resource resolver result at `0x1413E1CA0`.
+
+This will distinguish a runtime-created/intermediate parent from a real resource mismatch and from a null lookup. Until this capture exists, keep visible EventChannelBtn click → `CTRLobbyUI::onButtonClick` unproven. No Server ACK, opcode, PartyType, LOGIN_OK or production behavior change is justified by this resource-only observation.
+
+Cross-reference: Native NameDispatch Trace §19; Lobby Event Control Separation 2026-12-25 addendum; active G01-001 queue in `.ai/NEXT_TASKS.md`.
