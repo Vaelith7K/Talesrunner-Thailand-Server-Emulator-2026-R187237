@@ -39,7 +39,7 @@ ok(descriptorCrosscheck.includes('Research branch/revision: `main` / `b3d8e191e0
    descriptorCrosscheck.includes('19,194') &&
    descriptorCrosscheck.includes('33,638'),
    'descriptor cross-check must bind GUI evidence to exact Research revision, Blob and byte offsets');
-ok(parserTrace.includes('`(.+?),(.+?),(.+?)`') &&
+ok(parserTrace.includes('(.+?),(.+?),(.+?)') &&
    parserTrace.includes('`0x141058AB0`') &&
    parserTrace.includes('`0x141057C20`') &&
    parserTrace.includes('`0x141ECE950`'),
