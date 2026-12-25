@@ -5233,3 +5233,27 @@ Every exact JavaScript test body was executed in the functions V8 runtime with a
 Native initialization still builds `SubLobbyFrame/EventChannelBtn` and calls tree/path resolver `0x1416D72A0` at `0x14123CCB1`, storing the returned pointer at `CTRLobbyUI+0xEC8`. The documented resolver splits the path and walks the existing GUI child tree. The checked resource therefore does not by itself explain the first component. This does not prove null: the RCX root may be a different/dynamically assembled tree, or installed resources may differ from the Research snapshot. Do not declare the button unbound or patch Server behavior from this discrepancy.
 
 The next discriminator is the actual RCX/root identity, RTTI and owner at the callsite, followed by the lookup result for `SubLobbyFrame`, the subsequent `EventChannelBtn` lookup, final RAX and the +0xEC8 store. Separately observe ChannelModeDlgBase and the `0x1413E1CA0` resolver for `LobbyChannelDlgEvent.gui`. No production C#, opcode, ACK, DB, config or non-G01 behavior changed.
+
+## 2026-12-25 — G01 SubLobbyFrame root-identity frontier / complete static acceptance
+
+### New Research resource evidence
+- Source: Research repository `Vaelith7K/TalesRunner-R188607-Server-Research`, main `9be91d63932e102f3f6e887f44d81dd665279d94`.
+- File: `gui/lobby/lobby.gui`, blob `e953f3c82345410055149b2c73b13e2387805e8d`; complete recursive tree file size 97,865 bytes; whitespace-stripped base64 decode independently produced 97,865 bytes.
+- Full decoded byte scan (ASCII + UTF-16LE): `EventChannelBtn` ImageButton records at offsets 2363 and 51103; filename substring `1024_EventChannelBtn02.png` at 61477; `ChannelModeDlgBase` Frame at 2717; `ChannelBonusBase` Frame at 2890; `GoToPark_169` ImageButton records at 49733 and 97217; `NewImg2025_Atelier` Image record at 97754. No `SubLobbyFrame` / `SubLobby` or full path literal found.
+- Native root init still invokes `0x1416D72A0` with `SubLobbyFrame/EventChannelBtn` at `0x14123CCB1` and stores the result at `CTRLobbyUI+0xEC8`. Since this helper walks the existing GUI child tree, the missing first component from the checked resource requires the actual RCX root identity and child-walk results. It does not prove null, asset absence, or a missing visible button. Keep it separate from child resource resolver `0x1413E1CA0`.
+- Added Frontier §32, Native Trace §19 and Control Separation root-path addendum; updated NEXT_TASKS / Continuity. Corrected the Frontier §28.1 byte count to 97,865 and fixed minor punctuation in the new addenda.
+
+### Regression acceptance
+1. `tools/tests/r188607_type47_gate_source_order_acceptance.js` — **PASS**.
+2. `tools/tests/r188607_itemcollection_group23_type187_acceptance.js` — **PASS**.
+3. `tools/tests/r188607_tr_auction_raw_dispatch_acceptance.js` — **PASS**.
+4. `tools/tests/r188607_pointgathering_raw_dispatch_acceptance.js` — **PASS**.
+5. `tools/tests/r188607_event_channel_capture_acceptance.js` — **PASS**.
+6. `tools/tests/r188607_myatelier_itemcollection_reward_capture_acceptance.js` — **PASS**.
+7. `tools/tests/r188607_tr_auction_server_clock_domain_acceptance.js` — **PASS**.
+8. `tools/tests/r188607_eventchannelbtn_selector_evidence_acceptance.js` — **PASS**.
+
+All eight exact JS bodies were run in functions V8 with an in-memory fs/path shim populated from source files fetched from the same GitHub branch HEAD `f039f2a189817f5f2de44c7229f41972a8f998dd`. This is not a Node CLI process, not Actions, not a C# build and not a DB or live Client test. The selector acceptance guard now checks actual report table rows/byte offsets and the distinction between tree/path resolver and child resource loader.
+
+### Change boundary / next step
+No production C#, opcode, ACK body, SQL/DB row, config or non-G01 group changed. Next evidence point: actual RCX object/RTTI passed into `0x1416D72A0`, result of the `SubLobbyFrame` lookup, then the nested `EventChannelBtn` lookup, final RAX and write to `CTRLobbyUI+0xEC8`. Capture separately the ChannelModeDlgBase preload and child-dialog resolver `0x1413E1CA0`. Do not infer null or patch Server ACKs from a missing static name.

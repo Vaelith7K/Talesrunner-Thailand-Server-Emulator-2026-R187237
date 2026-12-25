@@ -166,3 +166,26 @@ Execution method: each exact JavaScript body was invoked in the functions V8 run
 Scope covered: Type47 PartyType/ServerSetting source order and cached raw193 producer; Group23→CollectionType187 vs Group21→175 and inner6 claim-route isolation; TR Auction raw2170 request dispatch and server clock domain; PointGathering raw2184 and EventChannelRenewal capture-only routes; selector/native child dialog/factory evidence boundaries; no inferred ACK or configuration value.
 
 Runtime boundary remains open: actual installed R188607 selector GUI/root resolution during Lobby initialization, visible EventChannelBtn callback/row selection, same-session raw193 Client map completion/+0x93D0 and atoi result, deployed DB row/value, and live Event page rendering. No Windows build, Actions run, deployed DB test, or live Client test was performed.
+## 2026-12-25 — G01 root-path frontier and final static acceptance pass at branch snapshot f039f2a189817f5f2de44c7229f41972a8f998dd
+
+### Static acceptance
+All eight G01-focused source acceptance scripts passed against source/report files read from this exact GitHub Branch HEAD:
+1. `tools/tests/r188607_type47_gate_source_order_acceptance.js` — **PASS**.
+2. `tools/tests/r188607_itemcollection_group23_type187_acceptance.js` — **PASS**.
+3. `tools/tests/r188607_tr_auction_raw_dispatch_acceptance.js` — **PASS**.
+4. `tools/tests/r188607_pointgathering_raw_dispatch_acceptance.js` — **PASS**.
+5. `tools/tests/r188607_event_channel_capture_acceptance.js` — **PASS**.
+6. `tools/tests/r188607_myatelier_itemcollection_reward_capture_acceptance.js` — **PASS**.
+7. `tools/tests/r188607_tr_auction_server_clock_domain_acceptance.js` — **PASS**.
+8. `tools/tests/r188607_eventchannelbtn_selector_evidence_acceptance.js` — **PASS**.
+
+Execution method: exact JavaScript bodies were run in the functions V8 runtime using an in-memory `fs/path` shim populated from GitHub-read files at this same HEAD. This is source-level assertion execution only; it is not Node CLI, GitHub Actions, C# compile/build, deployed DB or live Client testing.
+
+### Latest root-resource finding
+- Re-decoded Research `gui/lobby/lobby.gui` (Research main `9be91d63932e102f3f6e887f44d81dd665279d94`, blob `e953f3c82345410055149b2c73b13e2387805e8d`) after whitespace-stripping the base64 payload. The decoded size is 97,865 bytes, matching the Git tree size.
+- The full decoded blob contains two `EventChannelBtn` ImageButton records at byte offsets 2363 and 51103, a third filename substring inside `1024_EventChannelBtn02.png` at 61477, `ChannelModeDlgBase` and `ChannelBonusBase` as separate Frame records, and two distinct `GoToPark_169` ImageButton records at 49733 and 97217. `NewImg2025_Atelier` is a visual Image record.
+- Neither ASCII nor UTF-16LE scanning finds `SubLobbyFrame` / `SubLobby` anywhere in this checked resource. Native code nevertheless asks tree/path resolver `0x1416D72A0` for `SubLobbyFrame/EventChannelBtn` and stores the result at `CTRLobbyUI+0xEC8`. This mismatch raises a root-identity question; it does not establish a null return or absence from the installed Client.
+- The tree/path resolver `0x1416D72A0` is distinct from the child-dialog resource resolver `0x1413E1CA0` for `LobbyChannelDlgEvent.gui`. The next discriminator is actual RCX/root RTTI and the first/second child lookup return values at Lobby initialization. Keep GoToPark_169 separate.
+
+### Verification boundary
+No production C#, opcode mapping, ACK body, SQL/DB row, runtime setting or non-G01 group was changed. No Windows build, Actions run, deployed DB query or live R188607 Client test was performed. Visible ImageButton → native callback, selector row → TypeID47 and Parent Event Page rendering remain unproven.
