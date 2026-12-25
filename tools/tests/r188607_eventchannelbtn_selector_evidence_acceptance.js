@@ -58,7 +58,7 @@ ok(matrix.includes('147 < CNetClientManager+0x9788 < 150') &&
    matrix.includes('is not the operand of the Type47 PartyType comparator'),
    'Feature Request Matrix must distinguish PartyType gate input from TeamIndex1 room-resource value');
 ok(gate.includes('TeamIndex1') && gate.includes('strict comparison') &&
-   gate.includes('does not prove that every user\'s final manager field must be 148'),
+   gate.includes('not proof that every user\'s final manager field must be 148'),
    'parameter report must retain source-based PartyType/TeamIndex distinction');
 ok(nextTasks.includes('Static disassembly now proves that the `CTRLobbyUI::onButtonClick` exact-name branch for `EventChannelBtn` activates/shows `LobbyChannelDlgEvent.gui`') &&
    nextTasks.includes('actual child GUI descriptor (including a TypeID47 record), selector-row population and row-click callback linking to TypeID47 are not proven') &&
