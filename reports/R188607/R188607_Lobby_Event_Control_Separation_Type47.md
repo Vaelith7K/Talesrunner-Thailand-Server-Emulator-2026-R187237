@@ -619,3 +619,13 @@ This is static evidence of a false → true state update for the cached EventCha
 ## 2026-12-26 — Qualification: state-byte write vs parent notification
 
 `0x1416D4610` writes the supplied Boolean to control byte `+0x1FF` unconditionally at `0x1416D4620`. Its additional parent/child notification path is conditional: it first requires DWORD `[control+0x1F8] == 2`, then checks related parent/child pointers, parent DWORD `+0x48 == 4`, parent DWORD `+0x1F8 == 2`, and the related state byte before calling vtable slot `+0x168` (`0x1416D46A4–0x1416D46AB`). Runtime type and relationship values are unknown. Thus the EventChannelBtn false → true sequence proves the byte writes, but not that every setter invocation triggers a virtual notification or that the setter is a mouse click callback.
+
+## 2026-12-26 — Selector descriptor correction: active 2025 Atelier / TypeID47 evidence found
+
+The previous resource-absence statements in this report refer to Research revision `9be91d63932e102f3f6e887f44d81dd665279d94`. Rechecking latest Research `main` revision `b3d8e191e06aadc5932c1b74cd3066180571bceb` found `gui/lobby/lobbychanneldlgevent.gui`: a 33,946-byte `LobbyChannelDlgEvent` Dialog descriptor with 92 ImageButton records and two active `2025Atelier` records. The matching `script/eventchannellistinfo.txt` row is `2025Atelier,45,47`. The descriptor therefore exists in the current Research revision, and the catalogue TypeID47 row is cross-checked against an actual button name.
+
+This supersedes only the old missing-descriptor/unknown-TypeID47-row conclusion. It does **not** close the visible ImageButton → native `CTRLobbyUI::onButtonClick` callback registration, determine which duplicate `2025Atelier` record is active at runtime, or prove the row callback invokes the TypeID47 factory/vtable slot +0x90. The filename capitalization differs from the Client literal and still needs installed-resource/runtime verification.
+
+Research also contains `gui/framebase/main_frame.gui`, but its 10,391 decoded bytes do not contain `SubLobbyFrame` or `EventChannelBtn`; the Client statically resolves those children against Main_Frame. Treat this as a resource-version/overlay/runtime-tree mismatch to be captured, not as proof of a failed lookup.
+
+Detailed evidence and offsets: [R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md](R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md). Native Trace §24 and Frontier §37 are the current technical continuation points. `GoToPark_169` remains separate from EventChannelBtn. No Server implementation, ACK, opcode, PartyType, LOGIN_OK, DB or runtime configuration was changed.

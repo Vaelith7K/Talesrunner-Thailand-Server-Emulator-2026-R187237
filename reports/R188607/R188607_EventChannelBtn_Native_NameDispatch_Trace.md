@@ -515,3 +515,15 @@ Disassembly of `0x1416D4610` at `0x1416D4610–0x1416D4703` shows the Boolean st
 For type `2`, notification still depends on related parent/child pointers and fields: parent relationship checks, parent DWORD `+0x48 == 4`, parent DWORD `+0x1F8 == 2`, and the related byte `+0x1FF`. Only when those checks match does the method clear the related byte and call its object's vtable slot `+0x168` at `0x1416D46A4–0x1416D46AB`.
 
 The EventChannelBtn false/true calls in §22 therefore prove the Boolean writes, not that every call triggers a virtual notification. Runtime control type/parent state remains unknown. This helper is not the missing click-registration edge.
+
+## 24. 2026-12-26 — Research selector descriptor and TypeID47 row cross-check
+
+Research `main` revision `b3d8e191e06aadc5932c1b74cd3066180571bceb` contains `gui/lobby/lobbychanneldlgevent.gui` (Blob `c6f99c6b7d252cec8d447a76006545c7e796928c`, 33,946 bytes). The decoded resource root is `LobbyChannelDlgEvent` / `Dialog`; it contains 92 ImageButton records and two active `2025Atelier` records starting at byte offsets 19,194 and 33,638. Name strings begin at 19,207 and 33,651. Both records reference `1024_channelbtn06.png`.
+
+The same Research revision's `script/eventchannellistinfo.txt` (Blob `dc0c791fc8dc394cb2e49cf7dbb3dd3521e8e3c6`) contains `2025Atelier,45,47`. Its header identifies columns as control name, order, and EVENT_CHANNEL_TYPE. This confirms the static selector descriptor/control name and catalogue type-47 row unavailable in the older Research snapshot. It does not prove that a specific row record is bound to a specific duplicate ImageButton at runtime.
+
+Correction to §§19–20 provenance: Research revision `9be91d63932e102f3f6e887f44d81dd665279d94` did not contain this selector file; latest revision `b3d8e191...` does. The exact filename in Research is lowercase (`lobbychanneldlgevent.gui`), while the Client literal is `LobbyChannelDlgEvent.gui`; actual installed package lookup/case behavior remains unobserved.
+
+Research also contains `gui/framebase/main_frame.gui` (Blob `671a7fe8f122eaa86a3746d3dcf5c4f2e6effac0`, 10,391 bytes), but the decoded file has no ASCII or UTF-16LE `SubLobbyFrame`, `SubLobby` or `EventChannelBtn` string. Static Client code resolves `SubLobbyFrame/EventChannelBtn` against Main_Frame. This supplied descriptor does not close the live tree mismatch; do not infer a null lookup.
+
+**Updated boundary:** selector descriptor and `2025Atelier,45,47` catalogue row are proven in Research; visible ImageButton→native callback registration, active duplicate/region selection, selector row→TypeID47 slot +0x90 invocation, actual installed resource resolution and live activation remain unproven. Full provenance and next discriminator: [R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md](R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md).

@@ -9,6 +9,7 @@ function read(p) { return fs.readFileSync(path.join(root, p), 'utf8'); }
 function ok(value, message) { if (!value) throw new Error(message); }
 
 const status = read('reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md');
+const descriptorCrosscheck = read('reports/R188607/R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md');
 const native = read('reports/R188607/R188607_EventChannelBtn_Native_NameDispatch_Trace.md');
 const selector = read('reports/R188607/R188607_Lobby_Channel_Selector_Configurable_Parameters.md');
 const matrix = read('reports/R188607/R188607_Atelier_Type47_Feature_Request_Matrix.md');
@@ -26,46 +27,47 @@ const form1 = read('AgentServer/AgentServer/Form1.cs');
 ok(status.includes('native `CTRLobbyUI::onButtonClick` exact-name branch activates/shows the dedicated `LobbyChannelDlgEvent.gui` child'),
    'status report must state the statically proven native child-dialog activation edge');
 ok(status.includes('visible ImageButton → native callback registration') &&
-   status.includes('selected-row callback') && status.includes('are not proven'),
+   status.includes('selected-row callback') && status.includes('remain unproven'),
    'status report must keep visible-control registration and selector-row handoff unresolved');
-ok(status.includes('descriptor-loader/factory/Type47-context architecture') &&
-   status.includes('does **not** establish that the missing `LobbyChannelDlgEvent.gui` actually declares a TypeID47 descriptor'),
-   'status report must distinguish factory/dispatch capability from actual descriptor contents');
-ok(!status.includes('This is the proven EventChannelBtn → catalogue Type47 → 2025 Atelier page path.'),
-   'stale full EventChannelBtn-to-Type47 path claim must not return');
-ok(!status.includes('- EventChannelBtn → Type 47 selection → `CTRWinterChannel2025Dlg` construction/activation: **confirmed by static Client code path**.'),
-   'verification boundary must not promote the independent factory path into a proven row selection');
-
+ok(status.includes('## 2026-12-26 — Selector descriptor correction') &&
+   status.includes('two active `2025Atelier` records') &&
+   status.includes('does **not** close the visible ImageButton'),
+   'Control Separation must supersede older missing-resource notes without overclaiming the click path');
+ok(descriptorCrosscheck.includes('Research branch/revision: `main` / `b3d8e191e06aadc5932c1b74cd3066180571bceb`') &&
+   descriptorCrosscheck.includes('`c6f99c6b7d252cec8d447a76006545c7e796928c`') &&
+   descriptorCrosscheck.includes('19,194') &&
+   descriptorCrosscheck.includes('33,638'),
+   'descriptor cross-check must bind GUI evidence to exact Research revision, Blob and byte offsets');
+ok(descriptorCrosscheck.includes('`2025Atelier,45,47`') &&
+   descriptorCrosscheck.includes('active') &&
+   descriptorCrosscheck.includes('Selector row click → TypeID47'),
+   'descriptor cross-check must preserve active button/catalogue TypeID47 evidence and unresolved callback');
 ok(native.includes('Branch activates `LobbyChannelDlgEvent.gui` child through mode 2'),
    'native trace must preserve the mode-2 selector child activation evidence');
 ok(native.includes('Visible ImageButton → resolved pointer → callback registration') &&
    native.includes('Dialog row population / selected-row callback') &&
    native.includes('Not proven'),
-   'native trace must retain the unresolved UI registration and row-selection edges');
-ok(native.includes('Actual `LobbyChannelDlgEvent.gui` contains TypeID47 descriptor') &&
-   native.includes('Unverified; resource absent from Research snapshot'),
-   'native trace must keep TypeID47 presence in the missing descriptor file unverified');
-ok(selector.includes('actual child descriptor rows, including whether it declares TypeID47') &&
-   selector.includes('cannot yet be verified from the checked-in resource tree'),
-   'selector parameter report must retain the missing-resource boundary');
-
-ok(matrix.includes('actual `LobbyChannelDlgEvent.gui` descriptor rows') &&
-   matrix.includes('selected-row callback that invokes the TypeID47 route remain unproven'),
-   'Feature Request Matrix must preserve the unresolved visible selector-to-TypeID47 path');
-ok(!matrix.includes('The top-level `EventChannelBtn` → catalogue Type47 → `CTRWinterChannel2025Dlg` path includes a TeamIndex gate') &&
-   !matrix.includes('After the TeamIndex gate passes'),
-   'stale TeamIndex-as-Type47-gate path claim must not return');
-ok(matrix.includes('147 < CNetClientManager+0x9788 < 150') &&
-   matrix.includes('TeamIndex1=148') &&
-   matrix.includes('is not the operand of the Type47 PartyType comparator'),
-   'Feature Request Matrix must distinguish PartyType gate input from TeamIndex1 room-resource value');
-ok(gate.includes('TeamIndex1') && gate.includes('strict comparison') &&
-   gate.includes('not proof that every user\'s final manager field must be 148'),
-   'parameter report must retain source-based PartyType/TeamIndex distinction');
-ok(nextTasks.includes('Static disassembly now proves that the `CTRLobbyUI::onButtonClick` exact-name branch for `EventChannelBtn` activates/shows `LobbyChannelDlgEvent.gui`') &&
-   nextTasks.includes('actual child GUI descriptor (including a TypeID47 record), selector-row population and row-click callback linking to TypeID47 are not proven') &&
-   !nextTasks.includes('Separately, catalogue selection `2025Atelier,45,47` → Type47 factory → `CTRWinterChannel2025Dlg` construction/activation is proven.'),
-   'active NEXT_TASKS must preserve the current native-dialog proof and unresolved visible selector handoff');
+   'native trace must retain unresolved UI registration and row-selection edges');
+ok(native.includes('## 24. 2026-12-26 — Research selector descriptor') &&
+   native.includes('two active `2025Atelier` records') &&
+   native.includes('selected-row callback → TypeID47'),
+   'native trace must record the found descriptor but preserve the open callback edge');
+ok(selector.includes('## 11. 2026-12-26 — Selector GUI descriptor cross-check') &&
+   selector.includes('`2025Atelier,45,47`') &&
+   selector.includes('which duplicate descriptor is active'),
+   'selector parameter report must record exact new values and runtime uncertainty');
+ok(matrix.includes('The selector descriptor now exists') &&
+   matrix.includes('`2025Atelier,45,47`') &&
+   matrix.includes('selected-row callback to the TypeID47 factory'),
+   'Feature Matrix must distinguish the new descriptor from unresolved row callback');
+ok(nextTasks.includes('G01 latest selector-resource frontier') &&
+   nextTasks.includes('two active `2025Atelier` ImageButton descriptors') &&
+   nextTasks.includes('Still open: visible'),
+   'active NEXT_TASKS must resume from latest descriptor evidence and remaining runtime edge');
+ok(continuity.includes('Current G01 selector descriptor evidence correction') &&
+   continuity.includes('Frontier §37') &&
+   continuity.includes('visible callback registration'),
+   'continuity must carry latest Research revision and unresolved runtime path');
 
 ok(gate.includes('Server revision inspected: ec4d47c6932048c70d0cd3b5e130dfae62123825') &&
    gate.includes('807b1cb65238e99c5518e4150ed73f77210539fb') &&

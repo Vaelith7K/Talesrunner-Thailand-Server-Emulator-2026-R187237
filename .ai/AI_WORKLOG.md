@@ -5376,3 +5376,26 @@ Execution method: each exact JavaScript test body was run in the functions V8 ru
 - Visible ImageButton→`CTRLobbyUI::onButtonClick`, actual Main_Frame resource child lookup result, selector row→TypeID47, deployed DB and live parent Event-page rendering remain unverified.
 
 No production C#, opcode mapping, ACK serializer, SQL/DB, PartyType, LOGIN_OK or runtime config changed. Next G01 evidence: the installed R188607 `gui/FrameBase/Main_Frame.gui` and `gui/lobby/LobbyChannelDlgEvent.gui` resource files, or a same-session Client trace of the path lookup, hit-tested control identity, callback owner/command/vector, selector descriptors and TypeID47 row handoff.
+
+## 2026-12-26 — G01 selector descriptor recovered from latest Research revision
+
+### Source/revision readback
+- Server branch HEAD before this commit: `61748e0826d25fe5275c229f75116526dcf1097a`; branch: `work/r187237-room-inner-opcode-compat`.
+- Research `main`: `b3d8e191e06aadc5932c1b74cd3066180571bceb`.
+- `gui/lobby/lobbychanneldlgevent.gui`: Blob `c6f99c6b7d252cec8d447a76006545c7e796928c`, 33,946 bytes; root `LobbyChannelDlgEvent` / `Dialog`, 92 ImageButton records.
+- Two active `2025Atelier` records start at offsets 19,194 and 33,638; their name strings begin at 19,207 and 33,651. Both use `1024_channelbtn06.png`.
+- `script/eventchannellistinfo.txt`: Blob `dc0c791fc8dc394cb2e49cf7dbb3dd3521e8e3c6`; exact row `2025Atelier,45,47`; header identifies control name, order and EVENT_CHANNEL_TYPE.
+- `gui/framebase/main_frame.gui`: Blob `671a7fe8f122eaa86a3746d3dcf5c4f2e6effac0`, 10,391 bytes. It exists in this revision, but decoded bytes do not contain `SubLobbyFrame`, `SubLobby` or `EventChannelBtn` in ASCII/UTF-16LE; native Main_Frame path tree still needs runtime/resource-revision reconciliation.
+
+### Findings / corrections
+- This supersedes old absence statements tied to Research revision `9be91d63932e102f3f6e887f44d81dd665279d94`. The selector descriptor and TypeID47 catalogue row are now proven in the latest Research tree.
+- The static descriptor count does not identify which duplicated `2025Atelier` record is active/hit-tested. EventChannelBtn visible input registration and selected-row callback → TypeID47 factory/slot +0x90 remain unproven.
+- The Research path is lowercase while the Client literal uses mixed capitalization; installed provider behavior has not been observed.
+- `GoToPark_169` remains a separate Park button.
+- No Server source, handler, opcode map, ACK serializer, SQL/DB, PartyType, LOGIN_OK or runtime configuration changed. No Windows build, DB runtime test or live Client test was run.
+
+### Reports and regression
+- Added `R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md`; linked it from Selector Configurable Parameters §11, Native Trace §24, Frontier §37 and the Feature Matrix.
+- Updated the active task frontier to stop searching for a selector GUI file in the older snapshot and focus on runtime path resolution, actual hit-tested control/callback ownership and selected-row TypeID47 handoff.
+- Updated `r188607_eventchannelbtn_selector_evidence_acceptance.js` to require the new source revision/blob evidence while retaining the unresolved callback/runtime proof boundary.
+- PointGathering parameter report was reviewed: PGNum87 end remains raw `2026-02-11 06:00:00` (not 12-02-2026), PGNum82 is separate and fdUsing=true, timezone/date boundary parsing remain unresolved. No values or handler behavior were changed.

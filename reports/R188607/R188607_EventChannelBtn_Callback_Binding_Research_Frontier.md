@@ -965,3 +965,32 @@ When the `+0x1F8 == 2` branch is taken, additional conditions are still required
 Therefore the exact proven statement is: `0x1416D4610` stores the Boolean at control `+0x1FF` unconditionally; its additional parent/child state-notification work is conditional on type and relationship checks. Do not describe every EventChannelBtn false/true write as necessarily firing vtable `+0x168`. This is still a state setter/notification path, not proof of a mouse click callback.
 
 The EventChannelBtn branch's false call (`0x1412449E0`) and true call (`0x141243088`) remain valid as setter invocations, because both write the byte; whether either invocation takes the notification sub-branch depends on the runtime control type and parent state, which have not been captured.
+
+## 37. 2026-12-26 — LobbyChannelDlgEvent descriptor and active TypeID47 catalogue row found
+
+The earlier Research-tree absence result in §§25 and 27 was tied to Research revision `9be91d63932e102f3f6e887f44d81dd665279d94`. Latest Research `main` revision `b3d8e191e06aadc5932c1b74cd3066180571bceb` now contains the GUI and catalogue assets missing from that older snapshot.
+
+### 37.1 Exact resource evidence
+
+| Resource | Blob SHA | Size |
+|---|---|---:|
+| `gui/lobby/lobbychanneldlgevent.gui` | `c6f99c6b7d252cec8d447a76006545c7e796928c` | 33,946 bytes |
+| `script/eventchannellistinfo.txt` | `dc0c791fc8dc394cb2e49cf7dbb3dd3521e8e3c6` | 1,051 bytes |
+| `gui/framebase/main_frame.gui` | `671a7fe8f122eaa86a3746d3dcf5c4f2e6effac0` | 10,391 bytes |
+
+The selector resource decodes as root `LobbyChannelDlgEvent` / class `Dialog` and contains 92 ImageButton records. Two active `2025Atelier` records begin at byte offsets 19,194 and 33,638 (name strings at 19,207 and 33,651), both using `1024_channelbtn06.png`. The matching catalogue row is exactly `2025Atelier,45,47`; its header identifies the fields as control name, order and `EVENT_CHANNEL_TYPE`. The old descriptor-absent/TypeID47-row-unknown conclusion is superseded for this Research revision.
+
+### 37.2 What is and is not proven
+
+- **Closed statically:** selector descriptor exists in latest Research; active `2025Atelier` ImageButton descriptor(s) exist; the separate catalogue includes the matching TypeID47 row.
+- **Still open:** which duplicate descriptor is active/visible/hit-tested; GUI input registration and visible EventChannelBtn-to-`CTRLobbyUI::onButtonClick` callback; row-click callback binding the catalogue entry to TypeID47 factory/slot +0x90; installed Client resolution of mixed-case resource paths.
+- **Main_Frame caveat:** Research now contains `gui/framebase/main_frame.gui` (Blob `671a7fe8...`), but decoded bytes contain no `SubLobbyFrame`, `SubLobby` or `EventChannelBtn` ASCII/UTF-16LE names. The executable resolves those names against Main_Frame. This is a resource/client revision or runtime-tree discrepancy, not proof that the live lookup fails. Obtain the installed package or same-session resolver/tree capture.
+- Separate `lobby.gui` EventChannelBtn controls and `GoToPark_169` Park controls remain different controls.
+
+Full byte offsets and provenance: [R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md](R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md). Parameter ledger: [R188607_Lobby_Channel_Selector_Configurable_Parameters.md](R188607_Lobby_Channel_Selector_Configurable_Parameters.md) §11.
+
+### 37.3 Next discriminator
+
+Capture one R188607 session from Lobby initialization through EventChannelBtn click: Main_Frame resource resolver result; `SubLobbyFrame` then `EventChannelBtn` child lookup; hit-tested control identity versus `CTRLobbyUI+0xEC8`; GUI input/callback owner and command/vector; LobbyChannelDlgEvent resolver result and child-context `+0x10`; descriptor-loader record count; and selected `2025Atelier` control TypeID/factory handoff. Correlate TypeID47 preflight setting map, PartyType 148/149 and raw2170 command4 in the same session. Do not force configuration or invent a Server ACK.
+
+No Server handler, opcode table, ACK serializer, DB transaction, LOGIN_OK field or runtime configuration changed. No build, DB runtime test or live Client test was performed.

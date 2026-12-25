@@ -347,3 +347,33 @@ This log observes the in-memory snapshot used to build the cached raw193 packet.
 The R188607-only diagnostic is present in the active Emulator branch's `AgentServer/AgentServer.Holders/LoginTrafficManager.cs`, blob SHA `40a604d97c117baee5d691c09f748c30207ebbc5`, as read at branch revision `2fee0cec5c4ec982d0a4c2a2c5f4d2d6f519c18d`. It is guarded by the R188607 profile check and is emitted immediately before the cached logical1200 / raw193 payload is submitted.
 
 The static acceptance guard `tools/tests/r188607_type47_gate_source_order_acceptance.js` now also checks the producer side: startup load order, the exact DB columns read, Client-visible row filtering, packet field writers, the separation between `competitionEventOn` and `useCompetitionEvent`, the absence of an invented `useCompetitionEvent` default, and the R188607-only diagnostic fields/order. This test is a source regression guard; it is not a DB query, wire capture, Client execution or proof that the setting passes the predicate. The workflow remains manual and this guard has not been executed in this session.
+
+## 11. 2026-12-26 — Selector GUI descriptor cross-check and catalogue row values
+
+This section updates the source inventory in §§1–8. The earlier statement in §8 that the child descriptor was not in the checked-in tree was true for Research revision `9be91d63932e102f3f6e887f44d81dd665279d94`; latest Research `main` is `b3d8e191e06aadc5932c1b74cd3066180571bceb`.
+
+### 11.1 Exact source values
+
+| Field / evidence | Exact value | Stored form / unit | Proven meaning | Not established |
+|---|---|---|---|---|
+| Selector descriptor path | `gui/lobby/lobbychanneldlgevent.gui` | GUI resource | LobbyChannelDlgEvent Dialog descriptor | Whether installed runtime resolves the case-different path |
+| Selector descriptor Blob | `c6f99c6b7d252cec8d447a76006545c7e796928c` | Git Blob SHA | Exact Research resource content | Whether this blob is the installed Client copy |
+| Root name / class | `LobbyChannelDlgEvent` / `Dialog` | Descriptor strings | GUI root identity/class in this file | Runtime creation/visibility |
+| Button name | `2025Atelier` | ImageButton control name | Active selector control name, found in two serialized descriptor regions | Which duplicate record is instantiated/hit-tested |
+| Record offsets | `19,194` and `33,638` | Byte offsets in 33,946-byte blob | Starts of the two active ImageButton records; name strings at 19,207 and 33,651 | Pointer/control-ID values at runtime |
+| Button artwork | `1024_channelbtn06.png` | Resource path | Image asset referenced by both records | Any server/network semantic |
+| Catalogue row | `2025Atelier,45,47` | CSV-like text row | Control name `2025Atelier`, order value `45`, EVENT_CHANNEL_TYPE value `47` per header | That 47 is an opcode, PartyType or direct callback argument |
+| Dialog init | `{"NpcMatchMode":"0"}` | JSON string | Only configured key/value in this init file | Meaning of 0, TypeID or event availability |
+
+### 11.2 Provenance
+
+- Research repository: `Vaelith7K/TalesRunner-R188607-Server-Research`, branch `main`, revision `b3d8e191e06aadc5932c1b74cd3066180571bceb`.
+- `script/eventchannellistinfo.txt` Blob SHA: `dc0c791fc8dc394cb2e49cf7dbb3dd3521e8e3c6`.
+- `script/content/lobbychanneldlg_init.data` Blob SHA: `c4468e7333557ed5f56ec0f571aa36c2a8710f5b`.
+- The Client path uses `LobbyChannelDlgEvent.gui`; the Research path is lowercase. No assumption is made about installed provider case matching.
+
+### 11.3 Behavioral boundary / safeguards
+
+The `2025Atelier` descriptor and matching catalogue row prove a static resource/control mapping to EVENT_CHANNEL_TYPE 47. They do not prove visible EventChannelBtn callback registration, dynamic row binding, which duplicate descriptor is active, or the row-click callback to the TypeID47 factory. Keep TypeID47 separate from PartyType 148/149 and raw opcode 47. The separate `GoToPark_169` Park control remains unrelated.
+
+No date, schedule, timezone, probability, reward threshold or server-side switch is added by this section. `NpcMatchMode=0` remains raw data with unknown meaning. Do not change it to force visibility. Cross-reference [R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md](R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md).
