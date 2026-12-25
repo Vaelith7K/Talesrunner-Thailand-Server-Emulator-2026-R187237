@@ -430,7 +430,7 @@ ok(status.includes('2026-12-26 — Root provenance correction') &&
    status.includes('Main_Frame root') &&
    status.includes('ChannelModeDlgBase'),
    'Control Separation must replace the open root-identity frontier with the proven Main_Frame/Lobby root split');
-ok(next.includes('2026-12-26 root provenance resolved') &&
+ok(nextTasks.includes('2026-12-26 root provenance resolved') &&
    next.includes('actual `gui/FrameBase/Main_Frame.gui` resource/tree') &&
    next.includes('Do not repeat RCX identity investigation'),
    'active G01 queue must resume from the missing Main_Frame resource rather than repeat root identification');
