@@ -310,11 +310,12 @@ ok(worklog.includes('Superseding correction: useCompetitionEvent map is CNetClie
    worklog.includes('do not allocate a per-thread object') &&
    worklog.includes('0x142A9C6E0'),
    'worklog must explicitly supersede the previous TLS-object interpretation');
-ok(!selector.includes('per-thread object') &&
-   !selector.includes('per-thread settings map') &&
-   !frontier.includes('per-thread object') &&
-   !native.includes('per-thread object'),
-   'active G01 reports must not retain the disproven per-thread settings-object claim');
+ok(selector.includes('This is not a TLS object and not a per-thread settings map') &&
+   selector.includes('it is not thread-local') &&
+   frontier.includes('The setting tree belongs to CNetClientManager, not TLS') &&
+   native.includes('not a per-thread object') &&
+   native.includes('They do not make the CNetClientManager object or its +0x93C8 settings tree thread-local'),
+   'active G01 reports must explicitly classify the settings tree as process-wide static storage and TLS as initialization bookkeeping');
 
 
 ok(selector.includes('## 10. Client ServerSetting ACKs populate the exact map used by the TypeID47 preflight') &&
