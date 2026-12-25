@@ -219,3 +219,18 @@ All eight G01 acceptance scripts passed:
 Execution method: exact JavaScript test bodies were run in the functions V8 runtime with an in-memory `fs/path` shim populated from GitHub-read source files at the same branch HEAD. This is source-level assertion execution only—not Node CLI, GitHub Actions, C# compile/build, deployed DB, runtime Server, or live R188607 Client testing.
 
 Change boundary: no production C#, opcode, ACK serializer, SQL/DB, PartyType, LOGIN_OK or runtime configuration changed. The only code-like file adjustment in this pass was the selector evidence acceptance script; G01 behavior remains unvalidated live.
+## 2026-12-26 — G01 current-frontier regression set (8/8 PASS)
+
+All eight G01-focused acceptance scripts passed at branch source snapshot `ebe45a711577f7ba1e556cb3c864bce7260164c5`:
+1. `tools/tests/r188607_type47_gate_source_order_acceptance.js` — **PASS**.
+2. `tools/tests/r188607_itemcollection_group23_type187_acceptance.js` — **PASS**.
+3. `tools/tests/r188607_tr_auction_raw_dispatch_acceptance.js` — **PASS**.
+4. `tools/tests/r188607_pointgathering_raw_dispatch_acceptance.js` — **PASS**.
+5. `tools/tests/r188607_event_channel_capture_acceptance.js` — **PASS**.
+6. `tools/tests/r188607_myatelier_itemcollection_reward_capture_acceptance.js` — **PASS**.
+7. `tools/tests/r188607_tr_auction_server_clock_domain_acceptance.js` — **PASS**.
+8. `tools/tests/r188607_eventchannelbtn_selector_evidence_acceptance.js` — **PASS**.
+
+Execution method: each exact JavaScript test body was run in the functions V8 runtime with an in-memory `fs/path` shim populated by GitHub-read source/report files from this same branch HEAD. This is static source assertion execution only—not Node CLI, GitHub Actions, C# compile/build, deployed DB, runtime Server, or live R188607 Client testing.
+
+The selector guard now also checks Main_Frame vs Lobby root identity, nine SubLobbyFrame lookup paths, distinct Lobby-root NpcMatchMode/Rainbow controls, EventChannelBtn false/true state writes and the conditional notification boundary. Visible ImageButton callback registration, Main_Frame child lookup result in the installed package, selector row→TypeID47 and live Event page activation remain unverified.

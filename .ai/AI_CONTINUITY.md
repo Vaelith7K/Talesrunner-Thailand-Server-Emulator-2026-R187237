@@ -785,3 +785,18 @@ Constructor helper `0x14123F0E0` is called at `0x14123D5CC`; it applies virtual 
 ## 2026-12-26 — Qualify state setter notification
 
 `0x1416D4610` always stores its Boolean argument at `[control+0x1FF]` (`0x1416D4620`) before checking `[control+0x1F8] == 2`. A mismatch skips the later parent/child notification. For type `2`, virtual slot `+0x168` is only called after additional parent relationship, parent type `+0x48 == 4`, parent state `+0x1F8 == 2` and related state-byte checks; callsite is `0x1416D46A4–0x1416D46AB`. Therefore EventChannelBtn's false/true sequence proves Boolean writes only; notification remains conditional and runtime values unknown. It does not close click registration. Frontier §36 / Native Trace §23.
+## 2026-12-26 — Eight G01 acceptance scripts re-run at current frontier
+
+At GitHub Branch HEAD `ebe45a711577f7ba1e556cb3c864bce7260164c5`, all eight G01 static source acceptance tests passed:
+1. `tools/tests/r188607_type47_gate_source_order_acceptance.js` — **PASS**.
+2. `tools/tests/r188607_itemcollection_group23_type187_acceptance.js` — **PASS**.
+3. `tools/tests/r188607_tr_auction_raw_dispatch_acceptance.js` — **PASS**.
+4. `tools/tests/r188607_pointgathering_raw_dispatch_acceptance.js` — **PASS**.
+5. `tools/tests/r188607_event_channel_capture_acceptance.js` — **PASS**.
+6. `tools/tests/r188607_myatelier_itemcollection_reward_capture_acceptance.js` — **PASS**.
+7. `tools/tests/r188607_tr_auction_server_clock_domain_acceptance.js` — **PASS**.
+8. `tools/tests/r188607_eventchannelbtn_selector_evidence_acceptance.js` — **PASS**.
+
+Execution method: each exact JavaScript test body was run in the functions V8 runtime with an in-memory `fs/path` shim populated by GitHub-read source/report files from this same branch HEAD. This is static source assertion execution only—not Node CLI, GitHub Actions, C# compile/build, deployed DB, runtime Server, or live R188607 Client testing.
+
+No production Server source, opcode, ACK, database, PartyType, LOGIN_OK or runtime configuration changed in the root/state analysis. The actual Main_Frame.gui / LobbyChannelDlgEvent GUI resources or a live Client trace remain the required next evidence for closing the visible callback/selector handoff.

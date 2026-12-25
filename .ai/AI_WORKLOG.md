@@ -5351,3 +5351,28 @@ Root identity and static lookup behavior are closed; Main_Frame.gui bytes/runtim
 - `0x1416D4610` writes `DL` to `[control+0x1FF]` at `0x1416D4620` before testing DWORD `[control+0x1F8] == 2` at `0x1416D4616`.
 - If the type check fails, it skips parent/child notification. If type is 2, notification still requires relationship/parent checks including parent `+0x48 == 4`, parent `+0x1F8 == 2`, and related state byte. Only then does it call virtual slot `+0x168` at `0x1416D46A4–0x1416D46AB`.
 - The EventChannelBtn false/true branch calls therefore prove writes to its own `+0x1FF` byte only. Do not claim a notification fires on each call; runtime control type and parent state are unknown. See Frontier §36 / Native Trace §23.
+## 2026-12-26 — Complete eight-test G01 regression at EventChannelBtn state frontier
+
+### Exact source snapshot
+- Branch: `work/r187237-room-inner-opcode-compat`.
+- Source HEAD used for every test: `ebe45a711577f7ba1e556cb3c864bce7260164c5`.
+
+### Test outcomes
+1. `tools/tests/r188607_type47_gate_source_order_acceptance.js` — **PASS**.
+2. `tools/tests/r188607_itemcollection_group23_type187_acceptance.js` — **PASS**.
+3. `tools/tests/r188607_tr_auction_raw_dispatch_acceptance.js` — **PASS**.
+4. `tools/tests/r188607_pointgathering_raw_dispatch_acceptance.js` — **PASS**.
+5. `tools/tests/r188607_event_channel_capture_acceptance.js` — **PASS**.
+6. `tools/tests/r188607_myatelier_itemcollection_reward_capture_acceptance.js` — **PASS**.
+7. `tools/tests/r188607_tr_auction_server_clock_domain_acceptance.js` — **PASS**.
+8. `tools/tests/r188607_eventchannelbtn_selector_evidence_acceptance.js` — **PASS**.
+
+Execution method: each exact JavaScript test body was run in the functions V8 runtime with an in-memory `fs/path` shim populated by GitHub-read source/report files from this same branch HEAD. This is static source assertion execution only—not Node CLI, GitHub Actions, C# compile/build, deployed DB, runtime Server, or live R188607 Client testing.
+
+### Evidence boundary preserved
+- The selector evidence test covers Main_Frame/Lobby root split, slash-path child resolution, nine Main_Frame SubLobbyFrame path slots, distinct Lobby-root controls `NpcMatchModeChannelBtn`/`RainbowLeagueBtn`, EventChannelBtn pointer consumers and false→true state-byte writes.
+- The state setter writes byte `+0x1FF` unconditionally; vtable `+0x168` parent notification is conditional on type/relationship checks. No claim of unconditional notification or mouse callback registration.
+- All raw Auction, PointGathering, EventChannelRenewal and inner6 reward capture-only guards still pass; no speculative ACK was added.
+- Visible ImageButton→`CTRLobbyUI::onButtonClick`, actual Main_Frame resource child lookup result, selector row→TypeID47, deployed DB and live parent Event-page rendering remain unverified.
+
+No production C#, opcode mapping, ACK serializer, SQL/DB, PartyType, LOGIN_OK or runtime config changed. Next G01 evidence: the installed R188607 `gui/FrameBase/Main_Frame.gui` and `gui/lobby/LobbyChannelDlgEvent.gui` resource files, or a same-session Client trace of the path lookup, hit-tested control identity, callback owner/command/vector, selector descriptors and TypeID47 row handoff.
