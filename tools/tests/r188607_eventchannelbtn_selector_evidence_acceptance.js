@@ -281,7 +281,7 @@ ok(frontier.includes('## 29. TypeID47 pre-factory useCompetitionEvent predicate'
    frontier.includes('atoi(value_string) == 34'),
    'frontier must preserve the corrected singleton owner and pre-factory condition');
 ok(frontier.includes('GS:0x58') &&
-   frontier.includes('static-local') &&
+   frontier.includes('MSVC thread-safe function-local-static initialization guard') &&
    frontier.includes('ATTENDANCE_TEST_MODE') &&
    !frontier.includes('per-thread settings map'),
    'frontier must not describe the manager settings tree as thread-local');
