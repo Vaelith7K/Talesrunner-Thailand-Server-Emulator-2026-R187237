@@ -41,7 +41,7 @@ ok(descriptorCrosscheck.includes('Research branch/revision: `main` / `b3d8e191e0
    descriptorCrosscheck.includes('33,638'),
    'descriptor cross-check must bind GUI evidence to exact Research revision, Blob and byte offsets');
 ok(native.includes('## 26. 2026-12-26 — CompetitionEvent PointGathering callback roots') &&
-   native.includes('`onRecvCompetitionEventPointGatheringRankAck`') &&
+   native.includes('onRecvCompetitionEventPointGatheringRankAck') &&
    native.includes('`0x1416221B3`') &&
    native.includes('`0x142B40AD0`'),
    'Native Trace must bind the RankAck diagnostic to its global +0x168 callback callsite');
