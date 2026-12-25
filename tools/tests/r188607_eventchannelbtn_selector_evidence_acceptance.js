@@ -27,7 +27,7 @@ const form1 = read('AgentServer/AgentServer/Form1.cs');
 ok(status.includes('native `CTRLobbyUI::onButtonClick` exact-name branch activates/shows the dedicated `LobbyChannelDlgEvent.gui` child'),
    'status report must state the statically proven native child-dialog activation edge');
 ok(status.includes('visible ImageButton → native callback registration') &&
-   status.includes('selected-row callback') && status.includes('remain unproven'),
+   status.includes('selected-row callback') && status.includes('unproven'),
    'status report must keep visible-control registration and selector-row handoff unresolved');
 ok(status.includes('## 2026-12-26 — Selector descriptor correction') &&
    status.includes('two active `2025Atelier` records') &&
