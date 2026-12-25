@@ -285,12 +285,13 @@ ok(frontier.includes('GS:0x58') &&
    frontier.includes('ATTENDANCE_TEST_MODE') &&
    !frontier.includes('per-thread settings map'),
    'frontier must not describe the manager settings tree as thread-local');
-ok(native.includes('## 15. 2026-12-24') &&
-   native.includes('CNetClientManager singleton map') &&
-   native.includes('## 16. 2026-12-24') &&
-   native.includes('global storage') &&
-   native.includes('do not create separate manager instances'),
-   'native trace must record singleton/guard distinction and map consumers');
+ok(native.includes('## 15. 2026-12-24 — Descriptor preflight and TypeID47 useCompetitionEvent gate') &&
+   native.includes('CNetClientManager singleton map') || native.includes('CNetClientManager tree ownership and shared setting consumers'),
+   'native trace must record the TypeID47 map owner and separate shared-setting consumers');
+ok(native.includes('Static storage is initialized once at 0x142A9C6E0') &&
+   native.includes('MSVC thread-safe function-local-static guard bookkeeping') &&
+   native.includes('they do not create separate manager instances'),
+   'native trace must distinguish static manager storage from thread-local initialization bookkeeping');
 ok(status.includes('Corrected ownership: CNetClientManager singleton, not TLS object') &&
    status.includes('GS:0x58') &&
    status.includes('shared settings tree'),
