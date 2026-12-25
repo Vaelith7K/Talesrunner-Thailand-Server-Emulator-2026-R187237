@@ -401,7 +401,7 @@ ok(native.includes('## 19. 2026-12-25 — Lobby resource string inventory vs Sub
    native.includes('no `SubLobbyFrame` / `SubLobby` literal'),
    'native trace must carry the exact resource blob inventory and distinguish absent path text from runtime lookup outcome');
 ok(status.includes('2026-12-25 — EventChannelBtn path-prefix / root-identity boundary') &&
-   status.includes('This does **not** establish a null result') &&
+   status.includes('It does **not** establish a null result or missing installed asset') &&
    status.includes('actual tree object passed in RCX at `0x14123CCB1`'),
    'Control Separation must state the root-identity follow-up without asserting a resolver failure');
 ok(frontier.includes('two `GoToPark_169` ImageButton records') &&
