@@ -910,3 +910,49 @@ The native root identity and path-walk algorithm are now statically closed. The 
 - comparison of that pointer with the hit-tested visible ImageButton and its callback/command/owner fields.
 
 Do not repeat the root-identity investigation. Do not treat Main_Frame resource absence from Research as proof the installed Client is missing it, and do not treat the two EventChannelBtn ImageButton records in `lobby.gui` as proven identities of the Main_Frame control. No Server ACK/opcode/PartyType/LOGIN_OK/DB change is justified by this static native trace alone.
+## 35. Lobby-root auxiliary controls and the EventChannelBtn false-to-true state sequence
+
+This section records additional pointer users found in the Lobby constructor and the native EventChannelBtn branch. It strengthens the UI-state trace but does not close the visible click callback registration edge.
+
+### 35.1 Two additional controls are resolved from the Lobby root
+
+After the nine Main_Frame `SubLobbyFrame/*` lookups in §34.3, the constructor resolves two separate controls from `[RSI+0xF90]` (the Lobby GUI root) with keyed child lookup helper `0x1416D6D40`:
+
+| Control name | Literal VA | Lookup callsite | Destination member/store |
+|---|---:|---:|---:|
+| `NpcMatchModeChannelBtn` | `0x141EFA318` | `0x14123CE8F` | `CTRLobbyUI+0xEF0`, store `0x14123CE94` |
+| `RainbowLeagueBtn` | `0x141EFA300` | `0x14123CEEF` | `CTRLobbyUI+0xEF8`, store `0x14123CEF4` |
+
+These are not additional `SubLobbyFrame/*` entries. The nine Main_Frame entries remain exactly those listed in §34.3; do not extend that table with `+0xEF0/+0xEF8`.
+
+### 35.2 Constructor state/setup pass
+
+The constructor invokes `0x14123F0E0` at `0x14123D5CC`. The same method is also called from `0x14123F480` at `0x14123F4EE`. Static disassembly shows it invokes each selected control's virtual slot `+0x08` with Boolean true for members including `+0xEB8`, `+0xEB0`, `+0xEC8`, `+0xED8`, `+0xEE0`, and the separate Lobby-root controls `+0xEF0/+0xEF8`.
+
+The `+0xEA8` CooperationRoomBtn pointer follows a separate conditional branch: depending on a Client state predicate, it receives virtual slot `+0x08` with false or true; on one branch, when its byte at `+0x1FF` is set, the code calls `0x1416D4610(false)`. The exact semantic name of the virtual slot `+0x08` and the controlling predicate are not established here. Do not describe this as a click callback, command assignment, or proven visible/enabled state.
+
+### 35.3 EventChannelBtn mode-2 path explicitly clears then sets its Boolean control-state byte
+
+The EventChannelBtn name branch has this native sequence:
+
+1. At `0x141243015`, it calls shared reset helper `0x141244960` before showing the selector child.
+2. `0x141244960` checks its Lobby UI/root preconditions and calls `0x1416D4610` with `EDX=0` for stored controls at `+0xEA8`, `+0xEB0`, `+0xEB8`, `+0xEC0`, `+0xEC8`, `+0xED0`, `+0xED8`, `+0xEE0`, `+0xEF0`, and `+0xEF8`. The EventChannelBtn false-state call is at `0x1412449E0`, after loading `[rdi+0xEC8]` at `0x1412449D2`.
+3. It then shows the preloaded `LobbyChannelDlgEvent.gui` child by calling manager mode 2 at `0x14124301A`; if the child root exists, it invokes descriptor loader `0x1410620D0` at `0x141243039`.
+4. After descriptor loading, it reads `[CTRLobbyUI+0xEC8]` at `0x14124307C`; if non-null, it calls `0x1416D4610` with `DL=1` at `0x141243088`. The setter writes that Boolean to control byte `+0x1FF` at `0x1416D4620` and enters its state-notification path.
+
+Thus the native handler branch performs a Boolean state transition for the cached EventChannelBtn control: false before selector activation, then true after the child show/descriptor-loader attempt, conditional on a non-null control pointer. This describes what happens once the handler branch is reached; it is not proof that the visible ImageButton has been registered to `CTRLobbyUI::onButtonClick`.
+
+The reset helper also clears the separate Lobby-root `+0xEF0/+0xEF8` controls. It does not call the setter for `+0xEE8` (NormalTRKPopupBtn) in the inspected sequence. Do not equate this reset list with the nine Main_Frame controls.
+
+### 35.4 Updated proof boundary
+
+| Edge | Result |
+|---|---|
+| Main_Frame root → nine `SubLobbyFrame/*` path lookups | Static proof; runtime child results unavailable |
+| Separate Lobby-root `NpcMatchModeChannelBtn` / `RainbowLeagueBtn` lookups into `+0xEF0/+0xEF8` | Static proof; not SubLobbyFrame entries |
+| EventChannelBtn description/balloon assignment when `+0xEC8` is non-null | Static proof |
+| EventChannelBtn Boolean control-state reset false → set true in mode-2 handler | Static proof, conditional on pointer non-null |
+| Visible ImageButton → `CTRLobbyUI::onButtonClick` registration | Still unproven |
+| Selector row → TypeID47 slot `+0x90` invocation | Still unproven |
+
+No Server handler, ACK, opcode mapping, SQL/DB, PartyType or LOGIN_OK change follows from this UI state sequence.

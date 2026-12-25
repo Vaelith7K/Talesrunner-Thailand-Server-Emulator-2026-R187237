@@ -5330,3 +5330,19 @@ This corrects the earlier CooperationRoomBtn callsite in Frontier §33.2: the co
 
 ### Current proof boundary
 Root identity and static lookup behavior are closed; Main_Frame.gui bytes/runtime child records remain unavailable. The next exact observation is the existing child lookup result for `SubLobbyFrame`, then `EventChannelBtn`, final pointer at `+0xEC8`, and correlation with the hit-tested control. No Server C#, opcode/ACK, SQL/DB, PartyType, LOGIN_OK or config was changed.
+## 2026-12-26 — EventChannelBtn state reset/set xrefs and Lobby-root control separation
+
+### Two Lobby-root controls (not SubLobbyFrame)
+- `NpcMatchModeChannelBtn`: literal VA `0x141EFA318`, Lobby root `[RSI+0xF90]`, keyed lookup `0x14123CE8F` via `0x1416D6D40`, stored at `CTRLobbyUI+0xEF0`.
+- `RainbowLeagueBtn`: literal VA `0x141EFA300`, same Lobby root, keyed lookup `0x14123CEEF`, stored at `CTRLobbyUI+0xEF8`.
+- These are distinct from the nine Main_Frame `SubLobbyFrame/*` controls; do not include them in that table.
+
+### EventChannelBtn state transition on the name-dispatch branch
+- `CTRLobbyUI::onButtonClick` EventChannelBtn branch calls common reset helper `0x141244960` at `0x141243015`, before mode-2 child show.
+- `0x141244960` calls `0x1416D4610(false)` on `+0xEC8` at `0x1412449E0`; the setter writes byte `[control+0x1FF]=0` at `0x1416D4620`.
+- After mode-2 child show and conditional descriptor loader `0x1410620D0`, handler checks `+0xEC8` at `0x14124307C` and calls `0x1416D4610(true)` at `0x141243088`, writing the same byte true.
+- This is selected-control state behavior after the name-dispatch branch is reached; it is not visible ImageButton callback registration. See Frontier §35.
+
+### Constructor state pass
+- Constructor calls `0x14123F0E0` at `0x14123D5CC` (also called from `0x14123F480` at `0x14123F4EE`). It invokes selected control vtable `+0x08` methods with Boolean true, including the EventChannelBtn pointer; CooperationRoomBtn follows a separate conditional branch. The exact semantics of that virtual method/predicate remain unknown.
+- No production C#, ACK, opcode, SQL/DB, PartyType, LOGIN_OK or configuration changed.

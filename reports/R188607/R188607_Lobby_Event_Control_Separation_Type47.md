@@ -611,3 +611,8 @@ Two uses of the EventChannelBtn pointer are static:
 - The EventChannelBtn mode-2 branch later calls `0x1416D4610(control, true)`, whose code writes the Boolean at control `+0x1FF` and enters control-state notification logic.
 
 Neither usage assigns a click callback or command ID. The visible ImageButton→native handler edge and selector-row→TypeID47 edge remain open.
+## 2026-12-26 — EventChannelBtn handler state reset and selected-state update
+
+Before showing the selector, the EventChannelBtn name branch calls shared reset helper `0x141244960` (`0x141243015`); this helper calls `0x1416D4610(false)` for the stored EventChannelBtn pointer at `CTRLobbyUI+0xEC8` (`0x1412449D2–0x1412449E0`). After the mode-2 child show and conditional custom descriptor load, the branch reloads `+0xEC8` (`0x14124307C`) and calls `0x1416D4610(true)` (`0x141243088`) when non-null. The setter writes its Boolean argument to control byte `+0x1FF` at `0x1416D4620` and follows its state-notification path.
+
+This is static evidence of a false → true state update for the cached EventChannelBtn control when the native branch executes. It is not proof of the visible ImageButton's event registration or that a click can reach this branch. The separate Lobby-root controls `NpcMatchModeChannelBtn` and `RainbowLeagueBtn` occupy `+0xEF0/+0xEF8`; they are not additional `SubLobbyFrame` children. See [Frontier §35](R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md).

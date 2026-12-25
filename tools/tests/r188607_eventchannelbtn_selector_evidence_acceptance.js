@@ -461,6 +461,31 @@ ok(nextTasks.includes('2026-12-26 resolver algorithm + control inventory') &&
    nextTasks.includes('SubLobbyFrame` must be found before `EventChannelBtn') &&
    nextTasks.includes('not callback-binding proof'),
    'active task queue must resume from the exact Main_Frame child-walk result, not root identity research');
+ok(frontier.includes('## 35. Lobby-root auxiliary controls and the EventChannelBtn false-to-true state sequence') &&
+   frontier.includes('0x14123CE8F') &&
+   frontier.includes('0x14123CEEF') &&
+   frontier.includes('`+0xEF0`') &&
+   frontier.includes('`+0xEF8`'),
+   'frontier must distinguish the two keyed Lobby-root controls from Main_Frame SubLobbyFrame controls');
+ok(frontier.includes('0x141244960') &&
+   frontier.includes('0x141243015') &&
+   frontier.includes('0x1412449E0') &&
+   frontier.includes('0x141243088') &&
+   frontier.includes('control byte `+0x1FF`'),
+   'frontier must preserve the native EventChannelBtn false-to-true state sequence and its exact callsites');
+ok(native.includes('## 22. 2026-12-26 — Separate Lobby-root controls') &&
+   native.includes('not click-callback proof') &&
+   native.includes('0x141244960') &&
+   native.includes('0x1416D4610(true)'),
+   'native trace must separate state transitions from the still-open visible click registration');
+ok(status.includes('2026-12-26 — EventChannelBtn handler state reset') &&
+   status.includes('false → true state update') &&
+   status.includes('not proof of the visible ImageButton'),
+   'Control Separation must state the proven handler state transition without overclaiming input binding');
+ok(nextTasks.includes('2026-12-26 selected-control state trace') &&
+   nextTasks.includes('not registration proof') &&
+   nextTasks.includes('NpcMatchModeChannelBtn'),
+   'active G01 queue must retain the distinct Lobby-root controls and state/callback boundary');
 console.log('R188607 Event Channel selector evidence-boundary acceptance: PASS');
 console.log('INFO: static report guard only; visible click, selected row, live TypeID47 activation and Client behavior remain unverified.');
 

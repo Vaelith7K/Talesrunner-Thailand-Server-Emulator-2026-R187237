@@ -493,3 +493,18 @@ The same `CTRLobbyUI` constructor resolves nine exact `SubLobbyFrame/*` path lit
 - The later EventChannelBtn handler's mode-2 branch reads the pointer from `+0xEC8` at `0x14124307C` and, if non-null, calls `0x1416D4610` with Boolean true at `0x141243088`. That method writes the Boolean at control `+0x1FF` and follows its control-state notification logic.
 
 These are presentation/state usages of the resolved control, not callback-registration proof. The visible ImageButton→CTRLobbyUI::onButtonClick edge and selector row→TypeID47 handoff remain unproven. Full callsite table and proof boundary: Frontier §34.
+## 22. 2026-12-26 — Separate Lobby-root controls and EventChannelBtn Boolean state sequence
+
+### Additional Lobby-root controls
+The constructor's two later keyed lookups use Lobby root `[RSI+0xF90]`, not Main_Frame: `NpcMatchModeChannelBtn` (literal VA `0x141EFA318`) is resolved at `0x14123CE8F` and stored at `+0xEF0`; `RainbowLeagueBtn` (literal VA `0x141EFA300`) is resolved at `0x14123CEEF` and stored at `+0xEF8`. These are separate from the nine `SubLobbyFrame/*` pointers in Main_Frame.
+
+### Constructor state setup
+Constructor call `0x14123D5CC` invokes method `0x14123F0E0`. Its per-control path uses virtual slot `+0x08` with Boolean true on selected stored controls (`+0xEB8`, `+0xEB0`, `+0xEC8`, `+0xED8`, `+0xEE0`, plus `+0xEF0/+0xEF8`), while CooperationRoomBtn `+0xEA8` has a separate conditional true/false branch. The same method is called from `0x14123F480` at `0x14123F4EE`. Exact semantics of slot `+0x08`/its predicate are not assigned here; this is not click-callback proof.
+
+### EventChannelBtn branch state sequence
+- EventChannelBtn branch calls reset helper `0x141244960` at `0x141243015` before the mode-2 child show operation.
+- That helper calls `0x1416D4610(false)` for control pointer `+0xEC8` at `0x1412449E0` (and for a set of other stored controls).
+- After mode-2 child show and conditional descriptor loader `0x1410620D0`, the branch reloads `+0xEC8` at `0x14124307C` and calls `0x1416D4610(true)` at `0x141243088` if non-null.
+- `0x1416D4610` writes the supplied Boolean to control byte `+0x1FF` at `0x1416D4620` and executes its state-notification path.
+
+This statically confirms the parent's selected-control state sequence false → true once `CTRLobbyUI::onButtonClick` reaches the EventChannelBtn branch. It does not show how a mouse click is bound/forwarded to that branch. Keep visible ImageButton registration and row → TypeID47 invocation unproven. Full proof/caveats: Frontier §35.
