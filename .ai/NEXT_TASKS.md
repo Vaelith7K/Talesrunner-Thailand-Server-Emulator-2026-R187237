@@ -196,3 +196,22 @@ No production C#, opcode mapping, ACK body, SQL/DB row, runtime setting or non-G
 - **Do not** continue asking which root/RCX pointer is passed; the constructor data flow proves it. Do not treat missing SubLobbyFrame in lobby.gui as a mismatch.
 - Still missing: actual gui\FrameBase\Main_Frame.gui bytes/installed package or same-client runtime root/child trace. The file is absent from Research, path history, Library and mounted workspace. Next evidence is the Main_Frame descriptor/tree content or live SubLobbyFrame child lookup, then its EventChannelBtn child and runtime pointer correlation.
 - Visible click registration, child-dialog descriptor rows, selector-row→TypeID47 and live Type47 page activation remain independently unproven.
+## 2026-12-26 — G01 Main_Frame root provenance closure + current eight-test regression pass
+
+Static Client disassembly resolved the previous root identity question: `CTRLobbyUI+0x18` is the loaded `gui\\FrameBase\\Main_Frame.gui` root; `CTRLobbyUI+0xF90` is the separate `gui\\lobby\\lobby.gui` root. `SubLobbyFrame/EventChannelBtn` is walked against Main_Frame at `0x14123CCCF` and stored at `+0xEC8`; `ChannelModeDlgBase` and the preloaded `LobbyChannelDlgEvent.gui` child use the Lobby root. The absence of SubLobbyFrame from lobby.gui is expected. Main_Frame.gui itself remains unavailable in accessible resources; next obtain that file or capture its runtime child tree. See Frontier §33 / Native NameDispatch Trace §20.
+
+### Regression acceptance at source snapshot `e2c112c4db0c4cb80b78c07c39fe54fccda38fa7`
+
+All eight G01 acceptance scripts passed:
+1. `tools/tests/r188607_type47_gate_source_order_acceptance.js` — **PASS**.
+2. `tools/tests/r188607_itemcollection_group23_type187_acceptance.js` — **PASS**.
+3. `tools/tests/r188607_tr_auction_raw_dispatch_acceptance.js` — **PASS**.
+4. `tools/tests/r188607_pointgathering_raw_dispatch_acceptance.js` — **PASS**.
+5. `tools/tests/r188607_event_channel_capture_acceptance.js` — **PASS**.
+6. `tools/tests/r188607_myatelier_itemcollection_reward_capture_acceptance.js` — **PASS**.
+7. `tools/tests/r188607_tr_auction_server_clock_domain_acceptance.js` — **PASS**.
+8. `tools/tests/r188607_eventchannelbtn_selector_evidence_acceptance.js` — **PASS**.
+
+Execution method: exact JavaScript test bodies were run in the functions V8 runtime with an in-memory `fs/path` shim populated from GitHub-read source files at the same branch HEAD. This is source-level assertion execution only—not Node CLI, GitHub Actions, C# compile/build, deployed DB, runtime Server, or live R188607 Client testing.
+
+Change boundary: no production C#, opcode, ACK serializer, SQL/DB, PartyType, LOGIN_OK or runtime configuration changed. The only code-like file adjustment in this pass was the selector evidence acceptance script; G01 behavior remains unvalidated live.

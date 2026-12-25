@@ -5277,3 +5277,26 @@ No production C#, opcode, ACK body, SQL/DB row, config or non-G01 group changed.
 
 ### Current boundary
 Root identity is closed by static disassembly. The serialized SubLobbyFrame tree and first-component result remain unavailable without Main_Frame.gui or installed-client runtime capture. No production Server C#, mapping, ACK, SQL, DB, PartyType or config changed. Next: obtain Main_Frame.gui or capture its runtime child lookup; then inspect EventChannelBtn instance/callback edge. This remains G01.
+## 2026-12-26 — Main_Frame root provenance / eight-test G01 regression pass
+
+### Source and resource boundary
+- Executable inspected: Library `trgame_unpacked(1).exe`, 50,590,720 bytes, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- `CTRLobbyUI` constructor `0x14123C0A0`: Main_Frame path literal `0x141CE4130`, resolver call `0x14123C23F`, root stored `[RSI+0x18]` at `0x14123C244`; separate Lobby path literal `0x141EFA218`, resolver call `0x14123C4F0`, root stored `[RSI+0xF90]` at `0x14123C4F8`.
+- EventChannelBtn path lookup uses `[RSI+0x18]` at `0x14123CCCF`, storing returned pointer at `CTRLobbyUI+0xEC8` at `0x14123CCD4`. ChannelModeDlgBase uses Lobby root `[RSI+0xF90]` and preloads LobbyChannelDlgEvent.gui.
+- Research main `9be91d63932e102f3f6e887f44d81dd665279d94` lacks `gui/FrameBase/Main_Frame.gui`; exact path history is empty in Research and Emulator. Accessible Library inventory has 376 entries without GUI resources. Mounted `/mnt/data/r188607` has only the EXE and GameLauncher.zip; the zip has 78 launcher-project entries and no game resource package. This does not prove installed Client asset absence.
+- Full report: `R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md` §33; Native NameDispatch Trace §20. §32 and Native Trace §19 are historical resource scans, superseded by the root provenance closure.
+
+### Eight-test acceptance at branch source snapshot `e2c112c4db0c4cb80b78c07c39fe54fccda38fa7`
+1. `tools/tests/r188607_type47_gate_source_order_acceptance.js` — **PASS**.
+2. `tools/tests/r188607_itemcollection_group23_type187_acceptance.js` — **PASS**.
+3. `tools/tests/r188607_tr_auction_raw_dispatch_acceptance.js` — **PASS**.
+4. `tools/tests/r188607_pointgathering_raw_dispatch_acceptance.js` — **PASS**.
+5. `tools/tests/r188607_event_channel_capture_acceptance.js` — **PASS**.
+6. `tools/tests/r188607_myatelier_itemcollection_reward_capture_acceptance.js` — **PASS**.
+7. `tools/tests/r188607_tr_auction_server_clock_domain_acceptance.js` — **PASS**.
+8. `tools/tests/r188607_eventchannelbtn_selector_evidence_acceptance.js` — **PASS**.
+
+Exact JS test bodies were run using functions V8 with a custom in-memory fs/path shim backed by GitHub-read files at the same HEAD. This proves only static assertions and report/source invariants. It is not Node CLI or Actions, and no Windows build, AgentServer runtime, SQL/DB execution or live R188607 Client run was performed.
+
+### Code boundary / next step
+No production C#, mapping, ACK, SQL, DB row, PartyType, LOGIN_OK or configuration changed. Selector test assertion updates merely guard the corrected root proof. Next G01 evidence is actual Main_Frame.gui from the installed resource package or a runtime capture of Main_Frame root / SubLobbyFrame child / EventChannelBtn nested lookup. Visible click registration and row→TypeID47 still remain open.

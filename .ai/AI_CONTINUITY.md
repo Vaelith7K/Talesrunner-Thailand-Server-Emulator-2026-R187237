@@ -753,3 +753,18 @@ The callsite for SubLobbyFrame/EventChannelBtn reloads Main_Frame [RSI+0x18] at 
 Availability check: exact Research/Emulator path history for gui/FrameBase/Main_Frame.gui is empty; the 5,560-entry Research tree does not contain the file. Library had 376 entries and no GUI resources. Mounted workspace had only the EXE and GameLauncher.zip; zip inventory is 78 launcher-project files, no game resource archive/Main_Frame.gui. This does not prove installed Client asset absence.
 
 Active G01 next: obtain Main_Frame.gui or capture the installed runtime tree at the Main_Frame resolver result, the SubLobbyFrame child lookup and nested EventChannelBtn lookup. Do not rerun generic root identity searches. Full trace: Frontier §33 / Native Trace §20.
+## 2026-12-26 — G01 root provenance and eight acceptance tests
+
+The CTRLobbyUI native root identity is closed by R188607 executable SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`: Main_Frame.gui loads into `+0x18`, lobby.gui loads separately into `+0xF90`. EventChannelBtn's SubLobbyFrame path uses Main_Frame; ChannelModeDlgBase's child preload uses Lobby. Missing SubLobbyFrame in lobby.gui is expected; actual Main_Frame.gui bytes/runtime child tree remain unavailable. Do not repeat root identity tracing or infer resolver null. Frontier §33 is the authoritative next frontier.
+
+At GitHub branch source snapshot `e2c112c4db0c4cb80b78c07c39fe54fccda38fa7`, all eight G01 source acceptance tests passed:
+1. `tools/tests/r188607_type47_gate_source_order_acceptance.js` — **PASS**.
+2. `tools/tests/r188607_itemcollection_group23_type187_acceptance.js` — **PASS**.
+3. `tools/tests/r188607_tr_auction_raw_dispatch_acceptance.js` — **PASS**.
+4. `tools/tests/r188607_pointgathering_raw_dispatch_acceptance.js` — **PASS**.
+5. `tools/tests/r188607_event_channel_capture_acceptance.js` — **PASS**.
+6. `tools/tests/r188607_myatelier_itemcollection_reward_capture_acceptance.js` — **PASS**.
+7. `tools/tests/r188607_tr_auction_server_clock_domain_acceptance.js` — **PASS**.
+8. `tools/tests/r188607_eventchannelbtn_selector_evidence_acceptance.js` — **PASS**.
+
+Exact test bodies ran in functions V8 using a GitHub-read in-memory fs/path shim, not Node CLI/Actions. No Windows C# build, database runtime test, deployed AgentServer test or live Client test was run. Continue G01 from obtaining Main_Frame.gui or a live lookup trace; visible click registration and selector-row→TypeID47 remain unproven.
