@@ -76,3 +76,9 @@ No C# build, deployed Server test, DB runtime query or live Client test was perf
 - [Native NameDispatch Trace](R188607_EventChannelBtn_Native_NameDispatch_Trace.md) §24.
 - [Callback Binding Frontier](R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md) §37.
 - [Type47 Feature Request Matrix](R188607_Atelier_Type47_Feature_Request_Matrix.md).
+
+## 8. Native catalogue parser cross-reference
+
+The Client's native parser uses regex `(.+?),(.+?),(.+?)`; it extracts capture group 3, converts it with imported `atoi`, and uses the resulting integer as a tree key. This proves that catalogue `EVENT_CHANNEL_TYPE=47` is consumed as a numeric Client index. The exact order/sort consumer for field `45`, the parser virtual-consumer semantics, the GUI control binding and the selected-row callback remain open.
+
+See [R188607_EventChannelListInfo_Native_Parser_Trace.md](R188607_EventChannelListInfo_Native_Parser_Trace.md) and Selector Configurable Parameters §11.4.

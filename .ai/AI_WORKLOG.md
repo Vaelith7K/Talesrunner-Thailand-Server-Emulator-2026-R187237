@@ -5399,3 +5399,19 @@ No production C#, opcode mapping, ACK serializer, SQL/DB, PartyType, LOGIN_OK or
 - Updated the active task frontier to stop searching for a selector GUI file in the older snapshot and focus on runtime path resolution, actual hit-tested control/callback ownership and selected-row TypeID47 handoff.
 - Updated `r188607_eventchannelbtn_selector_evidence_acceptance.js` to require the new source revision/blob evidence while retaining the unresolved callback/runtime proof boundary.
 - PointGathering parameter report was reviewed: PGNum87 end remains raw `2026-02-11 06:00:00` (not 12-02-2026), PGNum82 is separate and fdUsing=true, timezone/date boundary parsing remain unresolved. No values or handler behavior were changed.
+
+## 2026-12-26 — G01 native catalogue parser trace
+
+### Client source evidence
+- EXE SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Research: `script/eventchannellistinfo.txt`, revision `b3d8e191e06aadc5932c1b74cd3066180571bceb`, Blob `dc0c791fc8dc394cb2e49cf7dbb3dd3521e8e3c6`.
+- Lobby init call `0x14123BB47` → loader `0x141058AB0` → parser `0x141057C20`; global object `0x142B40AD0`.
+- Pattern at VA `0x141CD19C8`: `(.+?),(.+?),(.+?)`. Parser reads lines at `0x141057DB0` and skips `//` lines at `0x141057DF2`.
+- Match-result index 3 is selected at `0x141058314` (base + `0x48`, records are 0x18 bytes). It is copied to a string, converted via CRT `atoi` at `0x14105858C` / IAT `0x141C67320`, then inserted as an integer key at node `+0x20` in the second tree via `0x14002A880`.
+
+### Result and limits
+- Research header identifies columns as control identifier, display order and EVENT_CHANNEL_TYPE. Therefore `2025Atelier,45,47` makes numeric 47 the native Client tree key for its Event Channel type.
+- `45` is captured as the second field and called display order by the source header; the precise sort consumer is not yet proven.
+- Parser virtual consumers `+0x168` / `+0xD8`, first-field string-to-control binding, live duplicate selection and row-click → Type47 `+0x90` remain unresolved.
+- No Server source, opcode, ACK, DB, PartyType, LOGIN_OK or configuration change. No build, DB runtime or live Client test performed.
+- Created `R188607_EventChannelListInfo_Native_Parser_Trace.md`; linked into Native Trace §25, Selector Parameter §11.4 and Crosscheck §8. Updated Frontier §38, Continuity, NEXT_TASKS and static evidence test.

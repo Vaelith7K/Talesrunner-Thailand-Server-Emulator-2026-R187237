@@ -377,3 +377,16 @@ This section updates the source inventory in §§1–8. The earlier statement in
 The `2025Atelier` descriptor and matching catalogue row prove a static resource/control mapping to EVENT_CHANNEL_TYPE 47. They do not prove visible EventChannelBtn callback registration, dynamic row binding, which duplicate descriptor is active, or the row-click callback to the TypeID47 factory. Keep TypeID47 separate from PartyType 148/149 and raw opcode 47. The separate `GoToPark_169` Park control remains unrelated.
 
 No date, schedule, timezone, probability, reward threshold or server-side switch is added by this section. `NpcMatchMode=0` remains raw data with unknown meaning. Do not change it to force visibility. Cross-reference [R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md](R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md).
+
+### 11.4 Native parser evidence for the third field
+
+The Client loader consumes this file during Lobby initialization:
+- Path literal `script/EventChannelListInfo.txt`, Client VA `0x141ECE950`.
+- Loader `0x141058AB0`, called at `0x14123BB47`; parser body `0x141057C20`.
+- Regex literal at `0x141CD19C8`: `(.+?),(.+?),(.+?)`, giving three comma-separated capture groups.
+- Parser selects match-result record index 3 at `0x141058314` (record offset `+0x48`, with 0x18-byte match records), copies the captured range, and converts it through imported `atoi` at `0x14105858C` / IAT `0x141C67320`.
+- The parsed integer is stored at `[rsp+0x170]` and is then used as the second tree's search/node key at `0x141058720–0x141058824` (node integer key at `+0x20`, inserted through `0x14002A880`).
+
+For row `2025Atelier,45,47`, the header says the third field is `EVENT_CHANNEL_TYPE`; this proves that the Client converts this field's text value `47` to an integer and indexes a native tree with it. This is not a packet opcode or PartyType. The second field `45` is identified by the file header as display order, but the exact sorting/consumer path for that value remains unproven. The first field's binding to a visible/active duplicate GUI descriptor and the selected-row callback remain unproven.
+
+Full instruction-level chain and limits: [R188607_EventChannelListInfo_Native_Parser_Trace.md](R188607_EventChannelListInfo_Native_Parser_Trace.md).

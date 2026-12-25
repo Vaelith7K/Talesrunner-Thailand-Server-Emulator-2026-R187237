@@ -994,3 +994,20 @@ Full byte offsets and provenance: [R188607_Lobby_Channel_Selector_Descriptor_Cro
 Capture one R188607 session from Lobby initialization through EventChannelBtn click: Main_Frame resource resolver result; `SubLobbyFrame` then `EventChannelBtn` child lookup; hit-tested control identity versus `CTRLobbyUI+0xEC8`; GUI input/callback owner and command/vector; LobbyChannelDlgEvent resolver result and child-context `+0x10`; descriptor-loader record count; and selected `2025Atelier` control TypeID/factory handoff. Correlate TypeID47 preflight setting map, PartyType 148/149 and raw2170 command4 in the same session. Do not force configuration or invent a Server ACK.
 
 No Server handler, opcode table, ACK serializer, DB transaction, LOGIN_OK field or runtime configuration changed. No build, DB runtime test or live Client test was performed.
+
+## 38. 2026-12-26 — EventChannelListInfo native parser: third capture becomes integer tree key
+
+The latest Research catalogue row is now confirmed as an actively parsed Client input, not just a resource file. Native loader `0x141058AB0` is called during Lobby init at `0x14123BB47`, stores the result at `0x142B40AD0`, and calls parser body `0x141057C20` with the embedded path `script/EventChannelListInfo.txt` (`0x141ECE950`).
+
+Parser evidence from the R188607 EXE:
+- line reader `0x141A097D0` is called at `0x141057DB0`; the `//` comment check is at `0x141057DD5–0x141057DF2`;
+- regex constant at `0x141CD19C8` is exactly `(.+?),(.+?),(.+?)`;
+- each match result record is 0x18 bytes; at `0x141058314`, the parser selects base + `0x48`, i.e. result index 3 / third capture group;
+- the captured string is passed to imported CRT `atoi` at `0x14105858C` through IAT `0x141C67320` (import identity previously confirmed in Native Trace §15.3);
+- the integer is stored at `[rsp+0x170]` and used as the second tree's search/node key at `0x141058720–0x141058824`, with node key field `+0x20` populated before insert via `0x14002A880`.
+
+Since the Research header identifies capture group 3 as `EVENT_CHANNEL_TYPE`, row `2025Atelier,45,47` provides numeric key 47 to the Client's tree. This confirms the TypeID column is consumed as an integer index. Do not conflate it with wire opcode 47 or PartyType 148/149.
+
+**Still open:** the exact consumer for display-order capture `45`; semantic names of parser virtual slots `+0x168` and `+0xD8`; first capture `2025Atelier` → live duplicate GUI control binding; and selected-row callback → TypeID47 vtable slot `+0x90`.
+
+Detailed source/byte/callsite trace: [R188607_EventChannelListInfo_Native_Parser_Trace.md](R188607_EventChannelListInfo_Native_Parser_Trace.md). Selector data ledger: [R188607_Lobby_Channel_Selector_Configurable_Parameters.md](R188607_Lobby_Channel_Selector_Configurable_Parameters.md) §11.4. No Server, ACK, opcode, setting, DB, PartyType or LOGIN_OK implementation changed.

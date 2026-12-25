@@ -68,7 +68,7 @@ Still not proven:
 - which controls/rows are instantiated inside `LobbyChannelDlgEvent.gui` and how their callbacks are registered;
 - which selected-row callback carries the chosen Event Channel type into the next native operation.
 
-The Research tree at the cited revision does not track `gui/lobby/LobbyChannelDlgEvent.gui`; the path is proven from the executable's loader code, not from an available checked-in copy of that GUI. Do not infer the selector's row layout from other event-channel GUI resources.
+At the older Research revision `9be91d63932e102f3f6e887f44d81dd665279d94`, the checked tree did not contain `gui/lobby/LobbyChannelDlgEvent.gui`. This has since been superseded: latest Research `main` revision `b3d8e191e06aadc5932c1b74cd3066180571bceb` contains `gui/lobby/lobbychanneldlgevent.gui` (Blob `c6f99c6b7d252cec8d447a76006545c7e796928c`). See §24 and the descriptor cross-check. The installed package/version and path-case resolution still require runtime verification.
 
 ## 4. Channel selector configuration and catalogue
 
@@ -527,3 +527,32 @@ Correction to §§19–20 provenance: Research revision `9be91d63932e102f3f6e887
 Research also contains `gui/framebase/main_frame.gui` (Blob `671a7fe8f122eaa86a3746d3dcf5c4f2e6effac0`, 10,391 bytes), but the decoded file has no ASCII or UTF-16LE `SubLobbyFrame`, `SubLobby` or `EventChannelBtn` string. Static Client code resolves `SubLobbyFrame/EventChannelBtn` against Main_Frame. This supplied descriptor does not close the live tree mismatch; do not infer a null lookup.
 
 **Updated boundary:** selector descriptor and `2025Atelier,45,47` catalogue row are proven in Research; visible ImageButton→native callback registration, active duplicate/region selection, selector row→TypeID47 slot +0x90 invocation, actual installed resource resolution and live activation remain unproven. The selected-row callback → TypeID47 factory/slot +0x90 remains unproven. Full provenance and next discriminator: [R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md](R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md).
+
+## 25. 2026-12-26 — Native EventChannelListInfo parser and TypeID index
+
+The selector catalogue is parsed by the Client during Lobby initialization, not merely shipped as an unused text resource.
+
+### 25.1 File load and line parser
+
+- The Client embeds `script/EventChannelListInfo.txt` at VA `0x141ECE950`.
+- Lobby initialization at `0x14123BB47` calls object constructor/loader `0x141058AB0`; the returned object is stored at global `0x142B40AD0`.
+- The loader calls `0x141057C20` with the catalogue path and its parser subobject.
+- The parser reads successive lines through `0x141A097D0` at `0x141057DB0`. It creates the literal comment marker `//` at `0x141057DD5–0x141057DE0`, checks it through `0x141920F10` at `0x141057DF2`, and loops past comment lines.
+- The regex passed to the parser at `0x141057D08–0x141057D1E` is stored in `.rdata` at VA `0x141CD19C8` and decodes exactly to `(.+?),(.+?),(.+?)`. It therefore defines three comma-separated capture groups for each non-comment row.
+
+### 25.2 Third capture → integer key
+
+The match-result array uses 0x18-byte records: the complete match occupies index 0, followed by capture groups 1, 2 and 3. In `0x141058314–0x141058345`, the code selects the record at base + `0x48` when the result count exceeds 3; this is record/index 3, the regex's third capture group. It copies the captured range through `0x14008ECB0` into a string.
+
+At `0x14105858C`, that extracted third capture is passed through IAT VA `0x141C67320`, whose PE import is independently resolved in §15.3 as CRT `atoi`. The integer result is stored at stack field `[rsp+0x170]` (next instruction `0x141058592`). At `0x141058720–0x141058824`, the result is copied to the second tree's search key and written to the new node's integer key field `+0x20` before insertion via `0x14002A880`.
+
+The Research catalogue header labels the three fields as control identifier, display order and `EVENT_CHANNEL_TYPE`; row `2025Atelier,45,47` therefore provides third capture `47`. The disassembly proves that this third capture is converted to an integer and used as a native tree key. This is stronger than merely finding the row in a resource file.
+
+### 25.3 What this does not prove
+
+- The second capture `45` is present in the regex row and the file header calls it display order, but this trace does not yet prove which consumer applies sort/order behavior to it.
+- The first capture's exact native string-to-control binding and the active duplicate `2025Atelier` descriptor remain unresolved.
+- The later virtual calls through parser subobject slots `+0x168` and `+0xD8` are real consumers, but their semantic names and which one supplies visible selector rows have not been identified. Do not label either as the row-population routine without an invocation trace.
+- No selected-row callback to TypeID47 vtable slot `+0x90` has been found. The TypeID47 index and the row-click edge are separate facts.
+
+This is Client-side catalogue parsing/indexing evidence only. It does not define any wire opcode, Server ACK, PartyType, schedule, reward or DB field. No Server change is justified by this parser trace alone. Full field/source provenance: [R188607_Lobby_Channel_Selector_Configurable_Parameters.md](R188607_Lobby_Channel_Selector_Configurable_Parameters.md) §11.4; selector resource evidence: [R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md](R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md).

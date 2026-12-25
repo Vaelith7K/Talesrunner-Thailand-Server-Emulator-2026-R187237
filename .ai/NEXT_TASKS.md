@@ -244,3 +244,10 @@ The selector guard now also checks Main_Frame vs Lobby root identity, nine SubLo
 - Keep `GoToPark_169` distinct. Do not change raw opcode maps, generic ACKs, LOGIN_OK or settings to force the page. Existing Group23→CollectionType187 read remains separate; Auction/PointGathering response handlers stay capture-only where contracts are unresolved.
 - The PointGathering parameter report was rechecked: PGNum87 is `2026-02-11 06:00:00` in the source `yyyy-MM-dd HH:mm:ss` string; PGNum82 is a different row ending `2026-12-22 07:00:00`; no timezone or raw2184 arg0→PGNum binding is proven.
 - Current Main_Frame note: the Research file is present but does not serialize the nine `SubLobbyFrame/*` names. Preserve the exact mismatch rather than repeating generic root-identity research.
+
+## 2026-12-26 — G01 catalogue parser frontier
+
+- **New native proof:** Client loads `script/EventChannelListInfo.txt` during Lobby initialization, parses three comma-separated capture groups using regex `(.+?),(.+?),(.+?)`, converts capture group 3 via imported `atoi`, and uses the integer as a native tree key. For `2025Atelier,45,47`, TypeID 47 is therefore an actual numeric Client index, not only a resource label.
+- Exact trace: [R188607_EventChannelListInfo_Native_Parser_Trace.md](../reports/R188607/R188607_EventChannelListInfo_Native_Parser_Trace.md), Native Trace §25, selector parameter ledger §11.4.
+- **Next:** trace the consumer of the catalogue's type-keyed tree and the separate order field 45, starting from parser virtual slots `+0x168` and `+0xD8` at `0x141622198` / `0x141636AD7`; identify which consumer populates selector controls. Continue the unresolved first-field string → active `2025Atelier` descriptor binding, duplicate record hit-test, and the selected-row → TypeID47 `+0x90` caller.
+- Do not conflate catalogue type 47 with opcode 47, PartyType 148/149, or `GoToPark_169`. No Server ACK change follows from this static parser evidence.

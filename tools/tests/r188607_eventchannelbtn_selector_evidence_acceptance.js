@@ -10,6 +10,7 @@ function ok(value, message) { if (!value) throw new Error(message); }
 
 const status = read('reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md');
 const descriptorCrosscheck = read('reports/R188607/R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md');
+const parserTrace = read('reports/R188607/R188607_EventChannelListInfo_Native_Parser_Trace.md');
 const native = read('reports/R188607/R188607_EventChannelBtn_Native_NameDispatch_Trace.md');
 const selector = read('reports/R188607/R188607_Lobby_Channel_Selector_Configurable_Parameters.md');
 const matrix = read('reports/R188607/R188607_Atelier_Type47_Feature_Request_Matrix.md');
@@ -38,6 +39,31 @@ ok(descriptorCrosscheck.includes('Research branch/revision: `main` / `b3d8e191e0
    descriptorCrosscheck.includes('19,194') &&
    descriptorCrosscheck.includes('33,638'),
    'descriptor cross-check must bind GUI evidence to exact Research revision, Blob and byte offsets');
+ok(parserTrace.includes('`(.+?),(.+?),(.+?)`') &&
+   parserTrace.includes('`0x141058AB0`') &&
+   parserTrace.includes('`0x141057C20`') &&
+   parserTrace.includes('`0x141ECE950`'),
+   'parser trace must bind the catalogue file to its native Lobby-init loader/parser path');
+ok(parserTrace.includes('`0x141058314`') &&
+   parserTrace.includes('result index 3') &&
+   parserTrace.includes('`0x141C67320`') &&
+   parserTrace.includes('`atoi`'),
+   'parser trace must prove third capture extraction and the imported integer conversion');
+ok(parserTrace.includes('`0x141058720–0x141058824`') &&
+   parserTrace.includes('integer key') &&
+   parserTrace.includes('`0x14002A880`'),
+   'parser trace must prove the parsed Event Channel type is inserted as a native tree key');
+ok(parserTrace.includes('The exact native sort/consumer path for capture group 2') &&
+   parserTrace.includes('selected-row callback'),
+   'parser trace must preserve unresolved display-order consumer and row-click boundary');
+ok(native.includes('## 25. 2026-12-26 — Native EventChannelListInfo parser') &&
+   native.includes('third capture group') &&
+   native.includes('second tree'),
+   'Native NameDispatch must include the parser callsite and numeric TypeID index evidence');
+ok(selector.includes('### 11.4 Native parser evidence') &&
+   selector.includes('third capture') &&
+   selector.includes('tree key'),
+   'selector parameter ledger must cite native parsing behavior for EVENT_CHANNEL_TYPE');
 ok(descriptorCrosscheck.includes('`2025Atelier,45,47`') &&
    descriptorCrosscheck.includes('active') &&
    descriptorCrosscheck.includes('Selector row click → TypeID47'),
