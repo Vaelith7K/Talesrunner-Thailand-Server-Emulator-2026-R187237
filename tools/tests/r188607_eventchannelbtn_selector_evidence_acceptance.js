@@ -62,7 +62,7 @@ ok(native.includes('## 25. 2026-12-26 — Native EventChannelListInfo parser') &
    'Native NameDispatch must include the parser callsite and numeric TypeID index evidence');
 ok(selector.includes('### 11.4 Native parser evidence') &&
    selector.includes('third capture') &&
-   selector.includes('tree key'),
+   selector.includes('search/node key'),
    'selector parameter ledger must cite native parsing behavior for EVENT_CHANNEL_TYPE');
 ok(descriptorCrosscheck.includes('`2025Atelier,45,47`') &&
    descriptorCrosscheck.includes('active') &&
