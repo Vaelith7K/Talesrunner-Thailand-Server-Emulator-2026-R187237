@@ -5187,3 +5187,31 @@ The log reports the in-memory snapshot that built the cached packet. It is not a
 ### Verification
 - Exact static test bodies executed in V8 with an in-memory fs/path shim backed by GitHub-read source files: Type47 gate/ServerSetting, Group23→187, TR Auction raw2170, PointGathering raw2184 and EventChannelRenewal capture tests all PASS.
 - This is not a Node CLI run or GitHub Actions workflow run. No Windows build, SQL query, live database or live R188607 Client test was performed.
+## 2026-12-25 — G01 final acceptance pass at branch snapshot 4549815dabc9d6d9b956a5aa4106a6edabe9c70c
+
+### Static acceptance scripts executed
+1. `tools/tests/r188607_type47_gate_source_order_acceptance.js` — **PASS**.
+2. `tools/tests/r188607_itemcollection_group23_type187_acceptance.js` — **PASS**.
+3. `tools/tests/r188607_tr_auction_raw_dispatch_acceptance.js` — **PASS**.
+4. `tools/tests/r188607_pointgathering_raw_dispatch_acceptance.js` — **PASS**.
+5. `tools/tests/r188607_event_channel_capture_acceptance.js` — **PASS**.
+6. `tools/tests/r188607_myatelier_itemcollection_reward_capture_acceptance.js` — **PASS**.
+7. `tools/tests/r188607_tr_auction_server_clock_domain_acceptance.js` — **PASS**.
+8. `tools/tests/r188607_eventchannelbtn_selector_evidence_acceptance.js` — **PASS**.
+
+Every exact JavaScript test body was executed in the functions V8 runtime with an in-memory `fs/path` shim supplied only from files fetched from the GitHub branch at the same HEAD. This is an actual execution of the source assertions, but not a Node CLI process or GitHub Actions run. The script set checks:
+- Type47 PartyType/ServerSetting producer-to-consumer source order and the R188607-only pre-raw193 snapshot diagnostic.
+- raw2169 Group23→CollectionType187, Group21→CollectionType175 and inner6 reward capture as distinct receive paths.
+- raw2170 TR Auction command dispatch, response capture-only boundary and server UTC Unix-millisecond time basis.
+- raw2184 PointGathering capture-only routing and all seven legacy EventChannelRenewal request captures.
+- EventChannelBtn native child dialog/selector resource proof boundary, TypeID47 map ownership, PartyType/TeamIndex distinction and unresolved visible click/row callback.
+
+### Verification limitations
+- No Node CLI run; no GitHub Actions workflow dispatch/run or combined status checks; no Windows Release/Debug C# build.
+- No deployed DB query or packet row/value capture; no live R188607 Client login, Lobby click, Event page render or feature action was performed.
+- Research Repository main was rechecked at `9be91d63932e102f3f6e887f44d81dd665279d94` (2026-12-20). Its complete recursive tree has 5,560 entries; the `2025_atelier/lobby` asset family exists, but `LobbyChannelDlgEvent.gui` is not present in this Research snapshot. This does not prove the asset is absent from the installed Client.
+
+### Current blocker and next discriminator
+- The static native path proves EventChannelBtn name-dispatch shows the preloaded child dialog; it does not prove visible ImageButton registration or selector-row callback → TypeID47. The child root preload/resolver must be observed during Lobby initialization (ChannelModeDlgBase → resolver `0x1413E1CA0`, child context +0x10), not first assumed to occur at the later click.
+- Correlate the same session's Server raw193 snapshot, Client receive/map-complete +0x93D0, useCompetitionEvent lookup/atoi 34 result, effective PartyType 148/149, TypeID47 factory registration, and subsequent raw2169/raw2170 requests. The deployed DB row/value is unknown; do not seed/guess it.
+- No production C#, opcode map, generic ACK, DB row, runtime configuration, or non-G01 group was changed in this milestone. Group23 documentation was corrected to match the already-present dedicated handler; Group23/Group21/inner6 tests now assert route separation.

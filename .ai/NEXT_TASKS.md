@@ -146,3 +146,20 @@ See `.ai/WORK_REGISTRY.md` for the canonical nine groups, scope ownership, exclu
 ## 2026-12-25 — G01 source-acceptance execution boundary
 
 The exact bodies of these existing static test scripts were executed through the functions V8 runtime with an in-memory fs/path shim populated only from GitHub-read files at the branch head: r188607_itemcollection_group23_type187_acceptance.js, r188607_tr_auction_raw_dispatch_acceptance.js, r188607_pointgathering_raw_dispatch_acceptance.js, and r188607_event_channel_capture_acceptance.js. All four passed. The corrected Type47 ServerSetting/PartyType acceptance script also passed in the same type of harness. These runs are source-level JavaScript assertion executions, not Node CLI execution, not Actions workflow execution, not a C# build, not a database query, and not a live Client test.
+## 2026-12-25 — G01 acceptance matrix at branch snapshot 4549815dabc9d6d9b956a5aa4106a6edabe9c70c
+
+Eight focused source-acceptance scripts passed against GitHub-read files from the same Branch snapshot:
+1. `tools/tests/r188607_type47_gate_source_order_acceptance.js` — PASS.
+2. `tools/tests/r188607_itemcollection_group23_type187_acceptance.js` — PASS.
+3. `tools/tests/r188607_tr_auction_raw_dispatch_acceptance.js` — PASS.
+4. `tools/tests/r188607_pointgathering_raw_dispatch_acceptance.js` — PASS.
+5. `tools/tests/r188607_event_channel_capture_acceptance.js` — PASS.
+6. `tools/tests/r188607_myatelier_itemcollection_reward_capture_acceptance.js` — PASS.
+7. `tools/tests/r188607_tr_auction_server_clock_domain_acceptance.js` — PASS.
+8. `tools/tests/r188607_eventchannelbtn_selector_evidence_acceptance.js` — PASS.
+
+Execution method: each exact JavaScript body was invoked in the functions V8 runtime with an in-memory fs/path shim populated by source and report files read from this GitHub branch. This checks the static assertions against one coherent checked-in snapshot. It is not Node CLI execution, not GitHub Actions, not a C# compile/build, not a DB query, and not a live Client test.
+
+Scope covered: Type47 PartyType/ServerSetting source order and cached raw193 producer; Group23→CollectionType187 vs Group21→175 and inner6 claim-route isolation; TR Auction raw2170 request dispatch and server clock domain; PointGathering raw2184 and EventChannelRenewal capture-only routes; selector/native child dialog/factory evidence boundaries; no inferred ACK or configuration value.
+
+Runtime boundary remains open: actual installed R188607 selector GUI/root resolution during Lobby initialization, visible EventChannelBtn callback/row selection, same-session raw193 Client map completion/+0x93D0 and atoi result, deployed DB row/value, and live Event page rendering. No Windows build, Actions run, deployed DB test, or live Client test was performed.
