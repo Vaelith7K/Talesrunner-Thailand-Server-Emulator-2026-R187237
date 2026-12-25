@@ -1016,7 +1016,7 @@ Detailed source/byte/callsite trace: [R188607_EventChannelListInfo_Native_Parser
 
 The virtual-consumer analysis refines §38:
 - Slot `+0x168` is called by Client routine `0x141622080`, whose diagnostic strings explicitly say `onRecvCompetitionEventPointGatheringRankAck` and report two vector sizes. It uses global object `0x142B40AD0` subobject `+0x30`. This is a RankAck-named CompetitionEvent callback path; exact outer wire ID/registration is still unproven.
-- The adjacent `TeamPointAck` routine at `0x141622030` uses a different receiver root (`0x14123C030` result + `0x2D00` + `0x30`) and slot `+0x160`. R188607 opcode table explicitly maps TeamPoint ACK raw426/logical1632 and request raw1132/logical1826; Server `Handle_TeamPointGathering` sends that ACK. Do not reuse raw426/logical1632 for raw2184.
+- The adjacent legacy `TeamPointAck` routine at `0x141622030` uses a different receiver root (`0x14123C030` result + `0x2D00` + `0x30`) and slot `+0x160`. R188607 opcode table explicitly maps TeamPoint ACK raw426/logical1632 and request raw1132/logical1826; Server `Handle_TeamPointGathering` sends that ACK. Do not reuse raw426/logical1632 for raw2184.
 - Slot `+0xD8` callsite belongs to `0x1416369F0`, which updates a keyed tree from 16-byte records (u16 key, dword value) before invoking the global object subobject +0x30 slot +0xD8. Its business semantic remains unidentified; do not call it selector sorting or rank data without its caller/producer.
 - raw2184 selectors use the independent connection-owned callback root `[r13+0x6618]` and slots `+0x3040..+0x3088` in the separately documented nested dispatcher. No matching edge from the named RankAck or +0xD8 routine into those selectors is established.
 
