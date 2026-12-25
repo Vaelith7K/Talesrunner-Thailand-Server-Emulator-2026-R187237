@@ -65,7 +65,7 @@ ok(raw2184DeepDive.includes('exact outer raw opcode number') &&
    'raw2184 deep dive must not invent a RankAck or nested-command response mapping');
 ok(frontier.includes('## 39. 2026-12-26') &&
    frontier.includes('RankAck-named') &&
-   frontier.includes('legacy TeamPointAck') &&
+   frontier.includes('legacy `TeamPointAck`') &&
    frontier.includes('raw426/logical1632'),
    'active Frontier must supersede the old +0x168 unknown boundary without merging raw2184');
 ok(nextTasks.includes('Refined native result') &&
