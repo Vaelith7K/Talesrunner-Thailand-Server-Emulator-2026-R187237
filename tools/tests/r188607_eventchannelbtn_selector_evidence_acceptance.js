@@ -421,11 +421,11 @@ ok(frontier.includes('## 33. CTRLobbyUI root identity resolved') &&
    'frontier must prove the separate Main_Frame/Lobby roots and close the earlier RCX identity question');
 ok(native.includes('## 20. 2026-12-26 — Main_Frame vs Lobby GUI root split') &&
    native.includes('0x14123CC8F') &&
-   native.includes('0x14123CBC7') &&
    native.includes('0x14123CCCF') &&
    native.includes('0x14123C244') &&
-   native.includes('0x14123C4F8'),
-   'native trace must keep Main_Frame path lookup and Lobby root preload in their actual this offsets');
+   native.includes('0x14123C4F8') &&
+   frontier.includes('0x14123CBC7'),
+   'reports must preserve Main_Frame path lookup and Lobby root preload callsites, including GuildChannelBtn');
 ok(status.includes('2026-12-26 — Root provenance correction') &&
    status.includes('Main_Frame root') &&
    status.includes('ChannelModeDlgBase'),
