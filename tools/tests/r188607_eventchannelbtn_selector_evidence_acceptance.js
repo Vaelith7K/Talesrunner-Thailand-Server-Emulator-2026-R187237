@@ -53,7 +53,7 @@ ok(parserTrace.includes('`0x141058720–0x141058824`') &&
    parserTrace.includes('integer key') &&
    parserTrace.includes('`0x14002A880`'),
    'parser trace must prove the parsed Event Channel type is inserted as a native tree key');
-ok(parserTrace.includes('The exact native sort/consumer path for capture group 2') &&
+ok(parserTrace.includes('the exact native sort/consumer path for capture group 2') &&
    parserTrace.includes('selected-row callback'),
    'parser trace must preserve unresolved display-order consumer and row-click boundary');
 ok(native.includes('## 25. 2026-12-26 — Native EventChannelListInfo parser') &&

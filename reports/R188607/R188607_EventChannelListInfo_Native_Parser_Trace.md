@@ -52,7 +52,7 @@ At `0x141058314–0x141058345`, the code checks that there are more than three m
 - At `0x14105858C`, the string is passed to IAT VA `0x141C67320`.
 - The PE import table already resolves this IAT slot to CRT `atoi` (see Native NameDispatch Trace §15.3).
 - The returned integer is stored at `[rsp+0x170]` at `0x141058592`.
-- At `0x141058720–0x141058824`, this parsed integer becomes the search key used while traversing the second tree; the value is written to the new node's integer field `+0x20` at `0x1410587D6`, and insertion is performed through `0x14002A880`.
+- At `0x141058720–0x141058824`, this parsed integer becomes the search key used while traversing the second tree; the value is written to the new node's integer key field `+0x20` at `0x1410587D6`, and insertion is performed through `0x14002A880`.
 
 Since the source header labels capture group 3 as `EVENT_CHANNEL_TYPE`, this establishes that Client consumes the TypeID column as a numeric index/key. For `2025Atelier,45,47`, the text `47` is converted to integer 47 and enters that indexed structure.
 
