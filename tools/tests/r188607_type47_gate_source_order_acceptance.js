@@ -46,8 +46,9 @@ ok(event.includes('persistedPartyLookupSucceeded={PersistedPartyLookupSucceeded}
 ok(event.includes('reason=effective-partyType-not-positive') &&
    event.includes('partyUserInfoSent=true source=effective-account-partyType'),
    'PartyUserInfo send diagnostics must describe effective Account.PartyType, not assume a DB row');
-ok(event.includes('TryLoadExistingParty(int UserNum, out int joinPartyType, out int SubPartyType, out bool lookupSucceeded)'),
-   'the R188607 trace must distinguish lookup failure from an ordinary no-row result');
+const eventCompact = event.replace(/\\s+/g, ' ');
+ok(eventCompact.includes('TryLoadExistingParty( int UserNum, out int joinPartyType, out int SubPartyType, out bool lookupSucceeded)'),
+   'the R188607 trace must distinguish lookup failure from an ordinary no-row result, independent of source line wrapping');
 ok(event.includes('account.UserNum, out int party, out int sub, out bool persistedPartyLookupSucceeded'),
    'PartyType source must remain the persisted UserCompetitionEventPartyInfo lookup');
 const queryStart = event.indexOf('SELECT fdPartyType, IFNULL(fdSubPartyType,0) AS fdSubPartyType FROM UserCompetitionEventPartyInfo');
