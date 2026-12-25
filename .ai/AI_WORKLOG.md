@@ -5139,3 +5139,25 @@ The log reports the in-memory snapshot that built the cached packet. It is not a
 ### Verification / change boundary
 - Static source comparison and GitHub readback only. No SQL query, DDL/DML, schema/migration, Client wire layout, opcode map, config row or setting value changed.
 - Only production-code change is a read-only log under R188607 guard. No Node acceptance execution, Actions run, Windows build, DB test or live Client login was performed.
+
+
+## 2026-12-25 — G01-001 raw193 producer/consumer regression guard
+
+### Revalidation and source provenance
+- Active branch at the start of this milestone: `work/r187237-room-inner-opcode-compat`, HEAD `2fee0cec5c4ec982d0a4c2a2c5f4d2d6f519c18d`.
+- `Form1.cs` blob `3a3b99bdb2556d8a6bec578b6071d1ae4f9d1566`: `ServerSettingHolder.LoadServerSettingInfo()` runs at line 507 before `LoginTrafficManager.Init()` at line 513.
+- `ServerSettingHolder.cs` blob `8eac19a16e38e6f8958f842eaa03ddb4886b4706`: reads `fdKey`, `fdValue`, `fdOnlyServerSetting`; raw193 includes only rows where `OnlyServerSetting=false`; the packet carries Int32 count and two UInt16-length TRAnsi strings per row. It seeds the separate `competitionEventOn` key as Server-only, but does not seed `useCompetitionEvent`. `LoadDBInfo` mapping `ServerSettings.useCompetitionEvent` is a distinct Server-side read and does not override the raw193 visibility filter.
+- `LoginTrafficManager.cs` current blob `40a604d97c117baee5d691c09f748c30207ebbc5`: the R188607-only `TraceR188607Type47ServerSetting` logs key state/value/visibility, session identity, visible-setting count, logical1200/raw193 and cached packet bytes immediately before sending the startup snapshot.
+
+### Changes made
+- Extended `tools/tests/r188607_type47_gate_source_order_acceptance.js` to protect the startup load order, DB source fields, raw193 filter/serialization, distinct config-key ownership, no-guess default rule, and profile/session-correlated diagnostic ordering.
+- Added source-revision/test-boundary note to `reports/R188607/R188607_Lobby_Channel_Selector_Configurable_Parameters.md` §10.9.
+- Updated `.ai/NEXT_TASKS.md` and `.ai/AI_CONTINUITY.md` with the guard and the remaining runtime correlation frontier.
+- No production code, SQL/DB row, config value, wire layout, ACK, opcode map or other profile behavior changed.
+
+### Verification
+- GitHub reads and Blob SHA provenance were checked. The Node test was **not executed**. The manual GitHub Actions workflow was not dispatched and no workflow run/status check was found for the inspected HEAD. No Windows build, database query, Client frame capture or live Client test was run.
+
+### Next frontier
+- G01-001 still requires a same-session Server snapshot → raw193 transmitted pair → Client settings map +0x93D0/+0x93C8 → TypeID47 atoi/predicate → factory correlation, alongside effective PartyType writer and raw2170 command4.
+- The checked Research tree still lacks `gui/lobby/LobbyChannelDlgEvent.gui`; acquire the installed R188607 asset or capture resolver `0x1413E1CA0` / child context `+0x10` during Lobby initialization and correlate an actual EventChannelBtn click. Do not infer a missing-file cause from a null result alone.

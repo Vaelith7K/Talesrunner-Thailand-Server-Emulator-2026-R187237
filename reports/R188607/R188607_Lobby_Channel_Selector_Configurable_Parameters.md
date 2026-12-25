@@ -340,3 +340,10 @@ Immediately before LoginTrafficManager sends DBInit.GameServerSetting, an R18860
 Log marker: TraceR188607Type47ServerSetting.
 
 This log observes the in-memory snapshot used to build the cached raw193 packet. It is not a live DB query and does not by itself prove the encrypted frame reached the Client. The next live discriminator is to compare this line with Client raw193 parser 0x1406CBC90, map completion +0x93D0, and TypeID47 atoi predicate result. If the row was changed after boot, restart before collecting the line.
+
+
+### 10.9 Source revision and regression coverage (2026-12-25)
+
+The R188607-only diagnostic is present in the active Emulator branch's `AgentServer/AgentServer.Holders/LoginTrafficManager.cs`, blob SHA `40a604d97c117baee5d691c09f748c30207ebbc5`, as read at branch revision `2fee0cec5c4ec982d0a4c2a2c5f4d2d6f519c18d`. It is guarded by the R188607 profile check and is emitted immediately before the cached logical1200 / raw193 payload is submitted.
+
+The static acceptance guard `tools/tests/r188607_type47_gate_source_order_acceptance.js` now also checks the producer side: startup load order, the exact DB columns read, Client-visible row filtering, packet field writers, the separation between `competitionEventOn` and `useCompetitionEvent`, the absence of an invented `useCompetitionEvent` default, and the R188607-only diagnostic fields/order. This test is a source regression guard; it is not a DB query, wire capture, Client execution or proof that the setting passes the predicate. The workflow remains manual and this guard has not been executed in this session.

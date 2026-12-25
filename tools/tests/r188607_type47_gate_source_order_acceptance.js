@@ -15,6 +15,9 @@ const serializer = read('AgentServer/AgentServer.Packet.Send/CompetitionEvent_Pa
 const loginAck = read('AgentServer/AgentServer.Packet.Send/LoginUserInfo.cs');
 const report = read('reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md');
 const gateParams = read('reports/R188607/R188607_Type47_Gate_Configurable_Parameters.md');
+const selectorParams = read('reports/R188607/R188607_Lobby_Channel_Selector_Configurable_Parameters.md');
+const settingsHolder = read('AgentServer/AgentServer.Holders/ServerSettingHolder.cs');
+const startup = read('AgentServer/AgentServer/Form1.cs');
 
 const load = login.indexOf('CompetitionEventHandle.LoadPartyOntoAccount(currentAccount, traceR188607Type47, Client.ConnectionId, Client.session);');
 const loginOk = login.indexOf('Client.SendAsync(new LoginUserInfo(currentAccount, logininfo, last));');
@@ -137,5 +140,65 @@ ok(gateParams.includes('full disassembly scan') &&
 
 ok(gateParams.includes('0x1416D6820') && gateParams.includes('0x1416D6949') && gateParams.includes('0x141F613F0') && gateParams.includes('0x140029BC0') && gateParams.includes('the proposed update-order dependency is withdrawn'), 'Type47 gate report must document the Dialog constructor flag source, concrete vtable no-op, and withdrawal of the timing hypothesis');
 ok(gateParams.includes('parent-index DWORD at file offset 0x62 is 0xFFFFFFFF') && gateParams.includes('descriptor +0x110') && gateParams.includes('cannot take the pre-existing-object reuse path'), 'Type47 gate report must preserve the Atelier root descriptor and zero-reuse-key proof');
-console.log('R188607 Type47 gate source-order acceptance: PASS');
-console.log('INFO: this is a static source guard only; persisted DB value and live Client timing remain unverified.');
+
+const settingLoadAt = startup.indexOf('ServerSettingHolder.LoadServerSettingInfo();');
+const loginTrafficInitAt = startup.indexOf('LoginTrafficManager.Init();');
+ok(settingLoadAt >= 0 && loginTrafficInitAt > settingLoadAt,
+   'AgentServer must load the ServerSetting snapshot before LoginTrafficManager starts');
+
+ok(settingsHolder.includes('SELECT fdKey, fdValue, fdOnlyServerSetting FROM tblserversettinginfo') &&
+   settingsHolder.includes('Key = mySqlDataReader["fdKey"].ToString().Replace(" ", "")') &&
+   settingsHolder.includes('Value = mySqlDataReader["fdValue"] == DBNull.Value ? string.Empty : mySqlDataReader["fdValue"].ToString()') &&
+   settingsHolder.includes('OnlyServerSetting = Convert.ToBoolean(mySqlDataReader["fdOnlyServerSetting"])'),
+   'ServerSetting source fields must remain traceable to tblserversettinginfo fdKey/fdValue/fdOnlyServerSetting');
+
+const packetBuilderStart = settingsHolder.indexOf('private static void BuildClientSettingPacket()');
+const packetBuilderEnd = settingsHolder.indexOf('public static IEnumerable<SettingInfo> LobbyWireSettings()', packetBuilderStart);
+const packetBuilder = packetBuilderStart >= 0 && packetBuilderEnd > packetBuilderStart
+   ? settingsHolder.slice(packetBuilderStart, packetBuilderEnd) : '';
+ok(packetBuilder.includes('ServerSettingList.Where((SettingInfo w) => !w.OnlyServerSetting).ToList()') &&
+   packetBuilder.includes('packetWriter.WriteOP(Opcodes.eServer_GET_SERVERSETTING_INFO_ACK)') &&
+   packetBuilder.includes('packetWriter.Write(wireSettings.Count)') &&
+   packetBuilder.includes('WriteBIG5Fixed_shortSize(item2.Key ?? string.Empty)') &&
+   packetBuilder.includes('WriteBIG5Fixed_shortSize(item2.Value ?? string.Empty)') &&
+   packetBuilder.includes('DBInit.GameServerSetting = packetWriter.ToArray()'),
+   'raw193 builder must send only Client-visible settings with Int32 count and the two length-prefixed key/value strings');
+
+ok(!/\b(?:EnsureDefaultSetting|UpsertRuntimeSetting)\s*\(\s*"useCompetitionEvent"/i.test(settingsHolder),
+   'Server must not invent a default/upsert value for useCompetitionEvent without live Client evidence');
+ok(settingsHolder.includes('EnsureDefaultSetting("competitionEventOn", "true");') &&
+   settingsHolder.includes('InsertSetting(key, value, onlyServer: true)'),
+   'competitionEventOn must remain a separate Server-only default, not be conflated with useCompetitionEvent');
+ok(settingsHolder.includes('case "useCompetitionEvent":') &&
+   settingsHolder.includes('ServerSettings.useCompetitionEvent = Convert.ToInt32(serverSetting.Value);'),
+   'the separate Server-side useCompetitionEvent mapping must remain distinct from the Client wire filter');
+
+const settingSendAt = login.indexOf('Client.SendAsync(new NP_Byte(DBInit.GameServerSetting));');
+const settingMarkerAt = login.indexOf('TraceR188607Type47ServerSetting');
+const settingGuardAt = settingMarkerAt >= 0 ? login.lastIndexOf('if (traceR188607Type47)', settingMarkerAt) : -1;
+const settingLogBlock = settingGuardAt >= 0 && settingSendAt > settingMarkerAt
+   ? login.slice(settingGuardAt, settingSendAt) : '';
+ok(settingGuardAt >= 0 && settingMarkerAt < settingSendAt &&
+   settingLogBlock.includes('SettingInfo useCompetitionSetting') &&
+   settingLogBlock.includes('"Missing"') &&
+   settingLogBlock.includes('"ServerOnly"') &&
+   settingLogBlock.includes('"ClientVisible"') &&
+   settingLogBlock.includes('useCompetitionSetting.Value') &&
+   settingLogBlock.includes('useCompetitionSetting.OnlyServerSetting') &&
+   settingLogBlock.includes('ServerSettingHolder.ServerSettingList.Count(s => !s.OnlyServerSetting)') &&
+   settingLogBlock.includes('logicalOpcode=1200 expectedRaw=193 packetBytes={7}'),
+   'R188607-only setting diagnostic must record the cached snapshot immediately before raw193 send');
+ok(settingLogBlock.includes('Client.Profile.ProfileId') &&
+   settingLogBlock.includes('Client.ConnectionId') &&
+   settingLogBlock.includes('Client.session'),
+   'the setting snapshot log must remain profile/session correlated and isolated to R188607');
+
+ok(selectorParams.includes('## 10.7 Startup snapshot and admin-edit refresh boundary') &&
+   selectorParams.includes('## 10.8 R188607-only per-login diagnostic added') &&
+   selectorParams.includes('TraceR188607Type47ServerSetting') &&
+   selectorParams.includes('This log observes the in-memory snapshot'),
+   'the separate configurable-parameter report must retain the cache lifecycle and diagnostic evidence boundary');
+
+
+console.log('R188607 Type47 gate source-order and ServerSetting producer/consumer acceptance: PASS');
+console.log('INFO: this is a static source guard only; persisted DB value, Client receipt and live Type47 activation remain unverified.');
