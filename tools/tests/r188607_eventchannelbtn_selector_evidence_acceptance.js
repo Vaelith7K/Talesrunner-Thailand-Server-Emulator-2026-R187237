@@ -431,8 +431,8 @@ ok(status.includes('2026-12-26 — Root provenance correction') &&
    status.includes('ChannelModeDlgBase'),
    'Control Separation must replace the open root-identity frontier with the proven Main_Frame/Lobby root split');
 ok(nextTasks.includes('2026-12-26 root provenance resolved') &&
-   next.includes('actual `gui/FrameBase/Main_Frame.gui` resource/tree') &&
-   next.includes('Do not repeat RCX identity investigation'),
+   nextTasks.includes('actual `gui/FrameBase/Main_Frame.gui` resource/tree') &&
+   nextTasks.includes('Do not repeat RCX identity investigation'),
    'active G01 queue must resume from the missing Main_Frame resource rather than repeat root identification');
 console.log('R188607 Event Channel selector evidence-boundary acceptance: PASS');
 console.log('INFO: static report guard only; visible click, selected row, live TypeID47 activation and Client behavior remain unverified.');
