@@ -272,7 +272,7 @@ ok(selector.includes('GS:0x58') &&
 ok(selector.includes('ATTENDANCE_TEST_MODE') &&
    selector.includes('0x140160F43') &&
    selector.includes('0x1400C35A0') &&
-   selector.includes('source that populates the CNetClientManager map'),
+   selector.includes('code/resource/packet that populates the CNetClientManager map'),
    'parameter report must preserve independent map-reader evidence and unresolved population source');
 ok(frontier.includes('## 29. TypeID47 pre-factory useCompetitionEvent predicate') &&
    frontier.includes('CNetClientManager') &&
