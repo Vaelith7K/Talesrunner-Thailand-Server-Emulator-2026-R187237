@@ -826,7 +826,7 @@ Thus the two GUI roots are separate fields: CTRLobbyUI+0x18 is Main_Frame.gui; C
 |---|---|---|---|
 | LobbyDlgBase lookup | [RSI+0xF90] (Lobby GUI root) | 0x14123C936 via 0x1416D6EE0 | Lobby dialog/layout setup |
 | ChannelModeDlgBase lookup | [RSI+0xF90] (Lobby GUI root) | 0x14123CA1F via 0x1416D7810 | Geometry feeds child-manager initializer 0x14122E690 at 0x14123CA60; LobbyChannelDlgEvent.gui is preloaded here |
-| SubLobbyFrame/CooperationRoomBtn lookup | [RSI+0x18] (Main_Frame GUI root) | 0x14123C8B5 via 0x1416D6C70; store +0xEA8 | Main-frame sublobby control pointer |
+| SubLobbyFrame/CooperationRoomBtn lookup | [RSI+0x18] (Main_Frame GUI root) | 0x14123CB6F calls 0x1416D72A0; store at 0x14123CB74 (+0xEA8) | Main-frame sublobby control pointer |
 | SubLobbyFrame/GuildChannelBtn lookup | [RSI+0x18] (Main_Frame GUI root) | 0x14123CBC7 calls 0x1416D72A0; store at 0x14123CBCC (+0xEB0) | Main-frame sublobby control pointer |
 | SubLobbyFrame/EventChannelBtn lookup | [RSI+0x18] (Main_Frame GUI root) | 0x14123CCCF calls 0x1416D72A0; store at 0x14123CCD4 | Returned control pointer stored at CTRLobbyUI+0xEC8 |
 
@@ -848,3 +848,65 @@ This does not prove the installed Client is missing Main_Frame.gui. The executab
 Root identity is closed statically. The next concrete requirement is the actual R188607 gui/FrameBase/Main_Frame.gui resource (or a live Client trace from the installed package). With that resource/runtime, inspect whether the Main_Frame tree contains or receives SubLobbyFrame, then follow its child lookup for EventChannelBtn and correlate the final pointer with the hit-tested control.
 
 Do not repeat the generic root-identity scan. Do not infer a null lookup from the missing string in lobby.gui. Keep this path lookup separate from (a) the Lobby GUI's ChannelModeDlgBase preload gate and (b) the dedicated LobbyChannelDlgEvent.gui resource resolver. No Server ACK, opcode, PartyType, LOGIN_OK, DB or production code change is justified by this static root-provenance correction.
+## 34. Main_Frame path resolver mechanics and the nine SubLobbyFrame control lookups
+
+This section extends §33 with the resolver's exact static traversal behavior and the full set of Lobby fields populated from the Main_Frame tree. It does not establish which nodes exist in the unavailable Main_Frame.gui file or what the installed Client returns at runtime.
+
+### 34.1 Path segmentation uses the forward slash delimiter
+
+In `0x1416D72A0`:
+- The helper initializes a delimiter string from RDATA VA `0x141D22C68`; the bytes are `2F 00` (the single character `/`).
+- The path component scanner `0x1416DBE20` is used repeatedly while the resolver walks the supplied path.
+- After each component is parsed, the resolver selects a child lookup helper and, when a non-null child is found, continues with that child as the next parent. A null child causes the remaining path walk to terminate and the function returns null.
+
+For `SubLobbyFrame/EventChannelBtn`, the two requested names are separate tree components: first `SubLobbyFrame` under Main_Frame, then `EventChannelBtn` under the resolved SubLobbyFrame node. The resolver does not call the GUI control factory to create a missing path component; it traverses the already loaded child tree.
+
+### 34.2 Child-name lookup is against existing child records
+
+The plain name helper is `0x1416D6C70`:
+- Parent argument is RCX; requested component string is RDX.
+- If bit `0x100` is set in DWORD `[parent+0x18]`, the helper returns null immediately.
+- Otherwise it enumerates the parent's child-record container tracked at `parent+0x88` through `parent+0x98`.
+- For each child record, the name string is read from `child+0x60` (length at `child+0x78`); the helper checks the length and compares the name bytes using `0x141BD2FE8`.
+- An exact name match returns that existing child record. Exhausting the child records returns null.
+
+The related helper `0x1416D6D40` performs a name lookup with an additional DWORD match against `child+0x48`; `0x1416D72A0` selects the name-only or keyed helper according to the parsed component metadata. Do not assign semantics to the `0x100` parent bit or the extra child DWORD without further Client evidence.
+
+Consequence: the first runtime discriminator is now exact. At Main_Frame lookup, determine whether the parent-child scan returns the existing `SubLobbyFrame` child. If it does, the second scan must then find `EventChannelBtn` under that child. If the first component is absent or lookup is blocked by the parent bit, `CTRLobbyUI+0xEC8` receives null at `0x14123CCD4`. This is a conditional static path outcome; no live null/non-null result is available.
+
+### 34.3 All nine SubLobbyFrame paths are stored in CTRLobbyUI
+
+The executable contains these nine exact path literals and the Lobby constructor resolves them against `[RSI+0x18]` (Main_Frame root). The final column is the destination member and the result-store instruction.
+
+| Path component | Path literal VA | Resolver call | CTRLobbyUI member / result store |
+|---|---:|---:|---|
+| `CooperationRoomBtn` | `0x141EFA1B8` | `0x14123CB6F` | `+0xEA8`, `0x14123CB74` |
+| `GuildChannelBtn` | `0x141EFA198` | `0x14123CBC7` | `+0xEB0`, `0x14123CBCC` |
+| `LadderMatchBtn` | `0x141EFA400` | `0x14123CC1F` | `+0xEB8`, `0x14123CC24` |
+| `RunChannelBtn` | `0x141EFA3E0` | `0x14123CC77` | `+0xEC0`, `0x14123CC7C` |
+| `EventChannelBtn` | `0x141EFA3C0` | `0x14123CCCF` | `+0xEC8`, `0x14123CCD4` |
+| `TutorialRoomBtn` | `0x141EFA3A0` | `0x14123CD27` | `+0xED0`, `0x14123CD2C` |
+| `CompetitionMatchBtn` | `0x141EFA378` | `0x14123CD7F` | `+0xED8`, `0x14123CD84` |
+| `MiniGameChannelBtn` | `0x141EFA350` | `0x14123CDD7` | `+0xEE0`, `0x14123CDDC` |
+| `NormalTRKPopupBtn` | `0x141EFA330` | `0x14123CE2F` | `+0xEE8`, `0x14123CE34` |
+
+This confirms that EventChannelBtn belongs to a nine-control SubLobbyFrame group in Main_Frame, rather than being a child of the separate Lobby GUI root. It still does not show which of those nine lookups succeed in the installed resource package.
+
+### 34.4 EventChannelBtn pointer consumers are presentation/state consumers, not proof of callback binding
+
+Two later native consumers of the resolved pointer are now identified:
+
+1. **Lobby constructor description fields:** after the path lookups, code checks `CTRLobbyUI+0xEC8` at `0x14123D339`. If non-null, it resolves the localization key `CHANNEL_INFO_DESC_EVENT` (literal VA `0x141EFA2E8`, passed at `0x14123D348–0x14123D357`) and stores the resulting string at `control+0x20` (`0x14123D35C–0x14123D37D`). Earlier in the same constructor, the button also receives the shared `BALLOON_LOBBY_2` property at `control+0x210` (`0x14123CF21–0x14123CF7B`).
+2. **EventChannelBtn mode-2 branch:** after the child selector has been shown and descriptor loader `0x1410620D0` has been called, the parent handler reads `CTRLobbyUI+0xEC8` at `0x14124307C`. When non-null, it calls `0x1416D4610` with `DL=1` at `0x141243088–0x14124308A`. The method writes that Boolean to `control+0x1FF` at `0x1416D4620` and follows its control-state notification path (including virtual slot `+0x168`).
+
+These callsites prove that the pointer is used for the button's description/balloon and subsequent Boolean state update. They do not prove the event registration edge from the visible ImageButton to `CTRLobbyUI::onButtonClick`, the callback owner, a command ID or a selector-row callback.
+
+### 34.5 Current frontier
+
+The native root identity and path-walk algorithm are now statically closed. The remaining resource/runtime boundary is:
+- actual `gui/FrameBase/Main_Frame.gui` bytes or an installed-Client capture of its child tree;
+- whether the `SubLobbyFrame` child exists and passes its parent `+0x18` bit check;
+- whether its nested `EventChannelBtn` child exists and the exact pointer stored at `CTRLobbyUI+0xEC8`;
+- comparison of that pointer with the hit-tested visible ImageButton and its callback/command/owner fields.
+
+Do not repeat the root-identity investigation. Do not treat Main_Frame resource absence from Research as proof the installed Client is missing it, and do not treat the two EventChannelBtn ImageButton records in `lobby.gui` as proven identities of the Main_Frame control. No Server ACK/opcode/PartyType/LOGIN_OK/DB change is justified by this static native trace alone.

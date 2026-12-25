@@ -5300,3 +5300,33 @@ Exact JS test bodies were run using functions V8 with a custom in-memory fs/path
 
 ### Code boundary / next step
 No production C#, mapping, ACK, SQL, DB row, PartyType, LOGIN_OK or configuration changed. Selector test assertion updates merely guard the corrected root proof. Next G01 evidence is actual Main_Frame.gui from the installed resource package or a runtime capture of Main_Frame root / SubLobbyFrame child / EventChannelBtn nested lookup. Visible click registration and row→TypeID47 still remain open.
+## 2026-12-26 — Main_Frame path traversal, nine child controls and EventChannelBtn consumers
+
+### Resolver static behavior
+- Source executable SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Path resolver: `0x1416D72A0`; delimiter string from RDATA `0x141D22C68` is slash (`2F 00`); component scanner: `0x1416DBE20`.
+- Existing-child name resolver: `0x1416D6C70`. It tests parent DWORD `[+0x18] & 0x100`, then scans child-record container `+0x88/+0x98`, compares requested component against child string `+0x60` / length `+0x78`, and uses `0x141BD2FE8` for byte comparison. A blocked parent or no matching child returns null.
+- Related keyed resolver `0x1416D6D40` adds a DWORD compare at child `+0x48`. The tree/path resolver selects between these according to parsed component metadata.
+- This lookup traverses existing children; it does not construct a missing `SubLobbyFrame` node. The runtime test must observe first segment resolution before second segment resolution.
+
+### Full Main_Frame child lookup table
+All nine paths are resolved against `[RSI+0x18]` (Main_Frame root):
+1. `SubLobbyFrame/CooperationRoomBtn` — VA `0x141EFA1B8`, call `0x14123CB6F`, result stored `+0xEA8` at `0x14123CB74`.
+2. `SubLobbyFrame/GuildChannelBtn` — VA `0x141EFA198`, call `0x14123CBC7`, result `+0xEB0` at `0x14123CBCC`.
+3. `SubLobbyFrame/LadderMatchBtn` — VA `0x141EFA400`, call `0x14123CC1F`, result `+0xEB8` at `0x14123CC24`.
+4. `SubLobbyFrame/RunChannelBtn` — VA `0x141EFA3E0`, call `0x14123CC77`, result `+0xEC0` at `0x14123CC7C`.
+5. `SubLobbyFrame/EventChannelBtn` — VA `0x141EFA3C0`, call `0x14123CCCF`, result `+0xEC8` at `0x14123CCD4`.
+6. `SubLobbyFrame/TutorialRoomBtn` — VA `0x141EFA3A0`, call `0x14123CD27`, result `+0xED0` at `0x14123CD2C`.
+7. `SubLobbyFrame/CompetitionMatchBtn` — VA `0x141EFA378`, call `0x14123CD7F`, result `+0xED8` at `0x14123CD84`.
+8. `SubLobbyFrame/MiniGameChannelBtn` — VA `0x141EFA350`, call `0x14123CDD7`, result `+0xEE0` at `0x14123CDDC`.
+9. `SubLobbyFrame/NormalTRKPopupBtn` — VA `0x141EFA330`, call `0x14123CE2F`, result `+0xEE8` at `0x14123CE34`.
+
+This corrects the earlier CooperationRoomBtn callsite in Frontier §33.2: the correct path lookup is `0x14123CB6F`, not `0x14123C8B5`.
+
+### EventChannelBtn pointer consumers
+- Lobby constructor null-checks `+0xEC8` at `0x14123D339`. When present, it resolves `CHANNEL_INFO_DESC_EVENT` (RDATA VA `0x141EFA2E8`) and assigns the resulting text at control `+0x20`. It separately assigns `BALLOON_LOBBY_2` at control `+0x210`.
+- After EventChannelBtn mode-2 shows the selector and calls the descriptor loader, the handler reads `+0xEC8` at `0x14124307C`; when non-null it calls `0x1416D4610` with `DL=1` at `0x141243088`. That function writes the Boolean at control `+0x1FF` and enters its state-notification path.
+- These are tooltip/description and button-state consumers, not a callback owner or command binding. Visible ImageButton → `CTRLobbyUI::onButtonClick` remains unproven.
+
+### Current proof boundary
+Root identity and static lookup behavior are closed; Main_Frame.gui bytes/runtime child records remain unavailable. The next exact observation is the existing child lookup result for `SubLobbyFrame`, then `EventChannelBtn`, final pointer at `+0xEC8`, and correlation with the hit-tested control. No Server C#, opcode/ACK, SQL/DB, PartyType, LOGIN_OK or config was changed.

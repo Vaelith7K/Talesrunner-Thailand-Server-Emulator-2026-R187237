@@ -475,3 +475,21 @@ The constructor then uses separate roots:
 Therefore §19's absence of SubLobbyFrame from gui/lobby/lobby.gui was not an unresolved mismatch: the native path resolver uses Main_Frame.gui instead. CTRLobbyUI+0x18 is Main_Frame root; CTRLobbyUI+0xF90 is Lobby root. The actual Main_Frame GUI resource is not available in the Research tree or this session's Library/workspace, so the serialized SubLobbyFrame contents and first-child lookup outcome cannot yet be inspected. Do not infer null.
 
 Resource provenance checked: Research main 9be91d63932e102f3f6e887f44d81dd665279d94 has no gui/FrameBase/Main_Frame.gui; exact path history is empty in Research and Emulator. The uploaded GameLauncher.zip contains 78 launcher-project entries, no game resource package. Next: obtain actual Main_Frame.gui or capture its live tree/lookup results; root identity itself is closed. See Frontier §33.
+## 21. 2026-12-26 — Main_Frame child-path traversal and EventChannelBtn pointer consumers
+
+Client executable: R188607 `trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+
+### Resolver traversal
+- `0x1416D72A0` initializes its path delimiter from RDATA `0x141D22C68`, whose bytes are `2F 00` (slash), and advances path components with helper `0x1416DBE20`.
+- Component lookup calls the existing-child helpers `0x1416D6C70` (name-only) or `0x1416D6D40` (name plus DWORD qualifier), according to the parsed component metadata.
+- `0x1416D6C70` rejects the current parent when `[parent+0x18] & 0x100` is nonzero; otherwise it enumerates child records through the container at `+0x88/+0x98`, compares the requested name with each child string at `+0x60`/length `+0x78`, and uses `0x141BD2FE8` for byte comparison. Matching returns the existing child; no match returns null.
+- Consequently, the path `SubLobbyFrame/EventChannelBtn` is two sequential lookups, not a control creation instruction. A missing/blocked first component prevents the second component lookup; a missing/blocked second component returns null. The actual Main_Frame tree is still unavailable, so these outcomes remain unobserved.
+
+### Nine Main_Frame sublobby controls
+The same `CTRLobbyUI` constructor resolves nine exact `SubLobbyFrame/*` path literals against `[RSI+0x18]`, storing the pointers at `+0xEA8` through `+0xEE8`: CooperationRoomBtn, GuildChannelBtn, LadderMatchBtn, RunChannelBtn, EventChannelBtn, TutorialRoomBtn, CompetitionMatchBtn, MiniGameChannelBtn and NormalTRKPopupBtn. The detailed path-literal VAs, resolver callsites and destination offsets are in Frontier §34.3.
+
+### EventChannelBtn use after lookup
+- Constructor checks `+0xEC8` at `0x14123D339`; when non-null it resolves `CHANNEL_INFO_DESC_EVENT` (VA `0x141EFA2E8`) and stores its text at the control's `+0x20`. The shared `BALLOON_LOBBY_2` property is assigned to the control's `+0x210`.
+- The later EventChannelBtn handler's mode-2 branch reads the pointer from `+0xEC8` at `0x14124307C` and, if non-null, calls `0x1416D4610` with Boolean true at `0x141243088`. That method writes the Boolean at control `+0x1FF` and follows its control-state notification logic.
+
+These are presentation/state usages of the resolved control, not callback-registration proof. The visible ImageButton→CTRLobbyUI::onButtonClick edge and selector row→TypeID47 handoff remain unproven. Full callsite table and proof boundary: Frontier §34.

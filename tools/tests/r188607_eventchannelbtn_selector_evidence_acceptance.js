@@ -434,6 +434,33 @@ ok(nextTasks.includes('2026-12-26 root provenance resolved') &&
    nextTasks.includes('actual `gui/FrameBase/Main_Frame.gui` resource/tree') &&
    nextTasks.includes('Do not repeat RCX identity investigation'),
    'active G01 queue must resume from the missing Main_Frame resource rather than repeat root identification');
+ok(frontier.includes('## 34. Main_Frame path resolver mechanics and the nine SubLobbyFrame control lookups') &&
+   frontier.includes('0x141D22C68') &&
+   frontier.includes('0x1416DBE20') &&
+   frontier.includes('parent+0x88') &&
+   frontier.includes('parent+0x98') &&
+   frontier.includes('child+0x60') &&
+   frontier.includes('child+0x78'),
+   'frontier must preserve the slash tokenizer and existing-child lookup mechanics');
+ok(frontier.includes('SubLobbyFrame/CooperationRoomBtn') &&
+   frontier.includes('0x14123CB6F') &&
+   frontier.includes('SubLobbyFrame/EventChannelBtn') &&
+   frontier.includes('0x14123CCCF') &&
+   frontier.includes('NormalTRKPopupBtn'),
+   'frontier must retain all nine Main_Frame control lookup sites and correct CooperationRoomBtn address');
+ok(native.includes('## 21. 2026-12-26 — Main_Frame child-path traversal') &&
+   native.includes('CHANNEL_INFO_DESC_EVENT') &&
+   native.includes('0x1416D4610') &&
+   native.includes('not callback-registration proof'),
+   'native trace must separate EventChannelBtn presentation/state consumers from callback registration');
+ok(status.includes('2026-12-26 — Main_Frame child lookup') &&
+   status.includes('does not create a missing GUI node') &&
+   status.includes('CHANNEL_INFO_DESC_EVENT'),
+   'Control Separation must preserve the static resolver boundary and button consumer caveat');
+ok(nextTasks.includes('2026-12-26 resolver algorithm + control inventory') &&
+   nextTasks.includes('SubLobbyFrame` must be found before `EventChannelBtn') &&
+   nextTasks.includes('not callback-binding proof'),
+   'active task queue must resume from the exact Main_Frame child-walk result, not root identity research');
 console.log('R188607 Event Channel selector evidence-boundary acceptance: PASS');
 console.log('INFO: static report guard only; visible click, selected row, live TypeID47 activation and Client behavior remain unverified.');
 

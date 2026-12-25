@@ -600,3 +600,14 @@ In CTRLobbyUI constructor 0x14123C0A0, literal VA 0x141CE4130 is gui\FrameBase\M
 So the absence of SubLobbyFrame from Research gui/lobby/lobby.gui is expected and is not evidence of a missing/failed path. The true missing resource from our accessible evidence is gui/FrameBase/Main_Frame.gui itself: it is not present in the Research tree, has no GitHub path history in Research or Emulator, and is not among this session's uploaded Library/workspace files. GameLauncher.zip is only the 78-entry launcher project bundle, not the Client resource package. This does not prove the installed Client lacks it.
 
 Next: obtain actual Main_Frame.gui from the installed R188607 resource package or capture the live Main_Frame tree and the SubLobbyFrame then EventChannelBtn child lookup results. Keep this distinct from Lobby GUI ChannelModeDlgBase child preload and from LobbyChannelDlgEvent.gui resource loading. Full native/data-flow evidence: [Frontier §33](R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md).
+## 2026-12-26 — Main_Frame child lookup and EventChannelBtn consumer boundary
+
+The R188607 executable's tree/path resolver `0x1416D72A0` tokenizes the path with slash delimiter at RDATA VA `0x141D22C68` and resolves each component through existing child records. Plain-name lookup `0x1416D6C70` checks the parent `+0x18` bit `0x100`, then scans its child container `+0x88/+0x98` and compares the requested component to child name `+0x60` / length `+0x78`. Missing or blocked children return null; this function does not create a missing GUI node. Thus the Main_Frame path must actually contain `SubLobbyFrame`, then its child `EventChannelBtn`, for the constructor's `+0xEC8` pointer to be non-null. The installed Main_Frame tree is still unavailable, so the runtime result is unknown.
+
+The same constructor resolves nine named SubLobbyFrame children against Main_Frame and stores their pointers in `CTRLobbyUI+0xEA8..+0xEE8`; full path names, callsites and member offsets are in [Frontier §34.3](R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md). This further confirms that these controls are from Main_Frame, not the separate `lobby.gui` root.
+
+Two uses of the EventChannelBtn pointer are static:
+- Constructor uses `+0xEC8` to attach `CHANNEL_INFO_DESC_EVENT` text to control `+0x20` when non-null.
+- The EventChannelBtn mode-2 branch later calls `0x1416D4610(control, true)`, whose code writes the Boolean at control `+0x1FF` and enters control-state notification logic.
+
+Neither usage assigns a click callback or command ID. The visible ImageButton→native handler edge and selector-row→TypeID47 edge remain open.
