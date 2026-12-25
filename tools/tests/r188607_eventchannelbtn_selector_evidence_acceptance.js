@@ -277,7 +277,7 @@ ok(selector.includes('ATTENDANCE_TEST_MODE') &&
 ok(frontier.includes('## 29. TypeID47 pre-factory useCompetitionEvent predicate') &&
    frontier.includes('CNetClientManager') &&
    frontier.includes('0x142A9C6E0') &&
-   frontier.includes('member +0x93C8') &&
+   frontier.includes('CNetClientManager+0x93C8') &&
    frontier.includes('atoi(value_string) == 34'),
    'frontier must preserve the corrected singleton owner and pre-factory condition');
 ok(frontier.includes('GS:0x58') &&
