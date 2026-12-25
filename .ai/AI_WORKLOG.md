@@ -5161,3 +5161,29 @@ The log reports the in-memory snapshot that built the cached packet. It is not a
 ### Next frontier
 - G01-001 still requires a same-session Server snapshot → raw193 transmitted pair → Client settings map +0x93D0/+0x93C8 → TypeID47 atoi/predicate → factory correlation, alongside effective PartyType writer and raw2170 command4.
 - The checked Research tree still lacks `gui/lobby/LobbyChannelDlgEvent.gui`; acquire the installed R188607 asset or capture resolver `0x1413E1CA0` / child context `+0x10` during Lobby initialization and correlate an actual EventChannelBtn click. Do not infer a missing-file cause from a null result alone.
+
+## 2026-12-25 — G01 Type47 root/feature ACK boundary and regression execution
+
+### Source readback provenance
+- Starting branch HEAD: 5d169a195ee221611e19c0165fc4b1263da32cbf; branch work/r187237-room-inner-opcode-compat.
+- ClientConnection.cs blob e348371a0fa3e1b5304a5346394a99497834685f: R188607 dispatch order is Group23 read → Group21 refresh → inner6 individual-reward capture → generic logical switch; raw2170 and raw2184 are separately intercepted before logical dispatch.
+- MyAtelierGroup23R188607Handle.cs blob 282b2617bc79d95c17c0c84ad93e56c379be02ad: exact raw2169/inner2/Group23/flag0 12-byte signature, R188607 profile guard, Group23→CollectionType187, COUNT(DISTINCT fdID), ownership join and ACK inner5/status0/value; invalid user/DB failure withholds ACK.
+- AtelierCategoryGroup21R188607Handle.cs blob af425191ab522c1ac5748d5b38faff974915ecb6: Group21→CollectionType175 is an isolated route.
+- TRAuctionR188607Handle.cs blob be721b3826792e2068a91d598cd6401013cbe009, PointGatheringR188607Handle.cs blob 4b12dab6105e045f424ddf63e0dd7177ea066843 and EventChannelRenewalR188607Handle.cs blob cb33a24b109ba225f143930a8bbcf0c91ffefb0f retain capture-only response boundaries.
+- Feature Matrix pre-correction blob 8617124361dd160e1f918806520398e460d55c88 described the old generic LobbyHandle route and was stale; it was corrected.
+
+### Interpretation
+- Type47 activation method 0x14016CCC0 performs local Type47/Trading Post/Mission setup and submits raw2169 Group23 and raw2170 command4 after its local gates. No inspected callsite waits for either response before continuing root-owned setup. ACK5 for Group23 is only a scalar CollectionType187 count; TR Auction ACK5 supplies Auction state/time. raw2184 command0 belongs to child Mission/Lottery. None is evidenced as the parent Event page's render-triggering ACK.
+- Type47 activation and ArtDrawing share identical raw2169 Group23 bytes and cannot be distinguished by the Server from this request alone; both correctly use the same R188607 Group23 handler.
+- The missing visible selector/control/resource/runtime handoff remains the unresolved parent-entry boundary; do not fabricate a feature ACK to compensate.
+
+### Changes in this milestone
+- Corrected Feature Matrix Group23 receive-route description and added parent-vs-feature ACK boundary.
+- Added the same boundary to Lobby Event Control Separation report.
+- Strengthened r188607_itemcollection_group23_type187_acceptance.js to assert exact Group23/Group21/inner6 dispatch isolation and reject stale generic-route wording.
+- Updated NEXT_TASKS and AI_CONTINUITY.
+- No production C#, opcode map, generic ACK, SQL/DB row or runtime config changed.
+
+### Verification
+- Exact static test bodies executed in V8 with an in-memory fs/path shim backed by GitHub-read source files: Type47 gate/ServerSetting, Group23→187, TR Auction raw2170, PointGathering raw2184 and EventChannelRenewal capture tests all PASS.
+- This is not a Node CLI run or GitHub Actions workflow run. No Windows build, SQL query, live database or live R188607 Client test was performed.

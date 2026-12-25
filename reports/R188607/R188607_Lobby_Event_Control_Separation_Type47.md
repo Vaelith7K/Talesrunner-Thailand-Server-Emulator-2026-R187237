@@ -571,3 +571,14 @@ Raw1201/logical2021 changed packet layout matches Client parser widths. WriteAns
 The initial raw193 settings payload is built once during AgentServer startup by Form1.Init → ServerSettingHolder.LoadServerSettingInfo → BuildClientSettingPacket → DBInit.GameServerSetting. Later logins send this cached packet. ServerSettingManager.EditSetting() changes the DB row and refreshes only its grid; it does not refresh the runtime holder/cache or send raw1201 from this edit path. Restart AgentServer after changing the row or its fdOnlyServerSetting flag.
 
 A new R188607-only login log TraceR188607Type47ServerSetting now reports whether the loaded snapshot sees useCompetitionEvent as Missing, ServerOnly or ClientVisible, plus the exact loaded value, visible-setting count and cached packet bytes. This gives an actionable server-side discriminator without guessing the DB row. The log is not a live DB query or proof of Client receipt.
+
+## 2026-12-25 — Type47 parent page vs feature ACK boundary
+
+The Client Type47 activation method 0x14016CCC0 runs after its local PartyType and loaded-root checks. It performs local root-owned setup, including Trading Post count initialization at 0x1401708B0, submits raw2169 / inner2 / Group23 and raw2170 / TR Auction command4, then updates the local Mission counter through 0x140170690. This sequence is inside the already-entered Type47 object; the inspected callsites do not show an ACK-dependent wait before local setup or request submission.
+
+These packets initialize separate feature data, not the parent page object:
+- raw2169 Group23 uses the R188607-only MyAtelierGroup23R188607Handle to map Group23→CollectionType187 and return a distinct CollectionNum count through the established inner5/status0/value ACK. This same wire body is emitted by Type47 activation and ArtDrawing, so Server cannot infer which UI origin sent it.
+- raw2170 command4 expects the TR Auction state/time ACK command5. The authoritative phase/deadline/attendance source is still missing, so the R188607 handler remains capture-only.
+- raw2184 command0 belongs to the child Mission/Lottery panel and is not the parent Type47 activation request.
+
+No response among these three has been identified as the ACK that causes the parent Event page to render. The source places these feature requests within the activation method after the local gates. This does not rule out a separate page-bootstrap request elsewhere, but it means a synthetic Group23/Auction/PointGathering ACK is not an evidence-based fix for the blank parent page. Continue from the installed LobbyChannelDlgEvent resource, resolver result, descriptor vector, visible control binding and selector row handoff. See Feature Request Matrix addendum 2026-12-25 and Type47 Gate Configurable Parameters §§11–14.
