@@ -255,7 +255,7 @@ The function body at VA `0x141622080`:
 - measures two collection ranges (one range is divided as 16-byte records; the other as 24-byte tree-node records) and traverses the second tree;
 - after its guard/traversal, loads the EventChannelListInfo/global event object at `0x142B40AD0`, takes subobject `+0x30`, and calls that subobject's vtable slot `+0x168` at `0x1416221B3`, passing the original routine argument in RDX.
 
-This establishes a Client routine explicitly labelled as the CompetitionEvent PointGathering RankAck consumer and its call into the global object's `+0x168` method. It does **not** establish an outer raw opcode number or any relationship to one of raw2184's nested commands.
+This establishes a Client routine explicitly labelled as the CompetitionEvent PointGathering RankAck consumer and its call into the global object's `+0x168` method. It does **not** establish its exact outer raw opcode number or any relationship to one of raw2184's nested commands.
 
 ### 14.2 Adjacent TeamPointAck is a different receiver and has a known legacy wire mapping
 
