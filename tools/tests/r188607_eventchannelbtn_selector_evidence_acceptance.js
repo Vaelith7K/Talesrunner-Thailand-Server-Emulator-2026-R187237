@@ -79,7 +79,7 @@ ok(frontier.includes('0x14036E600') && frontier.includes('CTRSelectShopMainPopup
    'frontier must retain RTTI exclusions for non-Lobby owner/command candidates');
 ok(nextTasks.includes('WM_LBUTTONUP 0x202→event3') &&
    nextTasks.includes('CGUIControl+0x78') &&
-   nextTasks.includes('does not bind EventChannelBtn'),
+   nextTasks.includes('not EventChannelBtn'),
    'active G01 queue must preserve the mouse-event map and three separate downstream routes');
 ok(frontier.includes('WM_LBUTTONUP (0x202) → 3') &&
    frontier.includes('0x1416D4BD8') && frontier.includes('0x1416DA030') &&
