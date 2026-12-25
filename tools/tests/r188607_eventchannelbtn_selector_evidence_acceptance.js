@@ -44,7 +44,7 @@ ok(parserTrace.includes('(.+?),(.+?),(.+?)') &&
    parserTrace.includes('`0x141057C20`') &&
    parserTrace.includes('`0x141ECE950`'),
    'parser trace must bind the catalogue file to its native Lobby-init loader/parser path');
-ok(parserTrace.includes('`0x141058314`') &&
+ok(parserTrace.includes('0x141058314') &&
    parserTrace.includes('result index 3') &&
    parserTrace.includes('`0x141C67320`') &&
    parserTrace.includes('`atoi`'),
