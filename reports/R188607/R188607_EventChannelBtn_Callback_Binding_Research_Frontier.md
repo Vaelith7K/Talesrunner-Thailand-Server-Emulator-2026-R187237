@@ -796,7 +796,7 @@ The resolver disassembly recorded in §12 splits the supplied path and walks an 
 There are two distinct operations and breakpoints:
 
 1. **Control-tree lookup:** `0x1416D72A0` at `0x14123CCB1` resolves `SubLobbyFrame/EventChannelBtn` and writes the result to `CTRLobbyUI+0xEC8`. This is a GUI child-tree lookup, not the child-dialog resource loader and not a callback binder.
-2. **Child-dialog resource load:** during Lobby construction, `0x14122E8C2 → 0x141061BC0 → 0x1413E1CA0` resolves `gui\\lobby\\LobbyChannelDlgEvent.gui`; its result is stored at the child context `+0x10). This is a separate resource-provider/type/version/dialog validation path.
+2. **Child-dialog resource load:** during Lobby construction, `0x14122E8C2 → 0x141061BC0 → 0x1413E1CA0` resolves `gui\\lobby\\LobbyChannelDlgEvent.gui`; its result is stored at the child context `+0x10`. This is a separate resource-provider/type/version/dialog validation path.
 
 Do not use a null result from one path as evidence about the other.
 

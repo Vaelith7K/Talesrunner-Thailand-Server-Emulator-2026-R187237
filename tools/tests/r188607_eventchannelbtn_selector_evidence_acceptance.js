@@ -404,10 +404,10 @@ ok(status.includes('2026-12-25 — EventChannelBtn path-prefix / root-identity b
    status.includes('It does **not** establish a null result or missing installed asset') &&
    status.includes('actual tree object passed in RCX at `0x14123CCB1`'),
    'Control Separation must state the root-identity follow-up without asserting a resolver failure');
-ok(frontier.includes('two `GoToPark_169` ImageButton records') &&
-   frontier.includes('two `EventChannelBtn` records') &&
+ok(frontier.includes('| `GoToPark_169` | 49733, 97217 | Two `ImageButton` records |') &&
+   frontier.includes('| `EventChannelBtn` | 2363, 51103 | Two `ImageButton` records |') &&
    frontier.includes('not the EventChannelBtn records'),
-   'resource evidence must keep Park controls and Event Channel controls distinct');
+   'resource evidence must keep the exact Park and Event Channel ImageButton records/offsets distinct');
 ok(frontier.includes('GUI child-tree lookup') &&
    frontier.includes('separate resource-provider/type/version/dialog validation path') &&
    frontier.includes('0x1413E1CA0'),
