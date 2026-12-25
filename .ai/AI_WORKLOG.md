@@ -5415,3 +5415,23 @@ No production C#, opcode mapping, ACK serializer, SQL/DB, PartyType, LOGIN_OK or
 - Parser virtual consumers `+0x168` / `+0xD8`, first-field string-to-control binding, live duplicate selection and row-click → Type47 `+0x90` remain unresolved.
 - No Server source, opcode, ACK, DB, PartyType, LOGIN_OK or configuration change. No build, DB runtime or live Client test performed.
 - Created `R188607_EventChannelListInfo_Native_Parser_Trace.md`; linked into Native Trace §25, Selector Parameter §11.4 and Crosscheck §8. Updated Frontier §38, Continuity, NEXT_TASKS and static evidence test.
+
+## 2026-12-26 — Separate CompetitionEvent callback roots from raw2184
+
+### Client disassembly
+- EXE SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- RankAck-named method at `0x141622080` logs strings at `0x141F4C518` and `0x141F4C4D0`, then calls global `0x142B40AD0 + 0x30` vtable slot `+0x168` at `0x1416221B3`.
+- Neighboring TeamPointAck method at `0x141622030` calls a distinct receiver root `0x14123C030` result + `0x2D00` + `0x30`, slot `+0x160` at `0x14162206E`.
+- Slot +0xD8 method `0x1416369F0` iterates 16-byte records; reads u16 key and dword value, updates target tree node +0x20, then calls global object +0x30 slot +0xD8 at `0x141636B26`. Semantic producer remains unidentified.
+
+### Server mapping cross-check
+- `Opcodes.cs`: TeamPointGathering request/ACK logical values 1826/1632.
+- `R188607OpcodeTable.cs`: request raw1132→logical1826; ACK raw426→logical1632.
+- `CompetitionEventHandle.cs` lines 276–279: `Handle_TeamPointGathering` sends `CompetitionEvent_TeamPointAck(LoadTeamPoints(), last)`.
+- No named RankAck mapping was found in the inspected enum/table. Do not assign it a raw ID by name similarity.
+- The raw2184 inbound nested-selector dispatcher is a separate connection-owned callback root (`[r13+0x6618]`, slots +0x3040..+0x3088); RankAck/+0x168 and tree-update/+0xD8 use the global object, while TeamPointAck uses another receiver. Do not collapse these paths.
+
+### Reports / next
+- Added §14 to Raw2184 Deep Dive, §26 to Native NameDispatch, Frontier §39 and updates to NEXT_TASKS / Continuity.
+- Exact next frontier: trace +0xD8 producer, display-order 45 consumer, first string→active selector binding and selected-row→TypeID47 +0x90. Raw2184 selectors 2/5/7/9 still unpaired.
+- No Server source, opcode map, ACK serializer, DB procedure, PartyType, LOGIN_OK or runtime config changed. No build, DB runtime test or live Client/Server test performed.

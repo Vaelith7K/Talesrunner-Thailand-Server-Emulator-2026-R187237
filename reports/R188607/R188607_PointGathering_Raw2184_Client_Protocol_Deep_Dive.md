@@ -242,3 +242,43 @@ The R188607 raw2184 capture adapter now decodes and logs both Int32 arguments wh
 ## 13. Do not fold Mission row GetBtn into raw2184
 
 The Type47 Mission page also emits a separate outer raw370 row claim request from GetBtn/AllGetBtn, with body `[Int32 9, Int32 rowKey]`. This is neither nested command5 RewardBtn nor the raw2184 command0 bootstrap. The full call graph, opcode translation gate and current Server kind-9 hydration gap are documented in `R188607_Type47_Mission_GetBtn_Raw370_Contract_Gap.md`.
+
+## 14. Keep named CompetitionEvent RankAck / TeamPointAck callbacks separate from raw2184
+
+A second set of Client consumers appears near the EventChannelListInfo parser object's virtual methods. Their labels look similar to PointGathering, but their receiver roots and call paths differ from the raw2184 nested-selector dispatcher.
+
+### 14.1 RankAck-named Client routine
+
+The function body at VA `0x141622080`:
+- emits diagnostic `onRecvCompetitionEventPointGatheringRankAck (%d)(%d)` using .rdata string VA `0x141F4C518` at callsite `0x1416220B9`;
+- emits `onRecvCompetitionEventPointGatheringRankAck vector size (%d)(%d)` using string VA `0x141F4C4D0` at callsite `0x141622111`;
+- measures two collection ranges (one range is divided as 16-byte records; the other as 24-byte tree-node records) and traverses the second tree;
+- after its guard/traversal, loads the EventChannelListInfo/global event object at `0x142B40AD0`, takes subobject `+0x30`, and calls that subobject's vtable slot `+0x168` at `0x1416221B3`, passing the original routine argument in RDX.
+
+This establishes a Client routine explicitly labelled as the CompetitionEvent PointGathering RankAck consumer and its call into the global object's `+0x168` method. It does **not** establish an outer raw opcode number or any relationship to one of raw2184's nested commands.
+
+### 14.2 Adjacent TeamPointAck is a different receiver and has a known legacy wire mapping
+
+The preceding function at `0x141622030` logs `onRecvCompetitionEventPointGatheringTeamPointAck (%d)` (string VA `0x141F4C458`, use at `0x14162203D`) and invokes a different receiver path: it calls `0x14123C030`, obtains the object at returned pointer `+0x2D00`, takes that object's `+0x30` subobject, then calls vtable slot `+0x160` at `0x14162206E`. This is not the same receiver root as the RankAck function's global `0x142B40AD0` path.
+
+The repository's R188607 opcode table independently maps:
+- `eServer_COMPETITION_EVENT_POINT_GATHERING_TEAM_POINT_REQ`: raw wire `1132` → logical `1826`;
+- `eServer_COMPETITION_EVENT_POINT_GATHERING_TEAM_POINT_ACK`: raw wire `426` → logical `1632`.
+
+The corresponding enum values are logical 1826/1632. The Server method `CompetitionEventHandle.Handle_TeamPointGathering` sends `CompetitionEvent_TeamPointAck(LoadTeamPoints(), last)` (source path `AgentServer/AgentServer.Packet/CompetitionEventHandle.cs`, lines 276–279). This is a separate legacy TeamPointGathering exchange. Do not substitute its raw426/logical1632 ACK for raw2184 responses.
+
+The inspected opcode enum and R188607 map contain the named TeamPoint request/ACK rows above; no separately named `COMPETITION_EVENT_POINT_GATHERING_RANK_ACK` entry was found in those two sources. Keep the RankAck routine's exact outer wire ID **unassigned** until its actual dispatch/registration edge is found.
+
+### 14.3 The separate +0xD8 tree-update routine remains unnamed
+
+The routine at `0x1416369F0` walks 16-byte input records. It reads a 16-bit key from `[r8]`, compares it against a tree node's 16-bit field at `+0x1C`, and writes the record's 32-bit value from `[r8+8]` to the matched node's `+0x20` field. It then obtains the same global object `0x142B40AD0`, takes subobject `+0x30`, loads vtable slot `+0xD8` at `0x141636AEF`, and calls it at `0x141636B26` with multiple original arguments.
+
+No diagnostic string in this routine establishes a business name for that tree or callback. Treat this as an observed keyed-tree update followed by a virtual callback, not as selector sorting, TypeID lookup, RankAck, or a raw2184 command.
+
+### 14.4 Why this does not define raw2184 ACK behavior
+
+The raw2184 inbound parser/selector path documented in §§1–12 dispatches nested selectors against the connection-owned object rooted at `[r13+0x6618]`, using its own callback slots in the `+0x3040` through `+0x3088` range. The RankAck/+0x168 and tree-update/+0xD8 routines instead call the global `0x142B40AD0 + 0x30` object. The legacy TeamPointAck routine uses yet another receiver root from `0x14123C030 + 0x2D00 + 0x30`.
+
+These are distinct receiver/callback paths in the disassembly. Similar names are not sufficient to merge their packet contracts. Existing raw2184 command0 bootstrap / response1 evidence and the unpaired selectors 2/5/7/9 remain unchanged. No raw2184 response ACK, schema, or DB persistence contract is inferred here.
+
+No Server opcode, ACK serializer, shared map, DB procedure, PartyType, LOGIN_OK field, or runtime setting was changed. No build, DB runtime test, packet capture, or live Client/Server test was performed.

@@ -11,6 +11,7 @@ function ok(value, message) { if (!value) throw new Error(message); }
 const status = read('reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md');
 const descriptorCrosscheck = read('reports/R188607/R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md');
 const parserTrace = read('reports/R188607/R188607_EventChannelListInfo_Native_Parser_Trace.md');
+const raw2184DeepDive = read('reports/R188607/R188607_PointGathering_Raw2184_Client_Protocol_Deep_Dive.md');
 const native = read('reports/R188607/R188607_EventChannelBtn_Native_NameDispatch_Trace.md');
 const selector = read('reports/R188607/R188607_Lobby_Channel_Selector_Configurable_Parameters.md');
 const matrix = read('reports/R188607/R188607_Atelier_Type47_Feature_Request_Matrix.md');
@@ -39,6 +40,41 @@ ok(descriptorCrosscheck.includes('Research branch/revision: `main` / `b3d8e191e0
    descriptorCrosscheck.includes('19,194') &&
    descriptorCrosscheck.includes('33,638'),
    'descriptor cross-check must bind GUI evidence to exact Research revision, Blob and byte offsets');
+ok(native.includes('## 26. 2026-12-26 — CompetitionEvent PointGathering callback roots') &&
+   native.includes('`onRecvCompetitionEventPointGatheringRankAck`') &&
+   native.includes('`0x1416221B3`') &&
+   native.includes('`0x142B40AD0`'),
+   'Native Trace must bind the RankAck diagnostic to its global +0x168 callback callsite');
+ok(native.includes('different receiver:') &&
+   native.includes('`0x14123C030`') &&
+   native.includes('`0x14162206E`'),
+   'Native Trace must distinguish the TeamPointAck receiver root from RankAck');
+ok(native.includes('raw426 → logical1632') &&
+   native.includes('raw1132 → logical1826') &&
+   native.includes('`0x1416369F0`') &&
+   native.includes('`0x141636B26`'),
+   'Native Trace must preserve legacy TeamPoint mapping and the still-unnamed +0xD8 tree update');
+ok(raw2184DeepDive.includes('## 14. Keep named CompetitionEvent RankAck') &&
+   raw2184DeepDive.includes('RankAck/+0x168') &&
+   raw2184DeepDive.includes('raw2184 nested-selector dispatcher') &&
+   raw2184DeepDive.includes('raw426/logical1632'),
+   'raw2184 deep dive must explicitly keep legacy CompetitionEvent callbacks separate');
+ok(raw2184DeepDive.includes('exact outer raw opcode number') &&
+   raw2184DeepDive.includes('unassigned') &&
+   raw2184DeepDive.includes('No raw2184 response ACK'),
+   'raw2184 deep dive must not invent a RankAck or nested-command response mapping');
+ok(frontier.includes('## 39. 2026-12-26') &&
+   frontier.includes('RankAck-named') &&
+   frontier.includes('legacy TeamPointAck') &&
+   frontier.includes('raw426/logical1632'),
+   'active Frontier must supersede the old +0x168 unknown boundary without merging raw2184');
+ok(nextTasks.includes('Refined native result') &&
+   nextTasks.includes('producer/caller of the +0xD8') &&
+   nextTasks.includes('outside raw2184'),
+   'NEXT_TASKS must resume at the remaining +0xD8 producer and preserve domain separation');
+ok(continuity.includes('Native PointGathering callback boundary correction') &&
+   continuity.includes('Do not map either the RankAck-labelled routine or legacy TeamPoint raw426 to raw2184'),
+   'AI Continuity must preserve the new callback-root distinction');
 ok(parserTrace.includes('(.+?),(.+?),(.+?)') &&
    parserTrace.includes('`0x141058AB0`') &&
    parserTrace.includes('`0x141057C20`') &&

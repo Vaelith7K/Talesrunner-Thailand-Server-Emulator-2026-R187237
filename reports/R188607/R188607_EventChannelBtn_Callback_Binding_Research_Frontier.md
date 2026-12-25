@@ -1011,3 +1011,13 @@ Since the Research header identifies capture group 3 as `EVENT_CHANNEL_TYPE`, ro
 **Still open:** the exact consumer for display-order capture `45`; semantic names of parser virtual slots `+0x168` and `+0xD8`; first capture `2025Atelier` → live duplicate GUI control binding; and selected-row callback → TypeID47 vtable slot `+0x90`.
 
 Detailed source/byte/callsite trace: [R188607_EventChannelListInfo_Native_Parser_Trace.md](R188607_EventChannelListInfo_Native_Parser_Trace.md). Selector data ledger: [R188607_Lobby_Channel_Selector_Configurable_Parameters.md](R188607_Lobby_Channel_Selector_Configurable_Parameters.md) §11.4. No Server, ACK, opcode, setting, DB, PartyType or LOGIN_OK implementation changed.
+
+## 39. 2026-12-26 — Split legacy CompetitionEvent callbacks from raw2184 nested dispatch
+
+The virtual-consumer analysis refines §38:
+- Slot `+0x168` is called by Client routine `0x141622080`, whose diagnostic strings explicitly say `onRecvCompetitionEventPointGatheringRankAck` and report two vector sizes. It uses global object `0x142B40AD0` subobject `+0x30`. This is a RankAck-named CompetitionEvent callback path; exact outer wire ID/registration is still unproven.
+- The adjacent `TeamPointAck` routine at `0x141622030` uses a different receiver root (`0x14123C030` result + `0x2D00` + `0x30`) and slot `+0x160`. R188607 opcode table explicitly maps TeamPoint ACK raw426/logical1632 and request raw1132/logical1826; Server `Handle_TeamPointGathering` sends that ACK. Do not reuse raw426/logical1632 for raw2184.
+- Slot `+0xD8` callsite belongs to `0x1416369F0`, which updates a keyed tree from 16-byte records (u16 key, dword value) before invoking the global object subobject +0x30 slot +0xD8. Its business semantic remains unidentified; do not call it selector sorting or rank data without its caller/producer.
+- raw2184 selectors use the independent connection-owned callback root `[r13+0x6618]` and slots `+0x3040..+0x3088` in the separately documented nested dispatcher. No matching edge from the named RankAck or +0xD8 routine into those selectors is established.
+
+This supersedes §38's statement that both +0x168 and +0xD8 were wholly unnamed. The order-field `45` consumer, first-field `2025Atelier` binding/duplicate choice, selected-row → TypeID47 slot `+0x90`, exact RankAck wire registration, and +0xD8 producer remain open. Detailed callsites and legacy TeamPoint raw/logical mapping: [Raw2184 Protocol Deep Dive](R188607_PointGathering_Raw2184_Client_Protocol_Deep_Dive.md) §14.

@@ -556,3 +556,13 @@ The Research catalogue header labels the three fields as control identifier, dis
 - No selected-row callback to TypeID47 vtable slot `+0x90` has been found. The TypeID47 index and the row-click edge are separate facts.
 
 This is Client-side catalogue parsing/indexing evidence only. It does not define any wire opcode, Server ACK, PartyType, schedule, reward or DB field. No Server change is justified by this parser trace alone. Full field/source provenance: [R188607_Lobby_Channel_Selector_Configurable_Parameters.md](R188607_Lobby_Channel_Selector_Configurable_Parameters.md) §11.4; selector resource evidence: [R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md](R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md).
+
+## 26. 2026-12-26 — CompetitionEvent PointGathering callback roots: RankAck, TeamPointAck and +0xD8
+
+The parser/global-object virtual calls previously grouped as unnamed consumers now have a sharper boundary.
+
+- **RankAck-named routine:** VA `0x141622080` uses .rdata string `onRecvCompetitionEventPointGatheringRankAck (%d)(%d)` at `0x1416220B9` (string VA `0x141F4C518`) and `...RankAck vector size (%d)(%d)` at `0x141622111` (string VA `0x141F4C4D0`). After collection-size calculations/tree traversal it calls the global object `0x142B40AD0` subobject `+0x30` vtable slot `+0x168` at `0x1416221B3`.
+- **TeamPointAck-named neighboring routine:** VA `0x141622030` logs `onRecvCompetitionEventPointGatheringTeamPointAck (%d)` at `0x14162203D`, but dispatches to a different receiver: result of `0x14123C030` + `0x2D00` + `0x30`, virtual slot `+0x160` at `0x14162206E`. The R188607 table maps the TeamPoint ACK raw426 → logical1632 and request raw1132 → logical1826. Server `CompetitionEventHandle.Handle_TeamPointGathering` constructs that TeamPoint ACK.
+- **Unnamed +0xD8 routine:** VA `0x1416369F0` updates a keyed tree from 16-byte records (u16 key at `+0`, dword value at `+8`, target-node value at `+0x20`), then calls the global object's `+0x30` subobject vtable slot `+0xD8` at `0x141636B26`. Its business meaning remains unassigned.
+
+The RankAck label does not provide its exact outer wire ID; the inspected logical opcode enum/R188607 table have a TeamPoint req/ACK pair but no named RankAck mapping. The raw2184 parser uses a separate connection-owned receiver root and callback-slot range, so do not treat any of these neighboring CompetitionEvent routines as raw2184 nested command handlers. Full distinction, offsets and source evidence: [Raw2184 Protocol Deep Dive](R188607_PointGathering_Raw2184_Client_Protocol_Deep_Dive.md) §14.
