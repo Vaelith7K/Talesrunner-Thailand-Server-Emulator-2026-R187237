@@ -344,9 +344,10 @@ ok(native.includes('## 17. 2026-12-24') &&
    native.includes('no serializer mismatch was found'),
    'native trace must preserve both Client receive handlers and the writer-width cross-check');
 ok(status.includes('ServerSetting ACK feeds the exact TypeID47 Client settings map') &&
-   status.includes('fdOnlyServerSetting=true') &&
-   status.includes('deployed row/value remains unverified'),
-   'Control Separation must state the conditional DB-row impact without claiming a live DB result');
+   status.includes('all tblserversettinginfo rows with fdOnlyServerSetting=false') &&
+   status.includes('Missing or server-only useCompetitionEvent') &&
+   status.includes('The deployed row/value remains unverified'),
+   'Control Separation must state the client-visible row filter and unresolved deployed DB value');
 ok(nextTasks.includes('ServerSetting producer→consumer link') &&
    nextTasks.includes('Client +0x93D0') &&
    nextTasks.includes('actual DB row'),
