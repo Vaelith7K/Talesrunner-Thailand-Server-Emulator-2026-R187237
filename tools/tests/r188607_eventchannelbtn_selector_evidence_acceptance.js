@@ -229,7 +229,7 @@ ok(nextTasks.includes('2026-12-24 conditional selector-root failure chain') &&
    nextTasks.includes('do not patch Server ACKs for this pre-ACK failure'),
    'active task queue must prioritize the pre-ACK resource/runtime discriminator');
 ok(continuity.includes('ERR_INIT_USER_INTERFACE') &&
-   continuity.includes('descriptor loader 0x1410620D0 returns before factory iteration'),
+   continuity.includes('descriptor loader `0x1410620D0` returns before factory iteration'),
    'continuity must carry the new conditional resource-load failure frontier');
 
 
