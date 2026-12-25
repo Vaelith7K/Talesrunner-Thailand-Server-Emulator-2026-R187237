@@ -458,3 +458,20 @@ The checked Research resource is `gui/lobby/lobby.gui`, Research main `9be91d639
 Native Lobby initialization still passes `SubLobbyFrame/EventChannelBtn` into tree/path resolver `0x1416D72A0` at `0x14123CCB1` and stores the returned pointer at `CTRLobbyUI+0xEC8`. The helper's documented behavior is to split the path and walk an existing GUI child tree. The checked resource absence of the first path component creates an unresolved root-identity question, but it is **not proof** of a null return: the RCX argument may identify a different or runtime-constructed tree, or the installed package may differ from this Research snapshot.
 
 Next: capture RCX/root identity, the first `SubLobbyFrame` child lookup, the second `EventChannelBtn` lookup, final RAX and the `+0xEC8` store at Lobby initialization. Separately capture the `ChannelModeDlgBase` child-manager gate and `0x1413E1CA0` resource resolver. These two resolver paths must not be conflated. See Frontier §32.
+
+## 20. 2026-12-26 — Main_Frame vs Lobby GUI root split; SubLobbyFrame lookup provenance
+
+Client artifact SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4, file size 50,590,720 bytes.
+
+Disassembly of CTRLobbyUI constructor 0x14123C0A0 establishes:
+- Incoming this is copied from RCX into RSI at 0x14123C0D7.
+- Path literal VA 0x141CE4130 is gui\FrameBase\Main_Frame.gui. The constructor calls resolver 0x1413E1CA0 at 0x14123C23F and stores RAX to [RSI+0x18] at 0x14123C244.
+- Separate path literal VA 0x141EFA218 is gui\lobby\lobby.gui. It calls the same resource resolver at 0x14123C4F0 and stores RAX to [RSI+0xF90] at 0x14123C4F8.
+
+The constructor then uses separate roots:
+- LobbyDlgBase lookup at 0x14123C936 and ChannelModeDlgBase lookup at 0x14123CA1F use [RSI+0xF90], the Lobby GUI root. ChannelModeDlgBase geometry feeds child manager 0x14122E690 and the preloaded LobbyChannelDlgEvent.gui child.
+- Event Channel lookup reloads RBX=[RSI+0x18] at 0x14123CC8F, passes it as RCX to 0x1416D72A0 at 0x14123CCCF with path SubLobbyFrame/EventChannelBtn, and stores returned RAX at [RSI+0xEC8] at 0x14123CCD4. The nearby CooperationRoomBtn and GuildChannelBtn paths are also looked up against [RSI+0x18] and stored at +0xEA8/+0xEB0.
+
+Therefore §19's absence of SubLobbyFrame from gui/lobby/lobby.gui was not an unresolved mismatch: the native path resolver uses Main_Frame.gui instead. CTRLobbyUI+0x18 is Main_Frame root; CTRLobbyUI+0xF90 is Lobby root. The actual Main_Frame GUI resource is not available in the Research tree or this session's Library/workspace, so the serialized SubLobbyFrame contents and first-child lookup outcome cannot yet be inspected. Do not infer null.
+
+Resource provenance checked: Research main 9be91d63932e102f3f6e887f44d81dd665279d94 has no gui/FrameBase/Main_Frame.gui; exact path history is empty in Research and Emulator. The uploaded GameLauncher.zip contains 78 launcher-project entries, no game resource package. Next: obtain actual Main_Frame.gui or capture its live tree/lookup results; root identity itself is closed. See Frontier §33.

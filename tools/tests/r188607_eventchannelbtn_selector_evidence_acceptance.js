@@ -412,6 +412,26 @@ ok(frontier.includes('GUI child-tree lookup') &&
    frontier.includes('separate resource-provider/type/version/dialog validation path') &&
    frontier.includes('0x1413E1CA0'),
    'acceptance must keep the SubLobbyFrame path resolver distinct from the LobbyChannelDlgEvent resource resolver');
+ok(frontier.includes('## 33. CTRLobbyUI root identity resolved') &&
+   frontier.includes('Main_Frame.gui') &&
+   frontier.includes('[RSI+0x18]') &&
+   frontier.includes('[RSI+0xF90]') &&
+   frontier.includes('Root identity is closed statically'),
+   'frontier must prove the separate Main_Frame/Lobby roots and close the earlier RCX identity question');
+ok(native.includes('## 20. 2026-12-26 — Main_Frame vs Lobby GUI root split') &&
+   native.includes('0x14123CC8F') &&
+   native.includes('0x14123CCCF') &&
+   native.includes('0x14123C244') &&
+   native.includes('0x14123C4F8'),
+   'native trace must keep Main_Frame path lookup and Lobby root preload in their actual this offsets');
+ok(status.includes('2026-12-26 — Root provenance correction') &&
+   status.includes('the path is walked against Main_Frame root') &&
+   status.includes('ChannelModeDlgBase'),
+   'Control Separation must replace the open root-identity frontier with the proven Main_Frame/Lobby root split');
+ok(next.includes('2026-12-26 root provenance resolved') &&
+   next.includes('actual `gui/FrameBase/Main_Frame.gui` resource/tree') &&
+   next.includes('Do not repeat RCX identity investigation'),
+   'active G01 queue must resume from the missing Main_Frame resource rather than repeat root identification');
 console.log('R188607 Event Channel selector evidence-boundary acceptance: PASS');
 console.log('INFO: static report guard only; visible click, selected row, live TypeID47 activation and Client behavior remain unverified.');
 

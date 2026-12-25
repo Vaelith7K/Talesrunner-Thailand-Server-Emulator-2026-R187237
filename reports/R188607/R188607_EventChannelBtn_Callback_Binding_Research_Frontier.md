@@ -759,9 +759,9 @@ The log reports the startup-loaded in-memory snapshot that built the cached pack
 - No DB row, schema, migration, packet layout, opcode or non-R188607 runtime behavior changed. The only production-code change is a read-only diagnostic in the R188607 login path.
 
 
-## 32. Native SubLobbyFrame path prefix is not present in the checked Lobby root resource
+## 32. Historical Lobby-resource scan — SubLobbyFrame is not in lobby.gui (not the resolver root)
 
-This is a resource/native-path consistency observation, **not** a conclusion that the lookup fails.
+This is a resource/native-path consistency observation, **not** a conclusion that the lookup fails. The later Client disassembly in §33 resolves the root identity: the path lookup uses the separately loaded Main_Frame.gui tree, not the gui/lobby/lobby.gui root. The missing SubLobbyFrame string in this Lobby child resource is therefore not a path mismatch.
 
 ### 32.1 Exact Research resource provenance and byte inventory
 
@@ -812,3 +812,46 @@ For one R188607 Client Lobby initialization:
 This will distinguish a runtime-created/intermediate parent from a real resource mismatch and from a null lookup. Until this capture exists, keep visible EventChannelBtn click → `CTRLobbyUI::onButtonClick` unproven. No Server ACK, opcode, PartyType, LOGIN_OK or production behavior change is justified by this resource-only observation.
 
 Cross-reference: Native NameDispatch Trace §19; Lobby Event Control Separation 2026-12-25 addendum; active G01-001 queue in `.ai/NEXT_TASKS.md`.
+
+## 33. CTRLobbyUI root identity resolved — Main_Frame.gui is the parent of the SubLobbyFrame path
+
+This section supersedes the open RCX/root-identity question in §32. It is based on disassembly of the exact R188607 Client executable previously used for the native callsite addresses.
+
+### 33.1 Client artifact and constructor register provenance
+
+- Client: R188607; file trgame_unpacked(1).exe, 50,590,720 bytes.
+- SHA-256: 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4 (matches the previously recorded artifact SHA).
+- Function: CTRLobbyUI constructor/root initializer at 0x14123C0A0; prologue copies incoming this from RCX to RSI at 0x14123C0D7.
+- The constructor builds the exact resource path from literal VA 0x141CE4130, whose bytes decode to gui\FrameBase\Main_Frame.gui. The local string length is initialized to 0x1C (28 bytes). It invokes resource resolver 0x1413E1CA0 at 0x14123C23F, then stores returned RAX at [RSI+0x18] at 0x14123C244.
+- The same constructor separately builds gui\lobby\lobby.gui from literal VA 0x141EFA218, invokes 0x1413E1CA0 at 0x14123C4F0, and stores that returned root at [RSI+0xF90] at 0x14123C4F8.
+
+Thus the two GUI roots are separate fields: CTRLobbyUI+0x18 is Main_Frame.gui; CTRLobbyUI+0xF90 is lobby.gui. This is now a static code fact, not a hypothesis about an arbitrary or dynamically created RCX root.
+
+### 33.2 Which tree each subsequent lookup uses
+
+| Operation | Tree pointer supplied to lookup | Callsite | Result/consumer |
+|---|---|---|---|
+| LobbyDlgBase lookup | [RSI+0xF90] (Lobby GUI root) | 0x14123C936 via 0x1416D6EE0 | Lobby dialog/layout setup |
+| ChannelModeDlgBase lookup | [RSI+0xF90] (Lobby GUI root) | 0x14123CA1F via 0x1416D7810 | Geometry feeds child-manager initializer 0x14122E690 at 0x14123CA60; LobbyChannelDlgEvent.gui is preloaded here |
+| SubLobbyFrame/CooperationRoomBtn lookup | [RSI+0x18] (Main_Frame GUI root) | 0x14123C8B5 via 0x1416D6C70; store +0xEA8 | Main-frame sublobby control pointer |
+| SubLobbyFrame/GuildChannelBtn lookup | [RSI+0x18] (Main_Frame GUI root) | 0x14123CC? family: resolver 0x1416D72A0; store +0xEB0 | Main-frame sublobby control pointer |
+| SubLobbyFrame/EventChannelBtn lookup | [RSI+0x18] (Main_Frame GUI root) | 0x14123CCCF calls 0x1416D72A0; store at 0x14123CCD4 | Returned control pointer stored at CTRLobbyUI+0xEC8 |
+
+For EventChannelBtn specifically, code reloads RBX=[RSI+0x18] at 0x14123CC8F, supplies it as RCX at 0x14123CCCC, calls the tree/path resolver at 0x14123CCCF, and stores RAX at [RSI+0xEC8] at 0x14123CCD4. The full path literal is SubLobbyFrame/EventChannelBtn at 0x141EFA3C0.
+
+This explains why SubLobbyFrame is not present in the checked gui/lobby/lobby.gui blob: the native path is walked against the separately loaded Main_Frame root. The two EventChannelBtn ImageButton records in lobby.gui are still evidence of visual controls, but are not enough to reconstruct the parent Main_Frame tree or prove that the path lookup returns one of those exact runtime instances.
+
+### 33.3 Resource availability / provenance boundary
+
+- Research main 9be91d63932e102f3f6e887f44d81dd665279d94 has 5,560 non-truncated tree entries and does not contain gui/FrameBase/Main_Frame.gui.
+- Exact GitHub path history for gui/FrameBase/Main_Frame.gui is empty in both Research and active Emulator repositories.
+- The accessible Library inventory (376 returned entries across two pages) contains no Main_Frame.gui or GUI resource files. The mounted /mnt/data/r188607 workspace contains only trgame_unpacked(1).exe and GameLauncher.zip.
+- GameLauncher.zip has 78 entries and is the Visual Studio/WPF launcher project bundle (source, build metadata, launcher executable and a video); it contains no Main_Frame.gui, Client Game.exe or game resource archive.
+
+This does not prove the installed Client is missing Main_Frame.gui. The executable's resolver can obtain it from the user's installed resource package, which is not present in the accessible files for this session.
+
+### 33.4 Correct next boundary
+
+Root identity is closed statically. The next concrete requirement is the actual R188607 gui/FrameBase/Main_Frame.gui resource (or a live Client trace from the installed package). With that resource/runtime, inspect whether the Main_Frame tree contains or receives SubLobbyFrame, then follow its child lookup for EventChannelBtn and correlate the final pointer with the hit-tested control.
+
+Do not repeat the generic root-identity scan. Do not infer a null lookup from the missing string in lobby.gui. Keep this path lookup separate from (a) the Lobby GUI's ChannelModeDlgBase preload gate and (b) the dedicated LobbyChannelDlgEvent.gui resource resolver. No Server ACK, opcode, PartyType, LOGIN_OK, DB or production code change is justified by this static root-provenance correction.

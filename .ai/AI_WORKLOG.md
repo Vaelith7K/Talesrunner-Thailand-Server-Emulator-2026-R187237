@@ -5257,3 +5257,23 @@ All eight exact JS bodies were run in functions V8 with an in-memory fs/path shi
 
 ### Change boundary / next step
 No production C#, opcode, ACK body, SQL/DB row, config or non-G01 group changed. Next evidence point: actual RCX object/RTTI passed into `0x1416D72A0`, result of the `SubLobbyFrame` lookup, then the nested `EventChannelBtn` lookup, final RAX and write to `CTRLobbyUI+0xEC8`. Capture separately the ChannelModeDlgBase preload and child-dialog resolver `0x1413E1CA0`. Do not infer null or patch Server ACKs from a missing static name.
+## 2026-12-26 — R188607 Main_Frame root identity closure and resource provenance
+
+### Exact executable disassembly
+- Re-materialized Library file trgame_unpacked(1).exe to /mnt/data/r188607/trgame_unpacked(1).exe; size 50,590,720 bytes; SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4.
+- CTRLobbyUI constructor at 0x14123C0A0 copies incoming RCX/this into RSI at 0x14123C0D7.
+- Main_Frame root load: literal VA 0x141CE4130 decodes to gui\FrameBase\Main_Frame.gui; resolver call 0x1413E1CA0 at 0x14123C23F; result store [RSI+0x18] at 0x14123C244.
+- Lobby GUI root load: literal VA 0x141EFA218 decodes to gui\lobby\lobby.gui; resolver call at 0x14123C4F0; result store [RSI+0xF90] at 0x14123C4F8.
+- LobbyDlgBase and ChannelModeDlgBase are looked up through the Lobby GUI root; ChannelModeDlgBase feeds the child-manager setup/preload path.
+- EventChannelBtn lookup reloads RBX=[RSI+0x18] at 0x14123CC8F, passes Main_Frame root to 0x1416D72A0 at 0x14123CCCF with path SubLobbyFrame/EventChannelBtn, then stores RAX at [RSI+0xEC8] at 0x14123CCD4. CooperationRoomBtn/GuildChannelBtn use the same Main_Frame root.
+- This supersedes the prior §32 open root-identity question: no SubLobbyFrame string in lobby.gui is expected because it is not the root supplied to the path resolver.
+
+### Missing resource/package cross-check
+- Research main 9be91d63932e102f3f6e887f44d81dd665279d94, 5,560 entries: no gui/FrameBase/Main_Frame.gui.
+- Exact path history for that file: zero commits in Research and zero in active Emulator.
+- Library inventory: 376 entries across two pages; no Main_Frame.gui / GUI resource files.
+- Mounted workspace: only trgame_unpacked(1).exe and GameLauncher.zip.
+- GameLauncher.zip has 78 entries; it is a WPF launcher source/build bundle, not the Client resource archive; no Main_Frame.gui or Game.exe is present.
+
+### Current boundary
+Root identity is closed by static disassembly. The serialized SubLobbyFrame tree and first-component result remain unavailable without Main_Frame.gui or installed-client runtime capture. No production Server C#, mapping, ACK, SQL, DB, PartyType or config changed. Next: obtain Main_Frame.gui or capture its runtime child lookup; then inspect EventChannelBtn instance/callback edge. This remains G01.
