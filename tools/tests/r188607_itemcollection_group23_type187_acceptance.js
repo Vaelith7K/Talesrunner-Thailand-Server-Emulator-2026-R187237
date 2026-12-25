@@ -46,7 +46,17 @@ ok(!opcode.includes('CollectionType = 187') && !opcode.includes('2169, 187'), 'n
 ok(lobby.includes('CountOwnedCollectionTheme(') && lobby.includes('new PackedItemCollectionValueAck(bookValue, last)'), 'generic ItemCollection handling remains unchanged for other groups/profiles');
 ok(status.includes('Group23') || status.includes('Group 23'), 'G01 status report documents the My Atelier Group23 route');
 ok(config.includes('CollectionGroup=23') && config.includes('CollectionType=187'), 'configurable-parameter report records the separate group/type identifiers');
-ok(matrix.includes('Group23') || matrix.includes('Group 23'), 'Type47 feature matrix links the corrected mapping');
+const group21Route = connection.indexOf('AtelierCategoryGroup21R188607Handle.Handles(wire, packetReader.Buffer)');
+ok(groupRoute >= 0 && group21Route > groupRoute && individualClaimRoute > group21Route && logicalSwitch > individualClaimRoute,
+   'Group23, Group21 and inner6 are isolated pre-dispatch routes before the shared logical switch');
+const group23SectionStart = matrix.indexOf('### ItemCollection — raw 2169');
+const group23SectionEnd = matrix.indexOf('### TR Auction — raw 2170', group23SectionStart);
+const group23Section = group23SectionStart >= 0 && group23SectionEnd > group23SectionStart ? matrix.slice(group23SectionStart, group23SectionEnd) : '';
+ok(group23Section.includes('MyAtelierGroup23R188607Handle') && group23Section.includes('CollectionType=187') && group23Section.includes('COUNT(DISTINCT i.fdID)') && group23Section.includes('same builder') && !group23Section.includes('Existing receive route') && !group23Section.includes('No duplicate ItemCollection handler'),
+   'feature matrix must describe the current dedicated Group23 adapter, not the superseded generic route');
+ok(matrix.includes('Type47 root activation vs feature-data bootstrap ACKs') && matrix.includes('none of these three responses is currently evidenced as the response that makes the parent Event page appear'),
+   'feature matrix keeps parent Type47 activation distinct from raw2169/raw2170/raw2184 feature responses');
+
 
 console.log('R188607 My Atelier Group23 -> CollectionType187 acceptance: PASS');
 console.log('INFO: static source guard only; live DB row count and Client inner5 consumption remain unverified.');

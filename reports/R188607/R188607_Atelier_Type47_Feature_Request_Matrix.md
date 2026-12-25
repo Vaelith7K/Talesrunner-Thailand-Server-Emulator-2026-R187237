@@ -41,12 +41,12 @@ Keep `GoToPark_169`, `AuctionBtn`, `AuctionAdmitBtn`, `AuctionResultBtn`, `ArtDr
 
 ### ItemCollection — raw 2169
 
-- R188607 opcode manifest mapping: raw 2169 → logical 2177, `ItemCollection_PROTOCOL`.
-- Existing receive route: `ClientConnection` → `LobbyHandle.Handle_ItemCollectionProtocol`.
-- For the established `inner=2` and nonzero theme path, the corrected handler selects the existing theme-value ACK; `PackedItemCollectionValueAck` emits nested inner command 5.
-- The Type47 activation method and the conditional ArtDrawing controller both call the same builder `0x1407592B0` with theme23/flag0. The builder writes outer opcode2169 directly to the packet buffer and the inspected outbound queue preserves it; R188607 receives raw2169 → logical2177 ItemCollection. The activation-time send and later ArtDrawing click are distinct callsites but the same ItemCollection inner2/theme23 request contract.
-- No duplicate ItemCollection handler was added.
-
+- R188607 opcode manifest mapping remains raw 2169 → logical 2177, ItemCollection_PROTOCOL; the shared opcode table is unchanged.
+- For R188607, ClientConnection intercepts the exact raw2169 / inner2 / Group23 / flag0 frame in MyAtelierGroup23R188607Handle before the Group21 adapter, the separate inner6 claim capture, and the generic logical switch. The packet is 12 bytes including the two-byte outer opcode and trailing sequence byte.
+- The Client resource crosswalk is CollectionGroup=23 → CollectionType=187. The dedicated handler counts COUNT(DISTINCT i.fdID) among owned active rows in essenitem_collectionrenewal_itemlist, then reuses PackedItemCollectionValueAck (inner5 / status0 / value). Invalid user identity or a database query failure withholds the ACK; a successful empty result returns zero.
+- Both Type47 activation and the ArtDrawing controller call the same builder 0x1407592B0 with Group23 / flag0. Because the wire body is identical, the Server cannot distinguish these two origins from this packet alone; both receive the same Group23 → CollectionType187 read behavior.
+- Group21 is a separate R188607 adapter mapping CollectionGroup21 → CollectionType175. My Atelier individual reward is a different inner6 request and remains capture-only pending its row/reward/transaction contract.
+- The generic LobbyHandle.Handle_ItemCollectionProtocol theme-value path remains for unmatched themes/groups and other profiles; this exact Group23 frame no longer uses that generic query. Detailed provenance and ACK parser proof: R188607_PointGathering_Configurable_Parameters.md §§10,12,14 and R188607_Lobby_Event_Control_Separation_Type47.md §§2026-12-22–23.
 ### TR Auction — raw 2170
 - **AuctionJoin source is proven:** BiddingBtn handler registers its own subdialog `buyBtn` callback `0x140189D10`; the callback conditionally sends `request_AuctionJoin` raw2170/cmd12 with two Int32 args from +0xE0/+0xEC (expected ACK13). This is distinct from ReadyPopup buyBtn AuctionRegist cmd10/no args.
 - **AuctionRegist source is proven:** AuctionAdmitBtn opens ReadyPopup and registers child `buyBtn` with callback `0x140170D20`; the callback writes outer2170/nested10, sends no args, and submits to the network manager. Expected nested ACK is11. This is separate from activation-time cmd4 and AuctionResultBtn cmd6.
@@ -235,3 +235,16 @@ The native helper maps ConsumeCondition 100 to Client inventory count and Consum
 The initializer tries to update `Count1`–`Count3` on the Type47 root; the checked Research root/Sylinder/Trading Post GUI blobs do not expose those names, but the native code skips absent controls. Record this as a resource/code mismatch requiring installed-resource/runtime confirmation, not a proven reason the Event Page is blank. The local Mission counter `MissonCount` is a different path and is present in the root GUI.
 
 No Server ACK/handler change is justified: raw2169 Group23 ACK5 serves the separate CollectionType187 read; raw2170 command4 remains capture-only pending authoritative Auction data and can leave Auction state unavailable, but its absence is not proven to block root page activation.
+
+## 2026-12-25 — Type47 root activation vs feature-data bootstrap ACKs
+
+The Client Type47 activation method 0x14016CCC0 is reached only after the local PartyType / loaded-root gates described in R188607_Type47_Gate_Configurable_Parameters.md §§11–14. Inside that activation method, the Client performs its local Trading Post count initializer 0x1401708B0, then submits the raw2169 Group23 request and raw2170 nested command4 (GetAuctionInfo); the local Mission counter initializer 0x140170690 is also called in the same method. These are Client-side initialization steps in the already-entered Type47 object, not an ACK callback that constructs or opens the parent page.
+
+The corresponding Server response scopes are narrower:
+- raw2169 / inner2 / Group23 → ACK inner5 is the My Atelier/ArtDrawing CollectionType187 scalar read; it is not a root descriptor, page-content bundle, or Trading Post TabInfo count.
+- raw2170 / TR Auction command4 → ACK command5 is the Auction state/time snapshot. Its conditional Int64 and state/deadline fields are parsed by the Auction manager; the current phase/deadline source remains unknown and the Server adapter deliberately withholds the ACK.
+- raw2184 / PointGathering command0 is emitted by the child Mission/Lottery page path, not by the parent Type47 activation bootstrap.
+
+No inspected Type47 activation callsite waits for one of these ACKs before performing its local root initialization. Therefore none of these three responses is currently evidenced as the response that makes the parent Event page appear. A missing raw2170 ACK may leave Auction subfeature state unavailable; that does not prove it blanks or prevents the parent page. The unresolved parent-entry blockers remain the actual installed LobbyChannelDlgEvent child resource/resolver result, descriptor contents, visible control binding and row-selection handoff. This conclusion is static Client/source evidence, not a live Client test.
+
+Cross-reference: R188607_Lobby_Event_Control_Separation_Type47.md, R188607_Type47_Gate_Configurable_Parameters.md, R188607_PointGathering_Configurable_Parameters.md §§12–16, and R188607_EventChannelRenewal_Bootstrap_Trace.md §29.
