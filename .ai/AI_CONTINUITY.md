@@ -811,7 +811,7 @@ Resume from [R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md](../reports
 
 ## 2026-12-26 — G01 catalogue parser continuation
 
-Native EXE trace now establishes that `script/EventChannelListInfo.txt` is loaded in Lobby initialization and parsed with regex `(.+?),(.+?),(.+?)`. The Client extracts capture group 3, converts it with imported `atoi`, and uses the integer as a native tree key. Therefore the `EVENT_CHANNEL_TYPE` value 47 in `2025Atelier,45,47` is an active numeric Client index. The order value 45 is source-labelled, but its sort/consumer is not yet identified.
+- **Superseded parser conclusion:** do not treat `EVENT_CHANNEL_TYPE=47` as a proven numeric tree key. Regex result record 3 is string-handled; numeric keys come from separate result records 4/5 whose source-field mapping is unknown. Current correction: Frontier §40 / `R188607_EventChannelListInfo_Native_Parser_Trace.md` §§3–5.
 
 Resume from [R188607_EventChannelListInfo_Native_Parser_Trace.md](../reports/R188607/R188607_EventChannelListInfo_Native_Parser_Trace.md), Frontier §38, Native Trace §25 and selector parameters §11.4. Next trace parser virtual consumers `+0x168` and `+0xD8`, link first capture string `2025Atelier` to live selector GUI controls, then identify the real selected-row caller for Type47 vtable `+0x90`. Do not infer visible click registration from parser/index existence. No Server protocol/ACK, DB, PartyType, LOGIN_OK or runtime config change is justified.
 
@@ -824,3 +824,7 @@ Historical provenance note: Frontier §27 records that the selector resource was
 The old Frontier §38 called parser/global-object slots `+0x168` and `+0xD8` semantically unknown. New disassembly narrows this: `+0x168` is invoked from Client routine `0x141622080`, whose log strings explicitly name `onRecvCompetitionEventPointGatheringRankAck`; the exact outer wire ID/registration remains unproven. The nearby `TeamPointAck` callback is a different receiver path and has a known legacy mapping raw426/logical1632 (request raw1132/logical1826), with Server `Handle_TeamPointGathering` sending that packet. Slot `+0xD8` belongs to `0x1416369F0`, a 16-byte keyed-tree update routine whose business domain remains unknown.
 
 Do not map either the RankAck-labelled routine or legacy TeamPoint raw426 to raw2184. Raw2184 nested selectors use a different connection-owned callback object/slot range. See [R188607_PointGathering_Raw2184_Client_Protocol_Deep_Dive.md](../reports/R188607/R188607_PointGathering_Raw2184_Client_Protocol_Deep_Dive.md) §14, Native Trace §26 and Frontier §39. Continue from the +0xD8 producer, display-order 45 consumer, first-field `2025Atelier` GUI binding and selected-row TypeID47 +0x90 caller.
+
+## 2026-12-26 — Native parser field-mapping correction
+
+A follow-up disassembly review invalidated the earlier inference that the third CSV capture (`EVENT_CHANNEL_TYPE=47`) was passed to `atoi`. Record index 3 at `+0x48` is copied/appended as string data; records 4 (`+0x60`) and 5 (`+0x78`) are each converted through `atoi` and feed two different native tree keys. The origin of records 4/5 is not known and no mapping to CSV columns `45` or `47` is proven. The numeric-TypeID conclusion is withdrawn. Use Frontier §40 and the corrected parser report. Do not change Server ACKs or map selector TypeID 47 to an opcode based on this parser.

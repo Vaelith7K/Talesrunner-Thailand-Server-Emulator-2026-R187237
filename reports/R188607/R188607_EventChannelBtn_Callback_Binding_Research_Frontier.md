@@ -995,22 +995,9 @@ Capture one R188607 session from Lobby initialization through EventChannelBtn cl
 
 No Server handler, opcode table, ACK serializer, DB transaction, LOGIN_OK field or runtime configuration changed. No build, DB runtime test or live Client test was performed.
 
-## 38. 2026-12-26 — EventChannelListInfo native parser: third capture becomes integer tree key
+## 38. Superseded — previous TypeID numeric-key inference withdrawn
 
-The latest Research catalogue row is now confirmed as an actively parsed Client input, not just a resource file. Native loader `0x141058AB0` is called during Lobby init at `0x14123BB47`, stores the result at `0x142B40AD0`, and calls parser body `0x141057C20` with the embedded path `script/EventChannelListInfo.txt` (`0x141ECE950`).
-
-Parser evidence from the R188607 EXE:
-- line reader `0x141A097D0` is called at `0x141057DB0`; the `//` comment check is at `0x141057DD5–0x141057DF2`;
-- regex constant at `0x141CD19C8` is exactly `(.+?),(.+?),(.+?)`;
-- each match result record is 0x18 bytes; at `0x141058314`, the parser selects base + `0x48`, i.e. result index 3 / third capture group;
-- the captured string is passed to imported CRT `atoi` at `0x14105858C` through IAT `0x141C67320` (import identity previously confirmed in Native Trace §15.3);
-- the integer is stored at `[rsp+0x170]` and used as the second tree's search/node key at `0x141058720–0x141058824`, with node key field `+0x20` populated before insert via `0x14002A880`.
-
-Since the Research header identifies capture group 3 as `EVENT_CHANNEL_TYPE`, row `2025Atelier,45,47` provides numeric key 47 to the Client's tree. This confirms the TypeID column is consumed as an integer index. Do not conflate it with wire opcode 47 or PartyType 148/149.
-
-**Still open:** the exact consumer for display-order capture `45`; semantic names of parser virtual slots `+0x168` and `+0xD8`; first capture `2025Atelier` → live duplicate GUI control binding; and selected-row callback → TypeID47 vtable slot `+0x90`.
-
-Detailed source/byte/callsite trace: [R188607_EventChannelListInfo_Native_Parser_Trace.md](R188607_EventChannelListInfo_Native_Parser_Trace.md). Selector data ledger: [R188607_Lobby_Channel_Selector_Configurable_Parameters.md](R188607_Lobby_Channel_Selector_Configurable_Parameters.md) §11.4. No Server, ACK, opcode, setting, DB, PartyType or LOGIN_OK implementation changed.
+The prior §38 claim that parser regex capture 3 is converted with `atoi` and that `EVENT_CHANNEL_TYPE=47` is a numeric native tree key was incorrect. It conflated the string-handling result record at `+0x48` with separate numeric result records at `+0x60` and `+0x78`. The corrected disassembly is recorded in §40 and [EventChannelListInfo Native Parser Trace](R188607_EventChannelListInfo_Native_Parser_Trace.md) §§3–5. Do not use the old §38 numeric-index conclusion.
 
 ## 39. 2026-12-26 — Split legacy CompetitionEvent callbacks from raw2184 nested dispatch
 
@@ -1021,3 +1008,15 @@ The virtual-consumer analysis refines §38:
 - raw2184 selectors use the independent connection-owned callback root `[r13+0x6618]` and slots `+0x3040..+0x3088` in the separately documented nested dispatcher. No matching edge from the named RankAck or +0xD8 routine into those selectors is established.
 
 This supersedes §38's statement that both +0x168 and +0xD8 were wholly unnamed. The order-field `45` consumer, first-field `2025Atelier` binding/duplicate choice, selected-row → TypeID47 slot `+0x90`, exact RankAck wire registration, and +0xD8 producer remain open. Detailed callsites and legacy TeamPoint raw/logical mapping: [Raw2184 Protocol Deep Dive](R188607_PointGathering_Raw2184_Client_Protocol_Deep_Dive.md) §14.
+
+## 40. 2026-12-26 — Corrected EventChannelListInfo result-record mapping
+
+Disassembly correction to §§25/38 and selector parameter §11.4:
+
+- Regex at `0x141CD19C8` is `(.+?),(.+?),(.+?)`.
+- Result record index 3 (`+0x48`) is extracted/appended as string data via `0x14008ECB0` / `0x14002AFF0`; it is not the `atoi` path.
+- Result record index 4 (`+0x60`) is converted by `atoi` at `0x14105824C` and provides the first native tree key.
+- Result record index 5 (`+0x78`) is converted by `atoi` at `0x14105858C` and provides the second native tree key.
+- The producer/semantics of result records 4/5 are not mapped to CSV fields. For `2025Atelier,45,47`, third capture text is `47` and follows the string path. Therefore **do not claim that EVENT_CHANNEL_TYPE 47 is either numeric tree key**.
+
+This correction supersedes the prior numeric TypeID interpretation. Exact callsite and field proof: [EventChannelListInfo Native Parser Trace](R188607_EventChannelListInfo_Native_Parser_Trace.md) §§3–5. Next: trace the producer of result records `+0x60` and `+0x78`, identify their data domain, then map either to the source row only if a direct data path supports it. Do not guess that they equal CSV order 45 or TypeID 47.

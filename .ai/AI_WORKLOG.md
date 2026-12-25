@@ -5435,3 +5435,13 @@ No production C#, opcode mapping, ACK serializer, SQL/DB, PartyType, LOGIN_OK or
 - Added §14 to Raw2184 Deep Dive, §26 to Native NameDispatch, Frontier §39 and updates to NEXT_TASKS / Continuity.
 - Exact next frontier: trace +0xD8 producer, display-order 45 consumer, first string→active selector binding and selected-row→TypeID47 +0x90. Raw2184 selectors 2/5/7/9 still unpaired.
 - No Server source, opcode map, ACK serializer, DB procedure, PartyType, LOGIN_OK or runtime config changed. No build, DB runtime test or live Client/Server test performed.
+
+## 2026-12-26 — Material correction: EventChannelListInfo parser record interpretation
+
+### Correction to prior entry in this worklog
+- The previous statement that result record index 3 was converted by `atoi` and made `EVENT_CHANNEL_TYPE=47` a numeric native tree key is **withdrawn**.
+- Reinspection of `0x141058050–0x1410588e0` shows result record 3 (`+0x48`) follows a text extraction/append path (`0x14008ECB0` / `0x14002AFF0`); it is not the `atoi` source.
+- Result record 4 (`+0x60`) is converted by `atoi` at `0x14105824C` and supplies the first tree key; result record 5 (`+0x78`) is converted at `0x14105858C` and supplies the second tree key.
+- The producer/meaning of records 4/5 has not been mapped to CSV fields. Their values must not be labelled as order 45 or EVENT_CHANNEL_TYPE 47 without a direct data-flow proof.
+- Updated parser trace §§3–5, Native Trace §25, Selector Configurable Parameters §11.4, Descriptor Crosscheck §8, Frontier §38/§40, NEXT_TASKS and Continuity. Regression assertions are being aligned to this corrected evidence.
+- No Server protocol, opcode, ACK, DB, PartyType, LOGIN_OK or runtime configuration was changed. No build or live Client test was run.
