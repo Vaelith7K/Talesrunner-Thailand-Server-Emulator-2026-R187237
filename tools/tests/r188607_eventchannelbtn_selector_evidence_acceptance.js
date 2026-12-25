@@ -80,26 +80,55 @@ ok(parserTrace.includes('(.+?),(.+?),(.+?)') &&
    parserTrace.includes('`0x141057C20`') &&
    parserTrace.includes('`0x141ECE950`'),
    'parser trace must bind the catalogue file to its native Lobby-init loader/parser path');
-ok(parserTrace.includes('0x141058314') &&
-   parserTrace.includes('result index 3') &&
-   parserTrace.includes('`0x141C67320`') &&
-   parserTrace.includes('`atoi`'),
-   'parser trace must prove third capture extraction and the imported integer conversion');
-ok(parserTrace.includes('`0x141058720–0x141058824`') &&
-   parserTrace.includes('integer key') &&
-   parserTrace.includes('`0x14002A880`'),
-   'parser trace must prove the parsed Event Channel type is inserted as a native tree key');
-ok(parserTrace.includes('the exact native sort/consumer path for capture group 2') &&
-   parserTrace.includes('selected-row callback'),
-   'parser trace must preserve unresolved display-order consumer and row-click boundary');
-ok(native.includes('## 25. 2026-12-26 — Native EventChannelListInfo parser') &&
-   native.includes('third capture group') &&
-   native.includes('second tree'),
-   'Native NameDispatch must include the parser callsite and numeric TypeID index evidence');
-ok(selector.includes('### 11.4 Native parser evidence') &&
-   selector.includes('match-result record index 3') &&
-   selector.includes('search/node key'),
-   'selector parameter ledger must cite native parsing behavior for EVENT_CHANNEL_TYPE');
+ok(parserTrace.includes('Result record 3') &&
+   parserTrace.includes('`+0x48`') &&
+   parserTrace.includes('`0x14008ECB0`') &&
+   parserTrace.includes('`0x14002AFF0`') &&
+   parserTrace.includes('String data'),
+   'parser trace must distinguish result record 3 string handling from the numeric key paths');
+ok(parserTrace.includes('Result record 4') &&
+   parserTrace.includes('`+0x60`') &&
+   parserTrace.includes('`0x14105824C`') &&
+   parserTrace.includes('first native tree'),
+   'parser trace must identify result record 4 as the first numeric tree-key source');
+ok(parserTrace.includes('Result record 5') &&
+   parserTrace.includes('`+0x78`') &&
+   parserTrace.includes('`0x14105858C`') &&
+   parserTrace.includes('second native tree'),
+   'parser trace must identify result record 5 as the second numeric tree-key source');
+ok(parserTrace.includes('does not prove that `EVENT_CHANNEL_TYPE=47` is either numeric tree key') &&
+   parserTrace.includes('producer/meaning of records 4 and 5'),
+   'parser trace must keep the mapping from parser numeric records to CSV fields unproven');
+ok(native.includes('## 25. 2026-12-26 — Corrected EventChannelListInfo parser record paths') &&
+   native.includes('Result record 3') &&
+   native.includes('`+0x48`') &&
+   native.includes('`+0x60`') &&
+   native.includes('`+0x78`') &&
+   native.includes('not proven'),
+   'Native NameDispatch must preserve the corrected parser record handling');
+ok(selector.includes('### 11.4 Corrected native parser evidence') &&
+   selector.includes('third capture text is `47`') &&
+   selector.includes('Do not claim TypeID 47 is a numeric native tree key'),
+   'selector parameter ledger must keep TypeID numeric-key mapping unresolved');
+ok(descriptorCrosscheck.includes('## 8. Corrected native catalogue parser boundary') &&
+   descriptorCrosscheck.includes('does not prove 47 is a numeric tree key'),
+   'descriptor cross-check must not overstate the native key mapping');
+ok(frontier.includes('## 39. 2026-12-26') &&
+   frontier.includes('RankAck-named') &&
+   frontier.includes('legacy `TeamPointAck`') &&
+   frontier.includes('raw426/logical1632'),
+   'active Frontier must preserve callback-root separation without merging raw2184');
+ok(frontier.includes('## 40. 2026-12-26 — Corrected EventChannelListInfo result-record mapping') &&
+   frontier.includes('do not claim that EVENT_CHANNEL_TYPE 47 is either numeric tree key'),
+   'Frontier must explicitly retract the unsupported numeric TypeID inference');
+ok(nextTasks.includes('G01 parser field-mapping correction') &&
+   nextTasks.includes('Do not assume') &&
+   nextTasks.includes('numeric tree key'),
+   'NEXT_TASKS must resume from the producer mapping work instead of the withdrawn assumption');
+ok(continuity.includes('Native parser field-mapping correction') &&
+   continuity.includes('The numeric-TypeID conclusion is withdrawn') &&
+   continuity.includes('records 4 and 5'),
+   'AI Continuity must carry the parser correction and keep field mapping unresolved');
 ok(descriptorCrosscheck.includes('`2025Atelier,45,47`') &&
    descriptorCrosscheck.includes('active') &&
    descriptorCrosscheck.includes('Selector row click → TypeID47'),
