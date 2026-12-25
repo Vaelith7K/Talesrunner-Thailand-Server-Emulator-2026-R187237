@@ -336,7 +336,7 @@ ok(frontier.includes('## 30. ServerSetting raw193 is the producer of the Client 
    frontier.includes('0x1406CBC90') &&
    frontier.includes('0x140180610') &&
    frontier.includes('0x1410592DA') &&
-   frontier.includes('actual DB row'),
+   frontier.includes('Actual DB row and packet contents are unavailable'),
    'frontier must record the ServerSetting raw193 producer to TypeID47 consumer chain and DB boundary');
 ok(native.includes('## 17. 2026-12-24') &&
    native.includes('raw193') && native.includes('raw1201') &&
