@@ -16,6 +16,8 @@ const gate = read('reports/R188607/R188607_Type47_Gate_Configurable_Parameters.m
 const nextTasks = read('.ai/NEXT_TASKS.md');
 const frontier = read('reports/R188607/R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md');
 const tradingPost = read('reports/R188607/R188607_Atelier_TradingPost_Configurable_Parameters.md');
+const continuity = read('.ai/AI_CONTINUITY.md');
+const worklog = read('.ai/AI_WORKLOG.md');
 
 const loginManager = read('AgentServer/AgentServer.Holders/LoginTrafficManager.cs');
 const serverSettingManager = read('AgentServer/AgentServer/ServerSettingManager.cs');
