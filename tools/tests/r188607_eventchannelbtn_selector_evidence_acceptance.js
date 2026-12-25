@@ -122,7 +122,7 @@ ok(frontier.includes('## 40. 2026-12-26 — Corrected EventChannelListInfo resul
    frontier.includes('do not claim that EVENT_CHANNEL_TYPE 47 is either numeric tree key'),
    'Frontier must explicitly retract the unsupported numeric TypeID inference');
 ok(nextTasks.includes('G01 parser field-mapping correction') &&
-   nextTasks.includes('Do not assume') &&
+   nextTasks.includes('do not assume') &&
    nextTasks.includes('numeric tree key'),
    'NEXT_TASKS must resume from the producer mapping work instead of the withdrawn assumption');
 ok(continuity.includes('Native parser field-mapping correction') &&
