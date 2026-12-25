@@ -254,4 +254,4 @@ The selector guard now also checks Main_Frame vs Lobby root identity, nine SubLo
 
 ## 2026-12-26 — G01 parser field-mapping correction
 
-The earlier NEXT_TASKS claim that `EVENT_CHANNEL_TYPE=47` is the native numeric Client index is withdrawn. Regex result record 3 (`+0x48`) is handled as a string; numeric tree keys originate from separate result records 4 (`+0x60`) and 5 (`+0x78`). Their producer and CSV-column mapping are unknown. **Next:** trace the producer/meaning of the +0x60/+0x78 records, then determine whether either corresponds to fields 45 or 47; do not assume. Keep TypeID47 factory and selected-row click path separate from parser tree-key speculation. See [corrected parser trace](../reports/R188607/R188607_EventChannelListInfo_Native_Parser_Trace.md) §§3–5 and Frontier §40.
+- **Parser correction:** result record 3 (`+0x48`) is string data; records 4 (`+0x60`) and 5 (`+0x78`) independently feed two numeric tree keys. Their producer/meaning is unknown, so neither is mapped to CSV values 45 or 47. Do not claim `EVENT_CHANNEL_TYPE=47` is a numeric tree key. See Frontier §40 and the corrected parser trace.
