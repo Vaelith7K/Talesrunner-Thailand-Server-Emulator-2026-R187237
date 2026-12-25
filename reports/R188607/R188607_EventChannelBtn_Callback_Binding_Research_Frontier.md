@@ -789,7 +789,7 @@ Other ImageFile properties in this Lobby resource reference `..\\..\\gui3\\2025_
 
 The executable's Lobby initializer builds the exact path `SubLobbyFrame/EventChannelBtn` at `0x14123CCB1–0x14123CCD4`, calls tree/path resolver `0x1416D72A0`, and stores the returned pointer at `CTRLobbyUI+0xEC8`. The checked `lobby.gui` blob contains both `EventChannelBtn` records, but the complete decoded byte array contains **no** literal `SubLobbyFrame` or `SubLobby` in either ASCII or UTF-16LE. No case-variant full path is present either.
 
-The resolver disassembly recorded in §12 splits the supplied path and walks an existing GUI child tree by child names/entries. This creates an unresolved identity question: which exact tree root is passed in RCX at the `0x1416D72A0` call, and where does the first component `SubLobbyFrame` exist at runtime? Possibilities such as a different root object, a runtime-created/attached frame, or a mismatch between the checked Research blob and the installed package remain **unverified**. The absence of the name from this one checked resource blob does **not** prove the resolver returns null.
+The resolver disassembly recorded in §12 splits the supplied path and walks an existing GUI child tree by child names/entries. At the time of this historical scan, the exact tree root had not yet been established. Section §33 supersedes that open question: the native constructor loads Main_Frame.gui into CTRLobbyUI+0x18 and the EventChannelBtn path lookup uses that root. The serialized SubLobbyFrame contents and the installed lookup result remain unavailable because Main_Frame.gui is not in the checked Research/Library resources. The absence of the name from this one checked resource blob does **not** prove the resolver returns null.
 
 ### 32.3 Keep the two resolver paths separate
 
@@ -802,14 +802,7 @@ Do not use a null result from one path as evidence about the other.
 
 ### 32.4 Next concrete discriminator
 
-For one R188607 Client Lobby initialization:
-
-1. At `0x14123CCB1`, capture the actual RCX object passed to `0x1416D72A0`, its RTTI/type, owning UI/resource identity and the value of the root argument before the call.
-2. Step the component walk for `SubLobbyFrame`, recording each child-vector/name lookup and the pointer returned for the first component.
-3. Then record the `EventChannelBtn` component lookup, the final RAX pointer and the store to `CTRLobbyUI+0xEC8`; compare it with the actual hit-tested ImageButton instance.
-4. Independently record `ChannelModeDlgBase` lookup at `0x14123CA1F`, child-manager initialization at `0x14122E8C2`, and the later resource resolver result at `0x1413E1CA0`.
-
-This will distinguish a runtime-created/intermediate parent from a real resource mismatch and from a null lookup. Until this capture exists, keep visible EventChannelBtn click → `CTRLobbyUI::onButtonClick` unproven. No Server ACK, opcode, PartyType, LOGIN_OK or production behavior change is justified by this resource-only observation.
+The active next boundary is recorded in §33. Root identity has been resolved statically. The remaining observation is the first-component `SubLobbyFrame` lookup within Main_Frame.gui, the nested `EventChannelBtn` lookup, final RAX and the store to `CTRLobbyUI+0xEC8`; compare that pointer with the hit-tested ImageButton. The Lobby-root `ChannelModeDlgBase` preload and the dedicated LobbyChannelDlgEvent resource resolver remain separate operations. Until this capture exists, keep visible EventChannelBtn click → `CTRLobbyUI::onButtonClick` unproven. No Server ACK, opcode, PartyType, LOGIN_OK or production behavior change is justified by this resource-only observation.
 
 Cross-reference: Native NameDispatch Trace §19; Lobby Event Control Separation 2026-12-25 addendum; active G01-001 queue in `.ai/NEXT_TASKS.md`.
 
@@ -834,7 +827,7 @@ Thus the two GUI roots are separate fields: CTRLobbyUI+0x18 is Main_Frame.gui; C
 | LobbyDlgBase lookup | [RSI+0xF90] (Lobby GUI root) | 0x14123C936 via 0x1416D6EE0 | Lobby dialog/layout setup |
 | ChannelModeDlgBase lookup | [RSI+0xF90] (Lobby GUI root) | 0x14123CA1F via 0x1416D7810 | Geometry feeds child-manager initializer 0x14122E690 at 0x14123CA60; LobbyChannelDlgEvent.gui is preloaded here |
 | SubLobbyFrame/CooperationRoomBtn lookup | [RSI+0x18] (Main_Frame GUI root) | 0x14123C8B5 via 0x1416D6C70; store +0xEA8 | Main-frame sublobby control pointer |
-| SubLobbyFrame/GuildChannelBtn lookup | [RSI+0x18] (Main_Frame GUI root) | 0x14123CC? family: resolver 0x1416D72A0; store +0xEB0 | Main-frame sublobby control pointer |
+| SubLobbyFrame/GuildChannelBtn lookup | [RSI+0x18] (Main_Frame GUI root) | 0x14123CBC7 calls 0x1416D72A0; store at 0x14123CBCC (+0xEB0) | Main-frame sublobby control pointer |
 | SubLobbyFrame/EventChannelBtn lookup | [RSI+0x18] (Main_Frame GUI root) | 0x14123CCCF calls 0x1416D72A0; store at 0x14123CCD4 | Returned control pointer stored at CTRLobbyUI+0xEC8 |
 
 For EventChannelBtn specifically, code reloads RBX=[RSI+0x18] at 0x14123CC8F, supplies it as RCX at 0x14123CCCC, calls the tree/path resolver at 0x14123CCCF, and stores RAX at [RSI+0xEC8] at 0x14123CCD4. The full path literal is SubLobbyFrame/EventChannelBtn at 0x141EFA3C0.

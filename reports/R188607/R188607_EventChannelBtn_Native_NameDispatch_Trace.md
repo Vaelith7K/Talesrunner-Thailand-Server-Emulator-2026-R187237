@@ -457,7 +457,7 @@ The checked Research resource is `gui/lobby/lobby.gui`, Research main `9be91d639
 
 Native Lobby initialization still passes `SubLobbyFrame/EventChannelBtn` into tree/path resolver `0x1416D72A0` at `0x14123CCB1` and stores the returned pointer at `CTRLobbyUI+0xEC8`. The helper's documented behavior is to split the path and walk an existing GUI child tree. The checked resource absence of the first path component creates an unresolved root-identity question, but it is **not proof** of a null return: the RCX argument may identify a different or runtime-constructed tree, or the installed package may differ from this Research snapshot.
 
-Next: capture RCX/root identity, the first `SubLobbyFrame` child lookup, the second `EventChannelBtn` lookup, final RAX and the `+0xEC8` store at Lobby initialization. Separately capture the `ChannelModeDlgBase` child-manager gate and `0x1413E1CA0` resource resolver. These two resolver paths must not be conflated. See Frontier §32.
+Section §20 supersedes the original RCX/root identity question: Main_Frame.gui is the tree used for `SubLobbyFrame/EventChannelBtn`; Lobby.gui is a separate root used for ChannelModeDlgBase preload. The actual Main_Frame resource and runtime child-walk result remain unavailable. See Frontier §33.
 
 ## 20. 2026-12-26 — Main_Frame vs Lobby GUI root split; SubLobbyFrame lookup provenance
 
