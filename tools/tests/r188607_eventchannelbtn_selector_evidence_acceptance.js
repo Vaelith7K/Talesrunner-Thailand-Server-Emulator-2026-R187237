@@ -26,7 +26,7 @@ ok(status.includes('native `CTRLobbyUI::onButtonClick` exact-name branch activat
 ok(status.includes('visible ImageButton → native callback registration') &&
    status.includes('selected-row callback') && status.includes('are not proven'),
    'status report must keep visible-control registration and selector-row handoff unresolved');
-ok(status.includes('descriptor-loader/factory/TypeID47-context architecture') &&
+ok(status.includes('descriptor-loader/factory/Type47-context architecture') &&
    status.includes('does **not** establish that the missing `LobbyChannelDlgEvent.gui` actually declares a TypeID47 descriptor'),
    'status report must distinguish factory/dispatch capability from actual descriptor contents');
 ok(!status.includes('This is the proven EventChannelBtn → catalogue Type47 → 2025 Atelier page path.'),
