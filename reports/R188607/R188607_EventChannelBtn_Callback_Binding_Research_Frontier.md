@@ -956,3 +956,12 @@ The reset helper also clears the separate Lobby-root `+0xEF0/+0xEF8` controls. I
 | Selector row → TypeID47 slot `+0x90` invocation | Still unproven |
 
 No Server handler, ACK, opcode mapping, SQL/DB, PartyType or LOGIN_OK change follows from this UI state sequence.
+## 36. Qualify the state setter's notification path
+
+A final read of `0x1416D4610` narrows the meaning of the false/true sequence documented in §35. The setter always writes the supplied `DL` Boolean to `[control+0x1FF]` at `0x1416D4620`. Immediately afterward it compares DWORD `[control+0x1F8]` with `2` at `0x1416D4616`; if it is not `2`, the method skips the parent/child notification logic and exits through `0x1416D46F8`.
+
+When the `+0x1F8 == 2` branch is taken, additional conditions are still required before a virtual notification: the method walks related control/parent pointers and checks the parent/child relation, parent type DWORD `+0x48 == 4`, parent state DWORD `+0x1F8 == 2`, and the related state byte at `+0x1FF`. Only on the matching path does it clear the related byte and call that object's vtable slot `+0x168` at `0x1416D46A4–0x1416D46AB`. A second parent traversal can also continue before return.
+
+Therefore the exact proven statement is: `0x1416D4610` stores the Boolean at control `+0x1FF` unconditionally; its additional parent/child state-notification work is conditional on type and relationship checks. Do not describe every EventChannelBtn false/true write as necessarily firing vtable `+0x168`. This is still a state setter/notification path, not proof of a mouse click callback.
+
+The EventChannelBtn branch's false call (`0x1412449E0`) and true call (`0x141243088`) remain valid as setter invocations, because both write the byte; whether either invocation takes the notification sub-branch depends on the runtime control type and parent state, which have not been captured.

@@ -486,6 +486,18 @@ ok(nextTasks.includes('2026-12-26 selected-control state trace') &&
    nextTasks.includes('not registration proof') &&
    nextTasks.includes('NpcMatchModeChannelBtn'),
    'active G01 queue must retain the distinct Lobby-root controls and state/callback boundary');
+ok(frontier.includes('## 36. Qualify the state setter\'s notification path') &&
+   frontier.includes('[control+0x1FF]') &&
+   frontier.includes('[control+0x1F8]` with `2`') &&
+   frontier.includes('notification work is conditional'),
+   'frontier must distinguish the unconditional state-byte write from conditional parent/child notifications');
+ok(native.includes('## 23. 2026-12-26 — State setter notification is conditional') &&
+   native.includes('0x1416D46A4–0x1416D46AB'),
+   'native trace must preserve the exact conditional virtual notification callsite');
+ok(status.includes('Qualification: state-byte write vs parent notification') &&
+   status.includes('proves the byte writes') &&
+   status.includes('not that every setter invocation triggers a virtual notification'),
+   'status report must not overclaim unconditional notification from a setter call');
 console.log('R188607 Event Channel selector evidence-boundary acceptance: PASS');
 console.log('INFO: static report guard only; visible click, selected row, live TypeID47 activation and Client behavior remain unverified.');
 

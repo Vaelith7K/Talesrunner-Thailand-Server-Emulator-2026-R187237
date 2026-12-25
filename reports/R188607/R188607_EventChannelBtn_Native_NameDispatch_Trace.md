@@ -508,3 +508,10 @@ Constructor call `0x14123D5CC` invokes method `0x14123F0E0`. Its per-control pat
 - `0x1416D4610` writes the supplied Boolean to control byte `+0x1FF` at `0x1416D4620` and executes its state-notification path.
 
 This statically confirms the parent's selected-control state sequence false → true once `CTRLobbyUI::onButtonClick` reaches the EventChannelBtn branch. It does not show how a mouse click is bound/forwarded to that branch. Keep visible ImageButton registration and row → TypeID47 invocation unproven. Full proof/caveats: Frontier §35.
+## 23. 2026-12-26 — State setter notification is conditional
+
+Disassembly of `0x1416D4610` at `0x1416D4610–0x1416D4703` shows the Boolean store at `[rcx+0x1FF]` (`0x1416D4620`) occurs before its type check. The setter then compares DWORD `[control+0x1F8]` to `2` (`0x1416D4616`); if unequal, it skips the parent/child notification path and exits.
+
+For type `2`, notification still depends on related parent/child pointers and fields: parent relationship checks, parent DWORD `+0x48 == 4`, parent DWORD `+0x1F8 == 2`, and the related byte `+0x1FF`. Only when those checks match does the method clear the related byte and call its object's vtable slot `+0x168` at `0x1416D46A4–0x1416D46AB`.
+
+The EventChannelBtn false/true calls in §22 therefore prove the Boolean writes, not that every call triggers a virtual notification. Runtime control type/parent state remains unknown. This helper is not the missing click-registration edge.

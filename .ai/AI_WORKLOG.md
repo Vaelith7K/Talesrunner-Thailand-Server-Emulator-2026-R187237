@@ -5346,3 +5346,8 @@ Root identity and static lookup behavior are closed; Main_Frame.gui bytes/runtim
 ### Constructor state pass
 - Constructor calls `0x14123F0E0` at `0x14123D5CC` (also called from `0x14123F480` at `0x14123F4EE`). It invokes selected control vtable `+0x08` methods with Boolean true, including the EventChannelBtn pointer; CooperationRoomBtn follows a separate conditional branch. The exact semantics of that virtual method/predicate remain unknown.
 - No production C#, ACK, opcode, SQL/DB, PartyType, LOGIN_OK or configuration changed.
+## 2026-12-26 — State setter conditional-notification boundary
+
+- `0x1416D4610` writes `DL` to `[control+0x1FF]` at `0x1416D4620` before testing DWORD `[control+0x1F8] == 2` at `0x1416D4616`.
+- If the type check fails, it skips parent/child notification. If type is 2, notification still requires relationship/parent checks including parent `+0x48 == 4`, parent `+0x1F8 == 2`, and related state byte. Only then does it call virtual slot `+0x168` at `0x1416D46A4–0x1416D46AB`.
+- The EventChannelBtn false/true branch calls therefore prove writes to its own `+0x1FF` byte only. Do not claim a notification fires on each call; runtime control type and parent state are unknown. See Frontier §36 / Native Trace §23.
