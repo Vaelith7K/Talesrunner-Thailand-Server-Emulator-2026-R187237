@@ -210,7 +210,7 @@ ok(frontier.includes('## 27. Repository-history and mounted-file audit confirms 
    frontier.includes('TRTH_SERVER_2021') && frontier.includes('3,119') &&
    frontier.includes('REPLACE_WITH_REAL_MD5'),
    'frontier must preserve the exact selector-resource provenance and mounted launcher-package audit');
-ok(frontier.includes('No installed Client resource package or selector GUI is present') &&
+ok(frontier.includes('no installed Client resource package or selector GUI is present') &&
    frontier.includes('None of these checks proves the asset is missing from the user'),
    'frontier must distinguish workspace/repository absence from installed Client state');
 ok(nextTasks.includes('2026-12-24 selector asset source/provenance closure') &&
