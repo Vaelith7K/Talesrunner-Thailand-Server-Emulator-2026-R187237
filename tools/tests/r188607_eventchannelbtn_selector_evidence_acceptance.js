@@ -354,7 +354,7 @@ ok(nextTasks.includes('ServerSetting producer→consumer link') &&
    'active task queue must resume from DB-to-wire-to-Client map correlation');
 ok(continuity.includes('Raw193 ServerSetting ACK is the producer of TypeID47') &&
    continuity.includes('CNetClientManager+0x93C0') &&
-   continuity.includes('fdOnlyServerSetting=true') &&
+   continuity.includes('fdOnlyServerSetting is false') &&
    continuity.includes('actual deployed row/value has not been queried'),
    'continuity must preserve the new producer-to-consumer link and data boundary');
 ok(worklog.includes('G01 ServerSetting raw193 producer→TypeID47 preflight consumer closure') &&
