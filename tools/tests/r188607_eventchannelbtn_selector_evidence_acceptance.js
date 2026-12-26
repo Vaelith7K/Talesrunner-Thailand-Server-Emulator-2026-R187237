@@ -115,7 +115,7 @@ ok(selector.includes('### 11.4 Corrected native parser evidence') &&
    selector.includes('Do not claim TypeID 47 is a numeric native tree key'),
    'selector parameter ledger must keep TypeID numeric-key mapping unresolved');
 ok(descriptorCrosscheck.includes('## 8. Corrected native catalogue parser boundary') &&
-   descriptorCrosscheck.includes('does not prove 47 is a numeric tree key'),
+   descriptorCrosscheck.includes('does **not** prove 47 is a numeric tree key'),
    'descriptor cross-check must not overstate the native key mapping');
 ok(frontier.includes('## 39. 2026-12-26') &&
    frontier.includes('RankAck-named') &&
