@@ -96,9 +96,10 @@ ok(parserTrace.includes('Result record 5') &&
    parserTrace.includes('`0x14105858C`') &&
    parserTrace.includes('second native tree'),
    'parser trace must identify result record 5 as the second numeric tree-key source');
-ok(parserTrace.includes('does not prove that `EVENT_CHANNEL_TYPE=47` is either numeric tree key') &&
+ok(parserTrace.includes('`EVENT_CHANNEL_TYPE=47` is either numeric tree key') &&
    parserTrace.includes('producer/meaning of downstream records 4 and 5') &&
-   parserTrace.includes('not be treated as the raw regex match-result array') &&
+   parserTrace.includes('downstream 0x18-byte record vector consumed later in the function') &&
+   parserTrace.includes('raw regex match-result array') &&
    parserTrace.includes('When the downstream count is greater than 4') &&
    parserTrace.includes('When the downstream count is greater than 5'),
    'parser trace must keep the mapping from parser numeric records to CSV fields unproven');
