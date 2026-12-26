@@ -5441,7 +5441,18 @@ No production C#, opcode mapping, ACK serializer, SQL/DB, PartyType, LOGIN_OK or
 ### Correction to prior entry in this worklog
 - The previous statement that result record index 3 was converted by `atoi` and made `EVENT_CHANNEL_TYPE=47` a numeric native tree key is **withdrawn**.
 - Reinspection of `0x141058050–0x1410588e0` shows result record 3 (`+0x48`) follows a text extraction/append path (`0x14008ECB0` / `0x14002AFF0`); it is not the `atoi` source.
-- Result record 4 (`+0x60`) is converted by `atoi` at `0x14105824C` and supplies the first tree key; result record 5 (`+0x78`) is converted at `0x14105858C` and supplies the second tree key.
+- Result record 4 (`+0x60`) is converted by `atoi` at `0x141058248` and supplies the first tree key; result record 5 (`+0x78`) is converted at `0x14105858C` and supplies the second tree key.
 - The producer/meaning of records 4/5 has not been mapped to CSV fields. Their values must not be labelled as order 45 or EVENT_CHANNEL_TYPE 47 without a direct data-flow proof.
 - Updated parser trace §§3–5, Native Trace §25, Selector Configurable Parameters §11.4, Descriptor Crosscheck §8, Frontier §38/§40, NEXT_TASKS and Continuity. Regression assertions are being aligned to this corrected evidence.
 - No Server protocol, opcode, ACK, DB, PartyType, LOGIN_OK or runtime configuration was changed. No build or live Client test was run.
+
+
+## 2026-12-26 — G01 EventChannelListInfo downstream-record disassembly correction
+
+- Re-opened the exact R188607 executable from the Library; SHA-256 matches `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Re-disassembled parser `0x141057C20` and helper call sequence. Input regex at `0x141CD19C8` is `(.+?),(.+?),(.+?)`; after matcher processing the parser invokes `0x14008F9B0`, `0x1400D7BB0`, and `0x14008F300`, then computes a separate downstream 0x18-byte record-vector count at `0x141058039`.
+- Correct boundary: downstream record 3 (`+0x48`) is conditionally string-copied/appended through `0x14008ECB0` and `0x14002AFF0`; it is not converted by `atoi`.
+- Downstream record 4 (`+0x60`) is selected only when count > 4 and passed through CRT `atoi` at instruction `0x141058248`, feeding the first native tree key. Record 5 (`+0x78`) is selected only when count > 5 and passed through `atoi` at `0x14105858C`, feeding a second tree key. When the thresholds are not met, the code uses a fallback value.
+- The record producers/semantics are not identified, and no direct mapping to `2025Atelier,45,47` columns is established. The old claim that capture 3 / TypeID47 is a numeric native key is withdrawn.
+- Updated the native parser report, NameDispatch §25, selector parameter §11.4, selector descriptor cross-check §8, Control Separation, Feature Matrix, Frontier §40, NEXT_TASKS and continuity record. No production Server/DB/protocol change.
+- The selector resource discovery itself is unchanged: Research main revision `b3d8e191e06aadc5932c1b74cd3066180571bceb` still contains two active `2025Atelier` ImageButton descriptors and the catalogue row.

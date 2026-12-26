@@ -84,7 +84,7 @@ ok(parserTrace.includes('Result record 3') &&
    parserTrace.includes('`+0x48`') &&
    parserTrace.includes('`0x14008ECB0`') &&
    parserTrace.includes('`0x14002AFF0`') &&
-   parserTrace.includes('String data'),
+   parserTrace.includes('String data is appended here'),
    'parser trace must distinguish result record 3 string handling from the numeric key paths');
 ok(parserTrace.includes('Result record 4') &&
    parserTrace.includes('`+0x60`') &&

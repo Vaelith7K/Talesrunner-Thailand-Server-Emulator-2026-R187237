@@ -255,3 +255,13 @@ The selector guard now also checks Main_Frame vs Lobby root identity, nine SubLo
 ## 2026-12-26 — G01 parser field-mapping correction
 
 - **Parser correction:** result record 3 (`+0x48`) is string data; records 4 (`+0x60`) and 5 (`+0x78`) independently feed two numeric tree keys. Their producer/meaning is unknown, so neither is mapped to CSV values 45 or 47. Do not claim `EVENT_CHANNEL_TYPE=47` is a numeric tree key. See Frontier §40 and the corrected parser trace.
+
+
+## 2026-12-26 — G01 parser post-matcher vector and corrected key boundary
+
+- Updated [R188607_EventChannelListInfo_Native_Parser_Trace.md](../reports/R188607/R188607_EventChannelListInfo_Native_Parser_Trace.md) §§3–6, Native NameDispatch Trace §25, selector parameter ledger §11.4 and selector descriptor cross-check §8 to withdraw the unsupported “capture group 3 → atoi → TypeID47 tree key” conclusion.
+- Exact R188607 EXE: parser `0x141057C20` uses input regex `(.+?),(.+?),(.+?)`, then invokes helpers `0x14008F9B0`, `0x1400D7BB0` and `0x14008F300` before counting the downstream 0x18-byte record vector at `0x141058039`. The downstream indices cannot be equated with regex capture indices without tracing those helper transformations.
+- Result index 3 (`+0x48`), conditional on count > 3, is string-copied/appended. Result index 4 (`+0x60`), conditional on count > 4, feeds the first tree key via `atoi` call instruction `0x141058248`. Result index 5 (`+0x78`), conditional on count > 5, feeds a second tree key via `atoi` at `0x14105858C`. The exact producer/meaning of records 3–5 and mapping to CSV columns remain unproven.
+- For `2025Atelier,45,47`, the header still defines field 3 as `EVENT_CHANNEL_TYPE`, but its text `47` is not proven to be either numeric key. Independent TypeID47 factory support remains a separate confirmed fact. No Server opcode/ACK/PartyType/LOGIN_OK/DB change is justified.
+- **Next G01 trace:** resolve the producer/descriptor conversion chain into the downstream 0x18-byte vector and the source of records 4/5; trace the consumer of order `45`; trace the first-field `2025Atelier` binding to one runtime selector descriptor; then close selected-row callback → TypeID47 vtable slot `+0x90`. Keep duplicate choice, installed path resolution and the visible EventChannelBtn callback as independent open edges.
+- This is static Client binary analysis/documentation only. No C# build, Server runtime, DB runtime or live Client click test was performed.

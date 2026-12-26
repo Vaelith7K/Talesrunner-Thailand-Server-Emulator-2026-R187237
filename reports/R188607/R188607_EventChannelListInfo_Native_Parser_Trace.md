@@ -50,7 +50,7 @@ At `0x141058039–0x141058063`, the parser computes the downstream vector's reco
 - When the downstream vector contains more than three records, the parser selects result record index 3 at base `+0x48`; the selection is visible at `0x141058303–0x141058314`.
 - Helper `0x14008ECB0` copies that record's range into a string.
 - The parser walks the resulting string to its terminator and appends it to the output string object at `[rsp+0x178]` through `0x14002AFF0` (call at `0x141058345`).
-- This is a string-data path. It is not passed through the imported `atoi` call.
+- String data is appended here. This is not the imported `atoi` path.
 
 The exact semantic name of downstream result record 3, and whether it corresponds directly to one of the CSV columns or to a transformed/combined descriptor value, are not established. Do not label result index 3 as “regex capture group 3” merely because the input regex has three captures.
 
@@ -58,17 +58,17 @@ The exact semantic name of downstream result record 3, and whether it correspond
 
 ### Result record 4 / first native tree
 
-- The code tests the downstream vector count against 4 at `0x14105808E`. Only when the count is greater than 4 does it select base `+0x60` (record index 4) at `0x141058093`; otherwise it uses the fallback object at `[rsp+0x120]`.
+- The code tests the downstream vector count against 4 at `0x14105808E`. When the downstream count is greater than 4, it selects base `+0x60` (record index 4) at `0x141058093`; otherwise it uses the fallback object at `[rsp+0x120]`.
 - The selected text is copied to a temporary string. The CRT `atoi` IAT slot is `0x141C67320`; the first call instruction is at `0x141058248`.
 - The returned integer is stored at `[rsp+0x88]`. It becomes the key at node offset `+0x20` for the first native tree; the node allocation is 0x50 bytes and insertion uses `0x14002A880` (call at `0x14105870C`).
 
 ### Result record 5 / second native tree
 
-- The code tests the downstream vector count against 5 at `0x1410583D4`. Only when the count is greater than 5 does it select base `+0x78` (record index 5) at `0x1410583D7`; otherwise it uses the same fallback object at `[rsp+0x120]`.
+- The code tests the downstream vector count against 5 at `0x1410583D4`. When the downstream count is greater than 5, it selects base `+0x78` (record index 5) at `0x1410583D7`; otherwise it uses the same fallback object at `[rsp+0x120]`.
 - The selected text is passed through the same CRT `atoi` IAT slot `0x141C67320`, with the second call instruction at `0x14105858C`.
 - The returned integer is stored at `[rsp+0x170]` and is then used as the key at node offset `+0x20` for a second native tree. Its node allocation is 0x48 bytes and insertion also uses `0x14002A880` (call at `0x141058824`).
 
-These are two separate, conditional numeric-key paths. Their downstream record producers and business meanings have not been identified. The current evidence does not map result records 4 or 5 to CSV order `45`, `EVENT_CHANNEL_TYPE=47`, or any other source column.
+These are two separate, conditional numeric-key paths. The producer/meaning of downstream records 4 and 5 and their business meanings have not been identified. The current evidence does not map result records 4 or 5 to CSV order `45`, `EVENT_CHANNEL_TYPE=47`, or any other source column.
 
 ## 6. Evidence boundary and follow-up
 
@@ -76,7 +76,7 @@ These are two separate, conditional numeric-key paths. Their downstream record p
 
 **Not confirmed:** how the downstream vector is produced from the regex/descriptor helpers; the semantic source of result records 3/4/5; any mapping of the two numeric keys to CSV values `45` or `47`; the order-45 consumer; the first-field-to-active-GUI-control binding; which duplicate `2025Atelier` descriptor is live; and the selected-row callback to TypeID47 vtable slot `+0x90`.
 
-For `2025Atelier,45,47`, the third CSV field remains source-labelled `EVENT_CHANNEL_TYPE` and its text value is `47`, but the parser trace does **not** prove that `47` is either numeric tree key. Static TypeID47 factory support and the separate catalogue row remain valid; the previously claimed numeric-index link is withdrawn.
+For `2025Atelier,45,47`, the third CSV field remains source-labelled `EVENT_CHANNEL_TYPE` and its text value is `47`, but the parser trace does **not** prove that `EVENT_CHANNEL_TYPE=47` is either numeric tree key. Static TypeID47 factory support and the separate catalogue row remain valid; the previously claimed numeric-index link is withdrawn.
 
 This Client-side parser trace does not define a wire opcode, Server ACK, PartyType, schedule, reward or DB field. No Server implementation change is justified by this evidence alone. No C# build, deployed Server test, DB runtime query or live Client click test was performed.
 

@@ -1013,10 +1013,10 @@ This supersedes §38's statement that both +0x168 and +0xD8 were wholly unnamed.
 
 Disassembly correction to §§25/38 and selector parameter §11.4:
 
-- Regex at `0x141CD19C8` is `(.+?),(.+?),(.+?)`.
-- Result record index 3 (`+0x48`) is extracted/appended as string data via `0x14008ECB0` / `0x14002AFF0`; it is not the `atoi` path.
-- Result record index 4 (`+0x60`) is converted by `atoi` at `0x14105824C` and provides the first native tree key.
-- Result record index 5 (`+0x78`) is converted by `atoi` at `0x14105858C` and provides the second native tree key.
-- The producer/semantics of result records 4/5 are not mapped to CSV fields. For `2025Atelier,45,47`, third capture text is `47` and follows the string path. Therefore **do not claim that EVENT_CHANNEL_TYPE 47 is either numeric tree key**.
+- The input regex at `0x141CD19C8` is `(.+?),(.+?),(.+?)`, but the parser invokes conversion/descriptor helpers `0x14008F9B0`, `0x1400D7BB0` and `0x14008F300` before it counts the downstream 0x18-byte record vector at `0x141058039`. The later vector indices are not proven to be raw regex capture indices.
+- Result record index 3 (`+0x48`), when downstream count > 3, is copied/appended as string data via `0x14008ECB0` / `0x14002AFF0`; it is not the `atoi` path.
+- Result record index 4 (`+0x60`), only when downstream count > 4, is converted by CRT `atoi` at instruction `0x141058248` (IAT `0x141C67320`) and provides the first native tree key. When count <= 4, the fallback object at `[rsp+0x120]` is used.
+- Result record index 5 (`+0x78`), only when downstream count > 5, is converted by `atoi` at `0x14105858C` and provides the second native tree key. When count <= 5, the same fallback object is used.
+- The producer/semantics of downstream records 3–5 are not mapped to CSV fields. For `2025Atelier,45,47`, third capture text is `47` and follows the downstream string path. Therefore **do not claim that EVENT_CHANNEL_TYPE 47 is either numeric tree key**.
 
-This correction supersedes the prior numeric TypeID interpretation. Exact callsite and field proof: [EventChannelListInfo Native Parser Trace](R188607_EventChannelListInfo_Native_Parser_Trace.md) §§3–5. Next: trace the producer of result records `+0x60` and `+0x78`, identify their data domain, then map either to the source row only if a direct data path supports it. Do not guess that they equal CSV order 45 or TypeID 47.
+This correction supersedes the prior numeric TypeID interpretation. Exact callsite and field proof: [EventChannelListInfo Native Parser Trace](R188607_EventChannelListInfo_Native_Parser_Trace.md) §§3–6. Next: trace the producer chain feeding the downstream vector (helpers `0x14008F9B0`, `0x1400D7BB0`, `0x14008F300`), identify the origin/domain of records `+0x60` / `+0x78`, and independently trace the consumer of order `45` and the first-field `2025Atelier` binding. Map those records to source columns only if a direct data-flow link supports it. Do not guess that they equal CSV order 45 or TypeID 47.
