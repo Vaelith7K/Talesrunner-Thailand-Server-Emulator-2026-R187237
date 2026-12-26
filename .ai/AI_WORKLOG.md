@@ -5467,3 +5467,29 @@ No production C#, opcode mapping, ACK serializer, SQL/DB, PartyType, LOGIN_OK or
 - This supersedes the immediately preceding provisional same-day conclusion that CSV mapping was unproven. Updated dedicated parser trace, selector parameter ledger §11.4, descriptor cross-check §8, Native NameDispatch §25, Frontier §41, Matrix, Control Separation, NEXT_TASKS and Continuity.
 - Next: trace both tree lookup consumers and the `2025Atelier` name-to-GUI descriptor binding; then selected-row callback → TypeID47 factory slot `+0x90`. Keep visible EventChannelBtn registration and installed resource path/overlay independent.
 - No Server opcode/ACK/DB handler was modified. No C# build, DB runtime, deployed Server start or live Client click test was performed.
+
+
+## 2026-12-26 — G01 dual-index parser and child selection-state consumer trace
+
+### Client/source identity
+- Exact R188607 executable SHA-256: 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4.
+- Research main revision: b3d8e191e06aadc5932c1b74cd3066180571bceb; EventChannelListInfo row 2025Atelier,45,47.
+
+### Parser data layout/lifetime
+- Lobby load: 0x14123BB47 → 0x141058AB0 → parser 0x141057C20; outer catalogue global 0x142B40AD0, parser state at outer +0x40.
+- Parser-state +0/+8/+0x10 is vector begin/end/capacity; +0x18 (outer +0x58) is persistent TypeID-keyed RB-tree sentinel.
+- Temporary stack RB tree [rsp+0xE0] uses 0x50-byte nodes keyed by CSV order (capture2). Payload contains TypeID and control name. The parser walks it ascending and flattens 0x28-byte vector records {DWORD TypeID at +0, std::string control name at +8}; then frees the temporary tree.
+- Persistent type tree is separately built with 0x48-byte nodes keyed TypeID at +0x20. For the source row, order/key1=45; Event Channel TypeID/key2=47.
+
+### Builder and activation
+- EventChannelBtn branch calls builder 0x1410620D0 at 0x141243039, RCX=[CTRLobbyUI+0x2C80], EDX=1, after showing the preloaded child.
+- Builder guards child root +0x10, takes catalogue from child context +0x18, iterates vector at catalogue +0x40/+0x48 using 0x28-byte records, resolves name via 0x1416D6E10, runs preflight 0x141058C50, then factory 0x141059330.
+- It inserts name→TypeID/control association into child context map +0x20 through 0x141063960 / call 0x14106235F. Map nodes are 0x70 bytes, key name +0x20, TypeID +0x40, GUI pointer +0x48 and copied name +0x50. Existing equal names are reused; this is not callback registration.
+- Because caller passes EDX=1, second phase uses selected-name state child context +0x40. Matching map entry is copied by 0x141062ED0 into context +0x30; TypeID dispatcher 0x141059540 is called at 0x141062651; AL=1 triggers control setter 0x1416D4610(true) and stores active TypeID/control pointer at +0x30/+0x38.
+- A separate old selection may be cleared through 0x1416D4610(false) at 0x14106246F before matching.
+
+### Next frontier and non-claims
+- **Next:** xref reads/writes of child-context selected-name string +0x40; trace the writer to a concrete GUI event/command and loaded control identity/2025Atelier descriptor.
+- Still open: active/hit-tested choice of duplicate 2025Atelier descriptors, visible parent EventChannelBtn input/callback registration, installed-resource resolver output/overlay, and a live click correlation.
+- Do not conflate temporary order tree, persistent TypeID parser tree, child name map, TypeID dispatcher lookup tree, callback map or control-state setter. No direct identity link is proven between the dispatcher tree and parser tree.
+- No Server/DB source, opcode, ACK, PartyType, LOGIN_OK or runtime config changed. No build, database runtime, deployed-server or live-client test performed.

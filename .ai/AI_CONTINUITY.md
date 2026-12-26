@@ -837,3 +837,22 @@ This supersedes the preceding provisional parser conclusion. Helper `0x14008EBB0
 Research row `2025Atelier,45,47`: capture1 = control name `2025Atelier`; capture2 `45` = first native tree key; capture3 `47` = second native tree key. Source header labels capture3 `EVENT_CHANNEL_TYPE`. This proves parser-to-tree mapping for resource key47, but does not make it a raw wire opcode, PartyType or TeamIndex value.
 
 Remaining G01 edges: first/second tree lookup consumers; name-to-active-duplicate GUI binding; row callback to TypeID47 factory/vtable slot `+0x90`; visible EventChannelBtn click registration; installed resource path/overlay. Do not change Server opcode/ACK/DB from this static Client evidence. See Frontier §41 and the dedicated parser trace.
+
+
+## 2026-12-26 — G01 parser vector, child association map and activation second phase
+
+The parser's dual-index construction and the Event Channel builder are now traced to the next selection-state boundary:
+
+- EventChannelListInfo parser state is passed as outer catalogue object +0x40. Parser-state +0/+8/+0x10 is vector begin/end/capacity; +0x18 (outer +0x58) is the persistent TypeID RB-tree sentinel.
+- A temporary stack RB tree at [rsp+0xE0] is keyed by CSV order (capture2) using 0x50-byte nodes. After parsing, it is traversed in ascending order and flattened into 0x28-byte vector records: TypeID DWORD at +0, control-name std::string at +8. The temporary tree is destroyed; the TypeID-keyed RB tree is separate and persistent.
+- For 2025Atelier,45,47, order 45 sorts the row; TypeID/Event Channel key 47 is in the output record alongside control name 2025Atelier.
+- EventChannelBtn calls builder 0x1410620D0 at 0x141243039 with child context [CTRLobbyUI+0x2C80], EDX=1. Builder checks child root +0x10, catalogue at context +0x18, reads vector at catalogue +0x40/+0x48, resolves control names through 0x1416D6E10, applies pre-factory 0x141058C50, then invokes TypeID factory 0x141059330.
+- Builder creates a name-keyed map in child context +0x20 via 0x141063960 (call 0x14106235F). 0x70-byte nodes contain string key +0x20, TypeID +0x40, GUI-control pointer +0x48, and secondary name string +0x50; equal names resolve to an existing node.
+- With EDX=1, its second phase checks selected-name state at child context +0x40. A matching map entry is copied by 0x141062ED0 into +0x30, sent to TypeID dispatcher 0x141059540, and on AL=1 activates the control through 0x1416D4610(true), storing TypeID/control pointer at +0x30/+0x38.
+- The dispatcher TypeID lookup tree is not assumed identical to the parser's persistent TypeID/name tree at catalogue +0x58. The name map, TypeID dispatcher and control-state setter are separate stages.
+
+**Current proof boundary:** parser vector, child-name lookup, preflight, TypeID factory, name→control association map and selected-name→TypeID activation are statically confirmed. Still open is the writer of child-context selected-name +0x40, the actual GUI event/command that updates it from a hit-tested 2025Atelier row, which duplicate descriptor is active, visible EventChannelBtn callback registration, and installed-resource runtime resolution. Do not call 0x141063960 callback registration or 0x141059540 a mouse callback.
+
+**Next G01 action:** xref all reads/writes of child-context +0x40; identify its writer and the concrete GUI event/command handler; bind that input to the loaded control identity/descriptor for 2025Atelier. Keep visible parent EventChannelBtn callback registration and installed resource resolution as separate proof tasks. Do not repeat regex mapping, parser storage layout or Main_Frame root identity.
+
+No Server protocol/opcode/ACK/DB/PartyType/LOGIN_OK/configuration was changed. No C# build, DB runtime, deployed Server test or live Client click test was performed. See Frontier §42, Parser Trace §§7–9 and Native NameDispatch §27.

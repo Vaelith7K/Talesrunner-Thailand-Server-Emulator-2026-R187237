@@ -268,3 +268,12 @@ The selector GUI descriptor and its two active `2025Atelier` records are confirm
 The Client parser's match-result accessor proves the source-field mapping. Logical regex result0 is the full input line at absolute vector slot2; slots3/4/5 are capture groups1/2/3. For `2025Atelier,45,47`, capture1 is the control-name string `2025Atelier`; capture2 becomes first native-tree key `45`; capture3 becomes second native-tree key `47`. The Research header labels capture3 `EVENT_CHANNEL_TYPE`. Thus 47 is a Client resource-tree key, not a wire opcode, PartyType or TeamIndex value.
 
 The earlier statement in this report that the parser could not map 47 to a numeric tree key is superseded. Continue with both tree lookup consumers, name-to-duplicate-GUI-descriptor binding, and selected-row callback to TypeID47 factory/slot `+0x90`. Visible Lobby EventChannelBtn callback registration and installed path/overlay remain separate unresolved edges. No Server opcode/ACK/DB change follows from this parser mapping alone.
+
+
+## 2026-12-26 — EventChannelListInfo consumer and selected-name activation
+
+The parser-to-builder consumer is now statically traced. The parser creates a temporary order tree (keyed by capture2/order 45) and flattens it to 0x28-byte records {TypeID, control-name}; its persistent TypeID tree is separately rooted at catalogue outer +0x58. EventChannelBtn calls 0x1410620D0 at 0x141243039 with child context [CTRLobbyUI+0x2C80] and EDX=1. The builder iterates vector +0x40/+0x48, resolves each name through 0x1416D6E10, applies 0x141058C50, calls TypeID factory 0x141059330, then stores name→TypeID/control associations in child context +0x20 via 0x141063960.
+
+With EDX=1, the builder's second phase compares the current selected-name state childContext+0x40 against those map keys. A match is copied through 0x141062ED0, sent to TypeID dispatcher 0x141059540, and when AL=1 activates the GUI control with 0x1416D4610(true), saving selected TypeID/control at context +0x30/+0x38. This is a native selected-name activation path, not a mouse callback proof.
+
+**Open:** identify the writer/source of childContext+0x40; connect it to the concrete selector row event/command and hit-tested 2025Atelier descriptor. Duplicate descriptor selection, visible EventChannelBtn input callback, installed path/overlay and live Client click remain unproven. Do not treat map insertion, TypeID dispatcher or control setter as event registration. No Server protocol/ACK/DB change follows from this static GUI evidence.

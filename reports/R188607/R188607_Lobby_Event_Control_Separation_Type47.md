@@ -645,3 +645,14 @@ This correction does not change the already-proven Research descriptor evidence:
 Helper `0x14008EBB0` maps logical match result `n` to absolute vector slot `n+2`; matcher `0x1400D7BB0` checks logical result0 against the whole input line. Thus slots3/4/5 are captures1/2/3. For `2025Atelier,45,47`, capture1 is control name, capture2 `45` is inserted into the first native tree, capture3 `47` is inserted into the second; source header labels capture3 `EVENT_CHANNEL_TYPE`.
 
 This supersedes the prior statement that neither numeric key mapped to CSV fields. It still does not prove which duplicate ImageButton is hit-tested, that the selected-row callback executes, or that EventChannelBtn has a registered native click callback. Client resource key47 remains distinct from wire opcode47 and PartyType. No Server wire/DB implementation change was made.
+
+
+## 2026-12-26 — G01 vector consumer / selected-name writer frontier
+
+The EventChannelListInfo mapping and builder consumer are confirmed:
+- order 45 is used to sort a temporary stack RB tree, which is flattened into a 0x28-byte vector of {TypeID, control-name};
+- persistent TypeID tree is a separate object at catalogue +0x58;
+- EventChannelBtn calls 0x1410620D0 at 0x141243039; it iterates the vector, resolves GUI child names, applies 0x141058C50, calls factory 0x141059330, and inserts a name-keyed association map through 0x141063960;
+- EDX=1 enters a second phase that reads selected name from childContext+0x40, matches a name-map entry, copies the TypeID/control/name tuple via 0x141062ED0, calls dispatcher 0x141059540, and if AL=1 sets the matched control with 0x1416D4610(true).
+
+**Next active G01 task:** find all xrefs to childContext+0x40 and identify the writer/producer. Follow the writer to the actual selector GUI event/command and connect that event to the hit-tested 2025Atelier ImageButton. Keep these as distinct proof edges: name-map population, selected-name producer, TypeID dispatcher, parent EventChannelBtn click registration, duplicate descriptor choice, installed resource resolver. Do not repeat Parser Index or Main_Frame root work. No Server opcode/ACK/DB changes and no live click/build test.
