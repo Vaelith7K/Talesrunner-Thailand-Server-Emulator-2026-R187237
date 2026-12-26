@@ -828,3 +828,12 @@ Do not map either the RankAck-labelled routine or legacy TeamPoint raw426 to raw
 ## 2026-12-26 — Native parser field-mapping correction
 
 A follow-up disassembly review invalidated the earlier inference that the third CSV capture (`EVENT_CHANNEL_TYPE=47`) was passed to `atoi`. The parser first invokes helper/conversion calls `0x14008F9B0`, `0x1400D7BB0` and `0x14008F300`, then counts a downstream 0x18-byte record vector at `0x141058039`; those downstream indices are not proven to equal raw regex capture indices. Result index 3 at `+0x48` (when present) is copied/appended as string data. Result index 4 at `+0x60` (only when count > 4) feeds the first tree key through `atoi` at instruction `0x141058248`; result index 5 at `+0x78` (only when count > 5) feeds a second tree key through `atoi` at `0x14105858C`. The origin/meaning of records 3–5 is not known; records 4 and 5 are the conditional numeric-key sources, but neither is mapped to CSV columns `45` or `47`. The numeric-TypeID conclusion is withdrawn. Use Frontier §40 and the corrected parser report. Do not change Server ACKs or map selector TypeID 47 to an opcode based on this parser.
+
+
+## 2026-12-26 — G01 match-result index mapping confirmed
+
+This supersedes the preceding provisional parser conclusion. Helper `0x14008EBB0` maps logical result index `n` to absolute vector slot `n+2`; matcher `0x1400D7BB0` requests logical result0 and compares begin/end with the entire input line. Absolute slot2 is full match; slots3/4/5 are regex capture groups1/2/3.
+
+Research row `2025Atelier,45,47`: capture1 = control name `2025Atelier`; capture2 `45` = first native tree key; capture3 `47` = second native tree key. Source header labels capture3 `EVENT_CHANNEL_TYPE`. This proves parser-to-tree mapping for resource key47, but does not make it a raw wire opcode, PartyType or TeamIndex value.
+
+Remaining G01 edges: first/second tree lookup consumers; name-to-active-duplicate GUI binding; row callback to TypeID47 factory/vtable slot `+0x90`; visible EventChannelBtn click registration; installed resource path/overlay. Do not change Server opcode/ACK/DB from this static Client evidence. See Frontier §41 and the dedicated parser trace.

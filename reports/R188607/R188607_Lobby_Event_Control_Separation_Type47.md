@@ -638,3 +638,10 @@ The parser report's earlier claim that regex capture group 3 (`EVENT_CHANNEL_TYP
 The producer/meaning of downstream records 3–5 is unresolved. Neither numeric value is mapped to source-column `45` or `47`; the third CSV capture text `47` follows the string-handling path in the inspected trace. The source header still labels the third column `EVENT_CHANNEL_TYPE`, and independent TypeID47 factory support remains valid. Do not claim that 47 is a numeric tree key.
 
 This correction does not change the already-proven Research descriptor evidence: two active `2025Atelier` ImageButton descriptors are present, but duplicate selection, row binding, visible callback registration, the selected-row callback, and installed resource resolution remain open. See [EventChannelListInfo Native Parser Trace](R188607_EventChannelListInfo_Native_Parser_Trace.md) §§3–6 and [Selector Descriptor Cross-Check](R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md) §8.
+
+
+## 2026-12-26 — G01 selector catalogue native-key mapping confirmed
+
+Helper `0x14008EBB0` maps logical match result `n` to absolute vector slot `n+2`; matcher `0x1400D7BB0` checks logical result0 against the whole input line. Thus slots3/4/5 are captures1/2/3. For `2025Atelier,45,47`, capture1 is control name, capture2 `45` is inserted into the first native tree, capture3 `47` is inserted into the second; source header labels capture3 `EVENT_CHANNEL_TYPE`.
+
+This supersedes the prior statement that neither numeric key mapped to CSV fields. It still does not prove which duplicate ImageButton is hit-tested, that the selected-row callback executes, or that EventChannelBtn has a registered native click callback. Client resource key47 remains distinct from wire opcode47 and PartyType. No Server wire/DB implementation change was made.

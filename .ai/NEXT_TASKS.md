@@ -265,3 +265,12 @@ The selector guard now also checks Main_Frame vs Lobby root identity, nine SubLo
 - For `2025Atelier,45,47`, the header still defines field 3 as `EVENT_CHANNEL_TYPE`, but its text `47` is not proven to be either numeric key. Independent TypeID47 factory support remains a separate confirmed fact. No Server opcode/ACK/PartyType/LOGIN_OK/DB change is justified.
 - **Next G01 trace:** resolve the producer/descriptor conversion chain into the downstream 0x18-byte vector and the source of records 4/5; trace the consumer of order `45`; trace the first-field `2025Atelier` binding to one runtime selector descriptor; then close selected-row callback → TypeID47 vtable slot `+0x90`. Keep duplicate choice, installed path resolution and the visible EventChannelBtn callback as independent open edges.
 - This is static Client binary analysis/documentation only. No C# build, Server runtime, DB runtime or live Client click test was performed.
+
+
+## 2026-12-26 — G01 match-result index mapping confirmed
+
+Supersedes the previous provisional note that capture-to-tree mapping remained unproven. Helper `0x14008EBB0` adds 2 to a logical regex result index; matcher `0x1400D7BB0` requests logical result0 and compares begin/end with the whole line. Absolute slot2 is full match; slots3/4/5 are capture groups1/2/3.
+
+For `2025Atelier,45,47`: group1 is control name `2025Atelier`; group2 `45` feeds the first native tree; group3 `47` feeds the second native tree. Source header names field3 `EVENT_CHANNEL_TYPE`. Resource key47 is not raw opcode47, PartyType148/149 or TeamIndex1=148.
+
+**Next G01 task:** trace both native-tree lookup consumers; bind `2025Atelier` to one of the duplicate active GUI descriptors; follow selected-row callback to TypeID47 factory/vtable slot `+0x90`. Continue separately with visible EventChannelBtn callback registration and installed resource resolution. No opcode/ACK/DB/LOGIN_OK change; no build or live Client test.

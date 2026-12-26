@@ -5456,3 +5456,14 @@ No production C#, opcode mapping, ACK serializer, SQL/DB, PartyType, LOGIN_OK or
 - The record producers/semantics are not identified, and no direct mapping to `2025Atelier,45,47` columns is established. The old claim that capture 3 / TypeID47 is a numeric native key is withdrawn.
 - Updated the native parser report, NameDispatch §25, selector parameter §11.4, selector descriptor cross-check §8, Control Separation, Feature Matrix, Frontier §40, NEXT_TASKS and continuity record. No production Server/DB/protocol change.
 - The selector resource discovery itself is unchanged: Research main revision `b3d8e191e06aadc5932c1b74cd3066180571bceb` still contains two active `2025Atelier` ImageButton descriptors and the catalogue row.
+
+
+## 2026-12-26 — G01 EventChannelListInfo match-result offset disassembly correction
+
+- Re-opened the exact R188607 EXE (SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`) and traced the result accessor plus matcher caller.
+- Helper `0x14008EBB0` adds 2 to logical match-result index and returns the corresponding 0x18-byte record. Matcher `0x1400D7BB0` requests logical result0 and checks its begin/end equal the entire input line; absolute slot2 is the full match.
+- With regex `(.+?),(.+?),(.+?)`, absolute slots3/4/5 are captures1/2/3. Capture1 is copied as the control-name string; capture2 is passed through `atoi` at `0x141058248` and inserted as first tree key; capture3 is passed through `atoi` at `0x14105858C` and inserted as second tree key.
+- Research row `2025Atelier,45,47`: name=`2025Atelier`; order/key1=`45`; `EVENT_CHANNEL_TYPE`/key2=`47`. Key47 is a Client resource-tree key, not raw wire opcode47, PartyType148/149 or TeamIndex1=148.
+- This supersedes the immediately preceding provisional same-day conclusion that CSV mapping was unproven. Updated dedicated parser trace, selector parameter ledger §11.4, descriptor cross-check §8, Native NameDispatch §25, Frontier §41, Matrix, Control Separation, NEXT_TASKS and Continuity.
+- Next: trace both tree lookup consumers and the `2025Atelier` name-to-GUI descriptor binding; then selected-row callback → TypeID47 factory slot `+0x90`. Keep visible EventChannelBtn registration and installed resource path/overlay independent.
+- No Server opcode/ACK/DB handler was modified. No C# build, DB runtime, deployed Server start or live Client click test was performed.

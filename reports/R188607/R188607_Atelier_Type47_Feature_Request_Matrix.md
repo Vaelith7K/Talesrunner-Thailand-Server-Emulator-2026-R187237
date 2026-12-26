@@ -261,3 +261,10 @@ The remaining unknowns are the visible EventChannelBtn ImageButton callback regi
 The parser no longer supports the earlier inference that CSV capture 3 (`EVENT_CHANNEL_TYPE=47`) is converted to a numeric tree key. The native code processes a downstream 0x18-byte record vector after helper transformations: result record 3 (`+0x48`) is string-handled; result records 4 (`+0x60`) and 5 (`+0x78`) conditionally feed two different numeric tree keys, with their producers and source-column mapping still unknown. The first `atoi` call is at instruction `0x141058248`; the second is at `0x14105858C`. Do not map these values to catalogue order 45 or TypeID47 without a direct data-flow link.
 
 The selector GUI descriptor and its two active `2025Atelier` records are confirmed in Research; the visible callback registration, active duplicate choice, descriptor-to-TypeID47 binding and selected-row callback remain unresolved. See [EventChannelListInfo Native Parser Trace](R188607_EventChannelListInfo_Native_Parser_Trace.md) and [Selector Descriptor Cross-Check](R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md).
+
+
+## 2026-12-26 — Selector catalogue native-key mapping resolved
+
+The Client parser's match-result accessor proves the source-field mapping. Logical regex result0 is the full input line at absolute vector slot2; slots3/4/5 are capture groups1/2/3. For `2025Atelier,45,47`, capture1 is the control-name string `2025Atelier`; capture2 becomes first native-tree key `45`; capture3 becomes second native-tree key `47`. The Research header labels capture3 `EVENT_CHANNEL_TYPE`. Thus 47 is a Client resource-tree key, not a wire opcode, PartyType or TeamIndex value.
+
+The earlier statement in this report that the parser could not map 47 to a numeric tree key is superseded. Continue with both tree lookup consumers, name-to-duplicate-GUI-descriptor binding, and selected-row callback to TypeID47 factory/slot `+0x90`. Visible Lobby EventChannelBtn callback registration and installed path/overlay remain separate unresolved edges. No Server opcode/ACK/DB change follows from this parser mapping alone.
