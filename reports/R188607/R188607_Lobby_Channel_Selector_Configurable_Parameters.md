@@ -378,17 +378,10 @@ The `2025Atelier` descriptor and matching catalogue row prove a static resource/
 
 No date, schedule, timezone, probability, reward threshold or server-side switch is added by this section. `NpcMatchMode=0` remains raw data with unknown meaning. Do not change it to force visibility. Cross-reference [R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md](R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md).
 
-### 11.4 Corrected native parser evidence
+### 11.4 Confirmed native regex-capture and tree-key mapping
 
-The previous statement in this subsection that capture group 3 was converted with `atoi` and used as a numeric TypeID key is withdrawn. The instruction-level trace distinguishes the input regex from a later, transformed 0x18-byte record vector.
+Helper `0x14008EBB0` maps logical match-result index `n` to absolute vector slot `n+2`; matcher `0x1400D7BB0` requests logical index 0 and compares its begin/end with the whole input-line bounds. Absolute slot 2 is the full match; slots 3/4/5 are capture groups 1/2/3 for regex `(.+?),(.+?),(.+?)`.
 
-- The Client loads `script/EventChannelListInfo.txt` from the path literal at VA `0x141ECE950`; Lobby initialization calls loader `0x141058AB0` at `0x14123BB47`, whose parser body is `0x141057C20`.
-- The input regex at `0x141CD19C8` is `(.+?),(.+?),(.+?)`, with three comma-separated captures.
-- The parser passes through `0x14008F9B0`, `0x1400D7BB0` and `0x14008F300` before it counts the downstream vector at `0x141058039`. That vector uses 0x18-byte records; its indices must not be equated directly with raw regex capture indices without tracing the conversion pipeline.
-- When the downstream count is greater than 3, result record 3 (`+0x48`) is copied by `0x14008ECB0` and appended as string data by `0x14002AFF0`. For row `2025Atelier,45,47`, the third capture text is `47`; this evidence places that selected downstream string on the string path, not the `atoi` path.
-- When count is greater than 4, result record 4 (`+0x60`) is converted through the CRT `atoi` IAT `0x141C67320` at call instruction `0x141058248` and supplies a key to the first native tree. If the count is not greater than 4, a fallback value is used.
-- When count is greater than 5, result record 5 (`+0x78`) is converted through the same IAT at `0x14105858C` and supplies a key to the second native tree. If the count is not greater than 5, a fallback value is used.
+For Research row `2025Atelier,45,47`: group1 / slot3 (`+0x48`) is string `2025Atelier`; group2 / slot4 (`+0x60`) passes `atoi` at `0x141058248` and inserts order `45` into the first native tree; group3 / slot5 (`+0x78`) passes `atoi` at `0x14105858C` and inserts `47` into the second native tree. The source header labels group3 `EVENT_CHANNEL_TYPE`.
 
-The producer/meaning of downstream records 3–5 is still unresolved, and there is no proved mapping from numeric records 4/5 to CSV order `45` or `EVENT_CHANNEL_TYPE=47`. The source header still identifies `47` as the Event Channel type value, and the independent TypeID47 factory evidence remains valid. Do not claim TypeID 47 is a numeric native tree key.
-
-Full instruction boundary and data-flow caveats: [R188607_EventChannelListInfo_Native_Parser_Trace.md](R188607_EventChannelListInfo_Native_Parser_Trace.md) §§3–6. This correction does not authorize an opcode, ACK, PartyType, DB, schedule or reward change.
+Thus Client resource key 47 is proven to be the second tree's numeric key for this row. It is not raw opcode 47, PartyType 148/149 or TeamIndex1=148. Tree lookup consumers and the selector GUI row-click callback remain open. See the dedicated EventChannelListInfo parser trace §§3–7. No Server opcode/ACK/DB/schedule/reward change follows from this static parser result.

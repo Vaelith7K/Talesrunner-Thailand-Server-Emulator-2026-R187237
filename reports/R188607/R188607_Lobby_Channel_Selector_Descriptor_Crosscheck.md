@@ -77,10 +77,10 @@ No C# build, deployed Server test, DB runtime query or live Client test was perf
 - [Callback Binding Frontier](R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md) §37.
 - [Type47 Feature Request Matrix](R188607_Atelier_Type47_Feature_Request_Matrix.md).
 
-## 8. Corrected native catalogue parser boundary
+## 8. Confirmed native regex-capture and tree-key mapping
 
-The Client's input regex is `(.+?),(.+?),(.+?)`, but the later 0x18-byte vector consumed by the native parser is processed after conversion helpers and is not proven to be the raw regex-capture array. In that downstream vector, result record 3 (`+0x48`) follows a string-copy/append path; records 4 (`+0x60`) and 5 (`+0x78`) conditionally feed two separate `atoi`/tree-key paths when the corresponding record counts exist.
+Helper `0x14008EBB0` adds 2 to a logical regex match-result index. Caller `0x1400D7BB0` requests logical index 0 and compares begin/end iterators with the whole input line; absolute slot 2 is therefore the full match. Under regex `(.+?),(.+?),(.+?)`, absolute slots 3/4/5 are captures 1/2/3.
 
-For catalogue row `2025Atelier,45,47`, `47` remains the source-labelled `EVENT_CHANNEL_TYPE` value and the independent Client TypeID47 factory path remains proven. The parser disassembly does **not** prove 47 is a numeric tree key: the producer/meaning of downstream records 4 and 5 and their mapping to CSV fields remain unresolved. Likewise, the exact order consumer for 45, the GUI control binding and selected-row callback remain open.
+For `2025Atelier,45,47`, capture1 is the control-name string; capture2 `45` passes `atoi` at `0x141058248` and is inserted into the first native tree; capture3 `47` passes `atoi` at `0x14105858C` and is inserted into the second native tree. The Research header labels capture3 `EVENT_CHANNEL_TYPE`. This proves 47 is a numeric key in the second tree, not a wire opcode, PartyType or TeamIndex value.
 
-See [R188607_EventChannelListInfo_Native_Parser_Trace.md](R188607_EventChannelListInfo_Native_Parser_Trace.md) §§3–6 and Selector Configurable Parameters §11.4.
+It does not prove which duplicate GUI descriptor is active/hit-tested, or that a visible row click reaches the TypeID47 factory. Those UI/runtime edges remain open. See the dedicated parser trace §§3–7 and Selector Configurable Parameters §11.4.

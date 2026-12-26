@@ -1020,3 +1020,14 @@ Disassembly correction to §§25/38 and selector parameter §11.4:
 - The producer/semantics of downstream records 3–5 are not mapped to CSV fields. For `2025Atelier,45,47`, third capture text is `47` and follows the downstream string path. Therefore **do not claim that EVENT_CHANNEL_TYPE 47 is either numeric tree key**.
 
 This correction supersedes the prior numeric TypeID interpretation. Exact callsite and field proof: [EventChannelListInfo Native Parser Trace](R188607_EventChannelListInfo_Native_Parser_Trace.md) §§3–6. Next: trace the producer chain feeding the downstream vector (helpers `0x14008F9B0`, `0x1400D7BB0`, `0x14008F300`), identify the origin/domain of records `+0x60` / `+0x78`, and independently trace the consumer of order `45` and the first-field `2025Atelier` binding. Map those records to source columns only if a direct data-flow link supports it. Do not guess that they equal CSV order 45 or TypeID 47.
+
+
+## 41. 2026-12-26 — EventChannelListInfo capture-to-tree mapping resolved
+
+This supersedes the provisional §40 boundary. Helper `0x14008EBB0` maps logical match-result index `n` to absolute vector slot `n+2`; matcher `0x1400D7BB0` requests logical result0 and compares begin/end with the entire input line. Absolute slot2 is full match; slots3/4/5 are capture groups1/2/3.
+
+For Research row `2025Atelier,45,47`: capture1 is the control-name string; capture2 `45` passes `atoi` at `0x141058248` and is inserted as first native-tree key; capture3 `47` passes `atoi` at `0x14105858C` and is inserted as second native-tree key. The source header calls capture3 `EVENT_CHANNEL_TYPE`.
+
+Thus `EVENT_CHANNEL_TYPE=47` is proven as a numeric key in the second Client-side tree. It remains distinct from raw opcode47, PartyType148/149 and TeamIndex1=148. Still open: consumers/lookups of both trees; `2025Atelier`→active duplicate GUI descriptor; selected-row callback→TypeID47 factory/slot `+0x90`; visible EventChannelBtn callback registration; installed resource resolution.
+
+Next investigate the tree consumers and name→GUI/row→factory edges; do not repeat the capture-offset analysis.

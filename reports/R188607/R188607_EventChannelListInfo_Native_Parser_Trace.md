@@ -1,89 +1,64 @@
-# R188607 EventChannelListInfo — Native Parser and Post-Matcher Record Map
+# R188607 EventChannelListInfo — Native Regex Capture and Tree-Key Mapping
 
 - Target Client: R188607
 - Client executable SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`
-- Research repository revision: `b3d8e191e06aadc5932c1b74cd3066180571bceb`
-- Research path: `script/eventchannellistinfo.txt`
-- Research Blob SHA: `dc0c791fc8dc394cb2e49cf7dbb3dd3521e8e3c6`
-- Server repository/branch: `Vaelith7K/Talesrunner-Thailand-Server-Emulator-2026-R187237` / `work/r187237-room-inner-opcode-compat`
-- Server source HEAD before this documentation correction: `406cbfcd510fcf2862a23476c82f9af5077940cd`
+- Research revision: `b3d8e191e06aadc5932c1b74cd3066180571bceb`
+- Source: `script/eventchannellistinfo.txt`, Blob SHA `dc0c791fc8dc394cb2e49cf7dbb3dd3521e8e3c6`
+- Previous Server branch HEAD: `9f464c82490cfea66fe2045c18832f62ef54092d`
 
-## 1. Source row and raw columns
-
-Research `script/eventchannellistinfo.txt` has a header whose decoded column labels are control name, order, and `EVENT_CHANNEL_TYPE`. The target line is exactly:
+## 1. Source row and meaning
 
 ```text
 2025Atelier,45,47
 ```
 
-| Column | Raw value | Meaning proven by source header | Native handling established by this trace |
-|---|---|---|---|
-| 1 | `2025Atelier` | Control name / identifier | Matching text exists in two active selector ImageButton descriptors; the precise runtime duplicate/binding is unresolved |
-| 2 | `45` | Order value | It is captured by the three-field row matcher; its exact native sort/order consumer is unresolved |
-| 3 | `47` | `EVENT_CHANNEL_TYPE` | It is captured as text and follows the string handling path described below; it is **not proven** to be either native numeric tree key |
+Research header columns: control name, order, `EVENT_CHANNEL_TYPE`.
 
-The source header's TypeID meaning remains distinct from raw opcode 47, PartyType 148/149, TeamIndex1=148, event PGNum, and reward IDs. Static TypeID47 factory support is an independent Client fact; it does not change the parser boundary below.
+| Column | Regex capture | Value | Client handling |
+|---|---:|---|---|
+| control name | group 1 | `2025Atelier` | String from absolute result slot 3 (`+0x48`) |
+| order | group 2 | `45` | `atoi` from absolute slot 4 (`+0x60`); first native-tree key |
+| `EVENT_CHANNEL_TYPE` | group 3 | `47` | `atoi` from absolute slot 5 (`+0x78`); second native-tree key |
 
-## 2. Lobby initialization and file loading
+The value 47 is a Client resource/tree key, not raw opcode 47, PartyType 148/149, TeamIndex1, PGNum or reward ID. The separate TypeID47 factory path maps key 47 to `CTRWinterChannel2025Dlg`; the selected-row callback into the factory remains a separate unproven edge.
 
-- Path literal: `script/EventChannelListInfo.txt`, VA `0x141ECE950`.
-- Lobby initialization callsite: `0x14123BB47`.
-- Loader/parser object constructor: `0x141058AB0`.
-- Returned object storage: global `0x142B40AD0`.
-- The loader calls parser body `0x141057C20` with the catalogue path and parser subobject. This is a native file-load path, not only an embedded path string.
-- The parser reads successive lines through `0x141A097D0` at `0x141057DB0`; it materializes the comment marker `//` at `0x141057DD5–0x141057DE0`, checks it through `0x141920F10` at `0x141057DF2`, and loops past comment lines.
+## 2. Native loader and expression
 
-## 3. Regex input versus the downstream record vector
+- Embedded path literal `script/EventChannelListInfo.txt`: VA `0x141ECE950`.
+- Lobby init `0x14123BB47` calls loader `0x141058AB0`; parser object stored at `0x142B40AD0`.
+- Parser body `0x141057C20`; line reader `0x141A097D0` at `0x141057DB0`; lines beginning `//` are skipped.
+- Regex at `0x141CD19C8`: `(.+?),(.+?),(.+?)`.
 
-At `0x141057D08–0x141057D1E`, the parser configures a matcher with the pattern at VA `0x141CD19C8`. The bytes decode exactly to:
+## 3. Logical result index to absolute vector slot
 
-```regex
-(.+?),(.+?),(.+?)
-```
+The match-result vector begins at `[rsp+0x100]`, uses 0x18-byte records, and its count is computed from begin/end at `[rsp+0x100]` / `[rsp+0x108]` at `0x141058039–0x141058063`. The parser passes that vector to `0x1400D7BB0` in the match context at `[rsp+0x1A0]`, call `0x141057FEC`.
 
-This input matcher has three comma-separated capture groups. However, the downstream 0x18-byte record vector consumed later in the function must **not** be treated as the raw regex match-result array: after matcher setup, the parser passes through conversion/descriptor helpers at `0x14008F9B0`, `0x1400D7BB0` and `0x14008F300` before counting and consuming the vector.
+Helper `0x14008EBB0` receives a logical match-result index in `edx`, adds 2, bounds-checks, and returns `begin + (index+2)*0x18`; an out-of-range request returns the fallback record at container offset `+0x20`. In `0x1400D7BB0`, calls at `0x1400D7D69` and `0x1400D7D7D` pass logical index 0. The returned record's begin/end are compared with the entire current input-line begin/end iterators at `[rbx+0x18]` and `[rbx+0x20]`. This is the full-match check.
 
-At `0x141058039–0x141058063`, the parser computes the downstream vector's record count from its begin/end pointers at `[rsp+0x100]` and `[rsp+0x108]`, using a 0x18-byte stride. The index checks at the following callsites refer to this post-matcher vector. The available static trace does not establish how each downstream record index is produced from the original three captures or any additional descriptor state.
+Thus logical result 0 (whole matched line) is absolute vector slot 2 (`+0x30`). Regex match-results put the full match at logical index 0 and marked subexpressions after it in opening-parenthesis order. With this three-group expression, absolute slots 3/4/5 (`+0x48/+0x60/+0x78`) are captures 1/2/3. This resolves the earlier ambiguity: those parser offsets correspond to capture groups despite the +2 storage offset.
 
-## 4. Result record 3 — string data, not an integer key
+## 4. Capture group 1 — control name
 
-- When the downstream vector contains more than three records, the parser selects result record index 3 at base `+0x48`; the selection is visible at `0x141058303–0x141058314`.
-- Helper `0x14008ECB0` copies that record's range into a string.
-- The parser walks the resulting string to its terminator and appends it to the output string object at `[rsp+0x178]` through `0x14002AFF0` (call at `0x141058345`).
-- String data is appended here. This is not the imported `atoi` path.
+When vector count > 3, parser selects absolute slot 3 (`+0x48`) at `0x141058303–0x141058314`. Helper `0x14008ECB0` copies its submatch range and `0x14002AFF0` appends it at `0x141058345`. Capture group 1 is `2025Atelier`.
 
-The exact semantic name of downstream result record 3, and whether it corresponds directly to one of the CSV columns or to a transformed/combined descriptor value, are not established. Do not label result index 3 as “regex capture group 3” merely because the input regex has three captures.
+## 5. Capture group 2 — order / first tree
 
-## 5. Result records 4 and 5 — conditional numeric tree keys
+When vector count > 4, parser selects absolute slot 4 (`+0x60`) at `0x141058093`; otherwise it uses fallback `[rsp+0x120]`. It converts the capture through CRT `atoi` IAT `0x141C67320`, call instruction `0x141058248`. The integer stored at `[rsp+0x88]` becomes the `+0x20` key of a 0x50-byte first-tree node inserted by `0x14002A880` at `0x14105870C`. This is capture group 2 / order `45`.
 
-### Result record 4 / first native tree
+## 6. Capture group 3 — Event Channel type / second tree
 
-- The code tests the downstream vector count against 4 at `0x14105808E`. When the downstream count is greater than 4, it selects base `+0x60` (record index 4) at `0x141058093`; otherwise it uses the fallback object at `[rsp+0x120]`.
-- The selected text is copied to a temporary string. The CRT `atoi` IAT slot is `0x141C67320`; the first call instruction is at `0x141058248`.
-- The returned integer is stored at `[rsp+0x88]`. It becomes the key at node offset `+0x20` for the first native tree; the node allocation is 0x50 bytes and insertion uses `0x14002A880` (call at `0x14105870C`).
+When vector count > 5, parser selects absolute slot 5 (`+0x78`) at `0x1410583D7`; otherwise it uses the same fallback. CRT `atoi` IAT `0x141C67320` is called at `0x14105858C`. Result stored at `[rsp+0x170]` becomes the `+0x20` key of a 0x48-byte second-tree node inserted by `0x14002A880` at `0x141058824`. This is capture group 3 / `EVENT_CHANNEL_TYPE=47`.
 
-### Result record 5 / second native tree
+The count guards are conditional (>3, >4, >5 respectively); fallback behavior does not establish any “0/-1 means unlimited” semantics.
 
-- The code tests the downstream vector count against 5 at `0x1410583D4`. When the downstream count is greater than 5, it selects base `+0x78` (record index 5) at `0x1410583D7`; otherwise it uses the same fallback object at `[rsp+0x120]`.
-- The selected text is passed through the same CRT `atoi` IAT slot `0x141C67320`, with the second call instruction at `0x14105858C`.
-- The returned integer is stored at `[rsp+0x170]` and is then used as the key at node offset `+0x20` for a second native tree. Its node allocation is 0x48 bytes and insertion also uses `0x14002A880` (call at `0x141058824`).
+## 7. Proof boundary
 
-These are two separate, conditional numeric-key paths. The producer/meaning of downstream records 4 and 5 and their business meanings have not been identified. The current evidence does not map result records 4 or 5 to CSV order `45`, `EVENT_CHANNEL_TYPE=47`, or any other source column.
+**Confirmed:** native load path; exact regex; helper's +2 logical-to-absolute mapping; matcher logical result 0 full-line comparison; capture1 string; capture2 `atoi` → first-tree key 45; capture3 `atoi` → second-tree key 47; source header labels column3 `EVENT_CHANNEL_TYPE`.
 
-## 6. Evidence boundary and follow-up
+**Still open:** consumers/lookups of both trees; mapping string `2025Atelier` to the active/hit-tested duplicate GUI descriptor; selected-row callback to TypeID47 factory/vtable `+0x90`; visible Lobby EventChannelBtn callback registration; installed resource path/overlay resolution.
 
-**Confirmed:** Lobby-init file load; line-by-line reading and comment skipping; the exact three-capture regex; the later 0x18-byte vector count; result index 3's string-copy/append path; conditional result indices 4 and 5 being converted with `atoi` and used as keys in two different native trees.
+No raw opcode, ACK, PartyType, LOGIN_OK, schedule, reward or DB contract is inferred. No Server/DB implementation changed; no C# build, deployed Server test, DB runtime query or live Client click test was performed.
 
-**Not confirmed:** how the downstream vector is produced from the regex/descriptor helpers; the semantic source of result records 3/4/5; any mapping of the two numeric keys to CSV values `45` or `47`; the order-45 consumer; the first-field-to-active-GUI-control binding; which duplicate `2025Atelier` descriptor is live; and the selected-row callback to TypeID47 vtable slot `+0x90`.
+## 8. References
 
-For `2025Atelier,45,47`, the third CSV field remains source-labelled `EVENT_CHANNEL_TYPE` and its text value is `47`, but the parser trace does **not** prove that `EVENT_CHANNEL_TYPE=47` is either numeric tree key. Static TypeID47 factory support and the separate catalogue row remain valid; the previously claimed numeric-index link is withdrawn.
-
-This Client-side parser trace does not define a wire opcode, Server ACK, PartyType, schedule, reward or DB field. No Server implementation change is justified by this evidence alone. No C# build, deployed Server test, DB runtime query or live Client click test was performed.
-
-## 7. Related reports
-
-- [Selector descriptor bytes and TypeID47 row](R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md).
-- [Selector configurable values and source fields](R188607_Lobby_Channel_Selector_Configurable_Parameters.md) §11.
-- [Native EventChannelBtn / Type47 dispatch trace](R188607_EventChannelBtn_Native_NameDispatch_Trace.md) §§4, 15, 24–26.
-- [Current callback-binding frontier](R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md) §§37–40.
-- [Type47 feature/request matrix](R188607_Atelier_Type47_Feature_Request_Matrix.md).
+See [Selector Configurable Parameters](R188607_Lobby_Channel_Selector_Configurable_Parameters.md) §11.4, [Selector Descriptor Cross-Check](R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md), [Native NameDispatch](R188607_EventChannelBtn_Native_NameDispatch_Trace.md) §25 and [Callback-Binding Frontier](R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md) §41.

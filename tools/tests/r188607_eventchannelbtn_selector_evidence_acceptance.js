@@ -84,55 +84,42 @@ ok(parserTrace.includes('Result record 3') &&
    parserTrace.includes('`+0x48`') &&
    parserTrace.includes('`0x14008ECB0`') &&
    parserTrace.includes('`0x14002AFF0`') &&
-   parserTrace.includes('String data is appended here'),
-   'parser trace must distinguish result record 3 string handling from the numeric key paths');
-ok(parserTrace.includes('Result record 4') &&
+   parserTrace.includes('capture group 1') &&
+   parserTrace.includes('`2025Atelier`'),
+   'parser trace maps absolute slot3 to capture group1/control name');
+ ok(parserTrace.includes('Result record 4') &&
    parserTrace.includes('`+0x60`') &&
    parserTrace.includes('`0x141058248`') &&
-   parserTrace.includes('first native tree'),
-   'parser trace must identify result record 4 as the first numeric tree-key source');
-ok(parserTrace.includes('Result record 5') &&
+   parserTrace.includes('capture group 2') &&
+   parserTrace.includes('order') &&
+   parserTrace.includes('`45`'),
+   'parser trace maps absolute slot4 to capture group2/order key');
+ ok(parserTrace.includes('Result record 5') &&
    parserTrace.includes('`+0x78`') &&
    parserTrace.includes('`0x14105858C`') &&
+   parserTrace.includes('capture group 3') &&
+   parserTrace.includes('`EVENT_CHANNEL_TYPE=47`') &&
    parserTrace.includes('second native tree'),
-   'parser trace must identify result record 5 as the second numeric tree-key source');
-ok(parserTrace.includes('`EVENT_CHANNEL_TYPE=47` is either numeric tree key') &&
-   parserTrace.includes('producer/meaning of downstream records 4 and 5') &&
-   parserTrace.includes('downstream 0x18-byte record vector consumed later in the function') &&
-   parserTrace.includes('raw regex match-result array') &&
-   parserTrace.includes('When the downstream count is greater than 4') &&
-   parserTrace.includes('When the downstream count is greater than 5'),
-   'parser trace must keep the mapping from parser numeric records to CSV fields unproven');
-ok(native.includes('## 25. 2026-12-26 — Corrected EventChannelListInfo parser record paths') &&
-   native.includes('Result record 3') &&
-   native.includes('`+0x48`') &&
-   native.includes('`+0x60`') &&
-   native.includes('`+0x78`') &&
-   native.includes('not proven'),
-   'Native NameDispatch must preserve the corrected parser record handling');
-ok(selector.includes('### 11.4 Corrected native parser evidence') &&
-   selector.includes('third capture text is `47`') &&
-   selector.includes('Do not claim TypeID 47 is a numeric native tree key'),
-   'selector parameter ledger must keep TypeID numeric-key mapping unresolved');
-ok(descriptorCrosscheck.includes('## 8. Corrected native catalogue parser boundary') &&
-   descriptorCrosscheck.includes('does **not** prove 47 is a numeric tree key'),
-   'descriptor cross-check must not overstate the native key mapping');
-ok(frontier.includes('## 39. 2026-12-26') &&
-   frontier.includes('RankAck-named') &&
-   frontier.includes('legacy `TeamPointAck`') &&
-   frontier.includes('raw426/logical1632'),
-   'active Frontier must preserve callback-root separation without merging raw2184');
-ok(frontier.includes('## 40. 2026-12-26 — Corrected EventChannelListInfo result-record mapping') &&
-   frontier.includes('do not claim that EVENT_CHANNEL_TYPE 47 is either numeric tree key'),
-   'Frontier must explicitly retract the unsupported numeric TypeID inference');
-ok(nextTasks.includes('G01 parser field-mapping correction') &&
-   nextTasks.includes('Do not assume') &&
-   nextTasks.includes('numeric tree key'),
-   'NEXT_TASKS must resume from the producer mapping work instead of the withdrawn assumption');
-ok(continuity.includes('Native parser field-mapping correction') &&
-   continuity.includes('The numeric-TypeID conclusion is withdrawn') &&
-   continuity.includes('records 4 and 5'),
-   'AI Continuity must carry the parser correction and keep field mapping unresolved');
+   'parser trace maps absolute slot5 to capture group3/Event Channel tree key');
+ ok(parserTrace.includes('adds 2') &&
+   parserTrace.includes('logical result 0') &&
+   parserTrace.includes('full-match check') &&
+   parserTrace.includes('absolute vector slot 2'),
+   'parser trace proves the logical-to-absolute match-result offset');
+ok(native.includes('## 25. 2026-12-26 — EventChannelListInfo regex capture and tree-key mapping') &&
+   native.includes('Absolute slot2 is logical result0/full match') &&
+   native.includes('capture groups1/2/3') &&
+   native.includes('EVENT_CHANNEL_TYPE'),
+   'Native NameDispatch preserves the proven capture-group/tree-key mapping');
+ok(selector.includes('### 11.4 Confirmed native regex-capture and tree-key mapping') &&
+   selector.includes('Group 2 / absolute slot 4') &&
+   selector.includes('Group 3 / absolute slot 5') &&
+   selector.includes('second native tree'),
+   'selector parameter ledger records the confirmed order/type tree keys');
+ ok(descriptorCrosscheck.includes('## 8. Confirmed native regex-capture and tree-key mapping') &&
+   descriptorCrosscheck.includes('numeric key in the second tree') &&
+   descriptorCrosscheck.includes('duplicate GUI descriptor is active'),
+   'descriptor cross-check records type-key source and open GUI edge');
 ok(descriptorCrosscheck.includes('`2025Atelier,45,47`') &&
    descriptorCrosscheck.includes('active') &&
    descriptorCrosscheck.includes('Selector row click → TypeID47'),
