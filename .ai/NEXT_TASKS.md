@@ -274,3 +274,16 @@ Supersedes the previous provisional note that capture-to-tree mapping remained u
 For `2025Atelier,45,47`: group1 is control name `2025Atelier`; group2 `45` feeds the first native tree; group3 `47` feeds the second native tree. Source header names field3 `EVENT_CHANNEL_TYPE`. Resource key47 is not raw opcode47, PartyType148/149 or TeamIndex1=148.
 
 **Next G01 task:** trace both native-tree lookup consumers; bind `2025Atelier` to one of the duplicate active GUI descriptors; follow selected-row callback to TypeID47 factory/vtable slot `+0x90`. Continue separately with visible EventChannelBtn callback registration and installed resource resolution. No opcode/ACK/DB/LOGIN_OK change; no build or live Client test.
+
+
+## 2026-12-26 — G01 vector consumer and selected-name producer frontier
+
+The EventChannelListInfo capture mapping and parser storage are resolved (parser trace §§3–7; Frontier §41). The current native route is now:
+
+- Parser sorts rows by order using a temporary stack RB tree, then flattens {TypeID, control-name} records (0x28-byte stride) into catalogue vector +0x40/+0x48.
+- Persistent TypeID RB tree is separately rooted at catalogue +0x58; do not confuse it with the temporary order tree or the child name association map.
+- EventChannelBtn handler calls builder 0x1410620D0 at 0x141243039 with child context [CTRLobbyUI+0x2C80], EDX=1.
+- Builder checks child root +0x10, iterates the sorted vector, resolves each control name through 0x1416D6E10, applies pre-factory 0x141058C50, calls TypeID factory 0x141059330, and inserts a name-keyed child-context association via 0x141063960 (call 0x14106235F).
+- Builder's second phase matches child selected-name state +0x40 against the name map, copies {TypeID, control, name} to child context +0x30, calls TypeID dispatcher 0x141059540, and on AL=1 invokes control setter 0x1416D4610(true) and stores selected TypeID/control at +0x30/+0x38.
+
+**New active task:** trace the full xref/write set for child-context selected-name string +0x40, from first assignment through reads in 0x1410620D0. Identify the concrete GUI event/command handler that writes it and connect its source ControlID/descriptor to 2025Atelier. Do not call 0x141063960 map insertion a callback or 0x141059540 the mouse callback. Keep these separate: (1) EventChannelBtn visible input registration, (2) selector row selection event registration, (3) name→TypeID/control association, (4) TypeID dispatcher, (5) installed resource path/runtime result. Duplicate descriptor selection and installed resource resolution remain open. No Server opcode/ACK/DB change; no live Client test or build was performed.

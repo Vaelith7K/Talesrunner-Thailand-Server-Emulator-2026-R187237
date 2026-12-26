@@ -80,24 +80,24 @@ ok(parserTrace.includes('(.+?),(.+?),(.+?)') &&
    parserTrace.includes('`0x141057C20`') &&
    parserTrace.includes('`0x141ECE950`'),
    'parser trace must bind the catalogue file to its native Lobby-init loader/parser path');
-ok(parserTrace.includes('Result record 3') &&
+ok(parserTrace.includes('Capture group 1') &&
    parserTrace.includes('`+0x48`') &&
    parserTrace.includes('`0x14008ECB0`') &&
    parserTrace.includes('`0x14002AFF0`') &&
-   parserTrace.includes('capture group 1') &&
+   parserTrace.includes('Capture group 1') &&
    parserTrace.includes('`2025Atelier`'),
    'parser trace maps absolute slot3 to capture group1/control name');
- ok(parserTrace.includes('Result record 4') &&
+ ok(parserTrace.includes('Capture group 2') &&
    parserTrace.includes('`+0x60`') &&
    parserTrace.includes('`0x141058248`') &&
-   parserTrace.includes('capture group 2') &&
+   parserTrace.includes('Capture group 2') &&
    parserTrace.includes('order') &&
    parserTrace.includes('`45`'),
    'parser trace maps absolute slot4 to capture group2/order key');
- ok(parserTrace.includes('Result record 5') &&
+ ok(parserTrace.includes('Capture group 3') &&
    parserTrace.includes('`+0x78`') &&
    parserTrace.includes('`0x14105858C`') &&
-   parserTrace.includes('capture group 3') &&
+   parserTrace.includes('Capture group 3') &&
    parserTrace.includes('`EVENT_CHANNEL_TYPE=47`') &&
    parserTrace.includes('second native tree'),
    'parser trace maps absolute slot5 to capture group3/Event Channel tree key');
@@ -112,8 +112,8 @@ ok(native.includes('## 25. 2026-12-26 — EventChannelListInfo regex capture and
    native.includes('EVENT_CHANNEL_TYPE'),
    'Native NameDispatch preserves the proven capture-group/tree-key mapping');
 ok(selector.includes('### 11.4 Confirmed native regex-capture and tree-key mapping') &&
-   selector.includes('Group 2 / absolute slot 4') &&
-   selector.includes('Group 3 / absolute slot 5') &&
+   selector.includes('group2 / slot4') &&
+   selector.includes('group3 / slot5') &&
    selector.includes('second native tree'),
    'selector parameter ledger records the confirmed order/type tree keys');
  ok(descriptorCrosscheck.includes('## 8. Confirmed native regex-capture and tree-key mapping') &&
@@ -585,3 +585,43 @@ ok(status.includes('Qualification: state-byte write vs parent notification') &&
 console.log('R188607 Event Channel selector evidence-boundary acceptance: PASS');
 console.log('INFO: static report guard only; visible click, selected row, live TypeID47 activation and Client behavior remain unverified.');
 
+
+ok(parserTrace.includes('## 7. Parser storage and dual-index lifetime') &&
+   parserTrace.includes('Temporary order tree') &&
+   parserTrace.includes('0x14105886F') &&
+   parserTrace.includes('0x28') &&
+   parserTrace.includes('persistent TypeID-keyed RB-tree'),
+   'parser trace distinguishes temporary order tree, flattened vector and persistent TypeID tree');
+ok(parserTrace.includes('## 8. Event Channel child builder consumes the flattened vector') &&
+   parserTrace.includes('0x1410620D0') &&
+   parserTrace.includes('0x141243039') &&
+   parserTrace.includes('0x141058C50') &&
+   parserTrace.includes('0x141059330'),
+   'parser trace identifies builder vector consumer, root guard, preflight and factory');
+ok(parserTrace.includes('name-keyed child-context association map') &&
+   parserTrace.includes('0x141063960') &&
+   parserTrace.includes('0x14106235F') &&
+   parserTrace.includes('0x70-byte nodes'),
+   'parser trace describes child name-to-TypeID/control association map');
+ok(parserTrace.includes('Selected-name second phase') &&
+   parserTrace.includes('0x141059540') &&
+   parserTrace.includes('0x1416D4610(true)') &&
+   parserTrace.includes('childContext+0x40'),
+   'parser trace preserves selected-name dispatcher and setter boundary');
+ok(parserTrace.includes('does not show which visible ImageButton generated the selected name') &&
+   parserTrace.includes('producer/writer of selected name'),
+   'parser trace keeps selected-name producer and mouse callback unresolved');
+ok(native.includes('## 27. 2026-12-26 — EventChannelListInfo vector, child map and selected-name activation') &&
+   native.includes('0x141063960') &&
+   native.includes('0x141062ED0') &&
+   native.includes('0x141062651'),
+   'Native NameDispatch preserves two-phase child builder and selection activation');
+ok(frontier.includes('## 42. 2026-12-26 — Native EventChannelListInfo consumer and selected-name activation traced') &&
+   frontier.includes('child-context +0x40') &&
+   frontier.includes('0x141062ED0') &&
+   frontier.includes('writer/producer of selected-name string'),
+   'Frontier resumes from the selected-name producer, not parser mapping');
+ok(nextTasks.includes('G01 vector consumer and selected-name producer frontier') &&
+   nextTasks.includes('selected-name string +0x40') &&
+   nextTasks.includes('visible EventChannelBtn callback registration'),
+   'NEXT_TASKS prioritizes selected-name writer and real GUI event edge');

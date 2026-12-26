@@ -1031,3 +1031,43 @@ For Research row `2025Atelier,45,47`: capture1 is the control-name string; captu
 Thus `EVENT_CHANNEL_TYPE=47` is proven as a numeric key in the second Client-side tree. It remains distinct from raw opcode47, PartyType148/149 and TeamIndex1=148. Still open: consumers/lookups of both trees; `2025Atelier`→active duplicate GUI descriptor; selected-row callback→TypeID47 factory/slot `+0x90`; visible EventChannelBtn callback registration; installed resource resolution.
 
 Next investigate the tree consumers and name→GUI/row→factory edges; do not repeat the capture-offset analysis.
+
+
+## 42. 2026-12-26 — Native EventChannelListInfo consumer and selected-name activation traced
+
+This extends §41 after the capture-to-tree mapping was resolved. Research resource: TalesRunner-R188607-Server-Research/main revision b3d8e191e06aadc5932c1b74cd3066180571bceb; row 2025Atelier,45,47. Exact Client EXE SHA-256 remains 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4.
+
+### 42.1 Parser produces a sorted vector, not one undifferentiated tree
+
+- Temporary stack order tree [rsp+0xE0]: 0x50-byte nodes keyed by CSV order (capture2). Payload carries TypeID + control-name string.
+- Parser flattens that tree in ascending order into a vector at catalogue object +0x40/+0x48, record stride 0x28: DWORD TypeID at +0x00, std::string name at +0x08.
+- Persistent TypeID-keyed tree is separately rooted at parser state/outer catalogue +0x58, with 0x48-byte nodes keyed by TypeID. Destructor 0x141058A30 tears down the vector strings and this persistent tree separately.
+- For 2025Atelier,45,47, 45 sorts the row; 47 is the TypeID; vector payload is {47, "2025Atelier"}.
+
+### 42.2 EventChannelBtn child builder consumes the vector
+
+EventChannelBtn branch invokes 0x1410620D0 at 0x141243039 using RCX=[CTRLobbyUI+0x2C80], EDX=1. Builder entry:
+- child root context +0x10 must be non-null (0x141062115), otherwise it returns before processing rows;
+- catalogue pointer is context +0x18;
+- vector begin/end are catalogue +0x40/+0x48, stride 0x28;
+- row name is found under the child root through 0x1416D6E10 at 0x1410621BE;
+- TypeID is checked by 0x141058C50 at 0x1410621E3;
+- if accepted, factory 0x141059330 is called at 0x1410622D1.
+
+### 42.3 Name association map and selected-name second phase
+
+- Builder creates a name-keyed child-context map rooted at context +0x20. Insert helper 0x141063960 is called at 0x14106235F; its 0x70-byte node stores name key +0x20, TypeID +0x40, GUI pointer +0x48, and copied name +0x50. It returns an existing node for equal name keys; this is not GUI callback registration.
+- With EventChannelBtn's EDX=1, the builder then executes its selected-name phase. It compares the current selected name in child-context state +0x40 against name-map keys, clears an old selected control when applicable (0x1416D4610(false) at 0x14106246F), and copies a matching {TypeID, control, name} tuple through helper 0x141062ED0 into context +0x30.
+- It calls TypeID dispatcher 0x141059540 at 0x141062651. If AL=1, it calls 0x1416D4610(true) on the matched control and stores selected TypeID/control pointer at context +0x30/+0x38.
+
+The code proves catalogue vector → child GUI-name resolution → preflight → custom-control factory → name-key association map → selected-name match → TypeID dispatcher → control-state/selection update.
+
+### 42.4 What remains unproven
+
+- No current callsite has yet been tied to the writer/producer of selected-name string childContext +0x40.
+- No evidence yet identifies which duplicate 2025Atelier descriptor is actually hit-tested or which GUI event/command writes that selected-name string.
+- Name-map insert 0x141063960 is not callback registration; TypeID dispatcher 0x141059540 is not the mouse callback; control setter 0x1416D4610 is not event registration.
+- The dispatcher's TypeID-keyed lookup is not assumed to be the same RB tree as the parser's persistent TypeID/name tree at catalogue +0x58 without a direct pointer/data-flow proof.
+- Installed resource resolution, visible EventChannelBtn click registration, and live Client behavior remain separate runtime proof boundaries.
+
+**Next G01 step:** xref every read/write of child-context +0x40 and isolate its writer; then trace the GUI event that selects the 2025Atelier name, keeping static name-map construction and TypeID dispatch separate from mouse callback registration. Do not repeat the already-resolved regex mapping, parser storage layout, or Main_Frame root identity.

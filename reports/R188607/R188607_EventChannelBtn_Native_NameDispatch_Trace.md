@@ -564,3 +564,49 @@ The parser/global-object virtual calls previously grouped as unnamed consumers n
 - **Unnamed +0xD8 routine:** VA `0x1416369F0` updates a keyed tree from 16-byte records (u16 key at `+0`, dword value at `+8`, target-node value at `+0x20`), then calls the global object's `+0x30` subobject vtable slot `+0xD8` at `0x141636B26`. Its business meaning remains unassigned.
 
 The RankAck label does not provide its exact outer wire ID; the inspected logical opcode enum/R188607 table have a TeamPoint req/ACK pair but no named RankAck mapping. The raw2184 parser uses a separate connection-owned receiver root and callback-slot range, so do not treat any of these neighboring CompetitionEvent routines as raw2184 nested command handlers. Full distinction, offsets and source evidence: [Raw2184 Protocol Deep Dive](R188607_PointGathering_Raw2184_Client_Protocol_Deep_Dive.md) §14.
+
+
+## 27. 2026-12-26 — EventChannelListInfo vector, child map and selected-name activation
+
+This section follows the already-proven §25 parser output into the Event Channel child loader. It does not close the visible mouse/callback registration edge.
+
+### 27.1 Parser storage and ordered vector
+
+- Parser state is passed as outer catalogue object +0x40; global outer object is 0x142B40AD0.
+- Parser-state +0x00/+0x08/+0x10 holds output vector begin/end/capacity; +0x18 is the persistent TypeID-keyed RB-tree sentinel; +0x20 is count/state.
+- A stack-local order tree at [rsp+0xE0] uses 0x50-byte nodes keyed by the source order field. Its payload carries TypeID and control-name string.
+- After parsing, the tree is traversed in ascending order at 0x14105886F–0x14105890F; each output-vector record is 0x28 bytes with TypeID DWORD at +0x00 and std::string at +0x08. The temporary order tree is freed at 0x14105893E–0x141058950.
+- The persistent type tree is a separate 0x48-byte-node RB tree keyed by TypeID at node +0x20, with control-name string value starting at +0x28. Destructor 0x141058A30 destroys vector strings in 0x28-byte strides and separately destroys parser-state tree +0x18.
+- For 2025Atelier,45,47, order 45 determines vector ordering, TypeID 47 is the persistent type-key, and the output record carries {47, "2025Atelier"}.
+
+### 27.2 EventChannelBtn calls the child builder
+
+The EventChannelBtn branch invokes 0x1410620D0 at 0x141243039 with RCX=[CTRLobbyUI+0x2C80] and EDX=1, after the preloaded LobbyChannelDlgEvent child has been shown. The builder:
+1. Checks child root context +0x10 at 0x141062115; null returns before descriptor iteration/factory.
+2. Reads EventChannelListInfo object from context +0x18 and vector begin/end from catalogue +0x40/+0x48.
+3. Iterates 0x28-byte {TypeID, name} rows; name at +0x08 is resolved against child GUI using 0x1416D6E10 at 0x1410621BE.
+4. Passes the row TypeID through pre-factory validator 0x141058C50 at 0x1410621E3; only rows passing the validator continue to factory 0x141059330 at 0x1410622D1.
+
+### 27.3 Name-keyed association map is not an event callback map
+
+The builder assembles {name, TypeID, GUI-control pointer, name} and inserts it in child context +0x20 through 0x141063960 at 0x14106235F. The helper compares existing name keys with 0x140036910, allocates 0x70-byte nodes, and stores:
+- name key at node +0x20;
+- TypeID at +0x40;
+- GUI-control pointer at +0x48;
+- second name string at +0x50.
+
+Existing equal name keys return their existing node. This confirms a name→TypeID/control lookup map, not a mouse callback registration or proof that either duplicate serialized 2025Atelier descriptor is hit-tested.
+
+### 27.4 Second phase: selected name → TypeID dispatcher → control state
+
+With EDX=1 from EventChannelBtn, the builder enters its second phase after constructing the name map. It reads/compares the child context's current selected-name state at +0x40; the active selection tuple uses TypeID +0x30 and GUI pointer +0x38. A prior active control can be cleared through 0x1416D4610(false) at 0x14106246F.
+
+For a matching name-map node, the loader copies node TypeID/name/control pointer through helper 0x141062ED0 into child context +0x30 at 0x141062605, then calls TypeID dispatcher 0x141059540 at 0x141062651. If AL=1, it sets the matching control through 0x1416D4610(true) at 0x14106265E and records selected TypeID/control pointer at context +0x30/+0x38.
+
+This proves the native selected-name-to-TypeID activation half of the route. It does **not** identify the code that writes child-context selected-name +0x40, nor the visible ImageButton input/callback that should choose 2025Atelier. The TypeID dispatcher's TypeID-keyed lookup context is not assumed to be the same tree as the parser's persistent TypeID/name tree at catalogue +0x58; a direct link remains unproven.
+
+### 27.5 Exact proof boundary
+
+**Confirmed:** ordered parser vector layout/lifetime; EventChannelBtn call to the child builder; per-row GUI name lookup; pre-factory validation; TypeID factory invocation; child context name-keyed association map; second phase matching the selected name and invoking TypeID dispatcher/control-state activation.
+
+**Still open:** the writer/source of selected-name childContext+0x40; the hit-tested duplicate descriptor and its event/command callback; actual runtime selector-resource path result; and live EventChannelBtn click → selected row. No Server opcode, ACK, DB, PartyType or LOGIN_OK changes were made.
