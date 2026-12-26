@@ -77,8 +77,10 @@ No C# build, deployed Server test, DB runtime query or live Client test was perf
 - [Callback Binding Frontier](R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md) §37.
 - [Type47 Feature Request Matrix](R188607_Atelier_Type47_Feature_Request_Matrix.md).
 
-## 8. Native catalogue parser cross-reference
+## 8. Corrected native catalogue parser boundary
 
-The Client's native parser uses regex `(.+?),(.+?),(.+?)`; it extracts capture group 3, converts it with imported `atoi`, and uses the resulting integer as a tree key. This proves that catalogue `EVENT_CHANNEL_TYPE=47` is consumed as a numeric Client index. The exact order/sort consumer for field `45`, the parser virtual-consumer semantics, the GUI control binding and the selected-row callback remain open.
+The Client's input regex is `(.+?),(.+?),(.+?)`, but the later 0x18-byte vector consumed by the native parser is processed after conversion helpers and is not proven to be the raw regex-capture array. In that downstream vector, result record 3 (`+0x48`) follows a string-copy/append path; records 4 (`+0x60`) and 5 (`+0x78`) conditionally feed two separate `atoi`/tree-key paths when the corresponding record counts exist.
 
-See [R188607_EventChannelListInfo_Native_Parser_Trace.md](R188607_EventChannelListInfo_Native_Parser_Trace.md) and Selector Configurable Parameters §11.4.
+For catalogue row `2025Atelier,45,47`, `47` remains the source-labelled `EVENT_CHANNEL_TYPE` value and the independent Client TypeID47 factory path remains proven. The parser disassembly does **not** prove 47 is a numeric tree key: the producer/meaning of downstream records 4 and 5 and their mapping to CSV fields remain unresolved. Likewise, the exact order consumer for 45, the GUI control binding and selected-row callback remain open.
+
+See [R188607_EventChannelListInfo_Native_Parser_Trace.md](R188607_EventChannelListInfo_Native_Parser_Trace.md) §§3–6 and Selector Configurable Parameters §11.4.

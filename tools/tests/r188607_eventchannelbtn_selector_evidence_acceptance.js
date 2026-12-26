@@ -88,7 +88,7 @@ ok(parserTrace.includes('Result record 3') &&
    'parser trace must distinguish result record 3 string handling from the numeric key paths');
 ok(parserTrace.includes('Result record 4') &&
    parserTrace.includes('`+0x60`') &&
-   parserTrace.includes('`0x14105824C`') &&
+   parserTrace.includes('`0x141058248`') &&
    parserTrace.includes('first native tree'),
    'parser trace must identify result record 4 as the first numeric tree-key source');
 ok(parserTrace.includes('Result record 5') &&
@@ -97,7 +97,10 @@ ok(parserTrace.includes('Result record 5') &&
    parserTrace.includes('second native tree'),
    'parser trace must identify result record 5 as the second numeric tree-key source');
 ok(parserTrace.includes('does not prove that `EVENT_CHANNEL_TYPE=47` is either numeric tree key') &&
-   parserTrace.includes('producer/meaning of records 4 and 5'),
+   parserTrace.includes('producer/meaning of downstream records 4 and 5') &&
+   parserTrace.includes('not be treated as the raw regex match-result array') &&
+   parserTrace.includes('When the downstream count is greater than 4') &&
+   parserTrace.includes('When the downstream count is greater than 5'),
    'parser trace must keep the mapping from parser numeric records to CSV fields unproven');
 ok(native.includes('## 25. 2026-12-26 — Corrected EventChannelListInfo parser record paths') &&
    native.includes('Result record 3') &&

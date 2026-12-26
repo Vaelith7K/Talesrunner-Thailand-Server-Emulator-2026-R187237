@@ -14,7 +14,7 @@ The previous report `R188607_Atelier_Type47_GoToPark_Server_Route_Audit.md` inco
 
 | Control / route | What is established | What is not established |
 |---|---|---|
-| `EventChannelBtn` | The native `CTRLobbyUI::onButtonClick` exact-name branch activates/shows the dedicated `LobbyChannelDlgEvent.gui` child; separately, the Client factory supports TypeID47 → `CTRWinterChannel2025Dlg` and the catalogue contains `2025Atelier,45,47` | The visible ImageButton → native callback registration, actual child descriptor rows/TypeID47 presence, selector row population/selected-row callback, and row → TypeID47 context dispatch are not proven; no live click-to-page path is claimed |
+| `EventChannelBtn` | The native `CTRLobbyUI::onButtonClick` exact-name branch activates/shows the dedicated `LobbyChannelDlgEvent.gui` child; latest Research also contains two active `2025Atelier` ImageButton descriptors and catalogue row `2025Atelier,45,47`; Client factory support for TypeID47 → `CTRWinterChannel2025Dlg` is independently proven | The visible ImageButton → native callback registration, which duplicate descriptor is active/hit-tested, exact descriptor-to-TypeID47 binding, selector row population/selected-row callback, and row → TypeID47 context dispatch are not proven; no live click-to-page path is claimed |
 | `GoToPark_169` | Separate Lobby control; has its own `GoToPark` command-prefix route | Not the Event Channel button; do not associate its Park packet path with Type 47 |
 | `LobbyBtn` | Separate generic command can conditionally reach `CTRNetPlayManager::openEventChannel` | No proven edge from `EventChannelBtn` to this command |
 | `Popup_PierootPartyBtn` | Legacy JSON-driven story/navigation popup route | Not evidence of the 2025 Atelier event entry |
@@ -73,7 +73,7 @@ The Research `main` tree was re-read recursively and is complete (5,560 entries,
 - `EventChannelBtn` native name-match branch: static Client binary evidence.
 - Native `CTRLobbyUI::onButtonClick` EventChannelBtn branch → mode-2 `LobbyChannelDlgEvent.gui` child activation/show: **confirmed by static Client code path** (not a visible-click test).
 - TypeID47 factory → `CTRWinterChannel2025Dlg` construction and Type47 vtable/context-dispatch capability: **confirmed statically as an independent Client architecture path**.
-- Visible ImageButton → native callback registration; actual selector descriptor list/TypeID47 presence; row population/selected-row callback; and connected selected-row → Type47 activation: **not proven**.
+- Selector GUI descriptor and two active `2025Atelier` ImageButton records in Research are now confirmed; catalogue row `2025Atelier,45,47` is confirmed. Visible ImageButton → native callback registration; which duplicate is active/hit-tested; descriptor-to-TypeID47 binding; row population/selected-row callback; and connected selected-row → Type47 activation remain **not proven**.
 - Type47 activation gate: `147 < CNetClientManager+0x9788 < 150`; resource TeamIndex1=148; login parser writes the field at body 169–170.
 - **No valid Server LOGIN_OK TeamIndex patch remains.** The attempted reserve-field write and warning were reverted after byte-offset review; no LOGIN_OK or PartyUserInfo behavior change remains.
 - Type47 page activation automatic sends are source-traced: raw 2169 ItemCollection (inner 2, Group 23) and raw 2170 TR Auction (command 4).
@@ -629,3 +629,12 @@ This supersedes only the old missing-descriptor/unknown-TypeID47-row conclusion.
 Research also contains `gui/framebase/main_frame.gui`, but its 10,391 decoded bytes do not contain `SubLobbyFrame` or `EventChannelBtn`; the Client statically resolves those children against Main_Frame. Treat this as a resource-version/overlay/runtime-tree mismatch to be captured, not as proof of a failed lookup.
 
 Detailed evidence and offsets: [R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md](R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md). Native Trace §24 and Frontier §37 are the current technical continuation points. `GoToPark_169` remains separate from EventChannelBtn. No Server implementation, ACK, opcode, PartyType, LOGIN_OK, DB or runtime configuration was changed.
+
+
+## 2026-12-26 — Selector catalogue parser field-boundary correction
+
+The parser report's earlier claim that regex capture group 3 (`EVENT_CHANNEL_TYPE=47`) was converted by `atoi` into a native tree key is withdrawn. The exact binary trace now distinguishes the input regex from a later 0x18-byte downstream vector: result record 3 (`+0x48`) is copied/appended as string data; record 4 (`+0x60`) and record 5 (`+0x78`) conditionally feed two separate numeric tree-key paths only when the downstream record count is greater than 4 or 5 respectively. The first `atoi` call instruction is `0x141058248` (IAT `0x141C67320`); the second is `0x14105858C`.
+
+The producer/meaning of downstream records 3–5 is unresolved. Neither numeric value is mapped to source-column `45` or `47`; the third CSV capture text `47` follows the string-handling path in the inspected trace. The source header still labels the third column `EVENT_CHANNEL_TYPE`, and independent TypeID47 factory support remains valid. Do not claim that 47 is a numeric tree key.
+
+This correction does not change the already-proven Research descriptor evidence: two active `2025Atelier` ImageButton descriptors are present, but duplicate selection, row binding, visible callback registration, the selected-row callback, and installed resource resolution remain open. See [EventChannelListInfo Native Parser Trace](R188607_EventChannelListInfo_Native_Parser_Trace.md) §§3–6 and [Selector Descriptor Cross-Check](R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md) §8.

@@ -378,15 +378,17 @@ The `2025Atelier` descriptor and matching catalogue row prove a static resource/
 
 No date, schedule, timezone, probability, reward threshold or server-side switch is added by this section. `NpcMatchMode=0` remains raw data with unknown meaning. Do not change it to force visibility. Cross-reference [R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md](R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md).
 
-### 11.4 Native parser evidence for the third field
+### 11.4 Corrected native parser evidence
 
-The Client loader consumes this file during Lobby initialization:
-- Path literal `script/EventChannelListInfo.txt`, Client VA `0x141ECE950`.
-- Loader `0x141058AB0`, called at `0x14123BB47`; parser body `0x141057C20`.
-- Regex literal at `0x141CD19C8`: `(.+?),(.+?),(.+?)`, giving three comma-separated capture groups.
-- Parser selects match-result record index 3 at `0x141058314` (record offset `+0x48`, with 0x18-byte match records), copies the captured range, and converts it through imported `atoi` at `0x14105858C` / IAT `0x141C67320`.
-- The parsed integer is stored at `[rsp+0x170]` and is then used as the second tree's search/node key at `0x141058720–0x141058824` (node integer key at `+0x20`, inserted through `0x14002A880`).
+The previous statement in this subsection that capture group 3 was converted with `atoi` and used as a numeric TypeID key is withdrawn. The instruction-level trace distinguishes the input regex from a later, transformed 0x18-byte record vector.
 
-For row `2025Atelier,45,47`, the header says the third field is `EVENT_CHANNEL_TYPE`; this proves that the Client converts this field's text value `47` to an integer and indexes a native tree with it. This is not a packet opcode or PartyType. The second field `45` is identified by the file header as display order, but the exact sorting/consumer path for that value remains unproven. The first field's binding to a visible/active duplicate GUI descriptor and the selected-row callback remain unproven.
+- The Client loads `script/EventChannelListInfo.txt` from the path literal at VA `0x141ECE950`; Lobby initialization calls loader `0x141058AB0` at `0x14123BB47`, whose parser body is `0x141057C20`.
+- The input regex at `0x141CD19C8` is `(.+?),(.+?),(.+?)`, with three comma-separated captures.
+- The parser passes through `0x14008F9B0`, `0x1400D7BB0` and `0x14008F300` before it counts the downstream vector at `0x141058039`. That vector uses 0x18-byte records; its indices must not be equated directly with raw regex capture indices without tracing the conversion pipeline.
+- When the downstream count is greater than 3, result record 3 (`+0x48`) is copied by `0x14008ECB0` and appended as string data by `0x14002AFF0`. For row `2025Atelier,45,47`, the third capture text is `47`; this evidence places that selected downstream string on the string path, not the `atoi` path.
+- When count is greater than 4, result record 4 (`+0x60`) is converted through the CRT `atoi` IAT `0x141C67320` at call instruction `0x141058248` and supplies a key to the first native tree. If the count is not greater than 4, a fallback value is used.
+- When count is greater than 5, result record 5 (`+0x78`) is converted through the same IAT at `0x14105858C` and supplies a key to the second native tree. If the count is not greater than 5, a fallback value is used.
 
-Full instruction-level chain and limits: [R188607_EventChannelListInfo_Native_Parser_Trace.md](R188607_EventChannelListInfo_Native_Parser_Trace.md).
+The producer/meaning of downstream records 3–5 is still unresolved, and there is no proved mapping from numeric records 4/5 to CSV order `45` or `EVENT_CHANNEL_TYPE=47`. The source header still identifies `47` as the Event Channel type value, and the independent TypeID47 factory evidence remains valid. Do not claim TypeID 47 is a numeric native tree key.
+
+Full instruction boundary and data-flow caveats: [R188607_EventChannelListInfo_Native_Parser_Trace.md](R188607_EventChannelListInfo_Native_Parser_Trace.md) §§3–6. This correction does not authorize an opcode, ACK, PartyType, DB, schedule or reward change.
