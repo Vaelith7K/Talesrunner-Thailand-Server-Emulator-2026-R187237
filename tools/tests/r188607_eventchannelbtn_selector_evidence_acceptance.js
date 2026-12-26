@@ -598,7 +598,7 @@ ok(parserTrace.includes('## 8. Event Channel child builder consumes the flattene
    parserTrace.includes('0x141058C50') &&
    parserTrace.includes('0x141059330'),
    'parser trace identifies builder vector consumer, root guard, preflight and factory');
-ok(parserTrace.includes('name-keyed child-context association map') &&
+ok(parserTrace.includes('Name-keyed child-context association map') &&
    parserTrace.includes('0x141063960') &&
    parserTrace.includes('0x14106235F') &&
    parserTrace.includes('0x70-byte nodes'),
