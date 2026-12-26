@@ -99,7 +99,7 @@ ok(parserTrace.includes('Capture group 1') &&
    parserTrace.includes('`0x14105858C`') &&
    parserTrace.includes('Capture group 3') &&
    parserTrace.includes('`EVENT_CHANNEL_TYPE=47`') &&
-   parserTrace.includes('second native tree'),
+   parserTrace.includes('second-tree node'),
    'parser trace maps absolute slot5 to capture group3/Event Channel tree key');
  ok(parserTrace.includes('adds 2') &&
    parserTrace.includes('logical result 0') &&
@@ -590,7 +590,7 @@ ok(parserTrace.includes('## 7. Parser storage and dual-index lifetime') &&
    parserTrace.includes('Temporary order tree') &&
    parserTrace.includes('0x14105886F') &&
    parserTrace.includes('0x28') &&
-   parserTrace.includes('persistent TypeID-keyed RB-tree'),
+   parserTrace.includes('Persistent TypeID-keyed RB-tree sentinel'),
    'parser trace distinguishes temporary order tree, flattened vector and persistent TypeID tree');
 ok(parserTrace.includes('## 8. Event Channel child builder consumes the flattened vector') &&
    parserTrace.includes('0x1410620D0') &&
