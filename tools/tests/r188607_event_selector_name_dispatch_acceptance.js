@@ -88,6 +88,12 @@ ok(hexAt(0x141062bc4n, '41 89 5c 24 30'), 'selected TypeID stored at context +0x
 ok(hexAt(0x141062bc9n, '49 89 74 24 38'), 'selected GUI control stored at context +0x38');
 ok(hexAt(0x141062a73n, '4d 8d 7c 24 40'), 'selection helper clears/reinitializes context string +0x40');
 
+// The parent creates this class instance and loads the matching Lobby child GUI resource.
+ok(cstr(off(0x141ed5480n)) === 'gui\\lobby\\LobbyChannelDlgEvent.gui', 'CTREventModeChannelUI resource path');
+ok(hexAt(0x14122e845n, '48 8d 05 64 6c ca 00'), 'parent creates CTREventModeChannelUI vtable instance');
+ok(hexAt(0x14122e84cn, '48 89 06'), 'parent stores CTREventModeChannelUI vtable');
+ok(relTarget(0x14122e8c2n, 0xe8) === 0x141061bc0n, 'parent calls CTREventModeChannelUI Lobby GUI loader');
+
 // RTTI-confirmed CTREventModeChannelUI virtual callback converges on the same helper.
 ok(qwordAt(0x141ed54a8n) === 0x142666370n, 'CTREventModeChannelUI Complete Object Locator');
 ok(qwordAt(0x141ed54b0n + 0x28n) === 0x141062f10n, 'CTREventModeChannelUI vtable slot +0x28');

@@ -1178,3 +1178,15 @@ node tools/tests/r188607_event_selector_name_dispatch_acceptance.js /path/to/trg
 ```
 
 Local execution against the re-materialized Library binary passed **29 checks**. This is a static binary/evidence regression test, not a live Client click test or Server acceptance test.
+
+
+### 44.6 Parent creation and concrete Lobby resource-load callsite
+
+The CTREventModeChannelUI instance is not merely inferred from a vtable table:
+- Parent constructor path at `0x14122E845` allocates and initializes the child object, installs vtable `0x141ED54B0`, constructs its name-map and selected-name string fields, and stores the instance under the parent object at `+0x10`.
+- Parent callsite `0x14122E8C2` calls child load method `0x141061BC0` with that instance.
+- The load method references the exact resource path string at VA `0x141ED5480`: `gui\\lobby\\LobbyChannelDlgEvent.gui`.
+
+This closes the static parent object creation → CTREventModeChannelUI instance → LobbyChannelDlgEvent GUI load call chain. It still does not prove that the resource resolver finds the file in the installed client package, nor that the loaded descriptor's duplicate `2025Atelier` entry is the hit-tested one.
+
+The static acceptance script now checks this constructor/vtable/resource-load edge as well. It passed **34 checks** against the exact SHA-verified binary.

@@ -676,3 +676,10 @@ No Server handler/opcode/ACK/DB/configuration change. No build or live Client te
 Added `tools/tests/r188607_event_selector_name_dispatch_acceptance.js`. It validates the exact Client SHA, PE mapping, Event_ prefix/suffix route, name-map TypeID/control offsets, dispatcher/control-state calls and CTREventModeChannelUI RTTI/vtable callback edge.
 
 The script was run against the Library binary and passed **29 static checks**. It does not replace a live Client click test, Server build, or deployed integration test. See [Callback-Binding Frontier §44.5](R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md).
+
+
+## 2026-12-27 — CTREventModeChannelUI object creation and Lobby GUI load path
+
+Further disassembly identifies the parent creation edge: `0x14122E845` allocates/initializes the CTREventModeChannelUI child object, installs vtable `0x141ED54B0`, and stores it under the parent object at `+0x10`. Parent callsite `0x14122E8C2` calls load method `0x141061BC0`; that method uses the resource path `gui\\lobby\\LobbyChannelDlgEvent.gui` at VA `0x141ED5480`.
+
+This proves the static object-creation and resource-load call chain, not successful installed-package resolution or live UI rendering. Static regression script expanded to 34 checks and passed against the exact Client binary. See Frontier §44.6.

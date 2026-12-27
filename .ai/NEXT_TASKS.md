@@ -305,3 +305,12 @@ The EventChannelListInfo capture mapping and parser storage are resolved (parser
 - It accepts a path to the Client EXE, parses PE32+ sections, verifies the exact SHA-256, then checks the Event_ prefix/suffix dispatch, child name-map TypeID/control offsets, TypeID dispatcher/control-state calls, and CTREventModeChannelUI RTTI/vtable edge.
 - Executed locally with Node.js against the Library binary: **PASS, 29 checks**.
 - Scope is static binary evidence only; no live click, Server build or integration test.
+
+
+## 2026-12-27 — G01 CTREventModeChannelUI resource-load edge
+
+- Parent object-creation callsite `0x14122E845` installs vtable `0x141ED54B0` on a newly initialized CTREventModeChannelUI child object and stores it at parent `+0x10`.
+- Parent then calls `0x141061BC0` at `0x14122E8C2`.
+- The loader references `gui\\lobby\\LobbyChannelDlgEvent.gui` at VA `0x141ED5480`.
+- This proves static parent→child instance→resource-load path; installed-package resolver result and duplicate descriptor runtime choice remain open.
+- Static test `tools/tests/r188607_event_selector_name_dispatch_acceptance.js` now contains 34 checks and passed locally against the SHA-verified binary.

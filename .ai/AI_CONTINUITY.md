@@ -880,3 +880,8 @@ No Server/opcode/ACK/DB/PartyType/LOGIN_OK/configuration change. No test, Window
 Created `tools/tests/r188607_event_selector_name_dispatch_acceptance.js`. It verifies the Client hash, PE32+ address mapping, Event_ prefix/suffix route, name-map offsets, dispatcher and control-state setter, and CTREventModeChannelUI RTTI/vtable route. Run: `node tools/tests/r188607_event_selector_name_dispatch_acceptance.js <R188607-client.exe>`.
 
 The script passed 29 checks against the re-materialized Library binary. This is a static binary regression test only, not a live Client click or Server integration test.
+
+
+## 2026-12-27 — G01 CTREventModeChannelUI creation and GUI load
+
+Parent callsite `0x14122E845` creates/initializes the CTREventModeChannelUI child object and installs vtable `0x141ED54B0`; `0x14122E8C2` calls loader `0x141061BC0`, which references `gui\\lobby\\LobbyChannelDlgEvent.gui` at `0x141ED5480`. This is a static resource-load call path, not proof of installed package resolution. The regression script covers it; 34 checks passed.

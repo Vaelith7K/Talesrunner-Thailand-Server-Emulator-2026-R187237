@@ -5528,3 +5528,8 @@ No production C#, opcode mapping, ACK serializer, SQL/DB, PartyType, LOGIN_OK or
 Added `tools/tests/r188607_event_selector_name_dispatch_acceptance.js`. The Node test parses PE32+, checks the exact Client SHA-256 and 29 byte/address/RTTI assertions for the Event_ name dispatch and CTREventModeChannelUI callback convergence. It passed locally against the Library binary. It is not a live Client or Server acceptance test.
 
 **SHA correction:** the verified SHA-256 is `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. A duplicated nibble in the just-added documentation string was corrected in this update; use this value.
+
+
+## 2026-12-27 — G01 CTREventModeChannelUI construction/resource-loader xrefs
+
+Additional proof: parent allocation/initialization at `0x14122E845` installs CTREventModeChannelUI vtable `0x141ED54B0`; parent calls `0x141061BC0` at `0x14122E8C2`; loader uses path `gui\\lobby\\LobbyChannelDlgEvent.gui` at VA `0x141ED5480`. Static regression test expanded to 34 assertions and passed against the verified Library EXE. This is not an installed-resource runtime test.
