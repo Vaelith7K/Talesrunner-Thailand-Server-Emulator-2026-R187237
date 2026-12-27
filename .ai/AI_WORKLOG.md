@@ -5581,3 +5581,10 @@ Proof boundary: native root control lookup, callback implementation and generic 
 - Proved LotteryBtn name branch 0x14016F8DB -> PPVer2 method 0x1402248C0 -> dynamic ItemLotteryLvBtnDlg.gui / ItemLotteryBase.gui resource paths via 0x1400C46F0.
 - Added reports/R188607/R188607_EventChannelPPVer2_Configurable_Parameters.md. Static Node acceptance run against the mounted executable and exact UTF-16LE PPVer2 data: PASS 44 checks. The optional StepReward/GUI-file argument checks are available but were not run in this local invocation.
 - Corrected stale registry wording: LobbyChannelDlgEvent GUI exists in Research; descriptor/callback mapping remains open. No Server/DB/opcode/ACK/config code changed; no build/live test.
+
+
+## GitHub commit verification — 2026-12-27
+
+- PPVer2 reports, G01 continuity and registry correction: 5564745d7bbb2602362257f7a069fa9b918c2216.
+- PPVer2 native/config acceptance script: 78ddef5b485b54b334ab47bd0aec5541c60e6980.
+- Branch head read back after the acceptance-test commit: 78ddef5b485b54b334ab47bd0aec5541c60e6980.

@@ -1,6 +1,6 @@
 # R188607 MASTER WORK REGISTRY — Nine Primary Work Groups
 
-Last consolidated: 2026-12-22
+Last consolidated: 2026-12-27
 Repository: `Vaelith7K/Talesrunner-Thailand-Server-Emulator-2026-R187237`
 Active branch: `work/r187237-room-inner-opcode-compat`
 Target Client: **R188607** (the historical R187237 repository/branch name is not the target Client version).
@@ -209,3 +209,6 @@ This is static native control lookup/handler/event-interface evidence, not a liv
 - The Research LobbyChannelDlgEvent GUI is present at gui/lobby/lobbychanneldlgevent.gui (blob c6f99c6b7d252cec8d447a76006545c7e796928c, 33,946 bytes); do not describe the file as missing. Its two 2025Atelier ImageButton records are known, but the exact selector-row click -> TypeID47 callback edge remains unproven.
 - PPVer2 ActiveIndex/GuiPrefix parsing is closed: CTREventChannel_PPVer2MainDlg reads EventChannelPPVer2Data.data, selects record 3, stores GuiPrefix/HarvestType/PuzzleKind/PGNum, and uses PGNum87 to filter fdPGNum rows in the StepReward table. See reports/R188607/R188607_EventChannelPPVer2_Configurable_Parameters.md.
 - G01 remains the only active implementation group. Next investigation is the visible EventChannelBtn listener registration and the selected-row callback/listener writer; do not reopen the completed PPVer2 parser trace.
+
+
+Latest verified PPVer2 GitHub commits on this branch: documentation/report commit 5564745d7bbb2602362257f7a069fa9b918c2216; acceptance-test commit 78ddef5b485b54b334ab47bd0aec5541c60e6980. Branch HEAD at verification: 78ddef5b485b54b334ab47bd0aec5541c60e6980.
