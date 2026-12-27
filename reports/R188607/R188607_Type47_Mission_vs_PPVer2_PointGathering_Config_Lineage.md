@@ -75,3 +75,16 @@ Therefore keep `UserPointGathering` noted as a possible progress source to cross
 ## 2026-12-23 — Parameter report cross-link
 
 The full selector-field inventory for the Parent PPVer2 and Mission DailyMission resources is now recorded in [PointGathering configurable parameters §16](R188607_PointGathering_Configurable_Parameters.md). This includes both ActiveIndex values, GUI prefix, HarvestType, PuzzleKind, MissionType and PGNum with Research blob provenance, the master-row `fdUsing`/date cross-check, and the guardrail that raw2184 arg0=0 does not encode PGNum. No new Server data mapping is implied.
+
+
+## 2026-12-27 — PPVer2 parser and PGNum87 StepReward filter closed
+
+The parent loader proof is now deeper than the resource-value cross-check in the earlier section:
+
+- RTTI identifies CTREventChannel_PPVer2MainDlg (TypeDescriptor string VA 0x142928C30). Its constructor calls 0x1402289A0 at 0x14016C2ED, then initialization method 0x140227E60 at 0x14016C2F5.
+- Loader 0x1402289A0 reads script/EventChannel/EventChannelPPVer2Data.data. It looks up ActiveIndex, parses string "3", uses that string as the top-level record key, then reads GuiPrefix. The selected record's GuiPrefix is stored at +0xB8; HarvestType at +0xD8; PuzzleKind at +0xDC; PGNum at +0xE0.
+- PGNum87 is not merely a value that happens to match a PointGathering resource row. Method 0x140227E60 reads EssenPointGathering_StepReward.txt, parses the first column fdPGNum, converts it to an integer, and compares it to owner +0xE0 at 0x1402284AA. Equality branches to matching-row processing at 0x1402284FD.
+- The exact 11 PGNum87 rows are recorded in PointGathering configurable parameters §17 and R188607_EventChannelPPVer2_Configurable_Parameters.md: point thresholds 50,100,150,200,250,300,350,400,450,500,600; reward-group IDs 12345–12355.
+- The dynamic GuiPrefix is also consumed by PPVer2 method 0x1402248C0, reached from the LotteryBtn name branch at 0x14016F8DB. It constructs ItemLotteryLvBtnDlg.gui and ItemLotteryBase.gui paths and passes them to resolver 0x1400C46F0. Matching Atelier GUI resources exist in Research.
+
+This strengthens the static Client resource-selection chain only. It does not make raw2184 arg0=0 a PGNum, does not establish a Server progress/claim schema, and does not prove reward-group IDs are ItemNums. Mission child PGNum82 remains a separate context. HarvestType386 and PuzzleKind37 meanings remain unresolved.

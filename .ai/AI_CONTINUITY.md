@@ -905,3 +905,19 @@ Client SHA verified as `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241
 EventChannelBtn's branch checks `[this+0xF40] == 9`; otherwise it activates wrapper mode 2 and builds the child selector in mode 1. State-9 semantics remain unknown. The native callback implementations and generic listener ABI are statically confirmed; the specific listener-vector insertion writer and live click remain unproven.
 
 Research data crosswalk: `eventchannellistinfo.txt` maps `2025Atelier,45,47`; `eventchannelppver2data.data` declares `ActiveIndex="3"` and record 3 has Atelier GuiPrefix, HarvestType 386, PuzzleKind 37, PGNum 87. The exact PPVer2 parser consumption and installed resolver remain open. See Frontier §44.9 and Selector Configurable Parameters §§11.8–11.9.
+
+
+## 2026-12-27 — PPVer2 ActiveIndex / PGNum / Lottery resource frontier
+
+Research main revision b3d8e191e06aadc5932c1b74cd3066180571bceb; client executable SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4.
+
+Closed this increment:
+- CTREventChannel_PPVer2MainDlg RTTI owner; constructor calls 0x1402289A0 then 0x140227E60.
+- PPVer2 loader reads script/EventChannel/EventChannelPPVer2Data.data; ActiveIndex string "3" selects top-level record "3"; GuiPrefix stored +0xB8, HarvestType +0xD8, PuzzleKind +0xDC, PGNum +0xE0.
+- Active record values: Atelier prefix gui3/2025_Atelier/Lobby/2025_Atelier_; HarvestType386; PuzzleKind37; PGNum87.
+- PGNum87 is compared with parsed StepReward fdPGNum at 0x1402284AA; matching branch 0x1402284FD processes the 11 rows with points 50–600 and reward groups 12345–12355.
+- LotteryBtn control-name branch at 0x14016F8DB calls PPVer2 method 0x1402248C0; dynamic prefix builds ItemLotteryLvBtnDlg.gui and ItemLotteryBase.gui paths resolved through 0x1400C46F0. Matching Research resources are present.
+
+Do not conflate Parent PPVer2 PGNum87 with Mission child PGNum82. raw2184 command0 argument 0 does not encode either PGNum. HarvestType386/PuzzleKind37 meanings, reward-group-to-item mapping, server progress/claim data and installed resource-provider success remain unproven. No Server/DB/opcode/ACK/config change, Windows build or live Client test.
+
+Next exact work frontier: listener-vector registration writer for EventChannelBtn and 2025Atelier selector row; runtime attachment of SubLobbyFrame given Main_Frame resource contents; selected-row click -> TypeID47 callback. See reports/R188607/R188607_EventChannelPPVer2_Configurable_Parameters.md and frontier §45.

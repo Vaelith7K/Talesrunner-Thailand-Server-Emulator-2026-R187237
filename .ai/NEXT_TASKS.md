@@ -336,3 +336,21 @@ Next: correlate the instantiated control pointers with the exact listener-vector
 New proven root path: CTRLobbyUI's `onButtonClick` is vtable slot `+0x28`; generic broadcaster `0x140031440` dispatches listener slot `+0x28`; control lookup resolves `SubLobbyFrame/EventChannelBtn` and stores the pointer at `+0xEC8`. The EventChannelBtn handler opens the selector through `0x14122EA70` mode 2 and `0x1410620D0` mode 1, except when `[this+0xF40] == 9`.
 
 Next, trace the exact writer that inserts CTRLobbyUI into the EventChannelBtn control's listener vector and CTREventModeChannelUI into the 2025Atelier row's listener vector. The broadcaster vector is at `+0x170/+0x178`; it invokes slot `+0x28`. Then trace the PPVer2 parser's use of `ActiveIndex="3"` and the TypeID47 page resource resolver. Do not infer the meaning of state 9 or change settings. Keep duplicate descriptors and installed package resolution open until proven.
+
+
+## 2026-12-27 — G01 PPVer2 parser closed; resume callback binding
+
+Completed this increment:
+- Proved native CTREventChannel_PPVer2MainDlg parser 0x1402289A0 loads EventChannelPPVer2Data.data, reads ActiveIndex string "3", selects record "3", and stores GuiPrefix/HarvestType/PuzzleKind/PGNum at +0xB8/+0xD8/+0xDC/+0xE0.
+- Proved PGNum87 filters fdPGNum in EssenPointGathering_StepReward.txt and selects 11 rows (point 50–600; reward groups 12345–12355).
+- Proved the LotteryBtn name branch reaches PPVer2 method 0x1402248C0, which builds ItemLotteryLvBtnDlg.gui and ItemLotteryBase.gui paths from GuiPrefix. Matching Research resources are present.
+- Added a dedicated PPVer2 configurable-parameter report and static acceptance test.
+
+Next G01 task (do not repeat the completed parser work):
+1. Trace the exact writer/registration call that inserts CTRLobbyUI into the EventChannelBtn listener vector.
+2. Trace the exact writer/registration call that inserts CTREventModeChannelUI into the 2025Atelier row listener vector.
+3. Reconcile Main_Frame root resource (which lacks serialized SubLobbyFrame/EventChannelBtn names) with the runtime attachment/lookup path; do not assume the missing node is present in that file.
+4. Close the visible selector-row click -> TypeID47 slot +0x90 -> selected-row handoff.
+5. Keep the Research LobbyChannelDlgEvent GUI file present in the evidence model; the remaining gap is the precise descriptor/callback mapping, not file existence.
+
+No Server/DB/opcode/ACK/config implementation changes are authorized from this evidence alone.

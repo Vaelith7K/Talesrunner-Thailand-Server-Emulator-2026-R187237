@@ -5571,3 +5571,13 @@ Native proof:
 Expanded `tools/tests/r188607_event_selector_name_dispatch_acceptance.js` and ran against the exact mounted Client EXE: **59 assertions passed**. Existing GUI resource byte/offset cross-check remains static; the Node resource script has not been run against local resource files.
 
 Proof boundary: native root control lookup, callback implementation and generic listener ABI are confirmed. The specific listener-vector insertion writer for EventChannelBtn/2025Atelier, PPVer2 ActiveIndex parser consumption, duplicate runtime record selection, installed package resolution and live click remain open. No Server handler, opcode map, ACK, SQL/DB, shared profile code or runtime config changed; no Windows build or live Client test.
+
+
+## 2026-12-27 — G01 PPVer2 ActiveIndex and Atelier Lottery resource chain
+
+- Research main b3d8e191e06aadc5932c1b74cd3066180571bceb: verified PPVer2 data blob 554b99e1cdf11ab114a4cb92739d4beb857b9578 and StepReward blob 983e19c83c04045d595c5dd2d9f76e038ca545b7.
+- Native executable SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. Confirmed RTTI CTREventChannel_PPVer2MainDlg, parser 0x1402289A0, ActiveIndex string lookup -> top-level key "3", field offsets +0xB8/+0xD8/+0xDC/+0xE0.
+- Proved PGNum87 is a StepReward fdPGNum selector at 0x1402284AA; exact 11 rows documented (points 50,100,150,200,250,300,350,400,450,500,600; reward groups 12345–12355).
+- Proved LotteryBtn name branch 0x14016F8DB -> PPVer2 method 0x1402248C0 -> dynamic ItemLotteryLvBtnDlg.gui / ItemLotteryBase.gui resource paths via 0x1400C46F0.
+- Added reports/R188607/R188607_EventChannelPPVer2_Configurable_Parameters.md. Static Node acceptance run against the mounted executable and exact UTF-16LE PPVer2 data: PASS 44 checks. The optional StepReward/GUI-file argument checks are available but were not run in this local invocation.
+- Corrected stale registry wording: LobbyChannelDlgEvent GUI exists in Research; descriptor/callback mapping remains open. No Server/DB/opcode/ACK/config code changed; no build/live test.

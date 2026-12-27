@@ -1232,3 +1232,48 @@ The exact R188607 Client EXE SHA-256 remains `9b7526b6b2bc49864e47cada8111c84923
 - This is distinct from the `Event_` prefix branch, which strips six bytes and dispatches a suffix to `0x1410629C0`. Do not conflate the generic prefix route with the exact `EventChannelBtn` branch.
 
 The expanded static regression script now checks the CTRLobbyUI RTTI/vtable, root control path lookup, shared listener slot, state gate and child selector activation. It passes 59 assertions against the exact Client binary. Live GUI dispatch and the specific listener-vector insertion remain open.
+
+
+## 45. 2026-12-27 — PPVer2 ActiveIndex, PGNum row selection and Atelier Lottery resource flow
+
+### Research provenance
+
+- Research main revision: b3d8e191e06aadc5932c1b74cd3066180571bceb.
+- PPVer2 data: script/eventchannel/eventchannelppver2data.data, blob 554b99e1cdf11ab114a4cb92739d4beb857b9578, 1,034 bytes, UTF-16LE.
+- StepReward table: script/content/pointgathering/essenpointgathering_stepreward.txt, blob 983e19c83c04045d595c5dd2d9f76e038ca545b7, 17,396 bytes, UTF-16LE.
+- Atelier lobby GUI: gui3/2025_atelier/lobby/2025_atelier_lobby.gui, blob 5282d6ebec169a4de6b76452642d3c81837b2216, 16,238 bytes.
+- Lottery child GUI resources: ItemLotteryLvBtnDlg blob 57fcca8ae444b11812e8ff97a19ac6113d499cbf (2,440 bytes); ItemLotteryBase blob baeb44e4c516c63ecd04a13de4acd08bbaea29c3 (23,858 bytes).
+
+### Native parser: ActiveIndex -> selected record -> object fields
+
+- RTTI owner: CTREventChannel_PPVer2MainDlg, TypeDescriptor string VA 0x142928C30.
+- Parent constructor callsite 0x14016C2ED invokes loader 0x1402289A0; the subsequent initialization callsite 0x14016C2F5 invokes 0x140227E60.
+- Loader path is script/EventChannel/EventChannelPPVer2Data.data at VA 0x141CE5DD8; it is passed to the generic loader at 0x140228A6F.
+- ActiveIndex key lookup at 0x140228ADE and string conversion at 0x140228AEA produce string "3". The second lookup at 0x140228B17 uses that value as the top-level record key. This closes the ActiveIndex selection path rather than merely observing a matching number in the file.
+- Selected record GuiPrefix is read at 0x140228B5B/0x140228B67 and stored at owner +0xB8 by helper 0x14002F910 at 0x140228B77. HarvestType, PuzzleKind and PGNum are stored at +0xD8, +0xDC and +0xE0 (stores 0x140228BE8, 0x140228C0D and 0x140228C32).
+- Active record 3 values: GuiPrefix gui3/2025_Atelier/Lobby/2025_Atelier_; HarvestType 386; PuzzleKind 37; PGNum 87.
+
+### PGNum is a StepReward fdPGNum selector, not a count
+
+- Method 0x140227E60 reads script/Content/pointgathering/EssenPointGathering_StepReward.txt (string VA 0x141CE4920), parses the table rows and converts the first field to an integer.
+- It compares the parsed first field with owner +0xE0 at 0x1402284AA. Equality branches to matching-row processing at 0x1402284FD. The Research header identifies the first field as fdPGNum.
+- PGNum 87 therefore selects these 11 rows: (fdPoint, fdRewardGroupID) = (50,12345), (100,12346), (150,12347), (200,12348), (250,12349), (300,12350), (350,12351), (400,12352), (450,12353), (500,12354), (600,12355).
+- This corrects any interpretation of PGNum as a row count. Reward-group IDs are not ItemNums or proof of a user claim/award transaction.
+
+### LotteryBtn resource chain
+
+- Native control-name dispatcher compares LotteryBtn (string VA 0x141CD9BE8) and calls PPVer2 method 0x1402248C0 at 0x14016F8DB.
+- Research Atelier Lobby GUI contains two LotteryBtn records (byte offsets 10,061 and 15,923); which duplicate is active remains unknown.
+- Method 0x1402248C0 consumes owner GuiPrefix +0xB8 and constructs ItemLotteryLvBtnDlg.gui and ItemLotteryBase.gui paths, then calls resource resolver 0x1400C46F0 at 0x1402249E1 and 0x140222991.
+- Both child resources exist in Research and their root names match the constructed suffixes: 2025_Atelier_ItemLotteryLvBtnDlg and 2025_Atelier_ItemLotteryBase.
+- This closes the PPVer2 dynamic prefix -> Lottery child-resource path, but not installed package resolution or live resource loading.
+
+### Corrected attribution and remaining boundary
+
+- Native path string at VA 0x141CD9908 is the specific SylinderDlg resource path, not the GuiPrefix key. The actual GuiPrefix parser key is at VA 0x141CE5230 and is consumed in loader 0x1402289A0.
+- Mission child DailyMission remains a separate loader 0x140213AD0 with ActiveIndex 6 / PGNum 82 / PuzzleKind 33. Do not substitute PPVer2 parent PGNum 87 for Mission PGNum 82.
+- HarvestType 386 and PuzzleKind 37 are stored and passed downstream, but their enum semantics and Server mapping are not proven. Do not map them to TypeID, PartyType or opcode values.
+- EventChannelBtn listener-vector registration and selector-row selected-name -> TypeID47 handoff remain open. Do not repeat the PPVer2 parser work; resume from those exact callback edges.
+- No Server code, opcode, ACK, DB or runtime config was changed. No Windows build or live Client/DB test was performed.
+
+Detailed parameter ledger: R188607_EventChannelPPVer2_Configurable_Parameters.md. PointGathering cross-reference: R188607_PointGathering_Configurable_Parameters.md §17.

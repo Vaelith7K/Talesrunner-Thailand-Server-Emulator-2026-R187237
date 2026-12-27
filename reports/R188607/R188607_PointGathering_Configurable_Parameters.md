@@ -574,3 +574,38 @@ The date strings use the source's `yyyy-MM-dd HH:mm:ss` format. Neither resource
 - **Unresolved:** Server-side resolution of raw2184 arg0=0 to a board; semantic identity of command1 row fields and nested keys; authoritative R188607 progress/claim persistence; Client date parser/timezone/boundary rules; whether the repository's Research snapshot is exactly the resource bundle installed for the live Client.
 
 See [Type47 PointGathering resource lineage](R188607_Type47_Mission_vs_PPVer2_PointGathering_Config_Lineage.md) for the binary callsites and selection chain, and [G01 Type47 status](R188607_Lobby_Event_Control_Separation_Type47.md) for current Server behavior and the acceptance boundary.
+
+
+## 17. 2026-12-27 — Native confirmation that PPVer2 PGNum selects fdPGNum rows
+
+This increment closes the Client-side selection semantics for the Parent PPVer2 PGNum87 entry. It does not close the raw2184 request-to-board mapping or the Server reward transaction.
+
+### Native selection path
+
+- Owner: CTREventChannel_PPVer2MainDlg (RTTI TypeDescriptor string VA 0x142928C30).
+- Constructor callsite 0x14016C2ED invokes loader 0x1402289A0, which reads script/EventChannel/EventChannelPPVer2Data.data and selects ActiveIndex string "3".
+- Selected record stores PGNum 87 at object +0xE0 (store at 0x140228C32).
+- Initialization method 0x140227E60 reads script/Content/pointgathering/EssenPointGathering_StepReward.txt. It parses the first column, converts it to an integer, compares it to object +0xE0 at 0x1402284AA, and branches to matching-row processing at 0x1402284FD only on equality.
+- The Research StepReward header names the first column fdPGNum. This proves PGNum87 is a row filter/selector, not a count and not an argument inferred from raw2184 command0.
+
+### Exact PGNum87 rows
+
+Source: script/content/pointgathering/essenpointgathering_stepreward.txt, Research main revision b3d8e191e06aadc5932c1b74cd3066180571bceb, blob SHA 983e19c83c04045d595c5dd2d9f76e038ca545b7, 17,396 bytes.
+
+| fdPGNum | fdPoint | fdRewardGroupID |
+|---:|---:|---:|
+| 87 | 50 | 12345 |
+| 87 | 100 | 12346 |
+| 87 | 150 | 12347 |
+| 87 | 200 | 12348 |
+| 87 | 250 | 12349 |
+| 87 | 300 | 12350 |
+| 87 | 350 | 12351 |
+| 87 | 400 | 12352 |
+| 87 | 450 | 12353 |
+| 87 | 500 | 12354 |
+| 87 | 600 | 12355 |
+
+There are 11 selected thresholds. fdRewardGroupID is a reward-group identifier; this table alone does not resolve item rows, user progress, claim state, or the Server award transaction. Keep the PPVer2 parent PGNum87 distinct from Mission child PGNum82. The raw2184 command0 argument observed as zero does not encode either PGNum.
+
+See R188607_EventChannelPPVer2_Configurable_Parameters.md for the full field offsets, ActiveIndex/GuiPrefix parser chain, LotteryBtn resource path and unresolved HarvestType/PuzzleKind meanings.

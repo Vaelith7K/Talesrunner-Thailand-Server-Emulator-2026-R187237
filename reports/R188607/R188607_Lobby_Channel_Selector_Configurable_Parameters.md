@@ -456,3 +456,12 @@ The file declares `ActiveIndex` as the string `"3"`. Its three keyed records are
 For record `3`, the Client binary contains the exact Atelier prefix literal at VA `0x141CD9908`; a native code reference at `0x14016CF5A` uses that prefix in a page-loading path. Research also contains the matching page resource `gui3/2025_atelier/lobby/2025_atelier_lobby.gui`, Blob SHA `5282d6ebec169a4de6b76452642d3c81837b2216`, 16,238 bytes. The GUI resource contains strings including `ShopBtn`, `MissionBtn`, `CollectionBtn`, `SeasonPassBtn` and `ExchangeBtn`; their action bindings are not established here.
 
 **Proof boundary:** the file values, ActiveIndex declaration, record-3 Atelier identity and native prefix literal are confirmed. The exact Client parser consumption of the top-level ActiveIndex and the installed-package resolver result are not yet proven. Record-3 `PGNum=87` is recorded separately from the PointGathering PGNum 87 entry in `R188607_PointGathering_Configurable_Parameters.md`; identical numeric values do not by themselves prove identical data lineage. Do not merge those configuration rows without the parser/data-source crosswalk.
+
+
+## 11.10 PPVer2 ActiveIndex and dynamic Atelier Lottery resource path — 2026-12-27
+
+The native PPVer2 parser is now proven: CTREventChannel_PPVer2MainDlg loads EventChannelPPVer2Data.data, reads ActiveIndex as string "3", uses it to select record "3", and stores GuiPrefix/HarvestType/PuzzleKind/PGNum at +0xB8/+0xD8/+0xDC/+0xE0. The selected record is the Atelier entry (HarvestType386, PuzzleKind37, PGNum87).
+
+PGNum87 is consumed as an fdPGNum filter in EssenPointGathering_StepReward.txt, selecting 11 rows with point thresholds 50–600 and reward-group IDs 12345–12355. The dynamic GuiPrefix is consumed by the LotteryBtn branch to construct ItemLotteryLvBtnDlg.gui and ItemLotteryBase.gui paths. Full provenance, native callsites, exact rows and cautions are in [R188607_EventChannelPPVer2_Configurable_Parameters.md](R188607_EventChannelPPVer2_Configurable_Parameters.md) and [PointGathering configurable parameters §17](R188607_PointGathering_Configurable_Parameters.md).
+
+This closes PPVer2 ActiveIndex/GuiPrefix/PGNum resource selection. It does not close EventChannelBtn listener registration, the selector row click -> TypeID47 callback, installed package resolution, or raw2184 server-side progress/claim mapping.
