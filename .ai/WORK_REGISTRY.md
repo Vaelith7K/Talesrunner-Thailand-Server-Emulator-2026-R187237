@@ -182,3 +182,12 @@ Do not create new top-level groups. Do not mark an entire group complete because
 - Previous checklist and historical progress: Git history and archived task queue.
 
 The registry is a scope index, not a replacement for the underlying evidence. Preserve contradictions and corrections in the original chronological reports; do not silently rewrite history.
+
+
+## G01 evidence update — 2026-12-27
+
+Research `main` revision `b3d8e191e06aadc5932c1b74cd3066180571bceb` contains:
+- `gui/lobby/lobby.gui`: two `ImageButton / EventChannelBtn` records at name offsets 2,363 and 51,103 (Blob `e953f3c82345410055149b2c73b13e2387805e8d`).
+- `gui/lobby/lobbychanneldlgevent.gui`: two `ImageButton / 2025Atelier` records at offsets 19,207 and 33,651 (Blob `c6f99c6b7d252cec8d447a76006545c7e796928c`).
+
+This supersedes the earlier resource-availability gap for the root Lobby control. It does not prove installed-package identity, duplicate selection, native pointer-to-record identity or callback registration. G01 remains the only implementation-authorized group; no Server implementation change is justified by this resource crosswalk alone. See Callback-Binding Frontier §44.8.

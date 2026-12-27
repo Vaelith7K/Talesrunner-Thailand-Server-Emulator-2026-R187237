@@ -1194,3 +1194,17 @@ The static acceptance script now checks this constructor/vtable/resource-load ed
 ### 44.7 Resource provenance cross-reference
 
 The exact Research resource identity remains the one recorded in selector parameter report §11.2: Research repository `main` revision `b3d8e191e06aadc5932c1b74cd3066180571bceb`, `gui/lobby/lobbychanneldlgevent.gui` Blob SHA `c6f99c6b7d252cec8d447a76006545c7e796928c`. The Client loader path uses mixed-case `gui\\lobby\\LobbyChannelDlgEvent.gui`; this static path/resource-name match does not establish that the Research blob is the installed package copy. The two serialized `2025Atelier` records and their duplicate-choice uncertainty remain as documented in selector parameter report §11.1.
+
+
+### 44.8 Root EventChannelBtn and selector descriptor resource crosswalk
+
+Research `main` revision `b3d8e191e06aadc5932c1b74cd3066180571bceb` provides both GUI assets:
+
+- Root `gui/lobby/lobby.gui`, Blob SHA `e953f3c82345410055149b2c73b13e2387805e8d`, 97,865 bytes: two exact `ImageButton / EventChannelBtn` records at name offsets 2,363 and 51,103. A third literal at 61,477 belongs to sprite filename `1024_EventChannelBtn02.png`, not a control record.
+- Child `gui/lobby/lobbychanneldlgevent.gui`, Blob SHA `c6f99c6b7d252cec8d447a76006545c7e796928c`, 33,946 bytes: two exact `ImageButton / 2025Atelier` records at name offsets 19,207 and 33,651. Both use the `1024_channelbtn06.png` image family.
+
+This closes the earlier Research-resource availability gap for the root control name and confirms duplicate records on both sides of the handoff.
+
+**Still unproven:** which duplicate is instantiated/visible/hit-tested; whether Research main is the installed Client package copy; whether native lookup `0x14123CCB4` resolves to either specific root record; and whether either root/row ImageButton is registered to `CTRLobbyUI::onButtonClick` or CTREventModeChannelUI slot +0x28. No explicit script/command callback token was found in the inspected serialized strings; that absence does not prove there is no runtime binding.
+
+Static resource acceptance script: `tools/tests/r188607_lobby_eventchannel_resource_acceptance.js`. It validates exact Git blob IDs and record type/name offsets. No live Client click test.

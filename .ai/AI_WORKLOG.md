@@ -5537,3 +5537,15 @@ Additional proof: parent allocation/initialization at `0x14122E845` installs CTR
 ## 2026-12-27 — Selector configurable-parameter report synchronized
 
 Updated `R188607_Lobby_Channel_Selector_Configurable_Parameters.md` §11.3/§11.6 to reflect the proven native `Event_` suffix dispatch and CTREventModeChannelUI resource-load path. No tunable setting was found or changed. Duplicate descriptor choice, callback registration and installed resolver result remain unproven.
+
+
+## 2026-12-27 — G01 root/child GUI resource crosswalk
+
+Read Research main revision `b3d8e191e06aadc5932c1b74cd3066180571bceb` and fetched both binary GUI resources by exact Blob SHA.
+
+- `gui/lobby/lobby.gui`, Blob `e953f3c82345410055149b2c73b13e2387805e8d`, 97,865 bytes: two `ImageButton / EventChannelBtn` records at name offsets 2,363 and 51,103. The third literal at 61,477 is `1024_EventChannelBtn02.png`, a sprite filename.
+- `gui/lobby/lobbychanneldlgEvent.gui` (canonical path is lowercase `gui/lobby/lobbychanneldlgevent.gui`), Blob `c6f99c6b7d252cec8d447a76006545c7e796928c`, 33,946 bytes: two `ImageButton / 2025Atelier` records at offsets 19,207 and 33,651; both use `1024_channelbtn06.png`.
+
+This corrects the old root-resource availability gap. It does not prove which duplicate is instantiated/visible/hit-tested, whether Research main matches the installed Client package, or how the GUI event system registers root/row controls. No explicit command/callback property token was found in inspected serialized strings; that absence is not proof no runtime registration exists.
+
+A resource acceptance test is being added to validate exact Git blob IDs and ImageButton/name byte sequences. No Server implementation, opcode, ACK, SQL, DB or runtime config changed. No Windows build or live Client click test.

@@ -889,3 +889,10 @@ Parent callsite `0x14122E845` creates/initializes the CTREventModeChannelUI chil
 ## 2026-12-27 — Selector parameter report synchronized
 
 Updated selector configurable-parameter report §11.3 and added §11.6 for the newly proven `Event_` name-dispatch and CTREventModeChannelUI resource-load route. No new configurable parameter was discovered. The descriptor→callback binding, duplicate selection and installed-resource result remain open.
+
+
+## 2026-12-27 — G01 resource-side control records now present
+
+Research main revision `b3d8e191e06aadc5932c1b74cd3066180571bceb` was checked by exact Blob SHA. `gui/lobby/lobby.gui` contains two `ImageButton / EventChannelBtn` records at offsets 2,363 and 51,103 (Blob `e953f3c82345410055149b2c73b13e2387805e8d`). `gui/lobby/lobbychanneldlgevent.gui` contains two `ImageButton / 2025Atelier` records at offsets 19,207 and 33,651 (Blob `c6f99c6b7d252cec8d447a76006545c7e796928c`). The extra root literal at 61,477 is only the sprite filename `1024_EventChannelBtn02.png`.
+
+This closes resource-name availability in the Research snapshot, not installed package resolution or callback registration. Duplicate active-record identity and pointer-to-record correlation remain open. No Server/opcode/ACK/DB/config change, build, runtime or live Client test was performed.
