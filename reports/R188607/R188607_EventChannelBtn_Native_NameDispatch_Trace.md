@@ -610,3 +610,29 @@ This proves the native selected-name-to-TypeID activation half of the route. It 
 **Confirmed:** ordered parser vector layout/lifetime; EventChannelBtn call to the child builder; per-row GUI name lookup; pre-factory validation; TypeID factory invocation; child context name-keyed association map; second phase matching the selected name and invoking TypeID dispatcher/control-state activation.
 
 **Still open:** the writer/source of selected-name childContext+0x40; the hit-tested duplicate descriptor and its event/command callback; actual runtime selector-resource path result; and live EventChannelBtn click → selected row. No Server opcode, ACK, DB, PartyType or LOGIN_OK changes were made.
+
+
+## 28. 2026-12-27 — State-refresh selector code is randomized-slot storage, separate from the visible row input path
+
+The process-wide manager returned by `0x140C9C520` (global object `0x142B104A0`) has two encoded ten-record stores. First setter/getter: `0x140CA0C50` / `0x140CA0E90`, array pointer `+0x80), encoded index `+0x38/+0x40/+0x48). Second pair: `0x140CA0D40` / `0x140CA0E20`, array pointer `+0x68), index `+0x50/+0x58/+0x60).
+
+The setters call PRNG `0x1419FFE40`, multiply its normalized output by 10 and select a storage slot 0–9. They store the encoded slot index, then write EDX into that one 24-byte record. Getters only decode the saved index and return the value from that record; they do not call PRNG. This is randomized-slot current-value storage, **not** a random channel candidate picker and not a time bucket.
+
+### 28.1 TypeID47 selector-state writer and reader
+
+- TypeID47 dispatcher case `0x141059CD0` writes first-store code `0x55` at `0x141059CEB), and separately writes `0x147` to the second store at `0x141059CF8`.
+- Lobby refresh method `0x14123F480` reads first-store value at `0x14123F541`. Its state-switch table routes code `0x55` to Event Channel state branch `0x14123F81E`.
+- The branch shows the cached child and runs `0x1410620D0` with EDX=0 at `0x14123F886); it then gets the same stored code at `0x14123F88E` and calls `0x141062F70` at `0x14123F8A5`.
+- `0x141062F70` maps code `0x55` to TypeID 47, directly searches persistent catalogue tree `+0x58`, reads the stored name, resolves the child name-map entry and dispatches TypeID47.
+
+Other Event Channel state-9 inputs include codes `0x0B,0x0D,0x15,0x16,0x17,0x19,0x1E,0x1F,0x20,0x3B`, which map to other TypeIDs. This is an internal state-code domain, not a wire opcode table.
+
+### 28.2 Keep it separate from EventChannelBtn click
+
+The visible EventChannelBtn name branch in `CTRLobbyUI::onButtonClick` calls child builder `0x1410620D0` at `0x141243039) with EDX=1. That path invokes the builder's selected-name second phase, which uses child-context `+0x40). Its writer and actual GUI input/callback registration remain unresolved.
+
+The state-refresh branch above calls the same builder with EDX=0 and then separately activates the TypeID decoded from the manager's stored selector code through `0x141062F70`. It is not proof of mouse selection and does not identify the selected-name `+0x40) writer.
+
+One additional code-`0x55` writer exists at `0x14162007B` in function `0x14161FB00`; its business meaning has not been established. The second-store value `0x147` remains unassigned.
+
+**Next:** resolve the selected-name `+0x40) writer and actual selector GUI event/command; separately identify the second-store value `0x147) only if its producer/consumer leads directly to G01 UI behavior. Do not revisit PRNG/time-bucket or conflate state refresh with row clicks.

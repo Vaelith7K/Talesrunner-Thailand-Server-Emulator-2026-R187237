@@ -1071,3 +1071,41 @@ The code proves catalogue vector → child GUI-name resolution → preflight →
 - Installed resource resolution, visible EventChannelBtn click registration, and live Client behavior remain separate runtime proof boundaries.
 
 **Next G01 step:** xref every read/write of child-context +0x40 and isolate its writer; then trace the GUI event that selects the 2025Atelier name, keeping static name-map construction and TypeID dispatch separate from mouse callback registration. Do not repeat the already-resolved regex mapping, parser storage layout, or Main_Frame root identity.
+
+
+## 43. 2026-12-27 — Randomized-slot selector state and dual Event Channel activation routes
+
+This section corrects the provisional random-pool/time-bucket interpretation and separates the state-refresh route from the visible row-input route. Client EXE SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+
+### 43.1 Setter/getter semantics corrected
+
+The process-wide manager is returned by `0x140C9C520), global object `0x142B104A0). `0x140CA0C50` writes the first current-value store at array pointer `+0x80); `0x140CA0E90` reads it. `0x140CA0D40` / `0x140CA0E20` are the distinct second store at array pointer `+0x68).
+
+The setters call PRNG `0x1419FFE40`, multiply normalized output by 10, choose slot 0–9 and encode the selected slot in the corresponding index triple. The getter does not call PRNG: it decodes the saved slot index and reads that exact record. Thus the arrays are not ten candidate channels; the randomization changes the **storage location on each write**. It is not a time bucket or random channel picker. Business names for the two stores remain unknown.
+
+### 43.2 TypeID47 selector-code feedback
+
+The TypeID47 switch case in `0x141059540` begins at `0x141059CD0` and, after its UI-manager guard, writes:
+- `EDX=0x55` to first store through `0x140CA0C50` at `0x141059CEB`;
+- `EDX=0x147` to second store through `0x140CA0D40` at `0x141059CF8`.
+
+The first stored value is read by Lobby refresh method `0x14123F480` through `0x140CA0E90` at `0x14123F541`. Selector code `0x55` routes to Event Channel state-9 branch `0x14123F81E). That branch invokes child builder `0x1410620D0` with EDX=0 at `0x14123F886), then reads the stored code again and calls `0x141062F70` at `0x14123F8A5`. The resolver's code-to-TypeID table maps `0x55` to 47; it searches persistent catalogue tree `+0x58) and activates the mapped child TypeID/control.
+
+Other observed state-9 codes are `0x0B,0x0D,0x15,0x16,0x17,0x19,0x1E,0x1F,0x20,0x3B`, mapping to other TypeIDs. This is an internal state-code domain, not a wire opcode or PartyType.
+
+### 43.3 Separate the two UI paths
+
+**EventChannelBtn click:** `CTRLobbyUI::onButtonClick` calls child builder `0x1410620D0` at `0x141243039` with EDX=1. This invokes its selected-name second phase using child-context `+0x40). Its writer and actual GUI input registration remain unresolved.
+
+**Lobby state refresh:** `0x14123F480` reads the manager's stored code; for code `0x55` it enters state-9 branch, shows the preloaded child, calls the builder with EDX=0, then uses `0x141062F70` to resolve the stored code directly against the persistent TypeID tree. This is not a row click and does not identify the selected-name `+0x40) writer.
+
+An independent code-`0x55` writer also exists at `0x14162007B` in function `0x14161FB00`; its event/business meaning is still unknown. The second store value `0x147) has not been assigned a semantic label.
+
+### 43.4 Active next proof target
+
+Do not repeat parser mapping, tree consumer or PRNG/time-bucket analysis. Resume at:
+1. writer/callers of child selected-name `+0x40);
+2. concrete GUI row event/command to `2025Atelier` control identity;
+3. visible parent EventChannelBtn input callback registration;
+4. installed LobbyChannelDlgEvent/Main_Frame resource resolver outputs and active duplicate descriptor.
+Keep the TypeID47 manager feedback route as a separate Lobby state-refresh path. No Server protocol/ACK/DB/PartyType/LOGIN_OK change, no build, and no live Client test.

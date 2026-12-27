@@ -385,3 +385,14 @@ Helper `0x14008EBB0` maps logical match-result index `n` to absolute vector slot
 For Research row `2025Atelier,45,47`: group1 / slot3 (`+0x48`) is string `2025Atelier`; group2 / slot4 (`+0x60`) passes `atoi` at `0x141058248` and inserts order `45` into the first native tree; group3 / slot5 (`+0x78`) passes `atoi` at `0x14105858C` and inserts `47` into the second native tree. The source header labels group3 `EVENT_CHANNEL_TYPE`.
 
 Thus Client resource key 47 is proven to be the second tree's numeric key for this row. It is not raw opcode 47, PartyType 148/149 or TeamIndex1=148. Tree lookup consumers and the selector GUI row-click callback remain open. See the dedicated EventChannelListInfo parser trace §§3–7. No Server opcode/ACK/DB/schedule/reward change follows from this static parser result.
+
+
+## 11.5 Internal selector-state store — not a schedule or random channel picker
+
+Exact R188607 native code shows manager `0x142B104A0` with two encoded ten-record stores:
+- first setter/getter: `0x140CA0C50` / `0x140CA0E90`, array at object `+0x80);
+- second setter/getter: `0x140CA0D40` / `0x140CA0E20`, array at `+0x68).
+
+Setters use PRNG `0x1419FFE40` and 10.0 to choose a storage index 0–9, save that index in an encoded triple, and write the supplied code to that record. Getters decode the last saved index and read the corresponding record; the getters do not sample a random entry. No date/time field, timezone or schedule predicate is involved.
+
+TypeID47 dispatcher case `0x141059CD0` writes selector code `0x55` to the first store and `0x147` to the second. Lobby refresh `0x14123F480` reads the first stored code and routes `0x55` through Event Channel state 9 to TypeID resolver `0x141062F70), which maps it to TypeID47 and searches persistent catalogue tree `+0x58). This is a state-refresh path, separate from EventChannelBtn visible click / EDX=1 selected-name phase. The meaning of second value `0x147` remains unknown.

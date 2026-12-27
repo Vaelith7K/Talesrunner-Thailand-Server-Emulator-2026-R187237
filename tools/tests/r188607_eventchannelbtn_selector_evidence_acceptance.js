@@ -625,3 +625,42 @@ ok(nextTasks.includes('G01 vector consumer and selected-name producer frontier')
    nextTasks.includes('selected-name string +0x40') &&
    nextTasks.includes('visible EventChannelBtn callback registration'),
    'NEXT_TASKS prioritizes selected-name writer and real GUI event edge');
+
+ok(parserTrace.includes('## 10. 2026-12-27 — Lobby selector-code storage and the two Event Channel activation routes') &&
+   parserTrace.includes('Getter `0x140CA0E90` does **not** call the PRNG') &&
+   parserTrace.includes('storage slot is randomized on write') &&
+   parserTrace.includes('0x141059CEB') &&
+   parserTrace.includes('0x14123F8A5') &&
+   parserTrace.includes('0x141243039'),
+   'parser trace distinguishes randomized-slot storage, TypeID47 state refresh and visible click route');
+ok(native.includes('## 28. 2026-12-27 — State-refresh selector code is randomized-slot storage') &&
+   native.includes('0x141059CD0') &&
+   native.includes('0x14123F81E') &&
+   native.includes('EDX=0') &&
+   native.includes('EDX=1'),
+   'Native NameDispatch preserves the distinct manager refresh and EventChannelBtn click paths');
+ok(frontier.includes('## 43. 2026-12-27 — Randomized-slot selector state and dual Event Channel activation routes') &&
+   frontier.includes('not a time bucket') &&
+   frontier.includes('selected-name child-context') &&
+   frontier.includes('0x14162007B'),
+   'Frontier supersedes random-pool/time-bucket interpretations and preserves the open input edge');
+ok(selector.includes('## 11.5 Internal selector-state store — not a schedule or random channel picker') &&
+   selector.includes('0x1419FFE40') &&
+   selector.includes('0x55') &&
+   selector.includes('persistent catalogue tree'),
+   'selector parameter report avoids schedule/random-picker interpretation');
+ok(nextTasks.includes('G01 selector-state manager correction and dual-route boundary') &&
+   nextTasks.includes('selected-name +0x40') &&
+   nextTasks.includes('EDX=1') &&
+   nextTasks.includes('EDX=0'),
+   'NEXT_TASKS resumes at selected-name GUI event, not manager state refresh');
+ok(continuity.includes('G01 selector-code manager is randomized-slot storage') &&
+   continuity.includes('getters `0x140CA0E90` / `0x140CA0E20`') &&
+   continuity.includes('not a time bucket') &&
+   continuity.includes('No Server, DB'),
+   'AI Continuity carries corrected manager semantics and no-change boundary');
+ok(worklog.includes('G01 selector-code manager data-flow and state-refresh split') &&
+   worklog.includes('storage location on each write') &&
+   worklog.includes('0x141059CD0') &&
+   worklog.includes('0x141243039'),
+   'worklog preserves manager disassembly and two-route distinction');

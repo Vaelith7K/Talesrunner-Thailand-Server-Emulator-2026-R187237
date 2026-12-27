@@ -144,3 +144,80 @@ This proves a static catalogue vector → GUI child-name lookup → TypeID facto
 - [Selector Descriptor Cross-Check](R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md).
 - [Native NameDispatch](R188607_EventChannelBtn_Native_NameDispatch_Trace.md) §§25 and 27.
 - [Callback-Binding Frontier](R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md) §42.
+
+
+## 10. 2026-12-27 — Lobby selector-code storage and the two Event Channel activation routes
+
+This section follows the selector-state manager using the R188607 Client executable SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. It corrects the provisional “random channel pool / time bucket” interpretation.
+
+### 10.1 The PRNG randomizes the storage slot, not the selected channel
+
+A process-wide manager is returned by getter `0x140C9C520`; its object is at global `0x142B104A0`. It owns two separate encoded ten-slot arrays:
+
+| First state value | Second state value |
+|---|---|
+| Setter `0x140CA0C50` | Setter `0x140CA0D40` |
+| Getter `0x140CA0E90` | Getter `0x140CA0E20` |
+| Array pointer at object `+0x80` | Array pointer at object `+0x68` |
+| Encoded index triple `+0x38/+0x40/+0x48` | Encoded index triple `+0x50/+0x58/+0x60` |
+
+- Setter `0x140CA0C50` receives the value in EDX. It calls PRNG `0x1419FFE40` using state beginning around `this+0x04`, multiplies the normalized result by 10.0 (constant VA `0x142595CA0`), converts it to an integer and clamps to slot 0–9. It encodes/stores that index in the first index triple and writes the supplied EDX value into that one record in the array at `this+0x80` (record stride 24 bytes).
+- Getter `0x140CA0E90` does **not** call the PRNG. It validates/decodes the saved index triple and reads the value from the corresponding record in the first array.
+- The second setter/getter pair mirrors this behavior for `this+0x68` and its separate index triple.
+- PRNG `0x1419FFE40` updates its integer state, constructs a double in `[1,2)), subtracts 1.0 (constant VA `0x142595C00`) and returns a normalized pseudorandom value. It is not a clock or schedule reader.
+
+Therefore these are encoded current-value stores whose **storage slot is randomized on write**. They are not a ten-candidate channel picker, do not randomly choose a value on each getter call, and provide no evidence of an Event schedule or time bucket. Business labels for both stored values remain unassigned.
+
+### 10.2 Selector code → TypeID conversion
+
+State-refresh method `0x14123F480` obtains the first stored value through `0x140CA0E90` at `0x14123F541`, then dispatches the code through a two-level switch table (byte table VA `0x14124011C`, relative target table VA `0x1412400D4`). The Event Channel state-9 branch begins at `0x14123F81E`.
+
+The separate resolver `0x141062F70` takes that selector code, uses its conversion jump table at VA `0x1410637B0`, and searches the persistent TypeID RB-tree in the catalogue object at `catalogue+0x58` by node key `+0x20`. The matched node's control-name string begins at `+0x28); it then resolves the corresponding child name-map entry and calls TypeID dispatcher `0x141059540` before updating the active control state.
+
+Confirmed Event Channel state-9 input codes and resolver TypeIDs:
+
+| Selector code | Resolver TypeID |
+|---:|---:|
+| `0x0B` (11) | 3 |
+| `0x0D` (13) | 4 |
+| `0x15` (21) | 7 |
+| `0x16` (22) | 6 |
+| `0x17` (23) | 5 |
+| `0x19` (25) | 2 |
+| `0x1E` (30) | 8 |
+| `0x1F` (31) | 8 |
+| `0x20` (32) | 8 |
+| `0x3B` (59) | 27 |
+| `0x55` (85) | 47 |
+
+The conversion switch has additional inputs/aliases and a fallback TypeID value; do not infer a one-to-one mapping for every integer in its accepted numeric range. For TypeID47, code `0x55` maps to TypeID 47 and finds the `2025Atelier` name stored under persistent tree key 47. This is an internal selector-state code, not raw opcode 0x55 or PartyType.
+
+### 10.3 TypeID47 dispatcher feeds the selector-code store
+
+Inside TypeID dispatcher `0x141059540`, TypeID47 case begins at `0x141059CD0`. After checking UI-manager field `+0x6678`, it calls:
+- `0x140CA0C50(0x55)` at `0x141059CEB` — first current-value store;
+- `0x140CA0D40(0x147)` at `0x141059CF8` — separate second current-value store.
+
+This is direct evidence that the TypeID47 dispatcher writes selector code `0x55` to the first store. A separate writer of first-store code `0x55` exists at `0x14162007B` in function `0x14161FB00`; its business/event meaning is not established. The second-store value `0x147` also remains semantically unassigned.
+
+### 10.4 Two distinct routes — do not call the refresh route a row click
+
+**A. EventChannelBtn input branch**
+- `CTRLobbyUI::onButtonClick` EventChannelBtn branch calls builder `0x1410620D0` at `0x141243039`, with child context `[CTRLobbyUI+0x2C80]` and `EDX=1`.
+- This performs vector construction/name association and enters the selected-name second phase using child-context `+0x40`.
+- The actual writer of selected-name `+0x40`, visible control's input registration, and hit-tested duplicate `2025Atelier` descriptor remain unresolved.
+
+**B. Lobby state-refresh branch**
+- `0x14123F480` reads the stored selector code, enters state-9 branch `0x14123F81E`, shows the preloaded child, and calls `0x1410620D0` at `0x14123F886` with `EDX=0` (build controls without the selected-name second phase).
+- It then reads the same stored code through `0x140CA0E90` at `0x14123F88E` and calls the direct TypeID-tree resolver `0x141062F70` at `0x14123F8A5`.
+- This is a state-refresh/activation route. It does not prove that a visible selector row was clicked or that it wrote child-context `+0x40`.
+
+The TypeID47 case writing `0x55` plus the later refresh mapping `0x55` back to TypeID47 establishes a selector-state feedback path. It does not identify the business meaning of the randomized storage, prove which user action first seeds it, or close the visible EventChannelBtn/row callback.
+
+## 11. Updated proof boundary
+
+**Confirmed:** randomized-slot storage layout; PRNG use only for selecting a storage index at write time; getter reads the stored slot; TypeID47 dispatcher writes selector code `0x55`; state-refresh `0x14123F480` maps `0x55` back to TypeID47 and directly consumes the persistent catalogue tree; independent EventChannelBtn click branch calls the builder with `EDX=1).
+
+**Still open:** writer of selected-name child-context `+0x40`; actual GUI event/command and ControlID binding for `2025Atelier`; active duplicate descriptor; visible EventChannelBtn input callback registration; installed resource resolution/runtime result. The second manager value `0x147) and the additional code-`0x55` writer remain unassigned.
+
+No Server source, opcode mapping, ACK serializer, PartyType, LOGIN_OK, DB or runtime configuration changed. No C# build, DB runtime, deployed Server test or live Client click test was performed.
