@@ -425,3 +425,34 @@ Resource evidence crosswalk, with no newly discovered configurable fields:
 The root resource has a third occurrence of the literal `EventChannelBtn` at offset 61,477 inside `1024_EventChannelBtn02.png`; it is not a third control record. Both child records use `1024_channelbtn06.png`.
 
 No schedule, date, timezone, threshold, probability, fee, item cost, reward group or server-controlled switch was discovered or changed. Duplicate descriptor selection, installed-resource identity, native pointer-to-record correlation and event registration remain unresolved. See [Callback-Binding Frontier §44.8](R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md).
+
+
+## 11.8 EventChannelListInfo mapping row — 2025Atelier / Type 47
+
+**Source provenance:** Research repository `Vaelith7K/TalesRunner-R188607-Server-Research`, revision `b3d8e191e06aadc5932c1b74cd3066180571bceb`; file `script/eventchannellistinfo.txt`; Blob SHA `dc0c791fc8dc394cb2e49cf7dbb3dd3521e8e3c6`.
+
+The file header comment decodes from CP949 as `Control name, order, EVENT_CHANNEL_TYPE`. The final row is:
+
+| Field | Raw value | Format / unit | Confirmed meaning |
+|---|---:|---|---|
+| Control name | `2025Atelier` | String | GUI control name |
+| Order | `45` | Integer, ordinal | Position/order field from the file header; no separate 0/1-based convention asserted |
+| EVENT_CHANNEL_TYPE | `47` | Integer enum/key | Event Channel Type value; Client native code dispatches TypeID 47 separately from PartyType 148/149 and raw opcode 47 |
+
+This row is a separate mapping from the PPVer2 active index below. Do not interpret `45` as the ActiveIndex or `47` as a wire opcode.
+
+## 11.9 EventChannel PPVer2 active record and Atelier page prefix
+
+**Source provenance:** Research repository revision `b3d8e191e06aadc5932c1b74cd3066180571bceb`; file `script/eventchannel/eventchannelppver2data.data`; Blob SHA `554b99e1cdf11ab114a4cb92739d4beb857b9578`.
+
+The file declares `ActiveIndex` as the string `"3"`. Its three keyed records are:
+
+| Record key | GuiPrefix | HarvestType | PuzzleKind | PGNum |
+|---|---|---:|---:|---:|
+| `1` | `gui3/2024_Nightmare/Lobby/2024_Nightmare_` | 343 | 20 | 48 |
+| `2` | `gui3/2025_AnimalVillage/Lobby/2025_AnimalVillage_` | 375 | 32 | 69 |
+| `3` | `gui3/2025_Atelier/Lobby/2025_Atelier_` | 386 | 37 | 87 |
+
+For record `3`, the Client binary contains the exact Atelier prefix literal at VA `0x141CD9908`; a native code reference at `0x14016CF5A` uses that prefix in a page-loading path. Research also contains the matching page resource `gui3/2025_atelier/lobby/2025_atelier_lobby.gui`, Blob SHA `5282d6ebec169a4de6b76452642d3c81837b2216`, 16,238 bytes. The GUI resource contains strings including `ShopBtn`, `MissionBtn`, `CollectionBtn`, `SeasonPassBtn` and `ExchangeBtn`; their action bindings are not established here.
+
+**Proof boundary:** the file values, ActiveIndex declaration, record-3 Atelier identity and native prefix literal are confirmed. The exact Client parser consumption of the top-level ActiveIndex and the installed-package resolver result are not yet proven. Record-3 `PGNum=87` is recorded separately from the PointGathering PGNum 87 entry in `R188607_PointGathering_Configurable_Parameters.md`; identical numeric values do not by themselves prove identical data lineage. Do not merge those configuration rows without the parser/data-source crosswalk.

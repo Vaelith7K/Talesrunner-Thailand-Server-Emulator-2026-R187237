@@ -105,5 +105,31 @@ ok(relTarget(0x141062f3an, 0xe8) === 0x1416d6750n, 'virtual callback control res
 ok(hexAt(0x141062f44n, '48 8d 50 60'), 'virtual callback reads resolved GUI object name at +0x60');
 ok(relTarget(0x141062f55n, 0xe9) === 0x1410629c0n, 'virtual callback tail-calls shared selection helper');
 
-console.log(`PASS: ${checks.length} R188607 selector-name dispatch checks`);
+
+ 
+// Root EventChannelBtn: CTRLobbyUI class identity, control lookup, handler branch and activation.
+ok(qwordAt(0x141efb490n) === 0x142672540n, 'CTRLobbyUI primary-vtable Complete Object Locator');
+const lobbyCol = off(0x142672540n);
+const lobbyTypeRva = u32(lobbyCol + 12);
+const lobbyTypeVa = IMAGE_BASE + BigInt(lobbyTypeRva);
+ok(cstr(off(lobbyTypeVa + 16n)) === '.?AVCTRLobbyUI@@', 'CTRLobbyUI RTTI TypeDescriptor');
+ok(qwordAt(0x141efb498n + 0x28n) === 0x141242760n, 'CTRLobbyUI onButtonClick vtable slot +0x28');
+ok(qwordAt(0x141efb498n + 0x80n) === 0x14123c0a0n, 'CTRLobbyUI Lobby control lookup vtable slot +0x80');
+ok(hexAt(0x14003147cn, 'ff 50 28'), 'generic GUI event broadcaster invokes listener vtable slot +0x28');
+ok(cstr(off(0x141efa3c0n)) === 'SubLobbyFrame/EventChannelBtn', 'root Lobby EventChannelBtn control path');
+ok(cstr(off(0x141efa650n)) === 'EventChannelBtn', 'root EventChannelBtn command name');
+ok(relTarget(0x14123ccbfn, 0xe8) === 0x140029af0n, 'EventChannelBtn path string construction');
+ok(relTarget(0x14123cccf, 0xe8) === 0x1416d72a0n, 'EventChannelBtn control lookup helper');
+ok(hexAt(0x14123ccd4n, '48 89 86 c8 0e 00 00'), 'resolved EventChannelBtn control stored at CTRLobbyUI +0xEC8');
+ok(hexAt(0x141242fb3n, '48 83 fb 0f'), 'onButtonClick matches 15-byte EventChannelBtn name');
+ok(relTarget(0x141242fccn, 0xe8) === 0x141bd2fe8n, 'EventChannelBtn command-name comparison helper');
+ok(hexAt(0x141242fean, '41 83 be 40 0f 00 00 09'), 'EventChannelBtn branch checks CTRLobbyUI state +0xF40 against 9');
+ok(hexAt(0x141242ff2n, '0f 84 4e 0b 00 00'), 'state +0xF40 equal to 9 exits before opening selector');
+ok(relTarget(0x141243015n, 0xe8) === 0x141244960n, 'EventChannelBtn branch clears competing Lobby overlays');
+ok(hexAt(0x14124301an, 'ba 02 00 00 00'), 'EventChannelBtn branch requests selector wrapper mode 2');
+ok(relTarget(0x141243026n, 0xe8) === 0x14122ea70n, 'EventChannelBtn branch activates selector wrapper');
+ok(hexAt(0x141243037n, 'b2 01'), 'EventChannelBtn branch requests child selector build mode 1');
+ok(relTarget(0x141243039n, 0xe8) === 0x1410620d0n, 'EventChannelBtn branch invokes child TypeID selector builder');
+
+console.log(`PASS: ${checks.length} R188607 selector and EventChannelBtn checks`);
 for (const label of checks) console.log(` - ${label}`);

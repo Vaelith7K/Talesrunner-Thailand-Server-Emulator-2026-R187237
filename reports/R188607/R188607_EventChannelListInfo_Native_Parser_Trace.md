@@ -221,3 +221,16 @@ The TypeID47 case writing `0x55` plus the later refresh mapping `0x55` back to T
 **Still open:** writer of selected-name child-context `+0x40`; actual GUI event/command and ControlID binding for `2025Atelier`; active duplicate descriptor; visible EventChannelBtn input callback registration; installed resource resolution/runtime result. The second manager value `0x147) and the additional code-`0x55` writer remain unassigned.
 
 No Server source, opcode mapping, ACK serializer, PartyType, LOGIN_OK, DB or runtime configuration changed. No C# build, DB runtime, deployed Server test or live Client click test was performed.
+
+
+## 11. Root EventChannelBtn native control binding and dispatch (2026-12-27)
+
+New exact Client proof, same SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`:
+
+1. Research `gui/lobby/lobby.gui` (Blob `e953f3c82345410055149b2c73b13e2387805e8d`) contains two `ImageButton / EventChannelBtn` records at name offsets 2,363 and 51,103.
+2. Native path `SubLobbyFrame/EventChannelBtn` is at VA `0x141EFA3C0`; command-name string `EventChannelBtn` is at `0x141EFA650`.
+3. RTTI-confirmed `CTRLobbyUI` primary vtable address point `0x141EFB498`: slot `+0x28` = `0x141242760` (`onButtonClick`); slot `+0x80` = `0x14123C0A0` (control lookup). The latter resolves the exact path via `0x1416D72A0` and stores the pointer at `CTRLobbyUI+0xEC8`.
+4. Generic listener broadcaster `0x140031440` iterates `+0x170/+0x178` and calls listener vtable slot `+0x28` at `0x14003147C`. Both CTRLobbyUI and CTREventModeChannelUI callback methods occupy slot `+0x28`.
+5. The EventChannelBtn handler has a state gate `[this+0xF40] == 9` (semantic meaning unknown); otherwise it clears competing Lobby overlays, activates selector wrapper mode 2 and calls child selector builder `0x1410620D0` with mode 1.
+
+Proof boundary: class-level resource lookup, callback implementation and generic listener ABI are confirmed. The specific insertion of the CTRLobbyUI instance into this button's listener vector remains unproven, as does installed-package duplicate selection and live click dispatch. This is separate from the `Event_` prefix suffix route and from GoToPark_169. Static acceptance expanded to 59 passing assertions.

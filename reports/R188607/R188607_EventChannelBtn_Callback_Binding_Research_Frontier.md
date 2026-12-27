@@ -1208,3 +1208,27 @@ This closes the earlier Research-resource availability gap for the root control 
 **Still unproven:** which duplicate is instantiated/visible/hit-tested; whether Research main is the installed Client package copy; whether native lookup `0x14123CCB4` resolves to either specific root record; and whether either root/row ImageButton is registered to `CTRLobbyUI::onButtonClick` or CTREventModeChannelUI slot +0x28. No explicit script/command callback token was found in the inspected serialized strings; that absence does not prove there is no runtime binding.
 
 Static resource acceptance script: `tools/tests/r188607_lobby_eventchannel_resource_acceptance.js`. It validates exact Git blob IDs and record type/name offsets. No live Client click test.
+
+
+### 44.9 Root EventChannelBtn: control lookup, shared listener contract and click branch
+
+The exact R188607 Client EXE SHA-256 remains `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+
+**Resource → CTRLobbyUI control pointer**
+- The Research root resource `gui/lobby/lobby.gui` (revision `b3d8e191e06aadc5932c1b74cd3066180571bceb`, Blob `e953f3c82345410055149b2c73b13e2387805e8d`) contains two serialized `ImageButton / EventChannelBtn` records at name offsets 2,363 and 51,103.
+- Native string `SubLobbyFrame/EventChannelBtn` is at VA `0x141EFA3C0`; simple command name `EventChannelBtn` is at `0x141EFA650`.
+- RTTI confirms the primary `CTRLobbyUI` vtable address point at `0x141EFB498` (COL at `0x141EFB490`, TypeDescriptor `.?AVCTRLobbyUI@@`). Slot `+0x28` is `CTRLobbyUI::onButtonClick` at `0x141242760`; slot `+0x80` is the Lobby control lookup method at `0x14123C0A0`.
+- The lookup method constructs the exact path, calls `0x1416D72A0` at `0x14123CCCF`, and stores the returned control pointer at `[CTRLobbyUI+0xEC8]` at `0x14123CCD4`.
+
+**Shared GUI event listener contract**
+- Generic broadcaster `0x140031440` reads listener-vector begin/end at object offsets `+0x170/+0x178`, iterates the listener pointers, and calls `[listener.vtable+0x28]` at `0x14003147C`.
+- Both `CTRLobbyUI` and `CTREventModeChannelUI` implement this same slot: `CTRLobbyUI+0x28 → 0x141242760`; `CTREventModeChannelUI+0x28 → 0x141062F10`.
+- This proves the native callback implementations satisfy the same generic listener ABI. The exact writer that inserts the `CTRLobbyUI` instance into the specific `EventChannelBtn` control's listener vector is still not proven; do not call this a live click test.
+
+**EventChannelBtn click behavior**
+- `CTRLobbyUI::onButtonClick` compares the incoming command name against the 15-byte `EventChannelBtn` string.
+- Native gate: if `[CTRLobbyUI+0xF40] == 9`, execution branches to the common exit at `0x141243B46` before opening the selector. The semantic label for state 9 is not established.
+- Otherwise it invokes overlay cleanup `0x141244960`, calls wrapper state `2` via `0x14122EA70` on `CTRLobbyUI+0x2C70`, then calls child selector builder `0x1410620D0` with mode `1` when `CTRLobbyUI+0x2C80` is non-null.
+- This is distinct from the `Event_` prefix branch, which strips six bytes and dispatches a suffix to `0x1410629C0`. Do not conflate the generic prefix route with the exact `EventChannelBtn` branch.
+
+The expanded static regression script now checks the CTRLobbyUI RTTI/vtable, root control path lookup, shared listener slot, state gate and child selector activation. It passes 59 assertions against the exact Client binary. Live GUI dispatch and the specific listener-vector insertion remain open.
