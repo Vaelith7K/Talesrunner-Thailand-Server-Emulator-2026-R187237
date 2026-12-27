@@ -683,3 +683,7 @@ The script was run against the Library binary and passed **29 static checks**. I
 Further disassembly identifies the parent creation edge: `0x14122E845` allocates/initializes the CTREventModeChannelUI child object, installs vtable `0x141ED54B0`, and stores it under the parent object at `+0x10`. Parent callsite `0x14122E8C2` calls load method `0x141061BC0`; that method uses the resource path `gui\\lobby\\LobbyChannelDlgEvent.gui` at VA `0x141ED5480`.
 
 This proves the static object-creation and resource-load call chain, not successful installed-package resolution or live UI rendering. Static regression script expanded to 34 checks and passed against the exact Client binary. See Frontier §44.6.
+
+## 2026-12-27 — Configurable-parameter report cross-reference
+
+Updated [Lobby Channel Selector Configurable Parameters §11.3/§11.6](R188607_Lobby_Channel_Selector_Configurable_Parameters.md) to reflect the new native `Event_` dispatch and CTREventModeChannelUI loader findings. No configurable field was discovered or changed; the report explicitly preserves the duplicate-descriptor, generated callback-name, installed-resource and live-click proof boundaries.

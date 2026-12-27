@@ -374,7 +374,7 @@ This section updates the source inventory in §§1–8. The earlier statement in
 
 ### 11.3 Behavioral boundary / safeguards
 
-The `2025Atelier` descriptor and matching catalogue row prove a static resource/control mapping to EVENT_CHANNEL_TYPE 47. They do not prove visible EventChannelBtn callback registration, dynamic row binding, which duplicate descriptor is active, or the row-click callback to the TypeID47 factory. Keep TypeID47 separate from PartyType 148/149 and raw opcode 47. The separate `GoToPark_169` Park control remains unrelated.
+The `2025Atelier` descriptor and matching catalogue row prove a static resource/control mapping to EVENT_CHANNEL_TYPE 47. New Client disassembly proves that `CTRLobbyUI::onButtonClick` has a separate dynamic `Event_` prefix route: it strips six bytes and sends the suffix to child name-map selection helper `0x1410629C0`. That helper reaches the TypeID dispatcher and selected-control state update. A second RTTI-confirmed `CTREventModeChannelUI` virtual method at slot `+0x28` also converges on the same helper. These findings close the native name-dispatch leg, but do **not** prove that the descriptor `2025Atelier` generates/registers `Event_2025Atelier`, that the virtual callback is attached to the active row, or which of the two duplicate descriptor records is hit-tested. Visible EventChannelBtn callback registration and installed-resource runtime resolution also remain open. Keep TypeID47 separate from PartyType 148/149 and raw opcode 47. The separate `GoToPark_169` Park control remains unrelated. See [Callback-Binding Frontier §44](R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md).
 
 No date, schedule, timezone, probability, reward threshold or server-side switch is added by this section. `NpcMatchMode=0` remains raw data with unknown meaning. Do not change it to force visibility. Cross-reference [R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md](R188607_Lobby_Channel_Selector_Descriptor_Crosscheck.md).
 
@@ -396,3 +396,18 @@ Exact R188607 native code shows manager `0x142B104A0` with two encoded ten-recor
 Setters use PRNG `0x1419FFE40` and 10.0 to choose a storage index 0–9, save that index in an encoded triple, and write the supplied code to that record. Getters decode the last saved index and read the corresponding record; the getters do not sample a random entry. No date/time field, timezone or schedule predicate is involved.
 
 TypeID47 dispatcher case `0x141059CD0` writes selector code `0x55` to the first store and `0x147` to the second. Lobby refresh `0x14123F480` reads the first stored code and routes `0x55` through Event Channel state 9 to TypeID resolver `0x141062F70), which maps it to TypeID47 and searches persistent catalogue tree `+0x58). This is a state-refresh path, separate from EventChannelBtn visible click / EDX=1 selected-name phase. The meaning of second value `0x147` remains unknown.
+
+
+## 11.6 Native selector-row dispatch update (2026-12-27) — no new tunable parameters
+
+The exact Client executable now proves two native routes converging on child name-map helper `0x1410629C0`:
+
+- Primary `CTRLobbyUI::onButtonClick` checks the `Event_` prefix, strips six bytes and passes the suffix with child context `[CTRLobbyUI+0x2C80]`.
+- RTTI-confirmed `CTREventModeChannelUI` vtable slot `+0x28` (`0x141062F10`) resolves a GUI object's name at `+0x60` and passes that name to the same helper.
+- The helper resolves the name through child-context map `+0x20`, reads TypeID/control, calls `0x141059540`, and on success activates the control and stores the selected pair at `+0x30/+0x38`.
+
+The parent creates the CTREventModeChannelUI object at `0x14122E845`, installs vtable `0x141ED54B0`, then calls loader `0x141061BC0` at `0x14122E8C2`. The loader references `gui\\lobby\\LobbyChannelDlgEvent.gui` at VA `0x141ED5480`.
+
+**Remaining boundary:** the Research descriptor blob recorded in §11.2 (Blob SHA `c6f99c6b7d252cec8d447a76006545c7e796928c`) contains two serialized `2025Atelier` ImageButton records. It remains unproven which record is active and whether it generates/registers `Event_2025Atelier` or the CTREventModeChannelUI virtual callback. The installed resolver's actual package result and live click remain untested.
+
+This update introduces no date, timezone, schedule, probability, reward, limit, fee, item cost or server-controlled switch. It is a native routing finding, not a configurable parameter. Do not change `NpcMatchMode=0` or any Server setting. Detailed callsites and static regression evidence: [Callback-Binding Frontier §44](R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md). Static binary test `tools/tests/r188607_event_selector_name_dispatch_acceptance.js` passes 34 checks; it is not a live Client test.

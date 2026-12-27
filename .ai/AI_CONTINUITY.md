@@ -885,3 +885,7 @@ The script passed 29 checks against the re-materialized Library binary. This is 
 ## 2026-12-27 — G01 CTREventModeChannelUI creation and GUI load
 
 Parent callsite `0x14122E845` creates/initializes the CTREventModeChannelUI child object and installs vtable `0x141ED54B0`; `0x14122E8C2` calls loader `0x141061BC0`, which references `gui\\lobby\\LobbyChannelDlgEvent.gui` at `0x141ED5480`. This is a static resource-load call path, not proof of installed package resolution. The regression script covers it; 34 checks passed.
+
+## 2026-12-27 — Selector parameter report synchronized
+
+Updated selector configurable-parameter report §11.3 and added §11.6 for the newly proven `Event_` name-dispatch and CTREventModeChannelUI resource-load route. No new configurable parameter was discovered. The descriptor→callback binding, duplicate selection and installed-resource result remain open.

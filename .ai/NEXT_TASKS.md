@@ -314,3 +314,7 @@ The EventChannelListInfo capture mapping and parser storage are resolved (parser
 - The loader references `gui\\lobby\\LobbyChannelDlgEvent.gui` at VA `0x141ED5480`.
 - This proves static parent→child instance→resource-load path; installed-package resolver result and duplicate descriptor runtime choice remain open.
 - Static test `tools/tests/r188607_event_selector_name_dispatch_acceptance.js` now contains 34 checks and passed locally against the SHA-verified binary.
+
+## 2026-12-27 — Selector parameter ledger synchronized with native callback trace
+
+Updated `R188607_Lobby_Channel_Selector_Configurable_Parameters.md` §11.3 and added §11.6. It now records the proven `Event_` suffix route and CTREventModeChannelUI convergence, while preserving the unresolved `2025Atelier` descriptor→callback registration and duplicate-choice boundaries. No tunable value, schedule or Server setting was found or changed.

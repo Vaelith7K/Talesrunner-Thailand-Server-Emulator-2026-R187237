@@ -5533,3 +5533,7 @@ Added `tools/tests/r188607_event_selector_name_dispatch_acceptance.js`. The Node
 ## 2026-12-27 — G01 CTREventModeChannelUI construction/resource-loader xrefs
 
 Additional proof: parent allocation/initialization at `0x14122E845` installs CTREventModeChannelUI vtable `0x141ED54B0`; parent calls `0x141061BC0` at `0x14122E8C2`; loader uses path `gui\\lobby\\LobbyChannelDlgEvent.gui` at VA `0x141ED5480`. Static regression test expanded to 34 assertions and passed against the verified Library EXE. This is not an installed-resource runtime test.
+
+## 2026-12-27 — Selector configurable-parameter report synchronized
+
+Updated `R188607_Lobby_Channel_Selector_Configurable_Parameters.md` §11.3/§11.6 to reflect the proven native `Event_` suffix dispatch and CTREventModeChannelUI resource-load path. No tunable setting was found or changed. Duplicate descriptor choice, callback registration and installed resolver result remain unproven.

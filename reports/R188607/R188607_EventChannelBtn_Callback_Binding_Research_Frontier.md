@@ -1190,3 +1190,7 @@ The CTREventModeChannelUI instance is not merely inferred from a vtable table:
 This closes the static parent object creation → CTREventModeChannelUI instance → LobbyChannelDlgEvent GUI load call chain. It still does not prove that the resource resolver finds the file in the installed client package, nor that the loaded descriptor's duplicate `2025Atelier` entry is the hit-tested one.
 
 The static acceptance script now checks this constructor/vtable/resource-load edge as well. It passed **34 checks** against the exact SHA-verified binary.
+
+### 44.7 Resource provenance cross-reference
+
+The exact Research resource identity remains the one recorded in selector parameter report §11.2: Research repository `main` revision `b3d8e191e06aadc5932c1b74cd3066180571bceb`, `gui/lobby/lobbychanneldlgevent.gui` Blob SHA `c6f99c6b7d252cec8d447a76006545c7e796928c`. The Client loader path uses mixed-case `gui\\lobby\\LobbyChannelDlgEvent.gui`; this static path/resource-name match does not establish that the Research blob is the installed package copy. The two serialized `2025Atelier` records and their duplicate-choice uncertainty remain as documented in selector parameter report §11.1.
