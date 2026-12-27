@@ -5549,3 +5549,25 @@ Read Research main revision `b3d8e191e06aadc5932c1b74cd3066180571bceb` and fetch
 This corrects the old root-resource availability gap. It does not prove which duplicate is instantiated/visible/hit-tested, whether Research main matches the installed Client package, or how the GUI event system registers root/row controls. No explicit command/callback property token was found in inspected serialized strings; that absence is not proof no runtime registration exists.
 
 A resource acceptance test is being added to validate exact Git blob IDs and ImageButton/name byte sequences. No Server implementation, opcode, ACK, SQL, DB or runtime config changed. No Windows build or live Client click test.
+
+
+## 2026-12-27 — G01 EventChannelBtn native lookup and selector activation
+
+Verified Client EXE SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+
+Research resources:
+- `gui/lobby/lobby.gui`, Blob `e953f3c82345410055149b2c73b13e2387805e8d`: two serialized `ImageButton / EventChannelBtn` records at name offsets 2,363 and 51,103.
+- `script/eventchannellistinfo.txt`, Blob `dc0c791fc8dc394cb2e49cf7dbb3dd3521e8e3c6`: header decodes as Control name, order, EVENT_CHANNEL_TYPE; row `2025Atelier,45,47`.
+- `script/eventchannel/eventchannelppver2data.data`, Blob `554b99e1cdf11ab114a4cb92739d4beb857b9578`: `ActiveIndex="3"`; record 3 has GuiPrefix `gui3/2025_Atelier/Lobby/2025_Atelier_`, HarvestType 386, PuzzleKind 37, PGNum 87.
+- `gui3/2025_atelier/lobby/2025_atelier_lobby.gui`, Blob `5282d6ebec169a4de6b76452642d3c81837b2216`, 16,238 bytes; includes UI control-name strings such as ShopBtn, MissionBtn, CollectionBtn, SeasonPassBtn and ExchangeBtn.
+
+Native proof:
+- CTRLobbyUI primary vtable address point `0x141EFB498`; RTTI COL at `0x141EFB490`, TypeDescriptor `.?AVCTRLobbyUI@@`.
+- CTRLobbyUI vtable slot `+0x28` is onButtonClick `0x141242760`; slot `+0x80` is control lookup `0x14123C0A0`.
+- Lookup resolves `SubLobbyFrame/EventChannelBtn` at `0x141EFA3C0` via `0x1416D72A0`, storing the returned pointer at `CTRLobbyUI+0xEC8`.
+- Generic broadcaster `0x140031440` iterates listener-vector offsets `+0x170/+0x178` and calls listener vtable slot `+0x28` at `0x14003147C`. Both CTRLobbyUI and CTREventModeChannelUI callbacks use slot `+0x28`.
+- EventChannelBtn handler compares the exact name, gates on `[CTRLobbyUI+0xF40] == 9` (meaning unknown), otherwise clears competing Lobby overlays, activates wrapper mode 2 and invokes child selector builder `0x1410620D0` mode 1.
+
+Expanded `tools/tests/r188607_event_selector_name_dispatch_acceptance.js` and ran against the exact mounted Client EXE: **59 assertions passed**. Existing GUI resource byte/offset cross-check remains static; the Node resource script has not been run against local resource files.
+
+Proof boundary: native root control lookup, callback implementation and generic listener ABI are confirmed. The specific listener-vector insertion writer for EventChannelBtn/2025Atelier, PPVer2 ActiveIndex parser consumption, duplicate runtime record selection, installed package resolution and live click remain open. No Server handler, opcode map, ACK, SQL/DB, shared profile code or runtime config changed; no Windows build or live Client test.
