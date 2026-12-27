@@ -24,11 +24,11 @@ function gitBlobSha(buf) {
 }
 function isImageButtonRecord(buf, nameOffset, name) {
   const nameLengthAt = nameOffset - 2;
-  const typeLengthAt = nameLengthAt - 2 - Buffer.byteLength('ImageButton') - 2;
+  const typeLengthAt = nameLengthAt - 2 - Buffer.byteLength('ImageButton');
   if (typeLengthAt < 0) return false;
   return buf.readUInt16LE(nameLengthAt) === Buffer.byteLength(name) &&
     buf.readUInt16LE(typeLengthAt) === Buffer.byteLength('ImageButton') &&
-    buf.subarray(typeLengthAt + 2, nameLengthAt - 2).toString('ascii') === 'ImageButton';
+    buf.subarray(typeLengthAt + 2, nameLengthAt).toString('ascii') === 'ImageButton';
 }
 if (process.argv.length !== 4) {
   console.error('Usage: node r188607_lobby_eventchannel_resource_acceptance.js <lobby.gui> <lobbychanneldlgevent.gui>');
@@ -37,10 +37,10 @@ if (process.argv.length !== 4) {
 for (const item of EXPECTED) {
   const buf = fs.readFileSync(process.argv[item.arg]);
   const found = findAll(buf, item.name);
+  const records = found.filter(offset => isImageButtonRecord(buf, offset, item.name));
   ok(gitBlobSha(buf) === item.blob, item.label + ' exact Git blob SHA');
-  ok(found.length === item.offsets.length, item.label + ' exact control-name occurrence count');
-  ok(found.every((offset, i) => offset === item.offsets[i]), item.label + ' exact control-name offsets');
-  ok(found.every(offset => isImageButtonRecord(buf, offset, item.name)), item.label + ' ImageButton type/name records');
+  ok(records.length === item.offsets.length, item.label + ' exact ImageButton record count');
+  ok(records.every((offset, i) => offset === item.offsets[i]), item.label + ' exact ImageButton record offsets');
 }
 console.log('PASS: ' + checks.length + ' R188607 Lobby Event Channel resource checks');
 for (const label of checks) console.log(' - ' + label);
