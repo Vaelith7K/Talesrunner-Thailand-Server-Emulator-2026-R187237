@@ -873,3 +873,10 @@ New static chain:
 **Still open:** prove descriptor `2025Atelier` → callback/control name `Event_2025Atelier`, or prove CTREventModeChannelUI slot+0x28 registration on that row; distinguish the two duplicate descriptors in the installed resource; close visible EventChannelBtn → root callback registration; verify actual resource resolver/runtime behavior. Keep these as separate edges. See Frontier §44 and Control Separation report's 2026-12-27 addendum.
 
 No Server/opcode/ACK/DB/PartyType/LOGIN_OK/configuration change. No test, Windows build, deployed Server run or live Client click test.
+
+
+## 2026-12-27 — G01 static selector binary test
+
+Created `tools/tests/r188607_event_selector_name_dispatch_acceptance.js`. It verifies the Client hash, PE32+ address mapping, Event_ prefix/suffix route, name-map offsets, dispatcher and control-state setter, and CTREventModeChannelUI RTTI/vtable route. Run: `node tools/tests/r188607_event_selector_name_dispatch_acceptance.js <R188607-client.exe>`.
+
+The script passed 29 checks against the re-materialized Library binary. This is a static binary regression test only, not a live Client click or Server integration test.

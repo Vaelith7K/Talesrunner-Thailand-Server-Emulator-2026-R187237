@@ -669,3 +669,10 @@ The shared helper searches the child context name-map at `+0x20`, obtains TypeID
 Still unproven: whether the descriptor named `2025Atelier` produces `Event_2025Atelier`, whether the virtual callback is registered on the active descriptor, which duplicate descriptor is hit-tested, and whether the visible EventChannelBtn itself reaches the root callback. See [Callback-Binding Frontier §44](R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md).
 
 No Server handler/opcode/ACK/DB/configuration change. No build or live Client test.
+
+
+## 2026-12-27 — Static selector-name binary acceptance
+
+Added `tools/tests/r188607_event_selector_name_dispatch_acceptance.js`. It validates the exact Client SHA, PE mapping, Event_ prefix/suffix route, name-map TypeID/control offsets, dispatcher/control-state calls and CTREventModeChannelUI RTTI/vtable callback edge.
+
+The script was run against the Library binary and passed **29 static checks**. It does not replace a live Client click test, Server build, or deployed integration test. See [Callback-Binding Frontier §44.5](R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md).

@@ -5521,3 +5521,10 @@ No production C#, opcode mapping, ACK serializer, SQL/DB, PartyType, LOGIN_OK or
 - Not confirmed: GUI descriptor `2025Atelier` → callback identifier `Event_2025Atelier`; actual registration/invocation of slot+0x28 on the active row; which duplicate descriptor is active; parent EventChannelBtn callback registration; installed resource resolution; live click.
 - Next: trace where the `Event_` command/control identifier is produced or where CTREventModeChannelUI slot+0x28 is registered to selector rows. Correlate with both duplicate descriptor records and installed resource output. Keep parent button registration independent.
 - No production Server/DB/opcode/ACK/PartyType/LOGIN_OK/configuration changes. No tests, build, deployed runtime or live Client test.
+
+
+## 2026-12-27 — G01 static selector binary regression test
+
+Added `tools/tests/r188607_event_selector_name_dispatch_acceptance.js`. The Node test parses PE32+, checks the exact Client SHA-256 and 29 byte/address/RTTI assertions for the Event_ name dispatch and CTREventModeChannelUI callback convergence. It passed locally against the Library binary. It is not a live Client or Server acceptance test.
+
+**SHA correction:** the verified SHA-256 is `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. A duplicated nibble in the just-added documentation string was corrected in this update; use this value.

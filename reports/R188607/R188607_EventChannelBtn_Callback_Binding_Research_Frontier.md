@@ -1167,3 +1167,14 @@ Thus the Client has a class-identified virtual callback method that converts a r
 The earlier task to find a writer of child-context `+0x40` remains open, but it is no longer a valid substitute for the direct row-selection path: the root `Event_` route passes the suffix directly to the name-map helper, and the helper clears rather than writes `+0x40`. Prioritize the missing GUI-to-command/virtual-callback registration and duplicate descriptor identity. Keep the parent EventChannelBtn registration and installed resource resolver as independent edges.
 
 **Verification boundary:** static disassembly/RTTI only. No Server source, opcode, ACK, DB, PartyType, LOGIN_OK or runtime configuration changed. No tests, Windows build, deployed Server run, or live Client click test was performed.
+
+
+### 44.5 Static binary regression check
+
+Added `tools/tests/r188607_event_selector_name_dispatch_acceptance.js`. It parses the supplied PE32+ image, verifies the exact Client SHA-256, and checks the Event_ prefix/suffix callsites, name-map fields, TypeID/control-state calls, and RTTI/vtable edge. Run with:
+
+```sh
+node tools/tests/r188607_event_selector_name_dispatch_acceptance.js /path/to/trgame_unpacked.exe
+```
+
+Local execution against the re-materialized Library binary passed **29 checks**. This is a static binary/evidence regression test, not a live Client click test or Server acceptance test.

@@ -297,3 +297,11 @@ The EventChannelListInfo capture mapping and parser storage are resolved (parser
 - **Important correction:** the selection helper clears context string `+0x40`; it does not write the incoming name there. Do not keep treating the +0x40 writer as the sole selector-row route.
 - **Next:** trace the producer/registration that turns descriptor `2025Atelier` into the root callback identifier `Event_2025Atelier`, or proves the CTREventModeChannelUI slot+0x28 callback is attached to the row. Then distinguish the two duplicate descriptors using the installed GUI/resource path. Keep visible EventChannelBtn parent registration separate.
 - **Evidence:** exact Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8dff4382358b241713057a4`; detailed addresses and proof table in Frontier §44. Static analysis only; no server source/protocol/DB/config change, no build, no live Client click test.
+
+
+## 2026-12-27 — G01 selector-name static binary regression test
+
+- Added `tools/tests/r188607_event_selector_name_dispatch_acceptance.js`.
+- It accepts a path to the Client EXE, parses PE32+ sections, verifies the exact SHA-256, then checks the Event_ prefix/suffix dispatch, child name-map TypeID/control offsets, TypeID dispatcher/control-state calls, and CTREventModeChannelUI RTTI/vtable edge.
+- Executed locally with Node.js against the Library binary: **PASS, 29 checks**.
+- Scope is static binary evidence only; no live click, Server build or integration test.
