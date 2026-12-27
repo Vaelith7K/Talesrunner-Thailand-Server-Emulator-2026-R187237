@@ -687,3 +687,10 @@ This proves the static object-creation and resource-load call chain, not success
 ## 2026-12-27 — Configurable-parameter report cross-reference
 
 Updated [Lobby Channel Selector Configurable Parameters §11.3/§11.6](R188607_Lobby_Channel_Selector_Configurable_Parameters.md) to reflect the new native `Event_` dispatch and CTREventModeChannelUI loader findings. No configurable field was discovered or changed; the report explicitly preserves the duplicate-descriptor, generated callback-name, installed-resource and live-click proof boundaries.
+
+
+## 2026-12-27 — Root and child GUI resource records cross-checked
+
+Research main revision `b3d8e191e06aadc5932c1b74cd3066180571bceb` contains two root `ImageButton / EventChannelBtn` records in `gui/lobby/lobby.gui` (Blob `e953f3c82345410055149b2c73b13e2387805e8d`, offsets 2,363 and 51,103) and two child `ImageButton / 2025Atelier` records in `gui/lobby/lobbychanneldlgevent.gui` (Blob `c6f99c6b7d252cec8d447a76006545c7e796928c`, offsets 19,207 and 33,651). A third root occurrence is the sprite filename `1024_EventChannelBtn02.png`, not a control.
+
+The Resource-side records are confirmed; active duplicate, installed package identity, native pointer correlation and callback registration are not. No schedule/date/threshold/probability/fee/reward/server setting was discovered or changed. Static test: `tools/tests/r188607_lobby_eventchannel_resource_acceptance.js`.

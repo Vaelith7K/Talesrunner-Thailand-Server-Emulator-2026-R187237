@@ -318,3 +318,14 @@ The EventChannelListInfo capture mapping and parser storage are resolved (parser
 ## 2026-12-27 — Selector parameter ledger synchronized with native callback trace
 
 Updated `R188607_Lobby_Channel_Selector_Configurable_Parameters.md` §11.3 and added §11.6. It now records the proven `Event_` suffix route and CTREventModeChannelUI convergence, while preserving the unresolved `2025Atelier` descriptor→callback registration and duplicate-choice boundaries. No tunable value, schedule or Server setting was found or changed.
+
+
+## 2026-12-27 — G01 root/child GUI resource crosswalk
+
+Research main revision `b3d8e191e06aadc5932c1b74cd3066180571bceb` contains:
+- `gui/lobby/lobby.gui` Blob `e953f3c82345410055149b2c73b13e2387805e8d`: two `ImageButton / EventChannelBtn` records at name offsets 2,363 and 51,103.
+- `gui/lobby/lobbychanneldlgevent.gui` Blob `c6f99c6b7d252cec8d447a76006545c7e796928c`: two `ImageButton / 2025Atelier` records at offsets 19,207 and 33,651.
+
+The third root literal at 61,477 is only the sprite filename `1024_EventChannelBtn02.png`. The resources close the previous missing-resource evidence gap but not duplicate selection, installed package identity, native pointer-to-record correlation or callback registration.
+
+Next: correlate the instantiated control pointers with the exact listener-vector insertion/registration path for `CTRLobbyUI`; separately trace the CTREventModeChannelUI callback binding for the selector row. Do not assume either duplicate is active from file order. Static resource test: `tools/tests/r188607_lobby_eventchannel_resource_acceptance.js`.

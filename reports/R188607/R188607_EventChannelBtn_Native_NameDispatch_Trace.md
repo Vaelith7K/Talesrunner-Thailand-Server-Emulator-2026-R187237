@@ -636,3 +636,10 @@ The state-refresh branch above calls the same builder with EDX=0 and then separa
 One additional code-`0x55` writer exists at `0x14162007B` in function `0x14161FB00`; its business meaning has not been established. The second-store value `0x147` remains unassigned.
 
 **Next:** resolve the selected-name `+0x40) writer and actual selector GUI event/command; separately identify the second-store value `0x147) only if its producer/consumer leads directly to G01 UI behavior. Do not revisit PRNG/time-bucket or conflate state refresh with row clicks.
+
+
+## 2026-12-27 — Resource-side EventChannelBtn and selector records
+
+Research main revision `b3d8e191e06aadc5932c1b74cd3066180571bceb` contains the Lobby resource `gui/lobby/lobby.gui` (Blob `e953f3c82345410055149b2c73b13e2387805e8d`) with two `ImageButton / EventChannelBtn` records at offsets 2,363 and 51,103. The child `gui/lobby/lobbychanneldlgevent.gui` (Blob `c6f99c6b7d252cec8d447a76006545c7e796928c`) contains two `ImageButton / 2025Atelier` records at offsets 19,207 and 33,651. The third root occurrence at 61,477 is the sprite filename, not a third control.
+
+This closes resource-side name availability only. Duplicate runtime identity, installed package resolution, native pointer correlation and event registration remain open. The existing listener-vector broadcaster/vtable compatibility is still only a candidate bridge. See Frontier §44.8 and run the resource acceptance script for static blob/offset regression.
