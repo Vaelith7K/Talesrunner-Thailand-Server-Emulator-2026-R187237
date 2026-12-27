@@ -1109,3 +1109,61 @@ Do not repeat parser mapping, tree consumer or PRNG/time-bucket analysis. Resume
 3. visible parent EventChannelBtn input callback registration;
 4. installed LobbyChannelDlgEvent/Main_Frame resource resolver outputs and active duplicate descriptor.
 Keep the TypeID47 manager feedback route as a separate Lobby state-refresh path. No Server protocol/ACK/DB/PartyType/LOGIN_OK change, no build, and no live Client test.
+
+
+## 44. 2026-12-27 — Event_ selector command reaches the child name-map selection helper
+
+Exact Client executable: `trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8dff4382358b241713057a4`. The Library binary was materialized and re-hashed before disassembly; the SHA matches the previously established R188607 Client identity.
+
+### 44.1 A second, dynamic route inside CTRLobbyUI::onButtonClick
+
+The EventChannelBtn entry branch and the selector-row route are separate branches of the same primary Lobby click handler:
+
+- EventChannelBtn exact-name branch compares the incoming name with the literal at `0x141EFA650` and calls child builder `0x1410620D0` at `0x141243039` with EDX=1.
+- A later branch constructs the six-byte literal `Event_` from VA `0x141CDF044` at `0x1412430D4`.
+- It calls `0x141920F10` at `0x141243102` to compare the beginning of the incoming control-name string against that six-byte prefix. The helper compares the prefix length and bytes; it is a prefix test, not a requirement that the complete input equal only `Event_`.
+- When the prefix matches, the handler obtains the incoming string length, subtracts six and copies the suffix beginning at input+6. It then calls `0x1410629C0` at `0x14124322C`, passing the child selector context at `[CTRLobbyUI+0x2C80]` and the suffix string.
+- Therefore the primary Lobby handler contains a static route of the form `Event_<suffix>` → child name-map selection helper. This is distinct from EventChannelBtn opening the child page.
+
+This proves the native handler's dynamic naming contract. It does **not** yet prove that the Research descriptor named `2025Atelier` generates or registers the incoming callback/control identifier `Event_2025Atelier`; that GUI-to-command binding remains a separate edge.
+
+### 44.2 The shared name-map selection helper
+
+Disassembly of `0x1410629C0–0x141062EC5` confirms the following:
+
+1. The helper receives the child context in RCX and the selected name string in RDX.
+2. It clears the previous selected GUI control when one is present, then resets child-context selected result fields `+0x30/+0x38`.
+3. It clears the string object at child-context `+0x40`. The incoming name is held in the function argument and used for the map search; this function body does not store that incoming name into `+0x40`. Accordingly, do not identify this helper as the writer of `+0x40`.
+4. It searches the name-keyed map rooted at child-context `+0x20`. The matched node supplies TypeID at node `+0x40` and GUI-control pointer at node `+0x48`.
+5. It calls TypeID dispatcher `0x141059540` with the matched TypeID. If the dispatcher returns AL=1, it calls `0x1416D4610(true)` on the matched GUI control and stores the active TypeID/control pair at child-context `+0x30/+0x38`.
+
+This closes the static name → child map → TypeID dispatcher → selected-control state transition. It does not prove that a live mouse click generated the input string.
+
+### 44.3 CTREventModeChannelUI virtual callback candidate
+
+A second route into the same helper was identified:
+
+- The vtable installed by constructor `0x141061B20` begins at `0x141ED54B0`; its Complete Object Locator is `0x142666370`.
+- The associated TypeDescriptor resolves to RTTI `.?AVCTREventModeChannelUI@@`.
+- Vtable slot `+0x28` points to `0x141062F10`.
+- Method `0x141062F10` receives a control/event argument, calls `0x1416D6750`, obtains the resolved object's name string at `+0x60`, and tail-calls `0x1410629C0` with the CTREventModeChannelUI context and that name.
+
+Thus the Client has a class-identified virtual callback method that converts a resolved GUI control's name into the same child name-map selection operation. Its concrete registration/invocation for either duplicate `2025Atelier` descriptor is not yet proven. Do not merge this virtual method with the separate root `Event_` prefix branch until a direct registration or runtime instance edge is found.
+
+### 44.4 Corrected proof boundary and next work
+
+| Edge | Status |
+|---|---|
+| EventChannelBtn exact-name branch → builder EDX=1 | Static proof |
+| Root `Event_` prefix route → suffix extraction → `0x1410629C0` | Static proof |
+| `0x1410629C0` name-map lookup → TypeID dispatcher → selected-control state | Static proof |
+| CTREventModeChannelUI RTTI and vtable slot +0x28 → same helper | Static proof |
+| `2025Atelier` descriptor → generated `Event_2025Atelier` callback/control identifier | Not proven |
+| CTREventModeChannelUI callback method registered on the active selector row | Not proven |
+| Which of the two duplicate `2025Atelier` descriptors is loaded/hit-tested | Not proven |
+| Visible EventChannelBtn ImageButton → primary Lobby callback registration | Not proven |
+| Installed resource resolver output / live Client behavior | Not proven |
+
+The earlier task to find a writer of child-context `+0x40` remains open, but it is no longer a valid substitute for the direct row-selection path: the root `Event_` route passes the suffix directly to the name-map helper, and the helper clears rather than writes `+0x40`. Prioritize the missing GUI-to-command/virtual-callback registration and duplicate descriptor identity. Keep the parent EventChannelBtn registration and installed resource resolver as independent edges.
+
+**Verification boundary:** static disassembly/RTTI only. No Server source, opcode, ACK, DB, PartyType, LOGIN_OK or runtime configuration changed. No tests, Windows build, deployed Server run, or live Client click test was performed.

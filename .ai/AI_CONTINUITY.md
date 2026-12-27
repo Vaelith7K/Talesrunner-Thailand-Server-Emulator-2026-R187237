@@ -856,3 +856,20 @@ The parser's dual-index construction and the Event Channel builder are now trace
 **Next G01 action:** xref all reads/writes of child-context +0x40; identify its writer and the concrete GUI event/command handler; bind that input to the loaded control identity/descriptor for 2025Atelier. Keep visible parent EventChannelBtn callback registration and installed resource resolution as separate proof tasks. Do not repeat regex mapping, parser storage layout or Main_Frame root identity.
 
 No Server protocol/opcode/ACK/DB/PartyType/LOGIN_OK/configuration was changed. No C# build, DB runtime, deployed Server test or live Client click test was performed. See Frontier §42, Parser Trace §§7–9 and Native NameDispatch §27.
+
+
+## 2026-12-27 — G01 selector-row name dispatch route
+
+Exact R188607 Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4` was re-materialized from Library and verified before disassembly.
+
+New static chain:
+- In primary `CTRLobbyUI::onButtonClick`, EventChannelBtn exact-name branch still opens the child selector and calls builder `0x1410620D0` with EDX=1 at `0x141243039`.
+- A separate dynamic `Event_` prefix branch checks the first six bytes, strips that prefix, and calls `0x1410629C0` at `0x14124322C` with the suffix and child context `[CTRLobbyUI+0x2C80]`.
+- `0x1410629C0` searches the child name map `+0x20`, gets TypeID/control from the matched node, calls `0x141059540`, then on success calls `0x1416D4610(true)` and stores the selected pair at `+0x30/+0x38`.
+- RTTI for the child UI class is `.?AVCTREventModeChannelUI@@` (COL `0x142666370`, vtable `0x141ED54B0`). Its virtual slot `+0x28` (`0x141062F10`) resolves a GUI object's name from `+0x60` and calls the same selection helper.
+
+**Correction:** the helper clears context string `+0x40`; it does not write the incoming name there. The +0x40 writer remains unresolved but must not be treated as the only row-selection route.
+
+**Still open:** prove descriptor `2025Atelier` → callback/control name `Event_2025Atelier`, or prove CTREventModeChannelUI slot+0x28 registration on that row; distinguish the two duplicate descriptors in the installed resource; close visible EventChannelBtn → root callback registration; verify actual resource resolver/runtime behavior. Keep these as separate edges. See Frontier §44 and Control Separation report's 2026-12-27 addendum.
+
+No Server/opcode/ACK/DB/PartyType/LOGIN_OK/configuration change. No test, Windows build, deployed Server run or live Client click test.

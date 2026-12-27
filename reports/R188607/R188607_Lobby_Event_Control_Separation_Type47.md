@@ -656,3 +656,16 @@ The EventChannelListInfo mapping and builder consumer are confirmed:
 - EDX=1 enters a second phase that reads selected name from childContext+0x40, matches a name-map entry, copies the TypeID/control/name tuple via 0x141062ED0, calls dispatcher 0x141059540, and if AL=1 sets the matched control with 0x1416D4610(true).
 
 **Next active G01 task:** find all xrefs to childContext+0x40 and identify the writer/producer. Follow the writer to the actual selector GUI event/command and connect that event to the hit-tested 2025Atelier ImageButton. Keep these as distinct proof edges: name-map population, selected-name producer, TypeID dispatcher, parent EventChannelBtn click registration, duplicate descriptor choice, installed resource resolver. Do not repeat Parser Index or Main_Frame root work. No Server opcode/ACK/DB changes and no live click/build test.
+
+
+## 2026-12-27 — Selector row name dispatch reached; GUI binding still open
+
+New Client disassembly closes an additional G01 native edge. In `CTRLobbyUI::onButtonClick`, the exact EventChannelBtn branch remains the child-page entry route (builder `0x1410620D0`, EDX=1). A separate dynamic route constructs the prefix `Event_`, checks it against the incoming control name, strips six bytes, and calls `0x1410629C0` with the remaining suffix and child context `[CTRLobbyUI+0x2C80]`.
+
+The shared helper searches the child context name-map at `+0x20`, obtains TypeID and GUI control, calls `0x141059540`, and on success activates the control through `0x1416D4610(true)`, storing selected TypeID/control at `+0x30/+0x38`. A second caller path is the RTTI-confirmed `CTREventModeChannelUI` virtual method at slot `+0x28` (`0x141062F10`), which obtains a GUI control name from resolved object `+0x60` and passes it to the same helper.
+
+**Correction:** `0x1410629C0` clears child-context `+0x40`; it does not write the incoming selection name there. The old `+0x40` writer task remains open but is not the only selector-row route.
+
+Still unproven: whether the descriptor named `2025Atelier` produces `Event_2025Atelier`, whether the virtual callback is registered on the active descriptor, which duplicate descriptor is hit-tested, and whether the visible EventChannelBtn itself reaches the root callback. See [Callback-Binding Frontier §44](R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md).
+
+No Server handler/opcode/ACK/DB/configuration change. No build or live Client test.

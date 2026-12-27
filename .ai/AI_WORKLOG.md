@@ -5493,3 +5493,31 @@ No production C#, opcode mapping, ACK serializer, SQL/DB, PartyType, LOGIN_OK or
 - Still open: active/hit-tested choice of duplicate 2025Atelier descriptors, visible parent EventChannelBtn input/callback registration, installed-resource resolver output/overlay, and a live click correlation.
 - Do not conflate temporary order tree, persistent TypeID parser tree, child name map, TypeID dispatcher lookup tree, callback map or control-state setter. No direct identity link is proven between the dispatcher tree and parser tree.
 - No Server/DB source, opcode, ACK, PartyType, LOGIN_OK or runtime config changed. No build, database runtime, deployed-server or live-client test performed.
+
+
+## 2026-12-27 — G01 Event_ selector name route and CTREventModeChannelUI callback trace
+
+### Exact Client identity
+- Re-materialized Library file `trgame_unpacked(1).exe` to the working container.
+- SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8dff4382358b241713057a4` (matches the established R188607 binary).
+- Disassembler used: LLVM objdump against PE32+ x86-64; ImageBase `0x140000000`.
+
+### Root Event_ branch
+- In `CTRLobbyUI::onButtonClick`, exact EventChannelBtn branch remains `0x141242FC8` name comparison → `0x141243039` builder call with EDX=1.
+- A separate dynamic route constructs six-byte `Event_` from literal VA `0x141CDF044` at `0x1412430D4`.
+- Prefix helper `0x141920F10` is called at `0x141243102`; disassembly compares the input's first N bytes to the six-byte prefix, so this is a prefix test rather than whole-string equality.
+- On match, code strips six bytes from the incoming name and calls `0x1410629C0` at `0x14124322C` with the suffix and child context `[CTRLobbyUI+0x2C80]`.
+- The two branches must remain distinct: EventChannelBtn opens/builds the child; `Event_<suffix>` dispatches a selector name.
+
+### Shared selection helper and child UI callback
+- `0x1410629C0` clears prior active selection, resets context `+0x30/+0x38), clears the string at context `+0x40`, searches the name-keyed tree at context `+0x20`, reads TypeID at node `+0x40` and GUI control at node `+0x48), then calls `0x141059540`.
+- On AL=1 it calls `0x1416D4610(true)` and stores selected TypeID/control at context `+0x30/+0x38`.
+- The incoming name is the function argument; the inspected helper does not store it into context `+0x40`. This corrects the assumption that the helper itself writes the selected-name state.
+- Vtable `0x141ED54B0` has COL `0x142666370`; TypeDescriptor resolves to `.?AVCTREventModeChannelUI@@`. Slot `+0x28` points to `0x141062F10`.
+- `0x141062F10` calls `0x1416D6750`, takes the resolved object's name string at `+0x60`, and tail-calls `0x1410629C0` with its child context. This proves a class-identified virtual method converges on the same name-selection helper; registration on the concrete `2025Atelier` descriptor is still not established.
+
+### Proof boundary / next action
+- Confirmed: root Event_ prefix→suffix route; name-map→TypeID/control→dispatcher→control-state update; RTTI and vtable slot for CTREventModeChannelUI's second route.
+- Not confirmed: GUI descriptor `2025Atelier` → callback identifier `Event_2025Atelier`; actual registration/invocation of slot+0x28 on the active row; which duplicate descriptor is active; parent EventChannelBtn callback registration; installed resource resolution; live click.
+- Next: trace where the `Event_` command/control identifier is produced or where CTREventModeChannelUI slot+0x28 is registered to selector rows. Correlate with both duplicate descriptor records and installed resource output. Keep parent button registration independent.
+- No production Server/DB/opcode/ACK/PartyType/LOGIN_OK/configuration changes. No tests, build, deployed runtime or live Client test.

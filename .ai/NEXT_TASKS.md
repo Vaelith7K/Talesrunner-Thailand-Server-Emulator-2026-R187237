@@ -287,3 +287,13 @@ The EventChannelListInfo capture mapping and parser storage are resolved (parser
 - Builder's second phase matches child selected-name state +0x40 against the name map, copies {TypeID, control, name} to child context +0x30, calls TypeID dispatcher 0x141059540, and on AL=1 invokes control setter 0x1416D4610(true) and stores selected TypeID/control at +0x30/+0x38.
 
 **New active task:** trace the full xref/write set for child-context selected-name string +0x40, from first assignment through reads in 0x1410620D0. Identify the concrete GUI event/command handler that writes it and connect its source ControlID/descriptor to 2025Atelier. Do not call 0x141063960 map insertion a callback or 0x141059540 the mouse callback. Keep these separate: (1) EventChannelBtn visible input registration, (2) selector row selection event registration, (3) name→TypeID/control association, (4) TypeID dispatcher, (5) installed resource path/runtime result. Duplicate descriptor selection and installed resource resolution remain open. No Server opcode/ACK/DB change; no live Client test or build was performed.
+
+
+## 2026-12-27 — G01 selector-row native route advanced
+
+- **New static route:** primary `CTRLobbyUI::onButtonClick` has a dynamic `Event_` prefix branch. It checks the first six bytes, strips the prefix, and calls `0x1410629C0` with the remaining name and child context `[CTRLobbyUI+0x2C80]` (root callsite `0x14124322C`).
+- **Shared selection helper:** `0x1410629C0` looks up the suffix in child-context map `+0x20`, extracts TypeID and GUI control, calls `0x141059540`, then on success activates the selected control and stores TypeID/control at `+0x30/+0x38`.
+- **Second candidate:** RTTI `.?AVCTREventModeChannelUI@@` is confirmed from COL `0x142666370`; its vtable slot `+0x28` is `0x141062F10`, which resolves a GUI object's name at `+0x60` and passes it to the same helper.
+- **Important correction:** the selection helper clears context string `+0x40`; it does not write the incoming name there. Do not keep treating the +0x40 writer as the sole selector-row route.
+- **Next:** trace the producer/registration that turns descriptor `2025Atelier` into the root callback identifier `Event_2025Atelier`, or proves the CTREventModeChannelUI slot+0x28 callback is attached to the row. Then distinguish the two duplicate descriptors using the installed GUI/resource path. Keep visible EventChannelBtn parent registration separate.
+- **Evidence:** exact Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8dff4382358b241713057a4`; detailed addresses and proof table in Frontier §44. Static analysis only; no server source/protocol/DB/config change, no build, no live Client click test.
