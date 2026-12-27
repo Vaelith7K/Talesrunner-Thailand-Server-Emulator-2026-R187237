@@ -411,4 +411,17 @@ The parent creates the CTREventModeChannelUI object at `0x14122E845`, installs v
 **Remaining boundary:** the Research descriptor blob recorded in §11.2 (Blob SHA `c6f99c6b7d252cec8d447a76006545c7e796928c`) contains two serialized `2025Atelier` ImageButton records. It remains unproven which record is active and whether it generates/registers `Event_2025Atelier` or the CTREventModeChannelUI virtual callback. The installed resolver's actual package result and live click remain untested.
 
 This update introduces no date, timezone, schedule, probability, reward, limit, fee, item cost or server-controlled switch. It is a native routing finding, not a configurable parameter. Do not change `NpcMatchMode=0` or any Server setting. Detailed callsites and static regression evidence: [Callback-Binding Frontier §44](R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md). Static binary test `tools/tests/r188607_event_selector_name_dispatch_acceptance.js` passes 34 checks; it is not a live Client test.
-undefined
+
+
+## 11.7 Root and child GUI resource identity (2026-12-27) — no tunable parameters
+
+Resource evidence crosswalk, with no newly discovered configurable fields:
+
+| Resource | Research revision | Blob SHA | Confirmed records |
+|---|---|---|---|
+| `gui/lobby/lobby.gui` | `b3d8e191e06aadc5932c1b74cd3066180571bceb` | `e953f3c82345410055149b2c73b13e2387805e8d` | `ImageButton / EventChannelBtn` at name offsets 2,363 and 51,103 |
+| `gui/lobby/lobbychanneldlgevent.gui` | same | `c6f99c6b7d252cec8d447a76006545c7e796928c` | `ImageButton / 2025Atelier` at name offsets 19,207 and 33,651 |
+
+The root resource has a third occurrence of the literal `EventChannelBtn` at offset 61,477 inside `1024_EventChannelBtn02.png`; it is not a third control record. Both child records use `1024_channelbtn06.png`.
+
+No schedule, date, timezone, threshold, probability, fee, item cost, reward group or server-controlled switch was discovered or changed. Duplicate descriptor selection, installed-resource identity, native pointer-to-record correlation and event registration remain unresolved. See [Callback-Binding Frontier §44.8](R188607_EventChannelBtn_Callback_Binding_Research_Frontier.md).
