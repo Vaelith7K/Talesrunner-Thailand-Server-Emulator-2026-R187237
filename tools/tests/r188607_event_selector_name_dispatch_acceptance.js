@@ -31,7 +31,7 @@ function cstr(o) {
 ok(sha === EXPECTED_SHA256, `Client SHA-256 ${EXPECTED_SHA256}`);
 ok(bytes.toString('ascii', 0, 2) === 'MZ', 'DOS MZ signature');
 const pe = u32(0x3c);
-ok(bytes.toString('ascii', pe, pe + 4) === 'PE\\0\\0', 'PE signature');
+ok(bytes.toString('ascii', pe, pe + 4) === 'PE\0\0', 'PE signature');
 const sectionCount = u16(pe + 6);
 const optionalSize = u16(pe + 20);
 const opt = pe + 24;
@@ -43,7 +43,7 @@ const sections = [];
 for (let i = 0; i < sectionCount; i++) {
   const o = sectionTable + i * 40;
   sections.push({
-    name: bytes.toString('ascii', o, o + 8).replace(/\\0.*$/, ''),
+    name: bytes.toString('ascii', o, o + 8).replace(/\0.*$/, ''),
     virtualSize: u32(o + 8),
     virtualAddress: u32(o + 12),
     rawSize: u32(o + 16),
@@ -62,7 +62,7 @@ function off(va) {
   throw new Error(`VA not mapped by PE sections: 0x${BigInt(va).toString(16)}`);
 }
 function hexAt(va, hex) {
-  const expected = Buffer.from(hex.replace(/\\s+/g, ''), 'hex');
+  const expected = Buffer.from(hex.replace(/\s+/g, ''), 'hex');
   return bytes.subarray(off(va), off(va) + expected.length).equals(expected);
 }
 function relTarget(va, opcode) {
