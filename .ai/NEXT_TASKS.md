@@ -354,3 +354,17 @@ Next G01 task (do not repeat the completed parser work):
 5. Keep the Research LobbyChannelDlgEvent GUI file present in the evidence model; the remaining gap is the precise descriptor/callback mapping, not file existence.
 
 No Server/DB/opcode/ACK/config implementation changes are authorized from this evidence alone.
+
+
+## 2026-12-27 — G01 callback-container separation; resume at +0x460 owner
+
+The latest native pass resolved a structural distinction, not the EventChannelBtn registration itself:
+
+- Generic input dispatch at 0x14100DD1A / 0x14100DD3F / 0x14100DD64 / 0x14100DD89 passes each selected child control's +0x460 event-source subobject to broadcaster 0x140031440.
+- Broadcaster 0x140031440 reads listener vector +0x170/+0x178 and invokes virtual slot +0x28. The sibling broadcaster 0x140031B04 reads the same vector but invokes slot +0x10; neither function appends listeners.
+- Named-control callbacks use a different CGUIControl vector at +0x1E0/+0x1E8/+0x1F0, with 0x40-byte records. Helper 0x1412480A0 -> 0x1416D9F80 appends; dispatcher 0x1416DA030 invokes slot +0x10 on the stored callable.
+- CTRLobbyUI named bindings found in the inspected registration batch are GoBuff, GoEveryDay, GoItemLottery, Close, SkipBtn and TutorialBtn_01. EventChannelBtn was not in that batch, which is bounded absence only.
+
+Resume by identifying the constructor/vtable for the actual CGUIControl+0x460 event-source subobject, then trace the writer that mutates its +0x170/+0x178 vector. Keep that independent from the named-control +0x1E0 list. After the add writer is proven, resolve both EventChannelBtn and selector-row (2025Atelier) listener registrations. See Frontier §46.
+
+No Server/DB/opcode/ACK/config implementation changes are justified by this finding.

@@ -212,3 +212,10 @@ This is static native control lookup/handler/event-interface evidence, not a liv
 
 
 Latest verified PPVer2 GitHub commits on this branch: documentation/report commit 5564745d7bbb2602362257f7a069fa9b918c2216; acceptance-test commit 78ddef5b485b54b334ab47bd0aec5541c60e6980. Branch HEAD at verification: 78ddef5b485b54b334ab47bd0aec5541c60e6980.
+
+
+## 2026-12-27 G01 callback-container boundary update
+
+- Do not treat the CGUIControl named-control callback list at +0x1E0 (0x40-byte callable records, dispatcher slot +0x10) as the event-source listener vector at CGUIControl+0x460 / source +0x170/+0x178 (pointer records, broadcaster listener slot +0x28).
+- The named-control batch contains GoBuff, GoEveryDay, GoItemLottery, Close, SkipBtn and TutorialBtn_01; EventChannelBtn not present in that bounded batch is not proof of global absence.
+- The true +0x460 source constructor and +0x170/+0x178 insertion writer are still unknown. G01 remains active; no Server or DB change from this result.

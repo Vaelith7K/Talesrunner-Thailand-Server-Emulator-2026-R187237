@@ -5588,3 +5588,13 @@ Proof boundary: native root control lookup, callback implementation and generic 
 - PPVer2 reports, G01 continuity and registry correction: 5564745d7bbb2602362257f7a069fa9b918c2216.
 - PPVer2 native/config acceptance script: 78ddef5b485b54b334ab47bd0aec5541c60e6980.
 - Branch head read back after the acceptance-test commit: 78ddef5b485b54b334ab47bd0aec5541c60e6980.
+
+
+## 2026-12-27 — G01 callback container separation and bounded named-control binding batch
+
+- Verified input callsites 0x14100DD1A, 0x14100DD3F, 0x14100DD64 and 0x14100DD89 pass child control +0x460 to 0x140031440 after checking +0x338.
+- Verified 0x140031440 traverses +0x170/+0x178 and calls listener virtual slot +0x28; 0x140031B04 traverses the same vector and calls slot +0x10. Neither is the insertion writer.
+- Verified separate named-control callback mechanism: lookup/bind helper 0x1412480A0; 0x40-byte append into CGUIControl +0x1E0 list via 0x1416D9F80; dispatcher 0x1416DA030 loops and invokes callable slot +0x10.
+- In the inspected CTRLobbyUI named binding code, found GoBuff, GoEveryDay, GoItemLottery, Close, SkipBtn and TutorialBtn_01; EventChannelBtn was not included in that bounded batch.
+- RTTI type-name literal for CGUIButtonEventNotify is present, but its concrete constructor/vtable identity and connection to the +0x460 source remain unproven.
+- Added Frontier §46; updated NEXT_TASKS, AI_CONTINUITY and WORK_REGISTRY. No Server/DB/opcode/ACK/config changes. Static disassembly only; no Windows build or live Client test.

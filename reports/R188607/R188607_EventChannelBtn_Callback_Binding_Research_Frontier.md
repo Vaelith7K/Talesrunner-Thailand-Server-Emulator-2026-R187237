@@ -1277,3 +1277,42 @@ The expanded static regression script now checks the CTRLobbyUI RTTI/vtable, roo
 - No Server code, opcode, ACK, DB or runtime config was changed. No Windows build or live Client/DB test was performed.
 
 Detailed parameter ledger: R188607_EventChannelPPVer2_Configurable_Parameters.md. PointGathering cross-reference: R188607_PointGathering_Configurable_Parameters.md §17.
+
+
+## 46. 2026-12-27 — Separate GUI named-control callbacks from the button event-source listener vector
+
+Client executable SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+
+### A. The generic button event-source broadcaster
+
+- The call at `0x140031440` receives an event-source object in RCX, reads its listener-vector begin/end from `+0x170/+0x178`, iterates pointer-sized entries, and invokes each listener's vtable slot `+0x28` at `0x14003147C`.
+- Lobby input dispatch at `0x14100DD1A` checks a child `CGUIControl` pointer at parent `+0x60), tests child `+0x338), adds `0x460` to the child pointer and calls `0x140031440`. The same pattern occurs for sibling child pointers at parent offsets `+0x68`, `+0x70` and `+0x78` at callsites `0x14100DD3F`, `0x14100DD64` and `0x14100DD89`.
+- Therefore the input path uses a distinct event-source subobject at `CGUIControl+0x460`; the broadcaster's `+0x170/+0x178` vector is not the same storage as the named-control callback vector below.
+- A second broadcaster, `0x140031B04`, reads that same `+0x170/+0x178` vector but calls listener vtable slot `+0x10` at `0x140031B3C`; it then invokes another optional object at source `+0x40) through slot `+0x10` and updates a state byte at `+0x148`. This is another dispatch path, not the vector insertion writer.
+- Neither `0x140031440` nor `0x140031B04` appends/registers listeners. Their bodies only enumerate and invoke existing entries.
+
+### B. A separate named-control callback list on CGUIControl
+
+- Lobby helper `0x1412480A0` resolves a control by name through `0x1416D6C70), then appends a 0x40-byte callable record to the target control's separate vector at `+0x1E0) (begin `+0x1E0), end `+0x1E8), capacity `+0x1F0)). It delegates the append/copy to `0x1416D9F80`.
+- `0x1416D9F80` copies the callable record, manages the shared-function object stored at record `+0x38), advances the end pointer by `0x40), and uses growth helper `0x1403C0260` when capacity is exhausted.
+- Dispatcher `0x1416DA030` loops the `+0x1E0/+0x1E8` records in 0x40-byte steps and invokes the callable interface through vtable slot `+0x10) at `0x1416DA096`. This is not the event-source `+0x170/+0x178) listener vector; it has a different record stride and callable ABI.
+
+### C. Confirmed CTRLobbyUI named-control bindings — bounded batch only
+
+- `CTRLobbyUI` constructs the bound member-callable in the code path around `0x141246E50`; binder vtable address point `0x141EFAD00) is installed into the callable object. Its invocation implementation is vtable slot `+0x10), target `0x14014CF40`, which performs the bound-member call to `CTRLobbyUI::onButtonClick(CGUIControl*)`.
+- Within this registration path, helper `0x1412480A0` binds the names `GoBuff` (string VA `0x141EFA8BC`), `GoEveryDay` (`0x141EFA8B0`), `GoItemLottery` (`0x141EFA8A0`) and `Close` (`0x141CCD500`). A nearby additional registration routine `0x141247170` binds `SkipBtn` (`0x141CE4858`) and `TutorialBtn_01` (`0x141EFAC40`).
+- `EventChannelBtn` does not appear in the names wired by these inspected routines. This is a bounded negative result for this registration batch only; other registration paths remain possible.
+- Consequently, this named-control callback evidence does **not** close `EventChannelBtn` → primary `CTRLobbyUI::onButtonClick` registration. Do not substitute the `+0x1E0) callable list for the event-source `+0x170/+0x178) listener vector.
+
+### D. RTTI clue and exact unresolved edge
+
+- The Client contains the RTTI name literal `.?AVCGUIButtonEventNotify@@` beginning at VA `0x142923918) (name bytes at `0x142923928`). This confirms the type name is present in the binary, but the candidate RTTI/vtable correlation examined so far does not establish which constructor creates the `CGUIControl+0x460` event source or which function appends its listener vector. Do not cite the RTTI literal alone as proof of a concrete event-notify instance.
+- The exact insertion writer for the `CGUIControl+0x460` event-source vector remains unresolved for both the parent `EventChannelBtn` and the selector row `2025Atelier`.
+- The child selector's separate `CTREventModeChannelUI::onButtonClick` slot `+0x28) and primary `CTRLobbyUI::onButtonClick` slot `+0x28) are still known callback implementations; their implementation slots do not, by themselves, prove either registration.
+- The Research selector has two active serialized `2025Atelier` ImageButton descriptors; which instance receives the event remains unproven.
+
+### E. Next G01 task
+
+Trace the construction/attachment path that yields the event-source pointer `CGUIControl+0x460`, then find the code that mutates that object's begin/end vector at `+0x170/+0x178`. Work backwards from the `+0x460` subobject constructor/vtable and from all writes to the matching vector fields. Keep the separate named-control `+0x1E0) callback mechanism out of this path. After the actual registration owner is identified, correlate the specific `EventChannelBtn` and `2025Atelier` control instances with their respective listener entries.
+
+**Verification boundary:** static PE disassembly and RTTI/string inspection only. No Server source, protocol, opcode, ACK, DB, runtime configuration or other profile changed. No Windows build, live Client input test, deployed Server test or DB runtime test was performed.

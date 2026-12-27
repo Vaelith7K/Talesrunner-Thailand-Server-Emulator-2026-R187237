@@ -921,3 +921,15 @@ Closed this increment:
 Do not conflate Parent PPVer2 PGNum87 with Mission child PGNum82. raw2184 command0 argument 0 does not encode either PGNum. HarvestType386/PuzzleKind37 meanings, reward-group-to-item mapping, server progress/claim data and installed resource-provider success remain unproven. No Server/DB/opcode/ACK/config change, Windows build or live Client test.
 
 Next exact work frontier: listener-vector registration writer for EventChannelBtn and 2025Atelier selector row; runtime attachment of SubLobbyFrame given Main_Frame resource contents; selected-row click -> TypeID47 callback. See reports/R188607/R188607_EventChannelPPVer2_Configurable_Parameters.md and frontier §45.
+
+
+## 2026-12-27 — G01 named-control callback vs event-source listener distinction
+
+Exact R188607 Client SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4.
+
+- Input dispatch passes child CGUIControl+0x460 to 0x140031440; that event-source object owns the listener begin/end pair at +0x170/+0x178. The broadcaster invokes listener vtable slot +0x28. 0x140031B04 is a second broadcaster on that vector using slot +0x10. Neither is an add method.
+- Named-control callbacks are separate: control +0x1E0/+0x1E8/+0x1F0, 0x40-byte records, add helper 0x1416D9F80 via name binder 0x1412480A0, dispatcher 0x1416DA030 invoking stored callable slot +0x10.
+- CTRLobbyUI named binding batch contains GoBuff, GoEveryDay, GoItemLottery, Close, SkipBtn, TutorialBtn_01; EventChannelBtn was not found in that specific batch. Do not infer absence in all registration paths.
+- RTTI string .?AVCGUIButtonEventNotify@@ exists at 0x142923918, but no reliable constructor/vtable/add-writer link to the +0x460 event source has yet been proven.
+
+Next exact target: the +0x460 event-source object's construction/attachment and the writer changing its +0x170/+0x178 listener vector, then correlate the two G01 control instances. Full address map and proof boundary: Frontier §46. No Server, DB, opcode, ACK, config or profile changes; no build/live test.

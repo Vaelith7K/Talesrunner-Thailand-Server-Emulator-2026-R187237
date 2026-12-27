@@ -664,3 +664,22 @@ ok(worklog.includes('G01 selector-code manager data-flow and state-refresh split
    worklog.includes('0x141059CD0') &&
    worklog.includes('0x141243039'),
    'worklog preserves manager disassembly and two-route distinction');
+
+
+const separatedCallbacks = frontier.includes('## 46. 2026-12-27 — Separate GUI named-control callbacks') &&
+  frontier.includes('CGUIControl+0x460') &&
+  frontier.includes('CGUIControl') &&
+  frontier.includes('0x1416D9F80') &&
+  frontier.includes('0x1416DA030') &&
+  frontier.includes('EventChannelBtn') &&
+  frontier.includes('bounded negative result');
+ok(separatedCallbacks,
+   'Frontier must keep the +0x460 event-source listener vector separate from named-control +0x1E0 callables');
+ok(frontier.includes('0x14100DD1A') && frontier.includes('0x14100DD3F') &&
+   frontier.includes('0x14100DD64') && frontier.includes('0x14100DD89') &&
+   frontier.includes('0x140031440') && frontier.includes('0x140031B04'),
+   'Frontier must preserve the four child input dispatch callsites and both broadcaster routes');
+ok(nextTasks.includes('callback-container separation') &&
+   continuity.includes('named-control callback vs event-source listener distinction') &&
+   worklog.includes('G01 callback container separation'),
+   'NEXT_TASKS, continuity and worklog must resume from the listener-registration proof boundary');
