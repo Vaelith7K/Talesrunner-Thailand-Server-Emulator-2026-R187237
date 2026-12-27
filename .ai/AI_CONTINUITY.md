@@ -896,3 +896,12 @@ Updated selector configurable-parameter report §11.3 and added §11.6 for the n
 Research main revision `b3d8e191e06aadc5932c1b74cd3066180571bceb` was checked by exact Blob SHA. `gui/lobby/lobby.gui` contains two `ImageButton / EventChannelBtn` records at offsets 2,363 and 51,103 (Blob `e953f3c82345410055149b2c73b13e2387805e8d`). `gui/lobby/lobbychanneldlgevent.gui` contains two `ImageButton / 2025Atelier` records at offsets 19,207 and 33,651 (Blob `c6f99c6b7d252cec8d447a76006545c7e796928c`). The extra root literal at 61,477 is only the sprite filename `1024_EventChannelBtn02.png`.
 
 This closes resource-name availability in the Research snapshot, not installed package resolution or callback registration. Duplicate active-record identity and pointer-to-record correlation remain open. No Server/opcode/ACK/DB/config change, build, runtime or live Client test was performed.
+
+
+## 2026-12-27 — G01 continuity: root EventChannelBtn native path closed to static boundary
+
+Client SHA verified as `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Root resource has two EventChannelBtn ImageButton records. CTRLobbyUI's primary vtable slot `+0x28` is `onButtonClick` at `0x141242760`; slot `+0x80` resolves `SubLobbyFrame/EventChannelBtn` at `0x14123C0A0` and stores the control at `+0xEC8`. Generic broadcaster `0x140031440` iterates `+0x170/+0x178` and invokes listener slot `+0x28`; CTREventModeChannelUI uses the same slot for its row callback.
+
+EventChannelBtn's branch checks `[this+0xF40] == 9`; otherwise it activates wrapper mode 2 and builds the child selector in mode 1. State-9 semantics remain unknown. The native callback implementations and generic listener ABI are statically confirmed; the specific listener-vector insertion writer and live click remain unproven.
+
+Research data crosswalk: `eventchannellistinfo.txt` maps `2025Atelier,45,47`; `eventchannelppver2data.data` declares `ActiveIndex="3"` and record 3 has Atelier GuiPrefix, HarvestType 386, PuzzleKind 37, PGNum 87. The exact PPVer2 parser consumption and installed resolver remain open. See Frontier §44.9 and Selector Configurable Parameters §§11.8–11.9.

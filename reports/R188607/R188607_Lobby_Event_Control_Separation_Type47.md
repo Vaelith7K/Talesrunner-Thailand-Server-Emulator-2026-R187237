@@ -694,3 +694,15 @@ Updated [Lobby Channel Selector Configurable Parameters §11.3/§11.6](R188607_L
 Research main revision `b3d8e191e06aadc5932c1b74cd3066180571bceb` contains two root `ImageButton / EventChannelBtn` records in `gui/lobby/lobby.gui` (Blob `e953f3c82345410055149b2c73b13e2387805e8d`, offsets 2,363 and 51,103) and two child `ImageButton / 2025Atelier` records in `gui/lobby/lobbychanneldlgevent.gui` (Blob `c6f99c6b7d252cec8d447a76006545c7e796928c`, offsets 19,207 and 33,651). A third root occurrence is the sprite filename `1024_EventChannelBtn02.png`, not a control.
 
 The Resource-side records are confirmed; active duplicate, installed package identity, native pointer correlation and callback registration are not. No schedule/date/threshold/probability/fee/reward/server setting was discovered or changed. Static test: `tools/tests/r188607_lobby_eventchannel_resource_acceptance.js`.
+
+
+## 2026-12-27 — Root EventChannelBtn separated from Event_ and GoToPark
+
+New root evidence: `CTRLobbyUI::onButtonClick` is the CTRLobbyUI vtable slot `+0x28` and contains a dedicated exact-name branch for `EventChannelBtn`. The root control lookup method at vtable slot `+0x80` resolves `SubLobbyFrame/EventChannelBtn` and stores its pointer at `+0xEC8`. The dedicated branch applies the unknown state gate `[this+0xF40] == 9`; otherwise it activates the selector wrapper (mode 2) and builds the child TypeID selector (mode 1).
+
+Keep three routes distinct:
+- `EventChannelBtn`: exact root control name, dedicated CTRLobbyUI branch, selector wrapper/build path.
+- `Event_` prefix: separate six-byte prefix/suffix route to the child name-map helper.
+- `GoToPark_169`: separate Park control; not part of this Event Channel entry path.
+
+Both CTRLobbyUI and CTREventModeChannelUI callbacks occupy generic listener slot `+0x28`, but the per-control listener-vector insertion writer and live dispatch remain open. Do not merge TypeID 47 with PartyType 148/149 or raw opcode 47.

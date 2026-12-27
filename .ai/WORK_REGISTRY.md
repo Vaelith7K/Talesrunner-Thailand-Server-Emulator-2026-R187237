@@ -191,3 +191,14 @@ Research `main` revision `b3d8e191e06aadc5932c1b74cd3066180571bceb` contains:
 - `gui/lobby/lobbychanneldlgevent.gui`: two `ImageButton / 2025Atelier` records at offsets 19,207 and 33,651 (Blob `c6f99c6b7d252cec8d447a76006545c7e796928c`).
 
 This supersedes the earlier resource-availability gap for the root Lobby control. It does not prove installed-package identity, duplicate selection, native pointer-to-record identity or callback registration. G01 remains the only implementation-authorized group; no Server implementation change is justified by this resource crosswalk alone. See Callback-Binding Frontier §44.8.
+
+
+## G01 evidence update — 2026-12-27: EventChannelBtn native path
+
+R188607 Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4` now proves:
+- Research `gui/lobby/lobby.gui` contains two `ImageButton / EventChannelBtn` records (Blob `e953f3c82345410055149b2c73b13e2387805e8d`, offsets 2,363 and 51,103).
+- Native `CTRLobbyUI` vtable slot `+0x28` is `onButtonClick` at `0x141242760`; slot `+0x80` resolves `SubLobbyFrame/EventChannelBtn` at `0x14123C0A0` and stores the control pointer at `+0xEC8`.
+- Generic event broadcaster `0x140031440` iterates listener vector `+0x170/+0x178` and calls listener vtable slot `+0x28`; both CTRLobbyUI and CTREventModeChannelUI use this slot.
+- The EventChannelBtn branch checks `[CTRLobbyUI+0xF40] == 9`; if not equal, it clears competing overlays, activates selector wrapper mode 2 and calls child selector builder `0x1410620D0` with mode 1.
+
+This is static native control lookup/handler/event-interface evidence, not a live click test. The specific listener-vector insertion writer, duplicate runtime record selection and installed package resolver remain open. G01 remains the only implementation-authorized group; no Server, opcode, ACK, SQL or DB change is justified yet.

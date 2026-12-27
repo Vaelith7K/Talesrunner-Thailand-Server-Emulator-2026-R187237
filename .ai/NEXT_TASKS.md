@@ -329,3 +329,10 @@ Research main revision `b3d8e191e06aadc5932c1b74cd3066180571bceb` contains:
 The third root literal at 61,477 is only the sprite filename `1024_EventChannelBtn02.png`. The resources close the previous missing-resource evidence gap but not duplicate selection, installed package identity, native pointer-to-record correlation or callback registration.
 
 Next: correlate the instantiated control pointers with the exact listener-vector insertion/registration path for `CTRLobbyUI`; separately trace the CTREventModeChannelUI callback binding for the selector row. Do not assume either duplicate is active from file order. Static resource test: `tools/tests/r188607_lobby_eventchannel_resource_acceptance.js`.
+
+
+## 2026-12-27 — G01 next frontier: listener-vector insertion and PPVer2 parser
+
+New proven root path: CTRLobbyUI's `onButtonClick` is vtable slot `+0x28`; generic broadcaster `0x140031440` dispatches listener slot `+0x28`; control lookup resolves `SubLobbyFrame/EventChannelBtn` and stores the pointer at `+0xEC8`. The EventChannelBtn handler opens the selector through `0x14122EA70` mode 2 and `0x1410620D0` mode 1, except when `[this+0xF40] == 9`.
+
+Next, trace the exact writer that inserts CTRLobbyUI into the EventChannelBtn control's listener vector and CTREventModeChannelUI into the 2025Atelier row's listener vector. The broadcaster vector is at `+0x170/+0x178`; it invokes slot `+0x28`. Then trace the PPVer2 parser's use of `ActiveIndex="3"` and the TypeID47 page resource resolver. Do not infer the meaning of state 9 or change settings. Keep duplicate descriptors and installed package resolution open until proven.
