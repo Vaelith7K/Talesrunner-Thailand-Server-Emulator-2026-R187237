@@ -777,3 +777,109 @@ Next:
 4. Obtain live `SHOW CREATE PROCEDURE tr_game_db.usp_competitionEvent_partyUserInfo` and representative rows before designing a populated PartyUserInfo serializer fixture.
 
 No Server C#, SQL/DB, or Client resources were changed. No build, DB runtime, Server startup, or live Client test was performed in this batch.
+
+
+## 18. ConditionGroup dependency-index construction and propagation — 2026-12-29
+
+This section adds field/data-structure evidence below the corrected dispatch boundary in §17. It keeps the Type-10 dependency builder separate from PartyUserInfo's direct operation-1 route.
+
+### 18.1 ConditionGroup resource context contains several distinct indexes
+
+The helper at 0x141721760 receives a two-DWORD key tuple. It:
+- searches the tree at resource-context+0x20 using DWORD 1;
+- when absent, creates a 0x50-byte aggregate record whose first DWORD is DWORD 1 and inserts it in that tree;
+- inserts/associates the aggregate in another tree at resource-context+0x10 using DWORD 2;
+- calls 0x14171C890 to append/associate the supplied row/reference in the aggregate's nested structure.
+
+The tuple corresponds to ConditionGroup row keys fdConditionNum and fdGroupNum. The broader resource context also has the primary GroupNum lookup at +0x00. The +0x20 ConditionNum aggregate and +0x10 GroupNum aggregate are not interchangeable with it. GroupList remains a separate +0x30 full map and +0x60 fdNum membership set, as recorded in §17.
+
+### 18.2 Type-10 clones an aggregate record and derives linked condition/group IDs
+
+Type-10 handler 0x14171B280 receives the condition ID in EDX and the state context in RCX. It follows the state-context backpointer to the dispatcher, obtains the Mission resource context, and looks up the ConditionNum aggregate at resource-context+0x20. If found, it allocates a 0x50-byte clone of the aggregate record and inserts it into the Type-10 state context's +0x10 tree for the incoming condition ID. It then calls 0x14171B4B0.
+
+At the start of 0x14171B4B0, the cloned record is passed to 0x14171CC30. CC30 initializes an output DWORD vector and walks the pointer-vector stored in the cloned record at +0x08. For each non-null pointer entry, it copies the DWORD at entry+0x04 into that output vector. This is a precise structural description of the linked values; the executable does not name those DWORDs with business terminology.
+
+### 18.3 B4B0 builds reciprocal relation structures and issues Type-9 messages
+
+For each extracted DWORD, B4B0:
+1. looks up that value in the first tree of the Type-10 state context (+0x00); if present, it uses the node payload's nested map to find/create an entry keyed by the current source condition ID;
+2. looks up that value in the second Type-10 state-context tree (+0x10); if missing, it allocates a 0x38-byte record keyed by the extracted DWORD, clones/initializes its nested relation data, and inserts it;
+3. adds the current condition ID to the associated nested relation structure;
+4. emits an inner operation-9 message through 0x1417224E0 for the extracted DWORD.
+
+This constructs two linked indexes around condition relationships. It does not mean the PartyUserInfo wrapper directly sends operation 9: the Type-10 handler/ConditionGroup dependency path is a distinct producer. Operation 9 enters 0x14172C8A0, which updates D60 relationship/configuration structures and then calls D050 for dependent propagation.
+
+### 18.4 D050 filters linked records before dependent evaluation/replay
+
+Helper 0x14171C9E0 walks a supplied vector of pointers and copies only entries whose DWORD at record+0x08 equals the selector passed in EDX. D050 calls this helper with selector 0x51 for one dependent-evaluation branch; that is a raw comparison value, not a proven semantic label.
+
+D050 then calls 0x14172DC30 with the dependent condition ID and current state context. Depending on returned state and several flags/mode checks, it can:
+- append dependent IDs to the D60 replay map at +0xD50;
+- dispatch additional operations (including operation 15 in the inspected route);
+- call 0x141723430, which has its own operation-12 path.
+
+D050 is a conditional propagation/evaluation routine, not a simple “all linked conditions become true” loop. No claim is made that every PartyUserInfo ID necessarily creates a replay entry; D60 outer-key presence, relation records, helper filter, current state and mode/flags all matter.
+
+### 18.5 What is proven and what remains open
+
+Confirmed at static Client level:
+- ConditionGroup indexes are multi-container: primary GroupNum map +0x00, ConditionNum aggregate +0x20, GroupNum aggregate +0x10; GroupList +0x30 and membership set +0x60 remain distinct.
+- Type 10 looks up a ConditionNum aggregate, clones a 0x50-byte record, and enters B4B0.
+- CC30 extracts DWORD values at pointer-entry+0x04 from the clone's pointer-vector at +0x08.
+- B4B0 builds reciprocal state-context relations and emits operation 9 for those extracted values.
+- C8A0 operation 9 updates D60 relation/configuration trees; D050 applies additional filters/state/mode gates before creating replay IDs or other operation side effects.
+
+Still unproven:
+- Business meaning of the pointer-vector DWORDs and the 0x50/0x38-byte structures.
+- Exact semantics of selector 0x51, D050's returned state, operation 12 and operation 15.
+- Which Type-10/Type-9 producers are invoked for the affected live session, and which D60 root keys are actually present at runtime.
+- Whether these Mission condition graphs feed the visible Atelier Event Map GUI.
+- Live stored-procedure body/results and mapping to PartyUserInfo's two wire collections.
+
+Next:
+1. Trace actual Type-9/Type-10 producers and D60 +0 outer-map population, prioritizing the four PartyUserInfo keys and the Type-9 group/type rows identified in §17.
+2. Identify the Type-16 UI/state consumer after replay without naming unknown fields by offsets.
+3. Continue the optional CTRLobbyUI listener registration analysis in §19.
+4. Obtain deployed SHOW CREATE PROCEDURE tr_game_db.usp_competitionEvent_partyUserInfo and representative output rows before making any populated Serializer change.
+
+No Server C#, SQL/DB or Client resource was changed. No Release build, live DB query, Server startup or live Client test was performed.
+
+## 19. CTRLobbyUI shared listener lifecycle and callback surface — 2026-12-29
+
+### 19.1 The optional +0x2D00 object is a shared UI callback container
+
+The PartyUserInfo success wrapper reads CTRLobbyUI+0x2D00, then its nested pointer at +0x30, and invokes virtual slot +0x40. It is not an isolated PartyUserInfo callback: separate CTRLobbyUI lifecycle and data-update routines access the same member and dispatch a wider slot surface, including nested-object virtual slots +0x88, +0xA0, +0xD0, +0x160, +0x168, +0x170, +0x178, +0x180, +0x1D8 and +0x1E0; some other routines invoke methods on the parent listener object itself (for example +0x1D0).
+
+Representative callsites:
+- 0x14123F350: lifecycle branch checks UI/session state, then calls nested listener slot +0x88.
+- 0x14038DFB3–0x14038DFDF and 0x14038E026–0x14038E052: parse an integer from UI text/value state, then dispatch it through nested slots +0x1D8 and +0x1E0.
+- 0x141622030–0x141622079, 0x141622280–0x1416222E7, 0x1416222F0–0x141622336 and 0x141622340–0x141622386: notify nested slots +0x160, +0x170, +0x178 and +0x180, then continue into separate global-state routines.
+- 0x14123CA65–0x14123CA98: synchronizes state into the optional listener if present (see below).
+
+The broad slot surface supports the conclusion that this member fronts a shared UI/event callback interface/container used by multiple Lobby control and lifecycle flows. It does not identify the concrete nested listener class or prove that any one slot corresponds to the blank Atelier Map.
+
+### 19.2 CTRLobbyUI copies state into the listener when it exists
+
+At 0x14123CA65, after resolving a selected UI/control descriptor, the method:
+- reads the listener pointer from CTRLobbyUI+0x2D00;
+- reads another owner/subobject pointer from CTRLobbyUI+0x2C80;
+- if that owner pointer exists, writes the listener pointer to owner+0x18;
+- if the listener exists, copies the DWORD from CTRLobbyUI+0xF90+0x50 to listener+0x38, and the DWORD from the selected descriptor+0x50 to listener+0x3C.
+
+This proves a conditional state synchronization into the already-existing listener. It does not construct that listener, and the names/meaning of the two copied DWORDs are not established by this method alone.
+
+### 19.3 Destructor cleans the container; constructor/non-null writer remains unresolved
+
+The CTRLobbyUI destructor helper 0x14123BC10 treats +0x2D00 as an owned collection/container: it iterates child entries, calls their virtual cleanup/destructor functions, resets the intrusive sentinel, clears nested pointers, releases helper objects and finally writes null to [CTRLobbyUI+0x2D00] at 0x14123BD70.
+
+The inspected constructor entry 0x14123B720 initializes class vtables/members but contains no direct non-null assignment to +0x2D00. Across the current executable-wide direct-displacement pass, the observed references are reads by callback/lifecycle routines plus the destructor clear; no direct non-destructor store or lea this+0x2D00 registration callsite was found.
+
+Do not conclude the optional listener is always null: helper-based registration, an aliased adjusted base pointer, generic container population or an object-copy path have not been excluded. The safe boundary is that the concrete class, writer/registration path and live non-null state remain unproven.
+
+### 19.4 G01 implications and next investigation
+
+- The PartyUserInfo callback at slot +0x40 is only one of many optional listener dispatches. The unconditional global second-collection merge and MissionMsgDispatcher side effects still occur separately in the success wrapper.
+- This optional listener surface may be relevant to Lobby/Atelier UI state, but no direct call/data edge yet proves it controls the Event Map or fixes the blank page.
+- Next: follow the CTRLobbyUI owner/subobject at +0x2C80, the listener container's child insertion helpers, and the caller paths that establish +0x2D00; then correlate an actual non-null listener state with an Atelier/Event Map callback before changing Server behavior.
+
+No Server C#, DB or Client resources were changed. No build, DB runtime, Server startup or live Client test was performed.
