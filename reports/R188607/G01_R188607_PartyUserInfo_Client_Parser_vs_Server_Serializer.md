@@ -136,3 +136,39 @@ No callback semantic names, DB columns, PartyType/SubPartyType seed values, or r
 2. Find the authoritative Client resource/loader that populates the nested byte maps; search current Atelier resources rather than older 2021–2023 renewal tables.
 3. Obtain the live `SHOW CREATE PROCEDURE tr_game_db.usp_competitionEvent_partyUserInfo` and representative result sets. The tracked diagnostic script already includes this statement; no live DB connection is available from this session.
 4. Only then map stored-procedure outputs to wire fields and implement/test a corrected populated serializer.
+
+## 9. Server stored-procedure consumer contract and current Atelier cross-check — 2026-12-29
+
+Fetched the full current `AgentServer/AgentServer.Packet/CompetitionEventHandle.cs` from the active branch. Its `competitionEvent_partyUserInfo` method calls `usp_competitionEvent_partyUserInfo` with `userNum` and reads one result set. For each returned row, the Server requires these exact named columns:
+
+- `point` → `CompetitionPartyUserInfo.point` via `Convert.ToInt32`;
+- `accPoint` → `CompetitionPartyUserInfo.accPoint` via `Convert.ToInt32`;
+- `rewardLevel` → `CompetitionPartyUserInfo.rewardLevel` via `Convert.ToByte`;
+- `eventType` → `CompetitionPartyUserInfo.eventType` via `Convert.ToByte`;
+- `ReceivedSeasonPassRewardLevel` → same-named byte property via `Convert.ToByte`;
+- `SubPartyType` → output variable via `Convert.ToInt32` (overwritten on every returned row; final row wins).
+
+This establishes the Server-side expected result-column names and conversions, but it does not reveal the deployed procedure body, row cardinality, values, or whether the procedure returns more than one logical group. No live DB connection or procedure definition was available in this session. The existing read-only diagnostic script already runs `SHOW CREATE PROCEDURE tr_game_db.usp_competitionEvent_partyUserInfo` and lists relevant schema candidates.
+
+Important serializer implication: the current C# model exposes `rewardLevel` and `ReceivedSeasonPassRewardLevel` as bytes, but the Client parser's first nested collection expects a DWORD child count followed by `rewardLevel` pairs of bytes and one trailing byte per outer entry. The current serializer writes the rewardLevel byte widened to DWORD, then only one ReceivedSeasonPassRewardLevel byte and a DWORD zero. This cannot be treated as a complete nested child-pair list plus footer/second-list framing. Exact source values and intended relationship remain unresolved; do not patch by simply moving fields or inserting zero pairs.
+
+Current Atelier resources were fetched from Research main using lowercase repository paths:
+
+- `script/eventchannel/winter2025/atelier_seasonpassdata.data`: `NewSeasonPassKind=19`, `NewSeasonPassGroup=1`, and a seven-item RewardList. This is a UI configuration anchor, not proof of PartyUserInfo nested map field semantics.
+- `script/eventchannel/winter2025/atelier_myateliercollectiondata.data`: `CollectionGroup=23`, one tab with `CollectionType=187` and schedule 2023-06-01 through 2027-09-13. This concerns My Atelier collection and is not proven to populate the PartyUserInfo parser.
+- `script/clientiteminfo/essencompetitionevent_itempoint.txt`: Atelier rows remain four PartyType-148 item-point entries (132388/132394/132400/132406; 100/1000/10000/50000; AddSeasonPassPoint=false). This supports the PartyType=148 resource anchor but does not provide the nested PartyUserInfo child maps.
+
+Do not conflate the `NewSeasonPassKind=19` UI resource setting with Server `useCompetitionEvent=34`, or infer the PartyUserInfo footer fields from these resource keys.
+
+## 10. Revised proof boundary and next action
+
+Confirmed at source/static level:
+- Existing Server handler and stored-procedure consumer are active; no duplicate handler is needed.
+- The Server expects the six columns listed in §9, with one or more rows converted into the current flat model.
+- Client first collection is an outer byte-keyed structure with two DWORD scalars and a nested byte→byte map; a second outer byte-keyed nested byte→byte map follows two DWORD footer values.
+- Current populated serializer does not emit that grammar. Empty path is only length/zero-field aligned, not runtime accepted.
+- PartyType 148 has independent Client resource support; PartyType 149 and SubPartyType remain unproven.
+
+Still unproven: semantic names of the first collection's two DWORDs, nested pair keys/values, two footer DWORDs, second collection meaning, callback implementation, actual deployed stored procedure output and Client UI behavior.
+
+Next: resolve vtable target +0x2158 and callback semantics; then obtain live procedure definition/result rows; then write a serializer acceptance fixture based on a captured valid R188607 body before changing production C#. No speculative DB seed or serializer patch.
