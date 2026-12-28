@@ -706,3 +706,48 @@ Keep three routes distinct:
 - `GoToPark_169`: separate Park control; not part of this Event Channel entry path.
 
 Both CTRLobbyUI and CTREventModeChannelUI callbacks occupy generic listener slot `+0x28`, but the per-control listener-vector insertion writer and live dispatch remain open. Do not merge TypeID 47 with PartyType 148/149 or raw opcode 47.
+
+
+## 20. 2026-12-28 — Event Page root-cause path: raw193 setting gate
+
+This milestone changes the investigation priority from general UI factory ownership to the first deterministic Type47 activation prerequisites.
+
+### Evidence and finding
+
+The R188607 Type47 activation path has two independent gates before it issues its activation-time requests:
+
+1. The Client's ServerSetting map must expose `useCompetitionEvent` with parsed value 34. The Client static path reads the setting from the map rooted at `CNetClientManager+0x93C8`; the Type47 comparison calls `atoi(value_string)` and requires 34. The raw193 ServerSetting packet populates this map.
+2. The independent PartyType gate reads `CNetClientManager+0x9788` and accepts only 148 or 149. The value is initialized through the LOGIN_OK parser (current Server deliberately leaves that slot zero) and can then be written by PartyUserInfo / successful PartyJoin ACK. Server login derives its effective value from `usp_login.partyType`, with a positive latest `UserCompetitionEventPartyInfo.fdPartyType` as an override.
+
+The first gate exposed a concrete missing-default defect in Server source. Before the change, `ServerSettingHolder.LoadServerSettingInfo` seeded `competitionEventOn=true` as a separate Server-only boolean but had no fallback for the Client-visible `useCompetitionEvent` key. `BuildClientSettingPacket` excludes `OnlyServerSetting=true` rows; `LoadDBInfo` sets the Server-side integer only when the key is present. Thus a DB with no row cannot produce the Client's required event type 34 through raw193.
+
+### Narrow implementation applied
+
+`AgentServer/AgentServer.Holders/ServerSettingHolder.cs` now adds `useCompetitionEvent=34` to the in-memory settings list only when:
+- the selected runtime profile is exactly R188607; and
+- no case-insensitive `useCompetitionEvent` row was loaded from the database.
+
+The synthetic entry is Client-visible (`OnlyServerSetting=false`) so it is included in raw193 and is subsequently parsed by `LoadDBInfo`. It is intentionally memory-only rather than inserted into the shared settings database; this avoids persisting an R188607-specific default that a later R187237 runtime could accidentally inherit. Any existing row—including its value and visibility setting—wins unchanged. `competitionEventOn` remains a separate Server-side default. No PartyType, LOGIN_OK field, DB row, shared opcode map, or generic ACK was changed.
+
+### Acceptance and remaining proof
+
+Updated `tools/tests/r188607_type47_gate_source_order_acceptance.js` to assert:
+- profile is R188607 before applying the fallback;
+- the default is missing-key-only and Client-visible;
+- the fallback stays memory-only;
+- it is added before the raw193 packet is built and before `LoadDBInfo`;
+- `competitionEventOn` remains separate;
+- the Client value 34/raw193 gate and PartyType gate remain independent; and
+- login packet order and the current PartyType source resolution remain unchanged.
+
+The exact test body was executed in the Functions V8 runtime using GitHub-read source and report contents from one branch snapshot. **PASS — source-level JavaScript assertions.** This is not Node CLI, GitHub Actions, C# compilation, a deployed DB query, Server startup, or a live Client test.
+
+### Current proof boundary
+
+The code defect is established for a missing `useCompetitionEvent` row. Whether it is the cause in the user's current running instance remains conditional until the actual diagnostic output is captured:
+- `state=Missing` before the fallback indicates the previous process would not have serialized the key;
+- an existing `state=ServerOnly` row is deliberately preserved and will still be omitted from raw193;
+- an existing Client-visible value other than 34 is deliberately preserved and will fail the Type47 setting comparison;
+- `state=ClientVisible value=34` is necessary but does not prove Client receipt/parser completion or the independent PartyType gate.
+
+The next test must correlate `TraceR188607Type47ServerSetting`, PartyType resolution/send logs, raw193 receipt/Client map completion, and whether Type47 activation emits raw2169 inner2/theme23 plus raw2170 command4. If both gates are met but Event Page remains blank, move directly to those activation-time responses and their Client parsers; do not restart broad GUI factory research. See [R188607_Type47_Gate_Configurable_Parameters.md](R188607_Type47_Gate_Configurable_Parameters.md) §9.
