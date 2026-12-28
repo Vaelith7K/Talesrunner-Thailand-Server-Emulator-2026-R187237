@@ -67,10 +67,10 @@ sig(0x1416eca9e, '48 8d 54 24 48 8b 06 89 44 24 48', 'proxy copies the GUIContro
 sig(0x1416ecaa9, '48 8b 01 ff 50 28', 'proxy invokes target virtual slot+0x28');
 sig(0x1416ecab5, '8b 05 9d 6a 3a 01 89 83 08 02 00 00', 'invalid ID resets button command ID to sentinel');
 
-// The control factory keeps CommandID (+8) separate from GUIControlID (+0x10).
-sig(0x14002e95c, '8b 46 08 89 83 08 02 00 00', 'factory copies descriptor+8 into CGUIButton+0x208');
+// Factory context+0x08 dispatch value remains distinct from generated GUIControlID at +0x10.
+sig(0x14002e95c, '8b 46 08 89 83 08 02 00 00', 'factory copies pre-existing context+0x08 dispatch value into CGUIButton+0x208');
 call(0x14002e965, 0x141702710, 'factory obtains GUI Control Manager');
-sig(0x14002e96a, '8b 4e 10 89 4c 24 40', 'factory reads the separate descriptor+0x10 control ID');
+sig(0x14002e96a, '8b 4e 10 89 4c 24 40', 'factory reads generated GUIControlID previously written to context+0x10');
 call(0x14002e988, 0x1416f31a0, 'factory registers GUIControlID in GUI Control Manager');
 
 // CTRLobbyUI callback resolves the received GUIControlID back to the control name.
