@@ -600,3 +600,11 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - These MissionInfo entries have an explicit 2021-01-01 only validity period. Their descriptions are TR item gift, Lucky Item gift, Triathlon completion, and Four Easy Map completion. Do not assign fdNum as mission/group number; GroupDesc separately has numeric group 48/93 records that are unrelated.
 - The crosswalk supports the MissionMsgDispatcher interpretation but does not show that these are current Atelier Event Map records. Exact live dispatcher map instance and optional CTRLobbyUI listener remain unresolved.
 - Next: trace loader output into type16 state map; continue indirect listener writer hunt; obtain deployed PartyUserInfo stored-procedure body/sample rows before any populated serializer edit. No C#/DB change/build/client test.
+
+
+### 2026-12-29 — Corrected Mission resource → D050 → type16 bridge
+- Resource context under dispatcher +0x08: ConditionGroup indexes +0x00 (fdGroupNum), +0x10 (fdGroupNum aggregate), +0x20 (fdConditionNum); GroupList full map +0x30 and matching fdNum membership set +0x60; MissionInfo +0x40.
+- D050 0x14172D050 conditionally links those indexes: D60+0 outer rule by incoming event ID -> child key at +0x1C -> ConditionGroup aggregate via resource +0x10 -> aggregate first DWORD checked in GroupList fdNum set +0x60 -> primary group record +0x00 -> derive vectors and merge to D60+0xD50. It can also emit type15/type12. D50 replay later emits type16 to dispatcher +0x18. All are distinct contexts; no direct loader write into type16 state map.
+- PartyUserInfo type1 pairs invoke D9D0; it updates D60+0x18+id*4 then calls D050 with id. D050 requires an outer entry in D60+0 and additional gates. Do not assume all four PartyUserInfo IDs create replay entries.
+- ConditionGroup crosswalk from PartyUserInfo GroupList IDs: 27->group52->condition73; 28->53->74; 48->86->203/347/348; 93->135->302/303/304. GroupList fdNum index includes 73/74/203 but not 347/348/302/303/304. Static data only; no runtime allow/deny conclusion.
+- Next: find D60+0 outer rule-map producer and confirm presence for IDs 48/27/28/93; map D050 vectors and type12/type15 effects; optional listener and live SP rows; then fixture/serializer. No production C#, DB, build or Client test.

@@ -5861,3 +5861,18 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Important numeric-collision correction: GroupDesc has separate fdGroupNum 48/93 rows with unrelated descriptions; PartyUserInfo value 48/93 are GroupList fdNum keys that map to group 86/135 respectively. Never conflate the columns.
 - Type16 handler `0x14171ABD0` consumes DWORD IDs through keyed state maps and sets matching nested state slots. The lookup shape is consistent with GroupList index but same runtime map allocation is not yet conclusively bound to the loader context.
 - No Server C#, DB or Client resource change; no build/live DB/live Client test. Next: trace resource loader output into type16 runtime map, continue CTRLobbyUI listener writer trace, obtain deployed PartyUserInfo SP definition/sample rows before serializer work.
+
+
+## 2026-12-29 — G01 PartyUserInfo resource-index to replay-map bridge traced
+
+- Corrected the previous direct-loader-to-type16 wording. The 0x70 resource context under `CMissionMsgDispatcher+0x08`, D60 config child at +0x10, D60 replay map at +0xD50, and type16 state context at dispatcher +0x18 are distinct objects.
+- Resource-context layout:
+  - ConditionGroup loader 0x14171DA90 builds primary +0x00 keyed by fdGroupNum. Helper 0x141721760 adds secondary +0x10 keyed by fdGroupNum and +0x20 keyed by fdConditionNum; aggregate helper 0x14171C890 retains the first DWORD and appends group rows.
+  - GroupList loader 0x14171E8E0 adds full map +0x30 and membership set +0x60 using the same parsed EDI key. EDI is the key used for the +0x30 map, which is indexed by GroupList fdNum.
+  - MissionInfo loader 0x14171F790 uses +0x40.
+- D050 0x14172D050 is the conditional bridge: incoming outer ID r15d is looked up in D60+0; nested child key at record+0x1C is looked up in resource +0x10 (ConditionGroup fdGroupNum aggregate); aggregate first DWORD is checked against resource +0x60 (GroupList fdNum membership). Additional D60/mode/flag/0x14172DC30 gates apply. D050 separately looks up the primary group record in resource +0x00, walks its rows and builds temporary vectors.
+- If applicable, D050 emits type15 and/or type12 side effects, then creates/merges D60+0xD50 keyed by original outer ID. New node key +0x20, vector storage +0x28/+0x30/+0x38.
+- Type1 handler -> 0x14172D9D0 updates D60+0x18+id*4 and then calls D050 at 0x14172DBA4–0x14172DBB4 with RCX=D60, EDX=id, R8B=1, R9B=0. This is the route invoked for PartyUserInfo pairs (48,1),(27,1),(28,1),(93,1), but D050 only proceeds if D60+0 has an outer rule entry and all further lookups/gates succeed.
+- D60+0xD50 is replayed later by 0x14172D8D0 -> 0x1417236B0 as type16 into distinct dispatcher +0x18 state handler. This corrects earlier phrasing that GroupList loader directly populates the type16 state map.
+- Resource crosswalk: GroupList IDs 27->group52->condition73; 28->group53->condition74; 48->group86->203/347/348; 93->group135->302/303/304. GroupList fdNum set also contains 73/74/203 but not the listed remaining IDs. This is static table matching, not proof that all four IDs pass at runtime or that all conditions are scanned.
+- Next: identify producer for D60+0 outer rules, trace each branch/vector/type12/type15 separately, optional CTRLobbyUI listener, and obtain live PartyUserInfo SP body/sample rows before serializer edits. No C#/DB/resource change, build or live Client proof.

@@ -1181,3 +1181,12 @@ Server `CompetitionEvent_PartyJoinOK.cs` matches Client PartyJoinOK parser VA `0
 - GroupList loader indexes by first column fdNum. PartyUserInfo values 27/28/48/93 map to mission/group 52/52, 53/53, 86/86, 135/135. All four corresponding mission entries are explicitly valid only on 2021-01-01; do not treat as 2025 Atelier content.
 - GroupDesc fdGroupNum 48/93 rows are separate numeric collisions; do not confuse with GroupList fdNum 48/93.
 - Next: resolve exact runtime type16 map owner/loader population, optional CTRLobbyUI listener registration, and deployed usp_competitionEvent_partyUserInfo definition plus sample rows before serializer design. No production C#, DB, build or live Client test.
+
+
+### Corrected PartyUserInfo resource/replay bridge — 2026-12-29
+- Separate contexts: dispatcher +0x08 resource indexes; dispatcher +0x10 D60 configuration/counters/replay; D60 +0xD50 replay map; dispatcher +0x18 type16 state context.
+- Resource indexes: ConditionGroup +0x00/+0x10 keyed fdGroupNum and +0x20 keyed fdConditionNum; GroupList +0x30 full map and +0x60 fdNum membership set; MissionInfo +0x40.
+- D050 0x14172D050 is the conditional bridge: D60 outer key -> child group key -> ConditionGroup aggregate -> GroupList fdNum membership test -> primary group rows -> derived vectors -> D60 +0xD50. D050 may emit type15/type12; D50 replay later sends type16 to +0x18.
+- PartyUserInfo type1 pairs (48,1),(27,1),(28,1),(93,1) update D60 counters through D9D0 and call D050; D050 requires D60 +0 outer rule and additional gates. Do not claim all IDs replay.
+- Group crosswalk: 27->52->condition73; 28->53->74; 48->86->203/347/348; 93->135->302/303/304. fdNum membership includes 73/74/203 but not remaining listed IDs. Static crosswalk only.
+- Next: find D60 +0 rule-map producer, prove which four IDs pass, trace D050 vector/type12/type15 outputs, optional CTRLobbyUI listener, and obtain live SP body/results before serializer fixture. No code/DB/build/live-client change/test.

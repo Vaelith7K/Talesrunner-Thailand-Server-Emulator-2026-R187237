@@ -486,3 +486,110 @@ Next:
 4. Do not reuse these 2021 mission rows as speculative Atelier seeds and do not change the populated serializer yet.
 
 No Server C#, SQL/DB, Client resource or runtime state was changed. No Release build, live DB query, Server startup or Client test was performed.
+
+
+## 16. Corrected Mission resource-index → D050 → replay-map bridge — 2026-12-29
+
+Client artifact: `trgame_unpacked(1).exe`, SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`, ImageBase `0x140000000`.
+
+This section supersedes any earlier wording that implied the GroupList loader writes directly into the type-16 state context. The resource indexes, the D60 event configuration, the replay map, and the type-16 consumer are **separate containers**. The bridge is a conditional transform through `0x14172D050`.
+
+### 16.1 Resource-context index layout
+
+The resource context allocated under `CMissionMsgDispatcher+0x08` is a 0x70-byte object initialized by `0x14171D6A0`. The inspected loaders populate the following independently indexed trees/sets:
+
+| Resource-context offset | Loader/helper path | Key contract supported by source |
+|---:|---|---|
+| +0x00 | ConditionGroup loader `0x14171DA90` | primary grouped ConditionGroup records; lookup key is the row's second DWORD, `fdGroupNum` |
+| +0x10 | ConditionGroup loader -> helper `0x141721760` | secondary aggregate index by `fdGroupNum` |
+| +0x20 | ConditionGroup loader -> helper `0x141721760` | secondary index by first DWORD, `fdConditionNum` |
+| +0x30 | GroupList loader `0x14171E8E0` -> `0x141721AF0` | full GroupList record map keyed by first column `fdNum` |
+| +0x40 | MissionInfo loader `0x14171F790` | MissionInfo record map |
+| +0x60 | GroupList loader `0x14171E8E0` -> set insertion `0x1400E8A30` | membership set using the same parsed key as the +0x30 full map (`fdNum`) |
+
+The ConditionGroup row header is `fdConditionNum,fdGroupNum,fdType,fdOperatorType,fdGoalPoint,fdAccumulative`. At loader `0x14171E53A–0x14171E5F9`, the primary +0x00 tree is indexed by the row's second DWORD. The helper `0x141721760` additionally inserts the same row into +0x10 using that second DWORD and +0x20 using the first DWORD. The per-group aggregate helper `0x14171C890` retains the first DWORD at the aggregate object's start and appends row references/associated values to its internal vectors.
+
+For GroupList, the loader computes one parsed DWORD in EDI; it uses that exact EDI value both to populate the +0x60 set (`0x14171F082–0x14171F090`) and to search/insert the full map at +0x30 (`0x14171F092–0x14171F201`). Since the GroupList file header is `fdNum,fdMissionNum,fdGroupNum`, this is the same `fdNum` key already documented in §15. The two containers are not the same map: +0x60 is a membership index of keys also present in the +0x30 record map.
+
+### 16.2 D050 is the conditional bridge, not a direct loader-to-type16 call
+
+Function `0x14172D050` receives the D60/configuration object (the `CMissionMsgDispatcher+0x10` child), an outer event/message ID in EDX, and two byte flags in R8B/R9B. Its observed sequence is:
+
+1. It searches the D60 primary tree at `D60+0x00` using the incoming ID (`r15d`). If this outer record is absent, it takes the no-match exit; later replay-map insertion is not reached.
+2. For each nested child record under that outer entry, it reads the child key at child-record +`0x1C`.
+3. It looks up that child key in resource-context +`0x10` (`0x14172D190–0x14172D1D3`), which the ConditionGroup loader indexed by `fdGroupNum`. The resulting node payload at +`0x28` is the per-group aggregate.
+4. In the eligible branch, it reads the aggregate's first DWORD (`0x14172D27D`) and searches resource-context +`0x60` for that key (`0x14172D285–0x14172D2B2`). Because +0x60 duplicates the GroupList `fdNum` key set, this is a real ConditionGroup-to-GroupList membership check. Additional flag, mode and `0x14172DC30` gates still apply.
+5. It separately looks up the same child key in resource-context +`0x00` (`0x14172D2F0–0x14172D342`) and processes the primary grouped record / its row-count collection to derive temporary DWORD vectors. The code has additional conditional branches; not every child or outer ID necessarily produces a vector.
+6. If applicable, it emits a type-15 message (`0x14172D516`) and/or passes a derived vector to `0x141723430` (`0x14172D538–0x14172D540`). When the accumulated replay vector is non-empty, it inserts or merges an entry into D60+`0xD50`, keyed by the original outer ID `r15d` (`0x14172D545–0x14172D6C0`). The new node stores the key at +`0x20` and the vector storage fields at +`0x28/+0x30/+0x38`.
+
+This gives the corrected conditional bridge:
+
+```text
+CMissionMsgDispatcher+0x08 resource context
+  ConditionGroup (+0x00 / +0x10 / +0x20)
+  GroupList      (+0x30 / +0x60)
+             |
+             | D050 checks outer event ID + child fdGroupNum,
+             | then checks aggregate fdConditionNum against GroupList fdNum set
+             v
+CMissionMsgDispatcher+0x10 D60 event/config object
+  +0xD50 replay map (keyed by original outer event ID)
+             |
+             | 0x14172D8D0 -> 0x1417236B0
+             | sends type 16
+             v
+CMissionMsgDispatcher+0x18 type-16 state context
+  0x14171ABD0 nested state-map/update handler
+```
+
+The type-16 state context at dispatcher +0x18 is not the resource context at +0x08, not the D60 config object at +0x10, and not the +0xD50 replay map. The replay map is an intermediary produced only when D050's lookup and eligibility branches yield data.
+
+### 16.3 PartyUserInfo type-1 path reaches the bridge conditionally
+
+PartyUserInfo success wrapper `0x141625C40` sends the literal type-1 pairs `(48,1)`, `(27,1)`, `(28,1)`, and `(93,1)` through the Mission message dispatcher. Type-1 handler `0x141722833` calls `0x14172D9D0`. In the nonzero-value branch, D9D0 updates the ID-indexed counter at `D60+0x18+id*4`, then calls D050 at `0x14172DBA4–0x14172DBB4` with:
+- RCX = D60;
+- EDX = message ID;
+- R8B = 1;
+- R9B = 0;
+- stack byte flag = 0.
+
+Therefore those four IDs do reach D050's conditional processing attempt. This does **not** establish that each has a matching outer entry in D60+0, passes every ConditionGroup/GroupList membership check, or produces a non-empty D50 replay entry. The D60+0 rule population and the exact runtime outcome for those four IDs remain unproven.
+
+### 16.4 Resource cross-check of the membership keys
+
+The GroupList IDs from §15 map through `fdMissionNum/fdGroupNum` as follows. Condition rows are taken from the matching group definitions:
+
+| PartyUserInfo ID / GroupList fdNum | fdGroupNum | ConditionNum values for that group | ConditionNum values also present as GroupList fdNum |
+|---:|---:|---|---|
+| 27 | 52 | 73 | 73 |
+| 28 | 53 | 74 | 74 |
+| 48 | 86 | 203, 347, 348 | 203 |
+| 93 | 135 | 302, 303, 304 | none of these keys found |
+
+Relevant Research source blobs are unchanged from §15:
+- GroupList `63760bde61c1836a1bbe0880357c5fddbc4286bb`;
+- ConditionGroup `153ac214aa96134edf33c6b3d32bf4758f303804`.
+
+This crosswalk is a static table relation only. It does not prove that the D050 per-group aggregate checks every ConditionNum in a group, that one matching first-row key is sufficient, or that a D60+0 outer rule exists for each PartyUserInfo ID. The table has both matching and non-matching examples, so do not use the four literals as unconditional allow-list entries or infer a production DB seed from them.
+
+### 16.5 Corrected proof boundary and next action
+
+Now confirmed at source/static level:
+- The resource context has separate ConditionGroup and GroupList indexes with the field/key relationships above.
+- D050 is the intermediary that cross-checks a per-group ConditionGroup aggregate against the GroupList `fdNum` membership set, then conditionally builds D60+`0xD50` replay entries.
+- D9D0's type-1 path, used by PartyUserInfo's four literal pairs, calls D050 after updating the ID-indexed counter.
+- D50 replay map entries are later sent as type 16 into the distinct dispatcher +0x18 state context.
+
+Still unproven:
+- Which code/data producer populates the D60 primary outer-rule tree at +0x00, and whether IDs 48/27/28/93 have matching entries in the active Client context.
+- Whether the first ConditionNum check covers one or all rows in a group and the precise meaning of each additional eligibility flag/mode gate.
+- User-visible semantics of message IDs 48/27/28/93, plus the optional `CTRLobbyUI+0x2D00+0x30` listener class/writer.
+- Deployed `usp_competitionEvent_partyUserInfo` body and representative output rows; the relationship between its result fields and the PartyUserInfo wire remains unresolved.
+
+Next:
+1. Trace the source that populates D60+0x00 (the outer rule map) and establish whether the four PartyUserInfo IDs have active entries.
+2. Trace the D050 child-record producer and the exact vector contents returned/created for each eligible branch; keep type-15/type-12 side effects distinct from the type-16 replay.
+3. Continue the optional CTRLobbyUI listener registration trace independently.
+4. Obtain live `SHOW CREATE PROCEDURE tr_game_db.usp_competitionEvent_partyUserInfo` and sample rows; then build a byte-accurate captured-wire fixture before any Server serializer edit.
+
+No Server C#, SQL/DB or Client resource was changed. No build, DB runtime, Server startup or live Client test was performed in this batch.
