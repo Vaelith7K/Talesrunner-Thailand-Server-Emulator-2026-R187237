@@ -26,6 +26,10 @@ namespace AgentServer.Holders
 			// defaulted to false and the Animal Village event refused party join and point
 			// rewards. Seed it once; an operator can still change the stored value.
 			EnsureDefaultSetting("competitionEventOn", "true");
+			// R188607 Type47's Client gate reads the Client-visible useCompetitionEvent
+			// value from raw193 and accepts atoi(value) == 34. Seed only when the DB
+			// row is absent; never overwrite an operator-configured value or visibility.
+			EnsureClientVisibleDefaultSetting("useCompetitionEvent", "34");
 			UpsertRuntimeSetting("RelayServerIP", Conf.GetRelayAdvertiseIP());
 			UpsertRuntimeSetting("RelayServerPort", Conf.RelayPort.ToString());
 			UpsertRuntimeSetting("EnableAgentHashCheck", "false");
@@ -108,6 +112,28 @@ namespace AgentServer.Holders
 					OnlyServerSetting = true
 				});
 				Log.Information("ServerSetting default added {0}={1}", key, value);
+			}
+		}
+
+		/// <summary>
+		/// Adds a Client-visible setting only when the key is absent. Existing
+		/// operator values and fdOnlyServerSetting choices are deliberately preserved.
+		/// </summary>
+		private static void EnsureClientVisibleDefaultSetting(string key, string value)
+		{
+			if (ServerSettingList.Any((SettingInfo s) => s.Key.Equals(key, StringComparison.OrdinalIgnoreCase)))
+			{
+				return;
+			}
+			if (InsertSetting(key, value, onlyServer: false))
+			{
+				ServerSettingList.Add(new SettingInfo
+				{
+					Key = key,
+					Value = value,
+					OnlyServerSetting = false
+				});
+				Log.Information("Client-visible ServerSetting default added {0}={1}", key, value);
 			}
 		}
 
