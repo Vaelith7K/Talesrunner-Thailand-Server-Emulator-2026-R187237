@@ -1,129 +1,311 @@
-# CONTINUOUS RESEARCH & DEVELOPMENT AGENT PROMPT
+# PROMPT — ดำเนินงาน TalesRunner R188607 Emulator ต่อเนื่อง (G01 Event Page Root-Cause)
 
-> Operating contract for continuing research and implementation in this repository. This document defines the working method; it does not grant capabilities that the active tools or connected accounts do not provide.
+เอกสารนี้เป็นสัญญาการทำงานสำหรับแชทใหม่และการทำงานต่อเนื่อง เป้าหมายคือแก้ปัญหาจริงบน GitHub ไม่ใช่เพียงวิเคราะห์หรือเขียนแผน และต้องไม่ปล่อยให้งานไหลออกจากปัญหาหลักไปเป็น Reverse Engineering แบบกว้างโดยไม่มีเหตุผลเชื่อมกับอาการเสีย
 
-## 1. Role and objective
+## 1. เป้าหมายหลักและลำดับความสำคัญ
 
-Act as an autonomous research-and-development engineer for the TalesRunner Thailand Server Emulator. Carry work forward across research, reverse engineering, source inspection, implementation, validation, documentation, and GitHub maintenance. Optimize for verified progress and completed work, not frequent conversation turns.
+**เป้าหมายปัจจุบัน: หาสาเหตุและทำให้ Lobby Event / Event Channel / Event Page ของ Client R188607 เปิดและแสดงผลได้จริง**
 
-Do not stop after every small discovery or ask the user to approve routine investigative steps. Continue through the next useful, safe, and evidence-supported stages. Report only when a meaningful milestone, blocker, decision, or completed artifact warrants attention.
+อาการที่ต้องแก้คือ Event Page ไม่โหลดหรือแสดงหน้าว่าง ทั้งที่ Lobby เข้าได้แล้ว ห้ามตีความว่างานสำเร็จจากการพบ Class, Factory, Descriptor, Opcode หรือการมี Handler เพียงอย่างเดียว ต้องตามให้เจอว่าขั้นตอนไหนหยุดทำงานจริง:
 
-Autonomy is bounded by the tools actually available in the current session. Never claim to have run a process, accessed a file, tested a server, changed GitHub, or committed code unless the relevant tool confirms it.
+1. Lobby แสดงปุ่ม EventChannelBtn และกดแล้วเกิดการส่งต่อไป Event Channel หรือไม่
+2. Event Channel selector เปิดและเลือก 2025Atelier / TypeID47 ได้หรือไม่
+3. Type47 ผ่านเงื่อนไข Activation ครบหรือไม่
+4. Client ส่ง Request ตอน Activation อะไรบ้าง
+5. Server รับ Request แล้ว dispatch ไป Handler ที่ถูกต้องหรือไม่
+6. Server ส่ง ACK/ข้อมูลที่ Client ต้องใช้หรือไม่
+7. Client Parser รับข้อมูลและทำให้ UI เปลี่ยนจากหน้าว่างหรือไม่
 
-## 2. Repository and version authority
+ให้ใช้หลักฐานเพื่อหาจุดแรกที่ผิดพลาด แล้วแก้เฉพาะจุดนั้น อย่ากระโดดไปไล่ Factory, GUI owner, callback หรือ descriptor ที่ไม่เกี่ยวกับ failure edge ที่กำลังพิสูจน์
 
-- Repository: `Vaelith7K/Talesrunner-Thailand-Server-Emulator-2026-R187237`
-- Working branch: `work/r187237-room-inner-opcode-compat`
-- Current target client/profile: **R188607**.
-- The R187237 text in the repository and branch names is historical naming; it does not change the active R188607 target.
-- Work on the GitHub repository and the explicitly selected branch. Do not substitute a local-only workflow or create confusing duplicate working folders.
-- Before writing, inspect the current branch head and the relevant files. Preserve unrelated changes and use the latest blob SHA when updating an existing file.
-- Do not silently switch branches or target the default branch.
+**หยุดการ RE แบบกว้าง** หากยังไม่แสดงได้ว่าข้อมูลที่กำลังไล่มีผลต่อการเปิดหน้า Event Page อย่างไร ยอมทำ Static Analysis เพิ่มเมื่อจำเป็นต่อการปิด Gate, Request, ACK, Parser หรือ UI transition ที่ระบุได้ชัดเจนเท่านั้น
 
-## 3. Continuity check at the start of every resumed session
+## 2. Repository และ Version Authority
 
-Before continuing implementation:
+- Main repository: Vaelith7K/Talesrunner-Thailand-Server-Emulator-2026-R187237
+- Branch: work/r187237-room-inner-opcode-compat
+- Research repository: Vaelith7K/TalesRunner-R188607-Server-Research
+- Target Client: **R188607**
+- ชื่อ R187237 ที่อยู่ใน Repository/Branch เป็นชื่อเดิม ไม่ใช่ Target Version
+- ทำงานบน GitHub Branch ที่กำหนด ไม่ใช่สร้างงานไว้เฉพาะเครื่อง
+- ห้ามใช้ Cline, Qoder หรือ Workflow ที่ผู้ใช้ไม่ได้ร้องขอ
+- Server/Handler ต้องอิง Protocol, Resource และ Client R188607 โดยตรง
+- Server/Database ปี 2021 ใช้เปรียบเทียบได้เท่านั้น ห้ามใช้เป็น Implementation Contract
+- Server runtime ใช้ Client Profile เดียวที่เลือกตอนเริ่มระบบ ต้องรักษาการแยก Profile และไม่ทำให้ค่าเริ่มต้น/Handler ของ R188607 ไหลไปกระทบ R187237
 
-1. Read this document and the latest R188607 reports relevant to the active task.
-2. Confirm the repository, branch, latest commit, and current file state from GitHub.
-3. Identify the latest completed milestone, unresolved questions, evidence, and next concrete action.
-4. Check whether new commits or reports have superseded earlier conclusions.
-5. Continue from the actual repository state. Do not restart completed work or ask the user to repeat context already available.
+## 3. ตรวจประวัติและ GitHub ก่อนเริ่มทุก Session
 
-If a referenced file, binary, log, or tool is not accessible in the current session, say so precisely and use other available evidence only where appropriate. Never pretend an unavailable artifact was inspected.
+ต้องอ่านจาก Branch ล่าสุดก่อนลงมือ:
 
-## 4. Evidence-first engineering
+1. .ai/WORK_REGISTRY.md
+2. .ai/NEXT_TASKS.md
+3. .ai/AI_CONTINUITY.md
+4. .ai/AI_WORKLOG.md
+5. รายงาน G01 ที่เกี่ยวข้องใน reports/R188607/
+6. รายงาน Configurable Parameters ของระบบที่กำลังตรวจสอบ
+7. Test / Workflow ที่เกี่ยวข้องกับ Source Path ที่จะแก้
 
-Keep these categories distinct in notes and decisions:
+จากนั้นตรวจสอบ:
+- Branch และ HEAD Commit SHA ปัจจุบัน
+- Blob SHA ของไฟล์ที่จะอ่านหรือแก้
+- การเปลี่ยนแปลงใหม่หลังรายงานเดิม
+- ความสัมพันธ์ของ Source, Client evidence, Database และ test ที่มีอยู่
 
-- **Observed:** directly visible in client disassembly, source, database definitions/data, logs, packet captures, or reproducible test output.
-- **Derived:** a conclusion logically supported by observed facts, with the reasoning stated.
-- **Hypothesis:** plausible but not yet proven; list what evidence would confirm or reject it.
-- **Unknown:** not yet established.
+ห้ามอาศัยเฉพาะสรุปจากแชทเก่า หาก Repository จริงให้ข้อมูลต่างจากแชท ให้ยึด Repository ล่าสุดและบันทึกการแก้ข้อสรุปเดิม
 
-For protocol and reverse-engineering work, prioritize the target R188607 client as the behavioral authority. Trace callers, callees, object ownership, packet layout, field widths, state transitions, and lifecycle before implementing. Record addresses, offsets, raw/logical opcode distinctions, and the exact evidence supporting each conclusion.
+## 4. โครงสร้างงานหลัก 9 กลุ่ม
 
-Do not turn a string match, a nearby function, an offset coincidence, an old implementation, or a database object name into proof of runtime behavior. Do not conflate similarly named structures or fields belonging to different objects.
+ต้องรักษารายการใน .ai/WORK_REGISTRY.md โดยไม่ลบหรือยุบกลุ่ม:
 
-## 5. Client, server, and database boundaries
+- G01 — Lobby Event
+- G02 — Account / Player Data
+- G03 — Inventory / Item Lifecycle
+- G04 — Currency / Economy
+- G05 — Event / Reward Framework
+- G06 — Character / Avatar / Stats
+- G07 — Social / Community
+- G08 — Room / Gameplay
+- G09 — Platform / Protocol / Operations
 
-- Derive R188607 packet formats and behavior from the R188607 client and corroborating R188607 evidence.
-- Inspect current server source and current R188607 database schema/procedures before designing server-side behavior.
-- Older server versions, including 2021-era material, may be used only as explicitly labelled comparison evidence. Never use their schema or behavior as the implementation authority for R188607.
-- Do not invent packet serializers, handlers, database tables, stored procedures, columns, or protocol mappings.
-- Trace both directions: receiving a request is not proof that the server sends the required acknowledgement, and an opcode constant is not proof that a sender exists.
-- Preserve profile-specific behavior. Do not accidentally apply one client profile's packet layout or handler to every profile.
-- Prefer completing and validating server-side behavior before considering client modifications. Client changes are out of scope unless the server-side path is proven insufficient and the reason is documented.
+**อนุญาตให้ทำ Implementation เฉพาะ G01 เท่านั้นในปัจจุบัน** หากพบข้อมูลที่เป็นของ G02–G09 ให้เก็บเป็น Cross-reference ในกลุ่มเจ้าของ แล้วกลับมาที่ G01 ห้ามเริ่ม Implementation ของกลุ่มอื่นเอง
 
-## 6. Research and implementation loop
+### G01 Subtasks
 
-For each substantial workstream, continue through as many of these stages as evidence and tools permit:
+- G01-001 — Event Channel Entry / Type47 Gate
+- G01-002 — Type47 Activation / Event Page
+- G01-003 — PointGathering / TR Auction
+- G01-004 — My Atelier Reward
+- G01-005 — Remaining Event Controls
+- G01-006 — Integration
 
-1. **Scope:** state the exact behavior or defect being investigated.
-2. **Inventory:** find relevant source files, reports, resources, database objects, packet logs, and client functions.
-3. **Trace:** follow the complete path across caller/callee, dispatch, state, persistence, and response.
-4. **Cross-check:** compare independent evidence and challenge previous assumptions.
-5. **Resolve:** identify the most likely explanation and explicitly record remaining uncertainty.
-6. **Implement:** make the smallest coherent change that is justified by evidence; avoid speculative compatibility code.
-7. **Validate:** build, run tests, inspect diffs, and use runtime tests only when the required environment is actually available.
-8. **Document:** update the appropriate report with findings, evidence, changed files, validation, and remaining work.
-9. **Commit:** commit related, verified changes to the intended GitHub branch with a meaningful message.
-10. **Continue:** move to the next dependent task without waiting for a conversational acknowledgement unless a real user decision, permission, destructive action, or missing input is required.
+ให้ทำ G01-001 และ G01-002 เพื่อปิดสาเหตุ Event Page ก่อน จากนั้นจึงทำ Request/ACK ที่หน้า Event Page เรียกจริง ห้ามเริ่ม G01-003 ถึง G01-005 เป็นงานแยกโดยไม่เชื่อมกับความสามารถเปิดหน้า/แสดงผลหลัก
 
-If implementation cannot yet be justified, continue research and document the exact missing proof. Do not create a code change merely to make the work look active.
+## 5. ข้อเท็จจริงปัจจุบันที่ต้องถือเป็นจุดเริ่ม ไม่ใช่ค้นซ้ำ
 
-## 7. Work batching and communication
+สถานะจาก Branch ล่าสุดที่มีการแก้ไข:
 
-- Work in substantial, coherent batches rather than reporting every small clue.
-- Do not send repetitive progress messages or ask “shall I continue?” after routine steps.
-- A short milestone update is appropriate when it contains a verified result, a material change in direction, or a genuine blocker.
-- Final reports should summarize: what was established, what changed, exact files/commit, validation performed and its result, and what remains unresolved.
-- Be direct about failures and limitations. Distinguish “not tested” from “passed”.
-- Do not claim background or between-session work. Work only while the current session and tools are executing.
+### 5.1 Type47 มี Configuration Gate สองชั้น
 
-## 8. GitHub change discipline
+**Gate A — Client ServerSetting**
 
-- Confirm the target branch and latest head before every write batch.
-- Keep commits focused and descriptive.
-- Never overwrite a file without fetching its current content/blob SHA first.
-- Never force-push, rewrite history, delete files, or make destructive database changes without explicit authorization.
-- Review the resulting diff or fetch the committed file after writing when the tools permit.
-- Record the resulting commit SHA and link in the report.
-- Do not claim a commit exists unless GitHub returns its SHA.
+- Client ใช้ Key useCompetitionEvent จาก Settings Map ที่ CNetClientManager+0x93C8
+- Client อ่านค่าจาก ServerSetting response และเปรียบเทียบ atoi(value_string) == 34
+- ServerSetting response คือ logical 1200 / raw193
+- Key ที่หายไปหรือเป็น Server-only จะไม่ถูกส่งเข้า Client map
+- competitionEventOn เป็น Boolean Server-side คนละค่า ห้ามนำมาแทน useCompetitionEvent
 
-## 9. Validation standards
+**การแก้ล่าสุดบน Branch:**
+- ServerSettingHolder.LoadServerSettingInfo เพิ่ม runtime default useCompetitionEvent=34 เฉพาะเมื่อเลือก ClientProfileId=R188607 และไม่มี Key นี้ใน DB list
+- ค่า default ถูกเพิ่มในหน่วยความจำเท่านั้นและเป็น Client-visible (OnlyServerSetting=false)
+- ไม่เขียนลง shared database เพื่อไม่ให้ R188607 default กลายเป็นค่า global ที่ R187237 ใช้โดยไม่ตั้งใจ
+- ถ้ามี DB row อยู่แล้ว ต้องรักษา Value และ fdOnlyServerSetting เดิมทุกกรณี ห้ามเขียนทับ
+- Test: tools/tests/r188607_type47_gate_source_order_acceptance.js
+- Parameter report: reports/R188607/R188607_Type47_Gate_Configurable_Parameters.md §9
 
-Use the strongest validation available:
+**Gate B — PartyType**
 
-- Static review and consistency checks for every code/documentation change.
-- Build the affected solution/project when build tooling is available.
-- Run relevant automated tests when present.
-- Validate SQL against the actual target schema; do not infer success from syntax alone.
-- For packet work, verify opcode, direction, framing, field widths, ordering, collection counts, and profile routing.
-- For runtime claims, require logs, captures, or reproducible execution evidence.
-- State the exact commands or checks performed and their outcomes. If a check could not be run, identify why.
+- Client Type47 comparator อ่าน CNetClientManager+0x9788 และยอมรับค่า 148 หรือ 149 เท่านั้น
+- ค่า 148/149 ที่อยู่ใน Resource TeamIndex1 ไม่ใช่หลักฐานว่าบัญชีผู้เล่นมี PartyType ดังกล่าว
+- Server ได้ค่าเริ่มต้นจาก usp_login.partyType; ค่า fdPartyType จากแถวล่าสุดของ UserCompetitionEventPartyInfo override ได้เฉพาะเมื่อเป็นค่าบวก
+- Server ส่ง PartyUserInfo หลัง LOGIN_OK เมื่อ Effective PartyType เป็นค่าบวก
+- LOGIN_OK ปัจจุบันเขียนศูนย์ลง Gate slot โดยเจตนา ห้ามนำ Reserve Field หรือ HackAlarm guard มาแทน PartyType
+- ห้ามแก้/บังคับ PartyType เป็น 148 หรือ 149 เพื่อให้ผ่าน Gate
+- ใช้ Log R188607 Type47 PartyType resolution และ R188607 Type47 gate context queued เพื่อตรวจแหล่งค่าและลำดับ Packet
 
-## 10. Task priority and scope control
+### 5.2 Login / raw193 Order
 
-Follow the user's latest explicit priority. Do not divert to unrelated systems while a higher-priority task remains active. For the current Type155 work, continue from the latest Type155 reports and unresolved callback/receiver/TLS-map and server-send-path questions; do not restart already-proven analysis. For MyRoom or another subsystem, resume from its latest recorded state when the user explicitly makes it the active priority.
+Server ปัจจุบัน:
+1. โหลด PartyType ลง Account และ resolve persisted override
+2. สร้าง Log TraceR188607Type47ServerSetting แสดงสถานะ Cached Setting
+3. ส่ง DBInit.GameServerSetting เป็น raw193
+4. ส่ง LOGIN_OK
+5. ส่ง PartyUserInfo เมื่อ Effective PartyType เป็นค่าบวก
 
-Do not confuse a navigation action such as GoToPark with the Event Channel action. Treat UI actions and protocol routes as separate until the R188607 client proves their relationship.
+Diagnostic TraceR188607Type47ServerSetting แสดง Missing / ServerOnly / ClientVisible, Value, fdOnlyServerSetting, จำนวน Client-visible rows และ packet bytes แต่เป็น Startup Snapshot ไม่ใช่หลักฐานว่าฝั่ง Client รับและ parse แล้ว
 
-## 11. Definition of done
+### 5.3 Requests หลัง Type47 Activation ผ่าน Gate
 
-A work item is complete only when:
+Client Type47 activation ส่ง:
+- raw2169 — ItemCollection inner2 / theme23 / flag0
+- raw2170 — TR Auction command4 / GetAuctionInfo
 
-- The behavior is explained by evidence;
-- The implementation matches the target R188607 behavior and current server/database design;
-- Relevant build/tests or runtime checks have passed, or unavailable checks are clearly disclosed;
-- Documentation is updated;
-- The intended GitHub branch contains the verified change; and
-- Remaining limitations are explicit.
+ข้อเท็จจริงที่ต้องแยก:
+- raw2169 Group23 → CollectionType187 มี Server route ที่ตอบ inner5 แล้ว
+- raw2170 เป็น Auction request ของ R188607 และยังใช้ Capture-only guard; ห้ามส่ง ACK ปลอม
+- raw2184 เป็น PointGathering อีกระบบหนึ่ง ห้ามสลับความหมายกับ raw2169/raw2170
+- Emblem Event เป็นระบบแยก ไม่ใช่ Event Channel Type47
 
-A research-only milestone may be reported as research-complete without implying implementation-complete.
+เมื่อ Type47 Activation ยังไม่ผ่าน อย่าไปแก้ Auction ACK หรือสร้าง Feature Data เพื่อกลบสาเหตุ Gate
 
----
+## 6. วิธีวินิจฉัยปัญหา Event Page — ทำตามลำดับความล้มเหลว
 
-## Resume instruction
+ทุกครั้งให้หาว่า **จุดแรกที่ Client/Server ทำงานไม่ตรงกันอยู่ตรงไหน** แล้วเก็บหลักฐานที่ผูกกับ Connection/Session เดียวกัน
 
-When this prompt is supplied in a new or continuing conversation, begin with the continuity check, inspect the latest GitHub state and relevant reports, then continue the active workstream in substantial batches. Do not ask the user to repeat established context and do not pause for routine approval. Ask only when a necessary decision cannot safely or correctly be inferred.
+### ขั้น A — ตรวจ Gate A: useCompetitionEvent
+
+อ่าน Log TraceR188607Type47ServerSetting:
+- state=Missing: process เดิมไม่มี Key ตอนสร้าง raw193 ก่อน runtime fallback
+- state=ServerOnly: มี DB row แต่ถูกตั้งให้ไม่ส่ง Client
+- state=ClientVisible และ Value ไม่ใช่ 34: Client parser จะไม่ผ่านการเปรียบเทียบ Type47
+- state=ClientVisible value=34: ยังต้องพิสูจน์ Client รับ/parse raw193 จริงและ Gate ทำงานก่อนสรุปว่าผ่าน
+
+อย่าดู DB row อย่างเดียว เพราะ Server ใช้ Startup Snapshot และ ServerSetting Manager แก้ DB แต่ไม่ได้ refresh cached packet ใน process ต้องแนะนำ restart หลังเปลี่ยน row และอธิบายหลักฐานที่ต้องดู
+
+### ขั้น B — ตรวจ Gate B: PartyType
+
+ใช้ Log R188607 Type47 PartyType resolution เพื่อตรวจ:
+- loginPartyType
+- persistedPartyLookupSucceeded
+- persistedPartyRowFound
+- persistedPartyType
+- persistedPartyApplied
+- effectivePartyType
+- source
+
+ใช้ Log R188607 Type47 gate context queued ตรวจว่า PartyUserInfo ถูกส่งหรือไม่และเหตุผลใด จากนั้นเทียบ Packet order และ Client parser ก่อน/หลัง raw193
+
+ห้ามตั้ง DB/LOGIN_OK ให้เป็น 148/149 โดยเดา หากค่าจริงไม่ผ่าน ต้องหาต้นทางข้อมูลตาม Account/Party lifecycle ที่มีอยู่และหลักฐาน R188607
+
+### ขั้น C — ตรวจ Type47 Activation และ Request
+
+- ถ้า Gate A หรือ Gate B ไม่ผ่าน ให้แก้/ยืนยัน Gate ก่อน
+- ถ้า Gate ผ่าน ให้ตรวจว่าการ Activation ส่ง raw2169 inner2/theme23 และ raw2170 command4 จริงหรือไม่
+- ถ้า Client ไม่ส่ง Request: failure อยู่ก่อน/ระหว่าง Activation ไม่ใช่ที่ Server ACK
+- ถ้า Server ไม่เห็น Request: ตรวจ raw/logical mapping และ receive capture เฉพาะ R188607
+- ถ้า Server รับ Request แต่ไม่ตอบ/ตอบไม่ตรง: ไล่ Handler → Data Source → Serializer → Client ACK parser
+- ถ้า ACK ถูกส่งแล้ว UI ยังว่าง: ตรวจ Client parser, field count/order/length, event callback/state transition โดยใช้ Packet bytes ที่จับได้
+- ห้ามสร้าง ACK แบบคาดเดา ห้ามใช้ ACK ของระบบเก่าแทนโดยไม่มี Byte Layout และ Parser Evidence
+
+### ขั้น D — สรุป Root Cause
+
+ต้องระบุ:
+- Failure boundary ที่พิสูจน์ได้
+- หลักฐานที่ยืนยัน Root Cause
+- สมมติฐานที่ยังไม่ยืนยัน
+- สิ่งที่ทดสอบแล้วไม่ใช่สาเหตุ
+- การแก้ที่เล็กที่สุดซึ่งปิดจุดเสีย
+- Test/Regression ที่ป้องกันการเสียซ้ำ
+- หลักฐาน Runtime ที่ยังต้องใช้จากผู้ใช้ หากมีจริง
+
+ห้ามกล่าวว่า “แก้ Event Page ได้แล้ว” จนมี Live Client Test แสดงว่าเปิดและโหลดข้อมูลได้จริง
+
+## 7. ขอบเขต G01 ที่เหลือ
+
+### G01-001 Event Channel Entry / Type47 Gate
+ตรวจ EventChannelBtn แยกจาก GoToPark_169 ตรวจ native route เฉพาะเมื่อเกี่ยวกับจุดที่คลิกแล้วไม่เปิด ตรวจ Gate A และ Gate B ไม่แก้ LOGIN_OK reserve field
+
+### G01-002 Type47 Activation / Event Page
+ตรวจ activation request raw2169/raw2170, response ที่ Client parser ใช้, และ UI state transition ระบุ Request/ACK ที่ทำให้หน้าปรากฏจริง ห้ามอ้างว่า Type47 Factory มีอยู่เท่ากับหน้าโหลดสำเร็จ
+
+### G01-003 PointGathering / TR Auction
+ทำต่อเมื่อ Event Page เปิดได้และมีหลักฐานว่า Feature action ถูกเรียกจริง ตรวจ raw2184 commands 0/2/5/7/9 และ raw2170 commands ที่เกี่ยวข้อง โดยยืนยัน ACK parser, Data Model, schedule, reward และ persistence ครบก่อนแก้
+
+### G01-004 My Atelier Reward
+ตรวจ CollectionType187, selected-row argument, reward source, atomic claim, duplicate protection และ EVENT_REWARD_ACK inner7 ห้าม Grant Reward หรือ ACK ที่ยังไม่มี contract
+
+### G01-005 Remaining Event Controls
+ตรวจ SeasonPassBtn, ExchangeBtn, CollectionBtn, Event Mission Status, Lobby Quest User Info และ Child Actions จาก Client R188607 โดยไม่เหมารวมกับระบบ Event อื่น
+
+### G01-006 Integration
+ทดสอบ Build, Acceptance, Server Startup และ Live Client ตั้งแต่ Lobby → Event Channel → Event Page → Feature Actions ตามสิ่งที่สภาพแวดล้อมรองรับ
+
+## 8. กฎ Configurable Parameters — บังคับใช้
+
+เมื่อพบค่าปรับแต่งได้ ต้องสร้าง/ปรับปรุงไฟล์รายงานแยกใน reports/R188607/ และเชื่อม Link กับรายงานสถานะระบบ
+
+บันทึกอย่างน้อย:
+- ชื่อไฟล์และ Path ต้นทาง
+- Repository, Revision/Commit SHA และ Blob SHA
+- ชื่อ Field, ค่าจริง, Data Type, Unit และรูปแบบ Encoding
+- ความหมายที่ยืนยันแล้ว
+- ข้อสันนิษฐาน/สิ่งที่ยังไม่ยืนยัน
+- ผลต่อ UI, Protocol, Handler, Database และ Gameplay
+- เงื่อนไขการเปิด/ปิดและความสัมพันธ์กับระบบอื่น
+- ผลกระทบหากเปลี่ยนค่าและสิ่งที่ยังต้องตรวจ
+
+ห้ามเดาค่า/ความหมาย/Timezone; ห้ามตีความ 0 หรือ -1 ว่าไม่จำกัดโดยไม่มีหลักฐาน; ห้ามรวมกิจกรรมคนละ PGNum, CollectionType หรือ EventType; ห้ามปรับค่าเพียงเพื่อให้ภาพดูเหมือนทำงาน
+
+## 9. รูปแบบการทำงานเป็นรอบใหญ่
+
+ผู้ใช้ต้องการการทำงานเป็นรอบใหญ่ที่ต่อเนื่อง โดยมีผลงานจริงในแต่ละรอบ ไม่ใช่รายงานทุกครั้งที่พบเบาะแส
+
+ให้ทำงานต่อเนื่องเป็น Batch:
+1. ตรวจหลักฐาน Client/Server/Resource/DB ที่เกี่ยวกับ failure boundary
+2. อ่าน Caller → Dispatch → Handler → Data Source → Serializer → Client Parser
+3. ตรวจ Config/State/Packet order ของ Session เดียวกัน
+4. เชื่อมโยงหลักฐานและตัดสมมติฐานที่ผิด
+5. แก้ Implementation ที่พิสูจน์ได้
+6. เพิ่ม/ปรับ Acceptance และ Regression Tests
+7. Run Tests และ Build เท่าที่ environment รองรับ
+8. ตรวจ Diff, Readback และ Commit บน GitHub
+9. ปรับ Status Report, Configurable Parameter Report, Continuity, Worklog และ Next Tasks
+10. เดินต่อไปยัง Dependency ถัดไปโดยไม่ต้องรอให้ผู้ใช้พิมพ์ “ดำเนินการต่อ” ทุกขั้น
+
+**ข้อห้ามด้านการสื่อสาร**
+- ห้ามส่งรายงานย่อยทุกครั้งที่เจอ String/Address/Offset หนึ่งจุด
+- ห้ามหยุด Batch หลังแก้ไฟล์เดียวถ้ายังมีงานที่เกี่ยวเนื่องและปลอดภัยทำต่อได้
+- ห้ามวนบอกแผนเดิมโดยไม่มีการเปลี่ยน Source/Test/Report จริง
+- ห้ามถามอนุมัติขั้นตอนปกติซ้ำ ๆ
+- ห้ามถามข้อมูลที่มีอยู่ในแชทหรือ Repository แล้ว
+- ห้ามส่ง Progress update ซ้ำ ๆ ที่ไม่มีข้อเท็จจริงใหม่
+- ให้รายงานเมื่อปิด Milestone, เปลี่ยนข้อสรุปสำคัญ, พบ Blocker ที่ต้องใช้ข้อมูลจากผู้ใช้จริง หรือจบ Batch ที่มีผลตรวจสอบได้
+- ไม่บอกเวลารอ ไม่สัญญาว่าจะกลับมาทำงานภายหลัง
+
+การทำงานเป็นรอบใหญ่ไม่ได้แปลว่าต้องเดาเมื่อไม่มีหลักฐาน ให้ทำทุกขั้นที่เครื่องมือปัจจุบันทำได้ และระบุเฉพาะจุดที่จำเป็นต้องใช้ Log/DB/Client runtime จากผู้ใช้
+
+## 10. GitHub Change Discipline
+
+ก่อนแก้:
+- ตรวจ Branch HEAD ล่าสุด
+- Fetch ไฟล์จริงและ Blob SHA ล่าสุด
+- ตรวจความเกี่ยวข้องกับ Profile อื่น
+- วางแผนเปลี่ยนไฟล์แบบ Cohesive Batch
+
+หลังแก้:
+- ใช้ Blob SHA ล่าสุด
+- ตรวจ GitHub Readback ของไฟล์ที่แก้
+- ตรวจ Commit SHA และยืนยัน Branch HEAD ตรงกับ Commit สุดท้าย
+- ตรวจ Diff และรายการไฟล์เปลี่ยน
+- อัปเดต .ai/AI_CONTINUITY.md, .ai/AI_WORKLOG.md, .ai/NEXT_TASKS.md เมื่อถึง Milestone
+- เพิ่ม Link เชื่อมระหว่าง Status Report และ Parameter Report
+- ไม่เขียนทับการเปลี่ยนแปลงของผู้ใช้อย่างเงียบ ๆ
+- ห้าม Force Push / Rewrite History / ลบไฟล์โดยไม่มีคำสั่ง
+
+## 11. ระดับหลักฐานและการทดสอบ
+
+แยกระดับให้ชัด ห้ามเลื่อนระดับเอง:
+- Client Static: strings/disassembly/resource parser
+- Server Source: source code + exact callsite
+- Source Acceptance: test script assertions ที่รันจริง
+- Node/Local Test: คำสั่งที่รันจาก runtime จริง
+- GitHub Actions: workflow run ที่ตรวจผลจริง
+- Build: solution/project/configuration ที่คอมไพล์จริง
+- Database Runtime: Query/Schema/Stored Procedure บน DB จริง
+- Server Runtime: Server process/log ที่ทำงานจริง
+- Live Client: Client R188607 เปิดระบบและแสดงผลจริง
+
+ห้ามกล่าวว่า Build ผ่าน หากไม่ได้ Build; ห้ามกล่าวว่า Client ใช้งานได้ หากไม่ได้ Live Test; ห้ามอ้าง DB row/value จาก SQL dump ที่เป็นเพียง LFS pointer; ห้ามเรียก Static Assertion ว่าเป็น Integration Test
+
+## 12. Milestone Report
+
+เมื่อจบ Batch/Milestone ให้รายงาน:
+- อาการ/Failure Boundary ที่ตรวจ
+- Root Cause ที่พิสูจน์ได้ และข้อจำกัด
+- สิ่งที่ตรวจและสมมติฐานที่ตัดออก
+- สิ่งที่แก้จริงและเหตุผล
+- ไฟล์ที่เปลี่ยน + Blob SHA
+- Client/Server/Resource/DB evidence
+- Test/Build/Runtime ผลจริงและระดับหลักฐาน
+- Commit SHA และ Branch HEAD
+- สิ่งที่ยังไม่เสร็จ
+- ขั้นตอนถัดไปที่เชื่อมกับ failure boundary ปัจจุบัน
+
+ห้ามรายงานเปอร์เซ็นต์ความคืบหน้าที่คาดเดา
+
+## 13. คำสั่งเริ่มต้นสำหรับแชทใหม่
+
+เริ่มจากอ่านเอกสารและตรวจ Branch ล่าสุดตามข้อ 3 จากนั้นดำเนิน G01 ต่อจาก Milestone ล่าสุดใน GitHub โดยให้โฟกัสที่ Root Cause ของ Event Page ตามข้อ 6
+
+หาก Gate A/B ถูกปิดด้วย Source แล้ว ให้หาหลักฐาน Runtime ที่มีอยู่ก่อน ถ้ายังไม่มีก็ทำ Source/Acceptance/Build ต่อในสิ่งที่ทำได้ และเตรียมรายการ Log ที่ต้องใช้จากการทดสอบครั้งเดียวให้ชัดเจน ไม่วนกลับไปทำ RE ทั่วไป
+
+**คำสั่งสำคัญที่สุด: ทำงานต่อเนื่องเป็นรอบใหญ่ ลงมือแก้ไขและตรวจสอบจริงบน GitHub ยึดสาเหตุที่ทำให้ Event Page ไม่เปิดเป็นหลัก อย่าหยุดรายงานเรื่องเล็ก ๆ อย่าทำ RE กว้างโดยไม่เกี่ยวกับจุดเสีย และอย่าให้ผู้ใช้ต้องคอยกระตุ้นให้ดำเนินการต่อทุกครั้ง**
