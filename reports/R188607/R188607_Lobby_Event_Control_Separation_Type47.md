@@ -751,3 +751,73 @@ The code defect is established for a missing `useCompetitionEvent` row. Whether 
 - `state=ClientVisible value=34` is necessary but does not prove Client receipt/parser completion or the independent PartyType gate.
 
 The next test must correlate `TraceR188607Type47ServerSetting`, PartyType resolution/send logs, raw193 receipt/Client map completion, and whether Type47 activation emits raw2169 inner2/theme23 plus raw2170 command4. If both gates are met but Event Page remains blank, move directly to those activation-time responses and their Client parsers; do not restart broad GUI factory research. See [R188607_Type47_Gate_Configurable_Parameters.md](R188607_Type47_Gate_Configurable_Parameters.md) §9.
+
+
+## 21. 2026-12-28 — Type47 root GUI resource closure and first remaining gate
+
+This pass checked the referenced Atelier Lobby GUI and every file reference encoded inside it against the complete latest Research repository tree. The purpose was to test the specific `CTRUserInterface::loadGUI` failure path, not to reopen generic factory research.
+
+### Root GUI and nested GUI dependencies
+
+Research repository `Vaelith7K/TalesRunner-R188607-Server-Research`, main revision `b3d8e191e06aadc5932c1b74cd3066180571bceb`; recursive tree is complete (14,745 entries, `truncated=false`).
+
+| Resource | Blob SHA | Size | Result |
+|---|---|---:|---|
+| `gui3/2025_atelier/lobby/2025_atelier_lobby.gui` | `5282d6ebec169a4de6b76452642d3c81837b2216` | 16,238 bytes | Present; exact Type47 constructor root resource |
+| `gui3/2024_nightmare/lobby/2024_nightmare_lobby_sylinderdlg.gui` | `78d0867e7c3b1492b8a81325bb0159a7675cb177` | 2,567 bytes | Present; referenced by root Sylinder SubDlgRoute |
+| `gui3/2024_nightmare/lobby/2024_nightmare_selectmodedlg.gui` | `e753f98f9fe5a4f1c8c0e88cbe96a884b562ab99` | 27,648 bytes | Present; referenced by root SelectMode SubDlgRoute |
+| `gui/total/1024_baseframe02.png` | `0b0e9062d0b720399f7f40721b947a4ddfefbd8a` | 1,398,228 bytes | Present; root GUI shared frame dependency |
+
+The root GUI references six 2025 Atelier image assets, all present in the same Research revision:
+
+| Image | Blob SHA | Size |
+|---|---|---:|
+| `2025_atelier_lobby_btn01.png` | `809ce9a22335231c65bc56c9df8d1c4054f2fef9` | 1,048,704 bytes |
+| `2025_atelier_lobby_btn02.png` | `0eb788da12751ee2f489160535a30ea1a694bd10` | 1,048,704 bytes |
+| `2025_atelier_lobby_base01.png` | `15e53fa4f9f08e071ea7763b49a99fe64a9bbd81` | 4,194,432 bytes |
+| `2025_atelier_lobby_base02.png` | `cf3e794453c47e7ace886370f11801808bc65092` | 4,194,432 bytes |
+| `2025_atelier_ef01.png` | `93ab8495671fa0ece444f9238e47674ccf8f7c57` | 4,194,432 bytes |
+| `2025_atelier_ef02.png` | `510a02c3767c7b564393e57524ffaf43d1965c9e` | 4,194,432 bytes |
+
+A byte-string scan of the 16,238-byte root identified 31 resource-reference occurrences. Every occurrence resolves case-insensitively to a tracked file in the complete Research tree. The GUI declares the expected Lobby controls including `MissionBtn`, `CollectionBtn`, `SeasonPassBtn`, `ExchangeBtn`, `AuctionAdmitBtn`, `AuctionResultBtn` and `LotteryBtn`.
+
+**Correction to older resource note in §13:** that earlier Research snapshot was reported as missing `gui/Total/1024_BaseFrame02.png`. The latest complete Research main tree contains the file (listed above). The historical absence statement is superseded by this revision-verified result. This checks the Research repository only; it does not prove the user's installed Client package has the same CPK contents or that its loader returned a non-null root.
+
+### Local Type47 gate implications
+
+The current Client source evidence remains:
+1. PartyType comparison at `0x140D3F510` reads `CNetClientManager+0x9788` and accepts only 148/149.
+2. After that comparison, `loadGUI` is called for `gui3/2025_Atelier/Lobby/2025_Atelier_Lobby.gui`; an explicit null return takes the early exit before child setup.
+3. If the root loads, the second predicate `0x140D3FFF0` checks the root pointer and bit 1 at root `+0x18`.
+4. §§16–17 establish that the ordinary new-object Dialog factory path sets bit `0x2` in the base constructor before registry insertion; the Atelier root descriptor has no parent reuse key. No evidence in this pass justifies patching that bit or the generic factory.
+5. The Client Type47 activation method submits raw2169 Group23 and raw2170 command4 only after its local gates pass.
+
+Therefore, there is no new source-level reason to attribute the blank Event Page to a missing Atelier root GUI or missing referenced root assets in the current Research snapshot. The next discriminator remains the actual account/session PartyType and Client-side `loadGUI` result, not speculative Server ACKs.
+
+### Additional Server diagnostic provenance
+
+The ServerSetting raw193 log now distinguishes:
+- `source=R188607RuntimeDefault` — no DB row existed and the memory-only fallback was added;
+- `source=DatabaseRow` — a DB-loaded row existed and its configured value/visibility was preserved.
+
+Details: [R188607_Type47_Gate_Configurable_Parameters.md](R188607_Type47_Gate_Configurable_Parameters.md) §§9–10. The static acceptance was extended to check this source provenance and passed at the current snapshot.
+
+### Proof boundary and next step
+
+Confirmed:
+- The latest Research tree contains the Type47 root GUI, its two nested GUI dependencies, all seven referenced image assets including BaseFrame, and the expected event control names.
+- The ordinary Dialog constructor sets the Type47 root's required bit before registration.
+- The raw2169/raw2170 activation requests are feature-data requests, not a proven parent-page render ACK.
+- Server setting diagnostics can now identify whether raw193's effective Type47 value came from the DB or the R188607 runtime fallback.
+
+Still unknown:
+- Actual `usp_login.partyType` value for the user's account.
+- Whether the latest persisted `UserCompetitionEventPartyInfo.fdPartyType` row overrides it, and the effective result.
+- Whether the Type47 selector click actually invokes Type47 activation in the installed Client.
+- Whether the installed Client's `loadGUI` returns a valid root or logs `CTRUserInterface::loadGUI failed!`.
+- Whether the Client's final `CNetClientManager+0x9788` value is 148 or 149 at activation time.
+
+The next live test should use one connection/session and correlate:
+`TraceR188607Type47ServerSetting` (including `source`), `R188607 Type47 PartyType resolution`, `R188607 Type47 gate context queued`, any Client `loadGUI` failure message, and whether raw2170 command4 is emitted. If command4 appears, the two Type47 activation guards passed; investigate subsequent feature data only if it is the reported blank component. If command4 does not appear, do not infer which gate failed without the PartyType and Client-load evidence.
+
+No generic factory, shared opcode, generic ACK, LOGIN_OK byte, PartyType value, database row, or non-G01 implementation was changed in this resource audit. No Windows build, Actions run, deployed DB query or live Client test was performed.
