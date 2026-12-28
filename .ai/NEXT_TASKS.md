@@ -546,3 +546,12 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - Research `essencompetitioneventwinnerreward.txt` has no EventType 34 row; `essencompetitionpointreward.txt` has no CompetitionType 34 row. This is negative evidence only; it does not prove PartyJoin must return zero rewards.
 - PartyType 148 is supported by two independent Client resources; PartyType 149 remains only gate-accepted, not resource-proven. SubPartyType mapping remains unknown. PartyUserInfo parser at VA `0x14079CC00` remains a separate contract to compare.
 - Updated focused report §9–10. Next exact steps: trace PartyUserInfo parser/serializer, trace reward callback, identify authoritative current Party/SubParty source. No DB seed or production source edit yet.
+
+
+## 2026-12-28 — G01 PartyUserInfo Client parser / serializer mismatch
+- Disassembled SHA-verified R188607 Client at VA `0x14079CC00`. Common header is status DWORD, PartyType WORD, SubPartyType WORD, first collection count DWORD.
+- The first collection is nested: each record reads eventType byte, two DWORD values, a nested count DWORD, nested byte-pairs, then one trailing byte. After that collection the parser reads two DWORD footer values and a second top-level count, followed by a second nested collection.
+- Current `CompetitionEvent_PartyUserInfo.cs` emits each populated row as eventType byte + five DWORDs + trailing DWORD zero. This is not the observed nested grammar: the Client interprets the current rewardLevel DWORD as nested count. Populated packets can therefore shift the remaining stream. Do not claim non-empty serializer compatibility.
+- Empty serializer branch writes three trailing DWORD zeros after count=0, which aligns structurally with the Client's two footer DWORDs plus second-list count=0. This is not a live callback/UI acceptance proof.
+- Focused report: `reports/R188607/G01_R188607_PartyUserInfo_Client_Parser_vs_Server_Serializer.md`.
+- No C# / DB mutation, build or live Client test. Next: trace Client callback target via manager vtable +0x2158 at `0x14079D1FA–0x14079D247`, identify both nested collection semantics/footer fields, then inspect actual `usp_competitionEvent_partyUserInfo` result sets before changing serializer. Keep EventType-34 DB seed separate and do not invent PartyType 149/SubParty rows.
