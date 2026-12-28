@@ -1190,3 +1190,10 @@ Server `CompetitionEvent_PartyJoinOK.cs` matches Client PartyJoinOK parser VA `0
 - PartyUserInfo type1 pairs (48,1),(27,1),(28,1),(93,1) update D60 counters through D9D0 and call D050; D050 requires D60 +0 outer rule and additional gates. Do not claim all IDs replay.
 - Group crosswalk: 27->52->condition73; 28->53->74; 48->86->203/347/348; 93->135->302/303/304. fdNum membership includes 73/74/203 but not remaining listed IDs. Static crosswalk only.
 - Next: find D60 +0 rule-map producer, prove which four IDs pass, trace D050 vector/type12/type15 outputs, optional CTRLobbyUI listener, and obtain live SP body/results before serializer fixture. No code/DB/build/live-client change/test.
+
+
+### PartyUserInfo ID semantic correction — 2026-12-29
+- The wrapper sends (48,1),(27,1),(28,1),(93,1) via outer dispatcher code 0 / operation 1; these update counters and replay through type16.
+- Type10 feeds the type16 state context from resourceContext+0x20, a ConditionGroup secondary index keyed by fdConditionNum (built by helper 0x141721760). Type16 consumes the state indexes at dispatcher+0x18.
+- Therefore PartyUserInfo IDs are ConditionNum in this route: 27->group34/type0/op4/goal0; 28->group34/type2/op2/goal2; 48->group40/type16/op3/goal0; 93->group41/type2/op2/goal1. The same numeric values also occur as GroupList fdNum, but GroupList is a separate resourceContext+0x30 tree and is not this path. The earlier GroupList semantic inference/2021 validity conclusion is withdrawn for these PartyUserInfo IDs.
+- Read focused report §16 for the complete static dataflow and remaining proof boundary. Next: trace cloned ConditionGroup record through 0x14171B4B0/type16 UI consumer, continue optional CTRLobbyUI listener trace, then obtain live SP definition/sample rows before serializer edits.

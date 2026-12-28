@@ -608,3 +608,10 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - PartyUserInfo type1 pairs invoke D9D0; it updates D60+0x18+id*4 then calls D050 with id. D050 requires an outer entry in D60+0 and additional gates. Do not assume all four PartyUserInfo IDs create replay entries.
 - ConditionGroup crosswalk from PartyUserInfo GroupList IDs: 27->group52->condition73; 28->53->74; 48->86->203/347/348; 93->135->302/303/304. GroupList fdNum index includes 73/74/203 but not 347/348/302/303/304. Static data only; no runtime allow/deny conclusion.
 - Next: find D60+0 outer rule-map producer and confirm presence for IDs 48/27/28/93; map D050 vectors and type12/type15 effects; optional listener and live SP rows; then fixture/serializer. No production C#, DB, build or Client test.
+
+
+### 2026-12-29 — Critical semantic correction for PartyUserInfo IDs 27/28/48/93
+- The PartyUserInfo success wrapper sends (48,1),(27,1),(28,1),(93,1) through outer dispatcher code 0 / operation 1, which updates dispatcher counters and replay IDs. Replay is type16 into dispatcher+0x18 state context.
+- Type10 handler populates the same state context from the ConditionGroup secondary index at resourceContext+0x20. That index is built by ConditionGroup loader helper 0x141721760 and is keyed by fdConditionNum. GroupList fdNum is stored separately at resourceContext+0x30 and is not the lookup used by this type10/type16 path.
+- Thus IDs 27/28/48/93 in this PartyUserInfo path resolve as ConditionNum: 27->group34/type0/op4/goal0; 28->group34/type2/op2/goal2; 48->group40/type16/op3/goal0; 93->group41/type2/op2/goal1. GroupList fdNum values with same numbers are independent numeric collisions. Withdraw the prior implication that this path uses GroupList mission 52/53/86/135 or their 2021 date.
+- Next: trace the cloned ConditionGroup record through 0x14171B4B0 and the nested type16 state consumer; resolve optional CTRLobbyUI listener; obtain the live PartyUserInfo SP body/sample rows before serializer edits. No C#/DB changes/build/live test.

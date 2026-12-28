@@ -593,3 +593,87 @@ Next:
 4. Obtain live `SHOW CREATE PROCEDURE tr_game_db.usp_competitionEvent_partyUserInfo` and sample rows; then build a byte-accurate captured-wire fixture before any Server serializer edit.
 
 No Server C#, SQL/DB or Client resource was changed. No build, DB runtime, Server startup or live Client test was performed in this batch.
+
+
+## 16. Critical correction: PartyUserInfo IDs are ConditionNum in this dispatch path, not GroupList fdNum — 2026-12-29
+
+This section supersedes the semantic implication of §15. The §15 GroupList rows are numerically real, but the PartyUserInfo callback's downstream type-16 route is tied to the separate ConditionGroup index. Matching values in two different tables must not be used to infer the wrong table ownership.
+
+### 16.1 Exact PartyUserInfo dispatch action
+
+In the success wrapper `0x141625C40`, four 8-byte records are allocated and populated immediately after the PartyUserInfo collection/global-state updates:
+
+| Pair | DWORD at +0 | DWORD at +4 |
+|---:|---:|---:|
+| 1 | 48 | 1 |
+| 2 | 27 | 1 |
+| 3 | 28 | 1 |
+| 4 | 93 | 1 |
+
+For each record, the wrapper calls `0x1417224E0` with the MissionMsgDispatcher singleton, outer dispatch code EDX=0, XMM2=0, R9D=1, and the pair pointer in the fifth argument. This is a nested dispatch convention: outer code 0 enters `0x1417227F0`; the local operation selector is 1; case 1 at `0x141722833` reads the two DWORDs from the supplied pair and calls `0x14172D9D0`.
+
+For ordinary IDs on this path, `0x14172D9D0` updates the ID-indexed counter region in the dispatcher subobject at base+0x10 (counter array starts at subobject+0x18), then calls `0x14172D050` with the same ID. The replay routine `0x14172D8D0` later walks the replay tree at base+0x10+0xD50, reads each node key from node+0x20, and forwards the ID vector through `0x1417236B0` as message type 16.
+
+The dispatcher switch at `0x1417224E0` routes type 16 to `0x14171ABD0` with RCX=dispatcher+0x18. This handler resolves the supplied IDs against the two state-context indexes at `dispatcher+0x18+0x00` and `dispatcher+0x18+0x10`, follows each matched nested index and writes state value 1 into the selected slot. Its input is therefore interpreted against the Mission Condition state indexes, not by direct lookup in the GroupList resource tree.
+
+### 16.2 Type-10 population path proves ConditionGroup ownership
+
+The companion type-10 handler is `0x14171B280`; dispatcher switch case 10 calls it with RCX=dispatcher+0x18 and EDX=the supplied ID.
+
+Its data path is:
+1. It obtains the parent dispatcher pointer from state-context+0x20.
+2. It obtains the Mission resource context from parent dispatcher+0x08.
+3. It searches the tree rooted at resource-context+0x20 using the incoming ID.
+4. The ConditionGroup loader helper `0x141721760` builds that resource-context+0x20 index directly from ConditionGroup rows, keyed by each row's first DWORD, `fdConditionNum`.
+5. When a row is found, type 10 clones its 0x50-byte record, inserts it into the state-context+0x10 index under the incoming condition ID, and calls `0x14171B4B0` to build/update the companion structures in state-context+0x00.
+6. Type 16 subsequently consumes those state-context indexes and updates the nested state slot.
+
+The resource-context+0x20 key and the type-10 input are therefore both `fdConditionNum`. The GroupList loader is a different route: it inserts `EssenMissionConditionGroupList.txt` rows into resource-context+0x30 keyed by `fdNum`. That +0x30 GroupList tree is not the lookup used by type 10 in this sequence.
+
+### 16.3 The actual ConditionGroup rows for the four PartyUserInfo IDs
+
+Research source `script/mission/essenmissionconditiongroup.txt`, blob `153ac214aa96134edf33c6b3d32bf4758f303804`, header `fdConditionNum,fdGroupNum,fdType,fdOperatorType,fdGoalPoint,fdAccumulative`:
+
+| PartyUserInfo ID (= fdConditionNum) | fdGroupNum | fdType | fdOperatorType | fdGoalPoint | fdAccumulative |
+|---:|---:|---:|---:|---:|---|
+| 27 | 34 | 0 | 4 | 0 | false |
+| 28 | 34 | 2 | 2 | 2 | true |
+| 48 | 40 | 16 | 3 | 0 | false |
+| 93 | 41 | 2 | 2 | 1 | false |
+
+Corresponding group labels are available in `script/mission/essenmissionconditiongroupdesc.txt`, blob `d7e8c5b938f7d69339f04da4e0677497b8bd8d86`: group 34, group 40 and group 41 have their own descriptions. These are the condition groups reached by this path; they are not the group numbers 52/53/86/135 from the coincident GroupList rows.
+
+### 16.4 Explicit correction to the earlier GroupList crosswalk
+
+Research GroupList blob `63760bde61c1836a1bbe0880357c5fddbc4286bb` does contain the same numeric keys in its first column:
+- fdNum 27 -> fdMissionNum/fdGroupNum 52/52;
+- fdNum 28 -> 53/53;
+- fdNum 48 -> 86/86;
+- fdNum 93 -> 135/135.
+
+Those rows remain valid as a data observation, but the PartyUserInfo success callback does not use that GroupList +0x30 path to resolve the type-16 updates. For this PartyUserInfo-to-type16 chain, 27/28/48/93 are resolved against the ConditionGroup secondary index by `fdConditionNum`, to groups 34/40/41 as shown in §16.3.
+
+Accordingly, the earlier statement that these PartyUserInfo literals should be interpreted as GroupList `fdNum` values is withdrawn. The older 2021 validity dates on MissionInfo records 52/53/86/135 apply to those separate GroupList-correlated MissionInfo rows; they do not establish that PartyUserInfo condition IDs 27/28/48/93 are expired or semantically those missions.
+
+### 16.5 Corrected proof boundary and next action
+
+Confirmed at static Client/resource level:
+- PartyUserInfo success sends four ID/value records (48,1), (27,1), (28,1), (93,1) through outer dispatch 0 / operation 1.
+- The IDs enter the MissionMsgDispatcher counter/replay path and are later replayed as type 16.
+- Type 10 obtains ConditionGroup records from resource-context+0x20 keyed by `fdConditionNum` and builds the state-context indexes consumed by type 16.
+- All four IDs exist as ConditionGroup `fdConditionNum` rows, with the exact group/type/operator/goal metadata listed above.
+- GroupList `fdNum` rows with identical numbers are independent numeric collisions in the +0x30 resource tree, not the semantic source for this dispatch chain.
+
+Still unproven:
+- Exact user-visible purpose of each ConditionNum and whether these are the state flags that the visible Atelier/Event Map UI consumes.
+- Full field semantics of the cloned 0x50 ConditionGroup record and nested state structures created by `0x14171B4B0`.
+- Optional CTRLobbyUI listener class/writer at `CTRLobbyUI+0x2D00+0x30`.
+- Live stored-procedure results and correspondence between the PartyUserInfo wire collections and these condition IDs.
+
+Next:
+1. Trace the cloned ConditionGroup 0x50 record fields through `0x14171B4B0` and the type-16 UI/state consumer without assigning semantic names from offsets alone.
+2. Continue the optional CTRLobbyUI listener registration trace.
+3. Obtain deployed `SHOW CREATE PROCEDURE tr_game_db.usp_competitionEvent_partyUserInfo` and representative rows before constructing the populated-wire fixture or editing the serializer.
+4. Do not seed the GroupList fdNum/mission rows based on this PartyUserInfo evidence and do not patch the serializer speculatively.
+
+No Server source, SQL/DB or Client resources were changed. No Release build, live DB query, Server startup or live Client test was performed in this batch.
