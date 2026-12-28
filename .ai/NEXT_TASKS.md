@@ -424,3 +424,32 @@ Next actions:
 2. Resolve the owner's vtable/constructor and the meaning of owner+0x08; do not assume CTarget ID until proven.
 3. Bind the value to both EventChannelBtn ImageButton records and resolve duplicate selection.
 4. Continue 2025Atelier row → CTREventModeChannelUI → TypeID47 independently; do not conflate it with the Lobby button route.
+
+
+## 2026-12-28 — G01 Event Page root-cause priority and Type47 raw193 fallback
+
+**Active priority remains G01-001 → G01-002.** Do not restart general GUI factory/descriptor research. Diagnose the first failure boundary in the real Type47 activation chain.
+
+### New source-level defect addressed
+- Client R188607 Type47 reads Client-visible setting key useCompetitionEvent from the settings map rooted at CNetClientManager+0x93C8 and requires atoi(value_string)==34.
+- Server raw193/logical1200 is built from only rows with fdOnlyServerSetting=false. Before this change, ServerSettingHolder had no missing-key default for useCompetitionEvent; competitionEventOn=true is a separate Server-only boolean and does not satisfy this Client gate.
+- Added a runtime-only default useCompetitionEvent=34 only for selected ClientProfileId=R188607 and only when no matching key exists in the loaded DB settings. It is Client-visible and is added before raw193 packet construction and LoadDBInfo.
+- The fallback is memory-only, not inserted into the shared settings table, to avoid leaking an R188607 value into a later R187237 runtime. Existing row value and fdOnlyServerSetting are preserved exactly.
+- No PartyType, LOGIN_OK field, shared opcode map, generic ACK, DB row, or other profile behavior was changed.
+- Details and configurable parameter record: reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md §20 and reports/R188607/R188607_Type47_Gate_Configurable_Parameters.md §9.
+
+### Regression and evidence
+- Updated tools/tests/r188607_type47_gate_source_order_acceptance.js.
+- Executed the exact test body in Functions V8 using GitHub-read source/report files from one branch snapshot: PASS, source-level JavaScript assertions.
+- Not performed: Node CLI, GitHub Actions, Windows C# build, DB runtime query, AgentServer runtime, raw193 Client receive capture, or live R188607 test.
+
+### Next actions — stay on Event Page failure path
+1. Capture one R188607 login session and inspect TraceR188607Type47ServerSetting (state/value/visibility), R188607 Type47 PartyType resolution, and PartyUserInfo send diagnostic.
+2. Confirm the Client receives/parses raw193 and map value is 34; Server enqueue/log alone is not Client receipt proof.
+3. Confirm the final Client CNetClientManager+0x9788 value is 148 or 149 immediately before Type47 activation; do not force either value.
+4. Determine whether activation emits raw2169 inner2/theme23 and raw2170 command4.
+5. If activation emits both, close the raw2170 command4 response/parser contract and any other response that directly blocks the visible Event Page. raw2169 Group23→CollectionType187 already has a Server response path. raw2170 remains capture-only; do not fabricate ACK.
+6. If one of the gates fails, fix its actual data path and regression coverage before proceeding. If both pass and requests emit, do not spend time on unrelated GUI factory owner questions.
+7. Keep PointGathering raw2184 separate and defer independent auction/mission subfeatures until the Event Page main surface renders.
+
+Remember: the exact deployed DB setting and live Client map/PartyType values remain unknown. The missing-key branch defect is fixed in source, but root cause in the user's running instance is still conditional on runtime evidence.
