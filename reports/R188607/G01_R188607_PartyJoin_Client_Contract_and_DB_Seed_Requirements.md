@@ -1,0 +1,112 @@
+# G01 — R188607 Party Join Client Contract and DB Seed Requirements
+
+- Recorded: 2026-12-28 (Asia/Bangkok)
+- Target Client: R188607
+- Client executable: Library `trgame_unpacked(1).exe`
+- SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`
+- Research repository: `Vaelith7K/TalesRunner-R188607-Server-Research`
+- Research revision used for resource provenance: `main` / `b3d8e191e06aadc5932c1b74cd3066180571bceb`
+- Server repository/branch: `Vaelith7K/Talesrunner-Thailand-Server-Emulator-2026-R187237` / `work/r187237-room-inner-opcode-compat`
+
+## 1. Why the old DB failure is a data-contract gap, not a missing handler
+
+The R188607 Server source already dispatches Party Join and calls the stored procedure:
+
+- `AgentServer/AgentServer.Packet/CompetitionEventHandle.cs`, `Handle_PartyJoin`.
+- `competitionEvent_partyJoin` sets `CommandText = "usp_competitionEvent_partyJoin"`.
+- Its `eventType` parameter is explicitly assigned from `ServerSettingHolder.ServerSettings.useCompetitionEvent` as Int16.
+- The current R188607 runtime default supplies `useCompetitionEvent=34` when the Client-visible key is missing. This is a runtime setting, not proof that the DB has event 34 data.
+- The supplied procedure selects `fdPartyType` from `GameDataCompetitionEventInfo` where `fdEventType = eventType`. If eventType 34 has no row, `joinPartyType` remains NULL and the later insert into NOT NULL `fdPartyType` fails.
+
+Therefore, the current log `Column 'fdPartyType' cannot be null` is explained by missing EventType-34 configuration. The request reached the existing handler and procedure. Do not add a duplicate PartyJoin handler to address this error.
+
+## 2. Client ACK parser — exact structural contract
+
+The SHA-verified Client disassembly at VA `0x14079D460` (PartyJoinOK receive path) establishes this successful ACK layout:
+
+| Order | Width | Client destination / use |
+|---|---:|---|
+| 1 | 4 bytes | Result/status DWORD; non-zero branches to the failed callback |
+| 2 | 2 bytes | PartyType written to Client manager +0x9788 |
+| 3 | 2 bytes | SubPartyType written to Client manager +0x978A |
+| 4 | 4 bytes | Reward-record count |
+| 5 | 20 bytes × count | Reward records copied into a vector |
+| 6 | — | Callback invoked with PartyType, SubPartyType and the reward vector |
+
+The Client calls the success event handler through the manager vtable at +0x2188, passing the two 16-bit party values and the reward vector. A non-zero status branches to the failure callback at vtable +0x2190.
+
+Consequences:
+- PartyType and SubPartyType are separate 16-bit values in the success ACK; they are not interchangeable.
+- The ACK reward row is exactly 20 bytes. Do not infer its five DWORD semantics from the stride alone; trace the downstream reward consumer before implementing or populating reward rows.
+- A valid Party Join success must supply both PartyType and SubPartyType, plus a correctly framed reward count/vector.
+- This parser trace proves Client structure, not that the current Server serializer's body is byte-for-byte accepted. The serializer still needs a direct field-order cross-check against this parser.
+
+## 3. R188607 resource evidence for the Atelier PartyType
+
+Research resource `script/eventchannel/eventchannelgameroomui.data` (blob `59292289933525e04f2045dc4351014e89d68094`) has entry `"8"`:
+
+- GUI: `gui3/2025_Atelier/gameroom/gameroom_2025_Atelier.gui`
+- Team GUI: same Atelier game-room GUI
+- Room title: `เทลส์อาเตลิเยร์`
+- `TeamIndex1 = 148`
+- Single-team room kinds: `392,393,394,395,396,397,398,399,400`
+
+This is direct Client resource evidence that the 2025 Atelier game-room configuration uses TeamIndex1 148. Separately, the Type47 constructor/gate trace proves its accepted PartyType interval is strict 147 < PartyType < 150, so the only accepted integer values are 148 and 149.
+
+**Proof boundary:** TeamIndex1=148 plus the gate interval does not by itself prove the exact DB rows for both main parties, which PartyType should be assigned to each user, or any SubPartyType values. Do not invent 149 or subparty mappings based only on the upper gate bound.
+
+## 4. Client resources checked and excluded from the EventType-34 party seed
+
+The following resources were inspected to avoid conflating similarly named IDs:
+
+- `script/eventchannelrenewal/eventchanneldata.data` (blob `004ac561da69279b16b1d4b0989e06493ca57cea`) contains old 2022 JSCompany, 2022 Dimension and 2023 DimensionTryOut entries (CompetitionType 22/23/24 and PartyTypeMin/Max 90–105). It is not the 2025 Atelier entry.
+- `script/eventchannelrenewal/roomgui/gameroomuichannelpartyjoin.data` (blob `586aeead6403c490fe78739b5d0c85e8a44f452b`) contains three older room GUI definitions (2021 EmotionIsland, 2022 JSCompany and 2022 Dimension). It does not define Atelier PartyType 148/149.
+- `script/eventchannelrenewal/roominfo/essencompetitionevent_mapoption.txt` (blob `a21bcd5dc3ba424eda1fa9fac06cc0441c7214dc`) is a map-option catalogue with columns `fdNum, fdMapNum, fdGameMode, fdSteppingMode, fdItemMode, fdMinUserCount, fdMaxUserCount`. Its row `fdNum=34` is map 5157 with 8–8 users. This `fdNum` is a map-option row key, not the Server `fdEventType=34`; do not copy it into `GameDataCompetitionEventInfo` as an event definition.
+
+The current resource crosswalk confirms that old EventChannelRenewal tables are not sufficient to seed the 2025 Atelier Party Join DB. The missing resource evidence is the actual party/team configuration source consumed by the Client/Server for the current competition event, not another generic old map-option row.
+
+## 5. DB tables and current seed requirements
+
+The supplied legacy procedure contract uses:
+- `GameDataCompetitionEventInfo(fdEventType, fdPartyType, fdMemberCount)`
+- `EssenCompetitionEventInfo(fdEventType, fdPartyType, fdMemberCount)`
+- `EssenCompetitionEventSubParty(fdMainPartyType, fdSubPartyType, fdMemberCount)`
+- `GameDataCompetitionEventSubParty(fdSubPartyType, fdMemberCount)`
+- `UserCompetitionEventPartyInfo(fdPartyType, fdSubPartyType, ...)`
+
+User-provided current data showed GameData EventType values 13–32 only; no EventType 34. Existing MainParty→SubParty mappings included 61→63/64/65, 62→66/67/68, 127→130, 128→132, and 140→142/141. These are historical rows and do not establish the Atelier mapping.
+
+A safe R188607 seed must be derived in this order:
+1. Establish all Client-defined main PartyType values for EventType 34 (148 is confirmed as Atelier TeamIndex1; the second team, if any, still needs a direct source).
+2. Establish each PartyType's SubPartyType set and the selection/member-count rules.
+3. Establish the Essen/configuration mirror rows and the runtime GameData rows expected by the procedure.
+4. Establish reward rows returned by the procedure, including their exact 20-byte Client ACK semantics.
+5. Only then create a transaction-wrapped, idempotent SQL migration with precondition checks, backup/export and rollback. Do not insert speculative rows now.
+
+## 6. Server implementation review still required
+
+The existing procedure and C# caller have two important contracts to verify before a production change:
+
+- C# expects the procedure's first result set to contain reward columns `rewardType, rewardItem, rewardCount`, followed by a second result set containing `joinPartyType, SubPartyType`.
+- C# currently treats a successful procedure call as `eCompetitionEventResult_OK`; DB exceptions become DBERROR. It does not itself validate that returned PartyType/SubPartyType are non-zero or inside the Client gate interval.
+- The Client parser expects a 4-byte status, then 16-bit PartyType and SubPartyType, then a 32-bit reward count and 20-byte reward records. Verify the current `CompetitionEvent_PartyJoinOK` serializer against this exact order before relying on it.
+- `Handle_PartyJoin` sends PartyJoinOK first, then PartyUserInfo, RoomKindPlayerNum and SeasonChannelSchedule after a successful join. The PartyUserInfo ACK also writes the gate's PartyType/SubPartyType fields; verify its parser/serializer separately.
+
+## 7. Next concrete investigation
+
+1. Trace the Client's downstream success consumer for the reward vector passed by `0x14079D460`, to assign the five 32-bit fields in each 20-byte record.
+2. Trace the exact Client resource/loader that provides the second PartyType and SubPartyType mapping. Do not infer these from TeamIndex1 or PartyType gate bounds.
+3. Fetch and compare the full current Server `CompetitionEvent_PartyJoinOK` and `CompetitionEvent_PartyUserInfo` serializers with the two Client parsers.
+4. Once those contracts are proven, write the EventType-34 DB seed and only the necessary stored-procedure/handler changes, with migration/rollback and acceptance coverage.
+5. Re-run the PartyJoin path and capture raw220/logical1706 through successful ACK and PartyUserInfo. No such success test is claimed in this checkpoint.
+
+## 8. Verification boundary
+
+- Client executable hash: verified against the uploaded Library file.
+- Client PartyJoinOK parser field widths/order and 20-byte reward stride: statically disassembled and confirmed.
+- Atelier TeamIndex1=148: confirmed from R188607 Research resource.
+- Type47 PartyType accepted values 148/149: confirmed from the previously documented Client comparator.
+- Missing EventType 34 in the supplied GameData rows and procedure failure: confirmed from user-supplied DB output.
+- Server dispatch/handler/procedure call path: confirmed from current Server source.
+- Exact second PartyType, SubPartyType rows, reward record semantics, live DB seed, serializer compatibility, C# build and live Client success: not yet confirmed.
+- No production C# or DB mutation was made in this investigation.
