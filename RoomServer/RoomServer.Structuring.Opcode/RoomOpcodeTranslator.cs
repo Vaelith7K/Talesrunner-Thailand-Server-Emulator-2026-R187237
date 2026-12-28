@@ -11,7 +11,17 @@ namespace RoomServer.Structuring.Opcode
         private sealed class Maps { public readonly Dictionary<ushort,ushort> Rx,Tx; public Maps(Dictionary<ushort,ushort> rx,Dictionary<ushort,ushort> tx){Rx=rx;Tx=tx;} }
         private static readonly object Sync=new object();
         private static readonly Dictionary<string,Maps> Cache=new Dictionary<string,Maps>(StringComparer.OrdinalIgnoreCase);
-        public static bool IsSupportedProfile(string id){if(!Safe(id))return false;string d=Find(id);return d!=null&&File.Exists(Path.Combine(d,"room_rx.tsv"))&&File.Exists(Path.Combine(d,"room_tx.tsv"));}
+        public static bool IsSupportedProfile(string id)
+        {
+            if (!Safe(id)) return false;
+            string directory = Find(id);
+            if (directory == null
+                || !File.Exists(Path.Combine(directory, "room_rx.tsv"))
+                || !File.Exists(Path.Combine(directory, "room_tx.tsv"))) return false;
+            // Parse and cache both selected-profile directions now; corrupt files fail startup.
+            Get(id);
+            return true;
+        }
         public static bool TryTranslateRx(string id,ushort wire,out ushort logical){return Get(id).Rx.TryGetValue(wire,out logical);}
         public static bool TryTranslateTx(string id,ushort logical,out ushort wire){return Get(id).Tx.TryGetValue(logical,out wire);}
         private static Maps Get(string id)

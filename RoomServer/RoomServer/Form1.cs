@@ -369,10 +369,9 @@ namespace RoomServer
 				{
 					Conf.ClientProfileId = iniData["Server"]["ClientProfileId"].Replace(" ", "");
 				}
-				if (!string.Equals(Conf.ClientProfileId, "R187237", StringComparison.OrdinalIgnoreCase)
-					&& !string.Equals(Conf.ClientProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+				if (!RoomServer.Structuring.Opcode.RoomOpcodeTranslator.IsSupportedProfile(Conf.ClientProfileId))
 				{
-					throw new InvalidOperationException("Unsupported ClientProfileId: " + Conf.ClientProfileId);
+					throw new InvalidOperationException("ClientProfileId has no complete, isolated Room RX/TX map set: " + Conf.ClientProfileId);
 				}
 				Log.Information("ClientProfileId={0}", Conf.ClientProfileId);
 				Conf.AgentPort = Convert.ToUInt16(iniData["Server"]["AgentServerTCPPort"].Replace(" ", ""));

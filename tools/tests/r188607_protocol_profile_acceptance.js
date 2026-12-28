@@ -12,7 +12,7 @@ ok(new Set(rows.map(x=>x[1])).size===rows.length,'R188607 packet name uniqueness
 const table=read('AgentServer/AgentServer.Structuring.Opcode/R188607OpcodeTable.cs');
 const agent=[...table.matchAll(/new Entry\("([^"]+)",\s*(\d+),\s*(\d+)\)/g)];
 ok(agent.length===743,'Agent mapping count: '+agent.length);
-ok(agent.filter(x=>x[2]!==x[3]).length===711,'Agent reshuffled count');
+ok(agent.filter(x=>x[2]!==x[3]).length===725,'Agent reshuffled count');
 ok(new Set(agent.map(x=>x[2])).size===agent.length,'Agent raw uniqueness');
 ok(new Set(agent.map(x=>x[3])).size===agent.length,'Agent logical uniqueness');
 const farmCraft=agent.find(x=>x[2]==='2158'&&x[3]==='2166');

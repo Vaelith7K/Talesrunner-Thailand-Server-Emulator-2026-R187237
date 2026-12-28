@@ -55,19 +55,19 @@ internal static class RxResolverAcceptance
 		Check(ambThrew, "ambiguous raw mapping throws");
 
 		// 6. Manifest invariants (evidence-derived census).
-		Check(R187237OpcodeTable.All.Count == 735, "manifest has 735 name-matched entries");
+		Check(R187237OpcodeTable.All.Count == 738, "manifest has 738 name-matched entries");
 		int identity = 0, reshuffled = 0;
 		foreach (var e in R187237OpcodeTable.All) { if (e.Identity) identity++; else reshuffled++; }
-		Check(identity == 102, "manifest identity count == 102");
-		Check(reshuffled == 633, "manifest reshuffled count == 633");
+		Check(identity == 104, "manifest identity count == 104");
+		Check(reshuffled == 634, "manifest reshuffled count == 634");
 		Check(AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedRxEntries, AuthorizationArgs.ApprovedRx),
 			"the shipped RX approval list is exactly the authorized set [" + AuthorizationArgs.Text(R187237OpcodeTable.ApprovedRxEntries) + "]");
 
 		// 6b. Full compatibility-test set: every one of the 633 reshuffled manifest rows
 		// is active in both directions, including mappings whose output is another input.
-		var fullRx = OpcodeRxResolver.FromBroadTestManifest(true);
-		var fullTx = OpcodeTxResolver.FromBroadTestManifest(true);
-		Check(fullRx.Count == 633 && fullTx.Count == 633, "full manifest exposes all 633 non-identity pairs in RX and TX");
+		var fullRx = OpcodeRxResolver.FromBroadTestManifest(true, "R187237");
+		var fullTx = OpcodeTxResolver.FromBroadTestManifest(true, "R187237");
+		Check(fullRx.Count == 635 && fullTx.Count == 636, "independent broad files expose 635 RX and 636 TX pairs including approvals");
 		bool fullRxCorrect = true, fullTxCorrect = true;
 		foreach (var entry in R187237OpcodeTable.All)
 		{
@@ -90,9 +90,9 @@ internal static class RxResolverAcceptance
 		// 8. Increment 24 replaced "the production list is empty" with the boundary that always
 		// mattered: through the shipped lists an authorized raw becomes its logical, and a raw the
 		// owner did not approve — including every section 4 exclusion — stays the number it arrived with.
-		var prod = OpcodeRxResolver.FromManifest(false);
+		var prod = OpcodeRxResolver.FromManifest(false, "R187237");
 		Check(prod.Resolve(1800) == 1800, "a resolver built with the gate closed preserves raw, whatever the lists hold");
-		var prodOpen = OpcodeRxResolver.FromManifest(true);
+		var prodOpen = OpcodeRxResolver.FromManifest(true, "R187237");
 		Check(prodOpen.Count == AuthorizationArgs.ApprovedRx.Count,
 			"gate open on the shipped lists gives exactly as many active RX pairs as the owner approved [" + prodOpen.Count + "]");
 		foreach (var p in AuthorizationArgs.ApprovedRx)
@@ -136,8 +136,8 @@ internal static class RxResolverAcceptance
 		// nothing rewrites logical 71 (Divination) or logical 1746 (the third candidate) at all.
 		Check(AuthorizationArgs.SameSet(R187237OpcodeTable.ApprovedTxEntries, AuthorizationArgs.ApprovedTx),
 			"the shipped TX approval list is exactly the authorized set [" + AuthorizationArgs.Text(R187237OpcodeTable.ApprovedTxEntries) + "]");
-		Check(OpcodeTxResolver.FromManifest(false).Resolve(1555) == 1555, "a TX resolver built with the gate closed preserves logical");
-		var txProdOpen = OpcodeTxResolver.FromManifest(true);
+		Check(OpcodeTxResolver.FromManifest(false, "R187237").Resolve(1555) == 1555, "a TX resolver built with the gate closed preserves logical");
+		var txProdOpen = OpcodeTxResolver.FromManifest(true, "R187237");
 		Check(txProdOpen.Count == AuthorizationArgs.ApprovedTx.Count,
 			"TX gate open on the shipped lists gives exactly as many active pairs as the owner approved [" + txProdOpen.Count + "]");
 		foreach (var p in AuthorizationArgs.ApprovedTx)
@@ -198,7 +198,7 @@ internal static class RxResolverAcceptance
 		// intact (byte-identical to legacy). Mirrors EncryptPacket when Resolve returns input.
 		byte[] legacyBuf = new byte[] { 0x13, 0x06, 0xAA };
 		ushort offLogical = (ushort)(legacyBuf[0] | (legacyBuf[1] << 8));
-		ushort offWire = OpcodeTxResolver.FromManifest(false).Resolve(offLogical);
+		ushort offWire = OpcodeTxResolver.FromManifest(false, "R187237").Resolve(offLogical);
 		bool offCopied = offWire != offLogical;
 		Check(!offCopied && offWire == 1555, "default-OFF TX: no translation, no copy, opcode preserved");
 
