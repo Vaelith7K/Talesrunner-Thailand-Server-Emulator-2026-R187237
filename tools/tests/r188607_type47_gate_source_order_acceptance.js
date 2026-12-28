@@ -172,7 +172,7 @@ const clientDefaultEnd = settingsHolder.indexOf('private static void UpsertRunti
 const clientDefaultHelper = clientDefaultStart >= 0 && clientDefaultEnd > clientDefaultStart
    ? settingsHolder.slice(clientDefaultStart, clientDefaultEnd) : '';
 ok(clientDefaultHelper.includes('StringComparison.OrdinalIgnoreCase') &&
-   clientDefaultHelper.includes('return;') &&
+   clientDefaultHelper.includes('return false;') &&
    clientDefaultHelper.includes('ServerSettingList.Add(new SettingInfo') &&
    clientDefaultHelper.includes('OnlyServerSetting = false') &&
    !clientDefaultHelper.includes('InsertSetting(') &&
