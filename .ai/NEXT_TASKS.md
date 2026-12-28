@@ -537,3 +537,12 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - New evidence report: `reports/R188607/G01_R188607_PartyJoin_Client_Contract_and_DB_Seed_Requirements.md`.
 - Do not seed speculative PartyType 149 or SubPartyType rows. Next: trace Client consumer of the 20-byte reward vector; identify the Client's second PartyType/SubPartyType source; compare PartyJoinOK and PartyUserInfo serializers against their Client parsers; then construct a reversible EventType-34 migration.
 - No production C# or DB mutation, build, DB runtime test or live Client success test was performed.
+
+
+### G01 PartyJoin serializer/resource follow-up — 2026-12-28
+- Current `CompetitionEvent_PartyJoinOK.cs` matches Client parser VA `0x14079D460`: Int32 result, Int16 PartyType, Int16 SubPartyType, Int32 reward count, five Int32 values per 20-byte reward record.
+- Client consumer VA `0x141666610` advances 20-byte records and consumes only first three DWORDs through `0x141666400`; the final two are ignored by this consumer. Do not rewrite this serializer for the NULL fdPartyType error.
+- Research `essencompetitionevent_itempoint.txt` has four rows for PartyType 148 (item IDs 132388/132394/132400/132406; points 100/1000/10000/50000) and no PartyType 149 row.
+- Research `essencompetitioneventwinnerreward.txt` has no EventType 34 row; `essencompetitionpointreward.txt` has no CompetitionType 34 row. This is negative evidence only; it does not prove PartyJoin must return zero rewards.
+- PartyType 148 is supported by two independent Client resources; PartyType 149 remains only gate-accepted, not resource-proven. SubPartyType mapping remains unknown. PartyUserInfo parser at VA `0x14079CC00` remains a separate contract to compare.
+- Updated focused report §9–10. Next exact steps: trace PartyUserInfo parser/serializer, trace reward callback, identify authoritative current Party/SubParty source. No DB seed or production source edit yet.
