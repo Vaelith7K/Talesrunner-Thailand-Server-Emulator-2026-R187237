@@ -167,7 +167,7 @@ ok(packetBuilder.includes('ServerSettingList.Where((SettingInfo w) => !w.OnlySer
 
 ok(settingsHolder.includes('EnsureClientVisibleRuntimeDefaultSetting("useCompetitionEvent", "34");'),
    'missing useCompetitionEvent rows must be seeded with the Client-proven Type47 event type 34');
-const clientDefaultStart = settingsHolder.indexOf('private static void EnsureClientVisibleRuntimeDefaultSetting(');
+const clientDefaultStart = settingsHolder.indexOf('private static bool EnsureClientVisibleRuntimeDefaultSetting(');
 const clientDefaultEnd = settingsHolder.indexOf('private static void UpsertRuntimeSetting(', clientDefaultStart);
 const clientDefaultHelper = clientDefaultStart >= 0 && clientDefaultEnd > clientDefaultStart
    ? settingsHolder.slice(clientDefaultStart, clientDefaultEnd) : '';
