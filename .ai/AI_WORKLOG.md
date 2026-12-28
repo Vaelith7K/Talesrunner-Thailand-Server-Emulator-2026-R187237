@@ -5744,3 +5744,15 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - The pre-patch exporter tools/gen_client_opcode_maps.js was executed in an isolated V8 test harness against the exact fetched profile source files. It generated all 12 expected output files in an in-memory filesystem, with counts matching the committed manifests for R187237 and R188607. This is generator execution, not a local Node CLI run or disk write.
 - Exact source-to-file parity for all 12 committed mapping files passed. Both new JS acceptance files and the generator pass JavaScript syntax compilation; the R188607 protocol acceptance test also passes syntax compilation after fixing a pre-existing duplicate const declaration.
 - GitHub Actions returned no workflow runs or status checks for the latest commit. MSBuild, deployed startup, output-directory copy verification and Live Client validation remain pending.
+
+
+## 2026-12-28 — G01 Party Info / Today Game DB-first checkpoint
+
+- Verified branch HEAD at batch start: `f43f1049c93486dddba68da0c6211de3d0f2f8d7`.
+- Re-read active G01 task list and registry. Scope remains G01 only.
+- Inspected current `ClientConnection.cs` switch: Party Info request routes to `Handle_GetPartyPointInfo`; Today Game request routes to `Handle_TodayGameInfo`. These are existing dispatch paths, not missing handlers.
+- Party Info calls stored procedure `usp_competitionEvent_partyInfo`; current code reads partyType, point and userDiffPercent and sends the ACK. Exception path logs an error and returns an empty list.
+- Today Game serializer currently hardcodes a single record, local-day start/end timestamps and fixed fields; it does not query DB. No DB mutation can fix that response while this serializer remains unchanged.
+- Main DB reference dump contains only CREATE DATABASE statements, not actual game schema/procedure definitions. Added read-only SQL diagnostics to inspect procedure bodies, relevant table metadata/rows and event/schedule table names. No mutation statements included.
+- Created `database/diagnostics/G01_competition_event_map_readonly.sql` and `reports/R188607/G01_Competition_Event_Map_DB_First_Checkpoint.md`; updated NEXT_TASKS and AI_CONTINUITY. No production source/serializer/DB changes. No build, live DB, or live Client test.
+- Next: inspect user's read-only SQL result sets, then correlate same-session outgoing ACK logical599/302 with R188607 Client parsers. Do not infer ACK absence from the current request-only log and do not change PartyType again.
