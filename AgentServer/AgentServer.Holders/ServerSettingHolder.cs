@@ -17,10 +17,14 @@ namespace AgentServer.Holders
 
 		public static ServerSetting ServerSettings { get; private set; }
 
+		/// <summary>True when R188607 raw193 uses the in-memory Type47 fallback instead of a DB row.</summary>
+		public static bool R188607UseCompetitionEventRuntimeDefaultApplied { get; private set; }
+
 		public static HashSet<string> HashList { get; set; } = new HashSet<string>();
 
 		public static void LoadServerSettingInfo()
 		{
+			R188607UseCompetitionEventRuntimeDefaultApplied = false;
 			ReadSettingsFromDb();
 			// The shipped tblserversettinginfo has no competitionEventOn row, so the flag
 			// defaulted to false and the Animal Village event refused party join and point
@@ -33,7 +37,8 @@ namespace AgentServer.Holders
 			{
 				// The Client raw193 gate accepts atoi(useCompetitionEvent) == 34.
 				// Only add it when the DB has no explicit row; preserve operator value/visibility.
-				EnsureClientVisibleRuntimeDefaultSetting("useCompetitionEvent", "34");
+				R188607UseCompetitionEventRuntimeDefaultApplied =
+					EnsureClientVisibleRuntimeDefaultSetting("useCompetitionEvent", "34");
 			}
 			UpsertRuntimeSetting("RelayServerIP", Conf.GetRelayAdvertiseIP());
 			UpsertRuntimeSetting("RelayServerPort", Conf.RelayPort.ToString());
@@ -125,11 +130,11 @@ namespace AgentServer.Holders
 		/// It is intentionally memory-only: do not persist an R188607 value into the
 		/// shared settings table where a later R187237 runtime could consume it.
 		/// </summary>
-		private static void EnsureClientVisibleRuntimeDefaultSetting(string key, string value)
+		private static bool EnsureClientVisibleRuntimeDefaultSetting(string key, string value)
 		{
 			if (ServerSettingList.Any((SettingInfo s) => s.Key.Equals(key, StringComparison.OrdinalIgnoreCase)))
 			{
-				return;
+				return false;
 			}
 			ServerSettingList.Add(new SettingInfo
 			{
@@ -138,6 +143,7 @@ namespace AgentServer.Holders
 				OnlyServerSetting = false
 			});
 			Log.Information("R188607 Client-visible runtime ServerSetting default added {0}={1} (memory-only)", key, value);
+			return true;
 		}
 
 		private static void UpsertRuntimeSetting(string key, string value)
