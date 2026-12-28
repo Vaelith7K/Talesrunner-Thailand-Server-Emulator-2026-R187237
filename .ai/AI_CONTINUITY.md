@@ -1054,3 +1054,32 @@ Use one login/click session:
 6. If command4 appears, move to actual subsequent feature data only if that subpanel is the blank component. Keep Auction ACK5 capture-only until its authoritative phase/deadline data source is proven.
 
 See reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md §21 and reports/R188607/R188607_Type47_Gate_Configurable_Parameters.md §10.
+
+
+## 2026-12-28 — Regression matrix closed at HEAD e167cfa
+
+Branch snapshot: `e167cfa664cd24e219a1f41e9d4b5a6d82c269e1`.
+
+All eight G01 focused source-acceptance scripts passed against exact GitHub-read files from this same snapshot:
+- Type47 gate / raw193 producer-consumer source order.
+- ItemCollection Group23 → CollectionType187.
+- TR Auction raw2170 dispatch isolation.
+- EventChannelRenewal raw capture route.
+- EventChannelBtn / selector evidence-boundary report guard.
+- PointGathering raw2184 capture dispatch.
+- My Atelier inner6 reward capture guard.
+- TR Auction Server-clock-domain source guard.
+
+Execution was through the Functions V8 runtime with in-memory `fs/path` shims; no Node CLI, GitHub Actions, Windows build, DB runtime, Server startup or live Client test was performed.
+
+The selector acceptance's obsolete report wording was updated to current Frontier/Continuity evidence. It now checks the current Event Page root-cause priority rather than requiring a stale GUI-selector RE task to remain the active queue.
+
+### Current handoff
+
+Source implementation and static regression are coherent. The outstanding discriminator is a same-session runtime observation:
+1. `TraceR188607Type47ServerSetting`: `source`, state, value, visibility and packet bytes.
+2. Effective PartyType from `usp_login.partyType` / persisted override, and whether PartyUserInfo was queued.
+3. Client `CTRUserInterface::loadGUI failed!` message if any.
+4. raw2170 command4 capture on the same connection/session.
+
+A command4 capture means both Type47 local activation guards passed. If present, move to feature request/response behavior only where it explains the reported blank component. If absent, don't guess which gate failed. The source-level fallback addresses only the missing-row branch; a pre-existing ServerOnly or wrong-value DB row is intentionally preserved.
