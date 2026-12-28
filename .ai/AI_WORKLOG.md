@@ -5632,3 +5632,14 @@ Proof boundary: native root control lookup, callback implementation and generic 
 - This means the old descriptor+0x10 source interpretation is superseded. context+0x10 is a generated/current GUIControlID output; context+0x08 is an inherited dispatch value.
 - Candidate: if factory this is the owning CTRLobbyUI instance, context+0x08 is its CTarget ID from CTarget ctor and button+0x208 uses direct target dispatch. The owner identity for the actual Lobby resource callback is still unproven; preserve this as a hypothesis rather than confirmed runtime binding.
 - Static Node acceptance against exact R188607 Client SHA: PASS 107 checks. No live click, Windows build, Server, DB, opcode, ACK or config changes.
+
+
+## 2026-12-28 — G01 Lobby resolver argument and factory owner separation
+
+- Re-opened the exact SHA-verified R188607 executable from Library and confirmed SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4.
+- Disassembled CTRLobbyUI constructor 0x14123C0A0. Main_Frame resolver call 0x14123C23F passes RCX=&local ControlID holder, RDX=GUI resource path and R8=output; returned root is stored at this+0x18. Lobby resolver call 0x14123C4F0 first derives the holder from Main_Frame root+0x50; returned Lobby root is stored at this+0xF90.
+- Disassembled resolver 0x1413E1CA0: it preserves the first arg as a local ControlID context and forwards parser context/path/output into 0x1416EBC10 at 0x1413E1D27.
+- Corrected proof boundary: resolver RCX is not the CTRLobbyUI object and does not prove the generic ImageButton factory RCX owner. Factory 0x14002E520 preserves its own RCX as RSI and calls vtable+0x90; its context+0x08 → button+0x208 and created control+0x50 → context+0x10 writes remain verified.
+- Added Frontier §50 and a separate 21-check acceptance test for the Lobby resolver callsites and factory-owner boundary. Updated labels in the existing 107-check dispatch test to stop calling context fields serialized descriptor fields.
+- New test result: PASS 21 checks on the exact Client binary. No Server/handler/opcode/ACK/DB/config/profile changes. No Windows build or live click.
+- Next: trace the factory callback registration/dispatch that supplies RCX to 0x14002E520; identify its runtime class and +0x08 provenance before mapping the two EventChannelBtn records.
