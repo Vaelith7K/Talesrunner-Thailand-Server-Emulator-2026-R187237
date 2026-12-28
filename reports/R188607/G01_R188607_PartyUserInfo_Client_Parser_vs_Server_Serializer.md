@@ -677,3 +677,103 @@ Next:
 4. Do not seed the GroupList fdNum/mission rows based on this PartyUserInfo evidence and do not patch the serializer speculatively.
 
 No Server source, SQL/DB or Client resources were changed. No Release build, live DB query, Server startup or live Client test was performed in this batch.
+
+
+## 17. Critical correction: PartyUserInfo IDs are consumed as D60 root keys, not as ConditionNum — 2026-12-29
+
+This section supersedes the semantic conclusion in §16. The §16 Type-10 path correctly describes a separate way to load ConditionGroup state by `fdConditionNum`, but it does **not** describe the dispatch route used by the PartyUserInfo success wrapper. The fact that 27/28/48/93 also occur as ConditionGroup condition numbers is a numeric collision, not the PartyUserInfo field contract.
+
+### 17.1 The actual PartyUserInfo route is Type-1 operation → D9D0 → D050
+
+The success wrapper `0x141625C40` creates these four two-DWORD records:
+
+| DWORD 1 | DWORD 2 |
+|---:|---:|
+| 48 | 1 |
+| 27 | 1 |
+| 28 | 1 |
+| 93 | 1 |
+
+For each record it calls `0x1417224E0` with outer dispatch code EDX=0, R9D=1, XMM2=0, and the pair pointer in the stack argument. The outer-code-0 path at `0x141722520–0x14172252C` calls `0x1417227F0`. That routine selects the inner operation from the local dispatch header; operation 1 reaches case `0x141722833`, reads the pair's DWORDs, and calls `0x14172D9D0`.
+
+`0x14172D9D0` updates the ID-indexed counter in the dispatcher +0x10 subobject and calls `0x14172D050` with the same first DWORD as EDX. D050 preserves it as `r15d` and searches the D60 root tree at D60+0x00 for that key. This is the immediate key contract relevant to the PartyUserInfo pairs.
+
+There is **no Type-10 dispatch** in this PartyUserInfo wrapper sequence. The Type-10 handler is reached through a separate dispatcher switch case at `0x141722A31–0x141722A4D`, which calls `0x14171B280`; that is not the callsite reached by operation 1 above.
+
+### 17.2 The D60 root key is derived from ConditionGroup fdType through Type-9
+
+The Type-9 dispatcher case at `0x141722A0B–0x141722A27` passes the incoming GroupNum to `0x14172C8A0`. C8A0 then:
+
+1. Searches the ConditionGroup primary map in the resource context (map at resourceContext+0x00) using the incoming GroupNum.
+2. Retrieves the representative row stored for that GroupNum.
+3. Reads the DWORD at row+0x08.
+4. Searches the D60 root tree using that DWORD; if absent, constructs a root entry with that key, and if present, adds/checks the child GroupNum under the existing root.
+
+The ConditionGroup source header is `fdConditionNum,fdGroupNum,fdType,fdOperatorType,fdGoalPoint,fdAccumulative`. The row+0x08 DWORD is therefore `fdType`. The ConditionGroup loader inserts the primary map by row+0x04 (`fdGroupNum`) and skips replacing an existing primary entry when another row has the same GroupNum (`0x14171E58C–0x14171E5F3)); it still sends every row through the secondary aggregate helper `0x141721760`. Thus the primary map used by C8A0 retains the first row encountered for each GroupNum, and the D60 root key is the `fdType` of that first row.
+
+The only direct callsite to C8A0 found in the full executable disassembly is the Type-9 dispatcher case above. The proven chain is therefore:
+
+```text
+ConditionGroup row(s)
+  -> Type-9 supplies fdGroupNum
+  -> C8A0 finds the first primary row for that fdGroupNum
+  -> row+0x08 / fdType becomes D60+0 root key
+  -> D050 receives PartyUserInfo DWORD1 and searches that same root-key space
+```
+
+This is the basis for interpreting PartyUserInfo DWORD1 as a candidate D60/ConditionGroup-`fdType` key in this route. It is **not** a direct lookup by `fdConditionNum`.
+
+### 17.3 The Type-10 / ConditionNum route is distinct
+
+The separate Type-10 dispatcher case at `0x141722A31–0x141722A4D` calls `0x14171B280` with the incoming ID. B280 follows the state-context backpointer to the parent dispatcher, obtains the resource context at parent+0x08, and searches resourceContext+0x20. That secondary index is built by ConditionGroup loader helper `0x141721760` keyed by row+0 (`fdConditionNum`). On a match, B280 clones a 0x50-byte condition record into stateContext+0x10 and calls `0x14171B4B0`, which derives GroupNum values and produces Type-9 messages.
+
+That is a valid ConditionNum lookup contract for Type 10. It does not convert the PartyUserInfo Type-1 operation into a Type-10 message. The four numeric values also happen to be present as ConditionGroup `fdConditionNum` rows, but their values in those rows are different `fdType` values:
+
+| Number | ConditionGroup row when used as fdConditionNum | fdType on that row |
+|---:|---|---:|
+| 27 | Group 34, operator 4, goal 0 | 0 |
+| 28 | Group 34, operator 2, goal 2 | 2 |
+| 48 | Group 40, operator 3, goal 0 | 16 |
+| 93 | Group 41, operator 2, goal 1 | 2 |
+
+This table is evidence of a coincident ConditionNum entry, not evidence that PartyUserInfo operation 1 dispatches as Type 10. The §16 statement that PartyUserInfo IDs should be semantically interpreted as ConditionNum is withdrawn.
+
+### 17.4 Candidate D60 root keys from the current ConditionGroup primary rows
+
+Research ConditionGroup blob remains `153ac214aa96134edf33c6b3d32bf4758f303804`; GroupList blob remains `63760bde61c1836a1bbe0880357c5fddbc4286bb`. A full row scan grouped by `fdGroupNum`, retaining the first row in source order (matching the primary-map duplicate behavior), yields:
+
+| Candidate D60 root key / first-row fdType | GroupNum count | First-row ConditionNum values | Those ConditionNums present as GroupList fdNum |
+|---:|---:|---|---:|
+| 27 | 9 | 12279, 12282, 12285, 12288, 12291, 12294, 12297, 12300, 12303 | 0 of 9 |
+| 28 | 0 | none | 0 |
+| 48 | 16 | 357, 12274, 12497, 15116, 16519, 16857, 18988, 18991, 18994, 18997, 19000, 19003, 19006, 19010, 19013, 19016 | 13 of 16 |
+| 93 | 19 | 12481, 12486, 12491, 36022, 36023, 36024, 36025, 36026, 36027, 36028, 36029, 36030, 36031, 36032, 36033, 36034, 36035, 36036, 36037 | 0 of 19 |
+
+Interpretation limits:
+- These are candidate root keys/group rows available from the current Client resource table, not proof that every group was sent through Type 9 or that the runtime D60 root is fully populated.
+- `fdType=28` appears on secondary rows, but no GroupNum has 28 as its first primary row in this resource scan. Since C8A0 reads the primary representative row, this Type-9 path does not create a root 28 from those secondary rows.
+- D050's GroupList +0x60 membership lookup uses the ConditionGroup aggregate's first ConditionNum. However this lookup is inside a conditional sub-branch (flags/mode and `0x14172DC30` checks); a missing GroupList key skips that sub-branch and proceeds to the separate primary ConditionGroup lookup at `0x14172D2F0`. Do **not** describe the membership result as an unconditional rejection of the entire D050 processing path.
+- Accordingly, the table scan does not prove which PartyUserInfo IDs ultimately create a non-empty D60+0xD50 replay vector. D050 has additional dynamic gates, and the current session has no runtime Client capture showing the active D60 root entries.
+
+### 17.5 Corrected proof boundary
+
+Confirmed:
+- PartyUserInfo's four pairs enter outer dispatch 0 / operation 1, then D9D0 and D050 with the same first DWORD.
+- D050 searches D60+0 using that first DWORD.
+- The Type-9 path that builds D60+0 derives each root key from the primary ConditionGroup row's `fdType` (row+0x08), with GroupNum supplied by Type 9.
+- Type 10 is a distinct route that searches ConditionGroup by `fdConditionNum`; the same numeric values appearing in that table do not change the PartyUserInfo operation's route.
+- D050's GroupList membership lookup is conditional and not a blanket rejection gate.
+
+Still unproven:
+- Which Type-9 GroupNum messages are active for the affected session and which candidate D60 root/child entries exist at runtime.
+- Whether D050 creates a non-empty replay vector for each of the four PartyUserInfo values under the live flags/mode.
+- User-visible meaning of the four `fdType` candidate keys and their relationship, if any, to the 2025 Atelier Event Map UI.
+- The optional CTRLobbyUI listener writer and live stored-procedure result rows.
+
+Next:
+1. Trace the active producer/caller of Type-10 and Type-9 for the affected session; correlate the resulting D60 root/child population with the four PartyUserInfo IDs.
+2. Trace D050's vector builder and type-12/type-15 side effects independently of type-16 replay.
+3. Continue the optional `CTRLobbyUI+0x2D00+0x30` listener-registration trace.
+4. Obtain live `SHOW CREATE PROCEDURE tr_game_db.usp_competitionEvent_partyUserInfo` and representative rows before designing a populated PartyUserInfo serializer fixture.
+
+No Server C#, SQL/DB, or Client resources were changed. No build, DB runtime, Server startup, or live Client test was performed in this batch.

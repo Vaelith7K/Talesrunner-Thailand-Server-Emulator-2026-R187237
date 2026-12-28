@@ -1197,3 +1197,11 @@ Server `CompetitionEvent_PartyJoinOK.cs` matches Client PartyJoinOK parser VA `0
 - Type10 feeds the type16 state context from resourceContext+0x20, a ConditionGroup secondary index keyed by fdConditionNum (built by helper 0x141721760). Type16 consumes the state indexes at dispatcher+0x18.
 - Therefore PartyUserInfo IDs are ConditionNum in this route: 27->group34/type0/op4/goal0; 28->group34/type2/op2/goal2; 48->group40/type16/op3/goal0; 93->group41/type2/op2/goal1. The same numeric values also occur as GroupList fdNum, but GroupList is a separate resourceContext+0x30 tree and is not this path. The earlier GroupList semantic inference/2021 validity conclusion is withdrawn for these PartyUserInfo IDs.
 - Read focused report §16 for the complete static dataflow and remaining proof boundary. Next: trace cloned ConditionGroup record through 0x14171B4B0/type16 UI consumer, continue optional CTRLobbyUI listener trace, then obtain live SP definition/sample rows before serializer edits.
+
+
+### PartyUserInfo ID-domain correction — 2026-12-29 (supersedes prior §16 interpretation)
+- Actual wrapper route: PartyUserInfo pairs -> outer dispatch 0 / operation 1 -> 0x14172D9D0 -> D050. The wrapper does not dispatch Type10.
+- D050 uses DWORD1 to search D60+0. Type9 case calls C8A0 with fdGroupNum; C8A0 retrieves the first primary ConditionGroup row for that group and uses row+0x08 (fdType) as the D60 root key. Primary ConditionGroup map is keyed by fdGroupNum and preserves the first row.
+- Type10 is a separate ConditionNum path through 0x14171B280 -> resourceContext+0x20. The same IDs occurring as fdConditionNum are numeric collisions; they are not the PartyUserInfo operation-1 contract. Use the new report §17, not the prior §16 semantic claim.
+- Table-derived first-row candidates: fdType27=9 groups; fdType28=0; fdType48=16 (13 first ConditionNums also exist as GroupList fdNum); fdType93=19 (none also exist). GroupList membership check in D050 is conditional and is not a blanket reject. Runtime root population/additional gates remain unknown.
+- Next: trace active Type9/Type10 producers and D050 output vectors; continue optional listener registration; obtain live PartyUserInfo SP body/sample rows before serializer changes. No production code/DB/build/live-client test.
