@@ -261,3 +261,70 @@ Next exact work:
 4. Only after the row schema and Client collection semantics are grounded, write a captured-wire acceptance fixture and then adjust the R188607 serializer. Do not patch the flat serializer, insert guessed byte pairs, or seed PartyType/SubPartyType speculatively.
 
 No Server source, SQL/DB row or Client resource was changed. No Release build, DB runtime, Server startup or live Client test was performed in this batch.
+
+
+## 13. MyPoint reuse correction and auxiliary 20-byte vector consumer — 2026-12-29
+
+This section refines two interpretations from §12.4 and records the next level of the item-descriptor consumer trace. It is intentionally conservative about ownership and semantic naming.
+
+### 13.1 `MyPoint` is a reused Client property key, not an Auction-specific identifier
+
+A cross-reference of the string literal at `0x141CD90D0` found multiple independent Client callsites, including `0x1401AFF2B`, `0x14016AA5A`, `0x1401C22F5`, and `0x1401EA1A2`.
+
+At `0x1401AFF2B–0x1401AFFD5`, the Client:
+1. looks up the property named `MyPoint` through helper `0x1416D6E10`;
+2. obtains the item manager through `0x14003B050`, then manager field +`0x98A8`;
+3. requests item IDs `0x4B1` and `0x4B2` through the manager vtable +`0x08`;
+4. reads each returned record's DWORD at +`0x04`, adds the two values;
+5. formats the sum as decimal text and calls the property setter at vtable +`0x30`.
+
+This proves `MyPoint` is a generic/reused property key whose value is set in at least one other code path from a sum of two item counts. It is not unique to PartyUserInfo or Auction. The Auction Popup GUI's `MyPoint1`, `MyPoint2` and `MinPoint` controls remain a useful name-level correlation, but they do not establish that PartyUserInfo's first-list DWORD is an Auction balance. The earlier §12.4 wording should be read only as a possible UI naming correlation, not as a field-semantic assignment.
+
+### 13.2 Record key 20001 and the auxiliary vector input are separate observations
+
+Function `0x1401EA3E4` performs a keyed lookup for record `0x4E21` (20001) through the Client's separate keyed model. When present, it reads the node payload pointer at +`0x28`, checks it, then consults the global state through `0x1401E9D00` and passes that object plus another value into `0x1401C6CA0`.
+
+Separately, the function stores its incoming third argument (`R8`) in `RBX`. It tests the vector begin/end pointers at `[RBX]` and `[RBX+0x08]`; when non-empty, it calls `0x141666230` and then `0x141666610` with that vector. The disassembly does **not** prove that this R8 vector is embedded in the key-20001 payload. These are two paths within the same routine, and their ownership must not be merged without finding the caller/producer.
+
+### 13.3 Wire record stride and the consumer's actual field reads
+
+At `0x141666610`, vector size is computed from `end - begin` using a divide-by-20 sequence. Each iteration:
+- reads the first eight bytes as a packed pair of DWORD values;
+- moves the high DWORD into `R8D`;
+- reads the third DWORD at record +`0x08` into `R9D`;
+- calls `0x141666400` with first DWORD in `EDX`, second DWORD in `R8D`, third DWORD in `R9D`;
+- advances to the next record at stride `0x14` (20 bytes).
+
+The remaining eight bytes of each 20-byte record are not read by this loop. That is a statement about this particular consumer only; other consumers may use those bytes. Do not assign names to the trailing eight bytes from this evidence.
+
+### 13.4 Type dispatcher establishes an item-descriptor processing path, not a reward semantic
+
+At `0x141666400`, the first DWORD selects a switch-like set of accepted numeric cases. For a subset of cases (including 100, 200, 500 and 600), the second DWORD is passed through the item descriptor lookup path:
+- `0x140031CD0` obtains the descriptor manager;
+- `0x140CC5800` resolves by the second DWORD;
+- the resolved descriptor is inspected at +`0x20`;
+- Type-4 descriptors enumerate child descriptor pointers from +`0xD0/+0xD8`;
+- descriptor data at +`0x1C` and the third DWORD are forwarded to `0x141667790`.
+
+Other accepted first-DWORD values are sent to `0x141667670` without that descriptor-resolution path. Therefore the vector consumer demonstrably handles item-descriptor-like records, but this code alone does not prove that all vector records are rewards, identify the semantic name of DWORD1, or define DWORD3 beyond how it is forwarded. The trailing eight bytes remain unread by this particular loop.
+
+### 13.5 Corrected proof boundary
+
+Confirmed:
+- `MyPoint` is reused by unrelated Client code and can be computed from item counts `0x4B1` + `0x4B2`; it is not an Auction-specific field name.
+- Routine `0x1401EA3E4` separately inspects keyed record 20001 and an incoming R8 vector. The vector's producer/ownership is unresolved.
+- The R8 vector has 20-byte records. This consumer uses only the first three DWORDs; item descriptor lookup is demonstrable for a subset of type codes; the last eight bytes are not read here.
+
+Still unproven:
+- Exact producer/caller and owner of the R8 vector.
+- Whether the vector is related to keyed record 20001 at all, or comes from an independent event/update path.
+- Semantic labels for the first/third DWORD and trailing eight bytes.
+- Semantic meaning of MyPoint in the PartyUserInfo-specific route and actual deployed stored procedure values.
+
+Next exact actions:
+1. Find the caller or vtable registration for `0x1401EA3E4` and trace the provenance of argument R8; do not label it as the key-20001 vector until proven.
+2. Resolve the type-specific producer for the first three DWORDs and any other consumer of the trailing eight bytes.
+3. Trace the optional listener writer for `CTRLobbyUI+0x2D00+0x30`.
+4. Obtain live `SHOW CREATE PROCEDURE tr_game_db.usp_competitionEvent_partyUserInfo` plus representative output rows. Only then construct a capture-grounded PartyUserInfo fixture and adjust the Server serializer.
+
+No Server source, DB, or Client resource was changed. No Release build, live DB test, Server startup or live Client test was performed.

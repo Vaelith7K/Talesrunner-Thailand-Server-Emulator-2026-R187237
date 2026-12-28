@@ -1160,3 +1160,10 @@ Server `CompetitionEvent_PartyJoinOK.cs` matches Client PartyJoinOK parser VA `0
 - The second collection and both footer DWORDs independently flow to `0x1401E9FF0`; its global second-map model is `0x142B045F0+0x40`. Numeric record key 20001 gets footer values at payload +0x48/+0x4C. The consumer also cross-looks up first-list data and updates property `MyPoint`.
 - Research Auction Popup GUI contains `MyPoint1`, `MyPoint2`, `MinPoint`; Trading Post Contribution Point Type102 is a separate resource concept and must not be equated with MyPoint.
 - Next: identify the optional listener registration writer and keyed-record implementations (+0x80/+0xA8), then obtain live `usp_competitionEvent_partyUserInfo` definition and representative rows. Do not edit serializer/DB until the row-to-wire contract is grounded. No production source, DB or resource change; no build/client verification.
+
+
+### PartyUserInfo generic property and auxiliary vector caveat — 2026-12-29
+- `MyPoint` is a reused property key: `0x1401AFF2B` independently looks it up, sums count fields from item IDs `0x4B1` and `0x4B2`, and writes the formatted result. It is not Auction- or PartyUserInfo-specific; Auction GUI names are only a naming correlation.
+- `0x1401EA3E4` performs a keyed record-20001 lookup and, separately, processes its incoming R8 vector. Do not assume that vector belongs to the keyed record.
+- The vector consumer `0x141666610` uses 20-byte stride and reads only the first three DWORDs; `0x141666400` resolves item descriptors for a subset of first-DWORD codes. The trailing eight bytes are not used in this specific loop and remain semantically unknown.
+- Next: find the R8 producer/caller and consumers of trailing bytes, trace optional CTRLobbyUI listener registration, then obtain live PartyUserInfo stored-procedure body/results. No production C#, DB, build or live Client change/test.

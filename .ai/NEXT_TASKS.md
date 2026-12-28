@@ -579,3 +579,10 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - Resource cross-check: Auction Popup GUI has MyPoint1/MyPoint2/MinPoint controls. Trading Post Contribution Point (Type102, threshold/ConsumeCondition 1700) is separately declared; do not equate it to MyPoint without further proof.
 - Current state: Client static trace advanced; optional listener writer, record semantics, live stored-procedure body/result rows remain open. No C#/DB change, build or live Client verification.
 - Next: trace `CTRLobbyUI+0x2D00+0x30` registration, keyed-record virtual consumers (+0x80/+0xA8), then capture live `SHOW CREATE PROCEDURE tr_game_db.usp_competitionEvent_partyUserInfo` and sample results. Build a wire fixture before production serializer edits.
+
+
+### 2026-12-29 — PartyUserInfo property/vector semantics tightened
+- Correction: `MyPoint` is a generic Client property string. Function `0x1401AFF2B` uses the same property key for a computed sum of counts from item IDs `0x4B1` and `0x4B2`; Auction GUI name matches alone do not identify PartyUserInfo field semantics.
+- Correction: `0x1401EA3E4` has two separate paths: a lookup of keyed record 20001 and a non-empty vector passed in as R8. Do not call the R8 vector a child of record 20001 without tracing its caller.
+- The R8 vector is 20-byte stride; current loop `0x141666610` reads only DWORD1, DWORD2 and DWORD3, routes them through `0x141666400` and does not read the trailing eight bytes. The dispatcher resolves item descriptors for a subset of first-DWORD cases; not enough to call all records reward entries.
+- Next: identify the `0x1401EA3E4` caller/R8 producer and other trailing-byte consumers; resolve `CTRLobbyUI+0x2D00+0x30` listener writer; obtain live SP body/results before serializer edits. No production or DB changes/build/client proof.
