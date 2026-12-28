@@ -5669,3 +5669,30 @@ Proof boundary: native root control lookup, callback implementation and generic 
 
 ### Remaining proof boundary
 The missing-key Server code defect is addressed. The actual DB row/value/visibility in the user's running environment has not been inspected. The existing diagnostic and one correlated R188607 login/activation capture are required to determine whether the deployed process was using Missing, ServerOnly, ClientVisible wrong value, or ClientVisible 34, and to verify the independent PartyType gate. If both gates pass and raw2169/raw2170 are emitted, continue directly into the activation-time response/parser chain. Do not resume unrelated GUI factory exploration.
+
+
+## 2026-12-28 — G01 raw193 diagnostic source provenance + Atelier GUI reference audit
+
+### Diagnostic improvement
+- Added ServerSettingHolder.R188607UseCompetitionEventRuntimeDefaultApplied; reset at settings-load start, set only when the R188607 missing-key-only memory fallback is inserted.
+- TraceR188607Type47ServerSetting now emits source=R188607RuntimeDefault or source=DatabaseRow in addition to state/value/fdOnlyServerSetting/count/bytes.
+- Purpose: the login log is emitted after fallback application, so without source it could not distinguish a missing-row runtime fallback from a persistent DB row with value 34.
+- No Client packet layout, DB setting, PartyType, LOGIN_OK, shared opcode table, or generic ACK changed.
+
+### Acceptance
+- Updated tools/tests/r188607_type47_gate_source_order_acceptance.js for source-provenance flag lifecycle and per-login source field.
+- Executed exact test body in Functions V8 using GitHub-read files at a coherent source snapshot. Result PASS — source-level JavaScript assertions.
+- Not executed: Node CLI, Windows C# build, GitHub Actions, live DB query, AgentServer process, or live Client.
+
+### Client root-resource audit
+- Research main revision b3d8e191e06aadc5932c1b74cd3066180571bceb has a complete tree (14,745 entries, not truncated).
+- The exact Type47 root GUI gui3/2025_atelier/lobby/2025_atelier_lobby.gui (Blob 5282d6ebec169a4de6b76452642d3c81837b2216) exists.
+- Binary reference scan: 31 file-reference occurrences; all tracked referenced files exist, including the six Atelier PNG assets, common gui/total/1024_baseframe02.png, and two nested 2024 Nightmare GUI resources for Sylinder and SelectMode.
+- Root control names present include MissionBtn, CollectionBtn, SeasonPassBtn, ExchangeBtn, AuctionAdmitBtn, AuctionResultBtn and LotteryBtn.
+- This supersedes the prior dated note in gate report §13 that BaseFrame was absent from that Research snapshot. Current installed Client CPK contents remain unverified.
+
+### Root cause status
+- No basis to alter generic Dialog Factory / root flag: for the ordinary Type47 root descriptor path, the new Dialog base constructor sets bit 0x2 before registry insertion.
+- No evidence that raw2169 Group23 ACK5, raw2170 Auction ACK5 or raw2184 PointGathering ACK is required to render the parent Type47 page. Keep ACK behavior unchanged.
+- Main remaining unknowns: actual PartyType value, whether persisted row overrides usp_login, actual installed Client loadGUI result, and same-session Type47 raw2170 command4 emission.
+- Current priority is to identify whether PartyType is 148/149 before any Type47 root load attempt and collect Client loadGUI failure only if emitted. A command4 packet capture confirms both local gates have passed.
