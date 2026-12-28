@@ -476,3 +476,21 @@ Remember: the exact deployed DB setting and live Client map/PartyType values rem
 - The unresolved first gate is now the effective PartyType at activation (Client +0x9788 accepts 148/149), with actual Client loadGUI return also to be checked. Login source reads usp_login.partyType using GetShort; a positive latest UserCompetitionEventPartyInfo.fdPartyType overrides it. Missing/failed/non-positive DB override preserves usp_login.partyType.
 - Next single-session evidence: TraceR188607Type47ServerSetting including source; PartyType resolution and send logs; Client loadGUI failure (if any); raw2170 command4 capture. A command4 capture proves both local activation guards passed. No command4 capture alone remains ambiguous.
 - Auction ACK5 body shape is documented but authoritative schedule/phase/deadline source is absent. Keep raw2170 capture-only.
+
+
+## 2026-12-28 — G01 final source-acceptance matrix at HEAD e167cfa
+
+All eight G01-focused source-acceptance scripts passed against GitHub-read dependencies from one coherent branch snapshot, HEAD `e167cfa664cd24e219a1f41e9d4b5a6d82c269e1`:
+
+1. `r188607_type47_gate_source_order_acceptance.js` — PASS.
+2. `r188607_itemcollection_group23_type187_acceptance.js` — PASS.
+3. `r188607_tr_auction_raw_dispatch_acceptance.js` — PASS.
+4. `r188607_event_channel_capture_acceptance.js` — PASS.
+5. `r188607_eventchannelbtn_selector_evidence_acceptance.js` — PASS.
+6. `r188607_pointgathering_raw_dispatch_acceptance.js` — PASS.
+7. `r188607_myatelier_itemcollection_reward_capture_acceptance.js` — PASS.
+8. `r188607_tr_auction_server_clock_domain_acceptance.js` — PASS.
+
+Execution method: exact test bodies evaluated in Functions V8 with an in-memory filesystem shim populated by GitHub-read source/report dependencies from the same HEAD. This is static source/report assertion testing only—not Node CLI, Actions, C# Build, DB Runtime, Server Runtime or Live Client.
+
+**Active next step remains runtime evidence, not broad RE:** obtain one session correlated across raw193 source/value/visibility, effective PartyType and PartyUserInfo send, Client loadGUI result if logged, and raw2170 command4. Keep parent page rendering separate from feature-data ACKs. Do not invent parent-page ACKs, hardcode PartyType, or patch the Dialog factory.
