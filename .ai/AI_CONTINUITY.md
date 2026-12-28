@@ -1167,3 +1167,10 @@ Server `CompetitionEvent_PartyJoinOK.cs` matches Client PartyJoinOK parser VA `0
 - `0x1401EA3E4` performs a keyed record-20001 lookup and, separately, processes its incoming R8 vector. Do not assume that vector belongs to the keyed record.
 - The vector consumer `0x141666610` uses 20-byte stride and reads only the first three DWORDs; `0x141666400` resolves item descriptors for a subset of first-DWORD codes. The trailing eight bytes are not used in this specific loop and remain semantically unknown.
 - Next: find the R8 producer/caller and consumers of trailing bytes, trace optional CTRLobbyUI listener registration, then obtain live PartyUserInfo stored-procedure body/results. No production C#, DB, build or live Client change/test.
+
+
+### PartyUserInfo mission-message frontier — 2026-12-29
+- RTTI: 0x142B648D0 is CMissionMsgDispatcher; 0x142A9B050 is separate CGameManager.
+- PartyUserInfo success inserts type-1 IDs/values (48,1),(27,1),(28,1),(93,1). Type 1 increments ID-indexed state, then map replay routes type16 to a nested-state matcher that marks matching slots and may send type17 update. Meanings of IDs are unknown.
+- Optional listener remains unresolved: CTRLobbyUI+0x2D00+0x30, calls +0x40 in PartyUserInfo wrapper and +0x88 in lifecycle method 0x14123F350. Destructor clears +0x2D00; no direct non-destructor field writer found, but helper/alias registrations are not ruled out.
+- Next: verify IDs against current R188607 condition/Atelier definitions; follow indirect listener registration paths; obtain live usp_competitionEvent_partyUserInfo body/results before serializer design. No production code, DB, build or Client change/test.

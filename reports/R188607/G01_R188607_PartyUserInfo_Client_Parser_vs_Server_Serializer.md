@@ -328,3 +328,77 @@ Next exact actions:
 4. Obtain live `SHOW CREATE PROCEDURE tr_game_db.usp_competitionEvent_partyUserInfo` plus representative output rows. Only then construct a capture-grounded PartyUserInfo fixture and adjust the Server serializer.
 
 No Server source, DB, or Client resource was changed. No Release build, live DB test, Server startup or live Client test was performed.
+
+
+## 14. CMissionMsgDispatcher side effects and optional CTRLobbyUI listener xref boundary — 2026-12-29
+
+Client artifact: SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4, ImageBase 0x140000000.
+
+### 14.1 RTTI resolves the message dispatcher and separates CGameManager
+
+The getter at 0x141722140 returns the TLS singleton at 0x142B648D0 and initializes its vtable to 0x141F65028. The vtable's Complete Object Locator at 0x141F65020 references TypeDescriptor 0x142971C40, whose decorated name is .?AVCMissionMsgDispatcher@@. The object at 0x142B648D0 is therefore CMissionMsgDispatcher.
+
+This is distinct from the getter at 0x14003AD40, which returns 0x142A9B050 and whose RTTI TypeDescriptor is .?AVCGameManager@@. 0x14172D9D0 consults CGameManager state; do not misidentify the dispatcher singleton as CGameManager.
+
+### 14.2 PartyUserInfo success inserts four explicit type-1 message records
+
+After the PartyUserInfo lists/footer and the global second-list merge, success wrapper 0x141625C40 gets the CMissionMsgDispatcher singleton and allocates four 8-byte records. The exact DWORD pairs are:
+
+| Pair order | DWORD 1 | DWORD 2 |
+|---:|---:|---:|
+| 1 | 48 (0x30) | 1 |
+| 2 | 27 (0x1B) | 1 |
+| 3 | 28 (0x1C) | 1 |
+| 4 | 93 (0x5D) | 1 |
+
+Each is sent through 0x1417224E0 with EDX=0, XMM2=0, R9D=1 and the pair pointer as the fifth argument. 0x1417224E0 routes that header into type-1 case at 0x1417227F0; case 1 calls 0x14172D9D0 with pair DWORD1 and DWORD2.
+
+For these four nonzero value=1 pairs, 0x14172D9D0 takes its nonzero-value path and increments the per-ID DWORD slot at [CMissionMsgDispatcher+0x10+0x18+id*4] (the method receives the +0x10 subobject as this). It also calls 0x14172D050 to process/notify the state change. The lower-level helper consults CGameManager and event/session state for additional gating. This establishes exact message IDs and update mechanics, not the business names or intended Event/Lobby feature represented by IDs 48, 27, 28 and 93.
+
+### 14.3 Map replay goes through type 16; condition-state handler emits type 17
+
+After inserting the four records, 0x141625C40 calls 0x14172D8D0 when the dispatcher state map at CMissionMsgDispatcher+0x10 is present. The replay routine enumerates the current map and calls 0x1417236B0 for entries. 0x1417236B0 wraps the ID vector and sends message type 0x10 through 0x1417224E0.
+
+The type-16 case at 0x141722B03 calls 0x14171ABD0. Its disassembly shows it:
+- iterates the supplied DWORD ID vector;
+- looks up those IDs through nested ordered-map structures owned by the dispatcher state;
+- resolves a nested indexed state vector and writes 1 into the matched state slot;
+- collects IDs whose state path passes its additional condition checks;
+- if its changed-ID vector is non-empty and the outgoing state route exists, sends a type-0x11 message through 0x1417224E0.
+
+This is consistent with a mission/message-state update-and-notify mechanism based on the RTTI name CMissionMsgDispatcher. It does not prove the user-facing meaning of any ID, which mission/event definition each ID represents, or that the four inserted IDs all become changed entries in every runtime context. Keep the exact code-level sequence separate from semantic assumptions.
+
+### 14.4 Optional CTRLobbyUI listener registration remains unresolved
+
+The success wrapper's optional callback at CTRLobbyUI+0x2D00+0x30, vtable slot +0x40, is still the second dispatch layer whose concrete runtime class is unknown.
+
+Further cross-reference review:
+- CTRLobbyUI singleton object address: 0x142B3DDD0; constructor entry 0x14123B720.
+- PartyUserInfo success wrapper reads CTRLobbyUI+0x2D00 at 0x141625C79, then reads nested +0x30 and invokes slot +0x40.
+- Another CTRLobbyUI lifecycle method at 0x14123F350 reads the same +0x2D00 and nested +0x30, then invokes virtual slot +0x88. This proves the optional object is used by more than one UI callback site, but does not name its class.
+- Destructor helper 0x14123BC10 walks/clears the member structure and writes null to [CTRLobbyUI+0x2D00] at 0x14123BD70.
+- In the full disassembly, direct references using the literal displacement +0x2D00 are reads across the wrapper/lifecycle sites plus that destructor clear. The constructor body inspected does not write this field. No direct non-destructor writer or explicit lea this+0x2D00 registration callsite was found in the current xref pass.
+
+Do not conclude that this optional pointer is always null: an indirect/helper-based registration or object-copy path has not been excluded. The only safe conclusion is that its concrete writer and runtime non-null state remain unproven.
+
+### 14.5 Updated proof boundary and next steps
+
+Confirmed:
+- RTTI identifies the PartyUserInfo post-success message singleton as CMissionMsgDispatcher at 0x142B648D0, distinct from CGameManager at 0x142A9B050.
+- The success wrapper inserts exact type-1 pairs (48,1), (27,1), (28,1), (93,1); the type-1 route increments ID-indexed counter slots before state notification.
+- The dispatcher replays its map through type-16 processing; type-16 handler matches incoming IDs against nested state maps, sets matching state slots to 1, and may emit type-17 change notifications.
+- Optional CTRLobbyUI callback class/writer still unresolved; another lifecycle method uses the same listener's virtual slot +0x88.
+
+Still unproven:
+- Business/resource/database names for message IDs 48, 27, 28, 93 and related numeric keyed records.
+- Whether the type-16 side effect populates a particular Atelier GUI, Event Map section, or another mission state.
+- Concrete class and registration/writer for CTRLobbyUI+0x2D00+0x30.
+- Deployed usp_competitionEvent_partyUserInfo result rows and how they correspond to the first/second collections and the four message IDs.
+
+Next:
+1. Cross-check the four IDs against the authoritative R188607 mission/event condition tables and current Atelier data, but do not assign semantic names based only on numeric coincidence.
+2. Continue tracing the optional listener's construction/registration through helper-based member insertion and the callers of CTRLobbyUI lifecycle methods.
+3. Obtain live SHOW CREATE PROCEDURE tr_game_db.usp_competitionEvent_partyUserInfo and representative rows before designing a populated serializer fixture.
+4. No production serializer/DB patch until the database row schema and captured Client wire grammar can be aligned.
+
+No Server C#, SQL/DB, or Client resource was changed. No Release build, live DB call, Server startup or live Client test was performed.

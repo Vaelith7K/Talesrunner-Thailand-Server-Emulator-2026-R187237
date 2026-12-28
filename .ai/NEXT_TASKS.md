@@ -586,3 +586,10 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - Correction: `0x1401EA3E4` has two separate paths: a lookup of keyed record 20001 and a non-empty vector passed in as R8. Do not call the R8 vector a child of record 20001 without tracing its caller.
 - The R8 vector is 20-byte stride; current loop `0x141666610` reads only DWORD1, DWORD2 and DWORD3, routes them through `0x141666400` and does not read the trailing eight bytes. The dispatcher resolves item descriptors for a subset of first-DWORD cases; not enough to call all records reward entries.
 - Next: identify the `0x1401EA3E4` caller/R8 producer and other trailing-byte consumers; resolve `CTRLobbyUI+0x2D00+0x30` listener writer; obtain live SP body/results before serializer edits. No production or DB changes/build/client proof.
+
+
+### 2026-12-29 — PartyUserInfo mission-message side effects identified
+- RTTI proves singleton 0x142B648D0 is CMissionMsgDispatcher, not CGameManager; latter is 0x142A9B050.
+- PartyUserInfo success inserts type-1 ID/value pairs (48,1),(27,1),(28,1),(93,1); type1 handler increments ID-indexed state and notifies. It then replays map through type16; type16 looks up supplied IDs in nested state maps, marks matching slots 1 and may send type17 changed-ID notification. Business names of IDs unknown; no Event Map UI linkage assumed.
+- Optional CTRLobbyUI listener +0x2D00+0x30 remains unresolved. Lifecycle caller uses slot +0x88 too; destructor clears field, no direct non-destructor writer identified in literal offset xrefs, but helper/alias registration cannot be excluded.
+- Next: resource/mission table crosswalk for IDs 48/27/28/93, deeper optional listener registration trace, then request live stored-procedure body/sample rows to map populated PartyUserInfo wire. No C#/DB patch/build/client test.
