@@ -165,18 +165,19 @@ ok(packetBuilder.includes('ServerSettingList.Where((SettingInfo w) => !w.OnlySer
    packetBuilder.includes('DBInit.GameServerSetting = packetWriter.ToArray()'),
    'raw193 builder must send only Client-visible settings with Int32 count and the two length-prefixed key/value strings');
 
-ok(settingsHolder.includes('EnsureClientVisibleDefaultSetting("useCompetitionEvent", "34");'),
+ok(settingsHolder.includes('EnsureClientVisibleRuntimeDefaultSetting("useCompetitionEvent", "34");'),
    'missing useCompetitionEvent rows must be seeded with the Client-proven Type47 event type 34');
-const clientDefaultStart = settingsHolder.indexOf('private static void EnsureClientVisibleDefaultSetting(');
+const clientDefaultStart = settingsHolder.indexOf('private static void EnsureClientVisibleRuntimeDefaultSetting(');
 const clientDefaultEnd = settingsHolder.indexOf('private static void UpsertRuntimeSetting(', clientDefaultStart);
 const clientDefaultHelper = clientDefaultStart >= 0 && clientDefaultEnd > clientDefaultStart
    ? settingsHolder.slice(clientDefaultStart, clientDefaultEnd) : '';
 ok(clientDefaultHelper.includes('StringComparison.OrdinalIgnoreCase') &&
    clientDefaultHelper.includes('return;') &&
-   clientDefaultHelper.includes('InsertSetting(key, value, onlyServer: false)') &&
+   clientDefaultHelper.includes('ServerSettingList.Add(new SettingInfo') &&
    clientDefaultHelper.includes('OnlyServerSetting = false') &&
+   !clientDefaultHelper.includes('InsertSetting(') &&
    clientDefaultHelper.includes('Value = value'),
-   'the Client-visible Type47 default must be inserted only for a missing key and must be serialized as Client-visible');
+   'the R188607 runtime-only Type47 default must be added only for a missing key and must be Client-visible');
 ok(settingsHolder.includes('EnsureDefaultSetting("competitionEventOn", "true");') &&
    settingsHolder.includes('InsertSetting(key, value, onlyServer: true)'),
    'competitionEventOn must remain a separate Server-only default, not be conflated with useCompetitionEvent');
@@ -186,9 +187,11 @@ const buildClientSettingsAt = settingsHolder.indexOf('BuildClientSettingPacket()
 const loadDbInfoAt = settingsHolder.indexOf('LoadDBInfo();');
 ok(loadSettingsAt >= 0 && clientDefaultAt > loadSettingsAt &&
    buildClientSettingsAt > clientDefaultAt && loadDbInfoAt > buildClientSettingsAt,
-   'the missing-only default must enter the in-memory list before raw193 is built and ServerSettings is parsed');
-ok(!/Update\s+tblserversettinginfo\s+SET\s+fdValue=@v\s+WHERE\s+fdKey=@k/i.test(clientDefaultHelper),
-   'the missing-only default must not overwrite an existing operator-configured value');
+   'the R188607-only missing-key default must enter the in-memory list before raw193 is built and ServerSettings is parsed');
+ok(!clientDefaultHelper.includes('InsertSetting(') && !clientDefaultHelper.includes('MySqlCommand'),
+   'the R188607-only default must stay memory-only and must not leak into the shared database for R187237');
+ok(settingsHolder.includes('if (string.Equals(Conf.ClientProfileId, "R188607", StringComparison.OrdinalIgnoreCase))'),
+   'the Type47 default must be scoped to the selected R188607 runtime profile');
 ok(settingsHolder.includes('EnsureDefaultSetting("competitionEventOn", "true");') &&
    settingsHolder.includes('InsertSetting(key, value, onlyServer: true)'),
    'competitionEventOn must remain a separate Server-only default, not be conflated with useCompetitionEvent');
