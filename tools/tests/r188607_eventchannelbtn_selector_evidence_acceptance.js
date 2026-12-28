@@ -453,8 +453,9 @@ const settingGuardAt = loginManager.lastIndexOf('if (traceR188607Type47)', setti
 ok(settingLogAt >= 0 &&
    settingGuardAt >= 0 &&
    settingLogAt < settingPacketSendAt &&
-   loginManager.includes('state={3} value={4} fdOnlyServerSetting={5}') &&
-   loginManager.includes('clientWireSettingCount={6} logicalOpcode=1200 expectedRaw=193 packetBytes={7}') &&
+   loginManager.includes('state={3} source={4} value={5} fdOnlyServerSetting={6}') &&
+   loginManager.includes('R188607RuntimeDefault') && loginManager.includes('DatabaseRow') &&
+   loginManager.includes('clientWireSettingCount={7} logicalOpcode=1200 expectedRaw=193 packetBytes={8}') &&
    loginManager.includes('"Missing"') &&
    loginManager.includes('"ServerOnly"') &&
    loginManager.includes('"ClientVisible"'),
