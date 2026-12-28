@@ -172,3 +172,16 @@ Confirmed at source/static level:
 Still unproven: semantic names of the first collection's two DWORDs, nested pair keys/values, two footer DWORDs, second collection meaning, callback implementation, actual deployed stored procedure output and Client UI behavior.
 
 Next: resolve vtable target +0x2158 and callback semantics; then obtain live procedure definition/result rows; then write a serializer acceptance fixture based on a captured valid R188607 body before changing production C#. No speculative DB seed or serializer patch.
+
+## 11. Vtable indirection and owner-field trace — 2026-12-29
+
+Re-inspected the exact callback callsite and static references to the relevant field in the SHA-verified Client executable.
+
+- At 0x14079D1FA–0x14079D247, the parser loads this+0x6618, dereferences that object's vtable, reads slot +0x2158, and calls the function pointer. The target is therefore not a direct statically encoded call; it is selected from the runtime interface object's vtable.
+- The failure/cleanup path at 0x14079D2B4–0x14079D2C4 loads the same this+0x6618 object and calls its vtable slot +0x2160. This establishes a paired success/update and failure/cleanup interface dispatch, but does not name either method.
+- The parent object's field setter is the tiny method at 0x1406C3AD0 (mov [rcx+0x6618], rdx; ret). The executable contains its function pointer at .rdata VA 0x141D78268; it is part of a larger function-pointer table with neighboring methods. This proves an explicit setter exists for the interface pointer, but the static pass did not establish the runtime object assigned to it or the concrete slot +0x2158 implementation.
+- A broad xref scan found many unrelated uses of displacement 0x6618 and 0x2158 in other object layouts. They were excluded; matching offsets alone are not class identity. No callback target was assigned from those unrelated sites.
+
+Proof boundary: callback dispatch shape and paired slot are confirmed; concrete vtable address/target, callback semantics, nested map key meanings and footer meanings remain unresolved. No production source or DB change was made. No build or live Client test was run.
+
+Next exact work: identify the runtime object assigned through the setter at 0x1406C3AD0 by tracing its parent-object construction/initialization and setter call path; then resolve the object's vtable slot +0x2158 and paired +0x2160. In parallel, obtain the live SHOW CREATE PROCEDURE tr_game_db.usp_competitionEvent_partyUserInfo and representative rows so the wire fields can be mapped without guessing.

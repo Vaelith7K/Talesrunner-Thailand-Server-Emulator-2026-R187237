@@ -5812,3 +5812,11 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Reconfirmed serializer mismatch for populated rows. `rewardLevel` is widened to DWORD and read as Client child count; following data only has one ReceivedSeasonPassRewardLevel byte and a zero DWORD, not the child byte-pairs plus trailing byte and proper global footer/second-list framing. No field repositioning is safe without actual procedure rows and callback semantics.
 - Fetched current Atelier resource files from Research main (lowercase repo paths). SeasonPass resource: NewSeasonPassKind=19, NewSeasonPassGroup=1, seven RewardList item IDs. MyAtelierCollection: CollectionGroup=23, CollectionType=187. ItemPoint file contains four PartyType148 rows for item IDs 132388/132394/132400/132406 at 100/1000/10000/50000, AddSeasonPassPoint=false. These UI resources do not prove PartyUserInfo nested maps.
 - Updated focused report §§7–10. No production C#, DB, or resource mutation; no live DB procedure query, Release build, Server startup or Client test. Next: resolve callback implementation and obtain live procedure body/results; build serializer fixtures from proven wire data.
+
+## 2026-12-29 — G01 PartyUserInfo callback interface xref follow-up
+
+- Re-inspected parser callback at 0x14079D1FA–0x14079D247: Client loads the interface pointer from parent this+0x6618, then indirect-calls its vtable slot +0x2158.
+- Failure/cleanup path 0x14079D2B4–0x14079D2C4 uses the same interface object's vtable slot +0x2160; this is a paired callback/cleanup interface, not a direct call target.
+- Setter 0x1406C3AD0 stores RDX into parent [RCX+0x6618]; its function pointer is present in .rdata at VA 0x141D78268. This confirms a setter for the interface field, but the runtime assigned object and concrete callback target remain unresolved.
+- Broad displacement xrefs were filtered because many unrelated classes use the same numeric offsets; no class identity or callback semantics were inferred from matching offsets.
+- No production C#, DB or resource change; no Release build or live Client test. Next: trace construction/initialization and setter invocation for the parent object, resolve the assigned interface vtable slot +0x2158 and paired +0x2160, and obtain the deployed usp_competitionEvent_partyUserInfo body/result rows before serializer changes.

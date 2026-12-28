@@ -1145,3 +1145,10 @@ Server `CompetitionEvent_PartyJoinOK.cs` matches Client PartyJoinOK parser VA `0
 - Current flat serializer remains invalid for populated packets: rewardLevel is parsed as child count, but following fields do not provide that many byte pairs + trailing byte; final DWORD does not frame footer DWORDs + second-list count. Empty zero path is only structurally aligned.
 - Current Atelier resources: SeasonPass NewSeasonPassKind=19/NewSeasonPassGroup=1; MyAtelierCollection CollectionGroup=23/CollectionType=187; these do not prove PartyUserInfo maps. PartyType148 remains resource-backed; PartyType149/SubPartyType unproven.
 - Full report: `reports/R188607/G01_R188607_PartyUserInfo_Client_Parser_vs_Server_Serializer.md` §§7–10. No code/DB mutation, build or live Client test. Next: resolve callback target, capture live `SHOW CREATE PROCEDURE` and representative rows, then make a proven serializer fixture.
+
+### Callback interface trace — 2026-12-29
+- Refined the callback boundary: 0x14079D1FA–0x14079D247 loads parent this+0x6618, then indirect-calls interface vtable slot +0x2158.
+- The failure/cleanup path 0x14079D2B4–0x14079D2C4 calls slot +0x2160 on the same interface pointer.
+- Setter 0x1406C3AD0 writes RDX to [RCX+0x6618]; its function pointer is present at .rdata VA 0x141D78268. This confirms the field is explicitly assigned, but does not identify the runtime assigned object or slot target.
+- Numeric-offset xrefs elsewhere were excluded as unrelated class layouts. Concrete callback semantics remain unproven.
+- Next: trace parent construction and setter invocation to identify the assigned interface object and its +0x2158/+0x2160 methods; obtain live usp_competitionEvent_partyUserInfo definition and rows before changing the serializer. No production changes, DB mutation, build or Client test.

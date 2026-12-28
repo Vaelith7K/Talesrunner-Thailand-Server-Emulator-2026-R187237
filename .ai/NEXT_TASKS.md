@@ -564,3 +564,9 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - Current populated serializer still mismatches: widened `rewardLevel` is read by Client as nested child count, but Server then emits only one byte ReceivedSeasonPassRewardLevel plus a DWORD zero, not the required child byte pairs and trailing byte, and its final DWORD cannot replace the two footer DWORDs plus second-list count.
 - Current Atelier SeasonPass resource says NewSeasonPassKind=19, NewSeasonPassGroup=1; MyAtelierCollection resource says CollectionGroup=23 and CollectionType=187; neither proves PartyUserInfo nested-map semantics. ItemPoint resource supports PartyType148 only; four Atelier items, AddSeasonPassPoint=false.
 - Updated focused report §§7–10. No C# or DB mutation, no build or live Client test. Next: resolve callback implementation and obtain live procedure definition/results before serializer patch; no guessed byte pairs, footer values, PartyType149 or SubPartyType seed.
+
+### 2026-12-29 — PartyUserInfo callback interface follow-up
+- The parser callsite 0x14079D1FA–0x14079D247 loads an interface pointer from parent this+0x6618, then invokes its vtable slot +0x2158.
+- The parser failure/cleanup path 0x14079D2B4–0x14079D2C4 invokes slot +0x2160 on the same interface object.
+- Setter 0x1406C3AD0 writes RDX to [RCX+0x6618]; its function pointer appears at .rdata VA 0x141D78268. The assigned runtime object and concrete callback target are still unresolved.
+- Filtered unrelated displacement matches; no class identity or callback semantics were inferred from offset coincidence. Next: trace parent construction/setter invocation, resolve slots +0x2158/+0x2160, then map the live stored-procedure body and representative result rows. No source/DB mutation, build or live Client test.
