@@ -525,3 +525,15 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - Read-only DB inspection script: `database/diagnostics/G01_competition_event_map_readonly.sql`. Run it before proposing any DB row change. It inspects the stored procedure bodies and schema/data candidates without mutations.
 - ACK queue/Client parser acceptance remains unverified. Next: obtain script result sets, then correlate same-session outgoing logical ACK 599/302 and trace their R188607 receive-side parsers. No production code or DB data changed.
 - Full boundary: `reports/R188607/G01_Competition_Event_Map_DB_First_Checkpoint.md`.
+
+
+## 2026-12-28 — G01 PartyJoin R188607 Client contract checkpoint
+
+- Client executable `trgame_unpacked(1).exe` was materialized from Library and SHA-256 verified as `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Static disassembly of Client VA `0x14079D460` confirms PartyJoinOK success ACK: 4-byte status, 16-bit PartyType, 16-bit SubPartyType, 32-bit reward count, then 20-byte reward records. PartyType writes to Client manager +0x9788; SubPartyType writes to +0x978A. Failure branches to the failure callback.
+- R188607 resource `script/eventchannel/eventchannelgameroomui.data` entry 8 (Atelier) confirms `TeamIndex1=148` and room kinds 392–400. Existing Type47 comparator accepts 148/149, but the resource proves only TeamIndex1=148; second PartyType and SubPartyType mappings remain unproven.
+- Excluded old resources: `eventchannelrenewal/eventchanneldata.data` only describes 2022/2023 events; `roomgui/gameroomuichannelpartyjoin.data` has only old 2021/2022 entries; `EssenCompetitionEvent_MapOption.txt` row fdNum=34 is a map-option row (map 5157, 8–8 players), not Server fdEventType=34.
+- Existing Server handler is already reached by raw220/logical1706. It passes `useCompetitionEvent` (34) into `usp_competitionEvent_partyJoin`; missing EventType-34 DB configuration is the current demonstrated DB error, not a missing handler.
+- New evidence report: `reports/R188607/G01_R188607_PartyJoin_Client_Contract_and_DB_Seed_Requirements.md`.
+- Do not seed speculative PartyType 149 or SubPartyType rows. Next: trace Client consumer of the 20-byte reward vector; identify the Client's second PartyType/SubPartyType source; compare PartyJoinOK and PartyUserInfo serializers against their Client parsers; then construct a reversible EventType-34 migration.
+- No production C# or DB mutation, build, DB runtime test or live Client success test was performed.
