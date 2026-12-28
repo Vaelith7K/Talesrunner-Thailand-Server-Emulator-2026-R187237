@@ -165,11 +165,38 @@ ok(packetBuilder.includes('ServerSettingList.Where((SettingInfo w) => !w.OnlySer
    packetBuilder.includes('DBInit.GameServerSetting = packetWriter.ToArray()'),
    'raw193 builder must send only Client-visible settings with Int32 count and the two length-prefixed key/value strings');
 
-ok(!/\b(?:EnsureDefaultSetting|UpsertRuntimeSetting)\s*\(\s*"useCompetitionEvent"/i.test(settingsHolder),
-   'Server must not invent a default/upsert value for useCompetitionEvent without live Client evidence');
+ok(settingsHolder.includes('EnsureClientVisibleDefaultSetting("useCompetitionEvent", "34");'),
+   'missing useCompetitionEvent rows must be seeded with the Client-proven Type47 event type 34');
+const clientDefaultStart = settingsHolder.indexOf('private static void EnsureClientVisibleDefaultSetting(');
+const clientDefaultEnd = settingsHolder.indexOf('private static void UpsertRuntimeSetting(', clientDefaultStart);
+const clientDefaultHelper = clientDefaultStart >= 0 && clientDefaultEnd > clientDefaultStart
+   ? settingsHolder.slice(clientDefaultStart, clientDefaultEnd) : '';
+ok(clientDefaultHelper.includes('StringComparison.OrdinalIgnoreCase') &&
+   clientDefaultHelper.includes('return;') &&
+   clientDefaultHelper.includes('InsertSetting(key, value, onlyServer: false)') &&
+   clientDefaultHelper.includes('OnlyServerSetting = false') &&
+   clientDefaultHelper.includes('Value = value'),
+   'the Client-visible Type47 default must be inserted only for a missing key and must be serialized as Client-visible');
 ok(settingsHolder.includes('EnsureDefaultSetting("competitionEventOn", "true");') &&
    settingsHolder.includes('InsertSetting(key, value, onlyServer: true)'),
    'competitionEventOn must remain a separate Server-only default, not be conflated with useCompetitionEvent');
+const loadSettingsAt = settingsHolder.indexOf('ReadSettingsFromDb();');
+const clientDefaultAt = settingsHolder.indexOf('EnsureClientVisibleDefaultSetting("useCompetitionEvent", "34");');
+const buildClientSettingsAt = settingsHolder.indexOf('BuildClientSettingPacket();');
+const loadDbInfoAt = settingsHolder.indexOf('LoadDBInfo();');
+ok(loadSettingsAt >= 0 && clientDefaultAt > loadSettingsAt &&
+   buildClientSettingsAt > clientDefaultAt && loadDbInfoAt > buildClientSettingsAt,
+   'the missing-only default must enter the in-memory list before raw193 is built and ServerSettings is parsed');
+ok(!/Update\s+tblserversettinginfo\s+SET\s+fdValue=@v\s+WHERE\s+fdKey=@k/i.test(clientDefaultHelper),
+   'the missing-only default must not overwrite an existing operator-configured value');
+ok(settingsHolder.includes('EnsureDefaultSetting("competitionEventOn", "true");') &&
+   settingsHolder.includes('InsertSetting(key, value, onlyServer: true)'),
+   'competitionEventOn must remain a separate Server-only default, not be conflated with useCompetitionEvent');
+ok(gateParams.includes('Client-proven useCompetitionEvent event type 34') &&
+   gateParams.includes('CNetClientManager+0x93C8') &&
+   gateParams.includes('raw193') &&
+   gateParams.includes('atoi(value_string) == 34'),
+   'Type47 regression guard must tie the missing-only Server default to the exact Client raw193 setting gate');
 ok(settingsHolder.includes('case "useCompetitionEvent":') &&
    settingsHolder.includes('ServerSettings.useCompetitionEvent = Convert.ToInt32(serverSetting.Value);'),
    'the separate Server-side useCompetitionEvent mapping must remain distinct from the Client wire filter');
