@@ -5756,3 +5756,28 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Main DB reference dump contains only CREATE DATABASE statements, not actual game schema/procedure definitions. Added read-only SQL diagnostics to inspect procedure bodies, relevant table metadata/rows and event/schedule table names. No mutation statements included.
 - Created `database/diagnostics/G01_competition_event_map_readonly.sql` and `reports/R188607/G01_Competition_Event_Map_DB_First_Checkpoint.md`; updated NEXT_TASKS and AI_CONTINUITY. No production source/serializer/DB changes. No build, live DB, or live Client test.
 - Next: inspect user's read-only SQL result sets, then correlate same-session outgoing ACK logical599/302 with R188607 Client parsers. Do not infer ACK absence from the current request-only log and do not change PartyType again.
+
+
+## 2026-12-28 — G01 PartyJoin Client parser and DB seed evidence
+
+### Client artifact and parser
+- Materialized Library file `trgame_unpacked(1).exe` to the working container. SHA-256 was `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`, matching the previously documented R188607 Client.
+- Disassembled VA `0x14079D460`. The PartyJoinOK success parser reads a 4-byte status and branches to the failure callback if non-zero. On success it reads two 16-bit values into Client manager +0x9788 and +0x978A, then a 32-bit record count and count records of 0x14 (20) bytes. It invokes the event manager vtable +0x2188 with the PartyType, SubPartyType and vector. Failure callback is vtable +0x2190.
+- This establishes ACK field widths/order and record stride only. Reward record field semantics remain unresolved.
+
+### R188607 resources
+- Fetched Research main resource `script/eventchannel/eventchannelgameroomui.data`, blob `59292289933525e04f2045dc4351014e89d68094`. Entry 8 is the 2025 Atelier game room, with `TeamIndex1=148` and room kinds 392–400.
+- Fetched `script/eventchannelrenewal/eventchanneldata.data`, blob `004ac561da69279b16b1d4b0989e06493ca57cea`; it contains only older 2022/2023 entries, so it is not the 2025 Atelier configuration.
+- Fetched `script/eventchannelrenewal/roomgui/gameroomuichannelpartyjoin.data`, blob `586aeead6403c490fe78739b5d0c85e8a44f452b`; it contains older 2021/2022 GUI rows, not Atelier's PartyType/SubPartyType mapping.
+- Fetched `script/eventchannelrenewal/roominfo/essencompetitionevent_mapoption.txt`, blob `a21bcd5dc3ba424eda1fa9fac06cc0441c7214dc`; fdNum=34 is a map-option record for map 5157, 8–8 users. This key is not the Server `fdEventType=34`.
+
+### Server and DB interpretation
+- Current Server `CompetitionEventHandle.cs` already handles PartyJoin and passes `ServerSettings.useCompetitionEvent` (34) to `usp_competitionEvent_partyJoin`. The observed raw220/logical1706 request reached this procedure. This is not a missing-handler or opcode mapping failure.
+- The supplied procedure selects PartyType by fdEventType. Missing EventType 34 means no row, leaving joinPartyType NULL and causing the NOT NULL insert failure.
+- Existing resource proves Atelier TeamIndex1=148, and the separate Type47 comparator permits only PartyType 148/149. It does not prove that 149 is a required second party or identify any SubPartyType. No speculative DB rows were inserted.
+- Existing C# caller expects result set 1: rewardType/rewardItem/rewardCount; result set 2: joinPartyType/SubPartyType. This must be compared to the actual Client serializer before any handler rewrite.
+
+### Actions and proof boundary
+- Created `reports/R188607/G01_R188607_PartyJoin_Client_Contract_and_DB_Seed_Requirements.md` and appended the G01 frontier to NEXT_TASKS and AI_CONTINUITY.
+- No production C# or DB mutation; no Release build, live DB query or Client success test.
+- Next exact Client callsite: consumer invoked via event manager vtable +0x2188 from `0x14079D565`; then identify the second PartyType/SubPartyType resource loader and compare PartyJoinOK/PartyUserInfo serializer bodies with the Client parsers.
