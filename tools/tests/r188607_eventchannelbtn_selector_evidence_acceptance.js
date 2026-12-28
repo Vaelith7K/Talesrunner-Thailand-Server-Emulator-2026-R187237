@@ -642,8 +642,8 @@ ok(native.includes('## 28. 2026-12-27 — State-refresh selector code is randomi
    'Native NameDispatch preserves the distinct manager refresh and EventChannelBtn click paths');
 ok(frontier.includes('## 43. 2026-12-27 — Randomized-slot selector state and dual Event Channel activation routes') &&
    frontier.includes('not a time bucket') &&
-   frontier.includes('selected-name child-context') &&
-   frontier.includes('0x14162007B'),
+   frontier.includes('selected-name second phase using child-context +0x40') &&
+   frontier.includes('0x1410629C0') && frontier.includes('0x14124322C'),
    'Frontier supersedes random-pool/time-bucket interpretations and preserves the open input edge');
 ok(selector.includes('## 11.5 Internal selector-state store — not a schedule or random channel picker') &&
    selector.includes('0x1419FFE40') &&
