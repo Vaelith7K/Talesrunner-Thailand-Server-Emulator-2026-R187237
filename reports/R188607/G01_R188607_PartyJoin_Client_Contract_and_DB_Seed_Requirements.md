@@ -110,3 +110,36 @@ The existing procedure and C# caller have two important contracts to verify befo
 - Server dispatch/handler/procedure call path: confirmed from current Server source.
 - Exact second PartyType, SubPartyType rows, reward record semantics, live DB seed, serializer compatibility, C# build and live Client success: not yet confirmed.
 - No production C# or DB mutation was made in this investigation.
+
+
+## 9. Follow-up: Server PartyJoinOK serializer matches the Client parser
+
+The current Server serializer `AgentServer/AgentServer.Packet.Send/CompetitionEvent_PartyJoinOK.cs` was fetched and compared against Client VA `0x14079D460`.
+
+The Server writes:
+1. result as Int32;
+2. PartyType as Int16;
+3. SubPartyType as Int16;
+4. reward count as Int32;
+5. each reward as five Int32 values: `type, id, count, int.MaxValue, 0`.
+
+This matches the Client parser's header widths/order and 20-byte record stride. The Client downstream reward-vector consumer at VA `0x141666610` advances each record by 0x14 bytes and passes only the first three DWORDs (record +0x00, +0x04, +0x08) to `0x141666400`; the final two DWORDs are not read by this consumer. Thus the current 5-Int32 row is structurally compatible with the observed consumer. Do not rewrite PartyJoinOK serialization as a fix for the NULL fdPartyType error.
+
+The Client PartyUserInfo parser at VA `0x14079CC00` is a separate, more complex path; its Server serializer must remain separately verified. A correct PartyJoinOK does not prove the subsequent PartyUserInfo payload is accepted.
+
+## 10. Additional R188607 resource cross-check — PartyType 148
+
+Three more Research resources were fetched in full:
+
+- `script/clientiteminfo/essencompetitionevent_itempoint.txt` (blob `c09f2a1c6b14c18e4502396b421df2be046a4ef8`) has four Atelier-era item-point rows for PartyType 148: item IDs 132388, 132394, 132400 and 132406 with point values 100, 1000, 10000 and 50000. No PartyType 149 row exists in this file.
+- `script/essencompetitioneventwinnerreward.txt` (blob `061dd1dbb01d9b81ac65c735f7aaa29f290677a4`) has 38 data rows and no fdEventType 34 row.
+- `script/essencompetitionpointreward.txt` (blob `44eccb67288a0b9a35202cfbdfc0611cffb75a1d`) has 816 data rows and no fdCompetitionType 34 row.
+
+These negative results show the legacy reward resources do not provide a ready-made EventType/CompetitionType-34 reward definition. They do not prove that the new EventType-34 PartyJoin must return reward rows; the procedure's actual reward result set and Client callback semantics still need tracing. The four item-point rows strengthen the evidence that PartyType 148 is a live Atelier identifier, but do not establish PartyType 149's role or any SubPartyType mapping.
+
+### Updated implementation conclusion
+
+- Existing PartyJoinOK serializer is structurally aligned; leave it unchanged unless a later parser trace identifies a concrete mismatch.
+- The current failure remains a DB seed/procedure data problem: EventType 34 has no matching PartyType row.
+- PartyType 148 is now supported by two independent Client resources: Atelier GameRoomUI `TeamIndex1=148` and four `EssenCompetitionEvent_ItemPoint` rows. PartyType 149 is only within the Type47 gate interval; no independent resource row has been found for it yet.
+- Next exact work remains Client PartyUserInfo parser/serializer comparison, downstream reward callback trace, and locating the authoritative current party/subparty source. No speculative EventType-34 seed yet.
