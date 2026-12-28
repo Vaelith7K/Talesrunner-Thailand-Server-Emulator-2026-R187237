@@ -821,3 +821,41 @@ The next live test should use one connection/session and correlate:
 `TraceR188607Type47ServerSetting` (including `source`), `R188607 Type47 PartyType resolution`, `R188607 Type47 gate context queued`, any Client `loadGUI` failure message, and whether raw2170 command4 is emitted. If command4 appears, the two Type47 activation guards passed; investigate subsequent feature data only if it is the reported blank component. If command4 does not appear, do not infer which gate failed without the PartyType and Client-load evidence.
 
 No generic factory, shared opcode, generic ACK, LOGIN_OK byte, PartyType value, database row, or non-G01 implementation was changed in this resource audit. No Windows build, Actions run, deployed DB query or live Client test was performed.
+
+
+## 22. 2026-12-28 — G01 regression matrix after root-cause refocus
+
+The eight G01-focused acceptance scripts were executed against GitHub source/report files fetched from the same exact branch snapshot:
+
+- Branch: `work/r187237-room-inner-opcode-compat`
+- Snapshot HEAD: `e167cfa664cd24e219a1f41e9d4b5a6d82c269e1`
+
+| Acceptance test | Blob SHA at test snapshot | Result |
+|---|---|---|
+| `tools/tests/r188607_type47_gate_source_order_acceptance.js` | `d4f80fa5e25b25a89001f0f4e805265c8af65ad7` | PASS |
+| `tools/tests/r188607_itemcollection_group23_type187_acceptance.js` | `6625b3eacfc245696d0dfaf9c471fd001fba350a` | PASS |
+| `tools/tests/r188607_tr_auction_raw_dispatch_acceptance.js` | `a3bcc3f5116f7b9dd42cee0ee1e7f35284478973` | PASS |
+| `tools/tests/r188607_event_channel_capture_acceptance.js` | `83ad372e5a9b08ca09459b331e10514befaff886` | PASS |
+| `tools/tests/r188607_eventchannelbtn_selector_evidence_acceptance.js` | `1134c442c7868eb47b5368c4a48dc7e775baca66` | PASS |
+| `tools/tests/r188607_pointgathering_raw_dispatch_acceptance.js` | `56f5917caf0086975c9317d9ecffe872c8333dc9` | PASS |
+| `tools/tests/r188607_myatelier_itemcollection_reward_capture_acceptance.js` | `4dec6f916c28d7ec967b7bc07083b00243161380` | PASS |
+| `tools/tests/r188607_tr_auction_server_clock_domain_acceptance.js` | `190b5f06a5c2509263b4e9a701e097abdb1770fe` | PASS |
+
+**Execution method:** each exact JavaScript test body was evaluated in the Functions V8 runtime. Test files and dependencies were fetched from the same GitHub branch HEAD and supplied through an in-memory `fs/path` shim. This is source-level assertion execution only.
+
+**Not performed:** Node CLI, GitHub Actions, Windows/C# build, deployed Database query, AgentServer process startup, Client memory inspection, runtime packet capture, or live R188607 click test. The selector acceptance is a static report/source-boundary guard; PASS does not prove that the visible GUI click or Type47 activation works in the installed Client.
+
+### What this matrix establishes
+
+- The raw193 missing-key runtime fallback remains R188607-scoped, memory-only, Client-visible and missing-key-only.
+- The setting-source diagnostic and PartyType/login source-order guards remain consistent.
+- Existing Group23→CollectionType187 dispatch remains covered.
+- TR Auction raw2170 remains isolated from legacy Thank Offering; no guessed Auction ACK is enabled.
+- EventChannelRenewal raw capture, PointGathering capture, My Atelier reward capture and Server-time-domain source guards remain intact.
+- The selector evidence guard now checks the latest Frontier/Continuity/Next Tasks wording and keeps unresolved input-registration and row-selection edges explicit.
+
+### Root-cause status remains conditional
+
+The source-level missing-key branch is addressed, but the user's deployed DB may have an existing ServerOnly or wrong-value row, and the actual effective PartyType is still unknown. The Atelier root GUI and its referenced resources are present in Research, but installed CPK parity and runtime `loadGUI` success remain unverified.
+
+Continue with one correlated R188607 login/activation session: capture `TraceR188607Type47ServerSetting` including `source`, PartyType resolution and PartyUserInfo send logs, Client `CTRUserInterface::loadGUI failed!` output if any, and raw2170 command4. A same-session command4 capture proves that Type47 passed its local activation gates and reached the feature-request stage; absence alone is inconclusive.
