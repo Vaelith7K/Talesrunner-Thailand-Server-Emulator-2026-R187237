@@ -515,3 +515,13 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - The pre-patch exporter tools/gen_client_opcode_maps.js was executed in an isolated V8 test harness against the exact fetched profile source files. It generated all 12 expected output files in an in-memory filesystem, with counts matching the committed manifests for R187237 and R188607. This is generator execution, not a local Node CLI run or disk write.
 - Exact source-to-file parity for all 12 committed mapping files passed. Both new JS acceptance files and the generator pass JavaScript syntax compilation; the R188607 protocol acceptance test also passes syntax compilation after fixing a pre-existing duplicate const declaration.
 - GitHub Actions returned no workflow runs or status checks for the latest commit. MSBuild, deployed startup, output-directory copy verification and Live Client validation remain pending.
+
+
+## 2026-12-28 G01 — Party Info / Today Game DB-first checkpoint
+
+- Confirmed raw1280/logical598 and raw1682/logical301 already dispatch in `ClientConnection.cs` to `CompetitionEventHandle.Handle_GetPartyPointInfo` and `Handle_TodayGameInfo`; do not add duplicate handlers.
+- Party Info calls `usp_competitionEvent_partyInfo`; exceptions are caught and can produce an empty list. Actual procedure body is not in the tracked main DB dump.
+- Today Game response is currently hardcoded in `CompetitionEvent_TodayGameInfo.cs` and does not consult DB. Do not expect DB edits to alter this serializer.
+- Read-only DB inspection script: `database/diagnostics/G01_competition_event_map_readonly.sql`. Run it before proposing any DB row change. It inspects the stored procedure bodies and schema/data candidates without mutations.
+- ACK queue/Client parser acceptance remains unverified. Next: obtain script result sets, then correlate same-session outgoing logical ACK 599/302 and trace their R188607 receive-side parsers. No production code or DB data changed.
+- Full boundary: `reports/R188607/G01_Competition_Event_Map_DB_First_Checkpoint.md`.
