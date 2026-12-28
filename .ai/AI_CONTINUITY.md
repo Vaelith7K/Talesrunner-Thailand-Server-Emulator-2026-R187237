@@ -1111,3 +1111,14 @@ A command4 capture means both Type47 local activation guards passed. If present,
 At branch HEAD `f43f1049c93486dddba68da0c6211de3d0f2f8d7`, raw1280/logical598 and raw1682/logical301 already have active `ClientConnection.cs` switch routes. Party Info calls `usp_competitionEvent_partyInfo` and serializes result columns partyType/point/userDiffPercent; its catch path can return an empty list. Today Game uses a hardcoded serializer with one row and DateTime.Today/next-day timestamps; it has no DB source. The main DB reference dump does not contain the tr_game_db schema/procedure payload, so no actual DB values can be safely inferred.
 
 Read-only DB script: `database/diagnostics/G01_competition_event_map_readonly.sql`. Detailed evidence and proof boundary: `reports/R188607/G01_Competition_Event_Map_DB_First_Checkpoint.md`. Do not add duplicate handlers or change PartyType again. Next discriminator is the actual stored procedure definition/results plus same-session outgoing ACK 599/302 and Client parser acceptance. No production code, DB row, or serializer changed; no build/live test.
+
+
+## 2026-12-28 — PartyJoin Client contract / EventType-34 DB frontier
+
+Focused report: `reports/R188607/G01_R188607_PartyJoin_Client_Contract_and_DB_Seed_Requirements.md`.
+
+Client executable SHA-256 verified: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. PartyJoinOK parser at VA `0x14079D460` reads status DWORD, PartyType WORD → manager +0x9788, SubPartyType WORD → +0x978A, reward count DWORD, then 20-byte reward records. The reward record semantics remain open; next Client callsite is the consumer invoked through the event manager vtable +0x2188 from `0x14079D565`. The failure callback is vtable +0x2190.
+
+R188607 resource `script/eventchannel/eventchannelgameroomui.data` entry 8 identifies 2025 Atelier and `TeamIndex1=148`, room kinds 392–400. Type47 gate accepts 148/149, but do not assume a second DB PartyType=149 from the upper bound. The old renewal resources do not define Atelier's missing Party/SubParty seed. In particular, map-option fdNum=34 is unrelated to Server fdEventType=34.
+
+Server source already dispatches PartyJoin and passes runtime `useCompetitionEvent=34` to `usp_competitionEvent_partyJoin`. The observed NULL fdPartyType error follows from absent EventType-34 configuration. Next: trace the reward vector consumer; find the exact second PartyType/SubParty resource/loader; fetch the full PartyJoinOK and PartyUserInfo serializers and compare parser order; only then seed DB and modify procedure/handler if a demonstrated mismatch exists. No C# or DB mutation and no build/live test in this checkpoint.
