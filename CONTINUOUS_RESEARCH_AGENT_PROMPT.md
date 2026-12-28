@@ -318,3 +318,12 @@ Client Type47 activation ส่ง:
 หาก Gate A/B ถูกปิดด้วย Source แล้ว ให้หาหลักฐาน Runtime ที่มีอยู่ก่อน ถ้ายังไม่มีก็ทำ Source/Acceptance/Build ต่อในสิ่งที่ทำได้ และเตรียมรายการ Log ที่ต้องใช้จากการทดสอบครั้งเดียวให้ชัดเจน ไม่วนกลับไปทำ RE ทั่วไป
 
 **คำสั่งสำคัญที่สุด: ทำงานต่อเนื่องเป็นรอบใหญ่ ลงมือแก้ไขและตรวจสอบจริงบน GitHub ยึดสาเหตุที่ทำให้ Event Page ไม่เปิดเป็นหลัก อย่าหยุดรายงานเรื่องเล็ก ๆ อย่าทำ RE กว้างโดยไม่เกี่ยวกับจุดเสีย และอย่าให้ผู้ใช้ต้องคอยกระตุ้นให้ดำเนินการต่อทุกครั้ง**
+
+
+## Client-version-specific opcode pre-patch architecture (2026-12-28)
+
+- Every Client version must have independent Agent outer RX, Agent outer TX, Room inner RX and Room inner TX map files under protocol-maps/<ClientProfileId>/. Agent also has separate broad and approved RX/TX assets. Never derive TX from RX at runtime and never borrow entries from a different Client profile.
+- Agent runtime selects the folder only by explicit ClientProfileId through ClientOpcodeMappingCatalog. Room runtime selects the same ClientId folder through RoomOpcodeTranslator. Missing, malformed or duplicate-source maps must fail closed. The no-profile resolver overloads must never silently default to R187237.
+- Add future pre-patch profiles by preserving versioned Client evidence, adding the profile's Agent opcode table and Room translator source paths to tools/gen_client_opcode_maps.js, then generating the six files. Wildcard project Content items package map files without adding per-profile csproj entries.
+- Verify broad and approved RX/TX independently. Do not assume the directions have equal counts, do not reverse a direction to make a table, and do not treat map presence as handler/body/ACK support.
+- R188607 test mode continues forcing RX/TX/Broad on. Keep G01 Lobby Event as the active feature queue; this mapping isolation work is a minimal protocol infrastructure dependency, not permission to start other feature groups.
