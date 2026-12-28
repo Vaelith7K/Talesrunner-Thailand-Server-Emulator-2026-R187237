@@ -655,16 +655,14 @@ ok(nextTasks.includes('G01 follow-up: source-aware raw193 diagnostics and Atelie
    nextTasks.includes('raw2170 command4') &&
    nextTasks.includes('Do not invent ACKs'),
    'NEXT_TASKS prioritizes the current Event Page root-cause discriminator over stale selector RE tasks');
-ok(continuity.includes('G01 selector-code manager is randomized-slot storage') &&
-   continuity.includes('getters `0x140CA0E90` / `0x140CA0E20`') &&
-   continuity.includes('not a time bucket') &&
-   continuity.includes('No Server, DB'),
-   'AI Continuity carries corrected manager semantics and no-change boundary');
-ok(worklog.includes('G01 selector-code manager data-flow and state-refresh split') &&
-   worklog.includes('storage location on each write') &&
-   worklog.includes('0x141059CD0') &&
-   worklog.includes('0x141243039'),
-   'worklog preserves manager disassembly and two-route distinction');
+ok(continuity.includes('Latest G01 continuation: source provenance and root GUI file closure') &&
+   continuity.includes('PartyType comparator: Client +0x9788') &&
+   continuity.includes('raw2170 command4'),
+   'AI Continuity resumes from the current Event Page gate/resource frontier');
+ok(worklog.includes('G01 raw193 diagnostic source provenance + Atelier GUI reference audit') &&
+   worklog.includes('No evidence that raw2169 Group23 ACK5') &&
+   worklog.includes('same-session Type47 raw2170 command4 emission'),
+   'AI Worklog preserves current root-cause evidence and avoids synthetic parent-page ACKs');
 
 
 const separatedCallbacks = frontier.includes('## 46. 2026-12-27 — Separate GUI named-control callbacks') &&
