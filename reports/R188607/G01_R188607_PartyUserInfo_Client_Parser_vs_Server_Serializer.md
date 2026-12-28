@@ -95,3 +95,44 @@ No Server source, DB row, stored procedure, or Client resource was changed in th
 5. Separately continue the EventType-34 DB seed work: PartyJoin currently passes `useCompetitionEvent=34`, while the supplied `GameDataCompetitionEventInfo` rows did not contain fdEventType 34. Do not seed PartyType 149 or SubPartyType values without authoritative current Atelier evidence.
 
 Related prior report: `reports/R188607/G01_R188607_PartyJoin_Client_Contract_and_DB_Seed_Requirements.md`.
+
+
+## 7. Deeper byte-level trace addendum — 2026-12-29
+
+The parser was re-disassembled from the SHA-verified executable with instruction addresses retained. This refines the nested grammar in §3:
+
+### First collection
+
+- Top-level count is a DWORD.
+- Each top-level entry begins with a one-byte outer key.
+- It then reads two DWORD scalar values.
+- It then reads a DWORD child count.
+- Each child iteration reads two one-byte values. The Client builds a nested byte-key → byte-value map under the outer one-byte key.
+- After the child loop, the outer key and the two DWORD scalar values are inserted into the first collection's Client-side structure.
+
+The two DWORD scalar values are not semantically named by this disassembly alone. Do not label them point/accPoint without tracing the callback/producer.
+
+### Footer and second collection
+
+After the first collection, parser reads two DWORD footer values (at `0x14079CFE6–0x14079D005`) and then a DWORD count for the second collection (`0x14079D048–0x14079D05B`).
+
+Each second-collection entry reads a one-byte outer key, a DWORD child count, then that many pairs of one-byte values. The Client constructs a second outer-key → nested byte-key/byte-value map. The child pair is packed into a 16-bit value when inserted (`0x14079D1C4–0x14079D1CE`).
+
+### Callback call contract
+
+At `0x14079D1FA–0x14079D247`, the parser invokes the function pointer at event-manager vtable offset `+0x2158`. Arguments include PartyType in EDX, pointers to the two DWORD locals captured from the last first-collection entry in R8/R9, the two footer DWORDs in stack arguments at `[rsp+0x20]` and `[rsp+0x28]`, and the second collection object pointer at `[rsp+0x30]`. The first collection object is maintained in the parser's local container and is not obviously passed as a standalone callback argument in this call sequence. The precise semantic names and ownership of these values remain unproven; preserve this distinction rather than guessing from Server property names.
+
+### Consequence for current serializer
+
+Current Server populated-row format (`eventType byte`, `point DWORD`, `accPoint DWORD`, `rewardLevel DWORD`, `ReceivedSeasonPassRewardLevel DWORD`, `zero DWORD`) is still incompatible with the observed byte grammar: Client expects the first DWORD after the two scalar DWORDs to be a child count, then child byte pairs, then the next outer entry. It does not expect two further DWORDs per row. The serializer's final DWORD cannot substitute for the two footer DWORDs plus second-list count in the populated case.
+
+The empty path remains structurally aligned at the byte-count level: first count zero, then two zero footer DWORDs, then second count zero. This remains static layout evidence only.
+
+No callback semantic names, DB columns, PartyType/SubPartyType seed values, or replacement serializer fields are inferred in this addendum. No code, DB, or Client resources were changed; no build or live test was run.
+
+## 8. Exact pending evidence
+
+1. Resolve the concrete event-manager vtable target for slot `+0x2158` in this Client build and inspect the callback's use of the two first-collection DWORDs, two footer DWORDs, and second collection.
+2. Find the authoritative Client resource/loader that populates the nested byte maps; search current Atelier resources rather than older 2021–2023 renewal tables.
+3. Obtain the live `SHOW CREATE PROCEDURE tr_game_db.usp_competitionEvent_partyUserInfo` and representative result sets. The tracked diagnostic script already includes this statement; no live DB connection is available from this session.
+4. Only then map stored-procedure outputs to wire fields and implement/test a corrected populated serializer.
