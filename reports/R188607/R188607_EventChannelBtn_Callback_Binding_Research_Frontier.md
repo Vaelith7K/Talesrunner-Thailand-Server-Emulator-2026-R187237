@@ -1316,3 +1316,91 @@ Client executable SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358
 Trace the construction/attachment path that yields the event-source pointer `CGUIControl+0x460`, then find the code that mutates that object's begin/end vector at `+0x170/+0x178`. Work backwards from the `+0x460` subobject constructor/vtable and from all writes to the matching vector fields. Keep the separate named-control `+0x1E0) callback mechanism out of this path. After the actual registration owner is identified, correlate the specific `EventChannelBtn` and `2025Atelier` control instances with their respective listener entries.
 
 **Verification boundary:** static PE disassembly and RTTI/string inspection only. No Server source, protocol, opcode, ACK, DB, runtime configuration or other profile changed. No Windows build, live Client input test, deployed Server test or DB runtime test was performed.
+
+
+## 47. 2026-12-28 — CGUIButton CommandTarget dispatch and EventChannelBtn name resolution
+
+### Evidence identity
+
+- Target Client: R188607.
+- Client executable SHA-256: `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Research snapshot: `Vaelith7K/TalesRunner-R188607-Server-Research`, main `b3d8e191e06aadc5932c1b74cd3066180571bceb`.
+- Root Lobby resource: `gui/lobby/lobby.gui`, Blob `e953f3c82345410055149b2c73b13e2387805e8d`, two ImageButton records named `EventChannelBtn` (name offsets 2,363 and 51,103; record starts 2,348 and 51,088).
+
+### A. CTRLobbyUI is a CCommandTarget through its base chain
+
+- `CTRLobbyUI` constructor `0x14123B720` calls `IntTRUserInterface` constructor `0x141025540` at `0x14123B762`.
+- `IntTRUserInterface` constructor enters `CTRCommonUIBase` constructor `0x1413E09B0` at `0x14102555A`.
+- `CTRCommonUIBase` constructor enters `CCommandTarget` constructor `0x1419D1C50` at `0x1413E09CC`.
+- The Lobby singleton storage address is `0x142B3DDD0`; the singleton construction path is not evidence that its generated command ID is a particular constant. Do not infer an ID from global construction order alone.
+
+### B. CCommandTarget ID and target-pointer registration
+
+- `CCommandTarget::CCommandTarget` obtains `CCommandManager` through `0x14022EB10` at `0x1419D1C6E`.
+- If the free-slot pool is non-empty, it removes a slot through `0x140132FA0` at `0x1419D1C90`, increments that slot's generation value, and encodes the full ID as `(generation << 15) | slot` (sequence `0x1419D1C99–0x1419D1CC5`).
+- It stores the generated ID at `CCommandTarget+0x08` (`0x1419D1CD0`) and calls registration helper `0x1419D2370` (`0x1419D1CE2`).
+- Helper `0x1419D2370` masks the low 15 bits of the ID and stores the target pointer in the CCommandManager target-pointer vector rooted at `+0x40` (write at `0x1419D2526`). The vector is grown as needed. This is the target-object registry consumed by the GUIButton proxy below.
+- CCommandManager initialization establishes a 0xFA0 (4,000) generation/slot table; each slot begins with its slot index and generation value 1 (loop around `0x1419D25F0–0x1419D2613`). The target ID generation/slot fields are not the Lobby GUI control ID.
+
+### C. CGUIButton proxy validates button+0x208 and calls the target
+
+Native proxy `0x1416ECA40`:
+
+1. Obtains `CCommandManager` through `0x14022EB10` at `0x1416ECA58`.
+2. Reads the button's 32-bit command ID from `CGUIButton+0x208` at `0x1416ECA5D`.
+3. Extracts the low 15-bit slot at `0x1416ECA6F`, validates the full ID against the generation/ID table rooted at Manager `+0x18` at `0x1416ECA80`, and resolves the target pointer from Manager `+0x40` at `0x1416ECA8A`.
+4. Copies the two 32-bit input wrappers into distinct stack temporaries: the GUIControlID and CCommandID. It calls the resolved target's virtual slot `+0x28` at `0x1416ECAAC`, with the addresses of those two temporaries in RDX/R8.
+5. If the ID is invalid or the target pointer is absent, it resets `button+0x208` to the invalid sentinel and invokes the fallback route at `0x1416ECADA`.
+
+This statically establishes the click-dispatch ABI: GUIButton command ID → CCommandManager target slot → target vtable `+0x28`, with GUIControlID and CCommandID delivered separately. It is not a live click test.
+
+### D. Descriptor factory separates CCommandID from GUIControlID
+
+- Generic GUI control descriptor handler `0x14002E520` reads the intermediate descriptor DWORD at `+0x08` and copies it into `CGUIButton+0x208` at `0x14002E95C–0x14002E95F`. This is the CCommandID field consumed by the proxy.
+- The same handler separately reads intermediate descriptor DWORD at `+0x10` at `0x14002E96A`, obtains GUI Control Manager `0x141702710` (`0x14002E965`), and registers that value through `0x1416F31A0` (`0x14002E988`).
+- Therefore descriptor `+0x08` (button CCommandID) and `+0x10` (GUIControlID) are separate values and separate registries. The code that transforms serialized `ImageButton` data into this intermediate descriptor, including the actual values for the two `EventChannelBtn` records, has not yet been connected.
+
+### E. CTRLobbyUI receives the two IDs and resolves the actual control name
+
+- `CTRLobbyUI::onButtonClick` is the primary Lobby target callback at `0x141242760` (vtable slot `+0x28`). Its entry preserves the two wrapper arguments separately: RDX (GUIControlID) and R8 (CCommandID).
+- It validates the first argument through GUI Control Manager `0x141702710` at `0x1412427F6`, checks the Manager `+0x50` ID table at `0x14124280F–0x141242817`, then resolves the control node through Manager `+0x78` and takes the name string at node `+0x60` (`0x141242819–0x141242856`).
+- It compares the resolved name against the exact `EventChannelBtn` literal at VA `0x141EFA650` (comparison callsite `0x141242FCC`).
+- In the matching branch it tests Lobby state `[this+0xF40] == 9` at `0x141242FEA`; equality exits before selector activation. Otherwise it resets the state, clears overlay, calls wrapper mode 2 via `0x14122EA70`, and calls selector builder `0x1410620D0` with EDX=1 at `0x141243039` when child context `+0x2C80` exists.
+
+This closes the native **target callback → GUIControlID → EventChannelBtn name → selector builder** route. It does not identify the actual target CCommandID assigned to the control or prove either duplicate descriptor's active runtime identity.
+
+### F. allocCommandID / setCommandID named mapping is a separate unresolved link
+
+- Script API `allocCommandID` is native method `0x1418A9CF0`; its registration name string is at `0x141F899F8`. It searches the CCommandManager name tree at `+0x78`; when the name is absent it increments Manager `+0x88` at `0x1418A9E25` and inserts the new name/value via `0x14191F940` at `0x1418A9E44`. Existing entries return the value stored at node `+0x40`.
+- CCommandManager constructor initializes the Manager `+0x88` named-command counter to decimal 100,000 at `0x1419D2094`.
+- Script API `setCommandID` is native method `0x1418B66F0`. It validates a GUIControlID in GUI Control Manager, then searches the CCommandManager name tree at `+0x78`, returning node `+0x40` at `0x1418B68DF`. Its diagnostic string is `setCommandID(%d, ) : cannot find gui control.` at VA `0x141F8BBD0`; the registered API name is a separate string in the binder table.
+- These methods establish a name→numeric-value map and a GUIControlID-aware lookup API. **They do not by themselves prove that the returned node value is the generation-tagged CCommandTarget ID consumed by the GUIButton proxy.** The target pointer registry (Manager `+0x18/+0x40)) and name tree (Manager `+0x78`), including its separate counter at `+0x88`, must remain separate until a writer/consumer links them explicitly.
+- The `setCommandID` body returns the name-tree value; the caller/script that supplies this result to the GUI descriptor/control and the exact `EventChannelBtn` invocation are not yet found in Research resources or the checked native call path.
+
+### G. EventChannelBtn-specific proof boundary and next G01 trace
+
+| Edge | Status |
+|---|---|
+| CTRLobbyUI inheritance from CCommandTarget | Confirmed by constructor calls |
+| CTarget generation/slot ID and target-pointer registration | Confirmed |
+| CGUIButton+0x208 → target validation → virtual slot +0x28 | Confirmed |
+| Separate GUIControlID and CCommandID arguments | Confirmed |
+| CTRLobbyUI GUIControlID → control name → EventChannelBtn branch | Confirmed |
+| EventChannelBtn branch → selector child builder | Confirmed, subject to existing state-9 gate |
+| Named command tree allocCommandID/setCommandID functions | Confirmed |
+| Named-tree value ↔ generation-tagged CTarget ID equivalence | **Unproven** |
+| Intermediate descriptor +0x08/+0x10 producer for serialized root ImageButton | **Unproven** |
+| Actual CCommandID and GUIControlID values for the two EventChannelBtn records | **Unproven** |
+| Which duplicate EventChannelBtn ImageButton is instantiated/hit-tested | **Unproven** |
+| Actual setCommandID/allocCommandID caller binding EventChannelBtn to CTRLobbyUI | **Unproven** |
+| Live R188607 GUI click/selector result | **Not tested** |
+
+Next exact G01 work:
+1. Trace the producer that constructs the intermediate descriptor consumed by `0x14002E520` from serialized `ImageButton` records, including where its `+0x08` and `+0x10` values originate.
+2. Trace all writers/readers of CCommandManager name-tree node `+0x40` and the exact caller of `setCommandID`; prove or reject the link to generation-tagged target IDs rather than assuming the namespaces match.
+3. Bind both runtime `EventChannelBtn` control instances (or determine which one is selected) to the actual target/control IDs; retain Main_Frame/SubLobbyFrame resource attachment as a separate unresolved edge.
+4. Apply the same ID-domain/callback proof to `2025Atelier` row → `CTREventModeChannelUI` slot `+0x28` → TypeID47 handoff.
+
+The previous §46 `CGUIControl+0x460` event-source vector and the named-control `+0x1E0` callable list remain distinct native mechanisms. They are not substitutes for the now-confirmed CGUIButton → CCommandTarget path. Keep §46 as historical evidence, but do not continue treating its unresolved vector writer as the only possible EventChannelBtn click registration.
+
+**Verification:** new Node static binary test `tools/tests/r188607_commandtarget_button_dispatch_acceptance.js` passes **67 checks** against the exact SHA-verified Client executable. No live click or Server integration was performed. No Server source, opcode, ACK, DB, runtime configuration or profile changed.

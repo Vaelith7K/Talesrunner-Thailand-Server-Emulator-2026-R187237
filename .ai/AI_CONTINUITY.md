@@ -933,3 +933,20 @@ Exact R188607 Client SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff438235
 - RTTI string .?AVCGUIButtonEventNotify@@ exists at 0x142923918, but no reliable constructor/vtable/add-writer link to the +0x460 event source has yet been proven.
 
 Next exact target: the +0x460 event-source object's construction/attachment and the writer changing its +0x170/+0x178 listener vector, then correlate the two G01 control instances. Full address map and proof boundary: Frontier §46. No Server, DB, opcode, ACK, config or profile changes; no build/live test.
+
+
+## 2026-12-28 — G01 CGUIButton → CCommandTarget → CTRLobbyUI command dispatch
+
+Exact Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+
+Closed this static path:
+- CTRLobbyUI ctor enters IntTRUserInterface → CTRCommonUIBase → CCommandTarget at callsites `0x14123B762`, `0x14102555A`, `0x1413E09CC`.
+- CTarget ctor `0x1419D1C50` obtains CCommandManager, pops a free slot, increments generation, encodes `(generation<<15)|slot`, stores at this+8 and registers target pointer through `0x1419D2370`.
+- Registration helper indexes target vector Manager+0x40 by low 15 bits and writes the target pointer; CGUIButton proxy `0x1416ECA40` reads button+0x208, validates full ID against Manager+0x18 and resolves target pointer from Manager+0x40.
+- Proxy copies distinct GUIControlID/CCommandID argument wrappers to stack and invokes target virtual slot+0x28. CTRLobbyUI's virtual callback resolves GUIControlID through GUI Control Manager to a control-name string, identifies EventChannelBtn, tests state+0xF40==9, and otherwise calls selector builder `0x1410620D0`.
+- Generic control factory `0x14002E520` copies intermediate descriptor+8 to button+0x208, and separately registers intermediate descriptor+0x10 as GUIControlID.
+- allocCommandID/setCommandID use the CCommandManager name tree+0x78 and node+0x40. Manager+0x88 named-ID counter initializes at 100000 and increments for new names. No evidence yet proves that this returned value is the CTarget generation/slot ID.
+
+**Still open:** ImageButton serialized-resource → intermediate descriptor construction; +8/+0x10 field producer; named-tree ID ↔ active target ID bridge; actual EventChannelBtn duplicate/runtime control selection; EventChannelBtn alloc/setCommandID caller; analogous 2025Atelier row → CTREventModeChannelUI slot+0x28 and TypeID47 handoff. Do not conflate CCommandID, GUIControlID, TypeID47 or raw opcode47.
+
+Static Node test `tools/tests/r188607_commandtarget_button_dispatch_acceptance.js`: PASS 67 checks against SHA-verified binary. No live Client click, Windows build, Server, DB, opcode, ACK or configuration changes. Frontier §47 is the current source of exact native addresses and proof table.

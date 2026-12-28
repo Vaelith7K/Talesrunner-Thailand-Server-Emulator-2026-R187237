@@ -368,3 +368,19 @@ The latest native pass resolved a structural distinction, not the EventChannelBt
 Resume by identifying the constructor/vtable for the actual CGUIControl+0x460 event-source subobject, then trace the writer that mutates its +0x170/+0x178 vector. Keep that independent from the named-control +0x1E0 list. After the add writer is proven, resolve both EventChannelBtn and selector-row (2025Atelier) listener registrations. See Frontier §46.
 
 No Server/DB/opcode/ACK/config implementation changes are justified by this finding.
+
+
+## 2026-12-28 — G01 CommandTarget route supersedes event-source-only click hypothesis
+
+The primary Lobby button callback route is now traced through the CGUIButton command proxy, rather than assuming the `CGUIControl+0x460` notifier vector must contain CTRLobbyUI:
+
+- CTRLobbyUI ctor chain: `0x14123B762 → 0x141025540 → 0x1413E09B0 → 0x1419D1C50`, establishing CCommandTarget inheritance.
+- CCommandTarget generates a generation/slot ID, stores it at target+8, and registers its pointer in CCommandManager+0x40 via `0x1419D2370`.
+- CGUIButton proxy `0x1416ECA40` reads button+0x208, validates it against Manager+0x18, resolves Manager+0x40 pointer and invokes target vtable+0x28. It passes GUIControlID and CCommandID separately.
+- Generic factory `0x14002E520` copies intermediate descriptor+8 → button+0x208, while descriptor+0x10 is separately registered as GUIControlID.
+- CTRLobbyUI virtual callback resolves its GUIControlID to a name and compares against EventChannelBtn at `0x141242FCC`; its matching branch invokes selector builder `0x1410620D0` at `0x141243039`, except when Lobby state+0xF40 equals 9.
+- allocCommandID/setCommandID use a CCommandManager name tree at +0x78 with a separate +0x88 counter. The equivalence of this tree's node+0x40 value to generation-tagged CTarget IDs has **not** been proven.
+
+**Next exact target (do not return to generic listener-vector hunting as the only theory):** trace the intermediate ImageButton descriptor producer and its +8/+0x10 field origins; trace the caller/writers of allocCommandID/setCommandID and prove the ID-domain bridge; then bind the actual target/control IDs to the two EventChannelBtn records and separately to the 2025Atelier row.
+
+Research root resource remains blob `e953f3c82345410055149b2c73b13e2387805e8d`, two EventChannelBtn descriptors at name offsets 2,363/51,103. Neither duplicate's runtime identity or IDs are proven. Static acceptance: `node tools/tests/r188607_commandtarget_button_dispatch_acceptance.js /path/to/trgame_unpacked.exe` → PASS 67 checks. No live click, Windows build, Server, opcode, ACK, DB or configuration changes.

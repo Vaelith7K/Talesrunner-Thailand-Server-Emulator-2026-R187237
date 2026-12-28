@@ -5598,3 +5598,16 @@ Proof boundary: native root control lookup, callback implementation and generic 
 - In the inspected CTRLobbyUI named binding code, found GoBuff, GoEveryDay, GoItemLottery, Close, SkipBtn and TutorialBtn_01; EventChannelBtn was not included in that bounded batch.
 - RTTI type-name literal for CGUIButtonEventNotify is present, but its concrete constructor/vtable identity and connection to the +0x460 source remain unproven.
 - Added Frontier §46; updated NEXT_TASKS, AI_CONTINUITY and WORK_REGISTRY. No Server/DB/opcode/ACK/config changes. Static disassembly only; no Windows build or live Client test.
+
+
+## 2026-12-28 — G01 CommandTarget dispatch and EventChannelBtn path
+
+- Verified exact Client SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`.
+- Traced CTRLobbyUI constructor chain into CCommandTarget: `0x14123B762 → 0x141025540 → 0x1413E09B0 → 0x1419D1C50`.
+- Traced CTarget generation/slot ID creation, object+8 store and target-pointer registration via `0x1419D2370`.
+- Traced CGUIButton proxy `0x1416ECA40`: reads button+0x208, validates generation-tagged ID, resolves target pointer, copies GUIControlID/CCommandID separately and invokes target vtable+0x28.
+- Traced generic GUI factory `0x14002E520`: intermediate descriptor+8 → button+0x208; +0x10 → separate GUIControlID registration.
+- Traced CTRLobbyUI virtual callback name lookup and exact EventChannelBtn comparison at `0x141242FCC`; matching branch invokes child builder `0x1410620D0` at `0x141243039` subject to state9 gate.
+- Traced `allocCommandID`/`setCommandID`: name tree Manager+0x78, node value+0x40, separate Manager+0x88 counter initialized 100000. Whether this value equals the CTarget generation ID remains unproven; no equivalence assumed.
+- Added Frontier §47 and G01 continuity/queue notes. New Node static binary test `tools/tests/r188607_commandtarget_button_dispatch_acceptance.js` passed 67 checks.
+- No live Client click, Windows build, Server source, opcode, ACK, DB or configuration changes.
