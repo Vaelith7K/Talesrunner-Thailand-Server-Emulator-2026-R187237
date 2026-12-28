@@ -141,12 +141,15 @@ namespace AgentServer.Holders
 					: useCompetitionSetting.OnlyServerSetting ? "ServerOnly" : "ClientVisible";
 				int clientWireSettingCount = ServerSettingHolder.ServerSettingList.Count(s => !s.OnlyServerSetting);
 				int settingPacketBytes = DBInit.GameServerSetting == null ? 0 : DBInit.GameServerSetting.Length;
+				string settingSource = ServerSettingHolder.R188607UseCompetitionEventRuntimeDefaultApplied
+					? "R188607RuntimeDefault" : "DatabaseRow";
 				Log.Information(
-					"TraceR188607Type47ServerSetting profile={0} connection={1} session={2} key=useCompetitionEvent state={3} value={4} fdOnlyServerSetting={5} clientWireSettingCount={6} logicalOpcode=1200 expectedRaw=193 packetBytes={7}",
+					"TraceR188607Type47ServerSetting profile={0} connection={1} session={2} key=useCompetitionEvent state={3} source={4} value={5} fdOnlyServerSetting={6} clientWireSettingCount={7} logicalOpcode=1200 expectedRaw=193 packetBytes={8}",
 					Client.Profile.ProfileId,
 					Client.ConnectionId,
 					Client.session,
 					settingState,
+					settingSource,
 					useCompetitionSetting == null ? string.Empty : (useCompetitionSetting.Value ?? string.Empty),
 					useCompetitionSetting == null ? "n/a" : useCompetitionSetting.OnlyServerSetting.ToString(),
 					clientWireSettingCount,
