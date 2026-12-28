@@ -195,7 +195,7 @@ ok(settingsHolder.includes('if (string.Equals(Conf.ClientProfileId, "R188607", S
 ok(settingsHolder.includes('EnsureDefaultSetting("competitionEventOn", "true");') &&
    settingsHolder.includes('InsertSetting(key, value, onlyServer: true)'),
    'competitionEventOn must remain a separate Server-only default, not be conflated with useCompetitionEvent');
-ok(gateParams.includes('Client-proven useCompetitionEvent event type 34') &&
+ok(gateParams.includes('Required parsed value') &&
    gateParams.includes('CNetClientManager+0x93C8') &&
    gateParams.includes('raw193') &&
    gateParams.includes('atoi(value_string) == 34'),
