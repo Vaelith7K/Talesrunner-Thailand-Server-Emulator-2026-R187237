@@ -121,7 +121,7 @@ Server ปัจจุบัน:
 4. ส่ง LOGIN_OK
 5. ส่ง PartyUserInfo เมื่อ Effective PartyType เป็นค่าบวก
 
-Diagnostic TraceR188607Type47ServerSetting แสดง Missing / ServerOnly / ClientVisible, Value, fdOnlyServerSetting, จำนวน Client-visible rows และ packet bytes แต่เป็น Startup Snapshot ไม่ใช่หลักฐานว่าฝั่ง Client รับและ parse แล้ว
+Diagnostic TraceR188607Type47ServerSetting แสดง state (Missing / ServerOnly / ClientVisible), source (R188607RuntimeDefault / DatabaseRow), value, fdOnlyServerSetting, จำนวน Client-visible rows และ packet bytes โดย source แยก Runtime fallback ออกจากแถว DB ที่มีอยู่เดิม แต่ยังเป็น Startup Snapshot ไม่ใช่หลักฐานว่าฝั่ง Client รับและ parse แล้ว
 
 ### 5.3 Requests หลัง Type47 Activation ผ่าน Gate
 
@@ -136,6 +136,15 @@ Client Type47 activation ส่ง:
 - Emblem Event เป็นระบบแยก ไม่ใช่ Event Channel Type47
 
 เมื่อ Type47 Activation ยังไม่ผ่าน อย่าไปแก้ Auction ACK หรือสร้าง Feature Data เพื่อกลบสาเหตุ Gate
+
+
+### 5.4 Type47 GUI resource verification
+- Latest Research main revision b3d8e191e06aadc5932c1b74cd3066180571bceb contains the exact Type47 root GUI, both referenced nested GUI files, all six Atelier image assets, and the shared 1024_BaseFrame02 image.
+- A byte-level scan found 31 file-reference occurrences in the 16,238-byte root GUI; every referenced file resolves in the complete Research tree.
+- The root GUI contains the expected controls: MissionBtn, CollectionBtn, SeasonPassBtn, ExchangeBtn, AuctionAdmitBtn, AuctionResultBtn and LotteryBtn.
+- This is Research repository evidence only, not proof of installed CPK parity or runtime loadGUI success. Do not pursue generic GUI asset/factory research again unless the user's Client actually logs CTRUserInterface::loadGUI failed! or the runtime discriminator proves a missing root/control.
+- Ordinary Type47 Dialog creation sets root flag 0x2 before registration; no generic factory bit patch is justified.
+- Do not treat raw2169 Group23, raw2170 command4 or raw2184 as proven parent-page render ACKs.
 
 ## 6. วิธีวินิจฉัยปัญหา Event Page — ทำตามลำดับความล้มเหลว
 
