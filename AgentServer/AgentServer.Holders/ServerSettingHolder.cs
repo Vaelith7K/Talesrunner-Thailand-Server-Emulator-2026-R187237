@@ -26,10 +26,15 @@ namespace AgentServer.Holders
 			// defaulted to false and the Animal Village event refused party join and point
 			// rewards. Seed it once; an operator can still change the stored value.
 			EnsureDefaultSetting("competitionEventOn", "true");
-			// R188607 Type47's Client gate reads the Client-visible useCompetitionEvent
-			// value from raw193 and accepts atoi(value) == 34. Seed only when the DB
-			// row is absent; never overwrite an operator-configured value or visibility.
-			EnsureClientVisibleDefaultSetting("useCompetitionEvent", "34");
+			// The selected runtime runs one Client profile. Keep the R188607-only
+			// Type47 default in memory so it cannot become a persistent setting leak
+			// into a later R187237 runtime that shares this database.
+			if (string.Equals(Conf.ClientProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+			{
+				// The Client raw193 gate accepts atoi(useCompetitionEvent) == 34.
+				// Only add it when the DB has no explicit row; preserve operator value/visibility.
+				EnsureClientVisibleRuntimeDefaultSetting("useCompetitionEvent", "34");
+			}
 			UpsertRuntimeSetting("RelayServerIP", Conf.GetRelayAdvertiseIP());
 			UpsertRuntimeSetting("RelayServerPort", Conf.RelayPort.ToString());
 			UpsertRuntimeSetting("EnableAgentHashCheck", "false");
@@ -116,25 +121,23 @@ namespace AgentServer.Holders
 		}
 
 		/// <summary>
-		/// Adds a Client-visible setting only when the key is absent. Existing
-		/// operator values and fdOnlyServerSetting choices are deliberately preserved.
+		/// Adds an R188607 Client-visible runtime default only when the key is absent.
+		/// It is intentionally memory-only: do not persist an R188607 value into the
+		/// shared settings table where a later R187237 runtime could consume it.
 		/// </summary>
-		private static void EnsureClientVisibleDefaultSetting(string key, string value)
+		private static void EnsureClientVisibleRuntimeDefaultSetting(string key, string value)
 		{
 			if (ServerSettingList.Any((SettingInfo s) => s.Key.Equals(key, StringComparison.OrdinalIgnoreCase)))
 			{
 				return;
 			}
-			if (InsertSetting(key, value, onlyServer: false))
+			ServerSettingList.Add(new SettingInfo
 			{
-				ServerSettingList.Add(new SettingInfo
-				{
-					Key = key,
-					Value = value,
-					OnlyServerSetting = false
-				});
-				Log.Information("Client-visible ServerSetting default added {0}={1}", key, value);
-			}
+				Key = key,
+				Value = value,
+				OnlyServerSetting = false
+			});
+			Log.Information("R188607 Client-visible runtime ServerSetting default added {0}={1} (memory-only)", key, value);
 		}
 
 		private static void UpsertRuntimeSetting(string key, string value)
