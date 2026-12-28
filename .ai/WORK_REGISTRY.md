@@ -229,3 +229,15 @@ The Client command system has two distinct routes: direct GUIButton button+0x208
 ## G01 evidence update — 2026-12-28 GUI factory field provenance
 
 The generic factory 0x14002E520 generates the GUIControlID from the created control's +0x50 and writes it to context+0x10 before GUI Control Manager registration. Separately, it copies the pre-existing context+0x08 value into CGUIButton+0x208. A CTRLobbyUI owner-context+8 value could therefore be the direct CTarget ID, but the dynamic owner identity for the specific Lobby resource load is still unproven. See Frontier §49. Continue G01 only; no Server/protocol/DB modification is supported yet.
+
+
+## 2026-12-28 — Direction-separated Client mapping runtime is wired
+
+- AgentServer RX/TX resolvers now read the selected Client directory through ClientOpcodeMappingCatalog; hard-coded R187237/R188607 branches have been removed from both resolver factories. The no-profile overloads remain only as obsolete fail-fast methods, so no implicit R187237 default is possible.
+- AgentServer boot validates the selected Client's four Agent map files, loads/snapshots them, and reports approved RX/TX and broad RX/TX counts from that selected data. R188607 still forces RX=true, TX=true and Broad=true after settings load.
+- RoomServer now uses the same profile directory model for independent room_rx.tsv and room_tx.tsv files. Its boot check loads and validates both directions; missing or corrupt selected-profile maps cannot silently fall back to another Client.
+- Both project files use wildcard Content entries to copy their own direction-specific TSV assets into protocol-maps/<ClientId>/ in the output directory.
+- Exact source parity was executed against both Agent source tables and both Room translator source tables: R187237 Agent RX/TX 635/636, approved RX/TX 10/14, Room RX/TX 260/260; R188607 Agent RX/TX 725/725, approved RX/TX 1/1, Room RX/TX 260/260.
+- The R188607 old 711 reshuffled-count assertion is corrected to 725; the R187237 headless acceptance has updated table census and explicit profile IDs. The isolation test now checks both Room TSV files against the exact profile source dictionaries.
+- TR_CLIENT_MAPS_ROOT enables offline test/replay against an explicit root; production defaults to protocol-maps beside each executable. Map snapshots are cached for process lifetime; restart AgentServer and RoomServer after changing data.
+- Verification is source/map-data parity only. No MSBuild/Release build, deployed output-folder inspection, server startup or live Client test has been run here. G01 Lobby Event remains the active feature work after this protocol infrastructure dependency.
