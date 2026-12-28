@@ -453,3 +453,26 @@ Next actions:
 7. Keep PointGathering raw2184 separate and defer independent auction/mission subfeatures until the Event Page main surface renders.
 
 Remember: the exact deployed DB setting and live Client map/PartyType values remain unknown. The missing-key branch defect is fixed in source, but root cause in the user's running instance is still conditional on runtime evidence.
+
+
+## 2026-12-28 — G01 follow-up: source-aware raw193 diagnostics and Atelier root-resource closure
+
+### New implementation/acceptance
+- ServerSettingHolder now exposes R188607UseCompetitionEventRuntimeDefaultApplied. It resets false on each settings load and becomes true only if the R188607-only missing-key helper actually adds the in-memory Client-visible useCompetitionEvent=34 entry.
+- LoginTrafficManager now includes source=R188607RuntimeDefault or source=DatabaseRow in TraceR188607Type47ServerSetting. This makes the post-fallback startup snapshot distinguishable; state/value/fdOnlyServerSetting remain in the same-session log.
+- Updated tools/tests/r188607_type47_gate_source_order_acceptance.js to assert reset/application/provenance and the exact source field.
+- Exact acceptance test body executed in Functions V8 from one GitHub-read source snapshot: PASS (source-level assertion only). No Node CLI, C# build, Actions, DB or live Client run.
+
+### New Client Resource closure
+- Research main revision b3d8e191e06aadc5932c1b74cd3066180571bceb (complete recursive tree, 14,745 entries) contains gui3/2025_atelier/lobby/2025_atelier_lobby.gui and all 31 file-reference occurrences in that root resolve to tracked files.
+- Root GUI includes the expected Event lobby controls including MissionBtn, CollectionBtn, SeasonPassBtn, ExchangeBtn, AuctionAdmitBtn, AuctionResultBtn and LotteryBtn.
+- Both nested SubDlgRoute GUI resources and all six 2025 Atelier image assets are present; gui/total/1024_baseframe02.png is also present. This supersedes the older §13 note that BaseFrame was absent in Research.
+- Status: reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md §21.
+
+### Root-cause interpretation and active next step
+- No new evidence supports a missing root GUI/reference asset in the current Research snapshot. This is not proof of installed CPK parity or runtime load success.
+- The ordinary Dialog constructor sets Type47 root bit 0x2 before registry insertion; do not modify the generic factory or patch this bit without direct runtime proof of a later clear.
+- Parent Event page render has not been tied to an ACK from raw2169 Group23, raw2170 command4, or child raw2184. Do not invent ACKs to make the parent visible.
+- The unresolved first gate is now the effective PartyType at activation (Client +0x9788 accepts 148/149), with actual Client loadGUI return also to be checked. Login source reads usp_login.partyType using GetShort; a positive latest UserCompetitionEventPartyInfo.fdPartyType overrides it. Missing/failed/non-positive DB override preserves usp_login.partyType.
+- Next single-session evidence: TraceR188607Type47ServerSetting including source; PartyType resolution and send logs; Client loadGUI failure (if any); raw2170 command4 capture. A command4 capture proves both local activation guards passed. No command4 capture alone remains ambiguous.
+- Auction ACK5 body shape is documented but authoritative schedule/phase/deadline source is absent. Keep raw2170 capture-only.
