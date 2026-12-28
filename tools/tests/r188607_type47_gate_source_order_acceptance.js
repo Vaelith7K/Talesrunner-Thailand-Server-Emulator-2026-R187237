@@ -182,7 +182,7 @@ ok(settingsHolder.includes('EnsureDefaultSetting("competitionEventOn", "true");'
    settingsHolder.includes('InsertSetting(key, value, onlyServer: true)'),
    'competitionEventOn must remain a separate Server-only default, not be conflated with useCompetitionEvent');
 const loadSettingsAt = settingsHolder.indexOf('ReadSettingsFromDb();');
-const clientDefaultAt = settingsHolder.indexOf('EnsureClientVisibleDefaultSetting("useCompetitionEvent", "34");');
+const clientDefaultAt = settingsHolder.indexOf('EnsureClientVisibleRuntimeDefaultSetting("useCompetitionEvent", "34");');
 const buildClientSettingsAt = settingsHolder.indexOf('BuildClientSettingPacket();');
 const loadDbInfoAt = settingsHolder.indexOf('LoadDBInfo();');
 ok(loadSettingsAt >= 0 && clientDefaultAt > loadSettingsAt &&
