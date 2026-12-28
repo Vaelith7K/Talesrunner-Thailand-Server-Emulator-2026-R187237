@@ -1018,3 +1018,39 @@ Use one login/activation session to correlate:
 6. Maintain separation from raw2184 PointGathering, GoToPark_169, Emblem Event, SeasonPass, and other event systems.
 
 Do not force PartyType, do not alter LOGIN_OK reserve bytes, do not create speculative ACKs, and do not reopen broad GUI reverse engineering without a direct first-failure edge.
+
+
+## 2026-12-28 — Latest G01 continuation: source provenance and root GUI file closure
+
+### Source changes after previous frontier
+- `AgentServer/AgentServer.Holders/ServerSettingHolder.cs` now exposes `R188607UseCompetitionEventRuntimeDefaultApplied`. It resets false at each settings load; the R188607-only helper returns true only when it adds the memory-only Client-visible `useCompetitionEvent=34` default because the key was absent.
+- `AgentServer/AgentServer.Holders/LoginTrafficManager.cs` includes `source=R188607RuntimeDefault` or `source=DatabaseRow` in `TraceR188607Type47ServerSetting`, immediately before raw193 is queued for the same connection/session.
+- Existing rows remain authoritative and are not modified, including `fdOnlyServerSetting`; the fallback remains memory-only and selected-profile scoped.
+- Updated `tools/tests/r188607_type47_gate_source_order_acceptance.js` asserts the provenance flag lifecycle and login diagnostic field.
+- Source Acceptance exact test body re-executed in Functions V8 from GitHub-read same-snapshot files: PASS. Not Node CLI, Actions, C# Build, DB runtime or Live Client.
+
+### Resource audit
+- Latest Research `main`: `b3d8e191e06aadc5932c1b74cd3066180571bceb`, recursive tree complete (14,745 entries).
+- Type47 root resource `gui3/2025_atelier/lobby/2025_atelier_lobby.gui`: Blob `5282d6ebec169a4de6b76452642d3c81837b2216`, 16,238 bytes.
+- A byte-level reference scan found 31 file-reference occurrences. All target files exist in the complete Research tree, including six Atelier image assets, shared `gui/total/1024_baseframe02.png`, and nested Sylinder / SelectMode GUI files under `gui3/2024_nightmare/lobby/`.
+- Root GUI declares MissionBtn, CollectionBtn, SeasonPassBtn, ExchangeBtn, AuctionAdmitBtn, AuctionResultBtn and LotteryBtn.
+- This corrects the old report note saying BaseFrame was absent in the checked Research snapshot. Installed Client CPK parity and actual CTRUserInterface::loadGUI success remain runtime-unproven.
+
+### Gate conclusion / do not repeat
+- PartyType comparator: Client +0x9788, accepts 148/149.
+- After PartyType gate, Client loads `gui3/2025_Atelier/Lobby/2025_Atelier_Lobby.gui`; Client logs `CTRUserInterface::loadGUI failed! %s` if loader returns null.
+- Second root predicate checks root +0x18 bit 0x2. The ordinary new Dialog construction path sets this bit in base constructor before registration; the Atelier descriptor is a fresh root with no parent reuse key. No generic Factory/bit patch is justified.
+- The root resource and its checked references are present in Research. That does not establish what is installed in the user's CPK or the loader's runtime result.
+- raw2169 Group23 and raw2170 command4 are feature data requests, not proven parent-page render ACKs. raw2184 is a Mission/Lottery child path. Do not send synthetic ACKs to fix a parent-page blank.
+- Server reads `usp_login.partyType` with GetShort; positive latest persisted `fdPartyType` overrides. No row/failed lookup/non-positive persisted value retains the usp_login value. PartyUserInfo is sent only when effective PartyType is positive. Actual value is unknown.
+
+### Next discriminator
+Use one login/click session:
+1. `TraceR188607Type47ServerSetting`: state, source, value, fdOnlyServerSetting, packetBytes.
+2. `R188607 Type47 PartyType resolution`: loginPartyType, persisted lookup/row status, persistedPartyType, effectivePartyType/source.
+3. `R188607 Type47 gate context queued`: whether PartyUserInfo was sent.
+4. Client log for `CTRUserInterface::loadGUI failed!` (if emitted).
+5. raw2170 command4 capture on that same connection/session. Presence proves both Type47 local guards passed and activation reached requests. Absence by itself is inconclusive.
+6. If command4 appears, move to actual subsequent feature data only if that subpanel is the blank component. Keep Auction ACK5 capture-only until its authoritative phase/deadline data source is proven.
+
+See reports/R188607/R188607_Lobby_Event_Control_Separation_Type47.md §21 and reports/R188607/R188607_Type47_Gate_Configurable_Parameters.md §10.
