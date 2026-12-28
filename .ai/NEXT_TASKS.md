@@ -409,3 +409,18 @@ The new 0x14002E520 disassembly narrows the factory input:
 - The factory calls context virtual slot+0x90 at 0x14002E57F; for CTRLobbyUI that vtable slot resolves to 0x141246C30, while the CTRUserInterface base slot resolves to 0x1413E1AB0. Continue by resolving the exact dynamic owner/call path, then bind context+8 to the two EventChannelBtn records.
 
 Static test: node tools/tests/r188607_commandtarget_button_dispatch_acceptance.js <R188607-client.exe> → PASS 107 checks. No live Client click or Server/DB/protocol/config changes.
+
+
+## 2026-12-28 — G01 next proof: identify ImageButton factory callback owner
+
+Frontier §50 supersedes any inference that the resolver's first argument is the UI owner:
+- CTRLobbyUI constructor 0x14123C0A0 passes a local ControlID holder to resolver 0x1413E1CA0 for both Main_Frame and Lobby roots; Lobby's holder is read from Main_Frame root+0x50.
+- Resolver 0x1413E1CA0 forwards that holder/path/output to 0x1416EBC10. This argument is distinct from the generic factory callback's RCX/`this`.
+- Factory 0x14002E520 invokes its incoming object's virtual slot+0x90; it copies context+0x08 to button+0x208 and writes generated control+0x50 to context+0x10.
+- New test `tools/tests/r188607_gui_factory_context_owner_boundary_acceptance.js` passes 21 checks against exact Client SHA.
+
+Next actions:
+1. Trace registration and dispatch of the ImageButton factory callback 0x14002E520 to identify its actual RCX owner for Lobby.
+2. Resolve the owner's vtable/constructor and the meaning of owner+0x08; do not assume CTarget ID until proven.
+3. Bind the value to both EventChannelBtn ImageButton records and resolve duplicate selection.
+4. Continue 2025Atelier row → CTREventModeChannelUI → TypeID47 independently; do not conflate it with the Lobby button route.
