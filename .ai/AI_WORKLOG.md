@@ -5622,3 +5622,13 @@ Proof boundary: native root control lookup, callback implementation and generic 
 - Example callers are routine 0x1410E7F8F (key 0x385; owner identity unresolved) and CTRGameApplication constructor 0x141918900 (several IDs; unrelated to Lobby). Do not reuse these constants for EventChannelBtn.
 - CCommandID is not equal to CTarget ID; the +0x58 tree bridges command key to recipient target IDs. General mechanism is proven; EventChannelBtn's actual descriptor values/route remain unproven.
 - Updated Frontier §48, NEXT_TASKS and AI_CONTINUITY. Static Node acceptance expanded to PASS 92 checks. No Server/protocol/DB/build/live Client changes.
+
+
+## 2026-12-28 — G01 GUI factory context+0x08 / generated ControlID+0x50
+
+- Disassembled generic GUI control creation callback 0x14002E520. It invokes this->vtable+0x90 at 0x14002E57F and calls UI-load helper 0x1413E1CA0 at 0x14002E87B.
+- Confirmed created control pointer in RBX: reads control+0x50 at 0x14002E927 and writes factory context+0x10 at 0x14002E92A. The resulting value is passed to GUI Control Manager registration (0x14002E965/0x14002E96A/0x14002E988).
+- Confirmed separately that the pre-existing context+0x08 is read at 0x14002E95C and copied to button+0x208 at 0x14002E95F.
+- This means the old descriptor+0x10 source interpretation is superseded. context+0x10 is a generated/current GUIControlID output; context+0x08 is an inherited dispatch value.
+- Candidate: if factory this is the owning CTRLobbyUI instance, context+0x08 is its CTarget ID from CTarget ctor and button+0x208 uses direct target dispatch. The owner identity for the actual Lobby resource callback is still unproven; preserve this as a hypothesis rather than confirmed runtime binding.
+- Static Node acceptance against exact R188607 Client SHA: PASS 107 checks. No live click, Windows build, Server, DB, opcode, ACK or config changes.

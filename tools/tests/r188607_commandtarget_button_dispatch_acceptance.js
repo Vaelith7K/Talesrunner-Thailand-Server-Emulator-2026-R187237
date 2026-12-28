@@ -125,5 +125,21 @@ sig(0x1419d21da, '48 8b 48 18', 'dispatcher checks recipient generation against 
 sig(0x1419d21e3, '48 8b 40 40', 'dispatcher resolves recipient pointers from Manager+0x40');
 sig(0x1419d21ff, 'ff 50 08', 'dispatcher invokes subscribed CTarget handler at virtual slot+0x08');
 
-console.log('PASS: ' + checks + ' R188607 CommandTarget/CGUIButton dispatch checks');
-console.log('INFO: CCommandID keys and generation-tagged CTarget IDs are bridged by Manager+0x58 subscriptions; exact EventChannelBtn descriptor ID and runtime binding remain unproven.');
+
+ 
+// GUI-load factory field provenance: generated GUIControlID output vs inherited dispatch value.
+sig(0x14002e57c, '48 8b 01 ff 90 90 00 00 00', 'GUI control factory invokes its context virtual slot+0x90');
+call(0x14002e87b, 0x1413e1ca0, 'GUI control factory calls the CTRUserInterface::loadGUI control-resolution helper');
+ok(str(0x141f1b0a8) === 'CTRUserInterface::loadGUI failed! %s', 'resource helper carries the CTRUserInterface::loadGUI diagnostic');
+sig(0x14002e927, '8b 43 50', 'factory reads generated GUIControlID from created control+0x50');
+sig(0x14002e92a, '89 46 10', 'factory writes generated GUIControlID to context+0x10');
+sig(0x14002e95c, '8b 46 08', 'factory reads pre-existing dispatch value from context+0x08');
+sig(0x14002e95f, '89 83 08 02 00 00', 'factory copies context+0x08 to CGUIButton+0x208');
+call(0x14002e965, 0x141702710, 'factory obtains GUI Control Manager after control creation');
+sig(0x14002e96a, '8b 4e 10', 'factory re-reads generated GUIControlID from context+0x10');
+call(0x14002e988, 0x1416f31a0, 'factory registers the generated GUIControlID in GUI Control Manager');
+ok(exe.readBigUInt64LE(off(0x141efb528)) === 0x141246c30n, 'CTRLobbyUI dynamic vtable slot+0x90 resolves to Lobby hook');
+ok(exe.readBigUInt64LE(off(0x141f1b210)) === 0x1413e1ab0n, 'CTRUserInterface base vtable slot+0x90 resolves to base UI hook');
+
+console.log('PASS: ' + checks + ' R188607 CommandTarget/CGUIButton/factory dispatch checks');
+console.log('INFO: context+0x10 is a generated GUIControlID; context+0x08 is copied to button+0x208. Exact EventChannelBtn owner-context binding remains unproven.');

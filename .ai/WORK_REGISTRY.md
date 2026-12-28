@@ -224,3 +224,8 @@ Latest verified PPVer2 GitHub commits on this branch: documentation/report commi
 ## G01 evidence update — 2026-12-28 command-subscription bridge
 
 The Client command system has two distinct routes: direct GUIButton button+0x208 CTarget lookup to vtable+0x28, and fallback CCommandID dispatch through CCommandManager+0x58 (CCommandID key to vector of generation-tagged CTarget recipients to vtable+0x08). The subscription writer is 0x1419D1D70; dispatcher is 0x1419D20B0; GUIButton fallback call is 0x1416D97DD. This closes the general ID-domain bridge but not the specific EventChannelBtn descriptor values or which route that control uses. Continue G01 from Frontier §48; no Server/protocol/DB change is justified.
+
+
+## G01 evidence update — 2026-12-28 GUI factory field provenance
+
+The generic factory 0x14002E520 generates the GUIControlID from the created control's +0x50 and writes it to context+0x10 before GUI Control Manager registration. Separately, it copies the pre-existing context+0x08 value into CGUIButton+0x208. A CTRLobbyUI owner-context+8 value could therefore be the direct CTarget ID, but the dynamic owner identity for the specific Lobby resource load is still unproven. See Frontier §49. Continue G01 only; no Server/protocol/DB modification is supported yet.

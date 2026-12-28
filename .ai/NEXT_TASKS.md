@@ -397,3 +397,15 @@ A correction/refinement to the previous “ID-domain bridge unproven” item:
 The IDs are not numerically identical; the subscription tree bridges them. What remains open for G01 is which path EventChannelBtn uses and the exact +0x08/+0x10 intermediate descriptor values, control instance and duplicate selection. See Frontier §48.
 
 Next: trace serialized GUI to intermediate descriptor to button+0x208 for EventChannelBtn, preserving the distinction between direct CTarget ID and named CCommandID fallback; then close the corresponding 2025Atelier row callback independently. No Server/DB/opcode/ACK/config changes.
+
+
+## 2026-12-28 — G01 GUI factory field-source correction; context+0x08 is the next owner proof
+
+The new 0x14002E520 disassembly narrows the factory input:
+- The newly created GUI control returns with its generated GUIControlID at control+0x50. The factory reads it at 0x14002E927, writes it into context+0x10 at 0x14002E92A, then registers that output with GUI Control Manager.
+- The factory separately reads the pre-existing context+0x08 at 0x14002E95C and copies it to CGUIButton+0x208 at 0x14002E95F.
+- Therefore context+0x10 is an output from the created control, not a serialized raw GUIControlID. Do not continue looking for context+0x10 in the GUI resource record.
+- Because CTRLobbyUI inherits CCommandTarget and CTarget ctor stores its generated ID at object+8, context+0x08 could be the owning UI's CTarget ID when this UI-load callback runs on CTRLobbyUI. This is a strong candidate direct-dispatch explanation, but the exact dynamic owner context for gui/lobby/lobby.gui is not yet proven.
+- The factory calls context virtual slot+0x90 at 0x14002E57F; for CTRLobbyUI that vtable slot resolves to 0x141246C30, while the CTRUserInterface base slot resolves to 0x1413E1AB0. Continue by resolving the exact dynamic owner/call path, then bind context+8 to the two EventChannelBtn records.
+
+Static test: node tools/tests/r188607_commandtarget_button_dispatch_acceptance.js <R188607-client.exe> → PASS 107 checks. No live Client click or Server/DB/protocol/config changes.

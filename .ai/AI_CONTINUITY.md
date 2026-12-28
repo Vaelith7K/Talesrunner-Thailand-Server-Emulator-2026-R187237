@@ -962,3 +962,13 @@ Frontier §48 expands the previous CommandTarget trace with the CCommandID subsc
 - This proves the general CCommandID-to-CTarget-recipient mapping. It is not numeric identity between the two ID types and is not EventChannelBtn-specific.
 
 Open: serialized GUI to intermediate descriptor +0x08/+0x10; actual value and route of EventChannelBtn button+0x208; duplicate control record; parallel 2025Atelier row to CTREventModeChannelUI / TypeID47. No live Client/Server or build/DB test; no Server changes.
+
+
+## 2026-12-28 — G01 UI factory context and two button-ID fields
+
+Frontier §49 supersedes the provisional view that the GUI factory context+0x10 was an unknown incoming ControlID:
+- context+0x10 is populated from the newly created CGUIControl+0x50 at 0x14002E927/0x14002E92A, then registered through GUI Control Manager.
+- context+0x08 is a pre-existing dispatch value copied to CGUIButton+0x208 at 0x14002E95C/0x14002E95F.
+- CCommandTarget ctor independently stores its generation/slot ID at object+8. CTRLobbyUI inherits this base, so an owner-context+8 → button+0x208 direct-target route is plausible when the context dynamic type is CTRLobbyUI.
+- The dynamic this identity at the specific Lobby resource-load call remains unproven. The base and Lobby virtual +0x90 methods differ (0x1413E1AB0 vs 0x141246C30); the factory invokes this slot at 0x14002E57F.
+- Static test passes 107 checks. No Server/protocol/database/build/live-client changes.

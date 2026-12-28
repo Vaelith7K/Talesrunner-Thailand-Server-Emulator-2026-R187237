@@ -1467,3 +1467,56 @@ This refines §47's earlier “numeric equivalence unproven” wording: equality
 4. Do not reuse IDs from the unrelated CTRGameApplication subscription batch or infer a numeric EventChannelBtn value from the command-tree counter.
 
 Verification: tools/tests/r188607_commandtarget_button_dispatch_acceptance.js passes 92 checks against the exact SHA-verified Client binary. Static binary only; no live click, Windows build, Server runtime or DB test. No Server source, opcode, ACK, DB, config or profile change.
+
+
+## 49. 2026-12-28 — GUI control factory field provenance: generated GUIControlID output versus inherited dispatch value
+
+### A. Factory callback and UI-load context
+
+The native GUI-control creation callback at 0x14002E520 receives its context in RCX and preserves it in RSI (0x14002E569). Before constructing the control it invokes the context object's virtual slot +0x90 at 0x14002E57F. It then calls 0x1413E1CA0 at 0x14002E87B, passing a temporary load context, the resource descriptor/path and an output structure; this helper is in the CTRUserInterface::loadGUI path (diagnostic string "CTRUserInterface::loadGUI failed! %s" at VA 0x141F1B0A8).
+
+The helper returns a newly resolved/created GUI control pointer in RAX, which the caller stores in RBX. The following field operations are on that returned control and the original UI-load context; do not describe both values as fields read directly from the serialized .gui record.
+
+### B. context+0x10 is an output generated from the created control
+
+- At 0x14002E927, the factory reads the new control's DWORD at CGUIControl+0x50.
+- At 0x14002E92A, it writes that value into the factory/UI context at context+0x10.
+- It obtains the GUI Control Manager at 0x14002E965, re-reads context+0x10 at 0x14002E96A, compares it with the invalid/default sentinel at 0x14002E971, and registers it via 0x1416F31A0 at 0x14002E988.
+
+Correction to the earlier provisional boundary: context+0x10 is not established as a raw ControlID attribute from the serialized ImageButton. The observed producer is the newly created CGUIControl+0x50; the factory writes that generated/current GUIControlID back into the context before registration.
+
+### C. context+0x08 is an existing value copied to every created GUIButton
+
+- At 0x14002E95C, the callback reads the pre-existing DWORD at context+0x08.
+- At 0x14002E95F, it copies that value into the new button's CGUIButton+0x208.
+- The control's own generated GUIControlID at control+0x50 is a separate value and is not the source of button+0x208.
+
+This narrows the remaining question: identify who owns the context passed as RCX and who populated its +0x08 before the GUI control is created. The field is a pre-existing dispatch value; it is not proven to come from the serialized ImageButton bytes.
+
+### D. Conditional connection to CCommandTarget and direct Lobby dispatch
+
+Independent native evidence establishes:
+- CCommandTarget::CCommandTarget writes its generation/slot ID to target+0x08 and registers the target pointer in CCommandManager.
+- CTRLobbyUI construction enters CCommandTarget through IntTRUserInterface → CTRCommonUIBase; the target base is constructed at offset zero of the Lobby object.
+- If the GUI factory's context is the owning CTRLobbyUI instance, then context+0x08 is that object's generated CTarget ID. The factory would consequently put the Lobby target ID in each child button's +0x208; the CGUIButton proxy would validate it through the direct-target table and invoke target virtual slot +0x28, which is CTRLobbyUI::onButtonClick at 0x141242760.
+- The base CTRUserInterface vtable slot +0x90 resolves to 0x1413E1AB0; the CTRLobbyUI vtable slot +0x90 (table address 0x141EFB528) resolves to Lobby override 0x141246C30. The virtual call at 0x14002E57F is therefore dynamically dispatched and can distinguish the actual UI owner.
+
+Proof boundary: this is a strong direct-target explanation for the common UI-load path, but the exact dynamic owner object at the specific gui/lobby/lobby.gui load and its context+0x08 value have not yet been correlated to the two EventChannelBtn records. Do not label the button's runtime value as the CTRLobbyUI CTarget ID until that last owner/callsite edge is closed. The fallback CCommandID/subscriber route in §48 remains a separate possibility if direct-target validation fails.
+
+### E. Current interpretation of the two IDs
+
+| Value | Confirmed producer/use | Not to be confused with |
+|---|---|---|
+| New control's CGUIControl+0x50 | Read at 0x14002E927; copied to context+0x10 and registered in GUI Control Manager | CTarget ID, CCommandID, Event Channel TypeID47 |
+| Existing context+0x08 | Read at 0x14002E95C; copied to CGUIButton+0x208 | The new control's GUIControlID at control+0x50 |
+| CCommandTarget+0x08 | Generated generation/slot target ID, validated by button proxy's direct route | Named command-tree key at Manager+0x78 or TypeID47 |
+| CCommandID | Used by GUIButton fallback and Manager+0x58 subscription tree | CTarget ID or GUIControlID |
+
+### F. Next G01 action
+
+1. Trace the exact CTRUserInterface::loadGUI call path for Lobby and determine the dynamic context object passed to the 0x14002E520 callback.
+2. Prove whether that context is the CTRLobbyUI singleton (and thus whether context+0x08 equals its generated CTarget ID); correlate the produced value to CGUIButton+0x208.
+3. Reconcile this direct route with the two serialized EventChannelBtn ImageButton records (root resource blob e953f3c82345410055149b2c73b13e2387805e8d, name offsets 2,363/51,103) and identify which instance is selected at runtime.
+4. Keep the 2025Atelier row callback → CTREventModeChannelUI → TypeID47 path separate until its owner/control context is proven. Do not assume that its row uses the same parent or CTarget ID.
+
+Verification: tools/tests/r188607_commandtarget_button_dispatch_acceptance.js passes 107 static checks against Client SHA-256 9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4. The new checks assert the factory's virtual +0x90 call, UI-load helper edge, control+0x50 → context+0x10, context+0x08 → button+0x208, Manager registration, and the distinct +0x90 vtable targets. No live click, Windows build, Server runtime or DB test. No Server code, opcode, ACK, DB, runtime config or profile changed.
