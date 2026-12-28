@@ -204,7 +204,7 @@ namespace AgentServer
 		/// Gate for Agent outer RX translation (raw ClientProfileId wire -> legacy logical enum).
 		/// Defaults on for full-manifest compatibility testing; an explicit false in settings.ini
 		/// disables translation. When broad mode is on, the resolver uses the selected profile's reshuffled outer eServer
-		/// manifest rows (633 for R187237; 708 for R188607), not only ApprovedRxEntries.
+		/// the selected Client profile's independent agent_rx_broad.tsv and agent_tx_broad.tsv files.
 		/// </summary>
 		public static bool EnableRxTranslation = true;
 

@@ -94,30 +94,28 @@ namespace AgentServer.Structuring.Opcode
 		}
 
 		/// <summary>Production resolver built from the gated runtime approval list.</summary>
+		[Obsolete("Pass an explicit ClientProfileId. Implicit profile selection is disabled.")]
 		public static OpcodeTxResolver FromManifest(bool enabled)
 		{
-			return FromManifest(enabled, R187237OpcodeTable.ProfileId);
+			throw new InvalidOperationException("ClientProfileId is required for TX mapping selection.");
 		}
 		public static OpcodeTxResolver FromManifest(bool enabled, string profileId)
 		{
-			if (string.Equals(profileId, R187237OpcodeTable.ProfileId, StringComparison.OrdinalIgnoreCase)) return new OpcodeTxResolver(enabled, R187237OpcodeTable.ApprovedTxEntries);
-			if (string.Equals(profileId, R188607OpcodeTable.ProfileId, StringComparison.OrdinalIgnoreCase)) return new OpcodeTxResolver(enabled, R188607OpcodeTable.ApprovedTxEntries);
-			throw new ArgumentException("Unsupported ClientProfileId: " + profileId, nameof(profileId));
+			return new OpcodeTxResolver(enabled, ClientOpcodeMappingCatalog.Get(profileId).ApprovedTxEntries);
 		}
 
 		/// <summary>
 		/// The broadly enabled test resolver, the inverse of FromBroadTestManifest's RX map, so a request
 		/// that arrived on a client wire number and the reply to it are translated by the same table.
 		/// </summary>
+		[Obsolete("Pass an explicit ClientProfileId. Implicit profile selection is disabled.")]
 		public static OpcodeTxResolver FromBroadTestManifest(bool enabled)
 		{
-			return FromBroadTestManifest(enabled, R187237OpcodeTable.ProfileId);
+			throw new InvalidOperationException("ClientProfileId is required for broad TX mapping selection.");
 		}
 		public static OpcodeTxResolver FromBroadTestManifest(bool enabled, string profileId)
 		{
-			if (string.Equals(profileId, R187237OpcodeTable.ProfileId, StringComparison.OrdinalIgnoreCase)) return new OpcodeTxResolver(enabled, BroadTestMappingSet.TxEntries);
-			if (string.Equals(profileId, R188607OpcodeTable.ProfileId, StringComparison.OrdinalIgnoreCase)) return new OpcodeTxResolver(enabled, R188607BroadTestMappingSet.TxEntries);
-			throw new ArgumentException("Unsupported ClientProfileId: " + profileId, nameof(profileId));
+			return new OpcodeTxResolver(enabled, ClientOpcodeMappingCatalog.Get(profileId).BroadTxEntries);
 		}
 
 		/// <summary>Conservative no-op resolver used when no profile is selected.</summary>
