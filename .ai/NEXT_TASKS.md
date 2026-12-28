@@ -384,3 +384,16 @@ The primary Lobby button callback route is now traced through the CGUIButton com
 **Next exact target (do not return to generic listener-vector hunting as the only theory):** trace the intermediate ImageButton descriptor producer and its +8/+0x10 field origins; trace the caller/writers of allocCommandID/setCommandID and prove the ID-domain bridge; then bind the actual target/control IDs to the two EventChannelBtn records and separately to the 2025Atelier row.
 
 Research root resource remains blob `e953f3c82345410055149b2c73b13e2387805e8d`, two EventChannelBtn descriptors at name offsets 2,363/51,103. Neither duplicate's runtime identity or IDs are proven. Static acceptance: `node tools/tests/r188607_commandtarget_button_dispatch_acceptance.js /path/to/trgame_unpacked.exe` → PASS 67 checks. No live click, Windows build, Server, opcode, ACK, DB or configuration changes.
+
+
+## 2026-12-28 — G01 CCommandID-to-CTarget subscription bridge resolved
+
+A correction/refinement to the previous “ID-domain bridge unproven” item:
+- CCommandManager+0x78 remains the name-to-CCommandID tree used by allocCommandID/setCommandID.
+- CCommandManager+0x58 is a separate dispatch tree keyed by CCommandID. Writer 0x1419D1D70 appends the subscriber's generated CTarget ID (from target+8) to the matched command node's recipient vector at node data+0x28.
+- Dispatcher 0x1419D20B0, called from GUIButton fallback 0x1416D9780, uses the incoming CCommandID to find that vector, validates each generation-tagged recipient through Manager+0x18/+0x40 and calls recipient vtable slot+0x08.
+- Direct GUIButton target dispatch remains a separate path: button+0x208 validates as a CTarget ID and calls target vtable+0x28.
+
+The IDs are not numerically identical; the subscription tree bridges them. What remains open for G01 is which path EventChannelBtn uses and the exact +0x08/+0x10 intermediate descriptor values, control instance and duplicate selection. See Frontier §48.
+
+Next: trace serialized GUI to intermediate descriptor to button+0x208 for EventChannelBtn, preserving the distinction between direct CTarget ID and named CCommandID fallback; then close the corresponding 2025Atelier row callback independently. No Server/DB/opcode/ACK/config changes.

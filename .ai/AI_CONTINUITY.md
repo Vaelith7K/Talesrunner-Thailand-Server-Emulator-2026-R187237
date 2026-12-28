@@ -950,3 +950,15 @@ Closed this static path:
 **Still open:** ImageButton serialized-resource → intermediate descriptor construction; +8/+0x10 field producer; named-tree ID ↔ active target ID bridge; actual EventChannelBtn duplicate/runtime control selection; EventChannelBtn alloc/setCommandID caller; analogous 2025Atelier row → CTREventModeChannelUI slot+0x28 and TypeID47 handoff. Do not conflate CCommandID, GUIControlID, TypeID47 or raw opcode47.
 
 Static Node test `tools/tests/r188607_commandtarget_button_dispatch_acceptance.js`: PASS 67 checks against SHA-verified binary. No live Client click, Windows build, Server, DB, opcode, ACK or configuration changes. Frontier §47 is the current source of exact native addresses and proof table.
+
+
+## 2026-12-28 — G01 command subscription dispatcher and two GUIButton routes
+
+Frontier §48 expands the previous CommandTarget trace with the CCommandID subscription bridge:
+- GUIButton proxy 0x1416ECA40 first validates button+0x208 against the CCommandManager generation/slot table and dispatches directly to target vtable+0x28 if valid.
+- If direct target resolution fails it resets the field and calls fallback 0x1416D9780. The fallback checks optional button+0x80 callback slot+0x78; otherwise it sends a non-sentinel CCommandID to 0x1419D20B0.
+- 0x1419D1D70 inserts a CTarget ID (target+8) into a Manager+0x58 RB-tree node keyed by CCommandID, in a DWORD vector at node data+0x28.
+- 0x1419D20B0 searches the same tree by incoming CCommandID, iterates stored CTarget IDs, validates generations using Manager+0x18, resolves object pointers through Manager+0x40 and invokes recipient slot+0x08.
+- This proves the general CCommandID-to-CTarget-recipient mapping. It is not numeric identity between the two ID types and is not EventChannelBtn-specific.
+
+Open: serialized GUI to intermediate descriptor +0x08/+0x10; actual value and route of EventChannelBtn button+0x208; duplicate control record; parallel 2025Atelier row to CTREventModeChannelUI / TypeID47. No live Client/Server or build/DB test; no Server changes.

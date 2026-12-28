@@ -98,5 +98,32 @@ call(0x1418a9e44, 0x14191f940, 'allocCommandID inserts a newly allocated name/ID
 call(0x1418b6756, 0x14022eb10, 'setCommandID obtains CCommandManager after GUI ID validation');
 sig(0x1418b67be, '4c 8b 67 78', 'setCommandID searches the same Manager+0x78 name tree');
 sig(0x1418b68df, '41 8b 46 40', 'setCommandID returns the mapped command ID stored in name node+0x40');
+
+ // CCommandManager command-ID subscription bridge: command key -> generation-tagged CTarget ID list.
+call(0x1419d1d86, 0x14022eb10, 'command subscription writer obtains CCommandManager');
+sig(0x1419d1d9d, '48 8d 68 58', 'subscription writer roots its command dispatch tree at Manager+0x58');
+call(0x1419d1dac, 0x1400f2a10, 'subscription writer searches the Manager+0x58 command-key tree');
+sig(0x1419d1e20, '8b 5f 08', 'subscription writer reads target CTarget generation ID from target+8');
+sig(0x1419d1edc, '89 58 1c', 'new command dispatch tree node stores the CCommandID key');
+sig(0x1419d1f14, '89 1a', 'subscription writer appends a 32-bit target ID to the command recipient vector');
+sig(0x1419d1f16, '48 83 46 08 04', 'subscription writer advances recipient vector by one DWORD');
+call(0x1419d1f28, 0x1419d28f0, 'subscription writer grows command recipient vector when needed');
+
+// CGUIButton fallback passes a non-direct CCommandID into the subscription dispatcher.
+call(0x1416ecada, 0x1416d9780, 'CGUIButton proxy reaches fallback if direct target resolution fails');
+sig(0x1416d97c7, '8b 0b', 'button fallback reads CCommandID from its wrapper');
+sig(0x1416d97c9, '39 0d ad b3 20 01', 'button fallback checks the default command sentinel');
+call(0x1416d97dd, 0x1419d20b0, 'button fallback dispatches the CCommandID via CCommandManager');
+
+// The named command dispatcher looks up the CCommandID key then walks registered CTarget IDs.
+sig(0x1419d2149, '4c 8b 43 58', 'command dispatcher reads Manager+0x58 command tree');
+sig(0x1419d2160, '39 50 20', 'dispatcher compares incoming CCommandID against node+0x20');
+sig(0x1419d2196, '48 8b 71 28', 'dispatcher obtains node recipient vector at +0x28');
+sig(0x1419d21b8, '8b 1c b9', 'dispatcher reads recipient CTarget IDs from DWORD vector');
+sig(0x1419d21c6, '81 e1 ff 7f 00 00', 'dispatcher extracts recipient CTarget slot index');
+sig(0x1419d21da, '48 8b 48 18', 'dispatcher checks recipient generation against Manager+0x18');
+sig(0x1419d21e3, '48 8b 40 40', 'dispatcher resolves recipient pointers from Manager+0x40');
+sig(0x1419d21ff, 'ff 50 08', 'dispatcher invokes subscribed CTarget handler at virtual slot+0x08');
+
 console.log('PASS: ' + checks + ' R188607 CommandTarget/CGUIButton dispatch checks');
-console.log('INFO: the target pointer table and named-command ID tree are separately addressed; their numeric equivalence and the EventChannelBtn resource-to-ID binding remain unproven.');
+console.log('INFO: CCommandID keys and generation-tagged CTarget IDs are bridged by Manager+0x58 subscriptions; exact EventChannelBtn descriptor ID and runtime binding remain unproven.');

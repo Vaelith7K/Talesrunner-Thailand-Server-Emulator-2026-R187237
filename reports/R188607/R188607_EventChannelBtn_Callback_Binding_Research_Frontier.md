@@ -1404,3 +1404,66 @@ Next exact G01 work:
 The previous §46 `CGUIControl+0x460` event-source vector and the named-control `+0x1E0` callable list remain distinct native mechanisms. They are not substitutes for the now-confirmed CGUIButton → CCommandTarget path. Keep §46 as historical evidence, but do not continue treating its unresolved vector writer as the only possible EventChannelBtn click registration.
 
 **Verification:** new Node static binary test `tools/tests/r188607_commandtarget_button_dispatch_acceptance.js` passes **67 checks** against the exact SHA-verified Client executable. No live click or Server integration was performed. No Server source, opcode, ACK, DB, runtime configuration or profile changed.
+
+
+## 48. 2026-12-28 — CCommandID subscription tree bridges command keys to CTarget recipients
+
+### A. Two distinct GUIButton dispatch paths
+
+The previous §47 traced the CGUIButton proxy at 0x1416ECA40. It first treats button+0x208 as a candidate generation/slot CCommandTarget ID. If valid, it resolves the target from CCommandManager+0x40 and invokes virtual slot +0x28 at 0x1416ECAAC. If direct target lookup fails, it resets the field to the invalid sentinel and calls fallback 0x1416D9780 at 0x1416ECADA.
+
+Fallback 0x1416D9780 has two subpaths:
+- If button flags include bit 0x20 and button+0x80 callback object exists, it invokes that object's vtable slot +0x78 with the two input wrappers.
+- Otherwise it obtains CCommandManager, reads CCommandID, checks the default sentinel at 0x1428E4B7C, and for a non-sentinel value calls 0x1419D20B0 at 0x1416D97DD.
+
+Do not merge the direct CTarget::onButtonClick route (virtual slot +0x28) with the named-command subscriber route (virtual slot +0x08).
+
+### B. Subscription writer: CCommandID key to CTarget IDs
+
+Function 0x1419D1D70 receives a target object in RCX and a pointer to a DWORD command ID in RDX:
+- It obtains CCommandManager via 0x14022EB10 at 0x1419D1D86, reads the command key at [RDX] at 0x1419D1D8B, and selects the dispatch RB-tree rooted at Manager+0x58 at 0x1419D1D9D.
+- It searches the tree via 0x1400F2A10 at 0x1419D1DAC. Existing nodes are keyed by command ID at node+0x1C; a new node stores the key at 0x1419D1EDC and is inserted through 0x14002A880 at 0x1419D1F05.
+- It reads the subscriber's generation/slot CTarget ID from [target+0x08] at 0x1419D1E20 and appends that DWORD to the recipient vector carried by the command node (node data at +0x28). The ordinary append writes the DWORD at 0x1419D1F14 and advances vector end by four bytes at 0x1419D1F16. Growth is delegated to 0x1419D28F0 at 0x1419D1F28.
+
+This establishes a real ID-domain bridge without equating the numbers: the command ID is the tree key, while the vector stores one or more independently generated CTarget IDs for subscribers.
+
+### C. Command dispatcher: same CCommandID key to registered target callbacks
+
+Function 0x1419D20B0 consumes a pointer to a CCommandID:
+- It obtains the dispatch RB-tree from Manager+0x58 at 0x1419D2149 and compares the incoming command ID against each tree node key at +0x20 (comparison at 0x1419D2160).
+- On a match it obtains the recipient vector at node+0x28 at 0x1419D2196, then reads each 32-bit CTarget ID at 0x1419D21B8.
+- It extracts the low 15-bit slot, verifies the full generation value against Manager+0x18, resolves the object pointer from Manager+0x40, and calls each recipient's virtual slot +0x08 at 0x1419D21FF, passing the original CCommandID value.
+
+Because the GUIButton fallback calls this dispatcher with the button's CCommandID wrapper, the relationship between named-command IDs in Manager+0x78 (allocCommandID/setCommandID) and the subscriber tree at Manager+0x58 is now proven: the name-tree result is a command key; the dispatch tree maps that key to registered CTarget recipients. The command key is not itself the recipient's generation/slot ID.
+
+### D. Other native subscription callers are not EventChannelBtn evidence
+
+- 0x1410E7F8F registers command key 0x385 on its current target object. The class identity and relation to Lobby controls are not established here.
+- CTRGameApplication construction at 0x141918900 registers several command keys on its CTarget base subobject at this+0xA8, including 0x385, 0x3E9, 0x3EA, 0x3EC, 0x3EB, 0x3F4, 0x3F7, 0x8B6, 0x3F3, 0xBB9 and 0x3FE. These are examples only; do not label any of them EventChannelBtn.
+
+### E. Corrected EventChannelBtn proof boundary
+
+| Edge | Status |
+|---|---|
+| CCommandTarget generation ID to Manager target-pointer table | Confirmed |
+| CCommandID to Manager+0x58 subscriber list of CTarget IDs | Confirmed |
+| Button fallback CCommandID to subscriber dispatcher to target vtable+0x08 | Confirmed |
+| Button direct valid target ID to target vtable+0x28 | Confirmed |
+| allocCommandID/setCommandID name mapping to fallback command-key namespace | Confirmed at general mechanism level |
+| Which path the actual EventChannelBtn descriptor uses | Unproven |
+| Intermediate descriptor +0x08 source and exact button CCommandID value | Unproven |
+| Intermediate descriptor +0x10 source and exact GUIControlID value | Unproven |
+| Exact EventChannelBtn control instance to CTRLobbyUI direct target mapping | Unproven |
+| Named-command subscription specifically connecting EventChannelBtn to CTRLobbyUI | Not found / unproven |
+| Duplicate EventChannelBtn descriptor runtime selection | Unproven |
+
+This refines §47's earlier “numeric equivalence unproven” wording: equality is not expected or required. The correct relationship is the Manager+0x58 subscription tree, whose key is CCommandID and whose recipient vector contains generation-tagged CTarget IDs. The general bridge is now confirmed; the EventChannelBtn-specific value and route remain open.
+
+### F. Next G01 trace
+
+1. Trace the GUI serialization reader/factory input that supplies the intermediate descriptor consumed by 0x14002E520; source the separate +0x08 CCommandID and +0x10 GUIControlID fields.
+2. Trace where the direct CTarget ID or fallback command key is assigned to CGUIButton+0x208 for the runtime SubLobbyFrame/EventChannelBtn instance. Keep the two duplicate Research resource records (name offsets 2,363 and 51,103) distinct until runtime selection is proved.
+3. Trace the corresponding 2025Atelier row route independently; it may use CTREventModeChannelUI slot+0x28 or a generic command subscription, but neither is inferred from shared ABI alone.
+4. Do not reuse IDs from the unrelated CTRGameApplication subscription batch or infer a numeric EventChannelBtn value from the command-tree counter.
+
+Verification: tools/tests/r188607_commandtarget_button_dispatch_acceptance.js passes 92 checks against the exact SHA-verified Client binary. Static binary only; no live click, Windows build, Server runtime or DB test. No Server source, opcode, ACK, DB, config or profile change.

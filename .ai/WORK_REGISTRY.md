@@ -219,3 +219,8 @@ Latest verified PPVer2 GitHub commits on this branch: documentation/report commi
 - Do not treat the CGUIControl named-control callback list at +0x1E0 (0x40-byte callable records, dispatcher slot +0x10) as the event-source listener vector at CGUIControl+0x460 / source +0x170/+0x178 (pointer records, broadcaster listener slot +0x28).
 - The named-control batch contains GoBuff, GoEveryDay, GoItemLottery, Close, SkipBtn and TutorialBtn_01; EventChannelBtn not present in that bounded batch is not proof of global absence.
 - The true +0x460 source constructor and +0x170/+0x178 insertion writer are still unknown. G01 remains active; no Server or DB change from this result.
+
+
+## G01 evidence update — 2026-12-28 command-subscription bridge
+
+The Client command system has two distinct routes: direct GUIButton button+0x208 CTarget lookup to vtable+0x28, and fallback CCommandID dispatch through CCommandManager+0x58 (CCommandID key to vector of generation-tagged CTarget recipients to vtable+0x08). The subscription writer is 0x1419D1D70; dispatcher is 0x1419D20B0; GUIButton fallback call is 0x1416D97DD. This closes the general ID-domain bridge but not the specific EventChannelBtn descriptor values or which route that control uses. Continue G01 from Frontier §48; no Server/protocol/DB change is justified.

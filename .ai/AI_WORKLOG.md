@@ -5611,3 +5611,14 @@ Proof boundary: native root control lookup, callback implementation and generic 
 - Traced `allocCommandID`/`setCommandID`: name tree Manager+0x78, node value+0x40, separate Manager+0x88 counter initialized 100000. Whether this value equals the CTarget generation ID remains unproven; no equivalence assumed.
 - Added Frontier §47 and G01 continuity/queue notes. New Node static binary test `tools/tests/r188607_commandtarget_button_dispatch_acceptance.js` passed 67 checks.
 - No live Client click, Windows build, Server source, opcode, ACK, DB or configuration changes.
+
+
+## 2026-12-28 — G01 CCommandID subscription bridge and fallback path
+
+- Confirmed GUIButton proxy direct route at 0x1416ECA40: full button+0x208 CTarget ID validated, target pointer resolved, virtual slot+0x28 called; if invalid it falls back at 0x1416ECADA.
+- Fallback 0x1416D9780 (callsite 0x1416D97DD) reads non-sentinel CCommandID and dispatches via 0x1419D20B0.
+- Subscription writer 0x1419D1D70: Manager+0x58 tree is keyed by CCommandID; node+0x28 stores a DWORD vector of generation-tagged CTarget IDs from target+8.
+- Dispatcher 0x1419D20B0: finds CCommandID key, iterates CTarget IDs, validates generations with Manager+0x18, resolves pointers through Manager+0x40 and invokes recipient slot+0x08.
+- Example callers are routine 0x1410E7F8F (key 0x385; owner identity unresolved) and CTRGameApplication constructor 0x141918900 (several IDs; unrelated to Lobby). Do not reuse these constants for EventChannelBtn.
+- CCommandID is not equal to CTarget ID; the +0x58 tree bridges command key to recipient target IDs. General mechanism is proven; EventChannelBtn's actual descriptor values/route remain unproven.
+- Updated Frontier §48, NEXT_TASKS and AI_CONTINUITY. Static Node acceptance expanded to PASS 92 checks. No Server/protocol/DB/build/live Client changes.
