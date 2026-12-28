@@ -631,3 +631,11 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - These are dependency graph population paths distinct from PartyUserInfo's direct op1 -> D9D0 -> D050 path documented in §17.
 - CTRLobbyUI+0x2D00 is a shared optional UI callback/container surface with slots +0x40/+0x88/+0xA0/+0xD0/+0x160/+0x168/+0x170/+0x178/+0x180/+0x1D8/+0x1E0; 0x14123CA65 syncs two DWORDs into listener+0x38/+0x3C and stores pointer on owner +0x2C80+0x18. Destructor clears container; constructor has no direct non-null write and no direct non-destructor registration writer is identified. Not proven to own the Atelier Event Map.
 - Next: find active Type9/Type10 producer / D60 +0 root population for ids 27/28/48/93; trace CTRLobbyUI +0x2C80 owner and child insertion; obtain live SP body/result rows before serializer edit. No production code, DB, build or live Client change.
+
+
+### 2026-12-29 — Candidate G01 PartyUserInfo fdType=28 root-map gap
+- D60+0 is the PartyUserInfo D050 root map; D60+0x10 is parent CMissionMsgDispatcher pointer, resource context via dispatcher+0x08. D050 searches D60+0 by PartyUserInfo key and skips per-root child/dependency walk on miss.
+- Only traced root creator is Type9->C8A0: it follows D60+0x10 to dispatcher/resource context, finds primary ConditionGroup row by fdGroupNum, reads that row's fdType at +0x08 and creates/uses D60+0 root keyed by fdType. ConditionGroup loader retains the first primary row per group.
+- Research blob 153ac214aa96134edf33c6b3d32bf4758f303804 census: fdType27 = 9 primary groups; fdType28 = 9 rows but 0 primary (all secondary in same groups whose primary is 27); fdType48=16 primary; fdType93=19 primary. For current resource, no Type9/C8A0 path can create root28.
+- PartyUserInfo still increments counter28 through operation1, but absent another root writer D050 cannot perform root-28 child dependency processing. This is a promising static mismatch, not yet live root/UI proof.
+- Next: find alternate writers/copies to D60+0; trace D050 root-miss behavior to UI consumer; verify installed resource revision; obtain deployed PartyUserInfo SP body/sample rows before editing serializer/DB. No production changes/build/client test.

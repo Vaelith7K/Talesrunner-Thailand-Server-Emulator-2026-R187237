@@ -883,3 +883,98 @@ Do not conclude the optional listener is always null: helper-based registration,
 - Next: follow the CTRLobbyUI owner/subobject at +0x2C80, the listener container's child insertion helpers, and the caller paths that establish +0x2D00; then correlate an actual non-null listener state with an Atelier/Event Map callback before changing Server behavior.
 
 No Server C#, DB or Client resources were changed. No build, DB runtime, Server startup or live Client test was performed.
+
+
+## 20. PartyUserInfo root-map lookup exposes a missing fdType=28 primary root in the shipped ConditionGroup resource — 2026-12-29
+
+This is a static Client/resource compatibility finding, not yet a live-runtime diagnosis. It refines the root lookup and resource ownership in §17.
+
+### 20.1 The D60 context and root map are distinct from its parent/resource pointers
+
+The D60 context constructor at `0x14172C210`:
+- initializes an intrusive ordered-map sentinel at `this+0x00`;
+- stores the parent `CMissionMsgDispatcher` singleton pointer `0x142B648D0` at `this+0x10`;
+- initializes separate vectors/trees from `this+0xD20) onward.
+
+Therefore `D60+0x00` is the per-context root map; `D60+0x10` is a backpointer to the dispatcher, **not** another map. The Mission resource context is separately obtained from `dispatcher+0x08`. Do not conflate `D60+0x10` with `MissionResourceContext+0x10`, which is one of the ConditionGroup aggregate indexes described in §18.
+
+### 20.2 D050 uses the PartyUserInfo ID as a root-map key
+
+PartyUserInfo wrapper `0x141625C40` dispatches pairs `(48,1),(27,1),(28,1),(93,1)` through the outer dispatcher operation-1 route. Type-1 case calls `0x14172D9D0`; D9D0 increments the ID-indexed counter and then calls `0x14172D050` with the same ID as EDX and the D60 context as RCX.
+
+At `0x14172D050`:
+- the ID is saved in R15D;
+- the function reads the ordered-map sentinel from `[D60+0x00]`;
+- searches node key `[node+0x20]` against R15D;
+- only after a matching root node is found does it walk that root's child/dependent entries and perform the associated ConditionGroup/evaluator checks.
+
+When the root lookup misses, control goes to `0x14172D4DB` rather than the child-record loop at `0x14172D190`. This skips the per-root child/dependency walk for that ID. D050 has later cleanup/other temporary-list paths; this report does not claim that every possible side effect of the entire function is absent on a miss. The confirmed negative is that no root-specific child list can be processed without a root node.
+
+### 20.3 Type-9 / C8A0 is the resource-derived root creation path
+
+The dispatcher Type-9 case at `0x141722A0B–0x141722A27` obtains the D60 context pointer from the dispatcher record's +`0x10` slot and calls `0x14172C8A0` with the incoming GroupNum.
+
+C8A0 then:
+1. follows `D60+0x10` to the parent CMissionMsgDispatcher;
+2. follows `dispatcher+0x08` to the Mission resource context;
+3. searches the ConditionGroup primary GroupNum map at `MissionResourceContext+0x00` using the incoming GroupNum;
+4. obtains the retained primary row pointer from the matched node payload;
+5. reads the DWORD at row+`0x08`, which is the resource row's `fdType`;
+6. uses that `fdType` as the key for the D60 root map at `D60+0x00`, creating the root keyed by that type when absent and adding the GroupNum association under it.
+
+The only direct callsite to `0x14172C8A0` in the inspected Mission dispatcher disassembly is the dispatcher Type-9 case. The only explicit inner operation-9 send to `0x1417224E0` in this Mission path is in Type-10 dependency builder `0x14171B4B0` at `0x14171B637–0x14171B645`, where the extracted linked values are sent as GroupNum inputs to Type-9. Thus the resource-derived root population path is: ConditionGroup dependency -> Type 9(GroupNum) -> C8A0 -> D60 root keyed by primary row fdType.
+
+### 20.4 Primary GroupNum map retains the first row for each group
+
+ConditionGroup loader code around `0x14171E53A–0x14171E5F9`:
+- reads fdGroupNum from the parsed row;
+- searches the primary map at `MissionResourceContext+0x00` by that GroupNum;
+- when an existing node for the same GroupNum is found, it skips allocating/replacing the primary node at `0x14171E58C–0x14171E5F3`;
+- regardless, it calls `0x141721760` for the ConditionNum/GroupNum aggregate indexes.
+
+For a group with multiple ConditionGroup rows, C8A0 therefore resolves the single primary map record retained for that group, not every secondary ConditionNum aggregate row. The associated ConditionNum rows still exist in the secondary indexes; they are not the row C8A0 reads to choose the D60 root key.
+
+### 20.5 Resource census: fdType 28 is never the retained primary row type
+
+Research resource revision: `Vaelith7K/TalesRunner-R188607-Server-Research` main; ConditionGroup blob `153ac214aa96134edf33c6b3d32bf4758f303804`; header `fdConditionNum,fdGroupNum,fdType,fdOperatorType,fdGoalPoint,fdAccumulative`.
+
+Full census:
+- 48,017 ConditionGroup rows across 10,137 distinct fdGroupNum values.
+- fdType 27: 9 rows, each is the first/primary row of its group (groups 3691–3699).
+- fdType 28: 9 rows, but **zero** are first/primary rows. They are secondary rows in the same groups 3691–3699. Each of those groups has a primary fdType 27 row followed by a secondary fdType 28 row.
+- fdType 48: 37 rows across 23 groups; 16 are primary rows.
+- fdType 93: 35 rows; 19 are primary rows.
+
+The critical distinction is not simply that "some fdType 28 rows exist." The root creator C8A0 reads the retained primary row's +0x08 fdType. For the current resource, none of the primary GroupNum records carries fdType 28. Type-9 events for those nine groups create/use root 27, not root 28.
+
+### 20.6 Consequence for PartyUserInfo's four operation-1 keys
+
+The success wrapper explicitly posts counter pairs for 48, 27, 28 and 93. The Type-1 handler increments the counters for all four IDs; then D050 tries to find each matching D60 root.
+
+For the current Research ConditionGroup resource and the traced Type-9 root-creation path:
+- 27, 48 and 93 have primary GroupNum rows capable of creating roots with those fdType keys, provided their corresponding Type-9 GroupNum messages are actually generated.
+- 28 has no primary GroupNum row capable of creating a root keyed 28 through C8A0. Its nine ConditionGroup rows are secondary within groups whose retained primary row is fdType 27. Therefore, absent an alternate root writer or different installed resource revision, PartyUserInfo operation-1 value 28 increments its counter but D050 cannot find a matching root-28 entry and skips that ID's root-specific child/dependency walk.
+
+This is a concrete Client resource/code-path mismatch candidate. It is **not** proof of the live blank Atelier Map cause: Type-9 events for the relevant groups, actual D60 contents, installed resource identity, alternate root writers and UI dependency remain unverified. It also does not justify seeding Server DB GroupList rows or changing PartyType.
+
+### 20.7 Proof boundary and next action
+
+Confirmed statically:
+- D60+0 is the root map; D60+0x10 points back to the dispatcher; dispatcher+0x08 provides Mission resource context.
+- D050 root lookup is keyed by the PartyUserInfo ID and must find a node before traversing per-root child records.
+- Type-9/C8A0 derives D60 root keys from fdType at +0x08 of the primary ConditionGroup row selected by fdGroupNum.
+- The current ConditionGroup resource has no primary fdType=28 row; its nine fdType=28 rows are secondary to fdType=27 in groups 3691–3699.
+
+Still open:
+- Whether any alternate path populates D60+0 root 28 independently of Type-9/C8A0.
+- Which linked GroupNum/Type-9 events are actually emitted for the affected Client session and whether roots 27/48/93 exist at runtime.
+- Whether this missing root contributes to the blank Atelier Event Map or only affects a subset of Mission/condition progress.
+- Live `usp_competitionEvent_partyUserInfo` definition/result rows and the populated first/second collection wire mapping.
+
+Next:
+1. Trace all writes/copies into D60+0 and the D60 instance lifecycle to rule in/out alternate root-28 population.
+2. Trace the PartyUserInfo operation-1 D050 root-miss behavior through the final caller/notification/UI consumer; compare the four categories.
+3. Confirm installed Mission resource revision against Research blob before making any runtime conclusion.
+4. Continue requesting live PartyUserInfo stored-procedure body/results; do not modify serializer or database until the actual row-to-wire schema is established.
+
+No Server source, SQL/DB or Client resource was changed. No Release build, live DB query, Server startup or live Client test was performed.

@@ -1212,3 +1212,11 @@ Server `CompetitionEvent_PartyJoinOK.cs` matches Client PartyJoinOK parser VA `0
 - Type10 B280 clones ConditionGroup aggregate; B4B0 derives linked DWORDs from pointer array at clone+0x08 (entry+0x04), creates reciprocal state links in +0x00/+0x10 and emits Type9. Type9 C8A0 updates D60 relations; D050 applies further filter/evaluation/mode gates and can create D60 replay +0xD50 / side operations. This is separate from PartyUserInfo's direct op1 route in report §17.
 - CTRLobbyUI +0x2D00 optional listener is used by many slots (+0x40, +0x88, +0xA0, +0xD0, +0x160/+168/+170/+178/+180, +0x1D8/+1E0). 0x14123CA65 syncs two DWORDs into listener+0x38/+0x3C and stores pointer on owner +0x2C80+0x18 if present. Destructor cleans; no direct non-null constructor/writer found. Class/registration and Event Map ownership remain unproven.
 - Next: identify D60+0 outer-rule producers and active Type9/10 calls; trace CTRLobbyUI +0x2C80 owner and generic insertion helper; obtain live usp_competitionEvent_partyUserInfo definition and sample rows before serializer edits. No production/DB/build/client change.
+
+
+### PartyUserInfo fdType=28 root-map caveat — 2026-12-29
+- D60+0 root map, D60+0x10 parent dispatcher pointer. D050 searches D60+0 by the PartyUserInfo ID; root miss skips per-root child/dependency processing.
+- Type9->C8A0 follows D60+0x10 -> dispatcher+0x08 ResourceContext; looks up primary GroupNum row and uses row+0x08 (fdType) as D60+0 root key. Loader retains first row per group.
+- Current Research ConditionGroup blob: fdType27 has 9 primary groups; fdType28 appears in 9 secondary rows and has no primary group row (all groups primary fdType27); fdType48 has 16 primary groups; fdType93 has 19. Therefore Type9/C8A0 cannot create root28 from the current shipped table.
+- This suggests PartyUserInfo (28,1) increments a counter but misses root28's dependent update unless another writer or different installed resource creates it. Not yet a live Client/blank-Map diagnosis.
+- Next: audit alternate D60+0 writers, root-miss outcome, installed resource hash and live SP rows. No serializer/DB patch or build/client test.
