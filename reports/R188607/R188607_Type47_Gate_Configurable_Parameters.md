@@ -522,3 +522,100 @@ The Server source provenance above was refreshed from branch HEAD `ec4d47c693204
 Terminology guard: the Client gate operand is `CNetClientManager+0x9788`, populated by the applicable 16-bit Client packet parser, and the Type47 comparator accepts 148/149 via strict bounds 147/150. `TeamIndex1=148` is a separate field in `script/eventchannel/eventchannelgameroomui.data` for the 2025 Atelier room UI. Do not treat the resource TeamIndex1 field as proof of a required account PartyType or as the comparator input. The Feature Request Matrix has been corrected to preserve this boundary.
 
 No PartyType value, LOGIN_OK byte, PartyUserInfo payload, DB row, SQL schema, opcode, or Client configuration was changed. The main game DB remains unavailable as a SQL payload in the tracked repository; actual deployed PartyType/schema values remain unknown. No Release build, live DB test, Actions run or live Client gate test is claimed.
+
+
+## 9. 2026-12-28 — Client-visible useCompetitionEvent gate and R188607 runtime fallback
+
+### 9.1 Client evidence
+
+The R188607 Type47 activation path has a separate configuration gate from the PartyType gate described in §§1–3.
+
+| Item | Value | Type / unit | Confirmed meaning | Evidence boundary |
+|---|---:|---|---|---|
+| Client setting key | `useCompetitionEvent` | String key in the Client server-setting map | Type47 activation reads this setting from the map populated by the ServerSetting response | A live Client map value has not yet been captured |
+| Required parsed value | `34` | Decimal integer parsed from the setting string | The Type47 gate compares `atoi(value_string) == 34`; 34 is the Event Type value used by the Type47 activation gate | This is not PartyType and is not TeamIndex1 |
+| Client map root | `CNetClientManager+0x93C8` | In-process map/container | Holds settings parsed from the initial ServerSetting response | Static Client binary evidence; no current runtime memory capture |
+| Client response parser | `0x1406CBC90` | Client VA | Parses the ServerSetting count and key/value strings into the Client manager map | Exact request/ACK observation still requires live trace |
+| Type47 comparison callsite | `0x1410591A5` | Client VA | Calls the CRT integer parser for the setting value and compares the result with 34 | Static disassembly evidence |
+
+**Client binary provenance:** exact R188607 Client executable SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4`. Related Type47 activation and PartyType comparator evidence is recorded in [R188607_Lobby_Event_Control_Separation_Type47.md](R188607_Lobby_Event_Control_Separation_Type47.md).
+
+The Client uses this configuration gate in addition to the independent PartyType gate. The two must not be conflated:
+
+- `useCompetitionEvent=34` is the event-type setting read from the raw193 ServerSetting map.
+- `CNetClientManager+0x9788` must independently contain a PartyType accepted by the Client comparison (148 or 149).
+- `TeamIndex1=148` in the Atelier room resource is a separate resource value; it does not supply either ServerSetting or account PartyType.
+
+### 9.2 Existing Server producer/consumer path
+
+Server source at branch revision immediately before this change:
+
+| Source | Blob SHA | Relevant behavior |
+|---|---|---|
+| `AgentServer/AgentServer.Holders/ServerSettingHolder.cs` | `8eac19a16e38e6f8958f842eaa03ddb4886b4706` | Loads `tblserversettinginfo`; builds raw193 from rows where `fdOnlyServerSetting=false`; parses `useCompetitionEvent` into `ServerSettings.useCompetitionEvent` |
+| `AgentServer/AgentServer.Holders/LoginTrafficManager.cs` | `40a604d97c117baee5d691c09f748c30207ebbc5` | Logs the cached setting state for R188607 immediately before sending `DBInit.GameServerSetting`; then sends LOGIN_OK and PartyUserInfo in that order |
+| `AgentServer/AgentServer/Conf.cs` | `d9040bf1a0b2d102bae0e88f4cc50cb55f884d66` | Holds the selected `ClientProfileId`; the server uses one selected Client profile per runtime |
+| `AgentServer/AgentServer/Form1.cs` | `3a3b99bdb2556d8a6bec578b6071d1ae4f9d1566` | Loads `ServerSettingHolder` after Boot has read the selected profile and before login traffic begins |
+
+The source review exposed a missing-key gap:
+
+1. `LoadServerSettingInfo` reads all existing rows from `tblserversettinginfo`.
+2. It creates a Server-only default for `competitionEventOn=true`. This is a different boolean setting and is not the Client Type47 gate.
+3. Before this change, there was no missing-key fallback for `useCompetitionEvent`.
+4. `BuildClientSettingPacket` filters out every row with `fdOnlyServerSetting=true`, then writes the remaining count and length-prefixed key/value strings into `DBInit.GameServerSetting`.
+5. `LoadDBInfo` sets `ServerSettings.useCompetitionEvent` only when the matching row is present.
+6. At login, the cached packet is sent as logical 1200 / raw 193 before LOGIN_OK. The R188607 diagnostic logs whether the key is Missing, ServerOnly, or ClientVisible, its cached value, and the raw193 packet size.
+
+Therefore, on a database where the row is absent, the current source had no mechanism to populate the Client map with the Type47-required event type 34; the Server-side integer also remained at its zero-initialized value. If a row exists but is marked server-only or contains another value, the Client gate is not satisfied by this path. This is a source-level defect/cause candidate; it does not prove the contents of the user's deployed database or the setting snapshot in the running Server.
+
+### 9.3 R188607-only missing-key fallback added
+
+At the current branch revision, `ServerSettingHolder.LoadServerSettingInfo` now calls:
+
+```csharp
+if (string.Equals(Conf.ClientProfileId, "R188607", StringComparison.OrdinalIgnoreCase))
+{
+    EnsureClientVisibleRuntimeDefaultSetting("useCompetitionEvent", "34");
+}
+```
+
+The helper adds an in-memory `SettingInfo` with `OnlyServerSetting=false` only if no case-insensitive matching key exists in the loaded settings list. It runs after `ReadSettingsFromDb` and before `BuildClientSettingPacket` and `LoadDBInfo`.
+
+**Important isolation choice:** the default is intentionally memory-only and guarded by the selected R188607 profile. It is not inserted into the shared `tblserversettinginfo` table. This prevents a startup default introduced for R188607 from becoming a persistent setting row that a later R187237 runtime could consume through the shared database. An existing operator row always wins, including its configured value and `fdOnlyServerSetting` choice.
+
+| Field | Runtime fallback | Unit / encoding | Scope and effect |
+|---|---|---|---|
+| `fdKey` / in-memory `Key` | `useCompetitionEvent` | Setting key string | Client map lookup key |
+| `fdValue` / in-memory `Value` | `34` | Decimal integer represented as a string; Client applies `atoi` | Event Type 34 gate |
+| `fdOnlyServerSetting` / `OnlyServerSetting` | `false` | Boolean | Makes the fallback eligible for raw193 serialization |
+| Persistence | Memory-only | Not written to MySQL | Applies to the current R188607 AgentServer process only |
+| Override precedence | Existing row wins | Existing DB value and visibility retained | No update/normalization of operator settings |
+
+If the operator needs a persistent override, create/configure the existing `useCompetitionEvent` row explicitly in the shared settings table and set its visibility according to the desired Client behavior. This implementation does not silently change an existing row. Because the ServerSetting Manager updates the DB row but does not refresh the cached list/packet, restart AgentServer after changing a persistent setting.
+
+### 9.4 Distinct PartyType prerequisite
+
+The fallback above does not set or modify `Account.PartyType`. The Client Type47 activation still independently requires the final value written to `CNetClientManager+0x9788` to satisfy 147 < value < 150. Server login derives that value from `usp_login.partyType`, with a positive latest `UserCompetitionEventPartyInfo.fdPartyType` as an override, then sends PartyUserInfo only when the effective PartyType is positive.
+
+Do not force 148 or 149 in LOGIN_OK, in the database, or in a generic login serializer. Use the existing R188607 PartyType source-resolution and send diagnostics to establish the actual account value and packet order.
+
+### 9.5 Validation boundary and next discriminator
+
+Confirmed from source and Client static evidence:
+- Client Type47 configuration comparison requires `atoi(useCompetitionEvent) == 34`.
+- The Server raw193 producer serializes only non-server-only settings.
+- The previous Server startup had no missing-key fallback for `useCompetitionEvent`.
+- The new fallback is R188607-only, memory-only, missing-key-only, and Client-visible.
+- The independent PartyType requirement and the current login packet ordering are unchanged.
+
+Still unverified:
+- Whether the deployed `tblserversettinginfo` currently has a `useCompetitionEvent` row.
+- Its actual `fdValue` and `fdOnlyServerSetting` values, if present.
+- Whether the current process was restarted after the most recent DB edits.
+- Whether the running R188607 Client parsed raw193 and has map value 34 before EventChannel activation.
+- The same-session effective PartyType and final Client `+0x9788` value at the moment Type47 activation is attempted.
+- Whether the Type47 child page subsequently receives and processes raw2169 inner2/theme23 and raw2170 command4 responses.
+
+The next root-cause check is a single login-correlated capture of `TraceR188607Type47ServerSetting`, the PartyType resolution/send diagnostics, the raw193 receive/Client parse boundary, and the activation-time raw2169/raw2170 requests. If the setting value is 34 and PartyType is accepted, continue to the specific activation-time request/response path instead of returning to generic GUI factory research.
+
+**Cross-references:** [R188607_Lobby_Event_Control_Separation_Type47.md](R188607_Lobby_Event_Control_Separation_Type47.md), [../../.ai/NEXT_TASKS.md](../../.ai/NEXT_TASKS.md), [../../tools/tests/r188607_type47_gate_source_order_acceptance.js](../../tools/tests/r188607_type47_gate_source_order_acceptance.js).
