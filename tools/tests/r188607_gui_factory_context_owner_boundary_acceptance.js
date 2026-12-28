@@ -13,7 +13,7 @@ const secs = [];
 for (let i=0;i<n;i++) { const p=sec0+i*40; secs.push({va:exe.readUInt32LE(p+12),vs:exe.readUInt32LE(p+8),raw:exe.readUInt32LE(p+20),rs:exe.readUInt32LE(p+16)}); }
 function off(va) { const r=va-IMAGE_BASE, s=secs.find(x=>r>=x.va && r<x.va+Math.max(x.vs,x.rs)); if(!s) throw Error('unmapped '+va.toString(16)); return s.raw+r-s.va; }
 function bytes(va,n) { const p=off(va); return exe.subarray(p,p+n); }
-function sig(va,h,label) { const b=Buffer.from(h.replace(/\\s+/g,''),'hex'); ok(bytes(va,b.length).equals(b),label); }
+function sig(va,h,label) { const b=Buffer.from(h.replace(/\s+/g,''),'hex'); ok(bytes(va,b.length).equals(b),label); }
 function call(va,target,label) { const p=off(va); ok(exe[p]===0xe8,label+' opcode'); ok(va+5+exe.readInt32LE(p+1)===target,label+' target'); }
 // CTRLobbyUI constructor passes a local ControlID holder to the generic GUI resolver.
 sig(0x14123c226,'8b 05 ac 69 85 01 89 45 a0','Main_Frame root load seeds the local ControlID holder');
