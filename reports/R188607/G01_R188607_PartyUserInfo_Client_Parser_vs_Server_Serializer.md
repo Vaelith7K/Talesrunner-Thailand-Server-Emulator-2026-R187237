@@ -185,3 +185,79 @@ Re-inspected the exact callback callsite and static references to the relevant f
 Proof boundary: callback dispatch shape and paired slot are confirmed; concrete vtable address/target, callback semantics, nested map key meanings and footer meanings remain unresolved. No production source or DB change was made. No build or live Client test was run.
 
 Next exact work: identify the runtime object assigned through the setter at 0x1406C3AD0 by tracing its parent-object construction/initialization and setter call path; then resolve the object's vtable slot +0x2158 and paired +0x2160. In parallel, obtain the live SHOW CREATE PROCEDURE tr_game_db.usp_competitionEvent_partyUserInfo and representative rows so the wire fields can be mapped without guessing.
+
+
+## 12. Resolved PartyUserInfo callback wrapper and second-collection consumer — 2026-12-29
+
+Client artifact remains SHA-256 `9b7526b6b2bc49864e47cada8111c84923b9246c8d8ff4382358b241713057a4` (ImageBase `0x140000000`). Research cross-checks below use Research `main` revision `b3d8e191e06aadc5931c2b74cd3066180571bceb`.
+
+### 12.1 The parser's first virtual call now resolves to a concrete wrapper
+
+RTTI identifies the `CTRNetEventHandler` vtable at VA `0x141F51F08`. Its entry at byte offset `+0x2158` is VA `0x141F54060` and contains the function pointer to `0x141625C40`. The paired `+0x2160` entry at `0x141F54068` points to `0x141622EC0`.
+
+Therefore the PartyUserInfo parser's call at `0x14079D1FA–0x14079D247` is not unresolved at the first dispatch layer: it reaches the static wrapper `0x141625C40`. The failure/cleanup callback reaches `0x141622EC0`. This supersedes the earlier uncertainty in §11 about the concrete target of the `CTRNetEventHandler` virtual slot. It does **not** identify the second, conditional listener object called by the wrapper.
+
+### 12.2 Success wrapper delegates conditionally through CTRLobbyUI
+
+At `0x141625C61`, the success wrapper calls `0x14123C030`, the CTRLobbyUI singleton getter. RTTI TypeDescriptor `0x142965AA0` identifies the returned object as `CTRLobbyUI`; the object destructor's allocation/deallocation contract uses size `0x2FE0`.
+
+The wrapper then:
+1. reads `CTRLobbyUI+0x2D00`;
+2. if non-null, reads the nested pointer at `[object+0x30]`;
+3. if that pointer is non-null, reads its vtable and calls slot `+0x40`;
+4. forwards PartyType in EDX, the two first-collection scalar pointers in R8/R9, and the two footer DWORDs as stack arguments.
+
+This is a second dispatch layer. The exact runtime class/value stored at `CTRLobbyUI+0x2D00+0x30` is not identified. A static xref pass found the field initialized to null in the object's constructor (`0x14123BCFB–0x14123BCFF)); CTRLobbyUI initialization at `0x14123CA65` reads the holder and initializes adjacent fields, but the examined path does not show a non-null write to this +0x30 field. This negative xref result is limited to the inspected direct references; it does not prove the live pointer is always null, because a generic helper/registration path may populate it.
+
+The failure wrapper `0x141622EC0` follows a distinct failure route: it checks state returned by `0x1401E9D00` and then dispatches status through another helper or CTRLobbyUI path. Do not merge this with the success data callback.
+
+### 12.3 The second collection is independently merged into a Client global model
+
+After the conditional listener call, wrapper `0x141625C40` unconditionally obtains the state manager through `0x1401E9D00` and calls `0x1401E9FF0` at `0x141625D11–0x141625D35`. The call passes:
+- the parsed second-collection pointer;
+- footer DWORD 1;
+- footer DWORD 2.
+
+The accessor `0x1401E9D00` returns the TLS-initialized global state object at `0x142B045F0`. `0x1401E9FF0` merges the incoming second collection into that object's subcontainer at +0x40, using the Client's tree/list merge helpers. This second-list synchronization does not depend on the optional `CTRLobbyUI+0x2D00+0x30` listener being present.
+
+The consumer then queries a separate global keyed data model obtained through `0x140150F00` (backing object at `0x1428EB050`) for record key `0x4E21` (decimal 20001). When that record exists, the two footer DWORDs from PartyUserInfo are written into its payload at offsets +0x48 and +0x4C (`0x1401EA12B–0x1401EA13C`).
+
+It next reads a DWORD key from the `0x142B045F0+0x18` state record, uses generic map lookup `0x14015FB90` against the first collection already stored at `CNetClientManager+0x96F0`, and obtains the first DWORD from the matching first-collection record. That value is formatted with `%d` and sent to a property setter (vtable slot +0x30) for the property named `MyPoint`. The string-key lookup helper is `0x1416D6E10`; the property descriptor is built from the string literal at `0x141CD90D0`. The exact business meaning of the source DWORD and the two footer fields is still not established by this dataflow alone.
+
+### 12.4 Related keyed consumers and resource cross-check
+
+Other Client routines consume the same keyed model:
+- `0x1401EA3E4` examines keys 20001, 20003 and 20016; for a subordinate vector under key 20001 it calls `0x141666610`.
+- `0x1401EA580` examines key 20000 (virtual slot +0x80) and keys 20003/20016 (virtual slot +0xA8).
+- Additional paths around `0x1401EAEB9` and `0x1401EB060` handle keys including 20000, 20001, 20003, 20016 and 20024 through several distinct virtual slots.
+
+These are confirmed numeric record IDs and consumer call paths. Their business names are not assigned here.
+
+The Research binary GUI `gui3/2025_atelier/lobby/2025_atelier_auctionpopup.gui` (blob `d9ca496c3f9a4bc808e9bb8894331e972749371f`) contains controls named `MyPoint1`, `MyPoint2` and `MinPoint`. This supports an Auction-UI association for the Client's `MyPoint` property, but does not by itself prove which record key or footer is the auction balance.
+
+By contrast, `script/eventchannel/winter2025/atelier_tradingpostdata.data` (blob `97ddbc43cd8d4e17364da50ae22e2b26a53d8f38`) explicitly defines a Trading Post tab named `기여포인트` with Type 102, `ConsumeItem=0`, and `ConsumeCondition=1700`; its `EventPointTooltip` identifies points earned by playing maps in the Tales Atelier event channel. This is a separately documented Contribution Point concept. Do **not** map it to `MyPoint` merely because both are point-like fields.
+
+The Client's `0x140163780` path also builds property descriptors from the literal keys `NeedTR`, `MyPoint` and `NeedPoint` (resource string pool beginning at `0x141CD90D0`). This confirms these strings are used as property keys in the Client's UI/data layer, not the semantic definition or DB columns for PartyUserInfo.
+
+### 12.5 Corrected proof boundary and next action
+
+Confirmed:
+- PartyUserInfo success and failure virtual calls resolve to concrete `CTRNetEventHandler` wrappers `0x141625C40` and `0x141622EC0`.
+- Success wrapper performs an optional CTRLobbyUI listener callback at `CTRLobbyUI+0x2D00+0x30`, virtual slot +0x40.
+- Independently, the second parsed collection is merged into the Client global model at `0x142B045F0+0x40`; record 20001 receives both footer DWORDs at payload +0x48/+0x4C.
+- The Client then cross-looks up a first-collection record and updates a `MyPoint` property using that record's first DWORD.
+- Atelier Auction Popup GUI contains MyPoint1/MyPoint2/MinPoint controls; Trading Post Contribution Point is separately declared in its own resource.
+
+Still unproven:
+- Runtime class/writer for the optional listener pointer at `CTRLobbyUI+0x2D00+0x30`.
+- Semantic names of keyed records 20000/20001/20003/20016/20024, the two footer values and first-collection DWORDs.
+- Whether `MyPoint` specifically corresponds to a particular auction field, or whether the visible GUI controls are backed by the same record.
+- Deployed `usp_competitionEvent_partyUserInfo` body/result rows, plus whether those fields are populated for the affected user.
+
+Next exact work:
+1. Trace the constructor/registration or generic event-subscription writer that can populate `CTRLobbyUI+0x2D00+0x30`; do not infer the listener from the zero-initialized state alone.
+2. Identify the object type and callback consumers behind keyed record handlers +0x80/+0xA8 and their data-source ownership; compare the Auction popup GUI's `MyPoint1/2` and `MinPoint` controls.
+3. Obtain live `SHOW CREATE PROCEDURE tr_game_db.usp_competitionEvent_partyUserInfo` and representative result rows. No live DB connection is available in this session.
+4. Only after the row schema and Client collection semantics are grounded, write a captured-wire acceptance fixture and then adjust the R188607 serializer. Do not patch the flat serializer, insert guessed byte pairs, or seed PartyType/SubPartyType speculatively.
+
+No Server source, SQL/DB row or Client resource was changed. No Release build, DB runtime, Server startup or live Client test was performed in this batch.

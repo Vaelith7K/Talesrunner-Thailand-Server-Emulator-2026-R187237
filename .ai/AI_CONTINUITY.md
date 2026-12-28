@@ -1152,3 +1152,11 @@ Server `CompetitionEvent_PartyJoinOK.cs` matches Client PartyJoinOK parser VA `0
 - Setter 0x1406C3AD0 writes RDX to [RCX+0x6618]; its function pointer is present at .rdata VA 0x141D78268. This confirms the field is explicitly assigned, but does not identify the runtime assigned object or slot target.
 - Numeric-offset xrefs elsewhere were excluded as unrelated class layouts. Concrete callback semantics remain unproven.
 - Next: trace parent construction and setter invocation to identify the assigned interface object and its +0x2158/+0x2160 methods; obtain live usp_competitionEvent_partyUserInfo definition and rows before changing the serializer. No production changes, DB mutation, build or Client test.
+
+
+### PartyUserInfo callback/data-consumer frontier — 2026-12-29
+- The parser's first virtual call is resolved: `CTRNetEventHandler` vtable `0x141F51F08`, +0x2158 -> `0x141625C40`; failure +0x2160 -> `0x141622EC0`. See focused report §12.
+- Success wrapper conditionally calls `CTRLobbyUI+0x2D00+0x30` vtable +0x40, but the runtime listener class and non-null writer are not yet identified. Constructor initializes this field to null; absence of a direct writer in the inspected xref set is not proof of permanent null.
+- The second collection and both footer DWORDs independently flow to `0x1401E9FF0`; its global second-map model is `0x142B045F0+0x40`. Numeric record key 20001 gets footer values at payload +0x48/+0x4C. The consumer also cross-looks up first-list data and updates property `MyPoint`.
+- Research Auction Popup GUI contains `MyPoint1`, `MyPoint2`, `MinPoint`; Trading Post Contribution Point Type102 is a separate resource concept and must not be equated with MyPoint.
+- Next: identify the optional listener registration writer and keyed-record implementations (+0x80/+0xA8), then obtain live `usp_competitionEvent_partyUserInfo` definition and representative rows. Do not edit serializer/DB until the row-to-wire contract is grounded. No production source, DB or resource change; no build/client verification.

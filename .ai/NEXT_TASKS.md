@@ -570,3 +570,12 @@ Execution method: exact test bodies evaluated in Functions V8 with an in-memory 
 - The parser failure/cleanup path 0x14079D2B4–0x14079D2C4 invokes slot +0x2160 on the same interface object.
 - Setter 0x1406C3AD0 writes RDX to [RCX+0x6618]; its function pointer appears at .rdata VA 0x141D78268. The assigned runtime object and concrete callback target are still unresolved.
 - Filtered unrelated displacement matches; no class identity or callback semantics were inferred from offset coincidence. Next: trace parent construction/setter invocation, resolve slots +0x2158/+0x2160, then map the live stored-procedure body and representative result rows. No source/DB mutation, build or live Client test.
+
+
+### 2026-12-29 — PartyUserInfo callback target and second-collection consumer resolved
+- First virtual dispatch is now resolved through RTTI: `CTRNetEventHandler` vtable `0x141F51F08`, +0x2158 -> `0x141625C40`; +0x2160 -> failure wrapper `0x141622EC0`.
+- Success wrapper conditionally invokes `CTRLobbyUI+0x2D00+0x30` vtable +0x40, then independently sends second collection + both footer DWORDs to `0x1401E9FF0` via global state accessor `0x1401E9D00`. The map is merged into global +0x40; record key 20001 gets footer values at payload +0x48/+0x4C.
+- The consumer cross-references the first collection in Client manager +0x96F0 and updates a `MyPoint` property from a first-record DWORD. Related keyed IDs 20000/20001/20003/20016/20024 have consumers but are not semantically named.
+- Resource cross-check: Auction Popup GUI has MyPoint1/MyPoint2/MinPoint controls. Trading Post Contribution Point (Type102, threshold/ConsumeCondition 1700) is separately declared; do not equate it to MyPoint without further proof.
+- Current state: Client static trace advanced; optional listener writer, record semantics, live stored-procedure body/result rows remain open. No C#/DB change, build or live Client verification.
+- Next: trace `CTRLobbyUI+0x2D00+0x30` registration, keyed-record virtual consumers (+0x80/+0xA8), then capture live `SHOW CREATE PROCEDURE tr_game_db.usp_competitionEvent_partyUserInfo` and sample results. Build a wire fixture before production serializer edits.
