@@ -1104,3 +1104,10 @@ A command4 capture means both Type47 local activation guards passed. If present,
 - The pre-patch exporter tools/gen_client_opcode_maps.js was executed in an isolated V8 test harness against the exact fetched profile source files. It generated all 12 expected output files in an in-memory filesystem, with counts matching the committed manifests for R187237 and R188607. This is generator execution, not a local Node CLI run or disk write.
 - Exact source-to-file parity for all 12 committed mapping files passed. Both new JS acceptance files and the generator pass JavaScript syntax compilation; the R188607 protocol acceptance test also passes syntax compilation after fixing a pre-existing duplicate const declaration.
 - GitHub Actions returned no workflow runs or status checks for the latest commit. MSBuild, deployed startup, output-directory copy verification and Live Client validation remain pending.
+
+
+## 2026-12-28 — G01 Party Info / Today Game dispatch and DB boundary
+
+At branch HEAD `f43f1049c93486dddba68da0c6211de3d0f2f8d7`, raw1280/logical598 and raw1682/logical301 already have active `ClientConnection.cs` switch routes. Party Info calls `usp_competitionEvent_partyInfo` and serializes result columns partyType/point/userDiffPercent; its catch path can return an empty list. Today Game uses a hardcoded serializer with one row and DateTime.Today/next-day timestamps; it has no DB source. The main DB reference dump does not contain the tr_game_db schema/procedure payload, so no actual DB values can be safely inferred.
+
+Read-only DB script: `database/diagnostics/G01_competition_event_map_readonly.sql`. Detailed evidence and proof boundary: `reports/R188607/G01_Competition_Event_Map_DB_First_Checkpoint.md`. Do not add duplicate handlers or change PartyType again. Next discriminator is the actual stored procedure definition/results plus same-session outgoing ACK 599/302 and Client parser acceptance. No production code, DB row, or serializer changed; no build/live test.
