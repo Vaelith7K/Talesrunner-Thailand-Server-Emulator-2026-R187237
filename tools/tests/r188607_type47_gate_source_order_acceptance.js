@@ -217,8 +217,17 @@ ok(settingGuardAt >= 0 && settingMarkerAt < settingSendAt &&
    settingLogBlock.includes('useCompetitionSetting.Value') &&
    settingLogBlock.includes('useCompetitionSetting.OnlyServerSetting') &&
    settingLogBlock.includes('ServerSettingHolder.ServerSettingList.Count(s => !s.OnlyServerSetting)') &&
-   settingLogBlock.includes('logicalOpcode=1200 expectedRaw=193 packetBytes={7}'),
+   settingLogBlock.includes('source={4}') &&
+   settingLogBlock.includes('logicalOpcode=1200 expectedRaw=193 packetBytes={8}') &&
+   settingLogBlock.includes('settingSource = ServerSettingHolder.R188607UseCompetitionEventRuntimeDefaultApplied'),
    'R188607-only setting diagnostic must record the cached snapshot immediately before raw193 send');
+ok(login.includes('string settingSource = ServerSettingHolder.R188607UseCompetitionEventRuntimeDefaultApplied') &&
+   login.includes('"R188607RuntimeDefault" : "DatabaseRow"'),
+   'the per-login raw193 diagnostic must distinguish the memory-only fallback from a stored DB row');
+ok(settingsHolder.includes('public static bool R188607UseCompetitionEventRuntimeDefaultApplied { get; private set; }') &&
+   settingsHolder.includes('R188607UseCompetitionEventRuntimeDefaultApplied = false;') &&
+   settingsHolder.includes('R188607UseCompetitionEventRuntimeDefaultApplied =\n\t\t\t\t\tEnsureClientVisibleRuntimeDefaultSetting'),
+   'runtime-default provenance must reset at startup and reflect whether the missing-only fallback was applied');
 ok(settingLogBlock.includes('Client.Profile.ProfileId') &&
    settingLogBlock.includes('Client.ConnectionId') &&
    settingLogBlock.includes('Client.session'),
