@@ -650,11 +650,11 @@ ok(selector.includes('## 11.5 Internal selector-state store — not a schedule o
    selector.includes('0x55') &&
    selector.includes('persistent catalogue tree'),
    'selector parameter report avoids schedule/random-picker interpretation');
-ok(nextTasks.includes('G01 selector-state manager correction and dual-route boundary') &&
-   nextTasks.includes('selected-name +0x40') &&
-   nextTasks.includes('EDX=1') &&
-   nextTasks.includes('EDX=0'),
-   'NEXT_TASKS resumes at selected-name GUI event, not manager state refresh');
+ok(nextTasks.includes('G01 follow-up: source-aware raw193 diagnostics and Atelier root-resource closure') &&
+   nextTasks.includes('effective PartyType at activation') &&
+   nextTasks.includes('raw2170 command4') &&
+   nextTasks.includes('Do not invent ACKs'),
+   'NEXT_TASKS prioritizes the current Event Page root-cause discriminator over stale selector RE tasks');
 ok(continuity.includes('G01 selector-code manager is randomized-slot storage') &&
    continuity.includes('getters `0x140CA0E90` / `0x140CA0E20`') &&
    continuity.includes('not a time bucket') &&
