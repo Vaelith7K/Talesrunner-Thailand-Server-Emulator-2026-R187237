@@ -5781,3 +5781,11 @@ No new production behavior was added in this acceptance-maintenance pass. Previo
 - Created `reports/R188607/G01_R188607_PartyJoin_Client_Contract_and_DB_Seed_Requirements.md` and appended the G01 frontier to NEXT_TASKS and AI_CONTINUITY.
 - No production C# or DB mutation; no Release build, live DB query or Client success test.
 - Next exact Client callsite: consumer invoked via event manager vtable +0x2188 from `0x14079D565`; then identify the second PartyType/SubPartyType resource loader and compare PartyJoinOK/PartyUserInfo serializer bodies with the Client parsers.
+
+
+### PartyJoin serializer and reward resource follow-up — 2026-12-28
+- Fetched `CompetitionEvent_PartyJoinOK.cs` from the active Server branch. Its header/record widths exactly match the Client parser at `0x14079D460`; five Int32 reward fields give the required 20-byte stride.
+- Disassembled Client consumer `0x141666610`: computes vector length using 20-byte stride, advances by 0x14 and passes only the first three DWORDs to `0x141666400`. The last two DWORDs are not consumed by this callback. No PartyJoinOK serializer change is warranted for the current DB error.
+- Fetched full Research resources: `essencompetitionevent_itempoint.txt` includes four PartyType-148 rows for items 132388/132394/132400/132406 at 100/1000/10000/50000 points; no 149 row. `essencompetitioneventwinnerreward.txt` has no fdEventType 34; `essencompetitionpointreward.txt` has no fdCompetitionType 34.
+- Interpretation: TeamIndex1=148 plus item-point rows support PartyType 148 as Atelier's current party identifier. The gate upper bound 150 does not prove PartyType149 is configured. Missing legacy reward rows do not establish whether PartyJoin returns zero rewards.
+- Updated focused report §§9–10 and the G01 continuity/task frontier. PartyUserInfo parser VA `0x14079CC00` and reward callback VA `0x141666400` are the next exact Client callsites. No production code or DB mutation, build or live test.
